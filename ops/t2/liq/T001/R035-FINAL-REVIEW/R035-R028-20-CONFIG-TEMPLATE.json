@@ -1,0 +1,39 @@
+{
+  "blocker": "review must accept observed literal predicate and independently validate ABI/selector semantics, budget carry-in, and all launch gates before any execution",
+  "budget_usd": "1",
+  "chain_id": 4663,
+  "eoa": "UNSET",
+  "eth_usd_upper_bound": "UNSET",
+  "evidence_joined_distinct_swap_tx": 6,
+  "execution_enabled": false,
+  "gas_hard_limit": "UNSET",
+  "gas_limit": "UNSET",
+  "key_file": "UNSET",
+  "literal_match_distinct_tx_hashes": 6,
+  "mapping_basis": "only router-selector pairs present in recovered candidate transactions whose signed calldata literally contains target_pool; no inference from selector alone",
+  "max_fee_gwei": "UNSET",
+  "max_triggers": 20,
+  "presign_cache_seconds": 60,
+  "recovered_unique_tx_hashes": 1113,
+  "run_timeout_seconds": 900,
+  "starting_nonce": "UNSET",
+  "status": "BLOCKED_TEMPLATE_ONLY",
+  "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
+  "target_pool_evidence_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r035-threaded-feed/ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json",
+  "target_pool_evidence_sha256": "97656d6464b58f5bd29448955792f3cae886298b0012afc0c92fc47f34a79b00",
+  "trusted_router_selectors": {
+    "0x1de17737efafb9646fdf6d0874d7c391f9f2d2ba": [
+      "0x056ac95f"
+    ],
+    "0x3d90f66b534dd8482b181e24655a9e8265316be9": [
+      "0x47ee97ff"
+    ],
+    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": [
+      "0x4d819a2a"
+    ],
+    "0xcd4888064b89181dd3a1866646794d67230d80dc": [
+      "0x8119c065"
+    ]
+  },
+  "unique_candidate_tx_hashes": 1113
+}

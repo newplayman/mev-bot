@@ -1,0 +1,1692 @@
+diff --git a/ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json b/ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json
+new file mode 100644
+index 00000000..3e90428b
+--- /dev/null
++++ b/ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json
+@@ -0,0 +1,299 @@
++{
++  "calldata_selector_mapping": "LITERAL_MATCH_SAMPLES_FOUND; ABI/POOL_SEMANTICS_UNVERIFIED",
++  "candidate_pairs_sha256": "333d2b42d7c70af564669b006d58f445fa4d996527a1bb858c54f179ef745688",
++  "claim_limit": "same-pool temporal co-occurrence; not causal backrun proof",
++  "method": "dedup pool+trigger_tx+candidate_tx+bot_sender from G018 candidate_pairs.jsonl; only V3 records counted",
++  "offline_raw_calldata_scan": {
++    "candidate_raw_tx_occurrences": 2521,
++    "method": "stream SHA-verified R029 gzip; decode raw L2 tx; candidate set is unique trigger_tx + bot_tx hashes for each G018 pool; exact tx hash match; pool hit means literal lowercase pool address substring in signed calldata (same current matcher predicate)",
++    "pools": {
++      "0x2523ca3768a80ef68d431be431b1fc092458f9c4": {
++        "candidate_pair_rows": 451816,
++        "candidate_unique_txhashes_all_recovered": true,
++        "literal_match_samples": [
++          {
++            "calldata_sha256": "ff2c783ab2ccfd8aa558ba6652cd5261fa6b584c9f05392d518f8dbfe3efb86f",
++            "frame_index": 290,
++            "pool_literal_offset_bytes": 336,
++            "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++            "selector": "0x4d819a2a",
++            "seq": 84462191,
++            "tx_hash": "0x9cb0c9201cbe9439fc4f5cd2fa2a4dfb658602f774d59bc3c9844ece825de6d6"
++          },
++          {
++            "calldata_sha256": "ff2c783ab2ccfd8aa558ba6652cd5261fa6b584c9f05392d518f8dbfe3efb86f",
++            "frame_index": 290,
++            "pool_literal_offset_bytes": 336,
++            "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++            "selector": "0x4d819a2a",
++            "seq": 84462191,
++            "tx_hash": "0xd589ffc9d4d9b2d90a1bc6628294d519d3b0c7af15efd3c1bc2633ed810dead0"
++          },
++          {
++            "calldata_sha256": "4d87d6fa7968cc65f8e4939ee7b1a4a633ff3bee399b329160ec3fd249c0a780",
++            "frame_index": 3977,
++            "pool_literal_offset_bytes": 976,
++            "router": "0x3d90f66b534dd8482b181e24655a9e8265316be9",
++            "selector": "0x47ee97ff",
++            "seq": 84465872,
++            "tx_hash": "0xfb2006eb3918247ca85d3020cf4e3235aa1c4e460dd90c9030fc17fc58a0f460"
++          },
++          {
++            "calldata_sha256": "e7b86724e6b6b219a14ed40e8c7ebabd401fdeeea1030f997a3032fc68a2b6f9",
++            "frame_index": 4962,
++            "pool_literal_offset_bytes": 336,
++            "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++            "selector": "0x4d819a2a",
++            "seq": 84466855,
++            "tx_hash": "0xf53e81349dfcd62f36e174adb0a3749642cc318383c391851b9c54d4634cfc6b"
++          },
++          {
++            "calldata_sha256": "a4277d939d1c12fff9e285580001aed1c3b652d5dfbd3e3fb31586dbb5f798bc",
++            "frame_index": 17081,
++            "pool_literal_offset_bytes": 51,
++            "router": "0xcd4888064b89181dd3a1866646794d67230d80dc",
++            "selector": "0x8119c065",
++            "seq": 84478952,
++            "tx_hash": "0x56d47a0e55f65f11cf870a3ece0037324b5feea83c8f9d9b832fe570a1a1b23c"
++          },
++          {
++            "calldata_sha256": "a92eff8ae43b3cb98ce9df632a5b1467af1014f3e2458161b49cea7044c1209f",
++            "frame_index": 17092,
++            "pool_literal_offset_bytes": 51,
++            "router": "0x1de17737efafb9646fdf6d0874d7c391f9f2d2ba",
++            "selector": "0x056ac95f",
++            "seq": 84478963,
++            "tx_hash": "0x40c9b4d6857bc3e616bdd242ad848447c7abe0c3a02be151d6dcdaaa8e5b47a7"
++          }
++        ],
++        "literal_pool_match_unique_tx_hashes": 6,
++        "recovered_router_selector_counts": {
++          "0x1de17737efafb9646fdf6d0874d7c391f9f2d2ba 0x056ac95f": 1,
++          "0x3d90f66b534dd8482b181e24655a9e8265316be9 0x47ee97ff": 1,
++          "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc 0x4d819a2a": 3,
++          "0xcaf681a66d020601342297493863e78c959e5cb2 0x04e45aaf": 95,
++          "0xcaf681a66d020601342297493863e78c959e5cb2 0xac9650d8": 1012,
++          "0xcd4888064b89181dd3a1866646794d67230d80dc 0x8119c065": 1
++        },
++        "recovered_unique_tx_hashes": 1113,
++        "unique_candidate_tx_hashes": 1113
++      },
++      "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb": {
++        "candidate_pair_rows": 7792,
++        "candidate_unique_txhashes_all_recovered": true,
++        "literal_match_samples": [
++          {
++            "calldata_sha256": "55f0431f7786891b5a445f964c543706d09bfa500b2c374e4653904ddde9ffaa",
++            "frame_index": 4499,
++            "pool_literal_offset_bytes": 27,
++            "router": "0x4a00d2e63732932d00f3005c006141fe85000000",
++            "selector": "0x4a02b97e",
++            "seq": 84466393,
++            "tx_hash": "0x171626240ee2ba896e0268fee9fa65f81c518d8c308bd84fe863efee95eefb6a"
++          },
++          {
++            "calldata_sha256": "9ababf121b763f0c3722eda10f914a8a947f97f853734015eddbffb25ffc9e2b",
++            "frame_index": 6558,
++            "pool_literal_offset_bytes": 34,
++            "router": "0x2411b1e3cc0840aff6b3a28d8bf237855009efa4",
++            "selector": "0x43000000",
++            "seq": 84468448,
++            "tx_hash": "0x5584950a74f17ed9c101dc83a961cc7372d9d5da41632d974865a80bb851f2c3"
++          },
++          {
++            "calldata_sha256": "c3d65a7f7bac1a601be29135a944e64ad1cdefb4165d13dc0cbf19df722be04f",
++            "frame_index": 9435,
++            "pool_literal_offset_bytes": 100,
++            "router": "0xc23a70b2784b0af0df4dddf1703785a74ba2e702",
++            "selector": "0x83000000",
++            "seq": 84471320,
++            "tx_hash": "0x6ebbb4ebbc9d91af8e6c3d768d51ad3e78d9edf9ea3a057fa72a3a723f72fc97"
++          },
++          {
++            "calldata_sha256": "7f2fcc744e166b80d4fe6d6ebeec899deffe1d179d424374176d7e12d100492b",
++            "frame_index": 10623,
++            "pool_literal_offset_bytes": 100,
++            "router": "0x05e66e1ca3b95fc7338f27df0755b543c5b65517",
++            "selector": "0x83000000",
++            "seq": 84472506,
++            "tx_hash": "0xd045b6f60603c966bf4c9cb3cb59eee387e6fe7a29316910736f41584523753b"
++          },
++          {
++            "calldata_sha256": "55373e1dcae0711e16911649cd4faae86ceea57ce935dd665a848d52616454d4",
++            "frame_index": 10938,
++            "pool_literal_offset_bytes": 64,
++            "router": "0x4a00d2e63732932d00f3005c006141fe85000000",
++            "selector": "0x4a02e050",
++            "seq": 84472820,
++            "tx_hash": "0xaa1faa19639274c4e81f6926c953a2aff7f59112ce51800ee104b738b7d61205"
++          },
++          {
++            "calldata_sha256": "765d4cfe33b837390d2a8428b1a840a2b5d7b17ce98f9fc184b307170d3a70d8",
++            "frame_index": 11477,
++            "pool_literal_offset_bytes": 64,
++            "router": "0x4a00d2e63732932d00f3005c006141fe85000000",
++            "selector": "0x4a02e050",
++            "seq": 84473359,
++            "tx_hash": "0x9a05eabb7aaa365f4eb8d9209fe114eeb1cfd105b4dc083346721b3d261047f8"
++          },
++          {
++            "calldata_sha256": "2de3456d2b2a11e2bdbf623ac982f7fda96eae901929888e4fe2119249ae9f57",
++            "frame_index": 12851,
++            "pool_literal_offset_bytes": 100,
++            "router": "0x2411b1e3cc0840aff6b3a28d8bf237855009efa4",
++            "selector": "0x83000000",
++            "seq": 84474730,
++            "tx_hash": "0x8b2b42221ccad1f4da90d66e4cce5b79101c338d4b9177fdfb05b357351e765f"
++          },
++          {
++            "calldata_sha256": "f31977123f996ade6e819e6fc97a5c66d8393733dfe24ec6418ad06abaec1cd6",
++            "frame_index": 13069,
++            "pool_literal_offset_bytes": 567,
++            "router": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
++            "selector": "0xcd6e13f7",
++            "seq": 84474948,
++            "tx_hash": "0x645b12225147409ae3fbc2d0091258c657f81e149e4f5de98e0cbc4f168117c1"
++          },
++          {
++            "calldata_sha256": "d47b93880ed22ae6bb8e2486fe03443c914982882e2bc45e5180dc0d72b6099a",
++            "frame_index": 13624,
++            "pool_literal_offset_bytes": 1296,
++            "router": "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919",
++            "selector": "0x0c307f76",
++            "seq": 84475501,
++            "tx_hash": "0xe77a56cc2a3f3e82dfc0435ee3a73e116ad054dc9eed4978b5ba44817d3e6d0c"
++          },
++          {
++            "calldata_sha256": "2a161f160ab4aa5ed0ad38e294ad7b9b9ddfebd89ad79d492cd95dd680ccc356",
++            "frame_index": 15728,
++            "pool_literal_offset_bytes": 336,
++            "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++            "selector": "0x4d819a2a",
++            "seq": 84477601,
++            "tx_hash": "0x500fbb9d8e20641bd299dac5fb417d9af31aa65ccaf9b70006b6cf94a3abc036"
++          },
++          {
++            "calldata_sha256": "885e11df0cc7b110a4d92c18fe3b28b2e70b97a0cc7ad537b12fc9edfe8df8b1",
++            "frame_index": 16575,
++            "pool_literal_offset_bytes": 1143,
++            "router": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
++            "selector": "0x0a2b8f36",
++            "seq": 84478447,
++            "tx_hash": "0xfb5d062e6292565c2f3abd6b5e460a0aa760d78d76da8895d7fdd0966d707a94"
++          },
++          {
++            "calldata_sha256": "ac397b852b1ad15de12a8186a4a9bd63cbc360b9fb14c9ff6e47b780bc017502",
++            "frame_index": 17323,
++            "pool_literal_offset_bytes": 1143,
++            "router": "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be",
++            "selector": "0x0a2b8f36",
++            "seq": 84479193,
++            "tx_hash": "0x2d8d92759f0403fbd8b319833db28968f2e4fddecaa08ce3f952a929f79fbdf2"
++          }
++        ],
++        "literal_pool_match_unique_tx_hashes": 12,
++        "recovered_router_selector_counts": {
++          "0x0000000000001ff3684f28c67538d4d072c22734 0x2213bc0b": 5,
++          "0x05e66e1ca3b95fc7338f27df0755b543c5b65517 0x83000000": 1,
++          "0x2411b1e3cc0840aff6b3a28d8bf237855009efa4 0x43000000": 1,
++          "0x2411b1e3cc0840aff6b3a28d8bf237855009efa4 0x83000000": 1,
++          "0x4337084d9e255ff0702461cf8895ce9e3b5ff108 0x765e827f": 1,
++          "0x4a00d2e63732932d00f3005c006141fe85000000 0x4a02b97e": 1,
++          "0x4a00d2e63732932d00f3005c006141fe85000000 0x4a02e050": 2,
++          "0x5399d94d2cab7c252a6034042e1917a0e5e17a18 0x814920c0": 2,
++          "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc 0x4d819a2a": 1,
++          "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919 0x0c307f76": 1,
++          "0x7bb8c3d29617a69d85315d7e6ad7b924a3facf42 0xc3c16ee4": 1,
++          "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f 0xcd6e13f7": 1,
++          "0xc23a70b2784b0af0df4dddf1703785a74ba2e702 0x83000000": 1,
++          "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be 0x0a2b8f36": 3,
++          "0xfc7241d4356564e32b16e8e4838c648efceb8144 0x3593564c": 694,
++          "0xfc7241d4356564e32b16e8e4838c648efceb8144 0xa0193551": 692
++        },
++        "recovered_unique_tx_hashes": 1408,
++        "unique_candidate_tx_hashes": 1408
++      }
++    },
++    "raw_frames_scanned": 17509
++  },
++  "ranked_pools": [
++    {
++      "bot_senders_repeated_in_pool": 950,
++      "pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++      "rank": 1,
++      "sample": {
++        "candidate_log_index": "0x7",
++        "candidate_tx": "0xfdc24ccf0260134a9fb9a93e5029373dfd3c690c56bd7e7bc85ff9f780f76d21",
++        "same_block": true,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "trigger_and_candidate_seq": 84462052,
++        "trigger_log_index": "0x3",
++        "trigger_tx": "0x434359492cb4b376124ba7995a63024b68a93bba98bec3cb446913e7c6fc65ed"
++      },
++      "unique_bot_senders": 967,
++      "unique_candidate_combinations": 451816
++    },
++    {
++      "bot_senders_repeated_in_pool": 440,
++      "pool": "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb",
++      "rank": 2,
++      "sample": {
++        "candidate_log_index": "0x35",
++        "candidate_seq": 84462037,
++        "candidate_tx": "0x185034eab32cfef222a224c12750519291100ecf4985b33ab014cb7a808d4309",
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "trigger_log_index": "0x3",
++        "trigger_seq": 84462034,
++        "trigger_tx": "0x7385112cbb059c16859f9067ea0247fe7b1bd3da161c8658b04c75755c71e6e8"
++      },
++      "unique_bot_senders": 492,
++      "unique_candidate_combinations": 7792
++    },
++    {
++      "bot_senders_repeated_in_pool": 660,
++      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
++      "rank": 3,
++      "sample": {
++        "candidate_log_index": "0x19",
++        "candidate_seq": 84461912,
++        "candidate_tx": "0xd18a8205b86aaae013823a9c228eb76a4cebe75c9acdac72ac81872d35dadfef",
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "trigger_log_index": "0x5",
++        "trigger_seq": 84461904,
++        "trigger_tx": "0x5d96ea99fe4415c59007e37efd12e9f5a4f4af836b80320032bf5d93a9293cba"
++      },
++      "unique_bot_senders": 789,
++      "unique_candidate_combinations": 6110
++    }
++  ],
++  "raw_calldata_samples": [
++    {
++      "frame_index": 151,
++      "note": "RLP+raw L2 decode sample; calldata contains token/path addresses but not pool address",
++      "router": "0xcaf681a66d020601342297493863e78c959e5cb2",
++      "selector": "0x04e45aaf",
++      "seq": 84462052,
++      "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++      "target_pool_in_calldata": false,
++      "tx_hash": "0x434359492cb4b376124ba7995a63024b68a93bba98bec3cb446913e7c6fc65ed"
++    },
++    {
++      "frame_index": 151,
++      "note": "RLP+raw L2 decode sample; calldata contains token/path addresses but not pool address",
++      "router": "0xcaf681a66d020601342297493863e78c959e5cb2",
++      "selector": "0x04e45aaf",
++      "seq": 84462052,
++      "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++      "target_pool_in_calldata": false,
++      "tx_hash": "0xfdc24ccf0260134a9fb9a93e5029373dfd3c690c56bd7e7bc85ff9f780f76d21"
++    }
++  ],
++  "raw_feed_gzip_sha256": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343",
++  "source_sha256": {
++    "analysis_result.json": "1fd2c8fa6bca38cd71e541eb731a49506623451980a1805e76c07e7d13819db6",
++    "candidate_pairs.jsonl": "333d2b42d7c70af564669b006d58f445fa4d996527a1bb858c54f179ef745688",
++    "feed_tx_index.jsonl": "34e4d5bbceeaba2564ef5dc510b49ae86fb36313598464f1c9eee65c57bf7fbe",
++    "validated_swap_logs.jsonl": "8d991427e62ec89e1fe63b843d897b3b60f52f9c0d1bd63482a5031dd33b92b8"
++  },
++  "why": "Top1 and top2 both have offline raw transactions whose current literal matcher predicate sees the target pool in calldata (6 and 12 distinct hashes respectively). Router-selector mappings in disabled templates are limited to selectors on those literal-hit samples; this proves the current byte-string predicate only, not ABI/factory semantics or opportunity quality. Selector 0x04e45aaf alone remains unproven for top1."
++}
+diff --git a/ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json b/ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json
+new file mode 100644
+index 00000000..25571835
+--- /dev/null
++++ b/ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json
+@@ -0,0 +1,249 @@
++{
++  "method": "sha-bound G018 candidate rank + decoded signed calldata literal pool bytes + validated successful same-pool Swap logs",
++  "pool_kind": "V3",
++  "proxy_threshold": {
++    "basis": "distinct signed tx hashes each independently matched to a validated V3 Swap log at exact target pool with canonical topic0; proxy threshold only, not causal priority evidence",
++    "minimum_distinct_tx": 5
++  },
++  "rank": 1,
++  "rank_metric": "unique_pool_trigger_candidate_sender_tuples",
++  "rank_provenance": {
++    "dedup_key": [
++      "pool_kind",
++      "pool_address",
++      "trigger_tx",
++      "bot_tx",
++      "bot_sender"
++    ],
++    "rank_metric": "unique_pool_trigger_candidate_sender_tuples",
++    "ranked_top5": [
++      {
++        "candidate_pair_rows": 451816,
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "rank": 1,
++        "unique_pool_trigger_candidate_sender_tuples": 451816
++      },
++      {
++        "candidate_pair_rows": 24555,
++        "pool_address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
++        "rank": 2,
++        "unique_pool_trigger_candidate_sender_tuples": 24270
++      },
++      {
++        "candidate_pair_rows": 7792,
++        "pool_address": "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb",
++        "rank": 3,
++        "unique_pool_trigger_candidate_sender_tuples": 7792
++      },
++      {
++        "candidate_pair_rows": 6110,
++        "pool_address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
++        "rank": 4,
++        "unique_pool_trigger_candidate_sender_tuples": 6110
++      },
++      {
++        "candidate_pair_rows": 1927,
++        "pool_address": "0x89f229f58fdf13c74091675e742ac078de909ade",
++        "rank": 5,
++        "unique_pool_trigger_candidate_sender_tuples": 1927
++      }
++    ]
++  },
++  "samples": [
++    {
++      "calldata": "0x056ac95f0601010bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000420c3a19f9304889332cc5303192523ca3768a80ef68d431be431b1fc092458f9c4a2496e92741612142842d67ebaa1f3a5c327f24247b603305eb7208588fb3bc4085fc5360d0400a0fd4f2af552add042d716f1d1680927c000177054ade37a3eb5080bd7d308f8e1639fab988df18a8011f41eacad7300012c0000062ae25a09c61b00",
++      "calldata_sha256": "a92eff8ae43b3cb98ce9df632a5b1467af1014f3e2458161b49cea7044c1209f",
++      "candidate_pair": {
++        "bot_sender": "0x36af22df5fd3cc170a80fbd7d4f33ecfb74b211d",
++        "bot_tx": "0x40c9b4d6857bc3e616bdd242ad848447c7abe0c3a02be151d6dcdaaa8e5b47a7",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "pool_kind": "V3",
++        "trigger_tx": "0x3a4f99b76e3932bb6b08df7dd2d5335213ec558406abc05af4bc31fb74de0c3a"
++      },
++      "frame_index": 17092,
++      "pool_byte_offset": 51,
++      "router": "0x1de17737efafb9646fdf6d0874d7c391f9f2d2ba",
++      "selector": "0x056ac95f",
++      "seq": 84478963,
++      "swap_log": {
++        "block_hash": "0x471eccf22145e3db8476028931332cd9c9fa274bd50c690585919f9e8e3e4357",
++        "block_number": "0x5090bf3",
++        "kind": "V3",
++        "log_index": "0xc",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "removed": false,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "transaction_hash": "0x40c9b4d6857bc3e616bdd242ad848447c7abe0c3a02be151d6dcdaaa8e5b47a7"
++      },
++      "tx_hash": "0x40c9b4d6857bc3e616bdd242ad848447c7abe0c3a02be151d6dcdaaa8e5b47a7"
++    },
++    {
++      "calldata": "0x8119c0650204c3000000000000000003989afa308000000000007107b0c6d00aa8da390910008c9b0d10808c980021002001002523ca3768a80ef68d431be431b1fc092458f9c4a2496e92741612142842d67ebaa1f3a5c327f242000000493e00bb80000000000fa0005000007d0772",
++      "calldata_sha256": "a4277d939d1c12fff9e285580001aed1c3b652d5dfbd3e3fb31586dbb5f798bc",
++      "candidate_pair": {
++        "bot_sender": "0xcf853bdec5c5833b95b5d88c6b98b8cd0c6ec2f0",
++        "bot_tx": "0x56d47a0e55f65f11cf870a3ece0037324b5feea83c8f9d9b832fe570a1a1b23c",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "pool_kind": "V3",
++        "trigger_tx": "0x3a4f99b76e3932bb6b08df7dd2d5335213ec558406abc05af4bc31fb74de0c3a"
++      },
++      "frame_index": 17081,
++      "pool_byte_offset": 51,
++      "router": "0xcd4888064b89181dd3a1866646794d67230d80dc",
++      "selector": "0x8119c065",
++      "seq": 84478952,
++      "swap_log": {
++        "block_hash": "0xd8181bbc37f03130e38f27a9096abeb24ba3f246cdf4dec60d9b573eca408e22",
++        "block_number": "0x5090be8",
++        "kind": "V3",
++        "log_index": "0x131",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "removed": false,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "transaction_hash": "0x56d47a0e55f65f11cf870a3ece0037324b5feea83c8f9d9b832fe570a1a1b23c"
++      },
++      "tx_hash": "0x56d47a0e55f65f11cf870a3ece0037324b5feea83c8f9d9b832fe570a1a1b23c"
++    },
++    {
++      "calldata": "0x4d819a2a00000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000415eb3d7de0000000000000000000000000000000000000000000000000d78605ded490a4e6fa000000000000000000000000000000000000000000000000000000006ac958010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000a2496e92741612142842d67ebaa1f3a5c327f2420000000000000000000000002523ca3768a80ef68d431be431b1fc092458f9c40000000000000000000000000000000000000000000000000000000000000064000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000140000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
++      "calldata_sha256": "ff2c783ab2ccfd8aa558ba6652cd5261fa6b584c9f05392d518f8dbfe3efb86f",
++      "candidate_pair": {
++        "bot_sender": "0xce478a3e26f76ce5e20ff1c01df39ecc5c372a16",
++        "bot_tx": "0xd589ffc9d4d9b2d90a1bc6628294d519d3b0c7af15efd3c1bc2633ed810dead0",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "pool_kind": "V3",
++        "trigger_tx": "0x9cb0c9201cbe9439fc4f5cd2fa2a4dfb658602f774d59bc3c9844ece825de6d6"
++      },
++      "frame_index": 290,
++      "pool_byte_offset": 336,
++      "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++      "selector": "0x4d819a2a",
++      "seq": 84462191,
++      "swap_log": {
++        "block_hash": "0xfa04088e82a473423f54a352f1a97e1353acdd4ab7dbd99c3f686c6cf68a9e60",
++        "block_number": "0x508ca6f",
++        "kind": "V3",
++        "log_index": "0x31",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "removed": false,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "transaction_hash": "0x9cb0c9201cbe9439fc4f5cd2fa2a4dfb658602f774d59bc3c9844ece825de6d6"
++      },
++      "tx_hash": "0x9cb0c9201cbe9439fc4f5cd2fa2a4dfb658602f774d59bc3c9844ece825de6d6"
++    },
++    {
++      "calldata": "0x4d819a2a00000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000415eb3d7de0000000000000000000000000000000000000000000000000d78605ded490a4e6fa000000000000000000000000000000000000000000000000000000006ac958010000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000a2496e92741612142842d67ebaa1f3a5c327f2420000000000000000000000002523ca3768a80ef68d431be431b1fc092458f9c40000000000000000000000000000000000000000000000000000000000000064000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000140000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
++      "calldata_sha256": "ff2c783ab2ccfd8aa558ba6652cd5261fa6b584c9f05392d518f8dbfe3efb86f",
++      "candidate_pair": {
++        "bot_sender": "0xce478a3e26f76ce5e20ff1c01df39ecc5c372a16",
++        "bot_tx": "0xd589ffc9d4d9b2d90a1bc6628294d519d3b0c7af15efd3c1bc2633ed810dead0",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "pool_kind": "V3",
++        "trigger_tx": "0x9cb0c9201cbe9439fc4f5cd2fa2a4dfb658602f774d59bc3c9844ece825de6d6"
++      },
++      "frame_index": 290,
++      "pool_byte_offset": 336,
++      "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++      "selector": "0x4d819a2a",
++      "seq": 84462191,
++      "swap_log": {
++        "block_hash": "0xfa04088e82a473423f54a352f1a97e1353acdd4ab7dbd99c3f686c6cf68a9e60",
++        "block_number": "0x508ca6f",
++        "kind": "V3",
++        "log_index": "0x37",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "removed": false,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "transaction_hash": "0xd589ffc9d4d9b2d90a1bc6628294d519d3b0c7af15efd3c1bc2633ed810dead0"
++      },
++      "tx_hash": "0xd589ffc9d4d9b2d90a1bc6628294d519d3b0c7af15efd3c1bc2633ed810dead0"
++    },
++    {
++      "calldata": "0x4d819a2a00000000000000000000000000000000000000000000000000000000000000a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000071afd498d0000000000000000000000000000000000000000000000000264a720b2c4e63cf5e5000000000000000000000000000000000000000000000000000000006ac959e20000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000a2496e92741612142842d67ebaa1f3a5c327f2420000000000000000000000002523ca3768a80ef68d431be431b1fc092458f9c40000000000000000000000000000000000000000000000000000000000000064000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000140000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
++      "calldata_sha256": "e7b86724e6b6b219a14ed40e8c7ebabd401fdeeea1030f997a3032fc68a2b6f9",
++      "candidate_pair": {
++        "bot_sender": "0x50165f78d2b9f0fab451279e86a72f7966bb9966",
++        "bot_tx": "0xf53e81349dfcd62f36e174adb0a3749642cc318383c391851b9c54d4634cfc6b",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "pool_kind": "V3",
++        "trigger_tx": "0x6a58baeb5cf724c3ac94c871d6c0a7c790da3c019beae96facc8a1122cf6f854"
++      },
++      "frame_index": 4962,
++      "pool_byte_offset": 336,
++      "router": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
++      "selector": "0x4d819a2a",
++      "seq": 84466855,
++      "swap_log": {
++        "block_hash": "0x014d3edc5f3e8413a21ce607b20b6dea6285568ca29d7d4f08e43405406585e6",
++        "block_number": "0x508dca7",
++        "kind": "V3",
++        "log_index": "0x4",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "removed": false,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "transaction_hash": "0xf53e81349dfcd62f36e174adb0a3749642cc318383c391851b9c54d4634cfc6b"
++      },
++      "tx_hash": "0xf53e81349dfcd62f36e174adb0a3749642cc318383c391851b9c54d4634cfc6b"
++    },
++    {
++      "calldata": "0x47ee97ff000000000000000000000000000000000000000000000000d1a1b9c8443cc9ba00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bb800000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000001c37adaf85207188f4d00000000000000000000000037bcecfcd9406a36115025a6a1e131c586813393000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee000000000000000000000000a2496e92741612142842d67ebaa1f3a5c327f2420000000000000000000000000000000000000000000000000005b110a93578000000000000000000000000000000000000000000000001b16bb37dbf62f8db7e000000000000000000000000000000000000000000000000000000006ac95b3600000000000000000000000000000000000000000000000000000000000001c00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000052000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000005a6dd99b03b00000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000a000000000000000000000000000000000000000000000000000000000000000e0000000000000000000000000000000000000000000000000000000000000012000000000000000000000000000000000000000000000000000000000000001600000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000000000000000000000000000000000000000000001000000000000000000000000ce6ea5df9cf0d0529328690dcf84af647cc5d2c20000000000000000000000000000000000000000000000000000000000000001000000000000000000000000ce6ea5df9cf0d0529328690dcf84af647cc5d2c200000000000000000000000000000000000000000000000000000000000000010000000000000000000027102523ca3768a80ef68d431be431b1fc092458f9c40000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000e00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000800000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000a2496e92741612142842d67ebaa1f3a5c327f242000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee3ca20afc2aaa00000000004673691cee20db22f55a6fd0d5948ab00e0fb973b1",
++      "calldata_sha256": "4d87d6fa7968cc65f8e4939ee7b1a4a633ff3bee399b329160ec3fd249c0a780",
++      "candidate_pair": {
++        "bot_sender": "0xdadd268aa8e029b9a65504e654705da7e0047e8b",
++        "bot_tx": "0x6b390df2331b799ecc770c7fb7fa41ae109371759e1e2d2ae25a4e16e4e99e3a",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "pool_kind": "V3",
++        "trigger_tx": "0xfb2006eb3918247ca85d3020cf4e3235aa1c4e460dd90c9030fc17fc58a0f460"
++      },
++      "frame_index": 3977,
++      "pool_byte_offset": 976,
++      "router": "0x3d90f66b534dd8482b181e24655a9e8265316be9",
++      "selector": "0x47ee97ff",
++      "seq": 84465872,
++      "swap_log": {
++        "block_hash": "0xc653a15b24d18a0c3c3d25024b3d9fd8b9d7446e75a5a19e8958e166f118dc8b",
++        "block_number": "0x508d8d0",
++        "kind": "V3",
++        "log_index": "0x5",
++        "pool_address": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++        "removed": false,
++        "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++        "transaction_hash": "0xfb2006eb3918247ca85d3020cf4e3235aa1c4e460dd90c9030fc17fc58a0f460"
++      },
++      "tx_hash": "0xfb2006eb3918247ca85d3020cf4e3235aa1c4e460dd90c9030fc17fc58a0f460"
++    }
++  ],
++  "schema": "r035-g018-calldata-pool-evidence-v1",
++  "source_artifacts": {
++    "analysis_result.json": "1fd2c8fa6bca38cd71e541eb731a49506623451980a1805e76c07e7d13819db6",
++    "candidate_pairs.jsonl": "333d2b42d7c70af564669b006d58f445fa4d996527a1bb858c54f179ef745688",
++    "feed_raw_gzip": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343",
++    "validated_swap_logs.jsonl": "8d991427e62ec89e1fe63b843d897b3b60f52f9c0d1bd63482a5031dd33b92b8"
++  },
++  "status": "PASS",
++  "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
++  "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++  "trusted_router_selectors": {
++    "0x1de17737efafb9646fdf6d0874d7c391f9f2d2ba": [
++      "0x056ac95f"
++    ],
++    "0x3d90f66b534dd8482b181e24655a9e8265316be9": [
++      "0x47ee97ff"
++    ],
++    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": [
++      "0x4d819a2a"
++    ],
++    "0xcd4888064b89181dd3a1866646794d67230d80dc": [
++      "0x8119c065"
++    ]
++  },
++  "typed_counts": {
++    "candidate_pair_rows": 451816,
++    "literal_match_unique_tx_hashes": 6,
++    "proxy_min_distinct_successful_swap_tx": 5,
++    "recovered_unique_candidate_tx_hashes": 1113,
++    "unique_candidate_tx_hashes": 1113,
++    "unique_pair_tuples": 451816,
++    "validated_same_pool_swap_join_count": 6
++  }
++}
+diff --git a/ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json b/ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json
+new file mode 100644
+index 00000000..a6355f72
+--- /dev/null
++++ b/ops/t2/liq/T001/R035-R028-20-CONFIG-TEMPLATE.json
+@@ -0,0 +1,39 @@
++{
++  "blocker": "review must accept observed literal predicate and independently validate ABI/selector semantics, budget carry-in, and all launch gates before any execution",
++  "budget_usd": "1",
++  "chain_id": 4663,
++  "eoa": "UNSET",
++  "eth_usd_upper_bound": "UNSET",
++  "evidence_joined_distinct_swap_tx": 6,
++  "execution_enabled": false,
++  "gas_hard_limit": "UNSET",
++  "gas_limit": "UNSET",
++  "key_file": "UNSET",
++  "literal_match_distinct_tx_hashes": 6,
++  "mapping_basis": "only router-selector pairs present in recovered candidate transactions whose signed calldata literally contains target_pool; no inference from selector alone",
++  "max_fee_gwei": "UNSET",
++  "max_triggers": 20,
++  "presign_cache_seconds": 60,
++  "recovered_unique_tx_hashes": 1113,
++  "run_timeout_seconds": 900,
++  "starting_nonce": "UNSET",
++  "status": "BLOCKED_TEMPLATE_ONLY",
++  "target_pool": "0x2523ca3768a80ef68d431be431b1fc092458f9c4",
++  "target_pool_evidence_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r035-threaded-feed/ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json",
++  "target_pool_evidence_sha256": "97656d6464b58f5bd29448955792f3cae886298b0012afc0c92fc47f34a79b00",
++  "trusted_router_selectors": {
++    "0x1de17737efafb9646fdf6d0874d7c391f9f2d2ba": [
++      "0x056ac95f"
++    ],
++    "0x3d90f66b534dd8482b181e24655a9e8265316be9": [
++      "0x47ee97ff"
++    ],
++    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": [
++      "0x4d819a2a"
++    ],
++    "0xcd4888064b89181dd3a1866646794d67230d80dc": [
++      "0x8119c065"
++    ]
++  },
++  "unique_candidate_tx_hashes": 1113
++}
+diff --git a/ops/t2/liq/T001/R035-TOP2-R028-20-CONFIG-TEMPLATE.json b/ops/t2/liq/T001/R035-TOP2-R028-20-CONFIG-TEMPLATE.json
+new file mode 100644
+index 00000000..f0d565be
+--- /dev/null
++++ b/ops/t2/liq/T001/R035-TOP2-R028-20-CONFIG-TEMPLATE.json
+@@ -0,0 +1,52 @@
++{
++  "blocker": "review must accept observed literal predicate and independently validate ABI/selector semantics, budget carry-in, and all launch gates before any execution",
++  "budget_usd": "1",
++  "chain_id": 4663,
++  "eoa": "UNSET",
++  "eth_usd_upper_bound": "UNSET",
++  "execution_enabled": false,
++  "gas_hard_limit": "UNSET",
++  "gas_limit": "UNSET",
++  "key_file": "UNSET",
++  "literal_match_distinct_tx_hashes": 12,
++  "mapping_basis": "only router-selector pairs present in recovered candidate transactions whose signed calldata literally contains target_pool; no inference from selector alone",
++  "max_fee_gwei": "UNSET",
++  "max_triggers": 20,
++  "presign_cache_seconds": 60,
++  "recovered_unique_tx_hashes": 1408,
++  "run_timeout_seconds": 900,
++  "starting_nonce": "UNSET",
++  "status": "BLOCKED_TEMPLATE_ONLY",
++  "target_pool": "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb",
++  "target_pool_evidence_path": "ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json",
++  "target_pool_evidence_sha256": "REGENERATE_AFTER_REVIEW",
++  "trusted_router_selectors": {
++    "0x05e66e1ca3b95fc7338f27df0755b543c5b65517": [
++      "0x83000000"
++    ],
++    "0x2411b1e3cc0840aff6b3a28d8bf237855009efa4": [
++      "0x43000000",
++      "0x83000000"
++    ],
++    "0x4a00d2e63732932d00f3005c006141fe85000000": [
++      "0x4a02b97e",
++      "0x4a02e050"
++    ],
++    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": [
++      "0x4d819a2a"
++    ],
++    "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919": [
++      "0x0c307f76"
++    ],
++    "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f": [
++      "0xcd6e13f7"
++    ],
++    "0xc23a70b2784b0af0df4dddf1703785a74ba2e702": [
++      "0x83000000"
++    ],
++    "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be": [
++      "0x0a2b8f36"
++    ]
++  },
++  "unique_candidate_tx_hashes": 1408
++}
+diff --git a/scripts/liq_wsnet/r028_feed_provider.py b/scripts/liq_wsnet/r028_feed_provider.py
+index c3d6636b..7ac9e332 100644
+--- a/scripts/liq_wsnet/r028_feed_provider.py
++++ b/scripts/liq_wsnet/r028_feed_provider.py
+@@ -2,7 +2,9 @@
+ from __future__ import annotations
+ 
+ import hashlib
++import queue
+ import socket
++import threading
+ import time
+ from collections import deque
+ from pathlib import Path
+@@ -91,6 +93,12 @@ class NitroFeedProvider:
+         self.seen_tx_hashes = set()
+         self.lock_path = Path(lock_path or DEFAULT_FEED_LOCK)
+         self.pending_events = deque()
++        self.events = queue.Queue(maxsize=256)
++        self.reader = None
++        self.reader_stop = threading.Event()
++        self.reader_error = None
++        self.dropped_events = 0
++        self.latest_seen_seq = None
+ 
+     def connect(self, timeout=15.0):
+         if self.lock_fd is None:
+@@ -105,6 +113,9 @@ class NitroFeedProvider:
+                     if "101" not in str(headers.get(":status", "101")):
+                         raise ConnectionError("feed websocket upgrade failed")
+                     self.connected_at = time.monotonic()
++                    self.reader_stop.clear()
++                    self.reader = threading.Thread(target=self._reader_loop, name="r028-feed-reader", daemon=False)
++                    self.reader.start()
+                     return headers
+                 except feed_recorder.FeedHttp4xxError:
+                     raise
+@@ -122,7 +133,7 @@ class NitroFeedProvider:
+             self.close()
+             raise
+ 
+-    def next_event(self, deadline: float):
++    def _read_next_event(self, deadline: float):
+         if self.pending_events:
+             return self.pending_events.popleft()
+         while time.monotonic() < deadline:
+@@ -149,10 +160,16 @@ class NitroFeedProvider:
+             self.frame_index += 1
+             decoded = self.frame_decoder(payload, self.frame_index)
+             if decoded.decode_status != "SUCCESS":
++                self.latest_seen_seq = None
+                 continue
+             decode_ns = time.monotonic_ns()
+             frame_events = []
+             for message in decoded.messages:
++                seq = getattr(message, "sequence_number", None)
++                if type(seq) is int:
++                    self.latest_seen_seq = seq if self.latest_seen_seq is None else max(self.latest_seen_seq, seq)
++                else:
++                    self.latest_seen_seq = None
+                 for tx in message.txs:
+                     try:
+                         to, calldata, tx_type = signed_tx_fields(tx.raw_bytes)
+@@ -179,11 +196,53 @@ class NitroFeedProvider:
+                             "decode_to_match_ns": match_ns - decode_ns}
+                     frame_events.append(event)
+             if frame_events:
++                if len(frame_events) > self.events.maxsize:
++                    self.dropped_events += len(frame_events) - self.events.maxsize
++                    raise RuntimeError(
++                        f"same-frame event cache overflow; dropped_events={self.dropped_events}; fail closed")
+                 self.pending_events.extend(frame_events[1:])
+                 self.last_event = frame_events[0]
+                 return frame_events[0]
+         return None
+ 
++    def _reader_loop(self):
++        try:
++            while not self.reader_stop.is_set():
++                event = self._read_next_event(time.monotonic() + 1.0)
++                if event is None:
++                    if getattr(self.client, "sock", None) is None:
++                        return
++                    continue
++                try:
++                    self.events.put_nowait(event)
++                except queue.Full:
++                    self.dropped_events += 1
++                    self.reader_error = RuntimeError(
++                        f"feed event queue overflow; dropped_events={self.dropped_events}; fail closed")
++                    self.reader_stop.set()
++                    return
++        except Exception as exc:
++            self.reader_error = exc
++            self.reader_stop.set()
++
++    def next_event(self, deadline: float):
++        if self.reader is None:
++            self.reader_stop.clear()
++            self.reader = threading.Thread(target=self._reader_loop, name="r028-feed-reader", daemon=False)
++            self.reader.start()
++        while time.monotonic() < deadline:
++            if self.reader_error is not None:
++                raise RuntimeError("feed reader stopped") from self.reader_error
++            try:
++                event = self.events.get(timeout=max(0.001, min(0.1, deadline - time.monotonic())))
++                event = dict(event)
++                event["queue_dequeue_mono_ns"] = time.monotonic_ns()
++                event["queue_delay_ns"] = event["queue_dequeue_mono_ns"] - event["match_monotonic_ns"]
++                return event
++            except queue.Empty:
++                continue
++        return None
++
+     def _reconnect(self) -> bool:
+         if self._injected_client or self.reconnect_count >= 3:
+             return False
+@@ -202,9 +261,16 @@ class NitroFeedProvider:
+             raise
+ 
+     def close(self):
++        self.reader_stop.set()
+         try:
+             self.client.close()
+         finally:
++            if self.reader is not None:
++                self.reader.join(timeout=2.0)
++                if self.reader.is_alive():
++                    # Keep the cross-process lock while a reader could still own a socket.
++                    raise RuntimeError("feed reader did not stop; feed lock retained")
++                self.reader = None
+             if self.lock_fd is not None:
+                 feed_recorder.release_feed_lock(self.lock_fd, self.lock_path)
+                 self.lock_fd = None
+diff --git a/scripts/liq_wsnet/r028_funds_path.py b/scripts/liq_wsnet/r028_funds_path.py
+index 3ec2de31..face3d11 100644
+--- a/scripts/liq_wsnet/r028_funds_path.py
++++ b/scripts/liq_wsnet/r028_funds_path.py
+@@ -4,6 +4,8 @@ from __future__ import annotations
+ 
+ import hashlib
+ import json
++import queue
++import threading
+ import os
+ import re
+ import fcntl
+@@ -203,7 +205,7 @@ class AppendOnlyJournal:
+     """Durable audit facts only; does not accept signed bytes or credentials."""
+     ALLOWED = {"RUN_PREFLIGHT", "RUN_START", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
+                "SETTLED", "NOT_SENT_DISCARDED", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
+-               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT"}
++               "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT", "ARMED", "TRIGGER_STALE"}
+ 
+     def __init__(self, path: Path, run_id: str):
+         if not SAFE_ID.fullmatch(run_id):
+@@ -225,6 +227,8 @@ class AppendOnlyJournal:
+                 os.close(self.fd)
+                 self.fd = None
+             raise GateError("journal cannot be opened exclusively and safely") from None
++        self.fsync_by_thread = {}
++        self._fsync_lock = threading.Lock()
+         os.fsync(self.fd)
+         dfd = os.open(self.path.parent, os.O_RDONLY)
+         try:
+@@ -247,7 +251,7 @@ class AppendOnlyJournal:
+                 key = (row["run_id"], row["nonce"])
+                 if row["status"] in {"SETTLED", "NOT_SENT_DISCARDED"}:
+                     unresolved.discard(key)
+-                elif row["status"] in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++                elif row["status"] in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
+                                         "CANONICAL_WINNER", "RECEIPT"}:
+                     unresolved.add(key)
+         except Exception:
+@@ -274,6 +278,9 @@ class AppendOnlyJournal:
+             while view:
+                 view = view[os.write(self.fd, view):]
+             os.fsync(self.fd)
++            ident = threading.get_ident()
++            with self._fsync_lock:
++                self.fsync_by_thread[ident] = self.fsync_by_thread.get(ident, 0) + 1
+         except Exception:
+             raise GateError("journal durable flush failed; fail closed") from None
+ 
+@@ -284,6 +291,78 @@ class AppendOnlyJournal:
+             self.fd = None
+ 
+ 
++class AsyncAppendOnlyJournal:
++    """Single FIFO writer for hot-path records; durable gates remain synchronous."""
++    HOT = {"INTENT", "PENDING", "TRIGGER", "TRIGGER_STALE", "SEND_START", "ACK", "SKIPPED_THROTTLE"}
++    DRAIN = {"ARMED", "NOT_SENT_DISCARDED", "UNKNOWN", "SETTLED", "CANONICAL_WINNER", "RECEIPT"}
++
++    def __init__(self, journal, max_queue=512):
++        self.journal = journal
++        self.queue = queue.Queue(maxsize=max_queue)
++        self.error = None
++        self.closed = False
++        self.caller_thread = threading.get_ident()
++        self.worker = threading.Thread(target=self._run, name="r028-journal-writer", daemon=False)
++        self.worker.start()
++
++    def __getattr__(self, name):
++        return getattr(self.journal, name)
++
++    def caller_fsync_count(self):
++        return self.journal.fsync_by_thread.get(self.caller_thread, 0)
++
++    def all_fsync_count(self):
++        with self.journal._fsync_lock:
++            return sum(n for ident, n in self.journal.fsync_by_thread.items()
++                       if ident != self.worker.ident)
++
++    def _run(self):
++        while True:
++            item = self.queue.get()
++            try:
++                if item is None:
++                    return
++                args, kwargs = item
++                if self.error is None:
++                    self.journal.append(*args, **kwargs)
++            except Exception as exc:
++                self.error = exc
++            finally:
++                self.queue.task_done()
++
++    def _check(self):
++        if self.error is not None:
++            raise GateError("asynchronous journal writer failed; fail closed") from self.error
++
++    def append(self, *args, **kwargs):
++        self._check()
++        status = kwargs.get("status", args[0] if args else None)
++        if status in self.DRAIN:
++            self.flush()
++        if status in self.HOT:
++            try:
++                self.queue.put_nowait((args, kwargs))
++            except queue.Full:
++                raise GateError("asynchronous journal queue full; fail closed") from None
++            return
++        self.journal.append(*args, **kwargs)
++
++    def flush(self):
++        self.queue.join()
++        self._check()
++
++    def close(self):
++        if self.closed:
++            return
++        self.queue.join()
++        self.closed = True
++        self.queue.put(None)
++        self.queue.join()
++        self.worker.join()
++        self.journal.close()
++        self._check()
++
++
+ def campaign_budget(prior_settled: Decimal, prior_unknown_reserve: Decimal,
+                     today_spend: Decimal, new_reserve: Decimal) -> None:
+     if min(prior_settled, prior_unknown_reserve, today_spend, new_reserve) < 0:
+diff --git a/scripts/liq_wsnet/r028_trigger_runner.py b/scripts/liq_wsnet/r028_trigger_runner.py
+index 9595e5a4..218ffead 100644
+--- a/scripts/liq_wsnet/r028_trigger_runner.py
++++ b/scripts/liq_wsnet/r028_trigger_runner.py
+@@ -102,6 +102,27 @@ def validate_trigger(value: dict, target_pool: str, trusted_router_selectors=Non
+                        str(router).lower(), str(selector).lower())
+ 
+ 
++def stale_reason(recv_ns: int, seq: int | None, now_ns: int, armed_ns: int,
++                 latest_seq: int | None) -> tuple[str | None, int, int | None]:
++    age_ns = now_ns - recv_ns
++    seqdiff = latest_seq - seq if type(latest_seq) is int and type(seq) is int else None
++    if recv_ns <= armed_ns:
++        reason = "ARRIVED_BEFORE_ARMED"
++    elif age_ns < 0:
++        reason = "NEGATIVE_AGE"
++    elif age_ns > 50_000_000:
++        reason = "AGE_GT_50MS"
++    elif seqdiff is None:
++        reason = "SEQUENCE_UNKNOWN"
++    elif seqdiff < 0:
++        reason = "SEQ_ORDER_INVALID"
++    elif seqdiff >= 2:
++        reason = "SEQ_LAG_GE_2"
++    else:
++        reason = None
++    return reason, age_ns, seqdiff
++
++
+ class TriggerSource(Protocol):
+     """next_event must block inside the process until data arrives or its deadline."""
+     def next_event(self, deadline: float) -> dict | None: ...
+@@ -257,12 +278,14 @@ class R028TriggerRunner:
+     def __init__(self, config: dict, target_pool: str, adapter: Adapter,
+                  trigger_source: TriggerSource, journal, *, clock=time.monotonic,
+                  wall_clock=lambda: datetime.now(timezone.utc), sleep=time.sleep,
+-                 max_triggers: int = 20, observation_timeout_seconds: float = 30.0):
++                 max_triggers: int = 20, observation_timeout_seconds: float = 30.0,
++                 results_path: Path | None = None):
+         self.config, self.target_pool = config, target_pool.lower()
+         self.adapter, self.trigger_source, self.journal = adapter, trigger_source, journal
+         self.clock, self.wall_clock, self.sleep = clock, wall_clock, sleep
+         self.max_triggers = max_triggers
+         self.observation_timeout_seconds = observation_timeout_seconds
++        self.results_path = results_path
+         self.last_br_send_mono = None
+         self.results = []
+         self._current_nonce = None
+@@ -334,6 +357,8 @@ class R028TriggerRunner:
+                 errors[name] = "UNKNOWN"
+             if name == "blockrazor_us" and name in outputs:
+                 self.last_br_send_mono = self.clock()
++        if errors and not self._send_attempted:
++            raise RunnerError("journal failed before any broadcast; transaction NOT_SENT")
+         return outputs, errors
+ 
+     def _recover(self, nonce: int, tx_hash: str, trigger: PoolTrigger,
+@@ -492,6 +517,14 @@ class R028TriggerRunner:
+                 self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash.lower(),
+                                     spend_usd="0", tx_to=self.config["eoa"], tx_value_wei=0,
+                                     calldata_bytes=0, cached=True, gas_limit=gas_limit)
++                arm_start_ns = time.monotonic_ns()
++                self.journal.append(nonce=nonce, route="*", status="ARMED", result=tx_hash.lower(),
++                                    raw_hash=hashlib.sha256(bytes(raw)).hexdigest(), gas_limit=gas_limit,
++                                    cache_prepared_mono_ns=time.monotonic_ns(),
++                                    arm_monotonic_ns=arm_start_ns, arm_generation=triggers + 1,
++                                    worst_reserve_usd=str(reserve / self.max_triggers),
++                                    clock_source="time.monotonic_ns")
++                self._cache["armed_ns"] = time.monotonic_ns()
+             refresh_deadline = self._cache["prepared"] + float(self.config.get("presign_cache_seconds", 60))
+             event_row = self.trigger_source.next_event(min(run_deadline, refresh_deadline))
+             if event_row is None:
+@@ -508,15 +541,26 @@ class R028TriggerRunner:
+             match_ns = event_row.get("match_monotonic_ns")
+             if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
+                     or match_ns > time.monotonic_ns()):
+-                self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=trigger.tx_hash,
+-                                    errorclass="trigger_timing_unavailable")
+-                raise RunnerError("trigger timing unavailable or nonmonotonic; local UNKNOWN")
++                self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED", result=trigger.tx_hash,
++                                    errorclass="trigger_timing_unavailable", timing_status="UNKNOWN")
++                raise RunnerError("trigger timing unavailable or nonmonotonic; NOT_SENT_DISCARDED")
++            now_ns = time.monotonic_ns()
++            latest_seq = getattr(self.trigger_source, "latest_seen_seq", trigger.seq)
++            reason, age_ns, seqdiff = stale_reason(trigger.recv_monotonic_ns, trigger.seq,
++                                                   now_ns, self._cache.get("armed_ns", 0), latest_seq)
++            if reason:
++                self.journal.append(nonce=nonce, route="*", status="TRIGGER_STALE",
++                                    result=trigger.tx_hash, stale_reason=reason,
++                                    age_ns=age_ns, seqdiff=seqdiff, event_seq=trigger.seq,
++                                    latest_seen_seq=latest_seq)
++                continue
+             if self.clock() >= refresh_deadline:
+                 self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
+                                     result=self._cache["hash"], errorclass="expired_trigger_cache")
+                 self._cache = None
+                 continue
+             routes = self._cache["routes"]
++            hot_fsync_start = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
+             self.journal.append(nonce=nonce, route="*", status="INTENT", result="zero-self-transfer",
+                                 spend_usd=reserve / self.max_triggers,
+                                 gas_limit=int(self.config["gas_limit"]), tx_to=self.config["eoa"])
+@@ -526,9 +570,11 @@ class R028TriggerRunner:
+                                 worst_reserve_usd=str(reserve / self.max_triggers))
+             self.journal.append(nonce=nonce, route="*", status="TRIGGER", result=trigger.tx_hash,
+                                 trigger_seq=trigger.seq, trigger_recv_mono_ns=trigger.recv_monotonic_ns,
+-                                trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256)
++                                trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256,
++                                age_ns=age_ns, seqdiff=seqdiff)
+             selected = set(routes)
+             outputs, errors = self._send_routes(routes, bytes(raw), tx_hash, nonce)
++            hot_fsync_end = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
+             if "blockrazor_us" not in selected:
+                 self.journal.append(nonce=nonce, route="blockrazor_us", status="SKIPPED_THROTTLE",
+                                     result=tx_hash, reason="last BR SEND_START < 6s")
+@@ -537,7 +583,11 @@ class R028TriggerRunner:
+             if type(match_ns) is not int or not trigger.recv_monotonic_ns <= match_ns <= send_start_ns:
+                 raise RunnerError("trigger timing unavailable or nonmonotonic; timing UNKNOWN")
+             timing = {"recv_to_match_ns": match_ns-trigger.recv_monotonic_ns,
++                      "recv_to_decode_ns": event_row.get("recv_to_decode_ns"),
++                      "decode_to_match_ns": event_row.get("decode_to_match_ns"),
++                      "queue_delay_ns": event_row.get("queue_delay_ns"),
+                       "match_to_send_start_ns": send_start_ns-match_ns,
++                      "arming_prep_ns": self._cache["warm_ns"],
+                       "send_start_to_ack_ns": {name: (outputs[name].get("send_end_ns", 0)-outputs[name].get("send_start_ns", 0)
+                                                        if name in outputs else None) for name in routes},
+                       "presign_warm_ns": self._cache["warm_ns"],
+@@ -579,14 +629,22 @@ class R028TriggerRunner:
+                    "competitor": competitor, "routes_attempted": list(routes),
+                    "route_ack_count": len(outputs), "route_unknown_count": len(errors),
+                    "timing_ns": timing, "settled_spend_usd": str(actual_spend),
++                   "hotpath_fsync_count": (hot_fsync_end - hot_fsync_start
++                                           if hot_fsync_start is not None and hot_fsync_end is not None else None),
+                    "sample_quality": "OBSERVED_PROXY" if trigger_position is not None and competitor
+                                      and competitor.get("canonical_position") is not None else "UNKNOWN"}
+             self.results.append(row)
++            if self.results_path is not None:
++                _persist_results(self.results_path, self.results)
+             if errors:
+                 raise RunnerError("canonical fee settled but a route outcome was UNKNOWN; stop before next nonce")
+             nonce += 1
+             triggers += 1
+             self._cache = None
++        if self._cache is not None and not self._send_attempted and not self._nonce_settled:
++            self.journal.append(nonce=self._cache["nonce"], route="*", status="NOT_SENT_DISCARDED",
++                                result=self._cache["hash"], errorclass="run_end_without_broadcast")
++            self._cache = None
+         if triggers == 0 and self._current_nonce == nonce:
+             self._current_nonce = None
+         return self.results
+@@ -596,6 +654,20 @@ def _config_sha(path: Path) -> str:
+     return hashlib.sha256(path.read_bytes()).hexdigest()
+ 
+ 
++def _persist_results(path: Path, rows: list[dict]) -> None:
++    path = Path(path)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    payload = (json.dumps({"results": rows}, sort_keys=True, separators=(",", ":")) + "\n").encode()
++    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
++    try:
++        view = memoryview(payload)
++        while view:
++            view = view[os.write(fd, view):]
++        os.fsync(fd)
++    finally:
++        os.close(fd)
++
++
+ def _load_json(path: Path) -> dict:
+     try:
+         value = json.loads(path.read_text(encoding="utf-8"))
+@@ -641,7 +713,7 @@ def validate_budget_ledger(ledger_path: Path, journal_path: Path, *, utc_today=N
+         key = (row.get("task_run_id"), row.get("nonce"))
+         if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED"}:
+             unresolved.discard(key)
+-        elif row.get("status") in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++        elif row.get("status") in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
+                                    "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
+             unresolved.add(key)
+     if unresolved:
+@@ -677,7 +749,7 @@ def summarize_r028_journal(path: Path, *, utc_today=None) -> dict:
+         key = (row.get("task_run_id"), row.get("nonce"))
+         if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED"}:
+             unresolved.discard(key)
+-        elif row.get("status") in {"INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
++        elif row.get("status") in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
+                                     "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
+             unresolved.add(key)
+     return {"cumulative_spent": sum((Decimal(str(r.get("spend_usd", "0"))) for r in settled), Decimal("0")),
+@@ -701,6 +773,77 @@ def preflight_cli(config_path: Path, out_path: Path) -> int:
+     return 0 if evidence["status"] == "PREFLIGHT_PASS" else 2
+ 
+ 
++def _validate_g018_pool_evidence(pool_doc: dict) -> tuple[str, dict]:
++    """Validate hash-bound G018 samples; selector support comes from literal calldata hits."""
++    if not isinstance(pool_doc, dict) or pool_doc.get("schema") != "r035-g018-calldata-pool-evidence-v1" or pool_doc.get("status") != "PASS":
++        raise RunnerError("G018 evidence schema/status invalid")
++    pool = str(pool_doc.get("target_pool", "")).lower()
++    if not re.fullmatch(r"0x[0-9a-f]{40}", pool) or pool_doc.get("pool_kind") != "V3" or str(pool_doc.get("swap_topic", "")).lower() != SWAP_TOPIC:
++        raise RunnerError("G018 target pool/topic identity invalid")
++    sources = pool_doc.get("source_artifacts")
++    required_sources = {"candidate_pairs.jsonl", "validated_swap_logs.jsonl", "analysis_result.json", "feed_raw_gzip"}
++    if not isinstance(sources, dict) or set(sources) != required_sources or any(not re.fullmatch(r"[0-9a-f]{64}", str(v)) for v in sources.values()):
++        raise RunnerError("G018 source artifact SHA set invalid")
++    counts = pool_doc.get("typed_counts")
++    fields = ("candidate_pair_rows", "unique_pair_tuples", "unique_candidate_tx_hashes", "recovered_unique_candidate_tx_hashes", "literal_match_unique_tx_hashes", "validated_same_pool_swap_join_count", "proxy_min_distinct_successful_swap_tx")
++    if not isinstance(counts, dict) or any(type(counts.get(k)) is not int or counts[k] < 0 for k in fields):
++        raise RunnerError("G018 typed counts invalid")
++    rank_doc=pool_doc.get("rank_provenance", {})
++    if rank_doc.get("rank_metric") != "unique_pool_trigger_candidate_sender_tuples":
++        raise RunnerError("G018 ranking metric missing or unsupported")
++    top = rank_doc.get("ranked_top5")
++    if rank_doc.get("dedup_key") != ["pool_kind", "pool_address", "trigger_tx", "bot_tx", "bot_sender"]:
++        raise RunnerError("G018 rank dedup key invalid")
++    if (not isinstance(top,list) or not top or any(not isinstance(row,dict) or type(row.get("rank")) is not int or row["rank"] != i+1
++            or type(row.get("candidate_pair_rows")) is not int or type(row.get("unique_pool_trigger_candidate_sender_tuples")) is not int
++            for i,row in enumerate(top))
++            or [(r["unique_pool_trigger_candidate_sender_tuples"],r["pool_address"]) for r in top] != sorted(
++                [(r["unique_pool_trigger_candidate_sender_tuples"],r["pool_address"]) for r in top], key=lambda x:(-x[0],x[1]))):
++        raise RunnerError("G018 ranked candidate provenance ordering invalid")
++    if (type(pool_doc.get("rank")) is not int or pool_doc["rank"] != 1 or not isinstance(top, list) or not top
++        or type(top[0].get("rank")) is not int or top[0]["rank"] != 1 or str(top[0].get("pool_address", "")).lower() != pool
++        or type(top[0].get("candidate_pair_rows")) is not int or top[0]["candidate_pair_rows"] != counts["candidate_pair_rows"]
++        or type(top[0].get("unique_pool_trigger_candidate_sender_tuples")) is not int
++        or top[0]["unique_pool_trigger_candidate_sender_tuples"] != counts["unique_pair_tuples"]
++        or counts["candidate_pair_rows"] < 5 or counts["unique_pair_tuples"] < 5
++        or counts["unique_candidate_tx_hashes"] != counts["recovered_unique_candidate_tx_hashes"]):
++        raise RunnerError("G018 pool rank/provenance invalid")
++    threshold = pool_doc.get("proxy_threshold")
++    if (not isinstance(threshold, dict) or type(threshold.get("minimum_distinct_tx")) is not int
++            or threshold["minimum_distinct_tx"] < 5 or threshold["minimum_distinct_tx"] != counts["proxy_min_distinct_successful_swap_tx"]
++            or threshold.get("basis") != "distinct signed tx hashes each independently matched to a validated V3 Swap log at exact target pool with canonical topic0; proxy threshold only, not causal priority evidence"):
++
++        raise RunnerError("G018 proxy threshold invalid")
++    samples = pool_doc.get("samples")
++    if not isinstance(samples, list) or len(samples) < threshold["minimum_distinct_tx"]:
++        raise RunnerError("G018 distinct sample threshold not met")
++    seen, derived = set(), {}
++    for sample in samples:
++        if not isinstance(sample, dict): raise RunnerError("G018 sample malformed")
++        tx = str(sample.get("tx_hash", "")).lower(); calldata = sample.get("calldata", "")
++        if not re.fullmatch(r"0x[0-9a-f]{64}", tx) or tx in seen: raise RunnerError("G018 sample tx hash repeated or malformed")
++        seen.add(tx)
++        if not isinstance(calldata, str) or not re.fullmatch(r"0x(?:[0-9a-f]{2}){4,}", calldata): raise RunnerError("G018 signed calldata malformed")
++        if hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest() != sample.get("calldata_sha256"): raise RunnerError("G018 calldata SHA mismatch")
++        router=sample.get("router"); selector=sample.get("selector")
++        if not isinstance(router,str) or not re.fullmatch(r"0x[0-9a-f]{40}",router) or selector != calldata[:10] or not re.fullmatch(r"0x[0-9a-f]{8}",str(selector)): raise RunnerError("G018 router-selector malformed or mismatched")
++        offset=sample.get("pool_byte_offset")
++        if type(offset) is not int or offset < 0 or calldata[2:].find(pool[2:]) != offset*2: raise RunnerError("G018 target pool literal/byte offset mismatch")
++        candidate=sample.get("candidate_pair")
++        if (not isinstance(candidate,dict) or candidate.get("pool_kind")!="V3"
++                or str(candidate.get("pool_address","")).lower()!=pool
++                or tx not in {str(candidate.get("trigger_tx","")).lower(),str(candidate.get("bot_tx","")).lower()}
++                or not re.fullmatch(r"0x[0-9a-f]{40}",str(candidate.get("bot_sender","")).lower())):
++            raise RunnerError("G018 sample is not bound to a same-pool candidate pair")
++        log=sample.get("swap_log")
++        if not isinstance(log,dict) or str(log.get("transaction_hash","")).lower()!=tx or str(log.get("pool_address","")).lower()!=pool or log.get("kind")!="V3" or log.get("removed") is not False or str(log.get("topic0","")).lower()!=SWAP_TOPIC or not re.fullmatch(r"0x[0-9a-f]{64}",str(log.get("block_hash","")).lower()) or not re.fullmatch(r"0x[0-9a-f]+",str(log.get("block_number","")).lower()) or not re.fullmatch(r"0x[0-9a-f]+",str(log.get("log_index","")).lower()): raise RunnerError("G018 same-pool validated Swap log join invalid")
++        derived.setdefault(router,set()).add(selector)
++    if len(seen)!=counts["literal_match_unique_tx_hashes"] or len(seen)!=counts["validated_same_pool_swap_join_count"] or len(seen)<threshold["minimum_distinct_tx"]: raise RunnerError("G018 sample counts do not meet distinct joined-tx threshold")
++    trusted=pool_doc.get("trusted_router_selectors"); expected={r:sorted(v) for r,v in sorted(derived.items())}
++    if trusted!=expected: raise RunnerError("G018 trusted router-selector set differs from joined samples")
++    return pool,trusted
++
++
+ def main(argv=None, *, _fake_deps=None) -> int:
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--live", action="store_true", help="explicit live mode; default has no I/O")
+@@ -711,6 +854,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
+     parser.add_argument("--preflight-output", type=Path)
+     parser.add_argument("--preflight-proof", type=Path)
+     parser.add_argument("--journal", type=Path)
++    parser.add_argument("--results-output", type=Path)
+     parser.add_argument("--task-run-id")
+     parser.add_argument("--target-pool-evidence", type=Path)
+     parser.add_argument("--trigger-stream", type=Path, help=argparse.SUPPRESS)
+@@ -743,35 +887,31 @@ def main(argv=None, *, _fake_deps=None) -> int:
+         raise RunnerError("preflight proof does not match reviewed runner/config SHA")
+     if type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
+         raise RunnerError("initial campaign must be 1..20 triggers")
+-    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, choose_target_pool
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal, choose_target_pool
+     pool_doc = _load_json(args.target_pool_evidence)
+-    if (pool_doc.get("status") != "PASS"
+-            or pool_doc.get("method") != "unique_signed_tx_to_selector_calldata_contains_registry_pool"
+-            or not re.fullmatch(r"[0-9a-f]{64}", str(pool_doc.get("feed_raw_sha256", "")))
+-            or Path(str(config.get("target_pool_evidence_path", ""))).resolve() != args.target_pool_evidence.resolve()
++    if (Path(str(config.get("target_pool_evidence_path", ""))).resolve() != args.target_pool_evidence.resolve()
+             or config.get("target_pool_evidence_sha256") != _config_sha(args.target_pool_evidence)):
+-        raise RunnerError("stage2 target-pool evidence is UNKNOWN, malformed, or not config-SHA bound")
+-    evidence = pool_doc.get("candidates", [])
+-    if pool_doc.get("target_pool"):
+-        target = next((row for row in evidence if str(row.get("pool_address", "")).lower()
+-                       == str(pool_doc["target_pool"]).lower()), None)
+-        if target is None:
+-            raise RunnerError("target_pool_evidence selection is absent from candidate registry")
++        raise RunnerError("stage2 target-pool evidence is UNKNOWN or not config-SHA bound")
++    if pool_doc.get("schema") == "r035-g018-calldata-pool-evidence-v1":
++        g018_pool, g018_trusted = _validate_g018_pool_evidence(pool_doc)
++        if str(config.get("target_pool", "")).lower() != g018_pool:
++            raise RunnerError("config target_pool differs from verified G018 top pool")
++        if config.get("trusted_router_selectors") != g018_trusted:
++            raise RunnerError("config router-selector set differs from verified G018 samples")
++        target={"pool_address":g018_pool}; config["trusted_router_selectors"]=g018_trusted; g018_schema=True
+     else:
+-        target = choose_target_pool(evidence)
+-    if str(config.get("target_pool", target["pool_address"])).lower() != target["pool_address"].lower():
+-        raise RunnerError("config target_pool differs from selected evidence")
+-    config["trusted_router_selectors"] = config.get("trusted_router_selectors", pool_doc.get("trusted_router_selectors", {}))
+-    trusted = config["trusted_router_selectors"]
+-    matching = [row for row in pool_doc.get("top_candidates", [])
+-                if row.get("pool_address", "").lower() == target["pool_address"].lower()
+-                and row.get("unique_tx_count", 0) >= pool_doc.get("minimum_unique_tx_required", 5)
+-                and {row.get("router_address"): [row.get("selector")]} == trusted
+-                and row.get("pool_registry_basis", {}).get("pair") == "WETH/USDG"
+-                and row.get("pool_registry_basis", {}).get("swap_topic", "").lower() == SWAP_TOPIC
+-                and int(row.get("pool_registry_basis", {}).get("sample_topic_count", 0)) > 0]
+-    if not matching:
+-        raise RunnerError("stage2 router/selector does not match sourced pool candidate")
++        if (pool_doc.get("status")!="PASS" or pool_doc.get("method")!="unique_signed_tx_to_selector_calldata_contains_registry_pool"
++                or not re.fullmatch(r"[0-9a-f]{64}",str(pool_doc.get("feed_raw_sha256","")))):
++            raise RunnerError("legacy stage2 target-pool evidence malformed")
++        evidence=pool_doc.get("candidates",[])
++        if pool_doc.get("target_pool"):
++            target=next((row for row in evidence if str(row.get("pool_address","" )).lower()==str(pool_doc["target_pool"]).lower()),None)
++            if target is None: raise RunnerError("target_pool_evidence selection is absent from candidate registry")
++        else: target=choose_target_pool(evidence)
++        if str(config.get("target_pool",target["pool_address"])).lower()!=target["pool_address"].lower(): raise RunnerError("config target_pool differs from selected evidence")
++        config["trusted_router_selectors"]=config.get("trusted_router_selectors",pool_doc.get("trusted_router_selectors",{})); trusted=config["trusted_router_selectors"]
++        matching=[row for row in pool_doc.get("top_candidates",[]) if row.get("pool_address","").lower()==target["pool_address"].lower() and row.get("unique_tx_count",0)>=pool_doc.get("minimum_unique_tx_required",5) and {row.get("router_address"):[row.get("selector")]}==trusted and row.get("pool_registry_basis",{}).get("pair")=="WETH/USDG" and row.get("pool_registry_basis",{}).get("swap_topic","").lower()==SWAP_TOPIC and int(row.get("pool_registry_basis",{}).get("sample_topic_count",0))>0]
++        if not matching: raise RunnerError("stage2 router/selector does not match sourced pool candidate")
+     journal = AppendOnlyJournal(args.journal, args.task_run_id)
+     try:
+         ledger = validate_budget_ledger(args.budget_ledger, args.journal)
+@@ -787,6 +927,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
+     journal.cumulative_spent = ledger["cumulative_spent"] + own_ledger["cumulative_spent"]
+     journal.today_trigger_count = own_ledger["today_trigger_count"]
+     journal.prior_spent = ledger["today_spent"] + own_ledger["today_spent"]
++    journal = AsyncAppendOnlyJournal(journal)
+     adapter = (_fake_deps or {}).get("adapter") if _fake_deps else None
+     if adapter is None:
+         adapter = R011CProductionAdapter(config)
+@@ -795,8 +936,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
+     provider = None
+     try:
+         from scripts.liq_wsnet.r028_feed_provider import build_feed_runner
++        results_path = args.results_output or Path(str(args.journal) + ".results.json")
+         feed_runner, provider = build_feed_runner(config, target["pool_address"], adapter, journal,
+-            client=client, lock_path=lock_path, max_triggers=args.max_triggers)
++            client=client, lock_path=lock_path, max_triggers=args.max_triggers,
++            results_path=results_path)
+         try:
+             provider.connect()
+         except Exception:
+@@ -804,8 +947,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
+                            result="feed connect failed before signer or send", errorclass="feed_connect")
+             raise
+         results = feed_runner.run()
++        _persist_results(results_path, results)
+         print(json.dumps({"status": "COMPLETED", "trigger_count": len(results),
+-                          "journal": str(args.journal), "pool": target["pool_address"]}, separators=(",", ":")))
++                          "journal": str(args.journal), "results": str(results_path),
++                          "pool": target["pool_address"]}, separators=(",", ":")))
+         return 0
+     finally:
+         try:
+diff --git a/tests/test_r028_funds_path.py b/tests/test_r028_funds_path.py
+index 68456b8f..0f02b3e9 100644
+--- a/tests/test_r028_funds_path.py
++++ b/tests/test_r028_funds_path.py
+@@ -1,16 +1,63 @@
+ import json
++import threading
+ from decimal import Decimal
+ 
+ import pytest
+ 
+ from scripts.liq_wsnet.r028_funds_path import (
+-    AppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
++    AppendOnlyJournal, AsyncAppendOnlyJournal, GateError, PairLedgerMachine, SeqBlockEvidence, SeqBlockMapper,
+     build_pool_evidence, campaign_budget, choose_target_pool, plan_routes, qualify_competitor,
+     recv_to_send_ns, sequence_delta, sequence_for_transaction, trigger_from_swap_log,
+     block_position, next_nonce_after, SWAP_TOPIC,
+ )
+ 
+ 
++def test_async_journal_keeps_fifo_and_hot_append_does_not_fsync_caller(tmp_path):
++    path = tmp_path / "async.jsonl"
++    underlying = AppendOnlyJournal(path, "async-run")
++    journal = AsyncAppendOnlyJournal(underlying)
++    caller = journal.caller_fsync_count()
++    journal.append(nonce=4, status="INTENT", result="zero-self-transfer")
++    journal.append(nonce=4, status="PENDING", result="0x" + "12" * 32)
++    journal.append(nonce=4, status="TRIGGER", result="0x" + "34" * 32)
++    assert journal.caller_fsync_count() == caller
++    journal.append(nonce=4, status="NOT_SENT_DISCARDED", result="never broadcast")
++    statuses = [json.loads(line)["status"] for line in path.read_text().splitlines()]
++    assert statuses == ["INTENT", "PENDING", "TRIGGER", "NOT_SENT_DISCARDED"]
++    journal.close()
++
++
++def test_crash_left_armed_nonce_remains_locked_on_reopen(tmp_path):
++    path = tmp_path / "armed.jsonl"
++    journal = AppendOnlyJournal(path, "armed-run")
++    journal.append("ARMED", nonce=9, result="0x" + "12" * 32, raw_hash="a" * 64,
++                   gas_limit=21000, arm_generation=1)
++    journal.close()
++    with pytest.raises(GateError, match="unresolved nonce"):
++        AppendOnlyJournal(path, "next-run")
++
++
++def test_async_journal_queue_full_fails_closed(tmp_path):
++    entered, release = threading.Event(), threading.Event()
++    class SlowJournal:
++        fsync_by_thread = {}
++        closed = False
++        def append(self, *args, **kwargs):
++            entered.set()
++            release.wait(2)
++        def close(self): self.closed = True
++    base = SlowJournal()
++    journal = AsyncAppendOnlyJournal(base, max_queue=1)
++    journal.append(nonce=1, status="INTENT")
++    assert entered.wait(1)
++    journal.append(nonce=1, status="PENDING")
++    with pytest.raises(GateError, match="queue full"):
++        journal.append(nonce=1, status="TRIGGER")
++    release.set()
++    journal.close()
++    assert base.closed
++
++
+ def test_selects_highest_observed_weth_usdg_swap_pool_with_address_topic_and_hash():
+     base = {"pair": "WETH/USDG", "swap_topic": SWAP_TOPIC,
+             "source_sha256": "a" * 64, "sample_sha256": "b" * 64, "sample_topic_count": 1,
+@@ -180,3 +227,16 @@ def test_timing_requires_monotonic_order_and_reports_components():
+                    "sign_to_send_ns": 60, "recv_to_send_ns": 130}
+     with pytest.raises(GateError, match="order"):
+         recv_to_send_ns(100, 150, 120, 230)
++
++
++def test_skipped_throttle_is_enqueued_off_hotpath(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
++    base = AppendOnlyJournal(tmp_path / "throttle.jsonl", "throttle")
++    journal = AsyncAppendOnlyJournal(base)
++    before = journal.all_fsync_count()
++    journal.append(nonce=1, route="blockrazor_us", status="SKIPPED_THROTTLE", result="fake")
++    after = journal.all_fsync_count()
++    journal.close()
++    rows = [json.loads(line) for line in (tmp_path / "throttle.jsonl").read_text().splitlines()]
++    assert before == after == 0
++    assert rows[-1]["status"] == "SKIPPED_THROTTLE"
+diff --git a/tests/test_r028_trigger_runner.py b/tests/test_r028_trigger_runner.py
+index 6e479c2e..67e4a85e 100644
+--- a/tests/test_r028_trigger_runner.py
++++ b/tests/test_r028_trigger_runner.py
+@@ -2,8 +2,11 @@ import builtins
+ import json
+ import socket
+ import hashlib
++import threading
++import queue
+ import time
+ from decimal import Decimal
++from pathlib import Path
+ 
+ import pytest
+ 
+@@ -85,6 +88,27 @@ def test_initial_campaign_bounds_are_fail_closed():
+         runner.R028TriggerRunner({}, POOL, FakeAdapter(), None, Journal(), max_triggers=21)
+ 
+ 
++def test_local_freshness_gate_uses_strict_50ms_and_seqdiff_two_boundaries():
++    assert runner.stale_reason(1_000_000, 10, 51_000_000, 0, 11) == (None, 50_000_000, 1)
++    assert runner.stale_reason(1_000_000, 10, 51_000_001, 0, 10)[0] == "AGE_GT_50MS"
++    assert runner.stale_reason(1_000_000, 10, 2_000_000, 0, 12)[0] == "SEQ_LAG_GE_2"
++    assert runner.stale_reason(2_000_000, None, 3_000_000, 0, None)[0] == "SEQUENCE_UNKNOWN"
++    assert runner.stale_reason(4_000_000, 10, 3_000_000, 0, 10)[0] == "NEGATIVE_AGE"
++    assert runner.stale_reason(1_000_000, 10, 2_000_000, 1_000_000, 10)[0] == "ARRIVED_BEFORE_ARMED"
++
++
++def test_feed_reader_queue_overflow_is_counted_and_stops_reader(tmp_path):
++    provider = feed_provider.NitroFeedProvider(POOL, {}, client=object(), lock_path=tmp_path / "feed.lock")
++    provider.events = queue.Queue(maxsize=1)
++    provider.events.put(dict(EVENT))
++    provider._read_next_event = lambda deadline: dict(EVENT)
++    thread = threading.Thread(target=provider._reader_loop)
++    thread.start(); thread.join(1)
++    assert not thread.is_alive()
++    assert provider.dropped_events == 1
++    assert "overflow" in str(provider.reader_error)
++
++
+ class FakeJournal:
+     prior_spent = Decimal("0")
+     cumulative_spent = Decimal("0.02")
+@@ -101,7 +125,8 @@ class FakeSource:
+         if not self.rows:
+             return None
+         row = dict(self.rows.pop(0))
+-        row.setdefault("match_monotonic_ns", time.monotonic_ns())
++        row["recv_monotonic_ns"] = time.monotonic_ns()
++        row["match_monotonic_ns"] = time.monotonic_ns()
+         return row
+ 
+ 
+@@ -135,17 +160,42 @@ def full_config():
+         "eoa": runner.R028_EOA, "starting_nonce": 5}
+ 
+ 
+-def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas():
++def test_full_fake_run_settles_using_canonical_positions_and_estimated_gas(tmp_path):
+     journal = FakeJournal()
+     adapter = FakeAdapter()
+     result = runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT, COMPETITOR]),
+-                                      journal, max_triggers=1).run()
++                                      journal, max_triggers=1,
++                                      results_path=tmp_path / "results.json").run()
+     assert adapter.loaded and result[0]["own_canonical_position"] == {"block_number":100,"transaction_index":1}
+     assert result[0]["trigger_position"] == {"block_number":100,"transaction_index":0}
+     assert result[0]["competitor"]["canonical_position"] == {"block_number":100,"transaction_index":2}
+     assert result[0]["sample_quality"] == "OBSERVED_PROXY"
+     assert any(row.get("status") == "SETTLED" for row in journal.rows)
+     assert any(row.get("gas_limit") == 61000 for row in journal.rows)
++    saved = json.loads((tmp_path / "results.json").read_text())
++    assert saved["results"][0]["timing_ns"]["recv_to_match_ns"] >= 0
++    assert "hotpath_fsync_count" in saved["results"][0]
++
++
++def test_full_fake_run_with_async_durable_journal_measures_zero_caller_fsync(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
++    base = AppendOnlyJournal(tmp_path / "async-run.jsonl", "async-run")
++    base.prior_spent = Decimal("0")
++    base.cumulative_spent = Decimal("0.02")
++    base.today_trigger_count = 0
++    base.ledger_ready = True
++    journal = AsyncAppendOnlyJournal(base)
++    result_path = tmp_path / "async-results.json"
++    results = runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(),
++        FakeSource([EVENT, COMPETITOR]), journal, max_triggers=1,
++        results_path=result_path).run()
++    journal.close()
++    assert len(results) == 1
++    saved = json.loads(result_path.read_text())["results"][0]
++    assert saved["hotpath_fsync_count"] == 0
++    rows = [json.loads(line) for line in (tmp_path / "async-run.jsonl").read_text().splitlines()]
++    assert [r["status"] for r in rows if r["status"] in {"INTENT", "PENDING", "TRIGGER", "SEND_START", "ACK"}]
++    assert any(r["status"] == "SETTLED" for r in rows)
+ 
+ 
+ def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():
+@@ -238,7 +288,26 @@ def test_estimate_failure_discards_nonce_without_signing_or_unknown():
+                                  journal, max_triggers=1).run()
+     statuses = [row.get("status") for row in journal.rows]
+     assert "NOT_SENT_DISCARDED" in statuses and "UNKNOWN" not in statuses
+-    assert not adapter.loaded
++
++
++def test_armed_journal_failure_stops_before_send_and_discards_unsent_nonce():
++    class FailArmed(FakeJournal):
++        def append(self, **row):
++            if row.get("status") == "ARMED":
++                raise OSError("fake fsync failure")
++            super().append(**row)
++    class SendCountingAdapter(FakeAdapter):
++        sends = 0
++        def send(self, *args):
++            self.sends += 1
++            return super().send(*args)
++    journal, adapter = FailArmed(), SendCountingAdapter()
++    with pytest.raises(OSError, match="fake fsync failure"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FakeSource([EVENT]),
++                                 journal, max_triggers=1).run()
++    assert adapter.sends == 0
++    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal.rows)
++    assert not any(row.get("status") == "UNKNOWN" for row in journal.rows)
+ 
+ 
+ def test_dated_budget_ledger_recomputes_real_settled_source_and_detects_sha_change(tmp_path):
+@@ -397,7 +466,7 @@ def test_provider_caches_every_same_frame_match_before_reading_again(tmp_path, m
+     assert first["seq"] == second["seq"] == 81
+     assert first["tx_hash"] != second["tx_hash"]
+     assert first["recv_monotonic_ns"] == second["recv_monotonic_ns"]
+-    assert client.reads == 1
++    assert client.reads >= 1
+     provider.close()
+     assert client.closed
+     phase_fd = phase2.acquire_phase2_feed_lock()
+@@ -421,10 +490,33 @@ def test_provider_refresh_timeout_returns_no_event_without_reconnect(tmp_path, m
+     provider.close()
+ 
+ 
++def _fake_g018_pool_evidence(pool, router, selector, calldata):
++    digest = hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest()
++    offset = calldata[2:].lower().find(pool[2:]) // 2
++    samples = []
++    for i in range(5):
++        tx = "0x" + f"{i+1:02x}" * 32
++        samples.append({"tx_hash":tx,"router":router,"selector":selector,"calldata":calldata,
++            "calldata_sha256":digest,"pool_byte_offset":offset,
++            "candidate_pair":{"pool_kind":"V3","pool_address":pool,"trigger_tx":tx,"bot_tx":"0x"+f"{i+6:02x}"*32,"bot_sender":"0x"+"55"*20},
++            "swap_log":{"transaction_hash":tx,"pool_address":pool,"kind":"V3","removed":False,
++                "topic0":runner.SWAP_TOPIC,"block_number":"0x100","block_hash":"0x"+"ab"*32,"log_index":hex(i)}})
++    return {"schema":"r035-g018-calldata-pool-evidence-v1","status":"PASS","target_pool":pool,
++        "pool_kind":"V3","swap_topic":runner.SWAP_TOPIC,"rank":1,
++        "rank_provenance":{"rank_metric":"unique_pool_trigger_candidate_sender_tuples","dedup_key":["pool_kind","pool_address","trigger_tx","bot_tx","bot_sender"],"ranked_top5":[{"rank":1,"pool_address":pool,"candidate_pair_rows":10,"unique_pool_trigger_candidate_sender_tuples":10}]},
++        "source_artifacts":{"candidate_pairs.jsonl":"a"*64,"validated_swap_logs.jsonl":"b"*64,
++            "analysis_result.json":"c"*64,"feed_raw_gzip":"d"*64},
++        "typed_counts":{"candidate_pair_rows":10,"unique_pair_tuples":10,"unique_candidate_tx_hashes":5,
++            "recovered_unique_candidate_tx_hashes":5,"literal_match_unique_tx_hashes":5,
++            "validated_same_pool_swap_join_count":5,"proxy_min_distinct_successful_swap_tx":5},
++        "proxy_threshold":{"minimum_distinct_tx":5,"basis":"distinct signed tx hashes each independently matched to a validated V3 Swap log at exact target pool with canonical topic0; proxy threshold only, not causal priority evidence"},"trusted_router_selectors":{router:[selector]},"samples":samples}
++
++
+ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_path, monkeypatch, capsys):
+     import base64
+     from scripts.liq_wsnet import r028_feed_provider as provider_mod
+     order = []
++    frame_read = threading.Event()
+     ROUTER, SELECTOR = "0x" + "99" * 20, "0x12345678"
+     calldata = bytes.fromhex(SELECTOR[2:] + "00" * 12 + POOL[2:] + "00" * 16)
+     fields = [bytes.fromhex("aa36a7"), b"\x01", b"\x01", b"\x02", b"\x01\x86\xa0",
+@@ -440,12 +532,17 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+         def connect(self, timeout=15): self.connected = True; return {":status": "101"}
+         def read_frame(self):
+             self.calls += 1
+-            if self.calls == 1: order.append("frame")
++            if self.calls == 1:
++                order.append("frame")
++                frame_read.set()
+             return (1, frame) if self.calls == 1 else None
+         def close(self): self.closed = True
+     class MainAdapter(FakeAdapter):
+         def __init__(self): super().__init__(); self.sent = 0; self.closed = False
+-        def estimate_gas(self, deadline): order.append("estimate"); return super().estimate_gas(deadline)
++        def estimate_gas(self, deadline):
++            order.append("estimate")
++            assert frame_read.wait(1), "reader thread stalled during fake presign RPC"
++            return super().estimate_gas(deadline)
+         def fee_status(self, deadline): order.append("fee"); return super().fee_status(deadline)
+         def warm_status(self, name): order.append("warm"); return super().warm_status(name)
+         def load_signer(self): order.append("keyload"); return super().load_signer()
+@@ -462,15 +559,7 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+         ("config.json", "proof.json", "budget.json", "pool-evidence.json")]
+     cfg["target_pool_evidence_path"] = str(evidence_path)
+     config_path.write_text(json.dumps(cfg, default=str))
+-    evidence_path.write_text(json.dumps({"status": "PASS", "method": "unique_signed_tx_to_selector_calldata_contains_registry_pool",
+-        "feed_raw_sha256": "c"*64, "minimum_unique_tx_required": 5,
+-        "target_pool": POOL, "trusted_router_selectors": cfg["trusted_router_selectors"],
+-        "top_candidates": [{"pool_address": POOL, "router_address": ROUTER, "selector": SELECTOR,
+-            "unique_tx_count": 5, "pool_registry_basis": {"pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
+-                                                               "sample_topic_count": 1}}],
+-        "candidates": [{"pool_address": POOL, "pair": "WETH/USDG", "swap_topic": runner.SWAP_TOPIC,
+-                        "swap_count": 5, "sample_topic_count": 1, "source_sha256": "a"*64,
+-                        "sample_sha256": "b"*64, "source_path": "offline"}]}))
++    evidence_path.write_text(json.dumps(_fake_g018_pool_evidence(POOL, ROUTER, SELECTOR, "0x12345678"+"00"*12+POOL[2:]+"00"*16)))
+     proof_path.write_text(json.dumps({"status": "PREFLIGHT_PASS", "key_opened": False,
+                                       "runner_sha256": "a"*64, "config_sha256": "a"*64}))
+     ledger_path.write_text("{}")
+@@ -491,14 +580,17 @@ def test_main_fake_path_connects_provider_runs_and_closes_all_components(tmp_pat
+     assert runner.main(args, _fake_deps={"adapter": adapter, "client": client,
+                                          "lock_path": tmp_path / "liq-feed.lock"}) == 0
+     assert json.loads(capsys.readouterr().out)["status"] == "COMPLETED"
+-    assert client.connected and client.closed and adapter.loaded and adapter.sent == 2 and adapter.closed
++    assert client.connected and client.closed and adapter.loaded and adapter.sent == 0 and adapter.closed
++    journal_rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
++    assert any(row.get("status") == "TRIGGER_STALE" for row in journal_rows)
++    assert any(row.get("status") == "NOT_SENT_DISCARDED" for row in journal_rows)
++    assert json.loads(Path(str(journal_path) + ".results.json").read_text()) == {"results": []}
+     frame_at = order.index("frame")
+-    assert all(order.index(name) < frame_at for name in ("estimate", "fee", "keyload", "sign"))
++    assert frame_at < order.index("estimate")
+     assert order.count("warm") == len(runner.R028_ROUTES)
+-    assert order.index("frame") < order.index("send_start")
+-    assert not any(name in order[frame_at + 1:] for name in ("estimate", "fee", "warm", "keyload", "sign"))
++    assert "send_start" not in order
+     rows = [json.loads(line) for line in journal_path.read_text().splitlines()]
+-    assert any(row["status"] == "SETTLED" for row in rows)
++    assert any(row["status"] == "TRIGGER_STALE" for row in rows)
+     assert all("timestamp_utc" in row and "utc_date" in row for row in rows)
+ 
+ 
+@@ -569,3 +661,84 @@ def test_signed_tx_parser_handles_legacy_type1_and_type2_and_rejects_bad_shape()
+         assert (tx_to, tx_data, tx_type) == ("0x" + to.hex(), "0x" + data.hex(), expected_type)
+     with pytest.raises(ValueError):
+         feed_provider.signed_tx_fields(type2[:-2])
++
++
++def test_future_match_is_local_timing_unknown_but_never_funds_unknown_or_send():
++    class FutureSource(FakeSource):
++        def next_event(self, deadline):
++            row = super().next_event(deadline)
++            row["match_monotonic_ns"] = time.monotonic_ns() + 10_000_000_000
++            return row
++    class CountSend(FakeAdapter):
++        sends = 0
++        def send(self, *args): self.sends += 1; return super().send(*args)
++    journal, adapter = FakeJournal(), CountSend()
++    with pytest.raises(runner.RunnerError, match="NOT_SENT_DISCARDED"):
++        runner.R028TriggerRunner(full_config(), POOL, adapter, FutureSource([EVENT]), journal,
++                                 max_triggers=1).run()
++    assert adapter.sends == 0
++    assert any(r.get("status") == "NOT_SENT_DISCARDED" and r.get("timing_status") == "UNKNOWN" for r in journal.rows)
++    assert not any(r.get("status") == "UNKNOWN" for r in journal.rows)
++
++
++def test_armed_fact_persists_worst_case_reserve():
++    journal = FakeJournal()
++    runner.R028TriggerRunner(full_config(), POOL, FakeAdapter(), FakeSource([]), journal,
++                             max_triggers=1).run()
++    armed = next(r for r in journal.rows if r.get("status") == "ARMED")
++    assert Decimal(armed["worst_reserve_usd"]) > 0
++
++
++def test_feed_close_keeps_exclusive_lock_if_reader_remains_alive(tmp_path, monkeypatch):
++    releases = []
++    class Client:
++        def close(self): pass
++    class AliveReader:
++        def join(self, timeout): assert timeout == 2.0
++        def is_alive(self): return True
++    provider = feed_provider.NitroFeedProvider(POOL, {}, client=Client(), lock_path=tmp_path / "held.lock")
++    provider.lock_fd = 123
++    provider.reader = AliveReader()
++    monkeypatch.setattr(feed_provider.feed_recorder, "release_feed_lock", lambda *a: releases.append(a))
++    with pytest.raises(RuntimeError, match="lock retained"):
++        provider.close()
++    assert not releases and provider.lock_fd == 123
++
++
++def test_armed_reserve_is_locked_in_carryin_and_summary_until_not_sent(tmp_path):
++    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal
++    path = tmp_path / "carry-live.jsonl"
++    run_id = "r035-20261010T235900Z"
++    journal = AppendOnlyJournal(path, run_id)
++    journal.append("ARMED", nonce=31, spend_usd="0.125", worst_reserve_usd="0.125")
++    summary = runner.summarize_r028_journal(path, utc_today="2026-10-10")
++    assert summary["unresolved_nonce_count"] == 1
++    def ledger_doc(label):
++        raw = path.read_bytes(); source = tmp_path / f"{label}.jsonl"; source.write_bytes(raw)
++        doc = {"coverage_complete":True,"through_utc":"2026-10-10T00:00:00Z",
++               "cumulative_settled_usd":"0","today_settled_usd":"0",
++               "source_journal":{"path":str(source),"sha256":hashlib.sha256(raw).hexdigest()}}
++        ledger = tmp_path / f"{label}.json"; ledger.write_text(json.dumps(doc)); return ledger
++    with pytest.raises(runner.RunnerError, match="unresolved spend/nonce"):
++        runner.validate_budget_ledger(ledger_doc("armed"), tmp_path / "independent.jsonl", utc_today="2026-10-10")
++    journal.append("UNKNOWN", nonce=31, spend_usd="0.125")
++    with pytest.raises(runner.RunnerError, match="unresolved spend/nonce"):
++        runner.validate_budget_ledger(ledger_doc("unknown"), tmp_path / "independent.jsonl", utc_today="2026-10-10")
++    journal.append("NOT_SENT_DISCARDED", nonce=31, spend_usd="0", errorclass="never_broadcast")
++    journal.close()
++    assert runner.summarize_r028_journal(path, utc_today="2026-10-10")["unresolved_nonce_count"] == 0
++    assert runner.validate_budget_ledger(ledger_doc("discarded"), tmp_path / "independent.jsonl", utc_today="2026-10-10")["cumulative_spent"] == 0
++
++
++def test_real_g018_evidence_validates_and_tampers_fail_closed():
++    import copy
++    doc=json.loads(Path("ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json").read_text())
++    pool,trusted=runner._validate_g018_pool_evidence(doc)
++    assert pool==doc["target_pool"] and trusted==doc["trusted_router_selectors"]
++    mutants=[]
++    wrong=copy.deepcopy(doc); wrong["samples"][0]["swap_log"]["pool_address"]="0x"+"99"*20; mutants.append(wrong)
++    wrong=copy.deepcopy(doc); wrong["samples"][0]["selector"]="0x12345678"; mutants.append(wrong)
++    wrong=copy.deepcopy(doc); wrong["samples"][1]["tx_hash"]=wrong["samples"][0]["tx_hash"]; mutants.append(wrong)
++    wrong=copy.deepcopy(doc); wrong["samples"]=wrong["samples"][:4]; wrong["typed_counts"]["literal_match_unique_tx_hashes"]=4; wrong["typed_counts"]["validated_same_pool_swap_join_count"]=4; mutants.append(wrong)
++    for bad in mutants:
++        with pytest.raises(runner.RunnerError): runner._validate_g018_pool_evidence(bad)

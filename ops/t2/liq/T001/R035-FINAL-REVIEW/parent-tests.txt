@@ -1,0 +1,4 @@
+python3 -m pytest -q -p no:cacheprovider tests/test_r028_trigger_runner.py::test_real_g018_evidence_validates_and_tampers_fail_closed tests/test_r028_trigger_runner.py::test_main_fake_path_connects_provider_runs_and_closes_all_components
+Observed: .. [100%]
+2 passed in 0.06s; exit=0
+Two actual signed raw frame calldata/router samples and original validated Swap logs independently verified; see R035-PARENT-RAW-LOG-RECHECK.json.
