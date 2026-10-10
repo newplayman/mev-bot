@@ -1,0 +1,13 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-alchemy-high",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-10T17:52:17.912262+00:00",
+  "deadline_utc": "2026-10-10T18:32:17.912262+00:00",
+  "tier": 2,
+  "failure_count": 1,
+  "authority": "R044 resume + protocol ladder v2",
+  "previous_failed_commit": "0f94bee017c1d292c59374cacb1968b1626e7dad",
+  "worker_pid": 52498,
+  "wrapper_pid": 52497,
+  "independent_guard_pid": 52499
+}

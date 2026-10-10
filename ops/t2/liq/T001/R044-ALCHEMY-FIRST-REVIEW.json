@@ -1,0 +1,22 @@
+{
+  "verdict": "FAIL",
+  "commit": "0f94bee0",
+  "root_tests": {
+    "gate": 11,
+    "acceptance": 10,
+    "passed": true
+  },
+  "blockers": [
+    "window begins at bridge startup before bootstrap",
+    "fallback denominator state_updates",
+    "numerator not clipped to observation window",
+    "bootstrap jobs_ok/jobs_failed schema mismatched",
+    "accounting I/O failure swallowed"
+  ],
+  "real_schema_test": {
+    "jobs_ok": 13,
+    "jobs_failed": 3409,
+    "actual_parser_n": 0,
+    "expected_n": 3422
+  }
+}
