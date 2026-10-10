@@ -1,0 +1,34 @@
+[
+  {
+    "chain": "arbitrum",
+    "txHash": "0xb60e9b33c93e0b654af32c82584d5c7b0d3fd411c085102ed69d933510af9c55",
+    "fixture": "tools/onchain_research/fixtures/cycle_closure/arbitrum.json",
+    "source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024/arbitrum/raw/receipts.json",
+    "source_sha256": "a25e39baa3fd704bcff333f692b853d1b919fcb7fc1cb6872d2bce63515f3def",
+    "fixture_sha256": "3c6702542bd67093414665e99d075c357f63bbfcb6182ca25e1855cca74af1b9"
+  },
+  {
+    "chain": "unichain",
+    "txHash": "0x80287c8aa8b1288180e8506c19f38f85414c9c3ce892b23a1db6abf9c9b53736",
+    "fixture": "tools/onchain_research/fixtures/cycle_closure/unichain.json",
+    "source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024/unichain/raw/receipts.json",
+    "source_sha256": "5767d965ece5dd1fc13947de69e9c8039ef88a259263118df2b6d1659b2ed32d",
+    "fixture_sha256": "8c0d73f7807d4df6ea1efc66d0880b5768e216250ec412c77e3b2987ac2146a0"
+  },
+  {
+    "chain": "ink",
+    "txHash": "0xd96bfe84802ddde0bf434f5f77d0f1494cf0277e91a2b8f33dcac226be6cc888",
+    "fixture": "tools/onchain_research/fixtures/cycle_closure/ink.json",
+    "source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024/ink/raw/receipts.json",
+    "source_sha256": "f24d27f5cd0c8e1ae70462f8ac92649596607d58452fbbafe8792b0c841bbc40",
+    "fixture_sha256": "84e330b587f0c6cdfe8eb49ae2211d13c249d0da7af5c7dc63ed65d4d4ee9fa3"
+  },
+  {
+    "chain": "berachain",
+    "txHash": "0xeb208e2efa94dd7e44aeeff414e92de00748ff8e2fb75d0241cbb7ea1aca2c32",
+    "fixture": "tools/onchain_research/fixtures/cycle_closure/berachain.json",
+    "source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/receipts.json",
+    "source_sha256": "5df02cb67822e12691925e17413ae544082395ffde9513400ce3e63578b2af2f",
+    "fixture_sha256": "cf92e1807c3bdfb145872716803c1dbf7c1dc62f6b5543e98d7c74fc06b08bfe"
+  }
+]

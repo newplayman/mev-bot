@@ -1,0 +1,15 @@
+[DONE] T064 G024M第二最终部分接受，G024MF同档spec修订重派
+- 时间2026-10-10T22:29:24Z；M source67e668da(2d3e4257/e2cff6e8)，high22:25:35Z exit0，原工作树干净。
+- 父命令 python3 -m pytest -q tests/test_cycle_closure.py：7 passed in 0.01s；导入小修后7 passed in 0.02s。
+- 四真实fixture源/fixture SHA重算过，按txHash对原fullblock/receipt逐字对象匹配过；普通Swap及2失败父复跑与gas输出一致。
+- 四链正式875=300+27+300+248，输入与JSON/CSV/summary SHA均过；额外2失败样例独立不并正式分母。
+- 两笔失败execution fee：34676333467633与310731000000000 wei；不代表全窗费用。
+- 仅接受ERC20/Swap形状/失败gas诊断、离线join/回放接口及fixture文件，共15个任务文件；不导入执行器ops报告。
+- 真实闭合fixture NOT_TESTED，分母0/率null，全闭合/路线/净利/infra UNKNOWN，四链证据待齐。
+- WETH无Transfer时遗漏wrapped腿、native去重覆盖不足，账本NOT_VALIDATED；不得用于闭合/净利。
+- 父小修observed加≥2Swap及顺序门控、wrapped事件强制UNKNOWN，native状态标NOT_VALIDATED；未第三审。
+- 各G024后续只调用已合入公共模块；旧四链已离线重跑，不新RPC，可继续新链有界采集。
+- MF上一luna未扫数据，错误遵循旧角色转派agy并等5min，无commit；其空result与阻断报告仅留证，不验收为完成。
+- 修正spec明确三级自己执行、不再委派/等待、不写父ops；角色歧义同档修订一次，不算升级。
+- MF rev1 luna medium21112/21113，PTY21125；原截止22:48:38Z，已挂shell守护，dispatch记录真实PID。
+- spec/log/exit在gen/g024mf/rev1-*与SPEC_REV1_CN.md；M父证据gen/g024m/parent-review2/evidence.json。

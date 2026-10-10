@@ -1,0 +1,46 @@
+[
+  {
+    "fixture": "ordinary_swap_berachain.json",
+    "chain": "berachain",
+    "tx_hash": "0x32307dcd7ae1250ef016d258693ddcff1c97416bc10bc2987e683254abe853f4",
+    "receipt_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/calls/call_00326_eth_getTransactionReceipt.json",
+    "receipt_source_sha256": "aa53c3c6110436b25c7bd95b75b10fa924be3650dd505aab67378a78c7f9936b",
+    "tx_source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/calls/call_00325_eth_getBlockByNumber.json",
+    "tx_source_sha256": "92353de01b8315eaa640a0323b3f4ba9200fbd4ab4b19e197283c72d7e9b1dae",
+    "fixture_sha256": "0d95884fba8299dfbe34f411d69abaa37ec7c784977dff516d09f9e00f0882ba",
+    "status": "paired_real_transaction_and_receipt"
+  },
+  {
+    "fixture": "ordinary_swap_arbitrum.json",
+    "chain": "arbitrum",
+    "tx_hash": "0xf7ad9bbbc232549d99d9ce24396c481738a89b65bdb8761d099000065b2071c7",
+    "source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024/arbitrum/raw/receipts.json",
+    "source_sha256": "a25e39baa3fd704bcff333f692b853d1b919fcb7fc1cb6872d2bce63515f3def",
+    "fixture_sha256": "77d868ee6aaeac71793463d0eaec4f47a83938716cd9ae9de72b3545184ab011",
+    "tx_source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024/arbitrum/raw/receipts.json",
+    "tx_source_sha256": "a25e39baa3fd704bcff333f692b853d1b919fcb7fc1cb6872d2bce63515f3def",
+    "status": "receipt_only_incomplete_tx_value_missing"
+  },
+  {
+    "fixture": "failed_berachain_00329.json",
+    "chain": "berachain",
+    "tx_hash": "0x6071397985bafb2222f2449731e70289a12e604c250c0f50cfd5ab05c2676e0d",
+    "source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/calls/call_00329_eth_getTransactionReceipt.json",
+    "source_sha256": "cbb86c2fa332856126c6860b90f9983fc60f02bd5f5a51e65104396f23367326",
+    "fixture_sha256": "b3fcd45019672629eaa57b6d1439855ab20c744ce1b812d3691283d6c942ebed",
+    "tx_source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/calls/call_00325_eth_getBlockByNumber.json",
+    "tx_source_sha256": "92353de01b8315eaa640a0323b3f4ba9200fbd4ab4b19e197283c72d7e9b1dae",
+    "status": "paired_real_transaction_and_receipt"
+  },
+  {
+    "fixture": "failed_berachain_00331.json",
+    "chain": "berachain",
+    "tx_hash": "0xe6d7bbc421e13c4f25396276fd456bf569d5abd48334d0d8dbc0fc40a5d86572",
+    "source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/calls/call_00331_eth_getTransactionReceipt.json",
+    "source_sha256": "74d08207bfe2edf9d6c41b0821a571b8dee154221a6a3c147f3d592b122ded23",
+    "fixture_sha256": "23fb0fc5396b054dd45ac6591a3517c7e99f71ab7addc1f2f98da313a6c80f56",
+    "tx_source_raw": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g024b/berachain/raw/calls/call_00325_eth_getBlockByNumber.json",
+    "tx_source_sha256": "92353de01b8315eaa640a0323b3f4ba9200fbd4ab4b19e197283c72d7e9b1dae",
+    "status": "paired_real_transaction_and_receipt"
+  }
+]
