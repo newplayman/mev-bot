@@ -1,0 +1,11 @@
+{
+  "chain": "TON",
+  "runner_pid": 72173,
+  "watcher_pid": 72174,
+  "model": "gemini-3.8-flash-medium",
+  "branch": "nevm/n015-ton",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ton",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z",
+  "dispatch_utc": "2026-10-10T20:43:23.241459+00:00",
+  "deadline_policy_seconds": 2700
+}

@@ -1,0 +1,11 @@
+{
+  "chain": "NEAR",
+  "runner_pid": 72303,
+  "watcher_pid": 72304,
+  "model": "gemini-3.8-flash-medium",
+  "branch": "nevm/n015-near",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-near",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z",
+  "dispatch_utc": "2026-10-10T20:43:26.225951+00:00",
+  "deadline_policy_seconds": 2700
+}

@@ -1,0 +1,7 @@
+{
+  "chain": "TRON",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tron",
+  "result_path": "ops/t2/nevm/N015/TRON/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/TRON/DELIVERY_CN.md",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z"
+}

@@ -100,3 +100,9 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-09T22:07:49.724228+00:00 | N014 SOL14>=10/day画像 | agy gemini-3.8-flash-high | nevm/n014-sol-profiles | 已派30min至2026-10-09T22:37:11.363086+00:00 | 用户指定high最后一次；五链不增模型，完成后HANDOFF收工 |
 | 2026-10-09T22:19:57.680391+00:00 | N014最终限定验收/HANDOFF | 原agy flash-high；二级14对账+3raw核实 | nevm/n014-sol-profiles 49d3c729 | LIMITED_DONE/今晚收工 | 旧SHA与未证机制修正；未合硬编码工具；六链待命不增模型 |
 | 2026-10-10T11:35:00.800145+00:00 | 执行器升级阶梯v2登记 | 二级仅规则核对；无三级执行器 | 当前本线 | DONE/下个新任务生效 | medium→high→luna medium→luna high每档1次；失败证据逐次登记，spec歧义/小返修不算升级；N014不重开 |
+| 2026-10-10T20:43:42.860593+00:00 | N015-HYPERCORE首批普查 | agy gemini-3.8-flash-medium | nevm/n015-hypercore | RUNNING pid72145 deadline2026-10-10T21:28:21.705096+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
+| 2026-10-10T20:43:42.860593+00:00 | N015-APTOS首批普查 | agy gemini-3.8-flash-medium | nevm/n015-aptos | RUNNING pid72159 deadline2026-10-10T21:28:22.430873+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
+| 2026-10-10T20:43:42.860593+00:00 | N015-TON首批普查 | agy gemini-3.8-flash-medium | nevm/n015-ton | RUNNING pid72180 deadline2026-10-10T21:28:23.276754+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
+| 2026-10-10T20:43:42.860593+00:00 | N015-TRON首批普查 | agy gemini-3.8-flash-medium | nevm/n015-tron | RUNNING pid72231 deadline2026-10-10T21:28:24.357753+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
+| 2026-10-10T20:43:42.860593+00:00 | N015-COSMOS首批普查 | agy gemini-3.8-flash-medium | nevm/n015-cosmos | RUNNING pid72271 deadline2026-10-10T21:28:25.409242+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |
+| 2026-10-10T20:43:42.860593+00:00 | N015-NEAR首批普查 | agy gemini-3.8-flash-medium | nevm/n015-near | RUNNING pid72306 deadline2026-10-10T21:28:26.277511+00:00 | 用户N015六链45min并行；v2首档，无失败升级；独立runner+shell守护，完成通知后验收接续 |

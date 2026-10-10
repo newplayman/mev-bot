@@ -1,0 +1,72 @@
+{
+  "base_sha": "0549632e132d51c54da0e562939a314d39064ed3",
+  "batch": "20261010T204320Z",
+  "tasks": [
+    {
+      "chain": "HYPERCORE",
+      "runner_pid": 72140,
+      "watcher_pid": 72141,
+      "model": "gemini-3.8-flash-medium",
+      "branch": "nevm/n015-hypercore",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hypercore",
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z",
+      "dispatch_utc": "2026-10-10T20:43:21.657545+00:00",
+      "deadline_policy_seconds": 2700
+    },
+    {
+      "chain": "APTOS",
+      "runner_pid": 72154,
+      "watcher_pid": 72155,
+      "model": "gemini-3.8-flash-medium",
+      "branch": "nevm/n015-aptos",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-aptos",
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/APTOS/20261010T204320Z",
+      "dispatch_utc": "2026-10-10T20:43:22.378637+00:00",
+      "deadline_policy_seconds": 2700
+    },
+    {
+      "chain": "TON",
+      "runner_pid": 72173,
+      "watcher_pid": 72174,
+      "model": "gemini-3.8-flash-medium",
+      "branch": "nevm/n015-ton",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ton",
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z",
+      "dispatch_utc": "2026-10-10T20:43:23.241459+00:00",
+      "deadline_policy_seconds": 2700
+    },
+    {
+      "chain": "TRON",
+      "runner_pid": 72221,
+      "watcher_pid": 72222,
+      "model": "gemini-3.8-flash-medium",
+      "branch": "nevm/n015-tron",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tron",
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z",
+      "dispatch_utc": "2026-10-10T20:43:24.281954+00:00",
+      "deadline_policy_seconds": 2700
+    },
+    {
+      "chain": "COSMOS",
+      "runner_pid": 72266,
+      "watcher_pid": 72267,
+      "model": "gemini-3.8-flash-medium",
+      "branch": "nevm/n015-cosmos",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-cosmos",
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z",
+      "dispatch_utc": "2026-10-10T20:43:25.371648+00:00",
+      "deadline_policy_seconds": 2700
+    },
+    {
+      "chain": "NEAR",
+      "runner_pid": 72303,
+      "watcher_pid": 72304,
+      "model": "gemini-3.8-flash-medium",
+      "branch": "nevm/n015-near",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-near",
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z",
+      "dispatch_utc": "2026-10-10T20:43:26.225951+00:00",
+      "deadline_policy_seconds": 2700
+    }
+  ]
+}

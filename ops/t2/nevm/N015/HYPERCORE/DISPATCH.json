@@ -1,0 +1,11 @@
+{
+  "chain": "HYPERCORE",
+  "runner_pid": 72140,
+  "watcher_pid": 72141,
+  "model": "gemini-3.8-flash-medium",
+  "branch": "nevm/n015-hypercore",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-hypercore",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/HYPERCORE/20261010T204320Z",
+  "dispatch_utc": "2026-10-10T20:43:21.657545+00:00",
+  "deadline_policy_seconds": 2700
+}
