@@ -1,0 +1,87 @@
+{
+  "chain_id": 4663,
+  "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "key_file": "/home/ubuntu/rh/secrets/probe_key",
+  "starting_nonce": 219,
+  "gas_limit": 21000,
+  "gas_margin": 8000,
+  "gas_hard_limit": 60000,
+  "max_fee_gwei": "0.05",
+  "max_priority_fee_gwei": "0.001",
+  "confirmations": 1,
+  "timeout_seconds": 30,
+  "min_round_interval_seconds": 6,
+  "reserve_factor": "1.2",
+  "budget_usd": "1",
+  "pair_counts": [
+    5,
+    5,
+    5
+  ],
+  "eth_usd": "2489.015",
+  "eth_usd_upper_bound": "2737.9165",
+  "eth_usd_asof_utc": "2026-10-10T03:29:32.952410+00:00",
+  "eth_usd_max_age_seconds": 3600,
+  "eth_usd_sha256": "22666083d913171e84031790542dfe7936c887be07c32662ffaa9de493bcb6c3",
+  "usd_source": "Coinbase ETH-USD spot; raw evidence: eth-usd-coinbase.json",
+  "fee_semantics_confirmed": true,
+  "reorg_policy": "halt_on_reorg",
+  "canonical_rpc": {
+    "endpoint": "https://robinhood.drpc.org",
+    "auth": {
+      "type": "none"
+    }
+  },
+  "routes": {
+    "eira_az3": {
+      "endpoint": "https://send-use2-az3.eiranodes.dev",
+      "http_method": "POST",
+      "send_method": "eth_sendRawTransaction",
+      "send_params": [
+        "$raw_tx"
+      ],
+      "auth": {
+        "type": "header_file",
+        "header": "X-Api-Key",
+        "path": "/home/ubuntu/rh/secrets/eira_send.key"
+      }
+    },
+    "blockrazor_us": {
+      "endpoint": "https://robinhood.blockrazor.io",
+      "http_method": "POST",
+      "read_methods": false,
+      "send_method": "eth_sendRawTransaction",
+      "send_params": [
+        "$raw_tx"
+      ],
+      "auth": {
+        "type": "bearer_file",
+        "path": "/home/ubuntu/rh/secrets/blockrazor_send.token"
+      }
+    },
+    "rh_official": {
+      "endpoint": "https://rpc.mainnet.chain.robinhood.com",
+      "http_method": "POST",
+      "send_method": "eth_sendRawTransaction",
+      "send_params": [
+        "$raw_tx"
+      ],
+      "auth": {
+        "type": "none"
+      }
+    }
+  },
+  "target_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+  "trusted_router_selectors": {
+    "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be": [
+      "0x0a2b8f36"
+    ]
+  },
+  "target_pool_evidence_path": "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/target-pool-evidence.json",
+  "target_pool_evidence_sha256": "716216c3e6d65d218638f224c5d6f7e07dfbafd5c4fab1c80509465b164964e2",
+  "max_triggers": 5,
+  "run_timeout_seconds": 900,
+  "presign_cache_seconds": 60,
+  "fee_refresh_threshold_gwei": "0.005",
+  "fee_refresh_max_attempts": 2
+}

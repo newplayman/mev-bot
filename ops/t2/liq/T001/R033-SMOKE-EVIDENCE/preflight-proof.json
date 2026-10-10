@@ -1,0 +1,27 @@
+{
+  "status": "PREFLIGHT_PASS",
+  "runner_sha256": "203eda90f20c9b8cd7bafe303e1c1175c112887490938fe442ff789b6db77247",
+  "config_sha256": "ea7d800fb6391da7facff42b84d50085a9526a1efb463b7a5b90798444518737",
+  "generated_utc": "2026-10-10T03:30:03.148030+00:00",
+  "key_opened": false,
+  "chainId": 4663,
+  "nonce": 219,
+  "latest_nonce": 219,
+  "routes": {
+    "eira_az3": {
+      "identity": "PASS",
+      "readonly_reachability": "PASS",
+      "send_support": "UNKNOWN"
+    },
+    "blockrazor_us": {
+      "identity": "SKIPPED_SEND_ONLY",
+      "readonly_reachability": "HTTP400_EXPECTED",
+      "send_support": "UNKNOWN"
+    },
+    "rh_official": {
+      "identity": "PASS",
+      "readonly_reachability": "PASS",
+      "send_support": "UNKNOWN"
+    }
+  }
+}

@@ -1,0 +1,191 @@
+{
+  "utc": "2026-10-10T03:41:00.613320+00:00",
+  "before": {
+    "chain_id": "0x1237",
+    "nonce_latest": "0xdb",
+    "nonce_pending": "0xdb",
+    "code": "0x",
+    "balance_wei": "1910408958281195"
+  },
+  "after": {
+    "nonce_latest": "0xe0",
+    "nonce_pending": "0xe0",
+    "balance_wei": "1908279041287195"
+  },
+  "canonical_samples": [
+    {
+      "nonce": 219,
+      "tx_hash": "0xdde3a5d1b8b2e0c2ce0b17344ffe0c549e4091957f5a0752075940039d2b54a3",
+      "trigger_tx_hash": "0x523b62e506e76e235b60e2e80d3342a35ca0ac5fa69ea24f2eb076c7ae24273f",
+      "trigger_position": {
+        "block": 84685077,
+        "idx": 1
+      },
+      "own_position": {
+        "block": 84685093,
+        "idx": 4
+      },
+      "gas_used": 21205,
+      "effective_gas_price_wei": 20050000,
+      "fee_wei": 425160250000,
+      "spend_usd_upper": "0.001164053263619125",
+      "spend_usd_spot": "0.00105823023965375",
+      "recv_to_match_ns": null,
+      "match_to_send_ns": null,
+      "timing_missing_reason": "approved b854a1b8 CLI discards runner results; match timestamp and actual adapter send_start not persisted",
+      "journal_send_start_to_ack_upper_bound_ns": {
+        "blockrazor_us": 7604265,
+        "eira_az3": 49659092
+      },
+      "recv_to_journal_send_start_ns": 13564642,
+      "competitor_proxy": null,
+      "competitor_scan_end_block": 84685093,
+      "canonical_swap_competitor": null,
+      "competing_swap_count_before_own": 0
+    },
+    {
+      "nonce": 220,
+      "tx_hash": "0xe525983908cc1f7aaa7725f07e0d8c9a75622c50766e9980b919e9fb2c4dd68c",
+      "trigger_tx_hash": "0xf6bd719fbdee1e0e68ccefeec92bba1767011bc98cd29ec33e61583e4d1279db",
+      "trigger_position": {
+        "block": 84685233,
+        "idx": 3
+      },
+      "own_position": {
+        "block": 84685242,
+        "idx": 1
+      },
+      "gas_used": 21203,
+      "effective_gas_price_wei": 20218000,
+      "fee_wei": 428682254000,
+      "spend_usd_upper": "0.0011736962164837910",
+      "spend_usd_spot": "0.001066996560439810",
+      "recv_to_match_ns": null,
+      "match_to_send_ns": null,
+      "timing_missing_reason": "approved b854a1b8 CLI discards runner results; match timestamp and actual adapter send_start not persisted",
+      "journal_send_start_to_ack_upper_bound_ns": {
+        "blockrazor_us": 7282150,
+        "eira_az3": 48505604
+      },
+      "recv_to_journal_send_start_ns": 12555802,
+      "competitor_proxy": null,
+      "competitor_scan_end_block": 84685242,
+      "canonical_swap_competitor": null,
+      "competing_swap_count_before_own": 0
+    },
+    {
+      "nonce": 221,
+      "tx_hash": "0xa9f2075a29ff91924584579504351ead5b34684516e9facd455d22c92f1322eb",
+      "trigger_tx_hash": "0x01ce6430cf3dddbddcb1e691228cef6d11f15758149905900aa58a0b350e83ec",
+      "trigger_position": {
+        "block": 84685521,
+        "idx": 4
+      },
+      "own_position": {
+        "block": 84685522,
+        "idx": 4
+      },
+      "gas_used": 21205,
+      "effective_gas_price_wei": 20074000,
+      "fee_wei": 425669170000,
+      "spend_usd_upper": "0.001165446644084305",
+      "spend_usd_spot": "0.00105949694916755",
+      "recv_to_match_ns": null,
+      "match_to_send_ns": null,
+      "timing_missing_reason": "approved b854a1b8 CLI discards runner results; match timestamp and actual adapter send_start not persisted",
+      "journal_send_start_to_ack_upper_bound_ns": {
+        "blockrazor_us": 7461546,
+        "eira_az3": 36298421
+      },
+      "recv_to_journal_send_start_ns": 127545707,
+      "competitor_proxy": null,
+      "competitor_scan_end_block": 84685522,
+      "canonical_swap_competitor": null,
+      "competing_swap_count_before_own": 0
+    },
+    {
+      "nonce": 222,
+      "tx_hash": "0x74177127ae515f914064aa9bb45529ff88d1900aceb45504e44d788d75fd54a6",
+      "trigger_tx_hash": "0xdc6e0ed2dd94016cc8165bd285df2247fea6c2099e7bd03ef8034e19dc25e63d",
+      "trigger_position": {
+        "block": 84685825,
+        "idx": 2
+      },
+      "own_position": {
+        "block": 84685826,
+        "idx": 5
+      },
+      "gas_used": 21205,
+      "effective_gas_price_wei": 20072000,
+      "fee_wei": 425626760000,
+      "spend_usd_upper": "0.001165330529045540",
+      "spend_usd_spot": "0.00105939139004140",
+      "recv_to_match_ns": null,
+      "match_to_send_ns": null,
+      "timing_missing_reason": "approved b854a1b8 CLI discards runner results; match timestamp and actual adapter send_start not persisted",
+      "journal_send_start_to_ack_upper_bound_ns": {
+        "blockrazor_us": 7486267,
+        "eira_az3": 51101446
+      },
+      "recv_to_journal_send_start_ns": 134542461,
+      "competitor_proxy": null,
+      "competitor_scan_end_block": 84685826,
+      "canonical_swap_competitor": null,
+      "competing_swap_count_before_own": 0
+    },
+    {
+      "nonce": 223,
+      "tx_hash": "0xe2c2388d5f81fd4f78bb6754508d8cb39a2bd17725ddc7f9fc9e2c8934ca06a1",
+      "trigger_tx_hash": "0x0df691394ae1898f5b84ceb5287a5a2d7f6be82e7b7266d0c33cf1505fa8b4a9",
+      "trigger_position": {
+        "block": 84685908,
+        "idx": 4
+      },
+      "own_position": {
+        "block": 84685936,
+        "idx": 1
+      },
+      "gas_used": 21205,
+      "effective_gas_price_wei": 20032000,
+      "fee_wei": 424778560000,
+      "spend_usd_upper": "0.001163008228270240",
+      "spend_usd_spot": "0.00105728020751840",
+      "recv_to_match_ns": null,
+      "match_to_send_ns": null,
+      "timing_missing_reason": "approved b854a1b8 CLI discards runner results; match timestamp and actual adapter send_start not persisted",
+      "journal_send_start_to_ack_upper_bound_ns": {
+        "blockrazor_us": 6940679,
+        "eira_az3": 26959455
+      },
+      "recv_to_journal_send_start_ns": 12325362,
+      "competitor_proxy": null,
+      "competitor_scan_end_block": 84685936,
+      "canonical_swap_competitor": {
+        "tx_hash": "0x9c64b381991caf1663b04958abb354f86a5b877a9572a60c4dc58c12e98bd89f",
+        "position": {
+          "block": 84685927,
+          "idx": 3
+        },
+        "definition": "first actual same-pool V3 Swap strictly after trigger and before our tx; bot/backrun causality not proven",
+        "log_index": 17
+      },
+      "competing_swap_count_before_own": 1
+    }
+  ],
+  "gas_fee_wei": 2129916994000,
+  "balance_delta_wei": 2129916994000,
+  "balance_delta_matches_gas": true,
+  "gas_usd_upper": "0.0058315348815030010",
+  "today_gas_usd_upper": "0.0058315348815030010",
+  "cumulative_gas_usd_upper": "0.0256833362808269390",
+  "journal_unknown_count": 0,
+  "retained_signed_hashes_without_receipt": [],
+  "nonce_latest_pending_equal": true,
+  "runner_result": {
+    "status": "COMPLETED",
+    "trigger_count": 5,
+    "journal": "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/journal-r033-smoke.jsonl",
+    "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+  },
+  "timing_instrumentation_complete": false
+}

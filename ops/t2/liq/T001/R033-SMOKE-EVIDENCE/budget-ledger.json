@@ -1,0 +1,10 @@
+{
+  "source_journal": {
+    "path": "/home/ubuntu/ohio_research/r011c/journal-r011c-live.jsonl",
+    "sha256": "4d78ba948f8b4bd0aef05a89ea571e0d449f613865794c4cb4141818e158caaf"
+  },
+  "coverage_complete": true,
+  "through_utc": "2026-10-10T00:00:00Z",
+  "cumulative_settled_usd": "0.0198518013993239380",
+  "today_settled_usd": "0"
+}

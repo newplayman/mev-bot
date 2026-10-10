@@ -1,0 +1,15 @@
+{
+  "approved_commit": "b854a1b8",
+  "journal_sha256": "69e0d575faa31ea8948d593ceebe735a0fab18eca60058df6c70116dc93883bc",
+  "settled_count": 5,
+  "nonce_latest": 224,
+  "nonce_pending": 224,
+  "gas_wei_from_durable_receipts": 2129916994000,
+  "balance_delta_wei": 2129916994000,
+  "fee_balance_equal": true,
+  "gas_usd_upper": "0.0058315348815030010",
+  "cumulative_usd_upper": "0.0256833362808269390",
+  "unresolved_nonce_keys": [],
+  "nonce_unknown_count": 0,
+  "timing_match_timestamp_persisted": false
+}

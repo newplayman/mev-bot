@@ -1,0 +1,14 @@
+{
+  "utc": "2026-10-10T03:31:12.406780+00:00",
+  "resolved_feed_ips": [
+    "104.20.46.209",
+    "172.66.147.70",
+    "2606:4700:10::6814:2ed1",
+    "2606:4700:10::ac42:9346"
+  ],
+  "existing_feed_connections": [],
+  "existing_feed_process_pids": [],
+  "flock_available": true,
+  "runner_sha256": "203eda90f20c9b8cd7bafe303e1c1175c112887490938fe442ff789b6db77247",
+  "config_sha256": "ea7d800fb6391da7facff42b84d50085a9526a1efb463b7a5b90798444518737"
+}
