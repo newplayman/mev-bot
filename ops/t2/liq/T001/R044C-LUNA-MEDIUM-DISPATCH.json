@@ -1,0 +1,17 @@
+{
+  "task": "R044C-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044c-luna-medium",
+  "base_commit": "0db0fcd7d3079f0340c2ba6822954a3d3d4afa1d",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-10T23:33:48.687932+00:00",
+  "deadline_utc": "2026-10-11T00:33:48.687932+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044c-luna-medium/ops/t2/liq/T001/R044C-LUNA-MEDIUM-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-luna-medium",
+  "request_cap_elements": 20000,
+  "key3_gate_status": "PENDING_KEY3_FILE_IDENTITY",
+  "rationale": "tier1 23:38Z direct luna medium, core fixed metrics override two-review closure",
+  "worker_pid": 38215,
+  "wrapper_pid": 38214,
+  "independent_guard_pid": 38216
+}
