@@ -1,0 +1,13 @@
+{
+  "feed_20261009_21.raw.gz": {
+    "exists": true,
+    "bytes": 23879608,
+    "sha256": "9a6751c35daf52c064e9cdb5a28110751ccf5403261304108a3f1c939325a343"
+  },
+  "feed_summary.jsonl": {
+    "exists": true,
+    "bytes": 4937321,
+    "sha256": "7b3c907cc81576664d7605b5c5d3721fdacc718042746be6700516e7730dc092"
+  },
+  "worktree_tip": "4cae121f0a2086e0b6bae684e178d72ad4719cbf"
+}
