@@ -1,0 +1,52 @@
+=== Command 1: Run unit and regression tests (16 tests including production analyze E2E) ===
+Command: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tests/test_r045c_backrun.py
+Output:
+test_block_gap_and_uncovered_rejected (tests.test_r045c_backrun.TestR045cBackrunHigh.test_block_gap_and_uncovered_rejected)
+测试下一块不在覆盖集合中 (跨块 gap) ... ok
+test_cache_dedup_and_conflicts (tests.test_r045c_backrun.TestR045cBackrunHigh.test_cache_dedup_and_conflicts)
+测试两个重叠缓存去重与冲突检测： ... ok
+test_decode_v3_swap_data (tests.test_r045c_backrun.TestR045cBackrunHigh.test_decode_v3_swap_data) ... ok
+test_degenerate_detection (tests.test_r045c_backrun.TestR045cBackrunHigh.test_degenerate_detection) ... ok
+test_e2e_candidate_pre_state_unknown_rejected (tests.test_r045c_backrun.TestR045cBackrunHigh.test_e2e_candidate_pre_state_unknown_rejected)
+生产 candidate 前态未知或 None 拒绝测试： ... ok
+test_e2e_production_analyze_conflict_not_confirmed (tests.test_r045c_backrun.TestR045cBackrunHigh.test_e2e_production_analyze_conflict_not_confirmed)
+生产 analyze 小数据 E2E 测试：冲突记录不被 confirmed 且受影响位置被彻底剔除 ... ok
+test_e2e_production_analyze_continuous_empty_blocks_allowed (tests.test_r045c_backrun.TestR045cBackrunHigh.test_e2e_production_analyze_continuous_empty_blocks_allowed)
+生产 analyze 小数据 E2E 测试：跨连续空块允许延续前态 ... ok
+test_e2e_production_analyze_gap_invalidation (tests.test_r045c_backrun.TestR045cBackrunHigh.test_e2e_production_analyze_gap_invalidation)
+生产 analyze 小数据 E2E 测试：跨 gap 门禁禁止 ... ok
+test_exact_reversion_and_overshoot (tests.test_r045c_backrun.TestR045cBackrunHigh.test_exact_reversion_and_overshoot) ... ok
+test_global_log_index_extraction_and_empty_blocks (tests.test_r045c_backrun.TestR045cBackrunHigh.test_global_log_index_extraction_and_empty_blocks)
+验证真实 receipt 中提取的 logIndex 是 log['logIndex'] (如 0x2e -> 46)， ... ok
+test_match_negative_cases (tests.test_r045c_backrun.TestR045cBackrunHigh.test_match_negative_cases) ... ok
+test_parse_int256 (tests.test_r045c_backrun.TestR045cBackrunHigh.test_parse_int256) ... ok
+test_pre_state_unknown_rejected (tests.test_r045c_backrun.TestR045cBackrunHigh.test_pre_state_unknown_rejected)
+首条缺少 pre-state 的 Swap 必须判定为 pre_state_unknown 并拒绝假匹配 ... ok
+test_pricing_and_unknown_handling (tests.test_r045c_backrun.TestR045cBackrunHigh.test_pricing_and_unknown_handling) ... ok
+test_root_fake_counterexample_rejected (tests.test_r045c_backrun.TestR045cBackrunHigh.test_root_fake_counterexample_rejected)
+根 fake 反例测试： ... ok
+test_true_partial_reversion_accepted (tests.test_r045c_backrun.TestR045cBackrunHigh.test_true_partial_reversion_accepted)
+真实部分回归测试： ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.007s
+
+OK
+
+=== Command 2: Execute R045c high small-repair analysis script ===
+Command: python3 tools/r045c_backrun_analysis.py
+Output:
+R045c High Small-Repair Analysis Finished.
+  Total unique swaps: 6205
+  Pre-state known (continuous): 2654
+  Pre-state unknown (across gap): 3008, first-in-pool: 543
+  Triggers: 56 (p95 Assumed USD: $5028.10)
+  Backrun pairs: 17 (Unique Back Txs: 16, Unique Executors: 15)
+  Lag0: 9, Lag1: 8
+  Conclusion: 低成本待命 - 连续覆盖门禁下观测到大额触发 56 笔，发生回补对 17 对 (唯一执行者 15 个)；其中 lag=0 占 9 对 (52.9%)，lag=1 占 8 对 (47.1%)。因缺乏节点P2P交易池接收时序证据，N+1及同块实际可达性记为 UNKNOWN；单池回补属套利单腿，全闭环净现金流记为 UNKNOWN；离线研究未产生增量付费硬件，生产基建成本暂缺实证记为 UNKNOWN；依据 G015 准则，数据不足不盲目推进亦不草率放弃，评定为「低成本待命」。
+  Outputs saved to: /Volumes/My Passport/Local-Migrations/codex-t2/r045/R045c-high/data/small-repair
+
+=== Command 3: Verified Read-Only RPC Endpoint Safety & Chain Check (rh_blxr) ===
+Command: python3 -c 'import json, urllib.request; req = urllib.request.Request("https://robinhood.rpc.blxrbdn.com", data=json.dumps({"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}).encode("utf-8"), headers={"Content-Type":"application/json"}); res = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8")); print("Verified chainId:", int(res["result"], 16), "hex:", res["result"])'
+Output:
+Verified chainId: 4663 hex: 0x1237

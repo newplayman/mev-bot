@@ -1,0 +1,14 @@
+[DONE] R045c 大额 swap 后回补 backrun 高精度返修完成；三档判定：低成本待命。
+- 链RH=4663，冻结输入：fleet_tactics (SHA256 5c488289/1363块)、fleet_revenue (SHA256 7f4bc409/1741块)，共3,104块、6,205笔V3 swap。
+- 覆盖与偏差：连续区间1791段、孤立单块1441块、最长连续25块、空回执块0；系MEV交易特定抽样，具选择性偏差，禁止外推。
+- 预注册大额阈值：同尺度稳定币样本p95 = $5,028.10 assumed USD (可定价1,828笔，未定价4,377笔因缺乏同窗口USD公允报价及decimals证据记UNKNOWN)。
+- 连续覆盖门禁：上一池swap至当前swap全块覆盖方可判定前态；已知前态2,654笔，跨gap剔除3,008笔，池首笔前态缺失543笔。
+- 触发与回补：门禁后有效触发56笔(首笔缺失36笔记UNKNOWN拒假匹配)，下一块覆盖87.5%(49/56)；检出回补17对(lag0占9对/52.9%，lag1占8对/47.1%)。
+- 去重与分类：17对关联对应去重后唯一回补交易16笔、唯一执行者15个；部分回归15对、超调但偏离收窄2对、完全回归0对；冲突剔除0笔。
+- 开方价格代理尺度：基于Uniswap V3 sqrtPriceX96绝对差值(sqrt-price metric，非确切价格百分比)测量偏离收窄，杜绝反向但偏离扩大的假回归。
+- 典型案例1(lag=0)：Trig blk=79125976 idx=2 log=7(0x7) tx=0x81c2b2c06a4d0ffcee4cf1853c2ae5eec40d6ad2e4eaa389574c69aa08fb011c ($6,441.98 assumed USD, pre_sqrtP=4102345418120919126450653, post=4102432689366206534608045, d=87271245287408157392); Back blk=79125976 idx=15 log=46(0x2e) tx=0x4eee62c7bbc2cb5d8ef7541e419ad940658dbd3e6a848b42c2483462e5db2953 (post=4102401924464418860337309, d=56506343499733886656, gas 128408 @ 24.48M wei, fee 3143941472000 wei, USD UNKNOWN).
+- 典型案例2(lag=1)：Trig blk=79167241 idx=4 log=39(0x27) tx=0xcec2b6c4adae25942f5fa9ce18e7425979e4c322ed0a9d6e1702d7119b116a1c ($13,847.27 assumed USD, pre_sqrtP=4104356904658327656304516, post=4104546544546893958000680, d=189639888566301696164); Back blk=79167242 idx=5 log=72(0x48) tx=0xc80150865cfb4afeed0f4a60e6e474bd7b402fb068a4252ba41bfde2151a1ad5 (post=4104527444856781012358377, d=170540198453356053861, gas 471856 @ 24.15M wei, fee 11395322400000 wei, USD UNKNOWN).
+- 典型案例3(lag=0)：Trig blk=79186462 idx=6 log=2(0x2) tx=0xb929936dbfb76f9a75fd1e38eb8a1d0868d926d505bc7a6a0986b54e5b1643b8 ($5,257.15 assumed USD, pre_sqrtP=50897644997882967291843, post=50981391171540400000000, d=83746173657432708157); Back blk=79186462 idx=32 log=16(0x10) tx=0x89985869170c9fca14897b37766269a6e6fbf36a7b1499831cc180d818d3233d (post=50980535005818763284597, d=82890007935795992754, gas 431401 @ 24.01M wei, fee 10358800812000 wei, USD UNKNOWN).
+- 可达性与基建成本：缺乏P2P交易池接收时序证据，同块与N+1可达性客观记UNKNOWN，不硬判0%或100%；生产基建成本实证记UNKNOWN。
+- 现金流与G015裁决：单池回归属跨池/跨所套利单腿，闭环净现金流记UNKNOWN；无增量付费硬件，依据G015裁决为「低成本待命」；待补证触发为获得P2P时序与全路由收支证据，预算保持0新增费用。
+- 产出清单：tools/r045c_backrun_analysis.py、tests/test_r045c_backrun.py (16 passed in 0.007s)、commands.txt、manifest.json、summary.json、backrun_pairs.csv、sample_cases.json。

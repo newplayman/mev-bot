@@ -1,0 +1,46 @@
+{
+  "commit": "2ea49ba6f539708d27df4cf54e9f3d5e376bdd41",
+  "tests": "16 PASS",
+  "root_replay_equal": true,
+  "raw_samples": [
+    {
+      "trig": "0x81c2b2c06a4d0ffcee4cf1853c2ae5eec40d6ad2e4eaa389574c69aa08fb011c",
+      "back": "0x4eee62c7bbc2cb5d8ef7541e419ad940658dbd3e6a848b42c2483462e5db2953",
+      "all_checks": true
+    },
+    {
+      "trig": "0xcec2b6c4adae25942f5fa9ce18e7425979e4c322ed0a9d6e1702d7119b116a1c",
+      "back": "0xc80150865cfb4afeed0f4a60e6e474bd7b402fb068a4252ba41bfde2151a1ad5",
+      "all_checks": true
+    },
+    {
+      "trig": "0xb929936dbfb76f9a75fd1e38eb8a1d0868d926d505bc7a6a0986b54e5b1643b8",
+      "back": "0x89985869170c9fca14897b37766269a6e6fbf36a7b1499831cc180d818d3233d",
+      "all_checks": true
+    }
+  ],
+  "metrics": {
+    "total_unique_swaps": 6205,
+    "swaps_with_pre_state": 2654,
+    "swaps_across_gap_invalidated": 3008,
+    "triggers_count": 56,
+    "backrun_pairs_count": 17,
+    "unique_back_tx_count": 16,
+    "unique_executors_count": 15,
+    "backruns_lag0": 9,
+    "backruns_lag1": 8
+  },
+  "classification": "\u4f4e\u6210\u672c\u5f85\u547d\uff1b17\u56de\u5f52\u5173\u8054\u975e\u5957\u5229\u8bc1\u5b9e",
+  "limits": [
+    "sampled3104blocks noncontiguous/selection bias",
+    "sqrt-price metric only",
+    "symbol decimals/peg assumption unverified; native/closedprofit/attainability/infra UNKNOWN",
+    "frozen corpus zero parse conflicts; no generalized conflict robustness claim"
+  ],
+  "output_sha256": {
+    "summary.json": "c579216896977d335116b6260600994b38cc34f0ce2f2280971cf60feeceb8b5",
+    "backrun_pairs.csv": "aec26e209e5fd54d62a9cea0992267601cb3f67f524328849dc7f04b501171aa",
+    "sample_cases.json": "9eec7e5c665ac5468b83919d5b798d1f25e04018426fe7df9ffbf08aee4d7cef",
+    "manifest.json": "77390f36fb872346e227210981588705253ab9a66fb0b35f26090ce8c22fcc0d"
+  }
+}
