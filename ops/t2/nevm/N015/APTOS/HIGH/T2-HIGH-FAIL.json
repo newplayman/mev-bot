@@ -1,0 +1,18 @@
+{
+  "utc": "2026-10-10T21:22:40.261774+00:00",
+  "status": "FAIL_UNUSABLE_STRICT_CENSUS",
+  "source_base_sha": "1c4491f559887b47ad649559112de3d8371d7dec",
+  "source_status": "",
+  "uncommitted_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "tool_sha256": {
+    "n015_aptos_verify.py": "8b1e2d83424f634567c3ca4d9486d75be4024346da5c42123d978ca3945d14e0",
+    "n015_aptos_census.py": "c9762d0486ed342a4644b7685e5b396c1504517805aa87a75bbd35390c9478a2"
+  },
+  "reasons": [
+    "strict filter only fl_asset==0xa + actual_profit>0 + len(swaps)>=2; computed owner_verified/max_intermediate_dust/balance_diff not checked",
+    "protocol SwapEvent/LiquidSwap token identities incomplete; no actual same-owner A spends/recovery proof",
+    "9strict entry based on flash/trade custom events not independently reconciled native store state/balances/repay",
+    "subset/event net ledger can be preserved as raw facts, not our attainable or full-chain strict net"
+  ],
+  "next": "codex gpt-6-luna medium implementation once, not third independent review"
+}

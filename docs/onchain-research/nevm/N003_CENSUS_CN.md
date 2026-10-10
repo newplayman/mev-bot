@@ -104,3 +104,5 @@ HyperCore luna三raw签名者/gas/Transfer及离线变异通过；3笔已证签�
 
 | NEAR | 声称35/6126块339tx，但原始RPC未落盘；2swap不足A闭环 | strict/日净额/同actor失败费UNKNOWN | medium FAIL；high45min取证运行，三档待一级 |
 | Algorand（第二批） | 未触达链，atomic group与单tx严格循环分开 | 候选/毛利/净额/覆盖比待实测 | medium45min已派，待交付验收 |
+
+N015 TRON/TON/Aptos high最新验收：均不可作为严格普查。TRON入选逻辑net负集合与正集合交集必空；TON静态false；Aptos仅flash事件与跳数入选，owner/dust/balance_diff未参与判据。三项循环数/日净额/覆盖比继续UNKNOWN，已按v2派luna medium45min冻结缓存实现；旧字段不合入。TRON全样本失败费即使复算也不能当套利同actor成本。

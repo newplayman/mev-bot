@@ -1,0 +1,12 @@
+{
+  "utc": "2026-10-10T21:22:41.350095+00:00",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "runner_pid": 94636,
+  "watcher_pid": 94637,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tron-luna",
+  "branch": "nevm/n015-tron-luna",
+  "failure": "../HIGH/T2-HIGH-FAIL.json",
+  "source_sha": "63088ed68cd5a4e03eb2e28e039441dc86cd01cf",
+  "deadline_seconds": 2700
+}

@@ -1,0 +1,19 @@
+{
+  "utc": "2026-10-10T21:22:40.261774+00:00",
+  "status": "FAIL_UNUSABLE_STRICT_CENSUS",
+  "source_base_sha": "1ddd9f758695c82c6e6e6bcc048fe1388f0cf9d2",
+  "source_status": " M docs/onchain-research/nevm/N015_TRON_CN.md\n M ops/t2/nevm/N015/TRON/DELIVERY_CN.md\n M ops/t2/nevm/N015/TRON/PROPOSED_ROW.json\n M ops/t2/nevm/N015/TRON/RESULT.json\n M tools/onchain_research/n015_tron_analyzer.py\n M tools/onchain_research/n015_tron_test.py\n",
+  "uncommitted_diff_sha256": "da3920dd833a388a948de7730ebb3afd87f0a5abf06984a74977e564cc2d508a",
+  "tool_sha256": {
+    "n015_tron_collector.py": "ac8c28c57144cad8f2f23d6050fa1c1da136bb56b96602420df7ae6188e24bd0",
+    "n015_tron_analyzer.py": "f8c576201058cac41996741550610d2704a386b4b280b0ca110970b4e3be08d0",
+    "n015_tron_test.py": "57d97543812939e71acb9f53e625a379b07cfc25fc022b86c3e84516253add9b"
+  },
+  "reasons": [
+    "strict detector uses signed net<0 outs and signed net>0 ins for SAME token; intersection mathematically empty, so test mirrors always-zero bug",
+    "executor rc3 disconnected; six ownfiles modified and uncommitted, no source commit for high",
+    "need real separate gross outflow/inflow counters, sender intermediate dust, native/missing coverage",
+    "failed-total fee ledger may be numerically reproducible but not strict actor arbitrage cost subset"
+  ],
+  "next": "codex gpt-6-luna medium implementation once, not third independent review"
+}

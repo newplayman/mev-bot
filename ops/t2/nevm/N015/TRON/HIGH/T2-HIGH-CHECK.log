@@ -1,0 +1,8 @@
+Actual code tail/strict branch inspected; FAIL
+[
+  "strict detector uses signed net<0 outs and signed net>0 ins for SAME token; intersection mathematically empty, so test mirrors always-zero bug",
+  "executor rc3 disconnected; six ownfiles modified and uncommitted, no source commit for high",
+  "need real separate gross outflow/inflow counters, sender intermediate dust, native/missing coverage",
+  "failed-total fee ledger may be numerically reproducible but not strict actor arbitrage cost subset"
+]
+SYNTHETIC_COUNTEREXAMPLE Aout100 Ain110 delta+10: net-outs=set(), net-ins={'A'}, intersection empty -> original detector misses true loop by construction.

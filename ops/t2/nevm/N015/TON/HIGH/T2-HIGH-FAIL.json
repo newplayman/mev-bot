@@ -1,0 +1,17 @@
+{
+  "utc": "2026-10-10T21:22:40.261774+00:00",
+  "status": "FAIL_UNUSABLE_STRICT_CENSUS",
+  "source_base_sha": "c154c91b5fb0e14af41ff22d93c7c6114e7eb3e8",
+  "source_status": "",
+  "uncommitted_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "tool_sha256": {
+    "n015_ton_census.py": "f5e9b53d763a7e518cb2b6457f0575c921c17730fad297793e8937f9a1a25b62",
+    "n015_ton_verify.py": "ccb4ba36a5ea6f43a345269895cb33eb105c96c48b77d8aea91a1538c9a9ea88"
+  },
+  "reasons": [
+    "has_strict_cycle=False still hardcoded lines258-260; reported0 not a detector result",
+    "14 cached blocks add anchored examples to seed sample; no probability weighting without proof",
+    "full claimed <=40line report exceeds threshold; raw account/message summaries can only be limited evidence"
+  ],
+  "next": "codex gpt-6-luna medium implementation once, not third independent review"
+}

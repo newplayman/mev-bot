@@ -1,0 +1,6 @@
+Actual code tail/strict branch inspected; FAIL
+[
+  "has_strict_cycle=False still hardcoded lines258-260; reported0 not a detector result",
+  "14 cached blocks add anchored examples to seed sample; no probability weighting without proof",
+  "full claimed <=40line report exceeds threshold; raw account/message summaries can only be limited evidence"
+]

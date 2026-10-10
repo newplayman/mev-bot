@@ -1,0 +1,7 @@
+Actual code tail/strict branch inspected; FAIL
+[
+  "strict filter only fl_asset==0xa + actual_profit>0 + len(swaps)>=2; computed owner_verified/max_intermediate_dust/balance_diff not checked",
+  "protocol SwapEvent/LiquidSwap token identities incomplete; no actual same-owner A spends/recovery proof",
+  "9strict entry based on flash/trade custom events not independently reconciled native store state/balances/repay",
+  "subset/event net ledger can be preserved as raw facts, not our attainable or full-chain strict net"
+]

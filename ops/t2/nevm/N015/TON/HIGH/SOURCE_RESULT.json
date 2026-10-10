@@ -1,0 +1,419 @@
+{
+  "task": "N015_TON_READONLY_CENSUS",
+  "status": "DONE",
+  "chain": "TON",
+  "started_utc": "2026-10-10T20:43:24Z",
+  "window": {
+    "workchain": 0,
+    "shard": "-9223372036854775808",
+    "start_seqno": 102755038,
+    "end_seqno": 102763818,
+    "total_window_blocks": 8781,
+    "start_utime": 1791661638,
+    "end_utime": 1791665160,
+    "start_utc": "2026-10-10T20:07:18Z",
+    "end_utc": "2026-10-10T21:06:00Z",
+    "duration_seconds": 3522,
+    "duration_hours": 0.9783333333333334
+  },
+  "endpoint_verifications": [
+    {
+      "name": "toncenter_getMasterchainInfo",
+      "url": "https://toncenter.com/api/v2/getMasterchainInfo",
+      "method": "GET",
+      "http_code": 200,
+      "duration_s": 0.0,
+      "response_sha256": "662283bdb9669ad26fec35907e787dd0859a0dc864003f5d30cf3f848870eb08",
+      "response_len_bytes": 556,
+      "cached_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/rpc_raw/toncenter_getMasterchainInfo_662283bdb9669ad2.json"
+    },
+    {
+      "name": "toncenter_getBlockHeader_start",
+      "url": "https://toncenter.com/api/v2/getBlockHeader?workchain=0&shard=-9223372036854775808&seqno=102755038",
+      "method": "GET",
+      "http_code": 200,
+      "duration_s": 0.0,
+      "response_sha256": "1b36b54ff0ef60536587a52ad011da64d5c84c6f292e07ea59b22f7178fc4343",
+      "response_len_bytes": 858,
+      "cached_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/rpc_raw/toncenter_getBlockHeader_start_1b36b54ff0ef6053.json"
+    },
+    {
+      "name": "toncenter_getBlockHeader_end",
+      "url": "https://toncenter.com/api/v2/getBlockHeader?workchain=0&shard=-9223372036854775808&seqno=102763818",
+      "method": "GET",
+      "http_code": 200,
+      "duration_s": 0.0,
+      "response_sha256": "ce4bcb88299452036399ec055491ee88f1418ced6ab866d803e0580dcefda353",
+      "response_len_bytes": 858,
+      "cached_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/rpc_raw/toncenter_getBlockHeader_end_ce4bcb8829945203.json"
+    },
+    {
+      "name": "tonapi_masterchain_head",
+      "url": "https://tonapi.io/v2/blockchain/masterchain-head",
+      "method": "GET",
+      "http_code": 200,
+      "duration_s": 0.0,
+      "response_sha256": "4b7863603c37a07cc7278e146c16a3c92dc3fe163400baa179d8b3605d8d603e",
+      "response_len_bytes": 1456,
+      "cached_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/rpc_raw/tonapi_masterchain_head_4b7863603c37a07c.json"
+    },
+    {
+      "name": "tonapi_rates",
+      "url": "https://tonapi.io/v2/rates?tokens=ton&currencies=usd",
+      "method": "GET",
+      "http_code": 200,
+      "duration_s": 0.0,
+      "response_sha256": "bf6d8c58ceefcb0f6905c919c20ed592182162230b5fad4f0dfc5bc54d42bb80",
+      "response_len_bytes": 139,
+      "cached_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/rpc_raw/tonapi_rates_bf6d8c58ceefcb0f.json"
+    }
+  ],
+  "sampling": {
+    "seed": 42,
+    "denominator_population_blocks": 8781,
+    "sample_blocks": 14,
+    "coverage_rate": 0.0015943514406104088,
+    "expansion_factor": 627.2142857142857,
+    "total_sample_transactions": 558,
+    "avg_txs_per_block": 39.857142857142854,
+    "pagination_all_blocks_complete": true,
+    "blocks_detail": [
+      {
+        "seqno": 102755447,
+        "tx_count": 23,
+        "incomplete": false,
+        "cache_file": "block_102755447_150effb3ef4a1d47.json",
+        "sha256": "150effb3ef4a1d47c993ffe2d6d0038551a19bc835f2870ac4d73560382e1b84"
+      },
+      {
+        "seqno": 102755472,
+        "tx_count": 62,
+        "incomplete": false,
+        "cache_file": "block_102755472_24b917930841995d.json",
+        "sha256": "24b917930841995db4fb89716cfba9a76ca9bc9fa508fe9a679e8edb2afa5617"
+      },
+      {
+        "seqno": 102755526,
+        "tx_count": 66,
+        "incomplete": false,
+        "cache_file": "block_102755526_dbd55bcf19f6361b.json",
+        "sha256": "dbd55bcf19f6361b97785d0b0342e32b6c4ecdef9274768b8f204910fde826f3"
+      },
+      {
+        "seqno": 102755558,
+        "tx_count": 32,
+        "incomplete": false,
+        "cache_file": "block_102755558_172ee015bef22141.json",
+        "sha256": "172ee015bef22141de7a90997235cb155ba1ce8a2511ccd93baa1052c1d417ee"
+      },
+      {
+        "seqno": 102756462,
+        "tx_count": 34,
+        "incomplete": false,
+        "cache_file": "block_102756462_484b702f64bd01d3.json",
+        "sha256": "484b702f64bd01d300a1f885f4810f843dbb527d50bb74d0e436ce7460925eaf"
+      },
+      {
+        "seqno": 102756573,
+        "tx_count": 52,
+        "incomplete": false,
+        "cache_file": "block_102756573_0beee9d975d60bd8.json",
+        "sha256": "0beee9d975d60bd8972698d5211c7777c33acb563875ab699ce7674b6aaeeba8"
+      },
+      {
+        "seqno": 102756717,
+        "tx_count": 59,
+        "incomplete": false,
+        "cache_file": "block_102756717_d37c9c9c5e1260ec.json",
+        "sha256": "d37c9c9c5e1260ec172698aa594c8ac2890867d347ed5c34677ac488ef53da7e"
+      },
+      {
+        "seqno": 102756862,
+        "tx_count": 44,
+        "incomplete": false,
+        "cache_file": "block_102756862_2d7f776bf9075d1c.json",
+        "sha256": "2d7f776bf9075d1c25ba562958f4057daee2c00f89bab88c81be6b1563a0ecc5"
+      },
+      {
+        "seqno": 102757324,
+        "tx_count": 8,
+        "incomplete": false,
+        "cache_file": "block_102757324_3a7ac1be57880a23.json",
+        "sha256": "3a7ac1be57880a23b7add4feb5bddbb684d88b2053f81234c6b59d76c8d41f85"
+      },
+      {
+        "seqno": 102758695,
+        "tx_count": 29,
+        "incomplete": false,
+        "cache_file": "block_102758695_6df56e6ac7547f5b.json",
+        "sha256": "6df56e6ac7547f5ba5e5ae6bc95c7a6cf14e33ba42a2f87fb297550684a3d332"
+      },
+      {
+        "seqno": 102759050,
+        "tx_count": 29,
+        "incomplete": false,
+        "cache_file": "block_102759050_7f95d90b020add89.json",
+        "sha256": "7f95d90b020add897136858931a4ba5836faa4361b978acb8bd8a432fcda3880"
+      },
+      {
+        "seqno": 102759544,
+        "tx_count": 38,
+        "incomplete": false,
+        "cache_file": "block_102759544_fba0ffaed5a899d4.json",
+        "sha256": "fba0ffaed5a899d4faa413e61f63e1cd6c4a4fa77524128859ad37c069e7b0dd"
+      },
+      {
+        "seqno": 102760000,
+        "tx_count": 45,
+        "incomplete": false,
+        "cache_file": "block_102760000_42b3ed95b71e3778.json",
+        "sha256": "42b3ed95b71e377869a6718b0a93a67690e24c81ee945c5b935457aa4f74a50f"
+      },
+      {
+        "seqno": 102761950,
+        "tx_count": 37,
+        "incomplete": false,
+        "cache_file": "block_102761950_a6edf1bf37b4acad.json",
+        "sha256": "a6edf1bf37b4acad0a63a05455de32a9417c06af7c777233ea0cae831b2b5370"
+      }
+    ],
+    "total_sample_fee_nanoton": 299463830,
+    "total_sample_fee_ton": 0.29946383,
+    "total_sample_fee_usd": 0.43866304434452436,
+    "avg_fee_per_tx_nanoton": 536673.5304659498,
+    "avg_fee_per_tx_ton": 0.0005366735304659498,
+    "avg_fee_per_tx_usd": 0.0007861344880726244,
+    "general_unique_accounts_count": 145,
+    "general_top1_account": "0:A707F0D9775383A8A49101DD1EE2E14C1F73B73FC0637F21A0E0DE311277496F",
+    "general_top1_account_txs": 196,
+    "general_top1_share_pct": 35.13,
+    "arbitrage_signer_concentration": "DEGENERATE (Strict cycle detected n=0; denominator is 0; excluded from master verdict)"
+  },
+  "pricing": {
+    "endpoint": "https://tonapi.io/v2/rates?tokens=ton&currencies=usd",
+    "utc_observed": "2026-10-10T21:08:28Z",
+    "ton_usd_price": 1.464828137490008,
+    "rates_response_sha256": "bf6d8c58ceefcb0f6905c919c20ed592182162230b5fad4f0dfc5bc54d42bb80"
+  },
+  "daily_formula": {
+    "formula_str": "Daily_Value = Sample_Value * (Population_Blocks / Sample_Blocks) * (24.0 / Window_Hours)",
+    "population_blocks": 8781,
+    "sample_blocks": 14,
+    "expansion_factor": 627.214,
+    "window_hours": 0.9783,
+    "daily_multiplier": 15386.517
+  },
+  "strict_cycle": {
+    "strict_cycle_observed_sample_count": 0,
+    "strict_cycle_gross_usd_sample": 0.0,
+    "strict_cycle_daily_extrapolated_usd": "UNKNOWN",
+    "strict_cycle_population_upper_bound": "UNKNOWN",
+    "zero_detection_set_note": "Zero detected in sample CANNOT be treated as population 0 or upper bound; population remains UNKNOWN",
+    "atomic_achievability": "UNKNOWN",
+    "atomic_achievability_reason": "TON TVM enforces actor-model single-account execution boundaries. Multi-contract swaps execute via chained asynchronous internal messages across separate transactions/blocks, lacking single-transaction synchronous atomic rollbacks. Cross-contract atomic cycle achievability is insufficient in sample and remains UNKNOWN (cannot assert as proven chain-wide impossibility).",
+    "hops_3_or_4_atomic_detected": 0,
+    "signer_program_ownership": "UNKNOWN",
+    "same_signer_failed_txs": "UNKNOWN",
+    "same_signer_failed_fee_usd": "UNKNOWN",
+    "our_reachable_net_usd_day": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (Reachable daily net profit is UNKNOWN; execution infrastructure total cost is UNKNOWN. Margin free RPC != total execution 0; denominator degenerate if cost=0, but full execution requires validator stake or fee subsidy, thus keeping coverage ratio as UNKNOWN)"
+  },
+  "async_trace_analysis": {
+    "model_type": "Actor-model asynchronous message passing",
+    "non_atomic_risk": "\u8de8\u5408\u7ea6 swap \u94fe\u8def\u4e2d\u4efb\u4e00\u6b65\u9aa4\u5931\u8d25\uff08\u5982\u6ed1\u70b9\u8d85\u9650\u6216\u6d41\u52a8\u6027\u8017\u5c3d\uff09\uff0c\u53ef\u80fd\u4ea7\u751f\u6d88\u606f bounce \u6216\u90e8\u5206\u4ee3\u5e01\u6ede\u7559\u4e2d\u95f4\u5408\u7ea6\uff0c\u65e0\u6cd5\u5168\u5355\u539f\u5b50\u56de\u6eda\uff0c\u5b58\u5728\u8d44\u91d1\u5355\u8fb9\u66b4\u9732\u98ce\u9669",
+    "in_msg_external_ratio": "80/558 (14.34%)",
+    "in_msg_internal_ratio": "478/558 (85.66%)",
+    "out_msgs_zero_ratio": "295/558 (52.87%)",
+    "out_msgs_one_ratio": "90/558 (16.13%)",
+    "out_msgs_two_or_more_ratio": "173/558 (31.00%)"
+  },
+  "candidates": [
+    {
+      "cand_id": "TON-CAND-01",
+      "seqno": 102760000,
+      "index_in_block": 2,
+      "tx_hash_hex": "f72528fc3ed7eff04c87d7bdce7226ff80a091f99cdf8c7340ad210d06283bfe",
+      "explorer_tx": "https://tonviewer.com/transaction/f72528fc3ed7eff04c87d7bdce7226ff80a091f99cdf8c7340ad210d06283bfe",
+      "explorer_block": "https://tonviewer.com/block/0:-9223372036854775808:102760000",
+      "raw_cache_sha256": "42b3ed95b71e377869a6718b0a93a67690e24c81ee945c5b935457aa4f74a50f",
+      "tonapi_cache_sha256": "1a34e1183ab00f2b55e46592cdba7e2c27d14c5b310ab53a20d1a86db475a4e1",
+      "success": true,
+      "account": "0:852443f8599fe6a5da34fe43049ac4e0beb3071bb2bfb56635ea9421287c283a",
+      "account_label": "Fragment",
+      "fee_nanoton": 38468,
+      "fee_ton": 3.8468e-05,
+      "in_msg_src": "0:b1005e3f357d8c8123033127bad21093a0c41f08f7ae34cc8eb04791e2e328e4",
+      "in_msg_dst": "0:852443f8599fe6a5da34fe43049ac4e0beb3071bb2bfb56635ea9421287c283a",
+      "in_msg_value_nanoton": 2559000000,
+      "in_msg_value_ton": 2.559,
+      "out_msgs_count": 0,
+      "is_strict_cycle": false,
+      "exclusion_reason": "\u5355\u5411\u8d2d\u4e70 Telegram Stars \u652f\u4ed8\u63a5\u6536\uff0c\u65e0 DEX swap \u8c03\u7528\uff0c\u65e0\u521d\u59cb\u8d44\u4ea7\u6d41\u51fa\u53c8\u6536\u56de\u56de\u8def\uff0c\u6392\u9664\u51fa\u4e25\u683c\u5faa\u73af",
+      "atomic_cycle_achievable": "UNKNOWN (TVM Actor \u6a21\u578b\u8de8\u5408\u7ea6\u4ea4\u4e92\u9700\u5f02\u6b65\u6d88\u606f\u901a\u4fe1\uff0c\u65e0\u6cd5\u5355\u4ea4\u6613\u539f\u5b50\u95ed\u73af\uff1b\u4f46\u4e0d\u4f5c\u4e3a\u5168\u94fe\u65e0\u6cd5\u539f\u5b50\u4e4b\u5df2\u8bc1\u7ed3\u8bba)"
+    },
+    {
+      "cand_id": "TON-CAND-02",
+      "seqno": 102760000,
+      "index_in_block": 3,
+      "tx_hash_hex": "396f68c1cb9db541e4a56e6deab81400d55e8b648939342c5fdc40f75b5b6316",
+      "explorer_tx": "https://tonviewer.com/transaction/396f68c1cb9db541e4a56e6deab81400d55e8b648939342c5fdc40f75b5b6316",
+      "explorer_block": "https://tonviewer.com/block/0:-9223372036854775808:102760000",
+      "raw_cache_sha256": "42b3ed95b71e377869a6718b0a93a67690e24c81ee945c5b935457aa4f74a50f",
+      "tonapi_cache_sha256": "ccefe5e96dd70029ffa7ff114303c8fde81a0f5fd4164efbebdc8c685fa10761",
+      "success": true,
+      "account": "0:a707f0d9775383a8a49101dd1ee2e14c1f73b73fc0637f21a0e0de311277496f",
+      "fee_nanoton": 51868,
+      "fee_ton": 5.1868e-05,
+      "in_msg_src": "0:a9c1ad2fea5bc6034d6e2867ec5b508ad4d779f5a3bfc551461873f2ec94e084",
+      "in_msg_dst": "0:a707f0d9775383a8a49101dd1ee2e14c1f73b73fc0637f21a0e0de311277496f",
+      "in_msg_value_nanoton": 50000000,
+      "in_msg_value_ton": 0.05,
+      "out_msgs_count": 0,
+      "is_strict_cycle": false,
+      "exclusion_reason": "\u5e94\u7528\u5408\u7ea6\u95f4 referral \u8fd4\u5229\u5206\u53d1\u8f6c\u8d26\u63a5\u6536\uff0c\u65e0 DEX swap \u53c2\u4e0e\uff0c\u65e0\u53cc\u5411\u95ed\u73af\u56de\u8def\uff0c\u6392\u9664\u51fa\u4e25\u683c\u5faa\u73af",
+      "atomic_cycle_achievable": "UNKNOWN (TVM Actor \u6a21\u578b\u8de8\u5408\u7ea6\u4ea4\u4e92\u9700\u5f02\u6b65\u6d88\u606f\u901a\u4fe1\uff0c\u65e0\u6cd5\u5355\u4ea4\u6613\u539f\u5b50\u95ed\u73af\uff1b\u4f46\u4e0d\u4f5c\u4e3a\u5168\u94fe\u65e0\u6cd5\u539f\u5b50\u4e4b\u5df2\u8bc1\u7ed3\u8bba)"
+    },
+    {
+      "cand_id": "TON-CAND-03",
+      "seqno": 102760000,
+      "index_in_block": 4,
+      "tx_hash_hex": "c7f643fdde49f62f2d277669f082d5b85ee954c6f5a49035f0110bc020c086b7",
+      "explorer_tx": "https://tonviewer.com/transaction/c7f643fdde49f62f2d277669f082d5b85ee954c6f5a49035f0110bc020c086b7",
+      "explorer_block": "https://tonviewer.com/block/0:-9223372036854775808:102760000",
+      "raw_cache_sha256": "42b3ed95b71e377869a6718b0a93a67690e24c81ee945c5b935457aa4f74a50f",
+      "tonapi_cache_sha256": "cd52fb3b46c40ca2bdcb88705c09c5873b8b6c69e55b1a6df2f68c254e2df456",
+      "success": true,
+      "account": "0:a707f0d9775383a8a49101dd1ee2e14c1f73b73fc0637f21a0e0de311277496f",
+      "fee_nanoton": 51868,
+      "fee_ton": 5.1868e-05,
+      "in_msg_src": "0:a9c1ad2fea5bc6034d6e2867ec5b508ad4d779f5a3bfc551461873f2ec94e084",
+      "in_msg_dst": "0:a707f0d9775383a8a49101dd1ee2e14c1f73b73fc0637f21a0e0de311277496f",
+      "in_msg_value_nanoton": 49863466,
+      "in_msg_value_ton": 0.049863466,
+      "out_msgs_count": 0,
+      "is_strict_cycle": false,
+      "exclusion_reason": "\u5e94\u7528\u5408\u7ea6\u95f4 referral \u8fd4\u5229\u5206\u53d1\u8f6c\u8d26\u63a5\u6536\uff0c\u65e0 DEX swap \u53c2\u4e0e\uff0c\u65e0\u53cc\u5411\u95ed\u73af\u56de\u8def\uff0c\u6392\u9664\u51fa\u4e25\u683c\u5faa\u73af",
+      "atomic_cycle_achievable": "UNKNOWN (TVM Actor \u6a21\u578b\u8de8\u5408\u7ea6\u4ea4\u4e92\u9700\u5f02\u6b65\u6d88\u606f\u901a\u4fe1\uff0c\u65e0\u6cd5\u5355\u4ea4\u6613\u539f\u5b50\u95ed\u73af\uff1b\u4f46\u4e0d\u4f5c\u4e3a\u5168\u94fe\u65e0\u6cd5\u539f\u5b50\u4e4b\u5df2\u8bc1\u7ed3\u8bba)"
+    },
+    {
+      "cand_id": "TON-CAND-04",
+      "seqno": 102755472,
+      "index_in_block": 26,
+      "tx_hash_hex": "adb880ce12933353b56963ed02bb026d4616a075b2e26701cf50b8d26ee3346b",
+      "explorer_tx": "https://tonviewer.com/transaction/adb880ce12933353b56963ed02bb026d4616a075b2e26701cf50b8d26ee3346b",
+      "explorer_block": "https://tonviewer.com/block/0:-9223372036854775808:102755472",
+      "raw_cache_sha256": "24b917930841995db4fb89716cfba9a76ca9bc9fa508fe9a679e8edb2afa5617",
+      "tonapi_cache_sha256": "N/A",
+      "success": true,
+      "account": "0:a9c1ad2fea5bc6034d6e2867ec5b508ad4d779f5a3bfc551461873f2ec94e084",
+      "fee_nanoton": 799602,
+      "fee_ton": 0.000799602,
+      "in_msg_src": "0:e707f0d9775383a8a49101dd1ee2e14c1f73b73fc0637f21a0e0de311277496f",
+      "in_msg_dst": "0:a9c1ad2fea5bc6034d6e2867ec5b508ad4d779f5a3bfc551461873f2ec94e084",
+      "in_msg_value_nanoton": 50000001,
+      "in_msg_value_ton": 0.050000001,
+      "out_msgs_count": 2,
+      "out_msgs_values_nanoton": [
+        50000000,
+        49863466
+      ],
+      "is_strict_cycle": false,
+      "exclusion_reason": "\u591a\u51fa\u5411\u5185\u90e8\u6d88\u606f\u8f6c\u53d1\u652f\u4ed8\uff0c\u4f46\u4e24\u7b14\u51fa\u5411\u8d44\u91d1\u5747\u6d41\u5411\u5916\u90e8\u76ee\u6807\u8d26\u6237\uff0c\u672a\u5728\u540c\u4e00\u4ea4\u6613\u4e2d\u6536\u56de\u53d1\u8d77\u8005\uff0c\u65e0 DEX swap \u8c03\u7528\uff0c\u6392\u9664\u51fa\u4e25\u683c\u5faa\u73af",
+      "atomic_cycle_achievable": "UNKNOWN (TVM Actor \u6a21\u578b\u8de8\u5408\u7ea6\u4ea4\u4e92\u9700\u5f02\u6b65\u6d88\u606f\u901a\u4fe1\uff0c\u65e0\u6cd5\u5355\u4ea4\u6613\u539f\u5b50\u95ed\u73af\uff1b\u4f46\u4e0d\u4f5c\u4e3a\u5168\u94fe\u65e0\u6cd5\u539f\u5b50\u4e4b\u5df2\u8bc1\u7ed3\u8bba)"
+    }
+  ],
+  "infra": {
+    "free_public_endpoints": [
+      {
+        "provider": "toncenter",
+        "base_url": "https://toncenter.com/api/v2/",
+        "rate_limit": "1 req/sec without API key; up to 10 req/sec with registered key (unregistered used)",
+        "our_request_rate": "<= 0.5 req/sec (inter-request sleep 2.0s)",
+        "cost_usd_month": 0.0
+      },
+      {
+        "provider": "tonapi.io",
+        "base_url": "https://tonapi.io/v2/",
+        "rate_limit": "1 req/sec on Free Start tier",
+        "our_request_rate": "<= 0.5 req/sec",
+        "cost_usd_month": 0.0
+      }
+    ],
+    "paid_official_quotes": [
+      {
+        "provider": "tonapi.io",
+        "tier": "Start (Free)",
+        "quote_usd_month": 0.0,
+        "rate_limit_rps": 1,
+        "source_url": "https://tonapi.io"
+      },
+      {
+        "provider": "tonapi.io",
+        "tier": "Lite",
+        "quote_usd_month": 9.9,
+        "rate_limit_rps": 10,
+        "source_url": "https://tonapi.io"
+      },
+      {
+        "provider": "tonapi.io",
+        "tier": "Standart",
+        "quote_usd_month": 95.0,
+        "rate_limit_rps": 100,
+        "source_url": "https://tonapi.io"
+      },
+      {
+        "provider": "tonapi.io",
+        "tier": "Plus",
+        "quote_usd_month": 290.0,
+        "rate_limit_rps": 300,
+        "source_url": "https://tonapi.io"
+      },
+      {
+        "provider": "tonapi.io",
+        "tier": "Heavy",
+        "quote_usd_month": 890.0,
+        "rate_limit_rps": 1000,
+        "source_url": "https://tonapi.io"
+      },
+      {
+        "provider": "toncenter",
+        "tier": "Public Unauthenticated",
+        "quote_usd_month": 0.0,
+        "rate_limit_rps": 1,
+        "source_url": "https://toncenter.com"
+      }
+    ],
+    "pricing_page_evidence": {
+      "source_url": "https://tonapi.io",
+      "cached_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/tonapi_landing_pricing.html",
+      "sha256": "5d161d76b0705a80579250fa5868be3b9e15f2cfccccd1fcef3286640c921795"
+    },
+    "execution_infra_total_cost": "UNKNOWN (Free read RPC rate is 0 USD, but autonomous MEV transaction submission on TON requires funded wallet for storage fees, gas fees, forward fees, and potentially dedicated liteserver/validator collator access; total operational execution cost cannot be assumed as 0 USD)"
+  },
+  "recommendation": {
+    "tier": "\u4f4e\u6210\u672c\u5f85\u547d",
+    "is_degenerate": false,
+    "summary": "\u4f4e\u6210\u672c\u5f85\u547d\uff08\u5224\u5b9a\u660e\u7ec6: \u62bd\u6837\u5145\u8db3\u5408\u683c: 14\u5757/558\u7b14\u4ea4\u6613, \u5206\u9875\u8986\u76d6\u7387100.00%(incomplete=False)\uff1b\u68c0\u51fa\u4e25\u683c\u539f\u5b50\u5faa\u73af: 0\u7b14; TVM\u5355\u4ea4\u6613\u6267\u884c\u8fb9\u754c\u4e0b\u8de8\u5408\u7ea6\u65e0\u6cd5\u539f\u5b50\u95ed\u73af\uff0c\u4e25\u683c\u539f\u5b50\u53ef\u5b9e\u73b0\u6027\u4e0d\u8db3\u4fdd\u6301UNKNOWN\uff1b\u5957\u5229\u7b7e\u540d\u8005\u96c6\u4e2d\u5ea6: DEGENERATE(\u4e25\u683c\u5faa\u73af\u68c0\u51fan=0\u5206\u6bcd\u4e3a0\uff0c\u6392\u9664\u51fa\u603b\u5224)\uff1b\u6211\u65b9\u53ef\u8fbe\u51c0\u989d\u7f3a\u4e4f\u95ed\u73af\u5b9e\u6d4b\u8bc1\u636e\u7ef4\u6301UNKNOWN\uff1b\u7ec8\u88c1\u4ea4\u4e00\u7ea7\u88c1\u51b3\uff09",
+    "decision_status": "\u5f85\u4e00\u7ea7\u88c1\u51b3"
+  },
+  "source_urls": [
+    "https://toncenter.com/api/v2/getMasterchainInfo",
+    "https://toncenter.com/api/v2/getBlockTransactionsExt",
+    "https://toncenter.com/api/v2/getBlockHeader",
+    "https://tonapi.io/v2/blockchain/masterchain-head",
+    "https://tonapi.io/v2/blockchain/transactions",
+    "https://tonapi.io/v2/rates?tokens=ton&currencies=usd",
+    "https://tonapi.io",
+    "https://tonviewer.com",
+    "https://docs.ton.org"
+  ],
+  "artifacts": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high",
+    "result_json": "ops/t2/nevm/N015/TON/RESULT.json",
+    "proposed_row_json": "ops/t2/nevm/N015/TON/PROPOSED_ROW.json",
+    "candidates_reviewed_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TON/20261010T204320Z-high/candidates_reviewed.json",
+    "delivery_doc": "ops/t2/nevm/N015/TON/DELIVERY_CN.md",
+    "research_doc": "docs/onchain-research/nevm/N015_TON_CN.md",
+    "tool_script": "tools/onchain_research/n015_ton_census.py"
+  }
+}

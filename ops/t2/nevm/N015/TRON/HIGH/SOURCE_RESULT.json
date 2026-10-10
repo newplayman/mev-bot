@@ -1,0 +1,157 @@
+{
+  "task": "N015-TRON",
+  "status": "DONE",
+  "verdict": "LOW_COST_STANDBY_PENDING_T1_RULING",
+  "verdict_rationale": "在冻结1小时窗口60/1200块均匀抽样(覆盖率5.0%，交易总数14899笔)中，检出DEX调用相关交易中REVERT失败165笔，链上销毁手续费91.5775 TRX(91577500 SUN)，消耗能量合计15078035(单笔范围[0, 672239]，均值63353.1)；检出DEX Swap事件9次分布于8笔交易，其中>=2次Swap交易1笔但经检查为非闭环多跳兑换；严格循环检出数量n=0(n<3，标DEGENERATE并排除总体0推断)；DefiLlama Tron专属90天DEX成交量中位数60.35M USD，p90为86.83M USD，峰值/中位比1.7403，p90/中位比1.4387；基于可达净额缺项及零增量设施，建议分类为低成本待命(依赖免鉴权公共端点低频观察)，证据不足标待一级裁决。",
+  "strict_status": "INSUFFICIENT_CANDIDATES_BELOW_3",
+  "window": {
+    "utc_start": "2026-10-10T19:47:45Z",
+    "utc_end": "2026-10-10T20:47:42Z",
+    "start_block": 86996281,
+    "end_block": 86997480,
+    "duration_seconds": 3597,
+    "total_window_blocks": 1200,
+    "sample_blocks_count": 60,
+    "sample_step": 20,
+    "seed": 20261010,
+    "coverage_fraction": 0.05,
+    "expansion_factor": 20.0
+  },
+  "sample_statistics": {
+    "total_transactions": 14899,
+    "trigger_smart_contracts": 2784,
+    "total_failed_transactions": 238,
+    "total_revert_transactions": 165,
+    "router_calls_count": 83,
+    "router_success_count": 12,
+    "router_revert_count": 71,
+    "swap_events_count": 9,
+    "transactions_with_swaps": 8,
+    "transactions_with_ge_2_swaps": 1,
+    "strict_cycle_candidates_count": 0
+  },
+  "accounting": {
+    "strict_candidates_sample_gross_usd": 0.0,
+    "daily_extrapolated_usd": "UNKNOWN; 样本内未检出严格循环(n=0)，依第一性原理不把空检测集替作总体0或收益上界",
+    "formula": "daily_usd = sample_usd * (total_window_blocks / sample_blocks_count) * (86400 / duration_seconds) if n > 0 else UNKNOWN",
+    "coverage_ratio": "UNKNOWN",
+    "coverage_ratio_explanation": "无法折算，原因是样本严格循环净利润为0(n=0)，日化净利外推为UNKNOWN，且链上Energy实际存在抵扣机制，链下租赁与质押资金成本无法由链上回执臆测(UNKNOWN)，分子分母均缺项",
+    "failed_transactions_fee_ledger": {
+      "failed_fee_burnt_sun_total": 91577500,
+      "failed_fee_burnt_trx_total": 91.5775,
+      "failed_energy_usage_total": 15078035,
+      "failed_energy_min": 0,
+      "failed_energy_max": 672239,
+      "failed_energy_avg": 63353.1,
+      "energy_cost_note": "实际链上手续费按账本分列；Energy消耗通过质押或租赁抵扣，真实链下租赁成本无法链上确定，标为UNKNOWN"
+    },
+    "top1_share": "DEGENERATE; 样本严格循环集合为空(n=0)，分母为0",
+    "unpriced_candidates_count": 0
+  },
+  "pricing_sources": {
+    "trx_usdt_spot": {
+      "price": 0.3309,
+      "source": "https://data-api.binance.vision/api/v3/ticker/price?symbol=TRXUSDT",
+      "utc": "2026-10-10T21:03:05.572323+00:00"
+    },
+    "defillama_90d_tron_specific": {
+      "source": "https://api.llama.fi/overview/dexs/tron",
+      "count": 90,
+      "median_usd": 60353758.0,
+      "p90_usd": 86829230.20000003,
+      "peak_usd": 105031195.0,
+      "peak_to_median": 1.7403,
+      "p90_to_median": 1.4387,
+      "verification_note": "已核验端点仅限Tron单链数据(https://api.llama.fi/overview/dexs/tron)，排除了全局多链汇总数据的污染"
+    }
+  },
+  "facility_pricing": {
+    "public_unauthenticated_endpoints": [
+      {
+        "name": "TronGrid",
+        "url": "https://api.trongrid.io/wallet",
+        "tier": "free_tier_0",
+        "status_tested": 200
+      },
+      {
+        "name": "PublicNode",
+        "url": "https://tron-rpc.publicnode.com/wallet",
+        "tier": "free_tier_0",
+        "status_tested": 200
+      },
+      {
+        "name": "TronStack",
+        "url": "https://api.tronstack.io/wallet",
+        "tier": "free_tier_0",
+        "status_tested": 200
+      }
+    ],
+    "commercial_api_starter_usd_per_month": "49.0 (第三方公开报价参考，未采购，实际支出为0)",
+    "total_execution_cost": "UNKNOWN (免鉴权端点费用为0；质押与租赁Energy的真实链下资金成本未知)"
+  },
+  "excluded_examples_assertions": [
+    {
+      "type": "multi_hop_swap_not_cycle",
+      "txid": "c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+      "block": 86997001,
+      "owner": "4197de0034b0cbf057846ef95508c5338181ca0004",
+      "owner_base58": "TPpCyuq7ZhMB83HEM2BM5uGfEFHHZvENaw",
+      "contract": "414ab38f7ae7eadad03981b2a7d7883760aa63e564",
+      "contract_base58": "TGnC7LMji8hBpyvZt1TTEJhVpAZ5HFyJ3r",
+      "swaps_count": 2,
+      "reason": "swap_count=2; tokens_involved_count=3; open_route_token_out_neq_token_in; out=['a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186'] in=['e93085d87cefb4e36a7c52b69cf80ad98300ce06']; 资产流向为多跳单向跨池兑换，起点资产未被最终收回，不构成闭环循环",
+      "browser_url": "https://tronscan.org/#/transaction/c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+      "raw_block_file": "raw/blocks/block_86997001.json.gz",
+      "raw_block_sha256": "052e6b4ed2caf7898d3bfc0852ab72b0fef7473f9b2b82f738926674a99f0999",
+      "raw_receipt_file": "raw/receipts/receipts_86997001.json.gz",
+      "raw_receipt_sha256": "c03ec29100676888c3b60a9dde0475bbaa273caa1e4721de58b756033e69edff",
+      "fee_sun": 0,
+      "energy_usage": 193720
+    },
+    {
+      "type": "single_swap_not_arbitrage",
+      "txid": "ca26b65cc7d83d48320e22fc31273078cf81fb35bc789432965c8e997bd36656",
+      "block": 86996761,
+      "owner": "41acbd47d87e7fcf1631f3c53a72c7cb3efdc96eb0",
+      "owner_base58": "TRiZyWAu1nSJYEWq6iuDjQPhHiG8yxHRri",
+      "contract": "414ab38f7ae7eadad03981b2a7d7883760aa63e564",
+      "contract_base58": "TGnC7LMji8hBpyvZt1TTEJhVpAZ5HFyJ3r",
+      "swaps_count": 1,
+      "reason": "swap_count=1 < 2; 单次DEX交易，单向兑换，无多跳或循环回流，不计入套利循环",
+      "browser_url": "https://tronscan.org/#/transaction/ca26b65cc7d83d48320e22fc31273078cf81fb35bc789432965c8e997bd36656",
+      "raw_block_file": "raw/blocks/block_86996761.json.gz",
+      "raw_block_sha256": "7480fabfae18a943505c0fe23d600ffb0e9256270c03179221eb2a9bf5bbca36",
+      "raw_receipt_file": "raw/receipts/receipts_86996761.json.gz",
+      "raw_receipt_sha256": "f2d35fb801a1f71a466f6835eea2a0b7e03298da4f5642eff8c65f32e73b511e",
+      "fee_sun": 1399200,
+      "energy_usage": 284159
+    },
+    {
+      "type": "reverted_router_call_failed_execution",
+      "txid": "0e771c97531b7ca520cfb9f8d2f53d93cda2066cbd9e91b21c0d42632d2ce941",
+      "block": 86997381,
+      "owner": "418fe612715df5b0f4099a13bf68afb6f2e44be13d",
+      "owner_base58": "TP65FBBzoJXmhgPUwQfa2SsGFLVexyvc2J",
+      "contract": "41a31d689a84244bc01be56e07aeafb7686f56bb89",
+      "contract_base58": "TQqgNg13s2DjvXhW1ky4v6TsR8wZGvb7Y4",
+      "swaps_count": 0,
+      "reason": "receipt_result=REVERT; swap_count=0; fee_sun=0; energy_usage_total=8807; 合约执行失败REVERT，未产生有效Swap事件",
+      "browser_url": "https://tronscan.org/#/transaction/0e771c97531b7ca520cfb9f8d2f53d93cda2066cbd9e91b21c0d42632d2ce941",
+      "raw_block_file": "raw/blocks/block_86997381.json.gz",
+      "raw_block_sha256": "6da235198ffa219509d4e2d23b861b5c71a36a5034e2c675f2765ccf71c2c0bf",
+      "raw_receipt_file": "raw/receipts/receipts_86997381.json.gz",
+      "raw_receipt_sha256": "2a669e580f89ae21a161ca5794008650b23f8e25e6ffcfeb56cafa403e740a9b",
+      "fee_sun": 0,
+      "energy_usage": 8807
+    }
+  ],
+  "artifacts": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high",
+    "manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high/manifest.json",
+    "price_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high/price_cache.json",
+    "result_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tron/ops/t2/nevm/N015/TRON/RESULT.json",
+    "proposed_row_json": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tron/ops/t2/nevm/N015/TRON/PROPOSED_ROW.json",
+    "delivery_md": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-tron/ops/t2/nevm/N015/TRON/DELIVERY_CN.md",
+    "report_doc": "docs/onchain-research/nevm/N015_TRON_CN.md"
+  }
+}

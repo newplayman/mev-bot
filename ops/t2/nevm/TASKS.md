@@ -114,3 +114,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T21:16:48.777224+00:00 | N015-NEAR接续 | agy gemini-3.8-flash-high | nevm/n015-near | RUNNING runner90047/watcher90048 | medium FAIL raw未落盘/循环与失败费不成立，T2-MEDIUM-FAIL.json；45min有限守护 |
 | 2026-10-10T21:16:49.867556+00:00 | N015-ALGORAND接续 | agy gemini-3.8-flash-medium | nevm/n015-algorand | RUNNING runner90076/watcher90077 | HyperCore三缓存限定验收后立即补派未触达Algorand，原子group/低费机制适合广覆盖；v2首档；45min有限守护 |
 | 2026-10-10T21:16:49.867556+00:00 | N015-HyperCore luna验收 | 原luna medium；二级3raw+离线变异 | nevm/n015-hypercore-luna 8cd56914 | LIMITED_DONE/接续Algorand | 0/3严格已证不推总体0，3gas/Transfer实核；两行A出入总额小修；可达/净额UNKNOWN |
+| 2026-10-10T21:22:41.350095+00:00 | N015-TRON high验收/升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-tron-luna | RUNNING runner94636/watcher94637 | v2两失败，HIGH/T2-HIGH-FAIL.json；实施缓存账本，非第三独立审，45min |
+| 2026-10-10T21:22:41.928892+00:00 | N015-TON high验收/升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-ton-luna | RUNNING runner94831/watcher94832 | v2两失败，HIGH/T2-HIGH-FAIL.json；实施缓存账本，非第三独立审，45min |
+| 2026-10-10T21:22:42.591918+00:00 | N015-APTOS high验收/升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-aptos-luna | RUNNING runner95036/watcher95037 | v2两失败，HIGH/T2-HIGH-FAIL.json；实施缓存账本，非第三独立审，45min |
