@@ -1,0 +1,13 @@
+[DONE] T-030 G019/G020 已并行派发，研究进行中
+- 最新INBOX G019/G020已读；两题用户指定agy flash-high、各60min，两次真实失败才升luna medium。
+- 执行器均agy gemini-3.8-flash-high；G019 PTY87698，G020 PTY4917，launcher各timeout3600s，约08:16Z截止，非模型持续监督。
+- 各新WT/branch：wt-gen-g019-cex-dex / gen/g019-cex-dex；wt-gen-g020-mechanisms / gen/g020-mechanisms，均基线6e6563ba。
+- specs/logs：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g019 与 gen/g020 下SPEC_CN.md/agy.log；实际START_UTC与wrapper_pid已落log。
+- G019：RH资产/CEX对应与深度、同历史时钟偏离与成本/规模/持续/可达净利区间、真实重复地址共现画像；优先G018/R029离线证据及免费keyless CEX数据。
+- G019边界：历史OHLC不是历史可成交BBO，V3liquidity不是美元可吃深度；ticker相同不证明同资产，30min不足默认推日利润，CEX双腿不可flashloan原子闭合。
+- G020：逐项补其他AMM/拍卖结算/RWA股票/意图solver；RH优先，近期上线日期与角色/收益/权限/资金/设施分开核实；旧机制对照不充新上线。
+- 每题≤40行主报告+外置完整证据表/raw/SHA/可复跑命令与实际测试输出；G015同尺度net/infra覆盖比+爆发假说，三档与明确重评条件，未知不当0。
+- 禁feed/WS/付费或keyed端点、新key、SSH/实盘签名资金/节点或服务变更；允许免费只读HTTP/官网primary资料，临时数据全外置。
+- RH请求保守限G019≤0.75rps(≤300attempts)、G020≤0.25rps(≤80)，含失败重试，liq优先/共享限制；API/provider429有界退避。
+- G011原4候选及未核完声明已给G020；缺数据不强凑收益/上线/对手盈利；成功与范围不足分开报告。
+- 交付后常规父验最多2轮，实际两败才升级；本轮派完结束，等notify，不模型轮询，不增加watcher。
