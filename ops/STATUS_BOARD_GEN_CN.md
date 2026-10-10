@@ -87,3 +87,5 @@
 | 2026-10-09T23:13:48Z | t2-gen | [DONE] T-023 G01231a3a6b5 receipt-audited离线修订已验收导入，2父抽测OK/rawSHA保持；1258logs/616tx、基线差1未解，320估算锚点全部排除，真实延迟/net/执行成本UNKNOWN，低成本待命待补证。G017原预算继续，REPORT-T023。 |
 
 | 2026-10-09T23:31:36Z | t2-gen | [BLOCKED] T-024 G017首验6efe970c未过：RH池部署未证、seq当block、bot重复计数及无依据60ms目标；已agy flash-high78036原预算内修订，23:54Z截止，第2轮最终复审，不新feed/RPC。REPORT-T024。 |
+
+| 2026-10-10T00:11:01Z | t2-gen | [ESCALATE] T-025 G0172eb61f92第二轮最终未过：标准ABI单跳解析出7伪route keys（正确key缺失），错误计数/真实同池未证；2抽测OK，保留交付不合入，交一级裁决，不第3审。REPORT-T025。 |

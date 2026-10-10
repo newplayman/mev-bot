@@ -1,0 +1,16 @@
+[ESCALATE] T-025 G017 第二轮最终验收未过，交一级裁决
+- 修订 SHA 2eb61f92，gen/g017-reaction；git status --short 无输出，旧6efe970c产物保留；不合入。
+- 改善确认：RH chain4663、actual_pool UNKNOWN、seq/block分离、distinct tx重复阈值、移除无依据60ms预算。
+- 3个修订JSON存在且大小/SHA均符合报告：metrics fcc56f854855d86cd7258016bad830aab25fd76c8d7b8d0143fcb1f503d4a211；actors fa6d56c9050549c6630e1d355c101dbf8694972d2a292b188645972d87c71221；cases 5ad26ea429a946355b6aa84956abd70c44dc6234e50bb6290448e92236ebea05。
+- 数据目录 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g017/repair1-result。
+- 父抽测命令 python3 -m unittest tests.test_gen_g017_reaction.TestG017Repair1Reaction.test_repeated_actor_distinct_tx_false_positive tests.test_gen_g017_reaction.TestG017Repair1Reaction.test_sameframe_censor_negative_missing_exclusions_through_production_pairing → Ran 2 tests / OK。
+- 致命反例：eth_abi.encode标准 execute(bytes,bytes[],uint256)，command0，单跳token0=0x11…11/token1=0x22…22/fee500，生产extract_candidate_pools应出1个route key，实际出7个伪route key，正确key未出现。
+- 根因 tools/gen_g017_analyzer.py:274 raw_item=data[4+inp_off+item_off:] 忽略bytes[]元素offset的array-head基准及bytes长度头；未做完整path长度边界校验。
+- 反例完整calldata/expected/actual保存在 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g017/g017-final-review-abi-counterexample.json（本轮实际生成）。
+- 错误统计仍不完整：decode_single_frame对nested missing l2Msg返回 SUCCESS、内部 MISSING_L2MSG；实际调用输出 SUCCESS [('MISSING_L2MSG',0)]，analyzer未计m.decode_error；unsupported_calldata_count初始化后无累加。
+- 测试名actual_expected_sha_mismatch_rejection仍只本地hash比较，未调用生产ingest闸门，不能支持报告“错配拒绝”验真。
+- 基线唯一重复地址0x10c056…2C17仅3笔独立tx/3pairs，actual_pools_sample=[]；dt p50=396.208ms/p90=402.576ms，dseq p50/p90=4，只是未验池路由候选到达差，不是主流bot真实反应分布。
+- 因ABI反例与未证实际同池，406pairs/195跨帧等候选统计不作为最终竞争结论；真实反应/feed或RPC或同机房归因/我方必要端到端预算均UNKNOWN。
+- 原始11file manifest、逐帧校验属于交付自报，本轮只核结果SHA，不将其写成父全量复跑。
+- 一级裁决选项：接受为未验池路线候选partial（需明确结论不可用），或另授权针对ABI与真实池证据的窄修订；二级不自行开启第3独立审/重派/增RPC或feed。
+- G015净利/设施成本UNKNOWN，保留低成本待命待补证；G012已有有界验收，G008原shell继续自然截止02:46Z。
