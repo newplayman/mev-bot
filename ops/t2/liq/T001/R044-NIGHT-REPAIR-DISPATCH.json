@@ -1,0 +1,12 @@
+{
+  "task": "R044-night-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-night-repair",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "start_utc": "2026-10-10T20:52:38.001157+00:00",
+  "deadline_utc": "2026-10-10T21:32:38.001157+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-night-repair/ops/t2/liq/T001/R044-NIGHT-REPAIR-SPEC.md",
+  "worker_pid": 76566,
+  "wrapper_pid": 76565,
+  "independent_guard_pid": 76567
+}

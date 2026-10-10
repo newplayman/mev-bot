@@ -1,0 +1,10 @@
+{
+  "controller_pid": 77116,
+  "independent_guard_pid": 77117,
+  "remote_dir": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T202745Z-alchemy-tenblock/formal",
+  "pass_dir": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T202745Z-alchemy-tenblock/smoke/tier1-pass-2058Z",
+  "started_utc": "2026-10-10T20:53:42.298873+00:00",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-alchemy-tenblock-formal-only-root-controller.py",
+  "duration_s": 7200,
+  "outer_timeout_s": 8100
+}

@@ -1,0 +1,79 @@
+{
+  "run": "20261010T202745Z-alchemy-tenblock",
+  "raw_archive": {
+    "run": "20261010T202745Z-alchemy-tenblock",
+    "archive": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-alchemy-tenblock-smoke-raw.tar.gz",
+    "bytes": 59800921,
+    "sha256": "d8f7d203e6b85f147de2107c2d32dedb207a80133d0bcb881518b2a3d2812cf5",
+    "archived_utc": "2026-10-10T20:51:59.144291+00:00"
+  },
+  "engine_exit": 0,
+  "elapsed_seconds": 909.010939201,
+  "chain_blocks": 8788,
+  "independent_covered_blocks": 8777,
+  "independent_ratio": 0.9987482931269913,
+  "max_getlogs_span": 10,
+  "gaps": [
+    {
+      "from": 85291833,
+      "to": 85291843,
+      "count": 11,
+      "type": "tail_missing"
+    }
+  ],
+  "poll_errors": [
+    {
+      "type": "abnormal_ws_disconnect",
+      "close_code": 1006,
+      "mono_ns": 1307373690980261
+    }
+  ],
+  "gate": {
+    "upstream_identity": "ALCHEMY_RH",
+    "upstream_url": "ALCHEMY_RH",
+    "total_requests": 8698,
+    "total_batch_elements": 8698,
+    "total_elements_emitted": 8698,
+    "max_total_elements": 12000,
+    "blocked_methods": 0,
+    "quota_errors": 0,
+    "rolling_1s_peak": 12,
+    "hard_stop_latched": false,
+    "observed_chain_id": 4663,
+    "method_counts": {
+      "eth_chainId": 1,
+      "eth_blockNumber": 803,
+      "eth_call": 6666,
+      "eth_getLogs": 1213,
+      "eth_gasPrice": 15
+    },
+    "latency_ms": {
+      "count": 8698,
+      "p50": 281.2716260086745,
+      "p90": 558.8439051061869,
+      "p99": 1274.48167395778,
+      "max": 8917.575879022479
+    }
+  },
+  "integrity": {
+    "bridge_delivered_events": 7198,
+    "engine_processed_events": 7198,
+    "integrity_ratio": 1.0,
+    "signals_total": 13065,
+    "orders_emitted": 14,
+    "status": "MEASURED"
+  },
+  "bootstrap": {
+    "ok": 1996,
+    "failed": 211,
+    "n": 2207,
+    "success_rate": 0.9043951064793838,
+    "initialized_windows": 844,
+    "status": "PARTIAL"
+  },
+  "failed_criteria": [
+    "gap_policy_clear",
+    "bridge_errors_zero",
+    "coverage_ge_95"
+  ]
+}
