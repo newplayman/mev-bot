@@ -1,0 +1,52 @@
+{
+  "blocker": "review must accept observed literal predicate and independently validate ABI/selector semantics, budget carry-in, and all launch gates before any execution",
+  "budget_usd": "1",
+  "chain_id": 4663,
+  "eoa": "UNSET",
+  "eth_usd_upper_bound": "UNSET",
+  "execution_enabled": false,
+  "gas_hard_limit": "UNSET",
+  "gas_limit": "UNSET",
+  "key_file": "UNSET",
+  "literal_match_distinct_tx_hashes": 12,
+  "mapping_basis": "only router-selector pairs present in recovered candidate transactions whose signed calldata literally contains target_pool; no inference from selector alone",
+  "max_fee_gwei": "UNSET",
+  "max_triggers": 20,
+  "presign_cache_seconds": 60,
+  "recovered_unique_tx_hashes": 1408,
+  "run_timeout_seconds": 900,
+  "starting_nonce": "UNSET",
+  "status": "BLOCKED_TEMPLATE_ONLY",
+  "target_pool": "0x9b0bc7fc98aa483c1308a711d4c068f8f1d800fb",
+  "target_pool_evidence_path": "ops/t2/liq/T001/R035-G018-POOL-EVIDENCE.json",
+  "target_pool_evidence_sha256": "REGENERATE_AFTER_REVIEW",
+  "trusted_router_selectors": {
+    "0x05e66e1ca3b95fc7338f27df0755b543c5b65517": [
+      "0x83000000"
+    ],
+    "0x2411b1e3cc0840aff6b3a28d8bf237855009efa4": [
+      "0x43000000",
+      "0x83000000"
+    ],
+    "0x4a00d2e63732932d00f3005c006141fe85000000": [
+      "0x4a02b97e",
+      "0x4a02e050"
+    ],
+    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": [
+      "0x4d819a2a"
+    ],
+    "0x6e2a35a7ad683cf634d91492d73bb7ff774c6919": [
+      "0x0c307f76"
+    ],
+    "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f": [
+      "0xcd6e13f7"
+    ],
+    "0xc23a70b2784b0af0df4dddf1703785a74ba2e702": [
+      "0x83000000"
+    ],
+    "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be": [
+      "0x0a2b8f36"
+    ]
+  },
+  "unique_candidate_tx_hashes": 1408
+}
