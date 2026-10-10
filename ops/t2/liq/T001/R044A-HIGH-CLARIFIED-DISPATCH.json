@@ -1,0 +1,26 @@
+{
+  "start_utc": "2026-10-10T15:04:35.904820+00:00",
+  "deadline_utc": "2026-10-10T16:04:35.904820+00:00",
+  "task": "R044A",
+  "model": "gemini-3.8-flash-high",
+  "stage": 2,
+  "attempt": 1,
+  "failures": 1,
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044-shadow-a",
+  "prior_failure": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-10T15:08:54.317576+00:00",
+    "evidence": "A-agy-flash-medium.log; plan only, no binary/tests/READY",
+    "kind": "unusable_delivery_plan_only"
+  },
+  "spec_clarification_reissue": 1,
+  "new_failure_count": 0,
+  "stage_unchanged": 2,
+  "superseded_pid": 13600,
+  "correction_utc": "2026-10-10T15:15:00.902341+00:00",
+  "correction_reason": "missing mandatory first-line unattended/do not ask Proceed; tier1 directs same-stage spec clarification",
+  "worker_pid": 15639,
+  "wrapper_pid": 15637,
+  "independent_guard_pid": 15640,
+  "spec_sha256": "3aed21f9fddef07da2e9b946e0c3a29987e5e20177cad9713918d2557771f8f9"
+}
