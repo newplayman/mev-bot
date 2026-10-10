@@ -123,3 +123,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 2026-10-10T00:13:19Z T-026/G018：已派 /root/g018_swap_logs，gpt-6-luna medium（用户指定/G017 agy两败），wt-gen-g018-swap-logs / gen/g018-swap-logs baselinef200f604；真实Swap getLogs→txHash join feed，block84461901–84479378，40min约00:53Z、≤2rps、span≤1000、无feed；一次父验不过交一级。spec gen/g018/G018-SPEC_CN.md，REPORT-T026。
 
 2026-10-10T00:43:55Z T-027：G01800e24129唯一父验通过，18连续段/18rawbodydigest通过、2抽测OK、真实txHash/pool/block/recv案例通过；导入自身3文件，澄清同块ratio全部13.20%/重复地址子集14.65%，1506重复地址只是共现候选。第一档物理反应/设施UNKNOWN，G015低成本待命待补证；REPORT-T027。
+
+2026-10-10T02:49:27Z T-028 G008 PID49838退出核实，有效43178.498s/缺21.502s；按既有一次deficit+600预授权派622s补采+最终核算，agy gemini-3.8-flash-high session94238/wt-gen-g008-final-close，40min，spec gen/g008/final-close/SPEC_CN.md。原scope latest-openpage未知全集；不第二次补采，原与aggregate分别报告，quotegross需时间因果/netcostUNKNOWN。REPORT-T028。

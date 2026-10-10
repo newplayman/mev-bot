@@ -1,0 +1,14 @@
+[DONE] T-028 G008 原采集退出已核实，已派一次有界补采与收口
+- kill -0 49838 → exit1；原collector.log completed=true，checkpoint末次2026-10-10T02:45:55.024Z。
+- 原run /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/open_filtered_12h_20261009T1445Z。
+- 原checkpoint：42940poll/42938HTTP200/2error/0 HTTP429；428uniqueorders(laststatus385filled43open)，不是全市场分母。
+- 有效43178.498s，wall43197.122s，距43200s少21.502s；两不可用间隔10.742s/5.008s，不称原窗口完成12h。
+- 原scope LATEST_OPEN_PAGE_ONLY limit50，earlier/fulluniverse UNKNOWN；quote-fill worker queue0/active0原log保留，最终accounting待验。
+- 执行已有REPORT-T010一次补采授权：ceil(deficit+600)=622s≤7200cap，新独立目录与explicitUTC deadline，同原filter/hook/maxgap10；不重复补采。
+- 执行器agy gemini-3.8-flash-high（最新成本纪律，收口会计），PTY94238，40min约2026-10-10T03:29:27Z硬停止，非模型持续监督。
+- 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g008-final-close / gen/g008-final-close，基线d21d9ece；旧wt-gen-g008有dirty候选文件，保持不动。
+- spec/log /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g008/final-close/SPEC_CN.md 与 agy.log。
+- 三级需对原+补采各自覆盖/aggregate、不连续空窗、真实Fill/公开期/quote时间因果/multioutput/rawtoken/gas与执行成本UNKNOWN完成最终核算。
+- 正routegross不是可执行净利；已知a4dafd…25dea1填单早于quote的STALE不得计机会。G015三档口径，未知不当0/自动放弃。
+- API≤4rps、RPC≤2rps/liq优先、无feed/WS/SSH/交易签名资金/节点服务；外置raw保留。父最终验收等真实交付，未宣称12h/净利研究完成。
+- 状态板/TASKS更新，二级派完结束本轮，不轮询。

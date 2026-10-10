@@ -93,3 +93,5 @@
 | 2026-10-10T00:13:19Z | t2-gen | [DONE] T-026 G018已派luna medium g018_swap_logs，真实Swap日志池身份→txHash join feed，40min约00:53Z/≤2rps/1000块分段，不新feed；仅一次父验，seq/block以实际logs验证，REPORT-T026。 |
 
 | 2026-10-10T00:43:55Z | t2-gen | [DONE] T-027 G018日志法有界验收导入：18/18覆盖与bodySHA通过，2抽测+txHash/block/recv案例OK，31809tx/37369logs/1506重复地址候选；同块全部13.20%、候选子集14.65%，因果反应与设施UNKNOWN，低成本待命待补证。REPORT-T027。 |
+
+| 2026-10-10T02:49:27Z | t2-gen | [DONE] T-028 G008原PID退出，有效43178.498s缺21.502s；已有一次授权派622s补采+离线收口agy flash-high94238(40min)，原与累计覆盖分开/不再补采，net待验，REPORT-T028。 |
