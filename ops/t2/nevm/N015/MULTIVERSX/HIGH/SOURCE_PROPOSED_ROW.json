@@ -1,0 +1,11 @@
+{
+  "domain": "MultiversX (EGLD) Sharded / xExchange",
+  "scope": "1-hour window full census of 921 smart contract transactions (37 batch pages deduplicated); background sampling coverage UNKNOWN (unretrieved)",
+  "candidate_hashes_screened": 921,
+  "signer_strict_cycles_proven": 0,
+  "overall_strict_count": "UNKNOWN; prior 0/921 rejected",
+  "usd_net": "UNKNOWN",
+  "reason": "Deduplicated census of 921 SC calls yielded 0 strict same-asset cycles; background unretrieved; cross-shard SCR tree completeness unproven; strict set empty (DEGENERATE)",
+  "recommendation": "待一级裁决",
+  "sample_window": "2026-10-10T20:29:52Z - 2026-10-10T21:29:52Z (3600s, 5384 total txs, 921 SC txs)"
+}

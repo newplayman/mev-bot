@@ -145,3 +145,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-10T21:51:08.786942+00:00 | N015-Cardano medium失败升级 | flash-medium FAIL→agy flash-high一次 | nevm/n015-cardano source8f03d763 | HIGH_RUNNING截止2026-10-10T22:35:06.674946+00:00 | rc3 grpc远端中断无RESULT/DELIVERY；T2-MEDIUM-FAIL.json；未跟踪文件保留 |
 | 2026-10-10T21:51:08.786942+00:00 | N015-Cosmos luna有限验收 | 原codex luna medium；二级3raw/缓存计数 | source58f93e46 | LIMITED_FROZEN_ACTOR_TRANSFER_LEDGER_ACCEPTED | 五测试exit0/3gross多币ledger核实，detector0/2不外推/日净UNKNOWN；接Tezos |
 | 2026-10-10T21:51:08.786942+00:00 | N015-Tezos未触达接续 | agy flash-medium首档 | nevm/n015-tezos | RUNNING截止2026-10-10T22:35:07.754777+00:00 | 用户广覆盖授权；原生Michelson/FA资产与internal operations不同账本，45min免key免费read可得性/实际循环 |
+
+| 2026-10-10T21:52:36.670180+00:00 | N015-MultiversX high验收升级 | agy high FAIL→codex gpt-6-luna medium一次 | nevm/n015-multiversx-luna sourcef634346b | RUNNING截止2026-10-10T22:37:09.075907+00:00 | 重复event+跨shard空SCR误判复现；3冻结raw核实；HIGH/T2-HIGH-FAIL.json；45min只读离线实施非第三独立审 |

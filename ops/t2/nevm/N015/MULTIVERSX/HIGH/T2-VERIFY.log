@@ -1,0 +1,3 @@
+n015_multiversx_verify.py --self-test exit0,6 synthetics+3real printed
+Independent3 frozen tx hash/owner/status/fee/SHA match original PASS
+Explicit synthetic duplicate identical pool event+crossshard no SCR: strict True/scr_complete True/swaps2 false positive reproduced

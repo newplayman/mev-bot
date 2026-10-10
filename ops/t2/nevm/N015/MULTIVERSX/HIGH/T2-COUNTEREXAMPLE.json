@@ -1,0 +1,77 @@
+{
+  "explicit_synthetic": true,
+  "tx": {
+    "txHash": "SYNTHETIC",
+    "sender": "S",
+    "receiver": "C",
+    "status": "success",
+    "value": "0",
+    "fee": "0",
+    "senderShard": 0,
+    "receiverShard": 1,
+    "operations": [
+      {
+        "action": "transfer",
+        "identifier": "A",
+        "value": "100",
+        "sender": "S",
+        "receiver": "C"
+      },
+      {
+        "action": "transfer",
+        "identifier": "A",
+        "value": "110",
+        "sender": "C",
+        "receiver": "S"
+      }
+    ],
+    "results": [],
+    "logs": {
+      "events": [
+        {
+          "identifier": "swapTokensFixedInput",
+          "address": "POOL",
+          "topics": [
+            "SAME"
+          ]
+        },
+        {
+          "identifier": "swapTokensFixedInput",
+          "address": "POOL",
+          "topics": [
+            "SAME"
+          ]
+        }
+      ]
+    }
+  },
+  "actual": {
+    "tx_hash": "SYNTHETIC",
+    "sender": "s",
+    "receiver": "c",
+    "function": null,
+    "status": "success",
+    "gas_used": 0,
+    "gas_price": 0,
+    "fee_atto_egld": 0,
+    "swap_call_count": 2,
+    "scr_complete": true,
+    "sender_outflows": {
+      "A": 100
+    },
+    "sender_inflows": {
+      "A": 110
+    },
+    "strict_cycle": true,
+    "strict_token": "A",
+    "gross_out_A": 100,
+    "gross_in_A": 110,
+    "net_profit_A": 10,
+    "dust_pass": true,
+    "failure_reasons": [],
+    "operations_count": 2,
+    "results_count": 0,
+    "events_count": 2
+  },
+  "expected": "REJECT_UNKNOWN: duplicate same pool event, cross-shard unresolved and no SCR tree"
+}

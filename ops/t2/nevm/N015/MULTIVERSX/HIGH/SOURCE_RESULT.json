@@ -1,0 +1,131 @@
+{
+  "task": "N015-MULTIVERSX read-only census (v2 high-tier repair)",
+  "status": "COMPLETED_READONLY_CENSUS",
+  "scope": "1-hour frozen window [1791664192, 1791667792] (UTC 2026-10-10T20:29:52Z - 2026-10-10T21:29:52Z), 37 batch pages audited, 921 deduplicated smart contract calls, unretrieved background sampling explicitly marked UNKNOWN",
+  "frozen_cache_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high",
+  "window_seconds": 3600,
+  "total_window_txs": 5384,
+  "deduped_sc_tx_count": 921,
+  "sc_coverage_ratio": 1.0,
+  "background_sampling_coverage": "UNKNOWN (background 100 transaction bodies unretrieved; coverage unsupported)",
+  "signer_strict_proven_count": 0,
+  "overall_strict_count": "UNKNOWN; prior 0/921 rejected",
+  "strict_empty_set_degenerate": true,
+  "scr_completeness_and_cross_shard_atomicity": "UNKNOWN (REST responses lack cryptographic closure proof for cross-shard execution trees)",
+  "ledger_rule": "status success AND sender asset A gross out>0 AND sender asset A gross in>0 AND sender net A>0 AND >=2 distinct deduplicated DEX swap invocations AND sender intermediate token net delta abs<=1000000 raw units AND contract intermediate token net delta abs<=1000000 raw units (asset A EXCLUDED from dust check); native EGLD fees tracked separately but non-fee EGLD balance subject to intermediate dust check.",
+  "candidates": [
+    {
+      "index": 1,
+      "tx_hash": "b1cd90e365a98ed0c532fb7f5b859d599744ff2dd8aae6d13df8958983b1fa27",
+      "sender": "erd10w2mwlrzxq6s6jmtmnyy5hp06tz9vnfkpzfl3knxppf9trvvvs7qt7jnsy",
+      "receiver": "erd1qqqqqqqqqqqqqpgq360nakqgsp5zkmguptucpjy6n4n3du7e5snsd2swzq",
+      "function": "aggregate",
+      "status": "success",
+      "gas_used": 25299184,
+      "gas_price": 1000000000,
+      "fee_atto_egld": 687106840000000,
+      "distinct_swap_call_count": 1,
+      "strict_cycle": false,
+      "sender_outflows": {
+        "MEX-455c57": 1754059912995207114339876
+      },
+      "sender_inflows": {
+        "EGLD": 264811401108545357
+      },
+      "gross_out_A": 0,
+      "gross_in_A": 0,
+      "net_profit_A": 0,
+      "dust_pass": false,
+      "tx_sha256": "b9eb1501ec4cfacdd4272ab0d10598ddf96fead4b2b056f91017a6dec34762f2",
+      "raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high/raw_candidate_01_tx.json",
+      "explorer_url": "https://explorer.multiversx.com/transactions/b1cd90e365a98ed0c532fb7f5b859d599744ff2dd8aae6d13df8958983b1fa27",
+      "exclusion_reason": "INSUFFICIENT_DISTINCT_SWAPS (distinct swaps=1 < 2; unidirectional aggregator swap from MEX to EGLD; outflow asset differs from inflow asset)"
+    },
+    {
+      "index": 2,
+      "tx_hash": "574fbe83775b78621a6e3b150078fa56656f1387a7903cc069b07f9896718a00",
+      "sender": "erd1y7zmvzyjuy6e6q0ynp5mtdme9rescsr5jm5nk03efd8s8q8z30ns9devcu",
+      "receiver": "erd1qqqqqqqqqqqqqpgq5jnjpsukhl295ry3wjrd3gtff0amrgux2jpsz3reum",
+      "function": "swapTokensFixedInput",
+      "status": "success",
+      "gas_used": 14841823,
+      "gas_price": 1000000000,
+      "fee_atto_egld": 407303230000000,
+      "distinct_swap_call_count": 1,
+      "strict_cycle": false,
+      "sender_outflows": {
+        "WEGLD-bd4d79": 5890000000000000000
+      },
+      "sender_inflows": {
+        "FOXSY-5d5f3e": 7806067145265866365327
+      },
+      "gross_out_A": 0,
+      "gross_in_A": 0,
+      "net_profit_A": 0,
+      "dust_pass": false,
+      "tx_sha256": "056f73b0e77283790b7fd784f976d191a2397da526de23f5e57f674d345fb7cb",
+      "raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high/raw_candidate_02_tx.json",
+      "explorer_url": "https://explorer.multiversx.com/transactions/574fbe83775b78621a6e3b150078fa56656f1387a7903cc069b07f9896718a00",
+      "exclusion_reason": "INSUFFICIENT_DISTINCT_SWAPS (distinct swaps=1 < 2; unidirectional pool swap from WEGLD to FOXSY without return cycle leg)"
+    },
+    {
+      "index": 3,
+      "tx_hash": "10dac384f33a7d55b7aa31e801227658ef46820d8e63731b13f81e39e42fc008",
+      "sender": "erd10w2mwlrzxq6s6jmtmnyy5hp06tz9vnfkpzfl3knxppf9trvvvs7qt7jnsy",
+      "receiver": "erd1qqqqqqqqqqqqqpgqu49z46m8zxnszzxa98r2ltwvqx80u6l76avsktljk0",
+      "function": "removeLiquidity",
+      "status": "fail",
+      "gas_used": 20000000,
+      "gas_price": 1000000000,
+      "fee_atto_egld": 429185000000000,
+      "distinct_swap_call_count": 0,
+      "strict_cycle": false,
+      "sender_outflows": {},
+      "sender_inflows": {},
+      "gross_out_A": 0,
+      "gross_in_A": 0,
+      "net_profit_A": 0,
+      "dust_pass": false,
+      "tx_sha256": "77d656aeb160846e6e5c6b7570bbb91ea1dbde3676289b02303274dc5e1c9f31",
+      "raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high/raw_candidate_03_tx.json",
+      "explorer_url": "https://explorer.multiversx.com/transactions/10dac384f33a7d55b7aa31e801227658ef46820d8e63731b13f81e39e42fc008",
+      "exclusion_reason": "TRANSACTION_STATUS_NOT_SUCCESS (status=fail; removeLiquidity failed execution; distinct swaps=0)"
+    }
+  ],
+  "accounting": {
+    "gross_profit_A": "UNKNOWN (strict arbitrage proven count = 0; empty set)",
+    "fee": "fee in attoEGLD (10^-18 EGLD), computed via gasUsed * gasPrice per transaction",
+    "tip": "UNKNOWN (MultiversX does not support EVM-style builder tip; no empirical evidence proving tip is 0)",
+    "failed_same_signer_count_and_fees": "UNKNOWN (no confirmed arbitrage actor identified in window; 5 general SC failure transactions observed with 3892805000000000 attoEGLD cumulative fee, cannot be attributed to arb actors)",
+    "window_aligned_USD_net": "UNKNOWN (no strict cycles proven; stale window prices excluded; unpriced count: 3)",
+    "unpriced_count": 3
+  },
+  "statistics": {
+    "screened_hash_top1_share": "NOT COMPUTED (screened candidates are exclusion examples)",
+    "strict_set_top1_share": "UNKNOWN / DEGENERATE (n=0)",
+    "daily_formula": "known strict net in window / (observed window seconds / 86400) / sampling_rate; unavailable because strict proven n=0 and sampling coverage is UNKNOWN",
+    "daily_value": "UNKNOWN"
+  },
+  "facility_and_reachability": {
+    "public_endpoint_fee": "FREE public unauthenticated endpoints (https://api.multiversx.com); public endpoint free != total execution cost 0",
+    "our_reachable_net_per_day": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (execution-cost denominator missing)"
+  },
+  "recommendation": "待一级裁决：全量普查 921 笔合约调用中严格循环套利证明数为 0/921；属于负向普查发现，空集合标记 DEGENERATE，总体严格套利计数记录为 UNKNOWN; prior 0/921 rejected，不能升级或因收益门槛直接永久关闭。",
+  "source_urls": [
+    "https://api.multiversx.com/stats",
+    "https://api.multiversx.com/economics",
+    "https://api.multiversx.com/transactions",
+    "https://api.multiversx.com/mex/pairs",
+    "https://docs.multiversx.com",
+    "https://explorer.multiversx.com"
+  ],
+  "artifacts": {
+    "census_summary": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high/census_summary.json",
+    "raw_cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/MULTIVERSX/20261010T212614Z-high",
+    "common_module": "tools/onchain_research/n015_multiversx_common.py",
+    "collect_script": "tools/onchain_research/n015_multiversx_collect.py",
+    "verify_script": "tools/onchain_research/n015_multiversx_verify.py",
+    "report": "docs/onchain-research/nevm/N015_MULTIVERSX_CN.md"
+  }
+}

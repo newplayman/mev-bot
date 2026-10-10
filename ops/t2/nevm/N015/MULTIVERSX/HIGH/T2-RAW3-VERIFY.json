@@ -1,0 +1,26 @@
+[
+  {
+    "txhash": "b1cd90e365a98ed0c532fb7f5b859d599744ff2dd8aae6d13df8958983b1fa27",
+    "sender": "erd10w2mwlrzxq6s6jmtmnyy5hp06tz9vnfkpzfl3knxppf9trvvvs7qt7jnsy",
+    "status": "success",
+    "fee_atto_egld": 687106840000000,
+    "raw_sha256": "b9eb1501ec4cfacdd4272ab0d10598ddf96fead4b2b056f91017a6dec34762f2",
+    "same_frozen_original": true
+  },
+  {
+    "txhash": "574fbe83775b78621a6e3b150078fa56656f1387a7903cc069b07f9896718a00",
+    "sender": "erd1y7zmvzyjuy6e6q0ynp5mtdme9rescsr5jm5nk03efd8s8q8z30ns9devcu",
+    "status": "success",
+    "fee_atto_egld": 407303230000000,
+    "raw_sha256": "056f73b0e77283790b7fd784f976d191a2397da526de23f5e57f674d345fb7cb",
+    "same_frozen_original": true
+  },
+  {
+    "txhash": "10dac384f33a7d55b7aa31e801227658ef46820d8e63731b13f81e39e42fc008",
+    "sender": "erd10w2mwlrzxq6s6jmtmnyy5hp06tz9vnfkpzfl3knxppf9trvvvs7qt7jnsy",
+    "status": "fail",
+    "fee_atto_egld": 429185000000000,
+    "raw_sha256": "77d656aeb160846e6e5c6b7570bbb91ea1dbde3676289b02303274dc5e1c9f31",
+    "same_frozen_original": true
+  }
+]

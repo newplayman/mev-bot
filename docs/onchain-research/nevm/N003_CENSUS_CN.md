@@ -129,3 +129,5 @@ N015 Algorand T035：high有限接受25定向缓存组账本；3组递归gross/f
 N015 Hydration T036：三extrinsic hex/blockhash缓存一致性核实，但runtime metadata/raw SCALEevents缺证；static strict0、3058总量及价格/90d量代理常量、1508全覆盖均拒收。实际缓存41非空块非完整覆盖证明，严格/日净额/可达/成本比/三档UNKNOWN待证。high45min取证修复已接续。
 
 N015 T037 Cosmos：luna有限接受3raw多币gross/fee/SHA及随机缓存83/348tx计数；A转账净12867raw USDC/10868raw USDT/359988836162100raw INJ只为样本原始delta。detector0/2不外推，native成本/归属/日化/可达UNKNOWN，低成本待命建议待一级。Cardano medium rc3无RESULT/交付→high45min；Tezos未触达medium45min接续。
+
+N015 MultiversX T038：high自测exit0但distinct直接event长度、SCR缺失默认True；跨shard空SCR+重复同pool事件仍strict反例复现，严格普查拒收。3冻结raw hash/owner/status/费用/SHA核实；旧0/921不合、严格/日净/可达/覆盖比UNKNOWN。v2 luna medium45min冻结缓存接续，三档待证。

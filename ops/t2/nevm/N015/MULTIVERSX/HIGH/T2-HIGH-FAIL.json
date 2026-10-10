@@ -1,0 +1,15 @@
+{
+  "status": "FAIL",
+  "source_sha": "f634346b38c46557140bd0bb768cd1dd378472ce",
+  "original_test_exit": 0,
+  "raw3_frozen_identity_fee_sha": "PASS",
+  "failures": [
+    "count_distinct_swaps returns len(swap_events); no dedup signature or actual pool invocation identity",
+    "check_scr_completeness returns True unless synthetic flags or failed results; cross-shard missing/unresolved tree accepted",
+    "synthetic test for missing SCR uses own missing_scr flag, does not test actual absent results/schema"
+  ],
+  "counterexample": "T2-COUNTEREXAMPLE.json: two identical same pool event, senderShard0 receiverShard1 results empty => strict True/scr_complete True",
+  "old0/921_and_full_strict_census_accepted": false,
+  "overall_strict_net_daily": "UNKNOWN",
+  "next_tier": "codex gpt-6-luna medium once; frozen cache only"
+}
