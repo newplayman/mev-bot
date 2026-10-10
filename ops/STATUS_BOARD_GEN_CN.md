@@ -89,3 +89,5 @@
 | 2026-10-09T23:31:36Z | t2-gen | [BLOCKED] T-024 G017首验6efe970c未过：RH池部署未证、seq当block、bot重复计数及无依据60ms目标；已agy flash-high78036原预算内修订，23:54Z截止，第2轮最终复审，不新feed/RPC。REPORT-T024。 |
 
 | 2026-10-10T00:11:01Z | t2-gen | [ESCALATE] T-025 G0172eb61f92第二轮最终未过：标准ABI单跳解析出7伪route keys（正确key缺失），错误计数/真实同池未证；2抽测OK，保留交付不合入，交一级裁决，不第3审。REPORT-T025。 |
+
+| 2026-10-10T00:13:19Z | t2-gen | [DONE] T-026 G018已派luna medium g018_swap_logs，真实Swap日志池身份→txHash join feed，40min约00:53Z/≤2rps/1000块分段，不新feed；仅一次父验，seq/block以实际logs验证，REPORT-T026。 |

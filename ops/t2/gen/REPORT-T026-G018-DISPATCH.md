@@ -1,0 +1,12 @@
+[DONE] T-026 G018 已按一级裁决派发，研究进行中
+- 执行器 /root/g018_swap_logs，gpt-6-luna medium；用户直接指定且G017 agy两次实质失败，符合升级纪律。
+- 新工作树 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g018-swap-logs，分支gen/g018-swap-logs，基线f200f604；git worktree add成功，不改旧G017。
+- 规格 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/g018/G018-SPEC_CN.md，三级启动起40min，约00:53Z截止，保存有界partial。
+- 改用eth_getLogs真实Swap事件，V2/V3池address、V4(manager,poolId)；禁止calldata反推，日志txHash关联原feed recv/seq。
+- 用户指定候选block范围84461901–84479378；本地feed_rpc_alignment.json为DEGENERATE/verified_exact_tx_seq_block_samples=0，要求真实log.blockNumber核映射，不将p50offset0当全体事实。
+- 仅Chainstack现有env/file引用或官方；≤2rps实际HTTP尝试、串行保守1rps且liq优先，共享限速；每段≤1000块、600请求上限、有界退避。
+- 覆盖账本区分成功空响应与失败区间；全部响应/txHash绑定/原数据SHA保留，真实Swap单事件与单tx去重。
+- 主窗口≤20seq，重复from≥3 distinct成功tx或日志闭环候选；逐bot seq/到达差分位数/真实同块比例/档位，censored/负差/missing单列。
+- 禁新feed/WS/SSH/签名/交易/钱包资金/节点服务改动；结果、日志与临时均外置盘；密钥不人工读取/打印。
+- 交付 docs/onchain-research/gen/G018_RH_SWAP_LOG_REACTION_CN.md、外置raw/ledger/results/SHA、实际tests/commit/status。
+- 二级仅一次最终验收；不过直接交一级，不再派新执行器，不新增watcher或模型监督；本轮派完结束等notify。
