@@ -1,0 +1,13 @@
+--- a/scripts/liq_wsnet/r028_trigger_runner.py
++++ b/scripts/liq_wsnet/r028_trigger_runner.py
+@@ -483,8 +483,8 @@
+         self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
+                             spend_usd=reserve, max_triggers=self.max_triggers)
+         run_timeout = float(self.config.get("run_timeout_seconds", 900))
+-        if not 0 < run_timeout <= 900:
+-            raise RunnerError("run_timeout_seconds must be in (0, 900]")
++        if not 0 < run_timeout <= 5400:
++            raise RunnerError("run_timeout_seconds must be in (0, 5400]")
+         run_deadline = self.clock() + run_timeout
+         triggers = 0
+         self._current_nonce = nonce

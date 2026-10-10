@@ -1,0 +1,12 @@
+{
+  "resolved_feed_ips": [
+    "104.20.46.209",
+    "172.66.147.70",
+    "2606:4700:10::6814:2ed1",
+    "2606:4700:10::ac42:9346"
+  ],
+  "existing_feed_connections": [],
+  "existing_feed_process_pids": [],
+  "flock_available": true,
+  "utc": "2026-10-10T04:42:38.358421+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "approved_commit": "dc304739d0bab69c81c8a3e130f42d514bd72841",
+  "files": {
+    "scripts/liq_wsnet/r011_send_prepare.py": "cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b",
+    "scripts/liq_wsnet/r028_trigger_runner.py": "a8645399e9f852e6c4a10c95ef1d8e75a98ce92658ebb2cc7a8f367519d4c690",
+    "scripts/liq_wsnet/r028_feed_provider.py": "61e014271047db4684fd5a7eaa07735a9a5925bced7efaa07599ef6cb684bfd9",
+    "scripts/liq_wsnet/r028_funds_path.py": "a7eb956750882e9b33de2578b2151aea72d3dbac06c964124c56da6585c1c3ac",
+    "scripts/liq_wsnet/r028_phase2.py": "d61a6314556e4e7010d8d485ce34030cba975bbd593b118e846f10adb9e4c131",
+    "tools/feed_recorder.py": "38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27",
+    "tools/r029_offline_decoder.py": "1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de",
+    "tools/onchain_research/keccak_topic.py": "b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e"
+  }
+}

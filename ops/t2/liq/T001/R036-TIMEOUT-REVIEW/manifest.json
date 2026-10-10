@@ -1,0 +1,23 @@
+{
+  "base_commit": "dc304739d0bab69c81c8a3e130f42d514bd72841",
+  "approved_runner_sha256": "a8645399e9f852e6c4a10c95ef1d8e75a98ce92658ebb2cc7a8f367519d4c690",
+  "pending_timeout_runner_sha256": "5addbc717265df08e67d04a103e162cb3c4c03f0991e794d26ffdd7e8c52fe08",
+  "pending_diff_sha256": "9d9fc9824b64255d2139c0581fc77226b7772aaa89dfcaa31006fa30a9365e6f",
+  "remote_dir": "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z",
+  "config_sha256": "caf3551fd1a59bc83a336a44b9965b4f8881b60f16c03df862817fcb12278f2f",
+  "artifact_sha256": {
+    "R036-TIMEOUT.diff": "9d9fc9824b64255d2139c0581fc77226b7772aaa89dfcaa31006fa30a9365e6f",
+    "account-before.json": "9977761b484ffbaef1f351f16a484fa83ad924d83d29243015cf0b971ce4d47c",
+    "budget-carry-source.jsonl": "6606db7318cd47d13698f18258a4a29a5dfe986eb8c9991ac83770d8fad9126c",
+    "budget-ledger.json": "eefdfa1f1b601d91fe8f3828d157cc5f15708667a4b5d9a9e5d5d9a5dd128115",
+    "budget-source-manifest.json": "a2dfed351d4269a2ce071c89c4bf67eef02be0b3a10021d61519b2db7cdc6acf",
+    "deployment-manifest.json": "5c3587a55bc55fb040031acc15858da30d21735a434f56c14259ec1f677c981a",
+    "eth-usd-coinbase.json": "c893c788bfa292aee738a4daa7e3c7e6237921d2c9e5b534e715a01be6daa50d",
+    "feed-before.json": "1f6a4c785471f3b395ac10f9d93605577bc374d39b76d24a7867c00ce2b633db",
+    "preflight-proof.json": "fd9680c85b24961487a1cd12a3e9a7fbd75e342f7d28d22dfe969c82fdc69cd0",
+    "preflight.stdout": "bb0b5f1bc3273789ae9a9136bc7ad7053f92bd144d51101e9c4e15ff71344a5c",
+    "prepare.stdout": "8352bedf014ff0c243216ef0fa30bda84f78967057c5095150540b2c67d52633",
+    "r028-live-config.json": "caf3551fd1a59bc83a336a44b9965b4f8881b60f16c03df862817fcb12278f2f",
+    "run-location.json": "a038e617393bde73d93ace80e12c867ad7a7ae6d5cfa6fe1cfc05a470c30cdd0"
+  }
+}

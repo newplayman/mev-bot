@@ -1,0 +1,10 @@
+{
+  "coverage_complete": true,
+  "through_utc": "2026-10-10T00:00:00Z",
+  "cumulative_settled_usd": "0.0256833362808269390",
+  "today_settled_usd": "0.0058315348815030010",
+  "source_journal": {
+    "path": "/home/ubuntu/ohio_research/r035-trigger/run-20261010T044056Z/budget-carry-source.jsonl",
+    "sha256": "6606db7318cd47d13698f18258a4a29a5dfe986eb8c9991ac83770d8fad9126c"
+  }
+}
