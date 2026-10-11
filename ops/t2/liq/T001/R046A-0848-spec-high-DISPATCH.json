@@ -1,0 +1,27 @@
+{
+  "task": "R046A-0848-spec-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-runtime",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046A-0848-spec-high",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-runtime/ops/t2/liq/T001/R046A-0848-spec-high.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "session_id": "01a129fd-4b93-7450-8fbb-d93194ac183a",
+  "start_utc": "2026-10-11T08:44:06.984720+00:00",
+  "deadline_utc": "2026-10-11T09:03:48.083636+00:00",
+  "rationale": "08:48 tier1 spec clarification same-grade resume",
+  "worker_pid": 40298,
+  "wrapper_pid": 40295,
+  "independent_guard_pid": 40300,
+  "actual_command": [
+    "/opt/homebrew/bin/codex",
+    "exec",
+    "resume",
+    "01a129fd-4b93-7450-8fbb-d93194ac183a",
+    "--model",
+    "gpt-6-luna",
+    "-c",
+    "model_reasoning_effort=\"high\"",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-"
+  ]
+}
