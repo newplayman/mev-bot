@@ -1,0 +1,14 @@
+{
+  "task": "R045l-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045l-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/ops/t2/liq/T001/R045l-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T02:18:38.791690+00:00",
+  "deadline_utc": "2026-10-11T02:58:38.791690+00:00",
+  "rationale": "User explicit three/four-hop R045 standing offline next task; quota temporary luna medium; no RPC and <=2 concurrent",
+  "worker_pid": 89634,
+  "wrapper_pid": 89633,
+  "independent_guard_pid": 89635
+}
