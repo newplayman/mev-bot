@@ -1,0 +1,119 @@
+{
+  "network": "Bitcoin Cash (BCH) Mainnet",
+  "research_id": "N015-BCH",
+  "audit_mode": "Offline Analysis on Frozen Ledger Scope",
+  "control_test": {
+    "flippable_synthetic_control_passed": true,
+    "synthetic_arbitrage_detected_count": 1
+  },
+  "frozen_scope": {
+    "start_block": 972338,
+    "end_block": 972347,
+    "total_blocks": 10,
+    "start_time_utc": "2026-10-10T22:42:46+00:00",
+    "end_time_utc": "2026-10-10T23:44:57+00:00",
+    "duration_seconds": 3731,
+    "total_transactions": 676,
+    "sampling_rate": 1.0,
+    "scope_extrapolation_warning": "10\u4e2a\u5df2\u89e3\u6790\u533a\u5757(~1.04\u5c0f\u65f6)\u4e3a\u6709\u9650\u5c40\u90e8\u7a97\u53e3\uff0c\u4e0d\u53ef\u5916\u63a8\u4e3a\u5168\u7f51100%\u7ed3\u8bba"
+  },
+  "http_audit_integrity": {
+    "audit_logs_count": 53,
+    "raw_bytes_stored_on_disk": false,
+    "raw_bytes_verification_status": "UNKNOWN",
+    "audit_integrity_note": "HTTP\u8bf7\u6c42\u5b57\u8282\u4e0eSHA256\u5728\u91c7\u96c6\u5185\u5b58\u4e2d\u8bb0\u5f55\u4e8eaudit_logs\uff0c\u78c1\u76d8\u672a\u843d\u76d8\u539f\u59cbbytes\u4e8c\u8fdb\u5236\u6587\u4ef6\uff0c\u6545\u6807\u8bb0\u4e3aUNKNOWN\u4e0d\u8c0e\u79f0\u5df2\u8bc1"
+  },
+  "utxo_accounting": {
+    "gross_sats_conservation_checked": 666,
+    "gross_sats_conservation_passed": 666,
+    "conservation_rate": 1.0,
+    "accounting_status": "PARTIALLY_ACCEPTED_VIA_API_PREVOUT",
+    "prevout_verification_note": "\u57fa\u4e8eAPI\u89e3\u6790prevout\u5b57\u6bb5\u6838\u9a8c100%\u5b88\u6052\uff1b\u56e0\u672a\u672c\u5730\u4e0b\u8f7d\u5168\u91cf\u7236\u4ea4\u6613\u539f\u59cbtxhex\uff0c\u5e95\u5c42\u94fe\u4e0a\u7236\u4ea4\u6613\u5b8c\u6574\u6027\u8bb0\u4e3aUNKNOWN",
+    "token_pricing_in_usd": "UNKNOWN",
+    "token_pricing_reason": "\u65e0\u6cd5\u6298\u7b97\uff0c\u539f\u56e0\u662f\u516c\u5f00\u514d\u8d39\u514dKey\u63a5\u53e3\u672a\u63d0\u4f9bCashTokens\u5404Category\u5bf9USD\u7684\u65e0\u5957\u5229\u6df1\u5ea6\u4e0e\u516c\u5141\u4ef7\u683c\u6e90\u6570\u636e"
+  },
+  "dex_activity": {
+    "cashtokens_transactions": 218,
+    "confirmed_dex_swaps": 2,
+    "heuristic_pool_candidates": 164,
+    "cauldron_faucet_release_txs": 159,
+    "guru_state_beacon_ticks": 30,
+    "oracle_beacon_ticks": 6,
+    "heuristic_caveat": "covenant+category+fee1800\u7b49\u542f\u53d1\u5f0f\u65e0\u6cd5\u786e\u8bc1\u6210\u4ea4\uff0cCauldron 159\u7b14\u6c60sats\u589e\u91cf\u4e3a0\u8bc1\u660e\u4e3aFaucet/\u91ca\u653e\u5951\u7ea6\uff0cNFT inventory\u4e0e\u540cowner\u811a\u672c\u5e76\u6d41\u9700\u5254\u9664"
+  },
+  "cyclic_arbitrage": {
+    "atomic_in_tx_cycles_detected": 0,
+    "multi_tx_cycles_detected": "UNKNOWN",
+    "criterion_status": "DEGENERATE",
+    "criterion_reason": "\u5206\u6bcd\u4e3a0\u6216\u6837\u672c\u6570\u4e3a0\uff0c\u572810\u4e2a\u533a\u5757(676\u7b14\u4ea4\u6613)\u4e2d\u4e25\u683c\u539f\u5b50\u95ed\u73af\u5957\u5229\u6837\u672cn=0\uff0c\u663e\u5f0f\u6807\u4e3aDEGENERATE\u5e76\u6392\u9664\u51fa\u603b\u5224\uff1b\u8be5\u5c40\u90e8\u89c2\u6d4b\u4e0d\u53ef\u5916\u63a8\u4e3a\u5168\u7f510\u7ed3\u8bba"
+  },
+  "recommendation": {
+    "tier": "\u5f85\u547d",
+    "rationale": "\u572810\u4e2a\u51bb\u7ed3\u533a\u5757(\u9ad8\u5ea6972338-972347\uff0c676\u7b14\u4ea4\u6613)\u7684\u6709\u9650\u89c2\u6d4b\u7a97\u53e3\u5185\uff0cUTXO satoshi\u5b88\u6052\u9a8c\u7b97\u8fbe666/666(100.0%)\uff0c\u786e\u8bc1DEX\u771f\u5b9e\u6210\u4ea4>=2\u7b14\uff0c\u8bc6\u522b\u542f\u53d1\u5f0f\u6c60\u5019\u9009164\u7b14\uff1b\u4e25\u683c\u539f\u5b50\u95ed\u73af\u5957\u5229\u6837\u672cn=0(\u6807\u4e3aDEGENERATE\u6392\u9664\u51fa\u603b\u5224)\u3002\u53d7\u9650\u4e8e\u5355\u6c60UTXO\u5e8f\u5217\u5316\u4e89\u7528\u53ca\u7f3a\u5c11\u94fe\u4e0b\u5b9e\u65f6\u8ba2\u5355\u6d41\uff0c\u5efa\u8bae\u7ef4\u6301\u5f85\u547d\u89c2\u671b\uff1b\u6b6410\u4e2a\u5df2\u89e3\u6790\u533a\u5757\u4e0d\u53ef\u63a8\u8bba\u4e3a\u5168\u7f51100%\u7ed3\u8bba\u3002"
+  },
+  "source_urls": [
+    "https://api.haskoin.com/bch/block/best",
+    "https://api.haskoin.com/bch/block/height/972347",
+    "https://bch.mempool.space/api/blocks",
+    "https://api.blockchair.com/bitcoin-cash/stats",
+    "https://api.blockchair.com/bitcoin-cash/dashboards/block/972347",
+    "https://api.fullstack.cash/v5/blockchain/getBlockchainInfo",
+    "https://demo.chaingraph.cash/v1/graphql",
+    "https://bch-mainnet.fountainhead.cash/v1/health",
+    "https://chipnet.imaginary.cash",
+    "https://api.haskoin.com/bch/block/height/972338"
+  ],
+  "evidence_samples": [
+    {
+      "sample_index": 1,
+      "txid": "04dfab554e297d11c4b2a02d9f42b19562479b1b885225396c97d8f99868dd56",
+      "block_height": 972338,
+      "classification": "Cauldron Token Faucet / Vesting Release (Heuristic Pool, Not AMM Trade)",
+      "fee_sats": 1800,
+      "gross_input_sats": 1206136,
+      "gross_output_sats": 1204336,
+      "bch_conservation_verified": true,
+      "pool_covenant_locking": "aa20f3b3cc8e800544dacb055235a1d45d7b7d0804a894935d301ef4796a2b08e70587",
+      "pool_category": "c7f827fcab44fc25094a5cf9ba9089ce8c1073fa64730d504380c321ed861f82",
+      "pool_token_delta": 60000000,
+      "user_token_received": 60000000,
+      "token_conservation_verified": true,
+      "user_gross_sats_spent": 2800,
+      "pool_sats_inflow": 0,
+      "is_closed_cycle": false,
+      "cycle_exclusion_reason": "\u975e\u95ed\u73af\u5957\u5229\u4e14\u975eAMM\u64ae\u5408: \u7528\u6237\u652f\u51fa2800 sats(\u542b1000 dust+1800\u624b\u7eed\u8d39)\u83b7\u5f9760000000\u4ee3\u5e01\uff0c\u6c60\u5b50BCH\u51c0\u6d41\u5165\u4e3a0 sats(1800-1800)\uff0c\u7cfb\u4ee3\u5e01\u6c34\u9f99\u5934/\u91ca\u653e\u5951\u7ea6\u800c\u975e\u53cc\u5411\u4ef7\u503c\u5bf9\u4ef7\u6210\u4ea4\uff1b\u65e0\u8d44\u4ea7A\u56de\u6536"
+    },
+    {
+      "sample_index": 2,
+      "txid": "aec8ab8f76e0cb03914a96a0ac5157519ef360609b96acd9685fd6e6d084ae60",
+      "block_height": 972347,
+      "classification": "BCH Guru AMM 3-Pool Split Swap (Confirmed DEX Buy Swap)",
+      "fee_sats": 1004,
+      "gross_input_sats": 35419738912,
+      "gross_output_sats": 35419737908,
+      "bch_conservation_verified": true,
+      "pools_involved": 3,
+      "total_pool_sats_gain": 30000000,
+      "total_pool_token_drop": 8416,
+      "user_tokens_received": 8416,
+      "token_conservation_verified": true,
+      "user_gross_sats_spent": 30002896,
+      "is_closed_cycle": false,
+      "cycle_exclusion_reason": "\u5355\u5411\u591a\u6c60\u4e70\u5165: \u7528\u6237\u4ed8\u51fa30002896 sats\u6362\u56de8416\u4ee3\u5e01\uff0c3\u4e2a\u6d41\u52a8\u6027\u6c60\u83b7\u5f9730000000 sats\uff0c\u4ee3\u5e01\u8f93\u51fa\u672a\u6d88\u8d39\uff0c\u65e0\u8d44\u4ea7A\u56de\u6d41\u95ed\u73af"
+    },
+    {
+      "sample_index": 3,
+      "txid": "135e0cf1d4cae17f0f2bcf09d7538ccfca11cd8f3dbfb49d0afafce58d3953c3",
+      "block_height": 972346,
+      "classification": "Oracle State Beacon Tick (State Covenant, Non-Swap)",
+      "fee_sats": 999,
+      "gross_input_sats": 58531996,
+      "gross_output_sats": 58530997,
+      "bch_conservation_verified": true,
+      "oracle_timestamp_delta_seconds": 600,
+      "price_metric_delta": 10,
+      "is_closed_cycle": false,
+      "cycle_exclusion_reason": "\u9884\u8a00\u673a\u5951\u7ea6\u5fc3\u8df3: \u4ec5\u9012\u589e\u65f6\u95f4\u6233600\u79d2\u5e76\u66f4\u65b0\u72b6\u6001\uff0c\u652f\u4ed8\u77ff\u5de5\u8d39999 sats\uff0c0\u4ee3\u5e01\u64ae\u5408\u6210\u4ea4\uff0c\u975eDEX\u5151\u6362\u4ea4\u6613"
+    }
+  ]
+}

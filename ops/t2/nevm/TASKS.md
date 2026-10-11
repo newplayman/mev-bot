@@ -252,3 +252,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-11T00:21:41.524681+00:00 | N015-ONTOLOGY历史raw有限接受 | 原medium；二级168block/87event/3raw/6tests | source71820199 | LIMITED_NATIVE_BLOCK_EVENT_PAYER_LEDGER_ACCEPTED | 3580s但窗口约9h旧，raw State1/GasConsumed/ONG transfer事实接受，严格全链/经济UNKNOWN，单域非全网100% |
 | 2026-10-11T00:21:41.524681+00:00 | N015-WAX未触达接续 | flash-medium首档45min | nevm/n015-wax | RUNNING截止2026-10-11T01:06:15.389081+00:00 | 用户广覆盖；区别Vaulta网络，原生DEX/NFT/资源payer市场，免费只读，不注册或质押，executor51966 |
+
+| 2026-10-11T00:23:31.339923+00:00 | N015-BCH两轮有限接受 | 原medium/high；二级冻结SHA/666金额/3parsed/actual positive control | source0671715a | LIMITED_PARSED_UTXO_PREVOUT_VALUE_FEE_ACCEPTED | raw HTTP/父prevout未知；循环0改计算但confirmedDEX2字面量拒收，不采总体经济、不第三审 |
+| 2026-10-11T00:23:31.339923+00:00 | N015-NULS未触达接续 | flash-medium首档45min | nevm/n015-nuls | RUNNING截止2026-10-11T01:08:05.466587+00:00 | 用户广覆盖，原生多资产coinFrom/coinTo/合约VM，与Nerve分列，免费只读；executor52488 |

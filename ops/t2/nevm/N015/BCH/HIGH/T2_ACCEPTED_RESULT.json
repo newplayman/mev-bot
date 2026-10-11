@@ -1,0 +1,32 @@
+{
+  "status": "LIMITED_PARSED_UTXO_PREVOUT_VALUE_FEE_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "0671715a1b5b7db664094d8a67d7ef0448fa69a8",
+  "scope_sha": "bccba4e556ba99343bb3e1083978e10b3c1c00e3e32730855b8375f3079bafef",
+  "parsed_unique_transactions": 676,
+  "non_coinbase_fee_checks": 666,
+  "raw_http_verification": "UNKNOWN_NO_ORIGINAL_BYTES",
+  "actual_control_positive_pass": true,
+  "actual_positive_details": [
+    {
+      "actor": "arbitrageur_actor",
+      "type": "BCH_CYCLIC_ARBITRAGE",
+      "gross_spent_sats": 500000,
+      "gross_recovered_sats": 548000,
+      "net_profit_sats": 48000,
+      "intermediate_tokens_inventory_delta": {},
+      "pools_involved": 2
+    }
+  ],
+  "negative_controls": "NOT_TESTED",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "confirmed_dex_swaps_count=2 remains literal not adopted",
+    "P2SH32 script form not actual pool or DEX proof",
+    "BCH actor change only not complete gross settlement",
+    "sum token deltas across categories allows unsupported ownership/asset aggregation",
+    "token net_sats>=-2000 arbitrary miner/dust exception not full fee proof",
+    "Faucet/Oracle protocol identity not proved from no sats change alone",
+    "no generic detector import; no third review"
+  ]
+}

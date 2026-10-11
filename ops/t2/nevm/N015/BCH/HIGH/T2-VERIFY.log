@@ -1,0 +1,5 @@
+python import n015_bch_pipeline.run_control_test()
+positive pass=True count=1
+[{"actor": "arbitrageur_actor", "type": "BCH_CYCLIC_ARBITRAGE", "gross_spent_sats": 500000, "gross_recovered_sats": 548000, "net_profit_sats": 48000, "intermediate_tokens_inventory_delta": {}, "pools_involved": 2}]
+Original scope SHA unchanged; parent previous666 embedded-prevout conservation checks retained.
+Negative controls NOT_TESTED; no network collector rerun.

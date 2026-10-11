@@ -1,0 +1,320 @@
+{
+  "status": "LIMITED_PARSED_UTXO_PREVOUT_VALUE_FEE_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "0671715a1b5b7db664094d8a67d7ef0448fa69a8",
+  "scope_sha": "bccba4e556ba99343bb3e1083978e10b3c1c00e3e32730855b8375f3079bafef",
+  "parsed_unique_transactions": 676,
+  "non_coinbase_fee_checks": 666,
+  "raw_http_verification": "UNKNOWN_NO_ORIGINAL_BYTES",
+  "parsed3": [
+    {
+      "transaction": {
+        "txid": "04dfab554e297d11c4b2a02d9f42b19562479b1b885225396c97d8f99868dd56",
+        "size": 674,
+        "version": 2,
+        "locktime": 972336,
+        "fee": 1800,
+        "inputs": [
+          {
+            "coinbase": false,
+            "txid": "fbd3a8c93bd83b67eb3e955c3e695c7327a9e2158ca732cfa3a8e5b1f486fcde",
+            "output": 1,
+            "sigscript": "08fbd7b0ca000000001437107bbfa67e96b50650b7a6975d3b9c8a1824ee4ced5453040087930320c7f827fcab44fc25094a5cf9ba9089ce8c1073fa64730d504380c321ed861f82547a82011488c5b175c0009d00ce5279517e8800cf768277609d76517f758178517f77547f75817b557f77547f758178548054797e597a7eaa53797f750054798088c5765379a269537978547aa0635779776753798b77765979a063587977686851807c54807e7c8b54807e07000000000000007e0376a914537a7e0288ac7e00cd8800d153798800d354799d00cc02e8039d51cd00c78851d1537a517e8851d28851d300d0537a949d51cc02e803a269c4529cc4539c9b69c4539c6352d10088686d7551",
+            "sequence": 4294967294,
+            "pkscript": "efc7f827fcab44fc25094a5cf9ba9089ce8c1073fa64730d504380c321ed861f8271100430d60e004102000000000000000000ff00395a53aa210200aa20f3b3cc8e800544dacb055235a1d45d7b7d0804a894935d301ef4796a2b08e70587",
+            "value": 1800,
+            "address": null,
+            "witness": []
+          },
+          {
+            "coinbase": false,
+            "txid": "fbd3a8c93bd83b67eb3e955c3e695c7327a9e2158ca732cfa3a8e5b1f486fcde",
+            "output": 2,
+            "sigscript": "415b3bd4ab49cf4bd4713abfaf8b7faefbd3051ce57e87a47dce5085e0d2a9920152af579beb9b46caad1d0a2bdbb130568ff98f835f298012522bd2869186b8d5612102840b34910c4ac7295b5d5d78d0156d76f865ec905ed3e935226bd9f9433654b9",
+            "sequence": 4294967294,
+            "pkscript": "76a91437107bbfa67e96b50650b7a6975d3b9c8a1824ee88ac",
+            "value": 1204336,
+            "address": "bitcoincash:qqm3q7al5elfddgx2zm6d96a8wwg5xpyac6udvzg4k",
+            "witness": []
+          }
+        ],
+        "outputs": [
+          {
+            "address": null,
+            "pkscript": "efc7f827fcab44fc25094a5cf9ba9089ce8c1073fa64730d504380c321ed861f8210fe0087930376a91437107bbfa67e96b50650b7a6975d3b9c8a1824ee88ac",
+            "value": 1000,
+            "spent": false,
+            "spender": null
+          },
+          {
+            "address": null,
+            "pkscript": "efc7f827fcab44fc25094a5cf9ba9089ce8c1073fa64730d504380c321ed861f8271100430d60e004202000000000000000000ff00b2c64faa210200aa20f3b3cc8e800544dacb055235a1d45d7b7d0804a894935d301ef4796a2b08e70587",
+            "value": 1800,
+            "spent": true,
+            "spender": {
+              "txid": "7b91d87c5c972d80140f28a252cad261f86a0d023c0fe99725cd0d5575354731",
+              "input": 0
+            }
+          },
+          {
+            "address": "bitcoincash:qqm3q7al5elfddgx2zm6d96a8wwg5xpyac6udvzg4k",
+            "pkscript": "76a91437107bbfa67e96b50650b7a6975d3b9c8a1824ee88ac",
+            "value": 1201536,
+            "spent": true,
+            "spender": {
+              "txid": "7b91d87c5c972d80140f28a252cad261f86a0d023c0fe99725cd0d5575354731",
+              "input": 1
+            }
+          }
+        ],
+        "block": {
+          "height": 972338,
+          "position": 1
+        },
+        "deleted": false,
+        "time": 1791672092,
+        "rbf": false,
+        "weight": 2696
+      },
+      "input_sats": 1206136,
+      "output_sats": 1204336,
+      "fee_sats": 1800
+    },
+    {
+      "transaction": {
+        "txid": "aec8ab8f76e0cb03914a96a0ac5157519ef360609b96acd9685fd6e6d084ae60",
+        "size": 991,
+        "version": 2,
+        "locktime": 0,
+        "fee": 1004,
+        "inputs": [
+          {
+            "coinbase": false,
+            "txid": "30e2e0136b2193d0279bc38587be6b2754df56c0b71c72e692f4f11c9182f864",
+            "output": 0,
+            "sigscript": "4c6f746376a914ab0de1203d427481b247faa0b434af9fd49a3ee888ac67c0d1c0ce88c25288c0cdc0c788c0c6c0cc9490559502102796765a96c48cc09476cc5279a269cd1976a914748e3dffdc1ab726e8d7d8d381e56034871fe62388ac8894c0c6c0d095c0cc527994c0d395a17768",
+            "sequence": 4294967295,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fe81f32200aa20721d03ce376eb39ce4426a43522a9725a7be7a7120101cdea9d7ebfb3289d50b87",
+            "value": 8138113275,
+            "address": null,
+            "witness": []
+          },
+          {
+            "coinbase": false,
+            "txid": "30e2e0136b2193d0279bc38587be6b2754df56c0b71c72e692f4f11c9182f864",
+            "output": 1,
+            "sigscript": "4c6f746376a914ab0de1203d427481b247faa0b434af9fd49a3ee888ac67c0d1c0ce88c25288c0cdc0c788c0c6c0cc9490559502102796765a96c48cc09476cc5279a269cd1976a914748e3dffdc1ab726e8d7d8d381e56034871fe62388ac8894c0c6c0d095c0cc527994c0d395a17768",
+            "sequence": 4294967295,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fecec81700aa20721d03ce376eb39ce4426a43522a9725a7be7a7120101cdea9d7ebfb3289d50b87",
+            "value": 5543550494,
+            "address": null,
+            "witness": []
+          },
+          {
+            "coinbase": false,
+            "txid": "841618f15d4153724d9df76f43cae1ad929a00d02abe281423f66dd5b25d17e1",
+            "output": 4,
+            "sigscript": "44746376a91412effae58abba049d5402634a709e1e6a15c048088ac67c0d1c0ce88c25288c0cdc0c788c0c6c0d095c0c6c0cc9490539502e80396c0cc7c94c0d3957ca268",
+            "sequence": 4294967295,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fe30525c00aa20e76e18a75e8cf6aacaacae3d0b07324796df232d8054875d7a7fd4a199beff4387",
+            "value": 21502411807,
+            "address": null,
+            "witness": []
+          },
+          {
+            "coinbase": false,
+            "txid": "35967d892110035ce0c04b8b0cb4bc0545e626b577cb55b815874093f608488f",
+            "output": 2,
+            "sigscript": "4108650bac8a16a16455fa7d4b41741ba0d5fe71784a2ab4f33f7607b9e0a316274444f9c0e847361ea703d850801bdb62e038e9f7ba675245cc44f085126b3acb612103edb0801ae8733876c6303764d7e625fc74a4e612fbe59d633eb2db1d034c83ed",
+            "sequence": 4294967295,
+            "pkscript": "76a914f6ba3624436026f9cece52df1023d541241702e588ac",
+            "value": 235663336,
+            "address": "bitcoincash:qrmt5d3ygdszd7wweefd7ypr64qjg9czu52chgdm3z",
+            "witness": []
+          }
+        ],
+        "outputs": [
+          {
+            "address": null,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fe66ea2200aa20721d03ce376eb39ce4426a43522a9725a7be7a7120101cdea9d7ebfb3289d50b87",
+            "value": 8146408177,
+            "spent": true,
+            "spender": {
+              "txid": "6357a1323d20f344abce169fc23974fe8bc4e63fc86627b918e82f22a22cc6c6",
+              "input": 0
+            }
+          },
+          {
+            "address": null,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fea6c51700aa20721d03ce376eb39ce4426a43522a9725a7be7a7120101cdea9d7ebfb3289d50b87",
+            "value": 5546427985,
+            "spent": true,
+            "spender": {
+              "txid": "6357a1323d20f344abce169fc23974fe8bc4e63fc86627b918e82f22a22cc6c6",
+              "input": 1
+            }
+          },
+          {
+            "address": null,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fe933d5c00aa20e76e18a75e8cf6aacaacae3d0b07324796df232d8054875d7a7fd4a199beff4387",
+            "value": 21521239414,
+            "spent": false,
+            "spender": null
+          },
+          {
+            "address": null,
+            "pkscript": "ef4425a0e2ca5109d0261ec0a95d1cd6ffa3c389fb4ac0b5b50cb1a4afc5ac692410fde02076a914f6ba3624436026f9cece52df1023d541241702e588ac",
+            "value": 800,
+            "spent": false,
+            "spender": null
+          },
+          {
+            "address": "bitcoincash:qrmt5d3ygdszd7wweefd7ypr64qjg9czu52chgdm3z",
+            "pkscript": "76a914f6ba3624436026f9cece52df1023d541241702e588ac",
+            "value": 205660440,
+            "spent": true,
+            "spender": {
+              "txid": "6357a1323d20f344abce169fc23974fe8bc4e63fc86627b918e82f22a22cc6c6",
+              "input": 2
+            }
+          },
+          {
+            "address": "bitcoincash:qp6gu00lmsdtwfhg6lvd8q09vq6gw8lxyvgnr3603l",
+            "pkscript": "76a914748e3dffdc1ab726e8d7d8d381e56034871fe62388ac",
+            "value": 546,
+            "spent": false,
+            "spender": null
+          },
+          {
+            "address": "bitcoincash:qp6gu00lmsdtwfhg6lvd8q09vq6gw8lxyvgnr3603l",
+            "pkscript": "76a914748e3dffdc1ab726e8d7d8d381e56034871fe62388ac",
+            "value": 546,
+            "spent": false,
+            "spender": null
+          }
+        ],
+        "block": {
+          "height": 972347,
+          "position": 96
+        },
+        "deleted": false,
+        "time": 1791675759,
+        "rbf": false,
+        "weight": 3964
+      },
+      "input_sats": 35419738912,
+      "output_sats": 35419737908,
+      "fee_sats": 1004
+    },
+    {
+      "transaction": {
+        "txid": "135e0cf1d4cae17f0f2bcf09d7538ccfca11cd8f3dbfb49d0afafce58d3953c3",
+        "size": 999,
+        "version": 2,
+        "locktime": 9001,
+        "fee": 999,
+        "inputs": [
+          {
+            "coinbase": false,
+            "txid": "9207f366f0c4718a57d945d2e2cbc52b349265056288f05bc7c9b7c304578a05",
+            "output": 0,
+            "sigscript": "10b5c9ca6a09a21c00eca11c00646d000040eb741e03b72aeeb78edba62bfadf0e94fc06b0b7d3e9ed4178dfef781d8ba005ad3c59c7c64ca70e406e742747a1eddb5a6af59d1041cf9e371dfc311505972e004cc520d3cc28ff8686bab70580480286c7841567e0d8acaf1566ca1e303b516eff86452102d09db08af1ff4e8453919cc866a4be427d7bfe18f2c05e5444c196fcf6fd28185279009c635379827701409d537a54797bbbc0009d51ce0087916952ce0088c3539d00cc00c6a26900cd00c78800d100ce885279547f750200007e815379587f77547f7581547a5c7f77547f758151cf567f77527f7581537a56807c52807e7b54807e7c54807e51d28851d151ce8852d10088c4539c7777677b519d00ce7b877768",
+            "sequence": 4294967295,
+            "pkscript": "ef1fd673a74360ffe0c1a99714bac964dc46952e53f4a72bca0f166b87868d6a4320aa20bcf107bf8ccbf500f9ee6e60cc1797625faea5c96cebbd80bd0caa08c52b618a87",
+            "value": 1000,
+            "address": null,
+            "witness": []
+          },
+          {
+            "coinbase": false,
+            "txid": "9207f366f0c4718a57d945d2e2cbc52b349265056288f05bc7c9b7c304578a05",
+            "output": 1,
+            "sigscript": "004d0d01203fdbd897d64c613647dce87074494968870f2f13057fd48ce67f7acaa5248a2620f5bb739dfd3d12ab4efd3b79abe7b2a852b228c145da56664235e25f9de08c45201fd673a74360ffe0c1a99714bac964dc46952e53f4a72bca0f166b87868d6a435379009c6300ce01207f7588c0d276827760a269c0cf78587f77547f758178587f77547f7581a0697c567f75817c567f7581a069c0ccc0c6a269c0cdc0c788c0d1c0ce87777777675379519c63c0cf567f77527f75817600a269016495c0ccc0c67b93a269c0cdc0c788c0d1c0ce88c0d2c0cf886d6d51675379529c6300ce01207f757b88c0cdc0c788c0d1c0ce88c0d2c0cf8777777767537a539d00ce01207f75537a877777686868",
+            "sequence": 4294967295,
+            "pkscript": "ef886c30d7ddc282ea0fada037b36e258224ce03d25bb8341da4cde824830d0dbe61105dc7ca6a00000100e2a11c007d6d0000aa20b6414aa81c4dd593e13e36f8176d69a9eb6755b08034d0099e61acdcf9b3e12387",
+            "value": 121100,
+            "address": null,
+            "witness": []
+          },
+          {
+            "coinbase": false,
+            "txid": "9207f366f0c4718a57d945d2e2cbc52b349265056288f05bc7c9b7c304578a05",
+            "output": 2,
+            "sigscript": "4102d42d26ba089d157c64bc847f7f998b8861d1824c7c04e89c18bf921d2479dd8bffbf070ab9b095634d9cf04d69f536a301668150aee7c9b9959b411ecb72e761210245496ebbf3d90fa94a395a3b6cc6852fbc621ee4147bbac0580a59d803cae8f8",
+            "sequence": 4294967295,
+            "pkscript": "76a914925e9bcecea0e9a129ede392a075da2ef03a22c188ac",
+            "value": 58409896,
+            "address": "bitcoincash:qzf9ax7we6swngffah3e9gr4mgh0qw3zcy6kq5afau",
+            "witness": []
+          }
+        ],
+        "outputs": [
+          {
+            "address": null,
+            "pkscript": "ef1fd673a74360ffe0c1a99714bac964dc46952e53f4a72bca0f166b87868d6a4320aa20bcf107bf8ccbf500f9ee6e60cc1797625faea5c96cebbd80bd0caa08c52b618a87",
+            "value": 1000,
+            "spent": true,
+            "spender": {
+              "txid": "efc6f5edf97f6e096bfd5b50eb3be5a6d03b9d9e939372be1d46165b35a263df",
+              "input": 0
+            }
+          },
+          {
+            "address": null,
+            "pkscript": "ef886c30d7ddc282ea0fada037b36e258224ce03d25bb8341da4cde824830d0dbe6110b5c9ca6a00000100eca11c00646d0000aa20b6414aa81c4dd593e13e36f8176d69a9eb6755b08034d0099e61acdcf9b3e12387",
+            "value": 121100,
+            "spent": true,
+            "spender": {
+              "txid": "efc6f5edf97f6e096bfd5b50eb3be5a6d03b9d9e939372be1d46165b35a263df",
+              "input": 1
+            }
+          },
+          {
+            "address": "bitcoincash:qzf9ax7we6swngffah3e9gr4mgh0qw3zcy6kq5afau",
+            "pkscript": "76a914925e9bcecea0e9a129ede392a075da2ef03a22c188ac",
+            "value": 58408897,
+            "spent": true,
+            "spender": {
+              "txid": "efc6f5edf97f6e096bfd5b50eb3be5a6d03b9d9e939372be1d46165b35a263df",
+              "input": 2
+            }
+          }
+        ],
+        "block": {
+          "height": 972346,
+          "position": 5
+        },
+        "deleted": false,
+        "time": 1791674864,
+        "rbf": false,
+        "weight": 3996
+      },
+      "input_sats": 58531996,
+      "output_sats": 58530997,
+      "fee_sats": 999
+    }
+  ],
+  "actual_control_positive_pass": true,
+  "actual_positive_details": [
+    {
+      "actor": "arbitrageur_actor",
+      "type": "BCH_CYCLIC_ARBITRAGE",
+      "gross_spent_sats": 500000,
+      "gross_recovered_sats": 548000,
+      "net_profit_sats": 48000,
+      "intermediate_tokens_inventory_delta": {},
+      "pools_involved": 2
+    }
+  ],
+  "negative_controls": "NOT_TESTED",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "confirmed_dex_swaps_count=2 remains literal not adopted",
+    "P2SH32 script form not actual pool or DEX proof",
+    "BCH actor change only not complete gross settlement",
+    "sum token deltas across categories allows unsupported ownership/asset aggregation",
+    "token net_sats>=-2000 arbitrary miner/dust exception not full fee proof",
+    "Faucet/Oracle protocol identity not proved from no sats change alone",
+    "no generic detector import; no third review"
+  ]
+}
