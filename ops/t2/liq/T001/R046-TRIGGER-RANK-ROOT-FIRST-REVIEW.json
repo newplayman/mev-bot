@@ -1,0 +1,78 @@
+{
+  "status": "BLOCKED_PENDING_ORIGINAL_MEDIUM_REPAIRS",
+  "trigger": {
+    "candidate": "e8d00bbfed65cbd87aac4c996e90e1909063ab0c",
+    "runner_sha256": "1d22e39f19a5d3ed4b4f1089bfef4dc05910de57dee5428c2d07c445a18395bc",
+    "root_tests": "56passed2skipped1.76s",
+    "counterexample_scope": "FAKE_ONLY productionposthocmethod",
+    "counterexample": "topic-onlylogwithoutABI/txidentity acceptedSWAP",
+    "arm64_binary": "NOT_DELIVERED mustmatchchangedframe_ordinalRust",
+    "next": {
+      "task": "R046-trigger-medium-repair",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-trigger-1030",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-medium-repair",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-medium-repair/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "start_utc": "2026-10-11T10:38:26.567110+00:00",
+      "deadline_utc": "2026-10-11T10:48:28.087334+00:00",
+      "rationale": "one originalexecutor smallrepair concrete rootcounterexamples; no tier upgrade",
+      "session_id": "01a12a6f-6dec-7ac1-a415-093f70a8c575",
+      "worker_pid": 80913,
+      "wrapper_pid": 80911,
+      "independent_guard_pid": 80914,
+      "actual_command": [
+        "/opt/homebrew/bin/codex",
+        "exec",
+        "resume",
+        "01a12a6f-6dec-7ac1-a415-093f70a8c575",
+        "--model",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=\"medium\"",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-"
+      ]
+    }
+  },
+  "rank": {
+    "candidate": "6d04aacc",
+    "root_tests": "5passed0.05s",
+    "counterexample_scope": "FAKE_ONLY productionanalyzer",
+    "duplicate_trigger_opponent_n": 2,
+    "expected_duplicate_trigger_n": 1,
+    "nonarb_same_pool_preceding_count": 1,
+    "actual_same_pool_first": true,
+    "expected_same_pool_first": false,
+    "next": {
+      "task": "R046-rank-medium-repair",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-rank-1030",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-medium-repair",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-medium-repair/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "start_utc": "2026-10-11T10:38:26.576828+00:00",
+      "deadline_utc": "2026-10-11T10:48:29.111066+00:00",
+      "rationale": "one originalexecutor smallrepair concrete rootcounterexamples; no tier upgrade",
+      "session_id": "01a12a6f-71ef-7d21-8700-4b96a2596302",
+      "worker_pid": 80916,
+      "wrapper_pid": 80912,
+      "independent_guard_pid": 80917,
+      "actual_command": [
+        "/opt/homebrew/bin/codex",
+        "exec",
+        "resume",
+        "01a12a6f-71ef-7d21-8700-4b96a2596302",
+        "--model",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=\"medium\"",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-"
+      ]
+    }
+  },
+  "money": "NOT_RUN probe0/gas0",
+  "recorder": "NOT_PAUSED",
+  "observed_utc": "2026-10-11T10:39:31.342751+00:00"
+}
