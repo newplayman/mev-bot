@@ -1,0 +1,580 @@
+{
+  "task": "N-C bounded EVM census follow-up",
+  "plan_created_utc": "2026-10-11T06:04:00Z",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
+  "limits": {
+    "wall_hours": 24,
+    "requests": 300000,
+    "bytes": 8589934592,
+    "response_bytes": 8388608,
+    "tls_verify": true,
+    "background": false
+  },
+  "limits_note": "Launcher runs in foreground and stores raw response caches only under data_dir. Gnosis public endpoint 1.5 rps (half of documented 3 rps cap); Base public endpoints each <=1 rps; Arc 1 rps. A process interruption leaves completed window outputs and pending manifest entries.",
+  "windows": [
+    {
+      "id": "gnosis_20261008_h00",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T00:00:00Z",
+      "to_utc": "2026-10-08T01:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_00",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T00:00:00Z",
+      "to_utc": "2026-10-10T01:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "arc_last_complete_6h",
+      "chain_id": 5042,
+      "from_utc": "RELATIVE_LAST_COMPLETE_6H",
+      "to_utc": "RELATIVE_LAUNCH_UTC",
+      "status": "ENUMERATE_ON_LAUNCH",
+      "reason": "nc_launch runs bounded nc_arc_prepare.py; the census starts only if ABI/code-verified complete address manifest is READY"
+    },
+    {
+      "id": "gnosis_20261008_h01",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T01:00:00Z",
+      "to_utc": "2026-10-08T02:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h02",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T02:00:00Z",
+      "to_utc": "2026-10-08T03:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h03",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T03:00:00Z",
+      "to_utc": "2026-10-08T04:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h04",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T04:00:00Z",
+      "to_utc": "2026-10-08T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h05",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T05:00:00Z",
+      "to_utc": "2026-10-08T06:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h06",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T06:00:00Z",
+      "to_utc": "2026-10-08T07:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h07",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T07:00:00Z",
+      "to_utc": "2026-10-08T08:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h08",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T08:00:00Z",
+      "to_utc": "2026-10-08T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h09",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T09:00:00Z",
+      "to_utc": "2026-10-08T10:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h10",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T10:00:00Z",
+      "to_utc": "2026-10-08T11:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h11",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T11:00:00Z",
+      "to_utc": "2026-10-08T12:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h12",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T12:00:00Z",
+      "to_utc": "2026-10-08T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h13",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T13:00:00Z",
+      "to_utc": "2026-10-08T14:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h14",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T14:00:00Z",
+      "to_utc": "2026-10-08T15:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h15",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T15:00:00Z",
+      "to_utc": "2026-10-08T16:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h16",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T16:00:00Z",
+      "to_utc": "2026-10-08T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h17",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T17:00:00Z",
+      "to_utc": "2026-10-08T18:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h18",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T18:00:00Z",
+      "to_utc": "2026-10-08T19:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h19",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T19:00:00Z",
+      "to_utc": "2026-10-08T20:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h20",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T20:00:00Z",
+      "to_utc": "2026-10-08T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h21",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T21:00:00Z",
+      "to_utc": "2026-10-08T22:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h22",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T22:00:00Z",
+      "to_utc": "2026-10-08T23:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h23",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T23:00:00Z",
+      "to_utc": "2026-10-09T00:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h00",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T00:00:00Z",
+      "to_utc": "2026-10-09T01:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h01",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T01:00:00Z",
+      "to_utc": "2026-10-09T02:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h02",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T02:00:00Z",
+      "to_utc": "2026-10-09T03:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h03",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T03:00:00Z",
+      "to_utc": "2026-10-09T04:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h04",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T04:00:00Z",
+      "to_utc": "2026-10-09T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h05",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T05:00:00Z",
+      "to_utc": "2026-10-09T06:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h06",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T06:00:00Z",
+      "to_utc": "2026-10-09T07:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h07",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T07:00:00Z",
+      "to_utc": "2026-10-09T08:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h08",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T08:00:00Z",
+      "to_utc": "2026-10-09T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h09",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T09:00:00Z",
+      "to_utc": "2026-10-09T10:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h10",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T10:00:00Z",
+      "to_utc": "2026-10-09T11:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h11",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T11:00:00Z",
+      "to_utc": "2026-10-09T12:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h12",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T12:00:00Z",
+      "to_utc": "2026-10-09T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h13",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T13:00:00Z",
+      "to_utc": "2026-10-09T14:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h14",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T14:00:00Z",
+      "to_utc": "2026-10-09T15:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h15",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T15:00:00Z",
+      "to_utc": "2026-10-09T16:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h16",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T16:00:00Z",
+      "to_utc": "2026-10-09T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h17",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T17:00:00Z",
+      "to_utc": "2026-10-09T18:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h18",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T18:00:00Z",
+      "to_utc": "2026-10-09T19:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h19",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T19:00:00Z",
+      "to_utc": "2026-10-09T20:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h20",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T20:00:00Z",
+      "to_utc": "2026-10-09T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h21",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T21:00:00Z",
+      "to_utc": "2026-10-09T22:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h22",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T22:00:00Z",
+      "to_utc": "2026-10-09T23:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h23",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T23:00:00Z",
+      "to_utc": "2026-10-10T00:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h00",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T00:00:00Z",
+      "to_utc": "2026-10-10T01:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h01",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T01:00:00Z",
+      "to_utc": "2026-10-10T02:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h02",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T02:00:00Z",
+      "to_utc": "2026-10-10T03:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h03",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T03:00:00Z",
+      "to_utc": "2026-10-10T04:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h04",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T04:00:00Z",
+      "to_utc": "2026-10-10T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h05",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T05:00:00Z",
+      "to_utc": "2026-10-10T06:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h06",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T06:00:00Z",
+      "to_utc": "2026-10-10T07:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h07",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T07:00:00Z",
+      "to_utc": "2026-10-10T08:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h08",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T08:00:00Z",
+      "to_utc": "2026-10-10T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h09",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T09:00:00Z",
+      "to_utc": "2026-10-10T10:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h10",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T10:00:00Z",
+      "to_utc": "2026-10-10T11:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h11",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T11:00:00Z",
+      "to_utc": "2026-10-10T12:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h12",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T12:00:00Z",
+      "to_utc": "2026-10-10T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h13",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T13:00:00Z",
+      "to_utc": "2026-10-10T14:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h14",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T14:00:00Z",
+      "to_utc": "2026-10-10T15:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h15",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T15:00:00Z",
+      "to_utc": "2026-10-10T16:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h16",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T16:00:00Z",
+      "to_utc": "2026-10-10T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h17",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T17:00:00Z",
+      "to_utc": "2026-10-10T18:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h18",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T18:00:00Z",
+      "to_utc": "2026-10-10T19:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h19",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T19:00:00Z",
+      "to_utc": "2026-10-10T20:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h20",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T20:00:00Z",
+      "to_utc": "2026-10-10T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h21",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T21:00:00Z",
+      "to_utc": "2026-10-10T22:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h22",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T22:00:00Z",
+      "to_utc": "2026-10-10T23:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h23",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T23:00:00Z",
+      "to_utc": "2026-10-11T00:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_04",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T04:00:00Z",
+      "to_utc": "2026-10-10T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_08",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T08:00:00Z",
+      "to_utc": "2026-10-10T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_12",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T12:00:00Z",
+      "to_utc": "2026-10-10T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_16",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T16:00:00Z",
+      "to_utc": "2026-10-10T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_20",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T20:00:00Z",
+      "to_utc": "2026-10-10T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    }
+  ],
+  "coverage": {
+    "swap_topics": 11,
+    "topic_limit": "Only listed event signatures; unknown DEX topics and CLOB are out of scope.",
+    "attribution": "A={tx.from,tx.to}; bot grouping by tx.to. EIP-7702 to==from and contract attribution limitations retained.",
+    "cycle_closure": "Existing ERC20 single-tx accounting only; no shared cycle_closure module."
+  },
+  "schedule_status": "Gnosis full days partitioned into 72 one-hour slices; Base has six pre-registered one-hour windows; Arc first runs bounded factory PoolCreated enumeration and code checks, then proceeds only on complete verified address coverage.",
+  "price_policy": "free public coins.llama.fi historical midpoint price authorized for requested USD census; unpriced remains UNKNOWN",
+  "order_note": "one Gnosis hour, one Base stratum, Arc then remaining registered windows; preserve every pre-registered UTC window",
+  "wall_deadline_hours": 24
+}

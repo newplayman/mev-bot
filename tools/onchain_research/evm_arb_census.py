@@ -16,6 +16,8 @@ import collections
 import concurrent.futures as cf
 import datetime as dt
 import gzip
+import hashlib
+import http.client
 import json
 import os
 import statistics
@@ -123,6 +125,10 @@ class RangeError(RpcError):
     pass
 
 
+class ResponseTooLarge(RpcError):
+    pass
+
+
 class Endpoint:
     def __init__(self, spec: dict, url: str):
         self.alias = spec["alias"]
@@ -135,22 +141,23 @@ class Endpoint:
         self.strikes = 0
         self.cool_level = 0
         self.disabled_methods: set = set()
+        self.last_error: dict | None = None
         self.dead = False
         self.lock = threading.Lock()
         self.usage = collections.Counter()  # calls, ok, http429, errors, range_errors
 
 
-RANGE_HINTS = ("range", "exceed", "too many", "more than", "response size", "limit", "too large", "max results",
+RANGE_HINTS = ("range", "exceed", "too many", "more than", "response size", "response is too big", "too big", "payload", "limit", "too large", "max results",
                "query returned", "block span")
-UNSUPPORTED_HINTS = ("specify an address", "missing required field 'address'", "not supported", "method not found",
-                     "does not exist", "not available", "unsupported", "method not allowed")
+UNSUPPORTED_HINTS = ("method not found", "the method does not exist")
 
 
 class RpcPool:
     def __init__(self, cfg: dict, quiet: bool = False):
         self.cfg = cfg
         self.ua = cfg.get("user_agent", "evm-arb-census/0.1")
-        env = {**read_env_file(), **os.environ}
+        # T2 T086: public-only configs do not read any secrets file.
+        env = {**(read_env_file() if any(e.get("env") for e in cfg["endpoints"]) else {}), **os.environ}
         self.eps: list[Endpoint] = []
         self.skipped: list[str] = []
         for spec in cfg["endpoints"]:
@@ -168,6 +175,42 @@ class RpcPool:
         self._fb_seen: set = set()
         self.lock = threading.Lock()
         self.quiet = quiet
+        self.max_requests = int(cfg.get("max_requests", 300000))
+        self.request_count = 0
+        self.max_bytes = int(cfg.get("max_bytes", 8 * 1024**3))
+        self.disk_used = 0
+        self.disk_lock = threading.Lock()
+        self.request_ledger = Path(os.environ["NC_REQUEST_LEDGER"]) if os.environ.get("NC_REQUEST_LEDGER") else None
+        self.deadline_epoch = float(os.environ["NC_DEADLINE_EPOCH"]) if os.environ.get("NC_DEADLINE_EPOCH") else None
+
+    def _reserve_request(self):
+        with self.lock:
+            deadline_epoch = getattr(self, "deadline_epoch", None)
+            if deadline_epoch is not None and time.time() >= deadline_epoch:
+                raise RpcError("global campaign deadline reached")
+            request_ledger = getattr(self, "request_ledger", None)
+            if request_ledger:
+                request_ledger.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    state = json.loads(request_ledger.read_text())
+                except (OSError, ValueError):
+                    state = {"requests_used": 0}
+                used = int(state.get("requests_used", 0))
+                if used >= self.max_requests:
+                    raise RpcError(f"global request budget reached ({self.max_requests})")
+                state["requests_used"] = used + 1
+                tmp = request_ledger.with_suffix(request_ledger.suffix + ".part")
+                tmp.write_text(json.dumps(state, sort_keys=True) + "\n")
+                os.replace(tmp, request_ledger)
+            if self.request_count >= self.max_requests:
+                raise RpcError(f"request budget reached ({self.max_requests})")
+            self.request_count += 1
+
+    def reserve_disk(self, amount: int):
+        with self.disk_lock:
+            if self.disk_used + amount > self.max_bytes:
+                raise RpcError(f"disk byte budget reached ({self.disk_used}+{amount}>{self.max_bytes})")
+            self.disk_used += amount
 
     # -- endpoint selection
     def _pick(self, method: str, exclude: set) -> tuple[Endpoint | None, float]:
@@ -197,22 +240,36 @@ class RpcPool:
             ep.next_slot = slot + ep.min_gap
         d = slot - time.time()
         if d > 0:
+            deadline_epoch = getattr(self, "deadline_epoch", None)
+            if deadline_epoch is not None and time.time()+d >= deadline_epoch:
+                raise RpcError("global campaign deadline reached before request slot")
             time.sleep(d)
         req = urllib.request.Request(ep.url, json.dumps(payload).encode(),
                                      {"Content-Type": "application/json", "User-Agent": self.ua})
+        deadline_epoch = getattr(self, "deadline_epoch", None)
+        if deadline_epoch is not None: timeout=min(timeout,max(.1,deadline_epoch-time.time()))
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read())
+            body = r.read(8 * 1024 * 1024 + 1)
+        if len(body) > 8 * 1024 * 1024:
+            raise ResponseTooLarge("response exceeds 8 MiB limit; body truncated and not parsed")
+        return json.loads(body)
 
     def call(self, method: str, params: list, max_attempts: int = 12):
         tried_bad: set = set()
         last_err = ""
+        saw_incomplete_read = False
         for attempt in range(max_attempts):
+            self._reserve_request()
             ep, wait = self._pick(method, tried_bad)
             if ep is None:
                 if last_err and wait == 0:
                     raise RpcError(last_err)
                 if wait > 0:
-                    time.sleep(min(wait + 0.05, 30))
+                    sleep_for=min(wait + 0.05, 30)
+                    deadline_epoch = getattr(self, "deadline_epoch", None)
+                    if deadline_epoch is not None:sleep_for=min(sleep_for,max(0,deadline_epoch-time.time()))
+                    if sleep_for<=0:raise RpcError("global campaign deadline reached during endpoint cooldown")
+                    time.sleep(sleep_for)
                     continue
                 raise RpcError(f"no endpoint can serve {method}")
             ep.usage["calls"] += 1
@@ -234,15 +291,23 @@ class RpcPool:
                     ep.cool_level = min(ep.cool_level + 1, 6)
                     ep.cool_until = time.time() + min(2 ** ep.cool_level, 60)
                 continue
-            except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError, OSError):
+            except ResponseTooLarge as e:
                 ep.usage["errors"] += 1
+                ep.last_error = {"type": type(e).__name__, "message": str(e), "truncated": True}
+                if method == "eth_getLogs":
+                    raise RangeError(f"{ep.alias}: response is too big (>8 MiB)") from None
+                raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, json.JSONDecodeError, OSError) as e:
+                ep.usage["errors"] += 1
+                ep.last_error = {"type": type(e).__name__, "message": str(e)[:240], "truncated": isinstance(e, http.client.IncompleteRead)}
+                saw_incomplete_read = saw_incomplete_read or isinstance(e, http.client.IncompleteRead)
                 ep.cool_level = min(ep.cool_level + 1, 6)
                 ep.cool_until = time.time() + min(2 ** ep.cool_level, 60)
                 continue
             if "error" in resp and resp["error"]:
                 err = resp["error"]
                 msg = str(err.get("message", "")).lower()
-                if any(h in msg for h in UNSUPPORTED_HINTS):
+                if err.get("code") == -32601 or any(h in msg for h in UNSUPPORTED_HINTS):
                     ep.disabled_methods.add(method)
                     ep.usage["errors"] += 1
                     continue
@@ -260,6 +325,10 @@ class RpcPool:
                     ep.dead = True  # plan/quota exhausted: stop using this endpoint
                     self.fallbacks.append({"alias": ep.alias, "tier": ep.tier, "reason": "endpoint quota exhausted -> dropped",
                                            "at": utc(int(time.time()))})
+                if method == "eth_getLogs":
+                    # Non-rate query/data failures can reflect range or pruned history; retry smaller.
+                    ep.usage["range_errors"] += 1
+                    raise RangeError(f"{ep.alias}: {msg[:120]}") from None
                 tried_bad.add(ep.alias)
                 last_err = f"{ep.alias} {method}: {str(err)[:160]}"
                 continue
@@ -267,14 +336,17 @@ class RpcPool:
             ep.strikes = 0
             ep.cool_level = max(0, ep.cool_level - 1) if ep.cool_until < time.time() else ep.cool_level
             return resp["result"], ep
+        if method == "eth_getLogs" and saw_incomplete_read:
+            raise RangeError(f"eth_getLogs: IncompleteRead after {max_attempts} bounded attempts")
         raise RpcError(f"{method}: exhausted {max_attempts} attempts")
 
     def usage_report(self) -> dict:
-        return {e.alias: {"tier": e.tier, **dict(e.usage), "max_range_learned": e.max_range,
-                          "dead": e.dead, "disabled_methods": sorted(e.disabled_methods)} for e in self.eps}
+        return {"_pool": {"requests": self.request_count, "max_requests": self.max_requests}, **{e.alias: {"tier": e.tier, **dict(e.usage), "max_range_learned": e.max_range,
+                          "dead": e.dead, "disabled_methods": sorted(e.disabled_methods), "last_error": e.last_error} for e in self.eps}
+                }
 
     # -- getLogs with adaptive range
-    def get_logs(self, frm: int, to: int, topics: list) -> list:
+    def get_logs(self, frm: int, to: int, topics: list, addresses: list[str] | None = None) -> list:
         out: list = []
         stack = [(frm, to)]
         while stack:
@@ -286,14 +358,16 @@ class RpcPool:
                 stack.extend([(mid + 1, b), (a, mid)])
                 continue
             try:
-                res, ep2 = self.call("eth_getLogs", [{"fromBlock": hex(a), "toBlock": hex(b), "topics": [topics]}])
+                flt = {"fromBlock": hex(a), "toBlock": hex(b), "topics": [topics]}
+                if addresses: flt["address"] = addresses if len(addresses) > 1 else addresses[0]
+                res, ep2 = self.call("eth_getLogs", [flt])
             except RangeError as e:
                 # learn smaller cap on the endpoint that complained
                 alias = str(e).split(":")[0]
                 for x in self.eps:
                     if x.alias == alias:
-                        x.max_range = max(5, (b - a + 1) // 2)
-                if b - a < 1:
+                        x.max_range = max(1, (b - a + 1) // 2)
+                if b == a:
                     raise
                 mid = (a + b) // 2
                 stack.extend([(mid + 1, b), (a, mid)])
@@ -317,7 +391,10 @@ def http_json(url: str, timeout=30, ua="Mozilla/5.0 evm-arb-census/0.1", retries
         try:
             req = urllib.request.Request(url, headers={"User-Agent": ua})
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                return json.loads(r.read())
+                body = r.read(8 * 1024 * 1024 + 1)
+            if len(body) > 8 * 1024 * 1024:
+                raise RpcError("response exceeds 8 MiB limit; body truncated and not parsed")
+            return json.loads(body)
         except urllib.error.HTTPError as e:
             last = e
             if e.code in (429, 500, 502, 503, 504):
@@ -326,6 +403,9 @@ def http_json(url: str, timeout=30, ua="Mozilla/5.0 evm-arb-census/0.1", retries
             raise
         except Exception as e:  # noqa
             last = e
+            if isinstance(e, http.client.IncompleteRead):
+                # Preserve diagnostic metadata; a partial body is never treated as valid JSON.
+                last = RpcError(f"IncompleteRead partial_bytes={len(e.partial)} expected={e.expected}")
             time.sleep(2 ** (i + 1))
     raise RpcError(f"http_json failed: {type(last).__name__}")
 
@@ -346,20 +426,34 @@ def find_block_at(pool: RpcPool, target_ts: int, latest: int, latest_ts: int, bt
 
 
 # ----------------------------------------------------------------------------- stage 1
-def stage1(pool: RpcPool, a: int, b: int, rawdir: Path, workers: int, step: int = 4000) -> list:
+def stage1(pool: RpcPool, a: int, b: int, rawdir: Path, workers: int, step: int = 4000,
+           addresses: list[str] | None = None, address_topics: dict[str, list[str]] | None = None) -> list:
     topics = list(SWAP_TOPICS)
     chunks = [(s, min(s + step - 1, b)) for s in range(a, b + 1, step)]
     cache = rawdir / "swap_logs"
     cache.mkdir(parents=True, exist_ok=True)
+    if address_topics:
+        by_topic={t:[addr for addr in addresses or [] if t in address_topics.get(addr,[])]
+                  for t in sorted({t for addr in addresses or [] for t in address_topics.get(addr,[])})}
+        addr_groups=[(t,[g[i:i+100] for i in range(0,len(g),100)]) for t,g in by_topic.items()]
+    else:
+        addr_groups=[(topics,[addresses[i:i+100] for i in range(0,len(addresses),100)] if addresses else [None])]
+    addr_tag = hashlib.sha256(json.dumps({"addresses":addresses or [],"topics":address_topics or {}},sort_keys=True).encode()).hexdigest()[:10]
     logs: list = []
 
     def work(c):
-        f = cache / f"{c[0]}_{c[1]}.json.gz"
+        suffix = f"_{addr_tag}" if addresses else ""
+        f = cache / f"{c[0]}_{c[1]}{suffix}.json.gz"
         if f.exists():
             return json.loads(gzip.open(f, "rt").read())
-        res = pool.get_logs(c[0], c[1], topics)
+        res = []
+        for topic_list, groups in addr_groups:
+            for group in groups:
+                res.extend(pool.get_logs(c[0], c[1], topic_list if isinstance(topic_list,list) else [topic_list], group))
+        payload = json.dumps(res)
+        pool.reserve_disk(len(payload.encode()))
         with gzip.open(f, "wt") as fh:
-            fh.write(json.dumps(res))
+            fh.write(payload)
         return res
 
     with cf.ThreadPoolExecutor(workers) as ex:
@@ -370,10 +464,13 @@ def stage1(pool: RpcPool, a: int, b: int, rawdir: Path, workers: int, step: int 
 
 
 # ----------------------------------------------------------------------------- stage 2
-def fetch_receipts(pool: RpcPool, by_block: dict, rawdir: Path, workers: int) -> dict:
-    """by_block: {blocknum: set(txhash)} -> {txhash: receipt}. Uses eth_getBlockReceipts when block has >=4 candidates."""
+def fetch_receipts(pool: RpcPool, by_block: dict, rawdir: Path, workers: int) -> tuple[dict, set[int]]:
+    """Return receipts and blocks whose complete receipt sets were fetched."""
     rc_file = rawdir / "receipts.jsonl"
     receipts: dict = {}
+    complete_file = rawdir / "block_receipts_complete.json"
+    try: bulk_complete_blocks = {int(x) for x in json.loads(complete_file.read_text())}
+    except (OSError, ValueError, TypeError): bulk_complete_blocks = set()
     if rc_file.exists():
         for ln in rc_file.open():
             try:
@@ -386,9 +483,13 @@ def fetch_receipts(pool: RpcPool, by_block: dict, rawdir: Path, workers: int) ->
     bulk_ok = [True]
 
     def save(r):
+        line = json.dumps(r) + "\n"
         with lock:
+            if r["transactionHash"] in receipts:
+                return
+            pool.reserve_disk(len(line.encode()))
             receipts[r["transactionHash"]] = r
-            fh.write(json.dumps(r) + "\n")
+            fh.write(line)
 
     def work(item):
         blk, txs = item
@@ -399,10 +500,11 @@ def fetch_receipts(pool: RpcPool, by_block: dict, rawdir: Path, workers: int) ->
             try:
                 res, _ = pool.call("eth_getBlockReceipts", [hex(blk)])
                 if res:
-                    want = set(need)
                     for r in res:
-                        if r["transactionHash"] in want:
-                            save(r)
+                        save(r)
+                    with lock:
+                        bulk_complete_blocks.add(blk)
+                        complete_file.write_text(json.dumps(sorted(bulk_complete_blocks)))
                     return
             except RpcError:
                 bulk_ok[0] = False
@@ -419,7 +521,84 @@ def fetch_receipts(pool: RpcPool, by_block: dict, rawdir: Path, workers: int) ->
             if done % 100 == 0:
                 print(f"  stage2 blocks {done}/{len(items)}", file=sys.stderr, flush=True)
     fh.close()
-    return receipts
+    return receipts, bulk_complete_blocks
+
+
+def fetch_actor_failure_receipts(pool: RpcPool, frm: int, to: int, actors: set[str], rawdir: Path,
+                                 workers: int = 1) -> tuple[list[dict], set[int], dict]:
+    """Scan every block, including no-Swap blocks; validate full-block receipt coverage.
+
+    If eth_getBlockReceipts is unavailable or incomplete, enumerate block tx hashes and
+    request receipts individually. Per-block completion is durable and resumable.
+    """
+    cache = rawdir / "actor_failure_receipts.jsonl"
+    complete_path = rawdir / "actor_failure_blocks_complete.jsonl"
+    complete=set()
+    if complete_path.exists():
+        for line in complete_path.read_text().splitlines():
+            try:complete.add(int(line))
+            except ValueError:continue
+    actors = {a.lower() for a in actors}
+    found = {}
+    if cache.exists():
+        for line in cache.read_text().splitlines():
+            try:
+                r = json.loads(line); found[r["transactionHash"].lower()] = r
+            except (ValueError, KeyError):
+                continue
+    unknown_blocks = []
+    for block_num in range(frm, to + 1):
+        if block_num in complete: continue
+        block, _ = pool.call("eth_getBlockByNumber", [hex(block_num), False])
+        tx_hashes = [x if isinstance(x, str) else x.get("hash") for x in block.get("transactions", [])]
+        tx_hashes = [x for x in tx_hashes if x]
+        got = None
+        try:
+            got, _ = pool.call("eth_getBlockReceipts", [hex(block_num)])
+        except RpcError:
+            got = None
+        if not isinstance(got, list) or {str(r.get("transactionHash", "")).lower() for r in got} != {h.lower() for h in tx_hashes}:
+            got = []
+            block_ok = True
+            for txh in tx_hashes:
+                try:
+                    receipt, _ = pool.call("eth_getTransactionReceipt", [txh])
+                    if not receipt: block_ok = False
+                    else: got.append(receipt)
+                except RpcError:
+                    block_ok = False
+                    break
+            if not block_ok or len(got) != len(tx_hashes):
+                unknown_blocks.append(block_num)
+                continue
+        if any(not r.get("from") for r in got):
+            unknown_blocks.append(block_num)
+            for r in got:
+                actor=(r.get("from") or "").lower()
+                if actor in actors and str(r.get("status", "")).lower() in ("0x0", "0", "false"):
+                    txh=str(r.get("transactionHash", "")).lower()
+                    if txh and txh not in found:
+                        line=json.dumps(r,separators=(",", ":"))+"\n";pool.reserve_disk(len(line.encode()))
+                        with cache.open("a") as fh:fh.write(line)
+                        found[txh]=r
+            continue
+        for r in got:
+            actor = (r.get("from") or "").lower()
+            if actor in actors and str(r.get("status", "")).lower() in ("0x0", "0", "false"):
+                txh = str(r.get("transactionHash", "")).lower()
+                if txh and txh not in found:
+                    line = json.dumps(r, separators=(",", ":")) + "\n"
+                    pool.reserve_disk(len(line.encode()))
+                    with cache.open("a") as fh: fh.write(line)
+                    found[txh] = r
+        complete.add(block_num)
+        line=f"{block_num}\n";pool.reserve_disk(len(line.encode()))
+        with complete_path.open("a") as fh:fh.write(line)
+    requested = set(range(frm, to+1))
+    meta = {"blocks_requested": len(requested), "blocks_complete": len(requested & complete),
+            "blocks_unknown_this_run": unknown_blocks,
+            "coverage": "COMPLETE" if requested <= complete else "PARTIAL"}
+    return list(found.values()), complete, meta
 
 
 def fetch_txs(pool: RpcPool, hashes: list, rawdir: Path, workers: int) -> dict:
@@ -442,9 +621,12 @@ def fetch_txs(pool: RpcPool, hashes: list, rawdir: Path, workers: int) -> dict:
         if r:
             sub = {"hash": r["hash"], "value": r.get("value", "0x0"), "from": r["from"], "to": r.get("to"),
                    "input_len": len(r.get("input", "0x")) // 2 - 1}
+            line = json.dumps(sub) + "\n"
             with lock:
+                if h in txs: return
+                pool.reserve_disk(len(line.encode()))
                 txs[h] = sub
-                fh.write(json.dumps(sub) + "\n")
+                fh.write(line)
 
     with cf.ThreadPoolExecutor(workers) as ex:
         list(ex.map(work, need))
@@ -647,6 +829,43 @@ def share(vals: list, k: int) -> float | None:
     return sum(sorted(vals, reverse=True)[:k]) / s
 
 
+def is_dust(gross_usd: float, gas_usd: float, min_gross_usd: float) -> bool:
+    return gross_usd < max(min_gross_usd, gas_usd)
+
+
+def net_after_observed_failures(success_net_usd: float | None, failed_fee_usd: float | None) -> float | None:
+    if success_net_usd is None or failed_fee_usd is None:
+        return None
+    return success_net_usd - failed_fee_usd
+
+
+def evaluate_gate(sample_hours: float, n: int, gross_usd: float | None, trimmed_daily_net_usd: float | None,
+                  trimmed_hourly_net_usd: float | None, top1_share: float | None, failure_coverage: str,
+                  value_coverage: str = "COMPLETE") -> dict:
+    degenerate = []
+    if sample_hours < 24: degenerate.append("sample_hours<24")
+    if n < 20: degenerate.append("priced_n<20")
+    if gross_usd is None or gross_usd <= 1e-9: degenerate.append("gross_denominator<=1e-9")
+    if top1_share is None: degenerate.append("top1_denominator<=0")
+    if degenerate:
+        return {"status":"DEGENERATE","excluded_from_total":True,"reasons":degenerate}
+    if trimmed_hourly_net_usd is not None and trimmed_hourly_net_usd <= 6.6 and value_coverage == "COMPLETE":
+        return {"status":"STOP","excluded_from_total":False,"reasons":["observed_trimmed_hourly_net<=6.6; missing revert fees can only reduce net"]}
+    if top1_share >= 0.60 and value_coverage == "COMPLETE":
+        return {"status":"STOP","excluded_from_total":False,"reasons":["top1_share>=0.60"]}
+    if value_coverage != "COMPLETE":
+        return {"status":"UNKNOWN_PARTIAL_COVERAGE","excluded_from_total":True,"reasons":["priced_or_receipt_coverage_incomplete"]}
+    if trimmed_daily_net_usd is None or trimmed_hourly_net_usd is None or failure_coverage != "COMPLETE":
+        return {"status":"UNKNOWN_PARTIAL_COVERAGE","excluded_from_total":True,
+                "reasons":["trimmed_net_or_revert_fee_unknown","failure_coverage_not_complete"]}
+    if trimmed_daily_net_usd >= 500 and top1_share < 0.60:
+        return {"status":"PASS","excluded_from_total":False,"reasons":["trimmed_daily_net>=500","top1_share<0.60"]}
+    if trimmed_hourly_net_usd <= 6.6 or top1_share >= 0.60:
+        return {"status":"STOP","excluded_from_total":False,
+                "reasons":[x for x,ok in (("trimmed_hourly_net<=6.6",trimmed_hourly_net_usd<=6.6),("top1_share>=0.60",top1_share>=0.60)) if ok]}
+    return {"status":"INDETERMINATE","excluded_from_total":True,"reasons":["pass_or_stop_threshold_not_met"]}
+
+
 def explain(rc, swap_logs, an, chain_cfg):
     print(json.dumps({"tx": rc["transactionHash"], "from": rc["from"], "to": rc["to"], "status": rc["status"],
                       "gasUsed": hx(rc["gasUsed"]), "effectiveGasPrice": hx(rc.get("effectiveGasPrice")),
@@ -669,17 +888,30 @@ def main():
     ap.add_argument("--competition-max-pages", type=int, default=25, help="Blockscout pages (50 tx each) per top bot")
     ap.add_argument("--end-offset-blocks", type=int, default=30, help="stay this far behind head")
     ap.add_argument("--outlier-usd", type=float, default=50000.0, help="flag per-tx gross above this as suspect")
+    ap.add_argument("--min-gross-usd", type=float, default=0.0, help="dust cutoff; also excludes gross below same-tx gas")
+    ap.add_argument("--max-requests", type=int, default=300000)
+    ap.add_argument("--max-bytes", type=int, default=8 * 1024**3)
+    ap.add_argument("--address-file", help="JSON array of vetted contract addresses for address-filter-only RPCs")
+    ap.add_argument("--scan-actor-failures", action="store_true", help="scan complete block receipts across the whole window for all observed signer failures")
+    ap.add_argument("--address-topic-map-file", help="JSON address->topic0 arrays for protocol-specific address filters")
+    ap.add_argument("--no-external-price", action="store_true", help="do not call price APIs; USD amounts and gates remain UNKNOWN")
+    ap.add_argument("--address-coverage-evidence-file", help="manifest proving complete address enumeration for address-filtered scope")
     args = ap.parse_args()
+    if not (0 < args.max_requests <= 300000 and 0 < args.max_bytes <= 8 * 1024**3):
+        ap.error("budgets must be positive and <=300000 requests / 8 GiB")
     if not (args.hours or args.minutes or args.from_block):
         ap.error("need --hours/--minutes or --from-block")
 
     cfg_all = json.loads(Path(args.rpc_file).read_text())
     cfg = {**cfg_all["chains"][str(args.chain_id)], "user_agent": cfg_all.get("user_agent")}
+    cfg["max_requests"] = args.max_requests
+    cfg["max_bytes"] = args.max_bytes
     pool = RpcPool(cfg)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     raw = Path(args.raw_dir) if args.raw_dir else out / "raw"
     raw.mkdir(parents=True, exist_ok=True)
+    pool.disk_used = sum(p.stat().st_size for p in out.parent.rglob("*") if p.is_file())
 
     # window
     latest, _ = pool.call("eth_blockNumber", [])
@@ -701,7 +933,21 @@ def main():
     print(f"[{cfg['name']}] window blocks {a}..{b} ({b - a + 1}) {utc(ts_a)} -> {utc(ts_b)}", file=sys.stderr)
 
     # stage 1
-    logs = stage1(pool, a, b, raw, args.workers)
+    addresses = None
+    if args.address_file:
+        addresses = json.loads(Path(args.address_file).read_text())
+        if not isinstance(addresses, list) or not addresses or any(not isinstance(x,str) or len(x)!=42 or not x.startswith("0x") for x in addresses):
+            ap.error("--address-file must contain a nonempty JSON array of 20-byte 0x addresses")
+        addresses = list(dict.fromkeys(x.lower() for x in addresses))
+    address_topics=None
+    if args.address_topic_map_file:
+        address_topics=json.loads(Path(args.address_topic_map_file).read_text())
+        if not isinstance(address_topics,dict) or not addresses or set(addresses)!=set(k.lower() for k in address_topics):
+            ap.error("--address-topic-map-file keys must exactly match --address-file addresses")
+        address_topics={k.lower():v for k,v in address_topics.items()}
+        if any(not isinstance(v,list) or not v or any(t not in SWAP_TOPICS for t in v) for v in address_topics.values()):
+            ap.error("address topic map must contain known nonempty Swap topic0 arrays")
+    logs = stage1(pool, a, b, raw, args.workers, addresses=addresses, address_topics=address_topics)
     by_tx: dict = collections.defaultdict(list)
     for l in logs:
         by_tx[l["transactionHash"]].append(l)
@@ -713,14 +959,20 @@ def main():
     by_block: dict = collections.defaultdict(set)
     for h, ls in cands.items():
         by_block[hx(ls[0]["blockNumber"])].add(h)
-    receipts = fetch_receipts(pool, by_block, raw, args.workers)
+    receipts, bulk_complete_blocks = fetch_receipts(pool, by_block, raw, args.workers)
     missing = [h for h in cands if h not in receipts]
 
     cyc = []
+    failed_candidates = []
     near_miss = collections.Counter()
     for h, ls in cands.items():
         rc = receipts.get(h)
-        if not rc or rc.get("status") not in ("0x1", 1):
+        if not rc:
+            continue
+        if rc.get("status") not in ("0x1", 1):
+            failed_candidates.append({"tx": h, "block": hx(rc.get("blockNumber", "0x0")),
+                                      "from": (rc.get("from") or "").lower(), "to": (rc.get("to") or "").lower(),
+                                      "gas_wei": hx(rc.get("gasUsed")) * hx(rc.get("effectiveGasPrice")) + hx(rc.get("l1Fee"))})
             continue
         if not rc.get("to"):  # contract creation
             near_miss["contract_creation"] += 1
@@ -756,7 +1008,7 @@ def main():
 
     # pricing
     toks = sorted({t for c in cyc for t in c["pos"]})
-    prices = llama_prices(cfg["llama"], toks, mid_ts, cfg.get("native_price"))
+    prices = {} if args.no_external_price else llama_prices(cfg["llama"], toks, mid_ts, cfg.get("native_price"))
     nat = prices.get("__native__", {}).get("price")
     for c in cyc:
         gross = 0.0
@@ -781,6 +1033,10 @@ def main():
     P_clean = [c for c in P if not c["suspect"]]
     U = [c for c in cyc if not c["priced"]]
 
+    for c in cyc:
+        c["dust"] = bool(c["priced"] and is_dust(c["gross_usd"], c["gas_usd"], args.min_gross_usd))
+    P_nondust = [c for c in P_clean if not c["dust"]]
+
     def agg(rows):
         return {"n": len(rows), "gross_usd": sum(c["gross_usd"] for c in rows), "gas_usd": sum(c["gas_usd"] for c in rows),
                 "net_usd": sum(c["net_usd"] for c in rows), "net_positive_txs": sum(1 for c in rows if c["net_usd"] > 0)}
@@ -801,6 +1057,58 @@ def main():
     gross_by_bot = [v["gross_usd"] for v in bots.values()]
     net_by_bot = [max(v["net_usd"], 0.0) for v in bots.values()]
     top = sorted(bots.items(), key=lambda kv: -kv[1]["gross_usd"])[:args.top_bots]
+    top3_contracts = {k for k, _ in sorted(bots.items(), key=lambda kv: -kv[1]["gross_usd"])[:3]}
+    sparse_failed = [x for x in failed_candidates if x["block"] not in bulk_complete_blocks and x["to"] in top3_contracts]
+    bulk_failed = []
+    for rc in receipts.values():
+        blk = hx(rc.get("blockNumber", "0x0"))
+        if blk in bulk_complete_blocks and rc.get("status") not in ("0x1", 1) and (rc.get("to") or "").lower() in top3_contracts:
+            bulk_failed.append({"tx": rc.get("transactionHash"), "block": blk,
+                                "to": (rc.get("to") or "").lower(),
+                                "gas_wei": hx(rc.get("gasUsed")) * hx(rc.get("effectiveGasPrice")) + hx(rc.get("l1Fee"))})
+    linked_reverts = sparse_failed + bulk_failed
+    revert_gas_native = sum(x["gas_wei"] for x in linked_reverts) / 1e18 if linked_reverts else None
+    revert_gas_usd = revert_gas_native * nat if revert_gas_native is not None and nat is not None else None
+    success_net_usd = sum(c["net_usd"] for c in P_clean)
+    observed_revert_adjusted_net = net_after_observed_failures(success_net_usd, revert_gas_usd)
+    nongross = sum(c["gross_usd"] for c in P_nondust)
+    nondust_net = sum(c["net_usd"] for c in P_nondust)
+    trimmed_rows = sorted(P_nondust, key=lambda c:c["net_usd"], reverse=True)
+    trimmed_net = sum(c["net_usd"] for c in trimmed_rows[3:]) if len(trimmed_rows)>3 else 0.0
+    all_actor_failure_rows=[]; failure_scan={"coverage":"NOT_RUN","blocks_requested":0,"blocks_complete":0}
+    failure_fee_wei=0; failure_fee_fields_complete=True; required_fee_fields=cfg.get("receipt_fee_fields", [])
+    if args.scan_actor_failures and cyc:
+        all_actor_failure_rows, complete_failure_blocks, failure_scan = fetch_actor_failure_receipts(
+            pool, a, b, {c["from"] for c in cyc}, raw, workers=1)
+        for fr in all_actor_failure_rows:
+            if "gasUsed" not in fr or "effectiveGasPrice" not in fr or any(k not in fr for k in required_fee_fields):
+                failure_fee_fields_complete=False; continue
+            failure_fee_wei += hx(fr["gasUsed"])*hx(fr["effectiveGasPrice"])+sum(hx(fr.get(k)) for k in required_fee_fields if k=="l1Fee")
+    other_fee_complete=bool(cfg.get("other_fee_attribution_complete",False))
+    failure_coverage="COMPLETE" if args.scan_actor_failures and failure_scan["coverage"]=="COMPLETE" and failure_fee_fields_complete and other_fee_complete else "PARTIAL"
+    failure_fee_usd=(failure_fee_wei/1e18*nat) if nat is not None else None
+    trimmed_after_failures=(trimmed_net-failure_fee_usd) if failure_coverage=="COMPLETE" and failure_fee_usd is not None else None
+    partial_trimmed_upper=(trimmed_net-failure_fee_usd) if failure_fee_usd is not None and other_fee_complete and failure_fee_fields_complete else None
+    observed_known_cost_adjusted_trimmed=(trimmed_net-failure_fee_usd) if failure_fee_usd is not None else None
+    top1_contract_nondust = share([sum(c["gross_usd"] for c in P_nondust if c["to"]==bot) for bot in {c["to"] for c in P_nondust}],1)
+    top1_signer_nondust = share([sum(c["gross_usd"] for c in P_nondust if c["from"]==signer) for signer in {c["from"] for c in P_nondust}],1)
+    window_hours=max((ts_b-ts_a)/3600,0.0)
+    price_coverage="COMPLETE" if P and not U and not missing and not no_tx and len(P)==len(P_clean) else "PARTIAL"
+    address_coverage="ALL_ADDRESSES_UNFILTERED_QUERY" if not addresses else "PARTIAL_ADDRESS_SUBSET_ONLY"
+    if args.address_coverage_evidence_file:
+        try:
+            ev=json.loads(Path(args.address_coverage_evidence_file).read_text())
+            if ev.get("status")=="READY" and ev.get("range_coverage_complete") and ev.get("address_coverage")=="COMPLETE_FOR_ENUMERATED_FACTORY_EVENTS":
+                address_coverage=ev["address_coverage"]
+        except (OSError,ValueError,AttributeError):pass
+    event_coverage="PARTIAL: 11 recognized Swap signatures; unenumerated venues/topics and non-atomic paths remain UNKNOWN"
+    if addresses and args.address_coverage_evidence_file and address_coverage=="COMPLETE_FOR_ENUMERATED_FACTORY_EVENTS":
+        event_coverage="PARTIAL: complete only for verified Arc Uniswap V3 factory pools and singleton V4 manager; other venues/topics UNKNOWN"
+    value_coverage="COMPLETE" if price_coverage=="COMPLETE" and event_coverage.startswith("COMPLETE") else "PARTIAL"
+    gate=evaluate_gate(window_hours,len(P_nondust),nongross,
+                       trimmed_after_failures/window_hours*24 if trimmed_after_failures is not None and window_hours else None,
+                       trimmed_after_failures/window_hours if trimmed_after_failures is not None and window_hours else None,
+                       top1_signer_nondust,failure_coverage,value_coverage)
     # fall back to tx-count ranking if nothing priced
     if not top:
         top = [(k, {"txs": n, "gross_usd": None, "gas_usd": None, "net_usd": None, "eoas": set()})
@@ -825,10 +1133,47 @@ def main():
         "cyclic_priced_suspect_excluded": len(P) - len(P_clean),
         "non_cyclic_reasons": dict(near_miss),
         "headline_priced_excl_suspect": agg(P_clean) if P_clean else None,
+        "priced_excl_suspect_incl_dust": agg(P_clean) if P_clean else None,
+        "priced_excl_suspect_excl_dust": agg(P_nondust) if P_nondust else None,
+        "min_gross_usd": args.min_gross_usd, "dust_rule": "gross_usd < max(min_gross_usd, same_tx_gas_usd)",
+        "dust_txs": sum(1 for c in P_clean if c["dust"]),
+        "failed_swap_candidate_txs": len(failed_candidates),
+        "top3_bot_failed_candidate_count": len(linked_reverts),
+        "top3_bot_failed_candidate_gas_native": revert_gas_native,
+        "top3_bot_failed_candidate_gas_usd": revert_gas_usd,
+        "net_after_observed_top3_failed_candidate_gas_usd": observed_revert_adjusted_net,
+        "dust_excluded_trimmed_net_usd": trimmed_net,
+        "dust_excluded_trimmed_net_usd_per_hour": trimmed_net/window_hours if window_hours else None,
+        "dust_excluded_trimmed_daily_net_usd": trimmed_net/window_hours*24 if window_hours else None,
+        "top1_share_gross_excl_dust": top1_signer_nondust,
+        "top1_signer_share_gross_excl_dust": top1_signer_nondust,
+        "top1_contract_share_gross_excl_dust": top1_contract_nondust,
+        "judgment": gate,
+        "m10_all_actor_window_failure_scan": failure_scan,
+        "m10_same_signer_failed_receipt_count": len(all_actor_failure_rows),
+        "m10_same_signer_failed_fee_native": failure_fee_wei/1e18 if failure_coverage=="COMPLETE" else None,
+        "m10_same_signer_failed_fee_usd": failure_fee_usd if failure_coverage=="COMPLETE" else None,
+        "m10_partial_trimmed_net_upper_usd": partial_trimmed_upper,
+        "m10_observed_known_cost_adjusted_trimmed_partial_usd": observed_known_cost_adjusted_trimmed,
+        "m10_trimmed_net_after_failed_fees_usd": trimmed_after_failures,
+        "m10_failure_coverage": failure_coverage,
+        "m10_missing_required_fee_fields": (not failure_fee_fields_complete) or (not other_fee_complete),
+        "m10_fee_component_coverage": {"native_gas": "KNOWN_FROM_gasUsed_x_effectiveGasPrice",
+          "l1_fee_fields": "REQUIRED_FIELDS_VERIFIED" if failure_fee_fields_complete and required_fee_fields else ("NOT_REQUIRED_BY_CHAIN_CONFIG" if not required_fee_fields else "UNKNOWN_MISSING_FIELDS"),
+          "other_fee_attribution": "COMPLETE" if other_fee_complete else "UNKNOWN"},
+        "m10_other_fee_attribution": "UNKNOWN: receipt exposes native gas and configured L1 fields only; other fee categories are not attributed",
+        "value_coverage": value_coverage,
+        "price_coverage": price_coverage,
+        "address_coverage": address_coverage,
+        "event_coverage": event_coverage,
+        "eth_getBlockReceipts_complete_candidate_blocks": len(bulk_complete_blocks),
+        "candidate_blocks": len(by_block),
+        "failed_gas_coverage": failure_coverage if args.scan_actor_failures else "PARTIAL: candidate blocks only; use --scan-actor-failures for whole-window signer scan",
         "priced_incl_suspect": agg(P) if P else None,
         "unpriced_gas_native_total": sum(c["gas_native"] for c in U),
         "unpriced_tokens_top": collections.Counter(t for c in U for t in c["unpriced_tokens"]).most_common(10),
         "native_price_usd": nat, "native_symbol": cfg.get("native_symbol"),
+        "price_source": "UNKNOWN_EXTERNAL_LOOKUP_DISABLED" if args.no_external_price else "coins.llama.fi historical public endpoint",
         "distinct_bot_contracts_cyclic": len(cyc_by_bot_all),
         "distinct_eoas_cyclic": len({c["from"] for c in cyc}),
         "distinct_bot_contracts_priced": len(bots),
@@ -857,9 +1202,13 @@ def main():
             d[k] = d.get(k, 0) + u.get(k, 0)
     cu.write_text(json.dumps(cum, indent=1))
     result["rpc_usage_cumulative_this_rawdir"] = cum
-    (out / "result.json").write_text(json.dumps(result, indent=1, default=str))
-    (out / "cyclic_txs.json").write_text(json.dumps(cyc, indent=0, default=str))
-    (out / "summary.md").write_text(render_md(result))
+    result_text = json.dumps(result, indent=1, default=str)
+    cyc_text = json.dumps(cyc, indent=0, default=str)
+    summary_text = render_md(result)
+    pool.reserve_disk(len(result_text.encode()) + len(cyc_text.encode()) + len(summary_text.encode()))
+    (out / "result.json").write_text(result_text)
+    (out / "cyclic_txs.json").write_text(cyc_text)
+    (out / "summary.md").write_text(summary_text)
     print(json.dumps({k: result[k] for k in ("chain", "window", "swap_logs", "candidates", "cyclic", "cyclic_priced",
                                                "cyclic_unpriced", "headline_priced_excl_suspect",
                                                "distinct_bot_contracts_cyclic", "top1_share_gross")}, indent=1, default=str))
@@ -884,6 +1233,10 @@ def render_md(r: dict) -> str:
     pi = r["priced_incl_suspect"]
     if pi:
         L.append(f"- 含离群: gross ${f(pi['gross_usd'])} net ${f(pi['net_usd'])}")
+    no_dust = r.get("priced_excl_suspect_excl_dust")
+    L.append(f"- dust 规则 `{r.get('dust_rule')}` min_gross=${f(r.get('min_gross_usd'))}; 含尘埃 n={(r.get('priced_excl_suspect_incl_dust') or {}).get('n', 0)}，不含尘埃 n={no_dust.get('n', 0) if no_dust else 0}; top1 gross(不含尘埃)={f(r.get('top1_share_gross_excl_dust'))}")
+    L.append(f"- 不含尘埃去 top3 tx：net ${f(r.get('dust_excluded_trimmed_net_usd'))} / {f(r.get('dust_excluded_trimmed_net_usd_per_hour'))}/h / {f(r.get('dust_excluded_trimmed_daily_net_usd'))}/日；判据 {r.get('judgment', {}).get('status')}（excluded={r.get('judgment', {}).get('excluded_from_total')}；{r.get('judgment', {}).get('reasons')})")
+    L.append(f"- top3 合约观测失败候选数={r.get('top3_bot_failed_candidate_count')}; revert gas USD={f(r.get('top3_bot_failed_candidate_gas_usd'))}; coverage={r.get('failed_gas_coverage')}")
     L += [f"- 未定价 tx 的 gas 合计 {f(r['unpriced_gas_native_total'], 6)} {r['native_symbol']}; 原生币价 ${f(r['native_price_usd'])}",
           f"- 独立 bot 合约 {r['distinct_bot_contracts_cyclic']} / EOA {r['distinct_eoas_cyclic']} (已定价 bot {r['distinct_bot_contracts_priced']})",
           f"- 集中度: gross top1 {f(r['top1_share_gross'])} top3 {f(r['top3_share_gross'])} | net(正) top1 {f(r['top1_share_net_pos'])} top3 {f(r['top3_share_net_pos'])} | tx数 top1 {f(r['top1_share_txcount'])} top3 {f(r['top3_share_txcount'])}",

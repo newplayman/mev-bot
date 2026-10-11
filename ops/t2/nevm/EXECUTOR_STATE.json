@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T06:47:24.283029+00:00",
+  "utc": "2026-10-11T06:51:14.716001+00:00",
   "status": "AGY_MINIMAL_PROBE_RECOVERED",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "agy",
@@ -25,18 +25,10 @@
     "output": "OK\n"
   },
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
-  "current_model_tasks": 1,
+  "current_model_tasks": 0,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
   "active_override": "INBOX 05:25Z N-C and N-D explicitly gpt-6-luna medium each",
-  "active_tasks": [
-    {
-      "task": "NC",
-      "executor_pid": 86358,
-      "deadline_utc": "2026-10-11T07:12:25.016778+00:00",
-      "model_effort": "high",
-      "first_medium_failure_evidence": "ops/t2/nevm/NC/T2_AUDIT_T084.json"
-    }
-  ],
+  "active_tasks": [],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
   "passive_collectors": [
     {
@@ -49,6 +41,16 @@
       "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z",
       "collector_sha256": "5b07e21c1786e5bfa7b794756e8a9e1d44dc9d96ad98bad32b2db5a7492b505b",
       "mode": "7day partial read-only sampler; UNKNOWN economics retained"
+    },
+    {
+      "utc": "2026-10-11T06:50:21.650437+00:00",
+      "deadline_utc": "2026-10-12T06:50:21.650437+00:00",
+      "collector_pid": 97719,
+      "collector_pgid": 97719,
+      "runner_watcher_pid": 97716,
+      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
+      "plan": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NC/CAMPAIGN_PLAN_T086.json",
+      "source_sha256": "16966fcf990e9575327935566ddcdbac1a7b89902d83d41cedcd9f1d77b52086"
     }
   ]
 }

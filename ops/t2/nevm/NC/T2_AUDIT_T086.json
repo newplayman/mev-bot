@@ -1,0 +1,28 @@
+{
+  "utc": "2026-10-11T06:49:27.794106+00:00",
+  "source_commit": "eeae4ebe",
+  "worker_tests_actual": "21 unittest actual OK incl3real T2c",
+  "decision": "LIMITED_CENSUS_PIPELINE_ACCEPTED_CAMPAIGN_PENDING",
+  "local_repairs": [
+    "public-only configs do not read secret ENV_FILE",
+    "allow free historical public prices for explicit USD task",
+    "disk max global not twice remaining",
+    "campaign status dynamic",
+    "remove invented +/-50percent forecast interval"
+  ],
+  "source_shas": {
+    "tools/onchain_research/evm_arb_census.py": "16966fcf990e9575327935566ddcdbac1a7b89902d83d41cedcd9f1d77b52086",
+    "tools/onchain_research/nc_launch.py": "00ec11025110e4b9cbaa64b55826f961d20e36aca59e2d1c3776635b3a8f2fda",
+    "tools/onchain_research/nc_arc_prepare.py": "003f07f42a7619afa5777f28153f03853a1a28a67700a374af84bb6e74cded94",
+    "tools/onchain_research/nc_campaign.py": "67d953d22b221a662e1e68c938e8d8e8b24a1c2ed6be5537373f88493dcf68af",
+    "tools/onchain_research/nc_rpc_pools.json": "e98b4869d404db47ee2ebea85246712d21288ed65325ae2d6d2bce6ac35b062c",
+    "tools/onchain_research/test_nc_census.py": "9327b81e017500cc1f759d4d2fd7081fd8bdb65f35010d6709e6dff131cbef02",
+    "tests/test_nc_campaign.py": "b7eb20b9d1ee478d611bda0e5f16eaa15b81e30988c6b38cd6ec701755c39476"
+  },
+  "limitations": [
+    "unmapped transfers/fees/dex keep economic verdict UNKNOWN",
+    "Base6strata Arc6h only observed projections",
+    "other_fee_attribution_complete false default, conservative full-net UNKNOWN",
+    "Arc must full enumerate officialV3 and V4 code check"
+  ]
+}

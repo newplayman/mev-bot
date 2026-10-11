@@ -1,0 +1,11 @@
+{
+  "purpose": "Six acceptance counterexamples for N-C accounting and evidence gates",
+  "cases": [
+    {"id":"m10_signer_not_candidate_contract","input":{"actor":"0xabc","receipt_to":"0xrouter","status":"0x0","gasUsed":"0x10","effectiveGasPrice":"0x2"},"expected_fee_wei":32},
+    {"id":"m10_missing_l1_fee","input":{"actor":"0xabc","status":"0x0","gasUsed":"0x10","effectiveGasPrice":"0x2"},"require_l1":true,"expected_complete":false},
+    {"id":"daily_global_trim","input":{"success_net":[100,90,80,70,60],"trim_count":3},"expected_trimmed":130},
+    {"id":"dust_threshold_flip","input":{"gross":1.0,"gas":0.8,"min_gross":1.1},"expected_include":false},
+    {"id":"registered_short_window","input":{"kind":"base_six_strata","hours":6,"expected_hours":6,"n":20},"expected_status":"SAMPLED_STRATA"},
+    {"id":"unknown_coverage_cannot_pass","input":{"kind":"gnosis_utc_day","hours":24,"expected_hours":24,"value_coverage":"PARTIAL"},"expected_status":"UNKNOWN_PARTIAL"}
+  ]
+}

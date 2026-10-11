@@ -1,0 +1,124 @@
+{
+  "campaign_execution": "NOT_STARTED: complete Gnosis/Base/Arc windows remain for level-2 launch",
+  "campaign_source_commit": "fab0aa1ff1dd1e7e9d49b6f75cd86e006bf558d7",
+  "final_decision": "UNKNOWN_PARTIAL_EVIDENCE; no economic pass/stop and no full-chain no-op claim",
+  "followup_fix_commits": [
+    "30c89bbf80cb62d48a5a7bc81a6757130da3b949",
+    "c56f7b9275818c76356cfad6364c905f9bae6253",
+    "fab0aa1ff1dd1e7e9d49b6f75cd86e006bf558d7"
+  ],
+  "gnosis_t2c_current_raw_receipts_sha256": "f3e56ebd07e985bb06cdb1cf0a719fec0781ffd3f9461b6cf0be50c0b4503e70",
+  "historical_baseline_census_sha256": "7f88fc0e0bce60e458d6d8021f37028774f66f416841185c76e702355dc86abb",
+  "historical_baseline_commit": "d28c74e14727b45e8b73d28a251b2b29d77b9fbb",
+  "implementation_commit": "836615cad8183d1fa5ea979b58cde975031bb083",
+  "network_scope_deviation": [
+    "high_arc_v4_topic39b",
+    "high_gnosis_39b"
+  ],
+  "network_scope_deviation_detail": "Completed Gnosis and Arc legacy smoke runs used the default coins.llama.fi historical price endpoint once each, beyond RPC/documentation-only scope. Base timed out before pricing. No credentials; no further non-RPC requests were made.",
+  "price_policy": "collector passes --no-external-price; USD valuation remains UNKNOWN until local price evidence is authorized/provided",
+  "reason": "manifest_missing",
+  "smoke_runs": [
+    {
+      "id": "high_arc_v4_39b",
+      "reason": "bounded process ended before analysis; cached rows are not a window result",
+      "status": "PARTIAL_NO_RESULT",
+      "swap_logs_cached": 0
+    },
+    {
+      "id": "high_arc_v4_retry_39b",
+      "reason": "bounded process ended before analysis; cached rows are not a window result",
+      "status": "PARTIAL_NO_RESULT",
+      "swap_logs_cached": 0
+    },
+    {
+      "address_coverage": "PARTIAL_ADDRESS_SUBSET_ONLY",
+      "candidates": 0,
+      "chain_id": 5042,
+      "cyclic": 0,
+      "cyclic_priced": 0,
+      "event_coverage": "PARTIAL: singleton V4 manager filter only",
+      "failure_coverage": "PARTIAL_OTHER_FEE_OR_ATTRIBUTION_UNKNOWN",
+      "gross_usd": null,
+      "id": "high_arc_v4_topic39b",
+      "judgment": {
+        "excluded_from_total": true,
+        "reasons": [
+          "sample_hours<24",
+          "priced_n<20",
+          "gross_denominator<=1e-9",
+          "top1_denominator<=0"
+        ],
+        "status": "DEGENERATE"
+      },
+      "price_coverage": "PARTIAL",
+      "price_source": "LEGACY_DEFAULT_EXTERNAL_HISTORICAL_PRICE_LOOKUP",
+      "result_sha256": "577ad4f2abbaf9c5f3b2844b3ad9dfd86aed61bff3684eb2ca1d271c6c9b6144",
+      "status": "OBSERVED_SHORT_SMOKE",
+      "success_fee_usd": null,
+      "swap_logs": 29,
+      "value_coverage": "PARTIAL",
+      "window": {
+        "blocks": 39,
+        "from_block": 25369420,
+        "from_utc": "2026-10-11 06:32:07Z",
+        "price_ts": 1791700336,
+        "price_utc": "2026-10-11 06:32:16Z",
+        "seconds": 19,
+        "to_block": 25369458,
+        "to_utc": "2026-10-11 06:32:26Z"
+      }
+    },
+    {
+      "id": "high_base_39b",
+      "reason": "bounded process ended before analysis; cached rows are not a window result",
+      "status": "PARTIAL_NO_RESULT",
+      "swap_logs_cached": 1421
+    },
+    {
+      "address_coverage": "ALL_ADDRESS_FILTERS_UNFILTERED_QUERY",
+      "candidates": 35,
+      "chain_id": 100,
+      "cyclic": 13,
+      "cyclic_priced": 12,
+      "event_coverage": "PARTIAL: 11 recognized Swap signatures only",
+      "failure_coverage": "PARTIAL_OTHER_FEE_OR_ATTRIBUTION_UNKNOWN",
+      "gross_usd": 0.12627637615488574,
+      "id": "high_gnosis_39b",
+      "judgment": {
+        "excluded_from_total": true,
+        "reasons": [
+          "sample_hours<24",
+          "priced_n<20"
+        ],
+        "status": "DEGENERATE"
+      },
+      "price_coverage": "PARTIAL",
+      "price_source": "LEGACY_DEFAULT_EXTERNAL_HISTORICAL_PRICE_LOOKUP",
+      "result_sha256": "f892901415a576ef5e76f13ed124f46eeb030c346efb5a4939914e0476fe438b",
+      "status": "OBSERVED_SHORT_SMOKE",
+      "success_fee_usd": 6.924324669825918e-05,
+      "swap_logs": 121,
+      "value_coverage": "PARTIAL",
+      "window": {
+        "blocks": 39,
+        "from_block": 48697205,
+        "from_utc": "2026-10-11 06:29:05Z",
+        "price_ts": 1791700240,
+        "price_utc": "2026-10-11 06:30:40Z",
+        "seconds": 190,
+        "to_block": 48697243,
+        "to_utc": "2026-10-11 06:32:15Z"
+      }
+    }
+  ],
+  "source_sha256": {
+    "tools/onchain_research/evm_arb_census.py": "29d50d169f3f3744919fb42aeec81ff89fd159649434184355853c011ee0bead",
+    "tools/onchain_research/nc_arc_prepare.py": "003f07f42a7619afa5777f28153f03853a1a28a67700a374af84bb6e74cded94",
+    "tools/onchain_research/nc_campaign.py": "1bd0b92372852a93547c0f14d055856588c0ab8440c9f72419eb7caa99275a25",
+    "tools/onchain_research/nc_launch.py": "bad31f780a0664f82d9420faa41a8f81c850d160a8d4dd27eeed4c78ed70cc3c"
+  },
+  "status": "PARTIAL_SMOKE_ONLY",
+  "test_command": "python3 -m unittest tools.onchain_research.test_nc_census tests.test_nc_campaign -v",
+  "test_result": "21 tests OK"
+}
