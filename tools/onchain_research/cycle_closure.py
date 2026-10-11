@@ -16,6 +16,21 @@ SWAP_SIGNATURES = {
     "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822": ("UniswapV2 Swap(address,uint256,uint256,uint256,uint256,address)", 3, 128),
     "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67": ("UniswapV3 Swap(address,address,int256,int256,uint160,uint128,int24)", 3, 160),
 }
+try:
+    from Crypto.Hash import keccak as _keccak
+except ImportError:  # pragma: no cover
+    _keccak = None
+
+
+def _sync_topic() -> str:
+    if _keccak is None:
+        raise RuntimeError("Crypto.Hash.keccak is required to identify Sync")
+    k = _keccak.new(digest_bits=256)
+    k.update(b"Sync(uint112,uint112)")
+    return "0x" + k.hexdigest()
+
+
+SYNC = _sync_topic()
 ZERO = "0x" + "0" * 40
 
 
@@ -53,6 +68,7 @@ def analyze(tx: dict, receipt: dict, *, dust: dict[str, int] | None = None,
     parsed: list[dict] = []
     transfers: list[dict] = []
     swaps: list[dict] = []
+    informational: list[dict] = []
     flows = defaultdict(lambda: [0, 0])  # gross out, in
     th = tx.get("hash") or tx.get("transactionHash")
     rh = receipt.get("transactionHash")
@@ -178,6 +194,23 @@ def analyze(tx: dict, receipt: dict, *, dust: dict[str, int] | None = None,
             ev = {**item, "event": "Swap", "signature": sig}
             swaps.append(ev)
             unknown.append(f"log_{i}_swap_pool_identity_unverified:event_emitter_only")
+        elif topic == SYNC:
+            data = log.get("data")
+            try:
+                if len(topics) != 1 or not isinstance(data, str) or not data.startswith("0x") or len(data) != 130:
+                    raise ValueError("shape")
+                raw = bytes.fromhex(data[2:])
+                if len(raw) != 64 or raw[:18] != b"\0" * 18 or raw[32:50] != b"\0" * 18:
+                    raise ValueError("uint112_padding")
+                reserve0, reserve1 = int.from_bytes(raw[:32], "big"), int.from_bytes(raw[32:], "big")
+                if reserve0 >= 1 << 112 or reserve1 >= 1 << 112:
+                    raise ValueError("uint112_overflow")
+            except (ValueError, TypeError):
+                unknown.append(f"log_{i}_malformed_sync")
+                continue
+            informational.append({**item, "event": "Sync", "signature": "Sync(uint112,uint112)",
+                                  "reserve0_raw": str(reserve0), "reserve1_raw": str(reserve1),
+                                  "identity": "UNKNOWN"})
         else:
             # ERC20 Approval is common and does not taint known Transfer accounting.
             if topic != APPROVAL:
@@ -272,6 +305,7 @@ def analyze(tx: dict, receipt: dict, *, dust: dict[str, int] | None = None,
         led = actor_ledgers.get(actor, {})
         actors_out[label] = {"deltas_raw": {a:v["delta"] for a,v in led.items()}, "gross_raw": led}
     return {"chain": chain, "tx_hash": th, "block_hash": receipt.get("blockHash"), "block_number": receipt.get("blockNumber"),
+            "informational_events": informational,
             "tx_from": txfrom or None, "tx_to": txto or None, "status": status, "value_raw": str(value) if value is not None else None,
             "actors": actors_out, "actor_cycle_assets": actor_cycles, "union_deltas_raw": union,
             "observed_token_cycle": observed, "full_closure": full,
