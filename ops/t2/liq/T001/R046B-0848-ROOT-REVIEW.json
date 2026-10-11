@@ -1,0 +1,21 @@
+{
+  "status": "PARTIAL_MINT_LIQUIDITY_FIXED_GAS_CRITERION_ESCALATE",
+  "code_commit": "7a87bba6ea831908218b455fd4101ba9a1206288",
+  "head_report_commit": "10381ee3",
+  "worker_tests": "22passed0.15s",
+  "root_selected_tests": "V2/V3/V4 positive and old controls4passed0.03s",
+  "root_mint_counterexample": "loss100->80 + ZERO mint100 now eligible0 (prior1)",
+  "root_nonzero_gas_control": {
+    "cycle_start_gain": 10,
+    "gas_used": 21000,
+    "effective_gas_price_wei": 1000000000,
+    "native_net_wei": -21000000000000,
+    "eligible": 0,
+    "reason": "NONSTART_ASSET_NET_EXCEEDS_DECLARED_DUST"
+  },
+  "criterion_ambiguity": "including gas in native nonstart dust rejects token-only cycles with nonzero fees; separate native cycle cashflow from gas for closure, retain gas in profit suggested awaiting tier1",
+  "not_merged": true,
+  "code_sha256": "613c780fe8d3c0328d7618b9c71b041587490fffd2a784620ed4be03dede9edf",
+  "diff_path": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-root-review-20261011T0855Z/B-0848-review.diff",
+  "no_real_measurements": true
+}

@@ -8,6 +8,7 @@ Probe40297交7cacd956仅排程工具，无sender；根1PASS但缺source/负echo�
 50随机时刻零值self-transfer，25official25BR，记录Ohio mono t_send；同录制取t_echo，等效Delta=(echo-send)+1.06ms。
 取消fanout/随机swap trigger依赖；仍需录制>=1h/预飞PASS/已审资金路径/日1USD累计3USD/资金UNKNOWN即停对账。
 B根亏损100→80+mint100误eligible1；按澄清排除池Mint/Burn/Collect/ModifyLiquidity与ZERO mint(tx.from/to，WETH例外须证明)。
-B指定medium同口径重做已派PID41415/guard41416至09:19:23Z，不算升级。
-当前luna并发2：A40298/guard40300+B；Probe原medium剩余预算返修已排队至09:25Z，须交真实发送入口/E2E。
+B7a87bba6局部验收：worker22PASS/root4PASS；原亏损+mint反例eligible1→0。
+当前并发A40298/guard40300+Probe返修42712/guard42713至09:25Z，须交真实发送入口/E2E。
 真实对手Delta/我方基准/可赢性NOT_MEASURED；LB夜间排程不变且不重复启动。
+B新闸将gas计入native非起始dust：正常token闭环gain10/gas21000*1gwei被归0，存在口径退化，交一级澄清gas与闭环分离；整包未合。

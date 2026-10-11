@@ -1,0 +1,27 @@
+{
+  "task": "R046-probe-medium-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-medium-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-MEDIUM-REPAIR.md",
+  "session_id": "01a12a1e-f55e-7870-b9cf-d6a51ef477f9",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T08:55:01.620199+00:00",
+  "deadline_utc": "2026-10-11T09:25:34.326235+00:00",
+  "rationale": "original medium one repair: missing sender and negative input fail-open",
+  "worker_pid": 42712,
+  "wrapper_pid": 42711,
+  "independent_guard_pid": 42713,
+  "actual_command": [
+    "/opt/homebrew/bin/codex",
+    "exec",
+    "resume",
+    "01a12a1e-f55e-7870-b9cf-d6a51ef477f9",
+    "--model",
+    "gpt-6-luna",
+    "-c",
+    "model_reasoning_effort=\"medium\"",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-"
+  ]
+}
