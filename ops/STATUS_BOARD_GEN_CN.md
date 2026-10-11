@@ -387,3 +387,5 @@
 | 2026-10-11T05:01:31Z | T167 | G024BD / agy quota | REPAIR final high / RECOVERED probe | BD62669 actual fullblock joins; agy QUOTA_OK rc0; next new task medium |
 
 | 2026-10-11T05:09:32Z | gen | T168 | BD有界收口723c279b；BE Gnosis agy medium 64637已派 | BD net/G015 UNKNOWN；BE原件重算30min，守护64638/64632 |
+
+| 2026-10-11T05:21:03Z | gen | T169 | BE首验拒绝，agy high 67865最终修订 | 真实wrong-chain反例仍50/17；原截止05:39:12Z，守护67866/67863 |

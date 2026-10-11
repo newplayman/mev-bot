@@ -1,0 +1,13 @@
+[BLOCKED] T169 G024BE首验拒绝，agy high最终修订已派
+- medium64637 rc0于05:19:05Z退出；source d38fc5f3，子工作树整洁，未导入主线。
+- pytest tests/test_gen_g024be_gnosis_replay.py：7 passed in 0.14s。
+- 父instrument：257实际输入=257manifest SHA；原SHA全核；3数据输出父复跑逐字节一致。
+- 当前50配对/17observable positive/3例，仅为未接受输出，不代表可达净利。
+- 父真实ledger反例：全部chain改arbitrum，仍接受50/17positive；跨链namespace门控漏检。
+- 代码另见raw hash dict覆盖冲突、50 cap只计成功pair、434/50缺失fallback与摘要失败费冒原证据。
+- 父证据gen/g024be/parent-review1/evidence.json；原out保留。修订输出必须repair-offline。
+- 按v2实现门控失败medium→high，各1次；补原链/冲突撤回/尝试预算/元数据UNKNOWN/原整数复核。
+- wrapper67862/worker67865/worker守护67866/wrapper守护67863；ps确认活。
+- 原截止2026-10-11T05:39:12.852860+00:00不延期；只原3任务files，不改M/母任务，不新RPC。
+- 下一父验为第二最终，有界接受/余UNKNOWN，不第三审；本轮派完结束。
+- 2026-10-11T05:21:03Z

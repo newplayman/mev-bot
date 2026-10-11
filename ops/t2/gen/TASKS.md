@@ -429,3 +429,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T05:01:31Z T167 BD758e60cf首验拒绝：paircounts硬写0/没解析fullblock，原Linea3hashjoin候选；最终high62669/守护62670 wrapper62666/守护62667原05:19:25Z截止actual1≤2，requestintent缺UNKNOWN不造原值。05:00Z agyprobe rc0 7.999615s QUOTA_OK/AGY_RECOVERED，next新任务回agy medium，现BDhigh按原派完成。
 
 - 2026-10-11T05:09:32Z T168 BD4f6a6a39第二最终有界接受723c279b：7tests/83actualSHA/3复跑/2原Linea身份通过，positive0限定本批/netG015UNKNOWN。新BE Gnosis冻结优先重算，agy flash-medium（05Z额度恢复）wrapper64631/worker64637/守护64638+64632，截止2026-10-11T05:39:12.852860+00:00，400inputs50pairs/pureoffline/不改M，实际1路。
+
+- 2026-10-11T05:21:03Z T169 BE d38fc5f3首验拒绝：7tests/257SHA/3复跑过，但父真实wrong-chain ledger仍50pair17positive；hash覆盖冲突/成功cap/元数据fallback待修。v2升agy flash-high worker67865/守护67866 wrapper67862/守护67863，原2026-10-11T05:39:12.852860+00:00截止，第二最终审；不改M/不新RPC。
