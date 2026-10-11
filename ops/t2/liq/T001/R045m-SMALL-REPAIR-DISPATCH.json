@@ -1,0 +1,14 @@
+{
+  "task": "R045m-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045m-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045m-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045m-luna-medium/ops/t2/liq/T001/R045m-SMALL-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T02:45:55.307509+00:00",
+  "deadline_utc": "2026-10-11T03:21:26.089915+00:00",
+  "rationale": "One original-budget repair: receipt/log blockHash identity, non-vacuous closure, provenance failclosed, real analysis E2E",
+  "worker_pid": 95540,
+  "wrapper_pid": 95539,
+  "independent_guard_pid": 95541
+}
