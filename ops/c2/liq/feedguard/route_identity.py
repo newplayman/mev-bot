@@ -8,7 +8,7 @@ for n, r in cfg["routes"].items():
     assert EXPECT[n] in r["endpoint"], f"route/host mismatch {n}"
 out = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "wallet_key_opened": False, "attempts_per_route": 1, "routes": {}}
 for n, r in cfg["routes"].items():
-    h = {"Content-Type": "application/json"}; a = r.get("auth", {})
+    h = {"Content-Type": "application/json", "User-Agent": "rh-probe/1.0"}; a = r.get("auth", {})
     if a.get("type") == "header_file": h[a["header"]] = open(a["path"]).read().strip()
     elif a.get("type") == "bearer_file": h["Authorization"] = "Bearer " + open(a["path"]).read().strip()
     req = urllib.request.Request(r["endpoint"], json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_chainId", "params": []}).encode(), h, method="POST")
