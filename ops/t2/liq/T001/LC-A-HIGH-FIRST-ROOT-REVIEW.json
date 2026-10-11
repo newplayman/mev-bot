@@ -1,0 +1,21 @@
+{
+  "status": "BLOCKED_CODE_WITH_USEFUL_PARTIAL_DATA",
+  "candidate": "e69fe6ba",
+  "worker_reported_blocks": 820000,
+  "worker_reported_full_window": 25576420,
+  "worker_reported_logs": 19964,
+  "root_code_blocker": "evaluate_artifacts requires VERIFIED_MANIFEST despiteonchainbindings",
+  "frozen_package": "MISSING",
+  "high_repair_dispatch": {
+    "task": "LC-A-high-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lc-a-1125",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-high-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-high-repair/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T12:14:37.217464+00:00",
+    "deadline_utc": "2026-10-11T12:45:07.789886+00:00",
+    "session_id": "01a12ab4-0e6d-79d2-8f60-b099894f8155",
+    "rationale": "highoriginalone smallrepair primaryonchain gate wronglyrequirespublicmanifest; frozenpkgmissing"
+  }
+}
