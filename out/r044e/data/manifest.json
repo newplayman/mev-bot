@@ -1,0 +1,88 @@
+{
+  "analysis": "offline only; no RPC/network calls",
+  "artifact_sources": {
+    "ops/t2/liq/REPORT-R044E.md": "3c5de8056716e9728ebd9737f7d3de6c453709dbfd516e1471a09f697ca03a16",
+    "tests/test_r044e_state_diagnostics.py": "b698d1f709770031d691adaee6758eb33b8cb150273cb18f1d192c7f323bf955",
+    "tools/r044e_state_diagnostics.py": "8184f30c84c443c4dd17cb81a8ff80bbe8ffebfbf33abf9bf6cd285d93057f22"
+  },
+  "frozen_input_sha256": {
+    "formal/bridge.range_ledger.jsonl": {
+      "expected": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+      "match": true,
+      "sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac"
+    },
+    "formal/decisions.jsonl": {
+      "expected": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+      "match": true,
+      "sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b"
+    },
+    "formal/rpc.responses.jsonl.gz": {
+      "expected": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+      "match": true,
+      "sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef"
+    },
+    "formal/tri_decisions.jsonl": {
+      "expected": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+      "match": true,
+      "sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72"
+    },
+    "pack/inputs/INPUTS_MANIFEST.json": {
+      "expected": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+      "match": true,
+      "sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638"
+    },
+    "pack/inputs/pair_persistence.json": {
+      "expected": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+      "match": true,
+      "sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6"
+    },
+    "pack/inputs/shrink_audit.json": {
+      "expected": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+      "match": true,
+      "sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266"
+    },
+    "pack/inputs/tax_cache.json": {
+      "expected": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+      "match": true,
+      "sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9"
+    },
+    "pack/inputs/watchlist.json": {
+      "expected": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+      "match": true,
+      "sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f"
+    },
+    "pack/inputs/watchlist.shrink1.json": {
+      "expected": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+      "match": true,
+      "sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60"
+    },
+    "pack/inputs/watchlist.shrink2.json": {
+      "expected": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+      "match": true,
+      "sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919"
+    }
+  },
+  "outputs": {
+    "commands.txt": "c74a44b1b718e6e39436b8d43a443feaddb09377e7ecc7556b081322273439cc",
+    "cycle_associations.csv": "4f6cd76ca5bd318207de0acc54d1096a3a04abd7afac53866184750b2219045b",
+    "d516_associations.csv": "8b44839a715e989b4f26b732bee2abb8147cb94c5907221e719e9e8a22187243",
+    "pool_associations.csv": "26268866fd2f8153e48287999805f9d7a9e5dbb26f1d6f5f8d8e9c992cd92e1f",
+    "raw_cases.json": "b4ffa0e1c268bd5954b9f9c1137d85e51f93e8d83b61c7fc30ca3859bd6d5866",
+    "real.stdout.txt": "861d1cb7fd237db000375e2662fd90faac54fd884ea04e22239c47b22ba356d8",
+    "repairability_bounds.json": "6f64cfaff0a7a6343c24f1ace5e8d8f7575835d92bab2f942f29699250d98597",
+    "source_sha.json": "9f4a14a609e0a3786852f5285c14d15c6d33a3d1c98b93455beca5d3b0c2b4fb",
+    "summary.json": "37ee17c7f866a0a8b5ea8bda56882581e8384acad372d1277abf3fe45a256957",
+    "tests.stdout.txt": "2c3293d347c22d4b2c82e4e4f67e14b5aa30692dfedd704e010f17a30812549b",
+    "tri_incomplete_rows.csv": "94b5b359012c61a905d2e030ab7114c5eb3163262a8e4e4317dd7342a30d29d4"
+  },
+  "runtime_note": "input binary-to-source provenance UNKNOWN",
+  "source_gate_index": "raw_cases.json",
+  "supplemental_evidence_sha256": {
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/metrics.json": "89a7bcbf2c72390ce68581ddcc7a7ec34e678ca7afe1f3a6f1ffa3f5bb6de6a4",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/run_config.json": "35ca2c0c9f4ad0ba9f7d42c250e51a63d82629c8d77fa4f502ffccce4c82fcbd",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium/ops/t2/liq/REPORT-R044D.md": "f3aaaf5e481f0484670e7398a72a8eb0d7911e6f5f2b40db8ce2c6a53c190b66",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium/ops/t2/liq/T001/R044D-ROOT-ACCEPTANCE.json": "65fd72c31d7479ec401d03e38128ddd7dfd26651163e40ccd709763c76c8b78a",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium/out/r044d/data/reason_buckets.json": "69a8c82e31595300160a9d7274c9cec5af4336c7988bb10227a3e7d03752db78",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium/out/r044d/data/summary.json": "c16551d4003f82483f660c0e710a017d892795a2849e8e1a3fdc2f21ea3da4fb"
+  }
+}

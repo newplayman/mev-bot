@@ -1,0 +1,108 @@
+{
+  "bootstrap_jobs": {
+    "failure_rate": 0.04032258064516129,
+    "jobs_failed": 460,
+    "jobs_ok": 10948,
+    "rpc_lines_streamed": 52509,
+    "rpc_outcome_counts": {
+      "error:-32001:Unable to complete request at this time.": 1,
+      "ok:eth_blockNumber": 5561,
+      "ok:eth_call": 36912,
+      "ok:eth_chainId": 1,
+      "ok:eth_gasPrice": 119,
+      "ok:eth_getLogs": 9915
+    },
+    "status": "OK",
+    "total": 11408,
+    "tx_level_mapping": "UNKNOWN",
+    "unique_failed_pools": "UNKNOWN"
+  },
+  "d516_unique_competition_txs": {
+    "D516_D_source_overlap_rows": 380,
+    "denominator": 516,
+    "engine_change_proven": 0,
+    "engine_potential_fraction_bound": [
+      0,
+      1
+    ],
+    "engine_proven_fraction": [
+      0,
+      0
+    ],
+    "expected_baseline": 516,
+    "joined_d516_rows": 516,
+    "same_route_proven": 0,
+    "same_window_pool_linked_txs": 380,
+    "source_fixable_proven": 0,
+    "source_potential_fraction_bound": [
+      0,
+      1
+    ],
+    "source_proven_fraction": [
+      0,
+      0
+    ],
+    "status": "UNKNOWN_CAUSAL_LINK",
+    "unknown": 516,
+    "unknown_fraction": [
+      1,
+      1
+    ]
+  },
+  "tri_incomplete_rows": {
+    "categories": {
+      "BOTH_PROVEN": 0,
+      "ENGINE_CHANGE_PROVEN": 0,
+      "SOURCE_FIXABLE_PROVEN": 0,
+      "UNKNOWN": 34298
+    },
+    "denominator": 34298,
+    "engine_change_proven_fraction": [
+      0,
+      0
+    ],
+    "potential_engine_fraction_bound": [
+      0,
+      1
+    ],
+    "potential_source_fraction_bound": [
+      0,
+      1
+    ],
+    "source_fixable_proven_fraction": [
+      0,
+      0
+    ],
+    "status": "OK",
+    "unknown_fraction": [
+      1,
+      1
+    ]
+  },
+  "tri_unique_block_cycle_pool_keys": {
+    "categories": {
+      "BOTH_PROVEN": 0,
+      "ENGINE_CHANGE_PROVEN": 0,
+      "SOURCE_FIXABLE_PROVEN": 0,
+      "UNKNOWN": 24328
+    },
+    "denominator": 24328,
+    "unknown_fraction": [
+      1,
+      1
+    ]
+  },
+  "tri_unique_touched_pools": {
+    "categories": {
+      "BOTH_PROVEN": 0,
+      "ENGINE_CHANGE_PROVEN": 0,
+      "SOURCE_FIXABLE_PROVEN": 0,
+      "UNKNOWN": 391
+    },
+    "denominator": 391,
+    "unknown_fraction": [
+      1,
+      1
+    ]
+  }
+}

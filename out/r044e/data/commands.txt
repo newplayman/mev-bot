@@ -1,0 +1,4 @@
+python3 -m py_compile tools/r044e_state_diagnostics.py
+python3 tools/r044e_state_diagnostics.py > out/r044e/data/real.stdout.txt 2>&1
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_r044e_state_diagnostics.py > out/r044e/data/tests.stdout.txt 2>&1
+python3 tools/r044e_state_diagnostics.py --finalize-manifest

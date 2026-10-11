@@ -1,0 +1,69 @@
+{
+  "task": "R044E",
+  "worker_commit": "c3e90c06",
+  "root_tests_expected": 6,
+  "root_real_replay_summary_exact": true,
+  "pinned_inputs_verified": 11,
+  "worker_output_sha_checks": {
+    "commands.txt": true,
+    "cycle_associations.csv": true,
+    "d516_associations.csv": true,
+    "pool_associations.csv": true,
+    "raw_cases.json": true,
+    "real.stdout.txt": true,
+    "repairability_bounds.json": true,
+    "source_sha.json": true,
+    "summary.json": true,
+    "tests.stdout.txt": true,
+    "tri_incomplete_rows.csv": true
+  },
+  "raw_cases": [
+    {
+      "line": 1,
+      "reason": "MISSING_LOCAL_MARKET_REFERENCE",
+      "family": "MISSING_LOCAL_MARKET_REFERENCE",
+      "sha256": "b5375a4d338a88ee6406e66c00e171bf3713f6d02f8a5330fbed593230101f1d",
+      "verified": true
+    },
+    {
+      "line": 1486,
+      "reason": "MISSING_POOL_STATE: 0x046065811b573c0f01ba2b2cf2b69c30b4581e9b72f1a1a9960a773bb8f165fd",
+      "family": "MISSING_POOL_STATE",
+      "sha256": "081cc7c75744839db5c9577be778fc7ac7df1406342f598b596f6590d816e579",
+      "verified": true
+    },
+    {
+      "line": 3562,
+      "reason": "LOCAL_STATE_NOT_INITIALIZED: SLOT0_CALL_FAILED: MULTICALL_SUBCALL_FAILED",
+      "family": "LOCAL_STATE_NOT_INITIALIZED",
+      "sha256": "bb937c611933a24b19c045b88d33fb7ef0532c36e141258d58c93f36f5d84312",
+      "verified": true
+    }
+  ],
+  "reason_counts": {
+    "LOCAL_STATE_NOT_INITIALIZED": 16362,
+    "MISSING_LOCAL_MARKET_REFERENCE": 1480,
+    "MISSING_POOL_STATE": 16456
+  },
+  "rows": 34298,
+  "metric_delta": 10,
+  "bootstrap_counts": {
+    "ok": 10948,
+    "failed": 460,
+    "total": 11408
+  },
+  "known_repairability": {
+    "BOTH_PROVEN": 0,
+    "ENGINE_CHANGE_PROVEN": 0,
+    "SOURCE_FIXABLE_PROVEN": 0,
+    "UNKNOWN": 34298
+  },
+  "scope": "PARTIAL_ACCEPT_OBSERVED_COUNTS; repair causal proportions UNKNOWN",
+  "root_small_fix": "stdout reads dynamic bootstrap failed count",
+  "root_tests_actual": {
+    "passed": 6,
+    "exit_code": 0,
+    "duration_seconds": 6.46,
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests/test_r044e_state_diagnostics.py"
+  }
+}

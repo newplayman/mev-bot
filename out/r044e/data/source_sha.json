@@ -1,0 +1,13 @@
+{
+  "binary_sha256": "d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3",
+  "expected_head": "b2e94381cd4d4bed8053c3c792340faf59320e21",
+  "files": {
+    "rh_engine/src/main.rs": "dcc0c090f645592c2b8e96c8d1e01fbec04f1b94788e8af96cb3b360035b5caa",
+    "rh_engine/src/tri_runner.rs": "f8610f6a84d7fe8e4dfa140c7526932f7f07ff9f70a44ad658ecac388ae4b3ca",
+    "rh_tri/src/quote.rs": "cd2b376706536601517a378f2b6a606bba30f0ba7612b50b6e8b8209682c5d93",
+    "rh_tri/src/size.rs": "8795167d0ccee5436e648e804d36c500c7968bcfede5bd8d78e8b60616226b8d"
+  },
+  "git_head": "b2e94381cd4d4bed8053c3c792340faf59320e21",
+  "head_match": true,
+  "runtime_binary_source_correspondence": "UNKNOWN"
+}
