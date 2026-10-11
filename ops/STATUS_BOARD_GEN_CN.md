@@ -303,3 +303,5 @@
 | 2026-10-11T01:20:06Z | T125 | G024AN | RUNNING | actual 3 workers 68545,69371,68898; pure offline; AK pending |
 
 | 2026-10-11T01:23:31Z | T126 | G024AN | DONE bounded evidence | a3773223; 50 samples/131 actor-token rows; economics UNKNOWN |
+
+| 2026-10-11T01:24:33Z | T127 | G024AO/G024AP | RUNNING | actual 3 workers 68545,70929,70928; AM high pending |
