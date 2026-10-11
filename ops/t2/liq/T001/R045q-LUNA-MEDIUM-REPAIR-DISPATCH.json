@@ -1,0 +1,14 @@
+{
+  "task": "R045q-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045q-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/ops/t2/liq/T001/R045q-LUNA-MEDIUM-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T04:16:54.779663+00:00",
+  "deadline_utc": "2026-10-11T04:46:04.907605+00:00",
+  "rationale": "same medium original budget: missing production successful path fixture; no upgrade",
+  "worker_pid": 17090,
+  "wrapper_pid": 17089,
+  "independent_guard_pid": 17091
+}

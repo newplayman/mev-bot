@@ -1,0 +1,42 @@
+{
+  "candidate": "91c482cd",
+  "root_pytest": "3 passed (0.06s)",
+  "root_full_run": "exit0",
+  "manifest_checked": 15,
+  "exact_outputs_checked": 4,
+  "raw3": [
+    {
+      "tx": "0xf861b0de1f46d5bf5828fefb556fc9b8d653b153c1b0131df55e05112ea83b26",
+      "source_line": 1896,
+      "payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    },
+    {
+      "tx": "0x27f1520814c22fa886b0b09d02dfc6db7c4582a5f4d9cdb00aa56cc26273e941",
+      "source_line": 1896,
+      "payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    },
+    {
+      "tx": "0xd375a85bbb3cc049c3959b906ba72ae458c86acdf239a61ca7669b6c7ed5339d",
+      "source_line": 1896,
+      "payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    }
+  ],
+  "blocker": "missing production success shape fixture; report says four but signatures are three",
+  "repair": {
+    "task": "R045q-luna-medium-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045q-luna-medium-small-repair",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/ops/t2/liq/T001/R045q-LUNA-MEDIUM-REPAIR-SPEC.md",
+    "start_utc": "2026-10-11T04:16:54.779663+00:00",
+    "deadline_utc": "2026-10-11T04:46:04.907605+00:00",
+    "rationale": "same medium original budget: missing production successful path fixture; no upgrade",
+    "worker_pid": 17090,
+    "wrapper_pid": 17089,
+    "independent_guard_pid": 17091
+  }
+}
