@@ -536,3 +536,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T12:58:33.043284+00:00 T212 GHresource-check远端exit0/nice10/4GiB RLIMIT_AS/峰RSS10.8MB实际核；预算exit75为T211旧通知，禁增采继续。主41492仍活，整机总负载/动态freshness/完整迁移待最终交付。
 
 - 2026-10-11T13:05:01.508473+00:00 T213 GH迁移7f0e6ee8部分接受doc+父附注：26SHA/2父原getLogs一致，旧collector/45424/5328均退出，Mac负载释放。shard3raw未搬/2642req+11.336GBresponse+0.470GBreserved超8GiB/freshnessUNKNOWN，新RPC禁用；runner仅启动前freshness、全机线程未实约束且dirty，不合代码。G-H净利/捕获率UNKNOWN；41492主迁移仍待正式退出。
+
+- 2026-10-11T13:07:31.335257+00:00 T214 gmigrate-gh c3f6fc7f最终有界收口：medium41492于13:05:48Z rc0/洁净，父remote/original/回存shard1replay SHA一致40109936bytes/exit0/峰RSS2.142GB；55485候选processed0，经济/capture/G015 UNKNOWN。仅增量doc+附注合入，源码不认可、预算/freshness禁RPC不解除，不第三审不重采。

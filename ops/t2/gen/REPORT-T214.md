@@ -1,0 +1,15 @@
+[BLOCKED] T214 G-H迁移最终有界收口：远端复跑一致，经济核算未完成
+- sourcec3f6fc7f最终工作树git status空；medium41492/wrapper41488父kill-0均退出。
+- exit.json：13:05:48.166Z rc0；旧worker/collector退出已T213核，不因预算阻塞再派模型。
+- 增量仅迁移doc+父附注合入，子REPORT/runner源码/tests仍不导入；两轮已收口，不第三审。
+- 父SSH读取remote replay exit0/resource，峰RSS2141990912bytes<4GiB，实际在amd完成。
+- remote/original/roundtrip三方流式SHA一致：3e8cd817b15140437352b5152b1a704e393472fbd53d81795006f5025551cb5a。
+- replay.json40109936bytes；文档40110208为含272bytes manifest总量，父附注已澄清。
+- 父远端摘要：PARTIAL，55485候选/processed0/pending55485；一致性不等于净利核算完成。
+- strict_realized USD、capture、G015覆盖比/爆发期权均UNKNOWN，不能定推进/低成本待命/放弃。
+- root/shard1/2 raw已搬，shard3 raw缺；2642req、11.336GBresponse+0.470GBorphan预留超8GiB。
+- online预算gate75/freshness UNKNOWN禁新密集RPC继续，runner动态lag暂停/全机线程约束缺口保留。
+- 迁移完成已证部分：Mac重进程退出、远端测试/复跑可执行、原件身份与回存一致；全G-H研究未完成。
+- 父证据gen/migration/ghr7_window/parent-t214/evidence.json及T213证据；不删数据/不重置预算。
+- GA迁移按独立原守护继续，GK/GE轻量脚本照旧；无新重作业派Mac。
+- 2026-10-11T13:07:31.335257+00:00；TASKS/状态/notify收口，结束本轮。

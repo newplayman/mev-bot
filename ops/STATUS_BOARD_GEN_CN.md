@@ -479,3 +479,5 @@
 | 2026-10-11T12:58:33.043284+00:00 | T212 GH资源检查 | 子进程nice10/4GiB AS限核过，预算仍BLOCKED增采；41492继续离线收尾 | REPORT-T212.md |
 
 | 2026-10-11T13:05:01.508473+00:00 | T213 GH迁移部分验收 | doc原件26SHA/2父例过；旧Mac重作业退出，shard3raw缺、预算超8GiB/freshnessUNKNOWN禁止新采，通用runner不认可；经济UNKNOWN | REPORT-T213.md |
+
+| 2026-10-11T13:07:31.335257+00:00 | T214 GH迁移最终部分收口 | c3f6fc7f rc0/整洁，remote复跑三方SHA一致；55485候选0经济核算，在线预算/freshness阻塞，代码不合入 | REPORT-T214.md |
