@@ -447,3 +447,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T06:26:25Z T176 更正T175 GA1仍跑：medium82676已06:21:53Z退出。GA1206ac35e首验拒绝：6tests30raw样本过但90硬stub/12HTTP403异常wrapper冒raw/ledgerid先硬rid。按v2 luna high85821/守护85822 wrapper85818/85819最终修订，原2026-10-11T07:12:35.940027+00:00截止，1500HTTP累计旧15，403允许一次改另免费endpoint/429停不切；GE85109已armed不变。
 
 - 2026-10-11T06:43:15Z T177 GA1第二最终部分导入3b50b118：11tests/30原样本/24SHA通过；父2成功旧读及脚本12请求累计53，06:40:37Z HTTP429停rc1；无第三模型/无在跑GA1，90δ/net UNKNOWN。GE继承armed，G024/G023 STOP。
+
+- 2026-10-11T06:49:02Z T178 06:52Z数据源裁决：GA1原luna high同档续派96168/守护96169 wrapper96165/守护96166，原07:12:35Z截止；G-A key2 Base/ETH≤800000共享预扣CU/≤5rps/429停，旧公共53账不重置。数据源不算执行失败；先3gate后30delta，不第三代码审；GE85109已核活。

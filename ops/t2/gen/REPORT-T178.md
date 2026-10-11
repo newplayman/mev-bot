@@ -1,0 +1,17 @@
+[DONE] T178 G-A key2数据源授权已落实，原档位续派
+- 已读INBOX末尾06:52Z：Base/ETH历史查询key2授权；免费403/429不算执行器失败。
+- GA1原luna high同档继续，非升级/第三返修审；尚未声称历史回放或净利通过。
+- worktree wt-gen-ga1-base-wave保留，带入主线已验User-Agent/source局部变量小修与最终附注。
+- wrapper96165/守护96166；worker96168/守护96169；实际ps核活。
+- 原截止2026-10-11T07:12:35.940027Z不延期；退出通知后15分钟内核实际交付。
+- G-A Base/ETH共享持久预扣CU账本，上限800000；call26/logs75/block16，未知必要方法保守1000CU。
+- 全局≤5rps（可保留1rps）；getLogs≤10块；任一429任务停止，不切端点/重试。
+- 仅source密钥env文件，值不读出/不入argv；runtime派生链端点，所有日志/manifest脱敏/v2/***。
+- spec要求泄露哨兵、错误ID、预算恢复/预扣/429测试；原body若含密钥停且标不可验，不存秘密。
+- 旧公共53请求原账保留、与新key2 CU分开；未产生CU用量结论，待交付实际账本。
+- 先3历史样本闸门，再30×δ1/2/3；复用GraphQL事件，仅必要单块logs核shares，不扫宽范围。
+- quoter/FX/我方gas未证仍UNKNOWN；清空仓位不算我方赢，查询时价不充历史净额。
+- spec/launch/守护根 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/ga1_base_wave/key2-continuation/。
+- GA2后续依赖GA1实际闸门和共享余CU，不并行重复耗额度；本次luna1≤2。
+- GE85109实际ps活，按原观察窗口继续；G024/G023保持STOP。
+- 2026-10-11T06:49:02Z；notify后结束本轮，不模型轮询。
