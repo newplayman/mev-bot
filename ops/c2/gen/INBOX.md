@@ -46,3 +46,9 @@
 - **新机在 feed 闸门（分支 tier1/feed-guard @6ea9f29a，含 Rust sidecar 重连审查）部署并验证前，任何进程不得连接官方 feed**（硬规则：memory feedback-never-burn-ips）。定时探针（tier1/probe-params @1f06ea2a 的 timed 模式）不需要 feed，可先做。
 - 一级总交接：`docs/onchain-research/HANDOFF_20261012_CN.md`。
 
+
+## C111 Base Morpho 第二梯队可达日净（一级 2026-10-11T~18:04Z）
+- 依据 C107r2 ACCEPT（94% 在预言机更新后 0–2 块；第 11–30 名主力 k=2；出价非门槛；闪电贷 36%）。10/08 只是一个崩盘波，不能代表日常。
+- 要回答：(a) 最近 ≥60 天 Base Morpho（Blue）清算的**每日毛额分布**（trimmed 均值、去前 3 日、盈利日占比），口径与 C107 一致；(b) 按 k 分层的金额份额，重点 k≥2（我方第二梯队可达）的**逐日**份额，不只看波峰；(c) 可达日净 = 在位者 trimmed 日净 × k≥2 份额 × 我方可得比例（按同梯队人数平分作基线）；(d) 同梯队成本清单：信号（链上 AnswerUpdated / flashblocks 订阅）、执行（闪电贷清算合约 + 发送端）、机器与 RPC 月费、工程量（人日）。
+- 数据源：优先 Morpho 公开 API / Dune / 现有 DATA；key2 只用于补缺，G-A 总量 ≤800k CU。**任何外部 API 都必须带连接闸门**（≤1 并发、429 或 4xx 即停、指数退避；规格写每小时最坏请求数）。外部 API 作业放 U26D。
+- 产出 `ops/c2/gen/REPORT-C111.md`，结论按 PLAN §6：推进 / 低成本待命 / 放弃，并回答"赢家怎么赢、同梯队要什么、花多少"。

@@ -65,7 +65,7 @@
 | 已收口 | — | Suilend（池小）放弃+触发器；L-H1 预置 LP（\$0.8–0.95/天）不推进；G-I 有界通过；G-J 公共端点被挡；HyperLend DATA_BLOCKED；G-024 / G-023 / R-045 / nevm 长尾停止（`cycle_closure.analyze` 代码上不可能返回 closed_loop=True）。 | — |
 
 ## 5. 等用户决定
-1. 删除旧实盘机实例（一级已告知迁移完成后）。
+1. ~~删除旧实盘机实例~~ 用户 10/12 确认已删除。
 2. 新实盘机是否加入 Tailscale（访问家庭节点用；需用户 `tailscale up` 认证）。
 3. NAVI 崩盘日是否推进（§4）。
 4. wsNET 定时清算：探针结果出来后的实盘提案（需用户授权真钱）。
