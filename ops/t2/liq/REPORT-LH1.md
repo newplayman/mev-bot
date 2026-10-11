@@ -1,0 +1,13 @@
+[BLOCKED] L-H1：离线校验器修复完成；修正版真实数据汇总受共享锁阻塞
+- 负结论可接受且可能是预期结果；本报告只把修正版判据验证通过的数据计入结论，缺项保留 UNKNOWN。
+- 输入：q1 36行/28个tx，块78,693,820–83,906,333；q3 28行。SHA q1 `e7fa6e124072d1d6b9677d46937e6a4e2bd68d6afe97344a7431695ebe0f20f1`；q3 `e5c3c70974cf843f1db82e29278f1b2247c5802b842a3980ee75b0a1bfdb4b52`。
+- 工具新增严格 receipt/status、canonical blockHash、tx index、full block tx 与 trace root identity 合取；callTracer 校验请求 method/params、raw response SHA、JSON-RPC id/result、结构与错误；回执失败/trace缺失或异常不计 verified。
+- 日志需精确 tx/block/index/logIndex/removed 身份、topic/data ABI 长度与编码；重复 logIndex、来源身份冲突、冲突 receipt/method 记录 fail closed。USDG 地址并集按 Decimal→整数 base unit 比较；不称 USDG 为 USD。
+- 停用 `v2_fee_raw_token_estimate`、`v4_fee_raw_token_estimate`、V2 B−1 单 Swap 重建冲击与 V4 事件/固定池状态冲击；替换为 UNKNOWN（同块其他交易未归因/协议费用绑定不足）。L1 gas fee 无字段仍 UNKNOWN。
+- 样本原始身份：`0x782646499fb194fc6b80ec8d90d11c08d479153aec297478b170765facd4f996` / B83906333；`0x6f187743c22aaa5cbfcbe8759dc9383fb8b671a44e47fe3f71d3e6f435c115ff` / B82994739；`0x47d74bb3ad623bba9dfbbf60d4044ff8a6d76ae1843141ac83ced70d46cc55cd` / B82990942。修正版逐笔 USDG 净流、gas 与费用：UNKNOWN（远端重汇总未运行）。
+- 原始 ledgers 保留：trace 84行 SHA `949f5f5b35661cefce269fc8ba78dae1e64721325eb42ed4f6f552ad79cfc5ea`；pool state 18行 SHA `ea6d469a06471cf721bdffc23859053139f4dbe8931969a9b85c91a9b159d3bf`。
+- 预置 LP −1/−2/−5% 的真实成交量、净回报及 10/100/1000 USD 换算均 UNKNOWN；因果 T−60 tick/liquidity/hook 与成交分配证据不足，n=0，DEGENERATE，排除总判。39笔目标集仍无可证实完整清单，28 tx 不外推为39笔。
+- 测试：`pytest -q -p no:cacheprovider tests/test_lh1_trace_sample.py` → 本机6 passed；覆盖有效绑定、revert、任意非空伪trace、RPC error、错tx参数、错日志身份。远端此前版本5 passed，最终新增日志反例未远端执行。
+- 远端 `amd-mi50` 预检：RAM available 15 GiB，/data 75%，P4 标记 absent。修正版汇总命令以 `flock -w 25` 尝试，返回1；共享 `family-node-shared.lock` 持续被占用，遵守互斥未绕过/未发RPC，未生成新汇总。
+- 未改 RPC/Nitro/系统服务/共享 INBOX；无残留本任务重计算进程。资源：离线汇总目标 nice10、单作业≤4GB、1线程；实际汇总未启动。
+- 代码 SHA：`tools/onchain_research/lh1_trace_sample.py` `d30d003f5271e44a1772bcb6336d5648c6960b359ba63121d077b9aee036401c`；测试 SHA `tests/test_lh1_trace_sample.py` `0d0426a164bd4729b1a7295c53c789eedb462a3ab3ec4c6fc749b5dc35d300f6`。远端修正版输出未产生，无 output SHA。
