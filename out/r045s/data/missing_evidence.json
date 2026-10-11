@@ -1,0 +1,18 @@
+[
+  "No primary ABI/source for unknown topic0",
+  "No verified deployment identity",
+  "No accounting trace, token decimals or prices",
+  "Cache gaps prevent full-chain frequency estimate",
+  {
+    "basis": "unknown groups=2377; unknown logs=32763",
+    "need": "primary verified ABI for emitted unknown topic0"
+  },
+  {
+    "basis": "distinct sampled emitters=1568",
+    "need": "primary deployed bytecode/address identity at sampled block"
+  },
+  {
+    "basis": "source-backed raw samples=3; direction/netflow remain UNKNOWN",
+    "need": "complete same-transaction token balance/Transfer traces and decimals/prices"
+  }
+]

@@ -1,0 +1,133 @@
+[
+  {
+    "asset_direction_netflow_contract_identity": "UNKNOWN; association counts only; no primary deployment/token-flow evidence",
+    "blockHash": "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+    "blockNumber": "0x4c319d0",
+    "data": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000156fbd3b11c230000000000000000000000000000000000000000000000000002adf7a7623846",
+    "emitter": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+    "group": [
+      "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
+    ],
+    "known_swap_logs_same_tx": 1,
+    "logIndex": "0x3",
+    "neighboring_log_identities": [
+      [
+        "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+        79894992,
+        "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+        3,
+        2
+      ],
+      [
+        "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+        79894992,
+        "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+        3,
+        3
+      ],
+      [
+        "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+        79894992,
+        "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+        3,
+        4
+      ]
+    ],
+    "receipt_payload_sha256": "ec465ed4f65326654a1017249dc275c4bdf489f6f90a52255e27e595511a6d93",
+    "removed": false,
+    "source_receipt_line": 10,
+    "source_receipt_line_sha256": "1c5cc75227d24bb12ae9fc2b9d72bafe0745f7995acd74e79301a5f773422870",
+    "source_receipt_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "topic0": "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+    "topics": [
+      "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+      "0x1c4311cf55eb1e1fa7fa1c7cda09b11b5b1348b19b6c14ae5cbad4aea9643a2e"
+    ],
+    "transactionHash": "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+    "transactionIndex": "0x3",
+    "transfer_logs_same_tx": 3
+  },
+  {
+    "asset_direction_netflow_contract_identity": "UNKNOWN; association counts only; no primary deployment/token-flow evidence",
+    "blockHash": "0x5958722c173456d72bbcb3bc66866141acbb61798c0da0826d37c4295512e960",
+    "blockNumber": "0x4c3c006",
+    "data": "0x",
+    "emitter": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+    "group": [
+      "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+      "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb"
+    ],
+    "known_swap_logs_same_tx": 0,
+    "logIndex": "0x6b",
+    "neighboring_log_identities": [
+      [
+        "0x536d42dddf99d8352a79b20345dfcfca28d4b8813578da08fd91647f6392fc10",
+        79937542,
+        "0x5958722c173456d72bbcb3bc66866141acbb61798c0da0826d37c4295512e960",
+        32,
+        107
+      ]
+    ],
+    "receipt_payload_sha256": "a91b333327e4fff36eb447f39203f3f64c843168e6b7ed22c285134ab6603178",
+    "removed": false,
+    "source_receipt_line": 82,
+    "source_receipt_line_sha256": "732565f5d7099db7185deb47a9fc3ff4c8193b309d450b25cf6257808f21d217",
+    "source_receipt_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "topic0": "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb",
+    "topics": [
+      "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb"
+    ],
+    "transactionHash": "0x536d42dddf99d8352a79b20345dfcfca28d4b8813578da08fd91647f6392fc10",
+    "transactionIndex": "0x20",
+    "transfer_logs_same_tx": 0
+  },
+  {
+    "asset_direction_netflow_contract_identity": "UNKNOWN; association counts only; no primary deployment/token-flow evidence",
+    "blockHash": "0x833967cc7b0faea781081750566611bbef962d4cdad82032b94a7a54ed8df19b",
+    "blockNumber": "0x4c320d8",
+    "data": "0x000000000000000000000000c60ba256b44334a0cd2c7242e98b88f031abb006000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000044095ea7b30000000000000000000000000000000000001ff3684f28c67538d4d072c2273400000000000000000000000000000000000000000000043c33c193756480000000000000000000000000000000000000000000000000000000000000",
+    "emitter": "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+    "group": [
+      "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f",
+      "0x93485dcd31a905e3ffd7b012abe3438fa8fa77f98ddc9f50e879d3fa7ccdc324"
+    ],
+    "known_swap_logs_same_tx": 1,
+    "logIndex": "0x19",
+    "neighboring_log_identities": [
+      [
+        "0x2dcf4aef1d85f62e5ca35252fd225a276c5bf57e47fce8e1e7b61096ddf1e5be",
+        79896792,
+        "0x833967cc7b0faea781081750566611bbef962d4cdad82032b94a7a54ed8df19b",
+        2,
+        24
+      ],
+      [
+        "0x2dcf4aef1d85f62e5ca35252fd225a276c5bf57e47fce8e1e7b61096ddf1e5be",
+        79896792,
+        "0x833967cc7b0faea781081750566611bbef962d4cdad82032b94a7a54ed8df19b",
+        2,
+        25
+      ],
+      [
+        "0x2dcf4aef1d85f62e5ca35252fd225a276c5bf57e47fce8e1e7b61096ddf1e5be",
+        79896792,
+        "0x833967cc7b0faea781081750566611bbef962d4cdad82032b94a7a54ed8df19b",
+        2,
+        26
+      ]
+    ],
+    "receipt_payload_sha256": "55c128b0ec4026ff52588bb368fb18c345d0f75fb9c9ce1a2a0338ebfd0de632",
+    "removed": false,
+    "source_receipt_line": 20,
+    "source_receipt_line_sha256": "2c6f0093359fdf7fac8cfe4952c7b1af4b974316760ff98caedbe574e171db07",
+    "source_receipt_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "topic0": "0x93485dcd31a905e3ffd7b012abe3438fa8fa77f98ddc9f50e879d3fa7ccdc324",
+    "topics": [
+      "0x93485dcd31a905e3ffd7b012abe3438fa8fa77f98ddc9f50e879d3fa7ccdc324"
+    ],
+    "transactionHash": "0x2dcf4aef1d85f62e5ca35252fd225a276c5bf57e47fce8e1e7b61096ddf1e5be",
+    "transactionIndex": "0x2",
+    "transfer_logs_same_tx": 7
+  }
+]

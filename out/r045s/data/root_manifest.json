@@ -1,0 +1,14 @@
+{
+  "tools/r045s_unknown_event_census.py": "1abfd50dc9be8c0dd50092de914a4647a6c84d64561d8b6c6f1b826cf2ff5eff",
+  "tests/test_r045s_unknown_event_census.py": "60d16f951ae325c2a56f9c65796bccd7ac7fcdddb01f603990b33cb266444f16",
+  "out/r045s/data/summary.json": "94d15c8a16a1cb20220ea3a6a40c8ee8cb4dfb6c0eba87cce77b79ab4e72798f",
+  "out/r045s/data/groups.json": "2f17c317a984fa29e645f4d83df288fd80c9e62c04005494ee9a392f44b1fa15",
+  "out/r045s/data/top20.json": "976b9cd74570640537dab69efd0dc6ef78a8b202eaa413fbc274523b1df39d7c",
+  "out/r045s/data/topics.json": "59ab38dacd3e0a96a876f09c1ffa6642d16cab17a677b7fcd79c7562e13c786e",
+  "out/r045s/data/known_catalogue.json": "b0bab2af2c65614ce499152b02c5e18f791c5f44f2141af4dbe924827bcb3112",
+  "out/r045s/data/raw3.json": "8ff7ce4ad4f8dd72f06ab7756cd814d2e2048f85c77966859b62914e3498b071",
+  "out/r045s/data/missing_evidence.json": "bf5e3023d8802a6cef743bd74b8fec808a4d7d7f21f8b17fabb5cdb47f2ffa53",
+  "out/r045s/data/groups.csv": "22f5fad31db03a647251b7a210c2fa80229157f83cd138195b2f74ca0effe2a0",
+  "ops/t2/liq/REPORT-R045s.md": "822f28844f91a55a7ab2c8306a19cc7d52adf8fa676633cff2575d0817632e44",
+  "ops/t2/liq/T001/R045s-ROOT-ACCEPTANCE.json": "66e44c282bc281d69e9d3f2d76a73df652e115a50cb5a1a93b01cf0883c950ec"
+}
