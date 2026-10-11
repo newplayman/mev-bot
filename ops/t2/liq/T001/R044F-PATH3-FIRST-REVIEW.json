@@ -1,0 +1,43 @@
+{
+  "real_http_path": {
+    "status": "PREPARED_NOT_RUN",
+    "verdict": "NOT_RUN",
+    "verdict_rule": "PASS iff success_elements==100 and error_elements==0 and elements_reserved==100; otherwise UNKNOWN_STOP",
+    "failure_reason": null,
+    "elements_reserved": 100,
+    "http_batches": 10,
+    "peak_concurrency": 7,
+    "success_elements": 100,
+    "error_elements": 0,
+    "wall_ns": 6036750,
+    "rtt_p50_ns": 2313812.5,
+    "rtt_p99_ns": 2730041,
+    "rtt_metric_classification": "DEGENERATE",
+    "rtt_sample_count": 10,
+    "rtt_included_in_verdict": false,
+    "elements_per_second": 16565.204787344184,
+    "throughput_classification": "CALCULATED",
+    "comparison_note": "Batch calls and sequential metadata use different methods and tiny samples; not a pure latency comparison.",
+    "head_state_ready": true,
+    "full_bootstrap_complete": false
+  },
+  "id_only_response_accepted": true,
+  "rpc_error_rows": 2,
+  "candidate": "f2c9eeef",
+  "root_tests": "4 passed(0.03s)",
+  "real_network_requests": 0,
+  "repair": {
+    "task": "R044F-path3-luna-medium-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-path3-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044F-path3-luna-medium-small-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-path3-medium/ops/t2/liq/T001/R044F-PATH3-REPAIR-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T04:44:51.053564+00:00",
+    "deadline_utc": "2026-10-11T05:19:45.257173+00:00",
+    "rationale": "same medium original budget repair: actual HTTP verdict,uniqueledger,stopflag,typedsource selectors",
+    "worker_pid": 50537,
+    "wrapper_pid": 50536,
+    "independent_guard_pid": 50538
+  }
+}

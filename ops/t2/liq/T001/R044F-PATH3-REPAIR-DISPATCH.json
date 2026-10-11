@@ -1,0 +1,14 @@
+{
+  "task": "R044F-path3-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-path3-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044F-path3-luna-medium-small-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-path3-medium/ops/t2/liq/T001/R044F-PATH3-REPAIR-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T04:44:51.053564+00:00",
+  "deadline_utc": "2026-10-11T05:19:45.257173+00:00",
+  "rationale": "same medium original budget repair: actual HTTP verdict,uniqueledger,stopflag,typedsource selectors",
+  "worker_pid": 50537,
+  "wrapper_pid": 50536,
+  "independent_guard_pid": 50538
+}
