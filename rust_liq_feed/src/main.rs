@@ -53,6 +53,7 @@ struct Args {
     feed_url_env: Option<String>,
     schedule: Option<String>,
     offline_mock: Option<bool>,
+    record_only: Option<bool>,
 }
 #[derive(Deserialize)]
 struct Registry {
@@ -93,6 +94,100 @@ struct FrameMetric {
     recv_to_match_ns: u64,
     schedule_offset_ns: Option<u64>,
     schedule_lateness_ns: Option<u64>,
+}
+
+#[derive(Serialize)]
+struct RecordEvent {
+    kind: &'static str,
+    seq: u64,
+    ordinal: usize,
+    tx_hash: String,
+    to: Option<String>,
+    selector: String,
+    calldata_length: usize,
+    tx_type_evidence: String,
+    raw_tx: String,
+    recv_wall_ns: u64,
+    recv_monotonic_ns: u64,
+    decode_monotonic_ns: u64,
+}
+
+fn wall_ns() -> u64 {
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts); }
+    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
+}
+
+fn tx_record_fields(raw: &[u8]) -> Result<(Option<String>, String, usize, String), String> {
+    let (typ, b, idx_to, idx_data) = match raw.first() {
+        Some(1) => ("1", &raw[1..], 4, 6),
+        Some(2) => ("2", &raw[1..], 5, 7),
+        _ => ("0", raw, 3, 5),
+    };
+    let fields = rlp_list(b)?;
+    let want = if typ == "0" { 9 } else if typ == "1" { 11 } else { 12 };
+    if fields.len() != want { return Err("signed tx field count".into()); }
+    let (to_list, ts, te) = fields[idx_to];
+    let (data_list, ds, de) = fields[idx_data];
+    if to_list || data_list || (te != ts && te - ts != 20) { return Err("invalid signed tx destination/calldata".into()); }
+    let to = if te == ts { None } else { Some(format!("0x{}", hex(&b[ts..te]))) };
+    let data = &b[ds..de];
+    let selector = if data.len() >= 4 { format!("0x{}", hex(&data[..4])) } else { "0x".into() };
+    let upstream = rlp::parse_raw_signed_tx(raw).map_err(|e| format!("upstream rlp parser: {e}"))?;
+    let mut expected_to = [0u8; 20];
+    if let Some(addr) = to.as_deref() { expected_to.copy_from_slice(&hex_decode(&addr[2..])?); }
+    if upstream.to != to.as_ref().map(|_| expected_to) || upstream.tx_type.to_string() != typ {
+        return Err("upstream RLP field disagreement".into());
+    }
+    let expected_selector = if data.len() >= 4 { Some([data[0], data[1], data[2], data[3]]) } else { None };
+    if upstream.selector != expected_selector { return Err("upstream RLP selector disagreement".into()); }
+    let evidence = if to.is_none() { "contract_creation_signed_tx".into() } else { format!("signed_tx_type_{typ}") };
+    Ok((to, selector, data.len(), evidence))
+}
+
+fn validate_record_message(raw: &[u8], depth: usize) -> Result<(), String> {
+    if raw.is_empty() || depth > MAX_BATCH_DEPTH { return Err("UNKNOWN: invalid/overdeep L2 message".into()); }
+    match raw[0] {
+        4 if raw.len() > 1 => Ok(()),
+        3 => {
+            let mut p = 1;
+            while p < raw.len() {
+                if p + 8 > raw.len() { return Err("UNKNOWN: truncated L2 batch".into()); }
+                let n = be_len(&raw[p..p + 8])?; p += 8;
+                let end = p.checked_add(n).ok_or("UNKNOWN: L2 batch overflow")?;
+                if end > raw.len() { return Err("UNKNOWN: truncated L2 batch item".into()); }
+                validate_record_message(&raw[p..end], depth + 1)?; p = end;
+            }
+            Ok(())
+        }
+        _ => Err("UNKNOWN: unsupported non-signed L2 message type".into()),
+    }
+}
+
+fn decode_record_frame(raw: &[u8], recv_wall_ns: u64, recv_monotonic_ns: u64, decode_monotonic_ns: u64) -> Result<Vec<RecordEvent>, String> {
+    let frame: Frame = serde_json::from_slice(raw).map_err(|e| format!("json: {e}"))?;
+    if frame.version != Some(1) { return Err("unsupported/missing frame version".into()); }
+    let mut events = Vec::new();
+    for m in frame.messages.unwrap_or_default() {
+        let seq = m.sequence_number;
+        let b64 = m.message.and_then(|m| m.message).and_then(|p| p.l2_msg);
+        if let Some(s) = b64 {
+            let decoded = STANDARD.decode(&s).map_err(|e| format!("base64: {e}"))?;
+            validate_record_message(&decoded, 0)?;
+            let mut raw_txs = Vec::new(); txs(&decoded, 0, &mut raw_txs)?;
+            let mut upstream_slices = Vec::new(); feed::extract_signed_tx_slices(&decoded, 0, &mut upstream_slices);
+            if upstream_slices.iter().map(|x| x.to_vec()).collect::<Vec<_>>() != raw_txs { return Err("upstream feed extractor disagreement".into()); }
+            for (ordinal, tx) in raw_txs.into_iter().enumerate() {
+                let mut k = Keccak256::new(); k.update(&tx);
+                let hash = format!("0x{}", hex(&k.finalize()));
+                let (to, selector, calldata_length, tx_type_evidence) = tx_record_fields(&tx)?;
+                events.push(RecordEvent { kind: "event", seq, ordinal, tx_hash: hash, to, selector,
+                    calldata_length, tx_type_evidence, raw_tx: format!("0x{}", hex(&tx)),
+                    recv_wall_ns, recv_monotonic_ns, decode_monotonic_ns });
+            }
+        }
+    }
+    Ok(events)
 }
 
 fn rlp_item(b: &[u8], p: usize) -> Result<(bool, usize, usize), String> {
@@ -409,7 +504,7 @@ fn read_schedule(path: &str) -> Result<Vec<u64>, Box<dyn std::error::Error>> {
 impl FrameInput {
     fn next(
         &mut self,
-    ) -> Result<Option<(Vec<u8>, u64, u64, Option<u64>, Option<u64>)>, Box<dyn std::error::Error>>
+    ) -> Result<Option<(Vec<u8>, u64, u64, u64, Option<u64>, Option<u64>)>, Box<dyn std::error::Error>>
     {
         match self {
             FrameInput::Replay(input) => {
@@ -446,7 +541,7 @@ impl FrameInput {
                 }
                 input.index += 1;
                 let recv = mono_ns();
-                Ok(Some((b, recv, mono_ns(), offset, lateness)))
+                Ok(Some((b, wall_ns(), recv, mono_ns(), offset, lateness)))
             }
             FrameInput::Feed(ws) => loop {
                 match ws.read_message()? {
@@ -456,6 +551,7 @@ impl FrameInput {
                         }
                         return Ok(Some((
                             s.into_bytes(),
+                            m.recv_wall_ns,
                             m.recv_monotonic_ns,
                             m.decode_monotonic_ns,
                             None,
@@ -468,6 +564,7 @@ impl FrameInput {
                         }
                         return Ok(Some((
                             b,
+                            m.recv_wall_ns,
                             m.recv_monotonic_ns,
                             m.decode_monotonic_ns,
                             None,
@@ -586,11 +683,33 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut frame_metrics = Vec::new();
     let mut last_seq = None;
     loop {
-        let Some((b, recv_ns, transport_decode_ns, schedule_offset_ns, schedule_lateness_ns)) =
+        let Some((b, recv_wall, recv_ns, transport_decode_ns, schedule_offset_ns, schedule_lateness_ns)) =
             source.next()?
         else {
             break;
         };
+        if a.record_only == Some(true) {
+            let decode_ns = mono_ns().max(transport_decode_ns);
+            let parsed: Frame = serde_json::from_slice(&b)?;
+            let msgs = parsed.messages.unwrap_or_default();
+            for m in &msgs {
+                if let Some(prev) = last_seq {
+                    if m.sequence_number != prev + 1 {
+                        return Err(format!("feed heartbeat sequence discontinuity {prev} -> {}", m.sequence_number).into());
+                    }
+                }
+                last_seq = Some(m.sequence_number);
+                if let Some(ref mut s) = socket {
+                    send_record(s, &serde_json::json!({"kind":"heartbeat","seq":m.sequence_number,
+                        "recv_wall_ns":recv_wall,"recv_monotonic_ns":recv_ns,"decode_monotonic_ns":decode_ns}))?;
+                }
+            }
+            for event in decode_record_frame(&b, recv_wall, recv_ns, decode_ns)? {
+                if let Some(ref mut s) = socket { send_record(s, &serde_json::to_value(event)?)?; }
+            }
+            frame_count += 1;
+            continue;
+        }
         let first_event = events.len();
         decode_frame(
             &b,

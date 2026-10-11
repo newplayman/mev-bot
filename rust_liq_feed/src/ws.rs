@@ -7,6 +7,12 @@ use std::sync::Arc;
 use std::time::Duration;
 const MAX_WS_MESSAGE_BYTES: usize = 16 * 1024 * 1024;
 
+fn wall_ns() -> u64 {
+    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    unsafe { libc::clock_gettime(libc::CLOCK_REALTIME, &mut ts); }
+    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum WsError {
     #[error("I/O error: {0}")]
@@ -86,6 +92,7 @@ pub struct FrameMetrics {
     pub compressed_wire_bytes: usize,
     pub uncompressed_bytes: usize,
     pub recv_monotonic_ns: u64,
+    pub recv_wall_ns: u64,
     pub decode_monotonic_ns: u64,
 }
 fn mono_ns() -> u64 {
@@ -423,6 +430,7 @@ impl WebSocket {
             }
             self.fill_to(total_frame_size)?;
             let recv_ns = mono_ns();
+            let recv_wall_ns = wall_ns();
 
             let payload_start = self.in_pos + hdr_size;
             let payload_end = payload_start + payload_len;
@@ -548,6 +556,7 @@ impl WebSocket {
                 },
                 uncompressed_bytes: complete_payload.len(),
                 recv_monotonic_ns: recv_ns,
+                recv_wall_ns,
                 decode_monotonic_ns: mono_ns(),
             };
 
