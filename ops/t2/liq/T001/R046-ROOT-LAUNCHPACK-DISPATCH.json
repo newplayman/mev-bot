@@ -1,0 +1,14 @@
+{
+  "task": "R046-probe-root-launchpack-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-root-launchpack-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-ROOT-LAUNCHPACK-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T09:59:25.274752+00:00",
+  "deadline_utc": "2026-10-11T10:19:25.274752+00:00",
+  "rationale": "new minimal operational orchestration funds-compatible medium exception; no actual sends worker",
+  "worker_pid": 59346,
+  "wrapper_pid": 59345,
+  "independent_guard_pid": 59347
+}

@@ -1,0 +1,92 @@
+{
+  "status": "ACCEPT_STREAMING_HEALTH_PACKAGE",
+  "candidate": "1f329d5452b618378c78db964d2f462166ef22b8",
+  "report_commit": "5250b592",
+  "integration": "b6cf3bcd",
+  "root_tests": "27passed2.09s",
+  "worker_tests": "100passed4.05s",
+  "readonly_health_exit": 0,
+  "health": {
+    "clock_run_id": "f3004952-818f-49bf-bf5c-b655fcaaafb7:1086049",
+    "clock_source_id": "CLOCK_MONOTONIC",
+    "elapsed_seconds": 3054.534208171,
+    "evidence": {
+      "binary_sha256": "1b7e64839fecb747a6e313e3bc082975b1d4ee769aba9c7136a36c795d08ba4f",
+      "boot_id": "f3004952-818f-49bf-bf5c-b655fcaaafb7",
+      "first_original_recv_monotonic_ns": 1351528595066400,
+      "global_feed_lock_held": true,
+      "latest_metadata_mtime_wall_ns": 1791712646259658868,
+      "latest_metadata_path": "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/run/feed-20261011T09-0000.jsonl.gz",
+      "latest_original_receive_age_mono_ns": 3181143551,
+      "latest_original_recv_monotonic_ns": 1354579948131020,
+      "lock_owner_candidate_pids": [
+        "1086049",
+        "1086051"
+      ],
+      "metadata_arrival_vs_persisted": "original receive time and persistence mtime use separate clocks",
+      "metadata_file_proofs": [
+        {
+          "device": 66305,
+          "file_size_after_scan": 13240038,
+          "file_size_at_scan_start": 13240038,
+          "inode": 824514,
+          "path": "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/run/feed-20261011T09-0000.jsonl.gz",
+          "prefix_bytes": 13240038,
+          "sealed": false,
+          "sha256_prefix": "c32998b4e0d00fc59c30197aeeeb186d45b355e879575b569daf5b995cdb6075",
+          "unscanned_bytes_after_prefix": 0
+        }
+      ],
+      "metadata_persist_age_wall_ns": 2935884094,
+      "registry_path": "/home/ubuntu/ohio_research/r041-trigger/run-20261010T131121Z/registry.json",
+      "registry_sha256": "407f9c8c47bbe571d19c809ec98f76c24931056777bf836b03ed48667f140a1f",
+      "run_dir": "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/run",
+      "runtime_argv": [
+        "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python",
+        "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/pack/scripts/liq_wsnet/r046_runtime.py",
+        "--binary",
+        "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/pack/r040-rust-feed",
+        "--registry",
+        "/home/ubuntu/ohio_research/r041-trigger/run-20261010T131121Z/registry.json",
+        "--out",
+        "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/run",
+        "--duration-seconds",
+        "86400"
+      ],
+      "runtime_pid": 1086049,
+      "runtime_sha256": "ee2c31e2f401b16d1790836c9b001440cd0648379911aef5700b4ad020a4925a",
+      "segment_config_sha256": {
+        "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/run/r046-segment-0001.json": "0bcfcdb19328d9dc3504ef6e7dd7c7055ab4dad9c0b7eb3837c2465eb92ae9cf"
+      },
+      "sidecar_cmdlines": {
+        "1086051": "/home/ubuntu/ohio_research/r046-record-20261011T090537Z/pack/r040-rust-feed --config /home/ubuntu/ohio_research/r046-record-20261011T090537Z/run/r046-segment-0001.json"
+      }
+    },
+    "health_observed_mono_ns": 1354583129274571,
+    "machine_id": "ip-172-31-33-161",
+    "reason": "derived from live PID/segment, observed lock owner, and persisted metadata",
+    "recording_active": true,
+    "recording_health": "HEALTHY",
+    "source_id": "35c139b2988ae2e6050d6cf8b7701f5de04815dc6567a981c66c057f73227d81",
+    "source_sha256": "8b84ae923c08d5176de64079eb66af7e8d0edb843c8c9d272460a24c551450b5"
+  },
+  "local_health_sha256": "fe12c71e2970588a6bf3e3d64833b5114cac1e55420921732358dcebe20011a6",
+  "accepted_runner_sha256": "a149011b378104b6b1ca7772ed00f5e5e95feef4342480d7c164fab5bb6322a7",
+  "accepted_runpack_sha256": "86af8bfaf8baf49faed3511bfc3441afc46845d8293e69ae7ffdae2ca8843aeb",
+  "probes_sent": 0,
+  "next": {
+    "task": "R046-probe-root-launchpack-medium",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-root-launchpack-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-ROOT-LAUNCHPACK-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T09:59:25.274752+00:00",
+    "deadline_utc": "2026-10-11T10:19:25.274752+00:00",
+    "rationale": "new minimal operational orchestration funds-compatible medium exception; no actual sends worker",
+    "worker_pid": 59346,
+    "wrapper_pid": 59345,
+    "independent_guard_pid": 59347
+  },
+  "observed_utc": "2026-10-11T10:00:24.726313+00:00"
+}
