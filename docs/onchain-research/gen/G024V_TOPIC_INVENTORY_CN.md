@@ -1,0 +1,17 @@
+# G024V 四链topic原值清单（二级接受离线目录）
+- source2bd470cc；7项测试通过，父逐原receipt核对全部2922日志与去重键。
+- 113tx/2922logs=2321标准shape支持+601未知；未合并未知为0或真实套利证据。
+- 标准日志：Transfer1508、Swap357、Sync252、Approval137、Withdrawal37、Deposit30。
+- 未知：598未知topic日志+3已知签名但shape不匹配日志；匿名0。
+- 71种topic0，只匹配签名与日志形状；不证明实际协议、官方部署、钩子、pool/token身份或净利。
+- Ronin877logs：675标准、199未知topic、3shape不符。
+- Kaia547logs：401标准、146未知topic。
+- XDC240logs：239标准、1未知topic。
+- Fraxtal1258logs：1006标准、252未知topic。
+- 父核4inputSHA和1本地ABI文件SHA；本地ABI仅候选签名来源，不冒官方协议证实。
+- 去掉三级文档对未知topic的Curve/预言机/DEX/会计猜测，真实来源未证UNKNOWN。
+- 未知topic精确签名/形状需额外证据；本次≤200文件有界扫描未匹配，不证明其他本地材料不存在。
+- 3shape不符包装事件只形状诊断；没有官方ABI不能修改成标准支持事件或经济闭环。
+- 输出规范外置gen/g024v：events/topic_inventory json+csv、provenance_manifest、stdout。
+- 父证据gen/g024v/parent-review1/evidence.json，原件保留，复跑使用独立目录。
+- G015证据待齐不自定档；不重审公共M，不额外RPC，池状态/真实闭环/收益均未知。

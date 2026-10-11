@@ -259,3 +259,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T00:07:32Z | G024S | 3d9dc466首验拒绝：14tests/164trackedledger163SHA过，但备选probe缺证/总请求预算覆盖UNKNOWN；升agy high48103/48105守护48106+PTY34555，原00:47Z截止纯离线 |
 
 | 2026-10-11T00:11:51Z | G024U | a55ddf73首验有界接受收口：14tests/63ledger60SHA/2父raw；Aurora3600s/14候选仅5对，Velas3352s/IoTeX3602s外锚与3600s内锚只时间证据，fee未完。经济净利定档证据待齐 |
+
+| 2026-10-11T00:11:51Z | G024V | 2bd470cc首验有界接受收口：7tests/4input+1ABI SHA/2922raw日志全核；2321标准+601未知，71topics；撤未知protocol猜测。经济净利定档证据待齐 |
