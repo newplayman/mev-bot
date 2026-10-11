@@ -35,3 +35,10 @@ nice -n 10 prlimit --as=4294967296:4294967296 -- /usr/bin/time -v python3 lh1_fo
   --raw-ledger repro-commands.txt \
   --raw-ledger test_lh1_followup_state.py \
   --out offline-output-20261011-bind-c2
+
+# 4. Run LH1 Replay R2 (L-H1 sell-leg specification correction replay)
+nice -n 10 python3 lh1_replay_r2.py \
+  --summary summary-repaired-high-v4-20261011.json \
+  --state state-20261011T1508Z/pool-state.jsonl \
+  --ticks ticks-20261011T1510Z/tick-state.jsonl \
+  --out replay-r2-output

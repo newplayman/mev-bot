@@ -142,27 +142,78 @@ def test_extract_trace_v4_swaps_recursive():
     assert swaps[0]["amount1"] == -200
 
 
-def test_identify_trace_sell_leg():
-    wsnet = "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea"
-    other = "0x76cf788606f3d968b93b8a243d0e185c974ee407"
+def test_sample1_balance_delta_and_swap_event_sign_convention():
+    """Lock BalanceDelta and Swap event caller-perspective sign convention using Sample 1 original values:
+    amount0 (USDG) = +329,987,641 (positive = caller received USDG)
+    amount1 (NET)  = -1,641,752,308 (negative = caller paid NET)
+    -> Caller sold 1.641752308 NET and received 329.987641 USDG (sell leg).
+    """
+    # Sample 1 BalanceDelta output hex from trace/call
+    a0 = 329987641
+    a1 = -1641752308
+    a0_u = a0 & ((1 << 128) - 1)
+    a1_u = a1 & ((1 << 128) - 1)
+    out_hex = f"0x{a0_u:032x}{a1_u:032x}"
+    p0, p1 = parse_balance_delta(out_hex)
+    assert p0 == a0 == 329987641
+    assert p1 == a1 == -1641752308
 
+    # Swapper perspective:
+    # Negative delta means caller pays into pool (sold).
+    # Positive delta means caller receives from pool (bought).
     swaps = [
         {
-            "currency0": wsnet,
-            "currency1": other,
-            "amount0": 500,
-            "amount1": -1000,
-            "pool_id": "0x11",
+            "currency0": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",  # USDG
+            "currency1": "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",  # NET
+            "amount0": p0,
+            "amount1": p1,
+            "pool_id": "0x0d662a58507a46cd6a22632228306dc0d9c26f5fce90c37ced3b8358db33deb3",
         }
     ]
-    leg = identify_trace_sell_leg(swaps, wsnet)
+    leg = identify_trace_sell_leg(swaps)
     assert leg is not None
-    assert leg["sold_asset"] == wsnet
-    assert leg["sold_amount"] == 500
-    assert leg["sold_side"] == "currency0"
+    assert leg["sold_asset"] == "0xca9c78dd337a67f6e0077f65f5e9218719d30edf"
+    assert leg["sold_amount"] == 1641752308
+    assert leg["sold_side"] == "currency1"
+    assert leg["bought_asset"] == "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    assert leg["bought_amount"] == 329987641
 
-    swaps[0]["amount0"] = -500
-    assert identify_trace_sell_leg(swaps, wsnet) is None
+
+def test_identify_sell_leg_criteria():
+    """Verify sell leg criteria:
+    1. Selling NET -> USDG is recognized as sell leg.
+    2. Buying wsNET (e.g. sample 2 amount0 = -6424534581782191 to pool -> caller received wsNET) is NOT a sell leg.
+    """
+    net = "0xca9c78dd337a67f6e0077f65f5e9218719d30edf"
+    usdg = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    wsnet = "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea"
+    shroom = "0xab093def657f15df31b33922a95e047add645b29"
+
+    # Selling NET for USDG (caller pays NET: amount1 = -100, receives USDG: amount0 = +50)
+    sell_swap = {
+        "currency0": usdg,
+        "currency1": net,
+        "amount0": 50,
+        "amount1": -100,
+        "pool_id": "0x0d",
+    }
+    leg = identify_trace_sell_leg([sell_swap])
+    assert leg is not None
+    assert leg["sold_asset"] == net
+    assert leg["sold_amount"] == 100
+
+    # Buying wsNET (Sample 2: caller receives wsNET amount0 = +6424534581782191, caller pays SHROOM amount1 = -650...)
+    # In Sample 2 Swap event, caller paid SHROOM (amount1 > 0 pool perspective? Caller perspective amount0 = +6.42e15 wsNET received, amount1 = -6.5e20 SHROOM paid)
+    # If caller bought wsNET (amount0 > 0 received wsNET, amount1 < 0 paid other token):
+    buy_wsnet_swap = {
+        "currency0": wsnet,
+        "currency1": shroom,
+        "amount0": 6424534581782191,  # caller received wsNET
+        "amount1": -650050173672884315901,  # caller paid SHROOM
+        "pool_id": "0x48",
+    }
+    # This must NOT be recognized as a sell leg
+    assert identify_trace_sell_leg([buy_wsnet_swap]) is None
 
 
 def test_make_pool_binding_from_trace_valid_and_keccak_rejection():

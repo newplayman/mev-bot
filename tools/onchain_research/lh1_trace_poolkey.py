@@ -156,27 +156,41 @@ def extract_trace_v4_swaps(
 
 def identify_trace_sell_leg(
     swaps: List[Dict[str, Any]],
-    wsnet_address: str,
+    target_sold_assets: Optional[List[str]] = None,
+    target_bought_assets: Optional[List[str]] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Determine the sell leg for wsNET from trace swap calls.
+    """Determine the sell leg for NET/wsNET from trace swap calls.
     
-    A sell leg sells wsNET into the pool.
-    In Uniswap V4:
-      Positive delta to pool means pool received token (caller paid/sold token to pool).
-      Or if wsNET is input token:
-      If wsnet == currency0 and amount0 > 0: wsNET sold into pool.
-      If wsnet == currency1 and amount1 > 0: wsNET sold into pool.
+    BalanceDelta is caller perspective:
+      Negative delta = caller paid token into the pool (sold).
+      Positive delta = caller received token from the pool (bought).
+    A sell leg sells NET or wsNET to receive USDG or ETH.
     """
-    wsnet = wsnet_address.lower()
+    if target_sold_assets is None:
+        target_sold_assets = [
+            "0xca9c78dd337a67f6e0077f65f5e9218719d30edf",  # NET
+            "0x63c12667638f2ae6fc6ae09b43d98ec84a8586ea",  # wsNET
+        ]
+    target_sold = [a.lower() for a in target_sold_assets]
+    target_bought = [a.lower() for a in target_bought_assets] if target_bought_assets else None
+
     for s in swaps:
         c0 = s["currency0"].lower()
         c1 = s["currency1"].lower()
         a0 = s.get("amount0")
         a1 = s.get("amount1")
-        if c0 == wsnet and a0 is not None and a0 > 0:
-            return {**s, "sold_asset": wsnet, "sold_side": "currency0", "sold_amount": a0}
-        if c1 == wsnet and a1 is not None and a1 > 0:
-            return {**s, "sold_asset": wsnet, "sold_side": "currency1", "sold_amount": a1}
+        if a0 is None or a1 is None:
+            continue
+        # If c0 is sold (caller pays c0 -> a0 < 0) and receives c1 (a1 > 0)
+        if c0 in target_sold and a0 < 0 and a1 > 0:
+            if target_bought is None or c1 in target_bought:
+                return {**s, "sold_asset": c0, "sold_side": "currency0", "sold_amount": abs(a0),
+                        "bought_asset": c1, "bought_amount": a1}
+        # If c1 is sold (caller pays c1 -> a1 < 0) and receives c0 (a0 > 0)
+        if c1 in target_sold and a1 < 0 and a0 > 0:
+            if target_bought is None or c0 in target_bought:
+                return {**s, "sold_asset": c1, "sold_side": "currency1", "sold_amount": abs(a1),
+                        "bought_asset": c0, "bought_amount": a0}
     return None
 
 
