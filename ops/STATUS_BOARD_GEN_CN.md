@@ -289,3 +289,7 @@
 | 2026-10-11T01:06:09Z | G024AJ | 最终luna high首验伪连接反例修订，原01:54Z纯离线，wrapper65117/worker65119/worker守护65121+整体PTY99725；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
 
 | 2026-10-11T01:06:09Z | G024AK | 新12emitter历史状态≤300requests1rps免费，起medium两quota实际续luna medium，02:05Z截止，wrapper65614/worker65712/worker守护65713+整体PTY32561；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
+
+| 2026-10-11T01:12:04Z | T120 | G024AI | DONE bounded evidence | c4f0d3fe; raw RPC binding verified; economics UNKNOWN |
+
+| 2026-10-11T01:12:04Z | T121 | G024AJ | DONE bounded evidence | 14325532; raw RPC binding verified; economics UNKNOWN |

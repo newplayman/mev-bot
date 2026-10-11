@@ -329,3 +329,7 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T01:06:09Z | G024AJ | 最终luna high首验伪连接反例修订，原01:54Z纯离线，wrapper65117/worker65119/worker守护65121+整体PTY99725；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
 
 | 2026-10-11T01:06:09Z | G024AK | 新12emitter历史状态≤300requests1rps免费，起medium两quota实际续luna medium，02:05Z截止，wrapper65614/worker65712/worker守护65713+整体PTY32561；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
+
+- 2026-10-11T01:12:04Z T120 G024AI luna high最终验收接受 c4f0d3fe；父反例拒绝/原重放一致；G015证据待齐。
+
+- 2026-10-11T01:12:04Z T121 G024AJ luna high最终验收接受 14325532；父反例拒绝/原重放一致；G015证据待齐。
