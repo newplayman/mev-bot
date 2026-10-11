@@ -486,3 +486,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T10:10:53Z T194 GHNfcbe1d1c首验拒绝：2tests/3case9引用7uniqueSHA/ID过，但0新增RPC/同块price attribution未尝试硬UNKNOWN；medium失败→finalhigh67584/守护67585 wrapper67581/67582原11:05:35Z截止不延，新≤300RPC5trace继承3000/2GiB不加。GA4/GAS仍活，10:10Z取消模型名额而共享限速不变。
 
 - T194末次ps更正：仅GA4 63547仍活，GAS63741已不出现待exit核验；先前两路活表述不成立。
+
+- 2026-10-11T10:13:01Z T195 GAS89fb2abf首轮有界部分接受：3tests/26原SHA/两SY预览/两父shares整数通过，676CU/24新size；观测success105211178/152051959，失败157316767/189814949，连续容量upper字段排除，cash/netUNKNOWN。原期退出收口、不重复采集；GHNhigh67584/GA4medium63547按原截止继续。

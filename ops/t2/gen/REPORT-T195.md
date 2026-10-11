@@ -1,0 +1,16 @@
+[DONE] T195 G-AS首轮有界部分接受；现金链仍待证据
+- source89fb2abf，worktree整洁；medium63741于10:10:29Z rc0退出。
+- pytest3 passed；--offline-audit RAW_REBUILT：2blocks/24newsize/26RPC/676CU。
+- 父26原请求响应SHA、实际ID、完整params、共享PRE绑定过；两SY输出及partialShares独立复算过。
+- USDC块25829908观测成功105211178 rawPT，最小观测失败157316767；reUSD预览90355096380555033834raw。
+- USDT块25829917观测成功152051959，最小观测失败189814949；reUSD预览130581835488394398968raw。
+- partialShares95991082275840/138478360538222，对应loan repay97583226/140586551raw，为整数见证非实际赢得。
+- 未证单调性：仅观测端点，不作为连续成功区间或全域可退出上限；upper_bound_exclusive_for_success字段排除。
+- partialShares实际seizure可能和已view数量不同；未模拟完整清算，不冒称可达现金量/盈利。
+- 新26RPC/676CU；系列11742CU77RPC；父当时共享114687CU（含GA4并行请求），不是固定期末总额。
+- reUSD→loan腿/FX/完整费用/捕获/infra/净USD/G015 UNKNOWN，不根据两块样本放弃整策略。
+- 仅导入新code/test/doc并加二级边界附注，旧大额失败和新raw保留；通用collector失败落盘路径未完整验收。
+- 父gen/gas_pt_capacity/parent-review1/evidence.json；本次无新RPC/不重复采样，收口此有界功能。
+- G-HN首验拒绝后的finalhigh67584/守护67585原11:05Z继续；G-A4 medium63547按原截止继续。
+- T194此前误报GAS还活已撤回/更正，本T195完成退出验收；GE纯脚本继承。
+- 2026-10-11T10:13:01Z；报告状态notify后结束本轮。
