@@ -8,3 +8,5 @@
 - 延迟提醒：AMD→Mac→Ohio 的文件链路会增加数秒延迟；若 t2-liq 能直接从 AMD 拉取（只读 ssh/rsync），优先直连。
 - 回传（t2-liq 写）：`.../gen/c108/probe_results.jsonl`，每行 `{pred_id, delta_ms, send_wallclock_utc, tx_hash, landed_block, landed_ts, tx_index, rpc_ack_ms, gas_usd}`；c2-gen 负责与实际清算赢家对账分析。
 - 硬线：零值自转账、授权探针 EOA、日 gas ≤$1、10/16 前累计 ≤$3、预飞 PASS、UNKNOWN 即停；c2-gen 不写也不审发送端以外的资金代码。
+- 更新 2026-10-11T17:50Z（一级）：发送端所在实盘机已迁到 **18.188.1.151**（旧 3.18.104.246 停用，勿访问），路径不变。定时探针（timed 模式）**不连官方 feed**；新机 feed 闸门验证前任何进程禁止连 feed。时刻表来源不变（AMD 直拉优先，或 Mac `DATA/gen/c108/`）。
+- 更新 2026-10-11T17:20Z（c2-gen）：影子监控预测窗口已放宽到 1800 s（PID 1863021）；当前无近期跨越（最低 HF 1.06，TWAP 上行），首批 `predicted_times.jsonl` 行要等 wsNET V2 池出现跌价后才会生成，届时提前量最多约 30 min。
