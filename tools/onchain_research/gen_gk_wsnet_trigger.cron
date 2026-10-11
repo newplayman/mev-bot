@@ -1,0 +1,2 @@
+# Daily 00:17 UTC / 08:17 CST (+0800 verified); user local cron.
+17 8 * * * '/Library/Frameworks/Python.framework/Versions/3.13/bin/python3' '/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/gk_wsnet_trigger/installed-final/daily-launcher.py' >> '/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/gk_wsnet_trigger/cron.log' 2>&1 # t2-gen GK wsNET expires 2026-11-10

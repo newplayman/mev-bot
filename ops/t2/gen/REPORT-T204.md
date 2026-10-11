@@ -1,0 +1,17 @@
+[DONE] T204 GK第二最终有界验收合入，并已挂每日cron
+- sourceaed13dca，high11:58:40Z rc0退出/子树整洁；原17SHA/11tests/3HTTP原件离线核验过。
+- fake-borrow6000000重签已拒；原件market/chain/分页/窗口/派生重建通过，不以result自证。
+- 最终父抽查3冲突identity仍true，作局部小修全部排除；7d外身份不计、缺price timestamp不估价。
+- 本线14tests通过（含真实capture/借款重签/3冲突/预算/超时/到期）；同轮小修，不第三审/不重派。
+- 原3HTTP=409markets/53事件，目标44/7d14/24h；新3HTTP父dry-run=55RH事件/46目标/24h16，trigger true。
+- 触发仅真实事件数>=3；借款未过5M、gross/净利/infra覆盖比UNKNOWN，LOW_COST_STANDBY仅观察。
+- 已合自己的tool/tests/doc/shell/cron；无关GA0修改与依赖测试排除，GK独立共享GraphQL锁保留。
+- 外置冻结执行代码SHA 79bbb25f3f38ea38464b59cb604c45ac53e2f2283574a54455b272a793a94923，cron不依赖可变子分支。
+- 本机/usr/bin/crontab stdin安装并-l逐行核实，旧2行完整保留；CST+0800实测，08:17=00:17Z每天。
+- daily-launcher固定脚本每次worker/PID guardian，330s外层截止；工具<=150HTTP/300s/8MiB单体32MiB累计。
+- 安装后实际部署入口dry-run：worker26649/guardian26650，3HTTP COMPLETE rc0、24h16，原件/退出记录留盘。
+- expiry2026-11-10T23:59:59Z，届时launcher和tool均停止HTTP；不改节点cron/服务。
+- cron日志/每日raw/stdout全外置；Mac睡眠可能漏跑，无精确实时触发承诺。
+- 父证据gen/gk_wsnet_trigger/parent-review2/evidence.json及crontab前后快照；旧反例保留。
+- GA4/GH四片/GI/GJ仍按各自既定守护推进；本轮不轮询模型。
+- 2026-10-11T12:05:35.812813+00:00；TASKS/状态更新并notify收口。

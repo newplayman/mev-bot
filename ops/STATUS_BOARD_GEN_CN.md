@@ -459,3 +459,5 @@
 | 2026-10-11T11:53:48.930566+00:00 | gen | T202 | GA5新增毛额定位有界接受，doc导入 | 新8event约222665USD，RSS单笔主导，无预声明多笔新波；30d2缺价完整gross UNKNOWN；0新CU，GA4/GH继续 |
 
 | 2026-10-11T11:54:30.717958+00:00 | gen | T203 | GK原24h14事件触发已核并notify；runner首验拒绝升high20352双守护 | 原借款880767USD未越5M，gross UNKNOWN；fakeborrow/错链/预算反例未拒；cron待最终验收，12:09Z截止 |
+
+| 2026-10-11T12:05:35.812813+00:00 | gen | T204 | GK最终有界验收合入/每日本机cron已挂 | 14tests/17SHA/真实部署3HTTP rc0；24h16事件触发，net UNKNOWN；08:17CST每日PID守护，11/10到期停HTTP |
