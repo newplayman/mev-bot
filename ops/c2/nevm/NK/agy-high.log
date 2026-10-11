@@ -1,0 +1,49 @@
+我在后台持续执行数据抓取与分析管线，等待近 90 天清算事件分页抓取完成。
+### 任务 N-K：NAVI 崩盘日 (2026-10-08 UTC) 同梯队可行性研究执行完成
+
+全流程严格遵循只读研究规范与技术约束：基于已有数据、Sui 公共 GraphQL 端点（速率 ≤1 rps）、DefiLlama 历史时点定价；所有新增网络请求与响应已按相对路径完整归档于 `nk/raw/` 并通过 SHA-256 校验；核心逻辑由 Python 标准库脚本 [nk.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/nk.py) 驱动，所有结论数字均由计算变量动态组装生成。
+
+---
+
+### 核心结论速览
+
+```
+========================================================================================
+指标项                         实测数值 / 结论                                 证据文件
+========================================================================================
+10/08 实际清算笔数             111 笔 (无未定价代币，全额定价)                 [oct08_liquidations_gas.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_liquidations_gas.csv)
+已实现总收益 (USD)             $49,180.49 USD                                  [daily_utc.csv](file:///Volumes/My%20Passport/Local-Migrations/onchain-research-data/nevm/ng3/20261011T1205Z/daily_utc.csv)
+全天 Gas 成本总额              5,962.1092 SUI ($6,337.36 USD)                  [RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/RESULT.json)
+总 Gas / 总收益占比            12.89%                                          [RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/RESULT.json)
+Gas > 50% 收益笔数             21 笔 (含 13 笔非正收益/抢跑微亏，正收益占 8 笔) [oct08_liquidations_gas.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_liquidations_gas.csv)
+同 PTB 组装 Pyth 更新占比      62.16% (69/111 笔在同 tx 提交 Pyth 喂价)        [oct08_trigger_intervals.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_trigger_intervals.csv)
+触发间隔 (publishTime 到清算)  p10=0.260s / p50=0.519s / p90=2.665s            [oct08_trigger_intervals.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_trigger_intervals.csv)
+Checkpoint 触发间隔差          p10=0 / p50=0 / p90=2 (中位 0 区块延迟)         [oct08_trigger_intervals.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_trigger_intervals.csv)
+同 Checkpoint 失败竞争出价     37 笔 NAVI 清算失败调用，出价中位 1.0×RGP        [checkpoint_failed_competitors.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/checkpoint_failed_competitors.csv)
+第一梯队 (Top 1–5) 份额        88.66% ($43,605.04 USD，45 笔，Gas中位 8665.8×) [entity_tiers.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/entity_tiers.csv)
+第二梯队 (Top 6–20) 份额       11.34% ($5,575.92 USD，54 笔，Gas中位 2.0×)     [entity_tiers.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/entity_tiers.csv)
+第二梯队稳定性判定             稳定 (覆盖 06、13、15、16、17 等 5 个活跃小时)  [hourly_tier_distribution.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/hourly_tier_distribution.csv)
+90 天日清算中位数 / 崩盘阈值   36 笔/天 / 360 笔/天 (10倍中位数且≥50)          [daily_liquidation_census_90d.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/daily_liquidation_census_90d.csv)
+90 天内崩盘日名单 (≥360笔)     2026-08-11 (589)、2026-08-18 (613)、2026-10-05 (709) [daily_liquidation_census_90d.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/daily_liquidation_census_90d.csv)
+DeepBook 闪电贷可行性          存在且费率 0% (原生 Hot Potato 销毁)             [Sui DeepBook V3 文档](https://docs.sui.io/guides/developer/deepbook)
+第二梯队崩盘日净额 (实测 11.34%) $5,204.12 USD (1/2档: $2,602.06, 1/4档: $1,301.03) [RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/RESULT.json)
+90 天折算年化日均收益          实测档 $173.47/天 (1/2档: $86.74, 1/4档: $43.37) [RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/RESULT.json)
+========================================================================================
+```
+
+---
+
+### 交付物清单（均已提交至 Git）
+
+1. **核心计算结果**：[nk/RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/RESULT.json)
+2. **研究报告**（31 行精简中文，附证据引用）：[nk/REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/REPORT_CN.md)
+3. **数据明细表格**：
+   - 逐笔 Gas 与收益表：[oct08_liquidations_gas.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_liquidations_gas.csv)
+   - 触发间隔分布表：[oct08_trigger_intervals.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/oct08_trigger_intervals.csv)
+   - 失败竞争出价表：[checkpoint_failed_competitors.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/checkpoint_failed_competitors.csv)
+   - 清算实体分层表：[entity_tiers.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/entity_tiers.csv)
+   - 小时级梯队分布表：[hourly_tier_distribution.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/hourly_tier_distribution.csv)
+   - 90 天清算普查表：[daily_liquidation_census_90d.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/tables/daily_liquidation_census_90d.csv)
+4. **原始响应与校验**：[nk/raw/SHA256SUMS.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/raw/SHA256SUMS.txt) 与 [request_manifest.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/raw/request_manifest.jsonl)
+5. **复跑脚本**：[nk/nk.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk/nk.py)
+6. **Git 提交**：Commit `b755460` (`feat(research): complete task N-K NAVI peer-tier feasibility analysis`)
