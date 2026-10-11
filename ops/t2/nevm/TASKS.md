@@ -333,3 +333,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T06:47:24.283029+00:00 | T085 N-D high最终有限接受→7day shell实跑 | high rc0/20tests+361raw+root35s smoke；不第三轮 | source58963466 + T2小修SHA5b07e21c1786 | COLLECTOR_RUNNING 94496/watcher94497 截止2026-10-18T06:46:29.952712+00:00 | 部分测量/经济UNKNOWN；NC high继续，模型不监督 |
 
 | 2026-10-11T06:51:14.716001+00:00 | T086 NC high最终部分接受→3链shell实跑 | high rc0/21tests含3真实raw；两轮到限 | sourceeeae4ebe+T2小修16966fcf990e | COLLECTOR_RUNNING 97719/runner-watcher97716 截止2026-10-12T06:50:21.650437+00:00 | 79窗/≤300000请求/8GiB，公共历史价；经济PENDING，ND7天继续，无模型监督 |
+
+| 2026-10-11T07:29:15.292218+00:00 | T087 家庭RH历史节点通知登记 | 无新执行器 | INBOX07:30Z末节本线分配已核 | ACK_NO_NEVM_NODE_TASK | 家庭节点仅RH；NC/ND照既有公共端点计划，由脚本通知；无节点负载 |
