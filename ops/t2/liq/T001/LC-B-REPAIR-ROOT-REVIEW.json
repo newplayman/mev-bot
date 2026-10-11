@@ -1,0 +1,21 @@
+{
+  "status": "BLOCKED_SECOND_DELIVERY",
+  "candidate": "8086aeb2",
+  "root_two_tests": "2passed0.25s",
+  "blockers": [
+    "defaultfamilyleasewrong actualcode path notR046shared",
+    "frozenpackmissing dependencies sourcewtmutable"
+  ],
+  "high_dispatch": {
+    "task": "LC-B-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lc-b-1125",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-B-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-B-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T12:02:57.258274+00:00",
+    "deadline_utc": "2026-10-11T12:42:57.258274+00:00",
+    "session_id": "01a12ab4-11d6-7381-93bf-025b0a048b38",
+    "rationale": "mediumoriginal+repair frozenpkgmissing actualsharedleasewrong; highonce"
+  }
+}
