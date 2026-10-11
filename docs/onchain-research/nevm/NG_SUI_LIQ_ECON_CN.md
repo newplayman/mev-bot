@@ -17,3 +17,5 @@ Suilend实际10tests、NAVI实际3tests通过；NG1新60响应及NG2参数4响�
 /tmp/ng1-high-summary 已mv至NG1外置high_t098证据目录，5178bytes、SHA登记t2_moved_tmp_manifest_t102.json；未删除。
 原数据/参数证据与独立核验见 ops/t2/nevm/T2_AUDIT_T102.json；两档收口不再追加经济执行器。
 Gas/价格更新checkpoint证据由既定独立任务收尾；最终影子闸门仍未通过。
+
+T107：NAVI余额已知subtotal72282.02USD非利润，10/08为49180.49；完整净额仍UNKNOWN。10/08gas中位138.88×，其他1.01×；见NG3_NAVI_REALIZED_CN与NG_GAS_PRICE_CN。

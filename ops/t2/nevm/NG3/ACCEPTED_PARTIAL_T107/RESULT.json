@@ -1,0 +1,154 @@
+{
+  "scope": {
+    "events": 2242,
+    "unique_transactions": 2236,
+    "fetched_transactions": 2236,
+    "window_start_utc": "2026-09-11T09:42:25Z",
+    "window_end_exclusive_utc": "2026-10-11T09:42:25Z"
+  },
+  "coverage": {
+    "effects": 2236,
+    "missing_effects": 0,
+    "transactions_outside_frozen_window": 0,
+    "ledger_sha256": "ea7a02003a8591f34ff6bfe0670f47f8d26306d846ad97defdabdb5db9bbda8b",
+    "source_transaction_csv_sha256": "d653ed9e4241aa954ddabc581174230b8afe9b9a52ce7ed7737692ba6a1cea0c",
+    "source_event_csv_sha256": "c9ee06b5881b54e3c5c6fbda20cdfa2685bd1730365d337a5dea46dd8841508a",
+    "coin_metadata_source_hashes": [
+      {
+        "request_file": "000001.request.bin",
+        "request_sha256": "f7269c810e2389e5bad1b8db4c3f3a246dc2353eb7388275e29187d3688f6ed2",
+        "response_file": "000001.response.bin",
+        "response_sha256": "71a655547d4d78b65a1569541bbc9c07513816c3a411ff2186c0fae1cb43e485"
+      },
+      {
+        "request_file": "000002.request.bin",
+        "request_sha256": "03c9d3666815ca0f5687c0f1a6ce50fac2fe3bfa097dd3e8292883ccace19556",
+        "response_file": "000002.response.bin",
+        "response_sha256": "1168a31a354c830f38511aa3e7333284aa7db7c9d1646e93463a49bc76cde034"
+      },
+      {
+        "request_file": "000003.request.bin",
+        "request_sha256": "e7b7fa14ab55464cd5a81fadcbb3b1245be9805d4a2df99fb1cfb109af89e296",
+        "response_file": "000003.response.bin",
+        "response_sha256": "b3349dd73986ee65cc0c0c55f763977bbeba6a65f62979d875adeb09af5c4a97"
+      }
+    ],
+    "priced_coin_types": 31,
+    "ptb_route_covered_transactions": 2236,
+    "ptb_move_calls": 46022,
+    "ptb_transfer_objects_commands": 192,
+    "ptb_split_coin_commands": 570,
+    "ptb_shared_object_inputs": 43090,
+    "coin_decimals_source": "cached Sui coinMetadata from NG2 current_params_t097 raw requests 1-3",
+    "coin_metadata_decimals_covered": 32,
+    "event_decimal_fallback_coin_types": 3,
+    "event_decimal_fallback_coin_list": [
+      "0x0041f9f9344cac094454cd574e333c4fdb132d7bcc9379bcd4aab485b2a63942::wbtc::WBTC",
+      "0x41d587e5336f1c86cad50d38a7136db99333bb9bda91cea4ba69115defeb1402::sui_usde::SUI_USDE",
+      "0x44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI"
+    ],
+    "event_vs_metadata_decimal_mismatch_rows": 1167,
+    "event_vs_metadata_decimal_mismatch_types": [
+      {
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "event_decimals": 8,
+        "metadata_decimals": 9,
+        "event_rows": 1167
+      }
+    ],
+    "price_source": "cached NG2 event-row DefiLlama historical marks; no new price queries",
+    "median_price_delta_seconds": 22507.671999931335,
+    "max_price_delta_seconds": 45163.91100001335,
+    "unpriced_coin_types": 3,
+    "selected_mark_nearest_fallback_uses": 2201,
+    "selected_mark_delta_seconds_median": 21257.009000062943,
+    "selected_mark_delta_seconds_max": 77912.007999897,
+    "nearest_mark_age_cap_seconds": 86400
+  },
+  "cashflow_marks": {
+    "all_window_known_marked_cashflow_usd": "72282.02469321443791153961973",
+    "daily_rows_anchored": 30,
+    "daily_rows_utc_calendar": 31,
+    "utc_calendar_partial_edge_dates": [
+      "2026-09-11",
+      "2026-10-11"
+    ],
+    "peak_anchored_day_utc": "2026-10-08",
+    "peak_anchor_label_is_oct08": true,
+    "no_peak_day_mean_29_observed_days_usd": "798.4982127115394699797016845",
+    "no_peak_day_median_29_observed_days_usd": "2.7534163127448672557917130",
+    "oct08_utc_known_marked_cashflow_usd": "49180.49116483592550754383269",
+    "excluding_oct08_anchor_label_mean_29d_usd": "798.4982127115394699797016845",
+    "excluding_oct08_anchor_label_median_29d_usd": "2.7534163127448672557917130",
+    "original_30d_trim_top3_daily_cashflow_usd": "211.5336617528528074381059603",
+    "top10_order": "known marked entity cashflow descending; not profit",
+    "not_profit": true,
+    "unknown_is_not_zero": true
+  },
+  "gas": {
+    "balance_mapping_checked_samples": 2236,
+    "sender_sponsor_gas_match_samples": 2034,
+    "gas_owner_count": 53,
+    "sponsored_gas_transactions": 0,
+    "gas_owner_net_sui_raw": "7181782329262",
+    "gas_owner_marked_usd_separate": "7609.299895699970416010521392",
+    "gas_owner_unpriced_transactions": 1,
+    "rule": "Sui balanceChanges is used as owner net; gas is not deducted twice; sponsor excluded unless sponsor=sender, which remains entity member",
+    "sui_gas_raw_formula": "computationCost+storageCost-storageRebate",
+    "limitations": "owner SUI delta compared against fee; mixed PTB flows explain unmatched rows; sponsored payer allocated by gas owner; gas USD is a separate view and must not be deducted again from balanceChanges"
+  },
+  "attribution": {
+    "entity_rule": "per tx sender plus all positive non-sender balance owners, subtract sponsor if sponsor differs from sender",
+    "protocol_addresses": "UNVERIFIED; no address guessed or excluded without official owner evidence",
+    "sender_bucket_only": true,
+    "recipient_control": "not inferred; overlap listed per transaction"
+  },
+  "realized_net_usd": "INCOMPLETE",
+  "realized_net_reason": "missing evidence: all_entity_coins_have_tx_mark_and_metadata_decimals, protocol_owner_addresses_verified, inventory_closure_evidence, external_funding_source_evidence, flash_fee_evidence",
+  "realized_completeness_checks": {
+    "complete_effect_coverage": true,
+    "all_entity_coins_have_tx_mark_and_metadata_decimals": false,
+    "protocol_owner_addresses_verified": false,
+    "inventory_closure_evidence": false,
+    "external_funding_source_evidence": false,
+    "flash_fee_evidence": false
+  },
+  "actor_distribution": {
+    "top1_sender_by_absolute_marked_cashflow": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+    "top1_share": "0.3099957764917982268916052445",
+    "net_denominator_usd": "72282.02469321443791153961972",
+    "share_denominator_rule": "absolute net denominator if net is negative; zero denominator is DEGENERATE"
+  },
+  "reference_reconciliation": {
+    "prior_bonus_usd": "470629",
+    "prior_gas_usd": "7608",
+    "prior_bonus_minus_gas_usd": "463021",
+    "prior_30d_daily_usd": "15434.03333333333333333333333",
+    "accepted_standard_scenario_daily_usd": "10647.45",
+    "difference_daily_usd": "4786.58333333333333333333333",
+    "effects_gas_known_marked_usd": "7609.299895699970416010521392",
+    "effects_gas_unknown_transactions": 1,
+    "effects_known_gas_minus_reference_7608_usd": "1.299895699970416010521392",
+    "status": "comparison only; not realized profit and no reserve recalculation"
+  },
+  "reserve_parameter_recalculation": false,
+  "candidate_rule": {
+    "assumed_share_scenarios": {
+      "0.05": {
+        "projected_daily_usd": "UNKNOWN",
+        "threshold_usd": "50",
+        "result": "UNKNOWN"
+      },
+      "0.10": {
+        "projected_daily_usd": "UNKNOWN",
+        "threshold_usd": "50",
+        "result": "UNKNOWN"
+      }
+    },
+    "daily_threshold_usd": 50,
+    "trimmed_realized_net_daily_usd": "UNKNOWN",
+    "realized_trim_net_available": false,
+    "result": "UNDETERMINED",
+    "decision_sentence": "判据变量：effects覆盖=2236/2236，完整已实现净额=false（missing evidence: all_entity_coins_have_tx_mark_and_metadata_decimals, protocol_owner_addresses_verified, inventory_closure_evidence, external_funding_source_evidence, flash_fee_evidence），trim 5%=UNKNOWN、10%=UNKNOWN，候选=UNDETERMINED。"
+  }
+}

@@ -197,3 +197,5 @@
 | 2026-10-11T12:09:21.043065+00:00 | T105 NH_SCALLOP high两轮收口 | codex gpt-6-luna high | b346d4e6；38SHA/7tests/3raw；956/405/23/top1 69.87% | PARTIAL_ACCEPTED SCREEN_FAIL_OBSERVED | 29内部checkpoint边界覆盖未证，完整经济UNKNOWN；不第三轮/经济深挖 |
 
 | 2026-10-11T12:23:34.736041+00:00 | T106 N-C U26D迁移准备 | codex gpt-6-luna medium 首次 | 用户12:25新题；SSH真实U26D/9.8GB/31GB | RUNNING 35839/watcher35837 deadline2026-10-11T13:07:57.006195+00:00 | 当前window不硬杀，manifest续ledger/原deadline；迁移未完成 |
+
+| 2026-10-11T12:28:34.628918+00:00 | T107 NG3/GAS验收及12:30日拆分 | luna high/medium已退出 | 224+461SHA/NGGas7tests/3+3raw/CSV复算 | PARTIAL_ACCEPTED NG3_NET_UNKNOWN；Gas接受 | 10/08 median138.88x vs rest1.01x，不启动影子/新增模型 |

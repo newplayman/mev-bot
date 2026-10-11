@@ -56,19 +56,6 @@
       "task_control": "ops/t2/nevm/NI_THALA"
     },
     {
-      "task": "NG_GAS",
-      "utc": "2026-10-11T11:28:07.737300+00:00",
-      "deadline_utc": "2026-10-11T12:28:05.491279+00:00",
-      "executor_pid": 3691,
-      "process_group": 3691,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng-gas-competition",
-      "authorization": "INBOX11:40 NG gas distribution independent;08:15 luna-only;10:10 no cap",
-      "runner_pid": 3688,
-      "watcher_pid": 3689
-    },
-    {
       "task": "NG_GATE",
       "utc": "2026-10-11T11:43:19.411087+00:00",
       "deadline_utc": "2026-10-11T12:30:15.630024+00:00",
@@ -93,20 +80,6 @@
       "task": "NH_ALPHAFI",
       "runner_pid": 24065,
       "watcher_pid": 24066
-    },
-    {
-      "utc": "2026-10-11T12:04:32.141118+00:00",
-      "deadline_utc": "2026-10-11T13:01:31.146996+00:00",
-      "executor_pid": 26444,
-      "process_group": 26444,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng3-navi-realized",
-      "authorization": "INBOX12:25 entity definition changed same high clarification once; remaining original deadline",
-      "runner_pid": 26441,
-      "watcher_pid": 26442,
-      "task": "NG3",
-      "clarification": "INBOX12:25 sender+nonprotocol positive recipients; all signed deltas; no ownership exclusion"
     },
     {
       "utc": "2026-10-11T12:22:57.050761+00:00",
@@ -207,9 +180,10 @@
     "third_round": false
   },
   "suilend_decision": "LEVEL1_ACCEPTED_ABANDON; restart daily bonus>2000USD",
-  "navi_decision": "INBOX12:05 scenario NOT admitted candidate pending NG3 balanceChanges audit",
+  "navi_decision": "NG3_PARTIAL_ACCEPTED_REALIZED_NET_UNKNOWN; no shadow/candidate",
   "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership",
   "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round",
   "compute_location_rule": "user12:25 Mac model sessions and <300MB lightweight monitoring only; new heavy API/RPC scripts U26D nice10<=3GB/job, <=6GB total machine, <=10GB data; no secrets/trading VPS/delete",
-  "nc_migration_status": "PREPARATION_RUNNING; currently still Mac22MB census window; no hard kill; prepare at completed-window checkpoint and remaining original deadline"
+  "nc_migration_status": "PREPARATION_RUNNING; currently still Mac22MB census window; no hard kill; prepare at completed-window checkpoint and remaining original deadline",
+  "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x"
 }

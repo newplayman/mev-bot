@@ -1,0 +1,350 @@
+{
+  "status": "OBSERVED_WITH_POSITION_IDENTITY_UNRESOLVED",
+  "window": [
+    "2026-09-11T09:42:25Z",
+    "2026-10-11T09:42:25Z"
+  ],
+  "protocols": [
+    {
+      "protocol": "NAVI",
+      "status": "OBSERVED",
+      "events": 2242,
+      "unique_transactions": 2236,
+      "gas_price_covered": 2236,
+      "epoch_covered": 2236,
+      "checkpoint_covered": 2236,
+      "reference_gas_price_covered": 2236,
+      "multiplier_covered": 2236,
+      "multiplier_coverage_ratio": 1.0,
+      "distribution": {
+        "n": 2236,
+        "min": 1.0,
+        "p25": 1.01,
+        "p50": 1.01,
+        "p75": 1.01,
+        "p90": 5.0,
+        "p95": 88.7575,
+        "max": 525000.0,
+        "buckets": {
+          "<1": {
+            "count": 0,
+            "share": 0.0,
+            "actor_count": 0,
+            "top1_actor": null,
+            "top1_count": null,
+            "top1_share": null
+          },
+          "=1": {
+            "count": 107,
+            "share": 0.04785330948121646,
+            "actor_count": 10,
+            "top1_actor": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+            "top1_count": 67,
+            "top1_share": 0.6261682242990654
+          },
+          "(1,2)": {
+            "count": 1823,
+            "share": 0.8152951699463328,
+            "actor_count": 23,
+            "top1_actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "top1_count": 1247,
+            "top1_share": 0.6840373011519474
+          },
+          "[2,5)": {
+            "count": 51,
+            "share": 0.022808586762075134,
+            "actor_count": 5,
+            "top1_actor": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+            "top1_count": 20,
+            "top1_share": 0.39215686274509803
+          },
+          ">=5": {
+            "count": 255,
+            "share": 0.11404293381037567,
+            "actor_count": 30,
+            "top1_actor": "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668",
+            "top1_count": 74,
+            "top1_share": 0.2901960784313726
+          }
+        }
+      },
+      "within_window_15d_change": {
+        "first_half_n": 734,
+        "second_half_n": 1502,
+        "first_half_p50": 1.01,
+        "second_half_p50": 1.01,
+        "p50_delta_second_minus_first": 0.0,
+        "excluded_or_out_of_window": 0,
+        "first_half_range_utc": [
+          "2026-09-11T09:42:25Z",
+          "2026-09-26T09:42:25Z"
+        ],
+        "second_half_range_utc": [
+          "2026-09-26T09:42:25Z",
+          "2026-10-11T09:42:25Z"
+        ]
+      },
+      "preceding_30d_comparison": "UNKNOWN",
+      "actor_definition": "transaction sender; sponsor is separately retained in tx CSV",
+      "conclusion_variables": {
+        "multiplier_coverage": 1.0,
+        "p50": 1.01,
+        "share_ge_2": 0.1368515205724508
+      },
+      "conclusion": "Valid multiplier coverage is 2236/2236. Median multiplier is 1.01. Observed share at or above 2x is 13.6852%."
+    },
+    {
+      "protocol": "Suilend",
+      "status": "OBSERVED",
+      "events": 366,
+      "unique_transactions": 320,
+      "gas_price_covered": 320,
+      "epoch_covered": 320,
+      "checkpoint_covered": 320,
+      "reference_gas_price_covered": 320,
+      "multiplier_covered": 320,
+      "multiplier_coverage_ratio": 1.0,
+      "distribution": {
+        "n": 320,
+        "min": 1.0,
+        "p25": 5.0,
+        "p50": 73.52,
+        "p75": 450.1,
+        "p90": 832.3450000000018,
+        "p95": 3798.604500000004,
+        "max": 17951.58,
+        "buckets": {
+          "<1": {
+            "count": 0,
+            "share": 0.0,
+            "actor_count": 0,
+            "top1_actor": null,
+            "top1_count": null,
+            "top1_share": null
+          },
+          "=1": {
+            "count": 73,
+            "share": 0.228125,
+            "actor_count": 5,
+            "top1_actor": "0xb7f7e5fa41cf776d26ca18936e89d18517c0e592fe9b39ae02578c17d35fe27c",
+            "top1_count": 37,
+            "top1_share": 0.5068493150684932
+          },
+          "(1,2)": {
+            "count": 2,
+            "share": 0.00625,
+            "actor_count": 1,
+            "top1_actor": "0xc1097acb2014bc4aa4af8abc0a59ce1840cf58cc4630c37e6b6733f587d131cd",
+            "top1_count": 2,
+            "top1_share": 1.0
+          },
+          "[2,5)": {
+            "count": 4,
+            "share": 0.0125,
+            "actor_count": 4,
+            "top1_actor": "0xd4adadc6ccbb3aa741dc698135bf6928a612c2123adfb565e00b6e88171a39a8",
+            "top1_count": 1,
+            "top1_share": 0.25
+          },
+          ">=5": {
+            "count": 241,
+            "share": 0.753125,
+            "actor_count": 28,
+            "top1_actor": "0x7f2f47b55ca7766f6606daa6bd0f035594bcbadaaabcbf63ba96ec5231b01dfa",
+            "top1_count": 51,
+            "top1_share": 0.21161825726141079
+          }
+        }
+      },
+      "within_window_15d_change": {
+        "first_half_n": 211,
+        "second_half_n": 109,
+        "first_half_p50": 73.52,
+        "second_half_p50": 120.03,
+        "p50_delta_second_minus_first": 46.510000000000005,
+        "excluded_or_out_of_window": 0,
+        "first_half_range_utc": [
+          "2026-09-11T09:42:25Z",
+          "2026-09-26T09:42:25Z"
+        ],
+        "second_half_range_utc": [
+          "2026-09-26T09:42:25Z",
+          "2026-10-11T09:42:25Z"
+        ]
+      },
+      "preceding_30d_comparison": "UNKNOWN",
+      "actor_definition": "transaction sender; sponsor is separately retained in tx CSV",
+      "conclusion_variables": {
+        "multiplier_coverage": 1.0,
+        "p50": 73.52,
+        "share_ge_2": 0.765625
+      },
+      "conclusion": "Valid multiplier coverage is 320/320. Median multiplier is 73.52. Observed share at or above 2x is 76.5625%."
+    }
+  ],
+  "suilend_sample_register": {
+    "event_count": 366,
+    "unique_transaction_count": 320,
+    "sampled_transaction_count": 38,
+    "selection_rule": "top20 by raw collateral_amount plus 20 evenly spaced by timestamp; selection ignores gas price",
+    "checkpoint_coverage": "derived from transaction effects; see checkpoint comparison CSV"
+  },
+  "checkpoint_competition": {
+    "status": "POSITION_IDENTITY_UNRESOLVED",
+    "sampled_checkpoint_rows": 76,
+    "complete_checkpoint_rows": 76,
+    "position_identity_unresolved_rows": 27,
+    "failed_candidate_count": 4394,
+    "classification_counts": {
+      "confirmed_same_position": 0,
+      "same_protocol_only": 54,
+      "not_identified": 4340
+    },
+    "success_failed_gas_by_checkpoint": "reported in checkpoint comparison CSV per checkpoint",
+    "winner_vs_failed_multiplier_comparison": "reported only for CONFIRMED_SAME_POSITION rows; all other pairs UNKNOWN",
+    "checkpoint_order_interpretation": "transaction connection order is observational and is not consensus commit order"
+  },
+  "monthly_change": "within-window first-half/second-half 15-day p50 deltas are reported per protocol; preceding comparable 30-day window UNKNOWN",
+  "source_evidence": {
+    "nf_manifest_sha256": "b50acd7857af436596dbd5f6ec9a9f0a2aad51d92d48815784d6aa2b151cf7fc",
+    "suilend_raw_samples": [
+      {
+        "manifest_seq": 224,
+        "request_sha256": "b3cab8d4daafe03903c15c18cb1e92daf74e777f08b74fd7c8e168ebae1806df",
+        "response_sha256": "f25b53a2da067ce1466fb4a2d2dbb8ad427bc21078ec5e512b64ff9d2401858a",
+        "response_file": "raw/000224.response.json",
+        "sample_digest": "Ermrj75L77cTjdCLfXjZ4pbKaHWeE3W2yhy1dzuz4ta6",
+        "sample_event_sequence": 9,
+        "http_status": 200
+      },
+      {
+        "manifest_seq": 225,
+        "request_sha256": "df8d056a2fb31ef7b0405824062d4e65fd97f02c7b6270313bd73237523d3e97",
+        "response_sha256": "2999b0a1a8c849d767eb6fc324a9e679eefd6bfedb39853c3327e936a1f397a3",
+        "response_file": "raw/000225.response.json",
+        "sample_digest": "9xmPpEduAGUqEzGmUVL8oEQjcKv8WfS2W9HoibAmu3K1",
+        "sample_event_sequence": 9,
+        "http_status": 200
+      },
+      {
+        "manifest_seq": 226,
+        "request_sha256": "b709bcfae6b27f69c02437e9ebeb0da6bf12f6473b7793b1459c2ef858e422d4",
+        "response_sha256": "503b562d7137067c1ce23c834bdb6e1ef2db4314d02aba6ae92283c2c2f792f6",
+        "response_file": "raw/000226.response.json",
+        "sample_digest": "F6y1rDeU7nEyZZevtg45rriAC25k7iWEPEcKARSw9w9Z",
+        "sample_event_sequence": 25,
+        "http_status": 200
+      }
+    ],
+    "new_api_samples": [
+      {
+        "protocol": "schema_probe",
+        "seq": 3,
+        "http_status": 200,
+        "request_file": "epoch_probe.request.json",
+        "response_file": "epoch_probe.response.json",
+        "request_sha256": "fbbd1b62054a5e33c339b945689b7a04ff8371b6f31167bd321e9814c742262e",
+        "response_sha256": "6dc5fc3fcf8798d398fdc3ab2c519e8341e88ad07875b8bf953ef150742fa51a",
+        "response_bytes": 178,
+        "sample_digest": "F8s8Az5CHVDMLGoWfMMQZgbEaM1jVicG3tMZsEN2BcT2",
+        "gas_price_mist": "UNKNOWN",
+        "epoch": 1247,
+        "reference_gas_price_mist": "100",
+        "checkpoint": 321324769
+      },
+      {
+        "protocol": "NAVI",
+        "seq": 4,
+        "http_status": 200,
+        "request_file": "0001.request.json",
+        "response_file": "0001.response.json",
+        "request_sha256": "ebd6797dc5e7248164ad7ba9d593e2a3d8af81ea49af4a7a5becb828272280da",
+        "response_sha256": "421866f708d54b9f3b2521c72a9e8c5471c94e99cf291c01ceed6d1ad0089f2b",
+        "response_bytes": 1688,
+        "sample_digest": "12AweBoSD64jBFijMHCXACxosDzJyidP7EdkuhfsyJ3r",
+        "gas_price_mist": "UNKNOWN",
+        "epoch": 1256,
+        "reference_gas_price_mist": "100",
+        "checkpoint": 324906504
+      },
+      {
+        "protocol": "NAVI",
+        "seq": 5,
+        "http_status": 200,
+        "request_file": "0002.request.json",
+        "response_file": "0002.response.json",
+        "request_sha256": "4f1dbf73179f739767457d8db2acf26fa0633c19c02f82b0d4de483474591cc2",
+        "response_sha256": "6e9fc46d251972ab90b95fd70d80d52e698571531c07f11648a0edfa0052bd44",
+        "response_bytes": 1690,
+        "sample_digest": "24ihsLCQPNb1Uv4tSR2LJHFeGVrYRhoZp9AAtFQAb19e",
+        "gas_price_mist": "UNKNOWN",
+        "epoch": 1261,
+        "reference_gas_price_mist": "100",
+        "checkpoint": 326807968
+      }
+    ],
+    "checkpoint_failed_transaction_samples": [
+      {
+        "protocol": "NAVI",
+        "checkpoint": 325138626,
+        "failed_digest": "6XfFhGY8y16xZzdhF9NB4duVHdtZcjkyYDZPorAJCYkW",
+        "status": "FAILURE",
+        "gas_price_mist": "800",
+        "epoch": 1257,
+        "reference_gas_price_mist": "100",
+        "gas_price_multiple": "8",
+        "request_file": "checkpoint_navi_325138626_0267.request.json",
+        "response_file": "checkpoint_navi_325138626_0267.response.json",
+        "request_sha256": "3efef010c6680d366f6aaaeb385d989a73f29b3dbef7baba909803635c656095",
+        "response_sha256": "94235325a2e3a1b19077695b15aa4bdc87f63f9da94f3c68947e22c30ede22bf",
+        "http_status": 200,
+        "response_bytes": 156242
+      },
+      {
+        "protocol": "NAVI",
+        "checkpoint": 327547368,
+        "failed_digest": "2gGmpeiidYo7u92RZAqu1FkWZFSEu2YxjKajc3vB11o2",
+        "status": "FAILURE",
+        "gas_price_mist": "179",
+        "epoch": 1263,
+        "reference_gas_price_mist": "100",
+        "gas_price_multiple": "1.79",
+        "request_file": "checkpoint_navi_327547368_0271.request.json",
+        "response_file": "checkpoint_navi_327547368_0271.response.json",
+        "request_sha256": "59e2ac8c62bdef7dbe38fbadb78beac3d9db9a6cfc4650c1a39e56d7c23e3e15",
+        "response_sha256": "5d884e2fb694b5e3470bfd95008ceb8ad9fd8c15f037d4998d48e86b90a863c6",
+        "http_status": 200,
+        "response_bytes": 226138
+      },
+      {
+        "protocol": "NAVI",
+        "checkpoint": 327836460,
+        "failed_digest": "B36UooyfdFKgjTaALH8Kwb5DkthvovYNzbRZnM2xmkYT",
+        "status": "FAILURE",
+        "gas_price_mist": "170002",
+        "epoch": 1264,
+        "reference_gas_price_mist": "100",
+        "gas_price_multiple": "1700.02",
+        "request_file": "checkpoint_navi_327836460_0273.request.json",
+        "response_file": "checkpoint_navi_327836460_0273.response.json",
+        "request_sha256": "45b49911e0c927e02da9a0854d1eb1a1f1653519e93c20d35ec5e69772d6b49e",
+        "response_sha256": "3301bd7247a0395ffd96a30db6f691dfef23170bb4d34dab45b3bbaacea028c5",
+        "http_status": 200,
+        "response_bytes": 169351
+      }
+    ]
+  },
+  "request_ledger": {
+    "entries": 461,
+    "http_status_counts": {
+      "200": 461
+    },
+    "graphql_error_entries": 1,
+    "retry_attempts": 0,
+    "max_response_bytes": 542574,
+    "total_response_bytes": 43054433,
+    "request_sha256_count": 461,
+    "response_sha256_count": 461,
+    "raw_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng_gas/20261011T112805Z"
+  }
+}
