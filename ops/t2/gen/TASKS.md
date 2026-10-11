@@ -417,3 +417,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T04:27:03Z T161 AZ12674 rc124无任务files/commit，误t2再派agy+poll，转派16314已退出，DEFERRED_PRIORITY保留全部文件；新优先M真实fixture BA medium32123/守护32124 wrapper32120/守护32121，05:01:37Z截止，≤400files150pairs3fixtures/pureoffline，不改M/不第三审，actual1≤2。
 
 - 2026-10-11T04:31:01Z T162 BAda0e0fcb首验拒绝：4浅tests/错误ROOT→0files，但真实AU12AV5存在；无原SHA深等/实际反例/独立M账复算，提交10files含opsout未导入。最终high34281/守护34282 wrapper34278/守护34279，原05:01:37Z截止actual1≤2，17冻结pairs不新采。
+
+- 2026-10-11T04:35:55Z T163 BA9abb7a13第二最终部分接受09828cae：7tests37SHA/17原pairs/36父整数复算，positiveNOT_FOUND/fullUNKNOWN，3failed2single；M未改。新BB M标准V2 Sync信息事件功能非第三审，明确不计Swap/flow，medium37612/守护37613 wrapper37609/守护37610原05:05:31Z截止，17pairs纯离线actual1≤2。
