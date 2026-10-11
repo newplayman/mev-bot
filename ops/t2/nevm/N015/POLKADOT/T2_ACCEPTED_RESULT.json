@@ -1,17 +1,14 @@
 {
+  "utc": "2026-10-11T02:04:45.438506+00:00",
   "chain": "POLKADOT",
-  "utc": "2026-10-11T00:30:26.834034+00:00",
-  "source_sha": "4532c191fa8e65f54c56668eb2fda3d54e75a2ce",
-  "status": "REJECTED_PENDING_SECOND_ROUND",
-  "verified_scope": "300解析块/612 extrinsics及三条原始hex SHA核实；metadata JSON SHA匹配。",
-  "rejected_or_unknown": "top1 signer含非法base58字符0；固定raw[4:36]和tail字节搜索不证明签名者/调用，3600s为理论。原batch HTTP bytes未保存；旧8signer/0DEX/0tip/strict0不采；8tests通过不证SCALE解码。",
+  "source_sha": "8cdf9aed3b88a7ea67f07ed2a90c7531b7abef63",
+  "status": "LIMITED_RAW_LEDGER_ACCEPTED",
+  "verified_scope": "3extrinsic hash/SHA/长度149/110/118bytes核实，300解析块/612hex；34HTTP metadata中30batch记录。\n合并window_blocks SHA6413bde5、metadata SHA0ce6b820与前轮一致；缺原HTTP batch正文。\n8signer/0DEX/0strict/0tips/3600秒实测/100%普查均已撤回；SCALE signer/call/event/费用UNKNOWN。\n交付文档20batch与RESULT30不一致，以原账本实数30为准；不重跑旧8helper tests冒充解码验收。\n第二轮只接受已证parsed raw/metadata，按22:12不第三审，不导入通用检测器。",
   "whole_chain_strict": "UNKNOWN",
   "daily_net_usd": "UNKNOWN",
   "attainable_net_usd": "UNKNOWN",
-  "coverage_ratio": "UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN",
   "classification": "低成本待命",
-  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
-  "queued": "HIGH：flash-high唯一第二轮，仅冻结数据45min",
-  "not_before_utc": "SUPERSEDED",
-  "executor_update_T067": "WAX/ICON luna medium已启动；其余按<=2并发排队，原04:01五agy自动调度停用"
+  "classification_note": "研究暂存建议；缺证不判关，不承诺免费执行可达",
+  "no_third_review": true
 }

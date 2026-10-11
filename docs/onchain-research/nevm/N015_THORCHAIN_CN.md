@@ -1,12 +1,12 @@
-[BLOCKED] THORCHAIN N015：首档会计/分类拒收，原始交易证据保留
+[DONE] THORCHAIN N015：两轮后原始转账账本有限接受
 
-source699f0a9c1e8d3278a39aeac858f4953f002e8a16；接收时自有树状态见T2-AUDIT-T066.json。
-1662缓存unique交易：1658 code0、1 code6、3 code99；三raw SHA/hash/height/status/sender核实。
-coin_spent全算费用错误：首样本2000000与503313250766rune为不同recipient转账；不采1776421105073费用。真实分类每分支reject，另设synthetic gate的6tests通过不能证检测0。
-严格全链/费用总额/日净/可达/覆盖比UNKNOWN；低成本待命（研究暂存建议）。
-不因旧100USD门槛关闭，不把缺证当全链零。
-HIGH：flash-high唯一第二轮，仅冻结数据45min；原04:01:31Z自动启动已由T067停用。
-只读免费硬线；无实际执行器启动声明，agy配额阻塞；luna新授权见T067。
-证据ops/t2/nevm/N015/T2-AUDIT-T066.json、各原ENDED/executor.log及续跑QUEUED。
-
-T067最新：WAX/ICON各luna medium45min实启；NULS/THORChain/Polkadot排队，本线最多2并发。
+sourcefb215a9d；luna medium rc0，树接收时干净。
+1662unique/1658 code0/4非零；RPC total_count3462，仅部分分页非概率抽样。
+3raw SHA/hash/height/sender/action/status重新核实；1101条转账事件与原始RPC逐项一致。
+首样本2000000与503313250766rune支出分不同recipient，fee UNKNOWN，撤回旧1776421105073费用。
+10tests实际exit0，共享classifier正例可翻转；真实记录无cycle_proof，0确认不是全链0。
+10缓存probe SHA匹配；2失败仅metadata，官方提供方身份未知。
+按22:12两轮规则只接raw账本，通用owner/DEX/fees检测不合入，不第三审。
+严格全链/毛利/成本/日净/可达/净覆盖比UNKNOWN；低成本待命（研究暂存建议）。
+未知不能推全链零，不因旧100USD门槛关闭；不承诺免费执行可行。
+证据T2-AUDIT-T069.json与本链LUNA_MEDIUM的SOURCE、ENDED及原始缓存。

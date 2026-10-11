@@ -1,0 +1,32 @@
+{
+  "chain": "Polkadot Asset Hub",
+  "classification": "UNKNOWN",
+  "scope": {
+    "declared_heights": [
+      21677761,
+      21678060
+    ],
+    "merged_block_records": 300,
+    "first_record_height": 21677761,
+    "last_record_height": 21678060,
+    "original_batch_response_bodies_present": false,
+    "complete_window_census": "UNKNOWN",
+    "elapsed_3600_seconds_proved_by_decoded_timestamps": "UNKNOWN",
+    "sampling_rate": "UNKNOWN"
+  },
+  "verified_samples": 3,
+  "verified_strict_cycles": "UNKNOWN",
+  "candidate_hashes_screened": "UNKNOWN",
+  "net_usd_day": "UNKNOWN",
+  "coverage_ratio": "UNKNOWN (DEGENERATE: denominator unproved; excluded from any aggregate verdict)",
+  "recommendation": "UNKNOWN",
+  "source_urls": [
+    "https://api.coingecko.com/api/v3/simple/price?ids=polkadot,tether,usd-coin&vs_currencies=usd",
+    "https://statemint.api.onfinality.io/public"
+  ],
+  "artifact_sha256": {
+    "window_blocks_merged_sha256": "6413bde598674ea21b4da64476f4b9a4663d37052c16d82dadf720a4d1b1b16e",
+    "metadata_saved_response_file_sha256": "0ce6b8206f5867a3087c29f05d03779fe0e7c78af213f6f602b7962503a3181b",
+    "metadata_saved_response_bytes": 1278574
+  }
+}

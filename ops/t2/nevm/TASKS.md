@@ -279,3 +279,13 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T01:56:57.688149+00:00 | N015-NULS T068接续 | codex gpt-6-luna medium一次45min | nevm/n015-nuls | RUNNING截止2026-10-11T02:40:24.365261+00:00 executor83971 | 01:45Z额度期授权；NULS未交付/THORChain冻结修正，<=2并发，429不计失败 |
 
 | 2026-10-11T01:56:57.688149+00:00 | N015-THORCHAIN T068接续 | codex gpt-6-luna medium一次45min | nevm/n015-thorchain | RUNNING截止2026-10-11T02:40:24.367167+00:00 executor83972 | 01:45Z额度期授权；NULS未交付/THORChain冻结修正，<=2并发，429不计失败 |
+
+| 2026-10-11T02:04:45.438506+00:00 | N015-THORCHAIN T069有限接受 | luna medium+二级raw核验 | sourcefb215a9d | LIMITED_RAW_EVIDENCE_ACCEPTED | 两轮后原始转账账本有限接受；全链经济UNKNOWN，不完美返修/不第三审 |
+
+| 2026-10-11T02:04:45.438506+00:00 | N015-NULS T069有限接受 | luna medium+二级raw核验 | source06b8da97 | LIMITED_RAW_EVIDENCE_ACCEPTED | 端点探测文件有限接受，0链上样本；全链经济UNKNOWN，不完美返修/不第三审 |
+
+| 2026-10-11T02:04:45.438506+00:00 | N015-POLKADOT T069有限接受 | luna medium+二级raw核验 | source8cdf9aed | LIMITED_RAW_EVIDENCE_ACCEPTED | 两轮后冻结解析hex/metadata账本有限接受；全链经济UNKNOWN，不完美返修/不第三审 |
+
+| 2026-10-11T02:04:45.438506+00:00 | N015-CKB T069新链 | codex gpt-6-luna medium一次45min | nevm/n015-ckb | RUNNING截止2026-10-11T02:47:35.148029+00:00 executor85775 | 01:45Z额度期直接授权，未触达native cell/token-covenant模型，<=2并发免费只读 |
+
+| 2026-10-11T02:04:45.438506+00:00 | N015-ECASH T069新链 | codex gpt-6-luna medium一次45min | nevm/n015-ecash | RUNNING截止2026-10-11T02:48:49.456762+00:00 executor86292 | 01:45Z额度期直接授权，未触达native cell/token-covenant模型，<=2并发免费只读 |

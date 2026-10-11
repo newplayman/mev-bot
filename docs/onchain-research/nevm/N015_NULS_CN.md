@@ -1,12 +1,10 @@
-[BLOCKED] NULS N015：共享配额阻塞，无交付
+[DONE] NULS N015：端点探测文件有限接受，0链上样本
 
-source47cd5ba6b9b22e72929485f32b90de0aec45f89b；接收时自有树状态见T2-AUDIT-T066.json。
-medium rc3；无RESULT/DELIVERY；缓存0文件。
-共享429不算实现失败，不升级/换身份/付费绕配额。
-严格全链/费用总额/日净/可达/覆盖比UNKNOWN；低成本待命（研究暂存建议）。
-不因旧100USD门槛关闭，不把缺证当全链零。
-QUOTA_RESUME：flash-medium同档45min；原04:01:31Z自动启动已由T067停用。
-只读免费硬线；无实际执行器启动声明，agy配额阻塞；luna新授权见T067。
-证据ops/t2/nevm/N015/T2-AUDIT-T066.json、各原ENDED/executor.log及续跑QUEUED。
-
-T067最新：WAX/ICON各luna medium45min实启；NULS/THORChain/Polkadot排队，本线最多2并发。
+source06b8da97；luna medium rc0，树接收时干净。
+6 GET探测文件SHA/bytes及manifest核实：1个HTTP200 HTML、5个本机TLS/超时错误字符串。
+不能将本机错误文件称远端HTTP原始响应；没有block/tx/真实DEX样本，非全链零。
+未证1h窗口，GET失败不证明JSONRPC各读方法或整个网络不可用，NULS/Nerve不混。
+原facility_cost_usd=0无执行设施报价不采；chainId/assetId文档说法未从原始链响应核实。
+严格全链/毛利/成本/日净/可达/净覆盖比UNKNOWN；低成本待命（研究暂存建议）。
+未知不能推全链零，不因旧100USD门槛关闭；不承诺免费执行可行。
+证据T2-AUDIT-T069.json与本链LUNA_MEDIUM的SOURCE、ENDED及原始缓存。

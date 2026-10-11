@@ -1,0 +1,7 @@
+{
+  "chain": "CKB",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ckb",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z",
+  "result_path": "ops/t2/nevm/N015/CKB/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/CKB/DELIVERY_CN.md"
+}

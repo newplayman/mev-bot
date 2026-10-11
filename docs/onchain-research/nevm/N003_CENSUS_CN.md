@@ -205,3 +205,5 @@ N015 T066 THORChain1662unique/3raw证据及Polkadot300解析块/612extrinsics/3h
 N015 T067执行安排更新：一级01:45Z授权额度期直接luna medium，当前WAX/ICON各45min已实启，本线最多2并发；NULS/THORChain/Polkadot排队。T066五agy04:01自动调度已停用；02:00Z起每整点<=10s探测由脚本执行，恢复后新任务回agy。各链已有经济UNKNOWN不变。
 
 N015 T068 WAX：15SHA/4raw executed/auth/市场资产精度核实，58单账户动作/12 match非全链scope，2 synthetic tests通过只作结构测试；仅原始有限账本接受，owner gross/费用/全链经济UNKNOWN，不合graph False常量检测。ICON：4tx+receipt SHA/nid/status/SCORE及stepUsed×stepPrice合计0.8893821ICX核实，fee payer未知；75高度/1768本地span非全链概率，离线audit exit0；旧constant0不采。两链低成本待命研究建议，净覆盖比为可达净额/设施成本仍UNKNOWN。NULS/THORChain luna medium45min接续，2/2运行，Polkadot待空位。
+
+N015 T069 THORChain：3raw/1101转账事件/10tests实核，旧coin_spent网络费撤回，真实proof缺证，两轮仅原始账本接受。NULS：6 GET文件SHA核实，1 HTML+5本机错误，0链上样本；facility0与全局不可达推断不采。Polkadot：第二轮3hex/metadata SHA核实，旧8signer/0DEX/0strict/0tip/理论窗口已撤回，34metadata/30batch非原body，parsed范围有限接受不第三审。三链经济UNKNOWN，低成本待命研究暂存。接CKB/eCash未触达native cell/token-covenant各luna medium45min，2并发；02:00agy probe3.963s仍429。

@@ -1,0 +1,262 @@
+{
+  "utc": "2026-10-11T02:01:40.725969+00:00",
+  "source_sha": "fb215a9d09d63aa28aeb00e14fcb0fa37ce14e27",
+  "git_status_at_receipt": "",
+  "ended": {
+    "utc": "2026-10-11T01:58:35.279482+00:00",
+    "rc": 0,
+    "result_present": true,
+    "delivery_present": true
+  },
+  "samples": [
+    {
+      "hash": "966179243EC702345964B1534421E5BB1D95860305BFC264F212363B61759275",
+      "raw_sha": "91f3f7274ed92439006838a7c121efea84f7390a86c42fe83768161f6dd6652e",
+      "height": "28190260",
+      "sender": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+      "action": "/types.MsgDeposit",
+      "code": 0,
+      "transfers": [
+        {
+          "type": "coin_spent",
+          "spender": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+          "amount": "2000000rune"
+        },
+        {
+          "type": "coin_received",
+          "receiver": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+          "amount": "2000000rune"
+        },
+        {
+          "type": "transfer",
+          "recipient": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+          "sender": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+          "amount": "2000000rune"
+        },
+        {
+          "type": "coin_spent",
+          "spender": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+          "amount": "503313250766rune",
+          "msg_index": "0"
+        },
+        {
+          "type": "coin_received",
+          "receiver": "thor1g98cy3n9mmjrpn0sxmn63lztelera37n8n67c0",
+          "amount": "503313250766rune",
+          "msg_index": "0"
+        },
+        {
+          "type": "transfer",
+          "recipient": "thor1g98cy3n9mmjrpn0sxmn63lztelera37n8n67c0",
+          "sender": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+          "amount": "503313250766rune",
+          "msg_index": "0"
+        }
+      ],
+      "gate": "UNKNOWN"
+    },
+    {
+      "hash": "D4F5051535A372D67F19921A921542FF30138F1723C47E85E3D77FAE6F59801C",
+      "raw_sha": "11382067d1372d178403c2dcdc4b1cb7cd8fc416bf5194f43457e6fe9b7a487e",
+      "height": "28189706",
+      "sender": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+      "action": "/types.MsgDeposit",
+      "code": 0,
+      "transfers": [
+        {
+          "type": "coin_spent",
+          "spender": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+          "amount": "2000000rune"
+        },
+        {
+          "type": "coin_received",
+          "receiver": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+          "amount": "2000000rune"
+        },
+        {
+          "type": "transfer",
+          "recipient": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+          "sender": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+          "amount": "2000000rune"
+        }
+      ],
+      "gate": "UNKNOWN"
+    },
+    {
+      "hash": "04D7B1870A4BD625F0D1FF09E68C15ED5F901A02E3D3857900F8E7B0A33150D9",
+      "raw_sha": "11382067d1372d178403c2dcdc4b1cb7cd8fc416bf5194f43457e6fe9b7a487e",
+      "height": "28189706",
+      "sender": "thor15qcqwmwu002gfu4ynwee5nhqy62j268e3dmw0q",
+      "action": "/types.MsgPriceFeedQuorumBatch",
+      "code": 0,
+      "transfers": [],
+      "gate": "EXCLUDED"
+    }
+  ],
+  "probe_sha_matches": [
+    {
+      "file": "a4021aab3533.json",
+      "match": true
+    },
+    {
+      "file": "24ff10829de9.json",
+      "match": true
+    },
+    {
+      "file": "0bb53cd480b9.json",
+      "match": true
+    },
+    {
+      "file": "8fd37f722b8a.json",
+      "match": true
+    },
+    {
+      "file": "c33939ac6fde.json",
+      "match": true
+    },
+    {
+      "file": "c260b6996333.json",
+      "match": true
+    },
+    {
+      "file": "5229a6d6e457.json",
+      "match": true
+    },
+    {
+      "file": "62f96cfdceb7.json",
+      "match": true
+    },
+    {
+      "file": "6ca033f6fa9a.json",
+      "match": true
+    },
+    {
+      "file": "faff86b46460.json",
+      "match": true
+    }
+  ],
+  "raw_tx_count": 1662,
+  "raw_unique_count": 1662,
+  "codes": {
+    "0": 1658,
+    "6": 1,
+    "99": 3
+  },
+  "rpc_total_count_fields": [
+    "3462"
+  ],
+  "raw_event_ledger_entries_verified": 1101,
+  "network_fee_unknown": "UNKNOWN: coin_spent includes unverified recipient transfers",
+  "classification_limit": "cycle_proof not extracted from real transactions; zero confirmed not full-chain zero",
+  "scope_limit": "sampled pages not probability sample; no daily extrapolation",
+  "net_coverage_ratio": "UNKNOWN",
+  "tests": {
+    "command": "python3 tools/onchain_research/n015_thorchain_test.py",
+    "rc": 0,
+    "count": 10,
+    "positive_uses_shared_classifier": true,
+    "scope": "synthetic predicate tests; no real cycle proof"
+  },
+  "NULS": {
+    "source_sha": "06b8da97ea9287cc0d39a676594dfdcffacf1045",
+    "git_status": "",
+    "ended": {
+      "utc": "2026-10-11T02:01:04.229480+00:00",
+      "rc": 0,
+      "result_present": true,
+      "delivery_present": true
+    },
+    "checks": [
+      {
+        "file": "resp_01.bin",
+        "sha_match": true,
+        "bytes_match": true,
+        "status": null,
+        "method": "GET",
+        "local_error": true
+      },
+      {
+        "file": "resp_02.bin",
+        "sha_match": true,
+        "bytes_match": true,
+        "status": 200,
+        "method": "GET",
+        "local_error": false
+      },
+      {
+        "file": "resp_03.bin",
+        "sha_match": true,
+        "bytes_match": true,
+        "status": null,
+        "method": "GET",
+        "local_error": true
+      },
+      {
+        "file": "resp_04.bin",
+        "sha_match": true,
+        "bytes_match": true,
+        "status": null,
+        "method": "GET",
+        "local_error": true
+      },
+      {
+        "file": "resp_05.bin",
+        "sha_match": true,
+        "bytes_match": true,
+        "status": null,
+        "method": "GET",
+        "local_error": true
+      },
+      {
+        "file": "resp_06.bin",
+        "sha_match": true,
+        "bytes_match": true,
+        "status": null,
+        "method": "GET",
+        "local_error": true
+      }
+    ],
+    "manifest_sha": "a4e27aec24a405faa01c2ffa16fc39377386e588234c10ec34dcfce67eeb2667",
+    "real_chain_samples": 0,
+    "scope_limit": "Six GET probes; 1 HTTP200 HTML and 5 saved local error strings, not six HTTP response bodies; no RPC-method or global reachability proof",
+    "facility_cost_usd": "UNKNOWN: source 0 not documented execution infrastructure quote"
+  },
+  "POLKADOT": {
+    "source_sha": "8cdf9aed3b88a7ea67f07ed2a90c7531b7abef63",
+    "git_status": "",
+    "samples": [
+      {
+        "height": 21677774,
+        "bytes": 149,
+        "sha": "ac314549de585de6d0f2ef82cc4cbf5f3d445cc142c17df714aebf752b674871",
+        "block_hash": "0xc2e15bbcb240bd8cb948b168276143e1c4cb8fab1fab2a6a5f4f5a55d867260d"
+      },
+      {
+        "height": 21677845,
+        "bytes": 110,
+        "sha": "8483d711c8f42c5b30fbdb571811c058dbce67605fa14df6b7ef70808cd3d6ec",
+        "block_hash": "0x0b21dd5b6000e8a9c1a27bf62d5363dbc464262ffe869c196c17447f944f9dd3"
+      },
+      {
+        "height": 21677972,
+        "bytes": 118,
+        "sha": "4f55364fc0c4f56a5ae339741edf9ba45be381f8e620c2facf9a02dca25ff3d6",
+        "block_hash": "0xbdad0b54aed9a1d7c4acf4c4fc741120e65335711620fd024cee45f986f0dabd"
+      }
+    ],
+    "parsed_block_records": 300,
+    "parsed_extrinsics": 612,
+    "ledger_entries": 34,
+    "batch_entries": 30,
+    "withdrawn_claims": [
+      "8 unique signers",
+      "0 AssetConversion swaps",
+      "0 strict cycles",
+      "0 tips",
+      "3600 seconds measured",
+      "100% complete census",
+      "all 12 user extrinsics classified"
+    ],
+    "scope": "partial frozen parsed hex/metadata ledger; SCALE signer/call/full HTTP batch body unavailable; no third review"
+  }
+}

@@ -1,17 +1,14 @@
 {
+  "utc": "2026-10-11T02:04:45.438506+00:00",
   "chain": "THORCHAIN",
-  "utc": "2026-10-11T00:30:26.834034+00:00",
-  "source_sha": "699f0a9c1e8d3278a39aeac858f4953f002e8a16",
-  "status": "REJECTED_PENDING_SECOND_ROUND",
-  "verified_scope": "1662缓存unique交易：1658 code0、1 code6、3 code99；三raw SHA/hash/height/status/sender核实。",
-  "rejected_or_unknown": "coin_spent全算费用错误：首样本2000000与503313250766rune为不同recipient转账；不采1776421105073费用。真实分类每分支reject，另设synthetic gate的6tests通过不能证检测0。",
+  "source_sha": "fb215a9d09d63aa28aeb00e14fcb0fa37ce14e27",
+  "status": "LIMITED_RAW_LEDGER_ACCEPTED",
+  "verified_scope": "1662unique/1658 code0/4非零；RPC total_count3462，仅部分分页非概率抽样。\n3raw SHA/hash/height/sender/action/status重新核实；1101条转账事件与原始RPC逐项一致。\n首样本2000000与503313250766rune支出分不同recipient，fee UNKNOWN，撤回旧1776421105073费用。\n10tests实际exit0，共享classifier正例可翻转；真实记录无cycle_proof，0确认不是全链0。\n10缓存probe SHA匹配；2失败仅metadata，官方提供方身份未知。\n按22:12两轮规则只接raw账本，通用owner/DEX/fees检测不合入，不第三审。",
   "whole_chain_strict": "UNKNOWN",
   "daily_net_usd": "UNKNOWN",
   "attainable_net_usd": "UNKNOWN",
-  "coverage_ratio": "UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN",
   "classification": "低成本待命",
-  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
-  "queued": "HIGH：flash-high唯一第二轮，仅冻结数据45min",
-  "not_before_utc": "SUPERSEDED",
-  "executor_update_T067": "WAX/ICON luna medium已启动；其余按<=2并发排队，原04:01五agy自动调度停用"
+  "classification_note": "研究暂存建议；缺证不判关，不承诺免费执行可达",
+  "no_third_review": true
 }

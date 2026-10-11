@@ -1,0 +1,16 @@
+{
+  "network": "NULS MainNet",
+  "chainId": 1,
+  "nativeAsset": {"chainId": 1, "assetId": 1},
+  "evidenceMode": "raw-only",
+  "observationWindow": "UNKNOWN; no usable historical JSON returned",
+  "blocksObserved": 0,
+  "transactionsObserved": 0,
+  "realDexFills": 0,
+  "qualifyingSameOwnerGrossCycles": 0,
+  "denominatorStatus": "DEGENERATE",
+  "netProfit": "UNKNOWN",
+  "candidateTier": "UNKNOWN",
+  "sourceManifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NULS/20261011T002305Z/manifest.json",
+  "qualification": "Not a finding of network-wide zero; no fabricated or synthetic trades counted"
+}

@@ -1,0 +1,7 @@
+{
+  "chain": "ECASH",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ecash",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ECASH/20261011T020348Z",
+  "result_path": "ops/t2/nevm/N015/ECASH/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/ECASH/DELIVERY_CN.md"
+}

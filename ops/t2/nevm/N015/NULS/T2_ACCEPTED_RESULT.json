@@ -1,17 +1,14 @@
 {
+  "utc": "2026-10-11T02:04:45.438506+00:00",
   "chain": "NULS",
-  "utc": "2026-10-11T00:30:26.834034+00:00",
-  "source_sha": "47cd5ba6b9b22e72929485f32b90de0aec45f89b",
-  "status": "QUOTA_BLOCKED_PENDING_SAME_TIER_RESUME",
-  "verified_scope": "medium rc3；无RESULT/DELIVERY；缓存0文件。",
-  "rejected_or_unknown": "共享429不算实现失败，不升级/换身份/付费绕配额。",
+  "source_sha": "06b8da97ea9287cc0d39a676594dfdcffacf1045",
+  "status": "LIMITED_PUBLIC_GET_PROBE_ACCEPTED_NO_CHAIN_SAMPLES",
+  "verified_scope": "6 GET探测文件SHA/bytes及manifest核实：1个HTTP200 HTML、5个本机TLS/超时错误字符串。\n不能将本机错误文件称远端HTTP原始响应；没有block/tx/真实DEX样本，非全链零。\n未证1h窗口，GET失败不证明JSONRPC各读方法或整个网络不可用，NULS/Nerve不混。\n原facility_cost_usd=0无执行设施报价不采；chainId/assetId文档说法未从原始链响应核实。",
   "whole_chain_strict": "UNKNOWN",
   "daily_net_usd": "UNKNOWN",
   "attainable_net_usd": "UNKNOWN",
-  "coverage_ratio": "UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN",
   "classification": "低成本待命",
-  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
-  "queued": "QUOTA_RESUME：flash-medium同档45min",
-  "not_before_utc": "SUPERSEDED",
-  "executor_update_T067": "WAX/ICON luna medium已启动；其余按<=2并发排队，原04:01五agy自动调度停用"
+  "classification_note": "研究暂存建议；缺证不判关，不承诺免费执行可达",
+  "no_third_review": false
 }

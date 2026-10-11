@@ -1,0 +1,106 @@
+{
+  "status": "PARTIAL_RAW_CACHE_AUDIT",
+  "chain": "Polkadot Asset Hub",
+  "cache_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/POLKADOT/20261010T235114Z",
+  "scope": {
+    "declared_heights": [
+      21677761,
+      21678060
+    ],
+    "merged_block_records": 300,
+    "first_record_height": 21677761,
+    "last_record_height": 21678060,
+    "original_batch_response_bodies_present": false,
+    "complete_window_census": "UNKNOWN",
+    "elapsed_3600_seconds_proved_by_decoded_timestamps": "UNKNOWN",
+    "sampling_rate": "UNKNOWN"
+  },
+  "http_ledger": {
+    "entries": 34,
+    "batch_requests": 30,
+    "batch_statuses_200": 30,
+    "batch_http_bytes_and_sha_present": true,
+    "ledger_file_sha256": "5c7463d091f2f7a6ad93cc2ed65d6429b5994ead910232afcb950640439caada",
+    "metadata_http_record": {
+      "url": "https://statemint.api.onfinality.io/public",
+      "method": "state_getMetadata",
+      "params": [],
+      "status": 200,
+      "latency_sec": 2.1259,
+      "bytes_len": 1278574,
+      "sha256": "0ce6b8206f5867a3087c29f05d03779fe0e7c78af213f6f602b7962503a3181b",
+      "utc": "2026-10-11T00:09:38.335710+00:00"
+    }
+  },
+  "cache_files": {
+    "window_blocks_merged_sha256": "6413bde598674ea21b4da64476f4b9a4663d37052c16d82dadf720a4d1b1b16e",
+    "metadata_saved_response_file_sha256": "0ce6b8206f5867a3087c29f05d03779fe0e7c78af213f6f602b7962503a3181b",
+    "metadata_saved_response_bytes": 1278574
+  },
+  "samples": [
+    {
+      "height": 21677774,
+      "extrinsic_index": 2,
+      "block_hash": "0xc2e15bbcb240bd8cb948b168276143e1c4cb8fab1fab2a6a5f4f5a55d867260d",
+      "raw_hex": "0x4d028400d585a0deb08fc637b80b283fbb1df9727dab7bd02e04a605ec3b222f299863600090de573ab7f71a80ccca70f9dd47ea8e49b572fca89d4e2f78886d28792b5969a1210e0418c0a9b3269e0c89e3815a913f72238c0db7785dd716c7637c4f83006a6b780000000a0300df327da5fb6e78133dcb99a95405be0fb8253d68aaf69a89509f3d2a6920923a0ba5462ebb1605",
+      "raw_bytes": 149,
+      "raw_sha256": "ac314549de585de6d0f2ef82cc4cbf5f3d445cc142c17df714aebf752b674871",
+      "subscan_url": "https://assethub-polkadot.subscan.io/extrinsic/21677774-2",
+      "decoded_signer": "UNKNOWN",
+      "decoded_call": "UNKNOWN",
+      "success_events_fee_tip": "UNKNOWN",
+      "reason": "缓存没有相应批次HTTP原始响应正文；本次禁止新RPC，且未实现当前runtime的完整SCALE签名扩展解码。"
+    },
+    {
+      "height": 21677845,
+      "extrinsic_index": 2,
+      "block_hash": "0x0b21dd5b6000e8a9c1a27bf62d5363dbc464262ffe869c196c17447f944f9dd3",
+      "raw_hex": "0xb1018400e38bf64fae6f4ff2163efb50c06a4b03f00e04331277083c6a7a7dae20445e1a007595e4ebdf5d85bca36da4ccf04f4c1ba5381d6e29237f7af2b807856697796a1cb96a031ffb2d0a194769b6255bcddba20a6ae9758fbb59f155fea868123704e50304000001500101",
+      "raw_bytes": 110,
+      "raw_sha256": "8483d711c8f42c5b30fbdb571811c058dbce67605fa14df6b7ef70808cd3d6ec",
+      "subscan_url": "https://assethub-polkadot.subscan.io/extrinsic/21677845-2",
+      "decoded_signer": "UNKNOWN",
+      "decoded_call": "UNKNOWN",
+      "success_events_fee_tip": "UNKNOWN",
+      "reason": "缓存没有相应批次HTTP原始响应正文；本次禁止新RPC，且未实现当前runtime的完整SCALE签名扩展解码。"
+    },
+    {
+      "height": 21677972,
+      "extrinsic_index": 2,
+      "block_hash": "0xbdad0b54aed9a1d7c4acf4c4fc741120e65335711620fd024cee45f986f0dabd",
+      "raw_hex": "0xd10184004cf02e7d4730e038e9499ac4ff985cb0339c8aacf7bfd38e92fb5332e0e74adc007681be457788c5e5c658f691dc8804b304f7679b29330a10b24d0fd9777f2e5c8b45695f31c74391f5e0587bccc322a4bcb513281deee0e71352d73d81c55d052500700000002800085906590212a879d0",
+      "raw_bytes": 118,
+      "raw_sha256": "4f55364fc0c4f56a5ae339741edf9ba45be381f8e620c2facf9a02dca25ff3d6",
+      "subscan_url": "https://assethub-polkadot.subscan.io/extrinsic/21677972-2",
+      "decoded_signer": "UNKNOWN",
+      "decoded_call": "UNKNOWN",
+      "success_events_fee_tip": "UNKNOWN",
+      "reason": "缓存没有相应批次HTTP原始响应正文；本次禁止新RPC，且未实现当前runtime的完整SCALE签名扩展解码。"
+    }
+  ],
+  "metrics": {
+    "verified_user_signers": "UNKNOWN",
+    "verified_asset_conversion_calls": "UNKNOWN",
+    "verified_strict_cycles": "UNKNOWN",
+    "gross_flows_and_intermediate_dust_raw": "UNKNOWN",
+    "success_failure_and_payer_fees": "UNKNOWN",
+    "tips": "UNKNOWN",
+    "profit_usd_and_daily_rate": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (DEGENERATE: denominator unproved; excluded from any aggregate verdict)"
+  },
+  "withdrawn_prior_claims": [
+    "8 unique signers",
+    "0 AssetConversion swaps",
+    "0 strict cycles",
+    "0 tips",
+    "3600 seconds measured",
+    "100% complete census",
+    "all 12 user extrinsics classified"
+  ],
+  "conclusion_inputs": {
+    "strict_cycle_count_known": false,
+    "coverage_denominator_nonzero_proved": false,
+    "window_completeness_proved": false,
+    "recommendation": "UNKNOWN"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "utc": "2026-10-11T02:04:45.438506+00:00",
+  "luna": [
+    {
+      "chain": "CKB",
+      "utc": "2026-10-11T02:02:35.148029+00:00",
+      "deadline_utc": "2026-10-11T02:47:35.148029+00:00",
+      "executor_pid": 85775,
+      "process_group": 85775,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ckb",
+      "authorization": "INBOX 2026-10-11T01:45Z",
+      "live": true,
+      "ended": false
+    },
+    {
+      "chain": "ECASH",
+      "utc": "2026-10-11T02:03:49.456762+00:00",
+      "deadline_utc": "2026-10-11T02:48:49.456762+00:00",
+      "executor_pid": 86292,
+      "process_group": 86292,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ecash",
+      "authorization": "INBOX 2026-10-11T01:45Z",
+      "live": true,
+      "ended": false
+    }
+  ],
+  "actual_live_count": 2,
+  "NULS_and_POLKADOT_completed_during_audit": true
+}

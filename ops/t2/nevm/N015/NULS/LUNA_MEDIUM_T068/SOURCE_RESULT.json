@@ -1,0 +1,61 @@
+{
+  "task": "N015-NULS",
+  "status": "raw_only_unknown",
+  "scope": {
+    "network": "NULS MainNet",
+    "chain_id": 1,
+    "native_asset": {"chain_id": 1, "asset_id": 1, "symbol_label_only": "NULS"},
+    "cross_chain_separation": "NULS and Nerve evidence are not combined",
+    "measurement_window": "No actual one-hour block interval established; public endpoints yielded no JSON chain data",
+    "requested_frozen_utc": "2026-10-11T00:23:05Z cache namespace; probe ran 2026-10-11T01:57:58Z..01:58:19Z",
+    "pagination": "not reached",
+    "sampling_denominator": 0,
+    "sampling_rate": "UNKNOWN; no blocks/transactions returned as structured chain data",
+    "anchor_samples": 0,
+    "probability_samples": 0,
+    "real_trade_samples": 0,
+    "loop_candidates": 0,
+    "loop_denominator_state": "DEGENERATE; n=0, excluded from overall verdict"
+  },
+  "classification": {
+    "native_multiaset_identity": "DOCUMENTED: mainnet chainId=1, native NULS assetId=1; full asset identity is chainId+assetId",
+    "contract_vm_execution": "UNKNOWN from observed chain data; API docs enumerate contract transaction types and execution-result endpoints",
+    "tx_coin_from_to": "UNKNOWN; no structured transaction payload",
+    "contract_execution_result_events": "UNKNOWN; kept distinct from tx coinFrom/coinTo",
+    "dex_swaps": "UNKNOWN; no two real DEX fills proven",
+    "same_owner_same_asset_gross_cycle": "UNKNOWN; no gross outflow and return evidence",
+    "intermediate_inventory_dust": "UNKNOWN",
+    "fee_gas_refund_failure_fee_payer_owner": "UNKNOWN; raw coin conservation cannot be called strategy net PnL",
+    "profit_usd": "UNKNOWN; no pricing source/UTC evidence, no stablecoin=1 assumption",
+    "annualized": "UNKNOWN; no valid observation window or coverage denominator",
+    "candidate_signer_route_net_profit_reachability": "UNKNOWN"
+  },
+  "probe": {
+    "request_count": 6,
+    "json_api_response_count": 0,
+    "official_domains": ["https://api.nuls.io", "https://public1.nuls.io", "https://v1.api.nuls.io"],
+    "observed": "api.nuls.io /api/info handshake timeout; /api/block/header/newest HTTP 200 text/html 1265 bytes; public1 and v1.api each returned TLS EOF for both paths",
+    "cache": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NULS/20261011T002305Z",
+    "manifest_sha256": "a4e27aec24a405faa01c2ffa16fc39377386e588234c10ec34dcfce67eeb2667"
+  },
+  "fees_and_costs": {"facility_cost_usd": 0, "execution_cost": "UNKNOWN; free endpoint availability does not imply zero execution cost", "fee_breakdown": "UNKNOWN"},
+  "decision": {"tier": "UNKNOWN", "reason": "No historical block/transaction JSON and no qualifying real DEX samples; zero detections do not imply network-wide zero"},
+  "source_urls": [
+    "https://docs.nuls.io/chain-api/i_rpc_protocol.html",
+    "https://docs.nuls.io/chain-api/sdkProvider.html",
+    "https://docs.nuls.io/zh/chain-api/i_nuls-api_RESTFUL.html",
+    "https://nuls.io/"
+  ],
+  "commands": [
+    "python3 tools/onchain_research/n015_nuls_probe.py",
+    "python3 -m json.tool ops/t2/nevm/N015/NULS/RESULT.json"
+  ],
+  "actual_command_outputs": {
+    "probe": "{\"verdict_key\": \"raw_only_unknown\", \"request_count\": 6, \"cache\": \"/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NULS/20261011T002305Z\"}",
+    "json_validation": "python3 -m json.tool RESULT.json, PROPOSED_ROW.json and cache manifest.json: exit 0",
+    "git_diff_check": "git diff --check: exit 0"
+  },
+  "content_commit_sha": "2d06add9",
+  "git_status": "clean after final commit; verified in REPORT-T065 and final command output",
+  "conclusion_key": "raw_only_unknown"
+}
