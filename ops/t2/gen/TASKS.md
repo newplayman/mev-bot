@@ -389,3 +389,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T02:58:34Z T146 AU3a1fb748首验拒绝：7tests过，但真实重复同Swap计2/missingprepost/全局hashnamespace/response自证intent；parent-review1证据。最终high worker98562/guard98563 wrapper98559/guard98560，原deadline2026-10-11T03:23:30.254294+00:00；actual1≤2/不改M/不旧M第三审。
 
 - 2026-10-11T03:12:28Z T148 AU6dd05529第二最终部分接受：source9/main12tests，source539inputSHA/12rawpair复跑；父目录修正791inputSHA/775raw/150pair/12样本，M SHA不变；原523/100与父775/150分报。失败/ordinary/真实闭环NOT_TESTED，net/G015UNKNOWN，不第三审。
+
+- 2026-10-11T03:13:33Z T149 自提AV新fullblock对象→receipt输入功能，理由补公共Mfailed/单Swap候选缺口，非旧AU/M第三审；pureoffline g024d/ab≤1200raw/5样本，不改M/AU。直接medium worker1305/guard1306 wrapper1302/guard1303，deadline2026-10-11T03:42:59.870829+00:00，actual1≤2。
