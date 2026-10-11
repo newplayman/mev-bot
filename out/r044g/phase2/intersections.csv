@@ -1,0 +1,7 @@
+category,watchlist_pools,watchlist_total,watchlist_pct,e_fail_rows,e_fail_rows_total,e_fail_rows_pct,e_fail_pools,e_fail_pools_total,e_fail_pools_pct,cd_636_txs,cd_636_txs_total,cd_636_txs_pct,cd_636_pools,cd_636_pools_total,cd_636_pools_pct,cd_759_txs,cd_759_txs_total,cd_759_txs_pct,cd_759_pools,cd_759_pools_total,cd_759_pools_pct,degenerate_flag
+Uniswap V3,205,429,47.79%,14599,16362,89.23%,19,54,35.19%,428,636,67.30%,63,203,31.03%,480,759,63.24%,70,220,31.82%,NORMAL
+Slipstream 类 6-word,86,429,20.05%,509,16362,3.11%,4,54,7.41%,164,636,25.79%,30,203,14.78%,171,759,22.53%,34,220,15.45%,DEGENERATE
+Algebra globalState,44,429,10.26%,16362,16362,100.00%,24,54,44.44%,68,636,10.69%,14,203,6.90%,78,759,10.28%,14,220,6.36%,NORMAL
+Pancake V3,3,429,0.70%,0,16362,0.00%,0,54,0.00%,0,636,0.00%,0,203,0.00%,0,759,0.00%,0,220,0.00%,DEGENERATE
+其他,91,429,21.21%,3044,16362,18.60%,7,54,12.96%,142,636,22.33%,18,203,8.87%,155,759,20.42%,19,220,8.64%,NORMAL
+UNKNOWN,0,429,0.00%,0,16362,0.00%,0,54,0.00%,0,636,0.00%,0,203,0.00%,0,759,0.00%,0,220,0.00%,DEGENERATE

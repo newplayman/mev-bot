@@ -1,0 +1,16 @@
+[DONE] R044G阶段一：离线collector/测试/raw初析已交付；采集状态PREPARED_NOT_RUN
+- 新增 `tools/r044g_fork_diagnostics.py`；只读JSON-RPC collector，Ethereum Keccak-256，固定head、每池factory/slot0/globalState/code，cluster维度含factory地址合法性、返回状态/长度、runtime bytecode Keccak-256。
+- 生成参数源 `out/r044g/phase1/collector-run-v2/watchlist.source.json`；SHA256=`cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f`。
+- watchlist 1,080池：V3且非V4 429；V4 616；其他 35；待采请求1,719/2,048，预计不截断。Collector配置execute=false，未发任何RPC。
+- 边界：batch≤50、并发≤8、timeout/429/ID/JSON异常停止不重试；唯一run目录锁/持久budget；code3保留原error并标REVERT；乱序按ID配对；6/7 word及非标准长度原样记账；empty code单列。
+- 真实既有F smoke离线raw：100 raw=response ledger 100；slot0 n=81：6-word 26/81=32.10%，7-word 46/81=56.79%，code3 revert 9/81=11.11%。其余19条含metadata及getReserves，不纳入slot0分母。
+- 此smoke未采factory/globalState/code，协议族与部署真实性均UNKNOWN；6-word仅候选分叉布局，9 revert不自动认Algebra，官方factory/primary ABI证据缺失。
+- E：`LOCAL_STATE_NOT_INITIALIZED` 16,362/34,298 tri-incomplete rows=47.70%（行次，不是池或tx）；D/C：signal-no-order 636/759 FN tx=83.79%。这些分母不可互换；当前没有池级因果桥，关联状态UNKNOWN。
+- D的same-pool/window相关行不能替代同route因果；本阶段不将任何init次数折成可补订单。修复上限继续标ASSUMPTION_UPPER_BOUND。
+- 精确源码commit `9c89292f20eae30ba97457ae55b8fbfd60204be4` 已导出：`out/r044g/phase1/source/`，含SHA与行号片段。window.rs 610–617: `slot0`失败flag→`MULTICALL_SUBCALL_FAILED`；成功数据仅要求≥64 bytes，故6-word长度本身不会触发该错误。
+- 同文件aggregate3 decoder把任意非零success word当true，并将offset/length低64位转usize；最小方案先对齐factory/code/aggregate3 raw及call-index，再只针对复现的flag/offset/返回形状加校验/保留revert bytes。当前证据不支持直接改Rust，也未修改engine/I-Q工具/二进制。
+- 测试：`python3 -m pytest -q tests/test_r044g_fork_diagnostics.py` → 14 passed；覆盖6/7 word、code3原error、globalState形状、empty code、坏地址/坏factory word、乱序/跨ID、429、cap、cancel stop、Keccak向量、cluster key。
+- fake stdout SHA256见`phase1/artifact_manifest.json`；tests stdout SHA256见同manifest；raw初析SHA见`f_smoke_raw_analysis.json`。
+- 结论为负是可接受、甚至预期的结果；不得粉饰。小样本/分母接近0档应标DEGENERATE并排除总判，当前smoke三档n≥9；源码状态未产生根因结论。
+- 下一阶段：一级验收collector后在Ohio研究目录仅运行一次；若返回完整，按冻结watchlist池地址与E incomplete、C/D 636/759的pool集合做精确交集、类别占比、去重union与UNKNOWN，并据cluster给条件式最小修复案。
+- 过程偏差：曾误创建空文件`/tmp/none`（非配置外置TMPDIR），因禁删规则未删除；另`phase1/collector-run/`是旧计数口径的准备失败残留、无RPC且不可信，保留不删；有效准备目录仅为`collector-run-v2/`。需一级决定是否处置两处残留。未SSH、未连家庭endpoint、未联网、未触碰密钥/钱包/生产。

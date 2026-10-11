@@ -1,0 +1,157 @@
+FILE window.rs exact git show 9c89292f | lines 535-625
+535:         self.multicall_subcalls += calls1.len() as u64;
+536: 
+537:         let (res1_hex, err1) = client.call_raw("eth_call", &params1)?;
+538:         let res1_data = match res1_hex {
+539:             Some(h) => match decode_aggregate3(&h) {
+540:                 Ok(r) if r.len() == calls1.len() => r,
+541:                 Ok(_) => {
+542:                     self.multicall_rpc_failures += 1;
+543:                     let msg = if tick_spacing.is_none() {
+544:                         "TICKSPACING_CALL_FAILED: BATCH_DECODE_ERROR"
+545:                     } else {
+546:                         "SLOT0_CALL_FAILED: BATCH_DECODE_ERROR"
+547:                     };
+548:                     return Ok(fail(self, msg, tick_spacing.unwrap_or(1)));
+549:                 }
+550:                 Err(e) => {
+551:                     self.multicall_rpc_failures += 1;
+552:                     self.batch_decode_errors += 1;
+553:                     self.last_batch_decode_error = e;
+554:                     let msg = if tick_spacing.is_none() {
+555:                         "TICKSPACING_CALL_FAILED: BATCH_DECODE_ERROR"
+556:                     } else {
+557:                         "SLOT0_CALL_FAILED: BATCH_DECODE_ERROR"
+558:                     };
+559:                     return Ok(fail(self, msg, tick_spacing.unwrap_or(1)));
+560:                 }
+561:             },
+562:             None => {
+563:                 self.multicall_rpc_failures += 1;
+564:                 let reason = if tick_spacing.is_none() {
+565:                     format!(
+566:                         "TICKSPACING_CALL_FAILED: {}",
+567:                         err1.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
+568:                     )
+569:                 } else {
+570:                     format!(
+571:                         "SLOT0_CALL_FAILED: {}",
+572:                         err1.clone().unwrap_or_else(|| "EMPTY_BATCH_RESULT".to_string())
+573:                     )
+574:                 };
+575:                 return Ok(fail(self, &reason, tick_spacing.unwrap_or(1)));
+576:             }
+577:         };
+578: 
+579:         // Fee decoding (best effort)
+580:         let mut onchain_fee = None;
+581:         if do_read_fee {
+582:             let fee_idx = if tick_spacing.is_none() { 3 } else { 2 };
+583:             let (fee_ok, fee_rd) = &res1_data[fee_idx];
+584:             if *fee_ok && fee_rd.len() >= 32 {
+585:                 let fv = U256::from_be_slice(&fee_rd[0..32]);
+586:                 if fv < U256::from(PIPS_DENOMINATOR_V3) {
+587:                     onchain_fee = Some(fv.as_limbs()[0] as u32);
+588:                 }
+589:             }
+590:         }
+591: 
+592:         let mut k = 0;
+593:         if tick_spacing.is_none() {
+594:             let (ts_ok, ts_rd) = &res1_data[0];
+595:             k = 1;
+596:             if !ts_ok || ts_rd.is_empty() {
+597:                 return Ok(fail(
+598:                     self,
+599:                     "TICKSPACING_CALL_FAILED: MULTICALL_SUBCALL_FAILED",
+600:                     1,
+601:                 ));
+602:             }
+603:             if ts_rd.len() < 32 {
+604:                 return Ok(fail(self, "TICKSPACING_CALL_FAILED", 1));
+605:             }
+606:             tick_spacing = Some(to_signed_24(U256::from_be_slice(&ts_rd[0..32])));
+607:         }
+608:         let ts = tick_spacing.unwrap_or(1);
+609: 
+610:         let (s0_ok, s0_rd) = &res1_data[k];
+611:         if !s0_ok || s0_rd.len() < 64 {
+612:             let r = if !s0_ok {
+613:                 "SLOT0_CALL_FAILED: MULTICALL_SUBCALL_FAILED"
+614:             } else {
+615:                 "SLOT0_CALL_FAILED"
+616:             };
+617:             return Ok(fail(self, r, ts));
+618:         }
+619:         let sqrt_price_x96 = U256::from_be_slice(&s0_rd[0..32]);
+620:         let tick = to_signed_24(U256::from_be_slice(&s0_rd[32..64]));
+621: 
+622:         let (liq_ok, liq_rd) = &res1_data[k + 1];
+623:         if !liq_ok || liq_rd.len() < 32 {
+624:             return Ok(fail(self, "SLOT0_CALL_FAILED: LIQUIDITY_SUBCALL_FAILED", ts));
+625:         }
+
+FILE local_state.py exact git show 9c89292f | lines 945-970
+945:                 c_raw = _sub_hex(c_ok, c_rd)
+946:                 if c_raw and len(c_raw) >= 2 + 64 * 3:
+947:                     h = c_raw[2:]
+948:                     slip_cfg = (
+949:                         int(h[0:64], 16),
+950:                         int(h[64:128], 16),
+951:                         int(h[128:192], 16),
+952:                     )
+953:         k = 0
+954:         if tick_spacing is None:
+955:             ts_ok, ts_rd = res1[0]
+956:             k = 1
+957:             ts_raw = _sub_hex(ts_ok, ts_rd)
+958:             if ts_raw is None:
+959:                 return fail("TICKSPACING_CALL_FAILED" + ("" if ts_ok else ": MULTICALL_SUBCALL_FAILED"), 1)
+960:             tick_spacing = _to_signed(int(ts_raw, 16), 24)
+961:         slot0_raw = _sub_hex(*res1[k])
+962:         if slot0_raw is None or len(slot0_raw) < 2 + 64:
+963:             return fail("SLOT0_CALL_FAILED" + ("" if res1[k][0] else ": MULTICALL_SUBCALL_FAILED"), tick_spacing)
+964:         raw = bytes.fromhex(slot0_raw[2:])
+965:         sqrt_price_x96 = int.from_bytes(raw[0:32], "big")
+966:         tick = _to_signed(int.from_bytes(raw[32:64], "big"), 24)
+967:         liq_raw = _sub_hex(*res1[k + 1])
+968:         if liq_raw is None or len(liq_raw) < 2 + 64:
+969:             # R20-LBATCH (review MAJOR-2): a failed/short liquidity() sub-call fails the WHOLE window.
+970:             # Never write liquidity=0 into the window (and from there into PoolState.liquidity).
+
+FILE tri_runner.rs exact git show 9c89292f | lines 250-284
+250:                             incomplete_reason = Some(format!("MISSING_POOL_META: {}", pid.to_hex()));
+251:                             break;
+252:                         }
+253:                     };
+254: 
+255:                     if !pl.store.states.contains_key(pid) {
+256:                         state_complete = false;
+257:                         incomplete_reason = Some(format!("MISSING_POOL_STATE: {}", pid.to_hex()));
+258:                         break;
+259:                     }
+260: 
+261:                     if pm.is_v3 || pm.is_v4 {
+262:                         let pkey = pid.to_hex().to_lowercase();
+263:                         match pl.lss.windows.get(&pid_key(pid)) {
+264:                             Some(w) => {
+265:                                 if !w.window.initialized {
+266:                                     state_complete = false;
+267:                                     let reason = if w.window.init_reason.is_empty() {
+268:                                         "UNINITIALIZED".to_string()
+269:                                     } else {
+270:                                         w.window.init_reason.clone()
+271:                                     };
+272:                                     incomplete_reason = Some(format!(
+273:                                         "LOCAL_STATE_NOT_INITIALIZED: {}",
+274:                                         reason
+275:                                     ));
+276:                                     break;
+277:                                 } else {
+278:                                     cycle_windows.insert(pkey, w.to_quote_window());
+279:                                 }
+280:                             }
+281:                             None => {
+282:                                 state_complete = false;
+283:                                 incomplete_reason = Some(format!("MISSING_WINDOW: {}", pid.to_hex()));
+284:                                 break;

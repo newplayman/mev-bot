@@ -1,0 +1,56 @@
+{
+  "source": "existing R044F path3-smoke only; no rerun",
+  "raw_files": 10,
+  "raw_response_count": 100,
+  "ledger_count": 100,
+  "selector_buckets": {
+    "0x0902f1ac|OTHER_LENGTH": 10,
+    "0x3850c7bd|6_WORD": 26,
+    "0x3850c7bd|7_WORD": 46,
+    "0x3850c7bd|REVERT": 9,
+    "eth_blockNumber|META": 1,
+    "eth_chainId|META": 1,
+    "eth_getLogs|META": 6,
+    "eth_syncing|META": 1
+  },
+  "slot0_total": 81,
+  "slot0_shape_counts": {
+    "6_WORD": 26,
+    "7_WORD": 46,
+    "REVERT": 9
+  },
+  "slot0_denominators": {
+    "6_WORD": {
+      "n": 26,
+      "denominator": 81,
+      "fraction": 0.32098765432098764,
+      "status": "CALCULATED"
+    },
+    "7_WORD": {
+      "n": 46,
+      "denominator": 81,
+      "fraction": 0.5679012345679012,
+      "status": "CALCULATED"
+    },
+    "REVERT": {
+      "n": 9,
+      "denominator": 81,
+      "fraction": 0.1111111111111111,
+      "status": "CALCULATED"
+    }
+  },
+  "family_attribution": "UNKNOWN: R044F sampled slot0/getReserves only; no factory(), globalState(), or code SHA for these pools",
+  "candidate_labels_only": true,
+  "sha256_raw_files": {
+    "batch-01.json": "e4ba464498eefa4235a5ec3991e0ea2c0300493a494f4b6d87b680958f6a80c5",
+    "batch-02.json": "ef152718b9a9a2e0eb314417368f7b366dbaaf053bf34b14647a09676a1f684a",
+    "batch-03.json": "734f600c608b17c02726003d6a3d16fa029efebe4fc23f0921e386182db8887a",
+    "batch-04.json": "0f2c3b30a84e008ef4430f97ae7e84fd6e75dca564869fc743e1e48255006556",
+    "batch-05.json": "3767a0f1fc283f781e38f85d52dff4077d1fe1cf86eeb31559693ae9c68d3dd4",
+    "batch-06.json": "7163335bb7d38523fa62176911bd6083ff7deb89b3800ad570eb0b42ba586fe3",
+    "batch-07.json": "38bc46f103310d01b399a0b3baf2816477ca6890dd3549deb8db56a40cf2335d",
+    "batch-08.json": "9536f1bde30b27aef68d48e2cfbbd090c76da43f5cc0bb0bc7e38d43ba313407",
+    "batch-09.json": "e41b30d7f955edf3c959151b4d7d662ffbbe6900a93e245423bbe8d8a8d64f5d",
+    "batch-10.json": "907920549e824e2614d567fe36e1a311e3c0842d00a7faf9f32bdf9a63f640a3"
+  }
+}
