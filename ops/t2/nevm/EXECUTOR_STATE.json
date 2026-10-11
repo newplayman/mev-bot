@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T06:23:56.472708+00:00",
+  "utc": "2026-10-11T06:27:52.704861+00:00",
   "status": "AGY_MINIMAL_PROBE_RECOVERED",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "agy",
@@ -31,8 +31,10 @@
   "active_tasks": [
     {
       "task": "NC",
-      "executor_pid": 79601,
-      "deadline_utc": "2026-10-11T06:44:25.594535+00:00"
+      "executor_pid": 86358,
+      "deadline_utc": "2026-10-11T07:12:25.016778+00:00",
+      "model_effort": "high",
+      "first_medium_failure_evidence": "ops/t2/nevm/NC/T2_AUDIT_T084.json"
     },
     {
       "task": "ND",

@@ -1,0 +1,108 @@
+{
+  "utc": "2026-10-11T06:27:25.016778+00:00",
+  "source_commit": "d28c74e14727b45e8b73d28a251b2b29d77b9fbb",
+  "source_sha256": "7f88fc0e0bce60e458d6d8021f37028774f66f416841185c76e702355dc86abb",
+  "tests": "12 unittest actual OK",
+  "t2c_three_raw": [
+    {
+      "tx": "0xdca5b9cb28f8afeef50b6e704ed831953a53b3e2df1eeab241d8920794b07b27",
+      "from": "0xdd036474388108b3b1304db2c88c951d6d95038c",
+      "to": "0xdd036474388108b3b1304db2c88c951d6d95038c",
+      "status": "0x1",
+      "fee_wei": "1470012626380061220",
+      "swap_logs": 2,
+      "analyze": {
+        "cyclic": true,
+        "pos": {
+          "0xcb444e90d8198415266c6a2724b7900fb12fc56e": 1559016373939996989797,
+          "0x2a22f9c3b484c3629090feed35f17ff8f88f76f0": 1584848
+        },
+        "pos_swap": {
+          "0xcb444e90d8198415266c6a2724b7900fb12fc56e": 1559016373939996989797,
+          "0x2a22f9c3b484c3629090feed35f17ff8f88f76f0": 1584848
+        },
+        "neg": {},
+        "wrapped_native": null,
+        "native_wrap_net": 0,
+        "venue_unbalanced": {},
+        "v4_unexplained": false
+      },
+      "old_gas_native": 1.4700126263800612
+    },
+    {
+      "tx": "0xaded0580a72c9b96b6b8ff6e1a1d88258f64bdb690b4f208583f0a44f8f8fd32",
+      "from": "0xdd036474388108b3b1304db2c88c951d6d95038c",
+      "to": "0xdd036474388108b3b1304db2c88c951d6d95038c",
+      "status": "0x1",
+      "fee_wei": "257920784447209884",
+      "swap_logs": 2,
+      "analyze": {
+        "cyclic": true,
+        "pos": {
+          "0xcb444e90d8198415266c6a2724b7900fb12fc56e": 631175716344325812407,
+          "0x2a22f9c3b484c3629090feed35f17ff8f88f76f0": 280968
+        },
+        "pos_swap": {
+          "0xcb444e90d8198415266c6a2724b7900fb12fc56e": 631175716344325812407,
+          "0x2a22f9c3b484c3629090feed35f17ff8f88f76f0": 280968
+        },
+        "neg": {},
+        "wrapped_native": null,
+        "native_wrap_net": 0,
+        "venue_unbalanced": {},
+        "v4_unexplained": false
+      },
+      "old_gas_native": 0.2579207844472099
+    },
+    {
+      "tx": "0x7ddeb1b5db5d08fb31b8881216eae0369e1a301534c47d44031d85d842d176fa",
+      "from": "0x6e5764dcace544a7b5b36e6b2ea38f8866611c43",
+      "to": "0x9013598cd17e2a3cf704fd264158f4aba5d830e3",
+      "status": "0x1",
+      "fee_wei": "3447685103322894",
+      "swap_logs": 2,
+      "analyze": {
+        "cyclic": true,
+        "pos": {
+          "0x420ca0f9b9b604ce0fd9c18ef134c705e5fa3430": 100428490971206899,
+          "0xcb444e90d8198415266c6a2724b7900fb12fc56e": 472420871927201649907
+        },
+        "pos_swap": {
+          "0x420ca0f9b9b604ce0fd9c18ef134c705e5fa3430": 100428490971206899,
+          "0xcb444e90d8198415266c6a2724b7900fb12fc56e": 472420871927201649907
+        },
+        "neg": {},
+        "wrapped_native": null,
+        "native_wrap_net": 0,
+        "venue_unbalanced": {},
+        "v4_unexplained": false
+      },
+      "old_gas_native": 0.003447685103322894
+    }
+  ],
+  "boundary_counterexamples": {
+    "1h_complete": {
+      "status": "DEGENERATE",
+      "excluded_from_total": true,
+      "reasons": [
+        "sample_hours<24"
+      ]
+    },
+    "6h_complete": {
+      "status": "DEGENERATE",
+      "excluded_from_total": true,
+      "reasons": [
+        "sample_hours<24"
+      ]
+    }
+  },
+  "decision": "PARTIAL_TRANSPORT_FIXES_ACCEPTED_ECONOMIC_CAMPAIGN_NOT_READY",
+  "defects": [
+    "failed fees linked only top3 tx.to, not same signer all actors; main trimmed_net ignores observed revert fees",
+    "evaluate_gate hard requires sample_hours24 so all hourly windows Base Arc excluded; no launch aggregation or docs output",
+    "failure_coverage literal PARTIAL even future full scan, no bounded complete failure acquisition path",
+    "boundary RpcPool not deadline controlled; launch resume loses requests spent failed window; child failures break entire multi-chain run",
+    "window slicing removes top3 each hour instead of campaign/day top3 and outlier excluded values can lower purported upper",
+    "F3 presets only isolated config; safety config HyperEVM2rps above public100req/min though not launched"
+  ]
+}
