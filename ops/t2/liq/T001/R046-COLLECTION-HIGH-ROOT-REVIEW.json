@@ -1,0 +1,19 @@
+{
+  "status": "ESCALATE_HIGH_BUDGET_EXHAUSTED_PARTIAL_DATA_ONLY",
+  "candidate": "1482eade",
+  "root_sample_tests": "2unittestPASS0.151s",
+  "worker_exit_code": 0,
+  "worker_end_utc": "2026-10-11T12:18:29.772132Z",
+  "high_deadline": "2026-10-11T12:18:42.614909Z",
+  "unreserved_trace_blocks": 9812,
+  "candidate_n_reported": 11017,
+  "trace_joined_candidates_reported": 4665,
+  "binding_unknown_candidates_reported": 11007,
+  "amount_usd_unknown_candidates": 11017,
+  "aggregate_winner": "UNKNOWN_DEGENERATE",
+  "descriptive_index_p50": 3,
+  "descriptive_warning": "multiSwapcandidatesnotacceptedatomicarbs;k1/firstSwapemitterdiagnosticnotacceptedallpoolcompetition",
+  "root_code_merge": false,
+  "raw_preserved": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r046-live/capture-1119",
+  "next_tier": "tier1direction no additionalhigh/sol"
+}

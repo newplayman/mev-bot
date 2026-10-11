@@ -1,13 +1,13 @@
-[BLOCKED] R046根controller1184176已启，守护PASS；12:01:47Z计划暂停已记录，真钱结果待对账。
+[ESCALATE] R046对手采集high1482eade部分交付，预算已尽；缺9812trace/绝大多数poolprice，真实可赢性UNKNOWN。
 最新方法INBOX10:30：比trigger块N与我方N+k idx，不再比毫秒Delta；50笔25官方25BR，至少25个含Swap触发块事后实证。
 触发high db0df7a2/65c2d0be接受，runner SHA7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0。
 根抽ABI与CLI50两项2PASS0.11s；worker78PASS2SKIP，旧双路30s cadence1PASS63.11s，资金函数未改。
 static arm64binary SHAd57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae/2240288bytes，Cargo.lock不改。
 controller3692ed36根2unittestPASS合ef17abae；rootwatch落盘两行修ae264453，watch23910/guard23911真实argv核PASS。
 排位high a931aa54/b74d0be0根生产抽2PASS0.13s，修重复触发/跨池并集/非套利前方Swap，缺前缀UNKNOWN。
-全窗采集medium超时124，已留11017候选/部分receipttrace断点；protocol/价格缺证据使n0不代表无套利，升high40min补齐。
+根两项2unittestPASS0.151s；11017多Swap候选/4665trace关联，仅位置描述p50=3非合格套利排位；未合候选summary。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。
-R041已有20/20回执块关联、k1 idx p50=3/p90=5可用作旧样本；新对手首位率与可赢性仍UNKNOWN。
+对手合格k1样本仍0/UNKNOWN，不能用4665多Swap候选诊断判可赢；high预算耗尽上报一级，原raw/checkpoint保留。
 预算da78db4f根验合d72b4b70；9原材料SHA一致，54settled含R04120笔，累计0.0627742242384663010USD/历史当日0USD。
 预算根5PASS+blockhash/重复SETTLED/nonce三反例拒，抽236/245/255独立receipt gas重算；原CLIvalidator差0。
 Ohio预算stage PASS：/home/ubuntu/ohio_research/r046-budget-20261011T1017Z，本地sourcepath/SHA绑定；不等于新运行预飞PASS。
