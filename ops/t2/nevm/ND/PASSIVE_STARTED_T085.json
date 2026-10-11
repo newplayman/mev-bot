@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-11T06:46:29.952712+00:00",
+  "deadline_utc": "2026-10-18T06:46:29.952712+00:00",
+  "collector_pid": 94496,
+  "collector_pgid": 94496,
+  "watcher_pid": 94497,
+  "runner_pid": 94495,
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z",
+  "collector_sha256": "5b07e21c1786e5bfa7b794756e8a9e1d44dc9d96ad98bad32b2db5a7492b505b",
+  "mode": "7day partial read-only sampler; UNKNOWN economics retained"
+}

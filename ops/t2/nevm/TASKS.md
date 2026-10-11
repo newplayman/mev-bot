@@ -329,3 +329,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T06:23:56.472708+00:00 | T083 N-D medium FAIL→high一次 | codex gpt-6-luna high45min；ND/T2_AUDIT_T083.json实际反例 | nevm/nd-hl-passive sourcea0e94637 | RUNNING 85117 截止2026-10-11T07:08:28.914506+00:00 | 283SHA/13tests有限证据已核；live net固定UNKNOWN、持续/actor未接、无池不启动7天；NC继续 |
 
 | 2026-10-11T06:27:52.704861+00:00 | T084 NC medium FAIL→high一次 | gpt-6-luna high45min；NC/T2_AUDIT_T084.json失败证据 | nevm/nc-census | RUNNING 86358 截止2026-10-11T07:12:25.016778+00:00 | 12tests/3T2c raw已核；M10失败费未进trim与小时判据/汇总缺口；ND high并行、长采暂不起 |
+
+| 2026-10-11T06:47:24.283029+00:00 | T085 N-D high最终有限接受→7day shell实跑 | high rc0/20tests+361raw+root35s smoke；不第三轮 | source58963466 + T2小修SHA5b07e21c1786 | COLLECTOR_RUNNING 94496/watcher94497 截止2026-10-18T06:46:29.952712+00:00 | 部分测量/经济UNKNOWN；NC high继续，模型不监督 |

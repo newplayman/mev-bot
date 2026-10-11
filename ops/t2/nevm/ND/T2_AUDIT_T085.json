@@ -1,0 +1,209 @@
+{
+  "utc": "2026-10-11T06:45:21.966349+00:00",
+  "source_commit": "58963466",
+  "verified_responses": 361,
+  "raw_spot_checks": [
+    {
+      "tag": "v3_pool_code",
+      "sha": "79c3bedb981ca3bdb235e2ccadf4a06aab5ae51c79bf717d92a92c1e08a0ec8c",
+      "request": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x",
+            "to": "0x73c84c41f11b945f3513af23d02e3b70390d0f64"
+          },
+          "latest"
+        ]
+      },
+      "value": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "error": {
+          "code": 3,
+          "message": "execution reverted"
+        }
+      }
+    },
+    {
+      "tag": "pool_token0",
+      "sha": "f60917d34b8e3324a175c6bda2e3a756acb4128e61ccb4e4bd589b6e20a39d46",
+      "request": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x0dfe1681",
+            "to": "0x73c84c41f11b945f3513af23d02e3b70390d0f64"
+          },
+          "latest"
+        ]
+      },
+      "value": "0x000000000000000000000000b8ce59fc3717ada4c02eadf9682a9e934f625ebb"
+    },
+    {
+      "tag": "pool_token1",
+      "sha": "ad2c88f0ae82568bd98ecebd2a7f8b72703d0e17f55dbfdbdc7b0975aef7ccdc",
+      "request": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0xd21220a7",
+            "to": "0x73c84c41f11b945f3513af23d02e3b70390d0f64"
+          },
+          "latest"
+        ]
+      },
+      "value": "0x000000000000000000000000f4d9235269a96aadafc9adae454a0618ebe37949"
+    },
+    {
+      "tag": "pool_slot0",
+      "sha": "50e2cfc9101f95a92252bcf1e6a3a179b9718c0befb3d7f102bc7ed71702ef2e",
+      "request": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "method": "eth_call",
+        "params": [
+          {
+            "data": "0x3850c7bd",
+            "to": "0x73c84c41f11b945f3513af23d02e3b70390d0f64"
+          },
+          "latest"
+        ]
+      },
+      "value": "0x000000000000000000000000000000000000000079f1bec65e41398b841c145bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc60f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000660000000000000000000000000000000000000000000000000000000000000001"
+    },
+    {
+      "tag": "l2book_@209",
+      "sha": "cf09a3cd1cbf71c7dd4b9038b7add8e45c162eaa4f332d0b02cde9eb3ff9f6bc",
+      "request": {
+        "coin": "@209",
+        "type": "l2Book"
+      },
+      "value": {
+        "coin": "@209",
+        "time": 1791700093113,
+        "levels": [
+          [
+            {
+              "px": "3688.1",
+              "sz": "0.05",
+              "n": 1
+            },
+            {
+              "px": "3688.0",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3665.6",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3616.1",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3600.0",
+              "sz": "1.0",
+              "n": 1
+            },
+            {
+              "px": "3588.0",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3565.6",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3555.0",
+              "sz": "0.86",
+              "n": 1
+            },
+            {
+              "px": "3514.1",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3461.6",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3407.9",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3353.2",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3297.3",
+              "sz": "0.01",
+              "n": 1
+            },
+            {
+              "px": "3240.3",
+              "sz": "0.01",
+              "n": 1
+            }
+          ],
+          [
+            {
+              "px": "4860.0",
+              "sz": "1.0",
+              "n": 1
+            },
+            {
+              "px": "4865.0",
+              "sz": "1.0",
+              "n": 1
+            },
+            {
+              "px": "4870.0",
+              "sz": "1.0",
+              "n": 1
+            },
+            {
+              "px": "4875.0",
+              "sz": "1.0",
+              "n": 1
+            },
+            {
+              "px": "4890.0",
+              "sz": "1.78",
+              "n": 1
+            }
+          ]
+        ]
+      }
+    }
+  ],
+  "tests_actual": "20 passed in 0.03s",
+  "decision": "LIMITED_READ_ONLY_SAMPLER_ACCEPTED_WITH_UNKNOWN_ECONOMICS",
+  "local_repairs": [
+    "append accounting correct",
+    "normal deadline complete",
+    "watcher sh invocation and primary T2_ART"
+  ],
+  "limitations": [
+    "one proven zero active liquidity pool",
+    "only 3 of13 mapped markets targeted",
+    "native_quote_price absent unless proven configured; live net may remain UNKNOWN",
+    "concentration sampled hourly swaps not proven arbitrage cluster share",
+    "5sec cadence best effort within50RPC/min; persistence only if sync burst proves"
+  ]
+}

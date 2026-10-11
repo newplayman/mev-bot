@@ -1,0 +1,17 @@
+# N-D 七天只读被动测量
+- 状态：RUNNING；两轮后有限接受，只承诺被动采样，不宣布经济通过。
+- 启动 UTC 2026-10-11T06:46:29.952712+00:00；硬截止 2026-10-18T06:46:29.952712+00:00。
+- collector 94496，watcher 94497，runner 94495；实际ps核实。
+- data `/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z`；日报/最终报告在该目录，watcher每日与终止通知；无模型监督/cron/自启。
+- RPC公共只读≤50req/min（含报价、扫描、重试）；HL≤600weight/min；getLogs≤1000块、失败缩块；8GiB与剩余盘2GiB。
+- 原始361响应SHA/bytes核实；20tests复跑PASS。当前源码 SHA 5b07e21c1786e5bfa7b794756e8a9e1d44dc9d96ad98bad32b2db5a7492b505b；原high源另存ND/ACCEPTED_T085。
+- 本线35秒smoke实际exit0，chain999，53请求manifest，2quote cycles；bootstrap无错误。
+- 高档原始XAUT0/USDT0池0x73c84c41f11b945f3513af23d02e3b70390d0f64活跃流动性0。
+- 本线重新发现同对池0xa8ee47f759f90a88e7c0ed1734a62dc294cb43b1活跃liquidity1851548329raw，不能从首个空池推无行情。
+- 运行最多三个由spotMeta双边EVM地址证明的market；HYPE未有evmContract映射、Core USDC系统contract排除，覆盖仍部分。
+- 每5秒为目标频率，全局免费限流与扫描时可变慢，记录实际时戳与stale；不是稳定5秒承诺。
+- 每小时1000块Swap/CoreWriter样本；七天历史清算增量读取，协议ABI区别解析；事件量≠奖励/套利净额。
+- gas换算参考native_quote_price仍缺证，net bps可能UNKNOWN；不假稳定币1USD，不用假配置价使判据通过。
+- 一秒持续性只允许同步相邻块报价证明；actor集中度仅真实receipt.from事件样本，非已证明跨层套利者份额。
+- 预注册n≥100/有效率≥80%/净正≥15%，持续≥2一秒块、top1<60%；七天不能满足则按指令弃，数据缺失与无机会区分。
+- 最终经济、可达日净、全链竞争：UNKNOWN；付费/交易/钱包均未触达。

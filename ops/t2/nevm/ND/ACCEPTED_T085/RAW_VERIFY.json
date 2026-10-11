@@ -1,0 +1,283 @@
+{
+  "integrity_failures": [],
+  "manifest_entries": 362,
+  "raw_responses_verified": 361,
+  "spot_checks": {
+    "chain_id": {
+      "raw_sha256": "430f684fbe48ec1e680bfacf8a2bea38f365e868bc8874eebe9e26e360983a9a",
+      "value": 999
+    },
+    "corewriter_logs": {
+      "jsonrpc_error": {
+        "code": -32005,
+        "message": "rate limited"
+      },
+      "log_count": "UNKNOWN",
+      "raw_sha256": "dff53485ca6caf4bfcfa680cf943e432474d66b044e4ec19a2915fa036921026"
+    },
+    "hyperswap_v3_factory_call": {
+      "raw_sha256": "d6270a96c74e698681cb7c0012a25d17a018228bca3a631fd19a384e561ca22a",
+      "result": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "selector": "0x1698ee82",
+      "to": "0xb1c0fa0b789320044a6f623cfe5ebda9562602e3",
+      "zero_address": true
+    },
+    "l2_book": {
+      "best_ask": {
+        "n": 1,
+        "px": "0.11812",
+        "sz": "1417.0"
+      },
+      "best_bid": {
+        "n": 1,
+        "px": "0.118",
+        "sz": "2000.0"
+      },
+      "coin": "PURR/USDC",
+      "fixed_quote_unit_depth": {
+        "asks": {
+          "200": {
+            "base_amount": 1693.107980028772,
+            "filled_quote_units": 200.0,
+            "full": true,
+            "requested_quote_units": 200,
+            "vwap_quote_units_per_base": 0.1181259567370306
+          },
+          "300": {
+            "base_amount": 2539.3374227938066,
+            "filled_quote_units": 300.0,
+            "full": true,
+            "requested_quote_units": 300,
+            "vwap_quote_units_per_base": 0.11814105416126099
+          }
+        },
+        "bids": {
+          "200": {
+            "base_amount": 1694.9152542372883,
+            "filled_quote_units": 200.0,
+            "full": true,
+            "requested_quote_units": 200,
+            "vwap_quote_units_per_base": 0.118
+          },
+          "300": {
+            "base_amount": 2542.602797795676,
+            "filled_quote_units": 300.0,
+            "full": true,
+            "requested_quote_units": 300,
+            "vwap_quote_units_per_base": 0.1179893297765922
+          }
+        }
+      },
+      "raw_sha256": "d9f0e0653e3ea1da16f1a607e8e421f4e4fe93f5b375fe75b88fc722e8f91a53",
+      "time_ms": 1791698674079,
+      "usd_conversion": "UNKNOWN: no observed quote-token/USD pair or allowed independent USD oracle"
+    },
+    "l2_book_209": {
+      "best_ask": {
+        "n": 1,
+        "px": "4860.0",
+        "sz": "1.0"
+      },
+      "best_bid": {
+        "n": 1,
+        "px": "3688.1",
+        "sz": "0.05"
+      },
+      "coin": "@209",
+      "depth_quote_token_units": {
+        "asks": {
+          "200": {
+            "filled_base": 0.0411522633744856,
+            "filled_quote_units": 200.0,
+            "full_depth": true,
+            "unfilled_quote_units": 0,
+            "vwap_quote_units_per_base": 4860.0
+          },
+          "300": {
+            "filled_base": 0.06172839506172839,
+            "filled_quote_units": 300.0,
+            "full_depth": true,
+            "unfilled_quote_units": 0,
+            "vwap_quote_units_per_base": 4860.0
+          }
+        },
+        "bids": {
+          "200": {
+            "filled_base": 0.05422857917570499,
+            "filled_quote_units": 200.0,
+            "full_depth": true,
+            "unfilled_quote_units": 0,
+            "vwap_quote_units_per_base": 3688.0922023050575
+          },
+          "300": {
+            "filled_base": 0.08163833333333334,
+            "filled_quote_units": 300.0,
+            "full_depth": true,
+            "unfilled_quote_units": 0,
+            "vwap_quote_units_per_base": 3674.7442990425247
+          }
+        }
+      },
+      "raw_sha256": "d87afaed49187f3c9b0d987c5d551491c906fd8858193082170bd9b59340824b",
+      "time_ms": 1791700157849,
+      "usd_conversion": "UNKNOWN: USDT0/USD parity was not observed"
+    },
+    "spot_meta": {
+      "first_3": [
+        {
+          "market": "PURR/USDC",
+          "tokens": [
+            {
+              "address": "0x9b498c3c8a0b8cd8ba1d9851d40d186f1872b44e",
+              "evm_extra_wei_decimals": 13,
+              "name": "PURR",
+              "weiDecimals": 5
+            },
+            {
+              "address": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+              "evm_extra_wei_decimals": -2,
+              "name": "USDC",
+              "weiDecimals": 8
+            }
+          ]
+        },
+        {
+          "market": "@1",
+          "tokens": [
+            {
+              "address": "0xa320d9f65ec992eff38622c63627856382db726c",
+              "evm_extra_wei_decimals": 10,
+              "name": "HFUN",
+              "weiDecimals": 8
+            },
+            {
+              "address": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+              "evm_extra_wei_decimals": -2,
+              "name": "USDC",
+              "weiDecimals": 8
+            }
+          ]
+        },
+        {
+          "market": "@4",
+          "tokens": [
+            {
+              "address": "0x52e444545fbe9e5972a7a371299522f7871aec1f",
+              "evm_extra_wei_decimals": 13,
+              "name": "JEFF",
+              "weiDecimals": 5
+            },
+            {
+              "address": "0x6b9e773128f453f5c2c60935ee2de2cbc5390a24",
+              "evm_extra_wei_decimals": -2,
+              "name": "USDC",
+              "weiDecimals": 8
+            }
+          ]
+        }
+      ],
+      "markets": 330,
+      "overlap_market_count": 159,
+      "raw_sha256": "a84545ef4addc99185c5124f216902af6375ea43e8c64637bb546e3738863fc5",
+      "tokens": 503
+    },
+    "uniswap_v3_factory_call": {
+      "raw_sha256": "d6270a96c74e698681cb7c0012a25d17a018228bca3a631fd19a384e561ca22a",
+      "result": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "selector": "0x1698ee82",
+      "to": "0xf0db7b58379503491d857db50ac9ece64c653918",
+      "zero_address": true
+    },
+    "verified_live_pool_probe": {
+      "factory": "0xb1c0fa0b789320044a6f623cfe5ebda9562602e3",
+      "factory_getPool_fee_units": 100,
+      "factory_response_sha256": "0471eca9ad0ee864453377b91357e8aea99781d98560e506aeef57b1341a7ba4",
+      "mapped_token_decimals": {
+        "USDT0": {
+          "chain_decimals": 6,
+          "match": true,
+          "raw_sha256": "0665affd45e46e65eca43e938fe63e22a8ceece0894abfa49d43d468655f681e",
+          "spot_meta_formula_decimals": 6
+        },
+        "XAUT0": {
+          "chain_decimals": 6,
+          "match": true,
+          "raw_sha256": "0665affd45e46e65eca43e938fe63e22a8ceece0894abfa49d43d468655f681e",
+          "spot_meta_formula_decimals": 6
+        }
+      },
+      "pool_address": "0x73c84c41f11b945f3513af23d02e3b70390d0f64",
+      "pool_code": {
+        "code_bytes": 21797,
+        "raw_sha256": "6a5b36e0bbcd79190747efdfd442b0f0ec4a87675a0b791bcb89a8f83a094da0",
+        "status": 200,
+        "value": "OMITTED: verified raw bytecode retained in external data_dir"
+      },
+      "pool_fee": {
+        "decoded": 100,
+        "raw_sha256": "dcca64d62b710de27a9720e20be06499915cef1346309a46765227e2faf343ff",
+        "status": 200,
+        "value": "0x0000000000000000000000000000000000000000000000000000000000000064"
+      },
+      "pool_liquidity": {
+        "decoded": "0",
+        "raw_sha256": "d6270a96c74e698681cb7c0012a25d17a018228bca3a631fd19a384e561ca22a",
+        "status": 200,
+        "value": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "pool_slot0": {
+        "decoded": {
+          "observation_cardinality": 1,
+          "sqrt_price_x96": "37739938219788723758315607131",
+          "tick": -14833,
+          "unlocked": true
+        },
+        "raw_sha256": "50e2cfc9101f95a92252bcf1e6a3a179b9718c0befb3d7f102bc7ed71702ef2e",
+        "status": 200,
+        "value": "0x000000000000000000000000000000000000000079f1bec65e41398b841c145bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc60f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000660000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "pool_token0": {
+        "raw_sha256": "f60917d34b8e3324a175c6bda2e3a756acb4128e61ccb4e4bd589b6e20a39d46",
+        "status": 200,
+        "value": "0x000000000000000000000000b8ce59fc3717ada4c02eadf9682a9e934f625ebb"
+      },
+      "pool_token1": {
+        "raw_sha256": "ad2c88f0ae82568bd98ecebd2a7f8b72703d0e17f55dbfdbdc7b0975aef7ccdc",
+        "status": 200,
+        "value": "0x000000000000000000000000f4d9235269a96aadafc9adae454a0618ebe37949"
+      },
+      "quoter": {
+        "error": {
+          "code": 3,
+          "data": "0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010556e6578706563746564206572726f7200000000000000000000000000000000",
+          "message": "execution reverted: Unexpected error"
+        },
+        "raw_sha256": "80372037c463791cdbbc214d028cf516aa6ee52215934e6a4447ba9756b5bc4c",
+        "status": 200
+      },
+      "spot_meta_address_matches": [
+        {
+          "assets": [
+            {
+              "address": "0xf4d9235269a96aadafc9adae454a0618ebe37949",
+              "evm_extra_wei_decimals": -2,
+              "name": "XAUT0",
+              "weiDecimals": 8
+            },
+            {
+              "address": "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb",
+              "evm_extra_wei_decimals": -2,
+              "name": "USDT0",
+              "weiDecimals": 8
+            }
+          ],
+          "core_market": "@209"
+        }
+      ],
+      "token_arguments": [
+        "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb",
+        "0xf4d9235269a96aadafc9adae454a0618ebe37949"
+      ]
+    }
+  }
+}

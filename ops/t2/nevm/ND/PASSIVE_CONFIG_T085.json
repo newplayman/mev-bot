@@ -1,0 +1,86 @@
+{
+  "task": "N-D HyperCore/HyperEVM passive observations",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z",
+  "result_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z/RESULT.json",
+  "final_doc_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z/ND_HL_PASSIVE_CN.md",
+  "rpc_url": "https://rpc.hyperliquid.xyz/evm",
+  "hl_info_url": "https://api.hyperliquid.xyz/info",
+  "chain_id": 999,
+  "max_total_bytes": 8589934592,
+  "minimum_free_disk_bytes": 2147483648,
+  "max_response_bytes": 8388608,
+  "rpc_per_minute": 50,
+  "hl_weight_per_minute": 600,
+  "sample_interval_seconds": 5,
+  "max_pairs": 3,
+  "preferred_core_market": "@209",
+  "quote_stale_ms": 2000,
+  "depth_target_quote_units": [
+    200,
+    300
+  ],
+  "depth_usd_conversion": "UNKNOWN unless quote token/USD parity is observed; nominal quote-token units are not labeled USD",
+  "max_consecutive_errors": 5,
+  "duration_seconds": 604800,
+  "minimum_samples": 100,
+  "minimum_valid_quote_ratio": 0.8,
+  "minimum_positive_ratio": 0.15,
+  "required_persistent_one_second_blocks": 2,
+  "required_top1_share_below": 0.6,
+  "core_taker_fee_bps_reference": 7.0,
+  "core_taker_fee_source": "https://hyperliquid.gitbook.io/hyperliquid-docs/trading/fees (spot Tier 0 taker 0.070%=7 bps); reference only, account-specific userFees/actual fee remains UNKNOWN",
+  "v3_deployment_source": "https://developers.uniswap.org/docs/protocols/v3/deployments/v3-hyperevm-deployments",
+  "v3_factory": "0xf0db7b58379503491d857db50ac9ece64c653918",
+  "v3_quoter_v2": "0x7dfd4f31be6814d2906bde155c3e1b146eac1468",
+  "additional_v3_venues": [
+    {
+      "name": "HyperSwap V3",
+      "factory": "0xb1c0fa0b789320044a6f623cfe5ebda9562602e3",
+      "quoter_v2": "0x03a918028f22d9e1473b7959c927ad7425a45c7c",
+      "source": "https://docs.hyperswap.exchange/docs/amm/contracts/hyper-evm/v3/"
+    }
+  ],
+  "morpho_address": "0x68e37de8d93d3496ae143f2e900490f6280c57cd",
+  "morpho_address_source": "https://usefelix.gitbook.io/docs/developers/market-2-vanilla",
+  "hyperlend_pool": "0x00a89d7a5a02160f20150ebea7a2b5e4879a1a8b",
+  "hyperlend_source": "https://docs.hyperlend.finance/developer-documentation/contract-addresses",
+  "felix_deployment_manifest": "https://raw.githubusercontent.com/felixprotocol/felix-contracts/main/addresses/999.json",
+  "felix_trove_managers": {
+    "WHYPE": "0x3100f4e7bda2ed2452d9a57eb30260ab071bbe62",
+    "UBTC": "0xbbe5f227275f24b64bd290a91f55723a00214885",
+    "KHYPE": "0x7c07bb77b1cf9a5b40d92f805c10d90c90957e4a",
+    "WSTHYPE": "0x58446c58caa8a6f6cc8be343f812ebf0b997c001"
+  },
+  "event_abis": {
+    "corewriter": {
+      "address": "0x3333333333333333333333333333333333333333",
+      "event": "RawAction(address indexed user, bytes data)",
+      "topic0": "0x8c7f585fb295f7eb1e6aeb8fba61b23a4fe60beda405f0045073b185c74412e3",
+      "source": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/hyperevm/interacting-with-hypercore"
+    },
+    "uniswap_v3_swap": {
+      "event": "Swap(address indexed sender,address indexed recipient,int256 amount0,int256 amount1,uint160 sqrtPriceX96,uint128 liquidity,int24 tick)",
+      "topic0": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+    },
+    "hyperlend": {
+      "event": "LiquidationCall(address indexed collateralAsset,address indexed debtAsset,address indexed user,uint256 debtToCover,uint256 liquidatedCollateralAmount,address liquidator,bool receiveAToken)",
+      "topic0": "0xe413a321e8681d831f4dbccbca790d2952b56f977908e45be37335533e005286"
+    },
+    "morpho": {
+      "event": "Liquidate(bytes32 indexed id,address indexed caller,address indexed borrower,uint256 repaidAssets,uint256 repaidShares,uint256 seizedAssets,uint256 badDebtAssets,uint256 badDebtShares)",
+      "topic0": "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
+    },
+    "felix": {
+      "event": "Liquidation(uint256 _debtOffsetBySP,uint256 _debtRedistributed,uint256 _feUSDGasCompensation,uint256 _collGasCompensation,uint256 _collSentToSP,uint256 _collRedistributed,uint256 _collSurplus,uint256 _L_ETH,uint256 _L_feUSDDebt,uint256 _price)",
+      "topic0": "0x7243af9a1cff94d3429b2ee00b78c1c10589259f20dc167cb67704f38f9e824e",
+      "abi_source": "https://raw.githubusercontent.com/felixprotocol/felix-contracts/main/src/Interfaces/ITroveEvents.sol"
+    }
+  },
+  "scope_limits": [
+    "No trade, signature, wallet, key, bridge, Core order submission, private endpoint, paid service, installation, SSH, node or production access.",
+    "Pool discovery covers official Uniswap V3 and HyperSwap V3 factories at fee tiers 100, 500, 3000, 10000; other HyperEVM venues remain UNKNOWN.",
+    "One metadata-mapped HyperCore spot market is sampled, prioritizing @209 XAUT0/USDT0 where a HyperSwap V3 factory pool was found; HYPE native has no evmContract field in sampled spotMeta, and no direct HYPE/WHYPE mapping is inferred.",
+    "Pool presence does not imply usable liquidity: the observed @209 HyperSwap V3 0.01% pool has zero active liquidity and QuoterV2 reverted; no executable pool quote is available from this pool.",
+    "No liquidation event is counted as realized reward or net profit without actor, token-unit, price, gas and fee evidence."
+  ]
+}
