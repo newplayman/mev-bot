@@ -4,3 +4,4 @@
 |---|---|---|
 | 2026-10-11T14:52Z | c2-liq | C-000 接手对账完成：codex 在途 R046探针(8526)/adapter(483)/LH1(486)/LB夜控(51833)/LCB(29815) 均存活；R044G UNKNOWN；未派活 REPORT-C000.md |
 | 2026-10-11T15:16Z | c2-liq | C-001 开工：agy×4 派出（R044G/LB回看/LC-A2重做/R046分析脚本）；LH1 等486退出；LB夜控51833存活+23:20Z提醒；adapter 验收归 codex |
+| 2026-10-11T15:31Z | c2-liq | LH1 high 部分接受（28/28 状态+54测试；模拟UNKNOWN因V4主池未绑定）；二级从 trace 解出 PoolKey 且 keccak=poolId，发现原"主池"0x0d662a 不含 wsNET→派 LH1BIND 重算；R046 探针13322/adapter483 验收归 codex |
