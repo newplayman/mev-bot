@@ -1,0 +1,14 @@
+{
+  "task": "R045m-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045m-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045m-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045m-luna-medium/ops/t2/liq/T001/R045m-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T02:41:26.089915+00:00",
+  "deadline_utc": "2026-10-11T03:21:26.089915+00:00",
+  "rationale": "R045 standing next task; explicit four-hop economics for L15, distinct targeted cashflow closure; temporary medium authorization; 0RPC",
+  "worker_pid": 94237,
+  "wrapper_pid": 94236,
+  "independent_guard_pid": 94238
+}
