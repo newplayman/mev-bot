@@ -1,0 +1,17 @@
+[DONE] T199 11:25Z并行扩展G-I/G-J/G-K已派发
+- 已读最新INBOX；08:15Z临时用luna medium→high，10:10Z取消模型并发上限。
+- 三个独立worktree/branch，原GA4 high93603继续；不碰liq/nevm任务与分支。
+- G-I五协议ETH/Base/Arbitrum喂价60轮分类+首清算延迟，90min初步有界采集。
+- G-J Compound/Euler/Fluid/Aave v4-Arc概念核实及30–90d清算普查，120min阶段交付。
+- G-K wsNET/USDG每日三个OR门槛脚本，45min测试+cron配置交付，验收后挂本机cron。
+- GK非常驻模型；截至11/10；不改节点cron/服务，配置不碰其他crontab项。
+- 新三任务不使用Alchemy key2、不占G-A CU；公开同host共享锁<=1rps，429即停。
+- gi_oracle_schedule: luna medium worker98464/wrapper98458/守护98465+98459；截止2026-10-11T12:54:05.785759+00:00。
+- 全部launch.json档位与PID实际ps确认存活；退出15min内验收并notify，最多两轮。
+- gj_lending_census: luna medium worker98663/wrapper98658/守护98664+98659；截止2026-10-11T13:24:07.073983+00:00。
+- 全部launch.json档位与PID实际ps确认存活；退出15min内验收并notify，最多两轮。
+- gk_wsnet_trigger: luna medium worker98851/wrapper98848/守护98852+98849；截止2026-10-11T12:09:08.189259+00:00。
+- 全部launch.json档位与PID实际ps确认存活；退出15min内验收并notify，最多两轮。
+- 三档按可达net/infra+爆发期权；缺字段UNKNOWN，不以缺采集冒无A/零清算/放弃。
+- 数据/spec/launch/exit在外置gen/<task>/，代码文档commit后父抽样核原件。
+- 本轮仅派发完成，研究结论待交付；TASKS与状态更新、notify后结束，不轮询。

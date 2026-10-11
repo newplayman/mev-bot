@@ -494,3 +494,9 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T11:10:21Z T197 GA492034c7c状态/文档有界接受代码不合入：2事件tests，父2500request SHA/PRE+2499responseID/407新整数eventδ绑定过=144zero263healthy；合prior90=497verified+1UNKNOWN，3609未查。父fakeHF0 audit仍VERIFIED_FROM_RAW，通用collector/audit不合入。60820CU/shared174031；原期限/RPC2500到界，无追加采集/返修，整体三波经济UNKNOWN。
 
 - 2026-10-11T11:15:17.809924+00:00 T198 GA4续扫4107：11:10Z授权提高累计25000RPC/650000CU（shared800000不变）；medium语义验收失败fakeHF仍通过，升级codex gpt-6-luna high最终。wrapper93600/worker93603/worker守护93604/wrapper守护93601，截止2026-10-11T13:14:41.394886+00:00；spec/launch/exit在gen/ga4_base_scope/continue-high-*；497原verified复用，3610待证，429/预算即停，退出15min内验收，非第三审。
+
+- 2026-10-11T11:24:47.092088+00:00 T199 gi_oracle_schedule 独立派发codex gpt-6-luna medium（08:15Z用户临时切换；并发上限10:10Z已撤）；worker98464/wrapper98458/worker守护98465/wrapper守护98459；deadline2026-10-11T12:54:05.785759+00:00；spec=外置gen/gi_oracle_schedule/SPEC_CN.md，退出15min验收，失败升high一次、最终仅已证部分，无key2/不占GA CU。
+
+- 2026-10-11T11:24:47.092088+00:00 T199 gj_lending_census 独立派发codex gpt-6-luna medium（08:15Z用户临时切换；并发上限10:10Z已撤）；worker98663/wrapper98658/worker守护98664/wrapper守护98659；deadline2026-10-11T13:24:07.073983+00:00；spec=外置gen/gj_lending_census/SPEC_CN.md，退出15min验收，失败升high一次、最终仅已证部分，无key2/不占GA CU。
+
+- 2026-10-11T11:24:47.092088+00:00 T199 gk_wsnet_trigger 独立派发codex gpt-6-luna medium（08:15Z用户临时切换；并发上限10:10Z已撤）；worker98851/wrapper98848/worker守护98852/wrapper守护98849；deadline2026-10-11T12:09:08.189259+00:00；spec=外置gen/gk_wsnet_trigger/SPEC_CN.md，退出15min验收，失败升high一次、最终仅已证部分，无key2/不占GA CU。
