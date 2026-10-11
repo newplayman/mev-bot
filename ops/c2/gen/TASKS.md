@@ -23,3 +23,5 @@
 | 2026-10-11T18:10Z | C111a Base 60d 每日毛额分布（离线，U26D） | Haiku high；单问题离线统计 | 子代理 | ACCEPT（父复算 CSV 一致）：60d 合计 $961k，修剪均值 $1,801/天，中位 $53，前3日占 75% | DATA/gen/c2/c111/daily_gross.json |
 | 2026-10-11T18:10Z | C111b Base 60d 清算 k 分布（毛额加权，key2 ≤150k CU，连接闸门：1 并发 ≤3 rps、429/4xx 即停、最坏 10,800 req/h） | Haiku xhigh；agy 长任务连续 3 次断连 | 子代理 | ACCEPT（父抽 2 笔一致；子代理违规 rm 自建临时文件已记录） | DATA/gen/c2/c111/k60d.json |
 | 2026-10-11T18:10Z | C111c 可达日净合成 + 同梯队成本清单 → REPORT-C111 | c2 自做 | — | DONE：低成本待命（爆发期权） | ops/c2/gen/REPORT-C111.md |
+| 2026-10-11T20:48Z | C112-A Base Morpho 纯被动影子观测器（持仓/预言机更新/赢家块·index·k/可达份额；净利=LIF+公开价离线估计；公共 RPC 优先，连接闸门，key2≤150k CU） | agy flash-high；构建+测试+20min 冒烟，7 天运行由 c2 启动 | wt-gen-c112-base-shadow / PID 78774 / +3h | 进行中 | DATA/gen/c2/c112/ |
+| 2026-10-11T20:48Z | C112-B 执行栈设计文档（只写方案，不写发送代码） | c2 自做 | — | DONE v1（数字待 A 实测替换） | ops/c2/gen/SPEC-C112-B-EXEC_CN.md |
