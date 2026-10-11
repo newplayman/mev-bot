@@ -265,3 +265,9 @@
 | 2026-10-11T00:47:42Z | G024AB | 386561b7有界接受，177PRE/POST/175bodySHA/2无body全核，2原锚3590s/352块；独立原日志候选1692/50样本原对复跑None。20块39同to匹配，3原失败执行费合53508425120482735740 wei；native/全费/net/G015UNKNOWN。最高档已交付通过，无需再升级。 |
 
 | 2026-10-11T00:47:42Z | G024AD | 127bfea3有界接受，64PRE/POST/64bodySHA全核；Morph初探3请求与成功窗口59请求分开，2原锚3599s/1853块；5原对复跑None。20块同to匹配0，旧输出失败费0仅空样本记账，费用推断UNKNOWN。Cronos403与Zeta端点RPC停用错误仅端点证据；全费/net/G015UNKNOWN。 |
+
+| 2026-10-11T00:48:31Z | G024AF | 新三链free只读，起agy medium按v2 quota实际失败续档；wrapper60659/worker61048/worker守护61049+整体PTY78318，01:48Z截止；实际活{'af': 61048, 'ag': 61035, 'ah': 61040} |
+
+| 2026-10-11T00:48:31Z | G024AG | 新三链free只读，起agy medium按v2 quota实际失败续档；wrapper60657/worker61035/worker守护61036+整体PTY58989，01:48Z截止；实际活{'af': 61048, 'ag': 61035, 'ah': 61040} |
+
+| 2026-10-11T00:48:31Z | G024AH | 新三链free只读，起agy medium按v2 quota实际失败续档；wrapper60658/worker61040/worker守护61041+整体PTY37399，01:48Z截止；实际活{'af': 61048, 'ag': 61035, 'ah': 61040} |
