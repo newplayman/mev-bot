@@ -311,3 +311,7 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T00:48:31Z | G024AG | 新三链free只读，起agy medium按v2 quota实际失败续档；wrapper60657/worker61035/worker守护61036+整体PTY58989，01:48Z截止；实际活{'af': 61048, 'ag': 61035, 'ah': 61040} |
 
 | 2026-10-11T00:48:31Z | G024AH | 新三链free只读，起agy medium按v2 quota实际失败续档；wrapper60658/worker61040/worker守护61041+整体PTY37399，01:48Z截止；实际活{'af': 61048, 'ag': 61035, 'ah': 61040} |
+
+| 2026-10-11T00:53:23Z | G024AF | 2d028bc6有界接受，38PRE/POST/37bodySHA/1无body全核；4真实锚，Viction3599s/Oasys3596s；Neon404仅端点证据。父修逐链UTC开始文本错误（原写00:29实23:49），raw窗口未改。两链仅标准topic候选0，不证活动0。 G015待齐 |
+
+| 2026-10-11T00:53:23Z | G024AH | 306d7961有界接受，68PRE/POST/66bodySHA/2无body全核；4真实锚，EDU2420s/3块、Superseed3600s/1801块；Zircuit15+15请求不拼连续窗。EDU9分16.57秒滞后（38分钟文本撤回）；Zircuit负0.41s只绝对120s阈值，旧manifest freshness_pass=False字段排除，时钟同步UNKNOWN。 G015待齐 |
