@@ -10,8 +10,9 @@ UTC 2026-10-11T12:58:55.070747+00:00；high rc0，worker tracked未commit；原�
 - 根测试count>200与price未知、前日窗口、>200早停partial三逻辑PASS；合成测试不是实际交易。
 - 最终early-stop补丁已双端SHA核及离线测试；live smoke使用此前修正版本，限制明确保留。
 - 三远端文件SHA与本地一致；无私钥/key/交易/账号/绕IP/cron/生产修改。
-- count-only scheduler53201/watch53202实际ps/RSS核；首次10/12 07Z、末次11/10 07Z，每次前UTC日。
+- count-only scheduler53542/watch53543实际ps/RSS核；首次10/12 07Z、末次11/10 07Z，每次前UTC日。
 - bonus换算仍未实现，两协议恒UNKNOWN；完整count OR bonus触发器尚未就绪，仅计数下界>200可报警。
 - 每次600attempt/.1rps/50共享页/30min/1GiB月/单响应8MiB；UNKNOWN有通知，不自动派模型重开研究。
 - 二档后按常设规则接受可用计数范围，未证奖励不追加经济模型；NC迁移/ND照原计划。
 - TASKS/状态板/closeout/状态更新，结束不轮询；证据T2_AUDIT_T112，runtime STARTED/PS_AUDIT。
+- 通知工具代码核实需T2_NAME/nevm与已识别DONE标签，补齐后替换本题待机轻量PID；旧53201/53202已停，不影响collector/其他线。

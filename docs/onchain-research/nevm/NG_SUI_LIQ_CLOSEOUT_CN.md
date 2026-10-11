@@ -8,7 +8,7 @@ NAVI10/08 gas中位138.88×，>=5×54.05%；其他日期1.01×/9.18%，爆发日
 触发条件：任一协议单日清算事件笔数>200，或估算执行者bonus>2000USD，notify一级重新评估；同时列unique tx数。
 观察前一完整UTC日；未知奖励/缺页不填0，已见事件下界>200可报警并说明coverage。
 每日一次07:00Z，计划首读10/12、末读11/10；API脚本在U26D，Mac有限scheduler负责SSH/回存/notify。
-计数触发器T112已部署并启动：Mac scheduler53201/watch53202，U26D公共API；bonus>2000换算尚未实现，恒UNKNOWN，完整OR条件未就绪。
+计数触发器T112已部署并启动：Mac scheduler53542/watch53543，U26D公共API；bonus>2000换算尚未实现，恒UNKNOWN，完整OR条件未就绪。
 不用系统cron，有限scheduler等价每日一次，不派模型持续监控；不自行重启研究。
 [NG1与NG2口径](NG_SUI_LIQ_ECON_CN.md)、[NG3余额核验](NG3_NAVI_REALIZED_CN.md)、[gas倍数](NG_GAS_PRICE_CN.md)。
 原始NG1/NG2/NG3/Gas交付冻结于各任务ACCEPTED目录；NG2参数情景非实际利润，候选标签已撤。

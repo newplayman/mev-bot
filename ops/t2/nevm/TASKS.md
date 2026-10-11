@@ -411,3 +411,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T12:47:24.554149+00:00 | T111 NI_THALA high两轮收口 | codex gpt-6-luna high | 57ecb339；11SHA/3ABI-error raw/2logic spot PASS | PARTIAL_ACCEPTED DATA_BLOCKED | 22模块；429→408；0取得真实tx不等于0清算，事件/净额UNKNOWN，不第三轮 |
 
 | 2026-10-11T12:58:55.070747+00:00 | T112 Sui count触发器两轮验收+小修部署 | luna high结束；二级必要小修 | 13旧+12新SHA/3NAVI raw/3逻辑spot；36而非旧0 | COUNT_ONLY_RUNNING 53201/watch53202 | 首读10/12 07Z前日，末11/10；bonus门槛不可用UNKNOWN，不重派 |
+
+| 2026-10-11T12:59:39.138387+00:00 | T112通知路由修正 | 二级小修 | t2-notify源码已核tag/name规则 | COUNT_ONLY_RUNNING 53542/watch53543 | 替换尚未读数的旧53201/53202；新PID为准，首末日不变 |

@@ -283,14 +283,16 @@
   ],
   "final_patch_smoke_limit": "root smoke prior to added early-stop block; final patch offline threshold-tested and deployed SHA checked; no extra live smoke",
   "scheduler_started": {
-    "utc": "2026-10-11T12:58:12.456388+00:00",
-    "scheduler_pid": 53201,
-    "watcher_pid": 53202,
+    "utc": "2026-10-11T12:59:39.138387+00:00",
+    "scheduler_pid": 53542,
+    "watcher_pid": 53543,
     "first_slot_utc": "2026-10-12T07:00:00Z",
     "last_slot_utc": "2026-11-10T07:00:00Z",
     "observe": "previous full UTC day",
     "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/daily_t112",
     "remote": "u26d:~/mev-research/nevm/sui_trigger_t108/runtime_t112",
-    "scope": "COUNT_ONLY known canonical event types; bonus unavailable; no model/auto-research; not full OR criterion implemented"
-  }
+    "scope": "COUNT_ONLY known canonical event types; bonus unavailable; no model/auto-research; not full OR criterion implemented",
+    "notification_fix": "explicit T2_NAME nevm in notify environment; [DONE] [TRIGGER] alerts routing"
+  },
+  "notification_routing_verified": "t2-notify recognized tags omit TRIGGER: prefix DONE; explicit T2_NAME needed because child env isolated"
 }

@@ -18,7 +18,7 @@ def classify_message(result, thresholds):
         triggers=[]
         if count is not None and count>thresholds['event_count_gt']: triggers.append('event_count='+str(count)+' > '+str(thresholds['event_count_gt']))
         if bonus is not None and bonus>thresholds['estimated_executor_bonus_usd']: triggers.append('estimated_executor_bonus_usd='+str(bonus)+' > '+str(thresholds['estimated_executor_bonus_usd']))
-        if triggers: lines.append('[TRIGGER] '+name+'; '+'; '.join(triggers)+'; coverage='+str(coverage))
+        if triggers: lines.append('[DONE] [TRIGGER] '+name+'; '+'; '.join(triggers)+'; coverage='+str(coverage))
         elif count is None or coverage!='COMPLETE': lines.append('[BLOCKED] '+name+'; count='+str(count)+'; coverage='+str(coverage))
         elif bonus is None: lines.append('[BLOCKED] '+name+' PRICE_BLOCKED; event_count='+str(count)+'; unique_tx='+str(row.get('unique_tx')))
         else: lines.append('[DONE] '+name+' event_count='+str(count)+' unique_tx='+str(row.get('unique_tx'))+' estimated_executor_bonus_usd='+str(bonus))
@@ -49,12 +49,12 @@ def main():
                 if result_path.exists(): message='UTC day='+observation_day+'; count-only monitor; bonus UNKNOWN\n'+classify_message(json.loads(result_path.read_text()),c['thresholds'])
                 else: message='[BLOCKED] result unavailable; ssh_exit_code='+str(rc)
                 (dest/'notification.txt').write_text(message+'\n')
-                notify_env={'T2_ART':c['notify']['t2_art'],'PATH':'/usr/local/bin:/usr/bin:/bin'}
+                notify_env={'T2_ART':c['notify']['t2_art'],'PATH':'/usr/local/bin:/usr/bin:/bin','T2_NAME':'nevm'}
                 subprocess.run([NOTIFY,message],env=notify_env,check=True,timeout=30)
                 (dest/'scheduler_exit.json').write_text(json.dumps({'exit_code':rc,'slot_utc':slot.isoformat(),'notify_command':NOTIFY})+'\n'); done.add(day)
         except Exception as e:
             # Persist failure without marking this date complete; advancing to the next slot prevents a catch-up burst.
-            dest.mkdir(parents=True,exist_ok=True); message='[BLOCKED] Sui daily monitor '+day+': '+type(e).__name__+': '+str(e); (dest/'BLOCKED.txt').write_text(message+'\n'); subprocess.run([NOTIFY,message],env={'T2_ART':c['notify']['t2_art'],'PATH':'/usr/local/bin:/usr/bin:/bin'},check=False,timeout=30); done.add(day)
+            dest.mkdir(parents=True,exist_ok=True); message='[BLOCKED] Sui daily monitor '+day+': '+type(e).__name__+': '+str(e); (dest/'BLOCKED.txt').write_text(message+'\n'); subprocess.run([NOTIFY,message],env={'T2_ART':c['notify']['t2_art'],'PATH':'/usr/local/bin:/usr/bin:/bin','T2_NAME':'nevm'},check=False,timeout=30); done.add(day)
         save_completed(state,done); slot=next_slot(slot)
     return 0
 if __name__=='__main__': raise SystemExit(main())
