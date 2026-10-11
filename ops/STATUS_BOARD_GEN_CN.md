@@ -293,3 +293,5 @@
 | 2026-10-11T01:12:04Z | T120 | G024AI | DONE bounded evidence | c4f0d3fe; raw RPC binding verified; economics UNKNOWN |
 
 | 2026-10-11T01:12:04Z | T121 | G024AJ | DONE bounded evidence | 14325532; raw RPC binding verified; economics UNKNOWN |
+
+| 2026-10-11T01:12:46Z | T122 | G024AL/G024AM | RUNNING | actual workers 65712,67178,67236; zero new collection; guards recorded |
