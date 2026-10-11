@@ -27,3 +27,5 @@
 | 21:58Z | C009 覆盖率审计（slack'≥2 $ 落在 engine watchlist / 池类型；Algebra 单列） | agy flash-medium | wt-c2liq-coverage / PID2695 guard2700 / 00:30Z | 接受（V4 口径二级重算）：FULL 5–25% | specs/C009-COVERAGE.md |
 | 21:58Z | C010 R-044G Algebra 修复实施（globalState，cargo 离线测试，不部署） | agy flash-high | wt-c2liq-algebra / PID2715 guard2720 / 01:00Z | 进行中 | specs/C010-ALGEBRA-FIX.md |
 | 21:58Z | C011 feed 闸门 mock 沙盒（断线/101 重置/429/403/挑战页/kill switch；Rust 握手补 UA） | agy flash-high | wt-c2liq-fgmock / PID2737 guard2742 / 01:00Z | 进行中 | specs/C011-FEEDGUARD-MOCK.md |
+| 22:20Z | C012（一级 C010）覆盖工程账：累计覆盖曲线、前 N 池类型与需补项人日、三档方案 | agy flash-high / 终判定性依据 | wt-c2liq-coverage / 见 dispatch / 01:30Z | 进行中 | specs/C012-COVERAGE-PLAN.md |
+| 22:20Z | C010-ALG Algebra 修复 | 降为最低优先级：做完就收，不追加 | PID2715 | 进行中 | — |
