@@ -1,0 +1,13 @@
+{
+  "task": "R045i-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i-high",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045i-high",
+  "model": "gemini-3.8-flash-high",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i-high/ops/t2/liq/T001/R045i-HIGH-SPEC.md",
+  "start_utc": "2026-10-11T00:26:09.107698+00:00",
+  "deadline_utc": "2026-10-11T01:11:09.107698+00:00",
+  "rationale": "v2 second tier after missing/malformed Transfer admitted into comparable population actual failure",
+  "worker_pid": 53332,
+  "wrapper_pid": 53331,
+  "independent_guard_pid": 53333
+}

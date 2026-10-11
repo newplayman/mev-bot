@@ -1,0 +1,94 @@
+{
+  "delivery": "90cdf877",
+  "tests": 14,
+  "real_coverage_equal": true,
+  "coverage": {
+    "total_receipts_loaded": 40183,
+    "successful_receipts": 24746,
+    "failed_receipts": 15437,
+    "complete_blocks": 3104,
+    "unique_pool_txs": 6994,
+    "comparable_tokenlegs": 11808,
+    "matched_exact": 11785,
+    "mismatches": 23,
+    "ambiguous": 173,
+    "unmapped": 1003
+  },
+  "missing_transfer_counter": {
+    "stats": {
+      "matched_exact": 0,
+      "mismatch": 2,
+      "unmapped_pool": 0,
+      "ambiguous_multi_swap": 0,
+      "ambiguous_lp_or_flash": 0,
+      "ambiguous_multi_in_transfers": 0,
+      "ambiguous_multi_out_transfers": 0,
+      "ambiguous_unexpected_in_transfer": 0,
+      "ambiguous_unexpected_out_transfer": 0,
+      "total_pool_tx_events": 1,
+      "total_token_legs_evaluated": 2
+    },
+    "labels": [
+      "CANDIDATE_SETTLEMENT_MISMATCH",
+      "CANDIDATE_SETTLEMENT_MISMATCH"
+    ]
+  },
+  "malformed_transfer_counter": {
+    "stats": {
+      "matched_exact": 0,
+      "mismatch": 2,
+      "unmapped_pool": 0,
+      "ambiguous_multi_swap": 0,
+      "ambiguous_lp_or_flash": 0,
+      "ambiguous_multi_in_transfers": 0,
+      "ambiguous_multi_out_transfers": 0,
+      "ambiguous_unexpected_in_transfer": 0,
+      "ambiguous_unexpected_out_transfer": 0,
+      "total_pool_tx_events": 1,
+      "total_token_legs_evaluated": 2,
+      "malformed_transfer_event": 1
+    },
+    "labels": [
+      "CANDIDATE_SETTLEMENT_MISMATCH",
+      "CANDIDATE_SETTLEMENT_MISMATCH"
+    ]
+  },
+  "samples": [
+    {
+      "tx": "0xaf267e8e4c29e7630b27ac210bede2f4a7b667c31e326dea2ae928bc84086871",
+      "swapLog": "0xb",
+      "transferLogs": [],
+      "raw_words_equal": true,
+      "gas_equal": true,
+      "delta_in": -8431736698094419,
+      "delta_out": 0
+    },
+    {
+      "tx": "0xaf267e8e4c29e7630b27ac210bede2f4a7b667c31e326dea2ae928bc84086871",
+      "swapLog": "0xb",
+      "transferLogs": [],
+      "raw_words_equal": true,
+      "gas_equal": true,
+      "delta_in": 0,
+      "delta_out": -1762859780253540424257722
+    },
+    {
+      "tx": "0x3a7558c089b4dedf292cd59d1af97e50ceb9d982dc59081457a1bbaa8bf0cb33",
+      "swapLog": "0x2f",
+      "transferLogs": [
+        46
+      ],
+      "raw_words_equal": true,
+      "gas_equal": true,
+      "delta_in": 1,
+      "delta_out": 0
+    }
+  ],
+  "blockers": [
+    "Missing Transfer still comparable/candidate, must UNKNOWN missing evidence",
+    "Malformed Transfer counted then discarded without invalidating leg",
+    "Report hardcoded mechanism and mixes ambiguity units, zero denom ratios0",
+    "Wrong report path; semantics missing traces UNKNOWN"
+  ],
+  "verdict": "FAIL"
+}
