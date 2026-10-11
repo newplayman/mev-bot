@@ -25,6 +25,6 @@
 | 2026-10-11T18:10Z | C111c 可达日净合成 + 同梯队成本清单 → REPORT-C111 | c2 自做 | — | DONE：低成本待命（爆发期权） | ops/c2/gen/REPORT-C111.md |
 | 2026-10-11T20:48Z | C112-A Base Morpho 纯被动影子观测器（持仓/预言机更新/赢家块·index·k/可达份额；净利=LIF+公开价离线估计；公共 RPC 优先，连接闸门，key2≤150k CU） | agy flash-high；构建+测试+20min 冒烟，7 天运行由 c2 启动 | wt-gen-c112-base-shadow / PID 78782 / +3h | 进行中 | DATA/gen/c2/c112/ |
 | 2026-10-11T20:48Z | C112-B 执行栈设计文档（只写方案，不写发送代码） | c2 自做 | — | DONE v1（数字待 A 实测替换） | ops/c2/gen/SPEC-C112-B-EXEC_CN.md |
-| 2026-10-11T20:51Z | C112c1 60d 回测：逐事件 k_hf（HF 首次<1 → 清算块，$ 加权，安静/崩盘日）+ 同块及后两块失败尝试数与成本（key2 ≤200k CU，闸门） | Haiku xhigh；单问题离线回测 | 子代理 / U26D c112_backtest | 进行中 | DATA/gen/c2/c112/c1/ |
+| 2026-10-11T20:51Z | C112c1 60d 回测：逐事件 k_hf（HF 首次<1 → 清算块，$ 加权，安静/崩盘日）+ 同块及后两块失败尝试数与成本（key2 ≤200k CU，闸门） | Haiku xhigh；单问题离线回测 | 子代理 / U26D c112_backtest | BLOCKED：U26D 出网 TLS 全断（20:59Z），0/930，104 CU；可续跑代码已交（未 live 验证）；子代理误写 U26D /tmp/.none（无密钥） | DATA/gen/c2/c112/c1/ |
 | 2026-10-11T20:51Z | C112c2 k≥2 事件抵押品退出净额（只读 quoter 或离线池深度）+ 立项式 | 待 c1 | — | 排队 | — |
 | 2026-10-11T20:51Z | C112d 被动到达延迟（newHeads / flashblocks / HTTP 基线，U26D 30 min，单连接闸门）；新机一次待 U26D 脚本验收后 | Haiku high | 子代理 / U26D c112_latency | 进行中 | DATA/gen/c2/c112/d/ |
