@@ -1,0 +1,17 @@
+[
+  {
+    "rank": 12,
+    "tx": "0x0b3100668a2f51590e6a2f356ca85266a1e124ebf8642de4b30749548731ab6e",
+    "identity_payload_verified": true
+  },
+  {
+    "rank": 1,
+    "tx": "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+    "identity_payload_verified": true
+  },
+  {
+    "rank": 2,
+    "tx": "0x536d42dddf99d8352a79b20345dfcfca28d4b8813578da08fd91647f6392fc10",
+    "identity_payload_verified": true
+  }
+]

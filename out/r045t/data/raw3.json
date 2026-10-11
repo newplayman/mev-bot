@@ -1,0 +1,280 @@
+[
+  {
+    "decoded_shape_count": 0,
+    "decoded_shapes": [],
+    "emitter": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+    "events": 872,
+    "joined_event_count": 872,
+    "joined_tx_count": 333,
+    "layout_status": "UNKNOWN",
+    "match_level": "LOCAL_SIGNATURE_ONLY",
+    "observed_blocks": 286,
+    "rank": 12,
+    "receipt_join_status": "JOINED",
+    "sample": {
+      "blockHash": "0x3720f9949279e57a7cd5b41f94140e2dadf42a3d0e10eb2c9f47bcff9ccdf4dd",
+      "blockNumber": "0x4c35c06",
+      "data": "0x000000000000000000000000f2a0be59ab76b96f957bd5e5b967f2b75e8db2690000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d16800000000000000000000000039dbed3a2bd333467115de45665cc57f813c4571000000000000000000000000000000000000000000000000000000000096d84f0000000000000000000000000000000000000000000000014c30c0896f8a55bf",
+      "emitter": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+      "logIndex": "0x2a",
+      "receipt_source_line": 21,
+      "receipt_source_line_sha256": "223536b2c8991fffb92d91902d5df267c2d12ce36dafb23a42863d46c6787ec7",
+      "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+      "same_tx_known_swap": true,
+      "topics": [
+        "0xa6fee24309b1d83d9ec7b9e4dbb73c6f882746efbfb26db7b7d9e9f2fb6dc95a"
+      ],
+      "transactionHash": "0x0b3100668a2f51590e6a2f356ca85266a1e124ebf8642de4b30749548731ab6e",
+      "transactionIndex": "0x3"
+    },
+    "samples": [
+      {
+        "blockHash": "0x3720f9949279e57a7cd5b41f94140e2dadf42a3d0e10eb2c9f47bcff9ccdf4dd",
+        "blockNumber": "0x4c35c06",
+        "data": "0x000000000000000000000000f2a0be59ab76b96f957bd5e5b967f2b75e8db2690000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d16800000000000000000000000039dbed3a2bd333467115de45665cc57f813c4571000000000000000000000000000000000000000000000000000000000096d84f0000000000000000000000000000000000000000000000014c30c0896f8a55bf",
+        "emitter": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "logIndex": "0x2a",
+        "receipt_source_line": 21,
+        "receipt_source_line_sha256": "223536b2c8991fffb92d91902d5df267c2d12ce36dafb23a42863d46c6787ec7",
+        "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+        "same_tx_known_swap": true,
+        "topics": [
+          "0xa6fee24309b1d83d9ec7b9e4dbb73c6f882746efbfb26db7b7d9e9f2fb6dc95a"
+        ],
+        "transactionHash": "0x0b3100668a2f51590e6a2f356ca85266a1e124ebf8642de4b30749548731ab6e",
+        "transactionIndex": "0x3"
+      },
+      {
+        "blockHash": "0x3720f9949279e57a7cd5b41f94140e2dadf42a3d0e10eb2c9f47bcff9ccdf4dd",
+        "blockNumber": "0x4c35c06",
+        "data": "0x0000000000000000000000008366a39cc670b4001a1121b8f6a443a643e4095100000000000000000000000039dbed3a2bd333467115de45665cc57f813c45710000000000000000000000002e8c31162b855a2ffa90f6f8634643ad6f111e180000000000000000000000000000000000000000000000014c30c0896f8a55bf000000000000000000000000000000000000000000000004aa5d3a1483f0fb45",
+        "emitter": "0x8f10b468b06c6fd214b65f87778827f7d113f996",
+        "logIndex": "0x2e",
+        "receipt_source_line": 21,
+        "receipt_source_line_sha256": "223536b2c8991fffb92d91902d5df267c2d12ce36dafb23a42863d46c6787ec7",
+        "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+        "same_tx_known_swap": true,
+        "topics": [
+          "0xa6fee24309b1d83d9ec7b9e4dbb73c6f882746efbfb26db7b7d9e9f2fb6dc95a"
+        ],
+        "transactionHash": "0x0b3100668a2f51590e6a2f356ca85266a1e124ebf8642de4b30749548731ab6e",
+        "transactionIndex": "0x3"
+      }
+    ],
+    "signatures": [
+      "Exchange(address,address,address,uint256,uint256)"
+    ],
+    "source_binding_status": "PRIMARY_UNKNOWN",
+    "sources": [
+      {
+        "indexed": null,
+        "kind": "RESEARCH_SIGNATURE_LITERAL",
+        "layout_known": false,
+        "line": 612,
+        "path": "tools/onchain_research/gen_g024w_signatures.py",
+        "sha256": "33fbdd4eeb560808f2dc83091f7f32db9e0fe35394f4489805d468e982ea6572",
+        "signature": "Exchange(address,address,address,uint256,uint256)"
+      }
+    ],
+    "swap_same_tx": true,
+    "swap_same_tx_unique_txs": 315,
+    "topic0": "0xa6fee24309b1d83d9ec7b9e4dbb73c6f882746efbfb26db7b7d9e9f2fb6dc95a",
+    "undecoded_count": 872,
+    "unique_txs": 333
+  },
+  {
+    "decoded_shape_count": 0,
+    "decoded_shapes": [],
+    "emitter": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+    "events": 1414,
+    "joined_event_count": 1414,
+    "joined_tx_count": 1355,
+    "layout_status": "UNKNOWN",
+    "match_level": "NO_MATCH",
+    "observed_blocks": 761,
+    "rank": 1,
+    "receipt_join_status": "JOINED",
+    "sample": {
+      "asset_direction_netflow_contract_identity": "UNKNOWN; association counts only; no primary deployment/token-flow evidence",
+      "blockHash": "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+      "blockNumber": "0x4c319d0",
+      "data": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000156fbd3b11c230000000000000000000000000000000000000000000000000002adf7a7623846",
+      "emitter": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+      "group": [
+        "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+        "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d"
+      ],
+      "known_swap_logs_same_tx": 1,
+      "logIndex": "0x3",
+      "neighboring_log_identities": [
+        [
+          "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+          79894992,
+          "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+          3,
+          2
+        ],
+        [
+          "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+          79894992,
+          "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+          3,
+          3
+        ],
+        [
+          "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+          79894992,
+          "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+          3,
+          4
+        ]
+      ],
+      "receipt_payload_sha256": "ec465ed4f65326654a1017249dc275c4bdf489f6f90a52255e27e595511a6d93",
+      "removed": false,
+      "source_receipt_line": 10,
+      "source_receipt_line_sha256": "1c5cc75227d24bb12ae9fc2b9d72bafe0745f7995acd74e79301a5f773422870",
+      "source_receipt_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+      "topic0": "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+      "topics": [
+        "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+        "0x1c4311cf55eb1e1fa7fa1c7cda09b11b5b1348b19b6c14ae5cbad4aea9643a2e"
+      ],
+      "transactionHash": "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+      "transactionIndex": "0x3",
+      "transfer_logs_same_tx": 3
+    },
+    "samples": [
+      {
+        "blockHash": "0x97b41a14b66bd97907df889bee802fbc727d53c9ff86259211524f81c5b6a934",
+        "blockNumber": "0x4c319d0",
+        "data": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000156fbd3b11c230000000000000000000000000000000000000000000000000002adf7a7623846",
+        "emitter": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+        "logIndex": "0x3",
+        "receipt_source_line": 10,
+        "receipt_source_line_sha256": "1c5cc75227d24bb12ae9fc2b9d72bafe0745f7995acd74e79301a5f773422870",
+        "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+        "same_tx_known_swap": true,
+        "topics": [
+          "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+          "0x1c4311cf55eb1e1fa7fa1c7cda09b11b5b1348b19b6c14ae5cbad4aea9643a2e"
+        ],
+        "transactionHash": "0x75d38c4b1c53b5664eb8da17de90e05eae65a1936017d8351b6bbf33df75f599",
+        "transactionIndex": "0x3"
+      },
+      {
+        "blockHash": "0x39060795b9b15237a7f57977e8ef0c316b6935f3ad0d3cb708248b68004e6b68",
+        "blockNumber": "0x4c2b698",
+        "data": "0x000000000000000000000000aab950f473370aae2fe3a469a8099e9bd2f4ef26000000000000000000000000000000000000000000000019d888720d15b3bfb9000000000000000000000000000000000000000000000033b110e41a2b677f72",
+        "emitter": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044",
+        "logIndex": "0x19",
+        "receipt_source_line": 27,
+        "receipt_source_line_sha256": "5153070f7b6f043e6fb8b7901fdcd279da1985b4a305abe65a470f15a8853423",
+        "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+        "same_tx_known_swap": true,
+        "topics": [
+          "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+          "0x24e6228af9444257581f055f2467b442192b76ea2d77caba8ceeeb4ebcde2d2d"
+        ],
+        "transactionHash": "0x29a6504a5050d085b16e66721f2f533d016862f087e00112483bdd7b22793aea",
+        "transactionIndex": "0x6"
+      }
+    ],
+    "signatures": [],
+    "source_binding_status": "PRIMARY_UNKNOWN",
+    "sources": [],
+    "swap_same_tx": true,
+    "swap_same_tx_unique_txs": 1355,
+    "topic0": "0xc532c43b3423e14ef72748f1c8291238829ca0af8ba9b67975ad1483485a4b4d",
+    "undecoded_count": 1414,
+    "unique_txs": 1355
+  },
+  {
+    "decoded_shape_count": 0,
+    "decoded_shapes": [],
+    "emitter": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+    "events": 809,
+    "joined_event_count": 809,
+    "joined_tx_count": 809,
+    "layout_status": "UNKNOWN",
+    "match_level": "NO_MATCH",
+    "observed_blocks": 332,
+    "rank": 2,
+    "receipt_join_status": "JOINED",
+    "sample": {
+      "asset_direction_netflow_contract_identity": "UNKNOWN; association counts only; no primary deployment/token-flow evidence",
+      "blockHash": "0x5958722c173456d72bbcb3bc66866141acbb61798c0da0826d37c4295512e960",
+      "blockNumber": "0x4c3c006",
+      "data": "0x",
+      "emitter": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+      "group": [
+        "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+        "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb"
+      ],
+      "known_swap_logs_same_tx": 0,
+      "logIndex": "0x6b",
+      "neighboring_log_identities": [
+        [
+          "0x536d42dddf99d8352a79b20345dfcfca28d4b8813578da08fd91647f6392fc10",
+          79937542,
+          "0x5958722c173456d72bbcb3bc66866141acbb61798c0da0826d37c4295512e960",
+          32,
+          107
+        ]
+      ],
+      "receipt_payload_sha256": "a91b333327e4fff36eb447f39203f3f64c843168e6b7ed22c285134ab6603178",
+      "removed": false,
+      "source_receipt_line": 82,
+      "source_receipt_line_sha256": "732565f5d7099db7185deb47a9fc3ff4c8193b309d450b25cf6257808f21d217",
+      "source_receipt_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+      "topic0": "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb",
+      "topics": [
+        "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb"
+      ],
+      "transactionHash": "0x536d42dddf99d8352a79b20345dfcfca28d4b8813578da08fd91647f6392fc10",
+      "transactionIndex": "0x20",
+      "transfer_logs_same_tx": 0
+    },
+    "samples": [
+      {
+        "blockHash": "0x5958722c173456d72bbcb3bc66866141acbb61798c0da0826d37c4295512e960",
+        "blockNumber": "0x4c3c006",
+        "data": "0x",
+        "emitter": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+        "logIndex": "0x6b",
+        "receipt_source_line": 82,
+        "receipt_source_line_sha256": "732565f5d7099db7185deb47a9fc3ff4c8193b309d450b25cf6257808f21d217",
+        "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+        "same_tx_known_swap": false,
+        "topics": [
+          "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb"
+        ],
+        "transactionHash": "0x536d42dddf99d8352a79b20345dfcfca28d4b8813578da08fd91647f6392fc10",
+        "transactionIndex": "0x20"
+      },
+      {
+        "blockHash": "0x5958722c173456d72bbcb3bc66866141acbb61798c0da0826d37c4295512e960",
+        "blockNumber": "0x4c3c006",
+        "data": "0x",
+        "emitter": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+        "logIndex": "0x90",
+        "receipt_source_line": 82,
+        "receipt_source_line_sha256": "732565f5d7099db7185deb47a9fc3ff4c8193b309d450b25cf6257808f21d217",
+        "receipt_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+        "same_tx_known_swap": false,
+        "topics": [
+          "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb"
+        ],
+        "transactionHash": "0x681e059c44a3f4826887f796aaf5850ef5912bd1491a9cb0b186586812e4ffc1",
+        "transactionIndex": "0x49"
+      }
+    ],
+    "signatures": [],
+    "source_binding_status": "PRIMARY_UNKNOWN",
+    "sources": [],
+    "swap_same_tx": false,
+    "swap_same_tx_unique_txs": 0,
+    "topic0": "0xa52dde41e65e83453d9899cd60c95c5901aee5fb93bdba32c04c04516597b1cb",
+    "undecoded_count": 809,
+    "unique_txs": 809
+  }
+]

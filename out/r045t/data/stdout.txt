@@ -1,0 +1,1 @@
+{"conclusion": "LOCAL_SIGNATURE_ONLY_COVERAGE_FOUND: matched_events=872/11611; matched_unique_txs=333/4193; matched_groups=1/20; eligible_groups=20/20", "events": 11611, "groups": 20, "match_levels": {"LOCAL_SIGNATURE_ONLY": 1, "NO_MATCH": 19}, "unique_txs": 4193}

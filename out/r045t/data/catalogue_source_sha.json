@@ -1,0 +1,12 @@
+[
+  {
+    "indexed": null,
+    "kind": "RESEARCH_SIGNATURE_LITERAL",
+    "layout_known": false,
+    "line": 612,
+    "path": "tools/onchain_research/gen_g024w_signatures.py",
+    "sha256": "33fbdd4eeb560808f2dc83091f7f32db9e0fe35394f4489805d468e982ea6572",
+    "signature": "Exchange(address,address,address,uint256,uint256)",
+    "topic0": "0xa6fee24309b1d83d9ec7b9e4dbb73c6f882746efbfb26db7b7d9e9f2fb6dc95a"
+  }
+]
