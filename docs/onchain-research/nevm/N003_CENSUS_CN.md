@@ -227,3 +227,5 @@ N015 T072 Qtum：9缓存SHA/8manifest GET实核，4schema200+4本机API错误，
 | N016 T077三链终轮 | NEAR/Tron/Injective9raw+15合成tests，原始部分接受 | 套利人数/top1/原生及USD日净UNKNOWN | 可达净覆盖UNKNOWN | 设施UNKNOWN | 低成本待命（研究暂存建议） | 两轮停止，经济闭环未证；Tron2014顶层fee2606867100SUN非套利日费 |
 
 | APTOS N016 T079待返修 | 57actor raw，51success/6fail，3raw毛流SHA实核 | 成功费3848880/失败费1619280octas；strict2未知，不采信 | 可达覆盖UNKNOWN | 设施UNKNOWN | 低成本待命（研究暂存建议） | 119FA归属缺证，子账本-3130644octas非最终净；同档原截止返修 |
+
+| APTOS N016 T080最终 | 单actor57raw/51success6fail，7checks/3raw核实 | 2patterns非strict；费用3848880+1619280octas，完整原生/USD日净UNKNOWN | 可达净覆盖UNKNOWN | 设施/FOMO UNKNOWN | 低成本待命（研究暂存） | 119FA owner缺证，子账本-3130644非最终净；两轮止 |

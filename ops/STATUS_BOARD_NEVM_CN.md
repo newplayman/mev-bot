@@ -121,3 +121,5 @@
 | 2026-10-11T04:11:19.995461+00:00 | NEVM T078 | [DONE] 用户常设luna安排已核；N016 Aptos日均6.11M符合门槛，冻结Move经济medium实启executor14303，截止04:55:52Z，现1并发 | REPORT-T078.md |
 
 | 2026-10-11T04:30:36.160993+00:00 | NEVM T079 | [DONE] Aptos57fee/3raw已核，strict2拒用（owner未齐），原档剩余预算小返修实启executor33749截止04:55:52Z | REPORT-T079.md |
+
+| 2026-10-11T04:39:15.565462+00:00 | NEVM T080 | [DONE] Aptos7checks/57fee/3raw两轮有限接受，strict假阳性修复，完整经济UNKNOWN；返修dirty按文件SHA合入并留diff | REPORT-T080.md |

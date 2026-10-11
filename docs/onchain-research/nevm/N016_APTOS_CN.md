@@ -1,0 +1,14 @@
+# N016 Aptos 两轮有限验收（T080）
+- source基线HEAD `9839c46a5c3fb0aada2519a1378caad69935bc22`；返修未提交/树不干净，不能以基线SHA证明改动。
+- 本线接收脚本SHA `fbcc1ad3a291e12701eb359384815f37df57c73ca3cfdfe39134eff3152f3c2a`；source git diff和最终原始交付已存档。
+- 原始SHA `b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629`，1373184bytes/100缓存tx，其中版本窗内单actor57笔。
+- 版本端点差471602，含端点471603；manifest声明300但对应批次raw缺失，不当300已采覆盖。
+- 51成功/6失败；gas费用3848880/1619280octas独立全量复核，3raw owner/metadata/FA毛流再核一致。
+- 7项tests函数实际exit0；两旧反例有13/17条FA归属缺失，现patterns/potential而非strict，final net均null。
+- 已识别31 Swap事件，2连接路径候选；已证严格循环0仅当前判据观测，完整候选数与全链套利者UNKNOWN。
+- 119 FA事件owner未齐；未知库存不得当0，故不采信旧strict2下界或完整净额。
+- 已解析APT毛流净2337516octas，扣已知费5468160得-3130644，仅子账本算术，非完整盈亏/日收益。
+- 原生资产及USD日净、套利者top1、可达净额/设施成本/净覆盖比均UNKNOWN。
+- 低成本待命（研究暂存建议），不证明免费执行可达，不以100USD关链。
+- 小返修在原medium预算内结束，最多两轮验收，不第三轮；已冻结缓存无新增HTTP/RPC。
+- 可复跑 `python3 -B tools/onchain_research/n016_aptos_economic.py --selftest --audit-samples`；仅有限缓存解释器。

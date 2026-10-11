@@ -1,0 +1,79 @@
+{
+  "status": "LIMITED_FROZEN_MOVE_ACTOR_LEDGER_ACCEPTED",
+  "source_base_head": "9839c46a5c3fb0aada2519a1378caad69935bc22",
+  "source_worktree_dirty": " M docs/onchain-research/nevm/N016_APTOS_CN.md\n M ops/t2/nevm/N016/APTOS/PROPOSED_ROW.json\n M ops/t2/nevm/N016/APTOS/RESULT.json\n M ops/t2/nevm/N016/APTOS/TEST_RESULT.json\n M tools/onchain_research/n016_aptos_economic.py\n?? ops/t2/nevm/N016/APTOS/DELIVERY_CN.md\n?? ops/t2/nevm/REPORT-T078.md\n",
+  "accepted_script_sha256": "fbcc1ad3a291e12701eb359384815f37df57c73ca3cfdfe39134eff3152f3c2a",
+  "source_diff_archived": "REPAIR_SOURCE_LOCAL_DIFF_T080.json",
+  "raw_sha256": "b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629",
+  "raw_bytes": 1373184,
+  "same_raw_3_samples_reverified": [
+    {
+      "txid": "0x8423fb6ea0b1a4a5c52e50230864cc729dab76d062cfd06e10b08feb3bebe78b",
+      "version": "7561092136",
+      "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+      "fee_octa": 198030,
+      "raw_known_FA_vectors": {
+        "fa:0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b": {
+          "gross_out": "61425464",
+          "gross_in": "61428961",
+          "net_in_minus_out": "3497"
+        }
+      },
+      "unresolved_events_reported": 13
+    },
+    {
+      "txid": "0x069dd7bf8220dd2b5f9f4102688f0ebfa0d9ebf105c51447d773eda47bf085a1",
+      "version": "7561230772",
+      "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+      "fee_octa": 236250,
+      "raw_known_FA_vectors": {
+        "fa:0xa": {
+          "gross_out": "3376039730",
+          "gross_in": "3376093817",
+          "net_in_minus_out": "54087"
+        }
+      },
+      "unresolved_events_reported": 17
+    },
+    {
+      "txid": "0x03eb0ab667295b98e4ce0b3993c589b0895387f857b082d12bfa8aae7aa52fe7",
+      "version": "7560910505",
+      "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+      "fee_octa": 155820,
+      "raw_known_FA_vectors": {
+        "fa:0xa": {
+          "gross_out": "3178100390",
+          "gross_in": "3178627223",
+          "net_in_minus_out": "526833"
+        }
+      },
+      "unresolved_events_reported": 12
+    }
+  ],
+  "actual_selftest_rc": 0,
+  "actual_test_count": 7,
+  "pattern_count": 2,
+  "potential_count": 2,
+  "proven_positive_cycles": 0,
+  "complete_strict_census": "UNKNOWN",
+  "actual_known_fee_octa": {
+    "success": 3848880,
+    "failed": 1619280
+  },
+  "source_scope_version_delta": 471602,
+  "inclusive_versions": 471603,
+  "manifest300_unverified": true,
+  "partial_APT_gross_net_octa": 2337516,
+  "partial_APT_sample_arithmetic_after_fees_octa": -3130644,
+  "economic_interpretation": "partial decoded subledger arithmetic, not final actor PnL, not daily return",
+  "unresolved_FA_event_rows": 119,
+  "arbitrageur_count": "UNKNOWN",
+  "arbitrageur_top1": "UNKNOWN",
+  "daily_native_net": "UNKNOWN",
+  "daily_USD_net": "UNKNOWN",
+  "facility_cost": "UNKNOWN",
+  "reachable_net_coverage_ratio": "UNKNOWN",
+  "classification": "低成本待命（研究暂存建议）",
+  "rounds": 2,
+  "no_third_review": true
+}
