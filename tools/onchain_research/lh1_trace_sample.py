@@ -26,6 +26,36 @@ def rpc(url: str, method: str, params: list, timeout: int = 45):
                 "error_type": type(exc).__name__, "error": str(exc)}
 
 
+def _is_hex_address(value):
+    return isinstance(value, str) and len(value) == 42 and value[:2].lower() == "0x" and all(c in "0123456789abcdefABCDEF" for c in value[2:])
+
+
+def _is_hex_data(value):
+    return isinstance(value, str) and value[:2].lower() == "0x" and len(value[2:]) % 2 == 0 and all(c in "0123456789abcdefABCDEF" for c in value[2:])
+
+
+def _signed_word_valid(word, bits):
+    value = int(word, 16)
+    upper = value >> bits
+    sign_bit = (value >> (bits - 1)) & 1
+    expected = (1 << (256 - bits)) - 1 if sign_bit else 0
+    return upper == expected
+
+
+def _lower_if_string(value):
+    return value.lower() if isinstance(value, str) else ""
+
+
+def _rpc_quantity(value):
+    if not isinstance(value, str) or not value.startswith("0x") or len(value) <= 2:
+        return None
+    try:
+        number = int(value[2:], 16)
+        return number if number >= 0 else None
+    except ValueError:
+        return None
+
+
 def collect(events_path: Path, receipts_path: Path, out_path: Path, url: str):
     events = json.loads(events_path.read_text())
     receipts = json.loads(receipts_path.read_text())
@@ -106,19 +136,23 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
     trace_rows = [json.loads(x) for x in trace_path.read_text().splitlines() if x.strip()]
     state_rows = [json.loads(x) for x in state_path.read_text().splitlines() if x.strip()]
     events = json.loads(events_path.read_text())
-    receipt_rows = json.loads(receipts_path.read_text())
+    # Preserve decimal lexemes as strings so the historical q3 comparison never passes through float.
+    receipt_rows = json.loads(receipts_path.read_text(), parse_float=str)
     source_identity = {}
     source_conflicts = set()
     for row in events:
-        key = row.get("tx", "").lower()
-        identity = (int(row.get("B", -1)), int(row.get("txIndex", -1)))
+        key = _lower_if_string(row.get("tx"))
+        try:
+            identity = (int(row.get("B", -1)), int(row.get("txIndex", -1)))
+        except (TypeError, ValueError):
+            source_conflicts.add(key); continue
         if key in source_identity and source_identity[key] != identity:
             source_conflicts.add(key)
         source_identity.setdefault(key, identity)
     receipts = {}
     duplicate_receipt_conflicts = set()
     for r in receipt_rows:
-        key = r.get("tx", "").lower()
+        key = _lower_if_string(r.get("tx"))
         if key in receipts and receipts[key] != r:
             duplicate_receipt_conflicts.add(key)
         receipts.setdefault(key, r)
@@ -137,35 +171,67 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
         this = {"to": node.get("to"), "type": node.get("type"), "input_selector": node.get("input", "")[:10],
                 "value": node.get("value"), "error": node.get("error"), "revertReason": node.get("revertReason")}
         out = [this]
-        for child in node.get("calls", []) or []:
+        for child in node.get("calls", []):
             out.extend(walk(child))
         return out
 
     def valid_trace(node):
-        if not isinstance(node, dict) or node.get("type") not in {"CALL", "CREATE", "CREATE2", "SELFDESTRUCT"}:
+        if not isinstance(node, dict) or node.get("type") not in {
+                "CALL", "CALLCODE", "DELEGATECALL", "STATICCALL", "CREATE", "CREATE2", "SELFDESTRUCT"}:
             return False
-        if node.get("error") or not all(isinstance(node.get(k), str) for k in ("from", "to", "input")):
+        kind = node["type"]
+        if not isinstance(node.get("from"), str) or not _is_hex_address(node["from"]):
             return False
-        if any(len(node[k]) != 42 or not node[k].startswith("0x") for k in ("from", "to")):
+        if kind in {"CREATE", "CREATE2"}:
+            if node.get("to") is not None and not _is_hex_address(node.get("to")):
+                return False
+        elif not _is_hex_address(node.get("to")):
             return False
-        if not node["input"].startswith("0x") or len(node["input"]) % 2 or not isinstance(node.get("calls"), list):
+        if kind != "SELFDESTRUCT":
+            if not _is_hex_data(node.get("input")):
+                return False
+        elif "input" in node and not _is_hex_data(node["input"]):
             return False
-        return all(valid_trace(c) for c in node["calls"])
+        if "output" in node and not _is_hex_data(node["output"]):
+            return False
+        if "error" in node and not isinstance(node["error"], str):
+            return False
+        if "revertReason" in node and not isinstance(node["revertReason"], str):
+            return False
+        if "calls" in node and not isinstance(node["calls"], list):
+            return False
+        return all(valid_trace(c) for c in node.get("calls", []))
 
-    def request_bound(item, tx_hash):
+    def request_bound(item, method, expected_params):
         try:
             body = item["request_body"].encode()
             req = json.loads(body)
             raw = item["raw_response_body"].encode()
             response = json.loads(raw)
             return (hashlib.sha256(raw).hexdigest() == item["response_sha256"]
-                    and req.get("method") == item.get("method") == "debug_traceTransaction"
+                    and req.get("method") == item.get("method") == method
                     and req.get("params") == item.get("params")
-                    and req["params"][0].lower() == tx_hash
+                    and expected_params(req.get("params"))
+                    and response.get("jsonrpc") == "2.0"
                     and req.get("id") == response.get("id")
                     and "error" not in response and response.get("result") == item.get("response", {}).get("result"))
         except (KeyError, TypeError, ValueError, AttributeError):
             return False
+
+    def trace_request_bound(item, tx_hash):
+        def expected(params):
+            return (isinstance(params, list) and len(params) == 2 and isinstance(params[0], str)
+                    and params[0].lower() == tx_hash and isinstance(params[1], dict)
+                    and params[1].get("tracer") == "callTracer")
+        return request_bound(item, "debug_traceTransaction", expected)
+
+    def receipt_request_bound(item, tx_hash):
+        return request_bound(item, "eth_getTransactionReceipt",
+                             lambda p: isinstance(p, list) and len(p) == 1 and isinstance(p[0], str) and p[0].lower() == tx_hash)
+
+    def block_request_bound(item, block_number):
+        return request_bound(item, "eth_getBlockByNumber",
+                             lambda p: isinstance(p, list) and len(p) == 2 and p[0].lower() == hex(block_number) and p[1] is True)
 
     tx_summaries = []
     for h, methods in sorted(groups.items()):
@@ -175,18 +241,21 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
         receipt = (rr.get("response") or {}).get("result") or {}
         block = (br.get("response") or {}).get("result") or {}
         trace = (tr.get("response") or {}).get("result")
-        source = next((x for x in events if x.get("tx", "").lower() == h), {})
+        source = next((x for x in events if _lower_if_string(x.get("tx")) == h), {})
         summary = receipts.get(h, {})
         calls = walk(trace) if valid_trace(trace) else []
         tx_list = block.get("transactions", []) or []
-        tx_index = int(receipt.get("transactionIndex", "0x0"), 16) if receipt else None
+        tx_index = _rpc_quantity(receipt.get("transactionIndex")) if receipt else None
         block_tx = tx_list[tx_index] if tx_index is not None and tx_index < len(tx_list) else None
         if not isinstance(block_tx, dict):
             block_tx = {}
-        block_tx_match = bool(tx_list and tx_index is not None and tx_index < len(tx_list)
-                              and (tx_list[tx_index].get("hash", "").lower() if isinstance(tx_list[tx_index], dict)
-                                   else tx_list[tx_index].lower()) == h)
-        source_index_match = bool(source.get("txIndex") is not None and tx_index == int(source["txIndex"]))
+        block_tx_match = bool(tx_list and tx_index is not None and 0 <= tx_index < len(tx_list)
+                              and _lower_if_string(tx_list[tx_index].get("hash") if isinstance(tx_list[tx_index], dict)
+                                                   else tx_list[tx_index]) == h)
+        try:
+            source_index_match = bool(source.get("txIndex") is not None and tx_index == int(source["txIndex"]))
+        except (TypeError, ValueError):
+            source_index_match = False
         transfers = {}
         swaps = []
         v2_swaps = []
@@ -202,7 +271,7 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
                 seen_log_indexes.add(li)
                 topics = [x.lower() for x in log["topics"]]
                 encoded_data = log["data"]
-                if not isinstance(log.get("address"), str) or len(log["address"]) != 42 or not log["address"].startswith("0x"):
+                if not _is_hex_address(log.get("address")):
                     raise ValueError("malformed log address")
                 if any(not isinstance(t, str) or len(t) != 66 or not t.startswith("0x") or any(c not in "0123456789abcdef" for c in t[2:]) for t in topics):
                     raise ValueError("malformed topic")
@@ -224,9 +293,14 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
                 flow[dst] = flow.get(dst, 0) + amount
             if topics and topics[0] == "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f":
                 words = [data[i:i + 64] for i in range(0, len(data), 64)]
-                if len(topics) != 4 or len(words) != 6 or len(topics[2]) != 66 or topics[2][2:26] != "0" * 24:
+                if (log.get("address", "").lower() != "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+                        or len(topics) != 3 or len(words) != 6 or topics[2][2:26] != "0" * 24):
                     log_errors.append("malformed V4 Swap ABI"); continue
                 if len(words) == 6:
+                    if (not _signed_word_valid(words[0], 128) or not _signed_word_valid(words[1], 128)
+                            or int(words[2], 16) >= 1 << 160 or int(words[3], 16) >= 1 << 128
+                            or not _signed_word_valid(words[4], 24) or int(words[5], 16) >= 1 << 24):
+                        log_errors.append("malformed V4 Swap signed extension or uint bounds"); continue
                     sqrtp, liq = int(words[2], 16), int(words[3], 16)
                     tick_u = int(words[4], 16); tick = tick_u - (1 << 256) if tick_u >= (1 << 255) else tick_u
                     swaps.append({"pool": log.get("address"), "pool_id": topics[1] if len(topics) > 1 else None,
@@ -249,26 +323,48 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
         for a in set(usdg) | {k.lower() for k in q3_flows}:
             q3_value = Decimal(str(q3_flows.get(a, q3_flows.get(a.lower(), 0)))) * Decimal(1_000_000)
             q3_delta[a] = str(usdg.get(a, 0) - int(q3_value)) if q3_value == q3_value.to_integral_value() else "UNKNOWN_NONINTEGER_SOURCE"
-        gas_used = int(receipt.get("gasUsed", "0x0"), 16) if receipt else None
-        eff_price = int(receipt.get("effectiveGasPrice", "0x0"), 16) if receipt else None
+        gas_used = _rpc_quantity(receipt.get("gasUsed")) if receipt else None
+        eff_price = _rpc_quantity(receipt.get("effectiveGasPrice")) if receipt else None
         l1_fee_field = receipt.get("l1Fee") if receipt else None
-        l1_fee = int(l1_fee_field, 16) if isinstance(l1_fee_field, str) and l1_fee_field.startswith("0x") else None
-        full_tx_identity_match = bool(block_tx.get("hash", "").lower() == h
-                                      and all(isinstance(block_tx.get(k), str) for k in ("from", "to", "input"))
-                                      and block_tx.get("from", "").lower() == trace.get("from", "").lower()
-                                      and block_tx.get("to", "").lower() == trace.get("to", "").lower()
-                                      and block_tx.get("input", "").lower() == trace.get("input", "").lower()) if isinstance(trace, dict) else False
-        receipt_identity_ok = bool(receipt and block and source and h not in duplicate_receipt_conflicts and h not in source_conflicts
-                                   and receipt.get("transactionHash", "").lower() == h
-                                   and int(receipt.get("blockNumber", "0x0"), 16) == int(source.get("B", -1))
-                                   and receipt.get("blockHash", "").lower() == block.get("hash", "").lower()
-                                   and tx_index is not None and receipt.get("transactionIndex") == hex(tx_index)
-                                   and block_tx_match and source_index_match and full_tx_identity_match)
-        block_identity_ok = bool(block and source
-                                 and int(block.get("number", "0x0"), 16) == int(source.get("B", -1)))
+        l1_fee = _rpc_quantity(l1_fee_field)
+        full_tx_identity_match = bool(isinstance(trace, dict)
+                                      and _lower_if_string(block_tx.get("hash")) == h
+                                      and all(isinstance(block_tx.get(k), str) and isinstance(trace.get(k), str) for k in ("from", "to", "input"))
+                                      and _is_hex_address(block_tx.get("from")) and _is_hex_address(block_tx.get("to"))
+                                      and block_tx["from"].lower() == trace["from"].lower()
+                                      and block_tx["to"].lower() == trace["to"].lower()
+                                      and _is_hex_data(block_tx.get("input")) and block_tx["input"].lower() == trace["input"].lower())
+        try:
+            receipt_number = int(receipt.get("blockNumber", "0x0"), 16)
+            block_number = int(block.get("number", "0x0"), 16)
+            receipt_source_identity_match = bool(receipt and block and source and h not in duplicate_receipt_conflicts and h not in source_conflicts
+                                                 and _lower_if_string(receipt.get("transactionHash")) == h
+                                                 and receipt_number == int(source.get("B", -1))
+                                                 and _lower_if_string(receipt.get("blockHash")) == _lower_if_string(block.get("hash"))
+                                                 and block_number == int(source.get("B", -1))
+                                                 and tx_index is not None and receipt.get("transactionIndex") == hex(tx_index)
+                                                 and block_tx_match and source_index_match)
+        except (TypeError, ValueError):
+            receipt_source_identity_match = False
+        receipt_identity_ok = bool(receipt_source_identity_match and full_tx_identity_match)
+        receipt_status_success = bool(receipt_identity_ok and receipt.get("status") == "0x1")
+        flows_evidence_verified = bool(receipt_status_success and not log_errors)
+        if not flows_evidence_verified:
+            transfers.clear(); swaps.clear(); v2_swaps.clear()
+            usdg = {}
+            usdg_flows = {}
+            q3_delta = {a.lower(): "UNKNOWN_UNVERIFIED_RECEIPT_OR_LOGS" for a in q3_flows}
+        try:
+            block_identity_ok = bool(block and source
+                                     and _rpc_quantity(block.get("number")) == int(source.get("B", -1)))
+        except (TypeError, ValueError):
+            block_identity_ok = False
         tx_summaries.append({
             "tx": h, "source_block": source.get("B"), "source_txIndex": source.get("txIndex"),
             "receipt_present": bool(receipt), "receipt_block_match": receipt_identity_ok,
+            "receipt_source_identity_match": receipt_source_identity_match,
+            "receipt_status_success": receipt_status_success,
+            "receipt_flows_verified": flows_evidence_verified,
             "block_present": bool(block), "block_hash": block.get("hash"), "block_number_match": block_identity_ok,
             "tx_index_membership_match": block_tx_match, "source_tx_index_match": source_index_match,
             "full_tx_identity_match": full_tx_identity_match,
@@ -279,8 +375,14 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
             "receipt_gas_cost_native_wei": gas_used * eff_price if gas_used is not None and eff_price is not None else None,
             "receipt_l1Fee_wei": l1_fee, "receipt_l1Fee_field_present": l1_fee_field is not None,
             "callTracer_present": bool(trace), "callTracer_structurally_valid": valid_trace(trace),
-            "trace_request_bound": request_bound(tr, h),
-            "verified_trace": bool(receipt_identity_ok and receipt.get("status") == "0x1" and valid_trace(trace) and request_bound(tr, h)),
+            "receipt_request_bound": receipt_request_bound(rr, h),
+            "block_request_bound": block_request_bound(br, int(source.get("B", -1))) if source else False,
+            "trace_request_bound": trace_request_bound(tr, h),
+            "verified_trace": bool(receipt_status_success and valid_trace(trace)
+                                    and isinstance(trace, dict) and not trace.get("error")
+                                    and receipt_request_bound(rr, h)
+                                    and block_request_bound(br, int(source.get("B", -1)))
+                                    and trace_request_bound(tr, h)),
             "log_errors": log_errors, "call_count": len(calls), "calls": calls,
             "erc20_net_flows_raw_by_token": transfers, "usdg_net_flows": usdg_flows,
             "q3_usdg_flow_delta_vs_fresh_receipt": q3_delta, "v4_swap_events_fresh_receipt": swaps,
@@ -301,11 +403,14 @@ def summarize(trace_path: Path, state_path: Path, events_path: Path, receipts_pa
     for tx in tx_summaries:
         tx["price_impact_metric"] = "UNKNOWN_UNATTRIBUTED_SAME_BLOCK_FLOW"
         tx["fee_estimate"] = "UNKNOWN_PROTOCOL_FEE_BINDING"
-    valid_receipts = sum(x["receipt_present"] and x["receipt_block_match"] for x in tx_summaries)
+    valid_receipts = sum(x["receipt_source_identity_match"] for x in tx_summaries)
     valid_blocks = sum(x["block_number_match"] and x["tx_index_membership_match"] and x["source_tx_index_match"] for x in tx_summaries)
-    out = {"source_event_rows": len(events), "source_distinct_tx_hashes": len({x.get("tx", "").lower() for x in events}),
+    out = {"source_event_rows": len(events), "source_distinct_tx_hashes": len({_lower_if_string(x.get("tx")) for x in events}),
            "source_receipt_rows": len(receipts), "matched_tx_count": len(tx_summaries),
            "rpc_receipt_block_hash_matches": valid_receipts, "rpc_block_txindex_membership_matches": valid_blocks,
+           "receipt_source_identity_match_count": sum(x["receipt_source_identity_match"] for x in tx_summaries),
+           "verified_full_tx_identity_count": sum(x["full_tx_identity_match"] and x["receipt_source_identity_match"] for x in tx_summaries),
+           "receipt_success_count": sum(x["receipt_status_success"] for x in tx_summaries),
            "callTracer_results": sum(x["callTracer_structurally_valid"] and x["trace_request_bound"] for x in tx_summaries),
            "verified_trace_count": sum(x["verified_trace"] and not x["log_errors"] for x in tx_summaries),
            "duplicate_receipt_conflict_count": len(duplicate_receipt_conflicts),
