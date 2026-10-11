@@ -1,10 +1,11 @@
-[BLOCKED] R046 14:25探针返修首验未放行；原执行器原预算小返修已派
-- PID481 exit0，实际候选未提交，8个改动文件+3个未跟踪交付文件；仅15项选测，不等于完整回归。
-- 根实测：validate_mode_config(实际JSON)抛ValueError，evaluation_delay多出requested_ms与严格校验不符。
-- 根实测：HEAD_GATE_PASS/PAUSE/UNKNOWN均不在AppendOnlyJournal.ALLOWED，真钱路径会GateError。
-- 代码核实：Ohio默认runner/preflight误调用amd-mi50 LOCAL_RPC127.0.0.1:8547及家庭节点lease，部署无法预飞。
-- 原报告把事后same-trigger/profit/k0对照误作发送前置；已澄清单路每nonce的随机路由有效，不需等对手分析。
-- 原medium同session小返修PID8526/guard8527，截止14:57:51Z不变；全相关回归/真实journal假生产链路/运行包SHA后重验。
-- SPEC与实际argv/PID证据：/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-1425-small-repair/{SPEC.md,dispatch.json}。
-- 未部署本候选、未停止录制、未加载key、未广播；通过二级审+OhioSHA+预飞PASS后仍立即发A0/B8首批。
-- 遵守14:55收尾模式：仅在途返修，不派新任务；长期事项在收尾后交c2。
+[BLOCKED] R046 14:25小返修局部接受；实际录制器退出仍阻断，未运行探针
+- 候选e5b515d4已合0424ef60；三个前次阻断修复，实际JSON校验PASS/22文件SHA无差/根远端完整回归91 passed in1.67s。
+- Ohio新部署目录：/home/ubuntu/ohio_research/r046-trigger-20261011T1456Z/pack；旧包保留。
+- Ohio复核runner ea4f036d4bacb323ba3ebc4decfe28c4c4a548a515cc49c22102ab6f5732691f。
+- Ohio复核controller 1e962b62db58157031fc9c29b13a9dd2cbe80ee9969cf7f4a14d8e7f683f71af；binary d57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae。
+- Ohio复核funds f5fabc10fa3112cc67aac75e83116a197dcc443f298906e3fcb08ba3f69f3393；manifest f50f2cece19dbc835c4eda77183e545b2d5191fc86a6c5deeea4a446cfbd4da5。
+- 根发现真实退出阻断：controller仍只SIGINT；runtime.py第293附近except BaseException吞KeyboardInterrupt，第315附近重连；fake生命周期未覆盖。
+- recorder PID1086049只读kill0存活；未发暂停信号，未启动新feed，未加载key，未签名/广播。预飞未执行，不宣称PASS。
+- 按v2升原session luna high40min，需真实子进程fake-feed验证退出/清锁/flush/仅一次恢复及旧运行进程迁移方案。
+- 调度身份、实际argv与独立守护见T001/R046-PROBE-PAUSE-HIGH-DISPATCH.json。
+- 14:55收尾模式仅修在途任务；通过后仍按用户14:25立即首批A0/B8，各通道25笔。

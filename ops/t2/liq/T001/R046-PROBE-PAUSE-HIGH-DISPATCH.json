@@ -1,0 +1,38 @@
+{
+  "utc": "2026-10-11T14:58:20.041627+00:00",
+  "root_tests": "91 passed in 1.67s",
+  "mode_config": "PASS",
+  "candidate_manifest_mismatch": [],
+  "main_commit": "0424ef60",
+  "deploy_pack": "/home/ubuntu/ohio_research/r046-trigger-20261011T1456Z/pack",
+  "live_started": false,
+  "key_opened": false,
+  "remaining_blocker": "Existing runtime swallows KeyboardInterrupt and reconnects; controller uses SIGINT; missing true subprocess E2E",
+  "dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe-ready-1358",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "deadline_utc": "2026-10-11T15:37:44.236853+00:00",
+    "task": "R046-probe-pause-high",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-pause-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-pause-high/SPEC.md",
+    "session_id": "01a12b41-7670-7743-93f0-c4403f9f4c0e",
+    "start_utc": "2026-10-11T14:57:44.236853+00:00",
+    "rationale": "In-flight v2 escalation after medium plus repair failed actual recorder exit requirement; no new task",
+    "worker_pid": 13322,
+    "wrapper_pid": 13321,
+    "independent_guard_pid": 13323,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12b41-7670-7743-93f0-c4403f9f4c0e",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"high\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  }
+}
