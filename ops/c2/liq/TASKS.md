@@ -19,3 +19,4 @@
 | 17:55Z | C002 工作日切片重试 | c2 | PID82568 已停（采集器内存累积，20min 开盘段 4GB 卡死） | 改 5min 子段 | codex-t2/c2liq/r046/weekday/ |
 | 18:12Z | C002 开盘 3 段改 5min×4 子段（10/8 13:30、15:30；10/9 13:30） | c2 | 本地 PID1056 | 进行中 | codex-t2/c2liq/r046/weekday/run_sub5.out |
 | 18:12Z | C003 feed 闸门新机部署（不连 feed） | c2 亲做 | — | DONE，已 ESCALATE（rh_official 403/1010） | REPORT-C003-FEEDGUARD-DEPLOY.md |
+| 18:20Z | C004 定时 runner 部署+离线空跑+predwatch | c2 亲做 | predwatch PID4496 | DONE / 预飞阻塞已 ESCALATE | REPORT-C004-TIMED-DEPLOY.md |

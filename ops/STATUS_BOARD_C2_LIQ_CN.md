@@ -17,3 +17,4 @@
 | 2026-10-11T17:40Z | c2-liq | 工作日切片初值：10/8 17:30 段 851 笔 $140.8/20min（含单笔 $85）、19:30 段 462 笔 $44.2/20min（k0$ 73%）；对比周末全天 $73 → 工作日量级高 1–2 个数量级，待全部切片；2 段 MemoryError 重试中 |
 | 2026-10-11T17:57Z | c2-liq | 工作日初值（5/8 段，1.67h）：$208/h 未剔除、$58/h trimmed（周末 $3.3/$1.6/h）；盘中 6.5h 外推 $1,352/$377；k0 金额 40.6%（>30% 仍不过）；3 段重试中 |
 | 2026-10-11T18:11Z | c2-liq | C003 feed 闸门新机部署 DONE（未连 feed）：py3.14 181 passed；pack 新目录重建+SHA 钉，verify_manifest 全过；guard banned=null；路由核验 EIRA PASS / BlockRazor 认证接受 / rh_official 403(1010) |
+| 2026-10-11T18:17Z | c2-liq | C004 定时 runner 13aa21f9 新机部署 67 passed + 离线空跑 PASS（rotate/EIRA 单路由）；predwatch PID4496 守候；live 预飞硬要求 rh_official PASS → 已 ESCALATE |
