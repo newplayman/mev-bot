@@ -251,3 +251,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-10T23:54:12Z | G024T | R收口后补Ronin/Kaia/XDC/Fraxtal已接受113tx池事件原值索引，纯离线零RPC非M第三审；起agy medium44020/wrapper44007/guard44021+PTY3742，00:53Z截止 |
 
 | 2026-10-10T23:54:46Z | G024U | N退出后补Aurora/Velas/IoTeX；起agy medium44435/wrapper44419/guard44436+PTY22169，00:54Z截止；免费只读，T090三路清单更正 |
+
+| 2026-10-11T00:01:52Z | G024T | e9bb8878首验接受113tx/357事件/88地址索引：5tests/4input+4outputSHA/4父例、复跑SHA相同；父补强同量改日志拒绝；pool_type只shape候选，经济证据待齐 |

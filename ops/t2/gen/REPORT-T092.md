@@ -1,0 +1,12 @@
+[DONE] T092 G024T 离线事件索引首验接受收口（2026-10-11T00:01:52Z）
+- sourcee9bb8878工作树整洁；worker44020/wrapper44007同交付去重；导入code/tests/doc共3文件。
+- python3 -m pytest -q tests/test_gen_g024t_pool_index.py：5 passed in 0.02s。
+- 父独立113tx逐原RPC body相等、357事件逐receipt address/topics/data/block/index一致且无duplicate。
+- 4输入SHA/4输出SHA核实；113tx/2922receiptlogs→357标准topicshape事件/88候选地址。
+- Ronin126事件47地址，Kaia38/19，XDC51/10，Fraxtal142/12；各链1父例原字段一致。
+- Ronin/FraxtalUTC来自实际tx raw的blockTimestamp；Kaia/XDC缺timestamp UNKNOWN。
+- 父小修日志比较从长度扩到内容相等，same-count altered log实际REJECTED。
+- 实际离线复跑 python3 tools/onchain_research/gen_g024t_pool_index.py --output-dir 外置parent-review1/rerun；4输出SHA与原一致。
+- pool_type只事件家族不证部署/ABI/token绑定/真实池状态；经济闭环/net/route/G015证据待齐。
+- 证据外置gen/g024t/parent-review1/evidence.json与rerun；无RPC，不第三审M，不改旧raw。
+- S/U继续守护，补新独立离线任务V；Ghigh/N与旧完成队列仍待验，派完结束不模型轮询。
