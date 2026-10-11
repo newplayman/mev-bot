@@ -1,0 +1,31 @@
+{
+  "verdict": "SMOKE_FIELDS_PASS",
+  "economic": "DEGENERATE",
+  "exit": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-11T08:24:42.644774+00:00",
+    "controller_pid": 34855
+  },
+  "http_requests": 392,
+  "cu_used_total": 3016,
+  "pool_reads_ok": 116,
+  "per_symbol": {
+    "MU": 19,
+    "SPCX": 20,
+    "SNDK": 19,
+    "NVDA": 20,
+    "INTC": 19,
+    "SKHY": 19
+  },
+  "layouts": {
+    "candidate_7_word_slot0": 97,
+    "candidate_6_word_slot0": 19
+  },
+  "rh_min_start_gap_seconds": 1.619651667,
+  "sha256": {
+    "root_exit.json": "70cd86696eddd7e02b82398f1e08a64bc0517f9a9beac3f389896d9f8ffdbc67",
+    "normalized.jsonl": "b9b003f90b5903634baff2f956187e2ffa39ee6e9f74ec2a58adcf621d222e71",
+    "request_ledger.jsonl": "55904352cb04a47cfe0bb1ff1f90669df32b01add1b2b614909c8611cbadf410",
+    "assessment.json": "1d66c5d83d47dea30bac903b0b89d8e1b21a2fd7f864adf172e5c247e82adc8f"
+  }
+}
