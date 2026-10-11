@@ -1,0 +1,82 @@
+{
+  "files": {
+    "partial-trace-raw-20261011.jsonl": "949f5f5b35661cefce269fc8ba78dae1e64721325eb42ed4f6f552ad79cfc5ea",
+    "pool-state-3-raw-20261011.jsonl": "ea6d469a06471cf721bdffc23859053139f4dbe8931969a9b85c91a9b159d3bf",
+    "summary-raw-20261011.json": "dbde2083954b9d4ee1a81b7280146d7d132dadcef88f5bbab233cf3cfbfab1d0"
+  },
+  "raw_response_sha_differences": 0,
+  "request_parameter_differences": 0,
+  "raw_rows": 102,
+  "samples": [
+    {
+      "tx": "0x47d74bb3ad623bba9dfbbf60d4044ff8a6d76ae1843141ac83ced70d46cc55cd",
+      "recipient": "0x2206a5791be6a9c46fecb3604748aa412ae54a9a",
+      "usdg_raw": 1119620361,
+      "gas_wei": 27013553730000,
+      "receipt_status": "0x1",
+      "log_identity_mismatch": 0
+    },
+    {
+      "tx": "0x6f187743c22aaa5cbfcbe8759dc9383fb8b671a44e47fe3f71d3e6f435c115ff",
+      "recipient": "0x2206a5791be6a9c46fecb3604748aa412ae54a9a",
+      "usdg_raw": 495257639,
+      "gas_wei": 21117346434000,
+      "receipt_status": "0x1",
+      "log_identity_mismatch": 0
+    },
+    {
+      "tx": "0x782646499fb194fc6b80ec8d90d11c08d479153aec297478b170765facd4f996",
+      "recipient": "0xafc987783151bfa81a97d358145d0fce6a9a43fd",
+      "usdg_raw": 798145643,
+      "gas_wei": 23014542636000,
+      "receipt_status": "0x1",
+      "log_identity_mismatch": 0
+    }
+  ],
+  "negative_reverted_receipt_and_nontrace": {
+    "rpc_receipt_block_hash_matches": 1,
+    "rpc_block_txindex_membership_matches": 1,
+    "callTracer_results": 1
+  },
+  "observed_utc": "2026-10-11T12:46:13.828675+00:00",
+  "root_tests": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 pytest -q -p no:cacheprovider tests/test_lh1_trace_sample.py",
+    "result": "2 passed in 0.02s"
+  },
+  "worker_exit": {
+    "exit_code": 0,
+    "ended_utc": "2026-10-11T12:43:31.317873+00:00"
+  },
+  "verdict": "RAW_PARTIAL_ONLY_NOT_MERGED; tracevalidation+unboundimpact/fee requireoriginalbudgetrepair",
+  "repair_dispatch": {
+    "task": "LH1-medium-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lh1-remote-1225",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-medium-small-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-medium-small-repair/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T12:45:42.975384+00:00",
+    "deadline_utc": "2026-10-11T13:02:40.753465+00:00",
+    "rationale": "firstactualdelivery smallrepair within originalmediumbudget; callTracer arbitrarydict countedpositive andunboundspot/feefields",
+    "session_id": "01a12aea-5bdc-7391-8375-fbaf49079b01",
+    "worker_pid": 47997,
+    "wrapper_pid": 47996,
+    "independent_guard_pid": 47998,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12aea-5bdc-7391-8375-fbaf49079b01",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"medium\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  },
+  "repair_pid_argv": {
+    "worker_pid": "47997 47996 165504 /opt/homebrew/bin/codex exec resume 01a12aea-5bdc-7391-8375-fbaf49079b01 --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox -",
+    "independent_guard_pid": "47998 47996   1760 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 47997 LH1-medium-small-repair DONE"
+  }
+}
