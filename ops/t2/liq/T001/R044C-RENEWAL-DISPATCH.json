@@ -1,0 +1,21 @@
+{
+  "task": "R044C-luna-medium-renewal",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044c-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-luna-medium-renewal",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044c-luna-medium/ops/t2/liq/T001/R044C-RENEWAL-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T00:40:09.241537+00:00",
+  "deadline_utc": "2026-10-11T01:00:09.241537+00:00",
+  "rationale": "Tier1 explicit00:42Z20min renewal, total20000 unchanged, next R044D after delivery",
+  "worker_pid": 58856,
+  "wrapper_pid": 58855,
+  "independent_guard_pid": 58857,
+  "remote_gate_pid": 843644,
+  "tunnel_pid": 58854,
+  "gate_keeper_pid": 58859,
+  "cumulative_before": 67222,
+  "remaining_elements": 5323,
+  "global_cap": 72545,
+  "next_task": "R044D direct luna medium45min; separate gate task cap3000 after C"
+}

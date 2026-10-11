@@ -1,0 +1,11 @@
+[DONE] R044C同档20min续作已派；完成后按一级新裁决接R044D。
+- 授权：INBOX00:42Z；luna medium续20min，不升级/不计第三轮审；总C请求上限20000不变，剩5323。
+- 同树bf479927继续：PID58856，独立guard58857；绝对截止2026-10-11T01:00:09.241537+00:00。
+- Ohio同formal/gate_state累计67222/cap72545；只读gate已恢复，12rps/429即停，Mac不接触key。
+- pending12从Ohio原保存raw按IDs核实，原ledger只追加root恢复complete行，原快照保留；无重试/新RPC。
+- collector本机累计14676/cap19999，另根预飞1；剩5323，账本不重置，已有requests不重发。
+- 必修：补未采4251+18区块、完整tx/WETH有据身份、gas按order载荷取值、严格ABI、真实闭环与3x3cases，缺证保留UNKNOWN。
+- gate ownedPID843644、本机tunnel58854、独立cleanup58859；退出或截止自动收尾。
+- 新00:40Z裁决允许C部分样本计数保留，取代此前不收口要求；不把部分观察标签当全量收益证明。
+- C结束后无论是否补齐立即派R044D：luna medium45min，拒绝原因/no_signal分桶、30FP只读复算≤3000元素、命中率上限；不改engine、不重跑在线、不真钱。
+- 证据：T001/R044C-RENEWAL-SPEC.md、RENEWAL-DISPATCH.json、RENEWAL-RECOVERY.json；TASKS/状态板已追加。

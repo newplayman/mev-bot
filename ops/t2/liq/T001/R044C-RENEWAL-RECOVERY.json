@@ -1,0 +1,12 @@
+{
+  "request_id": "r044c-14665",
+  "response_time_utc": "2026-10-11T00:30:02.326996+00:00",
+  "http_status": null,
+  "response_sha256": "46d3fb66ecc70fd797d07f3a66a725e2d017e1ea3c1741ebaa67d8c25e22976f",
+  "raw_path": "raw/r044c-14665.json",
+  "error": null,
+  "state": "complete",
+  "locked": false,
+  "recovery_source": "Root verified existing Ohio gate response journal; no retry/new RPC",
+  "recovered_utc": "2026-10-11T00:40:09.241537+00:00"
+}
