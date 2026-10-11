@@ -14,4 +14,4 @@ B12dfb77b gas修复根验通过并合入；worker23PASS/root4PASS0.10s，真实�
 真实对手Delta/我方等效Delta/可赢性NOT_MEASURED；LB夜间23:50Z–02:00Z既有排程不变。
 证据T001/R046A-RESUME-DEPLOY.json；root live-startup.stdout含SHA/锁/进程/单连接/gzip元数据，不含key。
 B根fees复算gas21000000000000wei+L1Fee7wei各扣一次；缺L1fee/price保持净利UNKNOWN，未做真实节点采集。
-运行包新medium30min：持续健康manifest/完整CLI50fake E2E/现场预飞预算/echo与B非触发基准适配；独立守护已挂。
+运行包首验CLI50 fake根2PASS但health配置错/mono减wallmtime/echo缺provenance，未合未部署；原medium返修至09:46Z。
