@@ -19,3 +19,5 @@
 - `out/manifest.json`、`out/rpc_ledger.jsonl`、stdout log 和本报告记录数据与代码 SHA；失败 RPC 原样留账。产物根目录：`/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/ga4_base_scope/`。
 
 二级有界验收 T197：只接受本次原件及父独立核验的407新状态（144清零/263健康/0不健康）和既有90状态；verified union497，加1UNKNOWN为498观察点，余3609未查。父2500请求SHA/params/PRE过；其中2499响应有ID、1空响应未验证且保持UNKNOWN。原collector/audit未逐事件δ绑定或重算HF，父将HF改0仍获VERIFIED_FROM_RAW，所以该通用代码/测试不合入，原子树保留供审计；原codeSHA仅采集版本provenance，不表示执行器验收通过。现有137事件checkpoint覆盖不等于完整波，原计数3696仅checkpoint缺口，合并旧90后为3609。原期限已过及2500RPC用尽，不追加采集/模型返修。60820CU新阶段，G-A累计174031CU，净利/全波胜率/G015仍UNKNOWN。
+
+父最终数据验收（T216，原轮截止13:14:41Z）：U26D collector3302494于13:14:42Z rc0，guardian回存两目录rc0。完整offline audit VERIFIED_FROM_RAW_AND_RECOMPUTED，3874当前ledger请求/15cache逐body、参数、ID、journal绑定过；1旧orphan保留。实际3388/4107已验证点、719未查：2596健康/792清零/0不健康/0UNKNOWN；继承497在内。1130事件有至少一点，不能外推剩余239事件或完整三delta。旧停止分支只计READ导致coverage缺口3610不正确，父以语义审计修正为719。两父原件样例利息894470raw/债务1raw/HF151245761000000000000000000及shares0通过独立整数复算。CU最终Mac258063+ATS15902=273965，全GA4累计160754CU/6375PRE（1旧orphan）。本轮无可清算点、尚有719未查，净利与G015经济定档UNKNOWN。按一级11:10Z扫完授权另派GA4 remaining，只补既有719点/继承原预算账，远端新截止见TASKS；不延长已停止原轮、不追加代码复审。

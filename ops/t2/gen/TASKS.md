@@ -540,3 +540,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T13:07:31.335257+00:00 T214 gmigrate-gh c3f6fc7f最终有界收口：medium41492于13:05:48Z rc0/洁净，父remote/original/回存shard1replay SHA一致40109936bytes/exit0/峰RSS2.142GB；55485候选processed0，经济/capture/G015 UNKNOWN。仅增量doc+附注合入，源码不认可、预算/freshness禁RPC不解除，不第三审不重采。
 
 - 2026-10-11T13:12:18.495675+00:00 T215 GA迁移b6707016/35c8c3c7部分doc接受：medium41493 rc0/洁净；远端3302494运行，3181记录/2父ATS原raw绑定过，Mac258063+ATS10032CU。发现旧guardian54057死，父独立55719+守护55720重挂且状态更新；ATS KEY1元数据ledger补记，原预算/13:14:41Z保留，最终科学语义待退出。辅助代码不合入。
+
+- 2026-10-11T13:40:58.488153+00:00 T216 GA4原轮partial数据接受：3388rawverified=2596healthy+792zero，719缺口，父fullremote audit+2独立整数过；stop coverage3610旧字段错误doc修正，预算273965全线/GA4 160754CU不扩大。新GA4剩余数据medium67964/wrapper67961/守护67965+67962（08:15Z切换与11:10Z扫完授权），gen/ga4-remaining；U26D独立session/30min采集截止2026-10-11T14:09:36.738028+00:00/model40min；只719缺口、不新波不第三审，原账不清。

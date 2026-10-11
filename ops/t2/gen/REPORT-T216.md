@@ -1,0 +1,18 @@
+[BLOCKED] T216 GA4原轮最终部分接受；719缺口已另派远端续扫
+- 原U26D3302494于13:14:42.634Z rc0退出，HARD_DEADLINE_STOP；peakRSS643464KiB，nice10/3GiB/线程1。
+- Mac父guardian DONE/remote_alive=false，continuation/runtime两次rsync rc0，55719守护正常结束。
+- 回存checkpoint SHA d60cc19bbecee004a5591e052e71fefd5c80de6d8e4d9f19d77ca7b3ad32fa08，与manifest匹配。
+- 父U26D实际--verify-output rc0/7.70s/peak500424KiB，3874requests+15cache raw/body/ID/params/journal绑定及语义重算过。
+- 实际3388/4107 verified、719未查；继承497在内，语义2596healthy+792zero/0unhealthy/0UNKNOWN。
+- 1130events有一点记录，不视为所有三delta/全部1369event覆盖；采样不可清算0不外推整波。
+- stop分支只计READ旧状态使coverage写3610缺口错误；父doc修正719，不改数据/不第三审代码。
+- 两父独立原raw绑定/整数核过：healthy6refs，利息894470/债务1/maxBorrow151245761/HF151245761000000000000000000；zero shares0。
+- 最终预算：Mac258063+ATS15902=273965CU<800000；GA4累计160754CU/6375PRE，1旧orphan保留。
+- 科学部分按已证数据/doc接受，原工具code不导入；quote/net/infra/G015仍UNKNOWN。
+- 按一级11:10Z“状态点扫完”另派新数据续扫，只719既有缺口，原800000CU/GA4累计25000RPC650000CU不变。
+- 新luna medium67964/wrapper67961/双守护67965+67962已kill0存活；gen/ga4-remaining。
+- 仅U26D旧tool同out resume、先确认旧PID退出；最多剩18625RPC/489246CU，同时原总账限；5rps/429停。
+- 新采集30min截止2026-10-11T14:09:36.738028+00:00；模型部署40min，不延长已结束原轮、不模型等采集。
+- 先远端冻存T216/脚本最终0RPC audit+回存+Mac独立PID守护，数据缺口续采不是代码第三审。
+- 父证据migration/ga4_base_scope/parent-t216含原轮frozen/完整audit/整数样例；gen/ga4_remaining含spec/launch。
+- 2026-10-11T13:40:58.488153+00:00；TASKS/状态/notify，结束本轮。
