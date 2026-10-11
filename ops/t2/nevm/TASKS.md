@@ -347,3 +347,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T09:57:47.031915+00:00 | T091 NE medium有限验收→high一次 | codex gpt-6-luna high，v2第二档 | fcc837ac；5raw SHA/6tests；历史ID未枚举/四周UNKNOWN | RUNNING 56753/watcher56751 截止2026-10-11T10:39:32.241660+00:00 | 不按缺数据放弃；完整周/镜像去重/归档查询；第二轮后部分接受 |
 
 | 2026-10-11T10:03:16.302655+00:00 | T092 NE代理新裁决 | 无新增模型；现有probe小适配/三次有界watcher | high bde4f13c 09:59rc0；3raw SHA/6tests/当前代理40059.63USD | PROXY_INITIAL_ABANDON；watcher62104 | 10/12..14每天07Z≤3请求，mean×7终判；历史UNKNOWN不再追 |
+
+| 2026-10-11T10:03:50.494137+00:00 | T093 luna并发新授权 | 无新执行器 | INBOX10:10末节实读 | ACK_NO_PER_LINE_LUNA_CAP | 独立题TASKS+PID守护并行；不重复同题；合计端点限速不变，现无名额积压 |

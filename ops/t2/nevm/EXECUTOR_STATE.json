@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T10:03:16.302655+00:00",
+  "utc": "2026-10-11T10:03:50.494137+00:00",
   "status": "USER_SIX_HOUR_LUNA_ONLY_NEW_AND_REPAIR",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "codex",
@@ -9,7 +9,7 @@
     "gpt-6-luna high"
   ],
   "per_tier_attempts": 1,
-  "luna_quota_unavailable_fallback": "user-confirmed medium then high, max2 concurrent",
+  "luna_quota_unavailable_fallback": "user-confirmed medium then high; independent tasks parallel without per-line cap",
   "probe_file": "ops/t2/nevm/N015/AGY_HOURLY_T067/20261011T050000Z.json",
   "probe_sha256": "759fbc09e63d8d7ef78bd2fa4ddf816fd177b34949d2bef5903c08697d520cca",
   "probe_actual_result": {
@@ -25,7 +25,7 @@
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
   "current_model_tasks": 1,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
-  "active_override": "INBOX2026-10-11T08:15Z all new tasks/repairs luna; max2; no agy research",
+  "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
     {
       "task": "NF",
@@ -95,5 +95,7 @@
       "watcher.py": "07f6ea7f82e0710565b27c31409cd3cfc6ccb3ef38b63a126dd7dd1b5d313a5c",
       "CONFIG.json": "1ac2d971614076f6f5cd4787a3122f1ae146cdf9600b376158726f7bd53de683"
     }
-  }
+  },
+  "luna_concurrency_limit": null,
+  "concurrency_authorization": "INBOX2026-10-11T10:10Z user removes per-line luna cap; independent tasks with TASKS and PID watcher; same-topic duplicate forbidden; endpoint aggregate rates unchanged"
 }
