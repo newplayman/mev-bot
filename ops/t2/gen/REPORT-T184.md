@@ -14,6 +14,6 @@
 - 原G-A luna medium27336/守护27337 wrapper27333/守护27334，实际ps活。
 - 60min截止2026-10-11T09:09:44.248949+00:00，本阶段新增≤50000CU且全共享≤800000、≤1000HTTP/≤5rps、429停。
 - 必须按Morpho原状态算seized情景，不以全部抵押当我方份额；路由/报价/gas/FX缺证netUNKNOWN。
-- GHC19626继续唯一gen家庭RH任务；G-AQ仅ETHkey2，luna2≤2；GE纯脚本继承。
+- GHC19626已08:07:01Z退出，派发核对ps发现即转T185验收；G-AQ仅ETHkey2，GE纯脚本继承。
 - spec/launch根gen/gaq_pt_route/；不是GA2第三审/返修，不改旧原件/ops；G024/G023仍STOP。
 - 2026-10-11T08:10:13Z；REPORT/状态notify后结束本轮。

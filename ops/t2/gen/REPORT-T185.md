@@ -1,0 +1,19 @@
+[BLOCKED] T185 G-HC首验拒绝；最终high原截止已派；T184运行状态更正
+- GA3核对派发ps发现GHC旧medium19626已08:07:01Z rc0退出，即验收未等转发；原T184仍跑表述已更正。
+- sourcef4190d0f，6tests passed in0.05s；未合入，子工作树任务数据保留。
+- spec路径gen/ghc_event_census/out不存在；实际输出gen/gh_rh_incumbent/ghc_event_census/out。
+- 按指定路径replay报FileNotFound，已定位实际源路径，不以此单独判方法失败。
+- 交付称31HTTP200/29getLogs、444050744bytes、481744events49112candidates；本轮未接受这些普查计数。
+- 父代码核budget complete=max(0,actual-reserve)，已完成请求多余预留不释放；记2088884185bytes，误提前停。
+- 原3类topic查询把Slipstream别名硬设V3，漏规格额外19b472topic；全>=2Swap宇宙未覆盖。
+- replay仅信ledger span/window/params_sha，未深绑实际请求参数/原body，改跨度可伪覆盖，首验拒绝。
+- 需求原件恢复必须匹配实际dispatch bodySHA；无法恢复只能缩小有证coverage，不伪补新请求。
+- v2 medium实现失败→最终luna high29444/守护29445 wrapper29441/守护29442，实际ps活。
+- 原2026-10-11T08:30:37.963205+00:00不延期；最多第二最终验收，不第三审/预算扩大。
+- 修订原raw不覆盖，字节map按实际已证完成结算/孤立全预留，topic缺口/schemaunknown/union覆盖分报。
+- 家庭node串行1/日志≤5000/原3000HTTP2GiB，429停；优先纯离线修，不新宽范围扫描。
+- 新增最终case tests需原params改跨度反例、重复complete不释放、孤立预扣保留、topic漏类显式UNKNOWN。
+- 父证据gen/ghc_event_census/parent-review1/evidence.json；原输出与高阶spec均外置。
+- G-AQ medium27336实际活仅ETHkey2，GHC是唯一genhome任务，两luna≤2；GE脚本继承。
+- T184 GA3有证108清零/小修合入3358af83，netUNKNOWN，G-AQ既已派不重复。
+- 2026-10-11T08:13:08Z；写状态并notify一级后结束本轮。

@@ -461,3 +461,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T07:55:18Z T183 GH88aec1e3第二最终有界导入4f61c13f：14tests/49rawSHA/replay/3父真实流费，wrap/native反例修正；7样本块非全窗，449为保守含reserve非exact，全周PNL/captureUNKNOWN，无第三会计审。新GHC范围事件普查原medium19626/守护19627 wrapper19623/19624仍原2026-10-11T08:30:37.963205+00:00截止，唯一genhomeRPC串行1，共享3000/2GiB含旧baseline，补六段+周union覆盖。GA3 16074另ETHkey2，两luna≤2。
 
 - 2026-10-11T08:10:13Z T184 GA35999c901有界导入3358af83：8tests700原SHA+reservation/108整数核105sNUSD+3AVLTzero，原108statusUNKNOWN与摘要矛盾保留、父清旧label小修。G-A累计101469CU余698531，三波经济UNKNOWN；不新波，GAQ24不健康PT实际退出报价原medium27336/守护27337 wrapper27333/27334截止2026-10-11T09:09:44.248949+00:00，新增CU≤50000且总≤800000/1000HTTP，GHC19626独占homeRPC，2luna≤2。
+
+- 2026-10-11T08:13:08Z T185 更正T184 GHCmedium19626已08:07Z退出；f4190d0f6tests首验拒绝：byte预留不释放、额外19b472topic漏、覆盖span未绑实际requestbody，实际out不同spec。v2 finalhigh29444/守护29445 wrapper29441/29442原2026-10-11T08:30:37.963205+00:00截止，原raw保留/只第二最终，node串行1/3000req2GiB不扩大；GAQ27336活，总luna2≤2。
