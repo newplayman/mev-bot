@@ -530,3 +530,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T12:43:28.842734+00:00 T209 GA4 high93603/collector39375迁移SIGINT退出非实现失败；sourcead4cec6e/洁净；checkpoint2993/4107=497prior+1979healthy+515zero+2unknown，1114未记录，manifest旧SHA不匹配暂不验收语义/代码。gmigrate-ga41493续U26D迁移，原累计预算/截止保留，不重派/不第三审。
 
 - 2026-10-11T12:44:40.364922+00:00 T210 GH远端tests-20261011-2实际exit0/10unittest OK/RSS26.5MB；首次pathmap期望错误fail1已原执行器修正自测，非独立复审/升级。主gmigrate-gh41492/wrapper41488仍活，完整迁移/预算/freshness待最终验收；无重派。
+
+- 2026-10-11T12:54:57.208359+00:00 T211 GH远端阶段通知核验：最新11tests/rawidentity1test exit0，首rc1旧自测错误已修；budget-gate exit75挡新RPC，2640req/11336275578response+469762048reserved>8GiB。只继续离线迁移收尾，不增采不清预算，主41492仍活，最终验收待交付。

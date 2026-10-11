@@ -1,0 +1,13 @@
+[BLOCKED] T211 G-H新采集被原任务累计字节预算挡住；远端测试阶段通过
+- 批量通知对应远端各测试子作业，非gmigrate-gh主执行器退出；41492/41488仍活且exit.json无。
+- tests-20261011 rc1是已记T210的首pathmap测试错误；tests-2 rc0/10tests，最新tests-6 rc0/11tests/0.082s OK。
+- tests-3/4曾文件句柄ResourceWarning，5/6输出已无该警告；未因重复通知额外重跑。
+- raw-identity-1/2/3均exit0，最新版1test/0.001s OK；这是执行器自测，不等于父完整SHA验收。
+- 最新tests-6峰RSS33619968bytes，远端4GiB RLIMIT日志可核；未在Mac计算。
+- budget-gate-20261011实际exit75/status BUDGET_BLOCKED，无worker启动；预扣闸门阻止新RPC。
+- 远端全task账：2640requests，11336275578响应bytes+469762048未配对预留bytes，超过8589934592(8GiB)上限。
+- 请求10000cap未达，但字节cap已超；旧内部out/shard分账不得扩大原预算，旧超额必须如实保留。
+- 不授权新增采集/不重置out预算/不删原件；迁移仅续离线分析与收尾，经济净利/G015仍UNKNOWN。
+- 当前确认阶段测试和预算闸门行为；远端完整迁移/输入SHA/动态freshness最终验收仍待主交付。
+- 父证据gen/gmigrate-gh/parent-t211/remote-stage-exits.stdout；TASKS/状态更新并立即notify。
+- 2026-10-11T12:54:57.208359+00:00；继续原迁移执行器，不额外派模型、不模型轮询。
