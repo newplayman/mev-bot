@@ -6,8 +6,10 @@
 | 2026-10-11T15:45Z | C101 GA4 终验（离线，U26D 解析） | agy flash-medium；有界审计 | wt-gen-ga4-remaining / PID 20813 / 17:45Z | ACCEPT | DATA/gen/c2/c101-ga4-final/ |
 | 2026-10-11T15:45Z | C102 GI 验收审计 | agy flash-medium；审计型 | wt-gen-gi-oracle-schedule / PID 20825 / 17:15Z | ACCEPT 有界 | DATA/gen/c2/c102-gi-accept/ |
 | 2026-10-11T15:45Z | C103 GJ 验收审计 | agy flash-medium；审计型 | wt-gen-gj-lending-census / PID 20839 / 17:15Z | ACCEPT 有界（数据空） | DATA/gen/c2/c103-gj-accept/ |
-| 2026-10-11T15:45Z | C104 G-H 24h 全口径对账（AMD 经 guard，小分片各 6GiB） | agy flash-high；工程复杂 | wt-gen-c104-gh-recon / PID 20854 / 18:45Z | RUNNING | DATA/gen/c2/c104-gh-recon/ |
+| 2026-10-11T15:45Z | C104 G-H 24h 全口径对账（AMD 经 guard，小分片各 6GiB） | agy flash-high；工程复杂 | wt-gen-c104-gh-recon / PID 20854 / 18:45Z | REJECT r1（定价0%） | DATA/gen/c2/c104-gh-recon/ |
 | 2026-10-11T15:45Z | C-001① G-A $222k 归因 | c2 直接取证（GA5/T202 已验收件） | — | DONE | REPORT-C001.md |
 | 2026-10-11T15:45Z | C-001② δ=1/2/3 闸门判定 | c2 汇总 | — | DONE：G-A 放弃（δ≥1 份额 0） | REPORT-C101-GA-VERDICT.md |
-| 2026-10-11T15:45Z | C105（自拟）GK 触发后：RH wsNET 46 笔清算的毛奖励/清算人集中度/落块（AMD 本地节点，经 guard） | agy flash-medium | wt-gen-c105-gk-wsnet-value / PID 25818 / 18:20Z | RUNNING | 理由：GK 10/11 已触发（24h 16 笔≥3），净利 UNKNOWN |
+| 2026-10-11T15:45Z | C105（自拟）GK 触发后：RH wsNET 46 笔清算的毛奖励/清算人集中度/落块（AMD 本地节点，经 guard） | agy flash-medium | wt-gen-c105-gk-wsnet-value / PID 25818 / 18:20Z | ACCEPT 有界（毛额改用 $2543/7d） | 理由：GK 10/11 已触发（24h 16 笔≥3），净利 UNKNOWN |
 | 2026-10-11T15:45Z | G-E 窗口报告 | 10/12 05:00Z 后 | 85109/85110 | WAIT WINDOW | — |
+| 2026-10-11T16:05Z | C104r2 G-H 定价+闭环子集（最后一轮） | agy flash-high；r1 定价 0% | wt-gen-c104-gh-recon / PID 35666 / 18:35Z | RUNNING | DATA/gen/c2/c104-gh-recon/r2/ |
+| 2026-10-11T16:05Z | C106（自拟）wsNET 预言机跳价机制与可预测性 | agy flash-high；理由：C105 显示 95.7% 同块首笔清算=延迟竞赛，可预测则契合 RH 实盘基础设施 | wt-gen-c106-wsnet-oracle-mech / PID 35678 / 18:05Z | RUNNING | DATA/gen/c2/c106-wsnet-oracle-mech/ |
