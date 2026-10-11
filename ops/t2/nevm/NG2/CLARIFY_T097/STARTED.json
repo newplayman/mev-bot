@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T11:24:59.931539+00:00",
+  "deadline_utc": "2026-10-11T11:54:59.905954+00:00",
+  "executor_pid": 99762,
+  "process_group": 99762,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic",
+  "authorization": "INBOX11:35 explicitly same-high spec clarification once then close; max30min"
+}

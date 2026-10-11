@@ -357,3 +357,15 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T10:33:15.861378+00:00 | T095 NG2 NAVI medium有限接受→high一次 | codex gpt-6-luna high第二档 | 3ad47627；16SHA/5tests/3gas实核；无历史价/全净额缺交 | RUNNING 77828/watcher77825 截止2026-10-11T11:32:36.356978+00:00 | 补奖励/gas/price/trim日净，第二轮后partial不第三轮 |
 
 | 2026-10-11T11:10:37.263484+00:00 | T096 NG2 high验收+11:10明示续作 | codex gpt-6-luna high同档续作非第三审 | 8622f41c；336SHA/8tests/2236gas；796日窗错误；doc删除硬线已报 | RUNNING 90241/watcher90239 原截止2026-10-11T11:32:36.356978+00:00 | 旧账本partial，补32–34/bonus-price拆分/flashfee/actor分布；不延预算 |
+
+| 2026-10-11T11:25:51.604284+00:00 | T097 NH_SCALLOP 11:25独立普查 | codex gpt-6-luna medium | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-scallop | RUNNING 97173/watcher97169 截止2026-10-11T12:23:28.735056+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
+
+| 2026-10-11T11:25:51.604284+00:00 | T097 NH_BUCKET 11:25独立普查 | codex gpt-6-luna medium | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-bucket | RUNNING 97362/watcher97358 截止2026-10-11T12:23:28.735056+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
+
+| 2026-10-11T11:25:51.604284+00:00 | T097 NH_ALPHAFI 11:25独立普查 | codex gpt-6-luna medium | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-alphafi | RUNNING 97545/watcher97541 截止2026-10-11T12:23:28.735056+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
+
+| 2026-10-11T11:25:51.604284+00:00 | T097 NI_ECHELON 11:25独立普查 | codex gpt-6-luna medium | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-echelon | RUNNING 97733/watcher97729 截止2026-10-11T12:23:28.735056+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
+
+| 2026-10-11T11:25:51.604284+00:00 | T097 NI_THALA 11:25独立普查 | codex gpt-6-luna medium | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala | RUNNING 97918/watcher97916 截止2026-10-11T12:23:28.735056+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
+
+| 2026-10-11T11:25:51.604284+00:00 | T097 NG2 11:35同档口径澄清一次 | codex gpt-6-luna high | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic | RUNNING 99762/watcher99760 截止2026-10-11T11:54:59.905954+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |

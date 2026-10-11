@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T11:23:33.067999+00:00",
+  "runner_pid": 97540,
+  "watcher_pid": 97541,
+  "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+  "base_commit": "272d44c643d1d6ddf00eabc4217453a380cf4b52",
+  "branch": "nevm/nh-alphafi",
+  "protocol": "AlphaFi",
+  "chain": "Sui"
+}

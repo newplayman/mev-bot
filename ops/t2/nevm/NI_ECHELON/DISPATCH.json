@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T11:23:34.082643+00:00",
+  "runner_pid": 97728,
+  "watcher_pid": 97729,
+  "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+  "base_commit": "272d44c643d1d6ddf00eabc4217453a380cf4b52",
+  "branch": "nevm/ni-echelon",
+  "protocol": "Echelon",
+  "chain": "Aptos"
+}

@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T11:10:37.263484+00:00",
+  "utc": "2026-10-11T11:25:51.604284+00:00",
   "status": "USER_SIX_HOUR_LUNA_ONLY_NEW_AND_REPAIR",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "codex",
@@ -23,38 +23,93 @@
     "output": "OK\n"
   },
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
-  "current_model_tasks": 2,
+  "current_model_tasks": 6,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
     {
-      "task": "NG1",
-      "utc": "2026-10-11T10:18:18.421413+00:00",
-      "deadline_utc": "2026-10-11T11:18:16.798042+00:00",
-      "executor_pid": 70951,
-      "process_group": 70951,
+      "task": "NH_SCALLOP",
+      "utc": "2026-10-11T11:23:30.567430+00:00",
+      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+      "executor_pid": 97173,
+      "process_group": 97173,
       "model": "gpt-6-luna",
       "reasoning_effort": "medium",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng1-sui-economic",
-      "authorization": "INBOX10:20NG parallel medium;10:10 no cap;08:15 luna-only",
-      "runner_pid": 70946,
-      "watcher_pid": 70947
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-scallop",
+      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
+      "runner_pid": 97168,
+      "watcher_pid": 97169,
+      "task_control": "ops/t2/nevm/NH_SCALLOP"
+    },
+    {
+      "task": "NH_BUCKET",
+      "utc": "2026-10-11T11:23:32.034809+00:00",
+      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+      "executor_pid": 97362,
+      "process_group": 97362,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-bucket",
+      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
+      "runner_pid": 97357,
+      "watcher_pid": 97358,
+      "task_control": "ops/t2/nevm/NH_BUCKET"
+    },
+    {
+      "task": "NH_ALPHAFI",
+      "utc": "2026-10-11T11:23:33.102911+00:00",
+      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+      "executor_pid": 97545,
+      "process_group": 97545,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-alphafi",
+      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
+      "runner_pid": 97540,
+      "watcher_pid": 97541,
+      "task_control": "ops/t2/nevm/NH_ALPHAFI"
+    },
+    {
+      "task": "NI_ECHELON",
+      "utc": "2026-10-11T11:23:34.110556+00:00",
+      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+      "executor_pid": 97733,
+      "process_group": 97733,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-echelon",
+      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
+      "runner_pid": 97728,
+      "watcher_pid": 97729,
+      "task_control": "ops/t2/nevm/NI_ECHELON"
+    },
+    {
+      "task": "NI_THALA",
+      "utc": "2026-10-11T11:23:35.154918+00:00",
+      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+      "executor_pid": 97918,
+      "process_group": 97918,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala",
+      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
+      "runner_pid": 97915,
+      "watcher_pid": 97916,
+      "task_control": "ops/t2/nevm/NI_THALA"
     },
     {
       "task": "NG2",
-      "utc": "2026-10-11T10:18:19.262652+00:00",
-      "deadline_utc": "2026-10-11T11:32:36.356978+00:00",
-      "executor_pid": 90241,
-      "process_group": 71143,
+      "utc": "2026-10-11T11:24:59.931539+00:00",
+      "deadline_utc": "2026-10-11T11:54:59.905954+00:00",
+      "executor_pid": 99762,
+      "process_group": 99762,
       "model": "gpt-6-luna",
       "reasoning_effort": "high",
       "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic",
-      "authorization": "INBOX10:20NG parallel medium;10:10 no cap;08:15 luna-only",
-      "runner_pid": 90238,
-      "watcher_pid": 90239,
-      "failure_evidence": "NG2/T2_AUDIT_T095.json",
-      "continuation_authorization": "INBOX11:10 same high not third round",
-      "prior_acceptance": "high ledger partial;bonus UNKNOWN;796daily anchor errors"
+      "authorization": "INBOX11:35 explicitly same-high spec clarification once then close; max30min",
+      "runner_pid": 99759,
+      "watcher_pid": 99760,
+      "task_control": "ops/t2/nevm/NG2/CLARIFY_T097"
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
@@ -121,5 +176,13 @@
   },
   "luna_concurrency_limit": null,
   "concurrency_authorization": "INBOX2026-10-11T10:10Z user removes per-line luna cap; independent tasks with TASKS and PID watcher; same-topic duplicate forbidden; endpoint aggregate rates unchanged",
-  "nf_status": "LEVEL1_ACCEPTED327403e2; NG independent economic tasks dispatched"
+  "nf_status": "LEVEL1_ACCEPTED327403e2; NG independent economic tasks dispatched",
+  "awaiting_delivery_acceptance": [
+    {
+      "task": "NG1",
+      "original_deadline_utc": "2026-10-11T11:18:16.798042+00:00",
+      "status": "original deadline elapsed; acceptance on exit notification; no duplicate dispatch"
+    }
+  ],
+  "delete_event_adjudication": "INBOX11:14 recorded no further action; forbid Delete File/in-place edits only"
 }

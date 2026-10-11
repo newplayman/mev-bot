@@ -1,0 +1,11 @@
+{
+  "task": "NI_THALA",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_thala/20261011T112328Z",
+  "hard_deadline_utc": "2026-10-11T12:23:28.735056+00:00",
+  "result_path": "ops/t2/nevm/NI_THALA/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NI_THALA/DELIVERY_CN.md",
+  "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
+  "model": "gpt-6-luna",
+  "reasoning": "medium"
+}
