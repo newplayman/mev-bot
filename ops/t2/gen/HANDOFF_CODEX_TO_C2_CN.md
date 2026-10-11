@@ -1,0 +1,38 @@
+# gen：Codex → Claude c2 交接（2026-10-11T14:44:19.753850+00:00）
+- 最新用户14:55Z：本会话收尾、不派新任务；剩余验收/长期观察适合交出，现在停止。新指令入口ops/c2/gen/INBOX.md，协议ops/c2/PROTOCOL_C2_CN.md。
+- 工作区=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3；branch=claude/onchain-arbitrage-research-b5afe3；交接前tip=03d4071248f896f1e5f65c6f464dbc1e078330f1。未推送，共享树有其他线改动，仅提交本线明确文件。
+- DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data；WTROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004。
+- 安全硬线：只读，不交易/钱包/私钥/桥/feed/实盘放行，不碰~/rh，不删除/reset/forcepush，不改生产/node服务/网络/LAN；密钥仅source引用，不打印。
+- 最新AMD规则：禁无过滤ps/ps aux、任何cmdline/完整args；仅自有pgrep或ps pid,comm，身份用指定PID stat/starttime/comm/cwd/uid。
+- AMD新鲜度=chain4663、eth_syncing严格false、收到最新块后按当前时间年龄0..10s；错误/未来/未知/P4窗口failclosed。nice10，单4GiB/总8GiB，实际总线程≤16。
+- Mac仅codex会话/轻量cron与守护<300MB；RH重任务去amd-mi50(ssh d3-111-claude)，外部API去U26D(ssh u26d)，实盘机不用。
+- U26D单3GiB/总6GiB/数据10GB；key引用~/.config/ats/secrets.env，ATS alias记账，G-A全线800000CU/5rps不重置、429即停。
+- 【最优先待验】GH node-load guard final-high：worker2876/wrapper2873/双守护2877+2874，父pid,comm均活、exit不存在；原截止2026-10-11T14:59:18.527229Z。
+- 日志/spec/exit=DATA/gen/gh_node_load_guard/final-high；WT=WTROOT/wt-gen-gh-node-load-guard-impl，branch gen/gh-node-load-guard-impl；只剩最终一次验收，不第三审。
+- 首验medium交付50fedef0/f3d156de/a8392d8f：7源SHA、26test stdout、父age10/11两抽测过；parent-t220.json记录age15仍PASS反例（now取在三RPC前）。无RLIMIT_AS/守护准入身份与心跳/registry写锁，要求high补齐。
+- 最终验收抽生产时间耗时路径、真实/proc limits、自有worker由最终tick STOP→两次PASS→CONT绑定SHA；隐私静态扫描、PID与源码SHA、registry无丢失。只采少量本机RPC，不启动真实研究。
+- 远端现守护1531563/start11170797/nice10/单线程/RSS22073344，父SSH核registry=[]/IDLE/RPC0；属于未批准版本，禁AMD新重任务。high可能替换，必须按交付最新PID核验。
+- medium自报Mac出口watcher1166；本轮未核该PID，不冒存活。旧1511980父曾STOP，后续退场UNKNOWN，核指定PID即可，禁读cmdline。
+- 【GA4待终验】DATA/migration/ga4_base_scope/remaining-out：Mac guardian72178/supervisor72179父核活；状态POLL14:07:35，正在自动rsync，未声称回存完成。
+- U26D collector3467268实际exit0 14:07:08、wrapper3467211/final WRAPPER_EXITED exit0 14:07:17，来自guardian-status匹配记录；原截止14:09:36，不续采。
+- 回存目标continuation-out、runtime/ats预算+alias账、runtime/remote-job；等守护DONE/拷贝rc与audit再验收，不因POLL旧时间重启collector。部署180e8768仅doc有界接受。
+- T216旧raw核3388/4107=2596健康+792清零、719缺口；旧coverage把READ误当已查，3610缺口说法撤回；全线CU快照273965/GA4 160754，最终加剩余ATS ledger、不重置。
+- T216冻结checkpoint SHA d60cc19bbecee004a5591e052e71fefd5c80de6d8e4d9f19d77ca7b3ad32fa08；最终父抽状态绑定与整数、总账，净利/G015当前UNKNOWN。
+- 【GI未验收】WTROOT/wt-gen-gi-oracle-schedule tip1b5921d9/洁净；medium98464 exit0 12:19:36，wrapper/guardian均已退出，DATA/gen/gi_oracle_schedule。
+- GI summary仅Aave/Compound 38个60轮记录、2280行；Euler/Fluid/Silo/清算时延NOT_TESTED，不能声称完整范围无第二A类。c2先核SHA/raw/两抽测再接受有界部分。
+- 【GJ未验收】WTROOT/wt-gen-gj-lending-census tip54c4a507/洁净；medium98663 exit0 11:50:24，wrapper/guardian均已退出，DATA/gen/gj_lending_census。
+- GJ evidence/SHA256SUMS/test_stdout/rpc原件待核；HTTP403/429窗口截断及最初8请求未共享锁已披露，不把empty当全窗0；资金门槛/事件统计未验不定档。
+- GI/GJ完成通知未进入此前验收队列，本轮发现积压，如实待验；当前不重派新任务。
+- 【GE长期观察】父核Mac85109(observer)/85110(shell guardian)活，DATA/gen/ge_g013_crossing/scheduled-launch.json/out/armed.json；脚本已钉SHA a02f72353fe483122ee1499afcf78fafefac52cfe4e343b80e287988938c0562。
+- GE ETH窗口10/11 22:58:35Z–10/12 04:58:35Z，Base窗口10/22 20:58:43Z–10/23 02:58:43Z，每120s；最迟10/11 22:50挂好已满足，hardstop10/23 03:05Z，等待期0RPC。
+- GE parent-review2已验13tests修订/预算及wrongid反例；只读HF/Liquidate/补仓证据，窗口结果尚无，不重启/重复挂。
+- 【GK长期cron】父crontab -l核08:17CST每天：DATA/gen/gk_wsnet_trigger/installed-final/daily-launcher.py；截止11/10，每次150HTTP/300s(外层330s)，守护与notify，无常驻模型。
+- GK14tests/17SHA/fakeborrow与错链冲突已核，触发24h真实清算≥3、7d毛额≥3000USD或借款≥5M；查询需保留原证据，事件数不等于可达净利。
+- 【GH科学范围】GH88aec1e3有界7块；GHC145000块事件4817，非完整净利/协议捕获；GHN、P12/P56、r7未完成周对账，不能外推整周分母。
+- GH迁移c3f6fc7f仅doc/冻结shard1 replay接受：remote/original/回存SHA 3e8cd817b15140437352b5152b1a704e393472fbd53d81795006f5025551cb5a一致，55485候选processed0。
+- GH累计2642req、11336277713response bytes+469762048 orphan预留超8GiB，禁新RPC，不因守护新鲜恢复解除；shard3原件未迁完/经济capture UNKNOWN。
+- 【GA已证】GA0爆发目录；GA1/GA2/GA3状态有界；GA5 10/9新增主因RSS单笔222660.908USD，不擅称第二多笔波；GAQ/GAQ2报价失败与原整数部分接受，route/net UNKNOWN。
+- G024/G023自05:25STOP新派/返修，BF84b10178只归档；旧closed_loop实现不可能True，不复用为证据。旧G002/G008/G009/G013等按各REPORT已收口，有界部分不升级为全覆盖。
+- G015判据可达净利÷基础设施成本+爆发期权；推进/低成本待命/放弃，UNKNOWN不填0，无真实闭环/净利证据不强定经济档。
+- 接手次序：guard最终一次验收→GA4回存终验→GI/GJ有界验收→维护GE/GK原排程；每次实际证据/报告/状态/notify，收到退出15min内验收；剩余两轮部分按已证接受、其余UNKNOWN。
+- 本交接不新增权限，一级14:55允许适合剩余部分交出；以上在途归c2，本Codex停止派发与持续监督。t2-notify仍可能投旧gen告警，请一级把退出通知转c2-gen。

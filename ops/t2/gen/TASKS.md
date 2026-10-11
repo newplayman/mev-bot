@@ -550,3 +550,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T14:15:00.469210+00:00 T219 用户14:30Z spec-rev1：AMD零cmdline/args/无过滤ps；freshness eth_syncing=false+block age0..10s。旧guard1511980已STOP、registry空；同档gpt-6-luna medium96924/wrapper96920/双守护96925+96922，deadline2026-10-11T14:59:18.527229+00:00，日志gen/gh_node_load_guard/spec-rev1；规格更新不计失败，准入待验，GH预算禁增采不解除。
 
 - 2026-10-11T14:32:22.488690+00:00 T220 GH guard medium首验拒绝：7SHA/26tests stdout/父两边界抽测通过，但父RPC耗时反例age15仍PASS，缺RLIMIT_AS/准入守护身份/registry锁；原STOP_CONT未绑定最终SHA。升级gpt-6-luna high2876/wrapper2873/双守护2877+2874最终一次，原截止2026-10-11T14:59:18.527229+00:00；gen/gh_node_load_guard/final-high与parent-t220.json，禁新AMD重作业/GH禁增采。
+
+- 2026-10-11T14:44:19.753850+00:00 T221 14:55Z收尾→HANDOFF-C2：不派新任务；guard high2876原14:59:18Z最终验收、GA4回存终验、GI/GJ未验收、GE/GK长期脚本全部明确移交c2；HANDOFF_CODEX_TO_C2_CN.md，本Codex停止。
