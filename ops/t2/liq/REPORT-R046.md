@@ -5,7 +5,7 @@
 static arm64binary SHAd57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae/2240288bytes，Cargo.lock不改。
 部署prep39197b38 Ohio26SHA一致/预飞PASSkey_openedfalse；controller信号窗口/覆盖UNKNOWN误COMPLETE/错误恢复deadline未收。
 排位high a931aa54/b74d0be0根生产抽2PASS0.13s，修重复触发/跨池并集/非套利前方Swap，缺前缀UNKNOWN。
-已合离线排位代码；worker43PASS/全组87PASS2SKIP；11:10只读预授权全录制+R041窗口，medium采集续作。
+全窗采集medium超时124，已留11017候选/部分receipttrace断点；protocol/价格缺证据使n0不代表无套利，升high40min补齐。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。
 R041已有20/20回执块关联、k1 idx p50=3/p90=5可用作旧样本；新对手首位率与可赢性仍UNKNOWN。
 预算da78db4f根验合d72b4b70；9原材料SHA一致，54settled含R04120笔，累计0.0627742242384663010USD/历史当日0USD。

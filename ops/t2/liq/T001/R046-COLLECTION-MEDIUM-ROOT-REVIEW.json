@@ -1,0 +1,24 @@
+{
+  "status": "BLOCKED_PARTIAL_DATA_MEDIUM_TIMEOUT",
+  "exit_code": 124,
+  "uncommitted_patch_preserved": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-collection-high/medium-uncommitted.patch",
+  "reported_candidates": 11017,
+  "reported_blocks_context": 17280,
+  "reported_reserved_requests": 37758,
+  "reported_response_ids": 37627,
+  "reported_rpc_errors": 247,
+  "root_observed_no_live_collector": true,
+  "conclusion_rejected": "NEGATIVE n_arbs0 despiteallpoolprotocoldecimalpriceUNKNOWN",
+  "high_dispatch": {
+    "task": "R046-rank-collection-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-rank-1030",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-collection-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-collection-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T11:38:42.614909+00:00",
+    "deadline_utc": "2026-10-11T12:18:42.614909+00:00",
+    "session_id": "01a12a9b-628f-74d3-84a1-0d0ba6595e21",
+    "rationale": "mediumtimedout124/contextunknown falselyNEGATIVE; highonce checkpointcontinuation"
+  }
+}
