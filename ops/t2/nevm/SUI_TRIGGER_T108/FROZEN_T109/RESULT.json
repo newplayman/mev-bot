@@ -1,0 +1,65 @@
+{
+  "status": "PARTIAL_BLOCKED",
+  "conclusion": "BLOCKED: both protocol schema adapters are absent; no daily count or bonus decision was produced.",
+  "criteria": {
+    "event_count_gt": 200,
+    "estimated_executor_bonus_usd_gt": 2000
+  },
+  "count_and_bonus_are_independent": true,
+  "bonus_unknown_is_not_zero": true,
+  "prewritten_result_claims_in_scripts": false,
+  "real_raw_samples_sha256": [
+    "8cbe9b7fcd77db81dfe089f24acb6cdd740dcfa6f41c4ae46f444bfde506c25f",
+    "20e9bfb476587267099f8270864001be412dc2be5986095fcac926acd3e72fb2",
+    "bbe95e1b14dc1785d394d4ef59cac5af0565af3f5ced014a19f3c90ed8a8d787"
+  ],
+  "raw_sample_reason": "HTTP status is absent from accepted cache metadata and is retained as UNKNOWN, not inferred.",
+  "raw_sample_ledger": [
+    {
+      "source_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000012.response.json",
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "query_file": "000012.request.json",
+      "http_status": "UNKNOWN (not recorded)",
+      "error": null,
+      "bytes": 140946,
+      "sha256": "8cbe9b7fcd77db81dfe089f24acb6cdd740dcfa6f41c4ae46f444bfde506c25f",
+      "captured_utc": "2026-10-11T11:32:39.722993+00:00",
+      "digest": "8HpUvkQnH9Nnk6DwC49UvH21CgrS1CWYqv5qWVh47PB3",
+      "validation": "response contains requested digest; ACCEPTED_T102 raw sample records event bonus 3543713185 and USDSUI",
+      "query": "multiGetTransactions query; requested transaction digest 8HpUvkQnH9Nnk6DwC49UvH21CgrS1CWYqv5qWVh47PB3",
+      "request_sha256": "09aea8662c3bda37647ab679864bbf47726b26d22bf1e9696994a2ca2a8cb103"
+    },
+    {
+      "source_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000015.response.json",
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "query_file": "000015.request.json",
+      "http_status": "UNKNOWN (not recorded)",
+      "error": null,
+      "bytes": 174388,
+      "sha256": "20e9bfb476587267099f8270864001be412dc2be5986095fcac926acd3e72fb2",
+      "captured_utc": "2026-10-11T11:32:39.722993+00:00",
+      "digest": "AFrfEBrc8pVDRiG8SoBJ87nxvkB37gKqv5KrzRWVXVZD",
+      "validation": "response contains requested digest; ACCEPTED_T102 raw sample records event SUI 21443364696 and DMC 3",
+      "query": "multiGetTransactions query; requested transaction digest AFrfEBrc8pVDRiG8SoBJ87nxvkB37gKqv5KrzRWVXVZD",
+      "request_sha256": "09aea8662c3bda37647ab679864bbf47726b26d22bf1e9696994a2ca2a8cb103"
+    },
+    {
+      "source_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000065.response.json",
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "query_file": "000065.request.json",
+      "http_status": "UNKNOWN (not recorded)",
+      "error": null,
+      "bytes": 1115,
+      "sha256": "bbe95e1b14dc1785d394d4ef59cac5af0565af3f5ced014a19f3c90ed8a8d787",
+      "captured_utc": "2026-10-11T11:33:13.113234+00:00",
+      "digest": "CRbfUrCJZUk29kcX9BJBtjPa4eYMM2Xs5LmPQ3c4wtSc",
+      "validation": "response contains requested digest; ACCEPTED_T102 records event SUI/WAL/SPRING_SUI raw fields",
+      "query": "multiGetTransactions query; requested transaction digest CRbfUrCJZUk29kcX9BJBtjPa4eYMM2Xs5LmPQ3c4wtSc",
+      "request_sha256": "47e3ea3bed25a4a7f20e999016b3688dbde0af8ff88f95021ddc5f4e3b1f3381"
+    }
+  ],
+  "remote_deployment": "BLOCKED_SSH_AUTH",
+  "scheduler_started": false,
+  "api_calls": 0,
+  "remote_attempt": "ssh U26D destination existence check; Permission denied (publickey,password); no remote files changed"
+}

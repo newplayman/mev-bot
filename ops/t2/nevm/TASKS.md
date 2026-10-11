@@ -403,3 +403,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T12:33:34.629111+00:00 | T108 SUI_TRIGGER_T108 | codex gpt-6-luna medium | 新触发器编码/Thala首轮源缺交第二档一次 | RUNNING 43676/watcher43671 deadline2026-10-11T13:07:26.804680+00:00 | 只U26D公共API、Mac编码；longrun二级验后起 |
 
 | 2026-10-11T12:33:34.629111+00:00 | T108 NI_THALA | codex gpt-6-luna high | 新触发器编码/Thala首轮源缺交第二档一次 | RUNNING 43677/watcher43673 deadline2026-10-11T13:17:26.804680+00:00 | 只U26D公共API、Mac编码；longrun二级验后起 |
+
+| 2026-10-11T12:40:05.748163+00:00 | T109 SUI_TRIGGER验收/修复 | codex gpt-6-luna high 第二档一次 | medium 8d96abfd：3SHA/3tests通过但无live adapter/notify坏/host大小写 | RUNNING 46167/watcher46165 deadline2026-10-11T13:14:34.568100+00:00 | 首轮拒收；小写u26d真实exit0；验后起，不部署空脚手架 |

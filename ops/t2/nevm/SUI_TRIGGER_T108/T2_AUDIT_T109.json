@@ -1,0 +1,35 @@
+{
+  "utc": "2026-10-11T12:39:34.568100+00:00",
+  "source_commit": "8d96abfd809e89a5cba923ba9cf5579bafb6ba11",
+  "raw_sha_checks": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000012.response.json",
+      "bytes": 140946,
+      "sha256": "8cbe9b7fcd77db81dfe089f24acb6cdd740dcfa6f41c4ae46f444bfde506c25f",
+      "matches": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000015.response.json",
+      "bytes": 174388,
+      "sha256": "20e9bfb476587267099f8270864001be412dc2be5986095fcac926acd3e72fb2",
+      "matches": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000065.response.json",
+      "bytes": 1115,
+      "sha256": "bbe95e1b14dc1785d394d4ef59cac5af0565af3f5ced014a19f3c90ed8a8d787",
+      "matches": true
+    }
+  ],
+  "actual_tests": "python3 -m unittest tools.onchain_research.test_nevm_sui_trigger_t108 -v: 3 PASS",
+  "failures": [
+    "both live adapters absent; permanent UNKNOWN scaffold",
+    "uppercase host instead of authorized lowercase u26d",
+    "invalid notification executable/arguments",
+    "window not dynamically computed; no date passed",
+    "uncaught scheduler timeout/rsync; no resume",
+    "daily attempts reset per fetch; raw bodies not persisted"
+  ],
+  "authorized_lowercase_ssh": "exit0 U26D /usr/bin/python3",
+  "acceptance": "FAIL_INCOMPLETE; high once; no long scheduler started"
+}

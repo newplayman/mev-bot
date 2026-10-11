@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T12:39:34.620236+00:00",
+  "deadline_utc": "2026-10-11T13:14:34.568100+00:00",
+  "executor_pid": 46167,
+  "process_group": 46167,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-sui-trigger-t108",
+  "authorization": "T109 medium missing live adapters; user12:35 daily trigger, high once"
+}

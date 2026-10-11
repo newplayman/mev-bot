@@ -1,0 +1,21 @@
+{
+  "remote_task_dir": "~/mev-research/nevm/sui_trigger_t108",
+  "deployment_status": "BLOCKED_SSH_AUTH",
+  "reason": "SSH U26D was attempted once for destination existence check and returned Permission denied (publickey,password); no remote directory was read or modified.",
+  "required_files": [
+    "collector.py",
+    "parser.py",
+    "CONFIG.json"
+  ],
+  "limits": {
+    "nice": 10,
+    "memory_bytes": 3221225472,
+    "watchdog_seconds": 1800,
+    "no_secret_env_read": true,
+    "no_overwrite_raw": true,
+    "run_uid_isolation": true
+  },
+  "finite_run": "single invocation for one UTC date; max 600 attempts, 50 pages/protocol, response <=8 MiB; partial preserved on cap/time failure",
+  "files_deployed": [],
+  "remote_sha256": null
+}

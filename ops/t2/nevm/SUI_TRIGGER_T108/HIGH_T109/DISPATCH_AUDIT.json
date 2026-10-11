@@ -1,0 +1,19 @@
+{
+  "actual_ps": "  PID  PPID  PGID    RSS ARGS\n46164     1 46164  10352 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/SUI_TRIGGER_T108/HIGH_T109/runner.py\n46165     1 46165   1728 /bin/sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/SUI_TRIGGER_T108/HIGH_T109/watcher.sh 46164 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/SUI_TRIGGER_T108/HIGH_T109\n46167 46164 46167 130288 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox --json -\n",
+  "started": {
+    "utc": "2026-10-11T12:39:34.620236+00:00",
+    "deadline_utc": "2026-10-11T13:14:34.568100+00:00",
+    "executor_pid": 46167,
+    "process_group": 46167,
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-sui-trigger-t108",
+    "authorization": "T109 medium missing live adapters; user12:35 daily trigger, high once"
+  },
+  "dispatch": {
+    "utc": "2026-10-11T12:39:34.568100+00:00",
+    "runner_pid": 46164,
+    "watcher_pid": 46165,
+    "deadline_utc": "2026-10-11T13:14:34.568100+00:00"
+  }
+}

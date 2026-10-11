@@ -1,0 +1,13 @@
+{
+  "task": "SUI_TRIGGER_T108",
+  "remote": {"host": "U26D", "task_dir": "~/mev-research/nevm/sui_trigger_t108"},
+  "window_rule": "previous complete UTC calendar day, [00:00Z,24:00Z)",
+  "limits": {"attempts_per_day": 600, "request_rate_per_second": 0.1, "response_bytes": 8388608, "event_pages_per_protocol": 50, "price_aux_per_day": 50, "daily_runtime_seconds": 1800, "monthly_data_bytes": 1073741824},
+  "thresholds": {"event_count_gt": 200, "estimated_executor_bonus_usd_gt": 2000},
+  "protocols": {
+    "suilend": {"event_query": null, "blocked_reason": "Schema-specific pagination adapter and coinMetadata unit mapping are not present in this worktree; preserve count path only after source validation."},
+    "navi": {"event_query": null, "blocked_reason": "Schema-specific event pagination adapter and live reserve parameter/price adapter are not present in this worktree; do not infer 1e27 scaling without evidence in each run."}
+  },
+  "prices": {"source": null, "auxiliary_cap_per_day": 50},
+  "notify": {"t2_art": "t2-art", "trigger_tag": "[TRIGGER]", "blocked_tag": "[BLOCKED]", "daily_tag": "[DONE]"}
+}
