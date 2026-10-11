@@ -1,0 +1,18 @@
+[BLOCKED] T187 G-AQ首验拒绝；原截止luna high最终修订已派
+- medium27336于08:20:19Z rc0退出；sourceef2a2ee3；9pytest passed in0.24s，offline-audit诊断通过。
+- 父28新原HTTP请求/响应SHA+实际ID+method/params+共享reservation核过，8520CU。
+- 原新账从101469至109989CU，余690011；未以当前查询中额外预算假充无新请求。
+- 4历史块市场/SY/PT元数据诊断，8cohort行candidate16UNKNOWN，无cash quote/净利；metadata不充退出证明。
+- build沿用未计息market.totalBorrowAssets，首例满share还款791807398609，应791807422527，差23918raw。
+- clamp seized=min(collateral,公式量)非Morpho自动行为；超抵押满额shares会revert，必须标不可行/UNKNOWN。
+- stage50kCU/1000HTTP仅按完成ledger计，漏sharedjournal中本阶段孤立PRE；global80万仍预扣但stageguard未完整。
+- PT decimals当前从loan字段推，未以此声称真实抵押币decimals已核；需实际取证或UNKNOWN。
+- 首交未导入，原raw/snapshots/错误proposal均保留；primaryfiles仅作为已抓快照，不再抓重复额度。
+- 按08:15Z临时阶梯medium实际会计/guard失败→luna high最终，各1；不派agy。
+- worker36286/守护36287 wrapper36283/守护36284，实际ps核活。
+- 原2026-10-11T09:09:44.248949+00:00截止不延；新修以offline为先，第二最终最多有证部分接受不第三审。
+- stage新增累计≤50000CU/1000HTTP，shared≤800000CU/≤5rps/429停，孤立预扣不重置。
+- final需24×25/50/100%整数独立实核，fullshares等于GA2 accrueddebt，shortcollateral反例和orphan预算测试。
+- 输入GA2/GA3与原out不改；父证据gen/gaq_pt_route/parent-review1/evidence.json。
+- GHC high29444当前ps结果另据输出，不用模型持续监督；原08:30:37Z截止保留，GE纯脚本继承。
+- 2026-10-11T08:24:59Z；REPORT/状态notify后结束本轮。

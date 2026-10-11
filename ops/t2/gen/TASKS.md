@@ -465,3 +465,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T08:13:08Z T185 更正T184 GHCmedium19626已08:07Z退出；f4190d0f6tests首验拒绝：byte预留不释放、额外19b472topic漏、覆盖span未绑实际requestbody，实际out不同spec。v2 finalhigh29444/守护29445 wrapper29441/29442原2026-10-11T08:30:37.963205+00:00截止，原raw保留/只第二最终，node串行1/3000req2GiB不扩大；GAQ27336活，总luna2≤2。
 
 - 2026-10-11T08:13:45Z T186 已读08:15Z用户临时切换：至约14:15Z新派返修统一luna medium→high、≤2，不派agy；恢复须整点最小探测实际确认。既有GAQ27336medium/GHC29444finalhigh ps活不重派/不降档，原截止不变。
+
+- 2026-10-11T08:24:59Z T187 GAQef2a2ee3首验拒绝：9tests28原SHA/预扣8520CU过，首满share还款漏23918利息、seized clamp不证可行、stage预算漏orphan/PTdecimals未证。08:15Z阶梯finalhigh36286/守护36287 wrapper36283/36284原2026-10-11T09:09:44.248949+00:00截止，纯offline优先，stage50000/shared800000不加，第二最终无第三审。
