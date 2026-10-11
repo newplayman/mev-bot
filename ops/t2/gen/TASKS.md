@@ -435,3 +435,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T05:29:46Z T170 BE5faba654第二最终有界合入290e343b：10tests/257SHA/3复跑/50原对146父整数，17observablepositive3例/fullnetG015UNKNOWN，wrongchain0接受。新BF Gnosis17正例to原615块全窗失败费缺口，agy flash-medium worker69843/守护69844 wrapper69840/守护69841，2026-10-11T05:59:25.396495+00:00截止，免费RPC1024HTTP<=2rps429停/不trace不feed/原窗不新链，实际1路。
 
 - 2026-10-11T05:47:35Z T171 BF0500b702首验拒绝：8tests190SHA过；父100receipt57failedknownfee2310054163538466wei。原660HTTP/650unique10重复但stdout650，wrongresponseid无error，PARTIAL硬fullsum；v2升agy high73621/守护73622 wrapper73618/守护73619原2026-10-11T05:59:25.396495+00:00截止，仅离线不追加RPC，最终二审。
+
+- 2026-10-11T05:57:53Z T172 05:25Z方向重排：STOP G024/G023新派及返修，BF84b10178仅归档（high73621退出）；新GA Morpho阶段0按明确规格luna medium77322/守护77323 wrapper77317/77318，截止2026-10-11T06:57:21.872977+00:00，14链90天GraphQL<=1rps2500HTTP；GE agy medium77519/守护77520 wrapper77515/77516截止2026-10-11T06:37:22.745857+00:00，脚本交付后父验收并10/11 22:50Z前armed，当前未armed，luna1<=2。
