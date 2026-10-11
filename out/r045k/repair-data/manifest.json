@@ -1,0 +1,17 @@
+{
+  "command": "python3 tools/r045k_skim_analysis.py --out out/r045k/repair-data",
+  "inputs": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+  },
+  "outputs": {
+    "call_candidates.csv": "6982c45429c214495a76b00a384a11c907447e9691104d44889d9ba79fe10cb1",
+    "coverage.json": "1f6d4e5fb2177add7d32433e9f1d2e9419866933d1e87d5fed025c2e03094824",
+    "gaps.json": "1562e3d3cc17df994ec0719e026127a2522b1990c061249c6cb7678bc0198994",
+    "pool_transfers.csv": "6982c45429c214495a76b00a384a11c907447e9691104d44889d9ba79fe10cb1",
+    "summary.json": "95487e6e19b1478e99e10f2f84f7f8d9498a82480b68f67bc272550cae108374"
+  },
+  "registry": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab"
+  }
+}

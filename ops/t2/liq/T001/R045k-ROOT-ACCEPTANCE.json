@@ -1,0 +1,42 @@
+{
+  "summary_equal": true,
+  "input_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab"
+  },
+  "outputs_sha_verified": {
+    "call_candidates.csv": "6982c45429c214495a76b00a384a11c907447e9691104d44889d9ba79fe10cb1",
+    "coverage.json": "1f6d4e5fb2177add7d32433e9f1d2e9419866933d1e87d5fed025c2e03094824",
+    "gaps.json": "1562e3d3cc17df994ec0719e026127a2522b1990c061249c6cb7678bc0198994",
+    "pool_transfers.csv": "6982c45429c214495a76b00a384a11c907447e9691104d44889d9ba79fe10cb1",
+    "summary.json": "95487e6e19b1478e99e10f2f84f7f8d9498a82480b68f67bc272550cae108374"
+  },
+  "raw3_verified": true,
+  "tests": "3 passed in 0.05s",
+  "worker_commit": "f23d3c1c",
+  "counts": {
+    "successful_receipts": 24746,
+    "fulltx_success_receipt_join": 4,
+    "callshape_n": 0,
+    "verified_calls_n": 0,
+    "unclassified_pool_transfer_n": 0,
+    "pool_event_ambiguities": {
+      "pool_transfer_with_swap_mint_burn_or_v3_topic": 6812
+    },
+    "economic_n": 0,
+    "receipt_transfer_parse_errors": {
+      "invalid_transfer_topics_length_expected_3_got_1": 11920,
+      "invalid_transfer_topics_length_expected_3_got_4": 6255,
+      "invalid_transfer_topics_length_expected_3_got_2": 6091,
+      "invalid_transfer_topics_length_expected_3_got_0": 336
+    },
+    "missing_receipt_identity_observations": {}
+  },
+  "tier": "DEGENERATE",
+  "limitations": [
+    "Only observed cache counts accepted; no deployed ABI or economic proof.",
+    "Missing log identity observed, pool-topic ambiguity conservative; zero candidates cannot be global skim absence.",
+    "Tests lack independent fulltx conflict case and explicit wrong receiver closure assertion; no third review."
+  ]
+}
