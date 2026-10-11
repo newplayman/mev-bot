@@ -1,0 +1,15 @@
+[BLOCKED] T203 GK中档首验拒绝；真实触发已核，high最终修订在跑
+- source1f186745，worktree整洁，11:47:20Z rc0退出；10tests父实际复跑通过。
+- 真实capture3HTTP、9capture文件SHA核过；409原market与result.market深比一致。
+- 父原53RH清算：目标市场7d44条、24h14条，已达到>=3事件触发，借款880767.64USD未越5M。
+- 44事件缺有效事件时点价格，7d毛奖励UNKNOWN，触发只据原事件数，不冒盈利。
+- 原verify_capture fake-borrow把市场借款改6000000、重算evaluation+重签manifest仍VERIFIED。
+- 原evaluate把真实事件chain全部换ETH仍24h14；Collector budget10000仍接受，150/300s硬限不完整。
+- 父实际反例与SHA/整数计数存parent-review1/evidence.json、fake-borrow，未覆盖原件。
+- cron尚未安装；不将有缺陷的runner挂载，修摘要自证/错链时间窗/完整分页与硬预算后再验。
+- medium实现失败→codex gpt-6-luna high最终，仅1次；原12:09:08Z截止不延，修订优先离线原件。
+- high wrapper20349/worker20352/worker守护20353/wrapper守护20350，launch档位与ps核实活。
+- 保留原3HTTP；无关GA0工具修改不合入，避免GA5外层锁重复flock；未把失败当额外CU授权。
+- 真实事件数触发现在notify一级；cash/net/infra/G015覆盖比UNKNOWN，低成本观察选择不宣称零成本。
+- 最终退出15min内验收，最多两轮，按常设规则仅接受已证部分，不第三审。
+- 2026-10-11T11:54:30.717958+00:00；TASKS/状态notify后结束本轮。
