@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T09:43:11.503489+00:00",
+  "utc": "2026-10-11T09:57:47.031915+00:00",
   "status": "USER_SIX_HOUR_LUNA_ONLY_NEW_AND_REPAIR",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "codex",
@@ -29,9 +29,12 @@
   "active_tasks": [
     {
       "task": "NE",
-      "executor_pid": 53706,
-      "deadline_utc": "2026-10-11T10:27:25.682224+00:00",
-      "model_effort": "medium"
+      "executor_pid": 56753,
+      "deadline_utc": "2026-10-11T10:39:32.241660+00:00",
+      "model_effort": "high",
+      "failure_evidence": "NE/T2_AUDIT_T091.json; medium historical enumeration/four weeks incomplete",
+      "runner_pid": 56750,
+      "watcher_pid": 56751
     },
     {
       "task": "NF",

@@ -1,0 +1,225 @@
+{
+  "task": "NE HIP-4 BTC daily binary four rolling 7d windows",
+  "snapshot_end_utc": "2026-10-11T09:43:20Z",
+  "source_commit": "8cd42cc57c12fd3f423a554a70f18915993cac53",
+  "collection": {
+    "endpoint": "https://api.hyperliquid.xyz/info",
+    "actual_request_count": 5,
+    "request_limit": 2000,
+    "max_response_bytes": 8388608,
+    "max_attempts": 3,
+    "actual_statuses": [
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "response_evidence": [
+      {
+        "stem": "outcomeMeta",
+        "request": {
+          "type": "outcomeMeta"
+        },
+        "url": "https://api.hyperliquid.xyz/info",
+        "status": 200,
+        "request_utc": "2026-10-11T09:44:59.515957Z",
+        "response_utc": "2026-10-11T09:45:00.528942Z",
+        "response_bytes": 96806,
+        "sha256": "c59dec96d9b73f163ea76b1325a2c510440a5f109f6d8311059cf56ceefae5dc"
+      },
+      {
+        "stem": "spotMeta",
+        "request": {
+          "type": "spotMeta"
+        },
+        "url": "https://api.hyperliquid.xyz/info",
+        "status": 200,
+        "request_utc": "2026-10-11T09:45:01.586798Z",
+        "response_utc": "2026-10-11T09:45:02.696545Z",
+        "response_bytes": 136601,
+        "sha256": "a84545ef4addc99185c5124f216902af6375ea43e8c64637bb546e3738863fc5"
+      },
+      {
+        "stem": "metaAndAssetCtxs",
+        "request": {
+          "type": "metaAndAssetCtxs"
+        },
+        "url": "https://api.hyperliquid.xyz/info",
+        "status": 200,
+        "request_utc": "2026-10-11T09:45:03.753258Z",
+        "response_utc": "2026-10-11T09:45:04.720876Z",
+        "response_bytes": 71830,
+        "sha256": "ac66430c60e58537d1951440e5ad137ee142e40bb0147894f2e31c481940475c"
+      },
+      {
+        "stem": "candle_10997_0",
+        "request": {
+          "type": "candleSnapshot",
+          "req": {
+            "coin": "#109970",
+            "interval": "1d",
+            "startTime": 1789292600000,
+            "endTime": 1791711800000
+          }
+        },
+        "url": "https://api.hyperliquid.xyz/info",
+        "status": 200,
+        "request_utc": "2026-10-11T09:45:05.778280Z",
+        "response_utc": "2026-10-11T09:45:06.583975Z",
+        "response_bytes": 136,
+        "sha256": "70e3448945ba0f0d1158ce013c0d69e43166431736582d2d2bbc3ee20e718bdb"
+      },
+      {
+        "stem": "candle_10997_1",
+        "request": {
+          "type": "candleSnapshot",
+          "req": {
+            "coin": "#109971",
+            "interval": "1d",
+            "startTime": 1789292600000,
+            "endTime": 1791711800000
+          }
+        },
+        "url": "https://api.hyperliquid.xyz/info",
+        "status": 200,
+        "request_utc": "2026-10-11T09:45:07.640229Z",
+        "response_utc": "2026-10-11T09:45:08.298191Z",
+        "response_bytes": 136,
+        "sha256": "c1b9e95b4863ab4099cebda69e7982c11c422fac05af91f8e0fcc3ee2506d52f"
+      }
+    ],
+    "total_request_count_across_probe": 8,
+    "saved_final_responses": 5
+  },
+  "identity": {
+    "outcome_meta_items": 309,
+    "btc_daily_current_count": 1,
+    "current_market": {
+      "outcome": 10997,
+      "name": "Recurring",
+      "description": "class:priceBinary|underlying:BTC|expiry:20261012-0600|targetPrice:82994|period:1d",
+      "sideSpecs": [
+        {
+          "name": "Yes"
+        },
+        {
+          "name": "No"
+        }
+      ],
+      "quoteToken": "USDC"
+    },
+    "mainnet_identity": "VERIFIED_BY_LIVE_MAINNET_ENDPOINT_RESPONSE",
+    "settlement_utc": "06:00 from expiry 20261012-0600",
+    "historical_archive": "NOT_ESTABLISHED",
+    "official_doc_conflict": "outcomeMeta page labels endpoint testnet-only; live mainnet endpoint nevertheless returned current metadata; this does not establish historical archive completeness"
+  },
+  "candle_observations": [
+    {
+      "outcome": 10997,
+      "side": 0,
+      "coin": "#109970",
+      "interval": "1d",
+      "start_ms": 1791676800000,
+      "end_ms": 1791763199999,
+      "open": "0.5025",
+      "close": "0.50699",
+      "high": "0.57439",
+      "low": "0.48",
+      "base_volume": "10901.0",
+      "trade_count": 191,
+      "close_times_base_approx_quote": "5526.697990"
+    },
+    {
+      "outcome": 10997,
+      "side": 1,
+      "coin": "#109971",
+      "interval": "1d",
+      "start_ms": 1791676800000,
+      "end_ms": 1791763199999,
+      "open": "0.4975",
+      "close": "0.49301",
+      "high": "0.52",
+      "low": "0.42561",
+      "base_volume": "10901.0",
+      "trade_count": 191,
+      "close_times_base_approx_quote": "5374.302010"
+    }
+  ],
+  "quote_currency": "USDC",
+  "usdc_usd_conversion": "UNKNOWN; no independent stable USD source queried",
+  "volume_method": "close × base volume is shown only as a diagnostic per-side quote-notional approximation from raw current candle fields. Candle time alignment to frozen snapshot is unconfirmed, so these values do not contribute to any weekly total or lower bound. Do not add maker+taker perspectives; binary-side market-total rule is also unestablished.",
+  "windows": [
+    {
+      "start_utc": "2026-09-13T09:43:20Z",
+      "end_utc": "2026-09-20T09:43:20Z",
+      "market_archive_coverage": "PARTIAL",
+      "complete": false,
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_code": "SETTLED_DAILY_MARKET_ID_COVERAGE_AND_USDC_USD_CONVERSION_UNKNOWN"
+    },
+    {
+      "start_utc": "2026-09-20T09:43:20Z",
+      "end_utc": "2026-09-27T09:43:20Z",
+      "market_archive_coverage": "PARTIAL",
+      "complete": false,
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_code": "SETTLED_DAILY_MARKET_ID_COVERAGE_AND_USDC_USD_CONVERSION_UNKNOWN"
+    },
+    {
+      "start_utc": "2026-09-27T09:43:20Z",
+      "end_utc": "2026-10-04T09:43:20Z",
+      "market_archive_coverage": "PARTIAL",
+      "complete": false,
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_code": "SETTLED_DAILY_MARKET_ID_COVERAGE_AND_USDC_USD_CONVERSION_UNKNOWN"
+    },
+    {
+      "start_utc": "2026-10-04T09:43:20Z",
+      "end_utc": "2026-10-11T09:43:20Z",
+      "market_archive_coverage": "PARTIAL",
+      "complete": false,
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_code": "SETTLED_DAILY_MARKET_ID_COVERAGE_AND_USDC_USD_CONVERSION_UNKNOWN"
+    }
+  ],
+  "decision_variables": {
+    "threshold_usd": 3000000,
+    "complete_week_below_threshold": "ABANDON",
+    "complete_week_at_or_above_threshold": "CANDIDATE",
+    "incomplete_week_lower_bound_at_or_above_threshold": "CANDIDATE_PARTIAL",
+    "incomplete_week_below_or_unknown": "UNKNOWN_OR_PARTIAL_INSUFFICIENT"
+  },
+  "overall_decision_code": "UNKNOWN",
+  "tests": {
+    "command": "python3 -m unittest tools.onchain_research.test_ne_hip4_volume -v",
+    "passed": 6,
+    "failed": 0
+  },
+  "scope_coverage": [
+    "live mainnet outcome metadata identity",
+    "spot metadata snapshot",
+    "perpetual metadata snapshot solely for scope discrimination",
+    "both sides daily candle request for live BTC outcome",
+    "four 7d windows defined but no complete historic outcome-ID/archive coverage",
+    "USD quote conversion unknown",
+    "no historical fill/trade pagination because historical market enumeration absent"
+  ],
+  "limitation": "Raw evidence establishes a current market and two side candle responses only. Candle bucket extends past snapshot endpoint and historical outcome-ID/archive coverage is absent; it cannot support complete four-week or complete latest-week USD volume.",
+  "candle_time_alignment": {
+    "snapshot_end_utc": "2026-10-11T09:43:20Z",
+    "candle_response_times_utc": [
+      "2026-10-11T09:45:06.583975Z",
+      "2026-10-11T09:45:08.298191Z"
+    ],
+    "finding": "Candle responses arrived after snapshot_end_utc; each 1d bucket T exceeds the request endTime. Candle OHLCV values are retained as raw observations but excluded from frozen-snapshot volume and lower-bound calculations."
+  }
+}

@@ -145,3 +145,5 @@
 | 2026-10-11T09:43:11.503489+00:00 | T090 N-E一次性读数 | codex gpt-6-luna medium首次，09:45明确与08:15临时规则 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ne-hip4-volume | RUNNING 53706/watcher53701 截止2026-10-11T10:27:25.682224+00:00 | NE HIP4四周量；NF三协议30d清算；只读/免费/原始SHA，无常驻模型 |
 
 | 2026-10-11T09:43:11.503489+00:00 | T090 N-F一次性读数 | codex gpt-6-luna medium首次，09:45明确与08:15临时规则 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nf-liquidation | RUNNING 53707/watcher53703 截止2026-10-11T10:42:25.682224+00:00 | NE HIP4四周量；NF三协议30d清算；只读/免费/原始SHA，无常驻模型 |
+
+| 2026-10-11T09:57:47.031915+00:00 | T091 NE medium有限验收→high一次 | codex gpt-6-luna high，v2第二档 | fcc837ac；5raw SHA/6tests；历史ID未枚举/四周UNKNOWN | RUNNING 56753/watcher56751 截止2026-10-11T10:39:32.241660+00:00 | 不按缺数据放弃；完整周/镜像去重/归档查询；第二轮后部分接受 |
