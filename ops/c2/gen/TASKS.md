@@ -19,4 +19,4 @@
 | 2026-10-12 | C109（C-003）定时零值探针分析 | 发送端 codex t2-liq；c2 只出时刻表 + 对账 | — | WAIT C108b + t2-liq | probe_results.jsonl |
 | 2026-10-11T16:45Z | C110 G-H 阶段 2：严格套利定义 + 流动性门槛 + 全 24h | agy flash-high；C104 两轮已满，新阶段 | wt-gen-c104-gh-recon / PID 48300→57362（agy 连接错误重派，分阶段提交）/ 20:00Z | RUNNING | DATA/gen/c2/c110-gh-strict/ |
 | 2026-10-11T16:55Z | GUARD-FIX 恢复 guard 硬线（保留 -- 修正）+ 重启守护 + 重挂 Mac watcher | 一级已执行（守护 1766788，watcher 55899） | ops/c2/gen/guard-fix/ | DONE | REPORT-C108-GUARD.md |
-| 2026-10-11T17:00Z | C107r2 预言机触发 k 分布 + N−1 可清算抽查 + 每人中位数 | agy flash-high（最后一轮） | agy 53946 连接中断（第 3 起）→ Haiku xhigh 子代理（只做 k 分布） | RUNNING | DATA/gen/c2/c107-ga0-winners/r2/ |
+| 2026-10-11T17:00Z | C107r2 预言机触发 k 分布 + N−1 可清算抽查 + 每人中位数 | agy flash-high（最后一轮） | agy 53946 连接中断（第 3 起）→ Haiku xhigh 子代理（只做 k 分布） | ACCEPT：94% 在更新后 0–2 块 | DATA/gen/c2/c107-ga0-winners/r2/ |
