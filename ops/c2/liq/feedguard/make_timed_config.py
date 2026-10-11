@@ -10,8 +10,12 @@ cfg = json.loads(T.read_text())
 EXPECT = {"eira_az3": "send-use2-az3.eiranodes.dev", "blockrazor_us": "robinhood.blockrazor.io", "rh_official": "rpc.mainnet.chain.robinhood.com"}
 for n, h in EXPECT.items():
     assert cfg["routes"][n]["endpoint"].split("/")[2] == h, f"route/host mismatch {n}"
+# canonical = Alchemy key3 via bearer_file (tier-1 C005 #2: canonical host must differ from send routes; key never in config/argv/logs)
+KEY3 = "/home/ubuntu/rh/secrets/alchemy_key3.bearer"
+cfg["canonical_rpc"] = {"endpoint": "https://robinhood-mainnet.g.alchemy.com/v2", "auth": {"type": "bearer_file", "path": KEY3}}
 def post(url, body):
-    r = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", "User-Agent": "rh-probe/1.0"})
+    h = {"Content-Type": "application/json", "User-Agent": "rh-probe/1.0", "Authorization": "Bearer " + open(KEY3).read().strip()}
+    r = urllib.request.Request(url, json.dumps(body).encode(), h)
     return json.load(urllib.request.urlopen(r, timeout=10))
 raw = urllib.request.urlopen(urllib.request.Request("https://api.coinbase.com/v2/prices/ETH-USD/spot", headers={"User-Agent": "rh-probe/1.0"}), timeout=10).read()
 asof = datetime.now(timezone.utc).isoformat()
