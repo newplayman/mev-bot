@@ -1,0 +1,31 @@
+[
+  {
+    "tx": "0x93c35d999d7feec055c6562fa83f82e7fad18a91acda2ed72bacca6be07916cd",
+    "complete_transfer_count": 8,
+    "net_raw": {
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 0,
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 0,
+      "0x938de6bb16bb2a6ce79967762d923a8355e0d8c7": 1
+    },
+    "gas_wei": 13881646792000
+  },
+  {
+    "tx": "0x7a44f8d6d94770a3c8501926a0f56dde6f49e94063f0cab10d2b3da352c64cf4",
+    "complete_transfer_count": 28,
+    "net_raw": {
+      "0x18e674231a58c239dc7daedcffe15ec3a24cff5c": 0,
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 0,
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 0,
+      "0xce24439f2d9c6a2289f741120fe202248b666666": 0
+    },
+    "gas_wei": 108673408170000
+  },
+  {
+    "tx": "0xaf983512eb4659110cee63bceb5f0055031319461ba3a91c0bbc97744af852b7",
+    "complete_transfer_count": 3,
+    "net_raw": {
+      "0xbc9e7b1c5c0081f4ae85e71ec95703d3dec9ffad": 0
+    },
+    "gas_wei": 8799162192000
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "candidate": "ebe2d287",
+  "tests": "8 passed in 0.19s",
+  "four_outputs_match_two_runs": true,
+  "raw3_verified": 3,
+  "sha256": {
+    "tools/r045u_exchange_flow_census.py": "97dea6255e631ebfd4917ee67422bcbbc4b61471e86888684d74e909a95a3fac",
+    "tests/test_r045u_exchange_flow_census.py": "a59ddbce83ccc26344f8504bd4764ffdbef501e34390313ff736e971ab076854",
+    "out/r045u/data/stdout.txt": "95832525943fb5a987508daddc160dfc95ac65c9bee0e51a82d2bb57277d22cc",
+    "out/r045u/data/summary.json": "9c791daf098ca780ee47647fbc36556197815ec469f442bacc85cb89fec4b710",
+    "out/r045u/data/raw3.json": "094e9f184640f063c9f0bb5d776acdf109ed6123957fccfba447e6b79013f92a",
+    "out/r045u/data/flows.csv": "8056829fbea0fd262cd52ccbdde112862ccf359a210a9cc48b673f5771a06c7e",
+    "out/r045u/data/output_sha256.json": "f0251cef1f19708228dc6b5976d0c6e57584ef735d4e014de1fba3540f071d9a",
+    "ops/t2/liq/T001/R045u-ROOT-RAW3.json": "ef9f1ec84bd98b0a612678a6e2e880c67b8a51552d597a2c01d430c1724c9656",
+    "ops/t2/liq/REPORT-R045u.md": "569a55028cf7d9bae43324d385a42bf2d8a5c9dc5513e608f3dd1c4ce65f659a"
+  }
+}
