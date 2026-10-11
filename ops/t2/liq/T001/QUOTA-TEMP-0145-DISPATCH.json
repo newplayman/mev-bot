@@ -1,0 +1,34 @@
+{
+  "authorization": "INBOX01:45Z; user currentturn",
+  "max_luna_concurrency": 2,
+  "tasks": [
+    {
+      "task": "R044F-offline-luna-medium",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044F-offline-luna-medium",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/ops/t2/liq/T001/R044F-OFFLINE-LUNA-MEDIUM-SPEC.md",
+      "start_utc": "2026-10-11T01:40:53.024203+00:00",
+      "deadline_utc": "2026-10-11T02:25:53.024203+00:00",
+      "rationale": "Tier1 01:45Z explicit executor replacement during agy quota exhaustion; luna medium first rung; max2 concurrent",
+      "worker_pid": 77256,
+      "wrapper_pid": 77255,
+      "independent_guard_pid": 77257
+    },
+    {
+      "task": "R045i-luna-medium",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i-luna-medium",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045i-luna-medium",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i-luna-medium/ops/t2/liq/T001/R045i-LUNA-MEDIUM-SPEC.md",
+      "start_utc": "2026-10-11T01:40:54.131084+00:00",
+      "deadline_utc": "2026-10-11T02:25:54.131084+00:00",
+      "rationale": "Tier1 01:45Z explicit executor replacement during agy quota exhaustion; luna medium first rung; max2 concurrent",
+      "worker_pid": 77452,
+      "wrapper_pid": 77451,
+      "independent_guard_pid": 77453
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "task": "R045i-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045i-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i-luna-medium/ops/t2/liq/T001/R045i-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T01:40:54.131084+00:00",
+  "deadline_utc": "2026-10-11T02:25:54.131084+00:00",
+  "rationale": "Tier1 01:45Z explicit executor replacement during agy quota exhaustion; luna medium first rung; max2 concurrent",
+  "worker_pid": 77452,
+  "wrapper_pid": 77451,
+  "independent_guard_pid": 77453
+}

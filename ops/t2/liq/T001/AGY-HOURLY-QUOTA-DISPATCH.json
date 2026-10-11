@@ -1,0 +1,11 @@
+{
+  "scheduler_pid": 77869,
+  "script": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/agy-hourly-quota-probe.py",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/agy-hourly-quota-20261011T0145Z",
+  "max_probes": 12,
+  "per_call_limit_seconds": 10,
+  "first_probe": "next UTC hour",
+  "model": "gemini-3.8-flash-medium",
+  "current_actual_tasks": 0,
+  "authorization": "user latest + INBOX01:45Z"
+}
