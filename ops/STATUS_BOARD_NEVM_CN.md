@@ -157,3 +157,5 @@
 | 2026-10-11T10:19:01.423617+00:00 | T094 NG2 Sui清算经济 | codex gpt-6-luna medium首次，INBOX10:20 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic，base327403e2；NF三raw SHA核 | RUNNING 71143/watcher71141 截止2026-10-11T11:18:16.798042+00:00 | 逐笔奖励/gas/trim日净/延迟/oracle/flashloan；共享GraphQL合计0.8rps |
 
 | 2026-10-11T10:33:15.861378+00:00 | T095 NG2 NAVI medium有限接受→high一次 | codex gpt-6-luna high第二档 | 3ad47627；16SHA/5tests/3gas实核；无历史价/全净额缺交 | RUNNING 77828/watcher77825 截止2026-10-11T11:32:36.356978+00:00 | 补奖励/gas/price/trim日净，第二轮后partial不第三轮 |
+
+| 2026-10-11T11:10:37.263484+00:00 | T096 NG2 high验收+11:10明示续作 | codex gpt-6-luna high同档续作非第三审 | 8622f41c；336SHA/8tests/2236gas；796日窗错误；doc删除硬线已报 | RUNNING 90241/watcher90239 原截止2026-10-11T11:32:36.356978+00:00 | 旧账本partial，补32–34/bonus-price拆分/flashfee/actor分布；不延预算 |

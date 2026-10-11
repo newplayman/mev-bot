@@ -1,0 +1,363 @@
+{
+  "unmapped_asset_ids": {
+    "32": {
+      "event_leg_count": 4,
+      "actor_balance_change_coin_types": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 4
+      }
+    },
+    "34": {
+      "event_leg_count": 14,
+      "actor_balance_change_coin_types": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 14
+      }
+    },
+    "33": {
+      "event_leg_count": 6,
+      "actor_balance_change_coin_types": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 6
+      }
+    }
+  },
+  "unmapped_event_count": 24,
+  "unmapped_unique_tx_count": 24,
+  "mapping_conclusion": "UNKNOWN: frozen NAVI SDK config has IDs 0..31; 24 event legs use IDs 32..34. For those transaction senders, balanceChangesJson contained only SUI net deltas and did not independently identify the event coinType. No inferred mapping used.",
+  "events": [
+    {
+      "digest": "CRiRRg3apRh6GFR2pRFeK2KhrWtDL7zSApuZWJfXLYLd",
+      "timestamp_utc": "2026-09-18T00:59:17.368Z",
+      "collateral_asset_id": 32,
+      "debt_asset_id": 10,
+      "actor": "0x5f122c543d15c4122a595c5d6b91820d4a9f6e88cd42b27edfbe81d338f17a63",
+      "actor_balance_changes": [
+        {
+          "address": "0x5f122c543d15c4122a595c5d6b91820d4a9f6e88cd42b27edfbe81d338f17a63",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "30939767"
+        }
+      ]
+    },
+    {
+      "digest": "CjaHHjnSn2mfGxG7kXqu6aHjospmNG6AZ2a6NCpXg3LF",
+      "timestamp_utc": "2026-09-23T01:21:07.930Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 22,
+      "actor": "0x7fbac36cff29a041aa1e8c3a636dbc4dd7399221a408d6b5037ec30061675236",
+      "actor_balance_changes": [
+        {
+          "address": "0x7fbac36cff29a041aa1e8c3a636dbc4dd7399221a408d6b5037ec30061675236",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-11732255"
+        }
+      ]
+    },
+    {
+      "digest": "4Gcj7v5cqYAhU8wnRvB1uuotKvbyCsUKYoaHCMU26V5J",
+      "timestamp_utc": "2026-09-27T14:36:14.832Z",
+      "collateral_asset_id": 24,
+      "debt_asset_id": 32,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-8815286"
+        }
+      ]
+    },
+    {
+      "digest": "D3kC1GEcDUrMSJSGwYyKqrWgRvPsRcick3R4XUW4mXP3",
+      "timestamp_utc": "2026-09-27T14:36:16.401Z",
+      "collateral_asset_id": 24,
+      "debt_asset_id": 32,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-9135686"
+        }
+      ]
+    },
+    {
+      "digest": "DqNjCad2MXTQq1aX9fK4hREFRgWEYyBzENYgvanFVK3i",
+      "timestamp_utc": "2026-09-27T14:36:17.911Z",
+      "collateral_asset_id": 24,
+      "debt_asset_id": 32,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-8626518"
+        }
+      ]
+    },
+    {
+      "digest": "4iqJ582PcUn8JZzFmvCusSWQEbm6hhXenziJR42QT3Kg",
+      "timestamp_utc": "2026-10-05T03:50:29.791Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25493036"
+        }
+      ]
+    },
+    {
+      "digest": "7gdXNJtBccLPzfGf8G1YPqXqXAix2Qg56JjLEvbwhVwS",
+      "timestamp_utc": "2026-10-05T03:50:32.581Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25474720"
+        }
+      ]
+    },
+    {
+      "digest": "CFBKKbPpFJHGvaHoqrK2mhzyXCJj2A1UkDLUrBXjkK5p",
+      "timestamp_utc": "2026-10-05T03:50:37.146Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25474720"
+        }
+      ]
+    },
+    {
+      "digest": "ErGp8N2mRQCPub6zj8ipcSq4UJr4WgHjFfHx3V3ckNdj",
+      "timestamp_utc": "2026-10-05T03:50:46.172Z",
+      "collateral_asset_id": 33,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25735928"
+        }
+      ]
+    },
+    {
+      "digest": "HTSviY1Goae4qCijXF5DRhKYvP2mv5Ko5mMsovkNqhUA",
+      "timestamp_utc": "2026-10-05T03:50:47.696Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25751052"
+        }
+      ]
+    },
+    {
+      "digest": "9qaVEzkEycgBPaGTsFPN14h3VM2YrgjSYXKZgLjUfMBR",
+      "timestamp_utc": "2026-10-05T03:50:55.194Z",
+      "collateral_asset_id": 33,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25806628"
+        }
+      ]
+    },
+    {
+      "digest": "EntQQxXfoB1utHXVaMgyu55E42ctVamUUwSjWXJL8C6k",
+      "timestamp_utc": "2026-10-05T03:50:56.503Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25791452"
+        }
+      ]
+    },
+    {
+      "digest": "9k4ApYFdkbR9YvmrP1cRc9Heox79VmeXkNVN9XcRGp4V",
+      "timestamp_utc": "2026-10-05T03:51:02.040Z",
+      "collateral_asset_id": 33,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25786428"
+        }
+      ]
+    },
+    {
+      "digest": "6NY4nBHXLaxSc2kNRzvhT3DSANHZGtDfcWjjWKfdrmzc",
+      "timestamp_utc": "2026-10-05T03:51:03.327Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25791452"
+        }
+      ]
+    },
+    {
+      "digest": "8tzCEYBSXXtZtX4wiYoRSAqX3E3Kh6959HFCWPtktU5V",
+      "timestamp_utc": "2026-10-05T03:51:09.059Z",
+      "collateral_asset_id": 33,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25786428"
+        }
+      ]
+    },
+    {
+      "digest": "8b68mZDnAnwCF2ar7wRJnBDRqLUTxSCL3Htnj5iPwUTL",
+      "timestamp_utc": "2026-10-05T03:51:10.119Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25609652"
+        }
+      ]
+    },
+    {
+      "digest": "DG61LSW6ztBKygH9DWXA4zLuZVx6gSDHfnECMn3rM6ym",
+      "timestamp_utc": "2026-10-05T15:27:31.649Z",
+      "collateral_asset_id": 33,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25813596"
+        }
+      ]
+    },
+    {
+      "digest": "HshLbqQF32yqjNpvBkEowfi63ZkXjYAqdjRyxXa6fwd6",
+      "timestamp_utc": "2026-10-05T15:27:33.309Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25304132"
+        }
+      ]
+    },
+    {
+      "digest": "7oHgfRkvyP6TompEvHT8wDA11NpBqHdMu8qBSgPaVqig",
+      "timestamp_utc": "2026-10-05T15:27:39.273Z",
+      "collateral_asset_id": 33,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25802052"
+        }
+      ]
+    },
+    {
+      "digest": "54CmqgVFvPcvaKw4wWTBC8skgJTksaC6HvYrRmm4L9qu",
+      "timestamp_utc": "2026-10-05T15:27:40.849Z",
+      "collateral_asset_id": 34,
+      "debt_asset_id": 10,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-25584876"
+        }
+      ]
+    },
+    {
+      "digest": "9WWskiYZuiEi8UUhZSw5vK3Jq8sAaMEjGyfq5YWTW6f",
+      "timestamp_utc": "2026-10-07T02:00:30.820Z",
+      "collateral_asset_id": 5,
+      "debt_asset_id": 34,
+      "actor": "0x6be93454b8f759bdabe481ac305c4110b955569535e0cadb1dd301fbb077e4d8",
+      "actor_balance_changes": [
+        {
+          "address": "0x6be93454b8f759bdabe481ac305c4110b955569535e0cadb1dd301fbb077e4d8",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "202421732123"
+        }
+      ]
+    },
+    {
+      "digest": "LVrpzhLuq7DCiRMEsMRuxjRqfaLbAwcPTAQDBW2QKSC",
+      "timestamp_utc": "2026-10-08T13:02:12.421Z",
+      "collateral_asset_id": 5,
+      "debt_asset_id": 34,
+      "actor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "actor_balance_changes": [
+        {
+          "address": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-7805555372"
+        }
+      ]
+    },
+    {
+      "digest": "FK7XaM8FHomjLXEbjwZGR7SeAzB7cJ2DmUY2opjVqeSK",
+      "timestamp_utc": "2026-10-08T15:18:13.897Z",
+      "collateral_asset_id": 0,
+      "debt_asset_id": 34,
+      "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "actor_balance_changes": [
+        {
+          "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-7624613536"
+        }
+      ]
+    },
+    {
+      "digest": "BxheHGyYXz9SRex1bHyj639AUYM4HbthxV6jCWVbPgjT",
+      "timestamp_utc": "2026-10-08T17:21:36.519Z",
+      "collateral_asset_id": 5,
+      "debt_asset_id": 34,
+      "actor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "actor_balance_changes": [
+        {
+          "address": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-8662657576"
+        }
+      ]
+    }
+  ]
+}

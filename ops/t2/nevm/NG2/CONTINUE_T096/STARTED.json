@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T11:09:45.105584+00:00",
+  "deadline_utc": "2026-10-11T11:32:36.356978+00:00",
+  "executor_pid": 90241,
+  "process_group": 90241,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic",
+  "authorization": "INBOX11:10 explicit same-high continuation, not third review; original T095 deadline retained"
+}

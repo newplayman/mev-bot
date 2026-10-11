@@ -1,0 +1,94 @@
+{
+  "source_commit": "8622f41c50db6fe6ef13406d550fe6c08416a6f0",
+  "tests_actual": "8 unittest OK",
+  "raw_count": 336,
+  "raw_response_sha_all_verified": true,
+  "raw_samples": [
+    {
+      "seq": 2,
+      "sha256": "1168a31a354c830f38511aa3e7333284aa7db7c9d1646e93463a49bc76cde034",
+      "bytes": 336
+    },
+    {
+      "seq": 4,
+      "sha256": "d5659896d4415c5844cb4e86cde26ee5894712e72afd3a60f27daf2d7948f96f",
+      "bytes": 5124
+    },
+    {
+      "seq": 228,
+      "sha256": "4eea9a5df1c9c5aec43081c0d104c2b6cd2b8e3aae37acaebd986e34eefe4cb7",
+      "bytes": 2878
+    }
+  ],
+  "independent_mark_proxy_subtotal": "121099.3791377804150464917980",
+  "formula_samples": [
+    {
+      "digest": "F8s8Az5CHVDMLGoWfMMQZgbEaM1jVicG3tMZsEN2BcT2",
+      "computed_mark_delta": "-19.0813855547439756465788744",
+      "price_basis": "exact transaction-time sample"
+    },
+    {
+      "digest": "3VNf38pXVEq5dosp2v92fySbdAAjtGTvsbHgGV6cF96C",
+      "computed_mark_delta": "6.2214786931608766926983230",
+      "price_basis": "daily fallback"
+    },
+    {
+      "digest": "21fy37FSnW9XqbrcNo27QszKy6BZdGjf5zeBLETxXj6Y",
+      "computed_mark_delta": "0.1711374989730753043825963",
+      "price_basis": "daily fallback"
+    }
+  ],
+  "all_2236_gas_raw_verified": true,
+  "gas_summary": {
+    "min": "-0.002402888",
+    "median": "0.006146514",
+    "max": "766.505787248"
+  },
+  "daily_anchor_misassigned_event_count": 796,
+  "independent_anchor_event_counts": {
+    "2026-09-11": 119,
+    "2026-09-12": 16,
+    "2026-09-13": 12,
+    "2026-09-14": 4,
+    "2026-09-15": 13,
+    "2026-09-16": 4,
+    "2026-09-17": 14,
+    "2026-09-18": 1,
+    "2026-09-19": 5,
+    "2026-09-20": 219,
+    "2026-09-21": 53,
+    "2026-09-22": 104,
+    "2026-09-23": 14,
+    "2026-09-24": 20,
+    "2026-09-25": 136,
+    "2026-09-26": 8,
+    "2026-09-27": 318,
+    "2026-09-28": 54,
+    "2026-09-29": 1,
+    "2026-10-01": 116,
+    "2026-10-02": 79,
+    "2026-10-03": 22,
+    "2026-10-04": 224,
+    "2026-10-05": 516,
+    "2026-10-06": 23,
+    "2026-10-07": 54,
+    "2026-10-08": 57,
+    "2026-10-09": 25,
+    "2026-10-10": 11
+  },
+  "oracle_call_functions": {
+    "oracle_pro::update_single_price_v3": 118
+  },
+  "verified_worker_delete_actions": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic/docs/onchain-research/nevm/NG2_SUI_LIQ_ECON_CN.md",
+      "kind": "delete"
+    }
+  ],
+  "defects": [
+    "daily CSV uses UTC calendar date but labels window-start09:42:25 anchored24h bins; mismatched dates count in audit",
+    "mark-to-market amount is not protocol bonus or realized net;24events unknown assets; no full trim/share verdict",
+    "missing flash fees, failure fees and historical first-liq proof"
+  ],
+  "acceptance": "SECOND_PASS_PARTIAL_LEDGER_ACCEPTED; old economic verdict UNKNOWN; INBOX11:10 explicitly same-high continuation authorized"
+}

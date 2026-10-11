@@ -1,0 +1,918 @@
+{
+  "protocol": "NAVI",
+  "window": "[2026-09-11T09:42:25Z,2026-10-11T09:42:25Z)",
+  "source_commit": "327403e2d27a5b0983619a6c29a090a57a9adddc",
+  "events": 2242,
+  "unique_transactions": 2236,
+  "actors": 53,
+  "gross_mark_to_market_usd_total": "UNKNOWN",
+  "gross_priced_event_partial_subtotal_usd": "121099.3791377804150464917980",
+  "unpriced_asset_pair_events": {
+    "32:|10:0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 1,
+    "34:|22:0xb7844e289a8410e50fb3ca48d69eb9cf29e27d223ef90353fe1bd8e27ff8f3f8::coin::COIN": 1,
+    "24:0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL|32:": 3,
+    "34:|10:0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 9,
+    "33:|10:0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 6,
+    "5:0x549e8b69270defbfafd4f94e17ec44cdbdd99820b33bda2278dea3b9a32d3f55::cert::CERT|34:": 3,
+    "0:0x2::sui::SUI|34:": 1
+  },
+  "daily_gross_median_usd": "UNKNOWN",
+  "peak_daily_gross_usd": "UNKNOWN",
+  "peak_date": "UNKNOWN",
+  "burst_multiple_peak_over_median": "UNKNOWN",
+  "priced_events": 2218,
+  "priced_event_coverage": "2218/2242",
+  "daily_price_event_timestamp_delta_seconds_median": 26079.575500011444,
+  "daily_price_event_timestamp_delta_seconds_max": 78452.007999897,
+  "gas_covered_transactions": 2236,
+  "gas_coverage": "2236/2236",
+  "gas_usd_covered_transactions": 2236,
+  "gas_owner_differs_from_actor_transactions": 0,
+  "gas_sui_min": "-0.002402888",
+  "gas_sui_median": "0.006146514",
+  "gas_sui_max": "766.505787248",
+  "mark_to_market_difference_buckets": {
+    "<1": {
+      "events": 2137,
+      "amount_usd": "-25374.93087703169693714797113",
+      "unique_actors": 39,
+      "top1_actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "top1_share": 0.5755732335049134
+    },
+    "1-10": {
+      "events": 27,
+      "amount_usd": "71.36819241055381169807261575",
+      "unique_actors": 11,
+      "top1_actor": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+      "top1_share": 0.25925925925925924
+    },
+    "10-100": {
+      "events": 12,
+      "amount_usd": "433.9671657093966419827200289",
+      "unique_actors": 7,
+      "top1_actor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "top1_share": 0.3333333333333333
+    },
+    ">=100": {
+      "events": 42,
+      "amount_usd": "145968.9746566921615299589764",
+      "unique_actors": 15,
+      "top1_actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "top1_share": 0.3333333333333333
+    }
+  },
+  "bucket_top1_metric": "top1 actor share of events in bucket, not dollar amount",
+  "daily_coverage": [
+    {
+      "period_start_utc": "2026-09-11T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-12T09:42:25Z",
+      "event_count": 107,
+      "unique_tx_count": 107,
+      "gross_mark_to_market_usd": "54.82422532086859260661391550",
+      "priced_event_partial_subtotal_usd": "54.82422532086859260661391550",
+      "known_net_usd": "51.94482596453686370281089589",
+      "priced_event_coverage": "107/107",
+      "unpriced_events": 0,
+      "gas_covered_tx": "107/107"
+    },
+    {
+      "period_start_utc": "2026-09-12T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-13T09:42:25Z",
+      "event_count": 21,
+      "unique_tx_count": 21,
+      "gross_mark_to_market_usd": "2.714348065443724349809767404",
+      "priced_event_partial_subtotal_usd": "2.714348065443724349809767404",
+      "known_net_usd": "2.571316919688331476182013404",
+      "priced_event_coverage": "21/21",
+      "unpriced_events": 0,
+      "gas_covered_tx": "21/21"
+    },
+    {
+      "period_start_utc": "2026-09-13T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-14T09:42:25Z",
+      "event_count": 14,
+      "unique_tx_count": 14,
+      "gross_mark_to_market_usd": "6.9394783643161558002653516",
+      "priced_event_partial_subtotal_usd": "6.9394783643161558002653516",
+      "known_net_usd": "6.6765213458518458001504796",
+      "priced_event_coverage": "14/14",
+      "unpriced_events": 0,
+      "gas_covered_tx": "14/14"
+    },
+    {
+      "period_start_utc": "2026-09-14T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-15T09:42:25Z",
+      "event_count": 6,
+      "unique_tx_count": 6,
+      "gross_mark_to_market_usd": "1.184597937460892170255855922",
+      "priced_event_partial_subtotal_usd": "1.184597937460892170255855922",
+      "known_net_usd": "1.140484479495725593963681922",
+      "priced_event_coverage": "6/6",
+      "unpriced_events": 0,
+      "gas_covered_tx": "6/6"
+    },
+    {
+      "period_start_utc": "2026-09-15T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-16T09:42:25Z",
+      "event_count": 15,
+      "unique_tx_count": 15,
+      "gross_mark_to_market_usd": "6.80597270832947756963176664",
+      "priced_event_partial_subtotal_usd": "6.80597270832947756963176664",
+      "known_net_usd": "6.29605069611394823227249144",
+      "priced_event_coverage": "15/15",
+      "unpriced_events": 0,
+      "gas_covered_tx": "15/15"
+    },
+    {
+      "period_start_utc": "2026-09-16T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-17T09:42:25Z",
+      "event_count": 5,
+      "unique_tx_count": 5,
+      "gross_mark_to_market_usd": "7.919269726014066037343060248",
+      "priced_event_partial_subtotal_usd": "7.919269726014066037343060248",
+      "known_net_usd": "7.856332333830889267441697048",
+      "priced_event_coverage": "5/5",
+      "unpriced_events": 0,
+      "gas_covered_tx": "5/5"
+    },
+    {
+      "period_start_utc": "2026-09-17T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-18T09:42:25Z",
+      "event_count": 13,
+      "unique_tx_count": 13,
+      "gross_mark_to_market_usd": "0.005004579828423872599766760",
+      "priced_event_partial_subtotal_usd": "0.005004579828423872599766760",
+      "known_net_usd": "-0.094131078357554042152732440",
+      "priced_event_coverage": "13/13",
+      "unpriced_events": 0,
+      "gas_covered_tx": "13/13"
+    },
+    {
+      "period_start_utc": "2026-09-18T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-19T09:42:25Z",
+      "event_count": 1,
+      "unique_tx_count": 1,
+      "gross_mark_to_market_usd": "UNKNOWN",
+      "priced_event_partial_subtotal_usd": "0",
+      "known_net_usd": "UNKNOWN",
+      "priced_event_coverage": "0/1",
+      "unpriced_events": 1,
+      "gas_covered_tx": "1/1"
+    },
+    {
+      "period_start_utc": "2026-09-19T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-20T09:42:25Z",
+      "event_count": 6,
+      "unique_tx_count": 6,
+      "gross_mark_to_market_usd": "0.01221535575704699244713462",
+      "priced_event_partial_subtotal_usd": "0.01221535575704699244713462",
+      "known_net_usd": "-0.04509267525272214650683538",
+      "priced_event_coverage": "6/6",
+      "unpriced_events": 0,
+      "gas_covered_tx": "6/6"
+    },
+    {
+      "period_start_utc": "2026-09-20T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-21T09:42:25Z",
+      "event_count": 41,
+      "unique_tx_count": 41,
+      "gross_mark_to_market_usd": "7073.323141504789814929290034",
+      "priced_event_partial_subtotal_usd": "7073.323141504789814929290034",
+      "known_net_usd": "7020.500128119348205051368432",
+      "priced_event_coverage": "41/41",
+      "unpriced_events": 0,
+      "gas_covered_tx": "41/41"
+    },
+    {
+      "period_start_utc": "2026-09-21T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-22T09:42:25Z",
+      "event_count": 230,
+      "unique_tx_count": 230,
+      "gross_mark_to_market_usd": "-16048.22162497937883098219399",
+      "priced_event_partial_subtotal_usd": "-16048.22162497937883098219399",
+      "known_net_usd": "-16469.20239329988199520095483",
+      "priced_event_coverage": "230/230",
+      "unpriced_events": 0,
+      "gas_covered_tx": "230/230"
+    },
+    {
+      "period_start_utc": "2026-09-22T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-23T09:42:25Z",
+      "event_count": 99,
+      "unique_tx_count": 99,
+      "gross_mark_to_market_usd": "8067.100156442292540059212124",
+      "priced_event_partial_subtotal_usd": "8067.100156442292540059212124",
+      "known_net_usd": "7919.263200146316369501677040",
+      "priced_event_coverage": "99/99",
+      "unpriced_events": 0,
+      "gas_covered_tx": "99/99"
+    },
+    {
+      "period_start_utc": "2026-09-23T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-24T09:42:25Z",
+      "event_count": 14,
+      "unique_tx_count": 14,
+      "gross_mark_to_market_usd": "UNKNOWN",
+      "priced_event_partial_subtotal_usd": "123.8626427217323385340883047",
+      "known_net_usd": "UNKNOWN",
+      "priced_event_coverage": "13/14",
+      "unpriced_events": 1,
+      "gas_covered_tx": "14/14"
+    },
+    {
+      "period_start_utc": "2026-09-24T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-25T09:42:25Z",
+      "event_count": 25,
+      "unique_tx_count": 25,
+      "gross_mark_to_market_usd": "0.38030390524851723058088296",
+      "priced_event_partial_subtotal_usd": "0.38030390524851723058088296",
+      "known_net_usd": "0.18557012495589732937347016",
+      "priced_event_coverage": "25/25",
+      "unpriced_events": 0,
+      "gas_covered_tx": "25/25"
+    },
+    {
+      "period_start_utc": "2026-09-25T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-26T09:42:25Z",
+      "event_count": 137,
+      "unique_tx_count": 137,
+      "gross_mark_to_market_usd": "-2524.614687068445259875087140",
+      "priced_event_partial_subtotal_usd": "-2524.614687068445259875087140",
+      "known_net_usd": "-2651.238730205062889413125260",
+      "priced_event_coverage": "137/137",
+      "unpriced_events": 0,
+      "gas_covered_tx": "137/137"
+    },
+    {
+      "period_start_utc": "2026-09-26T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-27T09:42:25Z",
+      "event_count": 1,
+      "unique_tx_count": 1,
+      "gross_mark_to_market_usd": "0.00734411111924685758192026",
+      "priced_event_partial_subtotal_usd": "0.00734411111924685758192026",
+      "known_net_usd": "0.00040381217027338753000006",
+      "priced_event_coverage": "1/1",
+      "unpriced_events": 0,
+      "gas_covered_tx": "1/1"
+    },
+    {
+      "period_start_utc": "2026-09-27T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-28T09:42:25Z",
+      "event_count": 194,
+      "unique_tx_count": 194,
+      "gross_mark_to_market_usd": "UNKNOWN",
+      "priced_event_partial_subtotal_usd": "232.3407965269544740277500538",
+      "known_net_usd": "UNKNOWN",
+      "priced_event_coverage": "191/194",
+      "unpriced_events": 3,
+      "gas_covered_tx": "194/194"
+    },
+    {
+      "period_start_utc": "2026-09-28T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-29T09:42:25Z",
+      "event_count": 179,
+      "unique_tx_count": 179,
+      "gross_mark_to_market_usd": "200.1768816491868193112519548",
+      "priced_event_partial_subtotal_usd": "200.1768816491868193112519548",
+      "known_net_usd": "169.3903136944352657203186545",
+      "priced_event_coverage": "179/179",
+      "unpriced_events": 0,
+      "gas_covered_tx": "179/179"
+    },
+    {
+      "period_start_utc": "2026-09-29T09:42:25Z",
+      "period_end_exclusive_utc": "2026-09-30T09:42:25Z",
+      "event_count": 6,
+      "unique_tx_count": 6,
+      "gross_mark_to_market_usd": "1.2960912727290086317395115",
+      "priced_event_partial_subtotal_usd": "1.2960912727290086317395115",
+      "known_net_usd": "1.2388093227103641287210435",
+      "priced_event_coverage": "6/6",
+      "unpriced_events": 0,
+      "gas_covered_tx": "6/6"
+    },
+    {
+      "period_start_utc": "2026-09-30T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-01T09:42:25Z",
+      "event_count": 1,
+      "unique_tx_count": 1,
+      "gross_mark_to_market_usd": "0.019117516955511073429316",
+      "priced_event_partial_subtotal_usd": "0.019117516955511073429316",
+      "known_net_usd": "0.0116917466934663245482856",
+      "priced_event_coverage": "1/1",
+      "unpriced_events": 0,
+      "gas_covered_tx": "1/1"
+    },
+    {
+      "period_start_utc": "2026-10-01T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-02T09:42:25Z",
+      "event_count": 97,
+      "unique_tx_count": 97,
+      "gross_mark_to_market_usd": "0.042145851217210500128945488",
+      "priced_event_partial_subtotal_usd": "0.042145851217210500128945488",
+      "known_net_usd": "-0.686969760077226349545063512",
+      "priced_event_coverage": "97/97",
+      "unpriced_events": 0,
+      "gas_covered_tx": "97/97"
+    },
+    {
+      "period_start_utc": "2026-10-02T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-03T09:42:25Z",
+      "event_count": 29,
+      "unique_tx_count": 29,
+      "gross_mark_to_market_usd": "0.105632583512279785475607086",
+      "priced_event_partial_subtotal_usd": "0.105632583512279785475607086",
+      "known_net_usd": "-0.114703875793796371617192914",
+      "priced_event_coverage": "29/29",
+      "unpriced_events": 0,
+      "gas_covered_tx": "29/29"
+    },
+    {
+      "period_start_utc": "2026-10-03T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-04T09:42:25Z",
+      "event_count": 87,
+      "unique_tx_count": 87,
+      "gross_mark_to_market_usd": "0.999796634836149855246911124",
+      "priced_event_partial_subtotal_usd": "0.999796634836149855246911124",
+      "known_net_usd": "0.263871913171067158258115124",
+      "priced_event_coverage": "87/87",
+      "unpriced_events": 0,
+      "gas_covered_tx": "87/87"
+    },
+    {
+      "period_start_utc": "2026-10-04T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-05T09:42:25Z",
+      "event_count": 9,
+      "unique_tx_count": 9,
+      "gross_mark_to_market_usd": "734.0853379086590850581171310",
+      "priced_event_partial_subtotal_usd": "734.0853379086590850581171310",
+      "known_net_usd": "582.7438499420962294477213838",
+      "priced_event_coverage": "9/9",
+      "unpriced_events": 0,
+      "gas_covered_tx": "9/9"
+    },
+    {
+      "period_start_utc": "2026-10-05T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-06T09:42:25Z",
+      "event_count": 709,
+      "unique_tx_count": 709,
+      "gross_mark_to_market_usd": "UNKNOWN",
+      "priced_event_partial_subtotal_usd": "1.624424410111822327292791763",
+      "known_net_usd": "UNKNOWN",
+      "priced_event_coverage": "694/709",
+      "unpriced_events": 15,
+      "gas_covered_tx": "709/709"
+    },
+    {
+      "period_start_utc": "2026-10-06T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-07T09:42:25Z",
+      "event_count": 36,
+      "unique_tx_count": 30,
+      "gross_mark_to_market_usd": "0.047133579001361034583984865",
+      "priced_event_partial_subtotal_usd": "0.047133579001361034583984865",
+      "known_net_usd": "-0.193617198602900020113711935",
+      "priced_event_coverage": "36/36",
+      "unpriced_events": 0,
+      "gas_covered_tx": "30/30"
+    },
+    {
+      "period_start_utc": "2026-10-07T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-08T09:42:25Z",
+      "event_count": 13,
+      "unique_tx_count": 13,
+      "gross_mark_to_market_usd": "UNKNOWN",
+      "priced_event_partial_subtotal_usd": "646.2742346474944434092166786",
+      "known_net_usd": "UNKNOWN",
+      "priced_event_coverage": "12/13",
+      "unpriced_events": 1,
+      "gas_covered_tx": "13/13"
+    },
+    {
+      "period_start_utc": "2026-10-08T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-09T09:42:25Z",
+      "event_count": 111,
+      "unique_tx_count": 111,
+      "gross_mark_to_market_usd": "UNKNOWN",
+      "priced_event_partial_subtotal_usd": "122507.7127805864196416087362",
+      "known_net_usd": "UNKNOWN",
+      "priced_event_coverage": "108/111",
+      "unpriced_events": 3,
+      "gas_covered_tx": "111/111"
+    },
+    {
+      "period_start_utc": "2026-10-09T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-10T09:42:25Z",
+      "event_count": 0,
+      "unique_tx_count": 0,
+      "gross_mark_to_market_usd": "0",
+      "priced_event_partial_subtotal_usd": "0",
+      "known_net_usd": "0",
+      "priced_event_coverage": "0/0",
+      "unpriced_events": 0,
+      "gas_covered_tx": "0/0"
+    },
+    {
+      "period_start_utc": "2026-10-10T09:42:25Z",
+      "period_end_exclusive_utc": "2026-10-11T09:42:25Z",
+      "event_count": 36,
+      "unique_tx_count": 36,
+      "gross_mark_to_market_usd": "2.412375917960493716389765015",
+      "priced_event_partial_subtotal_usd": "2.412375917960493716389765015",
+      "known_net_usd": "0.962345292373196865921774115",
+      "priced_event_coverage": "36/36",
+      "unpriced_events": 0,
+      "gas_covered_tx": "36/36"
+    }
+  ],
+  "trim_rule": "unique transaction unit; sorted descending by actor-borne known_net_usd; remove largest three transactions; missing net in any transaction => trimmed daily UNKNOWN",
+  "trimmed_known_net_daily_usd": "UNKNOWN",
+  "decision": "DATA_INCOMPLETE",
+  "share_sensitivity": {
+    "0.05": {
+      "daily_reachable_usd": "UNKNOWN",
+      "gap_to_50_usd": "UNKNOWN",
+      "required_multiple": "UNKNOWN",
+      "decision": "DATA_INCOMPLETE"
+    },
+    "0.10": {
+      "daily_reachable_usd": "UNKNOWN",
+      "gap_to_50_usd": "UNKNOWN",
+      "required_multiple": "UNKNOWN",
+      "decision": "DATA_INCOMPLETE"
+    }
+  },
+  "sample_evidence": {
+    "transactions": 40,
+    "oracle_update_txs": 21,
+    "flash_call_txs": 24,
+    "population_inference": "not supported"
+  },
+  "unknown_asset_reconciliation": {
+    "unmapped_asset_ids": {
+      "32": {
+        "event_leg_count": 4,
+        "actor_balance_change_coin_types": {
+          "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 4
+        }
+      },
+      "34": {
+        "event_leg_count": 14,
+        "actor_balance_change_coin_types": {
+          "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 14
+        }
+      },
+      "33": {
+        "event_leg_count": 6,
+        "actor_balance_change_coin_types": {
+          "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 6
+        }
+      }
+    },
+    "unmapped_event_count": 24,
+    "unmapped_unique_tx_count": 24,
+    "mapping_conclusion": "UNKNOWN: frozen NAVI SDK config has IDs 0..31; 24 event legs use IDs 32..34. For those transaction senders, balanceChangesJson contained only SUI net deltas and did not independently identify the event coinType. No inferred mapping used.",
+    "events": [
+      {
+        "digest": "CRiRRg3apRh6GFR2pRFeK2KhrWtDL7zSApuZWJfXLYLd",
+        "timestamp_utc": "2026-09-18T00:59:17.368Z",
+        "collateral_asset_id": 32,
+        "debt_asset_id": 10,
+        "actor": "0x5f122c543d15c4122a595c5d6b91820d4a9f6e88cd42b27edfbe81d338f17a63",
+        "actor_balance_changes": [
+          {
+            "address": "0x5f122c543d15c4122a595c5d6b91820d4a9f6e88cd42b27edfbe81d338f17a63",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "30939767"
+          }
+        ]
+      },
+      {
+        "digest": "CjaHHjnSn2mfGxG7kXqu6aHjospmNG6AZ2a6NCpXg3LF",
+        "timestamp_utc": "2026-09-23T01:21:07.930Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 22,
+        "actor": "0x7fbac36cff29a041aa1e8c3a636dbc4dd7399221a408d6b5037ec30061675236",
+        "actor_balance_changes": [
+          {
+            "address": "0x7fbac36cff29a041aa1e8c3a636dbc4dd7399221a408d6b5037ec30061675236",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-11732255"
+          }
+        ]
+      },
+      {
+        "digest": "4Gcj7v5cqYAhU8wnRvB1uuotKvbyCsUKYoaHCMU26V5J",
+        "timestamp_utc": "2026-09-27T14:36:14.832Z",
+        "collateral_asset_id": 24,
+        "debt_asset_id": 32,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-8815286"
+          }
+        ]
+      },
+      {
+        "digest": "D3kC1GEcDUrMSJSGwYyKqrWgRvPsRcick3R4XUW4mXP3",
+        "timestamp_utc": "2026-09-27T14:36:16.401Z",
+        "collateral_asset_id": 24,
+        "debt_asset_id": 32,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-9135686"
+          }
+        ]
+      },
+      {
+        "digest": "DqNjCad2MXTQq1aX9fK4hREFRgWEYyBzENYgvanFVK3i",
+        "timestamp_utc": "2026-09-27T14:36:17.911Z",
+        "collateral_asset_id": 24,
+        "debt_asset_id": 32,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-8626518"
+          }
+        ]
+      },
+      {
+        "digest": "4iqJ582PcUn8JZzFmvCusSWQEbm6hhXenziJR42QT3Kg",
+        "timestamp_utc": "2026-10-05T03:50:29.791Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25493036"
+          }
+        ]
+      },
+      {
+        "digest": "7gdXNJtBccLPzfGf8G1YPqXqXAix2Qg56JjLEvbwhVwS",
+        "timestamp_utc": "2026-10-05T03:50:32.581Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25474720"
+          }
+        ]
+      },
+      {
+        "digest": "CFBKKbPpFJHGvaHoqrK2mhzyXCJj2A1UkDLUrBXjkK5p",
+        "timestamp_utc": "2026-10-05T03:50:37.146Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25474720"
+          }
+        ]
+      },
+      {
+        "digest": "ErGp8N2mRQCPub6zj8ipcSq4UJr4WgHjFfHx3V3ckNdj",
+        "timestamp_utc": "2026-10-05T03:50:46.172Z",
+        "collateral_asset_id": 33,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25735928"
+          }
+        ]
+      },
+      {
+        "digest": "HTSviY1Goae4qCijXF5DRhKYvP2mv5Ko5mMsovkNqhUA",
+        "timestamp_utc": "2026-10-05T03:50:47.696Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25751052"
+          }
+        ]
+      },
+      {
+        "digest": "9qaVEzkEycgBPaGTsFPN14h3VM2YrgjSYXKZgLjUfMBR",
+        "timestamp_utc": "2026-10-05T03:50:55.194Z",
+        "collateral_asset_id": 33,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25806628"
+          }
+        ]
+      },
+      {
+        "digest": "EntQQxXfoB1utHXVaMgyu55E42ctVamUUwSjWXJL8C6k",
+        "timestamp_utc": "2026-10-05T03:50:56.503Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25791452"
+          }
+        ]
+      },
+      {
+        "digest": "9k4ApYFdkbR9YvmrP1cRc9Heox79VmeXkNVN9XcRGp4V",
+        "timestamp_utc": "2026-10-05T03:51:02.040Z",
+        "collateral_asset_id": 33,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25786428"
+          }
+        ]
+      },
+      {
+        "digest": "6NY4nBHXLaxSc2kNRzvhT3DSANHZGtDfcWjjWKfdrmzc",
+        "timestamp_utc": "2026-10-05T03:51:03.327Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25791452"
+          }
+        ]
+      },
+      {
+        "digest": "8tzCEYBSXXtZtX4wiYoRSAqX3E3Kh6959HFCWPtktU5V",
+        "timestamp_utc": "2026-10-05T03:51:09.059Z",
+        "collateral_asset_id": 33,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25786428"
+          }
+        ]
+      },
+      {
+        "digest": "8b68mZDnAnwCF2ar7wRJnBDRqLUTxSCL3Htnj5iPwUTL",
+        "timestamp_utc": "2026-10-05T03:51:10.119Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25609652"
+          }
+        ]
+      },
+      {
+        "digest": "DG61LSW6ztBKygH9DWXA4zLuZVx6gSDHfnECMn3rM6ym",
+        "timestamp_utc": "2026-10-05T15:27:31.649Z",
+        "collateral_asset_id": 33,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25813596"
+          }
+        ]
+      },
+      {
+        "digest": "HshLbqQF32yqjNpvBkEowfi63ZkXjYAqdjRyxXa6fwd6",
+        "timestamp_utc": "2026-10-05T15:27:33.309Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25304132"
+          }
+        ]
+      },
+      {
+        "digest": "7oHgfRkvyP6TompEvHT8wDA11NpBqHdMu8qBSgPaVqig",
+        "timestamp_utc": "2026-10-05T15:27:39.273Z",
+        "collateral_asset_id": 33,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25802052"
+          }
+        ]
+      },
+      {
+        "digest": "54CmqgVFvPcvaKw4wWTBC8skgJTksaC6HvYrRmm4L9qu",
+        "timestamp_utc": "2026-10-05T15:27:40.849Z",
+        "collateral_asset_id": 34,
+        "debt_asset_id": 10,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-25584876"
+          }
+        ]
+      },
+      {
+        "digest": "9WWskiYZuiEi8UUhZSw5vK3Jq8sAaMEjGyfq5YWTW6f",
+        "timestamp_utc": "2026-10-07T02:00:30.820Z",
+        "collateral_asset_id": 5,
+        "debt_asset_id": 34,
+        "actor": "0x6be93454b8f759bdabe481ac305c4110b955569535e0cadb1dd301fbb077e4d8",
+        "actor_balance_changes": [
+          {
+            "address": "0x6be93454b8f759bdabe481ac305c4110b955569535e0cadb1dd301fbb077e4d8",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "202421732123"
+          }
+        ]
+      },
+      {
+        "digest": "LVrpzhLuq7DCiRMEsMRuxjRqfaLbAwcPTAQDBW2QKSC",
+        "timestamp_utc": "2026-10-08T13:02:12.421Z",
+        "collateral_asset_id": 5,
+        "debt_asset_id": 34,
+        "actor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "actor_balance_changes": [
+          {
+            "address": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-7805555372"
+          }
+        ]
+      },
+      {
+        "digest": "FK7XaM8FHomjLXEbjwZGR7SeAzB7cJ2DmUY2opjVqeSK",
+        "timestamp_utc": "2026-10-08T15:18:13.897Z",
+        "collateral_asset_id": 0,
+        "debt_asset_id": 34,
+        "actor": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+        "actor_balance_changes": [
+          {
+            "address": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-7624613536"
+          }
+        ]
+      },
+      {
+        "digest": "BxheHGyYXz9SRex1bHyj639AUYM4HbthxV6jCWVbPgjT",
+        "timestamp_utc": "2026-10-08T17:21:36.519Z",
+        "collateral_asset_id": 5,
+        "debt_asset_id": 34,
+        "actor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "actor_balance_changes": [
+          {
+            "address": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+            "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+            "amount": "-8662657576"
+          }
+        ]
+      }
+    ]
+  },
+  "price_method": "DefiLlama historical API sampled once per UTC day at the 12-hour offset from window-start anchor; actual returned timestamp preserved per collateral/debt side; exact tx-time price marks are separately available for registered 40-tx sample",
+  "gross_definition": "executor collateral=(collateral_amount-treasury); mark-to-market difference=executor collateral USD minus debt_amount USD, each side with its own coinType decimals and historical USD price. Proxy for emitted amount difference, not realized swap PnL.",
+  "unknown_costs": [
+    "flashloan fees",
+    "unobserved failed transaction gas",
+    "DEX slippage/fees",
+    "infrastructure costs"
+  ],
+  "first_liquidatable_delay": "UNKNOWN: historical account threshold reconstruction absent; sample effects timestamp is not first-liquidatable timestamp",
+  "raw_manifest_sha256": "c920e7ef07150b6a8de085353592e33d8af0f105918dc2cf7069a45cfd8e64e2",
+  "raw_request_count": 336,
+  "raw_response_sha_examples": [
+    {
+      "seq": 2,
+      "request_sha256": "d2e691277a56d50d995d4dcccc0301de3a1eb7e36275289a806c2afe261c0299",
+      "sha256": "1168a31a354c830f38511aa3e7333284aa7db7c9d1646e93463a49bc76cde034",
+      "bytes": 336,
+      "source": "sui",
+      "http_status": 200
+    },
+    {
+      "seq": 4,
+      "request_sha256": "a3c2828b7c5c1562e502895f04c96918e03c868a5cb0bc4e410b593e1a4fc355",
+      "sha256": "d5659896d4415c5844cb4e86cde26ee5894712e72afd3a60f27daf2d7948f96f",
+      "bytes": 5124,
+      "source": "sui",
+      "http_status": 200
+    },
+    {
+      "seq": 228,
+      "request_sha256": "797858591bdbca0ff0f132f1a3c227d296c321924073200f8344721c20d59103",
+      "sha256": "4eea9a5df1c9c5aec43081c0d104c2b6cd2b8e3aae37acaebd986e34eefe4cb7",
+      "bytes": 2878,
+      "source": "price",
+      "http_status": 200
+    }
+  ],
+  "asset_decimals": {
+    "0": 9,
+    "1": 6,
+    "2": 6,
+    "3": 8,
+    "4": 9,
+    "5": 9,
+    "6": 9,
+    "7": 9,
+    "8": 8,
+    "9": 6,
+    "10": 6,
+    "11": 8,
+    "12": 6,
+    "13": 6,
+    "14": 8,
+    "15": 6,
+    "16": 6,
+    "17": 9,
+    "18": 9,
+    "19": 6,
+    "20": 9,
+    "21": 8,
+    "22": 8,
+    "23": 8,
+    "24": 9,
+    "25": 9,
+    "26": 8,
+    "27": 9,
+    "28": 8,
+    "29": 8,
+    "30": 8,
+    "31": 9
+  },
+  "asset_coin_types": {
+    "0": "0x2::sui::SUI",
+    "1": "0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN",
+    "2": "0xc060006111016b8a020ad5b33834984a437aaa7d3c74c18e09a95d48aceab08c::coin::COIN",
+    "3": "0xaf8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN",
+    "4": "0x06864a6f921804860930db6ddbe2e16acdf8504495ea7481637a1c8b9a8fe54b::cetus::CETUS",
+    "5": "0x549e8b69270defbfafd4f94e17ec44cdbdd99820b33bda2278dea3b9a32d3f55::cert::CERT",
+    "6": "0xbde4ba4c2e274a60ce15c1cfff9e5c42e41654ac8b6d906a57efa4bd3c29f47d::hasui::HASUI",
+    "7": "0xa99b8952d4f7d947ea77fe0ecdcc9e5fc0bcab2841d6e2a5aa00c3044e5544b5::navx::NAVX",
+    "8": "0x027792d9fed7f9844eb4839566001bb6f6cb4804f66aa2da6fe1ee242d896881::coin::COIN",
+    "9": "0x2053d08c1e2bd02791056171aab0fd12bd7cd7efad2ab8f6b9c8902f14df2ff2::ausd::AUSD",
+    "10": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+    "11": "0xd0e89b2af5e4910726fbcd8b8dd37bb79b29e5f83f7491bca830e94f7f226d29::eth::ETH",
+    "12": "0x960b531667636f39e85867775f52f6b1f220a058c4de786905bdf761e06a56bb::usdy::USDY",
+    "13": "0x5145494a5f5100e645e4b0aa950fa6b68f614e8c59e17bc5ded3495123a79178::ns::NS",
+    "14": "0x5f496ed5d9d045c5b788dc1bb85f54100f2ede11e46f6a232c29daada4c5bdb6::coin::COIN",
+    "15": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+    "16": "0xf16e6b723f242ec745dfd7634ad072c42d5c1d9ac9d62a39c381303eaa57693a::fdusd::FDUSD",
+    "17": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+    "18": "0xce7ff77a83ea0cb6fd39bd8748e2ec89a3f41e8efdc3f4eb123e0ca37b184db2::buck::BUCK",
+    "19": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+    "20": "0xd1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI",
+    "21": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+    "22": "0xb7844e289a8410e50fb3ca48d69eb9cf29e27d223ef90353fe1bd8e27ff8f3f8::coin::COIN",
+    "23": "0x3e8e9423d80e1774a7ca128fccd8bf5f1f7753be658c5e645929037f7c819040::lbtc::LBTC",
+    "24": "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+    "25": "0x3a304c7feba2d819ea57c3542d68439ca2c386ba02159c740f7b406e592c62ea::haedal::HAEDAL",
+    "26": "0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+    "27": "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+    "28": "0x8f2b5eb696ed88b71fea398d330bccfa52f6e2a5a8e1ac6180fcb25c6de42ebc::coin::COIN",
+    "29": "0xd1a91b46bd6d966b62686263609074ad16cfdffc63c31a4775870a2d54d20c6b::mbtc::MBTC",
+    "30": "0xa03ab7eee2c8e97111977b77374eaf6324ba617e7027382228350db08469189e::ybtc::YBTC",
+    "31": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM"
+  }
+}

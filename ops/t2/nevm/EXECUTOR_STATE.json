@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T10:33:15.861378+00:00",
+  "utc": "2026-10-11T11:10:37.263484+00:00",
   "status": "USER_SIX_HOUR_LUNA_ONLY_NEW_AND_REPAIR",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "codex",
@@ -44,15 +44,17 @@
       "task": "NG2",
       "utc": "2026-10-11T10:18:19.262652+00:00",
       "deadline_utc": "2026-10-11T11:32:36.356978+00:00",
-      "executor_pid": 77828,
+      "executor_pid": 90241,
       "process_group": 71143,
       "model": "gpt-6-luna",
       "reasoning_effort": "high",
       "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic",
       "authorization": "INBOX10:20NG parallel medium;10:10 no cap;08:15 luna-only",
-      "runner_pid": 77824,
-      "watcher_pid": 77825,
-      "failure_evidence": "NG2/T2_AUDIT_T095.json"
+      "runner_pid": 90238,
+      "watcher_pid": 90239,
+      "failure_evidence": "NG2/T2_AUDIT_T095.json",
+      "continuation_authorization": "INBOX11:10 same high not third round",
+      "prior_acceptance": "high ledger partial;bonus UNKNOWN;796daily anchor errors"
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
