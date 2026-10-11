@@ -1,0 +1,12 @@
+{
+  "candidate": "b56e751c",
+  "sample_tests": "production fake closed cycle + mint/open inventory",
+  "tests_output": "2 passed in 0.02s",
+  "counterexample": "remove all Transfer logs from success fixture, leave fake swap tags+cycle_evidence",
+  "n_arbs": 1,
+  "profit_native": {
+    "native": -1
+  },
+  "expected_n_arbs": 0,
+  "blocked": "no actual gain admitted; external cycle tags trusted; only V2 decoder; profit-weight rather than amount-weight"
+}

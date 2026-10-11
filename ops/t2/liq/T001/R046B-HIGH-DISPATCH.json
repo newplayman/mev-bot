@@ -1,0 +1,14 @@
+{
+  "task": "R046-analysis-luna-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-analysis-luna-high",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis/ops/t2/liq/T001/R046-ANALYSIS-HIGH.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "start_utc": "2026-10-11T08:16:19.909861+00:00",
+  "deadline_utc": "2026-10-11T09:16:19.909861+00:00",
+  "rationale": "v2 medium+repair two implementation reviews fail; zero profit/no Transfer false arb, missing V3/V4 and amount stratification",
+  "worker_pid": 32481,
+  "wrapper_pid": 32480,
+  "independent_guard_pid": 32482
+}
