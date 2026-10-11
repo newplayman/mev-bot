@@ -1,0 +1,139 @@
+{
+  "source_head": "7f083e8d828a408d4c0a346495747eb6c0fe3908",
+  "raw_sample_checks": [
+    {
+      "chain": "INJECTIVE",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/raw/injective/txs_h186733185.json",
+      "sha_verified": "8d49b90eb849007799affa299e04bd3130139ba34af8bad28d4f3ff06573547a",
+      "sample": {
+        "txid": "EB12F745E7BD447FC501E09349F2F4138EBA9B5375A38874976A3A44C53B42A7",
+        "code": 0,
+        "height": "186733185",
+        "event_counts": {
+          "coin_spent": 3,
+          "transfer": 3,
+          "tx": 1,
+          "message": 4,
+          "coin_received": 2,
+          "ethereum_tx": 1
+        }
+      }
+    },
+    {
+      "chain": "INJECTIVE",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/raw/injective/txs_h186733111.json",
+      "sha_verified": "f345c8858fcc8a14e3b8330df4f95bc724b5e3c5917921c6f5e149d6c3c8b092",
+      "sample": {
+        "txid": "F0BF383C39A06733EA612A9366FB68BC0E7F78654071C53A62EA1BD50F0DB2DA",
+        "code": 0,
+        "height": "186733111",
+        "event_counts": {
+          "coin_spent": 3,
+          "coin_received": 3,
+          "transfer": 3,
+          "message": 4,
+          "tx": 3
+        }
+      }
+    },
+    {
+      "chain": "INJECTIVE",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/raw/injective/txs_h186734565.json",
+      "sha_verified": "7724cf113aeef78eae4bc8a0c589c282ea65ff1ebcbedf2b7fd309f43c2856d0",
+      "sample": {
+        "txid": "F04F1FACE64979CBBCE2D2B73073CBC743F6AD653B59035C56291E19927E77F9",
+        "code": 0,
+        "height": "186734565",
+        "event_counts": {
+          "coin_spent": 1,
+          "coin_received": 1,
+          "transfer": 1,
+          "message": 2,
+          "tx": 5,
+          "injective.oracle.v1beta1.EventOraclePriceUpdate": 60
+        }
+      }
+    },
+    {
+      "chain": "NEAR",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/tx_status_1_AQ5G7fnvTmgh.json",
+      "sha_verified": "429f8aaff73bd9c31e7402c4736d0347ba8aba56f19487f6248c0ee7f1240d13",
+      "sample": {
+        "txid": "AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr",
+        "signer": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+        "receipt_tokens_burnt_raw": 2472463609927500000000
+      }
+    },
+    {
+      "chain": "NEAR",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/tx_status_2_A2tUAXkQsCnB.json",
+      "sha_verified": "db48acb0b06e8f80966e1afee5d5f9b5da13e79a4adf7cf3d2ffa32ff3bfc121",
+      "sample": {
+        "txid": "A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE",
+        "signer": "metallic_phantom3.user.intear.near",
+        "receipt_tokens_burnt_raw": 837283191542100000000
+      }
+    },
+    {
+      "chain": "NEAR",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/tx_status_3_JCRR3dLJA6m6.json",
+      "sha_verified": "2d3b16f9a78de41e0a1bef0abf173bf388deb0609d507c7a6e24692db8c951b5",
+      "sample": {
+        "txid": "JCRR3dLJA6m6FjqT49H973SRGZ8MCxJdjrf9Jt3kSWMZ",
+        "signer": "watcher03.ref-watchdog.near",
+        "receipt_tokens_burnt_raw": 2083944660266900000000
+      }
+    },
+    {
+      "chain": "TRON",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997281.json.gz",
+      "sha_verified": "50fe60a6b71f4cfd46c0101e8bd6ceff59de227815f539f539c02bbfee027186",
+      "sample": {
+        "txid": "e5b87f1b2219037bd7f5c58bfc59cf1cfc2003ad4174b55603bb3d51e9d9952d",
+        "caller": "415ad3919d9286cf9c8564b9d50e18bbf6fe276c91",
+        "raw_receipt_fee": 345000,
+        "receipt_result": "SUCCESS",
+        "transfer_log_count": 1
+      }
+    },
+    {
+      "chain": "TRON",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997281.json.gz",
+      "sha_verified": "83281204ed8c337971abdb1b824357957ffd5c1128ea929e14e615d1b5c80eb3",
+      "sample": {
+        "txid": "9b6465a2b7ba74b02cbb2523f85a8596ce96aaa6993b62d3f4e82393eba2a635",
+        "caller": "41083e12d94208cbfba1532d27c28434618d6d81f3",
+        "raw_receipt_fee": 345000,
+        "receipt_result": "SUCCESS",
+        "transfer_log_count": 1
+      }
+    },
+    {
+      "chain": "TRON",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997281.json.gz",
+      "sha_verified": "ab07df74f991cdebd40ac41584eb8759d376de7b7a90472c5b7210ad83d5f232",
+      "sample": {
+        "txid": "06dd58a88cfec7563fc413dc10aca48b8e7e1aa84b150314a7c17ec6358b0ccf",
+        "caller": "41c2ada6d171593955d02d164011b3da16363b6289",
+        "raw_receipt_fee": null,
+        "receipt_result": "SUCCESS",
+        "transfer_log_count": 1
+      }
+    }
+  ],
+  "selftest_actual_rc": 0,
+  "synthetic_cases": 7,
+  "counterexample": {
+    "duplicate_foreign_actor_fill_expected": false,
+    "actual_strict_cycle": true,
+    "actual_net_A_final": "1"
+  },
+  "implementation_failures": [
+    "TRON owner_proven False, profit_asset None; strict_cycles_proven hardcoded0",
+    "Injective signer initialized None and never decoded; profit_asset None",
+    "closure ignores unique fill IDs and same-owner binding",
+    "TRON fee read from tx ret rather than available receipt fee",
+    "49 USD frozen quote previously rejected and remains unsupported"
+  ],
+  "status": "FIRST_AUDIT_FAIL_ECONOMIC_NOT_ACCEPTED"
+}

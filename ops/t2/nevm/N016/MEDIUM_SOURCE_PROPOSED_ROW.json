@@ -1,0 +1,118 @@
+{
+  "chains": {
+    "INJECTIVE": {
+      "gross_and_net_usd": "UNKNOWN",
+      "native_fee_ledger": "partial_known_net only where payer and denomination are evidenced; final net UNKNOWN",
+      "recommendation": "LOW_COST_STANDBY",
+      "sample_denominator": {
+        "actual_dex_fill_events": 16,
+        "actual_raw_tx_responses_reparsed": 348,
+        "daily_native_net": "UNKNOWN",
+        "daily_net_reason": "strict signer-attributed complete fee ledger and representative time coverage unavailable",
+        "degenerate": true,
+        "random_sample_tx_count": 348,
+        "strict_cycle_n": 0,
+        "top1_share": null,
+        "transactions_with_ge2_fills": 6,
+        "window": {
+          "daily_expansion_factor": 3613.29,
+          "daily_expansion_formula": "24.0 / (duration_hours * (sampled_blocks / total_blocks))",
+          "duration_hours": 1.0015,
+          "duration_seconds": 3605.29,
+          "end_height": 186737330,
+          "end_time_utc": "2026-10-10T21:29:08.321980569Z",
+          "endpoint_end_file": "endpoints/injective_block_end.json",
+          "endpoint_start_file": "endpoints/injective_block_start.json",
+          "random_sample_blocks_count": 40,
+          "random_sampling_rate": 0.006632,
+          "sampling_seed": 20261011,
+          "start_height": 186731300,
+          "start_time_utc": "2026-10-10T20:29:03.027637711Z",
+          "total_blocks": 6031
+        }
+      },
+      "strict_cycle_count": 0,
+      "unknown": [
+        "subaccount ownership",
+        "executed order fill decoding",
+        "fee payer/authz attribution",
+        "same-window DEX prices",
+        "native fee completeness"
+      ]
+    },
+    "NEAR": {
+      "gross_and_net_usd": "UNKNOWN",
+      "native_fee_ledger": "partial_known_net only where payer and denomination are evidenced; final net UNKNOWN",
+      "recommendation": "LOW_COST_STANDBY",
+      "sample_denominator": {
+        "actual_dex_fill_events": 2,
+        "candidate_count": 8,
+        "daily_native_net": "UNKNOWN",
+        "daily_net_reason": "strict signer-attributed complete fee ledger and representative time coverage unavailable",
+        "degenerate": true,
+        "sampling": "8 targeted DEX candidates; not chain-wide",
+        "strict_cycle_n": 0,
+        "top1_share": 0.25,
+        "transactions_with_ge2_fills": 0,
+        "window": {
+          "duration_seconds": 3600.296268849,
+          "end_height": 219427600,
+          "end_raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/block_219427600.json",
+          "end_sha256": "cb0b86f727c99756fd4e9f2886ba260a4d20f18a3bdd80468a14400fc5f245e6",
+          "end_utc": "2026-10-10T20:45:20.447919+00:00",
+          "start_height": 219421475,
+          "start_raw_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/block_219421475.json",
+          "start_sha256": "0a7ff1a67006d753f75e81f3b560db44608d0c18193a5d3d774d7edce1f56708",
+          "start_utc": "2026-10-10T19:45:20.151650+00:00",
+          "total_window_blocks": 6126
+        }
+      },
+      "strict_cycle_count": 0,
+      "unknown": [
+        "owner/beneficiary control",
+        "deposit-withdraw/refund exact balance",
+        "same-window DEX prices",
+        "complete signer success+failure fee census"
+      ]
+    },
+    "TRON": {
+      "gross_and_net_usd": "UNKNOWN",
+      "native_fee_ledger": "partial_known_net only where payer and denomination are evidenced; final net UNKNOWN",
+      "recommendation": "LOW_COST_STANDBY",
+      "sample_denominator": {
+        "actual_dex_fill_events": 9,
+        "daily_native_net": "UNKNOWN",
+        "daily_net_reason": "strict signer-attributed complete fee ledger and representative time coverage unavailable",
+        "degenerate": true,
+        "failed_tx_receipts": 238,
+        "joined_tx_receipts": 14899,
+        "sample_step_blocks": 20,
+        "sampled_block_count": 60,
+        "strict_cycle_n": 0,
+        "top1_share": 0.019397274984898315,
+        "transactions_with_ge2_fills": 1,
+        "window": {
+          "end_block": 86997480,
+          "end_utc": "2026-10-10T20:47:42Z",
+          "start_block": 86996281,
+          "start_utc": "2026-10-10T19:47:45Z",
+          "total_window_blocks": 1200
+        },
+        "window_block_count": 1200
+      },
+      "strict_cycle_count": 0,
+      "unknown": [
+        "full TRX resource cost payer exact amount",
+        "internal loan/repay trace completeness",
+        "same-window DEX prices",
+        "owner binding for router/pool profits"
+      ]
+    }
+  },
+  "execution_cost_usd": "UNKNOWN",
+  "facility_cost_usd_month_frozen_quote_tron": 49.0,
+  "real_full_sha_owner_gross_fee_proof_count": 0,
+  "reason_code": "recommendation computed from strict sample count, measured daily net, cost ratio, and degeneracy",
+  "status": "PARTIAL_EVIDENCE",
+  "task": "N016"
+}

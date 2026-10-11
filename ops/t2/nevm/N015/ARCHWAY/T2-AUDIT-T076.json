@@ -1,0 +1,19 @@
+{
+  "source_head": "c7c8744c68407dace3e0d9fad6a77429ddd4bb81",
+  "actual_raw_tests": 5,
+  "actual_test_rc": 0,
+  "independent_sha_byte_checks": 736,
+  "actual_unique_heights": 184,
+  "height_denominator": 371,
+  "actual_tx_samples": 1,
+  "tx_hash": "FFE89EDA8BE08E078192249C0372E75BB610D6420B52B4BBCBCDBF4C4D337AB8",
+  "actual_fee_coin_spent_aarch": "257219100000000000",
+  "raw_tx_bytes": 3226,
+  "validator_rewards_aarch": "581806293427190812432.983359155282639417",
+  "validator_reward_events": 3312,
+  "corrections": [
+    "DELIVERY height typo; actual 17727449/17727201"
+  ],
+  "all_economics": "UNKNOWN",
+  "re_dispatch": "STOP_N016"
+}

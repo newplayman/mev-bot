@@ -1,0 +1,56 @@
+{
+  "3_to_4_hop_route": "UNKNOWN",
+  "abandon_recommendation": "NO; insufficient evidence is not a negative whole-chain result",
+  "abandon_recommended": false,
+  "actual_unique_tx_samples": 1,
+  "advance_gate": "NOT_MET",
+  "candidate": "UNKNOWN",
+  "candidate_reachable_coverage": "UNKNOWN",
+  "chain": "Archway",
+  "commitSHA": "1c135cd49f18a014daacc4ce3af208cb14460b08",
+  "daily_rate_formula": "verified_net_profit / (actual_sampled_window_seconds) * 86400; not computed because verified positive net profit and complete owner cycle are absent",
+  "excluded_from_total_adjudication": true,
+  "feegrant_actual_payer_for_observed_tx": [
+    "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y"
+  ],
+  "gitStatus": "clean on nevm/n015-archway at primary artifact commit",
+  "gross_same_owner_asset_cycle": "UNKNOWN",
+  "height_denominator": 371,
+  "net_profit": "UNKNOWN",
+  "notional_close_threshold_usd": null,
+  "observed_dex_trade_count_in_sample": 0,
+  "price_source_utc": "UNKNOWN",
+  "reason_codes": [
+    "REAL_TX_SAMPLE_BELOW_3",
+    "NO_DEX_TRADE_IN_THE_1_OBSERVED_TX",
+    "OWNER_CYCLE_UNKNOWN",
+    "CURRENT_REWARD_PARAMS_ROUTE_501"
+  ],
+  "recommendation_tier": "\u5f85\u547d",
+  "sampled_height_count": 184,
+  "sampled_height_coverage_fraction": 0.49595687331536387,
+  "signer": "UNKNOWN",
+  "sourceURLs": [
+    "https://docs.archway.io/",
+    "https://docs.archway.io/resources/networks",
+    "https://docs.archway.io/overview/rewards",
+    "https://docs.archway.io/developers/rewards/rewards-reference",
+    "https://docs.archway.io/developers/rewards/managing-rewards",
+    "https://github.com/archway-network/",
+    "https://github.com/archway-network/archway",
+    "https://connect.archway.io/projects/astrovault",
+    "https://status.archway.io/",
+    "https://rpc.mainnet.archway.io/status",
+    "https://api.mainnet.archway.io/cosmos/base/tendermint/v1beta1/node_info",
+    "https://api.mainnet.archway.io/cosmos/bank/v1beta1/params",
+    "https://api.mainnet.archway.io/archway/rewards/v1beta1/params",
+    "https://api.mainnet.archway.io/archway/rewards/v1beta1/pool",
+    "https://api.mainnet.archway.io/archway/rewards/v1beta1/block_rewards_tracking"
+  ],
+  "top_candidate_count": "UNKNOWN",
+  "usd_conversion": "UNKNOWN",
+  "window_utc": [
+    "2026-10-11T02:35:05.511534+00:00",
+    "2026-10-11T03:09:56.968355+00:00"
+  ]
+}

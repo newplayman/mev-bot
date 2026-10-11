@@ -1,0 +1,17 @@
+{
+  "chain": "ARCHWAY",
+  "status": "LIMITED_PUBLIC_BLOCK_TX_FEEGRANT_LEDGER_ACCEPTED",
+  "source_head": "c7c8744c68407dace3e0d9fad6a77429ddd4bb81",
+  "requests_checked": 736,
+  "sampled_heights": 184,
+  "height_span_denominator": 371,
+  "sampling": "systematic non-probability",
+  "real_tx_samples": 1,
+  "message": "IBC MsgUpdateClient, not DEX",
+  "sample_actual_payer_fee_aarch": "257219100000000000",
+  "validator_rewards_aarch": "581806293427190812432.983359155282639417",
+  "reward_not_dex_profit": true,
+  "all_economics": "UNKNOWN",
+  "classification": "低成本待命（研究暂存建议）",
+  "no_redispatch": "N016 stops long-tail"
+}

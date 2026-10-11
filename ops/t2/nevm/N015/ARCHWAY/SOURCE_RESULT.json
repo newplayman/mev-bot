@@ -1,0 +1,257 @@
+{
+  "actual_tx_sample_state": "INSUFFICIENT_REAL_TX_SAMPLES",
+  "beginblock_validator_reward_amount_by_denom": {
+    "aarch": "581806293427190812432.983359155282639417"
+  },
+  "beginblock_validator_reward_event_count": 3312,
+  "block_height_coverage_fraction": 0.49595687331536387,
+  "block_results_tx_result_count_sum": 1,
+  "block_sample_gaps_over_30s": 0,
+  "block_sample_heights_with_tx": 1,
+  "block_sample_tx_count_sum": 1,
+  "block_sample_unique_heights": 184,
+  "block_sample_window_s": 2091.456821,
+  "block_samples": 184,
+  "body_integrity_failures": 0,
+  "body_sha_and_length_verified": 736,
+  "cache_bytes": 5403253,
+  "cache_file_count": 795,
+  "cache_root": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ARCHWAY/20261011T023202Z",
+  "collection_command": "python3 tools/onchain_research/n015_archway_collect.py --out <external-cache>/raw/run5 --seconds 2100 --interval 10",
+  "collection_command_output": {
+    "elapsed_s": 2100.79,
+    "ended_utc": "2026-10-11T03:10:03.640113+00:00",
+    "errors": 0,
+    "max_height": 17727449,
+    "min_height": 17727079,
+    "out_of_scope_full_chain_claim": false,
+    "requests": 736,
+    "started_utc": "2026-10-11T02:35:02.716764+00:00",
+    "unique_sampled_heights": 184
+  },
+  "commitSHA": "1c135cd49f18a014daacc4ce3af208cb14460b08",
+  "daily_rate": "NOT_COMPUTED_NO_VERIFIED_POSITIVE_NET_PROFIT_AND_COVERAGE",
+  "daily_rate_formula": "verified_net_profit / (actual_sampled_window_seconds) * 86400; not computed because verified positive net profit and complete owner cycle are absent",
+  "degenerate_excluded_from_total_decision": true,
+  "failed_fee_same_actor": "UNKNOWN; no failed transaction in selected sample",
+  "fee_payer_effective_sample_count": 1,
+  "fee_payer_effective_state": "OBSERVED_FOR_SAMPLED_TRANSACTIONS",
+  "feegrant_actual_payer_observed": [
+    "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y"
+  ],
+  "finalize_block_event_counts": {
+    "archway.rewards.v1.MinConsensusFeeSetEvent": 184,
+    "coin_received": 920,
+    "coin_spent": 736,
+    "coinbase": 184,
+    "commission": 3312,
+    "liveness": 4,
+    "message": 736,
+    "mint": 184,
+    "rewards": 3312,
+    "transfer": 736
+  },
+  "first_block_sample_utc": "2026-10-11T02:35:05.511534+00:00",
+  "first_status_snapshot": {
+    "catching_up": false,
+    "latest_block_height": 17727079,
+    "latest_block_time": "2026-10-11T02:34:52.248563611Z",
+    "network": "archway-1",
+    "tx_index": "on",
+    "utc": "2026-10-11T02:35:02.716764+00:00",
+    "version": "0.38.17"
+  },
+  "gitStatus": "clean on nevm/n015-archway at primary artifact commit",
+  "gross_dex_trade_count_in_sample": 0,
+  "gross_dex_trade_state": "0 among 1 sampled tx; not a whole-chain zero",
+  "gross_owner_asset_cycle": "UNKNOWN",
+  "height_coverage_formula": "184 unique block heights / (17727449 - 17727079 + 1) = 184/371 = 49.5957%; systematic time sampling, not random",
+  "height_denominator_state": "MEASURED",
+  "height_span_denominator": 371,
+  "http_200": 736,
+  "last_block_sample_utc": "2026-10-11T03:09:56.968355+00:00",
+  "last_status_snapshot": {
+    "catching_up": false,
+    "latest_block_height": 17727449,
+    "latest_block_time": "2026-10-11T03:09:44.900382976Z",
+    "network": "archway-1",
+    "tx_index": "on",
+    "utc": "2026-10-11T03:09:54.031735+00:00",
+    "version": "0.38.17"
+  },
+  "manifest_entries": 736,
+  "manifest_sha256": {
+    "manifest.jsonl": "584cb6ce22b2131153941476a408540b76e4028275fc637e2af1d880519b58e1",
+    "probe_manifest.jsonl": "bc9d0ea11358d7e4a8a927c60f9352bdf4d6a057bb885202e12777ec21ed0e85",
+    "run2/manifest.jsonl": "54ce6456cf8e570390b4683286c105cbe3d9eb7c4542747e8924b05653244610",
+    "run3/manifest.jsonl": "4c42134773927004cbc353eaf60b91b7b605d922571aa207de83cb30e3324788",
+    "run4/manifest.jsonl": "fe410d842b1b7b6bf8049aa4e17122fe4e7b6e753c53feb616729eeffcd1f085",
+    "run5/manifest.jsonl": "3d78759179b8540cff70d6f870361ed2fbb75a0e934aa14068aa706cc8eb1e2e",
+    "sources/source_manifest.jsonl": "7cd7f5862e2ca01ec128115d170562ffde92ce7ce3315b4855bf71eb6d7ce1af",
+    "sources_retry/source_manifest.jsonl": "29ab6b3538fcdc6592862c7fe82b2a8060ff064d376c514916529ec1172f1414"
+  },
+  "max_gap_between_block_samples_s": 12.174376,
+  "max_height": 17727449,
+  "min_height": 17727079,
+  "net_profit": "UNKNOWN",
+  "observed_tx_failed_count": 0,
+  "observed_tx_success_count": 1,
+  "offline_structure_or_manifest_errors": 0,
+  "research_recommendation_state": "WAIT_FOR_MORE_EVIDENCE",
+  "reward_owner_control": "UNKNOWN",
+  "scope": "public GET only; sampled status/block/block_results/tx_search; no whole-chain inference",
+  "script_command": "python3 tools/onchain_research/n015_archway_analyze.py --raw <raw-dir> --out <RESULT.json>",
+  "sourceURLs": [
+    "https://docs.archway.io/",
+    "https://docs.archway.io/resources/networks",
+    "https://docs.archway.io/overview/rewards",
+    "https://docs.archway.io/developers/rewards/rewards-reference",
+    "https://docs.archway.io/developers/rewards/managing-rewards",
+    "https://github.com/archway-network/",
+    "https://github.com/archway-network/archway",
+    "https://connect.archway.io/projects/astrovault",
+    "https://status.archway.io/",
+    "https://rpc.mainnet.archway.io/status",
+    "https://api.mainnet.archway.io/cosmos/base/tendermint/v1beta1/node_info",
+    "https://api.mainnet.archway.io/cosmos/bank/v1beta1/params",
+    "https://api.mainnet.archway.io/archway/rewards/v1beta1/params",
+    "https://api.mainnet.archway.io/archway/rewards/v1beta1/pool",
+    "https://api.mainnet.archway.io/archway/rewards/v1beta1/block_rewards_tracking"
+  ],
+  "source_capture": {
+    "api_rewards_endpoint_probes": [
+      {
+        "bytes": 52,
+        "error": "http_error",
+        "sha256": "0997274c660bbfd2b6ab793e213760071578a56774fd10dcaaa3bfecb584ed26",
+        "status": 501,
+        "url": "https://api.mainnet.archway.io/archway/rewards/v1beta1/params",
+        "utc": "2026-10-11T03:11:32.564541+00:00"
+      },
+      {
+        "bytes": 52,
+        "error": "http_error",
+        "sha256": "0997274c660bbfd2b6ab793e213760071578a56774fd10dcaaa3bfecb584ed26",
+        "status": 501,
+        "url": "https://api.mainnet.archway.io/archway/rewards/v1beta1/pool",
+        "utc": "2026-10-11T03:11:35.276318+00:00"
+      },
+      {
+        "bytes": 52,
+        "error": "http_error",
+        "sha256": "0997274c660bbfd2b6ab793e213760071578a56774fd10dcaaa3bfecb584ed26",
+        "status": 501,
+        "url": "https://api.mainnet.archway.io/archway/rewards/v1beta1/block_rewards_tracking",
+        "utc": "2026-10-11T03:11:38.131001+00:00"
+      }
+    ],
+    "body_bytes_present": 4,
+    "empty_or_incomplete_body_records": 5,
+    "records": 9,
+    "source_urls": [
+      "https://connect.archway.io/projects/astrovault",
+      "https://docs.archway.io/developers/rewards/managing-rewards",
+      "https://docs.archway.io/overview/rewards",
+      "https://docs.archway.io/resources/networks",
+      "https://github.com/archway-network/archway",
+      "https://status.archway.io/"
+    ]
+  },
+  "source_capture_total_records": 784,
+  "status_and_block_unique_heights": 184,
+  "test_command": "N015_ARCHWAY_RAW=<external-cache>/raw python3 -B tools/onchain_research/n015_archway_test.py",
+  "test_command_output": "Ran 5 tests in 0.061s; OK (body SHA/length, chain ID, tx_search denominator, block/results count agreement)",
+  "total_adjudication_state": "DEGENERATE_EXCLUDED",
+  "two_distinct_dex_trade_gate": "UNKNOWN",
+  "tx_samples": [
+    {
+      "coin_spent_matching_declared_fee": {
+        "amount": "257219100000000000aarch",
+        "spender": "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y"
+      },
+      "declared_fee": {
+        "coins": [
+          {
+            "amount": "257219100000000000",
+            "denom": "aarch"
+          }
+        ],
+        "gas_limit": 285799,
+        "granter": "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y",
+        "payer": null
+      },
+      "declared_tip": [],
+      "effective_payer_evidence": "feegrant granter matches coin_spent and declared fee",
+      "feegrant_grantee_from_event": "archway1yghndrffay859ma2ue4pa2cltw640vta3jlf42",
+      "feegrant_granter_from_event": "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y",
+      "gas_used": "190443",
+      "gas_wanted": "285799",
+      "hash": "FFE89EDA8BE08E078192249C0372E75BB610D6420B52B4BBCBCDBF4C4D337AB8",
+      "height": "17727201",
+      "index": 0,
+      "messages": [
+        {
+          "client_id": "07-tendermint-51",
+          "signer": "archway1yghndrffay859ma2ue4pa2cltw640vta3jlf42",
+          "type_url": "/ibc.core.client.v1.MsgUpdateClient"
+        }
+      ],
+      "raw_bytes": 3226,
+      "raw_sha256": "FFE89EDA8BE08E078192249C0372E75BB610D6420B52B4BBCBCDBF4C4D337AB8",
+      "result_code": 0,
+      "selected_events": {
+        "coin_received": [
+          {
+            "amount": "257219100000000000aarch",
+            "receiver": "archway17xpfvakm2amg962yls6f84z3kell8c5l9jlyp2"
+          }
+        ],
+        "coin_spent": [
+          {
+            "amount": "257219100000000000aarch",
+            "spender": "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y"
+          }
+        ],
+        "transfer": [
+          {
+            "amount": "257219100000000000aarch",
+            "recipient": "archway17xpfvakm2amg962yls6f84z3kell8c5l9jlyp2",
+            "sender": "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y"
+          }
+        ],
+        "tx": [
+          {
+            "fee": "257219100000000000aarch"
+          },
+          {
+            "acc_seq": "archway1yghndrffay859ma2ue4pa2cltw640vta3jlf42/29640"
+          },
+          {
+            "signature": "/xsGoAIdwEuNeUfvJ/5P+GE3/pJv4MEwhFI00kVDCyY1ia7f7NG2qeuPl/1unua2dIhH5dLn4+roDE25LQJ/Pw=="
+          }
+        ],
+        "use_feegrant": [
+          {
+            "grantee": "archway1yghndrffay859ma2ue4pa2cltw640vta3jlf42",
+            "granter": "archway1ktka5q3cnsy3ar7qwj2huzz6qj9q4ys7h74l9y"
+          }
+        ]
+      },
+      "tx_search_response": {
+        "bytes": 12552,
+        "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ARCHWAY/20261011T023202Z/raw/run5/000244_17727201_tx_search.body",
+        "sha256": "907b4846922b70c6ee71e4f416a750389e587dd54720d2940b788b35cce5de1a",
+        "status": 200,
+        "url": "https://rpc.mainnet.archway.io/tx_search?query=%22tx.height%3D17727201%22&prove=false&page=1&per_page=100&order_by=%22asc%22",
+        "utc": "2026-10-11T02:46:39.068790+00:00"
+      }
+    }
+  ],
+  "tx_search_heights_200": 184,
+  "tx_search_returned_tx_count": 1,
+  "tx_search_sample_count": 184,
+  "tx_search_total_count_sum": 1,
+  "unique_tx_hashes": 1,
+  "usd_conversion": "UNKNOWN",
+  "utc_window_seconds": 2100.79
+}

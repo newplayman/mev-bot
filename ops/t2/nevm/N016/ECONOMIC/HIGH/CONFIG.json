@@ -1,0 +1,14 @@
+{
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n016-economic",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n016/economic",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "max_queue_until_utc": "2026-10-11T03:46:24.695503+00:00",
+  "blockers": [
+    "ops/t2/nevm/N015/QTUM/MEDIUM_SPEC_CLARIFY_T072",
+    "ops/t2/nevm/N015/ARCHWAY"
+  ],
+  "budget_seconds": 2700,
+  "result_path": "ops/t2/nevm/N016/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N016/DELIVERY_CN.md",
+  "hard_deadline_utc": "2026-10-11T04:04:00.914599+00:00"
+}

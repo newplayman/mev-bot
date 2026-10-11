@@ -309,3 +309,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T03:10:03.062771+00:00 | N015-QTUM T075最终有限归档 | 同档时间澄清剩余预算，rc124 | source407a4e34 | LIMITED_SCHEMA_ENDPOINT_PROBE_ACCEPTED；STOP_N016 | 19SHA/20rawmap/0tx；DELIVERY滞后计数纠正，经济UNKNOWN，不重派 |
 
 | 2026-10-11T03:10:03.062771+00:00 | N016三链经济实际启动核实 | codex gpt-6-luna medium45min首次 | nevm/n016-economic | RUNNING executor99981，截止2026-10-11T03:52:26.624819+00:00 | 03:00 agy仍429；与Archway共2luna；只离线共用闭环函数 |
+
+| 2026-10-11T03:19:43.626826+00:00 | N016经济首轮FAIL→high一次 | codex gpt-6-luna high45min；medium反例失败证据T2-AUDIT-T076 | nevm/n016-economic | RUNNING executor3164 截止2026-10-11T04:04:00.914599+00:00 | 9raw核实，固定owner/A/strict0拒用、重复外部fill反例true；只离线修复，最多二轮 |
+
+| 2026-10-11T03:19:43.626826+00:00 | N015-ARCHWAY T076有限归档 | luna medium+736SHA/5raw tests | sourcec7c8744c | LIMITED_PUBLIC_BLOCK_TX_FEEGRANT_LEDGER_ACCEPTED | 1IBC feegrant交易，经济UNKNOWN；N016不重派 |
