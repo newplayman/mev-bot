@@ -1,0 +1,10 @@
+{
+  "domain": "Ontology (ONT/ONG) Native / NeoVM / WASM / OEP-4 / Wing DEX",
+  "scope": "1-hour window [2026-10-10T13:48:31+00:00 - 2026-10-10T14:48:11+00:00], 168 blocks (168 sampled, 87 txs screened)",
+  "candidate_hashes_screened": 87,
+  "signer_strict_cycles_proven": 0,
+  "usd_net": "UNKNOWN",
+  "reason": "STRICT_CANDIDATE_SET_EMPTY: Screened 87 transactions across 168 consecutive blocks in frozen window; 0 strict same-asset cycles proven; observed token events are unidirectional transfers/governance/DID calls; 0 failed transactions recorded; arbitrage yield is DEGENERATE/UNKNOWN.",
+  "recommendation": "\u5f85\u4e00\u7ea7\u88c1\u51b3",
+  "sample_window": "2026-10-10T13:48:31+00:00 - 2026-10-10T14:48:11+00:00 (3580s, 168 blocks)"
+}

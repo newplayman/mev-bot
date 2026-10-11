@@ -1,0 +1,103 @@
+{
+  "task": "N015-ONTOLOGY read-only census",
+  "status": "COMPLETED_READONLY_CENSUS",
+  "scope": "1-hour frozen window [2026-10-10T13:48:31+00:00 - 2026-10-10T14:48:11+00:00] (3580s); Ontology blocks [20911658 - 20911825] (168 blocks)",
+  "frozen_cache_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ONTOLOGY/20261011T001102Z",
+  "window_seconds": 3580,
+  "total_blocks_in_window": 168,
+  "sampled_blocks_count": 168,
+  "sample_denominator": 168,
+  "sampling_coverage_pct": 100.0,
+  "total_screened_txs": 87,
+  "failed_txs_count": 0,
+  "signer_strict_proven_count": 0,
+  "strict_empty_set_degenerate": true,
+  "dynamic_conclusion": "STRICT_CANDIDATE_SET_EMPTY: Screened 87 transactions across 168 consecutive blocks in frozen window; 0 strict same-asset cycles proven; observed token events are unidirectional transfers/governance/DID calls; 0 failed transactions recorded; arbitrage yield is DEGENERATE/UNKNOWN.",
+  "pricing_source_utc": "UNKNOWN (No strict cycle candidate proven, no authoritative in-window spot pair conversion attempted)",
+  "gross_profit_usd": "UNKNOWN",
+  "gas_cost_usd": "UNKNOWN",
+  "net_profit_usd": "UNKNOWN",
+  "daily_extrapolated_usd": "UNKNOWN (Formula: (Window_Net_USD / (Window_Seconds / 86400)) * (1 / Sampling_Coverage_Rate); requires proven net USD > 0)",
+  "recommendation": "\u5f85\u4e00\u7ea7\u88c1\u51b3",
+  "ledger_rule": "state == 1 (HALT) AND payer asset A gross_out > 0 AND payer asset A gross_in > gross_out AND >=2 actual DEX swap invocations AND intermediate token dust <= 1",
+  "candidates": [
+    {
+      "index": 1,
+      "tx_hash": "853e5969614bbcbb0fda65ec48991cfd08354178bffd67d7ea0fcc4924658b4a",
+      "block_height": 20911658,
+      "payer": "AbNHrhXT3gsDpNrkmAtsagLSuyzX19UQsn",
+      "is_success": true,
+      "gas_consumed": 10000000,
+      "transfers_count": 1,
+      "token_gross_out": {
+        "0200000000000000000000000000000000000000": 10000000
+      },
+      "token_gross_in": {},
+      "strict_cycle": false,
+      "exclusion_reason": "INSUFFICIENT_DEX_INTERACTIONS (dex_swaps=0, transfers=1)",
+      "event_sha256": "6fbbf1d4a008978012240584a5ee6626f16ca2da2cf57b91fa45fddf3ea1e5c5",
+      "raw_event_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ONTOLOGY/20261011T001102Z/event_853e5969614bbcbb0fda65ec48991cfd08354178bffd67d7ea0fcc4924658b4a.json",
+      "explorer_url": "https://explorer.ont.io/transaction/853e5969614bbcbb0fda65ec48991cfd08354178bffd67d7ea0fcc4924658b4a"
+    },
+    {
+      "index": 2,
+      "tx_hash": "91a93a735141dee045ccbe7ba694b82af859ac460eb16ca026ea296cd34912f2",
+      "block_height": 20911659,
+      "payer": "AbNHrhXT3gsDpNrkmAtsagLSuyzX19UQsn",
+      "is_success": true,
+      "gas_consumed": 10000000,
+      "transfers_count": 1,
+      "token_gross_out": {
+        "0200000000000000000000000000000000000000": 10000000
+      },
+      "token_gross_in": {},
+      "strict_cycle": false,
+      "exclusion_reason": "INSUFFICIENT_DEX_INTERACTIONS (dex_swaps=0, transfers=1)",
+      "event_sha256": "17d9715221a13cd78f5af7de3bcfd4f3d7c070c517f4ace7ab0d9503be2b2071",
+      "raw_event_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ONTOLOGY/20261011T001102Z/event_91a93a735141dee045ccbe7ba694b82af859ac460eb16ca026ea296cd34912f2.json",
+      "explorer_url": "https://explorer.ont.io/transaction/91a93a735141dee045ccbe7ba694b82af859ac460eb16ca026ea296cd34912f2"
+    },
+    {
+      "index": 3,
+      "tx_hash": "f0f8ecff0d67ef443c236806c587449f887df26b1ad5f1842b2b8a5dc2634c60",
+      "block_height": 20911663,
+      "payer": "AWeXrH1LrJ53TCRLeZjmG9yRSnTNMg4e8P",
+      "is_success": true,
+      "gas_consumed": 10000000,
+      "transfers_count": 1,
+      "token_gross_out": {
+        "0200000000000000000000000000000000000000": 10000000
+      },
+      "token_gross_in": {},
+      "strict_cycle": false,
+      "exclusion_reason": "INSUFFICIENT_DEX_INTERACTIONS (dex_swaps=0, transfers=1)",
+      "event_sha256": "a5b3f305063c9388872fd5be6485d77a985edfd562477b5e1675e614ef0101e7",
+      "raw_event_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ONTOLOGY/20261011T001102Z/event_f0f8ecff0d67ef443c236806c587449f887df26b1ad5f1842b2b8a5dc2634c60.json",
+      "explorer_url": "https://explorer.ont.io/transaction/f0f8ecff0d67ef443c236806c587449f887df26b1ad5f1842b2b8a5dc2634c60"
+    },
+    {
+      "index": 4,
+      "tx_hash": "7ec07bf35466f1545ad89d8faa700dbf8768fc791fe055999743b0281e9ede7b",
+      "block_height": 20911668,
+      "payer": "ASJcwrjTWXttn5ncGa8Rnpp3GXbdJ56rMh",
+      "is_success": true,
+      "gas_consumed": 10000000,
+      "transfers_count": 1,
+      "token_gross_out": {
+        "0200000000000000000000000000000000000000": 10000000
+      },
+      "token_gross_in": {},
+      "strict_cycle": false,
+      "exclusion_reason": "INSUFFICIENT_DEX_INTERACTIONS (dex_swaps=0, transfers=1)",
+      "event_sha256": "169d5d7bf4bd7dcf91486cb2bd0cf00fef0758cf3bfdb1caa52a46086fc1b3ac",
+      "raw_event_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ONTOLOGY/20261011T001102Z/event_7ec07bf35466f1545ad89d8faa700dbf8768fc791fe055999743b0281e9ede7b.json",
+      "explorer_url": "https://explorer.ont.io/transaction/7ec07bf35466f1545ad89d8faa700dbf8768fc791fe055999743b0281e9ede7b"
+    }
+  ],
+  "source_urls": {
+    "official_rpc_jsonrpc": "http://dappnode1.ont.io:20336",
+    "official_rpc_evm": "https://dappnode1.ont.io:10339",
+    "official_explorer": "https://explorer.ont.io",
+    "official_docs": "https://docs.ont.io"
+  }
+}

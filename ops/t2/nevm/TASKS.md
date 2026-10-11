@@ -249,3 +249,6 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T00:14:19.187215+00:00 | N015-AETERNITY两轮有限接受 | 原medium/high，二级72SHA/3raw/7tests | sourcea2f9007f | LIMITED_MDW_GENERATION_TRANSACTION_ACCEPTED | micro/key窗口分列及静态controls已修；6699unique事实接受，其余UNKNOWN、不第三审 |
 | 2026-10-11T00:14:19.187215+00:00 | N015-BCH首档FAIL→high | flash-medium→flash-high一次45min | nevm/n015-bch | RUNNING截止2026-10-11T00:58:36.355331+00:00 | 676parsed/666embedded金额守恒/3样本已核；strict常量0、无HTTPraw SHA可比对，T2-MEDIUM-FAIL.json，冻结修复 |
 | 2026-10-11T00:14:19.187215+00:00 | N015-THORCHAIN未触达接续 | flash-medium首档45min | nevm/n015-thorchain | RUNNING截止2026-10-11T00:58:37.578928+00:00 | 用户广覆盖原生pool/action结算不同模型，异步只分列线索，不桥/交易，免费只读 |
+
+| 2026-10-11T00:21:41.524681+00:00 | N015-ONTOLOGY历史raw有限接受 | 原medium；二级168block/87event/3raw/6tests | source71820199 | LIMITED_NATIVE_BLOCK_EVENT_PAYER_LEDGER_ACCEPTED | 3580s但窗口约9h旧，raw State1/GasConsumed/ONG transfer事实接受，严格全链/经济UNKNOWN，单域非全网100% |
+| 2026-10-11T00:21:41.524681+00:00 | N015-WAX未触达接续 | flash-medium首档45min | nevm/n015-wax | RUNNING截止2026-10-11T01:06:15.389081+00:00 | 用户广覆盖；区别Vaulta网络，原生DEX/NFT/资源payer市场，免费只读，不注册或质押，executor51966 |

@@ -1,0 +1,23 @@
+{
+  "status": "LIMITED_NATIVE_BLOCK_EVENT_PAYER_LEDGER_ACCEPTED",
+  "source_sha": "71820199bb0b923d9e2e5e54e1b519f9776099d5",
+  "blocks": 168,
+  "transactions": 87,
+  "event_state_counts": {
+    "1": 87
+  },
+  "probe_sha_matches": 6,
+  "actual_window_seconds": 3580,
+  "actual_start_unix": 1791640111,
+  "actual_end_unix": 1791643691,
+  "overall_economics": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "window20261010T134831..144811 historical about9h before collection not fresh current head",
+    "GasConsumed raw amount not standalone consumed gas unit; no multiplying gas price without protocol proof",
+    "payload payer not entire strategy owner",
+    "swap notification names do not certify DEX registry",
+    "uniform dust1 not validated each asset",
+    "native raw scope not cross-domain network100pct"
+  ]
+}

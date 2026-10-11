@@ -89,3 +89,5 @@
 | 2026-10-11T00:11:25.688121+00:00 | NEVM T062 | [DONE] Vite11端点可得性有限接受，0真实tx/经济UNKNOWN；Ontology medium实派，当前4执行器 | REPORT-T062.md |
 
 | 2026-10-11T00:14:19.187215+00:00 | NEVM T063 | [DONE] Aeternity两轮账本有限接受；BCHhigh冻结修、THORChainmedium实派，当前5执行器 | REPORT-T063.md |
+
+| 2026-10-11T00:21:41.524681+00:00 | NEVM T064 | [DONE] Ontology168block/87event历史账本有限接受，全链经济UNKNOWN；WAXmedium实派，当前4执行器 | REPORT-T064.md |
