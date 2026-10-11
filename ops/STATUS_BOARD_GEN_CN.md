@@ -411,3 +411,5 @@
 | 2026-10-11T07:09:31Z | gen | T179 | GA1原90状态有界导入272ef719；GA2 ETH medium5408/守护5409 | 27清零63healthy非胜率；CU34391/800000，原pointer排除；netUNKNOWN |
 
 | 2026-10-11T07:31:08Z | gen | T180 | G-H家庭RH medium9381/守护9382已派 | node串行1/限时60min，P3六段+近期7天分覆盖；GA2另跑key2，结论待验 |
+
+| 2026-10-11T07:38:30Z | gen | T181 | G-H首验拒绝；high12800/守护12801最终修订 | wrap/native错误及ID/raw覆盖；08:30:37Z原截止，净利/capture UNKNOWN |

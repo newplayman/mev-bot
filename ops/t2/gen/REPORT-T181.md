@@ -1,0 +1,17 @@
+[BLOCKED] T181 G-H首验拒绝；luna high原截止最终修订已派
+- medium9381于07:35:28Z rc0退出；source8facef8c；实际pytest12 passed in0.02s。
+- 父会计反例：WETH deposit+mint10实际token0，应+10；Withdrawal亦漏资产，测试错误镜像漏项。
+- DELEGATECALL value5实际from+5/to-5，应零；frame type未过滤，非转账被计原生流。
+- collector缺方法/日志范围/单块trace硬门、fsync与orphan pre预算；主命令仅烟测，不复跑实际分析。
+- 父核post41原bodySHA：40通过、1被覆盖不符；10重复ID；3手工烟测未归档无法原件验证。
+- source主报告称6ID复用不准确，父10实际重复；原raw/解析copy保留，首交不合入。
+- 历史safehead约85.606M、P3单区块/近期单区块为诊断；全量USD/净利/捕获率UNKNOWN。
+- 升级v2 luna medium→high，各1：实际会计错误+不可复现pipeline，非数据源阻塞。
+- final worker12800/守护12801 wrapper12797/守护12798，实际ps活。
+- 原2026-10-11T08:30:37.963205+00:00截止不延期；第二最终验收，剩余不做第三审。
+- 修订要求WETH一份真实资产账/native frame types/revert/txblock绑定/独立整数流量、完整CLI与2实际案例。
+- 新out独立不覆盖旧原件，旧请求至少64保守预算+新请求总≤3000/2GiB，orphan不清零。
+- node串行1/batch50/logs5000/trace1；唯一家庭RPC任务G-H，不碰节点管理/路由/资金。
+- ledger40原SHA与父反例证据gen/gh_rh_incumbent/parent-review1/evidence.json。
+- GA2原5408另用key2；未以本轮ps缺失外推交付；GE原观察继承；G024/G023保持STOP。
+- 2026-10-11T07:38:30Z；REPORT/状态已登记，notify后结束本轮。
