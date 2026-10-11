@@ -1,0 +1,34 @@
+{
+  "status": "BLOCKED_FIRST_ROOT_REVIEW",
+  "candidate": "ecc15b31",
+  "worktree_clean": true,
+  "counterexample": {
+    "two_disjoint_episodes_seconds": [
+      2100,
+      2100
+    ],
+    "gap_seconds": 7900,
+    "actual_candidate": true,
+    "actual_duration": 4200,
+    "expected_max_contiguous": 2100
+  },
+  "other_blockers": [
+    "receiptlogmembershipidentitymissing",
+    "arbitraryactorsnotnormalizingproof",
+    "noactualhistorypricepipeline",
+    "emptyfactorymayvacuouscomplete"
+  ],
+  "history_rpc": 0,
+  "repair_dispatch": {
+    "task": "LC-A-medium-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lc-a-1125",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-medium-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-medium-repair/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T11:28:29.046970+00:00",
+    "deadline_utc": "2026-10-11T12:03:23.903539+00:00",
+    "session_id": "01a12ab4-0e6d-79d2-8f60-b099894f8155",
+    "rationale": "rootdurationdisjointfalsecandidate and receipt/actorproof missing; originalone repair"
+  }
+}
