@@ -335,3 +335,5 @@
 | 2026-10-11T02:06:42Z | T141 | G024AT | RUNNING resumed luna medium | worker87244/guardian87245; deadline02:39:44Z; offline |
 
 | 2026-10-11T02:42:21Z | T142 | G024AT | SPEC_REV2 luna medium | prior rc124/no delivery/self-PID supervision; worker94610; 20min hard cap |
+
+| 2026-10-11T02:48:27Z | T143 | G024AT | REPAIR final luna high | CSV locator/actual marker/time semantics failed; worker96083; cap15min |
