@@ -9,3 +9,8 @@
   2. 时刻表源：Mac `onchain-research-data/gen/c108/predicted_times.jsonl` 尚不存在（C109 无预测，HF 1.06）；新机 → AMD 100.107.67.17 只读 SSH 认证失败（codex 未私加 key，正确）。需决定：给新机发一个 AMD 只读 key（限 rsync 该文件），或沿用 codex 的 Mac event bridge（Mac→新机推送）。
 - 已有替代证据：c2 C005 已用同一 make_timed_config + runner 跑出两次只读 PREFLIGHT_PASS（run-preflight-1/2），但那不是经 watcher 的端到端空跑。
 - 建议：一级决定 ①② 后，由 codex 用 2 行 `dryrun-` FAKE 时刻表跑 watcher 到预飞 PASS（不加 --live）再启动值守；c2 复验 PID / 锁 / 首个事件。
+
+## 补充（一级 20:3xZ 裁决后，c2 待命部署核查）
+- 一级裁决：PROBE_STOP 待用户本人确认，保持原样、watcher 不启动；时刻表源 = Mac 事件桥推送（不给新机发 AMD key）；镜像器与桥先部署待命。
+- 待命状态：镜像器 / 事件桥文件已在 Mac 工作树（py_compile PASS），**未启动**——两者 max_runtime 2700 s，源文件尚不存在，现在启动只会 45 min 后空退；按 RUNBOOK 模板在用户确认后与 watcher 一起启动。
+- **发现缺陷（启动前必修，交 codex）**：`mirror.example.json` / `bridge.example.json` 的 ssh 目标 `ubuntu@18.188.1.151` 未带 `-i ~/.ssh/aws-rh.pem`，Mac `~/.ssh/config` 也无该主机条目；实测 `ssh -o BatchMode=yes ubuntu@18.188.1.151` → `Permission denied (publickey)`。需在两个守护的 ssh 调用中加 `-i /Users/bendu/.ssh/aws-rh.pem`（或配置项 ssh_args），并补一条测试；c2 不改用户 ssh 配置。
