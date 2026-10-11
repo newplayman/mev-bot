@@ -1,0 +1,6 @@
+Sun 22:00Z: n=40 hit=42.5% meanG=12.7bps weekends=10 posW=5 net20_posW=4
+Sun 23:50Z: n=50 hit=42.0% meanG=2.7bps weekends=11 posW=6 net20_posW=6
+Mon 00:00Z: n=46 hit=39.1% meanG=-24.4bps weekends=10 posW=5 net20_posW=3
+Mon 01:00Z: n=53 hit=47.2% meanG=-2.6bps weekends=11 posW=7 net20_posW=6
+Mon 02:00Z: n=41 hit=53.7% meanG=34.5bps weekends=11 posW=4 net20_posW=4
+control perp-only 1h reversal @01:00Z: n=62 hit=62.9% meanG=43.0bps
