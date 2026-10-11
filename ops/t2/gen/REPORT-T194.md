@@ -1,0 +1,16 @@
+[BLOCKED] T194 G-HN首验拒绝；原截止luna high最终取证已派
+- sourcefcbe1d1c，子worktree整洁；medium63925于10:07:55Z rc0退出。
+- pytest2 passed；父3case原引用9处/unique7bodySHA/响应ID核过，旧整数资产流复算诊断可核。
+- 新任务同块池价/币种/factory/受益归属未尝试；新RPC0，关键字段硬UNKNOWN，未实现新目标。
+- 本任务不是再复制旧GH诊断；不能把没尝试取证写成已证明历史来源不可用。
+- 首交不导入，旧原raw/rebuilt/stdout全部保留，父evidence在gen/ghn_sample_net/parent-review1。
+- 08:15Zmedium实现失败→finalhigh67584/守护67585，wrapper67581/守护67582实际ps活。
+- 原截止2026-10-11T11:05:35.875658+00:00不延；唯一genhome任务，串行/全体≤16/trace1block/batch100/logs10000。
+- 新≤300RPC/≤5traceblocks，共享3000requests2GiB不加；锁预扣/实际bytes结算/孤立reserve全计。
+- 要求实际gate及两块pool/token/decimals查询，最多3定价池候选；阻塞必须原调用证据，不猜币种/peg。
+- 严格现金/库存MTM/未知第三方受益分账；没有现金结算完整费账继续netUSDUNKNOWN，不假0。
+- final新sibling原raw重建audit，真篡改反例；第二最终有证部分接受无第三审。
+- G-A4 Base63547/G-AS容量63741实际ps仍活，按各自原截止/共享限速继续；不重复派。
+- 用户10:10Z已取消luna≤2，上述3路独立合法；家庭节点本线只HN1任务，GA两个走各链key2。
+- GE脚本继承；G024/G023 STOP；不模型持续监督。
+- 2026-10-11T10:10:53Z；报告状态notify后结束本轮。
