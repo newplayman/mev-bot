@@ -59,12 +59,10 @@
     "unique_tx_count_across_groups": 4193
   },
   "counterexamples": {
+    "source": "git show d964eb25 (immutable original, active repair tree already changed)",
     "valid_dynamic_indexed_case": [
-      [
-        "0x1111111111111111111111111111111111111111",
-        "abc"
-      ],
-      null
+      null,
+      "DYNAMIC_OFFSET_BOUNDS"
     ],
     "production_decode_count_is_literal_zero": true
   },
