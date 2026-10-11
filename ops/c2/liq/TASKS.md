@@ -24,6 +24,6 @@
 | 19:36Z | C007 k=0 机制复核（H1 同 tx/H2 同实体/H3 连发/H4 CEX；feed 录制离线，seq=块号已证） | agy flash-high / 终判依赖 | wt-c2liq-k0 / PID46765 guard46770 / 22:30Z | 进行中 | specs/C007-K0-MECHANISM.md |
 | 19:40Z | C006 验收（codex t2-liq 实现，用户 19:37Z 亲自下达） | c2 验收 | 已交付 f8e7f943/d83e0301 | 部分接受：23 passed+被动部署；PROBE_STOP(10-05)+时刻表源阻断真实空跑→ESCALATE | specs/C006-TIMED-AUTOFIRE.md |
 | 20:55Z | C008 slack 终判新判据（逐块回溯、单调性核、可达 $ 与过线） | agy flash-high / 终判关键 | wt-c2liq-k0 / 见 dispatch / 23:30Z | 进行中 | specs/C008-SLACK.md |
-| 21:58Z | C009 覆盖率审计（slack'≥2 $ 落在 engine watchlist / 池类型；Algebra 单列） | agy flash-medium | wt-c2liq-coverage / PID2695 guard2700 / 00:30Z | 进行中 | specs/C009-COVERAGE.md |
+| 21:58Z | C009 覆盖率审计（slack'≥2 $ 落在 engine watchlist / 池类型；Algebra 单列） | agy flash-medium | wt-c2liq-coverage / PID2695 guard2700 / 00:30Z | 接受（V4 口径二级重算）：FULL 5–25% | specs/C009-COVERAGE.md |
 | 21:58Z | C010 R-044G Algebra 修复实施（globalState，cargo 离线测试，不部署） | agy flash-high | wt-c2liq-algebra / PID2715 guard2720 / 01:00Z | 进行中 | specs/C010-ALGEBRA-FIX.md |
 | 21:58Z | C011 feed 闸门 mock 沙盒（断线/101 重置/429/403/挑战页/kill switch；Rust 握手补 UA） | agy flash-high | wt-c2liq-fgmock / PID2737 guard2742 / 01:00Z | 进行中 | specs/C011-FEEDGUARD-MOCK.md |
