@@ -1,0 +1,13 @@
+[DONE] T217 GA4剩余数据部署验收通过；采集仍运行
+- source180e8768，medium67964/wrapper67961于13:45:37Z rc0退出，工作树git status空。
+- 仅GA4_REMAINING_CN.md+父部署附注合入，无科学完成声明/辅助代码泛化。
+- 父SSH kill-0核新U26D collector3467268/wrapper3467211均活，status RUNNING。
+- Mac guardian72178/supervisor72179在模型退出后父kill-0均活，独立session。
+- 实际guardian13:46:05Z POLL/SSH失败0，collector身份匹配，等待本轮exit+自动离线audit+回存。
+- 父远端snapshot checkpoint73864467bytes，SHA d60cc19bbecee004a5591e052e71fefd5c80de6d8e4d9f19d77ca7b3ad32fa08匹配T216。
+- 原checkpoint/ledger/journal/cache等快照与父T216 frozen保留，旧collector已退出，无同题重复启动。
+- 固定既有719缺口；新上限18625RPC/489246CU、共享800000CU/GA4累计25000RPC650000CU不清零。
+- 原采集新截止14:09:36.738Z，nice10/3GiB/线程1/5rps/429停；续扫进展与最终语义待collector退出。
+- guardian SSH连续3败/截止+120s无exit notify，不硬杀，监督交脚本，模型已结束。
+- 父证据gen/ga4_remaining/parent-t217/evidence.json；remaining-out目录含guard与supervisor脚本/状态。
+- 2026-10-11T13:48:20.430574+00:00；TASKS/状态/notify，本轮结束不模型轮询。
