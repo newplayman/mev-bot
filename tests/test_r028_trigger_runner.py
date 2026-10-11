@@ -28,7 +28,19 @@ def test_default_entry_is_explicitly_offline_and_performs_no_io(monkeypatch, cap
     monkeypatch.setattr(socket, "socket", denied)
     monkeypatch.setattr(builtins, "open", denied)
     assert runner.main([]) == 0
-    assert json.loads(capsys.readouterr().out)["mode"] == "offline_prototype"
+    output = json.loads(capsys.readouterr().out)
+    assert output["mode"] == "offline_prototype" and output["sender_state"] == "UNARMED"
+
+
+def test_reviewed_r046_sample_config_checks_offline_without_key_or_transport(monkeypatch, capsys):
+    def denied(*args, **kwargs):
+        raise AssertionError("offline sample check attempted key or network access")
+    monkeypatch.setattr(socket, "socket", denied)
+    monkeypatch.setattr(runner, "R011CProductionAdapter", denied)
+    sample = Path(__file__).parents[1] / "scripts" / "liq_wsnet" / "r046_probe_sample.json"
+    assert runner.main(["--offline-sample-config", str(sample)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["sender_state"] == "UNARMED" and result["sample_check"]["status"] == "PASS"
 
 
 def test_normalized_trigger_requires_target_and_verified_evidence():

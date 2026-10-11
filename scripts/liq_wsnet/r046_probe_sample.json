@@ -1,0 +1,38 @@
+{
+  "schema": "r046-scheduled-probe-sample-v1",
+  "sender_state": "UNARMED",
+  "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "key_file": "/home/ubuntu/rh/secrets/probe_key",
+  "routes": {
+    "rh_official": {"endpoint": "https://rpc.mainnet.chain.robinhood.com"},
+    "blockrazor_us": {"endpoint": "https://robinhood.blockrazor.io"}
+  },
+  "runner_sha256_required": "dd9c61f384ffc7ed578990bb2d5b147249219cca533a7b36c6e6916cb0824ca3",
+  "sender_state": "UNARMED",
+  "recording_gate_seconds": 3600,
+  "expected_probe_count": 50,
+  "allocation": {
+    "rh_official": "https://rpc.mainnet.chain.robinhood.com",
+    "blockrazor_us": "https://robinhood.blockrazor.io",
+    "rh_official_count": 25,
+    "blockrazor_us_count": 25,
+    "seed": null,
+    "selection": "seeded_random_permutation",
+    "schedule_minimum_interval_seconds": 5,
+    "nonce_minimum_interval_seconds": 30,
+    "one_route_per_nonce": true
+  },
+  "trigger_selector_registry_path": "REPLACE_WITH_REVIEWED_SELECTOR_REGISTRY",
+  "official_route_evidence": "ops/t2/liq/T001/R041-LIVE-EVIDENCE/r028-live-config.json",
+  "sequencer_feed_documentation": "docs/onchain-research/20261009/T6_RH_NO_NODE_FEASIBILITY_CN.md",
+  "recording_source": "same_machine_metadata_recorder",
+  "delta_formula": "(t_echo_mono_ns - t_send_mono_ns) / 1000000 + 1.06",
+  "probe_key_path_reference": "/home/ubuntu/rh/secrets/probe_key",
+  "daily_gas_cap_usd": 1,
+  "cumulative_gas_cap_usd": 3,
+  "preflight_required_each_run": true,
+  "canonical_budget_carryover_required": true,
+  "minimum_nonce_interval_seconds": 30,
+  "blockrazor_minimum_interval_seconds": 6,
+  "unknown_stops_without_retry": true
+}

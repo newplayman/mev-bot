@@ -1,0 +1,14 @@
+{
+  "task": "R046-probe-runpack-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-runpack-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-RUNPACK-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T09:16:24.944356+00:00",
+  "deadline_utc": "2026-10-11T09:46:24.944356+00:00",
+  "rationale": "new operational package after candidate636a74b1 local E2E acceptance",
+  "worker_pid": 46769,
+  "wrapper_pid": 46768,
+  "independent_guard_pid": 46770
+}

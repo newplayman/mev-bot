@@ -138,6 +138,58 @@ def cadence_remaining_seconds(last_send_start: float | None, now: float,
     return 0.0 if last_send_start is None else max(0.0, minimum_seconds - (now - last_send_start))
 
 
+def validate_r046_recording_manifest(manifest: dict, *, now_mono_ns: int, machine_id: str) -> dict:
+    if not isinstance(manifest, dict) or manifest.get("recording_active") is not True:
+        raise RunnerError("R046 recorder is not active")
+    if manifest.get("recording_health") != "HEALTHY":
+        raise RunnerError("R046 recorder health is not HEALTHY")
+    try:
+        elapsed = Decimal(str(manifest.get("elapsed_seconds")))
+    except (InvalidOperation, ValueError, TypeError):
+        raise RunnerError("R046 recording duration is invalid") from None
+    if not elapsed.is_finite() or elapsed < 3600:
+        raise RunnerError("R046 recording duration below 3600 seconds")
+    observed = manifest.get("health_observed_mono_ns")
+    if (type(observed) is not int or observed < 0 or now_mono_ns < observed
+            or now_mono_ns - observed > 5_000_000_000):
+        raise RunnerError("R046 recorder health observation is stale or invalid")
+    if (not isinstance(machine_id, str) or not machine_id.strip()
+            or not isinstance(manifest.get("machine_id"), str) or not manifest["machine_id"].strip()
+            or manifest.get("machine_id") != machine_id
+            or manifest.get("clock_source_id") != "CLOCK_MONOTONIC"):
+        raise RunnerError("R046 recorder machine/clock source differs from sender")
+    if any(not isinstance(manifest.get(field), str) or not manifest[field].strip()
+           for field in ("source_id", "clock_run_id")):
+        raise RunnerError("R046 recorder source/run identity missing")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", str(manifest.get("source_sha256", ""))):
+        raise RunnerError("R046 recorder source SHA missing or malformed")
+    return {"elapsed_seconds": str(elapsed), "health_observed_mono_ns": observed,
+            "machine_id": machine_id, "clock_source_id": "CLOCK_MONOTONIC",
+            "source_id": manifest["source_id"], "clock_run_id": manifest["clock_run_id"],
+            "source_sha256": manifest["source_sha256"].lower()}
+
+
+def validate_r046_offline_sample(doc: dict) -> dict:
+    routes = doc.get("routes") if isinstance(doc, dict) else None
+    official = routes.get("rh_official") if isinstance(routes, dict) else None
+    blockrazor = routes.get("blockrazor_us") if isinstance(routes, dict) else None
+    checks = {
+        "schema": isinstance(doc, dict) and doc.get("schema") == "r046-scheduled-probe-sample-v1",
+        "sender_unarmed": isinstance(doc, dict) and doc.get("sender_state") == "UNARMED",
+        "fixed_eoa": isinstance(doc, dict) and doc.get("eoa", "").lower() == R028_EOA.lower(),
+        "probe_key_path": isinstance(doc, dict) and doc.get("key_file") == R028_KEY_FILE,
+        "route_names": isinstance(routes, dict) and set(routes) == {"rh_official", "blockrazor_us"},
+        "official_url": isinstance(official, dict) and official.get("endpoint")
+        == "https://rpc.mainnet.chain.robinhood.com",
+        "blockrazor_url": isinstance(blockrazor, dict) and blockrazor.get("endpoint")
+        == "https://robinhood.blockrazor.io",
+        "no_embedded_credentials": isinstance(doc, dict) and not any(
+            token in json.dumps(doc).lower() for token in ("api_key", "bearer ", "private_key", "secret_value")),
+    }
+    return {"checks": checks, "status": "PASS" if all(checks.values()) else "BLOCKED",
+            "sender_state": "UNARMED"}
+
+
 class TriggerSource(Protocol):
     """next_event must block inside the process until data arrives or its deadline."""
     def next_event(self, deadline: float) -> dict | None: ...
@@ -294,16 +346,19 @@ class R028TriggerRunner:
                  trigger_source: TriggerSource, journal, *, clock=time.monotonic,
                  wall_clock=lambda: datetime.now(timezone.utc), sleep=time.sleep,
                  max_triggers: int = 20, observation_timeout_seconds: float = 30.0,
-                 results_path: Path | None = None):
+                 monotonic_ns=time.monotonic_ns,
+                 results_path: Path | None = None, scheduled_mode: bool = False):
         self.config = config
         self.target_pools = ({str(x).lower() for x in target_pool}
                              if isinstance(target_pool, (list, tuple, set)) else {target_pool.lower()})
         self.target_pool = next(iter(sorted(self.target_pools)))
         self.adapter, self.trigger_source, self.journal = adapter, trigger_source, journal
         self.clock, self.wall_clock, self.sleep = clock, wall_clock, sleep
+        self.monotonic_ns = monotonic_ns
         self.max_triggers = max_triggers
         self.observation_timeout_seconds = observation_timeout_seconds
         self.results_path = results_path
+        self.scheduled_mode = scheduled_mode
         self.last_br_send_mono = None
         self.last_send_start_mono = None
         self.results = []
@@ -312,7 +367,10 @@ class R028TriggerRunner:
         self._nonce_settled = False
         self._cache = None
         self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
-        if type(max_triggers) is not int or not 1 <= max_triggers <= 20:
+        max_allowed = 50 if scheduled_mode else 20
+        if type(max_triggers) is not int or not 1 <= max_triggers <= max_allowed:
+            if scheduled_mode:
+                raise RunnerError("scheduled campaign must be 1..50 items")
             raise RunnerError("initial campaign must be 1..20 triggers")
         if int(config.get("gas_limit", 0)) > int(config.get("gas_hard_limit", config.get("gas_limit", 0))):
             raise RunnerError("configured gas limit exceeds hard cap")
@@ -320,23 +378,68 @@ class R028TriggerRunner:
     def _reserve(self) -> Decimal:
         if self.wall_clock().date().isoformat() > "2026-10-16":
             raise RunnerError("R028 cumulative budget window ended at 2026-10-16 UTC")
-        upper = self.config["eth_usd_upper_bound"]
-        max_fee = self.config["max_fee_gwei"]
-        gas = int(self.config.get("gas_hard_limit", self.config["gas_limit"]))
-        reserve_factor = self.config["reserve_factor"]
+        try:
+            upper = Decimal(str(self.config["eth_usd_upper_bound"]))
+            max_fee = Decimal(str(self.config["max_fee_gwei"]))
+            reserve_factor = Decimal(str(self.config["reserve_factor"]))
+            prior_spent = Decimal(str(self.journal.prior_spent))
+            cumulative_spent = Decimal(str(getattr(self.journal, "cumulative_spent", self.journal.prior_spent)))
+        except (InvalidOperation, ValueError, TypeError, AttributeError):
+            raise RunnerError("budget inputs invalid; stop before signer load") from None
+        gas_value = self.config.get("gas_hard_limit", self.config.get("gas_limit"))
+        if type(gas_value) is not int:
+            raise RunnerError("gas cap must be a positive integer; stop before signer load")
+        gas = gas_value
+        if (not all(x.is_finite() for x in (upper, max_fee, reserve_factor, prior_spent, cumulative_spent))
+                or upper <= 0 or max_fee <= 0 or reserve_factor <= 0 or prior_spent < 0
+                or cumulative_spent < 0 or gas <= 0):
+            raise RunnerError("negative/nonfinite budget input or invalid gas cap; stop before signer load")
         reserve_each = Decimal(gas) * max_fee / Decimal(10**9) * upper * reserve_factor
         total = reserve_each * self.max_triggers
-        if total + self.journal.prior_spent > Decimal("1"):
+        if total + prior_spent > Decimal("1"):
             raise RunnerError("R028 daily budget plus worst-case reserve exceeds USD 1")
-        if total + self.journal.prior_spent > Decimal("3"):
+        if total + prior_spent > Decimal("3"):
             raise RunnerError("R028 cumulative budget through 2026-10-16 exceeds USD 3")
         if not getattr(self.journal, "ledger_ready", False):
             raise RunnerError("complete dated R028 budget ledger and carry-in evidence required before signer load")
-        if getattr(self.journal, "cumulative_spent", self.journal.prior_spent) + total > Decimal("3"):
+        if cumulative_spent + total > Decimal("3"):
             raise RunnerError("R028 cumulative budget through 2026-10-16 exceeds USD 3")
-        if getattr(self.journal, "today_trigger_count", 0) + self.max_triggers > 100:
+        today_count = getattr(self.journal, "today_trigger_count", 0)
+        if type(today_count) is not int or today_count < 0 or today_count + self.max_triggers > 100:
             raise RunnerError("R028 UTC-day trigger cap of 100 exceeded")
         return total
+
+    def _estimate_and_check_fees(self, deadline: float) -> int:
+        gas_estimate = self.adapter.estimate_gas(deadline)
+        margin = self.config.get("gas_margin", 0)
+        hard_cap = self.config.get("gas_hard_limit", 0)
+        if (type(gas_estimate) is not int or type(margin) is not int or type(hard_cap) is not int
+                or gas_estimate <= 0 or margin < 0 or hard_cap <= 0):
+            raise RunnerError("estimateGas plus margin exceeds configured hard cap")
+        gas_limit = gas_estimate + margin
+        if gas_limit > hard_cap:
+            raise RunnerError("estimateGas plus margin exceeds configured hard cap")
+        self.config["gas_limit"] = gas_limit
+        base_fee, tip = self.adapter.fee_status(deadline)
+        try:
+            max_fee = Decimal(str(self.config["max_fee_gwei"]))
+            refresh = Decimal(str(self.config.get("fee_refresh_threshold_gwei", "0.005")))
+        except (InvalidOperation, ValueError, TypeError):
+            raise RunnerError("fee cap/threshold invalid") from None
+        if (type(base_fee) is not int or type(tip) is not int or base_fee < 0 or tip < 0
+                or not max_fee.is_finite() or max_fee <= 0 or not refresh.is_finite() or refresh < 0):
+            raise RunnerError("fee inputs invalid or negative")
+        cap = int(max_fee * Decimal(10**9))
+        threshold = int(refresh * Decimal(10**9))
+        if base_fee > cap or tip > cap or base_fee + tip > cap or cap - base_fee - tip <= threshold:
+            raise RunnerError("baseFee/tip violates approved cap or refresh threshold")
+        return gas_limit
+
+    def _sign_candidate(self, signer, nonce: int) -> tuple[bytes, str]:
+        raw, tx_hash = self.adapter.sign(signer, nonce)
+        if not isinstance(raw, (bytes, bytearray)) or not raw or not HASH_RE.fullmatch(str(tx_hash)):
+            raise RunnerError("candidate signing schema invalid before broadcast; nonce discarded")
+        return bytes(raw), tx_hash.lower()
 
     def _choose_routes(self):
         for name in R028_ROUTES:
@@ -356,7 +459,7 @@ class R028TriggerRunner:
             raise RunnerError("global SEND_START cadence gate violated")
         prior = self.last_send_start_mono
         self.last_send_start_mono = cycle_started
-        cycle_started_ns = time.monotonic_ns()
+        cycle_started_ns = self.monotonic_ns()
         self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
                             intent_routes=",".join(routes), spend_usd="0")
         def send_one(name):
@@ -370,7 +473,8 @@ class R028TriggerRunner:
                 self._send_attempted = True
                 result = self.adapter.send(name, raw, tx_hash, nonce)
                 self.journal.append(nonce=nonce, route=name, status="ACK", result=tx_hash,
-                                    ack_class="ACK", send_end_mono_ns=result.get("send_end_ns"))
+                                    ack_class="ACK", send_end_mono_ns=result.get("send_end_ns"),
+                                    transport_send_start_mono_ns=result.get("send_start_ns"))
                 return result
             except Exception as exc:
                 self.journal.append(nonce=nonce, route=name, status="UNKNOWN", result=tx_hash,
@@ -435,6 +539,27 @@ class R028TriggerRunner:
                             errorclass="receipt_timeout", send_errors=len(errors))
         raise RunnerError("canonical outcome UNKNOWN; nonce remains reserved")
 
+    def _settle_receipt(self, nonce: int, tx_hash: str, receipt: dict) -> Decimal:
+        """Shared R028 canonical receipt, gas-cap, and durable settlement path."""
+        gas_used = r011._strict_hex_int(receipt["gasUsed"], "receipt gas used")
+        gas_l1 = r011._strict_hex_int(receipt.get("gasUsedForL1"), "receipt gasUsedForL1")
+        if gas_used - gas_l1 != 21000 or gas_used > int(self.config.get("gas_hard_limit", self.config["gas_limit"])):
+            self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
+                                errorclass="gas_accounting")
+            raise RunnerError("receipt gas does not match capped self-transfer; stop UNKNOWN")
+        effective = r011._strict_hex_int(receipt["effectiveGasPrice"], "effective gas price")
+        actual_spend = Decimal(gas_used * effective) / Decimal(10**18) * Decimal(str(self.config["eth_usd_upper_bound"]))
+        self.journal.append(nonce=nonce, route="*", status="CANONICAL_WINNER", result=tx_hash,
+                            block_number=r011._strict_hex_int(receipt["blockNumber"], "block number"),
+                            block_hash=receipt["blockHash"], transaction_index=r011._strict_hex_int(
+                                receipt["transactionIndex"], "transaction index"))
+        self.journal.append(nonce=nonce, route="*", status="RECEIPT", result=tx_hash,
+                            gas_used=gas_used, gas_used_for_l1=gas_l1, effective_gas_price=effective)
+        self.journal.append(nonce=nonce, route="*", status="SETTLED", result=tx_hash,
+                            spend_usd=actual_spend, outcome="CANONICAL")
+        self._nonce_settled = True
+        return actual_spend
+
     def _observe_after(self, trigger: PoolTrigger, own_hash: str, deadline: float):
         competitor = None
         while self.clock() < deadline and competitor is None:
@@ -498,6 +623,151 @@ class R028TriggerRunner:
         finally:
             self.executor.shutdown(wait=True)
 
+    def run_scheduled(self, seed: int, *, recording_manifest,
+                      schedule: list[dict] | None = None) -> list[dict]:
+        """Run seeded, non-trigger probes through the existing guarded R028 primitives."""
+        if not self.scheduled_mode or not 1 <= self.max_triggers <= 50:
+            raise RunnerError("scheduled mode requires the bounded campaign")
+        if type(seed) is not int or seed < 0:
+            raise RunnerError("random seed must be a nonnegative integer")
+        nonce0 = self.config.get("starting_nonce")
+        if type(nonce0) is not int or nonce0 < 0:
+            raise RunnerError("scheduled starting nonce must be a nonnegative integer")
+        if self.config.get("eoa", "").lower() != R028_EOA.lower():
+            raise RunnerError("scheduled EOA must be the fixed R028 probe EOA")
+        machine_id = getattr(self.journal, "machine_id", "")
+        manifest_identity = None
+        def checked_manifest():
+            current = recording_manifest() if callable(recording_manifest) else recording_manifest
+            normalized = validate_r046_recording_manifest(current, now_mono_ns=self.monotonic_ns(),
+                                                          machine_id=machine_id)
+            if manifest_identity is not None and any(
+                    normalized[field] != manifest_identity[field]
+                    for field in ("source_id", "machine_id", "clock_run_id", "source_sha256")):
+                raise RunnerError("R046 recording source/run identity changed during campaign")
+            return normalized
+        manifest = checked_manifest()
+        manifest_identity = manifest
+        ttl = self.config.get("presign_cache_seconds", 60)
+        try:
+            ttl = Decimal(str(ttl))
+        except (InvalidOperation, ValueError, TypeError):
+            raise RunnerError("presign TTL invalid") from None
+        if not ttl.is_finite() or not 0 < ttl <= 60:
+            raise RunnerError("presign TTL must be in (0, 60]")
+        from scripts.liq_wsnet.r046_scheduled_probe import build_schedule
+
+        reserve = self._reserve()
+        preflight = self.adapter.preflight()
+        if (preflight.get("status") != "READ_ONLY_PREFLIGHT" or preflight.get("chainId") != 4663
+                or preflight.get("key_opened") is not False):
+            raise RunnerError("R011C read-only preflight not PASS")
+        start_ns = self.monotonic_ns()
+        schedule = schedule if schedule is not None else build_schedule(seed, start_ns, nonce0, count=self.max_triggers)
+        if not isinstance(schedule, list) or len(schedule) != self.max_triggers or any(
+                not isinstance(row, dict) for row in schedule):
+            raise RunnerError("scheduled plan shape/count invalid")
+        if any(type(row.get("nonce")) is not int or row["nonce"] < 0
+               or type(row.get("index")) is not int
+               or row.get("route") not in {"rh_official", "blockrazor_us"}
+               or type(row.get("t_send_offset_ns")) is not int or row["t_send_offset_ns"] < 0
+               for row in schedule):
+            raise RunnerError("scheduled nonce, route, or monotonic time invalid")
+        if any(b["t_send_offset_ns"] - a["t_send_offset_ns"] < 5_000_000_000
+               for a, b in zip(schedule, schedule[1:])):
+            raise RunnerError("scheduled send interval below five seconds")
+        routes = {row["route"] for row in schedule}
+        route_counts = {route: sum(row.get("route") == route for row in schedule)
+                        for route in ("rh_official", "blockrazor_us")}
+        if (len(schedule) != self.max_triggers or (self.max_triggers == 50 and
+                (routes != {"rh_official", "blockrazor_us"}
+                 or route_counts != {"rh_official": 25, "blockrazor_us": 25}))
+                or [row.get("nonce") for row in schedule] != list(range(nonce0, nonce0 + self.max_triggers))):
+            raise RunnerError("seeded route/nonce allocation invalid")
+        if [row.get("index") for row in schedule] != list(range(self.max_triggers)):
+            raise RunnerError("scheduled indices invalid")
+        self.journal.append(nonce=nonce0, route="*", status="RUN_START", result="R046_scheduled_probe",
+                            spend_usd=reserve, max_triggers=self.max_triggers, seed=seed,
+                            route_counts=route_counts)
+        signer = None
+        last_t_send_ns = None
+        journal_run_id = getattr(self.journal, "run_id", "")
+        run_id, source_id = manifest["clock_run_id"], manifest["source_id"]
+        if not isinstance(journal_run_id, str) or not journal_run_id:
+            raise RunnerError("append-only journal run id missing")
+        try:
+            for row in schedule:
+                current_manifest = checked_manifest()
+                nonce, route = row["nonce"], row["route"]
+                self._current_nonce, self._send_attempted, self._nonce_settled = nonce, False, False
+                due_ns = max(start_ns + row["t_send_offset_ns"],
+                             last_t_send_ns + 30_000_000_000 if last_t_send_ns is not None else start_ns)
+                wait_ns = due_ns - self.monotonic_ns()
+                if wait_ns > 0:
+                    self.sleep(wait_ns / 1_000_000_000)
+                deadline = self.clock() + float(self.config["timeout_seconds"])
+                gas_limit = self._estimate_and_check_fees(deadline)
+                warm = self.adapter.warm_status(route)
+                if (not warm.get("socket_alive") or not warm.get("connection_reused")
+                        or warm.get("warm_seconds", 0) < 1.0 or warm.get("limiter_wait_seconds", 0) > 0.005):
+                    raise RunnerError(f"{route} persistent warm socket gate failed; no reconnect/retry")
+                checked_manifest()
+                signer = signer if signer is not None else self.adapter.load_signer()
+                raw, tx_hash = self._sign_candidate(signer, nonce)
+                self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash,
+                                    spend_usd="0", tx_to=R028_EOA, tx_value_wei=0,
+                                    calldata_bytes=0, cached=True, gas_limit=gas_limit)
+                armed_ns = self.monotonic_ns()
+                self.journal.append(nonce=nonce, route="*", status="ARMED", result=tx_hash,
+                                    raw_hash=hashlib.sha256(bytes(raw)).hexdigest(), gas_limit=gas_limit,
+                                    cache_prepared_mono_ns=armed_ns, arm_monotonic_ns=armed_ns,
+                                    worst_reserve_usd=str(reserve / Decimal(self.max_triggers)),
+                                    clock_source="CLOCK_MONOTONIC", seed=seed, route_selected=route,
+                                    source_id=source_id, machine_id=machine_id, clock_run_id=run_id,
+                                    source_sha256=manifest["source_sha256"])
+                if self.monotonic_ns() - armed_ns > int(ttl * Decimal(1_000_000_000)):
+                    raise RunnerError("presign TTL exceeded before scheduled send")
+                checked_manifest()
+                self.journal.append(nonce=nonce, route="*", status="INTENT", result=tx_hash,
+                                    spend_usd=reserve / Decimal(self.max_triggers), gas_limit=gas_limit,
+                                    tx_to=R028_EOA, route_selected=route, seed=seed)
+                outputs, errors = self._send_routes((route,), bytes(raw), tx_hash, nonce)
+                actual = outputs.get(route)
+                t_send_ns = actual.get("send_start_ns") if isinstance(actual, dict) else None
+                receipt = self._recover(nonce, tx_hash, None, errors,
+                                        self.clock() + float(self.config["timeout_seconds"]))
+                actual_spend = self._settle_receipt(nonce, tx_hash, receipt)
+                if type(t_send_ns) is not int or t_send_ns < armed_ns:
+                    self.journal.append(nonce=nonce, route="*", status="STOP", result=tx_hash,
+                                        errorclass="transport_send_clock_unknown", funds_status="SETTLED")
+                    raise RunnerError("first transport call CLOCK_MONOTONIC timestamp UNKNOWN")
+                if last_t_send_ns is not None and t_send_ns - last_t_send_ns < 30_000_000_000:
+                    self.journal.append(nonce=nonce, route="*", status="STOP", result=tx_hash,
+                                        errorclass="send_spacing_violation", funds_status="SETTLED")
+                    raise RunnerError("actual send spacing below 30 seconds; stop UNKNOWN")
+                self.journal.append(nonce=nonce, route="*", status="ROUTE_RESULT", result=tx_hash,
+                                    route_selected=route, t_send_mono_ns=t_send_ns, seed=seed,
+                                    source_id=source_id, machine_id=machine_id, clock_run_id=run_id,
+                                    source_sha256=manifest["source_sha256"])
+                self.journal.prior_spent = Decimal(str(self.journal.prior_spent)) + actual_spend
+                self.journal.cumulative_spent = Decimal(str(self.journal.cumulative_spent)) + actual_spend
+                last_t_send_ns = t_send_ns
+                self._current_nonce = None
+                self.results.append({"nonce": nonce, "tx_hash": tx_hash, "route": route,
+                                     "t_send_mono_ns": t_send_ns, "spend_usd": str(actual_spend),
+                                     "source_id": source_id, "machine_id": machine_id,
+                                     "clock_run_id": run_id, "source_sha256": manifest["source_sha256"]})
+                if errors:
+                    raise RunnerError("route outcome UNKNOWN after canonical settlement; stop before next nonce")
+            return self.results
+        except Exception:
+            if self._current_nonce is not None and not self._send_attempted and not self._nonce_settled:
+                self.journal.append(nonce=self._current_nonce, route="*", status="NOT_SENT_DISCARDED",
+                                    result="scheduled pre-broadcast stop", errorclass="pre_broadcast_stop")
+            raise
+        finally:
+            self.executor.shutdown(wait=True)
+
     def _run(self) -> list[dict]:
         if type(self.config.get("starting_nonce")) is int:
             self._current_nonce = self.config["starting_nonce"]
@@ -546,25 +816,11 @@ class R028TriggerRunner:
                 break
             if self._cache is None:
                 prep_start = self.clock()
-                gas_estimate = self.adapter.estimate_gas(self.clock() + float(self.config["timeout_seconds"]))
-                margin = int(self.config.get("gas_margin", 0))
-                gas_limit = gas_estimate + margin
-                hard_cap = int(self.config.get("gas_hard_limit", 0))
-                if gas_estimate <= 0 or margin < 0 or hard_cap <= 0 or gas_limit > hard_cap:
-                    raise RunnerError("estimateGas plus margin exceeds configured hard cap")
-                self.config["gas_limit"] = gas_limit
-                base_fee, tip = self.adapter.fee_status(self.clock() + float(self.config["timeout_seconds"]))
-                cap = int(Decimal(self.config["max_fee_gwei"]) * Decimal(10**9))
-                threshold = int(Decimal(str(self.config.get("fee_refresh_threshold_gwei", "0.005"))) * Decimal(10**9))
-                if base_fee + tip > cap:
-                    raise RunnerError("baseFee plus tip exceeds approved maxFee cap")
-                if cap - base_fee - tip <= threshold:
-                    raise RunnerError("baseFee plus tip is within configured refresh threshold; fail closed")
+                gas_limit = self._estimate_and_check_fees(
+                    self.clock() + float(self.config["timeout_seconds"]))
                 routes = self._choose_routes()
                 signer = signer or self.adapter.load_signer()
-                raw, tx_hash = self.adapter.sign(signer, nonce)
-                if not isinstance(raw, (bytes, bytearray)) or not raw or not HASH_RE.fullmatch(tx_hash):
-                    raise RunnerError("candidate signing schema invalid before broadcast; nonce discarded")
+                raw, tx_hash = self._sign_candidate(signer, nonce)
                 self._cache = {"raw": bytes(raw), "hash": tx_hash.lower(), "nonce": nonce,
                                "gas": gas_limit, "prepared": self.clock(),
                                "warm_ns": int((self.clock() - prep_start) * 1e9), "routes": routes}
@@ -648,24 +904,7 @@ class R028TriggerRunner:
                       "recv_to_send_ns": send_start_ns-trigger.recv_monotonic_ns}
             receipt = self._recover(nonce, tx_hash, trigger, errors,
                                     self.clock() + float(self.config["timeout_seconds"]))
-            gas_used = r011._strict_hex_int(receipt["gasUsed"], "receipt gas used")
-            gas_l1 = r011._strict_hex_int(receipt.get("gasUsedForL1"), "receipt gasUsedForL1")
-            if gas_used - gas_l1 != 21000 or gas_used > int(self.config.get("gas_hard_limit", self.config["gas_limit"])):
-                self.journal.append(nonce=nonce, route="*", status="UNKNOWN", result=tx_hash,
-                                    errorclass="gas_accounting")
-                raise RunnerError("receipt gas does not match capped self-transfer; stop UNKNOWN")
-            effective = r011._strict_hex_int(receipt["effectiveGasPrice"], "effective gas price")
-            actual_spend = Decimal(gas_used * effective) / Decimal(10**18) * self.config["eth_usd_upper_bound"]
-            self.journal.append(nonce=nonce, route="*", status="CANONICAL_WINNER", result=tx_hash,
-                                block_number=r011._strict_hex_int(receipt["blockNumber"], "block number"),
-                                block_hash=receipt["blockHash"], transaction_index=r011._strict_hex_int(
-                                    receipt["transactionIndex"], "transaction index"))
-            self.journal.append(nonce=nonce, route="*", status="RECEIPT", result=tx_hash,
-                                gas_used=gas_used, gas_used_for_l1=gas_l1,
-                                effective_gas_price=effective)
-            self.journal.append(nonce=nonce, route="*", status="SETTLED", result=tx_hash,
-                                spend_usd=actual_spend, outcome="CANONICAL")
-            self._nonce_settled = True
+            actual_spend = self._settle_receipt(nonce, tx_hash, receipt)
             seq_deadline = self.clock() + self.observation_timeout_seconds
             competitor = self._observe_after(trigger, tx_hash, seq_deadline)
             block_number = r011._strict_hex_int(receipt["blockNumber"], "block number")
@@ -960,11 +1199,20 @@ def main(argv=None, *, _fake_deps=None) -> int:
     parser.add_argument("--trigger-stream", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--budget-ledger", type=Path)
     parser.add_argument("--max-triggers", type=int, default=5)
+    parser.add_argument("--scheduled-probe", action="store_true",
+                        help="run the explicitly reviewed seeded non-trigger single-route campaign")
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--recording-manifest", type=Path)
+    parser.add_argument("--offline-sample-config", type=Path)
     args = parser.parse_args(argv)
     if not args.live:
-        print(json.dumps({"mode": "offline_prototype", "network": False, "key_read": False,
-                          "signing": False, "broadcast": False}))
-        return 0
+        sample_result = None
+        if args.offline_sample_config:
+            sample_result = validate_r046_offline_sample(_load_json(args.offline_sample_config))
+        print(json.dumps({"mode": "offline_prototype", "sender_state": "UNARMED", "network": False, "key_read": False,
+                          "signing": False, "broadcast": False, "sample_check": sample_result},
+                         sort_keys=True, separators=(",", ":")))
+        return 0 if sample_result is None or sample_result["status"] == "PASS" else 2
     if not args.ack_live_risk or not args.config:
         raise RunnerError("live mode requires --ack-live-risk and config")
     runner_sha = _config_sha(Path(__file__))
@@ -975,11 +1223,15 @@ def main(argv=None, *, _fake_deps=None) -> int:
         if not args.preflight_output:
             raise RunnerError("--preflight-output is required")
         return preflight_cli(args.config, args.preflight_output)
+    if args.scheduled_probe and (type(args.seed) is not int or args.seed < 0):
+        raise RunnerError("scheduled probe requires a nonnegative --seed")
     if args.trigger_stream is not None:
         raise RunnerError("file tail trigger source prohibited; feed reader must run in process with trigger recognition")
-    if not all((args.preflight_proof, args.journal, args.task_run_id,
-                args.target_pool_evidence, args.budget_ledger)):
-        raise RunnerError("live run requires proof, independent journal, pool evidence, and complete dated budget ledger")
+    required_paths = (args.preflight_proof, args.journal, args.task_run_id, args.budget_ledger)
+    if args.scheduled_probe:
+        required_paths += (args.recording_manifest,)
+    if not all(required_paths) or (not args.scheduled_probe and not args.target_pool_evidence):
+        raise RunnerError("live run requires proof, independent journal, and complete dated budget ledger")
     proof = _load_json(args.preflight_proof)
     if (proof.get("status") != "PREFLIGHT_PASS" or proof.get("key_opened") is not False
             or proof.get("runner_sha256") != runner_sha
@@ -988,11 +1240,13 @@ def main(argv=None, *, _fake_deps=None) -> int:
     if type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
         raise RunnerError("initial campaign must be 1..20 triggers")
     from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal, choose_target_pool
-    pool_doc = _load_json(args.target_pool_evidence)
-    if (Path(str(config.get("target_pool_evidence_path", ""))).resolve() != args.target_pool_evidence.resolve()
+    pool_doc = _load_json(args.target_pool_evidence) if args.target_pool_evidence else None
+    if not args.scheduled_probe and (Path(str(config.get("target_pool_evidence_path", ""))).resolve() != args.target_pool_evidence.resolve()
             or config.get("target_pool_evidence_sha256") != _config_sha(args.target_pool_evidence)):
         raise RunnerError("stage2 target-pool evidence is UNKNOWN or not config-SHA bound")
-    if pool_doc.get("schema") == "r037-g018-router-selector-evidence-v1":
+    if args.scheduled_probe:
+        target = {"pool_address": ""}
+    elif pool_doc.get("schema") == "r037-g018-router-selector-evidence-v1":
         g018_pools, g018_trusted = _validate_r037_router_evidence(pool_doc)
         if [str(x).lower() for x in config.get("candidate_pools", [])] != g018_pools:
             raise RunnerError("config candidate pool set differs from verified R037 evidence")
@@ -1035,10 +1289,27 @@ def main(argv=None, *, _fake_deps=None) -> int:
     journal.cumulative_spent = ledger["cumulative_spent"] + own_ledger["cumulative_spent"]
     journal.today_trigger_count = own_ledger["today_trigger_count"]
     journal.prior_spent = ledger["today_spent"] + own_ledger["today_spent"]
+    journal.clock_source_id = "CLOCK_MONOTONIC"
+    journal.machine_id = os.uname().nodename
     journal = AsyncAppendOnlyJournal(journal)
     adapter = (_fake_deps or {}).get("adapter") if _fake_deps else None
     if adapter is None:
         adapter = R011CProductionAdapter(config)
+    if args.scheduled_probe:
+        scheduled = R028TriggerRunner(config, target["pool_address"], adapter, None, journal,
+                                      max_triggers=50, scheduled_mode=True,
+                                      results_path=args.results_output or Path(str(args.journal) + ".results.json"))
+        try:
+            results = scheduled.run_scheduled(args.seed,
+                                              recording_manifest=lambda: _load_json(args.recording_manifest))
+            _persist_results(args.results_output or Path(str(args.journal) + ".results.json"), results)
+            print(json.dumps({"status": "COMPLETED", "sender_state": "ARMED_THEN_STOPPED",
+                              "probe_count": len(results), "journal": str(args.journal)}, separators=(",", ":")))
+            return 0
+        finally:
+            if hasattr(adapter, "close"):
+                adapter.close()
+            journal.close()
     client = (_fake_deps or {}).get("client") if _fake_deps else None
     lock_path = (_fake_deps or {}).get("lock_path") if _fake_deps else None
     provider = None
