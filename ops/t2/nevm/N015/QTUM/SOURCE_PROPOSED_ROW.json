@@ -1,0 +1,15 @@
+{
+  "repo_path": "docs/onchain-research/nevm/N015_QTUM_CN.md",
+  "chain": "Qtum",
+  "networks": [
+    "mainnet",
+    "testnet"
+  ],
+  "candidate_status": "UNKNOWN",
+  "verified_dex_roundtrips": 0,
+  "verified_onchain_transactions": 0,
+  "reason": "No live transaction API responses with HTTP status or bodies; docs evidence alone is not chain evidence.",
+  "coverage": "UNKNOWN",
+  "economics": "UNKNOWN",
+  "evidence_manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/QTUM/20261011T022157Z/probe-manifest.json"
+}

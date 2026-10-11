@@ -1,0 +1,66 @@
+{
+  "utc": "2026-10-11T02:25:46.246106+00:00",
+  "source_sha": "81dfd36cbc9621018a0374b9791a97573333c064",
+  "git_status": "",
+  "ended": {
+    "utc": "2026-10-11T02:24:26.322306+00:00",
+    "rc": 0,
+    "result_present": true,
+    "delivery_present": true
+  },
+  "checks": [
+    {
+      "file": "00-block.md.raw",
+      "bytes": 6018,
+      "sha": "459de3724f5d77982bb62374c1256c8d9bc1d7b5d99478eb108d933b1d259927"
+    },
+    {
+      "file": "01-transaction.md.raw",
+      "bytes": 13768,
+      "sha": "6b656a6ca8615e279815143cddcb4cf8e84ca0daa4ffd9da4b7102cfa11d05e7"
+    },
+    {
+      "file": "02-contract.md.raw",
+      "bytes": 17263,
+      "sha": "58d1b499cf6a9d03882821e0aa3169894af55f47492e2e0db8d4a72b105b7c5d"
+    },
+    {
+      "file": "03-blockchain.md.raw",
+      "bytes": 686,
+      "sha": "a7d11d17b66820819d90c5a7cc418bf20102f2a7801bc30ce70048f7092a6073"
+    },
+    {
+      "file": "04-latest.raw",
+      "bytes": 103,
+      "sha": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "file": "05-latest.raw",
+      "bytes": 103,
+      "sha": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "file": "06-info.raw",
+      "bytes": 103,
+      "sha": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "file": "07-info.raw",
+      "bytes": 103,
+      "sha": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "file": "qtuminfo-api-README.raw",
+      "bytes": 4989,
+      "sha": "9b0390a92e1d4ff8511e3a0f32024c9a856f42b3758dc5377e1dd7641eba5cd3"
+    }
+  ],
+  "manifest_sha": "f0af297542a7bc47a824cf13453aa7b6ecf75349fc9fd48fbd4a647cca33cc91",
+  "verified_chain_samples": 0,
+  "spec_ambiguity": "01:45Z authorization notification misread as deadline; real original deadline 03:06:58.363151Z",
+  "same_tier_reissue_once": "gpt-6-luna medium within remaining original wall budget; no upgrade/no extra 45min",
+  "manifest_entry_count": 8,
+  "docs_http200": 4,
+  "local_api_errors": 4,
+  "note": "8 manifest requests; README additional cached file outside manifest; local exception strings are not remote HTTP bodies"
+}

@@ -1,0 +1,73 @@
+{
+  "task": "N015-QTUM",
+  "scope": {
+    "network": "mainnet and testnet kept separate",
+    "requested_window": "approximately one hour; not completed",
+    "observed_utc_start": "2026-10-11T02:22:06Z",
+    "observed_utc_end": "2026-10-11T02:23:25Z",
+    "sample_method": "public HTTPS GET; docs schema reconnaissance plus API availability probe",
+    "sampling_denominator": null,
+    "sampling_rate": null
+  },
+  "counts": {
+    "official_api_schema_documents_http_200": 4,
+    "mainnet_api_responses_with_http_status": 0,
+    "testnet_api_responses_with_http_status": 0,
+    "verified_onchain_transactions": 0,
+    "verified_dex_swaps": 0
+  },
+  "unknowns": [
+    "chain head/time and ~1h block scope",
+    "sample denominator and sampling probability",
+    "prevout-complete native fees",
+    "contract payer/gas/refund and actual control script",
+    "OP_SENDER vs UTXO sender vs token owner",
+    "token contract and decimals from live raw evidence",
+    "DEX pool attribution and same-owner gross A out-and-back",
+    "coinbase/coinstake/reward/赎回/gas返还 separation",
+    "fee/tip valuation source and UTC",
+    "failure fees by same actor",
+    "coverage ratio and dailyized economics"
+  ],
+  "judgment": {
+    "basis": "live API probe returned no HTTP status; no transactions fetched or reconciled",
+    "classification": "raw-only availability evidence; unknown is not zero",
+    "negative_result_acceptable": true,
+    "candidate": null
+  },
+  "sourceURLs": [
+    "https://docs.qtum.site/",
+    "https://github.com/qtumproject/qtum/",
+    "https://qtum.info/",
+    "https://github.com/qtumproject/qtuminfo-api",
+    "https://raw.githubusercontent.com/qtumproject/qtuminfo-api/master/README.md"
+  ],
+  "raw_files_sha256": {
+    "00-block.md.raw": "459de3724f5d77982bb62374c1256c8d9bc1d7b5d99478eb108d933b1d259927",
+    "01-transaction.md.raw": "6b656a6ca8615e279815143cddcb4cf8e84ca0daa4ffd9da4b7102cfa11d05e7",
+    "02-contract.md.raw": "58d1b499cf6a9d03882821e0aa3169894af55f47492e2e0db8d4a72b105b7c5d",
+    "03-blockchain.md.raw": "a7d11d17b66820819d90c5a7cc418bf20102f2a7801bc30ce70048f7092a6073",
+    "04-latest.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "05-latest.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "06-info.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "07-info.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "qtuminfo-api-README.raw": "9b0390a92e1d4ff8511e3a0f32024c9a856f42b3758dc5377e1dd7641eba5cd3"
+  },
+  "probe_manifest_sha256": "f0af297542a7bc47a824cf13453aa7b6ecf75349fc9fd48fbd4a647cca33cc91",
+  "probe_logical_ceiling_bytes": 2147483648,
+  "probe_requests_rate": "one per 2.1 seconds (<=0.5 rps)",
+  "repo_paths": {
+    "script": "tools/onchain_research/n015_qtum_probe.py",
+    "report": "ops/t2/nevm/N015/QTUM/REPORT-T071.md",
+    "result": "ops/t2/nevm/N015/QTUM/RESULT.json",
+    "proposed_row": "ops/t2/nevm/N015/QTUM/PROPOSED_ROW.json",
+    "delivery": "ops/t2/nevm/N015/QTUM/DELIVERY_CN.md",
+    "research_note": "docs/onchain-research/nevm/N015_QTUM_CN.md"
+  },
+  "actual_commands": [
+    "python3 urllib probe: 6 GET requests; raw docs requests returned status 200 (4); 4 qtum.info API GET attempts returned no HTTP status after SSL EOF, 5.0s each",
+    "python3 -m py_compile tools/onchain_research/n015_qtum_probe.py"
+  ],
+  "commitSHA_at_artifact_snapshot": "4cd439c7016e842f1675a5e5f34e3aaf4abb172e",
+  "git_status_at_artifact_snapshot": "clean on nevm/n015-qtum (verified after commit 4cd439c7)"
+}

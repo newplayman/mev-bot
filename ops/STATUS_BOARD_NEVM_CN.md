@@ -105,3 +105,5 @@
 | 2026-10-11T02:15:00.864139+00:00 | NEVM T070 | [DONE] eCash7GET SHA/2 HTTP200+5路径404有限接受，0链样本/经济UNKNOWN；Secret luna medium接续，与CKB实际2并发 | REPORT-T070.md |
 
 | 2026-10-11T02:23:26.960071+00:00 | NEVM T071 | [DONE] Secret21SHA/3raw/39query公开账本有限接受，992303uscrt仅Auth声明，经济UNKNOWN；Qtum luna medium接续与CKB实际2并发 | REPORT-T071.md |
+
+| 2026-10-11T02:26:36.990778+00:00 | NEVM T072 | [DONE] Qtum9cache SHA/8GET部分证据核实，01:45授权误当deadline已澄清；原剩余预算同档medium唯一重派截止03:06:58Z，与CKB实际2并发 | REPORT-T072.md |

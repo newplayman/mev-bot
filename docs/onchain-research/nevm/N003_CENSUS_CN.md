@@ -211,3 +211,5 @@ N015 T069 THORChain：3raw/1101转账事件/10tests实核，旧coin_spent网络�
 N015 T070 eCash：7body/manifest SHA实核，2HTTP200（HTML+README）/5路径404 protobuf；实际0链上样本、未证主网/API schema/1h窗口。结构化成果原在外置缓存已归档，原repo RESULT缺失事实保留。只接受GET可得性证据，路径错误不推全局API不可用，所有经济/闭环UNKNOWN，低成本待命研究暂存。接Secret Network公开费用/加密执行证据边界luna medium45min，与CKB并发<=2，禁钱包/viewing key/permit/签名。
 
 N015 T071 Secret：21manifest bytes/SHA/3单笔raw/TX hash实核，secret-4约3621s锚点/39code0只属endpoint query。独立protobuf费用声明992303uscrt，payer/granter缺省不等于无代付/费用已归属；19ExecuteContract消息/9tx不证明DEX，gross/库存/owner/实付/全链经济UNKNOWN。官方端点文档缓存失败不采文档已证说法；原始公开账本有限接受，低成本待命研究暂存。接Qtum native UTXO+合约gas/refund/sender边界luna medium45min，与CKB并发<=2。
+
+N015 T072 Qtum：9缓存SHA/8manifest GET实核，4schema200+4本机API错误，0链上样本；README另存，旧6GET修正。原一级01:45Z授权误作deadline导致提前退出，按v2 spec歧义规则同档medium唯一重派，在原03:06:58Z硬截止剩余预算内，不升级/不加45min。文档字段不代表live raw，连接失败不推全链不可用；所有闭环经济UNKNOWN，低成本待命研究暂存，待续作验收。与CKB<=2并发。

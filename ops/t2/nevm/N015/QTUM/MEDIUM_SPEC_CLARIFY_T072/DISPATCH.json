@@ -1,0 +1,7 @@
+{
+  "utc": "2026-10-11T02:25:46.280940+00:00",
+  "runner_pid": 91430,
+  "watcher_pid": 91431,
+  "reason": "SPEC time ambiguity one same-tier reissue; within original hard deadline",
+  "hard_deadline_utc": "2026-10-11T03:06:58.363151+00:00"
+}
