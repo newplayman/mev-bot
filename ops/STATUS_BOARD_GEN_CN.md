@@ -351,3 +351,5 @@
 | 2026-10-11T03:13:33Z | T149 | G024AV | RUNNING luna medium | new fullblock→receipt corpus; worker1305; 1200raw/5samples/30min |
 
 | 2026-10-11T03:18:42Z | T150 | G024AV | REPAIR final luna high | wrong request hash MATCH; raw facts improperly excluded; worker2897; original deadline |
+
+| 2026-10-11T03:26:36Z | T151 | G024AV | DONE bounded real corpus | a7952c64; main11tests/556SHA/3failed+2singleSwap; intent/net/cycle UNKNOWN |

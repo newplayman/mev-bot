@@ -393,3 +393,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T03:13:33Z T149 自提AV新fullblock对象→receipt输入功能，理由补公共Mfailed/单Swap候选缺口，非旧AU/M第三审；pureoffline g024d/ab≤1200raw/5样本，不改M/AU。直接medium worker1305/guard1306 wrapper1302/guard1303，deadline2026-10-11T03:42:59.870829+00:00，actual1≤2。
 
 - 2026-10-11T03:18:42Z T150 AVa7f409bb首验拒绝：5tests，但wrongrequest receipt hash仍MATCH/缺intent把550raw全排除/无inputSHA；parent-review1反例。最终high worker2897/guard2898 wrapper2894/guard2895，原deadline2026-10-11T03:42:59.870829+00:00；actual1≤2，不改M/AU，限定输出节省GPT。
+
+- 2026-10-11T03:26:36Z T151 AVa7952c64第二最终有界接受：source9/main11tests/556inputSHA/5原pairs与M复跑；550raw/53pairs/3failed+2singleSwap；父排序+method/fullFlag冲突小修，两hashseed实际CLI一致。所有requestbindingUNKNOWN，真闭环/net/G015UNKNOWN，M/AU未改。
