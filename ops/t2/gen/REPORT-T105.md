@@ -7,3 +7,4 @@ pytest tests/test_gen_g024w_signatures.py：9 passed in 0.15s。
 mainnet充Fraxtal/池身份/数组签名错误已撤回；完整累计请求与速率预算UNKNOWN。
 legacy修订status计数字段未统计声明类，排除作协议部署统计，主matrix声明2。
 父证据gen/g024w/parent-review2/evidence.json；零新网络，不第三审。
+主线联合pytest W/Z/cycle_closure：21 passed in0.20s；合入20c5d69c。

@@ -9,3 +9,4 @@ EON TLS/timeouts仅所试端点有界，不冒全链结论。
 父小修GLOBAL_LAST作用域恢复+analyze不支持chain kwarg，恢复节流有回归。
 逐链实请求间隔>=1s；symbol/decimals仅reference，真实fee资产UNKNOWN。
 父证据gen/g024z/parent-review1/evidence.json；经济净利G015待齐，不补采。
+主线联合pytest W/Z/cycle_closure：21 passed in0.20s；合入20c5d69c。

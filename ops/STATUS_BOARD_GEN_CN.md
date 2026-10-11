@@ -247,3 +247,11 @@
 | 2026-10-11T00:35:42Z | G024W | 7a282f0b最终部分接受，9tests/290原日志/22rawSHA/238candidate shape，2声明不证部署、预算速率UNKNOWN无第三审 |
 
 | 2026-10-11T00:35:42Z | G024Z | 83932df2有界验收62PREPOST58SHA/4无body/WEMIX3600s6logs0cand，REI EON缺窗UNKNOWN，父小修恢复节流与公共调用 |
+
+| 2026-10-11T00:37:50Z | G024AB | 新三链，agy medium→quota实际失败按v2续档；wrapper56732/worker56953/worker守护56954+整体PTY44694；01:36–37Z截止，真实状态EXITED_PENDING_REVIEW；总体{'ac': 56895, 'ad': 57602, 'ae': 58015} |
+
+| 2026-10-11T00:37:50Z | G024AC | 新三链，agy medium→quota实际失败按v2续档；wrapper56731/worker56895/worker守护56896+整体PTY95251；01:36–37Z截止，真实状态RUNNING；总体{'ac': 56895, 'ad': 57602, 'ae': 58015} |
+
+| 2026-10-11T00:37:50Z | G024AD | 新三链，agy medium→quota实际失败按v2续档；wrapper57493/worker57602/worker守护57603+整体PTY10276；01:36–37Z截止，真实状态RUNNING；总体{'ac': 56895, 'ad': 57602, 'ae': 58015} |
+
+| 2026-10-11T00:37:50Z | G024AE | 新三链，agy medium→quota实际失败按v2续档；wrapper57924/worker58015/worker守护58017+整体PTY9061；01:36–37Z截止，真实状态RUNNING；总体{'ac': 56895, 'ad': 57602, 'ae': 58015} |
