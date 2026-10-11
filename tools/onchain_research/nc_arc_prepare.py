@@ -56,8 +56,15 @@ def main():
  try:
   chain,_=rpc('eth_chainId',[]);assert int(chain,16)==5042
   head_s,_=rpc('eth_blockNumber',[]);head=int(head_s,16)-30
-  rec,_=rpc('eth_getTransactionReceipt',[FACTORY_DEPLOY_TX]);assert rec and rec['status']=='0x1' and rec.get('contractAddress','').lower()==FACTORY
-  deploy=int(rec['blockNumber'],16)
+  rec,_=rpc('eth_getTransactionReceipt',[FACTORY_DEPLOY_TX])
+  if rec and rec.get('status')=='0x1' and rec.get('contractAddress','').lower()==FACTORY:deploy=int(rec['blockNumber'],16);state['deploy_block_source']='deploy_tx_receipt'
+  else:
+   lo,hi_=0,head
+   while lo<hi_:
+    mid=(lo+hi_)//2;c,_=rpc('eth_getCode',[FACTORY,hex(mid)])
+    if len(c)>2:hi_=mid
+    else:lo=mid+1
+   deploy=lo;state['deploy_block_source']='eth_getCode_bisect_receipt_missing'
   codes={}
   for label,addr in [('factory',FACTORY),('pool_manager',MANAGER)]:
    code,_=rpc('eth_getCode',[addr,hex(head)]);codes[label]=(len(code)-2)//2

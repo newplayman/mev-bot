@@ -8,3 +8,5 @@
 | 2026-10-11T15:11:39Z | ND/NE/Sui触发器/额度探测 | 既有有限脚本 | ND 10/18; NE 10/14; Sui 11/10 | RUNNING | HANDOFF_CODEX_TO_C2_CN.md |
 | 2026-10-11T15:27:42Z | NJ_JUSTLEND 验收 | 二级抽查:SHA 8/8 + 独立 TronGrid 白名单实查 | - | ACCEPTED NOT_CANDIDATE | REPORT-NJ_JUSTLEND.md |
 | 2026-10-11T15:27:42Z | NJ_TERM Term V2 探针 | agy flash-medium;替补 JustLend(白名单淘汰) | wt-c2nevm-nj-term / PID 27663 / 60min | RUNNING | NJ_TERM/SPEC.md |
+| 2026-10-11T15:37:58Z | NC T116 迁移 | 无执行器;二级验收 | U26D guard 3804591/collector 3804614, 截止 10/12 06:50Z | ACCEPTED_RUNNING(验收final_raw PASS) | REPORT-NC_MIGRATION.md |
+| 2026-10-11T15:37:58Z | NC-BA 并行作业(Base5+Arc) | 二级自启(nc_launch 同工具,独立ba_data) | U26D PID 3895998, 15h | RUNNING | REPORT-NC_MIGRATION.md |
