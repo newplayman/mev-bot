@@ -1,0 +1,19 @@
+[DONE] T183 G-H最终有界部分接受4f61c13f；范围普查G-HC已派
+- high12800于07:49:53Z rc0退出；source88aec1e3仅任务files+fixtures导入，子ops REPORT-T181排除。
+- pytest14 passed in0.02s；离线--replay实跑49原响应/7块/3候选重放一致，无新RPC。
+- 父49原bodySHA/ID核过，3真实case receipt/block/trace顺序、ERC20整数流/native/gas独立深核一致。
+- WETH deposit+mint10现+10；DELEGATECALL value5现native0；首验两反例修正已证。
+- 7样本块132交易/19topic类Swap/3候选（recent单块无候选），不能充六段/整周全量。
+- 保守账449/3000包含旧400预留，不是精确HTTP数：全任务已落盘pre426、另3手工烟测仅交付声明未证。
+- old失败/覆盖原件保留，最终repair-out8独立；约8.51MB含预留，非精确总bytes实账。
+- from/to角色流已证；真实受益归属/合并经济账、同块可信价格、协议factory/hooks与严格USD已实现净利UNKNOWN。
+- P3继承2450.61未重算全量；外部fleet/Bitquery定义、周量/capture分母/触发器/G015经济档均UNKNOWN。
+- collector跨新run全任务预算/通用恢复未认可；只已有raw有界接受，不第三会计返修审。
+- 父gen/gh_rh_incumbent/parent-review2/evidence.json；完整范围仍待数据，G-H未整体完成。
+- 新G-HC是范围事件普查功能：同六段+冻结近期7天去重union扫Swap，先每段一chunk，再余范围，checkpoint严格。
+- 原GH luna medium19626/守护19627 wrapper19623/守护19624，实际ps活。
+- 仍原2026-10-11T08:30:37.963205+00:00截止，不延期；唯一gen家庭RPC任务，串行1/batch50/logs5000，无trace本阶段。
+- 共享新硬账以449request/8509401bytes保守baseline计旧预算，总3000/2GiB，orphan预扣不重置/429持久停。
+- G-HC不改GH会计、不第三审，仍UNKNOWN周量/net；不足覆盖写PARTIAL不冒整周完成。
+- 外置spec/launch根gen/ghc_event_census/；GA3 medium16074另ETHkey2，luna2≤2；GE继承纯脚本。
+- 2026-10-11T07:55:18Z；REPORT/状态notify后结束本轮。

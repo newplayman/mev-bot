@@ -457,3 +457,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T07:38:30Z T181 GH8facef8c首验拒绝：12tests但WETH+10→0/DELEGATECALL虚native、40SHA1覆盖/41post10重复ID，collector缺guards/main仅smoke。v2升final luna high12800/守护12801 wrapper12797/12798原2026-10-11T08:30:37.963205+00:00截止，二审最终，node串行1/3000request含旧64保守预算，不覆盖原raw。
 
 - 2026-10-11T07:47:59Z T182 GA2cd709b36有界导入39b1fdd8：10tests/1140reservation原SHA/99整数深核45zero30healthy24unhealthy，96直接池零；共享74669CU余725331、netUNKNOWN。父小修delta缩进+Repay常量，旧raw/codeSHA分开。GA3第三ETH09/26波36events108delta原G-A luna medium16074/守护16075 wrapper16071/16072截止2026-10-11T08:47:32.482006+00:00，共用CU；GHhigh12800独占gen家庭RPC，2luna≤2。
+
+- 2026-10-11T07:55:18Z T183 GH88aec1e3第二最终有界导入4f61c13f：14tests/49rawSHA/replay/3父真实流费，wrap/native反例修正；7样本块非全窗，449为保守含reserve非exact，全周PNL/captureUNKNOWN，无第三会计审。新GHC范围事件普查原medium19626/守护19627 wrapper19623/19624仍原2026-10-11T08:30:37.963205+00:00截止，唯一genhomeRPC串行1，共享3000/2GiB含旧baseline，补六段+周union覆盖。GA3 16074另ETHkey2，两luna≤2。
