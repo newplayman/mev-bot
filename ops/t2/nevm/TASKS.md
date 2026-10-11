@@ -293,3 +293,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T02:15:00.864139+00:00 | N015-ECASH T070有限GET接受 | luna medium+二级7body SHA | source53171936 | LIMITED_PUBLIC_GET_PROBE_ACCEPTED_NO_CHAIN_DATA | 2 HTTP200/5路径404，0真实tx；结果原缓存已归档，API/schema/全链经济UNKNOWN，不判全局不可达 |
 
 | 2026-10-11T02:15:00.864139+00:00 | N015-SECRET未触达接续 | codex gpt-6-luna medium一次45min | nevm/n015-secret | RUNNING截止2026-10-11T02:59:17.941132+00:00 executor88555 | 一级额度期授权，公开fee/加密执行证据边界；禁止viewing key/permit/钱包，<=2并发 |
+
+| 2026-10-11T02:23:26.960071+00:00 | N015-SECRET T071有限接受 | luna medium+二级21SHA/3raw/protobuf | source6038a0ff | LIMITED_PUBLIC_TX_AUTH_FEE_LEDGER_ACCEPTED | 39code0/992303uscrt费用声明，19exec消息不当DEX，owner/实付/闭环经济UNKNOWN，官方endpoint身份未证 |
+
+| 2026-10-11T02:23:26.960071+00:00 | N015-QTUM未触达接续 | codex gpt-6-luna medium一次45min | nevm/n015-qtum | RUNNING截止2026-10-11T03:06:58.363151+00:00 executor90385 | 用户广覆盖+额度期直接授权，native UTXO/合约sender和gas退款边界，区别gen纯EVM，<=2并发 |

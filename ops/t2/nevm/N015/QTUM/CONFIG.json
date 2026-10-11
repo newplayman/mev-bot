@@ -1,0 +1,7 @@
+{
+  "chain": "QTUM",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-qtum",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/QTUM/20261011T022157Z",
+  "result_path": "ops/t2/nevm/N015/QTUM/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/QTUM/DELIVERY_CN.md"
+}

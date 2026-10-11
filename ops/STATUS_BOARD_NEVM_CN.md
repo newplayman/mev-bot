@@ -103,3 +103,5 @@
 | 2026-10-11T02:04:45.438506+00:00 | NEVM T069 | [DONE] THORChain1101raw事件/10tests及Polkadot3hex两轮有限接受；NULS6GET/0tx有限收尾，全链UNKNOWN；CKB/eCash luna2/2接续，02:00probe仍429 | REPORT-T069.md |
 
 | 2026-10-11T02:15:00.864139+00:00 | NEVM T070 | [DONE] eCash7GET SHA/2 HTTP200+5路径404有限接受，0链样本/经济UNKNOWN；Secret luna medium接续，与CKB实际2并发 | REPORT-T070.md |
+
+| 2026-10-11T02:23:26.960071+00:00 | NEVM T071 | [DONE] Secret21SHA/3raw/39query公开账本有限接受，992303uscrt仅Auth声明，经济UNKNOWN；Qtum luna medium接续与CKB实际2并发 | REPORT-T071.md |

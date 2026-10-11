@@ -1,0 +1,321 @@
+{
+  "utc": "2026-10-11T02:22:28.821373+00:00",
+  "source_sha": "6038a0ff57f2ad0cdf6974d7b010b0af589ebfe4",
+  "git_status": "",
+  "manifest_checks": [
+    {
+      "name": "source_docs_rpc_lcd",
+      "bytes": 0,
+      "status": 200,
+      "error": "TimeoutError: The read operation timed out",
+      "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "source_docs_mainnet_endpoints",
+      "bytes": 13050,
+      "status": 404,
+      "error": null,
+      "sha": "9baf0fc3088fa3a5866cfa3ce9bdcfd854c7697c5b5f3cf50a74808917152701"
+    },
+    {
+      "name": "source_github_secret_network",
+      "bytes": 431571,
+      "status": 200,
+      "error": null,
+      "sha": "07b1202d8e062a0ccee4c72102528c8a6feb112556c834a2d1559692f02091c1"
+    },
+    {
+      "name": "source_github_secretjs",
+      "bytes": 1328235,
+      "status": 200,
+      "error": null,
+      "sha": "dd599a2d72eb40ddda1fa3f6de098ddd84ce88099919b337fd3eb5a91a9537c7"
+    },
+    {
+      "name": "rpc_status",
+      "bytes": 1096,
+      "status": 200,
+      "error": null,
+      "sha": "e6b32e1dbf3861074ee735d01b93523dcae41fa1c996602aa0e1a538529eeebe"
+    },
+    {
+      "name": "rpc_block_latest",
+      "bytes": 7015,
+      "status": 200,
+      "error": null,
+      "sha": "e266a53879a421dc7c33ed40a6c692d55bc9a16a1c357832d2e7e42a9cc2967a"
+    },
+    {
+      "name": "rpc_tx_search_h27557375",
+      "bytes": 63,
+      "status": 200,
+      "error": null,
+      "sha": "5f736d1def4f64ef3572d5cc6643bd4f713b7844388f59c968bba240fab65e0d"
+    },
+    {
+      "name": "lcd_node_info",
+      "bytes": 22133,
+      "status": 200,
+      "error": null,
+      "sha": "280cb13fc947d4d62ff8e8cfeffc43cc11037c50f3b1fbf3b3fa71949b692055"
+    },
+    {
+      "name": "lcd_node_status",
+      "bytes": 216,
+      "status": 200,
+      "error": null,
+      "sha": "d97e7c5ff5606d8ff5026a3da7601ce1e18ac792fcd0e37ab4471c6aff4296f0"
+    },
+    {
+      "name": "rpc_tx_search_recent_gt27557000",
+      "bytes": 648577,
+      "status": 200,
+      "error": null,
+      "sha": "cec8645b478ddeb886aa5b70c7828fe944f4c42c9db081b7ea7be693f964f44b"
+    },
+    {
+      "name": "rpc_tx_search_hour_candidate_gt27556600",
+      "bytes": 822676,
+      "status": 200,
+      "error": null,
+      "sha": "545d03678088a6da4b3664d5b54fd304915e3afa6880f5bb327e505297b819a0"
+    },
+    {
+      "name": "rpc_block_hour_floor_27556600",
+      "bytes": 7017,
+      "status": 200,
+      "error": null,
+      "sha": "fea719822d9e0fdfc578623481e8b6fbb13ae1fe9bd62bc5e575e75434d6653a"
+    },
+    {
+      "name": "rpc_block_hour_ceiling_27557382",
+      "bytes": 9937,
+      "status": 200,
+      "error": null,
+      "sha": "ee49d54807d0223ae588ae63c4d8681dc520ff1a2e509bb29d2aac5645f23eac"
+    },
+    {
+      "name": "rpc_block_hour_start_candidate_27556662",
+      "bytes": 7015,
+      "status": 200,
+      "error": null,
+      "sha": "7ba9f9f7ddac81aa584d3e1b311739cb949f081b0cdc41d5930e0f16be838f5c"
+    },
+    {
+      "name": "rpc_tx_search_frozen_hour_h27556662_27557382",
+      "bytes": 749723,
+      "status": 200,
+      "error": null,
+      "sha": "78b736652b5a2d9b9dbf4145b7883e31fdf9d631b34e33e51c270ae7b197af1a"
+    },
+    {
+      "name": "rpc_block_frozen_start_27556730",
+      "bytes": 7015,
+      "status": 200,
+      "error": null,
+      "sha": "eb1c8526f2380865a062ba553419f7fd6add77afcf39a87303adf10ec70b3524"
+    },
+    {
+      "name": "rpc_block_frozen_end_27557382",
+      "bytes": 9937,
+      "status": 200,
+      "error": null,
+      "sha": "ee49d54807d0223ae588ae63c4d8681dc520ff1a2e509bb29d2aac5645f23eac"
+    },
+    {
+      "name": "rpc_tx_search_frozen_hour_h27556730_27557382",
+      "bytes": 703860,
+      "status": 200,
+      "error": null,
+      "sha": "e823f3c6a0cfed075b73c00960b6688d16205ce08e439f2e1603fa1bb7c03468"
+    },
+    {
+      "name": "rpc_tx_sample_1_5671C4CF",
+      "bytes": 7848,
+      "status": 200,
+      "error": null,
+      "sha": "429a987e703c3c719d878226527bbfef3ecb7d7e027ec6a0822da8279ee1cbaa"
+    },
+    {
+      "name": "rpc_tx_sample_2_119E5FC6",
+      "bytes": 3641,
+      "status": 200,
+      "error": null,
+      "sha": "2bdaf8c0a1f8a90ada938361901ff0a008b09756547a515a8050c7fd29b86930"
+    },
+    {
+      "name": "rpc_tx_sample_3_90BAACD4",
+      "bytes": 7848,
+      "status": 200,
+      "error": null,
+      "sha": "beef65ba5a8bd7f0fca61ac9b42c4a165a032e7e94c8671d01796e8b9dca9cb3"
+    }
+  ],
+  "samples": [
+    {
+      "hash": "5671C4CF3EF4E1844D9AAD73736C577A7D0C36C3384F3757561E146098566FE0",
+      "raw_sha": "429a987e703c3c719d878226527bbfef3ecb7d7e027ec6a0822da8279ee1cbaa",
+      "height": "27556748",
+      "code": 0,
+      "auth": {
+        "auth_fee": [
+          {
+            "denom": "uscrt",
+            "amount": 50000
+          }
+        ],
+        "explicit_payer": false,
+        "explicit_granter": false,
+        "msg_types": [
+          "/secret.compute.v1beta1.MsgExecuteContract",
+          "/secret.compute.v1beta1.MsgExecuteContract",
+          "/secret.compute.v1beta1.MsgExecuteContract"
+        ]
+      },
+      "wasm_public_encoding_check": [
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        }
+      ]
+    },
+    {
+      "hash": "119E5FC6A345E2D8B0BB75226EC7D108073D1953A47EB4E5840AE29EB6CF422A",
+      "raw_sha": "2bdaf8c0a1f8a90ada938361901ff0a008b09756547a515a8050c7fd29b86930",
+      "height": "27556768",
+      "code": 0,
+      "auth": {
+        "auth_fee": [
+          {
+            "denom": "uscrt",
+            "amount": 50000
+          }
+        ],
+        "explicit_payer": false,
+        "explicit_granter": false,
+        "msg_types": [
+          "/secret.compute.v1beta1.MsgExecuteContract"
+        ]
+      },
+      "wasm_public_encoding_check": [
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        }
+      ]
+    },
+    {
+      "hash": "90BAACD4DFB8ADB542D21D33374635573EBAC274B83612EE53A8D852CA10126E",
+      "raw_sha": "beef65ba5a8bd7f0fca61ac9b42c4a165a032e7e94c8671d01796e8b9dca9cb3",
+      "height": "27556887",
+      "code": 0,
+      "auth": {
+        "auth_fee": [
+          {
+            "denom": "uscrt",
+            "amount": 50000
+          }
+        ],
+        "explicit_payer": false,
+        "explicit_granter": false,
+        "msg_types": [
+          "/secret.compute.v1beta1.MsgExecuteContract",
+          "/secret.compute.v1beta1.MsgExecuteContract",
+          "/secret.compute.v1beta1.MsgExecuteContract"
+        ]
+      },
+      "wasm_public_encoding_check": [
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        },
+        {
+          "key": "NOT_BASE64_UTF8",
+          "value": "NOT_BASE64_UTF8"
+        }
+      ]
+    }
+  ],
+  "raw_txs": 39,
+  "rpc_total_count": "39",
+  "code_counts": {
+    "0": 39
+  },
+  "auth_fee_totals": {
+    "uscrt": 992303
+  },
+  "msg_counts": {
+    "/cosmos.bank.v1beta1.MsgSend": 5,
+    "/secret.compute.v1beta1.MsgExecuteContract": 19,
+    "/cosmos.distribution.v1beta1.MsgWithdrawDelegatorReward": 7,
+    "/cosmos.staking.v1beta1.MsgDelegate": 4,
+    "/ibc.applications.transfer.v1.MsgTransfer": 2,
+    "/ibc.core.client.v1.MsgUpdateClient": 10,
+    "/ibc.core.channel.v1.MsgAcknowledgement": 3,
+    "/cosmos.gov.v1beta1.MsgVote": 1,
+    "/ibc.core.channel.v1.MsgRecvPacket": 6,
+    "/cosmos.distribution.v1beta1.MsgWithdrawValidatorCommission": 2
+  },
+  "payer_known": false,
+  "charged_fee_total": "UNKNOWN",
+  "scope_limit": "Endpoint query pagination only, no full-chain coverage; fee AuthInfo declaration not strategy charged cost",
+  "whole_chain_strict": "UNKNOWN",
+  "verify_command": {
+    "command": "python3 tools/onchain_research/n015_secret_verify.py",
+    "rc": 0,
+    "manifest_entries": 21,
+    "checks_passed": true
+  },
+  "anchors": {
+    "start": {
+      "height": "27556730",
+      "time": "2026-10-11T01:15:56.542339608Z"
+    },
+    "end": {
+      "height": "27557382",
+      "time": "2026-10-11T02:16:17.88865494Z"
+    },
+    "duration_seconds": 3621.346315
+  },
+  "official_endpoint_documentation": "UNKNOWN: cached RPC docs body timed out; second endpoint docs URL returned404"
+}

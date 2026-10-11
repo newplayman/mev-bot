@@ -209,3 +209,5 @@ N015 T068 WAX：15SHA/4raw executed/auth/市场资产精度核实，58单账户�
 N015 T069 THORChain：3raw/1101转账事件/10tests实核，旧coin_spent网络费撤回，真实proof缺证，两轮仅原始账本接受。NULS：6 GET文件SHA核实，1 HTML+5本机错误，0链上样本；facility0与全局不可达推断不采。Polkadot：第二轮3hex/metadata SHA核实，旧8signer/0DEX/0strict/0tip/理论窗口已撤回，34metadata/30batch非原body，parsed范围有限接受不第三审。三链经济UNKNOWN，低成本待命研究暂存。接CKB/eCash未触达native cell/token-covenant各luna medium45min，2并发；02:00agy probe3.963s仍429。
 
 N015 T070 eCash：7body/manifest SHA实核，2HTTP200（HTML+README）/5路径404 protobuf；实际0链上样本、未证主网/API schema/1h窗口。结构化成果原在外置缓存已归档，原repo RESULT缺失事实保留。只接受GET可得性证据，路径错误不推全局API不可用，所有经济/闭环UNKNOWN，低成本待命研究暂存。接Secret Network公开费用/加密执行证据边界luna medium45min，与CKB并发<=2，禁钱包/viewing key/permit/签名。
+
+N015 T071 Secret：21manifest bytes/SHA/3单笔raw/TX hash实核，secret-4约3621s锚点/39code0只属endpoint query。独立protobuf费用声明992303uscrt，payer/granter缺省不等于无代付/费用已归属；19ExecuteContract消息/9tx不证明DEX，gross/库存/owner/实付/全链经济UNKNOWN。官方端点文档缓存失败不采文档已证说法；原始公开账本有限接受，低成本待命研究暂存。接Qtum native UTXO+合约gas/refund/sender边界luna medium45min，与CKB并发<=2。
