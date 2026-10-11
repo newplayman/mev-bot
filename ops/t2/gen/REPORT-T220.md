@@ -1,0 +1,14 @@
+[BLOCKED] T220 节点守护首验拒绝；luna high最终修订已派
+- medium96924于14:28:55Z rc0；50fedef0/f3d156de/a8392d8f存在，未提交无关out/lb改动保留。
+- 7源SHA全部匹配；远端26tests stdout存在，父抽test_age_10_passes/test_age_11_fails两项PASS。
+- guard/runner/出口脚本代码无cmdline读取或完整args输出，进程隐私这部分通过。
+- 父远端反例：调用开始1000，三RPC推进到1006，块timestamp991；实际age15仍返回PASS。
+- 根因check_freshness在请求前取now；要求读取latest后重取当前时间，生产请求耗时纳入≤10秒。
+- runner无RLIMIT_AS，仅nice，单4GiB硬限未落实；最终修订要求真实子进程limits核验。
+- 代码准入未核守护存活/新鲜心跳、registry并发写无锁，要求同轮补齐以免无人监督/丢登记。
+- 原STOP_CONT证据未绑定最终SHA；要求最终代码实际tick驱动STOP→两次PASS→CONT可追溯证据。
+- 父SSH仅读自有1531563元数据：start11170797/nice10/1线程/RSS22073344，registry=[]/IDLE/RPC0。
+- 未导入/批准runner，新AMD重研究仍禁准入；GH超预算禁增采不解除，旧科学结论不扩。
+- gpt-6-luna high2876/wrapper2873/守护2877+2874，父前三pid,comm核活、exit不存在。
+- 原截止2026-10-11T14:59:18.527229+00:00不延；第二最终验收，无第三审，证据gen/gh_node_load_guard/final-high。
+- 2026-10-11T14:32:22.488690+00:00；TASKS/状态/notify，本轮结束，退出15min内最终验收。
