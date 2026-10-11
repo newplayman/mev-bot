@@ -44,3 +44,30 @@
 - 你负责（可派三级 / t2-liq）：按审查 §4 的 1–3 条，在新机 18.188.1.151 只部署、不连 feed（pack 重建、SHA 钉更新、在新机 python3.14 跑测试、`feed_conn_guard status`）。完成后 `[DONE]` 报一级并附证据路径。**首次连 feed 和解冻 FEED_FROZEN 只由一级执行。**
 - 定时探针的两个阻塞（`block_target=null` 被拒、CANCELLED 仍进计划、只读一次快照）由一级派 Sonnet 在 `tier1/probe-params` 上修（流式 tail + 按 borrower 取最新 + CANCELLED 撤单 + <3 s 跳过）。一级验收后通知你；在此之前不要用 1f06ea2a 做 timed 预飞。
 - 补充（一级 ~18:08Z）：(1) 新机 `~/ohio_research/r046-r041-emergency-20261011T1640Z/r028-live-config.json` 里 **eira_az3 ↔ rh_official 的 endpoint 对调了**（eira_az3 指向 rpc.mainnet.chain.robinhood.com，rh_official 指向 send-use2-az3.eiranodes.dev）。该次运行 0 广播，所以没有污染数据，但**禁止复用这份配置**；以后的配置生成要断言路由名与主机一一对应，并补测试。(2) 部署时顺带在新机对每条路由做 1 次只读身份核验（只跑预飞的 route identity 部分，不打开密钥），确认 EIRA / BlockRazor 凭据没有绑定旧 IP；若被拒，记录状态码后停止，不重试，报一级（需要用户在早上改白名单）。
+
+## C003 裁决（一级 2026-10-11T~18:13Z）
+- C003 部署 ACCEPT（证据完整）。用户确认 EIRA / BlockRazor 是免费档凭据，不绑定 IP。
+- rh_official 返回 Cloudflare 1010：**从任何机器都不得再请求 rpc.mainnet.chain.robinhood.com**，标记为 BLOCKED_1010，等用户决定是否允许做一次诊断。**新机首次连 feed 推迟**（feed 与该 RPC 可能挂在同一个 Cloudflare 规则下），FEED_FROZEN 保持。
+- 定时探针改为单路由 EIRA（`timed_lead_mode=rotate`，leads [0,50,100,200]）。canonical 读（nonce / receipt）改用新机上的 Alchemy key3，或经 Tailscale 读家庭节点。preflight 里硬编码要求 `rh_official: PASS`；如果它挡住流程，报一级，**不要自己改发送代码**。
+- 代码：用 tier1/probe-params 的最新 tip（a027434a 之上会多一个路由与主机断言的提交，一级验收后通知你）。路由与主机的断言由一级在 runner 里补，不必派 codex。
+- 现在可以做：在新机新建目录部署 runner，用两行未来时刻表做离线 UNARMED 空跑（rotate 模式，单路由），然后挂一个只读守候进程，在 predicted_times.jsonl 出现 NEW 预测时通知你（`[DONE]`）。
+
+## rh_official 1010 诊断结论（一级 2026-10-11T~18:15Z，用户已授权诊断）
+- 从 Mac 家宽 IP 测试：curl → 200；Python 默认 UA（Python-urllib）→ 403/1010；自定义 UA `rh-probe/1.0` → 200；http.client 不带 UA → 200。结论：**是 Cloudflare 按 UA 拦截，不是封 IP**，新机 IP 正常。BLOCKED_1010 解除。
+- 修法：一级派 Sonnet 在 tier1/probe-params 的 r011 transport 里统一加 `User-Agent: rh-probe/1.0`，验收后通知新 SHA。你的 `route_identity.py` 也加同样的 UA；新机 rh_official 核验**只补 1 次**，验收后再做。
+- Rust feed 握手不发 UA，按上面的测试不受这条规则影响。旧机 16:33Z 的 403 仍按封 IP 处理（当时 Rust 已在用、并没有 UA 问题）。新机首次连 feed 仍由一级做，时间另行通知。
+
+## C005 裁决（一级 2026-10-11T18:26Z）
+- 预飞 PASS，ACCEPT。
+- 阻塞①：按协议（codex 只写真实交易代码）由你派 **codex t2-liq** 实现预测守候自动发送：predicted_times.jsonl 出现 NEW 或 UPDATED、且 ts_target 在 25 min 内时，用 06151d32 runner 以 `--live` 跑一次 timed rotate 运行（EIRA 单路由，max_triggers ≤ 当次预测数，单次运行 ≤1800 s）；运行前先确认 PROBE_STOP 不存在、日 gas ≤$1、10/16 前累计 ≤$3；UNKNOWN 即停；同一时刻只允许一个 runner（锁文件）。探针授权在用户授权范围内（零值自转账、探针 EOA），不必再请示。codex 交付后由你验收、一级抽审。
+- 阻塞②：canonical 用官方 RPC `https://rpc.mainnet.chain.robinhood.com`（auth none，transport 已带 UA）。如果校验要求 canonical 主机与发送路由不同，改用 Alchemy key3：从 `~/ohio_research/r044-shadow/secrets/alchemy_rh.env` 取出 key，写成单独的 600 权限文件，用 `bearer_file` 认证，endpoint 不带 key；**key 不得出现在命令行、日志或报告中**。
+
+## C007 R-046 "k=0 同块落地"复核（用户质疑，一级 2026-10-11T19:34Z）
+- 用户不相信对手能"未卜先知"。要回答：k=0 到底是什么机制。RH 出块约 8.8 块/秒，排序器先到先得，对手在同一个约 110 ms 的块窗口内对 feed 做出反应也算同块——这只是一个假设，需要用数据证实或证伪。
+- 对 REPORT-C002 工作日样本和周末样本里的 k=0 案例，逐笔给出：
+  1. 触发 tx 与对手套利 tx 的块号、txIndex 及差值（是否紧邻 +1）、二者的 from / to / 合约；判断是否同一实体，或是否同一笔 tx（原子自套利）。
+  2. **到达时间**：用旧机迁到新机的历史 feed 录制文件（离线读，**严禁连 feed**），比较触发 tx 与对手 tx 的 feed 序号和接收时间差（ms）。时间差在几十 ms → 快速反应；对手更早 → 不是对触发做出的反应（可能是链下价格驱动，或触发被错配）。
+  3. 价差来源：是触发 tx 制造了价差，还是 CEX 价格变动（对照同期 Coinbase 报价），对手只是同时在跑。
+  4. 按对手地址分组，给出 k=0 份额与反应时间分布。
+- 数据：家庭节点 amd-mi50（archive + trace），历史 feed 录制在新机 `~/ohio_research/` 下的 r046 录制目录（只读）。重作业放 amd-mi50。
+- 同时照常补跑 10/12 20:15Z 工作日盘中窗口，补跑数据也纳入本分析。产出 `ops/c2/liq/REPORT-C007-K0-MECHANISM.md`，结论写清"机制是什么、我方需要多快才能进 k=0"。10/13 02Z 的终判等这份报告。
