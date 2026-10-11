@@ -1,0 +1,72 @@
+{
+  "utc": "2026-10-11T13:12:51.543814+00:00",
+  "candidate_commits": [
+    "381703f8",
+    "a9865b66",
+    "077e359d"
+  ],
+  "root_test_command": "PYTHONDONTWRITEBYTECODE=1 pytest -q -p no:cacheprovider tests/test_lh1_trace_sample.py",
+  "root_test_output": "16 passed in0.04s",
+  "remote_root_replay": {
+    "host": "d3-111-claude/amd-mi50",
+    "mode": "OFFLINE urllib.urlopen disabled; ownofflineflock; nice10 4GiB1thread",
+    "verified_trace_count": 28,
+    "receipt_flow_verified_count": 28,
+    "flow_delta_zero_n": 28,
+    "worker_semantic_differences": 0,
+    "initial_byte_difference_reason": "set-address iteration order; root sorted fixes PYTHONHASHSEED1/2 equal",
+    "peak_rss_kib_before_smallfix": 64964
+  },
+  "root_small_fixes": [
+    "sort comparison address union for stable JSON/SHA",
+    "require receipt and block raw request binding before crediting flows"
+  ],
+  "code_sha256": "be20caec79076e1cb723b50c97461b09a198f84c6667a3249be087f229ae83ba",
+  "test_sha256": "0152161ffe102b0b014655ea22d05c2ae5a0d991be23c494c6b8633806db1df1",
+  "output_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T8/lh1_replay_20261011T1305Z_v5/summary-root-accepted-seed1-20261011.json",
+  "output_sha256": "95c0c5ef8af2a330c0542ff7d41bbd2723923786bcac2b05d09f9d8ac6c93ed6",
+  "two_hash_seed_outputs_equal": true,
+  "samples": [
+    {
+      "tx": "0x47d74bb3ad623bba9dfbbf60d4044ff8a6d76ae1843141ac83ced70d46cc55cd",
+      "recipient": "0x2206a5791be6a9c46fecb3604748aa412ae54a9a",
+      "usdg_raw": 1119620361,
+      "gas_wei": 27013553730000,
+      "receipt_status": "0x1",
+      "log_identity_mismatch": 0,
+      "root_summary_usdg_raw": 1119620361,
+      "root_summary_gas_wei": 27013553730000,
+      "verified_trace": true
+    },
+    {
+      "tx": "0x6f187743c22aaa5cbfcbe8759dc9383fb8b671a44e47fe3f71d3e6f435c115ff",
+      "recipient": "0x2206a5791be6a9c46fecb3604748aa412ae54a9a",
+      "usdg_raw": 495257639,
+      "gas_wei": 21117346434000,
+      "receipt_status": "0x1",
+      "log_identity_mismatch": 0,
+      "root_summary_usdg_raw": 495257639,
+      "root_summary_gas_wei": 21117346434000,
+      "verified_trace": true
+    },
+    {
+      "tx": "0x782646499fb194fc6b80ec8d90d11c08d479153aec297478b170765facd4f996",
+      "recipient": "0xafc987783151bfa81a97d358145d0fce6a9a43fd",
+      "usdg_raw": 798145643,
+      "gas_wei": 23014542636000,
+      "receipt_status": "0x1",
+      "log_identity_mismatch": 0,
+      "root_summary_usdg_raw": 798145643,
+      "root_summary_gas_wei": 23014542636000,
+      "verified_trace": true
+    }
+  ],
+  "accepted_scope": "28 source-bound offline replay tool/data only",
+  "unresolved": [
+    "39 complete liquidation identity list missing",
+    "historical pool token/decimals/hook bindings missing",
+    "Tminus60 tick/liquidity/path/allocation/residual valuation missing",
+    "LP netprofit UNKNOWN; no feasibility verdict"
+  ],
+  "next_action": "escalate tier1 scope/input decision, no extraexecutor/noRPC/newfunds"
+}
