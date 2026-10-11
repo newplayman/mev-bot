@@ -1,0 +1,14 @@
+{
+  "task": "R045o-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045o-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045o-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045o-luna-medium/ops/t2/liq/T001/R045o-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T03:23:31.783329+00:00",
+  "deadline_utc": "2026-10-11T04:03:31.783329+00:00",
+  "rationale": "R045 standing next uncovered category; offline same-block bracket structure distinct from c single backrun/JIT; quota medium; 0RPC",
+  "worker_pid": 4054,
+  "wrapper_pid": 4046,
+  "independent_guard_pid": 4055
+}
