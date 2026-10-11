@@ -463,3 +463,5 @@
 | 2026-10-11T12:05:35.812813+00:00 | gen | T204 | GK最终有界验收合入/每日本机cron已挂 | 14tests/17SHA/真实部署3HTTP rc0；24h16事件触发，net UNKNOWN；08:17CST每日PID守护，11/10到期停HTTP |
 
 | 2026-10-11T12:11:20.753751+00:00 | gen | T205 | GHP12首验拒绝升high29562纯离线最终修 | 9tests过/replay失败；实际40011PRE超本任务10k，总账保留；0新RPC/13:29Z截止，严格收益UNKNOWN |
+
+| 2026-10-11T12:21:59.558949+00:00 | gen | T206 | GHP56主原件replay/13tests/2父净流通过，有界doc接受 | 段5/6目录全量；772/62042案例，net/capture UNKNOWN；总10005含smoke，collector不复用不续采 |

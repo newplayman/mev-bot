@@ -1,0 +1,15 @@
+[DONE] T206 GHP56有界数据/文档验收接受；全窗经济仍缺口
+- sourceb6372aae，medium12:17:22Z rc0退出/子树整洁；13tests父复跑通过。
+- 主账10000PRE/10000POST/0orphan，704833002bytes；完整主响应SHA/request/id由实际offline replay核过。
+- 原件复制到contained目录replay（初symlink被安全路径闸门拒，父复制安排问题、非子交付失败），summary深比一致。
+- 段5 82275382–82415567/段6 82416735–82503784目录分别完整，不填gap。
+- 62042>=2Swap候选，仅772处理/61270pending；目录全量不代表净利全量。
+- 父两真实case block82275382 index5/82275398 index2：receipt/trace/tx身份与ERC20/native/gas整数一致。
+- 第一例to token净-1384147raw、fee7541821536000wei；第二例双资产库存变动，不能当现金套利。
+- 另smoke/rpc.jsonl有5PRE未合主10000cap，全任务10005；未来通用collector换out预算不认可。
+- 本线仅doc导入+父附注，raw/source/tests保留外置子树；不追加RPC/不泛称库可复用。
+- strict realized/MTM USD/beneficiary/factory/hooks/完整失败费/capture分母 UNKNOWN，G015经济定档待齐。
+- 拟另派GHF纯离线已处理资产流→现金口径/同块价链对账新功能，不旧交付第三审，不新增节点RPC。
+- GK cron继续；GHP12 finalhigh0RPC、其他片按原守护，汇总不能跨片重复计同交易。
+- 父证据gen/ghp56_window/parent-review1/evidence.json、replay-contained及stdout。
+- 2026-10-11T12:21:59.558949+00:00；TASKS/状态notify收口。
