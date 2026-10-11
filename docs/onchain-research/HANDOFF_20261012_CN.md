@@ -10,6 +10,14 @@
 4. alerts：`/Volumes/My Passport/Local-Migrations/codex-t2/logs/alerts.jsonl`（交接时约 3,15x 行）。
 5. 新实盘机 `18.188.1.151` 已搬迁（§3），**尚未连接任何 feed**；确认用户是否已删除旧机 `3.18.104.246`。
 
+### 0.1 上一任已停止的本会话进程（2026-10-11 ~18:00Z，用户要求干净交接）——新会话需重新拉起
+- 已删除全部会话 cron；已停 patrol、探针 nonce 守候、子代理；已从 ssh-agent 移除 aws-rh 密钥。
+- **已停转发器 t2-relay（原 PID 29532）**：c2 依赖它接收三级执行器退出通知，新会话开头立即重启：
+  `nohup ~/.local/bin/t2-relay $(wc -l < "/Volumes/My Passport/Local-Migrations/codex-t2/logs/alerts.jsonl") $(( $(date +%s) + 48*3600 )) ~/.cache/t2-patrol/relay.log > ~/.cache/t2-patrol/relay.nohup.log 2>&1 &`（这是唯一允许 nohup 的常驻件；同时只留一个，`pgrep -fl bin/t2-relay` 查重）。
+- **已停 Mac 端 AMD guard 出口监视（原 PID 55899）**：重启 `cd "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/gh_node_load_guard/c2-watch" && T2_NAME=cgen nohup bash mac_exit_watch.sh d3-111-claude 1766788 12069494 1000 "$PWD/state_1766788" > mac_exit_watch_1766788.log 2>&1 &`（先 `ssh d3-111-claude cat ~/mev-research/gen/node-load-guard/guardian.json` 核对守护 PID/start 是否仍为 1766788/12069494）。
+- **仍在运行、属于研究系统（非本会话监护，未停）**：tmux `c2-liq` / `c2-gen` / `c2-nevm` / `t2-liq`；各线采集与守护进程（N-D、G-E、N-E、Sui 触发器、L-B 夜间控制器、LC-B、R046WD、C108b 同步、amd-mi50 guard 1766788 等，PID 见各线 TASKS / 状态板）；新实盘机 `tailscale up` 登录等待（30 min 超时）。
+- 新实盘机已装 Tailscale 1.104.1，hostname `rh-live-use2az2`（`--accept-dns=false --accept-routes=false`），等用户在登录链接中批准。
+
 ## 1. 用户目标、授权与硬规则（全部仍有效）
 - 目标：稳定每天几十到几百美元正现金流。判别式：可达日净 = 在位者 trimmed 日净 × 同梯队可得份额，下限 \$50/天；10/25 决策会（PLAN §3）。
 - **放弃规则（用户 10/12 修订，PLAN §6）**：集中度 / 一家独大**不是**放弃理由。放弃只能因为 (1) 按同梯队份额算池子仍太小，或 (2) 同梯队能力不可达 / 成本高于收益；放弃前必须回答"赢家怎么赢、同梯队要什么、花多少"。
