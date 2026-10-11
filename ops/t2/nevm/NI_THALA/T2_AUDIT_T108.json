@@ -1,0 +1,39 @@
+{
+  "raw_checks": [
+    {
+      "path": "indexer_probe.json",
+      "bytes": 24,
+      "sha256": "0c320746bf8041ea7e6f6025fd53ce3a4dc487b63e9f461893846265d61628f0"
+    },
+    {
+      "path": "indexer_schema_root.json",
+      "bytes": 3125,
+      "sha256": "29876fa6a28d6d74a618808ff4f56943d4241e415bcbdf72dcaf51348caaff41"
+    },
+    {
+      "path": "indexer_user_tx_schema.json",
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1"
+    },
+    {
+      "path": "probe_modules.json",
+      "bytes": 86452,
+      "sha256": "fdcd9b5de80d9c6263fb9a45ba1d925826ca6f9718b7b3671a7f4fa971933771"
+    },
+    {
+      "path": "protocol_resources.json",
+      "bytes": 57460,
+      "sha256": "6e3abba139ba487c29424ab95c8f31126dccb09a0bef5f7d5c75de5bd16e9d0c"
+    },
+    {
+      "path": "requestsledger.jsonl",
+      "bytes": 1417,
+      "sha256": "14f491836a6169242ac82b57e98e6d6b96721f0d3e6caaecb2862def8c247abc"
+    }
+  ],
+  "test_exit": 0,
+  "test_stdout": "PASS offline_duplicate_dedup\nPASS offline_missing_coverage_not_complete_negative\nPASS offline_borrower_not_liquidator\nPASS offline_principal_reward_fields_distinct\nPASS offline_liquidator_threshold_flip\nPASS offline_top1_threshold_flip\n",
+  "source": "496553d7",
+  "limitation": "five current ABI/schema captures; 0 actual liquidation transactions; free SDK/history source search incomplete; no global no-free-source claim",
+  "acceptance": "current raw/ABI limited; census UNKNOWN; high bounded free source search once on U26D"
+}

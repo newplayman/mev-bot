@@ -28,47 +28,6 @@
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
     {
-      "task": "NH_BUCKET",
-      "utc": "2026-10-11T11:23:32.034809+00:00",
-      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
-      "executor_pid": 97362,
-      "process_group": 97362,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-bucket",
-      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
-      "runner_pid": 97357,
-      "watcher_pid": 97358,
-      "task_control": "ops/t2/nevm/NH_BUCKET"
-    },
-    {
-      "task": "NI_THALA",
-      "utc": "2026-10-11T11:23:35.154918+00:00",
-      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
-      "executor_pid": 97918,
-      "process_group": 97918,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala",
-      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
-      "runner_pid": 97915,
-      "watcher_pid": 97916,
-      "task_control": "ops/t2/nevm/NI_THALA"
-    },
-    {
-      "task": "NG_GATE",
-      "utc": "2026-10-11T11:43:19.411087+00:00",
-      "deadline_utc": "2026-10-11T12:30:15.630024+00:00",
-      "executor_pid": 15157,
-      "process_group": 15157,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng-gate-evidence",
-      "authorization": "INBOX11:42 same medium revised remaining original budget",
-      "runner_pid": 15152,
-      "watcher_pid": 15153
-    },
-    {
       "utc": "2026-10-11T12:01:31.200832+00:00",
       "deadline_utc": "2026-10-11T13:01:31.146996+00:00",
       "executor_pid": 24071,
@@ -93,6 +52,32 @@
       "runner_pid": 35836,
       "watcher_pid": 35837,
       "task": "MIGRATE_T106"
+    },
+    {
+      "utc": "2026-10-11T12:32:26.868282+00:00",
+      "deadline_utc": "2026-10-11T13:07:26.804680+00:00",
+      "executor_pid": 43676,
+      "process_group": 43676,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-sui-trigger-t108",
+      "authorization": "INBOX12:35 close Sui trigger code / return N-I;12:25 remote-only API",
+      "runner_pid": 43670,
+      "watcher_pid": 43671,
+      "task": "SUI_TRIGGER_T108"
+    },
+    {
+      "utc": "2026-10-11T12:32:26.868293+00:00",
+      "deadline_utc": "2026-10-11T13:17:26.804680+00:00",
+      "executor_pid": 43677,
+      "process_group": 43677,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala",
+      "authorization": "INBOX12:35 close Sui trigger code / return N-I;12:25 remote-only API",
+      "runner_pid": 43672,
+      "watcher_pid": 43673,
+      "task": "NI_THALA"
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
@@ -185,5 +170,8 @@
   "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round",
   "compute_location_rule": "user12:25 Mac model sessions and <300MB lightweight monitoring only; new heavy API/RPC scripts U26D nice10<=3GB/job, <=6GB total machine, <=10GB data; no secrets/trading VPS/delete",
   "nc_migration_status": "PREPARATION_RUNNING; currently still Mac22MB census window; no hard kill; prepare at completed-window checkpoint and remaining original deadline",
-  "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x"
+  "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x",
+  "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
+  "sui_trigger_status": "CODE_PREPARATION_RUNNING_NOT_DEPLOYED",
+  "research_focus": "NC/ND/NI; existing NH finish archive only; no further Sui economics"
 }

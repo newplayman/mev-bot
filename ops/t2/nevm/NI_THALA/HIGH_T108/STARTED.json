@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T12:32:26.868293+00:00",
+  "deadline_utc": "2026-10-11T13:17:26.804680+00:00",
+  "executor_pid": 43677,
+  "process_group": 43677,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala",
+  "authorization": "INBOX12:35 close Sui trigger code / return N-I;12:25 remote-only API"
+}

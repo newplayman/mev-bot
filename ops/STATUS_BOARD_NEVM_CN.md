@@ -199,3 +199,9 @@
 | 2026-10-11T12:23:34.736041+00:00 | T106 N-C U26D迁移准备 | codex gpt-6-luna medium 首次 | 用户12:25新题；SSH真实U26D/9.8GB/31GB | RUNNING 35839/watcher35837 deadline2026-10-11T13:07:57.006195+00:00 | 当前window不硬杀，manifest续ledger/原deadline；迁移未完成 |
 
 | 2026-10-11T12:28:34.628918+00:00 | T107 NG3/GAS验收及12:30日拆分 | luna high/medium已退出 | 224+461SHA/NGGas7tests/3+3raw/CSV复算 | PARTIAL_ACCEPTED NG3_NET_UNKNOWN；Gas接受 | 10/08 median138.88x vs rest1.01x，不启动影子/新增模型 |
+
+| 2026-10-11T12:33:34.629111+00:00 | T108 Sui closeout | 一级12:35裁决 | NG1/NG2/NG3/NG_GAS | ABANDON_WITH_TRIGGER_PENDING | 事件>200或bonus>2000每日一次至11/10；未部署不称已挂 |
+
+| 2026-10-11T12:33:34.629111+00:00 | T108 SUI_TRIGGER_T108 | codex gpt-6-luna medium | 新触发器编码/Thala首轮源缺交第二档一次 | RUNNING 43676/watcher43671 deadline2026-10-11T13:07:26.804680+00:00 | 只U26D公共API、Mac编码；longrun二级验后起 |
+
+| 2026-10-11T12:33:34.629111+00:00 | T108 NI_THALA | codex gpt-6-luna high | 新触发器编码/Thala首轮源缺交第二档一次 | RUNNING 43677/watcher43673 deadline2026-10-11T13:17:26.804680+00:00 | 只U26D公共API、Mac编码；longrun二级验后起 |

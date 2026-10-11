@@ -1,0 +1,143 @@
+{
+  "source_data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng_gate/20261011T113015Z/revised_t100",
+  "sample_source": "ops/t2/nevm/NG_GATE/sui_gate_samples.csv",
+  "sample_count": 80,
+  "checkpoint_sample_count": 80,
+  "official_pyth_package_allowlist": [
+    "0x04e20ddf36af412a4096f9014f4a565af9e812db9a05cc40254846cf6ed0ad91"
+  ],
+  "official_package_source": "https://docs.pyth.network/price-feeds/core/contract-addresses/sui",
+  "official_package_limit": "Current stable Sui mainnet package only; no historical package version is inferred.",
+  "protocol_liquidation_package_allowlist": {
+    "Suilend": [
+      "0x4989dd9a04581ee50d0d0b3dd99b56c1a86bc363b57dc5b64264832c97e72645",
+      "0x7c82c37d363c691254e6cd05cade2c58a02284165c9eb6dd699e4b6799108d60",
+      "0xaf22cf67bb587f86096241457be6759809d662527c0f592e02f408de78b33eb3",
+      "0xe53906c2c058d1e369763114418f3c144d1b74960d29b2785718a782fec09b61"
+    ],
+    "NAVI": [
+      "0x49d3a14e0bfcc099c80f2e49aee8b9856bd35c1c3151823e40882428f46e92ef"
+    ]
+  },
+  "protocol_liquidation_package_limit": "Observed package generations with the protocol module/function signature; old/unobserved generations are outside this registration.",
+  "protocols": {
+    "Suilend": {
+      "sample_n": 40,
+      "canonical_liquidation_sample_n": 7,
+      "sample_transactions_not_classified_as_direct_canonical_call": 33,
+      "official_pyth_before_liquidation_n": 1,
+      "official_pyth_before_liquidation_share": "1/7",
+      "command_order_status": "DEGENERATE",
+      "command_order_excluded_from_total": true,
+      "command_order_degenerate_rule": "Eligible canonical-liquidation n < 20 or denominator is zero.",
+      "official_pyth_update_commands": 5,
+      "distinct_official_pyth_transaction_senders": 1,
+      "official_pyth_transaction_senders": [
+        "0x2c647604596fdd73622a8aa94d57ae7b04acfd1938fa34047626c12c690117e2"
+      ],
+      "distinct_nearest_prior_official_pyth_candidate_tx_senders": 7,
+      "nearest_prior_official_pyth_candidate_tx_senders": [
+        "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+        "0x2c647604596fdd73622a8aa94d57ae7b04acfd1938fa34047626c12c690117e2",
+        "0x341c7c8e59eb44fff4bdd0e5ef09f2481e8ee8f5faeb8ab4733799b21fba8256",
+        "0x4b77f87cb6e1a5466c5a316df8c34ac2934f315f499e3e6de8fdec3136ec55fd",
+        "0xb1a56282581922fc0d370033e504c28b29e8abb66b4f607de49fe2ddd52c30c0",
+        "0xbfd9fa076ac3dbc1dfeb28fa2ecaa6b500a25c098f2efc8f7ce84b8c6fe3dda2",
+        "0xde960efba5e155ea89f76c1e56b965ca0e8fe5c6d758ebd619757617fd8e63f2"
+      ],
+      "same_tx_liquidation_actor_vs_pyth_sender_comparison_n": 1,
+      "same_tx_liquidation_actor_matches_pyth_sender_n": 1,
+      "same_tx_liquidation_actor_differs_from_pyth_sender_n": 0,
+      "unverified_same_name_pyth_update_commands": 8,
+      "unverified_same_name_pyth_packages": [
+        "0x4989dd9a04581ee50d0d0b3dd99b56c1a86bc363b57dc5b64264832c97e72645",
+        "0x55300367a2d40813727ccac4ecee977a39fb9cdb46f2e6b2c354b9798f5de2c0"
+      ],
+      "oracle_pro_update_commands_not_counted_as_pyth": 0,
+      "feed_matched_gap_n": 0,
+      "feed_matched_gap_p50": null,
+      "feed_matched_gap_p90": null,
+      "feed_matched_gap_max": null,
+      "feed_matched_zero_gap_share": null,
+      "feed_gap_status": "UNKNOWN",
+      "feed_gap_why": "No checkpoint candidate was joined to the corresponding liquidation asset/feed ID.",
+      "nearest_any_feed_candidate_n": 40,
+      "nearest_any_feed_candidate_p50": 858423.5,
+      "nearest_any_feed_candidate_p90": 5687755.800000001,
+      "nearest_any_feed_candidate_max": 6216461,
+      "nearest_any_feed_candidate_zero_gap_share": 0.025,
+      "nearest_any_feed_candidate_warning": "These values ignore feed-ID matching and must not be read as the requested feed-to-liquidation latency."
+    },
+    "NAVI": {
+      "sample_n": 40,
+      "canonical_liquidation_sample_n": 6,
+      "sample_transactions_not_classified_as_direct_canonical_call": 34,
+      "official_pyth_before_liquidation_n": 0,
+      "official_pyth_before_liquidation_share": "0/6",
+      "command_order_status": "DEGENERATE",
+      "command_order_excluded_from_total": true,
+      "command_order_degenerate_rule": "Eligible canonical-liquidation n < 20 or denominator is zero.",
+      "official_pyth_update_commands": 0,
+      "distinct_official_pyth_transaction_senders": 0,
+      "official_pyth_transaction_senders": [],
+      "distinct_nearest_prior_official_pyth_candidate_tx_senders": 3,
+      "nearest_prior_official_pyth_candidate_tx_senders": [
+        "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+        "0x4b77f87cb6e1a5466c5a316df8c34ac2934f315f499e3e6de8fdec3136ec55fd",
+        "0xbfd9fa076ac3dbc1dfeb28fa2ecaa6b500a25c098f2efc8f7ce84b8c6fe3dda2"
+      ],
+      "same_tx_liquidation_actor_vs_pyth_sender_comparison_n": 0,
+      "same_tx_liquidation_actor_matches_pyth_sender_n": 0,
+      "same_tx_liquidation_actor_differs_from_pyth_sender_n": 0,
+      "unverified_same_name_pyth_update_commands": 39,
+      "unverified_same_name_pyth_packages": [
+        "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "0x55300367a2d40813727ccac4ecee977a39fb9cdb46f2e6b2c354b9798f5de2c0"
+      ],
+      "oracle_pro_update_commands_not_counted_as_pyth": 118,
+      "feed_matched_gap_n": 0,
+      "feed_matched_gap_p50": null,
+      "feed_matched_gap_p90": null,
+      "feed_matched_gap_max": null,
+      "feed_matched_zero_gap_share": null,
+      "feed_gap_status": "UNKNOWN",
+      "feed_gap_why": "No checkpoint candidate was joined to the corresponding liquidation asset/feed ID.",
+      "nearest_any_feed_candidate_n": 40,
+      "nearest_any_feed_candidate_p50": 6172318.0,
+      "nearest_any_feed_candidate_p90": 6234826.0,
+      "nearest_any_feed_candidate_max": 6954878,
+      "nearest_any_feed_candidate_zero_gap_share": 0.0,
+      "nearest_any_feed_candidate_warning": "These values ignore feed-ID matching and must not be read as the requested feed-to-liquidation latency."
+    }
+  },
+  "first_hf_lt1_to_liquidation_checkpoint_latency": "UNKNOWN",
+  "first_hf_reason": "Historical position snapshots, event-time threshold/weight inputs, and event-time oracle states are absent from the frozen corpus.",
+  "gap_statistic_scope": "Checkpoint gaps to nearest earlier transaction calling the current official Pyth package/signature are candidates only; without matching feed IDs they are excluded from feed-matched gap statistics.",
+  "raw_response_examples": [
+    {
+      "request": "checkpoint_batch_01.request.json",
+      "request_sha256": "3213fc2e548912139bc7d62a054dccade383b3af23e675891230cb0bca2d7237",
+      "response": "checkpoint_batch_01.response.json",
+      "response_sha256": "def26aef37570b14ef95af5f78967b4947a0ac0f6dcca88e499137ff366252f5",
+      "response_bytes": 1568,
+      "fields_used": "data.t0.digest; data.t0.effects.checkpoint.sequenceNumber"
+    },
+    {
+      "request": "prior_batch_01.request.json",
+      "request_sha256": "0b674ba2a0d6aedb6dcc487e213edaa234e018fe5a0724f2f0189e5b106e6a83",
+      "response": "prior_batch_01.response.json",
+      "response_sha256": "99bbee7df2f3d9011900e7143eb5fa0e90cba3e04a665ff175a4ec4a984f8b26",
+      "response_bytes": 1690,
+      "fields_used": "data.q0.nodes[].digest; effects.checkpoint.sequenceNumber; effects.checkpoint.timestamp"
+    },
+    {
+      "request": "prior_tx_batch_01.request.json",
+      "request_sha256": "a8db7fa253fed4d8eff4de5f73f9b20fea66e467b8188a00420722c8c7850457",
+      "response": "prior_tx_batch_01.response.json",
+      "response_sha256": "4e20742b2ba6c0a82b794ad54bf8f6a33f313524269589c64217f09c30a5742d",
+      "response_bytes": 100025,
+      "fields_used": "data.t0.sender.address; transactionJson.kind.programmableTransaction.commands/inputs; effects.checkpoint"
+    }
+  ],
+  "overall_decision": "GATE_INCOMPLETE"
+}

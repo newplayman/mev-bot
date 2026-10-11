@@ -1,0 +1,176 @@
+{
+  "asset_raw_vectors": {},
+  "chain": "Sui mainnet",
+  "checkpoint_coverage": {
+    "filter_after_checkpoint": 321345000,
+    "filter_after_checkpoint_timestamp_utc": "2026-09-11T11:18:12.512Z",
+    "filter_before_checkpoint": 332790364,
+    "filter_before_checkpoint_timestamp_utc": "2026-10-11T11:27:20.983Z",
+    "legacy_absorb_page_has_next": false,
+    "observed_checkpoint_window_was_expanded_to_include_exact_utc_bounds": true,
+    "v2_position_updated_page_has_next": false,
+    "window_is_strictly_inside_filter_bounds": true
+  },
+  "coverage_denominator": {
+    "covered_surfaces": [
+      "v1 Tank Absorb paginated checkpoint window",
+      "v2 PositionUpdated paginated checkpoint window"
+    ],
+    "not_tested_surfaces": [],
+    "required_surfaces": [
+      "v1 Tank Absorb event stream by origin package",
+      "v2 liquidation-specific event/call classification",
+      "official docs CDP address to deployment lineage"
+    ],
+    "unknown_surfaces": [
+      "v2 schema has no liquidation-specific event; PositionUpdated cannot classify liquidations",
+      "official documentation CDP address not reconciled with known package origins/current IDs"
+    ]
+  },
+  "coverage_issues": [],
+  "deployment_generation": "v1-origin-0xce7",
+  "deployment_lineage_evidence": {
+    "lineage_address_match": false,
+    "lineage_resolution": "PARTIAL: official docs address differs from known origins/current package IDs",
+    "official_docs_listed_cdp_address": "0x9f835c21d21f8ce519fec17d679cd38243ef2643ad879e7048ba77374be4036e",
+    "v1_event_schema_sha256": "ec2c9a480b6d148e07c05f0ba350b41cc6ce37a01e45102deb5846bf810cd168",
+    "v1_origin_package": "0xce7ff77a83ea0cb6fd39bd8748e2ec89a3f41e8efdc3f4eb123e0ca37b184db2",
+    "v1_origin_source_repo_commit": "3f71a24c620d42b30a53b7392919dbaed146e555",
+    "v2_current_package": "0x0e6b94c4ff56511c615b536f43cae5c2f2844433af05a952907b9ba2f1a1b749",
+    "v2_current_package_version": 2,
+    "v2_event_schema_sha256": "e8423e3391a21710c6a2b3c7cab72bb074307233021a35fdc1137079f07e4ebb",
+    "v2_official_source_repo_commit": "5215a1e65107406b71acdae78dc7cfb96ba45789",
+    "v2_origin_package": "0xa82cb0dcfa2ac2ccd635e628209775eef382e652f7ee5abd42d00f3de8828053"
+  },
+  "endpoint_pacing_audit": {
+    "minimum_required_interval_seconds": 20,
+    "status": "BREACH_REPORTED; stopped after attempt 24",
+    "sui_graphql_attempts": 24,
+    "violating_intervals": [
+      {
+        "from_request_id": 6,
+        "interval_seconds": 5.992,
+        "to_request_id": 7
+      },
+      {
+        "from_request_id": 8,
+        "interval_seconds": 13.363,
+        "to_request_id": 9
+      },
+      {
+        "from_request_id": 9,
+        "interval_seconds": 7.812,
+        "to_request_id": 10
+      },
+      {
+        "from_request_id": 11,
+        "interval_seconds": 6.169,
+        "to_request_id": 12
+      },
+      {
+        "from_request_id": 12,
+        "interval_seconds": 16.56,
+        "to_request_id": 13
+      },
+      {
+        "from_request_id": 16,
+        "interval_seconds": 19.912,
+        "to_request_id": 17
+      },
+      {
+        "from_request_id": 17,
+        "interval_seconds": 11.458,
+        "to_request_id": 18
+      }
+    ]
+  },
+  "event_type": "0xce7ff77a83ea0cb6fd39bd8748e2ec89a3f41e8efdc3f4eb123e0ca37b184db2::tank_events::Absorb",
+  "gross_reward_median_raw": null,
+  "gross_reward_status": "UNKNOWN_EVENT_SCHEMA_HAS_NO_REWARD_FIELD",
+  "known_event_surface_result": "DROP_PRELIMINARY",
+  "liquidator_identity_basis": "Sui event sender / transaction sender; v1 README describes liquidations as permissionless; initiator function-call identity not decoded",
+  "observed_event_count": 0,
+  "observed_top1_event_share": null,
+  "observed_unique_liquidator_count": 0,
+  "observed_unique_successful_tx_count": 0,
+  "official_source_rate_audit": {
+    "limit_requests_per_second": 0.1,
+    "minimum_interval_seconds": 10,
+    "scope": "captured raw/API source downloads only; web search/click requests lack a separate timestamp ledger, so total may be higher",
+    "status": "BREACH_REPORTED; retrieval stopped",
+    "violating_intervals": [
+      {
+        "from_file": "github_events_tree.json",
+        "interval_seconds": 3.763,
+        "to_file": "bucket_events.move"
+      },
+      {
+        "from_file": "bucket_events.move",
+        "interval_seconds": 3.759,
+        "to_file": "tank_events.move"
+      },
+      {
+        "from_file": "sdk_cdp_events.ts",
+        "interval_seconds": 7.051,
+        "to_file": "interface_tree.json"
+      },
+      {
+        "from_file": "interface_tree.json",
+        "interval_seconds": 6.474,
+        "to_file": "v2_cdp_events.move"
+      },
+      {
+        "from_file": "v2_cdp_events.move",
+        "interval_seconds": 4.81,
+        "to_file": "v2_cdp_Move.mainnet.toml"
+      },
+      {
+        "from_file": "v1_tank_events.move",
+        "interval_seconds": 6.185,
+        "to_file": "v1core_commit.json"
+      }
+    ]
+  },
+  "overall_coverage_complete": false,
+  "pagination_complete": true,
+  "principal_is_reward": false,
+  "protocol": "Bucket CDP",
+  "protocol_asset_raw_vectors": "UNKNOWN",
+  "protocol_event_count": "UNKNOWN",
+  "protocol_event_count_lower_bound": 0,
+  "protocol_top1_event_share": "UNKNOWN",
+  "protocol_unique_liquidator_count": "UNKNOWN",
+  "protocol_unique_successful_tx_count": "UNKNOWN",
+  "protocol_window_coverage_complete": false,
+  "raw_manifest_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_bucket/20261011T112328Z/RAW_MANIFEST.json",
+  "raw_manifest_sha256": "e944c5f72579603a350d9ff3546c421f38ff273431e495dbf7de8bf29d3b5d84",
+  "raw_response_sha256_examples": {
+    "graphql_0002_event_schema.json": "81706c6ffe78b6da2e12f15c6de7d914a9fd18c00014f04d1f24fc9cab710354",
+    "graphql_0003_query_schema.json": "d2b16f40a791c6f7811dafa34f0501f085ab8789d9b730e972c77613827cbe2b",
+    "graphql_0023_window_firstpage.json": "446d87182be33dba1ef69f23f686656923ae7c763e67feb2aedaf96db7b25f65",
+    "graphql_0024_v2_window_firstpage.json": "446d87182be33dba1ef69f23f686656923ae7c763e67feb2aedaf96db7b25f65"
+  },
+  "reasons": [
+    "coverage=False; covered v1 events=0; actors=0; top1=None; v2 liquidation discriminator and package lineage remain PARTIAL: official docs address differs from known origins/current package IDs"
+  ],
+  "snapshot_end_utc": "2026-10-11T11:23:28.735056+00:00",
+  "source_metrics_complete": true,
+  "source_request_ledger_sha256": "1dfc39e33152478413fac4c07b9d2c273232f3f94fc2e1a45dd13711efaa6429",
+  "source_sha256": "ec2c9a480b6d148e07c05f0ba350b41cc6ce37a01e45102deb5846bf810cd168",
+  "sui_request_ledger_sha256": "fc8044f38f1e445feb80332a353098031466c9bef783e75d38c1c0eed4465c7d",
+  "thresholds": {
+    "max_top1_share_exclusive": 0.6,
+    "min_liquidators": 3
+  },
+  "top1_degenerate": true,
+  "uncovered_surfaces": [
+    "v2 schema has no liquidation-specific event; PositionUpdated cannot classify liquidations",
+    "official documentation CDP address not reconciled with known package origins/current IDs"
+  ],
+  "v2_liquidation_event_struct_names": [],
+  "v2_observed_position_updated_count_in_window": 0,
+  "v2_position_updated_is_liquidation_specific": false,
+  "v2_position_updated_page_complete": true,
+  "verdict": "PARTIAL",
+  "window_start_utc": "2026-09-11T11:23:28.735056+00:00"
+}

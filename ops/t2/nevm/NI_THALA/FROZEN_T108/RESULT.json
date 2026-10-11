@@ -1,0 +1,178 @@
+{
+  "events": null,
+  "event_count": null,
+  "unique_successful_tx_count": null,
+  "liquidator_n": null,
+  "top1_event_share": null,
+  "decision": "DATA_BLOCKED",
+  "thresholds": {
+    "liquidators_min": 3,
+    "top1_max_exclusive": 0.6
+  },
+  "window": {
+    "start_utc_inclusive": "2026-09-11T11:23:28.735056Z",
+    "end_utc_exclusive": "2026-10-11T11:23:28.735056Z",
+    "snapshot_end_utc": "2026-10-11T11:23:28.735056Z"
+  },
+  "chain": "Aptos mainnet",
+  "protocol": "Thala CDP",
+  "deployment": {
+    "address": "0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01",
+    "package_name": "ThalaProtocol",
+    "upgrade_number": 19,
+    "source_digest": "AB8DD2DA0A62D19784F3717F5227D983F08AB14ABF58BCF23CA4AE02DE1462DD",
+    "modules": [
+      "package",
+      "mod_coin",
+      "coin_helper",
+      "fees",
+      "collateral_auction",
+      "collateral_auction_scripts",
+      "farming",
+      "farming_v2",
+      "fees_scripts",
+      "fungible_asset_helper",
+      "vectors",
+      "reward_distributor",
+      "stability_pool",
+      "sorted_vaults",
+      "vault",
+      "init",
+      "psm",
+      "psm_scripts",
+      "psm_v2",
+      "stability_pool_scripts",
+      "tables",
+      "vault_scripts"
+    ],
+    "historical_upgrade_lineage": "UNKNOWN: current PackageRegistry exposes upgrade_number 19 only; earlier bytecode/schema intervals not indexed"
+  },
+  "event_schema": {
+    "type": "vault::LiquidationEvent<T>",
+    "fields": {
+      "collateral_penalty": "u64",
+      "liquidator_bonus": "u64",
+      "liquidation_fee": "u64",
+      "stability_pool_repayment": "0x1::option::Option<0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01::vault::StabilityPoolRepayment>",
+      "collateral_auction_id": "0x1::option::Option<u64>",
+      "vault_address": "address",
+      "vault_collateral": "u64",
+      "vault_liability": "u64"
+    },
+    "per_position_event_handles": true,
+    "vault_resource_fields": [
+      "account_address",
+      "collateral",
+      "debt",
+      "interest",
+      "last_interest_rate_index_ratio",
+      "events"
+    ],
+    "handle_fields": [
+      "borrow_events",
+      "repay_events",
+      "deposit_events",
+      "withdraw_events",
+      "liquidation_events",
+      "redemption_events"
+    ]
+  },
+  "coverage": {
+    "complete_window": false,
+    "known_lower_bound_event_count": null,
+    "unique_successful_tx_count": null,
+    "liquidator_identity": "UNKNOWN",
+    "principal_vectors": "UNKNOWN",
+    "gross_reward_median": "UNKNOWN",
+    "reason": "Free REST exposes a handle only after locating each position resource; free Indexer GraphQL query root/user_transactions schema has no events relation. Ordinary REST transaction pagination is not a protocol event index."
+  },
+  "unknown_coverage": {
+    "denominator": "all historical Thala position resources and all package generations active during frozen window",
+    "count": "UNKNOWN",
+    "excluded_from_total_judgment": true
+  },
+  "candidate_sentence": "DATA_BLOCKED：完整覆盖=False，已证清算事件下界=None，真实清算人=UNKNOWN。",
+  "source_responses": [
+    {
+      "request": "https://fullnode.mainnet.aptoslabs.com/v1/accounts/0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01/modules?limit=5",
+      "status": 200,
+      "bytes": 86452,
+      "sha256": "fdcd9b5de80d9c6263fb9a45ba1d925826ca6f9718b7b3671a7f4fa971933771",
+      "error": null
+    },
+    {
+      "request": "https://fullnode.mainnet.aptoslabs.com/v1/accounts/0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01/resources",
+      "status": 200,
+      "bytes": 57460,
+      "sha256": "6e3abba139ba487c29424ab95c8f31126dccb09a0bef5f7d5c75de5bd16e9d0c",
+      "error": null
+    },
+    {
+      "request": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "body": {
+        "query": "query { __type(name: \"events\") { name fields { name type { name kind ofType { name kind } } } } }"
+      },
+      "status": 200,
+      "bytes": 24,
+      "sha256": "0c320746bf8041ea7e6f6025fd53ce3a4dc487b63e9f461893846265d61628f0",
+      "error": null
+    },
+    {
+      "request": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "body": {
+        "query": "query { __schema { queryType { fields { name } } } }"
+      },
+      "status": 200,
+      "bytes": 3125,
+      "sha256": "29876fa6a28d6d74a618808ff4f56943d4241e415bcbdf72dcaf51348caaff41",
+      "error": null
+    },
+    {
+      "request": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "body": {
+        "query": "query { __type(name: \"user_transactions\") { name fields { name type { name kind ofType { name kind } } } } }"
+      },
+      "status": 200,
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1",
+      "error": null
+    }
+  ],
+  "raw_manifest": [
+    {
+      "path": "indexer_probe.json",
+      "bytes": 24,
+      "sha256": "0c320746bf8041ea7e6f6025fd53ce3a4dc487b63e9f461893846265d61628f0"
+    },
+    {
+      "path": "indexer_schema_root.json",
+      "bytes": 3125,
+      "sha256": "29876fa6a28d6d74a618808ff4f56943d4241e415bcbdf72dcaf51348caaff41"
+    },
+    {
+      "path": "indexer_user_tx_schema.json",
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1"
+    },
+    {
+      "path": "probe_modules.json",
+      "bytes": 86452,
+      "sha256": "fdcd9b5de80d9c6263fb9a45ba1d925826ca6f9718b7b3671a7f4fa971933771"
+    },
+    {
+      "path": "protocol_resources.json",
+      "bytes": 57460,
+      "sha256": "6e3abba139ba487c29424ab95c8f31126dccb09a0bef5f7d5c75de5bd16e9d0c"
+    },
+    {
+      "path": "requestsledger.jsonl",
+      "bytes": 1417,
+      "sha256": "14f491836a6169242ac82b57e98e6d6b96721f0d3e6caaecb2862def8c247abc"
+    }
+  ],
+  "raw_manifest_file": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_thala/20261011T112328Z/raw_manifest.json",
+    "bytes": 1055,
+    "sha256": "6da70d7f3b94095af5fe53b411c6b55abf91001783f6f2b1cdf17d462efd6527"
+  }
+}
