@@ -1,0 +1,11 @@
+# Initial workspace-root probe; exit 101 because repository root has no Cargo.toml.
+cargo build --offline --locked --release --target aarch64-apple-darwin -p rh-engine
+# Successful build; TMPDIR and CARGO_TARGET_DIR are on the external drive.
+TMPDIR=/Volumes/My\ Passport/Local-Migrations/codex-t2/artifacts/r044f-final/tmp CARGO_TARGET_DIR=/Volumes/My\ Passport/Local-Migrations/codex-t2/artifacts/r044f-final/target cargo build --offline --locked --release --target aarch64-apple-darwin --manifest-path rh_engine/Cargo.toml
+# Exit 0; Finished release profile [optimized] target(s) in 52.83s.
+python3 tools/r044f_offline_prepare.py audit /Volumes/My\ Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen
+# Exit 0; 11 pinned SHA checks passed; supplemental required files SHA recorded separately.
+python3 tools/r044f_offline_prepare.py not-replayable out/r044f/final/audit.stdout.log
+python3 tests/test_r044f_offline_prepare.py -v
+# Exit 0; 3 tests passed: missing input, hash mismatch, different semantic order.
+# No replay invocation: the tape lacks request params/request_id and corpus/tape are absent.

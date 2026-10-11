@@ -1,0 +1,311 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.26
+   Compiling quote v1.0.47
+   Compiling libc v0.2.190
+   Compiling serde_core v1.0.229
+   Compiling cfg-if v1.0.5
+   Compiling serde v1.0.229
+   Compiling typenum v1.20.1
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.14
+   Compiling subtle v2.6.1
+   Compiling itoa v1.0.18
+   Compiling dunce v1.0.5
+   Compiling version_check v0.9.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling once_cell v1.21.4
+   Compiling memchr v2.8.3
+   Compiling generic-array v0.14.7
+   Compiling const-oid v0.9.6
+   Compiling foldhash v0.2.0
+   Compiling pkg-config v0.3.34
+   Compiling bitflags v2.13.2
+   Compiling fs_extra v1.3.0
+   Compiling core-foundation-sys v0.8.7
+   Compiling pin-project-lite v0.2.17
+   Compiling aws-lc-rs v1.18.1
+   Compiling futures-core v0.3.34
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling zmij v1.0.23
+   Compiling equivalent v1.0.2
+   Compiling utf8_iter v1.0.4
+   Compiling icu_properties_data v2.3.0
+   Compiling icu_normalizer_data v2.3.0
+   Compiling untrusted v0.9.0
+   Compiling futures-sink v0.3.34
+   Compiling autocfg v1.5.1
+   Compiling serde_json v1.0.151
+   Compiling num-traits v0.2.19
+   Compiling rustls v0.23.45
+   Compiling httparse v1.10.1
+   Compiling getrandom v0.2.17
+   Compiling syn v3.0.6
+   Compiling syn v2.0.119
+   Compiling jobserver v0.1.35
+   Compiling cc v1.6.0
+   Compiling cmake v0.1.58
+   Compiling synstructure v0.14.0
+   Compiling aws-lc-sys v0.45.0
+   Compiling ring v0.17.14
+   Compiling rand_core v0.6.4
+   Compiling hashbrown v0.17.1
+   Compiling mio v1.2.4
+   Compiling zeroize_derive v1.5.0
+   Compiling serde_derive v1.0.229
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zeroize v1.9.1
+   Compiling zerovec-derive v0.11.6
+   Compiling displaydoc v0.2.7
+   Compiling indexmap v2.14.2
+   Compiling socket2 v0.6.5
+   Compiling zerofrom v0.1.8
+   Compiling percent-encoding v2.3.2
+   Compiling crc32fast v1.5.2
+   Compiling ruint-macro v1.2.1
+   Compiling heck v0.5.0
+   Compiling crunchy v0.2.4
+   Compiling paste v1.0.15
+   Compiling log v0.4.34
+   Compiling slab v0.4.12
+   Compiling crossbeam-utils v0.8.23
+   Compiling hybrid-array v0.4.15
+   Compiling ruint v1.20.1
+   Compiling rustls-pki-types v1.15.1
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling digest v0.10.7
+   Compiling zerocopy v0.8.60
+   Compiling tiny-keccak v2.0.2
+   Compiling yoke v0.8.3
+   Compiling bytes v1.12.1
+   Compiling smallvec v1.16.2
+   Compiling http v1.5.0
+   Compiling tokio v1.53.2
+   Compiling http-body v1.1.0
+   Compiling der v0.7.10
+   Compiling tracing-attributes v0.1.31
+   Compiling cpufeatures v0.2.17
+   Compiling tracing-core v0.1.36
+   Compiling system-configuration-sys v0.6.0
+   Compiling thiserror v2.0.21
+   Compiling futures-io v0.3.34
+   Compiling rustversion v1.0.23
+   Compiling objc2 v0.6.5
+   Compiling zerovec v0.11.8
+   Compiling zerotrie v0.2.5
+   Compiling futures-task v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling tokio-util v0.7.19
+   Compiling tinystr v0.8.4
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.3.0
+   Compiling icu_locale_core v2.3.0
+   Compiling tracing v0.1.44
+   Compiling crypto-common v0.2.2
+   Compiling block-buffer v0.12.1
+   Compiling form_urlencoded v1.2.2
+   Compiling thiserror-impl v2.0.21
+   Compiling icu_provider v2.3.1
+   Compiling icu_properties v2.3.0
+   Compiling icu_normalizer v2.3.0
+   Compiling cpufeatures v0.3.1
+   Compiling cfg_aliases v0.2.2
+   Compiling utf8parse v0.2.2
+   Compiling fnv v1.0.7
+   Compiling tower-service v0.3.3
+   Compiling objc2-encode v4.1.0
+   Compiling unicode-segmentation v1.13.3
+   Compiling adler2 v2.0.1
+   Compiling atomic-waker v1.1.2
+   Compiling simd-adler32 v0.3.10
+   Compiling try-lock v0.2.5
+   Compiling hex v0.4.3
+   Compiling want v0.3.2
+   Compiling idna_adapter v1.2.2
+   Compiling miniz_oxide v0.9.1
+   Compiling idna v1.1.0
+   Compiling convert_case v0.10.0
+   Compiling url v2.5.8
+   Compiling anstyle-parse v1.0.0
+   Compiling keccak v0.2.2
+   Compiling nix v0.31.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling digest v0.11.3
+   Compiling spki v0.7.3
+   Compiling h2 v0.4.20
+   Compiling syn-solidity v1.7.3
+   Compiling const-hex v1.19.3
+   Compiling webpki-roots v1.0.9
+   Compiling ff v0.13.1
+   Compiling libmimalloc-sys v0.1.49
+   Compiling macro-string v0.2.0
+   Compiling proc-macro-error-attr3 v3.0.1
+   Compiling core-foundation v0.9.4
+   Compiling futures-channel v0.3.34
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling thiserror v1.0.69
+   Compiling colorchoice v1.0.5
+   Compiling getrandom v0.4.3
+   Compiling anstyle v1.0.14
+   Compiling rustix v1.1.5
+   Compiling base64 v0.22.1
+   Compiling base16ct v0.2.0
+   Compiling unicode-xid v0.2.6
+   Compiling fastrand v2.5.0
+   Compiling zlib-rs v0.6.8
+   Compiling anstyle-query v1.1.5
+   Compiling anstream v1.0.0
+   Compiling sec1 v0.7.3
+   Compiling derive_more-impl v2.1.1
+   Compiling system-configuration v0.7.0
+   Compiling proc-macro-error3 v3.0.1
+   Compiling group v0.13.0
+   Compiling block2 v0.6.2
+   Compiling encoding_rs v0.8.42
+   Compiling hyper v1.12.0
+   Compiling alloy-sol-macro-input v1.7.3
+   Compiling pkcs8 v0.10.2
+   Compiling flate2 v1.1.10
+   Compiling rand_chacha v0.3.1
+   Compiling sha3 v0.11.0
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling hmac v0.12.1
+   Compiling crypto-bigint v0.5.5
+   Compiling thiserror-impl v1.0.69
+   Compiling core-foundation v0.10.1
+   Compiling errno v0.3.14
+   Compiling security-framework-sys v2.17.0
+   Compiling sync_wrapper v1.0.2
+   Compiling anyhow v1.0.104
+   Compiling byteorder v1.5.0
+   Compiling strsim v0.11.1
+   Compiling tower-layer v0.3.3
+   Compiling toml_write v0.1.2
+   Compiling clap_lex v1.1.1
+   Compiling winnow v0.7.15
+   Compiling base64 v0.23.1
+   Compiling ipnet v2.12.2
+   Compiling clap_builder v4.6.7
+   Compiling tower v0.5.3
+   Compiling hyper-util v0.1.21
+   Compiling elliptic-curve v0.13.8
+   Compiling security-framework v3.7.0
+   Compiling rfc6979 v0.4.0
+   Compiling alloy-sol-macro-expander v1.7.3
+   Compiling rand v0.8.8
+   Compiling toml_edit v0.22.27
+   Compiling derive_more v2.1.1
+   Compiling dispatch2 v0.3.1
+   Compiling rh_fastpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rust_fastpath)
+   Compiling webpki-roots v0.26.11
+   Compiling sha1 v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling crossbeam-channel v0.5.17
+   Compiling num-integer v0.1.47
+   Compiling signature v2.2.0
+   Compiling clap_derive v4.6.7
+   Compiling num_cpus v1.17.0
+   Compiling iana-time-zone v0.1.65
+   Compiling nom v8.0.0
+   Compiling utf-8 v0.7.6
+   Compiling multiversion_no_op v1.0.0
+   Compiling rh_ctl v0.2.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_ctl)
+   Compiling simdutf8 v0.1.5
+   Compiling data-encoding v2.11.1
+   Compiling rh-hotpath v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_hotpath)
+   Compiling scopeguard v1.2.0
+   Compiling toml v0.8.23
+   Compiling alloy-sol-macro v1.7.3
+   Compiling clap v4.6.7
+   Compiling chrono v0.4.45
+   Compiling alloy-primitives v1.7.3
+   Compiling core_affinity v0.8.3
+   Compiling num-bigint v0.4.8
+   Compiling ecdsa v0.16.9
+   Compiling tempfile v3.27.0
+   Compiling hdrhistogram v7.6.0
+   Compiling ctrlc v3.5.2
+   Compiling mimalloc v0.1.52
+   Compiling tower-http v0.6.11
+   Compiling ws-pmd v0.1.0
+   Compiling http-body-util v0.1.5
+   Compiling crossbeam-queue v0.3.14
+   Compiling rh_sender v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_sender)
+   Compiling mime v0.3.17
+   Compiling num-rational v0.4.2
+   Compiling k256 v0.13.4
+   Compiling alloy-sol-types v1.7.3
+   Compiling rh_core v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_core)
+   Compiling rh_submit v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_submit)
+   Compiling rh_quote v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_quote)
+   Compiling rh_signer v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_signer)
+   Compiling rh-engine v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_engine)
+   Compiling rh_plan v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_plan)
+   Compiling rustls-webpki v0.103.15
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling tungstenite v0.24.0
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.5
+   Compiling rh_replay v0.1.0 (/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/rh_replay)
+warning: variable `touched_block_ts` is assigned to, but never used
+   --> src/main.rs:869:9
+    |
+869 |     let mut touched_block_ts: f64 = 0.0;
+    |         ^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: consider using `_touched_block_ts` instead
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable `touched_block_first_arrival_ns` is assigned to, but never used
+   --> src/main.rs:870:9
+    |
+870 |     let mut touched_block_first_arrival_ns: Option<u64> = None;
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = note: consider using `_touched_block_first_arrival_ns` instead
+
+warning: value assigned to `touched_block_ts` is never read
+   --> src/main.rs:901:25
+    |
+901 | /                         touched_block_ts = SystemTime::now()
+902 | |                             .duration_since(SystemTime::UNIX_EPOCH)
+903 | |                             .map(|d: Duration| d.as_secs_f64())
+904 | |                             .unwrap_or(0.0);
+    | |___________________________________________^
+    |
+    = help: maybe it is overwritten before being read?
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `touched_block_ts` is never read
+   --> src/main.rs:960:17
+    |
+960 | /                 touched_block_ts = SystemTime::now()
+961 | |                     .duration_since(SystemTime::UNIX_EPOCH)
+962 | |                     .map(|d: Duration| d.as_secs_f64())
+963 | |                     .unwrap_or(0.0);
+    | |___________________________________^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: value assigned to `touched_block_first_arrival_ns` is never read
+   --> src/main.rs:905:25
+    |
+905 |                         touched_block_first_arrival_ns = Some(log.recv_ns);
+    |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: value assigned to `touched_block_first_arrival_ns` is never read
+   --> src/main.rs:964:17
+    |
+964 |                 touched_block_first_arrival_ns = Some(log.recv_ns);
+    |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: maybe it is overwritten before being read?
+
+warning: `rh-engine` (bin "rh-engine") generated 6 warnings
+    Finished `release` profile [optimized] target(s) in 52.83s

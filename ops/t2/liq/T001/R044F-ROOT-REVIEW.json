@@ -1,0 +1,33 @@
+{
+  "worker_final_commit": "d52a922d",
+  "build_commit": "75fcb368",
+  "source_candidate_commit": "b2e94381cd4d4bed8053c3c792340faf59320e21",
+  "darwin_binary_sha256": "7855561ce9f2ab65fc790a398537129a969f952b6a0488518bb289f02ff01ec2",
+  "file_verified": "Mach-O 64-bit executable arm64",
+  "worker_tests_passed": 3,
+  "linux_source_correspondence": "UNKNOWN",
+  "frozen_pins": 11,
+  "rpc_response_rows": 52509,
+  "replay_missing_fields": [
+    "params",
+    "request_id"
+  ],
+  "real_compared_records": 0,
+  "real_verdict": "NOT_REPLAYABLE/DEGENERATE",
+  "root_small_fixes": [
+    "compare all nested fields via full values",
+    "empty0/0 DEGENERATE",
+    "input presence alone never MATCH before engine execution"
+  ],
+  "worker_artifact_sha256": {
+    "summary.json": "1e8f9f7837f05fb7fea385d8f6b8262e7f89b055472a79beab3fe0ed333591c9",
+    "build.stdout.log": "26d251e138c4327d605d545c0e466d6f693e7b03c22107c9bcd94c308f512868",
+    "platform.txt": "2a07a942b8f781168c716a866111b02326ae35ec3984b2b20ccbc07aa558ffa0",
+    "compare.stdout.log": "3a0ad5154846fc6411f89fd6f2a2df8f871d375c70a3a1cb0cd3829dee02313b",
+    "per_record_diff.csv": "55fbe74e1c939de700d2d073e99a16f10813cbc79c50317f6c965c10727532f7",
+    "manifest.json": "20d6178eaca739d39e6bc2ba94d9a1ba79e1e268cd217271edc55b67aa8995a9",
+    "commands.txt": "4943063dbcb73a0ae97483060e3fb1ab26e662d8b14166d269ab6fdeb86a69ac",
+    "tests.stdout.log": "7a2abedbadb07003ca1e922e75e3088414a72f07a3a60612ec88047c76030f3b",
+    "audit.stdout.log": "b3313918a86e36f98ea80c49a40ed9cbaf83f93ec601d731bf7665de861d78f7"
+  }
+}

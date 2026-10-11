@@ -1,0 +1,8 @@
+test_different_semantic_order_is_rejected (__main__.OfflinePrepareTests.test_different_semantic_order_is_rejected) ... ok
+test_hash_mismatch_is_rejected (__main__.OfflinePrepareTests.test_hash_mismatch_is_rejected) ... ok
+test_missing_input_is_rejected (__main__.OfflinePrepareTests.test_missing_input_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.084s
+
+OK

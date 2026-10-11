@@ -1,0 +1,5 @@
+uname -a: Darwin Mac-mini.local 25.6.0 Darwin Kernel Version 25.6.0: Fri Jul 31 19:11:03 PDT 2026 arm64
+rustc -Vv: rustc 1.93.0 (254b59607 2026-01-19) (Homebrew), host aarch64-apple-darwin
+cargo -V: cargo 1.93.0
+rustup: command not found; no install/download attempted
+binary file: Mach-O 64-bit executable arm64

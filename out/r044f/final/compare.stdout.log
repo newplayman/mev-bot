@@ -1,0 +1,11 @@
+{
+  "comparison_verdict": "NOT_REPLAYABLE",
+  "darwin_engine_execution": false,
+  "darwin_records_compared": 0,
+  "degenerate": true,
+  "degenerate_reason": "params; request_id; corpus; tape",
+  "left_missing": 0,
+  "linux_records_compared": 0,
+  "right_missing": 0,
+  "semantic_diff_records": 0
+}

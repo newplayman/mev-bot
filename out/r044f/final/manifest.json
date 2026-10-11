@@ -1,0 +1,150 @@
+{
+  "binary_file": "Mach-O 64-bit executable arm64",
+  "commit": "b2e94381cd4d4bed8053c3c792340faf59320e21",
+  "darwin_binary": "/Volumes/My Passport/Local-Migrations/codex-t2/artifacts/r044f-final/target/aarch64-apple-darwin/release/rh-engine",
+  "darwin_sha256": "7855561ce9f2ab65fc790a398537129a969f952b6a0488518bb289f02ff01ec2",
+  "formal_frozen_root": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen",
+  "frozen_audit": {
+    "all_hashes_ok": true,
+    "checks": [
+      {
+        "actual_sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+        "expected_sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+        "path": "formal/decisions.jsonl",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+        "expected_sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+        "path": "formal/tri_decisions.jsonl",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "35ca2c0c9f4ad0ba9f7d42c250e51a63d82629c8d77fa4f502ffccce4c82fcbd",
+        "expected_sha256": null,
+        "path": "formal/run_config.json",
+        "required": true,
+        "status": "SUPPLEMENTAL_PRESENT"
+      },
+      {
+        "actual_sha256": "89a7bcbf2c72390ce68581ddcc7a7ec34e678ca7afe1f3a6f1ffa3f5bb6de6a4",
+        "expected_sha256": null,
+        "path": "formal/metrics.json",
+        "required": true,
+        "status": "SUPPLEMENTAL_PRESENT"
+      },
+      {
+        "actual_sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+        "expected_sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+        "path": "formal/bridge.range_ledger.jsonl",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+        "expected_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+        "path": "formal/rpc.responses.jsonl.gz",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+        "expected_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+        "path": "pack/inputs/watchlist.json",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+        "expected_sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+        "path": "pack/inputs/tax_cache.json",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+        "expected_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+        "path": "pack/inputs/INPUTS_MANIFEST.json",
+        "required": true,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+        "expected_sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+        "path": "pack/inputs/pair_persistence.json",
+        "required": false,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+        "expected_sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+        "path": "pack/inputs/shrink_audit.json",
+        "required": false,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+        "expected_sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+        "path": "pack/inputs/watchlist.shrink1.json",
+        "required": false,
+        "status": "OK"
+      },
+      {
+        "actual_sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+        "expected_sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+        "path": "pack/inputs/watchlist.shrink2.json",
+        "required": false,
+        "status": "OK"
+      }
+    ],
+    "corpus_available": false,
+    "corpus_files": [],
+    "frozen_root": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen",
+    "pinned_count": 11,
+    "replay_missing_fields": [
+      "params",
+      "request_id"
+    ],
+    "replay_verdict": "NOT_REPLAYABLE",
+    "replayable_from_rpc_tape": false,
+    "rpc_fields": [
+      "methods",
+      "response_raw",
+      "ts"
+    ],
+    "rpc_response_rows": 52509,
+    "tape_available": false,
+    "tape_files": []
+  },
+  "linux_build_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/20261010/R044/A/validation_logs/r044-build-std-tri3.log",
+  "linux_build_log_sha256": "6a1bf7a18bb9da6568b0c69fac431724a1e28581f654cdaeb80371fa3bf96c5e",
+  "linux_source_provenance": "UNKNOWN; log does not bind git commit and binary digest together",
+  "source_files_sha256": {
+    "rh_engine/Cargo.lock": "544d3d205a280c09ae173ebdc8b0b1e08a8d5f484cc0f6b8fec59f44de1f39cc",
+    "rh_engine/Cargo.toml": "3c4edbbe35bd1eb3e420c3cfad193c6ef04d6bb4d0948d3540ad11a1b2f98d41",
+    "rh_engine/src/canonical_batch.rs": "e303e5b9cf84dbcf142c22bfe2731f3ae2fb89a31ce9f326b0d50d05f6e28336",
+    "rh_engine/src/converter.rs": "35bcedcb7f6cf2f15ff784e82299a618c8a2f9d5eeb456b0c4bf44682e0aa6ce",
+    "rh_engine/src/corpus_writer.rs": "ede8ff547ea049d306aeb158a723f6d8b05646b91ef8ccad7569a1cf7a0e5f9f",
+    "rh_engine/src/diag_writer.rs": "c80c33a4ce992927a4feebc78d78661a130df8050bbbca71b550e10dd0e56fa0",
+    "rh_engine/src/lib.rs": "e61c87f7f0449def00171181c5de64bd07ac265e64bff0b73ad66e8475c29bd3",
+    "rh_engine/src/live_e2e_test.rs": "b2d27a8eb4a248733ccd0da83e810da527328719825b250b5d9cf62f907931f9",
+    "rh_engine/src/live_rpc.rs": "c97f2d27ce629e943b1e16ffa0c64334a46593c646901e4ac90fd9db3be14b0d",
+    "rh_engine/src/main.rs": "dcc0c090f645592c2b8e96c8d1e01fbec04f1b94788e8af96cb3b360035b5caa",
+    "rh_engine/src/order_adapter.rs": "dcfe220c245bfc5530a79450b89c83353af0b6f9563cbd6035efa8b3d5425ca0",
+    "rh_engine/src/order_flow.rs": "7e4a519de6f1f7d99be583d1140e26ebc1153eef855b283b48c3db267a2ea2fd",
+    "rh_engine/src/pool_whitelist.rs": "a14d9924468bb8e088604e42969d3677b0470cf62fd3002bec3f4495a6f43c62",
+    "rh_engine/src/receipt_poll.rs": "5cbd6fc4758bcd68abe26b8adf76364268ddaa4208f67c88bf90f51baba4a3dc",
+    "rh_engine/src/recording_rpc.rs": "a918eeb17a02796d24bf8b7f8b9460c7464affbc64de0e02c9a785413c357bfa",
+    "rh_engine/src/runner.rs": "dda5649994d7b407b530724cc12e4ec7c5287e20b6272613174875c9d44d682c",
+    "rh_engine/src/safety.rs": "c5d24ac1717656817b1297429f536b261750caacd82127b8f6eacf857541da96",
+    "rh_engine/src/sender_observation.rs": "04a74fced820dd261da071dd1ae4fed4fa7834411fe9bab09cb887e5c664a56e",
+    "rh_engine/src/shadow_candidates.rs": "80b9a5a22c429ef4cf92164417d05a35b48ed9ed0d11d878e9153ba1003c10ab",
+    "rh_engine/src/shadow_instr.rs": "8d64c8f31a6f4977c89abd692fcf53dddcbbcbeccc30b1e0c8984e913b85faa7",
+    "rh_engine/src/tax_guard.rs": "950cc8989546fb397e1dedf061d23614bfcd034f96a056f23b8f3eec085ac80e",
+    "rh_engine/src/timing.rs": "437ae39fc8822892143d7247527707493025f5558682c3230e424229816a8049",
+    "rh_engine/src/tri_runner.rs": "f8610f6a84d7fe8e4dfa140c7526932f7f07ff9f70a44ad658ecac388ae4b3ca",
+    "rh_engine/src/worker_pool.rs": "024c7971db4572477a336d71bef307b2016616335a32a9f7d17c19a84a680742"
+  }
+}
