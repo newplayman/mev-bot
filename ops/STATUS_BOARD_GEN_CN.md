@@ -365,3 +365,5 @@
 | 2026-10-11T03:55:04Z | T156 | G024AX / G024AY | DONE bounded / RUNNING medium | AX23642675 main13tests181SHA110words; AY10478 original block anchors; economic UNKNOWN |
 
 | 2026-10-11T03:58:28Z | T157 | G024AY | REPAIR final luna high | 5 raw RPCerror retained; order/conflict/budget/locators; worker11293 original deadline |
+
+| 2026-10-11T04:01:48Z | T158 | agy quota / G024AY | recovery UNKNOWN / RUNNING high | bounded probe rc124 9.5066s; next05:00Z; AY11293 active |
