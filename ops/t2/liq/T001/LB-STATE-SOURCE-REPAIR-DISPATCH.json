@@ -1,0 +1,13 @@
+{
+  "task": "LB-state-source-flash-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-state-source-flash-medium-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source/ops/t2/liq/T001/LB-STATE-SOURCE-REPAIR.md",
+  "model": "gemini-3.8-flash-medium",
+  "start_utc": "2026-10-11T07:35:52.342443+00:00",
+  "deadline_utc": "2026-10-11T07:56:14.398218+00:00",
+  "rationale": "same agy medium small repair, original deadline retained; c4909ee0 root first review blockers",
+  "worker_pid": 11585,
+  "wrapper_pid": 11584,
+  "independent_guard_pid": 11586
+}
