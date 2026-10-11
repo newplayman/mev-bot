@@ -1,0 +1,20 @@
+{
+  "utc": "2026-10-11T16:24:28.286662+00:00",
+  "dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-timed-wsnet",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "deadline_utc": "2026-10-11T17:08:15.599443+00:00",
+    "task": "R046-timed-wsnet-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-timed-wsnet-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-timed-wsnet-medium/SPEC.md",
+    "start_utc": "2026-10-11T16:23:15.599443+00:00",
+    "rationale": "Explicit user wsNET timestamp-mode exception to codex closeout; funds code starts luna medium",
+    "worker_pid": 44907,
+    "wrapper_pid": 44906,
+    "independent_guard_pid": 44908
+  },
+  "interface": "ops/c2/gen/C109_INTERFACE_CN.md",
+  "authorization": "User explicit wsNET timed probe exception",
+  "live_started": false
+}
