@@ -10,3 +10,4 @@ Dogechain首TLS仅端点证据；路线净利设施/G015待齐；clock同步UNKN
 父证据gen/g024aa/parent-review1/evidence.json。
 AB wrapper56732/worker56953不存在且无exit/artifact；日志末尾执行器将本launcher误当旧监督并结束它，luna medium实际失败。
 AB按v2待升luna high，spec明确禁止停launcher/自进程；不是已交付。
+主线实际17 passed in0.03s，合入5d86d2f3；AB最终high已派见T109。
