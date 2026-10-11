@@ -1,0 +1,14 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+你是一次性只读研究执行器。任务 N-K：NAVI（Sui 借贷）崩盘日 2026-10-08 UTC 的"同梯队可行性"。只读：本地已有数据 + Sui 公共 GraphQL（https://graphql.mainnet.sui.io/graphql，已有工具见 tools/onchain_research/nevm_sui_collect.py、ng3_navi_realized.py 可借鉴）+ DefiLlama / Pyth Benchmarks 公共历史价。禁止交易/签名/钱包/私钥/资金/桥；禁止删除任何文件（只能原位写新文件）；不读环境变量与密钥；公共端点合计 ≤1 rps，单响应 ≤8 MiB，总请求 ≤3000，进程 RSS <300 MB（流式读 CSV，不整读 33MB 全加载为对象列表也行但别超限），所有命令前加 nice -n 10。硬截止 90 分钟，做完保存退出，不要驻留。
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi
+已有输入（只读，不要改）：
+- /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng3/20261011T1205Z/ ：transactions.csv（2236 笔 NAVI 清算 tx，含 digest、timestamp_utc、sender、gas_sponsor、entity_addresses、entity_owner_coin_deltas_raw_json、all_entity_coin_deltas_json、known_marked_cashflow_usd、gas_owner_sui_balance_delta_raw、ptb_route_commands_json、ptb_move_call_count 等列）、raw/（224 个 GraphQL 原始响应）、actors.csv、daily_utc.csv。
+- /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng_gas/20261011T112805Z/ ：10/08 当天 111 笔的 gasPrice/RGP 倍数及 76 个 checkpoint 的失败 tx 抓取（4394 笔 failed，其中 54 同协议调用）。
+- 已知：10/08 UTC known_marked_cashflow 合计约 49,180 USD（该值是现金流 mark，不是利润；部分币价/小数位 UNKNOWN，不得当 0）；10/08 gas 倍数中位 138.88×RGP，p90 63200×；其余日期中位 1.01×。
+要回答（所有数字附证据：tx digest / 响应文件 + SHA256 / 脚本行；缺数写 UNKNOWN，禁止当 0、禁止编造）：
+1. 10/08 UTC 全部清算（先确认是 111 笔还是 transactions.csv 中该 UTC 日的实际笔数）：每笔 gas 成本（SUI 与 USD，gas 用 gasUsed 汇总：computation + storage - rebate，价格用 DefiLlama 历史价）及其占该笔已实现收益（口径：sender + 本 tx 非协议正向收款方，逐币净变动按事件时点价折 USD，协议池/gas 赞助方排除；无法判定为协议地址的保留并标记）的比例；输出分位（p10/p50/p90）、总 gas 占总收益比例，以及 gas 占收益 >50% 的笔数。
+2. 触发间隔：对每笔清算，找其依赖的 Pyth 价格更新。先看 PTB 里是否含 Pyth update 的 MoveCall（包名 pyth / wormhole，更新是否与清算在同一 tx）；若更新在同 tx，则间隔定义为"该价格对应的 Pyth publishTime 到清算 checkpoint 时间"；若更新在更早的独立 tx，则用 GraphQL 查清算前最近一个更新同一价格喂价的 tx 的 checkpoint（只需覆盖 10/08 全天，并限请求预算）。输出间隔分布（p10/p50/p90，单位秒与 checkpoint 数）。同 checkpoint 内同协议的失败竞争 tx 数及其 gas 出价（从 ng_gas 现成数据取，不够再查）。
+3. 按清算实体（sender 优先，若 sender 是 relay 则按 entity_addresses 里的实际收款方）分层：前 5 / 6–20 / 其余，各层的笔数、已实现收益总额与份额、gas 倍数中位。判断"第二梯队（6–20 名）"在 10/08 能否稳定拿到份额（是否多个小时均有成交；各小时分布）。
+4. 90 天内崩盘日频率：用 GraphQL 事件分页（NAVI 清算事件类型见 ng3 的 raw 请求）统计近 90 天每个 UTC 日的清算笔数；定义崩盘日 = 当日笔数 > 该 90 天日笔数中位数的 10 倍 且 >=50 笔；列出这些日期、笔数。总请求预算内做不完写 PARTIAL 并给出已覆盖区间。
+5. 结论（句子必须由变量拼装，不得预写）：(a) 同梯队能力需求：Pyth/全节点订阅的延迟上限（用第 2 点的 p50/p90 间隔反推）、出价水平（gas 倍数分位对应的 SUI/USD 绝对额）、闪电贷可行性（只回答 DeepBook flash loan 是否存在、费率读自文档/合约，附 URL；不确定写 UNKNOWN）；(b) 成本估算（gas 总额、需要的基础设施，不要估算人力）；(c) 按第二梯队份额（若 10/08 第二梯队占比为 s，则崩盘日可得净额 = s × 已实现收益总额 − 自身 gas；给出 s 取实测值与 1/2、1/4 的三档）；(d) 按崩盘日频率折成 90 天年化日均。
+交付（CWD 下）：nk/RESULT.json、nk/REPORT_CN.md（≤40 行中文，每个关键数后括号写证据文件）、nk/tables/*.csv（逐笔 gas、间隔、分层表）、nk/raw/（新抓取原始响应 + SHA256SUMS.txt，用相对路径）、nk/nk.py（标准库，可复跑）。最后 git add nk && git commit（英文 message，不 push）。
