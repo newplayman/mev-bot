@@ -1,0 +1,45 @@
+{
+  "tests": "6 passed",
+  "first_real_trace_types": {
+    "CALL": 29,
+    "DELEGATECALL": 14,
+    "STATICCALL": 76
+  },
+  "nodes_omitting_calls": 81,
+  "valid_geth_leaf_verified": 0,
+  "expected": 1,
+  "verdict": "NOT_MERGED; REAL_GETH_TRACE_REJECTED; v2 high40min",
+  "code_sha256": "d30d003f5271e44a1772bcb6336d5648c6960b359ba63121d077b9aee036401c",
+  "candidate_commit": "381703f88dbf7b0a05686a46d117406d518ac74f",
+  "root_test_result": "6 passed in0.03s",
+  "dispatch": {
+    "task": "LH1-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lh1-remote-1225",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T12:56:08.801151+00:00",
+    "deadline_utc": "2026-10-11T13:36:08.801151+00:00",
+    "rationale": "v2 mediumdelivery+oneoriginalsmallrepair rejected realGeth traceformats; rootnegative verified0expected1",
+    "session_id": "01a12aea-5bdc-7391-8375-fbaf49079b01",
+    "worker_pid": 52629,
+    "wrapper_pid": 52628,
+    "independent_guard_pid": 52630,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12aea-5bdc-7391-8375-fbaf49079b01",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"high\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  },
+  "observed_utc": "2026-10-11T12:56:38.185931+00:00",
+  "worker_pid_argv": "52629 52628 124064 /opt/homebrew/bin/codex exec resume 01a12aea-5bdc-7391-8375-fbaf49079b01 --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox -",
+  "independent_guard_pid_argv": "52630 52628   1056 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 52629 LH1-high DONE"
+}

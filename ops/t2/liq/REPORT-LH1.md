@@ -1,8 +1,8 @@
-[BLOCKED] L-H1首交部分原始采集可用，完整回放与预置LP净值未完成；工具暂不合入。
-源36行/28独立tx，非39全集；worker只读远端取得28receipt/block/callTracer，三档LP仍UNKNOWN/DEGENERATE。
-根复跑定向2测试PASS0.02s；102原始响应SHA与请求method/params差0，3文件SHA同worker报告。
-根抽3tx独立收款USDG原始单位798145643/495257639/1119620361；gas wei23014542636000/21117346434000/27013553730000，日志身份差0。
-USDG不冒充USD；缺39身份、T−60 tick/liquidity/hook/历史报价，不能给成交或净收益结论。
-反例任意非空dict被计callTracer1；未绑定固定池状态与首Swap价格字段、V2默认0.003fee均不接受。
-原medium剩余预算仅一次离线返修PID47997/guard47998至13:02:40Z，无新增RPC；校验trace/identity并撤不可信价格费用字段。
-证据T001/LH1-FIRST-ROOT-REVIEW.json；原raw目录T8/lh1_replay_20261011T1230Z_v2保留；远端head参照403后不再发RPC。
+[BLOCKED] LH1 medium返修381703f8不合入；根6PASS但合法Geth trace被误拒，按v2升high40min。
+首笔真实trace含CALL29/DELEGATECALL14/STATICCALL76、81叶节点省略calls；当前校验器不兼容，合法leaf反例verified0应1。
+价格冲击与V2默认0.003费用已撤为UNKNOWN，此点接受；任意dict假trace已拦，但不能以修正版0样本当无机会。
+28真实tx原102响应SHA/请求差0、raw3收款gas根复算同；修正版全量summary未跑，39全集/LP三档仍UNKNOWN。
+high PID52629/guard52630至13:36:08Z，修真实格式+正反E2E，并在amd-mi50离线重跑28及raw3。
+纯离线零RPC不需family-node RPC锁，独立作业锁/资源预算仍守；nice10单4GB总8GB/研究16threads，Mac仅CLI与轻守护。
+不补采、不发钱、不新连feed；同块归因与历史tick/liquidity/hook不足，保持净利UNKNOWN；high仍失败交一级。
+证据T001/LH1-SECOND-ROOT-REVIEW.json；候选工作树clean，仅owned3文件；原raw与旧summary保留。
