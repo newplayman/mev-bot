@@ -1,0 +1,17 @@
+{
+  "status": "ACCEPTED_ROOT_STARTED",
+  "source": "7345b9f6",
+  "implementation": "6d60d3e3",
+  "root_tests": "2passed0.14s",
+  "pack_manifest_sha": "d6176dae8b3d5d6c046f7abefcf17a79275d94534aacdc616ca0ca1c7312d063",
+  "pack_15_sha_checks": "PASS",
+  "scheduler_pid": 29815,
+  "guard_pid": 29816,
+  "run": "/Volumes/My Passport/Local-Migrations/codex-t2/lc-b-20261011/live",
+  "cutoff": "2026-10-25T00:00:00Z",
+  "interval_seconds": 600,
+  "shared_family_lease": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/family-node-shared.lock",
+  "first_cycle": "PENDING",
+  "economic_verdict": "UNKNOWN",
+  "start_utc": "2026-10-11T12:10:37.354153+00:00"
+}
