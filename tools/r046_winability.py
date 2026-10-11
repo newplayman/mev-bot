@@ -356,41 +356,27 @@ def extract_arbitrage_txs(
 
         distinct_pools = sorted(set(pools_touched))
 
-        # Participant net balance changes (sender and to_addr)
-        token_net_sender = defaultdict(int)
-        token_net_to = defaultdict(int)
+        # c2-liq fix: closure over combined participants {sender, to}; native ETH and WETH are one asset.
+        if not native_flows:
+            for who, v in (dataset.get('native_flows', {}).get(th) or {}).items():
+                native_flows[who] += v
+        parts = {sender, to_addr}
+        net = defaultdict(int)
+        gross = defaultdict(int)
         for (tok, who), amt in token_flows.items():
-            if who == sender:
-                token_net_sender[tok] += amt
-            elif who == to_addr:
-                token_net_to[tok] += amt
-
-        native_sender = native_flows.get(sender, 0)
-        native_to = native_flows.get(to_addr, 0)
-
-        # Identify starting asset and gross gain
-        start_asset = None
-        start_gain = 0
-
-        if native_sender > 0:
-            start_asset = 'native'
-            start_gain = native_sender
-        elif native_to > 0:
-            start_asset = 'native'
-            start_gain = native_to
-        elif (native_sender + native_to) > 0:
-            start_asset = 'native'
-            start_gain = native_sender + native_to
-        else:
-            for tok, amt in token_net_sender.items():
-                if amt > start_gain:
-                    start_gain = amt
-                    start_asset = tok
-            if not start_asset:
-                for tok, amt in token_net_to.items():
-                    if amt > start_gain:
-                        start_gain = amt
-                        start_asset = tok
+            gross[tok] += abs(amt)
+            if who in parts:
+                net[tok] += amt
+        for who in parts:
+            net[WETH_ADDR] += native_flows.get(who, 0)
+        start_asset, start_gain = None, 0
+        for tok, amt in net.items():
+            if amt > start_gain:
+                start_asset, start_gain = tok, amt
+        # every other asset must be within dust: |net| <= max(1000 raw, 1e-4 * gross flow of that token)
+        if start_asset and any(abs(a) > max(1000, gross[tok] // 10000)
+                               for tok, a in net.items() if tok != start_asset):
+            continue
 
         # Strictly require positive starting asset gain
         if not start_asset or start_gain <= 0:
@@ -407,6 +393,8 @@ def extract_arbitrage_txs(
         # 1. Check if direct USDG
         if start_asset == USDG_ADDR:
             profit_usd = float(Decimal(start_gain) / Decimal(10 ** 6))
+            ep = eth_prices.get(bn) or next((eth_prices[b] for b in sorted(eth_prices, reverse=True) if b <= (bn or 0)), None)
+            profit_usd -= float(Decimal(total_gas_fee) * Decimal(str(ep)) / Decimal(10 ** 18)) if ep else 0.0
             field_audit['has_usd_price'] += 1
         # 2. Check if WETH or native ETH
         elif start_asset in ('native', WETH_ADDR):

@@ -291,7 +291,7 @@ def test_usd_pricing_from_sqrt_price_and_direct_usdg():
         'txHash': '0xeth_arb',
         'result': {
             'type': 'CALL',
-            'calls': [{'from': '0xrouter', 'to': '0xbot', 'value': hex(int(1e18))}]  # 1 ETH gross gain
+            'calls': [{'from': '0xpool2', 'to': '0xbot', 'value': hex(int(1e18))}]  # 1 ETH gross gain
         }
     }
     dataset = {
@@ -474,7 +474,7 @@ def test_cli_pipeline_with_fake_probe(tmp_path):
         ],
         'traces': [
             {'txHash': '0xt1', 'result': {'type': 'CALL'}},
-            {'txHash': '0xt2', 'result': {'type': 'CALL', 'calls': [{'from': '0xrouter', 'to': '0xbot', 'value': '0x1000'}]}}
+            {'txHash': '0xt2', 'result': {'type': 'CALL', 'calls': [{'from': '0xpool2', 'to': '0xbot', 'value': '0x1000'}]}}
         ],
         'prices': {},
         'token_decimals': {}
@@ -491,3 +491,21 @@ def test_cli_pipeline_with_fake_probe(tmp_path):
     assert (out_dir / 'k_dist.csv').exists()
     assert (out_dir / 'arbs.csv').exists()
     assert (out_dir / 'opponents.json').exists()
+
+
+def test_c2_sell_through_aggregator_is_not_arb():
+    """c2 regression (tx 0xa557…): sender pays token A, receives USDG -> other asset not within dust -> rejected."""
+    def tr(tok, src, dst, amt):
+        return {'address': tok, 'topics': [w.TRANSFER, '0x' + '0' * 24 + src[2:], '0x' + '0' * 24 + dst[2:]], 'data': hex(amt)}
+    A = '0x' + 'aa' * 20; bot = '0x' + 'b0' * 20; rt = '0x' + 'c0' * 20; p1 = '0x' + 'd1' * 20; p2 = '0x' + 'd2' * 20
+    logs = [{'topics': [w.V3_SWAP], 'address': p1}, {'topics': [w.V3_SWAP], 'address': p2},
+            tr(A, bot, p1, 2 * 10**24), tr(w.USDG_ADDR, p2, rt, 33614508897), tr(w.USDG_ADDR, rt, bot, 33614508897)]
+    r = {'transactionHash': '0xsell', 'blockNumber': '0x10', 'transactionIndex': '0x0', 'status': '0x1',
+         'gasUsed': '0x1', 'effectiveGasPrice': '0x1', 'logs': logs}
+    ds = {'receipts': [r], 'transactions': [{'hash': '0xsell', 'from': bot, 'to': rt}], 'traces': [], 'prices': {}, 'token_decimals': {}}
+    arbs, _ = w.extract_arbitrage_txs(ds)
+    assert arbs == []
+    # same tx where sender's token A is returned (closed loop) -> accepted with USDG start asset
+    logs2 = logs + [tr(A, p2, bot, 2 * 10**24)]
+    arbs2, _ = w.extract_arbitrage_txs(dict(ds, receipts=[dict(r, logs=logs2)]))
+    assert len(arbs2) == 1 and arbs2[0]['start_asset'] == w.USDG_ADDR

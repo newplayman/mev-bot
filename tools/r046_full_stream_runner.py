@@ -326,6 +326,7 @@ def main():
         'receipts': list(candidate_receipts.values()),
         'transactions': list(candidate_tx_objs.values()),
         'traces': [],  # Native flows already precomputed in candidate_native_flows
+        'native_flows': candidate_native_flows,
         'prices': {},
         'token_decimals': {WETH_ADDR: 18, USDG_ADDR: 6, USDC_ADDR: 6}
     }
