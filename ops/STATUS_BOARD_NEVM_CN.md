@@ -125,3 +125,5 @@
 | 2026-10-11T04:39:15.565462+00:00 | NEVM T080 | [DONE] Aptos7checks/57fee/3raw两轮有限接受，strict假阳性修复，完整经济UNKNOWN；返修dirty按文件SHA合入并留diff | REPORT-T080.md |
 
 | 2026-10-11T05:02:29.373101+00:00 | NEVM T081 | [DONE] 05:00Z agy探测rc0/OK/8.013421s恢复；新任务回flash-medium，当前无研究执行器，四链两轮封存 | REPORT-T081.md |
+
+| 2026-10-11T05:59:54.531977+00:00 | T082 N015长尾/N016 STOP；N-C/N-D新方向 | codex gpt-6-luna medium各首次45min，05:25Z明确指定 | nevm/nc-census + nevm/nd-hl-passive | RUNNING NC 79601/ND 79602 截止2026-10-11T06:44:25.594535+00:00 | shell watchers已核；长周期collector NOT_STARTED待本线验收启动；每线2并发 |

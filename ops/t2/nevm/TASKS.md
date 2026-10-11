@@ -323,3 +323,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T04:39:15.565462+00:00 | N016 APTOS T080两轮有限接受 | medium+原预算小返修rc0/7checks实际PASS | base9839c46a+scriptSHAfbcc1ad3a291，source dirty diff存档 | LIMITED_FROZEN_MOVE_ACTOR_LEDGER_ACCEPTED | 57fee/3raw；2pattern非strict，119FA未知；完整净/日化UNKNOWN，不第三轮 |
 
 | 2026-10-11T05:02:29.373101+00:00 | T081整点agy恢复登记 | gemini-3.8-flash-medium最小调用 | 05:00 probe rc0/OK/8.013421s | DEFAULT_NEW_TASK_AGY_FLASH_MEDIUM | 实际记录SHA核实；无实际模型研究任务，四链两轮封存不重审 |
+
+| 2026-10-11T05:59:54.531977+00:00 | T082 N015长尾/N016 STOP；N-C/N-D新方向 | codex gpt-6-luna medium各首次45min，05:25Z明确指定 | nevm/nc-census + nevm/nd-hl-passive | RUNNING NC 79601/ND 79602 截止2026-10-11T06:44:25.594535+00:00 | shell watchers已核；长周期collector NOT_STARTED待本线验收启动；每线2并发 |

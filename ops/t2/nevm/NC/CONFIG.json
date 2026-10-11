@@ -1,0 +1,10 @@
+{
+  "task": "NC",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nc-census",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z",
+  "hard_deadline_utc": "2026-10-11T06:44:25.594535+00:00",
+  "result_path": "ops/t2/nevm/NC/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NC/DELIVERY_CN.md",
+  "authorization": "INBOX 05:25Z explicit luna medium each; <=2 concurrent",
+  "long_collector_status": "NOT_STARTED_PENDING_T2_AUDIT"
+}
