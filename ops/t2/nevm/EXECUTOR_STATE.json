@@ -69,19 +69,6 @@
       "watcher_pid": 3689
     },
     {
-      "task": "NH_SCALLOP",
-      "utc": "2026-10-11T11:43:19.405434+00:00",
-      "deadline_utc": "2026-10-11T12:43:19.377498+00:00",
-      "executor_pid": 15156,
-      "process_group": 15156,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-scallop",
-      "authorization": "T100 Scallop canonical coverage high once",
-      "runner_pid": 15150,
-      "watcher_pid": 15151
-    },
-    {
       "task": "NG_GATE",
       "utc": "2026-10-11T11:43:19.411087+00:00",
       "deadline_utc": "2026-10-11T12:30:15.630024+00:00",
@@ -208,5 +195,6 @@
   },
   "suilend_decision": "LEVEL1_ACCEPTED_ABANDON; restart daily bonus>2000USD",
   "navi_decision": "INBOX12:05 scenario NOT admitted candidate pending NG3 balanceChanges audit",
-  "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership"
+  "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership",
+  "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round"
 }

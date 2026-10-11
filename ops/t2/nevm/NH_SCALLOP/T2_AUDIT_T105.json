@@ -1,0 +1,315 @@
+{
+  "raw_response_checks": [
+    {
+      "file": "move_module_struct_schema.raw",
+      "sha256": "3f3ba371f26f06ec03869395d798ab1be55270493e7465c1a652551819489f1e",
+      "bytes": 4003
+    },
+    {
+      "file": "scallop_all_deployment_modules.raw",
+      "sha256": "d8f12bac54764f6bd4d224d375020203d5bf483e7bd32f5ab6aa0ac2a06b5a5e",
+      "bytes": 3186
+    },
+    {
+      "file": "move_package_fields_schema.raw",
+      "sha256": "75960108a7c7a60afeeb234fc5bfa3f5994f19b7499e4b95ba03f515be54d369",
+      "bytes": 5472
+    },
+    {
+      "file": "type_origin_schema.raw",
+      "sha256": "b560366696ea5d226e1efa722f9cd0f86ae294fad54e20cb2e5a1f22cb354d0f",
+      "bytes": 861
+    },
+    {
+      "file": "type_origin_object_schema.raw",
+      "sha256": "e7f1ba259d055618eaa459d3b9d48a46e8fa22931ab8e0701949f182baa0b63f",
+      "bytes": 11587
+    },
+    {
+      "file": "type_origin_schema2.raw",
+      "sha256": "29e21712b53be93d38750b7be72a5976c8f265ef28d3fc1f3049a1daff4192c3",
+      "bytes": 259
+    },
+    {
+      "file": "scallop_deployment_type_origins_attempt_1.raw",
+      "sha256": "c9e81a0fefcc58ae531b3e8f03f3c01a2e92ad8b308248f0870611f2b1767038",
+      "bytes": 260
+    },
+    {
+      "file": "package_key_schema.raw",
+      "sha256": "1503df266c402617350efe7f9c841166a10d948dd4ded7f4b1a0631061fc1034",
+      "bytes": 312
+    },
+    {
+      "file": "scallop_deployment_type_origins.raw",
+      "sha256": "d983a573a9461a77025754777fde483310d837859d8237102758bb57e37d2906",
+      "bytes": 187580
+    },
+    {
+      "file": "scallop_canonical_liquidation_events_page_001.raw",
+      "sha256": "cd876b4ee5e235655a97093db5cfc0d5e0e94d96b6ce3f77e9ef3367a4b54f8a",
+      "bytes": 34501
+    },
+    {
+      "file": "scallop_page_002_and_current_liquidate_module_attempt_1.raw",
+      "sha256": "93de5ff5f6a927f5e7342aafbec6e68685f5af1ef1b8af27e90f819bd0cdac0a",
+      "bytes": 208
+    },
+    {
+      "file": "scallop_page_002_and_current_liquidate_module.raw",
+      "sha256": "26e8c57b88450038f3bb715d80296f492ff7f0e1eeb23a245f72fc8b8f6c64b3",
+      "bytes": 36327
+    },
+    {
+      "file": "scallop_daily_checkpoint_boundaries.raw",
+      "sha256": "d24c473df44f8c77cbcbf1a9f73cf1578c46fe5b20a90a4476d43f606e4f5edc",
+      "bytes": 2666
+    },
+    {
+      "file": "scallop_events_daily_bands_page_001.raw",
+      "sha256": "76a9b2d4fb1c4f886bbec0fdd710e39cd424db13591783cdb866856a9fff8eb6",
+      "bytes": 178
+    },
+    {
+      "file": "scallop_events_interval_00_page_001.raw",
+      "sha256": "423cdc8604aca04c9c4067af7a3790b942a712c3162d505c0fb6de3073b4547f",
+      "bytes": 68725
+    },
+    {
+      "file": "scallop_events_interval_02_page_001.raw",
+      "sha256": "c0a764c2cee8443b82ec515fe983444d348c72fd778c1e4b06b08c8e746d0f80",
+      "bytes": 2455
+    },
+    {
+      "file": "scallop_events_interval_04_page_001.raw",
+      "sha256": "b7cc2b6b8d9076618b7b74d630cb750190b46e33311145f93bac81434779cc2a",
+      "bytes": 3846
+    },
+    {
+      "file": "scallop_events_interval_06_page_001.raw",
+      "sha256": "570f7c7448bd5d9ef9be35a9187f86387ee05e697dae58f039feecce64846d44",
+      "bytes": 1771
+    },
+    {
+      "file": "scallop_events_interval_08_page_001.raw",
+      "sha256": "3f745b0bd2c1363a4cb148722d69e7f71a7df82c7d37ec06fe24d38bb73229d5",
+      "bytes": 2458
+    },
+    {
+      "file": "scallop_events_interval_10_page_001.raw",
+      "sha256": "1c7ffa738e00ea18906059f1442635b19c0402c6d0ed3752dc68c02b7f465ec0",
+      "bytes": 3145
+    },
+    {
+      "file": "scallop_events_interval_12_page_001.raw",
+      "sha256": "c97358c2584588b53ad437c315f8e72be4f2031f762c471183ffe8c0dbfe49c0",
+      "bytes": 26340
+    },
+    {
+      "file": "scallop_events_interval_14_page_001.raw",
+      "sha256": "368fe3f1793b18b7e89ae4d7c36bdd212c14137fcaa1d2d1818d84f78919e5d6",
+      "bytes": 41402
+    },
+    {
+      "file": "scallop_events_interval_16_page_001.raw",
+      "sha256": "4b4756ff555fc435167e636f9ec1e07f1c3d09ae4510c3e5086efb17e1682f79",
+      "bytes": 16202
+    },
+    {
+      "file": "scallop_events_interval_18_page_001.raw",
+      "sha256": "28fe2f464f4f11b0e9caf9a7b9b26391f3560601446e7faee7c02b59474b8d2c",
+      "bytes": 14903
+    },
+    {
+      "file": "scallop_events_interval_20_page_001.raw",
+      "sha256": "ca4fa19fa3f619b0506c0546a75489f740d357f9b7b8c8a2fb1b9245b4a606fb",
+      "bytes": 1082
+    },
+    {
+      "file": "scallop_events_interval_22_page_001.raw",
+      "sha256": "66b666fec73b473c3b4291f9614d4899f6f2c43ef1c7d9e306fb6bedab3672a7",
+      "bytes": 12776
+    },
+    {
+      "file": "scallop_events_interval_24_page_001.raw",
+      "sha256": "f38d47e5c32d4826a77c193187bcaaa7ec75f3a1d44493c8e024c6b35f1fc28e",
+      "bytes": 8668
+    },
+    {
+      "file": "scallop_events_interval_26_page_001.raw",
+      "sha256": "062acb8da03b5e82aa7ce0b52d0720a7606cae44ce95b0189a1abf0c2899c6a5",
+      "bytes": 14195
+    },
+    {
+      "file": "scallop_events_interval_28_page_001.raw",
+      "sha256": "836d50baa63a28d14fb01b9b02584f18b8650c5a027725f681f48a57795e2182",
+      "bytes": 20397
+    },
+    {
+      "file": "scallop_events_followup_page_002.raw",
+      "sha256": "4d694ebc72ce07b1fb034a9baaf455431033623cb232ae63dcda4589cb6bd725",
+      "bytes": 84246
+    },
+    {
+      "file": "scallop_events_followup_page_003.raw",
+      "sha256": "c277a195a17d9ff87c3667ed55520c453aeeb266b5a478e872efca122168d67d",
+      "bytes": 68337
+    },
+    {
+      "file": "scallop_events_followup_page_004.raw",
+      "sha256": "fab7497515d78d8366d7f89e436fd45df50adbcac2187003ff6ffbe04885e8fe",
+      "bytes": 68327
+    },
+    {
+      "file": "scallop_events_followup_page_005.raw",
+      "sha256": "3b6055e06d6f95e8c57c67d99e1a23530b596e0c71f5da5fdc2a925b81c0c0e9",
+      "bytes": 68378
+    },
+    {
+      "file": "scallop_events_followup_page_006.raw",
+      "sha256": "ba9a803cfe4a545190634a2d4bc32b739feb1f9f3cb6420bc99621ebd40e8490",
+      "bytes": 50597
+    },
+    {
+      "file": "scallop_events_followup_page_007.raw",
+      "sha256": "d343d72aa21e5362b32f3adb5a6c869252a15bace5551e93defe32b27361342a",
+      "bytes": 34131
+    },
+    {
+      "file": "scallop_events_followup_page_008.raw",
+      "sha256": "bc630a7f878f349c1b74f4c5e75b085461632913ba759712756799fbfb8bef36",
+      "bytes": 34094
+    },
+    {
+      "file": "scallop_events_followup_page_009.raw",
+      "sha256": "d65a1bb07322616e5a31c018eb83478956b5562ab847d955fa7663aceecce1a0",
+      "bytes": 13787
+    },
+    {
+      "file": "scallop_current_deployed_liquidate_disassembly.raw",
+      "sha256": "5e8eb88db6e884c4c85ee53d8968071b718a06fa316bb23245d0d54d4a3510b7",
+      "bytes": 9160
+    }
+  ],
+  "observed_events": 956,
+  "observed_unique_tx": 405,
+  "actors": {
+    "0xdcd92e3dedf9d080532714fd2bf1836e6cf9fdc837368416af48ff1db51281eb": 11,
+    "0xcea6d22143227eb991e0696d6ece6d5ecf800d584100090b97f30ea62b267c40": 40,
+    "0x1d576ca9bb0ee9c09201adbd6a3f9ef1d38ec79dc57dd36d70d9ba86df0e4277": 17,
+    "0x42c7677c58461dbb37e63b2a9d363a94ffd66e0e32658f486508f4f25a350132": 2,
+    "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382": 66,
+    "0x8cff2b423fc6183dbb2eb05385d6a9b0127e94e3e80527086046f36a70b17cb4": 1,
+    "0xaf18895cea1f6a154819556596308bcc76c0fc3f445b40afb6019c86f9554a73": 668,
+    "0xc6d0431ee01e9ebb56b3d5ff306d603199430e90f57a3cc4f17beac40a20fb10": 1,
+    "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc": 8,
+    "0x393b95743f0adea679c721b36aa3dce5e70c62b583cb4bec67b9776a7a7f832e": 10,
+    "0x52b2c3312d0819eb832cf6e219e9c590f8c14e87c79cbe2cab4147e03954988e": 13,
+    "0x4e662e06db4a3e183592fdc39e7939df0e0e3660a78f222d25717717725dc2c1": 19,
+    "0xeff4fb9d3e15e6941b15f098164051142ff4ba5414d8aa7dfc1a0c44fa9d3d4e": 10,
+    "0xa0490b02c27d6c9b0a2f82822efd44ea2b6097365a2107533809e7867624a090": 24,
+    "0xac569b182c46bf5b977affa670227e001ef12bd5d91eb7585105f7b5263b15d9": 3,
+    "0x6e59ff2100af97c6cf015396a81fa47973579980db2bace651d1d47f62840e60": 3,
+    "0x9e0fd0f0041750616ae4ad18933b7cf5c1d769c5980513a94b87a6730423d719": 40,
+    "0xc3a657b63dcc50abbca08c4137bcc5f8f0cc72a5922592ba679779c116f3ffbd": 1,
+    "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f": 5,
+    "0xfcaf51c6a8d364a11ab1562beaf642cc55e9eb962fb2b228732aff8837437067": 8,
+    "0xc5b8282a64d983cdb69a943993ec3109e1a7691cff92db1c6c7d8746c3ee3c3e": 1,
+    "0x26f557be570c05e9a8e1dc6ded38983f526bc89f755ada6a62bc60878c868f3b": 3,
+    "0x4e676b45405d63d644aca60e0774fd520fe13c9830e4a2fd072a7bfd97eaf700": 2
+  },
+  "observed_top1": 0.698744769874477,
+  "canonical_types": [
+    {
+      "type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+      "first_seen_package_version": 7,
+      "last_seen_package_version": 19,
+      "package_versions_with_origin_record": 13,
+      "origin_ids": [
+        "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e"
+      ]
+    },
+    {
+      "type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+      "first_seen_package_version": 1,
+      "last_seen_package_version": 19,
+      "package_versions_with_origin_record": 19,
+      "origin_ids": [
+        "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf"
+      ]
+    }
+  ],
+  "cursor_streams": 60,
+  "all_cursor_streams_terminal": true,
+  "raw_samples": [
+    {
+      "digest": "9dS5vPSFdYjhckA6X3b6KaiFJwJhsvC9jCiSytSBSdAh",
+      "sequence": 3,
+      "timestamp": "2026-09-11T13:49:49.448Z",
+      "payload": {
+        "liquidator": "0xdcd92e3dedf9d080532714fd2bf1836e6cf9fdc837368416af48ff1db51281eb",
+        "obligation": "0xb90489f32cabc02693425d0ea394905155740872644f3fa2f618ac278536df50",
+        "debt_type": "af8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN",
+        "collateral_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "repay_on_behalf": "19993",
+        "repay_revenue": "20720986",
+        "liq_amount": "704513530",
+        "collateral_price": {
+          "value": "3202523036"
+        },
+        "debt_price": {
+          "value": "11063778261977"
+        },
+        "timestamp": "1789134589"
+      },
+      "response_sha256": "423cdc8604aca04c9c4067af7a3790b942a712c3162d505c0fb6de3073b4547f"
+    },
+    {
+      "digest": "5STtWZYk8CgoSETzHRY43SC7iegTkYyspDifd5xXCKQf",
+      "sequence": 1,
+      "timestamp": "2026-09-11T13:49:50.449Z",
+      "payload": {
+        "liquidator": "0xcea6d22143227eb991e0696d6ece6d5ecf800d584100090b97f30ea62b267c40",
+        "obligation": "0xdc2a4a157f5d7ef5a6e2b0ba7b6173c7a0194353bd4db54b6a5c7e0e03c50ffb",
+        "debt_type": "af8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN",
+        "collateral_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "repay_on_behalf": "40501",
+        "repay_revenue": "41975724",
+        "liq_amount": "1427174636",
+        "collateral_price": {
+          "value": "3202523036"
+        },
+        "debt_price": {
+          "value": "11063778261977"
+        },
+        "timestamp": "1789134590"
+      },
+      "response_sha256": "423cdc8604aca04c9c4067af7a3790b942a712c3162d505c0fb6de3073b4547f"
+    },
+    {
+      "digest": "48rQ1f3VK8KRE5wZXe8RjQsaCRgrXAn9P1VLiRgU2Ndx",
+      "sequence": 4,
+      "timestamp": "2026-09-11T13:49:51.516Z",
+      "payload": {
+        "liquidator": "0x1d576ca9bb0ee9c09201adbd6a3f9ef1d38ec79dc57dd36d70d9ba86df0e4277",
+        "obligation": "0x28bd12a40ec7e87bee23cc92684e09796f97957edec0b9d2c05f1a611462925b",
+        "debt_type": "af8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN",
+        "collateral_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "repay_on_behalf": "364198",
+        "repay_revenue": "377555248",
+        "liq_amount": "12836878423",
+        "collateral_price": {
+          "value": "3201853923"
+        },
+        "debt_price": {
+          "value": "11064281438828"
+        },
+        "timestamp": "1789134591"
+      },
+      "response_sha256": "423cdc8604aca04c9c4067af7a3790b942a712c3162d505c0fb6de3073b4547f"
+    }
+  ],
+  "actual_tests": "7 unittest OK",
+  "coverage_limitation": "30 adjacent bands use afterCheckpoint=boundary[i] beforeCheckpoint=boundary[i+1]. Exclusive endpoints leave 29 internal boundary checkpoints unqueried; completeness unsupported without semantics/boundary witnesses. No third round.",
+  "acceptance": "PARTIAL observed census, no economics followup under observed top1>=60%; global complete verdict not accepted; USD/net UNKNOWN"
+}

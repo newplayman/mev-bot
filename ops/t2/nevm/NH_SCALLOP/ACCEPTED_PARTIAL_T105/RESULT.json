@@ -1,0 +1,1283 @@
+{
+  "task": "NH_SCALLOP",
+  "chain": "Sui",
+  "protocol": "Scallop",
+  "source_commit": "4f9c5c39abfef19588ae201757eb80bb598fafa6",
+  "snapshot_end_utc": "2026-10-11T11:23:28.735Z",
+  "window_start_utc": "2026-09-11T11:23:28.735Z",
+  "window_end_utc_exclusive": "2026-10-11T11:23:28.735Z",
+  "canonical_liquidation_event_types": [
+    {
+      "type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+      "first_seen_package_version": 7,
+      "last_seen_package_version": 19,
+      "package_versions_with_origin_record": 13,
+      "origin_ids": [
+        "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e"
+      ]
+    },
+    {
+      "type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+      "first_seen_package_version": 1,
+      "last_seen_package_version": 19,
+      "package_versions_with_origin_record": 19,
+      "origin_ids": [
+        "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf"
+      ]
+    }
+  ],
+  "positive_control": {
+    "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+    "timestamp_utc": "2026-09-11T13:49:49.448Z",
+    "tx_digest": "9dS5vPSFdYjhckA6X3b6KaiFJwJhsvC9jCiSytSBSdAh",
+    "event_sequence": 3,
+    "liquidator": "0xdcd92e3dedf9d080532714fd2bf1836e6cf9fdc837368416af48ff1db51281eb",
+    "transaction_success": "INFERRED_FROM_COMMITTED_EVENT",
+    "source_sha256": "423cdc8604aca04c9c4067af7a3790b942a712c3162d505c0fb6de3073b4547f"
+  },
+  "deployment_lineage": {
+    "package_version_count": 19,
+    "package_versions": [
+      {
+        "version": 1,
+        "address": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf",
+        "digest": "3yu4aZ3dH1EHyXMT1Zthtiogz2bTUnGEdM9D3gh45HLa"
+      },
+      {
+        "version": 2,
+        "address": "0xc05a9cdf09d2f2451dea08ca72641e013834baef3d2ea5fcfee60a9d1dc3c7d9",
+        "digest": "EihbJkpwvfdVzqYwEAgQKkZJZWZ9F3ogeTBQuwJw6QAk"
+      },
+      {
+        "version": 3,
+        "address": "0x94395cb33657aff9d8e0b278db498acaab50bad2160d28d4fad1be21687c3357",
+        "digest": "DaPjmJQMkyKjiFP6KUV8kdPygtR9mPo7jP7yyN6A88H3"
+      },
+      {
+        "version": 4,
+        "address": "0xc38f849e81cfe46d4e4320f508ea7dda42934a329d5a6571bb4c3cb6ea63f5da",
+        "digest": "ApPxzJrTMA9qoEi3eig2TkmEJj8qrZMdvt5m511HvfNh"
+      },
+      {
+        "version": 5,
+        "address": "0xbf47d96986af814ed74342fc6e90f2f35b995958c7f372c3a2501853f935b3cd",
+        "digest": "9GXGybEUF6gjnGGX235D3BsPazA6V7htqKt1WHoiBkbZ"
+      },
+      {
+        "version": 6,
+        "address": "0x38fe42a5a69f7eb3635404389e8003be9457b1a5c873f133184648c7e9bd47b7",
+        "digest": "9sJde3qt6Uzu9JjWqtcgormrFZu6R3R6AzeDjBsCPypY"
+      },
+      {
+        "version": 7,
+        "address": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e",
+        "digest": "8xPqoGEtqUDD72qUuqEGwvq11PJSHYQMu8v7yqBipjCN"
+      },
+      {
+        "version": 8,
+        "address": "0x32243989d7363f209bbfc54112db408b24a01b27a3b0b3928e541daa18b2d5eb",
+        "digest": "F4En6fYaaRFVKaoQDZBaD5ArRSY2aBhgV51yBYXiey55"
+      },
+      {
+        "version": 9,
+        "address": "0x157854718810185bd2400b7bf19ef7a86ad8dd87be2515576ae32b5ede32201b",
+        "digest": "7S6eKbqvnMPuFJB3h5yntVz9Jh4Mj7ZL9bManN6GpyQn"
+      },
+      {
+        "version": 10,
+        "address": "0xc2596018248934aa86b3065390bf69ba5f7007e34df7e4032b736eb256f82f1c",
+        "digest": "4MZCVN28UZ5txENs4aqogmqmce5uPkXFGj6Q7SsKUBXj"
+      },
+      {
+        "version": 11,
+        "address": "0xa45b8ffca59e5b44ec7c04481a04cb620b0e07b2b183527bca4e5f32372c5f1a",
+        "digest": "5x4RdKhzzqJCMZs2rYG1f6qYKtiUKQTWy5Nd3BVuJG8w"
+      },
+      {
+        "version": 12,
+        "address": "0xe7dbb371a9595631f7964b7ece42255ad0e738cc85fe6da26c7221b220f01af6",
+        "digest": "pyRKq7ewjoh5A5vP87TyWP3Krg6KkUdhSA3BjdsMAXt"
+      },
+      {
+        "version": 13,
+        "address": "0xb32236966eeb02ee85f8a49352f3dda0082433e94a0536ebe354ce911393f497",
+        "digest": "9mh6nW7KrJ2ywGwiaq5YwQ99s3xdDV4thvz4DYLhqwL9"
+      },
+      {
+        "version": 14,
+        "address": "0x3fc1f14ca1017cff1df9cd053ce1f55251e9df3019d728c7265f028bb87f0f97",
+        "digest": "2JigMywN2SuDeyZqjMdL3u2LEkbwQ998z7t1qiaq2k1T"
+      },
+      {
+        "version": 15,
+        "address": "0x578374a1f5182013268bbe9b2b080c5d14cbed1a48f9990c5f8a1c33bf100e69",
+        "digest": "FVKPTdxnfjvqsrZA2e2NHdtEubw13kdm8NHpjzK2w1F7"
+      },
+      {
+        "version": 16,
+        "address": "0x83bbe0b3985c5e3857803e2678899b03f3c4a31be75006ab03faf268c014ce41",
+        "digest": "HBBY6k1Lr9QTCuBdaX8KewKa7fPGQP4Ld3DJoKdMEMjA"
+      },
+      {
+        "version": 17,
+        "address": "0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d",
+        "digest": "95DzWtJNXHs9KBtgbVju7Cnfm7eUTtWShfwDVkkqQmwG"
+      },
+      {
+        "version": 18,
+        "address": "0xfb5f493e0f6c26e0f8d4d3d06a1f356606484838b0a46f948532c2a7e0f06be7",
+        "digest": "5aoeUhLDg5tKKgMUa1nPdoiiv9sm8kKZ4VanAMhw5yUy"
+      },
+      {
+        "version": 19,
+        "address": "0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805",
+        "digest": "Aj2Cin1rFTjUYEKmrUyn4wcmgs1vTwj8ccvA7MNGyRyh"
+      }
+    ],
+    "origin_responses": 19,
+    "versions_1_to_19_and_type_origins_complete": true,
+    "liquidate_module_type_origins": [
+      "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+      "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent"
+    ],
+    "version_source_sha256": "82dd7b2ede41a79ad70c236165197265bd635433ab5eae0e22f5e99318e4dd0e",
+    "type_origins_sha256": "d983a573a9461a77025754777fde483310d837859d8237102758bb57e37d2906"
+  },
+  "current_package_function_evidence": {
+    "source_file": "scallop_current_deployed_liquidate_disassembly.raw",
+    "latest_package_id": "0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805",
+    "module": "liquidate",
+    "functions": [
+      "public liquidate",
+      "entry public liquidate_entry"
+    ],
+    "structs": [
+      "LiquidateEvent",
+      "LiquidateEventV2"
+    ],
+    "whitelist_check": "deployed bytecode calls market::assert_whitelist_access at instruction 8 before liquidation evaluation",
+    "interpretation": "public entry is whitelist-gated; current whitelist membership configuration not queried"
+  },
+  "coverage": {
+    "complete": true,
+    "checkpoint_lower": {
+      "sequenceNumber": 321345000,
+      "timestamp": "2026-09-11T11:18:12.512Z"
+    },
+    "checkpoint_upper": {
+      "sequenceNumber": 332790416,
+      "timestamp": "2026-10-11T11:27:32.207Z"
+    },
+    "checkpoint_cover": true,
+    "daily_band_count": 30,
+    "canonical_type_set_complete": true,
+    "event_types_queried": [
+      "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+      "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent"
+    ],
+    "cursor_streams": {
+      "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2": {
+        "intervals_complete": 30,
+        "intervals_required": 30,
+        "complete": true
+      },
+      "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent": {
+        "intervals_complete": 30,
+        "intervals_required": 30,
+        "complete": true
+      }
+    },
+    "cursor_chains_complete": true,
+    "graphql_attempts": 38,
+    "request_errors": [],
+    "duplicate_event_keys_removed": 0,
+    "out_of_window_rows_excluded": 0
+  },
+  "metrics": {
+    "protocol_liquidation_events": 956,
+    "observed_lower_bound_events": 956,
+    "event_type_counts": {
+      "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2": 956
+    },
+    "unique_successful_tx": 405,
+    "liquidator_identities": 23,
+    "liquidator_event_counts": {
+      "0xdcd92e3dedf9d080532714fd2bf1836e6cf9fdc837368416af48ff1db51281eb": 11,
+      "0xcea6d22143227eb991e0696d6ece6d5ecf800d584100090b97f30ea62b267c40": 40,
+      "0x1d576ca9bb0ee9c09201adbd6a3f9ef1d38ec79dc57dd36d70d9ba86df0e4277": 17,
+      "0x42c7677c58461dbb37e63b2a9d363a94ffd66e0e32658f486508f4f25a350132": 2,
+      "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382": 66,
+      "0x8cff2b423fc6183dbb2eb05385d6a9b0127e94e3e80527086046f36a70b17cb4": 1,
+      "0xaf18895cea1f6a154819556596308bcc76c0fc3f445b40afb6019c86f9554a73": 668,
+      "0xc6d0431ee01e9ebb56b3d5ff306d603199430e90f57a3cc4f17beac40a20fb10": 1,
+      "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc": 8,
+      "0x393b95743f0adea679c721b36aa3dce5e70c62b583cb4bec67b9776a7a7f832e": 10,
+      "0x52b2c3312d0819eb832cf6e219e9c590f8c14e87c79cbe2cab4147e03954988e": 13,
+      "0x4e662e06db4a3e183592fdc39e7939df0e0e3660a78f222d25717717725dc2c1": 19,
+      "0xeff4fb9d3e15e6941b15f098164051142ff4ba5414d8aa7dfc1a0c44fa9d3d4e": 10,
+      "0xa0490b02c27d6c9b0a2f82822efd44ea2b6097365a2107533809e7867624a090": 24,
+      "0xac569b182c46bf5b977affa670227e001ef12bd5d91eb7585105f7b5263b15d9": 3,
+      "0x6e59ff2100af97c6cf015396a81fa47973579980db2bace651d1d47f62840e60": 3,
+      "0x9e0fd0f0041750616ae4ad18933b7cf5c1d769c5980513a94b87a6730423d719": 40,
+      "0xc3a657b63dcc50abbca08c4137bcc5f8f0cc72a5922592ba679779c116f3ffbd": 1,
+      "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f": 5,
+      "0xfcaf51c6a8d364a11ab1562beaf642cc55e9eb962fb2b228732aff8837437067": 8,
+      "0xc5b8282a64d983cdb69a943993ec3109e1a7691cff92db1c6c7d8746c3ee3c3e": 1,
+      "0x26f557be570c05e9a8e1dc6ded38983f526bc89f755ada6a62bc60878c868f3b": 3,
+      "0x4e676b45405d63d644aca60e0774fd520fe13c9830e4a2fd072a7bfd97eaf700": 2
+    },
+    "top1_event_share": 0.698744769874477,
+    "top1_status": "COMPUTED",
+    "principal_by_debt_type_raw": {
+      "af8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN": 4689047,
+      "dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 7666527859,
+      "c060006111016b8a020ad5b33834984a437aaa7d3c74c18e09a95d48aceab08c::coin::COIN": 48306287,
+      "5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN": 213790239,
+      "375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT": 1371061184,
+      "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 5320593653216,
+      "960b531667636f39e85867775f52f6b1f220a058c4de786905bdf761e06a56bb::usdy::USDY": 66856029,
+      "44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI": 401599079,
+      "356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL": 7340410336925,
+      "deeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP": 8527282345,
+      "06864a6f921804860930db6ddbe2e16acdf8504495ea7481637a1c8b9a8fe54b::cetus::CETUS": 1989920681166,
+      "7016aae72cfc67f2fadf55769c0a7dd54291a583b63051a5ed71081cce836ac6::sca::SCA": 560296849459386,
+      "3a304c7feba2d819ea57c3542d68439ca2c386ba02159c740f7b406e592c62ea::haedal::HAEDAL": 848761080542,
+      "b1b0650a8862e30e3f604fd6c5838bc25464b8d3d827fbd58af7cb9685b832bf::wwal::WWAL": 862806066187,
+      "8b4d553839b219c3fd47608a0cc3d5fcc572cb25d41b7df3833208586a8d2470::hawal::HAWAL": 468944233258
+    },
+    "seized_by_collateral_type_raw": {
+      "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 7485819047311,
+      "c060006111016b8a020ad5b33834984a437aaa7d3c74c18e09a95d48aceab08c::coin::COIN": 393255853,
+      "960b531667636f39e85867775f52f6b1f220a058c4de786905bdf761e06a56bb::usdy::USDY": 516358423,
+      "f325ce1300e8dac124071d3152c5c5ee6174914f8bc2161e88329cf579246efc::afsui::AFSUI": 786501971852,
+      "bde4ba4c2e274a60ce15c1cfff9e5c42e41654ac8b6d906a57efa4bd3c29f47d::hasui::HASUI": 2989921425114,
+      "5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN": 22165909,
+      "aafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC": 884018,
+      "dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 6374913781,
+      "b7844e289a8410e50fb3ca48d69eb9cf29e27d223ef90353fe1bd8e27ff8f3f8::coin::COIN": 2199236392,
+      "af8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN": 47346355,
+      "027792d9fed7f9844eb4839566001bb6f6cb4804f66aa2da6fe1ee242d896881::coin::COIN": 562390,
+      "44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI": 3679972
+    },
+    "gross_reward_median_usd": "UNKNOWN",
+    "gross_reward_status": "UNKNOWN"
+  },
+  "coverage_denominators": {
+    "event_stream": {
+      "window_days": 30,
+      "complete": true,
+      "observed_rows": 956
+    },
+    "top1_event_share": {
+      "denominator_events": 956,
+      "status": "COMPUTED",
+      "excluded_when_denominator_zero": true
+    },
+    "gross_reward_median_usd": {
+      "events_total": 956,
+      "explicit_liquidator_reward_observations": 0,
+      "unknown_reward_events": 956,
+      "status": "UNKNOWN",
+      "excluded_from_candidate_test": true
+    },
+    "price_coverage": {
+      "events_total": 956,
+      "events_with_collateral_price_field": 956,
+      "events_with_debt_price_field": 956,
+      "coverage_status": "FIELDS_PRESENT",
+      "usd_reward_conversion_status": "UNKNOWN",
+      "reason": "V2 FixedPoint32 prices are present but token decimals and exact liquidator reward allocation were not reconciled"
+    }
+  },
+  "threshold_margins": {
+    "events_above_min": 955,
+    "liquidators_above_min": 20,
+    "top1_headroom": -0.098744769874477
+  },
+  "verdict": {
+    "state": "TOP1_THRESHOLD_NOT_MET",
+    "candidate_for_economic": false,
+    "criteria": {
+      "min_events": 1,
+      "min_liquidators": 3,
+      "max_top1_exclusive": 0.6
+    }
+  },
+  "restart_condition": {
+    "min_events": 1,
+    "min_liquidators": 3,
+    "max_top1_exclusive": 0.6,
+    "requires_complete_30d_coverage": true
+  },
+  "raw_evidence": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/move_module_struct_schema.raw",
+      "sha256": "3f3ba371f26f06ec03869395d798ab1be55270493e7465c1a652551819489f1e",
+      "status": 200,
+      "bytes": 4003,
+      "request": {
+        "query": "{ m:__type(name:\"MoveModule\"){fields{name type{kind name ofType{kind name ofType{kind name}}}}} s:__type(name:\"MoveStruct\"){fields{name type{kind name ofType{kind name ofType{kind name}}}}} f:__type(name:\"MoveField\"){fields{name type{kind name ofType{kind name ofType{kind name}}}}} a:__type(name:\"Address\"){fields{name type{kind name ofType{kind name}}}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/move_package_fields_schema.raw",
+      "sha256": "75960108a7c7a60afeeb234fc5bfa3f5994f19b7499e4b95ba03f515be54d369",
+      "status": 200,
+      "bytes": 5472,
+      "request": {
+        "query": "{ __type(name:\"MovePackage\"){fields{name args{name type{kind name ofType{kind name}}}}} __type2:__type(name:\"MovePackageConnection\"){fields{name args{name type{kind name ofType{kind name}}}}} __type3:__type(name:\"MoveModuleConnection\"){fields{name args{name type{kind name ofType{kind name}}}}} __type4:__type(name:\"MoveStructConnection\"){fields{name args{name type{kind name ofType{kind name}}}}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/package_key_schema.raw",
+      "sha256": "1503df266c402617350efe7f9c841166a10d948dd4ded7f4b1a0631061fc1034",
+      "status": 200,
+      "bytes": 312,
+      "request": {
+        "query": "{ k:__type(name:\"PackageKey\"){kind inputFields{name type{kind name ofType{kind name}}}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_all_deployment_modules.raw",
+      "sha256": "d8f12bac54764f6bd4d224d375020203d5bf483e7bd32f5ab6aa0ac2a06b5a5e",
+      "status": 200,
+      "bytes": 3186,
+      "request": {
+        "query": "{ multiGetPackages(keys:[\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf\",\"0xc05a9cdf09d2f2451dea08ca72641e013834baef3d2ea5fcfee60a9d1dc3c7d9\",\"0x94395cb33657aff9d8e0b278db498acaab50bad2160d28d4fad1be21687c3357\",\"0xc38f849e81cfe46d4e4320f508ea7dda42934a329d5a6571bb4c3cb6ea63f5da\",\"0xbf47d96986af814ed74342fc6e90f2f35b995958c7f372c3a2501853f935b3cd\",\"0x38fe42a5a69f7eb3635404389e8003be9457b1a5c873f133184648c7e9bd47b7\",\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e\",\"0x32243989d7363f209bbfc54112db408b24a01b27a3b0b3928e541daa18b2d5eb\",\"0x157854718810185bd2400b7bf19ef7a86ad8dd87be2515576ae32b5ede32201b\",\"0xc2596018248934aa86b3065390bf69ba5f7007e34df7e4032b736eb256f82f1c\",\"0xa45b8ffca59e5b44ec7c04481a04cb620b0e07b2b183527bca4e5f32372c5f1a\",\"0xe7dbb371a9595631f7964b7ece42255ad0e738cc85fe6da26c7221b220f01af6\",\"0xb32236966eeb02ee85f8a49352f3dda0082433e94a0536ebe354ce911393f497\",\"0x3fc1f14ca1017cff1df9cd053ce1f55251e9df3019d728c7265f028bb87f0f97\",\"0x578374a1f5182013268bbe9b2b080c5d14cbed1a48f9990c5f8a1c33bf100e69\",\"0x83bbe0b3985c5e3857803e2678899b03f3c4a31be75006ab03faf268c014ce41\",\"0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d\",\"0xfb5f493e0f6c26e0f8d4d3d06a1f356606484838b0a46f948532c2a7e0f06be7\",\"0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805\"]) { address version modules(first:100) { nodes { name structs(first:100) { nodes { name fullyQualifiedName fields { name type { repr } } } } } } }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_canonical_liquidation_events_page_001.raw",
+      "sha256": "cd876b4ee5e235655a97093db5cfc0d5e0e94d96b6ce3f77e9ef3367a4b54f8a",
+      "status": 200,
+      "bytes": 34501,
+      "request": {
+        "query": "{ v1:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:321345000,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_current_deployed_liquidate_disassembly.raw",
+      "sha256": "5e8eb88db6e884c4c85ee53d8968071b718a06fa316bb23245d0d54d4a3510b7",
+      "status": 200,
+      "bytes": 9160,
+      "request": {
+        "query": "{ multiGetPackages(keys:[{address:\"0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805\",version:19}]){address version module(name:\"liquidate\"){name disassembly}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_daily_checkpoint_boundaries.raw",
+      "sha256": "d24c473df44f8c77cbcbf1a9f73cf1578c46fe5b20a90a4476d43f606e4f5edc",
+      "status": 200,
+      "bytes": 2666,
+      "request": {
+        "query": "{ d0:checkpoints(first:1,filter:{atCheckpoint:321345000}){nodes{sequenceNumber timestamp}} d1:checkpoints(first:1,filter:{atCheckpoint:321726514}){nodes{sequenceNumber timestamp}} d2:checkpoints(first:1,filter:{atCheckpoint:322108028}){nodes{sequenceNumber timestamp}} d3:checkpoints(first:1,filter:{atCheckpoint:322489542}){nodes{sequenceNumber timestamp}} d4:checkpoints(first:1,filter:{atCheckpoint:322871055}){nodes{sequenceNumber timestamp}} d5:checkpoints(first:1,filter:{atCheckpoint:323252569}){nodes{sequenceNumber timestamp}} d6:checkpoints(first:1,filter:{atCheckpoint:323634083}){nodes{sequenceNumber timestamp}} d7:checkpoints(first:1,filter:{atCheckpoint:324015597}){nodes{sequenceNumber timestamp}} d8:checkpoints(first:1,filter:{atCheckpoint:324397111}){nodes{sequenceNumber timestamp}} d9:checkpoints(first:1,filter:{atCheckpoint:324778625}){nodes{sequenceNumber timestamp}} d10:checkpoints(first:1,filter:{atCheckpoint:325160139}){nodes{sequenceNumber timestamp}} d11:checkpoints(first:1,filter:{atCheckpoint:325541653}){nodes{sequenceNumber timestamp}} d12:checkpoints(first:1,filter:{atCheckpoint:325923166}){nodes{sequenceNumber timestamp}} d13:checkpoints(first:1,filter:{atCheckpoint:326304680}){nodes{sequenceNumber timestamp}} d14:checkpoints(first:1,filter:{atCheckpoint:326686194}){nodes{sequenceNumber timestamp}} d15:checkpoints(first:1,filter:{atCheckpoint:327067708}){nodes{sequenceNumber timestamp}} d16:checkpoints(first:1,filter:{atCheckpoint:327449222}){nodes{sequenceNumber timestamp}} d17:checkpoints(first:1,filter:{atCheckpoint:327830736}){nodes{sequenceNumber timestamp}} d18:checkpoints(first:1,filter:{atCheckpoint:328212250}){nodes{sequenceNumber timestamp}} d19:checkpoints(first:1,filter:{atCheckpoint:328593763}){nodes{sequenceNumber timestamp}} d20:checkpoints(first:1,filter:{atCheckpoint:328975277}){nodes{sequenceNumber timestamp}} d21:checkpoints(first:1,filter:{atCheckpoint:329356791}){nodes{sequenceNumber timestamp}} d22:checkpoints(first:1,filter:{atCheckpoint:329738305}){nodes{sequenceNumber timestamp}} d23:checkpoints(first:1,filter:{atCheckpoint:330119819}){nodes{sequenceNumber timestamp}} d24:checkpoints(first:1,filter:{atCheckpoint:330501333}){nodes{sequenceNumber timestamp}} d25:checkpoints(first:1,filter:{atCheckpoint:330882847}){nodes{sequenceNumber timestamp}} d26:checkpoints(first:1,filter:{atCheckpoint:331264361}){nodes{sequenceNumber timestamp}} d27:checkpoints(first:1,filter:{atCheckpoint:331645874}){nodes{sequenceNumber timestamp}} d28:checkpoints(first:1,filter:{atCheckpoint:332027388}){nodes{sequenceNumber timestamp}} d29:checkpoints(first:1,filter:{atCheckpoint:332408902}){nodes{sequenceNumber timestamp}} d30:checkpoints(first:1,filter:{atCheckpoint:332790416}){nodes{sequenceNumber timestamp}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_deployment_type_origins.raw",
+      "sha256": "d983a573a9461a77025754777fde483310d837859d8237102758bb57e37d2906",
+      "status": 200,
+      "bytes": 187580,
+      "request": {
+        "query": "{ multiGetPackages(keys:[{address:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf\",version:1},{address:\"0xc05a9cdf09d2f2451dea08ca72641e013834baef3d2ea5fcfee60a9d1dc3c7d9\",version:2},{address:\"0x94395cb33657aff9d8e0b278db498acaab50bad2160d28d4fad1be21687c3357\",version:3},{address:\"0xc38f849e81cfe46d4e4320f508ea7dda42934a329d5a6571bb4c3cb6ea63f5da\",version:4},{address:\"0xbf47d96986af814ed74342fc6e90f2f35b995958c7f372c3a2501853f935b3cd\",version:5},{address:\"0x38fe42a5a69f7eb3635404389e8003be9457b1a5c873f133184648c7e9bd47b7\",version:6},{address:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e\",version:7},{address:\"0x32243989d7363f209bbfc54112db408b24a01b27a3b0b3928e541daa18b2d5eb\",version:8},{address:\"0x157854718810185bd2400b7bf19ef7a86ad8dd87be2515576ae32b5ede32201b\",version:9},{address:\"0xc2596018248934aa86b3065390bf69ba5f7007e34df7e4032b736eb256f82f1c\",version:10},{address:\"0xa45b8ffca59e5b44ec7c04481a04cb620b0e07b2b183527bca4e5f32372c5f1a\",version:11},{address:\"0xe7dbb371a9595631f7964b7ece42255ad0e738cc85fe6da26c7221b220f01af6\",version:12},{address:\"0xb32236966eeb02ee85f8a49352f3dda0082433e94a0536ebe354ce911393f497\",version:13},{address:\"0x3fc1f14ca1017cff1df9cd053ce1f55251e9df3019d728c7265f028bb87f0f97\",version:14},{address:\"0x578374a1f5182013268bbe9b2b080c5d14cbed1a48f9990c5f8a1c33bf100e69\",version:15},{address:\"0x83bbe0b3985c5e3857803e2678899b03f3c4a31be75006ab03faf268c014ce41\",version:16},{address:\"0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d\",version:17},{address:\"0xfb5f493e0f6c26e0f8d4d3d06a1f356606484838b0a46f948532c2a7e0f06be7\",version:18},{address:\"0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805\",version:19}]) { address version typeOrigins { module struct definingId } } }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_deployment_type_origins_attempt_1.raw",
+      "sha256": "c9e81a0fefcc58ae531b3e8f03f3c01a2e92ad8b308248f0870611f2b1767038",
+      "status": 200,
+      "bytes": 260,
+      "request": {
+        "query": "{ multiGetPackages(keys:[\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf\",\"0xc05a9cdf09d2f2451dea08ca72641e013834baef3d2ea5fcfee60a9d1dc3c7d9\",\"0x94395cb33657aff9d8e0b278db498acaab50bad2160d28d4fad1be21687c3357\",\"0xc38f849e81cfe46d4e4320f508ea7dda42934a329d5a6571bb4c3cb6ea63f5da\",\"0xbf47d96986af814ed74342fc6e90f2f35b995958c7f372c3a2501853f935b3cd\",\"0x38fe42a5a69f7eb3635404389e8003be9457b1a5c873f133184648c7e9bd47b7\",\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e\",\"0x32243989d7363f209bbfc54112db408b24a01b27a3b0b3928e541daa18b2d5eb\",\"0x157854718810185bd2400b7bf19ef7a86ad8dd87be2515576ae32b5ede32201b\",\"0xc2596018248934aa86b3065390bf69ba5f7007e34df7e4032b736eb256f82f1c\",\"0xa45b8ffca59e5b44ec7c04481a04cb620b0e07b2b183527bca4e5f32372c5f1a\",\"0xe7dbb371a9595631f7964b7ece42255ad0e738cc85fe6da26c7221b220f01af6\",\"0xb32236966eeb02ee85f8a49352f3dda0082433e94a0536ebe354ce911393f497\",\"0x3fc1f14ca1017cff1df9cd053ce1f55251e9df3019d728c7265f028bb87f0f97\",\"0x578374a1f5182013268bbe9b2b080c5d14cbed1a48f9990c5f8a1c33bf100e69\",\"0x83bbe0b3985c5e3857803e2678899b03f3c4a31be75006ab03faf268c014ce41\",\"0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d\",\"0xfb5f493e0f6c26e0f8d4d3d06a1f356606484838b0a46f948532c2a7e0f06be7\",\"0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805\"]) { address version typeOrigins { module struct definingId } } }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_daily_bands_page_001.raw",
+      "sha256": "76a9b2d4fb1c4f886bbec0fdd710e39cd424db13591783cdb866856a9fff8eb6",
+      "status": 200,
+      "bytes": 178,
+      "request": {
+        "query": "{ a0:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b0:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a1:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b1:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a2:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:322108028,beforeCheckpoint:322489542}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b2:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:322108028,beforeCheckpoint:322489542}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a3:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:322489542,beforeCheckpoint:322871055}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b3:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:322489542,beforeCheckpoint:322871055}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a4:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:322871055,beforeCheckpoint:323252569}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b4:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:322871055,beforeCheckpoint:323252569}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a5:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:323252569,beforeCheckpoint:323634083}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b5:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:323252569,beforeCheckpoint:323634083}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a6:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:323634083,beforeCheckpoint:324015597}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b6:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:323634083,beforeCheckpoint:324015597}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a7:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:324015597,beforeCheckpoint:324397111}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b7:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:324015597,beforeCheckpoint:324397111}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a8:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:324397111,beforeCheckpoint:324778625}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b8:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:324397111,beforeCheckpoint:324778625}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a9:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:324778625,beforeCheckpoint:325160139}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b9:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:324778625,beforeCheckpoint:325160139}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a10:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:325160139,beforeCheckpoint:325541653}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b10:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:325160139,beforeCheckpoint:325541653}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a11:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:325541653,beforeCheckpoint:325923166}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b11:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:325541653,beforeCheckpoint:325923166}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a12:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:325923166,beforeCheckpoint:326304680}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b12:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:325923166,beforeCheckpoint:326304680}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a13:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:326304680,beforeCheckpoint:326686194}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b13:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:326304680,beforeCheckpoint:326686194}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a14:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:326686194,beforeCheckpoint:327067708}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b14:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:326686194,beforeCheckpoint:327067708}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a15:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:327067708,beforeCheckpoint:327449222}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b15:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:327067708,beforeCheckpoint:327449222}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a16:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:327449222,beforeCheckpoint:327830736}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b16:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:327449222,beforeCheckpoint:327830736}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a17:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:327830736,beforeCheckpoint:328212250}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b17:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:327830736,beforeCheckpoint:328212250}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a18:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:328212250,beforeCheckpoint:328593763}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b18:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:328212250,beforeCheckpoint:328593763}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a19:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:328593763,beforeCheckpoint:328975277}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b19:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:328593763,beforeCheckpoint:328975277}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a20:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:328975277,beforeCheckpoint:329356791}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b20:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:328975277,beforeCheckpoint:329356791}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a21:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:329356791,beforeCheckpoint:329738305}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b21:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:329356791,beforeCheckpoint:329738305}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a22:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:329738305,beforeCheckpoint:330119819}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b22:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:329738305,beforeCheckpoint:330119819}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a23:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:330119819,beforeCheckpoint:330501333}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b23:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:330119819,beforeCheckpoint:330501333}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a24:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:330501333,beforeCheckpoint:330882847}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b24:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:330501333,beforeCheckpoint:330882847}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a25:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:330882847,beforeCheckpoint:331264361}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b25:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:330882847,beforeCheckpoint:331264361}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a26:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:331264361,beforeCheckpoint:331645874}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b26:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:331264361,beforeCheckpoint:331645874}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a27:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:331645874,beforeCheckpoint:332027388}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b27:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:331645874,beforeCheckpoint:332027388}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a28:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:332027388,beforeCheckpoint:332408902}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b28:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:332027388,beforeCheckpoint:332408902}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} a29:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:332408902,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} b29:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:332408902,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_002.raw",
+      "sha256": "4d694ebc72ce07b1fb034a9baaf455431033623cb232ae63dcda4589cb6bd725",
+      "status": 200,
+      "bytes": 84246,
+      "request": {
+        "query": "{ v2_d0_p2:events(first:50,after:\"KAFCDgiWxrKZARCYofn+FRgE\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d1_p2:events(first:50,after:\"KAFCDgj9ub2ZARC+0raAFhgD\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d14_p2:events(first:50,after:\"KAFCDgjZkOybARDxzuK+FhgF\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:326686194,beforeCheckpoint:327067708}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 0,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d0_p2",
+              "page_number": 2,
+              "after_cursor": "KAFCDgiWxrKZARCYofn+FRgE"
+            },
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p2",
+              "page_number": 2,
+              "after_cursor": "KAFCDgj9ub2ZARC+0raAFhgD"
+            },
+            {
+              "interval_index": 14,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d14_p2",
+              "page_number": 2,
+              "after_cursor": "KAFCDgjZkOybARDxzuK+FhgF"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_003.raw",
+      "sha256": "c277a195a17d9ff87c3667ed55520c453aeeb266b5a478e872efca122168d67d",
+      "status": 200,
+      "bytes": 68337,
+      "request": {
+        "query": "{ v2_d0_p3:events(first:50,after:\"KAFCDgjwybKZARC74Pn+FRgF\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d1_p3:events(first:50,after:\"KAFCDgj8u7+ZARD94NmAFhgA\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 0,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d0_p3",
+              "page_number": 3,
+              "after_cursor": "KAFCDgjwybKZARC74Pn+FRgF"
+            },
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p3",
+              "page_number": 3,
+              "after_cursor": "KAFCDgj8u7+ZARD94NmAFhgA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_004.raw",
+      "sha256": "fab7497515d78d8366d7f89e436fd45df50adbcac2187003ff6ffbe04885e8fe",
+      "status": 200,
+      "bytes": 68327,
+      "request": {
+        "query": "{ v2_d0_p4:events(first:50,after:\"KAFCDgiJzLKZARDIg/r+FRgH\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d1_p4:events(first:50,after:\"KAFCDgiI4MiZARDl6/2BFhgD\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 0,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d0_p4",
+              "page_number": 4,
+              "after_cursor": "KAFCDgiJzLKZARDIg/r+FRgH"
+            },
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p4",
+              "page_number": 4,
+              "after_cursor": "KAFCDgiI4MiZARDl6/2BFhgD"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_005.raw",
+      "sha256": "3b6055e06d6f95e8c57c67d99e1a23530b596e0c71f5da5fdc2a925b81c0c0e9",
+      "status": 200,
+      "bytes": 68378,
+      "request": {
+        "query": "{ v2_d0_p5:events(first:50,after:\"KAFCDgjE0rKZARD07fr+FRgF\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d1_p5:events(first:50,after:\"KAFCDgjF58iZARCc6v6BFhgD\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 0,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d0_p5",
+              "page_number": 5,
+              "after_cursor": "KAFCDgjE0rKZARD07fr+FRgF"
+            },
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p5",
+              "page_number": 5,
+              "after_cursor": "KAFCDgjF58iZARCc6v6BFhgD"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_006.raw",
+      "sha256": "ba9a803cfe4a545190634a2d4bc32b739feb1f9f3cb6420bc99621ebd40e8490",
+      "status": 200,
+      "bytes": 50597,
+      "request": {
+        "query": "{ v2_d0_p6:events(first:50,after:\"KAFCDgiDi7OZARDxxoL/FRgF\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d1_p6:events(first:50,after:\"KAFCDgi1zsmZARCIuo2CFhgA\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 0,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d0_p6",
+              "page_number": 6,
+              "after_cursor": "KAFCDgiDi7OZARDxxoL/FRgF"
+            },
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p6",
+              "page_number": 6,
+              "after_cursor": "KAFCDgi1zsmZARCIuo2CFhgA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_007.raw",
+      "sha256": "d343d72aa21e5362b32f3adb5a6c869252a15bace5551e93defe32b27361342a",
+      "status": 200,
+      "bytes": 34131,
+      "request": {
+        "query": "{ v2_d1_p7:events(first:50,after:\"KAFCDgj90smZARDoh46CFhgA\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p7",
+              "page_number": 7,
+              "after_cursor": "KAFCDgj90smZARDoh46CFhgA"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_008.raw",
+      "sha256": "bc630a7f878f349c1b74f4c5e75b085461632913ba759712756799fbfb8bef36",
+      "status": 200,
+      "bytes": 34094,
+      "request": {
+        "query": "{ v2_d1_p8:events(first:50,after:\"KAFCDgjjh8qZARCjwJaCFhgB\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p8",
+              "page_number": 8,
+              "after_cursor": "KAFCDgjjh8qZARCjwJaCFhgB"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_followup_page_009.raw",
+      "sha256": "d65a1bb07322616e5a31c018eb83478956b5562ab847d955fa7663aceecce1a0",
+      "status": 200,
+      "bytes": 13787,
+      "request": {
+        "query": "{ v2_d1_p9:events(first:50,after:\"KAFCDgjbisqZARCd9ZaCFhgB\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "interval_index": 1,
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "alias": "v2_d1_p9",
+              "page_number": 9,
+              "after_cursor": "KAFCDgjbisqZARCd9ZaCFhgB"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_00_page_001.raw",
+      "sha256": "423cdc8604aca04c9c4067af7a3790b942a712c3162d505c0fb6de3073b4547f",
+      "status": 200,
+      "bytes": 68725,
+      "request": {
+        "query": "{ v1_d0:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d0:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:321726514}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d1:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d1:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321726514,beforeCheckpoint:322108028}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d0",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 0,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d0",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 0,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d1",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 1,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d1",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 1,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_02_page_001.raw",
+      "sha256": "c0a764c2cee8443b82ec515fe983444d348c72fd778c1e4b06b08c8e746d0f80",
+      "status": 200,
+      "bytes": 2455,
+      "request": {
+        "query": "{ v1_d2:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:322108028,beforeCheckpoint:322489542}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d2:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:322108028,beforeCheckpoint:322489542}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d3:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:322489542,beforeCheckpoint:322871055}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d3:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:322489542,beforeCheckpoint:322871055}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d2",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 2,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d2",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 2,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d3",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 3,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d3",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 3,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_04_page_001.raw",
+      "sha256": "b7cc2b6b8d9076618b7b74d630cb750190b46e33311145f93bac81434779cc2a",
+      "status": 200,
+      "bytes": 3846,
+      "request": {
+        "query": "{ v1_d4:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:322871055,beforeCheckpoint:323252569}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d4:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:322871055,beforeCheckpoint:323252569}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d5:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:323252569,beforeCheckpoint:323634083}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d5:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:323252569,beforeCheckpoint:323634083}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d4",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 4,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d4",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 4,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d5",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 5,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d5",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 5,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_06_page_001.raw",
+      "sha256": "570f7c7448bd5d9ef9be35a9187f86387ee05e697dae58f039feecce64846d44",
+      "status": 200,
+      "bytes": 1771,
+      "request": {
+        "query": "{ v1_d6:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:323634083,beforeCheckpoint:324015597}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d6:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:323634083,beforeCheckpoint:324015597}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d7:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:324015597,beforeCheckpoint:324397111}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d7:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:324015597,beforeCheckpoint:324397111}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d6",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 6,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d6",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 6,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d7",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 7,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d7",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 7,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_08_page_001.raw",
+      "sha256": "3f745b0bd2c1363a4cb148722d69e7f71a7df82c7d37ec06fe24d38bb73229d5",
+      "status": 200,
+      "bytes": 2458,
+      "request": {
+        "query": "{ v1_d8:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:324397111,beforeCheckpoint:324778625}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d8:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:324397111,beforeCheckpoint:324778625}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d9:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:324778625,beforeCheckpoint:325160139}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d9:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:324778625,beforeCheckpoint:325160139}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d8",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 8,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d8",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 8,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d9",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 9,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d9",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 9,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_10_page_001.raw",
+      "sha256": "1c7ffa738e00ea18906059f1442635b19c0402c6d0ed3752dc68c02b7f465ec0",
+      "status": 200,
+      "bytes": 3145,
+      "request": {
+        "query": "{ v1_d10:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:325160139,beforeCheckpoint:325541653}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d10:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:325160139,beforeCheckpoint:325541653}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d11:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:325541653,beforeCheckpoint:325923166}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d11:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:325541653,beforeCheckpoint:325923166}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d10",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 10,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d10",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 10,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d11",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 11,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d11",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 11,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_12_page_001.raw",
+      "sha256": "c97358c2584588b53ad437c315f8e72be4f2031f762c471183ffe8c0dbfe49c0",
+      "status": 200,
+      "bytes": 26340,
+      "request": {
+        "query": "{ v1_d12:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:325923166,beforeCheckpoint:326304680}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d12:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:325923166,beforeCheckpoint:326304680}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d13:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:326304680,beforeCheckpoint:326686194}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d13:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:326304680,beforeCheckpoint:326686194}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d12",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 12,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d12",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 12,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d13",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 13,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d13",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 13,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_14_page_001.raw",
+      "sha256": "368fe3f1793b18b7e89ae4d7c36bdd212c14137fcaa1d2d1818d84f78919e5d6",
+      "status": 200,
+      "bytes": 41402,
+      "request": {
+        "query": "{ v1_d14:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:326686194,beforeCheckpoint:327067708}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d14:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:326686194,beforeCheckpoint:327067708}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d15:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:327067708,beforeCheckpoint:327449222}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d15:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:327067708,beforeCheckpoint:327449222}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d14",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 14,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d14",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 14,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d15",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 15,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d15",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 15,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_16_page_001.raw",
+      "sha256": "4b4756ff555fc435167e636f9ec1e07f1c3d09ae4510c3e5086efb17e1682f79",
+      "status": 200,
+      "bytes": 16202,
+      "request": {
+        "query": "{ v1_d16:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:327449222,beforeCheckpoint:327830736}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d16:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:327449222,beforeCheckpoint:327830736}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d17:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:327830736,beforeCheckpoint:328212250}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d17:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:327830736,beforeCheckpoint:328212250}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d16",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 16,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d16",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 16,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d17",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 17,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d17",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 17,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_18_page_001.raw",
+      "sha256": "28fe2f464f4f11b0e9caf9a7b9b26391f3560601446e7faee7c02b59474b8d2c",
+      "status": 200,
+      "bytes": 14903,
+      "request": {
+        "query": "{ v1_d18:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:328212250,beforeCheckpoint:328593763}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d18:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:328212250,beforeCheckpoint:328593763}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d19:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:328593763,beforeCheckpoint:328975277}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d19:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:328593763,beforeCheckpoint:328975277}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d18",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 18,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d18",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 18,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d19",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 19,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d19",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 19,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_20_page_001.raw",
+      "sha256": "ca4fa19fa3f619b0506c0546a75489f740d357f9b7b8c8a2fb1b9245b4a606fb",
+      "status": 200,
+      "bytes": 1082,
+      "request": {
+        "query": "{ v1_d20:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:328975277,beforeCheckpoint:329356791}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d20:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:328975277,beforeCheckpoint:329356791}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d21:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:329356791,beforeCheckpoint:329738305}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d21:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:329356791,beforeCheckpoint:329738305}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d20",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 20,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d20",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 20,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d21",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 21,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d21",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 21,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_22_page_001.raw",
+      "sha256": "66b666fec73b473c3b4291f9614d4899f6f2c43ef1c7d9e306fb6bedab3672a7",
+      "status": 200,
+      "bytes": 12776,
+      "request": {
+        "query": "{ v1_d22:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:329738305,beforeCheckpoint:330119819}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d22:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:329738305,beforeCheckpoint:330119819}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d23:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:330119819,beforeCheckpoint:330501333}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d23:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:330119819,beforeCheckpoint:330501333}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d22",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 22,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d22",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 22,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d23",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 23,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d23",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 23,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_24_page_001.raw",
+      "sha256": "f38d47e5c32d4826a77c193187bcaaa7ec75f3a1d44493c8e024c6b35f1fc28e",
+      "status": 200,
+      "bytes": 8668,
+      "request": {
+        "query": "{ v1_d24:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:330501333,beforeCheckpoint:330882847}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d24:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:330501333,beforeCheckpoint:330882847}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d25:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:330882847,beforeCheckpoint:331264361}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d25:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:330882847,beforeCheckpoint:331264361}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d24",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 24,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d24",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 24,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d25",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 25,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d25",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 25,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_26_page_001.raw",
+      "sha256": "062acb8da03b5e82aa7ce0b52d0720a7606cae44ce95b0189a1abf0c2899c6a5",
+      "status": 200,
+      "bytes": 14195,
+      "request": {
+        "query": "{ v1_d26:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:331264361,beforeCheckpoint:331645874}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d26:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:331264361,beforeCheckpoint:331645874}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d27:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:331645874,beforeCheckpoint:332027388}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d27:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:331645874,beforeCheckpoint:332027388}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d26",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 26,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d26",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 26,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d27",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 27,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d27",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 27,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_events_interval_28_page_001.raw",
+      "sha256": "836d50baa63a28d14fb01b9b02584f18b8650c5a027725f681f48a57795e2182",
+      "status": 200,
+      "bytes": 20397,
+      "request": {
+        "query": "{ v1_d28:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:332027388,beforeCheckpoint:332408902}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d28:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:332027388,beforeCheckpoint:332408902}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v1_d29:events(first:50,filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\",afterCheckpoint:332408902,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} v2_d29:events(first:50,filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:332408902,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} }",
+        "meta": {
+          "aliases": [
+            {
+              "alias": "v1_d28",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 28,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d28",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 28,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v1_d29",
+              "event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+              "interval_index": 29,
+              "page_number": 1,
+              "after_cursor": null
+            },
+            {
+              "alias": "v2_d29",
+              "event_type": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2",
+              "interval_index": 29,
+              "page_number": 1,
+              "after_cursor": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_page_002_and_current_liquidate_module.raw",
+      "sha256": "26e8c57b88450038f3bb715d80296f492ff7f0e1eeb23a245f72fc8b8f6c64b3",
+      "status": 200,
+      "bytes": 36327,
+      "request": {
+        "query": "{ v2:events(first:50,after:\"KAFCDgiWxrKZARCYofn+FRgE\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} pkg:multiGetPackages(keys:[{address:\"0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805\",version:19}]){address version module(name:\"liquidate\"){name functions(first:50){nodes{name}} structs(first:50){nodes{name fullyQualifiedName fields{name type{repr}}}}}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/scallop_page_002_and_current_liquidate_module_attempt_1.raw",
+      "sha256": "93de5ff5f6a927f5e7342aafbec6e68685f5af1ef1b8af27e90f819bd0cdac0a",
+      "status": 200,
+      "bytes": 208,
+      "request": {
+        "query": "{ v2:events(first:50,after:\"KAFCDgiWxrKZARCYofn+FRgE\",filter:{type:\"0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e::liquidate::LiquidateEventV2\",afterCheckpoint:321345000,beforeCheckpoint:332790416}){nodes{sequenceNumber timestamp contents{json} transaction{digest}} pageInfo{hasNextPage endCursor}} pkg:multiGetPackages(keys:[{address:\"0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805\",version:19}]){address version typeOrigins{module struct definingId} module(name:\"liquidate\"){name functions(first:100){nodes{name}} structs(first:100){nodes{name fullyQualifiedName fields{name type{repr}}}}} } }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/type_origin_object_schema.raw",
+      "sha256": "e7f1ba259d055618eaa459d3b9d48a46e8fa22931ab8e0701949f182baa0b63f",
+      "status": 200,
+      "bytes": 11587,
+      "request": {
+        "query": "{ p:__type(name:\"MovePackage\"){fields{name type{kind name ofType{kind name ofType{kind name ofType{kind name}}}}}} addr:__type(name:\"Query\"){fields{name args{name type{kind name ofType{kind name ofType{kind name}}}}}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/type_origin_schema.raw",
+      "sha256": "b560366696ea5d226e1efa722f9cd0f86ae294fad54e20cb2e5a1f22cb354d0f",
+      "status": 200,
+      "bytes": 861,
+      "request": {
+        "query": "{ o:__type(name:\"MoveTypeOrigin\"){fields{name type{kind name ofType{kind name ofType{kind name}}}}} d:__type(name:\"MoveDatatype\"){fields{name type{kind name ofType{kind name ofType{kind name}}}}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high/type_origin_schema2.raw",
+      "sha256": "29e21712b53be93d38750b7be72a5976c8f265ef28d3fc1f3049a1daff4192c3",
+      "status": 200,
+      "bytes": 259,
+      "request": {
+        "query": "{ __type(name:\"TypeOrigin\"){fields{name type{kind name ofType{kind name}}}} }"
+      }
+    }
+  ],
+  "field_semantics": {
+    "liquidator": "Move event field liquidator, used as actor (borrower is not substituted)",
+    "repay_on_behalf": "debt principal, not reward",
+    "repay_revenue": "protocol-side revenue, not reward",
+    "liq_amount": "collateral seized raw amount, not USD reward",
+    "gross_reward": "UNKNOWN; event types do not isolate liquidator realized gross profit",
+    "successful_tx": "events are committed chain outputs; failed transaction executions do not commit events, so each observed event digest is successful by event-presence semantics"
+  },
+  "alpha_fi_scope": "NOT_APPLICABLE: task scope is Scallop; AlphaFi not audited here",
+  "execution_limits": {
+    "endpoint": "https://graphql.mainnet.sui.io/graphql",
+    "minimum_interval_seconds": 20.2,
+    "max_attempts": 180,
+    "max_response_bytes": 8388608,
+    "concurrency": 1,
+    "raw_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high"
+  }
+}

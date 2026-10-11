@@ -193,3 +193,5 @@
 | 2026-10-11T12:02:02.533627+00:00 | T103 NG3 | codex gpt-6-luna high | 一级12:05明确high实现口径新题 | RUNNING 24072/watcher24068 deadline2026-10-11T13:01:31.146996+00:00 | 独立题共享端点总限速；top10与净额真证；不自动影子 |
 
 | 2026-10-11T12:05:01.832204+00:00 | T104 NG3 12:25 entity spec clarification | codex gpt-6-luna high 同档一次 | 用户明确新口径，旧24072保partial后停止，不计失败 | RUNNING 26444/watcher26442 deadline13:01:31Z不延长 | sender+非协议收款全币净变动；10/08及剔除日；旧notify superseded |
+
+| 2026-10-11T12:09:21.043065+00:00 | T105 NH_SCALLOP high两轮收口 | codex gpt-6-luna high | b346d4e6；38SHA/7tests/3raw；956/405/23/top1 69.87% | PARTIAL_ACCEPTED SCREEN_FAIL_OBSERVED | 29内部checkpoint边界覆盖未证，完整经济UNKNOWN；不第三轮/经济深挖 |
