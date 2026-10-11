@@ -1,0 +1,106 @@
+{
+  "code_commit": "92188689",
+  "index_commit": "3889b73a",
+  "tests": 15,
+  "all_batches_verified": 1578,
+  "mac_elements": 18927,
+  "root_preflight_elements": 1,
+  "task_elements": 18928,
+  "cycle_count": 3338,
+  "hit_count": 5,
+  "fn_count": 759,
+  "fn_no_signal": 123,
+  "fn_signal_no_order": 636,
+  "fp_upper": 261,
+  "order_unknown": 3,
+  "raw_case_checks": [
+    {
+      "label": "Hit",
+      "tx": "0x152399fe7910bcbce32ea06fc523abc353913b04d1aa89f711750e15913e3e7a",
+      "block": 85316971,
+      "idx": 67,
+      "gas_native_wei": 9620540000000,
+      "receipt_identity_and_actor_raw_net_verified": true,
+      "full_tx_value": "0x0",
+      "lag": 1
+    },
+    {
+      "label": "Hit",
+      "tx": "0x4cf87f4d5f1623ebf9884f6544a93180ab4b62b227b76f2acca4fb8f14e3ed28",
+      "block": 85334618,
+      "idx": 3,
+      "gas_native_wei": 8942193782000,
+      "receipt_identity_and_actor_raw_net_verified": true,
+      "full_tx_value": "0x0",
+      "lag": 1
+    },
+    {
+      "label": "Hit",
+      "tx": "0xd7e82a6d02c530e3ea1a3da5c963e25dbc9a0e3430a7fcd1d7683a59ec5929b1",
+      "block": 85357488,
+      "idx": 10,
+      "gas_native_wei": 6984680000000,
+      "receipt_identity_and_actor_raw_net_verified": true,
+      "full_tx_value": "0x0",
+      "lag": 1
+    },
+    {
+      "label": "FN",
+      "tx": "0xc0f37f0a22bfc7b6ac03638a51e9f7138452cfd88b1386617399d352a39424f0",
+      "block": 85297701,
+      "idx": 2,
+      "gas_native_wei": 7074955566000,
+      "receipt_identity_and_actor_raw_net_verified": true,
+      "fn_subtype": "signal_no_order",
+      "signal_count": 9
+    },
+    {
+      "label": "FN",
+      "tx": "0x13d2481ce23886a0decc84704c6cd6812c8e2bf669469f99b331f3804ca321e4",
+      "block": 85297914,
+      "idx": 3,
+      "gas_native_wei": 3473013700000,
+      "receipt_identity_and_actor_raw_net_verified": true,
+      "fn_subtype": "signal_no_order",
+      "signal_count": 2
+    },
+    {
+      "label": "FN",
+      "tx": "0xc525d67e6789d4c6b279dc05a4a2c4d9b2c5d2d40886e20ea7593cd81740b8c9",
+      "block": 85297927,
+      "idx": 4,
+      "gas_native_wei": 5167871240000,
+      "receipt_identity_and_actor_raw_net_verified": true,
+      "fn_subtype": "signal_no_order",
+      "signal_count": 2
+    },
+    {
+      "label": "FP",
+      "order": "3c71835709058deabfec48f1d9060da76b5ca94c177e7a7cae5bc9d27adf6712",
+      "signal_block": 85300017,
+      "raw_order_equal": true
+    },
+    {
+      "label": "FP",
+      "order": "549e362938624805b4459aa0777a8d11ebc76e90b3b6aa2d6414404b43fed510",
+      "signal_block": 85300058,
+      "raw_order_equal": true
+    },
+    {
+      "label": "FP",
+      "order": "be80a6711e53942ea68e7ad2aa10808797be534f64502db7e86b5ff876122a3d",
+      "signal_block": 85300058,
+      "raw_order_equal": true
+    }
+  ],
+  "scope": "PARTIAL_ACCEPT observed token-cycle/poolset labels only; WETH/native economic closure unknown",
+  "source_SHA": "65a8d79ff4342e5e9cdd49bcee19c394df9b4997232285164becea2a4e756ece",
+  "root_replay_semantic_equal": true,
+  "root_replay_difference": {
+    "range_success_intervals": [
+      10023,
+      10041
+    ]
+  },
+  "range_interval_duplicate_counter_not_accepted": true
+}

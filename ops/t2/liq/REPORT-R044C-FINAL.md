@@ -1,0 +1,19 @@
+[DONE] R044C补齐采集；按一级00:40Z/01:00Z部分接受观察闭环计数，经济闭环UNKNOWN。
+- 代码92188689/证据索引3889b73a；根15tests OK、diff PASS、完整stage2关键计数复现，3Hit/3FN/3FP原始核验。
+- C请求18928/20000（mac18927+根预飞1）；同formal累计71473，429/quota/被拦0、峰12rps；gate与隧道收尾。
+- 窗口70012/70012、N+3尾含70015/70015，18块缺口已补，无未覆盖块。
+- 候选10260；receipt10260/10260；1578完整batch SHA/ID/ledger全核，无未终态。
+- 原pending12从Ohio已有raw恢复、原ledger追加provenance，无重试；续作新增4251元素。
+- 观察token-cycle3338（补fulltx后由3800降）；6922未决不等于无套利。
+- 269order：Hit5（3唯一对手tx）、FP上界261、UNKNOWN3；FN759=无信号123+有信号未下单636。
+- 此为观察token闭环/poolset标签，不是全量原子经济套利命中率；未证WETH/内部native不得当正收益。
+- 根Hit3：152399fe…85316971 idx67；4cf87f4d…85334618 idx3；d7e82a6d…85357488 idx10，均N+1、fulltx.value=0。
+- 根FN3：c0f37f0a…85297701 idx2；13d2481c…85297914 idx3；c525d67e…85297927 idx4，raw无交集order/有9、2、2信号。
+- 根FP3：source_line1173/1283/1284载荷逐字核，窗口无相应候选池集合，只是上界。
+- 我方gas已从order载荷取回，3唯一Hit估算9500478672000/9582150120000/9496680000000 nativewei。
+- WETH地址/Deposit/Withdrawal与内部native仍缺证，USD/net/day UNKNOWN；零token净额不当正收益。
+- 次要限制：stage2重跑重复追加18个range区间，interval计数10023→10041未验收；去重块覆盖/Hit/FN/FP等均一致。
+- 官方router双读WETH/getCode SHA、Hit5/FN30经济闭环由D接续（≤500计入D3000），按一级01:00Z要求。
+- 脚本/测试合入只读复跑；raw冻结R044C-final-root-review/data，原workerdata保留。
+- 证据：T001/R044C-RENEWAL-ROOT-ACCEPTANCE.json、RENEWAL-GATE-CLOSED.json；全3x3原始索引。
+- 立即派R044D luna medium45min，以5/759/261/3分桶、30FP报价与改善上限；不改engine、不真钱。
