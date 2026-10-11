@@ -1,0 +1,13 @@
+{
+  "task": "LB-state-source-flash-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-state-source-flash-high",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source/ops/t2/liq/T001/LB-STATE-SOURCE-HIGH.md",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-11T07:57:50.460904+00:00",
+  "deadline_utc": "2026-10-11T08:37:50.460904+00:00",
+  "rationale": "v2 upgrade after medium review failure + bounded repair exit124; implementation and test evidence incomplete",
+  "worker_pid": 20939,
+  "wrapper_pid": 20938,
+  "independent_guard_pid": 20940
+}
