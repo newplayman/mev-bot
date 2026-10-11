@@ -1,0 +1,34 @@
+{
+  "checked_utc": "2026-10-11T07:14:05.630718+00:00",
+  "verdict": "BLOCKED",
+  "reason": "eth_chainId HTTP403 error code1010; no chain identity; ALL_POOL_READS_INVALID",
+  "root_exit": {
+    "exit_code": 2,
+    "ended_utc": "2026-10-11T07:09:36.389949+00:00",
+    "controller_pid": 3201
+  },
+  "request_counts": {
+    "rh": 121,
+    "hl": 160,
+    "rpc": 1
+  },
+  "kind_counts": {
+    "setup": 1,
+    "rh_quote": 119,
+    "hl_xyz_mid": 119,
+    "hl_xyz_mark": 119,
+    "hl_executable_quote": 119,
+    "batch_timing": 20
+  },
+  "pool_calls": 0,
+  "http429": 0,
+  "gross_only": 119,
+  "sha256": {
+    "root_exit.json": "264d0c094b12eaaefbfeeb2fd891c481fea15a9bf9d41203fa179fb5909e40f1",
+    "controller_events.jsonl": "3cf30d3f9fc8c3473260965007914c1179b12ea725a61da099a1c3c7ab737cb5",
+    "request_ledger.jsonl": "587125e9cd03fdcc72cbaca21fd3076f2bdff6a2eec18fdd4e0ea22629cf4467",
+    "normalized.jsonl": "0c9b25c0ebe6b8e50184edc874a056b36ceada8917d81f32e95f6b8ae4ad70a6",
+    "assessment.json": "13fbc7a689881e6737001ba9194cd5e2ae064e6abb1648b8fef5e9f65db97e92"
+  },
+  "rh_min_request_start_gap_seconds": 1.664324125
+}
