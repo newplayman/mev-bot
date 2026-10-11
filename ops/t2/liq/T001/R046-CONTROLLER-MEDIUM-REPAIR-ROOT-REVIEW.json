@@ -1,0 +1,21 @@
+{
+  "status": "BLOCKED_MEDIUM_REPAIR_TIMEOUT",
+  "exit_code": 124,
+  "patch_preserved": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-deployprep-high/medium-repair-preserved.patch",
+  "test_delivery": "NOT_ACCEPTED_NO_COMPLETE_PROOF",
+  "controller_run": false,
+  "probe_count": 0,
+  "pause_performed": false,
+  "high_dispatch": {
+    "task": "R046-trigger-deployprep-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-trigger-1030",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-deployprep-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-deployprep-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T11:48:24.156666+00:00",
+    "deadline_utc": "2026-10-11T12:28:24.156666+00:00",
+    "session_id": "01a12aa5-276a-73f0-b479-08d9a067d429",
+    "rationale": "mediumoriginal+repairtimeout124; controller/health incomplete highonce"
+  }
+}
