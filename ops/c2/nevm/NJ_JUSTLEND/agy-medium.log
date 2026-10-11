@@ -1,0 +1,48 @@
+I have launched the check for the implementation contract `TKEiKtSaqUboeBmZxcSp8Z2CJUDGk4BT3a` on Tronscan and am waiting for the result.
+root agent idle; waiting up to 30m0s for 1 background task(s)
+I have launched the query to check the liquidation whitelist across all 9 JustLend V2 markets on-chain and am waiting for the background task to complete.
+I have launched the query to fetch the minimum loan requirement across all 9 JustLend V2 markets and am waiting for the background task to complete.
+I have launched the on-chain query to fetch the supply and borrow amounts across all 9 markets and am waiting for the background task to complete.
+I have launched the test request to probe JustLend's backend liquidation endpoints and am waiting for the background task to complete.
+I have launched the query to fetch liquidation records from the backend API for both `public` and `bot` types and am waiting for the background task to complete.
+I have launched the calculation script to aggregate TVL and liquidity across JustLend V2 markets and vaults and am waiting for the background task to complete.
+I have launched the script to save the raw response evidence files and calculate their SHA256 checksums, and am waiting for it to finish.
+I have executed the probe test script `probe/probe.py` and am waiting for the background task to complete.
+### JustLend DAO SBM V2 探针研究结果
+
+已完成对 JustLend DAO SBM V2（隔离借贷市场 Moolah 体系）的只读探测与链上取证，所有交付物均已生成并完成 Git 提交。
+
+#### 1. 核心问题回答
+- **链与合约地址**：
+  - 部署链：**TRON 主网**
+  - 核心借贷代理合约（MoolahProxy）：[`TDH4dhmVQQNc1ZNudJwWzBcs2h6ahhWrpp`](https://tronscan.org/#/contract/TDH4dhmVQQNc1ZNudJwWzBcs2h6ahhWrpp)（实现：`TKEiKtSaqUboeBmZxcSp8Z2CJUDGk4BT3a`）
+  - 公开清算代理合约（PublicLiquidatorProxy）：[`TGDuQaHtvadVL5z9PMM874CaehQnwf3qJi`](https://tronscan.org/#/contract/TGDuQaHtvadVL5z9PMM874CaehQnwf3qJi)
+  - 清算入口函数：`liquidate(MarketParams,address,uint256,uint256,bytes)`（核心市场）及 `liquidate(bytes32,address,uint256,uint256)`（公开清算器）
+  - 清算事件：`Liquidate(Id indexed id, address indexed caller, address indexed borrower, uint256 repaidAssets, uint256 repaidShares, uint256 seizedAssets, uint256 badDebtAssets, uint256 badDebtShares)`（Topic0: `0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41`）
+  - 官方来源：[SBM V2 官方文档](https://docs.justlend.org/developers/supply_and_borrow_market/sbmV2/)、[contracts.json](https://docs.justlend.org/developers/contracts.json)
+- **最近 7 天清算数**：
+  - 窗口：`2026-10-04T15:25:06Z` 至 `2026-10-11T15:25:06Z`（最新区块 87019822）
+  - 覆盖率：`FULL`，**成功清算事件数为 0**
+- **独立清算人与份额**：
+  - 7 天内独立清算人：`0`
+  - Top1 份额：`0.0%`
+- **清算门槛**：
+  - 最小借款：存在 `minLoan`（USDT 市场 15 USDT，USDD 市场 15 USDD，WTRX 市场 50 WTRX）
+  - Close Factor：无固定限制（类似 Morpho Blue 设计，按调用方指定的 shares/assets 结算）
+  - 保证金：无清算人协议质押门槛
+- **白名单与访问控制**：
+  - **存在白名单机制**：合约具备 `isLiquidationWhitelist(bytes32,address)` 与 `getLiquidationWhitelist(bytes32)`。链上所有 9 个隔离市场均被配置为仅允许两个白名单地址执行底层清算（`TKX8nUY8otA4d9qV1tDuN5BLSrxkr9pWa6` 与 `TGDuQaHtvadVL5z9PMM874CaehQnwf3qJi`），且待清算列表当前 `allowPublic: false`。
+- **附加诊断（7 天 0 清算分析）**：
+  - 历史最近（全网唯一）一次清算时间：`2026-09-20 08:17:15 UTC`（区块 86406660，Tx: [`e28234ec87f40cad8f911df4127db2e6b3ec068aac611805418c7fce916e35b0`](https://tronscan.org/#/transaction/e28234ec87f40cad8f911df4127db2e6b3ec068aac611805418c7fce916e35b0)）
+  - 协议总规模：金库 TVL 约 740,187.72 USD，市场可用流动性约 213,363.28 USD
+  - 判定结论：**市场不活跃**（非采集错误；TronGrid 全量事件流与前端官方后端 `/liquidate/records` 严格双向闭环确认）。
+
+#### 2. 结论
+**NOT_CANDIDATE**
+（原因：最近 7 天清算事件数为 0，且底层借贷市场存在白名单角色控制，公开参与者不足 3 人）。
+
+#### 3. 交付物列表
+- [probe/RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-justlend/probe/RESULT.json)
+- [probe/REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-justlend/probe/REPORT_CN.md)（17 行，中文）
+- [probe/probe.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-justlend/probe/probe.py)（纯 Python 标准库可复跑脚本）
+- [probe/raw/](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-justlend/probe/raw/) 及 [probe/raw/SHA256SUMS.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-justlend/probe/raw/SHA256SUMS.txt)（包含 8 份原始响应数据与 SHA256 校验和）

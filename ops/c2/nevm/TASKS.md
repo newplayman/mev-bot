@@ -6,3 +6,5 @@
 | 2026-10-11T15:11:39Z | NJ_JUSTLEND JustLend SBM V2 探针 | agy flash-medium；同上；选择理由:EVM/TRON开放清算，Term V2有团队backstop清算人、Powfi无资料,作后备 | wt-c2nevm-nj-justlend / PID 19022 / 60min | RUNNING | ops/c2/nevm/NJ_JUSTLEND/SPEC.md |
 | 2026-10-11T15:11:39Z | NC T116 迁移盯守 | 无执行器(controller 94956) | 截止 2026-10-12T06:50Z | RUNNING(SHA校验阶段, U26D snapshot_final 956MB) | MIGRATE_T106/CONTROL_T116 |
 | 2026-10-11T15:11:39Z | ND/NE/Sui触发器/额度探测 | 既有有限脚本 | ND 10/18; NE 10/14; Sui 11/10 | RUNNING | HANDOFF_CODEX_TO_C2_CN.md |
+| 2026-10-11T15:27:42Z | NJ_JUSTLEND 验收 | 二级抽查:SHA 8/8 + 独立 TronGrid 白名单实查 | - | ACCEPTED NOT_CANDIDATE | REPORT-NJ_JUSTLEND.md |
+| 2026-10-11T15:27:42Z | NJ_TERM Term V2 探针 | agy flash-medium;替补 JustLend(白名单淘汰) | wt-c2nevm-nj-term / PID 27663 / 60min | RUNNING | NJ_TERM/SPEC.md |
