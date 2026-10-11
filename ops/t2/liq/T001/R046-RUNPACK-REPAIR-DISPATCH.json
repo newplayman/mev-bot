@@ -1,0 +1,27 @@
+{
+  "task": "R046-probe-runpack-medium-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-runpack-medium-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-RUNPACK-REPAIR-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T09:26:32.750188+00:00",
+  "deadline_utc": "2026-10-11T09:46:24.944356+00:00",
+  "rationale": "originalmedium one repair health cfg/crossclock and echo artifact provenance blockers",
+  "session_id": "01a12a3f-c68d-7ae0-a5bb-121288ab965c",
+  "worker_pid": 49803,
+  "wrapper_pid": 49802,
+  "independent_guard_pid": 49804,
+  "actual_command": [
+    "/opt/homebrew/bin/codex",
+    "exec",
+    "resume",
+    "01a12a3f-c68d-7ae0-a5bb-121288ab965c",
+    "--model",
+    "gpt-6-luna",
+    "-c",
+    "model_reasoning_effort=\"medium\"",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-"
+  ]
+}

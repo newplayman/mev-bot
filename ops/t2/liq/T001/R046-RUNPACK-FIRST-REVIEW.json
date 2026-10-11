@@ -1,0 +1,12 @@
+{
+  "status": "BLOCKED_REPAIR1",
+  "root_tests": "CLI50 actualjournal+echoidentitynegative2passed0.07s",
+  "health_defects": [
+    "missing actual segment cfg",
+    "mono-minus-wallmtime invalid",
+    "no positivehealth tests"
+  ],
+  "echo": "current ownedrun needs pinnedprovenance join; all currentecho UNKNOWN",
+  "candidate_runner_sha": "fa6c585bfd16668f1a2033959db8beeb97729f9223a755817b4ba284bf2f073c",
+  "funds": "NOT_RUN"
+}

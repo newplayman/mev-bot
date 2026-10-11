@@ -1,0 +1,11 @@
+{
+  "task": "LB-home20-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-home20",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-home20-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-home20/ops/t2/liq/T001/LB-HOME20-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T09:27:30.916889+00:00",
+  "deadline_utc": "2026-10-11T09:42:30.916889+00:00",
+  "wrapper_pid": 50386
+}
