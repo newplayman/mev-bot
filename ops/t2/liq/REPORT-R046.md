@@ -20,3 +20,6 @@ Ohio /proc/locks实际父runtime1086049持锁；根小修f856225d认可已验证
 只读部署review目录后health exit2：incremental metadata decompression exceeded 16MB per poll；未PASS/未读取key/未签名发送。
 按v2升luna high PID54571/独立guard54572，40min至10:26:14Z；流式大gzip+真实CLI反例，不改资金路径。
 证据T001/R046-RUNPACK-SECOND-REVIEW.json；原始health在codex-t2/r046/R046-runpack-root-20261011T0946Z/health.json。
+high ae7c5844根25PASS2.19s，但Ohio实际health exit2 original receive timestamp stale；只读诊断1.13s报正常append拒绝，仍未合未发送。
+high原预算小返修一次PID55798/guard55799，截止仍10:26:14Z；允许验证的追加前缀+检查重复poll旧tail，5s闸不放宽。
+证据T001/R046-RUNPACK-HIGH-ROOT-REVIEW.json；若原预算返修再失败交一级，不自用sol重写。

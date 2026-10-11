@@ -1,0 +1,41 @@
+{
+  "status": "BLOCKED_LIVE_HEALTH_UNKNOWN",
+  "candidate": "ae7c5844c0498d1c1c155d83f5516155cdb87f63",
+  "report_commit": "a6df1064",
+  "root_tests": "25passed2.19s",
+  "worker_tests": "98passed4.04s",
+  "health_exit": 2,
+  "health_reason": "original receive timestamp is stale or from another clock run",
+  "readonly_diagnostic": "ValueError metadata was replaced or appended during observed-prefix scan 1.130695637s",
+  "evidence_directory": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-runpack-high-root-20261011T0951Z",
+  "probes_sent": 0,
+  "gas_usd": 0,
+  "next": {
+    "task": "R046-probe-runpack-high-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-runpack-high-small-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-RUNPACK-HIGH-REPAIR-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T09:52:26.508009+00:00",
+    "deadline_utc": "2026-10-11T10:26:14.737205+00:00",
+    "session_id": "01a12a3f-c68d-7ae0-a5bb-121288ab965c",
+    "rationale": "originalhigh one repair real active-append falseUNKNOWN and stale-tail alias; deadline unchanged",
+    "worker_pid": 55798,
+    "wrapper_pid": 55797,
+    "independent_guard_pid": 55799,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12a3f-c68d-7ae0-a5bb-121288ab965c",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"high\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  },
+  "observed_utc": "2026-10-11T09:52:55.857021+00:00"
+}
