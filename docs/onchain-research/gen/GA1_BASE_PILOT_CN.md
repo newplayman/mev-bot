@@ -11,3 +11,4 @@
 若两个免费端点仍拒绝历史状态，结果标为 `BLOCKED_HISTORY`：这证明端点访问受阻，不等于 archive 不支持。`--no-rpc` 离线输出将 chainId 与 code 明确标为 UNKNOWN。
 
 二级第二最终有界附注：11tests/30原样本/24新增body与请求SHA/参数核过；旧15+新24累计39（22 HTTP403/2TLS超时），实际输出out/repair-offline。父同官方endpoint追加2次（累计41），带GE已验证请求头获chainId及目标旧market HTTP200；仅原3样本历史完整gate/90delta尚未证明，不能判胜率或net。父有限小修User-Agent及source局部变量覆盖，准备用固定SHA脚本在原1500HTTP/07:12:35Z期限内跑一次，无模型/不第三审；结果与未执行历史分支目前NOT_TESTED。父证据parent-review2。
+脚本实际收尾：固定版本3b50b118启动后新增12次完整原HTTP（11 HTTP200、1 HTTP429），累计53；在eth_getLogs遇429退出rc1，不重试/不切换。已核12请求/原响应SHA；闸门中途终止，无90δ完整结果，HF/赢率/net仍UNKNOWN，原out与repair均保留。详见verified-transport-run/parent-accounting.json；无运行中GA1执行器。

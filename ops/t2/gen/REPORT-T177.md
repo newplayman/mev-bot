@@ -1,0 +1,16 @@
+[BLOCKED] T177 GA1第二最终有界接受；真实脚本遇429停止
+- source2c08a534已证部分导入3b50b118；只导入3任务files，不导入子ops。
+- 11tests通过；30原事件绑定/24新增请求与原bodySHA/参数核过。
+- source旧15+新增24=39；22HTTP403/2TLS超时，90δ UNKNOWN，不能推出archive不支持。
+- 父同官方Base端点带GE请求头2抽测：chainId/旧market HTTP200，累计41；未独立证明请求头因果。
+- 有限小修User-Agent及source局部变量覆盖；固定脚本SHA 5b192d0784aca802ddd6689df2d9fc54f535e14116b5cf6b36eb8fbd0ebe9c67。
+- 无第三模型返修/代码审；原1500HTTP/≤1rps/07:12:35Z预算内一次脚本运行。
+- wrapper90591/脚本90594/守护90592、90595；06:40:37Z rc1退出，无GA1运行PID。
+- 新增12请求/原bodySHA实核：11HTTP200+1HTTP429 eth_getLogs；全任务累计53，立即停止不重试/切换。
+- 历史闸门未完成、无90δ完整数据；可赢事件/历史quoter/可达净利/三波经济闸门UNKNOWN。
+- 30样本raw金额分位不等于跨资产经济金额分位；不得外推整波赢率。
+- 原out/repair原件保留；证据根 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/ga1_base_wave/。
+- parent-review2/evidence.json与verified-transport-run/parent-accounting.json、exit.json/stdout/ledger可复核。
+- G015暂不定经济档，阶段1受限；不将免费成本零当作覆盖比成立。
+- GE已armed85109/守护85110（继承T175），无模型监督；G024/G023仍STOP，不恢复。
+- 2026-10-11T06:43:15Z；通知一级后结束本轮。
