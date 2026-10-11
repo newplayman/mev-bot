@@ -1,0 +1,83 @@
+{
+  "status": "ACCEPT_BUDGET_HISTORY_AND_OHIO_STAGING",
+  "candidate": "da78db4f",
+  "integration": "d72b4b70",
+  "code_sha256": "3c7bd569f230b9adb8f3fa8459ac0cc6056bad47d3120d47b3e52fee7eb04298",
+  "root_tests": "5passed0.122s",
+  "root_additional_negatives": [
+    "blockhash rejected",
+    "duplicateSETTLED rejected",
+    "canonicalnonce rejected"
+  ],
+  "source_pin_checks": {
+    "budget-carry-settlements.jsonl": true,
+    "budget-ledger.json": true,
+    "budget-source-manifest.json": true,
+    "prior-canonical-budget-closure.json": true,
+    "journal-r041-live.jsonl": true,
+    "canonical-evidence.json": true,
+    "r028-live-config.json": true,
+    "results-r041.json": true,
+    "r041-summary.json": true
+  },
+  "independent_raw3": [
+    {
+      "nonce": 236,
+      "hash": "0x5ca498976a21b155c6317f576fa94a4ad3e81db29b90da6fa442b33901eb0e64",
+      "block": 85023249,
+      "idx": 4,
+      "gas_wei": "421470000000",
+      "usd_upper_recomputed": "0.001156323386295"
+    },
+    {
+      "nonce": 245,
+      "hash": "0xda10f18bd941984a0a9653abe9897553416ed3e72f8e2983121762b4ab613dc9",
+      "block": 85026212,
+      "idx": 5,
+      "gas_wei": "420840000000",
+      "usd_upper_recomputed": "0.001154594950740"
+    },
+    {
+      "nonce": 255,
+      "hash": "0x6c2d95dde249003e87c9a6bdf3ad30c26c53dda89df1bc4fb4817682a7581ab1",
+      "block": 85029556,
+      "idx": 3,
+      "gas_wei": "422006860000",
+      "usd_upper_recomputed": "0.001157796287742710"
+    }
+  ],
+  "production_cli": {
+    "computed_cumulative_usd": "0.0627742242384663010",
+    "computed_today_usd": "0",
+    "difference_usd": "0E-19",
+    "settled_rows": 54,
+    "stage_cli_cumulative_usd": "0.0627742242384663010",
+    "status": "PASS",
+    "validator_today_usd": "0"
+  },
+  "ohio_stage": {
+    "ledger": {
+      "coverage_complete": true,
+      "cumulative_settled_usd": "0.0627742242384663010",
+      "provenance": {
+        "canonical_closure_settlements": 21,
+        "canonical_closure_sha256": "c31521df64b8d60f6ad0f62fcdfaab56f93dd669748f9aebb36b172644e4a558",
+        "carry_journal_sha256": "fa6809876ad0ca94346283a2f36604d98700343e79a3bd968e072e98d673750a"
+      },
+      "source_journal": {
+        "path": "/home/ubuntu/ohio_research/r046-budget-20261011T1017Z/budget-carry-staged.jsonl",
+        "sha256": "fa6809876ad0ca94346283a2f36604d98700343e79a3bd968e072e98d673750a"
+      },
+      "through_utc": "2026-10-11T00:00:00Z",
+      "today_settled_usd": "0"
+    },
+    "sender_state": "UNARMED",
+    "status": "PASS",
+    "validator_cumulative_usd": "0.0627742242384663010",
+    "validator_today_usd": "0"
+  },
+  "remote_budget_dir": "/home/ubuntu/ohio_research/r046-budget-20261011T1017Z",
+  "probes_sent": 0,
+  "future_preflight": "NOT_RUN freshnonce/balance/fee/ETHUSD and acceptedtriggerSHA required",
+  "observed_utc": "2026-10-11T10:19:41.944809+00:00"
+}

@@ -7,7 +7,7 @@
 recv→record_ready排队/解析不会回写recv；Rust读取前backpressure影响仍须按数据说明。
 一级09点元数据报告17处/58个seq缺口；10:09根只读r046-gap-journal.jsonl不存在，不能把元数据缺seq直接判上游丢失。
 空帧只有heartbeat、不产生tx行；UNKNOWN帧可仅写独立ledger。58个缺口具体归因UNKNOWN，待链上对应，不能伪造无丢失。
-预算high PID66115/独立guard66116，30min至10:38:25Z；旧medium失败升级，离线生成包含R04120SETTLED的完整carry/closure。
+预算high da78db4f根验合d72b4b70：9原材料SHA一致，54settled含R04120笔；root5PASS+3额外拒绝反例。
 触发medium PID66316/独立guard66317，40min至10:48:28Z，独立wt-liq-r046-trigger-1030，复用R041预签名与sidecar。
 新探针50笔、25官方25BR、>=25含Swap的触发帧，R046模式cadence>=6s（一级新令>=5s）；其他旧模式30s不放宽。
 探针目标约10min，run<=600/outer660；样本不足/UNKNOWN停，不补发。每笔记录trigger N及我方N+k/idx、路由及实际证明。
@@ -22,4 +22,7 @@ L-B HOME<=20夜间controller51833/guard51831排程保留，23:50Z–02:00Z，无
 证据T001/R046-METHOD-1030-DISPATCH.json、R046-1030-GAP-READONLY.json；三模型档位均从实际executor header核验。
 触发716602ba仅报告，0代码/0测试，未接受；工作树旧INBOX及触发前真实Swap判定存在spec歧义，同档不计升级。
 续作medium PID68429/guard68430，原截止10:48:28Z；已审selector候选，实际Swap>=25个触发块须事后真实日志核验，不足UNKNOWN且不补发。
-证据T001/R046-TRIGGER-FIRST-ROOT-REVIEW.json；预算high66115和排位medium66498继续各自原预算。
+证据T001/R046-TRIGGER-FIRST-ROOT-REVIEW.json；预算已验收，排位medium66498继续原预算。
+完整历史累计0.0627742242384663010USD/当日历史0USD；根CLI与原validator差0，独立抽236/245/255回执gas/nonce/hash一致。
+Ohio已stage PASS：/home/ubuntu/ohio_research/r046-budget-20261011T1017Z，实际ledger引用Ohio本地sourcepath/SHA；不是新运行预飞PASS。
+预算code SHA3c7bd569f230b9adb8f3fa8459ac0cc6056bad47d3120d47b3e52fee7eb04298；T001/R046-BUDGET-ROOT-ACCEPTANCE.json；probe0/录制继续。
