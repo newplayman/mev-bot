@@ -1,0 +1,30 @@
+{
+  "source_commit": "7852f2680227de21f7f57fdd521ca35df54b3a0a",
+  "actual_tests_rc": 0,
+  "tests_output": "test_actual_frozen_population_and_unique_tx (__main__.NG1Tests.test_actual_frozen_population_and_unique_tx) ... ok\ntest_actual_raw_reconstruction_prices_all_events_and_keeps_full_net_unknown (__main__.NG1Tests.test_actual_raw_reconstruction_prices_all_events_and_keeps_full_net_unknown) ... ok\ntest_gate_flips_both_sides_and_unknown (__main__.NG1Tests.test_gate_flips_both_sides_and_unknown) ... ok\ntest_official_sui_gas_formula_and_nonrefundable_not_double_added (__main__.NG1Tests.test_official_sui_gas_formula_and_nonrefundable_not_double_added) ... ok\ntest_small_reward_bucket_is_degenerate (__main__.NG1Tests.test_small_reward_bucket_is_degenerate) ... ok\ntest_three_actual_balance_samples_preserve_nonreconciliation (__main__.NG1Tests.test_three_actual_balance_samples_preserve_nonreconciliation) ... ok\ntest_zero_daily_median_is_degenerate_not_infinite (__main__.NG1Tests.test_zero_daily_median_is_degenerate_not_infinite) ... ok\n\n----------------------------------------------------------------------\nRan 7 tests in 0.074s\n\nOK\n",
+  "raw_checks": [
+    {
+      "seq": 6,
+      "sha256": "b259dce220b4283c82d588dba1367c491d4fd60257bc490da4da0df9c7a8fb61"
+    },
+    {
+      "seq": 41,
+      "sha256": "cdebdd3407181bedbb76cb8857457cff7e0c06bbbac6ebf5caeb9184aa915e23"
+    },
+    {
+      "seq": 42,
+      "sha256": "422dd26c07f54d800875a631dbd3fd510f5c9b8e060486754c4f47f6b6193988"
+    },
+    {
+      "seq": 44,
+      "sha256": "57c2e4340289fd1f3bb5a951794256b219a85fcb69adc3e9dfbc18b55fc3c8d9"
+    }
+  ],
+  "defects": [
+    "2 collision manifest records require exclusion;seq41/42 replacements verified",
+    "40/320 gas only; full net/flashfee unknown",
+    "event sender!=proved beneficiary;3owner reconciliation discrepancy",
+    "daily historical marks not event exact prices"
+  ],
+  "acceptance": "PARTIAL_BONUS_LEDGER_ONLY_FULL_NET_INCOMPLETE_HIGH_ONCE"
+}

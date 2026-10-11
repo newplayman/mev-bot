@@ -1,0 +1,11 @@
+{
+  "task": "NG_GATE",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng-gate-evidence",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng_gate/20261011T113015Z",
+  "hard_deadline_utc": "2026-10-11T12:30:15.630024+00:00",
+  "result_path": "ops/t2/nevm/NG_GATE/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NG_GATE/DELIVERY_CN.md",
+  "authorization": "INBOX11:50 readonly gates;11:40 gas supplement;NG1 medium incomplete high once",
+  "model": "gpt-6-luna",
+  "reasoning": "medium"
+}

@@ -171,3 +171,9 @@
 | 2026-10-11T11:25:51.604284+00:00 | T097 NI_THALA 11:25独立普查 | codex gpt-6-luna medium | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala | RUNNING 97918/watcher97916 截止2026-10-11T12:23:28.735056+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
 
 | 2026-10-11T11:25:51.604284+00:00 | T097 NG2 11:35同档口径澄清一次 | codex gpt-6-luna high | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic | RUNNING 99762/watcher99760 截止2026-10-11T11:54:59.905954+00:00 | 原始证据/分页/口径；请求合计限速；不重复旧题 |
+
+| 2026-10-11T11:31:10.924302+00:00 | T098 NG_GAS Sui闸门补充 | codex gpt-6-luna medium | 11:40/11:50独立新题首次medium | RUNNING 3691/watcher3689 截止2026-10-11T12:28:05.491279+00:00 | 不重复经济/竞价/HF查询；共享GraphQL合计≤1rps；不启动影子 |
+
+| 2026-10-11T11:31:10.924302+00:00 | T098 NG_GATE Sui闸门补充 | codex gpt-6-luna medium | 11:40/11:50独立新题首次medium | RUNNING 7062/watcher7060 截止2026-10-11T12:30:15.630024+00:00 | 不重复经济/竞价/HF查询；共享GraphQL合计≤1rps；不启动影子 |
+
+| 2026-10-11T11:31:10.924302+00:00 | T098 NG1 Sui闸门补充 | codex gpt-6-luna high | 7852f268；7tests/4SHA；净额缺交 high首次 | RUNNING 6870/watcher6866 截止2026-10-11T12:30:15.630024+00:00 | 不重复经济/竞价/HF查询；共享GraphQL合计≤1rps；不启动影子 |
