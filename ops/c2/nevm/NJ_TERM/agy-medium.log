@@ -6,3 +6,74 @@ root agent idle; waiting up to 30m0s for 1 background task(s)
 我正在计算最近 7 天的区块区间与时间戳，请稍候。
 我正在测试单次 `eth_getLogs` 的区块范围上限，请稍候。
 我正在检索官方 FAQ 与风险披露文档，以核查 backstop 清算人与拍卖式清算的表述，请稍候。
+我正在检查以太坊链上合约字节码的存在性，请稍候。
+我正在二分查找准确的 7 天起止区块高度及 UTC 时间戳，请稍候。
+我正在计算 7 天窗口精确对应的起始区块，请稍候。
+我已启动对以太坊主网 7 天窗口（区块 26120025 至 26170243，共 50,219 区块）中 Term V2 和 V1 事件日志的逐块切片检索（严格控制请求速率 ≤0.5 rps），请稍候。
+我正在排查各个公共 RPC 节点的响应情况，请稍候。
+我正在筛选当前可用的公共以太坊 RPC 节点，请稍候。
+我正在测试各可用节点对 `eth_getLogs` 的支持与限制，请稍候。
+我正在反解这 20 个事件日志对应的具体 Solidity 事件定义，请稍候。
+我正在向前追溯 Term V2 与 V1 的历史区块，查找最近一次实际发生的清算事件，请稍候。
+已完成对 **Term Finance Term V2** 清算机制与链上运行状态的深度探针研究。所有交付物已写入本地并完成 Git 提交。
+
+---
+
+### 目标问题核实与证据汇集
+
+#### 1. 协议实际部署的链、主网合约地址、清算入口函数名与事件名
+- **部署链**：Term V2（Release 2.1.0 系列）已部署于 **Ethereum 主网** 与 **MegaETH**（2.1.3）；Avalanche、Base、BSC、Plasma 等链当前仅部署 V1（0.9.0）。
+- **以太坊主网核心合约**（见官方文档 [deployed-contracts.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/deployed_contracts_v2.md)）：
+  - [`TermController`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/deployed_contracts_v2.md) Proxy: `0xd902EBb8AEb832643af38f43d466a6155cD8Bd5A`（Impl: `0x2879C9D15406e7EBD46770f4B0781Fe665f9da1b`）
+  - [`TermEventEmitter`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/deployed_contracts_v2.md) Proxy: `0xf021B31282a60528B2F47D07Ce353da870be78b3`（Impl: `0x1c41CC8495CF570b825FcF17eC4C9159E728cc4a`）
+  - [`TermRepoCollateralManager`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/deployed_contracts_v2.md) Impl: `0xb99F5a082465b4cD8037E28Ac7e0BF81B609Df53`
+  - [`TermRepoServicer`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/deployed_contracts_v2.md) Impl: `0x61258DeCab510b0Ac39B0873E5464E68d5041Ab1`
+- **清算入口函数**：
+  - `batchLiquidation(address borrower, uint256[] calldata closureAmounts)`
+  - `batchLiquidationWithRepoToken(address borrower, uint256[] calldata closureRepoTokenAmounts)`
+  - `batchDefault(address borrower, uint256[] calldata closureAmounts)`（到期违约清算）
+  - `batchDefaultWithRepoToken(address borrower, uint256[] calldata closureRepoTokenAmounts)`
+- **事件名**：
+  - `Liquidation(bytes32 termRepoId, address borrower, address liquidator, uint256 closureAmount, address collateralToken, uint256 amountLiquidated, uint256 protocolSeizureAmount, bool defaultLiquidation)`
+  - Topic0: `0x530fe3fc76341ab8477a985534c803f688f0590f9c91115a2fea617bd40aa0c3`
+
+#### 2. 最近 7 天的清算事件数
+- **统计窗口**：`2026-10-04T15:55:35Z` 至 `2026-10-11T15:55:35Z`（以太坊区块 `26120025` 至 `26170243`，共 50,219 区块）。
+- **覆盖状态**：`FULL`（100% 完整覆盖）。
+- **清算事件数**：**0**（见原始响应 [eth_getlogs_7d.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/eth_getlogs_7d.json)）。
+
+#### 3. 独立清算人数与集中度
+- **7 天内独立清算人数**：0（Top1 份额 `UNKNOWN`）。
+- **历史独立清算人数**：1 人（地址：`0x682ea8aa9b23250e0e240580e8ae55205f612979`，即团队官方 backstop keeper 钱包），历史清算事件 Top1 份额为 **100.0%**。
+
+#### 4. 清算最小门槛
+- **最小清算量**：无固定绝对值下限，仅要求 `totalClosureAmount > 0`（为 0 则 `revert ZeroLiquidationNotPermitted()`）。
+- **债务与 Close Factor**：无类似 Compound/Aave 的 50% 固定 close factor；采用动态防护机制，正常情况下清算上限为使借款人保证金比率恢复到初始比率的最小金额；当抵押品市值低于回购债务加粉尘阈值时允许全额清算（Full Liquidation）。
+- **Dust 限制**：设定 `deMinimisMarginThreshold`，防止微额抵押陷入无限循环清算。
+- **质押/保证金**：清算人无需在协议中进行任何质押、无需存入保证金或注册 keeper 身份。
+
+#### 5. 访问控制与拍卖机制验证
+- **是否需要白名单/授权角色**：**否**。合约代码中 `batchLiquidation` 声明为 `external`，修饰符仅为 `whileLiquidationsNotPaused` 与 `whileTermContractsNotPaused`，没有任何 `onlyRole`、白名单或 keeper 注册机制，面向全网公开开放（permissionless）。
+- **是否为拍卖式清算**：**否**。拍卖机制（`TermAuction`）仅用于初期借贷利率的双向盲拍撮合（Term Auctions）。清算发生在借款人触碰 shortfall 或到期未还款时，采用 Chainlink 预言机即时价格叠加固定的清算惩罚折扣（通常为 8%，其中 5.2% 奖励清算人，2.8% 归协议国库）。
+- **官方 Backstop 清算人**：团队在线下运行了自动化 backstop 机器人（地址 `0x682ea8aa9b23250e0e240580e8ae55205f612979`）以确保在无人清算时兜底，但在智能合约层面无特权锁定。
+
+#### 附加指标：TVL 与 0 清算真实性判定
+- **协议总借款额与 TVL**：Ethereum 主网 TVL 为 **$3,573,777.56 USD**，总借款额（Borrowed）为 **$2,964,965.27 USD**（来源：DefiLlama，见 [defillama_protocol_termfinance_lend.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/defillama_protocol_termfinance_lend.json)）。
+- **最近一次清算**：发生在 `2026-09-04T17:52:11Z`（区块 `25905567`，交易哈希 `0x40f50cbc6ea83e2472913d5c3a64c705c51aaf33337ef54db69591ded95860e0`，违约清算，清算人 `0x682ea8aa9b23250e0e240580e8ae55205f612979`）。
+- **0 清算归因判定**：判定为 **“市场不活跃/违约率低”**，而非“采集错误”。在相同 7 天窗口内，该事件中心合约成功采集到了 20 条其他业务日志（包含借款人还款 `RepurchasePaymentSubmitted`、解锁抵押品 `CollateralUnlocked`、市场初始化等），证明 RPC 数据链路完整无误；Term Finance 属于长周期固定期限借贷（Fixed-term repo），借款人大多在到期时按期还款，且未发生短时抵押率击穿。
+
+---
+
+### 综合判定结论
+
+**`NOT_CANDIDATE`**
+**判定原因**：独立清算人数为 1（< 3），最近 7 天有效清算事件数为 0，且历史上所有清算事件 100% 由项目方 backstop keeper 独占触发，外部第三方套利与 MEV 清算参与度极低。
+
+---
+
+### 交付物清单
+- [probe/RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/RESULT.json)：结构化完整结果。
+- [probe/REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/REPORT_CN.md)：10 行严格控制字数的中文精要报告。
+- [probe/probe.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/probe.py)：仅依赖 Python 标准库的可复跑验证脚本。
+- [probe/raw/](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/)：包含 4 个原始响应文件及 [SHA256SUMS.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-term/probe/raw/SHA256SUMS.txt)。
+- **Git 提交**：已执行 `git add probe` 并完成 commit（`feat(probe): complete Term Finance V2 liquidation probe analysis`）。

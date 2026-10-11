@@ -12,3 +12,4 @@
 | 2026-10-11T15:37:58Z | NC-BA 并行作业(Base5+Arc) | 二级自启(nc_launch 同工具,独立ba_data) | U26D PID 3895998, 15h | RUNNING | REPORT-NC_MIGRATION.md |
 | 2026-10-11T15:54:10Z | NJ_MIDNIGHT 验收 | 二级抽查SHA+复算+链上6/7 | - | ACCEPTED CANDIDATE_WEAK | REPORT-NJ_MIDNIGHT.md |
 | 2026-10-11T15:54:10Z | NJ_MIDNIGHT2 经济性+到期日历 | agy flash-medium;激励公式/净收益/到期日历 | wt-c2nevm-nj-midnight / PID 35011 / 60min | RUNNING | NJ_MIDNIGHT2/SPEC.md |
+| 2026-10-11T16:05:10Z | NJ_TERM 验收 | 二级抽查SHA+原始事件 | - | ACCEPTED NOT_CANDIDATE | REPORT-NJ_TERM.md |
