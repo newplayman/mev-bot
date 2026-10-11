@@ -299,3 +299,5 @@
 | 2026-10-11T01:17:58Z | T123 | G024AL | REPAIR luna high | e2b1a554 rejected; copied RPC binding and filtered comparison |
 
 | 2026-10-11T01:19:49Z | T124 | G024AM | REPAIR luna high | bad SHA still VERIFIED; filtered comparison scope wrong |
+
+| 2026-10-11T01:20:06Z | T125 | G024AN | RUNNING | actual 3 workers 68545,69371,68898; pure offline; AK pending |
