@@ -123,3 +123,5 @@
 | 2026-10-11T04:30:36.160993+00:00 | NEVM T079 | [DONE] Aptos57fee/3raw已核，strict2拒用（owner未齐），原档剩余预算小返修实启executor33749截止04:55:52Z | REPORT-T079.md |
 
 | 2026-10-11T04:39:15.565462+00:00 | NEVM T080 | [DONE] Aptos7checks/57fee/3raw两轮有限接受，strict假阳性修复，完整经济UNKNOWN；返修dirty按文件SHA合入并留diff | REPORT-T080.md |
+
+| 2026-10-11T05:02:29.373101+00:00 | NEVM T081 | [DONE] 05:00Z agy探测rc0/OK/8.013421s恢复；新任务回flash-medium，当前无研究执行器，四链两轮封存 | REPORT-T081.md |
