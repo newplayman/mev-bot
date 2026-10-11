@@ -1,0 +1,27 @@
+{
+  "task": "LB-luna-high-0652-followup",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-high",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-luna-high-0652-followup",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-high/ops/t2/liq/T001/LB-0652-FOLLOWUP.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "start_utc": "2026-10-11T06:48:36.019506+00:00",
+  "deadline_utc": "2026-10-11T07:25:52.233494+00:00",
+  "rationale": "tier1 06:52 supplement delivered via resumed session; correct hardcoded-medium wrapper; same deadline",
+  "session_id": "01a129b1-5e53-72c1-a05b-e456aee282bf",
+  "worker_pid": 96443,
+  "wrapper_pid": 96442,
+  "independent_guard_pid": 96444,
+  "actual_command": [
+    "/opt/homebrew/bin/codex",
+    "exec",
+    "resume",
+    "01a129b1-5e53-72c1-a05b-e456aee282bf",
+    "--model",
+    "gpt-6-luna",
+    "-c",
+    "model_reasoning_effort=\"high\"",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-"
+  ]
+}
