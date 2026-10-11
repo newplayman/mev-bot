@@ -1,0 +1,39 @@
+{
+  "time": "2026-10-11T14:49:19.188792+00:00",
+  "status": "BLOCKED",
+  "candidate_exit": 0,
+  "actual_mode_validation": "ValueError R046 triggered mode configuration invalid",
+  "journal_status_allowed": {
+    "HEAD_GATE_PASS": false,
+    "HEAD_GATE_PAUSE": false,
+    "HEAD_GATE_UNKNOWN": false
+  },
+  "wrong_gate_scope": "Ohio default uses amd-mi50 localhost8547 and shared lease",
+  "repair": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe-ready-1358",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "deadline_utc": "2026-10-11T14:57:51.337347+00:00",
+    "task": "R046-probe-1425-small-repair",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-1425-small-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-1425-small-repair/SPEC.md",
+    "session_id": "01a12b41-7670-7743-93f0-c4403f9f4c0e",
+    "start_utc": "2026-10-11T14:48:44.162995+00:00",
+    "rationale": "Same executor original remaining budget; root actual CLI/journal blockers and spec scope correction",
+    "worker_pid": 8526,
+    "wrapper_pid": 8525,
+    "independent_guard_pid": 8527,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12b41-7670-7743-93f0-c4403f9f4c0e",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"medium\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  }
+}
