@@ -2,3 +2,7 @@
 
 | UTC | 任务 | 执行器 / 档位 / 理由 | 工作树 / PID / 截止 | 状态 | 证据 |
 |---|---|---|---|---|---|
+| 2026-10-11T15:11:39Z | NJ_MIDNIGHT Morpho Midnight 探针 | agy flash-medium；只读文档+公共RPC，边界清楚 | wt-c2nevm-nj-midnight / PID 19005 / 60min | RUNNING | ops/c2/nevm/NJ_MIDNIGHT/SPEC.md |
+| 2026-10-11T15:11:39Z | NJ_JUSTLEND JustLend SBM V2 探针 | agy flash-medium；同上；选择理由:EVM/TRON开放清算，Term V2有团队backstop清算人、Powfi无资料,作后备 | wt-c2nevm-nj-justlend / PID 19022 / 60min | RUNNING | ops/c2/nevm/NJ_JUSTLEND/SPEC.md |
+| 2026-10-11T15:11:39Z | NC T116 迁移盯守 | 无执行器(controller 94956) | 截止 2026-10-12T06:50Z | RUNNING(SHA校验阶段, U26D snapshot_final 956MB) | MIGRATE_T106/CONTROL_T116 |
+| 2026-10-11T15:11:39Z | ND/NE/Sui触发器/额度探测 | 既有有限脚本 | ND 10/18; NE 10/14; Sui 11/10 | RUNNING | HANDOFF_CODEX_TO_C2_CN.md |
