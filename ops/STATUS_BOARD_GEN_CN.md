@@ -447,3 +447,5 @@
 | 2026-10-11T10:22:59Z | gen | T196 | GHN第二最终有界部分接受：33原SHA/6tests/2父ratio/4伪摘要拒绝 | 3样本MTM非USD现金，net/capture UNKNOWN；通用collector不认可复用；GA4按原守护继续 |
 
 | 2026-10-11T11:10:21Z | gen | T197 | GA4原状态/文档有界接受；代码不合入（伪HF仍audit接受） | 父497verified+1UNKNOWN/4107；3609未查；shared174031CU；全波net/G015 UNKNOWN，GE脚本继续 |
+
+| 2026-10-11T11:15:17.809924+00:00 | gen | T198 | GA4提高单任务上限并派luna high最终续扫；worker93603双PID守护 | 4107点；497已证/3610待证；共享800000CU硬限，25000RPC/650000CU累计任务限；截止13:14:41Z，net UNKNOWN |

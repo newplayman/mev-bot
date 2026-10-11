@@ -1,0 +1,14 @@
+[DONE] T198 已执行11:10Z授权，GA4提高单任务上限并续扫
+- 最新INBOX授权扫描完整4107点，G-A共享800000CU硬上限不变。
+- 旧497verified+1UNKNOWN、3609未查；续扫3610待证点，复用已核原件并重试空响应。
+- 单任务累计上限25000RPC/650000CU（含旧2500RPC/60820CU）；启动共享174031CU，运行前重算journal。
+- 所有请求flock/fsync预扣含孤立PRE，共享<=5rps、建议本任务3rps，429立即停。
+- medium失败证据：parent-review1/fake-hf中原audit接受HF篡改；升codex gpt-6-luna high最终修订。
+- 指令要求修复事件/borrower/δ/header/响应ID绑定和计息HF独立复算，再继续状态扫描。
+- 原out保留；新产物仅continuation-out，语义测试和真实原件复跑输出留外置。
+- 已启动wrapper93600/worker93603；worker守护93604/wrapper守护93601。
+- start 2026-10-11T11:14:41.417550+00:00；续跑新硬截止2026-10-11T13:14:41.394886+00:00，两小时覆盖修订与全扫描；预算/429先到即止。
+- launch.json实证tier=luna high，ps确认wrapper及守护存活；不是声称扫描已完成。
+- 完成退出notify，二级15min内最终验收；按常设规则只接受已证部分、不做第三轮。
+- 全波可赢份额/net/G015目前UNKNOWN；GE原脚本继承，G024/G023 STOP。
+- 2026-10-11T11:15:17.809924+00:00；记录TASKS/状态并notify后结束本轮，无模型持续监督。
