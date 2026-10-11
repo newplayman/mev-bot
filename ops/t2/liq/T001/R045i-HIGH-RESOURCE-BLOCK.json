@@ -1,0 +1,12 @@
+{
+  "exit_code": 3,
+  "ended_utc": "2026-10-11T00:26:16.428864+00:00",
+  "worker_pid": 53332,
+  "head": "90cdf877a2fd9fea78dd178953b92bc4676df159",
+  "git_status": "?? ops/t2/liq/T001/R045i-HIGH-SPEC.md\n?? ops/t2/liq/T001/R045i-ROOT-REJECTION.json\n",
+  "error": "HTTP429 RESOURCE_EXHAUSTED / QUOTA_EXHAUSTED",
+  "quota_reset_utc": "2026-10-11T04:00:31Z",
+  "new_deliverables": false,
+  "implementation_failure_counted": false,
+  "action": "RESOURCE_BLOCKED no retry/no executor substitution to bypass quota"
+}
