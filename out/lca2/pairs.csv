@@ -1,0 +1,1 @@
+symbol,token_address,pool_pair,quote_asset,max_spread,max_contiguous_duration_gt_50bps_s,cumulative_duration_gt_50bps_s,max_contiguous_duration_gt_100bps_s,cumulative_duration_gt_100bps_s,unknown_gaps_count,status
