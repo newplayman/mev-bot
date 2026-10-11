@@ -465,3 +465,5 @@
 | 2026-10-11T12:11:20.753751+00:00 | gen | T205 | GHP12首验拒绝升high29562纯离线最终修 | 9tests过/replay失败；实际40011PRE超本任务10k，总账保留；0新RPC/13:29Z截止，严格收益UNKNOWN |
 
 | 2026-10-11T12:21:59.558949+00:00 | gen | T206 | GHP56主原件replay/13tests/2父净流通过，有界doc接受 | 段5/6目录全量；772/62042案例，net/capture UNKNOWN；总10005含smoke，collector不复用不续采 |
+
+| 2026-10-11T12:31:19.945655+00:00 | T207 算力迁移 | GA→U26D medium41493；GH→amd-mi50 medium41492，双守护已核；下一checkpoint切换/不可续replay自然完成，远端续跑待交付 | REPORT-T207.md |

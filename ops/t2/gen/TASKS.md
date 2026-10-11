@@ -520,3 +520,7 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T12:11:20.753751+00:00 T205 GHP12 b0829710首验拒绝：9tests过但真实replay quote mismatch；父40011PRE/9orphan/1614347938保守bytes，内部4片各10000错误扩大任务总请求限。禁止新增HTTP/RPC，luna finalhigh29562/wrapper29559/双守护29563+29560纯离线修订，原deadline2026-10-11T13:28:53.412560+00:00；重建raw coverage/cases+累计账，未来全task failclosed，不第三审。
 
 - 2026-10-11T12:21:59.558949+00:00 T206 GHP56b6372aae首轮有界doc/原件接受：13tests/10000原body完整replay+2父净流gas例通过；段5/6目录全覆盖62042候选772处理61270pending，USD/net/captureUNKNOWN。主10000RPC704833002bytes，另5smoke遗漏task总限=10005，genericcollector不合入/不续采；拟新GHF纯离线现金对账。
+
+- 2026-10-11T12:31:19.945655+00:00 T207 gmigrate-ga 新迁移基础设施：gpt-6-luna medium（08:15Z临时切换）worker41493/wrapper41486/双守护41495+41487，gen/gmigrate-ga；截止2026-10-11T13:15:19.012698+00:00。SSH已通，checkpoint温和切换+远端resume待证，不第三审/不预算重置；首launcher语法误已修、未启动模型不计失败。
+
+- 2026-10-11T12:31:19.945655+00:00 T207 gmigrate-gh 新迁移基础设施：gpt-6-luna medium（08:15Z临时切换）worker41492/wrapper41488/双守护41494+41490，gen/gmigrate-gh；截止2026-10-11T13:15:19.012695+00:00。SSH已通，checkpoint温和切换+远端resume待证，不第三审/不预算重置；首launcher语法误已修、未启动模型不计失败。

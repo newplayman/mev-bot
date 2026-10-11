@@ -1,0 +1,17 @@
+[DONE] T207 12:25Z算力迁移已并行派发；远端续跑待交付验收
+- 已读INBOX/PROTOCOL/ROLE及multi-vps-orchestration技能，Mac仅模型会话+<300MB轻量守护/cron。
+- SSH实际成功：d3-111-claude=amd-mi50 /home/d3，python3/rsync可用，available17085MiB；u26d=U26D /home/u00，可用9767MiB/磁盘31G。
+- GA迁移新功能luna medium41493，wrapper41486，worker守护41495/wrapper守护41487；全部kill-0存活。
+- GH迁移新功能luna medium41492，wrapper41488，worker守护41494/wrapper守护41490；全部kill-0存活。
+- 两个独立gen/gmigrate-*工作树，45min到13:15:19Z；业务GA4原13:14:41Z/GHr7原13:28:56Z优先，不因迁移延长采集。
+- GA4下一稳定checkpoint温和止旧collector，确认无重复后U26D resume；不修改旧工作树源码，保留日志/未提交差异。
+- U26D source本机ATS secrets引用KEY1，不打印/复制；ATS与Mac key2分账，保守总CU仍800000、GA4累计25000RPC/650000CU/5rps/429停。
+- GHr7各out+smoke先核总PRE，>=10000只迁离线；不得按内部shard清零/扩大请求上限。
+- amd RPC改127.0.0.1:8547，nice10/单4GB/总8GB/总16线程；算其他线研究占用，节点落后>50暂停自有作业。
+- U26单3GB/总6GB/数据10GB；共享资源不足用脚本排队，不动他人进程；只rsync tools/tests必要子集/raw，无secrets/整库/删除。
+- GHP12已在跑的不可断点replay按授权自然完成；GHP34/GHP56原worker已退出，后续重验算远端，原件与结论保留。
+- 新远端job必须Mac ssh kill-0守护+exit.json+回存外置原路径；接退出notify后15min内验收。
+- 首launcher字符串替换误伤T2_NAME导致syntax error，模型未启动；已compile校验修正，不计实现失败，初误证据保留。
+- 外置gen/gmigrate-ga、gmigrate-gh含SPEC/launch/dispatch/worker日志；gen/remote-migration-t207/dispatch-audit.json。
+- 当前仅验收派发与SSH连接，尚不声称远端续跑完成；无新重作业派Mac，无实盘机/节点服务改动。
+- 2026-10-11T12:31:19.945655+00:00；TASKS/状态板已追加，notify后结束本轮，不模型轮询。
