@@ -255,3 +255,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T00:01:52Z | G024T | e9bb8878首验接受113tx/357事件/88地址索引：5tests/4input+4outputSHA/4父例、复跑SHA相同；父补强同量改日志拒绝；pool_type只shape候选，经济证据待齐 |
 
 | 2026-10-11T00:02:46Z | G024V | T收口后补新四链113tx/2922log非标准topic原值目录，纯离线零RPC非M第三审、不重复P旧Bera；起agy medium46860/wrapper46843/guard46861+PTY99498，01:02Z截止 |
+
+| 2026-10-11T00:07:32Z | G024S | 3d9dc466首验拒绝：14tests/164trackedledger163SHA过，但备选probe缺证/总请求预算覆盖UNKNOWN；升agy high48103/48105守护48106+PTY34555，原00:47Z截止纯离线 |

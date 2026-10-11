@@ -1,0 +1,12 @@
+[DONE] T094 G024S 首验拒绝，flash-high离线最终修订（2026-10-11T00:07:32Z）
+- source3d9dc466工作树整洁，worker41479/wrapper41456同交付去重，6任务files未合入。
+- python3 -m pytest -q tests/test_gen_g024s_collector.py tests/test_cycle_closure.py：14 passed in 0.02s。
+- 父核164PRE/164POST唯一请求，163bodySHA，1无bodytimeout另列；Astar84/Fuse78/Shiden2。
+- 父Astar/Fuse真实3600s边界核实，本窗logs0/8且每tx不足2logs，无标准候选；不证无套利。
+- 拒绝：Shiden文档4备选端点SSL/403“实测”缺raw/ledger，只有onfinality两请求504可证。
+- 全task请求总量/预算覆盖UNKNOWN，不能把已记164当证明所有探测；2端点错误不证全链不可用。
+- 要求纯离线恢复原probe证据或撤UNKNOWN，重建账本必须注明事后reconstruction，不能伪请求前预写。
+- 原截止00:47:02Z不变，零新RPC/network，保留原raw，修改输出repair-offline。
+- v2 medium交付首验失败升flash-high一次；wrapper48103/worker48105/守护48106。
+- wrapperPTY32966，整体shell守护PTY34555；spec/high-launch/high-dispatch/父证据外置gen/g024s。
+- 最终一验按常设部分接受，无第三审M；U/V/Shigh收尾实际核实，派完结束，不模型轮询。
