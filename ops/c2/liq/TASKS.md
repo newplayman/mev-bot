@@ -16,4 +16,6 @@
 | 16:28Z | C002 10/12 盘中窗口补跑 | c2 用 C002 命令 | 提醒 10/12 20:15Z | 等窗口 | — |
 | 16:28Z | C002 #4 与 c2-gen G-H 对账 | c2 | 等 G-H（c2-gen C104 第二轮）交付 | 等依赖 | — |
 | 16:28Z | R-044G engine 修复（Algebra 用 globalState） | 一级挂起 | 视 R-046 终判与 wsNET 定时清算结果再派 | 挂起 | REPORT-R044G-FINAL.md |
-| 17:55Z | C002 工作日切片重试（10/8 13:30、15:30 MemoryError；batch20/并发2，等主循环结束后自动补跑） | c2 | 本地 PID82568 | 等主循环 | codex-t2/c2liq/r046/weekday/ |
+| 17:55Z | C002 工作日切片重试 | c2 | PID82568 已停（采集器内存累积，20min 开盘段 4GB 卡死） | 改 5min 子段 | codex-t2/c2liq/r046/weekday/ |
+| 18:12Z | C002 开盘 3 段改 5min×4 子段（10/8 13:30、15:30；10/9 13:30） | c2 | 本地 PID1056 | 进行中 | codex-t2/c2liq/r046/weekday/run_sub5.out |
+| 18:12Z | C003 feed 闸门新机部署（不连 feed） | c2 亲做 | — | DONE，已 ESCALATE（rh_official 403/1010） | REPORT-C003-FEEDGUARD-DEPLOY.md |
