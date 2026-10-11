@@ -1,0 +1,17 @@
+[DONE] T188 G-HC第二最终有界验收合入；整体G-H未完成
+- source ffb0c312，三级工作树整洁；high08:25:55Z rc0，原08:30:37Z截止不延。
+- python3 -m pytest -q tests/test_gen_ghc_event_census.py：11 passed；--replay：481744 events /49112 candidates。
+- 父独立31原响应SHA/字节、31实际params与request-body SHA核过；本轮无新增RPC。
+- 两段原日志17000/15918，独立候选1607/1784与输出一致。
+- 原采集29getLogs+2锚点HTTP200，共444050744字节；累计含保守baseline480请求/452560145字节。
+- 已完成reservation按实际字节结算，孤立PRE保留全额；旧journal不改/不清零。
+- 原P3第一段120000块，余五段各5000；union145000，recent/P3覆盖分别报告。
+- 481744事件、49112多Swap候选仅原三topic局部诊断，非全周/非闭环套利计数。
+- Pancake新增签名未实际补采；Slipstream topic及协议/factory/hook分层UNKNOWN。
+- 全范围严格USD净利/周成交量/捕获率/G015覆盖比UNKNOWN，不能据免费RPC记infra=0。
+- 最终通用采集路径未全量在线验收；源码SHA与实际旧采集SHA分开报告。
+- 仅导入code/test/doc并附验收边界，不导入三级ops文件；不第三轮、不追加采集。
+- 父证据：gen/ghc_event_census/parent-review2/evidence.json（外置DATA根）。
+- GAQ finalhigh36286原09:09:44Z截止继续，守护36287；不模型轮询。GE原观察脚本继承。
+- 08:15Z临时luna-only安排保持，≤2；G024/G023仍STOP。
+- 2026-10-11T08:30:44Z；提交并notify后结束本轮。
