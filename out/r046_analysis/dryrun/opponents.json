@@ -1,0 +1,134 @@
+[
+  {
+    "block_number": 85023395,
+    "from": "0x9735700222459c75efda3cf66b3b14eac81eaa11",
+    "gas_cost": 14259661584000,
+    "gas_used": 712698,
+    "k": ">=2_or_UNKNOWN",
+    "l1_fee": null,
+    "net_profit_native": 21208386023389771,
+    "pools": [
+      "0x00145f8b93ff3a92b48b7a1b3a266bc7226e8185",
+      "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+      "0xeca312775bdfed66f1225263c6992b87d0ce314e"
+    ],
+    "profit_usd": null,
+    "same_pool_first": true,
+    "start_asset": "native",
+    "start_gain": 21222645684973771,
+    "swaps_count": 3,
+    "to": "0xe492912f37c2a4eca45d42dc67548f4c6cd7ce2b",
+    "trigger_block": null,
+    "trigger_hash": "UNKNOWN_OUT_OF_RANGE",
+    "trigger_index": null,
+    "trigger_type": "UNKNOWN_OUT_OF_RANGE",
+    "tx_hash": "0xf9055b8030a9c403a0133432b13144544200497410f919b1582241d4daf97ea5",
+    "tx_index": 4,
+    "win_rates": {
+      "blockrazor_A0": 0.8,
+      "blockrazor_B8": 0.6,
+      "official_A0": 0.8,
+      "official_B8": 0.6,
+      "overall": 0.7
+    }
+  },
+  {
+    "block_number": 85023577,
+    "from": "0x4813a4eb3f5beb4cb940deee2f81471ffdd132bd",
+    "gas_cost": 13701273228000,
+    "gas_used": 680234,
+    "k": 182,
+    "l1_fee": null,
+    "net_profit_native": 92319025219465751,
+    "pools": [
+      "0x00145f8b93ff3a92b48b7a1b3a266bc7226e8185",
+      "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "0xeca312775bdfed66f1225263c6992b87d0ce314e"
+    ],
+    "profit_usd": null,
+    "same_pool_first": true,
+    "start_asset": "native",
+    "start_gain": 92332726492693751,
+    "swaps_count": 3,
+    "to": "0x9689992f5b5c09447f15906d8d11214944488341",
+    "trigger_block": 85023395,
+    "trigger_hash": "0xf9055b8030a9c403a0133432b13144544200497410f919b1582241d4daf97ea5",
+    "trigger_index": 4,
+    "trigger_type": "V2_SWAP",
+    "tx_hash": "0x8052896d7240c26a6b283abad3e2a550b4556574b9488d3cc939c016c1ec91ca",
+    "tx_index": 4,
+    "win_rates": {
+      "blockrazor_A0": 0.8,
+      "blockrazor_B8": 0.6,
+      "official_A0": 0.8,
+      "official_B8": 0.6,
+      "overall": 0.7
+    }
+  },
+  {
+    "block_number": 85023577,
+    "from": "0x4502ec588b498f99ed6124fb16d45c4362521b9b",
+    "gas_cost": 12795729192000,
+    "gas_used": 635276,
+    "k": 0,
+    "l1_fee": null,
+    "net_profit_native": 89887462203322017,
+    "pools": [
+      "0x00145f8b93ff3a92b48b7a1b3a266bc7226e8185",
+      "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "0xeca312775bdfed66f1225263c6992b87d0ce314e"
+    ],
+    "profit_usd": null,
+    "same_pool_first": false,
+    "start_asset": "native",
+    "start_gain": 89900257932514017,
+    "swaps_count": 3,
+    "to": "0x9689992f5b5c09447f15906d8d11214944488341",
+    "trigger_block": 85023577,
+    "trigger_hash": "0x8052896d7240c26a6b283abad3e2a550b4556574b9488d3cc939c016c1ec91ca",
+    "trigger_index": 4,
+    "trigger_type": "V2_SWAP",
+    "tx_hash": "0xb2ae0bc1a728d8211fbd7603c57e47debe4399a737e6377428310d7acc501bd5",
+    "tx_index": 5,
+    "win_rates": {
+      "blockrazor_A0": 0.0,
+      "blockrazor_B8": 0.0,
+      "official_A0": 0.0,
+      "official_B8": 0.0,
+      "overall": 0.0
+    }
+  },
+  {
+    "block_number": 85754346,
+    "from": "0x5214ccb53636c6ebc18ce12f28dc2287b61270a5",
+    "gas_cost": 13041266586000,
+    "gas_used": 651477,
+    "k": ">=2_or_UNKNOWN",
+    "l1_fee": null,
+    "net_profit_native": 0,
+    "pools": [
+      "0x00131fff4d3e1c2803ddc190264e028e6bbd35df",
+      "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+      "0x6f2469103a6047f9022229bca0cd71d48facfb44"
+    ],
+    "profit_usd": null,
+    "same_pool_first": true,
+    "start_asset": null,
+    "start_gain": 0,
+    "swaps_count": 3,
+    "to": "0x97caca78ac2a94c67643d07843f85afaa44a3ea5",
+    "trigger_block": null,
+    "trigger_hash": "UNKNOWN_OUT_OF_RANGE",
+    "trigger_index": null,
+    "trigger_type": "UNKNOWN_OUT_OF_RANGE",
+    "tx_hash": "0x8ab720ea538d55e6f0c5fba41f5b46705d3b8e8411f972405d8a8ffe3101728e",
+    "tx_index": 1,
+    "win_rates": {
+      "blockrazor_A0": 0.8,
+      "blockrazor_B8": 0.6,
+      "official_A0": 0.8,
+      "official_B8": 0.6,
+      "overall": 0.7
+    }
+  }
+]

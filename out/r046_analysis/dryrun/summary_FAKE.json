@@ -1,0 +1,112 @@
+{
+  "field_audit": {
+    "arb_classified": 4,
+    "has_block": 35,
+    "has_gas_used": 35,
+    "has_index": 35,
+    "has_l1_fee": 0,
+    "has_receipt": 35,
+    "has_trace": 35,
+    "has_usd_price": 0,
+    "total_txs": 35
+  },
+  "is_fake_probe": true,
+  "summary": {
+    "k0_share": {
+      "count_share": 0.25,
+      "dollar_share": 0.4419,
+      "unit": "native_asset"
+    },
+    "k_distribution": {
+      "0": {
+        "count": 1,
+        "count_share": 0.25,
+        "profit_native": 8.988746220332202e+16,
+        "profit_usd": null
+      },
+      "182": {
+        "count": 1,
+        "count_share": 0.25,
+        "profit_native": 9.231902521946574e+16,
+        "profit_usd": null
+      },
+      ">=2_or_UNKNOWN": {
+        "count": 2,
+        "count_share": 0.5,
+        "profit_native": 2.1208386023389772e+16,
+        "profit_usd": null
+      }
+    },
+    "n_total": 4,
+    "quantiles": [
+      {
+        "amount_total": 21208386023389771,
+        "amount_unit": "native_wei",
+        "n": 2,
+        "quantile": "<p50",
+        "reachable_amount": 1.484587021637284e+16,
+        "status": "DEGENERATE",
+        "trigger_types": {
+          "UNKNOWN_OUT_OF_RANGE": 2
+        },
+        "win_rate_overall": 0.7
+      },
+      {
+        "amount_total": 89887462203322017,
+        "amount_unit": "native_wei",
+        "n": 1,
+        "quantile": "p50-p90",
+        "reachable_amount": 0.0,
+        "status": "DEGENERATE",
+        "trigger_types": {
+          "V2_SWAP": 1
+        },
+        "win_rate_overall": 0.0
+      },
+      {
+        "amount_total": 0,
+        "amount_unit": "native_wei",
+        "n": 0,
+        "quantile": "p90-p99",
+        "reachable_amount": "UNKNOWN",
+        "status": "DEGENERATE",
+        "trigger_types": {},
+        "win_rate_overall": "UNKNOWN"
+      },
+      {
+        "amount_total": 92319025219465751,
+        "amount_unit": "native_wei",
+        "n": 1,
+        "quantile": ">=p99",
+        "reachable_amount": 6.462331765362602e+16,
+        "status": "DEGENERATE",
+        "trigger_types": {
+          "V2_SWAP": 1
+        },
+        "win_rate_overall": 0.7
+      }
+    ],
+    "reachable_share_dollar": 0.3907,
+    "same_pool_first_rate": {
+      "n_first": 3,
+      "n_total": 4,
+      "rate": 0.75,
+      "status": "DEGENERATE"
+    },
+    "speed_competitive_verdict": {
+      "criteria": "reachable_daily_net >= $50 AND k0_share < 0.30",
+      "is_speed_competitive": "UNKNOWN",
+      "observed_same_pool_first_rate": 0.75,
+      "secondary_indicator_same_pool_first_rate_target": 0.6
+    },
+    "status": "DEGENERATE",
+    "trimmed_net": {
+      "currency": "native_wei",
+      "daily_factor_available": true,
+      "reachable_daily_net": "UNKNOWN",
+      "trimmed_daily_net": "UNKNOWN",
+      "trimmed_sum": 203414873446177539
+    }
+  },
+  "tool": "tools/r046_winability.py"
+}

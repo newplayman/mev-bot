@@ -1,0 +1,10 @@
+{
+  "bound_total": 2653,
+  "bound_v3_pools": 833,
+  "bound_v4_trace_pools": 1820,
+  "coverage_percentage": 98.7714,
+  "method": "V3_REGISTRY + TRACE_POOLKEY_KECCAK",
+  "total_distinct_pools_touched": 2686,
+  "unknown_pools": 33,
+  "v4_trace_keccak_status": "3/3 verified matches against reference"
+}
