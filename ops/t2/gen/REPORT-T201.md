@@ -1,0 +1,16 @@
+[DONE] T201 11:55Z新Base波定位及条件pilot已派发
+- 已读最新INBOX；222k为查询时价滚动窗口差额，不预认全为10/09–10/11新波。
+- 新GA5独立GraphQL定位天/市场/笔数/清算人，完整原页+稳定身份核验；旧GA0不覆盖、不擅排除RSS候选。
+- 新事件/共同事件重估/旧事件滚出分别对账；无法精确复现一级scratchpad时点保留差额原因UNKNOWN。
+- 真实独立Base新波优先于旧ETH；确认后固定前30事件×δ1/2/3历史state pilot，并保留全波目录待续。
+- GraphQL最多1000请求、同host共享<=1rps、429停；不用模型常驻监督。
+- pilot新增<=20000CU/800RPC，shared G-A800000CU硬限不变；flock/fsync原journal预扣含孤立PRE。
+- GA4累计cap650000继续，pilot不覆盖其原件/不冒共享余量；G-A聚合<=5rps。
+- oracle/IRM/计息/HF逐原参数/borrower/δblock绑定，empty/error为UNKNOWN，摘要重签反例必须拒。
+- codex gpt-6-luna medium首档（08:15Z临时授权）；失败升high一次，最后仅接受已证部分。
+- wrapper7880/worker7883，worker守护7884/wrapper守护7881。
+- launch.json及ps确认存活；start2026-10-11T11:31:03.726642+00:00，硬截止2026-10-11T13:31:03.699698+00:00；退出15min验收notify。
+- 外置gen/ga5_recent_base_wave/SPEC_CN.md及launch/exit/raw；own gen/ga5-recent-base-wave分支。
+- 本轮只派发，波/净利尚待交付，不把毛额或HF候选冒三波闸门通过；cash/net/G015 UNKNOWN。
+- GH第一优先四片继续，GA4/GI/GJ/GK不重复派；TASKS/状态更新并notify后结束。
+- 2026-10-11T11:31:36.346448+00:00。
