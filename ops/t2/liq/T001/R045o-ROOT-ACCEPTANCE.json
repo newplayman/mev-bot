@@ -1,0 +1,62 @@
+{
+  "worker_commit": "5af56d00",
+  "tests": "8 passed in 0.04s; production scan positive/barriers/identities",
+  "summary_equal": true,
+  "candidates_byte_equal": true,
+  "artifact_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045o-luna-medium/tools/r045o_bracket_pattern.py": "019f708018a178167f9c98a3a0caa5e374af60899a72f5113103df8c012583fd",
+    "candidates.jsonl": "e4ffdec9fbfc473a43b529840a85a4f25916d906b2ccf1214fcfeef4a2d55914",
+    "coverage.json": "1d713f0785cae9bdad729b02e6c2a5b6cfaf1d5aa74d4208b33c1b0badfe2ee9",
+    "source_raw3.jsonl": "24c250d2a77ac07249bee2d6b5bd690baf1df584b91d2d2655e238e626d0e712",
+    "summary.json": "b8d85e8cbfda5458145c018bd91ca08b6cf45205bd96772aed6b9d52ea7834e9"
+  },
+  "raw3_three_tuples_verified": [
+    {
+      "id": "90ae45857323fcefe8ed3a969ee68f4eacacd43d0ec2b6d3f7d6cc28bcd22b26",
+      "class": "REJECTED",
+      "hashes": [
+        "0x0244a4de873b655e78fa0f255d3cd17647f03314cc3f6ba76e2cfebe11521b51",
+        "0xbd11d21f01446e84ce92be74e58ef6d790629696c7cf6f6fdcefc256544b26d5",
+        "0xa032948bed75bfe313e098fedfc2da382c650ce7e485a8a2a59c653da11dc808"
+      ]
+    },
+    {
+      "id": "663e74e4fe62a79d6c819d8cc673148759ea053f92d2f91e92338791c585962d",
+      "class": "REJECTED",
+      "hashes": [
+        "0x041c87514020b46410064c752b12abab3d2046cddc931258cd80eb81ba00198f",
+        "0x8de454b3b121652c7f55f60545024e58be170e6d608069f58103335bbb922187",
+        "0x2c3cfb1d80efbd72154d7ad2607e964f919a382bf4e20544c3ff0cc344398fba"
+      ]
+    },
+    {
+      "id": "f74baf6802dc1a8731dac033511b0b9c6a070d024483e58590806db6f0fe507d",
+      "class": "REJECTED",
+      "hashes": [
+        "0x8de454b3b121652c7f55f60545024e58be170e6d608069f58103335bbb922187",
+        "0x2c3cfb1d80efbd72154d7ad2607e964f919a382bf4e20544c3ff0cc344398fba",
+        "0x855887a044bae61734be9598ae3fb70539fb7e283c8482cf22872912b9b63aae"
+      ]
+    }
+  ],
+  "counts": {
+    "loader_declared_complete_blocks": 3104,
+    "sequence_verified_complete_blocks": 3073,
+    "evaluated_tuple_n": 711,
+    "strict_mode_n": 0,
+    "weak_mode_n": 0,
+    "barrier_rejections": 6344,
+    "directional_pool_swap_events": 5442
+  },
+  "limitations": [
+    "Canonical worker report stale; root report replaces old3104/727 interpretation.",
+    "Failed receipt with no logs is retained but is not a failed swap barrier; correct only if receipts are faithful.",
+    "Production fixtures test scan() not parser-to-output run; no pin-tamper run fixture.",
+    "Excluded conflict receipt at end of block may escape conflict_by_block mapping; actual corpus conflicts0.",
+    "Cash helper iterates original receipt logs without independent dedup; actual patterns0 so no accepted profit or candidate cashflow.",
+    "No distinct endpoint reuse concentration because observed patterns0."
+  ]
+}

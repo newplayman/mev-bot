@@ -1,0 +1,6 @@
+# Pinned source digests
+sha256sum /Volumes/My\ Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl /Volumes/My\ Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl /Volumes/My\ Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json
+# Full offline production scan; no network/RPC
+python3 tools/r045o_bracket_pattern.py --out out/r045o/repair-20261011
+# End-to-end offline fixture suite
+python3 -m pytest -q tests/test_r045o_bracket_pattern.py
