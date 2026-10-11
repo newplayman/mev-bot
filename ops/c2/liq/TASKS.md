@@ -21,3 +21,4 @@
 | 18:12Z | C003 feed 闸门新机部署（不连 feed） | c2 亲做 | — | DONE，已 ESCALATE（rh_official 403/1010） | REPORT-C003-FEEDGUARD-DEPLOY.md |
 | 18:20Z | C004 定时 runner 部署+离线空跑+predwatch | c2 亲做 | predwatch PID4496 | DONE / 预飞阻塞已 ESCALATE | REPORT-C004-TIMED-DEPLOY.md |
 | 18:25Z | route_identity 补 1 次核验（UA rh-probe/1.0；新机 route_identity_ua.py） | c2 | 等一级 transport UA 新 SHA 验收 | 等依赖 | — |
+| 19:36Z | C007 k=0 机制复核（H1 同 tx/H2 同实体/H3 连发/H4 CEX；feed 录制离线，seq=块号已证） | agy flash-high / 终判依赖 | wt-c2liq-k0 / PID46765 guard46770 / 22:30Z | 进行中 | specs/C007-K0-MECHANISM.md |
