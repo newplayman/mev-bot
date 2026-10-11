@@ -297,3 +297,5 @@
 | 2026-10-11T01:12:46Z | T122 | G024AL/G024AM | RUNNING | actual workers 65712,67178,67236; zero new collection; guards recorded |
 
 | 2026-10-11T01:17:58Z | T123 | G024AL | REPAIR luna high | e2b1a554 rejected; copied RPC binding and filtered comparison |
+
+| 2026-10-11T01:19:49Z | T124 | G024AM | REPAIR luna high | bad SHA still VERIFIED; filtered comparison scope wrong |
