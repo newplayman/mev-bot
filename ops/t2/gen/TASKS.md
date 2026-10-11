@@ -484,3 +484,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T10:06:33Z T193 ghn-sample-net 新功能luna medium63925/守护63926 wrapper63922/守护64404，deadline2026-10-11T11:05:35.875658+00:00，spec外置gen/ghn_sample_net/SPEC_CN.md；权限/范围/预算见REPORT-T193，独立worktree，不旧交付第三审；原错误wrapper守护已修复，新shell退出notify。
 
 - 2026-10-11T10:10:53Z T194 GHNfcbe1d1c首验拒绝：2tests/3case9引用7uniqueSHA/ID过，但0新增RPC/同块price attribution未尝试硬UNKNOWN；medium失败→finalhigh67584/守护67585 wrapper67581/67582原11:05:35Z截止不延，新≤300RPC5trace继承3000/2GiB不加。GA4/GAS仍活，10:10Z取消模型名额而共享限速不变。
+
+- T194末次ps更正：仅GA4 63547仍活，GAS63741已不出现待exit核验；先前两路活表述不成立。
