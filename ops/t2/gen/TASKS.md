@@ -369,3 +369,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:41:55Z T135 一级01:45Z quota裁决登记：agi耗尽直接luna medium→high各一次，每线≤2，替代旧≥3；AT原已派76150/76393因cap主动SIGTERM延期，exit-15不算实现失败/不升级，文件保留。当前[('g024aq', 75654, 'luna-high', 75655)]。整点≤10s最小agy试探watcher77804/guard77805，next2026-10-11T02:00:00+00:00，Codexquota停止新派+ESCALATE，不换模型。
 
 - 2026-10-11T01:48:28Z T136 AQ363fd04b luna high第二最终有界接受：8tests/255SHA/输出复跑/真实dupSwap及copydata反例排除/50原txreceipt深等/4docSHA/3实际samplefee；219候选，params intent/fullfee/net/G015 UNKNOWN，不连带AG。
+
+- 2026-10-11T01:50:08Z T137 ALf298c735最高档最终有界接受：5tests/252SHA及原bodyid/3输出一致/2父原txreceipt/真实copydata生产拒绝；219候选50样本134Swap，不连带AG，net/G015待齐。
