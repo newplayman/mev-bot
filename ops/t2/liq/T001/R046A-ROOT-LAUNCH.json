@@ -1,0 +1,39 @@
+{
+  "pack": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-root-deploy-20261011T082227Z",
+  "archive": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-root-deploy-20261011T082227Z.tar",
+  "remote_pack": "/home/ubuntu/ohio_research/r046-record-20261011T082227Z/pack",
+  "remote_out": "/home/ubuntu/ohio_research/r046-record-20261011T082227Z/run",
+  "approved_binary_sha256": "e42c5e5a3afbe7efc1207eac225ed95730f1a710939febf820a01c8fca9f0e7a",
+  "authority": "tier1 08:22Z explicit record_only approval; sole feed, 24h, root free3GB, alloutput2GB, UNKNOWN stop",
+  "root_two_tests": "2 passed in 0.38s",
+  "files_sha256": {
+    "scripts/liq_wsnet/r046_recorder.py": "cf4ba8a27ed3d7247f372cffdf8dc0202377668eaef601f50fffbe79a8996d63",
+    "scripts/liq_wsnet/r046_runtime.py": "ded2e8b1adbbf67a00b5ae0800f34254f8df4b883006a2602483abe1a346486d",
+    "scripts/liq_wsnet/r046_guard.sh": "35e349dc5f88ffba6b8929f82ff2d33309ae542efb56d069ccfee971bc5ee4fb",
+    "rust_liq_feed/src/main.rs": "efc91ff942bdab3b669c9646d671723ea59cdab6e66012c2eec83952dbb2285e",
+    "rust_liq_feed/src/ws.rs": "55368aaef635d5dbc390cca2157237ffdc49987779e598712fc3ce4764140bad",
+    "tests/test_r046_recorder.py": "6b8efb6232c289077aab1713a7e28cf0b922e18ae3825ad303c2a754022882cb",
+    "tests/test_r046_rust_integration.py": "67dae755b3baae37628d47b7516502779104af526edc3248ce3ef2025fbebdc3"
+  },
+  "remote_spawn": {
+    "runtime_pid": 1065010,
+    "wrapper_pid": 1065008,
+    "started_utc": "2026-10-11T08:23:15.389755+00:00",
+    "out": "/home/ubuntu/ohio_research/r046-record-20261011T082227Z/run",
+    "command": [
+      "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python",
+      "/home/ubuntu/ohio_research/r046-record-20261011T082227Z/pack/scripts/liq_wsnet/r046_runtime.py",
+      "--binary",
+      "/home/ubuntu/ohio_research/r046-record-20261011T082227Z/pack/r040-rust-feed",
+      "--registry",
+      "/home/ubuntu/ohio_research/r041-trigger/run-20261010T131121Z/registry.json",
+      "--out",
+      "/home/ubuntu/ohio_research/r046-record-20261011T082227Z/run",
+      "--duration-seconds",
+      "86400"
+    ]
+  },
+  "checked_utc": "2026-10-11T08:23:16.409972+00:00",
+  "local_watch_pid": 36191,
+  "local_watch_guard_pid": 36192
+}

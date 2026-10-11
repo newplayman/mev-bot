@@ -1,0 +1,27 @@
+{
+  "task": "R046-runtime-luna-high-live-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-runtime",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-runtime-luna-high-live-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-runtime/ops/t2/liq/T001/R046A-LIVE-REPAIR.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "start_utc": "2026-10-11T08:25:43.267123+00:00",
+  "deadline_utc": "2026-10-11T09:03:48.083636+00:00",
+  "rationale": "same high original budget repair1; approved recorder live trailing RLP UNKNOWN after1039tx; no restart",
+  "session_id": "01a129fd-4b93-7450-8fbb-d93194ac183a",
+  "worker_pid": 36641,
+  "wrapper_pid": 36640,
+  "independent_guard_pid": 36642,
+  "actual_command": [
+    "/opt/homebrew/bin/codex",
+    "exec",
+    "resume",
+    "01a129fd-4b93-7450-8fbb-d93194ac183a",
+    "--model",
+    "gpt-6-luna",
+    "-c",
+    "model_reasoning_effort=\"high\"",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-"
+  ]
+}

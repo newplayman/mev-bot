@@ -1,16 +1,10 @@
-[BLOCKED] R046A首验仅core不足部署；B仍离线分析，24h录制与50探针未启动。
-R046-runtime-luna-medium PID22657/guard22658 deadline 2026-10-11T08:59:56.136272+00:00。
-R046-analysis-luna-medium PID22865/guard22866 deadline 2026-10-11T08:59:57.140272+00:00。
-A：唯一feed reader/2GB/低盘3GB停/arrival原始mono+wall；50分25官方25BR，复用资金闸门。
-B：严格receipt+trace净流闭合/候选trigger hash匹配/分层delta，不使用closed_loop捷径；家庭节点实际采集待根分配。
-新runner须一级接受SHA、根Ohio核SHA与预飞PASS后才probe，UNKNOWN即停不释放nonce。
-数据不足/同帧arrival不可分辨/金额不可统一均UNKNOWN，不承诺赚钱或付费可赢。
-R044G降后，LB flash-high按原预算并行；本线luna并发2。
-证据T001/R046-DISPATCH.json，日志/Volumes/My Passport/Local-Migrations/codex-t2/r046/。
-A candidate a734eb42，5fake tests/0.02s输出已读；无全部tx上游/原始到达戳/from恢复/sender/binary。
-根核seq按tx会误判空帧缺口、record-only队列无consumer等；core未合入不作可运行交付。
-资金路径v2升luna-high一次60min PID24222/guard24223至2026-10-11T09:03:48.083636+00:00；优先交可部署readonly录制器。
-B ff6ade7a首验未合：6 tests仅空/negative；根mint-only实测n_arbs=1误判，前块触发被过滤。
-B原medium原预算返修PID26146/guard26147，截止08:59:57Z；家庭节点采集仍NOT_RUN。
-B b56e751c二验未合：根2抽测PASS0.02s；删全部Transfer仍arb1/native-1，缺V3/V4及本金金额分层。
-B v2升luna-high一次60min PID32481/guard32482至2026-10-11T09:16:19.909861+00:00，luna并发2；未实际采集/未ms结论。
+[BLOCKED] R046只读现场已按08:22批准部署并启动，13.35s后UNKNOWN停止，未重试。
+binary e42c5e5a3afbe7efc1207eac225ed95730f1a710939febf820a01c8fca9f0e7a，OhioSHA一致/aarch64/启动root余6.26GB/锁FREE/无其他feed sockets。
+启动08:23:15.389Z runtime1065010/wrapper1065008；结束08:23:28.888Z，exit2，sidecar1 Error: trailing RLP data。
+现场102messages/1039tx，lastseq85691510，gzip117794bytes，run118839bytes；senderUNARMED/probes0/gas$0。
+现场/home/ubuntu/ohio_research/r046-record-20261011T082227Z/run；根启动验收原输出/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-root-deploy-20261011T082227Z/root-startup-verification.stdout。
+原luna-high原预算同session小返修PID36641/guard36642至09:03:48Z，仅离线RLP类型与逐message事件顺序/现有R029对照。
+新二进制需交审后按新裁决重新运行；当前不自动恢复、不释放nonce。
+探针按08:22复用R041，只改随机swap触发/25官方25BR；medium任务排队(现A返修high+B分析high并发2)，录制满1h前不发。
+B high32481/guard32482至09:16Z，真实对手Delta未测量，尚无速度经济结论。
+LB key2 smoke34855/guard34853按07:18运行，现场结果待完成验收；未夜间排程。
