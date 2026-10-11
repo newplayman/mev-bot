@@ -25,3 +25,4 @@
 | 2026-10-11T20:48Z | c2-gen | C112 收到并按一级裁决改为纯被动观测（不做 eth_call 模拟，净利为 LIF 离线估计）；A 已派 agy，B 设计文档 c2 自写 |
 | 2026-10-11T20:51Z | c2-gen | C112 四个数+立项式收到：c1 回测（k_hf/失败成本）与 d 延迟探针已派 Haiku；c2 退出净额等 c1；A 影子 agy 仍在建 |
 | 21:05Z | c2-gen | [ESCALATE] U26D 出网全断（fake-IP DNS + TLS EOF），C112c1/C112d 受阻，等修复后续跑 |
+| 22:08Z | c2-gen | U26D 出网恢复（仍抖动）：c1 回测已续跑；d 延迟 newHeads p50 374 ms，flashblocks 领先量待解码；A 影子 agy 已提交 3 次，仍在跑 |
