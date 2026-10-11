@@ -1,0 +1,14 @@
+[DONE] T170 BE第二最终有界验收合入；BF全窗失败费用缺口已派
+- BE high67865 rc0于05:27:06Z退出，source5faba654→main290e343b，仅3任务files，子工作树整洁。
+- 实际pytest tests/test_gen_g024be_gnosis_replay.py：10 passed in 0.23s。
+- 257实际输入=257输入SHA；3数据输出父复跑逐字节一致，stdout另有父路径。
+- 50原tx/receipt/copy深等，hash/block/index/from/to逐值绑定；父独立原Transfer重算146 actor-token整数。
+- 确认17 observable token positives/3例；full经济闭环/native/FX/net/G015 UNKNOWN，不推可达净利。
+- 第一轮真实wrong-chain ledger反例现50排除/0接受；冲突、预算、元数据测试通过。
+- 摘要同to失败费DERIVED_UNVERIFIED；未来fullblock/缺原件组合未验，固定50样本有界收口，无第三审。
+- 父证据gen/g024be/parent-review2/evidence.json；原首交out保留，最终repair-offline。
+- 新BF理由：高候选Gnosis正例目标to原615块全窗失败费仍缺，直接补费用覆盖，而非再派索引。
+- BF允许免费Gnosis只读RPC、原窗48691335..48691949，不feed/trace/key/新链；1024新HTTP、<=2rps、429即停。
+- 固定615块与目标to receipt全部齐才FULL_WINDOW；缺口UNKNOWN，token与nativewei不混币减法。
+- 起agy flash-medium（恢复后v2），30min；wrapper69840/worker69843/守护69844+69841，截止2026-10-11T05:59:25.396495+00:00。
+- ps确认活；派后结束本轮，不模型监督。2026-10-11T05:29:46Z
