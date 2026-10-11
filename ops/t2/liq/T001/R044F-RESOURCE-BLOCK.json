@@ -1,0 +1,18 @@
+{
+  "task": "R044F-offline-flash-medium",
+  "worker_pid": 74194,
+  "independent_guard_pid": 74195,
+  "exit": {
+    "exit_code": 3,
+    "ended_utc": "2026-10-11T01:32:52.444711+00:00",
+    "worker_pid": 74194
+  },
+  "condition": "HTTP429 model_cooldown/RESOURCE_EXHAUSTED Individual quota reached",
+  "runtime_seconds": 3.19,
+  "no_new_code_or_build_artifacts": true,
+  "retry": false,
+  "upgrade": false,
+  "counts_as_implementation_failure": false,
+  "service_reset_hints_conflict": "reset_seconds8856 vs upstream3h33m40s; not a reliable resume time",
+  "skill_stop": "budget exhausted is not ordinary failure; no substitution or retry"
+}
