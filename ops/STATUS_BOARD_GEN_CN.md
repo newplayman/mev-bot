@@ -367,3 +367,5 @@
 | 2026-10-11T03:58:28Z | T157 | G024AY | REPAIR final luna high | 5 raw RPCerror retained; order/conflict/budget/locators; worker11293 original deadline |
 
 | 2026-10-11T04:01:48Z | T158 | agy quota / G024AY | recovery UNKNOWN / RUNNING high | bounded probe rc124 9.5066s; next05:00Z; AY11293 active |
+
+| 2026-10-11T04:05:59Z | T159 | G024AY / G024AZ | DONE bounded / RUNNING medium | AY7abb74fa 15tests12anchors132calls; AZ12674 sample lineage; net/G015 UNKNOWN |
