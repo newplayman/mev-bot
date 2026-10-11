@@ -9,3 +9,4 @@ source测试命令pytest -q tests/test_gen_g024x_collector.py tests/test_cycle_c
 Gravity无候选仍扫20块属无必要预算消耗，注明未来禁止，本次不补采。
 Redstone一次SSL端点错误；window/candidate UNKNOWN；经济G015证据待齐。
 父证据gen/g024x/parent-review1/evidence.json；不扩大采集。
+主线父小修后16 passed in 0.03s，合入b24cc2d5。
