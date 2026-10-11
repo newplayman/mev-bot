@@ -28,17 +28,17 @@
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
     {
-      "utc": "2026-10-11T12:22:57.050761+00:00",
-      "deadline_utc": "2026-10-11T13:07:57.006195+00:00",
-      "executor_pid": 35839,
-      "process_group": 35839,
+      "utc": "2026-10-11T13:10:01.038348+00:00",
+      "deadline_utc": "2026-10-11T13:55:01.014941+00:00",
+      "executor_pid": 55441,
+      "process_group": 55441,
       "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
+      "reasoning_effort": "high",
       "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-u26d-migration-t106",
-      "authorization": "user12:25 explicitly remote migration; preparation medium once",
-      "runner_pid": 35836,
-      "watcher_pid": 35837,
-      "task": "MIGRATE_T106"
+      "authorization": "T113 migration medium unsafe handover/incomplete presync; high once under user12:25 remote migration",
+      "task": "MIGRATE_T106_HIGH_T113",
+      "runner_pid": 55438,
+      "watcher_pid": 55439
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
@@ -130,7 +130,7 @@
   "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership",
   "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round",
   "compute_location_rule": "user12:25 Mac model sessions and <300MB lightweight monitoring only; new heavy API/RPC scripts U26D nice10<=3GB/job, <=6GB total machine, <=10GB data; no secrets/trading VPS/delete",
-  "nc_migration_status": "PREPARATION_RUNNING; currently still Mac22MB census window; no hard kill; prepare at completed-window checkpoint and remaining original deadline",
+  "nc_migration_status": "MEDIUM_PARTIAL_FILES_ACCEPTED_HANDOVER_REJECTED; HIGH_SAFE_CONTROLLER_PREP_RUNNING; MAC_ORIGINAL_COLLECTOR_UNCHANGED",
   "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x",
   "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
   "sui_trigger_status": "T112_COUNT_ONLY_SCHEDULER_STARTED; BONUS_THRESHOLD_UNIMPLEMENTED_UNKNOWN; NAVI_OLD_ZERO_VOID",

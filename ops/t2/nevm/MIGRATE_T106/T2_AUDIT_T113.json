@@ -1,0 +1,35 @@
+{
+  "utc": "2026-10-11T13:10:01.014941+00:00",
+  "worker_commit": "7ca84877",
+  "tests_actual": "2 pytest passed",
+  "three_raw_samples_sha_checked": [
+    {
+      "file": "gnosis_20261008_h03/raw/receipts.jsonl",
+      "sha256": "7c6026fcb449a270a7b01b783044f8ca2576aecc4de74899c4a0495d40a22b21",
+      "transactionHash": "0xf835924c1a7d98a53bca66c4e7596bf3c665a26aa9c3a59e6b3f1a93cc001682",
+      "blockNumber": "0x2e64406",
+      "status": "0x1",
+      "gasUsed": "0xbfba8",
+      "effectiveGasPrice": "0x9"
+    },
+    {
+      "file": "gnosis_20261008_h03/raw/txs.jsonl",
+      "sha256": "11f7e4a051c8e1fdefe83df1919c5afb23dc23d020140fe984db5132a0409b1d",
+      "hash": "0xb20dcedfebc5eadde416b909fd8bf864afce0686aeb015d1bf4d5de9f91a90eb",
+      "from": "0xe0f7e4fc7804bde666c979bd8a254bbc183f2498",
+      "to": "0x259d7496e9038258a4c5b623ec919f948d41232a"
+    },
+    {
+      "file": "gnosis_20261008_h03/raw/actor_failure_receipts.jsonl",
+      "sha256": "1ec7c6ebb76e4d691377f5b09a752ba7b6e9adee7c0f493856cf90bdd2422583",
+      "transactionHash": "0x03799b8fbcd933b9a2e9a8cfd50f9d0fc04e809ec124abca69202640626d60d3",
+      "blockNumber": "0x2e6440b",
+      "status": "0x0",
+      "gasUsed": "0x55be5",
+      "effectiveGasPrice": "0x20"
+    }
+  ],
+  "rejected_handover": "SIGSTOP launcher blocks wait()/reaping; kill-0 child zombie remains; cannot complete. No resume trap on unexpected script exit.",
+  "pre_sync": "incomplete; never use as continuation",
+  "acceptance": "partial files/ledger mapping only; high once safe controller repair; no signal/no migration launch"
+}
