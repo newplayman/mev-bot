@@ -1,14 +1,15 @@
-[BLOCKED] R046按08:48Z新裁决返修已派；24h录制当前未恢复，不宣称运行中。
-原run08:23:15Z仅13.35s/102messages/1039tx，UNKNOWN退出；原产物保留，探针0/gas$0。
-A返修8981d64d已证R02982818hash差0/178type4；旧逻辑对1个0x4e退出不适用新spec。
-新A沿原high session返修，要求未知type byte/raw长度/keccak+arrival/decodeUNKNOWN继续，不保存完整raw/calldata。
-sidecar崩溃自动重连，记录缺口；连续失败>=5停notify；1feed全局锁/24h总deadline/2GB/rootfree3GB/4xx停保留。
-A返修截止09:03:48Z；交付根抽验后直接Ohio新run启动，无需再请示，不等B。
-Probe40297交7cacd956仅排程工具，无sender；根1PASS但缺source/负echo误PAIRED、负预算误PASS，不合入。
-50随机时刻零值self-transfer，25official25BR，记录Ohio mono t_send；同录制取t_echo，等效Delta=(echo-send)+1.06ms。
-取消fanout/随机swap trigger依赖；仍需录制>=1h/预飞PASS/已审资金路径/日1USD累计3USD/资金UNKNOWN即停对账。
-B根亏损100→80+mint100误eligible1；按澄清排除池Mint/Burn/Collect/ModifyLiquidity与ZERO mint(tx.from/to，WETH例外须证明)。
-B7a87bba6局部验收：worker22PASS/root4PASS；原亏损+mint反例eligible1→0。
-当前并发A40298/guard40300+Probe返修42712/guard42713至09:25Z，须交真实发送入口/E2E。
-真实对手Delta/我方基准/可赢性NOT_MEASURED；LB夜间排程不变且不重复启动。
-B新闸将gas计入native非起始dust：正常token闭环gain10/gas21000*1gwei被归0，存在口径退化，交一级澄清gas与闭环分离；整包未合。
+[DONE] R046只读24h录制已于09:06:33.928Z恢复；现场数据仍在采集，探针0/gas$0。
+A代码53922699，新binary SHA1b7e64839fecb747a6e313e3bc082975b1d4ee769aba9c7136a36c795d08ba4f，Ohio与本地复算一致。
+根未知类型续录/5失败互斥锁/外层deadline抽查4 passed0.15s；worker R02982818hash差0/type4恢复178/未知0x4e1后继续。
+Ohio runtime1086049/sidecar1086051/wrapper1086048；唯一feed socket172.66.147.70:443，liq-feed.lock HELD。
+新run /home/ubuntu/ohio_research/r046-record-20261011T090537Z/run；旧08:23Z失败run完整保留。
+启动约30s只读核：部分gzip解出827条/97776bytes/lastseq85716566；unknown0，所查gap ledger0；不是24h完成数字。
+runtime CPU35.5%/RSS42264KiB；预飞rootfree6253395968，2GB/rootfree<3GB/4xx停止闸保留。
+未知type仅metadata decodeUNKNOWN继续；崩溃自动重连记gap，连续失败>=5停；总deadline24h不重置，不保证gap-free。
+独立watcher45130/guard45131检查remote root_exit，退出notify；日志在外置/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-resume-deploy-20261011T090537Z。
+探针最早10:06:34Z且录制健康>=1h后才可发；当前UNARMED，原medium返修42712/guard42713至09:25:34Z。
+Probe原7cacd956无sender且负echo/负预算反例失败，未合；正在补最小复用R041入口及真实journal E2E。
+B7a87bba6局部修mint/流动性，root反例eligible1→0；08:58Z一级已澄清gas不计闭环、只净利扣除。
+B同medium原预算小返修44717/guard44718至09:19:23Z，修后根验合入，不算新轮。
+真实对手Delta/我方等效Delta/可赢性NOT_MEASURED；LB夜间23:50Z–02:00Z既有排程不变。
+证据T001/R046A-RESUME-DEPLOY.json；root live-startup.stdout含SHA/锁/进程/单连接/gzip元数据，不含key。

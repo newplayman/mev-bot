@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
 import queue
+import re
 import resource
 import socket
 import subprocess
@@ -40,7 +42,6 @@ def recover_sender(raw_hex: str, expected_hash: str) -> str:
 
 def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stopped: threading.Event, *, check_clock_freshness=True):
     buffer = bytearray()
-    last_heartbeat = None
     last_clock_pair = None
     try:
         while not stopped.is_set():
@@ -62,9 +63,8 @@ def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stoppe
                     raise ValueError("UNKNOWN: sidecar protocol version")
                 if row.get("kind") == "heartbeat":
                     seq = row.get("seq")
-                    if type(seq) is not int or seq < 0 or (last_heartbeat is not None and seq != last_heartbeat + 1):
-                        raise ValueError("UNKNOWN: heartbeat sequence gap/regression")
-                    last_heartbeat = seq
+                    if type(seq) is not int or seq < 0:
+                        raise ValueError("UNKNOWN: invalid heartbeat sequence")
                     pair = (row.get("recv_wall_ns"), row.get("recv_monotonic_ns"))
                     if any(type(x) is not int or x < 0 for x in pair):
                         raise ValueError("UNKNOWN: invalid paired receive clocks")
@@ -84,10 +84,29 @@ def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stoppe
                     item = ("heartbeat", seq, row)
                 elif row.get("kind") == "event":
                     raw_tx = row.pop("raw_tx", None)
-                    row["from"] = recover_sender(raw_tx, row.get("tx_hash"))
-                    row["receiver_record_ready_monotonic_ns"] = record_ready_ns
-                    row["python_json_parse_done_monotonic_ns"] = parse_done_ns
-                    item = ("event", row.get("seq"), row)
+                    try:
+                        row["from"] = recover_sender(raw_tx, row.get("tx_hash"))
+                    except Exception as exc:
+                        try:
+                            raw_len = len(bytes.fromhex(raw_tx[2:])) if isinstance(raw_tx, str) and raw_tx.startswith("0x") else 0
+                        except ValueError:
+                            raw_len = 0
+                        row["kind"] = "unknown"
+                        row["tx_length"] = raw_len
+                        try:
+                            row["raw_type_byte"] = int(raw_tx[2:4], 16) if isinstance(raw_tx, str) and len(raw_tx) >= 4 else None
+                        except ValueError:
+                            row["raw_type_byte"] = None
+                        row.pop("from", None); row.pop("to", None); row.pop("selector", None); row.pop("calldata_length", None)
+                        row["error_class"] = f"sender_recovery_{type(exc).__name__}"
+                        item = ("unknown", row.get("seq"), row)
+                    else:
+                        row["receiver_record_ready_monotonic_ns"] = record_ready_ns
+                        row["python_json_parse_done_monotonic_ns"] = parse_done_ns
+                        item = ("event", row.get("seq"), row)
+                elif row.get("kind") == "unknown":
+                    row["raw_type_byte"] = row.get("raw_type_byte")
+                    item = ("unknown", row.get("seq"), row)
                 else:
                     raise ValueError("UNKNOWN: invalid record kind")
                 try:
@@ -112,116 +131,224 @@ def _setup_unknown(out: Path, reason: str) -> int:
     return 2
 
 
-def run(args) -> int:
-    out = Path(args.out).resolve()
-    out.mkdir(parents=True, exist_ok=True)
-    if any(out.iterdir()):
-        result = {"status": "UNKNOWN", "reason": "output directory is not empty; existing files preserved"}
-        print(json.dumps(result, sort_keys=True))
-        return 2
-    if shutil.disk_usage(Path("/")).free < 3_000_000_000:
-        return _setup_unknown(out, "UNKNOWN: root filesystem free below 3GB preflight threshold")
-    started = time.monotonic_ns()
-    usage_start = resource.getrusage(resource.RUSAGE_SELF)
-    child_usage_start = resource.getrusage(resource.RUSAGE_CHILDREN)
-    deadline = started + min(args.duration_seconds * 1_000_000_000, MAX_DURATION_NS)
-    socket_path = out / "r046-feed.sock"
-    runtime_config = out / "r046-runtime-config.json"
-    runtime_log = out / "r046-runtime.log"
-    pid_path = out / "r046-runtime.pid"
-    cfg = {"command": "feed", "feed_url_env": args.feed_url_env, "registry": str(Path(args.registry).resolve()),
-           "socket_path": str(socket_path), "lock_path": args.lock_path, "record_only": True,
+def _terminate_child(child: subprocess.Popen):
+    """Close a failed sidecar fully before the next attempt; never leave a reader behind."""
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=2.0)
+    if child.poll() is None:
+        raise RuntimeError("UNKNOWN: sidecar child could not be reaped")
+
+
+def _spawn_segment(args, out: Path, segment_no: int, lock_fd: int, deadline_ns: int):
+    socket_path = out / f"r046-segment-{segment_no:04d}.sock"
+    config_path = out / f"r046-segment-{segment_no:04d}.json"
+    log_path = out / "r046-sidecar.log"
+    cfg = {"command": "feed", "feed_url_env": args.feed_url_env,
+           "registry": str(Path(args.registry).resolve()), "socket_path": str(socket_path),
+           "lock_path": args.lock_path, "lock_fd": lock_fd, "record_only": True,
            "output": str(out / "r046-sidecar-summary.json")}
-    runtime_config.write_text(json.dumps(cfg, separators=(",", ":")) + "\n")
-    os.chmod(runtime_config, 0o600)
+    config_path.write_text(json.dumps(cfg, separators=(",", ":")) + "\n")
+    os.chmod(config_path, 0o600)
+    log = log_path.open("ab")
     try:
-        child = subprocess.Popen([str(Path(args.binary).resolve()), "--config", str(runtime_config)],
-                                 stdin=subprocess.DEVNULL, stdout=runtime_log.open("ab"), stderr=subprocess.STDOUT,
-                                 close_fds=True)
-    except Exception as exc:
-        return _setup_unknown(out, f"UNKNOWN: sidecar launch failed: {exc}")
+        child = subprocess.Popen([str(Path(args.binary).resolve()), "--config", str(config_path)],
+                                 stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                 close_fds=True, pass_fds=(lock_fd,))
+    finally:
+        log.close()
+    pid_path = out / "r046-runtime.pid"
     pid_path.write_text(f"{os.getpid()}\n"); os.chmod(pid_path, 0o600)
     conn = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    connect_deadline = time.monotonic() + 10
+    connect_deadline = min(time.monotonic() + 10.0, time.monotonic() + max(0, (deadline_ns-time.monotonic_ns())/1e9))
     try:
         while True:
             try:
                 conn.connect(str(socket_path)); break
-            except OSError:
+            except OSError as exc:
                 if child.poll() is not None or time.monotonic() >= connect_deadline:
-                    raise RuntimeError("UNKNOWN: Unix socket connection timed out or sidecar exited")
+                    raise RuntimeError(f"sidecar connect failed: {exc}; exit={child.poll()}") from exc
                 time.sleep(.02)
-    except Exception as exc:
-        if child.poll() is None:
-            child.terminate(); child.wait(timeout=3)
+        conn.settimeout(1)
+        records: queue.Queue = queue.Queue(maxsize=args.queue_size)
+        failure: list = []
+        stopped = threading.Event()
+        reader = threading.Thread(target=read_sidecar, args=(conn, records, failure, stopped), daemon=True)
+        reader.start()
+        return {"child": child, "conn": conn, "records": records, "failure": failure,
+                "stopped": stopped, "reader": reader, "log_path": log_path}
+    except Exception:
         conn.close()
-        return _setup_unknown(out, str(exc))
-    conn.settimeout(1)
-    records: queue.Queue = queue.Queue(maxsize=args.queue_size)
-    failure: list = []
-    stopped = threading.Event()
-    reader = threading.Thread(target=read_sidecar, args=(conn, records, failure, stopped), daemon=True)
-    reader.start()
-    recorder = R046Recorder(out, queue_size=args.queue_size)
-    # Record-only consumer drains the same bounded in-process queue reserved for a future probe module.
-    probe_drain_stop = threading.Event()
-    def drain_probe_queue():
-        while not probe_drain_stop.is_set() or not recorder.events.empty():
-            try: recorder.events.get(timeout=.05)
-            except queue.Empty: continue
-            recorder.events.task_done()
-    drain = threading.Thread(target=drain_probe_queue, daemon=True); drain.start()
-    status = "UNKNOWN"
-    reason = "UNKNOWN: deadline reached without normal sidecar end"
+        exit_code = child.poll()
+        _terminate_child(child)
+        if exit_code is None:
+            exit_code = child.returncode
+        raw_error = _tail_error(log_path)
+        error = RuntimeError(f"sidecar startup failed: {exit_code}; {raw_error[-1024:]}")
+        error.exit_code = exit_code
+        error.raw_error = raw_error
+        raise error from None
+
+
+def _close_segment(segment):
+    segment["stopped"].set()
     try:
+        segment["conn"].shutdown(socket.SHUT_RDWR)
+    except OSError:
+        pass
+    segment["conn"].close()
+    _terminate_child(segment["child"])
+    segment["reader"].join(timeout=2.0)
+    if segment["reader"].is_alive():
+        raise RuntimeError("UNKNOWN: sidecar reader thread failed to stop")
+
+
+def _tail_error(path: Path) -> str:
+    try:
+        with path.open("rb") as f:
+            f.seek(max(0, path.stat().st_size - 4096))
+            return f.read().decode("utf-8", "replace")[-2048:]
+    except OSError as exc:
+        return f"sidecar_log_unavailable:{type(exc).__name__}"
+
+
+def _permanent_feed_error(error: str) -> bool:
+    return re.search(r"(?:\b429\b|\b(?:HTTP|status)[ =:]?4\d\d\b)", error, re.IGNORECASE) is not None
+
+
+def _deadline_result(recorder: R046Recorder) -> tuple[str, str]:
+    messages, gaps, unknown = (recorder.feed_message_count, recorder.gap_count, recorder.unknown_count)
+    if messages == 0:
+        return "UNKNOWN", f"outer deadline reached with {messages} feed messages, {gaps} gaps, {unknown} unknown transactions"
+    if gaps:
+        return "UNKNOWN", f"outer deadline reached with {messages} feed messages, {gaps} recorded feed gaps, {unknown} unknown transactions"
+    return "COMPLETE", f"outer deadline reached with {messages} feed messages, 0 recorded feed gaps, {unknown} unknown transactions"
+
+
+def run(args) -> int:
+    out = Path(args.out).resolve(); out.mkdir(parents=True, exist_ok=True)
+    if any(out.iterdir()):
+        print(json.dumps({"status":"UNKNOWN","reason":"output directory is not empty; existing files preserved"},sort_keys=True)); return 2
+    if shutil.disk_usage(Path("/")).free < 3_000_000_000:
+        return _setup_unknown(out, "UNKNOWN: root filesystem free below 3GB preflight threshold")
+    started = time.monotonic_ns(); usage_start = resource.getrusage(resource.RUSAGE_SELF)
+    child_usage_start = resource.getrusage(resource.RUSAGE_CHILDREN)
+    deadline = started + min(args.duration_seconds * 1_000_000_000, MAX_DURATION_NS)
+    try:
+        lock_fd = os.open(args.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        if "lock_fd" in locals():
+            os.close(lock_fd)
+        return _setup_unknown(out, f"UNKNOWN: feed lock unavailable ({type(exc).__name__})")
+    recorder = R046Recorder(out, queue_size=args.queue_size)
+    drain_stop = threading.Event()
+    def drain_events():
+        while not drain_stop.is_set() or not recorder.events.empty():
+            try: recorder.events.get(timeout=.05); recorder.events.task_done()
+            except queue.Empty: pass
+    drain = threading.Thread(target=drain_events, daemon=True); drain.start()
+    status, reason, segment_no, consecutive_failures = "UNKNOWN", "UNKNOWN: five consecutive sidecar failures", 0, 0
+    segment = None; pending_outage = None; last_data_pair = None; failures = []
+    try:
+        (out / "r046-runtime.pid").write_text(f"{os.getpid()}\n"); os.chmod(out / "r046-runtime.pid", 0o600)
         while time.monotonic_ns() < deadline:
-            if failure:
-                raise RuntimeError(str(failure[0]))
-            if child.poll() is not None:
-                raise RuntimeError(f"UNKNOWN: sidecar exited {child.returncode}")
-            try: kind, seq, row = records.get(timeout=.2)
-            except queue.Empty: continue
-            if kind == "heartbeat":
-                recorder.heartbeat(seq)
-                continue
-            if seq != recorder.last_frame_seq:
-                raise RecorderStop("UNKNOWN: event sequence lacks preceding heartbeat")
-            row.pop("kind", None)
-            recorder.accept(row)
-        status, reason = "COMPLETE", "24h recorder deadline reached"
+            attempt_wall, attempt_mono = time.time_ns(), time.monotonic_ns(); segment_no += 1
+            try:
+                segment = _spawn_segment(args, out, segment_no, lock_fd, deadline)
+            except Exception as exc:
+                end_wall, end_mono = time.time_ns(), time.monotonic_ns(); consecutive_failures += 1
+                raw_error = str(getattr(exc, "raw_error", exc))[-2048:]
+                recorder.record_gap("sidecar_start_failure", gap_start_wall_ns=attempt_wall, gap_start_monotonic_ns=attempt_mono,
+                                    gap_end_wall_ns=end_wall, gap_end_monotonic_ns=end_mono, raw_error=raw_error)
+                failures.append({"attempt":segment_no,"reason":str(exc),"exit_code":getattr(exc,"exit_code",None),"raw_error":raw_error})
+                if _permanent_feed_error(raw_error):
+                    reason = f"UNKNOWN: non-retryable feed response; {raw_error[-512:]}"
+                    break
+                if consecutive_failures >= 5: break
+                time.sleep(min(1.0,max(0,(deadline-time.monotonic_ns())/1e9))); continue
+            segment_data = False; segment_error = None
+            try:
+                while time.monotonic_ns() < deadline:
+                    if segment["failure"]: segment_error = str(segment["failure"][0]); break
+                    code = segment["child"].poll()
+                    if code is not None: segment_error = f"sidecar exited {code}"; break
+                    try: kind, seq, row = segment["records"].get(timeout=.2)
+                    except queue.Empty: recorder.check_limits(); continue
+                    if kind == "heartbeat":
+                        recorder.heartbeat(seq); segment_data = True; consecutive_failures = 0
+                        last_data_pair = (row["recv_wall_ns"],row["recv_monotonic_ns"])
+                        if pending_outage:
+                            recorder.record_gap("reconnect_recovered",gap_start_wall_ns=pending_outage[0],gap_start_monotonic_ns=pending_outage[1],
+                                                gap_end_wall_ns=last_data_pair[0],gap_end_monotonic_ns=last_data_pair[1],raw_error=pending_outage[2])
+                            pending_outage = None
+                        continue
+                    if seq != recorder.last_frame_seq:
+                        recorder.record_gap("event_without_matching_heartbeat",observed_seq=seq); continue
+                    if kind == "unknown": recorder.record_unknown(row); continue
+                    row.pop("kind",None); recorder.accept(row)
+            except BaseException as exc:
+                segment_error = str(exc)
+            finally:
+                child_code = segment["child"].poll()
+                try: _close_segment(segment)
+                except Exception as exc: segment_error = f"{segment_error or 'segment end'}; cleanup:{exc}"
+                segment = None
+            if time.monotonic_ns() >= deadline:
+                status, reason = _deadline_result(recorder)
+                break
+            segment_error = segment_error or "sidecar disconnected"
+            end_wall, end_mono = time.time_ns(),time.monotonic_ns(); raw_error = _tail_error(out/"r046-sidecar.log")
+            if pending_outage is None:
+                pending_outage = (last_data_pair[0],last_data_pair[1],raw_error) if last_data_pair else (attempt_wall,attempt_mono,raw_error)
+            recorder.record_gap("sidecar_failure",gap_start_wall_ns=attempt_wall,gap_start_monotonic_ns=attempt_mono,
+                                gap_end_wall_ns=end_wall,gap_end_monotonic_ns=end_mono,sidecar_exit_code=child_code,
+                                raw_error=f"{segment_error}; {raw_error}"[-2048:])
+            failures.append({"attempt":segment_no,"reason":segment_error,"exit_code":child_code,"raw_error":raw_error,"data_seen":segment_data})
+            if _permanent_feed_error(f"{segment_error} {raw_error}"):
+                reason = f"UNKNOWN: non-retryable feed response; {segment_error[-512:]}"
+                break
+            consecutive_failures += 1
+            if consecutive_failures >= 5: break
+            time.sleep(min(1.0,max(0,(deadline-time.monotonic_ns())/1e9)))
+        if time.monotonic_ns() >= deadline and consecutive_failures < 5 and not reason.startswith("UNKNOWN: non-retryable"):
+            status, reason = _deadline_result(recorder)
     except BaseException as exc:
-        status, reason = "UNKNOWN", str(exc)
+        status, reason = "UNKNOWN", f"UNKNOWN: {exc}"
     finally:
-        stopped.set(); probe_drain_stop.set()
-        try: conn.shutdown(socket.SHUT_RDWR)
-        except OSError: pass
-        conn.close()
-        if child.poll() is None:
-            child.terminate()
-            try: child.wait(timeout=2)
-            except subprocess.TimeoutExpired: child.kill(); child.wait(timeout=2)
-        reader.join(timeout=1); drain.join(timeout=1); recorder.close()
-        summary = {"status": status, "reason": reason, "feed_transactions_recorded": recorder.transaction_count,
-                   "feed_messages_observed": recorder.feed_message_count, "last_feed_seq": recorder.last_frame_seq,
-                   "elapsed_ns": time.monotonic_ns() - started,
-                   "sender_status": "UNARMED", "probe_count": 0,
-                   "attribution_unknown_denominator": recorder.feed_message_count,
-                   "unknown_attribution_reason": reason if status == "UNKNOWN" else None}
-        (out / "r046-probe-journal.jsonl").touch(mode=0o600, exist_ok=True)
-        usage_end = resource.getrusage(resource.RUSAGE_SELF)
-        child_usage_end = resource.getrusage(resource.RUSAGE_CHILDREN)
-        rss_scale = 1 if sys.platform == "darwin" else 1024
-        maxrss_bytes = int(usage_end.ru_maxrss if sys.platform == "darwin" else usage_end.ru_maxrss * 1024)
-        summary["resource_usage"] = {"user_cpu_seconds": usage_end.ru_utime - usage_start.ru_utime,
-                                     "system_cpu_seconds": usage_end.ru_stime - usage_start.ru_stime,
-                                     "max_rss_bytes_platform_scaled": maxrss_bytes,
-                                     "sidecar_child_user_cpu_seconds": child_usage_end.ru_utime - child_usage_start.ru_utime,
-                                     "sidecar_child_system_cpu_seconds": child_usage_end.ru_stime - child_usage_start.ru_stime,
-                                     "sidecar_child_max_rss_bytes_platform_scaled": child_usage_end.ru_maxrss * rss_scale}
-        with (out / "r046-run-summary.json").open("w") as f:
-            json.dump(summary, f, sort_keys=True); f.write("\n")
-    print(json.dumps(summary, sort_keys=True))
-    return 0 if status == "COMPLETE" else 2
+        if segment is not None:
+            try: _close_segment(segment)
+            except Exception as exc: reason += f"; cleanup:{exc}"
+        if pending_outage:
+            recorder.record_gap("outage_unrecovered_at_stop",gap_start_wall_ns=pending_outage[0],gap_start_monotonic_ns=pending_outage[1],
+                                gap_end_wall_ns=time.time_ns(),gap_end_monotonic_ns=time.monotonic_ns(),raw_error=pending_outage[2])
+        if status != "COMPLETE" and consecutive_failures >= 5: reason = f"UNKNOWN: {consecutive_failures} consecutive sidecar failures; notify required"
+        drain_stop.set(); drain.join(timeout=2); recorder.close()
+        summary = {"status":status,"reason":reason,"feed_transactions_recorded":recorder.transaction_count,
+                   "feed_transactions_seen":recorder.transaction_seen_count,"unknown_transaction_count":recorder.unknown_count,
+                   "feed_messages_observed":recorder.feed_message_count,"last_feed_seq":recorder.last_frame_seq,
+                   "gap_count":recorder.gap_count,"reconnect_attempts":max(0,segment_no-1),"failure_attempts":failures,
+                   "last_data_wall_ns":last_data_pair[0] if last_data_pair else None,
+                   "last_data_monotonic_ns":last_data_pair[1] if last_data_pair else None,
+                   "elapsed_ns":time.monotonic_ns()-started,"sender_status":"UNARMED","probe_count":0,
+                   "attribution_unknown_denominator":recorder.transaction_seen_count,
+                   "unknown_attribution_reason":reason if status=="UNKNOWN" else None}
+        (out/"r046-probe-journal.jsonl").touch(mode=0o600,exist_ok=True)
+        usage_end=resource.getrusage(resource.RUSAGE_SELF); child_usage_end=resource.getrusage(resource.RUSAGE_CHILDREN)
+        rss_scale=1 if sys.platform=="darwin" else 1024
+        summary["resource_usage"]={"user_cpu_seconds":usage_end.ru_utime-usage_start.ru_utime,
+            "system_cpu_seconds":usage_end.ru_stime-usage_start.ru_stime,
+            "max_rss_bytes_platform_scaled":int(usage_end.ru_maxrss if sys.platform=="darwin" else usage_end.ru_maxrss*1024),
+            "sidecar_child_user_cpu_seconds":child_usage_end.ru_utime-child_usage_start.ru_utime,
+            "sidecar_child_system_cpu_seconds":child_usage_end.ru_stime-child_usage_start.ru_stime,
+            "sidecar_child_max_rss_bytes_platform_scaled":child_usage_end.ru_maxrss*rss_scale}
+        with (out/"r046-run-summary.json").open("w") as f: json.dump(summary,f,sort_keys=True); f.write("\n")
+        os.close(lock_fd)
+    print(json.dumps(summary,sort_keys=True)); return 0 if status=="COMPLETE" else 2
 
 
 def main():

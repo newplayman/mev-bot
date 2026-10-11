@@ -1,0 +1,32 @@
+{
+  "local_dir": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-resume-deploy-20261011T090537Z",
+  "remote_dir": "/home/ubuntu/ohio_research/r046-record-20261011T090537Z",
+  "binary_sha256": "1b7e64839fecb747a6e313e3bc082975b1d4ee769aba9c7136a36c795d08ba4f",
+  "code_commit": "539226993827a4b967dc0ae9b0c8a71aa1d03cd4",
+  "root_tests": "4passed0.15s",
+  "authority": "INBOX08:48 resume after root review",
+  "manifest": {
+    "root-launch.py": "9cba48e7d20999b91086db07a6a7eafe7574431b171941843c8a27ebc6d71ec9",
+    "r040-rust-feed": "1b7e64839fecb747a6e313e3bc082975b1d4ee769aba9c7136a36c795d08ba4f",
+    "scripts/liq_wsnet/r046_runtime.py": "ee2c31e2f401b16d1790836c9b001440cd0648379911aef5700b4ad020a4925a",
+    "scripts/liq_wsnet/r046_recorder.py": "962b798e745604622f8a2dd8419868cdda382eb84f7f78ea787cd0387300b75b"
+  },
+  "watch_pid": 45130,
+  "watch_guard_pid": 45131,
+  "runtime_pid": 1086049,
+  "sidecar_pid": 1086051,
+  "root_wrapper_pid": 1086048,
+  "started_utc": "2026-10-11T09:06:33.928397+00:00",
+  "startup_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-resume-deploy-20261011T090537Z/live-startup.stdout",
+  "startup": {
+    "partial_gzip_rows": 827,
+    "gzip_bytes": 97776,
+    "unknown_lines": 0,
+    "gap_lines_checked": 0,
+    "last_seq": 85716566,
+    "lock": "HELD",
+    "feed_socket_count": 1,
+    "runtime_cpu_percent": 35.5,
+    "runtime_rss_kib": 42264
+  }
+}

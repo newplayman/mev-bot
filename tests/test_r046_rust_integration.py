@@ -26,8 +26,10 @@ def test_rust_record_only_preserves_tx_hash_and_python_recovers_from(tmp_path, m
     raw_tx = bytes(signed.raw_transaction)
     expected_hash = "0x" + keccak(raw_tx).hex()
     l2 = b"\x04" + raw_tx
-    frame = json.dumps({"version": 1, "messages": [{"sequenceNumber": 0,
-        "message": {"message": {"l2Msg": base64.b64encode(l2).decode()}}}]}, separators=(",", ":")).encode()
+    frame = json.dumps({"version": 1, "messages": [
+        {"sequenceNumber": 0, "message": {"message": {"l2Msg": base64.b64encode(l2).decode()}}},
+        {"sequenceNumber": 1, "message": {"message": {"l2Msg": base64.b64encode(l2).decode()}}},
+    ]}, separators=(",", ":")).encode()
     server = socket.socket(); server.bind(("127.0.0.1", 0)); server.listen(1)
     port = server.getsockname()[1]
     errors = []
@@ -63,12 +65,14 @@ def test_rust_record_only_preserves_tx_hash_and_python_recovers_from(tmp_path, m
             if child.poll() is not None or time.monotonic() >= deadline: raise RuntimeError("Rust sidecar failed before Unix accept")
             time.sleep(.02)
     stream = client.makefile("rb")
-    heartbeat = json.loads(stream.readline()); event = json.loads(stream.readline())
+    records = [json.loads(stream.readline()) for _ in range(4)]
     child.terminate(); child.wait(timeout=3); client.close(); thread.join(3); server.close()
     assert not errors
-    assert heartbeat["kind"] == "heartbeat" and heartbeat["seq"] == 0
-    assert event["kind"] == "event" and event["tx_hash"] == expected_hash
-    assert event["selector"] == "0x" and event["calldata_length"] == 0
-    assert event["recv_wall_ns"] > 0 and event["recv_monotonic_ns"] > 0
-    assert recover_sender(event["raw_tx"], event["tx_hash"]) == Account.from_key(fixture_key).address.lower()
-    assert "from" not in event  # only the receiver derives it in memory
+    assert [(row["kind"], row["seq"]) for row in records] == [
+        ("heartbeat", 0), ("event", 0), ("heartbeat", 1), ("event", 1)]
+    for event in (records[1], records[3]):
+        assert event["tx_hash"] == expected_hash
+        assert event["selector"] == "0x" and event["calldata_length"] == 0
+        assert event["recv_wall_ns"] > 0 and event["recv_monotonic_ns"] > 0
+        assert recover_sender(event["raw_tx"], event["tx_hash"]) == Account.from_key(fixture_key).address.lower()
+        assert "from" not in event  # only the receiver derives it in memory

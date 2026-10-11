@@ -34,6 +34,9 @@ class R046Recorder:
         self.last_frame_seq = None
         self.feed_message_count = 0
         self.transaction_count = 0
+        self.transaction_seen_count = 0
+        self.unknown_count = 0
+        self.gap_count = 0
         self.total_bytes = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
         self.estimated_uncompressed_bytes = self.total_bytes + 65_536  # summaries, journal, socket-side logs
         self.hour = None
@@ -50,11 +53,11 @@ class R046Recorder:
         if type(seq) is not int or seq < 0:
             self._stop("UNKNOWN: invalid feed heartbeat sequence")
         if self.last_frame_seq is not None and seq != self.last_frame_seq + 1:
-            self._stop(f"UNKNOWN: feed heartbeat sequence discontinuity {self.last_frame_seq}->{seq}")
+            self.record_gap("sequence_gap_or_duplicate", previous_seq=self.last_frame_seq, observed_seq=seq)
         if self.disk_usage(Path("/")).free < self.min_free_bytes:
             self._stop("UNKNOWN: root filesystem free below 3GB threshold")
         self.total_bytes = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
-        if self.total_bytes + 65_536 > self.max_bytes:
+        if self.estimated_uncompressed_bytes + 65_536 > self.max_bytes:
             self._stop("UNKNOWN: all-output 2GB run cap reached during heartbeat")
         self.last_frame_seq = seq
         self.feed_message_count += 1
@@ -71,6 +74,69 @@ class R046Recorder:
         path = self.out / f"feed-{hour}-{self.part:04d}.jsonl.gz"
         self.raw = gzip.open(path, "ab", compresslevel=3)
         os.chmod(path, 0o600)
+
+    def record_unknown(self, item: dict):
+        """Persist UNKNOWN transaction metadata; never infer identity fields."""
+        required = ("seq", "ordinal", "recv_wall_ns", "recv_monotonic_ns", "tx_hash",
+                    "tx_type_evidence", "raw_type_byte", "tx_length", "error_class")
+        if any(k not in item for k in required):
+            self._stop("UNKNOWN: unsupported transaction metadata incomplete")
+        if (type(item["seq"]) is not int or type(item["ordinal"]) is not int or
+                any(type(item[k]) is not int or item[k] < 0 for k in ("recv_wall_ns", "recv_monotonic_ns", "tx_length")) or
+                (item["raw_type_byte"] is not None and (type(item["raw_type_byte"]) is not int or not 0 <= item["raw_type_byte"] <= 255)) or
+                not HASH.fullmatch(str(item["tx_hash"]))):
+            self._stop("UNKNOWN: unsupported transaction metadata malformed")
+        row = {k: item[k] for k in required}
+        row["decode_status"] = "UNKNOWN"
+        if self.last_frame_seq is not None and item["seq"] != self.last_frame_seq:
+            self._stop("UNKNOWN: unsupported transaction lacks matching heartbeat")
+        if item["ordinal"] != self.ordinal + 1:
+            self._stop("UNKNOWN: unsupported transaction ordinal gap")
+        path = self.out / "r046-unknown-transactions.jsonl"
+        encoded = (json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n").encode()
+        if self.disk_usage(Path("/")).free < self.min_free_bytes:
+            self._stop("UNKNOWN: root filesystem free below 3GB threshold")
+        actual = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
+        if actual + len(encoded) + 65_536 > self.max_bytes:
+            self._stop("UNKNOWN: all-output 2GB run cap reached before UNKNOWN metadata")
+        with path.open("ab") as f:
+            f.write(encoded)
+            f.flush()
+        self.ordinal = item["ordinal"]
+        self.transaction_seen_count += 1
+        self.unknown_count += 1
+        self.estimated_uncompressed_bytes += len(encoded) + 128
+        self.total_bytes = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
+        self.check_limits()
+
+    def record_gap(self, reason: str, *, previous_seq=None, observed_seq=None,
+                   gap_start_wall_ns=None, gap_start_monotonic_ns=None,
+                   gap_end_wall_ns=None, gap_end_monotonic_ns=None, sidecar_exit_code=None,
+                   raw_error=None):
+        row = {"reason": reason, "previous_seq": previous_seq, "observed_seq": observed_seq,
+               "gap_start_wall_ns": gap_start_wall_ns if gap_start_wall_ns is not None else self.clock_ns(),
+               "gap_start_monotonic_ns": gap_start_monotonic_ns if gap_start_monotonic_ns is not None else self.mono_ns(),
+               "gap_end_wall_ns": gap_end_wall_ns if gap_end_wall_ns is not None else self.clock_ns(),
+               "gap_end_monotonic_ns": gap_end_monotonic_ns if gap_end_monotonic_ns is not None else self.mono_ns(),
+               "sidecar_exit_code": sidecar_exit_code, "raw_error": raw_error}
+        path = self.out / "r046-gap-journal.jsonl"
+        encoded = (json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n").encode()
+        actual = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
+        if self.disk_usage(Path("/")).free < self.min_free_bytes or actual + len(encoded) + 65_536 > self.max_bytes:
+            self._stop("UNKNOWN: root-free or output cap prevents gap journal write")
+        with path.open("ab") as f:
+            f.write(encoded)
+            f.flush()
+        self.gap_count += 1
+        self.estimated_uncompressed_bytes += len(encoded) + 128
+        self.check_limits()
+
+    def check_limits(self):
+        if self.disk_usage(Path("/")).free < self.min_free_bytes:
+            self._stop("UNKNOWN: root filesystem free below 3GB threshold")
+        self.total_bytes = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
+        if self.total_bytes > self.max_bytes or self.estimated_uncompressed_bytes + 65_536 > self.max_bytes:
+            self._stop("UNKNOWN: all-output 2GB run cap reached")
 
     def accept(self, event: dict):
         """Persist only metadata. Timestamps must originate before upstream parsing."""
@@ -114,6 +180,7 @@ class R046Recorder:
         self.raw.write(encoded)
         self.ordinal = event["ordinal"]
         self.transaction_count += 1
+        self.transaction_seen_count += 1
         self.estimated_uncompressed_bytes = reserve
         self.total_bytes = sum(p.stat().st_size for p in self.out.rglob("*") if p.is_file())
         if self.total_bytes > self.max_bytes:

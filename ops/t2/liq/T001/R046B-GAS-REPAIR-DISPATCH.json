@@ -1,0 +1,27 @@
+{
+  "task": "R046B-gas-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046B-gas-small-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis/ops/t2/liq/T001/R046B-GAS-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T09:06:19.062364+00:00",
+  "deadline_utc": "2026-10-11T09:19:23.501140+00:00",
+  "rationale": "tier108:58 gas closure clarification one originalmedium repair",
+  "session_id": "01a12a27-0861-7282-b9a3-4266ee879de0",
+  "worker_pid": 44717,
+  "wrapper_pid": 44716,
+  "independent_guard_pid": 44718,
+  "actual_command": [
+    "/opt/homebrew/bin/codex",
+    "exec",
+    "resume",
+    "01a12a27-0861-7282-b9a3-4266ee879de0",
+    "--model",
+    "gpt-6-luna",
+    "-c",
+    "model_reasoning_effort=\"medium\"",
+    "--dangerously-bypass-approvals-and-sandbox",
+    "-"
+  ]
+}

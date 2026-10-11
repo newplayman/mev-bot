@@ -317,9 +317,57 @@ pub fn parse_raw_signed_tx(raw: &[u8]) -> Result<RawTxFields, RlpError> {
                 to,
                 selector,
             })
+        } else if tx_type == 4 {
+            // EIP-7702 authorization-list transaction. Record path separately
+            // validates the exact 13-field schema and whole-payload boundary.
+            let (item, remaining) = read_rlp_item(payload)?;
+            if !remaining.is_empty() {
+                return Err(RlpError::InvalidType);
+            }
+            let list_bytes = match item {
+                RlpItem::List(b) => b,
+                _ => return Err(RlpError::InvalidType),
+            };
+            let mut iter = RlpListIter {
+                remaining: list_bytes,
+            };
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // chain id
+            let nonce_bytes = match iter.next().ok_or(RlpError::UnexpectedEof)?? {
+                RlpItem::String(b) => b,
+                _ => return Err(RlpError::InvalidType),
+            };
+            let nonce = decode_rlp_u64(nonce_bytes).ok();
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // priority fee
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // max fee
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // gas limit
+            let to_bytes = match iter.next().ok_or(RlpError::UnexpectedEof)?? {
+                RlpItem::String(b) => b,
+                _ => return Err(RlpError::InvalidType),
+            };
+            let to = decode_rlp_to(to_bytes);
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // value
+            let data_bytes = match iter.next().ok_or(RlpError::UnexpectedEof)?? {
+                RlpItem::String(b) => b,
+                _ => return Err(RlpError::InvalidType),
+            };
+            let selector = decode_rlp_selector(data_bytes);
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // access list
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // authorization list
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // y parity
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // r
+            let _ = iter.next().ok_or(RlpError::UnexpectedEof)??; // s
+            if iter.next().is_some() {
+                return Err(RlpError::InvalidType);
+            }
+            Ok(RawTxFields {
+                tx_type,
+                nonce,
+                to,
+                selector,
+            })
         } else {
-            // Arbitrum-specific or other typed transaction (0x03..0x7f)
-            // Tolerated by recording type and skipping fields
+            // Preserve the upstream permissive API; record-only processing
+            // classifies and fails closed on types without proven schema.
             Ok(RawTxFields {
                 tx_type,
                 nonce: None,
