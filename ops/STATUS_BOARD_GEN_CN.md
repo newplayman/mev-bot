@@ -357,3 +357,5 @@
 | 2026-10-11T03:28:04Z | T152 | G024AW | RUNNING luna medium | original G027 quote/rate/currency/time evidence; worker4985; 600files/30min |
 
 | 2026-10-11T03:34:17Z | T153 | G024AW | REPAIR final luna high | 181attempts vs97id; ledgerSHA/quarantine/locators; worker6511; original deadline |
+
+| 2026-10-11T03:43:00Z | T154 | G024AW / G024AX | DONE bounded / RUNNING medium | AW3082c788 7tests185SHA181attempts; AX8193 original RPC words; net/G015 UNKNOWN |
