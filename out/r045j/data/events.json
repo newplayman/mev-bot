@@ -1,0 +1,288 @@
+[
+  {
+    "assets": null,
+    "block": 79940292,
+    "emitter": "0x5c3b9a9b021e86b54202abcb4580f1f5c271875b",
+    "indexed": [
+      "0x5c3b9a9b021e86b54202abcb4580f1f5c271875b",
+      "0x9d90417ea422c8d03e94288e70d6747df9a15e64"
+    ],
+    "kind": "transfer",
+    "logAddress": "0x5c3b9a9b021e86b54202abcb4580f1f5c271875b",
+    "logIndex": 14,
+    "shares": null,
+    "tx": "0x928b58b180ce1869fa44156f22d8a9169ade3a4439c35f53a44ce43d96cba295",
+    "value": 26947126669700342585
+  },
+  {
+    "asset_cashflow_status": "UNKNOWN",
+    "assets": 2500000000,
+    "block": 79940292,
+    "economic_sample": "UNKNOWN",
+    "emitter": "0x5c3b9a9b021e86b54202abcb4580f1f5c271875b",
+    "gas_same_asset": "UNKNOWN",
+    "indexed": [
+      "0x9d90417ea422c8d03e94288e70d6747df9a15e64",
+      "0x9d90417ea422c8d03e94288e70d6747df9a15e64"
+    ],
+    "interface_status": "UNVERIFIED_INTERFACE",
+    "kind": "deposit",
+    "logAddress": "0x5c3b9a9b021e86b54202abcb4580f1f5c271875b",
+    "logIndex": 15,
+    "owner": "0x9d90417ea422c8d03e94288e70d6747df9a15e64",
+    "rate_raw_assets_per_share": "2500000000/26947126669700342585",
+    "sender": "0x9d90417ea422c8d03e94288e70d6747df9a15e64",
+    "share_transfer_correlated": false,
+    "shares": 26947126669700342585,
+    "status": "SHAPE_CANDIDATE",
+    "trace_native": "MISSING",
+    "tx": "0x928b58b180ce1869fa44156f22d8a9169ade3a4439c35f53a44ce43d96cba295",
+    "tx_actor_match": "UNKNOWN",
+    "underlying": "UNKNOWN",
+    "value": null
+  },
+  {
+    "assets": null,
+    "block": 79914692,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0x0000000000000000000000000000000000000000",
+      "0xc5b1d112a379eaf37e33fff8572961c9547614f8"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 6,
+    "shares": null,
+    "tx": "0x31984f2c2684fa89814fa90641fd82e001f7f83e1eb8d4a11cb27ad3c60f6669",
+    "value": 6878313032386071556
+  },
+  {
+    "asset_cashflow_status": "SHARE_SIDE_ONLY_UNDERLYING_UNKNOWN",
+    "assets": 6940000,
+    "block": 79914692,
+    "economic_sample": "UNKNOWN",
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "gas_same_asset": "UNKNOWN",
+    "indexed": [
+      "0xc5b1d112a379eaf37e33fff8572961c9547614f8",
+      "0xc5b1d112a379eaf37e33fff8572961c9547614f8"
+    ],
+    "interface_status": "SHAPE_WITH_SHARE_TRANSFER",
+    "kind": "deposit",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 7,
+    "owner": "0xc5b1d112a379eaf37e33fff8572961c9547614f8",
+    "rate_raw_assets_per_share": "6940000/6878313032386071556",
+    "sender": "0xc5b1d112a379eaf37e33fff8572961c9547614f8",
+    "share_transfer_correlated": true,
+    "shares": 6878313032386071556,
+    "status": "SHAPE_CANDIDATE",
+    "trace_native": "MISSING",
+    "tx": "0x31984f2c2684fa89814fa90641fd82e001f7f83e1eb8d4a11cb27ad3c60f6669",
+    "tx_actor_match": "UNKNOWN",
+    "underlying": "UNKNOWN",
+    "value": null
+  },
+  {
+    "assets": null,
+    "block": 79931642,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0xcc0eb03078195aa561183f106f9f76dd6b131ec2",
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 3,
+    "shares": null,
+    "tx": "0x3b63713b8f26ae7abc895dcf89e00033ab8ccf610031520d14a1ad76879bff94",
+    "value": 3696851481705796
+  },
+  {
+    "assets": null,
+    "block": 79931642,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+      "0x0000000000000000000000000000000000000000"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 7,
+    "shares": null,
+    "tx": "0x3b63713b8f26ae7abc895dcf89e00033ab8ccf610031520d14a1ad76879bff94",
+    "value": 4955547185931721981
+  },
+  {
+    "asset_cashflow_status": "SHARE_SIDE_ONLY_UNDERLYING_UNKNOWN",
+    "assets": 5000000,
+    "block": 79931642,
+    "economic_sample": "UNKNOWN",
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "gas_same_asset": "UNKNOWN",
+    "indexed": [
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+      "0x6bebb110c9bb93d529d1eab51d44bcf49ae585d5",
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20"
+    ],
+    "interface_status": "SHAPE_WITH_SHARE_TRANSFER",
+    "kind": "withdraw",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 9,
+    "owner": "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+    "rate_raw_assets_per_share": "5000000/4955547185931721981",
+    "receiver": "0x6bebb110c9bb93d529d1eab51d44bcf49ae585d5",
+    "sender": "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+    "share_transfer_correlated": true,
+    "shares": 4955547185931721981,
+    "status": "SHAPE_CANDIDATE",
+    "trace_native": "MISSING",
+    "tx": "0x3b63713b8f26ae7abc895dcf89e00033ab8ccf610031520d14a1ad76879bff94",
+    "tx_actor_match": "UNKNOWN",
+    "underlying": "UNKNOWN",
+    "value": null
+  },
+  {
+    "assets": null,
+    "block": 79168051,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0x0000000000000000000000000000000000000000",
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 13,
+    "shares": null,
+    "tx": "0x9458bc30d4d7f46a5b8aabde5e9ddd5dd08f7e61875f23214023a0a4dcbc017c",
+    "value": 1001107694284503718
+  },
+  {
+    "asset_cashflow_status": "SHARE_SIDE_ONLY_UNDERLYING_UNKNOWN",
+    "assets": 1010000,
+    "block": 79168051,
+    "economic_sample": "UNKNOWN",
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "gas_same_asset": "UNKNOWN",
+    "indexed": [
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+      "0xeb62a3775af0737429e0bce4efcb9611a494bb20"
+    ],
+    "interface_status": "SHAPE_WITH_SHARE_TRANSFER",
+    "kind": "deposit",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 14,
+    "owner": "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+    "rate_raw_assets_per_share": "1010000/1001107694284503718",
+    "sender": "0xeb62a3775af0737429e0bce4efcb9611a494bb20",
+    "share_transfer_correlated": true,
+    "shares": 1001107694284503718,
+    "status": "SHAPE_CANDIDATE",
+    "trace_native": "MISSING",
+    "tx": "0x9458bc30d4d7f46a5b8aabde5e9ddd5dd08f7e61875f23214023a0a4dcbc017c",
+    "tx_actor_match": "UNKNOWN",
+    "underlying": "UNKNOWN",
+    "value": null
+  },
+  {
+    "assets": null,
+    "block": 79493219,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0x0000000000000000000000000000000000000000",
+      "0x639a95efd933704c31f123dd0bb8a70490ab243e"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 8,
+    "shares": null,
+    "tx": "0xc4d830c7f5b2d5382cab1c5c2220a441a477ded7252d9ec7ff239690491c7bbf",
+    "value": 211116921728807816873
+  },
+  {
+    "asset_cashflow_status": "SHARE_SIDE_ONLY_UNDERLYING_UNKNOWN",
+    "assets": 213000000,
+    "block": 79493219,
+    "economic_sample": "UNKNOWN",
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "gas_same_asset": "UNKNOWN",
+    "indexed": [
+      "0x639a95efd933704c31f123dd0bb8a70490ab243e",
+      "0x639a95efd933704c31f123dd0bb8a70490ab243e"
+    ],
+    "interface_status": "SHAPE_WITH_SHARE_TRANSFER",
+    "kind": "deposit",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 9,
+    "owner": "0x639a95efd933704c31f123dd0bb8a70490ab243e",
+    "rate_raw_assets_per_share": "213000000/211116921728807816873",
+    "sender": "0x639a95efd933704c31f123dd0bb8a70490ab243e",
+    "share_transfer_correlated": true,
+    "shares": 211116921728807816873,
+    "status": "SHAPE_CANDIDATE",
+    "trace_native": "MISSING",
+    "tx": "0xc4d830c7f5b2d5382cab1c5c2220a441a477ded7252d9ec7ff239690491c7bbf",
+    "tx_actor_match": "UNKNOWN",
+    "underlying": "UNKNOWN",
+    "value": null
+  },
+  {
+    "assets": null,
+    "block": 79843511,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0xcc0eb03078195aa561183f106f9f76dd6b131ec2",
+      "0x85064d8399e349eb2eb68357809623ddf8821f49"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 3,
+    "shares": null,
+    "tx": "0xd68be66028282157e75702997167e16aa4a60d729f3e51e510cc067100675f99",
+    "value": 189043848895315737
+  },
+  {
+    "assets": null,
+    "block": 79843511,
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "indexed": [
+      "0x85064d8399e349eb2eb68357809623ddf8821f49",
+      "0x0000000000000000000000000000000000000000"
+    ],
+    "kind": "transfer",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 7,
+    "shares": null,
+    "tx": "0xd68be66028282157e75702997167e16aa4a60d729f3e51e510cc067100675f99",
+    "value": 142404059632464533970
+  },
+  {
+    "asset_cashflow_status": "SHARE_SIDE_ONLY_UNDERLYING_UNKNOWN",
+    "assets": 143680000,
+    "block": 79843511,
+    "economic_sample": "UNKNOWN",
+    "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "gas_same_asset": "UNKNOWN",
+    "indexed": [
+      "0x85064d8399e349eb2eb68357809623ddf8821f49",
+      "0x6bebb110c9bb93d529d1eab51d44bcf49ae585d5",
+      "0x85064d8399e349eb2eb68357809623ddf8821f49"
+    ],
+    "interface_status": "SHAPE_WITH_SHARE_TRANSFER",
+    "kind": "withdraw",
+    "logAddress": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+    "logIndex": 9,
+    "owner": "0x85064d8399e349eb2eb68357809623ddf8821f49",
+    "rate_raw_assets_per_share": "143680000/142404059632464533970",
+    "receiver": "0x6bebb110c9bb93d529d1eab51d44bcf49ae585d5",
+    "sender": "0x85064d8399e349eb2eb68357809623ddf8821f49",
+    "share_transfer_correlated": true,
+    "shares": 142404059632464533970,
+    "status": "SHAPE_CANDIDATE",
+    "trace_native": "MISSING",
+    "tx": "0xd68be66028282157e75702997167e16aa4a60d729f3e51e510cc067100675f99",
+    "tx_actor_match": "UNKNOWN",
+    "underlying": "UNKNOWN",
+    "value": null
+  }
+]

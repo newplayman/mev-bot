@@ -29,5 +29,120 @@
     "commands.txt": "4943063dbcb73a0ae97483060e3fb1ab26e662d8b14166d269ab6fdeb86a69ac",
     "tests.stdout.log": "7a2abedbadb07003ca1e922e75e3088414a72f07a3a60612ec88047c76030f3b",
     "audit.stdout.log": "b3313918a86e36f98ea80c49a40ed9cbaf83f93ec601d731bf7665de861d78f7"
+  },
+  "root_tests_passed": 4,
+  "root_frozen_audit": {
+    "frozen_root": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen",
+    "pinned_count": 11,
+    "checks": [
+      {
+        "path": "formal/decisions.jsonl",
+        "required": true,
+        "expected_sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+        "actual_sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+        "status": "OK"
+      },
+      {
+        "path": "formal/tri_decisions.jsonl",
+        "required": true,
+        "expected_sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+        "actual_sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+        "status": "OK"
+      },
+      {
+        "path": "formal/run_config.json",
+        "required": true,
+        "expected_sha256": null,
+        "actual_sha256": "35ca2c0c9f4ad0ba9f7d42c250e51a63d82629c8d77fa4f502ffccce4c82fcbd",
+        "status": "SUPPLEMENTAL_PRESENT"
+      },
+      {
+        "path": "formal/metrics.json",
+        "required": true,
+        "expected_sha256": null,
+        "actual_sha256": "89a7bcbf2c72390ce68581ddcc7a7ec34e678ca7afe1f3a6f1ffa3f5bb6de6a4",
+        "status": "SUPPLEMENTAL_PRESENT"
+      },
+      {
+        "path": "formal/bridge.range_ledger.jsonl",
+        "required": true,
+        "expected_sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+        "actual_sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+        "status": "OK"
+      },
+      {
+        "path": "formal/rpc.responses.jsonl.gz",
+        "required": true,
+        "expected_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+        "actual_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/watchlist.json",
+        "required": true,
+        "expected_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+        "actual_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/tax_cache.json",
+        "required": true,
+        "expected_sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+        "actual_sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/INPUTS_MANIFEST.json",
+        "required": true,
+        "expected_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+        "actual_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/pair_persistence.json",
+        "required": false,
+        "expected_sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+        "actual_sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/shrink_audit.json",
+        "required": false,
+        "expected_sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+        "actual_sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/watchlist.shrink1.json",
+        "required": false,
+        "expected_sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+        "actual_sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+        "status": "OK"
+      },
+      {
+        "path": "pack/inputs/watchlist.shrink2.json",
+        "required": false,
+        "expected_sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+        "actual_sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+        "status": "OK"
+      }
+    ],
+    "all_hashes_ok": true,
+    "rpc_response_rows": 52509,
+    "rpc_fields": [
+      "methods",
+      "response_raw",
+      "ts"
+    ],
+    "replay_missing_fields": [
+      "params",
+      "request_id"
+    ],
+    "replayable_from_rpc_tape": false,
+    "corpus_files": [],
+    "tape_files": [],
+    "corpus_available": false,
+    "tape_available": false,
+    "replay_verdict": "NOT_REPLAYABLE"
   }
 }

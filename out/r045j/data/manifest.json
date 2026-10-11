@@ -1,0 +1,28 @@
+{
+  "source_sha256": "e3197968215f1967c1526086f71436e61165c555c74a4b777fde25be531f9e1a",
+  "analyzer_sha256": "d1932d2f5d6816a1ca1dc8b1d5528e466f6cf1bfad20ed25a4487f9dc62846cd",
+  "artifact_sha256": {
+    "candidates.json": "4f3c0f6178eab4ca60f0687b81c8b1f31b4c0242cf93b7a2987e8f03bb4a5af8",
+    "summary.json": "17e476cdce43485fb27be9148eb33dd5eb8c0f6d766e3c96e2450a141aae9037",
+    "same_tx_pairs.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "events.json": "23fe9d72fb3388c31e6daf3dd4436d332dc1ffda60affc620b14bed9f18267e2",
+    "commands_stdout.txt": "17e476cdce43485fb27be9148eb33dd5eb8c0f6d766e3c96e2450a141aae9037",
+    "gaps.json": "1ed49a5102d50c370fffeb9901f23d314f818c7789a69db11d5bda065136ffe9",
+    "events.csv": "c561496e9833ae7a546364a98a232e8fd7e4ff27b02fadc00c5c4ed6a73e84c5",
+    "block_ranges.json": "6d5e49b6ddd3fca6f728b190f0f3fdb81ad82054787d4d540764ecf6e4f8dd9d",
+    "malformed.json": "5333ee4cc7427d7d2167b9cceb2548638c32fb4f6882428890497697ba76e670",
+    "rate_changes.json": "ef4b3c7729844667519ea9777e6b671d742f8893f7c957f014741bb16a3d0d25"
+  },
+  "inputs": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+      "sha256": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+      "bytes": 93788632
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+      "sha256": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a",
+      "bytes": 102575538
+    }
+  ]
+}

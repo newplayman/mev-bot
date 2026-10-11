@@ -1,0 +1,54 @@
+[
+  {
+    "delta_denominator": 211350774736368836083464132469831633814,
+    "delta_numerator": -7847936503396892270000,
+    "from_assets": 1010000,
+    "from_block": 79168051,
+    "from_shares": 1001107694284503718,
+    "status": "BLOCK_GAP_NO_INTERPOLATION",
+    "to_assets": 213000000,
+    "to_block": 79493219,
+    "to_shares": 211116921728807816873,
+    "underlying_identity": "UNKNOWN",
+    "vault": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd"
+  },
+  {
+    "delta_denominator": 30063906711291495868035290129275047675810,
+    "delta_numerator": -1214612280161392702640000,
+    "from_assets": 213000000,
+    "from_block": 79493219,
+    "from_shares": 211116921728807816873,
+    "status": "BLOCK_GAP_NO_INTERPOLATION",
+    "to_assets": 143680000,
+    "to_block": 79843511,
+    "to_shares": 142404059632464533970,
+    "underlying_identity": "UNKNOWN",
+    "vault": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd"
+  },
+  {
+    "delta_denominator": 979499699234664091166680067784612757320,
+    "delta_numerator": -8157356073104585720000,
+    "from_assets": 143680000,
+    "from_block": 79843511,
+    "from_shares": 142404059632464533970,
+    "status": "BLOCK_GAP_NO_INTERPOLATION",
+    "to_assets": 6940000,
+    "to_block": 79914692,
+    "to_shares": 6878313032386071556,
+    "underlying_identity": "UNKNOWN",
+    "vault": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd"
+  },
+  {
+    "delta_denominator": 34085804791598286177017237606964072436,
+    "delta_numerator": -67691564207231860000,
+    "from_assets": 6940000,
+    "from_block": 79914692,
+    "from_shares": 6878313032386071556,
+    "status": "BLOCK_GAP_NO_INTERPOLATION",
+    "to_assets": 5000000,
+    "to_block": 79931642,
+    "to_shares": 4955547185931721981,
+    "underlying_identity": "UNKNOWN",
+    "vault": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd"
+  }
+]

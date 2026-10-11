@@ -1,0 +1,60 @@
+{
+  "adjacent_same_vault_rate_observations": 0,
+  "candidate_events": 6,
+  "candidate_vaults": 2,
+  "counts": {
+    "deposit": 4,
+    "malformed_topic_count": 1491,
+    "transfer": 50221,
+    "withdraw": 2
+  },
+  "coverage": {
+    "block_range_count": 2108,
+    "block_receipt_blocks": 3104,
+    "blocks": 3448,
+    "conflicting_receipts": 0,
+    "failed": 15437,
+    "malformed_events": 1491,
+    "missing_status": 0,
+    "sampled_block_gaps": 941330,
+    "successful": 24746,
+    "unique_receipts": 40183
+  },
+  "decision": {
+    "candidate_n": 6,
+    "eligible_cashflow_n": 0,
+    "eligible_economic_n": 0,
+    "excluded_degenerate_from_total": true,
+    "minimum_n": 3,
+    "rationale_vars": {
+      "conflicts": 0,
+      "malformed": 1491
+    },
+    "tier": "STANDBY_UNKNOWN",
+    "verified_negative_n": 0
+  },
+  "economic_sample_n": 0,
+  "inputs": [
+    {
+      "bytes": 93788632,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+      "sha256": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653"
+    },
+    {
+      "bytes": 102575538,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+      "sha256": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+    }
+  ],
+  "rate_pair_observations": 6,
+  "same_tx_deposit_withdraw_pairs": 0,
+  "same_vault_observed_rate_changes": 4,
+  "topics": {
+    "deposit": "0xdcbc1c05240f31ff3ad067ef1ee35ce4997762752e3a095284754544f4c709d7",
+    "transfer": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+    "withdraw": "0xfbde797d201c681b91056529119e0b02407c7bb96a4a2c75c01fc9667232c8db"
+  },
+  "transfer_emitters": 1588,
+  "unique_actors_indexed": 6,
+  "verified_cashflow_n": 0
+}

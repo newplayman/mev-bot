@@ -1,0 +1,63 @@
+{
+  "worker_commit": "0ed1dec0",
+  "root_tests_passed": 5,
+  "real_replay_summary_exact": true,
+  "input_SHA_verified": 2,
+  "artifacts_SHA_verified": 10,
+  "raw_cases": [
+    {
+      "tx": "0x928b58b180ce1869fa44156f22d8a9169ade3a4439c35f53a44ce43d96cba295",
+      "block": 79940292,
+      "logIndex": 15,
+      "emitter": "0x5c3b9a9b021e86b54202abcb4580f1f5c271875b",
+      "kind": "deposit",
+      "assets": 2500000000,
+      "shares": 26947126669700342585,
+      "identity_and_words": true,
+      "share_transfer_correlated": false
+    },
+    {
+      "tx": "0x31984f2c2684fa89814fa90641fd82e001f7f83e1eb8d4a11cb27ad3c60f6669",
+      "block": 79914692,
+      "logIndex": 7,
+      "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+      "kind": "deposit",
+      "assets": 6940000,
+      "shares": 6878313032386071556,
+      "identity_and_words": true,
+      "share_transfer_correlated": true
+    },
+    {
+      "tx": "0x3b63713b8f26ae7abc895dcf89e00033ab8ccf610031520d14a1ad76879bff94",
+      "block": 79931642,
+      "logIndex": 9,
+      "emitter": "0xbeeff033f34c046626b8d0a041844c5d1a5409dd",
+      "kind": "withdraw",
+      "assets": 5000000,
+      "shares": 4955547185931721981,
+      "identity_and_words": true,
+      "share_transfer_correlated": true
+    }
+  ],
+  "counts": {
+    "transfer": 50221,
+    "malformed_topic_count": 1491,
+    "deposit": 4,
+    "withdraw": 2
+  },
+  "coverage": {
+    "unique_receipts": 40183,
+    "successful": 24746,
+    "failed": 15437,
+    "missing_status": 0,
+    "conflicting_receipts": 0,
+    "blocks": 3448,
+    "block_range_count": 2108,
+    "sampled_block_gaps": 941330,
+    "malformed_events": 1491,
+    "block_receipt_blocks": 3104
+  },
+  "economic_sample_n": 0,
+  "verified_cashflow_n": 0,
+  "scope": "observed ABI shapes only; ERC4626 interface/underlying/profit UNKNOWN"
+}
