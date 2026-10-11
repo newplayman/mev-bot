@@ -1,0 +1,33 @@
+{
+  "utc": "2026-10-11T19:40:04.667445+00:00",
+  "dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-c006-timed-autofire",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "deadline_utc": "2026-10-11T20:23:44.166266+00:00",
+    "task": "C006-timed-autofire-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C006-timed-autofire-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C006-timed-autofire-medium/SPEC.md",
+    "start_utc": "2026-10-11T19:38:44.166266+00:00",
+    "rationale": "User explicitly execute C006 implement/deploy; true funds code medium start",
+    "worker_pid": 48866,
+    "wrapper_pid": 48863,
+    "independent_guard_pid": 48867
+  },
+  "spec": "ops/c2/liq/specs/C006-TIMED-AUTOFIRE.md",
+  "host": "18.188.1.151",
+  "root_precheck": {
+    "runner_sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "PROBE_STOP_exists": true,
+    "FEED_FROZEN_exists": true,
+    "official_prediction_exists": false,
+    "maker_and_py314_exists": true,
+    "ledger_sha256": "8807e1f928b4eed94b5099e4c437249a410cbf71b2f001331376aa4495dc9970",
+    "coverage_complete": true,
+    "today_settled_usd": "0",
+    "cumulative_settled_usd": "0.0627742242384663010",
+    "carry_source_sha_matches": true
+  },
+  "live_autofire_started": false,
+  "deployment_status": "IMPLEMENTATION_IN_PROGRESS"
+}
