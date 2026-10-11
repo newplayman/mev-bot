@@ -1,0 +1,39 @@
+{
+  "status": "BLOCKED_REAL_OHIO_HEALTH_UNKNOWN",
+  "candidate": "688842e4",
+  "root_small_fix": "f856225d",
+  "root_tests": "16passed0.12s",
+  "readonly_health_exit": 2,
+  "reason": "incremental metadata decompression exceeded 16MB per poll",
+  "observed_lock_owner": 1086049,
+  "live_probes": 0,
+  "live_gas_usd": 0,
+  "next": {
+    "task": "R046-probe-runpack-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-runpack-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-RUNPACK-HIGH-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T09:46:14.737205+00:00",
+    "deadline_utc": "2026-10-11T10:26:14.737205+00:00",
+    "session_id": "01a12a3f-c68d-7ae0-a5bb-121288ab965c",
+    "rationale": "medium repair passed16fake but real Ohio gzip health UNKNOWN; upgrade v2",
+    "worker_pid": 54571,
+    "wrapper_pid": 54570,
+    "independent_guard_pid": 54572,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12a3f-c68d-7ae0-a5bb-121288ab965c",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"high\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  },
+  "observed_utc": "2026-10-11T09:46:47.734655+00:00"
+}
