@@ -345,3 +345,5 @@
 | 2026-10-11T02:58:34Z | T146 | G024AU | REPAIR final luna high | duplicate event/schema/chain namespace/request intent; worker98562; original deadline |
 
 | 2026-10-11T03:01:24Z | T147 | agy quota probe | NOT_RECOVERED | 03:00Z rc3/4.137s; next04:00Z; AU high running |
+
+| 2026-10-11T03:12:28Z | T148 | G024AU | DONE partial input corpus | 6dd05529; main12tests/775raw/150pairs/12samples; failed/ordinary/cycle unproven |
