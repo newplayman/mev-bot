@@ -319,3 +319,13 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T00:54:43Z | G024AI | 新已接受事件证据分析，零网络非M/R第三审；起agy medium按v2 quota实际续档，wrapper62646/worker63004/守护63005+整体PTY95301，01:54Z截止；实际活{'ag': 61035, 'ai': 63004, 'aj': 62821} |
 
 | 2026-10-11T00:54:43Z | G024AJ | 新已接受事件证据分析，零网络非M/R第三审；起agy medium按v2 quota实际续档，wrapper62645/worker62821/守护62822+整体PTY10964，01:54Z截止；实际活{'ag': 61035, 'ai': 63004, 'aj': 62821} |
+
+| 2026-10-11T01:04:41Z | G024AI | cf2a6c5d首验拒绝：source测试过但复制receipt日志data被改仍接收，父真实隔离反例；按v2升最终luna high原01:54Z纯离线，原RPC结果deep equality/改data拒绝 |
+
+| 2026-10-11T01:04:41Z | G024AJ | ae22cd79首验拒绝：source测试过但复制receipt日志data被改仍接收，父真实隔离反例；按v2升最终luna high原01:54Z纯离线，原RPC结果deep equality/改data拒绝 |
+
+| 2026-10-11T01:06:09Z | G024AI | 最终luna high首验伪连接反例修订，原01:54Z纯离线，wrapper65118/worker65120/worker守护65122+整体PTY74005；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
+
+| 2026-10-11T01:06:09Z | G024AJ | 最终luna high首验伪连接反例修订，原01:54Z纯离线，wrapper65117/worker65119/worker守护65121+整体PTY99725；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
+
+| 2026-10-11T01:06:09Z | G024AK | 新12emitter历史状态≤300requests1rps免费，起medium两quota实际续luna medium，02:05Z截止，wrapper65614/worker65712/worker守护65713+整体PTY32561；实际活{'ai': 65120, 'aj': 65119, 'ak': 65712} |
