@@ -1,14 +1,15 @@
 # G-A1 Base 历史状态 pilot
 
-此工具核验 Morpho GraphQL 原始 body SHA 与事件页 pointer，并从 2026-10-08 15:00–18:00 UTC 的 1,369 条 Base 清算事件按六个时间层、每层五个还款 raw 金额分位目标抽取 30 条，优先覆盖不同市场。
+此工具核验 Morpho GraphQL 原始 body SHA 与事件页 pointer，并从 2026-10-08 15:00–18:00 UTC 的 1,369 条 Base 清算事件按六个时间层、每层五个还款 raw 金额分位目标抽取 30 条，优先覆盖不同市场。不同资产的 raw 金额不等同于经济金额分层，输出明确标记 `amount_strata_are_economic=false`。
 
-`python3 tools/onchain_research/gen_ga1_base_wave.py` 默认只读调用 `https://mainnet.base.org`，可用 `BASE_RPC_URL` 覆盖；首次 HTTP 403、不可达或连接错误时最多切换一次到 `https://base-rpc.publicnode.com`，429/rate limit 全局停止。
+key2 continuation 仅从 shell source `~/.config/mev-research/alchemy_rh_key2.env` 后运行；endpoint 依据 `GA_RPC_NETWORK=base|eth`、`GA_RPC_PROVIDER=alchemy|custom` 与 `STATE_RPC_URL` 末段在进程内重建，自定义 provider 从 `GA_RPC_ENDPOINT` 取值。此轮 Base Alchemy 的持久元数据只记录 `https://base-mainnet.g.alchemy.com/v2/***`。不允许 endpoint fallback；HTTP 429 或 JSON-RPC rate limit 全任务停止。先用 `--smoke-only` 取得实际 gate，再运行完整 30x3。
 
-全任务 HTTP 预算含首交已发出的 15 次，硬上限 1,500，最多 1 请求/秒、10 秒超时；输出账本保留请求/响应 ID、实际参数和 body、SHA、时间与错误。历史闸门先查 chainId、Morpho code，再对三笔样本作旧区块 market/position/params 与 latest 对照及 block hash 核验。
+key2 Base+ETH 共享 CU 硬上限 800,000，`eth_call=26`、`eth_getLogs=75`、`eth_getBlockByNumber=16`；其余允许的身份/代码/receipt 请求按每次 1,000 CU 保守预扣。共享 journal 加锁、先 fsync 预扣再 dispatch；失败与崩溃预扣保留。全局最多 5 req/s，`eth_getLogs` 范围最多 10 blocks。请求账本记录 request/response ID、参数、原始 body base64+SHA、状态与时间；若响应 body 出现 key，拒存原文并以 `response_body_redacted_unverifiable` 标识后立即停止。
 
 闸门成功时，30 个事件分别读取 block+1/+2/+3 的真实 market、position、params、oracle、IRM 与 block timestamp，按 WAD/Taylor 和虚拟份额整数计算借款 assets/HF，并按 Morpho 日志 txIndex/logIndex 回放本 borrower shares。可达清算上界、真实 captured 份额、历史路线报价及净额无证据时仍为 UNKNOWN；当前 GraphQL 价格不代替历史 oracle。
 
-若两个免费端点仍拒绝历史状态，结果标为 `BLOCKED_HISTORY`：这证明端点访问受阻，不等于 archive 不支持。`--no-rpc` 离线输出将 chainId 与 code 明确标为 UNKNOWN。
+若 endpoint 拒绝历史状态，结果标为 `BLOCKED_HISTORY`：这证明端点访问受阻，不等于 archive 不支持。`--no-rpc` 离线输出将 chainId 与 code 明确标为 UNKNOWN。
 
-二级第二最终有界附注：11tests/30原样本/24新增body与请求SHA/参数核过；旧15+新24累计39（22 HTTP403/2TLS超时），实际输出out/repair-offline。父同官方endpoint追加2次（累计41），带GE已验证请求头获chainId及目标旧market HTTP200；仅原3样本历史完整gate/90delta尚未证明，不能判胜率或net。父有限小修User-Agent及source局部变量覆盖，准备用固定SHA脚本在原1500HTTP/07:12:35Z期限内跑一次，无模型/不第三审；结果与未执行历史分支目前NOT_TESTED。父证据parent-review2。
-脚本实际收尾：固定版本3b50b118启动后新增12次完整原HTTP（11 HTTP200、1 HTTP429），累计53；在eth_getLogs遇429退出rc1，不重试/不切换。已核12请求/原响应SHA；闸门中途终止，无90δ完整结果，HF/赢率/net仍UNKNOWN，原out与repair均保留。详见verified-transport-run/parent-accounting.json；无运行中GA1执行器。
+父级此前 public endpoint 共计 53 次并在 HTTP429 停止；该事实与 key2 独立 CU journal 分账。key2 continuation 的实际输出写入外置盘 `gen/ga1_base_wave/key2-continuation/out`，不覆盖原始输入或父级输出。
+
+二级key2有界收口：source c2a1b942，17tests通过；790原请求/响应SHA与真实ID通过，五输出SHA核过。共享791预扣/34391CU，余765609；第87笔block16CU无配对响应仍保留扣账。reservation的ga1-key2-*与ledger的ga1-r1-*不一致，按方法+时间逐笔配对790，不宣称ID绑定通过。原90δ输出450处record_seq不绑定对应原请求，已全部按真实method/params/raw重新绑定并独立整数复算，见key2-continuation/parent-artifact-review/integer_recheck_90.json。90区块末状态为27借款清零+63HF≥1、0仍不健康；仅该30样本的状态观察，非我方赢率/整波证伪。同块与后来份额派生字段受跨块日志排序未含blockNumber/单logIndex查找影响，pre_event_borrow_shares/other_liquidated_shares_after_event/other_bad_debt_shares_after_event/debt_share_ceiling全部排除。collector作为有界诊断源保留，不认可为已验可复用采集器；新阶段须独立原件绑定。route/quoter/net与三波闸门UNKNOWN；不第三返修审。

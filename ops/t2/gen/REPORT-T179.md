@@ -1,0 +1,17 @@
+[DONE] T179 GA1 key2有界部分接受；原件重绑定90状态
+- high96168于07:03:06Z rc0退出；source c2a1b942仅3任务files，子ops不导入。
+- 实跑pytest tests/test_gen_ga1_base_wave.py：17 passed in0.46s。
+- 父790请求/响应原body SHA、实际ID/error/脱敏核过，5输出manifest SHA核过。
+- Base历史状态可读；30事件/90δ原状态按method/params/raw深绑定+独立Taylor/WAD整数复算通过。
+- 90区块末：27borrowShares=0，63HF≥1，0HF<1；非我方赢率/反事实可执行净利/整波证伪。
+- 原输出450处record_seq错绑，全部排除；父独立修正pointer存integer_recheck_90.json，不改原raw。
+- 跨块日志排序不含blockNumber/仅logIndex选日志；同块/后来份额四派生字段排除不接受。
+- 共享791reservation/34391CU保守预扣，余765609；HTTP实际790全200；第87block16CU无响应保留扣账。
+- journal requestid前缀ga1-key2与ledger ga1-r1不一致；方法+预扣时间配对790，不能声称ID绑定。
+- source代码作为诊断有界导入，不认可为已验复用collector；不第三模型返修/代码审。
+- route/quoter/net/G015经济档与3波闸门UNKNOWN，state-only不足以判推进/弃完整路线。
+- 原公共53HTTP另账；key2费用不是实账发票，按授权表/保守身份方法核算。
+- 外置证据gen/ga1_base_wave/key2-continuation/parent-artifact-review/evidence.json及integer_recheck_90.json。
+- 原out/repair/所有失败/预扣原件均保留；GE观察继承；G024/G023仍STOP。
+- 下一阶段G-A2按已授权第二ETH波继续；须新独立原件绑定，不沿用错pointer/同块派生字段。
+- 2026-10-11T07:08:11Z；验收结论notify后续派原G-A luna medium阶段2，非GA1第三审。

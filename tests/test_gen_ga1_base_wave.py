@@ -1,4 +1,5 @@
 import json
+import os
 import pathlib
 import tempfile
 import unittest
@@ -125,6 +126,75 @@ class GenGa1BaseWaveTests(unittest.TestCase):
             self.assertEqual(rec["http_status"], 403)
             self.assertEqual(rec["response_body"].encode(), raw)
             self.assertEqual(rec["response_body_b64"], "eyAiZXJyb3IiIDogImZvcmJpZGRlbiIsICJyYXciOnRydWUgfQ==")
+
+    def test_key2_secret_response_stops_and_never_persists_secret(self):
+        sentinel = "SENTINEL_KEY_DO_NOT_LEAK"
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "out"; out.mkdir()
+            client = pilot.RpcClient("https://base-mainnet.g.alchemy.com/v2/" + sentinel, out,
+                                     prior_count=0, key2=True, journal=pathlib.Path(td) / "journal.jsonl", secret=sentinel)
+            body = json.dumps({"jsonrpc":"2.0", "id":"ga1-r1-0001", "error":{"message":sentinel}}).encode()
+            with patch("urllib.request.urlopen", return_value=Response(body)):
+                with self.assertRaisesRegex(RuntimeError, "SECRET_IN_RESPONSE_STOP_UNVERIFIABLE"):
+                    client.call("eth_chainId", [])
+            saved = (out / "rpc_request_ledger.jsonl").read_text()
+            self.assertNotIn(sentinel, saved)
+            self.assertIn("https://base-mainnet.g.alchemy.com/v2/***", saved)
+            self.assertTrue(json.loads(saved)["response_body_redacted_unverifiable"])
+            self.assertNotIn(sentinel, (pathlib.Path(td) / "journal.jsonl").read_text())
+
+    def test_key2_cu_precharge_and_cap_prevent_dispatch(self):
+        with tempfile.TemporaryDirectory() as td:
+            journal = pathlib.Path(td) / "journal.jsonl"
+            journal.write_text(json.dumps({"cu_reserved": pilot.KEY2_LIMIT_CU}) + "\n")
+            client = pilot.RpcClient("https://unused", pathlib.Path(td), prior_count=0, key2=True, journal=journal)
+            with patch("urllib.request.urlopen") as send:
+                with self.assertRaisesRegex(RuntimeError, "KEY2_CU_BUDGET_EXHAUSTED"):
+                    client.call("eth_chainId", [])
+                send.assert_not_called()
+
+    def test_key2_resume_adds_to_shared_journal_and_failure_stays_precharged(self):
+        with tempfile.TemporaryDirectory() as td:
+            journal = pathlib.Path(td) / "journal.jsonl"
+            journal.write_text(json.dumps({"cu_reserved": 52, "utc": "2020-01-01T00:00:00+00:00"}) + "\n")
+            client = pilot.RpcClient("https://unused", pathlib.Path(td), prior_count=0, key2=True, journal=journal)
+            import io
+            exc = __import__("urllib.error", fromlist=["HTTPError"]).HTTPError("https://unused", 500, "error", {}, io.BytesIO(b"failure"))
+            with patch("urllib.request.urlopen", side_effect=exc):
+                value, record = client.call("eth_call", [{"to": pilot.MORPHO_BASE}, "0x1"])
+            self.assertIsNone(value)
+            entries = [json.loads(x) for x in journal.read_text().splitlines()]
+            self.assertEqual(sum(x["cu_reserved"] for x in entries), 78)
+            self.assertEqual(record["cu_reserved"], 26)
+            self.assertTrue(entries[-1]["request_id"].startswith("ga1-r1-"))
+
+    def test_key2_request_sequence_does_not_include_public_ledger_counts(self):
+        with tempfile.TemporaryDirectory() as td:
+            client = pilot.RpcClient("https://unused", pathlib.Path(td), prior_count=53,
+                                     key2=True, journal=pathlib.Path(td) / "journal.jsonl")
+            self.assertEqual(client.count, 0)
+
+    def test_log_span_and_unlisted_method_fail_before_charge(self):
+        with tempfile.TemporaryDirectory() as td:
+            journal = pathlib.Path(td) / "journal.jsonl"
+            client = pilot.RpcClient("https://unused", pathlib.Path(td), prior_count=0, key2=True, journal=journal)
+            with patch("urllib.request.urlopen") as send:
+                with self.assertRaisesRegex(RuntimeError, "LOG_RANGE_EXCEEDS_10_BLOCKS"):
+                    client.call("eth_getLogs", [{"fromBlock":"0x1", "toBlock":"0xc"}])
+                with self.assertRaisesRegex(RuntimeError, "METHOD_NOT_ALLOWLISTED"):
+                    client.call("eth_sendRawTransaction", [])
+                send.assert_not_called()
+            self.assertFalse(journal.exists())
+
+    def test_endpoint_provider_and_network_are_runtime_configurable(self):
+        with patch.dict(os.environ, {"STATE_RPC_URL":"https://source.invalid/v2/SECRET_SENTINEL", "GA_RPC_NETWORK":"eth", "GA_RPC_PROVIDER":"alchemy"}):
+            endpoint, secret = pilot.endpoint_from_env()
+        self.assertEqual(endpoint, "https://eth-mainnet.g.alchemy.com/v2/SECRET_SENTINEL")
+        self.assertEqual(secret, "SECRET_SENTINEL")
+        with patch.dict(os.environ, {"STATE_RPC_URL":"https://source.invalid/token", "GA_RPC_PROVIDER":"custom", "GA_RPC_ENDPOINT":"http://127.0.0.1:8545"}):
+            endpoint, secret = pilot.endpoint_from_env()
+        self.assertEqual(endpoint, "http://127.0.0.1:8545")
+        self.assertEqual(secret, "token")
 
 
 if __name__ == "__main__":

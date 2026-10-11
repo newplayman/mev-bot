@@ -10,12 +10,14 @@ from __future__ import annotations
 import argparse
 import base64
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
 import pathlib
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
@@ -28,8 +30,12 @@ CHAIN_ID = 8453
 START = 1791471600  # 2026-10-08T15:00:00Z
 END = 1791482400    # 2026-10-08T18:00:00Z
 MAX_HTTP = 1500
-RATE = 1.0
+RATE = 0.25
 FALLBACK_RPC = "https://base-rpc.publicnode.com"
+KEY2_JOURNAL = pathlib.Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/ga-key2-budget/journal.jsonl")
+KEY2_LIMIT_CU = 800_000
+CU_COST = {"eth_call": 26, "eth_getLogs": 75, "eth_getBlockByNumber": 16,
+           "eth_chainId": 1000, "eth_getCode": 1000, "eth_getTransactionReceipt": 1000}
 PRIOR_HTTP_COUNT = 15  # immutable first-delivery ledger, including 12 unverifiable wrappers
 WAD = 10**18
 ORACLE_PRICE_SCALE = 10**36
@@ -207,12 +213,23 @@ def classify_history_gate(records: list[dict]) -> dict:
 
 class RpcClient:
     """Budgeted JSON-RPC; no retry and stop globally on rate limiting."""
-    def __init__(self, endpoint: str, out: pathlib.Path, max_http: int = MAX_HTTP, prior_count: int = PRIOR_HTTP_COUNT):
+    def __init__(self, endpoint: str, out: pathlib.Path, max_http: int = MAX_HTTP, prior_count: int = PRIOR_HTTP_COUNT,
+                 key2: bool = False, journal: pathlib.Path = KEY2_JOURNAL, secret: str = ""):
         self.endpoint, self.ledger, self.max_http = endpoint, out / "rpc_request_ledger.jsonl", max_http
+        self.key2, self.journal, self.secret = key2, journal, secret
+        self.journal.parent.mkdir(parents=True, exist_ok=True)
         rows = [json.loads(x) for x in self.ledger.read_text().splitlines()] if self.ledger.exists() else []
         legacy_rows = [json.loads(x) for x in PRIOR_LEDGER.read_text().splitlines()] if PRIOR_LEDGER.exists() else []
-        self.count = max([prior_count, len(legacy_rows), *(int(x.get("cumulative_seq", x.get("seq", 0))) for x in rows)])
+        if self.key2:
+            self.count = max([0, *(int(x.get("cumulative_seq", x.get("seq", 0))) for x in rows)])
+        else:
+            self.count = max([prior_count, len(legacy_rows), *(int(x.get("cumulative_seq", x.get("seq", 0))) for x in rows)])
         self.unique_attempt = max([0, *(int(x.get("unique_attempt", 0)) for x in rows)])
+        if self.key2 and self.journal.exists():
+            journal_rows = [json.loads(x) for x in self.journal.read_text().splitlines() if x.strip()]
+            shared_seq = max([len(journal_rows), *(int(str(x.get("request_id", "")).rsplit("-", 1)[-1])
+                            for x in journal_rows if str(x.get("request_id", "")).rsplit("-", 1)[-1].isdigit())])
+            self.unique_attempt = max(self.unique_attempt, shared_seq)
         posts = [x.get("post_utc") for x in rows + legacy_rows if x.get("post_utc")]
         self.last_dispatch = 0.0
         if posts:
@@ -221,8 +238,38 @@ class RpcClient:
             self.last_dispatch = time.monotonic() - age
 
     def call(self, method: str, params: list[Any]) -> tuple[Any, dict]:
+        if method not in CU_COST:
+            raise RuntimeError("METHOD_NOT_ALLOWLISTED")
+        if method == "eth_getLogs":
+            p = params[0]
+            lo, hi = int(p["fromBlock"], 16), int(p["toBlock"], 16)
+            if hi - lo + 1 > 10:
+                raise RuntimeError("LOG_RANGE_EXCEEDS_10_BLOCKS")
         if self.count >= self.max_http:
             raise RuntimeError("HTTP_BUDGET_EXHAUSTED")
+        cu = CU_COST[method]
+        if self.key2:
+            with self.journal.open("a+") as jf:
+                fcntl.flock(jf.fileno(), fcntl.LOCK_EX)
+                jf.seek(0); prior = [json.loads(line) for line in jf if line.strip()]
+                reserved = sum(int(x.get("cu_reserved", 0)) for x in prior)
+                if reserved + cu > KEY2_LIMIT_CU:
+                    raise RuntimeError("KEY2_CU_BUDGET_EXHAUSTED")
+                stamps = [x.get("dispatch_utc") or x.get("utc") for x in prior]
+                if stamps:
+                    try:
+                        previous = datetime.fromisoformat(stamps[-1].replace("Z", "+00:00"))
+                        wait = RATE - (datetime.now(timezone.utc) - previous).total_seconds()
+                        if wait > 0: time.sleep(wait)
+                    except (ValueError, TypeError):
+                        pass
+                reservation = {"utc": datetime.now(timezone.utc).isoformat(), "run": "ga1-key2-continuation",
+                               "dispatch_utc": datetime.now(timezone.utc).isoformat(),
+                               "request_id": f"ga1-r1-{self.unique_attempt + 1:04d}", "method": method,
+                               "cu_reserved": cu, "cumulative_cu_reserved": reserved + cu}
+                jf.seek(0, os.SEEK_END); jf.write(json.dumps(reservation) + "\n"); jf.flush(); os.fsync(jf.fileno())
+                fcntl.flock(jf.fileno(), fcntl.LOCK_UN)
+            self.cumulative_cu_reserved = reserved + cu
         delay = RATE - (time.monotonic() - self.last_dispatch)
         if delay > 0:
             time.sleep(delay)
@@ -245,9 +292,12 @@ class RpcClient:
                 err = obj.get("error")
         except urllib.error.HTTPError as e:
             status, body = e.code, e.read()
-            err = {"type": "HTTPError", "code": e.code, "message": str(e)}
+            err = {"type": "HTTPError", "code": e.code, "message": "HTTP request failed"}
         except Exception as e:
-            err = {"type": type(e).__name__, "message": str(e)}
+            err = {"type": type(e).__name__, "message": "request failed"}
+        secret_in_body = bool(self.secret and self.secret.encode() in body)
+        if secret_in_body:
+            body = b""
         post = datetime.now(timezone.utc).isoformat()
         rec = {"seq": self.count, "cumulative_seq": self.count, "unique_attempt": self.unique_attempt,
                "request_id": rid, "response_id": response_id, "endpoint": self.endpoint,
@@ -255,14 +305,56 @@ class RpcClient:
                "request_body": payload.decode(), "response_body_b64": base64.b64encode(body).decode(),
                "request_body_sha256": hashlib.sha256(payload).hexdigest(),
                "response_body_sha256": hashlib.sha256(body).hexdigest(), "error": err,
-               "response_body": body.decode(errors="replace") if body else None}
+               "response_body": body.decode(errors="replace") if body else None,
+               "response_body_redacted_unverifiable": secret_in_body, "cu_reserved": cu}
+        rec["endpoint"] = public_endpoint(self.endpoint)
+        if self.secret:
+            rec = redact_obj(rec, self.secret)
         with self.ledger.open("a") as f:
-            f.write(json.dumps(rec) + "\n")
-        if status == 429 or "rate limit" in str(err).lower() or "too many requests" in str(err).lower():
+            f.write(json.dumps(rec) + "\n"); f.flush(); os.fsync(f.fileno())
+        if status == 429 or "rate limit" in str(err).lower() or "too many requests" in str(err).lower() or (obj and "rate limit" in json.dumps(obj).lower()):
             raise RuntimeError("RATE_LIMIT_STOP")
+        if secret_in_body:
+            raise RuntimeError("SECRET_IN_RESPONSE_STOP_UNVERIFIABLE")
         if err:
             return None, rec
         return obj.get("result"), rec
+
+
+def redact_obj(value: Any, secret: str) -> Any:
+    if isinstance(value, str): return value.replace(secret, "***")
+    if isinstance(value, list): return [redact_obj(x, secret) for x in value]
+    if isinstance(value, dict): return {k: redact_obj(v, secret) for k, v in value.items()}
+    return value
+
+
+def public_endpoint(endpoint: str) -> str:
+    parsed = urllib.parse.urlsplit(endpoint)
+    safe_authority = parsed.netloc.rsplit("@", 1)[-1]
+    origin = f"{parsed.scheme}://{safe_authority}"
+    if parsed.path.startswith("/v2/"):
+        return origin + "/v2/***"
+    return origin + "/***"
+
+
+def endpoint_from_env() -> tuple[str, str]:
+    raw = os.environ.get("STATE_RPC_URL", "")
+    if not raw:
+        raise RuntimeError("STATE_RPC_URL_MISSING")
+    secret = raw.rstrip("/").rsplit("/", 1)[-1]
+    network = os.environ.get("GA_RPC_NETWORK", "base").lower()
+    provider = os.environ.get("GA_RPC_PROVIDER", "alchemy").lower()
+    if provider == "alchemy":
+        if network not in ("base", "eth"):
+            raise RuntimeError("RPC_NETWORK_NOT_ALLOWED")
+        host = "base-mainnet.g.alchemy.com" if network == "base" else "eth-mainnet.g.alchemy.com"
+        return f"https://{host}/v2/{secret}", secret
+    if provider == "custom":
+        endpoint = os.environ.get("GA_RPC_ENDPOINT", "")
+        if not endpoint.startswith(("http://", "https://")):
+            raise RuntimeError("CUSTOM_RPC_ENDPOINT_MISSING")
+        return endpoint, secret
+    raise RuntimeError("RPC_PROVIDER_NOT_ALLOWED")
 
 
 def word(value: int | str) -> str:
@@ -284,6 +376,8 @@ def rpc_with_endpoint_fallback(client: RpcClient, method: str, params: list[Any]
     value, rec = client.call(method, params)
     if rec.get("http_status") == 429 or "RATE_LIMIT_STOP" in str(rec.get("error")):
         raise RuntimeError("RATE_LIMIT_STOP")
+    if client.key2:
+        return value, rec
     access_failure = rec.get("http_status") in (401, 403) or rec.get("http_status") is None
     if value is None and access_failure and client.endpoint != fallback:
         client.endpoint = fallback
@@ -291,7 +385,7 @@ def rpc_with_endpoint_fallback(client: RpcClient, method: str, params: list[Any]
     return value, rec
 
 
-def build(out: pathlib.Path = DEFAULT_OUT, source: pathlib.Path = SOURCE, do_rpc: bool = True) -> dict:
+def build(out: pathlib.Path = DEFAULT_OUT, source: pathlib.Path = SOURCE, do_rpc: bool = True, smoke_only: bool = False) -> dict:
     out.mkdir(parents=True, exist_ok=True)
     events, evidence = load_source(source)
     selected = select_stratified(events)
@@ -312,14 +406,15 @@ def build(out: pathlib.Path = DEFAULT_OUT, source: pathlib.Path = SOURCE, do_rpc
                         "delta": {str(d): {"state": "NOT_RUN", "remaining_borrow_shares": "UNKNOWN", "remaining_collateral_raw": "UNKNOWN", "hf": "UNKNOWN", "reachable_upper_bound": "UNKNOWN", "captured_shares": "UNKNOWN", "quote": "UNKNOWN"} for d in (1, 2, 3)}})
     gate = {"status": "NOT_RUN", "chain_id_expected": CHAIN_ID, "morpho": MORPHO_BASE}
     if do_rpc:
-        endpoint0 = os.environ.get("BASE_RPC_URL", "https://mainnet.base.org")
-        client = RpcClient(endpoint0, out)
+        endpoint0, secret = endpoint_from_env()
+        client = RpcClient(endpoint0, out, max_http=2000, prior_count=0, key2=True, secret=secret)
         chain_id, chain_rec = rpc_with_endpoint_fallback(client, "eth_chainId", [], FALLBACK_RPC)
         code, code_rec = rpc_with_endpoint_fallback(client, "eth_getCode", [MORPHO_BASE, "latest"], FALLBACK_RPC)
         chain_ok, code_ok = chain_id == hex(CHAIN_ID), bool(code and code != "0x")
         calls, gate_ok = [], chain_ok and code_ok
         if gate_ok:
-            for event in (selected[0], selected[len(selected) // 2], selected[-1]):
+            smoke_events = (selected[0],) if smoke_only else (selected[0], selected[len(selected) // 2], selected[-1])
+            for event in smoke_events:
                 mid, block = event["market_id"], int(event["block"])
                 sample_source = next(x["source_pointer"] for x in records if x["event"]["dedup_key"] == event["dedup_key"])
                 selectors = (("market", "0x5c60e39a" + mid[2:]),
@@ -387,13 +482,13 @@ def build(out: pathlib.Path = DEFAULT_OUT, source: pathlib.Path = SOURCE, do_rpc
         else:
             calls.append({"label": "history_state_smoke", "skipped": True,
                           "reason": "chainId 8453 and deployed Morpho code must both be verified before historical eth_call"})
-        gate = {"status": "VERIFIED" if gate_ok else "BLOCKED_HISTORY", "endpoint_initial": endpoint0,
-                "endpoint_final": client.endpoint, "chain_id": chain_id, "chain_id_ok": chain_ok,
+        gate = {"status": "VERIFIED" if gate_ok else "BLOCKED_HISTORY", "endpoint_initial": public_endpoint(endpoint0),
+                "endpoint_final": public_endpoint(client.endpoint), "chain_id": chain_id, "chain_id_ok": chain_ok,
                 "morpho_code_bytes": (len(code) - 2) // 2 if code else None, "morpho_code_present": code_ok,
                 "chain_record_seq": chain_rec["cumulative_seq"], "code_record_seq": code_rec["cumulative_seq"],
                 "calls": calls, "total_http_including_prior": client.count,
                 "unique_attempts_this_repair": client.unique_attempt}
-        if gate_ok:
+        if gate_ok and not smoke_only:
             for row in records:
                 event = row["event"]
                 mid, borrower, block = event["market_id"], event["borrower"], int(event["block"])
@@ -498,9 +593,14 @@ def build(out: pathlib.Path = DEFAULT_OUT, source: pathlib.Path = SOURCE, do_rpc
                 "reason": "offline mode cannot establish chain identity or code presence"}
     sample_doc = {"window_utc": ["2026-10-08T15:00:00Z", "2026-10-08T18:00:00Z"],
                   "population_n": sum(1 for r in events if r.get("chain_id") == CHAIN_ID and START <= int(r["timestamp"]) < END),
-                  "sample_n": len(records), "sampling": "six chronological strata; five repayment-amount quantile targets per stratum; market-diverse deterministic nearest-rank picks; sorted by timestamp/tx/log", "records": records}
+                  "sample_n": len(records), "sampling": "six chronological strata; five raw repayment-amount quantile targets per stratum; market-diverse deterministic nearest-rank picks; sorted by timestamp/tx/log",
+                  "amount_strata_are_economic": False, "records": records}
     (out / "pilot_30x3.json").write_text(json.dumps(sample_doc, indent=2))
     (out / "history_gate.json").write_text(json.dumps(gate, indent=2))
+    key2_rows = [json.loads(x) for x in KEY2_JOURNAL.read_text().splitlines()] if KEY2_JOURNAL.exists() else []
+    rpc_rows = [json.loads(x) for x in (out / "rpc_request_ledger.jsonl").read_text().splitlines()] if (out / "rpc_request_ledger.jsonl").exists() else []
+    status_counts = {state: sum(1 for row in records for item in row["delta"].values() if item.get("state") == state)
+                     for state in sorted({item.get("state", "UNKNOWN") for row in records for item in row["delta"].values()})}
     (out / "source_manifest.json").write_text(json.dumps({"input_manifest_sha256": sha256(source / "manifest.json"),
         "events_rawall_sha256": sha256(source / "events_rawall.jsonl"), "request_ledger_sha256": sha256(source / "request_ledger.jsonl"),
         "source_manifest_files": evidence["expected"],
@@ -509,7 +609,15 @@ def build(out: pathlib.Path = DEFAULT_OUT, source: pathlib.Path = SOURCE, do_rpc
         "history_smoke_sha256": sha256(out / "history_smoke.json") if (out / "history_smoke.json").exists() else None,
         "rpc_ledger_sha256": sha256(out / "rpc_request_ledger.jsonl") if (out / "rpc_request_ledger.jsonl").exists() else None,
         "prior_ledger_audit_sha256": sha256(out / "prior_ledger_audit.json"), "stdout_path": "stdout.log",
+        "sample_n": len(records), "delta_targets": 90, "delta_states": status_counts,
+        "key2_request_count_this_output": len(rpc_rows), "key2_cu_reserved_shared": sum(int(x.get("cu_reserved", 0)) for x in key2_rows),
+        "key2_request_count_shared": len(key2_rows),
+        "key2_journal_sha256": sha256(KEY2_JOURNAL) if KEY2_JOURNAL.exists() else None,
+        "rpc_status_counts": {str(status): sum(1 for x in rpc_rows if str(x.get("http_status")) == status)
+                               for status in sorted({str(x.get("http_status")) for x in rpc_rows})},
         "rows": len(events)}, indent=2))
+    if do_rpc:
+        gate = redact_obj(gate, secret)
     return gate
 
 
@@ -518,8 +626,22 @@ def main() -> None:
     parser.add_argument("--out", type=pathlib.Path, default=DEFAULT_OUT)
     parser.add_argument("--source", type=pathlib.Path, default=SOURCE)
     parser.add_argument("--no-rpc", action="store_true")
+    parser.add_argument("--smoke-only", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(build(args.out, args.source, not args.no_rpc), indent=2))
+    gate = build(args.out, args.source, not args.no_rpc, args.smoke_only)
+    pilot = json.loads((args.out / "pilot_30x3.json").read_text())
+    deltas = [item for row in pilot["records"] for item in row["delta"].values()]
+    journal = [json.loads(x) for x in KEY2_JOURNAL.read_text().splitlines()] if KEY2_JOURNAL.exists() else []
+    ledger = [json.loads(x) for x in (args.out / "rpc_request_ledger.jsonl").read_text().splitlines()] if (args.out / "rpc_request_ledger.jsonl").exists() else []
+    summary = {"gate": gate.get("status"), "actual_events": len(pilot["records"]), "delta_targets": len(deltas),
+               "delta_status_counts": {s: sum(1 for x in deltas if x.get("state") == s) for s in sorted({x.get("state") for x in deltas})},
+               "key2_requests_in_output": len(ledger), "key2_cu_reserved_shared": sum(int(x.get("cu_reserved", 0)) for x in journal),
+               "key2_requests_reserved_shared": len(journal),
+               "key2_cu_remaining": KEY2_LIMIT_CU - sum(int(x.get("cu_reserved", 0)) for x in journal),
+               "remaining_gaps": ["historical execution quote/net remain UNKNOWN without proven historical route and FX/L1 evidence",
+                                  "captured shares and executable reachability remain UNKNOWN"],
+               "output": str(args.out)}
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":
