@@ -1,0 +1,33 @@
+{
+  "candidate": "d27b5285",
+  "root_tests": "2passed0.06s",
+  "full_run_exit": 0,
+  "output_compare": {
+    "same": [
+      "summary.json",
+      "groups.json",
+      "top20.json",
+      "topics.json",
+      "known_catalogue.json",
+      "raw3.json",
+      "missing_evidence.json",
+      "groups.csv"
+    ],
+    "diff": []
+  },
+  "foreign_tx_in_receipt_false_success": 1,
+  "repair": {
+    "task": "R045s-luna-medium-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045s-luna-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045s-luna-medium-small-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045s-luna-medium/ops/t2/liq/T001/R045s-REPAIR-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T04:52:21.504174+00:00",
+    "deadline_utc": "2026-10-11T05:15:23.401380+00:00",
+    "rationale": "same medium original budget: actual foreign tx log identity false-positive;rawneighbors and finalcoverage",
+    "worker_pid": 55800,
+    "wrapper_pid": 55799,
+    "independent_guard_pid": 55801
+  }
+}
