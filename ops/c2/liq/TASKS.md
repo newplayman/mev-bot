@@ -23,3 +23,4 @@
 | 18:25Z | route_identity 补 1 次核验（UA rh-probe/1.0；新机 route_identity_ua.py） | c2 | 等一级 transport UA 新 SHA 验收 | 等依赖 | — |
 | 19:36Z | C007 k=0 机制复核（H1 同 tx/H2 同实体/H3 连发/H4 CEX；feed 录制离线，seq=块号已证） | agy flash-high / 终判依赖 | wt-c2liq-k0 / PID46765 guard46770 / 22:30Z | 进行中 | specs/C007-K0-MECHANISM.md |
 | 19:40Z | C006 验收（codex t2-liq 实现，用户 19:37Z 亲自下达） | c2 验收 | 已交付 f8e7f943/d83e0301 | 部分接受：23 passed+被动部署；PROBE_STOP(10-05)+时刻表源阻断真实空跑→ESCALATE | specs/C006-TIMED-AUTOFIRE.md |
+| 20:55Z | C008 slack 终判新判据（逐块回溯、单调性核、可达 $ 与过线） | agy flash-high / 终判关键 | wt-c2liq-k0 / 见 dispatch / 23:30Z | 进行中 | specs/C008-SLACK.md |
