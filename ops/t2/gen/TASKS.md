@@ -351,3 +351,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:24:33Z T127 G024AP 新纯离线原资产方向/actor-token整数流量证据；AK/AE未验输入逐原RPC认证，禁新采/不改M；v2起agy medium档位失败gen/g024ap/launch.json与log；wrapper70803/guard70804，deadline2026-10-11T02:24:13.585800+00:00。
 
 - 2026-10-11T01:25:37Z T128 AM dd1d0f1b luna high最终验收接受：7tests/425SHA/原输出重放一致/坏expectedSHA50UNKNOWN零事件/receipt+txcopy反例排除/2父raw；384候选50样本121Swap全MATCH；AE源待验/net/G015待齐；actual live [('g024al', 68545, 'luna-high'), ('g024ao', 70929, 'luna-medium'), ('g024ap', 70928, 'luna-medium')] pending[]。
+
+- 2026-10-11T01:29:35Z T129 AO78890e7b luna medium有界已证接受：10tests/389SHA/输出复跑/2父原V2V3金额抽测/复制data反例拒绝；166events；AK108SHAid有但params缺108故12metadata全UNKNOWN，未来binder未经真实positive验证/不连带收口AK；net/G015待齐。

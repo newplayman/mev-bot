@@ -307,3 +307,5 @@
 | 2026-10-11T01:24:33Z | T127 | G024AO/G024AP | RUNNING | actual 3 workers 68545,70929,70928; AM high pending |
 
 | 2026-10-11T01:25:37Z | T128 | G024AM | DONE bounded evidence | dd1d0f1b; 384 candidates/50 samples/121 Swaps; net/G015 UNKNOWN |
+
+| 2026-10-11T01:29:35Z | T129 | G024AO | DONE bounded event evidence | 78890e7b; 166 events/12 metadata UNKNOWN; AK missing request params |
