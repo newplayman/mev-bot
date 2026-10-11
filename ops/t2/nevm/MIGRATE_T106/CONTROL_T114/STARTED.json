@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-11T13:31:24.004009+00:00",
+  "control_pid": 59342,
+  "wait_child_max_seconds": 900,
+  "phase": "waiting fresh unique current child before migration; no signal yet",
+  "other_nevm_remote_data_bytes": 659620,
+  "original_deadline_utc": "2026-10-12T06:50:21.650437Z"
+}

@@ -217,3 +217,5 @@
 | 2026-10-11T12:59:39.138387+00:00 | T112通知路由修正 | 二级小修 | t2-notify源码已核tag/name规则 | COUNT_ONLY_RUNNING 53542/watch53543 | 替换尚未读数的旧53201/53202；新PID为准，首末日不变 |
 
 | 2026-10-11T13:10:31.835778+00:00 | T113 NC迁移medium验收与high返修 | codex gpt-6-luna high 第二档一次 | 7ca84877；3raw SHA/2pytest通过；handover僵尸等待及无恢复trap拒收 | RUNNING 55441/watch55439 deadline2026-10-11T13:55:01.014941+00:00 | NC旧窗口继续，不硬杀；prepare safe-boundary/finalsync/原ledger/deadline，由二级验后起 |
+
+| 2026-10-11T13:32:23.913689+00:00 | T114 NC迁移high两轮验收+控制实启 | luna high退出；二级必要CLI小修 | 9source SHA/3raw SHA/2control tests | HANDOVER_CONTROLLER_RUNNING 59342 | 等新child最多15min，安全Z后final sync/原ledger/deadline续；尚未迁移，不再派模型 |

@@ -1,0 +1,110 @@
+{
+  "utc": "2026-10-11T13:32:23.913103+00:00",
+  "worker_baseline": "7ca84877; high edits uncommitted original SHA independently checked",
+  "source_sha_checks": [
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_controller.py",
+      "sha256": "95a51a566c880798a92a9519805d4abd943dbc82ee23f3abf0e996c5522a224e"
+    },
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_handover.py",
+      "sha256": "15fb15117e10cfd20e322584ea5bb44a2fd3cc56ad10647fcd025eb296381485"
+    },
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_handover.sh",
+      "sha256": "0f166fefc77fdf86b9bfac99eb2c40cffcde5da0cbd8120315c0de5cd6c38fbf"
+    },
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_remote_guard.sh",
+      "sha256": "d1c16901b6a103268f19f11942726a51c8925e137849b756ed835103436357e5"
+    },
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_start_remote.sh",
+      "sha256": "c7f101fb7602cd5a272bebe9f8527c7ab8a627cc87c6d54add56be55c58a7c0d"
+    },
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_watch.sh",
+      "sha256": "7d6a2a0266c5728790a120943cc8b949752d6ffde6b9422ce9d8b2c41b664e5e"
+    },
+    {
+      "file": "tools/onchain_research/nevm_migrate_t106_map.py",
+      "sha256": "4305c98ad692f613f128fc16cc40695c4c6e1000f79a493696a4fe7ffbe9b29e"
+    },
+    {
+      "file": "ops/t2/nevm/MIGRATE_T106/test_t106_handover.py",
+      "sha256": "22892f935869b2945a6f6aeaf29f19ace9708a1bc458ad3bc1139152b86f4fd3"
+    },
+    {
+      "file": "ops/t2/nevm/MIGRATE_T106/test_t106_map.py",
+      "sha256": "a10aabae9a2a6150fefc42da6d71d93c830399355e9b5924869a42f0d78bc9dc"
+    },
+    {
+      "file": "ops/t2/nevm/MIGRATE_T106/README.md",
+      "sha256": "97e52646423ec99a253fc7dbbe1396e2e7f0dd7fcee9f174a7ba348ea0e6b250"
+    },
+    {
+      "file": "ops/t2/nevm/MIGRATE_T106/DELIVERY_CN.md",
+      "sha256": "6ba21774a16fa54c629217994c595227b6f1ed3f44e1f98883177130efc28708"
+    },
+    {
+      "file": "ops/t2/nevm/MIGRATE_T106/REMOTE_PLAN.json",
+      "sha256": "dd7d0dea8e939bd0cc1c22dd82c7917e877f5704d31104b74b642559449464b7"
+    }
+  ],
+  "raw_sha_checks": [
+    {
+      "file": "gnosis_20261008_h03/raw/receipts.jsonl",
+      "sha256": "7c6026fcb449a270a7b01b783044f8ca2576aecc4de74899c4a0495d40a22b21",
+      "transactionHash": "0xf835924c1a7d98a53bca66c4e7596bf3c665a26aa9c3a59e6b3f1a93cc001682",
+      "blockNumber": "0x2e64406",
+      "status": "0x1",
+      "gasUsed": "0xbfba8",
+      "effectiveGasPrice": "0x9",
+      "verified_sha": "7c6026fcb449a270a7b01b783044f8ca2576aecc4de74899c4a0495d40a22b21"
+    },
+    {
+      "file": "gnosis_20261008_h03/raw/txs.jsonl",
+      "sha256": "11f7e4a051c8e1fdefe83df1919c5afb23dc23d020140fe984db5132a0409b1d",
+      "hash": "0xb20dcedfebc5eadde416b909fd8bf864afce0686aeb015d1bf4d5de9f91a90eb",
+      "from": "0xe0f7e4fc7804bde666c979bd8a254bbc183f2498",
+      "to": "0x259d7496e9038258a4c5b623ec919f948d41232a",
+      "verified_sha": "11f7e4a051c8e1fdefe83df1919c5afb23dc23d020140fe984db5132a0409b1d"
+    },
+    {
+      "file": "gnosis_20261008_h03/raw/actor_failure_receipts.jsonl",
+      "sha256": "1ec7c6ebb76e4d691377f5b09a752ba7b6e9adee7c0f493856cf90bdd2422583",
+      "transactionHash": "0x03799b8fbcd933b9a2e9a8cfd50f9d0fc04e809ec124abca69202640626d60d3",
+      "blockNumber": "0x2e6440b",
+      "status": "0x0",
+      "gasUsed": "0x55be5",
+      "effectiveGasPrice": "0x20",
+      "verified_sha": "1ec7c6ebb76e4d691377f5b09a752ba7b6e9adee7c0f493856cf90bdd2422583"
+    }
+  ],
+  "actual_replayed_tests": [
+    "test_timeout_restores_original_launcher PASS",
+    "test_real_child_zombie_is_observable_while_its_parent_is_stopped PASS"
+  ],
+  "test_scope": "two selected tests; worker reported10, not full rerun",
+  "root_repair": "handover --execute/--dry-run mode parsed as options; original positional token starting-- rejected",
+  "cli_guard_actual": "--dry-run with nonexistent child returns5 mismatch/no signal, proving option accepted and fail-safe",
+  "remote_probe": {
+    "hostname": "U26D",
+    "mem_available_kb": 9908380,
+    "disk_available_kb": 30797100,
+    "own_t106_root_bytes": 680642764,
+    "other_nevm_bytes": 659620,
+    "note": "other nevm=SUI92555+Thala567065; frozen baseline, future sibling growth not continuously checked"
+  },
+  "current_control": {
+    "utc": "2026-10-11T13:31:24.004009+00:00",
+    "control_pid": 59342,
+    "wait_child_max_seconds": 900,
+    "phase": "waiting fresh unique current child before migration; no signal yet",
+    "other_nevm_remote_data_bytes": 659620,
+    "original_deadline_utc": "2026-10-12T06:50:21.650437Z"
+  },
+  "migration_completed": false,
+  "remote_collector_started": false,
+  "phase": "wait up to15min fresh sole child; boundary/snapshot/finalSHA/resume then notification; original collector remains running until safe boundary"
+}

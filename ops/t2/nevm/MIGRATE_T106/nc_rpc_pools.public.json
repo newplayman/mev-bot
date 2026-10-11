@@ -1,0 +1,74 @@
+{
+  "_doc": "N-C isolated public-only RPC config; no env/key endpoints. Keep separate from shared rpc_pools.json.",
+  "user_agent": "nc-evm-census/0.2",
+  "chains": {
+    "100": {
+      "name": "gnosis",
+      "llama": "xdai",
+      "native_price": "coingecko:xdai",
+      "native_symbol": "xDAI",
+      "block_time_s": 5.0,
+      "endpoints": [
+        {
+          "alias": "gnosis_official",
+          "url": "https://rpc.gnosischain.com",
+          "tier": 0,
+          "rps": 1.5,
+          "max_range": 1000
+        }
+      ]
+    },
+    "8453": {
+      "name": "base",
+      "llama": "base",
+      "native_price": "coingecko:ethereum",
+      "native_symbol": "ETH",
+      "block_time_s": 2.0,
+      "receipt_fee_fields": [
+        "l1Fee"
+      ],
+      "endpoints": [
+        {
+          "alias": "base_official",
+          "url": "https://mainnet.base.org",
+          "tier": 0,
+          "rps": 1,
+          "max_range": 40
+        },
+        {
+          "alias": "base_pocket",
+          "url": "https://base.api.pocket.network",
+          "tier": 0,
+          "rps": 1,
+          "max_range": 40
+        }
+      ]
+    },
+    "5042": {
+      "name": "arc",
+      "llama": "arc",
+      "native_price": "coingecko:usd-coin",
+      "native_symbol": "USDC",
+      "block_time_s": 1.0,
+      "endpoints": [
+        {
+          "alias": "arc_mainnet_public",
+          "url": "https://rpc.mainnet.arc.io",
+          "tier": 0,
+          "rps": 1.0,
+          "max_range": 10000
+        }
+      ],
+      "address_filtered_census": {
+        "v4_pool_manager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "v3_factory": "0xf0db7b58379503491d857db50ac9ece64c653918",
+        "requires_code_check": true,
+        "enumerate_v3_from_official_pool_created": true,
+        "factory_deployment_tx": "0x603dae1a5f2d5c6a98fb241550934263aab2b71a48135d174b6129886a39bf6a",
+        "pool_created_signature": "PoolCreated(address,address,uint24,int24,address)",
+        "pool_created_decode": "topic0; indexed token0/topic1, token1/topic2, fee/topic3; data word0=tickSpacing, word1=pool address",
+        "official_source": "https://github.com/Uniswap/contracts/blob/main/deployments/json/5042.json"
+      }
+    }
+  }
+}

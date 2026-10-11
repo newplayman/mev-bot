@@ -1,0 +1,143 @@
+{
+  "task": "MIGRATE_T106",
+  "status": "PREPARED_NOT_STARTED",
+  "as_of_utc": "2026-10-11T13:27:18Z",
+  "conclusion": "No research result asserted; negative conclusions are acceptable and even expected.",
+  "source_repo": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "source_data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
+  "remote": {
+    "host": "U26D",
+    "root": "/home/u00/mev-research/nevm/t106_nc",
+    "pre_sync_observed": "582M; 11 data files; source campaign still active; not a consistent or complete snapshot",
+    "pre_sync_sync": "rsync session remains active on the large Base receipts file; do not use for continuation",
+    "final_snapshot": "not created; requires natural campaign stop and a new empty destination"
+  },
+  "remote_code_sha256": {
+    "nc_launch.py": "00ec11025110e4b9cbaa64b55826f961d20e36aca59e2d1c3776635b3a8f2fda",
+    "nc_campaign.py": "67d953d22b221a662e1e68c938e8d8e8b24a1c2ed6be5537373f88493dcf68af",
+    "evm_arb_census.py": "16966fcf990e9575327935566ddcdbac1a7b89902d83d41cedcd9f1d77b52086",
+    "nc_arc_prepare.py": "003f07f42a7619afa5777f28153f03853a1a28a67700a374af84bb6e74cded94",
+    "nevm_migrate_t106_map.py": "7f3fa2eca642ea4a14019b72cbb0780be0b4497b617ad574ebc8907417fd986d",
+    "nc_rpc_pools.json": "edbeadea7435a8ecbbfde238975349aa01b19c4ee076ff446c847f5d52c663f1",
+    "CAMPAIGN_PLAN_T086.json": "affa117f918663662625f67a95f595c07df002de3a6854fe6fbd431f2a64170f",
+    "CAMPAIGN_PLAN_T086_T106.json": "0017ddbbd5235c7ba4bd959d34db0be0e76943ce54ec8b12aceaf607af1a29e9"
+  },
+  "local_map_cli_sha256": "b9cfdba67ecacc7cef26904f8e600be4f82915c8a7a0578959ea0b867aa57b5a",
+  "remote_map_helper_note": "Remote helper SHA above is the earlier pure-function copy; the local CLI bundle generator was extended afterward. No remote collector depends on that helper.",
+  "raw_samples": [
+    {
+      "file": "gnosis_20261008_h03/raw/receipts.jsonl",
+      "sha256": "7c6026fcb449a270a7b01b783044f8ca2576aecc4de74899c4a0495d40a22b21",
+      "transactionHash": "0xf835924c1a7d98a53bca66c4e7596bf3c665a26aa9c3a59e6b3f1a93cc001682",
+      "blockNumber": "0x2e64406",
+      "status": "0x1",
+      "gasUsed": "0xbfba8",
+      "effectiveGasPrice": "0x9"
+    },
+    {
+      "file": "gnosis_20261008_h03/raw/txs.jsonl",
+      "sha256": "11f7e4a051c8e1fdefe83df1919c5afb23dc23d020140fe984db5132a0409b1d",
+      "hash": "0xb20dcedfebc5eadde416b909fd8bf864afce0686aeb015d1bf4d5de9f91a90eb",
+      "from": "0xe0f7e4fc7804bde666c979bd8a254bbc183f2498",
+      "to": "0x259d7496e9038258a4c5b623ec919f948d41232a"
+    },
+    {
+      "file": "gnosis_20261008_h03/raw/actor_failure_receipts.jsonl",
+      "sha256": "1ec7c6ebb76e4d691377f5b09a752ba7b6e9adee7c0f493856cf90bdd2422583",
+      "transactionHash": "0x03799b8fbcd933b9a2e9a8cfd50f9d0fc04e809ec124abca69202640626d60d3",
+      "blockNumber": "0x2e6440b",
+      "status": "0x0",
+      "gasUsed": "0x55be5",
+      "effectiveGasPrice": "0x20"
+    }
+  ],
+  "sample_remote_sha_checks": {
+    "compared_files": 3,
+    "matching_hash_strings": 3,
+    "hash_difference_count": 0,
+    "scope": "Mac source files vs U26D snapshot_pre_sync/samples"
+  },
+  "tests": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -B -m pytest -q -p no:cacheprovider ops/t2/nevm/MIGRATE_T106/test_t106_handover.py ops/t2/nevm/MIGRATE_T106/test_t106_map.py",
+    "output": "10 passed in 0.14s",
+    "coverage": [
+      "real isolated child observed in Z while parent stopped",
+      "PID identity reuse rejected before signal",
+      "no-child and multi-child fail-safe",
+      "timeout resumes pinned launcher",
+      "TERM then CONT only after Z; waits parent aggregate exit",
+      "deadline bound/expiry",
+      "manifest path map and completed/pending identity",
+      "original manifest and ledger bytes preserved",
+      "8 GiB pre-signal disk reserve and 10 GiB reviewed data baseline fail-closed gate",
+      "remote mapped data_dir and completed/pending artifact path checks; no Mac paths remain in mapped manifest"
+    ]
+  },
+  "ledger": {
+    "observed_schema": "requests_used only",
+    "observed_read_race": "successive live-file reads returned 21919 and 21920; no frozen ledger SHA accepted",
+    "per_request_fields": "UNKNOWN/absent: URL/query/status/error/bytes/SHA/time_utc; no fabricated rows, no reset, original aggregate requests_used retained byte-for-byte",
+    "original_byte_sha_preserved": true
+  },
+  "started_remote_collector": false,
+  "original_deadline_utc": "2026-10-12T06:50:21.650437Z",
+  "previous_handover_evidence": {
+    "historical_dry_run_pids": [
+      97716,
+      97719,
+      37517
+    ],
+    "current_validity": "STALE; must not be used for execution",
+    "execution_requirement": "refresh runner/launcher/current unique child PID, PPID, start time, state, and full command immediately before second-level controller execution"
+  },
+  "controller": {
+    "source": "tools/onchain_research/nevm_migrate_t106_controller.py",
+    "handover": "tools/onchain_research/nevm_migrate_t106_handover.py",
+    "remote_guard": "tools/onchain_research/nevm_migrate_t106_remote_guard.sh",
+    "remote_start": "tools/onchain_research/nevm_migrate_t106_start_remote.sh",
+    "mac_watcher": "tools/onchain_research/nevm_migrate_t106_watch.sh",
+    "default": "dry-run",
+    "execute": "python3 tools/onchain_research/nevm_migrate_t106_controller.py --execute --reviewed-by-t2 --runner <fresh> --launcher <fresh> --child <fresh>",
+    "executed_this_turn": false,
+    "raw_final_sync_executed": false,
+    "remote_collector_started": false,
+    "preserves_manifest_and_ledger_original_bytes": true,
+    "destination": "new /home/u00/mev-research/nevm/t106_nc/snapshot_final/data; pre_sync remains untouched",
+    "verification": "per-file raw SHA list, original manifest/ledger SHA, mapped completed/pending IDs, durable request count, staged code/config/plan SHA",
+    "resource_caps": {
+      "nice": 10,
+      "task_descendant_rss_gib": 3,
+      "nevm_research_total_rss_gib": 6,
+      "sample_seconds": 10,
+      "task_data_gib": 8,
+      "nevm_data_gib": 10,
+      "minimum_memavailable_gib": 2,
+      "minimum_disk_free_gib": 2
+    },
+    "pre_signal_resource_gate": "verified with isolated capacity tests; U26D hostname, 2GiB MemAvailable, 8GiB campaign reserve + 2GiB disk headroom, 10GiB reviewed aggregate data ceiling",
+    "return_integrity": "remote guard records return_sha256.json; Mac watcher verifies returned file bytes and SHA before no-overwrite merge",
+    "other_nevm_data_baseline_bytes": "UNKNOWN; second-level must provide a fresh sibling-data accounting input. This worker did not traverse outside /home/u00/mev-research/nevm/t106_nc.",
+    "conclusion_output": "Raw/path audit prints PASS/FAIL from accumulated boolean checks; watcher return SHA prints PASS/FAIL from bytes+SHA comparisons; notifications choose DONE only for rc=0 and manifest status COMPLETE, else BLOCKED."
+  },
+  "real_source_sync_this_turn": false,
+  "raw_samples_note": "Three prior real Gnosis raw files with transaction fields and source-vs-pre-sync SHA evidence remain preserved above; this worker turn issued no RPC/API requests.",
+  "source_sha256": {
+    "tools/onchain_research/nevm_migrate_t106_controller.py": "95a51a566c880798a92a9519805d4abd943dbc82ee23f3abf0e996c5522a224e",
+    "tools/onchain_research/nevm_migrate_t106_handover.py": "15fb15117e10cfd20e322584ea5bb44a2fd3cc56ad10647fcd025eb296381485",
+    "tools/onchain_research/nevm_migrate_t106_handover.sh": "0f166fefc77fdf86b9bfac99eb2c40cffcde5da0cbd8120315c0de5cd6c38fbf",
+    "tools/onchain_research/nevm_migrate_t106_remote_guard.sh": "d1c16901b6a103268f19f11942726a51c8925e137849b756ed835103436357e5",
+    "tools/onchain_research/nevm_migrate_t106_start_remote.sh": "c7f101fb7602cd5a272bebe9f8527c7ab8a627cc87c6d54add56be55c58a7c0d",
+    "tools/onchain_research/nevm_migrate_t106_watch.sh": "7d6a2a0266c5728790a120943cc8b949752d6ffde6b9422ce9d8b2c41b664e5e",
+    "tools/onchain_research/nevm_migrate_t106_map.py": "4305c98ad692f613f128fc16cc40695c4c6e1000f79a493696a4fe7ffbe9b29e",
+    "ops/t2/nevm/MIGRATE_T106/test_t106_handover.py": "22892f935869b2945a6f6aeaf29f19ace9708a1bc458ad3bc1139152b86f4fd3",
+    "ops/t2/nevm/MIGRATE_T106/test_t106_map.py": "a10aabae9a2a6150fefc42da6d71d93c830399355e9b5924869a42f0d78bc9dc",
+    "ops/t2/nevm/MIGRATE_T106/README.md": "97e52646423ec99a253fc7dbbe1396e2e7f0dd7fcee9f174a7ba348ea0e6b250",
+    "ops/t2/nevm/MIGRATE_T106/DELIVERY_CN.md": "6ba21774a16fa54c629217994c595227b6f1ed3f44e1f98883177130efc28708",
+    "ops/t2/nevm/MIGRATE_T106/REMOTE_PLAN.json": "dd7d0dea8e939bd0cc1c22dd82c7917e877f5704d31104b74b642559449464b7"
+  },
+  "process_signals_sent_this_turn": false,
+  "ssh_or_rsync_executed_this_turn": false,
+  "remote_collector_started": false,
+  "local_map_cli_sha256_current": "4305c98ad692f613f128fc16cc40695c4c6e1000f79a493696a4fe7ffbe9b29e",
+  "worker_report": "ops/t2/nevm/MIGRATE_T106/REPORT-T113-WORKER.md"
+}

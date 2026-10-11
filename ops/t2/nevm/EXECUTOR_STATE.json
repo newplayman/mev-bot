@@ -23,24 +23,10 @@
     "output": "OK\n"
   },
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
-  "current_model_tasks": 1,
+  "current_model_tasks": 0,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
-  "active_tasks": [
-    {
-      "utc": "2026-10-11T13:10:01.038348+00:00",
-      "deadline_utc": "2026-10-11T13:55:01.014941+00:00",
-      "executor_pid": 55441,
-      "process_group": 55441,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-u26d-migration-t106",
-      "authorization": "T113 migration medium unsafe handover/incomplete presync; high once under user12:25 remote migration",
-      "task": "MIGRATE_T106_HIGH_T113",
-      "runner_pid": 55438,
-      "watcher_pid": 55439
-    }
-  ],
+  "active_tasks": [],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
   "passive_collectors": [
     {
@@ -130,7 +116,7 @@
   "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership",
   "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round",
   "compute_location_rule": "user12:25 Mac model sessions and <300MB lightweight monitoring only; new heavy API/RPC scripts U26D nice10<=3GB/job, <=6GB total machine, <=10GB data; no secrets/trading VPS/delete",
-  "nc_migration_status": "MEDIUM_PARTIAL_FILES_ACCEPTED_HANDOVER_REJECTED; HIGH_SAFE_CONTROLLER_PREP_RUNNING; MAC_ORIGINAL_COLLECTOR_UNCHANGED",
+  "nc_migration_status": "T114_FINITE_CONTROLLER_STARTED_WAIT_FRESH_CHILD; NOT_YET_MIGRATED",
   "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x",
   "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
   "sui_trigger_status": "T112_COUNT_ONLY_SCHEDULER_STARTED; BONUS_THRESHOLD_UNIMPLEMENTED_UNKNOWN; NAVI_OLD_ZERO_VOID",
@@ -148,5 +134,13 @@
     "remote": "u26d:~/mev-research/nevm/sui_trigger_t108/runtime_t112",
     "scope": "COUNT_ONLY known canonical event types; bonus unavailable; no model/auto-research; not full OR criterion implemented",
     "notification_fix": "explicit T2_NAME nevm in notify environment; [DONE] [TRIGGER] alerts routing"
+  },
+  "nc_migration_controller": {
+    "utc": "2026-10-11T13:31:24.004009+00:00",
+    "control_pid": 59342,
+    "wait_child_max_seconds": 900,
+    "phase": "waiting fresh unique current child before migration; no signal yet",
+    "other_nevm_remote_data_bytes": 659620,
+    "original_deadline_utc": "2026-10-12T06:50:21.650437Z"
   }
 }

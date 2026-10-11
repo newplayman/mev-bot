@@ -1,0 +1,112 @@
+{
+  "task": "MIGRATE_T106",
+  "stage": "PREPARED_NOT_STARTED",
+  "remote_host_expected": "U26D",
+  "remote_root": "/home/u00/mev-research/nevm/t106_nc",
+  "pre_sync_data": "/home/u00/mev-research/nevm/t106_nc/snapshot_pre_sync/data",
+  "final_data": "/home/u00/mev-research/nevm/t106_nc/snapshot_final/data",
+  "remote_code": "/home/u00/mev-research/nevm/t106_nc/code",
+  "source_campaign": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
+  "source_repo": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "limits": {
+    "deadline_utc": "2026-10-12T06:50:21.650437Z",
+    "max_hours": 24,
+    "max_requests_shared": 300000,
+    "max_bytes": 8589934592,
+    "response_bytes": 8388608,
+    "gnosis_rps": 1.5,
+    "base_rps_per_endpoint": 1,
+    "arc_rps": 1,
+    "remote_task_ram_gib": 3,
+    "nevm_total_ram_gib": 3,
+    "nevm_total_data_bytes": 10737418240,
+    "research_total_rss_bytes": 6442450944,
+    "task_descendant_rss_bytes": 3221225472,
+    "resource_sample_seconds": 10,
+    "memory_available_min_bytes": 2147483648,
+    "disk_free_min_bytes": 2147483648,
+    "other_nevm_data_baseline_bytes": "UNKNOWN until second-level read-only accounting; worker did not traverse sibling data directories",
+    "disk_free_rechecked_seconds": 10
+  },
+  "continuation": {
+    "cli_resume_flag": false,
+    "reuse_manifest_pending": true,
+    "reuse_manifest_completed": true,
+    "reuse_request_ledger_without_reset": true,
+    "max_hours_argument": "min(24, max(0, (deadline_utc - launch_utc) / 3600))",
+    "launch_command": "nice -n 10 env -i PATH=/usr/bin:/bin /usr/bin/python3 -u /home/u00/mev-research/nevm/t106_nc/code/tools/onchain_research/nc_launch.py --plan /home/u00/mev-research/nevm/t106_nc/code/ops/t2/nevm/NC/CAMPAIGN_PLAN_T086_T106.json --data-dir /home/u00/mev-research/nevm/t106_nc/snapshot_final/data --max-hours <computed_remaining_hours> --max-requests 300000 --max-bytes 8589934592",
+    "preconditions": [
+      "second-level review and explicit launch decision",
+      "refresh runner/launcher/child PID and start-time evidence immediately before handover; earlier dry-run PIDs are staleable",
+      "original Mac campaign runner and launcher exited normally after child-window boundary",
+      "final snapshot is in a new empty directory and source remains unchanged",
+      "manifest original SHA retained; mapped manifest IDs/statuses/last_command paths checked",
+      "durable request_ledger requests_used is carried forward exactly; no numeric reset",
+      "final raw file set SHA/list checked and remaining-hours greater than zero",
+      "live remote MemAvailable and filesystem available each at least 2 GiB"
+    ]
+  },
+  "final_sync": {
+    "destination_must_be_new_and_empty": true,
+    "exclude_source_files": [
+      "manifest.json",
+      "request_ledger.json"
+    ],
+    "data_command": "rsync -a --exclude=manifest.json --exclude=request_ledger.json '/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/' 'u26d:/home/u00/mev-research/nevm/t106_nc/snapshot_final/data/'",
+    "manifest_bundle_command": "python3 tools/onchain_research/nevm_migrate_t106_map.py --manifest <source>/manifest.json --ledger <source>/request_ledger.json --out-dir <new-external-task-dir> --old-data <source-data-root> --new-data /home/u00/mev-research/nevm/t106_nc/snapshot_final/data --old-code <source-code-root> --new-code /home/u00/mev-research/nevm/t106_nc/code",
+    "copy_bundle_new_files": [
+      "manifest.original.json",
+      "manifest.json",
+      "request_ledger.json"
+    ],
+    "verification": "Record source/original/mapped manifest SHA256 and file count+SHA for transferred raw files; validate completed/pending IDs and ledger requests_used before any launch. Do not use --delete or overwrite-existing options.",
+    "preserve_original_sha": [
+      "manifest.original.json",
+      "request_ledger.original.json"
+    ],
+    "retry_policy": "No in-place continuation from an incomplete final copy; retain partial destination for review. No --delete or destination overwrite.",
+    "ledger_byte_preservation": "request_ledger.original.json and mapped request_ledger.json both retain exact source bytes; both SHA values checked remotely"
+  },
+  "manifest_mapping": {
+    "source_data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
+    "source_code": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+    "mapped_data": "/home/u00/mev-research/nevm/t106_nc/snapshot_final/data",
+    "mapped_code": "/home/u00/mev-research/nevm/t106_nc/code",
+    "fields": [
+      "data_dir",
+      "completed[].result",
+      "pending[].address_file",
+      "last_command[]",
+      "nested path values"
+    ]
+  },
+  "ledger_observed_schema": "requests_used only; original ledger bytes and numeric count carried byte-for-byte",
+  "ledger_requirement_gap": "URL/query/status/error/bytes/SHA/time_utc are UNKNOWN/absent in the accepted ledger; no fabricated rows and no reset. This controller keeps the prior aggregate counter口径.",
+  "sui_adapter_route": {
+    "orchestration": "Codex session remains on Mac",
+    "execution": "bounded public GraphQL adapter runs on U26D; raw results rsynced back to external storage",
+    "aggregate_rps": 1,
+    "schema_and_cache": "minimum observed fields; per-task cache; no shared live-writer cache",
+    "ledger_fields": [
+      "url",
+      "query",
+      "status",
+      "error",
+      "bytes",
+      "sha256",
+      "time_utc"
+    ]
+  },
+  "controller": {
+    "default": "dry-run; no process signal, copy, or remote start",
+    "execute": "python3 tools/onchain_research/nevm_migrate_t106_controller.py --execute --reviewed-by-t2 --runner <fresh-runner-pid> --launcher <fresh-launcher-pid> --child <fresh-child-pid> --reviewed-other-nevm-data-bytes <read-only-byte-total-outside-t106-root>",
+    "boundary": "Capture PID/PPID/macOS start time/state/full command; SIGSTOP launcher only; wait for the exact child state Z; queue SIGTERM then SIGCONT to launcher; wait launcher and runner exit. Child is never signaled. INT/TERM/timeout/identity race restores original launcher.",
+    "final_snapshot": "Requires new empty snapshot_final; preserves snapshot_pre_sync; raw rsync excludes manifest.json and request_ledger.json; mapped bundle carries manifest.original.json and request_ledger.original.json byte-for-byte, mapped manifest.json, unchanged request_ledger.json, and raw_sha256.json. Remote verifies all listed raw SHAs, original manifest/ledger SHA, IDs and durable request count.",
+    "source_stability": "Runner and launcher must exit; manifest and request_ledger SHA each read twice one second apart and equal before copy.",
+    "t2_start_checkpoint": "Code subset, sanitized public RPC config and mapped plan SHA checked; mapped manifest and ledger validated; then start_remote.sh --execute launches the bounded guard, records guard and collector PID, and returns.",
+    "watcher": "Mac finite watcher polls remote terminal status >=30s; at exit stores a unique return snapshot and non-overwriting merges only absent paths into original external data. T2_NAME=nevm and T2_ART=<primary worktree> are explicitly set for [DONE]/[BLOCKED] notification.",
+    "remote_global_data_scope": "Worker is restricted to /home/u00/mev-research/nevm/t106_nc. It does not traverse sibling data directories. Before execution the second-level operator supplies a fresh outside-root data-byte baseline; the guard adds this fixed value to the entire t106_nc tree every 10 seconds and checks the reviewed 10GiB ceiling. Concurrent sibling data growth is not directly observable from this worker scope and must be included in second-level resource review.",
+    "pre_signal_resource_gate": "Before any Mac signal, verify U26D hostname, MemAvailable>=2GiB, fresh nonexisting snapshot_final, filesystem free >=8GiB max campaign data plus 2GiB headroom, and reviewed outside-root bytes + current task-root bytes + 8GiB <=10GiB. Recheck actual final data size after boundary before copying.",
+    "return_integrity": "After guard exits, hash every remote final data file into a new control/return_sha256.json; Mac watcher validates all returned file byte counts and SHA before non-overwriting merge."
+  }
+}

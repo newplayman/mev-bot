@@ -1,0 +1,3 @@
+{
+  "actual_ps": "  PID  PPID  PGID    RSS ARGS\n59342     1 59342  18352 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python -u /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/MIGRATE_T106/CONTROL_T114/start.py\n"
+}
