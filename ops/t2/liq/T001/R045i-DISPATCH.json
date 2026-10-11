@@ -1,0 +1,13 @@
+{
+  "task": "R045i",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i",
+  "model": "gemini-3.8-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045i/ops/t2/liq/T001/R045i-SPEC.md",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045i",
+  "start_utc": "2026-10-11T00:14:05.310040+00:00",
+  "deadline_utc": "2026-10-11T00:59:05.310040+00:00",
+  "rationale": "Next distinct offline settlement mismatch/transfer deduction research following H bounded acceptance",
+  "worker_pid": 50239,
+  "wrapper_pid": 50238,
+  "independent_guard_pid": 50240
+}
