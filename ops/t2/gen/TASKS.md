@@ -353,3 +353,7 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:25:37Z T128 AM dd1d0f1b luna high最终验收接受：7tests/425SHA/原输出重放一致/坏expectedSHA50UNKNOWN零事件/receipt+txcopy反例排除/2父raw；384候选50样本121Swap全MATCH；AE源待验/net/G015待齐；actual live [('g024al', 68545, 'luna-high'), ('g024ao', 70929, 'luna-medium'), ('g024ap', 70928, 'luna-medium')] pending[]。
 
 - 2026-10-11T01:29:35Z T129 AO78890e7b luna medium有界已证接受：10tests/389SHA/输出复跑/2父原V2V3金额抽测/复制data反例拒绝；166events；AK108SHAid有但params缺108故12metadata全UNKNOWN，未来binder未经真实positive验证/不连带收口AK；net/G015待齐。
+
+- 2026-10-11T01:30:30Z T130 G024AQ 冻结g024ag积压raw证据提取新任务，非监督/最终独立审，父仍逐项验收；纯offline noRPC，v2起agy medium，两实际quota失败→luna medium证据launch/log；wrapper72624/守护72625，deadline2026-10-11T02:30:01.710060+00:00。
+
+- 2026-10-11T01:30:30Z T130 G024AR 冻结g024ae积压raw证据提取新任务，非监督/最终独立审，父仍逐项验收；纯offline noRPC，v2起agy medium，两实际quota失败→luna medium证据launch/log；wrapper72649/守护72650，deadline2026-10-11T02:30:02.278762+00:00。
