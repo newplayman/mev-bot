@@ -341,3 +341,5 @@
 | 2026-10-11T02:52:41Z | T144 | G024AT | DONE bounded raw-cell index | c9b7af04; 10tests/79SHA/441 original cells; actual quote/net/G015 UNKNOWN |
 
 | 2026-10-11T02:53:50Z | T145 | G024AU | RUNNING luna medium | new M original-input corpus; worker97264; cap30min/1800files; no M modification |
+
+| 2026-10-11T02:58:34Z | T146 | G024AU | REPAIR final luna high | duplicate event/schema/chain namespace/request intent; worker98562; original deadline |

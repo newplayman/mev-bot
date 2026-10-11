@@ -385,3 +385,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T02:52:41Z T144 ATc9b7af04最终有界接受：source9/main10tests/79inputSHA/3outSHA/441原cell深等/2原price-time/4输出复跑/旧marker与CSV及同期反例修正；父小修rawpair路径和UTC归一化；444records/0diagnosticpairs，actualDEX/net/G015 UNKNOWN，不连带G026。
 
 - 2026-10-11T02:53:50Z T145 自提AU新M输入规范化语料功能，理由补公共M原件定位/身份一致性，非旧M第三审、不改M；zeroRPC上限1800files/12tx/3failed。直接授权medium worker97264/guard97265 wrapper97261/guard97262，deadline2026-10-11T03:23:30.254294+00:00；actual1≤2。
+
+- 2026-10-11T02:58:34Z T146 AU3a1fb748首验拒绝：7tests过，但真实重复同Swap计2/missingprepost/全局hashnamespace/response自证intent；parent-review1证据。最终high worker98562/guard98563 wrapper98559/guard98560，原deadline2026-10-11T03:23:30.254294+00:00；actual1≤2/不改M/不旧M第三审。
