@@ -23,23 +23,10 @@
     "output": "OK\n"
   },
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
-  "current_model_tasks": 4,
+  "current_model_tasks": 3,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
-    {
-      "utc": "2026-10-11T12:01:31.200832+00:00",
-      "deadline_utc": "2026-10-11T13:01:31.146996+00:00",
-      "executor_pid": 24071,
-      "process_group": 24071,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-alphafi",
-      "authorization": "T103 medium coverage incomplete high once",
-      "task": "NH_ALPHAFI",
-      "runner_pid": 24065,
-      "watcher_pid": 24066
-    },
     {
       "utc": "2026-10-11T12:22:57.050761+00:00",
       "deadline_utc": "2026-10-11T13:07:57.006195+00:00",
@@ -173,5 +160,6 @@
   "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x",
   "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
   "sui_trigger_status": "MEDIUM_REJECTED_SCAFFOLD; HIGH_ONCE_RUNNING_NOT_DEPLOYED",
-  "research_focus": "NC/ND/NI; existing NH finish archive only; no further Sui economics"
+  "research_focus": "NC/ND/NI; existing NH finish archive only; no further Sui economics",
+  "alphafi_status": "HIGH_PARTIAL_ACCEPTED_ARCHIVED; SUI_ABANDON; NET_UNKNOWN; NO_FOLLOWUP"
 }

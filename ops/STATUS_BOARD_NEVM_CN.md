@@ -207,3 +207,5 @@
 | 2026-10-11T12:33:34.629111+00:00 | T108 NI_THALA | codex gpt-6-luna high | 新触发器编码/Thala首轮源缺交第二档一次 | RUNNING 43677/watcher43673 deadline2026-10-11T13:17:26.804680+00:00 | 只U26D公共API、Mac编码；longrun二级验后起 |
 
 | 2026-10-11T12:40:05.748163+00:00 | T109 SUI_TRIGGER验收/修复 | codex gpt-6-luna high 第二档一次 | medium 8d96abfd：3SHA/3tests通过但无live adapter/notify坏/host大小写 | RUNNING 46167/watcher46165 deadline2026-10-11T13:14:34.568100+00:00 | 首轮拒收；小写u26d真实exit0；验后起，不部署空脚手架 |
+
+| 2026-10-11T12:43:23.818229+00:00 | T110 NH_ALPHAFI high收口 | codex gpt-6-luna high两轮结束 | cf6d22ef；53SHA/3raw/2helper tests | PARTIAL_ACCEPTED_ARCHIVED | 122事件/105非零/10sender/top1 39.05%；净额UNKNOWN，按Sui放弃不续派 |

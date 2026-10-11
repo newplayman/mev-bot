@@ -1,0 +1,2342 @@
+{
+  "task": "NH_ALPHAFI high_t103",
+  "source_baseline_commit": "1e0df6ec3742c309f5ba1c06b7228ff3d470dfc5",
+  "source_commit": "66086f430a694d6c952bdae8e8428e69d7c9597e",
+  "source_commit_date_utc": "2026-08-26T09:09:12Z",
+  "source_files": {
+    "github_alpha_lending_66086.move": {
+      "file": "raw/github_alpha_lending_66086.move",
+      "sha256": "70789d5093f70fe592505ab55d8665da8c2fb03f4489c0ec690f24462ff68c5a",
+      "bytes": 14081
+    },
+    "github_events_66086.move": {
+      "file": "raw/github_events_66086.move",
+      "sha256": "c77c69bb28722c9abb2c1343182dea6b6b580da86a6fb167cdc663a61c383606",
+      "bytes": 194
+    }
+  },
+  "official_interface_public_liquidation_functions": [
+    "liquidate"
+  ],
+  "official_interface_defines_LiquidationEvent": false,
+  "chain": "Sui mainnet",
+  "window_start_utc_inclusive": "2026-09-11T11:23:28.735056+00:00",
+  "window_end_utc_exclusive": "2026-10-11T11:23:28.735056+00:00",
+  "assessment": "CANDIDATE_FOR_ECONOMIC",
+  "assessment_sentence": "CANDIDATE_FOR_ECONOMIC: economic_events=105; direct_senders=10; top1=41/105=39.047619%; top1_minus_60pct=-20.952381%; gates events>=1:True, senders>=3:True, top1<0.600000:True.",
+  "thresholds": {
+    "min_economic_events": 1,
+    "min_direct_senders": 3,
+    "max_top1_share_exclusive": 0.6
+  },
+  "gate_variables": {
+    "economic_events": 105,
+    "event_count_status": "VALID",
+    "direct_senders": 10,
+    "sender_count_status": "VALID",
+    "top1_count": 41,
+    "top1_share": "0.3904761904761904761904761905",
+    "top1_threshold_delta": "-0.2095238095238095238095238095",
+    "economic_event_pass": true,
+    "sender_count_pass": true,
+    "top1_pass": true
+  },
+  "canonical_event": {
+    "event_struct_count_exact_window": 122,
+    "unique_transaction_count": 122,
+    "unique_event_key_count": 122,
+    "event_type_counts": {
+      "0xd631cd66138909636fc3f73ed75820d0c5b76332d1644608ed1c85ea2b8219b4::events::Event<0xd631cd66138909636fc3f73ed75820d0c5b76332d1644608ed1c85ea2b8219b4::alpha_lending::LiquidationEvent>": 122
+    },
+    "outer_wrapper_module_type": "0xd631cd66138909636fc3f73ed75820d0c5b76332d1644608ed1c85ea2b8219b4::events::Event",
+    "observed_event_package_generations": {
+      "1": 122
+    },
+    "window_exact_timestamp_rescreen": {
+      "exact_in_window": 122,
+      "outside_window_excluded": 0
+    },
+    "pagination": {
+      "versions_total": 15,
+      "versions_with_terminal_pages": 15,
+      "pages_after_exact_duplicate_request_collapse": 17,
+      "identical_repeated_pages_collapsed": 7,
+      "events": 122,
+      "all_page_chains_terminal": true,
+      "versions": {
+        "1": {
+          "pages": 3,
+          "event_count": 122,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 3,
+              "file": "raw/event_origin_index_test_v1_v15.json",
+              "sha256": "4f983e695363975f08a1dba699474c2e270a61c8d307be9a3e67ef81ceb9a9b2",
+              "requested_after": null,
+              "end_cursor": "KAFCDgiF/IabARDqmYunFhg1",
+              "has_next": true,
+              "count": 50
+            },
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": "KAFCDgiF/IabARDqmYunFhg1",
+              "end_cursor": "KAFCDgj12vOdARCyzO70FhhA",
+              "has_next": true,
+              "count": 50
+            },
+            {
+              "request_seq": 8,
+              "file": "raw/event_window_page_008.json",
+              "sha256": "9664fbef09b7202cfc196722a515a39ee0d0cb1770adb2c676e88699f898f641",
+              "requested_after": "KAFCDgj12vOdARCyzO70FhhA",
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 22
+            }
+          ]
+        },
+        "2": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "3": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "4": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "5": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "6": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "7": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 4,
+              "file": "raw/event_origin_index_002.json",
+              "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "8": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 5,
+              "file": "raw/event_window_page_005.json",
+              "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "9": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 5,
+              "file": "raw/event_window_page_005.json",
+              "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "10": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 5,
+              "file": "raw/event_window_page_005.json",
+              "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "11": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 5,
+              "file": "raw/event_window_page_005.json",
+              "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "12": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 5,
+              "file": "raw/event_window_page_005.json",
+              "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "13": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 5,
+              "file": "raw/event_window_page_005.json",
+              "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "14": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 6,
+              "file": "raw/event_window_page_006.json",
+              "sha256": "a8b52f812122c854a6edb12d0895621dfd087c180fadd47c42e5a4932ee591ba",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        },
+        "15": {
+          "pages": 1,
+          "event_count": 0,
+          "start_cursor": null,
+          "terminal_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+          "terminal_has_next": false,
+          "cursor_chain_valid": true,
+          "response_pages": [
+            {
+              "request_seq": 3,
+              "file": "raw/event_origin_index_test_v1_v15.json",
+              "sha256": "4f983e695363975f08a1dba699474c2e270a61c8d307be9a3e67ef81ceb9a9b2",
+              "requested_after": null,
+              "end_cursor": "KAJCDgiY7deeARCfqIGJFxgA",
+              "has_next": false,
+              "count": 0
+            }
+          ]
+        }
+      }
+    }
+  },
+  "function_filter_reconciliation": {
+    "direct_function_call_transactions": 123,
+    "direct_function_success_calls": 70,
+    "direct_function_failed_calls": 53,
+    "canonical_event_overlap_tx": 70,
+    "canonical_event_tx_missing_from_direct_function_search": 52,
+    "direct_function_tx_without_canonical_event": 53,
+    "function_only_all_failed": true,
+    "direct_query_pages": [
+      {
+        "file": "graphql_liquidate_tx_page_002.json",
+        "sha256": "387afbf5b61c914211759106af1775d014a123f7862a3c9ac6981ecc07597096",
+        "count": 50,
+        "requested_after": null,
+        "end_cursor": "KAE6DAidiK+cARCl24vMFg==",
+        "has_next": true
+      },
+      {
+        "file": "graphql_liquidate_tx_page_003.json",
+        "sha256": "7be2a151d15e72c946f5756f4d883a12c42566cdb453f9e4c4ca830e12859abe",
+        "count": 50,
+        "requested_after": "KAE6DAidiK+cARCl24vMFg==",
+        "end_cursor": "KAE6DAi7iIqeARDN+7n5Fg==",
+        "has_next": true
+      },
+      {
+        "file": "graphql_liquidate_tx_page_004.json",
+        "sha256": "db9d8d2e2f08066fcdea5253f7047f6cf8f2b6d7951d86d7fbd4b97011cc3e1d",
+        "count": 23,
+        "requested_after": "KAE6DAi7iIqeARDN+7n5Fg==",
+        "end_cursor": "KAI6DAiY7deeARCfqIGJFw==",
+        "has_next": false
+      }
+    ],
+    "direct_query_cursor_chain_valid": true
+  },
+  "observed_ptb_entrypoints": {
+    "transaction_count": 122,
+    "counts": {
+      "liquidator_contracts_wrapper": 44,
+      "lend_alphalend_wrapper": 7,
+      "direct_alpha_lending_liquidate": 70,
+      "other_ptb_path": 1
+    },
+    "scope": "all canonical-event transactions in the exact 30-day window; off-window callable entrypoints are not claimed",
+    "raw_ptb_records": 122,
+    "event_sender_equals_transaction_sender_count": 122,
+    "transaction_sender_equals_gas_sponsor_count": 122,
+    "explicit_transfer_commands": 160,
+    "explicit_transfer_commands_targeting_transaction_sender": 160,
+    "transactions_with_explicit_transfer_to_sender": 113,
+    "transactions_without_explicit_transfer_recipient": 9,
+    "non_sender_positive_balance_owner_rows": [
+      {
+        "digest": "2N3UBmYBj4bjL1SWQyqbyv4JEkTN6kwbYw5btiibgQDf",
+        "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw": "166869713"
+      },
+      {
+        "digest": "6zAxqwYEaiQXfYLPPf3JpZ1kHuXFnLrahjj1M2ZKU4mN",
+        "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw": "63847019"
+      },
+      {
+        "digest": "4hMyQWJmbtDkDi3WVs1Bg6wSq5pT5j8vgYTH8Dj6G1Pa",
+        "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw": "66369178"
+      },
+      {
+        "digest": "J5MmRSftEoAJeeF28AVZWvsqBCFZktPHdUhogkxgzBwP",
+        "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw": "100203572"
+      },
+      {
+        "digest": "6zTySSuXrBM3QnSN8cjU6DkBHZ8h6ZciJHXWazCPbbNs",
+        "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw": "196507190"
+      },
+      {
+        "digest": "FV2e111ziJsvN6G3sQdD3mkbcZenaD3xUgojPY9UARWE",
+        "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw": "172598443"
+      }
+    ],
+    "beneficiary_claim_rule": "PTB TransferObjects address is recorded where present; other positive balance owners are listed from raw effects with role UNKNOWN; no beneficiary is inferred from transaction sender alone"
+  },
+  "actor_event_counts_economic_only": {
+    "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820": 41,
+    "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5": 21,
+    "0x05178691ebb8e63240bf6beb0da0556f79054beaba7b3b61fd291b9eac17ada4": 1,
+    "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb": 2,
+    "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f": 4,
+    "0xc0a22adde6de0eee5f87f19fee90296eb5965f8c7d38525fbe0ef1ab303e6f13": 1,
+    "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc": 7,
+    "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb": 24,
+    "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382": 3,
+    "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668": 1
+  },
+  "top1_sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+  "raw_amount_vectors": {
+    "principal_and_seized_with_decimals": [
+      {
+        "coin_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "decimals": 9,
+        "symbol": "SUI",
+        "principal_raw": "7419690",
+        "principal_amount": "0.00741969",
+        "seized_raw": "123435",
+        "seized_amount": "0.000123435"
+      },
+      {
+        "coin_type": "0041f9f9344cac094454cd574e333c4fdb132d7bcc9379bcd4aab485b2a63942::wbtc::WBTC",
+        "decimals": 8,
+        "symbol": "WBTC",
+        "principal_raw": "71",
+        "principal_amount": "7.1E-7",
+        "seized_raw": "0",
+        "seized_amount": "0"
+      },
+      {
+        "coin_type": "356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+        "decimals": 9,
+        "symbol": "WAL",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "0",
+        "seized_amount": "0"
+      },
+      {
+        "coin_type": "375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "decimals": 6,
+        "symbol": "USDT",
+        "principal_raw": "278790",
+        "principal_amount": "0.27879",
+        "seized_raw": "170",
+        "seized_amount": "0.00017"
+      },
+      {
+        "coin_type": "44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI",
+        "decimals": 6,
+        "symbol": "USDSUI",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "3571063",
+        "seized_amount": "3.571063"
+      },
+      {
+        "coin_type": "66629328922d609cf15af779719e248ae0e63fe0b9d9739623f763b33a9c97da::esui::ESUI",
+        "decimals": 9,
+        "symbol": "eSUI",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "629",
+        "seized_amount": "6.29E-7"
+      },
+      {
+        "coin_type": "66a09a4da70828bfa1ffb98998477403e4fc47ffa727adb916bb42d9bc8e1d66::alphalend_deepbook_pool::DEEPBOOK_STAKED<dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC>",
+        "decimals": 6,
+        "symbol": "dbUSDC",
+        "principal_raw": "1494",
+        "principal_amount": "0.001494",
+        "seized_raw": "0",
+        "seized_amount": "0"
+      },
+      {
+        "coin_type": "68532559a19101b58757012207d82328e75fde7a696d20a59e8307c1a7f42ad7::egusdc::EGUSDC",
+        "decimals": 6,
+        "symbol": "egUSDC",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "122827",
+        "seized_amount": "0.122827"
+      },
+      {
+        "coin_type": "7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+        "decimals": 9,
+        "symbol": "IKA",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "17663",
+        "seized_amount": "0.000017663"
+      },
+      {
+        "coin_type": "876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+        "decimals": 8,
+        "symbol": "xBTC",
+        "principal_raw": "601",
+        "principal_amount": "0.00000601",
+        "seized_raw": "3056775",
+        "seized_amount": "0.03056775"
+      },
+      {
+        "coin_type": "8a398f65f8635be31c181632bf730aea25074505d70c77d9b287e7d4f063ef70::ewal::EWAL",
+        "decimals": 9,
+        "symbol": "eWAL",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "78",
+        "seized_amount": "7.8E-8"
+      },
+      {
+        "coin_type": "9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+        "decimals": 9,
+        "symbol": "XAUM",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "357533",
+        "seized_amount": "0.000357533"
+      },
+      {
+        "coin_type": "aafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+        "decimals": 8,
+        "symbol": "wBTC",
+        "principal_raw": "15",
+        "principal_amount": "1.5E-7",
+        "seized_raw": "0",
+        "seized_amount": "0"
+      },
+      {
+        "coin_type": "d0e89b2af5e4910726fbcd8b8dd37bb79b29e5f83f7491bca830e94f7f226d29::eth::ETH",
+        "decimals": 8,
+        "symbol": "ETH",
+        "principal_raw": "445",
+        "principal_amount": "0.00000445",
+        "seized_raw": "0",
+        "seized_amount": "0"
+      },
+      {
+        "coin_type": "d1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI",
+        "decimals": 9,
+        "symbol": "stSUI",
+        "principal_raw": "38",
+        "principal_amount": "3.8E-8",
+        "seized_raw": "196",
+        "seized_amount": "1.96E-7"
+      },
+      {
+        "coin_type": "dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "decimals": 6,
+        "symbol": "USDC",
+        "principal_raw": "238798",
+        "principal_amount": "0.238798",
+        "seized_raw": "1381891",
+        "seized_amount": "1.381891"
+      },
+      {
+        "coin_type": "deeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "decimals": 6,
+        "symbol": "DEEP",
+        "principal_raw": "0",
+        "principal_amount": "0",
+        "seized_raw": "27886",
+        "seized_amount": "0.027886"
+      },
+      {
+        "coin_type": "e1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+        "decimals": 9,
+        "symbol": "BLUE",
+        "principal_raw": "2366",
+        "principal_amount": "0.000002366",
+        "seized_raw": "14122",
+        "seized_amount": "0.000014122"
+      }
+    ],
+    "bonus_fee_aggregates": "UNKNOWN: event-level bonus/fee coin type and unit not defined; raw values retained per event only"
+  },
+  "transaction_effects": {
+    "transaction_count": 175,
+    "event_transaction_statuses": {
+      "SUCCESS": 122
+    },
+    "failed_direct_call_statuses": {
+      "FAILURE": 53
+    },
+    "gas_used_formula": "computationCost + storageCost - storageRebate; nonRefundableStorageFee is retained as a component and is not subtracted twice",
+    "gas_by_status_raw_mist": {
+      "FAILURE": {
+        "n": 53,
+        "sum_raw_mist": 490358040,
+        "min_raw_mist": 570704,
+        "median_raw_mist": 10047204,
+        "max_raw_mist": 11338264,
+        "negative_net_rebate_count": 0
+      },
+      "SUCCESS": {
+        "n": 122,
+        "sum_raw_mist": 13010030604,
+        "min_raw_mist": -55033032,
+        "median_raw_mist": 11924744.0,
+        "max_raw_mist": 2486596400,
+        "negative_net_rebate_count": 5
+      }
+    },
+    "missing_balance_change_rows": 0,
+    "failed_direct_call_gas_owner_delta_matches": 53,
+    "event_transaction_owner_balance_changes": [
+      {
+        "owner": "0x05178691ebb8e63240bf6beb0da0556f79054beaba7b3b61fd291b9eac17ada4",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-10858996"
+      },
+      {
+        "owner": "0x05178691ebb8e63240bf6beb0da0556f79054beaba7b3b61fd291b9eac17ada4",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "32867"
+      },
+      {
+        "owner": "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-251528774"
+      },
+      {
+        "owner": "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668",
+        "coin_type": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "amount_raw_delta": "1131464"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "92946195717"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x0041f9f9344cac094454cd574e333c4fdb132d7bcc9379bcd4aab485b2a63942::wbtc::WBTC",
+        "amount_raw_delta": "-856"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+        "amount_raw_delta": "17253207"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI",
+        "amount_raw_delta": "14537135"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x66a09a4da70828bfa1ffb98998477403e4fc47ffa727adb916bb42d9bc8e1d66::alphalend_deepbook_pool::DEEPBOOK_STAKED<0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC>",
+        "amount_raw_delta": "-14998815"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x68532559a19101b58757012207d82328e75fde7a696d20a59e8307c1a7f42ad7::egusdc::EGUSDC",
+        "amount_raw_delta": "704697075"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+        "amount_raw_delta": "305859"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+        "amount_raw_delta": "-7754"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x8a398f65f8635be31c181632bf730aea25074505d70c77d9b287e7d4f063ef70::ewal::EWAL",
+        "amount_raw_delta": "21379961941"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+        "amount_raw_delta": "1405673"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+        "amount_raw_delta": "-206"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xd1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI",
+        "amount_raw_delta": "172091903"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "-844474171"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "amount_raw_delta": "6"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+        "amount_raw_delta": "-525160851041"
+      },
+      {
+        "owner": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-10807354950"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-7900917"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "amount_raw_delta": "1668896"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0x66629328922d609cf15af779719e248ae0e63fe0b9d9739623f763b33a9c97da::esui::ESUI",
+        "amount_raw_delta": "5187535"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "94293"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "16942274239"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "amount_raw_delta": "10055911"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+        "amount_raw_delta": "443383122778"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+        "amount_raw_delta": "32015"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+        "amount_raw_delta": "2535261"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "3669487"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "amount_raw_delta": "30088332"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+        "amount_raw_delta": "97324692063"
+      },
+      {
+        "owner": "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "800824128"
+      },
+      {
+        "owner": "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-20929340"
+      },
+      {
+        "owner": "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "13070"
+      },
+      {
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "904665433"
+      },
+      {
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "766395115"
+      },
+      {
+        "owner": "0xc0a22adde6de0eee5f87f19fee90296eb5965f8c7d38525fbe0ef1ab303e6f13",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-5512160"
+      },
+      {
+        "owner": "0xc0a22adde6de0eee5f87f19fee90296eb5965f8c7d38525fbe0ef1ab303e6f13",
+        "coin_type": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "amount_raw_delta": "7342257"
+      },
+      {
+        "owner": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-523623504"
+      },
+      {
+        "owner": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "coin_type": "0x68532559a19101b58757012207d82328e75fde7a696d20a59e8307c1a7f42ad7::egusdc::EGUSDC",
+        "amount_raw_delta": "335456990"
+      },
+      {
+        "owner": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "-281538421"
+      }
+    ]
+  },
+  "economic_closure": {
+    "bonus_fee_asset_mapping": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field",
+    "bonus_usd_value": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "fee_usd_value": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "gross_reward_usd_median": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "net_usd_per_transaction": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "trim_top3_daily_net_usd": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "daily_share_5pct": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "daily_share_10pct": "UNKNOWN: pinned interface has no LiquidationEvent struct definition; canonical event payload has no bonus/fee coin-type field; no historical reward-price response was selected",
+    "principal_and_seized_values": "calculated in raw coin units and decimal-adjusted token quantities only; no historical USD valuation asserted",
+    "bonus_raw_total_across_events": "UNKNOWN: coin type/unit mapping unavailable; no cross-event raw aggregation",
+    "fee_raw_total_across_events": "UNKNOWN: coin type/unit mapping unavailable; no cross-event raw aggregation",
+    "bonus_fee_raw_sum_rule": "raw values retained per event only; no cross-event aggregation across unspecified asset units",
+    "failed_direct_call_gas": {
+      "tx_count": 53,
+      "total_raw_mist": 490358040,
+      "total_sui": "0.49035804",
+      "median_raw_mist": 10047204,
+      "gas_owner_sui_delta_matches": 53
+    },
+    "all_event_tx_owner_balance_changes": [
+      {
+        "owner": "0x05178691ebb8e63240bf6beb0da0556f79054beaba7b3b61fd291b9eac17ada4",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-10858996"
+      },
+      {
+        "owner": "0x05178691ebb8e63240bf6beb0da0556f79054beaba7b3b61fd291b9eac17ada4",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "32867"
+      },
+      {
+        "owner": "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-251528774"
+      },
+      {
+        "owner": "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668",
+        "coin_type": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "amount_raw_delta": "1131464"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "92946195717"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x0041f9f9344cac094454cd574e333c4fdb132d7bcc9379bcd4aab485b2a63942::wbtc::WBTC",
+        "amount_raw_delta": "-856"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+        "amount_raw_delta": "17253207"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI",
+        "amount_raw_delta": "14537135"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x66a09a4da70828bfa1ffb98998477403e4fc47ffa727adb916bb42d9bc8e1d66::alphalend_deepbook_pool::DEEPBOOK_STAKED<0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC>",
+        "amount_raw_delta": "-14998815"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x68532559a19101b58757012207d82328e75fde7a696d20a59e8307c1a7f42ad7::egusdc::EGUSDC",
+        "amount_raw_delta": "704697075"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+        "amount_raw_delta": "305859"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+        "amount_raw_delta": "-7754"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x8a398f65f8635be31c181632bf730aea25074505d70c77d9b287e7d4f063ef70::ewal::EWAL",
+        "amount_raw_delta": "21379961941"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+        "amount_raw_delta": "1405673"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+        "amount_raw_delta": "-206"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xd1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI",
+        "amount_raw_delta": "172091903"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "-844474171"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "amount_raw_delta": "6"
+      },
+      {
+        "owner": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "coin_type": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+        "amount_raw_delta": "-525160851041"
+      },
+      {
+        "owner": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-10807354950"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-7900917"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "amount_raw_delta": "1668896"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0x66629328922d609cf15af779719e248ae0e63fe0b9d9739623f763b33a9c97da::esui::ESUI",
+        "amount_raw_delta": "5187535"
+      },
+      {
+        "owner": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "94293"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "16942274239"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+        "amount_raw_delta": "10055911"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+        "amount_raw_delta": "443383122778"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+        "amount_raw_delta": "32015"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+        "amount_raw_delta": "2535261"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "3669487"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "amount_raw_delta": "30088332"
+      },
+      {
+        "owner": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "coin_type": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+        "amount_raw_delta": "97324692063"
+      },
+      {
+        "owner": "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "800824128"
+      },
+      {
+        "owner": "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-20929340"
+      },
+      {
+        "owner": "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "13070"
+      },
+      {
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "904665433"
+      },
+      {
+        "owner": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "766395115"
+      },
+      {
+        "owner": "0xc0a22adde6de0eee5f87f19fee90296eb5965f8c7d38525fbe0ef1ab303e6f13",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-5512160"
+      },
+      {
+        "owner": "0xc0a22adde6de0eee5f87f19fee90296eb5965f8c7d38525fbe0ef1ab303e6f13",
+        "coin_type": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+        "amount_raw_delta": "7342257"
+      },
+      {
+        "owner": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "coin_type": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+        "amount_raw_delta": "-523623504"
+      },
+      {
+        "owner": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "coin_type": "0x68532559a19101b58757012207d82328e75fde7a696d20a59e8307c1a7f42ad7::egusdc::EGUSDC",
+        "amount_raw_delta": "335456990"
+      },
+      {
+        "owner": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "coin_type": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+        "amount_raw_delta": "-281538421"
+      }
+    ],
+    "economic_event_actor_day_buckets_n_lt_5": 27,
+    "economic_event_actor_day_buckets_degenerate": [
+      {
+        "utc_day": "2026-09-12",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 2,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-13",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 3,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-15",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 3,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-16",
+        "sender": "0x05178691ebb8e63240bf6beb0da0556f79054beaba7b3b61fd291b9eac17ada4",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-16",
+        "sender": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "n": 2,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-16",
+        "sender": "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-16",
+        "sender": "0xc0a22adde6de0eee5f87f19fee90296eb5965f8c7d38525fbe0ef1ab303e6f13",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-16",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-21",
+        "sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "n": 3,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-21",
+        "sender": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-21",
+        "sender": "0xa7e9f0646568675c99fe4957fca1aed8592a1c8d6d0de8c33f8cc5d9499783eb",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-22",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 4,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-23",
+        "sender": "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-24",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-25",
+        "sender": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-25",
+        "sender": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-27",
+        "sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+        "n": 4,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-27",
+        "sender": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-27",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 3,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-28",
+        "sender": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5",
+        "n": 2,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-09-28",
+        "sender": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "n": 3,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-10-02",
+        "sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-10-07",
+        "sender": "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-10-08",
+        "sender": "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-10-08",
+        "sender": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+        "n": 2,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-10-08",
+        "sender": "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "utc_day": "2026-10-11",
+        "sender": "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668",
+        "n": 1,
+        "status": "DEGENERATE"
+      }
+    ],
+    "owner_identity_labels": "UNKNOWN; addresses are public chain identifiers only"
+  },
+  "bonus_fee_unit_mapping_proven": false,
+  "historical_reward_price_response_count": 0,
+  "canonical_event_origin_proven_by_pinned_interface": false,
+  "all_liquidation_entrances_proven": false,
+  "three_real_transaction_samples": [
+    {
+      "route": "direct_alpha_lending_liquidate",
+      "digest": "2mJ7uusGWdjSAzAcgj47TX1gs6eAmhZ7jdzU8uvxmoGf",
+      "timestamp_utc": "2026-09-25T13:32:33.808Z",
+      "status": "SUCCESS",
+      "event_sender": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+      "transaction_sender": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+      "gas_sponsor": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+      "signature_check": {
+        "scheme": "Ed25519Signature",
+        "signature_count": 1,
+        "signature_bytes": 97,
+        "derived_signer_matches_transaction_sender": true,
+        "derived_signer": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb"
+      },
+      "repay_coin_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "repay_amount_raw": "682",
+      "repay_value_raw_unknown_scale": "6084309193",
+      "withdraw_coin_type": "9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+      "withdraw_amount_raw": "719",
+      "withdraw_value_raw_unknown_scale": "1645468",
+      "liquidation_bonus_raw_untyped": "10",
+      "liquidation_fee_raw_untyped": "27",
+      "ptb_move_calls": [
+        {
+          "command_index": 0,
+          "package": "0xefbfd064480777699fd9c557a5804d72ace7bc82661fdc8d1f1a44ea6d92ee10",
+          "module": "pyth_lazer",
+          "function": "parse_and_verify_le_ecdsa_update_v2"
+        },
+        {
+          "command_index": 1,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "ingest_lazer_update"
+        },
+        {
+          "command_index": 2,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 3,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 4,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 5,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 6,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 7,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 8,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 9,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 10,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 11,
+          "package": "0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805",
+          "module": "flash_loan",
+          "function": "borrow_flash_loan"
+        },
+        {
+          "command_index": 12,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "liquidate"
+        },
+        {
+          "command_index": 13,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "fulfill_promise"
+        },
+        {
+          "command_index": 15,
+          "package": "0xffd4058af7d6f6d66c335930cced8c91e38ec943e2392232aee27e8127e684e9",
+          "module": "router",
+          "function": "new_swap_context"
+        },
+        {
+          "command_index": 16,
+          "package": "0x4e7c4ba436f8fd5b3c6bb514880ccd11c5109c83c45b5e037394b94204dbbb80",
+          "module": "bluefin",
+          "function": "swap"
+        },
+        {
+          "command_index": 17,
+          "package": "0x87b17d7f0b448b83ab934a13eb64b05b60e17d0a371e2a721c241bcf3f5ec9e7",
+          "module": "cetus",
+          "function": "swap"
+        },
+        {
+          "command_index": 18,
+          "package": "0x4e7c4ba436f8fd5b3c6bb514880ccd11c5109c83c45b5e037394b94204dbbb80",
+          "module": "bluefin",
+          "function": "swap"
+        },
+        {
+          "command_index": 19,
+          "package": "0x87b17d7f0b448b83ab934a13eb64b05b60e17d0a371e2a721c241bcf3f5ec9e7",
+          "module": "cetus",
+          "function": "swap"
+        },
+        {
+          "command_index": 20,
+          "package": "0xffd4058af7d6f6d66c335930cced8c91e38ec943e2392232aee27e8127e684e9",
+          "module": "router",
+          "function": "confirm_swap"
+        },
+        {
+          "command_index": 23,
+          "package": "0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805",
+          "module": "flash_loan",
+          "function": "repay_flash_loan"
+        }
+      ],
+      "ptb_transfer_recipients": [
+        {
+          "command_index": 24,
+          "kind": "transfer_objects",
+          "recipient": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+          "recipient_input": {
+            "kind": "INPUT",
+            "input": 33
+          }
+        }
+      ],
+      "balance_changes": [
+        {
+          "address": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "14279745"
+        },
+        {
+          "address": "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb",
+          "coinType": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM",
+          "amount": "7514"
+        }
+      ],
+      "event_response_file": "raw/event_origin_index_002.json",
+      "event_response_sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+      "transaction_response_file": "raw/tx_proof_batch_010_5c1e0f13.json",
+      "transaction_response_sha256": "14b35071b99956da855f410ec247d7f1a4e9dde798f7a733306af23f18c6a891",
+      "effects_response_file": "raw/effects_batch_027_3c035e52.json",
+      "effects_response_sha256": "91f6c116b938bfda47ca53f331d02fd4c8f94e036e1ca9c457d34cc554b6a6c0",
+      "signature_response_file": "raw/signature_tx_samples.json",
+      "signature_response_sha256": "026b66dd698f461d48620828ff6de5416ce2b438bf73effd3aa9be3f62bc4964"
+    },
+    {
+      "route": "liquidator_contracts_wrapper",
+      "digest": "229sqnhq51vGEVAgcKeydL15RE4qk4QQuCXwDCp1gikC",
+      "timestamp_utc": "2026-09-27T07:32:29.938Z",
+      "status": "SUCCESS",
+      "event_sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+      "transaction_sender": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+      "gas_sponsor": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+      "signature_check": {
+        "scheme": "Ed25519Signature",
+        "signature_count": 1,
+        "signature_bytes": 97,
+        "derived_signer_matches_transaction_sender": true,
+        "derived_signer": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820"
+      },
+      "repay_coin_type": "d1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI",
+      "repay_amount_raw": "20",
+      "repay_value_raw_unknown_scale": "163861441",
+      "withdraw_coin_type": "7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+      "withdraw_amount_raw": "23",
+      "withdraw_value_raw_unknown_scale": "120292624062",
+      "liquidation_bonus_raw_untyped": "0",
+      "liquidation_fee_raw_untyped": "2",
+      "ptb_move_calls": [
+        {
+          "command_index": 0,
+          "package": "0xefbfd064480777699fd9c557a5804d72ace7bc82661fdc8d1f1a44ea6d92ee10",
+          "module": "pyth_lazer",
+          "function": "parse_and_verify_le_ecdsa_update_v2"
+        },
+        {
+          "command_index": 1,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "ingest_lazer_update"
+        },
+        {
+          "command_index": 2,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 3,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 4,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 5,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 6,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 7,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 8,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 9,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 10,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 11,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 12,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 13,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 14,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 15,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 16,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 17,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "flash_swap_bluefin_by_out"
+        },
+        {
+          "command_index": 18,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 19,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "flash_swap_cetus_by_out"
+        },
+        {
+          "command_index": 20,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 21,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "zero"
+        },
+        {
+          "command_index": 22,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "settle_bluefin_flash_swap"
+        },
+        {
+          "command_index": 23,
+          "package": "0x77efa1f08583f2987a262a5bd32687ab63555e9d60657092eba5cd1f4c52cfc8",
+          "module": "liquidator_contracts",
+          "function": "liquidate_and_fulfill"
+        },
+        {
+          "command_index": 25,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 27,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 28,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 30,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "zero"
+        },
+        {
+          "command_index": 31,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "settle_cetus_flash_swap"
+        },
+        {
+          "command_index": 32,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "value"
+        },
+        {
+          "command_index": 33,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "flash_swap_cetus_by_in"
+        },
+        {
+          "command_index": 34,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 35,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "flash_swap_cetus_by_in"
+        },
+        {
+          "command_index": 36,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "zero"
+        },
+        {
+          "command_index": 37,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "settle_cetus_flash_swap"
+        },
+        {
+          "command_index": 38,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "destroy_zero"
+        },
+        {
+          "command_index": 42,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000002",
+          "module": "coin",
+          "function": "zero"
+        },
+        {
+          "command_index": 43,
+          "package": "0xa222bbd0458308256a47598263687400fcd53e6491ef95f9272b3c475bb8884f",
+          "module": "alphafi_swapper_utils",
+          "function": "settle_cetus_flash_swap"
+        }
+      ],
+      "ptb_transfer_recipients": [
+        {
+          "command_index": 44,
+          "kind": "transfer_objects",
+          "recipient": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+          "recipient_input": {
+            "kind": "INPUT",
+            "input": 22
+          }
+        }
+      ],
+      "balance_changes": [
+        {
+          "address": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-13516600"
+        },
+        {
+          "address": "0xfd17722b7e11415296db470f3255907e177ac9ed896617786f15cfae77958820",
+          "coinType": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+          "amount": "5081"
+        }
+      ],
+      "event_response_file": "raw/event_origin_index_002.json",
+      "event_response_sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+      "transaction_response_file": "raw/tx_proof_batch_010_5c1e0f13.json",
+      "transaction_response_sha256": "14b35071b99956da855f410ec247d7f1a4e9dde798f7a733306af23f18c6a891",
+      "effects_response_file": "raw/effects_batch_026_74fecead.json",
+      "effects_response_sha256": "91997af4fe1c8ae1bcb6ea4b9e7843b83a0ec9a4bd5013cc288f2754f9fde35f",
+      "signature_response_file": "raw/signature_tx_samples.json",
+      "signature_response_sha256": "026b66dd698f461d48620828ff6de5416ce2b438bf73effd3aa9be3f62bc4964"
+    },
+    {
+      "route": "lend_alphalend_wrapper",
+      "digest": "2N3UBmYBj4bjL1SWQyqbyv4JEkTN6kwbYw5btiibgQDf",
+      "timestamp_utc": "2026-09-21T00:26:03.442Z",
+      "status": "SUCCESS",
+      "event_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "transaction_sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "gas_sponsor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "signature_check": {
+        "scheme": "Ed25519Signature",
+        "signature_count": 1,
+        "signature_bytes": 97,
+        "derived_signer_matches_transaction_sender": true,
+        "derived_signer": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc"
+      },
+      "repay_coin_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+      "repay_amount_raw": "1245064",
+      "repay_value_raw_unknown_scale": "13185688641095",
+      "withdraw_coin_type": "44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI",
+      "withdraw_amount_raw": "1357119",
+      "withdraw_value_raw_unknown_scale": "13459814441",
+      "liquidation_bonus_raw_untyped": "18675",
+      "liquidation_fee_raw_untyped": "93379",
+      "ptb_move_calls": [
+        {
+          "command_index": 0,
+          "package": "0xefbfd064480777699fd9c557a5804d72ace7bc82661fdc8d1f1a44ea6d92ee10",
+          "module": "pyth_lazer",
+          "function": "parse_and_verify_le_ecdsa_update_v2"
+        },
+        {
+          "command_index": 1,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "ingest_lazer_update"
+        },
+        {
+          "command_index": 2,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 3,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 4,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 5,
+          "package": "0xefbfd064480777699fd9c557a5804d72ace7bc82661fdc8d1f1a44ea6d92ee10",
+          "module": "pyth_lazer",
+          "function": "parse_and_verify_le_ecdsa_update_v2"
+        },
+        {
+          "command_index": 6,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "ingest_lazer_update"
+        },
+        {
+          "command_index": 7,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 8,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 9,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 10,
+          "package": "0xefbfd064480777699fd9c557a5804d72ace7bc82661fdc8d1f1a44ea6d92ee10",
+          "module": "pyth_lazer",
+          "function": "parse_and_verify_le_ecdsa_update_v2"
+        },
+        {
+          "command_index": 11,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "ingest_lazer_update"
+        },
+        {
+          "command_index": 12,
+          "package": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "module": "type_name",
+          "function": "get"
+        },
+        {
+          "command_index": 13,
+          "package": "0x869b2d44bd927c03303a3305ca489ee5c9bd9deee4e4118c8331420ea0d72d25",
+          "module": "oracle",
+          "function": "get_price_info"
+        },
+        {
+          "command_index": 14,
+          "package": "0xe48b33ef41d56e04fc42bf558e4d54d7cae8a363da9054a6c24bafc2c53a4f33",
+          "module": "alpha_lending",
+          "function": "update_price"
+        },
+        {
+          "command_index": 15,
+          "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+          "module": "guard",
+          "function": "assert_alphalend_debt"
+        },
+        {
+          "command_index": 16,
+          "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+          "module": "dex_cetus",
+          "function": "flash_borrow_b"
+        },
+        {
+          "command_index": 17,
+          "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+          "module": "lend_alphalend",
+          "function": "liquidate"
+        },
+        {
+          "command_index": 18,
+          "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+          "module": "dex_bluefin",
+          "function": "swap_a_to_b"
+        },
+        {
+          "command_index": 19,
+          "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+          "module": "dex_cetus",
+          "function": "flash_repay_owe_a"
+        },
+        {
+          "command_index": 20,
+          "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+          "module": "sweep",
+          "function": "to_bank"
+        }
+      ],
+      "ptb_transfer_recipients": [],
+      "balance_changes": [
+        {
+          "address": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-2358935584"
+        },
+        {
+          "address": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+          "coinType": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+          "amount": "166869713"
+        }
+      ],
+      "event_response_file": "raw/event_origin_index_test_v1_v15.json",
+      "event_response_sha256": "4f983e695363975f08a1dba699474c2e270a61c8d307be9a3e67ef81ceb9a9b2",
+      "transaction_response_file": "raw/tx_proof_batch_010_5c1e0f13.json",
+      "transaction_response_sha256": "14b35071b99956da855f410ec247d7f1a4e9dde798f7a733306af23f18c6a891",
+      "effects_response_file": "raw/effects_batch_026_74fecead.json",
+      "effects_response_sha256": "91997af4fe1c8ae1bcb6ea4b9e7843b83a0ec9a4bd5013cc288f2754f9fde35f",
+      "signature_response_file": "raw/signature_tx_samples.json",
+      "signature_response_sha256": "026b66dd698f461d48620828ff6de5416ce2b438bf73effd3aa9be3f62bc4964"
+    }
+  ],
+  "coin_metadata": {
+    "types_with_decimals": 18,
+    "types_requested": 18,
+    "raw_files": [
+      {
+        "file": "raw/coin_metadata_batch_001.json",
+        "sha256": "07ab364e2ee3b033cb869a0f8096b68f105a90f048ae5b0860009b36bea7718c"
+      },
+      {
+        "file": "raw/coin_metadata_batch_002.json",
+        "sha256": "9925f0942668bc1914fee9f054dae3e4c43d4576afe990234541162f0540e52d"
+      }
+    ],
+    "historical_reward_price": "UNKNOWN: bonus/fee type mapping unavailable"
+  },
+  "request_ledger": {
+    "entries": 54,
+    "sui_graphql_requests": 50,
+    "http_status_counts": {
+      "200": 53,
+      "None": 1
+    },
+    "graphql_error_responses": 6,
+    "raw_response_files_verified": 53,
+    "total_response_bytes": 7306643,
+    "max_response_bytes": 403237,
+    "ledger_file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_alphafi/20261011T112328Z/high_t103/requestsledger.jsonl",
+    "failed_unrecorded_status_attempt": "UNKNOWN status recorded as final ledger row with no response bytes"
+  },
+  "test_command": "python3 tools/onchain_research/nh_alphafi_test.py",
+  "verified_raw_files": [
+    {
+      "file": "raw/github_commit_main.json",
+      "bytes": 7383,
+      "sha256": "649c28428b304df8a7487e3e50863310e379740f5b48b0241a74b657f01f7f64",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/event_origin_index_001.json",
+      "bytes": 127,
+      "sha256": "3a3879b2ba24d30613628fa59d2569ea547845b8a426873595d11e1e9cf46c3a",
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Query payload too large: 6416B > 5000B\",\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}}]"
+    },
+    {
+      "file": "raw/event_origin_index_test_v1_v15.json",
+      "bytes": 47501,
+      "sha256": "4f983e695363975f08a1dba699474c2e270a61c8d307be9a3e67ef81ceb9a9b2",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/event_origin_index_002.json",
+      "bytes": 46874,
+      "sha256": "ce9bbbffbc56a3a7c751e9858d9fbe1c6e18a12376d544f5c215fc11c9d08e49",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/event_window_page_005.json",
+      "bytes": 554,
+      "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/event_window_page_006.json",
+      "bytes": 101,
+      "sha256": "a8b52f812122c854a6edb12d0895621dfd087c180fadd47c42e5a4932ee591ba",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/event_window_page_007.json",
+      "bytes": 554,
+      "sha256": "9e64c1e3cc46d3567b0594fd7e11b41043741478bdd3c61952b53ef40a5fc31a",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/event_window_page_008.json",
+      "bytes": 20496,
+      "sha256": "9664fbef09b7202cfc196722a515a39ee0d0cb1770adb2c676e88699f898f641",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_009.json",
+      "bytes": 1499,
+      "sha256": "755a638793dd3c1737fffaf83d3f93788e37055ccf57b861d8c641eb4650fdd7",
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":144}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":337}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":530}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":723}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":916}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":1109}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":1302}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Field \\\"signatures\\\" of type \\\"UserSignature\\\" must have a selection of subfields\",\"locations\":[{\"line\":1,\"column\":1495}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}}]"
+    },
+    {
+      "file": "raw/tx_proof_batch_010_5c1e0f13.json",
+      "bytes": 96267,
+      "sha256": "14b35071b99956da855f410ec247d7f1a4e9dde798f7a733306af23f18c6a891",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_011_46cc874d.json",
+      "bytes": 97363,
+      "sha256": "a79d722346f19626dee82c8128835c0b1c5273fbcba9b2eb4374adb9a55bb0b2",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_012_db7fa131.json",
+      "bytes": 97824,
+      "sha256": "9ca318ef05de5c07caf781318f12545aef33cd2787bcaa4511864e6d8ad43b81",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_013_7c488eaf.json",
+      "bytes": 84714,
+      "sha256": "6f05277607ee72cce125528b74da35c54e6193c15a8fa27cd429e2bea9d7bbf8",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_014_f8f74f8e.json",
+      "bytes": 94880,
+      "sha256": "8a50be924ef6fedbaa75d82cb9c06dd8528ec641aea337cd5097d5e3bb77ca19",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_015_53e76219.json",
+      "bytes": 98775,
+      "sha256": "71f789f70a0ea4a945812bb6b3491b45027d6f2ab81ccd750b9fa6ed27520297",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_016_d72fb373.json",
+      "bytes": 95814,
+      "sha256": "37dc8cbc1b93afaca30e65c5356805ee7022f65a934c9f18a006dba70e162de1",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_017_041f8a2b.json",
+      "bytes": 89337,
+      "sha256": "2552e50e6350383c4ffd9b4448db945109620bef411407777ebe32c1229866b2",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_018_684a4998.json",
+      "bytes": 90645,
+      "sha256": "35a61d861637c362ad0a7b6324b455ae2609f0bd75c845e8d57a7aaa14e6420e",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_019_6d1adee9.json",
+      "bytes": 110633,
+      "sha256": "0ed0b14c7c13a2c228a4dcac7cdcd225b7352a7b44fc3a85e89f4a04084b58ac",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_020_06a4fc26.json",
+      "bytes": 98000,
+      "sha256": "d06fa866863c572ca3bfa2560aff8d32fb5b56337ad7a3c3922ea37d391f07f9",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_021_0fd09a35.json",
+      "bytes": 104195,
+      "sha256": "c4b2eb5462c5ceaa9e8d5cc1e327d25737d994f78665ebfa3efdb0988ed033c7",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_022_a31df9a1.json",
+      "bytes": 80006,
+      "sha256": "869680402f22f8d5792908d63ccc628ac8a65d17fc2ffbf46e0f5fc3c2340d77",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_023_0708cff4.json",
+      "bytes": 86561,
+      "sha256": "83a6b9919094403d10a6b7ba7c3b8d444decc0f322b5db731d8411af0733782a",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_024_d371b629.json",
+      "bytes": 89888,
+      "sha256": "71a5106cc9b16018d7902c84fb8f6ce6553f10f7c13bf4718aa7ae86757a7aa2",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/tx_proof_batch_025_a4e2dc85.json",
+      "bytes": 14161,
+      "sha256": "bab5bf90f73739d30f3587f63fb27e6eb68b8402914ecaeae8338538a749a106",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_026_74fecead.json",
+      "bytes": 275395,
+      "sha256": "91997af4fe1c8ae1bcb6ea4b9e7843b83a0ec9a4bd5013cc288f2754f9fde35f",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_027_3c035e52.json",
+      "bytes": 394589,
+      "sha256": "91f6c116b938bfda47ca53f331d02fd4c8f94e036e1ca9c457d34cc554b6a6c0",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_028_da4e8b0a.json",
+      "bytes": 298037,
+      "sha256": "ecc8130922bd0a03775599363b421058a5247e37e1772438b3accd3e11ece8a6",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_029_0c2bdb49.json",
+      "bytes": 292263,
+      "sha256": "4b9a42b872766047a8e2d5bba79053d98be4c7e51c52190b4a4767afa418a636",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_030_c7043acd.json",
+      "bytes": 310923,
+      "sha256": "591142613cb525f12b58e63fae0910fb651852bb8f4e601e30e184dfabc09834",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_031_677c616d.json",
+      "bytes": 346541,
+      "sha256": "a8a8caec106a394ce298307c6275680cbbbbdeede6cf26fda6d95de219fff831",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_032_64f1ac37.json",
+      "bytes": 374917,
+      "sha256": "0b7f6f882dd5de5deadaccfb8a46187a2d38af9dd7bd36c66f1bdac90a497d96",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_033_b8d72c5a.json",
+      "bytes": 299622,
+      "sha256": "7f9d33433660821eae0975269b4e998cce291665b2f971fc31614dd447e375ec",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_034_67672cad.json",
+      "bytes": 343973,
+      "sha256": "9522743c0488c6c483df3b1d996b82bfe07d357896b78228b829afe2d6f0088a",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_035_13e127fc.json",
+      "bytes": 313016,
+      "sha256": "2a887c28e8aa8d51538b38b0a244112709c8956d6838539e3da97f4f5a45760a",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_036_61f2b1d3.json",
+      "bytes": 358449,
+      "sha256": "411b12278b56a00d30d40399b8e64ee65225afe1ad8dfd4b03c6084f2e241f62",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_037_86c27db5.json",
+      "bytes": 403237,
+      "sha256": "ea8b4bc54e0fb96d958a3a56165ac94e92a52b8ab31e5f466451da63a6a3f3a2",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_038_504b15ea.json",
+      "bytes": 334912,
+      "sha256": "1c560b6552b5c571bc7eb73b24aaa3c37fed3039dd5e7c39676b348d24e64fb8",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_039_e1a215de.json",
+      "bytes": 310971,
+      "sha256": "e690d7a396584b747566bc3403c83a5fa9e831adee9325ab19b6a0105bb25fe7",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_040_93fe5035.json",
+      "bytes": 292579,
+      "sha256": "a2717a5c788d8acc04d1625bf7214a4f50b8ce1310b964ae842c1096311e8800",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_041_01757996.json",
+      "bytes": 313332,
+      "sha256": "54d1de14e1bb6222525075a299b0caa52e84f21925c79ff3c5e4455dda61bec9",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_042_a7f57d1f.json",
+      "bytes": 309939,
+      "sha256": "39424c95ce6db77191e82e7e943e5cb3758f808f379d9e75106e06d0fb18cb3f",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/effects_batch_043_453a1dbc.json",
+      "bytes": 156606,
+      "sha256": "9f2e3fe7aa686519217828b8d4ca6ef464498d28327eebefe2efcdf566c81b81",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/coin_metadata_001.json",
+      "bytes": 2826,
+      "sha256": "372d456b5a4f0c127ff909ef8424dbaab790e3dff937bf76a6db2dae13aace98",
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":115}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":255}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":393}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":533}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":677}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":817}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1065}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1209}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1347}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1487}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1628}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1769}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":1908}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":2047}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":2190}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":2331}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":2472}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}},{\"message\":\"Unknown field \\\"coinType\\\" on type \\\"CoinMetadata\\\".\",\"locations\":[{\"line\":1,\"column\":2613}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}}]"
+    },
+    {
+      "file": "raw/coin_metadata_002.json",
+      "bytes": 202,
+      "sha256": "c9316eae2e182c108d4df5da8b8c3c312e334e7e810358c604e4508063437680",
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Failed to parse \\\"String\\\": Invalid type, expected: package::module::type[<type_params, ...>] or primitive type\",\"locations\":[{\"line\":1,\"column\":164}],\"path\":[\"m1\"]}]"
+    },
+    {
+      "file": "raw/coin_metadata_003.json",
+      "bytes": 201,
+      "sha256": "bbfd35b6429bda729490e95ffbd0dd3b07a51fb9b8c0d358f75ecc8984bc83f3",
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Failed to parse \\\"String\\\": Invalid type, expected: package::module::type[<type_params, ...>] or primitive type\",\"locations\":[{\"line\":1,\"column\":35}],\"path\":[\"m0\"]}]"
+    },
+    {
+      "file": "raw/coin_metadata_004.json",
+      "bytes": 3319,
+      "sha256": "8dc7b78c98511f465342f8f5cadf9f7f4b8b55183c6119a458540a7062b27d0a",
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":1437}],\"path\":[\"m9\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":1571}],\"path\":[\"m10\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":1705}],\"path\":[\"m11\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":1837}],\"path\":[\"m12\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":2105}],\"path\":[\"m14\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":2239}],\"path\":[\"m15\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":2373}],\"path\":[\"m16\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":2507}],\"path\":[\"m17\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":259}],\"path\":[\"m1\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":390}],\"path\":[\"m2\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":523}],\"path\":[\"m3\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}},{\"message\":\"Exceeded the maximum number (21) of queries that require dedicated access to a backing store in a single request.\",\"locations\":[{\"line\":1,\"column\":1304}],\"path\":[\"m8\",\"symbol\"],\"extensions\":{\"code\":\"RESOURCE_EXHAUSTED\"}}]"
+    },
+    {
+      "file": "raw/coin_metadata_batch_001.json",
+      "bytes": 535,
+      "sha256": "07ab364e2ee3b033cb869a0f8096b68f105a90f048ae5b0860009b36bea7718c",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/coin_metadata_batch_002.json",
+      "bytes": 538,
+      "sha256": "9925f0942668bc1914fee9f054dae3e4c43d4576afe990234541162f0540e52d",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/github_alpha_lending_66086.move",
+      "bytes": 14081,
+      "sha256": "70789d5093f70fe592505ab55d8665da8c2fb03f4489c0ec690f24462ff68c5a",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/github_events_66086.move",
+      "bytes": 194,
+      "sha256": "c77c69bb28722c9abb2c1343182dea6b6b580da86a6fb167cdc663a61c383606",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/graphql_signature_schema.json",
+      "bytes": 189,
+      "sha256": "1d4e0980a610e8c1d21ced7c560e1320c29009fd491c9b3e61dde234edde86c1",
+      "http_status": 200,
+      "error": null
+    },
+    {
+      "file": "raw/signature_tx_samples.json",
+      "bytes": 1105,
+      "sha256": "026b66dd698f461d48620828ff6de5416ce2b438bf73effd3aa9be3f62bc4964",
+      "http_status": 200,
+      "error": null
+    }
+  ]
+}
