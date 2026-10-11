@@ -337,3 +337,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:12:46Z T122 G024AL 新纯离线任务；X Layer/World Chain已冻结50样本原RPC绑定+事件索引，禁止补采；阶梯v2档位/失败实际证据 gen/g024al/launch.json、档位.log；wrapper 67019 独立守护及各worker守护；限60min 2026-10-11T02:12:27.754147+00:00。
 
 - 2026-10-11T01:12:46Z T122 G024AM 新纯离线任务；X Layer/World Chain已冻结50样本原RPC绑定+事件索引，禁止补采；阶梯v2档位/失败实际证据 gen/g024am/launch.json、档位.log；wrapper 67045 独立守护及各worker守护；限60min 2026-10-11T02:12:28.244214+00:00。
+
+- 2026-10-11T01:17:58Z T123 AL medium e2b1a554拒绝：生产unuseddeepcompare与filtered/alllogs错口径，父真实隔离篡改仍50；升luna high一次，原截止02:12:27Z，wrapper68541/guardian68542，worker守护high-launch.json。
