@@ -1,0 +1,14 @@
+[BLOCKED] Ohio feed已冻结；定时空跑main接线PASS，生产接口与数据仍阻断
+- 依一级17:20Z：Ohio官方feed一律禁连、不重试、不换端点；首批20和0/8ms双路由feed探针暂停。
+- Ohio只读核查own runtime/sidecar/runner活动进程=[]；/home/ubuntu/ohio_research/FEED_FROZEN.json已写；本线无待触发自动恢复。
+- 定时采用一级1f06ea2a，runner SHA f6829423de1549ca580d918c67bce1af52bbad4f3ddbea542b51ed11dc3f4d5a；已隔离拷贝用于空跑，未启动真钱。
+- 两行未来schedule空跑exit0：实际main构造TimedScheduleSource，run仅换为UNARMED事件收集器；feed构造器/联网/签名/发送全部禁用。
+- 两个事件晚于目标0.0615ms/0.0672ms；journal0行、ARMED/SIGNED/SEND_START均0；fixture proof明确FAKE_ONLY，不能当真钱预飞。
+- 实测生产接口反例1：合法block_target=null抛RunnerError timed schedule row malformed。
+- 实测生产接口反例2：status=CANCELLED仍生成1条计划；解析器未消费producer更新/取消状态，不能把取消预测当可发送机会。
+- c2-gen真实predicted_times.jsonl本地未发现；C109_INTERFACE_CN.md给定NEW/UPDATED/CANCELLED及nullable block，不能造预测或块号补齐。
+- 需要一级修正已审版本对接口的处理，或提供已核验的仅有效未来事件快照（不可遗漏取消覆盖关系）；通过后才新预飞/共预算/nonce独占发送。
+- 定时提前量0/50/100/200ms应跨有效预测守原cadence；当前没有真钱定时journal，更无真实排位结果。
+- 当前首批历史对账0广播/$0/nonce256；原录制与恢复尝试均已退出，禁止再次恢复；缺口原始summary保留。
+- 空跑证据Ohio /home/ubuntu/ohio_research/r046-timed-offline-smoke-20261011T1720Z/；本地codex-t2/r046/R046-timed-smoke-approved/及T001/R046-TIMED-UNARMED-SMOKE.json。
+- 原根emergency controller1218628已退出、单次恢复分支已执行完，无常驻重连；不修改他人进程/生产服务。

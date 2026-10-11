@@ -22,3 +22,6 @@
 - 16:40紧急覆盖：原R041已原样运行16:42:32Z，feed403→EOF exit1，0send/$0/nonce256双源对账平；REPORT-R046-R041-EMERGENCY.md。
 - 当前录制无存活PID：原1086049已退出，恢复一次1218654也403→UNKNOWN退出；原deadline10/12 09:06:33Z，严禁把恢复尝试当正在运行。
 - 首批20未完成/无排位；原始journal在Ohio r046-r041-emergency-20261011T1640Z/journal-r041-live.jsonl；UNKNOWN即停不重试，待一级feed403裁决。
+
+- 17:20冻结覆盖所有恢复安排：Ohio官方feed禁连直到一级解冻，已核无runtime/sidecar/runner；FEED_FROZEN.json，不得重启任何feed collector。
+- timed 1f06ea2a两行UNARMED main接线PASS；null块拒绝/CANCELLED仍计划1条需修，预测未到，无定时真钱；REPORT-R046-FEED-FREEZE-TIMED.md。

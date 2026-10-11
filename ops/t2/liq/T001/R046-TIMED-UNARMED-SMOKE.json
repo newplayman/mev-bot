@@ -1,0 +1,41 @@
+{
+  "status": "PASS_UNARMED_TWO_FUTURE_EVENTS",
+  "runner_sha256": "f6829423de1549ca580d918c67bce1af52bbad4f3ddbea542b51ed11dc3f4d5a",
+  "main_return": 0,
+  "events": [
+    {
+      "trigger_kind": "timed",
+      "block_target": 123,
+      "ts_target": 1791738850.0129511,
+      "lead_ms": 0,
+      "market": "fixture",
+      "seq": null,
+      "emit_ts": 1791738850.0129511,
+      "recv_monotonic_ns": 1380783946693317,
+      "match_monotonic_ns": 1380783946693317,
+      "tx_hash": "0xa47f73889fe3002f6b8565c27b4345f42cf34ef663e1d123b9cdd8d77037890f",
+      "observed_wall_s": 1791738850.0130122,
+      "lateness_ms": 0.061511993408203125
+    },
+    {
+      "trigger_kind": "timed",
+      "block_target": 124,
+      "ts_target": 1791738852.0129511,
+      "lead_ms": 0,
+      "market": "fixture",
+      "seq": null,
+      "emit_ts": 1791738852.0129511,
+      "recv_monotonic_ns": 1380785946696936,
+      "match_monotonic_ns": 1380785946696936,
+      "tx_hash": "0x62ef3377ce8a177ec52756f6128c0a631954bdc29d8626934f88d88342227d86",
+      "observed_wall_s": 1791738852.013018,
+      "lateness_ms": 0.06723403930664062
+    }
+  ],
+  "journal_rows": 0,
+  "sender": "UNARMED",
+  "network": "FORBIDDEN",
+  "fixture_proof": "FAKE_ONLY_NOT_LIVE_PREFLIGHT",
+  "nullable_block_case": "RunnerError: timed schedule row malformed",
+  "cancelled_planned_events": 1
+}
