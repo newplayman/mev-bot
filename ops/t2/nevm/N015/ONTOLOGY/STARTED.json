@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-11T00:11:02.030157+00:00",
+  "deadline_utc": "2026-10-11T00:56:02.030157+00:00",
+  "executor_pid": 48922,
+  "process_group": 48922,
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ontology"
+}

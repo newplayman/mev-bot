@@ -1,0 +1,23 @@
+{
+  "status": "LIMITED_PUBLIC_ENDPOINT_PROBE_ACCEPTED_NO_CHAIN_DATA",
+  "source_sha": "8fc6eb7f81cd718d84a1c06922645e7abc58d512",
+  "actual_probes": 11,
+  "http200": 5,
+  "connection_errors": 6,
+  "actual_raw_transactions": 0,
+  "strict_cycle_metric": "NOT_TESTED",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "price_reference": {
+    "symbol": "VITEUSDT",
+    "price": "0.00086000"
+  },
+  "limitations": [
+    "failure empty raw files are local error records not server receipts",
+    "buidl category TESTNET excluded from mainnet availability count",
+    "global endpoint offline/private node requirement not proven",
+    "atomic_cycle_supported false unverified architectural generalization",
+    "100-300 USD/mo node quote lacks supported price evidence",
+    "19 endpoints summary rejected actual11; USDT price not guaranteed USD"
+  ]
+}

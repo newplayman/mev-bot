@@ -1,0 +1,135 @@
+{
+  "status": "LIMITED_PUBLIC_ENDPOINT_PROBE_ACCEPTED_NO_CHAIN_DATA",
+  "source_sha": "8fc6eb7f81cd718d84a1c06922645e7abc58d512",
+  "probes": [
+    {
+      "name": "vite_official_gvite_rpc_post",
+      "category": "OFFICIAL_RPC",
+      "status": null,
+      "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_00_vite_official_gvite_rpc_post.raw",
+      "utc": "2026-10-11T00:07:08.018828+00:00"
+    },
+    {
+      "name": "vite_buidl_rpc_post",
+      "category": "TESTNET_RPC",
+      "status": null,
+      "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_01_vite_buidl_rpc_post.raw",
+      "utc": "2026-10-11T00:07:10.078660+00:00"
+    },
+    {
+      "name": "vitex_dex_markets_api_get",
+      "category": "VITEX_DEX_API",
+      "status": null,
+      "error": "URLError: <urlopen error _ssl.c:1011: The handshake operation timed out>",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_02_vitex_dex_markets_api_get.raw",
+      "utc": "2026-10-11T00:07:12.095811+00:00"
+    },
+    {
+      "name": "vitex_dex_ticker24h_api_get",
+      "category": "VITEX_DEX_API",
+      "status": null,
+      "error": "URLError: <urlopen error _ssl.c:1011: The handshake operation timed out>",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_03_vitex_dex_ticker24h_api_get.raw",
+      "utc": "2026-10-11T00:07:19.113512+00:00"
+    },
+    {
+      "name": "vite_bootnodes_mainnet_get",
+      "category": "P2P_BOOTNODE",
+      "status": null,
+      "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_04_vite_bootnodes_mainnet_get.raw",
+      "utc": "2026-10-11T00:07:26.127987+00:00"
+    },
+    {
+      "name": "vite_stats_dashboard_get",
+      "category": "NETWORK_METRICS",
+      "status": null,
+      "error": "URLError: <urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)>",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_05_vite_stats_dashboard_get.raw",
+      "utc": "2026-10-11T00:07:28.143419+00:00"
+    },
+    {
+      "name": "vite_official_website_get",
+      "category": "PORTAL",
+      "status": 200,
+      "error": null,
+      "bytes": 1466834,
+      "sha256": "2c150c684d1f101e68ce42b66a27702b4457a38440c76ba4cf849d72140c318d",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_06_vite_official_website_get.raw",
+      "utc": "2026-10-11T00:07:30.163383+00:00"
+    },
+    {
+      "name": "binance_vite_price_ticker_get",
+      "category": "EXTERNAL_PRICING",
+      "status": 200,
+      "error": null,
+      "bytes": 42,
+      "sha256": "7a82fe7a73e6e71f562cd9e5f2cfa60107af73ae8c66d06ea413d733df6717db",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_07_binance_vite_price_ticker_get.raw",
+      "utc": "2026-10-11T00:07:33.748701+00:00"
+    },
+    {
+      "name": "binance_vite_24hr_ticker_get",
+      "category": "EXTERNAL_PRICING",
+      "status": 200,
+      "error": null,
+      "bytes": 522,
+      "sha256": "f4dbebe7476288313b7f5e128faf2ccb8d1de28410920f1363c3ff93cfa5dc6e",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_08_binance_vite_24hr_ticker_get.raw",
+      "utc": "2026-10-11T00:07:36.299471+00:00"
+    },
+    {
+      "name": "github_vitelabs_govite_repo_get",
+      "category": "OFFICIAL_SOURCE_REPO",
+      "status": 200,
+      "error": null,
+      "bytes": 6261,
+      "sha256": "b911034f5921d088089dece988819db5667202f31e3cc5dea4f28bae7b90139d",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_09_github_vitelabs_govite_repo_get.raw",
+      "utc": "2026-10-11T00:07:38.728578+00:00"
+    },
+    {
+      "name": "github_vitelabs_explorer_repo_get",
+      "category": "OFFICIAL_SOURCE_REPO",
+      "status": 200,
+      "error": null,
+      "bytes": 6130,
+      "sha256": "ec38a943f31a7db38447f776f1ed1ae0c7de3c604dad3573618890b7830df5aa",
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z/probe_10_github_vitelabs_explorer_repo_get.raw",
+      "utc": "2026-10-11T00:07:41.465932+00:00"
+    }
+  ],
+  "actual_probes": 11,
+  "http200": 5,
+  "connection_errors": 6,
+  "actual_raw_transactions": 0,
+  "strict_cycle_metric": "NOT_TESTED",
+  "overall_strict_daily_net_reachable": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "price_reference": {
+    "symbol": "VITEUSDT",
+    "price": "0.00086000"
+  },
+  "limitations": [
+    "failure empty raw files are local error records not server receipts",
+    "buidl category TESTNET excluded from mainnet availability count",
+    "global endpoint offline/private node requirement not proven",
+    "atomic_cycle_supported false unverified architectural generalization",
+    "100-300 USD/mo node quote lacks supported price evidence",
+    "19 endpoints summary rejected actual11; USDT price not guaranteed USD"
+  ]
+}

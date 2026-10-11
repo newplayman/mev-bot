@@ -1,0 +1,85 @@
+{
+  "chain": "VITE",
+  "specification": "N015 read-only census & DAG account-block settlement verification",
+  "status": "RAW_ONLY_UNKNOWN",
+  "verdict_status": "DEGENERATE",
+  "is_degenerate": true,
+  "degenerate_reasons": [
+    "Official public read-only RPC (node.vite.net/gvite) is completely unreachable (SSL UNEXPECTED_EOF / connection reset); live snapshot/account-block state cannot be queried without running a private node",
+    "Official ViteX DEX API (api.vitex.net) is completely unreachable (SSL handshake timeout); live DEX settlement events and order matching gross receipts cannot be queried",
+    "Sample candidate cycles count n=0; denominator for expansion or coverage is 0, metric marked DEGENERATE"
+  ],
+  "scope": "19 official endpoints probe, public GitHub repository inspection, Binance public ticker verification",
+  "timestamp_utc": "2026-10-11T00:07:42.136968+00:00",
+  "total_probed_endpoints": 11,
+  "successful_probes_count": 5,
+  "failed_probes_count": 6,
+  "endpoint_breakdown": {
+    "official_rpc_ok": false,
+    "vitex_api_ok": false,
+    "bootnodes_ok": false,
+    "pricing_api_ok": true
+  },
+  "pricing_reference": {
+    "symbol": "VITEUSDT",
+    "price_usd": 0.00086,
+    "source_url": "https://api.binance.com/api/v3/ticker/price?symbol=VITEUSDT",
+    "sha256": "7a82fe7a73e6e71f562cd9e5f2cfa60107af73ae8c66d06ea413d733df6717db"
+  },
+  "dag_model_accounting": {
+    "model_type": "HDAG (Hierarchical Directed Acyclic Graph)",
+    "ledger_structure": "Snapshot Chain + Account Chains (Send Block -> Receive Block asynchronous pairing)",
+    "atomic_cycle_supported": false,
+    "atomic_cycle_rationale": "Vite architecture splits transfers into asynchronous send-block and receive-block pairs. In ViteX DEX, order placement is a request block, while matching/settlement occurs asynchronously on the DEX trade contract. Single-tx atomic cycles across >=2 DEX pools do not exist natively on ledger.",
+    "strict_cycles_in_sample": 0,
+    "strict_cycle_metric": "0 in sample; overall UNKNOWN (degenerate sample, empty detected set is not total upper bound)"
+  },
+  "daily_expansion": {
+    "net_daily_usd": "UNKNOWN",
+    "daily_formula": "Known_Window_Net_USD / (Window_Seconds / 86400) / Sampling_Rate",
+    "daily_formula_explanation": "Window known net USD divided by window fraction of day, divided by sampling rate. With n=0 strict cycles and unreachable live endpoints, formula is degenerate (0/0) and marked UNKNOWN."
+  },
+  "facility_and_execution_cost": {
+    "public_rpc_cost_monthly_usd": 0.0,
+    "paid_facility_cost": "UNKNOWN (official public RPC offline; self-hosted gvite archive node requires dedicated server/storage ~100-300 USD/mo)",
+    "quota_staking_model": "Vite consensus uses Quota (PoW calculation or staking VITE for quota). Quota/PoW is an operational execution resource, not a price unit. Execution cost cannot be assumed zero.",
+    "total_execution_cost": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (execution total cost missing; denominator degenerate)"
+  },
+  "verdict_rationale": "Evaluated 11 endpoints: official RPC availability is False (success count 0 of 2 RPC endpoints); ViteX settlement API availability is False (success count 0 of 2 DEX endpoints); sample cycles n=0. Reasons: Official public read-only RPC (node.vite.net/gvite) is completely unreachable (SSL UNEXPECTED_EOF / connection reset); live snapshot/account-block state cannot be queried without running a private node; Official ViteX DEX API (api.vitex.net) is completely unreachable (SSL handshake timeout); live DEX settlement events and order matching gross receipts cannot be queried; Sample candidate cycles count n=0; denominator for expansion or coverage is 0, metric marked DEGENERATE. Per user instruction: missing onchain/HTTP evidence delivers raw-only logs and UNKNOWN; zero detected does not imply network-wide zero.",
+  "classification_recommendation": "低成本待命（建议，待一级裁决）",
+  "cache_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/VITE/20261010T235852Z",
+  "source_urls": [
+    "https://node.vite.net/gvite",
+    "https://buidl.vite.net/gvite/http",
+    "https://api.vitex.net/api/v2/markets",
+    "https://api.vitex.net/api/v1/ticker/24hr",
+    "https://bootnodes.vite.net/bootmainnet.json",
+    "https://stats.vite.net",
+    "https://vite.org",
+    "https://api.binance.com/api/v3/ticker/price?symbol=VITEUSDT",
+    "https://api.binance.com/api/v3/ticker/24hr?symbol=VITEUSDT",
+    "https://api.github.com/repos/vitelabs/go-vite",
+    "https://api.github.com/repos/vitelabs/explorer"
+  ],
+  "excluded_examples": [
+    {
+      "index": 1,
+      "type": "OFFICIAL_GVITE_RPC",
+      "endpoint": "https://node.vite.net/gvite",
+      "rejection_reason": "SSL_ERROR_SYSCALL / connection reset. Cannot serve live snapshot/account-block queries without private node infrastructure."
+    },
+    {
+      "index": 2,
+      "type": "VITEX_SETTLEMENT_API",
+      "endpoint": "https://api.vitex.net/api/v2/markets",
+      "rejection_reason": "Handshake timed out / offline. Real-time matching/settlement raw orderbook unavailable via public gateway."
+    },
+    {
+      "index": 3,
+      "type": "ASYNCHRONOUS_SEND_RECEIVE_CYCLE",
+      "endpoint": "Vite HDAG Consensus Architecture",
+      "rejection_reason": "Send block and receive block are separated across snapshot intervals; cannot compose atomic same-owner same-tx cycle. Asynchronous multi-transaction arbitrage constitutes independent unclosed leads, not strict single-tx cycle."
+    }
+  ]
+}
