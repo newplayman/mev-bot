@@ -120,7 +120,10 @@ def main() -> int:
     parser.add_argument("--start-nonce", type=int, required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    result = {"sender_state": "UNARMED", "schedule": build_schedule(args.seed, args.start_mono_ns, args.start_nonce)}
+    schedule = build_schedule(args.seed, args.start_mono_ns, args.start_nonce)
+    result = {"schema": "r046-schedule-v1", "sender_state": "UNARMED", "seed": args.seed,
+              "start_mono_ns": args.start_mono_ns, "start_nonce": args.start_nonce,
+              "schedule": schedule}
     args.output.write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
     print(json.dumps({"rows": len(result["schedule"]),
                       "route_counts": {route: sum(row["route"] == route for row in result["schedule"])

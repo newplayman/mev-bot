@@ -183,6 +183,8 @@ def validate_r046_offline_sample(doc: dict) -> dict:
         == "https://rpc.mainnet.chain.robinhood.com",
         "blockrazor_url": isinstance(blockrazor, dict) and blockrazor.get("endpoint")
         == "https://robinhood.blockrazor.io",
+        "runner_sha_policy": isinstance(doc, dict) and doc.get("runner_sha_policy")
+        == "must match root-reviewed --accepted-runner-sha256; no self-SHA stored",
         "no_embedded_credentials": isinstance(doc, dict) and not any(
             token in json.dumps(doc).lower() for token in ("api_key", "bearer ", "private_key", "secret_value")),
     }
@@ -1237,7 +1239,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
             or proof.get("runner_sha256") != runner_sha
             or proof.get("config_sha256") != _config_sha(args.config)):
         raise RunnerError("preflight proof does not match reviewed runner/config SHA")
-    if type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
+    if args.scheduled_probe:
+        if args.max_triggers != 50:
+            raise RunnerError("scheduled probe requires exactly 50 triggers")
+    elif type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
         raise RunnerError("initial campaign must be 1..20 triggers")
     from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal, choose_target_pool
     pool_doc = _load_json(args.target_pool_evidence) if args.target_pool_evidence else None
@@ -1297,7 +1302,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
         adapter = R011CProductionAdapter(config)
     if args.scheduled_probe:
         scheduled = R028TriggerRunner(config, target["pool_address"], adapter, None, journal,
-                                      max_triggers=50, scheduled_mode=True,
+                                      max_triggers=args.max_triggers, scheduled_mode=True,
+                                      clock=(_fake_deps or {}).get("clock", time.monotonic),
+                                      sleep=(_fake_deps or {}).get("sleep", time.sleep),
+                                      monotonic_ns=(_fake_deps or {}).get("monotonic_ns", time.monotonic_ns),
                                       results_path=args.results_output or Path(str(args.journal) + ".results.json"))
         try:
             results = scheduled.run_scheduled(args.seed,
