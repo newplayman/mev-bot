@@ -1,0 +1,9 @@
+{
+  "utc": "2026-10-11T09:43:11.503489+00:00",
+  "actual_ps": "53700     1 00:46 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NE/runner.py\n53701     1 00:46 /bin/sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NE/watcher.sh 53700 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NE\n53706 53700 00:46 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox --json -\n",
+  "sha256": {
+    "SPEC.md": "9b212850014761a1e0ba3bedd1e5641b59b876163a92654b3b837f6c913e4167",
+    "runner.py": "917dcca0fe61862b0a604c33c1400836a549ab850c351edbd48d4d6c1ba91f54",
+    "watcher.sh": "cfb3c148a2c9cf864c4c98730e414dc8535deb669b3a4cd64bf3233252640575"
+  }
+}

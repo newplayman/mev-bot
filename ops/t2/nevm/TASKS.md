@@ -339,3 +339,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T08:08:43.630940+00:00 | T088 用户08:15六小时执行器切换 | 新派/返修luna medium→high每档1次；≤2 | INBOX末节实读 | LUNA_ONLY_TO_APPROX1415Z_THEN_CONFIRMED_RECOVERY | 无新研究；NC/ND既定脚本不变；恢复scheduler27143最早15:00Z/≤6最小整点调用 |
 
 | 2026-10-11T09:13:51.904250+00:00 | T089 家庭RH节点追平规则登记 | 无新执行器 | INBOX09:14末节实读 | ACK_NEVM_NOT_APPLICABLE | 历史≤16并发/batch100/logs10000；≥5s实时差≤20块；本线不接RH节点，NC/ND原计划 |
+
+| 2026-10-11T09:43:11.503489+00:00 | T090 N-E一次性读数 | codex gpt-6-luna medium首次，09:45明确与08:15临时规则 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ne-hip4-volume | RUNNING 53706/watcher53701 截止2026-10-11T10:27:25.682224+00:00 | NE HIP4四周量；NF三协议30d清算；只读/免费/原始SHA，无常驻模型 |
+
+| 2026-10-11T09:43:11.503489+00:00 | T090 N-F一次性读数 | codex gpt-6-luna medium首次，09:45明确与08:15临时规则 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nf-liquidation | RUNNING 53707/watcher53703 截止2026-10-11T10:42:25.682224+00:00 | NE HIP4四周量；NF三协议30d清算；只读/免费/原始SHA，无常驻模型 |

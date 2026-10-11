@@ -1,0 +1,11 @@
+{
+  "task": "NE",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ne-hip4-volume",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ne/20261011T094225Z",
+  "hard_deadline_utc": "2026-10-11T10:27:25.682224+00:00",
+  "result_path": "ops/t2/nevm/NE/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NE/DELIVERY_CN.md",
+  "authorization": "09:45explicit medium;08:15noagy; max2luna",
+  "model": "gpt-6-luna",
+  "reasoning": "medium"
+}

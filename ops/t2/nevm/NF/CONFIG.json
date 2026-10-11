@@ -1,0 +1,11 @@
+{
+  "task": "NF",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nf-liquidation",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nf/20261011T094225Z",
+  "hard_deadline_utc": "2026-10-11T10:42:25.682224+00:00",
+  "result_path": "ops/t2/nevm/NF/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NF/DELIVERY_CN.md",
+  "authorization": "09:45explicit medium;08:15noagy; max2luna",
+  "model": "gpt-6-luna",
+  "reasoning": "medium"
+}
