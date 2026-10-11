@@ -1,0 +1,16 @@
+[DONE] R045h 两轮后部分接受标准Flash零样本统计；通用经济裁决未验收。
+- 交付0f816c1d751caf3958410ebbb42769c9d68ca833；根14项测试PASS、全量summary一致、真实报告SHA未被测试改动。
+- RH离散P3：完整块3104/单收据430；40183去重收据=24746成功+15437失败；1790缺口，非全链普查。
+- 成功收据日志107439条；运行时keccak标准V3 Flash topic命中0，畸形Flash0、未知池Flash0、已映射Flash0。
+- 此0仅说明冻结成功样本没有标准Flash事件；不排除V2 flash swap、其他协议或采样之外借贷。
+- 未知pool不再确证借贷、内部日志内容冲突隔离已复核；report输出路径显式，fake与真实数据隔离。
+- 三笔非Flash负例逐字核topics/data/address/logIndex，并核gasUsed×effectiveGasPrice：
+- b984fe635c8d… block0x4ba1fd7 idx10 log62 gas12094440024000 nativewei。
+- f05b46926f3e… block0x4c33ab6 idx13 log30 gas1726304580000 nativewei。
+- ed0dbe2c52bf… block0x4bc23e0 idx5 log6 gas1051322736000 nativewei。
+- 剩余限制：未来ABANDON分支仅按完整块>=10000断言证伪，未核连续/净利；不接受通用裁决函数。
+- V3 Swap只校topics/words/padding，未核uint160/uint128/int24界限；不接受通用严格ABI语义证明。
+- 本题获利与设施USD成本UNKNOWN、经济n0 DEGENERATE，低成本待命；RPC0。
+- 源SHA/原始3例完整tx及root证据：T001/R045h-FINAL-PARTIAL-ACCEPTANCE.json；外置盘R045h-high/data与root-review/data。
+- 原报告保留执行器树，本线按本报告标部分接受；未证功能保留原代码，不视为放行。
+- 按一级22:12Z两轮规则不做第三轮；下一项R045i测token实际结算差异，R044C优先。

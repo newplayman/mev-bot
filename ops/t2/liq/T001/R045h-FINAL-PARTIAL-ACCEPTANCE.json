@@ -1,0 +1,64 @@
+{
+  "delivery": "0f816c1d751caf3958410ebbb42769c9d68ca833",
+  "tests": 14,
+  "report_not_overwritten": true,
+  "summary_exact_equal": true,
+  "real_summary": {
+    "sample_n": 0,
+    "borrow_count": 0,
+    "donation_count": 0,
+    "unknown_pool_n": 0,
+    "economic_effective_n": 0,
+    "is_degenerate": true,
+    "evidence_status": "DEGENERATE",
+    "tier_decision": "低成本待命",
+    "decision_reason": "观测样本量已知池标准Flash n=0，确证借贷borrows=0，未知池Flash n_unknown=0（已隔离不计入borrow），经济有效闭环样本量n_econ=0（属于极小/零样本退化 DEGENERATE）；依据G015政策，数据不足与放弃严格区分；观测借贷数无法构成推进证据（推进必须依赖可达净利实证），样本不足且缺乏全覆盖证伪证据不能判定放弃；机器/服务基础设施成本为UNKNOWN（离线只读额外RPC请求0不等于成本0），维持【低成本待命】；后续触发推进条件为：捕获真实标准V3 Flash借贷事件且同时间尺度可达净利实证>=增量设施成本。",
+    "extra_rpc_requests": 0,
+    "infra_cost_usd_status": "UNKNOWN",
+    "reachable_net_profit_status": "UNKNOWN",
+    "cost_ratio": "无法折算，原因是基础设施成本与净利数据未知",
+    "clean_receipts_analyzed": 40183,
+    "status_successful_receipts": 24746,
+    "status_failed_receipts": 15437,
+    "complete_blocks": 3104,
+    "single_tx_receipts": 430,
+    "block_gaps_count": 1790,
+    "isolated_cross_conflicts_count": 0,
+    "isolated_internal_conflicts_count": 0,
+    "negative_samples_count": 3,
+    "malformed_flash_count": 0
+  },
+  "raw_negative_samples": [
+    {
+      "tx": "0xb984fe635c8d2bd1f4cab734f91cf39f1643cc4f015eac5239330efdecc73fd7",
+      "block": "0x4ba1fd7",
+      "idx": "0xa",
+      "logIndex": 62,
+      "gas": 12094440024000,
+      "raw_nonflash_and_gas_equal": true
+    },
+    {
+      "tx": "0xf05b46926f3e927629a6fa6f4ce65a62108404b3f5c50ad50fba54604e0fb7df",
+      "block": "0x4c33ab6",
+      "idx": "0xd",
+      "logIndex": 30,
+      "gas": 1726304580000,
+      "raw_nonflash_and_gas_equal": true
+    },
+    {
+      "tx": "0xed0dbe2c52bf9903c2d6d45cebc98afdd6352854249ae1316623fbc0e2256d0b",
+      "block": "0x4bc23e0",
+      "idx": "0x5",
+      "logIndex": 6,
+      "gas": 1051322736000,
+      "raw_nonflash_and_gas_equal": true
+    }
+  ],
+  "unknownpool_and_conflict_counter_fixed": true,
+  "limitations": [
+    "Future ABANDON branch uses >=10000 complete blocks without continuity/profit falsification proof: NOT_ACCEPTED.",
+    "V3 Swap sqrtPrice/liquidity/tick bounds not validated, so general strict typed ABI NOT_ACCEPTED.",
+    "Only standard Flash topic observation accepted; absence does not exclude V2 flash swaps/nonstandard flash facilities."
+  ],
+  "code_sha256": "1c8afdb676ab545833d872b718a9108b2e95c888f024c3dc8f70843b1ac066c4"
+}
