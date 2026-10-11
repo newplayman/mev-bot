@@ -1,0 +1,1715 @@
+{
+  "full_closure_counts": {
+    "UNKNOWN": 33
+  },
+  "rows": [
+    {
+      "block": 85316971,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_4_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_unknown_or_unsupported_topic:0x5314098314219d6e1ce8e41fc5e6ec1ce2f06a9d583079fb6619af9bf6efdf41"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": {
+        "gas_native_wei": "9500478672000",
+        "gas_price_wei": 20008000,
+        "gas_units": 474834,
+        "source": "orders.json order_payload/estimated fields"
+      },
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": "42aeb8d91aa2c92347c4b79a86f4ec209d05a6602c1baf94a209a9f222589486",
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "9620540000000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20000000",
+        "gas_used_actual": "481027",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85316971,
+        "receipt_status": "0x1",
+        "request_id": "r044c-03457",
+        "request_path": "raw_cache/requests/r044c-03457.json",
+        "request_sha256": "7f475b0485abbb390777429c88ea9f53d9b01313c610ada03bf222a2a56d6a1e",
+        "response_item_id": "r044c-03457-10",
+        "response_path": "raw_cache/raw/r044c-03457.json",
+        "response_sha256": "3a64599feaaa3fcd0e84a41329a507b7476af09b7c5629415b35c6c87cd21b8b",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "Hit_unique3",
+      "tx_hash": "0x152399fe7910bcbce32ea06fc523abc353913b04d1aa89f711750e15913e3e7a",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85334618,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": {
+        "gas_native_wei": "9582150120000",
+        "gas_price_wei": 20180000,
+        "gas_units": 474834,
+        "source": "orders.json order_payload/estimated fields"
+      },
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": "c810e0334293f2b879b25652ca59a6aae4cafecb02acd55c00f5228ead08ea42",
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "8942193782000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20102000",
+        "gas_used_actual": "444841",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85334618,
+        "receipt_status": "0x1",
+        "request_id": 13,
+        "request_path": "B-formal-posthoc-high-root-review/fill-evidence/posthoc-root-fill/raw.jsonl",
+        "request_sha256": null,
+        "response_item_id": 13,
+        "response_path": "B-formal-posthoc-high-root-review/fill-evidence/posthoc-root-fill/raw.jsonl",
+        "response_sha256": "8cfd544a03bd50a8f3a5ac968300a0b045022e5a673c38422ee626748a22dfa8",
+        "source": "verified_posthoc_root_raw",
+        "source_file_sha256": "8cca982a2cac0136fd27a596dd5a3c28482e3cec296fd8e7cfec07ae2c244a40",
+        "source_line": 13,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "Hit_unique3",
+      "tx_hash": "0x4cf87f4d5f1623ebf9884f6544a93180ab4b62b227b76f2acca4fb8f14e3ed28",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85357488,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0xc4f02cd43bed595a7c3ee13e0ee1ec639470a7a0f374837ee7b910779d55f5ba",
+        "log_4_unknown_or_unsupported_topic:0xc4f02cd43bed595a7c3ee13e0ee1ec639470a7a0f374837ee7b910779d55f5ba",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1",
+        "log_9_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": {
+        "gas_native_wei": "9496680000000",
+        "gas_price_wei": 20000000,
+        "gas_units": 474834,
+        "source": "orders.json order_payload/estimated fields"
+      },
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": "96cc942370959e9da26c4e9f6213271bb12b4f69136aaf4b2876e99eef7bd778",
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "6984680000000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20000000",
+        "gas_used_actual": "349234",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85357488,
+        "receipt_status": "0x1",
+        "request_id": 29,
+        "request_path": "B-formal-posthoc-high-root-review/fill-evidence/posthoc-root-fill/raw.jsonl",
+        "request_sha256": null,
+        "response_item_id": 29,
+        "response_path": "B-formal-posthoc-high-root-review/fill-evidence/posthoc-root-fill/raw.jsonl",
+        "response_sha256": "dffa462f5e1ec98ee3d938aa79f3ca41452aed765f1d25089235487368c4fb61",
+        "source": "verified_posthoc_root_raw",
+        "source_file_sha256": "8cca982a2cac0136fd27a596dd5a3c28482e3cec296fd8e7cfec07ae2c244a40",
+        "source_line": 29,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "Hit_unique3",
+      "tx_hash": "0xd7e82a6d02c530e3ea1a3da5c963e25dbc9a0e3430a7fcd1d7683a59ec5929b1",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85323232,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x746f21fe05648a9e8098f95fa1f8f0de2346c844f3f17ccef6fc41f70890a580"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "8520601400000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20180000",
+        "gas_used_actual": "422230",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85323232,
+        "receipt_status": "0x1",
+        "request_id": "r044c-04621",
+        "request_path": "raw_cache/requests/r044c-04621.json",
+        "request_sha256": "2e7038ff35e8e26d37d5794c19b91690d310ba1d1568fc2a14ce83b326798f1e",
+        "response_item_id": "r044c-04621-9",
+        "response_path": "raw_cache/raw/r044c-04621.json",
+        "response_sha256": "d703c67ae8f88bd5e84820894b0a1c65b8d3b9fa46d993052841605bfdfd84d4",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-702147158",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x48fb3abfddbc99bdec4878f2cdbc7755fe0cb7f6a9100b9e19c94d98ab2e3e4d",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85322620,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_1_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_unknown_or_unsupported_topic:0x746f21fe05648a9e8098f95fa1f8f0de2346c844f3f17ccef6fc41f70890a580"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "7814342512000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20066000",
+        "gas_used_actual": "389432",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85322620,
+        "receipt_status": "0x1",
+        "request_id": "r044c-04477",
+        "request_path": "raw_cache/requests/r044c-04477.json",
+        "request_sha256": "c22943862cea6d54e6efcff19d0bd3022011f7247d221612361f7c2ac320db3c",
+        "response_item_id": "r044c-04477-11",
+        "response_path": "raw_cache/raw/r044c-04477.json",
+        "response_sha256": "d0f8345a0ad063049e7af847030d2e8d49929523c88ce675b83ed48f10c73e62",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-759199336",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xa453ab43edf18f0672009b8610e092c97332fe673f1c528ac6e7ba3044e24dd3",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85322844,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_4_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_7_unknown_or_unsupported_topic:0x746f21fe05648a9e8098f95fa1f8f0de2346c844f3f17ccef6fc41f70890a580"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "5719274784000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20044000",
+        "gas_used_actual": "285336",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85322844,
+        "receipt_status": "0x1",
+        "request_id": "r044c-04525",
+        "request_path": "raw_cache/requests/r044c-04525.json",
+        "request_sha256": "ceee1dbb15a536b44600863b5c6cf308b3a6deae975e8bd88af003f7561dd1aa",
+        "response_item_id": "r044c-04525-6",
+        "response_path": "raw_cache/raw/r044c-04525.json",
+        "response_sha256": "e803f4df346ce4e672bc187d55abc94e0b05a82bcba7b71ec1931f9762a80394",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-649017607",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xc63fae6d086681d36196e88b4d50dacaa8374e59a26358e1f58810f793c03b74",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85335306,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_1_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_2_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_unknown_or_unsupported_topic:0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1",
+        "log_6_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "5760920106566",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "5760920106566"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "5092566318000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20146000",
+        "gas_used_actual": "252783",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85335306,
+        "receipt_status": "0x1",
+        "request_id": "r044c-06373",
+        "request_path": "raw_cache/requests/r044c-06373.json",
+        "request_sha256": "80db740a7900fb85aee36907551976e49763b103318bdfc5fdaf7ec632c657b5",
+        "response_item_id": "r044c-06373-4",
+        "response_path": "raw_cache/raw/r044c-06373.json",
+        "response_sha256": "f530ab8b6a129d5713b28fdeea960bf32cda69fc3b23473f7f85101109eb279d",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "5760920106566",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "5760920106566"
+        },
+        "transfer_log_count": 3,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x1351d6b9bc3f43fd61619b14e6a189b6811106578273d0880b07d060c570060e",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85357489,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_unknown_or_unsupported_topic:0x5314098314219d6e1ce8e41fc5e6ec1ce2f06a9d583079fb6619af9bf6efdf41"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "9438279572000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20012000",
+        "gas_used_actual": "471631",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85357489,
+        "receipt_status": "0x1",
+        "request_id": "r044c-09229",
+        "request_path": "raw_cache/requests/r044c-09229.json",
+        "request_sha256": "5233b79cc60a3b587f4f2e7d0927604a859a5ed60c16297e03f474bdb3afa903",
+        "response_item_id": "r044c-09229-10",
+        "response_path": "raw_cache/raw/r044c-09229.json",
+        "response_sha256": "f0810d5bdb67a4760c7981bdaa530899127bcb79507dd2f9e6efb1440d18b27f",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "50946",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x4d23567b02c1b806d48dfdf90038f172fa06b39221d1d9f2d61efd83c918443f",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85301817,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+        "log_9_unknown_or_unsupported_topic:0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "6627046300000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20050000",
+        "gas_used_actual": "330526",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85301817,
+        "receipt_status": "0x1",
+        "request_id": "r044c-00733",
+        "request_path": "raw_cache/requests/r044c-00733.json",
+        "request_sha256": "7d73b2b3fe1d42f139c3819f4e17f4e557e54fe0d2f14cf120a3f8f507fa9644",
+        "response_item_id": "r044c-00733-2",
+        "response_path": "raw_cache/raw/r044c-00733.json",
+        "response_sha256": "8e2ac1fdfccbcf7bd089d750bb9d7c4c97a9323c18ae2c329bb5473552587868",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": "-58647490612067353",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x094f1d0753c850fe938c93c80c8c242b97825270ef72886efd1192ba532fa2d4",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85303236,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
+        "log_4_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_7_unknown_or_unsupported_topic:0x7dd684d9b29996680eb4c0ae7461d9983dadb8ebf5e04b3e99fae858334861b4"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "27006"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "5548683608000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20072000",
+        "gas_used_actual": "276439",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85303236,
+        "receipt_status": "0x1",
+        "request_id": "r044c-01033",
+        "request_path": "raw_cache/requests/r044c-01033.json",
+        "request_sha256": "e5caf8141945b0aecd966e1ff6793a453bce661e25d1b2f4102f05331c802e7a",
+        "response_item_id": "r044c-01033-5",
+        "response_path": "raw_cache/raw/r044c-01033.json",
+        "response_sha256": "d2afb93b30513c019a5df62212c1fcf346f1e0dab49c028f4d67b145537b2612",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "27006"
+        },
+        "transfer_log_count": 4,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x6e3d46aa436573e6dea6c08088b1940c6709a60bad9fbc9c1441a594abb184de",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85322515,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x746f21fe05648a9e8098f95fa1f8f0de2346c844f3f17ccef6fc41f70890a580"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "8246962360000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20104000",
+        "gas_used_actual": "410215",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85322515,
+        "receipt_status": "0x1",
+        "request_id": "r044c-04441",
+        "request_path": "raw_cache/requests/r044c-04441.json",
+        "request_sha256": "201ec8f17f020574f5f3b6a2bf9572701e66345e6fd2b80ef7726035b3484ab8",
+        "response_item_id": "r044c-04441-4",
+        "response_path": "raw_cache/raw/r044c-04441.json",
+        "response_sha256": "0b57f8a06babfc453b218c80eb4e064641faf8f7679a4effdd7da62714a7f625",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-718113342",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x6e4012ab3dd288055a96de1df6a33d1f4672ea5caeff8a1277b97d373fdc90a0",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85321514,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_3_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_6_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "8002513904000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20272000",
+        "gas_used_actual": "394757",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85321514,
+        "receipt_status": "0x1",
+        "request_id": "r044c-04249",
+        "request_path": "raw_cache/requests/r044c-04249.json",
+        "request_sha256": "b3bfa6e923c754b57d0aa1889f07db4bed992de2aeb9c451923d7847f965bc9a",
+        "response_item_id": "r044c-04249-0",
+        "response_path": "raw_cache/raw/r044c-04249.json",
+        "response_sha256": "1d05e611ca92725e3b4a560e0c29dd26eeca6de5d4c36ca4c73ce1d713f8cb6d",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "14618796518246",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xb7a5c90c4aae1127e281f8bf92fb3e5b50d60b6846c4692cadac0a38c67101bf",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85330942,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "5202072750000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20050000",
+        "gas_used_actual": "259455",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85330942,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05605",
+        "request_path": "raw_cache/requests/r044c-05605.json",
+        "request_sha256": "71bdb2bf6ef983920e95e06f035901a2d2519325f28751b900c10e6e6341efb1",
+        "response_item_id": "r044c-05605-10",
+        "response_path": "raw_cache/raw/r044c-05605.json",
+        "response_sha256": "81bb9cb2f8d33a34816864ccf789493fa79bed35c7229e04461c4fb525d370c9",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:from": "-1114951801346019753",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x2d0da4b4b5ecf7daa6d8d11318fbd45892a0b2de86e0d06d6d2b95621d7dc63b",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85350366,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_swap_pool_identity_unverified:event_emitter_only",
+        "log_5_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "8237186412000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20852000",
+        "gas_used_actual": "395031",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85350366,
+        "receipt_status": "0x1",
+        "request_id": "r044c-08377",
+        "request_path": "raw_cache/requests/r044c-08377.json",
+        "request_sha256": "51b9e06389a238a804bcbf630f5a726f6a7d2bbd8f710bec85bbe4049fd6e145",
+        "response_item_id": "r044c-08377-7",
+        "response_path": "raw_cache/raw/r044c-08377.json",
+        "response_sha256": "3017d21a94a83f9fc0087465411bd010fed803508c5b5bc41d9e64d6c7f3c361",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": "-198530845231946721964",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "73361183"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x5dc12ea3b965d9d1a2590e071c81c1cc9faec340d52d3da7d553d90798bc2c80",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85320457,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_12_swap_pool_identity_unverified:event_emitter_only",
+        "log_14_unknown_or_unsupported_topic:0x746f21fe05648a9e8098f95fa1f8f0de2346c844f3f17ccef6fc41f70890a580",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_unknown_or_unsupported_topic:0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83",
+        "log_9_unknown_or_unsupported_topic:0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "13323530758000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20182000",
+        "gas_used_actual": "660169",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85320457,
+        "receipt_status": "0x1",
+        "request_id": "r044c-04021",
+        "request_path": "raw_cache/requests/r044c-04021.json",
+        "request_sha256": "77a1795c179ff9bd6c295d9c7c94a82ec28f62fffca13ca6c09e1dce18fd9a92",
+        "response_item_id": "r044c-04021-1",
+        "response_path": "raw_cache/raw/r044c-04021.json",
+        "response_sha256": "717b597de3bba21b9f907c1f08bd5ae556ba8fe416bf765902dd92e40a661070",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-653033521",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 10,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x511d46e8925b3026deb5425891c60fb86380e3a32028d32a278f2b9af126b6f9",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85337118,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_11_swap_pool_identity_unverified:event_emitter_only",
+        "log_14_swap_pool_identity_unverified:event_emitter_only",
+        "log_15_unknown_or_unsupported_topic:0xe5b9f85c5caca875a8b78e5b2d88de86d7793cbff3d81ea4ecbec4c2b9ad7beb",
+        "log_1_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_4_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_7_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_8_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": "0",
+        "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "12215590992000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20196000",
+        "gas_used_actual": "604852",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85337118,
+        "receipt_status": "0x1",
+        "request_id": "r044c-06625",
+        "request_path": "raw_cache/requests/r044c-06625.json",
+        "request_sha256": "32193ba047a66b00284579a9c4ad8f8929ebb39679ebfc781179e4a9da221b91",
+        "response_item_id": "r044c-06625-9",
+        "response_path": "raw_cache/raw/r044c-06625.json",
+        "response_sha256": "7c0289c5eeb8cbd0f9d78d2e5914b90ff4db89eddeab36d03dc120ddcfa1cc85",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": "-567002550029170",
+          "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": "0",
+          "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:from": "18537859473172138367",
+          "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": "0"
+        },
+        "transfer_log_count": 9,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xb4aa53c6910eb5f9ed0984dbc2deae58abc581dcfa31dee6f07fb77a8836f926",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85312693,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_swap_pool_identity_unverified:event_emitter_only",
+        "log_5_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "4084725050000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20006000",
+        "gas_used_actual": "204175",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85312693,
+        "receipt_status": "0x1",
+        "request_id": "r044c-02821",
+        "request_path": "raw_cache/requests/r044c-02821.json",
+        "request_sha256": "91b595f8363ea50a49f371da4a502b170e07d7d1b4e03a88d300140d95076749",
+        "response_item_id": "r044c-02821-4",
+        "response_path": "raw_cache/raw/r044c-02821.json",
+        "response_sha256": "1206ad2fb197a213858131c5f0ccd785f3279a0e2328dcbe4d1af0462e27e7c0",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "-1686541175608881639424",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "190235904"
+        },
+        "transfer_log_count": 4,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x40a8a3386831344580a059172359b909a674e32fa5befcf658764f840eb712af",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85319472,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_5_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "4334460000000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20000000",
+        "gas_used_actual": "216723",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85319472,
+        "receipt_status": "0x1",
+        "request_id": "r044c-03877",
+        "request_path": "raw_cache/requests/r044c-03877.json",
+        "request_sha256": "e102f65a5a02c5d5ed8e8cbc516eb3ad02584b84155c937dd53c3960c06bf272",
+        "response_item_id": "r044c-03877-3",
+        "response_path": "raw_cache/raw/r044c-03877.json",
+        "response_sha256": "034d53263d5761655e10fb9dac52636c6958b165d7386601f2d6c5656530635c",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "22832190",
+          "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:from": "-30733382164791184579"
+        },
+        "transfer_log_count": 4,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xb522d70b369f3d1799d05cbc345ad3124910002b44ece9dddebfbeab87b786be",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85327642,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_1_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_unknown_or_unsupported_topic:0x1eeaa4acf3c225a4033105c2647625dbb298dec93b14e16253c4231e26c02b1d"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "5965298320000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20120000",
+        "gas_used_actual": "296486",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85327642,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05245",
+        "request_path": "raw_cache/requests/r044c-05245.json",
+        "request_sha256": "0b545500300879179f8a7db6ffd290d3e2a4a5d2327d98bb956950d1a2b0d5f7",
+        "response_item_id": "r044c-05245-9",
+        "response_path": "raw_cache/raw/r044c-05245.json",
+        "response_sha256": "527dece00b132acc42d917252eeba9ceb6794a3e3cf50efb0ccc9b0253867dcc",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xc7bdb65fe6bc6bfc054cb79e8234a232642df03612c110e63d14e2070559ec53",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85342623,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "9694640000000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20000000",
+        "gas_used_actual": "484732",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85342623,
+        "receipt_status": "0x1",
+        "request_id": "r044c-07393",
+        "request_path": "raw_cache/requests/r044c-07393.json",
+        "request_sha256": "57d98034eb3c97a00f987d1ce38dd8f3f906aa0186ae1be4a116d8fb5996e88e",
+        "response_item_id": "r044c-07393-3",
+        "response_path": "raw_cache/raw/r044c-07393.json",
+        "response_sha256": "cbf278e845cfd930cb5b7aad49e40b2da1ae1e6a0f76996e02e5740f0500c8b2",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+          "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0"
+        },
+        "transfer_log_count": 7,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x304c245955b4358078ed0d96fd7e1de603eba90f53eb263d1073e3a1a399aa00",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85355177,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x7724394874fdd8ad13292ec739b441f85c6559f10dc4141b8d4c0fa4cbf55bdb",
+        "log_11_unknown_or_unsupported_topic:0x3cfb523a4c38d88561dd3bf04805a31715c8b5fc468a03b8d684356f360dea99",
+        "log_13_unknown_or_unsupported_topic:0x3cfb523a4c38d88561dd3bf04805a31715c8b5fc468a03b8d684356f360dea99",
+        "log_15_unknown_or_unsupported_topic:0x1bb43f2da90e35f7b0cf38521ca95a49e68eb42fac49924930a5bd73cdf7576c",
+        "log_1_unknown_or_unsupported_topic:0x7970b0744fdb6cf0b120e5e0a5f4da3ab8cbec6d5d9ec8a4f327ccc1d8a5eb8b",
+        "log_5_swap_pool_identity_unverified:event_emitter_only",
+        "log_9_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "7330105728000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20004000",
+        "gas_used_actual": "366432",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85355177,
+        "receipt_status": "0x1",
+        "request_id": "r044c-09001",
+        "request_path": "raw_cache/requests/r044c-09001.json",
+        "request_sha256": "e47c03317887267e18a1df7ab8d8a4aa9272d94de3192fe245db2a01b3cbbbac",
+        "response_item_id": "r044c-09001-3",
+        "response_path": "raw_cache/raw/r044c-09001.json",
+        "response_sha256": "5e76783e755c84396d89a9b9ecd74ae45bf1abd2baa11640f7b31ee61b417066",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": "199999879651759561163",
+          "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-19996637"
+        },
+        "transfer_log_count": 9,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xb0290f885963ff9ec43a7b2a012985ad63110b060435af2fb3bef2ae852ec1b4",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85328993,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0xc76f1b4fe4396ac07a9fa55a415d4ca430e72651d37d3401f3bed7cb13fc4f12",
+        "log_11_swap_pool_identity_unverified:event_emitter_only",
+        "log_12_unknown_or_unsupported_topic:0x321ae10f17e879f1edb9b9cf44e3d8ba26c2dba15b6d985faf2fe32955675595",
+        "log_14_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_16_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_18_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_20_topics_missing",
+        "log_23_unknown_or_unsupported_topic:0x321ae10f17e879f1edb9b9cf44e3d8ba26c2dba15b6d985faf2fe32955675595",
+        "log_4_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_7_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_9_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+        "0xa30fa36db767ad9ed3f7a60fc79526fb4d56d344|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "11935113420000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20170000",
+        "gas_used_actual": "591726",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85328993,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05413",
+        "request_path": "raw_cache/requests/r044c-05413.json",
+        "request_sha256": "e779934d32a2cc8ea96d5d8377963dfb51d5d65868ed8e4a76d91c2930fc1250",
+        "response_item_id": "r044c-05413-2",
+        "response_path": "raw_cache/raw/r044c-05413.json",
+        "response_sha256": "7159eb52aac560dcfb9120414e1e2d809cfa1b2b36b368116518c64499d991b2",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+          "0xa30fa36db767ad9ed3f7a60fc79526fb4d56d344|actor:to": "0"
+        },
+        "transfer_log_count": 12,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xe56d37ca249363185e180c09c79fe139a90b1196f258ebdb5558a2da235e6351",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85364828,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_10_unknown_or_unsupported_topic:0x746f21fe05648a9e8098f95fa1f8f0de2346c844f3f17ccef6fc41f70890a580",
+        "log_2_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_4_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_8_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "6144656880000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20008000",
+        "gas_used_actual": "307110",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85364828,
+        "receipt_status": "0x1",
+        "request_id": "r044c-09913",
+        "request_path": "raw_cache/requests/r044c-09913.json",
+        "request_sha256": "ad6433ba1a12d3f64d287e903464e4acf95123745d0c449ce9df091013b8519d",
+        "response_item_id": "r044c-09913-11",
+        "response_path": "raw_cache/raw/r044c-09913.json",
+        "response_sha256": "9733d86499d967ff3b2ff5caafa8fd6ec5eb5080f17e54cd18f386b2d0e95dd9",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-202175679",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x22d2a0b1a3075a8919d5bf4ba473772ff663b49fe28fb188407993379d530de3",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85302481,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_12_swap_pool_identity_unverified:event_emitter_only",
+        "log_14_unknown_or_unsupported_topic:0x393c1cce9705f5fbf6aa25e4ada933289650f18a8e6d54aec98dbf555f8f128e",
+        "log_15_unknown_or_unsupported_topic:0x5603e2fc9937b376c2db1cb5e22c4c014732266ee2d1a5976fc7cb90689e6756",
+        "log_16_unknown_or_unsupported_topic:0xa615c02f8d2e4ed8939b003560300a25353b784438c2efaa9f20fb5303a4d6d8",
+        "log_4_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_5_unknown_or_unsupported_topic:0x8113d738abdcb6b38357e9d53a54a7157861a09031b453651f0fe7fe151f59df",
+        "log_8_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_9_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": "0",
+        "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "9686522928000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20208000",
+        "gas_used_actual": "479341",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85302481,
+        "receipt_status": "0x1",
+        "request_id": "r044c-00877",
+        "request_path": "raw_cache/requests/r044c-00877.json",
+        "request_sha256": "838b05f3b7aa4ee32aa18011c15e8f56b95f07b1e6fe690eca8821565296bbc5",
+        "response_item_id": "r044c-00877-4",
+        "response_path": "raw_cache/raw/r044c-00877.json",
+        "response_sha256": "f6d102167d198ae67eff403f25ce2a2f6abed9433bfef5935c22d2a55a8c3c15",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:from": "-919069998118509170511152",
+          "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": "0",
+          "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 8,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xc0c8a71b73dd095fedd5f278d2a35d3f1b2e91ef2851b7996fb02a032a7325cf",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85361233,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_1_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "3943048648000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20174000",
+        "gas_used_actual": "195452",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85361233,
+        "receipt_status": "0x1",
+        "request_id": "r044c-09613",
+        "request_path": "raw_cache/requests/r044c-09613.json",
+        "request_sha256": "bb2897d0f0ee2f5ce21c543a0eb0409c060467250f139d50e5239e80b0a55406",
+        "response_item_id": "r044c-09613-2",
+        "response_path": "raw_cache/raw/r044c-09613.json",
+        "response_sha256": "8c42d3d65cdaa2d213b812435ba1d04aa5a163e110ddd0c27a86254eb8927551",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:from": "-78991083859111341918"
+        },
+        "transfer_log_count": 3,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xef04d1b35fa9559770c0af306422ed1d786ef26ae6feaf2cb3855a7f827ddcde",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85328907,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "5189705560000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20098000",
+        "gas_used_actual": "258220",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85328907,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05401",
+        "request_path": "raw_cache/requests/r044c-05401.json",
+        "request_sha256": "b5535d4d4d758d8eaf42d1f0a161f271f9c02a8b42f2c6efd57bf3fad36b3008",
+        "response_item_id": "r044c-05401-4",
+        "response_path": "raw_cache/raw/r044c-05401.json",
+        "response_sha256": "d194f7a61b13320dddd9c796e322dc0ea4431a3f1ee9b0af4e90ac4c6e06ecc6",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "6244747626946",
+          "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": "0"
+        },
+        "transfer_log_count": 6,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x70bf096733d87797fee6b5f16e47abfb90c3834fa124feb1f70d257a3994d790",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85326665,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_12_swap_pool_identity_unverified:event_emitter_only",
+        "log_14_unknown_or_unsupported_topic:0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+        "log_15_unknown_or_unsupported_topic:0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a",
+        "log_4_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_5_unknown_or_unsupported_topic:0x8113d738abdcb6b38357e9d53a54a7157861a09031b453651f0fe7fe151f59df",
+        "log_8_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_9_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+        "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": "0",
+        "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "8743933290000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20074000",
+        "gas_used_actual": "435585",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85326665,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05125",
+        "request_path": "raw_cache/requests/r044c-05125.json",
+        "request_sha256": "f7d44326768092570ec83d37abd59fb9642bbef4d3ecafee9ad4dc423e4d04de",
+        "response_item_id": "r044c-05125-11",
+        "response_path": "raw_cache/raw/r044c-05125.json",
+        "response_sha256": "aab33207322a0d2d3423567c5587fcec57f042bd57f5d575edd574cfafa8d76d",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+          "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": "0",
+          "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:from": "-4975007364945135450000",
+          "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": "0"
+        },
+        "transfer_log_count": 8,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x364174fb3f0544a0760178813a1ad70cb92723243e0980a032f7369a9cf35dbe",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85332906,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_1_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:from": "0",
+        "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "6073621988000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20012000",
+        "gas_used_actual": "303499",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85332906,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05953",
+        "request_path": "raw_cache/requests/r044c-05953.json",
+        "request_sha256": "f681bb3a6453cfcd49ed7b5096ef30deea1608b3e127c5895e288feb220cdd22",
+        "response_item_id": "r044c-05953-10",
+        "response_path": "raw_cache/raw/r044c-05953.json",
+        "response_sha256": "e4cb6fb0add6a90a0b74fd64df98c95ad3e1e0c2e6029b4ea6c161f33304cdb6",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:from": "0",
+          "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0"
+        },
+        "transfer_log_count": 4,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x30a7d690b41834ac7c688fe1030da9a0b5091902ebb65562412296c3fb3eb061",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85359114,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x205442d60b70af1203d43cab62352c3b69b94f091be32fe683198057282b5c92",
+        "log_9_unknown_or_unsupported_topic:0x8619026a40d38bedb4002fe511cea4bc4a9b336710efe8f21a61869a7ee0f02a"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "6655520000000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20000000",
+        "gas_used_actual": "332776",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85359114,
+        "receipt_status": "0x1",
+        "request_id": "r044c-09373",
+        "request_path": "raw_cache/requests/r044c-09373.json",
+        "request_sha256": "752b3b889cc9c9b27ec4cbdf9e93aaa362ed09eff3aeb8639bee83db43b80e3a",
+        "response_item_id": "r044c-09373-11",
+        "response_path": "raw_cache/raw/r044c-09373.json",
+        "response_sha256": "3e077f7bbd2fef993069a42322f865a457eb835efeaadbf2490c14ccdd0d937b",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+          "0x980dcf6766fa79f5cf0c4aadb3ab477ff15a9619|actor:from": "-6560216151561840"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x5af9090995171f1e2ef19351fc4eace5c4fe1565c7c9f979898db155f4ec4514",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85337386,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0xc6a377bfc4eb120024a8ac08eef205be16b817020812c73223e81d1bdb9708ec",
+        "log_2_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_3_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_7_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "6175199500000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20050000",
+        "gas_used_actual": "307990",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85337386,
+        "receipt_status": "0x1",
+        "request_id": "r044c-06649",
+        "request_path": "raw_cache/requests/r044c-06649.json",
+        "request_sha256": "a44ac9f0ba43d5a4fa560db308d48109b165e93d99ee80673d2e49849699e74d",
+        "response_item_id": "r044c-06649-10",
+        "response_path": "raw_cache/raw/r044c-06649.json",
+        "response_sha256": "c62e9f02bc126f30a40f12b405e3684fb29ecffdcb8b51a51e76d9cde46b36c0",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+          "0xc0d6457c16cc70d6790dd43521c899c87ce02f35|actor:from": "-1074700338687661866"
+        },
+        "transfer_log_count": 5,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x1f21fceca70cac6b57aaa57337ac586fee63d9b9f1620acd660145ec6959e78e",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85315608,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_10_swap_pool_identity_unverified:event_emitter_only",
+        "log_4_unknown_or_unsupported_topic:0x1eeaa4acf3c225a4033105c2647625dbb298dec93b14e16253c4231e26c02b1d",
+        "log_7_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "0",
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "9949633984000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20032000",
+        "gas_used_actual": "496687",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85315608,
+        "receipt_status": "0x1",
+        "request_id": "r044c-03157",
+        "request_path": "raw_cache/requests/r044c-03157.json",
+        "request_sha256": "7ec72afe5026f14309f3b2d415352775abae8cf3b0c6b8df0e6a512226d3c6c2",
+        "response_item_id": "r044c-03157-3",
+        "response_path": "raw_cache/raw/r044c-03157.json",
+        "response_sha256": "7bde04535fc6b72572056090fa7afcf5e843c5a63dc38acf8ccda45e021e94d1",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "0",
+          "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": "0",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0"
+        },
+        "transfer_log_count": 9,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xd78b1a6208bdd52097d0cf06fc5dfa3335966d90062ffd2c859ede50702e187b",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85331417,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_5_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "10495930900000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20230000",
+        "gas_used_actual": "518830",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85331417,
+        "receipt_status": "0x1",
+        "request_id": "r044c-05701",
+        "request_path": "raw_cache/requests/r044c-05701.json",
+        "request_sha256": "f8e9f1b77ca77520de2857cb72a95e57d9b8679316531c01049f2693f27d6f18",
+        "response_item_id": "r044c-05701-9",
+        "response_path": "raw_cache/raw/r044c-05701.json",
+        "response_sha256": "63a0888affb998171621b5434076309526644fc638ddc90ed0116d32129ca323",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "0",
+          "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0"
+        },
+        "transfer_log_count": 7,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0xdcfc481d173a04554b841701d4717e65396b668b0e344583a511795c81a25384",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    },
+    {
+      "block": 85333309,
+      "closure_status": "OBSERVED_ATOMIC_CYCLE",
+      "flow_errors": [],
+      "flow_unknown_reasons": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x884019cdabfa215e4070506315d5229976579e94ea3546a3328cccc7b0203119",
+        "log_10_swap_pool_identity_unverified:event_emitter_only",
+        "log_12_unknown_or_unsupported_topic:0x60a3852816741eb5fed59f47b27cf7d09565fdd01cf901e7e2ff10a4f9e8fa62",
+        "log_4_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "full_economic_closure": "UNKNOWN",
+      "gas_from_order_payload": null,
+      "gross_by_asset_actor_raw": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "164335"
+      },
+      "internal_native": "UNKNOWN: no transaction trace",
+      "order_key": null,
+      "receipt_cashflow": {
+        "actual_gas_fee_native_wei": "13935590704000",
+        "deposit_withdrawal_annotations": [],
+        "effective_gas_price_wei": "20056000",
+        "gas_used_actual": "694834",
+        "internal_native": "UNKNOWN: receipt logs do not expose internal native transfers",
+        "receipt_block": 85333309,
+        "receipt_status": "0x1",
+        "request_id": "r044c-06013",
+        "request_path": "raw_cache/requests/r044c-06013.json",
+        "request_sha256": "00c544611da095a31932f1ef4b9ae56a311ed9e02086fb152501f8c3b2134d28",
+        "response_item_id": "r044c-06013-4",
+        "response_path": "raw_cache/raw/r044c-06013.json",
+        "response_sha256": "68eb6c4e8939eee8f169235ad740f2f9ef79b34aff92b08b7e60572cde4bba70",
+        "source": "R044C_final_root raw_cache",
+        "source_file_sha256": null,
+        "source_line": null,
+        "status": "verified_frozen_receipt",
+        "transfer_delta_by_token_actor_raw": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "0",
+          "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "164335"
+        },
+        "transfer_log_count": 8,
+        "tx_value_native_raw": "0x0",
+        "wrapped_mint_burn_added_as_extra_cash": false
+      },
+      "scope": "FN_SHA256_30",
+      "tx_hash": "0x1990cd5545aef9cfaffae43e4fed908c56a6d2b2a20895053d941019ee72975f",
+      "tx_value": "0x0",
+      "wrapped_native_double_counted": false
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "C_input_sha256": {
+    "candidate_universe.json": "8844a811a241ef47f858f7c5b53a32facc9b1d6f88d917bbaf901bf95d7141e1",
+    "closure_tx_details.json": "0ab846a5804c3ea8e1c55c0462e8be7d704e9f8605c6a3487bdf816d83b4edd6",
+    "counterparty_comparison.json": "3b55872b88d273bc151d09518c6af4fce834976b98ac31084cdbcabc8c9f2907",
+    "hit_economics.json": "b67cd4cb065ed702357b5186ca429429ff66705c091ac7bc142f6d0a7d902c75",
+    "order_comparison.json": "7b49806762b4a889d9748154d7d6b3376e7d5cd727daa0d7c5f4fc1e187e53bb",
+    "orders.json": "2417a5c6c60d4a94155830832f855ad873cbaa11739ac154fe4f2b5e95a263fb",
+    "signals.json": "f12c2ab9e00482091c11fb9588492e18fd2e43b3eaefaa49d52cd2ccf4fc1441"
+  },
+  "C_manifest_sha256": "89b8493210f60e689d9bc2a8b1c325ddc0d34c36ac04c4af74e6b9846dd28cf4",
+  "C_raw_cache_ledger_matches_manifest": true,
+  "C_raw_cache_ledger_sha256": "aa7d99c17551b3f6bd7fb0baf59589d0f229cf6d8d83b3ac7bebf5d4c844f6b9",
+  "C_source_sha_file_sha256": "e32ad690b0a8275962370433955224e51fe20e917d24fca40e32fe0177c7a4eb",
+  "FROZEN_SHA256_file": "03cd64702278337e18b3fedd4d1f8fa0c2e90805535ced2c3360436cb4d530f1",
+  "formal_pack_checks": [
+    {
+      "actual_sha256": "6dcafdaee0a36b6ffde54ed41cf87b3092a49881330f7e540734b8ad4dcf418d",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/ACCEPTANCE.json",
+      "recorded_sha256": "6dcafdaee0a36b6ffde54ed41cf87b3092a49881330f7e540734b8ad4dcf418d",
+      "verified": true
+    },
+    {
+      "actual_sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/bridge.range_ledger.jsonl",
+      "recorded_sha256": "1ed07c7ceee52934f2cdeb05d7e6ac8473e8261f58c77bd617b05e4d09b9fdac",
+      "verified": true
+    },
+    {
+      "actual_sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/decisions.jsonl",
+      "recorded_sha256": "336972d689c97180b040fdca937da87be3874a778280709cde1e6872f122c05b",
+      "verified": true
+    },
+    {
+      "actual_sha256": "89a7bcbf2c72390ce68581ddcc7a7ec34e678ca7afe1f3a6f1ffa3f5bb6de6a4",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/metrics.json",
+      "recorded_sha256": "89a7bcbf2c72390ce68581ddcc7a7ec34e678ca7afe1f3a6f1ffa3f5bb6de6a4",
+      "verified": true
+    },
+    {
+      "actual_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/rpc.responses.jsonl.gz",
+      "recorded_sha256": "1b6ae9d77272ebee0c7c4c4883bfacae7c957d1dc2b12296637b975eeb9a51ef",
+      "verified": true
+    },
+    {
+      "actual_sha256": "35ca2c0c9f4ad0ba9f7d42c250e51a63d82629c8d77fa4f502ffccce4c82fcbd",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/run_config.json",
+      "recorded_sha256": "35ca2c0c9f4ad0ba9f7d42c250e51a63d82629c8d77fa4f502ffccce4c82fcbd",
+      "verified": true
+    },
+    {
+      "actual_sha256": "22d35bdc438f010466f5dc1632c22e9809279885a9fa3bab1678e296ee9813a2",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/run_invocation.json",
+      "recorded_sha256": "22d35bdc438f010466f5dc1632c22e9809279885a9fa3bab1678e296ee9813a2",
+      "verified": true
+    },
+    {
+      "actual_sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/formal/tri_decisions.jsonl",
+      "recorded_sha256": "3924d97648433cf5dddd33fac1707c17b1a4b7d87c3dc63c8bb69e9ad7a9fe72",
+      "verified": true
+    },
+    {
+      "actual_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/INPUTS_MANIFEST.json",
+      "recorded_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+      "verified": true
+    },
+    {
+      "actual_sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/pair_persistence.json",
+      "recorded_sha256": "9e6c5e80bac38e276942cfe3ca6af66db3315a90a06146c2ae057232067fe7d6",
+      "verified": true
+    },
+    {
+      "actual_sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/shrink_audit.json",
+      "recorded_sha256": "86b75e8d85eacd0ba4dc4d289ea8cea35e0ffd0b0219ec799bb0f52bebfd2266",
+      "verified": true
+    },
+    {
+      "actual_sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/tax_cache.json",
+      "recorded_sha256": "c61f0dde1338f156744304105bf8064b9a99e17ad74196a52d5468c409ce36b9",
+      "verified": true
+    },
+    {
+      "actual_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json",
+      "recorded_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+      "verified": true
+    },
+    {
+      "actual_sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.shrink1.json",
+      "recorded_sha256": "023aa448dbf58a8d6064b6e1c14e0850493e848863bc727c666cb7fcd2505e60",
+      "verified": true
+    },
+    {
+      "actual_sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.shrink2.json",
+      "recorded_sha256": "e284b4c15b00b5f05b4c49a7b7b286c58225792f799808127761b0e8e72dc919",
+      "verified": true
+    }
+  ],
+  "formal_pack_verified_count": 15
+}

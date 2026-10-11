@@ -1,0 +1,57 @@
+{
+  "artifacts": {
+    "fp_historical_quotes.json": "437a656f07fc039808100a9007f22dfe936670157d0fd9b753ebc89e35b0f554",
+    "gaps.json": "87f0b173f8200454f40a2f7ec97a499e257a559830c7d80a30db8279c77b26e6",
+    "gate_attempt.json": "ec4f91455172e682333036e5f7e4ad726b217a3d6777ed8d251ce5b15e94f944",
+    "hit_fn_economic_closure.csv": "f2a84eae2a86113835b48613aeef348807711ba54ffbca61f36a4e0c604525ae",
+    "hit_fn_economic_closure.json": "8896d0252ff4c3cad5a44757dbc738ccb9ea1455c5b77ef3ddac1555478e952f",
+    "no_signal_reasons.csv": "a8a57ad96769a3916d7411b9211c80f34ad7bc722572b04a7e1157a0eee81401",
+    "no_signal_reasons.json": "7efd52ce5b04f0104cd4791ba9f213db066cbc2de5d5d3edac2d56c0497a88eb",
+    "raw_cache_ledger.jsonl": "40e721e7d43642bef51d23d591d9426b187a5aec00841dbce2d4a8ad68da4291",
+    "reason_buckets.csv": "2f9bbbd7a439850c061936f3db8a3fcf7df1e02dae352a8faf197763138fadb0",
+    "reason_buckets.json": "69a8c82e31595300160a9d7274c9cec5af4336c7988bb10227a3e7d03752db78",
+    "source_sha256.json": "686f6e720a180892adadfc2d1ff7ffb8404a79dd6e839df0973db67a8c5733eb",
+    "summary.json": "c16551d4003f82483f660c0e710a017d892795a2849e8e1a3fdc2f21ea3da4fb",
+    "upper_bound.json": "e9ccfc52bf3a0e730a83a022b4b65f1a9c5bf88647510f149c72c80d1b89f123"
+  },
+  "counts": {
+    "fn": 759,
+    "fn_no_signal": 123,
+    "fn_signal_no_order": 636,
+    "fp_upper": 261,
+    "hit_order_rows": 5,
+    "hit_unique_tx": 3,
+    "orders": 269,
+    "unknown_order": 3
+  },
+  "fp_selector": "SHA256(order_key UTF-8) ascending, first 30 of FP upper rows",
+  "route_observations": {
+    "three_plus_swap_candidate": 146,
+    "two_swap_candidate": 490
+  },
+  "rpc": {
+    "code_check_count": 12,
+    "code_hash_verified_count": 0,
+    "collector_error": "TimeoutError: timed out",
+    "economic_cap": 500,
+    "economic_elements": 12,
+    "elements_charged": 12,
+    "ledger_sha256": "40e721e7d43642bef51d23d591d9426b187a5aec00841dbce2d4a8ad68da4291",
+    "quote_call_count": 0,
+    "raw_cache": "out/r044d/data/raw_cache",
+    "status": "locked_unknown",
+    "task_cap": 2999
+  },
+  "rpc_status": "One batch of 12 eth_getCode elements dispatched; transport timed out, response hash retained, collector locked with no retry. Subsequent diagnostics replay used locked ledger only.",
+  "source_manifest_sha256": "89b8493210f60e689d9bc2a8b1c325ddc0d34c36ac04c4af74e6b9846dd28cf4",
+  "task": "R044D",
+  "tri_overlap_is_not_same_path": true,
+  "execution_evidence": {
+    "commands.txt": "e25b8bf12eab63f74e53a02a928e8915f12b1a58207708f77d18b1d6c5faf554",
+    "diagnostics.stdout.log": "828ab9dd231a33f141dcb2b44d255acb03c993c34ae819b1ca1324886c4330cc",
+    "fp_quote_collection.stdout.log": "828ab9dd231a33f141dcb2b44d255acb03c993c34ae819b1ca1324886c4330cc",
+    "pycompile.stdout.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tests.stdout.log": "532f3be1e72a88027daed67c0454c582ff1275a04de2a4beb43cfa40791ac467"
+  },
+  "report_sha256": "9ce88727e62e854f2eb56cfe13da9b74c0bc5f4ef82553217b6077fe4919279e"
+}

@@ -1,0 +1,1416 @@
+{
+  "closure_status_counts": {
+    "UNKNOWN": 33
+  },
+  "counts": {
+    "fn": 759,
+    "fn_no_signal": 123,
+    "fn_signal_no_order": 636,
+    "fp_upper": 261,
+    "hit_order_rows": 5,
+    "hit_unique_tx": 3,
+    "orders": 269,
+    "unknown_order": 3
+  },
+  "degenerate": [
+    {
+      "bucket": "tax_UNKNOWN_failclosed",
+      "excluded_from_total_judgment": true,
+      "n": 0,
+      "status": "DEGENERATE"
+    },
+    {
+      "bucket": "gas",
+      "excluded_from_total_judgment": true,
+      "n": 0,
+      "status": "DEGENERATE"
+    },
+    {
+      "bucket": "cooldown",
+      "excluded_from_total_judgment": true,
+      "n": 0,
+      "status": "DEGENERATE"
+    },
+    {
+      "bucket": "UNKNOWN",
+      "excluded_from_total_judgment": true,
+      "n": 0,
+      "status": "DEGENERATE"
+    }
+  ],
+  "fp_quote_outcomes": {
+    "code_checks_dispatched": 12,
+    "code_hash_verified": 0,
+    "nominal_outputs": 0,
+    "quote_calls": 0,
+    "unknown_samples": 30
+  },
+  "fp_selection": {
+    "n": 30,
+    "rows": [
+      {
+        "block_tag": "0x51644f9",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9513774024000",
+          "gas_price_wei": 20036000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "c4cd41946413bfae900a3e73e13497269163adc1ca79425c725e7fad06ee51be",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85345529,
+        "source_line": 33243,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x51596e3",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9685663932000",
+          "gas_price_wei": 20398000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "d9ad2d0f3a8091e6e9eb00d58058471c3159e7b5538c2f276ef02e27e6a2fa19",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85300963,
+        "source_line": 2037,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5159e72",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9528019044000",
+          "gas_price_wei": 20066000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "de5ccbe1bfbc4574e1a6c5af98deec88f725cad5db6227706444fe3609354750",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85302898,
+        "source_line": 3282,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x51615aa",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9498579336000",
+          "gas_price_wei": 20004000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "ff76c0834f1ea90c73ed974a1d52082c82a637b435257ad630cd8ddbcf183c58",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85333418,
+        "source_line": 25168,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515d873",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9532767384000",
+          "gas_price_wei": 20076000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "06fd3fb7562aac6c20e29b7bc2a41d132aadd9435bf49c7c4598a4fb25480088",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85317747,
+        "source_line": 13105,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x516760f",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9511874688000",
+          "gas_price_wei": 20032000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "2cc07975e3a776cab3d1fd24fe09d4cfe590288064649f85ea5d34a9cfa37c0e",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85358095,
+        "source_line": 38595,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5162dd3",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9560307756000",
+          "gas_price_wei": 20134000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "4c76e9ab47788dcf7acff5265d9329773b8867c1a4c68e196c2c37a449a731f6",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85339603,
+        "source_line": 29996,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x516773f",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9511874688000",
+          "gas_price_wei": 20032000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "f425b6712ca53286a1a7122a32ebd234197ac248616ea6cfc2bcef3520fe7611",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85358399,
+        "source_line": 38740,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515b6be",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9513774024000",
+          "gas_price_wei": 20036000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "23f926822f6508dd9ec8357b7b7502d81085e3f58a9023ce717c1e2d8d26b33c",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85309118,
+        "source_line": 7366,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x516594c",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9577401780000",
+          "gas_price_wei": 20170000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "8501036508f374cc2dbd665ea371863048ddad4612f3cb7cf26c6f52373e96b3",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85350732,
+        "source_line": 35582,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515d569",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9500478672000",
+          "gas_price_wei": 20008000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "74952bc5f9748f61b3dc718efab09bc73d8d54e558fd28aac9ea0f9844c727f2",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85316969,
+        "source_line": 12538,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5159a6d",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9559358088000",
+          "gas_price_wei": 20132000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "bd16245f1531d9b699e5ee80a6675469530d5734f64b575d407f4ebdf857e171",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85301869,
+        "source_line": 2588,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5161a65",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9582150120000",
+          "gas_price_wei": 20180000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "283598dbe2ea6944cc32dacb25e2bb5c70ea28983c75df42bb2de853939dcaf6",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85334629,
+        "source_line": 26274,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515935b",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9547012404000",
+          "gas_price_wei": 20106000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "353ecb7e4208e88afc51ed8bd9fd7aac17d7f09bb9efb137581a675d0e000b84",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85300059,
+        "source_line": 1295,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515b6be",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9513774024000",
+          "gas_price_wei": 20036000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "a7cd8c475b86452265c7bbd8c64c1420c069e04b99c677f46ccae5a5f72f2a47",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85309118,
+        "source_line": 7369,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515d56a",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9500478672000",
+          "gas_price_wei": 20008000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "4c703eb4e47947a6da88b829fa97f9f4eff7ab2c333007ed1e5c1ac15b7bf393",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85316970,
+        "source_line": 12579,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x51595ec",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9685663932000",
+          "gas_price_wei": 20398000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "da1d2e661d65c59a8cc7e2e9516cead013210320d1d0b716169d8e817f5e5f15",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85300716,
+        "source_line": 1873,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5161542",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9498579336000",
+          "gas_price_wei": 20004000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "2c16d997f1574d2d60fd420460234e4f67eaf239357752a59addb0a2544de16d",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85333314,
+        "source_line": 25118,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5162e90",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9517572696000",
+          "gas_price_wei": 20044000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "07f36f7ccd852c0c8881e0eebc9ac00b779d60b02f90982da8ab23f93c3af0a1",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85339792,
+        "source_line": 30181,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515d56a",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9500478672000",
+          "gas_price_wei": 20008000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "1b7e958df30aba6a19cabf1bb0b506ebf48e0523e308d9f690801c5ff3d02601",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85316970,
+        "source_line": 12567,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515b269",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9519472032000",
+          "gas_price_wei": 20048000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "b12decf9836fc3cb24d90cd71f0cbdd5f3dfb89abe47622cab9ad873c6d67808",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85308009,
+        "source_line": 6570,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515935b",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9547012404000",
+          "gas_price_wei": 20106000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "3bc819f008a03fa150555a2fdf71e4fe6823776d29d0993142d385e877ee0ec6",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85300059,
+        "source_line": 1298,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5162d8d",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9560307756000",
+          "gas_price_wei": 20134000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "ba7352fc1422e950133dc5b6ae7d8ab469512de1c162b250e4d2af214d482b7d",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85339533,
+        "source_line": 29952,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515aca6",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9549861408000",
+          "gas_price_wei": 20112000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "c7785e2405fb4d3eb4886a7500724773dd9a6b09a731636bb2de56ec4be3a0b5",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85306534,
+        "source_line": 5686,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5159331",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9547012404000",
+          "gas_price_wei": 20106000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "3c71835709058deabfec48f1d9060da76b5ca94c177e7a7cae5bc9d27adf6712",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85300017,
+        "source_line": 1173,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x51673b0",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9496680000000",
+          "gas_price_wei": 20000000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "a8f20ff34c27f03d23a067a095eebe849e41d05930da000b6d24e0c010583a6a",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85357488,
+        "source_line": 38374,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x515ec1a",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9513774024000",
+          "gas_price_wei": 20036000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "b134fc14e44a7d1e0e99f421ce2700f47692b5995b8a65c0568a788a9e4eca05",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85322778,
+        "source_line": 17802,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x516760e",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9511874688000",
+          "gas_price_wei": 20032000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "6f2a6c80595ccd6c12d100295074d511313523b51157e96d6ffd0accdcfad630",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85358094,
+        "source_line": 38590,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x51610b7",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9560307756000",
+          "gas_price_wei": 20134000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "4dbb38501d061906afe44066ff44b8f823e001d8b7474366b8de5f4b361092ca",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85332151,
+        "source_line": 24142,
+        "tax_status": "UNKNOWN"
+      },
+      {
+        "block_tag": "0x5167610",
+        "classification": "UNKNOWN",
+        "gas_from_order_payload": {
+          "gas_native_wei": "9511874688000",
+          "gas_price_wei": 20032000,
+          "gas_units": 474834,
+          "source": "orders.json order_payload/estimated fields"
+        },
+        "order_key": "75fbfa0f9a7b4dad4c2ea38c0cb7402a3c48a7372c876e69b8638d32e605e0b7",
+        "params": null,
+        "params_sha256": null,
+        "raw_return": null,
+        "raw_sha256": null,
+        "reason": "router_quoter_evidence_missing",
+        "route": "UNKNOWN",
+        "signal_block": 85358096,
+        "source_line": 38602,
+        "tax_status": "UNKNOWN"
+      }
+    ],
+    "rule": "SHA256(order_key UTF-8) ascending, first 30 of FP upper rows"
+  },
+  "multi_reason_tx_count": 580,
+  "no_signal_unknown_count": 123,
+  "reason_buckets": [
+    {
+      "bucket": "tax_UNKNOWN_failclosed",
+      "gross_by_asset_actor_raw": {},
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 0
+    },
+    {
+      "bucket": "tri_state_incomplete",
+      "gross_by_asset_actor_raw": {
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "0",
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": "0",
+        "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:to": "0",
+        "0x065d8054d16e7c54b8a04e1d9a6c205f314e566a|actor:to": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "17441391832876",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "4628706455481304",
+        "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b|actor:to": "0",
+        "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:from": "0",
+        "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": "0",
+        "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": "0",
+        "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0",
+        "0x1a911bb954daa9cb38513423075be74450351e18|actor:from": "0",
+        "0x1a911bb954daa9cb38513423075be74450351e18|actor:to": "0",
+        "0x1d11f0496982706c5e14a514d4e79f2e6bde4516|actor:to": "0",
+        "0x20024e485c0b22b42855589700721b28320a7777|actor:to": "0",
+        "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": "0",
+        "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": "0",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": "0",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0",
+        "0x322f0929c4625ed5bad873c95208d54e1c003b2d|actor:to": "0",
+        "0x3458e003f6ed93df0f537b8acac6fbe08e41247f|actor:to": "0",
+        "0x385f4f8ae47651ce5f58f5265395a669f8281e18|actor:to": "0",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": "0",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:to": "0",
+        "0x401cdfb51d7b61478ed5b8320923fd20f8a6d302|actor:to": "0",
+        "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:from": "0",
+        "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:to": "0",
+        "0x45242320dbb855eea8fd36804c6487e10e97fcf9|actor:to": "0",
+        "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": "0",
+        "0x4ea005168d7f09a7a0ba9d1def21a479950e44c2|actor:to": "0",
+        "0x520cd3503c2401e8ad2375256a2738b869f8d569|actor:to": "0",
+        "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:from": "0",
+        "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-434237",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "2626930",
+        "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:from": "0",
+        "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:to": "0",
+        "0x6330d8c3178a418788df01a47479c0ce7ccf450b|actor:to": "0",
+        "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:from": "0",
+        "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:to": "0",
+        "0x7066a64c24e4206cd62e83bf198c1e7eb361f51e|actor:to": "0",
+        "0x812486eaea648819853f8e372dc9f1516c7868bd|actor:to": "0",
+        "0x8cf7bae9ac9d3e8bf81debcd2b6171335b0d7fc3|actor:to": "0",
+        "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:to": "0",
+        "0x91a2dae9699f0b82540b5886b0d8759c22820ba3|actor:to": "0",
+        "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:from": "0",
+        "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:to": "0",
+        "0x9cd98335bf89dd71d01262434d574305d82c6e67|actor:to": "0",
+        "0xa241395adcdf456f6dc04d1bc02b18e6f4c4052c|actor:to": "0",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:from": "0",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0",
+        "0xaaf877c3db84f0463972a74be0674790dec42767|actor:to": "0",
+        "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": "0",
+        "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b|actor:to": "0",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:from": "0",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:to": "0",
+        "0xba0adfb70820ceccf5c2a3ffda44698fb7202bb8|actor:to": "0",
+        "0xc60ba256b44334a0cd2c7242e98b88f031abb006|actor:to": "0",
+        "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:to": "0",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:from": "0",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:to": "0",
+        "0xce24439f2d9c6a2289f741120fe202248b666666|actor:from": "0",
+        "0xce24439f2d9c6a2289f741120fe202248b666666|actor:to": "0",
+        "0xcf211f38d702b99e2428b8038e6073c11c5ebca0|actor:to": "0",
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec|actor:to": "0",
+        "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68|actor:to": "0",
+        "0xd7321801caae694090694ff55a9323139f043b88|actor:to": "0",
+        "0xdff4e27df27493dc3d66f47955ce7d5e9ba96567|actor:to": "0",
+        "0xe28f71aceb61989eb9bd299116f8bea120b2dec3|actor:to": "0",
+        "0xe55fa1af419a1c2c6a63b36f8b37e5b7ef68ef49|actor:to": "0",
+        "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": "0",
+        "0xe93237c50d904957cf27e7b1133b510c669c2e74|actor:to": "0",
+        "0xeac1fd04981fc464b2ce5ce78a075eb30bc60613|actor:to": "0",
+        "0xedbf91223639800bcd5756815caf908df3b890be|actor:to": "0",
+        "0xef896e9f60adfab7ad02751dcaa2146ea98b10f5|actor:to": "0",
+        "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:from": "0",
+        "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:to": "0",
+        "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": "0",
+        "0xf973b83766e8d93d67e0c1e8eb4b25f2b6b91e06|actor:to": "0"
+      },
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 516
+    },
+    {
+      "bucket": "profit_threshold",
+      "gross_by_asset_actor_raw": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "2516032760476651",
+        "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:from": "0",
+        "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0",
+        "0x21ed792de0ebfa85c2f55ff45b2241c576727f7b|actor:to": "0",
+        "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": "0",
+        "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": "0",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": "0",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0",
+        "0x385f4f8ae47651ce5f58f5265395a669f8281e18|actor:to": "0",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": "0",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:to": "0",
+        "0x58ffe4a942d3885baa22d7520691f611ef09e7aa|actor:to": "177193592251367",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "-359979",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0",
+        "0xab093def657f15df31b33922a95e047add645b29|actor:to": "0",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:from": "0",
+        "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:to": "0",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:from": "0",
+        "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:to": "0",
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec|actor:to": "0",
+        "0xd5f1afea47b1a9eab414d2ee740cf1d6d039e725|actor:to": "0",
+        "0xded852de9fe9ba9b6f27f39e8e81cf851a5c79cc|actor:to": "0"
+      },
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 79
+    },
+    {
+      "bucket": "gas",
+      "gross_by_asset_actor_raw": {},
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 0
+    },
+    {
+      "bucket": "cooldown",
+      "gross_by_asset_actor_raw": {},
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 0
+    },
+    {
+      "bucket": "other",
+      "gross_by_asset_actor_raw": {
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "0",
+        "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": "0",
+        "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:from": "0",
+        "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:to": "0",
+        "0x065d8054d16e7c54b8a04e1d9a6c205f314e566a|actor:to": "0",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "6010141345275",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "69798089748627",
+        "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0",
+        "0x32ac8c1d7672667d5ebdea22935f7b06fc8d496f|actor:to": "0",
+        "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "0",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "54580",
+        "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:from": "0",
+        "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:to": "0",
+        "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:from": "0",
+        "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:to": "0",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:from": "0",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0",
+        "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:from": "0",
+        "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:to": "1002151396715107471",
+        "0xd5f1afea47b1a9eab414d2ee740cf1d6d039e725|actor:to": "0"
+      },
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 41
+    },
+    {
+      "bucket": "UNKNOWN",
+      "gross_by_asset_actor_raw": {},
+      "tx_without_gross": 0,
+      "unique_competitor_tx": 0
+    }
+  ],
+  "route_observations": {
+    "three_plus_swap_candidate": 146,
+    "two_swap_candidate": 490
+  },
+  "rpc": {
+    "code_check_count": 12,
+    "code_hash_verified_count": 0,
+    "collector_error": "TimeoutError: timed out",
+    "economic_cap": 500,
+    "economic_elements": 12,
+    "elements_charged": 12,
+    "ledger_sha256": "40e721e7d43642bef51d23d591d9426b187a5aec00841dbce2d4a8ad68da4291",
+    "quote_call_count": 0,
+    "raw_cache": "out/r044d/data/raw_cache",
+    "status": "locked_unknown",
+    "task_cap": 2999
+  },
+  "rpc_status": "No qualifying official V2/V3 router address pair is evidenced in bounded repository inputs; WETH identity and history quotes remain UNKNOWN.",
+  "tri_pool_window_overlap_tx_count": 441,
+  "upper_bound": {
+    "assumption": "Every tx in largest main bucket becomes a hit; ceiling only, not expected/realized.",
+    "baseline_rate": 0.003952569169960474,
+    "counterfactual_rate": 0.6837944664031621,
+    "counterfactual_union_hit_ceiling": 519,
+    "delta_percentage_points": 67.98418972332016,
+    "fn_unique_tx": 759,
+    "gross_by_asset_actor_raw": {
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "0",
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": "0",
+      "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:to": "0",
+      "0x065d8054d16e7c54b8a04e1d9a6c205f314e566a|actor:to": "0",
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "17441391832876",
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "4628706455481304",
+      "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b|actor:to": "0",
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:from": "0",
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": "0",
+      "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": "0",
+      "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0",
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:from": "0",
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:to": "0",
+      "0x1d11f0496982706c5e14a514d4e79f2e6bde4516|actor:to": "0",
+      "0x20024e485c0b22b42855589700721b28320a7777|actor:to": "0",
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": "0",
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": "0",
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": "0",
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0",
+      "0x322f0929c4625ed5bad873c95208d54e1c003b2d|actor:to": "0",
+      "0x3458e003f6ed93df0f537b8acac6fbe08e41247f|actor:to": "0",
+      "0x385f4f8ae47651ce5f58f5265395a669f8281e18|actor:to": "0",
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": "0",
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:to": "0",
+      "0x401cdfb51d7b61478ed5b8320923fd20f8a6d302|actor:to": "0",
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:from": "0",
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:to": "0",
+      "0x45242320dbb855eea8fd36804c6487e10e97fcf9|actor:to": "0",
+      "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": "0",
+      "0x4ea005168d7f09a7a0ba9d1def21a479950e44c2|actor:to": "0",
+      "0x520cd3503c2401e8ad2375256a2738b869f8d569|actor:to": "0",
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:from": "0",
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": "0",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-434237",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "2626930",
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:from": "0",
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:to": "0",
+      "0x6330d8c3178a418788df01a47479c0ce7ccf450b|actor:to": "0",
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:from": "0",
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:to": "0",
+      "0x7066a64c24e4206cd62e83bf198c1e7eb361f51e|actor:to": "0",
+      "0x812486eaea648819853f8e372dc9f1516c7868bd|actor:to": "0",
+      "0x8cf7bae9ac9d3e8bf81debcd2b6171335b0d7fc3|actor:to": "0",
+      "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:to": "0",
+      "0x91a2dae9699f0b82540b5886b0d8759c22820ba3|actor:to": "0",
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:from": "0",
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:to": "0",
+      "0x9cd98335bf89dd71d01262434d574305d82c6e67|actor:to": "0",
+      "0xa241395adcdf456f6dc04d1bc02b18e6f4c4052c|actor:to": "0",
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:from": "0",
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0",
+      "0xaaf877c3db84f0463972a74be0674790dec42767|actor:to": "0",
+      "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": "0",
+      "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b|actor:to": "0",
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:from": "0",
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:to": "0",
+      "0xba0adfb70820ceccf5c2a3ffda44698fb7202bb8|actor:to": "0",
+      "0xc60ba256b44334a0cd2c7242e98b88f031abb006|actor:to": "0",
+      "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:to": "0",
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:from": "0",
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:to": "0",
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:from": "0",
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:to": "0",
+      "0xcf211f38d702b99e2428b8038e6073c11c5ebca0|actor:to": "0",
+      "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec|actor:to": "0",
+      "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68|actor:to": "0",
+      "0xd7321801caae694090694ff55a9323139f043b88|actor:to": "0",
+      "0xdff4e27df27493dc3d66f47955ce7d5e9ba96567|actor:to": "0",
+      "0xe28f71aceb61989eb9bd299116f8bea120b2dec3|actor:to": "0",
+      "0xe55fa1af419a1c2c6a63b36f8b37e5b7ef68ef49|actor:to": "0",
+      "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": "0",
+      "0xe93237c50d904957cf27e7b1133b510c669c2e74|actor:to": "0",
+      "0xeac1fd04981fc464b2ce5ce78a075eb30bc60613|actor:to": "0",
+      "0xedbf91223639800bcd5756815caf908df3b890be|actor:to": "0",
+      "0xef896e9f60adfab7ad02751dcaa2146ea98b10f5|actor:to": "0",
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:from": "0",
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:to": "0",
+      "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": "0",
+      "0xf973b83766e8d93d67e0c1e8eb4b25f2b6b91e06|actor:to": "0"
+    },
+    "hit_unique_tx": 3,
+    "max_bucket": "tri_state_incomplete",
+    "max_bucket_unique_tx": 516,
+    "net_profit": "UNKNOWN: closure and same-block asset conversion unavailable.",
+    "reachable_net_by_asset_actor_raw": {
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x065d8054d16e7c54b8a04e1d9a6c205f314e566a|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": {
+        "gross_raw": "17441391832876",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": {
+        "gross_raw": "4628706455481304",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x1d11f0496982706c5e14a514d4e79f2e6bde4516|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x20024e485c0b22b42855589700721b28320a7777|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x322f0929c4625ed5bad873c95208d54e1c003b2d|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x3458e003f6ed93df0f537b8acac6fbe08e41247f|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x385f4f8ae47651ce5f58f5265395a669f8281e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x401cdfb51d7b61478ed5b8320923fd20f8a6d302|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x45242320dbb855eea8fd36804c6487e10e97fcf9|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x4ea005168d7f09a7a0ba9d1def21a479950e44c2|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x520cd3503c2401e8ad2375256a2738b869f8d569|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": {
+        "gross_raw": "-434237",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": {
+        "gross_raw": "2626930",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x6330d8c3178a418788df01a47479c0ce7ccf450b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x7066a64c24e4206cd62e83bf198c1e7eb361f51e|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x812486eaea648819853f8e372dc9f1516c7868bd|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x8cf7bae9ac9d3e8bf81debcd2b6171335b0d7fc3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x91a2dae9699f0b82540b5886b0d8759c22820ba3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0x9cd98335bf89dd71d01262434d574305d82c6e67|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xa241395adcdf456f6dc04d1bc02b18e6f4c4052c|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xaaf877c3db84f0463972a74be0674790dec42767|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xba0adfb70820ceccf5c2a3ffda44698fb7202bb8|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xc60ba256b44334a0cd2c7242e98b88f031abb006|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xcf211f38d702b99e2428b8038e6073c11c5ebca0|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xd7321801caae694090694ff55a9323139f043b88|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xdff4e27df27493dc3d66f47955ce7d5e9ba96567|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xe28f71aceb61989eb9bd299116f8bea120b2dec3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xe55fa1af419a1c2c6a63b36f8b37e5b7ef68ef49|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xe93237c50d904957cf27e7b1133b510c669c2e74|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xeac1fd04981fc464b2ce5ce78a075eb30bc60613|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xedbf91223639800bcd5756815caf908df3b890be|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xef896e9f60adfab7ad02751dcaa2146ea98b10f5|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      },
+      "0xf973b83766e8d93d67e0c1e8eb4b25f2b6b91e06|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "reason": "cashflow closure and same-block gas conversion unavailable",
+        "status": "UNKNOWN"
+      }
+    },
+    "unit": "unique competitor transaction"
+  }
+}

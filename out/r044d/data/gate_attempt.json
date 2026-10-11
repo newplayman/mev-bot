@@ -1,0 +1,14 @@
+{
+  "economic_elements_after_dispatch": 12,
+  "elements_dispatched": 12,
+  "http_status": 0,
+  "quotes_eth_call_dispatched": 0,
+  "raw_path": "raw/r044d-00001.json",
+  "request_id": "r044d-00001",
+  "request_sha256": "50f1d624ef18678a78f016c2154ac5ec16fe8bc97078883160292693dfd129a3",
+  "response_error": "TimeoutError: timed out",
+  "response_sha256": "3a63579d931b43bf2aab6100f823ae6a10cce7c2ba4c4e02fed03ea06e6a81bc",
+  "retry_count": 0,
+  "status": "locked_unknown",
+  "task_elements_after_dispatch": 12
+}

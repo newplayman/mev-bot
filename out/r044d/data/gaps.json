@@ -1,0 +1,8 @@
+{
+  "economics": "internal native transfers and same-block asset conversion unavailable",
+  "no_signal_123": "cause per tx lacks admissible exact source evidence; each remains UNKNOWN unless matching signal was independently found",
+  "paths": "swap count not treated as enumerated route hop proof",
+  "quotes": "repo official QuoterV2 config/ABI provenance exists; eth_getCode timed out and gate latched before any quote eth_call",
+  "tax_UNKNOWN": "no tx-specific tax UNKNOWN reject rows were found; do not infer from cache coverage",
+  "weth": "no verified V2 WETH() and V3 WETH9() pair; identity UNKNOWN"
+}

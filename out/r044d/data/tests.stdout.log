@@ -1,0 +1,20 @@
+test_budget_prevents_dispatch_over_cap (tests.test_r044d_diagnostics.CollectorTests.test_budget_prevents_dispatch_over_cap) ... ok
+test_execution_revert_is_unknown_not_quota_lock (tests.test_r044d_diagnostics.CollectorTests.test_execution_revert_is_unknown_not_quota_lock) ... ok
+test_quota_latches_and_does_not_retry (tests.test_r044d_diagnostics.CollectorTests.test_quota_latches_and_does_not_retry) ... ok
+test_redirect_is_explicitly_disabled (tests.test_r044d_diagnostics.CollectorTests.test_redirect_is_explicitly_disabled) ... ok
+test_shuffled_response_ids_join_and_sha_persist (tests.test_r044d_diagnostics.CollectorTests.test_shuffled_response_ids_join_and_sha_persist) ... ok
+test_gas_is_read_from_order_payload_fields (tests.test_r044d_diagnostics.DiagnosticsTests.test_gas_is_read_from_order_payload_fields) ... ok
+test_multi_reason_primary_and_union_units (tests.test_r044d_diagnostics.DiagnosticsTests.test_multi_reason_primary_and_union_units) ... ok
+test_pool_window_correlation_requires_both (tests.test_r044d_diagnostics.DiagnosticsTests.test_pool_window_correlation_requires_both) ... ok
+test_quote_tax_unknown_never_promoted (tests.test_r044d_diagnostics.DiagnosticsTests.test_quote_tax_unknown_never_promoted) ... ok
+test_quoter_selector_is_runtime_keccak (tests.test_r044d_diagnostics.DiagnosticsTests.test_quoter_selector_is_runtime_keccak) ... ok
+test_real_main_buckets_dedup_to_636 (tests.test_r044d_diagnostics.DiagnosticsTests.test_real_main_buckets_dedup_to_636) ... ok
+test_receipt_closure_keeps_transfer_separate_from_wrap_events_and_value (tests.test_r044d_diagnostics.DiagnosticsTests.test_receipt_closure_keeps_transfer_separate_from_wrap_events_and_value) ... ok
+test_report_writer_is_path_scoped (tests.test_r044d_diagnostics.DiagnosticsTests.test_report_writer_is_path_scoped) ... ok
+test_unknown_source_does_not_infer_reason (tests.test_r044d_diagnostics.DiagnosticsTests.test_unknown_source_does_not_infer_reason) ... ok
+test_wrapped_native_and_internal_native_not_double_counted (tests.test_r044d_diagnostics.DiagnosticsTests.test_wrapped_native_and_internal_native_not_double_counted) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.638s
+
+OK

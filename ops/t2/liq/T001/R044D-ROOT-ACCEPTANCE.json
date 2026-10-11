@@ -1,0 +1,649 @@
+{
+  "tests": 15,
+  "original_commit": "aa1921a9",
+  "counts": {
+    "hit_order_rows": 5,
+    "hit_unique_tx": 3,
+    "fn": 759,
+    "fn_no_signal": 123,
+    "fn_signal_no_order": 636,
+    "fp_upper": 261,
+    "unknown_order": 3,
+    "orders": 269
+  },
+  "buckets": {
+    "tax_UNKNOWN_failclosed": 0,
+    "tri_state_incomplete": 516,
+    "profit_threshold": 79,
+    "gas": 0,
+    "cooldown": 0,
+    "other": 41,
+    "UNKNOWN": 0
+  },
+  "upper_bound": {
+    "unit": "unique competitor transaction",
+    "hit_unique_tx": 3,
+    "fn_unique_tx": 759,
+    "baseline_rate": 0.003952569169960474,
+    "max_bucket": "tri_state_incomplete",
+    "max_bucket_unique_tx": 516,
+    "counterfactual_union_hit_ceiling": 519,
+    "counterfactual_rate": 0.6837944664031621,
+    "delta_percentage_points": 67.98418972332016,
+    "assumption": "Every tx in largest main bucket becomes a hit; ceiling only, not expected/realized.",
+    "gross_by_asset_actor_raw": {
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": "0",
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": "0",
+      "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:to": "0",
+      "0x065d8054d16e7c54b8a04e1d9a6c205f314e566a|actor:to": "0",
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": "17441391832876",
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": "4628706455481304",
+      "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b|actor:to": "0",
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:from": "0",
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": "0",
+      "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": "0",
+      "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": "0",
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:from": "0",
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:to": "0",
+      "0x1d11f0496982706c5e14a514d4e79f2e6bde4516|actor:to": "0",
+      "0x20024e485c0b22b42855589700721b28320a7777|actor:to": "0",
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": "0",
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": "0",
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": "0",
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": "0",
+      "0x322f0929c4625ed5bad873c95208d54e1c003b2d|actor:to": "0",
+      "0x3458e003f6ed93df0f537b8acac6fbe08e41247f|actor:to": "0",
+      "0x385f4f8ae47651ce5f58f5265395a669f8281e18|actor:to": "0",
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": "0",
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:to": "0",
+      "0x401cdfb51d7b61478ed5b8320923fd20f8a6d302|actor:to": "0",
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:from": "0",
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:to": "0",
+      "0x45242320dbb855eea8fd36804c6487e10e97fcf9|actor:to": "0",
+      "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": "0",
+      "0x4ea005168d7f09a7a0ba9d1def21a479950e44c2|actor:to": "0",
+      "0x520cd3503c2401e8ad2375256a2738b869f8d569|actor:to": "0",
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:from": "0",
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": "0",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": "-434237",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": "2626930",
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:from": "0",
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:to": "0",
+      "0x6330d8c3178a418788df01a47479c0ce7ccf450b|actor:to": "0",
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:from": "0",
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:to": "0",
+      "0x7066a64c24e4206cd62e83bf198c1e7eb361f51e|actor:to": "0",
+      "0x812486eaea648819853f8e372dc9f1516c7868bd|actor:to": "0",
+      "0x8cf7bae9ac9d3e8bf81debcd2b6171335b0d7fc3|actor:to": "0",
+      "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:to": "0",
+      "0x91a2dae9699f0b82540b5886b0d8759c22820ba3|actor:to": "0",
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:from": "0",
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:to": "0",
+      "0x9cd98335bf89dd71d01262434d574305d82c6e67|actor:to": "0",
+      "0xa241395adcdf456f6dc04d1bc02b18e6f4c4052c|actor:to": "0",
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:from": "0",
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": "0",
+      "0xaaf877c3db84f0463972a74be0674790dec42767|actor:to": "0",
+      "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": "0",
+      "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b|actor:to": "0",
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:from": "0",
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:to": "0",
+      "0xba0adfb70820ceccf5c2a3ffda44698fb7202bb8|actor:to": "0",
+      "0xc60ba256b44334a0cd2c7242e98b88f031abb006|actor:to": "0",
+      "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:to": "0",
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:from": "0",
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:to": "0",
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:from": "0",
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:to": "0",
+      "0xcf211f38d702b99e2428b8038e6073c11c5ebca0|actor:to": "0",
+      "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec|actor:to": "0",
+      "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68|actor:to": "0",
+      "0xd7321801caae694090694ff55a9323139f043b88|actor:to": "0",
+      "0xdff4e27df27493dc3d66f47955ce7d5e9ba96567|actor:to": "0",
+      "0xe28f71aceb61989eb9bd299116f8bea120b2dec3|actor:to": "0",
+      "0xe55fa1af419a1c2c6a63b36f8b37e5b7ef68ef49|actor:to": "0",
+      "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": "0",
+      "0xe93237c50d904957cf27e7b1133b510c669c2e74|actor:to": "0",
+      "0xeac1fd04981fc464b2ce5ce78a075eb30bc60613|actor:to": "0",
+      "0xedbf91223639800bcd5756815caf908df3b890be|actor:to": "0",
+      "0xef896e9f60adfab7ad02751dcaa2146ea98b10f5|actor:to": "0",
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:from": "0",
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:to": "0",
+      "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": "0",
+      "0xf973b83766e8d93d67e0c1e8eb4b25f2b6b91e06|actor:to": "0"
+    },
+    "reachable_net_by_asset_actor_raw": {
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x020bfc650a365f8bb26819deaabf3e21291018b4|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x0339f5459fc690ac85f1782e15782a151b4a9e1b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x065d8054d16e7c54b8a04e1d9a6c205f314e566a|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:from": {
+        "gross_raw": "17441391832876",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73|actor:to": {
+        "gross_raw": "4628706455481304",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x0e0d2c89a5a019fe1cf762e5e33187631dacc21b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x117cc2133c37b721f49de2a7a74833232b3b4c0c|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x157236ba9f5fa8b4163a41c73c40c2ce89e8bd40|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x18e674231a58c239dc7daedcffe15ec3a24cff5c|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x1a911bb954daa9cb38513423075be74450351e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x1d11f0496982706c5e14a514d4e79f2e6bde4516|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x20024e485c0b22b42855589700721b28320a7777|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x2e0847e8910a9732eb3fb1bb4b70a580adad4fe3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x322f0929c4625ed5bad873c95208d54e1c003b2d|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x3458e003f6ed93df0f537b8acac6fbe08e41247f|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x385f4f8ae47651ce5f58f5265395a669f8281e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x39dbed3a2bd333467115de45665cc57f813c4571|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x401cdfb51d7b61478ed5b8320923fd20f8a6d302|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x451b42a15100c340ca12f7c66de06fac5ea2d751|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x45242320dbb855eea8fd36804c6487e10e97fcf9|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x4ea005168d7f09a7a0ba9d1def21a479950e44c2|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x520cd3503c2401e8ad2375256a2738b869f8d569|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x56910d4409f3a0c78c64dd8d0545ff0705389870|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:from": {
+        "gross_raw": "-434237",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168|actor:to": {
+        "gross_raw": "2626930",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x6245e67affa44a23077f0ea7f981a8dc743a0c47|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x6330d8c3178a418788df01a47479c0ce7ccf450b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x6b1d42927b1a84ec28fa88d4fc6fa7af404966be|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x7066a64c24e4206cd62e83bf198c1e7eb361f51e|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x812486eaea648819853f8e372dc9f1516c7868bd|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x8cf7bae9ac9d3e8bf81debcd2b6171335b0d7fc3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x8db244f6bf052571f4e0c6065b700e714092d4b6|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x91a2dae9699f0b82540b5886b0d8759c22820ba3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x98096d17e191b3da1d5f99a6d7b3584351b11e18|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0x9cd98335bf89dd71d01262434d574305d82c6e67|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xa241395adcdf456f6dc04d1bc02b18e6f4c4052c|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xaaf877c3db84f0463972a74be0674790dec42767|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xaf3d76f1834a1d425780943c99ea8a608f8a93f9|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xb773ec2c326b7f98a5a83fc098825492f020a4c7|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xba0adfb70820ceccf5c2a3ffda44698fb7202bb8|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xc60ba256b44334a0cd2c7242e98b88f031abb006|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xca9c78dd337a67f6e0077f65f5e9218719d30edf|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xce24439f2d9c6a2289f741120fe202248b666666|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xcf211f38d702b99e2428b8038e6073c11c5ebca0|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xd5f3879160bc7c32ebb4dc785f8a4f505888de68|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xd7321801caae694090694ff55a9323139f043b88|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xdff4e27df27493dc3d66f47955ce7d5e9ba96567|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xe28f71aceb61989eb9bd299116f8bea120b2dec3|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xe55fa1af419a1c2c6a63b36f8b37e5b7ef68ef49|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xe8ffd7e24187f72afb08d75b1bb13088a989a791|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xe93237c50d904957cf27e7b1133b510c669c2e74|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xeac1fd04981fc464b2ce5ce78a075eb30bc60613|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xedbf91223639800bcd5756815caf908df3b890be|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xef896e9f60adfab7ad02751dcaa2146ea98b10f5|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:from": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xf0568863195770965a6d8abb0aa87f4314b80320|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xf6defefc962a81e2c8ee5018f6de50eb0f51fd96|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      },
+      "0xf973b83766e8d93d67e0c1e8eb4b25f2b6b91e06|actor:to": {
+        "gross_raw": "0",
+        "reachable_net_profit_raw": null,
+        "status": "UNKNOWN",
+        "reason": "cashflow closure and same-block gas conversion unavailable"
+      }
+    },
+    "net_profit": "UNKNOWN: closure and same-block asset conversion unavailable."
+  },
+  "tri_raw_checks": [
+    {
+      "tx_hash": "0xc0f37f0a22bfc7b6ac03638a51e9f7138452cfd88b1386617399d352a39424f0",
+      "line": 296,
+      "reason": "MISSING_LOCAL_MARKET_REFERENCE",
+      "block_equal": true,
+      "state_incomplete": true,
+      "pool_intersection": [
+        "0x6f2469103a6047f9022229bca0cd71d48facfb44"
+      ],
+      "Nminus3_N": true
+    },
+    {
+      "tx_hash": "0x13d2481ce23886a0decc84704c6cd6812c8e2bf669469f99b331f3804ca321e4",
+      "line": 764,
+      "reason": "MISSING_LOCAL_MARKET_REFERENCE",
+      "block_equal": true,
+      "state_incomplete": true,
+      "pool_intersection": [
+        "0x4b4e70d76571925bcf4f19de4bd5e86749faa2d0"
+      ],
+      "Nminus3_N": true
+    },
+    {
+      "tx_hash": "0xc525d67e6789d4c6b279dc05a4a2c4d9b2c5d2d40886e20ea7593cd81740b8c9",
+      "line": 848,
+      "reason": "MISSING_LOCAL_MARKET_REFERENCE",
+      "block_equal": true,
+      "state_incomplete": true,
+      "pool_intersection": [
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+      ],
+      "Nminus3_N": true
+    }
+  ],
+  "gate_upstream_emitted_delta": 1,
+  "root_preflight": 1,
+  "worker_local_attempted": 12,
+  "worker_upstream_emitted": 0,
+  "same_path_proven_count": 0,
+  "manifest_sha_verified": {
+    "fp_historical_quotes.json": true,
+    "gaps.json": true,
+    "gate_attempt.json": true,
+    "hit_fn_economic_closure.csv": true,
+    "hit_fn_economic_closure.json": true,
+    "no_signal_reasons.csv": true,
+    "no_signal_reasons.json": true,
+    "raw_cache_ledger.jsonl": true,
+    "reason_buckets.csv": true,
+    "reason_buckets.json": true,
+    "source_sha256.json": true,
+    "summary.json": true,
+    "upper_bound.json": true
+  },
+  "summary_replay_equal": true
+}

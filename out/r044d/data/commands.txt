@@ -1,0 +1,5 @@
+python3 -m py_compile tools/r044d_diagnostics.py tools/r044d_readonly_collector.py tests/test_r044d_diagnostics.py
+python3 -m unittest tests/test_r044d_diagnostics.py -v
+python3 tools/r044d_diagnostics.py --collect-fp-quotes
+python3 tools/r044d_diagnostics.py (locked-ledger final replay; no dispatch)
+# fp_quote_collection.stdout.log is the locked-ledger replay output; the one actual dispatch and transport timeout are evidenced by gate_attempt.json and raw_cache/.
