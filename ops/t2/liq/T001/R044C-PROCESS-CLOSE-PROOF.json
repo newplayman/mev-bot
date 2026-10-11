@@ -1,0 +1,8 @@
+{
+  "worker_pid": "EXITED",
+  "gate_keeper_pid": "EXITED",
+  "tunnel_pid": "EXITED",
+  "remote_gate_ps_stdout": "",
+  "remote_ps_exit_code": 0,
+  "no_live_owned_gate": true
+}

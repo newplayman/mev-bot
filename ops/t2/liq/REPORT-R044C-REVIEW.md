@@ -1,0 +1,18 @@
+[ESCALATE] R044C 原预算已尽，核心对照未验收；请求同档20min续作，原请求总上限不变。
+- bf479927c1e8a67cc6c468ab9bde30103a7d455f；根15 unittest OK、diff检查PASS、真实stage2 summary逐项一致；代码未合入。
+- 账本67222=旧52545+本题14677；本题上限20000，剩5323；quota/429/被拦0、峰12rps，gate与隧道已收尾。
+- 窗口候选10260，receipt10260/10260；取得4438块完整tx；计划18927中4251元素未采，18区块缺口未补。
+- 原Mac账本1222完整batch+1无终态batch；根从Ohio已存gate raw只读恢复该12元素响应，ID全对，无重试/新RPC，原账本保留。
+- 部分token观察对照可复现：Hit5/FN840（无信号127、有信号无order713）/FP_upper261/UNKNOWN3，269order分母。
+- 上述是当前观察闭环集合标签，不是已验收全量原子套利命中率/漏报率；不适用两轮收口，核心保持未完成。
+- 根3Hit原receipt/Transfer、池集合与lag均核：152399fe… block85316971 idx67；4cf87f4d…85334618 idx3；d7e82a6d…85357488 idx10，均N+1。
+- Hit后两笔缺fulltx；各样例观察token净额0，trusted WETH与内部native缺证，不当获利/经济闭环证明。
+- 根3FN：c0f37f0a…85297701 idx2；13d2481c…85297914 idx3；c525d67e…85297927 idx4；原窗口无交集order、有9/2/2信号，逐字核PASS。
+- 根3FP原order载荷核对PASS，N+1..N+3筛选候选无相应池集合；仅覆盖内上界标签，非报价错误证明。
+- 分段观察3800 token-cycle、6460未决；全经济闭环0已证（非实际无机会），reach net/day/USD UNKNOWN。
+- 必修：补计划剩4251及18块缺口；补完整tx/WETH有据身份与严格ABI；保留未证状态，不把缺证排除成无套利。
+- gas估算取错层级：真实order有units474834与price20106000，signal顶层null；需按载荷取数并按资产算gross−我方gas，无法换币保留UNKNOWN。
+- 请一级批准同luna medium20min续作（不增加20000元素上限）；原预算已到，未续开gate、未换执行者绕过。
+- 证据：T001/R044C-ROOT-REVIEW.json、ROOT-3X3-RAW-AUDIT.json、FINAL-GATE-CLOSED.json、PENDING-BATCH-RECOVERY.json。
+- 全部原始输出和root-replay保留外置盘R044C-root-review；R045i高档额度阻塞，未重试。
+- 续作预算规则来自gemini-worker-delegation："权限拒绝、用户停止或预算耗尽不是普通失败，不换执行者绕过，也不循环重试。" 原60min已尽，需一级续批预算。

@@ -1,0 +1,44 @@
+{
+  "delivery": "bf479927c1e8a67cc6c468ab9bde30103a7d455f",
+  "root_tests": 15,
+  "git_diff_check": "PASS",
+  "root_replay_exact_summary_equal": true,
+  "window_candidate_receipts": 10260,
+  "verified_mac_batches": 1222,
+  "delivered_partial_statistics": {
+    "hit_count": 5,
+    "fn_count": 840,
+    "fn_no_signal_count": 127,
+    "fn_signal_no_order_count": 713,
+    "fp_upper_count": 261,
+    "order_unknown_count": 3,
+    "observed_atomic_cycle_count": 3800,
+    "full_economic_closure_known_count": 0
+  },
+  "status": "CORE_NOT_ACCEPTED_NO_TWO_REVIEW_CLOSURE",
+  "R044C_elements": 14677,
+  "quota_elements_left": 5323,
+  "plan_elements_uncollected": 4251,
+  "range_gaps": 18,
+  "block_transaction_payloads": 4438,
+  "pending_batch_recovered_from_gate_raw": true,
+  "gas_nested_field_example": {
+    "order_gas_estimate_units": 474834,
+    "order_gas_price_wei": 20106000,
+    "signal_top_level_fields_null": true
+  },
+  "blockers": [
+    "Original60min absolute budget exhausted; no new calls or executor upgrade to bypass",
+    "18 range gaps plus4251 plan elements incomplete; full-universe not established",
+    "Sample Hit2/3 missing fulltx; trusted WETH Deposit/Withdrawal identity absent; zero-transfer cycles are observed patterns, not proven economic arbitrage",
+    "Order estimatedgas queried wrong level; actual nested fields present",
+    "decode_swap incomplete typed ABI/address validation",
+    "ROI/net/day unknown and no whole-universe rates accepted"
+  ],
+  "artifacts": {
+    "audit": "T001/R044C-ROOT-3X3-RAW-AUDIT.json",
+    "gate": "T001/R044C-FINAL-GATE-CLOSED.json",
+    "recovery": "T001/R044C-PENDING-BATCH-RECOVERY.json",
+    "external_root_review": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-root-review"
+  }
+}

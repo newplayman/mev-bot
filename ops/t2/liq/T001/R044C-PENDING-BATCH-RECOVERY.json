@@ -1,0 +1,10 @@
+{
+  "request_id": "r044c-14665",
+  "ids_and_count_verified": true,
+  "request_elements": 12,
+  "source": "Ohio existing r044c-continue/rpc.responses.jsonl, read-only recovery, NO RPC retry",
+  "response_raw_sha256": "46d3fb66ecc70fd797d07f3a66a725e2d017e1ea3c1741ebaa67d8c25e22976f",
+  "original_mac_ledger_unchanged": true,
+  "no_new_Alchemy_elements": true,
+  "remaining_global_budget": 5323
+}

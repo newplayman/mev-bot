@@ -1,0 +1,265 @@
+{
+  "verified_completed_batches": 1222,
+  "emitted_elements": 14676,
+  "unresolved_batches": [
+    "r044c-14665"
+  ],
+  "receipt_count": 10260,
+  "fulltx_count": 42578,
+  "raw_order_count": 269,
+  "case_audit": [
+    {
+      "label": "Hit",
+      "tx": "0x152399fe7910bcbce32ea06fc523abc353913b04d1aa89f711750e15913e3e7a",
+      "block": 85316971,
+      "idx": 67,
+      "receipt_identity_status_verified": true,
+      "full_tx_available": true,
+      "gas_native_wei": 9620540000000,
+      "actor_transfer_ledger_raw": {
+        "from": {},
+        "to": {
+          "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18": {
+            "out": 166632291987327772157,
+            "in": 166632291987327772157,
+            "delta": 0
+          },
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 7004589184464925,
+            "in": 7004589184464925,
+            "delta": 0
+          }
+        }
+      },
+      "missing_evidence": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_4_swap_pool_identity_unverified:event_emitter_only",
+        "log_7_unknown_or_unsupported_topic:0x5314098314219d6e1ce8e41fc5e6ec1ce2f06a9d583079fb6619af9bf6efdf41"
+      ],
+      "raw_order_and_pool_lag_verified": true,
+      "lag": 1
+    },
+    {
+      "label": "Hit",
+      "tx": "0x4cf87f4d5f1623ebf9884f6544a93180ab4b62b227b76f2acca4fb8f14e3ed28",
+      "block": 85334618,
+      "idx": 3,
+      "receipt_identity_status_verified": true,
+      "full_tx_available": false,
+      "gas_native_wei": 8942193782000,
+      "actor_transfer_ledger_raw": {
+        "from": {
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+            "out": 257239153,
+            "in": 257239153,
+            "delta": 0
+          },
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 102661978261622403,
+            "in": 102661978261622403,
+            "delta": 0
+          }
+        },
+        "to": {
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+            "out": 257239153,
+            "in": 257239153,
+            "delta": 0
+          },
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 102661978261622403,
+            "in": 102661978261622403,
+            "delta": 0
+          }
+        }
+      },
+      "missing_evidence": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "tx_value_missing"
+      ],
+      "raw_order_and_pool_lag_verified": true,
+      "lag": 1
+    },
+    {
+      "label": "Hit",
+      "tx": "0xd7e82a6d02c530e3ea1a3da5c963e25dbc9a0e3430a7fcd1d7683a59ec5929b1",
+      "block": 85357488,
+      "idx": 10,
+      "receipt_identity_status_verified": true,
+      "full_tx_available": false,
+      "gas_native_wei": 6984680000000,
+      "actor_transfer_ledger_raw": {
+        "from": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 195060246252710787,
+            "in": 195060246252710787,
+            "delta": 0
+          }
+        },
+        "to": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 195060246252710787,
+            "in": 195060246252710787,
+            "delta": 0
+          }
+        }
+      },
+      "missing_evidence": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0xc4f02cd43bed595a7c3ee13e0ee1ec639470a7a0f374837ee7b910779d55f5ba",
+        "log_4_unknown_or_unsupported_topic:0xc4f02cd43bed595a7c3ee13e0ee1ec639470a7a0f374837ee7b910779d55f5ba",
+        "log_6_swap_pool_identity_unverified:event_emitter_only",
+        "log_8_unknown_or_unsupported_topic:0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1",
+        "log_9_swap_pool_identity_unverified:event_emitter_only",
+        "tx_value_missing"
+      ],
+      "raw_order_and_pool_lag_verified": true,
+      "lag": 1
+    },
+    {
+      "label": "FN",
+      "tx": "0xc0f37f0a22bfc7b6ac03638a51e9f7138452cfd88b1386617399d352a39424f0",
+      "block": 85297701,
+      "idx": 2,
+      "receipt_identity_status_verified": true,
+      "full_tx_available": true,
+      "gas_native_wei": 7074955566000,
+      "actor_transfer_ledger_raw": {
+        "from": {
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+            "out": 10000000,
+            "in": 0,
+            "delta": -10000000
+          },
+          "0x56910d4409f3a0c78c64dd8d0545ff0705389870": {
+            "out": 0,
+            "in": 915014414308421304896,
+            "delta": 915014414308421304896
+          }
+        },
+        "to": {
+          "0x56910d4409f3a0c78c64dd8d0545ff0705389870": {
+            "out": 915014414308421304896,
+            "in": 915014414308421304896,
+            "delta": 0
+          }
+        }
+      },
+      "missing_evidence": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_5_unknown_or_unsupported_topic:0x598b9f043c813aa6be3426ca60d1c65d17256312890be5118dab55b0775ebe2a",
+        "log_8_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "no_intersecting_order_verified": true,
+      "raw_signal_count": 9,
+      "all_pools_watchlist": true
+    },
+    {
+      "label": "FN",
+      "tx": "0x13d2481ce23886a0decc84704c6cd6812c8e2bf669469f99b331f3804ca321e4",
+      "block": 85297914,
+      "idx": 3,
+      "receipt_identity_status_verified": true,
+      "full_tx_available": true,
+      "gas_native_wei": 3473013700000,
+      "actor_transfer_ledger_raw": {
+        "from": {},
+        "to": {
+          "0x1df1f09c4dd65c76746d53467361d536cdfdc719": {
+            "out": 2061818952180310164420,
+            "in": 2061818952180310164420,
+            "delta": 0
+          },
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 126505173018538,
+            "in": 130686132440424,
+            "delta": 4180959421886
+          }
+        }
+      },
+      "missing_evidence": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_0_unknown_or_unsupported_topic:0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+        "log_4_unknown_or_unsupported_topic:0x1c411e9a96e071241c2f21f7726b17ae89e3cab4c78be50e062b03a9fffbbad1",
+        "log_5_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "no_intersecting_order_verified": true,
+      "raw_signal_count": 2,
+      "all_pools_watchlist": true
+    },
+    {
+      "label": "FN",
+      "tx": "0xc525d67e6789d4c6b279dc05a4a2c4d9b2c5d2d40886e20ea7593cd81740b8c9",
+      "block": 85297927,
+      "idx": 4,
+      "receipt_identity_status_verified": true,
+      "full_tx_available": true,
+      "gas_native_wei": 5167871240000,
+      "actor_transfer_ledger_raw": {
+        "from": {
+          "0x92fd66527192e3e61d4ddd13322aa222de86f9b5": {
+            "out": 52798600955444753,
+            "in": 0,
+            "delta": -52798600955444753
+          }
+        },
+        "to": {
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+            "out": 5336180,
+            "in": 5336180,
+            "delta": 0
+          },
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "out": 2128557835305247,
+            "in": 2128557835305247,
+            "delta": 0
+          }
+        }
+      },
+      "missing_evidence": [
+        "internal_native_transfers_unobserved_without_trace",
+        "log_2_unknown_or_unsupported_topic:0x37e7f0db430edc9dd31bc66f25f8449353aa0818f503b906747dd8f286cd3802",
+        "log_3_swap_pool_identity_unverified:event_emitter_only",
+        "log_6_swap_pool_identity_unverified:event_emitter_only"
+      ],
+      "no_intersecting_order_verified": true,
+      "raw_signal_count": 2,
+      "all_pools_watchlist": true
+    },
+    {
+      "label": "FP",
+      "order_key": "3c71835709058deabfec48f1d9060da76b5ca94c177e7a7cae5bc9d27adf6712",
+      "signal_block": 85300017,
+      "raw_order_payload_equal": true,
+      "all_ge2swap_candidates_with_matching_pools": 0,
+      "candidate_hashes": []
+    },
+    {
+      "label": "FP",
+      "order_key": "549e362938624805b4459aa0777a8d11ebc76e90b3b6aa2d6414404b43fed510",
+      "signal_block": 85300058,
+      "raw_order_payload_equal": true,
+      "all_ge2swap_candidates_with_matching_pools": 0,
+      "candidate_hashes": []
+    },
+    {
+      "label": "FP",
+      "order_key": "be80a6711e53942ea68e7ad2aa10808797be534f64502db7e86b5ff876122a3d",
+      "signal_block": 85300058,
+      "raw_order_payload_equal": true,
+      "all_ge2swap_candidates_with_matching_pools": 0,
+      "candidate_hashes": []
+    }
+  ],
+  "limitations": [
+    "18 range gaps plus 4251 planned elements missing; no whole-universe closure",
+    "Sample hits include missing tx.value and no trusted WETH identity; classify observed token cycles only",
+    "WETH Deposit/Withdrawal not decoded when wrapped_native=set(); native closure UNKNOWN",
+    "V2/V3/V4 typed bounds and indexed padding not fully enforced by decode_swap",
+    "Gas fields queried at signal top level but actual order payload nested may contain estimates; reach net NOT_TESTED"
+  ]
+}
