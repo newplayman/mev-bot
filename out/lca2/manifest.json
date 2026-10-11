@@ -1,0 +1,42 @@
+{
+  "generated_at": "2026-10-11T23:38:00+08:00",
+  "scan_window": {
+    "days": 30,
+    "block_30d": 60356505,
+    "block_latest": 85935660,
+    "ts_30d": 1789139893,
+    "ts_latest": 1791732000
+  },
+  "tokens_summary": {
+    "total_tokens": 194,
+    "new_tokens_count": 0,
+    "old_tokens_count": 193,
+    "never_minted_count": 1
+  },
+  "candidate_summary": {
+    "candidates_count": 0,
+    "criteria": "\u4e0a\u7ebf\u7a97\u53e3\u6c60\u95f4\u4ef7\u5dee\u6301\u7eed >1 h \u4e14\u5957\u5e73\u8005 \u22653 \u5bb6"
+  },
+  "artifacts": {
+    "tokens_csv": {
+      "path": "out/lca2/tokens.csv",
+      "sha256": "600ca0be5a5dc8c511e176d54abff2cd30c0e1817de60573fd4566adce73679e",
+      "size_bytes": 21379
+    },
+    "pairs_csv": {
+      "path": "out/lca2/pairs.csv",
+      "sha256": "06767c24ef2549a55035ee3416844fa167bce39479ec762c232a041b15d825df",
+      "size_bytes": 215
+    },
+    "arbers_csv": {
+      "path": "out/lca2/arbers.csv",
+      "sha256": "0656ee16a846548abc29288deba0e0c3df10a4e21208c4506a3221aac522ad1c",
+      "size_bytes": 81
+    },
+    "all_tokens_json": {
+      "path": "out/lca2_all_tokens.json",
+      "sha256": "2fc988c2dc263dbd885080b20dbc888f512f5f15782d01328b13b707de3f9eff",
+      "size_bytes": 50151
+    }
+  }
+}
