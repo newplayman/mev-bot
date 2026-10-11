@@ -1,4 +1,4 @@
-[BLOCKED] T-002 L-H1 follow-up：在线状态采集由独立参考头闸门暂停
+[NEED-APPROVAL] T-002：既有隧道进程参数曾显示凭据；需负责人评估轮换。L-H1 在线状态采集另因参考头暂停。
 
 - 官方参考头探测于 2026-10-11 14:03Z 和 14:04Z 返回 HTTP 403；d3 本地 chainId=4663、head=85,888,254。reference head UNKNOWN，`lh1_head_gate.py` 返回 PAUSE；未发历史池重型 RPC。
 - 闸门仅探测 `eth_chainId`、`eth_blockNumber`；共享 RPC flock 已获取并释放。UNKNOWN/lag>50 时暂停；50 块通过、51 块暂停、HTTP错误暂停、恢复要求新鲜探测且保留 checkpoint。
@@ -13,4 +13,5 @@
 - 抽样审计：3/3 canonical tx 的 receipt/trace/full-block raw request、响应ID/SHA、status=1、块号/hash、txIndex membership 检查通过；audit JSON SHA `700bab00df66d9db4797c74a43a09c030e534c157c164abe685fb281474e18d2`。
 - 交付目录：`/Volumes/My Passport/Local-Migrations/onchain-research-data/20261009/T8/lh1_followup_20261011T1412Z_v1/`；报告 15 行；事件 CSV SHA `0974f0dc992916170771d2d08712fe3c017e3ecf8f208fb6449a9bc8af5fb73e`；情景 CSV SHA `ad7f0531a21c43ef16d172dbe789727f232c9e4ecceb3c8e418fda97980739a6`。
 - 结论为负或 UNKNOWN 可接受，甚至是预期结果；目前数据不支持可行性判定。未启动常驻作业，无遗留后台 PID；未改旧报告、共享 INBOX/TASKS/STATUS、节点服务或用户配置。
+- 只读 `ps` 检查输出包含一个既有隧道进程的命令行凭据；未写入文件、代码、报告值字段或外部请求，也未再次传播。未更改服务或密钥；凭据轮换/重发需负责人评估。
 - 后续解除阻断需新的 secretless approved head reference；恢复时先跑新鲜闸门并从 checkpoint 继续。当前没有另需批准动作。
