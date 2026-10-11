@@ -1,0 +1,15 @@
+{
+  "status": "ACCEPTED_OFFLINE_ONLY",
+  "candidate": "a931aa54",
+  "last_code": "b74d0be0",
+  "root_sample_tests": [
+    "test_production_cli_two_closures_duplicate_events_and_union_preceding_swaps",
+    "test_conflicting_or_missing_nearest_trigger_and_incomplete_prefix_are_unknown"
+  ],
+  "root_sample_output": "2passed0.13s",
+  "worker_reported": "43passed and87passed2skipped",
+  "worktree_clean": true,
+  "real_opponent_n": 0,
+  "winner": "UNKNOWN_DEGENERATE",
+  "network_requests": 0
+}

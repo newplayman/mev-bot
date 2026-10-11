@@ -1,11 +1,11 @@
-[BLOCKED] R046触发medium返修缺arm64二进制，升high补齐；排位high并行，探针0/录制不暂停。
+[BLOCKED] R046排位high离线代码接受；触发high待二进制，探针0/录制不暂停。
 最新方法INBOX10:30：比trigger块N与我方N+k idx，不再比毫秒Delta；50笔25官方25BR，至少25个含Swap触发块事后实证。
 触发返修defd7cdf/eb5009fb未接受未合；runner SHA52e95d68fff6660d52523a32dd9badaef4e14c17de26f9e752133137121cc545。
 触发根抽两项生产测试2PASS0.10s，topic-only误判已拒；worker77PASS2SKIP，旧cadence因日期硬编码统计失败。
 arm64离线构建exit101：锁syn3.0.7/cache最高3.0.6；此外五池白名单误拒其他有效Swap，high统一补齐。
 触发升luna high40min，独立PID守护；不改资金函数、不部署缺binary候选，排位high82713/guard82714继续。
-排位候选6d04aacc，根5passed0.05s；重复trigger使opponent_n1→2，前方同池Swap1笔仍same_pool_first=true，均阻断。
-排位medium返修根2failed3passed0.07s，两个生产正例opponent_n1→0；未提交未合，旧diff已保留。
+排位high a931aa54/b74d0be0根生产抽2PASS0.13s，修重复触发/跨池并集/非套利前方Swap，缺前缀UNKNOWN。
+已合离线排位代码；worker43PASS/全组87PASS2SKIP；真实对手n0，尚不能判定可赢性。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。
 R041已有20/20回执块关联、k1 idx p50=3/p90=5可用作旧样本；新对手首位率与可赢性仍UNKNOWN。
 预算da78db4f根验合d72b4b70；9原材料SHA一致，54settled含R04120笔，累计0.0627742242384663010USD/历史当日0USD。

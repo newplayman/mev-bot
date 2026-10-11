@@ -3,12 +3,33 @@
     {
       "hash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "number": "0x14",
-      "parentHash": "0x8888888888888888888888888888888888888888888888888888888888888888"
+      "parentHash": "0x8888888888888888888888888888888888888888888888888888888888888888",
+      "transactions": [
+        {
+          "blockHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "blockNumber": "0x14",
+          "from": "0x1111111111111111111111111111111111111111",
+          "hash": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "to": "0x2222222222222222222222222222222222222222",
+          "transactionIndex": "0x0",
+          "value": "0x0"
+        },
+        {
+          "blockHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "blockNumber": "0x14",
+          "from": "0x1111111111111111111111111111111111111111",
+          "hash": "0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "to": "0x1111111111111111111111111111111111111111",
+          "transactionIndex": "0x1",
+          "value": "0x0"
+        }
+      ]
     },
     {
       "hash": "0x8888888888888888888888888888888888888888888888888888888888888888",
       "number": "0x13",
-      "parentHash": "0x7777777777777777777777777777777777777777777777777777777777777777"
+      "parentHash": "0x7777777777777777777777777777777777777777777777777777777777777777",
+      "transactions": []
     }
   ],
   "cycle_evidence": {
@@ -83,6 +104,7 @@
       "seq": 3
     }
   ],
+  "fixture_classification": "FAKE_ONLY: synthetic mechanism fixture; not real chain, execution, profit, or timing evidence",
   "fixture_notice": "FAKE synthetic fixture; no real feed/profit evidence",
   "frame_manifest": [
     {
