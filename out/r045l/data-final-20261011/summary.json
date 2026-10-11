@@ -1,0 +1,123 @@
+{
+  "block_gap_count": 2107,
+  "block_gap_missing_total": 941330,
+  "block_max": 79957614,
+  "block_min": 79012837,
+  "candidate_tx_count": 15,
+  "comparison_config_status": "VERIFIED",
+  "degenerate": {
+    "candidate_ge4": "IN_SAMPLE",
+    "raw3": "IN_SAMPLE"
+  },
+  "distribution": {
+    "ge4_classification": {
+      "OBSERVED_SIMPLE_CYCLE_GE4": 15,
+      "OTHER_MULTISWAP": 11,
+      "UNKNOWN": 564
+    },
+    "proven_cycle_edge_count": {
+      "4": 15,
+      "5": 0,
+      "6": 0
+    },
+    "raw_swap_tx_count": {
+      "1": 6230,
+      "2": 1315,
+      "3": 1051,
+      "4": 347,
+      "5": 91,
+      "6+": 152
+    },
+    "reject_reasons": {
+      "failed_or_status_unknown": 15437,
+      "fork_or_disconnected_order": 8,
+      "not_closed": 2,
+      "receipt_conflict": 0,
+      "repeated_intermediate_token_or_multiple_cycle": 1,
+      "swap_malformed_topic0_mismatch_v3_swap": 5,
+      "swap_unknown_pool_or_v4": 9241,
+      "unknown_direction_pool_or_abi": 564
+    }
+  },
+  "duplicate_route_groups": 1,
+  "duplicate_route_tx": 2,
+  "economic_conclusion": "UNKNOWN: trace/prestate/balance valuation unavailable; cross-token amounts are not netted; pool log amounts do not establish executor net profit",
+  "economic_status": "UNKNOWN",
+  "executor_from_counts": {
+    "0x000000000955008c7503030fc2755effbb411e1a": 1,
+    "0x00000000b165087e20572ff18b0c2870415b73ea": 1,
+    "0x00000000b82702f7c38eda9f00666684582c7070": 1,
+    "0x00000000e58005adfd95b419f54cac6fe3d45a55": 1,
+    "0x26bd98954782c5f8ae5cb6e6f6c8617abacfd80a": 1,
+    "0x2d8b593d123807835c69e8d4438d93217fbc8eb6": 1,
+    "0x30c0b0ca8c41adb20757e62d83549b89bb23424a": 1,
+    "0x4d139b6d4ee61e5b1e1ff18258f502dcd2c400c3": 1,
+    "0x6a753d7b9ffaa480daf4b415a57c592e667de6d1": 1,
+    "0x835df89eee7c6654079babf00b8fbb724a1ba427": 1,
+    "0xa972a5796348beaa3163ceb1610600eb7b30e0aa": 1,
+    "0xad88609d8bb153ee84acb8265a4445b4fb60f6a1": 2,
+    "0xb7666840cd334c6e6a4ed87bfb57fd089d514703": 1,
+    "0xf2bc4732a3a5731866648c07c35321ec8b8871a2": 1
+  },
+  "formal_run_config": {
+    "base_fee_gwei": 0.1,
+    "bootstrap_concurrency": 4,
+    "effective_fee_hurdle": "on",
+    "market_refs_interval": 60.0,
+    "max_pair_close_le1_frac": 0.1,
+    "max_quote_lag_blocks": 2,
+    "min_effective_excess_bps": 3.0,
+    "min_net_profit_usd": 0.03,
+    "min_pair_persist_p50_blocks": 0.0,
+    "min_pool_usd_volume": 1000.0,
+    "orders_per_log": "best1",
+    "pair_persist_unknown": "allow",
+    "skip_hooked_signals": true
+  },
+  "formal_run_watchlist_path": "/home/ubuntu/ohio_research/r044-shadow/run-20261010T202745Z-alchemy-tenblock/pack/inputs/watchlist.json",
+  "formal_skip_hooked_signals": true,
+  "formal_watchlist_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+  "frozen_sha256_file": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/FROZEN_SHA256.json",
+  "frozen_sha256_file_sha256": "03cd64702278337e18b3fedd4d1f8fa0c2e90805535ced2c3360436cb4d530f1",
+  "manifest_frozen_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+  "manifest_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+  "observed_unique_blocks": 3448,
+  "raw3_negative_count": 1051,
+  "raw3_sample_note": "1051 successful cached transactions with exactly three Swap logs; these do not meet the >=4-edge threshold and are not four-hop candidates",
+  "receipts": {
+    "block_receipt_txs_count": 39801,
+    "complete_blocks_count": 3104,
+    "conflict_count": 0,
+    "empty_blocks_count": 0,
+    "failed_receipts_count": 15437,
+    "failed_rpc_responses": 0,
+    "key_forms": {
+      "eth_blockNumber": 2,
+      "eth_call": 128,
+      "eth_getBlockByNumber": 66,
+      "eth_getBlockReceipts": 3104,
+      "eth_getCode": 274,
+      "eth_getLogs": 258,
+      "eth_getTransactionReceipt": 430
+    },
+    "missing_receipts_count": 0,
+    "parse_warnings": 0,
+    "single_receipt_txs_count": 430,
+    "single_tx_blocks_count": 380,
+    "successful_receipts_count": 24746,
+    "total_dedup_txs": 40183
+  },
+  "registry_sha256": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab",
+  "scope_note": "cached receipt scope=40183 dedup receipts; not full-chain prevalence; R044 synchronous join unavailable; daily or market-size inference not allowed",
+  "source_row_sha256_policy": "SHA256 over exact raw JSONL line bytes, including trailing LF when present; sha256_includes_newline recorded per row",
+  "source_sha256": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+  },
+  "successful_receipt_scope": 24746,
+  "watchlist_hooked_count": 152,
+  "watchlist_meta_boundary": {},
+  "watchlist_path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json",
+  "watchlist_pools_count": 1080,
+  "watchlist_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f"
+}

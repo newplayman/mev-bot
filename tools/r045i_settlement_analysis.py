@@ -297,14 +297,21 @@ def sanitize_receipt_logs(logs: list) -> tuple[list, bool, str | None]:
             return [], True, "malformed_log_object"
         raw_idx = log.get("logIndex")
         try:
-            log_idx = int(raw_idx, 16) if isinstance(raw_idx, str) else int(raw_idx)
+            if raw_idx is None: raise ValueError("missing logIndex")
+            log_idx = int(raw_idx, 16) if isinstance(raw_idx, str) and raw_idx.startswith("0x") else int(raw_idx)
+            if log_idx < 0: raise ValueError("negative logIndex")
         except Exception:
-            log_idx = idx_item
+            return [], True, "invalid_logIndex"
 
         content_key = json.dumps({
             "address": log.get("address", "").lower(),
             "topics": [str(t).lower() for t in log.get("topics", [])],
-            "data": str(log.get("data", "")).lower()
+            "data": str(log.get("data", "")).lower(),
+            "transactionHash": log.get("transactionHash"),
+            "blockNumber": log.get("blockNumber"),
+            "blockHash": log.get("blockHash"),
+            "transactionIndex": log.get("transactionIndex"),
+            "removed": log.get("removed")
         }, sort_keys=True)
 
         if log_idx in by_index:
@@ -316,10 +323,10 @@ def sanitize_receipt_logs(logs: list) -> tuple[list, bool, str | None]:
         else:
             by_index[log_idx] = (content_key, log)
 
-    cleaned_logs = [item[1] for item in sorted(
-        by_index.values(),
-        key=lambda x: int(x[1].get("logIndex", 0), 16) if isinstance(x[1].get("logIndex", 0), str) else int(x[1].get("logIndex", 0))
-    )]
+    try:
+        cleaned_logs = [item[1] for item in sorted(by_index.values(), key=lambda x: int(x[1]["logIndex"], 16) if isinstance(x[1]["logIndex"], str) and x[1]["logIndex"].startswith("0x") else int(x[1]["logIndex"]))]
+    except Exception:
+        return [], True, "invalid_logIndex"
     return cleaned_logs, False, None
 
 def load_receipts_from_rpc_cache(rpc_cache_paths: list[str]) -> dict:

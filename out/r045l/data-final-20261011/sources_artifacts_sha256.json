@@ -1,0 +1,10 @@
+{
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/tests/test_r045l_multihop_analysis.py": "aeb6cfc4a56a08346e2cc8e3c364524edd25c7f107d4f3d29b3027e21c9393a9",
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/tools/r045i_settlement_analysis.py": "2c795624cdfd70dc954ff872e2d1ed7f2c828c3e094f6ac6f6f647f84e61652a",
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/tools/r045l_multihop_analysis.py": "fb47e970f76552346ce614e9f4e0311be9b044a033f22c1c33874b64b3625c74",
+  "out/r045l/data-final-20261011/candidate_raw_review.csv": "6e1fef8fa6a36aded24a64fdf4368e595aa6efd449c697917b0986bbd5318348",
+  "out/r045l/data-final-20261011/candidates_ge4.csv": "29412b8d0972d5646785a7eb06a6ded7eff4d547c109f75a7f205337b4e41a7f",
+  "out/r045l/data-final-20261011/coverage.json": "53f437701c3b7330b579c6ac96a33d81fe4232bf3248fa66324b4b62dcc07c82",
+  "out/r045l/data-final-20261011/raw3.csv": "e1f70954ca6a37fc08977c100579ac66c8e28ea4b82b14a1d810db855bb7da22",
+  "out/r045l/data-final-20261011/summary.json": "cbbb61c55d979581fa4ad3e1800b2bfa0464007ff937afd3948a40cf6172569e"
+}

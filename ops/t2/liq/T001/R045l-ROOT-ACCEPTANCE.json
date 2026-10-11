@@ -1,0 +1,129 @@
+{
+  "worker_commit": "42da110e",
+  "full_summary_equal": true,
+  "source_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+  },
+  "artifact_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/tests/test_r045l_multihop_analysis.py": "aeb6cfc4a56a08346e2cc8e3c364524edd25c7f107d4f3d29b3027e21c9393a9",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/tools/r045i_settlement_analysis.py": "2c795624cdfd70dc954ff872e2d1ed7f2c828c3e094f6ac6f6f647f84e61652a",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/tools/r045l_multihop_analysis.py": "fb47e970f76552346ce614e9f4e0311be9b044a033f22c1c33874b64b3625c74",
+    "out/r045l/data-final-20261011/candidate_raw_review.csv": "6e1fef8fa6a36aded24a64fdf4368e595aa6efd449c697917b0986bbd5318348",
+    "out/r045l/data-final-20261011/candidates_ge4.csv": "29412b8d0972d5646785a7eb06a6ded7eff4d547c109f75a7f205337b4e41a7f",
+    "out/r045l/data-final-20261011/coverage.json": "53f437701c3b7330b579c6ac96a33d81fe4232bf3248fa66324b4b62dcc07c82",
+    "out/r045l/data-final-20261011/raw3.csv": "e1f70954ca6a37fc08977c100579ac66c8e28ea4b82b14a1d810db855bb7da22",
+    "out/r045l/data-final-20261011/summary.json": "cbbb61c55d979581fa4ad3e1800b2bfa0464007ff937afd3948a40cf6172569e"
+  },
+  "raw3_verified": [
+    "0x72dd74e6db170749810e529aa13d1747cbcee5e1a37e0c6e35f0b19dd6684936",
+    "0xd0e4759a9094f096e4a855b52d091c4569798cc1f7b167515f84dd13e9490e37",
+    "0x5fe078c1eeb34c04f328838e9f418a7907e9810ba28e32bb142e9f18ea5a102a"
+  ],
+  "candidate_count": 15,
+  "distribution": {
+    "ge4_classification": {
+      "OBSERVED_SIMPLE_CYCLE_GE4": 15,
+      "OTHER_MULTISWAP": 11,
+      "UNKNOWN": 564
+    },
+    "proven_cycle_edge_count": {
+      "4": 15,
+      "5": 0,
+      "6": 0
+    },
+    "raw_swap_tx_count": {
+      "1": 6230,
+      "2": 1315,
+      "3": 1051,
+      "4": 347,
+      "5": 91,
+      "6+": 152
+    },
+    "reject_reasons": {
+      "failed_or_status_unknown": 15437,
+      "fork_or_disconnected_order": 8,
+      "not_closed": 2,
+      "receipt_conflict": 0,
+      "repeated_intermediate_token_or_multiple_cycle": 1,
+      "swap_malformed_topic0_mismatch_v3_swap": 5,
+      "swap_unknown_pool_or_v4": 9241,
+      "unknown_direction_pool_or_abi": 564
+    }
+  },
+  "comparison_config_status": "VERIFIED",
+  "coverage": {
+    "all_candidates_full_nonhook_path": false,
+    "candidate_pool_membership_counts": {
+      "IN_POOL_SET": 31,
+      "OUTSIDE_POOL_SET": 29
+    },
+    "candidate_watchlist_counts": {
+      "PARTIAL_POOL_OVERLAP": 15
+    },
+    "coverage_interpretation": "pool-address/path-set structural comparison using watchlist.pools; skip_hooked_signals run-config flag recorded separately; no R044 miss claim",
+    "distributions": {
+      "ge4_classification": {
+        "OBSERVED_SIMPLE_CYCLE_GE4": 15,
+        "OTHER_MULTISWAP": 11,
+        "UNKNOWN": 564
+      },
+      "proven_cycle_edge_count": {
+        "4": 15,
+        "5": 0,
+        "6": 0
+      },
+      "raw_swap_tx_count": {
+        "1": 6230,
+        "2": 1315,
+        "3": 1051,
+        "4": 347,
+        "5": 91,
+        "6+": 152
+      },
+      "reject_reasons": {
+        "failed_or_status_unknown": 15437,
+        "fork_or_disconnected_order": 8,
+        "not_closed": 2,
+        "receipt_conflict": 0,
+        "repeated_intermediate_token_or_multiple_cycle": 1,
+        "swap_malformed_topic0_mismatch_v3_swap": 5,
+        "swap_unknown_pool_or_v4": 9241,
+        "unknown_direction_pool_or_abi": 564
+      }
+    },
+    "receipt_scope": {
+      "block_receipt_txs_count": 39801,
+      "complete_blocks_count": 3104,
+      "conflict_count": 0,
+      "empty_blocks_count": 0,
+      "failed_receipts_count": 15437,
+      "failed_rpc_responses": 0,
+      "key_forms": {
+        "eth_blockNumber": 2,
+        "eth_call": 128,
+        "eth_getBlockByNumber": 66,
+        "eth_getBlockReceipts": 3104,
+        "eth_getCode": 274,
+        "eth_getLogs": 258,
+        "eth_getTransactionReceipt": 430
+      },
+      "missing_receipts_count": 0,
+      "parse_warnings": 0,
+      "single_receipt_txs_count": 430,
+      "single_tx_blocks_count": 380,
+      "successful_receipts_count": 24746,
+      "total_dedup_txs": 40183
+    }
+  },
+  "tests": {
+    "L": "5 passed in 0.07s",
+    "I": "16 passed in 0.05s",
+    "K": "3 passed in 0.04s"
+  },
+  "limitations": [
+    "Receipt token topology only; no balance/trace/prestate or realised gas-adjusted profit.",
+    "5/6+ cycle zero not proof of absence in sparse corpus; proven edge distribution omits >6 keys.",
+    "Identity hash compared numerically, format strictness not separately tested; parser exception may partially accumulate watchlist."
+  ]
+}
