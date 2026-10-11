@@ -1,0 +1,345 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2569,
+    "expected_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "actual_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2569,
+    "expected_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "actual_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2569,
+    "expected_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "actual_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2569,
+    "expected_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "actual_sha256": "63af2cea6a203521ec2c6985fb9648dd2274e177677b3493a0e1752cf2e28f95",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 242,
+    "expected_sha256": "135639117fc3c4a130afd97de1a4bcd53fab940da884171168cd4cdd19d9c8eb",
+    "actual_sha256": "135639117fc3c4a130afd97de1a4bcd53fab940da884171168cd4cdd19d9c8eb",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2572,
+    "expected_sha256": "5f9c9c3a7e11e8b1d1f9cb8f2865d43d1a33b2207d8f50263ea59841b333e161",
+    "actual_sha256": "5f9c9c3a7e11e8b1d1f9cb8f2865d43d1a33b2207d8f50263ea59841b333e161",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2572,
+    "expected_sha256": "5f9c9c3a7e11e8b1d1f9cb8f2865d43d1a33b2207d8f50263ea59841b333e161",
+    "actual_sha256": "5f9c9c3a7e11e8b1d1f9cb8f2865d43d1a33b2207d8f50263ea59841b333e161",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 342,
+    "expected_sha256": "cdbb065ec656a7b80ba9ea2abebd6d0b1d030e137552e915b949dbae9260f7c4",
+    "actual_sha256": "cdbb065ec656a7b80ba9ea2abebd6d0b1d030e137552e915b949dbae9260f7c4",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2576,
+    "expected_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "actual_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2576,
+    "expected_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "actual_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2576,
+    "expected_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "actual_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2576,
+    "expected_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "actual_sha256": "d1246adf30b159ad1f66d2b5fe9d114529cb9ca3eb121ff4f519922fca2a7513",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 413,
+    "expected_sha256": "b2a4f15077ce8341cf70020c76bcd99572bb5b39b456ea1fb44b57c2c9501b29",
+    "actual_sha256": "b2a4f15077ce8341cf70020c76bcd99572bb5b39b456ea1fb44b57c2c9501b29",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 615,
+    "expected_sha256": "099d3754ca664664026b5cabd15fcbb1ba780b4364ec4fc4a21dfe3d28b35182",
+    "actual_sha256": "099d3754ca664664026b5cabd15fcbb1ba780b4364ec4fc4a21dfe3d28b35182",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 673,
+    "expected_sha256": "ea19e317e0072fb7f1116f6bea932c18aa87a13a022582305d35498d96b69152",
+    "actual_sha256": "ea19e317e0072fb7f1116f6bea932c18aa87a13a022582305d35498d96b69152",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 707,
+    "expected_sha256": "e53cf46c48789f79cb066d5de87f0aacd4a1d3bd8f847f651ec4e1c135bd2256",
+    "actual_sha256": "e53cf46c48789f79cb066d5de87f0aacd4a1d3bd8f847f651ec4e1c135bd2256",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 707,
+    "expected_sha256": "e53cf46c48789f79cb066d5de87f0aacd4a1d3bd8f847f651ec4e1c135bd2256",
+    "actual_sha256": "e53cf46c48789f79cb066d5de87f0aacd4a1d3bd8f847f651ec4e1c135bd2256",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 737,
+    "expected_sha256": "707d054d6d22a1bedcce82dcdc549c48448ccf15f482feda9d6927e79e80d6a5",
+    "actual_sha256": "707d054d6d22a1bedcce82dcdc549c48448ccf15f482feda9d6927e79e80d6a5",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 740,
+    "expected_sha256": "2fec3d2e3e35488890ed3d9f7a7f4205e3db4b58af62703fb00449d83744d266",
+    "actual_sha256": "2fec3d2e3e35488890ed3d9f7a7f4205e3db4b58af62703fb00449d83744d266",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 754,
+    "expected_sha256": "5c76988e5ca77498972964ed3e1fa17788dbb05d01f5bb9225c34f6ca91617b5",
+    "actual_sha256": "5c76988e5ca77498972964ed3e1fa17788dbb05d01f5bb9225c34f6ca91617b5",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2589,
+    "expected_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "actual_sha256": "327e5da09d4233ace59e87c6caeabad7221e891e0b8a8c5776efcd1787ad31a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 756,
+    "expected_sha256": "c26c391f26239724ac8a20247690ee53a963e6de6b7fe62fe1f19f4fe0da130c",
+    "actual_sha256": "c26c391f26239724ac8a20247690ee53a963e6de6b7fe62fe1f19f4fe0da130c",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 1001,
+    "expected_sha256": "ef944c04c2921f344bd969f3ac7c813a1d2a46af2e945bb30448ab5e657b7d48",
+    "actual_sha256": "ef944c04c2921f344bd969f3ac7c813a1d2a46af2e945bb30448ab5e657b7d48",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 1001,
+    "expected_sha256": "ef944c04c2921f344bd969f3ac7c813a1d2a46af2e945bb30448ab5e657b7d48",
+    "actual_sha256": "ef944c04c2921f344bd969f3ac7c813a1d2a46af2e945bb30448ab5e657b7d48",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "line": 1242,
+    "expected_sha256": "39aac327abbb0c147d182716bdd790fd600d944afb8d6eb7818f8f721b09658f",
+    "actual_sha256": "39aac327abbb0c147d182716bdd790fd600d944afb8d6eb7818f8f721b09658f",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2146,
+    "expected_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "actual_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2146,
+    "expected_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "actual_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2146,
+    "expected_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "actual_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2146,
+    "expected_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "actual_sha256": "d397c7c41a4d0a55f71baa772e02f677312dcad7ca08726ba02f1a3dada3a87a",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2214,
+    "expected_sha256": "946f6541ca7d56dd1b0f4e9053dda201785660941a49413afc463cf66f37a441",
+    "actual_sha256": "946f6541ca7d56dd1b0f4e9053dda201785660941a49413afc463cf66f37a441",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2364,
+    "expected_sha256": "32c8c4a336db3b8fac4238bef7146e1baba648f42c25b40ad3d2785fc1d024a6",
+    "actual_sha256": "32c8c4a336db3b8fac4238bef7146e1baba648f42c25b40ad3d2785fc1d024a6",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2365,
+    "expected_sha256": "6360e564364d003cbe8dbe5a14327dcff1f6dcd2f32a1492602706fb70676165",
+    "actual_sha256": "6360e564364d003cbe8dbe5a14327dcff1f6dcd2f32a1492602706fb70676165",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2366,
+    "expected_sha256": "eef8b2fc8c176a51099330fbb1eb0167b7d46ee9d315094f58cf63993153bf70",
+    "actual_sha256": "eef8b2fc8c176a51099330fbb1eb0167b7d46ee9d315094f58cf63993153bf70",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2367,
+    "expected_sha256": "2cafe71afc4d8d81abdcc20b62a0c36e8de71ef30949b344d9b798f5333d01dc",
+    "actual_sha256": "2cafe71afc4d8d81abdcc20b62a0c36e8de71ef30949b344d9b798f5333d01dc",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2613,
+    "expected_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "actual_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2613,
+    "expected_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "actual_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2613,
+    "expected_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "actual_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "verified": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "line": 2613,
+    "expected_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "actual_sha256": "98a31809ae36f6f2a6890b42bda4e7b9c13e5bcbe098e640d9ad5a90d2bf6d80",
+    "verified": true
+  }
+]

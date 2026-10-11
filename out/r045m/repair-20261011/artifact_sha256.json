@@ -1,0 +1,15 @@
+{
+  "ops/t2/liq/REPORT-R045m.md": "64fae51236a9fb1064feef0bccafc827943f9d9725963c8bc2236c1619fb10f1",
+  "out/r045l/data-final-20261011/candidates_ge4.csv": "29412b8d0972d5646785a7eb06a6ded7eff4d547c109f75a7f205337b4e41a7f",
+  "out/r045l/data-final-20261011/raw3.csv": "e1f70954ca6a37fc08977c100579ac66c8e28ea4b82b14a1d810db855bb7da22",
+  "out/r045l/data-final-20261011/sources_artifacts_sha256.json": "d4c763ea90c71390c3bfbeabc831553ec6a6edc4917507e05c98b7ef502c2efe",
+  "out/r045m/repair-20261011/commands.txt": "bf53379b7bc801e06f200fb8d4d0a0bb49ae9927a784566ff5f52e1b82f95de2",
+  "out/r045m/repair-20261011/per_tx.csv": "c74594ddb867289a511bf75dc3f0ed0eb6950c9a94600d6a868e51f8b1f2d43f",
+  "out/r045m/repair-20261011/raw3_provenance.csv": "d190131063720503e2b8a2a910326cfd6e34f49122cafc6964b864fda9545925",
+  "out/r045m/repair-20261011/run.stdout.txt": "4a375d3ccd9e6c64bb31899423118d8953957e83c59b4db57b09c6e462085151",
+  "out/r045m/repair-20261011/source_hash_audit.json": "d8937c486d2ecae22d8a398dadc80dd6c4d7b56c6db7489d6f93283e228fe26f",
+  "out/r045m/repair-20261011/summary.json": "6ae5e596e78769ce838dd199402399130dc3828f0be700ff8ad93cf6e7d54375",
+  "out/r045m/repair-20261011/test.stdout.txt": "a4f911962dc0823d4ae0d1206e670cb69cee721716d1d2c8b4da13cfe3f1c5cf",
+  "tests/test_r045m_fourhop_cashflow.py": "235f3b63d00ff6545448397ba00a27d35659fdfdffe27c9b29bffa5f4deeffae",
+  "tools/r045m_fourhop_cashflow.py": "07712658c9b3b58e14426df69c1ccb6886084af52f902ef940de212b52b1c3b0"
+}
