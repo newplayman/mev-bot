@@ -481,3 +481,5 @@
 | 2026-10-11T13:05:01.508473+00:00 | T213 GH迁移部分验收 | doc原件26SHA/2父例过；旧Mac重作业退出，shard3raw缺、预算超8GiB/freshnessUNKNOWN禁止新采，通用runner不认可；经济UNKNOWN | REPORT-T213.md |
 
 | 2026-10-11T13:07:31.335257+00:00 | T214 GH迁移最终部分收口 | c3f6fc7f rc0/整洁，remote复跑三方SHA一致；55485候选0经济核算，在线预算/freshness阻塞，代码不合入 | REPORT-T214.md |
+
+| 2026-10-11T13:12:18.495675+00:00 | T215 GA迁移验收 | U26D3302494续扫3181记录；死guardian父修55719/55720，budget快照268095/800000CU；doc接受，科学终验待退出 | REPORT-T215.md |

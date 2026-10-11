@@ -1,0 +1,16 @@
+[DONE] T215 GA4 U26D迁移有界验收；死守护已父修复，远端续扫待终验
+- source35c8c3c7/b6707016工作树git status空，medium41493/wrapper41486于13:06:45Z rc0退出。
+- 仅迁移doc+父附注合入，辅助代码/子REPORT不合入；不宣称通用launcher已保护全机总资源。
+- 父SSH核远端3302494存活，runtime pid/status对应当前任务；旧exit3296815不是本轮退出。
+- 父checkpoint读取3181/4107记录（497prior/2128healthy/556zero），RUNNING；只计字段，不语义验收。
+- 旧Mac冻结2993与远端早期2479/2987的复核差异保留，不能宣称完全复用；原件/临时文件不删。
+- 父两新ATS历史eth_call ID/params/requestSHA/responseSHA/HTTP200及journal预扣绑定通过。
+- CU账父按status字段重核：Mac基线258063、ATS新PRE10032，累计268095<800000；ATS/旧key2分账。
+- ATS别名未逐请求写，父补runtime/ats-key-alias-ledger.jsonl，KEY1+CU账文件引用，0CU非RPC、不含密钥值。
+- 单任务剩余cap19213RPC/505148CU，5rps/429停；保留原13:14:41.394886Z截止，不延长。
+- 父发现交付guardian54057已退出/最后13:06Z；独立session重挂55719及退出守护55720，实际kill-0存活。
+- 新guardian实际13:10:58Z状态更新/SSH失败0，按当前PID匹配exit排除僵尸，结束rsync回存并notify。
+- 远端抽样research总RSS538872KiB、单3GiB RLIMIT/nice10/线程1；是本次快照，不保证未来其他线负载。
+- 数据/父证据实际在外置onchain-research-data/migration/ga4_base_scope（非gen/migration），parent-t215存两raw例与守护核查。
+- 迁移与当前守护收口，完整状态/HF/net/G015待远端退出终验；原G-A累计预算、Mac checkpoint保留。
+- 2026-10-11T13:12:18.495675+00:00；TASKS/状态/notify，结束本轮不模型轮询。
