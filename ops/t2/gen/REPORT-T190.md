@@ -1,0 +1,18 @@
+[BLOCKED] T190 GAQ2首验拒绝；原截止luna high最终修订已派
+- medium38582于08:47:43Z rc0退出；source35ca925b、子工作树整洁。
+- pytest6 passed；--offline-audit原声称OFFLINE_AUDIT_OK，2块6场景。
+- 父23原请求/响应SHA、实际ID/params/预扣核过；2getCode+21eth_call，新增2546CU。
+- 新阶段23RPC；GAQ系列累计11066CU/51RPC；G-A共享112535CU，余687465。
+- 两smoke小额有返回，六真实清算尺寸PT→SY均execution reverted；不以小额外推。
+- 父将第一真实revert改PROVEN+伪amount_out123456789+输出USDC，同步摘要SHA后audit仍接受。
+- audit缺原response结果与输出status/token/amount/fee/decimals深比；metadata/smoke亦未完整深核。
+- stdout sy_redeem_quotes=6实际六UNKNOWN占位，无下游调用；成功数不可充占位数。
+- 未用net_cash helper仅3状态字符串即返回gross当net，缺逐跳绑定/费账；不可导入。
+- 首交不合入；原out/raw/失败提案保留，父counterexample在parent-review1/false-proven。
+- 按08:15Z临时luna-only：medium实际实现失败→high最终，原2026-10-11T09:14:54.241100+00:00不延。
+- worker41727/守护41728，wrapper41724/守护41725，实际ps核活。
+- 优先纯offline修，新final-repair-out不得改旧raw；真实篡改集成测试必须走audit。
+- 新20kCU200RPC/系列50kCU1000RPC/共享80万均不加；含孤立PRE，禁止重复已有失败尺寸采集。
+- 第二最终最多有证部分接受，无第三审；现金route/净USD/G015待齐，不判整策略放弃。
+- GHC既有界收口，无新补采；GE脚本继承；G024/G023 STOP；当前1luna≤2。
+- 2026-10-11T08:50:47Z；报告状态notify后结束本轮，不模型轮询。

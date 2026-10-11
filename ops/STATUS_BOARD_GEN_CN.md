@@ -429,3 +429,5 @@
 | 2026-10-11T08:30:44Z | gen | T188 | GHC最终有界收口：11tests/31SHA/2父例/离线重放过 | 145000块三topic PARTIAL；全周净利/捕获UNKNOWN；GAQ finalhigh继续，无第三审/补采 |
 
 | 2026-10-11T08:35:34Z | gen | T189 | GAQ计息提案最终有界合入12b9032d；11tests/72父场景/28SHA | 现金route/net UNKNOWN；GAQ2medium38582/守护38583新报价40min≤20kCU，当前1luna≤2 |
+
+| 2026-10-11T08:50:47Z | gen | T190 | GAQ2首验拒绝→finalhigh41727/守护41728 | 原6尺寸revert已证，但伪成功输出audit仍接受；原09:14:54Z截止/预算不加，现金net UNKNOWN |
