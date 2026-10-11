@@ -23,7 +23,7 @@
     "output": "OK\n"
   },
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
-  "current_model_tasks": 3,
+  "current_model_tasks": 2,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
@@ -39,19 +39,6 @@
       "runner_pid": 35836,
       "watcher_pid": 35837,
       "task": "MIGRATE_T106"
-    },
-    {
-      "utc": "2026-10-11T12:32:26.868293+00:00",
-      "deadline_utc": "2026-10-11T13:17:26.804680+00:00",
-      "executor_pid": 43677,
-      "process_group": 43677,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-thala",
-      "authorization": "INBOX12:35 close Sui trigger code / return N-I;12:25 remote-only API",
-      "runner_pid": 43672,
-      "watcher_pid": 43673,
-      "task": "NI_THALA"
     },
     {
       "utc": "2026-10-11T12:39:34.620236+00:00",
@@ -161,5 +148,6 @@
   "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
   "sui_trigger_status": "MEDIUM_REJECTED_SCAFFOLD; HIGH_ONCE_RUNNING_NOT_DEPLOYED",
   "research_focus": "NC/ND/NI; existing NH finish archive only; no further Sui economics",
-  "alphafi_status": "HIGH_PARTIAL_ACCEPTED_ARCHIVED; SUI_ABANDON; NET_UNKNOWN; NO_FOLLOWUP"
+  "alphafi_status": "HIGH_PARTIAL_ACCEPTED_ARCHIVED; SUI_ABANDON; NET_UNKNOWN; NO_FOLLOWUP",
+  "ni_thala_status": "T111_TWO_ROUND_PARTIAL_ACCEPTED_DATA_BLOCKED; CURRENT_ABI_ONLY; REAL_TX_UNAVAILABLE; NO_THIRD"
 }

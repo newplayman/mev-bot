@@ -1,0 +1,144 @@
+{
+  "utc": "2026-10-11T12:47:24.554149+00:00",
+  "source_commit": "57ecb339eab82dbfc9040aa519b89a2676a44e5a",
+  "raw_sha_checks": [
+    {
+      "path": "aptos_full_modules.json",
+      "bytes": 197839,
+      "sha256": "d428ada153d094e47dfd90c54bac5a2c902c5ac663fd62ecab2323e1ac60039d",
+      "verified": true
+    },
+    {
+      "path": "indexer_type_catalog.json",
+      "bytes": 143095,
+      "sha256": "014f4bffbff6697d8799965786f1e0767b548c1352dfa274aebeb16d00b86444",
+      "verified": true
+    },
+    {
+      "path": "indexer_user_transactions_schema.json",
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1",
+      "verified": true
+    },
+    {
+      "path": "liq_fn_1d_probe.json",
+      "bytes": 424,
+      "sha256": "fe9cf7b4d90774b0d1327601cbb17c4abfe138c9b134685188c58356f0ac4d22",
+      "verified": true
+    },
+    {
+      "path": "liq_fn_1d_retry.json",
+      "bytes": 118,
+      "sha256": "7af928887d7d0bf2a74528b0fe38ef6e5b47996313b0744f41740911d8cf5048",
+      "verified": true
+    },
+    {
+      "path": "thala_org_repos.json",
+      "bytes": 188344,
+      "sha256": "50a8ef8faaa532c944ade8a09b0e7ef06fe193607ac017bae2547b944b361439",
+      "verified": true
+    },
+    {
+      "path": "thala_sdk_tree.json",
+      "bytes": 17925,
+      "sha256": "ff80316e1ca61e06f84baf98c64baab047d19bfb239c519c4df35edd08e4ca4e",
+      "verified": true
+    },
+    {
+      "path": "tree_integrate-thala.json",
+      "bytes": 10299,
+      "sha256": "82c8c54ef3c61ba99f9e78f6d045dac8815fd3ab76f8fa2d3023ce372c280764",
+      "verified": true
+    },
+    {
+      "path": "tree_manager-interface.json",
+      "bytes": 1326,
+      "sha256": "bb03394568e4457dbf736f01b847666ed6a9091a0e0eba2f3a76f8bfa1d7560c",
+      "verified": true
+    },
+    {
+      "path": "tree_redemption.json",
+      "bytes": 1288,
+      "sha256": "33f4a40fa2a949a230e7d126737b59e062d0f95f208a380edf3db02abeb8f0fb",
+      "verified": true
+    },
+    {
+      "path": "requestsledger.jsonl",
+      "bytes": 4818,
+      "sha256": "727080e0fc79590b302346957697290c873bc71e93391e83c34ef82443e46cc2",
+      "verified": true
+    }
+  ],
+  "three_raw_contents": {
+    "aptos_full_modules.json": {
+      "modules": 22,
+      "vault_liquidation_fields": {
+        "collateral_penalty": "u64",
+        "liquidator_bonus": "u64",
+        "liquidation_fee": "u64",
+        "stability_pool_repayment": "0x1::option::Option<0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01::vault::StabilityPoolRepayment>",
+        "collateral_auction_id": "0x1::option::Option<u64>",
+        "vault_address": "address",
+        "vault_collateral": "u64",
+        "vault_liability": "u64"
+      },
+      "vault_scripts_liquidate_present": true
+    },
+    "liq_fn_1d_probe.json": {
+      "errors": [
+        {
+          "message": "Per anonymous IP rate limit exceeded. Limit: 40000 compute units per 300 seconds window. This means you have hit a per IP ratelimit. If you are using a dapp, it means the dapp you are using is not using API keys. If you are the developer of this dapp, please start using API keys for your services, both frontend and backend. Get started at https://geomi.dev/docs/start",
+          "extensions": {
+            "code": "429"
+          }
+        }
+      ]
+    },
+    "liq_fn_1d_retry.json": {
+      "errors": [
+        {
+          "message": "Request Timed Out: Upstream took longer than 10000ms to respond",
+          "extensions": {
+            "code": "408"
+          }
+        }
+      ]
+    }
+  },
+  "actual_spot_checks": [
+    "unknown actor not borrower PASS",
+    "incomplete coverage blocks threshold PASS"
+  ],
+  "worker_tests": {
+    "reported": 7,
+    "independent_full_rerun": false
+  },
+  "ledger_last_two": [
+    {
+      "time_utc": "2026-10-11T12:39:46.249944+00:00",
+      "url": "https://api.github.com/repos/ThalaLabs/redemption/git/trees/main?recursive=1",
+      "query": "GET recursive git tree main",
+      "status": 200,
+      "error": null,
+      "bytes": 1288,
+      "sha256": "33f4a40fa2a949a230e7d126737b59e062d0f95f208a380edf3db02abeb8f0fb"
+    },
+    {
+      "time_utc": "2026-10-11T12:43:02.732035+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "query": "query { user_transactions(where: {entry_function_contract_address: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01\"}, entry_function_module_name: {_eq: \"vault_scripts\"}, entry_function_function_name: {_eq: \"liquidate\"}, timestamp: {_gte: \"2026-10-10T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 3) { version timestamp sender entry_function_id_str }}",
+      "status": 408,
+      "error": "HTTPError 408",
+      "bytes": 118,
+      "sha256": "7af928887d7d0bf2a74528b0fe38ef6e5b47996313b0744f41740911d8cf5048"
+    }
+  ],
+  "real_liquidation_transactions": 0,
+  "real_tx_samples": "NONE_AVAILABLE; ABI/errors are not transaction evidence",
+  "accepted": "current ABI + endpoint errors only; complete historical count/economics UNKNOWN; no third round",
+  "csv_archive_normalization": {
+    "original_sha256": "24dad209ed2f3c10d8e61c964293317c16854aca020717243b75e50817df5be0",
+    "normalized_sha256": "c4bd6087785a6ec2df6ead901963230ded7a09edf492dea6d36a6daee6015834",
+    "change": "CRLF to LF archive only; worker original untouched"
+  }
+}

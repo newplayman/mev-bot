@@ -1,0 +1,11 @@
+# Thala CDP 清算普查收口
+- T111：两轮部分接受，仅当前ABI/免费端点证据；30天事件、清算人数、top1、奖励与净额均UNKNOWN。
+- 窗口2026-09-11T11:23:28.735056Z至2026-10-11T11:23:28.735056Z，左闭右开。
+- 当前ThalaProtocol部署0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01，upgrade_number=19；历史世代覆盖UNKNOWN。
+- modules?limit=100实际返回22模块，含vault_scripts::liquidate；旧limit=5不能代表完整接口。
+- ABI LiquidationEvent<T>字段包括vault_address/address与liquidator_bonus/u64、liquidation_fee/u64；vault_address是仓位，不当清算人。
+- 每个position Vault<T>.events有liquidation_events句柄；缺完整position目录，无法证明历史全集。
+- 30天函数筛选超时；一天探测429，退避后单次重试408；不换IP或新key绕限额。
+- 未取得真实清算交易；0已取得样本不是全窗0清算。官方SDK树检索不等于所有免费来源不存在。
+- 独立核11个文件SHA/bytes及三份ABI/错误响应；两项summarize逻辑抽查通过，七项三级测试原档保留。
+- ACCEPTED_PARTIAL_T111与T2_AUDIT_T111.json留证；不派第三轮。N-I Echelon同样已部分封存。

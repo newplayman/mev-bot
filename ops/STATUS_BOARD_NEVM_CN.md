@@ -209,3 +209,5 @@
 | 2026-10-11T12:40:05.748163+00:00 | T109 SUI_TRIGGER验收/修复 | codex gpt-6-luna high 第二档一次 | medium 8d96abfd：3SHA/3tests通过但无live adapter/notify坏/host大小写 | RUNNING 46167/watcher46165 deadline2026-10-11T13:14:34.568100+00:00 | 首轮拒收；小写u26d真实exit0；验后起，不部署空脚手架 |
 
 | 2026-10-11T12:43:23.818229+00:00 | T110 NH_ALPHAFI high收口 | codex gpt-6-luna high两轮结束 | cf6d22ef；53SHA/3raw/2helper tests | PARTIAL_ACCEPTED_ARCHIVED | 122事件/105非零/10sender/top1 39.05%；净额UNKNOWN，按Sui放弃不续派 |
+
+| 2026-10-11T12:47:24.554149+00:00 | T111 NI_THALA high两轮收口 | codex gpt-6-luna high | 57ecb339；11SHA/3ABI-error raw/2logic spot PASS | PARTIAL_ACCEPTED DATA_BLOCKED | 22模块；429→408；0取得真实tx不等于0清算，事件/净额UNKNOWN，不第三轮 |

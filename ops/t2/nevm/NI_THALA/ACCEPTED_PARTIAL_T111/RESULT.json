@@ -1,0 +1,328 @@
+{
+  "events": null,
+  "event_count": null,
+  "actor_event_n": null,
+  "unique_successful_tx_count": null,
+  "liquidator_n": null,
+  "top1_event_share": null,
+  "degenerate": null,
+  "total_judgment_included": false,
+  "decision": "DATA_BLOCKED",
+  "thresholds": {
+    "liquidators_min": 3,
+    "top1_max_exclusive": 0.6,
+    "min_actor_event_n": 3
+  },
+  "window": {
+    "start_utc_inclusive": "2026-09-11T11:23:28.735056Z",
+    "end_utc_exclusive": "2026-10-11T11:23:28.735056Z",
+    "snapshot_end_utc": "2026-10-11T11:23:28.735056Z"
+  },
+  "chain": "Aptos mainnet",
+  "protocol": "Thala CDP",
+  "deployment": {
+    "address": "0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01",
+    "package_name": "ThalaProtocol",
+    "upgrade_number": 19,
+    "source_digest": "AB8DD2DA0A62D19784F3717F5227D983F08AB14ABF58BCF23CA4AE02DE1462DD",
+    "modules": [
+      "package",
+      "mod_coin",
+      "coin_helper",
+      "fees",
+      "collateral_auction",
+      "collateral_auction_scripts",
+      "farming",
+      "farming_v2",
+      "fees_scripts",
+      "fungible_asset_helper",
+      "vectors",
+      "reward_distributor",
+      "stability_pool",
+      "sorted_vaults",
+      "vault",
+      "init",
+      "psm",
+      "psm_scripts",
+      "psm_v2",
+      "stability_pool_scripts",
+      "tables",
+      "vault_scripts"
+    ],
+    "historical_upgrade_lineage": "UNKNOWN: current PackageRegistry exposes upgrade_number 19 only; earlier bytecode/schema intervals not indexed"
+  },
+  "event_schema": {
+    "type": "vault::LiquidationEvent<T>",
+    "fields": {
+      "collateral_penalty": "u64",
+      "liquidator_bonus": "u64",
+      "liquidation_fee": "u64",
+      "stability_pool_repayment": "0x1::option::Option<0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01::vault::StabilityPoolRepayment>",
+      "collateral_auction_id": "0x1::option::Option<u64>",
+      "vault_address": "address",
+      "vault_collateral": "u64",
+      "vault_liability": "u64"
+    },
+    "per_position_event_handles": true,
+    "vault_resource_fields": [
+      "account_address",
+      "collateral",
+      "debt",
+      "interest",
+      "last_interest_rate_index_ratio",
+      "events"
+    ],
+    "handle_fields": [
+      "borrow_events",
+      "repay_events",
+      "deposit_events",
+      "withdraw_events",
+      "liquidation_events",
+      "redemption_events"
+    ]
+  },
+  "coverage": {
+    "complete_window": false,
+    "known_lower_bound_event_count": null,
+    "unique_successful_tx_count": null,
+    "liquidator_identity": "UNKNOWN",
+    "principal_vectors": "UNKNOWN",
+    "gross_reward_median": "UNKNOWN",
+    "reason": "Filtered Indexer query outcomes do not establish full-window event coverage; REST event-handle enumeration requires a complete position-resource registry.",
+    "source_statuses": {
+      "https://api.github.com/repos/ThalaLabs/thala-sdk/git/trees/main?recursive=1 | GET recursive git tree main": 200,
+      "https://api.github.com/orgs/ThalaLabs/repos?per_page=100&page=1 | GET public organization repository inventory page=1 per_page=100": 200,
+      "https://api.github.com/repos/ThalaLabs/manager-interface/git/trees/main?recursive=1 | GET recursive git tree main": 200,
+      "https://api.github.com/repos/ThalaLabs/integrate-thala/git/trees/main?recursive=1 | GET recursive git tree main": 200,
+      "https://api.github.com/repos/ThalaLabs/redemption/git/trees/main?recursive=1 | GET recursive git tree main": 200,
+      "https://api.mainnet.aptoslabs.com/v1/accounts/0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01/modules?limit=100 | GET current Thala package modules limit=100": 200,
+      "https://api.mainnet.aptoslabs.com/v1/graphql | query { __type(name: \"user_transactions\") { name fields { name type { name kind ofType { name kind } } } } }": 200,
+      "https://api.mainnet.aptoslabs.com/v1/graphql | query { __schema { types { name kind fields { name type { name kind ofType { name kind } } } } } }": 200,
+      "https://api.mainnet.aptoslabs.com/v1/graphql | query { user_transactions(where: {entry_function_id_str: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01::vault_scripts::liquidate\"}, timestamp: {_gte: \"2026-09-11T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 10) { version timestamp sender entry_function_id_str }}": 408,
+      "https://api.mainnet.aptoslabs.com/v1/graphql | query { user_transactions(where: {entry_function_contract_address: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01\"}, entry_function_module_name: {_eq: \"vault_scripts\"}, entry_function_function_name: {_eq: \"liquidate\"}, timestamp: {_gte: \"2026-10-10T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 10) { version timestamp sender entry_function_id_str }}": 429,
+      "https://api.mainnet.aptoslabs.com/v1/graphql | query { user_transactions(where: {entry_function_contract_address: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01\"}, entry_function_module_name: {_eq: \"vault_scripts\"}, entry_function_function_name: {_eq: \"liquidate\"}, timestamp: {_gte: \"2026-10-10T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 3) { version timestamp sender entry_function_id_str }}": 408
+    }
+  },
+  "unknown_coverage": {
+    "denominator": "all historical Thala position resources and all package generations active during frozen window",
+    "count": "UNKNOWN",
+    "excluded_from_total_judgment": true
+  },
+  "candidate_sentence": "DATA_BLOCKED：完整覆盖=False，已证清算事件下界=UNKNOWN，成功交易数=UNKNOWN，清算执行者数=UNKNOWN，top1=UNKNOWN，执行者事件样本n=UNKNOWN（DEGENERATE门槛n<3）。",
+  "source_responses": [
+    {
+      "request": "https://fullnode.mainnet.aptoslabs.com/v1/accounts/0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01/modules?limit=5",
+      "status": 200,
+      "bytes": 86452,
+      "sha256": "fdcd9b5de80d9c6263fb9a45ba1d925826ca6f9718b7b3671a7f4fa971933771",
+      "error": null
+    },
+    {
+      "request": "https://fullnode.mainnet.aptoslabs.com/v1/accounts/0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01/resources",
+      "status": 200,
+      "bytes": 57460,
+      "sha256": "6e3abba139ba487c29424ab95c8f31126dccb09a0bef5f7d5c75de5bd16e9d0c",
+      "error": null
+    },
+    {
+      "request": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "body": {
+        "query": "query { __type(name: \"events\") { name fields { name type { name kind ofType { name kind } } } } }"
+      },
+      "status": 200,
+      "bytes": 24,
+      "sha256": "0c320746bf8041ea7e6f6025fd53ce3a4dc487b63e9f461893846265d61628f0",
+      "error": null
+    },
+    {
+      "request": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "body": {
+        "query": "query { __schema { queryType { fields { name } } } }"
+      },
+      "status": 200,
+      "bytes": 3125,
+      "sha256": "29876fa6a28d6d74a618808ff4f56943d4241e415bcbdf72dcaf51348caaff41",
+      "error": null
+    },
+    {
+      "request": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "body": {
+        "query": "query { __type(name: \"user_transactions\") { name fields { name type { name kind ofType { name kind } } } } }"
+      },
+      "status": 200,
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1",
+      "error": null
+    },
+    {
+      "time_utc": "2026-10-11T12:34:18.024388+00:00",
+      "url": "https://api.github.com/repos/ThalaLabs/thala-sdk/git/trees/main?recursive=1",
+      "query": "GET recursive git tree main",
+      "status": 200,
+      "error": null,
+      "bytes": 17925,
+      "sha256": "ff80316e1ca61e06f84baf98c64baab047d19bfb239c519c4df35edd08e4ca4e"
+    },
+    {
+      "time_utc": "2026-10-11T12:34:34.273671+00:00",
+      "url": "https://api.github.com/orgs/ThalaLabs/repos?per_page=100&page=1",
+      "query": "GET public organization repository inventory page=1 per_page=100",
+      "status": 200,
+      "error": null,
+      "bytes": 188344,
+      "sha256": "50a8ef8faaa532c944ade8a09b0e7ef06fe193607ac017bae2547b944b361439"
+    },
+    {
+      "time_utc": "2026-10-11T12:35:06.685118+00:00",
+      "url": "https://api.github.com/repos/ThalaLabs/manager-interface/git/trees/main?recursive=1",
+      "query": "GET recursive git tree main",
+      "status": 200,
+      "error": null,
+      "bytes": 1326,
+      "sha256": "bb03394568e4457dbf736f01b847666ed6a9091a0e0eba2f3a76f8bfa1d7560c"
+    },
+    {
+      "time_utc": "2026-10-11T12:35:18.717458+00:00",
+      "url": "https://api.github.com/repos/ThalaLabs/integrate-thala/git/trees/main?recursive=1",
+      "query": "GET recursive git tree main",
+      "status": 200,
+      "error": null,
+      "bytes": 10299,
+      "sha256": "82c8c54ef3c61ba99f9e78f6d045dac8815fd3ab76f8fa2d3023ce372c280764"
+    },
+    {
+      "time_utc": "2026-10-11T12:35:30.535099+00:00",
+      "url": "https://api.github.com/repos/ThalaLabs/redemption/git/trees/main?recursive=1",
+      "query": "GET recursive git tree main",
+      "status": 200,
+      "error": null,
+      "bytes": 1288,
+      "sha256": "33f4a40fa2a949a230e7d126737b59e062d0f95f208a380edf3db02abeb8f0fb"
+    },
+    {
+      "time_utc": "2026-10-11T12:36:28.915083+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/accounts/0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01/modules?limit=100",
+      "query": "GET current Thala package modules limit=100",
+      "status": 200,
+      "error": null,
+      "bytes": 197839,
+      "sha256": "d428ada153d094e47dfd90c54bac5a2c902c5ac663fd62ecab2323e1ac60039d"
+    },
+    {
+      "time_utc": "2026-10-11T12:36:30.513605+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "query": "query { __type(name: \"user_transactions\") { name fields { name type { name kind ofType { name kind } } } } }",
+      "status": 200,
+      "error": null,
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1"
+    },
+    {
+      "time_utc": "2026-10-11T12:36:31.777677+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "query": "query { __schema { types { name kind fields { name type { name kind ofType { name kind } } } } } }",
+      "status": 200,
+      "error": null,
+      "bytes": 143095,
+      "sha256": "014f4bffbff6697d8799965786f1e0767b548c1352dfa274aebeb16d00b86444"
+    },
+    {
+      "time_utc": "2026-10-11T12:37:03.211869+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "query": "query { user_transactions(where: {entry_function_id_str: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01::vault_scripts::liquidate\"}, timestamp: {_gte: \"2026-09-11T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 10) { version timestamp sender entry_function_id_str }}",
+      "status": 408,
+      "error": "HTTPError 408; first probe did not capture response body",
+      "bytes": null,
+      "sha256": null
+    },
+    {
+      "time_utc": "2026-10-11T12:37:39.111717+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "query": "query { user_transactions(where: {entry_function_contract_address: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01\"}, entry_function_module_name: {_eq: \"vault_scripts\"}, entry_function_function_name: {_eq: \"liquidate\"}, timestamp: {_gte: \"2026-10-10T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 10) { version timestamp sender entry_function_id_str }}",
+      "status": 429,
+      "error": "HTTPError",
+      "bytes": 424,
+      "sha256": "fe9cf7b4d90774b0d1327601cbb17c4abfe138c9b134685188c58356f0ac4d22"
+    },
+    {
+      "time_utc": "2026-10-11T12:39:46.249944+00:00",
+      "url": "https://api.github.com/repos/ThalaLabs/redemption/git/trees/main?recursive=1",
+      "query": "GET recursive git tree main",
+      "status": 200,
+      "error": null,
+      "bytes": 1288,
+      "sha256": "33f4a40fa2a949a230e7d126737b59e062d0f95f208a380edf3db02abeb8f0fb"
+    },
+    {
+      "time_utc": "2026-10-11T12:43:02.732035+00:00",
+      "url": "https://api.mainnet.aptoslabs.com/v1/graphql",
+      "query": "query { user_transactions(where: {entry_function_contract_address: {_eq: \"0x6f986d146e4a90b828d8c12c14b6f4e003fdff11a8eecceceb63744363eaac01\"}, entry_function_module_name: {_eq: \"vault_scripts\"}, entry_function_function_name: {_eq: \"liquidate\"}, timestamp: {_gte: \"2026-10-10T11:23:28.735056\", _lt: \"2026-10-11T11:23:28.735056\"}}, order_by: {version: asc}, limit: 3) { version timestamp sender entry_function_id_str }}",
+      "status": 408,
+      "error": "HTTPError 408",
+      "bytes": 118,
+      "sha256": "7af928887d7d0bf2a74528b0fe38ef6e5b47996313b0744f41740911d8cf5048"
+    }
+  ],
+  "raw_manifest": [
+    {
+      "path": "aptos_full_modules.json",
+      "bytes": 197839,
+      "sha256": "d428ada153d094e47dfd90c54bac5a2c902c5ac663fd62ecab2323e1ac60039d"
+    },
+    {
+      "path": "indexer_type_catalog.json",
+      "bytes": 143095,
+      "sha256": "014f4bffbff6697d8799965786f1e0767b548c1352dfa274aebeb16d00b86444"
+    },
+    {
+      "path": "indexer_user_transactions_schema.json",
+      "bytes": 1589,
+      "sha256": "cadb75f914942e1953be9569cc2b848f3cb2fc1dc0ec06bbd2b15789d2973ed1"
+    },
+    {
+      "path": "liq_fn_1d_probe.json",
+      "bytes": 424,
+      "sha256": "fe9cf7b4d90774b0d1327601cbb17c4abfe138c9b134685188c58356f0ac4d22"
+    },
+    {
+      "path": "liq_fn_1d_retry.json",
+      "bytes": 118,
+      "sha256": "7af928887d7d0bf2a74528b0fe38ef6e5b47996313b0744f41740911d8cf5048"
+    },
+    {
+      "path": "thala_org_repos.json",
+      "bytes": 188344,
+      "sha256": "50a8ef8faaa532c944ade8a09b0e7ef06fe193607ac017bae2547b944b361439"
+    },
+    {
+      "path": "thala_sdk_tree.json",
+      "bytes": 17925,
+      "sha256": "ff80316e1ca61e06f84baf98c64baab047d19bfb239c519c4df35edd08e4ca4e"
+    },
+    {
+      "path": "tree_integrate-thala.json",
+      "bytes": 10299,
+      "sha256": "82c8c54ef3c61ba99f9e78f6d045dac8815fd3ab76f8fa2d3023ce372c280764"
+    },
+    {
+      "path": "tree_manager-interface.json",
+      "bytes": 1326,
+      "sha256": "bb03394568e4457dbf736f01b847666ed6a9091a0e0eba2f3a76f8bfa1d7560c"
+    },
+    {
+      "path": "tree_redemption.json",
+      "bytes": 1288,
+      "sha256": "33f4a40fa2a949a230e7d126737b59e062d0f95f208a380edf3db02abeb8f0fb"
+    },
+    {
+      "path": "requestsledger.jsonl",
+      "bytes": 4818,
+      "sha256": "727080e0fc79590b302346957697290c873bc71e93391e83c34ef82443e46cc2"
+    }
+  ],
+  "raw_manifest_file": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_thala/20261011T112328Z/high_t108/raw_manifest.json",
+    "bytes": 1862,
+    "sha256": "4a223ceada51b0440d5abeb40d7dfeb739e39b9929b5b62065a096138199a063"
+  }
+}
