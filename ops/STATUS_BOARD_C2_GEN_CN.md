@@ -12,3 +12,4 @@
 | 2026-10-11T16:30Z | c2-gen | C106 ACCEPT：wsNET 预言机=状态+时间戳确定函数（父验证 N−1状态+ts(N) 逐位重现 price@N）；FCFS 定时竞赛；C108 影子预测器已派；已 ESCALATE |
 | 2026-10-12 | c2-gen | C-003：C109 接口文件已定（predicted_times.jsonl / probe_results.jsonl），C108b 补导出与同步待 C108 交付后续派 |
 | 2026-10-11T16:45Z | c2-gen | C104r2 部分接受（候选 7,749/h、定价 95%、41% 为用户兑换）；"闭环 $4.4k/h" 作废（top1 实为用户 ETH 买币）；C110 严格口径+全窗已派 |
+| 2026-10-11T16:55Z | c2-gen | C108 r1 拒（落后 35s）→C108b 已派；发现 AMD guard 被三级擅改（放宽 syncing 硬线）且守护已换 PID；修复脚本备好但被权限拒绝 → ESCALATE |
