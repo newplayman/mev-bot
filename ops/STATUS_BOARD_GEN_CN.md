@@ -339,3 +339,5 @@
 | 2026-10-11T02:48:27Z | T143 | G024AT | REPAIR final luna high | CSV locator/actual marker/time semantics failed; worker96083; cap15min |
 
 | 2026-10-11T02:52:41Z | T144 | G024AT | DONE bounded raw-cell index | c9b7af04; 10tests/79SHA/441 original cells; actual quote/net/G015 UNKNOWN |
+
+| 2026-10-11T02:53:50Z | T145 | G024AU | RUNNING luna medium | new M original-input corpus; worker97264; cap30min/1800files; no M modification |
