@@ -4,10 +4,10 @@
 |---|---|---|---|---|---|
 | 2026-10-11T14:58:00Z | GH-GUARD-FINAL | c2 抽查验收（父两抽测） | AMD 1552034 / Mac watcher 9352 | ACCEPT | REPORT-C000.md |
 | 2026-10-11T15:45Z | C101 GA4 终验（离线，U26D 解析） | agy flash-medium；有界审计 | wt-gen-ga4-remaining / PID 20813 / 17:45Z | RUNNING | DATA/gen/c2/c101-ga4-final/ |
-| 2026-10-11T15:45Z | C102 GI 验收审计 | agy flash-medium；审计型 | wt-gen-gi-oracle-schedule / PID 20825 / 17:15Z | RUNNING | DATA/gen/c2/c102-gi-accept/ |
-| 2026-10-11T15:45Z | C103 GJ 验收审计 | agy flash-medium；审计型 | wt-gen-gj-lending-census / PID 20839 / 17:15Z | RUNNING | DATA/gen/c2/c103-gj-accept/ |
+| 2026-10-11T15:45Z | C102 GI 验收审计 | agy flash-medium；审计型 | wt-gen-gi-oracle-schedule / PID 20825 / 17:15Z | ACCEPT 有界 | DATA/gen/c2/c102-gi-accept/ |
+| 2026-10-11T15:45Z | C103 GJ 验收审计 | agy flash-medium；审计型 | wt-gen-gj-lending-census / PID 20839 / 17:15Z | ACCEPT 有界（数据空） | DATA/gen/c2/c103-gj-accept/ |
 | 2026-10-11T15:45Z | C104 G-H 24h 全口径对账（AMD 经 guard，小分片各 6GiB） | agy flash-high；工程复杂 | wt-gen-c104-gh-recon / PID 20854 / 18:45Z | RUNNING | DATA/gen/c2/c104-gh-recon/ |
 | 2026-10-11T15:45Z | C-001① G-A $222k 归因 | c2 直接取证（GA5/T202 已验收件） | — | DONE | REPORT-C001.md |
 | 2026-10-11T15:45Z | C-001② δ=1/2/3 闸门判定 | c2 汇总，待 C101 | — | WAIT C101 | — |
-| 2026-10-11T15:45Z | C105（自拟）GK 触发后：RH wsNET 46 笔清算的毛奖励/清算人集中度/落块（AMD 本地节点，经 guard） | 待 C102/C103 释放并发后派 agy | — | BACKLOG | 理由：GK 10/11 已触发（24h 16 笔≥3），净利 UNKNOWN |
+| 2026-10-11T15:45Z | C105（自拟）GK 触发后：RH wsNET 46 笔清算的毛奖励/清算人集中度/落块（AMD 本地节点，经 guard） | agy flash-medium | wt-gen-c105-gk-wsnet-value / PID 25818 / 18:20Z | RUNNING | 理由：GK 10/11 已触发（24h 16 笔≥3），净利 UNKNOWN |
 | 2026-10-11T15:45Z | G-E 窗口报告 | 10/12 05:00Z 后 | 85109/85110 | WAIT WINDOW | — |
