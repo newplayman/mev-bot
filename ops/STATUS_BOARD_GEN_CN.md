@@ -373,3 +373,5 @@
 | 2026-10-11T04:09:55Z | T160 | executor policy / G024AZ | standing luna authorization / RUNNING | ≤2; agy probe retained; new chain30d DEXavg≥$5M; next prioritize real M fixture |
 
 | 2026-10-11T04:27:03Z | T161 | G024AZ / G024BA | DEFERRED no delivery / RUNNING medium | AZ role error rc124 no commit; BA32123 real M fixture priority; no new collection |
+
+| 2026-10-11T04:31:01Z | T162 | G024BA | REPAIR final luna high | incorrect ROOT/no real binding; AU12AV5 present; worker34281 original deadline |
