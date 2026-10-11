@@ -1,0 +1,29 @@
+{
+  "status": "BLOCKED_MEDIUM_REPAIR_BINARY_MISSING",
+  "commit": "eb5009fb",
+  "implementation": "defd7cdf",
+  "root_samples": "2passed0.10s",
+  "tests": [
+    "test_swap_receipt_evidence_requires_full_identity_registry_and_v3_abi",
+    "test_r046_triggered_cli_50_fake_only_journal"
+  ],
+  "worker_reported_tests": "77passed2skipped",
+  "build_exit": 101,
+  "build_reason": "locked syn3.0.7 absent cache highest3.0.6",
+  "additional_scope_blocker": "valid swaps outside historicalfivecandidatepools currentlyUNKNOWN",
+  "probe_count": 0,
+  "recorder_paused": false,
+  "high_dispatch": {
+    "task": "R046-trigger-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-trigger-1030",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T10:51:23.925215+00:00",
+    "deadline_utc": "2026-10-11T11:31:23.925215+00:00",
+    "rationale": "medium original+one repair failed arm64build101 missingcachedsyn; highonce",
+    "session_id": "01a12a6f-6dec-7ac1-a415-093f70a8c575"
+  },
+  "wrapper_pid": 84932
+}

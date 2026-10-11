@@ -1,9 +1,9 @@
-[BLOCKED] R046触发与排位首次代码验收未过；原medium预算各返修一次，探针0/录制不暂停。
+[BLOCKED] R046触发medium返修缺arm64二进制，升high补齐；排位high并行，探针0/录制不暂停。
 最新方法INBOX10:30：比trigger块N与我方N+k idx，不再比毫秒Delta；50笔25官方25BR，至少25个含Swap触发块事后实证。
-触发候选e8d00bbf，runner SHA1d22e39f19a5d3ed4b4f1089bfef4dc05910de57dee5428c2d07c445a18395bc，未接受未合入。
-触发根56passed2skipped1.76s，但生产posthoc实测topic-only缺ABI/tx-block日志身份仍SWAP；要求补真实日志负例，缺证据UNKNOWN停。
-Rust新增frame_ordinal而Ohio arm64静态binary未交；要求原执行器补离线构建+binarySHA，先不部署旧binary。
-触发原medium一次返修PID80913/guard80914，截止仍10:48:28Z；不动reserve/sign/settle，R0466s cadence/旧30s分别验证。
+触发返修defd7cdf/eb5009fb未接受未合；runner SHA52e95d68fff6660d52523a32dd9badaef4e14c17de26f9e752133137121cc545。
+触发根抽两项生产测试2PASS0.10s，topic-only误判已拒；worker77PASS2SKIP，旧cadence因日期硬编码统计失败。
+arm64离线构建exit101：锁syn3.0.7/cache最高3.0.6；此外五池白名单误拒其他有效Swap，high统一补齐。
+触发升luna high40min，独立PID守护；不改资金函数、不部署缺binary候选，排位high82713/guard82714继续。
 排位候选6d04aacc，根5passed0.05s；重复trigger使opponent_n1→2，前方同池Swap1笔仍same_pool_first=true，均阻断。
 排位medium返修根2failed3passed0.07s，两个生产正例opponent_n1→0；未提交未合，旧diff已保留。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。
