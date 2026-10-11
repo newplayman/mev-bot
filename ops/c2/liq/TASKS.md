@@ -2,7 +2,7 @@
 
 | UTC | 任务 | 执行器 / 档位 / 理由 | 工作树 / PID / 截止 | 状态 | 证据 |
 |---|---|---|---|---|---|
-| 15:15Z | C001-R044G collector 运行 + 交集 + 最终报告 | agy flash-medium / 首派 / 现成工具只需跑+分析 | wt-c2liq-r044g / PID23189 guard23194 / 18:15Z | 进行中 | specs/C001-R044G.md |
+| 15:15Z | C001-R044G collector 运行 + 交集 + 最终报告 | agy flash-medium / 首派 / 现成工具只需跑+分析 | wt-c2liq-r044g / PID23189 guard23194 / 18:15Z | 接受并合入：E 16,362 次失败 100% 含 Algebra 池（二级独立复算），修复=Algebra 改用 globalState；RH 执行层转待命 | specs/C001-R044G.md |
 | 15:15Z | C001-LBLOOK L-B 回看 ~14 周末（Swap 事件价 × HL 1h K 线） | agy flash-medium / 首派 | wt-c2liq-lb-lookback / 已合入 | 数据接受/结论驳回（异步口径→实为永续1h反转；同步01:00Z 47.2%/−2.6bps）| specs/C001-LB-LOOKBACK.md |
 | 15:15Z | C001-LCA2 LC-A 重做：按代币 topic 过滤找池 + 链上自洽绑定（绕开 registry 闸门） | agy flash-medium / 旧 luna 修两轮未过，换方法 | wt-c2liq-lca2 / PID23340 退出 c3688202 | 验收中：结论30天新币0；96个首mint=20M为二分下限截断；二级独立getLogs复核 PID32122 | specs/C001-LCA.md |
 | 15:15Z | C001-R046AN 可赢性分析脚本（对手侧真数 + FAKE 探针调通） | agy flash-medium / 首派 | wt-c2liq-r046-analysis / PID23362 退出 | 首验不合（只用35笔样本/k跨182块/5测试）→R2 | specs/C001-R046-ANALYSIS.md |

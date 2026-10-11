@@ -1,0 +1,4 @@
+pools 429 {'SLOT0_7W': 296, 'ALGEBRA': 44, 'SLOT0_6W': 86, 'OTHER:REVERT/REVERT': 3}
+E SLOT0_CALL_FAILED rows 16362 with>=1 Algebra pool 16362 100.00%
+reason_pool_id class {'EMPTY': 16362}
+non-Algebra cycles composition []
