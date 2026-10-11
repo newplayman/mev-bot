@@ -1,2 +1,8 @@
 root agent idle; waiting up to 30m0s for 1 background task(s)
 我已启动文档扫描任务，正在检索 Term Finance 官方文档与合约规范中的清算机制、权限控制及版本信息。将在任务完成后继续分析。
+我正在抓取并全面检索 Term Finance 文档与开发者资源中关于“backstop”以及“V2”的全部提及，稍候向您汇报检索结果。
+我正在读取各链的部署合约清单（Ethereum、Avalanche、Base、BSC 等），请稍候。
+我正在测试公共免费 RPC 节点的可用性，请稍候。
+我正在计算最近 7 天的区块区间与时间戳，请稍候。
+我正在测试单次 `eth_getLogs` 的区块范围上限，请稍候。
+我正在检索官方 FAQ 与风险披露文档，以核查 backstop 清算人与拍卖式清算的表述，请稍候。

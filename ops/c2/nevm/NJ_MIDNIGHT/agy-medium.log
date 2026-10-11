@@ -7,3 +7,73 @@ root agent idle; waiting up to 30m0s for 1 background task(s)
 正在查询顶层活跃市场的交易明细...
 正在测试 Base RPC getLogs 的最大单次区块跨度...
 正在测试获取交易收据的备用 RPC...
+正在完整扫描 Base 链过去 7 天所有区块的 Liquidate 事件日志...
+正在并发检查所有 136 个活跃市场的清算事件，请稍候...
+任务 N-J 探针（Morpho Midnight）调研与数据采集已全部执行完毕，交付物已原位生成并提交至本地 Git 仓库。
+
+### 核心调研结论与证据汇总
+
+1. **协议实际部署的链、主网合约地址、清算入口函数与事件**
+   - **部署链与地址**：
+     - 以太坊主网 (`Chain ID: 1`): [`0x471686c42792F93528B000beF54bC10E3aa2045f`](https://etherscan.io/address/0x471686c42792F93528B000beF54bC10E3aa2045f#code)
+     - Base (`Chain ID: 8453`): [`0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A`](https://basescan.org/address/0xAdedD8ab6dE832766Fedf0FaC4992E5C4D3EA18A#code)
+     - Robinhood (`Chain ID: 4663`): [`0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632`](https://robin.etherscan.io/address/0x6120765Ba5336150BbdDdD0Cd9108B5bFD369632#code)
+     - Tempo (`Chain ID: 5042`): [`0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D`](https://explore.tempo.xyz/address/0x31Ff800b0FA4AA42071d4ae9D0392e84f256D83D?tab=contract)
+     - Arc: [`0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0`](https://arc.etherscan.io/address/0x208786922BE56fDE2D1Fa60e6b9eC5D723e8d7b0#code)
+     - 证据来源：[Morpho Addresses 官方文档](https://docs.morpho.org/developers/contracts/addresses/)、[morpho-org/midnight 官方仓库](https://github.com/morpho-org/midnight)
+   - **清算入口函数名**：
+     `function liquidate(Market calldata market, uint256 collateralIndex, uint256 seizedAssets, uint256 repaidUnits, address borrower, bool postMaturityMode, address receiver, address callback, bytes calldata data) external returns (uint256, uint256)`
+   - **清算事件名与签名**：
+     `event Liquidate(address caller, bytes32 indexed id_, address indexed collateral, uint256 seizedAssets, uint256 repaidUnits, address indexed borrower, bool postMaturityMode, address receiver, address payer, uint256 badDebt, uint256 latestLossFactor, uint256 latestContinuousFeeCredit)`
+     - Keccak-256 Topic0: `0xb137b989b9fd54b984273db8f16364f52f383aaca56076a320c1896e9fc2dad9`
+     - 证据文件：[EventsLib.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/EventsLib.sol) (SHA256: `f617815b715e600be01c90004e381fce87b5693507f8261eeb8f515a4df0f184`)、[Midnight.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol) (SHA256: `e49219b60645c887cc50cf23c752e10ec19e3816ddf0d40c82f60304b3c872c2`)
+
+2. **最近 7 天清算事件数**
+   - **窗口起止**：`2026-10-04T15:18:25Z` 至 `2026-10-11T15:18:25Z` (Unix: `1791127105` ~ `1791731905`)
+   - **覆盖范围**：FULL（全网 136 个存在借贷敞口的活跃市场完整交易 Feed 覆盖）
+   - **成功清算事件数**：**67** 笔（按 `(tx_hash, id)` 去重；Base 链 57 笔，以太坊主网 10 笔）
+   - **原始证据**：[all_found_liquidations.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/all_found_liquidations.json) (SHA256: `56358c233c297315276b0b36599c97ae38ca5c1ce2dcbe259640a60e8a9c434e`)；7 天内典型清算交易收据 [tx_receipt_0xc01a58f0.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/tx_receipt_0xc01a58f0.json) (SHA256: `b04d28708755475df503ad252f58525ab468d0b8a8b4cc5d3d952482a8924cc0`，Tx: `0xc01a58f083e11349b2f76c81e670155bdb79e87756c83ba079406e1334e66fe5`)
+
+3. **独立清算人数与 Top 1 份额**
+   - **独立清算人地址数**：**3** 人
+     1. `0x844124693a429cb9ed04472a23d6aebfd1395dfe`：63 笔 (94.03%)
+     2. `0x6d9dea0ae96156862a534e5016173d3e001cb7d0`：3 笔 (4.48%)
+     3. `0xe011fe7ce9eb1df4234f9ad419b9d82a9f4129ea`：1 笔 (1.49%)
+   - **Top 1 事件份额**：**94.03%**
+
+4. **清算最小门槛**
+   - **最小清算量**：0（协议支持 `seizedAssets == 0 && repaidUnits == 0`，用于纯坏账核销 pure bad debt realization）；正常偿还最小精度为 1 unit。
+   - **最小债务要求**：`position.debt > 0`（[Midnight.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L599) 第 599 行 `require(_position.debt > 0, NotBorrower())`）。
+   - **Close-factor 机制**：在正常健康度清算（`!postMaturityMode` 且 `lltv < 1 WAD`）下受恢复性平仓因子（Recovery Close Factor, RCF）限制，最大偿还量为将仓位恢复健康所需的金额；到期后清算（`postMaturityMode == true`）或 `lltv == 1 WAD` 时无 Close-Factor 限制（可 100% 清算全部债务）。
+   - **Dust 限制**：反微粉机制。当剩余抵押品价值不足以偿还 `market.rcfThreshold` 单位债务时，解除 RCF 限制，允许全额清算。
+   - **保证金与质押**：无保证金或质押要求；支持通过 `ILiquidateCallback` 接口执行闪电清算（Flash Liquidation）。
+
+5. **清算白名单与访问控制**
+   - 合约源码片段证据（[Midnight.sol](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L600-L603) 第 600-603 行）：
+     ```solidity
+     require(
+         market.liquidatorGate == address(0) || ILiquidatorGate(market.liquidatorGate).canLiquidate(msg.sender),
+         LiquidatorGatedFromLiquidating()
+     );
+     ```
+   - 规则与状态：函数本身为 `external` 公开；市场级可选 `liquidatorGate`（若为 `address(0)` 则完全公开无需白名单）。数据核验显示：最近 7 天发生清算的全部 32 个市场 `liquidatorGate` 均为 `0x0000000000000000000000000000000000000000`（无白名单）。
+   - Gate 差异：`enterGate` 仅限制借款人增加借款或存款（`canIncreaseCredit` / `canIncreaseDebt`），不限制清算人。
+
+- **附加分析**
+  - 最近一次清算时间：`2026-10-09T01:45:43Z`
+  - 活跃借贷市场数：136 个（全网已部署市场共 2169 个），总借款敞口 >292 WETH 及数百万稳定币，市场处于活跃运行与清算状态。
+
+---
+
+### 结论判定
+> **判定评级**：`CANDIDATE`  
+> **数据变量拼装结论句**：最近 7 天清算事件数为 67 笔，独立清算人数为 3 人（满足参与者 >= 3），且清算市场 `liquidatorGate` 均为 `address(0)` 无白名单限制，判定为 **CANDIDATE**。
+
+---
+
+### 交付物清单
+- [RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/RESULT.json)
+- [REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/REPORT_CN.md)（严格 ≤30 行，中文）
+- [probe.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/probe.py)（纯 Python 标准库可复跑脚本）
+- [raw/](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/)（包含 8 个原始响应/源码证据文件）及 [SHA256SUMS.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/SHA256SUMS.txt)
+- 本地提交：`commit f51ae002` ("feat(probe): add Morpho Midnight liquidation probe results and raw evidence")。
