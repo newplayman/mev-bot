@@ -1,18 +1,22 @@
-[DONE] R046运行包返修验收合入b6cf3bcd；Ohio只读HEALTHY，50探针尚未执行。
-录制2026-10-11T09:06:33.928Z恢复，runtime1086049/sidecar1086051，唯一feed锁由父runtime持有；不重启、不另连。
-录制binary SHA1b7e64839fecb747a6e313e3bc082975b1d4ee769aba9c7136a36c795d08ba4f，早先Ohio核对一致。
-候选1f329d54/报告5250b592，修复流式大gzip、正常并发append、first/latest同文件旧tail，5秒时效闸不放宽。
-根相关27passed2.09s；worker100passed4.05s；覆盖大gzip/追加中扫描/50echo25+25/坏SHA与时效等反例。
-Ohio研究review目录health exit0，HEALTHY elapsed3054.534208171s；该次约50.9min，不能当>=1h放行。
-accepted runner SHA a149011b378104b6b1ca7772ed00f5e5e95feef4342480d7c164fab5bb6322a7。
-accepted runpack SHA 86af8bfaf8baf49faed3511bfc3441afc46845d8293e69ae7ffdae2ca8843aeb。
-最早10:06:34Z且新鲜health>=3600s；重新预飞PASS、最新/待定nonce一致、完整预算后才能签名。
-运行包此前medium/high实机UNKNOWN输出均保留，未据此发送、未读取probe key；本任务至今probe0/gas$0。
-完整carry需要包含R04120笔实际结算，不能只用R041运行前的旧carry；历史累计上界$0.0627742242384663010仍待启动时复核。
-启动包新medium20min PID59346/独立guard59347至10:19:25Z；只离线准备预算+预飞+收尾，三级不SSH/不读取密钥/不发交易。
-探针唯一EOA/路径授权不变，零值自转账，25官方25BR，间隔>=30s，日$1/累计$3/UNKNOWN即停无重试。
-R046B12dfb77b gas修复已合；根4PASS/worker23PASS，gas只扣净利，mint/流动性排除。
-对手Delta、我方等效Delta、竞速可赢性NOT_MEASURED；等待录制/探针/家庭节点证据，不用fixture冒充测量。
-录制独立watcher45130/guard45131继续；24h是目标，最终完成与缺口必须按现场输出报告。
+[DONE] R046已按INBOX10:30改为块内排位，三项并行派发；探针未发，录制暂不暂停。
+旧非触发式launchpack712e5d1a未接受：根7PASS0.02s但缺carry/对账且main单调时钟先后误拒；不合入、不使用。
+此前流式健康修复1f329d54合b6cf3bcd，根27PASS2.09s，Ohio health exit0 HEALTHY elapsed3054.53s（旧时点，不作当前预飞）。
+录制自09:06:33.928Z恢复；runtime1086049/sidecar1086051，rootwatcher45130/guard45131保留。
+录制binary SHA1b7e64839fecb747a6e313e3bc082975b1d4ee769aba9c7136a36c795d08ba4f。
+源码53922699 ws.rs:431读齐帧，432采recv mono，先于解压及Python队列；它是用户态读齐时刻，不能当NIC到达时刻。
+recv→record_ready排队/解析不会回写recv；Rust读取前backpressure影响仍须按数据说明。
+一级09点元数据报告17处/58个seq缺口；10:09根只读r046-gap-journal.jsonl不存在，不能把元数据缺seq直接判上游丢失。
+空帧只有heartbeat、不产生tx行；UNKNOWN帧可仅写独立ledger。58个缺口具体归因UNKNOWN，待链上对应，不能伪造无丢失。
+预算high PID66115/独立guard66116，30min至10:38:25Z；旧medium失败升级，离线生成包含R04120SETTLED的完整carry/closure。
+触发medium PID66316/独立guard66317，40min至10:48:28Z，独立wt-liq-r046-trigger-1030，复用R041预签名与sidecar。
+新探针50笔、25官方25BR、>=25含Swap的触发帧，R046模式cadence>=6s（一级新令>=5s）；其他旧模式30s不放宽。
+探针目标约10min，run<=600/outer660；样本不足/UNKNOWN停，不补发。每笔记录trigger N及我方N+k/idx、路由及实际证明。
+排位分析medium PID66498/独立guard66499，40min至10:48:29Z，独立wt-liq-r046-rank-1030，先离线开发/真实旧样本。
+对手用实际链上receipt/blocks/Swaps，k1 index及前方同池交易数；按legs/hook/bot/金额分层，套利gas/排流动性口径不变。
+裁决仅当我方N+1 p50<=同类对手k1 p50且对手同池首位率<60%；不足UNKNOWN/DEGENERATE，不再比毫秒Delta。
+切换流程：代码验收与新鲜预飞PASS后暂停录制→核锁释放/无其他feed→单feed触发探针→对账→立即新段恢复录制并记缺口。
+唯一probe EOA/路径授权不变，零值emptydata自转，日gas<=1USD/10-16累计<=3USD，资金UNKNOWN立即停无重试/不释放nonce。
+新触发runner未审、SHA未定；旧scheduled runner a149011b不用于新方法发送；当前probe0/gas0USD。
+家庭节点只用于链上分析，不用于发送竞速；root审collector后才能只读采集，global并发<=16/batch<=100/logs<=10000。
 L-B HOME<=20夜间controller51833/guard51831排程保留，23:50Z–02:00Z，无交易。
-证据T001/R046-RUNPACK-FINAL-ROOT-ACCEPTANCE.json及R046-ROOT-LAUNCHPACK-DISPATCH.json；原始health保存在外置review目录。
+证据T001/R046-METHOD-1030-DISPATCH.json、R046-1030-GAP-READONLY.json；三模型档位均从实际executor header核验。

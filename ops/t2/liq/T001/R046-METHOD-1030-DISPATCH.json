@@ -1,0 +1,66 @@
+{
+  "status": "DISPATCHED_NEW_METHOD_1030",
+  "authority": "user10:30 INBOXmethodcorrection",
+  "old_launchpack": "712e5d1a NOT_ACCEPTED incompletecarry and invalidclock gate",
+  "old_root_tests": "7passed0.02s",
+  "failed_high_dispatch": "not_started PythonSyntaxError; no process; replacedwithnewmethod tasks",
+  "jobs": {
+    "R046-budget-high": {
+      "task": "R046-budget-high",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-budget-high",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-budget-high/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "start_utc": "2026-10-11T10:08:25.987243+00:00",
+      "deadline_utc": "2026-10-11T10:38:25.987243+00:00",
+      "rationale": "INBOX10:30 newmethod parallelindependent; budgethigh upgradefailedmedium",
+      "worker_pid": 66115,
+      "wrapper_pid": 66111,
+      "independent_guard_pid": 66116
+    },
+    "R046-trigger-medium": {
+      "task": "R046-trigger-medium",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-trigger-1030",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-medium",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-medium/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "start_utc": "2026-10-11T10:08:28.087334+00:00",
+      "deadline_utc": "2026-10-11T10:48:28.087334+00:00",
+      "rationale": "INBOX10:30 newmethod parallelindependent; budgethigh upgradefailedmedium",
+      "worker_pid": 66316,
+      "wrapper_pid": 66313,
+      "independent_guard_pid": 66317
+    },
+    "R046-rank-medium": {
+      "task": "R046-rank-medium",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-rank-1030",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-medium",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-medium/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "start_utc": "2026-10-11T10:08:29.111066+00:00",
+      "deadline_utc": "2026-10-11T10:48:29.111066+00:00",
+      "rationale": "INBOX10:30 newmethod parallelindependent; budgethigh upgradefailedmedium",
+      "worker_pid": 66498,
+      "wrapper_pid": 66497,
+      "independent_guard_pid": 66499
+    }
+  },
+  "timestamp_evidence": {
+    "commit": "53922699",
+    "file": "rust_liq_feed/src/ws.rs",
+    "lines": "431fill_to;432mono;beforedecompression/Pythonqueue",
+    "meaning": "socket userspace frame complete, not kernel-arrival guarantee"
+  },
+  "seq_gaps": {
+    "reported_by_tier1": 58,
+    "gap_journal_exists": false,
+    "source": "T001/R046-1030-GAP-READONLY.json",
+    "cause": "UNKNOWN: metadata missingseq can excludeempty orunknown-only frames; no heartbeat archive toclassify upstreamvsdrop"
+  },
+  "recorder_pause": "NOT_YET; onlyafteracceptedtrigger runner andfreshpreflight beforefeedhandover",
+  "probes_sent": 0,
+  "observed_utc": "2026-10-11T10:10:24.993463+00:00"
+}
