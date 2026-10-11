@@ -18,3 +18,10 @@
 - commit 6ba7e9ec，8 tests；监控 PID 1763548（经 guard，至 10/13 16:30Z）。父实测：每轮跳到最新块，home_node_lag 0.55–1.25 s（块时间戳为秒级），processing_lag ≈0.39 s；收到 SIGCONT 后跳到最新块，行为正确。guard 文件 SHA 未变。
 - 当前无 HF<1.10 仓位 → 尚无预测行（predicted_times.jsonl 未生成，属正常）。
 - Mac 同步循环已由父启动：`DATA/gen/c2/bin/c108-sync.sh`，PID 56282，每 2 s 拉 predicted_times / eval / hourly_summary 到 `DATA/gen/c108/`。C109 接口就绪，等待第一批预测与 t2-liq 发送端。
+
+## 更新 2026-10-11T17:20Z（一级 17:20Z：尽快让 predicted_times.jsonl 产出）
+- 父诊断（AMD 只读，监控自带函数）：41 个活跃借款人，HF 最低 1.0598 / 1.0685；在当前状态下外推 60 s–1 h，HF 反而微升（TWAP 追上），4 h 外推 RPC 报错（TWAP 窗口约 1800 s）。→ 现在没有任何会跨越的仓位；跨越只在 wsNET V2 池出现砸盘后、TWAP 在随后约 30 min 内下行时发生。120 s 窗口只能在最后两分钟才报，太短。
+- 父小修（commit 5258dab5，27 行）：搜索改为检查点 1/60/120/300/600/1200/1800 s + 二分（防止 HF 中途跌破又回升被漏掉）；新增 `--max-lead-sec` / `--hf-threshold`。8 tests + 合成场景验证（窗口中途跌破 300–400 s → 300 s；1500 s 台阶 → 1500 s；检查点之间 <60 s 的闪跌会漏，TWAP 平滑可接受）。
+- 重启：旧 1763548 SIGTERM（身份核对）；新 **PID 1863021 / start 12191858**，`--max-lead-sec 1800`，经 guard PASS；中断 17:13:09–17:14:15Z。延迟 ≈1 s，处理 ≈0.7 s。
+- 启动注意（已写入 DEPLOY.json）：`run_gen_job.sh` 现为 444 无执行位，须 `bash run_gen_job.sh`；且启动器必须 `nice -n 10` 并在 gen 目录外运行，否则 guard 把启动器自身判为 nice-mismatch 而拒绝（resource gate failed）。
+- 结论：predicted_times.jsonl 只会在出现跌价后生成；砸盘一发生最多可提前约 30 min 给出 ts_target。
