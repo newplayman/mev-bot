@@ -211,3 +211,5 @@
 | 2026-10-11T12:43:23.818229+00:00 | T110 NH_ALPHAFI high收口 | codex gpt-6-luna high两轮结束 | cf6d22ef；53SHA/3raw/2helper tests | PARTIAL_ACCEPTED_ARCHIVED | 122事件/105非零/10sender/top1 39.05%；净额UNKNOWN，按Sui放弃不续派 |
 
 | 2026-10-11T12:47:24.554149+00:00 | T111 NI_THALA high两轮收口 | codex gpt-6-luna high | 57ecb339；11SHA/3ABI-error raw/2logic spot PASS | PARTIAL_ACCEPTED DATA_BLOCKED | 22模块；429→408；0取得真实tx不等于0清算，事件/净额UNKNOWN，不第三轮 |
+
+| 2026-10-11T12:58:55.070747+00:00 | T112 Sui count触发器两轮验收+小修部署 | luna high结束；二级必要小修 | 13旧+12新SHA/3NAVI raw/3逻辑spot；36而非旧0 | COUNT_ONLY_RUNNING 53201/watch53202 | 首读10/12 07Z前日，末11/10；bonus门槛不可用UNKNOWN，不重派 |

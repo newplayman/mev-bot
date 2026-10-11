@@ -1,0 +1,296 @@
+{
+  "utc": "2026-10-11T12:54:58.328316+00:00",
+  "original_smoke_sha_checks": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000001.response.json",
+      "sha256": "4d1e80406ec708e9f5e1cba0f2adbabf0faaff06d2371a4d4ab3d640d8509552",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000002.response.json",
+      "sha256": "4d1e80406ec708e9f5e1cba0f2adbabf0faaff06d2371a4d4ab3d640d8509552",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000003.response.json",
+      "sha256": "15508bd3b320482510dcbf866642df269a6ce678ab6bc14a2d49e121498ac3df",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000004.response.json",
+      "sha256": "3df248dd0bd176b846c7f2e9ec009a1bd18b123966f0baba3b082ad45a591292",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000005.response.json",
+      "sha256": "d20ebe851f9b12a30c957eb1e9e21c15cabf284675d26d47bddb9ff9110afe2f",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000006.response.json",
+      "sha256": "4d1d381605cf409072c68903b0c2db9423611fe9549cb8c93b4b29c93ef0f6dc",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000007.response.json",
+      "sha256": "4d1e80406ec708e9f5e1cba0f2adbabf0faaff06d2371a4d4ab3d640d8509552",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000008.response.json",
+      "sha256": "4a1667785f9a7ee6b9955c79454bd236291bbde901e2cbd0d8fe56b7740c28ec",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000009.response.json",
+      "sha256": "30b3bfc928fef4c36134c08b457d6d688574add04d8f96f5d47f4bc7d4b7f3de",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000010.response.json",
+      "sha256": "80228778dedcde14e1f5226dc8cf84b405907741c551542c0a275ee35540e843",
+      "status": 200,
+      "bytes": 91
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000011.response.json",
+      "sha256": "e52a0c85ea5d18e217e103c0d0c01136ac060234f496d59eef0fdf0e73a400c0",
+      "status": 200,
+      "bytes": 104
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000012.response.json",
+      "sha256": "e52a0c85ea5d18e217e103c0d0c01136ac060234f496d59eef0fdf0e73a400c0",
+      "status": 200,
+      "bytes": 104
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw/000013.response.json",
+      "sha256": "e52a0c85ea5d18e217e103c0d0c01136ac060234f496d59eef0fdf0e73a400c0",
+      "status": 200,
+      "bytes": 104
+    }
+  ],
+  "nf_canonical_observation": {
+    "navi": {
+      "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::event::LiquidationEvent": 2242
+    },
+    "suilend": {
+      "0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf::lending_market::LiquidateEvent": 366
+    }
+  },
+  "nf_source_sha256": "c360f632e2dfceffc9d7c791a1edd6c830c123fe84093d32eb0e178e07e0ee52",
+  "high_source_status": "tracked modifications uncommitted; archived files independently copied, baseline8d96abfd",
+  "rejected_high_claims": [
+    "NAVI zero COMPLETE wrong event origin",
+    "scheduler --date slot day not previous day",
+    "bonus always None; full OR trigger not implemented"
+  ],
+  "root_repairs": [
+    "correct NAVI observed type",
+    "previous complete UTC day",
+    "exclusive checkpoint edges widen exact timestamps",
+    "threshold lower bound early stop",
+    "error notify and main worktree context"
+  ],
+  "accepted_scope": "count-only fixed observed event types; bonus UNKNOWN; no automatic models",
+  "root_smoke": {
+    "result_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/RESULT.json",
+    "sha_checks": [
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000001.response.json",
+        "sha256": "374c761cccf640ba7dc66929c3c509d648ff0fd3d714f0a36a297f254314c2d5",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000002.response.json",
+        "sha256": "374c761cccf640ba7dc66929c3c509d648ff0fd3d714f0a36a297f254314c2d5",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000003.response.json",
+        "sha256": "15508bd3b320482510dcbf866642df269a6ce678ab6bc14a2d49e121498ac3df",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000004.response.json",
+        "sha256": "3df248dd0bd176b846c7f2e9ec009a1bd18b123966f0baba3b082ad45a591292",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000005.response.json",
+        "sha256": "d20ebe851f9b12a30c957eb1e9e21c15cabf284675d26d47bddb9ff9110afe2f",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000006.response.json",
+        "sha256": "4d1d381605cf409072c68903b0c2db9423611fe9549cb8c93b4b29c93ef0f6dc",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000007.response.json",
+        "sha256": "374c761cccf640ba7dc66929c3c509d648ff0fd3d714f0a36a297f254314c2d5",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000008.response.json",
+        "sha256": "4a1667785f9a7ee6b9955c79454bd236291bbde901e2cbd0d8fe56b7740c28ec",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000009.response.json",
+        "sha256": "30b3bfc928fef4c36134c08b457d6d688574add04d8f96f5d47f4bc7d4b7f3de",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000010.response.json",
+        "sha256": "80228778dedcde14e1f5226dc8cf84b405907741c551542c0a275ee35540e843",
+        "bytes": 91,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000011.response.json",
+        "sha256": "903fb35558064fe13355856aaca9fc937b1ef24acae84a823d5131eacfbc0f15",
+        "bytes": 104,
+        "status": 200
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/t112_smoke_20261010/raw/000012.response.json",
+        "sha256": "a993f755389daf2e23efffa1dc31829b83d929a2f58bb677e9a709652577c7fd",
+        "bytes": 24878,
+        "status": 200
+      }
+    ],
+    "protocols": {
+      "suilend": {
+        "event_count": 0,
+        "unique_tx": 0,
+        "estimated_executor_bonus_usd": null,
+        "coverage": "COMPLETE",
+        "pages": 1,
+        "event_types": [
+          "0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf::lending_market::LiquidateEvent"
+        ],
+        "gaps": [],
+        "bonus_reason": "Suilend event bonus fields captured, but price/metadata adapter unavailable; USD remains UNKNOWN",
+        "classification": "PRICE_BLOCKED"
+      },
+      "navi": {
+        "event_count": 36,
+        "unique_tx": 36,
+        "estimated_executor_bonus_usd": null,
+        "coverage": "COMPLETE",
+        "pages": 1,
+        "event_types": [
+          "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::event::LiquidationEvent"
+        ],
+        "gaps": [],
+        "bonus_reason": "NAVI event has no explicit reward field",
+        "classification": "PRICE_BLOCKED"
+      }
+    },
+    "checkpoint_parameters": {
+      "head_sequence": 332812916,
+      "start_checkpoint": 332234332,
+      "end_checkpoint_exclusive": 332611192,
+      "read_utc": "2026-10-11T12:56:06.386213+00:00"
+    },
+    "error": null
+  },
+  "root_actual_tests": [
+    "count threshold and unknown bonus PASS",
+    "first observation previous UTC day PASS",
+    ">200 early-stop partial coverage PASS"
+  ],
+  "deployed_sha": {
+    "nevm_sui_trigger_t108.py": "de65adcd8b6ba4490d3be54a5e8f7c1f63e491cea5557d3e04edb8b8ed31992b",
+    "nevm_sui_trigger_t108_parser.py": "a62ff43b338832acebf856d79d9885dd3620b81db88a3fcc162dc14d594b5503",
+    "CONFIG.json": "4db9d5f590fb975168363b617ee313508e38eeb1058d977743dac0964016d8db"
+  },
+  "three_new_navi_raw_samples": [
+    {
+      "digest": "3yb8DHFjGwAuZmLRrwyTs2wQRP43APk2Vt7tfFRdjUfA",
+      "timestamp": "2026-10-10T07:43:02.187Z",
+      "sequence": 9,
+      "sender": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+      "payload": {
+        "sender": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+        "user": "0x2796ce92e8b1752baad4d8d9b6278fe7f59ae1223df793ba0735da33115be112",
+        "collateral_asset": 1,
+        "collateral_price": "999884",
+        "collateral_amount": "1851644",
+        "treasury": "75437",
+        "debt_asset": 2,
+        "debt_price": "999084",
+        "debt_amount": "1715859",
+        "market_id": "0"
+      }
+    },
+    {
+      "digest": "FqfUWgtKJ5rK1TUUhKgeTdiokq5MUpYWtnNBZXJc6SUM",
+      "timestamp": "2026-10-10T07:43:02.187Z",
+      "sequence": 8,
+      "sender": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+      "payload": {
+        "sender": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+        "user": "0x0d6e495274649e64fb8acf754af7c8f4552efb28156da9d8289938c177f733fa",
+        "collateral_asset": 1,
+        "collateral_price": "999884",
+        "collateral_amount": "2037858",
+        "treasury": "83023",
+        "debt_asset": 0,
+        "debt_price": "1100350000",
+        "debt_amount": "1714625048",
+        "market_id": "0"
+      }
+    },
+    {
+      "digest": "2Qi8jQEvqutumMhyhZoqXafLKyqoQ1Yp6mD2oLuzvbf5",
+      "timestamp": "2026-10-10T07:43:02.187Z",
+      "sequence": 9,
+      "sender": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+      "payload": {
+        "sender": "0x041c09a3cde2713f5ea4e8b152c50f0516d2b22a51c15b73d39403eab00bbc84",
+        "user": "0x183932fb40d4668fcf05a914e2cb9d98cac6f6173194dba0ed35676fbf33c4de",
+        "collateral_asset": 1,
+        "collateral_price": "999884",
+        "collateral_amount": "1835380",
+        "treasury": "74774",
+        "debt_asset": 0,
+        "debt_price": "1100350000",
+        "debt_amount": "1544262788",
+        "market_id": "0"
+      }
+    }
+  ],
+  "final_patch_smoke_limit": "root smoke prior to added early-stop block; final patch offline threshold-tested and deployed SHA checked; no extra live smoke",
+  "scheduler_started": {
+    "utc": "2026-10-11T12:58:12.456388+00:00",
+    "scheduler_pid": 53201,
+    "watcher_pid": 53202,
+    "first_slot_utc": "2026-10-12T07:00:00Z",
+    "last_slot_utc": "2026-11-10T07:00:00Z",
+    "observe": "previous full UTC day",
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/daily_t112",
+    "remote": "u26d:~/mev-research/nevm/sui_trigger_t108/runtime_t112",
+    "scope": "COUNT_ONLY known canonical event types; bonus unavailable; no model/auto-research; not full OR criterion implemented"
+  }
+}

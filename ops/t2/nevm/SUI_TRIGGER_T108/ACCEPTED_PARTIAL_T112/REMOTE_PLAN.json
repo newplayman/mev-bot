@@ -1,0 +1,40 @@
+{
+  "remote_task_dir": "~/mev-research/nevm/sui_trigger_t108",
+  "deployment_status": "DEPLOYED_SHA_MATCHED_PARTIAL",
+  "reason": "\u5c0f\u5199u26d\u9a8c\u8bc1\u901a\u8fc7\uff0c\u4e09\u6587\u4ef6\u90e8\u7f72SHA\u4e0e\u672c\u5730\u5339\u914d\uff1b\u4e00\u6b21\u5386\u53f2UTC\u65e5bounded smoke\u6210\u529f\uff0c\u6700\u7ec8collector\u9884\u7b97\u8865\u4e01\u968f\u540e\u90e8\u7f72\u4f46\u672a\u518d\u8fd0\u884c\u7b2c\u4e8c\u6b21smoke\u3002",
+  "required_files": [
+    "collector.py",
+    "nevm_sui_trigger_t108_parser.py",
+    "CONFIG.json"
+  ],
+  "limits": {
+    "nice": 10,
+    "memory_bytes": 536870912,
+    "watchdog_seconds": 1800,
+    "max_smoke_api": 30,
+    "max_smoke_seconds": 180,
+    "no_secret_env_read": true,
+    "no_overwrite_raw": true,
+    "run_uid_isolation": true
+  },
+  "finite_run": "single invocation for one UTC date; max 600 attempts, 50 pages/protocol, response <=8 MiB; partial preserved on cap/time failure",
+  "files_deployed": [
+    "collector.py",
+    "nevm_sui_trigger_t108_parser.py",
+    "CONFIG.json"
+  ],
+  "remote_sha256": {
+    "collector.py": "5e84ecc9eeb465de749676bc8153dfd83cee313a48522fc5429dcc0c179ac7d7",
+    "nevm_sui_trigger_t108_parser.py": "a62ff43b338832acebf856d79d9885dd3620b81db88a3fcc162dc14d594b5503",
+    "CONFIG.json": "89d56a1006b1c8df704adaad08df3a24f8bc4a8cc96441f1ded546376ebb4499"
+  },
+  "smoke": {
+    "date_utc": "2026-10-10",
+    "exit_code": 0,
+    "attempts": 13,
+    "max_api": 30,
+    "max_seconds": 180,
+    "source_result_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/RESULT.json",
+    "scheduler_started": false
+  }
+}

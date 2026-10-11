@@ -1,0 +1,68 @@
+{
+  "task": "SUI_TRIGGER_T108",
+  "remote": {
+    "host": "u26d",
+    "task_dir": "~/mev-research/nevm/sui_trigger_t108"
+  },
+  "window_rule": "previous complete UTC calendar day, [00:00Z,24:00Z)",
+  "limits": {
+    "attempts_per_day": 600,
+    "request_rate_per_second": 0.1,
+    "response_bytes": 8388608,
+    "event_pages_per_protocol": 50,
+    "price_aux_per_day": 50,
+    "daily_runtime_seconds": 1800,
+    "monthly_data_bytes": 1073741824,
+    "memory_bytes": 536870912,
+    "nice": 10,
+    "max_response_bytes": 8388608
+  },
+  "thresholds": {
+    "event_count_gt": 200,
+    "estimated_executor_bonus_usd_gt": 2000
+  },
+  "protocols": {
+    "suilend": {
+      "package_id": "0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf",
+      "event_types": [
+        "lending_market::LiquidateEvent"
+      ],
+      "bonus_field": "liquidator_bonus_amount"
+    },
+    "navi": {
+      "package_id": "0xd899cf7d2b5db716bd2cf55599fb0d5ee38a3061e7b6bb6eebf73fa5bc4c81ca",
+      "event_types": [
+        "event::LiquidationEvent",
+        "event::LiquidationCallEvent"
+      ],
+      "bonus_field": null
+    }
+  },
+  "prices": {
+    "source": null,
+    "auxiliary_cap_per_day": 50
+  },
+  "notify": {
+    "command": "/Volumes/My Passport/Local-Migrations/codex-t2/bin/t2-notify",
+    "t2_art": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-sui-trigger-t108",
+    "message_argument": "single_string"
+  },
+  "checkpoint_anchors": [
+    {
+      "sequence": 332114452,
+      "timestamp_utc": "2026-10-09T16:18:03.819Z"
+    },
+    {
+      "sequence": 332439417,
+      "timestamp_utc": "2026-10-10T13:11:34.224Z"
+    },
+    {
+      "sequence": 332601900,
+      "timestamp_utc": "2026-10-10T23:24:41.699Z"
+    },
+    {
+      "sequence": 332683141,
+      "timestamp_utc": "2026-10-11T04:32:45.288Z"
+    }
+  ]
+}

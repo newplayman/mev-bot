@@ -1,0 +1,216 @@
+{
+  "status": "PARTIAL_BLOCKED",
+  "conclusion_inputs": {
+    "overall": "PRICE_BLOCKED",
+    "protocols": {
+      "suilend": {
+        "event_count": 0,
+        "unique_tx": 0,
+        "estimated_executor_bonus_usd": null,
+        "coverage": "COMPLETE",
+        "pages": 1,
+        "event_types": [
+          "0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf::lending_market::LiquidateEvent"
+        ],
+        "gaps": [],
+        "bonus_reason": "Suilend event bonus fields captured, but price/metadata adapter unavailable; USD remains UNKNOWN",
+        "classification": "PRICE_BLOCKED"
+      },
+      "navi": {
+        "event_count": 0,
+        "unique_tx": 0,
+        "estimated_executor_bonus_usd": null,
+        "coverage": "COMPLETE",
+        "pages": 2,
+        "event_types": [
+          "0xd899cf7d2b5db716bd2cf55599fb0d5ee38a3061e7b6bb6eebf73fa5bc4c81ca::event::LiquidationEvent",
+          "0xd899cf7d2b5db716bd2cf55599fb0d5ee38a3061e7b6bb6eebf73fa5bc4c81ca::event::LiquidationCallEvent"
+        ],
+        "gaps": [],
+        "bonus_reason": "NAVI event has no explicit reward field",
+        "classification": "PRICE_BLOCKED"
+      }
+    }
+  },
+  "criteria": {
+    "event_count_gt": 200,
+    "estimated_executor_bonus_usd_gt": 2000
+  },
+  "count_and_bonus_are_independent": true,
+  "bonus_unknown_is_not_zero": true,
+  "negative_conclusion_accepted": true,
+  "smoke": {
+    "date_utc": "2026-10-10",
+    "window": {
+      "start_inclusive": "2026-10-10T00:00:00+00:00",
+      "end_exclusive": "2026-10-11T00:00:00+00:00"
+    },
+    "read_utc": "2026-10-11T12:45:38.212921+00:00",
+    "checkpoint_parameters": {
+      "head_sequence": 332810145,
+      "start_checkpoint": 332234332,
+      "end_checkpoint_exclusive": 332611192,
+      "read_utc": "2026-10-11T12:45:38.212921+00:00"
+    },
+    "protocols": {
+      "suilend": {
+        "event_count": 0,
+        "unique_tx": 0,
+        "estimated_executor_bonus_usd": null,
+        "coverage": "COMPLETE",
+        "pages": 1,
+        "event_types": [
+          "0xf95b06141ed4a174f239417323bde3f209b972f5930d8521ea38a52aff3a6ddf::lending_market::LiquidateEvent"
+        ],
+        "gaps": [],
+        "bonus_reason": "Suilend event bonus fields captured, but price/metadata adapter unavailable; USD remains UNKNOWN",
+        "classification": "PRICE_BLOCKED"
+      },
+      "navi": {
+        "event_count": 0,
+        "unique_tx": 0,
+        "estimated_executor_bonus_usd": null,
+        "coverage": "COMPLETE",
+        "pages": 2,
+        "event_types": [
+          "0xd899cf7d2b5db716bd2cf55599fb0d5ee38a3061e7b6bb6eebf73fa5bc4c81ca::event::LiquidationEvent",
+          "0xd899cf7d2b5db716bd2cf55599fb0d5ee38a3061e7b6bb6eebf73fa5bc4c81ca::event::LiquidationCallEvent"
+        ],
+        "gaps": [],
+        "bonus_reason": "NAVI event has no explicit reward field",
+        "classification": "PRICE_BLOCKED"
+      }
+    },
+    "api_attempts": 13,
+    "http_status_counts": {
+      "200": 13
+    },
+    "ledger_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/ledger.jsonl",
+    "ledger_sha256": "f443c9483eca6eab2b9cbf92f7202c5821be66cc951a3f0afb47d1414cc22a54",
+    "raw_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/smoke-2026-10-10/raw",
+    "raw_response_count": 13,
+    "response_total_bytes": 1222
+  },
+  "raw_samples": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000012.response.json",
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "query_file": "000012.request.json",
+      "http_status": "UNKNOWN (not recorded)",
+      "error": null,
+      "bytes": 140946,
+      "sha256": "8cbe9b7fcd77db81dfe089f24acb6cdd740dcfa6f41c4ae46f444bfde506c25f",
+      "requested_digest": "8HpUvkQnH9Nnk6DwC49UvH21CgrS1CWYqv5qWVh47PB3",
+      "returned_digest_match_count": 1,
+      "raw_fields": [
+        "digest",
+        "gasInput",
+        "sender",
+        "transactionJson"
+      ],
+      "validation": "exact requested digest found in multiGetTransactions array"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000015.response.json",
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "query_file": "000015.request.json",
+      "http_status": "UNKNOWN (not recorded)",
+      "error": null,
+      "bytes": 174388,
+      "sha256": "20e9bfb476587267099f8270864001be412dc2be5986095fcac926acd3e72fb2",
+      "requested_digest": "AFrfEBrc8pVDRiG8SoBJ87nxvkB37gKqv5KrzRWVXVZD",
+      "returned_digest_match_count": 1,
+      "raw_fields": [
+        "digest",
+        "gasInput",
+        "sender",
+        "transactionJson"
+      ],
+      "validation": "exact requested digest found in multiGetTransactions array"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098/raw/000065.response.json",
+      "url": "https://graphql.mainnet.sui.io/graphql",
+      "query_file": "000065.request.json",
+      "http_status": "UNKNOWN (not recorded)",
+      "error": null,
+      "bytes": 1115,
+      "sha256": "bbe95e1b14dc1785d394d4ef59cac5af0565af3f5ced014a19f3c90ed8a8d787",
+      "requested_digest": "CRbfUrCJZUk29kcX9BJBtjPa4eYMM2Xs5LmPQ3c4wtSc",
+      "returned_digest_match_count": 1,
+      "raw_fields": [
+        "digest",
+        "sender",
+        "signatures"
+      ],
+      "validation": "exact requested digest found in multiGetTransactions array"
+    }
+  ],
+  "checkpoint_anchor_evidence": [
+    {
+      "sequence": 332114452,
+      "timestamp_utc": "2026-10-09T16:18:03.819Z",
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nf/20261011T094225Z/raw/000039.response.json",
+      "bytes": 91,
+      "sha256": "d9c2ccc4d642f6753ae6d7d04327e4980fe5b3bdc20e454c9c76d6aa40be282d"
+    },
+    {
+      "sequence": 332439417,
+      "timestamp_utc": "2026-10-10T13:11:34.224Z",
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nf/20261011T094225Z/raw/000040.response.json",
+      "bytes": 91,
+      "sha256": "183a0bf4d736aa8b613ab48bb44aba1215e0d854f4394d9d6cbe40eda43905e1"
+    },
+    {
+      "sequence": 332601900,
+      "timestamp_utc": "2026-10-10T23:24:41.699Z",
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nf/20261011T094225Z/raw/000041.response.json",
+      "bytes": 91,
+      "sha256": "b0c538222c6f4a59f4a4b6e5cb543d7afd58f0adb99d6391cef6d38c883e6d14"
+    },
+    {
+      "sequence": 332683141,
+      "timestamp_utc": "2026-10-11T04:32:45.288Z",
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nf/20261011T094225Z/raw/000042.response.json",
+      "bytes": 91,
+      "sha256": "e9185be75a3af97a40d5660ac2b887cb7f23a09fc60037b177d30c53617b9f64"
+    }
+  ],
+  "remote": {
+    "host": "u26d",
+    "task_dir": "~/mev-research/nevm/sui_trigger_t108",
+    "smoke_exit_code": 0,
+    "deployed_files": {
+      "collector.py": "5e84ecc9eeb465de749676bc8153dfd83cee313a48522fc5429dcc0c179ac7d7",
+      "nevm_sui_trigger_t108_parser.py": "a62ff43b338832acebf856d79d9885dd3620b81db88a3fcc162dc14d594b5503",
+      "CONFIG.json": "89d56a1006b1c8df704adaad08df3a24f8bc4a8cc96441f1ded546376ebb4499"
+    },
+    "final_collector_sha_after_month_budget_refinement": "5e84ecc9eeb465de749676bc8153dfd83cee313a48522fc5429dcc0c179ac7d7",
+    "smoke_used_prior_collector_sha": "559fe7a13228308d6871c48fbef0d02b3c06874bddfdabd474553ad6a246200a",
+    "smoke_used_same_parser_and_config": true,
+    "scheduler_started": false
+  },
+  "tests": {
+    "command": "python3 -m unittest tools.onchain_research.test_nevm_sui_trigger_t108 -v",
+    "passed": 10,
+    "failed": 0
+  },
+  "limits": {
+    "api_per_day": 600,
+    "attempt_budget_persists_across_runs": true,
+    "requests_per_second_max": 0.1,
+    "response_bytes_max": 8388608,
+    "pages_shared_per_day": 50,
+    "aux_prices_per_day": 0,
+    "monthly_data_bytes_max": 1073741824,
+    "remote_vmem_bytes": 536870912,
+    "scheduler_timeout_seconds": 1800
+  },
+  "remaining_blockers": [
+    "Suilend USD estimate lacks runtime current price plus verified coinMetadata adapter; event count remains usable.",
+    "NAVI event contains no explicit reward field and conversion model remains UNKNOWN.",
+    "Final collector month-budget/import patch matched remote SHA but was not run in an additional real smoke; the one authorized smoke used the prior collector SHA.",
+    "scheduler is a foreground script only and was not started."
+  ],
+  "conclusion": "BLOCKED: Suilend bonus USD conversion is UNKNOWN and NAVI has no explicit reward field; count-only smoke coverage is COMPLETE for the queried date."
+}

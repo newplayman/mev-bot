@@ -23,7 +23,7 @@
     "output": "OK\n"
   },
   "scope_note": "minimal OK invocation only; does not prove sustained heavy-task quota",
-  "current_model_tasks": 2,
+  "current_model_tasks": 1,
   "existing_closed_deliveries": "N016 four chains limited accepted, two-review limit retained",
   "active_override": "INBOX08:15 all new/repairs luna until recovery probe; INBOX10:10 no per-line concurrency cap",
   "active_tasks": [
@@ -39,19 +39,6 @@
       "runner_pid": 35836,
       "watcher_pid": 35837,
       "task": "MIGRATE_T106"
-    },
-    {
-      "utc": "2026-10-11T12:39:34.620236+00:00",
-      "deadline_utc": "2026-10-11T13:14:34.568100+00:00",
-      "executor_pid": 46167,
-      "process_group": 46167,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-sui-trigger-t108",
-      "authorization": "T109 medium missing live adapters; user12:35 daily trigger, high once",
-      "task": "SUI_TRIGGER_T108_HIGH_T109",
-      "runner_pid": 46164,
-      "watcher_pid": 46165
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
@@ -146,8 +133,19 @@
   "nc_migration_status": "PREPARATION_RUNNING; currently still Mac22MB census window; no hard kill; prepare at completed-window checkpoint and remaining original deadline",
   "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x",
   "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
-  "sui_trigger_status": "MEDIUM_REJECTED_SCAFFOLD; HIGH_ONCE_RUNNING_NOT_DEPLOYED",
+  "sui_trigger_status": "T112_COUNT_ONLY_SCHEDULER_STARTED; BONUS_THRESHOLD_UNIMPLEMENTED_UNKNOWN; NAVI_OLD_ZERO_VOID",
   "research_focus": "NC/ND/NI; existing NH finish archive only; no further Sui economics",
   "alphafi_status": "HIGH_PARTIAL_ACCEPTED_ARCHIVED; SUI_ABANDON; NET_UNKNOWN; NO_FOLLOWUP",
-  "ni_thala_status": "T111_TWO_ROUND_PARTIAL_ACCEPTED_DATA_BLOCKED; CURRENT_ABI_ONLY; REAL_TX_UNAVAILABLE; NO_THIRD"
+  "ni_thala_status": "T111_TWO_ROUND_PARTIAL_ACCEPTED_DATA_BLOCKED; CURRENT_ABI_ONLY; REAL_TX_UNAVAILABLE; NO_THIRD",
+  "sui_daily_count_watcher": {
+    "utc": "2026-10-11T12:58:12.456388+00:00",
+    "scheduler_pid": 53201,
+    "watcher_pid": 53202,
+    "first_slot_utc": "2026-10-12T07:00:00Z",
+    "last_slot_utc": "2026-11-10T07:00:00Z",
+    "observe": "previous full UTC day",
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sui_trigger_t108/daily_t112",
+    "remote": "u26d:~/mev-research/nevm/sui_trigger_t108/runtime_t112",
+    "scope": "COUNT_ONLY known canonical event types; bonus unavailable; no model/auto-research; not full OR criterion implemented"
+  }
 }
