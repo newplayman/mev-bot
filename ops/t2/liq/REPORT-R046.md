@@ -1,4 +1,4 @@
-[DONE] R046已按INBOX10:30改为块内排位，三项并行派发；探针未发，录制暂不暂停。
+[BLOCKED] R046触发交付仅审计无代码，已澄清spec同档续作；探针未发，录制暂不暂停。
 旧非触发式launchpack712e5d1a未接受：根7PASS0.02s但缺carry/对账且main单调时钟先后误拒；不合入、不使用。
 此前流式健康修复1f329d54合b6cf3bcd，根27PASS2.09s，Ohio health exit0 HEALTHY elapsed3054.53s（旧时点，不作当前预飞）。
 录制自09:06:33.928Z恢复；runtime1086049/sidecar1086051，rootwatcher45130/guard45131保留。
@@ -20,3 +20,6 @@ recv→record_ready排队/解析不会回写recv；Rust读取前backpressure影�
 家庭节点只用于链上分析，不用于发送竞速；root审collector后才能只读采集，global并发<=16/batch<=100/logs<=10000。
 L-B HOME<=20夜间controller51833/guard51831排程保留，23:50Z–02:00Z，无交易。
 证据T001/R046-METHOD-1030-DISPATCH.json、R046-1030-GAP-READONLY.json；三模型档位均从实际executor header核验。
+触发716602ba仅报告，0代码/0测试，未接受；工作树旧INBOX及触发前真实Swap判定存在spec歧义，同档不计升级。
+续作medium PID68429/guard68430，原截止10:48:28Z；已审selector候选，实际Swap>=25个触发块须事后真实日志核验，不足UNKNOWN且不补发。
+证据T001/R046-TRIGGER-FIRST-ROOT-REVIEW.json；预算high66115和排位medium66498继续各自原预算。
