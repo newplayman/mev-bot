@@ -1,0 +1,13 @@
+[BLOCKED] T176 GA1首验拒绝；T175运行状态更正，GE已armed不变
+- T175 notify中的GA1仍跑为过时表述；实际medium82676于06:21:53Z rc0退出，已即时续验。
+- source206ac35e仅3任务files；子ops报告untracked不导入。
+- pytest tests/test_gen_ga1_base_wave.py：6 passed in0.29s；父30原事件pointer/身份绑定核过。
+- 原ledger15：3真实响应+12HTTP403异常wrapper（sha自洽但非原HTTPbody/status），archive不支持未证。
+- 90delta slots永久stub BLOCKED_RPC_403；gate成功也不执行回放，phase1未完成，source未导入。
+- 原ledger responseid先写rid/离线gate硬链与codeTrue缺证；首验拒绝，有证采样/阻塞诊断保留。
+- v2 luna medium实际实现不完整→luna high，各1；一级GA指定luna起步，不自用sol。
+- 父澄清403可一次切另一免费Base公共端点（无需先证archive不支持），429不切换/任务停；最多2端点。
+- 最终只3files；原out/15旧请求保留计任务1500总预算，新原body+δ实施输出repair-offline。
+- worker85821/守护85822 wrapper85818/守护85819；ps核活；原2026-10-11T07:12:35.940027+00:00截止。
+- 次审最终已证部分收口/余UNKNOWN，不第三审；GE观察85109/守护85110已armed，无模型监督。
+- 状态/notify更正已发；派完结束本轮。2026-10-11T06:26:25Z

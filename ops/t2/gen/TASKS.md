@@ -443,3 +443,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T06:13:05Z T174 GAc6eeb6b7阶段0有界合入795190d8：5tests/76SHA/69loggedHTTP/14终页/10646父raw+gross+daily核，Base波1369；约6schema未记账UNKNOWN不充总HTTP。GA1 Base30xδ1/2/3历史pilot，按GA规格luna medium82676/守护82677 wrapper82672/82673，2026-10-11T07:12:35.940027+00:00截止1500HTTP<=1rps429停；GEhigh81535状态0/尚未armed；阶段经济UNKNOWN。
 
 - 2026-10-11T06:23:53Z T175 GE7a5b6dc4第二最终有界接受b5fa442b：source16/main19tests、16fullraw SHA/ID、父2HF整数重算；有限父dispatch/receipt/HF小修。观察实际armed PID85109/守护85110固定SHA a02f72353fe483122ee1499afcf78fafefac52cfe4e343b80e287988938c0562，ZERO-RPC wait ledger30，22:50Z前已挂；ETH10/12和Base10/22±3h，hardstop10/23 03:05Z，未来coverage/netUNKNOWN。GA182676状态1不轮询。
+
+- 2026-10-11T06:26:25Z T176 更正T175 GA1仍跑：medium82676已06:21:53Z退出。GA1206ac35e首验拒绝：6tests30raw样本过但90硬stub/12HTTP403异常wrapper冒raw/ledgerid先硬rid。按v2 luna high85821/守护85822 wrapper85818/85819最终修订，原2026-10-11T07:12:35.940027+00:00截止，1500HTTP累计旧15，403允许一次改另免费endpoint/429停不切；GE85109已armed不变。
