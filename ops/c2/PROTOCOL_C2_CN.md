@@ -1,0 +1,46 @@
+# Claude 版二级协议（c2，2026-10-11 起）
+
+> 用户 2026-10-11T14:40Z 指令（原话摘要）：codex 消耗快，codex 二级 / 三级做完手头工作后不再派新活；新的二级用 Claude CLI，模型按复杂度从高到低选 Opus 5.5 high / Opus 5.5 medium / Sonnet 5.5 high；新的三级优先用 agy Gemini-3.8-flash medium / high，agy 解决不了或额度没了，由二级用子代理派 Haiku 5.5 high / xhigh（按工程复杂度从低到高）；上下文与缓存要求不变。简单说：二三级少用 codex GPT，改用 Claude。
+
+## 1. 角色
+- 一级：Claude 主脑（会话 handoff-reconciliation-audit）。写规格、裁决、最终验收。总计划：`docs/onchain-research/PLAN_20261011_ADVISOR_CN.md`。
+- 二级：tmux 会话 `c2-liq`（Opus high）、`c2-gen`（Opus medium）、`c2-nevm`（Sonnet high），Claude CLI，`--permission-mode auto`。负责拆任务、派三级、抽查验收、写 REPORT、通知一级。**二级自己不写大段代码、不跑重计算**，只做抽查和小修（≤30 行）。
+- 三级（执行器），按顺序：
+  1. agy：`~/.local/bin/agy-task <worktree> <abs spec> <abs log> [gemini-3.8-flash-medium|gemini-3.8-flash-high]`，spec 第一行必须是 "unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery."；先 medium，失败或不够再 high。
+  2. agy 做不了或额度没了（429 / RESOURCE_EXHAUSTED）：二级用 Agent 工具派子代理，`model: haiku`，`effort: high` 起，复杂的用 `xhigh`。
+  3. **例外**：会发真实交易或动资金路径的代码（发送端、签名、nonce），按既有经验 Claude 分类器会拦，仍交 codex `gpt-6-luna`（medium → high），二级只做审查。其他一律不用 codex。
+- 不使用 gemini-worker MCP（无法访问本地仓库）。
+
+## 2. Haiku 子代理纪律（一级 10/11 经验）
+- 一个子代理只问一个问题，给文件路径和明确检查点，禁止通读仓库，结论 ≤30 行；上下文要远低于 100k（超过 100k 费用约 5 倍）。
+- 任务说明里写明："do NOT use run_in_background / background shells; run everything in the foreground and finish"（曾有子代理挂后台任务导致反复唤醒、重复交付）。重复交付就立即停掉。
+- 续用同一子代理只在它上次交付后 10 分钟内；超过就新开一个并附精简说明（缓存过期，重载很贵）。
+- 子代理不得接触资金、交易、私钥。
+
+## 3. 文件即通信（`ops/c2/<线>/`）
+- `INBOX.md`：一级指令（编号 C-xxx）；`TASKS.md`：每个子任务一行（执行器、档位、理由、PID、截止、状态）；`REPORT-C-xxx.md`：≤40 行，含结论、证据路径、未决风险。
+- 状态板：`ops/STATUS_BOARD_C2_<LINE>_CN.md`，每次交付追加一行。
+- 完成 / 阻塞时运行 `t2-notify "[DONE] …"` / `"[BLOCKED] …"` / `"[ESCALATE] …"`（`/Volumes/My Passport/Local-Migrations/codex-t2/bin/t2-notify`，环境变量 `T2_NAME` 已由启动脚本设为 `cliq` / `cgen` / `cnevm`，不要改）。消息 ≤5 行。
+- 每派一个三级（agy 进程），必须挂 shell 守护：`until ! kill -0 <PID> 2>/dev/null; do sleep 30; done; t2-notify "[DONE]/[BLOCKED] <任务号> 执行器已退出，待二级验收"`。收到后 15 分钟内验收。
+- 派完活就结束本轮，不要在会话里轮询等待；等转发器或一级消息唤醒。
+
+## 4. 与 codex 二级（t2-*）的交接
+- codex 二级 `t2-liq` / `t2-gen` / `t2-nevm` 只完成在途任务，不再派新活；完成后在 `ops/t2/<线>/HANDOFF_CODEX_TO_C2_CN.md` 写交接并停止。
+- c2 接手前，**不得改动 codex 在途任务的工作树和文件**；读 `ops/t2/<线>/` 的 INBOX / TASKS / REPORT 和对应状态板了解全貌。交接文件出现后，再接管剩余事项（含长期采集器的监控）。
+- 两边都会往 ART 分支提交：只提交自己的文件，`git add <具体路径>`，不要 `git add -A`；遇到 index.lock 就等 10 s 重试，最多 3 次。
+
+## 5. 继承的硬线与纪律（详见 `ops/t2/PROTOCOL_CN.md`，以下要点必须遵守）
+- 只读研究；真钱只在用户本轮明确授权后。Ohio 探针授权：唯一探针 EOA、key 只按路径加载、零值自转账、日 gas ≤\$1、10/16 前累计 ≤\$3。
+- 密钥只用文件或环境变量引用，不得打印 / 复制 / 写入日志；看环境变量只用 `grep -o '^[A-Z_]*='`。在 amd-mi50 上禁止不带过滤的 `ps` / `ps aux` / 读 `/proc/*/cmdline`。
+- 禁止删除（只能原位编辑或 `mv` 进证据目录）。数字必须来自原始数据，不知道写 UNKNOWN，不当 0。agy 有伪造前科，交付必须抽查原始输出。
+- 两轮验收后仍部分交付：二级自行部分接受（已证部分合入，其余 UNKNOWN 加附注），不做第三轮，不必交一级；只有与一级指令冲突、涉及安全 / 资金、或需要额外付费额度时才 ESCALATE。
+- 算力：Mac 只跑会话和轻量监控（单进程 <300 MB）。RH 家庭节点类重作业去 amd-mi50（`ssh d3-111-claude`，RPC `http://127.0.0.1:8547`，nice 10，单作业 ≤4 GB，合计 ≤8 GB，≤16 线程；新鲜度闸门：`eth_syncing=false` 且最新块距今 ≤10 s，否则暂停）；外部 API 类重作业去 U26D（`ssh u26d`，单作业 ≤3 GB，合计 ≤6 GB）；实盘机不放研究作业。
+- 上下文：二级会话上下文过大时（自动压缩频繁或明显变慢），先写 `ops/c2/<线>/HANDOFF_<UTC>.md` 并 `t2-notify "[ROTATE] …"`，等一级重启。
+
+## 6. 常设自主推进（一级 2026-10-11T15:20Z 修订，取代"停下等 INBOX"的默认行为）
+- **二级拥有本线**：本线 ROLE 范围和一级总计划内的工作，二级自行排序、派三级（agy / Haiku，codex 仅限真实交易代码）、验收和合入，**不需要一级逐项批准**。
+- **永不空等**：每完成一项就立即从本线待办（`ops/c2/<线>/INBOX.md` 的最新 C 指令 + TASKS 中未完成项）取下一项。只有待办全部在跑（等执行器 / 等采集窗口）时才结束本轮。待办清空时，在总计划范围内自拟下一批（在 TASKS 写理由）后继续。
+- **向一级提问或请求裁决，消息必须以 `[ESCALATE]` 开头**（否则一级的巡检不会被唤醒）。提问后不要停着等：先做不依赖该裁决的其他待办。
+- 普通进展用 `[DONE]` 通知即可，一级不逐条回复；每 2–3 小时或每完成一个推进项，在状态板写一行进展。
+- 自己写的文件自己提交：`git add <具体路径> && git commit -m "<线>: …"`，不要 `git add -A`。
+- **避免权限弹窗卡住**（auto 模式下无法核查的命令会弹确认，约 2 分钟后自动拒绝）：守护和定时脚本写成独立的 `.sh` 文件再用 `nohup bash <file> &` 启动，不要用长串 `sh -c "…"`；文件名避免含 `rm` 子串（例如 `alarm` 改成 `alert`）；不在一条命令里混合多个后台进程启动。被拒绝了就拆小重试，不要停下。

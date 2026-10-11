@@ -17,3 +17,9 @@
   2. 触发：清算前最近一次相关 Pyth 价格更新所在 checkpoint，到清算所在 checkpoint 的间隔分布；同 checkpoint 内的失败竞争 tx 数及其 gas 出价；
   3. 按清算实体分层（前 5 / 6–20 / 其余）的份额与出价，判断第二梯队能否稳定拿到份额；
   4. 结论：同梯队能力需求（Pyth Hermes 价格流或 Sui 全节点订阅的延迟要求、出价水平、闪电贷——DeepBook 0 费率）+ 成本估算 + 按第二梯队份额的崩盘日可得净额，以及崩盘日出现频率（90 天内有几次）。
+
+## 新实盘机（一级 2026-10-11T17:50Z）
+- 旧 Ohio 实盘机 3.18.104.246 已整体迁到 **18.188.1.151**（us-east-2b，私网 172.31.17.139，`ssh -i ~/.ssh/aws-rh.pem ubuntu@18.188.1.151`），目录与路径不变（`/home/ubuntu/...`），用户将删除旧实例——**今后一律用新 IP，不再访问旧机**。
+- **新机在 feed 闸门（分支 tier1/feed-guard @6ea9f29a，含 Rust sidecar 重连审查）部署并验证前，任何进程不得连接官方 feed**（硬规则：memory feedback-never-burn-ips）。定时探针（tier1/probe-params @1f06ea2a 的 timed 模式）不需要 feed，可先做。
+- 一级总交接：`docs/onchain-research/HANDOFF_20261012_CN.md`。
+
