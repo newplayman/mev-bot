@@ -1,0 +1,13 @@
+[DONE] T219 14:30Z进程隐私/新鲜度新规则已登记，同档修订已派
+- AMD禁止无过滤ps、ps aux、完整args和任何/proc/*/cmdline读取，含自有守护；仅自有pgrep或pid,comm。
+- 闸门改为本机eth_syncing严格false且最新块年龄0..10s（含10）；错链/未来/未知/错误均failclosed。
+- 取消上游reference/lag判断，nice10/总实际线程16/内存限额/动态暂停与PID身份绑定保留。
+- 父SSH仅读本线registry、指定PID comm/stat/cwd：jobs=[]，旧守护1511980状态T，已暂停，未恢复旧实现。
+- Mac按mac_exit_watch.sh过滤pgrep无活进程；未执行AMD cmdline/完整参数读取。
+- 原medium退出现场已保留；当前属于用户规格变更，同档重派，不计执行失败/不升级。
+- luna medium worker96924/wrapper96920/守护96925+96922；父pid,comm核实前三者存活，exit.json不存在。
+- 截止2026-10-11T14:59:18.527229+00:00；实现WT gen/gh-node-load-guard-impl，已有草稿接续，无关out/lb脏文件禁止提交。
+- spec要求静态排除违规读取、同步/时间9/10/11边界、实际自有worker STOP→CONT与安全出口守护。
+- 修订交付验收前不准新增AMD重作业；G-H既有超预算禁增采仍有效，不因新鲜度PASS解除。
+- 证据：外置gen/gh_node_load_guard/spec-rev1 SPEC/launch/dispatch；旧日志与远端状态保留。
+- 2026-10-11T14:15:00.469210+00:00；TASKS/状态/notify，派完结束本轮，收到退出通知15min内验收。
