@@ -1,0 +1,20 @@
+{
+  "status": "BLOCKED_MEDIUM_REPAIR_TIMEOUT",
+  "exit_code": 124,
+  "root_sample": "2passed0.06s",
+  "factory_inventory": [],
+  "patch_preserved": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-high/medium-repair.patch",
+  "root_no_live_history_process": true,
+  "high_dispatch": {
+    "task": "LC-A-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lc-a-1125",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-A-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T12:05:07.789886+00:00",
+    "deadline_utc": "2026-10-11T12:45:07.789886+00:00",
+    "session_id": "01a12ab4-0e6d-79d2-8f60-b099894f8155",
+    "rationale": "mediumrepair124 partial2PASSpatch noactualhistoryrunpack highonce"
+  }
+}
