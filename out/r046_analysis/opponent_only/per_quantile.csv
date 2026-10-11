@@ -1,0 +1,5 @@
+quantile,n,amount_total,amount_unit,win_rate_overall,reachable_amount,status
+<p50,2,21208386023389771,native_wei,UNKNOWN,UNKNOWN,DEGENERATE
+p50-p90,1,89887462203322017,native_wei,UNKNOWN,UNKNOWN,DEGENERATE
+p90-p99,0,0,native_wei,UNKNOWN,UNKNOWN,DEGENERATE
+>=p99,1,92319025219465751,native_wei,UNKNOWN,UNKNOWN,DEGENERATE
