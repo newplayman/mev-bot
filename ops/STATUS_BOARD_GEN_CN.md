@@ -301,3 +301,5 @@
 | 2026-10-11T01:19:49Z | T124 | G024AM | REPAIR luna high | bad SHA still VERIFIED; filtered comparison scope wrong |
 
 | 2026-10-11T01:20:06Z | T125 | G024AN | RUNNING | actual 3 workers 68545,69371,68898; pure offline; AK pending |
+
+| 2026-10-11T01:23:31Z | T126 | G024AN | DONE bounded evidence | a3773223; 50 samples/131 actor-token rows; economics UNKNOWN |

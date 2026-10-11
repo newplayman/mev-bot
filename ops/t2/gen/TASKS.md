@@ -343,3 +343,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:19:49Z T124 AM6cc0c854首验拒绝：5tests过但父badSHA172receipt仍50VERIFIED、缺体silentskip、复制tx未bind/allreceipt冒Swap范围；升luna high一次，wrapper69367/guardian69368，原02:12:28Z截止，parent-review1/evidence.json。
 
 - 2026-10-11T01:20:06Z T125 AN纯离线Pulse50 actor/token原整数流量残差与实际executionfee证据，AI真实绑定/M原样调用，v2两agy真实quota→luna medium；wrapper68792/守护68793；worker+失败log gen/g024an/launch.json，deadline2026-10-11T02:18:36.237030+00:00；actual live [('g024al', 68545, 'luna-high', 68546), ('g024am', 69371, 'luna-high', 69372), ('g024an', 68898, 'luna-medium', 68899)]。
+
+- 2026-10-11T01:23:31Z T126 AN a3773223 luna medium有界验收：4tests/281SHA/输出复跑一致/旧data反例拒绝/2父原receipt整数流量与gasfee抽测；50样本131行，不跨tokenprofit；父runtimeTransfer小修；net/G015待齐。
