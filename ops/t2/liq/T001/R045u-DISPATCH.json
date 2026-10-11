@@ -1,0 +1,13 @@
+{
+  "task": "R045u-flash-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045u-flash-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045u-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045u-flash-medium/ops/t2/liq/T001/R045u-FLASH-MEDIUM-SPEC.md",
+  "model": "gemini-3.8-flash-medium",
+  "start_utc": "2026-10-11T05:24:56.488162+00:00",
+  "deadline_utc": "2026-10-11T06:04:56.488162+00:00",
+  "rationale": "R045 standing next: independent actual Exchange-emitter Transfer census; agy recovered; no RPC",
+  "worker_pid": 68529,
+  "wrapper_pid": 68528,
+  "independent_guard_pid": 68530
+}
