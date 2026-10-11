@@ -1,0 +1,14 @@
+{
+  "task": "R045q-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045q-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/ops/t2/liq/T001/R045q-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T04:06:04.907605+00:00",
+  "deadline_utc": "2026-10-11T04:46:04.907605+00:00",
+  "rationale": "R045 next unobserved venue family: non-Uniswap stable curve event visibility;0RPC primaryABI/coin metadata discipline; temporary medium quota",
+  "worker_pid": 13062,
+  "wrapper_pid": 13061,
+  "independent_guard_pid": 13063
+}
