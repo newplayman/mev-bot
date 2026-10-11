@@ -1,0 +1,58 @@
+{
+  "MU": {
+    "file": "out/lb_lookback/raw_candles/MU_1h.json",
+    "sha256": "3fcf34b2aae20ebd738d9632ecf7adb7ac95f5a8d989c14ab7d5d6f42924e489",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "SPCX": {
+    "file": "out/lb_lookback/raw_candles/SPCX_1h.json",
+    "sha256": "6ebc6df4dd3f4036e05714137def7a3a289823a1436b91d6ec96be7e0b59a299",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "SNDK": {
+    "file": "out/lb_lookback/raw_candles/SNDK_1h.json",
+    "sha256": "492bb97d6bf48ccd9ef257db5d550241b62d7d80703174bf9152ee993a27ccda",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "NVDA": {
+    "file": "out/lb_lookback/raw_candles/NVDA_1h.json",
+    "sha256": "d43c4278c0d3a535cc8ab60dad4db44386e39e75d9491e359c1b0e74ab5b34f8",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "INTC": {
+    "file": "out/lb_lookback/raw_candles/INTC_1h.json",
+    "sha256": "78a55a2be547a2dc291ece0a83a93c2244655eb05f3fe7c8b3395a227f4a32e1",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "SKHY": {
+    "file": "out/lb_lookback/raw_candles/SKHY_1h.json",
+    "sha256": "1dc65daf88180cccf63e3d0f7b1ad0e5be78a41d6054b83722ae712e6989b0c7",
+    "candle_count": 2259,
+    "first_time": "2026-07-09T13:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "MSTR": {
+    "file": "out/lb_lookback/raw_candles/MSTR_1h.json",
+    "sha256": "3b4b5cecb0427add6a7a6de1c6dc7f0b145f6049ce924225e3ea3b019330c867",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  },
+  "TSLA": {
+    "file": "out/lb_lookback/raw_candles/TSLA_1h.json",
+    "sha256": "57113fcff3fb840385107a663e3f6d33b26579b5261eee3890238389f9ecf0a2",
+    "candle_count": 3184,
+    "first_time": "2026-06-01T00:00:00+00:00",
+    "last_time": "2026-10-11T15:00:00+00:00"
+  }
+}

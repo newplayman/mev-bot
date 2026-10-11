@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-10-11T15:40:53.231166+00:00",
+  "files": {
+    "out/lb_lookback/rows.csv": {
+      "bytes": 193565,
+      "sha256": "b442c27f7420aed5515b6db0ab38532e81fe162c59c583cd1b02bceea39c3aa3"
+    },
+    "out/lb_lookback/summary.json": {
+      "bytes": 4524,
+      "sha256": "5c485862456c7e652a1cb2e35fd5cdacba16cba8151ee2d2cf5bbafadd0b13f1"
+    },
+    "out/lb_lookback/raw_logs/all_last_swap_logs.json": {
+      "bytes": 308051,
+      "sha256": "2eee4473a61070e08ace6c01ca52bf396ec62b9d9cdaefb0b53443fdadbacc17"
+    },
+    "out/lb_lookback/candles_manifest.json": {
+      "bytes": 2182,
+      "sha256": "c4901463711a165ad00b47659cc5648300ed84433a61f489ec5404e6129cb316"
+    },
+    "out/lb_lookback/raw_candles/MU_1h.json": {
+      "bytes": 431053,
+      "sha256": "3fcf34b2aae20ebd738d9632ecf7adb7ac95f5a8d989c14ab7d5d6f42924e489"
+    },
+    "out/lb_lookback/raw_candles/SPCX_1h.json": {
+      "bytes": 435519,
+      "sha256": "6ebc6df4dd3f4036e05714137def7a3a289823a1436b91d6ec96be7e0b59a299"
+    },
+    "out/lb_lookback/raw_candles/SNDK_1h.json": {
+      "bytes": 437405,
+      "sha256": "492bb97d6bf48ccd9ef257db5d550241b62d7d80703174bf9152ee993a27ccda"
+    },
+    "out/lb_lookback/raw_candles/NVDA_1h.json": {
+      "bytes": 436199,
+      "sha256": "d43c4278c0d3a535cc8ab60dad4db44386e39e75d9491e359c1b0e74ab5b34f8"
+    },
+    "out/lb_lookback/raw_candles/INTC_1h.json": {
+      "bytes": 433103,
+      "sha256": "78a55a2be547a2dc291ece0a83a93c2244655eb05f3fe7c8b3395a227f4a32e1"
+    },
+    "out/lb_lookback/raw_candles/SKHY_1h.json": {
+      "bytes": 308699,
+      "sha256": "1dc65daf88180cccf63e3d0f7b1ad0e5be78a41d6054b83722ae712e6989b0c7"
+    },
+    "out/lb_lookback/raw_candles/MSTR_1h.json": {
+      "bytes": 433886,
+      "sha256": "3b4b5cecb0427add6a7a6de1c6dc7f0b145f6049ce924225e3ea3b019330c867"
+    },
+    "out/lb_lookback/raw_candles/TSLA_1h.json": {
+      "bytes": 433402,
+      "sha256": "57113fcff3fb840385107a663e3f6d33b26579b5261eee3890238389f9ecf0a2"
+    }
+  }
+}
