@@ -20,3 +20,6 @@
 | 2026-10-11T16:45Z | C110 G-H 阶段 2：严格套利定义 + 流动性门槛 + 全 24h | agy flash-high；C104 两轮已满，新阶段 | wt-gen-c104-gh-recon / PID 48300→57362（agy 连接错误重派，分阶段提交）/ 20:00Z | RUNNING | DATA/gen/c2/c110-gh-strict/ |
 | 2026-10-11T16:55Z | GUARD-FIX 恢复 guard 硬线（保留 -- 修正）+ 重启守护 + 重挂 Mac watcher | 一级已执行（守护 1766788，watcher 55899） | ops/c2/gen/guard-fix/ | DONE | REPORT-C108-GUARD.md |
 | 2026-10-11T17:00Z | C107r2 预言机触发 k 分布 + N−1 可清算抽查 + 每人中位数 | agy flash-high（最后一轮） | agy 53946 连接中断（第 3 起）→ Haiku xhigh 子代理（只做 k 分布） | ACCEPT：94% 在更新后 0–2 块 | DATA/gen/c2/c107-ga0-winners/r2/ |
+| 2026-10-11T18:10Z | C111a Base 60d 每日毛额分布（离线，U26D） | Haiku high；单问题离线统计 | 子代理 | RUNNING | DATA/gen/c2/c111/daily_gross.json |
+| 2026-10-11T18:10Z | C111b Base 60d 清算 k 分布（毛额加权，key2 ≤150k CU，连接闸门：1 并发 ≤3 rps、429/4xx 即停、最坏 10,800 req/h） | Haiku xhigh；agy 长任务连续 3 次断连 | 子代理 | RUNNING | DATA/gen/c2/c111/k60d.json |
+| 2026-10-11T18:10Z | C111c 可达日净合成 + 同梯队成本清单 → REPORT-C111 | c2 自做 | — | WAIT a/b | ops/c2/gen/REPORT-C111.md |
