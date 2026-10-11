@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T06:23:28.954980+00:00",
+  "deadline_utc": "2026-10-11T07:08:28.914506+00:00",
+  "executor_pid": 85117,
+  "process_group": 85117,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nd-hl-passive",
+  "authorization": "INBOX 2026-10-11T05:25Z explicit N-C/N-D luna medium authorization"
+}

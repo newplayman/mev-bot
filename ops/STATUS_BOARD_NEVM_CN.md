@@ -127,3 +127,5 @@
 | 2026-10-11T05:02:29.373101+00:00 | NEVM T081 | [DONE] 05:00Z agy探测rc0/OK/8.013421s恢复；新任务回flash-medium，当前无研究执行器，四链两轮封存 | REPORT-T081.md |
 
 | 2026-10-11T05:59:54.531977+00:00 | T082 N015长尾/N016 STOP；N-C/N-D新方向 | codex gpt-6-luna medium各首次45min，05:25Z明确指定 | nevm/nc-census + nevm/nd-hl-passive | RUNNING NC 79601/ND 79602 截止2026-10-11T06:44:25.594535+00:00 | shell watchers已核；长周期collector NOT_STARTED待本线验收启动；每线2并发 |
+
+| 2026-10-11T06:23:56.472708+00:00 | T083 N-D medium FAIL→high一次 | codex gpt-6-luna high45min；ND/T2_AUDIT_T083.json实际反例 | nevm/nd-hl-passive sourcea0e94637 | RUNNING 85117 截止2026-10-11T07:08:28.914506+00:00 | 283SHA/13tests有限证据已核；live net固定UNKNOWN、持续/actor未接、无池不启动7天；NC继续 |

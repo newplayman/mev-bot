@@ -1,0 +1,61 @@
+{
+  "utc": "2026-10-11T06:23:28.914506+00:00",
+  "source_commit": "a0e946379be5af74fa9cfaea82824267f31ff874",
+  "verified_raw_responses": 283,
+  "spot_checks": [
+    {
+      "method": "eth_chainId",
+      "sha256": "430f684fbe48ec1e680bfacf8a2bea38f365e868bc8874eebe9e26e360983a9a",
+      "value": "0x3e7"
+    },
+    {
+      "method": "spotMeta",
+      "sha256": "a84545ef4addc99185c5124f216902af6375ea43e8c64637bb546e3738863fc5",
+      "value": {
+        "tokens": 503,
+        "markets": 330
+      }
+    },
+    {
+      "method": "l2Book",
+      "sha256": "d9f0e0653e3ea1da16f1a607e8e421f4e4fe93f5b375fe75b88fc722e8f91a53",
+      "value": {
+        "coin": "PURR/USDC",
+        "time": 1791698674079,
+        "best_bid": {
+          "px": "0.118",
+          "sz": "2000.0",
+          "n": 1
+        },
+        "best_ask": {
+          "px": "0.11812",
+          "sz": "1417.0",
+          "n": 1
+        }
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "sha256": "dff53485ca6caf4bfcfa680cf943e432474d66b044e4ec19a2915fa036921026",
+      "value": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "error": {
+          "code": -32005,
+          "message": "rate limited"
+        }
+      }
+    }
+  ],
+  "tests": "pytest 13 passed actual exit0",
+  "decision": "FAIL_IMPLEMENTATION_NOT_READY",
+  "defects": [
+    "live captures net_bps literal UNKNOWN independent of executable quote",
+    "no live persistent_one_second_blocks/top1_share/actor_evidence_count computed",
+    "no discovered pool: three arbitrary first mapped spot markets; USDC decimals reverted",
+    "backfill serial before sampling can postpone quotes; bootstrap failure aborts whole discovery",
+    "long result always WINDOW_PARTIAL; 7day completion cannot render complete",
+    "watcher only osascript, missing t2-notify; no external grace kill for blocked request",
+    "deadline not propagated into nested retries/rate limiter/scans; in-memory whole samples unbounded"
+  ]
+}
