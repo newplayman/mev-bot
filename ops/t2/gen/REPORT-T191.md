@@ -1,0 +1,18 @@
+[DONE] T191 GAQ2第二最终有界验收；现金路线经济证据仍待齐
+- sourceb4920ee1，子工作树整洁；high41727于09:02:46Z rc0，原09:14:54Z截止未延。
+- pytest9 passed；--offline-audit --out final-repair-out：OFFLINE_AUDIT_OK/23calls/2rows/0successful_size_quotes。
+- 父23原请求/响应SHA、ID/params核过；final与原raw逐字节一致，修订新增0HTTP/0CU。
+- 父独立解码两笔1PT smoke四word，与金额/fee/impact/rate输出一致。
+- 六25/50/100%冻结清算尺寸原响应全部execution reverted，输出UNKNOWN且无伪金额。
+- 七父集成反例：伪成功、币种、fee、smoke金额、decimals、漏场景、伪净现金，重签摘要后均拒绝。
+- 官方ABI四word/部署JSON $.routerStatic/历史code/decimals均绑定原件；blockhash继承接受输入非新getBlock验证。
+- SY→reUSD实际调用0、UNKNOWN占位6，现金腿未证；旧stdout计数错误保留，final新账区分占位/实际/成功。
+- 新阶段2546CU/23RPC，GAQ系列11066CU/51RPC，共享112535CU余687465；原孤立预扣保留。
+- 仅接受两块有界报价诊断；小额成功不外推大额，大额失败不外推所有size或整策略放弃。
+- 全现金链/净USD/FX/gas及资金成本/赢家因果/G015覆盖比UNKNOWN，无三档经济结论。
+- code/test/doc导入，加二级附注；不导入三级ops/大raw；不第三轮/不追加重复采集。
+- 父证据gen/gaq2_historical_cash_quote/parent-review2/evidence.json，原counterexample保留。
+- G-A完整三波可达经济结论未完成；本交付仅补历史PT报价瓶颈诊断，待后续可行现金路线证据。
+- GHC局部普查已有界收口，全P3/近7日净利捕获UNKNOWN；原期限预算不自行扩张。
+- GE纯脚本继承；G024/G023 STOP；本次high已退出，无模型持续监督。
+- 2026-10-11T09:06:57Z；状态notify后结束本轮。

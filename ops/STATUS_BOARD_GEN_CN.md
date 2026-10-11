@@ -431,3 +431,5 @@
 | 2026-10-11T08:35:34Z | gen | T189 | GAQ计息提案最终有界合入12b9032d；11tests/72父场景/28SHA | 现金route/net UNKNOWN；GAQ2medium38582/守护38583新报价40min≤20kCU，当前1luna≤2 |
 
 | 2026-10-11T08:50:47Z | gen | T190 | GAQ2首验拒绝→finalhigh41727/守护41728 | 原6尺寸revert已证，但伪成功输出audit仍接受；原09:14:54Z截止/预算不加，现金net UNKNOWN |
+
+| 2026-10-11T09:06:57Z | gen | T191 | GAQ2第二最终有界收口：9tests/23SHA/7父反例拒绝 | 两smoke成功、六清算size revert；SY实际0调用；现金net/G015 UNKNOWN，高阶退出，无第三审 |
