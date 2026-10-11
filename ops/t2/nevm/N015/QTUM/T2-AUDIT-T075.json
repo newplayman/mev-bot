@@ -1,0 +1,136 @@
+{
+  "source_head": "407a4e34b26dc5e723be7727b27eeb34402f4f13",
+  "git_status": "",
+  "response_sha_bytes_checks": [
+    {
+      "file": "00-block.md.raw",
+      "bytes": 6018,
+      "sha256": "459de3724f5d77982bb62374c1256c8d9bc1d7b5d99478eb108d933b1d259927",
+      "http_status": 200
+    },
+    {
+      "file": "01-transaction.md.raw",
+      "bytes": 13768,
+      "sha256": "6b656a6ca8615e279815143cddcb4cf8e84ca0daa4ffd9da4b7102cfa11d05e7",
+      "http_status": 200
+    },
+    {
+      "file": "02-contract.md.raw",
+      "bytes": 17263,
+      "sha256": "58d1b499cf6a9d03882821e0aa3169894af55f47492e2e0db8d4a72b105b7c5d",
+      "http_status": 200
+    },
+    {
+      "file": "03-blockchain.md.raw",
+      "bytes": 686,
+      "sha256": "a7d11d17b66820819d90c5a7cc418bf20102f2a7801bc30ce70048f7092a6073",
+      "http_status": 200
+    },
+    {
+      "file": "04-latest.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "05-latest.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "06-info.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "07-info.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0000-44a68b59a8f5.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0001-1a354ddde62e.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0010-9810a0070fd9.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0011-7d9efd5d1c23.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0012-9810a0070fd9.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0013-7d9efd5d1c23.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0014-9810a0070fd9.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0015-7d9efd5d1c23.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0016-9810a0070fd9.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0017-7d9efd5d1c23.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    },
+    {
+      "file": "0018-9810a0070fd9.raw",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "http_status": null
+    }
+  ],
+  "result_raw_map_checks": 20,
+  "manifest_sha256": "7ba08a2703a83a23e60966af5fe686bdf2eadcd8ece0e6d258d7c519e97a7773",
+  "actual_counts": {
+    "total_GET": 19,
+    "http200": 4,
+    "no_http": 15,
+    "real_chain_samples": 0
+  },
+  "corrections": [
+    "DELIVERY says 12 request manifest; actual 19",
+    "DELIVERY lists API14 in validation line; actual15",
+    "DELIVERY manifest SHA d9a4... is stale; RESULT actual 7ba08... correct"
+  ],
+  "verification": "probe source compile() actual pass; RESULT/PROPOSED_ROW/manifest actual json parse pass; no network rerun",
+  "runner_rc": 124,
+  "scope": "schema/probe only; all economics UNKNOWN; no repeat under N016"
+}

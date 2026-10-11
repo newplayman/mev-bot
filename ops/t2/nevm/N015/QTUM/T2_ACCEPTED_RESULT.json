@@ -1,17 +1,17 @@
 {
-  "utc": "2026-10-11T02:26:36.990778+00:00",
   "chain": "QTUM",
-  "source_sha": "81dfd36cbc9621018a0374b9791a97573333c064",
-  "status": "PARTIAL_PROBE_PRESERVED_SPEC_TIME_CLARIFIED_SAME_TIER_RUNNING",
-  "docs_http200": 4,
-  "api_local_errors": 4,
-  "onchain_transactions": 0,
-  "source_claim_corrected": "01:45Z authorization is not deadline; actual deadline03:06:58.363151Z",
-  "scope": "8 manifest GETs (4 docs/4 local API errors), plus cached README; not full1h",
-  "whole_chain_strict": "UNKNOWN",
-  "daily_net_usd": "UNKNOWN",
-  "attainable_net_usd": "UNKNOWN",
-  "net_coverage_ratio": "UNKNOWN",
-  "classification": "低成本待命",
-  "classification_note": "研究暂存；连接失败不判全链，澄清续作尚待验收"
+  "status": "LIMITED_SCHEMA_ENDPOINT_PROBE_ACCEPTED",
+  "source_head": "407a4e34b26dc5e723be7727b27eeb34402f4f13",
+  "scope": {
+    "total_GET": 19,
+    "http200": 4,
+    "no_http": 15,
+    "real_chain_samples": 0
+  },
+  "manifest_sha256": "7ba08a2703a83a23e60966af5fe686bdf2eadcd8ece0e6d258d7c519e97a7773",
+  "strict_candidates": "UNKNOWN",
+  "all_economics": "UNKNOWN",
+  "classification": "低成本待命（研究暂存建议）",
+  "re_dispatch": "STOPPED_BY_N016",
+  "note": "transport errors are local strings, not HTTP receipts; 0 observed tx not chain-wide zero"
 }

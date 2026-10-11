@@ -1,0 +1,19 @@
+{
+  "utc": "2026-10-11T03:10:03.062771+00:00",
+  "started": {
+    "utc": "2026-10-11T03:07:26.624819+00:00",
+    "deadline_utc": "2026-10-11T03:52:26.624819+00:00",
+    "executor_pid": 99981,
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "scope": [
+      "NEAR",
+      "TRON",
+      "INJECTIVE"
+    ],
+    "active_blockers_before_start": 1
+  },
+  "actual_ps": "99981 02:37 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox --json -\n",
+  "other_active_luna": 92625,
+  "cap": 2
+}

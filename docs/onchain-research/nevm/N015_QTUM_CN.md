@@ -1,11 +1,9 @@
-[DONE] Qtum N015：初始探测证据保留，时间歧义已澄清同档续作
-
-source81dfd36c；原luna medium rc0，接收时自有树干净；暂无链上交易样本。
-9缓存文件SHA及probe-manifest SHA实核；manifest8GET=4 schema HTTP200+4 API本机TLS错误。
-README另有缓存，不在8条manifest内；原“6 GET”不采，以原记录计数。
-连接异常文件是本机错误字符串，不是远端HTTP响应；主网/测试网分列，不能推全链不可达。
-文档有prevout/gas/refund/contract sender字段不证明实际取得这些链上值。
-原worker把一级01:45Z授权时间误当截止并提前退出，错误已指出。
-依v2 spec歧义规则明确真正截止03:06:58.363151Z；同档luna medium唯一重派，在原剩余预算内、不新增45min、不升级。
-严格循环/成本/日净/可达/覆盖比UNKNOWN；低成本待命研究暂存，待澄清续作交付后验收。
-证据T2-AUDIT-T072.json、QTUM/SOURCE和MEDIUM_SPEC_CLARIFY_T072；只读免费硬线。
+# N015 Qtum 最终有限验收（T075）
+- source `407a4e34b26dc5e723be7727b27eeb34402f4f13`，自有树干净；原截止退出rc124，部分交付保留。
+- 19GET响应SHA/bytes与20项原始SHA核实；4官方schema HTTP200，15本机传输错误。
+- 实际manifest SHA `7ba08a2703a83a23e60966af5fe686bdf2eadcd8ece0e6d258d7c519e97a7773`；DELIVERY旧计数/旧SHA拒用，RESULT对应实际manifest。
+- 0真实block/tx/prevout，3真实样本目标不具备；不外推全链0或全球端点不可用。
+- compile源码与3份JSON实际通过，仅结构检查，没有模拟回执/合成真实交易。
+- capacity/UTXO fee、gasrefund、payer、owner、DEX闭环、原生及USD净利/覆盖全部UNKNOWN。
+- 低成本待命（研究暂存建议）；N016下本轮归档，不再重派。
+- 数据外置盘nevm/n015/QTUM/20261011T022157Z；证据T2-AUDIT-T075.json。

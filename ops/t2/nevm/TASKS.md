@@ -305,3 +305,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T02:32:36.656279+00:00 | N015-ARCHWAY未触达接续 | codex gpt-6-luna medium首次45min | nevm/n015-archway | RUNNING截止2026-10-11T03:17:02.362157+00:00 executor92625 | 额度期授权；native rewards/feegrant/gas rebate独立会计，<=2并发 |
 
 | 2026-10-11T02:36:59.256091+00:00 | N016筛选+NEAR/Tron/Injective离线经济 | agy恢复则flash-medium，否则codex luna medium首次45min | nevm/n016-economic | QUEUED scheduler93522/watcher93523，待2并发空位 | N016停止长尾；排名已核；同一闭环函数覆盖三条，实际STARTED后notify |
+
+| 2026-10-11T03:10:03.062771+00:00 | N015-QTUM T075最终有限归档 | 同档时间澄清剩余预算，rc124 | source407a4e34 | LIMITED_SCHEMA_ENDPOINT_PROBE_ACCEPTED；STOP_N016 | 19SHA/20rawmap/0tx；DELIVERY滞后计数纠正，经济UNKNOWN，不重派 |
+
+| 2026-10-11T03:10:03.062771+00:00 | N016三链经济实际启动核实 | codex gpt-6-luna medium45min首次 | nevm/n016-economic | RUNNING executor99981，截止2026-10-11T03:52:26.624819+00:00 | 03:00 agy仍429；与Archway共2luna；只离线共用闭环函数 |

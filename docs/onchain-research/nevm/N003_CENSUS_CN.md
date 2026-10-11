@@ -217,3 +217,5 @@ N015 T072 Qtum：9缓存SHA/8manifest GET实核，4schema200+4本机API错误，
 | CKB T073 | 文档+tip有限接受，17SHA/0真实tx | 严格候选/净额/可达UNKNOWN | 覆盖比UNKNOWN | 爆发UNKNOWN | 低成本待命（研究暂存） | tip20700038；13synthetic tests不当raw；Archway接续 |
 
 | N016 T074优先级 | 30日均DEX≥5M；NEAR192.35M/Tron63.86M/Injective12.10M | 共用闭环函数离线冻结raw，经济待交 | 覆盖比UNKNOWN | 设施UNKNOWN | 三档待证；停止长尾扩张 | scheduler93522待空位，≤2luna |
+
+| QTUM T075最终 | 19GET/4schema200/15本机错误；0真实tx | 候选/原生净額/USD/日化UNKNOWN | 覆盖比UNKNOWN | 爆发UNKNOWN | 低成本待命（研究暂存），N016不再重派 | DELIVERY滞后数纠正，manifest与RESULT一致 |

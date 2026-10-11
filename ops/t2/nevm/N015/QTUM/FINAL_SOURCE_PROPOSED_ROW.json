@@ -1,0 +1,101 @@
+{
+  "repo_path": "docs/onchain-research/nevm/N015_QTUM_CN.md",
+  "chain": "Qtum",
+  "networks": [
+    "mainnet",
+    "testnet"
+  ],
+  "candidate_status": "UNKNOWN",
+  "verified_dex_roundtrips": 0,
+  "verified_dex_swaps": 0,
+  "verified_onchain_transactions": 0,
+  "reason": "No live API attempt returned an HTTP status/body; schema and stale explorer page do not establish frozen-window transactions.",
+  "coverage": "UNKNOWN",
+  "economics": "UNKNOWN",
+  "evidence_manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/QTUM/20261011T022157Z/probe-manifest.json",
+  "manifest_sha256": "d9a4b4cfb947d1aa0e21112693d5efd9c57667245750fd0f290a17152fd52fcf",
+  "scope": {
+    "network": "mainnet and testnet kept separate",
+    "requested_window": "approximately one hour; incomplete at hard deadline",
+    "observed_utc_start": "2026-10-11T02:22:06Z",
+    "last_probe_utc": "2026-10-11T03:06:19.232708Z",
+    "hard_deadline_utc": "2026-10-11T03:06:58.363151Z",
+    "sample_method": "public HTTPS GET only; official API schema plus mainnet/testnet endpoint availability probes",
+    "sampling_denominator": null,
+    "sampling_probability": null
+  },
+  "counts": {
+    "manifested_GET_requests": 19,
+    "manifested_schema_GET_http_200": 4,
+    "manifested_live_API_GET_attempts": 15,
+    "live_API_GET_with_HTTP_status": 0,
+    "verified_onchain_transactions": 0,
+    "verified_dex_swaps": 0,
+    "same_owner_same_asset_gross_roundtrips": 0
+  },
+  "unknowns": [
+    "actual ~1h block window and denominator",
+    "prevout-complete native fee",
+    "contract payer, gas charge, refund and failed-call fee",
+    "UTXO sender/control script, OP_SENDER, contract sender and token owner linkage",
+    "live QRC20 contract address and decimals evidence",
+    "DEX pool attribution, >=2 swaps and same-owner same-asset gross out-and-back",
+    "intermediate inventory/dust",
+    "coinbase/coinstake/reward/redemption/gas-return separation",
+    "fee/tip valuation source UTC, net economics, coverage and annualization",
+    "candidate/signer/hop reachability and action tier"
+  ],
+  "formulas": {
+    "native_fee": "sum(prevout input values) - sum(output values), only when every prevout is evidenced",
+    "same_owner_same_asset_roundtrip": "gross A paid out > 0 AND gross A returned > 0 for same verified owner and asset, with intermediate inventory/dust explicitly reconciled",
+    "net_economics": "verified gross proceeds - gross cost - successful fees/tips - same-actor failed-call fees - execution costs; UNKNOWN if any required term lacks evidence",
+    "annualization": "net_return_over_observed_window * (365 days / observed_window_duration), only with complete window and coverage; not computed"
+  },
+  "sourceURLs": [
+    "https://docs.qtum.site/",
+    "https://github.com/qtumproject/qtum/",
+    "https://qtum.info/",
+    "https://github.com/qtumproject/qtuminfo-api",
+    "https://raw.githubusercontent.com/qtumproject/qtuminfo-api/master/README.md",
+    "https://qtum.org/developers",
+    "https://blocks.qtum.org/"
+  ],
+  "raw_files_sha256": {
+    "00-block.md.raw": "459de3724f5d77982bb62374c1256c8d9bc1d7b5d99478eb108d933b1d259927",
+    "0000-44a68b59a8f5.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0001-1a354ddde62e.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0010-9810a0070fd9.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0011-7d9efd5d1c23.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0012-9810a0070fd9.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0013-7d9efd5d1c23.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0014-9810a0070fd9.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0015-7d9efd5d1c23.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0016-9810a0070fd9.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0017-7d9efd5d1c23.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "0018-9810a0070fd9.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "01-transaction.md.raw": "6b656a6ca8615e279815143cddcb4cf8e84ca0daa4ffd9da4b7102cfa11d05e7",
+    "02-contract.md.raw": "58d1b499cf6a9d03882821e0aa3169894af55f47492e2e0db8d4a72b105b7c5d",
+    "03-blockchain.md.raw": "a7d11d17b66820819d90c5a7cc418bf20102f2a7801bc30ce70048f7092a6073",
+    "04-latest.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "05-latest.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "06-info.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "07-info.raw": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+    "qtuminfo-api-README.raw": "9b0390a92e1d4ff8511e3a0f32024c9a856f42b3758dc5377e1dd7641eba5cd3"
+  },
+  "probe_manifest_sha256": "7ba08a2703a83a23e60966af5fe686bdf2eadcd8ece0e6d258d7c519e97a7773",
+  "actual_commands": [
+    "python3 tools/onchain_research/n015_qtum_probe.py CACHE https://qtum.info/api/recent-blocks?count=10 https://testnet.qtum.info/api/recent-blocks?count=10 -> 2 GET; both status null, 5.024s and 5.012s, TLS EOF body 103B each",
+    "curl --http1.1 --max-time 15 GET https://qtum.info/api/recent-blocks?count=5 -> exit 35, LibreSSL SSL_ERROR_SYSCALL; no chain body",
+    "Earlier 8 manifested GET: 4 schema 200 plus 4 API (latest/info, mainnet/testnet) without HTTP status",
+    "2026-10-11T02:31:02Z python3 tools/onchain_research/n015_qtum_probe.py CACHE https://qtum.info/api/recent-blocks?count=5 -> 1 GET, status null, 5.057s, 103B TLS EOF",
+    "2026-10-11T02:36:19Z python3 probe testnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.055s, 103B TLS EOF",
+    "2026-10-11T02:40:12Z python3 probe mainnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.054s, 103B TLS EOF",
+    "2026-10-11T02:43:47Z python3 probe testnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.053s, 103B TLS EOF",
+    "2026-10-11T02:48:24Z python3 probe mainnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.028s, 103B TLS EOF",
+    "2026-10-11T02:53:02Z python3 probe testnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.060s, 103B TLS EOF",
+    "2026-10-11T02:57:41Z python3 probe mainnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.060s, 103B TLS EOF",
+    "2026-10-11T03:02:27Z python3 probe testnet /api/recent-blocks?count=5 -> 1 GET, status null, 5.026s, 103B TLS EOF"
+  ],
+  "commitSHA": "30402c2b02c126b09d805987fa8a7fde98953d5e",
+  "git_status": "clean on nevm/n015-qtum after evidence commit"
+}
