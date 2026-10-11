@@ -383,3 +383,5 @@
 | 2026-10-11T04:47:29Z | T165 | G024BC | REPAIR final luna high | actor=asset; 3examples vs10positive; 242reads/202manifest; worker51779 original deadline |
 
 | 2026-10-11T04:54:49Z | T166 | G024BC / G024BD | DONE bounded / RUNNING medium | BCda8a55d8 243SHA49sample10observed; BD57683 priority frozen3chains; net UNKNOWN |
+
+| 2026-10-11T05:01:31Z | T167 | G024BD / agy quota | REPAIR final high / RECOVERED probe | BD62669 actual fullblock joins; agy QUOTA_OK rc0; next new task medium |

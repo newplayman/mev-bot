@@ -425,3 +425,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T04:47:29Z T165 BCc92e30c3首验拒绝：5tests过，但10actor其实asset/stdout3example冒10positive，父242reads/manifest202漏40raw且无budgetgate。最终high51779/守护51780 wrapper51776/守护51777原05:11:31Z截止，cached统一预算/原字段分母修订actual1≤2。
 
 - 2026-10-11T04:54:49Z T166 BC0a30c96c第二最终有界接受da8a55d8：7tests/243realreads=manifest/4复跑/98raw深等/10actor整数；Pulse49样本10observablepositive3例，fullNOT_TESTED/BeraUNKNOWN。首交out曾覆盖、父firstreplay保留。新BD Arb/Linea/Mantle冻结准入重算medium57683/守护57684 wrapper57680/守护57681，05:19:25Z截止250inputs90pairs，actual1≤2。
+
+- 2026-10-11T05:01:31Z T167 BD758e60cf首验拒绝：paircounts硬写0/没解析fullblock，原Linea3hashjoin候选；最终high62669/守护62670 wrapper62666/守护62667原05:19:25Z截止actual1≤2，requestintent缺UNKNOWN不造原值。05:00Z agyprobe rc0 7.999615s QUOTA_OK/AGY_RECOVERED，next新任务回agy medium，现BDhigh按原派完成。
