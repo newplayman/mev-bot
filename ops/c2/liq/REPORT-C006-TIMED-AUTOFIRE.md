@@ -1,0 +1,12 @@
+[BLOCKED] C006 已实现并被动部署；预飞/启动受 PROBE_STOP 与时刻表不可读闸门阻断
+- 分支 `liq/c006-timed-autofire`；源 SHA `9c557235220e23d6eefbf42a6a1505ea9879b1bf`；实现提交 `f8e7f943fad850449d3e5e95d60aded9c23f9a6b`。
+- 文件：`ops/c2/liq/timed_autofire/`（watcher、追加镜像、Mac 通知/回传桥、示例配置、测试、RUNBOOK）。
+- 本地：`python3 -m pytest -q ops/c2/liq/timed_autofire/test_watcher.py` → **23 passed**；py_compile、3份 JSON、`git diff --check` 均 PASS。
+- Ohio 新目录：`/home/ubuntu/ohio_research/c006-timed-autofire/`；被动包 SHA 与本地逐项一致，远端 py_compile PASS；无 watcher PID、无 events 文件。
+- 部署命令：`ssh -i ~/.ssh/aws-rh.pem ubuntu@18.188.1.151 'mkdir -p /home/ubuntu/ohio_research/c006-timed-autofire'`；随后 `scp -i ~/.ssh/aws-rh.pem ops/c2/liq/timed_autofire/{watcher.py,mirror_daemon.py,mac_event_bridge.py,*.json,test_watcher.py,RUNBOOK_CN.md} ubuntu@18.188.1.151:/home/ubuntu/ohio_research/c006-timed-autofire/`（仅新目录 allowlist）。
+- 允许 runner 源 SHA：`r028_trigger_runner.py` = `99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef`；未改动。
+- Ohio `PROBE_STOP` 仅以 `test -e` 检查，结果 present；依 C006 禁止执行配置生成和预飞。未运行 `--live`、signer、授权/交易或官方 feed。
+- 预测源：Mac 指定 JSONL 不存在；AMD `100.107.67.17` 只读 SSH 返回认证失败；未安装/新增 SSH key，未建立镜像。
+- 因 STOP 闸门，真实 `make_timed_config.py` + readonly preflight PASS 和两行真实 helper dry-run 未执行；不能宣称链路 PASS。
+- 连接上限：镜像/事件桥每 2s 最多一次 SSH（0.5 次/s），ConnectTimeout 5s、总超时 8s；单次镜像读取上限 1MiB；无官方 feed 连接。
+- 后续根控命令模板见 `timed_autofire/RUNBOOK_CN.md`；须来源可读、STOP 不存在并完成实际 SHA/测试/预飞复核后再单独决定启动。
