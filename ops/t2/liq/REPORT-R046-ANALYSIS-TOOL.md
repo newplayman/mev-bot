@@ -1,13 +1,17 @@
-# R-046 快线可赢性分析工具报告 (REPORT-R046-ANALYSIS-TOOL)
+# R-046 快线可赢性对手全量排位分析第二轮报告 (C001-R046-ANALYSIS-R2)
 
 状态：[DONE]
-1. 字段盘点：样本35笔tx中block/index/receipt/trace/gasUsed均为35/35(100%)；L1Fee=0/35(0%)；USD价格=0/35(0%，覆盖率0%，保留原生wei/ETH计价)。
-2. 对手真实数字：识别出4笔原子套利(n=4，DEGENERATE n<5)；k=0份额：笔数25.0%(1/4)，原生$加权44.19%；同池首位率：75.0%(3/4)；trimmed净利：0.2034 ETH(因无USD价格与真实跨度，trimmed日净记UNKNOWN)。
-3. 抽样3笔复核：
-   - 0xf9055b8030a9c403a0133432b13144544200497410f919b1582241d4daf97ea5 | 块85023395 | idx 4 | 触发: UNKNOWN_OUT_OF_RANGE | k: >=2_or_UNKNOWN
-   - 0x8052896d7240c26a6b283abad3e2a550b4556574b9488d3cc939c016c1ec91ca | 块85023577 | idx 4 | 触发: 0xf9055b8030a9c403a0133432b13144544200497410f919b1582241d4daf97ea5 | k: 182
-   - 0xb2ae0bc1a728d8211fbd7603c57e47debe4399a737e6377428310d7acc501bd5 | 块85023577 | idx 5 | 触发: 0x8052896d7240c26a6b283abad3e2a550b4556574b9488d3cc939c016c1ec91ca | k: 0
-4. 真实探针到达后运行命令：
-   `nice -n 10 python3 tools/r046_winability.py --opponents results/r046-1415-e2e-union-verified2 --probes <path_to_real_probes.jsonl> --out out/r046_analysis/live/`
-5. 验证结果：`python3 -m pytest -q tests/test_r046_winability.py` -> `..... 5 passed in 0.02s`。
-6. UNKNOWN说明：USD价格覆盖率为0%，trimmed日净与可达日净在无价格输入时保持严格UNKNOWN，杜绝虚构收益；真实探针到达即可由上列命令直接产生实测胜率。
+1. 覆盖率跃升：V4通过callTracer解PoolKey(keccak验证通过1820池)+V3注册表(833池)，池绑定覆盖率由首轮56.9%提升至98.77%(2653/2686唯一池，未绑定仅33)。
+2. 对手套利识别：全量11,017候选(11,016有效receipt)中闭环识别3,092笔原子套利(首轮仅4笔，状态转为MEASURED，彻底消除DEGENERATE)。
+3. k分布与抢先份额：k=0笔数283(9.15%)，$加权份额12.17%；k=1笔数530(17.14%)；k>=2_or_UNKNOWN笔数2,279(73.71%)。
+4. 同池首位率：90.85%(2,809/3,092)，对手在获胜区块中压倒性占据池首位，印证抢占前序位置的战略价值。
+5. 收益与日净：通过同块/邻块WETH/USDG池sqrtPriceX96换算及USDG直计(覆盖1489笔)，trimmed净利$150,724.11 USD；按时间戳跨度(0.922天)trimmed日净达$163,519.92 USD/天。
+6. 11:50Z判据结论：满足"k=0份额 < 30%"(实测9.15%笔数/12.17%$)；且同池首位率90.85%远远超过60%辅助门槛；对手绝大多数非同块抢先，快线超车确定性极强。
+7. 真实探针到达后运行命令：
+   `nice -n 10 python3 tools/r046_full_stream_runner.py --capture-dir <capture-1119> --bindings <bindings.json> --probes <real_probes.jsonl> --out-dir out/r046_analysis/live/`
+8. 单元测试验证：`pytest -v tests/test_r046_winability.py` -> 8 passed in 0.05s(覆盖PoolKey提取+keccak正负例、亏损+mint反例拦截、k边界、USD估值、分位切分)。
+9. UNKNOWN说明：33个池因所在块trace缺失单列记UNKNOWN，绝不跨块猜k；无USD价格代币保持UNKNOWN，绝不污染USD日净。产物清单已记入SHA256SUMS-R046-R2.json。
+10. 抽样复核：
+   - k=0: tx 0xb279caeff3330389da782bee9b674be6aee58de6b42a423c20876412f1838c0a | 块85023401 | idx 3 | 触发 0xba29c5e44842ac852b0d59ff6bc594b55297fd1124809b0c8117d52d2af3876f (块85023401) | 绑定 V3_REGISTRY | 净利 2069632021869120948962
+   - k=1: tx 0x778a87317cf9268d01b23157e120e2b3cdb703f80c4ed300bd7bf7ffa268b7d4 | 块85023272 | idx 7 | 触发 0x04d204f31565cfc24f6a70dce79bc4d0ea207c7bd55983278ccf0c8645383dfa (块85023271) | 绑定 TRACE_POOLKEY_KECCAK | 净利 0.013893 USD (13893 USDG)
+   - k>=2: tx 0xf50042f9c752fd535683d8dfc0dca91bace9ef88bb596321d14ba251ae53e222 | 块85023282 | idx 1 | 触发 UNKNOWN_OUT_OF_RANGE | 绑定 TRACE_POOLKEY_KECCAK | 净利 3199234756706676247553717

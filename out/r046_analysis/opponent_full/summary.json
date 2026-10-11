@@ -1,0 +1,137 @@
+{
+  "binding_coverage": {
+    "bound_total": 2653,
+    "bound_v3_pools": 833,
+    "bound_v4_trace_pools": 1820,
+    "coverage_percentage": 98.7714,
+    "method": "V3_REGISTRY + TRACE_POOLKEY_KECCAK",
+    "total_distinct_pools_touched": 2686,
+    "unknown_pools": 33,
+    "v4_trace_keccak_status": "3/3 verified matches against reference"
+  },
+  "field_audit": {
+    "arb_classified": 3092,
+    "has_block": 11016,
+    "has_gas_used": 11016,
+    "has_index": 11016,
+    "has_l1_fee": 0,
+    "has_receipt": 11016,
+    "has_trace": 0,
+    "has_usd_price": 1489,
+    "total_txs": 11016
+  },
+  "is_fake_probe": true,
+  "summary": {
+    "k0_share": {
+      "count_share": 0.0915,
+      "dollar_share": 0.1217,
+      "unit": "USD"
+    },
+    "k_distribution": {
+      "0": {
+        "count": 283,
+        "count_share": 0.0915,
+        "profit_native": 4.895687244557741e+25,
+        "profit_usd": 38180.7948
+      },
+      "1": {
+        "count": 530,
+        "count_share": 0.1714,
+        "profit_native": 7.742651106027323e+25,
+        "profit_usd": 15452.7925
+      },
+      ">=2_or_UNKNOWN": {
+        "count": 2279,
+        "count_share": 0.7371,
+        "profit_native": 1.2541940182402305e+27,
+        "profit_usd": 260203.7723
+      }
+    },
+    "n_total": 3092,
+    "quantiles": [
+      {
+        "amount_total": 57.6002,
+        "amount_unit": "USD",
+        "n": 744,
+        "quantile": "<p50",
+        "reachable_amount": 27.9795,
+        "status": "MEASURED",
+        "trigger_types": {
+          "UNKNOWN_OUT_OF_RANGE": 352,
+          "V2_SWAP": 36,
+          "V3_BURN": 2,
+          "V3_SWAP": 273,
+          "V4_MODIFY": 10,
+          "V4_SWAP": 71
+        },
+        "win_rate_overall": 0.4858
+      },
+      {
+        "amount_total": 30623.5322,
+        "amount_unit": "USD",
+        "n": 596,
+        "quantile": "p50-p90",
+        "reachable_amount": 18798.0189,
+        "status": "MEASURED",
+        "trigger_types": {
+          "UNKNOWN_OUT_OF_RANGE": 488,
+          "V2_SWAP": 2,
+          "V3_SWAP": 96,
+          "V4_MODIFY": 2,
+          "V4_SWAP": 8
+        },
+        "win_rate_overall": 0.6138
+      },
+      {
+        "amount_total": 120042.9778,
+        "amount_unit": "USD",
+        "n": 134,
+        "quantile": "p90-p99",
+        "reachable_amount": 76146.665,
+        "status": "MEASURED",
+        "trigger_types": {
+          "UNKNOWN_OUT_OF_RANGE": 115,
+          "V2_SWAP": 1,
+          "V3_SWAP": 18
+        },
+        "win_rate_overall": 0.6343
+      },
+      {
+        "amount_total": 163113.2494,
+        "amount_unit": "USD",
+        "n": 15,
+        "quantile": ">=p99",
+        "reachable_amount": 106567.323,
+        "status": "MEASURED",
+        "trigger_types": {
+          "UNKNOWN_OUT_OF_RANGE": 14,
+          "V3_SWAP": 1
+        },
+        "win_rate_overall": 0.6533
+      }
+    ],
+    "reachable_share_dollar": 0.6422,
+    "same_pool_first_rate": {
+      "n_first": 2809,
+      "n_total": 3092,
+      "rate": 0.9085,
+      "status": "MEASURED"
+    },
+    "speed_competitive_verdict": {
+      "criteria": "reachable_daily_net >= $50 AND k0_share < 0.30",
+      "is_speed_competitive": true,
+      "observed_k0_share": 0.0915,
+      "observed_same_pool_first_rate": 0.9085
+    },
+    "status": "MEASURED",
+    "trimmed_net": {
+      "currency": "USD",
+      "days_basis": "wall_clock",
+      "days_covered": 0.921748,
+      "reachable_daily_net": 105009.1774,
+      "trimmed_daily_net": 163519.9227,
+      "trimmed_sum": 150724.1102
+    }
+  },
+  "tool": "tools/r046_winability.py"
+}

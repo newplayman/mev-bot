@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""Unit tests for tools/r046_winability.py.
+"""Unit tests for tools/r046_winability.py and tools/r046_trace_poolkey.py.
 
 Covers:
-- Trigger identification (same-block, prior-block, out-of-range)
-- k calculation (k=0, k=1, k>=2, >=2_or_UNKNOWN)
-- Pairwise winability in three cases:
-    * k=0 -> always loss (P=0)
-    * k>=2 -> win if probe lands at N+1 (j=1)
-    * k=1 -> win if probe lands at N+1 and p_s < q_o
-- Quantile splitting (<p50, p50-p90, p90-p99, >=p99)
-- Dollar weighting ($ weighted reachable share & k0 share)
-- Trimmed daily net profit
-- DEGENERATE sample size (n < 5)
+1. PoolKey extraction and keccak256 positive/negative validation.
+2. Atomic arbitrage closed-loop identification, including:
+   - Positive closed-loop arbitrage (>=2 swaps, net gain > 0)
+   - Counterexample: "Loss 100 -> 80 + Mint 100" (rejected by zero-address mint and loss)
+3. k calculation strictly bounded to {0, 1, '>=2_or_UNKNOWN'} (no out-of-range assumptions like k=182).
+4. Same-pool first rate calculation.
+5. Pricing from contemporaneous WETH/USDG sqrtPriceX96 and USDG direct pricing.
+6. Quantile splitting (<p50, p50-p90, p90-p99, >=p99) and dollar weighting.
+7. Trimmed daily net profit calculation.
+8. DEGENERATE sample status when n < 5.
+9. Full pipeline dry-run with FAKE probe fixture.
 """
 
 import json
+import math
 import pytest
 from pathlib import Path
 import sys
@@ -22,10 +24,145 @@ import sys
 # Ensure tools is in path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'tools'))
 import r046_winability as w
+import r046_trace_poolkey as tp
+
+
+def test_poolkey_extraction_and_keccak_validation():
+    """Verify PoolKey extraction from callTracer trace and keccak256 validation (positive and negative)."""
+    # Sample 0 from key_from_trace.out.json:
+    # currency0: 0x5fc5360d0400a0fd4f2af552add042d716f1d168 (USDG)
+    # currency1: 0xca9c78dd337a67f6e0077f65f5e9218719d30edf
+    # fee: 9000, tickSpacing: 90, hooks: 0x0
+    # Expected poolId = 0x0d662a58507a46cd6a22632228306dc0d9c26f5fce90c37ced3b8358db33deb3
+    keyhex = "0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000ca9c78dd337a67f6e0077f65f5e9218719d30edf0000000000000000000000000000000000000000000000000000000000002328000000000000000000000000000000000000000000000000000000000000005a0000000000000000000000000000000000000000000000000000000000000000"
+    raw_bytes = bytes.fromhex(keyhex)
+    expected_pool_id = "0x0d662a58507a46cd6a22632228306dc0d9c26f5fce90c37ced3b8358db33deb3"
+
+    # 1. Positive case: valid selector, target PoolManager, correct keccak
+    assert tp.compute_keccak256(raw_bytes) == expected_pool_id
+
+    mock_trace = {
+        "result": {
+            "type": "CALL",
+            "from": "0xuser",
+            "to": "0xrouter",
+            "calls": [
+                {
+                    "type": "CALL",
+                    "from": "0xrouter",
+                    "to": tp.V4_POOL_MANAGER,
+                    "input": "0xf3cd914c" + keyhex + "00" * 32,
+                    "value": "0x0"
+                }
+            ]
+        }
+    }
+
+    extracted = tp.extract_v4_pool_keys_from_trace(mock_trace)
+    assert len(extracted) == 1
+    item = extracted[0]
+    assert item["poolId"] == expected_pool_id
+    assert item["currency0"] == "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    assert item["currency1"] == "0xca9c78dd337a67f6e0077f65f5e9218719d30edf"
+    assert item["fee"] == 9000
+    assert item["tickSpacing"] == 90
+    assert item["binding_source"] == "TRACE_POOLKEY_KECCAK"
+    assert item["status"] == "VALID"
+
+    # 2. Negative case: modified byte produces mismatching poolId
+    tampered_bytes = bytearray(raw_bytes)
+    tampered_bytes[0] ^= 0xFF
+    assert tp.compute_keccak256(tampered_bytes) != expected_pool_id
+
+    # 3. Negative case: call to non-PoolManager address or wrong selector
+    wrong_selector_trace = {
+        "result": {
+            "to": tp.V4_POOL_MANAGER,
+            "input": "0x12345678" + keyhex
+        }
+    }
+    assert len(tp.extract_v4_pool_keys_from_trace(wrong_selector_trace)) == 0
+
+    wrong_address_trace = {
+        "result": {
+            "to": "0x1111111111111111111111111111111111111111",
+            "input": "0xf3cd914c" + keyhex
+        }
+    }
+    assert len(tp.extract_v4_pool_keys_from_trace(wrong_address_trace)) == 0
+
+
+def test_atomic_arb_rejection_loss_plus_mint_counterexample():
+    """Verify that 'Loss 100 -> 80 + Mint 100' counterexample is strictly rejected."""
+    # Scenario:
+    # A transaction performs 2 swaps: swaps 100 TokenA for 80 TokenA (net loss 20).
+    # Then receives a mint from 0x0 of 100 TokenA (so final token delta is +80).
+    # Expected: REJECTED because:
+    # 1. Zero-address mint to participant violates atomic arbitrage criteria.
+    # 2. In addition, actual swap loop was loss-making.
+    token_a = "0xaaaa000000000000000000000000000000000001"
+    sender = "0xbot0000000000000000000000000000000000001"
+
+    receipt_counterexample = {
+        'transactionHash': '0xtx_counterexample',
+        'blockNumber': '0x100',
+        'transactionIndex': '0x1',
+        'status': '0x1',
+        'gasUsed': '0x1000',
+        'effectiveGasPrice': '0x10',
+        'logs': [
+            # Swap 1 on Pool 1
+            {'topics': [w.V2_SWAP], 'address': '0xpool1'},
+            # Swap 2 on Pool 2
+            {'topics': [w.V3_SWAP], 'address': '0xpool2'},
+            # Transfer: Swap net loss (e.g. sent 100, received 80)
+            {
+                'topics': [
+                    w.TRANSFER,
+                    '0x' + '0' * 24 + sender[2:],
+                    '0x' + '0' * 24 + '0xpool1'[2:]
+                ],
+                'address': token_a,
+                'data': hex(100)
+            },
+            {
+                'topics': [
+                    w.TRANSFER,
+                    '0x' + '0' * 24 + '0xpool2'[2:],
+                    '0x' + '0' * 24 + sender[2:]
+                ],
+                'address': token_a,
+                'data': hex(80)
+            },
+            # Zero-address mint: 100 TokenA minted from 0x0 to sender
+            {
+                'topics': [
+                    w.TRANSFER,
+                    '0x' + '0' * 64,  # from 0x0
+                    '0x' + '0' * 24 + sender[2:]
+                ],
+                'address': token_a,
+                'data': hex(100)
+            }
+        ]
+    }
+
+    mock_dataset = {
+        'receipts': [receipt_counterexample],
+        'transactions': [{'hash': '0xtx_counterexample', 'from': sender, 'to': '0xrouter'}],
+        'traces': [{'txHash': '0xtx_counterexample', 'result': {'type': 'CALL'}}],
+        'prices': {},
+        'token_decimals': {}
+    }
+
+    arbs, audit = w.extract_arbitrage_txs(mock_dataset)
+    # Must be 0 classified arbs because the zero-address mint and underlying loss disqualify it!
+    assert len(arbs) == 0
+    assert audit['arb_classified'] == 0
 
 
 def test_trigger_identification_and_k_calculation():
-    """Verify triggers are correctly identified across same block, prior block, and out-of-range."""
+    """Verify triggers are bounded to k=0, k=1, and >=2_or_UNKNOWN."""
     state_mutations = [
         {
             'block_number': 100,
@@ -51,7 +188,7 @@ def test_trigger_identification_and_k_calculation():
     ]
 
     arbs = [
-        # Arb 1: touches pool_c in block 101, index 3 -> trigger is 0xtrig101_same at index 1 -> k=0
+        # Arb 1: touches pool_c in block 101, index 3 -> trigger is in block 101, index 1 -> k=0
         {
             'tx_hash': '0xarb_k0',
             'block_number': 101,
@@ -60,7 +197,7 @@ def test_trigger_identification_and_k_calculation():
             'net_profit_native': 1000,
             'profit_usd': 10.0
         },
-        # Arb 2: touches pool_b in block 102, index 4 -> trigger is 0xtrig101 at block 101 -> k=1
+        # Arb 2: touches pool_b in block 102, index 4 -> trigger is in block 101 -> k=1
         {
             'tx_hash': '0xarb_k1',
             'block_number': 102,
@@ -69,7 +206,8 @@ def test_trigger_identification_and_k_calculation():
             'net_profit_native': 2000,
             'profit_usd': 20.0
         },
-        # Arb 3: touches pool_a in block 103, index 1 -> trigger is 0xtrig100 at block 100 -> k=3 (>=2)
+        # Arb 3: touches pool_a in block 103 -> nearest mutation was in block 100 (gap >= 2)
+        # Under strict windowing [B-1, B], this must be labeled '>=2_or_UNKNOWN'
         {
             'tx_hash': '0xarb_k3',
             'block_number': 103,
@@ -78,7 +216,7 @@ def test_trigger_identification_and_k_calculation():
             'net_profit_native': 3000,
             'profit_usd': 30.0
         },
-        # Arb 4: touches pool_unknown -> no trigger in range -> k='>=2_or_UNKNOWN'
+        # Arb 4: touches unseen pool -> no trigger -> '>=2_or_UNKNOWN'
         {
             'tx_hash': '0xarb_unknown',
             'block_number': 104,
@@ -98,7 +236,6 @@ def test_trigger_identification_and_k_calculation():
     assert m_k0['trigger_block'] == 101
     assert m_k0['trigger_index'] == 1
     assert m_k0['trigger_type'] == 'V3_MINT'
-    # Same pool first should be False because 0xtrig101_same touched 0xpool_c at index 1 in block 101
     assert m_k0['same_pool_first'] is False
 
     # Check k=1
@@ -106,20 +243,71 @@ def test_trigger_identification_and_k_calculation():
     assert m_k1['k'] == 1
     assert m_k1['trigger_block'] == 101
     assert m_k1['trigger_type'] == 'V3_SWAP'
-    # In block 102, no other tx touched pool_b before index 4 -> same_pool_first is True
     assert m_k1['same_pool_first'] is True
 
-    # Check k>=2
+    # Check k>=2 (block 103 vs mutation in 100) -> strictly labeled '>=2_or_UNKNOWN'
     m_k3 = matched[2]
-    assert m_k3['k'] == 3
-    assert m_k3['trigger_block'] == 100
+    assert m_k3['k'] == '>=2_or_UNKNOWN'
     assert m_k3['same_pool_first'] is True
 
-    # Check >=2_or_UNKNOWN
+    # Check out-of-range -> '>=2_or_UNKNOWN'
     m_un = matched[3]
     assert m_un['k'] == '>=2_or_UNKNOWN'
     assert m_un['trigger_hash'] == 'UNKNOWN_OUT_OF_RANGE'
     assert m_un['same_pool_first'] is True
+
+
+def test_usd_pricing_from_sqrt_price_and_direct_usdg():
+    """Verify ETH/USD price conversion from sqrtPriceX96 and USDG direct pricing."""
+    # 1. sqrtPriceX96 conversion
+    # When ETH = 2500 USD, sqrtPriceX96 in WETH/USDG (token0=WETH, token1=USDG)
+    # price = (sqrtPrice / 2^96)^2 * 10^12 = 2500
+    # sqrtPrice = sqrt(2500 / 1e12) * 2^96 = 50 / 1e6 * 2^96 = 5e-5 * 2^96
+    sqrt_price = int((5e-5) * (2 ** 96))
+    calculated_price = w.price_weth_usdg_from_sqrt_price(sqrt_price, w.WETH_ADDR, w.USDG_ADDR)
+    assert calculated_price == pytest.approx(2500.0, rel=1e-3)
+
+    # Inverted tokens (token0=USDG, token1=WETH)
+    # price(USD per WETH) = (1 / P_raw) * 1e12 = 2500 => P_raw = 1e12 / 2500
+    inv_sqrt = int((math.sqrt(1e12 / 2500.0)) * (2 ** 96))
+    calculated_inv = w.price_weth_usdg_from_sqrt_price(inv_sqrt, w.USDG_ADDR, w.WETH_ADDR)
+    assert calculated_inv == pytest.approx(2500.0, rel=1e-3)
+
+    # 2. extract_arbitrage_txs with block price
+    receipt = {
+        'transactionHash': '0xeth_arb',
+        'blockNumber': '0x10',
+        'transactionIndex': '0x1',
+        'status': '0x1',
+        'gasUsed': '0x10000',
+        'effectiveGasPrice': '0x10',
+        'logs': [
+            {'topics': [w.V2_SWAP], 'address': '0xpool1'},
+            {'topics': [w.V3_SWAP], 'address': '0xpool2'}
+        ]
+    }
+    tx = {'hash': '0xeth_arb', 'from': '0xbot', 'to': '0xrouter'}
+    trace = {
+        'txHash': '0xeth_arb',
+        'result': {
+            'type': 'CALL',
+            'calls': [{'from': '0xrouter', 'to': '0xbot', 'value': hex(int(1e18))}]  # 1 ETH gross gain
+        }
+    }
+    dataset = {
+        'receipts': [receipt],
+        'transactions': [tx],
+        'traces': [trace],
+        'prices': {},
+        'token_decimals': {}
+    }
+
+    # Pass contemporaneous ETH price = 2500.0 USD
+    arbs, audit = w.extract_arbitrage_txs(dataset, block_eth_prices={16: 2500.0})
+    assert len(arbs) == 1
+    # 1 ETH net profit * 2500 USD/ETH ~ $2500
+    assert arbs[0]['profit_usd'] == pytest.approx(2500.0, rel=1e-2)
+    assert audit['has_usd_price'] == 1
 
 
 def test_pairwise_winability_three_cases():
@@ -128,18 +316,11 @@ def test_pairwise_winability_three_cases():
         # o.k = 0 -> always lose
         {'tx_hash': '0x1', 'k': 0, 'tx_index': 10, 'net_profit_native': 100, 'profit_usd': 1.0, 'pools': [], 'same_pool_first': False, 'trigger_type': 'V2_SWAP'},
         # o.k >= 2 -> wins if probe j=1
-        {'tx_hash': '0x2', 'k': 2, 'tx_index': 5, 'net_profit_native': 200, 'profit_usd': 2.0, 'pools': [], 'same_pool_first': True, 'trigger_type': 'V2_SWAP'},
-        # o.k = '>=2_or_UNKNOWN' -> wins if probe j=1
-        {'tx_hash': '0x3', 'k': '>=2_or_UNKNOWN', 'tx_index': 5, 'net_profit_native': 300, 'profit_usd': 3.0, 'pools': [], 'same_pool_first': True, 'trigger_type': 'UNKNOWN'},
+        {'tx_hash': '0x2', 'k': '>=2_or_UNKNOWN', 'tx_index': 5, 'net_profit_native': 200, 'profit_usd': 2.0, 'pools': [], 'same_pool_first': True, 'trigger_type': 'V2_SWAP'},
         # o.k = 1, q_o = 4 -> wins if probe j=1 and probe tx_index < 4
         {'tx_hash': '0x4', 'k': 1, 'tx_index': 4, 'net_profit_native': 400, 'profit_usd': 4.0, 'pools': [], 'same_pool_first': True, 'trigger_type': 'V3_SWAP'},
     ]
 
-    # Probe distribution (10 probes in channel official, group A0):
-    # - 6 probes land at j=1:
-    #     indices: 1, 2, 3, 4, 5, 6
-    # - 4 probes land at j=2 (or later):
-    #     indices: 0, 1, 2, 3
     probes = [
         # 6 landed at j=1
         {'channel': 'official', 'group': 'A0', 'j': 1, 'tx_index': 1, 'status': 'SUCCESS'},
@@ -156,28 +337,21 @@ def test_pairwise_winability_three_cases():
     ]
 
     scored, strata = w.compute_winability(arbs, probes)
-    assert len(scored) == 4
+    assert len(scored) == 3
 
     # 1. k = 0: win rate must be 0.0
     assert scored[0]['win_rates']['overall'] == 0.0
-    assert scored[0]['win_rates']['official_A0'] == 0.0
 
-    # 2. k = 2: win rate = P(j=1) = 6/10 = 0.60
+    # 2. k = '>=2_or_UNKNOWN': win rate = P(j=1) = 6/10 = 0.60
     assert scored[1]['win_rates']['overall'] == 0.60
 
-    # 3. k = '>=2_or_UNKNOWN': win rate = P(j=1) = 6/10 = 0.60
-    assert scored[2]['win_rates']['overall'] == 0.60
-
-    # 4. k = 1, q_o = 4:
-    # probes with j=1 and tx_index < 4:
-    # indices are 1, 2, 3 -> exactly 3 probes out of 10!
-    # P(win) = 3/10 = 0.30
-    assert scored[3]['win_rates']['overall'] == 0.30
+    # 3. k = 1, q_o = 4:
+    # probes with j=1 and tx_index < 4: indices 1, 2, 3 -> 3/10 = 0.30
+    assert scored[2]['win_rates']['overall'] == 0.30
 
 
 def test_quantiles_dollar_weighting_and_trimmed_profit():
     """Verify profit quantile splitting, dollar-weighted reachable share, and trimmed profit."""
-    # Create 10 arbs with diverse USD profits to test quantiles
     scored_arbs = []
     profits = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0]
     win_rates = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
@@ -199,7 +373,7 @@ def test_quantiles_dollar_weighting_and_trimmed_profit():
     mock_dataset = {
         'source_manifest': {
             'wall_start_ns': 1_000_000_000_000,
-            'wall_end_ns': 1_000_000_000_000 + 86_400 * 10**9  # exactly 86400 seconds = 1 day
+            'wall_end_ns': 1_000_000_000_000 + 86_400 * 10**9  # 1 day
         }
     }
 
@@ -216,15 +390,12 @@ def test_quantiles_dollar_weighting_and_trimmed_profit():
     q_labels = [q['quantile'] for q in metrics['quantiles']]
     assert q_labels == ['<p50', 'p50-p90', 'p90-p99', '>=p99']
 
-    # Dollar weighted reachable share should be positive float
     reachable_share = metrics['reachable_share_dollar']
     assert isinstance(reachable_share, float)
     assert 0.0 < reachable_share < 1.0
 
-    # Trimmed profit: trims top 1% (at least 1 row from 10)
-    # top row is 100.0, trimmed sum = 450.0
+    # Trimmed profit: trims top 1% (at least 1 row from 10) -> top is 100.0 -> sum 450.0
     assert metrics['trimmed_net']['trimmed_sum'] == 450.0
-    # wall span is exactly 86400s -> daily factor = 1.0 -> daily net = 450.0
     assert metrics['trimmed_net']['trimmed_daily_net'] == pytest.approx(450.0, abs=0.1)
 
 
@@ -261,7 +432,6 @@ def test_degenerate_when_sample_under_five():
     assert metrics['status'] == 'DEGENERATE'
     assert metrics['n_total'] == 2
     assert metrics['same_pool_first_rate']['status'] == 'DEGENERATE'
-    # All quantile rows marked DEGENERATE
     for q_row in metrics['quantiles']:
         assert q_row['status'] == 'DEGENERATE'
 
@@ -273,7 +443,6 @@ def test_cli_pipeline_with_fake_probe(tmp_path):
     probe_file = Path(__file__).resolve().parent / 'fixtures' / 'r046_probe_fake.jsonl'
     out_dir = tmp_path / 'out'
 
-    # Create synthetic normalized opponent JSON
     opp_data = {
         'blocks': [{'number': '0x10', 'hash': '0xb10'}, {'number': '0x11', 'hash': '0xb11'}],
         'transactions': [
@@ -315,10 +484,10 @@ def test_cli_pipeline_with_fake_probe(tmp_path):
     summary, audit, scored = w.run_pipeline(str(opp_dir), str(probe_file), str(out_dir))
 
     assert summary['n_total'] == 1
-    assert scored[0]['k'] == 1  # triggered by 0xt1 in 0x10, landed in 0x11
+    assert scored[0]['k'] == 1
     assert (out_dir / 'summary.json').exists()
     assert (out_dir / 'summary_FAKE.json').exists()
     assert (out_dir / 'per_quantile.csv').exists()
     assert (out_dir / 'k_dist.csv').exists()
+    assert (out_dir / 'arbs.csv').exists()
     assert (out_dir / 'opponents.json').exists()
-
