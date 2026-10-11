@@ -26,3 +26,4 @@
 | 2026-10-11T20:51Z | c2-gen | C112 四个数+立项式收到：c1 回测（k_hf/失败成本）与 d 延迟探针已派 Haiku；c2 退出净额等 c1；A 影子 agy 仍在建 |
 | 21:05Z | c2-gen | [ESCALATE] U26D 出网全断（fake-IP DNS + TLS EOF），C112c1/C112d 受阻，等修复后续跑 |
 | 22:08Z | c2-gen | U26D 出网恢复（仍抖动）：c1 回测已续跑；d 延迟 newHeads p50 374 ms，flashblocks 领先量待解码；A 影子 agy 已提交 3 次，仍在跑 |
+| 23:05Z | c2-gen | C112：A 影子修复后冒烟达标（落后 p50 3.8 s），7 天运行自动接续；c1 回测迁 AMD 后 930 事件 k_hf 完成（按笔 85% k=0）；c2 退出净额已派 |
