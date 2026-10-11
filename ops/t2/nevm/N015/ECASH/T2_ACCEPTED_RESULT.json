@@ -1,0 +1,19 @@
+{
+  "utc": "2026-10-11T02:15:00.864139+00:00",
+  "chain": "ECASH",
+  "source_sha": "53171936a62a47e79b19b1b22fbd54d277318389",
+  "status": "LIMITED_PUBLIC_GET_PROBE_ACCEPTED_NO_CHAIN_DATA",
+  "verified_probe_count": 7,
+  "http200_count": 2,
+  "http404_count": 5,
+  "raw_chain_tx_count": 0,
+  "network_identity": "UNKNOWN",
+  "strict_cycles": "UNKNOWN",
+  "payer_fees": "UNKNOWN",
+  "daily_net_usd": "UNKNOWN",
+  "attainable_net_usd": "UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN",
+  "classification": "低成本待命",
+  "classification_note": "研究暂存，路径404不证明全局链/API不可用；未证免费执行可达",
+  "artifact_location_note": "Worker saved RESULT/PROPOSED_ROW in external data_dir, not requested repo location; archive actual files without claiming original RESULT present"
+}

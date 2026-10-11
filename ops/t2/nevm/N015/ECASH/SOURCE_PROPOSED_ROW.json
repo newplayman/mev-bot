@@ -1,0 +1,32 @@
+{
+  "status": "UNKNOWN",
+  "scope": {
+    "assets": [
+      "XEC native UTXO",
+      "SLP token",
+      "ALP token"
+    ],
+    "window_seconds_requested": 3600,
+    "window_started_utc": null,
+    "window_ended_utc": null,
+    "sampled_blocks": 0,
+    "sampled_transactions": 0,
+    "sample_count_minimum": 3,
+    "raw_transaction_count": 0,
+    "pagination_complete": null,
+    "sampling_rate": null,
+    "freeze_anchor_height": null,
+    "freeze_anchor_timestamp_utc": null
+  },
+  "sample_count": 0,
+  "qualified_cycles": null,
+  "proposed_tier": null,
+  "reason_fields": {
+    "api_route": null,
+    "chain_tip": null,
+    "coverage": null,
+    "owner_attribution": null,
+    "gross_and_net_accounting": null
+  },
+  "evidence_manifest_sha256": "803415955bd9f85ec502e70c998ce1bba8ad2b03edb5d32310667404ffd4d430"
+}

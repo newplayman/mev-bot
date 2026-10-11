@@ -289,3 +289,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T02:04:45.438506+00:00 | N015-CKB T069新链 | codex gpt-6-luna medium一次45min | nevm/n015-ckb | RUNNING截止2026-10-11T02:47:35.148029+00:00 executor85775 | 01:45Z额度期直接授权，未触达native cell/token-covenant模型，<=2并发免费只读 |
 
 | 2026-10-11T02:04:45.438506+00:00 | N015-ECASH T069新链 | codex gpt-6-luna medium一次45min | nevm/n015-ecash | RUNNING截止2026-10-11T02:48:49.456762+00:00 executor86292 | 01:45Z额度期直接授权，未触达native cell/token-covenant模型，<=2并发免费只读 |
+
+| 2026-10-11T02:15:00.864139+00:00 | N015-ECASH T070有限GET接受 | luna medium+二级7body SHA | source53171936 | LIMITED_PUBLIC_GET_PROBE_ACCEPTED_NO_CHAIN_DATA | 2 HTTP200/5路径404，0真实tx；结果原缓存已归档，API/schema/全链经济UNKNOWN，不判全局不可达 |
+
+| 2026-10-11T02:15:00.864139+00:00 | N015-SECRET未触达接续 | codex gpt-6-luna medium一次45min | nevm/n015-secret | RUNNING截止2026-10-11T02:59:17.941132+00:00 executor88555 | 一级额度期授权，公开fee/加密执行证据边界；禁止viewing key/permit/钱包，<=2并发 |

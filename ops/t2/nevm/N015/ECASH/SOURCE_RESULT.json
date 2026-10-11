@@ -1,0 +1,94 @@
+{
+  "task": "N015-ECASH",
+  "network": "eCash mainnet",
+  "network_confirmed": null,
+  "scope": {
+    "assets": [
+      "XEC native UTXO",
+      "SLP token",
+      "ALP token"
+    ],
+    "window_seconds_requested": 3600,
+    "window_started_utc": null,
+    "window_ended_utc": null,
+    "sampled_blocks": 0,
+    "sampled_transactions": 0,
+    "sample_count_minimum": 3,
+    "raw_transaction_count": 0,
+    "pagination_complete": null,
+    "sampling_rate": null,
+    "freeze_anchor_height": null,
+    "freeze_anchor_timestamp_utc": null
+  },
+  "probe": {
+    "request_count": 7,
+    "http_200_count": 2,
+    "chronik_route_200_count": 0,
+    "http_404_count": 5,
+    "all_raw_body_sha256_present": true,
+    "latency_ms": [
+      10772.893,
+      985.776,
+      949.028,
+      961.054,
+      1205.751,
+      982.58,
+      520.483
+    ]
+  },
+  "criteria": {
+    "strict_cycle": "same owner and token ID, gross paid > 0, gross recovered > 0, net positive, intermediate token raw dust explicitly bounded, >=2 actual Agora covenant executions",
+    "gross_native_fee": "sum(complete input prevout values) - sum(outputs); otherwise UNKNOWN",
+    "annualized": "window_net / covered_seconds * 86400; mark DEGENERATE if denominator near zero or n below declared minimum; exclude from aggregate"
+  },
+  "findings": {
+    "qualified_cycles": null,
+    "actual_agora_fills": null,
+    "owner_linked_samples": null,
+    "native_fees": null,
+    "gross_profit": null,
+    "net_profit": null,
+    "daily_rate": null,
+    "candidate_signer_top1_top3_4hop_net_profit_reachable_coverage": null
+  },
+  "unknowns": [
+    "chain identity and current REST schema",
+    "complete block/transaction pages and prevouts",
+    "one-hour frozen scope and coverage denominator",
+    "owner attribution, Agora fill execution, failure payer/fee, inventory basis, pricing source UTC, net PnL",
+    "candidate/signers/market reach and tier recommendation"
+  ],
+  "source_urls": [
+    "https://chronik.e.cash/",
+    "https://github.com/Bitcoin-ABC/bitcoin-abc/",
+    "https://raw.githubusercontent.com/Bitcoin-ABC/bitcoin-abc/master/chronik/README.md",
+    "https://github.com/Bitcoin-ABC/bitcoin-abc/blob/master/chronik/chronik-proto/proto/chronik.proto",
+    "https://github.com/Bitcoin-ABC/ElectrumABC/blob/master/RELEASE-NOTES.md"
+  ],
+  "ledger_manifest_sha256": "803415955bd9f85ec502e70c998ce1bba8ad2b03edb5d32310667404ffd4d430",
+  "raw_body_sha256": {
+    "http-00-143fb3ff975d.body": "143fb3ff975deb9ab00b9e4f1415a320f6d963714a169d7cd6723f1ee85fe7a1",
+    "http-01-55c848bbc4d0.body": "55c848bbc4d0757fb6f3bfe27b0f6430e23916f125ecf2d4b7be62dfa1828667",
+    "http-02-e2b8c6ee37ce.body": "e2b8c6ee37ce1166c1d7b47c03ccb1a01d88967d7110f5176c3fd8eaa47ae488",
+    "http-03-9121e9d74d2c.body": "9121e9d74d2c9bce054d05c1e27f5e321af246e08e042099a79cc7cce206dd88",
+    "http-04-7a796453f6b9.body": "7a796453f6b90d3590995a6a6945f6c749ecc7e2c34fcb76418336431eff5ae2",
+    "http-05-f06f18a5ccdd.body": "f06f18a5ccdddd0aa5ce35b5bc3b4c7bea09dd84445be2eceae012e274dfacd2",
+    "http-06-2587e87f5086.body": "2587e87f50867ca173748edb7f0445984d0a5fd98719c823a5894a38635562de"
+  },
+  "commands": [
+    {
+      "command": "python3 -m py_compile tools/onchain_research/n015_ecash_probe.py",
+      "exit_code": 0,
+      "output": "(no stdout; exit 0)",
+      "actual_output": "exit 0; no stdout"
+    },
+    {
+      "command": "python3 tools/onchain_research/n015_ecash_probe.py",
+      "exit_code": 0,
+      "output": "7 GET probes; 2 HTTP 200, 5 HTTP 404; each row reports latency_ms, response bytes and body_sha256 in stdout and http-manifest.json",
+      "actual_output": "exit 0; seven GETs; 2 HTTP 200, 5 HTTP 404; body SHA256 values recorded in http-manifest.json"
+    }
+  ],
+  "gitstatus_at_artifact_commit": "clean (git status --short --branch printed only branch header)",
+  "artifact_commit_sha": "49900a5d"
+}

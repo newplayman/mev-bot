@@ -1,0 +1,73 @@
+{
+  "utc": "2026-10-11T02:14:16.713401+00:00",
+  "source_sha": "53171936a62a47e79b19b1b22fbd54d277318389",
+  "git_status_at_receipt": "",
+  "ended": {
+    "utc": "2026-10-11T02:10:54.893959+00:00",
+    "rc": 0,
+    "result_present": false,
+    "delivery_present": true
+  },
+  "checks": [
+    {
+      "url": "https://chronik.e.cash/",
+      "status": 200,
+      "bytes": 19855,
+      "sha": "143fb3ff975deb9ab00b9e4f1415a320f6d963714a169d7cd6723f1ee85fe7a1",
+      "content_type": "text/html; charset=utf-8",
+      "truncated": false
+    },
+    {
+      "url": "https://chronik.e.cash/xec/",
+      "status": 404,
+      "bytes": 23,
+      "sha": "55c848bbc4d0757fb6f3bfe27b0f6430e23916f125ecf2d4b7be62dfa1828667",
+      "content_type": "application/x-protobuf",
+      "truncated": false
+    },
+    {
+      "url": "https://chronik.e.cash/xec/blockchain/info",
+      "status": 404,
+      "bytes": 38,
+      "sha": "e2b8c6ee37ce1166c1d7b47c03ccb1a01d88967d7110f5176c3fd8eaa47ae488",
+      "content_type": "application/x-protobuf",
+      "truncated": false
+    },
+    {
+      "url": "https://chronik.e.cash/xec/blocks/tip",
+      "status": 404,
+      "bytes": 33,
+      "sha": "9121e9d74d2c9bce054d05c1e27f5e321af246e08e042099a79cc7cce206dd88",
+      "content_type": "application/x-protobuf",
+      "truncated": false
+    },
+    {
+      "url": "https://chronik.e.cash/xec/v1/tip",
+      "status": 404,
+      "bytes": 29,
+      "sha": "7a796453f6b90d3590995a6a6945f6c749ecc7e2c34fcb76418336431eff5ae2",
+      "content_type": "application/x-protobuf",
+      "truncated": false
+    },
+    {
+      "url": "https://chronik.e.cash/xec/swagger.json",
+      "status": 404,
+      "bytes": 35,
+      "sha": "f06f18a5ccdddd0aa5ce35b5bc3b4c7bea09dd84445be2eceae012e274dfacd2",
+      "content_type": "application/x-protobuf",
+      "truncated": false
+    },
+    {
+      "url": "https://raw.githubusercontent.com/Bitcoin-ABC/bitcoin-abc/master/chronik/README.md",
+      "status": 200,
+      "bytes": 4716,
+      "sha": "2587e87f50867ca173748edb7f0445984d0a5fd98719c823a5894a38635562de",
+      "content_type": "text/plain; charset=utf-8",
+      "truncated": false
+    }
+  ],
+  "manifest_sha": "803415955bd9f85ec502e70c998ce1bba8ad2b03edb5d32310667404ffd4d430",
+  "real_chain_transactions": 0,
+  "scope_limit": "7 GET requests; HTML/readme/route errors, no chain identity/actual API schema/frozen hour/UTXO proof",
+  "artifact_location_correction": "Worker saved RESULT/PROPOSED_ROW in external data_dir, not requested repo location; archive actual files without claiming original RESULT present"
+}
