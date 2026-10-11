@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T14:43:07.848455+00:00",
+  "ps_pid_comm": "  PID COMM\n27143 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n53542 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n53543 /bin/sh\n62104 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n94495 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n94496 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n94497 /bin/sh\n94955 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n94956 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n",
+  "ps_rc": 0,
+  "controller_ended_exists": false,
+  "controller_log_sha256": "8870cc60fe21c6a2caf06ba3a4827fda76a4bde270d5294d7226833533c6eca8",
+  "controller_log_tail": "mode=EXECUTE deadline_utc=2026-10-12T06:50:21.650437+00:00 remaining_seconds=59971 remaining_hours=16.65861111\nsource_data=/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z remote_final_data=/home/u00/mev-research/nevm/t106_nc/snapshot_final/data max_requests=300000 max_bytes=8589934592 remote_data_cap=10737418240\nsteps=pin runner/launcher/child; STOP launcher only; await exact child Z; queue TERM+CONT launcher; wait runner+launcher exit; stable manifest+ledger SHA; snapshot raw; map+verify; bounded U26D launch; start finite SSH watcher\nexecute_requires=--reviewed-other-nevm-data-bytes (second-level baseline outside task-owned remote directory; this worker does not inspect sibling directories)\nsource_already_stopped=VERIFIED; handover skipped; no process signal sent\n",
+  "git_tip_before_handoff": "03d4071248f896f1e5f65c6f464dbc1e078330f1",
+  "scope": "one-shot local handoff verification; no remote PID claim"
+}

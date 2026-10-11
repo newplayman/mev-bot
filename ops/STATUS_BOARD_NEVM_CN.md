@@ -223,3 +223,5 @@
 | 2026-10-11T13:55:24.677309+00:00 | T115 amd-mi50负载规则 | 二级只读核实 | 4runtime配置家庭节点引用0 | ACK_NOT_APPLICABLE_CURRENT_ROUTE | 本线U26D/Mac轻量；未来amd nice10/≤16线程/落后>50自动暂停，未访问节点 |
 
 | 2026-10-11T14:11:50.051837+00:00 | T116 NC停止源断点续迁+14:30节点规则 | 二级有限控制/小修 | Mac9完成70待/27355requests；2源安全check | FINAL_SYNC_RUNNING 94956/runner94955 | 误判launcherZ非真实复用，旧PID已退出；skip信号/原deadline续；amd新鲜度false+≤10s，不访问节点 |
+
+| 2026-10-11T14:43:07.848455+00:00 | T117 HANDOFF-C2收尾 | 二级一次只读对账/交接，无新执行器 | PID实际输出/日志SHA；模型0 | HANDED_OFF_TO_C2 | NC续迁未完成及ND/NE/Sui/额度有限脚本交出；原截止/预算不变 |

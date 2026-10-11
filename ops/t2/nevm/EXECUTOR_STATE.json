@@ -1,6 +1,6 @@
 {
   "utc": "2026-10-11T11:44:10.459062+00:00",
-  "status": "USER_SIX_HOUR_LUNA_ONLY_NEW_AND_REPAIR",
+  "status": "HANDOFF_C2_NO_NEW_DISPATCH",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "codex",
   "default_new_task_model": "gpt-6-luna medium",
@@ -160,5 +160,14 @@
     ],
     "root_campaign_status": "PARTIAL_BUDGET_STOP caused by migration stop flag, request budget not exhausted",
     "source_data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z"
+  },
+  "handoff_c2": {
+    "utc": "2026-10-11T14:43:07.848455+00:00",
+    "status": "HANDED_OFF_REMAINING_FINITE_SCRIPTS_NO_NEW_DISPATCH",
+    "successor": "c2-nevm",
+    "entry": "ops/t2/nevm/HANDOFF_CODEX_TO_C2_CN.md",
+    "model_executors_running": 0,
+    "controller_remaining": "T116 final sync; remote collector not yet verified",
+    "no_codex_auto_resume": true
   }
 }
