@@ -295,3 +295,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T00:37:50Z | G024AD | 新三链，agy medium→quota实际失败按v2续档；wrapper57493/worker57602/worker守护57603+整体PTY10276；01:36–37Z截止，真实状态RUNNING；总体{'ac': 56895, 'ad': 57602, 'ae': 58015} |
 
 | 2026-10-11T00:37:50Z | G024AE | 新三链，agy medium→quota实际失败按v2续档；wrapper57924/worker58015/worker守护58017+整体PTY9061；01:36–37Z截止，真实状态RUNNING；总体{'ac': 56895, 'ad': 57602, 'ae': 58015} |
+
+| 2026-10-11T00:40:08Z | G024AA | 992bd877有界接受：17tests/179PREPOST178SHA/4原锚/39原对复跑None，1observed不证闭环/净利；同to样本1成功原gas0不可充全fee0；经济G015待齐 |
