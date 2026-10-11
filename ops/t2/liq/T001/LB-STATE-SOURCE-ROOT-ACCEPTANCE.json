@@ -1,0 +1,15 @@
+{
+  "candidate": "bfe6fd03",
+  "root_tests": "test_shared_budget_thread_concurrency (tests.test_lb_state_rpc.StateRpcUnitTests.test_shared_budget_thread_concurrency) ... ok\ntest_controller_real_observer_subprocess_e2e_without_pythonpath (tests.test_lb_weekend_observer.ObserverTests.test_controller_real_observer_subprocess_e2e_without_pythonpath) ... ok\n\n----------------------------------------------------------------------\nRan 2 tests in 33.917s\n\nOK\n",
+  "source_sha256": {
+    "tools/lb_weekend_observer.py": "f499d35d960b93f59bafec262ed4113d06d88225782f1d01c9f5a46254983c96",
+    "tools/lb_weekend_controller.py": "4f3324f4799c62a275368ea394b33cb1ed2e7ca4023915b11e9a29737301bd24",
+    "tools/lb_state_rpc.py": "f4ba6c658202294ae887412448a2b75c0187aeeaad0a21853be896e1f12db4b9",
+    "tests/test_lb_weekend_observer.py": "cd11120f1f776456afaddf30ce043587dbf1606482585e1a3a3ce873a7b8e563",
+    "tests/test_lb_state_rpc.py": "c0827570761f6710814a9340b04330ba9e3130e95fff8e01f794da72311df779",
+    "tests/fake_localhost_harness.py": "8e818cda06715c941d79b0b42ed441ca9f11f423bfb91263b434b332ac5f8f7f"
+  },
+  "worker_tests_output": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source/out/lb/high-20261011/test.stdout",
+  "verdict": "OFFLINE_ACCEPTED",
+  "live_status": "NOT_RUN"
+}

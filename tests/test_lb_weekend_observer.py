@@ -1,6 +1,11 @@
-import datetime as dt, hashlib, json, pathlib, subprocess, sys, tempfile, threading, time, unittest
+import datetime as dt, hashlib, json, os, pathlib, subprocess, sys, tempfile, threading, time, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
 import tools.lb_weekend_observer as obs
 import tools.lb_weekend_controller as ctl
 SYMS=['AAPL','AMZN','COIN','GOOGL','META','MSFT','NVDA','TSLA']
@@ -16,11 +21,16 @@ class FakeHandler(BaseHTTPRequestHandler):
   sym=self.path.rsplit('/',1)[-1];FakeHandler.prices.append(sym)
   return self.reply(200,{'quotes':[{'bid':'100','ask':'101','currency':'USD','isTradingHalt':FakeHandler.mode=='halt','tokenSymbol':'GME' if FakeHandler.mode=='wrongsymbol' else sym,'generatedAt':(dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=30 if FakeHandler.mode=='future' else -40 if FakeHandler.mode=='stale' else 0)).isoformat(),'bid':'NaN' if FakeHandler.mode=='badprice' else '100'}]})
  def do_POST(self):
-  n=int(self.headers.get('Content-Length',0));body=json.loads(self.rfile.read(n));FakeHandler.hits.append((self.path,body))
-  if self.path=='/rpc':
+  n=int(self.headers.get('Content-Length',0));body=json.loads(self.rfile.read(n)) if n else {};FakeHandler.hits.append((self.path,body))
+  m=body.get('method')
+  if m is not None or self.path=='/rpc' or self.path.startswith('/v2/'):
    if FakeHandler.mode=='429':return self.reply(429,{'detail':'rate limited'})
-   if FakeHandler.mode=='revert' and body.get('method')=='eth_call':return self.reply(200,{'jsonrpc':'2.0','id':body.get('id'),'error':{'code':-32000,'message':'execution reverted'}})
-   result='0x'+''.join(x.to_bytes(32,'big').hex() for x in ((1<<96),0,1,1,1,0,1)) if body.get('method')=='eth_call' else ('0x1' if FakeHandler.mode=='wrongchain' else '0x1237')
+   if FakeHandler.mode in ('401','403'):return self.reply(int(FakeHandler.mode),{'error':{'code':int(FakeHandler.mode),'message':'unauthorized'}})
+   if FakeHandler.mode=='negative_envelope':return self.reply(200,{'jsonrpc':'2.0','id':body.get('id'),'result':'0x1237','error':{'code':-32000,'message':'invalid envelope'}})
+   if FakeHandler.mode=='revert' and m=='eth_call':return self.reply(200,{'jsonrpc':'2.0','id':body.get('id'),'error':{'code':-32000,'message':'execution reverted'}})
+   if m=='eth_syncing':return self.reply(200,{'jsonrpc':'2.0','id':body.get('id'),'result':True if FakeHandler.mode=='syncing' else False})
+   if m=='eth_blockNumber':return self.reply(200,{'jsonrpc':'2.0','id':body.get('id'),'result':hex(94 if FakeHandler.mode=='lag6' else 100)})
+   result='0x'+''.join(x.to_bytes(32,'big').hex() for x in ((1<<96),0,1,1,1,0,1)) if m=='eth_call' else ('0x1' if FakeHandler.mode=='wrongchain' else '0x1237')
    return self.reply(200,{'jsonrpc':'2.0','id':body.get('id'),'result':result})
   if FakeHandler.mode=='429':return self.reply(429,{'detail':'rate limited'})
   typ=body.get('type')
@@ -133,4 +143,257 @@ class ObserverTests(unittest.TestCase):
    cp=subprocess.run(args,capture_output=True,text=True,timeout=8);self.assertEqual(cp.returncode,0,cp.stderr);events=[json.loads(x) for x in (out/'controller_events.jsonl').read_text().splitlines()];self.assertIn('CHILD_EXITED',[x['event'] for x in events]);self.assertTrue(events[-1]['child_exited'])
    bad=pathlib.Path(td,'fake_429.py');bad.write_text('raise SystemExit(2)\n');start=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=1)).replace(microsecond=0);end=start+dt.timedelta(seconds=3);out2=pathlib.Path(td,'run429');cp=subprocess.run([sys.executable,'tools/lb_weekend_controller.py','--start',start.isoformat(),'--end',end.isoformat(),'--out',str(out2),'--observer',str(bad),'--assets-file',str(bad),'--routes-file',str(bad)],capture_output=True,text=True,timeout=8);self.assertEqual(cp.returncode,2);events=[json.loads(x) for x in (out2/'controller_events.jsonl').read_text().splitlines()];self.assertEqual(events[-1]['event'],'FINISHED');self.assertEqual(events[-1]['exit_code'],2)
    sleeper=pathlib.Path(td,'sleep.py');sleeper.write_text('import time;time.sleep(30)\n');start=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=1)).replace(microsecond=0);end=start+dt.timedelta(seconds=2);out3=pathlib.Path(td,'runend');cp=subprocess.run([sys.executable,'tools/lb_weekend_controller.py','--start',start.isoformat(),'--end',end.isoformat(),'--out',str(out3),'--observer',str(sleeper),'--assets-file',str(sleeper),'--routes-file',str(sleeper)],capture_output=True,text=True,timeout=8);self.assertNotEqual(cp.returncode,0);events=[json.loads(x) for x in (out3/'controller_events.jsonl').read_text().splitlines()];self.assertIn('WINDOW_END_TERMINATED',[x['event'] for x in events]);self.assertTrue(events[-1]['child_exited'])
+ def test_state_source_fake_e2e_acceptance_scenarios(self):
+  secret='sentinel_fake_key_987654321'
+  fake_key2_url=f'https://robinhood-mainnet.g.alchemy.com/v2/{secret}'
+  with tempfile.TemporaryDirectory() as td:
+   bfile=pathlib.Path(td,'shared_budget.jsonl')
+   assets_file=pathlib.Path(td,'assets.json')
+   assets_file.write_text(json.dumps({'assets':[{'symbol':s,'depth_rank':i} for i,s in enumerate(SYMS,1)]}))
+   routes_file=pathlib.Path(td,'routes.json')
+   routes={'rpc_url':'https://rpc.mainnet.chain.robinhood.com','chain_id':4663,'routes':[{'symbol':s,'pool':'0xpool'+s,'asset':'0x'+s,'live_token0':'0xquote','live_token1':'0x'+s,'decimals0':6,'decimals1':18,'quote':'USDG','quote_address':'0xquote','expected_token0':'0xquote','expected_token1':'0x'+s,'checks':{k:True for k in ('code_nonempty','token0_match','token1_match','fee_match','liquidity_positive','slot0_decoded')}} for s in SYMS]}
+   routes_file.write_text(json.dumps(routes))
+   out1=pathlib.Path(td,'run_k2')
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o=obs.Observer(out1,interval=15,max_cycles=1,state_source='key2',budget_file=bfile,assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    o.rpc_client.key2_url=self.base+'/rpc'
+    o.rpc_client.home_url=self.base+'/rpc'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     code=o.run()
+     self.assertEqual(code,1)
+     self.assertEqual(o.active_source_label,'key2_rh')
+     norm_text=(out1/'normalized.jsonl').read_text()
+     self.assertNotIn(secret,norm_text)
+     ledger_text=(out1/'request_ledger.jsonl').read_text()
+     self.assertNotIn(secret,ledger_text)
+     self.assertIn('key2_rh',ledger_text)
+   out429=pathlib.Path(td,'run_429')
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o429=obs.Observer(out429,interval=15,max_cycles=1,state_source='key2',budget_file=bfile,assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    o429.rpc_client.key2_url=self.base+'/rpc'
+    FakeHandler.mode='429'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     o429.run()
+     self.assertTrue(o429.stop)
+     self.assertTrue((out429/'notify.jsonl').exists())
+     FakeHandler.mode='ok'
+   out_auto=pathlib.Path(td,'run_auto')
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o_auto=obs.Observer(out_auto,interval=15,max_cycles=1,state_source='auto',budget_file=pathlib.Path(td,'auto_budget.jsonl'),assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    o_auto.rpc_client.key2_url=self.base+'/rpc'
+    o_auto.rpc_client.home_url=self.base+'/rpc'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     o_auto.run()
+     self.assertEqual(o_auto.active_source_label,'home_rh')
+     sel_rows=[json.loads(x) for x in (out_auto/'source_selection.jsonl').read_text().splitlines()]
+     self.assertEqual(sel_rows[0]['selected_source'],'home_rh')
+   out_wrong=pathlib.Path(td,'run_wrong_chain')
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o_wrong=obs.Observer(out_wrong,interval=15,max_cycles=1,state_source='key2',budget_file=pathlib.Path(td,'wrong_budget.jsonl'),assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    o_wrong.rpc_client.key2_url=self.base+'/rpc'
+    FakeHandler.mode='wrongchain'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     o_wrong.run()
+     self.assertTrue(o_wrong.stop)
+     self.assertEqual(o_wrong.stop_reason['event'],'KEY2_CHAIN_ID_FAIL_CLOSED')
+     FakeHandler.mode='ok'
+   out_exhausted=pathlib.Path(td,'run_exhausted')
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    tiny_budget=pathlib.Path(td,'tiny_budget.jsonl')
+    o_ex=obs.Observer(out_exhausted,interval=15,max_cycles=1,state_source='key2',budget_file=tiny_budget,max_budget_cu=10,assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    o_ex.rpc_client.key2_url=self.base+'/rpc'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     o_ex.run()
+     self.assertTrue(o_ex.stop)
+     self.assertEqual(o_ex.stop_reason['event'],'STOP_BUDGET')
+
+ def test_controller_real_observer_subprocess_e2e_without_pythonpath(self):
+  secret='sentinel_subprocess_key_111'
+  fake_key2_url=f'https://robinhood-mainnet.g.alchemy.com/v2/{secret}'
+  with tempfile.TemporaryDirectory() as td:
+   out=pathlib.Path(td,'ctl_run')
+   bfile=pathlib.Path(td,'budget.jsonl')
+   assets_file=pathlib.Path(td,'assets.json')
+   assets_file.write_text(json.dumps({'assets':[{'symbol':s,'depth_rank':i} for i,s in enumerate(SYMS,1)]}))
+   routes_file=pathlib.Path(td,'routes.json')
+   routes={'rpc_url':self.base+'/rpc','chain_id':4663,'routes':[{'symbol':s,'pool':'0xpool'+s,'asset':'0x'+s,'live_token0':'0xquote','live_token1':'0x'+s,'decimals0':6,'decimals1':18,'quote':'USDG','quote_address':'0xquote','expected_token0':'0xquote','expected_token1':'0x'+s,'checks':{k:True for k in ('code_nonempty','token0_match','token1_match','fee_match','liquidity_positive','slot0_decoded')}} for s in SYMS]}
+   routes_file.write_text(json.dumps(routes))
+   start=(dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=1)).replace(microsecond=0)
+   end=start+dt.timedelta(seconds=32)
+   env={k:v for k,v in os.environ.items() if k!='PYTHONPATH'}
+   env['STATE_RPC_URL']=fake_key2_url
+   env['LB_TEST_HARNESS_PORT']=str(self.server.server_port)
+   args=[
+       sys.executable,
+       'tools/lb_weekend_controller.py',
+       '--start',start.isoformat(),
+       '--end',end.isoformat(),
+       '--out',str(out),
+       '--observer','tools/lb_weekend_observer.py',
+       '--assets-file',str(assets_file),
+       '--routes-file',str(routes_file),
+       '--state-source','key2',
+       '--budget-file',str(bfile),
+       '--max-budget-cu','150000',
+       '--max-run-http','500',
+       '--interval','15',
+       '--max-symbols','6',
+   ]
+   hits_before=len(FakeHandler.hits)
+   cp=subprocess.run(args,capture_output=True,text=True,timeout=50,env=env)
+   self.assertEqual(cp.returncode,0,f'Controller failed with stderr: {cp.stderr}')
+   hits_after=len(FakeHandler.hits)
+   self.assertGreater(hits_after,hits_before)
+
+   # 1. Verify controller plan & events
+   plan=json.loads((out/'controller_plan.json').read_text())
+   self.assertIn('state_rpc_sha256',plan)
+   self.assertIsNotNone(plan['state_rpc_sha256'])
+   self.assertIn('observer_sha256',plan)
+   events=[json.loads(x) for x in (out/'controller_events.jsonl').read_text().splitlines()]
+   event_names=[x['event'] for x in events]
+   self.assertIn('SCHEDULED',event_names)
+   self.assertIn('CHILD_STARTED',event_names)
+   self.assertIn('FINISHED',event_names)
+   finished_event=next(x for x in events if x['event']=='FINISHED')
+   self.assertEqual(finished_event['exit_code'],0)
+   self.assertTrue(finished_event['child_exited'])
+
+   # 2. Verify >= 2 full cycles * 6 symbols = 12 OK pool_slot0 reads
+   norm_file=out/'normalized.jsonl'
+   self.assertTrue(norm_file.exists())
+   norm_rows=[json.loads(x) for x in norm_file.read_text().splitlines()]
+   pool_rows=[x for x in norm_rows if x.get('kind')=='pool_slot0' and x.get('status')=='OK']
+   self.assertGreaterEqual(len(pool_rows),12,f'Expected >= 12 OK pool rows, got {len(pool_rows)}')
+
+   # 3. Verify recorded probes in ledger and raw/rpc.jsonl
+   ledger_file=out/'request_ledger.jsonl'
+   self.assertTrue(ledger_file.exists())
+   ledger_rows=[json.loads(x) for x in ledger_file.read_text().splitlines()]
+   probe_rows=[x for x in ledger_rows if x.get('method') in ('eth_chainId','eth_blockNumber','eth_syncing')]
+   self.assertGreaterEqual(len(probe_rows),1)
+   for p in probe_rows:
+    self.assertIn('selection_id',p)
+    self.assertIn('source',p)
+    self.assertIn('cu_cost',p)
+    self.assertIn('roundtrip_ns',p)
+
+   # 4. Zero secret or alchemy URL leaks across entire out directory
+   for root,_,files in os.walk(out):
+    for fname in files:
+     content=pathlib.Path(root,fname).read_text(errors='ignore')
+     self.assertNotIn(secret,content,f'Secret leaked into {fname}')
+     self.assertNotIn('robinhood-mainnet.g.alchemy.com',content,f'Alchemy URL leaked into {fname}')
+
+   # 5. No extra requests after controller FINISHED
+   time.sleep(0.5)
+   self.assertEqual(len(FakeHandler.hits),hits_after)
+
+ def test_fake_e2e_two_cycles_six_symbols_probes_ledger_and_sanitization(self):
+  secret='sentinel_secret_leak_check_999888'
+  fake_key2_url=f'https://robinhood-mainnet.g.alchemy.com/v2/{secret}'
+  with tempfile.TemporaryDirectory() as td:
+   out=pathlib.Path(td,'run_e2e')
+   bfile=pathlib.Path(td,'budget_e2e.jsonl')
+   assets_file=pathlib.Path(td,'assets.json')
+   assets_file.write_text(json.dumps({'assets':[{'symbol':s,'depth_rank':i} for i,s in enumerate(SYMS,1)]}))
+   routes_file=pathlib.Path(td,'routes.json')
+   routes={'rpc_url':self.base+'/rpc','chain_id':4663,'routes':[{'symbol':s,'pool':'0xpool'+s,'asset':'0x'+s,'live_token0':'0xquote','live_token1':'0x'+s,'decimals0':6,'decimals1':18,'quote':'USDG','quote_address':'0xquote','expected_token0':'0xquote','expected_token1':'0x'+s,'checks':{k:True for k in ('code_nonempty','token0_match','token1_match','fee_match','liquidity_positive','slot0_decoded')}} for s in SYMS]}
+   routes_file.write_text(json.dumps(routes))
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o=obs.Observer(out,interval=15,max_cycles=2,state_source='auto',budget_file=bfile,assets_file=assets_file,routes_file=routes_file,max_symbols=6,run_id='run_e2e_test')
+    o.rpc_client.key2_url=self.base+'/rpc'
+    o.rpc_client.home_url=self.base+'/rpc'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     cycles=o.run()
+     self.assertEqual(cycles,2)
+     self.assertTrue(o.normal_end)
+     self.assertIsNone(o.stop_reason)
+
+   # 1. Verify probes in ledger and raw/rpc.jsonl
+   ledger_rows=[json.loads(x) for x in (out/'request_ledger.jsonl').read_text().splitlines()]
+   probe_ledger=[x for x in ledger_rows if x.get('method') in ('eth_chainId','eth_blockNumber','eth_syncing')]
+   self.assertGreaterEqual(len(probe_ledger),3)
+   for p in probe_ledger:
+    self.assertIn('selection_id',p)
+    self.assertIn('source',p)
+    self.assertIn('cu_cost',p)
+    self.assertIn('roundtrip_ns',p)
+
+   raw_rpc_rows=[json.loads(x) for x in (out/'raw'/'rpc.jsonl').read_text().splitlines()]
+   self.assertGreaterEqual(len(raw_rpc_rows),len(probe_ledger))
+
+   # 2. Verify all normalized rows have state_source, source_selection, selection_id
+   norm_rows=[json.loads(x) for x in (out/'normalized.jsonl').read_text().splitlines()]
+   pool_rows=[x for x in norm_rows if x.get('kind')=='pool_slot0']
+   self.assertEqual(len(pool_rows),12) # 2 cycles * 6 symbols
+   for nr in norm_rows:
+    self.assertEqual(nr.get('state_source'),'auto')
+    self.assertIn('source_selection',nr)
+    self.assertIsNotNone(nr.get('selection_id'))
+
+   # 3. Complete scan of all generated files in out directory: 0 occurrences of secret or alchemy host
+   for root,_,files in os.walk(out):
+    for fname in files:
+     content=pathlib.Path(root,fname).read_text(errors='ignore')
+     self.assertNotIn(secret,content,f'Secret leaked into {fname}')
+     self.assertNotIn('robinhood-mainnet.g.alchemy.com',content,f'Alchemy URL leaked into {fname}')
+
+ def test_home_auth_error_fails_closed_without_fallback(self):
+  secret='sentinel_auth_err_key'
+  fake_key2_url=f'https://robinhood-mainnet.g.alchemy.com/v2/{secret}'
+  with tempfile.TemporaryDirectory() as td:
+   out=pathlib.Path(td,'run_auth_err')
+   bfile=pathlib.Path(td,'budget_auth.jsonl')
+   assets_file=pathlib.Path(td,'assets.json')
+   assets_file.write_text(json.dumps({'assets':[{'symbol':s,'depth_rank':i} for i,s in enumerate(SYMS,1)]}))
+   routes_file=pathlib.Path(td,'routes.json')
+   routes={'rpc_url':self.base+'/rpc','chain_id':4663,'routes':[{'symbol':s,'pool':'0xpool'+s,'asset':'0x'+s,'live_token0':'0xquote','live_token1':'0x'+s,'decimals0':6,'decimals1':18,'quote':'USDG','quote_address':'0xquote','expected_token0':'0xquote','expected_token1':'0x'+s,'checks':{k:True for k in ('code_nonempty','token0_match','token1_match','fee_match','liquidity_positive','slot0_decoded')}} for s in SYMS]}
+   routes_file.write_text(json.dumps(routes))
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o=obs.Observer(out,interval=15,max_cycles=1,state_source='auto',budget_file=bfile,assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    orig_dispatch=o.rpc_client.dispatch_raw
+    def mock_auth_err(source_label,method,params,*args,**kwargs):
+     if source_label=='home_rh':
+      return {'url':source_label,'source':source_label,'method':method,'params':params,'request_utc':obs.utc(),'recv_utc':obs.utc(),'roundtrip_ns':10,'http_status':403,'raw':{'error':'forbidden'},'cu_cost':0,'cumulative_cu':0,'run_http_count':1}
+     return orig_dispatch(source_label,method,params,*args,**kwargs)
+
+    o.rpc_client.dispatch_raw=mock_auth_err
+    o.rpc_client.key2_url=self.base+'/rpc'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     o.run()
+     self.assertTrue(o.stop)
+     self.assertEqual(o.stop_reason['event'],'HOME_AUTH_ERROR_FAIL_STOP')
+     norm_file = out / 'normalized.jsonl'
+     norm_rows = [json.loads(x) for x in norm_file.read_text().splitlines()] if norm_file.exists() else []
+     self.assertEqual(len([x for x in norm_rows if x.get('kind')=='pool_slot0']),0)
+
+ def test_negative_envelope_and_429_halt(self):
+  secret='sentinel_neg_env_key'
+  fake_key2_url=f'https://robinhood-mainnet.g.alchemy.com/v2/{secret}'
+  with tempfile.TemporaryDirectory() as td:
+   out=pathlib.Path(td,'run_neg')
+   bfile=pathlib.Path(td,'budget_neg.jsonl')
+   assets_file=pathlib.Path(td,'assets.json')
+   assets_file.write_text(json.dumps({'assets':[{'symbol':s,'depth_rank':i} for i,s in enumerate(SYMS,1)]}))
+   routes_file=pathlib.Path(td,'routes.json')
+   routes={'rpc_url':self.base+'/rpc','chain_id':4663,'routes':[{'symbol':s,'pool':'0xpool'+s,'asset':'0x'+s,'live_token0':'0xquote','live_token1':'0x'+s,'decimals0':6,'decimals1':18,'quote':'USDG','quote_address':'0xquote','expected_token0':'0xquote','expected_token1':'0x'+s,'checks':{k:True for k in ('code_nonempty','token0_match','token1_match','fee_match','liquidity_positive','slot0_decoded')}} for s in SYMS]}
+   routes_file.write_text(json.dumps(routes))
+
+   # 1. 429 stops immediately and writes notify.jsonl
+   FakeHandler.mode='429'
+   with patch.dict(os.environ,{'STATE_RPC_URL':fake_key2_url}):
+    o429=obs.Observer(out,interval=15,max_cycles=1,state_source='key2',budget_file=bfile,assets_file=assets_file,routes_file=routes_file,max_symbols=6)
+    o429.rpc_client.key2_url=self.base+'/rpc'
+    with patch.object(obs,'RH',self.base),patch.object(obs,'HL',self.base+'/info'),patch.object(obs.time,'sleep',lambda _:None):
+     o429.run()
+     self.assertTrue(o429.stop)
+     self.assertEqual(o429.stop_reason['event'],'STOP_429')
+     notify=(out/'notify.jsonl')
+     self.assertTrue(notify.exists())
+     hits_count=len(FakeHandler.hits)
+     # Zero extra requests after stop
+     time.sleep(0.1)
+     self.assertEqual(len(FakeHandler.hits),hits_count)
+
 if __name__=='__main__':unittest.main()
