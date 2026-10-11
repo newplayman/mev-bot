@@ -1,0 +1,15 @@
+[DONE] T175 GE第二最终有界合入并已armed，零RPC等待两窗口
+- high81535 rc0于06:18:07Z退出；source7a5b6dc4→mainb5fa442b，原3files导入，子工作树整洁。
+- source pytest16 passed in0.07s；父有限修后main19 passed in0.06s（孤儿预算/receipt429/wrongreceipt回归）。
+- 新16完整body逐SHA/实际request-response ID核过；旧14snippet不可验证但累计预算30不清零。
+- 父原params固定block/market/position/oracle/IRM深核，独立整数重算ETH HF1.0006319873/Base1.0013743014。
+- 父小修dispatch预日志fsync与孤儿计量、receipt hash/block/log绑定/429传播、首次越线用accrued，缺gasUNKNOWN。
+- 未来事件覆盖/fee/native/FX/net/G015仍UNKNOWN；只验观察机制，不声称越线已发生；不第三审。
+- 已启动固定SHA外置脚本，实际PID85109/守护85110；armed.json与ps核对通过。
+- SHA a02f72353fe483122ee1499afcf78fafefac52cfe4e343b80e287988938c0562。
+- armed时间2026-10-11T06:23:27Z，早于10/11 22:50Z；日志ZERO-RPC waiting，当前ledger仍30，无新RPC。
+- ETH10/11 22:58:35Z–10/12 04:58:35Z；Base10/22 20:58:43Z–10/23 02:58:43Z；硬结束10/23 03:05Z。
+- <=0.5rps，总10000/每窗4500/初始1000；cancel.marker优雅退出，异常/完成shell notify，无模型等待。
+- 证据gen/ge_g013_crossing/parent-review2/evidence.json、scheduled-launch.json、out/armed.json/ledger/schedule.stdout.log。
+- GA1 luna82676 ps状态退出待验，原2026-10-11T07:12:35.940027+00:00截止；luna<=2。
+- REPORT/状态板更新并通知一级；本轮结束。2026-10-11T06:23:53Z
