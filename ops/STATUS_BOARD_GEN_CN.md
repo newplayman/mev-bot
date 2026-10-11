@@ -359,3 +359,5 @@
 | 2026-10-11T03:34:17Z | T153 | G024AW | REPAIR final luna high | 181attempts vs97id; ledgerSHA/quarantine/locators; worker6511; original deadline |
 
 | 2026-10-11T03:43:00Z | T154 | G024AW / G024AX | DONE bounded / RUNNING medium | AW3082c788 7tests185SHA181attempts; AX8193 original RPC words; net/G015 UNKNOWN |
+
+| 2026-10-11T03:46:22Z | T155 | G024AX | REPAIR final luna high | malformed calldata / silent tail; worker9103; original deadline; ABI/unit UNKNOWN |

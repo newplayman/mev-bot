@@ -401,3 +401,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T03:34:17Z T153 AW85a1276e首验拒绝：6tests/205SHA+4outSHA过，但181真实prepost请求被合成97key/265duplicate，账本SHA漏、坏SHAcell未隔离；最终high6511/守护6512 wrapper6508/守护6509原03:57:35Z截止，actual1≤2。
 
 - 2026-10-11T03:43:00Z T154 AW580a14d0第二最终有界接受合入3082c788：7tests/185SHA/5output复跑/27cell+181request原深比，174paired+7excluded，经济UNKNOWN。自提AX新原eth_call整数words/selector索引，非G027第三审；medium8193/守护8194 wrapper8183/守护8184，04:12:35Z截止，pureoffline≤600files/2样本，actual1≤2。
+
+- 2026-10-11T03:46:22Z T155 AX45fbc806首验拒绝：7tests/185SHA+4outSHA过；oddcalldata和参数尾被静默截断仍OBSERVED父反例。最终high9103/守护9104 wrapper9100/守护9101，原04:12:35Z截止，actual1≤2，不新采。
