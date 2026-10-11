@@ -349,3 +349,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T10:03:16.302655+00:00 | T092 NE代理新裁决 | 无新增模型；现有probe小适配/三次有界watcher | high bde4f13c 09:59rc0；3raw SHA/6tests/当前代理40059.63USD | PROXY_INITIAL_ABANDON；watcher62104 | 10/12..14每天07Z≤3请求，mean×7终判；历史UNKNOWN不再追 |
 
 | 2026-10-11T10:03:50.494137+00:00 | T093 luna并发新授权 | 无新执行器 | INBOX10:10末节实读 | ACK_NO_PER_LINE_LUNA_CAP | 独立题TASKS+PID守护并行；不重复同题；合计端点限速不变，现无名额积压 |
+
+| 2026-10-11T10:19:01.423617+00:00 | T094 NG1 Sui清算经济 | codex gpt-6-luna medium首次，INBOX10:20 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng1-sui-economic，base327403e2；NF三raw SHA核 | RUNNING 70951/watcher70947 截止2026-10-11T11:18:16.798042+00:00 | 逐笔奖励/gas/trim日净/延迟/oracle/flashloan；共享GraphQL合计0.8rps |
+
+| 2026-10-11T10:19:01.423617+00:00 | T094 NG2 Sui清算经济 | codex gpt-6-luna medium首次，INBOX10:20 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic，base327403e2；NF三raw SHA核 | RUNNING 71143/watcher71141 截止2026-10-11T11:18:16.798042+00:00 | 逐笔奖励/gas/trim日净/延迟/oracle/flashloan；共享GraphQL合计0.8rps |

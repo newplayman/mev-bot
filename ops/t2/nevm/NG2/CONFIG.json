@@ -1,0 +1,11 @@
+{
+  "task": "NG2",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng2/20261011T101816Z",
+  "hard_deadline_utc": "2026-10-11T11:18:16.798042+00:00",
+  "result_path": "ops/t2/nevm/NG2/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NG2/DELIVERY_CN.md",
+  "authorization": "INBOX10:20NG parallel medium;10:10 no cap;08:15 luna-only",
+  "model": "gpt-6-luna",
+  "reasoning": "medium"
+}
