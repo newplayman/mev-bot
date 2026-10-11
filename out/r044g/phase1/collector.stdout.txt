@@ -1,0 +1,1 @@
+{"block_tag": "latest", "coverage": "PLANNED", "endpoint": "http://100.107.67.17:8547", "max_batch": 50, "max_elements": 2048, "max_workers": 8, "pool_counts": {"conflicting_flags": 0, "invalid_address": 0, "malformed_entry": 0, "non_v3": 35, "total": 1080, "v3_selected": 429, "v4": 616}, "request_elements": 1719, "status": "PREPARED_NOT_RUN", "truncated": false}

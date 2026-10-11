@@ -1,0 +1,20 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "endpoint": "http://100.107.67.17:8547",
+  "block_tag": "latest",
+  "pool_counts": {
+    "total": 1080,
+    "v3_selected": 429,
+    "v4": 616,
+    "non_v3": 35,
+    "invalid_address": 0,
+    "malformed_entry": 0,
+    "conflicting_flags": 0
+  },
+  "request_elements": 1719,
+  "max_elements": 2048,
+  "max_batch": 50,
+  "max_workers": 8,
+  "truncated": false,
+  "coverage": "PLANNED"
+}

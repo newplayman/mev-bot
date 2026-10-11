@@ -1,0 +1,72 @@
+{
+  "E_summary": {
+    "path": "out/r044e/data/summary.json",
+    "sha256": "37ee17c7f866a0a8b5ea8bda56882581e8384acad372d1277abf3fe45a256957",
+    "bytes": 98709
+  },
+  "E_repairability": {
+    "path": "out/r044e/data/repairability_bounds.json",
+    "sha256": "6f64cfaff0a7a6343c24f1ace5e8d8f7575835d92bab2f942f29699250d98597",
+    "bytes": 2187
+  },
+  "E_pool_associations": {
+    "path": "out/r044e/data/pool_associations.csv",
+    "sha256": "26268866fd2f8153e48287999805f9d7a9e5dbb26f1d6f5f8d8e9c992cd92e1f",
+    "bytes": 148263
+  },
+  "E_D516_associations": {
+    "path": "out/r044e/data/d516_associations.csv",
+    "sha256": "8b44839a715e989b4f26b732bee2abb8147cb94c5907221e719e9e8a22187243",
+    "bytes": 130326
+  },
+  "E_tri_incomplete_rows": {
+    "path": "out/r044e/data/tri_incomplete_rows.csv",
+    "sha256": "94b5b359012c61a905d2e030ab7114c5eb3163262a8e4e4317dd7342a30d29d4",
+    "bytes": 52085591
+  },
+  "C_comparison_summary": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-final-root-review/data/comparison_summary.json",
+    "sha256": "cd10fb24216d9bec55c78c4d96c0ae2b9da229f50732631aa281113d8a1d3c38",
+    "bytes": 5430
+  },
+  "C_signals": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-final-root-review/data/signals.json",
+    "sha256": "f12c2ab9e00482091c11fb9588492e18fd2e43b3eaefaa49d52cd2ccf4fc1441",
+    "bytes": 46695875
+  },
+  "C_candidate_universe": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-final-root-review/data/candidate_universe.json",
+    "sha256": "8844a811a241ef47f858f7c5b53a32facc9b1d6f88d917bbaf901bf95d7141e1",
+    "bytes": 40135594
+  },
+  "C_pool_mapping_audit": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-final-root-review/data/pool_mapping_audit.json",
+    "sha256": "9d05214665c3389eeba4daf7d40c27769180aab0d38c98fa44cd3cbe0e075800",
+    "bytes": 143495
+  },
+  "D_summary": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044D-root-review/data/summary.json",
+    "sha256": "7fe17399e226b4401f41e4fc8fa0f7dc114c85d1256c867e12353623f6bf5d82",
+    "bytes": 57245
+  },
+  "D_reason_buckets": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044D-root-review/data/reason_buckets.csv",
+    "sha256": "2f9bbbd7a439850c061936f3db8a3fcf7df1e02dae352a8faf197763138fadb0",
+    "bytes": 3608591
+  },
+  "D_no_signal_reasons": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044D-root-review/data/no_signal_reasons.csv",
+    "sha256": "a8a57ad96769a3916d7411b9211c80f34ad7bc722572b04a7e1157a0eee81401",
+    "bytes": 269526
+  },
+  "D_hit_fn_closure": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044D-root-review/data/hit_fn_economic_closure.csv",
+    "sha256": "f2a84eae2a86113835b48613aeef348807711ba54ffbca61f36a4e0c604525ae",
+    "bytes": 13718
+  },
+  "F_smoke_ledger": {
+    "path": "out/r044f/path3-smoke/run/ledger.jsonl",
+    "sha256": "34553e31d413f0ddbf21e0d3d5cd7cbc15b675eae6144dd7eb3096b3181a58e2",
+    "bytes": 63139
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "stage": "phase1",
+  "collector_status": "PREPARED_NOT_RUN",
+  "network_requests_made": 0,
+  "watchlist_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+  "files": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/config.json": {
+      "sha256": "0f6b9ed64ff2acfd6852d0fc1cfec8856b6efa8307a95549ca93a520c6345b10",
+      "bytes": 394
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/collector.stdout.txt": {
+      "sha256": "02d3a5ccc557cac09255a9c218b80fc7cd6f9223bd32dde12bf9a4912d7d5a33",
+      "bytes": 366
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/collector-run-v2/plan.json": {
+      "sha256": "a16a8fdbb0d59f4467be6156523fe09e661cecb1a089dce5563235bc39770a65",
+      "bytes": 420
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/collector-run-v2/source_sha256.json": {
+      "sha256": "1681be6df93dd7c17ca43cfd661394c61c900047d330a394690ad8778b3dc6d5",
+      "bytes": 312
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/collector-run-v2/watchlist.source.json": {
+      "sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+      "bytes": 747408
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/fake.stdout.json": {
+      "sha256": "0ac8256b95ef6a1bf43c7319108539fe7f6191f3c508010556869ee829fe019a",
+      "bytes": 2479
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/tests.stdout.txt": {
+      "sha256": "f7a3bec363ef6cea193d4cc7fa9ad2b56c5a7474291c49994461aa80347dc518",
+      "bytes": 99
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/f_smoke_raw_analysis.json": {
+      "sha256": "d8653a6b8b84ec5bb10c23f7a5ce949bbbaf865a91d4c1f1018ffe62c089a17d",
+      "bytes": 1998
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/plan.md": {
+      "sha256": "de45686c95108c873671d06d47b0c84c0ae0b185a604f9b21060811185b5fcff",
+      "bytes": 2563
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/source/relevant-snippets.txt": {
+      "sha256": "5d755bf44c321d53d7d66d7745b17a7b131f96f9af620f6d87950c08ed131a9e",
+      "bytes": 7691
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/source/source_sha256.json": {
+      "sha256": "10bb041722acf3d4556481936dc8f0c0cb2b7230f715e77e835e6f02cb92f099",
+      "bytes": 1293
+    },
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/evidence_inputs_sha256.json": {
+      "sha256": "0adbd5c19206f230bb4f95da4843b160c732cacfe00631d039db579442b9fa5e",
+      "bytes": 3116
+    }
+  }
+}

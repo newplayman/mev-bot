@@ -1,0 +1,32 @@
+{
+  "rh_engine/src/tri_runner.rs": {
+    "commit": "9c89292f20eae30ba97457ae55b8fbfd60204be4",
+    "sha256": "f8610f6a84d7fe8e4dfa140c7526932f7f07ff9f70a44ad658ecac388ae4b3ca",
+    "exported_path": "out/r044g/phase1/source/tri_runner.rs",
+    "bytes": 18643
+  },
+  "rh_engine/src/main.rs": {
+    "commit": "9c89292f20eae30ba97457ae55b8fbfd60204be4",
+    "sha256": "dcc0c090f645592c2b8e96c8d1e01fbec04f1b94788e8af96cb3b360035b5caa",
+    "exported_path": "out/r044g/phase1/source/main.rs",
+    "bytes": 57285
+  },
+  "rh_engine/src/shadow_instr.rs": {
+    "commit": "9c89292f20eae30ba97457ae55b8fbfd60204be4",
+    "sha256": "8d64c8f31a6f4977c89abd692fcf53dddcbbcbeccc30b1e0c8984e913b85faa7",
+    "exported_path": "out/r044g/phase1/source/shadow_instr.rs",
+    "bytes": 22080
+  },
+  "rh_replay/src/window.rs": {
+    "commit": "9c89292f20eae30ba97457ae55b8fbfd60204be4",
+    "sha256": "9f70ab1c765ddef9b3e22270f4df8bfde5111fc327d740e78b1631c3ac63a0d8",
+    "exported_path": "out/r044g/phase1/source/window.rs",
+    "bytes": 68167
+  },
+  "tools/shadow/local_state.py": {
+    "commit": "9c89292f20eae30ba97457ae55b8fbfd60204be4",
+    "sha256": "8dfc2e59eb57f8d31447e39ef2298aa3c67495da61eeab636ceddc8d61b046c5",
+    "exported_path": "out/r044g/phase1/source/local_state.py",
+    "bytes": 79182
+  }
+}

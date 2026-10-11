@@ -1,0 +1,8 @@
+{
+  "endpoint": "http://100.107.67.17:8547",
+  "watchlist_path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json",
+  "output_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044g-luna-medium/out/r044g/phase1/collector-run-v2",
+  "block_tag": "latest",
+  "timeout_seconds": 10,
+  "execute": false
+}
