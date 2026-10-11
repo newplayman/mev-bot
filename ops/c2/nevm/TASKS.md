@@ -18,3 +18,5 @@
 | 2026-10-11T16:17:29Z | Midnight 10/30 到期待命 | 守护脚本 alert_midnight_1030.sh(10/31 00:30Z 通知);之后派 agy 读数 | 到期 2026-11-06 | STANDBY | REPORT-NJ_MIDNIGHT2.md |
 | 2026-10-11T16:52:15Z | N-K 验收 | 二级抽查SHA+分层复算+日表交叉 | - | PARTIAL_ACCEPTED(结论更正) | REPORT-C-002_NK.md |
 | 2026-10-11T16:52:15Z | N-K2 08/11与08/18盈利性 | agy flash-high;补崩盘日频率口径 | wt-c2nevm-nk-navi / PID 54934 / 90min | RUNNING | NK2/SPEC.md |
+| 2026-10-11T17:09:40Z | N-K2 验收 | 二级复算两日合计+日表交叉 | - | ACCEPTED | REPORT-C-002_NK2.md |
+| 2026-10-11T17:09:40Z | N-K3 91天逐日现金流/盈利日频率 | agy flash-high;笔数筛崩盘日无效,改逐日现金流 | wt-c2nevm-nk-navi / PID 62551 / 120min | RUNNING | NK3/SPEC.md |

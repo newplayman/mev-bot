@@ -1,0 +1,84 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+研究任务 N-K2 的完整执行流水线 `nk2/nk2.py` 已通过后台任务启动，正在按规定严格限速（≤1 rps）抓取 2026-08-11 与 2026-08-18 的链上交易并按 NG3 口径进行清算经济性核算。待后台任务完成后将继续推进交付与收口。
+### NAVI 崩盘日经济性核算与“哪几天真的赚钱”研究交付（任务 N-K2）
+
+已完成对 **2026-08-11** 与 **2026-08-18** 两个 NAVI 清算笔数暴增日的完整链上交易抓取与 NG3 口径经济学核算，并完成了周边 4 个日期（**2026-08-10、08-12、08-17、08-19**）的清算笔数链上证据确认。
+
+所有产物均位于当前工作目录下的 [`nk2/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2) 目录，已执行 `git add nk2 && git commit` 保存并记录至 Git 历史（commit `6c4159a1`）。
+
+---
+
+### 一、核心结论与判定
+
+> **判据结论**：**2026-08-11** 判定为 **DUST_STORM**（全天现金流仅 **$88.94 USD**，单笔收益 <$1 的交易占 **95.75%**）；**2026-08-18** 判定为 **MIXED**（全天现金流为 **$758.65 USD**，单笔收益 <$1 的交易占 **87.93%**）。
+
+#### 与 10/05 及 10/08 的形态对比：
+1. **08/11 与 08/18 根本不像 10/08（大额暴利日）**：10/08 仅 111 笔清算便录得约 **+$49,180 USD** 现金流估值（且有单笔超 $1,000 的大单落入第二梯队）；而 08/11（541 笔 tx）与 08/18（613 笔 tx）单笔 >$100 的清算笔数均为 **0 笔**，单笔收益中位数分别仅为 **$0.0092 USD**（不足 1 美分）和 **$0.0445 USD**（约 4 美分）。
+2. **08/11 与 10/05 同属纯微尘风暴（DUST_STORM）**：清算笔数暴增纯粹由微尘头寸清算驱动，扣除 Gas 后全天经济效益微乎其微。
+3. **08/18 虽现金流略高于 $500 阈值（判定为 MIXED），但本质仍为微尘主导**：87.93% 的清算笔数收益不足 $1，且总现金流远低于 PROFIT_STORM 的 $5,000 门槛，绝非大额盈利日。
+
+---
+
+### 二、核心度量数据对比表 (NG3 口径)
+
+| 指标 | 2026-08-11 (UTC) | 2026-08-18 (UTC) | 对照：2026-10-05 | 对照：2026-10-08 | 证据文件 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **清算事件数 / 独立 Tx 数** | **589 笔 / 541 笔** | **613 笔 / 613 笔** | 709 笔 / 709 笔 | 111 笔 / 111 笔 | [`august_crash_days_summary.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/august_crash_days_summary.csv) |
+| **现金流估值合计 (USD)** | **+$88.94** | **+$758.65** | -$9.00 | **+$49,180.49** | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **正收益笔数** | 330 笔 (61.0%) | 454 笔 (74.1%) | 60 笔 | 98 笔 | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **单笔 >$100 / >$1000 笔数** | **0 笔 / 0 笔** | **0 笔 / 0 笔** | 0 笔 / 0 笔 | 32 笔 / 13 笔 | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **单笔收益中位数 (USD)** | **$0.0092** | **$0.0445** | -$0.0007 | $0.5362 | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **单笔 <$1 笔数占比** | **95.75%** | **87.93%** | 99.8% | 51.4% | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **全天 Gas 消耗 (SUI / USD)** | 38.0189 SUI ($26.30) | 64.0357 SUI ($41.65) | 48.7 SUI ($51.2) | 5962.1 SUI ($6337.4) | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **Gas 出价倍数 (p50 / p90)** | 1.01x / 1.50x | 1.01x / 60.00x | 1.01x / 1.01x | 1.01x / 8665.8x | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+| **未定价代币笔数** | 1 笔 (`BLZE`) | 0 笔 | 0 笔 | 0 笔 | [`aug11_liquidations_gas.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug11_liquidations_gas.csv) |
+| **崩盘日形态判定** | **DUST_STORM** | **MIXED** | **DUST_STORM** | **PROFIT_STORM** | [`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json) |
+
+---
+
+### 三、清算实体分层分析 (Top 1–5 / Top 6–20 / Rest)
+
+1. **2026-08-11 UTC**（共 39 个活跃清算实体，详见 [`aug11_entity_tiers.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug11_entity_tiers.csv)）：
+   - **Tier 1 (Top 1–5)**：257 笔成交，收益 **$79.66 USD**，份额 **89.57%**，Gas 出价倍数中位 **1.01×RGP**。
+   - **Tier 2 (Top 6–20)**：151 笔成交，收益 **$26.62 USD**，份额 **29.93%**，Gas 出价倍数中位 **1.01×RGP**。
+   - **Tier 3 (Rest 21–39)**：133 笔成交，收益 **-$17.34 USD**，份额 **-19.50%**，Gas 出价倍数中位 **1.00×RGP**。
+2. **2026-08-18 UTC**（共 38 个活跃清算实体，详见 [`aug18_entity_tiers.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug18_entity_tiers.csv)）：
+   - **Tier 1 (Top 1–5)**：266 笔成交，收益 **$519.14 USD**，份额 **68.43%**，Gas 出价倍数中位 **1.01×RGP**。
+   - **Tier 2 (Top 6–20)**：264 笔成交，收益 **$225.53 USD**，份额 **29.73%**，Gas 出价倍数中位 **1.01×RGP**。
+   - **Tier 3 (Rest 21–38)**：83 笔成交，收益 **$13.97 USD**，份额 **1.84%**，Gas 出价倍数中位 **1.01×RGP**。
+
+---
+
+### 四、边缘对照日笔数确认
+
+确认覆盖状态均为 **FULL**（详见 [`confirmation_days_counts.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/confirmation_days_counts.csv)）：
+- **2026-08-10**：12 笔清算事件，9 笔独立交易；
+- **2026-08-12**：118 笔清算事件，118 笔独立交易；
+- **2026-08-17**：74 笔清算事件，74 笔独立交易；
+- **2026-08-19**：86 笔清算事件，86 笔独立交易。
+
+---
+
+### 五、口径说明与局限性声明
+
+1. **N-K 报告 10/08 口径纠偏**：原 N-K 报告提及的 10/08 “已实现收益”实为**现金流估值**（`known_marked_entity_cashflow`，由交易内实际余额变动按 DefiLlama 标价汇总），并非平仓结算后的真实净利润。
+2. **价格波动与时间误差**：DefiLlama 历史价格采样点为 12:00:00 UTC，日内交易与标价存在时间差（中位误差约 5.9 小时）。在行情剧烈波动的崩盘日内，该标价差可能导致一定估值偏差。
+3. **未定价代币严格保留 UNKNOWN**：08-11 中 1 笔涉及 `BLZE`（缺失 DefiLlama 历史价）的交易被标记为包含未定价代币，未定价代币绝不归零处理。
+
+---
+
+### 六、交付文件清单
+
+- **研究报告**：[`nk2/REPORT_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/REPORT_CN.md)（严格 23 行中文，符合 ≤30 行规范）
+- **机器结果**：[`nk2/RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/RESULT.json)
+- **数据表格**：
+  - [`nk2/tables/aug11_liquidations_gas.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug11_liquidations_gas.csv)
+  - [`nk2/tables/aug18_liquidations_gas.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug18_liquidations_gas.csv)
+  - [`nk2/tables/aug11_entity_tiers.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug11_entity_tiers.csv)
+  - [`nk2/tables/aug18_entity_tiers.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/aug18_entity_tiers.csv)
+  - [`nk2/tables/august_crash_days_summary.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/august_crash_days_summary.csv)
+  - [`nk2/tables/confirmation_days_counts.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/tables/confirmation_days_counts.csv)
+- **原始证据与校验**：
+  - [`nk2/raw/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/raw/)（包含 124 次请求响应 JSON 及 [`request_manifest.jsonl`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/raw/request_manifest.jsonl)）
+  - [`nk2/raw/SHA256SUMS.txt`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/raw/SHA256SUMS.txt)
+- **可复跑脚本**：[`nk2/nk2.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk2/nk2.py)（标准库，纯本地缓存可瞬间复跑）
