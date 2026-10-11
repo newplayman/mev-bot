@@ -469,3 +469,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T08:24:59Z T187 GAQef2a2ee3首验拒绝：9tests28原SHA/预扣8520CU过，首满share还款漏23918利息、seized clamp不证可行、stage预算漏orphan/PTdecimals未证。08:15Z阶梯finalhigh36286/守护36287 wrapper36283/36284原2026-10-11T09:09:44.248949+00:00截止，纯offline优先，stage50000/shared800000不加，第二最终无第三审。
 
 - 2026-10-11T08:30:44Z T188 GHCffb0c312第二最终有界接受：11tests/31rawSHA+参数bodyhash/2父日志候选1607/1784/预算452560145过；145000块三topic PARTIAL，481744event49112候选非套利，全周net/capture/G015 UNKNOWN。high已退出，无第三审/新采，GAQ36286原截止继续；luna-only≤2。
+
+- 2026-10-11T08:35:34Z T189 GAQb3d36727最终有界接受12b9032d：11tests/offlineaudit/24×3父整数/28rawSHA过，8520CU共享109989，现金quote0/netUNKNOWN，无第三审。原G-A独立新功能GAQ2 luna medium38582守护38583 wrapper38579/38580，09:14:54Z40min截止，2原metadata块3量实际现金view链；新20kCU200RPC，系列50kCU1000RPC/总800k不加，08:15Zluna-only≤2。

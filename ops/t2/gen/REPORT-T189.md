@@ -1,0 +1,17 @@
+[DONE] T189 G-AQ最终有界验收合入12b9032d；新历史现金报价GAQ2已派
+- final source b3d36727，子工作树整洁；high36286于08:31:57Z rc0退出。
+- pytest11 passed；--offline-audit OFFLINE_AUDIT_OK，24rows/4metadata probes/0quotes。
+- 父24原状态×25/50/100%共72场景独立整数复算一致；全shares等于GA2计息debt。
+- 首USDC满share791807422527、market利息2043226raw；USDT572059063066、利息149534raw。
+- 抵押不足反例返回INFEASIBLE，不clamp；孤立PRE触发CU/HTTP阈值拒绝。
+- 28原response/requestSHA、实际ID/params与预扣绑定核过；final纯offline新增0HTTP/0CU。
+- 系列8520CU/28RPC，共享109989CU余690011；旧raw/失败提案/journal不改。
+- 4精确块metadata覆盖8行，16行无同块身份；PT decimals/现金route/净USD/G015覆盖比UNKNOWN。
+- 公式feasible仅整数条件，不充已执行交易或可赢；通用采集路径不宣称完整在线验收。
+- 本线仅导入code/test/doc，加父附注；无第三审；父证据gen/gaq_pt_route/parent-review2/evidence.json。
+- 按原G-A步骤1授权派GAQ2新功能非返修：两metadata块三种量历史PT→SY→reUSD→loan实际view报价。
+- 08:15Z临时luna-only，新任务medium38582/守护38583；wrapper38579/守护38580；实际ps核活。
+- 硬截止2026-10-11T09:14:54.241100Z（40min）；新增≤20000CU/200RPC，系列≤50000CU/1000RPC，共享80万不加。
+- ≤1rps/429停/预扣含孤立；key2只能source不打印，纯只读，不家庭节点/新feed/交易。
+- GHC已有界收口，不第三审/补采；GE脚本继承；G024/G023 STOP。当前仅1个luna≤2。
+- 2026-10-11T08:35:34Z；更新状态notify后结束本轮，不模型监督。
