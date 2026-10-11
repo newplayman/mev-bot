@@ -1,0 +1,13 @@
+{
+  "task": "R046-probe-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-luna-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe/ops/t2/liq/T001/R046-PROBE-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T08:40:34.326235+00:00",
+  "deadline_utc": "2026-10-11T09:25:34.326235+00:00",
+  "worker_pid": 39442,
+  "wrapper_pid": 39439,
+  "independent_guard_pid": 39443
+}

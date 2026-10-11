@@ -1,0 +1,19 @@
+{
+  "status": "PARTIAL_OFFLINE_ONLY_NOT_RESTARTED",
+  "commit": "8981d64d31c77044437864fd0da25250f538b8cb",
+  "binary_sha256": "2b4a8c0af0cd4703b910e18993a8ddd3ce8eba2a30228f4cafa113cffe17b705",
+  "worker_replay": {
+    "tx_count": 82818,
+    "hash_diff": 0,
+    "type4_recovered": 178,
+    "unsupported_0x4e": 1
+  },
+  "worker_tests": "31 passed, 2 skipped; cargo15 reported",
+  "root_selected_tests": "unsupported transaction metadata; sender recovery failure: 2 passed0.16s",
+  "blockers": [
+    "strict whole-run UNKNOWN on unsupported0x4e",
+    "realtime fanout only design, not code"
+  ],
+  "runtime_original": "STOPPED UNKNOWN13.35s/0probes/0gas, no restart",
+  "diff_sha256": "9490acbed9deacdb8f5993dbdaef264e697d1e25ee607e2cbc72825f65b7ce20"
+}

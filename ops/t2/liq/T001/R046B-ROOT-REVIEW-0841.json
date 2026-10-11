@@ -1,0 +1,21 @@
+{
+  "status": "REJECTED_HIGH_ESCALATE",
+  "commit": "855e2b1c5f60fde924230b6dbcfeeab04ed07e72",
+  "root_selected_tests": "V2/V3/V4 positive plus zero/mint/loss/noTransfer controls:4 passed0.03s",
+  "worker_tests": "18 passed0.12s",
+  "root_counterexample": {
+    "construction": "fixture(kind=loss); append canonical start-token Transfer ZERO→executor amount100 same receipt logIndex6",
+    "cycle_start_in": 100,
+    "cycle_start_out": 80,
+    "unrelated_mint": 100,
+    "expected_eligible": 0,
+    "actual_eligible": 1,
+    "reported_start_gain_raw": 80,
+    "reported_delta_ms": 0.0001
+  },
+  "code_sha256": "ae9381b170a687b91fe99b9c76c9e9744c5086102c68a27c8f04b73e79a24f59",
+  "counterexample_cause": "net start asset includes unrelated mint/donation rather than cycle-derived gain",
+  "not_merged": true,
+  "next": "high exhausted; notify tier1, no more worker dispatch for B",
+  "diff_sha256": "644d389dc10c2a468b6605f38abaff9325decb709a91cfc10562a9c939e30da7"
+}
