@@ -1,0 +1,25 @@
+{
+  "utc": "2026-10-11T14:05:07.045518+00:00",
+  "worker_exit": "0 at13:59:27Z",
+  "primary_document_sha": {
+    "r046-rh-chain.html": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r046-rh-chain.html",
+      "sha256": "e3b6624c92b70715da417dbb1dc99dedfe538b281293a1a9e812f1af051e142b"
+    },
+    "r046-rh-contracts.html": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r046-rh-contracts.html",
+      "sha256": "2f49149b4f675799b9c04c1aa6ff845cdbe82587000fb2ea2291a658abcbc403"
+    },
+    "r046-nitro-flags.html": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/r046-nitro-flags.html",
+      "sha256": "c59fde425a4ae35edac56ac122f9dbca4ecc30285ee86bad4c63e1632a7e8f45"
+    }
+  },
+  "officialdocs_url": "https://docs.robinhood.com/chain/",
+  "officialflags_url": "https://docs.arbitrum.io/run-a-node/nitro/cli-flags-reference",
+  "fcfs_literal_present": true,
+  "rh_timeboost_enabled": "UNKNOWN",
+  "reason": "FCFSdoc notsequencerconfig proof; noauthoritativeauctionaddress; headreferenceHTTPerror; nochaincode/eventslookup",
+  "accepted": "boundedprimarydocs evidence only; do notinferDISABLED",
+  "live_run": false
+}
