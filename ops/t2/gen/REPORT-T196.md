@@ -1,0 +1,17 @@
+[DONE] T196 G-HN第二最终有界部分接受；严格净USD仍UNKNOWN
+- source3c3eed3d，worktree整洁；high67584于10:19:17Z rc0退出，原11:05Z截止未延。
+- pytest6 passed；PYTHONPATH=. audit --audit-only PASS33calls/7old unique；另verify_final_document实际sample_net深比通过。
+- 父33新rawSHA/实际ID/完整params/pre/post/预算结算深核；新增163025bytes，均≤各自reservation。
+- 旧3cases9引用7unique body保留；两新headerhash与原样本同块一致，chainId4663 gate原件过。
+- 父两pool token0/1、18/6 decimals、slot0现货ratio独立复算942.296164567132918/2576.04777397546110。
+- spot仅token1/token0非USD/可执行报价；token symbol COST/AAPL仅描述非canonical/backing身份。
+- 四父伪spot/decimals/受益归属/realized0修改均被最终文档深比拒绝。
+- 三重复参数调用保留成本不隐藏；共享含保守baseline513请求452723170bytes，非精确所有历史实际请求数。
+- 初26collector sourceSHA为事后重建，不接受派发时原源码SHA主张；混合block token摘要map不作全域同块证明。
+- 通用collector默认262144bytes reserve但64MiB read、缺stage300 cap/恢复完整审，不认可复用；只33实际原件诊断。
+- --audit-only不校验指定final文档；实际验收另用verify_final_document，未把命令PASS冒充最终摘要全部过。
+- canonical RH WETH/USDC、V4 poolId-token/hooks、受益/库存现金结算、L1/chainfee/infra UNKNOWN。
+- 净USD/可比P3差额/全窗捕获率/G015经济档位UNKNOWN，不把3样本外推fleet/周量。
+- 只导入6code/test/doc文件附边界；不导入大raw/三级ops，不第三审/不继续该collector采集。
+- 父证据gen/ghn_sample_net/parent-review2/evidence.json；G-A4按守护原截止继续，G-AS已收口，GE脚本继承。
+- 2026-10-11T10:22:59Z；状态notify后结束本轮。

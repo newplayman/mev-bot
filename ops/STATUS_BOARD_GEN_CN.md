@@ -443,3 +443,5 @@
 | T194末次ps更正 | gen | T194 | GA4活/GAS已退出待验 | 先前GA4/GAS均活表述撤回；GHNhigh67584活 |
 
 | 2026-10-11T10:13:01Z | gen | T195 | GAS有界部分接受：26原SHA/3tests/父SY+shares通过 | 676CU；仅观测size端点，排除连续容量上界；现金net UNKNOWN；GHNhigh/GA4继续 |
+
+| 2026-10-11T10:22:59Z | gen | T196 | GHN第二最终有界部分接受：33原SHA/6tests/2父ratio/4伪摘要拒绝 | 3样本MTM非USD现金，net/capture UNKNOWN；通用collector不认可复用；GA4按原守护继续 |
