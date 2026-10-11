@@ -1,0 +1,13 @@
+{
+  "task": "LB-state-source-flash-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-state-source-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-state-source/ops/t2/liq/T001/LB-STATE-SOURCE-SPEC.md",
+  "model": "gemini-3.8-flash-medium",
+  "start_utc": "2026-10-11T07:16:14.398218+00:00",
+  "deadline_utc": "2026-10-11T07:56:14.398218+00:00",
+  "rationale": "tier1 07:18 approved Mac home/key2; new offline source gate task; restored agy v2 medium",
+  "worker_pid": 6720,
+  "wrapper_pid": 6719,
+  "independent_guard_pid": 6721
+}
