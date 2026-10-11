@@ -1,0 +1,10 @@
+{
+  "task": "NG3",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng3-navi-realized",
+  "hard_deadline_utc": "2026-10-11T13:01:31.146996+00:00",
+  "result_path": "ops/t2/nevm/NG3/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NG3/DELIVERY_CN.md",
+  "authorization": "INBOX12:25 entity definition changed same high clarification once; remaining original deadline",
+  "model": "gpt-6-luna",
+  "reasoning": "high"
+}

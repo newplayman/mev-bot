@@ -191,3 +191,5 @@
 | 2026-10-11T12:02:02.533627+00:00 | T103 NH_ALPHAFI | codex gpt-6-luna high | 首轮coverage/单位缺证第二档一次 | RUNNING 24071/watcher24066 deadline2026-10-11T13:01:31.146996+00:00 | 独立题共享端点总限速；top10与净额真证；不自动影子 |
 
 | 2026-10-11T12:02:02.533627+00:00 | T103 NG3 | codex gpt-6-luna high | 一级12:05明确high实现口径新题 | RUNNING 24072/watcher24068 deadline2026-10-11T13:01:31.146996+00:00 | 独立题共享端点总限速；top10与净额真证；不自动影子 |
+
+| 2026-10-11T12:05:01.832204+00:00 | T104 NG3 12:25 entity spec clarification | codex gpt-6-luna high 同档一次 | 用户明确新口径，旧24072保partial后停止，不计失败 | RUNNING 26444/watcher26442 deadline13:01:31Z不延长 | sender+非协议收款全币净变动；10/08及剔除日；旧notify superseded |
