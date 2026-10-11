@@ -29,3 +29,5 @@
 | 21:58Z | C011 feed 闸门 mock 沙盒（断线/101 重置/429/403/挑战页/kill switch；Rust 握手补 UA） | agy flash-high | wt-c2liq-fgmock / PID2737 guard2742 / 01:00Z | 接受 defd746c：17+58 passed；默认退避仍 30 s 待一级定 | specs/C011-FEEDGUARD-MOCK.md |
 | 22:20Z | C012（一级 C010）覆盖工程账：累计覆盖曲线、前 N 池类型与需补项人日、三档方案 | agy flash-high / 终判定性依据 | wt-c2liq-coverage / 见 dispatch / 01:30Z | 接受 38c19919：中档 1.5–3 人日 $50.09 | specs/C012-COVERAGE-PLAN.md |
 | 22:20Z | C010-ALG Algebra 修复 | 降为最低优先级：做完就收，不追加 | PID2715 | 进行中 | — |
+| 22:55Z | 闸门定稿：默认退避 300 s + 测试（c2 小修 9bc5566b，pytest 88 / cargo 17 过）；UA rh-feed/1.0 | c2 | — | DONE | 分支 c2liq/feedguard-mock |
+| 22:55Z | C013 交叉编译带 UA 的 aarch64 静态 sidecar（之后 c2 重建新机部署包，不连 feed） | agy flash-medium | wt-c2liq-fgmock / 见 dispatch | 进行中 | specs/C013-SIDECAR-BUILD.md |
