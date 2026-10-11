@@ -1,0 +1,14 @@
+{
+  "scheduled_utc": [
+    "2026-10-12T07:00:00+00:00",
+    "2026-10-13T07:00:00+00:00",
+    "2026-10-14T07:00:00+00:00"
+  ],
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ne/proxy_t092",
+  "primary": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "notify": "/Volumes/My Passport/Local-Migrations/codex-t2/bin/t2-notify",
+  "requests_per_day": 3,
+  "no_retry": true,
+  "max_seconds_per_read": 120,
+  "no_system_cron": true
+}

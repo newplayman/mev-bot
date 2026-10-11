@@ -1,0 +1,33 @@
+{
+  "utc": "2026-10-11T10:03:16.302655+00:00",
+  "watcher_pid": 62104,
+  "pgid": 62104,
+  "actual_ps": "  PID  PPID  PGID ARGS\n62104 62103 62104 python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NE/PROXY_T092/watcher.py\n",
+  "scheduled_utc": [
+    "2026-10-12T07:00:00+00:00",
+    "2026-10-13T07:00:00+00:00",
+    "2026-10-14T07:00:00+00:00"
+  ],
+  "raw_checks": [
+    {
+      "stem": "outcomeMeta",
+      "bytes": 96805,
+      "sha256": "83661186bee52cf45ade90c04dc37b5063a0d0967171196a8905d78f86dc31df"
+    },
+    {
+      "stem": "candles",
+      "bytes": 529,
+      "sha256": "b00533fe2968c91accd49c5798ee86f2a208bf90eccd2b090d03a126e109a838"
+    },
+    {
+      "stem": "usd_reference",
+      "bytes": 118,
+      "sha256": "7db31a4c0a93cb3b1e6b46a56f9c23eac69488f0b194589ffbe0af3fcf1cf66d"
+    }
+  ],
+  "source_sha256": {
+    "read_once.py": "62d74834cfdb3d8fa4ca34cb8a505b09a8429d078d9e712cd247f2d212a19de2",
+    "watcher.py": "07f6ea7f82e0710565b27c31409cd3cfc6ccb3ef38b63a126dd7dd1b5d313a5c",
+    "CONFIG.json": "1ac2d971614076f6f5cd4787a3122f1ae146cdf9600b376158726f7bd53de683"
+  }
+}

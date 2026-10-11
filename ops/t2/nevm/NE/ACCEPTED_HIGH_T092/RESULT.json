@@ -1,0 +1,287 @@
+{
+  "task": "NE HIP-4 BTC daily binary four rolling 7d windows",
+  "snapshot_end_utc": "2026-10-11T09:43:20Z",
+  "source_commit": "fcc837ac2c17912cb4fccd8a945264adc12aa7bd",
+  "derivation": "offline from preserved raw; no market IDs, prices, or volumes synthesized",
+  "raw_data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ne/20261011T094225Z",
+  "collection": {
+    "final_preserved_response_count": 5,
+    "final_preserved_total_bytes": 305509,
+    "final_preserved_max_response_bytes": 136601,
+    "final_preserved_statuses": [
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    "configured_request_cap": 2000,
+    "configured_max_response_bytes": 8388608,
+    "configured_attempt_cap": 3,
+    "earlier_probe_raw_gap": "3 earlier response bodies are not in this data_dir; no independent SHA/fields available"
+  },
+  "raw_evidence": [
+    {
+      "stem": "outcomeMeta",
+      "request": {
+        "type": "outcomeMeta"
+      },
+      "status": 200,
+      "request_utc": "2026-10-11T09:44:59.515957Z",
+      "response_utc": "2026-10-11T09:45:00.528942Z",
+      "response_bytes": 96806,
+      "sha256": "c59dec96d9b73f163ea76b1325a2c510440a5f109f6d8311059cf56ceefae5dc",
+      "outcome_count": 309,
+      "question_count": 25,
+      "response_fields": [
+        "deployers",
+        "feeScale",
+        "outcomes",
+        "questions"
+      ],
+      "outcome_fields": [
+        "description",
+        "name",
+        "outcome",
+        "quoteToken",
+        "sideSpecs",
+        "venue"
+      ],
+      "question_fields": [
+        "description",
+        "fallbackOutcome",
+        "name",
+        "namedOutcomes",
+        "question",
+        "settledNamedOutcomes"
+      ]
+    },
+    {
+      "stem": "spotMeta",
+      "request": {
+        "type": "spotMeta"
+      },
+      "status": 200,
+      "request_utc": "2026-10-11T09:45:01.586798Z",
+      "response_utc": "2026-10-11T09:45:02.696545Z",
+      "response_bytes": 136601,
+      "sha256": "a84545ef4addc99185c5124f216902af6375ea43e8c64637bb546e3738863fc5",
+      "response_fields": [
+        "tokens",
+        "universe"
+      ]
+    },
+    {
+      "stem": "metaAndAssetCtxs",
+      "request": {
+        "type": "metaAndAssetCtxs"
+      },
+      "status": 200,
+      "request_utc": "2026-10-11T09:45:03.753258Z",
+      "response_utc": "2026-10-11T09:45:04.720876Z",
+      "response_bytes": 71830,
+      "sha256": "ac66430c60e58537d1951440e5ad137ee142e40bb0147894f2e31c481940475c",
+      "response_fields": "list"
+    },
+    {
+      "stem": "candle_10997_0",
+      "request": {
+        "type": "candleSnapshot",
+        "req": {
+          "coin": "#109970",
+          "interval": "1d",
+          "startTime": 1789292600000,
+          "endTime": 1791711800000
+        }
+      },
+      "status": 200,
+      "request_utc": "2026-10-11T09:45:05.778280Z",
+      "response_utc": "2026-10-11T09:45:06.583975Z",
+      "response_bytes": 136,
+      "sha256": "70e3448945ba0f0d1158ce013c0d69e43166431736582d2d2bbc3ee20e718bdb",
+      "response_shape": "list",
+      "response_fields": [
+        "T",
+        "c",
+        "h",
+        "i",
+        "l",
+        "n",
+        "o",
+        "s",
+        "t",
+        "v"
+      ]
+    },
+    {
+      "stem": "candle_10997_1",
+      "request": {
+        "type": "candleSnapshot",
+        "req": {
+          "coin": "#109971",
+          "interval": "1d",
+          "startTime": 1789292600000,
+          "endTime": 1791711800000
+        }
+      },
+      "status": 200,
+      "request_utc": "2026-10-11T09:45:07.640229Z",
+      "response_utc": "2026-10-11T09:45:08.298191Z",
+      "response_bytes": 136,
+      "sha256": "c1b9e95b4863ab4099cebda69e7982c11c422fac05af91f8e0fcc3ee2506d52f",
+      "response_shape": "list",
+      "response_fields": [
+        "T",
+        "c",
+        "h",
+        "i",
+        "l",
+        "n",
+        "o",
+        "s",
+        "t",
+        "v"
+      ]
+    },
+    {
+      "stem": "official_schema_review",
+      "kind": "documented-interface-evidence",
+      "status": "N/A",
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint",
+      "fields": [
+        "candleSnapshot supports coin/interval/startTime/endTime and 5000 most-recent candle cap",
+        "no outcome-history or settled-outcome enumeration endpoint documented"
+      ]
+    },
+    {
+      "stem": "official_outcome_schema_review",
+      "kind": "documented-interface-evidence",
+      "status": "N/A",
+      "url": "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/asset-ids",
+      "fields": [
+        "outcome IDs are read from outcomeMeta"
+      ]
+    }
+  ],
+  "identity": {
+    "current_mainnet_metadata_observed": true,
+    "outcome_count": 309,
+    "question_count": 25,
+    "btc_daily_current_count": 1,
+    "btc_daily_current_markets": [
+      {
+        "outcome_id": 10997,
+        "expiry_utc": "2026-10-12T06:00:00Z",
+        "description": "class:priceBinary|underlying:BTC|expiry:20261012-0600|targetPrice:82994|period:1d",
+        "side_names": [
+          "Yes",
+          "No"
+        ],
+        "quote_token": "USDC"
+      }
+    ],
+    "settled_named_outcomes_field_present": true,
+    "expired_daily_market_archive": "NOT_EXPOSED_IN_DOCUMENTED_INFO_SCHEMA; COMPLETENESS_UNPROVEN"
+  },
+  "windows": [
+    {
+      "start_utc": "2026-09-13T09:43:20Z",
+      "end_utc": "2026-09-20T09:43:20Z",
+      "known_overlapping_market_ids_from_snapshot": [],
+      "daily_id_coverage": "INCOMPLETE",
+      "archive_completeness_proven": false,
+      "observed_market_volume_quote": null,
+      "quote_to_usd": "UNKNOWN",
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "conservative_upper_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_codes": [
+        "EXPIRED_DAILY_OUTCOME_ID_ARCHIVE_NOT_EXPOSED_BY_OBSERVED_SCHEMA",
+        "USDC_USD_CONVERSION_NOT_QUERIED"
+      ]
+    },
+    {
+      "start_utc": "2026-09-20T09:43:20Z",
+      "end_utc": "2026-09-27T09:43:20Z",
+      "known_overlapping_market_ids_from_snapshot": [],
+      "daily_id_coverage": "INCOMPLETE",
+      "archive_completeness_proven": false,
+      "observed_market_volume_quote": null,
+      "quote_to_usd": "UNKNOWN",
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "conservative_upper_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_codes": [
+        "EXPIRED_DAILY_OUTCOME_ID_ARCHIVE_NOT_EXPOSED_BY_OBSERVED_SCHEMA",
+        "USDC_USD_CONVERSION_NOT_QUERIED"
+      ]
+    },
+    {
+      "start_utc": "2026-09-27T09:43:20Z",
+      "end_utc": "2026-10-04T09:43:20Z",
+      "known_overlapping_market_ids_from_snapshot": [],
+      "daily_id_coverage": "INCOMPLETE",
+      "archive_completeness_proven": false,
+      "observed_market_volume_quote": null,
+      "quote_to_usd": "UNKNOWN",
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "conservative_upper_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_codes": [
+        "EXPIRED_DAILY_OUTCOME_ID_ARCHIVE_NOT_EXPOSED_BY_OBSERVED_SCHEMA",
+        "USDC_USD_CONVERSION_NOT_QUERIED"
+      ]
+    },
+    {
+      "start_utc": "2026-10-04T09:43:20Z",
+      "end_utc": "2026-10-11T09:43:20Z",
+      "known_overlapping_market_ids_from_snapshot": [
+        10997
+      ],
+      "daily_id_coverage": "INCOMPLETE",
+      "archive_completeness_proven": false,
+      "observed_market_volume_quote": null,
+      "quote_to_usd": "UNKNOWN",
+      "weekly_volume_usd": null,
+      "lower_bound_usd": null,
+      "conservative_upper_bound_usd": null,
+      "decision_code": "UNKNOWN",
+      "reason_codes": [
+        "EXPIRED_DAILY_OUTCOME_ID_ARCHIVE_NOT_EXPOSED_BY_OBSERVED_SCHEMA",
+        "USDC_USD_CONVERSION_NOT_QUERIED"
+      ]
+    }
+  ],
+  "decision_variables": {
+    "threshold_usd": "3000000",
+    "complete_week_below_threshold": "ABANDON",
+    "complete_week_at_or_above_threshold": "CANDIDATE",
+    "incomplete_week_lower_bound_at_or_above_threshold": "CANDIDATE_PARTIAL",
+    "incomplete_week_below_or_unknown": "UNKNOWN_OR_PARTIAL_INSUFFICIENT"
+  },
+  "overall_decision_code": "UNKNOWN",
+  "scope_coverage": [
+    "live mainnet outcomeMeta response and field inventory",
+    "current BTC daily binary market identity and expiry",
+    "spot/perp metadata raw for asset-family discrimination",
+    "two binary-side 1d candle raw responses retained but not used as weekly volume",
+    "four rolling windows computed from frozen end",
+    "maker/taker fill dedup logic unit-tested",
+    "threshold and missing-coverage logic unit-tested"
+  ],
+  "not_covered": [
+    "historical BTC daily market IDs for settled outcomes",
+    "complete daily pages/cursors or trade pagination",
+    "complete weekly quote volume",
+    "independent USDC/USD price",
+    "complete weekly USD upper bound"
+  ],
+  "interpretation": {
+    "negative_result_acceptable": true,
+    "not_a_zero_volume_finding": true,
+    "volume_not_computed_because": "expired daily market ID coverage is incomplete and quote-to-USD conversion is unknown"
+  }
+}
