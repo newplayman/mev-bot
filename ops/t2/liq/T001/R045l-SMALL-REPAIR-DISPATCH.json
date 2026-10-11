@@ -1,0 +1,14 @@
+{
+  "task": "R045l-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045l-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045l-luna-medium/ops/t2/liq/T001/R045l-SMALL-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T02:23:59.983388+00:00",
+  "deadline_utc": "2026-10-11T02:58:38.791690+00:00",
+  "rationale": "One original-budget small repair: actual frozen watchlist schema, log/receipt identity, positive run E2E and actual raw3",
+  "worker_pid": 90962,
+  "wrapper_pid": 90961,
+  "independent_guard_pid": 90963
+}
