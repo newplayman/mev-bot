@@ -371,3 +371,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:48:28Z T136 AQ363fd04b luna high第二最终有界接受：8tests/255SHA/输出复跑/真实dupSwap及copydata反例排除/50原txreceipt深等/4docSHA/3实际samplefee；219候选，params intent/fullfee/net/G015 UNKNOWN，不连带AG。
 
 - 2026-10-11T01:50:08Z T137 ALf298c735最高档最终有界接受：5tests/252SHA及原bodyid/3输出一致/2父原txreceipt/真实copydata生产拒绝；219候选50样本134Swap，不连带AG，net/G015待齐。
+
+- 2026-10-11T01:50:55Z T138 ARf1e31cce首验拒绝：7tests真实重放过但原receipt变responseid仍accepted1；fee潜在未知充零。最终luna high wrapper82971/guard82972 worker82974/guard82975，原02:30:02Z截止；gen/g024ar/parent-review1为失败证据，每线≤2/实际1。

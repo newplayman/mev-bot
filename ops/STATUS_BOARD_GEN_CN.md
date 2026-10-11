@@ -325,3 +325,5 @@
 | 2026-10-11T01:48:28Z | T136 | G024AQ | DONE bounded evidence | 363fd04b; 8tests/255SHA/50 exact pairs; intent/net/G015 UNKNOWN |
 
 | 2026-10-11T01:50:08Z | T137 | G024AL | DONE bounded evidence | f298c735; 5tests/252SHA/50MATCH; economic evidence pending |
+
+| 2026-10-11T01:50:55Z | T138 | G024AR | REPAIR luna high | wrong response-id accepted; wrapper82971/worker82974; deadline02:30:02Z |
