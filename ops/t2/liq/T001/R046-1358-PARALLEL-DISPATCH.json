@@ -1,0 +1,67 @@
+{
+  "utc": "2026-10-11T14:00:20.393766+00:00",
+  "authority": "INBOX13:20 LH1+User13:58 R046 schedule",
+  "dispatches": [
+    {
+      "task": "R046-timeboost-medium-1358",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-timeboost-1358",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-timeboost-medium-1358",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-timeboost-medium-1358/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "start_utc": "2026-10-11T13:57:51.337347+00:00",
+      "deadline_utc": "2026-10-11T14:27:51.337347+00:00",
+      "rationale": "user13:58 explicitparallel Timeboost30min +fundspathofflineprepreadyby01Z",
+      "worker_pid": 84930,
+      "wrapper_pid": 84927,
+      "independent_guard_pid": 84931
+    },
+    {
+      "task": "R046-probe-ready-medium-1358",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe-ready-1358",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-ready-medium-1358",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-ready-medium-1358/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "start_utc": "2026-10-11T13:57:51.337347+00:00",
+      "deadline_utc": "2026-10-11T14:57:51.337347+00:00",
+      "rationale": "user13:58 explicitparallel Timeboost30min +fundspathofflineprepreadyby01Z",
+      "worker_pid": 85123,
+      "wrapper_pid": 85121,
+      "independent_guard_pid": 85126
+    },
+    {
+      "task": "LH1-high-renewal-1320",
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lh1-remote-1225",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-high-renewal-1320",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-high-renewal-1320/SPEC.md",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "start_utc": "2026-10-11T13:57:51.337347+00:00",
+      "deadline_utc": "2026-10-11T15:27:51.337347+00:00",
+      "rationale": "userINBOX13:20 scoped28 samehigh resource90min +13:58 mandatoryautomaticlaggate",
+      "session_id": "01a12aea-5bdc-7391-8375-fbaf49079b01",
+      "worker_pid": 85124,
+      "wrapper_pid": 85122,
+      "independent_guard_pid": 85125,
+      "actual_command": [
+        "/opt/homebrew/bin/codex",
+        "exec",
+        "resume",
+        "01a12aea-5bdc-7391-8375-fbaf49079b01",
+        "--model",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=\"high\"",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-"
+      ]
+    }
+  ],
+  "live_launch": false,
+  "load_policy": "amd-mi50 nice10/job4GiB/researchtotal8GiB/16threads; lag>50 orUNKNOWN autoPAUSE",
+  "ready_deadline": "2026-10-12T01:00:00Z",
+  "night": "2026-10-12T02:00:00Z..06:00:00Z",
+  "market": "2026-10-12T14:00:00Z..19:00:00Z",
+  "probe_quota": "night>=25official+25BR eachroute halfdelay29ms; marketcumulative>=50/channel; approvedSHA/preflightPASS/UNKNOWNstop/daily1USD/cum3USD"
+}

@@ -1,0 +1,126 @@
+{
+  "utc": "2026-10-11T14:03:26.136712+00:00",
+  "source_commits": [
+    "1482eade",
+    "3a6651c6",
+    "8673cc1a",
+    "49e5dbeb"
+  ],
+  "worker_exit": "0 at13:53:42Z",
+  "source_worktree_clean": true,
+  "root_tests": "2 tests OK0.105s rawRPC_to_analyzer_rank_FAKEpositive+V4Initialize_identity",
+  "sha_match": {
+    "raw_http.append.jsonl.gz": "839ababf8255b262aba65ecdc4af04dd02d905c5899ada231935228900600d1d",
+    "ledger.append.jsonl.gz": "3dc9790c45211779319fa43dfb2aa512ed0b7ab280fc5e6122a061aa00817459",
+    "pool-call-plan-1230-final.json": "9b13c73dd0def1be86f0859d5e5be4710cda8195af52ffd1471a6284278f473e",
+    "pool-bindings-1230-r3.json": "93db1fcfc687eec12a2e21254fed10e354eb4e9f0ec63e1582c1f72549586225",
+    "v4-initialize-window-1230.json": "fc4b177b050b506e22777873c6914aba92c624c718e6961527f48c98d76bfc06",
+    "v4-initialize-crossjoin-1230.json": "945709d755d56630419eb3f16dbf2110f1ef484ca660e20bbac449712bafc7dc",
+    "actual-sample-e2e.json": "5e87fcab87d51789603c8670b0ba0a5905815feff73c35fc5e75689ad12181e7",
+    "raw-three-crossjoins.json": "bf903736e3aaab1b6cbdae9c892ca664bcceab596176acd3395d3128c10570e5"
+  },
+  "root_offline_replay": {
+    "offline_network": "disabled",
+    "independent_membership": [
+      {
+        "block": "0x5115aa2",
+        "tx_n": 7,
+        "receipt_membership": true,
+        "trace_membership": true
+      },
+      {
+        "block": "0x5115aa3",
+        "tx_n": 10,
+        "receipt_membership": true,
+        "trace_membership": true
+      },
+      {
+        "block": "0x5115b58",
+        "tx_n": 3,
+        "receipt_membership": true,
+        "trace_membership": true
+      },
+      {
+        "block": "0x5115b59",
+        "tx_n": 7,
+        "receipt_membership": true,
+        "trace_membership": true
+      },
+      {
+        "block": "0x51c81e9",
+        "tx_n": 3,
+        "receipt_membership": true,
+        "trace_membership": true
+      },
+      {
+        "block": "0x51c81ea",
+        "tx_n": 5,
+        "receipt_membership": true,
+        "trace_membership": true
+      }
+    ],
+    "analysis_semantic_equal": true,
+    "rank_semantic_equal": true,
+    "n_eligible_arbs": 0,
+    "receipt_n": 35,
+    "k1_ours": 0,
+    "k1_opponent": 0,
+    "rejection_reasons": {
+      "L1_DATA_FEE_UNKNOWN": 35,
+      "EXECUTOR_PROOF_MISSING": 35,
+      "CYCLE_PATH_UNKNOWN_OR_OPEN": 35,
+      "START_ASSET_NONPOSITIVE": 35,
+      "TRACE_FEE_TRANSFER_FIELDS_NOT_SUPPORTED": 29,
+      "MALFORMED_OR_UNBOUND_LOG:v4 manager/poolId/hook binding unknown or ambiguous": 10,
+      "MALFORMED_OR_UNBOUND_LOG:Transfer topics count": 7,
+      "LIQUIDITY_EVENT_PRESENT": 1,
+      "MALFORMED_OR_UNBOUND_LOG:SWAP_POOL_BINDING_UNKNOWN": 11,
+      "LIQUIDITY_ABI_COVERAGE_UNKNOWN": 1,
+      "TRACE_ROOT_REVERT_CONFLICT": 1,
+      "RECEIPT_NOT_SUCCESS": 1
+    },
+    "peak_rss_kib": 568352,
+    "actual_binding_rows": 14514,
+    "correction": "r3 poolbinding/decimal context loaded exactly as worker actualsample command"
+  },
+  "verified_capture_counts": {
+    "candidate_tx": 11017,
+    "candidate_blocks": 9480,
+    "complete_candidate_receipt_blocks": 9479,
+    "complete_candidate_trace_blocks": 9263,
+    "candidate_trace_unknown_tx": 274,
+    "candidate_trace_unknown_blocks": 217,
+    "pool_bound_rows": 14514,
+    "pool_all_rows": 27140,
+    "pool_unknown_rows": 12626,
+    "v4_historical_initialize_verified": 170,
+    "v4_ids_withoutwindow_initialize": 1676,
+    "previously_unreserved_trace_requests_executed": 9812,
+    "previous_reserved_missing_keptunknown": 131
+  },
+  "disposition": "PARTIAL_DATA_ACCEPTED; ONLINE_COLLECTOR_NOT_MERGED_OR_APPROVED; WINNABILITY_UNKNOWN",
+  "blocking": [
+    "35/35 EXECUTOR_PROOF_MISSING",
+    "29/35 TRACE_FEE_TRANSFER_FIELDS_NOT_SUPPORTED",
+    "35/35 L1_DATA_FEE_UNKNOWN",
+    "historical USD unavailable",
+    "same-trigger pairing/k0 missing",
+    "recording lowerbound85023250 containsR041 needsseparateprovenance",
+    "online collectorhasnoautomaticlaggate andreference403 UNKNOWN proceeded; future mustautopause"
+  ],
+  "new_schedule_dispatch_pid_checks": {
+    "R046-timeboost-medium-1358": {
+      "worker_pid": "",
+      "independent_guard_pid": ""
+    },
+    "R046-probe-ready-medium-1358": {
+      "worker_pid": "85123 85121 136576 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox -",
+      "independent_guard_pid": "85126 85121   1808 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 85123 R046-probe-ready-medium-1358 DONE"
+    },
+    "LH1-high-renewal-1320": {
+      "worker_pid": "85124 85122 133904 /opt/homebrew/bin/codex exec resume 01a12aea-5bdc-7391-8375-fbaf49079b01 --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox -",
+      "independent_guard_pid": "85125 85122   1808 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 85124 LH1-high-renewal-1320 DONE"
+    }
+  },
+  "future_online_gate": "nice10 job4GB/researchtotal8GB16threads; >50orUNKNOWN PAUSE beforeheavyrequest"
+}

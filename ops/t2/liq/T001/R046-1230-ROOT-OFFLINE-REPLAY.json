@@ -1,0 +1,64 @@
+{
+  "offline_network": "disabled",
+  "independent_membership": [
+    {
+      "block": "0x5115aa2",
+      "tx_n": 7,
+      "receipt_membership": true,
+      "trace_membership": true
+    },
+    {
+      "block": "0x5115aa3",
+      "tx_n": 10,
+      "receipt_membership": true,
+      "trace_membership": true
+    },
+    {
+      "block": "0x5115b58",
+      "tx_n": 3,
+      "receipt_membership": true,
+      "trace_membership": true
+    },
+    {
+      "block": "0x5115b59",
+      "tx_n": 7,
+      "receipt_membership": true,
+      "trace_membership": true
+    },
+    {
+      "block": "0x51c81e9",
+      "tx_n": 3,
+      "receipt_membership": true,
+      "trace_membership": true
+    },
+    {
+      "block": "0x51c81ea",
+      "tx_n": 5,
+      "receipt_membership": true,
+      "trace_membership": true
+    }
+  ],
+  "analysis_semantic_equal": true,
+  "rank_semantic_equal": true,
+  "n_eligible_arbs": 0,
+  "receipt_n": 35,
+  "k1_ours": 0,
+  "k1_opponent": 0,
+  "rejection_reasons": {
+    "L1_DATA_FEE_UNKNOWN": 35,
+    "EXECUTOR_PROOF_MISSING": 35,
+    "CYCLE_PATH_UNKNOWN_OR_OPEN": 35,
+    "START_ASSET_NONPOSITIVE": 35,
+    "TRACE_FEE_TRANSFER_FIELDS_NOT_SUPPORTED": 29,
+    "MALFORMED_OR_UNBOUND_LOG:v4 manager/poolId/hook binding unknown or ambiguous": 10,
+    "MALFORMED_OR_UNBOUND_LOG:Transfer topics count": 7,
+    "LIQUIDITY_EVENT_PRESENT": 1,
+    "MALFORMED_OR_UNBOUND_LOG:SWAP_POOL_BINDING_UNKNOWN": 11,
+    "LIQUIDITY_ABI_COVERAGE_UNKNOWN": 1,
+    "TRACE_ROOT_REVERT_CONFLICT": 1,
+    "RECEIPT_NOT_SUCCESS": 1
+  },
+  "peak_rss_kib": 568352,
+  "actual_binding_rows": 14514,
+  "correction": "r3 poolbinding/decimal context loaded exactly as worker actualsample command"
+}
