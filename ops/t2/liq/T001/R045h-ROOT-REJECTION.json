@@ -1,0 +1,39 @@
+{
+  "delivery": "1fa86a80",
+  "root_tests_pass": 12,
+  "real_summary": {
+    "sample_n": 0,
+    "borrow_count": 0,
+    "donation_count": 0,
+    "is_degenerate": true,
+    "evidence_status": "DEGENERATE",
+    "tier_decision": "\u4f4e\u6210\u672c\u5f85\u547d",
+    "decision_reason": "\u89c2\u6d4b\u6837\u672c\u91cf n=0 < 3\uff0c\u5c5e\u4e8e\u6781\u5c0f/\u96f6\u6837\u672c\u9000\u5316 (DEGENERATE)\uff1b\u4f9d\u636e G015 \u653f\u7b56\uff0c\u6570\u636e\u4e0d\u8db3\u4e0e\u653e\u5f03\u4e25\u683c\u533a\u5206\uff0c\u5f53\u524d\u79bb\u7ebf\u8bed\u6599\u8986\u76d6\u4e0b\u65e0\u8bc1\u4f2a\u4e8b\u5b9e\uff0c\u589e\u91cf\u57fa\u7840\u8bbe\u65bd\u6210\u672c\u4e3a 0.0 \u7f8e\u5143\uff0c\u7ef4\u6301\u4f4e\u6210\u672c\u5f85\u547d\uff08\u5f85\u8865\u8bc1\uff09\uff1b\u89e6\u53d1\u6761\u4ef6\u4e3a\uff1a\u540e\u7eed\u76d1\u63a7\u7a97\u53e3\u4e2d\u6355\u83b7\u771f\u5b9e\u6807\u51c6 V3 Flash \u4e8b\u4ef6\u4e14\u53ef\u8fbe\u51c0\u5229\u6d4b\u7b97\u540c\u65f6\u95f4\u5c3a\u5ea6 >= \u589e\u91cf\u8bbe\u65bd\u6210\u672c\u3002",
+    "cost_ratio": "\u514d\u8d39\u6863/\u6bd4\u4f8b\u4e0d\u9002\u7528",
+    "incremental_infra_cost_usd": 0.0,
+    "clean_receipts_analyzed": 40183,
+    "complete_blocks": 3104,
+    "single_tx_receipts": 430,
+    "block_gaps_count": 1790,
+    "isolated_conflicts_count": 0,
+    "negative_samples_count": 3
+  },
+  "submitted_report_contains_synthetic_fixture": true,
+  "submitted_report_complete_blocks": 1,
+  "actual_complete_blocks": 3104,
+  "missing_metadata_event": {
+    "error": null,
+    "is_known_v3": false,
+    "classification": "confirmed_borrow",
+    "borrow_confirmed": true
+  },
+  "blockers": [
+    "Committed report overwritten by synthetic tests; wrong location/no DONE label",
+    "Unknown mapping still confirmed_borrow",
+    "No receipt log identity de-dup/content conflict quarantine; malformed flash errors discarded without counter",
+    "Swap counts topic-only without strict ABI",
+    "Economic tier PROCEED on borrow_count>0; ABANDON on count>=3 but no borrow; cost hardcoded0",
+    "Pipeline writes cwd report in every synthetic test"
+  ],
+  "code_sha256": "84e499df46d5eb68c56af639a97a3486bb05b219b6e0bbfcd720450cd75276ee"
+}
