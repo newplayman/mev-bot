@@ -1,0 +1,13 @@
+{
+  "status": "ACCEPTED_FOR_ROOT_LAUNCH_WITH_REFRESHED_PREFLIGHT",
+  "candidate": "3692ed36",
+  "root_tests": "2unittestPASS0.001s",
+  "controller_sha": "2dcf944eb7a3b8aeaf271ea52283aa7dc1d692714eb65bdc071f608ff1ab6314",
+  "runner_sha": "7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0",
+  "binary_sha": "d57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae",
+  "worker_health_age_ns": 824934817,
+  "recorder_deadline": "2026-10-12T09:06:33.928397Z",
+  "probe_authorization": "user10/9 and08:20 and10:30",
+  "scope": "uniqueEOA zeroemptyselftransfer50 route25/25 >=6s unknownstop",
+  "root_watcher_required": true
+}
