@@ -271,7 +271,7 @@ class StateRpcUnitTests(unittest.TestCase):
             sel_bad = client.select_source()
             self.assertFalse(sel_bad["key2_chain_ok"])
 
-            # 3. auto mode: home lag <= 5, syncing=false, chain=4663 -> selects home_rh
+            # 3. auto mode: home lag <= 20, syncing=false, chain=4663 -> selects home_rh
             client_auto = state_rpc.StateRpcClient(
                 mode="auto",
                 budget_manager=mgr,
@@ -288,7 +288,7 @@ class StateRpcUnitTests(unittest.TestCase):
             self.assertEqual(sel_auto["selected_source"], "home_rh")
             self.assertEqual(sel_auto["head_diff"], 0)
 
-            # 4. auto mode: lag = 6 (> 5) -> fall back to key2_rh
+            # 4. auto mode: lag = 6 -> selects home_rh under the 20-block limit
             orig_dispatch = client_auto.dispatch_raw
             def mock_dispatch(source_label, method, params, *args, **kwargs):
                 if source_label == "home_rh" and method == "eth_blockNumber":
@@ -299,8 +299,22 @@ class StateRpcUnitTests(unittest.TestCase):
 
             client_auto.dispatch_raw = mock_dispatch
             sel_lag6 = client_auto.select_source()
-            self.assertEqual(sel_lag6["selected_source"], "key2_rh")
+            self.assertEqual(sel_lag6["selected_source"], "home_rh")
             self.assertEqual(sel_lag6["head_diff"], 6)
+
+            # Boundary: a 20-block gap qualifies; a 21-block gap falls back.
+            for gap, expected in ((20, "home_rh"), (21, "key2_rh")):
+                def mock_dispatch_gap(source_label, method, params, *args, **kwargs):
+                    if source_label == "home_rh" and method == "eth_blockNumber":
+                        res = orig_dispatch(source_label, method, params, *args, **kwargs)
+                        res["raw"]["result"] = hex(100 - gap)
+                        return res
+                    return orig_dispatch(source_label, method, params, *args, **kwargs)
+
+                client_auto.dispatch_raw = mock_dispatch_gap
+                sel_gap = client_auto.select_source()
+                self.assertEqual(sel_gap["selected_source"], expected)
+                self.assertEqual(sel_gap["head_diff"], gap)
 
             # 5. auto mode: syncing is true -> fall back to key2_rh
             client_auto.dispatch_raw = orig_dispatch
@@ -308,6 +322,19 @@ class StateRpcUnitTests(unittest.TestCase):
             sel_sync = client_auto.select_source()
             self.assertEqual(sel_sync["selected_source"], "key2_rh")
             self.assertFalse(sel_sync["home_syncing_false"])
+
+            # Wrong home chain also falls back to key2_rh.
+            FakeRpcServer.mode = "ok"
+            def mock_dispatch_wrong_home_chain(source_label, method, params, *args, **kwargs):
+                res = orig_dispatch(source_label, method, params, *args, **kwargs)
+                if source_label == "home_rh" and method == "eth_chainId":
+                    res["raw"]["result"] = "0x1"
+                return res
+
+            client_auto.dispatch_raw = mock_dispatch_wrong_home_chain
+            sel_wrong_home_chain = client_auto.select_source()
+            self.assertEqual(sel_wrong_home_chain["selected_source"], "key2_rh")
+            self.assertFalse(sel_wrong_home_chain["home_chain_ok"])
 
             # 6. auto mode: home HTTP 503 -> fall back to key2_rh
             def mock_dispatch_503(source_label, method, params, *args, **kwargs):

@@ -5,6 +5,8 @@ tools/lb_state_rpc.py
 Isolated, sanitized, budgeted RPC state source client for L-B observer.
 Enforces:
 - Modes: key2 or auto
+- In auto mode, home_rh qualifies only when chainId is 4663, eth_syncing is false,
+  and its latest block is within 20 blocks of key2_rh.
 - Whitelist methods: eth_chainId, eth_call, eth_blockNumber, eth_syncing
 - Whitelist hostnames:
     - home_rh: http://192.168.3.111:8547 (exact IP:8547, no query/fragment/auth)
@@ -60,6 +62,7 @@ ALCHEM_CU_TABLE: Dict[str, int] = {
 ALLOWED_METHODS = set(ALCHEM_CU_TABLE.keys())
 DEFAULT_SHARED_CU_CAP = 150_000
 DEFAULT_RUN_HTTP_CAP = 500
+AUTO_HOME_MAX_HEAD_GAP = 20
 CHAIN_ID_HEX = "0x1237"
 CHAIN_ID_INT = 4663
 HOME_ENDPOINT = "http://192.168.3.111:8547"
@@ -568,8 +571,8 @@ class StateRpcClient:
             Home is selected ONLY IF:
                 home chainId == 4663 ('0x1237') and no error
                 AND home eth_syncing is False and no error
-                AND abs(key2_head - home_head) <= 5
-            Otherwise fall back to key2_rh (lag > 5, syncing=True, or home unreachable).
+                AND abs(key2_head - home_head) <= AUTO_HOME_MAX_HEAD_GAP
+            Otherwise fall back to key2_rh (larger lag, syncing=True, or home unreachable).
             If key2_rh chainId != 4663 or error present, fail-closed.
         Returns:
             Selection record containing 'probes' list for ledger recording.
@@ -688,9 +691,12 @@ class StateRpcClient:
                     if k2_head is not None and home_head is not None:
                         head_diff = abs(k2_head - home_head)
 
-                    if home_chain_ok and home_syncing_false and head_diff is not None and head_diff <= 5:
+                    if home_chain_ok and home_syncing_false and head_diff is not None and head_diff <= AUTO_HOME_MAX_HEAD_GAP:
                         home_selected = True
-                        decision_reason = f"HOME_QUALIFIED: diff={head_diff} <= 5, syncing=false, chain=4663"
+                        decision_reason = (
+                            f"HOME_QUALIFIED: diff={head_diff} <= {AUTO_HOME_MAX_HEAD_GAP}, "
+                            "syncing=false, chain=4663"
+                        )
                     else:
                         decision_reason = (
                             f"HOME_UNQUALIFIED: chain_ok={home_chain_ok}, syncing_false={home_syncing_false}, "
