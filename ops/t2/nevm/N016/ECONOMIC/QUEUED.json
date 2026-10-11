@@ -1,0 +1,13 @@
+{
+  "utc": "2026-10-11T02:36:24.699972+00:00",
+  "scheduler_pid": 93522,
+  "watcher_pid": 93523,
+  "state": "WAITING_FOR_LUNA_SLOT",
+  "budget_seconds": 2700,
+  "planned_chains": [
+    "NEAR",
+    "TRON",
+    "INJECTIVE"
+  ],
+  "long_tail_policy": "QTUM/ARCHWAY finish current run; no retries; no new low-volume chains"
+}

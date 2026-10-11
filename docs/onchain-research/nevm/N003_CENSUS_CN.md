@@ -215,3 +215,5 @@ N015 T071 Secret：21manifest bytes/SHA/3单笔raw/TX hash实核，secret-4约36
 N015 T072 Qtum：9缓存SHA/8manifest GET实核，4schema200+4本机API错误，0链上样本；README另存，旧6GET修正。原一级01:45Z授权误作deadline导致提前退出，按v2 spec歧义规则同档medium唯一重派，在原03:06:58Z硬截止剩余预算内，不升级/不加45min。文档字段不代表live raw，连接失败不推全链不可用；所有闭环经济UNKNOWN，低成本待命研究暂存，待续作验收。与CKB<=2并发。
 
 | CKB T073 | 文档+tip有限接受，17SHA/0真实tx | 严格候选/净额/可达UNKNOWN | 覆盖比UNKNOWN | 爆发UNKNOWN | 低成本待命（研究暂存） | tip20700038；13synthetic tests不当raw；Archway接续 |
+
+| N016 T074优先级 | 30日均DEX≥5M；NEAR192.35M/Tron63.86M/Injective12.10M | 共用闭环函数离线冻结raw，经济待交 | 覆盖比UNKNOWN | 设施UNKNOWN | 三档待证；停止长尾扩张 | scheduler93522待空位，≤2luna |

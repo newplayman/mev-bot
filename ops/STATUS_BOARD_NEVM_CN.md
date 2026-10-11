@@ -109,3 +109,5 @@
 | 2026-10-11T02:26:36.990778+00:00 | NEVM T072 | [DONE] Qtum9cache SHA/8GET部分证据核实，01:45授权误当deadline已澄清；原剩余预算同档medium唯一重派截止03:06:58Z，与CKB实际2并发 | REPORT-T072.md |
 
 | 2026-10-11T02:32:36.656279+00:00 | NEVM T073 | [DONE] CKB17SHA/5request/13合成tests有限接受，0tx/经济UNKNOWN；Archway medium实启，与Qtum2并发 | REPORT-T073.md |
+
+| 2026-10-11T02:36:59.256091+00:00 | NEVM T074 | [DONE] N016排名已交，选NEAR/Tron/Injective；停止长尾重派；经济排队脚本实启，待现2luna空位 | REPORT-T074.md |

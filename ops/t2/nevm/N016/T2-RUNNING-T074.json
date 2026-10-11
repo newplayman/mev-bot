@@ -1,0 +1,15 @@
+{
+  "utc": "2026-10-11T02:36:59.256091+00:00",
+  "actual_ps": "93522 00:35 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N016/ECONOMIC/runner.py\n93523 00:35 /bin/sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N016/ECONOMIC/watcher.sh 93522 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3 ECONOMIC /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N016/ECONOMIC\n",
+  "executor_started": false,
+  "existing_luna_pids": [
+    91433,
+    92625
+  ],
+  "queued_chains": [
+    "NEAR",
+    "TRON",
+    "INJECTIVE"
+  ],
+  "max_luna": 2
+}

@@ -1,0 +1,94 @@
+{
+  "overview": {
+    "url": "https://api.llama.fi/overview/dexs",
+    "utc": "2026-10-11T02:33:33.225662+00:00",
+    "status": 200,
+    "bytes": 20484833,
+    "sha256": "d3325fb11c503c26597d807c0052851b70401addcb7a1993f9a2a6a31e4397ce"
+  },
+  "formula": "API chain total30d / 30; overview protocol-breakdown sums preliminary only",
+  "chain_receipts": [
+    {
+      "chain": "Injective",
+      "url": "https://api.llama.fi/overview/dexs/Injective?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:26.794441+00:00",
+      "status": 200,
+      "bytes": 8818,
+      "sha256": "4a2286d82973cd3048b3ea9fd8a4cb52b743c9220714821b33790cf86dea3e94",
+      "total30d": 362904669.26,
+      "avg30d": 12096822.308666667
+    },
+    {
+      "chain": "Aptos",
+      "url": "https://api.llama.fi/overview/dexs/Aptos?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:30.333058+00:00",
+      "status": 200,
+      "bytes": 23953,
+      "sha256": "b797ab89eed003bf20935ecd6bac407dadb3adb0caf4dced8de4c45d40eae607",
+      "total30d": 183368655.9,
+      "avg30d": 6112288.53
+    },
+    {
+      "chain": "Near",
+      "url": "https://api.llama.fi/overview/dexs/Near?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:19.405064+00:00",
+      "status": 200,
+      "bytes": 12982,
+      "sha256": "7b93fe0489edf3133639b8fae646200a42c72045f17cc444c9f675371c3c8eee",
+      "total30d": 5770640643.79,
+      "avg30d": 192354688.12633333
+    },
+    {
+      "chain": "Tron",
+      "url": "https://api.llama.fi/overview/dexs/Tron?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:23.246605+00:00",
+      "status": 200,
+      "bytes": 11619,
+      "sha256": "e2d11fafab562eab3c2e55790f7db0ff1ac2169c176e0a59a83dd26803395258",
+      "total30d": 1915692599,
+      "avg30d": 63856419.96666667
+    },
+    {
+      "chain": "TON",
+      "url": "https://api.llama.fi/overview/dexs/TON?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:38.461946+00:00",
+      "status": 200,
+      "bytes": 21843,
+      "sha256": "5a7d4d1e93fa5a58934dfdcf0522962dcd1b0392354570b8135714158a23d02f",
+      "total30d": 142280057.16000003,
+      "avg30d": 4742668.572000001
+    },
+    {
+      "chain": "Osmosis",
+      "url": "https://api.llama.fi/overview/dexs/Osmosis?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:43.543558+00:00",
+      "status": 200,
+      "bytes": 5543,
+      "sha256": "f103a6532a5f45edb0cb238e8567fcaf5fb9694b1d8acc2c3d068a1643e7a049",
+      "total30d": 28883615,
+      "avg30d": 962787.1666666666
+    },
+    {
+      "chain": "Hyperliquid L1",
+      "url": "https://api.llama.fi/overview/dexs/Hyperliquid%20L1?excludeTotalDataChart=true&excludeTotalDataChartBreakdown=true",
+      "utc": "2026-10-11T02:34:14.894647+00:00",
+      "status": 200,
+      "bytes": 242286,
+      "sha256": "7dec5157a4e22dc4f46f69de79f5f644d9cee75599b96a35c77bb9319551f78e",
+      "total30d": 9509453728.490002,
+      "avg30d": 316981790.94966674
+    }
+  ],
+  "reject_global_sum_as_exact": {
+    "sum_protocol_chain_breakdowns": 305294473414.79004,
+    "api_global_total30d": 291457540319.9402,
+    "difference": 13836933094.849854
+  },
+  "hypercore_spot_total30d": 4452312308,
+  "selected": [
+    "NEAR",
+    "TRON",
+    "INJECTIVE"
+  ],
+  "selected_reason": "descending verified chain daily mean among first-batch chains with frozen native transaction raw; HyperCore snapshot and HyperEVM receipts do not establish native fills"
+}
