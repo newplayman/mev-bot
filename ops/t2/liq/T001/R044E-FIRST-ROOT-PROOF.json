@@ -1,0 +1,26 @@
+{
+  "raw_cases": [
+    {
+      "line": 1,
+      "reason": "MISSING_LOCAL_MARKET_REFERENCE",
+      "raw_sha256": "b5375a4d338a88ee6406e66c00e171bf3713f6d02f8a5330fbed593230101f1d",
+      "cycle_pools": [
+        "0x4ef94cd1ab45ebbb50f9e73cd6e45c5027caa3f7",
+        "0xb51d3b81eb40f233919af58bf8bca4a57e07192b",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+      ]
+    },
+    {
+      "line": 1486,
+      "reason": "MISSING_POOL_STATE: 0x046065811b573c0f01ba2b2cf2b69c30b4581e9b72f1a1a9960a773bb8f165fd",
+      "raw_sha256": "081cc7c75744839db5c9577be778fc7ac7df1406342f598b596f6590d816e579",
+      "cycle_pools": [
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "0x647d6b700c120398dbbff556abce98c35c192e77",
+        "0x046065811b573c0f01ba2b2cf2b69c30b4581e9b72f1a1a9960a773bb8f165fd"
+      ]
+    }
+  ],
+  "manifest_inputs": 11,
+  "outputs_verified": 11
+}

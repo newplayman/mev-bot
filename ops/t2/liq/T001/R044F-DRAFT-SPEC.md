@@ -21,3 +21,5 @@ Hit：order信号N的池集合⊆对手池集合且成交N+1..N+3；FN：对手�
 后采预算/方法和停止条件须一级放行明确：receipt/fulltx优先batch，沿用只读gate按元素记账，任何网络UNKNOWN锁存；不自动沿用或增加key3预算。
 交付：REPORT-R044F.md≤25行、逐笔Hit/FN/FP CSV、相对R044C/D/E计数与缺陷变化、SHAmanifest、命令和实际输出；根抽3Hit/3FN/3FP逐字对raw。
 待一级确定：平台兼容方案、链头新鲜度阈值、家庭节点rps/切片/后采请求预算与启动放行。当前状态NOT_STARTED。
+
+一级01:28Z补充已纳入：①优先同源码commit在Mac编aarch64-apple-darwin，报告“同源不同二进制”，冻结输入离线重放与d343逐条一致后才可候选；②家庭Linux直接运行d343需用户账号；③Ohio经Tailscale需用户执行tailscale up。仅①离线准备已派，源commit/binary对应与重放完整性未证则不放行。

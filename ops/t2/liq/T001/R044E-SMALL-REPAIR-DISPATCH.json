@@ -1,0 +1,14 @@
+{
+  "task": "R044E-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044E-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium/ops/t2/liq/T001/R044E-SMALL-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T01:32:11.435400+00:00",
+  "deadline_utc": "2026-10-11T02:07:39.470300+00:00",
+  "rationale": "One small repair in original45min budget: real negative tests/SHA fail-closed/dynamic denominators",
+  "worker_pid": 73868,
+  "wrapper_pid": 73867,
+  "independent_guard_pid": 73869
+}

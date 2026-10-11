@@ -1,0 +1,13 @@
+{
+  "task": "R044F-offline-flash-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044F-offline-flash-medium",
+  "model": "gemini-3.8-flash-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/ops/t2/liq/T001/R044F-OFFLINE-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T01:32:49.256546+00:00",
+  "deadline_utc": "2026-10-11T02:17:49.256546+00:00",
+  "rationale": "Tier1 01:28Z authorizes offline Mac build/replay preparation; v2 first tier; no online run",
+  "worker_pid": 74194,
+  "wrapper_pid": 74193,
+  "independent_guard_pid": 74195
+}
