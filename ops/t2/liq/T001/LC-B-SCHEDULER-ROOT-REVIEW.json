@@ -1,0 +1,25 @@
+{
+  "status": "BLOCKED_UNREVIEWED_SCHEDULER_ROOT_STOP",
+  "reported_failed_old_pid": 20903,
+  "actual_new_scheduler": 20996,
+  "guard": 20997,
+  "model": 96958,
+  "root_actions": "SIGTERMexactargvownedmodelandscheduler",
+  "preserved_baseline_sha": "f8c058b28cd8697494ff1c40574014492953fc4594b622601dcf66e6fc1944df",
+  "observed_event_types": [
+    "baseline",
+    "scheduler_start"
+  ],
+  "repair_dispatch": {
+    "task": "LC-B-medium-root-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lc-b-1125",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-B-medium-root-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/lc/LC-B-medium-root-repair/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T11:56:51.943987+00:00",
+    "deadline_utc": "2026-10-11T12:03:23.903539+00:00",
+    "session_id": "01a12ab4-11d6-7381-93bf-025b0a048b38",
+    "rationale": "rootstoppedunreviewedscheduler; originalone deliveryrepair no workerlongrun"
+  }
+}
