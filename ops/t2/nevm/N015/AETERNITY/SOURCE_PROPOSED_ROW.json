@@ -1,0 +1,7 @@
+{
+  "chain": "AETERNITY",
+  "strict_loop_count": "UNKNOWN",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "classification": "待一级裁决",
+  "basis": "Window of 14 key blocks (1365261-1365274, ~62.59m, 6699 txs) yielded n=0 DEX swap calls. 6208 contract calls are token transfers (AEX9 RPT). No live >=2 DEX pool cyclic arbitrage observed; criterion degenerate; strictly recorded as UNKNOWN."
+}

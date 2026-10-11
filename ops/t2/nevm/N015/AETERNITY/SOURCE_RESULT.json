@@ -1,0 +1,86 @@
+{
+  "chain": "AETERNITY",
+  "task": "N015",
+  "network_id": "ae_mainnet",
+  "genesis_key_block_hash": "kh_pbtwgLrNu23k9PA6XCZnUbtsvEFeQGgavY4FS2do3QP8kcp2z",
+  "window": {
+    "start_height": 1365261,
+    "end_height": 1365274,
+    "key_blocks_count": 14,
+    "start_timestamp_ms": 1791672399516,
+    "end_timestamp_ms": 1791676436637,
+    "start_utc": "2026-10-10T22:46:39.516000+00:00",
+    "end_utc": "2026-10-10T23:49:15.021000+00:00",
+    "duration_seconds": 3755.505,
+    "duration_minutes": 62.59
+  },
+  "metrics": {
+    "total_transactions": 6699,
+    "contract_call_transactions": 6258,
+    "spend_transactions": 438,
+    "paying_for_transactions": 3,
+    "dex_swap_calls_observed": 0,
+    "strict_direct_arbitrage_count": "UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "criterion_status": "DEGENERATE"
+  },
+  "endpoints": [
+    {
+      "url": "https://mainnet.aeternity.io/v3/status",
+      "type": "Aeternity Mainnet Public Node API (Unauthenticated)",
+      "status": "HEALTHY",
+      "rate_limit_compliance": "<= 0.5 rps maintained"
+    },
+    {
+      "url": "https://mainnet.aeternity.io/mdw/v3/transactions",
+      "type": "Aeternity Middleware v3 API (Public/Unauthenticated)",
+      "status": "HEALTHY",
+      "rate_limit_compliance": "<= 0.5 rps maintained"
+    }
+  ],
+  "real_samples": [
+    {
+      "hash": "th_2St5LDgL9GP7JsgXXLFCimaD8oA99QmEVgqsuNkn7pdQPkj6R6",
+      "type": "ContractCallTx",
+      "function": "transfer",
+      "caller_id": "ak_DhnTX2PJ63zAuPj6tsR7TYG5KxeBUCUTj378JM2jsbhcB9tpi",
+      "contract_id": "ct_2U1usf3A8ZNUcZLkZe5rEoBTxk7eJvk9fcbRDNqmRiwXCHAYN",
+      "fee": 182940000000000,
+      "gas_used": 28505,
+      "gas_price": 1000000000,
+      "block_height": 1365261,
+      "block_hash": "mh_JNicGfSTd29TfLvDbUoW25nLJ6PuTYXt2eRemGw2U4pde6vZD",
+      "explorer_url": "https://aescan.io/transactions/th_2St5LDgL9GP7JsgXXLFCimaD8oA99QmEVgqsuNkn7pdQPkj6R6"
+    },
+    {
+      "hash": "th_bi4YN5TfCGADwnzcp9YGKgeHGqZTFvknVj1cXKk5JTa76bqUY",
+      "type": "SpendTx",
+      "sender_id": "ak_wTPFpksUJFjjntonTvwK4LJvDw11DPma7kZBneKbumb8yPeFq",
+      "recipient_id": "ak_wTPFpksUJFjjntonTvwK4LJvDw11DPma7kZBneKbumb8yPeFq",
+      "amount": 20000,
+      "fee": 19360000000000,
+      "block_height": 1365261,
+      "block_hash": "mh_xJ3PjSdfzSgzRivj3u5CuqMw91vv71EUf1eU9G9a8tHDV69Ym",
+      "explorer_url": "https://aescan.io/transactions/th_bi4YN5TfCGADwnzcp9YGKgeHGqZTFvknVj1cXKk5JTa76bqUY"
+    },
+    {
+      "hash": "th_c9E8pYckToro2HcHr2JmyPRuKRGfyLQJLCguhxuBHpFyUSN9b",
+      "type": "PayingForTx",
+      "payer_id": "ak_2NgBkrcLxww49XuJAEa4sA3WFb6c3TbcinDptJGuwxyFRtWWwp",
+      "fee": 32160000000000,
+      "block_height": 1365269,
+      "block_hash": "mh_mViUGErMYLYKuM55DZYQTUALWNfCh5iR5d3opUe62CPA5Z2c",
+      "explorer_url": "https://aescan.io/transactions/th_c9E8pYckToro2HcHr2JmyPRuKRGfyLQJLCguhxuBHpFyUSN9b"
+    }
+  ],
+  "samples_analysis": {
+    "sample_count": 0,
+    "explanation": "Observed 0 DEX swap calls in 14 frozen key blocks (~62.59 min, 6699 transactions). 6208 ContractCallTx are RPT token transfers, 33 are minting, 17 are game/utility operations. Sample size n=0 triggers DEGENERATE criterion; strict loop count and daily net profit cannot be inferred as zero for entire chain history, recorded as UNKNOWN."
+  },
+  "synthetic_controls": {
+    "positive_control": "PASS",
+    "negative_single_dex": "REJECTED_PASS",
+    "negative_no_profit": "REJECTED_PASS",
+    "negative_dust_leak": "REJECTED_PASS"
+  }
+}

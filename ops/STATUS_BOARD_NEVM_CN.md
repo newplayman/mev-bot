@@ -83,3 +83,5 @@
 | 2026-10-10T23:55:11.636961+00:00 | NEVM T059 | [DONE] Radix两轮manifest/fee有限接受，全链经济UNKNOWN；Aeternity medium实派，当前5执行器 | REPORT-T059.md |
 
 | 2026-10-10T23:59:21.199186+00:00 | NEVM T060 | [DONE] Hedera两轮raw资产流/payer费有限接受，全链经济UNKNOWN；Vite medium实派，当前5执行器 | REPORT-T060.md |
+
+| 2026-10-11T00:07:29.555303+00:00 | NEVM T061 | [BLOCKED] Aeternity静态合成测试/窗口冲突拒收，72SHA/6699raw核实，high冻结修复实派，当前5执行器 | REPORT-T061.md |

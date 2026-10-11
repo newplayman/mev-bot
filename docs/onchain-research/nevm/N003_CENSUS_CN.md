@@ -189,3 +189,5 @@ N015 T058 Mina：25连续raw SHA/stateHash/60userCommands/0zkapp与三command载
 N015 T059 Radix：high修提款owner反例，5tests实跑通过；63HTTP SHA/59raw/3manifest账本核实，success28/failure31、对应费用32.798654397113333332/35.28843324549XRD独立重算。两轮后仅manifest/余额/费用有限接受，strict9/候选净428.5463未证完整pool/gross/同payer失败费不采，全链经济UNKNOWN，低成本待命研究建议；不第三审。接Aeternity未触达medium45min。
 
 N015 T060 Hedera：high175SHA/3raw/10calls与3tests实核，库存反例已拒。只接受合约raw token流与payer fee；5success/5revert费128027016/28519080tinybar，token精度缺证不可标tinybar。strict0仅缺证未确证，不推全链零；source缺证即放弃拒收，低成本待命研究建议。owner/pool/payer全量失败覆盖/tips/decimals/全链净可达均UNKNOWN，按两轮不第三审。接Vite/ViteX首次medium45min。
+
+N015 T061 Aeternity：72HTTP SHA/6699unique/3真实raw核实，6258call/438spend/3payingFor；原7tests实际exit0但synthetic判断字面量拒收，RESULT末timestamp与raw key摘要不一致，交易micro范围与key anchor分列。首档交付拒收，全链经济UNKNOWN，不把function名0检测当生态零；high冻结45min修复实派。

@@ -240,3 +240,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-10T23:59:21.199186+00:00 | N015-HEDERA两轮有限接受 | 原medium/high；二级175SHA/3raw/10calls/3tests | source45380664 | LIMITED_RAW_CONTRACT_TRANSFERS_PAYER_FEES_ACCEPTED | 库存反例修复；5成功/5失败费128027016/28519080tinybar实核，token精度/owner/pool/完整payer未知，源放弃建议不采，不第三审 |
 | 2026-10-10T23:59:21.199186+00:00 | N015-VITE未触达接续 | flash-medium首档45min | nevm/n015-vite | RUNNING截止2026-10-11T00:43:52.716646+00:00 | 用户广覆盖，DAG/snapshot/send-receive/ViteX结算不同模型；免费只读，非原子线索分列 |
+
+| 2026-10-11T00:07:29.555303+00:00 | N015-AETERNITY首档FAIL→high | flash-medium→flash-high一次45min | nevm/n015-aeternity | RUNNING截止2026-10-11T00:52:05.096959+00:00 | 72SHA/6699unique/3raw核实；synthetic PASS字面量/7tests只比较字符串；RESULT timestamp与原始摘要冲突，T2-MEDIUM-FAIL.json，冻结离线修复 |
