@@ -1,2 +1,79 @@
 root agent idle; waiting up to 30m0s for 1 background task(s)
 I have launched the sample transaction receipt retrieval task and am waiting for the RPC queries to complete.
+I have initiated the batch retrieval of all historical transaction senders from the public RPCs and am waiting for the batch queries to finish.
+I have launched the raw sample receipts saving process and am waiting for it to finish.
+I have initiated the update for rETH and wstETH historical prices and am waiting for the request to complete.
+### 任务 N-J2：Morpho Midnight 清算的经济性与到期日历执行报告
+
+所有研究工作已全部完成并已提交至 Git 版本库（commit `977a205d`）。以下为按要求逐项陈述的核心事实与证据：
+
+---
+
+#### 1. 清算激励公式与 `seized_assets=0` 机制剖析
+- **价格来源**：调用各抵押品预言机 `IOracle(_collateralParam.oracle).price()`，定标刻度为 `ORACLE_PRICE_SCALE`（`1e36`），行号：[`Midnight.sol` L602-604](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L602-L604)。
+- **激励因子公式**：
+  - **健康度清算（Normal Mode）**：`lif = _maxLif = maxLif(lltv, liquidationCursor)`（行号：[`Midnight.sol` L638-639, L642](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L638-L642)），其中 `maxLif = WAD * WAD / (WAD - liquidationCursor * (WAD - lltv) / WAD)`（行号：[`Midnight.sol` L224-225](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L224-L225)）。
+  - **到期后清算（Post-Maturity Mode）**：`lif = min(_maxLif, WAD + (_maxLif - WAD) * (block.timestamp - market.maturity) / TIME_TO_MAX_LIF)`（行号：[`Midnight.sol` L640-642](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L640-L642)）。在到期瞬间 `lif = 1.0 WAD`（无额外奖励/平价清算），随后线性上升至 `_maxLif`。
+- **清算抵押品折算公式**：
+  - 若输入偿还借款：`seizedAssets = repaidUnits.mulDivDown(lif, WAD).mulDivDown(1e36, liquidatedCollatPrice)`（行号：[`Midnight.sol` L647](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe/raw/Midnight.sol#L647)）。
+- **`seized_assets=0` 笔数的底层真相**：
+  - 历史 42 笔（全在 2026-10-09 的批量交易 `0xc01a58f0` 中 38 笔、`0xa9d1d2f2` 中 4 笔）清算人传入偿还债务为 3 ~ 773 wei 的微尘债务（价值低于 $0.0001 USD）。抵押品 cbBTC 精度仅为 8 位（1 satoshi = 1e-8 BTC ≈ $0.0008 USD），由于整数整除 `mulDivDown` 向下取整截断为 0。
+  - **清算人所得**：拿到了 **0 抵押品**（代币转账 Transfer 金额为 0），反倒垫付了微尘偿还代币与 Gas，单笔微幅亏损，属于批量清理微尘仓位的附属操作。
+
+---
+
+#### 2. 全部 514 笔历史清算汇总（按 Tx 去重）
+去重后历史交易共 **449** 笔，全网独立 Caller **17** 个，独立 Tx Sender **15** 个：
+- **按链汇总**：
+  - **Base (8453)**：433 笔交易，独立 Caller 16 个（Top1: `0x6d9dea0ae96156862a534e5016173d3e001cb7d0`，282 笔，65.13%），独立 Sender 14 个（Top1: `0xbc31b8ab181f50c888eb55ef7f8816c4d30a2404`，225 笔，51.96%）。
+  - **Ethereum (1)**：12 笔交易，独立 Caller 2 个（Top1: `0x6d9d...7d0`，7 笔，58.33%），独立 Sender 3 个（Top1: `0xbc31...404`，7 笔，58.33%）。
+  - **Robinhood (4663)**：4 笔交易，独立 Caller 1 个（`0x08e8...990`，4 笔，100%），独立 Sender 为 `UNKNOWN`（无公共 RPC）。
+- **全网 Top1 份额**：Top1 Caller 份额 **64.37%**；Top1 Sender 份额 **51.67%**。
+- **分月统计**：
+  - `2026-07`：292 笔，8 callers，8 senders，Top1 Sender `0xbc31...404`（193 笔，66.10%）。
+  - `2026-08`：76 笔，5 callers，5 senders，Top1 Sender `0x79a15b88173b76693e5786a46a15b26daa999618`（36 笔，47.37%）。
+  - `2026-09`：74 笔，10 callers，9 senders，Top1 Sender `0x79a1...618`（31 笔，41.89%）。
+  - `2026-10`：7 笔，3 callers，4 senders，Top1 Sender `0xbc31...404`（3 笔，42.86%）。
+
+---
+
+#### 3. 10/09 批量 Tx 与最近 10 笔 Tx 经济性核算
+通过 DefiLlama 事件时点价格与节点 Tx Receipt 计算：
+1. `0xc01a58f0` (Base, 53笔): 毛利 **$0.0531**，Gas **$0.0670**，净利 **-$0.0139** USD。
+2. `0xa9d1d2f2` (ETH, 9笔): 抵押品含包装资产 DefiLlama 无价，毛利/净利标 **UNKNOWN**（偿还 $9.71 USDC，Gas **$0.5981**）。
+3. `0x5ad1cf45` (Base): 毛利 $0.1011，Gas $0.1504，净利 **-$0.0492** USD。
+4. `0xc3c032e3` (Base): 毛利 $0.1001，Gas $0.0088，净利 **+$0.0914** USD。
+5. `0xc843c88c` (Base): 毛利 $0.0105，Gas $0.1501，净利 **-$0.1396** USD。
+6. `0x2c19fda9` (Base): 毛利 $0.0123，Gas $0.2404，净利 **-$0.2281** USD。
+7. `0x37f3e473` (ETH): 公共 RPC 裁剪历史收据，毛利/Gas/净利标 **UNKNOWN**。
+8. `0x1dfd3990` (RH 4663): 无公共 RPC，毛利/Gas/净利标 **UNKNOWN**。
+9. `0x012101a0` (Base, 6笔): 毛利 $0.0507，Gas $0.0172，净利 **+$0.0334** USD。
+10. `0x1908f52f` (ETH): 公共 RPC 裁剪历史收据，毛利/Gas/净利标 **UNKNOWN**。
+11. `0xb904d204` (Base): 毛利 $0.0001，Gas $0.3801，净利 **-$0.3800** USD。
+12. `0x90a32cf8` (Base): 毛利 $0.0001，Gas $0.1326，净利 **-$0.1326** USD。
+- **中位数指标**：有效样本中位 Gas **$0.1502** USD，单笔中位净收益 **-$0.1326** USD（处于亏损状态，中位净收益 ≤ Gas）。
+
+---
+
+#### 4. 到期日历（未来 21 天与历史响应）
+- **未来 21 天活跃市场到期点（自 2026-10-11 起共 5 个到期点，36 个市场）**：
+  1. `2026-10-16T15:00:00Z`：1 个市场（TESTUSD 未标价，标 **UNKNOWN**）。
+  2. `2026-10-22T00:00:00Z`：3 个市场，未偿债务估算 **$21,357.37** USD（0.03 WETH + 21,289 USDC）。
+  3. `2026-10-24T00:00:00Z`：2 个市场（RH 代币未标价，标 **UNKNOWN**）。
+  4. `2026-10-25T15:00:00Z`：1 个市场，未偿债务估算 **$0.40** USD。
+  5. `2026-10-30T15:00:00Z`：**29 个市场（超级到期日）**，已知债务估算高达 **$1,600,663.85** USD（>231 WETH + >1,026,270 USDC，因含微尘未标价代币全量标 **UNKNOWN**）。
+- **历史响应延迟**：历史 16 个到期点中，清算机器人在到期后最短仅 **5秒**（2026-09-09）、**7秒**（2026-09-24）、**17秒**（2026-07-31）、**19秒**（2026-08-15）即被触发，主要由 `0x8441...dfe`、`0x6d9d...7d0`、`0x4a2b...6f4` 等机器人第一时间清空。
+
+---
+
+#### 5. 结论判定
+> **判定结果**：**`DATA_BLOCKED`**  
+> **数据变量拼装**：历史到期后清算的 Sender 虽有 **8** 家各 >=3 笔且 Top1 Sender 份额仅 **40.84%**（<80%），但单笔中位净收益为 **-$0.1326** USD（<= 中位 Gas $0.1502 USD），且关键主网清算样本因节点裁剪历史收据或 DefiLlama 缺失代币定价数据受阻，根据判定规则标定为 **`DATA_BLOCKED`**。
+
+---
+
+#### 交付物清单
+- [REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe2/REPORT_CN.md)：共 16 行中文精炼报告。
+- [RESULT.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe2/RESULT.json)：包含所有公式、统计数据、样本核算与日历。
+- [probe2.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe2/probe2.py)：标准库编写，具备 `--online` 在线拉取与离线复跑能力。
+- [SHA256SUMS.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nj-midnight/probe2/raw/SHA256SUMS.txt)：包含 `raw_receipts_sample12.json`、`raw_historical_senders.json`、`raw_defillama_prices.json` 三个原始响应的相对路径 SHA256 校验和。

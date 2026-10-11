@@ -14,3 +14,5 @@
 | 2026-10-11T15:54:10Z | NJ_MIDNIGHT2 经济性+到期日历 | agy flash-medium;激励公式/净收益/到期日历 | wt-c2nevm-nj-midnight / PID 35011 / 60min | RUNNING | NJ_MIDNIGHT2/SPEC.md |
 | 2026-10-11T16:05:10Z | NJ_TERM 验收 | 二级抽查SHA+原始事件 | - | ACCEPTED NOT_CANDIDATE | REPORT-NJ_TERM.md |
 | 2026-10-11T16:06:11Z | N-K NAVI 崩盘日同梯队可行性 (C-002) | agy flash-high(一级指定起档);复用 ng3/ng_gas 本地数据+≤3000 公共 GraphQL 请求,Mac 轻量(<300MB,nice 10),与 C-002"U26D"不同:绝大部分离线 | wt-c2nevm-nk-navi / PID 40616 / 90min | RUNNING | NK/SPEC.md |
+| 2026-10-11T16:17:29Z | NJ_MIDNIGHT2 验收 | 二级抽查SHA+合约行号 | - | ACCEPTED 现状NOT_CANDIDATE | REPORT-NJ_MIDNIGHT2.md |
+| 2026-10-11T16:17:29Z | Midnight 10/30 到期待命 | 守护脚本 alert_midnight_1030.sh(10/31 00:30Z 通知);之后派 agy 读数 | 到期 2026-11-06 | STANDBY | REPORT-NJ_MIDNIGHT2.md |
