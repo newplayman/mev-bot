@@ -1,0 +1,14 @@
+{
+  "task": "R045p-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045p-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045p-luna-medium/ops/t2/liq/T001/R045p-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T03:35:12.823325+00:00",
+  "deadline_utc": "2026-10-11T04:15:12.823325+00:00",
+  "rationale": "R045 next uncovered lifecycle category distinct JIT/backrun/bracket; offline creation/init/first-observed swaps with gap discipline; temporary medium quota;0RPC",
+  "worker_pid": 6854,
+  "wrapper_pid": 6853,
+  "independent_guard_pid": 6855
+}
