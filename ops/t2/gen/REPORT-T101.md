@@ -9,3 +9,4 @@ OKTC/MAP支持topic候选0；无候选不追空fullblock，无新采集。
 FRESH仅1h阈值，MAP负时差不证明同步。闭环/net/infra/G015证据待齐。
 父证据gen/g024y/parent-review1/evidence.json。
 X medium/high实quota失败自动升luna-medium53524守护53525在跑，非已交付。
+主线实际15 passed in 0.03s，合入60e99409。
