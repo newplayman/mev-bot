@@ -1,0 +1,10 @@
+[BLOCKED] NULS N015：共享配额阻塞，无交付
+
+source47cd5ba6b9b22e72929485f32b90de0aec45f89b；接收时自有树状态见T2-AUDIT-T066.json。
+medium rc3；无RESULT/DELIVERY；缓存0文件。
+共享429不算实现失败，不升级/换身份/付费绕配额。
+严格全链/费用总额/日净/可达/覆盖比UNKNOWN；低成本待命（研究暂存建议）。
+不因旧100USD门槛关闭，不把缺证当全链零。
+QUOTA_RESUME：flash-medium同档45min；04:01:31Z后由QUOTA_RESUME_T066 scheduler启动。
+只读免费硬线；无实际执行器启动声明，当前配额阻塞。
+证据ops/t2/nevm/N015/T2-AUDIT-T066.json、各原ENDED/executor.log及续跑QUEUED。

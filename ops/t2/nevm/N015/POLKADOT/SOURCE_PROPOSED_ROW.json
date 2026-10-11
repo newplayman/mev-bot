@@ -1,0 +1,19 @@
+{
+  "chain": "Polkadot Asset Hub (statemint)",
+  "scope": "Frozen 1h window (blocks 21677761..21678060, 300 blocks, 100% census)",
+  "candidate_hashes_screened": 12,
+  "signer_strict_cycles_proven": 0,
+  "n009_reference_usd_day": "UNKNOWN",
+  "our_reachable_net_usd_day": "UNKNOWN",
+  "required_infra_usd_month": 0,
+  "free_data_feasibility": "公开免鉴权 RPC 可获取区块及 Metadata / 事件存储裁剪需索引器 / 可达净利 UNKNOWN",
+  "coverage_ratio": "UNKNOWN (DEGENERATE)",
+  "volume_proxy_90d": "UNKNOWN",
+  "classification": "低成本待命（建议交一级裁决）",
+  "status": "N015 普查完成；全量300块未见闭环原子套利（DEX交互为0），保留免鉴权低频观察",
+  "subscan_sample_links": [
+    "https://assethub-polkadot.subscan.io/extrinsic/21677774-2",
+    "https://assethub-polkadot.subscan.io/extrinsic/21677845-2",
+    "https://assethub-polkadot.subscan.io/extrinsic/21677972-2"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "chain": "WAX",
+  "utc": "2026-10-11T00:30:26.834034+00:00",
+  "source_sha": "ab2207f391e7891ef66370603994580744b5f114",
+  "status": "QUOTA_BLOCKED_PENDING_SAME_TIER_RESUME",
+  "verified_scope": "medium rc3；无RESULT/DELIVERY，缓存0文件；日志429给出恢复04:00:31Z。",
+  "rejected_or_unknown": "RESOURCE_EXHAUSTED不算实现失败，不升级/换身份/付费绕配额。",
+  "whole_chain_strict": "UNKNOWN",
+  "daily_net_usd": "UNKNOWN",
+  "attainable_net_usd": "UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "classification": "低成本待命",
+  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
+  "queued": "QUOTA_RESUME：flash-medium同档45min",
+  "not_before_utc": "2026-10-11T04:01:31+00:00"
+}

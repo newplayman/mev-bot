@@ -1,0 +1,6 @@
+{
+  "utc": "2026-10-11T00:30:26.834034+00:00",
+  "reason": "SHARED_AGY_QUOTA_EXHAUSTED",
+  "not_before_utc": "2026-10-11T04:01:31+00:00",
+  "current_status": "QUOTA_BLOCKED_PENDING_SAME_TIER_RESUME"
+}

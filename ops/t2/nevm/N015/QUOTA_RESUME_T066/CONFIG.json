@@ -1,0 +1,31 @@
+{
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "not_before_utc": "2026-10-11T04:01:31+00:00",
+  "tasks": [
+    {
+      "task": "THORCHAIN-HIGH",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/THORCHAIN/HIGH",
+      "model": "gemini-3.8-flash-high"
+    },
+    {
+      "task": "POLKADOT-HIGH",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/POLKADOT/HIGH",
+      "model": "gemini-3.8-flash-high"
+    },
+    {
+      "task": "WAX-MEDIUM-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/WAX/QUOTA_RESUME",
+      "model": "gemini-3.8-flash-medium"
+    },
+    {
+      "task": "ICON-MEDIUM-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/ICON/QUOTA_RESUME",
+      "model": "gemini-3.8-flash-medium"
+    },
+    {
+      "task": "NULS-MEDIUM-QUOTA-RESUME",
+      "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/NULS/QUOTA_RESUME",
+      "model": "gemini-3.8-flash-medium"
+    }
+  ]
+}

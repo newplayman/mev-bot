@@ -1,0 +1,7 @@
+{
+  "chain": "POLKADOT",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-polkadot",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/POLKADOT/20261010T235114Z",
+  "result_path": "ops/t2/nevm/N015/POLKADOT/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/POLKADOT/DELIVERY_CN.md"
+}

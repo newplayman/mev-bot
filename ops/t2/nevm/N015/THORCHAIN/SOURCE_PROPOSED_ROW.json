@@ -1,0 +1,7 @@
+{
+  "chain": "THORCHAIN",
+  "strict_loop_count": "UNKNOWN (not proven zero; zero candidate in sampled=1662/3462 (48.0%) sample)",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "basis": "Window N=3462 txs (sampled n=1662, coverage=48.0%); internal RUNE hops excluded; strict DEX cycle evidence unproven"
+}

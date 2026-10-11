@@ -1,0 +1,6 @@
+{
+  "utc": "2026-10-11T00:29:31.998151+00:00",
+  "not_before_utc": "2026-10-11T04:01:31+00:00",
+  "reason": "SHARED_AGY_QUOTA_EXHAUSTED_NO_MODEL_BYPASS",
+  "model": "gemini-3.8-flash-medium"
+}

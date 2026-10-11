@@ -93,3 +93,5 @@
 | 2026-10-11T00:21:41.524681+00:00 | NEVM T064 | [DONE] Ontology168block/87event历史账本有限接受，全链经济UNKNOWN；WAXmedium实派，当前4执行器 | REPORT-T064.md |
 
 | 2026-10-11T00:23:31.339923+00:00 | NEVM T065 | [DONE] BCH两轮parsed金额/fee有限接受，全链经济UNKNOWN；NULSmedium实派，当前5执行器 | REPORT-T065.md |
+
+| 2026-10-11T00:30:26.834034+00:00 | NEVM T066 | [BLOCKED] THORChain费用/恒拒分类及Polkadot SCALE归因拒收；WAX/ICON/NULS共享429，实际0运行；5项脚本定时04:01:31Z续跑，PID54930 | REPORT-T066.md |

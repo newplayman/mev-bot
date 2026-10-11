@@ -255,3 +255,13 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 
 | 2026-10-11T00:23:31.339923+00:00 | N015-BCH两轮有限接受 | 原medium/high；二级冻结SHA/666金额/3parsed/actual positive control | source0671715a | LIMITED_PARSED_UTXO_PREVOUT_VALUE_FEE_ACCEPTED | raw HTTP/父prevout未知；循环0改计算但confirmedDEX2字面量拒收，不采总体经济、不第三审 |
 | 2026-10-11T00:23:31.339923+00:00 | N015-NULS未触达接续 | flash-medium首档45min | nevm/n015-nuls | RUNNING截止2026-10-11T01:08:05.466587+00:00 | 用户广覆盖，原生多资产coinFrom/coinTo/合约VM，与Nerve分列，免费只读；executor52488 |
+
+| 2026-10-11T00:30:26.834034+00:00 | N015-THORCHAIN T066 | HIGH：flash-high唯一第二轮，仅冻结数据45min | nevm/n015-thorchain | QUEUED_NOT_RUNNING 04:01:31Z | 1662缓存unique交易：1658 code0、1 code6、3 code99；三raw SHA/hash/height/status/sender核实。 coin_spent全算费用错误：首样本2000000与503313250766rune为不同recipient转账；不采1776421105073费用。真实分类每分支reject，另设synthetic gate的6tests通过不能证检测0。 |
+
+| 2026-10-11T00:30:26.834034+00:00 | N015-POLKADOT T066 | HIGH：flash-high唯一第二轮，仅冻结数据45min | nevm/n015-polkadot | QUEUED_NOT_RUNNING 04:01:31Z | 300解析块/612 extrinsics及三条原始hex SHA核实；metadata JSON SHA匹配。 top1 signer含非法base58字符0；固定raw[4:36]和tail字节搜索不证明签名者/调用，3600s为理论。原batch HTTP bytes未保存；旧8signer/0DEX/0tip/strict0不采；8tests通过不证SCALE解码。 |
+
+| 2026-10-11T00:30:26.834034+00:00 | N015-WAX T066 | QUOTA_RESUME：flash-medium同档45min | nevm/n015-wax | QUEUED_NOT_RUNNING 04:01:31Z | medium rc3；无RESULT/DELIVERY，缓存0文件；日志429给出恢复04:00:31Z。 RESOURCE_EXHAUSTED不算实现失败，不升级/换身份/付费绕配额。 |
+
+| 2026-10-11T00:30:26.834034+00:00 | N015-ICON T066 | QUOTA_RESUME：flash-medium同档45min | nevm/n015-icon | QUEUED_NOT_RUNNING 04:01:31Z | medium rc3；无RESULT/DELIVERY；170缓存文件87661bytes；3块响应SHA与JSON结构已核。 仅缓存完整性检查，不证明tx/fee/DEX；共享429不升级。 |
+
+| 2026-10-11T00:30:26.834034+00:00 | N015-NULS T066 | QUOTA_RESUME：flash-medium同档45min | nevm/n015-nuls | QUEUED_NOT_RUNNING 04:01:31Z | medium rc3；无RESULT/DELIVERY；缓存0文件。 共享429不算实现失败，不升级/换身份/付费绕配额。 |

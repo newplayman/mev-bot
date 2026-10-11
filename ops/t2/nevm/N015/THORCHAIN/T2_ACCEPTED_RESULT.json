@@ -1,0 +1,16 @@
+{
+  "chain": "THORCHAIN",
+  "utc": "2026-10-11T00:30:26.834034+00:00",
+  "source_sha": "699f0a9c1e8d3278a39aeac858f4953f002e8a16",
+  "status": "REJECTED_PENDING_SECOND_ROUND",
+  "verified_scope": "1662缓存unique交易：1658 code0、1 code6、3 code99；三raw SHA/hash/height/status/sender核实。",
+  "rejected_or_unknown": "coin_spent全算费用错误：首样本2000000与503313250766rune为不同recipient转账；不采1776421105073费用。真实分类每分支reject，另设synthetic gate的6tests通过不能证检测0。",
+  "whole_chain_strict": "UNKNOWN",
+  "daily_net_usd": "UNKNOWN",
+  "attainable_net_usd": "UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "classification": "低成本待命",
+  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
+  "queued": "HIGH：flash-high唯一第二轮，仅冻结数据45min",
+  "not_before_utc": "2026-10-11T04:01:31+00:00"
+}

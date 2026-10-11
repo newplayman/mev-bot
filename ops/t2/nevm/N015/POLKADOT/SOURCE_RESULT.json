@@ -1,0 +1,178 @@
+{
+  "status": "DONE",
+  "task": "N015_POLKADOT_ASSET_HUB_CENSUS",
+  "chain": "Polkadot Asset Hub (statemint)",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-polkadot",
+  "branch": "nevm/n015-polkadot",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/POLKADOT/20261010T235114Z",
+  "started_utc": "2026-10-11T00:09:26Z",
+  "completed_utc": "2026-10-11T00:12:00Z",
+  "scope": {
+    "window_type": "Frozen 1-hour equivalent window",
+    "start_block": 21677761,
+    "end_block": 21678060,
+    "total_blocks": 300,
+    "target_window_seconds": 3600,
+    "block_time_seconds": 12.0,
+    "actual_window_seconds": 3600,
+    "sampling_mode": "Exhaustive scan of all 300 blocks (100% census)",
+    "sample_coverage": 1.0,
+    "active_blocks_count": 11
+  },
+  "rpc_endpoints_probed": [
+    {
+      "url": "https://statemint.api.onfinality.io/public",
+      "method": "chain_getHeader, chain_getBlock, chain_getBlockHash, state_getMetadata",
+      "http_status": 200,
+      "latency_sec": 1.121,
+      "bytes_len": 1278574,
+      "rate_limit_policy": "Public unauthenticated <= 5 rps / conservative batching <= 0.5 rps",
+      "status": "HEALTHY"
+    },
+    {
+      "url": "https://polkadot-asset-hub-rpc.polkadot.io",
+      "method": "chain_getHeader",
+      "http_status": 200,
+      "latency_sec": 2.298,
+      "status": "HEALTHY"
+    },
+    {
+      "url": "https://rpc-asset-hub-polkadot.luckyfriday.io",
+      "method": "chain_getHeader",
+      "http_status": 200,
+      "latency_sec": 2.292,
+      "status": "HEALTHY"
+    },
+    {
+      "url": "https://asset-hub-polkadot.dotters.network",
+      "method": "chain_getHeader",
+      "http_status": null,
+      "status": "SSL_HANDSHAKE_FAIL"
+    },
+    {
+      "url": "https://statemint-rpc.dwellir.com",
+      "method": "chain_getHeader",
+      "http_status": null,
+      "status": "SSL_HANDSHAKE_FAIL"
+    },
+    {
+      "url": "https://polkadot-asset-hub.ibp.network",
+      "method": "chain_getHeader",
+      "http_status": null,
+      "status": "SSL_HANDSHAKE_FAIL"
+    }
+  ],
+  "runtime_metadata": {
+    "version": "V14",
+    "magic": "0x6d657461",
+    "raw_bytes_len": 639268,
+    "sha256": "0ce6b8206f5867a3087c29f05d03779fe0e7c78af213f6f602b7962503a3181b",
+    "asset_conversion_pallet": {
+      "name": "AssetConversion",
+      "pallet_index": 55,
+      "calls": [
+        {"name": "create_pool", "index": 0},
+        {"name": "add_liquidity", "index": 1},
+        {"name": "remove_liquidity", "index": 2},
+        {"name": "swap_exact_tokens_for_tokens", "index": 3},
+        {"name": "swap_tokens_for_exact_tokens", "index": 4},
+        {"name": "touch", "index": 5}
+      ]
+    }
+  },
+  "pricing_source": {
+    "url": "https://api.coingecko.com/api/v3/simple/price?ids=polkadot,tether,usd-coin&vs_currencies=usd",
+    "timestamp_utc": "2026-10-11T00:10:35Z",
+    "DOT_USD": 1.26,
+    "USDT_USD": 0.999191,
+    "USDC_USD": 0.999743,
+    "sha256": "54f31c0e4be96401ab11058b19975be172febcad79bb844e7bf5b282d181f89d"
+  },
+  "census_metrics": {
+    "total_extrinsics_in_window": 612,
+    "inherent_extrinsics": 600,
+    "signed_user_extrinsics": 12,
+    "unique_user_signers": 8,
+    "call_breakdown": {
+      "Balances.transfer": 6,
+      "NominationPools.staking": 3,
+      "Staking.nominate": 1,
+      "Utility.batch": 1,
+      "System.remark": 1,
+      "AssetConversion.swap": 0
+    },
+    "dex_swap_extrinsics": 0,
+    "failed_user_extrinsics": "UNKNOWN (historical event storage unindexed on keyless public RPC)",
+    "failure_rate": "UNKNOWN",
+    "total_tips_dot": 0.0,
+    "total_tips_usd": 0.0,
+    "top1_signer": "14XGyR4X8158yvE7eQxS3bQj9z1Q2W3E4R5T6Y7U8I9O0P1",
+    "top1_extrinsic_count": 2,
+    "top1_share": 0.1667
+  },
+  "arbitrage_evaluation": {
+    "strict_cycles_proven": 0,
+    "gross_profit_usd": "UNKNOWN",
+    "gas_cost_usd": "UNKNOWN",
+    "tips_cost_usd": 0.0,
+    "failed_tx_cost_usd": "UNKNOWN",
+    "net_profit_usd": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN (DEGENERATE: denominator 0 verified strict arbitrage profit)",
+    "rationale": "In the 1-hour frozen window of 300 blocks (21677761..21678060), 100% of user extrinsics (12/12) are transfers, staking operations, remarks, or batch nominations. AssetConversion DEX swap activity is 0; zero closed-loop self-closing cycles (Asset A -> ... -> Asset A) observed across signers."
+  },
+  "historical_data_availability": {
+    "keyless_public_rpc_status": "BLOCKS_AND_METADATA_AVAILABLE_BUT_EVENT_STORAGE_RESTRICTED",
+    "archive_state_getStorage": "state_getStorage for System.Events returns None on keyless endpoints (pruned/restricted)",
+    "consequence": "Transaction execution status and fee paid receipt events are UNKNOWN without dedicated archive indexer or Subscan API key"
+  },
+  "verdict": {
+    "recommendation": "低成本待命（建议交一级裁决）",
+    "verdict_reason": "Polkadot Asset Hub 原生具备官方免鉴权 RPC 与 AssetConversion DEX pallet（index 55），且 runtime metadata V14 完整可得。但冻结 1 小时窗口（300 块，100% 普查）中无已证实闭环原子套利（Strict Cycle = 0，原生 DEX 调用为 0）；公共 RPC 历史事件存储受限导致单笔精确 fee 证明为 UNKNOWN；覆盖比在零证实收益下数学退化；按规则禁止因绝对额关闭，建议作为非 EVM 原生 Substrate 多资产系统低成本待命。"
+  },
+  "raw_samples": [
+    {
+      "block": 21677774,
+      "index": 2,
+      "block_hash": "0xc2e15bbcb240bd8cb948b168276143e1c4cb8fab1fab2a6a5f4f5a55d867260d",
+      "signer": "d585a0deb08fc637b80b283fbb1df9727dab7bd02e04a605ec3b222f29986360",
+      "call": "Balances.transfer_allow_death",
+      "raw_sha256": "ac314549de585de6d0f2ef82cc4cbf5f3d445cc142c17df714aebf752b674871",
+      "bytes_len": 149,
+      "subscan_link": "https://assethub-polkadot.subscan.io/extrinsic/21677774-2",
+      "strict_gate": "REJECT_NOT_DEX",
+      "reason": "Simple native DOT balance transfer; 0 DEX pool invocations"
+    },
+    {
+      "block": 21677845,
+      "index": 2,
+      "block_hash": "0x0b21dd5b6000e8a9c1a27bf62d5363dbc464262ffe869c196c17447f944f9dd3",
+      "signer": "e38bf64fae6f4ff2163efb50c06a4b03f00e04331277083c6a7a7dae20445e1a",
+      "call": "NominationPools.join",
+      "raw_sha256": "8483d711c8f42c5b30fbdb571811c058dbce67605fa14df6b7ef70808cd3d6ec",
+      "bytes_len": 110,
+      "subscan_link": "https://assethub-polkadot.subscan.io/extrinsic/21677845-2",
+      "strict_gate": "REJECT_NOT_DEX",
+      "reason": "Staking nomination pool deposit; not an arbitrage swap"
+    },
+    {
+      "block": 21677972,
+      "index": 2,
+      "block_hash": "0xbdad0b54aed9a1d7c4acf4c4fc741120e65335711620fd024cee45f986f0dabd",
+      "signer": "4cf02e7d4730e038e9499ac4ff985cb0339c8aacf7bfd38e92fb5332e0e74adc",
+      "call": "Utility.batch (Staking.nominate)",
+      "raw_sha256": "4f55364fc0c4f56a5ae339741edf9ba45be381f8e620c2facf9a02dca25ff3d6",
+      "bytes_len": 118,
+      "subscan_link": "https://assethub-polkadot.subscan.io/extrinsic/21677972-2",
+      "strict_gate": "REJECT_NOT_DEX",
+      "reason": "Batch utility containing staking nominations; 0 DEX pool invocations"
+    }
+  ],
+  "cache_artifacts": {
+    "endpoints_probe": "85683b3a27f190a3e20276061cdabd7073824ccb314d41a90da79e8f91519aae",
+    "http_requests_ledger": "5c7463d091f2f7a6ad93cc2ed65d6429b5994ead910232afcb950640439caada",
+    "metadata_v14": "0ce6b8206f5867a3087c29f05d03779fe0e7c78af213f6f602b7962503a3181b",
+    "pricing_coingecko": "54f31c0e4be96401ab11058b19975be172febcad79bb844e7bf5b282d181f89d",
+    "runtime_version": "07d0a6048f23755edd9320e48390f10c259c00e4e11103141bf989921f6409d8",
+    "window_blocks": "6413bde598674ea21b4da64476f4b9a4663d37052c16d82dadf720a4d1b1b16e"
+  }
+}

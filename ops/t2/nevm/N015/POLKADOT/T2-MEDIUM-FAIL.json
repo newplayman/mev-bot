@@ -1,0 +1,14 @@
+{
+  "utc": "2026-10-11T00:29:31.998151+00:00",
+  "source_sha": "4532c191fa8e65f54c56668eb2fda3d54e75a2ce",
+  "findings": [
+    "Invalid literal top1 signer contains 0",
+    "Fixed raw[4:36] ignores compact length/signature shape",
+    "Call byte search not SCALE decode",
+    "No original HTTP bytes for window_blocks batch",
+    "3600sec theoretical not decoded Timestamp"
+  ],
+  "next_model": "gemini-3.8-flash-high",
+  "status": "QUEUED_AFTER_QUOTA_RESET",
+  "tests_pass_do_not_validate_raw_detector": true
+}

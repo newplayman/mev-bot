@@ -1,0 +1,116 @@
+{
+  "chain": "THORCHAIN",
+  "task": "N015",
+  "evidence_mode": "frozen offline cache; public Cosmos Tendermint RPC & THORNode API probed with rate limit <= 0.5rps",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/THORCHAIN/20261011T001337Z",
+  "scope": {
+    "window_blocks_total": 582,
+    "start_height": 28189706,
+    "end_height": 28190287,
+    "duration_seconds": 3602.71,
+    "start_time_utc": "2026-10-10T23:17:14.441982149Z",
+    "end_time_utc": "2026-10-11T00:17:17.15144928Z",
+    "total_transactions_in_window": 3462,
+    "sampled_transactions_count": 1662,
+    "sample_coverage_ratio": 0.4801,
+    "unique_actors_count": 124
+  },
+  "transaction_classification": {
+    "msg_actions_breakdown": {
+      "/types.MsgPriceFeedQuorumBatch": 241,
+      "/types.MsgTssKeysignFail": 796,
+      "/types.MsgDeposit": 350,
+      "/types.MsgObservedTxQuorum": 225,
+      "/types.MsgSend": 2,
+      "/types.MsgNetworkFeeQuorum": 25,
+      "unknown": 4,
+      "/types.MsgSolvencyQuorum": 19
+    },
+    "memo_intent_breakdown": {
+      "SWAP": 723,
+      "OUTBOUND": 648,
+      "EMPTY": 263,
+      "WITHDRAW_LIQUIDITY": 2,
+      "TRADE_DEPOSIT": 11,
+      "TRADE_WITHDRAW": 1,
+      "LIMIT_SWAP": 10,
+      "REFUND": 4
+    },
+    "status_breakdown": {
+      "success": 1658,
+      "failed": 4
+    }
+  },
+  "fee_accounting_facts": {
+    "unit": "rune_satoshi (1 RUNE = 100,000,000 rune_satoshi)",
+    "total_sampled_network_fee_rune_satoshi": 1776421105073,
+    "failed_refund_fee_rune_satoshi": 0,
+    "standard_native_fee_per_tx": "2000000 rune_satoshi (0.02 RUNE)",
+    "usd_pricing_conversion": "无法折算，原因是缺少链上受信任的无假定原子USD成交对账汇率，保留RUNE原生单位与raw-only会计；不猜测stablecoin=1 USD"
+  },
+  "degeneracy_audit": {
+    "is_degenerate": true,
+    "reason": "DEGENERATE_CANDIDATE_SET: Zero strict cycle candidates observed in sample (candidates=0 in window sample n=1662 of N=3462)"
+  },
+  "strict_direct_arbitrage": {
+    "strict_candidate_count": 0,
+    "status": "UNKNOWN",
+    "verdict_summary": "UNKNOWN (not proven zero; zero candidate in sampled=1662/3462 (48.0%) sample)",
+    "attainable_net_usd_day": "UNKNOWN: 缺少正样本，无法折算，原因是缺少闭环候选交易与受信任的无假定原子USD成交汇率",
+    "classification": "低成本待命（研究建议）",
+    "basis": "Window n=1662 sampled of N=3462 total; 0 strict closed-loop cycles proven; protocol internal RUNE hops and unclosed crosschain flows strictly excluded"
+  },
+  "offline_gate_audit": {
+    "unit_test_passed": true,
+    "positive_synthetic_passed": true,
+    "negative_synthetic_cases_evaluated": 5,
+    "real_samples_missing_evidence_rejected": true
+  },
+  "samples": [
+    {
+      "sample_index": 1,
+      "category": "Limit Swap / Refund Cancellation",
+      "tx_hash": "966179243EC702345964B1534421E5BB1D95860305BFC264F212363B61759275",
+      "height": 28190260,
+      "explorer_url": "https://thorchain.net/#/txs/966179243EC702345964B1534421E5BB1D95860305BFC264F212363B61759275",
+      "raw_file": "tx_search_page_35.json",
+      "raw_file_sha256": "91f3f7274ed92439006838a7c121efea84f7390a86c42fe83768161f6dd6652e",
+      "sender": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+      "memo": "=<:BTC~BTC:thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna:4166751/1/1",
+      "action": "/types.MsgDeposit",
+      "fee_rune_satoshi": 503315250766,
+      "strict_gate_verdict": "REJECT_UNPROVEN",
+      "rejection_basis": "User submitted limit swap which closed with REFUND memo; fee loss incurred; 0 dex executions completed; not a closed-loop arbitrage."
+    },
+    {
+      "sample_index": 2,
+      "category": "Single Direction Cross-Pool Trade Asset Swap",
+      "tx_hash": "D4F5051535A372D67F19921A921542FF30138F1723C47E85E3D77FAE6F59801C",
+      "height": 28189706,
+      "explorer_url": "https://thorchain.net/#/txs/D4F5051535A372D67F19921A921542FF30138F1723C47E85E3D77FAE6F59801C",
+      "raw_file": "tx_search_page_1.json",
+      "raw_file_sha256": "11382067d1372d178403c2dcdc4b1cb7cd8fc416bf5194f43457e6fe9b7a487e",
+      "sender": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+      "memo": "=:TRON~USDT-TR7NHQJEKQXGTCI8Q8ZY4PL8OTSZGJLJ6T:thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya:3119775744/1/1",
+      "action": "/types.MsgDeposit",
+      "fee_rune_satoshi": 2000000,
+      "strict_gate_verdict": "REJECT_UNPROVEN",
+      "rejection_basis": "Single directional swap between distinct assets; protocol internal RUNE routing across pools is excluded by rule; input != output asset."
+    },
+    {
+      "sample_index": 3,
+      "category": "Validator Price Feed Oracle Batch",
+      "tx_hash": "04D7B1870A4BD625F0D1FF09E68C15ED5F901A02E3D3857900F8E7B0A33150D9",
+      "height": 28189706,
+      "explorer_url": "https://thorchain.net/#/txs/04D7B1870A4BD625F0D1FF09E68C15ED5F901A02E3D3857900F8E7B0A33150D9",
+      "raw_file": "tx_search_page_1.json",
+      "raw_file_sha256": "11382067d1372d178403c2dcdc4b1cb7cd8fc416bf5194f43457e6fe9b7a487e",
+      "sender": "thor15qcqwmwu002gfu4ynwee5nhqy62j268e3dmw0q",
+      "memo": "=:",
+      "action": "/types.MsgPriceFeedQuorumBatch",
+      "fee_rune_satoshi": 0,
+      "strict_gate_verdict": "REJECT_UNPROVEN",
+      "rejection_basis": "Validator consensus message broadcasting oracle prices across chain pairs; no liquidity pool swap or gross user asset return."
+    }
+  ]
+}

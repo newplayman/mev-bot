@@ -1,0 +1,861 @@
+{
+  "THORCHAIN": {
+    "source_sha": "699f0a9c1e8d3278a39aeac858f4953f002e8a16",
+    "git_status": "",
+    "ended": {
+      "utc": "2026-10-11T00:24:28.973899+00:00",
+      "rc": 0,
+      "result_present": true,
+      "delivery_present": true
+    },
+    "cache_files": 44,
+    "cache_bytes": 15495019,
+    "samples": [
+      {
+        "hash": "966179243EC702345964B1534421E5BB1D95860305BFC264F212363B61759275",
+        "height": "28190260",
+        "code": 0,
+        "raw_sha": "91f3f7274ed92439006838a7c121efea84f7390a86c42fe83768161f6dd6652e",
+        "sha_match": true,
+        "events": [
+          {
+            "type": "coin_spent",
+            "attributes": [
+              {
+                "key": "spender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "2000000rune",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "coin_received",
+            "attributes": [
+              {
+                "key": "receiver",
+                "value": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "2000000rune",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "2000000rune",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "attributes": [
+              {
+                "key": "sender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "tx",
+            "attributes": [
+              {
+                "key": "acc_seq",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna/943592",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "tx",
+            "attributes": [
+              {
+                "key": "signature",
+                "value": "3obJMn4SMutTQt3qJL/qBzMB5Lgy3RiG+yQD5JdPEal4O4KGxSPt3aJRSoWt8X6P2H6tmkbCvpTWOs2O23QayQ==",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "attributes": [
+              {
+                "key": "action",
+                "value": "/types.MsgDeposit",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              },
+              {
+                "key": "module",
+                "value": "MsgDeposit",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "coin_spent",
+            "attributes": [
+              {
+                "key": "spender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "503313250766rune",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "coin_received",
+            "attributes": [
+              {
+                "key": "receiver",
+                "value": "thor1g98cy3n9mmjrpn0sxmn63lztelera37n8n67c0",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "503313250766rune",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "thor1g98cy3n9mmjrpn0sxmn63lztelera37n8n67c0",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "503313250766rune",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "attributes": [
+              {
+                "key": "sender",
+                "value": "thor1h055ayq7h3pv6sktsrpk5myp6hdln6ux8u0qna",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "limit_swap",
+            "attributes": [
+              {
+                "key": "source",
+                "value": "503313250766 THOR.RUNE",
+                "index": true
+              },
+              {
+                "key": "target",
+                "value": "4166751 BTC~BTC",
+                "index": true
+              },
+              {
+                "key": "txid",
+                "value": "966179243EC702345964B1534421E5BB1D95860305BFC264F212363B61759275",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "hash": "D4F5051535A372D67F19921A921542FF30138F1723C47E85E3D77FAE6F59801C",
+        "height": "28189706",
+        "code": 0,
+        "raw_sha": "11382067d1372d178403c2dcdc4b1cb7cd8fc416bf5194f43457e6fe9b7a487e",
+        "sha_match": true,
+        "events": [
+          {
+            "type": "coin_spent",
+            "attributes": [
+              {
+                "key": "spender",
+                "value": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "2000000rune",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "coin_received",
+            "attributes": [
+              {
+                "key": "receiver",
+                "value": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "2000000rune",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "transfer",
+            "attributes": [
+              {
+                "key": "recipient",
+                "value": "thor1dheycdevq39qlkxs2a6wuuzyn4aqxhve4qxtxt",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+                "index": true
+              },
+              {
+                "key": "amount",
+                "value": "2000000rune",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "attributes": [
+              {
+                "key": "sender",
+                "value": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "tx",
+            "attributes": [
+              {
+                "key": "acc_seq",
+                "value": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya/92582",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "tx",
+            "attributes": [
+              {
+                "key": "signature",
+                "value": "eEj7AuAQqm/d7VGrXZYsQ3nrtLCI5X5kuaHsO3/9cnprIrdI1XQij67w7sp3srQ0fdNiVGJ6HJ+fb3qIp2saBA==",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "message",
+            "attributes": [
+              {
+                "key": "action",
+                "value": "/types.MsgDeposit",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "thor1g3mlm0r5xtv8e4z2yu66gpuefpslfyn799e8ya",
+                "index": true
+              },
+              {
+                "key": "module",
+                "value": "MsgDeposit",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "hash": "04D7B1870A4BD625F0D1FF09E68C15ED5F901A02E3D3857900F8E7B0A33150D9",
+        "height": "28189706",
+        "code": 0,
+        "raw_sha": "11382067d1372d178403c2dcdc4b1cb7cd8fc416bf5194f43457e6fe9b7a487e",
+        "sha_match": true,
+        "events": [
+          {
+            "type": "message",
+            "attributes": [
+              {
+                "key": "action",
+                "value": "/types.MsgPriceFeedQuorumBatch",
+                "index": true
+              },
+              {
+                "key": "sender",
+                "value": "thor15qcqwmwu002gfu4ynwee5nhqy62j268e3dmw0q",
+                "index": true
+              },
+              {
+                "key": "module",
+                "value": "MsgPriceFeedQuorumBatch",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "ATOM",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "1.9554",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "AVAX",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "10.3592",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "BCH",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "280.1178",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "BNB",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "750.2521",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "BTC",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "82977.817",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "DOGE",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "0.08575",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "ETH",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "2504.5574",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "LTC",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "63.9545",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "RUNE",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "0.6882",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "SOL",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "110.1564",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "TRX",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "0.3306",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "USDC",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "0.9998",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "USDT",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "0.9991",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "XRP",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "1.4025",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          },
+          {
+            "type": "oracle_price",
+            "attributes": [
+              {
+                "key": "symbol",
+                "value": "ZEC",
+                "index": true
+              },
+              {
+                "key": "price",
+                "value": "1220.4213",
+                "index": true
+              },
+              {
+                "key": "msg_index",
+                "value": "0",
+                "index": true
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "findings": [
+      "All coin_spent incorrectly called network fee",
+      "Every classification branch adds rejection => detector always empty",
+      "Tests exercise separate synthetic gate not real classifier"
+    ],
+    "independent_raw_counts": {
+      "transactions": 1662,
+      "unique": 1662,
+      "code0": 1658,
+      "code6": 1,
+      "code99": 3
+    }
+  },
+  "POLKADOT": {
+    "source_sha": "4532c191fa8e65f54c56668eb2fda3d54e75a2ce",
+    "git_status": "",
+    "ended": {
+      "utc": "2026-10-11T00:25:39.534573+00:00",
+      "rc": 3,
+      "result_present": true,
+      "delivery_present": true
+    },
+    "cache_files": 6,
+    "cache_bytes": 31999940,
+    "samples": [
+      {
+        "block": 21677774,
+        "raw_sha": "ac314549de585de6d0f2ef82cc4cbf5f3d445cc142c17df714aebf752b674871",
+        "sha_match": true,
+        "raw_first_8_hex": "4d028400d585a0de",
+        "bytes": 149,
+        "block_hash_match": true
+      },
+      {
+        "block": 21677845,
+        "raw_sha": "8483d711c8f42c5b30fbdb571811c058dbce67605fa14df6b7ef70808cd3d6ec",
+        "sha_match": true,
+        "raw_first_8_hex": "b1018400e38bf64f",
+        "bytes": 110,
+        "block_hash_match": true
+      },
+      {
+        "block": 21677972,
+        "raw_sha": "4f55364fc0c4f56a5ae339741edf9ba45be381f8e620c2facf9a02dca25ff3d6",
+        "sha_match": true,
+        "raw_first_8_hex": "d10184004cf02e7d",
+        "bytes": 118,
+        "block_hash_match": true
+      }
+    ],
+    "blocks": 300,
+    "extrinsics": 612,
+    "window_blocks.json_sha": "6413bde598674ea21b4da64476f4b9a4663d37052c16d82dadf720a4d1b1b16e",
+    "metadata_v14.json_sha": "0ce6b8206f5867a3087c29f05d03779fe0e7c78af213f6f602b7962503a3181b",
+    "http_requests_ledger.json_sha": "5c7463d091f2f7a6ad93cc2ed65d6429b5994ead910232afcb950640439caada",
+    "findings": [
+      "Invalid literal top1 signer contains 0",
+      "Fixed raw[4:36] ignores compact length/signature shape",
+      "Call byte search not SCALE decode",
+      "No original HTTP bytes for window_blocks batch",
+      "3600sec theoretical not decoded Timestamp"
+    ]
+  },
+  "WAX": {
+    "source_sha": "ab2207f391e7891ef66370603994580744b5f114",
+    "git_status": "",
+    "ended": {
+      "utc": "2026-10-11T00:26:15.244544+00:00",
+      "rc": 3,
+      "result_present": false,
+      "delivery_present": false
+    },
+    "cache_files": 0,
+    "cache_bytes": 0,
+    "samples": []
+  },
+  "tests": {
+    "THORCHAIN": {
+      "command": "python3 tools/onchain_research/n015_thorchain_test.py",
+      "rc": 0,
+      "tests": 6
+    },
+    "POLKADOT": {
+      "command": "python3 -m unittest tools.onchain_research.test_n015_polkadot_strict_gate -v",
+      "rc": 0,
+      "tests": 8
+    }
+  },
+  "ICON": {
+    "source_sha": "1eab36f491a596be4c3567c9eaeb8de73b38dc23",
+    "git_status": "",
+    "ended": {
+      "utc": "2026-10-11T00:26:59.725797+00:00",
+      "rc": 3,
+      "result_present": false,
+      "delivery_present": false
+    },
+    "cache_files": 170,
+    "cache_bytes": 87661,
+    "quota_error": true,
+    "samples": [
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ICON/20261010T235239Z/block_119368900_start.json",
+        "bytes": 688,
+        "sha256": "b2dc08121a23c9d51c7e32bc5876a9905406e69139027af1439d9a080462196c",
+        "parsed_top_level_keys": [
+          "jsonrpc",
+          "result",
+          "id"
+        ]
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ICON/20261010T235239Z/block_119368913.json",
+        "bytes": 688,
+        "sha256": "84e8ca9debf4be488b292f957aaae9c335611d8f7e886db47c110e545ab04452",
+        "parsed_top_level_keys": [
+          "jsonrpc",
+          "result",
+          "id"
+        ]
+      },
+      {
+        "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ICON/20261010T235239Z/block_119368951.json",
+        "bytes": 688,
+        "sha256": "dc6d7fed532507412f1034e7878aada92cf1b821d699f8b8afa9c4fb2e5c13ce",
+        "parsed_top_level_keys": [
+          "jsonrpc",
+          "result",
+          "id"
+        ]
+      }
+    ]
+  },
+  "NULS": {
+    "source_sha": "47cd5ba6b9b22e72929485f32b90de0aec45f89b",
+    "git_status": "",
+    "ended": {
+      "utc": "2026-10-11T00:26:36.918712+00:00",
+      "rc": 3,
+      "result_present": false,
+      "delivery_present": false
+    },
+    "cache_files": 0,
+    "cache_bytes": 0,
+    "quota_error": true,
+    "samples": []
+  },
+  "quota_scheduler": {
+    "pid": 54930,
+    "live": true,
+    "not_before_utc": "2026-10-11T04:01:31+00:00",
+    "tasks": [
+      {
+        "task": "THORCHAIN-HIGH",
+        "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/THORCHAIN/HIGH",
+        "model": "gemini-3.8-flash-high"
+      },
+      {
+        "task": "POLKADOT-HIGH",
+        "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/POLKADOT/HIGH",
+        "model": "gemini-3.8-flash-high"
+      },
+      {
+        "task": "WAX-MEDIUM-QUOTA-RESUME",
+        "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/WAX/QUOTA_RESUME",
+        "model": "gemini-3.8-flash-medium"
+      },
+      {
+        "task": "ICON-MEDIUM-QUOTA-RESUME",
+        "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/ICON/QUOTA_RESUME",
+        "model": "gemini-3.8-flash-medium"
+      },
+      {
+        "task": "NULS-MEDIUM-QUOTA-RESUME",
+        "controller": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N015/NULS/QUOTA_RESUME",
+        "model": "gemini-3.8-flash-medium"
+      }
+    ]
+  }
+}

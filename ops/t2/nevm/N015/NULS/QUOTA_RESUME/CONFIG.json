@@ -1,0 +1,7 @@
+{
+  "chain": "NULS",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-nuls",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NULS/20261011T002305Z",
+  "result_path": "ops/t2/nevm/N015/NULS/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/NULS/DELIVERY_CN.md"
+}

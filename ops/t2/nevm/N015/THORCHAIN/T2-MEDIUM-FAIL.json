@@ -1,0 +1,12 @@
+{
+  "utc": "2026-10-11T00:29:31.998151+00:00",
+  "source_sha": "699f0a9c1e8d3278a39aeac858f4953f002e8a16",
+  "findings": [
+    "All coin_spent incorrectly called network fee",
+    "Every classification branch adds rejection => detector always empty",
+    "Tests exercise separate synthetic gate not real classifier"
+  ],
+  "next_model": "gemini-3.8-flash-high",
+  "status": "QUEUED_AFTER_QUOTA_RESET",
+  "tests_pass_do_not_validate_raw_detector": true
+}

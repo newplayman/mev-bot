@@ -199,3 +199,5 @@ N015 T063 Aeternity high72SHA/6699unique/3raw/7tests实际核实，key anchor375
 N015 T064 Ontology：168连续raw block/87unique tx-event State1/3payer与6probe SHA核实，6tests实跑通过；3580s历史窗口13:48..14:48Z距采集约9h，非fresh生态观测。仅native事件/付款人账本有限接受，GasConsumed和ONG transfer raw10000000分列不猜总费用；严格全链/日净/可达/覆盖比UNKNOWN、低成本待命研究建议，历史单域不推100%全链。接WAX未触达主网medium45min。
 
 N015 T065 BCH：high冻结scope SHA未变，666embedded-prevout金额fee及3parsed样本核实，run_control_test正例实际PASS。两轮只接受解析金额账本；53HTTP metadata无原bytes、父prevout/owner未知，confirmedDEX2仍字面量不采、strict0仅启发式观察，全链经济UNKNOWN、低成本待命研究建议，不第三审。接NULS未触达medium45min，隔离Nerve数据。
+
+N015 T066 THORChain1662unique/3raw证据及Polkadot300解析块/612extrinsics/3hex SHA保留；前者全coin_spent当fee及恒reject，后者非法top1/固定偏移/字节搜索及理论窗口，费用/strict/日净拒收。全链经济UNKNOWN，低成本待命研究暂存。各high冻结第二轮排队。WAX/ICON/NULS共享429无交付，同档medium续跑；当前0实际执行器，5项由实启脚本在04:01:31Z自动启动与watcher，不换模型绕额度。
