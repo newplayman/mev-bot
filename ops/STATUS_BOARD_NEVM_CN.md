@@ -187,3 +187,7 @@
 | 2026-10-11T11:50:46.881352+00:00 | T101 NI_ECHELON high 两轮收口 | codex gpt-6-luna high | 83be6ae3；13SHA/7tests/3raw；missing-metric反例仍存 | PARTIAL_ACCEPTED DATA_BLOCKED_PARTIAL | count/actor/top1/经济UNKNOWN；不合入坏判据；不第三轮 |
 
 | 2026-10-11T11:58:42.701316+00:00 | T102 NG1/NG2 economic close | luna high 两档及授权澄清已止 | NG1 10tests/60SHA；NG2 3tests/4SHA/2242公式 | NG1 ABANDON_TRIGGER；NG2 SCENARIO_CANDIDATE_FULL_NET_UNKNOWN | >2000USD/day重启Suilend；NAVI不自动影子/第三轮 |
+
+| 2026-10-11T12:02:02.533627+00:00 | T103 NH_ALPHAFI | codex gpt-6-luna high | 首轮coverage/单位缺证第二档一次 | RUNNING 24071/watcher24066 deadline2026-10-11T13:01:31.146996+00:00 | 独立题共享端点总限速；top10与净额真证；不自动影子 |
+
+| 2026-10-11T12:02:02.533627+00:00 | T103 NG3 | codex gpt-6-luna high | 一级12:05明确high实现口径新题 | RUNNING 24072/watcher24068 deadline2026-10-11T13:01:31.146996+00:00 | 独立题共享端点总限速；top10与净额真证；不自动影子 |

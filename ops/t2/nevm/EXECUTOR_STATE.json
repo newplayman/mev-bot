@@ -42,20 +42,6 @@
       "task_control": "ops/t2/nevm/NH_BUCKET"
     },
     {
-      "task": "NH_ALPHAFI",
-      "utc": "2026-10-11T11:23:33.102911+00:00",
-      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
-      "executor_pid": 97545,
-      "process_group": 97545,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-alphafi",
-      "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
-      "runner_pid": 97540,
-      "watcher_pid": 97541,
-      "task_control": "ops/t2/nevm/NH_ALPHAFI"
-    },
-    {
       "task": "NI_THALA",
       "utc": "2026-10-11T11:23:35.154918+00:00",
       "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
@@ -107,6 +93,32 @@
       "authorization": "INBOX11:42 same medium revised remaining original budget",
       "runner_pid": 15152,
       "watcher_pid": 15153
+    },
+    {
+      "utc": "2026-10-11T12:01:31.200832+00:00",
+      "deadline_utc": "2026-10-11T13:01:31.146996+00:00",
+      "executor_pid": 24071,
+      "process_group": 24071,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-alphafi",
+      "authorization": "T103 medium coverage incomplete high once",
+      "task": "NH_ALPHAFI",
+      "runner_pid": 24065,
+      "watcher_pid": 24066
+    },
+    {
+      "utc": "2026-10-11T12:01:31.207395+00:00",
+      "deadline_utc": "2026-10-11T13:01:31.146996+00:00",
+      "executor_pid": 24072,
+      "process_group": 24072,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng3-navi-realized",
+      "authorization": "INBOX12:05 explicit luna high new realized census",
+      "task": "NG3",
+      "runner_pid": 24067,
+      "watcher_pid": 24068
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
@@ -194,5 +206,5 @@
     "third_round": false
   },
   "suilend_decision": "LEVEL1_ACCEPTED_ABANDON; restart daily bonus>2000USD",
-  "navi_decision": "CURRENT_PARAMETER_SCENARIO_CANDIDATE; FULL_NET_UNKNOWN; no shadow"
+  "navi_decision": "INBOX12:05 scenario NOT admitted candidate pending NG3 balanceChanges audit"
 }

@@ -10,7 +10,7 @@ NAVI：2242事件/2236交易，当前reserve参数标准模式情景；历史参
 执行者bonus情景合计470629.05USD，已知gas7608.68USD；去最高3个bonus−gas交易后日均 10647.45 USD。
 5%/10%假定份额 532.37/1064.74 USD/天，情景超过50门槛；不是已测可达份额。
 NAVI完整净额仍UNKNOWN：历史/e-mode、flash费用、DEX滑点、失败费、设施成本、真实受益归属未齐。
-因此NAVI仅列经济情景候选，不能按Suilend同步判放弃，也不据情景启动7天影子。
+一级12:05裁决：上述情景不足列候选；N-G3 high按balanceChanges复核后再判，当前不判放弃或推进、不启动影子。
 NAVI日序列为09:42:25Z锚定24h；当前参数情景中位bonus3.61USD、峰值249506.71USD；非历史实际奖励。
 Suilend实际10tests、NAVI实际3tests通过；NG1新60响应及NG2参数4响应SHA/大小独立核。
 独立逐事件复算NAVI2242个bonus公式、两协议CSV trim日均；价格为缓存DefiLlama历史mark，非逐checkpoint价。

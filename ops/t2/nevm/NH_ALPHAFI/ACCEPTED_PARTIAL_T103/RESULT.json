@@ -1,0 +1,715 @@
+{
+  "task": "NH_ALPHAFI",
+  "protocol": "AlphaLend (AlphaFi Sui lending market)",
+  "chain": "Sui mainnet",
+  "snapshot_end_utc": "2026-10-11T11:23:28.735056+00:00",
+  "window_start_utc": "2026-09-11T11:23:28.735056+00:00",
+  "window_end_exclusive_utc": "2026-10-11T11:23:28.735056+00:00",
+  "assessment": "CANDIDATE_FOR_ECONOMIC",
+  "assessment_sentence": "CANDIDATE_FOR_ECONOMIC: 经济性清算事件数 53，交易 sender 数 5，top1 份额 0.452830；判据 events>=1、actors>=3、top1<0.600000。",
+  "thresholds": {
+    "min_events": 1,
+    "min_liquidators": 3,
+    "max_top1_share_exclusive": 0.6
+  },
+  "metrics": {
+    "protocol_liquidation_event_struct_count": 70,
+    "economic_liquidation_event_count": 53,
+    "unique_successful_economic_liquidation_tx_count": 53,
+    "true_liquidator_sender_count": 5,
+    "actor_event_counts": {
+      "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5": 21,
+      "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f": 4,
+      "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb": 24,
+      "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382": 3,
+      "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668": 1
+    },
+    "top1_event_count": 24,
+    "top1_event_share": 0.4528301886792453,
+    "top1_share_excess_over_threshold": -0.14716981132075468,
+    "liquidate_function_success_calls": 70,
+    "liquidate_function_failed_calls_excluded": 53,
+    "zero_principal_and_zero_seized_event_structs_excluded_from_economic_gate": 17,
+    "deployment_generations_total": 15,
+    "generations_with_window_function_calls": [
+      15
+    ],
+    "event_sequence_dedup_duplicates": 0
+  },
+  "raw_amount_vectors": {
+    "principal_repay_raw_by_coin_type": {
+      "876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC": 601,
+      "66a09a4da70828bfa1ffb98998477403e4fc47ffa727adb916bb42d9bc8e1d66::alphalend_deepbook_pool::DEEPBOOK_STAKED<dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC>": 1494,
+      "aafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC": 15,
+      "dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 178829,
+      "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 556438,
+      "e1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE": 596,
+      "375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT": 277994,
+      "0041f9f9344cac094454cd574e333c4fdb132d7bcc9379bcd4aab485b2a63942::wbtc::WBTC": 71
+    },
+    "collateral_seized_raw_by_coin_type": {
+      "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": 97864,
+      "44f838219cf67b058f3b37907b655f226153c18e33dfcd0da559a844fea9b1c1::usdsui::USDSUI": 1559,
+      "d1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI": 13,
+      "deeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP": 26775,
+      "66629328922d609cf15af779719e248ae0e63fe0b9d9739623f763b33a9c97da::esui::ESUI": 237,
+      "9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM": 281714,
+      "dba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": 30751,
+      "876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC": 550267,
+      "7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA": 17640,
+      "e1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE": 14102,
+      "8a398f65f8635be31c181632bf730aea25074505d70c77d9b287e7d4f063ef70::ewal::EWAL": 78,
+      "68532559a19101b58757012207d82328e75fde7a696d20a59e8307c1a7f42ad7::egusdc::EGUSDC": 83228
+    },
+    "liquidation_bonus_raw_untyped_sum": 14592,
+    "liquidation_fee_raw_untyped_sum": 73418,
+    "bonus_fee_asset_mapping": "UNKNOWN: event JSON exposes raw fields but the source interface does not declare their coin type/units",
+    "gross_reward_usd_median": "UNKNOWN: no proven event reward denomination/price mapping; no conversion claimed"
+  },
+  "actor_attribution": {
+    "basis": "Sui transaction sender, confirmed direct programmable MoveCall to package generation 15 alpha_lending::liquidate; borrower position_id is distinct event field and not counted as liquidator",
+    "sponsor_comparison": "direct transaction sender; gas sponsor equals sender for every qualifying tx",
+    "identity_labels": "UNKNOWN; addresses are on-chain sender identifiers only"
+  },
+  "coverage": {
+    "deployment_generations": "15/15 package lineage generations enumerated; first-page function filter queried for every generation",
+    "function_pages": "123/123 function-match transactions paginated; initial v1-v14 result pages empty and closed; v15 cursor closed",
+    "transaction_status": "70/123 success; 53/123 failed excluded",
+    "events_per_successful_tx": "53/53 liquidations have all transaction event pages terminal",
+    "event_sequence_dedup": "(txDigest,eventSequence), no duplicates observed",
+    "principal_and_seized": "53/53 economic events expose raw amounts and coin types; 17 zero-principal/zero-seized structs excluded from event gate",
+    "reward_asset_price": "0/53 events have proven reward denomination/price; 53/53 UNKNOWN",
+    "event_actor_classification": "5/5 sender addresses resolved; 0/5 human/keeper labels independently identified (UNKNOWN)"
+  },
+  "window_checkpoint_envelope": {
+    "after_checkpoint_exclusive": 321346400,
+    "after_checkpoint_timestamp_utc": "2026-09-11T11:23:17.522Z",
+    "before_checkpoint_exclusive": 332789400,
+    "before_checkpoint_timestamp_utc": "2026-10-11T11:23:35.951Z",
+    "boundary_relation": "lower checkpoint precedes start; upper checkpoint follows snapshot_end; filters are strict checkpoint bounds"
+  },
+  "cursor_pages": [
+    {
+      "file": "raw/graphql_liquidate_tx_page_002.json",
+      "count": 50,
+      "first_cursor_in_request": null,
+      "end_cursor": "KAE6DAidiK+cARCl24vMFg==",
+      "has_next": true,
+      "sha256": "387afbf5b61c914211759106af1775d014a123f7862a3c9ac6981ecc07597096"
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_003.json",
+      "count": 50,
+      "first_cursor_in_request": "KAE6DAidiK+cARCl24vMFg==",
+      "end_cursor": "KAE6DAi7iIqeARDN+7n5Fg==",
+      "has_next": true,
+      "sha256": "7be2a151d15e72c946f5756f4d883a12c42566cdb453f9e4c4ca830e12859abe"
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_004.json",
+      "count": 23,
+      "first_cursor_in_request": "KAE6DAi7iIqeARDN+7n5Fg==",
+      "end_cursor": "KAI6DAiY7deeARCfqIGJFw==",
+      "has_next": false,
+      "sha256": "db9d8d2e2f08066fcdea5253f7047f6cf8f2b6d7951d86d7fbd4b97011cc3e1d"
+    }
+  ],
+  "process_deviations": [
+    "Five official documentation/source curl requests did not record HTTP status at execution time; status remains UNKNOWN. Their retrieval spacing did not establish the <=0.1 rps limit; no further official source requests were made.",
+    "An early GraphQL query failed because Transaction has no direct events field; the error response is retained via an exact-request replay with matching SHA. The corrected effects.events query restarted from page one and final cursor coverage passed.",
+    "Two earlier response files were overwritten during correction; identical query replays reproduced both recorded response SHA values and are referenced via retained_copy. Official documentation web search/open calls were not individually retained in the local request ledger."
+  ],
+  "request_audit": {
+    "ledger_entries": 62,
+    "sui_graphql_responses": 57,
+    "http_429_responses": 0,
+    "429_backoff_triggered": false,
+    "official_docs_http_status_unknown": 5
+  },
+  "raw_response_count": 62,
+  "raw_response_bytes": 6600923,
+  "raw_responses": [
+    {
+      "file": "raw/graphql_introspection.json",
+      "retained_copy": null,
+      "sha256": "edc1b73b7cd54a92c51887df73f1ea99111ea0f586d8e8ff20253f014b316d0a",
+      "bytes": 8669,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_filter_introspection.json",
+      "retained_copy": null,
+      "sha256": "c320df695c028064ccb4caf46b18b47b7e768c4f00d1c7f378b6e542dfcc63f8",
+      "bytes": 1107,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_query_introspection.json",
+      "retained_copy": null,
+      "sha256": "47f48bd024cc2e07ce86c40b1d9bd1c62b8861a1e2b7b55f3a4e0acf5b3725cd",
+      "bytes": 11164,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_introspection.json",
+      "retained_copy": null,
+      "sha256": "f62a45cc1958e37188d5d5d59b7b6be0d332144788b01f1f7937376a9feb8d53",
+      "bytes": 1654,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_connection_introspection.json",
+      "retained_copy": null,
+      "sha256": "c08b9894d2ab687c4a4fe6470372f73add40ea988f4b0d7d148d9e5792851fa9",
+      "bytes": 8255,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_latest_checkpoint.json",
+      "retained_copy": null,
+      "sha256": "07f58e738832aec0b68ad5515677d19273353b1fe168f5ff3fd4485bbc2dace0",
+      "bytes": 5277,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_packages.json",
+      "retained_copy": null,
+      "sha256": "8c6d76117633dd54199ce30b21c3824669b218411b9fc85088e9ecfac0cc1930",
+      "bytes": 674,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_events_latest.json",
+      "retained_copy": null,
+      "sha256": "3715f8ac93912a6cdb319817c9b5b73b475ed4576697341d9cc105837455d9a3",
+      "bytes": 175,
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Page size is too large: 100 > 50\",\"locations\":[{\"line\":1,\"column\":9}],\"path\":[\"events\"],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}}]",
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_events_latest50.json",
+      "retained_copy": null,
+      "sha256": "c9a5dd72d7cb7599059381e1dc5fe7cbdf7e58d0f591d78a3753349604739d10",
+      "bytes": 213,
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Failed to parse \\\"String\\\": Invalid filter format, expected: package[::module] (occurred while parsing \\\"EventFilter\\\")\",\"locations\":[{\"line\":1,\"column\":33}],\"path\":[\"events\"]}]",
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_events_latest_pkgmod.json",
+      "retained_copy": null,
+      "sha256": "1482abbb1c1cbd0104342fd70631d94761e0c875f4877c2dfdcc7525f11dd794",
+      "bytes": 37986,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_guesses.json",
+      "retained_copy": null,
+      "sha256": "4ea4cfb037ebd89a60adffcab979381c5e33d5847222eb8c428d8ca111687b14",
+      "bytes": 154,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_guesses2.json",
+      "retained_copy": null,
+      "sha256": "a887749c740d12268a707e6de90940c8c7d8d0671f6f15b012812d6777a07838",
+      "bytes": 154,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_guesses3.json",
+      "retained_copy": null,
+      "sha256": "e59d5c2956e1f1227d7cc212cf7696e13bc2f6dd6c4ec2f4284e7dbbdb4b0c1f",
+      "bytes": 154,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_guesses4.json",
+      "retained_copy": null,
+      "sha256": "79334e6907b6def7f83a288317ad2f39624fc747a79643330b8cb636c536d66e",
+      "bytes": 154,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_start.json",
+      "retained_copy": null,
+      "sha256": "44591a15dccb2b5ef9149784a4df3739ad89adb3d39708dad9b89e28ef1d98f6",
+      "bytes": 154,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_checkpoint_start2.json",
+      "retained_copy": null,
+      "sha256": "8decafcd7c60d9f5400b2e1db91008f265b153e8af8fa5cda9ab5e53fc9b8b7f",
+      "bytes": 82,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_window_initial.json",
+      "retained_copy": null,
+      "sha256": "4bbedc7fda701b714036d0bf695486fbc19a4f3dce104e06c803cd898f7f5d4c",
+      "bytes": 192,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_lineage.json",
+      "retained_copy": null,
+      "sha256": "f07161a7edd3d6d5ad263dadb12102c237598d80e57b624cc081ecb04238dcab",
+      "bytes": 2435,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_lineage_complete.json",
+      "retained_copy": null,
+      "sha256": "2f7579e3fa6bafcf372b8ed497a3cc73243317289f352a4ad561a71b515ced25",
+      "bytes": 1492,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_lineage_events_1.json",
+      "retained_copy": null,
+      "sha256": "92a42741fd0f1eee870939a243a6923b6d265b333f72e51f8798f5e8a453b030",
+      "bytes": 460,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_lineage_events_2.json",
+      "retained_copy": null,
+      "sha256": "92a42741fd0f1eee870939a243a6923b6d265b333f72e51f8798f5e8a453b030",
+      "bytes": 460,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_lineage_events_3.json",
+      "retained_copy": null,
+      "sha256": "f25b4e46d2d602950688d23a654c7f3617c1bbf8532088ac418e98fd38fe9faa",
+      "bytes": 38084,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_alpha_lineage_events_3.json",
+      "retained_copy": null,
+      "sha256": "f25b4e46d2d602950688d23a654c7f3617c1bbf8532088ac418e98fd38fe9faa",
+      "bytes": 38084,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidation_type_probe.json",
+      "retained_copy": null,
+      "sha256": "2bad1110959f72f61be5973968437697d54c36925666d87c3ce0c74e104ada76",
+      "bytes": 370,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_query_tx_introspection.json",
+      "retained_copy": null,
+      "sha256": "f1b836b7ae819000d2d16901ad3253d1ea50dd465ca948212432a039f94dc04f",
+      "bytes": 8664,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_txfilter_module_introspection.json",
+      "retained_copy": null,
+      "sha256": "190f0d01b101fcc469f5613582c0b4f88be2f2535dbbe8d6b9a9c16ee3770094",
+      "bytes": 3035,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_pages_v1.json",
+      "retained_copy": null,
+      "sha256": "7a668b33234493fc897f53f4ea91ae9bbdd633a09fce96a298aaa124569247ff",
+      "bytes": 12255,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_002.json",
+      "retained_copy": "raw/replayed_response_seq28.json",
+      "sha256": "6e70f95c8a45a50c855d0f0372df02eee02dfc4e2db9dfe537883b8cd1f1c667",
+      "bytes": 176,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_effects_module_introspection.json",
+      "retained_copy": null,
+      "sha256": "e502ee3736324dc7f2273ee8e39b8dd8e11f3f5160dfee80e92a3f94f1b9acfa",
+      "bytes": 862,
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\" --> 1:338\\n  |\\n1 | query { t: __type(name:\\\"Transaction\\\") { fields { name type { kind name ofType { kind name } } } } e: __type(name:\\\"TransactionEffects\\\") { fields { name type { kind name ofType { kind name } } } } m: __type(name:\\\"MoveModule\\\") { fields { name args { name type { kind name ofType { kind name } } } type { kind name ofType { kind name } } } }\\n  |                                                                                                                                                                                                                                                                                                                                                  ^---\\n  |\\n  = expected selection\",\"locations\":[{\"line\":1,\"column\":338}],\"extensions\":{\"code\":\"GRAPHQL_PARSE_FAILED\"}}]",
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_module_introspection.json",
+      "retained_copy": null,
+      "sha256": "738327144f51946f74cb06cfee090f3d4e13abacea2e8ba311269d68ab45a0fd",
+      "bytes": 666,
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\" --> 1:241\\n  |\\n1 | query { t: __type(name:\\\"Transaction\\\") { fields { name type { kind name ofType { kind name } } } } m: __type(name:\\\"MoveModule\\\") { fields { name args { name type { kind name ofType { kind name } } } type { kind name ofType { kind name } } } }\\n  |                                                                                                                                                                                                                                                 ^---\\n  |\\n  = expected selection\",\"locations\":[{\"line\":1,\"column\":241}],\"extensions\":{\"code\":\"GRAPHQL_PARSE_FAILED\"}}]",
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_transaction_fields.json",
+      "retained_copy": null,
+      "sha256": "beda28652887259e8a20d1794143f7b0b73cb7f8b39e13237e4e57edea4fbe83",
+      "bytes": 870,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_effects_module_fields.json",
+      "retained_copy": null,
+      "sha256": "88e0fb5f6dabd50ba0dd8498c5773854856941112d0859869d65b53a3f87dc4a",
+      "bytes": 2941,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_002.json",
+      "retained_copy": "raw/replayed_response_seq33.json",
+      "sha256": "3b69659bd5a0a7fe447467d7a033bf47f648d9628706ba1f44cda6dd2a5186c3",
+      "bytes": 152,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_002.json",
+      "retained_copy": null,
+      "sha256": "387afbf5b61c914211759106af1775d014a123f7862a3c9ac6981ecc07597096",
+      "bytes": 1098418,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_003.json",
+      "retained_copy": null,
+      "sha256": "7be2a151d15e72c946f5756f4d883a12c42566cdb453f9e4c4ca830e12859abe",
+      "bytes": 426016,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_liquidate_tx_page_004.json",
+      "retained_copy": null,
+      "sha256": "db9d8d2e2f08066fcdea5253f7047f6cf8f2b6d7951d86d7fbd4b97011cc3e1d",
+      "bytes": 327591,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_037.json",
+      "retained_copy": null,
+      "sha256": "df67f70e616181dd474f1d9e849951bd1d560195e108182f90fce15841877841",
+      "bytes": 7186,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_038.json",
+      "retained_copy": null,
+      "sha256": "c5204d0cc2e715c34fb1f2e26bbbf90922efb6318033e33933c226051046ea85",
+      "bytes": 10837,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_039.json",
+      "retained_copy": null,
+      "sha256": "d41a1401c7f4eb5d4bd8ef5e5d517c246c516f9732d4170ac2fddd709152e6ed",
+      "bytes": 39891,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_040.json",
+      "retained_copy": null,
+      "sha256": "42e50720dbd22905eafeaaf988c9a46724411a2f9cb06de453ea4e826541503d",
+      "bytes": 19214,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_041.json",
+      "retained_copy": null,
+      "sha256": "1deddf04b99b1656472d3743b0d2052c443c04d472b1c72e2f21aa962e2e1c28",
+      "bytes": 40744,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_042.json",
+      "retained_copy": null,
+      "sha256": "edcdbfbf2c4b29105d930bfcf7af3d99c223130858679bbb9a9ff2ae01bc9d02",
+      "bytes": 29218,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_043.json",
+      "retained_copy": null,
+      "sha256": "23c993b93e84188957645f97f6a9fbb2f361db6043cb80cade1a63caf48c0920",
+      "bytes": 51173,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_044.json",
+      "retained_copy": null,
+      "sha256": "fa23f4f8308eb2eec349435af43b8c94458579350a00359ef295a52b8c093dd6",
+      "bytes": 38954,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_045.json",
+      "retained_copy": null,
+      "sha256": "76c7dbc1c4eb7686c2e1b38b0ee41dec114c08c7d01369ea70788e58439465ff",
+      "bytes": 18437,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_046.json",
+      "retained_copy": null,
+      "sha256": "6fc5be1952e373b44a547201f942e2d6985130834dcdbc52355105803f5546d3",
+      "bytes": 26113,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_047.json",
+      "retained_copy": null,
+      "sha256": "cc28b6ceda2ed5b35066bad1eabbdede07fe4d51a0d91baf2939af99d89e3c37",
+      "bytes": 5668,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_tx_events_048.json",
+      "retained_copy": null,
+      "sha256": "e70d58e16a650b3d420f07ceaac5fdbad2c3752d91849b2640eb12dd01835d1a",
+      "bytes": 18884,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_049.json",
+      "retained_copy": null,
+      "sha256": "9ef5f176c5141d91792ca1b53b677a55d205ce7cf2c7188e4f47b397e2b75747",
+      "bytes": 107436,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_050.json",
+      "retained_copy": null,
+      "sha256": "3dc39c32bbc45297697893e4bf7cfdff400114b3b23d79b311471c99fd0791bb",
+      "bytes": 87225,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_051.json",
+      "retained_copy": null,
+      "sha256": "58361b9d7dc0a1de4337b0889b9d0bb3229a371bd8518e5d6913e71f7cba5b33",
+      "bytes": 109893,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_052.json",
+      "retained_copy": null,
+      "sha256": "6520cbcdd40f8f54c097fa9ba24c2e5f1fe0d663eb385a7b4102e349ad5b60eb",
+      "bytes": 112718,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_053.json",
+      "retained_copy": null,
+      "sha256": "d0b69c40c688d841f3d387ac38302a5eec7b711bf560d92b210e946666315c2f",
+      "bytes": 100076,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_054.json",
+      "retained_copy": null,
+      "sha256": "4ec51c023855e521d44735a35536a97ef59f6e85949bb3e5a72cd91cb346aa4a",
+      "bytes": 125604,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "raw/graphql_actor_details_055.json",
+      "retained_copy": null,
+      "sha256": "4e7382e74f946af1b2477bd1af4dc5ea6d9ff2a5733d9bdd5dc8de96788bc601",
+      "bytes": 83634,
+      "http_status": 200,
+      "error": null,
+      "verified": true
+    },
+    {
+      "file": "alphafi_contract_ids.html",
+      "retained_copy": null,
+      "sha256": "170c33e8d40184789c279862b4913a5245242175cd2b06afc286dc87d06135bb",
+      "bytes": 529007,
+      "http_status": null,
+      "error": "curl invocation returned without recording HTTP status; status remains UNKNOWN",
+      "verified": true
+    },
+    {
+      "file": "raw/alpha_lending.move",
+      "retained_copy": null,
+      "sha256": "70789d5093f70fe592505ab55d8665da8c2fb03f4489c0ec690f24462ff68c5a",
+      "bytes": 14081,
+      "http_status": null,
+      "error": "curl invocation returned without recording HTTP status; status remains UNKNOWN",
+      "verified": true
+    },
+    {
+      "file": "raw/repo_tree.json",
+      "retained_copy": null,
+      "sha256": "451130f725ffb76be5bd0bd49ead553b4dde69852323c997e081e566aa6c057f",
+      "bytes": 60163,
+      "http_status": null,
+      "error": "curl invocation returned without recording HTTP status; status remains UNKNOWN",
+      "verified": true
+    },
+    {
+      "file": "raw/events.move",
+      "retained_copy": null,
+      "sha256": "c77c69bb28722c9abb2c1343182dea6b6b580da86a6fb167cdc663a61c383606",
+      "bytes": 194,
+      "http_status": null,
+      "error": "curl invocation returned without recording HTTP status; status remains UNKNOWN",
+      "verified": true
+    },
+    {
+      "file": "raw/market.move",
+      "retained_copy": null,
+      "sha256": "2943bbc59b618136120f5d4d0095528cc4ecba489112c2f17d776635af1f5df4",
+      "bytes": 3097,
+      "http_status": null,
+      "error": "curl invocation returned without recording HTTP status; status remains UNKNOWN",
+      "verified": true
+    },
+    {
+      "file": "raw/replayed_response_seq28.json",
+      "retained_copy": null,
+      "sha256": "6e70f95c8a45a50c855d0f0372df02eee02dfc4e2db9dfe537883b8cd1f1c667",
+      "bytes": 176,
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Unknown field \\\"events\\\" on type \\\"Transaction\\\".\",\"locations\":[{\"line\":1,\"column\":306}],\"extensions\":{\"code\":\"GRAPHQL_VALIDATION_FAILED\"}}]",
+      "verified": true
+    },
+    {
+      "file": "raw/replayed_response_seq33.json",
+      "retained_copy": null,
+      "sha256": "3b69659bd5a0a7fe447467d7a033bf47f648d9628706ba1f44cda6dd2a5186c3",
+      "bytes": 152,
+      "http_status": 200,
+      "error": "GraphQL errors: [{\"message\":\"Failed to parse \\\"String\\\": Invalid encoding: invalid cursor\",\"locations\":[{\"line\":1,\"column\":44}],\"path\":[\"page\"]}]",
+      "verified": true
+    }
+  ],
+  "representative_response_sha256": [
+    "edc1b73b7cd54a92c51887df73f1ea99111ea0f586d8e8ff20253f014b316d0a",
+    "c320df695c028064ccb4caf46b18b47b7e768c4f00d1c7f378b6e542dfcc63f8",
+    "47f48bd024cc2e07ce86c40b1d9bd1c62b8861a1e2b7b55f3a4e0acf5b3725cd",
+    "f62a45cc1958e37188d5d5d59b7b6be0d332144788b01f1f7937376a9feb8d53",
+    "c08b9894d2ab687c4a4fe6470372f73add40ea988f4b0d7d148d9e5792851fa9"
+  ],
+  "requests_ledger": "requestsledger.jsonl",
+  "event_csv": "event.csv",
+  "source_commit": "272d44c643d1d6ddf00eabc4217453a380cf4b52",
+  "observed_raw_source_files": {
+    "lineage": {
+      "file": "raw/graphql_alpha_lineage_complete.json",
+      "sha256": "2f7579e3fa6bafcf372b8ed497a3cc73243317289f352a4ad561a71b515ced25"
+    },
+    "function_page_seed": {
+      "file": "raw/graphql_liquidate_tx_pages_v1.json",
+      "sha256": "7a668b33234493fc897f53f4ea91ae9bbdd633a09fce96a298aaa124569247ff"
+    },
+    "actor_details_summary": {
+      "file": "actor_details.json",
+      "sha256": "06a9c55680822ad3e63928364df47157821b45e5a5346dac5109f9db6972dd15"
+    }
+  }
+}

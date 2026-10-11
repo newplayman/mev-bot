@@ -1,0 +1,446 @@
+{
+  "raw_checks": [
+    {
+      "seq": 1,
+      "sha": "edc1b73b7cd54a92c51887df73f1ea99111ea0f586d8e8ff20253f014b316d0a",
+      "bytes": 8669,
+      "retained_copy": null
+    },
+    {
+      "seq": 2,
+      "sha": "c320df695c028064ccb4caf46b18b47b7e768c4f00d1c7f378b6e542dfcc63f8",
+      "bytes": 1107,
+      "retained_copy": null
+    },
+    {
+      "seq": 3,
+      "sha": "47f48bd024cc2e07ce86c40b1d9bd1c62b8861a1e2b7b55f3a4e0acf5b3725cd",
+      "bytes": 11164,
+      "retained_copy": null
+    },
+    {
+      "seq": 4,
+      "sha": "f62a45cc1958e37188d5d5d59b7b6be0d332144788b01f1f7937376a9feb8d53",
+      "bytes": 1654,
+      "retained_copy": null
+    },
+    {
+      "seq": 5,
+      "sha": "c08b9894d2ab687c4a4fe6470372f73add40ea988f4b0d7d148d9e5792851fa9",
+      "bytes": 8255,
+      "retained_copy": null
+    },
+    {
+      "seq": 6,
+      "sha": "07f58e738832aec0b68ad5515677d19273353b1fe168f5ff3fd4485bbc2dace0",
+      "bytes": 5277,
+      "retained_copy": null
+    },
+    {
+      "seq": 7,
+      "sha": "8c6d76117633dd54199ce30b21c3824669b218411b9fc85088e9ecfac0cc1930",
+      "bytes": 674,
+      "retained_copy": null
+    },
+    {
+      "seq": 8,
+      "sha": "3715f8ac93912a6cdb319817c9b5b73b475ed4576697341d9cc105837455d9a3",
+      "bytes": 175,
+      "retained_copy": null
+    },
+    {
+      "seq": 9,
+      "sha": "c9a5dd72d7cb7599059381e1dc5fe7cbdf7e58d0f591d78a3753349604739d10",
+      "bytes": 213,
+      "retained_copy": null
+    },
+    {
+      "seq": 10,
+      "sha": "1482abbb1c1cbd0104342fd70631d94761e0c875f4877c2dfdcc7525f11dd794",
+      "bytes": 37986,
+      "retained_copy": null
+    },
+    {
+      "seq": 11,
+      "sha": "4ea4cfb037ebd89a60adffcab979381c5e33d5847222eb8c428d8ca111687b14",
+      "bytes": 154,
+      "retained_copy": null
+    },
+    {
+      "seq": 12,
+      "sha": "a887749c740d12268a707e6de90940c8c7d8d0671f6f15b012812d6777a07838",
+      "bytes": 154,
+      "retained_copy": null
+    },
+    {
+      "seq": 13,
+      "sha": "e59d5c2956e1f1227d7cc212cf7696e13bc2f6dd6c4ec2f4284e7dbbdb4b0c1f",
+      "bytes": 154,
+      "retained_copy": null
+    },
+    {
+      "seq": 14,
+      "sha": "79334e6907b6def7f83a288317ad2f39624fc747a79643330b8cb636c536d66e",
+      "bytes": 154,
+      "retained_copy": null
+    },
+    {
+      "seq": 15,
+      "sha": "44591a15dccb2b5ef9149784a4df3739ad89adb3d39708dad9b89e28ef1d98f6",
+      "bytes": 154,
+      "retained_copy": null
+    },
+    {
+      "seq": 16,
+      "sha": "8decafcd7c60d9f5400b2e1db91008f265b153e8af8fa5cda9ab5e53fc9b8b7f",
+      "bytes": 82,
+      "retained_copy": null
+    },
+    {
+      "seq": 17,
+      "sha": "4bbedc7fda701b714036d0bf695486fbc19a4f3dce104e06c803cd898f7f5d4c",
+      "bytes": 192,
+      "retained_copy": null
+    },
+    {
+      "seq": 18,
+      "sha": "f07161a7edd3d6d5ad263dadb12102c237598d80e57b624cc081ecb04238dcab",
+      "bytes": 2435,
+      "retained_copy": null
+    },
+    {
+      "seq": 19,
+      "sha": "2f7579e3fa6bafcf372b8ed497a3cc73243317289f352a4ad561a71b515ced25",
+      "bytes": 1492,
+      "retained_copy": null
+    },
+    {
+      "seq": 20,
+      "sha": "92a42741fd0f1eee870939a243a6923b6d265b333f72e51f8798f5e8a453b030",
+      "bytes": 460,
+      "retained_copy": null
+    },
+    {
+      "seq": 21,
+      "sha": "92a42741fd0f1eee870939a243a6923b6d265b333f72e51f8798f5e8a453b030",
+      "bytes": 460,
+      "retained_copy": null
+    },
+    {
+      "seq": 22,
+      "sha": "f25b4e46d2d602950688d23a654c7f3617c1bbf8532088ac418e98fd38fe9faa",
+      "bytes": 38084,
+      "retained_copy": null
+    },
+    {
+      "seq": 23,
+      "sha": "f25b4e46d2d602950688d23a654c7f3617c1bbf8532088ac418e98fd38fe9faa",
+      "bytes": 38084,
+      "retained_copy": null
+    },
+    {
+      "seq": 24,
+      "sha": "2bad1110959f72f61be5973968437697d54c36925666d87c3ce0c74e104ada76",
+      "bytes": 370,
+      "retained_copy": null
+    },
+    {
+      "seq": 25,
+      "sha": "f1b836b7ae819000d2d16901ad3253d1ea50dd465ca948212432a039f94dc04f",
+      "bytes": 8664,
+      "retained_copy": null
+    },
+    {
+      "seq": 26,
+      "sha": "190f0d01b101fcc469f5613582c0b4f88be2f2535dbbe8d6b9a9c16ee3770094",
+      "bytes": 3035,
+      "retained_copy": null
+    },
+    {
+      "seq": 27,
+      "sha": "7a668b33234493fc897f53f4ea91ae9bbdd633a09fce96a298aaa124569247ff",
+      "bytes": 12255,
+      "retained_copy": null
+    },
+    {
+      "seq": 28,
+      "sha": "6e70f95c8a45a50c855d0f0372df02eee02dfc4e2db9dfe537883b8cd1f1c667",
+      "bytes": 176,
+      "retained_copy": "raw/replayed_response_seq28.json"
+    },
+    {
+      "seq": 29,
+      "sha": "e502ee3736324dc7f2273ee8e39b8dd8e11f3f5160dfee80e92a3f94f1b9acfa",
+      "bytes": 862,
+      "retained_copy": null
+    },
+    {
+      "seq": 30,
+      "sha": "738327144f51946f74cb06cfee090f3d4e13abacea2e8ba311269d68ab45a0fd",
+      "bytes": 666,
+      "retained_copy": null
+    },
+    {
+      "seq": 31,
+      "sha": "beda28652887259e8a20d1794143f7b0b73cb7f8b39e13237e4e57edea4fbe83",
+      "bytes": 870,
+      "retained_copy": null
+    },
+    {
+      "seq": 32,
+      "sha": "88e0fb5f6dabd50ba0dd8498c5773854856941112d0859869d65b53a3f87dc4a",
+      "bytes": 2941,
+      "retained_copy": null
+    },
+    {
+      "seq": 33,
+      "sha": "3b69659bd5a0a7fe447467d7a033bf47f648d9628706ba1f44cda6dd2a5186c3",
+      "bytes": 152,
+      "retained_copy": "raw/replayed_response_seq33.json"
+    },
+    {
+      "seq": 34,
+      "sha": "387afbf5b61c914211759106af1775d014a123f7862a3c9ac6981ecc07597096",
+      "bytes": 1098418,
+      "retained_copy": null
+    },
+    {
+      "seq": 35,
+      "sha": "7be2a151d15e72c946f5756f4d883a12c42566cdb453f9e4c4ca830e12859abe",
+      "bytes": 426016,
+      "retained_copy": null
+    },
+    {
+      "seq": 36,
+      "sha": "db9d8d2e2f08066fcdea5253f7047f6cf8f2b6d7951d86d7fbd4b97011cc3e1d",
+      "bytes": 327591,
+      "retained_copy": null
+    },
+    {
+      "seq": 37,
+      "sha": "df67f70e616181dd474f1d9e849951bd1d560195e108182f90fce15841877841",
+      "bytes": 7186,
+      "retained_copy": null
+    },
+    {
+      "seq": 38,
+      "sha": "c5204d0cc2e715c34fb1f2e26bbbf90922efb6318033e33933c226051046ea85",
+      "bytes": 10837,
+      "retained_copy": null
+    },
+    {
+      "seq": 39,
+      "sha": "d41a1401c7f4eb5d4bd8ef5e5d517c246c516f9732d4170ac2fddd709152e6ed",
+      "bytes": 39891,
+      "retained_copy": null
+    },
+    {
+      "seq": 40,
+      "sha": "42e50720dbd22905eafeaaf988c9a46724411a2f9cb06de453ea4e826541503d",
+      "bytes": 19214,
+      "retained_copy": null
+    },
+    {
+      "seq": 41,
+      "sha": "1deddf04b99b1656472d3743b0d2052c443c04d472b1c72e2f21aa962e2e1c28",
+      "bytes": 40744,
+      "retained_copy": null
+    },
+    {
+      "seq": 42,
+      "sha": "edcdbfbf2c4b29105d930bfcf7af3d99c223130858679bbb9a9ff2ae01bc9d02",
+      "bytes": 29218,
+      "retained_copy": null
+    },
+    {
+      "seq": 43,
+      "sha": "23c993b93e84188957645f97f6a9fbb2f361db6043cb80cade1a63caf48c0920",
+      "bytes": 51173,
+      "retained_copy": null
+    },
+    {
+      "seq": 44,
+      "sha": "fa23f4f8308eb2eec349435af43b8c94458579350a00359ef295a52b8c093dd6",
+      "bytes": 38954,
+      "retained_copy": null
+    },
+    {
+      "seq": 45,
+      "sha": "76c7dbc1c4eb7686c2e1b38b0ee41dec114c08c7d01369ea70788e58439465ff",
+      "bytes": 18437,
+      "retained_copy": null
+    },
+    {
+      "seq": 46,
+      "sha": "6fc5be1952e373b44a547201f942e2d6985130834dcdbc52355105803f5546d3",
+      "bytes": 26113,
+      "retained_copy": null
+    },
+    {
+      "seq": 47,
+      "sha": "cc28b6ceda2ed5b35066bad1eabbdede07fe4d51a0d91baf2939af99d89e3c37",
+      "bytes": 5668,
+      "retained_copy": null
+    },
+    {
+      "seq": 48,
+      "sha": "e70d58e16a650b3d420f07ceaac5fdbad2c3752d91849b2640eb12dd01835d1a",
+      "bytes": 18884,
+      "retained_copy": null
+    },
+    {
+      "seq": 49,
+      "sha": "9ef5f176c5141d91792ca1b53b677a55d205ce7cf2c7188e4f47b397e2b75747",
+      "bytes": 107436,
+      "retained_copy": null
+    },
+    {
+      "seq": 50,
+      "sha": "3dc39c32bbc45297697893e4bf7cfdff400114b3b23d79b311471c99fd0791bb",
+      "bytes": 87225,
+      "retained_copy": null
+    },
+    {
+      "seq": 51,
+      "sha": "58361b9d7dc0a1de4337b0889b9d0bb3229a371bd8518e5d6913e71f7cba5b33",
+      "bytes": 109893,
+      "retained_copy": null
+    },
+    {
+      "seq": 52,
+      "sha": "6520cbcdd40f8f54c097fa9ba24c2e5f1fe0d663eb385a7b4102e349ad5b60eb",
+      "bytes": 112718,
+      "retained_copy": null
+    },
+    {
+      "seq": 53,
+      "sha": "d0b69c40c688d841f3d387ac38302a5eec7b711bf560d92b210e946666315c2f",
+      "bytes": 100076,
+      "retained_copy": null
+    },
+    {
+      "seq": 54,
+      "sha": "4ec51c023855e521d44735a35536a97ef59f6e85949bb3e5a72cd91cb346aa4a",
+      "bytes": 125604,
+      "retained_copy": null
+    },
+    {
+      "seq": 55,
+      "sha": "4e7382e74f946af1b2477bd1af4dc5ea6d9ff2a5733d9bdd5dc8de96788bc601",
+      "bytes": 83634,
+      "retained_copy": null
+    },
+    {
+      "seq": 56,
+      "sha": "170c33e8d40184789c279862b4913a5245242175cd2b06afc286dc87d06135bb",
+      "bytes": 529007,
+      "retained_copy": null
+    },
+    {
+      "seq": 57,
+      "sha": "70789d5093f70fe592505ab55d8665da8c2fb03f4489c0ec690f24462ff68c5a",
+      "bytes": 14081,
+      "retained_copy": null
+    },
+    {
+      "seq": 58,
+      "sha": "451130f725ffb76be5bd0bd49ead553b4dde69852323c997e081e566aa6c057f",
+      "bytes": 60163,
+      "retained_copy": null
+    },
+    {
+      "seq": 59,
+      "sha": "c77c69bb28722c9abb2c1343182dea6b6b580da86a6fb167cdc663a61c383606",
+      "bytes": 194,
+      "retained_copy": null
+    },
+    {
+      "seq": 60,
+      "sha": "2943bbc59b618136120f5d4d0095528cc4ecba489112c2f17d776635af1f5df4",
+      "bytes": 3097,
+      "retained_copy": null
+    },
+    {
+      "seq": 61,
+      "sha": "6e70f95c8a45a50c855d0f0372df02eee02dfc4e2db9dfe537883b8cd1f1c667",
+      "bytes": 176,
+      "retained_copy": null
+    },
+    {
+      "seq": 62,
+      "sha": "3b69659bd5a0a7fe447467d7a033bf47f648d9628706ba1f44cda6dd2a5186c3",
+      "bytes": 152,
+      "retained_copy": null
+    }
+  ],
+  "rows": 70,
+  "economic_rows": 53,
+  "sender_counts": {
+    "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5": 21,
+    "0x5a555d388dc84967a8f6622b8e091219c0212e72ebcad20d01bc2c9a58f39c3f": 4,
+    "0x8008ba5f7bba596cc2283cab98682568faa1fcca29acd2b7594110ce1cbd46fb": 24,
+    "0x9d1d93f595fbfc241d1a25c864d195bd401ba814368178e7fa5a21e552014382": 3,
+    "0x2dcb18eb9abb05a3002ec38eded817c31d1db33586052a170260e72b68b58668": 1
+  },
+  "top1_observed": 0.4528301886792453,
+  "samples": [
+    {
+      "file": "graphql_liquidate_tx_page_002.json",
+      "digest": "ANinvKGedhTYuKo5kXxXqAeX1RSpeVpzqwnwMEHHyP4M",
+      "sender": {
+        "address": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5"
+      },
+      "status": "SUCCESS",
+      "event": {
+        "sequenceNumber": 45,
+        "contents": {
+          "type": {
+            "repr": "0xd631cd66138909636fc3f73ed75820d0c5b76332d1644608ed1c85ea2b8219b4::events::Event<0xd631cd66138909636fc3f73ed75820d0c5b76332d1644608ed1c85ea2b8219b4::alpha_lending::LiquidationEvent>"
+          },
+          "json": {
+            "event": {
+              "repay_type": "876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+              "withdraw_type": "0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+              "position_id": "0x97a295b0392ace96d75a9db0f483973fc77de3d2246d5136a54c2bfb57e66824",
+              "repay_amount": "601",
+              "repay_value": "7754",
+              "repay_market_id": "16",
+              "withdraw_amount": "649",
+              "withdraw_value": "8591264339",
+              "withdraw_market_id": "1",
+              "liquidation_bonus": "3",
+              "liquidation_fee": "44"
+            }
+          }
+        }
+      }
+    },
+    {
+      "file": "graphql_liquidate_tx_page_003.json",
+      "digest": "6yEAutjhhzMudH2P7DREZTB4qzp7d2G8LDyaWKZ11SWC",
+      "sender": {
+        "address": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5"
+      },
+      "status": "SUCCESS",
+      "event": null
+    },
+    {
+      "file": "graphql_liquidate_tx_page_004.json",
+      "digest": "8A4cETFfc8ePPT7TSi8xMRGqXHeFMQdFsM8qv5scpYJy",
+      "sender": {
+        "address": "0x396c8d5f9560f2ffa5d67dcdf3f458ee654ad3e3e08d4eb6ff50e7ddf66a82e5"
+      },
+      "status": "SUCCESS",
+      "event": null
+    }
+  ],
+  "tests": "actual4 unittest OK",
+  "limitations": [
+    "function filter no canonical event-global coverage proof",
+    "window timestamp envelope not exact row filtering",
+    "event raw bonus/fee denominations unknown",
+    "original 2 failed responses overwritten, matching replays preserved but not original capture",
+    "docs HTTP/rate ledger missing"
+  ],
+  "acceptance": "observed direct-call subset only; high repair once then partial; economics candidate conditional"
+}
