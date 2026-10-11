@@ -1,17 +1,166 @@
 {
+  "utc": "2026-10-11T01:56:57.688149+00:00",
   "chain": "WAX",
-  "utc": "2026-10-11T00:30:26.834034+00:00",
-  "source_sha": "ab2207f391e7891ef66370603994580744b5f114",
-  "status": "QUOTA_BLOCKED_PENDING_SAME_TIER_RESUME",
-  "verified_scope": "medium rc3；无RESULT/DELIVERY，缓存0文件；日志429给出恢复04:00:31Z。",
-  "rejected_or_unknown": "RESOURCE_EXHAUSTED不算实现失败，不升级/换身份/付费绕配额。",
+  "source_sha": "47a541babe5035b09720c95bf1aee89ab7abd23b",
+  "status": "LIMITED_RAW_LEDGER_ACCEPTED",
+  "evidence": {
+    "source_sha": "47a541babe5035b09720c95bf1aee89ab7abd23b",
+    "git_status_at_receipt": "",
+    "ended": {
+      "utc": "2026-10-11T01:53:08.119584+00:00",
+      "rc": 0,
+      "result_present": true,
+      "delivery_present": true
+    },
+    "samples": [
+      {
+        "trx_id": "7ba2036c24c7f782e3e9b916dfc74fb52734bbaec3fcafd34eeb4137c5063aeb",
+        "executed": true,
+        "buyer": "swap.we",
+        "seller": "nc4tu.wam",
+        "authorization": [
+          {
+            "actor": "alcordexmain",
+            "permission": "active"
+          }
+        ],
+        "raw_sha": "7ef106a804223cecbf8629d498c1f150209a089fb43614bfc6672f8c1dc2b84d",
+        "market": {
+          "id": "585",
+          "base_token": {
+            "sym": "4,GET",
+            "contract": "galacticescp"
+          },
+          "quote_token": {
+            "sym": "2,GEBO",
+            "contract": "galacticescp"
+          },
+          "min_buy": "0.0001 GET",
+          "min_sell": "0.01 GEBO",
+          "frozen": false,
+          "fee": 0
+        }
+      },
+      {
+        "trx_id": "f1c9f3121e97a728b8ace627c8aeb40e69a1a9ab5e912278a3843344555bdf1d",
+        "executed": true,
+        "buyer": "rainpoolzzzz",
+        "seller": "maestrobeatz",
+        "authorization": [
+          {
+            "actor": "alcordexmain",
+            "permission": "active"
+          }
+        ],
+        "raw_sha": "69a7758e886183a045ddf619d3b8bdbe0dc381bbfa6325917ba637a407df2c04",
+        "market": {
+          "id": "866",
+          "base_token": {
+            "sym": "8,WAX",
+            "contract": "eosio.token"
+          },
+          "quote_token": {
+            "sym": "6,BUZZ",
+            "contract": "buzzingarden"
+          },
+          "min_buy": "1.00000000 WAX",
+          "min_sell": "0.000001 BUZZ",
+          "frozen": false,
+          "fee": 0
+        }
+      },
+      {
+        "trx_id": "0aa7fa8459547fc82adbd0f8474892bb7f0ee908bbd5acd192d526b28afaf42d",
+        "executed": true,
+        "buyer": "stableholder",
+        "seller": "stableholder",
+        "authorization": [
+          {
+            "actor": "alcordexmain",
+            "permission": "active"
+          }
+        ],
+        "raw_sha": "d5af4d6da2ba640983305a6e1e4c771880d8ef89eca3383dc19bb5581d88063d",
+        "market": {
+          "id": "446",
+          "base_token": {
+            "sym": "8,WAX",
+            "contract": "eosio.token"
+          },
+          "quote_token": {
+            "sym": "2,INDEX",
+            "contract": "stabletokens"
+          },
+          "min_buy": "0.00000001 WAX",
+          "min_sell": "0.01 INDEX",
+          "frozen": false,
+          "fee": 0
+        }
+      },
+      {
+        "trx_id": "fec794c3759c620d3b4b9427ca1606aa89b2c620598c74429acf5b6b2ad0d9c6",
+        "executed": true,
+        "buyer": "swap.we",
+        "seller": "galacticescp",
+        "authorization": [
+          {
+            "actor": "alcordexmain",
+            "permission": "active"
+          }
+        ],
+        "raw_sha": "72721fb2e41b5586b84a0ae9fe0e88f674dc04c189f0a19c296f175b95f8db84",
+        "market": {
+          "id": "586",
+          "base_token": {
+            "sym": "4,GET",
+            "contract": "galacticescp"
+          },
+          "quote_token": {
+            "sym": "2,GESR",
+            "contract": "galacticescp"
+          },
+          "min_buy": "0.0001 GET",
+          "min_sell": "0.01 GESR",
+          "frozen": false,
+          "fee": 0
+        }
+      }
+    ],
+    "sha_matches": {
+      "alcor_actions.body": true,
+      "eosphere_info.body": true,
+      "eosrio_health.body": true,
+      "eosrio_info.body": true,
+      "eosusa_actions_1h.body": true,
+      "eosusa_health.body": true,
+      "eosusa_info.body": true,
+      "tx_0aa7fa8459547fc82adbd0f8474892bb7f0ee908bbd5acd192d526b28afaf42d.body": true,
+      "tx_7ba2036c24c7f782e3e9b916dfc74fb52734bbaec3fcafd34eeb4137c5063aeb.body": true,
+      "tx_f1c9f3121e97a728b8ace627c8aeb40e69a1a9ab5e912278a3843344555bdf1d.body": true,
+      "tx_fec794c3759c620d3b4b9427ca1606aa89b2c620598c74429acf5b6b2ad0d9c6.body": true,
+      "waxsweden_actions_1h.body": true,
+      "waxsweden_health.body": true,
+      "waxsweden_info.body": true,
+      "waxsweden_info_end.body": true
+    },
+    "action_rows": 58,
+    "matches": 12,
+    "scope_limit": "One DEX account actions, not chain denominator",
+    "unimported_detector": "cycle_graph_complete=False constant; no general detector claimed",
+    "formula_correction": "N010 net coverage is attainable net / infra cost, not observed eligible blocks / total blocks",
+    "cross_chain_note": "WAX worker read ICON cache; those facts excluded from WAX acceptance",
+    "tests": {
+      "command": "PYTHONPATH=tools/onchain_research python3 tools/onchain_research/n015_wax_test.py",
+      "rc": 0,
+      "count": 2,
+      "scope": "synthetic-only, not real cycle proof"
+    }
+  },
   "whole_chain_strict": "UNKNOWN",
   "daily_net_usd": "UNKNOWN",
   "attainable_net_usd": "UNKNOWN",
-  "coverage_ratio": "UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN",
   "classification": "低成本待命",
-  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
-  "queued": "QUOTA_RESUME：flash-medium同档45min",
-  "not_before_utc": "SUPERSEDED",
-  "executor_update_T067": "WAX/ICON luna medium已启动；其余按<=2并发排队，原04:01五agy自动调度停用"
+  "note": "研究建议；只接受原始已证范围，不导入常量检测器",
+  "net_coverage_formula": "attainable net per day / infrastructure cost per day; both UNKNOWN"
 }

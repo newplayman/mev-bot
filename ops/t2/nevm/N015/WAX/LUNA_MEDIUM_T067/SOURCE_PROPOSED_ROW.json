@@ -1,0 +1,55 @@
+{
+  "chain": "WAX mainnet",
+  "chain_id": "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4",
+  "window_utc": [
+    "2026-10-11T00:47:39Z",
+    "2026-10-11T01:47:39Z"
+  ],
+  "head_and_lib_observed": [
+    {
+      "observed_utc": "2026-10-11T01:41:58.963Z",
+      "source": "waxsweden_info.body",
+      "head_block_num": 460391656,
+      "last_irreversible_block_num": 460391541,
+      "chain_id": "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4"
+    },
+    {
+      "observed_utc": "2026-10-11T01:47:34.912Z",
+      "source": "waxsweden_info_end.body",
+      "head_block_num": 460392330,
+      "last_irreversible_block_num": 460392213,
+      "chain_id": "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4"
+    }
+  ],
+  "sample_account": "alcordexmain",
+  "action_rows": 58,
+  "canonical_unique_actions": 58,
+  "raw_executed_transactions": 4,
+  "verified_closed_cycles": null,
+  "decision_code": "UNKNOWN_INCOMPLETE_OWNER_ASSET_GRAPH",
+  "research_tier": "STANDBY_FOR_EVIDENCE",
+  "candidate": "UNKNOWN",
+  "signer_or_actor": "UNKNOWN",
+  "top1_share": "UNKNOWN",
+  "3_to_4_hop": "UNKNOWN",
+  "net_profit": "UNKNOWN",
+  "reachable_coverage_ratio": "UNKNOWN",
+  "proposed_row_is_not_a_trade_signal": true,
+  "sourceURLs": [
+    "https://docs.wax.io/build/dapp-development/setup-local-dapp-environment/dapp_environments",
+    "https://docs.wax.io/build/api-reference/",
+    "https://validate.eosnation.io/wax/reports/endpoints.html",
+    "https://hyperion.docs.eosrio.io/dev/endpoint/",
+    "https://api.waxsweden.org/v2/docs/",
+    "https://docs.alcor.exchange/developers-api/amm-swap-contract-api/contracts",
+    "https://wax.alcor.exchange/about"
+  ],
+  "raw_transaction_shas": {
+    "0aa7fa8459547fc82adbd0f8474892bb7f0ee908bbd5acd192d526b28afaf42d": "d5af4d6da2ba640983305a6e1e4c771880d8ef89eca3383dc19bb5581d88063d",
+    "7ba2036c24c7f782e3e9b916dfc74fb52734bbaec3fcafd34eeb4137c5063aeb": "7ef106a804223cecbf8629d498c1f150209a089fb43614bfc6672f8c1dc2b84d",
+    "f1c9f3121e97a728b8ace627c8aeb40e69a1a9ab5e912278a3843344555bdf1d": "69a7758e886183a045ddf619d3b8bdbe0dc381bbfa6325917ba637a407df2c04",
+    "fec794c3759c620d3b4b9427ca1606aa89b2c620598c74429acf5b6b2ad0d9c6": "72721fb2e41b5586b84a0ae9fe0e88f674dc04c189f0a19c296f175b95f8db84"
+  },
+  "commitSHA": "eded368e",
+  "gitstatus": "clean after metadata commit"
+}

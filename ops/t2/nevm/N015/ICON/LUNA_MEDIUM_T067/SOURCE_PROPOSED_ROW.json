@@ -1,0 +1,61 @@
+{
+  "chain": "ICON",
+  "network": "mainnet",
+  "nid": "0x1 (observed in 4 cached transaction bodies)",
+  "classification": "UNKNOWN_RAW_ONLY",
+  "researchRecommendation": "待命",
+  "candidateCount": 0,
+  "verifiedStrictCyclesInSample": 0,
+  "sampleTxCount": 4,
+  "sampleBlockHeights": {
+    "unique": 75,
+    "min": 119368913,
+    "max": 119370680,
+    "inclusiveRange": 1768,
+    "withinRangeFraction": 0.0424208145,
+    "samplingMethod": "unknown; not chain coverage"
+  },
+  "rpcAvailability": {
+    "officialEndpoint": "https://ctz.solidwallet.io/api/v3",
+    "probe": "18/18 HTTP 403; 8 malformed-hash calls due initial script glob bug; stopped and did not bypass",
+    "liveMainnetNid": "UNKNOWN from live probe; cached tx nid is 0x1"
+  },
+  "strictCycleEvidence": {
+    "sameOwnerSameAssetGrossOutAndBack": "UNKNOWN",
+    "twoDistinctDexTrades": "0 proven",
+    "nearZeroIntermediates": "UNKNOWN",
+    "rawDust": "UNKNOWN",
+    "netProfit": "UNKNOWN",
+    "symbolUsedAsIdentity": false
+  },
+  "costs": {
+    "successfulTxCount": 4,
+    "sumSuccessfulStepFeesICX": 0.8893821,
+    "feePayer": "UNKNOWN",
+    "failedTxCount": 0,
+    "failedFee": "UNKNOWN",
+    "tips": "UNKNOWN",
+    "assetProfit": "UNKNOWN",
+    "USDPrice": "UNKNOWN"
+  },
+  "sampleExclusions": [
+    "one xCall/cross-chain asynchronous route",
+    "two stake/unstake related calls",
+    "one oracle relay"
+  ],
+  "coverage": {
+    "chainWideDenominator": "UNKNOWN",
+    "annualization": "UNKNOWN",
+    "reachableCoverageRatio": "UNKNOWN"
+  },
+  "sourceURLs": [
+    "https://icondev.io/introduction/the-icon-network/mainnet",
+    "https://github.com/icon-project/icon-rpc-server/blob/master/docs/icon-json-rpc-v3.md",
+    "https://ctz.solidwallet.io/api/v3",
+    "https://tracker.icon.community/transactions"
+  ],
+  "negativeConclusionAccepted": true,
+  "cachePath": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ICON/20261010T235239Z",
+  "commitSHA": "0c5705ff62a473712ffaa8129860f0ed40ea6134",
+  "gitStatusAfterCommit": "clean"
+}

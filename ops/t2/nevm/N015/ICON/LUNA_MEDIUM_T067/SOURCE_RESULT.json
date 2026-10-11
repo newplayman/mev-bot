@@ -1,0 +1,143 @@
+{
+  "classification": "UNKNOWN_RAW_ONLY",
+  "sourceURLs": [
+    "https://icondev.io/introduction/the-icon-network/mainnet",
+    "https://github.com/icon-project/icon-rpc-server/blob/master/docs/icon-json-rpc-v3.md",
+    "https://ctz.solidwallet.io/api/v3",
+    "https://tracker.icon.community/transactions"
+  ],
+  "frozenScope": {
+    "cachedRequestUTCStart": "2026-10-11T00:25:15Z",
+    "cachedRequestUTCEnd": "2026-10-11T00:26:12Z",
+    "transactionCacheUTCStart": "2026-10-11T00:25:24Z",
+    "transactionCacheUTCEnd": "2026-10-11T00:25:32Z",
+    "actualAcquisitionSpan": "约 57 秒的块请求范围；交易/回执扩展至约 00:25:31Z；不是完整 1h 采集",
+    "heightScope": {
+      "unique": 75,
+      "min": 119368913,
+      "max": 119370680,
+      "possibleInInclusiveRange": 1768,
+      "fraction": 0.04242081447963801,
+      "selectionMethod": "inherited cache selection unknown; not treated as random/probability sample"
+    },
+    "samplingDenominator": "1768 inclusive heights in sampled min/max interval; source selection strategy unknown; no chain-wide denominator",
+    "coverageFormula": "75 distinct sampled heights / 1768 heights in local min/max span = 4.2421%; not a chain coverage estimate"
+  },
+  "sampledBlockHeights": {
+    "unique": 75,
+    "min": 119368913,
+    "max": 119370680,
+    "possibleInInclusiveRange": 1768,
+    "fraction": 0.04242081447963801,
+    "selectionMethod": "inherited cache selection unknown; not treated as random/probability sample"
+  },
+  "transactionSampleCount": 4,
+  "cycleCriterion": {
+    "sameOwnerSameAssetGrossOutAndBack": 0,
+    "twoDistinctDEXTrades": 0,
+    "netPositiveAfterCosts": 0,
+    "identityBasis": "score address / IRC2 SCORE address; symbols not used",
+    "grossFlows": "UNKNOWN; event log evidence does not yield owner gross ledger for all assets",
+    "nearZeroIntermediateAssets": "UNKNOWN",
+    "rawDust": "UNKNOWN",
+    "crossChainXCallExcluded": 1,
+    "stakingOrUnstakingExcluded": 2,
+    "oracleRelayExcluded": 1
+  },
+  "costs": {
+    "successfulTxCount": 4,
+    "successfulStepFeesICX": [
+      0.01157845,
+      0.115202825,
+      0.0051988625,
+      0.7574019625
+    ],
+    "successfulStepFeesTotalICX": 0.8893821000000001,
+    "feePayer": "UNKNOWN; receipt fields omit feePayer; tx.from is recorded per sample",
+    "failedTxCount": 0,
+    "failedFee": "UNKNOWN; no failed sample",
+    "tips": "UNKNOWN; not present in sampled receipt fields",
+    "assetGrossProfit": "UNKNOWN",
+    "USDPrice": "UNKNOWN; no pricing source with UTC evidence",
+    "annualized": "UNKNOWN; hourly interval and representative coverage not established",
+    "facilitiesFreeDoesNotImplyExecutionCostZero": true
+  },
+  "researchDecision": {
+    "label": "待命",
+    "candidateCount": 0,
+    "signer": "UNKNOWN",
+    "top1Candidate": "UNKNOWN",
+    "threeToFourHopRoute": "UNKNOWN",
+    "netProfit": "UNKNOWN",
+    "reachableCoverageRatio": "UNKNOWN",
+    "scope": "只对4笔回执样本可声明0笔满足严格循环证据；不外推全网0",
+    "negativeConclusionAccepted": true,
+    "decisionIsComputedFrom": "sample transaction evidence, strict cycle predicates, and RPC availability; no fixed profitability assertion"
+  },
+  "cacheIntegrityMismatches": [],
+  "liveProbeAssessment": {
+    "utc": "2026-10-11T01:42:01Z",
+    "requestedMethods": [
+      "icx_getLastBlock",
+      "icx_getBlockByHeight",
+      "icx_getTransactionByHash",
+      "icx_getTransactionResult"
+    ],
+    "response": "18/18 HTTP 403",
+    "requestErrors": 8,
+    "requestErrorCause": "first probe included .meta.json files as transaction files, producing malformed txHash variants; 10 valid tx/hash-method attempts plus 8 malformed calls; all observed HTTP 403",
+    "effectiveRate": "18 requests over approximately 76 seconds = 0.24 req/s aggregate; code spacing capped at 0.5 req/s",
+    "retry": "停止；未切换 endpoint 或绕过 403。修复后脚本首次 403 即停。"
+  },
+  "cachePath": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ICON/20261010T235239Z",
+  "sampleTxHashes": [
+    "0x00ee9e078063c67b9ad857f0962dcdd1ecabd02fe20002bf7ef27b35007dfd51",
+    "0x6d93db457577c2bfe1e70b2e693cfe54d059c7513e834a396679d2d99ca7c87a",
+    "0xaecee56adb37fc312b8e7afac1eb7573ba7c828249b731db2cc1467dab0865b9",
+    "0xd24dbf468f6a1d7de37ed00bc1e94f3cc072c5ec3ea92d6b4d8212a85ee426f0"
+  ],
+  "excludedTransactionEvidence": [
+    {
+      "txHash": "0x00ee9e078063c67b9ad857f0962dcdd1ecabd02fe20002bf7ef27b35007dfd51",
+      "url": "https://tracker.icon.community/transaction/0x00ee9e078063c67b9ad857f0962dcdd1ecabd02fe20002bf7ef27b35007dfd51",
+      "assessment": "跨链异步/路由转账线索；Message 标出 icon；按用户规则排除同笔循环。",
+      "scoreOrAssetIdentity": "IRC2 SCORE identity: cx3975b43d260fb8ec802cef6e60c2f4d07486f11d",
+      "sha256": {
+        "tx": "08eb1af4427c3fa4a324f39935ffc8b6fab48c60870406b6e6e7f68f5249a028",
+        "receipt": "c69924a9bef096af7c6eac5e88e1144d5f8de438996bccfb1fdfe1b47b72efd1"
+      }
+    },
+    {
+      "txHash": "0x6d93db457577c2bfe1e70b2e693cfe54d059c7513e834a396679d2d99ca7c87a",
+      "url": "https://tracker.icon.community/transaction/0x6d93db457577c2bfe1e70b2e693cfe54d059c7513e834a396679d2d99ca7c87a",
+      "assessment": "withdraw、Withdraw/Supply/UserKicked 事件；质押赎回类线索，非两笔 DEX swap 证据。",
+      "scoreOrAssetIdentity": "IRC2 token SCORE identity: cxf61cd5a45dc9f91c15aa65831a30a90d59a09619",
+      "sha256": {
+        "tx": "19a7fd239976a34d05cff1e9a5b133fde5998c6461f6a4a1419495a8bbf91e30",
+        "receipt": "a6c56ddf9e9e321b2a2728868deb21fff9c8f336fe8d9386f0e016bd3362b2e6"
+      }
+    },
+    {
+      "txHash": "0xaecee56adb37fc312b8e7afac1eb7573ba7c828249b731db2cc1467dab0865b9",
+      "url": "https://tracker.icon.community/transaction/0xaecee56adb37fc312b8e7afac1eb7573ba7c828249b731db2cc1467dab0865b9",
+      "assessment": "relay 价格数据调用，无事件日志；不是 DEX 循环证据。",
+      "scoreOrAssetIdentity": "SCORE identity: cxca5faa5a71d986a2e84dd7e6f5ff791d29901ebe",
+      "sha256": {
+        "tx": "919353fc6b578ef0828bf205fda05da4775aa062bb5267d88943e0473e61dbb5",
+        "receipt": "be8b945e37cf2cc6038aba68bc2feef647b812d5807c21e8ed81bad52f473ffa"
+      }
+    },
+    {
+      "txHash": "0xd24dbf468f6a1d7de37ed00bc1e94f3cc072c5ec3ea92d6b4d8212a85ee426f0",
+      "url": "https://tracker.icon.community/transaction/0xd24dbf468f6a1d7de37ed00bc1e94f3cc072c5ec3ea92d6b4d8212a85ee426f0",
+      "assessment": "transfer 中 data.method=unstake；Transfer/DelegationSet/UnstakeRequest 事件，不是两笔 DEX swap 证据。",
+      "scoreOrAssetIdentity": "IRC2 SCORE identity: cx2609b924e33ef00b648a409245c7ea394c467824",
+      "sha256": {
+        "tx": "c6363e58fac24aeb1770a3bd1c7701ea93cbf8d8122d1a22af75f88c5c2315cb",
+        "receipt": "9d22a31202132a3ffb50a4cb8baa51c113527e58943e0b748e3b6b8e9912328e"
+      }
+    }
+  ],
+  "commitSHA": "0c5705ff62a473712ffaa8129860f0ed40ea6134",
+  "gitStatusAfterCommit": "clean"
+}

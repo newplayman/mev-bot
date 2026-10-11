@@ -1,17 +1,142 @@
 {
+  "utc": "2026-10-11T01:56:57.688149+00:00",
   "chain": "ICON",
-  "utc": "2026-10-11T00:30:26.834034+00:00",
-  "source_sha": "1eab36f491a596be4c3567c9eaeb8de73b38dc23",
-  "status": "QUOTA_BLOCKED_PENDING_SAME_TIER_RESUME",
-  "verified_scope": "medium rc3；无RESULT/DELIVERY；170缓存文件87661bytes；3块响应SHA与JSON结构已核。",
-  "rejected_or_unknown": "仅缓存完整性检查，不证明tx/fee/DEX；共享429不升级。",
+  "source_sha": "5cc9008f139e02f0ec4b3aa8fc29c7428a761544",
+  "status": "LIMITED_RAW_LEDGER_ACCEPTED",
+  "evidence": {
+    "source_sha": "5cc9008f139e02f0ec4b3aa8fc29c7428a761544",
+    "git_status_at_receipt": "",
+    "ended": {
+      "utc": "2026-10-11T01:44:38.300007+00:00",
+      "rc": 0,
+      "result_present": true,
+      "delivery_present": true
+    },
+    "samples": [
+      {
+        "txHash": "0x00ee9e078063c67b9ad857f0962dcdd1ecabd02fe20002bf7ef27b35007dfd51",
+        "from": "hxf0f27a0c0ad55894d6377157014f815c69631a7b",
+        "to": "cx3975b43d260fb8ec802cef6e60c2f4d07486f11d",
+        "nid": "0x1",
+        "status": "0x1",
+        "stepUsed": "0xe2244",
+        "stepPrice": "0x2e90edd00",
+        "fee_raw": 11578450000000000,
+        "tx_sha": "08eb1af4427c3fa4a324f39935ffc8b6fab48c60870406b6e6e7f68f5249a028",
+        "receipt_sha": "c69924a9bef096af7c6eac5e88e1144d5f8de438996bccfb1fdfe1b47b72efd1",
+        "events": [
+          [
+            "cx3975b43d260fb8ec802cef6e60c2f4d07486f11d",
+            "Transfer(Address,Address,int,bytes)"
+          ],
+          [
+            "cx3975b43d260fb8ec802cef6e60c2f4d07486f11d",
+            "Transfer(Address,Address,int,bytes)"
+          ],
+          [
+            "cxe5cdf3b0f26967b0efc72d470d57bbf534268f94",
+            "Message(int,bytes,int,int,bytes,bytes)"
+          ]
+        ]
+      },
+      {
+        "txHash": "0x6d93db457577c2bfe1e70b2e693cfe54d059c7513e834a396679d2d99ca7c87a",
+        "from": "hx73408ba646936b20f238b90be18648d13a5a0e02",
+        "to": "cxe0252e6c1fe4040412811d83d13979e335287e45",
+        "nid": "0x1",
+        "status": "0x1",
+        "stepUsed": "0x8ca0e2",
+        "stepPrice": "0x2e90edd00",
+        "fee_raw": 115202825000000000,
+        "tx_sha": "19a7fd239976a34d05cff1e9a5b133fde5998c6461f6a4a1419495a8bbf91e30",
+        "receipt_sha": "a6c56ddf9e9e321b2a2728868deb21fff9c8f336fe8d9386f0e016bd3362b2e6",
+        "events": [
+          [
+            "cxf61cd5a45dc9f91c15aa65831a30a90d59a09619",
+            "Transfer(Address,Address,int,bytes)"
+          ],
+          [
+            "cxe0252e6c1fe4040412811d83d13979e335287e45",
+            "Withdraw(Address,int,int)"
+          ],
+          [
+            "cxe0252e6c1fe4040412811d83d13979e335287e45",
+            "Supply(int,int)"
+          ],
+          [
+            "cx203d9cd2a669be67177e997b8948ce2c35caffae",
+            "UserKicked(Address,bytes)"
+          ]
+        ]
+      },
+      {
+        "txHash": "0xaecee56adb37fc312b8e7afac1eb7573ba7c828249b731db2cc1467dab0865b9",
+        "from": "hx087feabbc6cc1ba38d49bd2958c40f05f858b05b",
+        "to": "cxca5faa5a71d986a2e84dd7e6f5ff791d29901ebe",
+        "nid": "0x1",
+        "status": "0x1",
+        "stepUsed": "0x658a5",
+        "stepPrice": "0x2e90edd00",
+        "fee_raw": 5198862500000000,
+        "tx_sha": "919353fc6b578ef0828bf205fda05da4775aa062bb5267d88943e0473e61dbb5",
+        "receipt_sha": "be8b945e37cf2cc6038aba68bc2feef647b812d5807c21e8ed81bad52f473ffa",
+        "events": []
+      },
+      {
+        "txHash": "0xd24dbf468f6a1d7de37ed00bc1e94f3cc072c5ec3ea92d6b4d8212a85ee426f0",
+        "from": "hx73408ba646936b20f238b90be18648d13a5a0e02",
+        "to": "cx2609b924e33ef00b648a409245c7ea394c467824",
+        "nid": "0x1",
+        "status": "0x1",
+        "stepUsed": "0x39c901d",
+        "stepPrice": "0x2e90edd00",
+        "fee_raw": 757401962500000000,
+        "tx_sha": "c6363e58fac24aeb1770a3bd1c7701ea93cbf8d8122d1a22af75f88c5c2315cb",
+        "receipt_sha": "9d22a31202132a3ffb50a4cb8baa51c113527e58943e0b748e3b6b8e9912328e",
+        "events": [
+          [
+            "cx2609b924e33ef00b648a409245c7ea394c467824",
+            "Transfer(Address,Address,int,bytes)"
+          ],
+          [
+            "cx2609b924e33ef00b648a409245c7ea394c467824",
+            "Transfer(Address,Address,int,bytes)"
+          ],
+          [
+            "cx0000000000000000000000000000000000000000",
+            "DelegationSet(Address,bytes)"
+          ],
+          [
+            "cx43e2eec79eb76293c298f2b17aec06097be606e0",
+            "UnstakeRequest(Address,int)"
+          ]
+        ]
+      }
+    ],
+    "receipt_fee_product_total_loop": 889382100000000000,
+    "receipt_fee_product_total_icx": "0.8893821",
+    "scope_limit": "4 cached receipts; sampling unknown, fee payer UNKNOWN, not full chain",
+    "audit_command": {
+      "command": "python3 tools/onchain_research/n015_icon_cache_audit.py",
+      "rc": 0,
+      "heights": {
+        "unique": 75,
+        "min": 119368913,
+        "max": 119370680,
+        "possibleInInclusiveRange": 1768,
+        "fraction": 0.04242081447963801,
+        "selectionMethod": "inherited cache selection unknown; not treated as random/probability sample"
+      },
+      "cache_integrity_mismatches": [],
+      "post_status": ""
+    },
+    "unimported_detector": "twoDistinctDexTradesProven=False/cycleQualifies=False constant; observedLoop0 not empirical cycle detector"
+  },
   "whole_chain_strict": "UNKNOWN",
   "daily_net_usd": "UNKNOWN",
   "attainable_net_usd": "UNKNOWN",
-  "coverage_ratio": "UNKNOWN",
+  "net_coverage_ratio": "UNKNOWN",
   "classification": "低成本待命",
-  "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
-  "queued": "QUOTA_RESUME：flash-medium同档45min",
-  "not_before_utc": "SUPERSEDED",
-  "executor_update_T067": "WAX/ICON luna medium已启动；其余按<=2并发排队，原04:01五agy自动调度停用"
+  "note": "研究建议；只接受原始已证范围，不导入常量检测器",
+  "net_coverage_formula": "attainable net per day / infrastructure cost per day; both UNKNOWN"
 }

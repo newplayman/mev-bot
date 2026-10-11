@@ -271,3 +271,11 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T01:41:39.050345+00:00 | N015-ICON T067 | codex gpt-6-luna medium一次45min | nevm/n015-icon | RUNNING截止2026-10-11T02:25:33.368043+00:00 executor76843 | 一级01:45Z共享额度期直接授权；429不计失败；本线最多2并发 |
 
 | 2026-10-11T01:41:39.050345+00:00 | N015 NULS/THORChain/Polkadot | luna medium待空位或恢复后agy | 原自有分支 | QUEUED_NO_AUTOSTART | 旧五项04:01调度停用；<=2luna新裁决优先；整点probe PID77681 |
+
+| 2026-10-11T01:56:57.688149+00:00 | N015-WAX T068有限接受 | codex luna medium+二级raw>=3抽查 | source47a541ba | LIMITED_RAW_LEDGER_ACCEPTED | 常量检测/完整owner/全链费用净利不采，UNKNOWN不日化，低成本待命研究建议 |
+
+| 2026-10-11T01:56:57.688149+00:00 | N015-ICON T068有限接受 | codex luna medium+二级raw>=3抽查 | source5cc9008f | LIMITED_RAW_LEDGER_ACCEPTED | 常量检测/完整owner/全链费用净利不采，UNKNOWN不日化，低成本待命研究建议 |
+
+| 2026-10-11T01:56:57.688149+00:00 | N015-NULS T068接续 | codex gpt-6-luna medium一次45min | nevm/n015-nuls | RUNNING截止2026-10-11T02:40:24.365261+00:00 executor83971 | 01:45Z额度期授权；NULS未交付/THORChain冻结修正，<=2并发，429不计失败 |
+
+| 2026-10-11T01:56:57.688149+00:00 | N015-THORCHAIN T068接续 | codex gpt-6-luna medium一次45min | nevm/n015-thorchain | RUNNING截止2026-10-11T02:40:24.367167+00:00 executor83972 | 01:45Z额度期授权；NULS未交付/THORChain冻结修正，<=2并发，429不计失败 |

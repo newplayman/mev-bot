@@ -1,0 +1,340 @@
+{
+  "scope": {
+    "chain": "WAX mainnet",
+    "chain_id": "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4",
+    "chain_id_probe_matches": 4,
+    "action_query_account": "alcordexmain",
+    "query_window_utc": [
+      "2026-10-11T00:47:39Z",
+      "2026-10-11T01:47:39Z"
+    ],
+    "returned_action_timestamp_min": "2026-10-11T00:54:24.500",
+    "returned_action_timestamp_max": "2026-10-11T01:38:17.000",
+    "returned_block_min": 460385951,
+    "returned_block_max": 460391216,
+    "returned_action_rows": 58,
+    "returned_total": {
+      "value": 58,
+      "relation": "eq"
+    },
+    "canonical_action_count": 58,
+    "sampled_canonical_match_count": 12,
+    "full_chain_coverage": "UNKNOWN",
+    "page_count": 1,
+    "sample_rate_full_chain": "UNKNOWN"
+  },
+  "raw_transaction_samples": [
+    {
+      "trx_id": "7ba2036c24c7f782e3e9b916dfc74fb52734bbaec3fcafd34eeb4137c5063aeb",
+      "executed": true,
+      "block_num": 460388740,
+      "timestamp": "2026-10-11T01:17:39.000",
+      "action": "buymatch",
+      "action_ordinal": 26,
+      "authorization": [
+        {
+          "actor": "alcordexmain",
+          "permission": "active"
+        }
+      ],
+      "receipts": [
+        {
+          "receiver": "alcordexmain",
+          "global_sequence": "110358633099",
+          "recv_sequence": "505387027",
+          "auth_sequence": [
+            {
+              "account": "alcordexmain",
+              "sequence": "828536930"
+            }
+          ]
+        }
+      ],
+      "buyer": "swap.we",
+      "seller": "nc4tu.wam",
+      "market": {
+        "id": "585",
+        "base_token": {
+          "sym": "4,GET",
+          "contract": "galacticescp"
+        },
+        "quote_token": {
+          "sym": "2,GEBO",
+          "contract": "galacticescp"
+        },
+        "min_buy": "0.0001 GET",
+        "min_sell": "0.01 GEBO",
+        "frozen": false,
+        "fee": 0
+      },
+      "raw_transaction_action_count": 29
+    },
+    {
+      "trx_id": "f1c9f3121e97a728b8ace627c8aeb40e69a1a9ab5e912278a3843344555bdf1d",
+      "executed": true,
+      "block_num": 460388724,
+      "timestamp": "2026-10-11T01:17:31.000",
+      "action": "sellmatch",
+      "action_ordinal": 49,
+      "authorization": [
+        {
+          "actor": "alcordexmain",
+          "permission": "active"
+        }
+      ],
+      "receipts": [
+        {
+          "receiver": "alcordexmain",
+          "global_sequence": "110358632112",
+          "recv_sequence": "505387022",
+          "auth_sequence": [
+            {
+              "account": "alcordexmain",
+              "sequence": "828536920"
+            }
+          ]
+        }
+      ],
+      "buyer": "rainpoolzzzz",
+      "seller": "maestrobeatz",
+      "market": {
+        "id": "866",
+        "base_token": {
+          "sym": "8,WAX",
+          "contract": "eosio.token"
+        },
+        "quote_token": {
+          "sym": "6,BUZZ",
+          "contract": "buzzingarden"
+        },
+        "min_buy": "1.00000000 WAX",
+        "min_sell": "0.000001 BUZZ",
+        "frozen": false,
+        "fee": 0
+      },
+      "raw_transaction_action_count": 35
+    },
+    {
+      "trx_id": "0aa7fa8459547fc82adbd0f8474892bb7f0ee908bbd5acd192d526b28afaf42d",
+      "executed": true,
+      "block_num": 460390223,
+      "timestamp": "2026-10-11T01:30:00.500",
+      "action": "buymatch",
+      "action_ordinal": 11,
+      "authorization": [
+        {
+          "actor": "alcordexmain",
+          "permission": "active"
+        }
+      ],
+      "receipts": [
+        {
+          "receiver": "alcordexmain",
+          "global_sequence": "110358714949",
+          "recv_sequence": "505387034",
+          "auth_sequence": [
+            {
+              "account": "alcordexmain",
+              "sequence": "828536941"
+            }
+          ]
+        }
+      ],
+      "buyer": "stableholder",
+      "seller": "stableholder",
+      "market": {
+        "id": "446",
+        "base_token": {
+          "sym": "8,WAX",
+          "contract": "eosio.token"
+        },
+        "quote_token": {
+          "sym": "2,INDEX",
+          "contract": "stabletokens"
+        },
+        "min_buy": "0.00000001 WAX",
+        "min_sell": "0.01 INDEX",
+        "frozen": false,
+        "fee": 0
+      },
+      "raw_transaction_action_count": 7
+    },
+    {
+      "trx_id": "fec794c3759c620d3b4b9427ca1606aa89b2c620598c74429acf5b6b2ad0d9c6",
+      "executed": true,
+      "block_num": 460391216,
+      "timestamp": "2026-10-11T01:38:17.000",
+      "action": "buymatch",
+      "action_ordinal": 26,
+      "authorization": [
+        {
+          "actor": "alcordexmain",
+          "permission": "active"
+        }
+      ],
+      "receipts": [
+        {
+          "receiver": "alcordexmain",
+          "global_sequence": "110358765135",
+          "recv_sequence": "505387038",
+          "auth_sequence": [
+            {
+              "account": "alcordexmain",
+              "sequence": "828536947"
+            }
+          ]
+        }
+      ],
+      "buyer": "swap.we",
+      "seller": "galacticescp",
+      "market": {
+        "id": "586",
+        "base_token": {
+          "sym": "4,GET",
+          "contract": "galacticescp"
+        },
+        "quote_token": {
+          "sym": "2,GESR",
+          "contract": "galacticescp"
+        },
+        "min_buy": "0.0001 GET",
+        "min_sell": "0.01 GESR",
+        "frozen": false,
+        "fee": 0
+      },
+      "raw_transaction_action_count": 29
+    }
+  ],
+  "raw_transaction_count": 4,
+  "executed_raw_transaction_count": 4,
+  "self_cross_candidate_count_excluded": 1,
+  "cycle_graph_complete": false,
+  "strict_cycle_proof_count": null,
+  "decision_code": "UNKNOWN_INCOMPLETE_OWNER_ASSET_GRAPH",
+  "unknowns": [
+    "complete chain/hour denominator and sampling rate",
+    "closed owner/token gross round trips",
+    "resource CPU/NET/RAM usage and payer/delegate boundary",
+    "failed-transaction fee and successful fee/tip attribution",
+    "USD pricing source",
+    "NFT inventory settlement cycle",
+    "reachable coverage",
+    "daily extrapolation"
+  ],
+  "resource_evidence": {
+    "hyperion_features_resource_usage": false,
+    "execution_cost": "UNKNOWN; public read endpoint availability does not imply zero execution cost"
+  },
+  "exclusions": [
+    "same buyer and seller self-cross candidates",
+    "NFT asset ID movement is not fungible closure",
+    "LP/grant/staking/claim excluded from qualifying trade cycles"
+  ],
+  "evidence_sha256": {
+    "alcor_actions.body": "42b0f0af800587414d708ebc40813def1b61c4c12ba9e0a04b6628af562f263c",
+    "eosphere_info.body": "f1dbeea6fdc4b8c5f85fc9306c1cc0738b38b6955e3e867e6fb16d0458207413",
+    "eosrio_health.body": "26cbcedc5f84f9d6f961f49f9af936556e1459ed94b45a0a7cbca1f223f83a47",
+    "eosrio_info.body": "b579d15f2352621204fd19c202f12fb178c553f2b859d4ab3b41f6d9a75ef60f",
+    "eosusa_actions_1h.body": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "eosusa_health.body": "9169262f569a82723fb3d73d619cf96964456fe30ce6f9eaec4e8550ed4f970a",
+    "eosusa_info.body": "833262810e8c230a94148a5a16db40d6da834492171025d361dc9193bfe57e18",
+    "tx_0aa7fa8459547fc82adbd0f8474892bb7f0ee908bbd5acd192d526b28afaf42d.body": "d5af4d6da2ba640983305a6e1e4c771880d8ef89eca3383dc19bb5581d88063d",
+    "tx_7ba2036c24c7f782e3e9b916dfc74fb52734bbaec3fcafd34eeb4137c5063aeb.body": "7ef106a804223cecbf8629d498c1f150209a089fb43614bfc6672f8c1dc2b84d",
+    "tx_f1c9f3121e97a728b8ace627c8aeb40e69a1a9ab5e912278a3843344555bdf1d.body": "69a7758e886183a045ddf619d3b8bdbe0dc381bbfa6325917ba637a407df2c04",
+    "tx_fec794c3759c620d3b4b9427ca1606aa89b2c620598c74429acf5b6b2ad0d9c6.body": "72721fb2e41b5586b84a0ae9fe0e88f674dc04c189f0a19c296f175b95f8db84",
+    "waxsweden_actions_1h.body": "685bbc8a511346e813e94468156f77330f3eb8c315c51fd26e687e3d93c8c5f9",
+    "waxsweden_health.body": "f2af4962cedf5a1afd5c776451ab9764215ca9bc12f0da8a5b892e1aba8ac7a0",
+    "waxsweden_info.body": "82ba92d8de9625378b224df7ebc0a046fc89787b940118d761154caf5745b513",
+    "waxsweden_info_end.body": "ffad6c414f6b0b3650a86072877b4317c1638cf8e387425f6f675384f2572184"
+  },
+  "sourceURLs": [
+    "https://docs.wax.io/build/dapp-development/setup-local-dapp-environment/dapp_environments",
+    "https://docs.wax.io/build/api-reference/",
+    "https://validate.eosnation.io/wax/reports/endpoints.html",
+    "https://hyperion.docs.eosrio.io/dev/endpoint/",
+    "https://api.waxsweden.org/v2/docs/",
+    "https://docs.alcor.exchange/developers-api/amm-swap-contract-api/contracts",
+    "https://wax.alcor.exchange/about"
+  ],
+  "official_source_validation": {
+    "validator_url_http_status": 404,
+    "validator_response_sha256": "907ba78b4545338d3539683e63ecb51cf51c10adc9dabd86e92bd52339f298b9",
+    "note": "Official WAX docs link to the validator URL; captured report URL returned 404."
+  },
+  "history_endpoint": {
+    "url": "https://api.waxsweden.org/v2/history/get_actions?account=alcordexmain&limit=100&sort=desc&after=2026-10-11T00:47:39&before=2026-10-11T01:47:39",
+    "method": "GET",
+    "observed_utc": "2026-10-11T01:47:51.312+00:00",
+    "status": 200,
+    "latency_ms": 934.517,
+    "response_bytes": 62118,
+    "sha256": "685bbc8a511346e813e94468156f77330f3eb8c315c51fd26e687e3d93c8c5f9",
+    "query_window_utc": [
+      "2026-10-11T00:47:39Z",
+      "2026-10-11T01:47:39Z"
+    ]
+  },
+  "block_irreversibility_observations": [
+    {
+      "observed_utc": "2026-10-11T01:41:58.963Z",
+      "source": "waxsweden_info.body",
+      "head_block_num": 460391656,
+      "last_irreversible_block_num": 460391541,
+      "chain_id": "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4"
+    },
+    {
+      "observed_utc": "2026-10-11T01:47:34.912Z",
+      "source": "waxsweden_info_end.body",
+      "head_block_num": 460392330,
+      "last_irreversible_block_num": 460392213,
+      "chain_id": "1064487b3cd1a897ce03ae5b6a865651747e2e152090f99c1d19d44e01aea5a4"
+    }
+  ],
+  "integrity": {
+    "hyperion_health_sha256": {
+      "waxsweden_health": "f2af4962cedf5a1afd5c776451ab9764215ca9bc12f0da8a5b892e1aba8ac7a0",
+      "eosrio_health": "26cbcedc5f84f9d6f961f49f9af936556e1459ed94b45a0a7cbca1f223f83a47",
+      "eosusa_health": "9169262f569a82723fb3d73d619cf96964456fe30ce6f9eaec4e8550ed4f970a"
+    },
+    "raw_transaction_shas": {
+      "0aa7fa8459547fc82adbd0f8474892bb7f0ee908bbd5acd192d526b28afaf42d": "d5af4d6da2ba640983305a6e1e4c771880d8ef89eca3383dc19bb5581d88063d",
+      "7ba2036c24c7f782e3e9b916dfc74fb52734bbaec3fcafd34eeb4137c5063aeb": "7ef106a804223cecbf8629d498c1f150209a089fb43614bfc6672f8c1dc2b84d",
+      "f1c9f3121e97a728b8ace627c8aeb40e69a1a9ab5e912278a3843344555bdf1d": "69a7758e886183a045ddf619d3b8bdbe0dc381bbfa6325917ba637a407df2c04",
+      "fec794c3759c620d3b4b9427ca1606aa89b2c620598c74429acf5b6b2ad0d9c6": "72721fb2e41b5586b84a0ae9fe0e88f674dc04c189f0a19c296f175b95f8db84"
+    }
+  },
+  "accounting_formulas": {
+    "asset_identity": "owner + token_contract + symbol + precision",
+    "cycle": "same owner and exact asset A; gross A outflow and later gross A inflow; >=2 executed DEX match actions; intermediate fungible inventories return to ~0 with raw dust disclosed",
+    "net_profit": "gross A recovered - gross A spent - attributable successful fees - same-actor failed fees - tips; any missing term => UNKNOWN",
+    "annualization": "net_profit * (86400 / observed_window_seconds) only when window, denominator, and coverage are evidenced; not computed",
+    "coverage_ratio": "observed eligible blocks / total eligible blocks; denominator unavailable => UNKNOWN"
+  },
+  "research_recommendation": {
+    "tier": "STANDBY_FOR_EVIDENCE",
+    "candidate": "UNKNOWN",
+    "signer_or_actor": "UNKNOWN",
+    "top1_share": "UNKNOWN",
+    "3_to_4_hop_path": "UNKNOWN",
+    "net_profit": "UNKNOWN",
+    "coverage_ratio": "UNKNOWN",
+    "advance_threshold": "not met; no verified closed-cycle evidence",
+    "abandon_threshold": "not met; bounded sample cannot support a network-wide negative"
+  },
+  "verification_commands": [
+    {
+      "command": "python3 tools/onchain_research/n015_wax_analyze.py",
+      "actual_output": "58 returned action rows; 12 canonical Alcor match actions; 4 raw transactions; 4 executed; 1 self-cross candidate excluded; UNKNOWN_INCOMPLETE_OWNER_ASSET_GRAPH"
+    },
+    {
+      "command": "python3 -m py_compile tools/onchain_research/n015_wax_probe.py tools/onchain_research/n015_wax_analyze.py tools/onchain_research/n015_wax_test.py",
+      "actual_output": "exit 0"
+    },
+    {
+      "command": "PYTHONPATH=tools/onchain_research python3 tools/onchain_research/n015_wax_test.py",
+      "actual_output": "Ran 2 tests; OK (synthetic-only fixtures; not real transactions)"
+    }
+  ],
+  "commitSHA": "eded368e",
+  "gitstatus": "clean after metadata commit"
+}
