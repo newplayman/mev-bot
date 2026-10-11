@@ -1,0 +1,13 @@
+# Root: run from the reviewed worktree after root acceptance; this file is not executed here.
+OHIO_HOST=ubuntu@3.18.104.246
+RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
+DEST=/home/ubuntu/ohio_research/r044-shadow/path3-${RUN_ID}
+ssh "$OHIO_HOST" "mkdir -p '$DEST/tools'"
+scp tools/r044f_family_batch_client.py "$OHIO_HOST:$DEST/tools/"
+scp out/r044f/path3/run_config.json out/r044f/path3/fixedinputmanifest.json "$OHIO_HOST:$DEST/"
+# On Ohio, compare transferred file hashes and the existing Linux binary before the one authorized smoke:
+cd "$DEST"
+sha256sum tools/r044f_family_batch_client.py run_config.json fixedinputmanifest.json
+sha256sum "$R044_ORIGINAL_LINUX_BINARY"  # expected d3430b5002964365c476582d60bb9ab1eadec9146039e0867133f2d86cd2e7f3
+python3 tools/r044f_family_batch_client.py --config run_config.json --run-dir run-${RUN_ID} --execute-smoke
+# Do not start engine/shadow before syncing=false, nearby state checks and a separate root gate.

@@ -1,0 +1,22 @@
+{
+  "status": "UNKNOWN_STOP",
+  "verdict": "UNKNOWN_STOP",
+  "failure_reason": "malformed or short state result; UNKNOWN",
+  "elements_reserved": 100,
+  "http_batches": 10,
+  "peak_concurrency": 7,
+  "success_elements": 3,
+  "error_elements": 97,
+  "ledger_elements": 100,
+  "wall_ns": 2440479833,
+  "rtt_p50_ns": 567229612.5,
+  "rtt_p99_ns": 570942138,
+  "rtt_sample_count": 10,
+  "rtt_metric_classification": "CALCULATED",
+  "rtt_included_in_verdict": false,
+  "elements_per_second": 1.2292664579457724,
+  "throughput_classification": "CALCULATED",
+  "comparison_note": "Batch and sequential probes use different methods; n is small, so this is not a pure latency comparison.",
+  "head_state_ready": false,
+  "full_bootstrap_complete": false
+}

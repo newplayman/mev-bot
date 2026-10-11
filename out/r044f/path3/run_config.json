@@ -1,0 +1,1658 @@
+{
+  "endpoint": "http://100.107.67.17:8547",
+  "budget": 100,
+  "batch_size": 14,
+  "concurrency": 7,
+  "timeout_seconds": 5,
+  "requests": [
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x008d840b94c02cd33de9346fff07e2d810789791",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x008d840b94c02cd33de9346fff07e2d810789791",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0092f73b6821098f66eea758cf7eeb0f834c2303",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0092f73b6821098f66eea758cf7eeb0f834c2303",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x01eee4a5bf66cad762393a493fcf46ea9f5b0b92",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x01eee4a5bf66cad762393a493fcf46ea9f5b0b92",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x028779ca5d91c7f016acb98e0afa5102f4e436e4",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x028779ca5d91c7f016acb98e0afa5102f4e436e4",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "ramses_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x02ba1a74c99016c9258d271e760ce71c52b465d9",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x02ba1a74c99016c9258d271e760ce71c52b465d9",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0310ea1560b9f6dd55e8db1c5f80bd506dafc116",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0310ea1560b9f6dd55e8db1c5f80bd506dafc116",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xc802a440",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x033e5ffc803b75d3a15f415a07ffe26db790f26e",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x033e5ffc803b75d3a15f415a07ffe26db790f26e",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "ramses_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x038535f5e618e62ca073043274af4be1a4fbbe30",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x038535f5e618e62ca073043274af4be1a4fbbe30",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x038c8887eddd3d107bad196c10f9a7395ae269dd",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x038c8887eddd3d107bad196c10f9a7395ae269dd",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x04391780f519b7d3ba59c9590459d76e23d225c4",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x04391780f519b7d3ba59c9590459d76e23d225c4",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x05e146f995aa70d0bf8481ee3d27368a537a8e0d",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0652d61511f3a96b8721be6825680f5954d9baf3",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0652d61511f3a96b8721be6825680f5954d9baf3",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x066a95631a5e8e8eea659b3f8c5eeb5008c4b675",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x066a95631a5e8e8eea659b3f8c5eeb5008c4b675",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0x8bceaa40",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x06cc0b96be1fa1d754ce2e1228f5d8c616f795b0",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x06cc0b96be1fa1d754ce2e1228f5d8c616f795b0",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0759985d218520b758d257d17c8b1e8050adf42c",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0759985d218520b758d257d17c8b1e8050adf42c",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x078a1a6a976e9a8fe565eddd69a436725ff79529",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x078a1a6a976e9a8fe565eddd69a436725ff79529",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0xf03875b5",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x07e8ea83d4c1340774c8965125e26e12bf943bf1",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x07e8ea83d4c1340774c8965125e26e12bf943bf1",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x08754e23b880c6546de7b400542c46d2ecf6bbf5",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x08754e23b880c6546de7b400542c46d2ecf6bbf5",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "ramses_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x08c61bce766fd0d83145a71e14c282c592f3ab4b",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x08c61bce766fd0d83145a71e14c282c592f3ab4b",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x090f2f033c16fe92e28f0204435590548aedc3f0",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x090f2f033c16fe92e28f0204435590548aedc3f0",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "pancakeswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x09a431261e3d0f1dc2f7e0b14718dbbbcbe19ae4",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x09a431261e3d0f1dc2f7e0b14718dbbbcbe19ae4",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0a0675689c2ad2a3ade86539bcbd27b6c0764e9d",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0a0675689c2ad2a3ade86539bcbd27b6c0764e9d",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0a7e371fb2b3232cd0742c0cc6fd31042b46ad8f",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0a7e371fb2b3232cd0742c0cc6fd31042b46ad8f",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xc802a440",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0ae952c21aa89213c0a82cc24c3d282f81725771",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0ae952c21aa89213c0a82cc24c3d282f81725771",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0d1164324085fc7825f296065c53a26257e38305",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0d1164324085fc7825f296065c53a26257e38305",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0d3a5699534abefe19d0d55c399d93a9ac6a9437",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0d3a5699534abefe19d0d55c399d93a9ac6a9437",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0ebd4650c9e641e9745b5a508a2d46935dfe753e",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0ebd4650c9e641e9745b5a508a2d46935dfe753e",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0f4227d27082b3bca6818381b9ea6460275e49f4",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0f4227d27082b3bca6818381b9ea6460275e49f4",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x0f679df16d215a6b282350daf549f1a1f613c997",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x0f679df16d215a6b282350daf549f1a1f613c997",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x10cc6bd38112cac182db90b6a71d8bb5939526ba",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x10cc6bd38112cac182db90b6a71d8bb5939526ba",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x11e8f593280ddf4073d0943d671d2d758e52f248",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x11e8f593280ddf4073d0943d671d2d758e52f248",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0x3f9010f8",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x126a9f6ee2e4be592c3520579ba9b48327a3d5e0",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0x8bceaa40",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x129b392490aac7b4320aeade8d1054c06c2ce224",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x129b392490aac7b4320aeade8d1054c06c2ce224",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0xece6ecd6",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x131cc5ca8baf2fc7e3a4edc0b82e62d3e74e24dd",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x131cc5ca8baf2fc7e3a4edc0b82e62d3e74e24dd",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "ramses_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x13444127f263a5ac1c545efcec022b467df91658",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x13444127f263a5ac1c545efcec022b467df91658",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x146a67caa3ff12cb019b2e46d5fb8a1beddc18d3",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x146a67caa3ff12cb019b2e46d5fb8a1beddc18d3",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x14b23a8482833c87ea60215941fb20ffe044ca37",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x14b23a8482833c87ea60215941fb20ffe044ca37",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1602f58e62adb60927ec314145a19617507dfb78",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1602f58e62adb60927ec314145a19617507dfb78",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1713e5d01322b3ff44eddde2ae8c7bb04d25c9c5",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1713e5d01322b3ff44eddde2ae8c7bb04d25c9c5",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x18a1afa849a6940870c2163b7ecbcc85d455ad99",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x18a1afa849a6940870c2163b7ecbcc85d455ad99",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x18a5af4e442f8be68968cc1f00d537f8af2d12cd",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x18a5af4e442f8be68968cc1f00d537f8af2d12cd",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x18ab375abb1891f998fb6e342613b339e8752486",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x18ab375abb1891f998fb6e342613b339e8752486",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x0ec554f0",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1935169a5d06b578f2166cb78b4e456646341d3e",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1935169a5d06b578f2166cb78b4e456646341d3e",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0xece6ecd6",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1937215e6fa2f9f1cdd5192b623634be38af77cc",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1937215e6fa2f9f1cdd5192b623634be38af77cc",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x197c901a45da38715848c3c166e0d5b85ee13a51",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x197c901a45da38715848c3c166e0d5b85ee13a51",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xc802a440",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x19d55aba3e5d2c389b7011c634725136dfdcae33",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x19d55aba3e5d2c389b7011c634725136dfdcae33",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1a453e60e0cb61ea15b42064b275318fe3800873",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1a453e60e0cb61ea15b42064b275318fe3800873",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xe0799417",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1a67e3a963912086c4ec5e850ab1b44edd87dfc8",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1a67e3a963912086c4ec5e850ab1b44edd87dfc8",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1b375a9c30ac43391aefae1bcf3a988d92458725",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1b375a9c30ac43391aefae1bcf3a988d92458725",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1b619a121d6c5bfd10d149e7246da3c838a66b48",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1b619a121d6c5bfd10d149e7246da3c838a66b48",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1bad145c8f06444e0df81c28257cd20231bd1f16",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1bad145c8f06444e0df81c28257cd20231bd1f16",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1bdb8e3a79cb1a7f228808739311e23098d33d43",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1bdb8e3a79cb1a7f228808739311e23098d33d43",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1c6360671cda45ce21738edbb02e97881e389a33",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1c6360671cda45ce21738edbb02e97881e389a33",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0xea561e05",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1cd650500fa6f07646361f5f508aa6fbf7ddad36",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1cd650500fa6f07646361f5f508aa6fbf7ddad36",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1cf5ab55446963771ea1bf035e63c4287c39463c",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1cf5ab55446963771ea1bf035e63c4287c39463c",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xc802a440",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1cfe977181c8980d80834caa8c5b326ac897a34b",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1cfe977181c8980d80834caa8c5b326ac897a34b",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0xcefc5da4",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1dc1ff0e15f95ebbe6f065b2bd08865cb5f8872c",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1dc1ff0e15f95ebbe6f065b2bd08865cb5f8872c",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1dfd3cb9c5c0d3b2c512d125cd3ef22caaaa0002",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1dfd3cb9c5c0d3b2c512d125cd3ef22caaaa0002",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x1e49a549e9fbbc09e95f7126dce2071511868ade",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x1e49a549e9fbbc09e95f7126dce2071511868ade",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2171c94d8073c4913f4653a0766d18aa8a29d1f6",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2171c94d8073c4913f4653a0766d18aa8a29d1f6",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2201331156e62457bae56ed6664aaae51276088b",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2201331156e62457bae56ed6664aaae51276088b",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x227bbce9a81b3694b01754298a983be3f9e44a93",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x227bbce9a81b3694b01754298a983be3f9e44a93",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2280a6cf72fdfd21b34fbabe332f14c5f0727b1c",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2280a6cf72fdfd21b34fbabe332f14c5f0727b1c",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2283688c7f3562b8e2ba5395a41dff31c5c94fa9",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2283688c7f3562b8e2ba5395a41dff31c5c94fa9",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xa95da9b9",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x233b68e8e318e7cd74eca5cd3595e76da2746adf",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x233b68e8e318e7cd74eca5cd3595e76da2746adf",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x237609918f330add285b8bc5f8f2922283d1c4c5",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x237609918f330add285b8bc5f8f2922283d1c4c5",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x23d641feccd207e8794c593e8240444a0674c4ba",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x23d641feccd207e8794c593e8240444a0674c4ba",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x24403b354137b79d1e357db92691514b6967e45a",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x24403b354137b79d1e357db92691514b6967e45a",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x25c93dac3a72e48e67314709f058ccf56c0cf43a",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x25c93dac3a72e48e67314709f058ccf56c0cf43a",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x26250ba84465454bc731f710e46f1f32b167d66b",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x26250ba84465454bc731f710e46f1f32b167d66b",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x26b26ed7ccfe274700e8c12cc585e86da86bdd45",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x26b26ed7ccfe274700e8c12cc585e86da86bdd45",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2a004148be6efee250420d93a1ac6393e32d2d60",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2a1187f5144f81c3e15d98157e6741ffc74cb183",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2a1187f5144f81c3e15d98157e6741ffc74cb183",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2bda432a0bccbfb38522824986772edc3a569c35",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2bda432a0bccbfb38522824986772edc3a569c35",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2c08bcef714bc8124972b7181494fc598e8ed111",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2c08bcef714bc8124972b7181494fc598e8ed111",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2cafc1776d2008ae76da819716f91fdc09bdb02a",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2cafc1776d2008ae76da819716f91fdc09bdb02a",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0xf03875b5",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x2f393b60ef0cfaf669af63284e5592dc3a657b73",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x301f48ec369bb3bfa0bc04d44a79037aa0ee2340",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x301f48ec369bb3bfa0bc04d44a79037aa0ee2340",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x319d7f2008b77c097d324221404f060654547f6c",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x319d7f2008b77c097d324221404f060654547f6c",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x3319caf98a5c6c947cb7e6ec6d45d0a8ca090668",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x3319caf98a5c6c947cb7e6ec6d45d0a8ca090668",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x34d0dc122cf9a8eb296fc5e0d3a233625d7d19b7",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x34d0dc122cf9a8eb296fc5e0d3a233625d7d19b7",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x352771b68da27e3bece96eb2c8532d7faed1de1b",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x352771b68da27e3bece96eb2c8532d7faed1de1b",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x376ed12e999e0d5d8fa880442d8c2174b1f47ead",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x376ed12e999e0d5d8fa880442d8c2174b1f47ead",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x16494a80",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x37998858ccbe5ce53f70f7a6ffd979f5670c32d8",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x37998858ccbe5ce53f70f7a6ffd979f5670c32d8",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x38453c115607463ac284820ce959831042f3df4e",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x38453c115607463ac284820ce959831042f3df4e",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "ramses_v3",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x38951689db00942d82f85d04f70988bfbb5f67d8",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x38951689db00942d82f85d04f70988bfbb5f67d8",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x38be0a822326d51fdf37a9b44cb6dca49a59e288",
+          "data": "0x0902f1ac"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x38be0a822326d51fdf37a9b44cb6dca49a59e288",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xd8495e39",
+        "selector": "0x0902f1ac"
+      }
+    },
+    {
+      "method": "eth_call",
+      "params": [
+        {
+          "to": "0x3986840e83e64c113b4ebeeed6b3223528e06ed9",
+          "data": "0x3850c7bd"
+        },
+        "0x0"
+      ],
+      "pool_meta": {
+        "address": "0x3986840e83e64c113b4ebeeed6b3223528e06ed9",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x1ac9db4a",
+        "selector": "0x3850c7bd"
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "params": [
+        {
+          "address": "0x008d840b94c02cd33de9346fff07e2d810789791",
+          "fromBlock": "0x0",
+          "toBlock": "0x0"
+        }
+      ],
+      "pool_meta": {
+        "address": "0x008d840b94c02cd33de9346fff07e2d810789791",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "role": "bootstrap_logs"
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "params": [
+        {
+          "address": "0x0092f73b6821098f66eea758cf7eeb0f834c2303",
+          "fromBlock": "0x0",
+          "toBlock": "0x0"
+        }
+      ],
+      "pool_meta": {
+        "address": "0x0092f73b6821098f66eea758cf7eeb0f834c2303",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "role": "bootstrap_logs"
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "params": [
+        {
+          "address": "0x01eee4a5bf66cad762393a493fcf46ea9f5b0b92",
+          "fromBlock": "0x0",
+          "toBlock": "0x0"
+        }
+      ],
+      "pool_meta": {
+        "address": "0x01eee4a5bf66cad762393a493fcf46ea9f5b0b92",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "other_v3_factory_0x5481864d",
+        "role": "bootstrap_logs"
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "params": [
+        {
+          "address": "0x028779ca5d91c7f016acb98e0afa5102f4e436e4",
+          "fromBlock": "0x0",
+          "toBlock": "0x0"
+        }
+      ],
+      "pool_meta": {
+        "address": "0x028779ca5d91c7f016acb98e0afa5102f4e436e4",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "ramses_v3",
+        "role": "bootstrap_logs"
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "params": [
+        {
+          "address": "0x02ba1a74c99016c9258d271e760ce71c52b465d9",
+          "fromBlock": "0x0",
+          "toBlock": "0x0"
+        }
+      ],
+      "pool_meta": {
+        "address": "0x02ba1a74c99016c9258d271e760ce71c52b465d9",
+        "is_v3": true,
+        "is_v4": false,
+        "venue": "uniswap_v3",
+        "role": "bootstrap_logs"
+      }
+    },
+    {
+      "method": "eth_getLogs",
+      "params": [
+        {
+          "address": "0x0310ea1560b9f6dd55e8db1c5f80bd506dafc116",
+          "fromBlock": "0x0",
+          "toBlock": "0x0"
+        }
+      ],
+      "pool_meta": {
+        "address": "0x0310ea1560b9f6dd55e8db1c5f80bd506dafc116",
+        "is_v3": false,
+        "is_v4": false,
+        "venue": "other_v2_factory_0xc802a440",
+        "role": "bootstrap_logs"
+      }
+    }
+  ]
+}

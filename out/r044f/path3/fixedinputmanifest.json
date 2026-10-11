@@ -1,0 +1,29 @@
+{
+  "status": "PREPARED_NOT_RUN",
+  "frozen_root": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen",
+  "frozen_watchlist_path": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json",
+  "frozen_watchlist_sha256": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+  "frozen_inputs_manifest_sha256": "88c26a00fad5a80eee4f7a044cab47ac582f4b3a9f65b1e2ac4539ea14a2f638",
+  "selected_classified_pool_count": 91,
+  "pool_selection": "lexicographically sorted watchlist keys; first 91 records with 20-byte address, is_v4=false, bool is_v3",
+  "pool_metadata_in_ledger": [
+    "address",
+    "is_v3",
+    "is_v4",
+    "venue",
+    "selector"
+  ],
+  "selectors": {
+    "V2 getReserves()": "0x0902f1ac",
+    "V3 slot0()": "0x3850c7bd"
+  },
+  "request_elements": 100,
+  "metadata_sequential": 3,
+  "state_elements": 97,
+  "batch_design": "3 sequential one-element metadata HTTP requests then seven batches <=14; concurrency ceiling 7",
+  "requests": {
+    "eth_call": 91,
+    "eth_getLogs": 6
+  },
+  "security": "No credentials, env references, wallet methods, or external RPC comparison."
+}
