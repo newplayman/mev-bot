@@ -7,3 +7,4 @@
 | 2026-10-11T15:31Z | c2-liq | LH1 high 部分接受（28/28 状态+54测试；模拟UNKNOWN因V4主池未绑定）；二级从 trace 解出 PoolKey 且 keccak=poolId，发现原"主池"0x0d662a 不含 wsNET→派 LH1BIND 重算；R046 探针13322/adapter483 验收归 codex |
 | 2026-10-11T15:33Z | c2-liq | R046AN 首验不合→R2 flash-high 全量；codex adapter 收尾 BLOCKED(绑定56.9%/E2E仅35笔)，对手侧补全由 c2 用 trace-PoolKey 法接手 |
 | 2026-10-11T15:58Z | c2-liq | LB 回看验收：数据接受、agy"通过"结论驳回——同步口径 01:00Z 一致率 47.2%/−2.6bps，扣20bps 6/11 周末为正；所谓信号是永续 1h 反转；今晚实时观测照常 REPORT-C001-LB-LOOKBACK.md |
+| 2026-10-11T16:04Z | c2-liq | R046AN-R2 部分接受：V4 绑定 98.77% 有效；分类器漏"其他资产≤dust"（tx 0xa557… 是卖单非套利），$163k/天作废；二级≤30行修正+回归测试，全量重跑中 |
