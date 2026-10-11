@@ -1,0 +1,34 @@
+{
+  "status": "ACCEPT_OFFLINE_B_ELIGIBILITY_AND_FEE_ACCOUNTING",
+  "source_code_commit": "12dfb77b07919f3b138510a4195d683eba510bdc",
+  "source_report_commit": "8b1479f4",
+  "authority": "INBOX08:48 and08:58 gas clarification",
+  "worker_tests": "23passed0.16s",
+  "root_tests": "V2/V3/V4 nonzero gas positive and loss+ZERO mint CLI negative4passed0.10s",
+  "root_fee_control": {
+    "eligible": 1,
+    "gross_start_raw": 10,
+    "native_gross_flow": 0,
+    "execution_gas_wei": 21000000000000,
+    "explicit_l1Fee_wei": 7,
+    "native_net_after_fees": -21000000000007
+  },
+  "missing_fee_policy": "missing l1Fee -> netprofit/USD UNKNOWN; no zero invention",
+  "real_results": "NOT_MEASURED",
+  "limitations": [
+    "Collect/unknown bound-pool signatures fail-closed and coverage_unknown",
+    "probe-route metrics still legacy trigger-based interface, scheduled baseline adapter must be reviewed after probe delivery",
+    "no live node collection executed"
+  ],
+  "sha256": {
+    "tools/r046_analyze.py": "9cefd549f99d2912b2af45ea72c0abd1aa81d5a11299a493a09a1a0d7d39a170",
+    "tools/r046_collect.py": "86d72b1ca9169366d4525dcf634b8a017a31006ba9bb1cc4beb32d5b4678ae04",
+    "tools/r046_data_contract.json": "694ce2677679d7f04fa2a26ab3713285c4fb6c43841ea4b6d46118667a567158",
+    "tools/r046_fixture_counterexample_fake.json": "b6dee77d8bf8e6771c9420752816bcb4f72d160a75be6338e2f3c551d0078210",
+    "tools/r046_fixture_manifest.json": "354b12f14a214a24092183e95dad4abf472752f6c7cbcffb1ba6a1ba2dd7d6c4",
+    "tools/r046_fixture_success_fake_v2.json": "b053fefdf4ff92e9ace2531ec5b2f51345e64729178d4faa8f57285de12d98d8",
+    "tools/r046_fixture_success_fake_v3.json": "a0c2288246aabb9e8f1e594a4d135beeb41d231f65bf3d51bf56d38d23470402",
+    "tools/r046_fixture_success_fake_v4.json": "014f4035ec1d0e89170a6b9bdf1c502617d1301fb7314aa025a4d9b3b31ee86e",
+    "tests/test_r046_analysis.py": "91fb27db2f398cf5d438703615d9cbd4e3b898508cb05009f081b2536f34f43c"
+  }
+}

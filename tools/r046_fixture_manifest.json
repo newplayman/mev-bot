@@ -1,0 +1,43 @@
+{
+  "authentic_readonly_references": [
+    {
+      "bytes": 5343,
+      "path": "tests/fixtures/gen_gh_rh_incumbent/p3_v2v3_receipt.json",
+      "provenance": "tests/fixtures/gen_gh_rh_incumbent/SOURCE.md",
+      "sha256": "fef4548c9b0379eae8624eb47bbc162dc56ed4fcfb401e687d3a693d9339415a"
+    },
+    {
+      "bytes": 58628,
+      "path": "tests/fixtures/gen_gh_rh_incumbent/p3_v2v3_block_trace.json",
+      "provenance": "tests/fixtures/gen_gh_rh_incumbent/SOURCE.md",
+      "sha256": "ee6abead3fbcf96a5d8381b4f885a83c733ce0bc4470c215594f5f1cae530531"
+    }
+  ],
+  "availability": {
+    "R041_frozen_complete_receipt_trace_bundle": "NOT_FOUND (available evidence folder has no receipt/trace payload pair)",
+    "R044C_complete_raw_receipt_trace_bundle": "NOT_FOUND (out/r044c absent)"
+  },
+  "fake_fixture_files": [
+    {
+      "bytes": 16157,
+      "path": "tools/r046_fixture_success_fake_v2.json",
+      "sha256": "b053fefdf4ff92e9ace2531ec5b2f51345e64729178d4faa8f57285de12d98d8"
+    },
+    {
+      "bytes": 16349,
+      "path": "tools/r046_fixture_success_fake_v3.json",
+      "sha256": "a0c2288246aabb9e8f1e594a4d135beeb41d231f65bf3d51bf56d38d23470402"
+    },
+    {
+      "bytes": 17205,
+      "path": "tools/r046_fixture_success_fake_v4.json",
+      "sha256": "014f4035ec1d0e89170a6b9bdf1c502617d1301fb7314aa025a4d9b3b31ee86e"
+    },
+    {
+      "bytes": 11475,
+      "path": "tools/r046_fixture_counterexample_fake.json",
+      "sha256": "b6dee77d8bf8e6771c9420752816bcb4f72d160a75be6338e2f3c551d0078210"
+    }
+  ],
+  "notice": "r046_fixture_* are synthetic FAKE only; no real feed, transaction, opponent, or profit evidence. Authentic references below are read-only and quarantined because canonical trace blockHash/full join is absent. R044C raw capture and R041 complete receipt+trace pair were not found in this worktree."
+}
