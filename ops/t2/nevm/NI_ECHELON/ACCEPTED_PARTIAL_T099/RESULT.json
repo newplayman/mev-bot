@@ -1,0 +1,118 @@
+{
+  "task": "N-I Aptos Echelon liquidation 30d census",
+  "scope": {
+    "network": "Aptos mainnet",
+    "window_start_inclusive": "2026-09-11T11:23:28.735056Z",
+    "window_end_exclusive": "2026-10-11T11:23:28.735056Z",
+    "snapshot_end": "2026-10-11T11:23:28.735056Z",
+    "source_baseline": "272d44c643d1d6ddf00eabc4217453a380cf4b52",
+    "package_address": "0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba",
+    "not_in_scope": [
+      "AlphaFi"
+    ]
+  },
+  "deployment": {
+    "modules_seen_at_capture": [
+      "farming",
+      "lending",
+      "package",
+      "scripts"
+    ],
+    "current_module_source": "Aptos REST current modules response; not a historical generation archive",
+    "liquidation_functions": [
+      "lending::liquidate<T>",
+      "lending::liquidate_fa",
+      "scripts::liquidate<T>",
+      "scripts::liquidate_fa"
+    ],
+    "event_type": "0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba::lending::LiquidateEvent",
+    "event_fields": {
+      "liquidator_addr": "address",
+      "borrower_addr": "address",
+      "collateral_market_obj": "Object<Market>",
+      "borrow_market_obj": "Object<Market>",
+      "repay_amount": "u64; principal, not reward",
+      "seize_shares": "u64",
+      "seize_shares_post_fee": "u64",
+      "borrower_shares": "u64",
+      "liquidator_shares": "u64",
+      "liquidation_fee_coins": "u64",
+      "total_reserve": "u64"
+    },
+    "upgrade_generations_covered": false,
+    "generation_coverage_reason": "REST exposes only the package's current module bytecode; no historical module-generation/event archive was available in the queried public GraphQL schema."
+  },
+  "coverage": {
+    "status": "DATA_BLOCKED_PARTIAL",
+    "complete_protocol_event_source_found": false,
+    "coverage_checklist": {
+      "mainnet_identity": "PASS: REST chain_id=1",
+      "current_package_and_ABI": "PASS: REST current modules response",
+      "all_upgrade_generations": "NOT_TESTED; current ABI alone cannot enumerate historical upgrades",
+      "all_30d_liquidation_events": "NOT_TESTED; official public GraphQL schema has no event query root field/table; tx pagination is not substituted as complete event indexing",
+      "successful_status_and_event_sequence_dedup": "NOT_TESTED: no candidate event rows obtained",
+      "actual_liquidator_identity": "NOT_TESTED: ABI documents liquidator_addr, but no event payloads obtained",
+      "full_window_bounds": "NOT_TESTED: event source coverage unavailable"
+    },
+    "limitations": [
+      "Official GraphQL endpoint accepts unauthenticated schema introspection, but query_root exposed account_transactions and user_transactions and no events table.",
+      "Direct Echelon docs markdown requests returned Cloudflare 403; browser-readable official docs describe liquidate and market addresses, but those pages are not raw HTTP response artifacts.",
+      "The REST capture occurred after snapshot_end and establishes current deployment only, not state across the census window.",
+      "No ordinary transaction pagination was used to claim event completeness.",
+      "Direct GraphQL events table query returned HTTP 400: Request for Deprecated Resource: events; the endpoint explicitly reports events table deprecation."
+    ]
+  },
+  "metrics": {
+    "verified_event_rows": 0,
+    "event_count": null,
+    "event_count_lower_bound": 0,
+    "event_count_denominator": "0 independently verified event rows / unknown total; zero is a lower bound only, not a zero-census finding",
+    "unique_successful_tx_count": null,
+    "successful_tx_denominator": "unknown; transaction/event rows not retrieved",
+    "liquidator_identities": null,
+    "liquidator_count": null,
+    "liquidator_denominator": "unknown; no verified liquidation event rows",
+    "top1_event_share": null,
+    "top1_denominator": "unknown total event rows; not computable",
+    "raw_vectors_by_asset": {
+      "principal_repay_amount": "UNKNOWN; no event payloads/asset association rows",
+      "collateral_seized": "UNKNOWN; share-to-asset conversion and event payloads unavailable",
+      "reward": "UNKNOWN; liquidation_fee_coins/liquidator_shares not independently observed by asset",
+      "gross_reward_median": "UNKNOWN; denominator 0 verified rewards / unknown total rewards"
+    },
+    "price_usd": "UNKNOWN; not required and no priced reward series was collected"
+  },
+  "predicate": {
+    "coverage_complete": false,
+    "event_count": null,
+    "liquidator_count": null,
+    "top1_event_share": null,
+    "candidate": false,
+    "decision": "DATA_BLOCKED_PARTIAL",
+    "decision_reason": "coverage incomplete; metrics are not a zero-census finding",
+    "restart_condition": "Restart only after a free public event-index source can demonstrate complete 30d coverage including historical package generations, successful status and stable eventSequence pagination; then require event_count>0, >=3 proven liquidator identities and top1 event share<0.60."
+  },
+  "request_budget": {
+    "attempts": 8,
+    "auxiliary_attempts": 0,
+    "max_attempts": 1200,
+    "max_auxiliary": 300,
+    "response_cap_bytes": 8388608,
+    "raw_total_bytes": 171383,
+    "raw_limit_bytes": 1073741824
+  },
+  "raw_manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/raw_manifest_v2.json",
+  "request_ledgers": [
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger_0002.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger_0003.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger_0004.json"
+  ],
+  "sources": [
+    "https://docs.echelon.market/echelon/integrations/running-a-liquidator-bot",
+    "https://docs.echelon.market/echelon/security/liquidations",
+    "https://github.com/EchelonMarket/echelon-sdk",
+    "https://fullnode.mainnet.aptoslabs.com/v1/",
+    "https://api.mainnet.aptoslabs.com/v1/graphql"
+  ]
+}

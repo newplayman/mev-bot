@@ -1,0 +1,9 @@
+{
+  "actual_ps": "  PID  PPID  PGID ARGS\n 9497     1  9497 /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NI_ECHELON/HIGH/runner.py\n 9498     1  9498 /bin/sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NI_ECHELON/HIGH/watcher.sh 9497 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NI_ECHELON/HIGH\n 9500  9497  9500 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox --json -\n",
+  "sha256": {
+    "SPEC.md": "97e284ecd3700a1d5253a20f216b94fa29c6e0f77bb4c913203edd77bc840a19",
+    "CONFIG.json": "78c84e12b0e09846bb620abb08290b5ebfc457ec0f3604b35e91e6707d4b15bf",
+    "runner.py": "cb01f761f5ac3d0541ee5c8596410fb467fb9c4e34d0d6ec5aacc41c85d545c0",
+    "watcher.sh": "4d9a3a5e9e74fa7036e4b33be09ed290a0400ddad2cfe500a50823c80435a487"
+  }
+}

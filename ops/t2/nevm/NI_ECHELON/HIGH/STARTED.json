@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T11:33:05.934021+00:00",
+  "deadline_utc": "2026-10-11T12:33:05.909981+00:00",
+  "executor_pid": 9500,
+  "process_group": 9500,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-echelon",
+  "authorization": "INBOX11:25 NI census;08:15 medium-high;T099 event source incomplete"
+}

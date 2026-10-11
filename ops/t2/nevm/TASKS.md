@@ -375,3 +375,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T11:31:10.924302+00:00 | T098 NG_GATE Sui闸门补充 | codex gpt-6-luna medium | 11:40/11:50独立新题首次medium | RUNNING 7062/watcher7060 截止2026-10-11T12:30:15.630024+00:00 | 不重复经济/竞价/HF查询；共享GraphQL合计≤1rps；不启动影子 |
 
 | 2026-10-11T11:31:10.924302+00:00 | T098 NG1 Sui闸门补充 | codex gpt-6-luna high | 7852f268；7tests/4SHA；净额缺交 high首次 | RUNNING 6870/watcher6866 截止2026-10-11T12:30:15.630024+00:00 | 不重复经济/竞价/HF查询；共享GraphQL合计≤1rps；不启动影子 |
+
+| 2026-10-11T11:33:48.204500+00:00 | T099 NI_ECHELON medium有限核→high一次 | codex gpt-6-luna high第二档 | fedeb5e2；8SHA/7helper asserts，0真实tx，缺关键数反例ABANDON | RUNNING 9500/watcher9498 截止2026-10-11T12:33:05.909981+00:00 | 官方SDK免费event入口；30d全指标UNKNOWN，不假0/第三轮 |

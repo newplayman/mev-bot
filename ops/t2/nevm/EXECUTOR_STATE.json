@@ -1,5 +1,5 @@
 {
-  "utc": "2026-10-11T11:31:10.924302+00:00",
+  "utc": "2026-10-11T11:33:48.204500+00:00",
   "status": "USER_SIX_HOUR_LUNA_ONLY_NEW_AND_REPAIR",
   "observed_utc": "2026-10-11T05:00:08.017480+00:00",
   "default_new_task_executor": "codex",
@@ -72,16 +72,17 @@
     {
       "task": "NI_ECHELON",
       "utc": "2026-10-11T11:23:34.110556+00:00",
-      "deadline_utc": "2026-10-11T12:23:28.735056+00:00",
-      "executor_pid": 97733,
+      "deadline_utc": "2026-10-11T12:33:05.909981+00:00",
+      "executor_pid": 9500,
       "process_group": 97733,
       "model": "gpt-6-luna",
-      "reasoning_effort": "medium",
+      "reasoning_effort": "high",
       "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ni-echelon",
       "authorization": "INBOX11:25 NH/NI split parallel;08:15 luna-only;10:10 no cap",
-      "runner_pid": 97728,
-      "watcher_pid": 97729,
-      "task_control": "ops/t2/nevm/NI_ECHELON"
+      "runner_pid": 9497,
+      "watcher_pid": 9498,
+      "task_control": "ops/t2/nevm/NI_ECHELON",
+      "failure_evidence": "NI_ECHELON/T2_AUDIT_T099.json"
     },
     {
       "task": "NI_THALA",

@@ -1,0 +1,122 @@
+{
+  "source_commit": "fedeb5e25602121a3416fbf18df04e87a86dd9b8",
+  "raw_checks": [
+    {
+      "path": "response_0001_20261011T112540Z.bin",
+      "bytes": 684,
+      "sha256": "66b9d9545d1a2f26b57ad5c72abfc779565af458e347f2feb47c07f50ddd86b1"
+    },
+    {
+      "path": "response_0002_20261011T112544Z.bin",
+      "bytes": 157225,
+      "sha256": "e4094fe29cffa2c2dc08aed2d6de218f0ec5d224dc7483d0dcc0264a386d5b5e"
+    },
+    {
+      "path": "response_0003_20261011T112545Z.bin",
+      "bytes": 57,
+      "sha256": "b96221f4b5c85638dc3ccc528e80752cb8831bbd6dc5b63e81097d8e25aa81b0"
+    },
+    {
+      "path": "response_0004_20261011T112546Z.bin",
+      "bytes": 709,
+      "sha256": "21fce1a1123229d124e19364ff3022a67b73c73869f1c4dc8ef6bf2e9214bcbf"
+    },
+    {
+      "path": "response_0005_20261011T112557Z.bin",
+      "bytes": 709,
+      "sha256": "e3cf364ffebc3d2289f72f90a0bb67fe9298a99993697f07fac4637fdec79e2d"
+    },
+    {
+      "path": "response_0006_20261011T112617Z.bin",
+      "bytes": 9352,
+      "sha256": "6041e30844633f8e0371a08d6968250f6fb4fa7e7f3b1237d7f02df4afa664f8"
+    },
+    {
+      "path": "response_0007_20261011T112633Z.bin",
+      "bytes": 2381,
+      "sha256": "28b98df25b1d9340eac94efdd984610d5a7b937df2ac53b658f4083abb3d5f35"
+    },
+    {
+      "path": "response_0008_20261011T112926Z.bin",
+      "bytes": 266,
+      "sha256": "73745403ac441a0ee557a22bdc5d07a3fa3139da2339f5cd9d5c5994dea8d026"
+    }
+  ],
+  "actual_selftest": "7 assert branches printed PASS, exit0",
+  "current_event_abi": [
+    {
+      "name": "LiquidateEvent",
+      "is_native": false,
+      "is_event": true,
+      "is_enum": false,
+      "abilities": [
+        "drop",
+        "store"
+      ],
+      "generic_type_params": [],
+      "fields": [
+        {
+          "name": "liquidator_addr",
+          "type": "address"
+        },
+        {
+          "name": "borrower_addr",
+          "type": "address"
+        },
+        {
+          "name": "collateral_market_obj",
+          "type": "0x1::object::Object<0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba::lending::Market>"
+        },
+        {
+          "name": "borrow_market_obj",
+          "type": "0x1::object::Object<0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba::lending::Market>"
+        },
+        {
+          "name": "repay_amount",
+          "type": "u64"
+        },
+        {
+          "name": "seize_shares",
+          "type": "u64"
+        },
+        {
+          "name": "seize_shares_post_fee",
+          "type": "u64"
+        },
+        {
+          "name": "borrower_shares",
+          "type": "u64"
+        },
+        {
+          "name": "liquidator_shares",
+          "type": "u64"
+        },
+        {
+          "name": "liquidation_fee_coins",
+          "type": "u64"
+        },
+        {
+          "name": "total_reserve",
+          "type": "u64"
+        }
+      ],
+      "variants": []
+    }
+  ],
+  "predicate_counterexample": {
+    "coverage_complete": true,
+    "event_count": null,
+    "liquidator_count": null,
+    "top1_event_share": null,
+    "candidate": false,
+    "decision": "ABANDON",
+    "decision_reason": "event count unknown or not positive; liquidator count unknown or fewer than three; top1 share unknown or at least 0.60"
+  },
+  "acceptance": "CURRENT_ABI_AND_FREE_SOURCE_ERRORS_ONLY;30DAY_METRICS_UNKNOWN",
+  "defects": [
+    "8queries only; no SDK event retrieval path evidence/real tx obtained",
+    "selftest principal!=reward literal assertion not reward decoder verification",
+    "coverage true with missing metrics wrongly outputs ABANDON; missing metrics must DATA_BLOCKED"
+  ],
+  "upgrade": "high once targeted official SDK and public event source"
+}
