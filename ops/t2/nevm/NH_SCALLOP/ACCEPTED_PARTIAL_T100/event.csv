@@ -1,0 +1,1 @@
+timestamp_utc,tx_digest,event_sequence,actor_liquidator,debt_type,principal_repay_on_behalf_raw,protocol_repay_revenue_raw,collateral_type,seized_collateral_raw,gross_reward_raw,generation_version,source_sha256

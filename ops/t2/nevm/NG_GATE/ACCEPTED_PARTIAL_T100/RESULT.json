@@ -1,0 +1,23 @@
+{
+  "sample_scope": "Existing frozen NF/NG1/NG2 raw only; no additional RPC requests",
+  "source_commit": "06ae84320f3da31148df56461efedb36493f498b",
+  "samples_csv": "ops/t2/nevm/NG_GATE/sui_gate_samples.csv",
+  "sample_counts": {"Suilend": 40, "NAVI": 40},
+  "first_hf_lt1_to_liquidation_checkpoint": "UNKNOWN",
+  "first_hf_unknown_reason": "No historical borrower obligation snapshots joined to checkpoint-time debt, collateral, oracle prices, and protocol threshold/weight inputs. PTB Pyth updates do not establish first HF<1.",
+  "suilend": {"ptb_sample": 40, "verified_pyth_update_tx": 4, "pyth_update_before_liquidate_tx": 1, "before_share": "1/40", "distinct_update_tx_senders": 4, "actor_matches_tx_sender": "40/40", "protocol_owned_bot": "UNKNOWN"},
+  "navi": {"ptb_sample": 40, "verified_pyth_update_tx": 12, "pyth_update_before_liquidate_tx": 4, "before_share": "4/40", "distinct_update_tx_senders": 10, "event_actor_comparable": "UNKNOWN; actor field not in registered PTB sample", "protocol_owned_bot": "UNKNOWN", "oracle_pro_updates_counted_as_pyth": false},
+  "coverage_limit": "Registered 40 tx samples per protocol only; not a whole-window proportion. Suilend window has 320 unique liquidation tx; NAVI has 2236.",
+  "raw_manifests": {
+    "NF_sha256": "b50acd7857af436596dbd5f6ec9a9f0a2aad51d92d48815784d6aa2b151cf7fc",
+    "NG1_sha256": "6ef0cb66f67b22e1a57b6aed0655939429cf72d735a3491b62724edea07c7cfa",
+    "NG2_high_sha256": "c920e7ef07150b6a8de085353592e33d8af0f105918dc2cf7069a45cfd8e64e2"
+  },
+  "raw_response_examples": [
+    {"source": "NG1/raw/000005.response.json", "request_sha256": "a35d65e6d790c244541492da4f385af78529f30e7d23bddb18266162c150586b", "sha256": "ad41d45d35f183bed15d14af1875f4539adbc82afb6340002fb2bae97dfc6442", "bytes": 170279, "fields": "digest, sender.address, transactionJson.kind.programmableTransaction.commands"},
+    {"source": "NG1/raw/000007.response.json", "request_sha256": "54221ac1a6df2fe94322c177dab1f6b257887c7718ed199f486fc8ea5ef0c2ba", "sha256": "8d06e44f841a4ab6e25e8449fbaa402bc604469e1ececdab52afa2dbb31c3f04", "bytes": 147637, "fields": "digest, sender.address, transactionJson programmable commands"},
+    {"source": "NG2/high/raw/000288.response.bin", "request_sha256": "c3a286c138496531f7333f40be8f7be31c304cee3d9180252e9580034265c290", "manifest_request_sha256": "ca7aa407a163a6193a9266840100d83bcaf07d8ff79484c58f9bf35227128d83", "sha256": "04f342f137c47138c165bd37e43413ca08dfe2347ffd040aac5b773513175070", "bytes": 151407, "fields": "digest=6h87un6DtuhesBKwHUUudVMs39bcHo5Xhu4KF4KsW75s, sender.address, transactionJson programmable commands", "integrity_note": "raw request payload independently hashes to request_sha256; stored manifest request_sha256 differs"}
+  ],
+  "tests": "python3 -m unittest tools.onchain_research.test_ng_gate_sui_gates -v",
+  "decision": "GATE_INCOMPLETE; latency and protocol-owned attribution cannot be calculated from available evidence"
+}

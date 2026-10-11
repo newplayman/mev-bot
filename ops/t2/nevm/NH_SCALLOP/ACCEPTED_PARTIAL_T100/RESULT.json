@@ -1,0 +1,239 @@
+{
+  "task": "NH_SCALLOP",
+  "chain": "Sui",
+  "protocol": "Scallop",
+  "source_commit": "272d44c643d1d6ddf00eabc4217453a380cf4b52",
+  "snapshot_end_utc": "2026-10-11T11:23:28.735Z",
+  "window_start_utc": "2026-09-11T11:23:28.735Z",
+  "window_end_utc_exclusive": "2026-10-11T11:23:28.735Z",
+  "protocol_event_type": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent",
+  "package_origin_id": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf",
+  "deployment_versions": {
+    "count": 19,
+    "versions": [
+      {
+        "version": 1,
+        "package_address": "0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf",
+        "digest": "3yu4aZ3dH1EHyXMT1Zthtiogz2bTUnGEdM9D3gh45HLa"
+      },
+      {
+        "version": 2,
+        "package_address": "0xc05a9cdf09d2f2451dea08ca72641e013834baef3d2ea5fcfee60a9d1dc3c7d9",
+        "digest": "EihbJkpwvfdVzqYwEAgQKkZJZWZ9F3ogeTBQuwJw6QAk"
+      },
+      {
+        "version": 3,
+        "package_address": "0x94395cb33657aff9d8e0b278db498acaab50bad2160d28d4fad1be21687c3357",
+        "digest": "DaPjmJQMkyKjiFP6KUV8kdPygtR9mPo7jP7yyN6A88H3"
+      },
+      {
+        "version": 4,
+        "package_address": "0xc38f849e81cfe46d4e4320f508ea7dda42934a329d5a6571bb4c3cb6ea63f5da",
+        "digest": "ApPxzJrTMA9qoEi3eig2TkmEJj8qrZMdvt5m511HvfNh"
+      },
+      {
+        "version": 5,
+        "package_address": "0xbf47d96986af814ed74342fc6e90f2f35b995958c7f372c3a2501853f935b3cd",
+        "digest": "9GXGybEUF6gjnGGX235D3BsPazA6V7htqKt1WHoiBkbZ"
+      },
+      {
+        "version": 6,
+        "package_address": "0x38fe42a5a69f7eb3635404389e8003be9457b1a5c873f133184648c7e9bd47b7",
+        "digest": "9sJde3qt6Uzu9JjWqtcgormrFZu6R3R6AzeDjBsCPypY"
+      },
+      {
+        "version": 7,
+        "package_address": "0x6e641f0dca8aedab3101d047e96439178f16301bf0b57fe8745086ff1195eb3e",
+        "digest": "8xPqoGEtqUDD72qUuqEGwvq11PJSHYQMu8v7yqBipjCN"
+      },
+      {
+        "version": 8,
+        "package_address": "0x32243989d7363f209bbfc54112db408b24a01b27a3b0b3928e541daa18b2d5eb",
+        "digest": "F4En6fYaaRFVKaoQDZBaD5ArRSY2aBhgV51yBYXiey55"
+      },
+      {
+        "version": 9,
+        "package_address": "0x157854718810185bd2400b7bf19ef7a86ad8dd87be2515576ae32b5ede32201b",
+        "digest": "7S6eKbqvnMPuFJB3h5yntVz9Jh4Mj7ZL9bManN6GpyQn"
+      },
+      {
+        "version": 10,
+        "package_address": "0xc2596018248934aa86b3065390bf69ba5f7007e34df7e4032b736eb256f82f1c",
+        "digest": "4MZCVN28UZ5txENs4aqogmqmce5uPkXFGj6Q7SsKUBXj"
+      },
+      {
+        "version": 11,
+        "package_address": "0xa45b8ffca59e5b44ec7c04481a04cb620b0e07b2b183527bca4e5f32372c5f1a",
+        "digest": "5x4RdKhzzqJCMZs2rYG1f6qYKtiUKQTWy5Nd3BVuJG8w"
+      },
+      {
+        "version": 12,
+        "package_address": "0xe7dbb371a9595631f7964b7ece42255ad0e738cc85fe6da26c7221b220f01af6",
+        "digest": "pyRKq7ewjoh5A5vP87TyWP3Krg6KkUdhSA3BjdsMAXt"
+      },
+      {
+        "version": 13,
+        "package_address": "0xb32236966eeb02ee85f8a49352f3dda0082433e94a0536ebe354ce911393f497",
+        "digest": "9mh6nW7KrJ2ywGwiaq5YwQ99s3xdDV4thvz4DYLhqwL9"
+      },
+      {
+        "version": 14,
+        "package_address": "0x3fc1f14ca1017cff1df9cd053ce1f55251e9df3019d728c7265f028bb87f0f97",
+        "digest": "2JigMywN2SuDeyZqjMdL3u2LEkbwQ998z7t1qiaq2k1T"
+      },
+      {
+        "version": 15,
+        "package_address": "0x578374a1f5182013268bbe9b2b080c5d14cbed1a48f9990c5f8a1c33bf100e69",
+        "digest": "FVKPTdxnfjvqsrZA2e2NHdtEubw13kdm8NHpjzK2w1F7"
+      },
+      {
+        "version": 16,
+        "package_address": "0x83bbe0b3985c5e3857803e2678899b03f3c4a31be75006ab03faf268c014ce41",
+        "digest": "HBBY6k1Lr9QTCuBdaX8KewKa7fPGQP4Ld3DJoKdMEMjA"
+      },
+      {
+        "version": 17,
+        "package_address": "0xd384ded6b9e7f4d2c4c9007b0291ef88fbfed8e709bce83d2da69de2d79d013d",
+        "digest": "95DzWtJNXHs9KBtgbVju7Cnfm7eUTtWShfwDVkkqQmwG"
+      },
+      {
+        "version": 18,
+        "package_address": "0xfb5f493e0f6c26e0f8d4d3d06a1f356606484838b0a46f948532c2a7e0f06be7",
+        "digest": "5aoeUhLDg5tKKgMUa1nPdoiiv9sm8kKZ4VanAMhw5yUy"
+      },
+      {
+        "version": 19,
+        "package_address": "0xde5c09ad171544aa3724dc67216668c80e754860f419136a68d78504eb2e2805",
+        "digest": "Aj2Cin1rFTjUYEKmrUyn4wcmgs1vTwj8ccvA7MNGyRyh"
+      }
+    ],
+    "lineage_complete_as_returned": true,
+    "source_sha256": "82dd7b2ede41a79ad70c236165197265bd635433ab5eae0e22f5e99318e4dd0e"
+  },
+  "coverage": {
+    "complete": true,
+    "checkpoint_lower": {
+      "sequence": 321345000,
+      "timestamp": "2026-09-11T11:18:12.512Z"
+    },
+    "checkpoint_upper": {
+      "sequence": 332790416,
+      "timestamp": "2026-10-11T11:27:32.207Z"
+    },
+    "checkpoint_cover": true,
+    "event_page_size": 50,
+    "event_page_count": 1,
+    "has_next_page": false,
+    "cursor_chain_complete": true,
+    "response_has_graphql_errors": false,
+    "known_missing_pages": 0,
+    "all_deployment_generations_filtered_by_origin_type": true
+  },
+  "metrics": {
+    "protocol_liquidation_events": 0,
+    "unique_successful_tx": 0,
+    "liquidator_identities": 0,
+    "top1_event_share": null,
+    "top1_status": "DEGENERATE",
+    "principal_and_seized_vectors": {},
+    "gross_reward_median_usd": "UNKNOWN",
+    "gross_reward_status": "DEGENERATE"
+  },
+  "coverage_denominators": {
+    "liquidation_event_stream": {
+      "window_days": 30,
+      "complete": true,
+      "events_observed": 0
+    },
+    "top1_event_share": {
+      "events": 0,
+      "status": "DEGENERATE",
+      "excluded_from_candidate_test_when_denominator_zero": true
+    },
+    "gross_reward_median_usd": {
+      "reward_observations": 0,
+      "status": "DEGENERATE",
+      "excluded_from_candidate_test": true
+    },
+    "price_coverage": {
+      "events_requiring_price": 0,
+      "status": "NOT_TESTED"
+    }
+  },
+  "verdict": {
+    "state": "BELOW_EVENT_THRESHOLD",
+    "candidate_for_economic": false,
+    "criteria": {
+      "min_events": 1,
+      "min_liquidators": 3,
+      "max_top1_exclusive": 0.6
+    }
+  },
+  "restart_condition": {
+    "min_events": 1,
+    "min_liquidators": 3,
+    "max_top1_exclusive": 0.6,
+    "requires_complete_30d_coverage": true
+  },
+  "raw_evidence": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/scallop_mainnet_docs.raw",
+      "sha256": "415cba27b5bff0937461077f839a6f7b5dc8eac792d15c563db851d2316f87ba",
+      "status": 200,
+      "bytes": 5963,
+      "request": null
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/scallop_liquidate_source.raw",
+      "sha256": "d299ff1e99ca2e6cf180bf2282bf0ea7494b4de0c80547deffb16531b33cda08",
+      "status": 200,
+      "bytes": 4167,
+      "request": null
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/sui_scallop_package_versions.raw",
+      "sha256": "82dd7b2ede41a79ad70c236165197265bd635433ab5eae0e22f5e99318e4dd0e",
+      "status": 200,
+      "bytes": 2932,
+      "request": {
+        "query": "{ packageVersions(address:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf\",first:50){nodes{address version digest} pageInfo{hasNextPage endCursor}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/sui_graphql_window_start_checkpoint.raw",
+      "sha256": "caab9b0ea62920ba418b6aaafd251f5eaaf09484cecf22e4cf7eb4fd4c2e54b4",
+      "status": 200,
+      "bytes": 104,
+      "request": {
+        "query": "{ checkpoints(first:1,filter:{atCheckpoint:321345000}){nodes{sequenceNumber timestamp}} }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/sui_liquidation_window_page.raw",
+      "sha256": "4b3150ff702a16211ef228960cce1a21e6b3db7c39c8c6d0a07fed37e4d09873",
+      "status": 200,
+      "bytes": 145,
+      "request": {
+        "query": "{ events(first:50, filter:{type:\"0xefe8b36d5b2e43728cc323298626b83177803521d195cfb11e15b910e892fddf::liquidate::LiquidateEvent\", afterCheckpoint:321345000, beforeCheckpoint:332790416}) { nodes { sequenceNumber timestamp contents { json } transaction { digest } } pageInfo { hasNextPage startCursor endCursor } } }"
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/sui_graphql_latest_checkpoint.raw",
+      "sha256": "cd1426a35ccf3909e71daef5e2a49d57c987f9a404a1e32cfc6ad97f61bc27fb",
+      "status": 200,
+      "bytes": 229,
+      "request": {
+        "query": "{ checkpoints(last:1){nodes{sequenceNumber timestamp digest} pageInfo{hasPreviousPage startCursor}} }"
+      }
+    }
+  ],
+  "field_semantics": {
+    "liquidator": "LiquidateEvent.liquidator (Move sender); borrower identity is not emitted by this event",
+    "repay_on_behalf": "debt principal repaid; not liquidator reward",
+    "repay_revenue": "protocol-side repayment revenue; not liquidator reward",
+    "liq_amount": "collateral amount seized; not USD gross reward",
+    "gross_reward": "UNKNOWN without realized collateral value/pricing and exact reward allocation"
+  },
+  "alpha_fi_scope": "NOT_APPLICABLE: this task is Scallop-only",
+  "price_coverage": "NOT_TESTED: no liquidation event rows; economic follow-up not in scope"
+}

@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T11:43:19.405434+00:00",
+  "deadline_utc": "2026-10-11T12:43:19.377498+00:00",
+  "executor_pid": 15156,
+  "process_group": 15156,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-scallop",
+  "authorization": "T100 Scallop canonical coverage high once"
+}

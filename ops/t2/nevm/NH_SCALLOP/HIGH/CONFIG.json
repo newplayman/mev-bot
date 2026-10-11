@@ -1,0 +1,11 @@
+{
+  "task": "NH_SCALLOP",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-nh-scallop",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nh_scallop/20261011T112328Z/high",
+  "hard_deadline_utc": "2026-10-11T12:43:19.377498+00:00",
+  "result_path": "ops/t2/nevm/NH_SCALLOP/RESULT.json",
+  "delivery_path": "ops/t2/nevm/NH_SCALLOP/DELIVERY_CN.md",
+  "authorization": "T100 Scallop canonical coverage high once",
+  "model": "gpt-6-luna",
+  "reasoning": "high"
+}

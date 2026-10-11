@@ -377,3 +377,7 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T11:31:10.924302+00:00 | T098 NG1 Sui闸门补充 | codex gpt-6-luna high | 7852f268；7tests/4SHA；净额缺交 high首次 | RUNNING 6870/watcher6866 截止2026-10-11T12:30:15.630024+00:00 | 不重复经济/竞价/HF查询；共享GraphQL合计≤1rps；不启动影子 |
 
 | 2026-10-11T11:33:48.204500+00:00 | T099 NI_ECHELON medium有限核→high一次 | codex gpt-6-luna high第二档 | fedeb5e2；8SHA/7helper asserts，0真实tx，缺关键数反例ABANDON | RUNNING 9500/watcher9498 截止2026-10-11T12:33:05.909981+00:00 | 官方SDK免费event入口；30d全指标UNKNOWN，不假0/第三轮 |
+
+| 2026-10-11T11:44:10.459062+00:00 | T100 NH_SCALLOP canonical type缺证high一次 | codex gpt-6-luna high | T2_AUDIT_T100；Scallop21SHA/7tests；Gate3SHA/3tests | RUNNING 15156/watcher15151 截止2026-10-11T12:43:19.377498+00:00 | 原scope0拒推全链；feed/package/时序真证；共享预算不增 |
+
+| 2026-10-11T11:44:10.459062+00:00 | T100 NG_GATE INBOX11:42价格更新间隔改spec同medium | codex gpt-6-luna medium | T2_AUDIT_T100；Scallop21SHA/7tests；Gate3SHA/3tests | RUNNING 15157/watcher15153 截止2026-10-11T12:30:15.630024+00:00 | 原scope0拒推全链；feed/package/时序真证；共享预算不增 |

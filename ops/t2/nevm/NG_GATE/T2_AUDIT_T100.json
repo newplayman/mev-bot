@@ -1,0 +1,46 @@
+{
+  "actual_tests": "3 unittest OK",
+  "raw_checks": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/raw/000005.response.json",
+      "sha256": "ad41d45d35f183bed15d14af1875f4539adbc82afb6340002fb2bae97dfc6442",
+      "bytes": 170279
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/raw/000007.response.json",
+      "sha256": "8d06e44f841a4ab6e25e8449fbaa402bc604469e1ececdab52afa2dbb31c3f04",
+      "bytes": 147637
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng2/20261011T101816Z/high/raw/000288.response.bin",
+      "sha256": "04f342f137c47138c165bd37e43413ca08dfe2347ffd040aac5b773513175070",
+      "bytes": 151407
+    }
+  ],
+  "independent_sample_stats": {
+    "Suilend": {
+      "samples": 40,
+      "updates": 4,
+      "before": 1,
+      "senders_with_update": 4
+    },
+    "NAVI": {
+      "samples": 40,
+      "updates": 12,
+      "before": 4,
+      "senders_with_update": 10
+    }
+  },
+  "defects": [
+    "pyth matcher only suffix, not verified official package or relevant feed ID",
+    "liquidation call match function substring, not canonical protocol package",
+    "DELIVERY.md exists but contractual DELIVERY_CN missing (fix naming)",
+    "request SHA representation difference disclosed; response bytes verify"
+  ],
+  "scope_change": "INBOX11:42 newest directive price_update tx -> first relevant liq checkpoint, HF reconstruction dropped; same medium original remaining budget",
+  "archival_csv_line_endings": {
+    "original_sha256": "f8d18cf958b771055368064d1ee23a05d98449f82926b587d2a3ec84445ef0f6",
+    "normalized_lf_sha256": "b759da634eca3469726c965989898fff05a498423320694b3b21d93e5655aefd",
+    "note": "CSV archive CRLF normalized to LF for git whitespace check; values unchanged; original worker source commit8fa1715e preserved"
+  }
+}

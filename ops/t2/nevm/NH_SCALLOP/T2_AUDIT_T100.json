@@ -1,0 +1,117 @@
+{
+  "actual_tests": "7 unittest OK",
+  "raw_verified": [
+    {
+      "name": "scallop_mainnet_docs",
+      "sha256": "415cba27b5bff0937461077f839a6f7b5dc8eac792d15c563db851d2316f87ba",
+      "bytes": 5963
+    },
+    {
+      "name": "scallop_liquidate_source",
+      "sha256": "d299ff1e99ca2e6cf180bf2282bf0ea7494b4de0c80547deffb16531b33cda08",
+      "bytes": 4167
+    },
+    {
+      "name": "sui_graphql_schema_probe",
+      "sha256": "46a79958c23c569065d1e035d1f56ea866414dce29e00e8f540d0931f35750a6",
+      "bytes": 940
+    },
+    {
+      "name": "sui_graphql_query_schema",
+      "sha256": "d2b16f40a791c6f7811dafa34f0501f085ab8789d9b730e972c77613827cbe2b",
+      "bytes": 7953
+    },
+    {
+      "name": "sui_graphql_event_schema",
+      "sha256": "4c7e1233d0e143fbabda8e76000f7f1e6a5239ff5ebae559616ce1cd82fbb995",
+      "bytes": 1405
+    },
+    {
+      "name": "sui_graphql_checkpoint_schema",
+      "sha256": "9660b52bf4ceca7cdbe5d8e7fe5c8d23b8537dfc2c9710417dd2cf957b4d3217",
+      "bytes": 1291
+    },
+    {
+      "name": "sui_graphql_checkpoint_type",
+      "sha256": "7c261f56723693f520f9f1e07b6a889ebe4f1466ba9fd85ce0dd7051c941f48a",
+      "bytes": 1317
+    },
+    {
+      "name": "sui_graphql_latest_checkpoint",
+      "sha256": "cd1426a35ccf3909e71daef5e2a49d57c987f9a404a1e32cfc6ad97f61bc27fb",
+      "bytes": 229
+    },
+    {
+      "name": "sui_graphql_liquidation_probe",
+      "sha256": "08c83c016f9eb2935a40a60bc75a3bf2f545a9206001b5fa5e5a3f4b626b8012",
+      "bytes": 5958
+    },
+    {
+      "name": "sui_graphql_30d_checkpoint_estimate",
+      "sha256": "fef474aa47c4dfc1ccf46cf2b000a70dac4638ef0e7a66aabd1809b5be3fd113",
+      "bytes": 137
+    },
+    {
+      "name": "sui_graphql_boundary_probe",
+      "sha256": "3ec066dbbfef6936410e1f6bed8ac7869d02b791ec882f00ef02911101face92",
+      "bytes": 137
+    },
+    {
+      "name": "sui_graphql_window_start_checkpoint",
+      "sha256": "caab9b0ea62920ba418b6aaafd251f5eaaf09484cecf22e4cf7eb4fd4c2e54b4",
+      "bytes": 104
+    },
+    {
+      "name": "sui_liquidation_page",
+      "sha256": "272d4d2b8ccd1795ab4be2a23eaf32efeb03e688ceb0bd17aeda119cc2d1ac35",
+      "bytes": 175
+    },
+    {
+      "name": "sui_liquidation_page",
+      "sha256": "173619e3c7b3793c88f8fc8899ff603164b36e07181841169319139c3f480750",
+      "bytes": 104
+    },
+    {
+      "name": "sui_graphql_snapshot_checkpoint",
+      "sha256": "dc9047af6d77f7ee4f0ec59ff9b8a4493ad4ae5a594fbde38d7448554aabdf18",
+      "bytes": 104
+    },
+    {
+      "name": "sui_liquidation_window_page",
+      "sha256": "4b3150ff702a16211ef228960cce1a21e6b3db7c39c8c6d0a07fed37e4d09873",
+      "bytes": 145
+    },
+    {
+      "name": "sui_graphql_package_query_schema",
+      "sha256": "d2b16f40a791c6f7811dafa34f0501f085ab8789d9b730e972c77613827cbe2b",
+      "bytes": 7953
+    },
+    {
+      "name": "sui_graphql_package_version_schema",
+      "sha256": "336904fb9543ca87737725844d412e8ac869e54a2fd8df434c538d432fd1dd40",
+      "bytes": 226
+    },
+    {
+      "name": "sui_graphql_root_types",
+      "sha256": "4cb5a9684da04752624c388757d79acdacfbba67de5915d5b98712350382f06c",
+      "bytes": 4030
+    },
+    {
+      "name": "sui_graphql_move_package_schema",
+      "sha256": "793e13a43a7df7125c77730549040510596df654377b4f12ca3d73791e4b4443",
+      "bytes": 2982
+    },
+    {
+      "name": "sui_scallop_package_versions",
+      "sha256": "82dd7b2ede41a79ad70c236165197265bd635433ab5eae0e22f5e99318e4dd0e",
+      "bytes": 2932
+    }
+  ],
+  "source_commit": "4f9c5c39abfef19588ae201757eb80bb598fafa6",
+  "defects": [
+    "only one assumed original type queried; packageVersions lineage does not independently prove canonical type origin or absence of newer event structs",
+    "zero empty page lacks positive control of current deployment emitted event type",
+    "mainnet source whitelist conflict with permissionless docs is not current deployment proof"
+  ],
+  "acceptance": "SINGLE_FILTER_ZERO_ONLY;PROTOCOL_30DAY_ZERO_REJECTED_PENDING_CANONICAL_TYPE"
+}
