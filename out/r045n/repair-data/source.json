@@ -1,0 +1,15 @@
+{
+  "paths": [
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json"
+  ],
+  "sha256": {
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+  },
+  "source_row_policy": "SHA256 exact raw JSONL line bytes incl LF when present"
+}

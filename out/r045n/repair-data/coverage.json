@@ -1,0 +1,20 @@
+{
+  "classification_counts": {
+    "DIRECTION_UNKNOWN": 551,
+    "EMPIRICALLY_CORROBORATED_CYCLE": 2,
+    "OBSERVED_SIMPLE_CYCLE_GE4": 15,
+    "OTHER_MULTISWAP": 22
+  },
+  "exclusions": {
+    "failed_or_status_unknown": 15437
+  },
+  "status": "DEGENERATE",
+  "v4_decode_counts": {
+    "direction_transfer_proven": 405,
+    "direction_unknown": 1686,
+    "hooked_excluded": 941,
+    "topic_seen": 8238,
+    "unknown_pool_id": 5205,
+    "wrong_manager": 1
+  }
+}

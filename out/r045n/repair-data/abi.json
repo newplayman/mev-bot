@@ -1,0 +1,77 @@
+{
+  "data_words": [
+    {
+      "index": 0,
+      "name": "amount0",
+      "type": "int128"
+    },
+    {
+      "index": 1,
+      "name": "amount1",
+      "type": "int128"
+    },
+    {
+      "index": 2,
+      "name": "sqrtPriceX96",
+      "type": "uint160"
+    },
+    {
+      "index": 3,
+      "name": "liquidity",
+      "type": "uint128"
+    },
+    {
+      "index": 4,
+      "name": "tick",
+      "type": "int24"
+    },
+    {
+      "index": 5,
+      "name": "fee",
+      "type": "uint24"
+    }
+  ],
+  "layout_source": [
+    {
+      "evidence": "local field/index/data layout only",
+      "path": "tools/bsc_event_topics.py",
+      "sha256": "28627bbe7912c168e6d06feac74fa573cadeef327f9eed84b54d1d9df0d7615b"
+    },
+    {
+      "evidence": "local decoder layout only; not official ABI/source evidence",
+      "path": "tools/radar_full_scanner.py",
+      "sha256": "5408bc17a7467426576834153d824204752fb94dcad5412adff6c782d20b96c2"
+    },
+    {
+      "evidence": "runtime keccak and strict receipt/Transfer ABI",
+      "path": "tools/r045i_settlement_analysis.py",
+      "sha256": "2c795624cdfd70dc954ff872e2d1ed7f2c828c3e094f6ac6f6f647f84e61652a"
+    },
+    {
+      "evidence": "RH V4 account interpretation of positive amount0 as token received; candidate direction additionally gated by exact same-receipt aggregate Transfer net",
+      "path": "tools/incumbent_reaccount.py",
+      "sha256": "2f8870c961a9f0e747ce59be936da2184f92582a87cf96f1bc648281e3b13a08"
+    }
+  ],
+  "signature": "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)",
+  "topic0_keccak256_runtime": "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f",
+  "topics": [
+    {
+      "index": 0,
+      "name": "event_signature",
+      "type": "bytes32"
+    },
+    {
+      "index": 1,
+      "indexed": true,
+      "name": "id",
+      "type": "bytes32"
+    },
+    {
+      "index": 2,
+      "indexed": true,
+      "name": "sender",
+      "type": "address"
+    }
+  ]
+}

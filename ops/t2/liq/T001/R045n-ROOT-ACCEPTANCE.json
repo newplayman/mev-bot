@@ -1,0 +1,63 @@
+{
+  "worker_commit": "3a08c9ef",
+  "tests": "5 passed in 0.06s",
+  "full_summary_equal": true,
+  "artifact_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/abi.json": "c3d8a5d811a87a435172413291312677293ff0d5d137d3c3cdf25e2f197a6293",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/coverage.json": "294f85a4c75a886a96952887ed27e19702485e050a9b264525c488f888293a65",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/l_comparison_590.json": "833338e56d5bdec45a81219cca4d7586b9e164a8afd56ae35636bd343f839598",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/raw3.csv": "b4f467e4fa31b3ea68de589ceff37809ea1d2a5083c088aefbd5925b1f13716a",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/raw_review.csv": "f7f2e564f11781f2e494465626e43ce68dd554cf079481ed97e13e9668061efc",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/source.json": "a5f5db8beda0d6a4a15196bcb0ad795ff49d6aba41a5d77cfc3b0869d1a0602c",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/summary.json": "186e02cb07417df8a281a0027242f7339709241d7e2d6712ac773d716f762e58",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-repair-20261011/data/transactions.csv": "b4c087cba8ade515978d378454fc8e5ae3b6d89752d0c7b38f3b3e1a9d8e213f"
+  },
+  "input_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/20261010T202745Z-formal-frozen/pack/inputs/watchlist.json": "cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f"
+  },
+  "raw3_verified": [
+    {
+      "tx": "0x35196a6a275dc2aafdd8c46a11d01e2d4bb371f3c4b7954a2bac601a1765b25a",
+      "class": "EMPIRICALLY_CORROBORATED_CYCLE",
+      "manager_net": {
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 4900481693207036,
+        "0xd0601ce157db5bdc3162bbac2a2c8af5320d9eec": -56074174561843771
+      }
+    },
+    {
+      "tx": "0xb6d2750c30838f60b8b1b91607c465df6ecd6aef4c90b292d87fb35550c3c1f6",
+      "class": "EMPIRICALLY_CORROBORATED_CYCLE",
+      "manager_net": {
+        "0xb1bf26c1d20ff267a4f93550d1e0d06ac40a114b": 2978299051901866282,
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": -42801235
+      }
+    },
+    {
+      "tx": "0xbd32903bb1e05edf8fc75f805b4f7cbeb53d08d296c588350a2a0d9c31489d15",
+      "class": "DIRECTION_UNKNOWN",
+      "manager_net": {
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 1445072409,
+        "0xa4ddf89a40a35264e9d7f896a1ef01c59b1e977a": -2364866171778694240746103
+      }
+    }
+  ],
+  "classification_counts": {
+    "DIRECTION_UNKNOWN": 551,
+    "OTHER_MULTISWAP": 22,
+    "OBSERVED_SIMPLE_CYCLE_GE4": 15,
+    "EMPIRICALLY_CORROBORATED_CYCLE": 2
+  },
+  "strict_new": 0,
+  "empirical": 2,
+  "abi": "ABI_LAYOUT_LOCAL_ONLY",
+  "primary_sign": "PRIMARY_SIGN_SEMANTICS_UNVERIFIED",
+  "limitations": [
+    "Worker canonical original report still stale; root report supersedes it.",
+    "Transfer audit diagnostics may display values from invalid rows but sign gate rejects them.",
+    "V4 ABI and sign semantics primary unverified; empirical n2 excluded.",
+    "hooks literal none/null treated nonhook; frozen metadata shape sample verified, unknown fixture absent."
+  ]
+}
