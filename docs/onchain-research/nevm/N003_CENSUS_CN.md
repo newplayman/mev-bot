@@ -193,3 +193,5 @@ N015 T060 Hedera：high175SHA/3raw/10calls与3tests实核，库存反例已拒�
 N015 T061 Aeternity：72HTTP SHA/6699unique/3真实raw核实，6258call/438spend/3payingFor；原7tests实际exit0但synthetic判断字面量拒收，RESULT末timestamp与raw key摘要不一致，交易micro范围与key anchor分列。首档交付拒收，全链经济UNKNOWN，不把function名0检测当生态零；high冻结45min修复实派。
 
 N015 T062 Vite：实际11probe SHA/bytes核实，5HTTP200/6本机连接失败，0真实链上样本；4结构tests实跑通过，仅端点可得性有限接受。19endpoints/globaloffline/必须private node/全链无原子组合/$100–300月成本推断不采，TESTNET不混主网，strict NOT_TESTED/经济UNKNOWN，低成本待命研究建议。接Ontology medium45min免费只读。
+
+N015 T063 Aeternity high72SHA/6699unique/3raw/7tests实际核实，key anchor3755.505s与micro4031.762s分列，静态controls已修；两轮仅generation索引账本有限接受，全链经济UNKNOWN、低成本待命研究建议。BCH676parsed/666embedded prevout金额fee/3样本核实，但strict常量0/DEX启发/无HTTP原字节拒收，全链经济UNKNOWN；high冻结修复。THORChain原生pool结算未触达medium45min接续，异步不合原子循环。

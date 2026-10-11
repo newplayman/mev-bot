@@ -1,0 +1,7 @@
+{
+  "chain": "AETERNITY",
+  "strict_loop_count": "UNKNOWN",
+  "our_attainable_net_usd_day": "UNKNOWN",
+  "classification": "待一级裁决（研究建议待命）",
+  "basis": "Generation 1365261-1365274 锚点跨度 3755.505s，微块交易 6699 笔跨度 4031.762s。外层方法 transfer 6208 笔，未观测到直接 DEX 兑换调用（n=0），分母为 0 触发判据退化（DEGENERATE）。单点无法证实全网无遗漏微块故覆盖率 UNKNOWN，空检测不推断全网为 0，严格直接套利次数与可达日化净利均记为 UNKNOWN。"
+}

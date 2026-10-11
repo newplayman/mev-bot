@@ -1,0 +1,14 @@
+{
+  "chain": "BCH",
+  "network": "Bitcoin Cash Mainnet",
+  "execution_model": "UTXO / CashTokens (CHIP-2022-02) / P2SH32 Covenants",
+  "frozen_scope_blocks": "972338-972347 (10 blocks, ~1.04h)",
+  "total_txs_audited": 676,
+  "cashtokens_txs": 218,
+  "dex_pool_swaps": 164,
+  "cyclic_arb_count": 0,
+  "cyclic_arb_status": "DEGENERATE",
+  "utxo_fee_model": "fee = input_sats - output_sats",
+  "token_pricing_usd": "UNKNOWN",
+  "recommendation_tier": "\u5f85\u547d"
+}

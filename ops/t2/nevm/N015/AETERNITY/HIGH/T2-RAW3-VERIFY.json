@@ -1,0 +1,252 @@
+{
+  "status": "LIMITED_MDW_GENERATION_TRANSACTION_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "a2f9007ffd60393674564aaf13dec57893851801",
+  "http_sha_verified": 72,
+  "unique_transactions": 6699,
+  "type_counts": {
+    "ContractCallTx": 6258,
+    "SpendTx": 438,
+    "PayingForTx": 3
+  },
+  "raw3": [
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/AETERNITY/20261010T235446Z/raw_http/page_001_1791676876351.json",
+      "sha256": "1782df06a848ab9c91554871a23ab03c325d75f40554b4a7dd75647bad7f5f56",
+      "transaction": {
+        "block_hash": "mh_JNicGfSTd29TfLvDbUoW25nLJ6PuTYXt2eRemGw2U4pde6vZD",
+        "block_height": 1365261,
+        "encoded_tx": "tx_+NsLAfhCuEC7O295dC72KvCYZeyjxWagYOfqo8E8xA4Ckv9+YeY8MSlTXiAQ1HckJZW/h4u259gD4lOZ6eqTT3BvnuxEiiUFuJP4kSsBoQEc2Ba9mJX3eB05kJKsweVhLxFKTahwds4gZp5DS/s/FoMMRwihBQNUCEo09nBwymoBLUP3oHxlSCPt6OK5/nH1VaBEDWLSA4amYgm3GAAAAIKSHoQ7msoAtCsRhKFdoSufAKAc2Ba9mJX3eB05kJKsweVhLxFKTahwds4gZp5DS/s/Fm+IDeC2s6dj/8ABoQsK",
+        "hash": "th_2St5LDgL9GP7JsgXXLFCimaD8oA99QmEVgqsuNkn7pdQPkj6R6",
+        "micro_index": 0,
+        "micro_time": 1791672401840,
+        "signatures": [
+          "sg_RVjBhohk7SvgsRkCKxSqRpZgq3VeJpxTdtbv3fmRzjqkqGLWXWSJzkj3bNrr7KX6rMZhgEmvZ1A7ot7GGyZNPvKdvz9na"
+        ],
+        "tx": {
+          "abi_version": 3,
+          "aexn_type": "aex9",
+          "amount": 0,
+          "arguments": [
+            {
+              "type": "address",
+              "value": "ak_DhnTX2PJ63zAuPj6tsR7TYG5KxeBUCUTj378JM2jsbhcB9tpi"
+            },
+            {
+              "type": "int",
+              "value": 1000000000000000000
+            }
+          ],
+          "call_data": "cb_KxGEoV2hK58AoBzYFr2Ylfd4HTmQkqzB5WEvEUpNqHB2ziBmnkNL+z8Wb4gN4Lazp2P/wPSERTo=",
+          "caller_id": "ak_DhnTX2PJ63zAuPj6tsR7TYG5KxeBUCUTj378JM2jsbhcB9tpi",
+          "contract_id": "ct_2U1usf3A8ZNUcZLkZe5rEoBTxk7eJvk9fcbRDNqmRiwXCHAYN",
+          "fee": 182940000000000,
+          "function": "transfer",
+          "gas": 37406,
+          "gas_price": 1000000000,
+          "gas_used": 28505,
+          "log": [
+            {
+              "address": "ct_2U1usf3A8ZNUcZLkZe5rEoBTxk7eJvk9fcbRDNqmRiwXCHAYN",
+              "data": "cb_Xfbg4g==",
+              "topics": [
+                "15485047184846566156736396069994907050875216973023180189891727495730853981167",
+                "13046555676242300419563952559822070411281624022231758528772798218236543581974",
+                "13046555676242300419563952559822070411281624022231758528772798218236543581974",
+                "1000000000000000000"
+              ]
+            },
+            {
+              "address": "ct_2U1usf3A8ZNUcZLkZe5rEoBTxk7eJvk9fcbRDNqmRiwXCHAYN",
+              "data": "cb_Xfbg4g==",
+              "topics": [
+                "97248968993606906149864095761415446114204891017168990930824289305879066770211",
+                "13046555676242300419563952559822070411281624022231758528772798218236543581974",
+                "250000000000000000"
+              ]
+            }
+          ],
+          "nonce": 804616,
+          "result": "ok",
+          "return": {
+            "type": "unit",
+            "value": ""
+          },
+          "return_type": "ok",
+          "type": "ContractCallTx",
+          "version": 1
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/AETERNITY/20261010T235446Z/raw_http/page_001_1791676876351.json",
+      "sha256": "1782df06a848ab9c91554871a23ab03c325d75f40554b4a7dd75647bad7f5f56",
+      "transaction": {
+        "block_hash": "mh_xJ3PjSdfzSgzRivj3u5CuqMw91vv71EUf1eU9G9a8tHDV69Ym",
+        "block_height": 1365261,
+        "encoded_tx": "tx_+QEiCwH4QrhABoozZebDEQE5sC8QJha6ggA5ZT1fXzuG4xoWTvUDjVMPL47KdVxvVlTnl4U5YYTBoLPRhSBdKznHL+0tlWvTAbja+NgMAaEBe6WAk4P2ZHUPYYIiqE5YKkH+YM/zGLLZiQgzJMHFc9ahAXulgJOD9mR1D2GCIqhOWCpB/mDP8xiy2YkIMyTBxXPWgk4ghhGbmexAAIMU1ReEATm7Brh9MTM2NTI2MTpraF9NMXhUQURGUWlSMmlmTUV2SjZ4TVpLUmVaR0xpcE12bld2dlRCWm5ycE5ic05ISENoOm1oXzJDemFKdDdXdlgzM1pSekdjY3JXdjd1NktOZnRXaXZyUW9KZVdBSkJ5R254UzdqMmZZOjE3OTE2NzI0MDfdKmz+",
+        "hash": "th_bi4YN5TfCGADwnzcp9YGKgeHGqZTFvknVj1cXKk5JTa76bqUY",
+        "micro_index": 2,
+        "micro_time": 1791672407840,
+        "signatures": [
+          "sg_rdEU8tfBHR1Ka319iF7sa9VhsWuHCagws7pUEdpymqJhetWGTiomigAsSv9YrtcWT8MDVSTNGKgQNcESxxNYXp7Xirje"
+        ],
+        "tx": {
+          "amount": 20000,
+          "fee": 19360000000000,
+          "nonce": 20560646,
+          "payload": "ba_MTM2NTI2MTpraF9NMXhUQURGUWlSMmlmTUV2SjZ4TVpLUmVaR0xpcE12bld2dlRCWm5ycE5ic05ISENoOm1oXzJDemFKdDdXdlgzM1pSekdjY3JXdjd1NktOZnRXaXZyUW9KZVdBSkJ5R254UzdqMmZZOjE3OTE2NzI0MDfW0ScQ",
+          "recipient_id": "ak_wTPFpksUJFjjntonTvwK4LJvDw11DPma7kZBneKbumb8yPeFq",
+          "sender_id": "ak_wTPFpksUJFjjntonTvwK4LJvDw11DPma7kZBneKbumb8yPeFq",
+          "ttl": 1365271,
+          "type": "SpendTx",
+          "version": 1
+        }
+      }
+    },
+    {
+      "file": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/AETERNITY/20261010T235446Z/raw_http/page_045_1791676941268.json",
+      "sha256": "0fbffd7aa8e024b60982779a36927ec15dc4135c31f6514c690f641e75a69870",
+      "transaction": {
+        "block_hash": "mh_mViUGErMYLYKuM55DZYQTUALWNfCh5iR5d3opUe62CPA5Z2c",
+        "block_height": 1365269,
+        "encoded_tx": "tx_+QEsCwH4QrhAfFbd6dWkx3U+e71bG6b3GWfO22kiYvxpDCDUDKn/QPnsmSeTnlueziodUnuzozUIXdZMQ9ogi98YrqzmrH+qALjk+OJSAaEBtOnI7nzWf0Ys71dOplwamjBr8KO1C+C0c/93+P87r3SDAVbGhh0/1WBAALix+K8LAfhCuEC8vf8vFoSWIpYNmR9rvViH2DOR35qe2Uvh5t6+NLQldJ+xJSmIgDvLCBjthYm8gEAVzL+++1k+KyOzqbaH1coJuGf4ZSsBoQFMdoCo1nMWn1VComIVkpJv9wc8PkPp1pXm8aknxHIU64JJ9aEFW0eDeHfMZnOXCp5RyLH+Qk5bu1JR2IV+/0xh9JMP5s0DhwUsqS0FwAAAAIMBueeE7msoAIcrEZUlkjI/d2nGSQ==",
+        "hash": "th_c9E8pYckToro2HcHr2JmyPRuKRGfyLQJLCguhxuBHpFyUSN9b",
+        "micro_index": 130,
+        "micro_time": 1791675106740,
+        "signatures": [
+          "sg_HGVc35cdiQjAkebZX9tmHGVruhPsRRCPoEDtRnPAZ9u9hk6MVZWd9AVcpAtjWJqhfMBgcsEKWDUmrn9wLqj3jbFyDKJEy"
+        ],
+        "tx": {
+          "fee": 32160000000000,
+          "nonce": 87750,
+          "payer_id": "ak_2NgBkrcLxww49XuJAEa4sA3WFb6c3TbcinDptJGuwxyFRtWWwp",
+          "tx": {
+            "signatures": [
+              "sg_RhBkQiT1toBa7DZpqiDstWSB3aCz24MrYqGyYdftbnsnXYJ5ZKQKynTMamTbPKtacL2sgJLfpjrhhHaAASp2TYzVjUwVm"
+            ],
+            "tx": {
+              "abi_version": 3,
+              "aexn_type": null,
+              "amount": 0,
+              "arguments": [],
+              "call_data": "cb_KxGVJZIyPwr20XY=",
+              "caller_id": "ak_ag9FGrk8okPzGJZzWL7UuK21NYckM6Tsbtaapmv3iFM4Hn8dW",
+              "contract_id": "ct_hCcHw4hNAkvbadmVrkCRQJxEqvx825hA4gL3gbf4Kh9hpRrwS",
+              "fee": 1456480000000000,
+              "function": "get_schedules",
+              "gas": 113127,
+              "gas_price": 4000000000,
+              "gas_used": 63127,
+              "log": [],
+              "nonce": 18933,
+              "result": "ok",
+              "return": {
+                "type": "map",
+                "value": [
+                  {
+                    "key": {
+                      "type": "bytes",
+                      "value": "ba_Pa0oOoX+ebIx1foMx1/8ymF8DBmiy8RDexRsVMFh6EXv/4ea"
+                    },
+                    "val": {
+                      "type": "tuple",
+                      "value": [
+                        {
+                          "type": "bytes",
+                          "value": "ba_Pa0oOoX+ebIx1foMx1/8ymF8DBmiy8RDexRsVMFh6EXv/4ea"
+                        },
+                        {
+                          "type": "string",
+                          "value": "aBZ+P5dPRMCDh7fe54ThtHdQC7rY3YJZdmDmqrizvJc="
+                        },
+                        {
+                          "type": "string",
+                          "value": "g2gDbQAAABA6/wnvr0geI1I4PY2c6loPbQAAABqRd4yJ04XHIvgecT4LVKpG+G93Z/1cuhWTVW0AAAAQx3TGVkMJ7RyjX1JG+2kapg=="
+                        },
+                        {
+                          "type": "string",
+                          "value": "g2gDbQAAABDTUAoHDCaBAHfVl0qY1QzcbQAAAC74W/yDGUDIRcDegyy0ou9r5DzPFIp/y+p8l0OT5ogceNUc0OPQz2lENjH0wmQZbQAAABAT7bevIgkj880sNoOQSnCG"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "key": {
+                      "type": "bytes",
+                      "value": "ba_tv/WOw3CzUFCDj4lHaH8vhKT0UGeDhv8NfaP8R0foRK6dbTV"
+                    },
+                    "val": {
+                      "type": "tuple",
+                      "value": [
+                        {
+                          "type": "bytes",
+                          "value": "ba_tv/WOw3CzUFCDj4lHaH8vhKT0UGeDhv8NfaP8R0foRK6dbTV"
+                        },
+                        {
+                          "type": "string",
+                          "value": "kGPGQm25nO9cgq7GIj6DdXGbqtTGX2mWv6IYU6/f5Fo="
+                        },
+                        {
+                          "type": "string",
+                          "value": "g2gDbQAAABD2Oie70/jGIbpAfkcXXz0+bQAAABpnXp8WbvXA5RY97YRoX01o850SY8roAVS7120AAAAQixDS6fqi5b1ZhKlSrqWX+A=="
+                        },
+                        {
+                          "type": "string",
+                          "value": "g2gDbQAAABDFUCW1h5/A0RT/dTKhRMHFbQAAAC50OVt0gekQzpEtudQX6CWPcf846W2afYsoobaYlNf+pQIQL/1SKP6Un8Pwpmh4bQAAABAsmMo9BIIGmG7AsCqOomFX"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "key": {
+                      "type": "bytes",
+                      "value": "ba_4WHoiHINbB3807sp89Ht2B8nzJU7Bo3lt53IApb8bKtP/bYm"
+                    },
+                    "val": {
+                      "type": "tuple",
+                      "value": [
+                        {
+                          "type": "bytes",
+                          "value": "ba_4WHoiHINbB3807sp89Ht2B8nzJU7Bo3lt53IApb8bKtP/bYm"
+                        },
+                        {
+                          "type": "string",
+                          "value": "iJhS3O22+qKUQNEupulJT17gtPZcnbrmxr08BsA4tfg="
+                        },
+                        {
+                          "type": "string",
+                          "value": "g2gDbQAAABBNvT5zdWZBBI3Q/trkStu+bQAAABpYTKtL/2i5kj/aMG0JhJV4j4r8DFJt+MefqW0AAAAQor6kuyP8HIY0avZ3angrgg=="
+                        },
+                        {
+                          "type": "string",
+                          "value": "g2gDbQAAABDTCt0pLpBt9AnArwSdek4AbQAAAC7gpKdncJ9IgJ6y0oZUbtxL0m7kxWAZX9B1o1/XYkTYOBTw8ldvxyxEgIvp6GQybQAAABBvfuslhMGXYZe/ylkMUKNg"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "return_type": "ok",
+              "type": "ContractCallTx",
+              "version": 1
+            }
+          },
+          "type": "PayingForTx",
+          "version": 1
+        }
+      }
+    }
+  ],
+  "key_anchor_seconds": 3755.505,
+  "micro_transactions_seconds": 4031.762,
+  "tests_actual": 7,
+  "overall_economics": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "function distribution not proved internal DEX flows",
+    "wrapper fee/gross owner/pool/complete failure fee unknown",
+    "numeric synthetic evaluator not real strict decoder; generic code not imported",
+    "fee payload is not fully verified economic charge",
+    "0 observed not chain-wide absence"
+  ]
+}

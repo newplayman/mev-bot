@@ -1,0 +1,23 @@
+{
+  "status": "LIMITED_MDW_GENERATION_TRANSACTION_ACCEPTED_AFTER_TWO_REVIEWS",
+  "source_sha": "a2f9007ffd60393674564aaf13dec57893851801",
+  "http_sha_verified": 72,
+  "unique_transactions": 6699,
+  "type_counts": {
+    "ContractCallTx": 6258,
+    "SpendTx": 438,
+    "PayingForTx": 3
+  },
+  "key_anchor_seconds": 3755.505,
+  "micro_transactions_seconds": 4031.762,
+  "tests_actual": 7,
+  "overall_economics": "UNKNOWN",
+  "classification": "低成本待命（研究建议）",
+  "limitations": [
+    "function distribution not proved internal DEX flows",
+    "wrapper fee/gross owner/pool/complete failure fee unknown",
+    "numeric synthetic evaluator not real strict decoder; generic code not imported",
+    "fee payload is not fully verified economic charge",
+    "0 observed not chain-wide absence"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "chain": "BCH",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-bch",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/BCH/20261010T234844Z",
+  "result_path": "ops/t2/nevm/N015/BCH/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/BCH/DELIVERY_CN.md"
+}

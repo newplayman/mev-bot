@@ -1,0 +1,133 @@
+{
+  "chain": "AETERNITY",
+  "task": "N015",
+  "network_id": "ae_mainnet",
+  "genesis_key_block_hash": "kh_pbtwgLrNu23k9PA6XCZnUbtsvEFeQGgavY4FS2do3QP8kcp2z",
+  "window": {
+    "generation_scope": {
+      "start_height": 1365261,
+      "end_height": 1365274,
+      "key_blocks_count": 14
+    },
+    "key_block_anchor": {
+      "start_timestamp_ms": 1791672399516,
+      "end_timestamp_ms": 1791676155021,
+      "start_utc": "2026-10-10T22:46:39.516000+00:00",
+      "end_utc": "2026-10-10T23:49:15.021000+00:00",
+      "duration_seconds": 3755.505,
+      "duration_minutes": 62.59
+    },
+    "microblock_range": {
+      "min_micro_timestamp_ms": 1791672401840,
+      "max_micro_timestamp_ms": 1791676433602,
+      "min_micro_utc": "2026-10-10T22:46:41.840000+00:00",
+      "max_micro_utc": "2026-10-10T23:53:53.602000+00:00",
+      "duration_seconds": 4031.762,
+      "duration_minutes": 67.20
+    },
+    "boundary_separation_note": "Key-Block 锚点范围与 Micro-Block 实际交易时间严格分离。Generation 1365274 的微块持续打包至下一个 Key-Block 产生前，实际交易最晚时间 1791676433602 ms 晚于 Key-Block 锚点时间 278.581s，已纠正此前错误数值 1791676436637。",
+    "coverage_assertion": "Key-Block 本身不含交易，交易全部打包于 Micro-Block 中。数据由 MDW 依 generation:1365261-1365274 分页拉取（67 页共 6699 笔），因单点接口无法证明全网无未包含微块或未入索引交易，覆盖率标记为 UNKNOWN（BOUNDED_MDW_INDEXED_SAMPLE），不偷称 100%。"
+  },
+  "metrics": {
+    "total_transactions": 6699,
+    "pages_fetched": 67,
+    "contract_call_transactions": 6258,
+    "spend_transactions": 438,
+    "paying_for_transactions": 3,
+    "paying_for_note": "PayingForTx 元交易代付单独列出，包裹内部调用，不猜测内部费率是否重复、gasprice 与 fee 来源",
+    "top_level_contract_functions": {
+      "transfer": 6208,
+      "mint": 33,
+      "record_battle": 6,
+      "set_power": 4,
+      "recordOp": 3,
+      "get_all_schedules": 2,
+      "commit": 2
+    },
+    "method_distribution_note": "函数名 transfer 仅为顶层方法分布，不排除内部调用或包装调用，但缺乏内部 call result / event 证据；零检测不判定全网生态为零",
+    "observed_dex_swaps": 0,
+    "candidate_count": 0,
+    "strict_direct_arbitrage_count": "UNKNOWN",
+    "attainable_net_usd_day": "UNKNOWN",
+    "criterion_status": "DEGENERATE",
+    "degradation_reason": "候选样本数 n=0 导致判据退化（分母为 0 无法计算有效胜率与折算日化），不得用 0 判定全网生态，依规标记为 UNKNOWN"
+  },
+  "endpoints": [
+    {
+      "url": "https://mainnet.aeternity.io/v3/status",
+      "type": "Aeternity Mainnet Public Node API (Unauthenticated)",
+      "status": "HEALTHY",
+      "rate_limit_compliance": "<= 0.5 rps maintained"
+    },
+    {
+      "url": "https://mainnet.aeternity.io/mdw/v3/transactions",
+      "type": "Aeternity Middleware v3 API (Public/Unauthenticated)",
+      "status": "HEALTHY",
+      "rate_limit_compliance": "<= 0.5 rps maintained"
+    }
+  ],
+  "real_samples": [
+    {
+      "hash": "th_2St5LDgL9GP7JsgXXLFCimaD8oA99QmEVgqsuNkn7pdQPkj6R6",
+      "type": "ContractCallTx",
+      "function": "transfer",
+      "caller_id": "ak_DhnTX2PJ63zAuPj6tsR7TYG5KxeBUCUTj378JM2jsbhcB9tpi",
+      "contract_id": "ct_2U1usf3A8ZNUcZLkZe5rEoBTxk7eJvk9fcbRDNqmRiwXCHAYN",
+      "fee": 182940000000000,
+      "gas_used": 28505,
+      "gas_price": 1000000000,
+      "block_height": 1365261,
+      "block_hash": "mh_JNicGfSTd29TfLvDbUoW25nLJ6PuTYXt2eRemGw2U4pde6vZD",
+      "explorer_url": "https://aescan.io/transactions/th_2St5LDgL9GP7JsgXXLFCimaD8oA99QmEVgqsuNkn7pdQPkj6R6",
+      "exclusion_assertion": "AEX9 代币 RPT 单向转账，非闭环，无双池兑换，非套利"
+    },
+    {
+      "hash": "th_bi4YN5TfCGADwnzcp9YGKgeHGqZTFvknVj1cXKk5JTa76bqUY",
+      "type": "SpendTx",
+      "sender_id": "ak_wTPFpksUJFjjntonTvwK4LJvDw11DPma7kZBneKbumb8yPeFq",
+      "recipient_id": "ak_wTPFpksUJFjjntonTvwK4LJvDw11DPma7kZBneKbumb8yPeFq",
+      "amount": 20000,
+      "fee": 19360000000000,
+      "block_height": 1365261,
+      "block_hash": "mh_xJ3PjSdfzSgzRivj3u5CuqMw91vv71EUf1eU9G9a8tHDV69Ym",
+      "explorer_url": "https://aescan.io/transactions/th_bi4YN5TfCGADwnzcp9YGKgeHGqZTFvknVj1cXKk5JTa76bqUY",
+      "exclusion_assertion": "基础原生转账，无智能合约交互，非套利"
+    },
+    {
+      "hash": "th_c9E8pYckToro2HcHr2JmyPRuKRGfyLQJLCguhxuBHpFyUSN9b",
+      "type": "PayingForTx",
+      "payer_id": "ak_2NgBkrcLxww49XuJAEa4sA3WFb6c3TbcinDptJGuwxyFRtWWwp",
+      "fee": 32160000000000,
+      "block_height": 1365269,
+      "block_hash": "mh_mViUGErMYLYKuM55DZYQTUALWNfCh5iR5d3opUe62CPA5Z2c",
+      "explorer_url": "https://aescan.io/transactions/th_c9E8pYckToro2HcHr2JmyPRuKRGfyLQJLCguhxuBHpFyUSN9b",
+      "exclusion_assertion": "元交易代付包裹，单列记录，不猜测内部费率与重复性，非套利"
+    }
+  ],
+  "synthetic_controls": {
+    "positive_control": {
+      "judgment": "PASS",
+      "passed": true,
+      "numeric_diff": 0.49,
+      "reason": "满足多池闭环条件，池数=2，净收益=0.490000 AE，粉尘残留<=阈值"
+    },
+    "negative_single_dex": {
+      "judgment": "REJECTED_INSUFFICIENT_POOLS",
+      "passed": false,
+      "numeric_diff": -1,
+      "reason": "参与 DEX 池数量 1 < 2，不满足多池套利要求"
+    },
+    "negative_no_profit": {
+      "judgment": "REJECTED_NON_POSITIVE_PROFIT",
+      "passed": false,
+      "numeric_diff": -0.21,
+      "reason": "净利润 -0.210000 <= 0，未实现实际正向收益"
+    },
+    "negative_dust_leak": {
+      "judgment": "REJECTED_INTERMEDIATE_DUST_LEAK",
+      "passed": false,
+      "numeric_diff": 49.999999,
+      "reason": "中间资产 RPT 残留量 50.000000 超过阈值 0.000001"
+    }
+  }
+}
