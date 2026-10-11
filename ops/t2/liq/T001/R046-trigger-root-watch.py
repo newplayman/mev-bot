@@ -18,8 +18,8 @@ STOP = False
 
 
 def save(path: Path, doc: dict) -> None:
-    path.mkdir(parents=True, exist_ok=True)
-    tmp = path / ("." + path.name + ".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.parent / ("." + path.name + ".tmp")
     tmp.write_text(json.dumps(doc, sort_keys=True, indent=2) + "\n")
     os.replace(tmp, path)
 
