@@ -1,0 +1,14 @@
+{
+  "task": "R045k-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045k-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045k-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045k-luna-medium/ops/t2/liq/T001/R045k-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T02:04:42.537618+00:00",
+  "deadline_utc": "2026-10-11T02:44:42.537618+00:00",
+  "rationale": "R045 next uncovered skim-call extraction, distinct from reserve Sync consistency; tier1 quota temporary medium; offline0RPC",
+  "worker_pid": 86638,
+  "wrapper_pid": 86637,
+  "independent_guard_pid": 86639
+}
