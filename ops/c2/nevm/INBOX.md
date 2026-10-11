@@ -23,3 +23,7 @@
 - **新机在 feed 闸门（分支 tier1/feed-guard @6ea9f29a，含 Rust sidecar 重连审查）部署并验证前，任何进程不得连接官方 feed**（硬规则：memory feedback-never-burn-ips）。定时探针（tier1/probe-params @1f06ea2a 的 timed 模式）不需要 feed，可先做。
 - 一级总交接：`docs/onchain-research/HANDOFF_20261012_CN.md`。
 
+
+## C-002 NAVI 裁决（用户 + 一级 2026-10-11T18:40Z）
+- 采纳二级建议：**低成本待命**。不新建 Sui 交易代码；保留轻量触发器：NAVI 单日清算毛额 >$5k 时记录并 `[DONE]` 报一级，附当日赢家、出价与延迟分布。触发器只读、带连接闸门（≤1 并发、429/4xx 即停）。
+- 其余 nevm 线（N-C 验收、N-D、N-E 10/14 终裁、N-J）照常推进。
