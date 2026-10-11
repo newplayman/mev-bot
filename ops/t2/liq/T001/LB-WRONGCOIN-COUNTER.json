@@ -1,0 +1,9 @@
+{
+  "candidate": "66d8f441",
+  "requested_coin": "xyz:AAPL",
+  "response_coin": "xyz:GME",
+  "gate_inputs_valid": true,
+  "edge_state": "GROSS_ONLY",
+  "gross_bps": -49.7512437810943,
+  "expected": "UNKNOWN wrongcoin; no gross"
+}

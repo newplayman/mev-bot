@@ -1,0 +1,14 @@
+{
+  "task": "LB-luna-medium-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-luna-medium-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/ops/t2/liq/T001/LB-REPAIR-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T06:24:21.966437+00:00",
+  "deadline_utc": "2026-10-11T06:56:34.496673+00:00",
+  "rationale": "One original-tier repair under unchanged 60min deadline; no further network probes",
+  "worker_pid": 85478,
+  "wrapper_pid": 85476,
+  "independent_guard_pid": 85479
+}
