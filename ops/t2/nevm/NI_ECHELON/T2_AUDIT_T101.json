@@ -1,0 +1,99 @@
+{
+  "source_commit": "83be6ae3122169684d0b06a6f0cf4c3f53b4c420",
+  "high_raw_checks": [
+    {
+      "attempt": 1,
+      "sha256": "f1652b22dec03c20fc588092c4792887a9353713202aebb45c357032b1238ae8",
+      "bytes": 7054,
+      "status": 200
+    },
+    {
+      "attempt": 2,
+      "sha256": "9198114932ffde30b1334e758d3392465091459d20577b7564c270e23ab6a183",
+      "bytes": 2525,
+      "status": 200
+    },
+    {
+      "attempt": 3,
+      "sha256": "1c28d3db7de0fd74d126beecc1ef51ecc288e52066d156c67e406cee0ec6072c",
+      "bytes": 11607,
+      "status": 200
+    },
+    {
+      "attempt": 4,
+      "sha256": "c5af3aba7f877bc4a4c2d3f31b6241b2f246eeef009650722ee3771d0154ff1b",
+      "bytes": 6937,
+      "status": 200
+    },
+    {
+      "attempt": 5,
+      "sha256": "82eab3930cc50c85f2534cfa1370e541b60129cf2dbcb93aaf89d86bf25531f2",
+      "bytes": 5365,
+      "status": 200
+    },
+    {
+      "attempt": 6,
+      "sha256": "7749391afa67b5cc82b8b209c67f3e806ece7356dccabb06843c528a405f58d0",
+      "bytes": 1347,
+      "status": 200
+    },
+    {
+      "attempt": 7,
+      "sha256": "cc777037cf9a25da7754d1df45c873c6577cbfe6bb7de4761d44cac19aeb9ef7",
+      "bytes": 38569,
+      "status": 200
+    },
+    {
+      "attempt": 8,
+      "sha256": "0a3871276f326a45b62e54733b92bc55b1368b8c7764f58cd95a3980efa9252e",
+      "bytes": 186,
+      "status": 200
+    },
+    {
+      "attempt": 9,
+      "sha256": "919316fab0aa2c8d42f10327fec862c6b7f2b07fbc168d388f6d585389e44fdc",
+      "bytes": 33,
+      "status": 200
+    },
+    {
+      "attempt": 10,
+      "sha256": "19eda70a03c7cf8245b084e3d9390a170fe1f62aa713f8d1146d9b5ffa53f845",
+      "bytes": 1575,
+      "status": 200
+    },
+    {
+      "attempt": 11,
+      "sha256": "812ce1b78351a28079c0cab8a80a2d516f0ee2883b04e83893c68334d32497d8",
+      "bytes": 188,
+      "status": 200
+    },
+    {
+      "attempt": 12,
+      "sha256": "7af928887d7d0bf2a74528b0fe38ef6e5b47996313b0744f41740911d8cf5048",
+      "bytes": 118,
+      "status": 408
+    },
+    {
+      "attempt": 13,
+      "sha256": "fe9cf7b4d90774b0d1327601cbb17c4abfe138c9b134685188c58356f0ac4d22",
+      "bytes": 424,
+      "status": 429
+    }
+  ],
+  "total_response_bytes": 75928,
+  "actual_ledger_sha256": "6a16911d500dc2bcb201a70d51e05291fb139a24e28f1a192b611afe77af7777",
+  "manifest_ledger_sha256": "6a16911d500dc2bcb201a70d51e05291fb139a24e28f1a192b611afe77af7777",
+  "manifest_ledger_matches": true,
+  "tests_exit": 0,
+  "test_stdout": "test_pages_complete_chain: PASS\ntest_pages_duplicate_cannot_pass_complete: PASS\ntest_pages_missing_cannot_pass_complete: PASS\ntest_actor_identity_evidence: PASS\ntest_principal_distinct_from_reward: PASS\ntest_threshold_flips_at_0_60: PASS\ntest_incomplete_coverage_is_data_blocked: PASS\n",
+  "missing_metric_counterexample": {
+    "coverage_complete": true,
+    "event_count": null,
+    "liquidator_count": null,
+    "top1_event_share": null,
+    "candidate": false,
+    "decision": "ABANDON",
+    "decision_reason": "event count unknown or not positive; liquidator count unknown or fewer than three; top1 share unknown or at least 0.60"
+  },
+  "acceptance": "PARTIAL: verified raw source/ABI/query limitation only; census metrics UNKNOWN; unchanged broken predicate not imported; no third round"
+}

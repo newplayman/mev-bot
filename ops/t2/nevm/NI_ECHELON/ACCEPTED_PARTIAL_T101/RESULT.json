@@ -1,0 +1,233 @@
+{
+  "task": "N-I Aptos Echelon liquidation 30d census",
+  "scope": {
+    "network": "Aptos mainnet",
+    "window_start_inclusive": "2026-09-11T11:23:28.735056Z",
+    "window_end_exclusive": "2026-10-11T11:23:28.735056Z",
+    "snapshot_end": "2026-10-11T11:23:28.735056Z",
+    "source_baseline": "272d44c643d1d6ddf00eabc4217453a380cf4b52",
+    "package_address": "0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba",
+    "not_in_scope": [
+      "AlphaFi"
+    ]
+  },
+  "deployment": {
+    "modules_seen_at_capture": [
+      "farming",
+      "lending",
+      "package",
+      "scripts"
+    ],
+    "current_module_source": "Aptos REST current modules response; not a historical generation archive",
+    "liquidation_functions": [
+      "lending::liquidate<T>",
+      "lending::liquidate_fa",
+      "scripts::liquidate<T>",
+      "scripts::liquidate_fa"
+    ],
+    "event_type": "0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba::lending::LiquidateEvent",
+    "event_fields": {
+      "liquidator_addr": "address",
+      "borrower_addr": "address",
+      "collateral_market_obj": "Object<Market>",
+      "borrow_market_obj": "Object<Market>",
+      "repay_amount": "u64; principal, not reward",
+      "seize_shares": "u64",
+      "seize_shares_post_fee": "u64",
+      "borrower_shares": "u64",
+      "liquidator_shares": "u64",
+      "liquidation_fee_coins": "u64",
+      "total_reserve": "u64"
+    },
+    "upgrade_generations_covered": false,
+    "generation_coverage_reason": "REST exposes only the package's current module bytecode; no historical module-generation/event archive was available in the queried public GraphQL schema."
+  },
+  "coverage": {
+    "status": "DATA_BLOCKED_PARTIAL",
+    "complete_protocol_event_source_found": false,
+    "coverage_checklist": {
+      "mainnet_identity": "PASS: REST chain_id=1",
+      "current_package_and_ABI": "PASS: REST current modules response",
+      "all_upgrade_generations": "NOT_TESTED; current ABI alone cannot enumerate historical upgrades",
+      "all_30d_liquidation_events": "NOT_TESTED; official public GraphQL schema has no event query root field/table; tx pagination is not substituted as complete event indexing",
+      "successful_status_and_event_sequence_dedup": "NOT_TESTED: no candidate event rows obtained",
+      "actual_liquidator_identity": "NOT_TESTED: ABI documents liquidator_addr, but no event payloads obtained",
+      "full_window_bounds": "NOT_TESTED: event source coverage unavailable",
+      "official_sdk_public_history_index": "NOT_FOUND in fetched official repo tree/source; SDK source has no event/history methods",
+      "aptos_graphql_direct_entry_filter": "PARTIAL: filtered scripts::liquidate/liquidate_fa user_transactions query returned 0 rows in 30d; not protocol event coverage and cannot detect routed internal calls",
+      "success_status_for_candidate": "NOT_TESTED: GraphQL user_transactions type omits success; no matching candidate for REST by-version verification",
+      "package_account_transaction_history": "BLOCKED: account_transactions nested time filter HTTP 408; one delayed retry HTTP 429, no further requests after anonymous-IP compute quota response"
+    },
+    "limitations": [
+      "Official GraphQL endpoint accepts unauthenticated schema introspection, but query_root exposed account_transactions and user_transactions and no events table.",
+      "Direct Echelon docs markdown requests returned Cloudflare 403; browser-readable official docs describe liquidate and market addresses, but those pages are not raw HTTP response artifacts.",
+      "The REST capture occurred after snapshot_end and establishes current deployment only, not state across the census window.",
+      "No ordinary transaction pagination was used to claim event completeness.",
+      "Direct GraphQL events table query returned HTTP 400: Request for Deprecated Resource: events; the endpoint explicitly reports events table deprecation.",
+      "Second-round direct-entry search returned an empty user_transactions list for current scripts::liquidate/liquidate_fa within the frozen interval; this is not a zero-liquidation claim because inner router calls and historical generations remain uncovered.",
+      "Official Echelon SDK public tree (commit 0c5a7ce857fdf23ac0480215635b19873908e403) exposes current market/account helpers and payload builders, with no event/history query method in fetched src/index.ts/docs; README package install path requires GitHub Packages login, not used.",
+      "A package account_transactions nested historical query timed out (HTTP 408); one delayed retry returned HTTP 429, and the path was stopped. This is additional history-source limitation, not evidence of zero protocol events."
+    ]
+  },
+  "metrics": {
+    "verified_event_rows": 0,
+    "event_count": null,
+    "event_count_lower_bound": 0,
+    "event_count_denominator": "0 independently verified event rows / unknown protocol event total; empty direct-entry query is not event-level evidence",
+    "unique_successful_tx_count": null,
+    "successful_tx_denominator": "unknown; transaction/event rows not retrieved",
+    "liquidator_identities": null,
+    "liquidator_count": null,
+    "liquidator_denominator": "unknown; no verified liquidation event rows",
+    "top1_event_share": null,
+    "top1_denominator": "unknown total event rows; not computable",
+    "raw_vectors_by_asset": {
+      "principal_repay_amount": "UNKNOWN; no event payloads/asset association rows",
+      "collateral_seized": "UNKNOWN; share-to-asset conversion and event payloads unavailable",
+      "reward": "UNKNOWN; liquidation_fee_coins/liquidator_shares not independently observed by asset",
+      "gross_reward_median": "UNKNOWN; denominator 0 verified rewards / unknown total rewards"
+    },
+    "price_usd": "UNKNOWN; not required and no priced reward series was collected"
+  },
+  "predicate": {
+    "coverage_complete": false,
+    "event_count": null,
+    "liquidator_count": null,
+    "top1_event_share": null,
+    "candidate": false,
+    "decision": "DATA_BLOCKED_PARTIAL",
+    "decision_reason": "coverage incomplete; metrics are not a zero-census finding",
+    "restart_condition": "Restart only after a free public event-index source can demonstrate complete 30d coverage including historical package generations, successful status and stable eventSequence pagination; then require event_count>0, >=3 proven liquidator identities and top1 event share<0.60."
+  },
+  "request_budget": {
+    "attempts": 8,
+    "auxiliary_attempts": 0,
+    "max_attempts": 1200,
+    "max_auxiliary": 300,
+    "response_cap_bytes": 8388608,
+    "raw_total_bytes": 171383,
+    "raw_limit_bytes": 1073741824,
+    "high_round_attempts": 13,
+    "high_round_auxiliary_attempts": 6,
+    "high_round_main_index_attempts": 7,
+    "high_round_response_bytes": 75928,
+    "high_round_max_response_bytes": 38569,
+    "high_round_limit_attempts": 600,
+    "high_round_limit_auxiliary": 150,
+    "high_round_limit_bytes": 1073741824,
+    "combined_prior_and_high_response_bytes": 247311
+  },
+  "request_ledgers": [
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger_0002.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger_0003.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/request_ledger_0004.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/high/request_ledger.json"
+  ],
+  "sources": [
+    "https://docs.echelon.market/echelon/integrations/running-a-liquidator-bot",
+    "https://docs.echelon.market/echelon/security/liquidations",
+    "https://github.com/EchelonMarket/echelon-sdk",
+    "https://fullnode.mainnet.aptoslabs.com/v1/",
+    "https://api.mainnet.aptoslabs.com/v1/graphql",
+    "https://api.github.com/repos/EchelonMarket/echelon-sdk/git/trees/main?recursive=1",
+    "https://raw.githubusercontent.com/EchelonMarket/echelon-sdk/main/src/index.ts",
+    "https://raw.githubusercontent.com/EchelonMarket/echelon-sdk/main/docs/classes/EchelonClient.md",
+    "https://raw.githubusercontent.com/EchelonMarket/echelon-sdk/main/src/abi/lending_scripts.ts",
+    "https://raw.githubusercontent.com/EchelonMarket/echelon-sdk/main/README.md",
+    "https://raw.githubusercontent.com/EchelonMarket/echelon-sdk/main/package.json"
+  ],
+  "source_audit_round2": {
+    "source_commit_before_round": "fedeb5e25602121a3416fbf18df04e87a86dd9b8",
+    "echelon_sdk": {
+      "repository": "https://github.com/EchelonMarket/echelon-sdk",
+      "tree_commit": "0c5a7ce857fdf23ac0480215635b19873908e403",
+      "tree_truncated": false,
+      "public_tree_paths": [
+        ".changeset",
+        ".changeset/README.md",
+        ".changeset/config.json",
+        ".github",
+        ".github/dependabot.yml",
+        ".github/workflows",
+        ".github/workflows/nodejs.yml",
+        ".github/workflows/publish.yml",
+        ".gitignore",
+        ".npmrc",
+        "CHANGELOG.md",
+        "LICENSE",
+        "README.md",
+        "docs",
+        "docs/classes",
+        "docs/classes/EchelonClient.md",
+        "docs/globals.md",
+        "package.json",
+        "pnpm-lock.yaml",
+        "src",
+        "src/abi",
+        "src/abi/farming_lending.ts",
+        "src/abi/lending_assets.ts",
+        "src/abi/lending_scripts.ts",
+        "src/index.ts",
+        "src/utils",
+        "src/utils/fp64ToFloat.ts",
+        "tsconfig.json",
+        "tsup.config.ts",
+        "typedoc.json"
+      ],
+      "sdk_source_methods_with_event_or_history_terms": [
+        "* @returns {EntryPayload} The payload for the borrow transaction.",
+        "* @returns {EntryPayload} The payload for the repay transaction.",
+        "* @returns {EntryPayload} The payload for the supply transaction.",
+        "* @returns {EntryPayload} The payload for the withdraw transaction."
+      ],
+      "sdk_surface_observed": "current market/account view helpers and transaction payload builders; no event/history query helper in fetched src/index.ts or EchelonClient docs",
+      "package_distribution": "README points to @echelonmarket/echelon-sdk on GitHub Packages and npm login/token setup; no install/login performed"
+    },
+    "official_public_aptos_graphql": {
+      "direct_entry_filter": "package=0xc6bc659f1649553c1a3fa05d9727433dc03843baac29473c817d06d39e7621ba; module=scripts; function in [liquidate,liquidate_fa]; timestamp in frozen 30d window",
+      "direct_entry_sample_rows_returned": 0,
+      "direct_entry_sample_limit": 10,
+      "direct_entry_sample_response_sha256": "919316fab0aa2c8d42f10327fec862c6b7f2b07fbc168d388f6d585389e44fdc",
+      "direct_entry_sample_interpretation": "filtered user_transactions response has an empty row list; does not cover nested router calls or historical module generations and is not event census completeness",
+      "generic_transaction_sample_rows": 3,
+      "generic_transaction_sample_timestamps": [
+        "2026-10-11T11:38:10.55501",
+        "2026-10-11T11:38:10.535885",
+        "2026-10-11T11:38:10.535885"
+      ],
+      "generic_transaction_sample_response_sha256": "19eda70a03c7cf8245b084e3d9390a170fe1f62aa713f8d1146d9b5ffa53f845",
+      "success_field_available_on_user_transactions": false,
+      "status_verification": "NOT_TESTED: no matching direct Echelon entry transaction was returned to verify by REST version",
+      "aggregate_count_query": "GraphQL validation error: user_transactions_aggregate field absent from query_root; raw response SHA 812ce1b78351a28079c0cab8a80a2d516f0ee2883b04e83893c68334d32497d8",
+      "complete_event_index_available": false,
+      "historical_generation_lineage_available": false,
+      "package_account_history_probe": "account_transactions nested time filter attempt 12 timed out HTTP 408; its single bounded retry attempt 13 returned HTTP 429 anonymous-IP quota; path stopped with no key or further retries",
+      "429_response_sha256": "fe9cf7b4d90774b0d1327601cbb17c4abfe138c9b134685188c58356f0ac4d22",
+      "rate_limit_response": "Per anonymous IP compute limit 40000 units per 300 seconds; no more requests sent after 429"
+    },
+    "raw_high_round": {
+      "directory": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/high",
+      "manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/high/raw_manifest.json",
+      "ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/high/request_ledger.json",
+      "request_count": 13,
+      "response_bytes": 75928,
+      "max_response_bytes": 38569,
+      "ledger_sha256": "6a16911d500dc2bcb201a70d51e05291fb139a24e28f1a192b611afe77af7777",
+      "all_attempts_http_status_200": false,
+      "graphql_validation_errors": 2,
+      "retry_count": 1,
+      "retry_note": "One bounded retry followed HTTP 408 after a 10.2s delay; it received HTTP 429, then Aptos GraphQL requests stopped.",
+      "http_200_count": 11,
+      "http_408_count": 1,
+      "http_429_count": 1,
+      "graphql_attempts": 7,
+      "retry_of_attempt_12_status": 429,
+      "auxiliary_attempts": 6
+    }
+  },
+  "raw_manifests": [
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/raw_manifest_v2.json",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ni_echelon/20261011T112328Z/high/raw_manifest.json"
+  ]
+}
