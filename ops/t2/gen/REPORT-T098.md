@@ -9,3 +9,4 @@ Shiden仅onfinality两504有证；备用端点/SSL/403及全链离线猜测撤�
 全任务请求数UNKNOWN；预算UNKNOWN_UNLOGGED_PROBES，不声称预算合规。
 闭环/净利/设施成本UNKNOWN；G015证据待齐，不用候选0定档放弃。
 六个任务文件及父附注导入；父证据：gen/g024s/parent-review2/evidence.json。
+主线同名测试实际16 passed in 0.03s；合入6c1368cc。
