@@ -1,0 +1,85 @@
+{
+  "candidate": "d964eb25",
+  "root_tests": "13passed0.04s",
+  "full_run_exit": 0,
+  "outputs_same": [
+    "groups.csv",
+    "groups.json",
+    "raw3.json",
+    "catalogue_source_sha.json",
+    "missing_evidence.json",
+    "summary.json",
+    "stdout.txt"
+  ],
+  "outputs_different": [],
+  "actual_summary": {
+    "cache_sha256": {
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+    },
+    "conclusion": "LOCAL_SIGNATURE_ONLY_COVERAGE_FOUND: matched_events=872/11611; matched_unique_txs=333/4193; matched_groups=1/20; eligible_groups=20/20",
+    "decoded_shapes": 0,
+    "degenerate": false,
+    "eligible_groups_n_ge_3": 20,
+    "event_signature_coverage": 0.07510119714064249,
+    "events": 11611,
+    "excluded_from_total_judgment": false,
+    "group_tx_counts_sum_not_unique": 8670,
+    "input_sha256": {
+      "out/r045s/data/groups.json": "2f17c317a984fa29e645f4d83df288fd80c9e62c04005494ee9a392f44b1fa15",
+      "out/r045s/data/raw3.json": "8ff7ce4ad4f8dd72f06ab7756cd814d2e2048f85c77966859b62914e3498b071",
+      "out/r045s/data/root_manifest.json": "2d3cb3c039909ff1a7a645806210c49692e68cf932eee9f104ed6d5005cfa957",
+      "out/r045s/data/summary.json": "94d15c8a16a1cb20220ea3a6a40c8ee8cb4dfb6c0eba87cce77b79ab4e72798f",
+      "out/r045s/data/top20.json": "976b9cd74570640537dab69efd0dc6ef78a8b202eaa413fbc274523b1df39d7c"
+    },
+    "match_levels": {
+      "LOCAL_SIGNATURE_ONLY": 1,
+      "NO_MATCH": 19
+    },
+    "matched_events": 872,
+    "matched_groups": 1,
+    "matched_unique_tx_count": 333,
+    "missing_evidence": [
+      "primary deployed ABI/code/address proof absent",
+      "no complete balances/net gas/prices/traces; economic meaning UNKNOWN"
+    ],
+    "negative_conclusion_acceptable_and_expected": true,
+    "primary_abi_or_deployment": "UNKNOWN",
+    "registry_sha256": {
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab"
+    },
+    "source_binding": "UNKNOWN; local source files do not prove deployed emitter identity",
+    "source_sha256": {
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045t-luna-medium/tools/onchain_research/gen_g024w_signatures.py": "33fbdd4eeb560808f2dc83091f7f32db9e0fe35394f4489805d468e982ea6572"
+    },
+    "swap_same_tx": "receipt identity joined per emitter/topic group",
+    "top20_groups": 20,
+    "tx_signature_coverage": 0.07941807774862866,
+    "undecoded_events": 11611,
+    "unique_tx_count_across_groups": 4193
+  },
+  "counterexamples": {
+    "valid_dynamic_indexed_case": [
+      [
+        "0x1111111111111111111111111111111111111111",
+        "abc"
+      ],
+      null
+    ],
+    "production_decode_count_is_literal_zero": true
+  },
+  "repair": {
+    "task": "R045t-luna-medium-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045t-luna-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045t-luna-medium-small-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045t-luna-medium/ops/t2/liq/T001/R045t-REPAIR-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T05:15:30.517278+00:00",
+    "deadline_utc": "2026-10-11T05:39:17.727394+00:00",
+    "rationale": "same inprogressmedium originalbudget: real production run successfixture and decoder/receipt isolation",
+    "worker_pid": 65848,
+    "wrapper_pid": 65847,
+    "independent_guard_pid": 65849
+  }
+}
