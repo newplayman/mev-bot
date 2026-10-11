@@ -371,3 +371,5 @@
 | 2026-10-11T04:05:59Z | T159 | G024AY / G024AZ | DONE bounded / RUNNING medium | AY7abb74fa 15tests12anchors132calls; AZ12674 sample lineage; net/G015 UNKNOWN |
 
 | 2026-10-11T04:09:55Z | T160 | executor policy / G024AZ | standing luna authorization / RUNNING | ≤2; agy probe retained; new chain30d DEXavg≥$5M; next prioritize real M fixture |
+
+| 2026-10-11T04:27:03Z | T161 | G024AZ / G024BA | DEFERRED no delivery / RUNNING medium | AZ role error rc124 no commit; BA32123 real M fixture priority; no new collection |
