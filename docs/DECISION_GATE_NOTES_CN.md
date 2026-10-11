@@ -48,3 +48,7 @@ not_authorized: [signing, broadcasting, deployment, automatic_paid_service, node
 - **不应该**：因为 R14–R19 修了很多 bug、加了很多功能，就把 `implementation_status`/`verdict` 手动改成看起来更乐观的值。判词只能由重新走一遍 §0 的评估方法论（真实闭环报价重算、样本抽样概率、incumbent 利润验证）的人来改，且必须附带新的 `observed_sample_facts`。
 - **应该**：S1–S3 跑完后，由主脑或指定的审计角色，依据新产出的 `sensitivity.json`/`daily_report.json`（见 `reports/r18/<日期>/`）重新走一遍评估，更新 `evaluated_at_utc`、`baseline`（应指向新的 commit）、`observed_sample_facts` 与 `verdict`，并且明确写出新判词依据的是哪几个会话目录。
 - **`rule` 字段的约束继续有效**："Missing measurements stay null; scenario assumptions cannot be substituted for observed results."——S1–S3 的数据如果不完整，宁可继续留 `null`，不要用假设值垫上。
+
+## 2026-10-11 05:25Z 操作状态更正
+
+一级裁决：旧交接中“wsNET自10/9起0笔”“Ohio feed被重置”“封禁至10/15”均标为过时，不能推导当前流量或连接状态。DECISION_GATE仅追加此历史状态说明，未重算或改变经济判词，也未授予真钱权限。R045停止、R044F暂缓、G允许完成后待命；新优先级为L-B只读观测。

@@ -1,0 +1,14 @@
+{
+  "task": "LB-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-luna-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/ops/t2/liq/T001/LB-LUNA-MEDIUM-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T05:56:34.496673+00:00",
+  "deadline_utc": "2026-10-11T06:56:34.496673+00:00",
+  "rationale": "Explicit tier1 L-B luna medium;read-only weekend stock signals;stop R045/pause F",
+  "worker_pid": 76569,
+  "wrapper_pid": 76568,
+  "independent_guard_pid": 76570
+}

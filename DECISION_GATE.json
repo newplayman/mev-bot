@@ -20,7 +20,10 @@
   "hypothetical_parameters_not_observed": {
     "node_monthly_cost_usd": 450.0,
     "node_daily_cost_usd": 15.0,
-    "contestable_shares": [0.10, 0.30],
+    "contestable_shares": [
+      0.1,
+      0.3
+    ],
     "our_reachable_delay_ms": 450.0,
     "our_reachable_delay_blocks": 4.5,
     "l2_block_interval_ms": 100.4,
@@ -31,9 +34,18 @@
     "classified_cyclic_arb_count": 26,
     "verified_profit_samples_count": 9,
     "unverified_profit_samples_count": 17,
-    "incumbent_gross_profit_per_tx_range_usd": [0.10, 1.54],
-    "incumbent_gas_cost_per_tx_range_usd": [0.05, 0.22],
-    "incumbent_net_profit_per_tx_range_usd": [0.05, 1.32],
+    "incumbent_gross_profit_per_tx_range_usd": [
+      0.1,
+      1.54
+    ],
+    "incumbent_gas_cost_per_tx_range_usd": [
+      0.05,
+      0.22
+    ],
+    "incumbent_net_profit_per_tx_range_usd": [
+      0.05,
+      1.32
+    ],
     "incumbent_same_block_backrun_ratio": 0.231,
     "incumbent_index_lag_median": 2.0,
     "daily_market_net_profit_usd": null,
@@ -56,5 +68,15 @@
     "automatic_paid_service",
     "node_purchase"
   ],
-  "rule": "Missing measurements stay null; scenario assumptions cannot be substituted for observed results."
+  "rule": "Missing measurements stay null; scenario assumptions cannot be substituted for observed results.",
+  "historical_operational_claims_notice": {
+    "marked_at_utc": "2026-10-11T05:56:34.496673+00:00",
+    "authority": "tier1 2026-10-11T05:25Z",
+    "superseded_claims": [
+      "wsNET has zero liquidations since 2026-10-09",
+      "Ohio feed reset is the current connection state",
+      "feed banned until 2026-10-15"
+    ],
+    "note": "Historical operational statements are obsolete; no current activity inferred. Economic verdict and trading permissions unchanged."
+  }
 }
