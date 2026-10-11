@@ -1,0 +1,13 @@
+[DONE] T168 G024BD第二最终有界验收合入；G024BE优先Gnosis冻结重算已派
+- BD source 4f6a6a39 → main 723c279b；仅3任务文件导入，不导入子ops。
+- 实际pytest tests/test_gen_g024bd_priority_replay.py：7 passed。
+- 83实际输入读取=83inputSHA，全数重算一致；3数据输出父复跑逐字节一致；stdout路径另报。
+- 父核2 Linea原fullblock→receipt的原SHA/ledger行/hash/block/index/from/to，全部一致。
+- Linea3候选中2配对、1重复身份排除；本批observablepositive0，不代表路线否定。
+- Mantle原候选无hash交集、Arbitrum无原ledger：UNKNOWN；request intent、全窗失败费、native/FX/net/G015待齐。
+- 实际最终out在g024bd/out；首交已封存parent-review1/first-delivery；父证据parent-review2/evidence.json。
+- 第二轮按常设裁决部分接受收口，不第三审。
+- 新G024BE为已有高候选Gnosis冻结重算，不新链/不RPC，不改公共M/母任务；400输入/50pairs/3例，30min。
+- agy额度已恢复，按v2起flash-medium；wrapper64631/worker64637/worker守护64638/wrapper守护64632，截止2026-10-11T05:39:12.852860+00:00。
+- ps确认worker存活；派后结束本轮，不模型监督。新实施失败按v2，每档一次。
+- 时间2026-10-11T05:09:32Z。
