@@ -1,4 +1,4 @@
-[DONE] 15:20Z归属拆分已登记；阶段性交接，codex尚未停止（首批探针未发）
+[DONE] 阶段性交接：最新目标18.188.1.151；feed冻结，codex发送端尚未完成
 - 依据：t2 INBOX 15:20Z 与 c2 INBOX C-001；c2不需等待最终交接即可接手下列任务。
 - codex仅保留：R046探针发送端修复、首批50笔及adapter续作；首批对账/录制恢复后notify最终HANDOFF-C2并停止。
 - 探针high PID13322/wrapper13321/guard13323，截止15:37:44Z；worktree wt-liq-r046-probe-ready-1358；out codex-t2/r046/R046-probe-pause-high。
@@ -25,3 +25,6 @@
 
 - 17:20冻结覆盖所有恢复安排：Ohio官方feed禁连直到一级解冻，已核无runtime/sidecar/runner；FEED_FROZEN.json，不得重启任何feed collector。
 - timed 1f06ea2a两行UNARMED main接线PASS；null块拒绝/CANCELLED仍计划1条需修，预测未到，无定时真钱；REPORT-R046-FEED-FREEZE-TIMED.md。
+
+- 17:50迁移裁决：今后一律新机18.188.1.151，不再访问旧3.18.104.246；/home/ubuntu路径不变。新机hostname ip-172-31-17-139，own feed/runner=[]，冻结marker/历史对账文件在。
+- 新机feed在tier1/feed-guard@6ea9f29a（含Rust内部重连）部署验证前硬禁连；未声称已审/已部署。定时可推进，但接口两阻断仍待处理；REPORT-R046-NEW-HOST.md。
