@@ -1,0 +1,20 @@
+[DONE] R044G: 采集完成(429池/1719元素/0截断), 确证E失败100%集中于Algebra类slot0 revert
+- 采集: amd-mi50单次运行固定head 0x51f8592, HTTP200=36/429=0/重试=0. 429个V3池均返回有效factory/code.
+- 分叉分布: Uniswap V3 205池(47.79%), Slipstream类6-word 86池(20.05%), Algebra 44池(10.26%), Pancake V3 3池(0.70%), 其他91池(21.21%).
+- E集中性: 16,362次LOCAL_STATE_NOT_INITIALIZED涉及76池(54在429内). 16,362次(100.00%)其cycle必含Algebra池(占24池), 确证因Algebra pool不支持slot0(REVERT)导致subcall failed.
+- C/D交集: 636集合交集 Uniswap 428tx/63池, Slipstream 164tx/30池, Algebra 68tx/14池, 其他 142tx/18池; 759集合交集 Uniswap 480tx/70池, Slipstream 171tx/34池, Algebra 78tx/14池. (Pancake/UNKNOWN均n=0标DEGENERATE).
+- 决策树与修复: window.rs仅需对Algebra协议池(或slot0 revert池)切换使用globalState(0xe76c01e4, 6-word)采集初始化状态, 保持>=64 bytes判定.
+- 修复上限: ASSUMPTION_UPPER_BOUND: 理论可消除16,362次(100%)E的LOCAL_STATE_NOT_INITIALIZED; 实际可补订单受限于上游路由与执行条件, 不得推断确定可补比例.
+- 证据路径与SHA256:
+  - 采集结果: out/r044g/phase2/manifest.json (ledger SHA256: 030d0ede7b410bedc4e1e7c846f4ec85e8c8d7e9703b0476d2c2ef7cfa04a698)
+  - 分类表: out/r044g/phase2/clusters.csv (SHA256: f8c172335a69e7be06377670c966673f2049f6909cd784d784d0b4121c912814)
+  - 交集表: out/r044g/phase2/intersections.csv (SHA256: 8dd315ca761a4764b9cba59acd5d2f299ff7ba54aa2cff0104453c6737d7fbaa)
+  - E来源: /Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044E-root-final-review/data/tri_incomplete_rows.csv (SHA256: 94b5b359012c61a905d2e030ab7114c5eb3163262a8e4e4317dd7342a30d29d4)
+  - C来源: /Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044C-final-root-review/data/candidate_universe.json (SHA256: 8844a811a241ef47f858f7c5b53a32facc9b1d6f88d917bbaf901bf95d7141e1)
+  - D来源: /Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044D-root-review/data/reason_buckets.csv (SHA256: 2f9bbbd7a439850c061936f3db8a3fcf7df1e02dae352a8faf197763138fadb0)
+- 测试验证: python3 -m pytest -q tests/test_r044g_fork_diagnostics.py -> 14 passed in 0.02s.
+- 随机抽样3池:
+  - 0x4fa27693a052863bb5e9d3e63ba02857442a1ecf (Uniswap V3): slot0=OK 7-word(224B), factory=0x1f7d7550b1b028f7571e69a784071f0205fd2efa
+  - 0x038c8887eddd3d107bad196c10f9a7395ae269dd (Slipstream): slot0=OK 6-word(192B), factory=0x1ac9db4a2608ba45d6127b1737949b51bb54b7f3
+  - 0x1dc1ff0e15f95ebbe6f065b2bd08865cb5f8872c (Algebra): slot0=REVERT(0B), globalState=OK 6-word(192B), factory=0x16494a80e08bcb9285d87b67149d7b01774d82f8
+- 未决UNKNOWN: 429池外22个E失败池(20个V4/2个V2)的初始化逻辑; 以及其他类中3个双revert池的具体状态ABI.

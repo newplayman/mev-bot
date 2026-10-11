@@ -1,0 +1,42 @@
+{
+  "status": "COLLECTED",
+  "endpoint": "http://127.0.0.1:8547",
+  "block_tag": "latest",
+  "pool_counts": {
+    "total": 1080,
+    "v3_selected": 429,
+    "v4": 616,
+    "non_v3": 35,
+    "invalid_address": 0,
+    "malformed_entry": 0,
+    "conflicting_flags": 0
+  },
+  "request_elements": 1719,
+  "max_elements": 2048,
+  "max_batch": 50,
+  "max_workers": 8,
+  "truncated": false,
+  "coverage": "COMPLETE",
+  "ledger_elements": 1719,
+  "raw_batches": 36,
+  "cluster_count": 343,
+  "clustered_pools": 429,
+  "chain_id": "0x1237",
+  "syncing": {
+    "batchProcessed": 318982,
+    "batchSeen": 319041,
+    "blockNum": 85951890,
+    "consensusMaxMessageCount": 85951893,
+    "consensusSyncTargetMsgCount": 85951880,
+    "executionSyncTarget": 85951887,
+    "feedPendingMessageCount": 0,
+    "lastL1BlockNum": 26170227,
+    "lastl1BlockHash": "0x83ba7724235368238b31f87c18bab27edef2a3d74dd895d4abe2fe787fd76a53",
+    "maxMessageCount": 85951893,
+    "messageOfLastBlock": 85951890,
+    "messageOfProcessedBatch": 85924009,
+    "msgCount": 85951893
+  },
+  "head": "0x51f8592",
+  "fixed_block_tag": "0x51f8592"
+}
