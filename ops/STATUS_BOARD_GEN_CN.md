@@ -329,3 +329,5 @@
 | 2026-10-11T01:50:55Z | T138 | G024AR | REPAIR luna high | wrong response-id accepted; wrapper82971/worker82974; deadline02:30:02Z |
 
 | 2026-10-11T02:01:08Z | T139 | agy quota probe | NOT_RECOVERED | 02:00Z rc3/3.824s; next03:00Z; AR high running |
+
+| 2026-10-11T02:06:06Z | T140 | G024AR | DONE partial evidence | a1b31729; 10tests/348bodySHA/145deep comparisons; binding/candidates/net UNKNOWN |
