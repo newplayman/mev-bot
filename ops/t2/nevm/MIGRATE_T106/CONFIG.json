@@ -1,0 +1,10 @@
+{
+  "task": "MIGRATE_T106",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-u26d-migration-t106",
+  "hard_deadline_utc": "2026-10-11T13:07:57.006195+00:00",
+  "result_path": "ops/t2/nevm/MIGRATE_T106/RESULT.json",
+  "delivery_path": "ops/t2/nevm/MIGRATE_T106/DELIVERY_CN.md",
+  "authorization": "user12:25 explicitly remote migration; preparation medium once",
+  "model": "gpt-6-luna",
+  "reasoning": "medium"
+}

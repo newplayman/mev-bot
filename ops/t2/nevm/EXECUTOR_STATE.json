@@ -107,6 +107,19 @@
       "watcher_pid": 26442,
       "task": "NG3",
       "clarification": "INBOX12:25 sender+nonprotocol positive recipients; all signed deltas; no ownership exclusion"
+    },
+    {
+      "utc": "2026-10-11T12:22:57.050761+00:00",
+      "deadline_utc": "2026-10-11T13:07:57.006195+00:00",
+      "executor_pid": 35839,
+      "process_group": 35839,
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-u26d-migration-t106",
+      "authorization": "user12:25 explicitly remote migration; preparation medium once",
+      "runner_pid": 35836,
+      "watcher_pid": 35837,
+      "task": "MIGRATE_T106"
     }
   ],
   "previous_research_status": "N015 long-tail and N016 stopped; frozen partial deliverables preserved",
@@ -196,5 +209,7 @@
   "suilend_decision": "LEVEL1_ACCEPTED_ABANDON; restart daily bonus>2000USD",
   "navi_decision": "INBOX12:05 scenario NOT admitted candidate pending NG3 balanceChanges audit",
   "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership",
-  "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round"
+  "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round",
+  "compute_location_rule": "user12:25 Mac model sessions and <300MB lightweight monitoring only; new heavy API/RPC scripts U26D nice10<=3GB/job, <=6GB total machine, <=10GB data; no secrets/trading VPS/delete",
+  "nc_migration_status": "PREPARATION_RUNNING; currently still Mac22MB census window; no hard kill; prepare at completed-window checkpoint and remaining original deadline"
 }

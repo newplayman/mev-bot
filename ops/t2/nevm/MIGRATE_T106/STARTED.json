@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T12:22:57.050761+00:00",
+  "deadline_utc": "2026-10-11T13:07:57.006195+00:00",
+  "executor_pid": 35839,
+  "process_group": 35839,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-u26d-migration-t106",
+  "authorization": "user12:25 explicitly remote migration; preparation medium once"
+}

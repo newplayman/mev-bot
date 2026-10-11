@@ -393,3 +393,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T12:05:01.832204+00:00 | T104 NG3 12:25 entity spec clarification | codex gpt-6-luna high 同档一次 | 用户明确新口径，旧24072保partial后停止，不计失败 | RUNNING 26444/watcher26442 deadline13:01:31Z不延长 | sender+非协议收款全币净变动；10/08及剔除日；旧notify superseded |
 
 | 2026-10-11T12:09:21.043065+00:00 | T105 NH_SCALLOP high两轮收口 | codex gpt-6-luna high | b346d4e6；38SHA/7tests/3raw；956/405/23/top1 69.87% | PARTIAL_ACCEPTED SCREEN_FAIL_OBSERVED | 29内部checkpoint边界覆盖未证，完整经济UNKNOWN；不第三轮/经济深挖 |
+
+| 2026-10-11T12:23:34.736041+00:00 | T106 N-C U26D迁移准备 | codex gpt-6-luna medium 首次 | 用户12:25新题；SSH真实U26D/9.8GB/31GB | RUNNING 35839/watcher35837 deadline2026-10-11T13:07:57.006195+00:00 | 当前window不硬杀，manifest续ledger/原deadline；迁移未完成 |
