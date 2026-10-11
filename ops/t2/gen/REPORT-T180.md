@@ -1,0 +1,18 @@
+[DONE] T180 家庭RH历史源/G-H授权已落实，指定luna medium已派
+- 已读INBOX07:30Z：家庭RH节点只读历史状态/getLogs/callTracer，尚追块，最新观察不切源。
+- G-H新任务按一级指定luna medium，独立gen/gh-rh-incumbent/worktree wt-gen-gh-rh-incumbent。
+- wrapper9378/守护9379；worker9381/守护9382；实际ps已核。
+- 第一轮60min，截止2026-10-11T08:30:37.963205+00:00；退出notify后15min验实际交付，不模型等待。
+- 仅家庭RH链RPC接口，不用SSH/节点服务/管理接口/Router/钱包/交易/feed/key2。
+- gen同一时刻仅G-H一个任务打节点；自限串行inflight1，不宣称核过别线全局并发。
+- 硬限全体≤8、batch≤50、getLogs≤5000blocks、trace单次1块；spec均写入并做拦截测试。
+- 首轮≤3000HTTP/原raw≤2GiB/60min，所有请求账本/原bodySHA；429停、trace异常暂停贵路径。
+- P3原6段从metadata读取，不把81709409..82503784跨段间隙当连续；近期7天以已同步冻结head计并披露滞后。
+- 目标全量≥2Swap，不把P3候选当完整事件宇宙；60min不全则显式checkpoint/缺口，不能充全周完成。
+- trace+Transfer+WETH+native防重复/revert/费用，from/to合并消内部转移；禁止cycle_closure closed_loop复用。
+- 同块池价/库存MTM与严格已实现现金额分开；缺FX/资产/fee/归属不填零；协议净利分摊不重复。
+- 周量≥$100M且捕获率<50%须独立可观测分母，缺分母UNKNOWN，不invent比例。
+- 数据/spec/launch根 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/gh_rh_incumbent/。
+- G-A2按原key2/共享80万CU继续，不因RH家庭源错误切ETH；GE原观察继承。G024/G023仍STOP。
+- G-A2+G-H最多2luna，GE纯脚本不占位；所有研究结论未由派发证明。
+- 2026-10-11T07:31:08Z；REPORT/状态/TASKS写后notify结束本轮。
