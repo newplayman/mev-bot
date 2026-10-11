@@ -119,3 +119,5 @@
 | 2026-10-11T03:33:50.120805+00:00 | NEVM T077 | [DONE] N016两轮自主部分接受，15tests/9raw；Tron2014fee实核纠正，三链套利经济UNKNOWN，目标未证，不第三轮 | REPORT-T077.md |
 
 | 2026-10-11T04:11:19.995461+00:00 | NEVM T078 | [DONE] 用户常设luna安排已核；N016 Aptos日均6.11M符合门槛，冻结Move经济medium实启executor14303，截止04:55:52Z，现1并发 | REPORT-T078.md |
+
+| 2026-10-11T04:30:36.160993+00:00 | NEVM T079 | [DONE] Aptos57fee/3raw已核，strict2拒用（owner未齐），原档剩余预算小返修实启executor33749截止04:55:52Z | REPORT-T079.md |

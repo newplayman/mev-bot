@@ -317,3 +317,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T03:33:50.120805+00:00 | N016 T077两轮部分接受 | luna high45min rc0+15合成tests/9raw；两轮到限 | sourceadbc0e93 | PARTIAL_RAW_LEDGER_ACCEPTED_ECONOMIC_CLOSURE_UNPROVEN | duplicate fill已修；Tron顶层fee剩余缺陷实证，2014fee总2606867100SUN独立修正；经济UNKNOWN、不第三轮 |
 
 | 2026-10-11T04:11:19.995461+00:00 | N016 APTOS Move经济新任务 | codex gpt-6-luna medium首次45min | nevm/n016-aptos-economic | RUNNING executor14303 截止2026-10-11T04:55:52.156902+00:00 | 用户04:10常设授权；04:00agy未恢复，日均6.11M；只冻结raw，新adapter非前三份第三轮审 |
+
+| 2026-10-11T04:30:36.160993+00:00 | N016 APTOS T079原档小返修一次 | luna medium原预算；不升级 | source9839c46a / nevm/n016-aptos-economic | RUNNING executor33749 截止仍2026-10-11T04:55:52.156902+00:00 | 57fee+3raw已核；未知17FA仍strictTrue/final净反例、缺DELIVERY；仅修guard与文档 |

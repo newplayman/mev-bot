@@ -1,0 +1,68 @@
+{
+  "source_head": "9839c46a5c3fb0aada2519a1378caad69935bc22",
+  "source_git_status": "clean",
+  "delivery_present": false,
+  "actual_raw_sha256": "b84308d16b971b56be99282fadbc2d0eeea3f70170f91467adff94e5cd46c629",
+  "actual_raw_bytes": 1373184,
+  "raw_sample_checks": [
+    {
+      "txid": "0x8423fb6ea0b1a4a5c52e50230864cc729dab76d062cfd06e10b08feb3bebe78b",
+      "version": "7561092136",
+      "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+      "fee_octa": 198030,
+      "raw_known_FA_vectors": {
+        "fa:0xbae207659db88bea0cbead6da0ed00aac12edcdda169e591cd41c94180b46f3b": {
+          "gross_out": "61425464",
+          "gross_in": "61428961",
+          "net_in_minus_out": "3497"
+        }
+      },
+      "unresolved_events_reported": 13
+    },
+    {
+      "txid": "0x069dd7bf8220dd2b5f9f4102688f0ebfa0d9ebf105c51447d773eda47bf085a1",
+      "version": "7561230772",
+      "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+      "fee_octa": 236250,
+      "raw_known_FA_vectors": {
+        "fa:0xa": {
+          "gross_out": "3376039730",
+          "gross_in": "3376093817",
+          "net_in_minus_out": "54087"
+        }
+      },
+      "unresolved_events_reported": 17
+    },
+    {
+      "txid": "0x03eb0ab667295b98e4ce0b3993c589b0895387f857b082d12bfa8aae7aa52fe7",
+      "version": "7560910505",
+      "sender": "0x711c7e34e53a868ed757a59c5fb93644a1ccbef3342da90f474b51391d9de813",
+      "fee_octa": 155820,
+      "raw_known_FA_vectors": {
+        "fa:0xa": {
+          "gross_out": "3178100390",
+          "gross_in": "3178627223",
+          "net_in_minus_out": "526833"
+        }
+      },
+      "unresolved_events_reported": 12
+    }
+  ],
+  "actual_success_fee_octa": 3848880,
+  "actual_failed_fee_octa": 1619280,
+  "selftest_actual_cases": 8,
+  "selftest_actual_rc": 0,
+  "counterexample": {
+    "raw_tx": "0x069dd7bf8220dd2b5f9f4102688f0ebfa0d9ebf105c51447d773eda47bf085a1",
+    "unresolved_FA_event_rows": 17,
+    "actual_strict_cycle": true,
+    "actual_net_A_final": "-182163",
+    "expected": "strict unproven; final net UNKNOWN"
+  },
+  "repair_scope": "small same-executor repair within original hard deadline; no extra45min",
+  "rejected": [
+    "strict2 as proven lower bound",
+    "final net with unresolved asset-owner rows",
+    "missing DELIVERY file"
+  ]
+}

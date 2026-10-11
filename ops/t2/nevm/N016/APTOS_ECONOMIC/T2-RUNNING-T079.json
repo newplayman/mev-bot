@@ -1,0 +1,17 @@
+{
+  "utc": "2026-10-11T04:30:36.160993+00:00",
+  "repair_started": {
+    "utc": "2026-10-11T04:30:05.700136+00:00",
+    "deadline_utc": "2026-10-11T04:55:52.156902+00:00",
+    "executor_pid": 33749,
+    "process_group": 33749,
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n016-aptos-economic",
+    "authorization": "INBOX 2026-10-11T04:10Z user-confirmed standing authorization"
+  },
+  "actual_ps": "33749 00:31 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox --json -\n",
+  "active_luna": 1,
+  "cap": 2,
+  "original_deadline_preserved": true
+}
