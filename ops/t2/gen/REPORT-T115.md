@@ -5,3 +5,4 @@ source pytest任务/cycle_closure：11 passed。
 原响应SHA/真实块锚/空getLogs/实际节流逐项父核；首窗与累计分开，无候选不追空块。
 父证据gen/g024ah/parent-review1/evidence.json。
 无候选receipt可分析，closed_fixture NOT_TESTED/WETHnative NOT_VALIDATED；全费/net/设施/G015证据待齐。
+主线联合pytest AF/AH/cycle_closure：14 passed in0.04s；合入67610c00。
