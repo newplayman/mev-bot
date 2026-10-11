@@ -1,0 +1,7 @@
+{
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "model": "gemini-3.8-flash-medium",
+  "probe_wall_seconds": 10,
+  "max_probes": 24,
+  "prompt": "Quota health probe only. Do not use tools, read or write files, or perform any task. Reply exactly OK."
+}

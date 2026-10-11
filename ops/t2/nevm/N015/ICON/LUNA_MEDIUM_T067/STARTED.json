@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T01:40:33.368043+00:00",
+  "deadline_utc": "2026-10-11T02:25:33.368043+00:00",
+  "executor_pid": 76843,
+  "process_group": 76843,
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-icon",
+  "authorization": "INBOX 2026-10-11T01:45Z"
+}

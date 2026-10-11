@@ -95,3 +95,5 @@
 | 2026-10-11T00:23:31.339923+00:00 | NEVM T065 | [DONE] BCH两轮parsed金额/fee有限接受，全链经济UNKNOWN；NULSmedium实派，当前5执行器 | REPORT-T065.md |
 
 | 2026-10-11T00:30:26.834034+00:00 | NEVM T066 | [BLOCKED] THORChain费用/恒拒分类及Polkadot SCALE归因拒收；WAX/ICON/NULS共享429，实际0运行；5项脚本定时04:01:31Z续跑，PID54930 | REPORT-T066.md |
+
+| 2026-10-11T01:41:39.050345+00:00 | NEVM T067 | [DONE] 一级额度期授权落实：WAX/ICON luna medium实跑2/2，各02:25Z截止；旧五agy调度停用，整点<=10s探测脚本PID77681 | REPORT-T067.md |

@@ -201,3 +201,5 @@ N015 T064 Ontology：168连续raw block/87unique tx-event State1/3payer与6probe
 N015 T065 BCH：high冻结scope SHA未变，666embedded-prevout金额fee及3parsed样本核实，run_control_test正例实际PASS。两轮只接受解析金额账本；53HTTP metadata无原bytes、父prevout/owner未知，confirmedDEX2仍字面量不采、strict0仅启发式观察，全链经济UNKNOWN、低成本待命研究建议，不第三审。接NULS未触达medium45min，隔离Nerve数据。
 
 N015 T066 THORChain1662unique/3raw证据及Polkadot300解析块/612extrinsics/3hex SHA保留；前者全coin_spent当fee及恒reject，后者非法top1/固定偏移/字节搜索及理论窗口，费用/strict/日净拒收。全链经济UNKNOWN，低成本待命研究暂存。各high冻结第二轮排队。WAX/ICON/NULS共享429无交付，同档medium续跑；当前0实际执行器，5项由实启脚本在04:01:31Z自动启动与watcher，不换模型绕额度。
+
+N015 T067执行安排更新：一级01:45Z授权额度期直接luna medium，当前WAX/ICON各45min已实启，本线最多2并发；NULS/THORChain/Polkadot排队。T066五agy04:01自动调度已停用；02:00Z起每整点<=10s探测由脚本执行，恢复后新任务回agy。各链已有经济UNKNOWN不变。

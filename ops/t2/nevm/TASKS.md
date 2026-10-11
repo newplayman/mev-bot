@@ -265,3 +265,9 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T00:30:26.834034+00:00 | N015-ICON T066 | QUOTA_RESUME：flash-medium同档45min | nevm/n015-icon | QUEUED_NOT_RUNNING 04:01:31Z | medium rc3；无RESULT/DELIVERY；170缓存文件87661bytes；3块响应SHA与JSON结构已核。 仅缓存完整性检查，不证明tx/fee/DEX；共享429不升级。 |
 
 | 2026-10-11T00:30:26.834034+00:00 | N015-NULS T066 | QUOTA_RESUME：flash-medium同档45min | nevm/n015-nuls | QUEUED_NOT_RUNNING 04:01:31Z | medium rc3；无RESULT/DELIVERY；缓存0文件。 共享429不算实现失败，不升级/换身份/付费绕配额。 |
+
+| 2026-10-11T01:41:39.050345+00:00 | N015-WAX T067 | codex gpt-6-luna medium一次45min | nevm/n015-wax | RUNNING截止2026-10-11T02:25:33.364317+00:00 executor76842 | 一级01:45Z共享额度期直接授权；429不计失败；本线最多2并发 |
+
+| 2026-10-11T01:41:39.050345+00:00 | N015-ICON T067 | codex gpt-6-luna medium一次45min | nevm/n015-icon | RUNNING截止2026-10-11T02:25:33.368043+00:00 executor76843 | 一级01:45Z共享额度期直接授权；429不计失败；本线最多2并发 |
+
+| 2026-10-11T01:41:39.050345+00:00 | N015 NULS/THORChain/Polkadot | luna medium待空位或恢复后agy | 原自有分支 | QUEUED_NO_AUTOSTART | 旧五项04:01调度停用；<=2luna新裁决优先；整点probe PID77681 |

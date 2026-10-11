@@ -12,5 +12,6 @@
   "classification": "低成本待命",
   "classification_note": "研究暂存建议，缺证不判关，不证明免费执行可行",
   "queued": "QUOTA_RESUME：flash-medium同档45min",
-  "not_before_utc": "2026-10-11T04:01:31+00:00"
+  "not_before_utc": "SUPERSEDED",
+  "executor_update_T067": "WAX/ICON luna medium已启动；其余按<=2并发排队，原04:01五agy自动调度停用"
 }
