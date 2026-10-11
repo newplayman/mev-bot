@@ -1,0 +1,246 @@
+{
+  "event_count": 366,
+  "unique_tx": 320,
+  "priced_events": 366,
+  "unknown_price_events": 0,
+  "event_bonus_nominal_usd_sum_priced_events": "12066.74841490540570857676623",
+  "event_bonus_nominal_usd_sum_full_priced": "12066.74841490540570857676623",
+  "daily_coverage": 30,
+  "daily_median_usd": "2.239478739563023691697991395",
+  "peak_day": "2026-09-25",
+  "peak_day_usd": "10521.17181412534149662097487",
+  "peak_over_median": "4698.044963882209411452178417",
+  "trimmed_remaining_gross_after_removing_top3_tx_usd": "3254.023559139956024542027632",
+  "trimmed_net_usd": "UNKNOWN",
+  "trimmed_known_bonus_minus_gas_scenario_usd": "2975.064065996648551076806561",
+  "trimmed_known_bonus_minus_gas_coverage": "317/317",
+  "known_bonus_minus_gas_daily_usd": "99.16880219988828503589355203",
+  "known_bonus_minus_gas_share_5pct_daily_usd": "4.958440109994414251794677602",
+  "known_bonus_minus_gas_share_10pct_daily_usd": "9.916880219988828503589355203",
+  "known_bonus_minus_gas_gate_5pct": {
+    "status": "未达标",
+    "value_usd_per_day": "4.958440109994414251794677602",
+    "target_usd_per_day": "50",
+    "margin_usd_per_day": "-45.04155989000558574820532240"
+  },
+  "known_bonus_minus_gas_gate_10pct": {
+    "status": "未达标",
+    "value_usd_per_day": "9.916880219988828503589355203",
+    "target_usd_per_day": "50",
+    "margin_usd_per_day": "-40.08311978001117149641064480"
+  },
+  "realized_daily_net_usd": "UNKNOWN",
+  "candidate_gate": "UNKNOWN",
+  "daily_zero_days": 8,
+  "trimmed_top3_sort": "unique transaction gross USD descending; remove top 3 whole transactions across 30-day window",
+  "removed_top3_transactions": [
+    {
+      "tx_digest": "8HpUvkQnH9Nnk6DwC49UvH21CgrS1CWYqv5qWVh47PB3",
+      "event_bonus_usd": "3547.6728902737150485866630",
+      "day_utc": "2026-09-25"
+    },
+    {
+      "tx_digest": "J2JbXJYEHxVvDVuXWr92AAuE65rnrMkFegMw6yDdeTWR",
+      "event_bonus_usd": "2919.044336798186696523346",
+      "day_utc": "2026-09-25"
+    },
+    {
+      "tx_digest": "8ZPJdAnBnL8LezaYktyrPSxEvQwrPwE6SARHTTQsCsJ",
+      "event_bonus_usd": "2346.0076286935479389247296",
+      "day_utc": "2026-09-25"
+    }
+  ],
+  "trimmed_gross_average_daily_usd": "108.4674519713318674847342542",
+  "trimmed_peak_day_after_top3_usd": "1708.446958359891812586236266",
+  "trimmed_peak_day_after_top3_date": "2026-09-25",
+  "share_scenario_5pct_gross_daily_usd": "5.423372598566593374236712710",
+  "share_scenario_10pct_gross_daily_usd": "10.84674519713318674847342542",
+  "gross_only_daily_multiple_to_50_usd_at_5pct": "9.219355500895344210768516384",
+  "gross_only_daily_multiple_to_50_usd_at_10pct": "4.609677750447672105384258192",
+  "gross_only_trimmed_peak_share_5pct_usd": "85.42234791799459062931181330",
+  "gross_only_trimmed_peak_share_10pct_usd": "170.8446958359891812586236266",
+  "gross_only_trimmed_peak_margin_to_50_at_5pct_usd": "35.42234791799459062931181330",
+  "gross_only_trimmed_peak_margin_to_50_at_10pct_usd": "120.8446958359891812586236266",
+  "daily_price_time_offset_hours_min": "0.03487666666666667",
+  "daily_price_time_offset_hours_max": "12.61047861111111",
+  "daily_price_time_offset_hours_mean": "4.050785399210686085792349727",
+  "decision_threshold_usd_per_day": 50,
+  "decision_status": "UNKNOWN",
+  "decision_scenario_5pct": {
+    "status": "UNKNOWN",
+    "value_usd_per_day": "UNKNOWN",
+    "target_usd_per_day": "50",
+    "margin_usd_per_day": "UNKNOWN"
+  },
+  "decision_scenario_10pct": {
+    "status": "UNKNOWN",
+    "value_usd_per_day": "UNKNOWN",
+    "target_usd_per_day": "50",
+    "margin_usd_per_day": "UNKNOWN"
+  },
+  "complete_net_coverage": false,
+  "owner_balance_audit_tx_coverage": "320/320",
+  "effects_coverage_unique_tx": "320/320",
+  "event_schema_fields": [
+    "lending_market_id",
+    "liquidator_bonus_amount",
+    "obligation_id",
+    "protocol_fee_amount",
+    "repay_amount",
+    "repay_coin_type",
+    "repay_reserve_id",
+    "withdraw_amount",
+    "withdraw_coin_type",
+    "withdraw_reserve_id"
+  ],
+  "liquidation_fee_source_audit": {
+    "status": "post_protocol_fee",
+    "protocol_first_expression_present": true,
+    "liquidator_remainder_expression_present": true,
+    "separate_amounts_returned": true,
+    "source_sha256": "58d456230c07249b82fb3d3425a0db9751c08b6ba767f3c90a1566333d172e5e",
+    "source_blob_sha": "4ceb06ece8e86c6786937a31978250b623bafcc0",
+    "source_scope": "official repository devel tree; lending_market blob matches seq43 blob; reserve source SHA retained with seq62 response"
+  },
+  "event_has_beneficiary_address_field": false,
+  "missing_vector": [
+    "FLASH_FEES_UNKNOWN",
+    "EVENT_HAS_NO_BENEFICIARY_ADDRESS",
+    "ADDRESS_OWNERSHIP_UNRESOLVED",
+    "LIQUIDATABLE_ONSET_UNKNOWN",
+    "BALANCE_CHANGE_COIN_PRICE_UNKNOWN",
+    "SWAP_SLIPPAGE_UNRESOLVED",
+    "FAILED_ATTEMPTS_OUTSIDE_EVENT_POPULATION_NOT_ENUMERATED"
+  ],
+  "balance_change_rows_with_unknown_price": 6,
+  "account_identity_classification_status": "UNRESOLVED",
+  "gas_sample_total_usd": "314.5306589084489247945510286",
+  "gas_sui_negative_cost_tx_count": 0,
+  "known_bonus_minus_gas_negative_tx_count": 68,
+  "gas_sample_median_usd": "0.1309989097903999119156524",
+  "gas_sample_min_usd": "0.0073878158130341313447516",
+  "gas_sample_max_usd": "27.5566962901844090123759808",
+  "gas_sample_tx_count": 320,
+  "gas_sample_success_priced_count": 320,
+  "gas_sample_coverage_unique_tx": "320/320",
+  "gas_sample_flash_borrow_and_repay_pair_tx_count": 179,
+  "gas_sample_pyth_or_oracle_call_tx_count": 118,
+  "gas_sample_same_tx_pyth_update_before_suilend_liquidate_call_count": 53,
+  "gas_sample_full_net_status": "UNKNOWN",
+  "latency_status": "UNKNOWN",
+  "price_method": "DefiLlama historical per UTC date at requested 12:00Z; API returned timestamp/source retained in raw response; not exact tick price",
+  "task": "NG1/HIGH_T098",
+  "source_commit": "7852f2680227de21f7f57fdd521ca35df54b3a0a",
+  "analysis_source_commit": "7852f2680227de21f7f57fdd521ca35df54b3a0a",
+  "nf_source_commit": "8cd42cc57c12fd3f423a554a70f18915993cac53",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098",
+  "capture_manifest_sha256": "dda770798541a157288cbe38c466bc0b89ea6ab8713ef46e7836bcd099cb6812",
+  "source_manifest_sha256": "fb631adbaed85ddb4742167bacc546aeee92470f8ed80ba7d29a433a3704aadc",
+  "raw_response_sample_sha256": {
+    "seq1": "25046cdf6e3d9995fd0e437939d0915a11d06a315f0ac79635654f3483a031f9",
+    "seq30": "1053c36733d23a866bdc0100e2e9c44082358832f3b97bb4f7383cd35b43a7f1",
+    "seq60": "49b95e0ac76515d618d92c215dbadbb01238d401359dfe613c94eadc70be6ad6",
+    "seq61": "b607ac00a1ccfd9f621a36b8a5b5b728fec0b98b443bdca55db7113f0df196a2",
+    "seq62": "cceaf84c020cace8cbc838cac609bbb6bef9d85f96777d0d3a674121a37fb30f",
+    "seq63": "514813d6b5333592cc578a982a8286472af4276cc4f994b21a34a4729a3e70b1",
+    "seq64": "a159aaa5ffe456ac11bff050f5f44f9624792b512a2832d6ad45792eae360885",
+    "seq65": "bbe95e1b14dc1785d394d4ef59cac5af0565af3f5ced014a19f3c90ed8a8d787"
+  },
+  "actual_commands": [
+    "python3 -m py_compile tools/onchain_research/ng1_suilend_economic.py tools/onchain_research/ng1_fetch_complete.py tools/onchain_research/test_ng1_suilend_economic.py",
+    "python3 tools/onchain_research/ng1_fetch_complete.py --until-utc 2026-10-11T12:15:00Z",
+    "python3 tools/onchain_research/ng1_suilend_economic.py --out /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ng1/20261011T101816Z/high_t098",
+    "python3 tools/onchain_research/test_ng1_suilend_economic.py"
+  ],
+  "actual_tests_count": 10,
+  "actual_tests_status": "PASS",
+  "actual_test_names": [
+    "test_actual_frozen_population_and_unique_tx",
+    "test_actual_raw_reconstruction_prices_all_events_and_keeps_full_net_unknown",
+    "test_full_balance_changes_keep_per_coin_units_and_role_separation",
+    "test_gate_flips_both_sides_and_unknown",
+    "test_high_capture_covers_all_transaction_effect_fields_when_present",
+    "test_official_reserve_source_places_protocol_fee_before_liquidator_remainder",
+    "test_official_sui_gas_formula_and_nonrefundable_not_double_added",
+    "test_small_reward_bucket_is_degenerate",
+    "test_three_actual_balance_samples_preserve_nonreconciliation",
+    "test_zero_daily_median_is_degenerate_not_infinite"
+  ],
+  "raw_collision_handling": "medium seq11/12 collision records unchanged and excluded; seq41/42 replacement response hashes verified by prior audit; high raw uses independent seq1-62",
+  "high_capture_http_429_count": 0,
+  "high_capture_graphql_request_count": 60,
+  "auxiliary_official_source_response_count": 2,
+  "high_round_disposition": "PARTIAL_ACCEPTANCE_FULL_NET_UNKNOWN",
+  "analysis_files_sha256": {
+    "tools/onchain_research/ng1_suilend_economic.py": "5d9c0b8f65d35d1d71dcf0ed404ba9ceee722c0dc3c093405dfaaa79f51e1de6",
+    "tools/onchain_research/ng1_fetch_complete.py": "1d1fc6b9b4efa578defab9026c36508b7a1f7e1d4cf5be7a767ba3a36e4d26c5",
+    "tools/onchain_research/test_ng1_suilend_economic.py": "aa6203dde65802fef55a9f7679b6bca5e96763bb11b08b41bda5bdcff98901a6",
+    "docs/onchain-research/nevm/NG1_SUI_LIQ_ECON_CN.md": "3b7c2f652305d96fed69ae641991a4419993b23ec7dc619b6b2dd5e26338ac51",
+    "ops/t2/nevm/NG1/DELIVERY_CN.md": "e65a111747e364866e44995573e6f03af4eedf66a13c2cd3b0ec86e0eb0d0de5",
+    "ops/t2/nevm/NG1/REPORT-T098.md": "bbdb29408eef6f9dd9c57cb9dfd10d8f95553ecc269a2d413589b98c120a9891"
+  },
+  "derived_files_sha256": {
+    "RESULT.json": "0535bdba1fe913e02ac12c5287730eafca3f845c548826e766c977d8475888ac",
+    "suilend_liquidations.csv": "aae299562e7fd691269c8ed0e8a88c459e6cfa67b63b14043cbe85e2e304028a",
+    "suilend_daily.csv": "fcebbd4a9640598e00e410806457697e3c18bb8646aadb58d0ed12f2ac1f4f57",
+    "suilend_buckets.csv": "0e66158797efdd1a14400d3f492f1604cc63791ef1da92654f43ddd72de9f730",
+    "suilend_gas_sample.csv": "91ed0494a6c40c8e1f3dbce2fc34d6a92171f6a3604ac098d7fcca4ec47a6b80",
+    "suilend_owner_delta_audit.csv": "9f2eb521c62a0bdd797d6629804d4abf7b44430a73b7aba975ee210c05580847",
+    "suilend_balance_changes.csv": "ad85a2ea273740dc54925fbefe2b55f351de00e3fa4c8a32ae329393092530fc"
+  },
+  "implementation_commit": "a198c086",
+  "initial_post_commit_git_status": "## nevm/ng1-sui-economic",
+  "data_dir_bytes": 11326230,
+  "total_graphql_requests_in_high_round": 63,
+  "primary_graphql_requests_completed": 60,
+  "supplemental_graphql_requests": 3,
+  "supplemental_graphql_validation_errors": 1,
+  "independent_sample_manifest_sha256": "8b618801c2929b5b93c86d947081ebf2196cee2cd5cf6c2d61a2017a18f96c7a",
+  "three_raw_sample_audits": [
+    {
+      "digest": "8HpUvkQnH9Nnk6DwC49UvH21CgrS1CWYqv5qWVh47PB3",
+      "sender": "0xda33df4a7da2e4323b0fb6c82b57c7144b6d51588355d4f9a0c67a2602826bce",
+      "signature_count": 1,
+      "signature_scheme": "Ed25519Signature",
+      "event_coin": "USDSUI",
+      "event_bonus_raw": "3543713185",
+      "sender_balance_delta_raw": "57082",
+      "event_raw_sha256": "1421c6633f3c9440bafb881df0b2dae17961f4252e2e93db851e897251644567"
+    },
+    {
+      "digest": "CRbfUrCJZUk29kcX9BJBtjPa4eYMM2Xs5LmPQ3c4wtSc",
+      "sender": "0x7f2f47b55ca7766f6606daa6bd0f035594bcbadaaabcbf63ba96ec5231b01dfa",
+      "signature_count": 1,
+      "signature_scheme": "Ed25519Signature",
+      "event_coins_raw": {
+        "SPRING_SUI": "1178442",
+        "WAL": "14436725",
+        "SUI": "1195029065"
+      },
+      "sender_balance_delta_raw": {
+        "WAL": "457102599",
+        "SUI": "890128077"
+      },
+      "event_raw_sha256": "2999b0a1a8c849d767eb6fc324a9e679eefd6bfedb39853c3327e936a1f397a3"
+    },
+    {
+      "digest": "AFrfEBrc8pVDRiG8SoBJ87nxvkB37gKqv5KrzRWVXVZD",
+      "sender": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "signature_count": 1,
+      "signature_scheme": "Ed25519Signature",
+      "event_coins_raw": {
+        "SPRING_SUI": "78523823",
+        "DMC": "3",
+        "SUI": "21443364696"
+      },
+      "sender_balance_delta_raw": {
+        "SUI": "-3053536364"
+      },
+      "other_address_delta_raw": {
+        "DMC": "94",
+        "SUI": "21812384711"
+      },
+      "event_raw_sha256": "fefed53581a1ecbba0c6a67d8cdb1a5f3340536a8c94900ec48c72d1a385c059"
+    }
+  ]
+}

@@ -70,20 +70,6 @@
       "task_control": "ops/t2/nevm/NI_THALA"
     },
     {
-      "task": "NG2",
-      "utc": "2026-10-11T11:24:59.931539+00:00",
-      "deadline_utc": "2026-10-11T11:54:59.905954+00:00",
-      "executor_pid": 99762,
-      "process_group": 99762,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic",
-      "authorization": "INBOX11:35 explicitly same-high spec clarification once then close; max30min",
-      "runner_pid": 99759,
-      "watcher_pid": 99760,
-      "task_control": "ops/t2/nevm/NG2/CLARIFY_T097"
-    },
-    {
       "task": "NG_GAS",
       "utc": "2026-10-11T11:28:07.737300+00:00",
       "deadline_utc": "2026-10-11T12:28:05.491279+00:00",
@@ -95,19 +81,6 @@
       "authorization": "INBOX11:40 NG gas distribution independent;08:15 luna-only;10:10 no cap",
       "runner_pid": 3688,
       "watcher_pid": 3689
-    },
-    {
-      "task": "NG1",
-      "utc": "2026-10-11T11:30:15.681749+00:00",
-      "deadline_utc": "2026-10-11T12:30:15.630024+00:00",
-      "executor_pid": 6870,
-      "process_group": 6870,
-      "model": "gpt-6-luna",
-      "reasoning_effort": "high",
-      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng1-sui-economic",
-      "authorization": "INBOX11:50 readonly gates;11:40 gas supplement;NG1 medium incomplete high once",
-      "runner_pid": 6865,
-      "watcher_pid": 6866
     },
     {
       "task": "NH_SCALLOP",
@@ -219,5 +192,7 @@
     "report": "REPORT-T101.md",
     "remaining_metrics": "UNKNOWN",
     "third_round": false
-  }
+  },
+  "suilend_decision": "LEVEL1_ACCEPTED_ABANDON; restart daily bonus>2000USD",
+  "navi_decision": "CURRENT_PARAMETER_SCENARIO_CANDIDATE; FULL_NET_UNKNOWN; no shadow"
 }

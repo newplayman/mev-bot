@@ -185,3 +185,5 @@
 | 2026-10-11T11:44:10.459062+00:00 | T100 NG_GATE INBOX11:42价格更新间隔改spec同medium | codex gpt-6-luna medium | T2_AUDIT_T100；Scallop21SHA/7tests；Gate3SHA/3tests | RUNNING 15157/watcher15153 截止2026-10-11T12:30:15.630024+00:00 | 原scope0拒推全链；feed/package/时序真证；共享预算不增 |
 
 | 2026-10-11T11:50:46.881352+00:00 | T101 NI_ECHELON high 两轮收口 | codex gpt-6-luna high | 83be6ae3；13SHA/7tests/3raw；missing-metric反例仍存 | PARTIAL_ACCEPTED DATA_BLOCKED_PARTIAL | count/actor/top1/经济UNKNOWN；不合入坏判据；不第三轮 |
+
+| 2026-10-11T11:58:42.701316+00:00 | T102 NG1/NG2 economic close | luna high 两档及授权澄清已止 | NG1 10tests/60SHA；NG2 3tests/4SHA/2242公式 | NG1 ABANDON_TRIGGER；NG2 SCENARIO_CANDIDATE_FULL_NET_UNKNOWN | >2000USD/day重启Suilend；NAVI不自动影子/第三轮 |
