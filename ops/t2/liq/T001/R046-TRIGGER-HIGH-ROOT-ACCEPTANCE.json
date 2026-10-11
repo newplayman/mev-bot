@@ -1,0 +1,13 @@
+{
+  "status": "ACCEPTED_OFFLINE_CODE_AND_BINARY",
+  "candidate": "db0df7a2",
+  "implementation": "65c2d0be",
+  "root_tests": "2passed0.11s",
+  "worker_reported": "78passed2skipped oldcadence1passed63.11s",
+  "runner_sha256": "7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0",
+  "binary_sha256": "d57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae",
+  "file_output": "ELF64ARM aarch64 staticallylinked stripped",
+  "live_preflight": "NOT_RUN",
+  "probe_count": 0,
+  "recorder_paused": false
+}

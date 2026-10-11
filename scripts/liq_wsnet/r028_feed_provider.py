@@ -78,7 +78,8 @@ def signed_tx_fields(raw: bytes) -> tuple[str, str, str]:
 class NitroFeedProvider:
     """TriggerSource that receives, decodes and matches inside the runner process."""
     def __init__(self, target_pool: str | list[str] | set[str], trusted_router_selectors: dict,
-                 client=None, frame_decoder=decoder.decode_single_frame, lock_path=None):
+                 client=None, frame_decoder=decoder.decode_single_frame, lock_path=None,
+                 r046_seed: int | None = None):
         self.candidate_pools = ({str(x).lower() for x in target_pool}
                                 if isinstance(target_pool, (list, tuple, set)) else {target_pool.lower()})
         self.target_pool = next(iter(sorted(self.candidate_pools)), "")
@@ -101,6 +102,9 @@ class NitroFeedProvider:
         self.reader_error = None
         self.dropped_events = 0
         self.latest_seen_seq = None
+        import random
+        self.r046_rng = random.Random(r046_seed) if r046_seed is not None else None
+        self.r046_seed = r046_seed
 
     def connect(self, timeout=15.0):
         if self.lock_fd is None:
@@ -172,7 +176,7 @@ class NitroFeedProvider:
                     self.latest_seen_seq = seq if self.latest_seen_seq is None else max(self.latest_seen_seq, seq)
                 else:
                     self.latest_seen_seq = None
-                for tx in message.txs:
+                for tx_ordinal, tx in enumerate(message.txs):
                     try:
                         to, calldata, tx_type = signed_tx_fields(tx.raw_bytes)
                     except (TypeError, ValueError):
@@ -187,6 +191,7 @@ class NitroFeedProvider:
                     calldata_bytes = bytes.fromhex(calldata[2:])
                     match_ns = time.monotonic_ns()
                     event = {"seq": message.sequence_number, "recv_monotonic_ns": recv_ns,
+                            "frame_ordinal": self.frame_index, "tx_ordinal": tx_ordinal,
                             "tx_hash": tx.tx_hash, "pool_address": "",
                             "candidate_pools": sorted(self.candidate_pools),
                             "swap_topic": "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67",
@@ -199,6 +204,13 @@ class NitroFeedProvider:
                             "decode_to_match_ns": match_ns - decode_ns}
                     frame_events.append(event)
             if frame_events:
+                if self.r046_rng is not None:
+                    if self.r046_rng.random() >= 0.5:
+                        continue
+                    frame_events = [self.r046_rng.choice(frame_events)]
+                    frame_events[0]["r046_frame_sampled"] = True
+                    frame_events[0]["r046_selection_seed"] = self.r046_seed
+                    frame_events[0]["r046_sampling_probability"] = 0.5
                 if len(frame_events) > self.events.maxsize:
                     self.dropped_events += len(frame_events) - self.events.maxsize
                     raise RuntimeError(
@@ -239,6 +251,7 @@ class NitroFeedProvider:
             try:
                 event = self.events.get(timeout=max(0.001, min(0.1, deadline - time.monotonic())))
                 event = dict(event)
+                event.setdefault("frame_ordinal", event.get("seq"))
                 event["queue_dequeue_mono_ns"] = time.monotonic_ns()
                 event["queue_delay_ns"] = event["queue_dequeue_mono_ns"] - event["match_monotonic_ns"]
                 return event
@@ -308,8 +321,10 @@ def build_feed_runner(config, target_pool, adapter, journal, *, client=None, loc
             lock_path=config.get('rust_sidecar_lock_path'),
             config_path={'registry':config.get('rust_sidecar_registry'), 'runtime':config.get('rust_sidecar_runtime_config')}
                 if config.get('rust_sidecar_binary') else None,
-            log_path=config.get('rust_sidecar_log'))
+            log_path=config.get('rust_sidecar_log'),
+            r046_seed=runner_options.get("seed") if runner_options.get("r046_triggered_mode") else None)
     else:
         provider = NitroFeedProvider(target_pool, config.get("trusted_router_selectors", {}),
-                                     client=client, lock_path=lock_path)
+                                     client=client, lock_path=lock_path,
+                                     r046_seed=runner_options.get("seed") if runner_options.get("r046_triggered_mode") else None)
     return R028TriggerRunner(config, target_pool, adapter, provider, journal, **runner_options), provider

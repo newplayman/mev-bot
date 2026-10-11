@@ -4,7 +4,7 @@ import hashlib, json, queue, re, selectors, socket, threading, time
 from pathlib import Path
 
 class RustSidecarTriggerSource:
-    def __init__(self, socket_path, target_pool=(), *, connector=socket.socket, monotonic=time.monotonic, monotonic_ns=time.monotonic_ns, binary_path=None, feed_url_env='RUST_FEED_URL', offline_mock=False, lock_path=None, config_path=None, log_path=None, reader_queue_size=256):
+    def __init__(self, socket_path, target_pool=(), *, connector=socket.socket, monotonic=time.monotonic, monotonic_ns=time.monotonic_ns, binary_path=None, feed_url_env='RUST_FEED_URL', offline_mock=False, lock_path=None, config_path=None, log_path=None, reader_queue_size=256, r046_seed=None):
         self.socket_path=Path(socket_path); self._connector=connector; self._clock=monotonic; self._mono_ns=monotonic_ns
         self.candidate_pools=sorted({str(x).lower() for x in target_pool} if isinstance(target_pool,(list,tuple,set)) else {str(target_pool).lower()} if target_pool else set())
         self.sock=None; self.latest_seen_seq=None; self._buffer=bytearray(); self._closed=False; self._error=None
@@ -12,6 +12,9 @@ class RustSidecarTriggerSource:
         self.binary_path=binary_path; self.feed_url_env=feed_url_env; self.offline_mock=offline_mock; self.lock_path=lock_path; self.config_path=config_path; self.log_path=log_path; self.process=None; self._end=False
         self._wake_r,self._wake_w=socket.socketpair(); self._wake_r.setblocking(False); self._wake_w.setblocking(False)
         self._last_seq=None; self._last_event_seq=None; self._last_reader_event_seq=None; self._seen=set()
+        import random
+        self._r046_rng=random.Random(r046_seed) if r046_seed is not None else None
+        self._r046_seed=r046_seed; self._sample_seq=None; self._sample_include=False; self._sample_emitted=False
     def connect(self, timeout=5.0):
         if self.sock is not None: raise RuntimeError('sidecar already connected')
         if self._closed: raise RuntimeError('sidecar source is closed')
@@ -83,6 +86,17 @@ class RustSidecarTriggerSource:
                             seq=record.get('seq')
                             if type(seq) is not int or seq<0 or (self._last_reader_event_seq is not None and seq<self._last_reader_event_seq): raise ValueError('invalid or regressing event seq')
                             self._last_reader_event_seq=seq
+                            if self._r046_rng is not None:
+                                if seq != self._sample_seq:
+                                    self._sample_seq=seq
+                                    self._sample_include=self._r046_rng.random() < .5
+                                    self._sample_emitted=False
+                                if not self._sample_include or self._sample_emitted:
+                                    continue
+                                self._sample_emitted=True
+                                record['r046_frame_sampled']=True
+                                record['r046_selection_seed']=self._r046_seed
+                                record['r046_sampling_probability']=.5
                             record['python_record_ready_monotonic_ns']=record_ready_ns
                             record['python_json_parse_done_monotonic_ns']=parse_done_ns
                         try: self._records.put_nowait(record)
@@ -105,8 +119,14 @@ class RustSidecarTriggerSource:
             if self._error: raise RuntimeError(f'Rust sidecar failed closed: {self._error}') from self._error
             kind=record.get('kind')
             seq=record.get('seq'); h=record.get('tx_hash'); to=record.get('to'); sel=record.get('selector'); cal=record.get('calldata')
+            ordinal=record.get('ordinal')
+            frame_ordinal=record.get('frame_ordinal')
             if type(seq) is not int or seq<0 or (self._last_event_seq is not None and seq<self._last_event_seq):
                 self._error=ValueError('invalid or regressing event seq'); raise RuntimeError('invalid sidecar event')
+            if type(ordinal) is not int or ordinal < 0:
+                self._error=ValueError('invalid sidecar transaction ordinal'); raise RuntimeError('invalid sidecar event')
+            if type(frame_ordinal) is not int or frame_ordinal <= 0:
+                self._error=ValueError('invalid sidecar frame ordinal'); raise RuntimeError('invalid sidecar event')
             if (not all(isinstance(x,str) for x in (h,to,sel,cal)) or not re.fullmatch(r'0x[0-9a-fA-F]{64}',h) or not re.fullmatch(r'0x[0-9a-fA-F]{40}',to) or not re.fullmatch(r'0x[0-9a-fA-F]{8}',sel) or not re.fullmatch(r'0x(?:[0-9a-fA-F]{2}){4,}',cal)):
                 self._error=ValueError('malformed event fields'); raise RuntimeError('invalid sidecar event')
             digest=record.get('calldata_sha256')
@@ -119,7 +139,7 @@ class RustSidecarTriggerSource:
                 self._error=e; raise RuntimeError('invalid sidecar monotonic time') from e
             if h.lower() in self._seen: continue
             self._seen.add(h.lower()); self._last_event_seq=seq; self._last_seq=seq if self._last_seq is None else max(self._last_seq,seq); self.latest_seen_seq=max(self.latest_seen_seq or 0,self._last_seq)
-            record.pop('kind',None); record['pool_address']=''; record['candidate_pools']=self.candidate_pools; record['swap_topic']='0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67'; record['match_method']='router_selector_proxy'; record['router_address']=to.lower(); record['evidence_sha256']=digest.lower(); record['recv_to_decode_ns']=int(record.get('decode_monotonic_ns',0))-int(record.get('recv_monotonic_ns',0)); record['decode_to_match_ns']=int(record.get('match_monotonic_ns',0))-int(record.get('decode_monotonic_ns',0)); record['queue_dequeue_mono_ns']=self._mono_ns(); record['queue_delay_ns']=record['queue_dequeue_mono_ns']-int(record.get('match_monotonic_ns',0))
+            record.pop('kind',None); record['tx_ordinal']=ordinal; record['pool_address']=''; record['candidate_pools']=self.candidate_pools; record['swap_topic']='0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67'; record['match_method']='router_selector_proxy'; record['router_address']=to.lower(); record['evidence_sha256']=digest.lower(); record['recv_to_decode_ns']=int(record.get('decode_monotonic_ns',0))-int(record.get('recv_monotonic_ns',0)); record['decode_to_match_ns']=int(record.get('match_monotonic_ns',0))-int(record.get('decode_monotonic_ns',0)); record['queue_dequeue_mono_ns']=self._mono_ns(); record['queue_delay_ns']=record['queue_dequeue_mono_ns']-int(record.get('match_monotonic_ns',0))
             return record
         return None
     def close(self):

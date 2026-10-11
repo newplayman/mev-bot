@@ -1,0 +1,25 @@
+{
+  "schema": "r046-triggered-mode-v1",
+  "mode": "triggered",
+  "max_triggers": 50,
+  "seed_required": true,
+  "frame_selection": {
+    "basis": "uniform Bernoulli sample over frames containing a reviewed trusted router/selector candidate",
+    "probability": 0.5,
+    "empty_frame_policy": "skip_without_block_mapping"
+  },
+  "route_allocation": {
+    "rh_official": 25,
+    "blockrazor_us": 25,
+    "single_route_per_nonce": true,
+    "seeded_shuffle": true
+  },
+  "cadence_seconds": {
+    "send_start_minimum": 6,
+    "scope": "r046_triggered_mode_only"
+  },
+  "run_timeout_seconds_max": 600,
+  "outer_timeout_seconds": 660,
+  "minimum_canonical_swap_blocks": 25,
+  "swap_quota_evidence": "posthoc canonical trigger receipt logs; selector proxy is not classified as a Swap"
+}

@@ -432,6 +432,7 @@ def test_fake_nitro_frame_uses_production_provider_construction_and_settles():
         observation_timeout_seconds=0)
     result = runner_obj.run()
     assert result[0]["trigger_seq"] == 77
+    assert result[0]["frame_ordinal"] == 1 and result[0]["tx_ordinal"] == 0
     assert result[0]["route_ack_count"] == 2
     assert any(x.get("status") == "SETTLED" for x in journal.rows)
     assert provider.frame_index == 1 and len(adapter.calls) >= 4

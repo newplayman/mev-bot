@@ -63,6 +63,8 @@ struct Registry {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 struct Event {
     seq: u64,
+    #[serde(default)]
+    frame_ordinal: u64,
     tx_hash: String,
     to: String,
     selector: String,
@@ -518,6 +520,7 @@ fn decode_frame(
                     let sh = hex(&h.finalize());
                     events.push(Event {
                         seq: m.sequence_number,
+                        frame_ordinal: 0,
                         tx_hash: hash,
                         to,
                         selector,
@@ -885,6 +888,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .map(|xs| xs.iter().any(|x| x.eq_ignore_ascii_case(&e.selector)))
                 .unwrap_or(false);
             if allowed && seen.insert(e.tx_hash.clone()) {
+                e.frame_ordinal = frame_count + 1;
                 e.recv_monotonic_ns = recv_ns;
                 e.decode_monotonic_ns = decode_ns;
                 e.match_monotonic_ns = mono_ns();

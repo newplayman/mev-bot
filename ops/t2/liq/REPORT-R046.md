@@ -1,9 +1,9 @@
-[BLOCKED] R046排位high离线代码接受；触发high待二进制，探针0/录制不暂停。
+[BLOCKED] R046触发high代码与arm64binary接受；待Ohio新鲜预飞/切换，探针0/录制不暂停。
 最新方法INBOX10:30：比trigger块N与我方N+k idx，不再比毫秒Delta；50笔25官方25BR，至少25个含Swap触发块事后实证。
-触发返修defd7cdf/eb5009fb未接受未合；runner SHA52e95d68fff6660d52523a32dd9badaef4e14c17de26f9e752133137121cc545。
-触发根抽两项生产测试2PASS0.10s，topic-only误判已拒；worker77PASS2SKIP，旧cadence因日期硬编码统计失败。
-arm64离线构建exit101：锁syn3.0.7/cache最高3.0.6；此外五池白名单误拒其他有效Swap，high统一补齐。
-触发升luna high40min，独立PID守护；不改资金函数、不部署缺binary候选，排位high82713/guard82714继续。
+触发high db0df7a2/65c2d0be接受，runner SHA7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0。
+根抽ABI与CLI50两项2PASS0.11s；worker78PASS2SKIP，旧双路30s cadence1PASS63.11s，资金函数未改。
+static arm64binary SHAd57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae/2240288bytes，Cargo.lock不改。
+有效Swap不再局限旧五池，fullidentity/ABI/knownprotocol冲突UNKNOWN；Ohio部署/运行包准备中，尚不停止录制。
 排位high a931aa54/b74d0be0根生产抽2PASS0.13s，修重复触发/跨池并集/非套利前方Swap，缺前缀UNKNOWN。
 已合离线排位代码；worker43PASS/全组87PASS2SKIP；真实对手n0，尚不能判定可赢性。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。

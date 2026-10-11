@@ -15,7 +15,7 @@ def send(sock, row):
     row.setdefault('protocol_version',1)
     sock.sendall(json.dumps(row,separators=(',',':')).encode()+b'\n')
 def event(seq=2,h='0x'+'11'*32):
-    return {'kind':'event','seq':seq,'tx_hash':h,'to':'0x'+'22'*20,'selector':'0xaabbccdd','calldata':'0xaabbccdd00','calldata_sha256':hashlib.sha256(bytes.fromhex('aabbccdd00')).hexdigest(),'recv_monotonic_ns':10,'decode_monotonic_ns':12,'match_monotonic_ns':14}
+    return {'kind':'event','seq':seq,'frame_ordinal':seq-1,'ordinal':0,'tx_hash':h,'to':'0x'+'22'*20,'selector':'0xaabbccdd','calldata':'0xaabbccdd00','calldata_sha256':hashlib.sha256(bytes.fromhex('aabbccdd00')).hexdigest(),'recv_monotonic_ns':10,'decode_monotonic_ns':12,'match_monotonic_ns':14}
 
 def test_heartbeat_advances_latest_seq_even_without_match(sidecar_pair):
     src,s=sidecar_pair; send(s,{'kind':'heartbeat','seq':1}); send(s,event())

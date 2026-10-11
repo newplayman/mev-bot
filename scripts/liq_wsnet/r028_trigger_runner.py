@@ -22,8 +22,56 @@ R028_EOA = "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A"
 R028_KEY_FILE = "/home/ubuntu/rh/secrets/probe_key"
 R028_ROUTES = ("eira_az3", "blockrazor_us")
 SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67"
+SWAP_V2_TOPIC = "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822"
 V4_SWAP_TOPIC = "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f"
 HASH_RE = re.compile(r"0x[0-9a-fA-F]{64}")
+ADDRESS_RE = re.compile(r"0x[0-9a-fA-F]{40}")
+WORD_RE = re.compile(r"0x(?:[0-9a-fA-F]{2})*")
+
+
+def _swap_log_abi(log: dict, topic0: str) -> tuple[str, list[str]] | None:
+    """Validate known Swap event ABI shape and static-word padding."""
+    topics, data = log.get("topics"), log.get("data")
+    if (not isinstance(topics, list) or any(not isinstance(x, str) or not HASH_RE.fullmatch(x)
+                                            for x in topics)
+            or not isinstance(data, str) or not WORD_RE.fullmatch(data)):
+        return None
+    raw = bytes.fromhex(data[2:])
+    words = [raw[i:i + 32] for i in range(0, len(raw), 32)]
+    if topic0 == SWAP_V2_TOPIC:
+        kind, count, size = "V2", 3, 128
+        indexed_addresses = topics[1:]
+        if (len(topics) != count or len(raw) != size
+                or any(t[:26].lower() != "0x" + "0" * 24 for t in indexed_addresses)):
+            return None
+    elif topic0 == SWAP_TOPIC:
+        kind, count, size = "V3", 3, 160
+        indexed_addresses = topics[1:]
+        if (len(topics) != count or len(raw) != size
+                or any(t[:26].lower() != "0x" + "0" * 24 for t in indexed_addresses)
+                or words[2][:12] != b"\0" * 12 or words[3][:16] != b"\0" * 16
+                or not _signed_padding_ok(words[4], 24)):
+            return None
+    elif topic0 == V4_SWAP_TOPIC.lower():
+        kind, count, size = "V4", 3, 192
+        if (len(topics) != count or len(raw) != size
+                or topics[2][:26].lower() != "0x" + "0" * 24
+                or not _signed_padding_ok(words[0], 128)
+                or not _signed_padding_ok(words[1], 128)
+                or words[2][:12] != b"\0" * 12 or words[3][:16] != b"\0" * 16
+                or not _signed_padding_ok(words[4], 24)
+                or words[5][:29] != b"\0" * 29):
+            return None
+    else:
+        return None
+    return kind, [t.lower() for t in topics]
+
+
+def _signed_padding_ok(word: bytes, bits: int) -> bool:
+    pad_len = 32 - bits // 8
+    sign = bool(word[pad_len] & 0x80)
+    expected = b"\xff" if sign else b"\0"
+    return word[:pad_len] == expected * pad_len
 
 
 class RunnerError(RuntimeError):
@@ -43,6 +91,8 @@ class PoolTrigger:
     evidence_sha256: str
     router_address: str = ""
     selector: str = ""
+    frame_ordinal: int | None = None
+    tx_ordinal: int | None = None
 
 
 def validate_live_config(config: dict) -> dict:
@@ -82,6 +132,8 @@ def validate_trigger(value: dict, target_pool: str | list[str] | set[str], trust
         router = value.get("router_address", "")
         selector = value.get("selector", "")
         calldata = value.get("calldata", "")
+        frame_ordinal = value.get("frame_ordinal")
+        tx_ordinal = value.get("tx_ordinal")
     except (KeyError, TypeError):
         raise RunnerError("feed trigger schema incomplete; event UNKNOWN") from None
     if ((seq is not None and (type(seq) is not int or seq <= 0)) or type(recv_ns) is not int or recv_ns <= 0
@@ -109,7 +161,7 @@ def validate_trigger(value: dict, target_pool: str | list[str] | set[str], trust
                 or (method == "calldata_verified" and pools and pool.lower() not in pools)):
             raise RunnerError("trigger router/selector is not in trusted calldata registry")
     return PoolTrigger(seq, recv_ns, tx_hash.lower(), pool.lower(), SWAP_TOPIC, method, evidence_sha.lower(),
-                       str(router).lower(), str(selector).lower())
+                       str(router).lower(), str(selector).lower(), frame_ordinal, tx_ordinal)
 
 
 def stale_reason(recv_ns: int, seq: int | None, now_ns: int, armed_ns: int,
@@ -349,7 +401,8 @@ class R028TriggerRunner:
                  wall_clock=lambda: datetime.now(timezone.utc), sleep=time.sleep,
                  max_triggers: int = 20, observation_timeout_seconds: float = 30.0,
                  monotonic_ns=time.monotonic_ns,
-                 results_path: Path | None = None, scheduled_mode: bool = False):
+                 results_path: Path | None = None, scheduled_mode: bool = False,
+                 r046_triggered_mode: bool = False, seed: int | None = None):
         self.config = config
         self.target_pools = ({str(x).lower() for x in target_pool}
                              if isinstance(target_pool, (list, tuple, set)) else {target_pool.lower()})
@@ -361,6 +414,14 @@ class R028TriggerRunner:
         self.observation_timeout_seconds = observation_timeout_seconds
         self.results_path = results_path
         self.scheduled_mode = scheduled_mode
+        self.r046_triggered_mode = r046_triggered_mode
+        self.seed = seed
+        if r046_triggered_mode:
+            from scripts.liq_wsnet.r046_triggered_mode import MIN_SEND_INTERVAL_SECONDS
+            self.minimum_send_interval_seconds = MIN_SEND_INTERVAL_SECONDS
+        else:
+            self.minimum_send_interval_seconds = 30.0
+        self._r046_routes = ()
         self.last_br_send_mono = None
         self.last_send_start_mono = None
         self.results = []
@@ -369,13 +430,18 @@ class R028TriggerRunner:
         self._nonce_settled = False
         self._cache = None
         self.executor = concurrent.futures.ThreadPoolExecutor(max_workers=2)
-        max_allowed = 50 if scheduled_mode else 20
+        max_allowed = 50 if scheduled_mode or r046_triggered_mode else 20
         if type(max_triggers) is not int or not 1 <= max_triggers <= max_allowed:
             if scheduled_mode:
                 raise RunnerError("scheduled campaign must be 1..50 items")
             raise RunnerError("initial campaign must be 1..20 triggers")
         if int(config.get("gas_limit", 0)) > int(config.get("gas_hard_limit", config.get("gas_limit", 0))):
             raise RunnerError("configured gas limit exceeds hard cap")
+        if r046_triggered_mode:
+            if not scheduled_mode and (type(seed) is not int or seed < 0 or not 1 <= max_triggers <= 50):
+                raise RunnerError("R046 triggered mode requires seed and 1..50 triggers")
+            from scripts.liq_wsnet.r046_triggered_mode import seeded_routes
+            self._r046_routes = seeded_routes(seed)
 
     def _reserve(self) -> Decimal:
         if self.wall_clock().date().isoformat() > "2026-10-16":
@@ -444,6 +510,20 @@ class R028TriggerRunner:
         return bytes(raw), tx_hash.lower()
 
     def _choose_routes(self):
+        if self.r046_triggered_mode:
+            nonce = self._current_nonce
+            nonce0 = self.config.get("starting_nonce")
+            if type(nonce) is not int or type(nonce0) is not int:
+                raise RunnerError("R046 route allocation nonce UNKNOWN")
+            index = nonce - nonce0
+            if not 0 <= index < len(self._r046_routes):
+                raise RunnerError("R046 route allocation index outside seeded schedule")
+            name = self._r046_routes[index]
+            state = self.adapter.warm_status(name)
+            if (not state.get("socket_alive") or not state.get("connection_reused")
+                    or state.get("warm_seconds", 0) < 1.0 or state.get("limiter_wait_seconds", 0) > 0.005):
+                raise RunnerError(f"{name} persistent warm socket gate failed; no reconnect/retry")
+            return (name,)
         for name in R028_ROUTES:
             state = self.adapter.warm_status(name)
             if (not state.get("socket_alive") or not state.get("connection_reused")
@@ -457,7 +537,7 @@ class R028TriggerRunner:
         errors = {}
         outputs = {}
         cycle_started = self.clock()
-        if self.last_send_start_mono is not None and cycle_started - self.last_send_start_mono < 30.0:
+        if self.last_send_start_mono is not None and cycle_started - self.last_send_start_mono < self.minimum_send_interval_seconds:
             raise RunnerError("global SEND_START cadence gate violated")
         prior = self.last_send_start_mono
         self.last_send_start_mono = cycle_started
@@ -609,6 +689,108 @@ class R028TriggerRunner:
             except Exception:
                 positions[tx_hash.lower()] = None
         return positions
+
+    def _posthoc_trigger_swap_evidence(self, trigger_hash: str, deadline: float) -> dict:
+        """Classify trigger only from its actual canonical receipt; never on the hot path."""
+        try:
+            receipt = self.adapter.receipt(trigger_hash, deadline)
+            if (not isinstance(receipt, dict)
+                    or str(receipt.get("transactionHash", "")).lower() != trigger_hash.lower()):
+                return {"status": "UNKNOWN", "reason": "receipt_missing_or_hash_mismatch"}
+            block_number = r011._strict_hex_int(receipt.get("blockNumber"), "trigger block number")
+            block_hash = r011._require_hash(receipt.get("blockHash"), "trigger block hash")
+            tx_index = r011._strict_hex_int(receipt.get("transactionIndex"), "trigger tx index")
+            block = self.adapter.block(block_number, deadline)
+            if (not isinstance(block, dict)
+                    or r011._require_hash(block.get("hash"), "trigger canonical block hash").lower() != block_hash.lower()
+                    or r011._strict_hex_int(block.get("number"), "trigger canonical block number") != block_number):
+                return {"status": "UNKNOWN", "reason": "trigger_block_not_canonical"}
+            txs = block.get("transactions")
+            if not isinstance(txs, list) or tx_index >= len(txs):
+                return {"status": "UNKNOWN", "reason": "trigger_block_index_missing",
+                        "block_number": block_number}
+            tx = txs[tx_index]
+            tx_hash_at_index = tx.get("hash") if isinstance(tx, dict) else tx
+            if not isinstance(tx_hash_at_index, str) or tx_hash_at_index.lower() != trigger_hash.lower():
+                return {"status": "UNKNOWN", "reason": "trigger_block_index_hash_mismatch",
+                        "block_number": block_number}
+            logs = receipt.get("logs")
+            if not isinstance(logs, list):
+                return {"status": "UNKNOWN", "reason": "receipt_logs_missing", "block_number": block_number}
+            receipt_status = r011._strict_hex_int(receipt.get("status"), "trigger receipt status")
+            if receipt_status not in (0, 1):
+                return {"status": "UNKNOWN", "reason": "trigger_receipt_status_invalid",
+                        "block_number": block_number}
+            recognized = []
+            seen_log_indices = set()
+            configured_protocols = {str(k).lower(): str(v).upper()
+                                    for k, v in self.config.get("pool_protocols", {}).items()}
+            for log in logs:
+                topics = log.get("topics") if isinstance(log, dict) else None
+                if not isinstance(topics, list) or not topics:
+                    continue
+                topic0 = str(topics[0]).lower()
+                if topic0 not in {SWAP_TOPIC, SWAP_V2_TOPIC, V4_SWAP_TOPIC.lower()}:
+                    continue
+                decoded = _swap_log_abi(log, topic0)
+                if decoded is None:
+                    return {"status": "UNKNOWN", "reason": "swap_log_abi_invalid",
+                            "block_number": block_number}
+                kind, _ = decoded
+                log_address = str(log.get("address", "")).lower()
+                log_index = log.get("logIndex")
+                strict_quantity = isinstance(log_index, str) and bool(
+                    re.fullmatch(r"0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)", log_index))
+                log_block_raw, log_tx_index_raw = log.get("blockNumber"), log.get("transactionIndex")
+                if (log.get("removed") is not False
+                        or not HASH_RE.fullmatch(str(log.get("transactionHash", "")))
+                        or log.get("transactionHash", "").lower() != trigger_hash.lower()
+                        or not HASH_RE.fullmatch(str(log.get("blockHash", "")))
+                        or log.get("blockHash", "").lower() != block_hash.lower()
+                        or not strict_quantity
+                        or not isinstance(log_block_raw, str)
+                        or not re.fullmatch(r"0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)", log_block_raw)
+                        or not isinstance(log_tx_index_raw, str)
+                        or not re.fullmatch(r"0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)", log_tx_index_raw)
+                        or not ADDRESS_RE.fullmatch(log_address)):
+                    return {"status": "UNKNOWN", "reason": "swap_log_identity_invalid",
+                            "block_number": block_number}
+                try:
+                    log_block = r011._strict_hex_int(log.get("blockNumber"), "swap log block number")
+                    log_tx_index = r011._strict_hex_int(log.get("transactionIndex"), "swap log transaction index")
+                    parsed_log_index = int(log_index, 16)
+                except Exception:
+                    return {"status": "UNKNOWN", "reason": "swap_log_identity_invalid",
+                            "block_number": block_number}
+                if log_block != block_number or log_tx_index != tx_index:
+                    return {"status": "UNKNOWN", "reason": "swap_log_receipt_position_mismatch",
+                            "block_number": block_number}
+                if parsed_log_index in seen_log_indices:
+                    return {"status": "UNKNOWN", "reason": "swap_log_index_duplicate",
+                            "block_number": block_number}
+                seen_log_indices.add(parsed_log_index)
+                known_kind = configured_protocols.get(log_address)
+                if known_kind and known_kind != kind:
+                    return {"status": "UNKNOWN", "reason": "swap_log_protocol_registry_mismatch",
+                            "block_number": block_number}
+                recognized.append({"address": log_address, "protocol": kind,
+                                   "topic0": topic0, "log_index": log_index,
+                                   "transaction_hash": trigger_hash.lower(),
+                                   "block_hash": block_hash.lower(), "block_number": block_number,
+                                   "transaction_index": tx_index, "abi_valid": True,
+                                   "pool_registry_protocol": known_kind or None,
+                                   "pool_registry_binding": ("target_pool_evidence" if known_kind
+                                                             else "canonical_event_abi")})
+            if receipt_status == 0 and recognized:
+                return {"status": "UNKNOWN", "reason": "failed_receipt_contains_swap_logs",
+                        "block_number": block_number}
+            return {"status": "SWAP" if recognized else "NO_SWAP", "basis": "canonical_receipt_logs",
+                    "transaction_hash": trigger_hash.lower(),
+                    "block_number": block_number, "block_hash": block_hash.lower(),
+                    "transaction_index": tx_index, "receipt_status": receipt_status,
+                    "swap_logs": recognized}
+        except Exception:
+            return {"status": "UNKNOWN", "reason": "trigger_receipt_or_canonical_check_failed"}
 
     def run(self) -> list[dict]:
         try:
@@ -783,7 +965,8 @@ class R028TriggerRunner:
         self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
                             spend_usd=reserve, max_triggers=self.max_triggers)
         run_timeout = float(self.config.get("run_timeout_seconds", 900))
-        if not 0 < run_timeout <= 1800 or not 0 < float(self.config.get("timeout_seconds", 0)) <= 1800:
+        run_limit = 600 if self.r046_triggered_mode else 1800
+        if not 0 < run_timeout <= run_limit or not 0 < float(self.config.get("timeout_seconds", 0)) <= 1800:
             raise RunnerError("run_timeout_seconds and timeout_seconds must be in (0, 1800]")
         run_deadline = self.clock() + run_timeout
         triggers = 0
@@ -792,16 +975,16 @@ class R028TriggerRunner:
             self._current_nonce, self._send_attempted, self._nonce_settled = nonce, False, False
             # Keep the independent reader running during the global cadence wait;
             # dequeue and explicitly discard arrivals so none can become a delayed send.
-            if cadence_remaining_seconds(self.last_send_start_mono, self.clock()) > 0:
+            if cadence_remaining_seconds(self.last_send_start_mono, self.clock(), self.minimum_send_interval_seconds) > 0:
                 cadence_wait_start = self.clock()
                 self.journal.append(nonce=nonce, route="*", status="CADENCE_WAIT",
-                                    result="global_send_start_min_30s",
-                                    remaining_seconds=cadence_remaining_seconds(self.last_send_start_mono, cadence_wait_start))
+                                    result=f"global_send_start_min_{self.minimum_send_interval_seconds:g}s",
+                                    remaining_seconds=cadence_remaining_seconds(self.last_send_start_mono, cadence_wait_start, self.minimum_send_interval_seconds))
             else:
                 cadence_wait_start = None
-            while (cadence_remaining_seconds(self.last_send_start_mono, self.clock()) > 0
+            while (cadence_remaining_seconds(self.last_send_start_mono, self.clock(), self.minimum_send_interval_seconds) > 0
                    and self.clock() < run_deadline):
-                remaining = cadence_remaining_seconds(self.last_send_start_mono, self.clock())
+                remaining = cadence_remaining_seconds(self.last_send_start_mono, self.clock(), self.minimum_send_interval_seconds)
                 before = self.clock()
                 row = self.trigger_source.next_event(min(run_deadline, before + min(0.1, remaining)))
                 if row is not None:
@@ -850,6 +1033,9 @@ class R028TriggerRunner:
                 self._cache = None
                 continue
             trigger = validate_trigger(event_row, self.target_pools, self.config.get("trusted_router_selectors"))
+            if self.r046_triggered_mode and (type(trigger.frame_ordinal) is not int
+                    or trigger.frame_ordinal < 0 or type(trigger.tx_ordinal) is not int or trigger.tx_ordinal < 0):
+                raise RunnerError("R046 trigger frame/transaction ordinal UNKNOWN")
             match_ns = event_row.get("match_monotonic_ns")
             if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
                     or match_ns > time.monotonic_ns()):
@@ -878,16 +1064,18 @@ class R028TriggerRunner:
                                 gas_limit=int(self.config["gas_limit"]), tx_to=self.config["eoa"])
             raw, tx_hash = self._cache["raw"], self._cache["hash"]
             self.journal.append(nonce=nonce, route="*", status="PENDING", result=tx_hash,
-                                intent_routes=",".join(R028_ROUTES),
+                                intent_routes=",".join(routes),
                                 worst_reserve_usd=str(reserve / self.max_triggers))
             self.journal.append(nonce=nonce, route="*", status="TRIGGER", result=trigger.tx_hash,
                                 trigger_seq=trigger.seq, trigger_recv_mono_ns=trigger.recv_monotonic_ns,
                                 trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256,
-                                age_ns=age_ns, seqdiff=seqdiff)
+                                age_ns=age_ns, seqdiff=seqdiff, frame_ordinal=trigger.frame_ordinal,
+                                tx_ordinal=trigger.tx_ordinal, selector=trigger.selector,
+                                trigger_classification="router_selector_proxy")
             selected = set(routes)
             outputs, errors = self._send_routes(routes, bytes(raw), tx_hash, nonce)
             hot_fsync_end = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
-            if "blockrazor_us" not in selected:
+            if "blockrazor_us" not in selected and not self.r046_triggered_mode:
                 self.journal.append(nonce=nonce, route="blockrazor_us", status="SKIPPED_THROTTLE",
                                     result=tx_hash, reason="last BR SEND_START < 6s")
             send_start_ns = min((x.get("send_start_ns", trigger.recv_monotonic_ns) for x in outputs.values()),
@@ -908,7 +1096,7 @@ class R028TriggerRunner:
                                     self.clock() + float(self.config["timeout_seconds"]))
             actual_spend = self._settle_receipt(nonce, tx_hash, receipt)
             seq_deadline = self.clock() + self.observation_timeout_seconds
-            competitor = self._observe_after(trigger, tx_hash, seq_deadline)
+            competitor = None if self.r046_triggered_mode else self._observe_after(trigger, tx_hash, seq_deadline)
             block_number = r011._strict_hex_int(receipt["blockNumber"], "block number")
             positions = self._canonical_positions(
                 [trigger.tx_hash, tx_hash] + ([competitor["tx_hash"]] if competitor else []),
@@ -918,7 +1106,14 @@ class R028TriggerRunner:
                 raise RunnerError("own tx absent from canonical block position; UNKNOWN")
             if competitor:
                 competitor["canonical_position"] = positions.get(competitor["tx_hash"].lower())
+            swap_evidence = (self._posthoc_trigger_swap_evidence(
+                trigger.tx_hash, self.clock() + float(self.config["timeout_seconds"]))
+                if self.r046_triggered_mode else None)
+            trigger_block = swap_evidence.get("block_number") if swap_evidence else None
+            own_block = own_position.get("block_number")
+            block_delta = (own_block - trigger_block if type(own_block) is int and type(trigger_block) is int else None)
             row = {"nonce": nonce, "tx_hash": tx_hash, "trigger_seq": trigger.seq,
+                   "frame_ordinal": trigger.frame_ordinal, "tx_ordinal": trigger.tx_ordinal,
                    "block_number": block_number,
                    "trigger_position": trigger_position, "own_canonical_position": own_position,
                    "competitor": competitor, "routes_attempted": list(routes),
@@ -928,9 +1123,38 @@ class R028TriggerRunner:
                                            if hot_fsync_start is not None and hot_fsync_end is not None else None),
                    "sample_quality": "OBSERVED_PROXY" if trigger_position is not None and competitor
                                      and competitor.get("canonical_position") is not None else "UNKNOWN"}
+            if self.r046_triggered_mode:
+                row.update({"route": routes[0], "trigger_ref": "feed_message_seq",
+                            "trigger_hash": trigger.tx_hash, "frame_ordinal": trigger.frame_ordinal,
+                            "tx_ordinal": trigger.tx_ordinal, "trigger_selector": trigger.selector,
+                            "seed": self.seed, "frame_sampled": event_row.get("r046_frame_sampled", True),
+                            "frame_sampling_probability": event_row.get("r046_sampling_probability", 1.0),
+                            "trigger_selector_proof": {"router": trigger.router_address,
+                                                       "selector": trigger.selector,
+                                                       "calldata_sha256": trigger.evidence_sha256,
+                                                       "classification": "router_selector_proxy_not_receipt_swap"},
+                            "trigger_swap_receipt_proof": swap_evidence,
+                            "trigger_block_n": trigger_block, "own_block_n_plus_k": own_block,
+                            "k": block_delta,
+                            "own_transaction_index": own_position.get("transaction_index"),
+                            "candidate_in_n_plus_1": block_delta == 1})
             self.results.append(row)
+            if self.r046_triggered_mode:
+                self.journal.append(nonce=nonce, route=routes[0], status="ROUTE_RESULT",
+                                    result=tx_hash, trigger_hash=trigger.tx_hash,
+                                    trigger_ref="feed_message_seq",
+                                    frame_ordinal=trigger.frame_ordinal, tx_ordinal=trigger.tx_ordinal,
+                                    trigger_block_n=trigger_block, own_block_n_plus_k=own_block,
+                                    k=block_delta, own_transaction_index=own_position.get("transaction_index"),
+                                    selector=trigger.selector,
+                                    swap_classification=swap_evidence.get("status"),
+                                    swap_proof_basis=swap_evidence.get("basis", "UNKNOWN"))
             if self.results_path is not None:
                 _persist_results(self.results_path, self.results)
+            if self.r046_triggered_mode and swap_evidence.get("status") == "UNKNOWN":
+                self.journal.append(nonce=nonce, route="*", status="STOP", result=trigger.tx_hash,
+                                    errorclass="trigger_block_mapping_unknown", funds_status="SETTLED")
+                raise RunnerError("R046 trigger receipt/block mapping UNKNOWN; stop after canonical own settlement")
             if errors:
                 raise RunnerError("canonical fee settled but a route outcome was UNKNOWN; stop before next nonce")
             nonce += 1
@@ -1185,6 +1409,43 @@ def _validate_r037_router_evidence(doc: dict) -> tuple[list[str], dict]:
     return pools, trusted
 
 
+def _pool_protocols_from_evidence(pool_doc: dict, target: dict) -> dict[str, str]:
+    """Carry explicit pool/protocol bindings from the reviewed target evidence."""
+    topic_kinds = {SWAP_V2_TOPIC: "V2", SWAP_TOPIC: "V3", V4_SWAP_TOPIC.lower(): "V4"}
+    raw_pools = target.get("candidate_pools", [target.get("pool_address", "")])
+    pools = {str(x).lower() for x in raw_pools if isinstance(x, str)}
+    result = {}
+
+    def add(row: dict, fallback_kind: str = ""):
+        address = str(row.get("pool_address", row.get("address", ""))).lower()
+        if address not in pools:
+            return
+        basis = row.get("pool_registry_basis", {})
+        topic = str(row.get("swap_topic", basis.get("swap_topic", ""))).lower()
+        kind = str(row.get("pool_kind", fallback_kind or topic_kinds.get(topic, ""))).upper()
+        if kind in {"V2", "V3", "V4"}:
+            result[address] = kind
+
+    fallback = str(pool_doc.get("pool_kind", "")).upper()
+    for address in pools:
+        if fallback in {"V2", "V3", "V4"}:
+            result[address] = fallback
+    for key in ("ranked_top5", "candidates", "top_candidates", "samples"):
+        rows = pool_doc.get(key, [])
+        if not isinstance(rows, list):
+            continue
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            add(row, fallback)
+            sample_pool = row.get("pool")
+            sample_kind = str(row.get("pool_kind", fallback)).upper()
+            if isinstance(sample_pool, str) and sample_pool.lower() in pools:
+                if sample_kind in {"V2", "V3", "V4"}:
+                    result[sample_pool.lower()] = sample_kind
+    return result
+
+
 def main(argv=None, *, _fake_deps=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true", help="explicit live mode; default has no I/O")
@@ -1203,6 +1464,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
     parser.add_argument("--max-triggers", type=int, default=5)
     parser.add_argument("--scheduled-probe", action="store_true",
                         help="run the explicitly reviewed seeded non-trigger single-route campaign")
+    parser.add_argument("--r046-triggered-probe", action="store_true",
+                        help="run the R046 seeded 50-item single-route feed-triggered probe")
+    parser.add_argument("--r046-mode-config", type=Path,
+                        default=Path(__file__).with_name("r046_triggered_mode.json"))
     parser.add_argument("--seed", type=int)
     parser.add_argument("--recording-manifest", type=Path)
     parser.add_argument("--offline-sample-config", type=Path)
@@ -1225,8 +1490,13 @@ def main(argv=None, *, _fake_deps=None) -> int:
         if not args.preflight_output:
             raise RunnerError("--preflight-output is required")
         return preflight_cli(args.config, args.preflight_output)
-    if args.scheduled_probe and (type(args.seed) is not int or args.seed < 0):
-        raise RunnerError("scheduled probe requires a nonnegative --seed")
+    if args.scheduled_probe and args.r046_triggered_probe:
+        raise RunnerError("scheduled and R046 triggered probe modes are mutually exclusive")
+    if args.r046_triggered_probe:
+        from scripts.liq_wsnet.r046_triggered_mode import validate_mode_config
+        validate_mode_config(_load_json(args.r046_mode_config))
+    if (args.scheduled_probe or args.r046_triggered_probe) and (type(args.seed) is not int or args.seed < 0):
+        raise RunnerError("probe mode requires a nonnegative --seed")
     if args.trigger_stream is not None:
         raise RunnerError("file tail trigger source prohibited; feed reader must run in process with trigger recognition")
     required_paths = (args.preflight_proof, args.journal, args.task_run_id, args.budget_ledger)
@@ -1239,10 +1509,10 @@ def main(argv=None, *, _fake_deps=None) -> int:
             or proof.get("runner_sha256") != runner_sha
             or proof.get("config_sha256") != _config_sha(args.config)):
         raise RunnerError("preflight proof does not match reviewed runner/config SHA")
-    if args.scheduled_probe:
+    if args.scheduled_probe or args.r046_triggered_probe:
         if args.max_triggers != 50:
-            raise RunnerError("scheduled probe requires exactly 50 triggers")
-    elif type(args.max_triggers) is not int or not 1 <= args.max_triggers <= 20:
+            raise RunnerError("R046 probe mode requires exactly 50 triggers")
+    elif type(args.max_triggers) is not int or not 1 <= args.max_triggers <= (50 if args.r046_triggered_probe else 20):
         raise RunnerError("initial campaign must be 1..20 triggers")
     from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal, choose_target_pool
     pool_doc = _load_json(args.target_pool_evidence) if args.target_pool_evidence else None
@@ -1279,6 +1549,8 @@ def main(argv=None, *, _fake_deps=None) -> int:
         config["trusted_router_selectors"]=config.get("trusted_router_selectors",pool_doc.get("trusted_router_selectors",{})); trusted=config["trusted_router_selectors"]
         matching=[row for row in pool_doc.get("top_candidates",[]) if row.get("pool_address","").lower()==target["pool_address"].lower() and row.get("unique_tx_count",0)>=pool_doc.get("minimum_unique_tx_required",5) and {row.get("router_address"):[row.get("selector")]}==trusted and row.get("pool_registry_basis",{}).get("pair")=="WETH/USDG" and row.get("pool_registry_basis",{}).get("swap_topic","").lower()==SWAP_TOPIC and int(row.get("pool_registry_basis",{}).get("sample_topic_count",0))>0]
         if not matching: raise RunnerError("stage2 router/selector does not match sourced pool candidate")
+    if args.r046_triggered_probe:
+        config["pool_protocols"] = _pool_protocols_from_evidence(pool_doc, target)
     journal = AppendOnlyJournal(args.journal, args.task_run_id)
     try:
         ledger = validate_budget_ledger(args.budget_ledger, args.journal)
@@ -1318,6 +1590,8 @@ def main(argv=None, *, _fake_deps=None) -> int:
             if hasattr(adapter, "close"):
                 adapter.close()
             journal.close()
+    if args.r046_triggered_probe:
+        config["run_timeout_seconds"] = min(float(config.get("run_timeout_seconds", 600)), 600.0)
     client = (_fake_deps or {}).get("client") if _fake_deps else None
     lock_path = (_fake_deps or {}).get("lock_path") if _fake_deps else None
     provider = None
@@ -1326,7 +1600,8 @@ def main(argv=None, *, _fake_deps=None) -> int:
         results_path = args.results_output or Path(str(args.journal) + ".results.json")
         feed_runner, provider = build_feed_runner(config, target.get("candidate_pools", target["pool_address"]), adapter, journal,
             client=client, lock_path=lock_path, max_triggers=args.max_triggers,
-            results_path=results_path)
+            results_path=results_path, r046_triggered_mode=args.r046_triggered_probe,
+            seed=args.seed)
         try:
             provider.connect()
         except Exception:
@@ -1335,6 +1610,25 @@ def main(argv=None, *, _fake_deps=None) -> int:
             raise
         results = feed_runner.run()
         _persist_results(results_path, results)
+        if args.r046_triggered_probe:
+            from scripts.liq_wsnet.r046_triggered_mode import evaluate_results
+            evaluation = evaluate_results(results)
+            journal.append(nonce=max(0, config["starting_nonce"] + len(results) - 1), route="*",
+                           status="ROUTE_RESULT", result="r046-coverage",
+                           r046_coverage_status=evaluation["coverage_status"],
+                           trigger_count=evaluation["trigger_count"], route_counts=evaluation["route_counts"],
+                           canonical_swap_blocks=evaluation["canonical_swap_blocks"],
+                           required_swap_blocks=evaluation["required_swap_blocks"],
+                           included_in_total=evaluation["included_in_total"])
+            print(json.dumps({"status": "COMPLETED", "mode": "r046_triggered_probe",
+                              "sender_state": "ARMED_THEN_STOPPED", "trigger_count": len(results),
+                              "route_counts": evaluation["route_counts"],
+                              "canonical_swap_blocks": evaluation["canonical_swap_blocks"],
+                              "coverage_status": evaluation["coverage_status"],
+                              "included_in_total": evaluation["included_in_total"],
+                              "fixture_scope": "FAKE_ONLY" if _fake_deps is not None else "runtime",
+                              "journal": str(args.journal), "results": str(results_path)}, separators=(",", ":")))
+            return 0 if evaluation["coverage_status"] == "PASS" else 2
         print(json.dumps({"status": "COMPLETED", "trigger_count": len(results),
                           "journal": str(args.journal), "results": str(results_path),
                           "pool": target["pool_address"]}, separators=(",", ":")))

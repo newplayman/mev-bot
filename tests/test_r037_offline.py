@@ -95,9 +95,11 @@ def test_new_evidence_hash_bound_and_tamper_rejected():
 
 def test_real_async_journal_three_trigger_two_cadence_e2e(tmp_path):
     import json
+    from datetime import datetime, timezone
     from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
     from tests.test_r028_trigger_runner import FakeAdapter, full_config, EVENT, POOL
-    path=tmp_path/'r037-real-journal.jsonl'; run_id='r037-20261010T090100Z'
+    utc_today=datetime.now(timezone.utc).date().isoformat()
+    path=tmp_path/'r037-real-journal.jsonl'; run_id='r037-'+utc_today.replace('-','')+'T090100Z'
     base=AppendOnlyJournal(path,run_id)
     base.prior_spent=base.cumulative_spent=0
     base.today_trigger_count=0; base.route_samples={}; base.ledger_ready=True
@@ -138,12 +140,12 @@ def test_real_async_journal_three_trigger_two_cadence_e2e(tmp_path):
     assert [r['status'] for r in rows].count('CADENCE_WAIT')==2
     assert [r['status'] for r in rows].count('CADENCE_RESUME')==2
     assert len([r for r in rows if r['status']=='SKIPPED_CADENCE'])>=50
-    summary=runner.summarize_r028_journal(path,utc_today='2026-10-10')
+    summary=runner.summarize_r028_journal(path,utc_today=utc_today)
     assert summary['unresolved_nonce_count']==0 and summary['today_trigger_count']==3
     source=tmp_path/'carry-source.jsonl'; source.write_bytes(path.read_bytes())
     ledger=tmp_path/'carry.json'; ledger.write_text(json.dumps({'coverage_complete':True,
-      'through_utc':'2026-10-10T00:00:00Z','cumulative_settled_usd':str(summary['cumulative_spent']),
+      'through_utc':f'{utc_today}T00:00:00Z','cumulative_settled_usd':str(summary['cumulative_spent']),
       'today_settled_usd':str(summary['today_spent']),
       'source_journal':{'path':str(source),'sha256':hashlib.sha256(source.read_bytes()).hexdigest()}}))
-    carry=runner.validate_budget_ledger(ledger,tmp_path/'independent.jsonl',utc_today='2026-10-10')
+    carry=runner.validate_budget_ledger(ledger,tmp_path/'independent.jsonl',utc_today=utc_today)
     assert carry['cumulative_spent']==summary['cumulative_spent'] and carry['settled_rows']==3
