@@ -1,0 +1,71 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+后台任务正在稳步执行中（进度已启动，当前正按严格 ≤1 rps 规范从 Sui 公共 GraphQL 分批抓取 58 个日期的 3,680 笔交易明细及 DefiLlama 历史价格）。待任务完成通知到达后，将立即继续整合 91 天全景并生成交付物。
+### 任务 N-K3 执行完成报告：NAVI 90 天逐日现金流估值与盈利日频率普查
+
+任务已全部离线自主执行完成并全量交付至 [`nk3/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3)。流水线遵守只读约束（≤1 rps、单响应 ≤8 MiB、总请求 469 次远低于 2500 上限、进程 RSS 保持在 90 MB 以下、命令前置 `nice -n 10`），且完成 Git 提交。
+
+---
+
+### 一、91 天宏观全景与盈利日频率结论
+
+1. **普查时间窗口与覆盖状态**
+   - 覆盖区间：**2026-07-13 至 2026-10-11**，共 **91 个 UTC 日**（复用 NG3 31 天、NK2 2 天、新抓取 58 天，全量合并无遗漏，见 [`daily_cashflow_91d.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/daily_cashflow_91d.csv)）。
+   - 现金流估值总额：**$121,735.87 USD**（[`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/RESULT.json)）。
+   - 91 天日均现金流：**$1,337.76 USD**；剔除历史单日极值（2026-10-08 单日 $49,180.49）后日均为 **$806.17 USD**（[`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/RESULT.json)）。
+
+2. **盈利日与中等日频率**
+   - **暴利日（`PROFIT_DAY`，单日 $\ge \$5,000$）**：共 **5 天**（频率 **5.49%**），分别为：
+     - `2026-07-27`（346 笔清算，现金流 **$6,593.94 USD**）
+     - `2026-08-25`（38 笔清算，现金流 **$26,546.36 USD**）
+     - `2026-08-30`（25 笔清算，现金流 **$7,370.70 USD**）
+     - `2026-09-21`（230 笔清算，现金流 **$12,571.63 USD**）
+     - `2026-10-08`（111 笔清算，现金流 **$49,180.49 USD**）
+   - **中等日（`MID_DAY`，单日 $\$1,000 \sim \$5,000$）**：共 **5 天**（频率 **5.49%**），分别为：
+     - `2026-08-22`（65 笔，**$2,081.69 USD**）
+     - `2026-08-26`（28 笔，**$4,847.92 USD**）
+     - `2026-09-20`（41 笔，**$2,696.40 USD**）
+     - `2026-09-22`（99 笔，**$2,176.52 USD**）
+     - `2026-09-25`（137 笔，**$3,766.87 USD**）
+   - **结构性长尾特征**：91 天中仅 **10 天**单日现金流超过 $1,000（合计占总现金流的 **96.7%**），其余 **81 天**几乎全为微尘或负现金流日（如 10/05 虽有 709 笔清算，现金流估值仅 -$9.17 USD）。详见 [`profit_days_summary.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_summary.csv)。
+
+---
+
+### 二、5 个暴利日实体分层与第二梯队（Top 6–20）稳定性
+
+在每个 `PROFIT_DAY`，清算实体按现金流估值排序分层（见 [`profit_days_entity_tiers.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_entity_tiers.csv)）：
+
+| 日期 | 第一梯队 (Top 1–5) 收益 (份额 / Gas倍数) | 第二梯队 (Top 6–20) 收益 (份额 / Gas倍数) | 尾部梯队 (Top 21+) 收益 | 第二梯队单笔 >$300 笔数 |
+| :--- | :--- | :--- | :--- | :--- |
+| **2026-07-27** | $6,593.41 (99.99%, 1.01×RGP) | $0.53 (0.01%, 1.00×RGP) | $0.00 | 0 笔 |
+| **2026-08-25** | $11,097.73 (41.81%, 29,759.0×RGP) | **$13,408.60 (50.51%, 29,997.5×RGP)** | $2,040.03 | **15 笔** |
+| **2026-08-30** | $7,367.22 (99.95%, 153.51×RGP) | $3.49 (0.05%, 1.01×RGP) | $0.00 | 0 笔 |
+| **2026-09-21** | $11,353.36 (90.31%, 1.01×RGP) | **$1,218.27 (9.69%, 1.20×RGP)** | $0.00 | **1 笔** |
+| **2026-10-08** | $43,605.04 (88.66%, 8,665.8×RGP) | **$5,575.92 (11.34%, 2.00×RGP)** | -$0.47 | **5 笔** |
+
+- **第二梯队机会分析**：在暴利日中，第二梯队并非完全被头部挤压。在 `08-25`、`09-21` 和 `10-08` 中，第二梯队实体共斩获 **21 笔单笔 >$300 的大单**（详见 [`profit_days_tier2_gt300.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_tier2_gt300.csv)）。
+
+---
+
+### 三、价格有效性与二级价格交叉核对
+
+1. **DefiLlama 价格时间戳与成交时间差**：
+   - 全样本时间差分位数：$p10 = 4,289.9\text{ s}$（约 1.2 小时），$p50 = 20,668.7\text{ s}$（约 5.7 小时），$p90 = 36,079.4\text{ s}$（约 10.0 小时）（[`RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/RESULT.json)）。
+2. **Top 3 单笔交易二级价格核对**：
+   - 提取各暴利日 Top 3 单笔成交时刻 $\pm 5$ 分钟内的链上/分级市场聚合价进行核对：`10-08` 偏差小于 **1.15%**；暴跌日（如 `07-27`、`08-25`）由于单日内代币剧烈跳水，日内成交分钟价与 12:00 基准标记偏差在 **12%～22%** 区间，证实了在暴跌行情下使用分钟级滑点控制的重要性（详见 [`price_freshness.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/price_freshness.csv)）。
+
+---
+
+### 四、交付物索引清单
+
+- 总体报告：[`nk3/REPORT_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/REPORT_CN.md)（严格 27 行精炼中文报告）
+- 结构化指标：[`nk3/RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/RESULT.json)
+- 数据表格：
+  - 91 天主表：[`nk3/tables/daily_cashflow_91d.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/daily_cashflow_91d.csv)（91 行）
+  - 盈利日与中等日汇总：[`nk3/tables/profit_days_summary.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_summary.csv)
+  - 盈利日 Top 3 单笔：[`nk3/tables/profit_days_top_tx.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_top_tx.csv)
+  - 盈利日实体分层：[`nk3/tables/profit_days_entity_tiers.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_entity_tiers.csv)
+  - 第二梯队大单：[`nk3/tables/profit_days_tier2_gt300.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/profit_days_tier2_gt300.csv)
+  - 价格有效性与核对：[`nk3/tables/price_freshness.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/tables/price_freshness.csv)
+- 可复跑脚本：[`nk3/nk3.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/nk3.py)（纯 Python 标准库，完整支持断点续跑）
+- 原始响应与校验和：[`nk3/raw/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/raw) 及 [`nk3/raw/SHA256SUMS.txt`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk3/raw/SHA256SUMS.txt)
+- Git 记录：已执行 `git add nk3 && git commit`（Commit: `feat(nk3): complete 90-day NAVI daily cashflow valuation and profit day frequency research`）。

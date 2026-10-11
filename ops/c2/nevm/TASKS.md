@@ -21,3 +21,4 @@
 | 2026-10-11T17:09:40Z | N-K2 验收 | 二级复算两日合计+日表交叉 | - | ACCEPTED | REPORT-C-002_NK2.md |
 | 2026-10-11T17:09:40Z | N-K3 91天逐日现金流/盈利日频率 | agy flash-high;笔数筛崩盘日无效,改逐日现金流 | wt-c2nevm-nk-navi / PID 62551 / 120min | RUNNING | NK3/SPEC.md |
 | 2026-10-11T17:18:00Z | NC 远端 guard 崩溃处置 | 二级只读核实+新守护 | collector 3804614 仍存活;新增 guard_nc_main.sh | RUNNING(无 guard) | REPORT-NC_MIGRATION.md 更新节 |
+| 2026-10-11T17:35:47Z | N-K3 验收+C-002 终报 | 二级复算日表/盈利日;汇总 N-K/K2/K3 | - | ACCEPTED;结论=低成本待命(待一级裁决) | REPORT-C-002.md |
