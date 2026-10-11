@@ -1,0 +1,88 @@
+{
+  "worker_commit": "60f088f2",
+  "tests_passed": 16,
+  "real_replay_summary_json_equal": true,
+  "source_sha_verified": 3,
+  "comparable_tokenlegs": 6127,
+  "matched": 6121,
+  "candidate_tokenlegs": 6,
+  "missing_malformed_root_counters": [
+    {
+      "denominator": 0,
+      "candidates": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "denominator": 0,
+      "candidates": 0,
+      "statuses": [
+        "MALFORMED",
+        "UNKNOWN"
+      ]
+    }
+  ],
+  "raw_samples": [
+    {
+      "tx_hash": "0x3a7558c089b4dedf292cd59d1af97e50ceb9d982dc59081457a1bbaa8bf0cb33",
+      "block": "0x4b963b4",
+      "idx": "0x11",
+      "swap_index": "0x2f",
+      "transfer_indices": [
+        46
+      ],
+      "delta_in": 1,
+      "delta_out": 0,
+      "gas_native_wei": 14621790082000,
+      "payload_and_identity_verified": true
+    },
+    {
+      "tx_hash": "0x7b5da04cd9147f2a238ab975b987a4b1f98e2141d334b46d954383f41540f31f",
+      "block": "0x4bcf532",
+      "idx": "0x38",
+      "swap_index": "0x8c",
+      "transfer_indices": [
+        139
+      ],
+      "delta_in": 1,
+      "delta_out": 0,
+      "gas_native_wei": 12196839424000,
+      "payload_and_identity_verified": true
+    },
+    {
+      "tx_hash": "0xc294a2aa19a78385cdb4ee4038eaaddda2ea9a9761c28c64cb236a09a13eea33",
+      "block": "0x4bcfac8",
+      "idx": "0x38",
+      "swap_index": "0x59",
+      "transfer_indices": [
+        88
+      ],
+      "delta_in": 1,
+      "delta_out": 0,
+      "gas_native_wei": 12424971174000,
+      "payload_and_identity_verified": true
+    }
+  ],
+  "artifact_base": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045i-luna-medium/data",
+  "artifact_sha256": {
+    "summary.json": "5b225b205fd91d4fa816a63a21ce04572d56bdcab0aeac9751cac224e73e510f",
+    "source_sha.json": "bcd1a4779cf5300bc1f66b2354582101b7f8c5e3da64c7e55c90182be9198028",
+    "evidence_samples.json": "7b9dba488e66f0cbcc00755141b27f9a4c9aee369b93802a6b58900f0ebad0b5",
+    "tests.stdout": "590dbc4f5c123295cd127dfad099b8f0f74b5daff9de9099967616ab6655a2b8",
+    "commands.stdout": "df2fec8824d80efead691626c156a0fe176cd2b3ffdee969a8544cadac2c2f89",
+    "gaps.json": "e798b13010dd5200c73062924e5b9d15d5e5a6da1abd165dc609b361489a0d5d",
+    "manifest.json": "a22a845d273323cf437e06fb51336e8ce0344acfff4292efa6e482e333e41f26",
+    "coverage.json": "e33ceb764924abbefe818936447cb47f3698b55e1df91ba469e8d16c0a5009d3",
+    "commands.txt": "3ac60597374a2f4d42085e69b708796d5c8ee2eeba077b2d97faf5b838a7828a",
+    "data/settlement_tokenlegs.json": "0ebd8bc25bf149cf6c6c5b51fbbf1bf6243fda380d61df1a99241a8adce0be92",
+    "data/settlement_tokenlegs.csv": "5a7dc98385a326f9c2449100f6b793b38c76768ce0269aa5e9ca2a2fd74fcc39"
+  },
+  "limitations": [
+    "V2 same-pool Sync excluded conservatively",
+    "Full-tx cross-pool LP/Flash exclusion not verified",
+    "Transfer-only candidates are not verified tax/balance/profit",
+    "Sparse blocks not whole-chain census"
+  ]
+}
