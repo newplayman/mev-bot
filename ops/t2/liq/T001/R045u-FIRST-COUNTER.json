@@ -1,0 +1,9 @@
+{
+  "candidate": "7bad39b6",
+  "counterexample": "malformed canonical Transfer outbound silently omitted",
+  "actual": {
+    "inbound-only": 3
+  },
+  "expected": "UNKNOWN or quarantine; never inbound-only",
+  "input": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045u-root-review/counter/cache.jsonl"
+}
