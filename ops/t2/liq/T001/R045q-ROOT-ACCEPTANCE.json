@@ -1,0 +1,52 @@
+{
+  "candidate": "f64f8cbf",
+  "code_candidate": "91c482cd",
+  "acceptance": "partial observed cache visibility only",
+  "root_tests": "5 passed (0.08s)",
+  "full_run_exit": 0,
+  "exact_output_sha_matches": [
+    "summary.json",
+    "events.json",
+    "events.csv",
+    "coverage.json",
+    "raw3.csv",
+    "missing_evidence.csv"
+  ],
+  "worker_manifest_checks": 15,
+  "raw3": [
+    {
+      "tx": "0xf861b0de1f46d5bf5828fefb556fc9b8d653b153c1b0131df55e05112ea83b26",
+      "line": 1896,
+      "full_payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    },
+    {
+      "tx": "0x27f1520814c22fa886b0b09d02dfc6db7c4582a5f4d9cdb00aa56cc26273e941",
+      "line": 1896,
+      "full_payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    },
+    {
+      "tx": "0xd375a85bbb3cc049c3959b906ba72ae458c86acdf239a61ca7669b6c7ed5339d",
+      "line": 1896,
+      "full_payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    }
+  ],
+  "counts": {
+    "decoded_shape_rows": 0,
+    "deduplicated_identity_rows": 0,
+    "getLogs_topic0_rows": 0,
+    "receipt_backed_success_rows": 0,
+    "receipt_topic0_rows": 0,
+    "topic0_rows_total_both_layers": 0,
+    "verified_stableswap_rows": 0
+  },
+  "limitations": [
+    "finite local signature catalogue only",
+    "no primary ABI or RH emitter binding",
+    "zero target sample DEGENERATE",
+    "P batch coverage inherited with SHA",
+    "no cashflow or profitability claim"
+  ]
+}

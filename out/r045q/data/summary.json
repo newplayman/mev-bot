@@ -1,0 +1,114 @@
+{
+  "chain_id": "UNKNOWN",
+  "conclusion": "NO_OBSERVATION_IN_CACHE; primary ABI/deployment/chainId evidence absent; VERIFIED_STABLESWAP=0; DEGENERATE denominator=0; excluded from any positive claim; cashflow UNKNOWN; no full-chain venue or economic claim",
+  "conclusion_basis": {
+    "degenerate": true,
+    "shape_rows": 0,
+    "threshold": 3,
+    "topic0_rows": 0,
+    "verified_rows": 0
+  },
+  "counts": {
+    "decoded_shape_rows": 0,
+    "deduplicated_identity_rows": 0,
+    "getLogs_topic0_rows": 0,
+    "receipt_backed_success_rows": 0,
+    "receipt_topic0_rows": 0,
+    "topic0_rows_total_both_layers": 0,
+    "verified_stableswap_rows": 0
+  },
+  "counts_by_signature_and_layer": {},
+  "coverage": {
+    "coverage_interpretation": "cache/batch evidence only; gaps do not imply venue absence",
+    "full_chain_coverage": "UNKNOWN",
+    "receipt_batch_interval_evidence": {
+      "complete_receipt_batch_blocks": 3104,
+      "interval_block_denominator": 944778,
+      "max_complete_block": 79957614,
+      "min_complete_block": 79012837,
+      "missing_blocks_between_complete_batches": 941674,
+      "observed_interval_batch_coverage_pct": 0.328543,
+      "scope": "batch evidence only; not full-chain coverage",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/out/r045p/repair-data/summary.json",
+      "source_sha256": "f4a9a7f7f58bdc74da1847b6721bf38a2afecceb2ed1ccbd41bb52970bf1d7a3"
+    }
+  },
+  "decoder_source": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/tools/r045q_stableswap_visibility.py",
+    "runtime": true,
+    "sha256": "42ee4bb46205fb1993106d7fb07b462b0b1c68e746a9927c3f0ded5bb7c5ffd1"
+  },
+  "event_signature_shapes": [
+    {
+      "amount_types": [
+        "uint256",
+        "uint256"
+      ],
+      "index_layout": "CONVENTIONAL_CANDIDATE_LAYOUT_ONLY: buyer topic1; data words coin_i,amount_i,coin_j,amount_j; indexed flags unverified",
+      "index_type": "int128 signed candidate word",
+      "kind": "curve_token_exchange_int128",
+      "padding": "strict sign extension for int128; full 256-bit uint256",
+      "signature": "TokenExchange(address,int128,uint256,int128,uint256)",
+      "source_class": "local signature string only; no local official primary ABI/source binding located",
+      "topic0_runtime_keccak": "0x8b3e96f2b889fa771c53c981b40daf005f63f637f1869f707052d15a3dd97140"
+    },
+    {
+      "amount_types": [
+        "uint256",
+        "uint256"
+      ],
+      "index_layout": "CONVENTIONAL_CANDIDATE_LAYOUT_ONLY: buyer topic1; data words coin_i,amount_i,coin_j,amount_j; indexed flags unverified",
+      "index_type": "int128 signed candidate word",
+      "kind": "curve_token_exchange_underlying_int128",
+      "padding": "strict sign extension for int128; full 256-bit uint256",
+      "signature": "TokenExchangeUnderlying(address,int128,uint256,int128,uint256)",
+      "source_class": "local signature string only; no local official primary ABI/source binding located",
+      "topic0_runtime_keccak": "0xd013ca23e77a65003c2c659c5442c00c805371b7fc1ebd4c206c41d1536bd90b"
+    },
+    {
+      "amount_types": [
+        "uint256",
+        "uint256"
+      ],
+      "index_layout": "CONVENTIONAL_CANDIDATE_LAYOUT_ONLY: buyer topic1; data words coin_i,amount_i,coin_j,amount_j; indexed flags unverified",
+      "index_type": "uint256 candidate word",
+      "kind": "local_token_exchange_uint256_layout",
+      "padding": "strict sign extension for int128; full 256-bit uint256",
+      "signature": "TokenExchange(address,uint256,uint256,uint256,uint256)",
+      "source_class": "local signature string only; no local official primary ABI/source binding located",
+      "topic0_runtime_keccak": "0xb2e76ae99761dc136e598d4a629bb347eccb9532a5f8bbd72e18467c3c34cc98"
+    }
+  ],
+  "inputs": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+  },
+  "keccak_source": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/tools/onchain_research/evm_arb_census.py",
+    "runtime": true,
+    "sha256": "419e1eaaffb97841e487eaee8aee7dd67a67e7737ddd4226b056b3e7161e9227"
+  },
+  "local_signature_catalogue": {
+    "line_ranges": {
+      "TokenExchange": "85-87"
+    },
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045q-luna-medium/tools/onchain_research/evm_arb_census.py",
+    "scope": "local event signature strings only; does not establish indexed flags or deployment",
+    "sha256": "419e1eaaffb97841e487eaee8aee7dd67a67e7737ddd4226b056b3e7161e9227"
+  },
+  "malformed_cache_lines": 0,
+  "malformed_identity_rows": 0,
+  "official_abi_or_source_evidence": [],
+  "pool_identity": "PRIMARY_UNKNOWN",
+  "raw_observation_rows": 71365,
+  "receipt_conflict_hash_count": 0,
+  "receipt_log_conflict_count": 0,
+  "receipt_records_loaded": 40231,
+  "registry": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json",
+    "sha256": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab",
+    "use": "metadata context only; not primary deployment proof"
+  },
+  "rejections": {},
+  "removed_rows": 0
+}

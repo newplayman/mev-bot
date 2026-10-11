@@ -1,0 +1,7 @@
+evidence,status,effect
+official Curve/Saddle ABI/source binding,MISSING_LOCAL_EVIDENCE,event rows remain EVENT_SHAPE_ONLY
+local TokenExchange signature catalogue,LOCAL_LAYOUT_ONLY,signature strings found; indexed flags and emitter binding absent
+RH primary deployment identity and chainId proof,MISSING_LOCAL_EVIDENCE,pool identity PRIMARY_UNKNOWN
+coins(i) trusted token mapping,MISSING_LOCAL_EVIDENCE,coin tokens UNKNOWN; cross-swap bridge disabled
+balance/trace/decimals/prices for execution address,MISSING_LOCAL_EVIDENCE,cashflow UNKNOWN
+full-chain contiguous receipt coverage,MISSING_LOCAL_EVIDENCE,cache observation is not venue absence or chain-wide coverage
