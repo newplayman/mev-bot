@@ -1,0 +1,26 @@
+{
+  "status": "BLOCKED_CONTROLLER_FIRST_REVIEW",
+  "candidate": "39197b38",
+  "preflight_worker_evidence": "PASSkey_openedfalse",
+  "health_worker_evidence": "UNKNOWNoriginalrecvstale",
+  "critical_blockers": [
+    "signalhandlersafterpause lack fullfinally",
+    "COMPLETEignoreschildexitcoverageUNKNOWN",
+    "reportdeadlineworkerbudgetnot24h",
+    "reconcilemissingemptydata/fullidentityraw"
+  ],
+  "probe_count": 0,
+  "recorder_paused": false,
+  "repair_dispatch": {
+    "task": "R046-trigger-deployprep-medium-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-trigger-1030",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-deployprep-medium-repair",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-trigger-deployprep-medium-repair/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T11:32:30.349972+00:00",
+    "deadline_utc": "2026-10-11T11:47:08.981250+00:00",
+    "session_id": "01a12aa5-276a-73f0-b479-08d9a067d429",
+    "rationale": "oneoriginalmediumdeliveryrepair controller signalwindow/falseCOMPLETE/healthUNKNOWN"
+  }
+}

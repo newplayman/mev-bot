@@ -1,9 +1,9 @@
-[BLOCKED] R046 Ohio部署SHA一致，但官方与canonical共host导致预飞拒；规格澄清同档续作，探针0。
+[BLOCKED] R046只读预飞PASS；health原recv陈旧UNKNOWN，controller审查未过，原medium返修，probe0。
 最新方法INBOX10:30：比trigger块N与我方N+k idx，不再比毫秒Delta；50笔25官方25BR，至少25个含Swap触发块事后实证。
 触发high db0df7a2/65c2d0be接受，runner SHA7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0。
 根抽ABI与CLI50两项2PASS0.11s；worker78PASS2SKIP，旧双路30s cadence1PASS63.11s，资金函数未改。
 static arm64binary SHAd57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae/2240288bytes，Cargo.lock不改。
-Ohio staging24项SHA一致；nonce256/54settled预算校验PASS，preflight未PASS，controller未交；恢复R041独立canonical同档续作。
+部署prep39197b38 Ohio26SHA一致/预飞PASSkey_openedfalse；controller信号窗口/覆盖UNKNOWN误COMPLETE/错误恢复deadline未收。
 排位high a931aa54/b74d0be0根生产抽2PASS0.13s，修重复触发/跨池并集/非套利前方Swap，缺前缀UNKNOWN。
 已合离线排位代码；worker43PASS/全组87PASS2SKIP；11:10只读预授权全录制+R041窗口，medium采集续作。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。
