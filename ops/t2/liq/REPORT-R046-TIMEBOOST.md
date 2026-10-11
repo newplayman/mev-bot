@@ -1,8 +1,4 @@
-[ESCALATE] Timeboost核查当前UNKNOWN；未证实启用，也未证实关闭，探针准备继续、尚未运行。
-三级medium已13:59:27Z退出，文档原HTML存在；根SHA对账3/3同，官方RH文档FCFS字样已核。
-官方来源：https://docs.robinhood.com/chain/ 与 /chain/protocol-contracts/；Nitro flag：https://docs.arbitrum.io/run-a-node/nitro/cli-flags-reference。
-FCFS文案不是RH当前sequencer timeboost.enable配置证据；fullnode无匹配参数也不代表官方sequencer关闭。
-官方核心合约目录不列auction，有限目录缺项不证明不存在；未获权威RH auction proxy地址。
-公开独立head reference HTTPerror，online闸门UNKNOWN→PAUSE；未执行chain getCode/events，不冒充完成链上核查。
-需要一级给安全只读sequencer enable/auction-address来源或独立head reference；不读取~/rh/secret/env、不竞拍、不发送expresslane交易。
-证据T001/R046-TIMEBOOST-ROOT-REVIEW.json；≤100只读request/日志≤10k区间预算尚未消耗，不循环重试错误端点。
+[DONE] Timeboost子任务按一级14:15裁决关闭：未启用，R046按先到先得继续。
+一级独立家庭节点核查85389653..85889653约50万块，两类auction/controller事件命中0；结论与原始证据来源为一级INBOX14:15。
+本根未重复其链上扫描；此前root UNKNOWN为当时文档/参考头证据不足，现由上述一级裁决更新。
+归档：T001/R046-1415-RENEWAL-DISPATCH.json与原TIMEBOOST-ROOT-REVIEW.json，保留原文档3份SHA。

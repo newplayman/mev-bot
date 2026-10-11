@@ -1,0 +1,57 @@
+{
+  "utc": "2026-10-11T14:10:04.338997+00:00",
+  "authority": "directUser14:15 +mainINBOX14:15",
+  "dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-rank-1030",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "session_id": "01a12a9b-628f-74d3-84a1-0d0ba6595e21",
+    "task": "R046-adapter-high-renewal-1415",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/R046-adapter-high-renewal-1415",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/R046-adapter-high-renewal-1415/SPEC.md",
+    "start_utc": "2026-10-11T14:09:05.285704+00:00",
+    "deadline_utc": "2026-10-11T15:39:05.285704+00:00",
+    "rationale": "User14:15 approvedsamehigh90min:>=95%poolbinding/executorproof/nativeflows/historicalquote; remoteautoheadgate",
+    "worker_pid": 93896,
+    "wrapper_pid": 93895,
+    "independent_guard_pid": 93897,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12a9b-628f-74d3-84a1-0d0ba6595e21",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"high\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  },
+  "pid_argv": {
+    "worker_pid": "93896 93895 240496 /opt/homebrew/bin/codex exec resume 01a12a9b-628f-74d3-84a1-0d0ba6595e21 --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox -",
+    "independent_guard_pid": "93897 93895   1600 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 93896 R046-adapter-high-renewal-1415 DONE"
+  },
+  "timeboost_ruling": {
+    "source": "tier1 independent read-only audit forwardedbyuser14:15; ROOT DIDNOT REPEAT",
+    "status": "NOT_ENABLED per tier1 accepted ruling",
+    "block_range": [
+      85389653,
+      85889653
+    ],
+    "events": [
+      "AuctionResolved(bool,uint64,address,address,uint256,uint256,uint64,uint64)",
+      "SetExpressLaneController(uint64,address,address,address,uint64,uint64)"
+    ],
+    "hit_count": 0,
+    "scope": "Timeboostsubtaskclosed; FCFSassumptionadopted"
+  },
+  "resource_gate": "amd-mi50nice10 single4GB research8GB<=16threads sharedlease, lag>50orUNKNOWN automaticcheckpointPAUSE",
+  "priority": [
+    ">=95% binding (25783/27140)",
+    "35 executorproof via canonicalgethtrace",
+    "successfulnativevalueflow withoutdelegate/static doublecount",
+    "historicalsameblockUSDG/WETHquotes then11:50pairwise/k0/allpoolfirst"
+  ],
+  "new_transactions_started": false
+}

@@ -1,4 +1,4 @@
-[ESCALATE] R046续作部分raw接受，35样本缺executor/native字段/历史USD，胜负UNKNOWN；13:58三项已并派，详REPORT-R046-SCHEDULE.md。
+[DONE] R046一级14:15原high90min续作已派PID93896/guard93897至15:39:05Z；Timeboost按一级裁决未启用，快线结果待补齐。
 最新方法INBOX10:30：比trigger块N与我方N+k idx，不再比毫秒Delta；50笔25官方25BR，至少25个含Swap触发块事后实证。
 触发high db0df7a2/65c2d0be接受，runner SHA7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0。
 根抽ABI与CLI50两项2PASS0.11s；worker78PASS2SKIP，旧双路30s cadence1PASS63.11s，资金函数未改。
