@@ -1,0 +1,14 @@
+{
+  "task": "R044F-offline-luna-medium-clarified",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044F-offline-luna-medium-clarified",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044f-offline-medium/ops/t2/liq/T001/R044F-LUNA-CLARIFIED-SPEC.md",
+  "start_utc": "2026-10-11T01:43:47.463570+00:00",
+  "deadline_utc": "2026-10-11T02:25:53.024203+00:00",
+  "rationale": "Spec ambiguity: current worker is tier3 luna and must execute locally, not redelegate Gemini; original deadline retained",
+  "worker_pid": 78486,
+  "wrapper_pid": 78485,
+  "independent_guard_pid": 78487
+}
