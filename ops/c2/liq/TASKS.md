@@ -12,7 +12,7 @@
 | 15:30Z | C001-LH1BIND trace 解 PoolKey(keccak=poolId 已证) 补绑定 + 离线重算 28 笔 | agy flash-medium / 二级提供新证据，非重复返修 | wt-c2liq-lh1-bind / PID28849 guard28854 / 18:30Z | 绑定接受(3/3 keccak)；卖腿判定错（BalanceDelta 符号读反+二级规格写窄为wsNET）→R2 | specs/C001-LH1-BIND.md；codex-t2/c2liq/lh1/key_from_trace.out.json |
 | 15:32Z | C001-R046AN-R2 对手侧全量（11,017 候选）+ V4 绑定改用 trace PoolKey keccak（codex adapter 绑定仅 56.9%） | agy flash-high / 第二轮升档 | wt-c2liq-r046-analysis / PID29344 guard29349 / 19:30Z | 部分接受：绑定98.77%(trace PoolKey)有效；套利分类缺"其他资产≤dust"→聚合器卖单被计为套利($163k/天不可信)；二级小修 f86e3fc5+回归测试9过，重跑完成：941笔/trimmed $35.7/天/k0 $46.4% → 快线不满足判据；已合入 | specs/C001-R046-ANALYSIS-R2.md |
 | 16:23Z | C001-LH1BIND-R2 卖腿=NET/wsNET→USDG（主池 USDG/NET V4 0x0d662a）+ BalanceDelta 调用方视角，重算 28 笔 | agy flash-medium / 二级规格更正，不计执行器失败 | wt-c2liq-lh1-bind / PID45265 guard45270 / 19:00Z | 接受并合入：27/28 有 NET→USDG 卖腿（V4 60%/V2 40%）；USDG 侧 13 笔 eligible，日均净额 <$1 → 预置式在该市场经济上可忽略；12 笔<80M 块 UNKNOWN | specs/C001-LH1-BIND-R2.md |
-| 16:27Z | C002-R046WD 工作日盘中对手样本 W1 10/8 + W2 10/9（13:30–20:00Z）+ W0 周末同流水线扩展指标；通用窗口采集器 | agy flash-high / 关键路径（终判 10/13 02Z） | wt-c2liq-r046-analysis / PID46447 guard46452 / 20:30Z | 进行中 | specs/C002-R046-WEEKDAY.md |
+| 16:27Z | C002-R046WD 工作日盘中对手样本 W1 10/8 + W2 10/9（13:30–20:00Z）+ W0 周末同流水线扩展指标；通用窗口采集器 | agy flash-high / 关键路径（终判 10/13 02Z） | wt-c2liq-r046-analysis / PID46447 guard46452 / 20:30Z | 部分接受(248ae1a5)：W0 扩展指标与通用采集器接受；W1/W2 全量 raw 预估 36/29GB 触发熔断（正确）→ 二级改 4×20min 分段抽样，本地 PID59940 顺序跑 | specs/C002-R046-WEEKDAY.md |
 | 16:28Z | C002 10/12 盘中窗口补跑 | c2 用 C002 命令 | 提醒 10/12 20:15Z | 等窗口 | — |
 | 16:28Z | C002 #4 与 c2-gen G-H 对账 | c2 | 等 G-H（c2-gen C104 第二轮）交付 | 等依赖 | — |
 | 16:28Z | R-044G engine 修复（Algebra 用 globalState） | 一级挂起 | 视 R-046 终判与 wsNET 定时清算结果再派 | 挂起 | REPORT-R044G-FINAL.md |
