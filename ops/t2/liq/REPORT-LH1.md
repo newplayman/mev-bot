@@ -7,7 +7,14 @@
 - `0x6f187743c22aaa5cbfcbe8759dc9383fb8b671a44e47fe3f71d3e6f435c115ff` B82994739：V2 log f → V4 log 10；V2 amount1In/amount0Out 3479214644/764575245，V4 amount0/1 +2042603864/−9117507457 raw；USDG正流地址 `0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010` +2311921470、`0x2206a5791be6a9c46fecb3604748aa412ae54a9a` +495257639 raw；gas 21117346434000 wei。
 - `0x47d74bb3ad623bba9dfbbf60d4044ff8a6d76ae1843141ac83ced70d46cc55cd` B82990942：V2 log 18 → V4 log 19；V2 amount1In/amount0Out 20200985315/4544105593，V4 amount0/1 +1783009622/−7938010806 raw；USDG正流地址 `0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010` +5207494854、`0x2206a5791be6a9c46fecb3604748aa412ae54a9a` +1119620361 raw；gas 27013553730000 wei。
 - 三笔路径的 token0/token1 地址语义、decimals换算与卖出资产标签：UNKNOWN，无法折算，原因是历史池 token mapping/decimal/hook 绑定不在现存原始记录；以上池事件保留原始方向与整数。历史价格冲击与V2/V4协议费用 UNKNOWN；旧 V2 0.003 与 B−1 单Swap/V4固定池状态指标已删除。L1 fee 字段缺失28/28，未假定为0。
-- LP −1/−2/−5% 三档成交量/净回报：各 n=0、DEGENERATE、排除总判；因果 T−60 tick、有效流动性/hook、成交份额与残仓估值缺失；10/100/1000 USD无法折算，原因是资产报价/decimal转换未证实。无LP交易或钱包操作。
+- LP净值定义：净值=成交所得+经因果价格验证的残仓估值−库存成本−协议费−gas；回报率=净值/本金。没有验证报价或费用时对应项 UNKNOWN，不使用 USDG=USD。
+- 预置因果模拟成交档：
+  | 假设fills | 可验证历史fills n | 净值/回报 | 总判处理 |
+  |---:|---:|---|---|
+  | 1 | 0 | UNKNOWN | DEGENERATE，排除 |
+  | 2 | 0 | UNKNOWN | DEGENERATE，排除 |
+  | 5 | 0 | UNKNOWN | DEGENERATE，排除 |
+- −1%/−2%/−5%模拟均缺 T−60 tick、有效流动性/hook、成交份额与残仓估值；10/100/1000 USD无法折算，原因是资产报价/decimal转换未证实。无LP交易或钱包操作。
 - 代码支持Geth CALL/CALLCODE/DELEGATECALL/STATICCALL/CREATE/CREATE2/SELFDESTRUCT；省略 calls 的叶节点按空列表验证，失败子调用保留 error；根 status 成功、trace method/tx/tracer params、原始响应 SHA/JSON-RPC id、区块交易 identity 均分项计数。V4限可信 PoolManager emitter，校验 3 topics/6 words、int128/int24 sign extension 与 uint bounds；Transfer/V2 ABI padding/word count严格校验。USDG q3 JSON小数词法按字符串保留后转整数，未走 float。
 - 测试名：`test_summary_verifies_geth_calltree_and_v4_abi`、`test_summary_excludes_wrong_log_identity_from_flows`、`test_summary_rejects_bad_status_trace_binding_hash_and_duplicates`；远端16 passed（16 cases）；覆盖叶节点、STATICCALL/DELEGATECALL失败分支、revert、任意dict、wrong tracer/tx/id/hash、missing params、receipt index异常、日志身份/ABI/emitter与重复记录。
 - 最终远端命令：`flock -n offline-locks/lh1-summary.lock` 下 `nice -n 10 /usr/bin/time -v python3 -m pytest -q -p no:cacheprovider test_lh1_trace_sample.py`；`nice -n 10 python3 lh1_trace_sample.py --summarize-existing ... --summary summary-repaired-high-v4-20261011.json`。输出 matched28、verified28；socket sent/received 0；峰值RSS 65584 KiB、汇总1.17s；VM上限4194304 KiB、单任务1线程。远端 `amd-mi50` 可用RAM约16GiB，/data使用率75%。本机迭代也运行了同一小型假数据测试16 passed；无本机原始数据解析或RPC。
