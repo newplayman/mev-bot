@@ -477,3 +477,8 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T09:06:57Z T191 GAQ2b4920ee1第二最终有界接受：9tests23原SHA/2父smoke四words/6真实reverts/7重签摘要篡改拒绝，修订0RPC。新2546CU23RPC/series11066CU51/全112535；现金net/G015 UNKNOWN，原两块诊断不外推整策略，high已退出，无第三审/新采。G-A整体三波经济目标未完成；GE脚本继承。
 
 - 2026-10-11T09:16:07Z T192 09:14Z家庭RH追平规则登记：历史全体16/batch100/logs10000，trace1block/gen1node任务仍约束；实时≥5s且主备差≤20block新鲜、超限降级key2，未知不充新鲜，竞速不用。GHC已收口不自行扩大原期限预算；GA/GE属ETH/Base不切RH。ps GE85109/85110 Ss，脚本继续，无新模型。
+
+- 2026-10-11T10:06:33Z T193 用户10:10Z取消luna≤2名额：只独立任务并行，08:15Zmedium→high阶梯仍有效，端点合计限速/家庭16不变。
+- 2026-10-11T10:06:33Z T193 ga4-base-scope 新功能luna medium63547/守护63548 wrapper63542/守护64398，deadline2026-10-11T11:05:34.132949+00:00，spec外置gen/ga4_base_scope/SPEC_CN.md；权限/范围/预算见REPORT-T193，独立worktree，不旧交付第三审；原错误wrapper守护已修复，新shell退出notify。
+- 2026-10-11T10:06:33Z T193 gas-pt-capacity 新功能luna medium63741/守护63742 wrapper63728/守护64401，deadline2026-10-11T10:50:35.019933+00:00，spec外置gen/gas_pt_capacity/SPEC_CN.md；权限/范围/预算见REPORT-T193，独立worktree，不旧交付第三审；原错误wrapper守护已修复，新shell退出notify。
+- 2026-10-11T10:06:33Z T193 ghn-sample-net 新功能luna medium63925/守护63926 wrapper63922/守护64404，deadline2026-10-11T11:05:35.875658+00:00，spec外置gen/ghn_sample_net/SPEC_CN.md；权限/范围/预算见REPORT-T193，独立worktree，不旧交付第三审；原错误wrapper守护已修复，新shell退出notify。
