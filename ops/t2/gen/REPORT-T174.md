@@ -1,0 +1,14 @@
+[DONE] T174 GA阶段0有界验收合入；阶段1 Base pilot已派
+- GA medium77322 rc0于06:09:01Z退出；sourcec6eeb6b7→main795190d8，只3任务files，不导入子ops。
+- 实际pytest tests/test_gen_ga_morpho_wave.py以GA_MORPHO_RAW_PAGE真实Base原页：5 passed in 1.08s。
+- 76manifest产物SHA与69collector请求原bodySHA全核；logged最小pre间隔1.806817s。
+- 父逐原页深核10646事件身份/timestamp/liquidator/borrower及Decimal LIF毛额，日度加总一致。
+- 14指定链终页count_seen=count_total；冻结2026-07-13T06:01:07Z至10/11T06:01:07Z。
+- Base10/8全日1489/15–18Z1369，比顾问快照多8，保留不擅删；毛额查询时价格非历史净利。
+- 约6次手动schema探索未记账，确切累计数与其限速UNKNOWN；69仅采集器请求数，审计缺口保留。
+- 实际外置源mev-bot-work-20261004/gen/ga_morpho_wave/out；父规范gen/ga_morpho_wave/parent-review1/evidence.json。
+- G-A阶段0完成（有界）；阶段1/三波经济闸门NOT_TESTED，G015/netUNKNOWN，不假称整体通过。
+- GA1理由：先验证免费Base历史状态与30事件δ1/2/3pilot；60min/1500HTTP<=1rps/429停，无Alchemy/付费。
+- 一级G-A指定luna medium，GA1继续此档；worker82676/守护82677 wrapper82672/守护82673，截止2026-10-11T07:12:35.940027+00:00。
+- GE high81535 ps状态仍活，原06:37:22Z截止；GE未armed，22:50Z前挂脚本要求不变。
+- 当前luna1<=2；G024/G023停止；派完结束本轮。2026-10-11T06:13:05Z
