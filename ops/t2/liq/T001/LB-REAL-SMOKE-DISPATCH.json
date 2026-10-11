@@ -1,0 +1,31 @@
+{
+  "controller_pid": 3201,
+  "wrapper_pid": 3198,
+  "command": [
+    "python3",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/lb_weekend_controller.py",
+    "--start",
+    "2026-10-11T07:04:35.975288+00:00",
+    "--end",
+    "2026-10-11T07:09:35.975288+00:00",
+    "--out",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-smoke-20261011T070433Z",
+    "--observer",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/lb_weekend_observer.py",
+    "--interval",
+    "15",
+    "--max-symbols",
+    "6",
+    "--assets-file",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/out/lb/high-20261011/selected-assets.json",
+    "--routes-file",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/out/lb/preflight/routes.json",
+    "--target-notional-usd",
+    "100"
+  ],
+  "independent_guard_pid": 3199,
+  "start_utc": "2026-10-11T07:04:35.975288+00:00",
+  "end_utc": "2026-10-11T07:09:35.975288+00:00",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-smoke-20261011T070433Z",
+  "accepted_commit": "af669ab4"
+}
