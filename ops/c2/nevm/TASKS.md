@@ -20,3 +20,4 @@
 | 2026-10-11T16:52:15Z | N-K2 08/11与08/18盈利性 | agy flash-high;补崩盘日频率口径 | wt-c2nevm-nk-navi / PID 54934 / 90min | RUNNING | NK2/SPEC.md |
 | 2026-10-11T17:09:40Z | N-K2 验收 | 二级复算两日合计+日表交叉 | - | ACCEPTED | REPORT-C-002_NK2.md |
 | 2026-10-11T17:09:40Z | N-K3 91天逐日现金流/盈利日频率 | agy flash-high;笔数筛崩盘日无效,改逐日现金流 | wt-c2nevm-nk-navi / PID 62551 / 120min | RUNNING | NK3/SPEC.md |
+| 2026-10-11T17:18:00Z | NC 远端 guard 崩溃处置 | 二级只读核实+新守护 | collector 3804614 仍存活;新增 guard_nc_main.sh | RUNNING(无 guard) | REPORT-NC_MIGRATION.md 更新节 |

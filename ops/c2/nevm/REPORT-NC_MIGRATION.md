@@ -5,3 +5,8 @@
 - Gnosis 已有 8h(10/08 00–08Z)数据:h07 剔 top3 后 net $0.09/h(2.15/日),远低于判据"去 top3 ≤$6.6/h 即止";一级计划判据已触发,Gnosis 不再有价值(h00-h07 日 rollup gross $23.75 / 8h)。
 - 处置(二级自行,未改动原作业):在 U26D 另起 ba 作业(PID 见 TASKS)跑 Base 5 窗口 + Arc,独立 ledger/数据目录 ba_data,上限 60000 req / 2.5GiB / 15h(合计仍 ≤300000 req / 8GiB),nice 10、vmem 3GiB。
 - Arc 枚举 bug:nc_arc_prepare 因公共 RPC 对 deploy tx receipt 偶发返回 null,触发裸 assert 空错误 PARTIAL_ERROR(两次均停在第 3 个请求)。已修:receipt 缺失时用 eth_getCode 二分找部署块(≤12 行),本地 45 请求冒烟通过(deployment_block 1948019,range 10000,无 last_error),已同步到 U26D code 目录;ba 作业会在 Base 之后重试 Arc。
+## 更新 2026-10-11T17:18:00Z:远端 guard 崩溃(非 collector 故障)
+- 现象:Mac watcher 19213 在 16:40Z 看到 U26D control/status.log 写入 STATE=EXIT rc=1 reason=collector_exit 后尝试回存,因缺 return_sha256.json 失败(rc=1),发出 [BLOCKED]。
+- 复核:collector 3804614 仍存活(2h05m,RSS 22MB,nice 10,继续跑 Gnosis h10+);真正退出的是 guard 3804591。guard.out 末尾出现 `du: cannot access .../request_ledger.json.part`(采样时撞上 ledger 原子替换),pipefail/set -e 使 guard 崩溃并误记 collector_exit。
+- 影响:collector 仍受 nc_launch 自身 max-hours(截止 10/12 06:50Z)、max-requests、max-bytes 约束与 ulimit -v 3GiB,风险有限;但失去 guard 的 RSS/磁盘监控与自动回存。部分回存目录 nc/t106_return_20261011T141121Z 已创建但未校验,不作为断点,不删除。源数据 SOURCE_DATA 未被改动(ignore-existing 合并发生在校验之后)。
+- 处置:不重启 collector;新增 guards/guard_nc_main.sh 轮询 collector 退出并通知;collector 退出后由二级手动做回存+SHA 校验+与 ba_data 合并汇总。guard 竞态 bug 记入待修(下次迁移前修复)。
