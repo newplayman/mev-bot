@@ -22,3 +22,4 @@
 | 18:20Z | C004 定时 runner 部署+离线空跑+predwatch | c2 亲做 | predwatch PID4496 | DONE / 预飞阻塞已 ESCALATE | REPORT-C004-TIMED-DEPLOY.md |
 | 18:25Z | route_identity 补 1 次核验（UA rh-probe/1.0；新机 route_identity_ua.py） | c2 | 等一级 transport UA 新 SHA 验收 | 等依赖 | — |
 | 19:36Z | C007 k=0 机制复核（H1 同 tx/H2 同实体/H3 连发/H4 CEX；feed 录制离线，seq=块号已证） | agy flash-high / 终判依赖 | wt-c2liq-k0 / PID46765 guard46770 / 22:30Z | 进行中 | specs/C007-K0-MECHANISM.md |
+| 19:40Z | C006 验收（codex t2-liq 实现，用户 19:37Z 亲自下达） | c2 验收 | filewatch PID47752 盯 REPORT-C006 | 等交付 | specs/C006-TIMED-AUTOFIRE.md |
