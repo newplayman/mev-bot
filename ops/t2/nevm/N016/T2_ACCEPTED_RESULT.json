@@ -1,0 +1,182 @@
+{
+  "status": "PARTIAL_RAW_LEDGER_ACCEPTED_ECONOMIC_CLOSURE_UNPROVEN",
+  "source_head": "adbc0e93b65a53290a88e68a8a307b0a371e7f05",
+  "review_rounds": 2,
+  "no_more_model_reviews": true,
+  "selftest_actual_rc": 0,
+  "synthetic_case_count": 15,
+  "raw_verified_samples": 9,
+  "tron_corrected_fee_ledger": {
+    "absent_rows": 12885,
+    "rows": 2014,
+    "SUN": 2606867100,
+    "success_rows": 2000,
+    "success_SUN": 2515289600,
+    "failed_rows": 14,
+    "failed_SUN": 91577500
+  },
+  "chain_rows": {
+    "INJECTIVE": {
+      "avg30d_dex_usd": 12096822.31,
+      "arbitrageurs": "UNKNOWN",
+      "arbitrageur_top1": "UNKNOWN",
+      "known_native_arbitrage_net_per_day": "UNKNOWN",
+      "usd_arbitrage_net_per_day": "UNKNOWN",
+      "reachable_net": "UNKNOWN",
+      "infra_cost": "UNKNOWN",
+      "coverage_ratio": "UNKNOWN",
+      "classification": "低成本待命（研究暂存建议）",
+      "scope": {
+        "random_sample_tx_count": 348,
+        "actual_dex_fill_events": 17,
+        "transactions_with_ge2_fills": 6
+      },
+      "full_candidate_census": "UNKNOWN",
+      "proven_positive_cycles": 0,
+      "proof_sample_ids": [
+        "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3",
+        "3C0A6390E9ABE67185BDB28FA4EFBCFAE1E61CC4C501FFFCAABC550AF64E896B",
+        "65A817EB4CDCD6F05C6C3580F7A39193BA86F1829504AAAB14CE4043188E179A"
+      ],
+      "partial_bank_token_vectors": [
+        {
+          "erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a": {
+            "gross_in": "18388514",
+            "gross_out": "18388514",
+            "net_in_minus_out": "0"
+          },
+          "inj": {
+            "gross_in": "2417000960158485055",
+            "gross_out": "2417000960158485055",
+            "net_in_minus_out": "0"
+          },
+          "peggy0xdAC17F958D2ee523a2206206994597C13D831ec7": {
+            "gross_in": "36731048",
+            "gross_out": "36731048",
+            "net_in_minus_out": "0"
+          }
+        },
+        {
+          "erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a": {
+            "gross_in": "9251317",
+            "gross_out": "9251317",
+            "net_in_minus_out": "0"
+          },
+          "inj": {
+            "gross_in": "2433119065782937955",
+            "gross_out": "2433119065782937955",
+            "net_in_minus_out": "0"
+          }
+        },
+        {
+          "erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a": {
+            "gross_in": "20952407",
+            "gross_out": "20952407",
+            "net_in_minus_out": "0"
+          },
+          "inj": {
+            "gross_in": "5510095116458264821",
+            "gross_out": "5510095116458264821",
+            "net_in_minus_out": "0"
+          },
+          "peggy0xdAC17F958D2ee523a2206206994597C13D831ec7": {
+            "gross_in": "20933215",
+            "gross_out": "20933215",
+            "net_in_minus_out": "0"
+          }
+        }
+      ]
+    },
+    "NEAR": {
+      "avg30d_dex_usd": 192354688.13,
+      "arbitrageurs": "UNKNOWN",
+      "arbitrageur_top1": "UNKNOWN",
+      "known_native_arbitrage_net_per_day": "UNKNOWN",
+      "usd_arbitrage_net_per_day": "UNKNOWN",
+      "reachable_net": "UNKNOWN",
+      "infra_cost": "UNKNOWN",
+      "coverage_ratio": "UNKNOWN",
+      "classification": "低成本待命（研究暂存建议）",
+      "scope": {
+        "candidate_count": 8,
+        "actual_dex_fill_events": 2,
+        "transactions_with_ge2_fills": 0
+      },
+      "full_candidate_census": "UNKNOWN",
+      "proven_positive_cycles": 0,
+      "proof_sample_ids": [
+        "AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr",
+        "8xhk7dQopCWjucx6j4gbyqid5vT7uTFd5Hwa8SN9Q2YP",
+        "A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE"
+      ],
+      "partial_bank_token_vectors": [
+        {
+          "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1": {
+            "gross_in": "0",
+            "gross_out": "173078928",
+            "net_in_minus_out": "-173078928"
+          }
+        },
+        {
+          "zec.omft.near": {
+            "gross_in": "0",
+            "gross_out": "0",
+            "net_in_minus_out": "0"
+          }
+        },
+        {}
+      ]
+    },
+    "TRON": {
+      "avg30d_dex_usd": 63856419.97,
+      "arbitrageurs": "UNKNOWN",
+      "arbitrageur_top1": "UNKNOWN",
+      "known_native_arbitrage_net_per_day": "UNKNOWN",
+      "usd_arbitrage_net_per_day": "UNKNOWN",
+      "reachable_net": "UNKNOWN",
+      "infra_cost": "UNKNOWN",
+      "coverage_ratio": "UNKNOWN",
+      "classification": "低成本待命（研究暂存建议）",
+      "scope": {
+        "joined_tx_receipts": 14899,
+        "actual_dex_fill_events": 9,
+        "transactions_with_ge2_fills": 1
+      },
+      "full_candidate_census": "UNKNOWN",
+      "proven_positive_cycles": 0,
+      "proof_sample_ids": [
+        "c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+        "b5ee29d0c7b03b5e3865bb687d29d816b11d5ea42c47af51021ba73369a4576e",
+        "0dc4660728c9002190c9982b078e40f62ca1b527a4030f75cfa121c09910d6bd"
+      ],
+      "partial_bank_token_vectors": [
+        {
+          "a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186": {
+            "gross_in": "0",
+            "gross_out": "244045173360670000000000",
+            "net_in_minus_out": "-244045173360670000000000"
+          },
+          "e93085d87cefb4e36a7c52b69cf80ad98300ce06": {
+            "gross_in": "223249911307431452083836",
+            "gross_out": "0",
+            "net_in_minus_out": "223249911307431452083836"
+          }
+        },
+        {
+          "a614f803b6fd780986a42c78ec9c7f77e6ded13c": {
+            "gross_in": "0",
+            "gross_out": "450000000",
+            "net_in_minus_out": "-450000000"
+          }
+        },
+        {
+          "3487b63d30b5b2c87fb7ffa8bcfade38eaac1abe": {
+            "gross_in": "0",
+            "gross_out": "1069945389",
+            "net_in_minus_out": "-1069945389"
+          }
+        }
+      ]
+    }
+  }
+}

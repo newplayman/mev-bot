@@ -223,3 +223,5 @@ N015 T072 Qtum：9缓存SHA/8manifest GET实核，4schema200+4本机API错误，
 | N016 T076审计 | NEAR/Tron/Injective各3raw SHA已核 | 经济medium失败，strict0拒用，日净UNKNOWN | 可达覆盖UNKNOWN | 成本UNKNOWN，旧49USD拒用 | 原生账本部分可证；high最后一档修复 | 去重/同owner/receipt fee缺陷实证 |
 
 | ARCHWAY T076最终 | 736SHA/184时序高/1IBC tx | feegrant fee257219100000000000aarch非套利净 | 净覆盖UNKNOWN | 爆发UNKNOWN | 低成本待命（研究暂存），N016不重派 | 5原文tests PASS，不推全链0 |
+
+| N016 T077三链终轮 | NEAR/Tron/Injective9raw+15合成tests，原始部分接受 | 套利人数/top1/原生及USD日净UNKNOWN | 可达净覆盖UNKNOWN | 设施UNKNOWN | 低成本待命（研究暂存建议） | 两轮停止，经济闭环未证；Tron2014顶层fee2606867100SUN非套利日费 |

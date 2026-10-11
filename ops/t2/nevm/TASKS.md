@@ -313,3 +313,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T03:19:43.626826+00:00 | N016经济首轮FAIL→high一次 | codex gpt-6-luna high45min；medium反例失败证据T2-AUDIT-T076 | nevm/n016-economic | RUNNING executor3164 截止2026-10-11T04:04:00.914599+00:00 | 9raw核实，固定owner/A/strict0拒用、重复外部fill反例true；只离线修复，最多二轮 |
 
 | 2026-10-11T03:19:43.626826+00:00 | N015-ARCHWAY T076有限归档 | luna medium+736SHA/5raw tests | sourcec7c8744c | LIMITED_PUBLIC_BLOCK_TX_FEEGRANT_LEDGER_ACCEPTED | 1IBC feegrant交易，经济UNKNOWN；N016不重派 |
+
+| 2026-10-11T03:33:50.120805+00:00 | N016 T077两轮部分接受 | luna high45min rc0+15合成tests/9raw；两轮到限 | sourceadbc0e93 | PARTIAL_RAW_LEDGER_ACCEPTED_ECONOMIC_CLOSURE_UNPROVEN | duplicate fill已修；Tron顶层fee剩余缺陷实证，2014fee总2606867100SUN独立修正；经济UNKNOWN、不第三轮 |

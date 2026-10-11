@@ -1,0 +1,326 @@
+{
+  "source_head": "adbc0e93b65a53290a88e68a8a307b0a371e7f05",
+  "actual_selftest_rc": 0,
+  "synthetic_case_count": 15,
+  "old_counterexample_fixed": true,
+  "raw_three_per_chain_checks": [
+    {
+      "chain": "INJECTIVE",
+      "candidate_id": "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/raw/injective/txs_h186731901.json",
+      "sha_verified": true,
+      "raw_detail": {
+        "txhash": "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3",
+        "code": 0,
+        "spot_trade_count": 2,
+        "order_hashes": [
+          "dWqenWC6kqKdY+kzjhPUdokIoeDdsfPGcYtXU5iBJ/s=",
+          "po6wQ4PXMiHBYWboSipCqToDqnpIRivSIbd6FwqqYY8="
+        ],
+        "proven_control_as_claimed": "inj1msu93x59wkgjnyh7z2ulx0hy7tmk2uxx0vzzcw",
+        "gross_vectors_scope": "bank coin flows only; subaccount exchange balance/market assets unresolved"
+      }
+    },
+    {
+      "chain": "INJECTIVE",
+      "candidate_id": "3C0A6390E9ABE67185BDB28FA4EFBCFAE1E61CC4C501FFFCAABC550AF64E896B",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/raw/injective/txs_h186731901.json",
+      "sha_verified": true,
+      "raw_detail": {
+        "txhash": "3C0A6390E9ABE67185BDB28FA4EFBCFAE1E61CC4C501FFFCAABC550AF64E896B",
+        "code": 0,
+        "spot_trade_count": 2,
+        "order_hashes": [
+          "FfeZqbsBi04Ob1mO+5rWV0stpIpQGHedmSGBMr9YsSg=",
+          "po6wQ4PXMiHBYWboSipCqToDqnpIRivSIbd6FwqqYY8="
+        ],
+        "proven_control_as_claimed": "inj1msu93x59wkgjnyh7z2ulx0hy7tmk2uxx0vzzcw",
+        "gross_vectors_scope": "bank coin flows only; subaccount exchange balance/market assets unresolved"
+      }
+    },
+    {
+      "chain": "INJECTIVE",
+      "candidate_id": "65A817EB4CDCD6F05C6C3580F7A39193BA86F1829504AAAB14CE4043188E179A",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/COSMOS/20261010T204320Z-high/raw/injective/txs_h186731901.json",
+      "sha_verified": true,
+      "raw_detail": {
+        "txhash": "65A817EB4CDCD6F05C6C3580F7A39193BA86F1829504AAAB14CE4043188E179A",
+        "code": 0,
+        "spot_trade_count": 5,
+        "order_hashes": [
+          "enNUQMJcG6Q7Ec+gOAYs/IvNqjfotU7RlnIBdFmm95E=",
+          "po6wQ4PXMiHBYWboSipCqToDqnpIRivSIbd6FwqqYY8=",
+          "KeOmytGBp38sWxlOP/pBWN7SogGDd2H3vkT1c2059HI=",
+          "yojD0ogeFknHPCaIgsGV5QAx1QA8voczlhIo8AJ/xws=",
+          "BR4BeE0o3029F5Oot6o5J4wFK/iVJaspmX+/zmBlP98="
+        ],
+        "proven_control_as_claimed": "inj1msu93x59wkgjnyh7z2ulx0hy7tmk2uxx0vzzcw",
+        "gross_vectors_scope": "bank coin flows only; subaccount exchange balance/market assets unresolved"
+      }
+    },
+    {
+      "chain": "NEAR",
+      "candidate_id": "AQ5G7fnvTmghyCZvFNA2yaUkSKzSgmaB62Kt3pXvsoUr",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/tx_status_1_AQ5G7fnvTmgh.json",
+      "sha_verified": true,
+      "raw_detail": {
+        "signer": "d2f09254017a2ea790178ba7f65c53de675d65aadbb3b5e83af3f68722682af2",
+        "raw_ft_transfer_vectors": {
+          "17208628f84f5d6ad33f0da3bbbeb27ffcb398eac501a31bd6ad2011e36133a1": [
+            173078928,
+            0
+          ]
+        },
+        "receipt_tokens_burnt_yoctoNEAR": 2472463609927500000000
+      }
+    },
+    {
+      "chain": "NEAR",
+      "candidate_id": "8xhk7dQopCWjucx6j4gbyqid5vT7uTFd5Hwa8SN9Q2YP",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/tx_status_7_8xhk7dQopCWj.json",
+      "sha_verified": true,
+      "raw_detail": {
+        "signer": "jcopia-zec.near",
+        "raw_ft_transfer_vectors": {},
+        "receipt_tokens_burnt_yoctoNEAR": 485633961043900000000
+      }
+    },
+    {
+      "chain": "NEAR",
+      "candidate_id": "A2tUAXkQsCnBqNHUM7iFMdC9GLYKEDwxDxfyJRUvdWqE",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/NEAR/20261010T204320Z-high/raw_rpc/tx_status_2_A2tUAXkQsCnB.json",
+      "sha_verified": true,
+      "raw_detail": {
+        "signer": "metallic_phantom3.user.intear.near",
+        "raw_ft_transfer_vectors": {},
+        "receipt_tokens_burnt_yoctoNEAR": 837283191542100000000
+      }
+    },
+    {
+      "chain": "TRON",
+      "candidate_id": "c6957d686045726f5f8d7c409807aadeb991c19766d55e671ea8f2d269bdd596",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997001.json.gz",
+      "sha_verified": true,
+      "raw_detail": {
+        "caller": "0x97de0034b0cbf057846ef95508c5338181ca0004",
+        "vectors": {
+          "a4c742b03014d2fd0e45e8a3b307b7bfb9f0f186": {
+            "gross_out": "244045173360670000000000",
+            "gross_in": "0",
+            "net_in_minus_out": "-244045173360670000000000"
+          },
+          "e93085d87cefb4e36a7c52b69cf80ad98300ce06": {
+            "gross_out": "0",
+            "gross_in": "223249911307431452083836",
+            "net_in_minus_out": "223249911307431452083836"
+          }
+        },
+        "receipt_top_fee_SUN": null
+      }
+    },
+    {
+      "chain": "TRON",
+      "candidate_id": "b5ee29d0c7b03b5e3865bb687d29d816b11d5ea42c47af51021ba73369a4576e",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997341.json.gz",
+      "sha_verified": true,
+      "raw_detail": {
+        "caller": "0xb1bd0611ffca9eceaf0cea5d380876e98c6f1e44",
+        "vectors": {
+          "a614f803b6fd780986a42c78ec9c7f77e6ded13c": {
+            "gross_out": "450000000",
+            "gross_in": "0",
+            "net_in_minus_out": "-450000000"
+          }
+        },
+        "receipt_top_fee_SUN": 1117000
+      }
+    },
+    {
+      "chain": "TRON",
+      "candidate_id": "0dc4660728c9002190c9982b078e40f62ca1b527a4030f75cfa121c09910d6bd",
+      "raw_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997381.json.gz",
+      "sha_verified": true,
+      "raw_detail": {
+        "caller": "0x00a9503b281d2d143159ae0bda91c8e896fa854e",
+        "vectors": {
+          "3487b63d30b5b2c87fb7ffa8bcfade38eaac1abe": {
+            "gross_out": "1069945389",
+            "gross_in": "0",
+            "net_in_minus_out": "-1069945389"
+          }
+        },
+        "receipt_top_fee_SUN": 1467000
+      }
+    }
+  ],
+  "tron_top_level_fee_audit": {
+    "absent_rows": 12885,
+    "rows": 2014,
+    "SUN": 2606867100,
+    "success_rows": 2000,
+    "success_SUN": 2515289600,
+    "failed_rows": 14,
+    "failed_SUN": 91577500
+  },
+  "tron_raw_file_sha256": {
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996961.json.gz": "eb8237c554fa348ff52a92c578164952a01c10245ef45fd8da4b3096c4d61d1b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997441.json.gz": "416c97937b294c7b56eb8562b6bed7ee0413576ebafad7e78d980500f7b6ce95",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997321.json.gz": "f86ba90e6967b5904872161018656f245e094ef0bcedf7585e97045d3a43b276",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996721.json.gz": "ceab9ed31d19c82bbb9edacfede61aeb706eac9b031f42b569b4d73b0b85115b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996461.json.gz": "4fcb89e0ff0ed9fb1944c492548554cd8ef31f701f9cea457ac6a0708e5990f5",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997061.json.gz": "6399d0c4e05a44a0f7b6e5b5236288154a82f81e84960a34907472482c434a31",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996781.json.gz": "c376a385de1b8d3e2a1e68ae272e3ffa409da5705b30484564407b60d5c782a5",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996301.json.gz": "8277f875b355ab467a0c8b1107e67f104005873671b19e028581aa7d4776b2be",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997381.json.gz": "2a669e580f89ae21a161ca5794008650b23f8e25e6ffcfeb56cafa403e740a9b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996801.json.gz": "959489cb66ef3272f9c8e261908c5cbcd5bde935be3c05ef0144f59dd1b686f4",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996641.json.gz": "f9af6b2c8d45766ff5a2991743a0740aad9a0811cf73edbbc77bfd23fd5c1182",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997241.json.gz": "440702bd484b6bcbeb75297b0319efadac3d287ee21f8d849ce3f566aadb2fdd",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997101.json.gz": "c982c90ab1a6a61bc6fd29a4fe3220fa08ee62a2dca0932906ac1160ab953bd2",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996501.json.gz": "ec32b72a7c72195f7ca86f0644ff7b6268277fed1f87fb74a67969f558d032d8",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996861.json.gz": "c0197aacdd8da4f089493f15b14e5f33674996bb864e273039cf68e3d2dae260",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996621.json.gz": "74449903471fed303bad9178cb656df4e698ead23af68541012f3e04ccc8baf7",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997221.json.gz": "8cc6b381f8b4fce65bde5775dfbfa4c890815fec4c990775de918ad2f2de84b1",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997161.json.gz": "0317afe5d523ef3d1bc4c4ee73abbe4af93b5fef2a1c75399c260e8b07a4ad46",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996561.json.gz": "231b898a42fddd3787de8b2518110194bfee3f0b2e2fc83c2cff765c60f7cd6a",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997281.json.gz": "60aeceb72fdbae3bf45bf3e9648c247da3034b9d0b9984cac94bd39422523296",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996681.json.gz": "7a2c95e217eca4e976f9ab6627dc76fde39bd5e8bc49defddfbe112e941f1a1c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996901.json.gz": "55f3d8e0053e29f57e0a5aa4300216da2fca34f1f4a6abc5cc1f7ea7126b88b8",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997421.json.gz": "24a3cdcea3fcfdebdd4a68de9cc2e15b2a07cfc66fe9de64dcebaa0040cb5dcf",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997341.json.gz": "ba1fc536970272fcb8b25efe4bf733592b732a5a8c7677047e8c29e9d87ed9a3",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996741.json.gz": "a59d2573212c0a3e105e2ceb8157f2eaf956c4e36736e76adb4119904f91e49f",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996401.json.gz": "71b803910a7e2da433275b0a096d0827c94a1df82ed80a3f8a665746ba504089",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997001.json.gz": "c03ec29100676888c3b60a9dde0475bbaa273caa1e4721de58b756033e69edff",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996361.json.gz": "391a1c77f233534e9ac77fb15b84f1b317694c34047da914b08c8e23243b2d19",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996881.json.gz": "38a2e9d5a07f49ee4e05ca87c1de7aea5e3d98bf12725ed6783ba29efec4e8b3",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997121.json.gz": "18ae94c833e3e1a8fef2eeb1bac3d66e93957abd539d994fc2ec9b4aecf3108c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996521.json.gz": "156ab094328ccd7420a5355587aadf07ccb69b135e89262b818cade9291b9064",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996581.json.gz": "ad5d5df5727e14c141d0c53314191fb13f52596e68f509d1a95c8c67f7e38f3c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997181.json.gz": "e28ba0735efd23499881c2946618eed941d0954f240c83540883fd1c6b1e4886",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996821.json.gz": "c7161f4a89921a822bc7f48db1365bab615c85285eb7e16d11e63ac141085559",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996661.json.gz": "09c074a13c8e0dbc188eb6e72a8fe9ad0e7cebf73eb9ccae3208f2a8870d0a67",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997261.json.gz": "ebd4358a454c5566e884cb2d66e0ba9e62be424a152fba1bfb08469b2f78308a",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996441.json.gz": "ab1bb9c12638d9f462203ee698c681c6bcfe6ec4a2a7438a5b3f0351583de643",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997041.json.gz": "e1c47ffc446d002060c206b7092fe503ee4707eef5019b75daf485dcba395164",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996321.json.gz": "31e5b8028119392ea5991218afdc533995862b50699292b47f62fc08aae4086a",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996941.json.gz": "e40f21118ead42bcc2e1d4c9041f8e206b1904f160460c7efd48932142633a85",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997461.json.gz": "bddf81cbb102f6c8d7ea50add5b3142e01dc69489c51539ad3360d38f1710b94",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997301.json.gz": "d92de0e84015b0de97404713a1d5ad43651b3bdd64271b1591ef3e055b2489a4",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996381.json.gz": "e1c68584fbb03d1aa0d65b39666997a841e93800ab0597f587f8f2f35219e64c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996701.json.gz": "983404f0ea9e48148817d953a7e6613ee1a926588c787e76d3047a165a381c13",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996421.json.gz": "75af9a871554f8a7726ac422c8ac533809393bf293828288e079b0cd0d2aa2d5",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996981.json.gz": "b1578a2d174289f123522cc87126a63843f768dbfad9cdce2ab74b490d1c74cb",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997021.json.gz": "c2d781d51005839d127a297c3604f4f69897492118defdccfa27f07e340baea6",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996341.json.gz": "dc09c9cf6ae22373803942b279548dc2be078161a91a2f1a6b1a4ea57a480798",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997081.json.gz": "e53fd33236c293006bc73b45bc560e6e0385ef99f37e6a8ef2365f47fb0cb6b5",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996921.json.gz": "b0439fd06ead3e2e65388424b73fcc8b5d341c9339840ec30016a905f58dd94b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996481.json.gz": "4b98888a648809dfa512ef979fc7a31d59a16f2b1b8f91fc6720e0360380e42a",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997401.json.gz": "037cf6619c5b171f0b6cf90ceb8dbd2831d8bc1669f694b17623b9291c3f7d32",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997361.json.gz": "54057b879251d931e86a83e1344498db19769faefa1c330833f71592726b69bb",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996761.json.gz": "f2d35fb801a1f71a466f6835eea2a0b7e03298da4f5642eff8c65f32e73b511e",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997141.json.gz": "e4e327b404985dbeca6e0386bc99f99306f30a059c926b1169106ee388dcec2e",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996541.json.gz": "4248cabcb7184553465549789835ff266cf058523c11b2056f25527f55e690da",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996841.json.gz": "b0e43f8a1caa8973bb2fbcddfbbb1526cf9d47d3a99f0eaf224e7fc0fb939210",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996601.json.gz": "187ab0820d3853096041a97219c3a31dd6810f0020f75ebc5f489ce5fba6b49b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86997201.json.gz": "5ea230e0ca62ed705495fb0061014e70dc48b270351138e9b97a1b87a43e6f52",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/receipts/receipts_86996281.json.gz": "4a7370504c00b6c23d34d7a433748c02ff0841d709c8cabf2163ca324a3be416",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997281.json.gz": "0f0d2d0eb0c1d4af34ad1292f6676da8f9e57d0a7c7a0280ba285c77ad6bce02",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996681.json.gz": "4731d875594fd2322c7baffa856a8e2619ddd3a58aee33e6474022e9eb1b1ce8",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997161.json.gz": "6620fdb5f71d55b09e81bda61ebdbc4046c0d197ba0a9ce68a9368a2b07b0e86",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996561.json.gz": "8abd2fce443f9f5390d98e96cf594da7257f88abb1ce4b8414ea403ad7cce69f",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996621.json.gz": "d77dd95f8ee52dc75054523c66f048654129c04c11a26a6064db7f54b52be867",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997221.json.gz": "de0c7a99bdcdd2d315ca0e3da16b34eed765ec1a3c82de8d14167b170a1ec2a0",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996861.json.gz": "8446782bbfaf8de13acd3eb83cd9aa5423f48d611a87df684fde59af95389e8c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996361.json.gz": "2a3f0f0b3c81a7ee9285ceb18d6d4f865e1e1c1c4d93052e38357fed63c74331",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996401.json.gz": "cbb829c57595af16481fc0e1f014e97080e2966429f754ea7628182c5bcdde31",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997001.json.gz": "052e6b4ed2caf7898d3bfc0852ab72b0fef7473f9b2b82f738926674a99f0999",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997341.json.gz": "db9c0d7a096f3b95ca057b7fc7d1fe09ac227dadf6147734504431e7a5ecb7ad",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996741.json.gz": "d2fb6833810edd530426619c9e4903c3ed35fa0b017d58231fbf155976b60caf",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996901.json.gz": "1eabb18e08ed4580dac41ea656c00c39df29adb0a7c55e577444abaabd0a1bbd",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997421.json.gz": "3e0679ed748d350d1ad9a3066cd48393cc484f055e931b99c703d21fa10a82ef",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996781.json.gz": "93788c4f3da52b18ad6bc183e3bb63655817588feef556e5a9d1b97bf920b334",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997381.json.gz": "6da235198ffa219509d4e2d23b861b5c71a36a5034e2c675f2765ccf71c2c0bf",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996301.json.gz": "51d0b29c7efe1ea26cd16875952b0aa5278918c1d19ab57e06a16ae446a7ecc8",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996461.json.gz": "98715c3478c6f973fa7944cbf16258c286ea6801f0f60f98b87409cc4ec4bd82",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997061.json.gz": "b9ed82bac11506c55fa51bc511ca8cd58a23caa26eac7c3465889d89c72132fb",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997321.json.gz": "29ed6e7010df14cf2c7a51c3689701b6b42b162ec0f11f1052b15250ece10ff8",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996721.json.gz": "43fc61205adff853980a649ca5b1e620dd2a12cf19ab9093cabfc82cbc111927",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996961.json.gz": "106ae92b3974b95f9894eef22630867b60063c78563a937cd8d2f75a76b215b9",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997441.json.gz": "4eb63145d781c4ff5486317b841ea042dc31b4fad40f9f9ef9a061f5d4528d6c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997101.json.gz": "ac728225287471d32553f1f0b686c78b5820adbf6d8d17bb7956db6ca21e731f",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996501.json.gz": "625d6b645ea688f8b6ea65b856e4f9a485c30b7e97b9565735473cc94fd8e163",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996641.json.gz": "e11290c9b94148183bd57322b0f71118b855a909991c72a9f15178edb060ae6c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997241.json.gz": "f6a2e4576e1e5febd6f8277e765349ca3c11bd353179704dcb3f01271b585996",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996801.json.gz": "dfa9f22a8cb0f6b659974237cab715f18ef58b064b4bb8ea5836fff15a92f518",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997361.json.gz": "0384efc456950be2f6aead05ec5488961aa73ca1d1303709685b7522991acd9c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996761.json.gz": "7480fabfae18a943505c0fe23d600ffb0e9256270c03179221eb2a9bf5bbca36",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996921.json.gz": "76b89bb67e8db782364dda6ebb796251add935bcd636b9b888a6df2cef141b82",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997081.json.gz": "a83e39c92199e79771ba73e3706a9eb5c671bfd739ad22dca98899082566f947",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997401.json.gz": "9fcd3e840d8c189984dac3e949fb042117854028ee7f349a1cf7bf24d4362dcd",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996481.json.gz": "a579469c8164ec1c0ca4d855f0e46792e1f4957f08391349b2b0955b74654d3e",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996341.json.gz": "29142b37bc094510d5a465a3dbba70a80589e3ad61dea68edc1b5105c12d99ea",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996421.json.gz": "ed29678d24a38a9f1268f0756068d73c6a930c44f80cf0b6c1573ea574a852c3",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997021.json.gz": "aa1eda898b372fd76c0c7ad3ae32cbe43ab6813311aa71d8c69c7d2877f362ea",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996981.json.gz": "3dc51765a90dd5a7bcf36b084c898335da7a381a7750948fcb0a0f6caf1893dc",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996601.json.gz": "ded68757a42b0db2b167725a6674a4aa5309814f550df4071dfbda8cdb704a45",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996281.json.gz": "e64f59bfcb1d6cd2e10cd7ac709259634ebab56377f79a65f4c4144772ef8508",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997201.json.gz": "a71965e1dc2deba332c7dd5a1ca636e18010eeef21fe4a4a53c45c8864817334",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996841.json.gz": "5c481dffe2e6b1ed2228858bda5863c7b2af95b5d94e06c6d46244ac012f511a",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997141.json.gz": "4d75de689c1a4c8da4b595264ca846aed86251105e4bb11b1d4fa67317b99d3b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996541.json.gz": "49ad0de095cf59d3982b679c125a587c1d74361921bf61d1bd7f9a6cf0252c76",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996661.json.gz": "71d0a03563e91700c8520f8a259419dc5a98e676a45bf0b243e865c74f0aadcc",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997261.json.gz": "b142545c347bcb6bd3a7eb895f92a72ba6b40ad685edfa7d2af496b0ce5362c0",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996581.json.gz": "d8f06a7422934792dac5cdb46b492a43c9e2f7d0bd98d20c988f5465dce801b0",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996821.json.gz": "1f2d300bfbc7b277db2df9943e5bf468058a42ef427854f72d42a817335e986c",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997181.json.gz": "c053a472bd0bb33de85f67abbcdea5080431040efe71ba94d3d1fc6a39f71ec6",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997121.json.gz": "b05ae1177391cbdb13f5da78346f078dc549e0ca1ae055fa2abb978e5b4b53fc",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996881.json.gz": "a46d1c393780677c68b69254b7e3055855f0f3bab1d522b5c6358cf6a026128b",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996521.json.gz": "ff6599472ce419e7bedcf49b8025934513b14434d40755b75f699ee9081037d8",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996381.json.gz": "398fb9d6b4ce50c36b966f11bd3edac1f875da5564fde265d44b40e328880428",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997301.json.gz": "5bad4c36dffe99711579b0bd4a1f4045b9b1af9511155b491becbda0f30f0038",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996701.json.gz": "3d7d3f1a7de081716b158db562f1397d67fdbc9125bc39d796b0b95f678ef1e2",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996941.json.gz": "e6ec3c8bc0f43e3999db6a98e49acc41c5c9f255f054941402640b5c7532cec2",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997461.json.gz": "e8bffafad5e9a66ad3d9d7e9b0d8c8c2cb22d4f8998d0e3dc53956a438e894ae",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996321.json.gz": "6dc6937d1cb7345261b01f23e015e0b981f3d9c7722a42ab18f1f11e1210c468",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86996441.json.gz": "188dc9d93a7a1a943bfb145195c041b068aab6acc1dc937bab969c3de35b9499",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/TRON/20261010T204320Z-high-luna/raw/blocks/block_86997041.json.gz": "5ec5b9afb3af339500ea113d50d3ead39f8b8f1833d945229bc4bd91ce041fba"
+  },
+  "remaining_counterexample": {
+    "real_txid": "020e96b4e59effd5eb750c0f373c02242181b009b6b232f52586d3966b51ef12",
+    "actual_receipt_top_level_fee_SUN": 268000,
+    "actual_adapter_fee_rows": 0,
+    "error": "adapter reads receipt.receipt.fee, actual available field receipt.fee"
+  },
+  "accepted_scope": "raw bank/token vectors and fill metadata; not economic closure",
+  "rejected": [
+    "all 14899 Tron fees absent",
+    "strict0 as complete census",
+    "caller/subaccount top1 as arbitrageur concentration",
+    "full economic closure claimed"
+  ],
+  "all_three_arbitrage_economics": "UNKNOWN",
+  "review_rounds": 2,
+  "no_third_review": true,
+  "injective_raw_unit_and_bank_flow_checks": [
+    {
+      "txid": "0434D9B8050F7CA86F5EB93388E528BAA59A0A2220001F2E90B57A3EBF2238D3",
+      "spot_quantities_prices_fees_actual_match": true,
+      "bank_gross_vectors_actual_match": true,
+      "raw_trade_count": 2,
+      "economic_interpretation": "contract-controlled subaccount evidence, not signer arbitrage profit proof"
+    },
+    {
+      "txid": "3C0A6390E9ABE67185BDB28FA4EFBCFAE1E61CC4C501FFFCAABC550AF64E896B",
+      "spot_quantities_prices_fees_actual_match": true,
+      "bank_gross_vectors_actual_match": true,
+      "raw_trade_count": 2,
+      "economic_interpretation": "contract-controlled subaccount evidence, not signer arbitrage profit proof"
+    },
+    {
+      "txid": "65A817EB4CDCD6F05C6C3580F7A39193BA86F1829504AAAB14CE4043188E179A",
+      "spot_quantities_prices_fees_actual_match": true,
+      "bank_gross_vectors_actual_match": true,
+      "raw_trade_count": 5,
+      "economic_interpretation": "contract-controlled subaccount evidence, not signer arbitrage profit proof"
+    }
+  ]
+}

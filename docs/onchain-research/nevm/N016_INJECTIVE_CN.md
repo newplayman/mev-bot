@@ -1,0 +1,11 @@
+# N016 INJECTIVE 最后两轮部分验收（T077）
+- source `adbc0e93b65a53290a88e68a8a307b0a371e7f05`，高档rc0、自有git status干净；15合成tests实际通过。
+- 旧重复外部owner成交反例现strict=False；去重/同owner/失败状态守门修复。
+- 原始样本逐链3 SHA/交易关联已核；本链：348tx；17v2 spot trade、17v1身份配对线索；3raw quantity/price/fee/subaccount与bank gross实核，market资产与交易所subaccount净变动未闭合。
+- 在位套利者数量/套利者top1：UNKNOWN；caller、sender、合约subaccount分布不可替代。
+- 严格正循环已证0仅检测观察，完整循环候选与资产全覆盖UNKNOWN，禁止推全网0。
+- 已知套利净额/天（原生及USD）、同actor完整失败费/小费：UNKNOWN，原始转账毛流和burn不当套利净额。
+- 免费执行成本、可达净利、净覆盖比与FOMO：UNKNOWN；旧49USD报价排除。
+- 三档低成本待命（研究暂存建议），不能证明执行可达，也不按100USD判关。
+- 仅接受原始账本与fill字段；high Tron仍错读嵌套fee，原始顶层fee独立修正见T2-AUDIT-T077。
+- 两轮到限，自主部分接受，不第三轮/自用sol；统一函数源档仅存档，不导入通用经济检测器。
