@@ -417,3 +417,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T13:10:31.835778+00:00 | T113 NC迁移medium验收与high返修 | codex gpt-6-luna high 第二档一次 | 7ca84877；3raw SHA/2pytest通过；handover僵尸等待及无恢复trap拒收 | RUNNING 55441/watch55439 deadline2026-10-11T13:55:01.014941+00:00 | NC旧窗口继续，不硬杀；prepare safe-boundary/finalsync/原ledger/deadline，由二级验后起 |
 
 | 2026-10-11T13:32:23.913689+00:00 | T114 NC迁移high两轮验收+控制实启 | luna high退出；二级必要CLI小修 | 9source SHA/3raw SHA/2control tests | HANDOVER_CONTROLLER_RUNNING 59342 | 等新child最多15min，安全Z后final sync/原ledger/deadline续；尚未迁移，不再派模型 |
+
+| 2026-10-11T13:55:24.677309+00:00 | T115 amd-mi50负载规则 | 二级只读核实 | 4runtime配置家庭节点引用0 | ACK_NOT_APPLICABLE_CURRENT_ROUTE | 本线U26D/Mac轻量；未来amd nice10/≤16线程/落后>50自动暂停，未访问节点 |

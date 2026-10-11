@@ -142,5 +142,15 @@
     "phase": "waiting fresh unique current child before migration; no signal yet",
     "other_nevm_remote_data_bytes": 659620,
     "original_deadline_utc": "2026-10-12T06:50:21.650437Z"
+  },
+  "home_node_rule_ack_t115": {
+    "received_user": "13:58Z",
+    "recorded_utc": "2026-10-11T13:55:24.677309+00:00",
+    "scope": "amd-mi50 jobs only; nevm routes external API to u26d and has no assigned amd-mi50 job",
+    "nice": 10,
+    "aggregate_thread_max": 16,
+    "nitro_lag_pause_blocks_gt": 50,
+    "threshold_source": "existing INBOX12:25 explicit >50; 13:58 strengthens enforcement without replacement numeric threshold",
+    "action": "no amd SSH/jobs/resource changes; register rule for any future assignment"
   }
 }
