@@ -421,3 +421,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T04:35:55Z T163 BA9abb7a13第二最终部分接受09828cae：7tests37SHA/17原pairs/36父整数复算，positiveNOT_FOUND/fullUNKNOWN，3failed2single；M未改。新BB M标准V2 Sync信息事件功能非第三审，明确不计Swap/flow，medium37612/守护37613 wrapper37609/守护37610原05:05:31Z截止，17pairs纯离线actual1≤2。
 
 - 2026-10-11T04:42:06Z T164 BBfcc526ac首验接受合入183039ff：source13/main14tests/36SHA/3复跑/17原pairs39Sync/2真实observablepositive；fullclosure/netUNKNOWN。新BC冻结Bera/Pulse高候选重算，medium47655/守护47656 wrapper47652/守护47653，05:11:31Z截止400inputs100pairs不新采/不母第三审actual1≤2。
+
+- 2026-10-11T04:47:29Z T165 BCc92e30c3首验拒绝：5tests过，但10actor其实asset/stdout3example冒10positive，父242reads/manifest202漏40raw且无budgetgate。最终high51779/守护51780 wrapper51776/守护51777原05:11:31Z截止，cached统一预算/原字段分母修订actual1≤2。
