@@ -1,0 +1,14 @@
+{
+  "task": "R044E-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044E-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044e-luna-medium/ops/t2/liq/T001/R044E-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T01:22:39.470300+00:00",
+  "deadline_utc": "2026-10-11T02:07:39.470300+00:00",
+  "rationale": "Tier1 explicit01:25Z direct medium45min offline state root-cause; zero RPC",
+  "worker_pid": 70290,
+  "wrapper_pid": 70289,
+  "independent_guard_pid": 70291
+}
