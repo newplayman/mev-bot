@@ -1,0 +1,14 @@
+{
+  "task": "R045r-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045r-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium/ops/t2/liq/T001/R045r-LUNA-MEDIUM-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T04:28:24.567735+00:00",
+  "deadline_utc": "2026-10-11T05:03:24.642921+00:00",
+  "rationale": "same medium original budget once: actual contradictory receipt logsets counted success",
+  "worker_pid": 32841,
+  "wrapper_pid": 32840,
+  "independent_guard_pid": 32842
+}

@@ -1,0 +1,42 @@
+{
+  "candidate": "fd009006",
+  "root_pytest": "4 passed (0.05s)",
+  "full_run_exit": 0,
+  "output_matches": [
+    "summary.json",
+    "events.json",
+    "events.csv",
+    "coverage.json",
+    "raw3.csv",
+    "missing_evidence.csv"
+  ],
+  "manifest_checks": 13,
+  "raw3_verified": [
+    "0xf861b0de1f46d5bf5828fefb556fc9b8d653b153c1b0131df55e05112ea83b26",
+    "0x27f1520814c22fa886b0b09d02dfc6db7c4582a5f4d9cdb00aa56cc26273e941",
+    "0xd375a85bbb3cc049c3959b906ba72ae458c86acdf239a61ca7669b6c7ed5339d"
+  ],
+  "counterexample_counts": {
+    "decoded_candidate_shape_rows": 2,
+    "deduplicated_identity_rows": 2,
+    "getLogs_topic_rows": 2,
+    "receipt_backed_success_rows": 2,
+    "receipt_topic_rows": 2,
+    "total_topic_rows_both_layers": 4,
+    "verified_deployment_rows": 0
+  },
+  "repair": {
+    "task": "R045r-luna-medium-small-repair",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045r-luna-medium-small-repair",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium/ops/t2/liq/T001/R045r-LUNA-MEDIUM-REPAIR-SPEC.md",
+    "start_utc": "2026-10-11T04:28:24.567735+00:00",
+    "deadline_utc": "2026-10-11T05:03:24.642921+00:00",
+    "rationale": "same medium original budget once: actual contradictory receipt logsets counted success",
+    "worker_pid": 32841,
+    "wrapper_pid": 32840,
+    "independent_guard_pid": 32842
+  }
+}
