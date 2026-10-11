@@ -397,3 +397,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T03:26:36Z T151 AVa7952c64第二最终有界接受：source9/main11tests/556inputSHA/5原pairs与M复跑；550raw/53pairs/3failed+2singleSwap；父排序+method/fullFlag冲突小修，两hashseed实际CLI一致。所有requestbindingUNKNOWN，真闭环/net/G015UNKNOWN，M/AU未改。
 
 - 2026-10-11T03:28:04Z T152 自提AW新冻结G027原quote/rate币种时序+账本证据索引；理由旧交付待父验，非第三审/不改G027；≤600files/2原cells/zeroRPC。medium worker4985/guard4986 wrapper4982/guard4983 deadline2026-10-11T03:57:35.451628+00:00，actual1≤2；字段定向读取节省GPT。
+
+- 2026-10-11T03:34:17Z T153 AW85a1276e首验拒绝：6tests/205SHA+4outSHA过，但181真实prepost请求被合成97key/265duplicate，账本SHA漏、坏SHAcell未隔离；最终high6511/守护6512 wrapper6508/守护6509原03:57:35Z截止，actual1≤2。
