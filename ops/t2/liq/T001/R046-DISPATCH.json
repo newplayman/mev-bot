@@ -1,0 +1,30 @@
+[
+  {
+    "task": "R046-runtime-luna-medium",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-runtime",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-runtime-luna-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-runtime/ops/t2/liq/T001/R046-RUNTIME-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T07:59:56.136272+00:00",
+    "deadline_utc": "2026-10-11T08:59:56.136272+00:00",
+    "rationale": "explicit tier1 R046 starts luna medium; runtime funds-path exemption and analysis specifically assigned; max2 luna",
+    "worker_pid": 22657,
+    "wrapper_pid": 22655,
+    "independent_guard_pid": 22658
+  },
+  {
+    "task": "R046-analysis-luna-medium",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-analysis-luna-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis/ops/t2/liq/T001/R046-ANALYSIS-SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "start_utc": "2026-10-11T07:59:57.140272+00:00",
+    "deadline_utc": "2026-10-11T08:59:57.140272+00:00",
+    "rationale": "explicit tier1 R046 starts luna medium; runtime funds-path exemption and analysis specifically assigned; max2 luna",
+    "worker_pid": 22865,
+    "wrapper_pid": 22864,
+    "independent_guard_pid": 22866
+  }
+]
