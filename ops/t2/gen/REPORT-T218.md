@@ -1,0 +1,14 @@
+[DONE] T218 13:58Z节点保护要求登记；动态暂停守护已派
+- 父SSH实际扫描/proc按cwd：amd-mi50当前gen研究作业列表为空，旧G-H作业已退出，无需即时停止进程。
+- 采用INBOX12:25既有>50块阈值：运行中超限自动暂停本线研究作业，UNKNOWN/错链/过期同样拒准入。
+- 新功能luna medium84126/wrapper84123/双守护84127+84124 kill0均活，gen/gh-node-load-guard。
+- 截止2026-10-11T14:42:21.447636+00:00，08:15Z临时模型安排；新控制功能非G-H科学第三审/不模型常驻监督。
+- AMD nice10、单4GiB/研究总8GiB/总实际线程16；OMP等设1并核/proc实际，不拿env当线程约束证据。
+- 总负载统计全部研究线，只SIGSTOP/SIGCONT登记且PID starttime/身份匹配的本线worker，不动其他线/nitro。
+- >50停，<=20连续两样本可恢复本人暂停的job；每5–10s动态检查，证据<=15s新鲜。
+- 找不到合法实时upstream当前failclosed；既有public403/旧probeUNKNOWN不冒PASS，不新增付费/key2额度。
+- 代码/真实OS STOP→CONT测试及部署都amd，Mac仅模型/轻量守护；测试注入头标TEST，不冒真实采样。
+- 当前旧启动前freshness runner仍未批准复用；新AMD重作业在守护交付验收前不准启动。
+- spec要求注册表为空0RPC守护独立session+Mac ssh PID守护，node服务/~/rh/其他进程保持保护。
+- 外置gen/gh_node_load_guard SPEC/launch/dispatch/日志；守护首消息路径复用笔误已源文件修正，实际exit在本目录。
+- 2026-10-11T13:58:31.413440+00:00；TASKS/状态/notify，派完结束本轮。

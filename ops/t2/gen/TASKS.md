@@ -544,3 +544,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T13:40:58.488153+00:00 T216 GA4原轮partial数据接受：3388rawverified=2596healthy+792zero，719缺口，父fullremote audit+2独立整数过；stop coverage3610旧字段错误doc修正，预算273965全线/GA4 160754CU不扩大。新GA4剩余数据medium67964/wrapper67961/守护67965+67962（08:15Z切换与11:10Z扫完授权），gen/ga4-remaining；U26D独立session/30min采集截止2026-10-11T14:09:36.738028+00:00/model40min；只719缺口、不新波不第三审，原账不清。
 
 - 2026-10-11T13:48:20.430574+00:00 T217 GA4剩余部署180e8768有界接受doc：medium67964 rc0/洁净；远端3467268+wrapper3467211存活，Mac72178/72179在模型退出后仍活/POLL0SSHfail，snapshotT216 SHA一致。14:09:36Z采集截止/原累计预算不变，719补齐与语义待自动audit回存，不新派模型监督。
+
+- 2026-10-11T13:58:31.413440+00:00 T218 一级13:58节点保护新功能派gpt-6-luna medium84126/wrapper84123/守护84127+84124，gen/gh-node-load-guard，45min到2026-10-11T14:42:21.447636+00:00；当前AMD gen /proc列表空。实现nice10/实际总threads16/内存8GiB/运行中lag>50与UNKNOWN暂停/恢复防抖/身份绑定，只自有job，空registry0RPC；新AMD重活验收前不准入，实际OS测试远端，不第三审科学任务。
