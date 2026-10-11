@@ -1,0 +1,11 @@
+# Local fake HTTP integration tests (synthetic endpoints only)
+python3 -m unittest tests.test_lb_weekend_observer -v
+
+# RH V3 candidate reads (official public RPC, 1 req/s maximum; route output)
+python3 tools/lb_pool_preflight.py --out out/lb/preflight_depth --bindings out/lb/preflight/sourcebindings.jsonl
+
+# Root-run real 5-minute smoke before 2026-10-11 23:30Z (30 x 10s cycles)
+python3 tools/lb_weekend_observer.py --out out/lb/smoke-20261011 --assets-file out/lb/preflight/assets.json --interval 10 --cycles 30
+
+# Root-owned foreground schedule; stdout/events contain PID and finish status
+python3 tools/lb_weekend_controller.py --start 2026-10-11T23:50:00Z --end 2026-10-12T02:00:00Z --interval 10 --assets-file out/lb/preflight/assets.json --out out/lb/weekend-20261011

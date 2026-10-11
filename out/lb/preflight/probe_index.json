@@ -1,0 +1,37 @@
+{
+  "all_rpc_http_429": false,
+  "assets_selected": 8,
+  "combined_public_http_request_count": 304,
+  "depth_scan_requests": 57,
+  "first_request_utc": "2026-10-11T06:04:07.425149Z",
+  "http_statuses": {
+    "200": 6
+  },
+  "last_response_utc": "2026-10-11T06:04:12.318130Z",
+  "metadata_data_requests_total": 71,
+  "probe_dir": "out/lb/preflight/probe_actual",
+  "raw_files": [
+    "raw/rh.jsonl",
+    "raw/hl.jsonl"
+  ],
+  "request_count": 6,
+  "rpc_429": false,
+  "rpc_preflight_runs": [
+    124,
+    109
+  ],
+  "rpc_request_count": 124,
+  "rpc_requests_all_preflights": 233,
+  "selected_depth_ranked_symbols": [
+    "MU",
+    "SPCX",
+    "SNDK",
+    "NVDA",
+    "INTC",
+    "SKHY",
+    "MSTR",
+    "TSLA"
+  ],
+  "shared_ticker_count": 57,
+  "sourcebinding_records": 8
+}

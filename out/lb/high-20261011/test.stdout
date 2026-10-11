@@ -1,0 +1,26 @@
+test_bad_identity_age_prices_halt_cross_and_future_never_valid (tests.test_lb_weekend_observer.ObserverTests.test_bad_identity_age_prices_halt_cross_and_future_never_valid) ... ok
+test_controller_utc_lock_window_and_subprocess_exit_codes (tests.test_lb_weekend_observer.ObserverTests.test_controller_utc_lock_window_and_subprocess_exit_codes) ... ok
+test_dynamic_assessment_degenerate_stop_and_pass (tests.test_lb_weekend_observer.ObserverTests.test_dynamic_assessment_degenerate_stop_and_pass) ... ok
+test_fake_429_stops_and_notifies_without_following_calls (tests.test_lb_weekend_observer.ObserverTests.test_fake_429_stops_and_notifies_without_following_calls) ... ok
+test_fake_http_production_entry_8_assets_raw_mark_mid_pool_slots (tests.test_lb_weekend_observer.ObserverTests.test_fake_http_production_entry_8_assets_raw_mark_mid_pool_slots) ... ok
+test_fake_http_six_assets_three_cycles_real_fifteen_second_clock (tests.test_lb_weekend_observer.ObserverTests.test_fake_http_six_assets_three_cycles_real_fifteen_second_clock) ... ok
+test_frozen_real_slot0_6_and_7_word_raw_through_price_function (tests.test_lb_weekend_observer.ObserverTests.test_frozen_real_slot0_6_and_7_word_raw_through_price_function) ... ok
+test_global_rh_limit_and_symbol_selection (tests.test_lb_weekend_observer.ObserverTests.test_global_rh_limit_and_symbol_selection) ... ok
+test_multiplier_basis_and_symmetric_edge_invariant (tests.test_lb_weekend_observer.ObserverTests.test_multiplier_basis_and_symmetric_edge_invariant) ... ok
+test_production_cli_wrongcoin_halt_crossed_all_unknown_edges (tests.test_lb_weekend_observer.ObserverTests.test_production_cli_wrongcoin_halt_crossed_all_unknown_edges) ... ok
+test_rpc_wrong_chain_and_429_fail_closed (tests.test_lb_weekend_observer.ObserverTests.test_rpc_wrong_chain_and_429_fail_closed) ... ok
+test_slot0_word_chain_price_direction_and_reject_padding (tests.test_lb_weekend_observer.ObserverTests.test_slot0_word_chain_price_direction_and_reject_padding) ... ok
+test_window_end_suppresses_next_request (tests.test_lb_weekend_observer.ObserverTests.test_window_end_suppresses_next_request) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 53.866s
+
+OK
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmpjjmhsiqg", "sha256": "ad2a41e0f1cef366b78cebe15b32c8ac5147ac5594bee38836ca7382bc38a1bb"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmpdqcqc4yd", "sha256": "f068fe719d172f8c72c30ccbbae017f344d05c7d022688a4e97689abf9a827fd"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmpl9z9ryqq", "sha256": "be13c8930ec8c20f6a2871e3349636aafff9c770947b2029a12c0b7f7aaf297e"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmpvc8jsed3", "sha256": "c45199cbf693f2053c9ec2c4c8daf9831cce3ff9e9be610dda85f230430f510d"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmp2qaaesmg", "sha256": "8161bd489f384f8a857c3954a0ee7d085ad01e2f1acd90db861717e3c5e228fd"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmpleyj2ad_", "sha256": "d8e3ba9fa6c263a8be82292ba3255cd82ef1558a9408799e43b301a6ec10acb9"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmp9ud1e7ta", "sha256": "0e6f8cf5ade959250d82549cfebf70f14797af89076bdbcac0a6383a0b137336"}
+{"cycles": 1, "stopped_on_429": false, "normal_end": true, "stop_reason": {"event": "ALL_POOL_READS_INVALID", "selected_symbols": 8}, "out": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/tmpvdh1up_6", "sha256": "7efde018d8215005079d7fc9f8159fba0b7a2fb61f007e03e4a286b829e71d0c"}

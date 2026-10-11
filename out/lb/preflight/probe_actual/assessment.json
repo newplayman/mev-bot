@@ -1,0 +1,15 @@
+{
+  "computed_utc": "2026-10-11T06:04:20.193241Z",
+  "criteria": {
+    "net_edge_gt_2x_roundtrip_cost": true,
+    "net_threshold_bps": 0,
+    "same_direction_weekends_min": 4,
+    "weekend_denominator": 6
+  },
+  "expected_weekends": 6,
+  "included_in_total": false,
+  "netedge_weekends": 1,
+  "observed_weekends": 1,
+  "reason": "six-week denominator not reached or net-edge inputs missing",
+  "state": "DEGENERATE"
+}

@@ -1,0 +1,8 @@
+python3 -m py_compile tools/lb_weekend_observer.py tools/lb_weekend_controller.py tests/test_lb_weekend_observer.py
+python3 -m unittest tests.test_lb_weekend_observer -v
+python3 -m unittest tests.test_lb_weekend_observer.ObserverTests.test_fake_http_six_assets_three_cycles_real_fifteen_second_clock -v
+git diff --check
+# Configurable 8-symbol variant; assets retain depth rank.
+python3 tools/lb_weekend_controller.py --start 2026-10-11T23:50:00Z --end 2026-10-12T02:00:00Z --out out/lb/high-20261011/live8 --interval 20 --max-symbols 8 --assets-file out/lb/preflight/assets.json --routes-file out/lb/preflight/routes.json
+# Root-only foreground window: pinned inputs, top 6 at 15s.
+python3 tools/lb_weekend_controller.py --start 2026-10-11T23:50:00Z --end 2026-10-12T02:00:00Z --out out/lb/high-20261011/live --interval 15 --max-symbols 6 --assets-file out/lb/high-20261011/selected-assets.json --routes-file out/lb/preflight/routes.json

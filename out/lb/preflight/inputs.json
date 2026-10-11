@@ -1,0 +1,77 @@
+{
+  "api_request_counts": {
+    "RH_HL_metadata_and_depth_calls": 71,
+    "classification": "RH/HL public data requests and official public RPC calls are separately recorded; combined observed API/RPC HTTP count 304",
+    "rpc_429": false,
+    "rpc_calls_depth_selection": 109,
+    "rpc_calls_first_volume_selection": 124,
+    "rpc_rate_limit": "<=1 request/s for each RPC run"
+  },
+  "assessment": "PASS requires six weekend denominator, at least four same-direction weekend net edges, and each net edge > 2 * roundtrip cost; fewer than six valid weekends or insufficient per-weekend sample is DEGENERATE and excluded; >=4 qualifying weekends without net edge gives STOP",
+  "created_utc": "2026-10-11T06:21:07Z",
+  "edge": "bid/ask executable-side comparison only; mark/allMids recorded as non-tradable reference; netEdge UNKNOWN while fee or slippage/depth/open-session cost input is unknown",
+  "external_84_26": "not used as validation measurements; treated as hypotheses only",
+  "history_feasibility": {
+    "archive": "Archived eth_call feasibility and credentials are root-owned and require separate authorization; this executor made no archive/key request.",
+    "hl": "Official candleSnapshot exposes max 5000 bars per response; request xyz-prefixed coin and 1h/1d candles, verify per-asset coverage before making claims.",
+    "lookback_weekend_dates_sunday_utc": [
+      "2026-07-05",
+      "2026-07-12",
+      "2026-07-19",
+      "2026-07-26",
+      "2026-08-02",
+      "2026-08-09",
+      "2026-08-16",
+      "2026-08-23",
+      "2026-08-30",
+      "2026-09-06",
+      "2026-09-13",
+      "2026-09-20",
+      "2026-09-27",
+      "2026-10-04"
+    ],
+    "market_open": "Source and verifiable time for underlying market opening remain UNKNOWN as of 2026-10-11 UTC.",
+    "rh": "Official RH /prices is live cache only; no documented historical price endpoint found in official primary docs. Do not backfill from current values."
+  },
+  "interval_seconds": 10,
+  "max_quote_age_ms": 15000,
+  "official_primary_docs": [
+    "https://docs.robinhood.com/chain/stock-token-apis/",
+    "https://docs.robinhood.com/chain/connecting/",
+    "https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint"
+  ],
+  "public_http_probe_limit": 200,
+  "research_files_unavailable": [
+    "docs/onchain-research/PLAN_20261011_ADVISOR_CN.md",
+    "INBOX\u672b\u8282 L-B (current inbox ends R-011)",
+    "external review tree research_notes/\u94fe\u4e0a\u5957\u5229\u7814\u7a76\u8f68\u8ff9\u590d\u76d8/B3_\u4ee3\u5e01\u5316\u80a1\u7968\u4e0e\u8de8\u573a\u6240\u5916\u90e8\u626b\u63cf.md"
+  ],
+  "rh_global_requests_per_second_max": 1,
+  "rh_normalization": "official /prices bid/ask are raw underlying-equity USD; normalized token-equivalent = raw * /assets currentMultiplier; unavailable currency/multiplier/mapping yields UNKNOWN",
+  "run_window_utc": {
+    "end": "2026-10-12T02:00:00Z",
+    "start": "2026-10-11T23:50:00Z"
+  },
+  "selection": {
+    "basis": "HL xyz official L2 top-20 bid+ask notional depth; ties by 24h xyz notional volume then symbol",
+    "depth_snapshot_file": "out/lb/preflight/depth_ranked_assets.json",
+    "selected_count": 8,
+    "shared_tickers": 57,
+    "top_8": [
+      "MU",
+      "SPCX",
+      "SNDK",
+      "NVDA",
+      "INTC",
+      "SKHY",
+      "MSTR",
+      "TSLA"
+    ]
+  },
+  "threshold_variables": {
+    "gross_threshold_bps": 0,
+    "net_threshold_bps": 0,
+    "roundtrip_cost_threshold_bps": 0,
+    "target_notional_usd": "UNKNOWN unless set on CLI"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "base_commit": "994cac9a",
+  "files_sha256": {
+    "tools/lb_weekend_observer.py": "2a5fa9e0cc3618cca743f20bc7a0e97fcaa90c01991ffbaed4db30b149129e1c",
+    "tools/lb_weekend_controller.py": "5fc3341a7223ba562666c75c60a166629d9a688a10a6326ae5ea51f6c672943c",
+    "tests/test_lb_weekend_observer.py": "debc4559c6c69ef8b6a18665ca1d2a596ecaab611a922f58591c3424f8be000a",
+    "out/lb/preflight/assets.json": "78eb3d25d9381e99ec9b48f82b8fe8794266f65743e4f76432b707527d6502bc",
+    "out/lb/preflight/routes.json": "c6eefc31cd7c3efdc29b6e0899767fbccb23761e1e2122b84d97b39d735dc7da",
+    "out/lb/preflight/rpc_raw.jsonl": "d546a234c36412cced39c20a5e6b3f78fa39f73e9310a31507d814dc29186ece",
+    "out/lb/preflight_depth/routes.json": "4cd6c55b1c47ab6d8bafd2f7888d6aad81d006c9457809389318af5f38f4e909",
+    "out/lb/preflight_depth/rpc_raw.jsonl": "72c4153ad60676a9803b350a55362e778865181aca16f697ad6166f914e87929",
+    "out/lb/high-20261011/selected-assets.json": "5a3b16808a21fcae9004142c78fc074914b667e3a864cb8e9a772c8538f42f63",
+    "out/lb/shared-r044g-phase1/f_smoke_raw_analysis.json": "d8653a6b8b84ec5bb10c23f7a5ce949bbbaf865a91d4c1f1018ffe62c089a17d",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-root-final-review/actual_counterexamples.json": "ffc45df8fe42a5de5e300a5a89ffdd80fbab028fb81aa9950ee79523b83acd98"
+  },
+  "external_requests_made": 0,
+  "production_process_started": false,
+  "sample_target_seconds": 15,
+  "max_symbols_default": 6,
+  "max_symbols_configurable": 8
+}
