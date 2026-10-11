@@ -315,3 +315,5 @@
 | 2026-10-11T01:34:02Z | T131 | G024AP | DONE bounded evidence | d62a82ff; 50 pairs/24 deltas/17 aggregate rows; net/G015 UNKNOWN |
 
 | 2026-10-11T01:34:22Z | T132 | G024AS | RUNNING | actual 3 workers 72776,72783,74485; frozen backlog intake only |
+
+| 2026-10-11T01:37:59Z | T133 | G024AQ | REPAIR luna high | duplicate single Swap falsely candidate; binding incomplete |
