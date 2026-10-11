@@ -1,0 +1,16 @@
+[DONE] T197 G-A4已证状态数据/文档有界接受；通用代码不合入
+- source92034c7c，worktree整洁；medium63547于11:03:23Z rc0，原11:05:34Z截止已过。
+- pytest2 passed，均仅事件原件测试，不代表状态派生验收；source原件1369身份/排序核验过。
+- 父2500requestSHA/method/params/PRE一致；2499非空responseID核过，ga4-base-scope-0004896空响应保持UNKNOWN。
+- 父407新状态独立核事件+δblock/borrower/market/oracle/IRM/rawheader/计息整数/HF，全部一致。
+- 新状态144zero/263healthy/0unhealthy；旧90原点已绑原件（27zero63healthy）。
+- 集合去重verified union497=171zero326healthy，加1UNKNOWN为498observed，余3609/4107未查。
+- checkpoint本身137events/411points；3696缺口仅checkpoint，不能冒称合并prior后的缺口。
+- 原audit不重算HF或逐事件δ绑定；父改HF=0仍接受VERIFIED_FROM_RAW，通用代码/测试不合主线。
+- 仅合入中文文档加父附注；原code/raw/错误counterexample留子树和外置，供复核，不假代码完成。
+- 新stage2500RPC/60820CU，shared174031/800000余625969；无孤立PRE遗漏，空响应仍计费。
+- 原期限及RPC额度已耗尽，本轮不追加采集/返修或延长任务；不以未查推零、局部无不健康推全波放弃。
+- 全波可赢份额/三波可达net/完整历史cashquote/gas/infra/G015覆盖比UNKNOWN。
+- 父证据gen/ga4_base_scope/parent-review1/evidence.json；fake-hf反例原件保留。
+- G-AS/G-HN均已有界收口；GE原脚本继承，无模型持续监督。G024/G023 STOP。
+- 2026-10-11T11:10:21Z；报告/状态notify后结束本轮。
