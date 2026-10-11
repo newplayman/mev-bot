@@ -1,0 +1,10 @@
+{
+  "utc": "2026-10-11T08:08:43.630940+00:00",
+  "scheduler_pid": 27143,
+  "not_before_utc": "2026-10-11T14:15:00+00:00",
+  "first_probe_expected_utc": "2026-10-11T15:00:00+00:00",
+  "max_probes": 6,
+  "actual_ps": "27143 27142 00:00 python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/AGY_RECOVERY_T088/watcher.py\n",
+  "source_sha256": "1375f70e3c667ea80f0978bea6ed8e8aaaf8b3f9000b2adb7c519186286a97b3",
+  "agy_invoked_now": false
+}

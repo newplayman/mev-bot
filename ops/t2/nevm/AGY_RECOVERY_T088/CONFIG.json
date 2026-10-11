@@ -1,0 +1,9 @@
+{
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "not_before_utc": "2026-10-11T14:15:00+00:00",
+  "first_probe_expected_utc": "2026-10-11T15:00:00+00:00",
+  "max_probes": 6,
+  "model": "gemini-3.8-flash-medium",
+  "prompt": "Reply exactly OK. Do not use tools or execute any task.",
+  "authorization": "INBOX2026-10-11T08:15Z: no new agy tasks during six-hour window; recovery through hourly minimal probe after window"
+}

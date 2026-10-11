@@ -335,3 +335,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T06:51:14.716001+00:00 | T086 NC high最终部分接受→3链shell实跑 | high rc0/21tests含3真实raw；两轮到限 | sourceeeae4ebe+T2小修16966fcf990e | COLLECTOR_RUNNING 97719/runner-watcher97716 截止2026-10-12T06:50:21.650437+00:00 | 79窗/≤300000请求/8GiB，公共历史价；经济PENDING，ND7天继续，无模型监督 |
 
 | 2026-10-11T07:29:15.292218+00:00 | T087 家庭RH历史节点通知登记 | 无新执行器 | INBOX07:30Z末节本线分配已核 | ACK_NO_NEVM_NODE_TASK | 家庭节点仅RH；NC/ND照既有公共端点计划，由脚本通知；无节点负载 |
+
+| 2026-10-11T08:08:43.630940+00:00 | T088 用户08:15六小时执行器切换 | 新派/返修luna medium→high每档1次；≤2 | INBOX末节实读 | LUNA_ONLY_TO_APPROX1415Z_THEN_CONFIRMED_RECOVERY | 无新研究；NC/ND既定脚本不变；恢复scheduler27143最早15:00Z/≤6最小整点调用 |
