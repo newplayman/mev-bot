@@ -1,0 +1,13 @@
+[BLOCKED] T173 GE首验拒绝；high最终修订已派，未挂观察脚本
+- medium77519 rc0于06:04:47Z退出，source26e4818a工作树整洁，未导入。
+- pytest tests/test_gen_ge_g013_crossing.py：13 passed in 0.10s。
+- 父反例：总HTTP9999重试至10001，INIT999至1001；wrongresponseid仍接受result。
+- baseline14HTTP仅存200字符snippet，无完整原body，旧HF数值无法父独立raw复核。
+- hf模拟使用硬写APY0.30/0.044和复利；不准当实际越线证据；doc误标ETH单位待修。
+- 事件topic父runtimeKeccak核4值一致，但实现手写及事件layout/receipt绑定/起始cursor缺口待核修。
+- 父证据gen/ge_g013_crossing/parent-review1/evidence.json；保留旧out，修订规范repair-offline。
+- v2实现失败medium→agy flash-high，worker81535/守护81536 wrapper81532/守护81533，原2026-10-11T06:37:22.745857+00:00截止。
+- 要求持久预算/每次重试前gate、完整body/ID、官方IRM/Taylor或UNKNOWN、日志起始与gap连续覆盖。
+- GE尚未armed；最终父审后挂脚本，10/11 22:50Z前期限不变，不让模型等夜间。
+- GA luna medium77322已ps核仍活，原2026-10-11T06:57:21.872977+00:00截止；luna1<=2。
+- G024/G023停止不恢复，BF仅归档；派后结束本轮。2026-10-11T06:07:47Z
