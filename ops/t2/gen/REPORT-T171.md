@@ -1,0 +1,12 @@
+[BLOCKED] T171 BF首验拒绝；最终agy high纯离线修订已派
+- medium69843 rc0于05:45:41Z退出；source0500b702未导入，子工作树整洁。
+- pytest tests/test_gen_g024bf_gnosis_failure_fees.py：8 passed in 0.59s；190inputSHA与输出SHA核对通过。
+- 父现100原receipt身份/fee核验，57failed knownfee2310054163538466wei，仅已知子集。
+- 实际原ledger660pre/660post、650unique ID、10重复，stdout650漏累计请求；660<1024预算。
+- 原dispatch最小间隔0.514376s；raw response ID与原attempt暂匹配，但父改真实body id仍client无error。
+- PARTIAL覆盖却full_window_failure_fee_wei写knownsum，未知receipt failure_fee硬0；原block容器绑定/目标copy未核原SHA。
+- 父证据gen/g024bf/parent-review1/evidence.json；原out/raw/ledger保持不动。
+- v2实现失败medium→agy flash-high，各1；最终只现原件离线重建，不增加RPC。
+- 修累计账/重复冲突隔离/ID与container绑定/17原目标/部分费用UNKNOWN；产物repair-offline。
+- wrapper73618/worker73621/守护73622+73619；ps确认活；原2026-10-11T05:59:25.396495+00:00截止。
+- 次审最终有界接受/余UNKNOWN，不第三审；本轮派后结束。2026-10-11T05:47:35Z

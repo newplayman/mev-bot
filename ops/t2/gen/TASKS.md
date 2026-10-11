@@ -433,3 +433,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T05:21:03Z T169 BE d38fc5f3首验拒绝：7tests/257SHA/3复跑过，但父真实wrong-chain ledger仍50pair17positive；hash覆盖冲突/成功cap/元数据fallback待修。v2升agy flash-high worker67865/守护67866 wrapper67862/守护67863，原2026-10-11T05:39:12.852860+00:00截止，第二最终审；不改M/不新RPC。
 
 - 2026-10-11T05:29:46Z T170 BE5faba654第二最终有界合入290e343b：10tests/257SHA/3复跑/50原对146父整数，17observablepositive3例/fullnetG015UNKNOWN，wrongchain0接受。新BF Gnosis17正例to原615块全窗失败费缺口，agy flash-medium worker69843/守护69844 wrapper69840/守护69841，2026-10-11T05:59:25.396495+00:00截止，免费RPC1024HTTP<=2rps429停/不trace不feed/原窗不新链，实际1路。
+
+- 2026-10-11T05:47:35Z T171 BF0500b702首验拒绝：8tests190SHA过；父100receipt57failedknownfee2310054163538466wei。原660HTTP/650unique10重复但stdout650，wrongresponseid无error，PARTIAL硬fullsum；v2升agy high73621/守护73622 wrapper73618/守护73619原2026-10-11T05:59:25.396495+00:00截止，仅离线不追加RPC，最终二审。
