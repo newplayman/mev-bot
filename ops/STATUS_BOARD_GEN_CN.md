@@ -451,3 +451,5 @@
 | 2026-10-11T11:15:17.809924+00:00 | gen | T198 | GA4提高单任务上限并派luna high最终续扫；worker93603双PID守护 | 4107点；497已证/3610待证；共享800000CU硬限，25000RPC/650000CU累计任务限；截止13:14:41Z，net UNKNOWN |
 
 | 2026-10-11T11:24:47.092088+00:00 | gen | T199 | GI/GJ/GK并行luna medium已启动，双PID守护 | gi_oracle_schedule=98464; gj_lending_census=98663; gk_wsnet_trigger=98851；GA4继续，GK验收后挂每日脚本；结论待交付 |
+
+| 2026-10-11T11:29:33.616163+00:00 | gen | T200 | GH第一优先四片并行已派luna medium、双PID守护 | ghp12_window=4743,ghp34_window=4937,ghp56_window=5133,ghr7_window=5328；gen节点同时请求<=4，全体<=16；13:29Z截止，net口径待实证 |

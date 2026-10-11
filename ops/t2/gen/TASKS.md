@@ -500,3 +500,11 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T11:24:47.092088+00:00 T199 gj_lending_census 独立派发codex gpt-6-luna medium（08:15Z用户临时切换；并发上限10:10Z已撤）；worker98663/wrapper98658/worker守护98664/wrapper守护98659；deadline2026-10-11T13:24:07.073983+00:00；spec=外置gen/gj_lending_census/SPEC_CN.md，退出15min验收，失败升high一次、最终仅已证部分，无key2/不占GA CU。
 
 - 2026-10-11T11:24:47.092088+00:00 T199 gk_wsnet_trigger 独立派发codex gpt-6-luna medium（08:15Z用户临时切换；并发上限10:10Z已撤）；worker98851/wrapper98848/worker守护98852/wrapper守护98849；deadline2026-10-11T12:09:08.189259+00:00；spec=外置gen/gk_wsnet_trigger/SPEC_CN.md，退出15min验收，失败升high一次、最终仅已证部分，无key2/不占GA CU。
+
+- 2026-10-11T11:29:33.616163+00:00 T200 ghp12_window GH第一优先独立分窗，codex gpt-6-luna medium（08:15Z临时阶梯；11:50Z授权并行）；worker4743/wrapper4738/双守护4744+4739；deadline2026-10-11T13:28:53.412560+00:00，本片新增10000RPC/8GiB，单RPC并发1，gen4，全体16；SPEC/launch/exit外置gen/ghp12_window，退出15min验收，medium败升high一次。新范围工作非旧GH第三审，原raw账不重置。
+
+- 2026-10-11T11:29:33.616163+00:00 T200 ghp34_window GH第一优先独立分窗，codex gpt-6-luna medium（08:15Z临时阶梯；11:50Z授权并行）；worker4937/wrapper4932/双守护4938+4933；deadline2026-10-11T13:28:54.432757+00:00，本片新增10000RPC/8GiB，单RPC并发1，gen4，全体16；SPEC/launch/exit外置gen/ghp34_window，退出15min验收，medium败升high一次。新范围工作非旧GH第三审，原raw账不重置。
+
+- 2026-10-11T11:29:33.616163+00:00 T200 ghp56_window GH第一优先独立分窗，codex gpt-6-luna medium（08:15Z临时阶梯；11:50Z授权并行）；worker5133/wrapper5128/双守护5134+5129；deadline2026-10-11T13:28:55.382058+00:00，本片新增10000RPC/8GiB，单RPC并发1，gen4，全体16；SPEC/launch/exit外置gen/ghp56_window，退出15min验收，medium败升high一次。新范围工作非旧GH第三审，原raw账不重置。
+
+- 2026-10-11T11:29:33.616163+00:00 T200 ghr7_window GH第一优先独立分窗，codex gpt-6-luna medium（08:15Z临时阶梯；11:50Z授权并行）；worker5328/wrapper5325/双守护5329+5326；deadline2026-10-11T13:28:56.470304+00:00，本片新增10000RPC/8GiB，单RPC并发1，gen4，全体16；SPEC/launch/exit外置gen/ghr7_window，退出15min验收，medium败升high一次。新范围工作非旧GH第三审，原raw账不重置。

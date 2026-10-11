@@ -1,0 +1,17 @@
+[DONE] T200 G-H第一优先，六段P3+最近七日已拆四片并行派发
+- 已读INBOX 11:50Z，给GH分段/分窗并行度；最新指令替代gen单node任务限制，仍全体<=16。
+- P3 seg1/2、3/4、5/6分别单片；recent7d独立冻结新safehead/二分起点。
+- 四片各单RPC并发，gen合计最多4；batch100/logs10000上限/trace单块，通知一级留全体余量。
+- 每片新增10000RPC/8GiB，单body硬64MiB且预留一致，预算/429/期限先到停；不重置旧账。
+- 外盘实际余624GiB；新raw和checkpoint独立外置，旧GH/GHC/GHN只读复用、累计与新增分开。
+- 必须全范围目录→固定排序候选→block/receipt/trace/同块价，严格实现与MTM/未知分开。
+- factory/hooks/受益角色/现金币身份无证UNKNOWN，不以symbol/candidate目录/P3摘要硬证利润。
+- 对账P3 $2450.61/22.64h、fleet $10.6k/day、Bitquery $46k/day的来源和可比口径，缺证保留UNKNOWN。
+- ghp12_window: luna medium worker4743/wrapper4738/守护4744+4739；deadline2026-10-11T13:28:53.412560+00:00。
+- ghp34_window: luna medium worker4937/wrapper4932/守护4938+4933；deadline2026-10-11T13:28:54.432757+00:00。
+- ghp56_window: luna medium worker5133/wrapper5128/守护5134+5129；deadline2026-10-11T13:28:55.382058+00:00。
+- ghr7_window: luna medium worker5328/wrapper5325/守护5329+5326；deadline2026-10-11T13:28:56.470304+00:00。
+- 四launch.json与ps核实存活；08:15Z统一luna阶梯medium→high各一次，退出15min验收。
+- 已收口旧GH不第三审，本次新分片填原范围缺口；所有代码/doc/测试独立worktree显式commit。
+- GA4/GI/GJ/GK原任务继续；新GH不使用key2/不影响GA共享CU；不常驻模型监督。
+- TASKS/状态更新并notify一级，请全体节点保持<=16，派完结束本轮。
