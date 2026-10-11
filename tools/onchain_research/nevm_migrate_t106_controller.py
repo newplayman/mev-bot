@@ -127,8 +127,16 @@ def execute(a: argparse.Namespace) -> int:
     check_remote_capacity(MAX_BYTES, a.reviewed_other_nevm_data_bytes)
     # The handover utility performs immediate PID/PPID/start-time/command pinning.
     handover = Path(__file__).with_name("nevm_migrate_t106_handover.py")
-    run([sys.executable, str(handover), "--execute", str(a.runner), str(a.launcher), str(a.child),
-         "--max-wait", str(a.child_wait), "--aggregate-wait", str(a.aggregate_wait)], capture=False)
+    # T116: handover already stopped the source; never repeat signals after an audit abort.
+    if a.source_already_stopped:
+        from nevm_migrate_t106_handover import ProcTable
+        table = ProcTable()
+        if any(table.get(pid) is not None for pid in (a.runner, a.launcher, a.child)):
+            raise RuntimeError("source-stopped resume requires all three original PIDs absent; no signals")
+        print("source_already_stopped=VERIFIED; handover skipped; no process signal sent", flush=True)
+    else:
+        run([sys.executable, str(handover), "--execute", str(a.runner), str(a.launcher), str(a.child),
+             "--max-wait", str(a.child_wait), "--aggregate-wait", str(a.aggregate_wait)], capture=False)
 
     sec, hrs = remaining(DEADLINE, utc_now())
     manifest_sha, ledger_sha = verify_source_stable()
@@ -232,6 +240,7 @@ PY'''
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--source-already-stopped", action="store_true", help="T116 audited stop completed; require all original PIDs absent before final sync")
     ap.add_argument("--execute", action="store_true", help="run boundary stop, final sync, validation, and bounded remote start")
     ap.add_argument("--reviewed-by-t2", action="store_true", help="explicit second-level authorization gate")
     ap.add_argument("--runner", type=int)

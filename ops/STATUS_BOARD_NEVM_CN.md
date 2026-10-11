@@ -221,3 +221,5 @@
 | 2026-10-11T13:32:23.913689+00:00 | T114 NC迁移high两轮验收+控制实启 | luna high退出；二级必要CLI小修 | 9source SHA/3raw SHA/2control tests | HANDOVER_CONTROLLER_RUNNING 59342 | 等新child最多15min，安全Z后final sync/原ledger/deadline续；尚未迁移，不再派模型 |
 
 | 2026-10-11T13:55:24.677309+00:00 | T115 amd-mi50负载规则 | 二级只读核实 | 4runtime配置家庭节点引用0 | ACK_NOT_APPLICABLE_CURRENT_ROUTE | 本线U26D/Mac轻量；未来amd nice10/≤16线程/落后>50自动暂停，未访问节点 |
+
+| 2026-10-11T14:11:50.051837+00:00 | T116 NC停止源断点续迁+14:30节点规则 | 二级有限控制/小修 | Mac9完成70待/27355requests；2源安全check | FINAL_SYNC_RUNNING 94956/runner94955 | 误判launcherZ非真实复用，旧PID已退出；skip信号/原deadline续；amd新鲜度false+≤10s，不访问节点 |

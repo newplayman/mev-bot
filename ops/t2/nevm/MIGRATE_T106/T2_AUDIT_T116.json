@@ -1,0 +1,27 @@
+{
+  "stable_source_sha": {
+    "manifest.json": "9defeca77d91d0e0fcf819eaeeaf0e5d49a164e4851b8c105b0bdb6a95853213",
+    "request_ledger.json": "9723384e0e59802fbd3f45e0a0604449fe44db802128d0df2dc1ab0b37815eb6"
+  },
+  "source_snapshot": {
+    "completed": 9,
+    "pending": 70,
+    "requests_used": 27355,
+    "status": "PARTIAL_BUDGET_STOP; stop flag from handover, not exhausted300k"
+  },
+  "actual_checks": [
+    "manifest/ledger stable across1s PASS",
+    "resume source-stopped rejects active PID PASS"
+  ],
+  "root_repair": "explicit source already stopped; all original PIDs must be absent; never redo signal",
+  "previous_control_rc": 20,
+  "previous_nc_rc": 2,
+  "diagnosis": "launcher Z command changed; false PID reuse message while waiting exit; source stopped and last child window saved",
+  "remote_capacity": {
+    "hostname": "U26D",
+    "mem_kb": 9748920,
+    "disk_free_kb": 30598888,
+    "other_nevm_bytes": 659620,
+    "final_snapshot_absent": true
+  }
+}

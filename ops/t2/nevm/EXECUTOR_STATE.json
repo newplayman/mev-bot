@@ -39,16 +39,6 @@
       "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z",
       "collector_sha256": "5b07e21c1786e5bfa7b794756e8a9e1d44dc9d96ad98bad32b2db5a7492b505b",
       "mode": "7day partial read-only sampler; UNKNOWN economics retained"
-    },
-    {
-      "utc": "2026-10-11T06:50:21.650437+00:00",
-      "deadline_utc": "2026-10-12T06:50:21.650437+00:00",
-      "collector_pid": 97719,
-      "collector_pgid": 97719,
-      "runner_watcher_pid": 97716,
-      "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
-      "plan": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/NC/CAMPAIGN_PLAN_T086.json",
-      "source_sha256": "16966fcf990e9575327935566ddcdbac1a7b89902d83d41cedcd9f1d77b52086"
     }
   ],
   "luna_window_start_utc": "2026-10-11T08:15:00+00:00",
@@ -116,7 +106,7 @@
   "navi_realized_entity_rule": "INBOX12:25 sender + same tx nonprotocol positive recipient addresses; exclude protocol and distinct gas sponsor; operational entity not common ownership",
   "scallop_status": "PARTIAL_ACCEPTED; observed top1 69.87% fails gate; 29 checkpoint boundary semantics unproven; economics UNKNOWN; no third round",
   "compute_location_rule": "user12:25 Mac model sessions and <300MB lightweight monitoring only; new heavy API/RPC scripts U26D nice10<=3GB/job, <=6GB total machine, <=10GB data; no secrets/trading VPS/delete",
-  "nc_migration_status": "T114_FINITE_CONTROLLER_STARTED_WAIT_FRESH_CHILD; NOT_YET_MIGRATED",
+  "nc_migration_status": "T116_STOPPED_SOURCE_FINAL_SYNC_CONTROLLER_RUNNING; REMOTE_COLLECTOR_NOT_YET_VERIFIED",
   "gas_delivery": "LEVEL1_ACCEPTED12:30 + T107 audited461SHA/7tests; Oct08 median138.88x vs rest1.01x",
   "sui_closeout": "LEVEL1_12:35_ABANDON_WITH_EVENT_GT200_OR_BONUS_GT2000_TRIGGER_UNTIL_2026_11_10",
   "sui_trigger_status": "T112_COUNT_ONLY_SCHEDULER_STARTED; BONUS_THRESHOLD_UNIMPLEMENTED_UNKNOWN; NAVI_OLD_ZERO_VOID",
@@ -136,12 +126,11 @@
     "notification_fix": "explicit T2_NAME nevm in notify environment; [DONE] [TRIGGER] alerts routing"
   },
   "nc_migration_controller": {
-    "utc": "2026-10-11T13:31:24.004009+00:00",
-    "control_pid": 59342,
-    "wait_child_max_seconds": 900,
-    "phase": "waiting fresh unique current child before migration; no signal yet",
-    "other_nevm_remote_data_bytes": 659620,
-    "original_deadline_utc": "2026-10-12T06:50:21.650437Z"
+    "utc": "2026-10-11T14:10:50.468604+00:00",
+    "runner_pid": 94955,
+    "scope": "final sync and resume from verified stopped source; no handover signals",
+    "original_deadline_utc": "2026-10-12T06:50:21.650437Z",
+    "controller_pid": 94956
   },
   "home_node_rule_ack_t115": {
     "received_user": "13:58Z",
@@ -149,8 +138,27 @@
     "scope": "amd-mi50 jobs only; nevm routes external API to u26d and has no assigned amd-mi50 job",
     "nice": 10,
     "aggregate_thread_max": 16,
-    "nitro_lag_pause_blocks_gt": 50,
     "threshold_source": "existing INBOX12:25 explicit >50; 13:58 strengthens enforcement without replacement numeric threshold",
-    "action": "no amd SSH/jobs/resource changes; register rule for any future assignment"
+    "action": "no amd SSH/jobs/resource changes; register rule for any future assignment",
+    "latest_user_rule": "14:30Z",
+    "freshness": {
+      "eth_syncing": false,
+      "latest_block_age_seconds_max": 10
+    },
+    "retired_pause_rule": "13:58/12:25 >50 block lag replaced by 14:30 freshness",
+    "process_reads": "own pgrep -f or ps -o pid,comm only; no unfiltered ps/ps aux/cmdline on amd-mi50",
+    "applies_current_nevm": false
+  },
+  "nc_frozen_partial": {
+    "completed_windows": 9,
+    "pending_windows": 70,
+    "requests_used": 27355,
+    "original_mac_pids_exited": [
+      97716,
+      97719,
+      58983
+    ],
+    "root_campaign_status": "PARTIAL_BUDGET_STOP caused by migration stop flag, request budget not exhausted",
+    "source_data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z"
   }
 }
