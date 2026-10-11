@@ -433,3 +433,5 @@
 | 2026-10-11T08:50:47Z | gen | T190 | GAQ2首验拒绝→finalhigh41727/守护41728 | 原6尺寸revert已证，但伪成功输出audit仍接受；原09:14:54Z截止/预算不加，现金net UNKNOWN |
 
 | 2026-10-11T09:06:57Z | gen | T191 | GAQ2第二最终有界收口：9tests/23SHA/7父反例拒绝 | 两smoke成功、六清算size revert；SY实际0调用；现金net/G015 UNKNOWN，高阶退出，无第三审 |
+
+| 2026-10-11T09:16:07Z | gen | T192 | 家庭RH规则更新：16并发/batch100/logs10000；实时≥5s且差≤20块 | GHC原有界结论不扩；ETH/Base GA/GE来源不变；GE85109/85110实测活 |
