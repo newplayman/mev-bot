@@ -1,0 +1,11 @@
+{
+  "utc": "2026-10-11T17:05:19.858592+00:00",
+  "accepted_tier1_commit": "1f06ea2a",
+  "sha256": {
+    "scripts/liq_wsnet/r028_trigger_runner.py": "f6829423de1549ca580d918c67bce1af52bbad4f3ddbea542b51ed11dc3f4d5a",
+    "tests/test_r028_probe_params.py": "76573558c973028e545cda5af0c46fa020c7cd1496ed33911aaee0a60cf6120a"
+  },
+  "tier1_tests": "94 passed / 2 skipped (attributed, not root rerun)",
+  "deployment_started": false,
+  "dependency": "Original first20 complete; feed HTTP403 unresolved"
+}
