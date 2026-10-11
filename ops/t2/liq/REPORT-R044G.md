@@ -1,5 +1,5 @@
 [DONE] R044G阶段一：离线collector/测试/raw初析已交付；采集状态PREPARED_NOT_RUN
-- 新增 `tools/r044g_fork_diagnostics.py`；只读JSON-RPC collector，Ethereum Keccak-256，固定head、每池factory/slot0/globalState/code，cluster维度含factory地址合法性、返回状态/长度、runtime bytecode SHA。
+- 新增 `tools/r044g_fork_diagnostics.py`；只读JSON-RPC collector，Ethereum Keccak-256，固定head、每池factory/slot0/globalState/code，cluster维度含factory地址合法性、返回状态/长度、runtime bytecode Keccak-256。
 - 生成参数源 `out/r044g/phase1/collector-run-v2/watchlist.source.json`；SHA256=`cba2118253b05847ef45f3f32a022f307cd54ddf5a9c0dd33a4dee0674ce886f`。
 - watchlist 1,080池：V3且非V4 429；V4 616；其他 35；待采请求1,719/2,048，预计不截断。Collector配置execute=false，未发任何RPC。
 - 边界：batch≤50、并发≤8、timeout/429/ID/JSON异常停止不重试；唯一run目录锁/持久budget；code3保留原error并标REVERT；乱序按ID配对；6/7 word及非标准长度原样记账；empty code单列。
