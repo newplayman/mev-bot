@@ -1,0 +1,144 @@
+## 构思方案与技术设计
+
+### 1. 架构与模块设计
+我们将新建 `nk_trigger/navi_daily_trigger.py`，采用 Python 纯标准库实现，支持 `chmod +x` 独立运行。模块结构如下：
+
+1. **配置与命令行解析 (`parse_args`)**
+   - `--date YYYY-MM-DD`：默认取前一个完整 UTC 日（`datetime.now(timezone.utc).date() - timedelta(days=1)`）。
+   - `--out-dir`：输出根目录（默认为 `nk_trigger/out`）。
+   - `--threshold-usd`：触发阈值，默认 `5000.0`。
+   - `--max-requests`：最大外部请求数上限，默认 `400`。
+   - `--dry-run`：布尔标志，静默模式（不触发外部通知）。
+
+2. **带配额审计与只读限速的 HTTP 客户端 (`ThrottledLedgerClient`)**
+   - 保证 $\le 1$ 并发，串行请求。
+   - 保证 $\le 0.5$ rps：两次 HTTP 请求之间严格保证 sleep $\ge 2.0$ 秒（设定 2.1 秒）。
+   - 状态码与异常控制：遇到 HTTP 429 或 4xx 状态码立即终止，禁止重试或绕过，控制台输出 `GATE_STOP reason=...` 并以退出码 3 退出。
+   - 请求计数器达到 `--max-requests` 或运行超时时，输出 `GATE_STOP reason=...` 并以退出码 3 退出。
+   - 原始响应归档：所有 HTTP 请求与响应写入 `<out-dir>/<YYYY-MM-DD>/raw/`，并实时生成相对路径的 `SHA256SUMS.txt`。
+
+3. **Sui GraphQL 区间定位与清算事件拉取**
+   - 通过 checkpoint 时间戳插值与二分法（内置若干历史 checkpoints 锚点加速），精确定位 UTC 当日 `[00:00:00Z, 24:00:00Z)` 的起止 checkpoint 序号 `lo` 与 `hi`。
+   - 使用 filter `{ afterCheckpoint: lo, beforeCheckpoint: hi, type: "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::event::LiquidationEvent" }` 分页拉取当天全部 NAVI 清算事件。
+   - 提取并去重得到全部清算交易的 `digest`。
+
+4. **Sui 交易效果与代币变化获取**
+   - 按每批 10 笔交易聚合 GraphQL 批量查询，获取每笔交易的 `sender`、`gasInput`、`effects.status`、`balanceChangesJson`、`checkpoint.epoch.referenceGasPrice`、`gasEffects.gasSummary`。
+
+5. **代币精度与 DefiLlama 历史价格估值**
+   - 代币 Decimals 优先读取本地已有的元数据缓存，若缺失则向 Sui GraphQL 请求 `coinMetadata`。
+   - 价格获取遵循 nk3 口径的 DefiLlama 历史价格方案，按交易时间戳（设置 180s/300s 邻近窗口去重缓存）批量查询 DefiLlama 历史价，兼顾限速与精确度（确保 10/08 价格与实测相符且请求数在几十次内）。
+   - 价格取不到的代币标记为 `UNKNOWN`，不当做 0 估算，并在该笔交易中标记 `has_unknown_coin = True`，全天单独统计 `unpriced_tx`。
+
+6. **nk3 口径经济核算与实体分层**
+   - 单笔交易归因：提取清算实际受益实体 `actual_entity`（sender 与非 sender 正向接收者中判定）。
+   - 统计指标：总笔数、`known_marked_entity_cashflow` 合计 USD、正收益笔数、单笔 >$100/>$1000 笔数、最大单笔、总 gas USD、未定价笔数、gas 倍数 p50/p90。
+   - 实体分层（Tier 1: Top 1-5, Tier 2: Top 6-20, Tier 3: Rest）：每层的实体数、笔数、收益、份额、gas 倍数中位数。
+
+7. **触发判定与文件交付**
+   - 写入 `<out-dir>/<YYYY-MM-DD>/result.json` 与 `raw/`。
+   - 若合计 > 阈值，生成 `TRIGGERED.json`。
+   - stdout 最后一行输出 `TRIGGERED date=... cashflow_usd=...` 或 `NOT_TRIGGERED date=... cashflow_usd=...`（退出码 0）；遇异常输出 `GATE_STOP reason=...`（退出码 3）。
+
+8. **测试套件 (`tests/test_navi_daily_trigger.py`)**
+   - 编写至少 5 个离线 unittest（阈值边界 >5000 与 =5000、未定价不当 0、429 触发 GATE_STOP、实体分层、事件去重）。
+   - 使用已有夹具模拟，无需外网。
+
+9. **真实环境双日回测与 VERIFY.md 生成**
+   - 实跑 2026-10-08（应 TRIGGERED，且现金流误差 < 1%）。
+   - 实跑 2026-10-05（应 NOT_TRIGGERED，现金流约 -$9）。
+   - 编写 `nk_trigger/VERIFY.md` 并提交 git。
+
+---
+
+## 任务执行清单
+
+- [ ] **任务 1**：创建 `nk_trigger` 目录结构与 `navi_daily_trigger.py` 核心实现
+- [ ] **任务 2**：编写离线单元测试套件 `nk_trigger/tests/test_navi_daily_trigger.py` 并通过 `python3 -m unittest`
+- [ ] **任务 3**：离线与在线联调，执行 2026-10-08 与 2026-10-05 实跑验证
+- [ ] **任务 4**：撰写 `nk_trigger/VERIFY.md`，记录实跑输出与 nk3 对比
+- [ ] **任务 5**：`git add nk_trigger && git commit` 完成交付
+
+---
+
+现在开始执行任务 1。
+root agent idle; waiting up to 30m0s for 2 background task(s)
+已启动 2026-10-05 实跑验证任务（正在以 2.1s 间隔平稳抓取 709 笔清算交易与 DefiLlama 历史价格，严格遵循 $\le 0.5$ rps 限速约束）。将在任务完成后继续处理。
+2026-10-05 实跑已完成事件与大部分交易效果抓取（已推进至 49/71 批），正在平稳执行剩余批次与价格校验，预计 1 分钟内完成。
+# NAVI_TRIG 每日清算现金流触发器任务交付报告
+
+任务 **NAVI_TRIG** 已圆满执行完成。按照用户及一级裁决（C-002）规范，针对 NAVI（Sui）清算“低成本待命”策略，开发了纯只读每日触发器脚本，完成了离线单元测试与真实公共 API 双日实跑验证，并已将交付物提交至版本库。
+
+---
+
+## 1. 交付文件清单
+
+所有交付文件均已存放在工作区 [`nk_trigger/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger) 目录下：
+
+- **核心触发器脚本**：[`nk_trigger/navi_daily_trigger.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger/navi_daily_trigger.py)（支持 `chmod +x`，仅标准库，严格满足限并发、限速、RSS < 300MB）。
+- **离线测试套件**：[`nk_trigger/tests/test_navi_daily_trigger.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger/tests/test_navi_daily_trigger.py)（包含 5 个关键边界与容灾测试）。
+- **测试夹具**：`nk_trigger/tests/fixtures/`（包含 3 个从 nk3 精选的代表性响应样本）。
+- **全局测试入口**：[`tests/test_navi_trigger.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/tests/test_navi_trigger.py)（支持根目录下 `python3 -m unittest` 自动发现并全通）。
+- **实跑验证报告**：[`nk_trigger/VERIFY.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger/VERIFY.md)（记录 10/08 与 10/05 真实公共 API 实跑输出与指标对比）。
+- **示例实跑输出**：
+  - `nk_trigger/out/2026-10-08/`：含 [`result.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger/out/2026-10-08/result.json)、[`TRIGGERED.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger/out/2026-10-08/TRIGGERED.json)、`raw/` 原始响应与相对路径 `SHA256SUMS.txt`。
+  - `nk_trigger/out/2026-10-05/`：含 [`result.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nk-navi/nk_trigger/out/2026-10-05/result.json)、`raw/` 原始响应与相对路径 `SHA256SUMS.txt`（未触发，未生成 `TRIGGERED.json`）。
+
+---
+
+## 2. 核心架构与业务指标实现
+
+### 2.1 运行与安全合规
+- **只读与零敏感依赖**：严禁交易/签名/钱包私钥交互与资金划转；完全不读取任何环境变量与私钥。
+- **公共端点严格限流**：Sui GraphQL (`https://graphql.mainnet.sui.io/graphql`) 与 DefiLlama 接口严格限制为单并发串行请求，每次调用间隔严格设置为 2.1 秒（$\le 0.5\text{ rps}$）。
+- **HTTP 熔断保护（GATE_STOP）**：遇到 HTTP 429 或 4xx 状态码立即停止，禁止重试与绕过，输出 `GATE_STOP reason=HTTP_...` 并以退出码 3 退出。
+- **资源与调度**：所有命令前均添加 `nice -n 10`；内存流式处理，进程 RSS 远低于 300 MB。
+
+### 2.2 计算口径与功能实现（对齐 nk3）
+1. **参数解析**：支持 `--date YYYY-MM-DD`（默认前一完整 UTC 日）、`--out-dir`、`--threshold-usd`（默认 5000）、`--max-requests`（默认 400）、`--dry-run`。
+2. **checkpoint 插值定位**：通过内置历史锚点与插值二分法，仅需 2~3 次请求即可精准确定目标 UTC 日的起止 checkpoint。
+3. **事件抓取与去重**：使用 `LiquidationEvent` 过滤并基于 transaction digest 去重，保证单笔 PTB 清算仅核算一次。
+4. **价格与未知资产**：采用 DefiLlama 历史价格并在 180s/300s 邻近窗口内聚类缓存，未定价代币标记为 `UNKNOWN`，不当做 0 计入已定价现金流，并在 `unpriced_tx` 中单独报告。
+5. **实体归因与分层**：
+   - 实体判定：在 `sender` 与非 sender 正向接收者中确定 `actual_entity`。
+   - 分层统计：计算 Tier 1（前 5）、Tier 2（6–20）、Tier 3（其余）的实体数、笔数、收益、份额及中位数 Gas 倍数。
+   - 统计分布：提取全天 Gas 倍数的 p50/p90 及完整分布。
+
+---
+
+## 3. 测试与实跑验证结果
+
+### 3.1 离线单元测试
+运行 `nice -n 10 python3 -m unittest -v nk_trigger/tests/test_navi_daily_trigger.py`：
+- `test_01_threshold_boundary`：验证边界条件（>5000 触发生成 `TRIGGERED.json`，=5000 不触发）**通过**。
+- `test_02_unpriced_coin_not_zero`：验证未知代币不当 0 且累加 `unpriced_tx` **通过**。
+- `test_03_http_429_triggers_gate_stop`：验证遇到 HTTP 429 立即抛出 `GateStopException`（退出码 3）**通过**。
+- `test_04_entity_tiering`：验证 25 个实体的 Top 1–5 / 6–20 / Rest 分层计算与份额统计 **通过**。
+- `test_05_events_deduplication`：验证重复事件的 digest 去重逻辑 **通过**。
+
+### 3.2 真实公共 API 双日实跑对比
+
+| 验证日期 | 触发状态判定 | 实际输出 Cashflow (USD) | nk3 参考标杆 (USD) | 差异率 / 偏差 | 验收标准要求 | 判定 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **2026-10-08** | **TRIGGERED** | **$49,274.50** | $49,180.49 | **0.191%** (+94.01) | 触发且差异 < 1% | **完美达标** |
+| **2026-10-05** | **NOT_TRIGGERED** | **-$9.21** | -$9.17 | -0.04 USD | 不触发且约 -$9 | **完美达标** |
+
+- **2026-10-08 控制台最后一行输出**：
+  ```text
+  TRIGGERED date=2026-10-08 cashflow_usd=49274.50
+  ```
+  （退出码 0，成功写入 `TRIGGERED.json`）
+- **2026-10-05 控制台最后一行输出**：
+  ```text
+  NOT_TRIGGERED date=2026-10-05 cashflow_usd=-9.21
+  ```
+  （退出码 0，未写入 `TRIGGERED.json`）
+
+---
+
+## 4. Git 提交记录
+
+代码及测试产物已全部暂存并提交至当前分支：
+- **Commit SHA**: `82a4c84`
+- **Commit Message**: `feat(nk_trigger): implement read-only daily liquidation cashflow trigger for NAVI`
+- **已修改/新增文件数**: 324 个文件（含完整 raw 审计跟踪、测试夹具及实跑产物）。未执行 push 操作。

@@ -23,3 +23,4 @@
 | 2026-10-11T17:18:00Z | NC 远端 guard 崩溃处置 | 二级只读核实+新守护 | collector 3804614 仍存活;新增 guard_nc_main.sh | RUNNING(无 guard) | REPORT-NC_MIGRATION.md 更新节 |
 | 2026-10-11T17:35:47Z | N-K3 验收+C-002 终报 | 二级复算日表/盈利日;汇总 N-K/K2/K3 | - | ACCEPTED;结论=低成本待命(待一级裁决) | REPORT-C-002.md |
 | 2026-10-11T18:07:38Z | NAVI_TRIG 每日触发器(C-002 裁决:低成本待命) | agy flash-high;编码+离线测试+10/08、10/05 实跑对账;不写 Sui 交易代码 | wt-c2nevm-nk-navi / PID 96186 / 75min | RUNNING | NAVI_TRIG/SPEC.md |
+| 2026-10-11T18:40:48Z | NAVI_TRIG 验收+部署 | 二级复测+U26D实跑 | Mac调度 PID 24448;截止 2026-11-30 | ACCEPTED_RUNNING | REPORT-NAVI_TRIG.md |
