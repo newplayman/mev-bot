@@ -261,3 +261,7 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 | 2026-10-11T00:11:51Z | G024U | a55ddf73首验有界接受收口：14tests/63ledger60SHA/2父raw；Aurora3600s/14候选仅5对，Velas3352s/IoTeX3602s外锚与3600s内锚只时间证据，fee未完。经济净利定档证据待齐 |
 
 | 2026-10-11T00:11:51Z | G024V | 2bd470cc首验有界接受收口：7tests/4input+1ABI SHA/2922raw日志全核；2321标准+601未知，71topics；撤未知protocol猜测。经济净利定档证据待齐 |
+
+| 2026-10-11T00:13:09Z | G024W | U/V收口后补新签名研究或新链范围；起agy medium，wrapper49469/逐worker守护+整体PTY99833，deadline2026-10-11T01:12:38.834084+00:00；只读免费，全部探测账本约束 |
+
+| 2026-10-11T00:13:09Z | G024X | U/V收口后补新签名研究或新链范围；起agy medium，wrapper49567/逐worker守护+整体PTY36292，deadline2026-10-11T01:12:47.568272+00:00；只读免费，全部探测账本约束 |
