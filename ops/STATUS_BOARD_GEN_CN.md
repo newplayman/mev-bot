@@ -319,3 +319,5 @@
 | 2026-10-11T01:37:59Z | T133 | G024AQ | REPAIR luna high | duplicate single Swap falsely candidate; binding incomplete |
 
 | 2026-10-11T01:39:14Z | T134 | G024AS | DONE frozen request evidence | 82e20de6; 108 requests/12 roster EQUAL; params semantics UNKNOWN |
+
+| 2026-10-11T01:41:55Z | T135 | QUOTA policy / G024AT | CAP2 / AT DEFERRED | actual 1 luna; hourly agy probe 77804; AT preserved not failure |
