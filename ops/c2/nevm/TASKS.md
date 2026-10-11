@@ -24,3 +24,5 @@
 | 2026-10-11T17:35:47Z | N-K3 验收+C-002 终报 | 二级复算日表/盈利日;汇总 N-K/K2/K3 | - | ACCEPTED;结论=低成本待命(待一级裁决) | REPORT-C-002.md |
 | 2026-10-11T18:07:38Z | NAVI_TRIG 每日触发器(C-002 裁决:低成本待命) | agy flash-high;编码+离线测试+10/08、10/05 实跑对账;不写 Sui 交易代码 | wt-c2nevm-nk-navi / PID 96186 / 75min | RUNNING | NAVI_TRIG/SPEC.md |
 | 2026-10-11T18:40:48Z | NAVI_TRIG 验收+部署 | 二级复测+U26D实跑 | Mac调度 PID 24448;截止 2026-11-30 | ACCEPTED_RUNNING | REPORT-NAVI_TRIG.md |
+| 2026-10-11T22:08:00Z | NCV Base top-20 手验(窗口 00/04/08,后补 12/16/20) | agy flash-medium;只读 RPC;判据要求手验 | wt-c2nevm-nc-verify / PID 3552 / 100min | RUNNING | NCV/SPEC.md |
+| 2026-10-11T22:00:00Z | NC 续跑(Base12/16/20+Arc) U26D PID 1174458 | 主作业与 ba 因 U26D 出网中断先后于 21:00-21:04Z 退出(Gnosis 仅 h00-h13/Base 00,04,08 完成);raise 上限 100k req/5GiB/12h 续跑 ba_data;Gnosis 不再续(判据已触发) | U26D t106_nc/run_ba2.sh | RUNNING | guards/guard_nc_ba2.sh |
