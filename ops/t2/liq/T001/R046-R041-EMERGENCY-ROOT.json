@@ -1,0 +1,50 @@
+{
+  "utc": "2026-10-11T16:44:49.509742+00:00",
+  "status": "BLOCKED",
+  "reconciliation": {
+    "observed_utc": "2026-10-11T16:43:41.953903+00:00",
+    "account_before": {
+      "chainId": 4663,
+      "nonce_latest": 256,
+      "nonce_pending": 256,
+      "balance": 1894758018915195
+    },
+    "account_after": {
+      "official": {
+        "nonce_latest": 256,
+        "nonce_pending": 256,
+        "balance": 1894758018915195
+      },
+      "canonical": {
+        "nonce_latest": 256,
+        "nonce_pending": 256,
+        "balance": 1894758018915195
+      }
+    },
+    "source_equal": true,
+    "send_count": 0,
+    "unknown_count": 0,
+    "balance_delta_wei": 0,
+    "journal_status_counts": {
+      "RUN_START": 1,
+      "SIGNED": 1,
+      "ARMED": 1,
+      "NOT_SENT_DISCARDED": 1
+    },
+    "stop_reason": "sidecar HTTP403 / EOF"
+  },
+  "local_evidence_sha256": {
+    "live-exit.json": "2f48e8a7a6ad21cb89e4eb60fd639248f5922a08dcb20b79f93fd1ae0bf0e4ba",
+    "r028-live-config.json": "545417caf62bcad2036078864a3e53c6c4c27d2fbecc8b0fdacd15cb7a091330",
+    "sidecar.log": "1b7dd894b0fe60cf5aa357a40232cd5b4cdd2b31fb5890203565bf029088efda",
+    "feed-before.json": "e787456e551b41571e2e873c23e9a501be010398fad8e8d77525ecb5cf5a5505",
+    "root-controller-start.json": "67fe90d6ecd257b5395ec029dfbc89823286a3807bbb13a7b845edb74a121209",
+    "preflight-proof.json": "061db21f9e50983f83ac834c4e889db9eb2fd98ba86c63c0ea12082360d156b1",
+    "root-controller-exit.json": "a60f7e8ee548bb3e0710c70cc2c1015d06bad3125e9e64ae45a2401a45d78417",
+    "journal-r041-live.jsonl": "492acf84e9f1b380b5e8495988841dcb66bb3d67d5975f5095d8c711ff455b8f",
+    "reconciliation-root.json": "1c6f430085aee7a7f414130dcf29971a38a543bd07d661b110e8197f8cee81c9",
+    "live-start.json": "3ee4b74b02f97b334b7fe2aa74ddfe3a4919b362087ff43e6ffa26842da23a49"
+  },
+  "recorder_restore": "attempted_once_http403_unknown_exited",
+  "live_retry": false
+}

@@ -18,3 +18,7 @@
 - 探针预算历史54settled/$0.0627742242384663010；只probe EOA，日$1/累计$3、UNKNOWN停；nonce256仅旧快照，发送前需新预飞。
 - amd-mi50所有重作业nice10/单4GiB/合8GiB/线程≤16；syncfalse+head年龄≤10s，否则每60s暂停；禁止ps args/proc cmdline，密钥只路径引用。
 - 最终首批结果/实际恢复PID/新journal与市场批carry尚待补；第二批/后续分析由c2按一级指令承接，不由本codex新派。
+
+- 16:40紧急覆盖：原R041已原样运行16:42:32Z，feed403→EOF exit1，0send/$0/nonce256双源对账平；REPORT-R046-R041-EMERGENCY.md。
+- 当前录制无存活PID：原1086049已退出，恢复一次1218654也403→UNKNOWN退出；原deadline10/12 09:06:33Z，严禁把恢复尝试当正在运行。
+- 首批20未完成/无排位；原始journal在Ohio r046-r041-emergency-20261011T1640Z/journal-r041-live.jsonl；UNKNOWN即停不重试，待一级feed403裁决。

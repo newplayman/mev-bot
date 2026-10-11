@@ -1,0 +1,16 @@
+[BLOCKED] R046紧急原版20笔实际运行已停：feed HTTP403，0广播；对账闭合，未重试
+- 遵16:40覆盖裁决，停止扩展优先，使用10/10接受R041代码原样；18项部署SHA逐一核实。
+- runner dd9c61f384ffc7ed578990bb2d5b147249219cca533a7b36c6e6916cb0824ca3；binary a0b2bd47c34542ece326b7d6fbe21a406c51135c88b2ffe1b22f6a987326a33a。
+- 新run /home/ubuntu/ohio_research/r046-r041-emergency-20261011T1640Z；仅配置更新nonce/报价/路径及官方主路端点，代码无改。
+- 原版固定eira_az3+BR每笔双发；配置交换主路为官方，内部label eira_az3实际为官方；不伪称一半单路。
+- 16:40:56Z双源只读一致nonce256/balance1894758018915195wei；16:41:11Z原版preflight PASS/key_opened=false。
+- 配置SHA545417caf62bcad2036078864a3e53c6c4c27d2fbecc8b0fdacd15cb7a091330；20笔预留仍日1USD/累计3USD、54历史settled carry不清零。
+- 16:42:32.566Z启动sender1218632，16:42:36.540Z exit1（3.974s）；Rust WS upgrade HTTP403→EOF→失败关闭。
+- journal RUN_START1/SIGNED1/ARMED1/NOT_SENT_DISCARDED1；SEND_START0/SETTLED0/资金UNKNOWN0；签名缓存未广播，nonce未释放、未重试。
+- 16:43:41Z独立官方+canonical对账一致：latest/pending256/256，余额仍1894758018915195wei，gas0wei/$0。
+- 0笔无落块/N+1 idx/路由排位可报，不能当20笔完成。请求根因归feed HTTP403，不是未执行发送。
+- 原录制1086049在本次前已退出；本次未对它发信号，既有summary显示多次queueoverflow，原数据保留。
+- 退出后依授权恢复一次原录制器PID1218654，剩余59037s/原截止10/12 09:06:33Z；同feed HTTP403立即UNKNOWN退出，无重连/0帧，当前录制未运行。
+- journal /home/ubuntu/ohio_research/r046-r041-emergency-20261011T1640Z/journal-r041-live.jsonl，原始sidecar.log/live.stderr保留。
+- 本地证据 /Volumes/My Passport/Local-Migrations/codex-t2/r046/R041-emergency-1640/evidence；SHA清单T001/R046-R041-EMERGENCY-ROOT.json。
+- 已notify启动失败；当前按UNKNOWN即停，需一级处理feed403后另行指令；不换端点、不重复发、不继续功能开发。
