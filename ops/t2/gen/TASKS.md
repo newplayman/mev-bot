@@ -363,3 +363,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T01:34:22Z T132 AS新冻结AK请求预算速率与12候选原锚提取（纯offline/noRPC，params缺UNKNOWN，非最终独立审）；v2起medium两实际quota→luna medium证据launch/log；wrapper74380/守护74381，deadline2026-10-11T02:33:37.333881+00:00；actual live[('g024aq', 72776, 'luna-medium', 72779), ('g024ar', 72783, 'luna-medium', 72784), ('g024as', 74485, 'luna-medium', 74486)]。
 
 - 2026-10-11T01:37:59Z T133 AQ9f4518e5首验拒绝：6tests过但真实singleSwapdup形成候选/缺address通过/无bodyid与txdeep比/sourceclaims硬写；父反例parent-review1/evidence.json。v2升luna high一次wrapper75650/guard75651，原02:30:01Z截止。
+
+- 2026-10-11T01:39:14Z T134 AS82e20de6有界验收：source9tests/167SHA/4输出重放/2父原锚/12roster相等/旧data反例拒绝；108request/300cap/1.000053s最小间隔；params缺108语义UNKNOWN。父小修UTCmixed与dispatchid绑定补2test，主11tests；不连带AK接受。
