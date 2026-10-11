@@ -1,0 +1,15 @@
+# N015 CKB 有限验收（T073）
+- source `668a6234e37265151ca626f3123c51feab26f1b0`，三级自有git status干净；rc0、RESULT/DELIVERY存在。
+- 外置原始数据：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z`。
+- 17个请求响应SHA/bytes独立核实；6 HTTP200=5官方文档/源码+1 tip header；11无HTTP，错误字符串不当远端回执。
+- 5 POST请求SHA核实，仅get_tip_header/get_block_by_number/get_transaction只读方法。
+- tip height=20700038，原始header时间2026-10-11T02:17:56.050000+00:00，hash=`0x9a496280dc0e9c8d11f7689d3941a923c6cb193a9fda4c8251602c17bef680e8`。
+- HTTP200 tip是该端点一次观察，不独立证明chain genesis身份；历史block/tx/Explorer均未取得。
+- 请求窗口02:03:28.465–02:26:51.705Z=1403.240秒；不是1h链上普查覆盖，分母/概率/覆盖UNKNOWN。
+- 真实tx/prevout样本0，无法抽3真实交易；严格循环、owner、capacity fee、token毛流与全部日化经济UNKNOWN。
+- 实跑unittest 13合成测试exit0；门控依赖上游verified，不是raw decoder，未引入主线detector。
+- capacity与type-script token账本需真实prevout才能判费；文档公式不证明现实套利。
+- 接受范围仅文档/端点tip原始证据；不推全网0，也不推端点全球不可用。
+- 净覆盖比、可达净额、免费执行成本、爆发代理全部UNKNOWN。
+- 低成本待命（研究暂存建议），不是执行可达性结论，不按$100关链。
+- 审计`ops/t2/nevm/N015/CKB/T2-AUDIT-T073.json`及归一化T2_ACCEPTED_RESULT.json。

@@ -1,0 +1,23 @@
+{
+  "chain": "CKB",
+  "status": "LIMITED_DOCUMENTATION_TIP_HEADER_ACCEPTED",
+  "source_head": "668a6234e37265151ca626f3123c51feab26f1b0",
+  "response_integrity": "17/17 SHA/bytes",
+  "requests": 17,
+  "http_200": 6,
+  "no_http": 11,
+  "real_transaction_samples": 0,
+  "tip_height": 20700038,
+  "tip_timestamp_utc": "2026-10-11T02:17:56.050000+00:00",
+  "sampling_coverage": "UNKNOWN",
+  "strict_candidates": "UNKNOWN",
+  "daily_gross_usd": "UNKNOWN",
+  "daily_known_net_usd": "UNKNOWN",
+  "reachable_net": "UNKNOWN",
+  "infra_cost": "UNKNOWN",
+  "coverage_ratio": "UNKNOWN",
+  "fomo": "UNKNOWN",
+  "classification": "低成本待命（研究暂存建议）",
+  "scope_note": "5 official-source files and 1 endpoint tip header; no historical block, tx or prevout; no chain-wide zero inference",
+  "tests": "13 synthetic tests actual exit0; not raw decoder evidence"
+}

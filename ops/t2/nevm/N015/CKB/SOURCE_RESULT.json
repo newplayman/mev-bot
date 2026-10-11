@@ -1,0 +1,893 @@
+{
+  "task": "N015-CKB",
+  "generated_utc": "2026-10-11T02:26:53Z",
+  "scope": {
+    "network": "Nervos CKB mainnet",
+    "window_start_utc": "2026-10-11T02:03:28.465Z",
+    "window_end_utc": "2026-10-11T02:26:51.705Z",
+    "observed_window_seconds": 1403.24,
+    "requests": 17,
+    "http_200_responses": 6,
+    "no_http_response": 11,
+    "max_configured_rate_rps": 0.48780487804878053,
+    "observed_min_request_start_gap_seconds": 2.857,
+    "observed_peak_request_rate_rps": 0.35001750087504374,
+    "sampling": "无链上交易概率样本；仅端点可得性探测",
+    "pagination_scope_urls": [
+      "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+      "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+      "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+      "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1"
+    ],
+    "rpc_call_scope": [
+      {
+        "id": "0002",
+        "method": "get_tip_header",
+        "params": [],
+        "http_status": null,
+        "requested_utc": "2026-10-11T02:03:38.642Z"
+      },
+      {
+        "id": "0009",
+        "method": "get_tip_header",
+        "params": [],
+        "http_status": 200,
+        "requested_utc": "2026-10-11T02:18:15.029Z"
+      },
+      {
+        "id": "0012",
+        "method": "get_block_by_number",
+        "params": [
+          "0x13bdb85"
+        ],
+        "http_status": null,
+        "requested_utc": "2026-10-11T02:18:40.005Z"
+      },
+      {
+        "id": "0013",
+        "method": "get_transaction",
+        "params": [
+          "0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e",
+          "0x2",
+          true
+        ],
+        "http_status": null,
+        "requested_utc": "2026-10-11T02:19:19.201Z"
+      },
+      {
+        "id": "0014",
+        "method": "get_tip_header",
+        "params": [],
+        "http_status": null,
+        "requested_utc": "2026-10-11T02:26:05.637Z"
+      }
+    ],
+    "sample_denominator": null,
+    "sample_rate": null,
+    "cache_bytes": 356111,
+    "cache_limit_bytes": 2147483648,
+    "cache_within_limit": true
+  },
+  "availability": {
+    "public_explorer_history": "UNKNOWN",
+    "public_rpc_tip_observed": "AVAILABLE",
+    "public_rpc_tip_latest": "UNKNOWN",
+    "public_rpc_history": "UNKNOWN",
+    "actual_transaction_samples": 0
+  },
+  "findings": {
+    "conclusion": "历史读取状态：Explorer=UNKNOWN（HTTP 200=0），RPC=UNKNOWN（历史HTTP 200=0）；tip RPC曾成功=AVAILABLE、最新=UNKNOWN；真实样本=0，严格循环=UNKNOWN；原因=历史HTTP_200响应=0。",
+    "strict_same_actor_same_asset_gross_cycles": null,
+    "strict_cycle_state": "UNKNOWN",
+    "dex_protocol_transactions_verified": null,
+    "dex_protocol_state": "UNKNOWN",
+    "capacity_fee_shannons": null,
+    "fee_state": "UNKNOWN：真实交易样本=0；previous output验证样本=0",
+    "token_amounts": null,
+    "token_state": "UNKNOWN：真实交易样本=0；type-script身份待逐条验证",
+    "gross_profit": null,
+    "successful_fee": null,
+    "tips": null,
+    "same_actor_failed_fee": null,
+    "successful_transaction_count": null,
+    "failed_transaction_count": null,
+    "candidate_count": null,
+    "signer_candidate_count": null,
+    "three_hop_net": null,
+    "four_hop_net": null,
+    "price_source_utc": null,
+    "expected_net_usd": null,
+    "annualized_net_usd": null,
+    "top_actor_share": null,
+    "reachable_coverage_ratio": null,
+    "public_facility_cost_usd": null,
+    "execution_cost_usd": null,
+    "recommendation_tiers": {
+      "推进": "UNKNOWN",
+      "低成本待命": "UNKNOWN",
+      "放弃": "UNKNOWN"
+    },
+    "probable_sample_inference": "UNKNOWN：概率样本数=0；不得外推未观测总体"
+  },
+  "accounting_formulas": {
+    "capacity_fee_shannons": "sum(input.previous_output.capacity) - sum(output.capacity)，仅prevout逐一核实且不含未调整DAO等例外时可解释为fee",
+    "token_asset_identity": "canonical(type.code_hash, type.hash_type, type.args)",
+    "native_capacity": "cell.output.capacity，单位shannons；与token data分列",
+    "strict_cycle_gate": "same actor lock script(code_hash/hash_type/args) + same type-script asset + verified gross A out/in + intermediate net within explicit dust bounds + at least 2 distinct verified DEX trade IDs + evidence SHA + net after cost > 0 with cost-conversion SHA",
+    "annualization": "day_net = observed_net / (window_hours * sample_coverage) * 24；本轮样本覆盖与净额均UNKNOWN，不计算"
+  },
+  "source_urls": [
+    "https://docs.nervos.org/llms.txt",
+    "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+    "https://mainnet-api.explorer.nervos.org/api/v1/transactions/0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e?display_cells=true",
+    "https://mainnet.ckb.dev/rpc",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb-production-scripts/master/c/simple_udt.c",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb/develop/rpc/README.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0002-ckb/0002-ckb.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0022-transaction-structure/0022-transaction-structure.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0052-extensible-udt/0052-extensible-udt.md"
+  ],
+  "http_receipts_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/http_receipts.jsonl",
+  "http_receipts_sha256": "d9ad431d82b03fd427b8c0a8fd91902e18b3c3004b683eba59ba10dacc5a8b10",
+  "http_receipts": [
+    {
+      "completed_utc": "2026-10-11T02:03:33.548Z",
+      "http_status": null,
+      "id": "0000",
+      "latency_ms": 5083.093,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:03:28.465Z",
+      "response_bytes": 103,
+      "response_file": "body_0000.bin",
+      "response_headers": {},
+      "response_sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "url": "https://docs.nervos.org/llms.txt"
+    },
+    {
+      "completed_utc": "2026-10-11T02:03:36.582Z",
+      "http_status": 200,
+      "id": "0001",
+      "latency_ms": 979.002,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:03:35.603Z",
+      "response_bytes": 258253,
+      "response_file": "body_0001.bin",
+      "response_headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "max-age=300",
+        "Connection": "close",
+        "Content-Length": "258253",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Date": "Sun, 11 Oct 2026 02:03:36 GMT",
+        "ETag": "\"20b7657b38654a4933773596da0fab5e7a97ca8089d1cdc2aa7ac179098c39ab\"",
+        "Expires": "Sun, 11 Oct 2026 02:08:36 GMT",
+        "Source-Age": "0",
+        "Strict-Transport-Security": "max-age=31536000",
+        "Vary": "Authorization,Accept-Encoding",
+        "Via": "1.1 varnish",
+        "X-Cache": "MISS",
+        "X-Cache-Hits": "0",
+        "X-Content-Type-Options": "nosniff",
+        "X-Fastly-Request-ID": "abfd24ee71a8356a0254d1dd646d36c16425798f",
+        "X-Frame-Options": "deny",
+        "X-GitHub-Request-Id": "EB76:1967C0:30C08B:682ECB:6ACAEE78",
+        "X-Served-By": "cache-itm1220041-ITM",
+        "X-Timer": "S1791684216.285232,VS0,VE223",
+        "X-XSS-Protection": "1; mode=block",
+        "x-github-edge-region": "japaneast"
+      },
+      "response_sha256": "40094413ecd3d136534c22e7756235ac0cc8872a73c1211f50e8b8d8af9be907",
+      "url": "https://raw.githubusercontent.com/nervosnetwork/ckb/develop/rpc/README.md"
+    },
+    {
+      "completed_utc": "2026-10-11T02:03:56.715Z",
+      "http_status": null,
+      "id": "0002",
+      "latency_ms": 18072.355,
+      "method": "POST",
+      "request_body_bytes": 62,
+      "request_body_file": "request_0002.bin",
+      "request_body_sha256": "66a22e464ea05f952524b28ec4cd161fbe7931fd07ecf9a10fc2ca365fc1492d",
+      "requested_utc": "2026-10-11T02:03:38.642Z",
+      "response_bytes": 45,
+      "response_file": "body_0002.bin",
+      "response_headers": {},
+      "response_sha256": "745a819ff2a23818d8ca929f70e649c6803bf241e54e161974866b2937648b09",
+      "rpc_method": "get_tip_header",
+      "url": "https://mainnet.ckb.dev/rpc"
+    },
+    {
+      "completed_utc": "2026-10-11T02:04:03.837Z",
+      "http_status": null,
+      "id": "0003",
+      "latency_ms": 5062.362,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:03:58.774Z",
+      "response_bytes": 103,
+      "response_file": "body_0003.bin",
+      "response_headers": {},
+      "response_sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "url": "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1"
+    },
+    {
+      "completed_utc": "2026-10-11T02:04:10.899Z",
+      "http_status": null,
+      "id": "0004",
+      "latency_ms": 5007.985,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:04:05.891Z",
+      "response_bytes": 103,
+      "response_file": "body_0004.bin",
+      "response_headers": {},
+      "response_sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "url": "https://mainnet-api.explorer.nervos.org/api/v1/transactions/0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e?display_cells=true"
+    },
+    {
+      "completed_utc": "2026-10-11T02:04:51.134Z",
+      "http_status": 200,
+      "id": "0005",
+      "latency_ms": 802.64,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:04:50.329Z",
+      "response_bytes": 34008,
+      "response_file": "body_0005.bin",
+      "response_headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "max-age=300",
+        "Connection": "close",
+        "Content-Length": "34008",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Date": "Sun, 11 Oct 2026 02:04:51 GMT",
+        "ETag": "\"2646a024e6e0b346c93119611b8e73798bea50acc7b1014ee902ff188d0af400\"",
+        "Expires": "Sun, 11 Oct 2026 02:09:51 GMT",
+        "Source-Age": "0",
+        "Strict-Transport-Security": "max-age=31536000",
+        "Vary": "Authorization,Accept-Encoding",
+        "Via": "1.1 varnish",
+        "X-Cache": "MISS",
+        "X-Cache-Hits": "0",
+        "X-Content-Type-Options": "nosniff",
+        "X-Fastly-Request-ID": "a4ff9cc256c5dd77ced75a380f29b83ddc8ddc46",
+        "X-Frame-Options": "deny",
+        "X-GitHub-Request-Id": "1DCA:3A8013:3044C9:67B37D:6ACAEEC2",
+        "X-Served-By": "cache-itm1220060-ITM",
+        "X-Timer": "S1791684291.056193,VS0,VE231",
+        "X-XSS-Protection": "1; mode=block",
+        "x-github-edge-region": "japaneast"
+      },
+      "response_sha256": "9ca47d01bda9188e701412985fc50b83624e98be1009edee34be04ec032601ea",
+      "url": "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0002-ckb/0002-ckb.md"
+    },
+    {
+      "completed_utc": "2026-10-11T02:04:53.868Z",
+      "http_status": 200,
+      "id": "0006",
+      "latency_ms": 682.061,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:04:53.186Z",
+      "response_bytes": 23561,
+      "response_file": "body_0006.bin",
+      "response_headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "max-age=300",
+        "Connection": "close",
+        "Content-Length": "23561",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Date": "Sun, 11 Oct 2026 02:04:54 GMT",
+        "ETag": "\"3ed2660b914f607b4ca54cdfbb664fdf5f09f74f934b30e3cf5a4ee557d275cf\"",
+        "Expires": "Sun, 11 Oct 2026 02:09:54 GMT",
+        "Source-Age": "0",
+        "Strict-Transport-Security": "max-age=31536000",
+        "Vary": "Authorization,Accept-Encoding",
+        "Via": "1.1 varnish",
+        "X-Cache": "MISS",
+        "X-Cache-Hits": "0",
+        "X-Content-Type-Options": "nosniff",
+        "X-Fastly-Request-ID": "108b68633ac99abcb292b1d3d9ba2f7df7aa4743",
+        "X-Frame-Options": "deny",
+        "X-GitHub-Request-Id": "77B2:3F71BD:30F4FF:686E97:6ACAEEC5",
+        "X-Served-By": "cache-itm1220022-ITM",
+        "X-Timer": "S1791684294.841612,VS0,VE231",
+        "X-XSS-Protection": "1; mode=block",
+        "x-github-edge-region": "japaneast"
+      },
+      "response_sha256": "f276bdbc884f0110a12c0056865826d4f7e92ea522bf55e33b0b1a9bdc2fd2b3",
+      "url": "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0022-transaction-structure/0022-transaction-structure.md"
+    },
+    {
+      "completed_utc": "2026-10-11T02:06:37.306Z",
+      "http_status": 200,
+      "id": "0007",
+      "latency_ms": 640.515,
+      "method": "GET",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:06:36.665Z",
+      "response_bytes": 14055,
+      "response_file": "body_0007.bin",
+      "response_headers": {
+        "Accept-Ranges": "bytes",
+        "Access-Control-Allow-Origin": "*",
+        "Cache-Control": "max-age=300",
+        "Connection": "close",
+        "Content-Length": "14055",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+        "Date": "Sun, 11 Oct 2026 02:06:37 GMT",
+        "ETag": "\"be28428bac2f385d8cacddf14e906f25a04c84f9440133aac93570f63adbdfb4\"",
+        "Expires": "Sun, 11 Oct 2026 02:11:37 GMT",
+        "Source-Age": "0",
+        "Strict-Transport-Security": "max-age=31536000",
+        "Vary": "Authorization,Accept-Encoding",
+        "Via": "1.1 varnish",
+        "X-Cache": "MISS",
+        "X-Cache-Hits": "0",
+        "X-Content-Type-Options": "nosniff",
+        "X-Fastly-Request-ID": "9459f78a38610f1621684a7b0ec9755d1f65b9ad",
+        "X-Frame-Options": "deny",
+        "X-GitHub-Request-Id": "6664:0A5A:2A77FB:5C883F:6ACAEF2D",
+        "X-Served-By": "cache-itm1220021-ITM",
+        "X-Timer": "S1791684397.338978,VS0,VE205",
+        "X-XSS-Protection": "1; mode=block",
+        "x-github-edge-region": "japaneast"
+      },
+      "response_sha256": "ab9ddd2e07f39b685f540940e7b57680e1c083eeb88de345ce583ca45efa0a62",
+      "url": "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0052-extensible-udt/0052-extensible-udt.md"
+    },
+    {
+      "completed_utc": "2026-10-11T02:04:25Z",
+      "curl_status": "000",
+      "http_status": null,
+      "id": "curl-0001",
+      "latency_ms": 5008.433,
+      "method": "GET",
+      "note": "TLS connection timeout; no HTTP response headers/body",
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:04:20Z",
+      "response_bytes": 0,
+      "response_file": "curl_body_0001.bin",
+      "response_headers": {},
+      "response_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "transport_exit": 28,
+      "url": "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1"
+    },
+    {
+      "completed_utc": "2026-10-11T02:15:29.010Z",
+      "http_status": 200,
+      "id": "0008",
+      "latency_ms": 839.825,
+      "method": "GET",
+      "request_body_bytes": 0,
+      "request_body_file": null,
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:15:28.169Z",
+      "response_bytes": 7595,
+      "response_file": "body_0008.bin",
+      "response_header_block": "Connection: close\nContent-Length: 7595\nCache-Control: max-age=300\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox\nContent-Type: text/plain; charset=utf-8\nETag: \"77d7337f7dd6f6767a284b6be08ee15ae3f399a21a9c82b6e8d44b2c94c92d3e\"\nStrict-Transport-Security: max-age=31536000\nX-Content-Type-Options: nosniff\nX-Frame-Options: deny\nX-XSS-Protection: 1; mode=block\nX-GitHub-Request-Id: 51A0:B3443:2F0FAD:66CBE1:6ACAF140\nx-github-edge-region: japaneast\nAccept-Ranges: bytes\nDate: Sun, 11 Oct 2026 02:15:29 GMT\nVia: 1.1 varnish\nX-Served-By: cache-itm1220038-ITM\nX-Cache: MISS\nX-Cache-Hits: 0\nX-Timer: S1791684929.955209,VS0,VE284\nVary: Authorization,Accept-Encoding\nAccess-Control-Allow-Origin: *\nCross-Origin-Resource-Policy: cross-origin\nX-Fastly-Request-ID: 6bff05ce6593e484035e3696d8fcb7e92bac5b04\nExpires: Sun, 11 Oct 2026 02:20:29 GMT\nSource-Age: 0\n\n",
+      "response_headers": [
+        [
+          "Connection",
+          "close"
+        ],
+        [
+          "Content-Length",
+          "7595"
+        ],
+        [
+          "Cache-Control",
+          "max-age=300"
+        ],
+        [
+          "Content-Security-Policy",
+          "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+        ],
+        [
+          "Content-Type",
+          "text/plain; charset=utf-8"
+        ],
+        [
+          "ETag",
+          "\"77d7337f7dd6f6767a284b6be08ee15ae3f399a21a9c82b6e8d44b2c94c92d3e\""
+        ],
+        [
+          "Strict-Transport-Security",
+          "max-age=31536000"
+        ],
+        [
+          "X-Content-Type-Options",
+          "nosniff"
+        ],
+        [
+          "X-Frame-Options",
+          "deny"
+        ],
+        [
+          "X-XSS-Protection",
+          "1; mode=block"
+        ],
+        [
+          "X-GitHub-Request-Id",
+          "51A0:B3443:2F0FAD:66CBE1:6ACAF140"
+        ],
+        [
+          "x-github-edge-region",
+          "japaneast"
+        ],
+        [
+          "Accept-Ranges",
+          "bytes"
+        ],
+        [
+          "Date",
+          "Sun, 11 Oct 2026 02:15:29 GMT"
+        ],
+        [
+          "Via",
+          "1.1 varnish"
+        ],
+        [
+          "X-Served-By",
+          "cache-itm1220038-ITM"
+        ],
+        [
+          "X-Cache",
+          "MISS"
+        ],
+        [
+          "X-Cache-Hits",
+          "0"
+        ],
+        [
+          "X-Timer",
+          "S1791684929.955209,VS0,VE284"
+        ],
+        [
+          "Vary",
+          "Authorization,Accept-Encoding"
+        ],
+        [
+          "Access-Control-Allow-Origin",
+          "*"
+        ],
+        [
+          "Cross-Origin-Resource-Policy",
+          "cross-origin"
+        ],
+        [
+          "X-Fastly-Request-ID",
+          "6bff05ce6593e484035e3696d8fcb7e92bac5b04"
+        ],
+        [
+          "Expires",
+          "Sun, 11 Oct 2026 02:20:29 GMT"
+        ],
+        [
+          "Source-Age",
+          "0"
+        ]
+      ],
+      "response_sha256": "9e7996702fc50324ba19576daa11ecd7daa312fc0ef417c2ece2dc8508905c0c",
+      "url": "https://raw.githubusercontent.com/nervosnetwork/ckb-production-scripts/master/c/simple_udt.c"
+    },
+    {
+      "completed_utc": "2026-10-11T02:18:16.920Z",
+      "http_status": 200,
+      "id": "0009",
+      "latency_ms": 1887.368,
+      "method": "POST",
+      "request_body_bytes": 63,
+      "request_body_file": "request_0009.bin",
+      "request_body_sha256": "56457b4b064fd2824a0d941158973669eac45f8b5c11690fa54c9ae53f82b143",
+      "requested_utc": "2026-10-11T02:18:15.029Z",
+      "response_bytes": 693,
+      "response_file": "body_0009.bin",
+      "response_header_block": "Date: Sun, 11 Oct 2026 02:18:17 GMT\nContent-Type: application/json\nContent-Length: 693\nConnection: close\nNel: {\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}\nServer: cloudflare\nvary: origin, access-control-request-method, access-control-request-headers\naccess-control-allow-origin: *\naccess-control-expose-headers: *\nAccess-Control-Allow-Credentials: true\nAccess-Control-Allow-Headers: Accept,Authorization,authorization,Cache-Control,Content-Type,appkey\ncf-cache-status: DYNAMIC\nReport-To: {\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=T4X10ZmfcHUq20u6tY8BQ2WolXPubT8Y%2Bf9aaX5JmB5f6zn1iJv08OD6LlBCMWKXrdUnM6JLxPKRBxN4627imO4OsWYXcSPQPzqcDi33oKHrhDwRxHgUB8SfOVQbMNTG6Ms%3D\"}]}\nCF-RAY: a48a5f90380f29a5-LAX\nalt-svc: h3=\":443\"; ma=86400\n\n",
+      "response_headers": [
+        [
+          "Date",
+          "Sun, 11 Oct 2026 02:18:17 GMT"
+        ],
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Content-Length",
+          "693"
+        ],
+        [
+          "Connection",
+          "close"
+        ],
+        [
+          "Nel",
+          "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}"
+        ],
+        [
+          "Server",
+          "cloudflare"
+        ],
+        [
+          "vary",
+          "origin, access-control-request-method, access-control-request-headers"
+        ],
+        [
+          "access-control-allow-origin",
+          "*"
+        ],
+        [
+          "access-control-expose-headers",
+          "*"
+        ],
+        [
+          "Access-Control-Allow-Credentials",
+          "true"
+        ],
+        [
+          "Access-Control-Allow-Headers",
+          "Accept,Authorization,authorization,Cache-Control,Content-Type,appkey"
+        ],
+        [
+          "cf-cache-status",
+          "DYNAMIC"
+        ],
+        [
+          "Report-To",
+          "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=T4X10ZmfcHUq20u6tY8BQ2WolXPubT8Y%2Bf9aaX5JmB5f6zn1iJv08OD6LlBCMWKXrdUnM6JLxPKRBxN4627imO4OsWYXcSPQPzqcDi33oKHrhDwRxHgUB8SfOVQbMNTG6Ms%3D\"}]}"
+        ],
+        [
+          "CF-RAY",
+          "a48a5f90380f29a5-LAX"
+        ],
+        [
+          "alt-svc",
+          "h3=\":443\"; ma=86400"
+        ]
+      ],
+      "response_sha256": "2851c82b16d485cc4a6123ab4b7d496e33e97de316d1c79c97fd6bd6442ca11a",
+      "rpc_method": "get_tip_header",
+      "url": "https://mainnet.ckb.dev/rpc"
+    },
+    {
+      "completed_utc": "2026-10-11T02:18:23.987Z",
+      "http_status": null,
+      "id": "0010",
+      "latency_ms": 5010.989,
+      "method": "GET",
+      "request_body_bytes": 0,
+      "request_body_file": null,
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:18:18.974Z",
+      "response_bytes": 103,
+      "response_file": "body_0010.bin",
+      "response_header_block": "",
+      "response_headers": [],
+      "response_sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "url": "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1"
+    },
+    {
+      "completed_utc": "2026-10-11T02:18:31.054Z",
+      "http_status": null,
+      "id": "0011",
+      "latency_ms": 5007.825,
+      "method": "GET",
+      "request_body_bytes": 0,
+      "request_body_file": null,
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:18:26.044Z",
+      "response_bytes": 103,
+      "response_file": "body_0011.bin",
+      "response_header_block": "",
+      "response_headers": [],
+      "response_sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "url": "https://mainnet-api.explorer.nervos.org/api/v1/transactions/0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e?display_cells=true"
+    },
+    {
+      "completed_utc": "2026-10-11T02:19:05.901Z",
+      "http_status": null,
+      "id": "0012",
+      "latency_ms": 25893.0,
+      "method": "POST",
+      "request_body_bytes": 79,
+      "request_body_file": "request_0012.bin",
+      "request_body_sha256": "06255fcb9f6e12a15a341b879f45138dc19fe7f3b54add179f3836445eb0dd11",
+      "requested_utc": "2026-10-11T02:18:40.005Z",
+      "response_bytes": 28,
+      "response_file": "body_0012.bin",
+      "response_header_block": "",
+      "response_headers": [],
+      "response_sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff",
+      "rpc_method": "get_block_by_number",
+      "url": "https://mainnet.ckb.dev/rpc"
+    },
+    {
+      "completed_utc": "2026-10-11T02:19:52.638Z",
+      "http_status": null,
+      "id": "0013",
+      "latency_ms": 33437.439,
+      "method": "POST",
+      "request_body_bytes": 143,
+      "request_body_file": "request_0013.bin",
+      "request_body_sha256": "1b59050e2e68467bead009f50315bcd97a475b15e164f20c7c8c906863aa8e02",
+      "requested_utc": "2026-10-11T02:19:19.201Z",
+      "response_bytes": 28,
+      "response_file": "body_0013.bin",
+      "response_header_block": "",
+      "response_headers": [],
+      "response_sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff",
+      "rpc_method": "get_transaction",
+      "url": "https://mainnet.ckb.dev/rpc"
+    },
+    {
+      "completed_utc": "2026-10-11T02:26:44.637Z",
+      "http_status": null,
+      "id": "0014",
+      "latency_ms": 38996.849,
+      "method": "POST",
+      "request_body_bytes": 63,
+      "request_body_file": "request_0014.bin",
+      "request_body_sha256": "34560ece55b5d52838f458198c297dd4db63cb8ef730e632a1ca3a5d086caafb",
+      "requested_utc": "2026-10-11T02:26:05.637Z",
+      "response_bytes": 28,
+      "response_file": "body_0014.bin",
+      "response_header_block": "",
+      "response_headers": [],
+      "response_sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff",
+      "rpc_method": "get_tip_header",
+      "url": "https://mainnet.ckb.dev/rpc"
+    },
+    {
+      "completed_utc": "2026-10-11T02:26:51.705Z",
+      "http_status": null,
+      "id": "0015",
+      "latency_ms": 5010.383,
+      "method": "GET",
+      "request_body_bytes": 0,
+      "request_body_file": null,
+      "request_body_sha256": null,
+      "requested_utc": "2026-10-11T02:26:46.693Z",
+      "response_bytes": 103,
+      "response_file": "body_0015.bin",
+      "response_header_block": "",
+      "response_headers": [],
+      "response_sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea",
+      "rpc_method": null,
+      "url": "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1"
+    }
+  ],
+  "http_body_integrity": [
+    {
+      "id": "0000",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0001",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0002",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0003",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0004",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0005",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0006",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0007",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "curl-0001",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0008",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0009",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0010",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0011",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0012",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0013",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0014",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    },
+    {
+      "id": "0015",
+      "response_sha_and_bytes_match": true,
+      "request_sha_and_bytes_match": true
+    }
+  ],
+  "sourceURLs": [
+    "https://docs.nervos.org/llms.txt",
+    "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+    "https://mainnet-api.explorer.nervos.org/api/v1/transactions/0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e?display_cells=true",
+    "https://mainnet.ckb.dev/rpc",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb-production-scripts/master/c/simple_udt.c",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb/develop/rpc/README.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0002-ckb/0002-ckb.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0022-transaction-structure/0022-transaction-structure.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0052-extensible-udt/0052-extensible-udt.md"
+  ],
+  "raw_bodies": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0000.bin",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0001.bin",
+      "bytes": 258253,
+      "sha256": "40094413ecd3d136534c22e7756235ac0cc8872a73c1211f50e8b8d8af9be907"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0002.bin",
+      "bytes": 45,
+      "sha256": "745a819ff2a23818d8ca929f70e649c6803bf241e54e161974866b2937648b09"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0003.bin",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0004.bin",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0005.bin",
+      "bytes": 34008,
+      "sha256": "9ca47d01bda9188e701412985fc50b83624e98be1009edee34be04ec032601ea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0006.bin",
+      "bytes": 23561,
+      "sha256": "f276bdbc884f0110a12c0056865826d4f7e92ea522bf55e33b0b1a9bdc2fd2b3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0007.bin",
+      "bytes": 14055,
+      "sha256": "ab9ddd2e07f39b685f540940e7b57680e1c083eeb88de345ce583ca45efa0a62"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0008.bin",
+      "bytes": 7595,
+      "sha256": "9e7996702fc50324ba19576daa11ecd7daa312fc0ef417c2ece2dc8508905c0c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0009.bin",
+      "bytes": 693,
+      "sha256": "2851c82b16d485cc4a6123ab4b7d496e33e97de316d1c79c97fd6bd6442ca11a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0010.bin",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0011.bin",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0012.bin",
+      "bytes": 28,
+      "sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0013.bin",
+      "bytes": 28,
+      "sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0014.bin",
+      "bytes": 28,
+      "sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/body_0015.bin",
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/curl_body_0001.bin",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/request_0002.bin",
+      "bytes": 62,
+      "sha256": "66a22e464ea05f952524b28ec4cd161fbe7931fd07ecf9a10fc2ca365fc1492d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/request_0009.bin",
+      "bytes": 63,
+      "sha256": "56457b4b064fd2824a0d941158973669eac45f8b5c11690fa54c9ae53f82b143"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/request_0012.bin",
+      "bytes": 79,
+      "sha256": "06255fcb9f6e12a15a341b879f45138dc19fe7f3b54add179f3836445eb0dd11"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/request_0013.bin",
+      "bytes": 143,
+      "sha256": "1b59050e2e68467bead009f50315bcd97a475b15e164f20c7c8c906863aa8e02"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/request_0014.bin",
+      "bytes": 63,
+      "sha256": "34560ece55b5d52838f458198c297dd4db63cb8ef730e632a1ca3a5d086caafb"
+    }
+  ],
+  "limitations": [
+    "本次链上RPC/Explorer无HTTP响应=10/11；保存传输错误原文",
+    "历史接口状态=UNKNOWN；该状态只代表本次实际请求",
+    "真实交易样本=0；严格循环数量=UNKNOWN",
+    "真实样本门槛=3；当前样本=0",
+    "DAO提款、重组、异步RGB++/桥交易不并入单笔严格循环",
+    "verified标记依赖上游raw-ledger解码；本gate仅做结构门控"
+  ],
+  "commitSHA": "4d6f372a742bc3ed5f35eeb038c5b24db14e9a5d",
+  "gitstatus": "clean after closeout commit"
+}

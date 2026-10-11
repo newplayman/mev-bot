@@ -1,0 +1,23 @@
+# N015-CKB 交付
+
+- 分支：`nevm/n015-ckb`；工作树：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-ckb`。
+- 数据根目录：`/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/CKB/20261011T020233Z/`；HTTP receipt、完整响应/传输错误 body 与 SHA256 均保存在外置盘。
+- 请求窗口：2026-10-11T02:03:28.465Z–02:26:51.705Z；17个请求，6个HTTP 200、11个无HTTP响应；最大配置速率0.487805 rps，缓存约0.36 MB。
+- 公开 sourceURLs：`https://mainnet.ckb.dev/rpc`、`https://mainnet-api.explorer.nervos.org/api/v1/blocks?...`、`https://mainnet-api.explorer.nervos.org/api/v1/transactions/{hash}?...`、官方 raw CKB RPC README、RFC 0002/0022/0052；详见 `RESULT.json`。
+- RPC `get_tip_header`曾实际HTTP 200：height `0x13bdb86`、hash `0x9a496280dc0e9c8d11f7689d3941a923c6cb193a9fda4c8251602c17bef680e8`、body SHA `2851c82b16d485cc4a6123ab4b7d496e33e97de316d1c79c97fd6bd6442ca11a`；最终重探无HTTP响应。
+- 历史 Explorer、`get_block_by_number` 与 `get_transaction` 实际读取均无 HTTP 状态；传输错误 body 原文已保存；curl 输出 `status=000 bytes=0 latency=5.008433` / `curl_exit=28`。
+- 真实交易样本 0；分母、概率抽样率、覆盖率、严格循环数、DEX成交证据、prevout完整费用、毛利、失败费、小费、价格、美元净利、日化、top signer、3/4跳及建议档均 UNKNOWN。
+- 接口异常不等于接口全局不可用；空检测不推出全网零。结论为负可接受，甚至可能是预期结果。
+- `tools/onchain_research/n015_ckb_evidence_gate.py`：脚本按 lock script 三元组识别显式 actor；input outpoint hash/index 必须与真实 previous output 对应，否则 fee 为 None；UDT key 用完整 type script+args；成本折算后不正、dust 越界或重复 DEX trade_id 均不通过。该门控不是 raw RPC decoder。
+- `verified`字段由上游独立raw-ledger解码器提供；本脚本不重放CKB-VM、不反编译DEX，也不替代SHA源文件校验，故本轮没有真实样本结论。
+- `tools/onchain_research/n015_ckb_evidence_gate_test.py`：13个**合成**正反例；不计真实样本，不模拟网络回执。
+- 测试命令：`PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tools.onchain_research.n015_ckb_evidence_gate_test`
+- 实际测试输出：`Ran 13 tests in 0.001s` / `OK`，exit 0；包括空输入、缺/错 prevout、错误 lock owner、不同 type args、未知 token bytes、负capacity residual、重复 DEX ID、未绑定交易的 gross 证据、混合 actor/pool lock、非正毛流、超dust与扣费后非正。
+- 结果生成命令：`python3 tools/onchain_research/n015_ckb_summarize.py`
+- 实际输出：`api_access_state=UNKNOWN explorer_http_200=0 real_tx_samples=0 strict_cycle_count=null`；见 `RESULT.json`。
+- 实际源内容：RPC README 258253 B SHA `40094413ecd3d136534c22e7756235ac0cc8872a73c1211f50e8b8d8af9be907`；RFC 0002 34008 B SHA `9ca47d01bda9188e701412985fc50b83624e98be1009edee34be04ec032601ea`。
+- RFC 0022 23561 B SHA `f276bdbc884f0110a12c0056865826d4f7e92ea522bf55e33b0b1a9bdc2fd2b3`；RFC 0052 14055 B SHA `ab9ddd2e07f39b685f540940e7b57680e1c083eeb88de345ce583ca45efa0a62`。
+- 官方 sUDT 生产脚本 7595 B SHA `9e7996702fc50324ba19576daa11ecd7daa312fc0ef417c2ece2dc8508905c0c`，实际读取当前 type-script group 的 data 前16字节 LE u128，且校验长度不少于16。
+- 文件改动仅 `tools/onchain_research/n015_ckb*`、`docs/onchain-research/nevm/N015_CKB_CN.md` 与 `ops/t2/nevm/N015/CKB/`。
+- 结论范围：本次环境无法验证 API，可交付 raw source ledger + UNKNOWN；不声称交易全链为零，也不声称候选盈利。
+- 内容实现提交 SHA：`4d6f372a742bc3ed5f35eeb038c5b24db14e9a5d`；仅提交本任务命名路径，无推送。最终关闭提交后执行 `git status --short`，交付文件记录状态为 clean。

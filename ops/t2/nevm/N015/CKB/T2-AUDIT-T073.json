@@ -1,0 +1,149 @@
+{
+  "source_head": "668a6234e37265151ca626f3123c51feab26f1b0",
+  "source_git_status": "",
+  "response_checks": [
+    {
+      "id": "0000",
+      "http_status": null,
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "id": "0001",
+      "http_status": 200,
+      "bytes": 258253,
+      "sha256": "40094413ecd3d136534c22e7756235ac0cc8872a73c1211f50e8b8d8af9be907"
+    },
+    {
+      "id": "0002",
+      "http_status": null,
+      "bytes": 45,
+      "sha256": "745a819ff2a23818d8ca929f70e649c6803bf241e54e161974866b2937648b09"
+    },
+    {
+      "id": "0003",
+      "http_status": null,
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "id": "0004",
+      "http_status": null,
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "id": "0005",
+      "http_status": 200,
+      "bytes": 34008,
+      "sha256": "9ca47d01bda9188e701412985fc50b83624e98be1009edee34be04ec032601ea"
+    },
+    {
+      "id": "0006",
+      "http_status": 200,
+      "bytes": 23561,
+      "sha256": "f276bdbc884f0110a12c0056865826d4f7e92ea522bf55e33b0b1a9bdc2fd2b3"
+    },
+    {
+      "id": "0007",
+      "http_status": 200,
+      "bytes": 14055,
+      "sha256": "ab9ddd2e07f39b685f540940e7b57680e1c083eeb88de345ce583ca45efa0a62"
+    },
+    {
+      "id": "curl-0001",
+      "http_status": null,
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "0008",
+      "http_status": 200,
+      "bytes": 7595,
+      "sha256": "9e7996702fc50324ba19576daa11ecd7daa312fc0ef417c2ece2dc8508905c0c"
+    },
+    {
+      "id": "0009",
+      "http_status": 200,
+      "bytes": 693,
+      "sha256": "2851c82b16d485cc4a6123ab4b7d496e33e97de316d1c79c97fd6bd6442ca11a"
+    },
+    {
+      "id": "0010",
+      "http_status": null,
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "id": "0011",
+      "http_status": null,
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    },
+    {
+      "id": "0012",
+      "http_status": null,
+      "bytes": 28,
+      "sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff"
+    },
+    {
+      "id": "0013",
+      "http_status": null,
+      "bytes": 28,
+      "sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff"
+    },
+    {
+      "id": "0014",
+      "http_status": null,
+      "bytes": 28,
+      "sha256": "693919be92a592d0ab39d3a80a50801930732ee20d6dee5aaf1c0eb0cda7c5ff"
+    },
+    {
+      "id": "0015",
+      "http_status": null,
+      "bytes": 103,
+      "sha256": "c3d35030e775f60c91b97c4d18ce3e83f94cbf5af1a798a31c1df3cb9362ddea"
+    }
+  ],
+  "request_checks": [
+    {
+      "file": "request_0002.bin",
+      "method": "get_tip_header",
+      "sha256": "66a22e464ea05f952524b28ec4cd161fbe7931fd07ecf9a10fc2ca365fc1492d"
+    },
+    {
+      "file": "request_0009.bin",
+      "method": "get_tip_header",
+      "sha256": "56457b4b064fd2824a0d941158973669eac45f8b5c11690fa54c9ae53f82b143"
+    },
+    {
+      "file": "request_0012.bin",
+      "method": "get_block_by_number",
+      "sha256": "06255fcb9f6e12a15a341b879f45138dc19fe7f3b54add179f3836445eb0dd11"
+    },
+    {
+      "file": "request_0013.bin",
+      "method": "get_transaction",
+      "sha256": "1b59050e2e68467bead009f50315bcd97a475b15e164f20c7c8c906863aa8e02"
+    },
+    {
+      "file": "request_0014.bin",
+      "method": "get_tip_header",
+      "sha256": "34560ece55b5d52838f458198c297dd4db63cb8ef730e632a1ca3a5d086caafb"
+    }
+  ],
+  "tip_height": 20700038,
+  "tip_timestamp_utc": "2026-10-11T02:17:56.050000+00:00",
+  "tip_hash": "0x9a496280dc0e9c8d11f7689d3941a923c6cb193a9fda4c8251602c17bef680e8",
+  "http_200": 6,
+  "no_http": 11,
+  "real_transaction_samples": 0,
+  "tests": {
+    "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v tools.onchain_research.n015_ckb_evidence_gate_test",
+    "actual_rc": 0,
+    "actual_tests": 13,
+    "scope": "synthetic only, previous exec actual output"
+  },
+  "accepted_scope": "documentation and endpoint tip header only",
+  "economic_fields": "UNKNOWN"
+}

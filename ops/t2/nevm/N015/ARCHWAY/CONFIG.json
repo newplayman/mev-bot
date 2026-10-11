@@ -1,0 +1,8 @@
+{
+  "chain": "ARCHWAY",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n015-archway",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/n015/ARCHWAY/20261011T023202Z",
+  "result_path": "ops/t2/nevm/N015/ARCHWAY/RESULT.json",
+  "delivery_path": "ops/t2/nevm/N015/ARCHWAY/DELIVERY_CN.md",
+  "hard_deadline_utc": "2026-10-11T03:17:02.362157+00:00"
+}

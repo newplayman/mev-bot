@@ -1,0 +1,51 @@
+{
+  "row_id": "N015-CKB",
+  "network": "Nervos CKB mainnet",
+  "status": "UNKNOWN",
+  "actual_transaction_samples": 0,
+  "strict_cycles": null,
+  "public_history_api": "UNKNOWN",
+  "public_rpc_tip": "UNKNOWN",
+  "public_rpc_history": "UNKNOWN",
+  "capacity_shannons": "UNKNOWN",
+  "token_type_script_assets": "UNKNOWN",
+  "gross_profit": "UNKNOWN",
+  "actual_dex_trade_count": "UNKNOWN",
+  "candidate_signers_top1": "UNKNOWN",
+  "three_hop_net": "UNKNOWN",
+  "four_hop_net": "UNKNOWN",
+  "same_actor_failed_fees": "UNKNOWN",
+  "price_utc": "UNKNOWN",
+  "reachable_coverage_ratio": "UNKNOWN",
+  "recommendation": {
+    "推进": "UNKNOWN",
+    "低成本待命": "UNKNOWN",
+    "放弃": "UNKNOWN"
+  },
+  "source_urls": [
+    "https://docs.nervos.org/llms.txt",
+    "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+    "https://mainnet-api.explorer.nervos.org/api/v1/transactions/0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e?display_cells=true",
+    "https://mainnet.ckb.dev/rpc",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb-production-scripts/master/c/simple_udt.c",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb/develop/rpc/README.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0002-ckb/0002-ckb.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0022-transaction-structure/0022-transaction-structure.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0052-extensible-udt/0052-extensible-udt.md"
+  ],
+  "sourceURLs": [
+    "https://docs.nervos.org/llms.txt",
+    "https://mainnet-api.explorer.nervos.org/api/v1/blocks?sort=height.desc&page=1&page_size=1",
+    "https://mainnet-api.explorer.nervos.org/api/v1/transactions/0x1d9c9ee6693b7375310241e7dfdfacfc851f24bff75e60f3f7d45832bbe64c6e?display_cells=true",
+    "https://mainnet.ckb.dev/rpc",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb-production-scripts/master/c/simple_udt.c",
+    "https://raw.githubusercontent.com/nervosnetwork/ckb/develop/rpc/README.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0002-ckb/0002-ckb.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0022-transaction-structure/0022-transaction-structure.md",
+    "https://raw.githubusercontent.com/nervosnetwork/rfcs/master/rfcs/0052-extensible-udt/0052-extensible-udt.md"
+  ],
+  "raw_receipts_sha256": "d9ad431d82b03fd427b8c0a8fd91902e18b3c3004b683eba59ba10dacc5a8b10",
+  "next_step": "样本=0；行动=先恢复可核验的免key历史读取，再冻结样本窗口",
+  "commitSHA": "4d6f372a742bc3ed5f35eeb038c5b24db14e9a5d",
+  "gitstatus": "clean after closeout commit"
+}
