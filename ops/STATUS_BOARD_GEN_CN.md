@@ -353,3 +353,5 @@
 | 2026-10-11T03:18:42Z | T150 | G024AV | REPAIR final luna high | wrong request hash MATCH; raw facts improperly excluded; worker2897; original deadline |
 
 | 2026-10-11T03:26:36Z | T151 | G024AV | DONE bounded real corpus | a7952c64; main11tests/556SHA/3failed+2singleSwap; intent/net/cycle UNKNOWN |
+
+| 2026-10-11T03:28:04Z | T152 | G024AW | RUNNING luna medium | original G027 quote/rate/currency/time evidence; worker4985; 600files/30min |
