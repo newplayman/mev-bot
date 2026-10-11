@@ -1,0 +1,12 @@
+{
+  "tools/r045r_vault_amm_visibility.py": "4d83b692d747ea319f1358b0f27b80d73401b3403cde34c91e52b4f692878bad",
+  "tests/test_r045r_vault_amm_visibility.py": "385bf281d2716cc8b2bb1bc01d8dc63092317f7aa49b439d2da2fa713bd9ac21",
+  "out/r045r/data/summary.json": "7fbb61d358410d7efebdd9fb99832ef49ecca9ceefa72bc59090cdf58cfc4c99",
+  "out/r045r/data/events.json": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+  "out/r045r/data/events.csv": "659c962a331017dc4ff51e3f9d572e8f19ba00f6e78f94fe28b4f4170564f1f2",
+  "out/r045r/data/coverage.json": "ada6eb3d10b2359e700cf027485591e92fc398ba484ae64692ebf0acdd557347",
+  "out/r045r/data/raw3.csv": "12be81eb4586c47194adf3f74e14072be58b77f764378e83538c6a5296d94728",
+  "out/r045r/data/missing_evidence.csv": "c710fe9c81efe7c4d78b712c4b23790724ba732a6e8cf07126b6edf0e8b8b1b4",
+  "ops/t2/liq/REPORT-R045r.md": "2620c76343e2abd2d75ea91fa20f7eb165a34c3cab4f5df1d258a3f06de35ade",
+  "ops/t2/liq/T001/R045r-ROOT-ACCEPTANCE.json": "19fa55e5a336b20dc0c884883db689b7d33f14a67a825e2eb65854bb0b1b2a01"
+}

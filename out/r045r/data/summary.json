@@ -1,0 +1,87 @@
+{
+  "cache_lines_malformed": 0,
+  "catalogue": [
+    {
+      "kind": "balancer_v2_swap",
+      "signature": "Swap(bytes32,address,address,uint256,uint256)",
+      "source_status": "LOCAL_CENSUS_SIGNATURE_STRING",
+      "status": "EVENT_SHAPE_ONLY",
+      "topic0_runtime_keccak": "0x2170c741c41531aec20e7c107c24eecfdd15e69c9bb0a8dd37b1840b9e0b207b"
+    },
+    {
+      "kind": "balancer_pool_balance_changed",
+      "signature": "PoolBalanceChanged(bytes32,address,address[],int256[],uint256[])",
+      "source_status": "PRIMARY_UNKNOWN_CANDIDATE_STRING_ONLY",
+      "status": "TOPIC_SHAPE_ONLY_DYNAMIC_LAYOUT_NOT_DECODED",
+      "topic0_runtime_keccak": "0xe5ce249087ce04f05a957192435400fd97868dba0e6a4b4c049abf8af80dae78"
+    }
+  ],
+  "conclusion": "target_state=NO_OBSERVATION_IN_CACHE; topic_rows=0; decoded_candidate_rows=0; aggregate_state=DEGENERATE_EXCLUDED; primary_state=PRIMARY_UNKNOWN; cashflow_state=UNKNOWN",
+  "conclusion_basis": {
+    "decoded_candidate_rows": 0,
+    "degenerate": true,
+    "excluded_from_positive_judgment": true,
+    "primary_unknown": true,
+    "threshold": 3
+  },
+  "counts": {
+    "decoded_candidate_shape_rows": 0,
+    "deduplicated_identity_rows": 0,
+    "getLogs_topic_rows": 0,
+    "receipt_backed_success_rows": 0,
+    "receipt_topic_rows": 0,
+    "total_topic_rows_both_layers": 0,
+    "verified_deployment_rows": 0
+  },
+  "counts_by_signature_and_layer": {},
+  "coverage": {
+    "coverage_interpretation": "cache and batch evidence only; gaps do not imply venue absence",
+    "full_chain_coverage": "UNKNOWN",
+    "receipt_batch_interval_evidence": {
+      "complete_receipt_batch_blocks": 3104,
+      "coverage_numeric_status": "OBSERVATION_ONLY",
+      "expected_source_sha256": "f4a9a7f7f58bdc74da1847b6721bf38a2afecceb2ed1ccbd41bb52970bf1d7a3",
+      "interval_block_denominator": 944778,
+      "max_complete_block": 79957614,
+      "min_complete_block": 79012837,
+      "missing_blocks_between_complete_batches": 941674,
+      "observed_interval_batch_coverage_pct": 0.328543,
+      "scope": "batch interval only",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium/out/r045p/repair-data/summary.json",
+      "source_sha256": "f4a9a7f7f58bdc74da1847b6721bf38a2afecceb2ed1ccbd41bb52970bf1d7a3",
+      "source_status": "VERIFIED_FIXED_SHA"
+    }
+  },
+  "inputs": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/rpc_cache.jsonl": "7f4bc40952e2e5bbb400b58cf454be9b6886f273ccfcb80bb07f6871ca346653",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_tactics_20261004/rpc_cache.jsonl": "5c4882897ff3553c28724d1f1bfb1cd7b9ab4b3a7ea56429553899521f72e47a"
+  },
+  "keccak_source": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium/tools/onchain_research/evm_arb_census.py",
+    "runtime": true,
+    "sha256": "419e1eaaffb97841e487eaee8aee7dd67a67e7737ddd4226b056b3e7161e9227"
+  },
+  "malformed_identity_rows": 0,
+  "official_abi_or_deployment_evidence": [],
+  "pool_id_does_not_prove_pool_address_weight_or_fee": true,
+  "pool_identity_key": "(emitter,poolId)",
+  "primary_status": "PRIMARY_UNKNOWN",
+  "raw_observation_rows": 71365,
+  "receipt_full_fingerprint_conflict_count": 0,
+  "receipt_hash_conflict_count": 0,
+  "receipt_invalid_fingerprint_count": 0,
+  "receipt_log_conflict_count": 0,
+  "receipt_records_loaded": 40231,
+  "registry": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/fleet_revenue_20261004/tools/registry_compact.json",
+    "sha256": "772a97e347d641d4b8f259139c94c6bcb955666f6f353bc8d5928968758a0fab",
+    "use": "context only; not deployment proof"
+  },
+  "rejections": {},
+  "removed_rows": 0,
+  "signature_catalogue_source": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium/tools/onchain_research/evm_arb_census.py",
+    "scope": "local census contains Swap signature string only; PoolBalanceChanged below is a candidate signature string with no identified primary source",
+    "sha256": "419e1eaaffb97841e487eaee8aee7dd67a67e7737ddd4226b056b3e7161e9227"
+  }
+}

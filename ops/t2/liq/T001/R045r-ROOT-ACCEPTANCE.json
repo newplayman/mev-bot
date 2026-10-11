@@ -1,0 +1,55 @@
+{
+  "candidate": "500ff421",
+  "acceptance": "partial bounded cache visibility",
+  "root_tests": "6 passed (0.07s)",
+  "root_full_run_exit": 0,
+  "exact_outputs": [
+    "summary.json",
+    "events.json",
+    "events.csv",
+    "coverage.json",
+    "raw3.csv",
+    "missing_evidence.csv"
+  ],
+  "manifest_checks": 14,
+  "counts": {
+    "decoded_candidate_shape_rows": 0,
+    "deduplicated_identity_rows": 0,
+    "getLogs_topic_rows": 0,
+    "receipt_backed_success_rows": 0,
+    "receipt_topic_rows": 0,
+    "total_topic_rows_both_layers": 0,
+    "verified_deployment_rows": 0
+  },
+  "root_counterexample": {
+    "before_success": 2,
+    "after_success": 0,
+    "after_full_fingerprint_conflicts": 1
+  },
+  "raw3": [
+    {
+      "tx": "0xf861b0de1f46d5bf5828fefb556fc9b8d653b153c1b0131df55e05112ea83b26",
+      "line": 1896,
+      "payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    },
+    {
+      "tx": "0x27f1520814c22fa886b0b09d02dfc6db7c4582a5f4d9cdb00aa56cc26273e941",
+      "line": 1896,
+      "payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    },
+    {
+      "tx": "0xd375a85bbb3cc049c3959b906ba72ae458c86acdf239a61ca7669b6c7ed5339d",
+      "line": 1896,
+      "payload_match": true,
+      "classification": "NORMAL_SWAP_NEGATIVE_NOT_TARGET"
+    }
+  ],
+  "limitations": [
+    "finite candidate topics only",
+    "no primary protocol binding",
+    "no real target sample",
+    "not general fail-closed or economics proof"
+  ]
+}

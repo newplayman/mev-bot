@@ -1,0 +1,18 @@
+{
+  "coverage_interpretation": "cache and batch evidence only; gaps do not imply venue absence",
+  "full_chain_coverage": "UNKNOWN",
+  "receipt_batch_interval_evidence": {
+    "complete_receipt_batch_blocks": 3104,
+    "coverage_numeric_status": "OBSERVATION_ONLY",
+    "expected_source_sha256": "f4a9a7f7f58bdc74da1847b6721bf38a2afecceb2ed1ccbd41bb52970bf1d7a3",
+    "interval_block_denominator": 944778,
+    "max_complete_block": 79957614,
+    "min_complete_block": 79012837,
+    "missing_blocks_between_complete_batches": 941674,
+    "observed_interval_batch_coverage_pct": 0.328543,
+    "scope": "batch interval only",
+    "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045r-luna-medium/out/r045p/repair-data/summary.json",
+    "source_sha256": "f4a9a7f7f58bdc74da1847b6721bf38a2afecceb2ed1ccbd41bb52970bf1d7a3",
+    "source_status": "VERIFIED_FIXED_SHA"
+  }
+}

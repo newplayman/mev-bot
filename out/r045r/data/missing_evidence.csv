@@ -1,0 +1,7 @@
+evidence,status,effect
+local primary official ABI/source,MISSING,candidate layout only; deployment unverified
+RH Vault deployment identity and chainId,MISSING,PRIMARY_UNKNOWN
+PoolBalanceChanged trusted tuple layout,MISSING,topic shape only; no dynamic decoder
+poolId to pool address/weight/fee mapping,MISSING,poolId remains opaque key component
+complete token balance/trace/Transfer/decimal/price evidence,MISSING,cashflow/profit/capital/accessibility UNKNOWN
+continuous full-chain cache coverage,MISSING,not evidence of venue absence
