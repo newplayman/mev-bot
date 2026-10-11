@@ -21,3 +21,4 @@
 | 2026-10-11T18:22Z | c2-liq | C005：06151d32 新机部署 94 passed，只读预飞 PREFLIGHT_PASS（rh_official 带 UA PASS）；predwatch 守候；自动发送脚本被分类器拦截→ESCALATE |
 | 2026-10-11T19:11Z | c2-liq | R046 工作日对手（2.66h 抽样）：$309/h、trimmed $91/h（周末 $3.3/$1.6）；盘中外推 $2,009/$592；k0 金额 59.6% → 判据仍不过；旧探针逐对 $31% → 可达 ~$185/盘中日 REPORT-C002-R046-WEEKDAY.md |
 | 2026-10-11T19:36Z | c2-liq | C007 派出：feed 录制离线拷至 amd-mi50（seq=块号、ordinal=txIndex−1 已证；同块同消息→feed 时间差恒 0，k=0 不可能是看 feed 反应）；trigger≠自身 0/2113 |
+| 2026-10-11T19:54Z | c2-liq | C006 验收：代码+被动部署接受（23 passed，约束逐条核，SHA 一致，未启动）；真实空跑被 PROBE_STOP(10-05 遗留) 与 AMD 时刻表 SSH 认证阻断 → ESCALATE |
