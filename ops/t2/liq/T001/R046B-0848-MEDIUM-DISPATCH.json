@@ -1,0 +1,14 @@
+{
+  "task": "R046B-0848-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046B-0848-medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis/ops/t2/liq/T001/R046B-0848-MEDIUM-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T08:49:23.501140+00:00",
+  "deadline_utc": "2026-10-11T09:19:23.501140+00:00",
+  "rationale": "tier1 08:48 spec clarification explicitly medium same grade no escalation",
+  "worker_pid": 41415,
+  "wrapper_pid": 41414,
+  "independent_guard_pid": 41416
+}

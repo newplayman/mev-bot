@@ -1,0 +1,22 @@
+{
+  "status": "REJECTED_MEDIUM_REPAIR_QUEUED",
+  "commit": "7cacd956",
+  "root_selected": "schedule50/single_route/realJournal RUN_PREFLIGHT:1passed0.02s; no SEND records",
+  "missing": "actual scheduled single-route sending adapter and live commands",
+  "root_counterexamples": [
+    {
+      "case": "both source_id absent echo1e9 before send2e9",
+      "actual": "PAIRED -998.94ms",
+      "expected": "UNKNOWN"
+    },
+    {
+      "case": "daily=-1 cumulative=-2 otherwise valid",
+      "actual": "PASS",
+      "expected": "BLOCKED"
+    }
+  ],
+  "code_sha256": "f2f5e00c55e393d2057e35492dc3bb6680b259d55fa5bd2cd05d11456dfcfd5c",
+  "not_merged": true,
+  "funds": "NOT_RUN",
+  "next": "same medium original budget one repair, queued until A or B slot free"
+}

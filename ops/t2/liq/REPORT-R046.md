@@ -4,10 +4,10 @@ A返修8981d64d已证R02982818hash差0/178type4；旧逻辑对1个0x4e退出不�
 新A沿原high session返修，要求未知type byte/raw长度/keccak+arrival/decodeUNKNOWN继续，不保存完整raw/calldata。
 sidecar崩溃自动重连，记录缺口；连续失败>=5停notify；1feed全局锁/24h总deadline/2GB/rootfree3GB/4xx停保留。
 A返修截止09:03:48Z；交付根抽验后直接Ohio新run启动，无需再请示，不等B。
-Probe原medium39442已因spec替换SIGTERM停止，不计失败；同session medium按非触发方式续作至09:25:34Z。
+Probe40297交7cacd956仅排程工具，无sender；根1PASS但缺source/负echo误PAIRED、负预算误PASS，不合入。
 50随机时刻零值self-transfer，25official25BR，记录Ohio mono t_send；同录制取t_echo，等效Delta=(echo-send)+1.06ms。
 取消fanout/随机swap trigger依赖；仍需录制>=1h/预飞PASS/已审资金路径/日1USD累计3USD/资金UNKNOWN即停对账。
 B根亏损100→80+mint100误eligible1；按澄清排除池Mint/Burn/Collect/ModifyLiquidity与ZERO mint(tx.from/to，WETH例外须证明)。
-B指定medium重做不算升级，spec已写入T001/R046B-0848-QUEUED-SPEC.md；等名额释放派发，今天内，不阻塞录制。
-当前luna并发2：A+Probe，各有独立PID守护；实际PID见两份0848-DISPATCH.json。
+B指定medium同口径重做已派PID41415/guard41416至09:19:23Z，不算升级。
+当前luna并发2：A40298/guard40300+B；Probe原medium剩余预算返修已排队至09:25Z，须交真实发送入口/E2E。
 真实对手Delta/我方基准/可赢性NOT_MEASURED；LB夜间排程不变且不重复启动。
