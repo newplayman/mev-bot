@@ -534,3 +534,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T12:54:57.208359+00:00 T211 GH远端阶段通知核验：最新11tests/rawidentity1test exit0，首rc1旧自测错误已修；budget-gate exit75挡新RPC，2640req/11336275578response+469762048reserved>8GiB。只继续离线迁移收尾，不增采不清预算，主41492仍活，最终验收待交付。
 
 - 2026-10-11T12:58:33.043284+00:00 T212 GHresource-check远端exit0/nice10/4GiB RLIMIT_AS/峰RSS10.8MB实际核；预算exit75为T211旧通知，禁增采继续。主41492仍活，整机总负载/动态freshness/完整迁移待最终交付。
+
+- 2026-10-11T13:05:01.508473+00:00 T213 GH迁移7f0e6ee8部分接受doc+父附注：26SHA/2父原getLogs一致，旧collector/45424/5328均退出，Mac负载释放。shard3raw未搬/2642req+11.336GBresponse+0.470GBreserved超8GiB/freshnessUNKNOWN，新RPC禁用；runner仅启动前freshness、全机线程未实约束且dirty，不合代码。G-H净利/捕获率UNKNOWN；41492主迁移仍待正式退出。

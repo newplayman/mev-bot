@@ -477,3 +477,5 @@
 | 2026-10-11T12:54:57.208359+00:00 | T211 GH预算闸门 | BLOCKED新采集：响应11.34GB+预留0.47GB>8GiB；最新版远端11tests通过，41492继续离线迁移收尾 | REPORT-T211.md |
 
 | 2026-10-11T12:58:33.043284+00:00 | T212 GH资源检查 | 子进程nice10/4GiB AS限核过，预算仍BLOCKED增采；41492继续离线收尾 | REPORT-T212.md |
+
+| 2026-10-11T13:05:01.508473+00:00 | T213 GH迁移部分验收 | doc原件26SHA/2父例过；旧Mac重作业退出，shard3raw缺、预算超8GiB/freshnessUNKNOWN禁止新采，通用runner不认可；经济UNKNOWN | REPORT-T213.md |

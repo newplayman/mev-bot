@@ -1,0 +1,16 @@
+[BLOCKED] T213 G-H迁移记录有界部分接受；研究分母/新采集仍阻塞
+- source7f0e6ee8：仅GH_MIGRATION_REMOTE_CN.md+父附注合入，源码/tests/子REPORT-T207不合入。
+- 子模型41492仍未退出/exit.json无，提交后runner工作树有未提交diff；不声称最终整洁代码交付。
+- 旧collector21919/21957/21959/29121、offline45424及worker5328/wrapper5325父kill-0均已退出。
+- 原worker在自然复跑结束后迁移SIGINT：exit13:01:22Z rc1，不计实现失败；日志保留。
+- 父26个anchor/ledger/budget/checkpoint等SHA本地=remote=manifest；无不符。
+- 父两真实getLogs body ID/bytes/SHA通过；第二份3965541bytes/4351logs，原件路径保持。
+- 已核远端11tests/identity-test/资源probe，但不把三级自测视为父全量原件验算。
+- root raw/shard1/shard2已复制，shard3仅ledger/budget/checkpoint，raw缺；迁移副本约8.51GB，非完整全窗原件。
+- 最终账2642requests/11336277713响应bytes+469762048orphan预留>8589934592；7orphan保留，无清零。
+- budget gate实际exit75/child_started=false；freshness上游403→UNKNOWN，不允许新增密集RPC。
+- runner仅启动前freshness，无运行中>50块暂停，线程变量不等于全机16约束；通用运行器暂不认可，禁止新在线使用。
+- 本轮不为已证迁移记录另派第三审/重采；G-H科学分母、strict USD/net/捕获率/G015 UNKNOWN。
+- 父证据gen/migration/ghr7_window/parent-t213/evidence.json；旧watcher日志/原件保留，不删数据。
+- 已证迁移释放Mac负载；GA迁移独立按原PID守护继续，未混用预算。
+- 2026-10-11T13:05:01.508473+00:00；TASKS/状态/notify收口，待剩余迁移主模型实际退出。
