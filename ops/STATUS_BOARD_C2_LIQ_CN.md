@@ -19,3 +19,4 @@
 | 2026-10-11T18:11Z | c2-liq | C003 feed 闸门新机部署 DONE（未连 feed）：py3.14 181 passed；pack 新目录重建+SHA 钉，verify_manifest 全过；guard banned=null；路由核验 EIRA PASS / BlockRazor 认证接受 / rh_official 403(1010) |
 | 2026-10-11T18:17Z | c2-liq | C004 定时 runner 13aa21f9 新机部署 67 passed + 离线空跑 PASS（rotate/EIRA 单路由）；predwatch PID4496 守候；live 预飞硬要求 rh_official PASS → 已 ESCALATE |
 | 2026-10-11T18:22Z | c2-liq | C005：06151d32 新机部署 94 passed，只读预飞 PREFLIGHT_PASS（rh_official 带 UA PASS）；predwatch 守候；自动发送脚本被分类器拦截→ESCALATE |
+| 2026-10-11T19:11Z | c2-liq | R046 工作日对手（2.66h 抽样）：$309/h、trimmed $91/h（周末 $3.3/$1.6）；盘中外推 $2,009/$592；k0 金额 59.6% → 判据仍不过；旧探针逐对 $31% → 可达 ~$185/盘中日 REPORT-C002-R046-WEEKDAY.md |
