@@ -1,0 +1,14 @@
+{
+  "task": "R045o-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045o-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045o-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045o-luna-medium/ops/t2/liq/T001/R045o-SMALL-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T03:28:11.640440+00:00",
+  "deadline_utc": "2026-10-11T04:03:31.783329+00:00",
+  "rationale": "One original-budget repair: empty executor identity false pattern, preserving adjacency barriers, production fixtures and provenance",
+  "worker_pid": 5349,
+  "wrapper_pid": 5348,
+  "independent_guard_pid": 5350
+}
