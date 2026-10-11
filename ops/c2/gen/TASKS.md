@@ -12,5 +12,6 @@
 | 2026-10-11T15:45Z | C105（自拟）GK 触发后：RH wsNET 46 笔清算的毛奖励/清算人集中度/落块（AMD 本地节点，经 guard） | agy flash-medium | wt-gen-c105-gk-wsnet-value / PID 25818 / 18:20Z | ACCEPT 有界（毛额改用 $2543/7d） | 理由：GK 10/11 已触发（24h 16 笔≥3），净利 UNKNOWN |
 | 2026-10-11T15:45Z | G-E 窗口报告 | 10/12 05:00Z 后 | 85109/85110 | WAIT WINDOW | — |
 | 2026-10-11T16:05Z | C104r2 G-H 定价+闭环子集（最后一轮） | agy flash-high；r1 定价 0% | wt-gen-c104-gh-recon / PID 35666→42288（agy 连接错误重派，不计轮次）/ 18:45Z | RUNNING | DATA/gen/c2/c104-gh-recon/r2/ |
-| 2026-10-11T16:05Z | C106（自拟）wsNET 预言机跳价机制与可预测性 | agy flash-high；理由：C105 显示 95.7% 同块首笔清算=延迟竞赛，可预测则契合 RH 实盘基础设施 | wt-gen-c106-wsnet-oracle-mech / PID 35678 / 18:05Z | RUNNING | DATA/gen/c2/c106-wsnet-oracle-mech/ |
+| 2026-10-11T16:05Z | C106（自拟）wsNET 预言机跳价机制与可预测性 | agy flash-high；理由：C105 显示 95.7% 同块首笔清算=延迟竞赛，可预测则契合 RH 实盘基础设施 | wt-gen-c106-wsnet-oracle-mech / PID 35678 / 18:05Z | ACCEPT（父 eth_call 时间覆盖验证） | DATA/gen/c2/c106-wsnet-oracle-mech/ |
 | 2026-10-12T16:10Z | C107 (C-002 G-A0) Base 10/08 波赢家机制：预言机更新→清算 index/flashblock 距离、优先费/L1费÷毛额、失败尝试、分层份额、同梯队能力与成本 | agy flash-high（C-002 指定）；U26D，key2 本任务 ≤250k CU、G-A 总 ≤800k | wt-gen-c107-ga0-winners / PID 40557 / +3h | RUNNING | DATA/gen/c2/c107-ga0-winners/ |
+| 2026-10-11T16:30Z | C108（自拟）wsNET 影子跨越预测器 48h（只读） | agy flash-high；理由：C106 证实价格可由状态+时间戳预测，需实测提前量与我方延迟 | wt-gen-c108-wsnet-shadow / PID 43762 / 部署+2h；监控至 10/13 16:30Z | RUNNING | DATA/gen/c2/c108-wsnet-shadow/ |
