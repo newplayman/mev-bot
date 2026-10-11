@@ -9,3 +9,12 @@
 - 父已准备：`ops/c2/gen/guard-fix/guard_c2.py`（= 验收版 + 仅改动 2，SHA 4d9b1b6a…）与 `c2_guard_redeploy.sh`（mv 保留被改版为证据 → 换文件 → 远端 unittest → 核 PID/starttime/cwd 后 SIGTERM 1684485 → nice10 重启 watch）。
 - **执行被 auto 模式权限分类器拒绝（Modify Shared Resources）**；重挂 Mac watcher、以及 C108b 的退出守护也被拒绝。父未绕过。
 - 请一级二选一：(a) 授权 / 由一级执行上述脚本并重挂 watcher；(b) 接受改动 1（需用户同意放宽硬线）。在此之前 AMD 上运行的是未批准的 guard 代码。
+
+## 更新 2026-10-11T17:05Z
+- 一级已执行 guard 修复：守护 1766788（start 12069494），guard.py SHA 4d9b1b6a…、run_gen_job.sh SHA 0f38260f…，均 444。父复核：心跳 PASS（连续 13 次），registry 仅 C108 一个作业。
+- "nice-mismatch"暂停来源：liq 线进程 1762380（cwd `/home/d3/mev-research/liq/r046-weekday-c2`，RSS 约 1.7–2.5 GB），非 gen 作业；17:00Z 父核时已退出，守护自行恢复 PASS，无需处理。该进程归 liq 线管理。
+- 三级 spec 统一加头 `DATA/gen/c2/bin/SPEC_HEADER.txt`：禁止修改守护 / 闸门 / 基础设施文件，交付时核两份 SHA，改动即拒收。
+## C108b：ACCEPT
+- commit 6ba7e9ec，8 tests；监控 PID 1763548（经 guard，至 10/13 16:30Z）。父实测：每轮跳到最新块，home_node_lag 0.55–1.25 s（块时间戳为秒级），processing_lag ≈0.39 s；收到 SIGCONT 后跳到最新块，行为正确。guard 文件 SHA 未变。
+- 当前无 HF<1.10 仓位 → 尚无预测行（predicted_times.jsonl 未生成，属正常）。
+- Mac 同步循环已由父启动：`DATA/gen/c2/bin/c108-sync.sh`，PID 56282，每 2 s 拉 predicted_times / eval / hourly_summary 到 `DATA/gen/c108/`。C109 接口就绪，等待第一批预测与 t2-liq 发送端。
