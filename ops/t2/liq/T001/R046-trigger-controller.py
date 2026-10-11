@@ -5,7 +5,7 @@ import argparse, datetime as dt, fcntl, hashlib, json, os, random, re, signal, s
 from decimal import Decimal
 from pathlib import Path
 
-RUNNER_SHA = "7c5d659dd01ceb0f2f8426a7f20e0ac2da4e8ae10782ceaec4a80d25adc8fac0"
+RUNNER_SHA = "ea4f036d4bacb323ba3ebc4decfe28c4c4a548a515cc49c22102ab6f5732691f"
 BINARY_SHA = "d57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae"
 ACCEPTED_COMMIT = "db0df7a2aebf022114b4ebd378f9d13120107a58"
 ACCEPTED_MAIN = "6f41f24b"
@@ -16,6 +16,10 @@ RECORDER_PACK = Path("/home/ubuntu/ohio_research/r046-record-20261011T090537Z/pa
 LOCK = Path("/home/ubuntu/ohio_research/liq-feed.lock")
 PYTHON = Path("/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python")
 RECORDER_DEADLINE = dt.datetime.fromisoformat("2026-10-12T09:06:33.928397+00:00")
+CAMPAIGN_WINDOWS = {
+    "MARKET": (dt.datetime.fromisoformat("2026-10-12T14:00:00+00:00"),
+               dt.datetime.fromisoformat("2026-10-12T19:00:00+00:00")),
+}
 WATCHER_PIDS = (45130, 45131)
 
 
@@ -75,7 +79,22 @@ def verify_manifest(pack: Path) -> dict:
     return {"checks":checks,"failures":failures,"manifest_sha256":sha(pack/"deployment-manifest.json")}
 
 
-def validate_evidence(pack: Path, run: Path) -> dict:
+def carry_includes_completed_batch(ledger_path: Path, prior_journal_path: Path) -> bool:
+    try:
+        ledger=read_json(ledger_path); source=ledger["source_journal"]
+        source_path=Path(source["path"])
+        raw=source_path.read_bytes()
+        if sha(source_path)!=source["sha256"]: return False
+        carried={json.dumps(json.loads(line),sort_keys=True,separators=(",",":"))
+                 for line in raw.splitlines() if line.strip()}
+        prior={json.dumps(json.loads(line),sort_keys=True,separators=(",",":"))
+               for line in prior_journal_path.read_bytes().splitlines() if line.strip()}
+        return bool(prior) and prior.issubset(carried)
+    except Exception:
+        return False
+
+
+def validate_evidence(pack: Path, run: Path, expected_ledger_sha: str=LEDGER_SHA) -> dict:
     cfg=read_json(run/"r028-live-config.json"); proof=read_json(run/"preflight-proof.json")
     official=read_json(run/"preflight/official-readonly-evidence.json")
     price_doc=read_json(run/"preflight/eth-usd-coinbase.json")
@@ -114,8 +133,12 @@ def validate_evidence(pack: Path, run: Path) -> dict:
     if cfg.get("target_pool_evidence_sha256")!=sha(pack/"target-pool-evidence.json"): errors.append("target_evidence_sha")
     if (mode.get("route_allocation")!={"rh_official":25,"blockrazor_us":25,"single_route_per_nonce":True,"seeded_shuffle":True}
             or mode.get("run_timeout_seconds_max")!=600 or mode.get("outer_timeout_seconds")!=660
-            or mode.get("cadence_seconds",{}).get("send_start_minimum")!=6): errors.append("triggered_mode")
-    if sha(ledger)!=LEDGER_SHA: errors.append("ledger_sha")
+            or mode.get("cadence_seconds",{}).get("send_start_minimum")!=6
+            or mode.get("evaluation_delay",{}).get("group_a_ms")!=0
+            or mode.get("evaluation_delay",{}).get("group_b_ms")!=8
+            or mode.get("windows",{}).get("IMMEDIATE",{}).get("triggers_per_route")!=25
+            or mode.get("windows",{}).get("MARKET",{}).get("triggers_per_route")!=25): errors.append("triggered_mode")
+    if sha(ledger)!=expected_ledger_sha: errors.append("ledger_sha")
     if journal.stat().st_size!=0: errors.append("pre-run_journal_not_empty")
     required_raw=("official-eth_chainId.raw.json","official-eth_getTransactionCount-latest.raw.json",
         "official-eth_getTransactionCount-pending.raw.json","official-eth_getBalance.raw.json",
@@ -180,13 +203,17 @@ def controller_guard(parent_pid: int, run: Path, notify: str, *, sleep=time.slee
     return report
 
 
-def campaign_verdict(exit_code: int | None, results_doc: dict | None, unknown_n: int, pack: Path) -> dict:
+def campaign_verdict(exit_code: int | None, results_doc: dict | None, unknown_n: int, pack: Path,
+                     *, window="IMMEDIATE", previous_window_rows=None) -> dict:
     rows=results_doc.get("results") if isinstance(results_doc,dict) else None
     rows=rows if isinstance(rows,list) else []
     sys.path.insert(0,str(pack))
-    from scripts.liq_wsnet.r046_triggered_mode import evaluate_results
+    from scripts.liq_wsnet.r046_triggered_mode import campaign_totals, evaluate_results
     coverage=evaluate_results(rows)
-    if unknown_n:
+    identity_ok=all(row.get("experiment_window")==window for row in rows)
+    if not identity_ok:
+        status="UNKNOWN"
+    elif unknown_n:
         status="UNKNOWN"
     elif coverage["coverage_status"]=="DEGENERATE":
         status="DEGENERATE"
@@ -196,22 +223,46 @@ def campaign_verdict(exit_code: int | None, results_doc: dict | None, unknown_n:
         status="PARTIAL"
     else:
         status="PASS"
+    cumulative=None
+    if window=="MARKET":
+        cumulative=campaign_totals({"IMMEDIATE":previous_window_rows or [],"MARKET":rows})
+        if status=="PASS": status=cumulative["status"]
     return {"status":status,"exit_code":exit_code,"unknown_journal_rows":unknown_n,"coverage":coverage,
-            "included_in_total":status=="PASS" and coverage["included_in_total"] is True}
+            "cumulative":cumulative,
+            "included_in_total":status=="PASS" and coverage["included_in_total"] is True
+                and (cumulative is None or cumulative.get("included_in_total") is True)}
 
 
 def controller_lifecycle(*, stop_requested, pause_recorder, wait_recorder_stopped,
                          recorder_is_stopped, mark_pause, launch_child, supervise_child,
                          child_is_stopped, stop_child, lock_free_now, no_feed_connections,
-                         reconcile, resume, sleep=time.sleep) -> dict:
-    """One pause/live/reconcile/resume transaction with recovery in finally."""
+                         reconcile, resume, pause_required=True, sleep=time.sleep) -> dict:
+    """One bounded campaign, optionally borrowing an active recorder's feed slot."""
     state={"pause_attempted":False,"child_started":False,"child_fully_exited":True,
            "recorder_stopped":False,"resume_attempted":False,"reconciliation":{"status":"NOT_RUN"},
-           "resume":{"resumed":False,"reason":"NOT_ATTEMPTED"},"phase":"PRE_PAUSE"}
+           "resume":{"resumed":False,"reason":"NOT_ATTEMPTED"},
+           "pause_required":bool(pause_required),"phase":"PRE_PAUSE"}
     child=None
     try:
         if stop_requested():
-            state["phase"]="INTERRUPTED_BEFORE_PAUSE"
+            state["phase"]="INTERRUPTED_BEFORE_PAUSE" if pause_required else "INTERRUPTED_BEFORE_LAUNCH"
+        elif not pause_required:
+            state["recorder_stopped"]=None
+            state["recorder_state"]="NOT_EXPECTED"
+            state["phase"]="CHECKING_EXCLUSIVE_FEED_SLOT"
+            state["lock_free_before_launch"]=bool(lock_free_now())
+            state["feed_connection_n_before_launch"]=0 if no_feed_connections() else None
+            if not state["lock_free_before_launch"] or state["feed_connection_n_before_launch"]!=0:
+                state["phase"]="BLOCKED_FEED_SLOT_NOT_EXCLUSIVE"
+            else:
+                state["phase"]="STARTING_CHILD"
+                child=launch_child()
+                state["child_started"]=True
+                state["phase"]="RUNNING_CHILD"
+                child_result=supervise_child(child)
+                state.update(child_result)
+                state["child_fully_exited"]=bool(child_is_stopped(child))
+                state["phase"]="CHILD_EXITED" if state["child_fully_exited"] else "BLOCKED_CHILD_ALIVE"
         else:
             mark_pause()
             state["pause_attempted"]=True
@@ -235,29 +286,34 @@ def controller_lifecycle(*, stop_requested, pause_recorder, wait_recorder_stoppe
         state["phase"]="EXCEPTION"
         state["error_type"]=type(exc).__name__
     finally:
-        if state["pause_attempted"]:
+        if state["pause_attempted"] or state["child_started"]:
             if child is not None and not child_is_stopped(child):
                 try: stop_child(child)
                 except BaseException as exc: state["child_stop_error_type"]=type(exc).__name__
                 state["child_fully_exited"]=bool(child_is_stopped(child))
             # Recheck actual old runtime and dynamic descendants after every path;
             # never trust only a prior wait result or stale sidecar PID.
-            try: state["recorder_stopped"]=bool(recorder_is_stopped())
-            except BaseException as exc:
-                state["recorder_stopped"]=False; state["recorder_check_error_type"]=type(exc).__name__
+            if state["pause_required"]:
+                try: state["recorder_stopped"]=bool(recorder_is_stopped())
+                except BaseException as exc:
+                    state["recorder_stopped"]=False; state["recorder_check_error_type"]=type(exc).__name__
             try: state["lock_free"] = bool(lock_free_now())
             except BaseException as exc: state["lock_free"]=False; state["lock_check_error_type"]=type(exc).__name__
             try: state["feed_connection_n"] = 0 if no_feed_connections() else None
             except BaseException as exc: state["feed_connection_n"]=None; state["feed_check_error_type"]=type(exc).__name__
-            safe=state["recorder_stopped"] and state["child_fully_exited"] and state["lock_free"] and state["feed_connection_n"]==0
+            safe=(state["child_fully_exited"] and state["lock_free"] and state["feed_connection_n"]==0
+                  and (state["recorder_stopped"] if state["pause_required"] else True))
             if safe:
                 try: state["reconciliation"]=reconcile()
                 except BaseException as exc: state["reconciliation"]={"status":"UNKNOWN","error_type":type(exc).__name__}
-                state["resume_attempted"]=True
-                try:
-                    resumed=resume()
-                    state["resume"]=resumed if isinstance(resumed,dict) else {"resumed":bool(resumed)}
-                except BaseException as exc: state["resume"]={"resumed":False,"error_type":type(exc).__name__}
+                if state["pause_required"]:
+                    state["resume_attempted"]=True
+                    try:
+                        resumed=resume()
+                        state["resume"]=resumed if isinstance(resumed,dict) else {"resumed":bool(resumed)}
+                    except BaseException as exc: state["resume"]={"resumed":False,"error_type":type(exc).__name__}
+                else:
+                    state["resume"]={"resumed":False,"reason":"NO_RECORDER_EXPECTED"}
             else:
                 state["phase"]="BLOCKED_RECOVERY_REQUIRED"
     return state
@@ -269,14 +325,21 @@ def overall_verdict(lifecycle: dict) -> str:
             or lifecycle.get("feed_connection_n")!=0):
         return "BLOCKED_RECOVERY_REQUIRED"
     if not lifecycle.get("pause_attempted"):
-        return "INTERRUPTED_BEFORE_PAUSE" if lifecycle.get("phase")=="INTERRUPTED_BEFORE_PAUSE" else "BLOCKED"
+        if lifecycle.get("pause_required") is False:
+            if (not lifecycle.get("child_started") or not lifecycle.get("child_fully_exited")
+                    or lifecycle.get("lock_free") is not True or lifecycle.get("feed_connection_n") != 0):
+                return "BLOCKED_RECOVERY_REQUIRED"
+        else:
+            return "INTERRUPTED_BEFORE_PAUSE" if lifecycle.get("phase")=="INTERRUPTED_BEFORE_PAUSE" else "BLOCKED"
     campaign=lifecycle.get("campaign",{})
     if campaign.get("status") in {"DEGENERATE","UNKNOWN","PARTIAL"}: return campaign["status"]
     if campaign.get("status")!="PASS": return "UNKNOWN"
     if lifecycle.get("child_exit_code")!=0: return "PARTIAL"
     if lifecycle.get("stop_reason") is not None:
         return "UNKNOWN" if lifecycle.get("stop_reason")=="UNKNOWN_STOP" else "PARTIAL"
-    if lifecycle.get("reconciliation",{}).get("status")!="PASS" or lifecycle.get("resume",{}).get("resumed") is not True:
+    if lifecycle.get("reconciliation",{}).get("status")!="PASS":
+        return "UNKNOWN"
+    if lifecycle.get("pause_required") is not False and lifecycle.get("resume",{}).get("resumed") is not True:
         return "UNKNOWN"
     return "COMPLETE"
 
@@ -455,7 +518,7 @@ def recording_health_watch(pack: Path, run_dir: Path, output: Path, lock_path: P
     return {"status":status,"sample_n":len(samples),"stopped_by_signal":stop.is_set()}
 
 
-def reconcile_readonly(pack: Path, run: Path) -> dict:
+def reconcile_readonly(pack: Path, run: Path, deadline_epoch: float) -> dict:
     sys.path.insert(0,str(pack))
     from scripts.liq_wsnet.r011_send_prepare import JsonRpcTransport, _strict_hex_int, _validate_receipt
     cfg=read_json(run/"r028-live-config.json"); journal=run/"journal-r046-triggered.jsonl"
@@ -473,9 +536,12 @@ def reconcile_readonly(pack: Path, run: Path) -> dict:
     raw_manifest=[]; counter=0
     def call(route, source, method, params):
         nonlocal counter
+        if time.time() >= deadline_epoch:
+            raise TimeoutError("readonly reconciliation deadline expired")
         value=transport.call(route,method,params)
         counter+=1; path=raw_dir/f"{counter:03d}-{source}-{method}.json"
-        doc={"endpoint":route.get("endpoint"),"method":method,"params":params,"result":value}
+        doc={"source":source,"method":method,"params":params,"result":value,
+             "source":"configured_independent_rpc"}
         save(path,doc); raw_manifest.append({"path":str(path),"sha256":sha(path),"method":method,"source":source})
         return value
     transport=JsonRpcTransport(timeout=12)
@@ -597,9 +663,50 @@ def reconcile_readonly(pack: Path, run: Path) -> dict:
     finally:
         for conn in transport.connections.values(): conn.close()
 
-def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.datetime) -> dict:
-    if recorder_deadline != RECORDER_DEADLINE or dt.datetime.now(dt.timezone.utc) >= RECORDER_DEADLINE:
-        raise ValueError("recorder_deadline_must_equal_original_2026-10-12T09:06:33.928397Z_and_be_future")
+def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.datetime, window: str,
+                   carry_source: Path | None=None, carry_source_sha256: str | None=None) -> dict:
+    if window not in {"IMMEDIATE", "MARKET"}:
+        raise ValueError("campaign window must be IMMEDIATE or MARKET")
+    now=dt.datetime.now(dt.timezone.utc)
+    if recorder_deadline != RECORDER_DEADLINE:
+        raise ValueError("original_recorder_deadline_changed")
+    if window=="IMMEDIATE" and now >= RECORDER_DEADLINE:
+        raise ValueError("immediate_batch_missed_original_recorder_deadline")
+    if window=="MARKET":
+        window_start,window_end=CAMPAIGN_WINDOWS[window]
+        if not window_start <= now < window_end or now < RECORDER_DEADLINE:
+            raise ValueError("market_batch_outside_explicit_utc_window")
+    if carry_source is None:
+        carry_source=LEDGER_SOURCE
+    carry_source=Path(carry_source)
+    if carry_source.is_symlink() or not carry_source.is_file():
+        raise ValueError("budget carry source must be a regular, non-symlink file")
+    carry_real=carry_source.resolve()
+    try: carry_parts=carry_real.relative_to(Path("/home/ubuntu/ohio_research")).parts
+    except ValueError: carry_parts=()
+    if not carry_parts or not carry_parts[0].startswith("r046-"):
+        raise ValueError("budget carry source must stay inside an R046 research run directory")
+    carry_source_sha=sha(carry_source)
+    if carry_source_sha256 is not None and carry_source_sha!=carry_source_sha256:
+        raise ValueError("budget carry source SHA does not match explicit operator evidence")
+    if window=="IMMEDIATE" and (carry_source.resolve()!=LEDGER_SOURCE.resolve() or carry_source_sha!=LEDGER_SHA):
+        raise ValueError("immediate batch must retain the accepted carry-in source unchanged")
+    if window=="MARKET" and carry_source.resolve()==LEDGER_SOURCE.resolve():
+        raise ValueError("market window requires carry-in extended by the completed immediate journal")
+    previous_window_rows=[]
+    if window=="MARKET":
+        previous_results=carry_source.parent/"results-r046-triggered-immediate.json"
+        previous_exit=carry_source.parent/"controller-exit.json"
+        previous_journal=carry_source.parent/"journal-r046-triggered.jsonl"
+        if previous_results.is_symlink() or not previous_results.is_file() or not previous_exit.is_file():
+            raise ValueError("market_requires_preserved_immediate_results_and_exit_evidence")
+        previous_doc=read_json(previous_results)
+        previous_window_rows=previous_doc.get("results",[])
+        previous_status=read_json(previous_exit).get("status")
+        if previous_status!="COMPLETE" or campaign_verdict(0,previous_doc,0,pack)["status"]!="PASS":
+            raise ValueError("market_requires_complete_immediate_batch_evidence")
+        if previous_journal.is_symlink() or not previous_journal.is_file() or not carry_includes_completed_batch(carry_source,previous_journal):
+            raise ValueError("market_budget_carry_does_not_include_completed_immediate_journal")
     env={"PATH":"/usr/local/bin:/usr/bin:/bin","PYTHONPATH":str(pack),"PYTHONDONTWRITEBYTECODE":"1"}
     run.mkdir(parents=True,exist_ok=False)
     lock_file=run/"controller.lock"
@@ -621,15 +728,20 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
     cfg["rust_sidecar_lock_path"]=str(LOCK)
     cfg["target_pool_evidence_path"]=str(pack/"target-pool-evidence.json")
     cfg["target_pool_evidence_sha256"]=sha(pack/"target-pool-evidence.json")
-    save(cfg_path,cfg); (run/"budget-ledger.json").write_bytes(LEDGER_SOURCE.read_bytes())
+    save(cfg_path,cfg); (run/"budget-ledger.json").write_bytes(carry_source.read_bytes())
+    save(run/"budget-carry-source.json",{"path":str(carry_source),"sha256":carry_source_sha,
+         "window":window,"carries_completed_immediate":window=="MARKET"})
     (run/"target-pool-evidence.json").write_bytes((pack/"target-pool-evidence.json").read_bytes())
     journal=run/"journal-r046-triggered.jsonl"; journal.touch(mode=0o600)
     pre=run/"preflight"; pre.mkdir()
-    helper=[str(PYTHON),str(pack/"scripts/liq_wsnet/r046_refresh_preflight.py"),"--config",str(cfg_path),"--evidence-dir",str(pre)]
+    gate_deadline=CAMPAIGN_WINDOWS[window][1] if window=="MARKET" else RECORDER_DEADLINE
+    helper=[str(PYTHON),str(pack/"scripts/liq_wsnet/r046_refresh_preflight.py"),"--config",str(cfg_path),"--evidence-dir",str(pre),
+            "--deadline-utc",gate_deadline.isoformat()]
     refresh_code=_run(helper,cwd=pack,env=env,stdout=pre/"refresh.stdout")
     proof=run/"preflight-proof.json"
     preflight_args=[str(PYTHON),str(pack/"scripts/liq_wsnet/r028_trigger_runner.py"),"--live","--ack-live-risk",
-       "--accepted-runner-sha256",RUNNER_SHA,"--config",str(cfg_path),"--preflight-only","--preflight-output",str(proof)]
+       "--accepted-runner-sha256",RUNNER_SHA,"--config",str(cfg_path),"--preflight-only","--preflight-output",str(proof),
+       "--deadline-utc",gate_deadline.isoformat()]
     preflight_code=_run(preflight_args,cwd=pack,env=env,stdout=pre/"runner-preflight.stdout") if refresh_code==0 else 2
     if preflight_code==0:
         # The copy in the run dir is independent and is passed to the accepted validator.
@@ -638,21 +750,26 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
     gates={"manifest":verify_manifest(pack),"refresh_exit_zero":refresh_code==0,"preflight_exit_zero":preflight_code==0}
     try:
         if preflight_code==0:
-            gates["evidence"]=validate_evidence(pack,run)
-            health=_recording_health(pack,run,env)
-            runtime_pid,sidecars=_verify_recorder_identity(health)
-            connections=feed_connections()
-            evidence=health.get("evidence",{})
-            feed_pids=set()
-            for line in connections:
-                for pid in sidecars:
-                    if f"pid={pid}," in line: feed_pids.add(pid)
-            gates["recorder"]={"healthy":health.get("recording_health")=="HEALTHY" and health.get("recording_active") is True,
-                 "runtime_pid":runtime_pid,"sidecar_pids":sidecars,"feed_connection_n":len(connections),
-                 "feed_connections_owned":len(feed_pids)==len(connections)==1,
-                 "lock_held":evidence.get("global_feed_lock_held") is True,
-                 "lock_owner_pids":evidence.get("lock_owner_candidate_pids"),
-                 "watcher_state":{str(pid):_alive(pid) for pid in WATCHER_PIDS}}
+            gates["evidence"]=validate_evidence(pack,run,carry_source_sha)
+            if window=="IMMEDIATE":
+                health=_recording_health(pack,run,env)
+                runtime_pid,sidecars=_verify_recorder_identity(health)
+                connections=feed_connections()
+                evidence=health.get("evidence",{})
+                feed_pids=set()
+                for line in connections:
+                    for pid in sidecars:
+                        if f"pid={pid}," in line: feed_pids.add(pid)
+                gates["recorder"]={"healthy":health.get("recording_health")=="HEALTHY" and health.get("recording_active") is True,
+                     "runtime_pid":runtime_pid,"sidecar_pids":sidecars,"feed_connection_n":len(connections),
+                     "feed_connections_owned":len(feed_pids)==len(connections)==1,
+                     "lock_held":evidence.get("global_feed_lock_held") is True,
+                     "lock_owner_pids":evidence.get("lock_owner_candidate_pids"),
+                     "watcher_state":{str(pid):_alive(pid) for pid in WATCHER_PIDS}}
+            else:
+                connections=feed_connections()
+                gates["exclusive_slot"]={"checks":{"lock_free":lock_free(),
+                     "no_existing_feed_connection":len(connections)==0},"feed_connection_n":len(connections)}
         else:
             gates["evidence"]={"checks":{"evidence":False},"errors":["preflight_not_pass"]}
     except Exception as exc:
@@ -669,16 +786,18 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
         _notify(notify,"PREFLIGHT_BLOCKED",run.name)
         save(run/"controller-exit.json",{"status":"BLOCKED","pause_attempted":False,"gates":gates})
         return gate_doc
-    runtime_pid=gates["recorder"]["runtime_pid"]; initial_sidecars=set(gates["recorder"]["sidecar_pids"])
+    runtime_pid=gates["recorder"]["runtime_pid"] if window=="IMMEDIATE" else None
+    initial_sidecars=set(gates["recorder"]["sidecar_pids"]) if window=="IMMEDIATE" else set()
     stop=__import__("threading").Event()
     old_int=signal.signal(signal.SIGINT,lambda sig,frame:stop.set())
     old_term=signal.signal(signal.SIGTERM,lambda sig,frame:stop.set())
     pause_start=None
-    results=run/"results-r046-triggered.json"
+    results=run/f"results-r046-triggered-{window.lower()}.json"
     results.write_text('{"results":[]}\n')
     save(run/"planned-gap.json",{"start_utc":None,"end_utc":None,"pause_elapsed_seconds":None})
 
     def old_recorder_stopped():
+        if window!="IMMEDIATE": return True
         descendants=_descendants(runtime_pid) if _alive(runtime_pid) else set()
         remaining=(initial_sidecars|descendants)
         return not _alive(runtime_pid) and not any(_alive(pid) for pid in remaining) and lock_free() and not feed_connections()
@@ -698,6 +817,7 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
         _notify(notify,"RECORDER_PAUSE_PLANNED",run.name)
 
     def pause_old_recorder():
+        if window!="IMMEDIATE": raise RuntimeError("market_window_must_not_pause_recorder")
         argv=proc_argv(runtime_pid)
         if len(argv)<3 or argv[1]!=str(RECORDER_PACK/"scripts/liq_wsnet/r046_runtime.py") or str(RECORDER_RUN) not in argv:
             raise RuntimeError("owned_recorder_argv_changed_before_pause")
@@ -705,14 +825,16 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
 
     def launch_child():
         seed=random.SystemRandom().randrange(0,2**63)
-        save(run/"seed.json",{"seed":seed,"generated_utc":dt.datetime.now(dt.timezone.utc).isoformat(),"runner_sha256":RUNNER_SHA})
-        run_id="r046-triggered-"+dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        save(run/"seed.json",{"seed":seed,"window":window,"generated_utc":dt.datetime.now(dt.timezone.utc).isoformat(),"runner_sha256":RUNNER_SHA})
+        run_id="r046-"+window.lower()+"-"+dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         args=[str(PYTHON),str(pack/"scripts/liq_wsnet/r028_trigger_runner.py"),"--live","--ack-live-risk",
           "--accepted-runner-sha256",RUNNER_SHA,"--config",str(cfg_path),"--preflight-proof",str(proof),
           "--budget-ledger",str(run/"budget-ledger.json"),"--target-pool-evidence",str(pack/"target-pool-evidence.json"),
           "--journal",str(journal),"--results-output",str(results),"--task-run-id",run_id,
           "--max-triggers","50","--r046-triggered-probe","--seed",str(seed)]
-        save(run/"live-command.json",{"argv":args,"runner_sha256":RUNNER_SHA,"max_triggers":50,"seed":seed,"outer_timeout_seconds":660})
+        args.extend(["--r046-window",window])
+        save(run/"live-command.json",{"argv":args,"runner_sha256":RUNNER_SHA,"max_triggers":50,
+             "seed":seed,"window":window,"outer_timeout_seconds":660})
         out=(run/"live.stdout").open("ab"); err=(run/"live.stderr").open("ab")
         try:
             child=subprocess.Popen(args,cwd=pack,env={**env,"RUST_FEED_URL":"wss://feed.mainnet.chain.robinhood.com"},
@@ -724,7 +846,9 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
     def supervise(child):
         result=_supervise_child(child,stop_requested=stop.is_set,unknown_journal=lambda:_unknown_journal_rows(journal)>0)
         result["campaign"]=campaign_verdict(result.get("child_exit_code"),read_json(results) if results.is_file() else None,
-                                              _unknown_journal_rows(journal),pack)
+                                              _unknown_journal_rows(journal),pack,window=window,
+                                              previous_window_rows=previous_window_rows)
+        save(run/"campaign-verdict.json",result["campaign"])
         return result
 
     def child_stopped(child):
@@ -736,8 +860,9 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
         end=time.monotonic()+20
         while time.monotonic()<end and not child_stopped(child): time.sleep(.1)
 
-    def reconcile(): return reconcile_readonly(pack,run)
+    def reconcile(): return reconcile_readonly(pack,run,gate_deadline.timestamp())
     def resume():
+        if window!="IMMEDIATE": return {"resumed":False,"reason":"NO_RECORDER_EXPECTED"}
         now=dt.datetime.now(dt.timezone.utc)
         duration=max(0,int((recorder_deadline-now).total_seconds()))
         return _resume_recorder(pack,run,duration,env,notify,run.name)
@@ -748,7 +873,7 @@ def run_controller(pack: Path, run: Path, notify: str, recorder_deadline: dt.dat
             mark_pause=mark_pause,launch_child=launch_child,supervise_child=supervise,
             child_is_stopped=child_stopped,stop_child=stop_child,
             lock_free_now=lock_free,no_feed_connections=lambda:not feed_connections(),
-            reconcile=reconcile,resume=resume)
+            reconcile=reconcile,resume=resume,pause_required=(window=="IMMEDIATE"))
     finally:
         signal.signal(signal.SIGINT,old_int); signal.signal(signal.SIGTERM,old_term)
     if "campaign" not in lifecycle:
@@ -777,6 +902,9 @@ def main() -> int:
     parser.add_argument("--run",type=Path)
     parser.add_argument("--notify-executable",required=True)
     parser.add_argument("--recorder-deadline",default=RECORDER_DEADLINE.isoformat())
+    parser.add_argument("--window",choices=("IMMEDIATE","MARKET"))
+    parser.add_argument("--carry-source",type=Path)
+    parser.add_argument("--carry-source-sha256")
     parser.add_argument("--guard-parent",type=int)
     parser.add_argument("--guard-run",type=Path)
     parser.add_argument("--health-watch",action="store_true")
@@ -796,11 +924,16 @@ def main() -> int:
         report=controller_guard(args.guard_parent,args.guard_run,args.notify_executable)
         print(json.dumps(report,sort_keys=True)); return 0
     if args.pack is None or args.run is None: parser.error("controller mode requires --pack and --run")
+    if args.window is None: parser.error("controller mode requires explicit --window IMMEDIATE|MARKET")
+    if args.window=="MARKET" and (args.carry_source is None or not args.carry_source_sha256):
+        parser.error("MARKET requires the completed IMMEDIATE cumulative carry source and SHA256")
     if not str(args.run).startswith("/home/ubuntu/ohio_research/r046-trigger-"): parser.error("run path outside authorized staging prefix")
     deadline=dt.datetime.fromisoformat(args.recorder_deadline.replace("Z","+00:00"))
     if deadline!=RECORDER_DEADLINE: parser.error("--recorder-deadline must equal original deadline 2026-10-12T09:06:33.928397Z")
-    if dt.datetime.now(dt.timezone.utc)>=deadline: parser.error("original recorder deadline has passed; no pause is permitted")
-    result=run_controller(args.pack.resolve(),args.run,args.notify_executable,deadline)
+    if args.window=="IMMEDIATE" and dt.datetime.now(dt.timezone.utc)>=deadline:
+        parser.error("original recorder deadline has passed; immediate batch cannot pause recorder")
+    result=run_controller(args.pack.resolve(),args.run,args.notify_executable,deadline,args.window,
+                          args.carry_source,args.carry_source_sha256)
     print(json.dumps(result,sort_keys=True))
     return 0 if result.get("status")=="COMPLETE" else 2
 

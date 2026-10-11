@@ -12,6 +12,15 @@ from scripts.liq_wsnet.r028_funds_path import (
 )
 
 
+def test_production_journal_accepts_head_gate_terminal_statuses(tmp_path):
+    journal = AppendOnlyJournal(tmp_path / "gate.jsonl", "gate-run")
+    for status in ("HEAD_GATE_PASS", "HEAD_GATE_PAUSE", "HEAD_GATE_UNKNOWN", "EVALUATION_DELAY"):
+        journal.append(status, nonce=0, result="gate")
+    journal.close()
+    assert [json.loads(line)["status"] for line in (tmp_path / "gate.jsonl").read_text().splitlines()] == [
+        "HEAD_GATE_PASS", "HEAD_GATE_PAUSE", "HEAD_GATE_UNKNOWN", "EVALUATION_DELAY"]
+
+
 def test_async_journal_keeps_fifo_and_hot_append_does_not_fsync_caller(tmp_path):
     path = tmp_path / "async.jsonl"
     underlying = AppendOnlyJournal(path, "async-run")

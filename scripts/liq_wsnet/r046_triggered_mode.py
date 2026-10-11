@@ -4,10 +4,15 @@ from __future__ import annotations
 import random
 import re
 from collections import Counter
+from collections import defaultdict
 
 ROUTES = ("rh_official", "blockrazor_us")
 HASH_RE = re.compile(r"0x[0-9a-fA-F]{64}")
 MIN_SEND_INTERVAL_SECONDS = 6.0
+WINDOWS = ("IMMEDIATE", "MARKET")
+EVALUATION_DELAY_MS = 8
+DELAYED_PER_ROUTE_PER_WINDOW = {"IMMEDIATE": {"rh_official": 12, "blockrazor_us": 13},
+                                "MARKET": {"rh_official": 13, "blockrazor_us": 12}}
 
 
 def validate_mode_config(doc: dict) -> dict:
@@ -16,6 +21,13 @@ def validate_mode_config(doc: dict) -> dict:
             or doc.get("seed_required") is not True
             or doc.get("route_allocation") != {"rh_official": 25, "blockrazor_us": 25,
                 "single_route_per_nonce": True, "seeded_shuffle": True}
+            or doc.get("evaluation_delay") != {"group_a_ms":0,"group_b_ms":EVALUATION_DELAY_MS,
+                "delayed_per_route_per_window": DELAYED_PER_ROUTE_PER_WINDOW,
+                "balance_basis": "deterministic_seeded_within_route", "requested_ms": EVALUATION_DELAY_MS}
+            or doc.get("windows") != {"IMMEDIATE": {"start_policy": "after_root_review_and_preflight_pass",
+                    "deadline_utc": "2026-10-12T09:06:33.928397Z", "triggers_per_route": 25},
+                "MARKET": {"start_utc": "2026-10-12T14:00:00Z",
+                    "end_utc": "2026-10-12T19:00:00Z", "triggers_per_route": 25}}
             or doc.get("cadence_seconds", {}).get("send_start_minimum") != MIN_SEND_INTERVAL_SECONDS
             or doc.get("cadence_seconds", {}).get("scope") != "r046_triggered_mode_only"
             or doc.get("run_timeout_seconds_max") != 600
@@ -31,6 +43,84 @@ def seeded_routes(seed: int, count: int = 50) -> list[str]:
     routes = [ROUTES[0]] * 25 + [ROUTES[1]] * 25
     random.Random(seed).shuffle(routes)
     return routes
+
+
+def seeded_trial_plan(seed: int, window: str, count: int = 50) -> list[dict]:
+    """Deterministic 25/25 plan with seeded, route-balanced A/0ms and B/8ms groups."""
+    if type(seed) is not int or seed < 0 or count != 50 or window not in WINDOWS:
+        raise ValueError("R046 two-window plan requires seed>=0, count=50 and a known window")
+    rng = random.Random(seed ^ (0x494D4D4544494154 if window == "IMMEDIATE" else 0x4D41524B4554))
+    routes = [ROUTES[0]] * 25 + [ROUTES[1]] * 25
+    rng.shuffle(routes)
+    delayed_indices: set[int] = set()
+    for route in ROUTES:
+        positions = [index for index, selected in enumerate(routes) if selected == route]
+        delayed_indices.update(rng.sample(positions, DELAYED_PER_ROUTE_PER_WINDOW[window][route]))
+    return [{"index": index, "window": window, "route": route,
+             "evaluation_group":"B" if index in delayed_indices else "A",
+             "evaluation_delay_ms": EVALUATION_DELAY_MS if index in delayed_indices else 0}
+            for index, route in enumerate(routes)]
+
+
+def campaign_totals(window_results: dict[str, list[dict]]) -> dict:
+    """Derive cumulative coverage; incomplete or malformed batches stay out of total verdict."""
+    if not isinstance(window_results, dict) or set(window_results) != set(WINDOWS):
+        return {"status": "DEGENERATE", "included_in_total": False, "reason": "both_windows_required"}
+    counts = {route: 0 for route in ROUTES}
+    delayed = {route: 0 for route in ROUTES}
+    identities = set()
+    total = 0
+    per_window = {}
+    for window in WINDOWS:
+        rows = window_results[window]
+        if not isinstance(rows, list) or len(rows) < 50:
+            return {"status": "DEGENERATE", "included_in_total": False,
+                    "reason": "window_sample_count_below_50", "window": window,
+                    "n": len(rows) if isinstance(rows, list) else None}
+        evaluation = evaluate_results(rows)
+        if evaluation["coverage_status"] != "PASS":
+            return {"status": evaluation["coverage_status"], "included_in_total": False,
+                    "reason": "window_canonical_evidence_not_pass", "window": window,
+                    "window_evaluation": evaluation}
+        window_counts = {route: 0 for route in ROUTES}
+        window_delayed = {route: 0 for route in ROUTES}
+        for row in rows:
+            if row.get("experiment_window") != window:
+                return {"status":"UNKNOWN","included_in_total":False,
+                        "reason":"window_identity_mismatch","window":window}
+            expected_group = "B" if row.get("evaluation_delay_requested_ms") == EVALUATION_DELAY_MS else "A"
+            if row.get("evaluation_group") != expected_group:
+                return {"status":"UNKNOWN","included_in_total":False,
+                        "reason":"evaluation_group_delay_mismatch","window":window}
+            route = row.get("route")
+            if route not in ROUTES:
+                return {"status": "UNKNOWN", "included_in_total": False, "reason": "route_unknown"}
+            counts[route] += 1
+            window_counts[route] += 1
+            total += 1
+            if row.get("evaluation_delay_requested_ms") == EVALUATION_DELAY_MS:
+                delayed[route] += 1
+                window_delayed[route] += 1
+            trigger = str(row.get("trigger_hash", "")).lower()
+            if not HASH_RE.fullmatch(trigger) or trigger in identities:
+                return {"status": "UNKNOWN", "included_in_total": False, "reason": "trigger_identity_missing_or_duplicate"}
+            identities.add(trigger)
+        if window_counts != {route: 25 for route in ROUTES}:
+            return {"status": "UNKNOWN", "included_in_total": False, "reason": "window_route_allocation_mismatch",
+                    "window": window, "window_route_counts": window_counts}
+        if any(window_delayed[route] != DELAYED_PER_ROUTE_PER_WINDOW[window][route] for route in ROUTES):
+            return {"status": "UNKNOWN", "included_in_total": False, "reason": "window_delay_balance_mismatch",
+                    "window": window, "window_delayed_route_counts": window_delayed}
+        per_window[window] = {"route_counts": window_counts, "delayed_route_counts": window_delayed,
+                              "evaluation": evaluation}
+    route_ok = counts == {"rh_official": 50, "blockrazor_us": 50}
+    delay_ok = delayed == {route: sum(DELAYED_PER_ROUTE_PER_WINDOW[window][route] for window in WINDOWS)
+                           for route in ROUTES}
+    status = "PASS" if total == 100 and route_ok and delay_ok else "UNKNOWN"
+    return {"status": status, "included_in_total": status == "PASS", "total_n": total,
+            "route_counts": counts, "delayed_route_counts": delayed,
+            "route_allocation_ok": route_ok, "delay_balance_ok": delay_ok,
+            "per_window": per_window}
 
 
 def _canonical_swap_proof(row: dict) -> tuple[bool, int | None]:
@@ -117,8 +207,34 @@ def evaluate_results(rows: list[dict]) -> dict:
     else:
         coverage = "PASS"
         included = True
+    posthoc = evaluate_posthoc_opponent_analysis(rows)
     return {"trigger_count": len(rows), "route_counts": dict(route_counts),
             "selector_evidence_n": len(evidence_rows), "indexed_n": n_indexed,
             "canonical_receipt_n": sum(valid for valid, _ in validated_proofs),
             "canonical_swap_blocks": len(swap_blocks), "required_swap_blocks": 25,
-            "coverage_status": coverage, "included_in_total": included}
+            "coverage_status": coverage, "included_in_total": included,
+            "posthoc_opponent_analysis": posthoc}
+
+
+def evaluate_posthoc_opponent_analysis(rows: list[dict]) -> dict:
+    """Summarize paired k=0/profit-tier evidence independently of probe coverage."""
+    groups = defaultdict(set)
+    eligible = 0
+    missing_profit_tier = 0
+    for row in rows:
+        tier = row.get("profit_tier")
+        if not isinstance(tier, str) or not tier:
+            missing_profit_tier += 1
+            continue
+        if (row.get("k") == 0 and isinstance(row.get("trigger_hash"), str)
+                and HASH_RE.fullmatch(row["trigger_hash"])
+                and isinstance(row.get("trigger_pool"), str)
+                and re.fullmatch(r"0x[0-9a-fA-F]{40}", row["trigger_pool"])
+                and row.get("route") in ROUTES):
+            eligible += 1
+            groups[(row["trigger_hash"].lower(), row["trigger_pool"].lower(), tier)].add(row["route"])
+    paired = sum(1 for routes in groups.values() if set(ROUTES).issubset(routes))
+    status = "PASS" if paired > 0 else "UNKNOWN"
+    return {"status": status, "paired_same_trigger_pool_k0_profit_tier_n": paired,
+            "eligible_rows_n": eligible, "missing_profit_tier_n": missing_profit_tier,
+            "included_in_probe_coverage": False}

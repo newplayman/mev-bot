@@ -187,7 +187,10 @@ def stale_reason(recv_ns: int, seq: int | None, now_ns: int, armed_ns: int,
 
 def cadence_remaining_seconds(last_send_start: float | None, now: float,
                               minimum_seconds: float = 30.0) -> float:
-    return 0.0 if last_send_start is None else max(0.0, minimum_seconds - (now - last_send_start))
+    if last_send_start is None:
+        return 0.0
+    remaining = minimum_seconds - (now - last_send_start)
+    return 0.0 if remaining <= 1e-9 else remaining
 
 
 def validate_r046_recording_manifest(manifest: dict, *, now_mono_ns: int, machine_id: str) -> dict:
@@ -402,7 +405,8 @@ class R028TriggerRunner:
                  max_triggers: int = 20, observation_timeout_seconds: float = 30.0,
                  monotonic_ns=time.monotonic_ns,
                  results_path: Path | None = None, scheduled_mode: bool = False,
-                 r046_triggered_mode: bool = False, seed: int | None = None):
+                 r046_triggered_mode: bool = False, seed: int | None = None,
+                 r046_window: str | None = None):
         self.config = config
         self.target_pools = ({str(x).lower() for x in target_pool}
                              if isinstance(target_pool, (list, tuple, set)) else {target_pool.lower()})
@@ -416,12 +420,15 @@ class R028TriggerRunner:
         self.scheduled_mode = scheduled_mode
         self.r046_triggered_mode = r046_triggered_mode
         self.seed = seed
+        self.r046_window = r046_window
         if r046_triggered_mode:
             from scripts.liq_wsnet.r046_triggered_mode import MIN_SEND_INTERVAL_SECONDS
             self.minimum_send_interval_seconds = MIN_SEND_INTERVAL_SECONDS
         else:
             self.minimum_send_interval_seconds = 30.0
         self._r046_routes = ()
+        self._r046_trial_plan = ()
+        self.cadence_poll_interval_seconds = 0.1
         self.last_br_send_mono = None
         self.last_send_start_mono = None
         self.results = []
@@ -440,8 +447,16 @@ class R028TriggerRunner:
         if r046_triggered_mode:
             if not scheduled_mode and (type(seed) is not int or seed < 0 or not 1 <= max_triggers <= 50):
                 raise RunnerError("R046 triggered mode requires seed and 1..50 triggers")
-            from scripts.liq_wsnet.r046_triggered_mode import seeded_routes
-            self._r046_routes = seeded_routes(seed)
+            from scripts.liq_wsnet.r046_triggered_mode import seeded_routes, seeded_trial_plan
+            if r046_window in {"IMMEDIATE", "MARKET"}:
+                self._r046_trial_plan = seeded_trial_plan(seed, r046_window)
+                self._r046_routes = tuple(row["route"] for row in self._r046_trial_plan)
+            elif r046_window is None:  # direct legacy unit harness; live CLI requires a window
+                self._r046_routes = tuple(seeded_routes(seed))
+                self._r046_trial_plan = tuple({"route": route, "evaluation_delay_ms": 0}
+                                              for route in self._r046_routes)
+            else:
+                raise RunnerError("R046 two-window mode requires --r046-window IMMEDIATE|MARKET")
 
     def _reserve(self) -> Decimal:
         if self.wall_clock().date().isoformat() > "2026-10-16":
@@ -476,6 +491,11 @@ class R028TriggerRunner:
         if type(today_count) is not int or today_count < 0 or today_count + self.max_triggers > 100:
             raise RunnerError("R028 UTC-day trigger cap of 100 exceeded")
         return total
+
+    def _run_r046_readonly_preflight(self):
+        # Ohio uses its accepted independent official/canonical preflight; local Nitro
+        # freshness leases apply only to amd-mi50 research RPC jobs.
+        return self.adapter.preflight()
 
     def _estimate_and_check_fees(self, deadline: float) -> int:
         gas_estimate = self.adapter.estimate_gas(deadline)
@@ -956,14 +976,15 @@ class R028TriggerRunner:
         if type(self.config.get("starting_nonce")) is int:
             self._current_nonce = self.config["starting_nonce"]
         reserve = self._reserve()
-        preflight = self.adapter.preflight()
+        preflight = self._run_r046_readonly_preflight()
         if (preflight.get("status") != "READ_ONLY_PREFLIGHT" or preflight.get("chainId") != 4663
                 or preflight.get("key_opened") is not False):
             raise RunnerError("R011C read-only preflight not PASS")
         signer = None
         nonce = int(self.config["starting_nonce"])
         self.journal.append(nonce=nonce, route="*", status="RUN_START", result="R028_trigger_run",
-                            spend_usd=reserve, max_triggers=self.max_triggers)
+                            spend_usd=reserve, max_triggers=self.max_triggers,
+                            experiment_window=self.r046_window)
         run_timeout = float(self.config.get("run_timeout_seconds", 900))
         run_limit = 600 if self.r046_triggered_mode else 1800
         if not 0 < run_timeout <= run_limit or not 0 < float(self.config.get("timeout_seconds", 0)) <= 1800:
@@ -986,7 +1007,8 @@ class R028TriggerRunner:
                    and self.clock() < run_deadline):
                 remaining = cadence_remaining_seconds(self.last_send_start_mono, self.clock(), self.minimum_send_interval_seconds)
                 before = self.clock()
-                row = self.trigger_source.next_event(min(run_deadline, before + min(0.1, remaining)))
+                row = self.trigger_source.next_event(
+                    min(run_deadline, before + min(self.cadence_poll_interval_seconds, remaining)))
                 if row is not None:
                     self.journal.append(nonce=nonce, route="*", status="SKIPPED_CADENCE",
                                         result=row.get("tx_hash", "unknown"),
@@ -1012,14 +1034,14 @@ class R028TriggerRunner:
                 self.journal.append(nonce=nonce, route="*", status="SIGNED", result=tx_hash.lower(),
                                     spend_usd="0", tx_to=self.config["eoa"], tx_value_wei=0,
                                     calldata_bytes=0, cached=True, gas_limit=gas_limit)
-                arm_start_ns = time.monotonic_ns()
+                arm_start_ns = self.monotonic_ns()
                 self.journal.append(nonce=nonce, route="*", status="ARMED", result=tx_hash.lower(),
                                     raw_hash=hashlib.sha256(bytes(raw)).hexdigest(), gas_limit=gas_limit,
-                                    cache_prepared_mono_ns=time.monotonic_ns(),
+                                    cache_prepared_mono_ns=self.monotonic_ns(),
                                     arm_monotonic_ns=arm_start_ns, arm_generation=triggers + 1,
                                     worst_reserve_usd=str(reserve / self.max_triggers),
                                     clock_source="time.monotonic_ns")
-                self._cache["armed_ns"] = time.monotonic_ns()
+                self._cache["armed_ns"] = self.monotonic_ns()
             refresh_deadline = self._cache["prepared"] + float(self.config.get("presign_cache_seconds", 60))
             event_row = self.trigger_source.next_event(min(run_deadline, refresh_deadline))
             if event_row is None:
@@ -1038,11 +1060,11 @@ class R028TriggerRunner:
                 raise RunnerError("R046 trigger frame/transaction ordinal UNKNOWN")
             match_ns = event_row.get("match_monotonic_ns")
             if (type(match_ns) is not int or trigger.recv_monotonic_ns > match_ns
-                    or match_ns > time.monotonic_ns()):
+                    or match_ns > self.monotonic_ns()):
                 self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED", result=trigger.tx_hash,
                                     errorclass="trigger_timing_unavailable", timing_status="UNKNOWN")
                 raise RunnerError("trigger timing unavailable or nonmonotonic; NOT_SENT_DISCARDED")
-            now_ns = time.monotonic_ns()
+            now_ns = self.monotonic_ns()
             latest_seq = getattr(self.trigger_source, "latest_seen_seq", trigger.seq)
             reason, age_ns, seqdiff = stale_reason(trigger.recv_monotonic_ns, trigger.seq,
                                                    now_ns, self._cache.get("armed_ns", 0), latest_seq)
@@ -1058,6 +1080,48 @@ class R028TriggerRunner:
                 self._cache = None
                 continue
             routes = self._cache["routes"]
+            evaluation_delay_ms = 0
+            evaluation_group = "A"
+            if self.r046_triggered_mode and self.r046_window is not None:
+                plan_index = nonce - int(self.config.get("starting_nonce", -1))
+                if (type(plan_index) is not int or not 0 <= plan_index < len(self._r046_trial_plan)
+                        or self._r046_trial_plan[plan_index]["route"] != routes[0]):
+                    raise RunnerError("R046 window route/delay plan does not match nonce allocation")
+                evaluation_delay_ms = self._r046_trial_plan[plan_index]["evaluation_delay_ms"]
+                evaluation_group = self._r046_trial_plan[plan_index]["evaluation_group"]
+            delay_start_ns = self.monotonic_ns()
+            if evaluation_delay_ms:
+                self.sleep(evaluation_delay_ms / 1000)
+            evaluation_delay_actual_ns = max(0, self.monotonic_ns() - delay_start_ns)
+            if self.r046_triggered_mode and self.r046_window is not None:
+                self.journal.append(nonce=nonce, route=routes[0], status="EVALUATION_DELAY",
+                                    result=self._cache["hash"], window=self.r046_window,
+                                    evaluation_group=evaluation_group,
+                                    requested_ms=evaluation_delay_ms,
+                                    actual_ns=evaluation_delay_actual_ns,
+                                    delay_start_mono_ns=delay_start_ns,
+                                    delay_end_mono_ns=self.monotonic_ns())
+                delayed_now_ns = self.monotonic_ns()
+                delayed_latest_seq = getattr(self.trigger_source, "latest_seen_seq", trigger.seq)
+                delayed_reason, delayed_age_ns, delayed_seqdiff = stale_reason(
+                    trigger.recv_monotonic_ns, trigger.seq, delayed_now_ns,
+                    self._cache.get("armed_ns", 0), delayed_latest_seq)
+                if delayed_reason:
+                    self.journal.append(nonce=nonce, route="*", status="TRIGGER_STALE",
+                                        result=trigger.tx_hash, stale_reason=delayed_reason,
+                                        age_ns=delayed_age_ns, seqdiff=delayed_seqdiff,
+                                        event_seq=trigger.seq, latest_seen_seq=delayed_latest_seq,
+                                        after_evaluation_delay=True)
+                    continue
+                age_ns, seqdiff = delayed_age_ns, delayed_seqdiff
+                if self.clock() >= refresh_deadline:
+                    self.journal.append(nonce=nonce, route="*", status="NOT_SENT_DISCARDED",
+                                        result=self._cache["hash"],
+                                        errorclass="expired_cache_after_evaluation_delay",
+                                        evaluation_delay_requested_ms=evaluation_delay_ms,
+                                        evaluation_delay_actual_ns=evaluation_delay_actual_ns)
+                    self._cache = None
+                    continue
             hot_fsync_start = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
             self.journal.append(nonce=nonce, route="*", status="INTENT", result="zero-self-transfer",
                                 spend_usd=reserve / self.max_triggers,
@@ -1071,7 +1135,10 @@ class R028TriggerRunner:
                                 trigger_pool=trigger.pool_address, evidence_sha256=trigger.evidence_sha256,
                                 age_ns=age_ns, seqdiff=seqdiff, frame_ordinal=trigger.frame_ordinal,
                                 tx_ordinal=trigger.tx_ordinal, selector=trigger.selector,
-                                trigger_classification="router_selector_proxy")
+                                trigger_classification="router_selector_proxy",
+                                experiment_window=self.r046_window,
+                                evaluation_delay_requested_ms=evaluation_delay_ms,
+                                evaluation_delay_actual_ns=evaluation_delay_actual_ns)
             selected = set(routes)
             outputs, errors = self._send_routes(routes, bytes(raw), tx_hash, nonce)
             hot_fsync_end = getattr(self.journal, "all_fsync_count", getattr(self.journal, "caller_fsync_count", lambda: None))()
@@ -1091,6 +1158,8 @@ class R028TriggerRunner:
                       "send_start_to_ack_ns": {name: (outputs[name].get("send_end_ns", 0)-outputs[name].get("send_start_ns", 0)
                                                        if name in outputs else None) for name in routes},
                       "presign_warm_ns": self._cache["warm_ns"],
+                      "evaluation_delay_requested_ms": evaluation_delay_ms,
+                      "evaluation_delay_actual_ns": evaluation_delay_actual_ns,
                       "recv_to_send_ns": send_start_ns-trigger.recv_monotonic_ns}
             receipt = self._recover(nonce, tx_hash, trigger, errors,
                                     self.clock() + float(self.config["timeout_seconds"]))
@@ -1129,11 +1198,16 @@ class R028TriggerRunner:
                             "tx_ordinal": trigger.tx_ordinal, "trigger_selector": trigger.selector,
                             "seed": self.seed, "frame_sampled": event_row.get("r046_frame_sampled", True),
                             "frame_sampling_probability": event_row.get("r046_sampling_probability", 1.0),
-                            "trigger_selector_proof": {"router": trigger.router_address,
+                   "trigger_selector_proof": {"router": trigger.router_address,
                                                        "selector": trigger.selector,
                                                        "calldata_sha256": trigger.evidence_sha256,
                                                        "classification": "router_selector_proxy_not_receipt_swap"},
+                            "trigger_pool": trigger.pool_address,
                             "trigger_swap_receipt_proof": swap_evidence,
+                            "evaluation_group": evaluation_group,
+                            "evaluation_delay_requested_ms": evaluation_delay_ms,
+                            "evaluation_delay_actual_ns": evaluation_delay_actual_ns,
+                            "experiment_window": self.r046_window,
                             "trigger_block_n": trigger_block, "own_block_n_plus_k": own_block,
                             "k": block_delta,
                             "own_transaction_index": own_position.get("transaction_index"),
@@ -1147,6 +1221,11 @@ class R028TriggerRunner:
                                     trigger_block_n=trigger_block, own_block_n_plus_k=own_block,
                                     k=block_delta, own_transaction_index=own_position.get("transaction_index"),
                                     selector=trigger.selector,
+                                    trigger_pool=trigger.pool_address,
+                                    experiment_window=self.r046_window,
+                                    evaluation_group=evaluation_group,
+                                    evaluation_delay_requested_ms=evaluation_delay_ms,
+                                    evaluation_delay_actual_ns=evaluation_delay_actual_ns,
                                     swap_classification=swap_evidence.get("status"),
                                     swap_proof_basis=swap_evidence.get("basis", "UNKNOWN"))
             if self.results_path is not None:
@@ -1278,7 +1357,7 @@ def summarize_r028_journal(path: Path, *, utc_today=None) -> dict:
             "not_sent_discarded_count": sum(1 for row in rows if row.get("status") == "NOT_SENT_DISCARDED")}
 
 
-def preflight_cli(config_path: Path, out_path: Path) -> int:
+def preflight_cli(config_path: Path, out_path: Path, deadline_epoch: float) -> int:
     config = validate_live_config(_load_json(config_path))
     adapter = R011CProductionAdapter(config)
     result = adapter.preflight()
@@ -1454,6 +1533,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
     parser.add_argument("--config", type=Path)
     parser.add_argument("--preflight-only", action="store_true")
     parser.add_argument("--preflight-output", type=Path)
+    parser.add_argument("--deadline-utc")
     parser.add_argument("--preflight-proof", type=Path)
     parser.add_argument("--journal", type=Path)
     parser.add_argument("--results-output", type=Path)
@@ -1469,6 +1549,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
     parser.add_argument("--r046-mode-config", type=Path,
                         default=Path(__file__).with_name("r046_triggered_mode.json"))
     parser.add_argument("--seed", type=int)
+    parser.add_argument("--r046-window", choices=("IMMEDIATE", "MARKET"))
     parser.add_argument("--recording-manifest", type=Path)
     parser.add_argument("--offline-sample-config", type=Path)
     args = parser.parse_args(argv)
@@ -1489,12 +1570,17 @@ def main(argv=None, *, _fake_deps=None) -> int:
     if args.preflight_only:
         if not args.preflight_output:
             raise RunnerError("--preflight-output is required")
-        return preflight_cli(args.config, args.preflight_output)
+        deadline_epoch = (datetime.fromisoformat(args.deadline_utc.replace("Z", "+00:00")).timestamp()
+                          if args.deadline_utc else time.time()+60)
+        return preflight_cli(args.config, args.preflight_output, deadline_epoch)
     if args.scheduled_probe and args.r046_triggered_probe:
         raise RunnerError("scheduled and R046 triggered probe modes are mutually exclusive")
     if args.r046_triggered_probe:
         from scripts.liq_wsnet.r046_triggered_mode import validate_mode_config
         validate_mode_config(_load_json(args.r046_mode_config))
+        if args.r046_window not in {"IMMEDIATE", "MARKET"}:
+            raise RunnerError("R046 triggered campaign requires --r046-window IMMEDIATE|MARKET")
+        config["r046_window"] = args.r046_window
     if (args.scheduled_probe or args.r046_triggered_probe) and (type(args.seed) is not int or args.seed < 0):
         raise RunnerError("probe mode requires a nonnegative --seed")
     if args.trigger_stream is not None:
@@ -1601,7 +1687,7 @@ def main(argv=None, *, _fake_deps=None) -> int:
         feed_runner, provider = build_feed_runner(config, target.get("candidate_pools", target["pool_address"]), adapter, journal,
             client=client, lock_path=lock_path, max_triggers=args.max_triggers,
             results_path=results_path, r046_triggered_mode=args.r046_triggered_probe,
-            seed=args.seed)
+            seed=args.seed, r046_window=args.r046_window)
         try:
             provider.connect()
         except Exception:

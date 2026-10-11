@@ -44,6 +44,64 @@ class ControllerLifecycleTests(unittest.TestCase):
         if allowed: called.append("pause")
         self.assertFalse(allowed); self.assertEqual(called,[])
 
+    def test_market_carry_must_hash_bind_the_completed_immediate_journal(self):
+        import hashlib, json
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); prior=root/"journal-r046-triggered.jsonl"; source=root/"combined.jsonl"
+            row={"task_run_id":"r046-immediate-20261011T140000Z","nonce":7,"status":"SETTLED"}
+            raw=(json.dumps(row,sort_keys=True)+"\n").encode()
+            prior.write_bytes(raw); source.write_bytes(raw)
+            ledger=root/"budget-ledger.json"
+            ledger.write_text(json.dumps({"source_journal":{"path":str(source),
+                "sha256":hashlib.sha256(raw).hexdigest()}}))
+            self.assertTrue(controller.carry_includes_completed_batch(ledger,prior))
+            source.write_text("{}\n")
+            self.assertFalse(controller.carry_includes_completed_batch(ledger,prior))
+
+    def test_market_window_uses_exclusive_feed_slot_without_pausing_or_resuming_recorder(self):
+        state,events,_,_=self.lifecycle(pause_required=False)
+        self.assertEqual(state["phase"],"CHILD_EXITED")
+        self.assertEqual(state["recorder_state"],"NOT_EXPECTED")
+        self.assertEqual(events.count("launch"),1)
+        self.assertEqual(events.count("reconcile"),1)
+        self.assertNotIn("mark_pause",events); self.assertNotIn("pause",events); self.assertNotIn("resume",events)
+        self.assertEqual(controller.overall_verdict(state),"COMPLETE")
+
+    def test_market_window_refuses_existing_feed_or_held_lock_before_child_launch(self):
+        for lock_free, no_feeds in ((False,True),(True,False)):
+            events=[]
+            state,_,_,_=self.lifecycle(pause_required=False,
+                lock_free_now=lambda:lock_free,
+                no_feed_connections=lambda:no_feeds,
+                launch_child=lambda:events.append("launch"))
+            self.assertEqual(state["phase"],"BLOCKED_FEED_SLOT_NOT_EXCLUSIVE")
+            self.assertNotIn("launch",events)
+            self.assertEqual(controller.overall_verdict(state),"BLOCKED_RECOVERY_REQUIRED")
+
+    def test_immediate_batch_waits_for_child_group_and_feed_slot_before_single_restore(self):
+        recorder={"alive":True}; child={"alive":True,"descendant":True}; slot={"free":False}
+        events=[]
+        def pause(): events.append("pause"); recorder["alive"]=False
+        def wait_old(): return not recorder["alive"]
+        def supervise(_child):
+            child.update(alive=False,descendant=False); slot["free"]=True
+            return {"child_exit_code":0,"child_fully_exited":True,
+                    "campaign":{"status":"PASS"}}
+        def child_stopped(_child): return not child["alive"] and not child["descendant"]
+        def restore():
+            assert child_stopped(child) and slot["free"] and recorder["alive"] is False
+            events.append("restore"); recorder["alive"]=True
+            return {"resumed":True,"deadline":"unchanged"}
+        state,_,_,_=self.lifecycle(pause_recorder=pause,wait_recorder_stopped=wait_old,
+            recorder_is_stopped=wait_old,launch_child=lambda:child,supervise_child=supervise,
+            child_is_stopped=child_stopped,lock_free_now=lambda:slot["free"],
+            no_feed_connections=lambda:slot["free"],resume=restore,
+            reconcile=lambda:events.append("reconcile") or {"status":"PASS"})
+        self.assertEqual(events,["pause","reconcile","restore"])
+        self.assertEqual(state["resume"]["deadline"],"unchanged")
+        self.assertEqual(events.count("restore"),1)
+        self.assertTrue(recorder["alive"])
+
     def test_signal_before_pause_performs_no_pause_or_resume(self):
         events=[]; stop=threading.Event(); stop.set()
         state,_,_,_=self.lifecycle(stop_requested=stop.is_set,

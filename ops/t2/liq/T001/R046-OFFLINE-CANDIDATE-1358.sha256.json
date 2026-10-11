@@ -1,0 +1,29 @@
+{
+  "accepted_sidecar_sha256": "d57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae",
+  "files": {
+    "ops/t2/liq/T001/R035-G018-TOP1-TRUSTED-EVIDENCE.json": "97656d6464b58f5bd29448955792f3cae886298b0012afc0c92fc47f34a79b00",
+    "ops/t2/liq/T001/R046-trigger-controller.py": "1e962b62db58157031fc9c29b13a9dd2cbe80ee9969cf7f4a14d8e7f683f71af",
+    "ops/t2/liq/T001/R046-trigger-root-watch.py": "d12fd49db604b4e0a959532b254ecc49673f60f5f70ba53877874fac1c2eb4fe",
+    "scripts/liq_wsnet/r011_send_prepare.py": "cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b",
+    "scripts/liq_wsnet/r028_feed_provider.py": "84dfdede4bbf9baa5408afc4b1a104394c65f31c233b63fadc23dc3976f52d4d",
+    "scripts/liq_wsnet/r028_funds_path.py": "f5fabc10fa3112cc67aac75e83116a197dcc443f298906e3fcb08ba3f69f3393",
+    "scripts/liq_wsnet/r028_phase2.py": "d61a6314556e4e7010d8d485ce34030cba975bbd593b118e846f10adb9e4c131",
+    "scripts/liq_wsnet/r028_trigger_runner.py": "ea4f036d4bacb323ba3ebc4decfe28c4c4a548a515cc49c22102ab6f5732691f",
+    "scripts/liq_wsnet/r040_sidecar_provider.py": "bae9dbf2001af55cd889ccebf92a91d3a1456b523a5328ecc78b2c4f7ce21518",
+    "scripts/liq_wsnet/r046_probe_sample.json": "40d0c575119ac055e36e8563a59cbbb994e82fef3bc31d9e46345646f9851571",
+    "scripts/liq_wsnet/r046_refresh_preflight.py": "69b028b46c825a237d2b02477b199bbc8e44c5d277461df6370116e91247e4e6",
+    "scripts/liq_wsnet/r046_runpack.py": "86af8bfaf8baf49faed3511bfc3441afc46845d8293e69ae7ffdae2ca8843aeb",
+    "scripts/liq_wsnet/r046_scheduled_probe.py": "707b3db04eba12e50f2606f9ef6d35b9fc0fc949e0fa96933c893d8a1edebab0",
+    "scripts/liq_wsnet/r046_triggered_mode.json": "c98b7350d6f2f270ea95bb8a19b5ea2d0b3c98fecf9dd4d2ad0bc13972ccd9d9",
+    "scripts/liq_wsnet/r046_triggered_mode.py": "f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123",
+    "tests/liq_wsnet/test_r046_trigger_controller.py": "dee3e4a6dc4cbce81831195381ded5f89ff22cecfff7ea5c39d382a85f59532d",
+    "tests/test_r028_funds_path.py": "b351ec70e88112cc6ddf94084b38756352f3244fd12745e1a7ad83bdf33cac81",
+    "tests/test_r028_trigger_runner.py": "b4c92dd352af34c3bde41d401560a5b358d8748d8eb6322503f50686d178c9d3",
+    "tests/test_r046_refresh_preflight.py": "5c197fe09ffa5a6bd9252752e1a8b70aaf1a61dcc351e2a674cd1206fd741c1c",
+    "tests/test_r046_triggered_mode.py": "e6756779dc29398530d18f8bc6ce74f794a493fdcb64eaa91e082e382958650b",
+    "tools/feed_recorder.py": "38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27",
+    "tools/r029_offline_decoder.py": "1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de"
+  },
+  "schema": "r046-offline-candidate-sha256-v1",
+  "source_commit": "895c2f4ed80c3946d80022b13515e8e3e8e8b9be"
+}

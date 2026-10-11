@@ -1,0 +1,14 @@
+[DONE] T-001 R-046 离线候选已修正并提交根线审阅；未启动 runner/live 批次
+- 基线 source SHA：`895c2f4ed80c3946d80022b13515e8e3e8e8b9be`；提交仅含本任务自有文件。
+- 候选身份：runner `ea4f036d4bacb323ba3ebc4decfe28c4c4a548a515cc49c22102ab6f5732691f`；controller `1e962b62db58157031fc9c29b13a9dd2cbe80ee9969cf7f4a14d8e7f683f71af`；accepted arm64 sidecar `d57e712fa4d1c3ba0e2b43bafb0e6cd8c1cf5f2779c8461dfa083db3b86906ae`（复用，未改）。
+- 其他 SHA256：funds path `f5fabc10fa3112cc67aac75e83116a197dcc443f298906e3fcb08ba3f69f3393`；mode `f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123`；mode JSON `c98b7350d6f2f270ea95bb8a19b5ea2d0b3c98fecf9dd4d2ad0bc13972ccd9d9`；refresh `69b028b46c825a237d2b02477b199bbc8e44c5d277461df6370116e91247e4e6`。
+- 文件/依赖/测试逐项 SHA 清单：[R046-OFFLINE-CANDIDATE-1358.sha256.json](T001/R046-OFFLINE-CANDIDATE-1358.sha256.json)，SHA256 `d9cd56841cf331dd1834d4d3b85cf2126f5f683f6f3afd54cc020c80a43d94c0`；含接受 sidecar SHA 和 22 项允许文件，不含 key/secret。
+- 根线 14:48 反馈的 mode JSON 多字段校验已修复；AppendOnlyJournal 现接受 HEAD_GATE_PASS/PAUSE/UNKNOWN 与 EVALUATION_DELAY，新增真实 journal fixture 测试。
+- Ohio 默认 runner/preflight/refresh/controller 已移除 amd-mi50 本地 RPC `127.0.0.1:8547`/研究 lease gate 调用；保留原 official+canonical 独立只读 chain/nonce/balance/费用与 freshness 比较、预算和唯一 feed 检查，proof 标记 key_opened=false。
+- mode JSON 实际 `validate_mode_config` PASS；CLI `python3 -m scripts.liq_wsnet.r028_trigger_runner --help` exit 0。
+- 验收命令：`ssh d3-111-claude 'cd ~/mev-research/liq/r046-funding-prep-1358 && timeout 300s nice -n 10 sh -c "ulimit -v 4194304; OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 python3 -m pytest -q tests/test_r046_refresh_preflight.py tests/test_r046_triggered_mode.py tests/test_r028_trigger_runner.py tests/test_r028_funds_path.py tests/liq_wsnet/test_r046_trigger_controller.py"'`。
+- 结果 `91 passed in 1.73s`；覆盖 fake CLI 50 triggers 双 routes/0/8ms、route error UNKNOWN 不进下一 nonce、mode JSON、journal statuses、两窗累计、controller signal/child/lock/restore/carry。CLI help 通过；未跑全仓测试。
+- Remote `amd-mi50` 只读快照：可用内存 `16,743 MiB`、`/` 使用 `45%`（463G 可用）、Python `3.12.3`；job nice10、单线程环境、4GiB虚拟内存上限、300s超时，已退出。无研究 RPC；本地 Nitro gate helper仅留研究测试使用。
+- 事后对手分析单独输出：当前 fake/production runner schema 无 `profit_tier`，pair分析返回 `UNKNOWN`；这不影响 probe route 随机分配或 coverage 判据，未伪造 k0/利润档证据。结论为负是可接受、甚至预期的结果。
+- Ohio recorder 旧只读快照 PID `1086049`、child `1200405` 尚存；本任务未在 Ohio 操作进程/服务，当前 feed slot 状态需 root preflight 重新核验。
+- 未读取/打印/复制 key/token，未操作资金/nonce/feed/RPC/live scheduler、Nitro/systemd/cron/router/firewall、`~/rh`；未启动。候选须由 root 对 diff/SHA/package 与零发送预飞审核后自行 activation。
