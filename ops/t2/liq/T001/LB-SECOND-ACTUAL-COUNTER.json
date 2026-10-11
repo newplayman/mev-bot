@@ -1,0 +1,162 @@
+{
+  "candidate": "7319eff6",
+  "real_slot0_decode_probes": [
+    {
+      "pool": "0xaae0d815ee56e4092a5e5c2911e676fea50b2d6d",
+      "word_count": 7,
+      "result_sha256": "3dab5b61143f82af741b4cc5c9c7bd0723461edab889e61a12ab51424aaca356",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x654e4143e82a5824445ade0824351c2a9acd95a8",
+      "word_count": 7,
+      "result_sha256": "9bb00b87cc9680c4fcfd3f1b4729b4784426e78e5504aacbde51377bbcca3a42",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x34d0dc122cf9a8eb296fc5e0d3a233625d7d19b7",
+      "word_count": 7,
+      "result_sha256": "6e57338b5094573a29fecf244cb7ffe67fdb80aa3724767283962e4141943770",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x107a7cb40d8665360ba10e59471af06150a50922",
+      "word_count": 7,
+      "result_sha256": "939eaf31423364f9ac9c97aa769e656956f2e1099dfc8a390501c39cec41e60d",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xd057b1bc54917855bbee58ead58647f47cab35e5",
+      "word_count": 7,
+      "result_sha256": "6eed6a44681c3e2bc4f0597f14c0a54da758a743295700cf9e63fd7ecf2d1585",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xf28521367b68a68ffc85ed6fad4af73c5ff7b24a",
+      "word_count": 7,
+      "result_sha256": "f4965869f9c9bd8a58d4579b891b8473a574fb670ea376d49089bb518b58c039",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x5ca3fe49388b244d66f60b03edd940cc52b77b2e",
+      "word_count": 6,
+      "result_sha256": "4a33751a5f1db2001aec8f170ec44f0857c2bf6dc46eef99551f9a1964ef000a",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+      "word_count": 7,
+      "result_sha256": "76038ddb4609ab0c53340a2adf9351281a8f97ae41df24ac6495f6c6519568bd",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x2e5a92f5013a64661a49312111be2e8abd33f56a",
+      "word_count": 7,
+      "result_sha256": "5067ab4a83f1dd9ebc23a02b265567e3bd78571c55c6df13333336eb29e73edc",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x93af1dfba0f8c904acb30b3d353dc3670cb8d6de",
+      "word_count": 7,
+      "result_sha256": "4e329e4094ea5a8eeaa8716a8f66114763c56c6cffea62a2136fea4e3b5af125",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xd057b1bc54917855bbee58ead58647f47cab35e5",
+      "word_count": 7,
+      "result_sha256": "6eed6a44681c3e2bc4f0597f14c0a54da758a743295700cf9e63fd7ecf2d1585",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xf28521367b68a68ffc85ed6fad4af73c5ff7b24a",
+      "word_count": 7,
+      "result_sha256": "3c312d441ba27aba1b0d1242423ed186c16936ae722afbdd36fec8920096f253",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x5f2a5025feb93a4c44da4e3b37e4fd3fb0ab5171",
+      "word_count": 7,
+      "result_sha256": "21783147a32c4646f53fd3b398b2d4257e30dd2640a02401e079488c4652f2a0",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0x5ca3fe49388b244d66f60b03edd940cc52b77b2e",
+      "word_count": 6,
+      "result_sha256": "61e3bbef848764e12fae980d9799e30d37c13a6fdc8926daeacf14ebd203dd92",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xc61284332117c3fb23a2a56cceffd07f7af60029",
+      "word_count": 7,
+      "result_sha256": "43f60dc58dffb91b78feb3520089b5700dba6605fce0c3a6c5a93d9af8df29bd",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    },
+    {
+      "pool": "0xf4acdaeeb7022862a763c9b1b885e11191c889e3",
+      "word_count": 7,
+      "result_sha256": "58f65533051b2a0fe0f3fd55e7e159c1dce33b72ee0795fe14b887fcf462ca9f",
+      "decoder": {
+        "error": "slot0 result is not exactly one 32-byte word"
+      },
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-medium/out/lb/preflight_depth/rpc_raw.jsonl"
+    }
+  ],
+  "actual_route_bound": {
+    "INTC": true,
+    "MSTR": false,
+    "MU": true,
+    "NVDA": false,
+    "SKHY": true,
+    "SNDK": false,
+    "SPCX": true,
+    "TSLA": true
+  },
+  "tests": "11 tests OK 7.916s",
+  "minimum_serial_requests_per_round": 24,
+  "target_round_seconds": 10
+}

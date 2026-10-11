@@ -1,0 +1,14 @@
+{
+  "task": "LB-luna-high",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-high",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/lb/LB-luna-high",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lb-luna-high/ops/t2/liq/T001/LB-LUNA-HIGH-SPEC.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "start_utc": "2026-10-11T06:40:52.233494+00:00",
+  "deadline_utc": "2026-10-11T07:25:52.233494+00:00",
+  "rationale": "v2 medium + bounded repair failed actual16slot0/fake ABI/10s cadence;high single implementation tier",
+  "worker_pid": 90882,
+  "wrapper_pid": 90881,
+  "independent_guard_pid": 90883
+}
