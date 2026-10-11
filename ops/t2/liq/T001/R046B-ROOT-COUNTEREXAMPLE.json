@@ -1,0 +1,7 @@
+{
+  "candidate": "ff6ade7a",
+  "test": "mint-only; no swaps/cycle; roottrace0; executor+price supplied",
+  "observed_n_arbs": 1,
+  "observed_profit_usd": 10.0,
+  "expected_n_arbs": 0
+}

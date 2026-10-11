@@ -10,3 +10,5 @@ R044G降后，LB flash-high按原预算并行；本线luna并发2。
 A candidate a734eb42，5fake tests/0.02s输出已读；无全部tx上游/原始到达戳/from恢复/sender/binary。
 根核seq按tx会误判空帧缺口、record-only队列无consumer等；core未合入不作可运行交付。
 资金路径v2升luna-high一次60min PID24222/guard24223至2026-10-11T09:03:48.083636+00:00；优先交可部署readonly录制器。
+B ff6ade7a首验未合：6 tests仅空/negative；根mint-only实测n_arbs=1误判，前块触发被过滤。
+B原medium原预算返修PID26146/guard26147，截止08:59:57Z；家庭节点采集仍NOT_RUN。

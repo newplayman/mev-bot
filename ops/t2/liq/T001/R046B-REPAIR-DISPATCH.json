@@ -1,0 +1,14 @@
+{
+  "task": "R046-analysis-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-analysis-luna-medium-repair",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-analysis/ops/t2/liq/T001/R046-ANALYSIS-REPAIR.md",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "start_utc": "2026-10-11T08:06:50.485150+00:00",
+  "deadline_utc": "2026-10-11T08:59:57.140272+00:00",
+  "rationale": "original medium repair1; mint-only false arb and N-1 exclusion",
+  "worker_pid": 26146,
+  "wrapper_pid": 26145,
+  "independent_guard_pid": 26147
+}
