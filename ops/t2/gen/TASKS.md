@@ -411,3 +411,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T04:01:48Z T158 04:00Z agy最小探测rc124/9.506586s超时，恢复未确认UNKNOWN；next05:00Z脚本77804活。AY high11293仍活原04:14:38Z截止，actual1≤2，维持授权luna不重复派。
 
 - 2026-10-11T04:05:59Z T159 AY09bbc354第二最终有界合入7abb74fa：source12/main15tests/152SHA/4source产物复跑/12原anchor+132params深比，60numberOnly/72UNKNOWN；父canonical/id/HTTP小修。自提AZ24原加工样本字段血缘新功能，medium12674/守护12675 wrapper12671/守护12672，04:25:32Z截止actual1≤2，经济未知/非第三审。
+
+- 2026-10-11T04:09:55Z T160 一级04:10Z用户确认luna常设：agy不可用直medium→high/每线≤2/整点探测保留。新G024链必须DefiLlama30日日均DEX≥$5M，长尾0候选/坏端点不派；下一新任务优先M真实闭合fixture及高候选链重算。现AZ12674仍活原04:25:32Z不变，不延伸索引任务链。
