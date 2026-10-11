@@ -1,0 +1,59 @@
+{
+  "worker_commit": "43601758",
+  "artifact_sha_verified": {
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/REPORT.md": "4961dac6beb459b23c61f7f557b514586b44a4f8e0963ca730c46b6d3d046680",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/commands.txt": "6a5ef328b61c965fad9d3a52ec14cad432d7ac3533b5fe30cabad975331bd7bd",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/input_sha.stdout.txt": "01d30bc3a7033d07db8b6f8f55bc17138b3ec1c719687ad9a09364021a426204",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/lifecycle.csv": "ee704a0a00e0e86f377e36dbce3bffcbcf128176d052cecfe2fe7e7de6a3c22d",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/pycompile.stdout.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/raw3.csv": "a34704fe7a03bd5c7e39237a346a4efb1877beeb85d2c03612d4b55c53f9812b",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/raw3.json": "d3804abe7839f047a07a13d3160125b5a89960872c21ad9f89b457b306c8ce5d",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/raw3_provenance.csv": "51b5869d8a70d993bf93783be67680a9ffdeb8742217e5fbc1592efdb4d86865",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/raw3_source_sha_audit.txt": "a37b4c5b84c23c21fdb0f9a3e35a81ae3190e6c3c569eaf06428dfdc0d734db6",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/run.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/run.stdout.txt": "d88c45023c119deb40a6b3318f9d0c5baeb34c662270168cc06ce48f91efa486",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/shape_only_events.csv": "7d25dc4635aeb30d6194eb188711655f99c8bf1827c7ae78c88ed2020e63eca4",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/shape_only_events.json": "6480908f1da27c40d19d72ee8d12717694016fb3eb979a8ad30a19d710dfa7a9",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/summary.json": "ebac521a1c22bf3c72ac25bd0dd2eb5dfcab8ccd25938c503b372e6b5b124a67",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045p-luna-medium-small-repair/repair-20261011/test.stdout.txt": "5a61e4ee64f45a5805babffca8a5919e844227a781cea12f4f08477742675d17",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045p-luna-medium/ops/t2/liq/REPORT-T001-R045p-SMALL-REPAIR.md": "4961dac6beb459b23c61f7f557b514586b44a4f8e0963ca730c46b6d3d046680",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045p-luna-medium/tests/test_r045p_pool_lifecycle.py": "1664890d5f4f932a9a5b84bcc2e8adf500f09e8eacb73e5dd4d9b61b3c04cede",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045p-luna-medium/tools/r045p_pool_lifecycle.py": "1794b316da2040e5a57ebcee5b411f4f2690118db8a1dc49d726b73f3f4a06fc"
+  },
+  "root_small_fix": "creation_to_snapshot_censored uses current creation, not stale loop c",
+  "censored_field_differences": [
+    {
+      "pool": "0xc8402d410cbc2e9eb86f71d742ca3bc5c8e51381",
+      "old": true,
+      "new": false
+    },
+    {
+      "pool": "0xf7b188a7f6544a5425c137881ebd6c3239ca8dd2",
+      "old": true,
+      "new": false
+    },
+    {
+      "pool": "0x431d985506a1b7f5a02e856ecabb02b042d7b777",
+      "old": true,
+      "new": false
+    },
+    {
+      "pool": "0xee7177ec5cf6c961c584497f03fb1b4508bc52b1",
+      "old": true,
+      "new": false
+    }
+  ],
+  "full_summary_equal_after_explicit_fix": true,
+  "raw_creation_snapshot_swap_records_verified": 9,
+  "count": 12,
+  "same_tx_swaps": 11,
+  "unknown_first": 1,
+  "complete_windows": 5,
+  "tests": "14 passed in 0.07s on root after one-line field fix",
+  "limitations": [
+    "PRIMARY factory/chain identity unknown; V2 snapshot is not protocol initialization.",
+    "Window participant list uses event sender/recipient fields, not receipt.from/to; not accepted as executor count.",
+    "Malformed dropped event may not invalidate whole proven window; no first-public-opportunity conclusion accepted.",
+    "Raw ABI evidence local layout only; V3/V4 remain shape observations."
+  ]
+}
