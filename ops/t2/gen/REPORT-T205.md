@@ -1,0 +1,16 @@
+[BLOCKED] T205 GHP12首验拒绝：真实replay失败/任务请求总额被扩大；high纯离线最终修订
+- sourceb0829710，medium12:07:17Z rc0退出，worktree整洁；9tests父复跑通过。
+- 原交付称两P3段906168Swap/111174候选、仅185已处理；完整coverage和case待raw重建，不据摘要合入。
+- replay_mismatch.json已实证same_block_pool_quote_attempts差异，不能声称离线重放通过。
+- 父累计40011 PRE（4子片各10000+11烟测）、40002 POST、9orphan，保守响应1614347938bytes。
+- 本任务原总cap10000RPC/8GiB；子任务错误按内部片重复给10000，实际越请求上限，不能换run清零。
+- 每片getBlock有9150–9826次，大量重复；今后全任务精确参数cache/预算锁/并发1，原40k账不可撤回。
+- 现该片已无采集器；不授权新增网络。high明确0HTTP/0RPC，仅离线修replay、账本和未来failclosed。
+- 原27seg2b案例在全日志索引前处理，顺序偏差保留，不抹记录假全量/盈利。
+- medium实现失败→codex gpt-6-luna high一次：worker29562/wrapper29559/双守护29563+29560。
+- high launch档位/ps已核实活，原deadline2026-10-11T13:28:53.412560+00:00不延；退出15min最终验收。
+- SPEC_FINAL_HIGH_CN.md、parent-review1/budget-evidence.json及原replay差异全留外置。
+- 家庭请求只读未改节点/资金；本轮不追加CU、不把数据目录或topic证成严格净利。
+- 原文档/collector本轮不合入；cash/USD/net/capture/G015未知，等最终仅接受已证部分，无第三审。
+- GK已收口cron继续；GH其他片/GA4/GI/GJ按原守护，不能由本次样本外推完整分母。
+- 2026-10-11T12:11:20.753751+00:00；TASKS/状态notify一级后结束，不轮询模型。
