@@ -405,3 +405,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T03:46:22Z T155 AX45fbc806首验拒绝：7tests/185SHA+4outSHA过；oddcalldata和参数尾被静默截断仍OBSERVED父反例。最终high9103/守护9104 wrapper9100/守护9101，原04:12:35Z截止，actual1≤2，不新采。
 
 - 2026-10-11T03:55:04Z T156 AX047dab7d第二最终有界合入23642675：source12/main13tests/181SHA/source5输出复跑/110原words深比；父HTTPcode小修3旧失败新增原因，words/状态一致，net/G015 UNKNOWN。自提AY原blocknumber/hash/time锚点新功能，非第三审，medium10478/守护10479 wrapper10471/守护10472，04:14:38Z截止，actual1≤2。
+
+- 2026-10-11T03:58:28Z T157 AYae7d6cb6首验拒绝：5tests150SHA+5outSHA过，但5真实JSONRPCerror留calls/单passorder/duplicate冲突漏撤回/无600cap/缺原locator。最终high11293/守护11294 wrapper11290/守护11291原04:14:38Z截止，actual1≤2，纯离线。

@@ -363,3 +363,5 @@
 | 2026-10-11T03:46:22Z | T155 | G024AX | REPAIR final luna high | malformed calldata / silent tail; worker9103; original deadline; ABI/unit UNKNOWN |
 
 | 2026-10-11T03:55:04Z | T156 | G024AX / G024AY | DONE bounded / RUNNING medium | AX23642675 main13tests181SHA110words; AY10478 original block anchors; economic UNKNOWN |
+
+| 2026-10-11T03:58:28Z | T157 | G024AY | REPAIR final luna high | 5 raw RPCerror retained; order/conflict/budget/locators; worker11293 original deadline |
