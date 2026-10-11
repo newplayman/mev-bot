@@ -117,3 +117,5 @@
 | 2026-10-11T03:19:43.626826+00:00 | NEVM T076 | [DONE] Archway736SHA/5tests/1IBC有限归档；N016经济medium拒收，重复外部fill反例；high一次实启executor3164截止04:04Z | REPORT-T076.md |
 
 | 2026-10-11T03:33:50.120805+00:00 | NEVM T077 | [DONE] N016两轮自主部分接受，15tests/9raw；Tron2014fee实核纠正，三链套利经济UNKNOWN，目标未证，不第三轮 | REPORT-T077.md |
+
+| 2026-10-11T04:11:19.995461+00:00 | NEVM T078 | [DONE] 用户常设luna安排已核；N016 Aptos日均6.11M符合门槛，冻结Move经济medium实启executor14303，截止04:55:52Z，现1并发 | REPORT-T078.md |

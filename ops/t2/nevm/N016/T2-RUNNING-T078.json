@@ -1,0 +1,25 @@
+{
+  "utc": "2026-10-11T04:11:19.995461+00:00",
+  "standing_authorization": "INBOX user04:08 confirmed; tier1 04:10 permanent",
+  "executor": {
+    "utc": "2026-10-11T04:10:52.182590+00:00",
+    "deadline_utc": "2026-10-11T04:55:52.156902+00:00",
+    "executor_pid": 14303,
+    "process_group": 14303,
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n016-aptos-economic",
+    "authorization": "INBOX 2026-10-11T04:10Z user-confirmed standing authorization"
+  },
+  "actual_ps": "14303 00:27 /opt/homebrew/bin/codex exec --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox --json -\n",
+  "max_luna": 2,
+  "active_nevm_luna": 1,
+  "previous_three_chains_review_rounds": 2,
+  "previous_deliveries_not_reopened": true,
+  "agy_probe": {
+    "started_utc": "2026-10-11T04:00:00.008313+00:00",
+    "rc": -9,
+    "elapsed_seconds": 8.521887,
+    "recovered": false
+  }
+}

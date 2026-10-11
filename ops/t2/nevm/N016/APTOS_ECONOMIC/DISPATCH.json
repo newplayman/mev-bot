@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-11T04:10:52.156902+00:00",
+  "runner_pid": 14300,
+  "watcher_pid": 14301,
+  "reason": "N016 eligible Aptos frozen Move raw economic task; 04:10 standing luna authorization; 04:00 agy not recovered",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium"
+}
