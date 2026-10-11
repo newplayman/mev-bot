@@ -17,6 +17,6 @@
 | 2026-10-11T16:30Z | C108（自拟）wsNET 影子跨越预测器 48h（只读） | agy flash-high；理由：C106 证实价格可由状态+时间戳预测，需实测提前量与我方延迟 | wt-gen-c108-wsnet-shadow / PID 43762 | REJECT r1（落后 35s） | DATA/gen/c2/c108-wsnet-shadow/ |
 | 2026-10-12 | C108b（C-003）影子补齐：导出 predicted_times.jsonl（C109 接口）+ AMD→Mac 2s 同步 + 每次预测 vs 实际赢家块/index/提前量误差/毛奖励 | agy flash-high（合并 r2 修延迟） | wt-gen-c108-wsnet-shadow / PID 51924 | ACCEPT；监控 1763548 运行至 10/13 16:30Z；同步 56282 | ops/c2/gen/C109_INTERFACE_CN.md |
 | 2026-10-12 | C109（C-003）定时零值探针分析 | 发送端 codex t2-liq；c2 只出时刻表 + 对账 | — | WAIT C108b + t2-liq | probe_results.jsonl |
-| 2026-10-11T16:45Z | C110 G-H 阶段 2：严格套利定义 + 流动性门槛 + 全 24h | agy flash-high；C104 两轮已满，新阶段 | wt-gen-c104-gh-recon / PID 48300 / 19:45Z | RUNNING | DATA/gen/c2/c110-gh-strict/ |
+| 2026-10-11T16:45Z | C110 G-H 阶段 2：严格套利定义 + 流动性门槛 + 全 24h | agy flash-high；C104 两轮已满，新阶段 | wt-gen-c104-gh-recon / PID 48300→57362（agy 连接错误重派，分阶段提交）/ 20:00Z | RUNNING | DATA/gen/c2/c110-gh-strict/ |
 | 2026-10-11T16:55Z | GUARD-FIX 恢复 guard 硬线（保留 -- 修正）+ 重启守护 + 重挂 Mac watcher | 一级已执行（守护 1766788，watcher 55899） | ops/c2/gen/guard-fix/ | DONE | REPORT-C108-GUARD.md |
 | 2026-10-11T17:00Z | C107r2 预言机触发 k 分布 + N−1 可清算抽查 + 每人中位数 | agy flash-high（最后一轮） | wt-gen-c107-ga0-winners / PID 53946 / 19:00Z | RUNNING | DATA/gen/c2/c107-ga0-winners/r2/ |
