@@ -1,0 +1,126 @@
+{
+  "utc": "2026-10-11T14:26:48.995783+00:00",
+  "authority": "directUser14:25 +mainINBOX14:25/T00214:30",
+  "dispatches": [
+    {
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-probe-ready-1358",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "medium",
+      "deadline_utc": "2026-10-11T14:57:51.337347+00:00",
+      "task": "R046-probe-1425-followup",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-1425-followup",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-probe-1425-followup/SPEC.md",
+      "session_id": "01a12b41-7670-7743-93f0-c4403f9f4c0e",
+      "start_utc": "2026-10-11T14:25:47.778049+00:00",
+      "rationale": "User14:25 immediate0/+8ms +T00214:30 localfreshness/security; same-tier sameoriginalbudget SPECsteer",
+      "worker_pid": 481,
+      "wrapper_pid": 476,
+      "independent_guard_pid": 482,
+      "actual_command": [
+        "/opt/homebrew/bin/codex",
+        "exec",
+        "resume",
+        "01a12b41-7670-7743-93f0-c4403f9f4c0e",
+        "--model",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=\"medium\"",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-"
+      ],
+      "pid_checks": {
+        "worker_pid": "481   476 197088 /opt/homebrew/bin/codex exec resume 01a12b41-7670-7743-93f0-c4403f9f4c0e --model gpt-6-luna -c model_reasoning_effort=\"medium\" --dangerously-bypass-approvals-and-sandbox -",
+        "independent_guard_pid": "482   476   1808 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 481 R046-probe-1425-followup DONE"
+      }
+    },
+    {
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-rank-1030",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "deadline_utc": "2026-10-11T15:39:05.285704+00:00",
+      "task": "R046-adapter-T002-followup",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/R046-adapter-T002-followup",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/R046-adapter-T002-followup/SPEC.md",
+      "session_id": "01a12a9b-628f-74d3-84a1-0d0ba6595e21",
+      "start_utc": "2026-10-11T14:25:47.778049+00:00",
+      "rationale": "User14:25 immediate0/+8ms +T00214:30 localfreshness/security; same-tier sameoriginalbudget SPECsteer",
+      "worker_pid": 483,
+      "wrapper_pid": 478,
+      "independent_guard_pid": 484,
+      "actual_command": [
+        "/opt/homebrew/bin/codex",
+        "exec",
+        "resume",
+        "01a12a9b-628f-74d3-84a1-0d0ba6595e21",
+        "--model",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=\"high\"",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-"
+      ],
+      "pid_checks": {
+        "worker_pid": "483   478 206432 /opt/homebrew/bin/codex exec resume 01a12a9b-628f-74d3-84a1-0d0ba6595e21 --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox -",
+        "independent_guard_pid": "484   478   1824 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 483 R046-adapter-T002-followup DONE"
+      }
+    },
+    {
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lh1-remote-1225",
+      "model": "gpt-6-luna",
+      "reasoning_effort": "high",
+      "deadline_utc": "2026-10-11T15:27:51.337347+00:00",
+      "task": "LH1-T002-followup",
+      "out": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-T002-followup",
+      "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/remote-liq/LH1-T002-followup/SPEC.md",
+      "session_id": "01a12aea-5bdc-7391-8375-fbaf49079b01",
+      "start_utc": "2026-10-11T14:25:47.778049+00:00",
+      "rationale": "User14:25 immediate0/+8ms +T00214:30 localfreshness/security; same-tier sameoriginalbudget SPECsteer",
+      "worker_pid": 486,
+      "wrapper_pid": 480,
+      "independent_guard_pid": 487,
+      "actual_command": [
+        "/opt/homebrew/bin/codex",
+        "exec",
+        "resume",
+        "01a12aea-5bdc-7391-8375-fbaf49079b01",
+        "--model",
+        "gpt-6-luna",
+        "-c",
+        "model_reasoning_effort=\"high\"",
+        "--dangerously-bypass-approvals-and-sandbox",
+        "-"
+      ],
+      "pid_checks": {
+        "worker_pid": "486   480 202560 /opt/homebrew/bin/codex exec resume 01a12aea-5bdc-7391-8375-fbaf49079b01 --model gpt-6-luna -c model_reasoning_effort=\"high\" --dangerously-bypass-approvals-and-sandbox -",
+        "independent_guard_pid": "487   480   1808 sh /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/bin/pid-guard.sh 486 LH1-T002-followup DONE"
+      }
+    }
+  ],
+  "planned_model_interrupt": "93896 SPECsteer notfailure; priorcode preserved; originalbudget deadlineunchanged",
+  "probe_contract": {
+    "first_batch": "IMMEDIATE_AFTER_SECONDLEVEL_DIFF_REVIEW_PREFLIGHTPASS",
+    "groups": {
+      "A_ms": 0,
+      "B_ms": 8
+    },
+    "route_counts_first": {
+      "official": 25,
+      "BR": 25
+    },
+    "per_route_AB_balance": "12/13 because25odd; difference<=1",
+    "cadence": ">=5s retainBR6s",
+    "key": "pathname-only acceptedrunner probeEOA only",
+    "daily_limit_usd": 1,
+    "cumulative_limit_usd": 3,
+    "UNKNOWN": "stop no retry/no release nonce",
+    "new_trades_started": false
+  },
+  "current_remote_gate": {
+    "source": "T00214:30",
+    "PASS": "eth_syncing==false AND 0<=now-latest_block.timestamp<=10s",
+    "otherwise": "PAUSE/checkpoint/retryevery60s",
+    "external_head_reference_required": false,
+    "resources": "nice10 4GiB/job researchtotal8GiB <=16threads/sharedlease"
+  },
+  "remote_security": "amd-mi50 no unfilteredps/psaux/otherproc-cmdline; ownjobpgrep/pspidcomm only"
+}
