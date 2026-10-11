@@ -1,0 +1,14 @@
+{
+  "task": "R045n-luna-medium-small-repair",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045n-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r045/R045n-luna-medium-small-repair",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r045n-luna-medium/ops/t2/liq/T001/R045n-SMALL-REPAIR-SPEC.md",
+  "start_utc": "2026-10-11T03:14:28.661487+00:00",
+  "deadline_utc": "2026-10-11T03:34:47.529752+00:00",
+  "rationale": "Original-budget small repair: strict Transfer sign evidence, contamination gates, empirical vs primary direction, actual raw candidates",
+  "worker_pid": 1875,
+  "wrapper_pid": 1874,
+  "independent_guard_pid": 1876
+}
