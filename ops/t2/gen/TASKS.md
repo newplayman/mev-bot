@@ -526,3 +526,5 @@ G011有界交付：worker f57fb87e/9962853f报告已父实读，Term/Morpho两pr
 - 2026-10-11T12:31:19.945655+00:00 T207 gmigrate-gh 新迁移基础设施：gpt-6-luna medium（08:15Z临时切换）worker41492/wrapper41488/双守护41494+41490，gen/gmigrate-gh；截止2026-10-11T13:15:19.012695+00:00。SSH已通，checkpoint温和切换+远端resume待证，不第三审/不预算重置；首launcher语法误已修、未启动模型不计失败。
 
 - 2026-10-11T12:32:28.716869+00:00 T208 转发gmigrate-ga/gh退出通知属初始错误wrapper41033/41051（均退出），当前41493/41492及wrapper/guardian均存活且exit.json不存在；继续原迁移派发，不重复派/不升级，无可验收完成交付。证据remote-migration-t207/stale-exit-review-t208.json。
+
+- 2026-10-11T12:43:28.842734+00:00 T209 GA4 high93603/collector39375迁移SIGINT退出非实现失败；sourcead4cec6e/洁净；checkpoint2993/4107=497prior+1979healthy+515zero+2unknown，1114未记录，manifest旧SHA不匹配暂不验收语义/代码。gmigrate-ga41493续U26D迁移，原累计预算/截止保留，不重派/不第三审。

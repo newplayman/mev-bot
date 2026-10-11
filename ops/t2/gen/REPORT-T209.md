@@ -1,0 +1,14 @@
+[DONE] T209 GA4原high退出核验：checkpoint迁移中断，不计实现失败
+- 原high93603/wrapper93600已退出：12:40:07Z rc1；日志turn interrupted。
+- gmigrate-ga日志明确在checkpoint稳定/末请求配对后仅SIGINT collector39375，再kill-INT93603防本地重启。
+- 父实际kill-0：39375/93603/93600均退出；迁移worker41493/wrapper41486/守护41495仍活。
+- 源ad4cec6e6c74a026b29dcab5c0578743e1b09534，原工作树git status空；当前不合入源码，不追加返修模型。
+- 原continuation checkpoint 67291479bytes，SHA9fae2ce10f4f9edf61e1474fe86f56f010d3e33ac8be7d39324c70dadce79ef0，status RUNNING。
+- 父只核记录守恒：2993/4107已记录，1114未记录；prior497/HEALTHY1979/ZERO515/UNKNOWN2。
+- 上述是checkpoint字段计数，不是本轮父raw语义验收；健康/清零/净利结论尚待远端验算。
+- manifest.result_sha不匹配最新checkpoint；旧offline_audit为较早快照，均不得当当前完整验收证据。
+- 同题继续T207 U26D迁移，从冻结checkpoint续跑；原业务13:14:41Z截止及CU/RPC累计账不变。
+- 不将资源迁移视为high失败/第三轮；不重复派、不在Mac做大replay/测试。
+- 父证据gen/ga4_base_scope/migration-parent-t209/evidence.json，退出与迁移操作日志保留。
+- REPORT/TASKS/状态已更新，notify一级后结束本轮；后续远端交付再验收。
+- 2026-10-11T12:43:28.842734+00:00
