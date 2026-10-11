@@ -1,0 +1,45 @@
+{
+  "status": "BLOCKED_MEDIUM_REPAIR_UPGRADED_HIGH",
+  "base": "6d04aacc",
+  "uncommitted_sha256": {
+    "tools/r046_blockrank.py": "bd2a0d9b3e33817a4b02dc942234029ce4a2a41b0f14baeff67973399bda86bc",
+    "tests/test_r046_blockrank.py": "738d1166734f4a2217bf30a49facebcb6bae4e6e280b89fe19ab31243b333af2"
+  },
+  "root_tests": "2failed3passed0.07s",
+  "failures": [
+    "test_block_position_rank_and_legacy_diagnostic_only",
+    "test_production_analyzer_to_rank_full_receipt_trace_e2e"
+  ],
+  "actual_positive_opponent_n": 0,
+  "expected_positive_opponent_n": 1,
+  "patch_preserved": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-high/medium-failed-preserved.patch",
+  "next": {
+    "task": "R046-rank-high",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r046-rank-1030",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/r046/R046-rank-high/SPEC.md",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "high",
+    "start_utc": "2026-10-11T10:42:06.700478+00:00",
+    "deadline_utc": "2026-10-11T11:22:06.700478+00:00",
+    "rationale": "v2 mediumoriginal+repair failure root2failed3passed productionpositive n1to0; highonce",
+    "session_id": "01a12a6f-71ef-7d21-8700-4b96a2596302",
+    "worker_pid": 82713,
+    "wrapper_pid": 82712,
+    "independent_guard_pid": 82714,
+    "actual_command": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "resume",
+      "01a12a6f-71ef-7d21-8700-4b96a2596302",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"high\"",
+      "--dangerously-bypass-approvals-and-sandbox",
+      "-"
+    ]
+  },
+  "funds": "NOT_RUN",
+  "observed_utc": "2026-10-11T10:42:32.729948+00:00"
+}

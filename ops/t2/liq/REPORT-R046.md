@@ -5,7 +5,7 @@
 Rust新增frame_ordinal而Ohio arm64静态binary未交；要求原执行器补离线构建+binarySHA，先不部署旧binary。
 触发原medium一次返修PID80913/guard80914，截止仍10:48:28Z；不动reserve/sign/settle，R0466s cadence/旧30s分别验证。
 排位候选6d04aacc，根5passed0.05s；重复trigger使opponent_n1→2，前方同池Swap1笔仍same_pool_first=true，均阻断。
-排位原medium一次返修PID80916/guard80917，截止仍10:48:29Z；唯一arb身份去重、多池前方tx取并集、首位必须前方同池Swap=0。
+排位medium返修根2failed3passed0.07s，两个生产正例opponent_n1→0；未提交未合，旧diff已保留。
 两反例FAKE_ONLY仅用于生产逻辑验收，不是链上测量；39worker分析测试不能覆盖这两项实测反例。
 R041已有20/20回执块关联、k1 idx p50=3/p90=5可用作旧样本；新对手首位率与可赢性仍UNKNOWN。
 预算da78db4f根验合d72b4b70；9原材料SHA一致，54settled含R04120笔，累计0.0627742242384663010USD/历史当日0USD。
@@ -20,3 +20,5 @@ recv mono在ws.rs读齐帧后、解压/Python队列前采样，用户态读取�
 新config/nonce/balance/fee/ETHUSD预飞尚未做；本任务probe0/gas0，无新真钱。
 L-B HOME<=20夜间controller51833/guard51831排程保留，23:50Z–02:00Z，只读。
 证据T001/R046-TRIGGER-RANK-ROOT-FIRST-REVIEW.json与R046-BUDGET-ROOT-ACCEPTANCE.json；档位已核实际header。
+按v2升rank gpt-6-luna high PID82713/guard82714，40min至11:22:06Z，high仍失败交一级，不自用sol。
+rank重点真实前方Swap并集/唯一arb/完整回执覆盖/正例不改零；证据T001/R046-RANK-REPAIR-ROOT-REVIEW.json；触发medium原返修继续。
