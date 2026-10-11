@@ -353,3 +353,5 @@ N007第一轮：四链raw样本已核，整表退修，保守行已写N003；审
 | 2026-10-11T10:19:01.423617+00:00 | T094 NG1 Sui清算经济 | codex gpt-6-luna medium首次，INBOX10:20 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng1-sui-economic，base327403e2；NF三raw SHA核 | RUNNING 70951/watcher70947 截止2026-10-11T11:18:16.798042+00:00 | 逐笔奖励/gas/trim日净/延迟/oracle/flashloan；共享GraphQL合计0.8rps |
 
 | 2026-10-11T10:19:01.423617+00:00 | T094 NG2 Sui清算经济 | codex gpt-6-luna medium首次，INBOX10:20 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-ng2-sui-economic，base327403e2；NF三raw SHA核 | RUNNING 71143/watcher71141 截止2026-10-11T11:18:16.798042+00:00 | 逐笔奖励/gas/trim日净/延迟/oracle/flashloan；共享GraphQL合计0.8rps |
+
+| 2026-10-11T10:33:15.861378+00:00 | T095 NG2 NAVI medium有限接受→high一次 | codex gpt-6-luna high第二档 | 3ad47627；16SHA/5tests/3gas实核；无历史价/全净额缺交 | RUNNING 77828/watcher77825 截止2026-10-11T11:32:36.356978+00:00 | 补奖励/gas/price/trim日净，第二轮后partial不第三轮 |

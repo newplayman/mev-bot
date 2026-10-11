@@ -1,0 +1,554 @@
+{
+  "protocol": "NAVI",
+  "window": "[2026-09-11T09:42:25Z,2026-10-11T09:42:25Z)",
+  "source_commit": "327403e2d27a5b0983619a6c29a090a57a9adddc",
+  "nf_analysis_source_commit": "8cd42cc57c12fd3f423a554a70f18915993cac53",
+  "event_count": 2242,
+  "unique_transaction_count": 2236,
+  "event_sender_unique_count": 53,
+  "daily_event_count_coverage_days": 30,
+  "days_with_zero_events": 1,
+  "daily_event_count_sum": 2242,
+  "daily_gross_reward_usd_median": "UNKNOWN",
+  "gross_reward_usd_total": "UNKNOWN",
+  "daily_peak_gross_reward_usd": "UNKNOWN",
+  "burst_multiple": "UNKNOWN",
+  "reward_buckets": "UNKNOWN: no verified NAVI per-event reward USD; bucket counts, sums, actors, top1 cannot be computed",
+  "event_reward_definition": "UNKNOWN; verified LiquidationEvent fields are sender,user,collateral_asset,collateral_price,collateral_amount,treasury,debt_asset,debt_price,debt_amount,market_id; no reward field",
+  "asset_coin_types": {
+    "0": "0x2::sui::SUI",
+    "1": "0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN",
+    "2": "0xc060006111016b8a020ad5b33834984a437aaa7d3c74c18e09a95d48aceab08c::coin::COIN",
+    "3": "0xaf8cd5edc19c4512f4259f0bee101a40d41ebed738ade5874359610ef8eeced5::coin::COIN",
+    "4": "0x06864a6f921804860930db6ddbe2e16acdf8504495ea7481637a1c8b9a8fe54b::cetus::CETUS",
+    "5": "0x549e8b69270defbfafd4f94e17ec44cdbdd99820b33bda2278dea3b9a32d3f55::cert::CERT",
+    "6": "0xbde4ba4c2e274a60ce15c1cfff9e5c42e41654ac8b6d906a57efa4bd3c29f47d::hasui::HASUI",
+    "7": "0xa99b8952d4f7d947ea77fe0ecdcc9e5fc0bcab2841d6e2a5aa00c3044e5544b5::navx::NAVX",
+    "8": "0x027792d9fed7f9844eb4839566001bb6f6cb4804f66aa2da6fe1ee242d896881::coin::COIN",
+    "9": "0x2053d08c1e2bd02791056171aab0fd12bd7cd7efad2ab8f6b9c8902f14df2ff2::ausd::AUSD",
+    "10": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+    "11": "0xd0e89b2af5e4910726fbcd8b8dd37bb79b29e5f83f7491bca830e94f7f226d29::eth::ETH",
+    "12": "0x960b531667636f39e85867775f52f6b1f220a058c4de786905bdf761e06a56bb::usdy::USDY",
+    "13": "0x5145494a5f5100e645e4b0aa950fa6b68f614e8c59e17bc5ded3495123a79178::ns::NS",
+    "14": "0x5f496ed5d9d045c5b788dc1bb85f54100f2ede11e46f6a232c29daada4c5bdb6::coin::COIN",
+    "15": "0xdeeb7a4662eec9f2f3def03fb937a663dddaa2e215b8078a284d026b7946c270::deep::DEEP",
+    "16": "0xf16e6b723f242ec745dfd7634ad072c42d5c1d9ac9d62a39c381303eaa57693a::fdusd::FDUSD",
+    "17": "0xe1b45a0e641b9955a20aa0ad1c1f4ad86aad8afb07296d4085e349a50e90bdca::blue::BLUE",
+    "18": "0xce7ff77a83ea0cb6fd39bd8748e2ec89a3f41e8efdc3f4eb123e0ca37b184db2::buck::BUCK",
+    "19": "0x375f70cf2ae4c00bf37117d0c85a2c71545e6ee05c4a5c7d282cd66a4504b068::usdt::USDT",
+    "20": "0xd1b72982e40348d069bb1ff701e634c117bb5f741f44dff91e472d3b01461e55::stsui::STSUI",
+    "21": "0xaafb102dd0902f5055cadecd687fb5b71ca82ef0e0285d90afde828ec58ca96b::btc::BTC",
+    "22": "0xb7844e289a8410e50fb3ca48d69eb9cf29e27d223ef90353fe1bd8e27ff8f3f8::coin::COIN",
+    "23": "0x3e8e9423d80e1774a7ca128fccd8bf5f1f7753be658c5e645929037f7c819040::lbtc::LBTC",
+    "24": "0x356a26eb9e012a68958082340d4c4116e7f55615cf27affcff209cf0ae544f59::wal::WAL",
+    "25": "0x3a304c7feba2d819ea57c3542d68439ca2c386ba02159c740f7b406e592c62ea::haedal::HAEDAL",
+    "26": "0x876a4b7bce8aeaef60464c11f4026903e9afacab79b9b142686158aa86560b50::xbtc::XBTC",
+    "27": "0x7262fb2f7a3a14c888c438a3cd9b912469a58cf60f367352c46584262e8299aa::ika::IKA",
+    "28": "0x8f2b5eb696ed88b71fea398d330bccfa52f6e2a5a8e1ac6180fcb25c6de42ebc::coin::COIN",
+    "29": "0xd1a91b46bd6d966b62686263609074ad16cfdffc63c31a4775870a2d54d20c6b::mbtc::MBTC",
+    "30": "0xa03ab7eee2c8e97111977b77374eaf6324ba617e7027382228350db08469189e::ybtc::YBTC",
+    "31": "0x9d297676e7a4b771ab023291377b2adfaa4938fb9080b8d12430e4b108b836a9::xaum::XAUM"
+  },
+  "asset_decimals_current_metadata": {
+    "0": 9,
+    "9": 6,
+    "10": 6,
+    "12": 6,
+    "16": 6,
+    "17": 9,
+    "18": 9,
+    "19": 6,
+    "20": 9,
+    "21": 8,
+    "22": 8,
+    "23": 8,
+    "24": 9,
+    "25": 9,
+    "26": 8,
+    "27": 9,
+    "28": 8,
+    "29": 8,
+    "30": 8,
+    "31": 9
+  },
+  "asset_decimals_historical": "UNKNOWN for coinMetadata null/error rows and unverified across historical package generations",
+  "events_with_both_current_metadata_decimals": "518/2242",
+  "gross_and_net_usd_coverage": "0/2242 verified",
+  "sampled_transaction_effects": {
+    "max_asset0": {
+      "digest": "6h87un6DtuhesBKwHUUudVMs39bcHo5Xhu4KF4KsW75s",
+      "timestamp": "2026-10-08T15:13:22.322Z",
+      "success": "SUCCESS",
+      "gas_sui_raw": "579260897068",
+      "gas_owner": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "fields": [
+        "balanceChangesJson",
+        "gasEffects.gasSummary",
+        "gasInput.gasSponsor",
+        "transactionJson.kind.programmableTransaction.commands"
+      ]
+    },
+    "median_asset0": {
+      "digest": "FLRqeUxy9QB2MbN9UY8brq1XH8GrecJ7hdG5Er46gzsr",
+      "timestamp": "2026-09-21T07:17:39.181Z",
+      "success": "SUCCESS",
+      "gas_sui_raw": "5502964",
+      "gas_owner": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "sender": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "fields": [
+        "balanceChangesJson",
+        "gasEffects.gasSummary",
+        "gasInput.gasSponsor",
+        "transactionJson.kind.programmableTransaction.commands"
+      ]
+    },
+    "multi_event_7": {
+      "digest": "A1AETA8eZP8okoY6FfPRtswP3HsrQe6SkA1uiT2ro428",
+      "timestamp": "2026-10-06T13:51:40.247Z",
+      "success": "SUCCESS",
+      "gas_sui_raw": "12356428",
+      "gas_owner": "0x11ecab30335093d27d2d4731c1804e45d0bc9c66b8c136644fb5928ed8cb028f",
+      "sender": "0x11ecab30335093d27d2d4731c1804e45d0bc9c66b8c136644fb5928ed8cb028f",
+      "fields": [
+        "balanceChangesJson",
+        "gasEffects.gasSummary",
+        "gasInput.gasSponsor",
+        "transactionJson.kind.programmableTransaction.commands"
+      ]
+    }
+  },
+  "gas_coverage": "3/2236 unique tx sampled; remaining UNKNOWN",
+  "sampled_oracle_ptb_calls_by_tx": {
+    "max_asset0": [
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 16
+          },
+          {
+            "kind": "INPUT",
+            "input": 17
+          },
+          {
+            "kind": "INPUT",
+            "input": 18
+          },
+          {
+            "kind": "INPUT",
+            "input": 7
+          },
+          {
+            "kind": "INPUT",
+            "input": 19
+          },
+          {
+            "kind": "INPUT",
+            "input": 20
+          }
+        ]
+      },
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 16
+          },
+          {
+            "kind": "INPUT",
+            "input": 17
+          },
+          {
+            "kind": "INPUT",
+            "input": 18
+          },
+          {
+            "kind": "INPUT",
+            "input": 7
+          },
+          {
+            "kind": "INPUT",
+            "input": 19
+          },
+          {
+            "kind": "INPUT",
+            "input": 21
+          }
+        ]
+      },
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 16
+          },
+          {
+            "kind": "INPUT",
+            "input": 17
+          },
+          {
+            "kind": "INPUT",
+            "input": 18
+          },
+          {
+            "kind": "INPUT",
+            "input": 8
+          },
+          {
+            "kind": "INPUT",
+            "input": 19
+          },
+          {
+            "kind": "INPUT",
+            "input": 22
+          }
+        ]
+      },
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 16
+          },
+          {
+            "kind": "INPUT",
+            "input": 17
+          },
+          {
+            "kind": "INPUT",
+            "input": 18
+          },
+          {
+            "kind": "INPUT",
+            "input": 9
+          },
+          {
+            "kind": "INPUT",
+            "input": 19
+          },
+          {
+            "kind": "INPUT",
+            "input": 23
+          }
+        ]
+      },
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 16
+          },
+          {
+            "kind": "INPUT",
+            "input": 17
+          },
+          {
+            "kind": "INPUT",
+            "input": 18
+          },
+          {
+            "kind": "INPUT",
+            "input": 10
+          },
+          {
+            "kind": "INPUT",
+            "input": 19
+          },
+          {
+            "kind": "INPUT",
+            "input": 24
+          }
+        ]
+      }
+    ],
+    "median_asset0": [],
+    "multi_event_7": [
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 0
+          },
+          {
+            "kind": "INPUT",
+            "input": 4
+          },
+          {
+            "kind": "INPUT",
+            "input": 3
+          },
+          {
+            "kind": "INPUT",
+            "input": 5
+          },
+          {
+            "kind": "INPUT",
+            "input": 7
+          },
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 8
+          }
+        ]
+      },
+      {
+        "package": "0x4837ae94425107554c8847721cf9954c1ad8e10520433b9e37dc11c507148bea",
+        "module": "oracle_pro",
+        "function": "update_single_price_v3",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 0
+          },
+          {
+            "kind": "INPUT",
+            "input": 4
+          },
+          {
+            "kind": "INPUT",
+            "input": 3
+          },
+          {
+            "kind": "INPUT",
+            "input": 5
+          },
+          {
+            "kind": "INPUT",
+            "input": 9
+          },
+          {
+            "kind": "INPUT",
+            "input": 6
+          },
+          {
+            "kind": "INPUT",
+            "input": 10
+          }
+        ]
+      }
+    ]
+  },
+  "sampled_flash_ptb_calls_by_tx": {
+    "max_asset0": [
+      {
+        "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+        "module": "dex_cetus",
+        "function": "flash_borrow_a",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 26
+          },
+          {
+            "kind": "INPUT",
+            "input": 27
+          },
+          {
+            "kind": "INPUT",
+            "input": 25
+          },
+          {
+            "kind": "INPUT",
+            "input": 28
+          },
+          {
+            "kind": "INPUT",
+            "input": 6
+          }
+        ]
+      },
+      {
+        "package": "0xdad280f14068d289866a8fc93b699283922a60909632ffb686db84825e52d593",
+        "module": "dex_cetus",
+        "function": "flash_repay_owe_b",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 26
+          },
+          {
+            "kind": "INPUT",
+            "input": 27
+          },
+          {
+            "kind": "RESULT",
+            "result": 19,
+            "subresult": 0
+          },
+          {
+            "kind": "RESULT",
+            "result": 18,
+            "subresult": 1
+          }
+        ]
+      }
+    ],
+    "median_asset0": [
+      {
+        "package": "0x25ebb9a7c50eb17b3fa9c5a30fb8b5ad8f97caaf4928943acbcff7153dfee5e3",
+        "module": "pool",
+        "function": "flash_swap",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 26
+          },
+          {
+            "kind": "INPUT",
+            "input": 27
+          },
+          {
+            "kind": "INPUT",
+            "input": 28
+          },
+          {
+            "kind": "INPUT",
+            "input": 29
+          },
+          {
+            "kind": "INPUT",
+            "input": 25
+          },
+          {
+            "kind": "INPUT",
+            "input": 30
+          },
+          {
+            "kind": "INPUT",
+            "input": 13
+          }
+        ]
+      },
+      {
+        "package": "0x25ebb9a7c50eb17b3fa9c5a30fb8b5ad8f97caaf4928943acbcff7153dfee5e3",
+        "module": "pool",
+        "function": "repay_flash_swap",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 26
+          },
+          {
+            "kind": "INPUT",
+            "input": 27
+          },
+          {
+            "kind": "RESULT",
+            "result": 11
+          },
+          {
+            "kind": "RESULT",
+            "result": 10
+          },
+          {
+            "kind": "RESULT",
+            "result": 6,
+            "subresult": 2
+          }
+        ]
+      }
+    ],
+    "multi_event_7": [
+      {
+        "package": "0x0e735f8c93a95722efd73521aca7a7652c0bb71ed1daf41b26dfd7d1ff71f748",
+        "module": "pool",
+        "function": "borrow_flashloan_quote",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 1
+          },
+          {
+            "kind": "INPUT",
+            "input": 2
+          }
+        ]
+      },
+      {
+        "package": "0x0e735f8c93a95722efd73521aca7a7652c0bb71ed1daf41b26dfd7d1ff71f748",
+        "module": "pool",
+        "function": "return_flashloan_quote",
+        "arguments": [
+          {
+            "kind": "INPUT",
+            "input": 1
+          },
+          {
+            "kind": "RESULT",
+            "result": 26,
+            "subresult": 0
+          },
+          {
+            "kind": "RESULT",
+            "result": 0,
+            "subresult": 1
+          }
+        ]
+      }
+    ]
+  },
+  "first_liquidatable_delay": "UNKNOWN: historical positions / price thresholds not reconstructed",
+  "economic_formula_source": "Current upstream lending_core/sources/logic.move::calculate_liquidation: total_bonus=liquidable_value*liquidation_bonus; treasury=total_bonus*treasury_factor; executor_bonus=total_bonus-treasury. Current lending.move::liquidation_v2 emits collateral_amount=obtainable_amount+treasury_amount and debt_amount=debt_amount-excess_amount; returned obtainable_balance excludes treasury. Current incentive_v3 entry forwards to that function. Historical source/config values for all package generations and e-mode users not verified.",
+  "formula_source_hashes": {
+    "incentive_v3_decoded_sha256": "95757f33809fc8dcab889230dcccdc849340a5b3234d20f635179d472a523172",
+    "lending_decoded_sha256": "ca68a2cb46ed7e33b382b812b215f04a2f9b8f61ececed48d67e325292b4ef7c",
+    "logic_decoded_sha256": "3d46e87e5969196500137603341131323a7dce1b4fbc3416fe66adeeb698b3c1",
+    "calculator_decoded_sha256": "b3545e0dbc762e8fbabb75eea2d0e7d8e6d53c5724457e9964b6043e418660f8",
+    "oracle_decoded_sha256": "f1fbebceebe7049d3881e62caa4cb4738bb35d04a601182c577614dc97472c99",
+    "github_blob_sha": {
+      "incentive_v3": "60a15422c7e1a539c5704a31f8d667a9d3f40d28",
+      "lending": "7af4ffcab20a9d7f4c9d4c352e9130edd7c12fc7",
+      "logic": "e45a3c0f319ba64eb31c6051ee8a753139cac75a",
+      "calculator": "9eb8665c5108dce7d465f971130f871662a6eca0",
+      "oracle": "aa4fb7db4baeb916e8349d1cab8f72e14b35437c"
+    }
+  },
+  "price_basis": "Event contains raw price and asset ID, but oracle price_decimal is a separate field in upstream Oracle::Price and is absent from LiquidationEvent; current coinMetadata decimals do not establish oracle price scale. No event USD conversion asserted.",
+  "decision": "DATA_BLOCKED",
+  "decision_reason": "gross/net USD rewards UNKNOWN, so trimmed daily net cannot be supplied to evaluator; 5% and 10% remain input sensitivities, not observed shares",
+  "raw_nf_manifest_sha256": "b50acd7857af436596dbd5f6ec9a9f0a2aad51d92d48815784d6aa2b151cf7fc",
+  "raw_ng_manifest_sha256": "43ba1f0a0b7e6f8299ffa0366be8ee1b04adeee2ea29ad5a2c8371ca675413f6"
+}

@@ -1,0 +1,130 @@
+{
+  "source_commit": "3ad47627f9f6fc9757514a3064f16170965f31bd",
+  "actual_tests": "5 unittest OK",
+  "raw_checks": [
+    {
+      "seq": 1,
+      "sha256": "48ab57aaad86a410457032c8f47509fe8dc7f504d5aefcb01f067417dfc3add3",
+      "bytes": 7953
+    },
+    {
+      "seq": 2,
+      "sha256": "709224cb8aec3dd5da2cdd850507a9d5033f41fd3787a9253f068df6469a8b7b",
+      "bytes": 2525
+    },
+    {
+      "seq": 3,
+      "sha256": "e0f26682eac990944a869c4c4e9c9452fe18a0eef7644e782e29b84c8b457b33",
+      "bytes": 1074
+    },
+    {
+      "seq": 4,
+      "sha256": "fcced4c444ed5ff645f4edd174c408eea8f4b811be01bf8797bfde22651c14a6",
+      "bytes": 47670
+    },
+    {
+      "seq": 5,
+      "sha256": "fb4498035559911dea95e48545314537f080a088c2fb365594f84a3ca3e4d041",
+      "bytes": 468
+    },
+    {
+      "seq": 6,
+      "sha256": "5f010d3d71edcce3c70e84b6a022e0fcb97771a8361c63c7bf25ea506dd88eb9",
+      "bytes": 348
+    },
+    {
+      "seq": 7,
+      "sha256": "a3fc4e6e57b4e41b41ff9de11e60e9d87c0080694ad75e09b9350f2625c4344a",
+      "bytes": 2810
+    },
+    {
+      "seq": 8,
+      "sha256": "1c4e5d57a307d9164e4bdeebb34c563493f186c58050c6356b1c5e6595e354be",
+      "bytes": 90076
+    },
+    {
+      "seq": 9,
+      "sha256": "b45fc95cabb426638981f4326aadcb9adc8ac468fb1d1a2baab123e08fbfde9e",
+      "bytes": 45323
+    },
+    {
+      "seq": 10,
+      "sha256": "f9682f9623d0402159b80678bc14b65c1fb8b93334756a86f10f83edc312e03b",
+      "bytes": 7075
+    },
+    {
+      "seq": 11,
+      "sha256": "7a91614a522bdded08f386edec4c6dec93651a311570b488d2749c7016536db8",
+      "bytes": 489
+    },
+    {
+      "seq": 12,
+      "sha256": "af2c860e549b45b174dadabc216c3277d3b742381c9c4b84ee397ba897b9666a",
+      "bytes": 483
+    },
+    {
+      "seq": 13,
+      "sha256": "4fa80aa965f87550e357d386016c64a5dd903fe71f9ead9256b753edc27216db",
+      "bytes": 50191
+    },
+    {
+      "seq": 14,
+      "sha256": "3582a223cda484bf4fbfd3d29cbf15597dcf2816c211411c1ef18041f21b7ff5",
+      "bytes": 7561
+    },
+    {
+      "seq": 15,
+      "sha256": "e45906ce02e79f16fb87a838d86bb4e497e37a9591f97608fa013bbcd8b9cbc2",
+      "bytes": 127
+    },
+    {
+      "seq": 16,
+      "sha256": "7a9789e584c58496350970353173ff8d934989681ae9bf1af878350b6b784cc6",
+      "bytes": 11509
+    }
+  ],
+  "independent_gas": {
+    "max_asset0": {
+      "fields": {
+        "computationCost": 579255000000,
+        "storageCost": 491894800,
+        "storageRebate": 485997732,
+        "nonRefundableStorageFee": 4909068
+      },
+      "net_mist": 579260897068,
+      "gas_owner": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc"
+    },
+    "median_asset0": {
+      "fields": {
+        "computationCost": 1111000,
+        "storageCost": 439196400,
+        "storageRebate": 434804436,
+        "nonRefundableStorageFee": 4391964
+      },
+      "net_mist": 5502964,
+      "gas_owner": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b",
+      "sender": "0x7da6872f15af113ffacbe83a8c2cfb03cc0f9fb1283f9434b053e9639668155b"
+    },
+    "multi_event_7": {
+      "fields": {
+        "computationCost": 5710000,
+        "storageCost": 533725200,
+        "storageRebate": 527078772,
+        "nonRefundableStorageFee": 5324028
+      },
+      "net_mist": 12356428,
+      "gas_owner": "0x11ecab30335093d27d2d4731c1804e45d0bc9c66b8c136644fb5928ed8cb028f",
+      "sender": "0x11ecab30335093d27d2d4731c1804e45d0bc9c66b8c136644fb5928ed8cb028f"
+    }
+  },
+  "event_csv_count": 2242,
+  "daily_csv_count": 30,
+  "defects": [
+    "No historical price API queried despite explicit fallback; all2242 reward USD UNKNOWN",
+    "Only3/2236 tx gas, no top20+stratified20 sample; no economic total/net/buckets",
+    "Current schema and missing historical oracle precision do not prove external price accounting unavailable",
+    "judge(None) passed literal => always DATA_BLOCKED; must derive reward availability from verified per-event inputs"
+  ],
+  "decision": "PARTIAL_LEDGER_ACCEPTED_ECONOMIC_TASK_INCOMPLETE_UPGRADE_HIGH_ONCE"
+}
