@@ -1,0 +1,23 @@
+{
+  "task": "R044D-luna-medium",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044d-luna-medium",
+  "out": "/Volumes/My Passport/Local-Migrations/codex-t2/r044-shadow/R044D-luna-medium",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "medium",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r044d-luna-medium/ops/t2/liq/T001/R044D-LUNA-MEDIUM-SPEC.md",
+  "start_utc": "2026-10-11T01:00:59.569215+00:00",
+  "deadline_utc": "2026-10-11T01:45:59.569215+00:00",
+  "rationale": "Tier1 explicit direct medium45min diagnosis after C,3000 elements incl500 economy subset",
+  "worker_pid": 64502,
+  "wrapper_pid": 64501,
+  "independent_guard_pid": 64503,
+  "remote_gate_pid": 854215,
+  "local_tunnel_pid": 64463,
+  "cleanup_keeper_pid": 64505,
+  "phase_baseline_elements": 71473,
+  "gate_cap": 74473,
+  "task_cap": 3000,
+  "root_preflight_elements": 1,
+  "remaining_task_elements": 2999,
+  "economy_subset_cap": 500
+}
