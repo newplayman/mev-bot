@@ -141,3 +141,4 @@
 | 2026-10-12T18:2xZ | G3d 观察名单预计算提速（Multicall3 批量状态 + 按交易对分组批量报价，目标 ~300 头寸 ≤10 分钟/轮、≤300 请求/轮，免费端点、无 key2） | agy flash-high | wt-gen-c112-wlfast / PID 68866 | 运行中（与 G4 并行，一级 17:40Z） | DATA/gen/c2/c112/wlfast/ |
 | 2026-10-12T18:4xZ | P7 崩盘档 fork 彩排（c2 实跑，本地计数代理 cap 15k） | c2 | forkproxy/p7crash/ | BLOCKED：r1 NameError——sender.py:377 崩盘档退出对账调用 subprocess.run 但未 import subprocess（102 单测未覆盖该路径）；已退 codex（补 import + 不 mock subprocess 的退出对账单测）；key2 本轮 2,824 CU | — |
 | 2026-10-12T18:4xZ | 进度：G4（agy 60962）在扫日志，Mac 对 mainnet.base.org 遇 429，已按规则冷却 10 分钟后续扫；G3d 提速（agy 68866）进行中、尚无产物 | — | — | 跟进 | — |
+| 2026-10-12T18:5xZ | G4 S0 召回核查验收 | agy flash-high + c2 补扫 | 60962 → b486e53f | 有界接受：13:22Z–17:5xZ 全市场 0 笔 Liquidate（c2 publicnode 5 段无缺口补证；agy 链上扫 2 请求即 429）；S0 0 条与行情一致，无应出未出；链路有效性待 G3d + 真实事件验证。Mac→mainnet.base.org 再次限额，停用 10 分钟 | REPORT-G4-S0-RECALL.md |
