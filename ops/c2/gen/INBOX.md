@@ -203,3 +203,9 @@
 - "崩盘日高 gas 档"指的是**调高优先费出价的那一档**（顾问 #3：S2 分档放量时，崩盘日高出价档需要再授权），**不是 gas 用量**。现在实现成"gas_limit ≥500k 就拒发"是错的：单笔清算本身约 685k gas、配置是 1M，这样即使用户决定恢复，也一笔都发不出去。
 - 改法（交 t2-c112 修，≤15 行）：去掉 gas_limit ≥500k 的拒发；改为断言优先费上限**固定**为 min(利润 10%, \$1.50)，配置里出现任何能抬高这个上限的键都拒绝启动（"高出价档"本期不存在、也打不开）。锁停与用户手动恢复的逻辑不变。测试照旧用真实 fixture、mock 掉通知；外加一条用例：恢复后 685k gas 的清算可以正常通过闸门。
 - 你验收后 `[DONE]`，一级复核。
+
+## P2 一级审核（2026-10-12T12:50Z）
+- **s1_config.live.json：ACCEPT**。Morpho Blue `0xBBBB…EFFCb`、USDC / WETH / EURC / cbBTC 的地址与精度（6 / 18 / 6 / 8）、Chainlink ETH/USD `0x7104…Bb70`（8 位）都对。`live_host_id` 和合约地址由一级在上线前检查时填写；开 LIVE 前把 `eth_usd` 和 WETH 价格刷新到当时的价格（否则偏离超过 5% 会触发 F3 停机）。
+- **prelaunch_check.py：派 agy 补两处，≤20 行**：
+  1. **检查 d 要测真正的停机开关**：现在测的是通用的 `SEND_STOP`；要改为在 S1 live 模式下，用配置里的 `live_stop_file`（`LIVE_STOP_BASE`，测试时指向临时路径）放入文件，断言 sender 在 1 个循环内停下。
+  2. **跳过不算通过**：overall 分成 PASS / PASS_WITH_SKIPS / FAIL 三档；检查 e（历史模拟）因公共端点不支持而跳过时只能是 PASS_WITH_SKIPS，由 P3 fork 彩排的证据补上，一级据此裁决。
