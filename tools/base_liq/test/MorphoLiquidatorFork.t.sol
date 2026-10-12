@@ -34,6 +34,28 @@ contract MorphoLiquidatorForkTest {
     address private constant IDX128_POOL_1 = 0xB90fe999Be6869AF0aFC557DCCfBE169EA3403D6;
     address private constant IDX128_POOL_2 = 0x6c561B446416E1A00E8E93E221854d6eA4171372;
     address private constant IDX824_POOL_2 = 0x3FE04A59Ebd38cF06080a6F60a98D124eb59392A;
+    event EarlyRevertGasMeasured(uint256 gasUsed);
+
+    function testForkIdx128B0Minus1HealthyRevertsUnder100kGas() public {
+        if (!_openFork(50_293_052)) return;
+        MarketParams memory mp = IMorphoMarketLookup(MORPHO).idToMarketParams(XRP_USDC_MARKET);
+        Route memory route = _twoHopRoute(mp.collateralToken, WETH, mp.loanToken,
+            IDX128_POOL_1, IDX128_POOL_2);
+        MorphoLiquidator liquidator = new MorphoLiquidator(address(this), MORPHO);
+        bytes memory payload = abi.encodeCall(MorphoLiquidator.liquidate,
+            (mp, IDX128_BORROWER, 41_243_783_207, route, 4_480e6));
+
+        uint256 gasBefore = gasleft();
+        (bool ok, bytes memory result) = address(liquidator).call(payload);
+        uint256 gasUsed = gasBefore - gasleft();
+        emit EarlyRevertGasMeasured(gasUsed);
+
+        require(!ok, "healthy idx128 borrower must not liquidate");
+        require(result.length >= 4 && bytes4(result) == MorphoLiquidator.NotLiquidatable.selector,
+            "expected NotLiquidatable revert");
+        require(gasUsed < 100_000, "healthy-position revert exceeded 100k gas");
+    }
+
     function testForkIdx128LiquidationProfit() public {
         if (!_openFork(50_293_053)) return;
         MarketParams memory mp = IMorphoMarketLookup(MORPHO).idToMarketParams(XRP_USDC_MARKET);

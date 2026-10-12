@@ -38,6 +38,28 @@ contract MockToken is IERC20Minimal {
 
 contract MockMorpho is IMorphoBlueMinimal {
     uint256 public repay = 9 ether;
+    mapping(bytes32 => MorphoMarketState) private markets;
+    mapping(bytes32 => mapping(address => MorphoPositionState)) private positions;
+    function setMarket(MarketParams calldata mp, uint128 borrowAssets, uint128 borrowShares) external {
+        markets[keccak256(abi.encode(mp))]=MorphoMarketState(0,0,borrowAssets,borrowShares,1,0);
+    }
+    function setPosition(MarketParams calldata mp,address borrower,uint128 borrowShares,uint128 collateral) external {
+        positions[keccak256(abi.encode(mp))][borrower]=MorphoPositionState(0,borrowShares,collateral);
+    }
+    function accrueInterest(MarketParams calldata mp) external override {
+        markets[keccak256(abi.encode(mp))].lastUpdate=uint128(block.timestamp);
+    }
+    function position(bytes32 id,address borrower) external view override returns (
+        uint256 supplyShares,uint128 borrowShares,uint128 collateral) {
+        MorphoPositionState memory p=positions[id][borrower];
+        return (p.supplyShares,p.borrowShares,p.collateral);
+    }
+    function market(bytes32 id) external view override returns (
+        uint128 totalSupplyAssets,uint128 totalSupplyShares,uint128 totalBorrowAssets,
+        uint128 totalBorrowShares,uint128 lastUpdate,uint128 fee) {
+        MorphoMarketState memory m=markets[id];
+        return (m.totalSupplyAssets,m.totalSupplyShares,m.totalBorrowAssets,m.totalBorrowShares,m.lastUpdate,m.fee);
+    }
     function setRepay(uint256 value) external { repay = value; }
     function liquidate(MarketParams calldata mp, address, uint256 seizedAssets, uint256,
         bytes calldata data) external override returns (uint256, uint256) {
@@ -46,6 +68,11 @@ contract MockMorpho is IMorphoBlueMinimal {
         require(IERC20Minimal(mp.loanToken).transferFrom(msg.sender, address(this), repay));
         return (repay, 0);
     }
+}
+
+contract MockOracle is IOracleMinimal {
+    uint256 public override price=1e36;
+    function setPrice(uint256 value) external { price=value; }
 }
 
 contract MockUniPool is IUniV3PoolMinimal {
@@ -107,9 +134,11 @@ contract NonOwnerCaller {
 }
 
 contract MorphoLiquidatorTest {
+    event GasMeasured(uint256 gasUsed);
     MockToken internal collateral;
     MockToken internal loan;
     MockMorpho internal morpho;
+    MockOracle internal oracle;
     MockUniPool internal pool;
     MorphoLiquidator internal liquidator;
     MarketParams internal market;
@@ -119,9 +148,12 @@ contract MorphoLiquidatorTest {
         collateral = new MockToken();
         loan = new MockToken();
         morpho = new MockMorpho();
+        oracle = new MockOracle();
         pool = new MockUniPool(address(collateral), address(loan));
         liquidator = new MorphoLiquidator(address(this), address(morpho));
-        market = MarketParams(address(loan), address(collateral), address(0x11), address(0x22), 0.8 ether);
+        market = MarketParams(address(loan), address(collateral), address(oracle), address(0x22), 0.8 ether);
+        morpho.setMarket(market,9 ether,9 ether);
+        morpho.setPosition(market,borrower,9 ether,10 ether);
         collateral.mint(address(pool), 1_000 ether);
         collateral.mint(address(morpho), 1_000 ether);
         loan.mint(address(pool), 1_000 ether);
@@ -138,6 +170,29 @@ contract MorphoLiquidatorTest {
         require(loan.balanceOf(address(liquidator)) == 1 ether, "profit not retained");
         require(loan.balanceOf(address(morpho)) == 1_009 ether, "repay not received");
         require(loan.allowance(address(liquidator), address(morpho)) == 0, "allowance not consumed");
+    }
+
+    function testHealthyBorrowerRevertsBeforeSwapUnderSixtyThousandGas() public {
+        morpho.setPosition(market,borrower,9 ether,20 ether);
+        bytes memory payload = abi.encodeCall(MorphoLiquidator.liquidate,
+            (market, borrower, 10 ether, route(), 1 ether));
+        uint256 beforeGas = gasleft();
+        (bool ok, bytes memory result) = address(liquidator).call(payload);
+        uint256 used = beforeGas - gasleft();
+        uint256 intrinsic = 21_000;
+        for (uint256 i; i < payload.length; ++i) intrinsic += payload[i] == 0 ? 4 : 16;
+        emit GasMeasured(used + intrinsic);
+        require(!ok, "healthy borrower was liquidated");
+        require(result.length >= 4 && bytes4(result) == MorphoLiquidator.NotLiquidatable.selector,
+            "wrong early-revert reason");
+        require(used + intrinsic < 60_000, "healthy check revert exceeded gas budget");
+        require(collateral.balanceOf(address(pool)) == 1_000 ether, "swap touched pool");
+    }
+
+    function testMorphoAccrualStateIsReadBeforeLiquidation() public {
+        liquidator.liquidate(market,borrower,10 ether,route(),1 ether);
+        (,,,,uint128 lastUpdate,)=morpho.market(keccak256(abi.encode(market)));
+        require(lastUpdate==block.timestamp,"accrueInterest was not called before liquidation");
     }
 
     function testNonOwnerCannotLiquidateOrWithdraw() public {

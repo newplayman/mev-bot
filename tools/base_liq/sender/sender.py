@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import threading
+import socket
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,13 @@ from typing import Any
 from eth_abi import encode
 from eth_account import Account
 from eth_utils import keccak, to_checksum_address
+from s1_gates import (S1GateError, SerializedEndpointGate, calculate_s1_priority_fee,
+                      check_balance as check_s1_balance, check_daily_attempts,
+                      check_daily_gas, check_live_stop, check_net_loss,
+                      check_human_review, check_runtime_window,
+                      is_early_health_revert,
+                      realized_profit_from_receipt, validate_live_config,
+                      validate_opportunity as validate_s1_opportunity)
 
 USER_AGENT = "c112-base-liq-sender/1.0"
 MORPHO_ABI_TYPES = [
@@ -107,10 +115,14 @@ def is_loopback_127(url: str) -> bool:
 
 class Sender:
     def __init__(self, config: dict[str, Any], *, live_approval: bool = False,
-                 environ: dict[str, str] | None = None):
+                 environ: dict[str, str] | None = None, reviewed_after_three: bool = False):
         self.config = config
         self.environ = os.environ if environ is None else environ
         self.live_approval = live_approval
+        self.reviewed_after_three = reviewed_after_three
+        self.s1_mode = bool(config.get("s1_mode", False))
+        self.s1_live = self.s1_mode and config.get("live", False) is True
+        self.s1_connection_gate = SerializedEndpointGate()
         self.endpoints = list(config["rpc_endpoints"])
         self.chain_id = int(config["chain_id"])
         self.work_dir = Path(config["work_dir"]).expanduser()
@@ -121,6 +133,10 @@ class Sender:
         self.events_file = self.work_dir / "events.jsonl"
         self.results_file = self.work_dir / "results.jsonl"
         self.dedup_file = self.work_dir / "dedup.jsonl"
+        self.attempts_file = self.work_dir / "attempts.jsonl"
+        self.s1_state_file = self.work_dir / "s1_state.json"
+        self.opening_balances_file = self.work_dir / "opening_balances.json"
+        self.s0_reference_cache: dict[str,dict[str,Any]] = {}
         self.account = None
         self.revert_streak = 0
         self.cache_lock = threading.RLock()
@@ -147,7 +163,13 @@ class Sender:
 
     def enforce_live_gate(self) -> None:
         local = self.chain_id == 31337 and all(is_loopback_127(url) for url in self.endpoints)
-        if local:
+        if local and not self.s1_live:
+            return
+        if self.s1_mode:
+            try:
+                validate_live_config(self.config,self.live_approval,socket.gethostname())
+            except S1GateError as exc:
+                raise SenderError(str(exc)) from exc
             return
         token_path = Path(self.config.get("live_gate_token_path", "~/base/secrets/live_gate_token")).expanduser()
         supplied = self.environ.get("C112_LIVE_GATE_TOKEN", "")
@@ -166,8 +188,57 @@ class Sender:
     def check_stops(self) -> None:
         if self.stop_file.exists():
             raise SenderError("SEND_STOP exists")
+        if self.s1_live:
+            try: check_live_stop(self.config.get("live_stop_file","~/base/secrets/LIVE_STOP_BASE"))
+            except S1GateError as exc: raise SenderError(str(exc)) from exc
         if self.breaker_file.exists():
             raise CircuitBreaker("circuit breaker is latched; manual review required")
+
+    def s1_cumulative_net(self)->float:
+        if not self.results_file.exists():return 0.0
+        total=0.0
+        with self.results_file.open(encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():continue
+                row=json.loads(line)
+                if "net_pnl_usd" not in row:
+                    raise CircuitBreaker("S1 historical net PnL is unknown; manual reconciliation required")
+                total+=float(row["net_pnl_usd"])
+        return total
+
+    def s1_daily_attempts(self)->int:
+        if not self.attempts_file.exists():return 0
+        with self.attempts_file.open(encoding="utf-8") as stream:
+            rows=[json.loads(line) for line in stream if line.strip()]
+        early={r.get("tx_hash") for r in rows if r.get("kind")=="outcome" and r.get("early_health_check_revert")}
+        return sum(1 for r in rows if r.get("utc_day")==today_utc() and r.get("kind","attempt")=="attempt" and r.get("tx_hash") not in early)
+
+    def s1_total_attempts(self)->int:
+        if not self.attempts_file.exists():return 0
+        rows=[json.loads(line) for line in self.attempts_file.read_text(encoding="utf-8").splitlines() if line.strip()]
+        early={r.get("tx_hash") for r in rows if r.get("kind")=="outcome" and r.get("early_health_check_revert")}
+        return sum(1 for r in rows if r.get("kind","attempt")=="attempt" and r.get("tx_hash") not in early)
+
+    def s1_validate_attempt(self,opportunity:dict[str,Any],gas_limit:int,base_fee:int)->int:
+        try:
+            validate_s1_opportunity(opportunity,self.config.get("borrow_token_addresses",[]))
+            check_s1_balance(int(self.cache["balance"]),float(self.config["eth_usd"]))
+            check_net_loss(self.s1_cumulative_net())
+            attempts=self.s1_daily_attempts()
+            check_daily_attempts(attempts)
+            check_human_review(self.s1_total_attempts(),self.reviewed_after_three)
+            if self.s1_state_file.exists():
+                state=json.loads(self.s1_state_file.read_text(encoding="utf-8"))
+                check_runtime_window(float(state["started_utc"]))
+            else:
+                self.s1_state_file.parent.mkdir(parents=True,exist_ok=True)
+                self.s1_state_file.write_text(json.dumps({"started_utc":time.time(),"started_at":datetime.now(timezone.utc).isoformat()})+"\n")
+            priority,_=calculate_s1_priority_fee(
+                float(opportunity["est_profit_usd"]),gas_limit,base_fee,float(self.config["eth_usd"]),
+                int(self.config.get("expected_l1_fee_wei",0)),int(self.config.get("priority_cap_wei",2**256-1)))
+            return priority
+        except (S1GateError,KeyError,ValueError) as exc:
+            raise SenderError(str(exc)) from exc
 
     def recover_revert_streak(self) -> None:
         if not self.results_file.exists():
@@ -187,7 +258,12 @@ class Sender:
 
     def endpoint_rpc(self, endpoint: str, method: str, params: list[Any]) -> Any:
         try:
+            if self.s1_live:
+                return self.s1_connection_gate.call(lambda: rpc(endpoint,method,params))
             return rpc(endpoint, method, params)
+        except S1GateError as exc:
+            self.event("connection_gate_stop",method=method,reason=str(exc))
+            raise SenderError(str(exc)) from exc
         except urllib.error.HTTPError as exc:
             self.event("http_error", method=method, status_code=exc.code, endpoint_index=self.endpoints.index(endpoint))
             raise SenderError(f"HTTP {exc.code} from RPC") from exc
@@ -209,6 +285,15 @@ class Sender:
         block = self.endpoint_rpc(endpoint, "eth_getBlockByNumber", ["latest", False])
         base_fee = int(block["baseFeePerGas"], 16)
         today, _ = self.read_fees()
+        if self.s1_live:
+            ledger=Path(self.config.get("s0_ledger_path","~/base/c112/s0/continuous_signed.jsonl")).expanduser()
+            refs={}
+            if ledger.is_file():
+                with ledger.open(encoding="utf-8") as stream:
+                    for line in stream:
+                        if line.strip():
+                            row=json.loads(line);refs[str(row.get("event_id",""))]=row
+            self.s0_reference_cache=refs
         with self.cache_lock:
             self.cache["nonce"] = max(nonce, int(self.cache.get("nonce", nonce)))
             self.cache["balance"] = balance
@@ -216,7 +301,19 @@ class Sender:
                 self.cache["base_fee"] = base_fee
             self.cache["today_cost_usd"] = today
             self.cache["refreshed_mono_ns"] = time.monotonic_ns()
-            return dict(self.cache)
+        if self.s1_live:
+            day=today_utc(); path=self.work_dir/f"opening_balances-{day}.json"
+            if not path.exists():
+                tokens={}
+                for token in self.config.get("loan_token_addresses",[]):
+                    for who in (self.account.address,self.config["contract_address"]):
+                        call={"to":token,"data":"0x70a08231"+"0"*24+who.lower().removeprefix("0x")}
+                        tokens.setdefault(who,{})[token]=str(int(self.endpoint_rpc(endpoint,"eth_call",[call,"latest"]),16))
+                snapshot={"utc_day":day,"wallet":self.account.address,"wallet_eth_wei":str(balance),
+                    "contract":self.config["contract_address"],"token_balances_raw":tokens,"captured_utc":datetime.now(timezone.utc).isoformat()}
+                path.write_text(json.dumps(snapshot,sort_keys=True)+"\n")
+                self.opening_balances_file=path
+        return dict(self.cache)
 
     def start_prefetch(self, interval_s: float = 0.5) -> None:
         self.prefetch_stop.clear()
@@ -280,6 +377,9 @@ class Sender:
         return min(calculated, cap)
 
     def send_to_endpoints(self, signed_raw: str) -> str:
+        if self.s1_live:
+            # A timed-out/failed send has ambiguous inclusion: never fan out or retry it.
+            return str(self.endpoint_rpc(self.endpoints[0],"eth_sendRawTransaction",[signed_raw]))
         def one(index_and_url: tuple[int, str]) -> tuple[int, str | None, Exception | None]:
             index, endpoint = index_and_url
             try:
@@ -315,6 +415,10 @@ class Sender:
         mid = market_id(opportunity)
         dedup_key = f"{mid}:{borrower}"
         gas_limit = int(self.config.get("gas_limit", 1_000_000))
+        s0_event_id=f"{signal_block}:{mid}:{borrower}"
+        s0_reference=self.s0_reference_cache.get(s0_event_id) if self.s1_live else None
+        if self.s1_live and not s0_reference:
+            raise SenderError("matching S0 shadow-signature reference is required before S1 send")
         with self.cache_lock:
             if "nonce" not in self.cache or "base_fee" not in self.cache or "balance" not in self.cache:
                 raise SenderError("prefetch cache is not warm")
@@ -327,12 +431,19 @@ class Sender:
             balance = int(self.cache["balance"]) - self.reserved_balance_wei
             today = float(self.cache.get("today_cost_usd", 0.0))
 
-        priority = self.priority_fee(opportunity, gas_limit)
+        if self.s1_live:
+            priority=self.s1_validate_attempt(opportunity,gas_limit,base_fee)
+        else:
+            priority = self.priority_fee(opportunity, gas_limit)
         max_fee = 2 * base_fee + priority
-        estimated_fee_wei = gas_limit * max_fee
+        estimated_fee_wei = gas_limit * max_fee + (int(self.config.get("expected_l1_fee_wei",0)) if self.s1_live else 0)
         estimated_usd = estimated_fee_wei / 1e18 * float(self.config["eth_usd"])
-        if today + self.reserved_budget_usd + estimated_usd > float(self.config["daily_gas_limit_usd"]):
+        daily_cap=4.0 if self.s1_live else float(self.config["daily_gas_limit_usd"])
+        if today + self.reserved_budget_usd + estimated_usd > daily_cap:
             raise SenderError("daily gas cap would be exceeded")
+        if self.s1_live:
+            try:check_daily_gas(today,self.reserved_budget_usd,estimated_usd)
+            except S1GateError as exc:raise SenderError(str(exc)) from exc
         min_balance = int(self.config.get("min_balance_wei", 0))
         if balance < min_balance + estimated_fee_wei:
             raise SenderError("wallet balance is below configured floor plus estimated gas")
@@ -357,6 +468,9 @@ class Sender:
             self.reserved_balance_wei += estimated_fee_wei
             self.dedup_cache[dedup_key] = signal_block
         self.check_stops()
+        if self.s1_live:
+            self._append(self.attempts_file,{"kind":"attempt","utc_day":today_utc(),"tx_hash":expected_hash,"market_id":mid,
+                         "borrower":borrower,"signal_block":signal_block})
         tx_hash = self.send_to_endpoints("0x" + signed.raw_transaction.hex())
         if tx_hash.lower() != expected_hash.lower():
             self.event("stopped", reason="RPC returned a different transaction hash")
@@ -371,6 +485,10 @@ class Sender:
                 "borrower": borrower, "signal_block": signal_block,
                 "signal_fb_index": signal.get("fb_index"), "base_fee": base_fee,
                 "estimated_fee_wei": estimated_fee_wei, "estimated_usd": estimated_usd,
+                "s1_loan_token_usd":float(opportunity["loan_token_usd"]) if self.s1_live else None,
+                "loan_token":opportunity["market_params"]["loan_token"].lower() if self.s1_live else None,
+                "s0_reference":s0_reference,
+                "s1_loan_token_decimals":int(opportunity.get("loan_token_decimals",self.config.get("loan_token_decimals",18))) if self.s1_live else None,
                 "opp_to_send_ms": opp_to_send_ms}
 
     def settle_receipt(self, submission: dict[str, Any]) -> dict[str, Any]:
@@ -394,13 +512,32 @@ class Sender:
                    "total_fee_wei": str(total_fee), "cost_usd": total_fee / 1e18 * float(self.config["eth_usd"])}
         self._append(self.fees_file, fee_row)
         status = int(receipt.get("status", "0x1"), 16)
+        if self.s1_live:
+            receipt_for_classification=dict(receipt);receipt_for_classification["status"]=status
+            early_health_revert=is_early_health_revert(receipt_for_classification)
+            self._append(self.attempts_file,{"kind":"outcome","utc_day":today_utc(),"tx_hash":tx_hash,
+                "early_health_check_revert":early_health_revert,"gas_used":gas_used,"status":status})
+        realized_profit_usd=0.0 if status==0 else None
+        if self.s1_live and status==1:
+            realized_profit_usd=realized_profit_from_receipt(receipt,self.config["contract_address"],
+                submission["s1_loan_token_decimals"],submission["s1_loan_token_usd"])
+        net_pnl_usd=(realized_profit_usd-fee_row["cost_usd"]) if realized_profit_usd is not None else None
         row = {"tx_hash": tx_hash, "status": status, "block": int(receipt["blockNumber"], 16),
                "tx_index": int(receipt["transactionIndex"], 16), "gas_used": gas_used,
                "l1_fee_wei": l1_fee, "total_fee_wei": total_fee, "market_id": submission["market_id"],
                "borrower": submission["borrower"], "signal_block": submission["signal_block"],
                "signal_fb_index": submission["signal_fb_index"],
-               "opp_to_send_ms": submission["opp_to_send_ms"]}
+               "loan_token":submission.get("loan_token"),
+               "s0_reference":submission.get("s0_reference"),
+               "opp_to_send_ms": submission["opp_to_send_ms"],"utc_day":today_utc()}
+        if self.s1_live:
+            row.update({"realized_profit_usd":realized_profit_usd,"net_pnl_usd":net_pnl_usd,
+                        "pnl_known":net_pnl_usd is not None,"gas_cost_usd":fee_row["cost_usd"]})
         self._append(self.results_file, row)
+        if self.s1_live and net_pnl_usd is None:
+            self.breaker_file.write_text(json.dumps({"reason":"successful S1 receipt missing Liquidated profit event",
+                "tx_hash":tx_hash,"utc_ns":time.time_ns()},indent=2)+"\n")
+            raise CircuitBreaker("S1 realized profit is unknown; sender stopped")
         with self.cache_lock:
             self.reserved_budget_usd = max(0.0, self.reserved_budget_usd - submission["estimated_usd"])
             self.reserved_balance_wei = max(0, self.reserved_balance_wei - submission["estimated_fee_wei"])
@@ -434,15 +571,24 @@ class Sender:
         self.load_dedup_cache()
         self.refresh_cache()
         self.start_prefetch(float(self.config.get("prefetch_interval_s", 0.5)))
-        submissions = []
+        rows = []
         try:
             for opportunity in opportunities:
-                submission = self.submit_fast(opportunity)
-                if submission is not None:
-                    submissions.append(submission)
+                self.check_stops()
+                if self.s1_live:
+                    rows.append(self.process_one(opportunity))
+                    # Human checkpoint is intentionally after receipt/PnL is recorded.
+                    if self.s1_total_attempts() >= 3 and not self.reviewed_after_three:
+                        raise SenderError("manual evaluation required after first 3 attempts")
+                    if self.s1_total_attempts() >= 10:
+                        raise SenderError("10-attempt evaluation checkpoint reached; manual review required")
+                else:
+                    submission = self.submit_fast(opportunity)
+                    if submission is not None:
+                        rows.append(self.settle_receipt(submission))
         finally:
             self.stop_prefetch()
-        rows = [self.settle_receipt(submission) for submission in submissions]
+        rows=[row for row in rows if row is not None]
         summary = {"processed": len(rows), "successes": sum(row["status"] == 1 for row in rows),
                    "reverts": sum(row["status"] == 0 for row in rows)}
         (self.work_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
@@ -459,10 +605,12 @@ def main() -> int:
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--opportunities", type=Path, required=True)
     parser.add_argument("--i-have-live-gate-approval", action="store_true")
+    parser.add_argument("--i-reviewed-after-three", action="store_true")
     args = parser.parse_args()
     try:
         config = json.loads(args.config.read_text(encoding="utf-8"))
-        summary = Sender(config, live_approval=args.i_have_live_gate_approval).run(read_opportunities(args.opportunities))
+        summary = Sender(config, live_approval=args.i_have_live_gate_approval,
+                         reviewed_after_three=args.i_reviewed_after_three).run(read_opportunities(args.opportunities))
         print(json.dumps(summary))
         return 0
     except CircuitBreaker as exc:

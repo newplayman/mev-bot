@@ -9,6 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from research import a1_flashblock_order as a1
 from research import a3_transmit_positions as a3
 from research import s0_shadow_sign as s0
+from research import s0_continuous as s0c
 
 class A1Tests(unittest.TestCase):
     def test_raw_typed_transaction_priority_and_sort(self):
@@ -71,6 +72,27 @@ class S0Tests(unittest.TestCase):
             with self.assertRaises(PermissionError):s0.sign_event({"chain_id":8453},key)
             key.chmod(0o600)
             with self.assertRaisesRegex(ValueError,"8453"):s0.sign_event({"chain_id":1},key)
+    def test_continuous_runner_matches_only_joined_position_and_next_frame(self):
+        pos={"market_id":"0xAA","borrower":"0xBb","first_liq_block_B0":99}
+        template={"market_id":"0xaa","borrower":"0xbb","signal_block":100,"signal_fb_index":2,
+            "nonce":1,"to":"0x0000000000000000000000000000000000000001","data":"0x1234","gas":500000,
+            "max_fee_per_gas":50,"max_priority_fee_per_gas":5,"base_fee_per_gas":40}
+        self.assertIsNone(s0c.match_candidate(pos,template,100,2))
+        matched=s0c.match_candidate(pos,template,100,3)
+        self.assertEqual(matched["candidate_frame_index"],3);self.assertTrue(matched["event_id"].startswith("100:"))
+        self.assertIsNone(s0c.match_candidate(pos,template,101,3))
+
+class ReconcileTests(unittest.TestCase):
+    def test_daily_reconciliation_marks_unknowns_and_sums_realized(self):
+        # A failed receipt has no Liquidated log and its realized profit is exactly zero.
+        result=[{"tx_hash":"0xaa","utc_day":"2026-10-12","status":0,"receipt":{"status":"0x0","gasUsed":"0x5208","effectiveGasPrice":"0x1"},"loan_token":"0x11"}]
+        fees=[{"tx_hash":"0xaa","cost_usd":0.2}]
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"sender"))
+        from reconcile_daily import reconcile_rows
+        row=reconcile_rows(result,fees,"2026-10-12","0x99",{}, {})
+        self.assertTrue(row["reconciled"]);self.assertAlmostEqual(row["net_pnl_usd"],-0.2)
+        row=reconcile_rows(result,[],"2026-10-12","0x99",{}, {})
+        self.assertFalse(row["reconciled"]);self.assertIsNone(row["net_pnl_usd"])
 
 if __name__=="__main__":unittest.main(verbosity=2)
 

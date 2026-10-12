@@ -27,7 +27,28 @@ struct Route {
     RouteHop[] hops;
 }
 
+struct MorphoMarketState {
+    uint128 totalSupplyAssets;
+    uint128 totalSupplyShares;
+    uint128 totalBorrowAssets;
+    uint128 totalBorrowShares;
+    uint128 lastUpdate;
+    uint128 fee;
+}
+
+struct MorphoPositionState {
+    uint256 supplyShares;
+    uint128 borrowShares;
+    uint128 collateral;
+}
+
 interface IMorphoBlueMinimal {
+    function accrueInterest(MarketParams calldata marketParams) external;
+    function position(bytes32 id, address borrower) external view returns (
+        uint256 supplyShares, uint128 borrowShares, uint128 collateral);
+    function market(bytes32 id) external view returns (
+        uint128 totalSupplyAssets, uint128 totalSupplyShares, uint128 totalBorrowAssets,
+        uint128 totalBorrowShares, uint128 lastUpdate, uint128 fee);
     function liquidate(
         MarketParams calldata marketParams,
         address borrower,
@@ -49,6 +70,10 @@ interface IAeroV2PoolMinimal {
     function token1() external view returns (address);
     function getAmountOut(uint256 amountIn, address tokenIn) external view returns (uint256 amountOut);
     function swap(uint256 amount0Out, uint256 amount1Out, address to, bytes calldata data) external;
+}
+
+interface IOracleMinimal {
+    function price() external view returns (uint256);
 }
 
 /// @notice Owner-operated Morpho Blue liquidator. It has no arbitrary-call or upgrade path.
@@ -78,8 +103,13 @@ contract MorphoLiquidator {
     error InvalidMinProfit();
     error MinOutNotMet();
     error ResidualCollateral();
+    error NotLiquidatable();
 
     uint256 private constant MAX_COLLATERAL_DUST = 1;
+    uint256 private constant VIRTUAL_SHARES = 1e6;
+    uint256 private constant VIRTUAL_ASSETS = 1;
+    uint256 private constant ORACLE_PRICE_SCALE = 1e36;
+
 
     event Liquidated(bytes32 indexed marketId, address indexed borrower, uint256 seized,
         uint256 repaid, uint256 profit, uint256 collateralDust);
@@ -103,6 +133,19 @@ contract MorphoLiquidator {
         }
         _requireTokenCode(mp.loanToken);
         _requireTokenCode(mp.collateralToken);
+        // Mirror Morpho Blue's liquidation health calculation from accrued storage state.
+        bytes32 id = keccak256(abi.encode(mp));
+        IMorphoBlueMinimal blue = IMorphoBlueMinimal(morpho);
+        blue.accrueInterest(mp);
+        (, uint128 borrowShares, uint128 collateral) = blue.position(id, borrower);
+        (, , uint128 totalBorrowAssets, uint128 totalBorrowShares, , ) = blue.market(id);
+        uint256 debtAssets = borrowShares == 0 ? 0 : _mulDivUp(
+            borrowShares, uint256(totalBorrowAssets) + VIRTUAL_ASSETS,
+            uint256(totalBorrowShares) + VIRTUAL_SHARES);
+        uint256 price = IOracleMinimal(mp.oracle).price();
+        uint256 collateralValue = _mulDivDown(collateral, price, ORACLE_PRICE_SCALE);
+        uint256 maxBorrow = _mulDivDown(collateralValue, mp.lltv, 1e18);
+        if (debtAssets <= maxBorrow) revert NotLiquidatable();
         inLiquidation = true;
         callbackConsumed = false;
         initialLoanBalance = IERC20Minimal(mp.loanToken).balanceOf(address(this));
@@ -235,5 +278,45 @@ contract MorphoLiquidator {
 
     function _requireTokenCode(address token) private view {
         if (token.code.length == 0) revert TokenOperationFailed();
+    }
+
+    function _mulDivUp(uint256 a, uint256 b, uint256 denominator) private pure returns (uint256 result) {
+        result = _mulDivDown(a, b, denominator);
+        if (mulmod(a, b, denominator) != 0) ++result;
+    }
+
+    function _mulDivDown(uint256 a, uint256 b, uint256 denominator) private pure returns (uint256 result) {
+        unchecked {
+            uint256 productLow;
+            uint256 productHigh;
+            assembly ("memory-safe") {
+                let mm := mulmod(a, b, not(0))
+                productLow := mul(a, b)
+                productHigh := sub(sub(mm, productLow), lt(mm, productLow))
+            }
+            if (productHigh == 0) return productLow / denominator;
+            require(denominator > productHigh, "mulDiv overflow");
+            uint256 remainder;
+            assembly ("memory-safe") {
+                remainder := mulmod(a, b, denominator)
+                productHigh := sub(productHigh, gt(remainder, productLow))
+                productLow := sub(productLow, remainder)
+            }
+            uint256 twos = denominator & (~denominator + 1);
+            assembly ("memory-safe") {
+                denominator := div(denominator, twos)
+                productLow := div(productLow, twos)
+                twos := add(div(sub(0, twos), twos), 1)
+            }
+            productLow |= productHigh * twos;
+            uint256 inverse = (3 * denominator) ^ 2;
+            inverse *= 2 - denominator * inverse;
+            inverse *= 2 - denominator * inverse;
+            inverse *= 2 - denominator * inverse;
+            inverse *= 2 - denominator * inverse;
+            inverse *= 2 - denominator * inverse;
+            inverse *= 2 - denominator * inverse;
+            result = productLow * inverse;
+        }
     }
 }
