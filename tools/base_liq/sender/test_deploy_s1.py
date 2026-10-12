@@ -15,6 +15,9 @@ from deploy_s1 import (
     DEPLOY_PIN_NAMES,
     MORPHO_SELECTOR,
     load_deploy_only_account,
+    read_contract_value,
+    retry_readback,
+    stopped_result,
     validate_required_pins,
 )
 from eth_utils import keccak
@@ -24,6 +27,55 @@ class DeploySelectorTests(unittest.TestCase):
     def test_morpho_getter_selector_matches_keccak_signature(self) -> None:
         self.assertEqual(MORPHO_SELECTOR, "0x" + keccak(text="morpho()")[:4].hex())
         self.assertEqual(MORPHO_SELECTOR, "0xd8fbc833")
+
+
+class DeployReadbackTests(unittest.TestCase):
+    def test_empty_and_wrong_owner_then_correct_retries_at_receipt_block(self) -> None:
+        expected = "0x" + "a" * 40
+        responses = iter(["0x", "0x" + "0" * 24 + "b" * 40, "0x" + "0" * 24 + "a" * 40])
+        calls = []
+        sleeps = []
+
+        def read():
+            calls.append(("eth_call", "0xcafe"))
+            return next(responses)
+
+        value = retry_readback(read, lambda raw: bool(raw and raw[-40:].lower() == expected[2:]),
+                               "owner()", sleep_fn=sleeps.append)
+        self.assertEqual(value[-40:].lower(), expected[2:])
+        self.assertEqual(calls, [("eth_call", "0xcafe")] * 3)
+        self.assertEqual(sleeps, [2.0, 2.0])
+
+    def test_contract_call_retries_use_receipt_block_tag(self) -> None:
+        expected = "0x" + "a" * 40
+        rpc_responses = ["0x", "0x" + "0" * 24 + "b" * 40,
+                         "0x" + "0" * 24 + "a" * 40]
+        calls = []
+        def mock_rpc(url, method, params, timeout=12):
+            calls.append((method, params, timeout))
+            return rpc_responses.pop(0)
+        with patch("deploy_s1.rpc", side_effect=mock_rpc):
+            value = read_contract_value("https://rpc.invalid", "0x" + "1" * 40, "0x12345678",
+                                        expected, "0xabc", timeout=99, sleep_fn=lambda _:None)
+        self.assertTrue(value.endswith("a" * 40))
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(all(call[0] == "eth_call" and call[1][1] == "0xabc" and call[2] == 99 for call in calls))
+
+    def test_three_wrong_owner_reads_fail_and_error_marks_broadcast(self) -> None:
+        sleeps = []
+        with self.assertRaisesRegex(RuntimeError, "after 3 attempts"):
+            retry_readback(lambda: "0x" + "0" * 64, lambda raw: raw.endswith("a" * 40),
+                           "owner()", sleep_fn=sleeps.append)
+        self.assertEqual(sleeps, [2.0, 2.0])
+        payload = stopped_result(RuntimeError("owner() readback failed"), True, "0xtxhash")
+        self.assertTrue(payload["broadcast"])
+        self.assertEqual(payload["tx_hash"], "0xtxhash")
+        self.assertEqual(payload["post_deploy_check"], "failed")
+
+    def test_pre_broadcast_error_keeps_broadcast_false(self) -> None:
+        payload = stopped_result(RuntimeError("pin mismatch"), False, None)
+        self.assertFalse(payload["broadcast"])
+        self.assertNotIn("post_deploy_check", payload)
 
 
 class DeployOnlyGateTests(unittest.TestCase):

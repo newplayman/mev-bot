@@ -19,6 +19,37 @@ MORPHO_SELECTOR="0x"+keccak(text="morpho()")[:4].hex()
 DEPLOY_ONLY_OWNER="0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3"
 DEPLOY_PIN_NAMES=("C112_S1_B6_SOURCE_SHA256", "C112_S1_B6_CREATION_BYTECODE_SHA256",
                   "C112_S1_B6_RUNTIME_BYTECODE_SHA256")
+DEPLOY_STATE={"broadcast":False,"tx_hash":None}
+
+def retry_readback(read, valid, label:str, sleep_fn=None, attempts:int=3, delay_s:float=2.0):
+    """Retry a post-deployment read at the receipt block, never more than three times."""
+    import time
+    sleep_fn=sleep_fn or time.sleep
+    last=None
+    for attempt in range(attempts):
+        try:
+            value=read()
+            if valid(value):return value
+            last=RuntimeError(f"{label} returned empty or mismatched value")
+        except Exception as exc:
+            last=exc
+        if attempt+1<attempts:sleep_fn(delay_s)
+    raise RuntimeError(f"{label} readback failed after {attempts} attempts: {last}") from last
+
+def read_contract_value(url:str,address:str,selector:str,expected_address:str,block_tag:str,
+                        timeout:float=12,sleep_fn=None):
+    expected=expected_address[2:].lower()
+    return retry_readback(
+        lambda:rpc(url,"eth_call",[{"to":address,"data":selector},block_tag],timeout=timeout),
+        lambda raw:bool(raw and len(raw)>=42 and raw[-40:].lower()==expected),
+        selector,sleep_fn=sleep_fn)
+
+def stopped_result(exc:Exception, broadcast:bool, tx_hash:str|None)->dict:
+    result={"status":"stopped","reason":f"{type(exc).__name__}: {exc}","broadcast":broadcast}
+    if broadcast:
+        result["tx_hash"]=tx_hash
+        result["post_deploy_check"]="failed"
+    return result
 
 def rpc(url:str,method:str,params:list,timeout:float=12):
     def once():
@@ -65,6 +96,7 @@ def load_deploy_only_account(cfg:dict,ack:bool,hostname:str):
     return account
 
 def main()->int:
+    DEPLOY_STATE.update(broadcast=False,tx_hash=None)
     ap=argparse.ArgumentParser();ap.add_argument("--config",type=Path,required=True)
     ap.add_argument("--artifact",type=Path,required=True)
     deploy_modes=ap.add_mutually_exclusive_group()
@@ -155,6 +187,7 @@ def main()->int:
         "maxFeePerGas":2*base+int(cfg["deployment_priority_fee_wei"])}
     signed=account.sign_transaction(tx)
     tx_hash=rpc(url,"eth_sendRawTransaction",["0x"+signed.raw_transaction.hex()],timeout=rpc_timeout)
+    DEPLOY_STATE.update(broadcast=True,tx_hash=tx_hash)
     del signed
     import time
     deadline=time.monotonic()+600;receipt=None
@@ -164,11 +197,16 @@ def main()->int:
         time.sleep(1)
     if not receipt or int(receipt["status"],16)!=1: raise RuntimeError("deployment receipt missing or failed")
     address=to_checksum_address(receipt["contractAddress"])
-    owner_raw=rpc(url,"eth_call",[{"to":address,"data":OWNER_SELECTOR},"latest"],timeout=rpc_timeout)
-    morpho_raw=rpc(url,"eth_call",[{"to":address,"data":MORPHO_SELECTOR},"latest"],timeout=rpc_timeout)
-    if owner_raw[-40:].lower()!=account.address[2:].lower(): raise RuntimeError("deployed owner mismatch")
-    if morpho_raw[-40:].lower()!=morpho[2:].lower(): raise RuntimeError("deployed Morpho address mismatch")
-    runtime=bytearray.fromhex(rpc(url,"eth_getCode",[address,"latest"],timeout=rpc_timeout)[2:])
+    receipt_block=receipt["blockNumber"]
+    owner_raw=read_contract_value(url,address,OWNER_SELECTOR,account.address,receipt_block,
+                                  timeout=rpc_timeout)
+    morpho_raw=read_contract_value(url,address,MORPHO_SELECTOR,morpho,receipt_block,
+                                   timeout=rpc_timeout)
+    runtime_hex=retry_readback(
+        lambda:rpc(url,"eth_getCode",[address,receipt_block],timeout=rpc_timeout),
+        lambda raw:bool(raw and raw.startswith("0x") and len(raw)>2),
+        "runtime code",)
+    runtime=bytearray.fromhex(runtime_hex[2:])
     # Solidity immutable values (owner, Morpho) differ per deployment; mask them for code identity.
     for refs in artifact["deployedBytecode"].get("immutableReferences",{}).values():
         for ref in refs:
@@ -187,5 +225,5 @@ def main()->int:
 if __name__=="__main__":
     try:raise SystemExit(main())
     except Exception as exc:
-        print(json.dumps({"status":"stopped","reason":f"{type(exc).__name__}: {exc}","broadcast":False},sort_keys=True),file=sys.stderr)
+        print(json.dumps(stopped_result(exc,DEPLOY_STATE["broadcast"],DEPLOY_STATE["tx_hash"]),sort_keys=True),file=sys.stderr)
         raise SystemExit(1)

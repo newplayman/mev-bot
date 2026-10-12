@@ -51,12 +51,15 @@ FIRST_PHASE_COLLATERALS = [
 
 class PrelaunchChecker:
     def __init__(self, config_path: Path, contract_address: str, expected_source_sha: str,
-                 hot_wallet: str, rpc_url: str = DEFAULT_RPC, min_delay_s: float = 0.34):
+                 hot_wallet: str, expected_creation_sha: str = "", expected_runtime_sha: str = "",
+                 rpc_url: str = DEFAULT_RPC, min_delay_s: float = 0.34):
         self.config_path = config_path
         with open(config_path, "r", encoding="utf-8") as f:
             self.config = json.load(f)
         self.contract_address = to_checksum_address(contract_address)
         self.expected_source_sha = expected_source_sha.strip().lower()
+        self.expected_creation_sha = expected_creation_sha.strip().lower()
+        self.expected_runtime_sha = expected_runtime_sha.strip().lower()
         self.hot_wallet = to_checksum_address(hot_wallet)
         self.rpc_url = rpc_url
         self.min_delay_s = min_delay_s
@@ -100,6 +103,22 @@ class PrelaunchChecker:
                 return clean[:-total_cbor_chars]
         return clean
 
+    @staticmethod
+    def mask_immutable_references(bytecode_hex: str, immutable_references: dict[str, Any]) -> str:
+        """Zero constructor-injected immutable slots before runtime comparison."""
+        clean = bytecode_hex.lower().strip()
+        while clean.startswith("0x"):
+            clean = clean[2:]
+        chars = list(clean)
+        for refs in immutable_references.values():
+            for ref in refs:
+                start = int(ref["start"]) * 2
+                end = start + int(ref["length"]) * 2
+                if start < 0 or end > len(chars):
+                    raise ValueError("immutable reference is outside runtime bytecode")
+                chars[start:end] = "0" * (end - start)
+        return "".join(chars)
+
     def check_a_bytecode(self) -> dict[str, Any]:
         """Check a: deployed bytecode == forge compiled deployedBytecode."""
         contract_file = ROOT / "contracts" / "MorphoLiquidator.sol"
@@ -114,19 +133,34 @@ class PrelaunchChecker:
                 "reason": f"Contract source SHA-256 mismatch: actual {actual_sha} vs expected {self.expected_source_sha}",
             }
 
-        # Build with forge
-        cmd = ["forge", "build"]
-        res = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
-        if res.returncode != 0:
-            return {"status": "FAIL", "reason": f"forge build failed: {res.stderr}"}
-
         artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        # A pinned artifact may have been built on the operator workstation and
+        # copied here. Rebuild only when no artifact is available locally.
+        if not artifact_file.exists():
+            res = subprocess.run(["forge", "build"], cwd=str(ROOT), capture_output=True, text=True)
+            if res.returncode != 0:
+                return {"status": "FAIL", "reason": f"forge build failed: {res.stderr}"}
         if not artifact_file.exists():
             return {"status": "FAIL", "reason": f"Forge artifact not found: {artifact_file}"}
 
         artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
+        creation = artifact["bytecode"]["object"].removeprefix("0x")
         local_deployed = artifact["deployedBytecode"]["object"]
-        local_stripped = self.strip_cbor_metadata(local_deployed)
+        immutable_refs = artifact["deployedBytecode"].get("immutableReferences", {})
+        if len(self.expected_creation_sha) != 64 or len(self.expected_runtime_sha) != 64:
+            return {"status": "FAIL", "reason": "Expected creation/runtime SHA-256 pins are required"}
+        try:
+            creation_sha = hashlib.sha256(bytes.fromhex(creation)).hexdigest()
+            local_runtime_masked = self.mask_immutable_references(local_deployed, immutable_refs)
+        except (ValueError, KeyError, TypeError) as exc:
+            return {"status": "FAIL", "reason": f"Invalid local artifact bytecode: {exc}"}
+        runtime_sha = hashlib.sha256(bytes.fromhex(local_runtime_masked)).hexdigest()
+        if creation_sha.lower() != self.expected_creation_sha:
+            return {"status": "FAIL", "reason": f"Creation bytecode SHA-256 mismatch: {creation_sha}"}
+        if runtime_sha.lower() != self.expected_runtime_sha:
+            return {"status": "FAIL", "reason": f"Runtime bytecode SHA-256 mismatch: {runtime_sha}"}
+        local_stripped = self.mask_immutable_references(
+            self.strip_cbor_metadata(local_deployed), immutable_refs)
 
         onchain_res = self.rpc_call("eth_getCode", [self.contract_address, "latest"])
         if "error" in onchain_res:
@@ -136,14 +170,21 @@ class PrelaunchChecker:
         if not onchain_code or onchain_code == "0x":
             return {"status": "FAIL", "reason": f"No code at contract address {self.contract_address}"}
 
-        onchain_stripped = self.strip_cbor_metadata(onchain_code)
+        try:
+            onchain_stripped = self.mask_immutable_references(
+                self.strip_cbor_metadata(onchain_code), immutable_refs)
+        except ValueError as exc:
+            return {"status": "FAIL", "reason": f"Stripped deployedBytecode does not match: {exc}",
+                    "local_len": len(local_stripped), "onchain_len": len(self.strip_cbor_metadata(onchain_code))}
         if local_stripped == onchain_stripped:
             return {
                 "status": "PASS",
                 "source_sha256": actual_sha,
+                "creation_bytecode_sha256": creation_sha,
+                "runtime_bytecode_sha256": runtime_sha,
                 "local_bytecode_len_bytes": len(local_stripped) // 2,
                 "onchain_bytecode_len_bytes": len(onchain_stripped) // 2,
-                "metadata_handling": "CBOR metadata trailer stripped from both local artifact and onchain bytecode",
+                "metadata_handling": "CBOR metadata stripped and immutable slots masked on both bytecodes",
             }
         else:
             return {
@@ -332,6 +373,8 @@ def main() -> int:
     parser.add_argument("--config", required=True, help="Path to sender configuration JSON")
     parser.add_argument("--contract", required=True, help="Deployed contract address")
     parser.add_argument("--expected-source-sha", required=True, help="Expected SHA-256 (prefix or full) of contract source")
+    parser.add_argument("--expected-creation-sha", default="", help="Pinned SHA-256 of artifact creation bytecode")
+    parser.add_argument("--expected-runtime-sha", default="", help="Pinned SHA-256 of artifact runtime bytecode with immutables masked")
     parser.add_argument("--hot-wallet", required=True, help="Expected owner hot wallet address")
     parser.add_argument("--rpc", default=DEFAULT_RPC, help="Base RPC endpoint URL")
     args = parser.parse_args()
@@ -340,6 +383,8 @@ def main() -> int:
         config_path=Path(args.config),
         contract_address=args.contract,
         expected_source_sha=args.expected_source_sha,
+        expected_creation_sha=args.expected_creation_sha,
+        expected_runtime_sha=args.expected_runtime_sha,
         hot_wallet=args.hot_wallet,
         rpc_url=args.rpc,
     )

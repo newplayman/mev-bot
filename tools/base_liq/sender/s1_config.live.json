@@ -8,7 +8,7 @@
   "key_path": "~/base/secrets/live_key",
   "work_dir": "~/base/c112-s1",
   "live_stop_file": "~/base/secrets/LIVE_STOP_BASE",
-  "contract_address": "0x0000000000000000000000000000000000000000",
+  "contract_address": "0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF",
   "morpho_address": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
   "borrow_token_addresses": [
     "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",

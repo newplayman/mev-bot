@@ -13,6 +13,7 @@ from eth_abi import encode
 from eth_utils import to_checksum_address
 
 from prelaunch_check import PrelaunchChecker, ROOT, main
+import prelaunch_check as prelaunch_module
 
 DUMMY_CONTRACT = "0x1111111111111111111111111111111111111111"
 DUMMY_HOT_WALLET = "0x2222222222222222222222222222222222222222"
@@ -54,12 +55,20 @@ class PrelaunchCheckTests(unittest.TestCase):
 
         contract_file = ROOT / "contracts" / "MorphoLiquidator.sol"
         self.source_sha = hashlib.sha256(contract_file.read_bytes()).hexdigest()
+        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
+        self.creation_sha = hashlib.sha256(bytes.fromhex(artifact["bytecode"]["object"].removeprefix("0x"))).hexdigest()
+        runtime = PrelaunchChecker.mask_immutable_references(
+            artifact["deployedBytecode"]["object"], artifact["deployedBytecode"].get("immutableReferences", {}))
+        self.runtime_sha = hashlib.sha256(bytes.fromhex(runtime)).hexdigest()
 
         self.checker = PrelaunchChecker(
             config_path=self.cfg_file,
             contract_address=DUMMY_CONTRACT,
             expected_source_sha=self.source_sha[:8],
             hot_wallet=DUMMY_HOT_WALLET,
+            expected_creation_sha=self.creation_sha,
+            expected_runtime_sha=self.runtime_sha,
             min_delay_s=0.0,
         )
 
@@ -89,17 +98,59 @@ class PrelaunchCheckTests(unittest.TestCase):
             contract_address=DUMMY_CONTRACT,
             expected_source_sha="ffffffff",
             hot_wallet=DUMMY_HOT_WALLET,
+            expected_creation_sha=self.creation_sha,
+            expected_runtime_sha=self.runtime_sha,
             min_delay_s=0.0,
         )
         res = checker_bad_sha.check_a_bytecode()
         self.assertEqual(res["status"], "FAIL")
         self.assertIn("Contract source SHA-256 mismatch", res["reason"])
 
+    def test_check_a_bytecode_missing_creation_or_runtime_pin_fails(self):
+        checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
+            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, min_delay_s=0.0)
+        res = checker.check_a_bytecode()
+        self.assertEqual(res["status"], "FAIL")
+        self.assertIn("pins are required", res["reason"])
+
     def test_check_a_bytecode_fail_code_mismatch(self):
         with patch.object(self.checker, "rpc_call", return_value={"result": "0x6080604052"}):
             res = self.checker.check_a_bytecode()
             self.assertEqual(res["status"], "FAIL")
             self.assertIn("Stripped deployedBytecode does not match", res["reason"])
+
+    def test_check_a_bytecode_fail_artifact_creation_pin_mismatch(self):
+        fake_root = self.tmp_path / "repo"
+        (fake_root / "contracts").mkdir(parents=True)
+        (fake_root / "out" / "MorphoLiquidator.sol").mkdir(parents=True)
+        source = ROOT / "contracts" / "MorphoLiquidator.sol"
+        (fake_root / "contracts" / source.name).write_bytes(source.read_bytes())
+        artifact_path = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+        creation = list(artifact["bytecode"]["object"].removeprefix("0x"))
+        creation[0] = "f" if creation[0] != "f" else "e"
+        artifact["bytecode"]["object"] = "0x" + "".join(creation)
+        (fake_root / "out" / "MorphoLiquidator.sol" / artifact_path.name).write_text(json.dumps(artifact))
+        checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
+            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET,
+            expected_creation_sha=self.creation_sha, expected_runtime_sha=self.runtime_sha, min_delay_s=0.0)
+        with patch.object(prelaunch_module, "ROOT", fake_root):
+            res = checker.check_a_bytecode()
+        self.assertEqual(res["status"], "FAIL")
+        self.assertIn("Creation bytecode SHA-256 mismatch", res["reason"])
+
+    def test_check_a_bytecode_pass_when_only_immutables_differ(self):
+        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
+        deployed = artifact["deployedBytecode"]["object"].removeprefix("0x")
+        refs = artifact["deployedBytecode"].get("immutableReferences", {})
+        changed = list(deployed)
+        first_ref = next(ref for group in refs.values() for ref in group)
+        pos = int(first_ref["start"]) * 2
+        changed[pos] = "f" if changed[pos] != "f" else "e"
+        with patch.object(self.checker, "rpc_call", return_value={"result": "0x" + "".join(changed)}):
+            res = self.checker.check_a_bytecode()
+        self.assertEqual(res["status"], "PASS")
 
     def test_check_b_owner_pass(self):
         # Return owner address padded to 32 bytes
@@ -211,7 +262,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(results["d_stop_file"]["status"], "PASS")
             self.assertEqual(results["e_historical_simulation"]["status"], "PASS")
 
-        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--hot-wallet", DUMMY_HOT_WALLET]), \
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET]), \
              patch.object(PrelaunchChecker, "run_all", return_value=results):
             self.assertEqual(main(), 0)
 
@@ -232,7 +283,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(res["overall"], "PASS_WITH_SKIPS")
             self.assertFalse(res["overall_pass"])
 
-        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--hot-wallet", DUMMY_HOT_WALLET]), \
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET]), \
              patch.object(PrelaunchChecker, "run_all", return_value=res):
             self.assertEqual(main(), 2)
 
@@ -253,7 +304,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(res["overall"], "FAIL")
             self.assertFalse(res["overall_pass"])
 
-        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--hot-wallet", DUMMY_HOT_WALLET]), \
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET]), \
              patch.object(PrelaunchChecker, "run_all", return_value=res):
             self.assertEqual(main(), 1)
 
