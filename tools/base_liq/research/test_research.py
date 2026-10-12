@@ -73,3 +73,43 @@ class S0Tests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"8453"):s0.sign_event({"chain_id":1},key)
 
 if __name__=="__main__":unittest.main(verbosity=2)
+
+class E1Tests(unittest.TestCase):
+    def _winner(self, h, fee="2.0", k=0):
+        return {"txhash":h,"gas_used":100000,"eth_price_usd":2000,"base_fee_per_gas_gwei":1,
+                "l1_fee_usd":0.1,"gross_bonus_usd":100,"priority_fee_per_gas_gwei":fee,
+                "liquidator":"0xabc","estimated_flashblock":2}
+    def test_c107_minimum_bid_plus_one_wei_and_exact_cost(self):
+        from research.e1_bid_economics import load_crash_events
+        h="0x"+"11"*32
+        winners=[self._winner(h)]
+        krows=[{"txhash":h,"k":0}]
+        a4=[{"tx_hash":h,"priority_fee_gwei":3.0}]
+        events,meta=load_crash_events(winners,krows,a4)
+        row=events[0]
+        self.assertEqual(row["required_priority_fee_wei"],3000000001)
+        self.assertAlmostEqual(float(row["priority_cost_usd"]),0.6000000002,places=8)
+        self.assertEqual(meta["k_counts"],{"k0":1})
+        self.assertAlmostEqual(float(row["net_at_threshold_usd"]),99.0999999998,places=7)
+    def test_quiet_candidates_bootstrap_same_k_fee_and_x_caps(self):
+        from research.e1_bid_economics import load_crash_events,summarize
+        h1="0x"+"22"*32; h2="0x"+"33"*32
+        crash,_=load_crash_events([self._winner(h1,fee="2.0")],[{"txhash":h1,"k":1}],[])
+        quiet,meta=__import__("research.e1_bid_economics",fromlist=["load_quiet_events"]).load_quiet_events(
+            [{"txhash":h2,"k":1}],
+            [{"txhash":h2,"day":"2026-09-01","exit_pre_gas_usd":100,"gas_used":100000,"eth_px_usd":2000,"gas_usd":0.5}],crash)
+        self.assertEqual(meta["unique_quiet_candidates"],1)
+        self.assertEqual(len(quiet),1)
+        self.assertTrue(quiet[0]["net_is_conservative_lower_bound"])
+        result=summarize(crash+quiet,30)
+        self.assertEqual(result["quiet"]["x_10"]["wins_expected_or_observed"],1.0)
+        self.assertEqual(result["crash"]["x_10"]["wins_expected_or_observed"],1.0)
+    def test_c1_exitnet_hash_join_and_k_filter(self):
+        from research.e1_bid_economics import load_crash_events,load_quiet_events
+        h="0x"+"44"*32; other="0x"+"55"*32
+        crash,_=load_crash_events([self._winner(h)],[{"txhash":h,"k":1}],[])
+        quiet,meta=load_quiet_events([{"txhash":other,"k":1}],
+            [{"txhash":other,"day":"2026-10-08","exit_pre_gas_usd":10,"gas_used":1,"eth_px_usd":1000}],crash)
+        self.assertEqual(quiet,[])
+        self.assertEqual(meta["matched_by_txhash"],1)
+        self.assertEqual(meta["filtered"]["crash_date_excluded_from_quiet"],1)
