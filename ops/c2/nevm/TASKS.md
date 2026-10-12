@@ -27,3 +27,4 @@
 | 2026-10-11T22:08:00Z | NCV Base top-20 手验(窗口 00/04/08,后补 12/16/20) | agy flash-medium;只读 RPC;判据要求手验 | wt-c2nevm-nc-verify / PID 3552 / 100min | ACCEPTED(抽查3笔一致) | NCV/SPEC.md |
 | 2026-10-11T22:00:00Z | NC 续跑(Base12/16/20+Arc) U26D PID 1174458 | 主作业与 ba 因 U26D 出网中断先后于 21:00-21:04Z 退出(Gnosis 仅 h00-h13/Base 00,04,08 完成);raise 上限 100k req/5GiB/12h 续跑 ba_data;Gnosis 不再续(判据已触发) | U26D t106_nc/run_ba2.sh | RUNNING | guards/guard_nc_ba2.sh |
 | 2026-10-12T01:30:00Z | NC2 次级普查:Monad(143)/HyperEVM(999) 各 6h(10/11 12–18Z) | U26D 公共 RPC 限速(≤2/0.8 rps);工具加 LP 撤池 suspect 修正(Base 04 验证:17 笔剔除,headline 由 \$58k 降至 \$50.7)+ nc_launch 边界二分下界修复(Monad 旧块返回 null);PID Monad 1966941 / HyperEVM 1961401 | U26D t106_nc/{mon,hl}_data | RUNNING | guards/guard_nc2_*.sh |
+| 2026-10-12T09:22:00Z | NDS ND每日摘要脚本+首份日报 | agy flash-medium;重启前因git EPERM启动失败,git恢复后重派 | wt-c2nevm-nc-verify / PID 33424 / 60min | RUNNING | NDS/SPEC.md |
