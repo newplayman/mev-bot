@@ -20,8 +20,9 @@ for l in sys.stdin:
     except Exception: ev.append("MALFORMED"); continue
     st=d.get("status",""); c[st]+=1
     if st in ("RUN_START","UNKNOWN","RECONCILED_NOT_ONCHAIN") or "BLOCK" in st or "ABORT" in st or st.startswith("RUN_END"):
-        ev.append(f"{d.get(\"timestamp_utc\",\"\")[11:19]} {st} nonce={d.get(\"nonce\")} {d.get(\"errorclass\",\"\")} {d.get(\"run_id\",\"\")}")
-print("; ".join(ev[:6]) + " | counts " + ",".join(f"{k}:{v}" for k,v in c.most_common()))')
+        ev.append(f"{d.get("timestamp_utc","")[11:19]} {st} nonce={d.get("nonce")} {d.get("errorclass","")} {d.get("run_id","")}")
+print("; ".join(ev[:6]) + " | counts " + ",".join(f"{k}:{v}" for k,v in c.most_common()))') || guard_fail "journal 解析脚本出错"
+    [ -n "$msg" ] || guard_fail "journal 解析结果为空"
     s_new=$(echo "$rows" | grep -c '"status": *"SETTLED"')
     if echo "$msg" | grep -qE "RUN_START|UNKNOWN|RECONCILED|BLOCK|ABORT|RUN_END" || { [ "$settled" -eq 0 ] && [ "$s_new" -gt 0 ]; }; then
       "$N" "[CHECK] c2-liq journalwatch +$n 行：$msg" || guard_fail "通知失败"
