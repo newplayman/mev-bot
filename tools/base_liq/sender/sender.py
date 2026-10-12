@@ -41,6 +41,7 @@ MORPHO_ABI_TYPES = [
 MORPHO_SIGNATURE = "liquidate((address,address,address,address,uint256),address,uint256,((uint8,address,bool,uint256)[]),uint256)"
 ROUTE_KIND = {"UNIV3_ABI": 0, "AERO_V2": 1, "RESERVED": 2}
 BASE_WETH = "0x4200000000000000000000000000000000000006"
+S1_BID_CAP_SAFE_KEYS = {"priority_cap_wei", "deployment_priority_fee_wei"}
 
 
 class SenderError(RuntimeError):
@@ -202,6 +203,9 @@ class Sender:
         self.live_approval = live_approval
         self.reviewed_after_three = reviewed_after_three
         self.s1_mode = bool(config.get("s1_mode", False))
+        if self.s1_mode and any(any(word in str(key).lower() for word in ("bid", "priority", "tip"))
+                                and str(key).lower() not in S1_BID_CAP_SAFE_KEYS for key in config):
+            raise SenderError("S1 bid-cap override configuration is forbidden")
         self.s1_live = self.s1_mode and config.get("live", False) is True
         self.s1_connection_gate = SerializedEndpointGate()
         self.endpoints = list(config["rpc_endpoints"])
@@ -324,7 +328,15 @@ class Sender:
             validate_s1_opportunity(opportunity,self.config.get("borrow_token_addresses",[]))
             eth_usd=self.current_eth_usd()
             check_s1_balance(int(self.cache["balance"]),eth_usd)
-            check_net_loss(self.s1_cumulative_net())
+            cumulative_net=self.s1_cumulative_net()
+            try:
+                check_net_loss(cumulative_net)
+            except S1GateError as exc:
+                self.breaker_file.parent.mkdir(parents=True,exist_ok=True)
+                breaker={"reason":str(exc),"cumulative_net_usd":cumulative_net,"utc_ns":time.time_ns()}
+                self.breaker_file.write_text(json.dumps(breaker,sort_keys=True)+"\n",encoding="utf-8")
+                self.event("circuit_breaker",reason=str(exc),cumulative_net_usd=cumulative_net)
+                raise CircuitBreaker(str(exc)) from exc
             attempts=self.s1_daily_attempts()
             check_daily_attempts(attempts)
             check_human_review(self.s1_total_attempts(),self.reviewed_after_three)
@@ -753,7 +765,8 @@ class Sender:
                "loan_token":submission.get("loan_token"),
                "s0_reference":submission.get("s0_reference"),
                "early_health_check_revert":early_health_revert,
-               "opp_to_send_ms": submission["opp_to_send_ms"],"utc_day":today_utc()}
+               "opp_to_send_ms": submission["opp_to_send_ms"],"utc_day":today_utc(),
+               "receipt":receipt}
         if self.s1_live:
             row.update({"realized_profit_usd":realized_profit_usd,"net_pnl_usd":net_pnl_usd,
                         "pnl_known":net_pnl_usd is not None,"gas_cost_usd":fee_row["cost_usd"]})

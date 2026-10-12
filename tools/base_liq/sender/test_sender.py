@@ -16,7 +16,7 @@ from eth_account import Account
 from eth_utils import to_checksum_address
 
 from sender import CircuitBreaker, Sender, SenderError, calculate_min_profit, calldata_for
-from crash_gate import (HIGH_GAS_LIMIT, LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS,
+from crash_gate import (LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS,
                         WINDOW_SECONDS, MorphoCrashGate)
 _T2_NOTIFY_TEST_PATCH = patch("sender.t2_notify_cgen")
 _CRASH_GATE_NOTIFY_TEST_PATCH = patch("crash_gate.t2_notify_cgen")
@@ -362,9 +362,13 @@ class S1FinalGateTests(unittest.TestCase):
         with self.assertRaisesRegex(S1GateError,r"\$500"):validate_opportunity(item,[item["market_params"]["loan_token"]])
     def test_priority_cap_is_min_of_ten_percent_and_150(self):
         tip,cost=calculate_s1_priority_fee(10,100_000,1_000_000_000,3000)
-        self.assertLessEqual(100_000*tip/1e18*3000,1.000001)
+        self.assertAlmostEqual(100_000*tip/1e18*3000,1.0,places=6)
         tip,_=calculate_s1_priority_fee(100,100_000,1_000_000_000,3000)
-        self.assertLessEqual(100_000*tip/1e18*3000,1.500001)
+        self.assertAlmostEqual(100_000*tip/1e18*3000,1.5,places=6)
+    def test_sender_rejects_priority_cap_raising_configuration(self):
+        with tempfile.TemporaryDirectory() as td, self.assertRaisesRegex(SenderError,"bid-cap override"):
+            Sender({"s1_mode":True,"live":True,"chain_id":8453,"rpc_endpoints":["http://127.0.0.1"],
+                "work_dir":td,"key_path":str(Path(td)/"key"),"priority_cap_usd":100})
     def test_daily_gas_attempt_loss_balance_and_stop_switch(self):
         check_daily_gas(2,1,1)
         with self.assertRaisesRegex(S1GateError,r"\$4"):check_daily_gas(3,1,0.01)
@@ -453,7 +457,7 @@ class MorphoCrashGateTests(unittest.TestCase):
             self.assertFalse(result["triggered"])
             self.assertFalse(gate.paused)
 
-    def test_pause_does_not_auto_clear_and_crash_day_high_gas_cannot_be_enabled(self):
+    def test_pause_does_not_auto_clear_and_user_resume_allows_685k_gas(self):
         rows=[json.loads(line) for line in self.FIXTURE.read_text().splitlines() if line.strip()]
         start=float(rows[0]["block_timestamp"])
         with tempfile.TemporaryDirectory() as td:
@@ -467,9 +471,7 @@ class MorphoCrashGateTests(unittest.TestCase):
             with self.assertRaisesRegex(S1GateError,"explicit user decision"):
                 reloaded.resume_after_user_decision(acknowledged=False)
             reloaded.resume_after_user_decision(acknowledged=True)
-            with self.assertRaisesRegex(S1GateError,"high-gas S1 tier is disabled"):
-                reloaded.require_s1_allowed(HIGH_GAS_LIMIT,today_utc=reloaded.crash_day)
-            reloaded.require_s1_allowed(HIGH_GAS_LIMIT-1,today_utc=reloaded.crash_day)
+            reloaded.require_s1_allowed(685_000,today_utc=reloaded.crash_day)
 
     def test_rpc_log_filter_requires_morpho_blue_and_liquidate_topic(self):
         valid={"address":MORPHO_BLUE_ADDRESS,"topics":[LIQUIDATE_TOPIC],

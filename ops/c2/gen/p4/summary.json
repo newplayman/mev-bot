@@ -1,0 +1,60 @@
+{
+  "could_send_records_count": 40,
+  "estimated_win_share": {
+    "total_sample_gross_usd": 23314.3,
+    "win_count": 5,
+    "win_gross_share_pct": 2.5,
+    "win_gross_usd": 581.93,
+    "win_profit_est_usd": 579.44,
+    "win_share_pct": 12.5
+  },
+  "generated_at_utc": "2026-10-12T12:48:33.633719+00:00",
+  "limits_and_unknowns": {
+    "broadcast_status": "broadcast=false for all transactions",
+    "historical_fb_boundary": "tx_index / total_tx subblock proxy used for historical flashblock index",
+    "signer_key": "Temporary test key at out/test_key (chmod 600, non-production)",
+    "unknown_fields": [
+      "mempool_private_flow",
+      "exact_flashblock_bundle_builder_delay"
+    ]
+  },
+  "placement_breakdown": {
+    "opponent_lead_delta_lt_0": 23,
+    "our_lead_delta_gt_0": 1,
+    "same_flashblock_delta_eq_0": 16
+  },
+  "placement_delta_distribution": {
+    "delta_-1": 22,
+    "delta_-2": 1,
+    "delta_0": 16,
+    "delta_1": 1
+  },
+  "priority_fee_comparison": {
+    "our_bidding_rule": "min(10% * est_profit, $1.50)",
+    "our_fee_greater_or_equal_count": 8,
+    "our_fee_greater_or_equal_pct": 20.0
+  },
+  "queue_latency_ms": {
+    "max": 40.811,
+    "p50": 10.085,
+    "p90": 28.959,
+    "p95": 34.849,
+    "p99": 39.97
+  },
+  "rpc_gate_stats": {
+    "endpoint": "https://mainnet.base.org",
+    "request_limit": 1500,
+    "total_requests": 13,
+    "trip_reason": "none",
+    "tripped": false
+  },
+  "sampling_rule": "Top 40 liquidation events in 10/08 wave (blocks 52341233-52346290) weighted by gross bonus USD",
+  "task": "P4 10/08 Crash Wave Timed Replay",
+  "timing_replay": {
+    "burst_density_queueing": true,
+    "inter_event_delay_preserved": true,
+    "speedup_factor_k": 600.0,
+    "wall_clock_elapsed_s": 9.998
+  },
+  "total_events_sampled": 40
+}

@@ -23,7 +23,6 @@ LIQUIDATE_TOPIC = "0x" + keccak(
 ).hex()
 WINDOW_SECONDS = 60
 BURST_LIMIT = 3  # trigger only when count is strictly greater than 3
-HIGH_GAS_LIMIT = 500_000  # fixed ceiling for same-day recovery; config cannot raise it
 
 
 def _event_identity(row: dict[str, Any]) -> str:
@@ -146,13 +145,10 @@ class MorphoCrashGate:
             return {"count_60s": count, "paused": self.paused, "triggered": triggered,
                     "crash_day": self.crash_day, "event_ids": [ident for _, ident, _ in ingested]}
 
-    def require_s1_allowed(self, gas_limit: int, *, today_utc: str | None = None) -> None:
+    def require_s1_allowed(self, gas_limit: int = 0, *, today_utc: str | None = None) -> None:
         with self.lock:
             if self.paused:
                 raise S1GateError(f"Morpho crash pause is latched: {self.reason or 'manual review required'}")
-            day = today_utc or datetime.now(timezone.utc).date().isoformat()
-            if self.crash_day == day and int(gas_limit) >= HIGH_GAS_LIMIT:
-                raise S1GateError(f"high-gas S1 tier is disabled on crash day (gas_limit >= {HIGH_GAS_LIMIT})")
 
     def resume_after_user_decision(self, *, acknowledged: bool) -> None:
         if acknowledged is not True:

@@ -100,3 +100,8 @@
 | 2026-10-12T13:4xZ | P7c 口径更正（高档=优先费档；去 ≥500k 拒发，优先费上限固定且配置不可抬高；恢复后 685k gas 可过） | codex（队列送达） | — | 已派 | INBOX 12:40Z |
 | 2026-10-12T13:5xZ | P2 实盘配置 + prelaunch_check | agy flash-medium | 67360 | ACCEPT 交一级审：s1_config.live.json（live=false，live_host_id=TBD_TIER1，合约地址待部署）；c2 复核 ETH/USD feed 0x7104…Bb70 description="ETH / USD"、EURC symbol 一致；prelaunch a–d 实现，e 历史 stateOverride 公共端点不支持 → SKIPPED_ENDPOINT（未伪造 PASS）；单测通过。已合入 e5081504 | ops/c2/gen/p2/ |
 | 2026-10-12T14:0xZ | P2b prelaunch d 改测 LIVE_STOP_BASE + overall 三档（SKIPPED≠PASS） | agy flash-medium | wt-gen-c112-p2 / PID 89642 | 运行中 | INBOX 12:50Z |
+| 2026-10-12T14:2xZ | G3b | Haiku xhigh | wt-gen-c112-g3h a5d48be2 → fcf75916 | ACCEPT：30/30；当前观察名单全尘埃 → 0 模板属实 | REPORT-C112-G3B-P4.md |
+| 2026-10-12T14:2xZ | P4 10/08 定时回放 | agy flash-high | 83523 | 有界接受：40 条本可发送；可赢 5/40（毛利 2.5%），对手优先费远超 $1.50；est_profit 未用 G3a（偏差已记） | REPORT-C112-G3B-P4.md |
+| 2026-10-12T14:2xZ | P7c | codex | — | ACCEPT：去 ≥500k 拒发；优先费上限固定 min(10%,$1.50)（s1_gates.py:64–68 超限即拒），配置含抬高键拒启动；sender 全量 OK | REPORT-P7c.md |
+| 2026-10-12T14:2xZ | P2b | agy flash-medium | 89642 | ACCEPT：d 改测 LIVE_STOP_BASE（放文件停、未签名；不放不停）；overall PASS/PASS_WITH_SKIPS/FAIL 退出码 0/2/1；15/15；合入 49d566cf | — |
+| 2026-10-12T14:2xZ | P3 c2 实跑 r1/r2 | c2（本地计数代理 key2 cap 15k CU） | — | BLOCKED：部署步骤 deploy_s1 urlopen timeout=12 s，anvil 经 3 rps 代理拉状态超时；c2 让错误带 stderr（fork_rehearsal.py:235）；退回 codex P3b 放宽 anvil 模式超时 | forkproxy/p3_* |
