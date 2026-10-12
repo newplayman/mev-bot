@@ -409,7 +409,8 @@ class S1FinalGateTests(unittest.TestCase):
     def test_status_and_gas_threshold_classify_early_health_reverts(self):
         self.assertTrue(is_early_health_revert({"status":0,"gasUsed":74_914}))
         self.assertTrue(is_early_health_revert({"status":"0x0","gasUsed":"0x1869f"}))
-        self.assertFalse(is_early_health_revert({"status":0,"gasUsed":100_000}))
+        self.assertTrue(is_early_health_revert({"status":0,"gasUsed":129_999}))
+        self.assertFalse(is_early_health_revert({"status":0,"gasUsed":130_000}))
         self.assertFalse(is_early_health_revert({"status":1,"gasUsed":50_000}))
     def test_health_guard_reverts_are_separate_from_s1_attempt_counter(self):
         with tempfile.TemporaryDirectory() as td:

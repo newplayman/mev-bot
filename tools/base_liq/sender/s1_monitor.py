@@ -25,6 +25,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
+from s1_gates import (NORMAL_DAILY_GAS_CAP_USD,CRASH_TIER_DAILY_GAS_CAP_USD,
+                      TOTAL_DAILY_GAS_CAP_USD,CRASH_TIER_ATTEMPT_WINDOW_SECONDS,
+                      CRASH_TIER_ATTEMPT_WINDOW_LIMIT)
 
 USER_AGENT = "c112-s1-monitor/1.0"
 DEFAULT_RPC = "https://mainnet.base.org"
@@ -175,7 +178,10 @@ class S1Monitor:
             return {"paused": False}
         try:
             data = json.loads(state_file.read_text(encoding="utf-8"))
-            return {"paused": data.get("paused") is True, "reason": data.get("reason"), "data": data}
+            remaining=max(0.0,float(data.get("cooldown_until",0) or 0)-self.clock()) if data.get("crash_tier")=="cooling" else 0.0
+            return {"paused": data.get("paused") is True, "reason": data.get("reason"),
+                    "crash_tier":data.get("crash_tier","off"),"window_id":data.get("crash_window_id"),
+                    "cooldown_remaining_s":remaining,"data": data}
         except Exception as exc:
             return {"paused": True, "error": f"corrupt crash_gate state: {exc}"}
 
@@ -207,13 +213,14 @@ class S1Monitor:
         }
 
     def check_daily_gas_and_attempts(self, today_str: str | None = None) -> dict[str, Any]:
-        """Check daily gas vs $4 cap and daily attempts vs 20 cap."""
+        """Check normal/crash tier ledgers and the combined $10 daily gas cap."""
         if today_str is None:
             today_str = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
         # 1. Daily gas from fees.jsonl
         fees_file = self.work_dir / "fees.jsonl"
         daily_gas_usd = 0.0
+        fee_crash_gas_usd=0.0
         if fees_file.exists():
             try:
                 for line in fees_file.read_text(encoding="utf-8").splitlines():
@@ -221,9 +228,26 @@ class S1Monitor:
                         continue
                     row = json.loads(line)
                     if row.get("utc_day") == today_str:
-                        daily_gas_usd += float(row.get("cost_usd", 0.0))
+                        cost=float(row.get("cost_usd", 0.0))
+                        daily_gas_usd += cost
+                        if row.get("tier")=="crash":fee_crash_gas_usd+=cost
             except Exception:
                 pass
+
+        crash_gas_usd=0.0
+        crash_ledger=self.work_dir/"crash_tier_ledger.jsonl"
+        try:
+            if crash_ledger.exists():
+                for line in crash_ledger.read_text(encoding="utf-8").splitlines():
+                    if not line.strip():continue
+                    row=json.loads(line)
+                    if row.get("kind")=="settlement" and row.get("utc_day")==today_str:
+                        crash_gas_usd+=float(row.get("gas_cost_usd",0))
+        except Exception:
+            crash_gas_usd=float("inf")
+        if abs(crash_gas_usd-fee_crash_gas_usd)>1e-6:
+            crash_gas_usd=float("inf")
+        normal_gas_usd=max(0.0,daily_gas_usd-crash_gas_usd)
 
         # 2. Daily attempts from attempts.jsonl
         attempts_file = self.work_dir / "attempts.jsonl"
@@ -239,14 +263,39 @@ class S1Monitor:
             except Exception:
                 pass
 
-        gas_exceeded = daily_gas_usd > 4.0
+        normal_exceeded=normal_gas_usd>NORMAL_DAILY_GAS_CAP_USD
+        crash_exceeded=crash_gas_usd>CRASH_TIER_DAILY_GAS_CAP_USD
+        combined_exceeded=daily_gas_usd>TOTAL_DAILY_GAS_CAP_USD
+        gas_exceeded=normal_exceeded or crash_exceeded or combined_exceeded
         attempts_exceeded = daily_attempts >= 20
+
+        tier_state=self.check_crash_gate()
+        recent_crash_attempts=0
+        try:
+            now=self.clock()
+            if crash_ledger.exists():
+                recent_crash_attempts=sum(1 for line in crash_ledger.read_text(encoding="utf-8").splitlines() if line.strip()
+                    and (lambda row:row.get("kind")=="attempt" and 0<=now-float(row.get("timestamp",0))<CRASH_TIER_ATTEMPT_WINDOW_SECONDS)(json.loads(line)))
+        except Exception:
+            recent_crash_attempts=CRASH_TIER_ATTEMPT_WINDOW_LIMIT
 
         return {
             "utc_day": today_str,
             "daily_gas_usd": daily_gas_usd,
-            "gas_limit_usd": 4.0,
+            "gas_limit_usd": TOTAL_DAILY_GAS_CAP_USD,
             "gas_exceeded": gas_exceeded,
+            "normal_daily_gas_usd":normal_gas_usd,
+            "normal_gas_limit_usd":NORMAL_DAILY_GAS_CAP_USD,
+            "normal_gas_exceeded":normal_exceeded,
+            "crash_tier_daily_gas_usd":crash_gas_usd,
+            "crash_tier_gas_limit_usd":CRASH_TIER_DAILY_GAS_CAP_USD,
+            "crash_tier_gas_exceeded":crash_exceeded,
+            "combined_gas_exceeded":combined_exceeded,
+            "crash_tier":tier_state.get("crash_tier","off"),
+            "crash_tier_cooldown_remaining_s":tier_state.get("cooldown_remaining_s",0),
+            "crash_tier_attempts_10m":recent_crash_attempts,
+            "crash_tier_attempt_limit_10m":CRASH_TIER_ATTEMPT_WINDOW_LIMIT,
+            "crash_tier_attempts_exceeded":recent_crash_attempts>=CRASH_TIER_ATTEMPT_WINDOW_LIMIT,
             "daily_attempts": daily_attempts,
             "attempt_limit": 20,
             "attempts_exceeded": attempts_exceeded,
@@ -275,7 +324,7 @@ class S1Monitor:
         if cb["latched"]:
             issues.append(f"Circuit breaker is LATCHED: {cb.get('data', {}).get('reason', cb.get('error'))}")
 
-        if cg["paused"]:
+        if cg["paused"] and cg.get("crash_tier") not in {"armed","active"}:
             issues.append(f"P7 Morpho crash gate is PAUSED: {cg.get('reason', cg.get('error'))}")
 
         if bal["status"] == "HALTED":
@@ -284,7 +333,10 @@ class S1Monitor:
             issues.append(f"Wallet balance ${bal['balance_usd']:.2f} < $45 (WARNING)")
 
         if limits["gas_exceeded"]:
-            issues.append(f"Daily gas ${limits['daily_gas_usd']:.2f} exceeded cap $4.0")
+            issues.append(f"Daily gas normal=${limits['normal_daily_gas_usd']:.2f}/$4, crash=${limits['crash_tier_daily_gas_usd']:.2f}/$6, total=${limits['daily_gas_usd']:.2f}/$10")
+
+        if limits["crash_tier_attempts_exceeded"]:
+            issues.append(f"Crash-tier rolling 10-minute attempts reached {limits['crash_tier_attempts_10m']}/10")
 
         if limits["attempts_exceeded"]:
             issues.append(f"Daily attempts {limits['daily_attempts']} reached cap 20")
@@ -299,6 +351,7 @@ class S1Monitor:
             "heartbeat": hb,
             "circuit_breaker": cb,
             "crash_gate": cg,
+            "crash_tier":cg.get("crash_tier","off"),
             "balance": bal,
             "limits": limits,
             "issues": issues,

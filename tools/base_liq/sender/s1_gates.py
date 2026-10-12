@@ -7,7 +7,15 @@ class S1GateError(RuntimeError): pass
 
 BORROW_TOKENS = {"usdc", "weth", "eurc", "cbbtc"}
 ORACLES = {"chainlink", "morpho_official_adapter"}
-EARLY_REVERT_GAS_CAP = 100_000
+EARLY_REVERT_GAS_CAP = 130_000
+NORMAL_DAILY_GAS_CAP_USD = 4.0
+CRASH_TIER_DAILY_GAS_CAP_USD = 6.0
+TOTAL_DAILY_GAS_CAP_USD = 10.0
+CRASH_TIER_REPAY_CAP_USD = 200.0
+CRASH_TIER_ROUTE_DEPTH_MULTIPLE = 3.0
+CRASH_TIER_ATTEMPT_WINDOW_SECONDS = 600
+CRASH_TIER_ATTEMPT_WINDOW_LIMIT = 10
+CRASH_TIER_COOLDOWN_SECONDS = 1800
 
 def validate_live_config(config:dict[str,Any],ack:bool,hostname:str)->None:
     if config.get("live") is not True: raise S1GateError("LIVE must be explicitly true")
@@ -32,7 +40,8 @@ def _finite_positive(value:Any,label:str)->float:
     if not math.isfinite(number) or number<=0: raise S1GateError(f"{label} must be positive")
     return number
 
-def validate_opportunity(opportunity:dict[str,Any],borrow_token_addresses:list[str]|None=None)->None:
+def validate_opportunity(opportunity:dict[str,Any],borrow_token_addresses:list[str]|None=None,
+                         tier:str="normal")->None:
     if opportunity.get("s1_eligible") is not True:
         raise S1GateError("opportunity generator did not mark this template S1 eligible")
     mp=opportunity.get("market_params") or {}
@@ -49,11 +58,12 @@ def validate_opportunity(opportunity:dict[str,Any],borrow_token_addresses:list[s
     oracle=str(collateral.get("oracle_type","" )).lower()
     if oracle not in ORACLES: raise S1GateError("collateral oracle must be Chainlink or Morpho official adapter")
     repay=_finite_positive(opportunity.get("repay_usd"),"repay_usd")
-    tier=str(collateral.get("tier","secondary")).lower()
-    cap=500.0 if tier=="mainstream" else 200.0
+    collateral_tier=str(collateral.get("tier","secondary")).lower()
+    cap=CRASH_TIER_REPAY_CAP_USD if tier=="crash" else (500.0 if collateral_tier=="mainstream" else 200.0)
     if repay>cap: raise S1GateError(f"repay exceeds ${cap:.0f} collateral tier limit")
     depth=_finite_positive(opportunity.get("route_depth_usd"),"route_depth_usd")
-    if depth+1e-9 < 2*repay: raise S1GateError("route quote depth must be at least 2x repay")
+    multiple=CRASH_TIER_ROUTE_DEPTH_MULTIPLE if tier=="crash" else 2.0
+    if depth+1e-9 < multiple*repay: raise S1GateError(f"route quote depth must be at least {multiple:g}x repay")
     _finite_positive(opportunity.get("est_profit_usd"),"expected profit")
     _finite_positive(opportunity.get("loan_token_usd"),"loan token USD price")
 
@@ -68,8 +78,31 @@ def calculate_s1_priority_fee(profit_usd:float,gas_limit:int,base_fee_wei:int,et
     if priority_cost>tip_budget+1e-9: raise S1GateError("priority fee exceeds min(10% profit, $1.50)")
     return priority,total_cost
 
-def check_daily_gas(spent_usd:float,reserved_usd:float,next_usd:float)->None:
-    if spent_usd+reserved_usd+next_usd>4.0+1e-9: raise S1GateError("S1 daily gas cap $4 would be exceeded")
+def check_daily_gas(spent_usd:float,reserved_usd:float,next_usd:float,cap_usd:float=NORMAL_DAILY_GAS_CAP_USD,
+                   label:str="S1")->None:
+    if spent_usd+reserved_usd+next_usd>cap_usd+1e-9: raise S1GateError(f"{label} daily gas cap ${cap_usd:g} would be exceeded")
+
+def check_crash_tier_frequency(attempt_timestamps:list[float],now:float)->None:
+    recent=sum(1 for stamp in attempt_timestamps if 0<=now-float(stamp)<CRASH_TIER_ATTEMPT_WINDOW_SECONDS)
+    if recent>=CRASH_TIER_ATTEMPT_WINDOW_LIMIT:
+        raise S1GateError("crash-tier rolling 10-minute attempt cap 10 reached")
+
+def calculate_crash_tier_min_profit(gas_limit:int,max_fee_per_gas:int,eth_usd:float,
+                                    loan_token_usd:float,loan_token_decimals:int,
+                                    expected_l1_fee_wei:int=0)->int:
+    """Crash-tier minProfit is max(5 x gas cost, $10), in loan-token base units."""
+    from decimal import Decimal, ROUND_CEILING
+    if gas_limit<=0 or max_fee_per_gas<=0 or expected_l1_fee_wei<0:
+        raise S1GateError("crash-tier gas inputs must be positive")
+    try:
+        eth_price=Decimal(str(eth_usd));loan_price=Decimal(str(loan_token_usd));decimals=int(loan_token_decimals)
+    except (TypeError,ValueError,ArithmeticError) as exc:
+        raise S1GateError("crash-tier token price/decimals are invalid") from exc
+    if not eth_price.is_finite() or eth_price<=0 or not loan_price.is_finite() or loan_price<=0 or not 1<=decimals<=36:
+        raise S1GateError("crash-tier token price/decimals are invalid")
+    gas_usd=Decimal(gas_limit*max_fee_per_gas+expected_l1_fee_wei)/Decimal(10**18)*eth_price
+    amount=max(Decimal(5)*gas_usd,Decimal(10))/loan_price*Decimal(10**decimals)
+    return int(amount.to_integral_value(rounding=ROUND_CEILING))
 def check_daily_attempts(attempts:int)->None:
     if attempts>=20: raise S1GateError("S1 daily attempt cap 20 reached")
 def check_net_loss(cumulative_net_usd:float)->None:

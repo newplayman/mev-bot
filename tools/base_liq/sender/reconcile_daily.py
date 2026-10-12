@@ -20,10 +20,13 @@ def gated(gate,fn):
         except S1GateError:raise
         except Exception:
             if attempt==5:raise
-def reconcile_rows(results:list[dict],fees:list[dict],day:str,contract:str,decimals:dict[str,int],prices:dict[str,float],eth_usd:float=0)->dict:
+def reconcile_rows(results:list[dict],fees:list[dict],day:str,contract:str,decimals:dict[str,int],prices:dict[str,float],eth_usd:float=0,
+                   window_id:str|None=None)->dict:
     fee_map={x["tx_hash"].lower():x for x in fees}; rows=[];unknown=[]
     for row in results:
-        if row.get("utc_day")!=day:continue
+        if window_id:
+            if row.get("crash_tier_window_id")!=window_id:continue
+        elif row.get("utc_day")!=day:continue
         fee=fee_map.get(row["tx_hash"].lower())
         receipt=row.get("receipt")
         if fee is None or not receipt:unknown.append(row["tx_hash"]);continue
@@ -42,12 +45,15 @@ def reconcile_rows(results:list[dict],fees:list[dict],day:str,contract:str,decim
                      "gas_cost_usd":chain_cost if chain_cost is not None else fee_cost,
                      "fee_ledger_delta_usd":None if chain_cost is None else fee_cost-chain_cost,
                      "net_usd":profit-(chain_cost if chain_cost is not None else fee_cost)})
-    return {"utc_day":day,"transactions":rows,"unknown":unknown,
+    result={"utc_day":day,"transactions":rows,"unknown":unknown,
             "net_pnl_usd":sum(x["net_usd"] for x in rows) if not unknown else None,
             "reconciled":not unknown}
+    if window_id:result["crash_window_id"]=window_id
+    return result
 def main()->int:
     ap=argparse.ArgumentParser();ap.add_argument("--config",type=Path,required=True);ap.add_argument("--work-dir",type=Path,required=True)
-    ap.add_argument("--day",default=datetime.datetime.now(datetime.timezone.utc).date().isoformat());a=ap.parse_args()
+    ap.add_argument("--day",default=datetime.datetime.now(datetime.timezone.utc).date().isoformat())
+    ap.add_argument("--window",help="reconcile only crash-tier transactions from this authorized window ID");a=ap.parse_args()
     cfg=json.loads(a.config.read_text());url=cfg["rpc_endpoints"][0];gate=SerializedEndpointGate()
     rpc_timeout=600 if cfg.get("anvil_rehearsal") is True else 15
     def rpc_request(method,params):return rpc(url,method,params,timeout=rpc_timeout)
@@ -63,12 +69,14 @@ def main()->int:
     results=[json.loads(x) for x in result_path.read_text().splitlines() if x.strip()] if result_path.exists() else []
     fees=[json.loads(x) for x in fee_path.read_text().splitlines() if x.strip()] if fee_path.exists() else []
     for row in results:
-        if row.get("utc_day")==a.day and row.get("tx_hash"):
+        selected=(row.get("crash_tier_window_id")==a.window) if a.window else row.get("utc_day")==a.day
+        if selected and row.get("tx_hash"):
             row["receipt"]=gated(gate,lambda h=row["tx_hash"]:rpc_request("eth_getTransactionReceipt",[h])) or {}
-    out=reconcile_rows(results,fees,a.day,cfg["contract_address"],cfg["loan_token_decimals_by_address"],cfg["loan_token_usd_by_address"],float(cfg["eth_usd"]))
-    wallet=cfg["wallet_address"];out["wallet_eth_wei"]=str(int(gated(gate,lambda:rpc_request("eth_getBalance",[wallet,"latest"])),16))
+    out=reconcile_rows(results,fees,a.day,cfg["contract_address"],cfg["loan_token_decimals_by_address"],cfg["loan_token_usd_by_address"],float(cfg["eth_usd"]),a.window)
+    wallet=cfg.get("wallet_address") or cfg.get("hot_wallet")
+    out["wallet_eth_wei"]=str(int(gated(gate,lambda:rpc_request("eth_getBalance",[wallet,"latest"])),16)) if wallet else None
     token_balances={}
-    for address in [cfg["contract_address"],wallet]:
+    for address in [cfg["contract_address"],wallet] if wallet else [cfg["contract_address"]]:
         token_balances[address]={}
         for token in cfg["loan_token_addresses"]:
             token_call={"to":token,"data":"0x70a08231"+"0"*24+address.lower().removeprefix("0x")}

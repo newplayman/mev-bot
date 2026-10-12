@@ -7,6 +7,8 @@ import concurrent.futures
 import json
 import math
 import os
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -23,6 +25,9 @@ from eth_utils import keccak, to_checksum_address
 from s1_gates import (S1GateError, SerializedEndpointGate, calculate_s1_priority_fee,
                       check_balance as check_s1_balance, check_daily_attempts,
                       check_daily_gas, check_live_stop, check_net_loss,
+                      check_crash_tier_frequency, calculate_crash_tier_min_profit,
+                      NORMAL_DAILY_GAS_CAP_USD, CRASH_TIER_DAILY_GAS_CAP_USD,
+                      TOTAL_DAILY_GAS_CAP_USD,
                       check_human_review, check_runtime_window,
                       is_early_health_revert,
                       realized_profit_from_receipt, validate_live_config,
@@ -194,8 +199,13 @@ def is_loopback_127(url: str) -> bool:
 
 class Sender:
     def __init__(self, config: dict[str, Any], *, live_approval: bool = False,
-                 environ: dict[str, str] | None = None, reviewed_after_three: bool = False):
+                 environ: dict[str, str] | None = None, reviewed_after_three: bool = False,
+                 crash_tier_ack: str | None = None, config_path: Path | None = None):
         self.config = config
+        self.config_path = Path(config_path) if config_path else None
+        self.crash_tier_ack = (str(crash_tier_ack).strip() or None) if crash_tier_ack else None
+        if self.crash_tier_ack and config.get("s1_mode") is not True:
+            raise SenderError("crash-tier acknowledgment is valid only in S1 mode")
         legacy_price_keys = {"eth_per_loan_token", "loan_token_decimals"} & set(config)
         if legacy_price_keys:
             raise SenderError("obsolete single-token price config keys are forbidden: " + ", ".join(sorted(legacy_price_keys)))
@@ -206,6 +216,27 @@ class Sender:
         if self.s1_mode and any(any(word in str(key).lower() for word in ("bid", "priority", "tip"))
                                 and str(key).lower() not in S1_BID_CAP_SAFE_KEYS for key in config):
             raise SenderError("S1 bid-cap override configuration is forbidden")
+        forbidden_tier_keys = {"crash_tier_repay_usd", "crash_tier_min_profit_usd",
+            "crash_tier_min_profit_gas_multiple", "crash_tier_depth_multiple",
+            "crash_tier_daily_gas_limit_usd", "crash_tier_attempt_limit",
+            "crash_tier_attempt_window_s", "crash_tier_revert_limit",
+            "crash_tier_cooldown_s", "daily_gas_total_limit_usd",
+            "normal_daily_gas_limit_usd"}
+        def raises_crash_tier_limit(key:Any)->bool:
+            normalized=str(key).lower().replace("-","_")
+            if normalized in forbidden_tier_keys or "crash_tier_" in normalized:
+                return True
+            if normalized=="daily_gas_limit_usd":
+                try:return float(config[key])>NORMAL_DAILY_GAS_CAP_USD
+                except (TypeError,ValueError):return True
+            if "crash" in normalized and any(word in normalized for word in
+                    ("cap","limit","repay","profit","depth","attempt","cooldown","revert","frequency")):
+                return True
+            if "daily" in normalized and "gas" in normalized and any(word in normalized for word in ("cap","limit")):
+                return True
+            return False
+        if self.s1_mode and any(raises_crash_tier_limit(key) for key in config):
+            raise SenderError("S1 crash-tier parameter override configuration is forbidden")
         self.s1_live = self.s1_mode and config.get("live", False) is True
         self.s1_connection_gate = SerializedEndpointGate()
         self.endpoints = list(config["rpc_endpoints"])
@@ -223,6 +254,7 @@ class Sender:
         self.results_file = self.work_dir / "results.jsonl"
         self.dedup_file = self.work_dir / "dedup.jsonl"
         self.attempts_file = self.work_dir / "attempts.jsonl"
+        self.crash_tier_ledger_file = self.work_dir / "crash_tier_ledger.jsonl"
         self.s1_state_file = self.work_dir / "s1_state.json"
         self.opening_balances_file = self.work_dir / "opening_balances.json"
         self.s0_reference_cache: dict[str,dict[str,Any]] = {}
@@ -233,6 +265,7 @@ class Sender:
         self.cache: dict[str, Any] = {}
         self.signal_base_fee_seq = 0
         self.reserved_budget_usd = 0.0
+        self.reserved_crash_budget_usd = 0.0
         self.reserved_balance_wei = 0
         self.dedup_cache: dict[str, int] = {}
         self.prefetch_stop = threading.Event()
@@ -302,6 +335,59 @@ class Sender:
         early={r.get("tx_hash") for r in rows if r.get("kind")=="outcome" and r.get("early_health_check_revert")}
         return sum(1 for r in rows if r.get("utc_day")==today_utc() and r.get("kind","attempt")=="attempt" and r.get("tx_hash") not in early)
 
+    def crash_tier_rows(self)->list[dict[str,Any]]:
+        if not self.crash_tier_ledger_file.exists():return []
+        rows=[]
+        with self.crash_tier_ledger_file.open(encoding="utf-8") as stream:
+            for line in stream:
+                if not line.strip():continue
+                row=json.loads(line)
+                if row.get("tier")!="crash":raise CircuitBreaker("crash-tier ledger contains an invalid tier")
+                rows.append(row)
+        return rows
+
+    def crash_tier_daily_gas(self,day:str|None=None)->float:
+        day=day or today_utc()
+        ledger_total=sum(float(row.get("gas_cost_usd",0)) for row in self.crash_tier_rows()
+                         if row.get("kind")=="settlement" and row.get("utc_day")==day)
+        fee_total=0.0
+        if self.fees_file.exists():
+            for line in self.fees_file.read_text(encoding="utf-8").splitlines():
+                if not line.strip():continue
+                row=json.loads(line)
+                if row.get("utc_day")==day and row.get("tier")=="crash":
+                    fee_total+=float(row.get("cost_usd",0))
+        if abs(ledger_total-fee_total)>1e-6:
+            raise CircuitBreaker("crash-tier gas ledger does not match fee ledger")
+        return ledger_total
+
+    def crash_tier_recent_attempts(self,now:float|None=None)->list[float]:
+        now=time.time() if now is None else float(now)
+        return [float(row["timestamp"]) for row in self.crash_tier_rows()
+                if row.get("kind")=="attempt" and float(row.get("timestamp",0))>0
+                and 0<=now-float(row["timestamp"])<600]
+
+    def reconcile_crash_window(self,window_id:str,script_path:Path|None=None)->dict[str,Any]:
+        """Reconcile the just-exited crash window and report its result."""
+        reconcile_script=script_path or Path(__file__).resolve().with_name("reconcile_daily.py")
+        config_path=self.config_path
+        if config_path is None:
+            config_path=self.work_dir/"crash-tier-reconcile-config.json"
+            config_path.parent.mkdir(parents=True,exist_ok=True)
+            config_path.write_text(json.dumps(self.config,sort_keys=True)+"\n",encoding="utf-8")
+        completed=subprocess.run([os.environ.get("C112_PYTHON",sys.executable),str(reconcile_script),
+            "--config",str(config_path),"--work-dir",str(self.work_dir),"--window",window_id],
+            capture_output=True,text=True,check=False)
+        message=(f"[DONE] 崩盘窗口 {window_id} 对账完成" if completed.returncode==0 else
+                 f"[BLOCKED] 崩盘窗口 {window_id} 对账失败 (rc={completed.returncode})")
+        self.event("crash_tier_reconcile",window_id=window_id,returncode=completed.returncode,
+                   output=completed.stdout.strip()[:500])
+        t2_notify_cgen(message)
+        if completed.returncode!=0:
+            return {"status":"FAIL","returncode":completed.returncode,"stderr":completed.stderr[-500:]}
+        try:return json.loads(completed.stdout.strip())
+        except json.JSONDecodeError:return {"status":"FAIL","reason":"reconcile output is invalid JSON"}
+
     def s1_total_attempts(self)->int:
         if not self.attempts_file.exists():return 0
         rows=[json.loads(line) for line in self.attempts_file.read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -322,11 +408,8 @@ class Sender:
 
     def s1_validate_attempt(self,opportunity:dict[str,Any],gas_limit:int,base_fee:int)->int:
         try:
-            if self.cache.get("morpho_crash_monitor_ok") is not True:
-                raise S1GateError("Morpho crash monitor is unavailable; S1 fail closed")
-            self.crash_gate.require_s1_allowed(gas_limit)
-            validate_s1_opportunity(opportunity,self.config.get("borrow_token_addresses",[]))
             eth_usd=self.current_eth_usd()
+            # These global stops outrank crash-tier state and opportunity filters.
             check_s1_balance(int(self.cache["balance"]),eth_usd)
             cumulative_net=self.s1_cumulative_net()
             try:
@@ -337,6 +420,13 @@ class Sender:
                 self.breaker_file.write_text(json.dumps(breaker,sort_keys=True)+"\n",encoding="utf-8")
                 self.event("circuit_breaker",reason=str(exc),cumulative_net_usd=cumulative_net)
                 raise CircuitBreaker(str(exc)) from exc
+            if self.cache.get("morpho_crash_monitor_ok") is not True:
+                raise S1GateError("Morpho crash monitor is unavailable; S1 fail closed")
+            tier="crash" if self.crash_tier_ack else "normal"
+            self.crash_gate.require_s1_allowed(gas_limit,tier=tier)
+            validate_s1_opportunity(opportunity,self.config.get("borrow_token_addresses",[]),tier=tier)
+            if tier=="crash":
+                check_crash_tier_frequency(self.crash_tier_recent_attempts(),time.time())
             attempts=self.s1_daily_attempts()
             check_daily_attempts(attempts)
             check_human_review(self.s1_total_attempts(),self.reviewed_after_three)
@@ -475,7 +565,17 @@ class Sender:
                 if from_block <= head:
                     logs = self.endpoint_rpc(endpoint, "eth_getLogs", [{"address": MORPHO_BLUE_ADDRESS,
                         "topics": [LIQUIDATE_TOPIC], "fromBlock": hex(from_block), "toBlock": hex(head)}])
+                    before_tier=self.crash_gate.tier_status()
                     self.crash_gate.ingest(logs if isinstance(logs, list) else [])
+                    after_tier=self.crash_gate.tier_status()
+                    if before_tier["crash_tier"] in {"armed","active"} and after_tier["crash_tier"] in {"off","cooling"}:
+                        self.reconcile_crash_window(str(before_tier.get("window_id") or "unknown"))
+                else:
+                    before_tier=self.crash_gate.tier_status()
+                    self.crash_gate.ingest([])
+                    after_tier=self.crash_gate.tier_status()
+                    if before_tier["crash_tier"] in {"armed","active"} and after_tier["crash_tier"] in {"off","cooling"}:
+                        self.reconcile_crash_window(str(before_tier.get("window_id") or "unknown"))
                 self.crash_gate.set_last_scanned_block(head)
                 with self.cache_lock:self.cache["morpho_crash_monitor_ok"] = True
             except Exception as exc:
@@ -640,12 +740,25 @@ class Sender:
         estimated_fee_wei = gas_limit * max_fee + (int(self.config.get("expected_l1_fee_wei",0)) if self.s1_live else 0)
         eth_usd = self.current_eth_usd()
         estimated_usd = estimated_fee_wei / 1e18 * eth_usd
-        daily_cap=4.0 if self.s1_live else float(self.config["daily_gas_limit_usd"])
-        if today + self.reserved_budget_usd + estimated_usd > daily_cap:
-            raise SenderError("daily gas cap would be exceeded")
         if self.s1_live:
-            try:check_daily_gas(today,self.reserved_budget_usd,estimated_usd)
+            crash_tier=bool(self.crash_tier_ack)
+            crash_spent=self.crash_tier_daily_gas()
+            normal_spent=max(0.0,today-crash_spent)
+            try:
+                check_daily_gas(today,self.reserved_budget_usd,estimated_usd,
+                                TOTAL_DAILY_GAS_CAP_USD,"S1 combined")
+                if crash_tier:
+                    check_daily_gas(crash_spent,self.reserved_crash_budget_usd,estimated_usd,
+                                    CRASH_TIER_DAILY_GAS_CAP_USD,"Crash-tier")
+                else:
+                    normal_reserved=max(0.0,self.reserved_budget_usd-self.reserved_crash_budget_usd)
+                    check_daily_gas(normal_spent,normal_reserved,estimated_usd,
+                                    NORMAL_DAILY_GAS_CAP_USD,"S1 normal-tier")
             except S1GateError as exc:raise SenderError(str(exc)) from exc
+        else:
+            daily_cap=float(self.config["daily_gas_limit_usd"])
+            if today+self.reserved_budget_usd+estimated_usd>daily_cap:
+                raise SenderError("daily gas cap would be exceeded")
         min_balance = int(self.config.get("min_balance_wei", 0))
         if balance < min_balance + estimated_fee_wei:
             raise SenderError("wallet balance is below configured floor plus estimated gas")
@@ -657,14 +770,30 @@ class Sender:
             opportunity.get("market_params", {}).get("loan_token_decimals", configured_decimals))
         if self.s1_live and loan_decimals is None:
             raise SenderError("loan token decimals are unavailable")
-        min_profit = calculate_min_profit(
-            gas_limit, max_fee, eth_usd, opportunity,
-            self.config.get("loan_token_decimals_by_address", {}),
-            self.config.get("loan_token_usd_by_address", {}),
-            self.config.get("borrow_token_addresses", []),
-            float(self.config.get("revert_probability", 0.5)),
-            int(self.config.get("expected_l1_fee_wei", 0)),
-            self.cache.get("eth_usd") if self.s1_live and self.cache.get("eth_usd_guard_ok") is True else None)
+        if self.s1_live and self.crash_tier_ack:
+            symbol=str(opportunity["market_params"].get("loan_token_symbol","")).lower()
+            if configured_decimals is None or int(loan_decimals)!=int(configured_decimals):
+                raise SenderError("crash-tier loan token decimals do not match the configured token")
+            if symbol=="weth":
+                if loan_token_address!=BASE_WETH:
+                    raise SenderError("WETH loan token address is not canonical Base WETH")
+                loan_price=float(self.cache.get("eth_usd",0))
+            else:
+                loan_price=next((float(price) for address,price in self.config.get("loan_token_usd_by_address",{}).items()
+                                 if str(address).lower()==loan_token_address),0.0)
+                if float(opportunity.get("loan_token_usd",0))!=loan_price:
+                    raise SenderError("opportunity loan_token_usd does not match configuration")
+            min_profit=calculate_crash_tier_min_profit(gas_limit,max_fee,eth_usd,loan_price,
+                int(loan_decimals),int(self.config.get("expected_l1_fee_wei",0)))
+        else:
+            min_profit = calculate_min_profit(
+                gas_limit, max_fee, eth_usd, opportunity,
+                self.config.get("loan_token_decimals_by_address", {}),
+                self.config.get("loan_token_usd_by_address", {}),
+                self.config.get("borrow_token_addresses", []),
+                float(self.config.get("revert_probability", 0.5)),
+                int(self.config.get("expected_l1_fee_wei", 0)),
+                self.cache.get("eth_usd") if self.s1_live and self.cache.get("eth_usd_guard_ok") is True else None)
         data = calldata_for(opportunity, min_profit)
         tx = {"type": 2, "chainId": self.chain_id, "nonce": nonce,
               "to": to_checksum_address(self.config["contract_address"]),
@@ -676,12 +805,18 @@ class Sender:
             # Reserve nonce and budget before broadcast to serialize concurrent opportunities.
             self.cache["nonce"] = max(int(self.cache["nonce"]), nonce + 1)
             self.reserved_budget_usd += estimated_usd
+            if self.s1_live and self.crash_tier_ack:
+                self.reserved_crash_budget_usd += estimated_usd
             self.reserved_balance_wei += estimated_fee_wei
             self.dedup_cache[dedup_key] = signal_block
         self.check_stops()
         if self.s1_live:
             self._append(self.attempts_file,{"kind":"attempt","utc_day":today_utc(),"tx_hash":expected_hash,"market_id":mid,
                          "borrower":borrower,"signal_block":signal_block})
+            if self.crash_tier_ack:
+                self._append(self.crash_tier_ledger_file,{"kind":"attempt","tier":"crash",
+                    "window_id":self.crash_tier_ack,"timestamp":time.time(),"utc_day":today_utc(),
+                    "tx_hash":expected_hash,"market_id":mid,"borrower":borrower})
         tx_hash = self.send_to_endpoints("0x" + signed.raw_transaction.hex())
         if tx_hash.lower() != expected_hash.lower():
             self.event("stopped", reason="RPC returned a different transaction hash")
@@ -700,6 +835,7 @@ class Sender:
                 "loan_token":loan_token_address if self.s1_live else None,
                 "s0_reference":s0_reference,
                 "s1_loan_token_decimals":int(loan_decimals) if self.s1_live else None,
+                "crash_tier_window_id":self.crash_tier_ack if self.s1_live else None,
                 "opp_to_send_ms": opp_to_send_ms}
 
     def settle_receipt(self, submission: dict[str, Any]) -> dict[str, Any]:
@@ -747,6 +883,8 @@ class Sender:
         settlement_eth_usd = self.current_eth_usd()
         fee_row = {"utc_day": today_utc(), "tx_hash": tx_hash, "gas_used": gas_used,
                    "total_fee_wei": str(total_fee), "cost_usd": total_fee / 1e18 * settlement_eth_usd}
+        if submission.get("crash_tier_window_id"):
+            fee_row.update({"tier":"crash","crash_tier_window_id":submission["crash_tier_window_id"]})
         self._append(self.fees_file, fee_row)
         early_health_revert = is_early_health_revert({**receipt, "status": status})
         if self.s1_live:
@@ -768,6 +906,7 @@ class Sender:
                "signal_fb_index": submission["signal_fb_index"],
                "loan_token":submission.get("loan_token"),
                "s0_reference":submission.get("s0_reference"),
+               "crash_tier_window_id":submission.get("crash_tier_window_id"),
                "early_health_check_revert":early_health_revert,
                "opp_to_send_ms": submission["opp_to_send_ms"],"utc_day":today_utc(),
                "receipt":receipt}
@@ -779,8 +918,19 @@ class Sender:
             self.breaker_file.write_text(json.dumps({"reason":"successful S1 receipt missing Liquidated profit event",
                 "tx_hash":tx_hash,"utc_ns":time.time_ns()},indent=2)+"\n")
             raise CircuitBreaker("S1 realized profit is unknown; sender stopped")
+        crash_window=submission.get("crash_tier_window_id")
+        if self.s1_live and crash_window:
+            self._append(self.crash_tier_ledger_file,{"kind":"settlement","tier":"crash",
+                "window_id":crash_window,"utc_day":row["utc_day"],"tx_hash":tx_hash,"status":status,
+                "realized_profit_usd":realized_profit_usd,"gas_cost_usd":fee_row["cost_usd"],
+                "net_pnl_usd":net_pnl_usd,"gas_used":gas_used,"total_fee_wei":str(total_fee),"block":block_number})
+            cooling=self.crash_gate.record_crash_tier_result(status=status,net_pnl_usd=net_pnl_usd,
+                tx_hash=tx_hash,gas_cost_usd=fee_row["cost_usd"])
+            if cooling:self.reconcile_crash_window(str(crash_window))
         with self.cache_lock:
             self.reserved_budget_usd = max(0.0, self.reserved_budget_usd - submission["estimated_usd"])
+            if crash_window:
+                self.reserved_crash_budget_usd=max(0.0,self.reserved_crash_budget_usd-submission["estimated_usd"])
             self.reserved_balance_wei = max(0, self.reserved_balance_wei - submission["estimated_fee_wei"])
             self.cache["today_cost_usd"] = float(self.cache.get("today_cost_usd", 0.0)) + fee_row["cost_usd"]
             self.cache["balance"] = max(0, int(self.cache.get("balance", 0)) - total_fee)
@@ -807,6 +957,8 @@ class Sender:
         self.enforce_live_gate()
         self.recover_revert_streak()
         self.check_stops()
+        if self.crash_tier_ack:
+            self.crash_gate.arm_crash_tier(self.crash_tier_ack,user_ack=True)
         self.load_key()
         self.check_chain()
         self.load_dedup_cache()
@@ -834,6 +986,7 @@ class Sender:
                    "reverts": sum(row["status"] == 0 for row in rows)}
         if self.s1_live:
             summary["early_health_reverts_today"] = self.s1_early_revert_count(today_utc())
+            summary["crash_tier"] = self.crash_gate.tier_status()
         (self.work_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         return summary
 
@@ -846,14 +999,34 @@ def read_opportunities(path: Path) -> list[dict[str, Any]]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
-    parser.add_argument("--opportunities", type=Path, required=True)
+    parser.add_argument("--opportunities", type=Path)
     parser.add_argument("--i-have-live-gate-approval", action="store_true")
     parser.add_argument("--i-reviewed-after-three", action="store_true")
+    tier_action=parser.add_mutually_exclusive_group()
+    tier_action.add_argument("--crash-tier-ack", help="user acknowledgment window ID for a P7-locked crash tier")
+    tier_action.add_argument("--revoke-crash-tier", help="user revocation window ID; relatch P7 and reconcile")
     args = parser.parse_args()
     try:
         config = json.loads(args.config.read_text(encoding="utf-8"))
+        if args.revoke_crash_tier:
+            if config.get("s1_mode") is not True:
+                raise SenderError("crash-tier revocation is valid only in S1 mode")
+            gate=MorphoCrashGate(Path(config.get("morpho_crash_state_file",
+                Path(config.get("work_dir","~/base/c112-s1")).expanduser()/"morpho_crash_state.json")),
+                Path(config.get("morpho_crash_events_file",
+                Path(config.get("work_dir","~/base/c112-s1")).expanduser()/"morpho_crash_events.jsonl")),
+                notifier=t2_notify_cgen)
+            gate.revoke_crash_tier(args.revoke_crash_tier,acknowledged=True)
+            runner=Sender(config,crash_tier_ack=None,config_path=args.config)
+            result=runner.reconcile_crash_window(args.revoke_crash_tier)
+            print(json.dumps({"status":"crash_tier_revoked","window_id":args.revoke_crash_tier,
+                              "p7_pause_latched":True,"reconciliation":result},sort_keys=True))
+            return 0 if result.get("reconciled") is True else 2
+        if args.opportunities is None:
+            parser.error("--opportunities is required unless --revoke-crash-tier is used")
         summary = Sender(config, live_approval=args.i_have_live_gate_approval,
-                         reviewed_after_three=args.i_reviewed_after_three).run(read_opportunities(args.opportunities))
+                         reviewed_after_three=args.i_reviewed_after_three,
+                         crash_tier_ack=args.crash_tier_ack,config_path=args.config).run(read_opportunities(args.opportunities))
         print(json.dumps(summary))
         return 0
     except CircuitBreaker as exc:
