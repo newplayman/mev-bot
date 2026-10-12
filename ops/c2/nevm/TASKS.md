@@ -40,3 +40,5 @@
 | 2026-10-12T12:30Z | NAVI 日跑在新tmux重启 | 二级 | Mac PID 62152,下次10/13 07:10Z | RUNNING | REPORT-C-003.md §3 |
 | 2026-10-12T12:30Z | T108 补跑方案(明晨07:00Z写盘失败时) | 见REPORT-C-003 §3;重启由一级/用户 | - | PENDING_L1 | REPORT-C-003.md |
 | 2026-10-12T12:45Z | 一级裁决:T108暂不重启 | 明早07:31Z一级核对产出;写盘失败则按REPORT-C-003 §3在U26D只读补跑(我执行);N-D新采集(PID60455)与base2补窗继续盯;base2守护guard_base2.sh | - | ACK | INBOX |
+| 2026-10-12T17:35:00Z | base2 首窗(10/09 00Z)验收 | 二级读 U26D base2_data/base_20261009_00 result.json/summary.md:剔除疑似离群后 net \$25.7/窗(trimmed \$17/h),top1 0.21;9 笔离群(含 \$142k/\$278k 两笔,~1M gas、长尾代币)未能证实,按工具规则当定价伪影剔除(UNKNOWN,非 0);覆盖 PARTIAL | - | ACCEPTED:10/09 00Z 窗 <<\$150/h,对 10/10 窗 \$222/h 判"孤例";次窗(10/11 00Z)仍在跑,出结果后补记,Base 暂按"放弃定案"处理 | base2_data |
+| 2026-10-12T17:45:00Z | 次级普查 PulseChain(369)6h 窗 10/11 12–18Z | 一级 17:30Z 批准;无执行器(运维启动);U26D 磁盘 89%/余 23G 已确认;代码副本 code_pulse 加 369 配置(llama=pulse;3 个免费公共 RPC 各 ≤1.5rps),不动在跑的 code/;上限 60000 req/3GiB/14h | U26D run_pulse.sh PID 1469962 / pulse_data / pulse.log | RUNNING | guards/guard_pulse.sh(Mac PID 59726) |

@@ -8,3 +8,4 @@
 | 2026-10-11T18:07:38Z | C-002 裁决接收 | 一级/用户裁决=低成本待命,不写Sui交易代码;触发器=NAVI单日现金流估值>\$5k(笔数阈值对NAVI无效:10/08仅111笔但\$49k);派NAVI_TRIG编码,验后U26D/Mac调度到11/30 | NAVI_TRIG agy PID 96186 | RUNNING | TASKS.md |
 | 2026-10-12T09:22:00Z | tmux重启接续 | git恢复,已提交NC判定/LP撤池修正;U26D Base/Arc/Monad/HL 均在stage2(HL 4200/4216,Mon 4000/4097,Arc 1200/1207,Base 1000/1667),base2(00Z补窗)在跑;NDS重派agy;N-E 10/12读数=$22k/周(放弃倾向) | 待:Arc/Mon/HL出齐后判定(含手验) | RUNNING | REPORT-NC_VERDICTS.md |
 | 2026-10-12T12:30Z | C-003 体检整改 | N-C: HL/Mon/Arc 放弃(日净$22/$4/≈$167,阶段1-2完整);base2缩2窗续跑;N-D: NDF验收,7天采集重启10/12 12:17Z,终判10/19;NAVI新tmux重启;T108待一级重启 | | DONE | REPORT-C-003.md |
+| 2026-10-12T17:50Z | c2-nevm 接续:PID 全核对存活;base2 首窗验收(<$150/h 孤例);PulseChain 次级普查已起(U26D);Polygon/Avalanche 待其完成后依次排 |
