@@ -15,3 +15,7 @@
 5. diff 尽量小；参数（金额、延迟、批次、预算、闸门阈值）不动。
 
 交付：`ops/t2/liq/REPORT-C032.md`（≤30 行）：改动文件列表，每个文件旧 → 新 sha256（特别标出钉住的文件），pytest 尾行，以及"未运行、未部署、未发送"声明。notify c2-liq `[DONE] C032 …`。之后 c2 验收、一级审，部署和运行另需用户授权。
+
+## 补充（c2 16:5xZ，来自 agy C031 交叉核验）
+- 除 r011:405/417 外，`r011_send_prepare.py:451`（`raise GateError(...) from None` 抹去状态码与信息）和 `:466`（RPC error 分支丢弃响应体）也要一并保留 error_type / http_status / 响应体前 512 字节（同样不含请求体和认证头）。
+- 第③条可选的实现：arm 时记录 `armed_seq = latest_seen_seq`，之后只消费 `event.seq > armed_seq` 的事件，更早的一次性计数后丢弃。时间闸门（armed / 50 ms）保留，**不要**改成只看 seqdiff：本次 57 个 STALE 的 seqdiff 全为 0，只看序号会把排队约 6 s 的旧事件当成新鲜事件放行。
