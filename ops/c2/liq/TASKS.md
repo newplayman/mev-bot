@@ -48,3 +48,4 @@
 | 05:40Z | 资源调整（一级/顾问 #3）：R-046 只收尾——C017（20:15Z）+ 10/13 02Z 终判照做，不开新工程项；C006 照常值守 | 一级 | — | 已记录 | INBOX |
 | 06:40Z | C020 新机长录制 + R-046 触发式零值探针（单连接 trigger-pack；批1 20×官方0ms，批2 0/8ms×官方/BlockRazor ≥40；与 C006 共锁共预算） | codex（用户 06:39Z 亲派） | c2 守护：feed 单连接/FEED_FROZEN 60 s（c020feedwatch）+ nonce 监视（256→+20） | 执行中 | specs/C020-FEED-RECORD-PROBE.md |
 | 06:50Z | 新机 unattended-upgrades 06:44Z 起自动升级，06:46–47Z 重启 ssh/networkd → Mac C006 监督器 06:47:15Z 远程 STOP 检查 UNKNOWN 停机（镜像器/桥停，Ohio 守候盲跑）；C020 尚未连 feed | c2 | aptdonewatch PID 49813；已 ESCALATE（复位 Mac 监督器 / 是否关自动升级 由用户/一级定） | 等裁决 | — |
+| 07:35Z | C021 ACCEPT：Mac 监督器恢复（67099；mirror/bridge 实测续期），b757502a 残留标记修复，35 passed | c2 | — | 完成 | REPORT-C019-ACCEPT-C2.md |

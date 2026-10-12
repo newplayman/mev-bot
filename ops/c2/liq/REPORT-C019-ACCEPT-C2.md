@@ -26,3 +26,9 @@
 - Mac 续期实证：supervisor PID 10099（pid-guard 10100，远端守护 10356）；mirror 10118→10242、bridge 10119→10364，均 exit 0 `NORMAL_DEADLINE` 后续期。
 - 闸门：`stop_paths` 仅 PROBE_STOP（LIVE_STOP 不读 ✔）；日 20 次读 watcher 真实 attempts（待核 2 ✔，轮数不设日上限，不会在 15 h 后误停）；每小时续期 ≤4、间隔 ≥5 s；runner SHA 99f9b550… 校验 ✔；硬截止 10/16 23:59:59Z；watcher state stopped=false、attempts=0。
 - c2 守护 7539 已撤（续期证据已拿到）。
+
+## C021 事件与修复（c2 07:35Z）— ACCEPT
+- 06:44Z 新机 unattended-upgrades → needrestart 06:46–47Z 重启 ssh/networkd → Mac supervisor 06:47:15Z 远程 STOP 检查 UNKNOWN fail-closed；bridge-state 留下 terminal_failure 残留，07:11Z / 07:17Z 两次重启仍被残留否决。
+- b757502a（liq: C021）：job 一轮 exit 0 + NORMAL_DEADLINE → last_status 覆盖、清残留 terminal_failure/last_error；本轮 UNKNOWN 仍停机。c2 复跑 `pytest -q test_supervisor.py test_watcher.py` → 35 passed in 7.67s。旧状态已归档（supervisor-state.json.stale-bridge-20261012T071121Z 等）。
+- 现场：Mac supervisor 67099，stopped=false；mirror 67169→67655、bridge 67170→67881 均 NORMAL_DEADLINE exit 0 后续期。Ohio supervisor 116901 未受影响（watcher 298134 轮）。
+- Mac 镜像断档 06:47–≈07:20Z；期间无发送。
