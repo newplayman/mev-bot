@@ -33,3 +33,6 @@
 | 2026-10-12T03:50Z | **key2 限额（一级）**：已用 679k/800k；余额只给决策必需查询；影子/回测走 publicnode 等免费端点；≥760k 立即停用并报一级。C112-B 立项待用户批准 Base 零值探针 | c2 | — | 生效：当前无 key2 作业在跑（AMD 空），7d 影子 key2=0 | — |
 | 2026-10-12T05:00Z | C112-P 零值探针代码（keygen/preflight/probe，日 gas ≤$1、累计 ≤$5，停止开关）+ C112-B 合约/发送端（fork 测试，不上主网） | codex t2-c112（gpt-6-luna medium，tmux，用户批准真实交易代码） | codex / tools/base_liq/ | P1→B1 进行中；fork 用例需 c2 起计数代理（≤30k CU） | ops/t2/c112/SPEC-*.md |
 | 2026-10-12T06:10Z | C112-P 零值探针实跑（新机，FB 20 / NH 20） | c2 执行（codex 沙箱无 SSH） | 新机 ~/base/c112p | DONE：FB R=0 19/20、NH R=1 20/20；费用 5.1e-6 ETH；立项式 R=0 重算 → REPORT-C112-A §7–8 | DATA/gen/c2/c112/probe/ |
+| 2026-10-12T05:55Z | 顾问 #3 计划：(a)1 flashblock 内排序 / (a)3 10/8 transmit 位置 / (a)4 现任 k=0 赢家 | — | — | **[ESCALATE]**：(a)1 spec 第二次被安全分类器拦截（残稿改名留证 DATA/gen/c2/c112/x1/SPEC_BLOCKED_PARTIAL_DO_NOT_USE.md）；(a)3/(a)4 同类，暂不起草，待一级安排；k=0 前 40 件报价按一级搁置 | — |
+| 2026-10-12T05:58Z | (a)2 gasLimit≈700k 零值探针 20 笔：codex P2 加参数 → c2 在新机执行 | codex t2-c112 | tools/base_liq/probe | 已派 | — |
+| 2026-10-12T05:58Z | 合约第二模型独立审（重入 / 滑点 / fee-on-transfer / approval） | Sonnet 子代理（只读） | — | 进行中 | tools/base_liq/contracts |
