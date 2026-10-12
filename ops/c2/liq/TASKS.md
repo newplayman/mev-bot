@@ -95,3 +95,4 @@
 | 16:2xZ | R-046 02Z 终判草稿 v0：条件结论（slack=1 计 0；宽·含股票稳健 $66.1 全为 slack'≥2 → 过线，严格 $47.4 差 $2.6）→ 推进（条件：C017 稳健仍 ≥$50）；自建节点一节（i4i.2xlarge 依据 10/5 实测、同步 ~25 h 若仅 10/3 快照、L1 Alchemy 免费 + 本地代理、节点=唯一 feed）。待并入 C017 与 C027 批 1 | c2 | — | 草稿 | REPORT-R046-FINAL-DRAFT.md |
 | 16:4xZ | R-046 草稿 v1 按一级扣费口径重算：固定 $17.3/天（节点 16.5 + 实盘机 t4g.medium 0.81）+ revert $0.5–5.1 → 宽·含稳健净 $43.7–48.3 ✘、严格 $25.0–29.6 ✘、上界 ✔；倾向低成本待命，翻转条件 C017 毛 ≥~$73 / 探针 slack'=1 胜率 / 降节点成本 | c2 | — | 草稿 v1 | REPORT-R046-FINAL-DRAFT.md |
 | 16:4xZ | 一级：C031 诊断接受（④过时：录制 16:27:43Z 已恢复）。C032 派 codex（只写代码+测试）：route_send 失败可观测 / 发送前空闲连接重建 / 激活顺序（先 arm 再连 feed 或 arm 时清队只计数）；c2 验收 → 一级审 → 部署运行另需用户授权 | codex t2-liq | tmux t2-liq | 进行中 | specs/C032-SEND-DIAG-CONN-ARM-ORDER.md |
+| 16:5xZ | 一级：③(a) 排除——新机 sendRaw(0x00) 得 HTTP 200 'typed transaction too short'，网关未拦 → 最可能 (b) 复用了已断的 keep-alive 连接；C032 ② 空闲连接重建为关键修复（验收重点：发送前 idle 判定、新建连接、仍只发 1 次） | 一级 | — | 已记录 | REPORT-C031 末节 |
