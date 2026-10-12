@@ -15,7 +15,7 @@ from unittest.mock import patch
 from eth_account import Account
 from eth_utils import to_checksum_address
 
-from sender import CircuitBreaker, Sender, SenderError, calldata_for
+from sender import CircuitBreaker, Sender, SenderError, calculate_min_profit, calldata_for
 
 
 def sample_opportunity(block: int = 1, borrower_suffix: str = "01") -> dict:
@@ -33,7 +33,7 @@ def sample_opportunity(block: int = 1, borrower_suffix: str = "01") -> dict:
             "kind": "UNIV3_ABI",
             "pool": "0x0000000000000000000000000000000000000055",
             "zero_for_one": True,
-            "tick_spacing_or_fee": 3000,
+            "min_out": 1,
         }],
         "est_profit_usd": 100.0,
         "signal": {"block": block, "fb_index": 2, "recv_ns": 123456789},
@@ -84,6 +84,8 @@ class SenderAnvilTests(unittest.TestCase):
             "key_path": str(self.key_path),
             "contract_address": "0x0000000000000000000000000000000000000099",
             "eth_usd": 3000,
+            "eth_per_loan_token": "0.000333333333333333333333333333",
+            "loan_token_decimals": 6,
             "daily_gas_limit_usd": 100,
             "gas_limit": 500000,
             "min_balance_wei": 0,
@@ -93,9 +95,27 @@ class SenderAnvilTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_calldata_has_liquidate_selector_and_route(self):
-        data = calldata_for(sample_opportunity())
+        data = calldata_for(sample_opportunity(), 5_000_000)
         self.assertEqual(len(data[:4]), 4)
         self.assertGreater(len(data), 4 + 5 * 32)
+
+    def test_min_profit_uses_gas_risk_and_five_dollar_floor(self):
+        floor = calculate_min_profit(21_000, 1_000_000_000, 3000, "0.000333333333333333333333333333", 6)
+        self.assertGreaterEqual(floor, 5_000_000)
+        self.assertLessEqual(floor, 5_000_001)
+        gas_heavy = calculate_min_profit(700_000, 100_000_000_000, 3000, "0.000333333333333333333333333333", 6)
+        less_risk = calculate_min_profit(700_000, 100_000_000_000, 3000, "0.000333333333333333333333333333", 6,
+                                         revert_probability=0)
+        self.assertGreater(gas_heavy, 5_000_000)
+        self.assertGreater(gas_heavy, less_risk)
+
+    def test_calldata_uses_supplied_min_profit_and_requires_positive_min_out(self):
+        opportunity = sample_opportunity()
+        opportunity["min_profit"] = 999
+        self.assertTrue(calldata_for(opportunity, 5_000_000))
+        opportunity["route"][0]["min_out"] = 0
+        with self.assertRaisesRegex(SenderError, "min_out"):
+            calldata_for(opportunity, 5_000_000)
 
     def test_fast_opportunity_path_has_no_prefetch_rpc_and_under_five_ms(self):
         import sender

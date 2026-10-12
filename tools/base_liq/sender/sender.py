@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import json
+import math
 import os
 import time
 import urllib.error
@@ -22,9 +23,9 @@ from eth_utils import keccak, to_checksum_address
 USER_AGENT = "c112-base-liq-sender/1.0"
 MORPHO_ABI_TYPES = [
     "(address,address,address,address,uint256)", "address", "uint256",
-    "((uint8,address,bool,uint24)[])", "uint256",
+    "((uint8,address,bool,uint256)[])", "uint256",
 ]
-MORPHO_SIGNATURE = "liquidate((address,address,address,address,uint256),address,uint256,((uint8,address,bool,uint24)[]),uint256)"
+MORPHO_SIGNATURE = "liquidate((address,address,address,address,uint256),address,uint256,((uint8,address,bool,uint256)[]),uint256)"
 ROUTE_KIND = {"UNIV3_ABI": 0, "AERO_V2": 1, "RESERVED": 2}
 
 
@@ -55,11 +56,37 @@ def calldata_for(opportunity: dict[str, Any], min_profit: int = 0) -> bytes:
     for hop in hops_obj:
         kind = hop["kind"]
         kind_id = ROUTE_KIND[kind] if isinstance(kind, str) else int(kind)
-        hops.append((kind_id, hop["pool"], bool(hop["zero_for_one"]),
-                     int(hop.get("tick_spacing_or_fee", 0))))
+        min_out = int(hop.get("min_out", 0))
+        if min_out <= 0:
+            raise SenderError("each route hop requires a positive min_out")
+        hops.append((kind_id, hop["pool"], bool(hop["zero_for_one"]), min_out))
+    if min_profit <= 0:
+        raise SenderError("min_profit must be positive")
     encoded = encode(MORPHO_ABI_TYPES, [market, opportunity["borrower"],
-                    int(opportunity["seized_assets"]), (hops,), int(opportunity.get("min_profit", min_profit))])
+                    int(opportunity["seized_assets"]), (hops,), int(min_profit)])
     return keccak(text=MORPHO_SIGNATURE)[:4] + encoded
+
+
+def calculate_min_profit(gas_limit: int, max_fee_per_gas: int, eth_usd: float,
+                         eth_per_loan_token: float, loan_token_decimals: int,
+                         revert_probability: float = 0.5,
+                         expected_l1_fee_wei: int = 0) -> int:
+    """Return loan-token base units for max(3x risk-adjusted gas, $5)."""
+    from decimal import Decimal, ROUND_CEILING
+    if gas_limit <= 0 or max_fee_per_gas <= 0 or expected_l1_fee_wei < 0:
+        raise ValueError("gas inputs must be positive and L1 fee nonnegative")
+    eth_usd_decimal = Decimal(str(eth_usd))
+    eth_per_token = Decimal(str(eth_per_loan_token))
+    probability = Decimal(str(revert_probability))
+    if eth_usd_decimal <= 0 or eth_per_token <= 0 or not Decimal(0) <= probability <= Decimal(1):
+        raise ValueError("price inputs must be positive and revert_probability in [0, 1]")
+    if not 0 <= loan_token_decimals <= 36:
+        raise ValueError("loan_token_decimals must be in [0, 36]")
+    gas_eth = Decimal(gas_limit * max_fee_per_gas + expected_l1_fee_wei) / Decimal(10**18)
+    unit = Decimal(10**loan_token_decimals)
+    risk_tokens = Decimal(3) * gas_eth * (Decimal(1) + probability) / eth_per_token
+    five_dollars_tokens = Decimal(5) / eth_usd_decimal / eth_per_token
+    return int((max(risk_tokens, five_dollars_tokens) * unit).to_integral_value(rounding=ROUND_CEILING))
 
 
 def market_id(opportunity: dict[str, Any]) -> str:
@@ -310,7 +337,13 @@ class Sender:
         if balance < min_balance + estimated_fee_wei:
             raise SenderError("wallet balance is below configured floor plus estimated gas")
 
-        data = calldata_for(opportunity, int(self.config.get("min_profit", 0)))
+        min_profit = calculate_min_profit(
+            gas_limit, max_fee, float(self.config["eth_usd"]),
+            self.config["eth_per_loan_token"],
+            int(self.config["loan_token_decimals"]),
+            float(self.config.get("revert_probability", 0.5)),
+            int(self.config.get("expected_l1_fee_wei", 0)))
+        data = calldata_for(opportunity, min_profit)
         tx = {"type": 2, "chainId": self.chain_id, "nonce": nonce,
               "to": to_checksum_address(self.config["contract_address"]),
               "value": 0, "data": "0x" + data.hex(), "gas": gas_limit,

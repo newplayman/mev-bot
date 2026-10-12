@@ -94,7 +94,7 @@ contract MorphoLiquidatorForkTest {
         address token0 = _token0(pool);
         address token1 = _token1(pool);
         require(inputToken == token0 || inputToken == token1, "input token absent from pool");
-        hop = RouteHop(0, pool, inputToken == token0, 0);
+        hop = RouteHop(0, pool, inputToken == token0, 1);
     }
 
     function _findMostLiquidPool(address tokenA, address tokenB) private view returns (address best) {

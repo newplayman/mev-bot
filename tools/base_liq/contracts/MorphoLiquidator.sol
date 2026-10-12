@@ -20,7 +20,7 @@ struct RouteHop {
     uint8 kind; // 0 = Uniswap V3 ABI, 1 = Aerodrome V2, 2 = reserved
     address pool;
     bool zeroForOne;
-    uint24 tickSpacingOrFee;
+    uint256 minOut;
 }
 
 struct Route {
@@ -52,6 +52,7 @@ interface IAeroV2PoolMinimal {
 }
 
 /// @notice Owner-operated Morpho Blue liquidator. It has no arbitrary-call or upgrade path.
+/// @dev Owner is immutable; the owner must supply only pools from its offchain route whitelist.
 contract MorphoLiquidator {
     address public immutable owner;
     address public immutable morpho;
@@ -74,9 +75,14 @@ contract MorphoLiquidator {
     error InvalidPoolCallback();
     error InsufficientProfit();
     error TokenOperationFailed();
+    error InvalidMinProfit();
+    error MinOutNotMet();
+    error ResidualCollateral();
+
+    uint256 private constant MAX_COLLATERAL_DUST = 1;
 
     event Liquidated(bytes32 indexed marketId, address indexed borrower, uint256 seized,
-        uint256 repaid, uint256 profit);
+        uint256 repaid, uint256 profit, uint256 collateralDust);
 
     constructor(address owner_, address morpho_) {
         require(owner_ != address(0) && morpho_ != address(0), "zero address");
@@ -91,9 +97,12 @@ contract MorphoLiquidator {
 
     function liquidate(MarketParams calldata mp, address borrower, uint256 seizedAssets,
         Route calldata route, uint256 minProfit) external onlyOwner {
+        if (minProfit == 0) revert InvalidMinProfit();
         if (inLiquidation || borrower == address(0) || route.hops.length == 0 || route.hops.length > 3) {
             revert InvalidRoute();
         }
+        _requireTokenCode(mp.loanToken);
+        _requireTokenCode(mp.collateralToken);
         inLiquidation = true;
         callbackConsumed = false;
         initialLoanBalance = IERC20Minimal(mp.loanToken).balanceOf(address(this));
@@ -119,7 +128,8 @@ contract MorphoLiquidator {
         if (amount == 0) revert InvalidRoute();
         for (uint256 i; i < route.hops.length; ++i) {
             RouteHop memory hop = route.hops[i];
-            if (hop.pool == address(0) || (hop.kind != 0 && hop.kind != 1)) revert InvalidRoute();
+            if (hop.pool == address(0) || hop.pool.code.length == 0 || hop.minOut == 0 ||
+                (hop.kind != 0 && hop.kind != 1)) revert InvalidRoute();
             if (hop.kind == 0) {
                 (currentToken, amount) = _swapUniV3(hop, currentToken, amount);
             } else {
@@ -127,13 +137,17 @@ contract MorphoLiquidator {
             }
         }
         if (currentToken != mp.loanToken) revert InvalidRoute();
+        uint256 collateralBalance = IERC20Minimal(mp.collateralToken).balanceOf(address(this));
+        if (collateralBalance < initialCollateralBalance) revert InvalidState();
+        uint256 collateralDust = collateralBalance - initialCollateralBalance;
+        if (collateralDust > MAX_COLLATERAL_DUST) revert ResidualCollateral();
         uint256 required = initialLoanBalance + repaidAssets + minProfit;
         uint256 loanBalance = IERC20Minimal(mp.loanToken).balanceOf(address(this));
         if (loanBalance < required) revert InsufficientProfit();
         _safeApprove(mp.loanToken, morpho, 0);
         _safeApprove(mp.loanToken, morpho, repaidAssets);
         emit Liquidated(keccak256(abi.encode(mp)), borrower, seizedAssets, repaidAssets,
-            loanBalance - initialLoanBalance - repaidAssets);
+            loanBalance - initialLoanBalance - repaidAssets, collateralDust);
     }
 
     function uniswapV3SwapCallback(int256 amount0Delta, int256 amount1Delta, bytes calldata) external {
@@ -146,6 +160,7 @@ contract MorphoLiquidator {
 
     function withdraw(address token, address to, uint256 amount) external onlyOwner {
         if (inLiquidation || to == address(0)) revert InvalidState();
+        _requireTokenCode(token);
         _safeTransfer(token, to, amount);
     }
 
@@ -156,7 +171,10 @@ contract MorphoLiquidator {
         address token1 = IUniV3PoolMinimal(hop.pool).token1();
         address inputToken = hop.zeroForOne ? token0 : token1;
         outputToken = hop.zeroForOne ? token1 : token0;
+        _requireTokenCode(inputToken);
+        _requireTokenCode(outputToken);
         if (inputToken != currentToken || inputToken == outputToken) revert InvalidRoute();
+        if (amount > uint256(type(int256).max)) revert InvalidRoute();
         uint256 beforeBalance = IERC20Minimal(outputToken).balanceOf(address(this));
         activePool = hop.pool;
         activeInputToken = inputToken;
@@ -167,7 +185,7 @@ contract MorphoLiquidator {
         activeInputToken = address(0);
         activeInputAmount = 0;
         outputAmount = IERC20Minimal(outputToken).balanceOf(address(this)) - beforeBalance;
-        if (outputAmount == 0) revert InvalidRoute();
+        if (outputAmount < hop.minOut) revert MinOutNotMet();
     }
 
     function _paySwapCallback(int256 amount0Delta, int256 amount1Delta) private {
@@ -190,21 +208,32 @@ contract MorphoLiquidator {
         address token1 = IAeroV2PoolMinimal(hop.pool).token1();
         address inputToken = hop.zeroForOne ? token0 : token1;
         outputToken = hop.zeroForOne ? token1 : token0;
+        _requireTokenCode(inputToken);
+        _requireTokenCode(outputToken);
         if (inputToken != currentToken) revert InvalidRoute();
-        outputAmount = IAeroV2PoolMinimal(hop.pool).getAmountOut(amount, inputToken);
-        if (outputAmount == 0) revert InvalidRoute();
+        uint256 quotedOutput = IAeroV2PoolMinimal(hop.pool).getAmountOut(amount, inputToken);
+        if (quotedOutput == 0) revert InvalidRoute();
+        uint256 beforeBalance = IERC20Minimal(outputToken).balanceOf(address(this));
         _safeTransfer(inputToken, hop.pool, amount);
-        IAeroV2PoolMinimal(hop.pool).swap(hop.zeroForOne ? 0 : outputAmount,
-            hop.zeroForOne ? outputAmount : 0, address(this), "");
+        IAeroV2PoolMinimal(hop.pool).swap(hop.zeroForOne ? 0 : quotedOutput,
+            hop.zeroForOne ? quotedOutput : 0, address(this), "");
+        outputAmount = IERC20Minimal(outputToken).balanceOf(address(this)) - beforeBalance;
+        if (outputAmount < hop.minOut) revert MinOutNotMet();
     }
 
     function _safeApprove(address token, address spender, uint256 amount) private {
+        _requireTokenCode(token);
         (bool ok, bytes memory data) = token.call(abi.encodeCall(IERC20Minimal.approve, (spender, amount)));
         if (!ok || (data.length != 0 && !abi.decode(data, (bool)))) revert TokenOperationFailed();
     }
 
     function _safeTransfer(address token, address to, uint256 amount) private {
+        _requireTokenCode(token);
         (bool ok, bytes memory data) = token.call(abi.encodeCall(IERC20Minimal.transfer, (to, amount)));
         if (!ok || (data.length != 0 && !abi.decode(data, (bool)))) revert TokenOperationFailed();
+    }
+
+    function _requireTokenCode(address token) private view {
+        if (token.code.length == 0) revert TokenOperationFailed();
     }
 }

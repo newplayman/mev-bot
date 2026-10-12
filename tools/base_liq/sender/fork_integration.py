@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import shutil
 import socket
 import subprocess
@@ -43,7 +44,7 @@ def route_hop(url: str, pool: str, token_in: str) -> dict:
     else:
         raise RuntimeError("configured route input token is absent from pool")
     return {"kind": "UNIV3_ABI", "pool": pool, "zero_for_one": zero_for_one,
-            "tick_spacing_or_fee": 0}
+            "min_out": 1}
 
 
 def wait_receipt(url: str, tx_hash: str, timeout_s: float = 45) -> dict:
@@ -133,8 +134,11 @@ def main() -> int:
         config = {"chain_id": 31337, "rpc_endpoints": [url],
                   "work_dir": str(temp_root / "sender"), "key_path": str(temp_root / "sender-key"),
                   "contract_address": to_checksum_address(contract), "eth_usd": 3000,
+                  "eth_per_loan_token": "0.000333333333333333333333333333", "loan_token_decimals": 6,
+                  "revert_probability": 0.5,
                   "daily_gas_limit_usd": 100, "gas_limit": 3_000_000,
                   "priority_cap_wei": 1_000_000_000, "min_balance_wei": 0,
+                  "receipt_timeout_s": 600,
                   "min_profit": 4_480_000_000}
         Path(config["key_path"]).write_text(account.key.hex(), encoding="ascii")
         Path(config["key_path"]).chmod(0o600)
@@ -158,11 +162,16 @@ def main() -> int:
             raise AssertionError(f"idx128 profit outside accepted range: {profit}")
         print(json.dumps({"status": 1, "deployment_gas": int(deployment_receipt["gasUsed"], 16),
                           "sender_gas": result["gas_used"], "profit_usdc": profit / 1e6,
-                          "profit_wei": profit, "opp_to_send_ms": result["opp_to_send_ms"]}))
+                          "profit_wei": profit, "opp_to_send_ms": result["opp_to_send_ms"]}), flush=True)
         return 0
     finally:
-        proc.terminate()
-        proc.wait(timeout=5)
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGINT)
+            try:
+                proc.wait(timeout=60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
         if temp_dir is not None:
             temp_dir.cleanup()
 
