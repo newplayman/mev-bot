@@ -92,3 +92,6 @@
 | 2026-10-12T13:0xZ | P1 G3a Haiku r1 | Haiku xhigh | 子代理 | BLOCKED：mainnet.base.org 宽区间 getLogs 429（本机 IP 同时有深度/G3 agy/P2 在打）、publicnode 归档需 token、llamarpc 525；代码+11 单测已提交 6b586221（无 fixture 跳过 1）→ 续用：改用回执取 Liquidate 日志、4 笔 10/08 真实清算（含 idx824）、≤1 rps、≤80 请求 | wt-gen-c112-g3h |
 | 2026-10-12T13:0xZ | P7 测试误发真实告警 | codex | — | 两条'S1 已锁停'为单测调用真实 t2-notify 的误报；已 ESCALATE 更正，退回 codex 要求 mock 通知 + 断言 | crash_gate.py:164 |
 | 2026-10-12T13:1xZ | P7 验收 r1 | codex | — | 退回：fixture 为 RH wsNET 单笔复制 4 次，非 Base 真实突发；c2 取 Base 10/08 真实 Liquidate 回执 5 条（28 s 内，5 次 RPC）供替换。测试通知已 mock（误报修复有效） | p7/base_morpho_liquidations_20261008_burst.jsonl |
+| 2026-10-12T13:2xZ | P1 G3a 赛跑结果 | Haiku xhigh（胜） | wt-gen-c112-g3h e5a95d08 → ART a0ae18ef/de64d983 | ACCEPT：4 笔 10/08 真实清算交易共 23 条 Liquidate 日志，repaid 精确、seized 用 N−1 价误差 0.31–0.85%（≤2%）、用块内新价 0；c2 独立复算 52342201 一致（−0.3077% / 0）；单测 11/11 无 skip。限制：计息路径因块间隔短未被实证。agy r2（20002）按令停止，未提交文件保留在 wt-gen-c112-g3 | — |
+| 2026-10-12T13:2xZ | P1 G3b 按规模报价 + 缓存 + reprice + 生成器接入 | Haiku xhigh（续 G3a 工作树） | wt-gen-c112-g3h | 运行中 | — |
+| 2026-10-12T13:2xZ | P4 10/08 定时回放 + 逐对落位/优先费 | agy flash-high | wt-gen-c112-p4 / PID 83523 | 运行中 | DATA/gen/c2/c112/p4/ |
