@@ -269,6 +269,16 @@ def run_pricer_for_position(
         pool_ttl_s=pb.POOL_TTL_S,
     )
 
+    block_checkpoint = checkpoint_dir / f"checkpoint_{state_block}.json"
+    if not checkpoint.is_file() and block_checkpoint.is_file():
+        # Reuse a block-level state only if it actually contains this position (else recollect).
+        try:
+            legacy = json.loads(block_checkpoint.read_text(encoding="utf-8"))
+            if any(str(x.get("market_id", "")).lower() == mid.lower() and str(x.get("borrower", "")).lower() == borrower.lower()
+                   for x in legacy.get("positions", [])):
+                checkpoint = block_checkpoint
+        except Exception:
+            pass
     if checkpoint.is_file():
         state = json.loads(checkpoint.read_text(encoding="utf-8"))
         if state.get("state_block") != state_block:

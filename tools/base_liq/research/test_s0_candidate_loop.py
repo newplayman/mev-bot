@@ -53,7 +53,11 @@ class S0CandidateLoopTests(unittest.TestCase):
             r["s0_shadow_allowed"] = True
 
     def test_incremental_offset_continuation(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+        # c2 2026-10-12: the recorded quote log matched the old (buggy) wrong-market quoting; this test is about
+        # offset continuation only, so quoting is stubbed out.
+        from unittest import mock
+        with mock.patch.object(pb, "quote_positions", return_value={"counts": {}, "stop_reason": None}), \
+             tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             obs_file = tmp / "positions_liq.jsonl"
             offset_file = tmp / "offset.json"
