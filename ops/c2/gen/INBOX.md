@@ -222,3 +222,9 @@
 - **注册表一级审批完成**：`DATA/gen/c2/c112/collateral_registry.s1_approved_phase1.json`（SHA256 588bb46c…）——30 个市场 `review_status=approved`、`s1_eligible=true`、repay 上限 \$500；rETH→EURC 因深度不够排除，其余 210 个标 excluded_phase1。依据：REVIEW-T1-G2、PROPOSAL §7 + §10、tokensec、depth。
 - **现在就做**：把这份审批版同步到新机，给 **S0** 用（替换 `~/base/c112/opportunities/collateral_registry.json`，先备份旧文件，只改 S0 的输入，LIVE 仍为 false），让 S0 尽快按 30 个市场产出"本可发送"记录。完成后报 S0 首条"本可发送"的时间。
 - P4 k=1 原始节奏补版派到 U26D（Mac 端点限额）照常推进。
+
+## S1 合约已上主网（一级 2026-10-12T14:32Z 链上核对）
+- 合约 `0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF`（Base，块 52512453，tx 0xbc26fa6d…）：一级独立核对代码 7,828 字节、owner = 热钱包 `0xA66a…8Fa3`；热钱包余额 0.019989 ETH、nonce 1（只有这一笔部署，花费约 \$0.03）。sender 未启动，LIVE=false。
+- prelaunch：A 字节码 / B owner / C 授权与余额 / D 停机文件 都 PASS；E 历史模拟在公共端点上被跳过 → **一级裁决：以 P3 fork 彩排的证据（同一份源码和字节码 pins，LIVE 清算成功）补齐 E，接受 PASS_WITH_SKIPS。**
+- 后续三项（派 codex t2-c112，都不广播）：①把合约地址填进 `s1_config.live.json` 的 `contract_address`；②codex 为了在新机使用预编译产物、并屏蔽 immutable，改过 `prelaunch_check.py`——你审 diff 后提交；③`deploy_s1.py` 部署成功后回读 owner 误报 mismatch 并退出 1（应是回执后立即读到了尚未同步的节点状态）：改成带重试的回读（≤3 次、间隔 2 s），补测试。
+- 开 LIVE 前剩下：S0 实时第一条"本可发送" + P4 原始节奏回放 + P7 闸门在位 + 刷新 eth_usd / WETH 价格；全部满足后，一级报用户，由用户下发开 LIVE。
