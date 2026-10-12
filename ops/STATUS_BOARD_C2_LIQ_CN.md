@@ -45,3 +45,4 @@
 | 2026-10-12T04:58Z | c2-liq | 用户定口径：股票代币池可计入，R-046 终判按 宽·含股票（稳健 $66.1）；C006 codex 修接线中，c2 挂 Ohio 轮询（PID 86155）待验空跑 + 首个 PID/锁 |
 | 2026-10-12T05:17Z | c2-liq | C006 守候 05:13Z 起停止：C019 spec 笔误把 LIVE_STOP（10-05 起存在）列为停机条件；是否只看 PROBE_STOP 由用户定，已 ESCALATE |
 | 2026-10-12T05:36Z | c2-liq | C019 ACCEPT：C006 守候常驻化上线（Ohio supervisor 116901、Mac 10099），续期实证、仅 PROBE_STOP、日 20 次/gas 闸门跨轮；断档 05:13–05:23Z 无发送 |
+| 2026-10-12T06:50Z | c2-liq | 新机自动升级重启 ssh/网络 → C006 Mac 监督器 fail-closed 停（镜像/桥停）；建议 C020 等 apt 结束再连 feed；已 ESCALATE |
