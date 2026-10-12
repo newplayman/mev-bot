@@ -67,3 +67,4 @@
 | 10:58Z | C026 watcher 缺字段 fail-closed + 输入静默报警（离线，golden fixture 正例）；部署须一级审 + 用户授权 | agy flash-medium | wt-c2liq-c006fix | 进行中 | specs/C026-C006-WATCHER-FAILCLOSED.md |
 | 11:15Z | 一级：C025 ①c108-sync 吞错 / L1 心跳 / 提前量 ≥3 s 可行性 已转 c2-gen；C026 部署前交一级审 diff → 一级请用户授权 | 一级 / c2-gen | — | 已记录 | INBOX 11:15Z |
 | 11:2xZ | C026 ACCEPT（agy 8995ec65 + c2 小修 c6d8ee2d：缺 status 也 stop；静默报警覆盖文件缺失）：45 passed；watcher 5940848c→5d1b643e，+21/−4；待一级审 diff + 用户授权后 codex 部署 | c2 验收 | — | 待一级审 | REPORT-C026-ACCEPT.md |
+| 11:20Z | C026 一级 diff ACCEPT，暂缓部署：等 c2-gen 提前量分布；多数 <3 s → C006 重设计/退役并随新版一起部署，多数 ≥3 s → 一级请用户授权 codex 单独部署。复位注意：stop() 后 read_offset 已越过坏行，复位前先看 stop_reason | 一级 / c2-gen | — | 挂起 | INBOX 11:20Z |
