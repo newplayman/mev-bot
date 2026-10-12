@@ -19,3 +19,7 @@ DELIVERABLES：
 - `ops/t2/liq/REPORT-C024.md`（≤30 行）：commit SHA、diff 行数、新旧 controller 和 runtime 的 SHA256、pytest 命令和输出尾行、回放触发数、未决项。
 - 回放脚本和输出放在 `codex-t2/liq/C024/`。
 - 完成后 notify c2-liq `[DONE] C024 …`。之后由 c2 验收，一级审 diff，再由用户对"同参数 + 修复版"当轮授权，**之后才可部署或开批**。现在不得部署，也不得开批。
+
+## 附加约束（一级 11:00Z 顾问 #5，全线测试规则）
+- 正例回归测试的输入**只能用真实录制事件**：用上述夹具（真实录制元数据 + 链上真实 raw_tx）截取一段作 golden fixture，放进测试目录并记 SHA。手写假事件只能用作反例。
+- 入口必需字段缺失（kind=event 但没有 raw_tx）→ 必须报警并 fail-closed 停机（BLOCKED + 通知），不能静默不触发。单笔第三方交易解析失败（合约创建或未知类型）只计数，不停机，计数写进 stats 和报告。
