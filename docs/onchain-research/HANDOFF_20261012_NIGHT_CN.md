@@ -28,8 +28,9 @@
 - 16:16Z 首次实跑约 40 s：58 个触发中 57 个 TRIGGER_STALE（feed 先连上、runner 约 6 s 后才 armed，期间排队的事件按"早于 armed / 年龄 >50 ms"被丢弃——闸门本身正确），1 个 TRIGGER→SIGNED→SEND_START→**UNKNOWN**（约 10 ms 即 route_send 失败，交易没到节点；异常被 `r028_trigger_runner.py:902-906` 吞掉）。支出 \$0。
 - **一级 16:34Z 用户同意下的诊断**：新机向 rh_official 发不合法 sendRaw(`0x00`) → HTTP 200 `typed transaction too short`，**不是网关拦截**；最可能是复用了已关闭的 keep-alive 连接、发送只给 1 次尝试。
 - nonce 256：顾问 #8 的四条释放条件经 c2 核实**全部满足**（报告 `ops/c2/liq/REPORT-C031-BATCH1-RUN-DIAG.md`），但尚未在 runner 里正式释放。
-- **在做：C032（codex 只写代码+测试、不运行）**：①route_send 失败时记录异常类 / HTTP 状态 / 响应体前 512 字节 / 耗时；②发送前空闲连接重建（不重发同一笔）；③激活顺序改为先 arm 再连 feed，或 arm 时一次性清空队列。若改动落在 SHA 钉住的 runner / transport，需列新 SHA。
-- **下一步**：C032 交付 → c2-liq 验收 → 一级审 diff 并跑测试 → 告诉用户 → **用户在 t2-liq 亲口授权**"释放 nonce 256 + 用 C032 版本重跑 batch1"（这是新版本，必须用户对最终版说同意）→ 批后 ≤2 min 重起长录制（注意：feed 会话 <300 s 会触发 feedguard 600 s 退避，录制会晚恢复）。
+- **C032 / C032b 已完成并经一级审核 ACCEPT（17:12Z）**：①route_send 失败时记录异常类 / HTTP 状态 / 响应体前 512 B / 耗时；②发送前若连接空闲超过 15 s 或对端已关闭，先换新连接再发（发送仍只 1 次）；③ARM 后按 `armed_seq` 一次性清空积压，只记一行 `PRE_ARM_DRAIN`。一级实跑 67 + 47 passed；首版有 5 项失败，已退回修复，修复后逐行核过断言没有放松。
+- **最终版 SHA（等用户授权）**：controller `56692da865738ff1…`、候选 runner `r028_trigger_runner.py` `023dd5527cbec708…`（本批取代 accepted immutable 99f9b550）、transport `r011_send_prepare.py` `2d8a3f4d187cc786…`、manifest `e2ee8503…`。
+- **下一步（等用户）**：**用户本人在 t2-liq 对这一版说"同意"**，并授权"按顾问 #8 条件释放 nonce 256、部署 C032b、重跑 batch1"。之后 codex 执行，c2-liq 验收。批后 ≤2 min 重起长录制（注意：feed 会话 <300 s 会触发 feedguard 600 s 退避，录制会晚恢复）。新会话要挂监视器盯批次（看新机上的 C020 控制器进程和 alerts.jsonl 里的 C027 / C032 事件）。
 - 环境缺陷清单（ADVISOR_LOG #7）：配置生成器缺失（已补 C028）、stage-budget 调用方式、sidecar 路径、RUST_FEED_URL、canonical 预飞 auth schema、角色卡残留旧机 IP（已加醒目更正）、validation-journal 缺失、c2 向 codex 发了与用户授权冲突的指令（已禁止）。
 - 长期根治：**C030**（从 24 h 长录制进程内分流事件给探针，不再另开 feed 连接；设计 `ops/c2/liq/specs/C030-FEED-HUB-DESIGN.md`，离线组件 C030A agy 已交待验收）。
 
@@ -72,5 +73,9 @@
 - 停录制之后要先确认下一步一定能连上 feed；feed 会话 <300 s 会触发 600 s 退避，录制恢复会被推迟。
 
 ## 6. 提交状态
-- ART 分支本地领先 origin 约 105 个提交（含二级的），**本交接未推送**（推送须用户同意）。
-- 节点任务文档：提交 9b1f5c8e；S1 POSTDEPLOY：2c45e0b7；用户最终版授权记录：d9c1add0 / bfbaf8d7。
+- ART 分支本地领先 origin 一百多个提交（含二级的），**本交接未推送**（推送须用户同意）。C032b 的代码改动（`scripts/liq_wsnet/r011_send_prepare.py`、`scripts/liq_wsnet/r028_trigger_runner.py`、`ops/c2/liq/c020_controller.py`、相关测试与 manifest）还在工作树里**未提交**——由 c2-liq / codex 在用户授权后连同部署一起提交，提交 hash 记入 REPORT-C027。
+- 节点任务文档：提交 9b1f5c8e；S1 POSTDEPLOY：2c45e0b7；C020 用户最终版（200e74e8）授权记录：d9c1add0 / bfbaf8d7；C032b 审核：077cefc7。
+
+## 7. 本会话关闭时的后台状态
+- 一级的 patrol、fresh_watch、S0 首单监视、三个 cron（:17 / :47 巡检、02:07Z 终判、07:31Z 日跑核对）**已全部停止 / 删除**。新会话按 §0 重挂。
+- 二级、codex、转发器、新机和 Mac 上的各采集进程**不受影响，继续运行**。
