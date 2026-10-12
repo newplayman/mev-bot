@@ -71,3 +71,4 @@
 | 2026-10-12T11:05Z | c108-sync 新脚本已由用户重启（PID 1308），一级守护改看 sync_heartbeat.json | 一级/用户 | — | DONE | — |
 | 2026-10-12T11:3xZ | G3 r1 | agy flash-high | 97936 | agy 远端断连（只出计划，无产物）→ 同档重派 PID 20002 | g3/agy.r1-disconnect.log |
 | 2026-10-12T11:4xZ | oracle_type r1 | agy flash-medium | 97951 | agy 远端断连（第 2 起同时段，留半成品脚本 457 行未跑）→ 改派 Haiku high 子代理接半成品 | oracle/agy.log |
+| 2026-10-12T11:5xZ | C025② C006 提前量验收 | agy flash-high | 99341 | 部分接受：数据矩阵有效；agy 'N−1 口径 0.22 s / 发不出单' 作废；c2 重算首发口径中位 184 s（下界）、P10 60 s、<3 s 0/46 → 非结构阻断 | REPORT-C025-C006-LEAD.md |
