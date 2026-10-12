@@ -31,3 +31,4 @@
 | 2026-10-12T10:58Z | c2-gen | 新一级接手令：F123 已派 codex；U26D observer 健康（只 Mac sync 陈旧）；G2 注册表 241 市场待一级审；GE-W1 已派 agy |
 | 2026-10-12T15:0xZ | c2-gen | S1 已部署 0x67d8…8DaF（LIVE=false）；POSTDEPLOY/P3/P7/P4b 全 ACCEPT；只等 S0 实时首条本可发送（守护 10005 自动 ESCALATE） |
 | 2026-10-12T22:4xZ | c2-gen | S1-P7-v2 彩排 PASS（截断成交 + minProfit 回滚）；G5-c 结论规则① +$6.0k/年（2.5%、$10 闸）；交接 HANDOFF_20261012T2245Z.md，READY 清上下文 |
+| 2026-10-12T22:5xZ | c2-gen 新会话接手：PID 对账全符；派 S0 离线回放 r2（agy medium PID 29712，补录 miss 后重跑，顾问 #9 ① 证据）；S1 维持 LIVE=false，主网冒烟/开 LIVE/日闸待用户 |
