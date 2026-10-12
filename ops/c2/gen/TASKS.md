@@ -46,3 +46,4 @@
 | 2026-10-12T07:55Z | S0 影子待命 | c2 | 新机 | 等真实清算事件输入（7d 影子至今 0 清算） | — |
 | 2026-10-12T08:05Z | S1 准备（方案 B）：L1 发送端主网模式（LIVE=false 默认 + 合同 §3 闸门全测）/ L2 部署脚本（只写）/ L3 每日对账 / L4 S0 持续 runner | codex t2-c112（c2 验收） | tools/base_liq | 已派 | PROPOSAL_C112_S1_LIVE_CN.md |
 | 2026-10-12T08:05Z | 热钱包 keygen（新机 ~/base/secrets/live_key 600，只报地址，不注资） | c2 | 新机 | DONE：0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3 | — |
+| 2026-10-12T08:20Z | S1 合同最终版（顾问 #4，PROPOSAL §7）：L1–L4 改按新参数；新增 B6（先查健康度再换币，被抢先 <60k gas revert） | codex t2-c112（c2 验收，fork 由 c2 复跑） | tools/base_liq | 已派 | PROPOSAL §7 |
