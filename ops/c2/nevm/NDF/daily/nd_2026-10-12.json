@@ -1,0 +1,96 @@
+{
+  "date": "2026-10-12",
+  "first_utc": "2026-10-12T12:18:21.354196+00:00",
+  "last_utc": "2026-10-12T19:35:12.765805+00:00",
+  "total_samples": 2760,
+  "covered_hours_count": 8,
+  "covered_hours": [
+    "2026-10-12T12",
+    "2026-10-12T13",
+    "2026-10-12T14",
+    "2026-10-12T15",
+    "2026-10-12T16",
+    "2026-10-12T17",
+    "2026-10-12T18",
+    "2026-10-12T19"
+  ],
+  "sampling_median_interval_sec": 8.13,
+  "gaps_gt_15s_count": 36,
+  "gaps_gt_15s_max_sec": 281.06,
+  "market_stats": {
+    "@207": {
+      "samples": 2757,
+      "valid_net_bps": 2757,
+      "positive_net_bps": 0
+    }
+  },
+  "pool_stats": {
+    "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30 (HyperSwap V3)": {
+      "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+      "venue": "HyperSwap V3",
+      "total_quotes": 11026,
+      "valid_quotes": 11026,
+      "positive_quotes": 0,
+      "status_counts": {
+        "OK": 11026
+      }
+    },
+    "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30": {
+      "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+      "venue": "UNKNOWN",
+      "total_quotes": 2,
+      "valid_quotes": 0,
+      "positive_quotes": 0,
+      "status_counts": {
+        "UNKNOWN": 2
+      }
+    }
+  },
+  "side_stats": {
+    "buy_base": {
+      "total_quotes": 5514,
+      "valid_quotes": 5513,
+      "positive_quotes": 0
+    },
+    "sell_base": {
+      "total_quotes": 5514,
+      "valid_quotes": 5513,
+      "positive_quotes": 0
+    }
+  },
+  "persistence": {
+    "consecutive_positive_runs_count": 0,
+    "median_run_length": 0,
+    "max_run_length": 0,
+    "runs_ge_2_blocks_count": 0,
+    "runs_ge_2_blocks_ratio": 0.0,
+    "assumption": "5s 采样下 1 个正样本覆盖约 5 个 1s 区块，但链上无连续 burst 证据记录，实际正偏离段数为 0"
+  },
+  "top1": {
+    "actor_events_count": 1481,
+    "actor_top1_share": 0.32275489534098584,
+    "actor_top1_str": "32.3%",
+    "positive_deviation_top1_share": "UNKNOWN: 偏离>0样本总量为0，分母为0无集中度"
+  },
+  "criteria": {
+    "n_total": 2760,
+    "n_quote_valid": 2757,
+    "valid_ratio": 0.9989130434782608,
+    "n_positive_quotes": 0,
+    "positive_ratio": 0.0,
+    "n_persistence_measured": 0,
+    "n_persistence_sustained": 0,
+    "actor_evidence_count": 1481,
+    "actor_top1_share": 0.32275489534098584,
+    "minimum_n": 100,
+    "minimum_valid_ratio": 0.8,
+    "minimum_positive_ratio": 0.15,
+    "required_persistence_blocks": 2,
+    "required_top1_share_below": 0.6,
+    "denominator_status": "DEGENERATE",
+    "status": "DEGENERATE",
+    "eligible_for_total_judgment": false
+  },
+  "verdict": "INSUFFICIENT",
+  "summary_line": "ND 2026-10-12 | dev>0=0.0% | persist=0/0,0.0% | top1=32.3% | n=2760 | INSUFFICIENT"
+}
