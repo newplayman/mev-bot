@@ -36,3 +36,5 @@
 | 2026-10-12T05:55Z | 顾问 #3 计划：(a)1 flashblock 内排序 / (a)3 10/8 transmit 位置 / (a)4 现任 k=0 赢家 | — | — | **[ESCALATE]**：(a)1 spec 第二次被安全分类器拦截（残稿改名留证 DATA/gen/c2/c112/x1/SPEC_BLOCKED_PARTIAL_DO_NOT_USE.md）；(a)3/(a)4 同类，暂不起草，待一级安排；k=0 前 40 件报价按一级搁置 | — |
 | 2026-10-12T05:58Z | (a)2 gasLimit≈700k 零值探针 20 笔：codex P2 加参数 → c2 在新机执行 | codex t2-c112 | tools/base_liq/probe | 已派 | — |
 | 2026-10-12T05:58Z | 合约第二模型独立审（重入 / 滑点 / fee-on-transfer / approval） | Sonnet 子代理（只读） | — | 进行中 | tools/base_liq/contracts |
+| 2026-10-12T06:20Z | B5 合约修复（二审表 + minProfit>0 合约强制 + 发送端按 S1 计算 ≥3×gas 含 revert 概率且 ≥$5） | codex t2-c112 | tools/base_liq | 排队（B4、P2 后）；修完 c2 复跑 mock+fork → 一级抽审 | REVIEW-CONTRACT-2ND_CN.md |
+| 2026-10-12T06:20Z | (a)1/3/4 与 S0 | 用户亲派 codex t2-c112 | — | 等通知后 c2 验收 | — |
