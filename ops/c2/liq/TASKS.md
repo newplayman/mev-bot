@@ -69,3 +69,4 @@
 | 11:2xZ | C026 ACCEPT（agy 8995ec65 + c2 小修 c6d8ee2d：缺 status 也 stop；静默报警覆盖文件缺失）：45 passed；watcher 5940848c→5d1b643e，+21/−4；待一级审 diff + 用户授权后 codex 部署 | c2 验收 | — | 待一级审 | REPORT-C026-ACCEPT.md |
 | 11:20Z | C026 一级 diff ACCEPT，暂缓部署：等 c2-gen 提前量分布；多数 <3 s → C006 重设计/退役并随新版一起部署，多数 ≥3 s → 一级请用户授权 codex 单独部署。复位注意：stop() 后 read_offset 已越过坏行，复位前先看 stop_reason | 一级 / c2-gen | — | 挂起 | INBOX 11:20Z |
 | 11:45Z | C024 一级 ACCEPT + c2 验收（22 passed；回放 827/831 触发，4 笔 trailing RLP；导入路径经 load_approved_runtime 注册，风险已排除；建议下一版加解析失败比例闸门）→ 等用户授权后派 t2-liq 部署 + 美股窗开 batch1 | 一级/用户 → codex | — | 等授权 | REPORT-C024-ACCEPT-C2.md |
+| 11:40Z | C024b 部署前必修（一级 11:50Z）：import 移出 try + 解析失败率 >5% 停机 + 3 测试；旧版 9021e421/2f54c43e 作废不送授权 | codex t2-liq | tmux t2-liq | 进行中 | specs/C024b-IMPORT-AND-FAILRATE.md |
