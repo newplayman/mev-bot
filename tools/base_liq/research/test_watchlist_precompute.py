@@ -24,17 +24,147 @@ from pathlib import Path
 from unittest import mock
 
 try:
+    from research import multicall_batch as mb
+    from research import position_pricer_a as pa
     from research import position_pricer_b as pb
     from research import watchlist_precompute as wp
-    from research.route_quote_producer import GateTrip
+    from research.route_quote_producer import (
+        AERO_FACTORY,
+        AERO_ROUTER,
+        SLIP_FACTORY,
+        SLIP_QUOTER,
+        UNI_FACTORY,
+        UNI_QUOTER,
+        USDC,
+        WETH,
+        GateTrip,
+        uint_word,
+    )
 except ModuleNotFoundError:
+    import multicall_batch as mb
+    import position_pricer_a as pa
     import position_pricer_b as pb
     import watchlist_precompute as wp
-    from route_quote_producer import GateTrip
+    from route_quote_producer import (
+        AERO_FACTORY,
+        AERO_ROUTER,
+        SLIP_FACTORY,
+        SLIP_QUOTER,
+        UNI_FACTORY,
+        UNI_QUOTER,
+        USDC,
+        WETH,
+        GateTrip,
+        uint_word,
+    )
+
+import eth_abi
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures"
 USDS_MARKET = "0x0068a56453f6b3f0a184bc17aab1b21eaa53cd817b7c4bd36dbf396e34b271b0"
 USDS_BORROWER = "0x75123c3589039b8e7bf65ff8011d2410173feb33"
+
+
+class MockMulticallRpc:
+    def __init__(self, state_fixture: dict[str, Any], fail_quoter_in_multicall: bool = False):
+        self.seq = 0
+        self.max_active = 1
+        self.active = 0
+        self.log: list[dict[str, Any]] = []
+        self.fail_quoter_in_multicall = fail_quoter_in_multicall
+        self.calls: list[tuple[str, list[Any]]] = []
+        self.markets: dict[str, dict[str, Any]] = {}
+        self.positions: dict[tuple[str, str], str] = {}
+        for pos in state_fixture["positions"]:
+            mid = pos["market_id"].lower()
+            self.markets[mid] = pos["market"]
+            self.positions[(mid, pos["borrower"].lower())] = pos["position_raw"]
+
+    def request(self, method: str, params: list[Any]) -> Any:
+        self.seq += 1
+        self.calls.append((method, params))
+        if method == "eth_blockNumber":
+            return hex(52501915)
+        elif method == "eth_getBlockByNumber":
+            return {"timestamp": hex(1791793177)}
+        elif method == "eth_chainId":
+            return hex(8453)
+        elif method == "eth_getCode":
+            return "0x6080604052348015"
+        elif method == "eth_call":
+            call_obj = params[0]
+            to = call_obj.get("to", "").lower()
+            data_hex = call_obj.get("data", "")
+            data_bytes = bytes.fromhex(data_hex.removeprefix("0x"))
+
+            if to == mb.MULTICALL3_ADDRESS.lower():
+                decoded_calls = eth_abi.decode(["(address,bool,bytes)[]"], data_bytes[4:])[0]
+                results = []
+                for target, allow_failure, sub_calldata in decoded_calls:
+                    target_l = target.lower()
+                    sel = sub_calldata[:4].hex()
+
+                    if target_l == pa.MORPHO.lower():
+                        if sel == "5c60e39a":  # market(mid)
+                            mid = "0x" + sub_calldata[4:36].hex()
+                            m = self.markets.get(mid, list(self.markets.values())[0])
+                            results.append((True, bytes.fromhex(m["market_raw"].removeprefix("0x"))))
+                        elif sel == "2c3c9157":  # idToMarketParams(mid)
+                            mid = "0x" + sub_calldata[4:36].hex()
+                            m = self.markets.get(mid, list(self.markets.values())[0])
+                            p_raw = m.get("params_raw")
+                            if p_raw:
+                                results.append((True, bytes.fromhex(p_raw.removeprefix("0x"))))
+                            else:
+                                p = m["params"]
+                                enc_p = (
+                                    bytes.fromhex(p["loan_token"][2:].rjust(64, "0"))
+                                    + bytes.fromhex(p["collateral_token"][2:].rjust(64, "0"))
+                                    + bytes.fromhex(p["oracle"][2:].rjust(64, "0"))
+                                    + bytes.fromhex(p["irm"][2:].rjust(64, "0"))
+                                    + int(p["lltv"]).to_bytes(32, "big")
+                                )
+                                results.append((True, enc_p))
+                        elif sel == "93c52062":  # position(mid, borrower)
+                            mid = "0x" + sub_calldata[4:36].hex()
+                            borrower = "0x" + sub_calldata[36:56].hex()
+                            pos_raw = self.positions.get((mid, borrower), list(self.positions.values())[0])
+                            results.append((True, bytes.fromhex(pos_raw.removeprefix("0x"))))
+                        else:
+                            results.append((False, b""))
+                    elif sel == "a035b1fe":  # price()
+                        m = list(self.markets.values())[0]
+                        results.append((True, bytes.fromhex(m["price_raw"].removeprefix("0x"))))
+                    elif sel == "8c00bf6b":  # borrowRateView
+                        m = list(self.markets.values())[0]
+                        rate = m.get("rate_raw") or "0x00"
+                        results.append((True, bytes.fromhex(rate.removeprefix("0x"))))
+                    elif target_l in (UNI_QUOTER.lower(), SLIP_QUOTER.lower(), AERO_ROUTER.lower()):
+                        if self.fail_quoter_in_multicall:
+                            results.append((False, b""))
+                        else:
+                            results.append((True, uint_word(1000000000)))
+                    else:
+                        results.append((True, b""))
+                encoded_ret = eth_abi.encode(["(bool,bytes)[]"], [results])
+                return "0x" + encoded_ret.hex()
+
+            # Direct calls
+            if data_hex.startswith("0x0dfe1681"):  # token0()
+                return "0x000000000000000000000000" + USDC[2:].lower()
+            elif data_hex.startswith("0xc45a0155"):  # factory()
+                return "0x000000000000000000000000" + SLIP_FACTORY[2:].lower()
+            elif to in (UNI_FACTORY.lower(), SLIP_FACTORY.lower(), AERO_FACTORY.lower()):
+                return "0x0000000000000000000000003b42964f167702bd2ce18e7703fe3bd328aff93c"
+            elif to in (UNI_QUOTER.lower(), SLIP_QUOTER.lower()):
+                return "0x" + (uint_word(1000000000) + uint_word(999)).hex()
+            elif to == AERO_ROUTER.lower():
+                return "0x" + eth_abi.encode(["uint256[]"], [[100, 1000000000]]).hex()
+            elif "symbol" in data_hex or data_hex.startswith("0x95d89b41"):
+                return "0x" + eth_abi.encode(["string"], ["TEST"]).hex()
+            elif "decimals" in data_hex or data_hex.startswith("0x313ce567"):
+                return "0x" + uint_word(18).hex()
+            return "0x00"
 
 
 class WatchlistPrecomputeTest(unittest.TestCase):
@@ -391,6 +521,202 @@ class WatchlistPrecomputeTest(unittest.TestCase):
                 gate.request("eth_call", [])
             self.assertIn("HTTP 429 rate limit active", str(ctx.exception))
             mock_open.assert_not_called()
+
+
+
+    def test_multicall_300_positions_budget_and_coverage(self) -> None:
+        """G3d Requirement 5: 300 positions in one round <= 300 RPCs and all priced."""
+        state_fix = json.loads(self.state_fixture.read_text(encoding="utf-8"))
+        usds_sample = state_fix["positions"][4]
+
+        positions_300 = []
+        for i in range(300):
+            borrower = f"0x{'%040x' % (i + 1)}"
+            positions_300.append({
+                "market_id": usds_sample["market_id"],
+                "borrower": borrower,
+                "health_factor": 0.95,
+                "borrow_shares": usds_sample["borrow_shares"],
+                "borrow_assets": 100_000_000,
+                "collateral": usds_sample["collateral_raw"],
+            })
+
+        rpc = MockMulticallRpc(state_fix)
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            pool_cache = tmp / "pool_cache.json"
+            pool_cache.write_text((FIXTURE_DIR / "g3b_pool_cache.json").read_text(encoding="utf-8"))
+            rpc_log = tmp / "rpc_log.json"
+            cp_dir = tmp / "cp"
+            reg_file = tmp / "registry.json"
+            hb_file = tmp / "heartbeat.json"
+
+            reg_rows = [
+                {
+                    "market_id": usds_sample["market_id"],
+                    "review_status": "approved",
+                    "s0_shadow_allowed": True,
+                    "market_params": {
+                        **usds_sample["market"]["params"],
+                        "collateral_token_symbol": "USDS",
+                        "collateral_token_decimals": 18,
+                        "loan_token_symbol": "USDC",
+                        "loan_token_decimals": 6,
+                    },
+                }
+            ]
+            reg_file.write_text(json.dumps({"markets": reg_rows}), encoding="utf-8")
+
+            class MockApiClient:
+                def fetch_watchlist_positions(self, market_ids):
+                    return positions_300
+
+            exit_code = wp.watchlist_precompute_loop(
+                registry_file=reg_file,
+                watchlist_cache_file=tmp / "cache.jsonl",
+                pool_cache_file=pool_cache,
+                rpc_log_file=rpc_log,
+                heartbeat_file=hb_file,
+                stop_file=tmp / "STOP",
+                checkpoint_dir=cp_dir,
+                rpc_client=rpc,
+                api_client=MockApiClient(),
+                max_iterations=1,
+            )
+
+            self.assertEqual(exit_code, 0)
+            self.assertTrue(hb_file.is_file())
+            hb = json.loads(hb_file.read_text(encoding="utf-8"))
+            self.assertEqual(hb["status"], "ok")
+            self.assertEqual(hb["watchlist_size"], 300)
+            self.assertEqual(hb["coverage"], 1.0)
+            self.assertEqual(hb["fallback_count"], 0)
+            self.assertGreater(hb["batch_calls"], 0)
+            self.assertGreater(hb["groups"], 0)
+            self.assertLessEqual(hb["rpc_requests_count"], 300)
+            self.assertLessEqual(rpc.seq, 300)
+            self.assertGreaterEqual(hb["round_seconds"], 0.0)
+
+            # Check cache rows
+            cache_lines = [json.loads(l) for l in (tmp / "cache.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(len(cache_lines), 300)
+
+    def test_output_row_parity_with_item_by_item(self) -> None:
+        """G3d Requirement 5: Multicall output row matches item-by-item path field-by-field."""
+        state_fix = json.loads(self.state_fixture.read_text(encoding="utf-8"))
+        usds_sample = state_fix["positions"][4]
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            cache_item = tmp / "item.jsonl"
+            cache_batch = tmp / "batch.jsonl"
+            pool_cache1 = tmp / "pool1.json"
+            pool_cache2 = tmp / "pool2.json"
+            pool_cache1.write_text((FIXTURE_DIR / "g3b_pool_cache.json").read_text(encoding="utf-8"))
+            pool_cache2.write_text((FIXTURE_DIR / "g3b_pool_cache.json").read_text(encoding="utf-8"))
+
+            test_state = {
+                "state_block": 52501915,
+                "state_tag": hex(52501915),
+                "state_timestamp": 1791793177,
+                "head_block": 52501915,
+                "chain_id": 8453,
+                "positions": [dict(usds_sample)],
+            }
+            symbols = {
+                usds_sample["market_id"].lower(): {
+                    "collateral_token_symbol": "USDS",
+                    "collateral_token_decimals": 18,
+                    "loan_token_symbol": "USDC",
+                    "loan_token_decimals": 6,
+                }
+            }
+
+            # Item-by-item path
+            rpc_item = MockMulticallRpc(state_fix)
+            prod_item = pb.QuoteProducer(rpc_item, runtime_dir=tmp, registry_out=tmp / "u1", quotes_out=tmp / "u2", pool_cache_path=pool_cache1)
+            prod_item.current_block_number = 52501915
+            prod_item.current_block_tag = hex(52501915)
+            pb.quote_positions(prod_item, rpc_item, test_state, symbols, None, cache_item, pool_cache1, tmp / "log1.json")
+            item_rows = [json.loads(l) for l in cache_item.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+            # Multicall batch path
+            rpc_batch = MockMulticallRpc(state_fix)
+            prod_batch = pb.QuoteProducer(rpc_batch, runtime_dir=tmp, registry_out=tmp / "u3", quotes_out=tmp / "u4", pool_cache_path=pool_cache2)
+            prod_batch.current_block_number = 52501915
+            prod_batch.current_block_tag = hex(52501915)
+            mb.batch_quote_positions(prod_batch, rpc_batch, test_state, symbols, None, cache_batch, pool_cache2, tmp / "log2.json")
+            batch_rows = [json.loads(l) for l in cache_batch.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+            self.assertEqual(len(item_rows), 1)
+            self.assertEqual(len(batch_rows), 1)
+            r_item, r_batch = item_rows[0], batch_rows[0]
+
+            for k in sorted(set(r_item.keys()) | set(r_batch.keys())):
+                if k == "quoted_at_utc":
+                    continue
+                self.assertEqual(r_batch.get(k), r_item.get(k), f"Field mismatch on key: '{k}'")
+
+    def test_quoter_failure_fallback_and_counter(self) -> None:
+        """G3d Requirement 5: quoter failure in multicall triggers fallback and increments count."""
+        state_fix = json.loads(self.state_fixture.read_text(encoding="utf-8"))
+        usds_sample = state_fix["positions"][4]
+
+        rpc_fail = MockMulticallRpc(state_fix, fail_quoter_in_multicall=True)
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            pool_cache = tmp / "pool_cache.json"
+            pool_cache.write_text((FIXTURE_DIR / "g3b_pool_cache.json").read_text(encoding="utf-8"))
+            rpc_log = tmp / "rpc_log.json"
+            cp_dir = tmp / "cp"
+            reg_file = tmp / "registry.json"
+            hb_file = tmp / "heartbeat.json"
+
+            reg_rows = [
+                {
+                    "market_id": usds_sample["market_id"],
+                    "review_status": "approved",
+                    "s0_shadow_allowed": True,
+                    "market_params": {
+                        **usds_sample["market"]["params"],
+                        "collateral_token_symbol": "USDS",
+                        "collateral_token_decimals": 18,
+                        "loan_token_symbol": "USDC",
+                        "loan_token_decimals": 6,
+                    },
+                }
+            ]
+            reg_file.write_text(json.dumps({"markets": reg_rows}), encoding="utf-8")
+
+            class MockApiClient:
+                def fetch_watchlist_positions(self, market_ids):
+                    return [{
+                        "market_id": usds_sample["market_id"],
+                        "borrower": "0x1111111111111111111111111111111111111111",
+                        "health_factor": 0.95,
+                        "borrow_shares": usds_sample["borrow_shares"],
+                        "borrow_assets": 100_000_000,
+                        "collateral": usds_sample["collateral_raw"],
+                    }]
+
+            exit_code = wp.watchlist_precompute_loop(
+                registry_file=reg_file,
+                watchlist_cache_file=tmp / "cache.jsonl",
+                pool_cache_file=pool_cache,
+                rpc_log_file=rpc_log,
+                heartbeat_file=hb_file,
+                stop_file=tmp / "STOP",
+                checkpoint_dir=cp_dir,
+                rpc_client=rpc_fail,
+                api_client=MockApiClient(),
+                max_iterations=1,
+            )
+
+            self.assertEqual(exit_code, 0)
+            hb = json.loads(hb_file.read_text(encoding="utf-8"))
+            self.assertEqual(hb["fallback_count"], 1)
+            self.assertEqual(hb["coverage"], 1.0)
+            self.assertEqual(hb["status"], "ok")
 
 
 if __name__ == "__main__":

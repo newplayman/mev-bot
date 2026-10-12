@@ -25,11 +25,13 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 try:
+    from research import multicall_batch as mb
     from research import position_pricer_a as pa
     from research import position_pricer_b as pb
     from research.route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
     from research.schema_validation import read_registry
 except ModuleNotFoundError:
+    import multicall_batch as mb
     import position_pricer_a as pa
     import position_pricer_b as pb
     from route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
@@ -40,10 +42,12 @@ DEFAULT_USER_AGENT = "C112-Watchlist-Precompute/1.0"
 DEFAULT_INTERVAL_S = 300.0
 DEFAULT_POLL_INTERVAL_S = 2.0
 DEFAULT_MAX_RPS = 1.0
+DEFAULT_REQUESTS_PER_ROUND = 300
 RATE_LIMIT_429_SLEEP_S = 600.0  # 10 minutes sleep on 429
 GRAPHQL_MIN_INTERVAL_S = 10.0
 HF_WATCH_THRESHOLD = 1.05
 MAX_GRAPHQL_PAGE_SIZE = 100
+POOL_TTL_24H_S = 86400
 
 
 class SharedRpcGate(SerializedRpc):
@@ -408,10 +412,17 @@ def write_watchlist_heartbeat(
     duration_ms: float,
     extra: dict[str, Any] | None = None,
     skipped_dust: int = 0,
+    batch_calls: int = 0,
+    groups: int = 0,
+    fallback_count: int = 0,
+    coverage: float = 0.0,
+    round_seconds: float = 0.0,
 ) -> None:
     heartbeat_file.parent.mkdir(parents=True, exist_ok=True)
     if extra and "skipped_dust" in extra:
         skipped_dust = int(extra["skipped_dust"])
+    if round_seconds == 0.0 and duration_ms > 0:
+        round_seconds = duration_ms / 1000.0
     payload = {
         "loop_index": loop_index,
         "status": status,
@@ -421,6 +432,11 @@ def write_watchlist_heartbeat(
         "hf_distribution": hf_distribution,
         "rpc_requests_count": rpc_requests_count,
         "duration_ms": round(duration_ms, 2),
+        "batch_calls": batch_calls,
+        "groups": groups,
+        "fallback_count": fallback_count,
+        "coverage": round(coverage, 4),
+        "round_seconds": round(round_seconds, 2),
     }
     if extra:
         payload.update(extra)
@@ -479,8 +495,9 @@ def precompute_positions(
     pool_cache_file: Path,
     rpc_log_file: Path,
     checkpoint_dir: Path,
+    stats: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Size and quote positions at the latest head block using position_pricer_b functions."""
+    """Size and quote positions at the latest head block using Multicall3 batching."""
     if not watchlist_positions:
         return []
 
@@ -533,14 +550,32 @@ def precompute_positions(
 
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_file = checkpoint_dir / f"checkpoint_{head_block}.json"
+    state_batch_calls = 0
     if checkpoint_file.is_file():
         try:
             state = json.loads(checkpoint_file.read_text(encoding="utf-8"))
         except Exception:
-            state = pb.collect_state(rpc_client, watch, hints, head_block)
-            checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            state = None
     else:
-        state = pb.collect_state(rpc_client, watch, hints, head_block)
+        state = None
+
+    if state is None:
+        try:
+            state, state_batch_calls = mb.batch_collect_state(
+                rpc_client=rpc_client,
+                watch=watch,
+                hints=hints,
+                state_block=head_block,
+                block_timestamp=block_timestamp,
+                head_block=head_block,
+            )
+        except GateTrip:
+            raise
+        except Exception:
+            # Fallback to single pb.collect_state if multicall fails (e.g. legacy fixture without multicall)
+            state = pb.collect_state(rpc_client, watch, hints, head_block)
+            state_batch_calls = 0
+
         try:
             checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         except Exception:
@@ -588,7 +623,7 @@ def precompute_positions(
         registry_out=checkpoint_dir / "unused",
         quotes_out=checkpoint_dir / "unused_quotes",
         pool_cache_path=pool_cache_file,
-        pool_ttl_s=pb.POOL_TTL_S,
+        pool_ttl_s=POOL_TTL_24H_S,
     )
     producer.current_block_number = head_block
     producer.current_block_tag = state["state_tag"]
@@ -598,15 +633,16 @@ def precompute_positions(
         tmp_out.unlink()
 
     only_markets = {p["market_id"].lower() for p in watchlist_positions}
-    result = pb.quote_positions(
-        producer,
-        rpc_client,
-        state,
-        symbols,
-        only_markets,
-        tmp_out,
-        pool_cache_file,
-        rpc_log_file,
+    result = mb.batch_quote_positions(
+        producer=producer,
+        rpc_client=rpc_client,
+        state=state,
+        symbols=symbols,
+        only=only_markets,
+        out_cache=tmp_out,
+        pool_cache=pool_cache_file,
+        rpc_log=rpc_log_file,
+        pool_ttl_s=POOL_TTL_24H_S,
     )
 
     rows: list[dict[str, Any]] = []
@@ -615,6 +651,13 @@ def precompute_positions(
             if line.strip():
                 rows.append(json.loads(line))
         tmp_out.unlink()
+    elif result.get("rows"):
+        rows = result["rows"]
+
+    if stats is not None:
+        stats["batch_calls"] = state_batch_calls + result.get("batch_calls", 0)
+        stats["groups"] = result.get("groups", 0)
+        stats["fallback_count"] = result.get("fallback_count", 0)
 
     reason = result.get("stop_reason") or ""
     # c2 fix: a per-round budget stop keeps the rows already quoted (they were discarded before); 429 still raises.
@@ -637,7 +680,7 @@ def watchlist_precompute_loop(
     rpc_client: Any = None,
     api_client: MorphoApiClient | None = None,
     max_iterations: int | None = None,
-    requests_per_round: int = pb.MAX_REQUESTS,
+    requests_per_round: int = DEFAULT_REQUESTS_PER_ROUND,
     stop_event: Any = None,
     known_prices: dict[str, float] | None = None,
 ) -> int:
@@ -652,7 +695,6 @@ def watchlist_precompute_loop(
         api_client = MorphoApiClient()
 
     loop_index = 0
-    rotate_cursor = 0
 
     while True:
         loop_index += 1
@@ -667,6 +709,11 @@ def watchlist_precompute_loop(
                 rpc_requests_count=0,
                 duration_ms=0.0,
                 skipped_dust=0,
+                batch_calls=0,
+                groups=0,
+                fallback_count=0,
+                coverage=0.0,
+                round_seconds=0.0,
             )
             return 0
 
@@ -695,6 +742,11 @@ def watchlist_precompute_loop(
                 rpc_requests_count=0,
                 duration_ms=duration_ms,
                 skipped_dust=0,
+                batch_calls=0,
+                groups=0,
+                fallback_count=0,
+                coverage=0.0,
+                round_seconds=duration_ms / 1000.0,
             )
             return 5
 
@@ -703,14 +755,11 @@ def watchlist_precompute_loop(
             raw_positions, markets_info=markets_info, known_prices=known_prices
         )
         hf_dist = compute_hf_distribution(positions)
-        # c2 fix: price lowest-HF first within the per-round budget — 5 lowest every round + 5 rotating from the rest.
-        ranked = sorted(positions, key=lambda p: float(p.get("health_factor", p.get("hf_at_b0", 9.0)) or 9.0))
-        rest = ranked[5:]
-        rotate_cursor = rotate_cursor % len(rest) if rest else 0
-        positions = ranked[:3] + (rest[rotate_cursor:rotate_cursor + 2] or rest[:2])
-        rotate_cursor += 2
+        # Sort positions lowest-HF first
+        positions = sorted(positions, key=lambda p: float(p.get("health_factor", p.get("hf_at_b0", 9.0)) or 9.0))
 
-        # 4. Size and quote on-chain positions at head block
+        # 4. Size and quote on-chain positions at head block via Multicall3 batching
+        stats: dict[str, Any] = {}
         try:
             quote_rows = precompute_positions(
                 watchlist_positions=positions,
@@ -719,6 +768,7 @@ def watchlist_precompute_loop(
                 pool_cache_file=pool_cache_file,
                 rpc_log_file=rpc_log_file,
                 checkpoint_dir=checkpoint_dir,
+                stats=stats,
             )
         except GateTrip as exc:
             duration_ms = (time.time() - start_time) * 1000
@@ -734,10 +784,14 @@ def watchlist_precompute_loop(
                 rpc_requests_count=requests_sent,
                 duration_ms=duration_ms,
                 skipped_dust=skipped_dust,
+                batch_calls=stats.get("batch_calls", 0),
+                groups=stats.get("groups", 0),
+                fallback_count=stats.get("fallback_count", 0),
+                coverage=0.0,
+                round_seconds=duration_ms / 1000.0,
             )
             if max_iterations is not None:
                 return 3
-            # 429: halt 10 minutes; per-round budget exhausted (c2 fix): wait for the next round instead of exiting.
             pause_s = RATE_LIMIT_429_SLEEP_S if is_429 else interval_s
             if stop_event is not None:
                 if stop_event.wait(pause_s):
@@ -757,6 +811,11 @@ def watchlist_precompute_loop(
                 rpc_requests_count=requests_sent,
                 duration_ms=duration_ms,
                 skipped_dust=skipped_dust,
+                batch_calls=stats.get("batch_calls", 0),
+                groups=stats.get("groups", 0),
+                fallback_count=stats.get("fallback_count", 0),
+                coverage=0.0,
+                round_seconds=duration_ms / 1000.0,
             )
             return 4
 
@@ -770,8 +829,10 @@ def watchlist_precompute_loop(
         save_watchlist_cache(watchlist_cache_file, list(existing_cache.values()))
 
         # 6. Heartbeat & timing
-        duration_ms = (time.time() - start_time) * 1000
+        round_seconds = time.time() - start_time
+        duration_ms = round_seconds * 1000
         requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
+        coverage = len(quote_rows) / len(positions) if positions else 0.0
         write_watchlist_heartbeat(
             heartbeat_file=heartbeat_file,
             loop_index=loop_index,
@@ -782,6 +843,11 @@ def watchlist_precompute_loop(
             duration_ms=duration_ms,
             extra={"cached_rows_count": len(existing_cache), "total_raw_positions": len(raw_positions)},
             skipped_dust=skipped_dust,
+            batch_calls=stats.get("batch_calls", 0),
+            groups=stats.get("groups", 0),
+            fallback_count=stats.get("fallback_count", 0),
+            coverage=coverage,
+            round_seconds=round_seconds,
         )
 
         if max_iterations is not None and loop_index >= max_iterations:
@@ -814,7 +880,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--pool-cache",
         type=Path,
-        default=base_dir / "opportunities/pool_cache.json",
+        default=base_dir / "s0/pool_cache.json",
         help="Pool cache JSON",
     )
     parser.add_argument(
@@ -850,8 +916,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--requests-per-round",
         type=int,
-        default=pb.MAX_REQUESTS,
-        help="Request budget per round (default 150)",
+        default=DEFAULT_REQUESTS_PER_ROUND,
+        help="Request budget per round (default 300)",
     )
     parser.add_argument(
         "--max-iterations",
