@@ -27,6 +27,7 @@ from s1_gates import (S1GateError, SerializedEndpointGate, calculate_s1_priority
                       is_early_health_revert,
                       realized_profit_from_receipt, validate_live_config,
                       validate_opportunity as validate_s1_opportunity)
+from crash_gate import LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS, MorphoCrashGate, t2_notify_cgen
 
 USER_AGENT = "c112-base-liq-sender/1.0"
 ETH_USD_FEED_SELECTOR = "0xfeaf968c"  # latestRoundData()
@@ -206,6 +207,10 @@ class Sender:
         self.endpoints = list(config["rpc_endpoints"])
         self.chain_id = int(config["chain_id"])
         self.work_dir = Path(config["work_dir"]).expanduser()
+        self.crash_gate = MorphoCrashGate(
+            Path(config.get("morpho_crash_state_file", self.work_dir / "morpho_crash_state.json")),
+            Path(config.get("morpho_crash_events_file", self.work_dir / "morpho_crash_events.jsonl")),
+            notifier=t2_notify_cgen)
         self.key_path = Path(config["key_path"]).expanduser()
         self.stop_file = self.work_dir / "SEND_STOP"
         self.breaker_file = self.work_dir / "circuit_breaker.json"
@@ -313,6 +318,9 @@ class Sender:
 
     def s1_validate_attempt(self,opportunity:dict[str,Any],gas_limit:int,base_fee:int)->int:
         try:
+            if self.cache.get("morpho_crash_monitor_ok") is not True:
+                raise S1GateError("Morpho crash monitor is unavailable; S1 fail closed")
+            self.crash_gate.require_s1_allowed(gas_limit)
             validate_s1_opportunity(opportunity,self.config.get("borrow_token_addresses",[]))
             eth_usd=self.current_eth_usd()
             check_s1_balance(int(self.cache["balance"]),eth_usd)
@@ -441,6 +449,22 @@ class Sender:
         balance = int(self.endpoint_rpc(endpoint, "eth_getBalance", [self.account.address, "latest"]), 16)
         block = self.endpoint_rpc(endpoint, "eth_getBlockByNumber", ["latest", False])
         base_fee = int(block["baseFeePerGas"], 16)
+        if self.s1_live:
+            try:
+                raw_head = block.get("number")
+                if raw_head is None:raw_head = self.endpoint_rpc(endpoint, "eth_blockNumber", [])
+                head = int(raw_head, 16)
+                previous = self.crash_gate.last_scanned_block
+                from_block = max(0, head - 30) if previous <= 0 else previous + 1
+                if from_block <= head:
+                    logs = self.endpoint_rpc(endpoint, "eth_getLogs", [{"address": MORPHO_BLUE_ADDRESS,
+                        "topics": [LIQUIDATE_TOPIC], "fromBlock": hex(from_block), "toBlock": hex(head)}])
+                    self.crash_gate.ingest(logs if isinstance(logs, list) else [])
+                self.crash_gate.set_last_scanned_block(head)
+                with self.cache_lock:self.cache["morpho_crash_monitor_ok"] = True
+            except Exception as exc:
+                with self.cache_lock:self.cache["morpho_crash_monitor_ok"] = False
+                self.event("morpho_crash_monitor_error", error_type=type(exc).__name__)
         today, _ = self.read_fees(eth_usd)
         if self.s1_live:
             ledger=Path(self.config.get("s0_ledger_path","~/base/c112/s0/continuous_signed.jsonl")).expanduser()

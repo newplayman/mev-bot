@@ -17,6 +17,12 @@ def validate_live_config(config:dict[str,Any],ack:bool,hostname:str)->None:
     endpoints=config.get("rpc_endpoints") or []; allowed={str(x).lower() for x in config.get("live_endpoint_hosts",[])}
     if len(endpoints)!=1 or not allowed: raise S1GateError("S1 requires exactly one allowlisted RPC endpoint")
     p=urllib.parse.urlparse(endpoints[0])
+    if config.get("anvil_rehearsal") is True:
+        if p.scheme!="http" or p.hostname not in {"127.0.0.1","localhost","::1"} or p.username or p.password:
+            raise S1GateError("Anvil rehearsal RPC must be unauthenticated HTTP on loopback")
+        if p.hostname.lower() not in allowed:
+            raise S1GateError("Anvil rehearsal RPC host is not allowlisted")
+        return
     if p.scheme!="https" or not p.hostname or p.username or p.password or p.hostname.lower() not in allowed:
         raise S1GateError("live RPC endpoint is not HTTPS or not allowlisted")
 

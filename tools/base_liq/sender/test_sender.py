@@ -16,6 +16,17 @@ from eth_account import Account
 from eth_utils import to_checksum_address
 
 from sender import CircuitBreaker, Sender, SenderError, calculate_min_profit, calldata_for
+from crash_gate import (HIGH_GAS_LIMIT, LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS,
+                        WINDOW_SECONDS, MorphoCrashGate)
+_T2_NOTIFY_TEST_PATCH = patch("sender.t2_notify_cgen")
+_CRASH_GATE_NOTIFY_TEST_PATCH = patch("crash_gate.t2_notify_cgen")
+_T2_NOTIFY_TEST_MOCK = _T2_NOTIFY_TEST_PATCH.start()
+_CRASH_GATE_NOTIFY_TEST_MOCK = _CRASH_GATE_NOTIFY_TEST_PATCH.start()
+
+def tearDownModule():
+    _CRASH_GATE_NOTIFY_TEST_PATCH.stop()
+    _CRASH_GATE_NOTIFY_TEST_MOCK.assert_not_called()
+    _T2_NOTIFY_TEST_PATCH.stop()
 from s1_gates import (S1GateError, calculate_s1_priority_fee, check_daily_gas,
     check_daily_attempts, check_net_loss, check_balance, check_live_stop,
     check_runtime_window, check_human_review, validate_live_config,
@@ -411,6 +422,78 @@ class S1FinalGateTests(unittest.TestCase):
             self.assertEqual(runner.s1_early_revert_count(),2)
 
 
+class MorphoCrashGateTests(unittest.TestCase):
+    FIXTURE=Path(__file__).resolve().parent/"fixtures/base_morpho_liquidations_20261008_burst.jsonl"
+    def test_five_real_base_receipt_logs_within_28_seconds_pause_s1_and_notify_once(self):
+        rows=[json.loads(line) for line in self.FIXTURE.read_text().splitlines() if line.strip()]
+        self.assertEqual(len(rows),5)
+        self.assertTrue(all(row["chain_id"]==8453 for row in rows))
+        self.assertTrue(all(row["source"]=="eth_getTransactionReceipt mainnet.base.org" for row in rows))
+        timestamps=[row["block_timestamp"] for row in rows]
+        self.assertEqual(max(timestamps)-min(timestamps),28)
+        self.assertEqual(len({(row["transactionHash"],row["logIndex"]) for row in rows}),5)
+        with tempfile.TemporaryDirectory() as td:
+            notified=[];gate=MorphoCrashGate(Path(td)/"state.json",Path(td)/"events.jsonl",notified.append)
+            last=gate.ingest(rows,observed_at=max(timestamps))
+            self.assertEqual(last["count_60s"],5);self.assertTrue(last["triggered"])
+            self.assertEqual(len(notified),1)
+            with self.assertRaisesRegex(S1GateError,"Morpho Liquidate burst"):
+                gate.require_s1_allowed(300_000)
+            event_rows=[json.loads(line) for line in Path(td,"events.jsonl").read_text().splitlines()]
+            pause=[row for row in event_rows if row["kind"]=="morpho_crash_pause"]
+            self.assertEqual(len(pause),1);self.assertEqual(pause[0]["count_60s"],5)
+
+    def test_duplicate_handwritten_log_is_only_a_counterexample_not_a_burst(self):
+        row=json.loads(self.FIXTURE.read_text().splitlines()[0])
+        rows=[dict(row) for _ in range(4)]
+        with tempfile.TemporaryDirectory() as td:
+            gate=MorphoCrashGate(Path(td)/"state.json",Path(td)/"events.jsonl")
+            result=gate.ingest(rows,observed_at=row["block_timestamp"])
+            self.assertEqual(result["count_60s"],1)
+            self.assertFalse(result["triggered"])
+            self.assertFalse(gate.paused)
+
+    def test_pause_does_not_auto_clear_and_crash_day_high_gas_cannot_be_enabled(self):
+        rows=[json.loads(line) for line in self.FIXTURE.read_text().splitlines() if line.strip()]
+        start=float(rows[0]["block_timestamp"])
+        with tempfile.TemporaryDirectory() as td:
+            state=Path(td)/"state.json";gate=MorphoCrashGate(state,Path(td)/"events.jsonl")
+            gate.ingest(rows,observed_at=start)
+            gate.ingest([],observed_at=start+WINDOW_SECONDS+1)
+            reloaded=MorphoCrashGate(state,Path(td)/"events.jsonl")
+            self.assertTrue(reloaded.paused)
+            with self.assertRaisesRegex(S1GateError,"latched"):
+                reloaded.require_s1_allowed(200_000)
+            with self.assertRaisesRegex(S1GateError,"explicit user decision"):
+                reloaded.resume_after_user_decision(acknowledged=False)
+            reloaded.resume_after_user_decision(acknowledged=True)
+            with self.assertRaisesRegex(S1GateError,"high-gas S1 tier is disabled"):
+                reloaded.require_s1_allowed(HIGH_GAS_LIMIT,today_utc=reloaded.crash_day)
+            reloaded.require_s1_allowed(HIGH_GAS_LIMIT-1,today_utc=reloaded.crash_day)
+
+    def test_rpc_log_filter_requires_morpho_blue_and_liquidate_topic(self):
+        valid={"address":MORPHO_BLUE_ADDRESS,"topics":[LIQUIDATE_TOPIC],
+               "transactionHash":"0x"+"11"*32,"logIndex":"0x2","blockNumber":"0x10"}
+        invalid={**valid,"address":"0x0000000000000000000000000000000000000001"}
+        with tempfile.TemporaryDirectory() as td:
+            gate=MorphoCrashGate(Path(td)/"state.json",Path(td)/"events.jsonl")
+            got=gate.ingest([valid,invalid],observed_at=1000)
+            self.assertEqual(got["count_60s"],1)
+
+    def test_s1_sender_refuses_opportunity_when_persisted_crash_latch_is_set(self):
+        rows=[json.loads(line) for line in self.FIXTURE.read_text().splitlines() if line.strip()]
+        with tempfile.TemporaryDirectory() as td:
+            with patch("sender.t2_notify_cgen") as notify_mock, patch("crash_gate.t2_notify_cgen") as real_notify:
+                runner=Sender({"s1_mode":True,"live":True,"chain_id":8453,
+                    "rpc_endpoints":["http://127.0.0.1:18545"],"work_dir":td,"key_path":str(Path(td)/"key")})
+                runner.crash_gate.ingest(rows,observed_at=rows[0]["block_timestamp"])
+                runner.cache.update({"morpho_crash_monitor_ok":True,"balance":10**20,"eth_usd":3000})
+                with self.assertRaisesRegex(SenderError,"crash pause is latched"):
+                    runner.s1_validate_attempt(S1FinalGateTests().good_opportunity(),300_000,1)
+                notify_mock.assert_called_once()
+                real_notify.assert_not_called()
+
+
 class F123EthUsdGuardTests(unittest.TestCase):
     def make_runner(self, root: Path) -> Sender:
         return Sender({"s1_mode":True,"live":True,"chain_id":8453,
@@ -439,7 +522,8 @@ class F123EthUsdGuardTests(unittest.TestCase):
                 return feed_result
             if method == "eth_getTransactionCount": return "0x0"
             if method == "eth_getBalance": return hex(10**20)
-            if method == "eth_getBlockByNumber": return {"baseFeePerGas":"0x1"}
+            if method == "eth_getBlockByNumber": return {"baseFeePerGas":"0x1","number":"0x64"}
+            if method == "eth_getLogs": return []
             raise AssertionError(method)
         with patch.object(runner,"endpoint_rpc",side_effect=endpoint):
             return runner.refresh_cache()
