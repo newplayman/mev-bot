@@ -235,3 +235,8 @@
 - 续 3–6 依次撞到：连了旧机 IP（角色卡已更正）、sidecar 缺 RUST_FEED_URL、canonical 预飞 auth / 额度失败。续 6 失败后，长录制已于 14:48:04Z 恢复（`r046-longrec-c027-fallback-20261012T1445Z`）。
 - **用户要求：探针今晚必须跑通，有问题就修，不许改期。** 用户已亲贴 `[C027-续7]` 和 `[C027-续7补充]`：codex 在护栏内"诊断—修复—重试"；先查 key2 CU 台账；nonce 必须从 rh_official 读取；连真 feed 前先对本地 mock feed 跑完整激活彩排；每次失败登记进 ADVISOR_LOG #7 的环境缺陷清单，同一类连续失败 3 次即停手上报。你负责验收每一轮报告，`[DONE]` / `[ESCALATE]` 及时报一级。
 - **C029 新任务（顾问 #7 ④，先出设计）**：探针 sidecar 不再另开 feed 连接，改为从在跑的 24 h 长录制分流事件（本机 socket 或文件尾随）。要求：录制只写元数据，calldata / raw_tx 只在内存里传给触发器；分流断开或落后时 fail-closed（停批并通知）；不改录制的 SHA，新增独立的分流组件。你写 spec（≤40 行），离线组件派 agy、真实回放夹具测试；涉及控制器的部分交 codex，一级审核。不卡今晚的 C027。
+
+## 用户已授权最终版（2026-10-12T15:40Z，用户在对话中原话："同意"）
+- 授权对象：C020 batch1，controller `200e74e89c85a072…`（相对 12:20Z 授权版 6c0621dc 只改 nonce 来源：改从 rh_official 读取，要求 pending == latest，否则 Blocked）；runtime `95d2f868…`；配置由 C028 生成器生成，sidecar 用 recorder-pack 下同 SHA 的二进制，启动环境补齐 RUST_FEED_URL。
+- 参数不变：20 笔官方路由、0 ms、探针 EOA 零值自转账；日 gas ≤\$1、累计 ≤\$3；单窗 1800 s；任何 UNKNOWN 即停，不跑第二批；批前停长录制，批后 ≤2 min 重起。
+- 一级 15:15Z 快审 PASS（33 passed）；c2 复跑 38 passed、E2E 9/9。codex 按续7 / 续7补充 的护栏执行。
