@@ -16,3 +16,12 @@
    - 真实 journal（含 RECONCILED_NOT_ONCHAIN 的 nonce 256 行）下，controller 认定 nonce 256 已释放、下一笔从 256 开始；
    - 4 组回归贴尾行：reconcile、r011、r028、`ops/c2/liq/tests/ -k 'not real_cadence'`。
 5. 交付：报告追加到 `ops/c2/liq/REPORT-C033.md` 的 C033d 节，写清新 controller / manifest SHA（其余 SHA 应不变）。notify c2-liq。之后 c2 复跑 → 一级审 → 一级重拟授权 → 用户本人授权。
+
+## 一级 18:32Z 补充（以 INBOX 末节「T-023 … → C033d」为准，与上文合并执行）
+- 钉住旧 runner 99f9 的"当前要求"共 4 处，全部改为 runner 文件的实际 SHA：
+  - controller `c020_controller.py:12`
+  - manifest `c020-stage-manifest.json:238` `runner_sha256_required`（:5 / :47 / :110 是历史记录，保留并注明"已被 C032b/C033 取代"）
+  - 生成器 `ops/c2/liq/feedguard/make_c020_batch1_config.py:25`
+  - 模板第 5 行
+- **一致性测试**：controller pin == 生成器 pin == 模板 pin == manifest `runner_sha256_required` == `scripts/liq_wsnet/r028_trigger_runner.py` 实际 SHA，任一不等即失败。
+- **离线走一遍部署和预飞路径上的全部 SHA 校验**：`verify_accepted_runner()`，以及 controller / ProductionBackend / stage-budget 中所有 sha 比对。用将部署的确切文件集合，输出表格"校验点 / 期望 / 实际 / PASS"写进报告，证明不会再撞第二处。上文第 2 条（同树 r011 / funds_path / runpack 校验）的结果也列进这张表。
