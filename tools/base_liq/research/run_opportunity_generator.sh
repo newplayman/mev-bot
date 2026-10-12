@@ -3,9 +3,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 PY="${C112P_PYTHON:-$HOME/base/c112p/venv/bin/python}"
 export PYTHONPATH="$ROOT/tools/base_liq${PYTHONPATH:+:$PYTHONPATH}"
-POSITIONS="${C112_OPPORTUNITY_POSITIONS:-$HOME/base/c112/c112a/run_7d/out/positions_liq.jsonl}"
+POSITIONS="${C112_OPPORTUNITY_POSITIONS:-$HOME/base/c112/run_7d/out/positions_liq.jsonl}"
 QUOTES="${C112_OPPORTUNITY_QUOTES:-$HOME/base/c112/route_quotes.jsonl}"
-REGISTRY="${C112_COLLATERAL_REGISTRY:-$ROOT/tools/base_liq/research/collateral_registry.initial.json}"
+REGISTRY="${C112_COLLATERAL_REGISTRY:-$HOME/base/c112/opportunities/collateral_registry.json}"
 OUTPUT="${C112_OPPORTUNITY_OUTPUT:-$HOME/base/c112/opportunities/templates.jsonl}"
 mkdir -p "$(dirname "$OUTPUT")"
 exec "$PY" "$ROOT/tools/base_liq/research/opportunity_generator.py" \

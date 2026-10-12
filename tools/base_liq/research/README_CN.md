@@ -27,16 +27,22 @@ Crash 事件取 C107 10/08 winners 与 k distribution 的 txhash 交集，仅 k=
 月净 = 所给事件样本净额 × 30 / 观察窗口日数（由 exitnet 首末日期推导，或显式覆盖）；Crash 只有一个观察波，线性月化不代表崩盘频率预测。所有假设、输入覆盖与筛除计数写在 summary JSON。
 # C112 G1 机会模板生成器
 
-`opportunity_generator.py` 是离线文件处理器：读取 7d observer 的 `positions_liq.jsonl`、路由报价 JSONL 与 `collateral_registry.initial.json`，按 `(market_id, borrower)` 精确连接，输出可供 S0/S1 adapter 消费的机会模板。S1 sender 可直接消费携带当前 `signal` 的行；S0 消费前由现有 feed adapter 补齐目标 flashblock 与预取好的交易信封字段。它不访问 RPC/WS、不签名、不广播，也不读取 key。
+`opportunity_generator.py` 是离线文件处理器：读取 7d observer 的 `positions_liq.jsonl`、G2 路由报价 JSONL 与新机生成的 `collateral_registry.json`，按市场及可选 borrower 连接，输出 S0/S1 adapter 的 shadow 机会模板。市场级 1-token 参考报价不代表候选实际深度，缺少候选特定经济字段时模板强制 `s1_eligible=false`；S0 输入仍需 feed adapter 补齐目标 flashblock 与预取的交易信封字段。机会模板器本身不访问 RPC/WS、不签名、不广播，也不读取 key。
 
-注册表初版是**人工审核队列**：根据本机挂载的 observer 快照列出出现过的 market_id 和频次，不臆测 token 地址、抵押品属性或预言机来源。每行默认 `review_status=pending`、`s0_shadow_allowed=true`、`s1_eligible=false`。S0 可生成 shadow-only 模板；S1 只有在逐市场补齐已核验 market_params、抵押品硬过滤证据、tier、预言机类型，并经人工审核显式标记 `approved` 与 `s1_eligible=true` 后才会开放。机会模板会携带 `s1_eligible`，发送端 S1 闸门要求其显式为 true。
+注册表初版由 `route_quote_producer.py` 扫描新机 `~/base/c112/run_7d/runtime` 的全市场运行态，再按链上 `symbol()` 过滤 USDC/WETH/EURC/cbBTC 借款币；不从 `positions_liq.jsonl` 的坏账事件反推市场。每个保留市场默认 `review_status=pending`、`s0_shadow_allowed=true`、`s1_eligible=false`，所有抵押品安全属性为 null。S0 可消费 shadow 模板；S1 只有逐市场补齐已核验参数、硬过滤证据、tier、预言机类型，并经人工审核显式设 `approved` + `s1_eligible=true` 后才会开放。
 
-路由报价每行必需字段：`market_id`、`borrower`、`quote_block`、`head_block`、`market_params`（含 loan/collateral/oracle/irm/lltv 与 `loan_token_symbol`）、`route`、`repay_usd`、`route_depth_usd`、`est_profit_usd`、`loan_token_usd`、`seized_assets`。可附带 sender 的 `signal` 字段；其它报价元数据会原样保留。默认报价最多落后 head 2 块。抵押品 tier 为 mainstream 时 repay 上限 $500，其余按 $200；路由深度至少为 repay 的 2 倍。借款币只接受 USDC/WETH/EURC/cbBTC。
+报价器默认每个抵押品以 1 个完整 token 作参考输入量，允许市场行填 `quote_amount_raw` 覆盖；报价包含 `amount_in_raw`、各路线报价、最佳路线、逐跳 `min_out`、block 和时间。该参考尺寸用于 S0 路由模板，不代表当前仓位的实际清算尺寸或可用深度。只有带候选特定 repay、深度、利润和 USD 价格的精确报价行才能设 S1 eligible。借款币只接受 USDC/WETH/EURC/cbBTC。
 
-新机执行：
+新机启动周期刷新（默认每 30 分钟一轮）：
+
+```sh
+tools/base_liq/research/run_route_quote_producer.sh
+```
+
+脚本读取 `C112_PUBLIC_RPC_URL` 环境变量中的单一 HTTPS 公共 RPC，只读 `eth_call`、`eth_getCode`、`eth_chainId` 与 `eth_blockNumber`。请求串行、最多 3 rps；任何 HTTP 4xx/429 都立即停止，不重试、不切端点。Uni V3、Slipstream、Aero V2 地址及枚举参数沿用已复核的 C112c2r2 route set。默认写 `~/base/c112/opportunities/collateral_registry.json` 和 `~/base/c112/route_quotes.jsonl`。本机代码工作树不能访问新机 runtime 时，c2 在新机运行该脚本生成全量白名单注册表和报价。
+
+机会模板整理命令：
 
 ```sh
 tools/base_liq/research/run_opportunity_generator.sh
 ```
-
-输入默认位于 `~/base/c112/c112a/run_7d/out/positions_liq.jsonl` 和 `~/base/c112/route_quotes.jsonl`，输出 `~/base/c112/opportunities/templates.jsonl`。连接闸门由生成 route quote 的上游采集作业负责；该脚本本身保持无网络，因此不会额外建立外部连接。

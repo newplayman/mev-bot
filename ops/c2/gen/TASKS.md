@@ -47,3 +47,10 @@
 | 2026-10-12T08:05Z | S1 准备（方案 B）：L1 发送端主网模式（LIVE=false 默认 + 合同 §3 闸门全测）/ L2 部署脚本（只写）/ L3 每日对账 / L4 S0 持续 runner | codex t2-c112（c2 验收） | tools/base_liq | 已派 | PROPOSAL_C112_S1_LIVE_CN.md |
 | 2026-10-12T08:05Z | 热钱包 keygen（新机 ~/base/secrets/live_key 600，只报地址，不注资） | c2 | 新机 | DONE：0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3 | — |
 | 2026-10-12T08:20Z | S1 合同最终版（顾问 #4，PROPOSAL §7）：L1–L4 改按新参数；新增 B6（先查健康度再换币，被抢先 <60k gas revert） | codex t2-c112（c2 验收，fork 由 c2 复跑） | tools/base_liq | 已派 | PROPOSAL §7 |
+| 2026-10-12T09:20Z | tmux 重启接续（INBOX 09:17Z）：git 正常 | c2 | — | DONE | — |
+| 2026-10-12T09:20Z | G2 新机实跑：observer 市场参数只在内存 → c2 小修 `dump_runtime_markets.py`（Morpho GraphQL，1 并发 ≥10 s、4xx 即停，最坏 360 req/h）写 run_7d/runtime/markets_snapshot.json（348/348 = heartbeat）；报价器 --once 走 mainnet.base.org（与 observer publicnode 分开，≤3 rps，4xx/429 即停） | c2（≤30 行小修） | 新机 PID 558675 | 运行中 | ~/base/c112/opportunities/ |
+| 2026-10-12T09:20Z | E1 出价经济学已在主机跑出（DATA/gen/c2/c112/e1/）：c2 有界接受——"胜场"=出价可负担（费 ≤ x·利润），不含同梯队份额；崩盘月净为单一 10/08 波线性折算，不可当月收益；安静日 k0 候选 0 | c2 验收 | — | ACCEPT 有界 | e1_summary.json |
+| 2026-10-12T10:40Z | G2 新机实跑 | c2 | — | DONE：241 白名单市场 pending 待一级审，133 有报价 / 108 无路由，抽查一致 | REPORT-C112-G2.md |
+| 2026-10-12T10:55Z | F123 发送端修复（F1 minProfit 按机会借款币、F2 早退 status0∧gas<100k、F3 Chainlink ETH/USD 偏离>5% 停机） | codex t2-c112（发送端代码，tmux 送达） | ops/t2/c112/SPEC-F123_CN.md | 已派；完成后 c2 复跑测试 | AUDIT-T1-C112-S1_CN.md |
+| 2026-10-12T10:37Z | c112-sync 只读核实 | c2 | U26D PID 1459449 | 在跑（etime 11:23:45）；U26D heartbeat 10:36:56Z 新鲜，块 52506033，lag p50 3.0 s / p95 62 s，gate_errors 1，清算 0；陈旧的只是 Mac 端 sync（不动，交一级/用户） | — |
+| 2026-10-12T10:58Z | GE-W1 G-013 越线窗口 1 报告（离线读 ge_g013_crossing/out，零网络） | agy flash-medium | wt-gen-g013 / PID 81474，守护 81691 | 运行中（守护 81591 指错 PID 误发过一次 DONE） | ge_g013_crossing/out_report/ |
