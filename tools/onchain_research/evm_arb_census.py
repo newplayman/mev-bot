@@ -353,6 +353,9 @@ class RpcPool:
 
     # -- getLogs with adaptive range
     def get_logs(self, frm: int, to: int, topics: list, addresses: list[str] | None = None) -> list:
+        mt = int(self.cfg.get("max_topics", 0) or 0)
+        if mt and len(topics) > mt:
+            return [x for i in range(0, len(topics), mt) for x in self.get_logs(frm, to, topics[i:i + mt], addresses)]
         out: list = []
         stack = [(frm, to)]
         while stack:

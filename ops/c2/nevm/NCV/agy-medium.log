@@ -1,0 +1,34 @@
+root agent idle; waiting up to 30m0s for 1 background task(s)
+正在后台执行 Base 普查窗口交易手验任务（`nice -n 10` 单线程只读验证，速率严格控制在 ≤1 rps），稍后完成后将自动同步结果。
+全量 Base 普查窗口（`base_20261010_00`、`base_20261010_04`、`base_20261010_08`）Top-20 链上手验进程已以 `nice -n 10` 启动，严格按照只读、单线程 ≤1 rps 规范持续获取原始 Receipt、Block 与 DefiLlama 历史币价，支持断点续验。执行完成后将自动汇总结果。
+### 任务执行结果概览
+
+本次 Base 链普查窗口 Top-20 链上手验（NCV）任务已全量执行完毕。全程以只读模式访问 Base 公共 RPC（`https://mainnet.base.org` 与 `base_pocket` 轮询）与 DefiLlama 历史币价接口，严格执行单线程限速（≤1 rps，实际间隔 ≥1.25s），无签名/私钥/交易操作，内存 RSS < 30 MB（远低于 300 MB 上限），全量请求留存断点，新抓取原始数据与校验和全部就位并已提交至本地 Git。
+
+---
+
+### 交付物清单与代码链接
+
+1. **核验总结果**：[`ncv/RESULT.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/RESULT.json)
+2. **手验精要报告**（≤30行中文，关键指标均注括号证据文件）：[`ncv/REPORT_CN.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/REPORT_CN.md)
+3. **明细对比数据表**：
+   - [`ncv/tables/top20_base_20261010_00.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/tables/top20_base_20261010_00.csv)
+   - [`ncv/tables/top20_base_20261010_04.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/tables/top20_base_20261010_04.csv)
+   - [`ncv/tables/top20_base_20261010_08.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/tables/top20_base_20261010_08.csv)
+4. **原始响应与校验和**：
+   - [`ncv/raw/`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/raw)
+   - [`ncv/raw/SHA256SUMS.txt`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/raw/SHA256SUMS.txt)（包含 211 个 raw 响应相对路径哈希）
+5. **手验执行器脚本**（纯标准库，支持参数扩展与断点复跑）：[`ncv/ncv.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ncv/ncv.py)
+6. **Git 提交记录**：`a22d59e` (*feat(ncv): add Base census top-20 manual verification runner and deliverables*)
+
+---
+
+### 核心核验结论与数据比对
+
+| 窗口名称 | 普查原 Headline 净利 | Top-20 手验 GENUINE_ARB 数量 | Top-20 手验 NON_ARB 数量 | 复算真实净利合计 | Top1 Bot (to合约) 及份额 | Top3 Bot 集中度 | 归因说明 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **`base_20261010_00`** | **768.68 USD** | **20 / 20** | **0** | **1278.35 USD** | `0x4d23a3ba...` (58.1%) | 86.3% | 全量真实闭环套利，起止资产闭合在 USDC/WETH，DefiLlama 置信度 0.99 |
+| **`base_20261010_04`** | **58,260.00 USD** | **15 / 20** | **5** | **29.45 USD** | `0x6cec8e95...` (33.5%) | 56.9% | **排查出巨额泡沫**：前 3 笔（原估值 3.66 万刀、2.10 万刀、350 刀等）均为 Uniswap V3 Burn/Collect 流动性移除事件，属非套利单向出资，导致旧工具估值虚高数千倍 |
+| **`base_20261010_08`** | **38.72 USD** | **20 / 20** | **0** | **20.89 USD** | `0x31e993f6...` (40.6%) | 71.0% | 全量真实闭环套利，主要利润代币为 GULD、WETH 与 USDC，扣除精确 L2+L1 Fee 后稳定微利 |
+
+*注：各窗口抽样的 5 笔（或 3 笔）`suspect=true` 交易经手验确认均为 Uniswap V3 Collect/Burn 事件（全量归类为 `NON_ARB`），证明原普查工具的 suspect 规则对流动性撤池误判具有初步过滤效果，但在 non-suspect 列表中仍有漏网。*

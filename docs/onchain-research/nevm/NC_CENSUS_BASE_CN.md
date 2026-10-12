@@ -1,10 +1,10 @@
-# N-C BASE 修复版 census
-- 当前状态：COLLECTOR_RUNNING，完整观察结果尚未交付。
-- 启动2026-10-11T06:50:21.650437+00:00，硬截止2026-10-12T06:50:21.650437+00:00，全任务≤24h/300000请求/8GiB。
-- collector97719/runner-watcher97716实际ps已核。
-- Gnosis10/08–10/10完整UTC三日含周末；Base10/10 UTC00/04/08/12/16/20六小时分层；Arc完整官方V3枚举+V4单例≥6h。
-- 抽样窗口不冒充全日覆盖；失败手续费和未定价token保留UNKNOWN；trimmed按日全局去最大3tx。
-- 使用免费公共历史价格接口，窗口中点参考价，不当同块成交价格。
-- F1–F4/M9/M10修订，实际21tests含3笔T2c raw复算通过；模型二轮后有限接受，不第三轮。
-- 当前经济裁决、可达日净与top20手验：PENDING。采集完成自动生成证据表，由二级逐笔抽核。
-- data：/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z
+# N-C BASE 修复版census
+- 状态：PARTIAL_BUDGET_STOP；完成窗口1，未完成5
+- 整体退出rc=2；停止原因=None；全部raw保留。
+- 只计识别的11种Swap签名；其他DEX/原生币腿/未知费用仍有覆盖缺口。
+- 公开免费历史价格为窗口中点参考，非实际成交价；价格缺失不填零。
+- Base均匀六层与Arc六小时仅抽样推估，不冒充完整日覆盖。
+- 2026-10-10 observed_h=0.9994444444444445 trim_net_USD=None top1=0.28748813818200625 failure=PARTIAL gate=UNKNOWN_PARTIAL
+- top20候选原始证据表：/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/TOP20_BASE.json；实际20笔，自动证据表待二级人工抽核，不能冒充手验。
+- 日净/可达净利与终裁以二级后续抽核为准；未知不视为零。
+- data /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z

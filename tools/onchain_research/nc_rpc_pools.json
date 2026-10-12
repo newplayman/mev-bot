@@ -51,14 +51,15 @@
       "llama": "arc",
       "native_price": "coingecko:usd-coin",
       "native_symbol": "USDC",
-      "block_time_s": 1.0,
+      "block_time_s": 0.45,
+      "max_topics": 8,
       "endpoints": [
         {
           "alias": "arc_mainnet_public",
           "url": "https://rpc.mainnet.arc.io",
           "tier": 0,
           "rps": 1.0,
-          "max_range": 10000
+          "max_range": 1000
         }
       ],
       "address_filtered_census": {

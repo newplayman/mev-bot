@@ -1,0 +1,9 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+你是一次性只读分析执行器。任务 NDS：N-D（HyperEVM↔HyperCore 被动价差采集）每日中期摘要脚本 + 首份日报。只读本地文件；禁止任何网络请求、交易、签名、钱包、私钥；禁止删除文件（只能新增）；不读环境变量；进程 RSS <500 MB，命令前加 nice -n 10；硬截止 60 分钟。禁止运行 git（本机 git 目前报错，不要提交；交付只需文件落盘）。
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify （在其下新建目录 nds/ 写全部产物）
+背景：N-D 被动采集器已在跑（7 天，到 2026-10-18）。通过判据（一级）："扣除池费、Core taker 费和 gas 后偏离 >0 的占比有意义、持续 ≥2 个 1 s 小块、top1 <60%；7 天内不满足即弃"。已验收的采集/分析代码与说明：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/ND/ACCEPTED_T085/{DELIVERY_CN.md,SOURCE_nd_hl_passive.py,SOURCE_nd_hl_verify_raw.py,RESULT.json,CONFIG.json}（先读 DELIVERY_CN.md 理解"偏离""持续""top1"的定义与成本模型；复用其函数，不要重写成本模型）。采集数据目录（持续增长，只读）：/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/20261011T055925Z/passive_20261011T064521Z/ （含 samples.jsonl、manifest.jsonl、hourly_events_*.jsonl、watcher-events.jsonl、watcher.log 及按时间命名的 .json.gz 原始响应）。
+任务：
+1. 写 nds/nd_daily.py（标准库，可复跑）：参数 --date YYYY-MM-DD（UTC）、--data-dir、--out-dir。对该 UTC 日的全部样本（samples.jsonl 与原始响应，以 DELIVERY_CN 的口径为准）计算：(a) 样本总数、覆盖小时数、缺口；(b) 扣除池费+Core taker 费+gas 后偏离>0 的样本占比（分池/分方向列出）；(c) 持续性：偏离>0 的连续段长度分布，满足"≥2 个 1 s 小块"的段数与占比（5 s 采样下如何折算必须按 DELIVERY_CN 的口径，写明假设）；(d) top1：按 DELIVERY_CN 的口径（池/方向/时段，写明是哪种）占偏离>0 总量的份额；(e) 一行摘要：`ND <date> | dev>0=<x%> | persist=<median/max 段长,≥2块占比> | top1=<y%> | n=<样本数> | PASS_SO_FAR/FAIL_SO_FAR/INSUFFICIENT`，判据阈值按一级原文，不够判时写 INSUFFICIENT 而非猜。
+2. 对 2026-10-11（部分日，06:00Z 起）与 2026-10-12（截至当前，部分日）各跑一次，产出 nds/out/nd_<date>.json 与 nds/out/nd_<date>.md（≤20 行中文）。
+3. 抽查：随机取 20 个样本，手工（脚本外）用原始响应重算偏离，写入 nds/out/spotcheck.md 并与脚本结果对比，不一致必须列出。
+4. 所有数字来自原始数据，缺数写 UNKNOWN。最后输出 nds/REPORT_CN.md（≤25 行，关键数括号写证据文件）。
