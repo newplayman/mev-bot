@@ -72,3 +72,4 @@
 | 2026-10-12T11:3xZ | G3 r1 | agy flash-high | 97936 | agy 远端断连（只出计划，无产物）→ 同档重派 PID 20002 | g3/agy.r1-disconnect.log |
 | 2026-10-12T11:4xZ | oracle_type r1 | agy flash-medium | 97951 | agy 远端断连（第 2 起同时段，留半成品脚本 457 行未跑）→ 改派 Haiku high 子代理接半成品 | oracle/agy.log |
 | 2026-10-12T11:5xZ | C025② C006 提前量验收 | agy flash-high | 99341 | 部分接受：数据矩阵有效；agy 'N−1 口径 0.22 s / 发不出单' 作废；c2 重算首发口径中位 184 s（下界）、P10 60 s、<3 s 0/46 → 非结构阻断 | REPORT-C025-C006-LEAD.md |
+| 2026-10-12T12:0xZ | oracle_type 识别 | Haiku high | 子代理 | ACCEPT：v2 88 / v2 非 CL feed 34 / custom 79 / UNKNOWN 40；人审字段未动；工厂判定 c2 独立复核 2 例一致 → 交一级人审 | REPORT-C112-G2.md |

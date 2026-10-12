@@ -13,3 +13,9 @@
 ## 待一级
 - 逐市场审核注册表（建议先只放主流抵押品 WETH/cbBTC/wstETH/cbETH 等已报价市场）；108 无路由市场默认排除。
 - 报价器周期运行（30 min）尚未挂；审核后与 S0 一起挂。
+
+## oracle_type 补识别（2026-10-12，执行器 agy 断连 → Haiku high；c2 验收 ACCEPT）
+- 241 市场：morpho_chainlink_v2 88 / morpho_chainlink_v2_nonchainlink_feed 34 / custom 79 / UNKNOWN 40（UNKNOWN 与 custom 默认排除）。review_status / s1_eligible 241 个均仍 pending/false（c2 逐行对比原注册表，0 处改动）。
+- 工厂 0x2dc205f24bcb6b311e5cdf0745b0741648aebd3d（Morpho 文档 Base 地址表）；c2 独立 cast call：rETH 市场 oracle 0x4ec7… → true、USDS 市场 oracle 0xcf1e… → false，与输出一致。
+- 限制：Chainlink 身份仅以 feed 有 aggregator() 判定（保守）；41 个无 aggregator 的 feed → UNKNOWN；Morpho API 交叉核对 2 次均 400 未完成。45 次 RPC 0 错误；单测 5/5（真实原始返回 fixture），worktree wt-gen-c112-oracle commit be708b4e。
+- 产物：DATA/gen/c2/c112/oracle/collateral_registry.oracle_typed.json、REPORT_ORACLE_CN.md → **交一级人审**（建议只审 morpho_chainlink_v2 的 88 个）。
