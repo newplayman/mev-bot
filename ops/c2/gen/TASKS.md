@@ -62,3 +62,4 @@
 | 2026-10-12T11:15Z | **阻塞项**：新机 S0 持续 runner（L4）未在运行（只有 observer 438283）；且报价器只跑过一次（块 52503707），生成器新鲜度闸门 2 块 → 实时无模板。波动时段 S0 记录前置需：报价器周期运行 + S0 runner 启动；c2 等回放结果确认链路后启动 | c2 | 新机 | 待回放 | — |
 | 2026-10-12T11:3xZ | R12A 验收 r1 | c2 | — | 退回：sender 全量 37 中 1 error（旧用例假 WETH 地址）；research 17/17、forge 18/18、fixture 与真实录制逐字节一致 | REPORT-R12A.md |
 | 2026-10-12T11:4xZ | R12A 验收 r2（R12Ab） | c2 | — | ACCEPT：sender 37/37、research 17/17、forge mock 18/18；WETH canonical 校验未放宽；fixture 为真实录制 | REPORT-R12A.md / REPORT-R12Ab.md |
+| 2026-10-12T11:5xZ | C112-REPLAY 验收 | agy flash-medium | — | ACCEPT 有界：真实输入 0 条本可发送（167/167 censored 存量；生成器四个 USD 字段无上游产出 = 结构缺口）；[ESCALATE] 一级 | REVIEW-C112-REPLAY_CN.md |
