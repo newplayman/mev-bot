@@ -220,6 +220,7 @@ def run_one(cfg: dict, row: dict, state: dict, runner_lock) -> bool:
     cp = invoke(cfg["make_config_argv"] + [str(run_dir)], int(cfg.get("helper_timeout_s", 120)))
     if cp.returncode:
         state["plans"][pred] = {"closed": True, "result": "NOT_SENT config failure"}
+        state["terminal_failure"] = "config helper failed"
         atomic_json(Path(cfg["state_file"]), state)
         notify(cfg, f"[DONE] timed-run {run_id} pred={pred} NOT_SENT config failure")
         return True
@@ -266,6 +267,8 @@ def run_one(cfg: dict, row: dict, state: dict, runner_lock) -> bool:
         state["plans"][pred]["result"] = "NOT_SENT preflight not PASS"
         atomic_json(Path(cfg["state_file"]), state)
         notify(cfg, f"[DONE] timed-run {run_id} pred={pred} NOT_SENT preflight not PASS")
+        state["terminal_failure"] = "preflight not PASS"
+        atomic_json(Path(cfg["state_file"]), state)
         return True
     if Path(cfg["probe_stop_stat"]).exists():
         stop(cfg, state, "PROBE_STOP exists immediately before spawn")
@@ -276,6 +279,7 @@ def run_one(cfg: dict, row: dict, state: dict, runner_lock) -> bool:
         return False
     if not cfg.get("root_live_activation", False):
         state["plans"][pred]["result"] = "NOT_SENT root activation disabled"
+        state["terminal_failure"] = "root activation disabled"
         atomic_json(Path(cfg["state_file"]), state)
         notify(cfg, f"[DONE] timed-run {run_id} pred={pred} NOT_SENT root activation disabled")
         return True
@@ -406,8 +410,11 @@ def main() -> int:
     p = argparse.ArgumentParser()
     p.add_argument("--config", required=True)
     p.add_argument("--once", action="store_true")
+    p.add_argument("--round-deadline-epoch", type=float)
     args = p.parse_args()
     cfg = json.loads(Path(args.config).read_text())
+    if args.round_deadline_epoch is not None:
+        cfg["deadline_epoch"] = min(float(cfg["deadline_epoch"]), args.round_deadline_epoch)
     if cfg.get("feed_frozen") is not True or not isinstance(cfg.get("root_live_activation"), bool):
         print("configuration must keep feed frozen and declare root activation explicitly", file=sys.stderr)
         return 2
@@ -427,11 +434,14 @@ def main() -> int:
         pid_file.parent.mkdir(parents=True, exist_ok=True)
         pid_file.write_text(str(os.getpid()) + "\n")
         state = load_state(state_path)
+        state.pop("round_exit", None)
+        atomic_json(state_path, state)
         if "activation_started_at" not in state:
             state["activation_started_at"] = time.time()
             atomic_json(state_path, state)
-        deadline = min(float(cfg["deadline_epoch"]), float(state["activation_started_at"]) +
-                       min(2700, int(cfg.get("max_runtime_seconds", 2700))))
+        deadline = (float(cfg["deadline_epoch"]) if args.round_deadline_epoch is not None else
+                    min(float(cfg["deadline_epoch"]), float(state["activation_started_at"]) +
+                        min(2700, int(cfg.get("max_runtime_seconds", 2700)))))
         while time.time() < deadline:
             state = load_state(state_path)
             if state.get("stopped"):
@@ -440,7 +450,10 @@ def main() -> int:
             if args.once or load_state(state_path).get("stopped"):
                 return 0 if not load_state(state_path).get("stopped") else 3
             time.sleep(max(1, min(10, int(cfg.get("poll_seconds", 2)), int(deadline-time.time()))))
-        notify(cfg, "[BLOCKED] watcher deadline reached; root review required")
+        state = load_state(state_path)
+        state["round_exit"] = {"kind": "NORMAL_DEADLINE", "at": iso_now()}
+        atomic_json(state_path, state)
+        notify(cfg, "[DONE] watcher normal deadline reached")
         return 0
 
 
