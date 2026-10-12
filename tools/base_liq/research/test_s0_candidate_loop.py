@@ -276,6 +276,318 @@ class S0CandidateLoopTests(unittest.TestCase):
             alerts = alert_file.read_text(encoding="utf-8")
             self.assertIn("GateTrip", alerts)
 
+    def test_watchlist_cache_hit_zero_rpc_calls(self) -> None:
+        """Cache hit path: zero RPC calls asserted by ThrowingRpc, instant candidate emission."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            obs_file = tmp / "positions_liq.jsonl"
+            row = json.loads(self.positions_lines[4])
+            row["b0_censored"] = False
+            obs_file.write_text(json.dumps(row) + "\n")
+
+            candidates_file = tmp / "candidates.jsonl"
+            loop_stats_file = tmp / "loop_stats.jsonl"
+            reg_file = tmp / "reg.json"
+            reg_dict = {
+                "schema_version": 2, "chain_id": 8453, "generated_at_utc": "2026-10-12T00:00:00Z",
+                "heartbeat_markets_tracked": 5, "runtime_dir": str(tmp), "runtime_market_count": 5,
+                "review_status": "pending", "markets": self.reg_rows,
+            }
+            reg_file.write_text(json.dumps(reg_dict), encoding="utf-8")
+
+            # Write precomputed watchlist cache entry
+            watchlist_cache_file = tmp / "watchlist_cache.jsonl"
+            cached_quote = {
+                "market_id": USDS_MARKET,
+                "borrower": USDS_BORROWER,
+                "quote_block": 52501915,
+                "head_block": 52501915,
+                "quoted_at_utc": "2026-10-12T08:19:37.000000+00:00",
+                "quote_status": "quoted",
+                "sizing_mode": "full_repay",
+                "oracle_price_used": str(10**36),
+                "seized_assets_raw": "1000",
+                "collateral_raw": "5000",
+                "repaid_assets_raw": "900",
+                "repaid_shares_raw": "900",
+                "quote_out_1x_raw": "1010",
+                "quote_out_2x_raw": "2000",
+                "loan_token_usd": 1.0,
+                "loan_token_decimals": 6,
+                "route": ["0x123"],
+                "best_venue": "slipstream",
+                "best_pools": ["0xabc"],
+                "candidate_quotes": [],
+                "slipstream_verified": True,
+                "amount_in_raw": "1000",
+                "amount_in_scope": "G3b sized",
+                "amount_out_raw": "1010",
+                "market_params": {
+                    "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+                    "collateral_token": "0x820c137fa70c8691f0e44dc420a5e53c168921dc",
+                    "oracle": "0xcf1ec30e7f75856199f96384e6925c4c8efe1566",
+                    "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+                    "lltv": 980000000000000000,
+                    "loan_token_symbol": "USDC",
+                    "loan_token_decimals": 6,
+                    "collateral_token_symbol": "USDS",
+                    "collateral_token_decimals": 18,
+                },
+                "repay_usd": 0.0009,
+                "route_depth_usd": 0.002,
+                "est_profit_usd": 0.0001,
+                "est_profit_usd_signed": 0.0001,
+            }
+            watchlist_cache_file.write_text(json.dumps(cached_quote) + "\n")
+
+            class ThrowingRpc:
+                def __init__(self):
+                    self.seq = 0
+                def request(self, method, params):
+                    raise AssertionError(f"RPC should NOT be called on cache hit! Called: {method}")
+
+            code = scl.candidate_loop(
+                observer_file=obs_file,
+                offset_file=tmp / "offset.json",
+                pricer_cache_file=tmp / "pricer_cache.jsonl",
+                candidates_file=candidates_file,
+                loop_stats_file=loop_stats_file,
+                heartbeat_file=tmp / "heartbeat.json",
+                stop_file=tmp / "S0_STOP",
+                collateral_registry_file=reg_file,
+                pool_cache_file=tmp / "pool_cache.json",
+                rpc_log_file=tmp / "rpc_log.json",
+                checkpoint_dir=tmp / "cp",
+                poll_interval=0.01,
+                max_iterations=1,
+                rpc_client=ThrowingRpc(),
+                watchlist_cache_file=watchlist_cache_file,
+            )
+            self.assertEqual(code, 0)
+            self.assertTrue(candidates_file.is_file())
+            candidates = [json.loads(l) for l in candidates_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(len(candidates), 1)
+            cand = candidates[0]
+            self.assertTrue(cand["cache_hit"])
+            self.assertIn("latency_ms_from_observer", cand)
+
+            stats = [json.loads(l) for l in loop_stats_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(stats[0]["cache_hits"], 1)
+            self.assertEqual(stats[0]["cache_misses"], 0)
+
+    def test_watchlist_cache_miss_fallback(self) -> None:
+        """Cache miss path: fallback to standard RPC pricer."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            obs_file = tmp / "positions_liq.jsonl"
+            row = json.loads(self.positions_lines[4])
+            row["b0_censored"] = False
+            obs_file.write_text(json.dumps(row) + "\n")
+
+            candidates_file = tmp / "candidates.jsonl"
+            loop_stats_file = tmp / "loop_stats.jsonl"
+            reg_file = tmp / "reg.json"
+            reg_dict = {
+                "schema_version": 2, "chain_id": 8453, "generated_at_utc": "2026-10-12T00:00:00Z",
+                "heartbeat_markets_tracked": 5, "runtime_dir": str(tmp), "runtime_market_count": 5,
+                "review_status": "pending", "markets": self.reg_rows,
+            }
+            reg_file.write_text(json.dumps(reg_dict), encoding="utf-8")
+
+            # Route quote mock to simulate fallback pricing
+            quotes_route = []
+            for l in (FIXTURE_DIR / "route_quotes.head5.jsonl").read_text(encoding="utf-8").splitlines():
+                if l.strip():
+                    item = json.loads(l)
+                    if item.get("market_id") == USDS_MARKET:
+                        quotes_route.append(item)
+
+            # Non-matching cache
+            watchlist_cache_file = tmp / "watchlist_cache.jsonl"
+            watchlist_cache_file.write_text(json.dumps({"market_id": "0x123", "borrower": "0x456"}) + "\n")
+
+            with mock.patch("research.s0_candidate_loop.run_pricer_for_position", return_value=quotes_route) as mock_pricer:
+                code = scl.candidate_loop(
+                    observer_file=obs_file,
+                    offset_file=tmp / "offset.json",
+                    pricer_cache_file=tmp / "pricer_cache.jsonl",
+                    candidates_file=candidates_file,
+                    loop_stats_file=loop_stats_file,
+                    heartbeat_file=tmp / "heartbeat.json",
+                    stop_file=tmp / "S0_STOP",
+                    collateral_registry_file=reg_file,
+                    pool_cache_file=tmp / "pool_cache.json",
+                    rpc_log_file=tmp / "rpc_log.json",
+                    checkpoint_dir=tmp / "cp",
+                    poll_interval=0.01,
+                    max_iterations=1,
+                    watchlist_cache_file=watchlist_cache_file,
+                )
+                self.assertEqual(code, 0)
+                mock_pricer.assert_called_once()
+
+            stats = [json.loads(l) for l in loop_stats_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(stats[0]["cache_hits"], 0)
+            self.assertEqual(stats[0]["cache_misses"], 1)
+
+    def test_reprice_direction_correct_on_cache_hit(self) -> None:
+        """Reprice direction: when oracle price increases, seized collateral scales down inversely."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            obs_file = tmp / "positions_liq.jsonl"
+            row = json.loads(self.positions_lines[4])
+            row["b0_censored"] = False
+            # New oracle price is doubled
+            new_price = 2 * 10**36
+            row["oracle_price"] = new_price
+            obs_file.write_text(json.dumps(row) + "\n")
+
+            candidates_file = tmp / "candidates.jsonl"
+            reg_file = tmp / "reg.json"
+            reg_dict = {
+                "schema_version": 2, "chain_id": 8453, "generated_at_utc": "2026-10-12T00:00:00Z",
+                "heartbeat_markets_tracked": 5, "runtime_dir": str(tmp), "runtime_market_count": 5,
+                "review_status": "pending", "markets": self.reg_rows,
+            }
+            reg_file.write_text(json.dumps(reg_dict), encoding="utf-8")
+
+            watchlist_cache_file = tmp / "watchlist_cache.jsonl"
+            cached_quote = {
+                "market_id": USDS_MARKET,
+                "borrower": USDS_BORROWER,
+                "quote_block": 52501915,
+                "head_block": 52501915,
+                "quoted_at_utc": "2026-10-12T08:19:37.000000+00:00",
+                "quote_status": "quoted",
+                "sizing_mode": "full_repay",
+                "oracle_price_used": str(10**36),
+                "seized_assets_raw": "1000",
+                "collateral_raw": "5000",
+                "repaid_assets_raw": "800",
+                "repaid_shares_raw": "800",
+                "quote_out_1x_raw": "2000",
+                "quote_out_2x_raw": "4000",
+                "loan_token_usd": 1.0,
+                "loan_token_decimals": 6,
+                "route": ["0x123"],
+                "best_venue": "slipstream",
+                "best_pools": ["0xabc"],
+                "candidate_quotes": [],
+                "slipstream_verified": True,
+                "amount_in_raw": "1000",
+                "amount_in_scope": "G3b sized",
+                "amount_out_raw": "2000",
+                "market_params": {
+                    "loan_token": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+                    "collateral_token": "0x820c137fa70c8691f0e44dc420a5e53c168921dc",
+                    "oracle": "0xcf1ec30e7f75856199f96384e6925c4c8efe1566",
+                    "irm": "0x46415998764c29ab2a25cbea6254146d50d22687",
+                    "lltv": 980000000000000000,
+                    "loan_token_symbol": "USDC",
+                    "loan_token_decimals": 6,
+                    "collateral_token_symbol": "USDS",
+                    "collateral_token_decimals": 18,
+                },
+                "repay_usd": 0.0008,
+                "route_depth_usd": 0.004,
+                "est_profit_usd": 0.0012,
+                "est_profit_usd_signed": 0.0012,
+            }
+            watchlist_cache_file.write_text(json.dumps(cached_quote) + "\n")
+
+            class ThrowingRpc:
+                def __init__(self):
+                    self.seq = 0
+                def request(self, method, params):
+                    raise AssertionError(f"RPC should NOT be called! {method}")
+
+            code = scl.candidate_loop(
+                observer_file=obs_file,
+                offset_file=tmp / "offset.json",
+                pricer_cache_file=tmp / "pricer_cache.jsonl",
+                candidates_file=candidates_file,
+                loop_stats_file=tmp / "loop_stats.jsonl",
+                heartbeat_file=tmp / "heartbeat.json",
+                stop_file=tmp / "S0_STOP",
+                collateral_registry_file=reg_file,
+                pool_cache_file=tmp / "pool_cache.json",
+                rpc_log_file=tmp / "rpc_log.json",
+                checkpoint_dir=tmp / "cp",
+                poll_interval=0.01,
+                max_iterations=1,
+                rpc_client=ThrowingRpc(),
+                watchlist_cache_file=watchlist_cache_file,
+            )
+            self.assertEqual(code, 0)
+            candidates = [json.loads(l) for l in candidates_file.read_text(encoding="utf-8").splitlines() if l.strip()]
+            self.assertEqual(len(candidates), 1)
+            # Old seized 1000 scaled inversely by 2x price -> 500
+            self.assertEqual(candidates[0]["amount_in_raw"], "500")
+
+    def test_cache_expired_blocks_misses(self) -> None:
+        """Cache expiration: when block age > max_quote_age_blocks, cache misses and falls back."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            obs_file = tmp / "positions_liq.jsonl"
+            row = json.loads(self.positions_lines[4])
+            row["b0_censored"] = False
+            # Current block is 52501915
+            row["first_liq_block_B0"] = 52501915
+            obs_file.write_text(json.dumps(row) + "\n")
+
+            reg_file = tmp / "reg.json"
+            reg_dict = {
+                "schema_version": 2, "chain_id": 8453, "generated_at_utc": "2026-10-12T00:00:00Z",
+                "heartbeat_markets_tracked": 5, "runtime_dir": str(tmp), "runtime_market_count": 5,
+                "review_status": "pending", "markets": self.reg_rows,
+            }
+            reg_file.write_text(json.dumps(reg_dict), encoding="utf-8")
+
+            # Quote block is 52501900 (age = 15 blocks > max 5)
+            watchlist_cache_file = tmp / "watchlist_cache.jsonl"
+            cached_quote = {
+                "market_id": USDS_MARKET,
+                "borrower": USDS_BORROWER,
+                "quote_block": 52501900,
+                "quote_status": "quoted",
+                "oracle_price_used": str(10**36),
+                "seized_assets_raw": "1000",
+                "collateral_raw": "5000",
+            }
+            watchlist_cache_file.write_text(json.dumps(cached_quote) + "\n")
+
+            # Assert fallback is triggered by using ThrowingRpc which must be reached
+            class ReachedFallbackRpc:
+                def __init__(self):
+                    self.reached = False
+                    self.seq = 0
+                def request(self, method, params):
+                    self.reached = True
+                    raise GateTrip("Reached fallback pricer as expected")
+
+            fallback_rpc = ReachedFallbackRpc()
+            code = scl.candidate_loop(
+                observer_file=obs_file,
+                offset_file=tmp / "offset.json",
+                pricer_cache_file=tmp / "pricer_cache.jsonl",
+                candidates_file=tmp / "candidates.jsonl",
+                loop_stats_file=tmp / "loop_stats.jsonl",
+                heartbeat_file=tmp / "heartbeat.json",
+                stop_file=tmp / "S0_STOP",
+                collateral_registry_file=reg_file,
+                pool_cache_file=tmp / "pool_cache.json",
+                rpc_log_file=tmp / "rpc_log.json",
+                checkpoint_dir=tmp / "cp",
+                poll_interval=0.01,
+                max_quote_age_blocks=5,
+                max_iterations=1,
+                rpc_client=fallback_rpc,
+                watchlist_cache_file=watchlist_cache_file,
+            )
+            # Reached fallback and caught GateTrip -> code 3
+            self.assertEqual(code, 3)
+            self.assertTrue(fallback_rpc.reached)
+
 
 if __name__ == "__main__":
     unittest.main()

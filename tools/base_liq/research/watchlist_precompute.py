@@ -1,0 +1,643 @@
+#!/usr/bin/env python3
+"""G3c Watchlist Precompute Daemon: offline background pricer for Morpho Blue positions.
+
+Periodically pulls approved Morpho Blue borrowing positions with HF < 1.05 from
+Morpho Blue API (GraphQL), sizes liquidations using position_pricer_b at the latest head
+block, and persists sized quotes to ~/base/c112/s0/watchlist_cache.jsonl.
+Triggered candidate loop (s0_candidate_loop.py) looks up this cache for zero-RPC repricing.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+try:
+    from research import position_pricer_a as pa
+    from research import position_pricer_b as pb
+    from research.route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
+    from research.schema_validation import read_registry
+except ModuleNotFoundError:
+    import position_pricer_a as pa
+    import position_pricer_b as pb
+    from route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
+    from schema_validation import read_registry
+
+MORPHO_GRAPHQL_URL = "https://blue-api.morpho.org/graphql"
+DEFAULT_USER_AGENT = "C112-Watchlist-Precompute/1.0"
+DEFAULT_INTERVAL_S = 300.0
+DEFAULT_POLL_INTERVAL_S = 2.0
+DEFAULT_MAX_RPS = 1.0
+RATE_LIMIT_429_SLEEP_S = 600.0  # 10 minutes sleep on 429
+GRAPHQL_MIN_INTERVAL_S = 10.0
+HF_WATCH_THRESHOLD = 1.05
+MAX_GRAPHQL_PAGE_SIZE = 100
+
+
+class MorphoApiError(Exception):
+    """Fatal error from Morpho GraphQL API (4xx, 5xx, or GraphQL validation failure)."""
+
+
+class MorphoApiClient:
+    """Morpho Blue GraphQL client adhering to C112 gate: >=10s gap, 1 concurrency, 4xx halt."""
+
+    def __init__(
+        self,
+        endpoint: str = MORPHO_GRAPHQL_URL,
+        user_agent: str = DEFAULT_USER_AGENT,
+        min_interval_s: float = GRAPHQL_MIN_INTERVAL_S,
+    ):
+        self.endpoint = endpoint
+        self.user_agent = user_agent
+        self.min_interval_s = min_interval_s
+        self.last_request_time: float = 0.0
+
+    def query(self, query_str: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+        now = time.time()
+        elapsed = now - self.last_request_time
+        if elapsed < self.min_interval_s and self.last_request_time > 0:
+            time.sleep(self.min_interval_s - elapsed)
+
+        payload = {"query": query_str, "variables": variables or {}}
+        data_bytes = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            self.endpoint,
+            data=data_bytes,
+            headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
+        )
+
+        try:
+            self.last_request_time = time.time()
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            # 4xx or 5xx must stop immediately without retry
+            raise MorphoApiError(f"HTTP Error {exc.code}: {exc.reason}") from exc
+        except urllib.error.URLError as exc:
+            raise MorphoApiError(f"Network error: {exc.reason}") from exc
+
+        if body.get("errors"):
+            raise MorphoApiError(f"GraphQL errors: {body['errors']}")
+
+        return body.get("data", {})
+
+    def fetch_watchlist_positions(self, market_ids: list[str]) -> list[dict[str, Any]]:
+        """Fetch borrow positions with HF < 1.05 for given approved market unique keys."""
+        if not market_ids:
+            return []
+
+        query_str = """
+query($marketIds: [String!], $first: Int!, $skip: Int!) {
+  marketPositions(
+    first: $first
+    skip: $skip
+    where: {
+      chainId_in: [8453]
+      marketUniqueKey_in: $marketIds
+      borrowShares_gte: 1
+      healthFactor_lte: 1.05
+    }
+  ) {
+    pageInfo { countTotal count skip limit }
+    items {
+      healthFactor
+      user { address }
+      market { marketId }
+      state {
+        borrowShares
+        borrowAssets
+        collateral
+      }
+    }
+  }
+}
+"""
+        positions: list[dict[str, Any]] = []
+        skip = 0
+        while True:
+            vars_dict = {
+                "marketIds": market_ids,
+                "first": MAX_GRAPHQL_PAGE_SIZE,
+                "skip": skip,
+            }
+            data = self.query(query_str, vars_dict)
+            mp = data.get("marketPositions") or {}
+            items = mp.get("items") or []
+            if not items:
+                break
+
+            for item in items:
+                hf = item.get("healthFactor")
+                if hf is None:
+                    continue
+                try:
+                    hf_float = float(hf)
+                except (ValueError, TypeError):
+                    continue
+
+                if hf_float < HF_WATCH_THRESHOLD:
+                    user_addr = (item.get("user") or {}).get("address", "")
+                    m_id = (item.get("market") or {}).get("marketId", "")
+                    state = item.get("state") or {}
+                    borrow_shares = int(state.get("borrowShares") or 0)
+                    if user_addr and m_id and borrow_shares > 0:
+                        positions.append({
+                            "market_id": m_id.lower(),
+                            "borrower": user_addr.lower(),
+                            "health_factor": hf_float,
+                            "borrow_shares": borrow_shares,
+                            "borrow_assets": int(state.get("borrowAssets") or 0),
+                            "collateral": int(state.get("collateral") or 0),
+                        })
+
+            page_info = mp.get("pageInfo") or {}
+            count_total = page_info.get("countTotal")
+            skip += len(items)
+            if count_total is not None and skip >= count_total:
+                break
+            if len(items) < MAX_GRAPHQL_PAGE_SIZE:
+                break
+
+        return positions
+
+
+def load_approved_market_ids(registry_path: Path) -> list[str]:
+    """Extract approved market IDs from collateral registry."""
+    if not registry_path.is_file():
+        return []
+
+    try:
+        content = registry_path.read_text(encoding="utf-8").strip()
+        if not content:
+            return []
+
+        market_ids: list[str] = []
+        if content.startswith("{"):
+            reg_dict = json.loads(content)
+            markets = reg_dict.get("markets", [])
+            for m in markets:
+                if m.get("review_status") == "approved":
+                    mid = m.get("market_id")
+                    if mid:
+                        market_ids.append(mid.lower())
+        else:
+            for line in content.splitlines():
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if row.get("review_status") == "approved":
+                    mid = row.get("market_id")
+                    if mid:
+                        market_ids.append(mid.lower())
+
+        return sorted(set(market_ids))
+    except Exception:
+        return []
+
+
+def write_watchlist_heartbeat(
+    heartbeat_file: Path,
+    loop_index: int,
+    status: str,
+    watchlist_size: int,
+    hf_distribution: dict[str, int],
+    rpc_requests_count: int,
+    duration_ms: float,
+    extra: dict[str, Any] | None = None,
+) -> None:
+    heartbeat_file.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "loop_index": loop_index,
+        "status": status,
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "watchlist_size": watchlist_size,
+        "hf_distribution": hf_distribution,
+        "rpc_requests_count": rpc_requests_count,
+        "duration_ms": round(duration_ms, 2),
+    }
+    if extra:
+        payload.update(extra)
+    temp_file = heartbeat_file.with_name(f"{heartbeat_file.name}.tmp")
+    temp_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    temp_file.replace(heartbeat_file)
+
+
+def compute_hf_distribution(positions: list[dict[str, Any]]) -> dict[str, int]:
+    dist = {"hf_lt_1_0": 0, "hf_1_0_to_1_02": 0, "hf_1_02_to_1_05": 0}
+    for p in positions:
+        hf = float(p.get("health_factor", p.get("hf_at_b0", 0.0)))
+        if hf < 1.0:
+            dist["hf_lt_1_0"] += 1
+        elif hf < 1.02:
+            dist["hf_1_0_to_1_02"] += 1
+        else:
+            dist["hf_1_02_to_1_05"] += 1
+    return dist
+
+
+def load_existing_watchlist_cache(cache_file: Path) -> dict[tuple[str, str], dict[str, Any]]:
+    cache: dict[tuple[str, str], dict[str, Any]] = {}
+    if not cache_file.is_file():
+        return cache
+    try:
+        for line in cache_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            row = json.loads(stripped)
+            mid = row.get("market_id", "").lower()
+            borrower = row.get("borrower", "").lower()
+            if mid and borrower:
+                prev = cache.get((mid, borrower))
+                if prev is None or int(row.get("quote_block", -1)) >= int(prev.get("quote_block", -1)):
+                    cache[(mid, borrower)] = row
+    except Exception:
+        pass
+    return cache
+
+
+def save_watchlist_cache(cache_file: Path, rows: list[dict[str, Any]]) -> None:
+    cache_file.parent.mkdir(parents=True, exist_ok=True)
+    temp_file = cache_file.with_name(f"{cache_file.name}.tmp")
+    with temp_file.open("w", encoding="utf-8") as stream:
+        for row in rows:
+            stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+    temp_file.replace(cache_file)
+
+
+def precompute_positions(
+    watchlist_positions: list[dict[str, Any]],
+    rpc_client: Any,
+    registry_file: Path | None,
+    pool_cache_file: Path,
+    rpc_log_file: Path,
+    checkpoint_dir: Path,
+) -> list[dict[str, Any]]:
+    """Size and quote positions at the latest head block using position_pricer_b functions."""
+    if not watchlist_positions:
+        return []
+
+    # Get latest block number and timestamp
+    raw_head = rpc_client.request("eth_blockNumber", [])
+    head_block = int(raw_head, 16) if isinstance(raw_head, str) else int(raw_head)
+    tag = hex(head_block)
+    blk_info = rpc_client.request("eth_getBlockByNumber", [tag, False])
+    block_timestamp = int(blk_info["timestamp"], 16) if isinstance(blk_info.get("timestamp"), str) else int(blk_info.get("timestamp", 0))
+
+    # Load hints and symbols from registry
+    hints: dict[str, pa.MarketParams] = {}
+    symbols: dict[str, dict[str, Any]] = {}
+    if registry_file and registry_file.is_file():
+        try:
+            reg_text = registry_file.read_text(encoding="utf-8").strip()
+            if reg_text.startswith("{"):
+                parsed = json.loads(reg_text)
+                for row in parsed.get("markets", []):
+                    if "market_params" in row and "market_id" in row:
+                        p = row["market_params"]
+                        params = pa.MarketParams(
+                            p["loan_token"].lower(),
+                            p["collateral_token"].lower(),
+                            p["oracle"].lower(),
+                            p["irm"].lower(),
+                            int(p["lltv"]),
+                        )
+                        mid = row["market_id"].lower()
+                        if pa.market_id(params).lower() == mid:
+                            hints[mid] = params
+                        symbols[mid] = p
+            else:
+                hints = pb._load_hints(registry_file)
+                symbols = pb._load_registry_symbols(registry_file)
+        except Exception:
+            hints, symbols = {}, {}
+
+    # Format watch entries for collect_state
+    watch = [
+        {
+            "market_id": p["market_id"].lower(),
+            "borrower": p["borrower"].lower(),
+            "hf_at_b0": p.get("health_factor", 0.0),
+            "first_liq_block_B0": head_block,
+            "block_timestamp": block_timestamp,
+        }
+        for p in watchlist_positions
+    ]
+
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    checkpoint_file = checkpoint_dir / f"checkpoint_{head_block}.json"
+    if checkpoint_file.is_file():
+        try:
+            state = json.loads(checkpoint_file.read_text(encoding="utf-8"))
+        except Exception:
+            state = pb.collect_state(rpc_client, watch, hints, head_block)
+            checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    else:
+        state = pb.collect_state(rpc_client, watch, hints, head_block)
+        try:
+            checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        except Exception:
+            pass
+
+    # For positions with HF < 1.05 that are healthy at this exact block,
+    # compute full liquidation sizing proactively so quotes can be generated
+    for pos_entry in state.get("positions", []):
+        if pos_entry.get("status") == "healthy" and pos_entry.get("borrow_shares", 0) > 0:
+            market = pos_entry.get("market")
+            if not market or "error" in market:
+                continue
+            p_dict = market.get("params")
+            if not p_dict:
+                continue
+            params = pa.MarketParams(
+                p_dict["loan_token"],
+                p_dict["collateral_token"],
+                p_dict["oracle"],
+                p_dict["irm"],
+                int(p_dict["lltv"]),
+            )
+            rate = pa.parse_uint(market.get("rate_raw")) if market.get("rate_raw") is not None else 0
+            market_struct = pa.accrue_interest(pa.parse_market(market["market_raw"]), params, rate, state["state_timestamp"])
+            pos_struct = pa.parse_position(pos_entry["position_raw"])
+            price = pa.parse_uint(market["price_raw"])
+            try:
+                liq = pa.full_liquidation(market_struct, pos_struct, params, price)
+                pos_entry.update({
+                    "status": "liquidatable",
+                    "repaid_shares": liq.repaid_shares,
+                    "repaid_assets": liq.repaid_assets,
+                    "seized_assets": liq.seized_assets,
+                    "lif": liq.liquidation_incentive_factor,
+                    "bad_debt_assets": liq.bad_debt_assets,
+                    "sizing_mode": "full_repay" if liq.repaid_shares == pos_struct.borrow_shares else "seize_all_collateral",
+                })
+            except Exception:
+                pass
+
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    producer = pb.QuoteProducer(
+        rpc_client,
+        runtime_dir=checkpoint_dir,
+        registry_out=checkpoint_dir / "unused",
+        quotes_out=checkpoint_dir / "unused_quotes",
+        pool_cache_path=pool_cache_file,
+        pool_ttl_s=pb.POOL_TTL_S,
+    )
+    producer.current_block_number = head_block
+    producer.current_block_tag = state["state_tag"]
+
+    tmp_out = checkpoint_dir / f"watchlist_quote_tmp_{head_block}_{int(time.time()*1000)}.jsonl"
+    if tmp_out.exists():
+        tmp_out.unlink()
+
+    only_markets = {p["market_id"].lower() for p in watchlist_positions}
+    result = pb.quote_positions(
+        producer,
+        rpc_client,
+        state,
+        symbols,
+        only_markets,
+        tmp_out,
+        pool_cache_file,
+        rpc_log_file,
+    )
+
+    if result.get("stop_reason"):
+        reason = result["stop_reason"]
+        if "GateTrip" in reason or "BudgetExhausted" in reason or "429" in reason:
+            raise GateTrip(reason)
+        if "RpcFailure" in reason:
+            raise RpcFailure(reason)
+
+    rows: list[dict[str, Any]] = []
+    if tmp_out.is_file():
+        for line in tmp_out.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+        tmp_out.unlink()
+
+    return rows
+
+
+def watchlist_precompute_loop(
+    registry_file: Path,
+    watchlist_cache_file: Path,
+    pool_cache_file: Path,
+    rpc_log_file: Path,
+    heartbeat_file: Path,
+    stop_file: Path,
+    checkpoint_dir: Path,
+    interval_s: float = DEFAULT_INTERVAL_S,
+    rpc_client: Any = None,
+    api_client: MorphoApiClient | None = None,
+    max_iterations: int | None = None,
+) -> int:
+    """Main daemon loop for precomputing watchlist quotes."""
+    if rpc_client is None:
+        rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=pb.MAX_REQUESTS, max_rps=DEFAULT_MAX_RPS)
+    if api_client is None:
+        api_client = MorphoApiClient()
+
+    loop_index = 0
+
+    while True:
+        loop_index += 1
+
+        if stop_file.is_file():
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status="stopped_by_s0_stop",
+                watchlist_size=0,
+                hf_distribution={},
+                rpc_requests_count=0,
+                duration_ms=0.0,
+            )
+            return 0
+
+        start_time = time.time()
+        initial_seq = getattr(rpc_client, "seq", 0)
+
+        # 1. Load approved market IDs
+        approved_markets = load_approved_market_ids(registry_file)
+
+        # 2. Query Morpho Blue API for positions
+        try:
+            positions = api_client.fetch_watchlist_positions(approved_markets)
+        except MorphoApiError as exc:
+            duration_ms = (time.time() - start_time) * 1000
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status=f"api_error: {str(exc)[:100]}",
+                watchlist_size=0,
+                hf_distribution={},
+                rpc_requests_count=0,
+                duration_ms=duration_ms,
+            )
+            return 5
+
+        hf_dist = compute_hf_distribution(positions)
+
+        # 3. Size and quote on-chain positions at head block
+        try:
+            quote_rows = precompute_positions(
+                watchlist_positions=positions,
+                rpc_client=rpc_client,
+                registry_file=registry_file,
+                pool_cache_file=pool_cache_file,
+                rpc_log_file=rpc_log_file,
+                checkpoint_dir=checkpoint_dir,
+            )
+        except GateTrip as exc:
+            duration_ms = (time.time() - start_time) * 1000
+            requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
+            is_429 = "429" in str(exc).lower() or "rate limit" in str(exc).lower()
+            status_str = "gate_tripped_429" if is_429 else f"gate_tripped: {str(exc)[:100]}"
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status=status_str,
+                watchlist_size=len(positions),
+                hf_distribution=hf_dist,
+                rpc_requests_count=requests_sent,
+                duration_ms=duration_ms,
+            )
+            if is_429:
+                # Halt 10 minutes on 429
+                if max_iterations is not None:
+                    return 3
+                time.sleep(RATE_LIMIT_429_SLEEP_S)
+                continue
+            return 3
+        except RpcFailure as exc:
+            duration_ms = (time.time() - start_time) * 1000
+            requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status=f"rpc_failure: {str(exc)[:100]}",
+                watchlist_size=len(positions),
+                hf_distribution=hf_dist,
+                rpc_requests_count=requests_sent,
+                duration_ms=duration_ms,
+            )
+            return 4
+
+        # 4. Merge into persistent cache
+        existing_cache = load_existing_watchlist_cache(watchlist_cache_file)
+        for r in quote_rows:
+            mid = r.get("market_id", "").lower()
+            borrower = r.get("borrower", "").lower()
+            if mid and borrower:
+                existing_cache[(mid, borrower)] = r
+        save_watchlist_cache(watchlist_cache_file, list(existing_cache.values()))
+
+        # 5. Heartbeat & timing
+        duration_ms = (time.time() - start_time) * 1000
+        requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
+        write_watchlist_heartbeat(
+            heartbeat_file=heartbeat_file,
+            loop_index=loop_index,
+            status="ok",
+            watchlist_size=len(positions),
+            hf_distribution=hf_dist,
+            rpc_requests_count=requests_sent,
+            duration_ms=duration_ms,
+            extra={"cached_rows_count": len(existing_cache)},
+        )
+
+        if max_iterations is not None and loop_index >= max_iterations:
+            break
+
+        time.sleep(interval_s)
+
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    base_dir = Path.home() / "base/c112"
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=base_dir / "opportunities/collateral_registry.json",
+        help="Collateral registry JSON",
+    )
+    parser.add_argument(
+        "--watchlist-cache",
+        type=Path,
+        default=base_dir / "s0/watchlist_cache.jsonl",
+        help="Watchlist sized quote cache JSONL",
+    )
+    parser.add_argument(
+        "--pool-cache",
+        type=Path,
+        default=base_dir / "opportunities/pool_cache.json",
+        help="Pool cache JSON",
+    )
+    parser.add_argument(
+        "--rpc-log",
+        type=Path,
+        default=base_dir / "s0/rpc_log.json",
+        help="RPC log JSON",
+    )
+    parser.add_argument(
+        "--heartbeat",
+        type=Path,
+        default=base_dir / "s0/watchlist_heartbeat.json",
+        help="Heartbeat JSON",
+    )
+    parser.add_argument(
+        "--stop-file",
+        type=Path,
+        default=Path.home() / "base/secrets/S0_STOP",
+        help="Emergency stop file",
+    )
+    parser.add_argument(
+        "--checkpoint-dir",
+        type=Path,
+        default=base_dir / "s0/checkpoints",
+        help="Directory for state checkpoints",
+    )
+    parser.add_argument(
+        "--interval",
+        type=float,
+        default=DEFAULT_INTERVAL_S,
+        help="Poll interval in seconds (default 300s)",
+    )
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=None,
+        help="Exit after N iterations (for testing)",
+    )
+    args = parser.parse_args(argv)
+
+    return watchlist_precompute_loop(
+        registry_file=args.registry,
+        watchlist_cache_file=args.watchlist_cache,
+        pool_cache_file=args.pool_cache,
+        rpc_log_file=args.rpc_log,
+        heartbeat_file=args.heartbeat,
+        stop_file=args.stop_file,
+        checkpoint_dir=args.checkpoint_dir,
+        interval_s=args.interval,
+        max_iterations=args.max_iterations,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

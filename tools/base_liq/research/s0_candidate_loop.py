@@ -184,6 +184,28 @@ def template_to_candidate(template: dict[str, Any], default_to: str = DUMMY_TO_A
     return cand
 
 
+def load_watchlist_cache(cache_file: Path | None) -> dict[tuple[str, str], dict[str, Any]]:
+    """Load latest watchlist cache indexed by (market_id, borrower)."""
+    cache: dict[tuple[str, str], dict[str, Any]] = {}
+    if cache_file is None or not cache_file.is_file():
+        return cache
+    try:
+        for line in cache_file.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            row = json.loads(stripped)
+            mid = str(row.get("market_id", "")).lower()
+            borrower = str(row.get("borrower", "")).lower()
+            if mid and borrower:
+                prev = cache.get((mid, borrower))
+                if prev is None or int(row.get("quote_block", -1)) >= int(prev.get("quote_block", -1)):
+                    cache[(mid, borrower)] = row
+    except Exception:
+        pass
+    return cache
+
+
 def run_pricer_for_position(
     position: dict[str, Any],
     pricer_cache_file: Path,
@@ -305,10 +327,14 @@ def candidate_loop(
     max_quote_age_blocks: int = DEFAULT_MAX_QUOTE_AGE_BLOCKS,
     rpc_client: Any = None,
     max_iterations: int | None = None,
+    watchlist_cache_file: Path | None = None,
 ) -> int:
     """Core loop function."""
     if rpc_client is None:
         rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=pb.MAX_REQUESTS, max_rps=DEFAULT_MAX_RPS)
+
+    if watchlist_cache_file is None:
+        watchlist_cache_file = pricer_cache_file.parent / "watchlist_cache.jsonl"
 
     current_offset = load_offset(offset_file)
     schema_alert_file = observer_file.with_name(f"{observer_file.name}.schema_alerts.jsonl")
@@ -349,9 +375,84 @@ def candidate_loop(
             current_offset = new_offset
             save_offset(offset_file, current_offset, total_lines)
 
-            # Process each new position
+            # Reload registry if file changed/available
+            if collateral_registry_file.is_file():
+                try:
+                    registry = read_registry(collateral_registry_file)
+                except Exception:
+                    pass
+
+            # Process each new position with watchlist lookup first
             all_new_cache_rows: list[dict[str, Any]] = []
+            valid_candidates: list[dict[str, Any]] = []
+            cache_hits = 0
+            cache_misses = 0
+            hit_latencies_ms: list[float] = []
+
+            # Reload watchlist cache at the beginning of processing new rows
+            watchlist_cache = load_watchlist_cache(watchlist_cache_file)
+
             for pos in new_positions:
+                t_start = time.time()
+                obs_utc_str = pos.get("observed_at_utc")
+                elapsed_ms_from_obs = 0.0
+                if obs_utc_str:
+                    try:
+                        obs_dt = datetime.fromisoformat(obs_utc_str)
+                        elapsed_ms_from_obs = (datetime.now(timezone.utc) - obs_dt).total_seconds() * 1000.0
+                    except Exception:
+                        elapsed_ms_from_obs = (time.time() - t_start) * 1000.0
+                else:
+                    elapsed_ms_from_obs = (time.time() - t_start) * 1000.0
+
+                mid = str(pos.get("market_id", "")).lower()
+                borrower = str(pos.get("borrower", "")).lower()
+                b0 = int(pos.get("first_liq_block_B0", 0))
+
+                cached = watchlist_cache.get((mid, borrower))
+                hit = False
+                if cached is not None and cached.get("quote_status") == "quoted":
+                    quote_block = int(cached.get("quote_block", -1))
+                    if quote_block >= 0 and b0 >= quote_block and (b0 - quote_block) <= max_quote_age_blocks:
+                        hit = True
+
+                if hit and cached is not None:
+                    try:
+                        new_price_val = pos.get("oracle_price") or pos.get("oracle_price_used") or pos.get("price")
+                        new_oracle_price = int(new_price_val) if new_price_val is not None else int(cached["oracle_price_used"])
+                        repriced_row = pb.reprice(cached, new_oracle_price)
+                    except Exception:
+                        repriced_row = {"reprice_status": "reprice_error"}
+
+                    if repriced_row.get("reprice_status") == "ok":
+                        repriced_row["head_block"] = b0
+                        repriced_row["cache_hit"] = True
+                        all_new_cache_rows.append(repriced_row)
+                        cache_hits += 1
+
+                        pos_templates, _ = og.build_templates(
+                            [pos],
+                            [repriced_row],
+                            registry,
+                            max_quote_age_blocks=max_quote_age_blocks,
+                        )
+                        hit_cands: list[dict[str, Any]] = []
+                        for tmpl in pos_templates:
+                            cand = template_to_candidate(tmpl)
+                            cand["cache_hit"] = True
+                            cand["latency_ms_from_observer"] = elapsed_ms_from_obs
+                            if not s0_candidate_issues(cand):
+                                hit_cands.append(cand)
+
+                        if hit_cands:
+                            append_jsonl(candidates_file, hit_cands)
+                            valid_candidates.extend(hit_cands)
+
+                        hit_latencies_ms.append(elapsed_ms_from_obs)
+                        continue
+
+                # Cache miss fallback
+                cache_misses += 1
                 try:
                     cache_rows = run_pricer_for_position(
                         pos,
@@ -362,7 +463,28 @@ def candidate_loop(
                         checkpoint_dir,
                         rpc_client,
                     )
+                    for r in cache_rows:
+                        r["cache_hit"] = False
                     all_new_cache_rows.extend(cache_rows)
+
+                    pos_templates, _ = og.build_templates(
+                        [pos],
+                        cache_rows,
+                        registry,
+                        max_quote_age_blocks=max_quote_age_blocks,
+                    )
+                    miss_cands: list[dict[str, Any]] = []
+                    for tmpl in pos_templates:
+                        cand = template_to_candidate(tmpl)
+                        cand["cache_hit"] = False
+                        cand["latency_ms_from_observer"] = elapsed_ms_from_obs
+                        if not s0_candidate_issues(cand):
+                            miss_cands.append(cand)
+
+                    if miss_cands:
+                        append_jsonl(candidates_file, miss_cands)
+                        valid_candidates.extend(miss_cands)
+
                 except GateTrip as exc:
                     emit_schema_alert(
                         "SerializedRpc",
@@ -385,40 +507,16 @@ def candidate_loop(
             if all_new_cache_rows:
                 append_jsonl(pricer_cache_file, all_new_cache_rows)
 
-            # Generate opportunity templates
-            # Reload registry if file changed/available
-            if collateral_registry_file.is_file():
-                try:
-                    registry = read_registry(collateral_registry_file)
-                except Exception:
-                    pass
-
-            templates, counts = og.build_templates(
-                new_positions,
-                all_new_cache_rows,
-                registry,
-                max_quote_age_blocks=max_quote_age_blocks,
-            )
-
-            # Validate and format candidates
-            valid_candidates: list[dict[str, Any]] = []
-            for tmpl in templates:
-                cand = template_to_candidate(tmpl)
-                issues = s0_candidate_issues(cand)
-                if not issues:
-                    valid_candidates.append(cand)
-
-            if valid_candidates:
-                append_jsonl(candidates_file, valid_candidates)
-
             # Write stats
             stats_entry = {
                 "loop_index": loop_index,
                 "utc": datetime.now(timezone.utc).isoformat(),
                 "new_positions": len(new_positions),
+                "cache_hits": cache_hits,
+                "cache_misses": cache_misses,
+                "hit_latencies_ms": hit_latencies_ms,
                 "cache_rows_written": len(all_new_cache_rows),
                 "candidates_written": len(valid_candidates),
-                "generator_counts": counts,
             }
             append_jsonl(loop_stats_file, [stats_entry])
 
@@ -457,6 +555,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=base_dir / "s0/pricer_cache.jsonl",
         help="Sized pricer quote cache JSONL",
+    )
+    parser.add_argument(
+        "--watchlist-cache",
+        type=Path,
+        default=base_dir / "s0/watchlist_cache.jsonl",
+        help="Precomputed watchlist cache JSONL",
     )
     parser.add_argument(
         "--candidates",
@@ -541,6 +645,7 @@ def main(argv: list[str] | None = None) -> int:
         poll_interval=args.poll_interval,
         max_quote_age_blocks=args.max_quote_age_blocks,
         max_iterations=args.max_iterations,
+        watchlist_cache_file=args.watchlist_cache,
     )
 
 
