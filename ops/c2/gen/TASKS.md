@@ -84,5 +84,5 @@
 | 2026-10-12T12:40Z | P2 实盘配置 s1_config.live.json + prelaunch_check.py（只读） | agy flash-medium | wt-gen-c112-p2 / PID 67360 | 运行中 | DATA/gen/c2/c112/p2/ |
 | 2026-10-12T12:40Z | P3 fork 彩排 部署→LIVE 发送→对账→停机 | codex t2-c112（tmux） | ops/t2/c112/SPEC-P3-FORK-REHEARSAL_CN.md | 已派 | — |
 | 2026-10-12T12:40Z | P4 10/08 真实回放产出本可发送 | agy | — | 等 G3a | — |
-| 2026-10-12T12:40Z | P5 S0 持续影子新机就绪 | c2 | 新机 | 进行中 | — |
+| 2026-10-12T12:40Z | P5 S0 持续影子新机就绪 | c2 | 新机 ~/base/c112/s0/start_s0.sh、start_quotes_loop.sh | 就绪未启动：代码已同步新机，s0_continuous --help 正常；停机标记 ~/base/secrets/S0_STOP（当前不存在）；产出 s0/continuous_signed.jsonl；脚本自检 candidates.jsonl 非空才启动——还缺"G3 定价缓存 + 生成器循环写 candidates"（G3b 接入）| — |
 | 2026-10-12T12:40Z | P6 第一期深度 | c2 前台跑（agy r1 后台被杀） | Mac | 运行中 | depth/run.out |
