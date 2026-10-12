@@ -76,3 +76,5 @@
 | 2026-10-12T12:05Z | 第一期 6 抵押品代币安全属性（代理槽 / 选择器 / Sourcify / rebasing / 转账费，附证据；写注册表副本） | agy flash-medium（失败转 Haiku） | wt-gen-c112-tokensec / PID 30726 | 运行中 | DATA/gen/c2/c112/tokensec/ |
 | 2026-10-12T12:05Z | 第一期 31 市场按 $200/$500 规模退出深度（2×S 滑点 ≤100 bps；不等 G3，直接复用 G2 报价函数；写注册表副本） | agy flash-medium（失败转 Haiku） | wt-gen-c112-depth / PID 30766 | 运行中 | DATA/gen/c2/c112/depth/ |
 | 2026-10-12T12:2xZ | 第一期代币安全属性 | agy flash-medium | 30726 | ACCEPT：可升级代理 = cbBTC/cbETH/weETH/wstETH；暂停黑名单 = cbBTC/weETH；c2 cast 复核一致 | REPORT-C112-PHASE1-TOKENSEC.md |
+| 2026-10-12T12:2xZ | 体检① C108 覆盖率对账 + 只读补扫器 | agy flash-medium | wt-gen-c108-wsnet-shadow / PID 52304 | 运行中 | DATA/gen/c2/c108-recon/ |
+| 2026-10-12T12:2xZ | 体检② AMD 长跑 PID 清点 | c2 只读 | — | DONE：无无主作业；暂停主因 = 节点 syncing 556 次 | REPORT-AMD-PID-CENSUS.md |
