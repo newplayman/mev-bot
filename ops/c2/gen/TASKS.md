@@ -99,3 +99,4 @@
 | 2026-10-12T13:3xZ | P3 重发 | codex | — | 原派单在 codex 忙时丢失（无产物），已重发并确认开工 | — |
 | 2026-10-12T13:4xZ | P7c 口径更正（高档=优先费档；去 ≥500k 拒发，优先费上限固定且配置不可抬高；恢复后 685k gas 可过） | codex（队列送达） | — | 已派 | INBOX 12:40Z |
 | 2026-10-12T13:5xZ | P2 实盘配置 + prelaunch_check | agy flash-medium | 67360 | ACCEPT 交一级审：s1_config.live.json（live=false，live_host_id=TBD_TIER1，合约地址待部署）；c2 复核 ETH/USD feed 0x7104…Bb70 description="ETH / USD"、EURC symbol 一致；prelaunch a–d 实现，e 历史 stateOverride 公共端点不支持 → SKIPPED_ENDPOINT（未伪造 PASS）；单测通过。已合入 e5081504 | ops/c2/gen/p2/ |
+| 2026-10-12T14:0xZ | P2b prelaunch d 改测 LIVE_STOP_BASE + overall 三档（SKIPPED≠PASS） | agy flash-medium | wt-gen-c112-p2 / PID 89642 | 运行中 | INBOX 12:50Z |
