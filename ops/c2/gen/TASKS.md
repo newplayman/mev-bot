@@ -75,3 +75,4 @@
 | 2026-10-12T12:0xZ | oracle_type 识别 | Haiku high | 子代理 | ACCEPT：v2 88 / v2 非 CL feed 34 / custom 79 / UNKNOWN 40；人审字段未动；工厂判定 c2 独立复核 2 例一致 → 交一级人审 | REPORT-C112-G2.md |
 | 2026-10-12T12:05Z | 第一期 6 抵押品代币安全属性（代理槽 / 选择器 / Sourcify / rebasing / 转账费，附证据；写注册表副本） | agy flash-medium（失败转 Haiku） | wt-gen-c112-tokensec / PID 30726 | 运行中 | DATA/gen/c2/c112/tokensec/ |
 | 2026-10-12T12:05Z | 第一期 31 市场按 $200/$500 规模退出深度（2×S 滑点 ≤100 bps；不等 G3，直接复用 G2 报价函数；写注册表副本） | agy flash-medium（失败转 Haiku） | wt-gen-c112-depth / PID 30766 | 运行中 | DATA/gen/c2/c112/depth/ |
+| 2026-10-12T12:2xZ | 第一期代币安全属性 | agy flash-medium | 30726 | ACCEPT：可升级代理 = cbBTC/cbETH/weETH/wstETH；暂停黑名单 = cbBTC/weETH；c2 cast 复核一致 | REPORT-C112-PHASE1-TOKENSEC.md |
