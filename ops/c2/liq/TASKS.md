@@ -75,3 +75,4 @@
 | 11:55Z | ssh 源头查清：新机 sshd 停机前 ~33 会话/min、停机后 1/min，全部 112.193.214.106（Mac）→ 即 C006 Mac 三守护各自每 1–2 s 新开 ssh（mirror:54 / bridge:53 / supervisor:67） | c2 | — | 已查清 | — |
 | 11:55Z | C026b STOP 检查 3 次重试 ≤15 s + 三守护 ssh ControlMaster 复用（缺省开、null 可关）；并入 C026 一版交一级审 | agy flash-medium | a78e074d | ACCEPT（50 passed；实测复用 0.5 s）待一级审 | specs/C026b-STOP-RETRY-SSH-MUX.md |
 | 12:05Z | C024b ACCEPT（codex de4b4879；25 passed；回放 827；import 失败与失败率 >5% 均 fail-closed）。授权版本 controller 6c0621dc / runtime 95d2f868 → 一级复核后请用户授权；codex [DONE] 通知未达（巡检发现） | c2 验收 | — | 待一级复核+用户授权 | REPORT-C024-ACCEPT-C2.md |
+| 12:3xZ | C027 batch1 修复版（de4b4879：controller 6c0621dc / runtime 95d2f868）部署 + 预飞 + 13:35Z 开批：c2 派单被分类器拦截 → 用户亲自贴给 t2-liq（codex 执行中）。c2 文件守护：预飞 75810 / 批次 75812；批次结束 15 min 内验收报一级 | codex（用户亲派）/ c2 验收 | — | 执行中 | INBOX 12:24Z |
