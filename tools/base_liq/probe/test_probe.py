@@ -15,7 +15,8 @@ from unittest.mock import patch
 
 from eth_account import Account
 
-from common import USER_AGENT, budget_allows, decode_flashblock, stop_requested
+from common import (L1_FEE_ESTIMATE_WEI, USER_AGENT, budget_allows, decode_flashblock,
+                    estimate_tx_fee_wei, stop_requested)
 from keygen import create_key
 from probe import Probe, StaleSignal, next_fb_target, raw_hashes
 
@@ -32,6 +33,34 @@ class ProbeUnitTests(unittest.TestCase):
             self.assertFalse(stop_requested(stop))
             stop.touch()
             self.assertTrue(stop_requested(stop))
+
+    def test_gas_limit_scales_estimate_and_respects_daily_one_dollar_cap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fees = Path(tmp) / "fees.jsonl"
+            max_fee = 2 * 1_000_000_000 + 1_000_000
+            estimate_21k = estimate_tx_fee_wei(21_000, max_fee, 0)
+            estimate_700k = estimate_tx_fee_wei(700_000, max_fee, 0)
+            self.assertEqual(estimate_700k, 700_000 * max_fee)
+            self.assertGreater(estimate_700k, estimate_21k)
+            small = Probe(Path(tmp) / "key", Path(tmp) / "small", "http://unused", "ws://unused",
+                          "ws://unused", "nh", 1, 5_000, gas_limit=21_000)
+            large = Probe(Path(tmp) / "key", Path(tmp) / "large", "http://unused", "ws://unused",
+                          "ws://unused", "nh", 1, 5_000, gas_limit=700_000)
+            small.cache = {"today_cost_usd": 0.0, "total_cost_usd": 0.0, "balance": 10**20}
+            large.cache = dict(small.cache)
+            self.assertTrue(small.budget_ok(1_000_000_000))
+            self.assertFalse(large.budget_ok(1_000_000_000))
+            fees.write_text(json.dumps({"utc_day": time.strftime("%Y-%m-%d", time.gmtime()),
+                                        "total_fee_wei": str(int(0.95 / 5_000 * 1e18))}) + "\n")
+            self.assertFalse(budget_allows(fees, 11_000_000_000_000, 5_000))
+            self.assertEqual(estimate_tx_fee_wei(21_000, max_fee),
+                             21_000 * max_fee + L1_FEE_ESTIMATE_WEI)
+
+    def test_probe_default_gas_limit_is_21000_and_zero_rejected(self):
+        args = (Path("key"), Path("work"), "http://rpc", "ws://heads", "ws://fb", "nh", 1, 5000)
+        self.assertEqual(Probe(*args).gas_limit, 21_000)
+        with self.assertRaisesRegex(ValueError, "gas_limit must be positive"):
+            Probe(*args, gas_limit=0)
 
     def test_decode_flashblock_json_and_invalid(self):
         self.assertEqual(decode_flashblock('{"index":3,"metadata":{"block_number":"0x10"}}')["block"], 16)
@@ -56,8 +85,11 @@ class ProbeUnitTests(unittest.TestCase):
             with patch("preflight.rpc", side_effect=fake_rpc), \
                  patch("preflight.ws_probe", new=AsyncMock(return_value=True)) as ws:
                 result = preflight.run_preflight("0x" + "11" * 20, "http://rpc", "ws://heads", "ws://fb",
-                    Path(tmp) / "PROBE_STOP", Path(tmp) / "fees.jsonl", channel="fb")
+                    Path(tmp) / "PROBE_STOP", Path(tmp) / "fees.jsonl", channel="fb", gas_limit=700_000)
             self.assertTrue(result["flashblocks_ws"])
+            self.assertEqual(result["gas_limit"], 700_000)
+            self.assertEqual(result["forty_tx_estimate_wei"], 40 * (
+                700_000 * result["max_fee_per_gas"] + L1_FEE_ESTIMATE_WEI))
             ws.assert_awaited_once_with("ws://fb", None)
 
     def test_all_http_json_rpc_requests_send_probe_user_agent(self):
@@ -147,7 +179,7 @@ class AnvilSmokeTest(unittest.TestCase):
                 key_file.write_text(acct.key.hex())
                 key_file.chmod(0o600)
                 runner = Probe(key_file, root / "run", url, "ws://127.0.0.1:1", "ws://127.0.0.1:2",
-                               "nh", 1, 5000)
+                               "nh", 1, 5000, gas_limit=700_000)
                 runner.refresh_cache()
                 original_rpc = __import__("probe").rpc
                 rpc_calls = []
@@ -166,6 +198,8 @@ class AnvilSmokeTest(unittest.TestCase):
                 self.assertEqual(row["R"], row["block"])
                 self.assertEqual(row["gas_used"], 21000)
                 self.assertEqual(row["included_fb_index"], 7)
+                mined_tx = call(url, "eth_getTransactionByHash", [row["tx_hash"]])
+                self.assertEqual(int(mined_tx["gas"], 16), 700_000)
                 record = json.loads((root / "run" / "results.jsonl").read_text())
                 self.assertEqual(record["signal_channel"], "nh")
                 self.assertEqual(record["l1_fee_wei"], 0)

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from common import (CHAIN_ID, DEFAULT_ETH_USD, GAS_LIMIT, L1_FEE_ESTIMATE_WEI,
-                    budget_allows, rpc_request)
+                    budget_allows, estimate_tx_fee_wei, rpc_request)
 
 HEADS_URL = "wss://base-rpc.publicnode.com"
 FB_URL = "wss://mainnet.flashblocks.base.org/ws"
@@ -51,9 +51,12 @@ async def ws_probe(url: str, subscription: str | None) -> bool:
 
 def run_preflight(address: str, rpc_url: str, heads_url: str, fb_url: str, stop_file: Path,
                   fees_file: Path, eth_usd: float = DEFAULT_ETH_USD,
-                  l1_fee_wei: int = L1_FEE_ESTIMATE_WEI, channel: str = "fb") -> dict[str, Any]:
+                  l1_fee_wei: int = L1_FEE_ESTIMATE_WEI, channel: str = "fb",
+                  gas_limit: int = GAS_LIMIT) -> dict[str, Any]:
     if channel not in ("fb", "nh"):
         raise ValueError("channel must be fb or nh")
+    if gas_limit <= 0:
+        raise ValueError("gas_limit must be positive")
     checks: dict[str, Any] = {}
     chain_id = int(rpc(rpc_url, "eth_chainId", []), 16)
     checks["chain_id"] = chain_id
@@ -64,9 +67,11 @@ def run_preflight(address: str, rpc_url: str, heads_url: str, fb_url: str, stop_
     base_fee = int(rpc(rpc_url, "eth_getBlockByNumber", ["latest", False])["baseFeePerGas"], 16)
     priority = 1_000_000  # 0.001 gwei
     max_fee = 2 * base_fee + priority
-    estimate = 40 * (GAS_LIMIT * max_fee + l1_fee_wei)
+    per_tx_estimate = estimate_tx_fee_wei(gas_limit, max_fee, l1_fee_wei)
+    estimate = 40 * per_tx_estimate
     checks.update(address=address, balance_wei=balance, nonce=nonce, base_fee_wei=base_fee,
                   max_fee_per_gas=max_fee, forty_tx_estimate_wei=estimate,
+                  gas_limit=gas_limit, per_tx_gas_fee_estimate_wei=gas_limit * max_fee,
                   eth_usd=eth_usd, l1_fee_per_tx_estimate_wei=l1_fee_wei)
     if balance <= 0 or balance < estimate:
         raise RuntimeError("probe balance is zero or insufficient for 40 estimated transactions")
@@ -101,12 +106,13 @@ def main() -> int:
     ap.add_argument("--eth-usd", type=float, default=DEFAULT_ETH_USD)
     ap.add_argument("--l1-fee-wei", type=int, default=L1_FEE_ESTIMATE_WEI,
                     help="conservative per-transaction L1 estimate")
+    ap.add_argument("--gas-limit", type=int, default=GAS_LIMIT)
     args = ap.parse_args()
     stop = args.stop_file or args.work_dir / "PROBE_STOP"
     try:
         print(json.dumps(run_preflight(args.address, args.rpc_url, args.heads_url, args.fb_url, stop,
                                        args.work_dir / "fees.jsonl", args.eth_usd, args.l1_fee_wei,
-                                       args.channel), indent=2))
+                                       args.channel, args.gas_limit), indent=2))
         return 0
     except Exception as exc:
         print(json.dumps({"preflight": "FAIL", "reason": str(exc)}))

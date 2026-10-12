@@ -10,13 +10,14 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from eth_abi import encode
 from eth_account import Account
-from eth_utils import keccak
+from eth_utils import keccak, to_checksum_address
 
 USER_AGENT = "c112-base-liq-sender/1.0"
 MORPHO_ABI_TYPES = [
@@ -95,6 +96,15 @@ class Sender:
         self.dedup_file = self.work_dir / "dedup.jsonl"
         self.account = None
         self.revert_streak = 0
+        self.cache_lock = threading.RLock()
+        self.submit_lock = threading.Lock()
+        self.cache: dict[str, Any] = {}
+        self.signal_base_fee_seq = 0
+        self.reserved_budget_usd = 0.0
+        self.reserved_balance_wei = 0
+        self.dedup_cache: dict[str, int] = {}
+        self.prefetch_stop = threading.Event()
+        self.prefetch_thread: threading.Thread | None = None
         if not self.endpoints or len(self.endpoints) > 3:
             raise SenderError("rpc_endpoints must contain between one and three URLs")
 
@@ -161,6 +171,51 @@ class Sender:
             if actual != self.chain_id:
                 raise SenderError(f"configured chain id {self.chain_id} does not match RPC chain id {actual}")
 
+    def refresh_cache(self) -> dict[str, Any]:
+        """Refresh chain state off the opportunity path; callers may run this in a worker."""
+        if self.account is None:
+            raise SenderError("account must be loaded before cache refresh")
+        endpoint = self.endpoints[0]
+        nonce = int(self.endpoint_rpc(endpoint, "eth_getTransactionCount",
+                                      [self.account.address, "pending"]), 16)
+        balance = int(self.endpoint_rpc(endpoint, "eth_getBalance", [self.account.address, "latest"]), 16)
+        block = self.endpoint_rpc(endpoint, "eth_getBlockByNumber", ["latest", False])
+        base_fee = int(block["baseFeePerGas"], 16)
+        today, _ = self.read_fees()
+        with self.cache_lock:
+            self.cache["nonce"] = max(nonce, int(self.cache.get("nonce", nonce)))
+            self.cache["balance"] = balance
+            if self.signal_base_fee_seq == 0:
+                self.cache["base_fee"] = base_fee
+            self.cache["today_cost_usd"] = today
+            self.cache["refreshed_mono_ns"] = time.monotonic_ns()
+            return dict(self.cache)
+
+    def start_prefetch(self, interval_s: float = 0.5) -> None:
+        self.prefetch_stop.clear()
+
+        def worker() -> None:
+            while not self.prefetch_stop.wait(interval_s):
+                try:
+                    self.refresh_cache()
+                except Exception as exc:
+                    self.event("prefetch_error", error_type=type(exc).__name__)
+
+        self.prefetch_thread = threading.Thread(target=worker, name="c112-prefetch", daemon=True)
+        self.prefetch_thread.start()
+
+    def stop_prefetch(self) -> None:
+        self.prefetch_stop.set()
+        if self.prefetch_thread is not None:
+            self.prefetch_thread.join(timeout=2)
+
+    def update_signal_base_fee(self, base_fee: int | None) -> None:
+        if base_fee is None:
+            return
+        with self.cache_lock:
+            self.signal_base_fee_seq += 1
+            self.cache["base_fee"] = int(base_fee)
+
     def read_fees(self) -> tuple[float, float]:
         today_total = total = 0.0
         if not self.fees_file.exists():
@@ -175,16 +230,17 @@ class Sender:
         return today_total, total
 
     def duplicate(self, key: str, block: int) -> bool:
-        if not self.dedup_file.exists():
-            return False
         dedup_blocks = int(self.config.get("dedup_blocks", 3))
+        previous = self.dedup_cache.get(key)
+        return previous is not None and 0 <= block - previous < dedup_blocks
+
+    def load_dedup_cache(self) -> None:
+        if not self.dedup_file.exists():
+            return
         with self.dedup_file.open(encoding="utf-8") as stream:
             for line in stream:
                 row = json.loads(line)
-                delta = block - int(row["block"])
-                if row["key"] == key and 0 <= delta < dedup_blocks:
-                    return True
-        return False
+                self.dedup_cache[row["key"]] = int(row["block"])
 
     def priority_fee(self, opportunity: dict[str, Any], gas_limit: int) -> int:
         estimated_profit = max(0.0, float(opportunity["est_profit_usd"]))
@@ -215,55 +271,78 @@ class Sender:
             self.event("endpoint_send_partial_failure", failed_endpoint_indexes=[i for i, _ in failures])
         return accepted[0]
 
-    def process_one(self, opportunity: dict[str, Any]) -> dict[str, Any] | None:
-        self.check_stops()
-        assert self.account is not None
+    def submit_fast(self, opportunity: dict[str, Any]) -> dict[str, Any] | None:
+        started_ns = time.monotonic_ns()
+        with self.submit_lock:
+            return self._submit_fast(opportunity, started_ns)
+
+    def _submit_fast(self, opportunity: dict[str, Any], started_ns: int) -> dict[str, Any] | None:
+        """Use only warmed memory state before sending; no preparatory RPC is allowed here."""
         signal = opportunity["signal"]
+        self.update_signal_base_fee(signal.get("base_fee"))
+        self.check_stops()
+        if self.account is None:
+            raise SenderError("account must be loaded before opportunities arrive")
         signal_block = int(signal["block"])
         borrower = opportunity["borrower"].lower()
         mid = market_id(opportunity)
         dedup_key = f"{mid}:{borrower}"
-        if self.duplicate(dedup_key, signal_block):
-            self.event("opportunity_skipped", reason="dedup", market_id=mid, borrower=borrower,
-                       signal_block=signal_block)
-            return None
-
-        endpoint = self.endpoints[0]
-        nonce = int(self.endpoint_rpc(endpoint, "eth_getTransactionCount", [self.account.address, "pending"]), 16)
-        balance = int(self.endpoint_rpc(endpoint, "eth_getBalance", [self.account.address, "latest"]), 16)
-        block = self.endpoint_rpc(endpoint, "eth_getBlockByNumber", ["latest", False])
-        base_fee = int(block["baseFeePerGas"], 16)
         gas_limit = int(self.config.get("gas_limit", 1_000_000))
+        with self.cache_lock:
+            if "nonce" not in self.cache or "base_fee" not in self.cache or "balance" not in self.cache:
+                raise SenderError("prefetch cache is not warm")
+            if self.duplicate(dedup_key, signal_block):
+                self.event("opportunity_skipped", reason="dedup", market_id=mid, borrower=borrower,
+                           signal_block=signal_block)
+                return None
+            nonce = int(self.cache["nonce"])
+            base_fee = int(self.cache["base_fee"])
+            balance = int(self.cache["balance"]) - self.reserved_balance_wei
+            today = float(self.cache.get("today_cost_usd", 0.0))
+
         priority = self.priority_fee(opportunity, gas_limit)
         max_fee = 2 * base_fee + priority
         estimated_fee_wei = gas_limit * max_fee
         estimated_usd = estimated_fee_wei / 1e18 * float(self.config["eth_usd"])
-        today, _ = self.read_fees()
-        daily_cap = float(self.config["daily_gas_limit_usd"])
-        if today + estimated_usd > daily_cap:
+        if today + self.reserved_budget_usd + estimated_usd > float(self.config["daily_gas_limit_usd"]):
             raise SenderError("daily gas cap would be exceeded")
         min_balance = int(self.config.get("min_balance_wei", 0))
         if balance < min_balance + estimated_fee_wei:
             raise SenderError("wallet balance is below configured floor plus estimated gas")
-        self.check_stops()
 
         data = calldata_for(opportunity, int(self.config.get("min_profit", 0)))
-        tx = {"type": 2, "chainId": self.chain_id, "nonce": nonce, "to": self.config["contract_address"],
+        tx = {"type": 2, "chainId": self.chain_id, "nonce": nonce,
+              "to": to_checksum_address(self.config["contract_address"]),
               "value": 0, "data": "0x" + data.hex(), "gas": gas_limit,
               "maxPriorityFeePerGas": priority, "maxFeePerGas": max_fee}
         signed = self.account.sign_transaction(tx)
-        # Persist the dedup marker before broadcast so an ambiguous timeout cannot be replayed immediately.
-        self._append(self.dedup_file, {"key": dedup_key, "block": signal_block,
-                                      "tx_hash": "0x" + signed.hash.hex()})
+        expected_hash = "0x" + signed.hash.hex()
+        with self.cache_lock:
+            # Reserve nonce and budget before broadcast to serialize concurrent opportunities.
+            self.cache["nonce"] = max(int(self.cache["nonce"]), nonce + 1)
+            self.reserved_budget_usd += estimated_usd
+            self.reserved_balance_wei += estimated_fee_wei
+            self.dedup_cache[dedup_key] = signal_block
         self.check_stops()
         tx_hash = self.send_to_endpoints("0x" + signed.raw_transaction.hex())
-        if tx_hash.lower() != ("0x" + signed.hash.hex()).lower():
+        if tx_hash.lower() != expected_hash.lower():
             self.event("stopped", reason="RPC returned a different transaction hash")
             raise SenderError("RPC returned a different transaction hash")
+        opp_to_send_ms = (time.monotonic_ns() - started_ns) / 1e6
+        # Disk logging follows broadcast; it is excluded from the opportunity-to-send interval.
+        self._append(self.dedup_file, {"key": dedup_key, "block": signal_block, "tx_hash": tx_hash})
         self.event("transaction_sent", tx_hash=tx_hash, market_id=mid, borrower=borrower,
                    signal_block=signal_block, signal_fb_index=signal.get("fb_index"),
-                   signal_recv_ns=signal.get("recv_ns"))
+                   signal_recv_ns=signal.get("recv_ns"), opp_to_send_ms=opp_to_send_ms)
+        return {"tx_hash": tx_hash, "expected_hash": expected_hash, "market_id": mid,
+                "borrower": borrower, "signal_block": signal_block,
+                "signal_fb_index": signal.get("fb_index"), "base_fee": base_fee,
+                "estimated_fee_wei": estimated_fee_wei, "estimated_usd": estimated_usd,
+                "opp_to_send_ms": opp_to_send_ms}
 
+    def settle_receipt(self, submission: dict[str, Any]) -> dict[str, Any]:
+        endpoint = self.endpoints[0]
+        tx_hash = submission["tx_hash"]
         deadline = time.monotonic() + float(self.config.get("receipt_timeout_s", 30))
         receipt = None
         while time.monotonic() < deadline:
@@ -275,7 +354,7 @@ class Sender:
             self.event("stopped", reason="receipt timeout", tx_hash=tx_hash)
             raise SenderError("receipt timeout; refusing retry")
         gas_used = int(receipt["gasUsed"], 16)
-        effective = int(receipt.get("effectiveGasPrice", hex(base_fee)), 16)
+        effective = int(receipt.get("effectiveGasPrice", hex(submission["base_fee"])), 16)
         l1_fee = int(receipt.get("l1Fee", "0x0"), 16)
         total_fee = gas_used * effective + l1_fee
         fee_row = {"utc_day": today_utc(), "tx_hash": tx_hash, "gas_used": gas_used,
@@ -284,10 +363,16 @@ class Sender:
         status = int(receipt.get("status", "0x1"), 16)
         row = {"tx_hash": tx_hash, "status": status, "block": int(receipt["blockNumber"], 16),
                "tx_index": int(receipt["transactionIndex"], 16), "gas_used": gas_used,
-               "l1_fee_wei": l1_fee, "total_fee_wei": total_fee, "market_id": mid,
-               "borrower": borrower, "signal_block": signal_block,
-               "signal_fb_index": signal.get("fb_index")}
+               "l1_fee_wei": l1_fee, "total_fee_wei": total_fee, "market_id": submission["market_id"],
+               "borrower": submission["borrower"], "signal_block": submission["signal_block"],
+               "signal_fb_index": submission["signal_fb_index"],
+               "opp_to_send_ms": submission["opp_to_send_ms"]}
         self._append(self.results_file, row)
+        with self.cache_lock:
+            self.reserved_budget_usd = max(0.0, self.reserved_budget_usd - submission["estimated_usd"])
+            self.reserved_balance_wei = max(0, self.reserved_balance_wei - submission["estimated_fee_wei"])
+            self.cache["today_cost_usd"] = float(self.cache.get("today_cost_usd", 0.0)) + fee_row["cost_usd"]
+            self.cache["balance"] = max(0, int(self.cache.get("balance", 0)) - total_fee)
         if status == 0:
             self.revert_streak += 1
             self.event("transaction_reverted", tx_hash=tx_hash, consecutive_reverts=self.revert_streak)
@@ -302,6 +387,10 @@ class Sender:
             self.event("transaction_mined", tx_hash=tx_hash, block=row["block"], gas_used=gas_used)
         return row
 
+    def process_one(self, opportunity: dict[str, Any]) -> dict[str, Any] | None:
+        submission = self.submit_fast(opportunity)
+        return None if submission is None else self.settle_receipt(submission)
+
     def run(self, opportunities: list[dict[str, Any]]) -> dict[str, Any]:
         self.work_dir.mkdir(parents=True, exist_ok=True)
         self.enforce_live_gate()
@@ -309,11 +398,18 @@ class Sender:
         self.check_stops()
         self.load_key()
         self.check_chain()
-        rows = []
-        for opportunity in opportunities:
-            row = self.process_one(opportunity)
-            if row is not None:
-                rows.append(row)
+        self.load_dedup_cache()
+        self.refresh_cache()
+        self.start_prefetch(float(self.config.get("prefetch_interval_s", 0.5)))
+        submissions = []
+        try:
+            for opportunity in opportunities:
+                submission = self.submit_fast(opportunity)
+                if submission is not None:
+                    submissions.append(submission)
+        finally:
+            self.stop_prefetch()
+        rows = [self.settle_receipt(submission) for submission in submissions]
         summary = {"processed": len(rows), "successes": sum(row["status"] == 1 for row in rows),
                    "reverts": sum(row["status"] == 0 for row in rows)}
         (self.work_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")

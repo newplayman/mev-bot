@@ -14,7 +14,8 @@ from typing import Any
 
 from eth_account import Account
 from common import (CHAIN_ID, DEFAULT_ETH_USD, GAS_LIMIT, L1_FEE_ESTIMATE_WEI, append_jsonl,
-                    costs_usd, decode_flashblock, rpc_request, stop_requested, utc_day)
+                    costs_usd, decode_flashblock, estimate_tx_fee_wei, rpc_request,
+                    stop_requested, utc_day)
 from preflight import FB_URL, HEADS_URL, HTTP_URL, rpc, run_preflight
 
 PRIORITY_DEFAULT = 1_000_000
@@ -82,13 +83,16 @@ def next_fb_target(sent_count: int) -> int:
 class Probe:
     def __init__(self, key_path: Path, work_dir: Path, rpc_url: str, heads_url: str, fb_url: str,
                  channel: str, count: int, eth_usd: float, priority_wei: int = PRIORITY_DEFAULT,
-                 stop_file: Path | None = None):
+                 stop_file: Path | None = None, gas_limit: int = GAS_LIMIT):
         if channel not in ("fb", "nh"):
             raise ValueError("channel must be fb or nh")
+        if gas_limit <= 0:
+            raise ValueError("gas_limit must be positive")
         self.key_path, self.work_dir = key_path, work_dir
         self.rpc_url, self.heads_url, self.fb_url = rpc_url, heads_url, fb_url
         self.channel, self.count, self.eth_usd = channel, count, eth_usd
         self.priority_wei = priority_wei
+        self.gas_limit = gas_limit
         self.stop_file = stop_file or work_dir / "PROBE_STOP"
         self.fees = work_dir / "fees.jsonl"
         self.results = work_dir / "results.jsonl"
@@ -130,7 +134,8 @@ class Probe:
         return dict(self.cache)
 
     def budget_ok(self, base_fee: int) -> bool:
-        estimate = GAS_LIMIT * (2 * base_fee + self.priority_wei) + L1_FEE_ESTIMATE_WEI
+        estimate = estimate_tx_fee_wei(self.gas_limit, 2 * base_fee + self.priority_wei,
+                                       L1_FEE_ESTIMATE_WEI)
         estimate_usd = estimate / 1e18 * self.eth_usd
         return (self.cache.get("today_cost_usd", 0.0) + estimate_usd <= 1.0 and
                 self.cache.get("total_cost_usd", 0.0) + estimate_usd <= 5.0 and
@@ -192,7 +197,7 @@ class Probe:
         if age_ms >= 20:
             raise StaleSignal(f"signal age {age_ms:.3f} ms exceeds 20 ms")
         tx = {"type": 2, "chainId": CHAIN_ID, "nonce": nonce, "to": address,
-              "value": 0, "data": "0x", "gas": GAS_LIMIT,
+              "value": 0, "data": "0x", "gas": self.gas_limit,
               "maxPriorityFeePerGas": self.priority_wei, "maxFeePerGas": max_fee}
         signed = acct.sign_transaction(tx)
         signed_ns = time.time_ns()
@@ -259,7 +264,7 @@ class Probe:
         try:
             preflight = await asyncio.to_thread(run_preflight, self.account.address, self.rpc_url,
                 self.heads_url, self.fb_url, self.stop_file, self.fees, self.eth_usd,
-                L1_FEE_ESTIMATE_WEI, self.channel)
+                L1_FEE_ESTIMATE_WEI, self.channel, self.gas_limit)
         except urllib.error.HTTPError as exc:
             self.ev("http_error", method="preflight", status_code=exc.code, reason=str(exc.reason))
             self.ev("stopped", reason="preflight HTTP error", status_code=exc.code)
@@ -325,6 +330,7 @@ class Probe:
                 counts[key] = counts.get(key, 0) + 1
             return counts
         summary = {"channel": self.channel, "count": self.sent_count,
+                   "gas_limit": self.gas_limit,
                    "R_distribution": {k: distribution(v) for k, v in self.r_values.items()},
                    "included_fb_index_distribution": {k: distribution(v) for k, v in self.out_index.items()},
                    "R_by_signal_fb_index": {str(index): distribution([
@@ -346,11 +352,12 @@ def main() -> int:
     ap.add_argument("--fb-url", default=FB_URL)
     ap.add_argument("--eth-usd", type=float, default=DEFAULT_ETH_USD)
     ap.add_argument("--priority-wei", type=int, default=PRIORITY_DEFAULT)
+    ap.add_argument("--gas-limit", type=int, default=GAS_LIMIT)
     args = ap.parse_args()
     try:
         print(json.dumps(asyncio.run(Probe(args.key_path, args.work_dir, args.rpc_url, args.heads_url,
                                            args.fb_url, args.channel, args.n, args.eth_usd,
-                                           args.priority_wei).run()), indent=2))
+                                           args.priority_wei, gas_limit=args.gas_limit).run()), indent=2))
         return 0
     except Exception as exc:
         print(json.dumps({"probe": "STOPPED", "reason": str(exc)}))

@@ -13,6 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from eth_account import Account
+from eth_utils import to_checksum_address
 
 from sender import CircuitBreaker, Sender, SenderError, calldata_for
 
@@ -95,6 +96,69 @@ class SenderAnvilTests(unittest.TestCase):
         data = calldata_for(sample_opportunity())
         self.assertEqual(len(data[:4]), 4)
         self.assertGreater(len(data), 4 + 5 * 32)
+
+    def test_fast_opportunity_path_has_no_prefetch_rpc_and_under_five_ms(self):
+        import sender
+
+        call_order = []
+        class Signed:
+            hash = bytes.fromhex("11" * 32)
+            raw_transaction = b"\x01\x02"
+        class MockAccount:
+            def sign_transaction(self, tx):
+                call_order.append("sign")
+                self.tx = tx
+                return Signed()
+
+        runner = Sender(self.config)
+        runner.account = MockAccount()
+        runner.cache = {"nonce": 4, "balance": 10**21, "base_fee": 100,
+                        "today_cost_usd": 0.0}
+        opportunity = sample_opportunity(block=8)
+        opportunity["signal"]["base_fee"] = 200
+        def encode_mock(*_args):
+            call_order.append("encode")
+            return b"\x12\x34\x56\x78"
+        def broadcast_mock(raw):
+            call_order.append("broadcast")
+            self.assertEqual(raw, "0x0102")
+            return "0x" + "11" * 32
+
+        with patch("sender.rpc", side_effect=AssertionError("RPC on opportunity path")) as rpc_mock, \
+             patch("sender.calldata_for", side_effect=encode_mock), \
+             patch.object(runner, "send_to_endpoints", side_effect=broadcast_mock):
+            submitted = runner.submit_fast(opportunity)
+        rpc_mock.assert_not_called()
+        self.assertEqual(call_order, ["encode", "sign", "broadcast"])
+        print(f"mock opp_to_send_ms={submitted['opp_to_send_ms']:.3f}")
+        self.assertLess(submitted["opp_to_send_ms"], 5.0)
+        self.assertEqual(runner.cache["base_fee"], 200)
+        event = json.loads((Path(self.config["work_dir"]) / "events.jsonl").read_text().splitlines()[-1])
+        self.assertLess(event["opp_to_send_ms"], 5.0)
+
+    def test_lowercase_contract_address_is_checksummed_before_signing(self):
+        lower = "0xabcdefabcdefabcdefabcdefabcdefabcdefabcd"
+        runner = Sender(dict(self.config, contract_address=lower))
+        runner.account = self.account
+        runner.cache = {"nonce": 0, "balance": 10**21, "base_fee": 100,
+                        "today_cost_usd": 0.0}
+        captured = {}
+        original_sign = self.account.sign_transaction
+        def sign(tx):
+            captured["tx"] = tx
+            captured["signed"] = original_sign(tx)
+            return captured["signed"]
+        def broadcast(raw):
+            self.assertEqual(raw, "0x" + captured["signed"].raw_transaction.hex())
+            return "0x" + captured["signed"].hash.hex()
+
+        with patch.object(self.account, "sign_transaction", side_effect=sign), \
+             patch.object(runner, "send_to_endpoints", side_effect=broadcast), \
+             patch("sender.rpc") as rpc_mock:
+            runner.submit_fast(sample_opportunity(block=9))
+        self.assertEqual(captured["tx"]["to"], to_checksum_address(lower))
+        self.assertNotEqual(captured["tx"]["to"], lower)
+        rpc_mock.assert_not_called()
 
     def test_anvil_send_receipt_fee_accounting_and_dedup(self):
         runner = Sender(self.config)

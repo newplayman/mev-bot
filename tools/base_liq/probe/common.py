@@ -90,6 +90,13 @@ def costs_usd(path: Path, eth_usd: float) -> tuple[float, float]:
     return today, total
 
 
+def estimate_tx_fee_wei(gas_limit: int, max_fee_per_gas: int,
+                        l1_fee_wei: int = L1_FEE_ESTIMATE_WEI) -> int:
+    if gas_limit <= 0 or max_fee_per_gas < 0 or l1_fee_wei < 0:
+        raise ValueError("gas limit must be positive and fee values non-negative")
+    return gas_limit * max_fee_per_gas + l1_fee_wei
+
+
 def budget_allows(path: Path, estimate_wei: int, eth_usd: float) -> bool:
     today, total = costs_usd(path, eth_usd)
     estimate = estimate_wei / 1e18 * eth_usd
