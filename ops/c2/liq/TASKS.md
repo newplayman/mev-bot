@@ -45,3 +45,4 @@
 | 04:58Z | C006 验收（codex t2-liq 修接线：SSH -i、预建目录冲突、预飞入口参数）：验空跑证据 + 首个 PID/锁文件 → [DONE] 报一级 | c2 验收 | Ohio 轮询守护 PID 86155（120 s，至 23:59Z） | 等 codex 交付 | REPORT-C006-TIMED-AUTOFIRE.md |
 | 05:17Z | C019 断档：spec 第 3 条笔误含 LIVE_STOP → codex 05:13Z 停 PID 91666（attempts=0、未发交易）；改为只看 PROBE_STOP 须用户决定 → ESCALATE | c2 | 守候停止中 | 等用户 | specs/C019-C006-PERSIST.md |
 | 05:36Z | C019 ACCEPT：完整版 2b4c095b 上线，Ohio 116901→watcher 116902→117304、Mac mirror/bridge 均实测续期；仅 PROBE_STOP；33 passed | c2 | — | 完成 | REPORT-C019-ACCEPT-C2.md |
+| 05:40Z | 资源调整（一级/顾问 #3）：R-046 只收尾——C017（20:15Z）+ 10/13 02Z 终判照做，不开新工程项；C006 照常值守 | 一级 | — | 已记录 | INBOX |
