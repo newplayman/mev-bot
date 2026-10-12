@@ -119,3 +119,7 @@
 | 2026-10-12T14:4xZ | P4b 10/08 最密 10 分钟 k=1 | agy flash-high（U26D） | 28385 | 有界接受：462 本可发送，可赢 265/462、毛利 14.9%；对手 fb 代理粗（÷1000）、利润尾部误差大（41.8% >10%） | REPORT-C112-G3B-P4.md |
 | 2026-10-12T14:4xZ | S1 部署后三项（config 填地址 / prelaunch 产物须绑 SHA pin / deploy 回读重试且广播后不写 false） | codex t2-c112 | SPEC-S1-POSTDEPLOY_CN.md | 已派；prelaunch diff c2 已审（immutable 屏蔽正确，缺产物 SHA 绑定 → 已要求补） | — |
 | 2026-10-12T15:0xZ | S1 只剩 S0 实时首条本可发送（一级 15:00Z） | c2 守护 | Mac PID 10005（p5/first_sendable_watch.sh） | 守护改为首条即 [ESCALATE]（附市场/借款人/repay/预估利润/签名记录）；管线进程 <2 报 BLOCKED。现状：候选循环第 2116 轮健康，observer 169 行（13:00Z 后无新跃迁），candidates 0 | — |
+| 2026-10-12T16:0xZ | ① C108 对账复报 | c2 | AMD 补扫器 3901062、影子 1863021 均在跑 | 12:2xZ 已 ACCEPT；补扫已到块 86,727,394，共 93,424 个跳过区间 0 清算，区间末块最低 HF 1.01 | REPORT-C108-RECON.md |
+| 2026-10-12T16:0xZ | ② S1 开 LIVE 包：refresh_prices.py（只读 Chainlink → 新配置 + diff）、S1_LIVE_RUNBOOK_CN.md（T−15→T0 步骤、授权模板、停机三法）、s1_monitor.py + 每日对账 cron | agy flash-medium | wt-gen-c112-livepack / PID 80100 | 运行中；只写不执行，不改 live | DATA/gen/c2/c112/livepack/ |
+| 2026-10-12T16:0xZ | ③a S1 平静日经济学（离线：第一期 30 市场、repay ≤$500、出价上限、日上限截断 → 月度净利三档） | agy flash-high | wt-gen-c112-quietecon / PID 80163 | 运行中；理由：S1 收益只能来自平静日（P4/P4b），需在开 LIVE 前给出期望值 | DATA/gen/c2/c112/quietecon/ |
+| 2026-10-12T16:0xZ | ③b P4b 落位代理修正（每块真实交易数替换 ÷1000；U26D、≤400 请求） | agy flash-medium | wt-gen-c112-fbproxy / PID 80224 | 运行中 | DATA/gen/c2/c112/fbproxy/ |
