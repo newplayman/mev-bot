@@ -73,3 +73,5 @@
 | 2026-10-12T11:4xZ | oracle_type r1 | agy flash-medium | 97951 | agy 远端断连（第 2 起同时段，留半成品脚本 457 行未跑）→ 改派 Haiku high 子代理接半成品 | oracle/agy.log |
 | 2026-10-12T11:5xZ | C025② C006 提前量验收 | agy flash-high | 99341 | 部分接受：数据矩阵有效；agy 'N−1 口径 0.22 s / 发不出单' 作废；c2 重算首发口径中位 184 s（下界）、P10 60 s、<3 s 0/46 → 非结构阻断 | REPORT-C025-C006-LEAD.md |
 | 2026-10-12T12:0xZ | oracle_type 识别 | Haiku high | 子代理 | ACCEPT：v2 88 / v2 非 CL feed 34 / custom 79 / UNKNOWN 40；人审字段未动；工厂判定 c2 独立复核 2 例一致 → 交一级人审 | REPORT-C112-G2.md |
+| 2026-10-12T12:05Z | 第一期 6 抵押品代币安全属性（代理槽 / 选择器 / Sourcify / rebasing / 转账费，附证据；写注册表副本） | agy flash-medium（失败转 Haiku） | wt-gen-c112-tokensec / PID 30726 | 运行中 | DATA/gen/c2/c112/tokensec/ |
+| 2026-10-12T12:05Z | 第一期 31 市场按 $200/$500 规模退出深度（2×S 滑点 ≤100 bps；不等 G3，直接复用 G2 报价函数；写注册表副本） | agy flash-medium（失败转 Haiku） | wt-gen-c112-depth / PID 30766 | 运行中 | DATA/gen/c2/c112/depth/ |
