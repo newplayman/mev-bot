@@ -147,3 +147,4 @@
 | 2026-10-12T19:1xZ | S0 在线管线离线回放（同一代码路径含观察名单，10/08 最密 10 分钟、录制数据 mock RPC、k=1 节奏、逐对对上；补数只在 U26D） | agy flash-high | wt-gen-c112-pipereplay / PID 90664 | 运行中；顾问 #9 ① 链路有效性证据 | DATA/gen/c2/c112/pipereplay/ |
 | 2026-10-12T19:2xZ | G3d 观察名单提速验收 + 上线 | agy flash-high | 68866 → ac59f277；新机管线 1268850 | ACCEPT（代码 40/40）。新机首轮实测：名单 291（尘埃跳过 500），覆盖 30.6%（缓存 97 行），226 s、156 请求（≈每轮预算 150）、7 组、回退 0；首轮多为路由发现开销，待第 2–3 轮看池缓存复用后覆盖率，不足则调每轮预算 | ~/base/c112/s0/watchlist_heartbeat.json |
 | 2026-10-12T19:3xZ | S0 在线管线离线回放 r1 | agy flash-high | 90664 | agy 远端断连，0 产物 → 改派 Haiku xhigh 子代理（收窄：同一代码路径函数 + 录制数据 mock RPC，注册表内事件，逐对落位/优先费，Mac 禁访 mainnet.base.org） | pipereplay/ |
+| 2026-10-12T19:4xZ | 主机级 RPC 闸门验收 + 观察名单预算上调 | agy flash-medium | 90608 → 5f7d4d62 | ACCEPT：75/75；Mac 实测 mainnet.base.org 请求发出前即 HostBanned（永久封禁生效）、publicnode 放行。G3d 第 2/3 轮覆盖卡 30.6%（每轮 ~154 请求顶预算）→ run_s0_pipeline.sh 改每轮 450 请求、间隔 600 s；连同闸门部署新机，管线 1303298 | — |

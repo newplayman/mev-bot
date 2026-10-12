@@ -27,7 +27,7 @@ exec "$PY" "$ROOT/tools/base_liq/research/s0_pipeline.py" \
   --rpc-log "$BASE_DIR/s0/rpc_log.json" \
   --checkpoint-dir "$BASE_DIR/s0/checkpoints" \
   --poll-interval 2.0 \
-  --watchlist-interval 300.0 \
-  --watchlist-requests-per-round 150 \
+  --watchlist-interval 600.0 \
+  --watchlist-requests-per-round 450 \
   --max-quote-age-blocks 5 \
   "$@"
