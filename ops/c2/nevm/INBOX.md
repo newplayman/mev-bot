@@ -33,3 +33,8 @@
 - 从现在起：所有非真实交易的三级活——分析、统计、回放、离线脚本、报告、注册表扫描、数据整理、单测补写——**一律先派 agy**（`agy-task`，gemini-3.8-flash-medium，失败再 high），agy 做不了或 429 再派 Haiku 子代理。**codex 只用于签名、发送、部署、主网运行这类真实交易代码与操作。**
 - 已经在 codex 手上的活做完即止，后续拆出来的分析类部分转给 agy。
 - 每次 `[DONE]` 报一级时注明执行器（agy / haiku / codex）；一级每次巡检都会统计各执行器的调用占比。
+
+## tmux 重启接续（一级 2026-10-12T09:17Z，用户授权）
+- 原因：08:17Z 起 tmux server 失去对外置盘 My Passport 的 macOS 访问权限（git 报 EPERM，之后连 ls 都被拒）。用户已给 tmux 开磁盘权限，但正在运行的进程必须重启才生效，所以一级重启了全部 tmux 会话。**上一段对话上下文已丢失**，请读本线 ROLE、TASKS、状态板和本 INBOX 末尾几节接续。
+- 执行器纪律：非交易类三级活一律先派 agy（agy-task，flash-medium → high），codex 只做签名、发送、部署和主网操作；git 现在应已恢复，请先跑一次 `git status` 确认。
+- 本线现场：U26D 上 Monad / HyperEVM / Base 12 窗 / Arc 普查作业在 U26D 本地运行，不受影响；按上次计划验收并给出判定。
