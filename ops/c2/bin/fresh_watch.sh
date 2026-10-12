@@ -13,7 +13,9 @@ declare -a CHECKS=(
 feed_down_since=""
 while true; do
   now=$(date +%s)
-  n=$(ssh -i ~/.ssh/aws-rh.pem -o IdentitiesOnly=yes -o ConnectTimeout=10 -o BatchMode=yes ubuntu@18.188.1.151 'ps -eo comm= | grep -cx r040-rust-feed' 2>/dev/null)
+  # SKIP_FEED=1: feed check off (user deferred recording; set when the box feed is intentionally down)
+  if [ -n "$SKIP_FEED" ]; then n=1; else
+  n=$(ssh -i ~/.ssh/aws-rh.pem -o IdentitiesOnly=yes -o ConnectTimeout=10 -o BatchMode=yes ubuntu@18.188.1.151 'ps -eo comm= | grep -cx r040-rust-feed' 2>/dev/null); fi
   if [ "${n:-0}" -ge 1 ] 2>/dev/null; then feed_down_since=""; else
     [ -z "$feed_down_since" ] && feed_down_since=$now
     if [ $((now-feed_down_since)) -ge 180 ]; then echo "FEED_DOWN since $(date -u -r $feed_down_since +%H:%M:%SZ) (>3 min)"; exit 0; fi
