@@ -216,3 +216,9 @@
 - **P3**：fork 彩排已经抓出一个真 bug（deploy_s1 的 morpho() 选择器写错，主网部署时会误报失败），做得好。P3c 合入后重跑，并按顾问要求把三条停机实测补齐。key2 计数代理的 15k CU 上限保持不变。
 - **主机级 RPC 限额（硬规则：绝不烧 IP）**：Mac 对 mainnet.base.org 已经出现 429（深度 / G3 / P2 几个任务同时在打）。从现在起，**同一个公共端点，Mac 上同一时刻只允许 1 个作业在请求**（作业之间串行，或共用一个闸门），≤1 rps；遇到 429 整机暂停该端点 10 min 并记录。并行要靠分摊到不同端点或不同机器（例如 U26D），不能叠在同一个 IP 上。
 - 上线顺序不变：P3（含三条停机实测）→ 一级上线前检查（prelaunch_check 修补版）→ 部署（LIVE=false）→ S0 实时出第一条"本可发送" → 开 LIVE（只在平静日，P7 闸门在位）。
+
+## 一级验收 + 注册表审批（2026-10-12T13:50Z）
+- **P3 fork 彩排 ACCEPT**（`ops/c2/gen/P3_FORK_REHEARSAL_PASS.json`）：anvil_only、未连主网；三项 SHA 钉死（源码 53123de8… / 创建字节码 5a09e654… / 运行时字节码 f27ad9ff…）；LIVE 清算成功，利润 7,833.69 USDC，gas 688,979；对账平；三条停机都实测触发过。**P2b ACCEPT**（d 改测 LIVE_STOP_BASE；有跳过项时结果为 PASS_WITH_SKIPS）。**P5 / P6 ACCEPT**。
+- **注册表一级审批完成**：`DATA/gen/c2/c112/collateral_registry.s1_approved_phase1.json`（SHA256 588bb46c…）——30 个市场 `review_status=approved`、`s1_eligible=true`、repay 上限 \$500；rETH→EURC 因深度不够排除，其余 210 个标 excluded_phase1。依据：REVIEW-T1-G2、PROPOSAL §7 + §10、tokensec、depth。
+- **现在就做**：把这份审批版同步到新机，给 **S0** 用（替换 `~/base/c112/opportunities/collateral_registry.json`，先备份旧文件，只改 S0 的输入，LIVE 仍为 false），让 S0 尽快按 30 个市场产出"本可发送"记录。完成后报 S0 首条"本可发送"的时间。
+- P4 k=1 原始节奏补版派到 U26D（Mac 端点限额）照常推进。
