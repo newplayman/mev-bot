@@ -523,6 +523,24 @@ class ProductionBackend:
     def record_gate(self,name,expected,actual,status='PASS'):
         self.gates.append({'name':name,'expected':expected,'actual':actual,'status':status})
     def verify_shared_journal_unchanged(self): return True
+    def rehearse_arm_and_drain(self,feed,*,timeout_seconds=10):
+        deadline=self.clock()+timeout_seconds
+        while feed.recorder.transaction_count<1:
+            if getattr(feed,'error',None): raise C020Blocked('golden feed reader UNKNOWN before arm')
+            segment=getattr(feed,'segment',None)
+            child=segment.get('child') if isinstance(segment,dict) else None
+            if child is not None and child.poll() is not None:
+                raise C020Blocked('loopback sidecar exited before golden event')
+            if self.clock()>=deadline: raise C020Blocked('golden event did not reach real R046 recorder')
+            self.sleep(.05)
+        with feed.triggers.queue.mutex:
+            queued=len(feed.triggers.queue.queue)
+        if queued<1: raise C020Blocked('golden event did not match accepted trigger evidence')
+        armed_seq,drained=feed.arm_sequence()
+        _record_gate(self,'ARM sequence cutoff','golden event queued before cutoff',str(armed_seq))
+        _record_gate(self,'PRE_ARM_DRAIN','all queued seq <= armed_seq discarded',
+                     json.dumps({'drained':drained,'armed_seq':armed_seq},sort_keys=True))
+        return {'armed_seq':armed_seq,'drained':drained}
     def check_unattended_gate(self): return check_c021_package_gate(run=self.command,lock_path=self.c.get('dpkg_lock_path','/var/lib/dpkg/lock-frontend'))
     def check_feed_processes_and_lock(self):
         p=self.command(['pgrep','-fc','[r]040-rust-feed'],capture_output=True,text=True,check=False)
@@ -693,6 +711,7 @@ class ProductionBackend:
             else: raise C020Blocked('unsupported target-pool evidence schema')
             _record_gate(self,'target-pool and selector evidence binding','matches C028 config',
                          str(evidence.get('schema')))
+            if self.rehearsal: self.rehearse_arm_and_drain(feed)
             return {'config':batch_cfg,'target_pool':pools,'adapter':adapter,'journal':journal,'trigger_source':feed}
         except BaseException:
             self.abort_fund_preparation()

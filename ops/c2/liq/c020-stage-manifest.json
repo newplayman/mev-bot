@@ -1,8 +1,8 @@
 {
   "historical_runner_pin_superseded": [
-    "accepted_fund_module.sha256 (99f9b550…): historical C024 value, superseded by C032b/C033 runner pin",
-    "c032_candidate.accepted_runner_sha256_unchanged (99f9b550…): historical C032 value, superseded by C032b/C033 runner pin",
-    "c033.runner_immutable_sha_required_unchanged (99f9b550…): historical C033 value, superseded by C032b/C033 runner pin"
+    "accepted_fund_module.sha256 (99f9b550\u2026): historical C024 value, superseded by C032b/C033 runner pin",
+    "c032_candidate.accepted_runner_sha256_unchanged (99f9b550\u2026): historical C032 value, superseded by C032b/C033 runner pin",
+    "c033.runner_immutable_sha_required_unchanged (99f9b550\u2026): historical C033 value, superseded by C032b/C033 runner pin"
   ],
   "accepted_fund_module": {
     "proof_path_field": "preflight_proof_path",
@@ -182,21 +182,24 @@
     }
   },
   "candidate_sha256": {
-    "ops/c2/liq/c020-config.template.json": "7b8c1954e88da256aa6d420900ab9603a9dbd177345b7c9868646f608cf17a1e",
+    "ops/c2/liq/c020-config.template.json": "07dca11046b954752415e52b1fc1316ba566a00bd393834c61895aee453d0cf3",
     "ops/c2/liq/c020_approved_v2/r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
-    "ops/c2/liq/c020_controller.py": "e79dd69d65cec49d10b54ccb71761fd175d4544b63dd7fc6bd153595ab2d9c6e",
+    "ops/c2/liq/c020_controller.py": "36a769ed60db1f0cc69995efa38aa331b911107bfbcaee35bb89577043813c98",
+    "ops/c2/liq/feedguard/make_c020_batch1_config.py": "2840f2cfaec58d227c35e70c94b6d35770c13fc6902ac45aace34f9c273771e2",
     "ops/c2/liq/tests/fixtures-c024-golden-event.json": "8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a",
-    "ops/c2/liq/tests/test_c020_controller.py": "f6b4eb781798c194b35a20c79c3054969b1d07999cebb6142abf3e0fdb2db824",
-    "ops/c2/liq/tests/test_c020_production_e2e.py": "f711ac90196ee2c7a0b344934b70c5ec7b68bf8739480a0745233ba68fe71686",
-    "ops/c2/liq/tests/test_c024b_import_failrate.py": "c984f4dff48392ada685ac6b4831d3ef1b2000e402f1573465ba5a902dd4a982",
+    "ops/c2/liq/tests/test_c020_controller.py": "4d439178196d8749f12664fa4e46ee2e883c99ed56f7c4d850842cbd1447320c",
+    "ops/c2/liq/tests/test_c020_production_e2e.py": "e3cf43b78d002d76aa42a42cbafd29cb87a6f48d0985886554d6cd8be448bdf9",
+    "ops/c2/liq/tests/test_c033d_runner_pins.py": "3d8fc08647afdd86c18ea5d36c4bfac5505cdd2a9087fe7488ecfa40761f00dd",
+    "ops/c2/liq/tests/test_make_c020_batch1_config.py": "ce1d6d0edd3164329fd557e319b3d3e408a48e38f96ba1e0fa4721a5c5b55b13",
     "scripts/liq_wsnet/r011_send_prepare.py": "2d8a3f4d187cc7863ae86aa72b782477fab690c9d6141eec35f8d2edfaa58d28",
-    "scripts/liq_wsnet/r028_funds_path.py": "a8d96e1a999fbef045fc2d4c7d1a2ff3dcdbb93302a221e75c6aef8748c00c2f",
+    "scripts/liq_wsnet/r028_funds_path.py": "d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20",
     "scripts/liq_wsnet/r028_trigger_runner.py": "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974",
     "scripts/liq_wsnet/r046_runpack.py": "4085c721fdabbed755d6db8411148daf04eb06695b25bd35f27cfe77d1b92616",
-    "scripts/liq_wsnet/reconcile_not_onchain.py": "7f37c85ffae8dcba83eef12e4eb0b13dd90ff48ae0d8f0707c8384ddd6b253e0",
+    "scripts/liq_wsnet/reconcile_not_onchain.py": "da827ee478876a57ba255002ec14fa485fe0058bc996def214a54e07f60eeba9",
+    "tests/fixtures/c033/feed-20261012T16-0000.jsonl.gz": "4badf470bd8bf02f02651802faf54705b4cbad0593675ee84a9d5fb5febc75cc",
     "tests/test_r011_send_prepare.py": "981598231252f7bdb06f1fa85935ba864af3e41ac0bfdd01d765b3f084c6f1fc",
-    "tests/test_r028_trigger_runner.py": "c381906eed8b9ce7ab0207aac9477eae6ae3dba12e7095e42e05ef6863f1ff3f",
-    "tests/test_reconcile_not_onchain.py": "f83880f0af87c8b9e4498816a765db4763e24ece5015beecec1314938194ef0c"
+    "tests/test_r028_trigger_runner.py": "d59c7675ff01baf79699cb6f8a4f5c4d898f6608c6d0abd53df376c3365c51d6",
+    "tests/test_reconcile_not_onchain.py": "9a944baa9b0562113586c28cc8200987bbfc853e4f58ade8040ab779988caee9"
   },
   "deployment": "root-only; no live activation command executed by this offline task",
   "e2e_status": {
@@ -256,5 +259,6 @@
     "r046_recorder.py": "0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
     "r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
     "r046_triggered_mode.py": "f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"
-  }
+  },
+  "source_manifest_sha256_for_t025": "92e693888fbb31aa197ecd7ada9693de4ab843b36b2bb5c1b7c13edd34058bb3"
 }

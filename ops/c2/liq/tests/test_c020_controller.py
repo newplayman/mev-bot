@@ -116,6 +116,21 @@ def test_rehearsal_readonly_journal_preserves_shared_sha_and_rejects_append(tmp_
     journal.close()
     assert hashlib.sha256(path.read_bytes()).hexdigest()==before
 
+def test_rehearsal_arm_and_prearm_drain_uses_received_golden_trigger_only():
+    class Recorder: transaction_count=1
+    class Source:
+        recorder=Recorder(); error=None; segment=None
+        def __init__(self): self.triggers=type('TriggerBox',(),{'queue':queue.Queue()})(); self.triggers.queue.put({'seq':12})
+        def arm_sequence(self):
+            with self.triggers.queue.mutex:
+                n=len(self.triggers.queue.queue); self.triggers.queue.queue.clear()
+            return 12,n
+    backend=c.ProductionBackend({'runner_path':str(ACCEPTED_PATH)}); source=Source()
+    result=backend.rehearse_arm_and_drain(source)
+    assert result=={'armed_seq':12,'drained':1}
+    assert [g['name'] for g in backend.gates]==['ARM sequence cutoff','PRE_ARM_DRAIN']
+    assert all(g['status']=='PASS' for g in backend.gates)
+
 
 def test_controller_fail_closed_path_emits_blocked_notification():
     class UnknownFeedBackend(FakeBackend):
