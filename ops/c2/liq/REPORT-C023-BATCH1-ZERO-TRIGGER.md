@@ -25,3 +25,8 @@
 ## 未决 / UNKNOWN
 - 新机部署的 sidecar 二进制（4e935986）的 RecordEvent 结构是按仓库源码推断的，未对二进制输出做逐字段抓包核实。佐证：journal 中 0 触发、录制中 0 calldata。
 - agy C023（PID 82752）的独立漏斗仍在跑，作为交叉核验，到了再附。
+
+## agy 交叉核验验收（10:53Z，执行器 agy flash-medium，PID 82752）
+- **接受**：漏斗计数与 c2 独立复算逐项一致（总 93,913 / 路由 13,473 / 路由+选择器 11,367；首连 32,216 / 4,430 / 3,441）；三份配置的路由、选择器、候选池一致且全小写。产物 `codex-t2/c2liq/c023/out/{REPORT-C023.md,funnel.json,c023_funnel.py}`。
+- **驳回**：结论"A 型（行情清淡）"。agy 分析的是 `r028_feed_provider` 进程内路径，C020 实际不用这条路径；它没有读 `c020_controller.py` 的 `R046SharedTriggerSource._dispatch`。它说的"live config trigger_source=timed"也不成立：`c020_controller.py:58` 把 run_config 的 trigger_source 强制改成 `'feed'`。
+- 根因结论维持 B 型（c2 和一级各自核实）。按规则部分接受，不做第二轮。
