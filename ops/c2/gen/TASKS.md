@@ -57,3 +57,6 @@
 | 2026-10-12T11:00Z | c112-sync 已由用户重启（Mac PID 81369，heartbeat 10:37Z 新鲜），第 2 项关闭 | 一级/用户 | — | DONE | — |
 | 2026-10-12T11:2xZ | F123 验收 | c2 | — | ACCEPT：32/32 + forge mock 18/18；残留 2 条低风险 | REVIEW-F123_CN.md |
 | 2026-10-12T11:3xZ | GE-W1 报告验收 | agy flash-medium | — | ACCEPT 有界：越线 538 块无清算无补仓；判定改低成本待命；窗口 2 10/22 照常 | docs/onchain-research/gen/GE_G013_CROSSING_CN.md |
+| 2026-10-12T11:10Z | R12A：R1 回执缺 status fail closed / R2 WETH 用已校验 Chainlink 价 / A observer+报价+注册表入口字段断言（正例用真实录制 fixture） | codex t2-c112（发送端代码） | ops/t2/c112/SPEC-R12A_CN.md | 已派（tmux） | REVIEW-T1-F123_CN.md |
+| 2026-10-12T11:15Z | C112-REPLAY 真实录制离线回放 observer→生成器→S0 影子签名（零网络、测试 key） | agy flash-medium | wt-gen-c112-replay / PID 90887，守护 90955 | 运行中 | DATA/gen/c2/c112/replay/ |
+| 2026-10-12T11:15Z | **阻塞项**：新机 S0 持续 runner（L4）未在运行（只有 observer 438283）；且报价器只跑过一次（块 52503707），生成器新鲜度闸门 2 块 → 实时无模板。波动时段 S0 记录前置需：报价器周期运行 + S0 runner 启动；c2 等回放结果确认链路后启动 | c2 | 新机 | 待回放 | — |
