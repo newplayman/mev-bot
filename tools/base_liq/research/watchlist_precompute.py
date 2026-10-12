@@ -609,13 +609,6 @@ def precompute_positions(
         rpc_log_file,
     )
 
-    if result.get("stop_reason"):
-        reason = result["stop_reason"]
-        if "GateTrip" in reason or "BudgetExhausted" in reason or "429" in reason:
-            raise GateTrip(reason)
-        if "RpcFailure" in reason:
-            raise RpcFailure(reason)
-
     rows: list[dict[str, Any]] = []
     if tmp_out.is_file():
         for line in tmp_out.read_text(encoding="utf-8").splitlines():
@@ -623,6 +616,12 @@ def precompute_positions(
                 rows.append(json.loads(line))
         tmp_out.unlink()
 
+    reason = result.get("stop_reason") or ""
+    # c2 fix: a per-round budget stop keeps the rows already quoted (they were discarded before); 429 still raises.
+    if "429" in reason or ("GateTrip" in reason and "BudgetExhausted" not in reason and "request cap" not in reason):
+        raise GateTrip(reason)
+    if "RpcFailure" in reason:
+        raise RpcFailure(reason)
     return rows
 
 
@@ -708,8 +707,8 @@ def watchlist_precompute_loop(
         ranked = sorted(positions, key=lambda p: float(p.get("health_factor", p.get("hf_at_b0", 9.0)) or 9.0))
         rest = ranked[5:]
         rotate_cursor = rotate_cursor % len(rest) if rest else 0
-        positions = ranked[:5] + (rest[rotate_cursor:rotate_cursor + 5] or rest[:5])
-        rotate_cursor += 5
+        positions = ranked[:3] + (rest[rotate_cursor:rotate_cursor + 2] or rest[:2])
+        rotate_cursor += 2
 
         # 4. Size and quote on-chain positions at head block
         try:
