@@ -134,3 +134,9 @@
 - **批 1 立即改用已验证路径**：新机 pack v2 的 `trigger-pack/r046-trigger-controller.py`（10/10 首批真实探针用的就是这套控制器；C013 已把 BINARY_SHA 与路径钉更新到 pack v2，verify_manifest 全 true）。参数：20 笔、官方路由、0 ms，单 feed 连接、经闸门。
 - 与 C006 的冲突处理：开跑前确认 predicted_times.jsonl 没有待发预测；若该控制器不认 `probe-wallet.lock`，批 1 运行期间临时把 C006 守候置为不续期（用它自己的停机标记，批 1 结束后恢复），不要用 PROBE_STOP。批 1 结束后对账 nonce。
 - 预飞重新生成、nonce 从链上读取；日 gas ≤$1、累计 ≤$3。由 codex 执行（用户已当轮授权），你验收；批 1 结果 15 min 内 `[DONE]` 报一级。
+
+## 执行器纪律重申（用户 2026-10-12T09:02Z：agy Gemini 面板显示很久没有调用；"要优先使用 Gemini，它便宜量足"）
+- 实测：agy 最后一次调用是 10/12 01:21Z，之后全部走 codex。**违反 PROTOCOL_C2 第 9–10 行。**
+- 从现在起：所有非真实交易的三级活——分析、统计、回放、离线脚本、报告、注册表扫描、数据整理、单测补写——**一律先派 agy**（`agy-task`，gemini-3.8-flash-medium，失败再 high），agy 做不了或 429 再派 Haiku 子代理。**codex 只用于签名、发送、部署、主网运行这类真实交易代码与操作。**
+- 已经在 codex 手上的活做完即止，后续拆出来的分析类部分转给 agy。
+- 每次 `[DONE]` 报一级时注明执行器（agy / haiku / codex）；一级每次巡检都会统计各执行器的调用占比。
