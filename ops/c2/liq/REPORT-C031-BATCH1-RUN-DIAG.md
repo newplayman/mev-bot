@@ -39,3 +39,7 @@
 - 接受：STALE 判据、阈值与 file:line；分布与 c2 一致（43 + 14，seqdiff 全 0）；"预签名约 6.17 s 导致 armed 滞后、队列积压"；UNKNOWN 路径（runner:904-907、:963-965）；录制中查无该 hash（2,598 行）；新增发现 r011:451 / :466 也丢弃错误信息（已补进 C032 spec）。
 - 驳回：修复建议①"移除时间闸门、改为 seqdiff>1"——本次 seqdiff 全为 0，照此改会放行 6 s 前的事件；保留时间闸门，改激活顺序 / armed_seq 截断（C032 ③）。
 - 更正：④录制已于 16:27:43Z 恢复（一级告知）。
+
+## 一级补充：③(a) 网关拦截已排除（2026-10-12 ~16:34Z，用户"同意 A"）
+- 新机向 rh_official 发 2 个请求（UA `rh-probe/1.0`）：只读 `eth_chainId` → HTTP 200、`0x1237`；不合法的 `eth_sendRawTransaction("0x00")`（不是交易）→ HTTP 200、JSON-RPC error `-32000 typed transaction too short`，耗时约 30 ms。→ 新机 IP 的 sendRaw 能到达节点并被正常处理，**不是 Cloudflare 拦截**。
+- 结论：10 ms 级的快速失败最可能是 (b) 复用了已被对端关闭的 keep-alive 连接、发送只给 1 次尝试。C032 的 ②（发送前空闲连接重建）对症，①（记录异常详情）用于下次确证。
