@@ -16,7 +16,7 @@ V2_SHAS = {
  "r028_feed_provider.py":"210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5",
  "r040_sidecar_provider.py":"f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151",
  "r046_recorder.py":"0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
- "r046_runtime.py":"4a7f70f02214cc3f81a237e6caa1ba6b6da20eccd9a92cb44c51d6436671fcd9",
+ "r046_runtime.py":"2f54c43eea6fca6fc88758ed14cbd2d019b9f51d3ed9c6f9a9cc8b9d1de98670",
  "r046_triggered_mode.py":"f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"}
 BATCHES = (
  {"id":"batch1","n":20,"routes":["rh_official"]*20,"delays_ms":[0]*20},
@@ -185,6 +185,16 @@ class SharedFeedAdapter:
             self.worker.join(timeout=5)
             if self.worker.is_alive(): raise C020Blocked('record writer did not drain before cleanup')
 
+class TransientTriggerQueue:
+    """Bounded RAM-only queue; a trigger drop blocks sends without spilling calldata to disk."""
+    def __init__(self, size): self.queue=queue.Queue(maxsize=size); self.dropped=0
+    def put_nowait(self,item):
+        try: self.queue.put_nowait(item); return True
+        except queue.Full: self.dropped+=1; return False
+    def get(self,timeout=None): return self.queue.get(timeout=timeout)
+    def metrics(self): return {'dropped_messages':self.dropped}
+    def close(self): pass
+
 class R046SharedTriggerSource:
     """Production feed source: one guarded R046 Rust sidecar; recorder and runner share its stream."""
     def __init__(self, runtime, args, *, target_pools, trusted_router_selectors, out, queue_size=4096):
@@ -195,7 +205,7 @@ class R046SharedTriggerSource:
         spill_path=APPROVED/'feed_spill_queue.py'; sp=spec_from_file_location('_c020_spill_prod',spill_path); sm=module_from_spec(sp); sp.loader.exec_module(sm)
         rec_path=APPROVED/'r046_recorder.py'; rp=spec_from_file_location('_c020_recorder_prod',rec_path); rm=module_from_spec(rp); rp.loader.exec_module(rm)
         self.SpillQueue=sm.SpillQueue; self.recorder=rm.R046Recorder(self.out,queue_size=queue_size)
-        self.triggers=self.SpillQueue(queue_size,self.out/'c020-trigger-spill.bin',encode=lambda x:json.dumps(x,separators=(',',':')).encode(),decode=json.loads)
+        self.triggers=TransientTriggerQueue(queue_size)
         self.segment=None; self.fd=None; self.worker=None; self.stop=threading.Event(); self.error=None
         self.stats={'feed_connections':0,'gap_count':0,'reconnect_count':0,'dropped_messages':0,'spilled_messages':0,'trigger_dropped':0,'unknown_transactions':0}
     def connect_once(self, lock_path):
@@ -226,7 +236,8 @@ class R046SharedTriggerSource:
                     event=dict(row); event.pop('kind',None); self.recorder.accept(event)
                     router=str(event.get('to','')).lower(); selector=str(event.get('selector','')).lower()
                     calldata=event.get('calldata')
-                    if router in self.trusted and selector in self.trusted[router] and isinstance(calldata,str):
+                    if (router in self.trusted and selector in self.trusted[router] and isinstance(calldata,str)
+                            and calldata[:10].lower()==selector):
                         digest=hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest()
                         trigger={**event,'pool_address':'','candidate_pools':self.target_pools,
                           'swap_topic':'0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67',
@@ -317,7 +328,9 @@ class C020Controller:
             self.backend.stop_owned_feed_through_gate(feed)
             return {'status':'COMPLETE','sender_status':'UNARMED_AFTER_BATCHES','feed_connections':1,
                     'runner_sha256':runner_sha,'v2_source_shas':sources,'batches':done,'deadline_utc':self.deadline_utc}
-        except BaseException:
+        except BaseException as exc:
+            try: self.backend.notify({'event':'C020_BLOCKED','reason':type(exc).__name__})
+            except Exception: pass
             self.backend.stop_owned_feed_through_gate(feed)
             raise
 
@@ -326,7 +339,7 @@ def load_approved_runtime():
     import importlib.util
     import scripts.liq_wsnet as package
     modules={}
-    for name in ('feed_conn_guard','feed_spill_queue','r046_recorder'):
+    for name in ('feed_conn_guard','feed_spill_queue','r046_recorder','r028_feed_provider'):
         path=APPROVED/f'{name}.py'; spec=importlib.util.spec_from_file_location(f'scripts.liq_wsnet.{name}',path)
         mod=importlib.util.module_from_spec(spec); sys.modules[spec.name]=mod; spec.loader.exec_module(mod)
         setattr(package,name,mod); modules[name]=mod

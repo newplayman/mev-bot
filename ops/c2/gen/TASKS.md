@@ -69,3 +69,5 @@
 | 2026-10-12T11:20Z | C025① c108-sync 静默失败修复 | c2（脚本小修） | DATA/gen/c2/bin/c108-sync.sh（备份 .bak-20261012T1120Z，副本 ops/c2/gen/c108-sync.sh） | DONE：失败写 FAIL 行 + OK↔FAIL 变化各 t2-notify 一次；远端文件尚未生成记 ABSENT（不算失败）；启动先建空输出、成功一轮写 sync_heartbeat.json。自测：坏目录 / 坏主机 → rc=1 + FAIL + 1 次通知；循环 3 轮只通知 1 次；正常 → heartbeat。mv 原子替换，56282 未动（仍跑旧 inode，重启后生效，交一级/用户）。**发现**：远端 predicted_times.jsonl / eval.jsonl 从未生成（C108 17.8 h 内 0 预测），旧脚本一直静默失败 | — |
 | 2026-10-12T11:25Z | C025② C006 提前量分布（实时 0 样本：17.8 h 0 预测 0 清算 → 历史 46 笔真实清算归档回放） | agy flash-high（AMD 家庭节点） | wt-gen-c108-wsnet-shadow / PID 99341 | 运行中 | DATA/gen/c2/c025-c006-lead/ |
 | 2026-10-12T11:05Z | c108-sync 新脚本已由用户重启（PID 1308），一级守护改看 sync_heartbeat.json | 一级/用户 | — | DONE | — |
+| 2026-10-12T11:3xZ | G3 r1 | agy flash-high | 97936 | agy 远端断连（只出计划，无产物）→ 同档重派 PID 20002 | g3/agy.r1-disconnect.log |
+| 2026-10-12T11:4xZ | oracle_type r1 | agy flash-medium | 97951 | agy 远端断连（第 2 起同时段，留半成品脚本 457 行未跑）→ 改派 Haiku high 子代理接半成品 | oracle/agy.log |

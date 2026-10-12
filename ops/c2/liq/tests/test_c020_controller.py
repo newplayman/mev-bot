@@ -83,6 +83,26 @@ def test_batch_selection_allows_only_named_accepted_batch_ids_and_defaults_uncha
     with pytest.raises(c.C020Blocked,match='unique accepted batch IDs'):
         c.C020Controller(invalid,ACCEPTED_PATH,batch_ids=('batch1','batch1')).run()
     assert invalid.feed_starts==0
+
+
+def test_controller_fail_closed_path_emits_blocked_notification():
+    class UnknownFeedBackend(FakeBackend):
+        def execute_fund_subrun(self,runner,batch,*,feed):
+            self.send_runs+=1
+            raise c.C020Blocked('feed fanout UNKNOWN: ValueError')
+    backend=UnknownFeedBackend()
+    with pytest.raises(c.C020Blocked,match='feed fanout UNKNOWN'):
+        c.C020Controller(backend,ACCEPTED_PATH,batch_ids=('batch1',)).run()
+    assert backend.fund_calls=={'key':0,'sign':0,'send':0} and backend.released
+    assert backend.events[-1]=={'event':'C020_BLOCKED','reason':'C020Blocked'}
+
+
+def test_trigger_queue_is_bounded_memory_only_and_counts_drop():
+    q=c.TransientTriggerQueue(1)
+    assert q.put_nowait({'calldata':'memory'}) is True
+    assert q.put_nowait({'calldata':'dropped'}) is False
+    assert q.metrics()['dropped_messages']==1 and q.get(timeout=0)['calldata']=='memory'
+    assert not hasattr(q,'path')
     arbitrary=FakeBackend()
     with pytest.raises(c.C020Blocked,match='unique accepted batch IDs'):
         c.C020Controller(arbitrary,ACCEPTED_PATH,batch_ids=('batch1','batch2a','20')).run()
@@ -228,7 +248,11 @@ def test_production_backend_uses_real_source_recorder_and_immutable_runner_offli
         if argv[0]=='pgrep': return Proc(1,'')
         return Proc(1,'')
     binary=tmp_path/'sidecar'; binary.write_bytes(b'fixture sidecar')
-    router='0x'+'99'*20; pool='0x'+'12'*20; selector='0x12345678'; tx='0x'+'34'*32
+    golden=json.loads((Path(__file__).with_name('fixtures-c024-golden-event.json')).read_text())
+    router=golden['to'].lower(); selector=golden['selector'].lower(); tx=golden['tx_hash']; pool='0x'+'12'*20
+    sys.path.insert(0,str(ACCEPTED_PATH.parents[2]))
+    runtime,modules=c.load_approved_runtime(); raw=bytes.fromhex(golden['raw_tx'][2:])
+    real_to,real_calldata,_=modules['r028_feed_provider'].signed_tx_fields(raw)
     registry=tmp_path/'registry.json'; registry.write_text(json.dumps({router:[selector]}))
     evidence=tmp_path/'evidence.json'; evidence.write_text(json.dumps({'candidate_pools':[pool]}))
     release_event=threading.Event()
@@ -239,10 +263,10 @@ def test_production_backend_uses_real_source_recorder_and_immutable_runner_offli
                 self.heartbeat_sent=True; return ('heartbeat',1,{})
             if self.event_sent or not release_event.wait(timeout): raise queue.Empty
             self.event_sent=True
-            recv_mono=time.monotonic_ns()
-            row={'seq':1,'ordinal':0,'recv_wall_ns':time.time_ns(),'recv_monotonic_ns':recv_mono,
-                 'tx_hash':tx,'from':'0x'+'88'*20,'to':router,'selector':selector,'calldata_length':36,
-                 'calldata':selector+'00'*32}
+            row=dict(golden); row.update(seq=1,ordinal=0,recv_wall_ns=time.time_ns(),recv_monotonic_ns=time.monotonic_ns())
+            row['from']=runtime.recover_sender(golden['raw_tx'],tx)
+            row['to']=real_to; row['calldata']=real_calldata; row['selector']=real_calldata[:10].lower()
+            row['candidate_pools']=[pool]; row['swap_topic']='0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67'
             return ('event',1,row)
         def task_done(self): pass
     class Child:
@@ -353,14 +377,19 @@ def test_constructs_actual_immutable_accepted_r028_class_without_transport_io():
         assert runner.max_triggers==20
         assert runner.route_arms==batch['routes'] and runner.delay_arms_ms==batch['delays_ms']
         assert runner.trigger_source_kind=='feed'
-        router='0x'+'99'*20; selector='0x12345678'; calldata=selector+'ab'*24
-        valid={'seq':1,'recv_monotonic_ns':1_000_000_000,'tx_hash':'0x'+'34'*32,
-               'pool_address':'0x'+'12'*20,'swap_topic':'0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67',
-               'match_method':'calldata_verified','evidence_sha256':hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest(),
+        golden=json.loads((Path(__file__).with_name('fixtures-c024-golden-event.json')).read_text())
+        sys.path.insert(0,str(accepted.parents[2])); _runtime,modules=c.load_approved_runtime()
+        to,calldata,_=modules['r028_feed_provider'].signed_tx_fields(bytes.fromhex(golden['raw_tx'][2:]))
+        selector=calldata[:10].lower(); router=to.lower()
+        evidence_path=Path('/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/target-pool-evidence.json')
+        pools=json.loads(evidence_path.read_text())['candidate_pools']
+        valid={'seq':golden['seq'],'recv_monotonic_ns':golden['recv_monotonic_ns'],'tx_hash':golden['tx_hash'],
+               'pool_address':'','candidate_pools':pools,'swap_topic':'0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67',
+               'match_method':'router_selector_proxy','evidence_sha256':hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest(),
                'router_address':router,'selector':selector,'calldata':calldata}
-        matcher=c.accepted_trigger_matcher(runner,'0x'+'12'*20,{router:[selector]})
+        matcher=c.accepted_trigger_matcher(runner,pools,{router:[selector]})
         assert matcher(valid) is True
-        assert matcher({**valid,'pool_address':'0x'+'99'*20}) is False
+        assert matcher({**valid,'candidate_pools':['0x'+'99'*20]}) is False
     finally: runner.executor.shutdown(wait=True)
 
 def test_approved_feed_guard_freezes_permanently_on_4xx_and_challenge(tmp_path):

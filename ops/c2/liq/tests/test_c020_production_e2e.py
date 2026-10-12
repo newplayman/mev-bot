@@ -26,21 +26,19 @@ c=importlib.util.module_from_spec(spec);sys.modules[spec.name]=c;spec.loader.exe
 INPUTS=Path('/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging')
 EOA='0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A'
 
+GOLDEN=Path(__file__).with_name('fixtures-c024-golden-event.json')
 SIDECAR='''#!PYTHON
 import json,socket,time,sys,os,signal
-from eth_account import Account
-from eth_utils import keccak,to_checksum_address
 cfg=json.load(open(sys.argv[2])); reg=json.load(open(cfg['registry'])); reg=reg.get('trusted_router_selectors',reg); router=next(iter(reg)); selector=reg[router][0]
 s=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM);s.bind(cfg['socket_path']);s.listen(1);p,_=s.accept()
-# Ephemeral in-memory input-fixture signer; no probe key or signer file is touched.
-a=Account.create();seq=0
+golden=json.load(open(os.environ['C020_GOLDEN_FIXTURE']));seq=0
 while True:
  seq+=1
- tx={'chainId':4663,'nonce':seq,'to':to_checksum_address(router),'value':0,'data':selector+'00'*32,'gas':60000,'gasPrice':1000000}
- raw=bytes(a.sign_transaction(tx).raw_transaction);h='0x'+keccak(raw).hex();mn=time.monotonic_ns();wn=time.time_ns()
+ mn=time.monotonic_ns();wn=time.time_ns()
  heartbeat={'protocol_version':1,'kind':'heartbeat','seq':seq,'recv_monotonic_ns':mn,'recv_wall_ns':wn}
- event={**heartbeat,'kind':'event','ordinal':0,'frame_ordinal':seq-1,'tx_ordinal':0,'tx_hash':h,'raw_tx':'0x'+raw.hex(),'to':router.lower(),'selector':selector,'calldata':tx['data'],'calldata_length':36}
- p.sendall((json.dumps(heartbeat)+'\\n'+json.dumps(event)+'\\n').encode());time.sleep(.1)
+ event={**golden,'protocol_version':1,'kind':'event','seq':seq,'recv_monotonic_ns':mn,'recv_wall_ns':wn,'decode_monotonic_ns':mn,'ordinal':0,'frame_ordinal':seq-1,'tx_ordinal':0}
+ if os.environ.get('C020_MISSING_RAW_TX'): event.pop('raw_tx',None)
+ p.sendall((json.dumps(heartbeat)+'\\n'+json.dumps(event)+'\\n').encode());time.sleep(.5)
 '''
 
 class Node:
@@ -136,6 +134,8 @@ def campaign(monkeypatch):
                 'task_run_id':'c020-e2e-20261012T080000Z','dpkg_lock_path':str(d/'dpkg.lock'),'notify_spool':str(d/'notify.jsonl'),'batch_deadline_seconds':1800}
         Path(config['dpkg_lock_path']).touch()
         monkeypatch.setenv('FEED_CONN_LEDGER',str(d/'host-feed-ledger.json'))
+        monkeypatch.setenv('C020_GOLDEN_FIXTURE',str(GOLDEN))
+        if mode=='missing_raw':monkeypatch.setenv('C020_MISSING_RAW_TX','1')
         backend=c.ProductionBackend(config,command=package_command)
         return d,node,backend
     return make
@@ -148,6 +148,11 @@ def run_campaign(d,node,backend,mode):
         if mode=='stop':Path(backend.c['probe_stop_stat_path']).touch()
         if mode=='reader':
             source.segment['conn'].shutdown(2)
+            for _ in range(100):
+                if source.error:break
+                time.sleep(.01)
+            assert source.error
+        if mode=='missing_raw':
             for _ in range(100):
                 if source.error:break
                 time.sleep(.01)
@@ -165,13 +170,18 @@ def run_campaign(d,node,backend,mode):
         else:backend.abort_fund_preparation()
         if source is not None:backend.stop_owned_feed_through_gate(source)
 
-@pytest.mark.parametrize('mode',['stop','reader','budget','preflight'])
+@pytest.mark.parametrize('mode',['stop','reader','missing_raw','budget','preflight'])
 def test_production_e2e_negative_stops_before_signature(campaign,mode):
     d,node,backend=campaign(mode)
-    expected={'stop':'PROBE_STOP','reader':'reader UNKNOWN','budget':'hard cap','preflight':'preflight mismatch'}[mode]
-    with pytest.raises(Exception,match=expected):run_campaign(d,node,backend,mode)
+    expected={'stop':'PROBE_STOP','reader':'reader UNKNOWN','missing_raw':'feed reader UNKNOWN','budget':'hard cap','preflight':'preflight mismatch'}[mode]
+    if mode=='missing_raw':
+        with pytest.raises(Exception,match=expected):c.C020Controller(backend,ACCEPTED,batch_ids=('batch1',)).run()
+        blocked=json.loads(Path(backend.c['notify_spool']).read_text())
+        assert blocked['event']=='C020_BLOCKED' and blocked['reason']=='C020Blocked'
+    else:
+        with pytest.raises(Exception,match=expected):run_campaign(d,node,backend,mode)
     assert node.signed==[] and node.broadcasts==[]
-    assert not Path(backend.c['notify_spool']).exists()
+    assert Path(backend.c['notify_spool']).exists() is (mode=='missing_raw')
     assert backend._wallet_fd is None
 
 
@@ -191,6 +201,50 @@ def test_production_e2e_20_settled_canonical_notify_real_cadence(campaign):
     spool=json.loads(Path(backend.c['notify_spool']).read_text())
     assert spool['event']=='C020_BATCH_COMPLETE' and spool['receipt']['settled']==20
     assert backend._wallet_fd is None
+    assert not list(Path(backend.c['record_root']).rglob('c020-trigger-spill.bin'))
     proof={'fixture_dir':str(d),'settled':20,'nonce':276,'gas_wei':str(20*21000*1000000),'elapsed_seconds':time.monotonic()-started,'real_clock':True,'real_cadence_seconds':30,'spool':spool}
     (d/'e2e-proof.json').write_text(json.dumps(proof,indent=2))
     print('C020_E2E_PROOF',d/'e2e-proof.json',flush=True)
+
+
+def test_real_golden_sidecar_raw_tx_builds_calldata_without_persisting_it(tmp_path):
+    runtime,modules=c.load_approved_runtime(); golden=json.loads(GOLDEN.read_text())
+    raw=bytes.fromhex(golden['raw_tx'][2:]); to,calldata,_=modules['r028_feed_provider'].signed_tx_fields(raw)
+    row=dict(golden); row.update(protocol_version=1,kind='event',from_=runtime.recover_sender(golden['raw_tx'],golden['tx_hash']))
+    row['from']=row.pop('from_'); row.update(seq=1,ordinal=0,recv_wall_ns=time.time_ns(),recv_monotonic_ns=time.monotonic_ns())
+    row['to']=to; row.pop('calldata',None); row['selector']=golden['selector']
+    sock_r,sock_w=__import__('socket').socketpair(); sock_w.sendall((json.dumps(row)+'\n').encode()); sock_w.shutdown(1)
+    records=__import__('queue').Queue(); failure=[]; stats={'dropped_messages':0,'calldata_parse_failures':0}
+    runtime.read_sidecar(sock_r,records,failure,threading.Event(),check_clock_freshness=False,stats=stats)
+    kind,_,decoded=records.get_nowait(); sock_r.close(); sock_w.close()
+    assert kind=='event' and decoded['to']==to and decoded['calldata']==calldata
+    assert decoded['selector']==calldata[:10].lower() and 'raw_tx' not in decoded
+    assert stats['calldata_parse_failures']==0
+    out=tmp_path/'recorder'; rec=modules['r046_recorder'].R046Recorder(out,min_free_bytes=0)
+    rec.heartbeat(decoded['seq']); rec.accept(decoded); rec.close()
+    import gzip
+    saved=json.loads(gzip.open(next(out.glob('*.gz')),'rt').readline())
+    assert 'calldata' not in saved and 'raw_tx' not in saved
+
+
+def test_event_without_raw_tx_stops_reader_and_contract_creation_only_counts_parse_failure():
+    runtime,_=c.load_approved_runtime(); sock_r,sock_w=__import__('socket').socketpair()
+    missing={'protocol_version':1,'kind':'event','seq':1,'ordinal':0,'tx_hash':'0x'+'11'*32,'recv_wall_ns':time.time_ns(),'recv_monotonic_ns':time.monotonic_ns()}
+    sock_w.sendall((json.dumps(missing)+'\n').encode()); sock_w.shutdown(1)
+    failure=[]; runtime.read_sidecar(sock_r,__import__('queue').Queue(),failure,threading.Event(),check_clock_freshness=False)
+    assert failure and 'required raw_tx missing' in str(failure[0]); sock_r.close(); sock_w.close()
+
+    from eth_account import Account
+    account=Account.create(); tx={'chainId':4663,'nonce':1,'value':0,'gas':60000,'gasPrice':1000000,'data':'0x1234'}
+    raw=bytes(account.sign_transaction(tx).raw_transaction); h='0x'+keccak(raw).hex()
+    event={'protocol_version':1,'kind':'event','seq':1,'ordinal':0,'tx_hash':h,'raw_tx':'0x'+raw.hex(),'to':None,'selector':'0x12345678','calldata_length':4,'tx_type_evidence':'signed_tx_type_2',
+           'recv_wall_ns':time.time_ns(),'recv_monotonic_ns':time.monotonic_ns()}
+    stream={'protocol_version':1,'kind':'heartbeat','seq':1,'recv_wall_ns':time.time_ns(),'recv_monotonic_ns':time.monotonic_ns()}
+    sock_r,sock_w=__import__('socket').socketpair(); sock_w.sendall((json.dumps(stream)+'\n'+json.dumps(event)+'\n').encode()); sock_w.shutdown(1)
+    rows=__import__('queue').Queue(); failure=[]; stats={'dropped_messages':0,'calldata_parse_failures':0}
+    runtime.read_sidecar(sock_r,rows,failure,threading.Event(),check_clock_freshness=False,stats=stats)
+    assert rows.qsize()==2 and stats['calldata_parse_failures']==1
+    assert rows.get_nowait()[0]=='heartbeat'; _,_,failed=rows.get_nowait()
+    assert failed['kind']=='event' and failed['selector']=='0x' and failed['to'] is None
+    assert failed['tx_type_evidence']=='contract_creation_signed_tx' and 'calldata' not in failed
+    sock_r.close(); sock_w.close()

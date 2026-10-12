@@ -1,6 +1,6 @@
 {
   "schema": "c020-offline-stage-v1",
-  "status": "BLOCKED_PRODUCTIONBACKEND_OFFLINE_E2E_MISSING",
+  "status": "C024_OFFLINE_VALIDATED_REQUIRES_ROOT_REVIEW",
   "source_allowlist": "c020_approved_v2/",
   "runner_sha256_required": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
   "runner_readonly_source": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
@@ -14,12 +14,15 @@
     "r028_feed_provider.py": "210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5",
     "r040_sidecar_provider.py": "f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151",
     "r046_recorder.py": "0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
-    "r046_runtime.py": "4a7f70f02214cc3f81a237e6caa1ba6b6da20eccd9a92cb44c51d6436671fcd9",
+    "r046_runtime.py": "2f54c43eea6fca6fc88758ed14cbd2d019b9f51d3ed9c6f9a9cc8b9d1de98670",
     "r046_triggered_mode.py": "f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"
   },
   "candidate_sha256": {
-    "ops/c2/liq/c020_controller.py": "28f50792fd1cf3700934acae9c61e9ea19ee947eaaae4f71aa1a4b2342cc6e3a",
-    "ops/c2/liq/tests/test_c020_controller.py": "05ee0f20755bf0ed0610359235eb0fddb49ee00383d99d2a388e324aa41b8113",
+    "ops/c2/liq/c020_controller.py": "9021e421ff9ced4100d00537611804eeda2b811daa6eba7fc38834a30e9439f5",
+    "ops/c2/liq/c020_approved_v2/r046_runtime.py": "2f54c43eea6fca6fc88758ed14cbd2d019b9f51d3ed9c6f9a9cc8b9d1de98670",
+    "ops/c2/liq/tests/test_c020_controller.py": "8720e0d56fe648dfd0d912dc9dc2fc8e3695c80481f498c38776d89fa3ec5c3e",
+    "ops/c2/liq/tests/test_c020_production_e2e.py": "826c6756cd55ae07d43441e322501853aadd1f5f3c70816f9d8050ebf601397a",
+    "ops/c2/liq/tests/fixtures-c024-golden-event.json": "8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a",
     "ops/c2/liq/c020-config.template.json": "7b8c1954e88da256aa6d420900ab9603a9dbd177345b7c9868646f608cf17a1e"
   },
   "batches": [
@@ -65,9 +68,10 @@
   },
   "e2e_status": {
     "required": "ProductionBackend preflight -> immutable R028 batch1 20 -> canonical receipt/nonce/balance/gas reconciliation -> notify spool",
-    "status": "NOT_PROVEN",
-    "reason": "Existing offline tests do not drive ProductionBackend.prepare_fund_subrun/execute_fund_subrun through a real 20-row runner batch. Current funded controller positive-path coverage uses FakeBackend; no claim of ProductionBackend end-to-end pass.",
-    "negative_case_coverage": "Existing unit tests cover C020 stop/budget/preflight guards in separate components; requested same-class full-path negative matrix remains unproven."
+    "status": "PASS_OFFLINE",
+    "pytest": "test_production_e2e_20_settled_canonical_notify_real_cadence: 1 passed in 605.70s",
+    "positive_input": "real recorded golden sidecar event; raw_tx present; calldata absent; real R046SharedTriggerSource, ProductionBackend, immutable runner; fake Unix socket/transport/signature/broadcast only",
+    "negative_case_coverage": "missing raw_tx -> reader UNKNOWN + C020_BLOCKED notify before signing; parser failure counted and omitted from triggers; selector mismatch filtered; trigger queue is bounded RAM-only and fails closed on drop"
   },
   "root_R4": {
     "controller_sha256": "f7712a1f6a3098589056cf0d9db8b377c270516464aff91add98e77f51243c8a",
@@ -75,5 +79,21 @@
     "proof_sha256": "9cacdfa9a251d41e71415925ee087b82d290adc93ba61b386bfbec201852e33e",
     "e2e": "5 passed 604.31s",
     "regression": "58 passed 1 deselected 3.80s"
+  },
+  "c024_offline_replay": {
+    "fixture_sha256": "5d5a8b6a5b8a96a864617c05965bd4455b9022b58a23766410fa802c35d581aa",
+    "fixture_rows": 8395,
+    "events": 7221,
+    "heartbeats": 1174,
+    "recorder_transactions": 7221,
+    "calldata_parse_failures": 11,
+    "metadata_registry_hits": 831,
+    "triggers": 827,
+    "difference": -4,
+    "difference_reason": "four registry-hit transactions rejected by approved signed_tx_fields with ValueError: trailing RLP data",
+    "recorder_metadata_only": true,
+    "trigger_spill_file_created": false,
+    "network_used": false,
+    "sidecar_started": false
   }
 }
