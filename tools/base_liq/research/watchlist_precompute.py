@@ -653,6 +653,7 @@ def watchlist_precompute_loop(
         api_client = MorphoApiClient()
 
     loop_index = 0
+    rotate_cursor = 0
 
     while True:
         loop_index += 1
@@ -703,6 +704,12 @@ def watchlist_precompute_loop(
             raw_positions, markets_info=markets_info, known_prices=known_prices
         )
         hf_dist = compute_hf_distribution(positions)
+        # c2 fix: price lowest-HF first within the per-round budget — 5 lowest every round + 5 rotating from the rest.
+        ranked = sorted(positions, key=lambda p: float(p.get("health_factor", p.get("hf_at_b0", 9.0)) or 9.0))
+        rest = ranked[5:]
+        rotate_cursor = rotate_cursor % len(rest) if rest else 0
+        positions = ranked[:5] + (rest[rotate_cursor:rotate_cursor + 5] or rest[:5])
+        rotate_cursor += 5
 
         # 4. Size and quote on-chain positions at head block
         try:
@@ -729,17 +736,16 @@ def watchlist_precompute_loop(
                 duration_ms=duration_ms,
                 skipped_dust=skipped_dust,
             )
-            if is_429:
-                # Halt 10 minutes on 429
-                if max_iterations is not None:
-                    return 3
-                if stop_event is not None:
-                    if stop_event.wait(RATE_LIMIT_429_SLEEP_S):
-                        return 0
-                else:
-                    time.sleep(RATE_LIMIT_429_SLEEP_S)
-                continue
-            return 3
+            if max_iterations is not None:
+                return 3
+            # 429: halt 10 minutes; per-round budget exhausted (c2 fix): wait for the next round instead of exiting.
+            pause_s = RATE_LIMIT_429_SLEEP_S if is_429 else interval_s
+            if stop_event is not None:
+                if stop_event.wait(pause_s):
+                    return 0
+            else:
+                time.sleep(pause_s)
+            continue
         except RpcFailure as exc:
             duration_ms = (time.time() - start_time) * 1000
             requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
