@@ -282,6 +282,14 @@ def _load_registry_symbols(path: Path | None) -> dict[str, dict[str, Any]]:
     return symbols
 
 
+READ_ERROR_STATUSES = frozenset({"market_unreadable", "position_unreadable"})
+
+
+def state_has_read_errors(state: dict[str, Any] | None) -> bool:
+    """c2 fix: a state with RPC read failures must not be cached, or a transient error permanently skips the position."""
+    return bool(state) and any(p.get("status") in READ_ERROR_STATUSES for p in state.get("positions", []))
+
+
 def collect_state(rpc: BudgetedRpc, watch: list[dict[str, Any]], hints: dict[str, pa.MarketParams],
                   state_block: int) -> dict[str, Any]:
     chain = int(rpc.request("eth_chainId", []), 16)

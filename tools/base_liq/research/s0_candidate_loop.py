@@ -281,13 +281,15 @@ def run_pricer_for_position(
             pass
     if checkpoint.is_file():
         state = json.loads(checkpoint.read_text(encoding="utf-8"))
-        if state.get("state_block") != state_block:
+        if state.get("state_block") != state_block or pb.state_has_read_errors(state):
             state = pb.collect_state(rpc_client, watch, hints, state_block)
-            checkpoint.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            if not pb.state_has_read_errors(state):
+                checkpoint.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     else:
         state = pb.collect_state(rpc_client, watch, hints, state_block)
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
-        checkpoint.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        if not pb.state_has_read_errors(state):
+            checkpoint.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
 
     producer.current_block_number = state_block
     producer.current_block_tag = state["state_tag"]

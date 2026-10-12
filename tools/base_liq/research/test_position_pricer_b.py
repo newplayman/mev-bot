@@ -274,3 +274,16 @@ def _jsonl_path(path: Path) -> list[dict]:
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class C2StateReadErrorCacheTests(unittest.TestCase):
+    """c2 fix: states containing RPC read failures are never cached (a transient error would skip the position forever)."""
+
+    def test_read_error_states_flagged(self):
+        self.assertTrue(pb.state_has_read_errors({"positions": [{"status": "healthy"}, {"status": "market_unreadable"}]}))
+        self.assertTrue(pb.state_has_read_errors({"positions": [{"status": "position_unreadable"}]}))
+
+    def test_clean_states_not_flagged(self):
+        self.assertFalse(pb.state_has_read_errors({"positions": [{"status": "liquidatable"}, {"status": "no_debt"}]}))
+        self.assertFalse(pb.state_has_read_errors(None))
+        self.assertFalse(pb.state_has_read_errors({}))

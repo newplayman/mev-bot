@@ -576,6 +576,8 @@ def precompute_positions(
             state = json.loads(checkpoint_file.read_text(encoding="utf-8"))
         except Exception:
             state = None
+        if pb.state_has_read_errors(state):
+            state = None
     else:
         state = None
 
@@ -597,7 +599,8 @@ def precompute_positions(
             state_batch_calls = 0
 
         try:
-            checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+            if not pb.state_has_read_errors(state):
+                checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         except Exception:
             pass
 
