@@ -1,0 +1,47 @@
+{
+  "s1_mode": true,
+  "live": false,
+  "chain_id": 8453,
+  "rpc_endpoints": ["https://mainnet.base.org"],
+  "live_endpoint_hosts": ["mainnet.base.org"],
+  "live_host_id": "TBD_TIER1",
+  "key_path": "~/base/secrets/live_key",
+  "work_dir": "~/base/c112-s1",
+  "live_stop_file": "~/base/secrets/LIVE_STOP_BASE",
+  "contract_address": "0x0000000000000000000000000000000000000000",
+  "morpho_address": "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb",
+  "borrow_token_addresses": [
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "0x4200000000000000000000000000000000000006",
+    "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42",
+    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+  ],
+  "loan_token_addresses": [
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "0x4200000000000000000000000000000000000006",
+    "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42",
+    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf"
+  ],
+  "loan_token_decimals_by_address": {
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913": 6,
+    "0x4200000000000000000000000000000000000006": 18,
+    "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42": 6,
+    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf": 8
+  },
+  "loan_token_usd_by_address": {
+    "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913": 1.0,
+    "0x4200000000000000000000000000000000000006": 2538.65874251,
+    "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42": 1.11938703,
+    "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf": 83233.39896519
+  },
+  "s0_ledger_path": "~/base/c112/s0/continuous_signed.jsonl",
+  "eth_usd": 2538.65874251,
+  "eth_usd_feed_address": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+  "eth_usd_feed_decimals": 8,
+  "gas_limit": 1000000,
+  "expected_l1_fee_wei": 0,
+  "revert_probability": 0.5,
+  "min_balance_wei": 0,
+  "daily_gas_limit_usd": 4,
+  "prefetch_interval_s": 0.5
+}
