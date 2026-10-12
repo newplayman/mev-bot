@@ -35,3 +35,5 @@
 | 2026-10-11T23:24Z | C014-R2 中档回放改用 Rust engine 报价、禁执行后价回退、两口径×含/不含股票 | agy flash-high / 第二轮 | wt-c2liq-midtier | 进行中 | specs/C014-MIDTIER-R2.md |
 | 23:44Z | C014-R2 重派（首次 agy 传输错误 Remote end closed，0 产出，不计轮次） | agy flash-high | PID61558 | 进行中 | specs/C014-MIDTIER-R2.md |
 | 00:2xZ | C014-R2 改派 Haiku xhigh（agy 连续两次传输错误；接续未提交半成品 replay_engine.rs） | Haiku 子代理 | — | 接受 05790c34/384f9e13 | specs/C014-MIDTIER-R2.md |
+| 00:55Z | C015 状态漂移逐笔归因（c 态 traceCall 真值 vs engine；DRIFT/MATH/PATH/HOOK_TAX；修复后严格可达） | Haiku xhigh / 最高优先 | wt-c2liq-midtier | 进行中 | specs/C015-DRIFT.md |
+| 00:55Z | C016 hook 缺口做账（权限位、字节码聚类、人日、累计覆盖） | agy flash-medium | wt-c2liq-coverage / 见 dispatch | 进行中 | specs/C016-HOOK-GAP.md |
