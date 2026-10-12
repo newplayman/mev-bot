@@ -50,6 +50,9 @@ def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stoppe
     buffer = bytearray()
     last_clock_pair = None
     try:
+        try: from scripts.liq_wsnet.r028_feed_provider import signed_tx_fields
+        except Exception as exc: raise ValueError("UNKNOWN: signed_tx_fields import failed") from exc
+        stats = stats if stats is not None else {"calldata_parse_failures": 0, "event_count": 0}
         while not stopped.is_set():
             data = sock.recv(65536)
             if not data:
@@ -89,6 +92,7 @@ def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stoppe
                     last_clock_pair = pair
                     item = ("heartbeat", seq, row)
                 elif row.get("kind") == "event":
+                    stats["event_count"] = stats.get("event_count", 0) + 1
                     raw_tx = row.pop("raw_tx", None)
                     if not isinstance(raw_tx, str):
                         raise ValueError("UNKNOWN: required raw_tx missing from event")
@@ -110,7 +114,6 @@ def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stoppe
                         item = ("unknown", row.get("seq"), row)
                     else:
                         try:
-                            from scripts.liq_wsnet.r028_feed_provider import signed_tx_fields
                             row["to"], row["calldata"], _ = signed_tx_fields(bytes.fromhex(raw_tx[2:]))
                             row["selector"] = row["calldata"][:10].lower() if len(row["calldata"]) >= 10 else "0x"
                             row["calldata_length"] = (len(row["calldata"]) - 2) // 2
@@ -118,6 +121,7 @@ def read_sidecar(sock: socket.socket, events: queue.Queue, failure: list, stoppe
                             if stats is not None: stats["calldata_parse_failures"] = stats.get("calldata_parse_failures", 0) + 1
                             row.pop("calldata", None); row["selector"] = "0x"
                             if row.get("to") is None: row["tx_type_evidence"] = "contract_creation_signed_tx"
+                        if stats["event_count"] >= 50 and stats["calldata_parse_failures"] / stats["event_count"] > 0.05: raise ValueError(f"UNKNOWN: calldata parse failure rate {stats['calldata_parse_failures']}/{stats['event_count']}")
                         row["receiver_record_ready_monotonic_ns"] = record_ready_ns
                         row["python_json_parse_done_monotonic_ns"] = parse_done_ns
                         item = ("event", row.get("seq"), row)
