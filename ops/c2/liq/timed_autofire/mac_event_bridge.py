@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shlex
 import sys
 import tempfile
 import time
@@ -49,7 +50,8 @@ def main() -> int:
                        min(2700, int(cfg.get("max_runtime_seconds", 2700))))
         while time.time() < deadline:
             cmd = [cfg["ssh_bin"], "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-                   cfg["destination"], "python3", "-c", REMOTE_READ, cfg["remote_events"], str(state["offset"]), "1048576"]
+                   *cfg.get("ssh_args", []), cfg["destination"],
+                   shlex.join(["python3", "-c", REMOTE_READ, cfg["remote_events"], str(state["offset"]), "1048576"])]
             try:
                 cp = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=8, check=False)
                 if cp.returncode:

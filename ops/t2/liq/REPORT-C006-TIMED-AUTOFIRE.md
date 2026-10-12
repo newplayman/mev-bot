@@ -1,0 +1,16 @@
+[DONE] C006 已按本轮授权改名PROBE_STOP并启动守候；等待真实预测，未发探针
+- 新机18.188.1.151；04:58:10Z watcher PID91666/独立Mac守护87915；flock实测被持有、state.stopped=false。
+- PROBE_STOP改名PROBE_STOP.C006.disabled.20261012T045713Z（仅rename、不读内容）；LIVE_STOP与FEED_FROZEN保留。
+- runner保持99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef；资金核心不改，单路EIRA、零值自转账。
+- 两行未来FAKE独立时刻表：真实原helper生成配置exit0，原runner只读入口PREFLIGHT_PASS/key_opened=false；无--live/无发送。
+- 04:57:16Z预飞nonce/latest256；dry config SHAbea106e57bf8826e24f4ba520955620d819cae40c8a400db92b3a3bae88cbb84。
+- 修镜像/桥SSH密钥与远端命令引用；配置目录冲突用包装器，预飞缺入口参数用read-only包装器；原helper/runner不改。
+- 根远端24 passed in0.87s（原23+SSH真实子进程追加/同inode）；真实helper+预飞链路PASS。
+- watcher SHA0486be17dc6e35fd2770f2bb27e2e1e3323f6456ed2570aa4698ca6171cb64f9；所有代码SHA见T001/C006-LIVE-WATCH-START.json。
+- Mac镜像87389/guard87390（源未到只等待）；通知桥87391/guard87392，实际SSH读事件成功offset0/lag0。
+- 正式同inode镜像/home/ubuntu/ohio_research/c109/predicted_times.jsonl（0字节）；不填假预测、不替换生产输入。
+- 本轮watcher/mirror/bridge有界2700s，约05:43Z截止；守护只notify不自动重启。日运行≤20次/gas≤$1/累计≤$3至10/16。
+- 每次新配置→预飞SHA匹配→live；PROBE_STOP再次出现、UNKNOWN/未结nonce/预算不明立即阻断后续。
+- 共journal /home/ubuntu/ohio_research/c006-timed-autofire/timed-journal.jsonl；carry r046-budget-20261011T1017Z/budget-ledger.json不同文件，54历史累计$0.062774不清零。
+- 结果经Mac bridge追加gen/c108/probe_results.jsonl并notify；当前attempts=[]/events0，无广播。
+- 证据外置codex-t2/liq/C006-active-20261012T0457Z/；remote watcher.reviewed.json SHA0d68ce5c28b94fe2c509b2edb73526d8f176d1779dc516d154fe4c088cd13952。

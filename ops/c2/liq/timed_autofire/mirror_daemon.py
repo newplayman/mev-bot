@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shlex
 import sys
 import tempfile
 import time
@@ -51,8 +52,9 @@ def sync_once(cfg: dict, state: dict) -> None:
         state["source_ino"] = st.st_ino
         return
     cmd = [cfg["ssh_bin"], "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
-           cfg["destination"], "python3", "-c", REMOTE, cfg["remote_path"],
-           str(state["offset"]), str(state.get("remote_ino", 0))]
+           *cfg.get("ssh_args", []), cfg["destination"],
+           shlex.join(["python3", "-c", REMOTE, cfg["remote_path"],
+                       str(state["offset"]), str(state.get("remote_ino", 0))])]
     result = subprocess.run(cmd, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             timeout=8, check=False)
     if result.returncode:
@@ -87,6 +89,9 @@ def main() -> int:
         atomic(state_path, state)
         deadline = min(deadline, float(state["started_at"]) + min(2700, int(cfg.get("max_runtime_seconds", 2700))))
         while time.time() < deadline:
+            if not Path(cfg["source"]).exists():
+                time.sleep(max(1, min(10, int(cfg.get("poll_seconds", 2)))))
+                continue
             try:
                 sync_once(cfg, state)
                 atomic(state_path, state)

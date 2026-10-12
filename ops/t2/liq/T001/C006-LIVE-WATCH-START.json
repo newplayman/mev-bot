@@ -1,0 +1,95 @@
+{
+  "utc": "2026-10-12T05:00:57.955599+00:00",
+  "root_start": {
+    "pid": 91666,
+    "started_utc": "2026-10-12T04:58:10.374533+00:00",
+    "max_runtime_seconds": 2700,
+    "official_mirror_inode": 2895564,
+    "code_sha256": {
+      "watcher.py": "0486be17dc6e35fd2770f2bb27e2e1e3323f6456ed2570aa4698ca6171cb64f9",
+      "make_config_existing.py": "343a259cf92af044db5762c29a815e4759bf9105d11d96c147e4e3089372845e",
+      "preflight_readonly.py": "1093264c102da1b564227a024bfaa629f634ed20cdb9f86879c7754a45bc25af"
+    },
+    "config_sha256": "0d68ce5c28b94fe2c509b2edb73526d8f176d1779dc516d154fe4c088cd13952",
+    "feed_frozen": true
+  },
+  "dry_preflight": {
+    "dry_run": "/home/ubuntu/ohio_research/c006-timed-autofire/dry-preflight-20261012T045713Z",
+    "preflight_exit": 0,
+    "live_flag": false,
+    "schedule_scope": "two separate dryrun fixture future rows",
+    "runner_sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "proof": {
+      "status": "PREFLIGHT_PASS",
+      "runner_sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+      "config_sha256": "bea106e57bf8826e24f4ba520955620d819cae40c8a400db92b3a3bae88cbb84",
+      "generated_utc": "2026-10-12T04:57:16.906850+00:00",
+      "key_opened": false,
+      "chainId": 4663,
+      "nonce": 256,
+      "latest_nonce": 256,
+      "routes": {
+        "eira_az3": {
+          "identity": "PASS",
+          "readonly_reachability": "PASS",
+          "send_support": "UNKNOWN"
+        },
+        "blockrazor_us": {
+          "identity": "SKIPPED_SEND_ONLY",
+          "readonly_reachability": "HTTP400_EXPECTED",
+          "send_support": "UNKNOWN"
+        },
+        "rh_official": {
+          "identity": "PASS",
+          "readonly_reachability": "PASS",
+          "send_support": "UNKNOWN"
+        }
+      }
+    }
+  },
+  "stop_rename": {
+    "renamed_from": "/home/ubuntu/rh/secrets/PROBE_STOP",
+    "renamed_to": "/home/ubuntu/rh/secrets/PROBE_STOP.C006.disabled.20261012T045713Z",
+    "stop_exists": false,
+    "backup_exists": true,
+    "LIVE_STOP_exists": true,
+    "authority": "User explicitly rename PROBE_STOP and start C006"
+  },
+  "mac_jobs": {
+    "mirror": {
+      "pid": 87389,
+      "guard_pid": 87390,
+      "script": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/timed_autofire/mirror_daemon.py",
+      "config": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C006-active-20261012T0457Z/mirror.json"
+    },
+    "bridge": {
+      "pid": 87391,
+      "guard_pid": 87392,
+      "script": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/timed_autofire/mac_event_bridge.py",
+      "config": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C006-active-20261012T0457Z/bridge.json"
+    }
+  },
+  "watcher_guard": {
+    "guard_pid": 87915,
+    "remote_watcher_pid": 91666
+  },
+  "tests": "24 passed in 0.87s remote nice10/4GiB",
+  "code_sha256": {
+    "watcher.py": "0486be17dc6e35fd2770f2bb27e2e1e3323f6456ed2570aa4698ca6171cb64f9",
+    "mirror_daemon.py": "5a55d4f9b3756eb2875d1aacf64ea1e538b0950352c5aa0fbcd16ccb10e34fcd",
+    "mac_event_bridge.py": "45e55a6d907cd2d9a8736fcedc022be2442ce8b5ce66722b66748393dbd71520",
+    "make_config_existing.py": "343a259cf92af044db5762c29a815e4759bf9105d11d96c147e4e3089372845e",
+    "preflight_readonly.py": "1093264c102da1b564227a024bfaa629f634ed20cdb9f86879c7754a45bc25af",
+    "test_ssh_wiring.py": "eac44ff39c7cd5abdb55d81ee2d9a98a5760f5790e8ee5b69b95f75d1e9aaf70"
+  },
+  "verified_state": {
+    "watcher_alive": true,
+    "flock_held": true,
+    "stopped": false,
+    "attempts": 0,
+    "official_prediction_bytes": 0,
+    "feed_frozen": true,
+    "LIVE_STOP_exists": true,
+    "PROBE_STOP_exists": false
+  }
+}
