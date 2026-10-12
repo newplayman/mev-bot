@@ -39,3 +39,4 @@
 | 2026-10-12T06:20Z | B5 合约修复（二审表 + minProfit>0 合约强制 + 发送端按 S1 计算 ≥3×gas 含 revert 概率且 ≥$5） | codex t2-c112 | tools/base_liq | 排队（B4、P2 后）；修完 c2 复跑 mock+fork → 一级抽审 | REVIEW-CONTRACT-2ND_CN.md |
 | 2026-10-12T06:20Z | (a)1/3/4 与 S0 | 用户亲派 codex t2-c112 | — | 等通知后 c2 验收 | — |
 | 2026-10-12T06:40Z | (a)1/3/4 + S0（用户亲派 t2-c112）验收；(a)1–3 出结果后按顾问判定式（按费排序 且 崩盘日体量可与 transmit 同块 → k=0 可达，否则回 k≥1 原账）给结论 → [DONE] 一级 | c2 验收 | codex t2-c112 | 等通知；codex 队列另有 B4b → P2 → B5 | — |
+| 2026-10-12T06:15Z | B5 一级抽审 ACCEPT；(a)2 ACCEPT（700k gas R=0 18/20）。执行栈冻结：只剩 B5b（idx94 minProfit>0 + included_fb_index）→ c2 复跑 fork 即收 | codex t2-c112 | tools/base_liq | B5b 进行中；之后等 (a)1/3/4 + S0 | — |
