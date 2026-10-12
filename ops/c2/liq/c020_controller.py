@@ -41,6 +41,11 @@ def _checked_gate(backend, name: str, expected: str, callback):
         _record_gate(backend,name,expected,f'{type(exc).__name__}: blocked','FAIL')
         raise
     if isinstance(result,str): actual=result
+    elif isinstance(result,dict) and 'config' in result:
+        actual=json.dumps({'prepared_fields':sorted(result),
+            'journal_type':type(result.get('journal')).__name__,
+            'adapter_type':type(result.get('adapter')).__name__,
+            'credential_references':'used_not_printed'},sort_keys=True)
     elif isinstance(result,(dict,list,int,float,bool)): actual=json.dumps(result,sort_keys=True,default=str)
     elif result is None: actual='PASS'
     else: actual=f'{type(result).__name__} ready'

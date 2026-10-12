@@ -131,6 +131,15 @@ def test_rehearsal_arm_and_prearm_drain_uses_received_golden_trigger_only():
     assert [g['name'] for g in backend.gates]==['ARM sequence cutoff','PRE_ARM_DRAIN']
     assert all(g['status']=='PASS' for g in backend.gates)
 
+def test_gate_report_never_serializes_auth_reference_from_prepared_config():
+    backend=FakeBackend()
+    auth_ref='/private/reference/must-not-print'
+    prepared={'config':{'canonical_rpc':{'auth':{'type':'bearer_file','path':auth_ref}}},
+              'adapter':object(),'journal':object(),'target_pool':'pool'}
+    c._checked_gate(backend,'fresh preflight, evidence, nonce and budget bindings','PASS',lambda:prepared)
+    assert auth_ref not in json.dumps(backend.gates)
+    assert backend.gates[0]['actual'].startswith('{"adapter_type"')
+
 
 def test_controller_fail_closed_path_emits_blocked_notification():
     class UnknownFeedBackend(FakeBackend):

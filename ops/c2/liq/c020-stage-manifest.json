@@ -184,10 +184,10 @@
   "candidate_sha256": {
     "ops/c2/liq/c020-config.template.json": "07dca11046b954752415e52b1fc1316ba566a00bd393834c61895aee453d0cf3",
     "ops/c2/liq/c020_approved_v2/r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
-    "ops/c2/liq/c020_controller.py": "36a769ed60db1f0cc69995efa38aa331b911107bfbcaee35bb89577043813c98",
+    "ops/c2/liq/c020_controller.py": "11b13a812da7d6af09d07728e0fac941a68f80c0fa6919b313d8e06badd218db",
     "ops/c2/liq/feedguard/make_c020_batch1_config.py": "2840f2cfaec58d227c35e70c94b6d35770c13fc6902ac45aace34f9c273771e2",
     "ops/c2/liq/tests/fixtures-c024-golden-event.json": "8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a",
-    "ops/c2/liq/tests/test_c020_controller.py": "4d439178196d8749f12664fa4e46ee2e883c99ed56f7c4d850842cbd1447320c",
+    "ops/c2/liq/tests/test_c020_controller.py": "cbfc8bbf671c5e7f1ae9ab7830c34c687efd6fddc7bac5b29225276d08ba6d7c",
     "ops/c2/liq/tests/test_c020_production_e2e.py": "e3cf43b78d002d76aa42a42cbafd29cb87a6f48d0985886554d6cd8be448bdf9",
     "ops/c2/liq/tests/test_c033d_runner_pins.py": "3d8fc08647afdd86c18ea5d36c4bfac5505cdd2a9087fe7488ecfa40761f00dd",
     "ops/c2/liq/tests/test_make_c020_batch1_config.py": "ce1d6d0edd3164329fd557e319b3d3e408a48e38f96ba1e0fa4721a5c5b55b13",
