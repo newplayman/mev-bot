@@ -39,3 +39,4 @@
 | 00:55Z | C016 hook 缺口做账（权限位、字节码聚类、人日、累计覆盖） | agy flash-medium | wt-c2liq-coverage / 见 dispatch | 接受 69a56a04 | specs/C016-HOOK-GAP.md |
 | 01:35Z | C015 PATH 13 笔可修性（原因分类、可捕获子集 $、人日） | Haiku high | 2649622 | 接受：可修仅 $1.59/窗口，建议不修 | — |
 | 01:35Z | C017 10/12 盘中窗口全管线重跑（采集→slack→覆盖→C014 engine 回放→C015 漂移；三档×两股票×两覆盖；大单尾部单列） | 待 10/12 20:15Z 提醒后派 Haiku xhigh | — | 待窗口 | specs/C017-1012-RERUN.md |
+| 02:05Z | C018 两个动态费率 hook（离线支持 + 严格回放） | Haiku xhigh | 2f5a07c8/5e19a7b9 | 接受 | specs/C018-DYNFEE-HOOKS.md |
