@@ -78,3 +78,11 @@
 | 2026-10-12T12:2xZ | 第一期代币安全属性 | agy flash-medium | 30726 | ACCEPT：可升级代理 = cbBTC/cbETH/weETH/wstETH；暂停黑名单 = cbBTC/weETH；c2 cast 复核一致 | REPORT-C112-PHASE1-TOKENSEC.md |
 | 2026-10-12T12:2xZ | 体检① C108 覆盖率对账 + 只读补扫器 | agy flash-medium | wt-gen-c108-wsnet-shadow / PID 52304 | 运行中 | DATA/gen/c2/c108-recon/ |
 | 2026-10-12T12:2xZ | 体检② AMD 长跑 PID 清点 | c2 只读 | — | DONE：无无主作业；暂停主因 = 节点 syncing 556 次 | REPORT-AMD-PID-CENSUS.md |
+| 2026-10-12T12:3xZ | 第一期深度 r1 | agy flash-medium | 30766 | agy 把脚本挂后台后退出（后台被终止，0 结果）；脚本 424 行可用 → c2 小修（滑点参考改同块 $10 报价，旧 G2 参考已过时数小时）并前台运行 | depth/run.out |
+| 2026-10-12T12:2xZ | 体检① C108 对账 | agy flash-medium | 52304 | ACCEPT：wsNET 清算 0（c2 独立复核：已知块可检出、全区间 0）；影子按完整区间判清算；逐块覆盖 13.3%；补扫器 --loop 常驻 AMD PID 3901062 | REPORT-C108-RECON.md |
+| 2026-10-12T12:40Z | P1 G3 赛跑：agy r2（20002）+ Haiku xhigh 子代理只做 G3a（清算算术 + ≥3 笔真实对账 ≤2%） | agy / Haiku | wt-gen-c112-g3 / wt-gen-c112-g3h | 运行中；先过者用，另一个停 | SPEC_G3_CN.md |
+| 2026-10-12T12:40Z | P2 实盘配置 s1_config.live.json + prelaunch_check.py（只读） | agy flash-medium | wt-gen-c112-p2 / PID 67360 | 运行中 | DATA/gen/c2/c112/p2/ |
+| 2026-10-12T12:40Z | P3 fork 彩排 部署→LIVE 发送→对账→停机 | codex t2-c112（tmux） | ops/t2/c112/SPEC-P3-FORK-REHEARSAL_CN.md | 已派 | — |
+| 2026-10-12T12:40Z | P4 10/08 真实回放产出本可发送 | agy | — | 等 G3a | — |
+| 2026-10-12T12:40Z | P5 S0 持续影子新机就绪 | c2 | 新机 | 进行中 | — |
+| 2026-10-12T12:40Z | P6 第一期深度 | c2 前台跑（agy r1 后台被杀） | Mac | 运行中 | depth/run.out |
