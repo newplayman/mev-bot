@@ -56,3 +56,4 @@
 | 2026-10-12T10:58Z | GE-W1 G-013 越线窗口 1 报告（离线读 ge_g013_crossing/out，零网络） | agy flash-medium | wt-gen-g013 / PID 81474，守护 81691 | 运行中（守护 81591 指错 PID 误发过一次 DONE） | ge_g013_crossing/out_report/ |
 | 2026-10-12T11:00Z | c112-sync 已由用户重启（Mac PID 81369，heartbeat 10:37Z 新鲜），第 2 项关闭 | 一级/用户 | — | DONE | — |
 | 2026-10-12T11:2xZ | F123 验收 | c2 | — | ACCEPT：32/32 + forge mock 18/18；残留 2 条低风险 | REVIEW-F123_CN.md |
+| 2026-10-12T11:3xZ | GE-W1 报告验收 | agy flash-medium | — | ACCEPT 有界：越线 538 块无清算无补仓；判定改低成本待命；窗口 2 10/22 照常 | docs/onchain-research/gen/GE_G013_CROSSING_CN.md |

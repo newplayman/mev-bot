@@ -1,14 +1,12 @@
-# G-E: G013 条件越线观察与实测报告
+# GE 窗口 1 观测分析报告（G-013 ynETHx/msETH 条件越线）
 
-- **执行基线与区块**: 2026-10-11T06:16:29Z; ETH #26167355 (`0x67d5...1062`); Base #52455015 (`0x9664...b250`)
-- **外置产出路径**: `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/ge_g013_crossing/out`
-- **两样本最新状态与健康因子**:
-  - **ETH ynETHx/msETH** (`0x14bC...4550`): 抵押 700 ynETHx, 借款 701.59 msETH; IRM利率 8624796058 wad; [onchain_settled] HF=1.002492, [accurate_accrued] HF=1.000632 (预测: 10-12T01:58:35Z, 窗口: 10-11T22:58:35Z–10-12T04:58:35Z)。
-  - **Base USDe/USDC** (`0x6075...2b72`): 抵押 372.6k USDe, 借款 340.5k USDC; IRM利率 1346814335 wad; [onchain_settled] HF=1.001374, [accurate_accrued] HF=1.001374 (预测: 10-22T23:58:43Z, 窗口: 10-22T20:58:43Z–10-23T02:58:43Z)。
-- **网络与预算指标**: 基线消耗 30 HTTP (含旧14累计, <=100), 总预算 <=10000 (ETH/Base各<=4500, 初始<=1000); 每次dispatch均事前查预算 (防999/9999越界); <=0.5rps; 等待期间零RPC; 429立即中止并通知。
-- **原始数据与事件审计**: 完整响应body外置持久化于 `bodies/<sha256>.body`; 校验response_id拒绝mismatch; 官方EventsLib严格解析 (WithdrawCollateral之caller在data[0:64], onBehalf在topic2); 日志扫描遇gap不跳步已证cursor; 净利标记为 **UNKNOWN**。
-- **调度启动命令 (父验收后挂起)**:
-  - `nohup python3 tools/onchain_research/gen_ge_g013_crossing.py --mode schedule > /Volumes/My\ Passport/Local-Migrations/onchain-research-data/gen/ge_g013_crossing/out/schedule.stdout.log 2>&1 &`
-  - 启动生成 `armed.json` (记录PID/窗口/源码SHA), 硬结束 2026-10-23T03:05:00Z; 跨重启不重复执行已完成窗口; 支持 `cancel.marker` 退出。
+1. **HF轨迹**：首次 accurate_accrued.hf<1 发生于区块 #26173605（UTC 2026-10-12T03:09:59Z，HF=0.9999991679，来源：`observations.jsonl` L105，`state.json` L6），较预测越线点（2026-10-12T01:58:35Z）偏差 +4284 秒；onchain_settled.hf 窗口内恒为 1.0001775150，首次<1 为 UNKNOWN/未发生（无链上结算，来源：`observations.jsonl` L1-149）。
+2. **清算情况**：窗口内无清算。证据：borrowShares 恒为 663170241850122040486327946，collateral 恒为 700000000000000000000（全程无骤减，来源：`observations.jsonl` L1-149）；raw_responses 中 eth_getLogs 事件为空，越线后经历 538 个块（#26173605 至 #26174143）仍无清算。
+3. **补仓/还款**：窗口内无补仓或还款，非清算变动量为 0（borrowShares 与 collateral 全程零变化，来源：`observations.jsonl` L1-149）。
+4. **覆盖情况**：记录 3 处网络中断缺口：[26173078, 26173090]（01:27:44Z）、[26173619, 26173631]（03:16:13Z）、[26174117, 26174128]（04:56:03Z）（来源：`coverage_gaps.jsonl` L1-3）；预测与实际越线点均未落在缺口内，覆盖完好；ledger 请求总数 1545，错误数 24，成功数 1521（来源：`ledger.jsonl` L1-1545）。
+5. **第二窗口计划**：Base USDe/USDC（2026-10-22T23:58:43Z）仍在计划内。状态为 PENDING，调度器进程 PID 85109 处于休眠待命状态（来源：`state.json` L5，`schedule.stdout.log` L9-10）。
+6. **一句话判定**：【放弃】——此类利息倒计时头寸虽链下计息越线达 538 块，但因链上缺乏外部交互计息且抵押品 DEX 流动性匮乏，全网无 bot 发起清算，我方即使闪电贷介入亦无稳定可达净利，无可抓机会。
 
-二级最终有界验收：source16/main19tests；新增16bodySHA/ID和2样本HF整数重算通过，旧14snippet不可验证但计入预算30。父有限小修dispatch预日志/孤儿计数、receipt绑定/429停止、accrued首次越线、缺gasUNKNOWN；未来事件覆盖、原生流/净利UNKNOWN。未作第三审；启动用外置固定SHA脚本，窗口前等待不RPC，结束/异常PID守护notify。
+### c2-gen 验收（2026-10-12，执行器 agy flash-medium，一轮）
+- ACCEPT 有界。父复算一致：首个 accrued HF<1 = observations L105 / 块 26173605 / 03:09:59Z；settled HF 全程 ≥1；borrowShares 与 collateral 149 行恒定；getLogs 595 次全空；ledger 1545 = 200×1521 + 传输失败 24；state eth_window COMPLETED、base_window PENDING。
+- 更正：第 6 条"抵押品 DEX 流动性匮乏"无本次数据支撑，删去该理由；判定依据仅为"越线 538 块（约 1.8 h）全网无清算、无补仓"——链上 HF 需有人触发 accrue 才 <1，可清算窗口存在但无人抢，单笔规模/净利 UNKNOWN。判定维持 G-015「低成本待命」而非「放弃」：窗口 2（Base USDe/USDC 10/22 23:58Z）照常观察，看 Base 上是否同样无人清算。
