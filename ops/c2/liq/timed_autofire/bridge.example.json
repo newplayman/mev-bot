@@ -1,6 +1,7 @@
 {
   "destination": "ubuntu@18.188.1.151",
   "ssh_bin": "/usr/bin/ssh",
+  "ssh_args": ["-i", "/Users/bendu/.ssh/aws-rh.pem"],
   "remote_events": "/home/ubuntu/ohio_research/c006-timed-autofire/events.jsonl",
   "local_event_log": "/Volumes/My Passport/Local-Migrations/codex-t2/logs/c006-events.jsonl",
   "probe_results_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c108/probe_results.jsonl",

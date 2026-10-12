@@ -41,9 +41,12 @@ def stop_present(paths: list[str]) -> str | None:
 
 
 def validate(cfg: dict, state: dict) -> str | None:
-    if stop_present(cfg["stop_paths"]): return "STOP present: " + str(stop_present(cfg["stop_paths"]))
+    if stop_present(cfg["stop_paths"]): return "PROBE_STOP present: " + str(stop_present(cfg["stop_paths"]))
     if time.time() >= float(cfg["hard_cutoff_epoch"]): return "hard cutoff reached"
-    if state.get("stopped"): return "watcher persistent stopped state"
+    financial = json.loads(Path(cfg["watcher_state"]).read_text())
+    if financial.get("stopped"): return "watcher persistent stopped state"
+    if financial.get("terminal_failure"): return "watcher terminal failure: " + str(financial["terminal_failure"])
+    state = financial
     if watcher.attempts_today(state) >= int(cfg.get("daily_attempt_cap", 20)): return "daily attempt cap"
     try:
         digest = hashlib.sha256(Path(cfg["runner_path"]).read_bytes()).hexdigest()
@@ -60,6 +63,105 @@ def validate(cfg: dict, state: dict) -> str | None:
     return None
 
 
+def remote_probe_stop(cfg: dict) -> tuple[bool | None, str]:
+    argv = [cfg["ssh_bin"], "-T", "-i", cfg["ssh_key_path"], "-o", "BatchMode=yes",
+            "-o", "ConnectTimeout=3", cfg["ssh_destination"],
+            "python3 -c " + __import__("shlex").quote(
+                "import os; print('STOP' if os.path.exists(" + repr(cfg["remote_probe_stop_path"]) + ") else 'CLEAR')")]
+    try:
+        cp = subprocess.run(argv, capture_output=True, timeout=4, check=False)
+    except (OSError, subprocess.TimeoutExpired): return None, "remote STOP check UNKNOWN"
+    if cp.returncode: return None, "remote STOP check UNKNOWN"
+    out = cp.stdout.decode(errors="replace").strip()
+    return (True, "remote PROBE_STOP") if out == "STOP" else ((False, "") if out == "CLEAR" else (None, "remote STOP check UNKNOWN"))
+
+
+def run_jobs(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
+    """Own and renew concurrent Ohio/Mac jobs; each job's existing state file is preserved."""
+    path = Path(cfg["supervisor_state"])
+    state = json.loads(path.read_text()) if path.exists() else {"version": 1, "stopped": False, "jobs": {}, "hour_launches": []}
+    # A reservation without a known child status is never adopted as normal or relaunched.
+    if any(j.get("rounds") and j["rounds"][-1].get("status") in ("RESERVED", "RUNNING") for j in state.get("jobs", {}).values()):
+        state.update(stopped=True, stop_reason="supervisor restart with child status UNKNOWN"); atomic(path, state); return 3
+    if state.get("stopped"): return 3
+    if float(state.get("next_launch_at", 0)) > clock(): sleep(float(state["next_launch_at"]) - clock())
+    children = {}
+    try:
+        if cfg.get("financial_validation", True):
+            reason = validate(cfg, state)
+            if reason: raise RuntimeError(reason)
+        for j in cfg["jobs"]:
+            if j.get("stop_mode", "local") == "local" and stop_present(j["stop_paths"]): raise RuntimeError("PROBE_STOP present before launch")
+            if j.get("stop_mode") == "remote":
+                remote, why = remote_probe_stop(j)
+                if remote is None or remote: raise RuntimeError(why or "remote PROBE_STOP")
+        for job in cfg["jobs"]:
+            jstate = state.setdefault("jobs", {}).setdefault(job["name"], {"rounds": []})
+            duration = int(job.get("first_round_seconds", cfg.get("round_seconds", 2700))) if not jstate["rounds"] else int(job.get("round_seconds", cfg.get("round_seconds", 2700)))
+            jstate["rounds"].append({"status": "RESERVED", "started_at": now_iso()}); atomic(path, state)
+            child = subprocess.Popen(job["argv"] + ["--round-deadline-epoch", str(min(clock()+min(2700, duration), float(cfg["hard_cutoff_epoch"])))],
+                                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            children[job["name"]] = child
+            jstate["rounds"][-1].update(pid=child.pid, status="RUNNING")
+            atomic(path, state)
+        while children:
+            now = clock()
+            if now >= float(cfg["hard_cutoff_epoch"]): raise RuntimeError("hard cutoff reached")
+            bad = validate(cfg, state) if cfg.get("financial_validation", True) else None
+            stop_cfg = next((j for j in cfg["jobs"] if j.get("stop_mode", "local") == "local"), None)
+            stop = stop_present(stop_cfg["stop_paths"]) if stop_cfg else None
+            remote_cfg = next((j for j in cfg["jobs"] if j.get("stop_mode") == "remote"), None)
+            if remote_cfg:
+                remote, why = remote_probe_stop(remote_cfg)
+                if remote is None: raise RuntimeError(why)
+                if remote: raise RuntimeError(why)
+            if bad or stop: raise RuntimeError(bad or ("PROBE_STOP present: " + str(stop)))
+            for name, child in list(children.items()):
+                if child.poll() is None: continue
+                code = child.wait(); job = next(j for j in cfg["jobs"] if j["name"] == name)
+                js = json.loads(Path(job["state_path"]).read_text())
+                jr = state["jobs"][name]["rounds"][-1]
+                jr.update(exit_code=code, finished_at=now_iso())
+                normal = code == 0 and js.get("round_exit", {}).get("kind") == "NORMAL_DEADLINE" and not js.get("stopped") and not js.get("terminal_failure")
+                if not normal: raise RuntimeError(name + " exit UNKNOWN/non-normal")
+                jr["status"] = "NORMAL_DEADLINE"; del children[name]
+                hour = [t for t in state.get("hour_launches", []) if now-t < 3600]
+                while len(hour) >= int(cfg.get("hourly_renewal_cap", 4)) and clock() < float(cfg["hard_cutoff_epoch"]):
+                    sleep(min(max(1, float(cfg.get("poll_seconds", 2))), max(1, hour[0]+3600-clock())))
+                    now = clock(); hour = [t for t in hour if now-t < 3600]
+                if clock() >= float(cfg["hard_cutoff_epoch"]): raise RuntimeError("hard cutoff reached")
+                sleep(max(5, float(cfg.get("min_renewal_spacing_s", 5))))
+                job = next(j for j in cfg["jobs"] if j["name"] == name)
+                restart_reason = validate(cfg, state) if cfg.get("financial_validation", True) else None
+                if restart_reason: raise RuntimeError(restart_reason)
+                if job.get("stop_mode", "local") == "local" and stop_present(job["stop_paths"]): raise RuntimeError("PROBE_STOP before renewal")
+                if job.get("stop_mode", "local") == "remote":
+                    remote, why = remote_probe_stop(job)
+                    if remote is None or remote: raise RuntimeError(why or "remote PROBE_STOP")
+                stamp = clock(); hour.append(stamp); state["hour_launches"] = hour
+                state["next_launch_at"] = stamp + max(5, float(cfg.get("min_renewal_spacing_s", 5)))
+                state["jobs"][name]["rounds"].append({"status": "RESERVED", "started_at": now_iso()}); atomic(path, state)
+                sleep(max(5, float(cfg.get("min_renewal_spacing_s", 5))))
+                gate = validate(cfg, state) if cfg.get("financial_validation", True) else None
+                if gate: raise RuntimeError(gate)
+                if job.get("stop_mode", "local") == "local" and stop_present(job["stop_paths"]): raise RuntimeError("PROBE_STOP before renewal spawn")
+                if job.get("stop_mode") == "remote":
+                    remote, why = remote_probe_stop(job)
+                    if remote is None or remote: raise RuntimeError(why or "remote PROBE_STOP before renewal spawn")
+                child = subprocess.Popen(job["argv"] + ["--round-deadline-epoch", str(min(clock()+min(2700, int(job.get("round_seconds", cfg.get("round_seconds", 2700)))), float(cfg["hard_cutoff_epoch"])))], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                state["jobs"][name]["rounds"][-1].update(pid=child.pid, status="RUNNING"); atomic(path, state); children[name] = child
+            sleep(min(2, float(cfg.get("poll_seconds", 1))))
+        return 0
+    except Exception as e:
+        # Preserve evidence and stop only process groups launched by this supervisor.
+        exits = {name: terminate_owned(p, float(cfg.get("term_grace_s", 5))) for name, p in children.items()}
+        for name, code in exits.items():
+            state["jobs"][name]["rounds"][-1].update(status="STOPPED", exit_code=code, finished_at=now_iso())
+        state.update(stopped=True, stop_reason=str(e), child_exits=exits, updated_at=now_iso()); atomic(path, state)
+        append(Path(cfg["event_log"]), {"ts": now_iso(), "message": "[BLOCKED] C006 supervisor " + str(e)})
+        return 3
+
+
 def terminate_owned(proc: subprocess.Popen, grace: float) -> int | None:
     if proc.poll() is not None: return proc.returncode
     try: os.killpg(proc.pid, signal.SIGTERM)
@@ -69,10 +171,14 @@ def terminate_owned(proc: subprocess.Popen, grace: float) -> int | None:
 
 
 def run(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
+    if cfg.get("jobs"):
+        return run_jobs(cfg, clock, sleep)
     state_path = Path(cfg["supervisor_state"])
     state = json.loads(state_path.read_text()) if state_path.exists() else {
         "version": 1, "rounds": [], "stopped": False, "next_round_at": 0,
         "hour_launches": [], "day_attempts": {}}
+    if state.get("rounds") and state["rounds"][-1].get("status") in ("RESERVED", "RUNNING"):
+        state.update(stopped=True, stop_reason="supervisor restart with child status UNKNOWN"); atomic(state_path, state); return 3
     if state.get("stopped"): return 3
     while clock() < float(cfg["hard_cutoff_epoch"]):
         reason = validate(cfg, state)
@@ -83,28 +189,35 @@ def run(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
         delay = max(float(state.get("next_round_at", 0)) - clock(), 0)
         if delay: sleep(min(delay, float(cfg.get("poll_seconds", 1)))); continue
         hour = [t for t in state.get("hour_launches", []) if clock() - t < 3600]
-        if len(hour) >= int(cfg.get("hourly_renewal_cap", 4)):
+        renewing = bool(state["rounds"])
+        if renewing and len(hour) >= int(cfg.get("hourly_renewal_cap", 4)):
             state["hour_launches"] = hour; atomic(state_path, state); sleep(1); continue
         # Reserve before spawn: a crash cannot create a burst on restart.
-        stamp = clock(); hour.append(stamp); state["hour_launches"] = hour
+        stamp = clock()
+        if renewing: hour.append(stamp)
+        state["hour_launches"] = hour
         day = dt.datetime.fromtimestamp(stamp, dt.timezone.utc).date().isoformat()
         state.setdefault("day_attempts", {})[day] = int(state["day_attempts"].get(day, 0)) + 1
-        if state["day_attempts"][day] > int(cfg.get("daily_supervisor_round_cap", 20)):
-            state.update(stopped=True, stop_reason="daily supervisor round cap", updated_at=now_iso())
-            atomic(state_path, state); return 3
+        state.setdefault("day_attempts", {}).setdefault(day, 0)
         state["next_round_at"] = stamp + max(5, float(cfg.get("min_renewal_spacing_s", 5)))
         state["rounds"].append({"pid": None, "started_at": now_iso(), "status": "RESERVED"})
         atomic(state_path, state)
-        round_deadline = min(clock() + min(2700, int(cfg.get("round_seconds", 2700))),
+        duration = int(cfg.get("first_round_seconds", cfg.get("round_seconds", 2700))) if len(state["rounds"]) == 1 else int(cfg.get("round_seconds", 2700))
+        round_deadline = min(clock() + min(2700, duration),
                              float(cfg["hard_cutoff_epoch"]))
         child = subprocess.Popen(cfg["watcher_argv"] + ["--round-deadline-epoch", str(round_deadline)], start_new_session=True, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
         state["rounds"][-1].update(pid=child.pid, status="RUNNING"); atomic(state_path, state)
         while child.poll() is None:
-            if stop_present(cfg["stop_paths"]):
+            try:
+                watcher_state = json.loads(Path(cfg["watcher_state"]).read_text())
+                active_failure = validate(cfg, state)
+            except (OSError, ValueError, json.JSONDecodeError):
+                watcher_state, active_failure = {}, "watcher state UNKNOWN"
+            if stop_present(cfg["stop_paths"]) or active_failure or watcher_state.get("stopped") or watcher_state.get("terminal_failure"):
                 code = terminate_owned(child, float(cfg.get("term_grace_s", 5)))
                 state["rounds"][-1].update(status="STOPPED", exit_code=code, finished_at=now_iso())
-                state.update(stopped=True, stop_reason="STOP appeared during owned round",
+                state.update(stopped=True, stop_reason=active_failure or watcher_state.get("terminal_failure") or "PROBE_STOP appeared during owned round",
                              child_exit=code, updated_at=now_iso()); atomic(state_path, state)
                 append(Path(cfg["event_log"]), {"ts": now_iso(), "message": "[BLOCKED] C006 supervisor STOP during round"})
                 return 3
@@ -116,7 +229,7 @@ def run(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
         code = child.wait()  # Actual status from this Popen only; adopted/gone PID is never normal.
         ws = json.loads(Path(cfg["watcher_state"]).read_text())
         state["rounds"][-1].update(exit_code=code, finished_at=now_iso())
-        failure = validate(cfg, ws)
+        failure = validate(cfg, state)
         normal = code == 0 and ws.get("round_exit", {}).get("kind") == "NORMAL_DEADLINE" and not failure and not ws.get("stopped") and not ws.get("terminal_failure")
         if not normal:
             why = failure or ws.get("terminal_failure") or ("watcher stopped" if ws.get("stopped") else "exit status UNKNOWN/non-normal")
@@ -126,6 +239,7 @@ def run(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
             append(Path(cfg["event_log"]), {"ts": now_iso(), "message": "[BLOCKED] C006 supervisor " + why})
             return 3
         state["rounds"][-1]["status"] = "NORMAL_DEADLINE"
+        state["next_round_at"] = stamp + max(5, float(cfg.get("min_renewal_spacing_s", 5)))
         atomic(state_path, state)
         state = json.loads(state_path.read_text())
         sleep(max(5, float(cfg.get("min_renewal_spacing_s", 5))))

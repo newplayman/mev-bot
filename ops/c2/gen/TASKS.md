@@ -32,3 +32,4 @@
 | 2026-10-12T02:30Z | C112-B 份额测量 1–2（k=1 竞争者数 + 赢家块内序号 / 优先费，≤2k CU） | Haiku（AMD guard） | 子代理 / AMD c112_backtest/share | ACCEPT（c2 按 to 去重复算）：块 L 竞争合约中位 8；赢家先到 66%$、最高优先费仅 17%；份额基线 $370–580/月 | SPEC-C112-B §4 |
 | 2026-10-12T03:50Z | **key2 限额（一级）**：已用 679k/800k；余额只给决策必需查询；影子/回测走 publicnode 等免费端点；≥760k 立即停用并报一级。C112-B 立项待用户批准 Base 零值探针 | c2 | — | 生效：当前无 key2 作业在跑（AMD 空），7d 影子 key2=0 | — |
 | 2026-10-12T05:00Z | C112-P 零值探针代码（keygen/preflight/probe，日 gas ≤$1、累计 ≤$5，停止开关）+ C112-B 合约/发送端（fork 测试，不上主网） | codex t2-c112（gpt-6-luna medium，tmux，用户批准真实交易代码） | codex / tools/base_liq/ | P1→B1 进行中；fork 用例需 c2 起计数代理（≤30k CU） | ops/t2/c112/SPEC-*.md |
+| 2026-10-12T06:10Z | C112-P 零值探针实跑（新机，FB 20 / NH 20） | c2 执行（codex 沙箱无 SSH） | 新机 ~/base/c112p | DONE：FB R=0 19/20、NH R=1 20/20；费用 5.1e-6 ETH；立项式 R=0 重算 → REPORT-C112-A §7–8 | DATA/gen/c2/c112/probe/ |

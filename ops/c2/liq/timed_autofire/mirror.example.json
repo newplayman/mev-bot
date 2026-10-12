@@ -3,6 +3,7 @@
   "source_prefix": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c108/",
   "destination": "ubuntu@18.188.1.151",
   "ssh_bin": "/usr/bin/ssh",
+  "ssh_args": ["-i", "/Users/bendu/.ssh/aws-rh.pem"],
   "remote_path": "/home/ubuntu/ohio_research/c006-timed-autofire/predicted_times.jsonl",
   "state_file": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/c006-mirror-state.json",
   "guard_lock": "/Volumes/My Passport/Local-Migrations/codex-t2/tmp/c006-mirror.guard",

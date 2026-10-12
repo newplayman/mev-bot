@@ -105,9 +105,28 @@ def test_unresolved_nonce_and_nonzero_4xx_style_runner_stops(tmp_path):
     pre = bindir / "p.py"; pre.write_text("import pathlib,sys,json,hashlib;p=pathlib.Path(sys.argv[sys.argv.index('--config')+1]);h=hashlib.sha256(p.read_bytes()).hexdigest();(p.parent/'preflight.json').write_text(json.dumps({'status':'PREFLIGHT_PASS','config_sha256':h,'runner_sha256':'" + "a"*64 + "','key_opened':False}));print('PREFLIGHT_PASS')")
     runner = bindir / "r.py"; runner.write_text("import sys;print('HTTP 400 unresolved nonce');sys.exit(4)")
     cfg.update(make_config_argv=[sys.executable,str(maker)],preflight_argv=[sys.executable,str(pre)],runner_argv=[sys.executable,str(runner)])
+    st=w.load_state(Path(cfg["state_file"]))
+    st["attempts"]=[{"date":w.date_key(time.time()),"pred_id":f"prior-{i}"} for i in range(19)]
+    w.atomic_json(Path(cfg["state_file"]),st)
     src.write_text(json.dumps(row())+"\n")
     w.process(cfg, w.load_state(Path(cfg["state_file"])))
-    assert w.load_state(Path(cfg["state_file"]))["stopped"]
+    ended=w.load_state(Path(cfg["state_file"]))
+    assert ended["stopped"] and w.attempts_today(ended)==20
+
+
+def test_preflight_failure_is_immediate_terminal_and_keeps_next_row_undispatched(tmp_path):
+    cfg,src,_=setup(tmp_path,root_live_activation=True)
+    bindir=tmp_path/"terminal-bin";bindir.mkdir()
+    maker=bindir/"make.py"
+    maker.write_text("import json,pathlib,sys,datetime;p=pathlib.Path(sys.argv[1])/'r028-live-config.json';p.write_text(json.dumps({'trigger_source':'timed','timed_lead_mode':'rotate','timed_leads_ms':[0,50,100,200],'timed_min_lead_s':3,'route_arms':['eira_az3'],'eth_usd_asof_utc':datetime.datetime.now(datetime.timezone.utc).isoformat(),'eth_usd_max_age_seconds':3600}))")
+    pre=bindir/"pre.py";pre.write_text("import pathlib,sys,json;p=pathlib.Path(sys.argv[sys.argv.index('--preflight-output')+1]);p.write_text(json.dumps({'status':'FAIL'}));print('PREFLIGHT_FAIL')")
+    cfg.update(make_config_argv=[sys.executable,str(maker)],preflight_argv=[sys.executable,str(pre)])
+    src.write_text(json.dumps(row("first"))+"\n"+json.dumps(row("second"))+"\n")
+    st=w.load_state(Path(cfg["state_file"]))
+    w.process(cfg,st)
+    ended=w.load_state(Path(cfg["state_file"]))
+    assert ended["stopped"] and ended["terminal_failure"]=="preflight not PASS"
+    assert "second" in ended["pending"] and not ended["attempts"]
 
 
 def test_run_timeout_and_per_run_cap(tmp_path, monkeypatch):

@@ -35,8 +35,8 @@ def append(path: Path, row: dict) -> None:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(); ap.add_argument("--config", required=True)
-    cfg = json.loads(Path(ap.parse_args().config).read_text())
+    ap = argparse.ArgumentParser(); ap.add_argument("--config", required=True); ap.add_argument("--round-deadline-epoch", type=float)
+    a = ap.parse_args(); cfg = json.loads(Path(a.config).read_text())
     lock_path = Path(cfg["guard_lock"]); lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+") as lock:
         try: fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -44,10 +44,11 @@ def main() -> int:
         pid = Path(cfg["pid_file"]); pid.parent.mkdir(parents=True, exist_ok=True); pid.write_text(str(os.getpid())+"\n")
         state_path = Path(cfg["state_file"])
         state = json.loads(state_path.read_text()) if state_path.exists() else {"offset": 0}
+        state.pop("round_exit", None)
         state.setdefault("started_at", time.time())
         atomic(state_path, state)
-        deadline = min(float(cfg["deadline_epoch"]), float(state["started_at"]) +
-                       min(2700, int(cfg.get("max_runtime_seconds", 2700))))
+        deadline = (min(float(cfg["deadline_epoch"]), a.round_deadline_epoch) if a.round_deadline_epoch else
+                    min(float(cfg["deadline_epoch"]), float(state["started_at"]) + min(2700, int(cfg.get("max_runtime_seconds", 2700)))))
         while time.time() < deadline:
             cmd = [cfg["ssh_bin"], "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
                    *cfg.get("ssh_args", []), cfg["destination"],
@@ -80,11 +81,15 @@ def main() -> int:
                 atomic(state_path, state)
             except Exception as e:
                 state["last_error"] = f"{type(e).__name__}: {e}"
+                state["terminal_failure"] = state["last_error"]
+                state["round_exit"] = {"kind": "TERMINAL", "at": time.time()}
                 atomic(state_path, state)
                 print("[BLOCKED] event bridge " + state["last_error"], file=sys.stderr, flush=True)
                 return 2
             time.sleep(max(1, min(10, int(cfg.get("poll_seconds", 2)))))
-    return 0
+        state["round_exit"] = {"kind": "NORMAL_DEADLINE", "at": time.time()}
+        atomic(state_path, state)
+        return 0
 
 
 if __name__ == "__main__":

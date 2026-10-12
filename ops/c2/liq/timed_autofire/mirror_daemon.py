@@ -70,9 +70,10 @@ def sync_once(cfg: dict, state: dict) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
+    ap.add_argument("--round-deadline-epoch", type=float)
     a = ap.parse_args()
     cfg = json.loads(Path(a.config).read_text())
-    deadline = float(cfg["deadline_epoch"])
+    deadline = min(float(cfg["deadline_epoch"]), a.round_deadline_epoch) if a.round_deadline_epoch else float(cfg["deadline_epoch"])
     lock_path = Path(cfg["guard_lock"])
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with lock_path.open("a+") as lock:
@@ -85,9 +86,11 @@ def main() -> int:
         pid_file.write_text(str(os.getpid()) + "\n")
         state_path = Path(cfg["state_file"])
         state = json.loads(state_path.read_text()) if state_path.exists() else {"offset": 0}
+        state.pop("round_exit", None)
         state.setdefault("started_at", time.time())
         atomic(state_path, state)
-        deadline = min(deadline, float(state["started_at"]) + min(2700, int(cfg.get("max_runtime_seconds", 2700))))
+        if a.round_deadline_epoch is None:
+            deadline = min(deadline, float(state["started_at"]) + min(2700, int(cfg.get("max_runtime_seconds", 2700))))
         while time.time() < deadline:
             if not Path(cfg["source"]).exists():
                 time.sleep(max(1, min(10, int(cfg.get("poll_seconds", 2)))))
@@ -97,11 +100,15 @@ def main() -> int:
                 atomic(state_path, state)
             except Exception as e:
                 state["last_error"] = f"{type(e).__name__}: {e}"
+                state["terminal_failure"] = state["last_error"]
+                state["round_exit"] = {"kind": "TERMINAL", "at": time.time()}
                 state["lag_bytes"] = max(0, Path(cfg["source"]).stat().st_size - state["offset"])
                 atomic(state_path, state)
                 print("[BLOCKED] mirror " + state["last_error"], file=sys.stderr, flush=True)
                 return 2
             time.sleep(max(1, min(10, int(cfg.get("poll_seconds", 2)))))
+        state["round_exit"] = {"kind": "NORMAL_DEADLINE", "at": time.time()}
+        atomic(state_path, state)
     return 0
 
 

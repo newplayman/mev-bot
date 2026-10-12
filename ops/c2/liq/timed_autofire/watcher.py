@@ -221,9 +221,11 @@ def run_one(cfg: dict, row: dict, state: dict, runner_lock) -> bool:
     if cp.returncode:
         state["plans"][pred] = {"closed": True, "result": "NOT_SENT config failure"}
         state["terminal_failure"] = "config helper failed"
+        state["stopped"] = True
+        state["stop_reason"] = "config helper failed"
         atomic_json(Path(cfg["state_file"]), state)
-        notify(cfg, f"[DONE] timed-run {run_id} pred={pred} NOT_SENT config failure")
-        return True
+        notify(cfg, f"[BLOCKED] timed-run {run_id} pred={pred} NOT_SENT config failure")
+        return False
     if not config_path.exists():
         stop(cfg, state, "config helper produced no config")
         return False
@@ -268,8 +270,11 @@ def run_one(cfg: dict, row: dict, state: dict, runner_lock) -> bool:
         atomic_json(Path(cfg["state_file"]), state)
         notify(cfg, f"[DONE] timed-run {run_id} pred={pred} NOT_SENT preflight not PASS")
         state["terminal_failure"] = "preflight not PASS"
+        state["stopped"] = True
+        state["stop_reason"] = "preflight not PASS"
         atomic_json(Path(cfg["state_file"]), state)
-        return True
+        notify(cfg, f"[BLOCKED] timed-run {run_id} pred={pred} preflight failure; watcher halted")
+        return False
     if Path(cfg["probe_stop_stat"]).exists():
         stop(cfg, state, "PROBE_STOP exists immediately before spawn")
         return False
@@ -280,9 +285,11 @@ def run_one(cfg: dict, row: dict, state: dict, runner_lock) -> bool:
     if not cfg.get("root_live_activation", False):
         state["plans"][pred]["result"] = "NOT_SENT root activation disabled"
         state["terminal_failure"] = "root activation disabled"
+        state["stopped"] = True
+        state["stop_reason"] = "root activation disabled"
         atomic_json(Path(cfg["state_file"]), state)
-        notify(cfg, f"[DONE] timed-run {run_id} pred={pred} NOT_SENT root activation disabled")
-        return True
+        notify(cfg, f"[BLOCKED] timed-run {run_id} pred={pred} NOT_SENT root activation disabled")
+        return False
     # PROBE_STOP and budget are checked once more while holding the shared full-run lock.
     if Path(cfg["probe_stop_stat"]).exists() or not budget_ok(cfg):
         stop(cfg, state, "STOP/budget gate failed immediately before runner")
