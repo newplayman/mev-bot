@@ -58,6 +58,8 @@ class SharedRpcGate(SerializedRpc):
     def __init__(self, url: str = pb.ENDPOINT, max_rps: float = DEFAULT_MAX_RPS, timeout_s: float = 12.0):
         super().__init__(url, max_rps=max_rps, timeout_s=timeout_s)
         self.rate_limit_until: float = 0.0
+        self.hour_cap = int(os.environ.get("C112_GATE_HOURLY_CAP", "2400"))  # c2: host-level hard cap per rolling hour
+        self.hour_sends: list[float] = []
         self.log: list[dict[str, Any]] = []  # c2 fix: pb._write_rpc_log compatibility (bounded below)
 
     def trip_429(self, duration_s: float = RATE_LIMIT_429_SLEEP_S) -> None:
@@ -71,6 +73,11 @@ class SharedRpcGate(SerializedRpc):
         if now < self.rate_limit_until:
             wait_s = self.rate_limit_until - now
             raise GateTrip(f"HTTP 429 rate limit active; cooldown remaining {wait_s:.1f}s")
+        cutoff = now - 3600.0
+        self.hour_sends = [t for t in self.hour_sends if t > cutoff]
+        if len(self.hour_sends) >= self.hour_cap:
+            raise GateTrip(f"hourly request cap {self.hour_cap} reached; no further requests this hour")
+        self.hour_sends.append(now)
         self.log.append({"method": method, "params": params})
         del self.log[:-2000]
         try:
@@ -116,12 +123,13 @@ class RoundBudgetedRpc:
             raise pb.BudgetExhausted(f"request cap {self.max_requests} reached for this round; no further requests")
         entry: dict[str, Any] = {"method": method, "params": params}
         self.log.append(entry)
+        del self.log[:-2000]
+        self.round_requests += 1  # c2 fix: count attempts (incl. failures) before sending — hard cap
         try:
             result = self.gate.request(method, params)
         except Exception as exc:
             entry["error"] = str(exc)[:300]
             raise
-        self.round_requests += 1
         entry["result"] = result
         return result
 

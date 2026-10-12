@@ -750,3 +750,30 @@ class C2RealGateLogCompatTests(unittest.TestCase):
                 _pb._write_rpc_log(obj, out)
                 self.assertTrue(out.is_file())
         self.assertEqual(gate.log, [])
+
+
+class C2HardBudgetTests(unittest.TestCase):
+    """c2 2026-10-12: round 574 > 450 — failures were not counted; gate had no hourly cap."""
+
+    def test_failed_attempts_count_toward_round_cap(self):
+        from research import watchlist_precompute as _wp, position_pricer_b as _pb
+        class Boom:
+            seq = 0
+            def request(self, m, p): raise RuntimeError("upstream error")
+        r = _wp.RoundBudgetedRpc(Boom(), max_requests=3)
+        for _ in range(3):
+            with self.assertRaises(RuntimeError):
+                r.request("eth_call", [])
+        with self.assertRaises(_pb.BudgetExhausted):
+            r.request("eth_call", [])
+
+    def test_gate_hourly_cap_blocks_without_network(self):
+        from unittest import mock
+        from research import watchlist_precompute as _wp
+        with mock.patch.dict(os.environ, {"C112_GATE_HOURLY_CAP": "2"}):
+            g = _wp.SharedRpcGate()
+        with mock.patch.object(_wp.SerializedRpc, "request", return_value="0x1") as sent:
+            g.request("eth_blockNumber", []); g.request("eth_blockNumber", [])
+            with self.assertRaises(_wp.GateTrip):
+                g.request("eth_blockNumber", [])
+            self.assertEqual(sent.call_count, 2)

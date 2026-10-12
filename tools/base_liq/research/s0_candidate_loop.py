@@ -469,6 +469,8 @@ def candidate_loop(
                 # Cache miss fallback
                 cache_misses += 1
                 try:
+                    if hasattr(rpc_client, "reset_round_budget"):
+                        rpc_client.reset_round_budget()  # c2: hard per-position budget for fallback pricing
                     cache_rows = run_pricer_for_position(
                         pos,
                         pricer_cache_file,
@@ -508,7 +510,17 @@ def candidate_loop(
                         loop_alert_file,
                     )
                     write_heartbeat(heartbeat_file, loop_index, "gate_tripped", {"reason": str(exc)})
-                    return 3
+                    # c2: per-position budget exhausted -> skip this position; 429 / hourly cap -> pause 10 min, keep running.
+                    if "request cap" in str(exc) and "hourly" not in str(exc):
+                        continue
+                    if max_iterations is not None:
+                        return 3
+                    if stop_event is not None:
+                        if stop_event.wait(600):
+                            return 0
+                    else:
+                        time.sleep(600)
+                    continue
                 except RpcFailure as exc:
                     emit_schema_alert(
                         "SerializedRpc",
@@ -571,6 +583,7 @@ def s0_pipeline_loop(
     poll_interval: float = DEFAULT_POLL_INTERVAL,
     watchlist_interval: float = wp.DEFAULT_INTERVAL_S,
     watchlist_requests_per_round: int = pb.MAX_REQUESTS,
+    fallback_requests_per_position: int = 120,
     max_quote_age_blocks: int = DEFAULT_MAX_QUOTE_AGE_BLOCKS,
     shared_gate: Any = None,
     api_client: Any = None,
@@ -637,7 +650,7 @@ def s0_pipeline_loop(
                 checkpoint_dir=checkpoint_dir,
                 poll_interval=poll_interval,
                 max_quote_age_blocks=max_quote_age_blocks,
-                rpc_client=shared_gate,
+                rpc_client=wp.RoundBudgetedRpc(shared_gate, max_requests=fallback_requests_per_position),
                 max_iterations=max_iterations,
                 watchlist_cache_file=watchlist_cache_file,
                 stop_event=stop_event,
@@ -688,7 +701,7 @@ def s0_pipeline_loop(
                 checkpoint_dir=checkpoint_dir,
                 poll_interval=poll_interval,
                 max_quote_age_blocks=max_quote_age_blocks,
-                rpc_client=shared_gate,
+                rpc_client=wp.RoundBudgetedRpc(shared_gate, max_requests=fallback_requests_per_position),
                 max_iterations=1,
                 watchlist_cache_file=watchlist_cache_file,
                 stop_event=stop_event,
