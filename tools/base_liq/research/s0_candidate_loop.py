@@ -1,0 +1,548 @@
+#!/usr/bin/env python3
+"""P5 S0 Candidate Loop: continuous observer ingestion -> pricer cache -> opportunity candidates.
+
+Offline-first daemon designed to run on the new box (c2 deployment).
+Checks run_7d/out/positions_liq.jsonl every POLL seconds, increments file offset,
+invokes position_pricer_b for sized quotes, builds opportunity templates, writes
+candidates.jsonl for s0_continuous, tracks stats and heartbeats, respects S0_STOP.
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+# Ensure tools/base_liq is on sys.path so 'research' can be imported both directly and as package
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+import time
+
+try:
+    from research import opportunity_generator as og
+    from research import position_pricer_b as pb
+    from research.route_quote_producer import GateTrip, RpcFailure, SerializedRpc
+    from research.schema_validation import (
+        SchemaValidationError,
+        emit_schema_alert,
+        observer_issues,
+        read_registry,
+        s0_candidate_issues,
+        validate_or_alert,
+    )
+except ModuleNotFoundError:
+    import opportunity_generator as og
+    import position_pricer_b as pb
+    from route_quote_producer import GateTrip, RpcFailure, SerializedRpc
+    from schema_validation import (
+        SchemaValidationError,
+        emit_schema_alert,
+        observer_issues,
+        read_registry,
+        s0_candidate_issues,
+        validate_or_alert,
+    )
+
+
+DEFAULT_POLL_INTERVAL = 2.0
+DEFAULT_MAX_QUOTE_AGE_BLOCKS = 5
+DEFAULT_MAX_RPS = 3.0
+DUMMY_TO_ADDRESS = "0x0000000000000000000000000000000000000001"
+DUMMY_DATA = "0x"
+
+
+def load_offset(offset_file: Path) -> int:
+    if not offset_file.is_file():
+        return 0
+    try:
+        content = offset_file.read_text(encoding="utf-8").strip()
+        data = json.loads(content)
+        if isinstance(data, dict):
+            return int(data.get("offset", 0))
+        return int(data)
+    except Exception:
+        return 0
+
+
+def save_offset(offset_file: Path, offset: int, line_count: int = 0) -> None:
+    offset_file.parent.mkdir(parents=True, exist_ok=True)
+    temp_file = offset_file.with_name(f"{offset_file.name}.tmp")
+    data = {
+        "offset": offset,
+        "line_count": line_count,
+        "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+    }
+    temp_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    temp_file.replace(offset_file)
+
+
+def read_new_positions(
+    positions_file: Path,
+    current_offset: int,
+    alert_file: Path | None = None,
+) -> tuple[list[dict[str, Any]], int, int]:
+    """Read new lines starting from current_offset with schema validation."""
+    if not positions_file.is_file():
+        return [], current_offset, 0
+
+    new_rows: list[dict[str, Any]] = []
+    file_size = positions_file.stat().st_size
+    if file_size < current_offset:
+        # File was truncated or rotated; reset to 0
+        current_offset = 0
+
+    new_offset = current_offset
+    read_lines = 0
+
+    with positions_file.open("r", encoding="utf-8") as stream:
+        stream.seek(current_offset)
+        line_no = 0
+        while True:
+            line_start = stream.tell()
+            line = stream.readline()
+            if not line:
+                break
+            line_no += 1
+            stripped = line.strip()
+            if not stripped:
+                new_offset = stream.tell()
+                continue
+            try:
+                row = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                emit_schema_alert(
+                    positions_file,
+                    line_no,
+                    [f"invalid JSON: {exc.msg}"],
+                    alert_file,
+                )
+                raise SchemaValidationError(f"{positions_file}:{line_no}: invalid JSON")
+
+            # Validate against schema
+            validate_or_alert(row, observer_issues, positions_file, line_no, alert_file)
+            new_rows.append(row)
+            new_offset = stream.tell()
+            read_lines += 1
+
+    return new_rows, new_offset, read_lines
+
+
+def write_heartbeat(
+    heartbeat_file: Path,
+    loop_index: int,
+    status: str,
+    extra: dict[str, Any] | None = None,
+) -> None:
+    heartbeat_file.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "loop_index": loop_index,
+        "status": status,
+        "utc": datetime.now(timezone.utc).isoformat(),
+    }
+    if extra:
+        payload.update(extra)
+    temp_file = heartbeat_file.with_name(f"{heartbeat_file.name}.tmp")
+    temp_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    temp_file.replace(heartbeat_file)
+
+
+def append_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    if not rows:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        for row in rows:
+            stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+
+
+def template_to_candidate(template: dict[str, Any], default_to: str = DUMMY_TO_ADDRESS) -> dict[str, Any]:
+    """Ensure a generated template has all fields required by s0_candidate_issues."""
+    cand = dict(template)
+    quote_block = int(template.get("quote_block", 0))
+    signal_block = int(template.get("signal_block", quote_block))
+
+    defaults = {
+        "signal_block": signal_block,
+        "signal_fb_index": int(template.get("signal_fb_index", 0)),
+        "nonce": int(template.get("nonce", 0)),
+        "to": template.get("to") or default_to,
+        "data": template.get("data") or DUMMY_DATA,
+        "gas": int(template.get("gas", 500000)),
+        "max_fee_per_gas": int(template.get("max_fee_per_gas", 50000000)),
+        "max_priority_fee_per_gas": int(template.get("max_priority_fee_per_gas", 1000000)),
+        "base_fee_per_gas": int(template.get("base_fee_per_gas", 30000000)),
+    }
+    for key, val in defaults.items():
+        if key not in cand or cand[key] is None:
+            cand[key] = val
+    return cand
+
+
+def run_pricer_for_position(
+    position: dict[str, Any],
+    pricer_cache_file: Path,
+    pool_cache_file: Path,
+    rpc_log_file: Path,
+    registry_file: Path | None,
+    checkpoint_dir: Path,
+    rpc_client: Any,
+    max_requests: int = 150,
+) -> list[dict[str, Any]]:
+    """Invoke position_pricer_b for a single observer row and return generated cache rows."""
+    mid = position["market_id"]
+    borrower = position["borrower"]
+    state_block = int(position["first_liq_block_B0"])
+
+    watch = [position] if float(position["hf_at_b0"]) < pb.HF_WATCH_MAX else []
+    if not watch:
+        return []
+
+    hints: dict[str, Any] = {}
+    symbols: dict[str, Any] = {}
+    if registry_file and registry_file.is_file():
+        try:
+            # Check if it is a JSON object with 'markets' list
+            reg_content = registry_file.read_text(encoding="utf-8").strip()
+            if reg_content.startswith("{"):
+                parsed = json.loads(reg_content)
+                markets_list = parsed.get("markets", [])
+                for row in markets_list:
+                    if "market_params" in row and "market_id" in row:
+                        p = row["market_params"]
+                        params = pb.pa.MarketParams(
+                            p["loan_token"].lower(),
+                            p["collateral_token"].lower(),
+                            p["oracle"].lower(),
+                            p["irm"].lower(),
+                            int(p["lltv"]),
+                        )
+                        mid = row["market_id"].lower()
+                        if pb.pa.market_id(params).lower() == mid:
+                            hints[mid] = params
+                        symbols[mid] = p
+            else:
+                hints = pb._load_hints(registry_file)
+                symbols = pb._load_registry_symbols(registry_file)
+        except Exception:
+            hints = {}
+            symbols = {}
+
+    checkpoint = checkpoint_dir / f"checkpoint_{state_block}.json"
+    producer = pb.QuoteProducer(
+        rpc_client,
+        runtime_dir=checkpoint_dir,
+        registry_out=checkpoint_dir / "unused",
+        quotes_out=pricer_cache_file,
+        pool_cache_path=pool_cache_file,
+        pool_ttl_s=pb.POOL_TTL_S,
+    )
+
+    if checkpoint.is_file():
+        state = json.loads(checkpoint.read_text(encoding="utf-8"))
+        if state.get("state_block") != state_block:
+            state = pb.collect_state(rpc_client, watch, hints, state_block)
+            checkpoint.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    else:
+        state = pb.collect_state(rpc_client, watch, hints, state_block)
+        checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        checkpoint.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+    producer.current_block_number = state_block
+    producer.current_block_tag = state["state_tag"]
+
+    # We quote specifically for this market/borrower
+    tmp_out = checkpoint_dir / f"tmp_quote_{mid[:10]}_{borrower[:10]}.jsonl"
+    if tmp_out.exists():
+        tmp_out.unlink()
+
+    result = pb.quote_positions(
+        producer,
+        rpc_client,
+        state,
+        symbols,
+        {mid.lower()},
+        tmp_out,
+        pool_cache_file,
+        rpc_log_file,
+    )
+
+    if result.get("stop_reason"):
+        reason = result["stop_reason"]
+        if "GateTrip" in reason or "BudgetExhausted" in reason:
+            raise GateTrip(reason)
+        if "RpcFailure" in reason:
+            raise RpcFailure(reason)
+
+    rows: list[dict[str, Any]] = []
+    if tmp_out.is_file():
+        for line in tmp_out.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+        tmp_out.unlink()
+
+    return rows
+
+
+def candidate_loop(
+    observer_file: Path,
+    offset_file: Path,
+    pricer_cache_file: Path,
+    candidates_file: Path,
+    loop_stats_file: Path,
+    heartbeat_file: Path,
+    stop_file: Path,
+    collateral_registry_file: Path,
+    pool_cache_file: Path,
+    rpc_log_file: Path,
+    checkpoint_dir: Path,
+    poll_interval: float = DEFAULT_POLL_INTERVAL,
+    max_quote_age_blocks: int = DEFAULT_MAX_QUOTE_AGE_BLOCKS,
+    rpc_client: Any = None,
+    max_iterations: int | None = None,
+) -> int:
+    """Core loop function."""
+    if rpc_client is None:
+        rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=pb.MAX_REQUESTS, max_rps=DEFAULT_MAX_RPS)
+
+    current_offset = load_offset(offset_file)
+    schema_alert_file = observer_file.with_name(f"{observer_file.name}.schema_alerts.jsonl")
+    loop_alert_file = loop_stats_file.with_name("s0_candidate_loop.alerts.jsonl")
+
+    loop_index = 0
+    total_lines = 0
+
+    # Ensure registry exists and is readable
+    registry: dict[str, Any] = {}
+    if collateral_registry_file.is_file():
+        try:
+            registry = read_registry(collateral_registry_file)
+        except SchemaValidationError:
+            raise
+        except Exception:
+            registry = json.loads(collateral_registry_file.read_text(encoding="utf-8"))
+
+    while True:
+        loop_index += 1
+
+        # Check S0_STOP
+        if stop_file.is_file():
+            write_heartbeat(heartbeat_file, loop_index, "stopped_by_s0_stop")
+            return 0
+
+        # Read new observer lines
+        try:
+            new_positions, new_offset, read_count = read_new_positions(
+                observer_file, current_offset, schema_alert_file
+            )
+        except SchemaValidationError as exc:
+            write_heartbeat(heartbeat_file, loop_index, "stopped_schema_validation", {"error": str(exc)})
+            return 2
+
+        if read_count > 0:
+            total_lines += read_count
+            current_offset = new_offset
+            save_offset(offset_file, current_offset, total_lines)
+
+            # Process each new position
+            all_new_cache_rows: list[dict[str, Any]] = []
+            for pos in new_positions:
+                try:
+                    cache_rows = run_pricer_for_position(
+                        pos,
+                        pricer_cache_file,
+                        pool_cache_file,
+                        rpc_log_file,
+                        collateral_registry_file if collateral_registry_file.is_file() else None,
+                        checkpoint_dir,
+                        rpc_client,
+                    )
+                    all_new_cache_rows.extend(cache_rows)
+                except GateTrip as exc:
+                    emit_schema_alert(
+                        "SerializedRpc",
+                        loop_index,
+                        [f"GateTrip: {exc}"],
+                        loop_alert_file,
+                    )
+                    write_heartbeat(heartbeat_file, loop_index, "gate_tripped", {"reason": str(exc)})
+                    return 3
+                except RpcFailure as exc:
+                    emit_schema_alert(
+                        "SerializedRpc",
+                        loop_index,
+                        [f"RpcFailure: {exc}"],
+                        loop_alert_file,
+                    )
+                    write_heartbeat(heartbeat_file, loop_index, "rpc_failure", {"reason": str(exc)})
+                    return 4
+
+            if all_new_cache_rows:
+                append_jsonl(pricer_cache_file, all_new_cache_rows)
+
+            # Generate opportunity templates
+            # Reload registry if file changed/available
+            if collateral_registry_file.is_file():
+                try:
+                    registry = read_registry(collateral_registry_file)
+                except Exception:
+                    pass
+
+            templates, counts = og.build_templates(
+                new_positions,
+                all_new_cache_rows,
+                registry,
+                max_quote_age_blocks=max_quote_age_blocks,
+            )
+
+            # Validate and format candidates
+            valid_candidates: list[dict[str, Any]] = []
+            for tmpl in templates:
+                cand = template_to_candidate(tmpl)
+                issues = s0_candidate_issues(cand)
+                if not issues:
+                    valid_candidates.append(cand)
+
+            if valid_candidates:
+                append_jsonl(candidates_file, valid_candidates)
+
+            # Write stats
+            stats_entry = {
+                "loop_index": loop_index,
+                "utc": datetime.now(timezone.utc).isoformat(),
+                "new_positions": len(new_positions),
+                "cache_rows_written": len(all_new_cache_rows),
+                "candidates_written": len(valid_candidates),
+                "generator_counts": counts,
+            }
+            append_jsonl(loop_stats_file, [stats_entry])
+
+        write_heartbeat(
+            heartbeat_file,
+            loop_index,
+            "running",
+            {"offset": current_offset, "total_lines": total_lines},
+        )
+
+        if max_iterations is not None and loop_index >= max_iterations:
+            break
+
+        time.sleep(poll_interval)
+
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    base_dir = Path.home() / "base/c112"
+    parser.add_argument(
+        "--observer",
+        type=Path,
+        default=base_dir / "run_7d/out/positions_liq.jsonl",
+        help="Observer positions JSONL",
+    )
+    parser.add_argument(
+        "--offset-file",
+        type=Path,
+        default=base_dir / "s0/positions_offset.json",
+        help="Persistent file offset",
+    )
+    parser.add_argument(
+        "--pricer-cache",
+        type=Path,
+        default=base_dir / "s0/pricer_cache.jsonl",
+        help="Sized pricer quote cache JSONL",
+    )
+    parser.add_argument(
+        "--candidates",
+        type=Path,
+        default=base_dir / "s0/candidates.jsonl",
+        help="S0 candidates JSONL",
+    )
+    parser.add_argument(
+        "--loop-stats",
+        type=Path,
+        default=base_dir / "s0/loop_stats.jsonl",
+        help="Loop statistics JSONL",
+    )
+    parser.add_argument(
+        "--heartbeat",
+        type=Path,
+        default=base_dir / "s0/candidate_loop_heartbeat.json",
+        help="Heartbeat JSON",
+    )
+    parser.add_argument(
+        "--stop-file",
+        type=Path,
+        default=Path.home() / "base/secrets/S0_STOP",
+        help="Emergency stop file",
+    )
+    parser.add_argument(
+        "--registry",
+        type=Path,
+        default=base_dir / "opportunities/collateral_registry.json",
+        help="Collateral registry JSON",
+    )
+    parser.add_argument(
+        "--pool-cache",
+        type=Path,
+        default=base_dir / "s0/pool_cache.json",
+        help="Pool cache JSON",
+    )
+    parser.add_argument(
+        "--rpc-log",
+        type=Path,
+        default=base_dir / "s0/rpc_log.json",
+        help="RPC log JSON",
+    )
+    parser.add_argument(
+        "--checkpoint-dir",
+        type=Path,
+        default=base_dir / "s0/checkpoints",
+        help="Directory for state checkpoints",
+    )
+    parser.add_argument(
+        "--poll-interval",
+        type=float,
+        default=DEFAULT_POLL_INTERVAL,
+        help="Poll interval in seconds",
+    )
+    parser.add_argument(
+        "--max-quote-age-blocks",
+        type=int,
+        default=DEFAULT_MAX_QUOTE_AGE_BLOCKS,
+        help="Max age of quote in blocks",
+    )
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=None,
+        help="Exit after N iterations (for testing)",
+    )
+    args = parser.parse_args(argv)
+
+    return candidate_loop(
+        observer_file=args.observer,
+        offset_file=args.offset_file,
+        pricer_cache_file=args.pricer_cache,
+        candidates_file=args.candidates,
+        loop_stats_file=args.loop_stats,
+        heartbeat_file=args.heartbeat,
+        stop_file=args.stop_file,
+        collateral_registry_file=args.registry,
+        pool_cache_file=args.pool_cache,
+        rpc_log_file=args.rpc_log,
+        checkpoint_dir=args.checkpoint_dir,
+        poll_interval=args.poll_interval,
+        max_quote_age_blocks=args.max_quote_age_blocks,
+        max_iterations=args.max_iterations,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
