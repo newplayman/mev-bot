@@ -194,3 +194,8 @@
 ## C006 Mac 监督器停机裁决（一级 2026-10-12T12:05Z）
 - **①暂不重启**：停在安全方向（不送预测、不发单）；C108 已 17.8 h 0 预测，而且提前量疑点（真实样本 lead_s=1 < 3 s）未解。等 c2-gen 的提前量分布结果一起定：若 C006 结构上可行，按 C021 流程复位；若不可行，转入重新设计或退役。在 TASKS 里把它标为 STOPPED（原因 + 时间）。
 - **②STOP 检查加重试：同意**，与 C026 合成一版：3 次重试、总时长 ≤15 s 仍失败才判 UNKNOWN 停。另外查清 40 s 内 17 个 ssh 会话是谁发起的——用 ssh ControlMaster / ControlPersist 复用连接，压低对新机的 ssh 频率（新机是实盘机，ssh 抖动本身就是风险）。这一版连同 C026 交一级审 diff，部署时再请用户授权。
+
+## C026b 一级审核（2026-10-12T12:15Z）
+- **ACCEPT**（a78e074d，相对 c6d8ee2d 的增量）：停机标记检查最多 3 次、单次 ≤4 s、间隔 1 s、总时长 ≤15 s，全部失败才判 UNKNOWN；supervisor / mirror / bridge 三者共用 ssh ControlMaster（ControlPersist=600，配置置 null 可回到旧行为）。一级实跑 timed_autofire 全部测试通过。
+- 留意：三者共用一个 master，master 一断三者同时失败（supervisor 靠重试兜住）。你们实测"无管道挂起"已记录，部署后第一个小时要核对 ssh 会话数确实降下来了。
+- 部署仍等提前量结果（见 12:05Z 裁决）。
