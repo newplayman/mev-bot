@@ -34,3 +34,4 @@
 | 2026-10-11T23:24Z | c2-liq | C014 首轮：V2 getReserves bootstrap+5 测试、名单+101 池接受；'实测 $37.01' 驳回（Python 浮点近似、回退用链上执行后价格）→ R2 用 Rust engine 报价 |
 | 2026-10-11T23:24Z | c2-liq | L-B 23:20Z 核查：夜控 51833/51830 存活（SCHEDULED 23:50Z→02:00Z），家庭节点链头 age 0.9 s；守护 18458 待退出后验收原始数据 |
 | 2026-10-12T00:17Z | c2-liq | C014-R2：agy 两次 Remote end closed（第二次留下未提交 replay_engine.rs 半成品）→ 按阶梯改派 Haiku xhigh 接续 |
+| 2026-10-12T00:51Z | c2-liq | C014-R2 接受（Haiku，Rust engine 回放）：严格 c 态四口径加权 $15.7–31.1 全不过；含漂移类上界 宽·含股票 $64.7 过、C012·含股票 $49.8、不含股票 $34–41 不过；hook 缺口 $19/窗口 |

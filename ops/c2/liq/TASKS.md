@@ -34,4 +34,4 @@
 | 22:45Z | C014 中档实现：V2 getReserves 启动读取 + 无 hook V4 联调 + 名单补齐 + 回放验收（实测覆盖率） | agy flash-high / 一级 22:39Z 开工 | wt-c2liq-midtier / 见 dispatch | 首轮部分接受：V2 bootstrap+测试+名单接受；回放用 Python 近似且回退用执行后价格→驳回，R2 | specs/C014-MIDTIER.md |
 | 2026-10-11T23:24Z | C014-R2 中档回放改用 Rust engine 报价、禁执行后价回退、两口径×含/不含股票 | agy flash-high / 第二轮 | wt-c2liq-midtier | 进行中 | specs/C014-MIDTIER-R2.md |
 | 23:44Z | C014-R2 重派（首次 agy 传输错误 Remote end closed，0 产出，不计轮次） | agy flash-high | PID61558 | 进行中 | specs/C014-MIDTIER-R2.md |
-| 00:17Z | C014-R2 改派 Haiku xhigh（agy 连续两次传输错误；接续未提交半成品 replay_engine.rs） | Haiku 子代理 | — | 进行中 | specs/C014-MIDTIER-R2.md |
+| 00:2xZ | C014-R2 改派 Haiku xhigh（agy 连续两次传输错误；接续未提交半成品 replay_engine.rs） | Haiku 子代理 | — | 接受 05790c34/384f9e13 | specs/C014-MIDTIER-R2.md |
