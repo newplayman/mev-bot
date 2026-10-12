@@ -127,3 +127,4 @@
 | 2026-10-12T16:4xZ | G3c 观察名单（HF<1.05，Morpho API）预计算缓存 + 候选循环触发查表（命中零 RPC） | agy flash-high | wt-gen-c112-watchlist / PID 94910 | 运行中；理由：阻断 2，属已批 G3 设计范围 | DATA/gen/c2/c112/watchlist/ |
 | 2026-10-12T16:5xZ | ③b P4b 落位代理修正 | agy flash-medium | 80224（6013294b） | 有界接受（数据层）：300 块真实交易数（均值 1,376，257 次 RPC 0 次 429）；落位 305/107/50、可赢 352/462、毛利 76%——**c2 不采信为收益估计**：结果由"k≥1 事件信号在本块 fb0"假设驱动（若属实，对手为何不在 fb1 清算？），待 k1trigger 检验 | DATA/gen/c2/c112/fbproxy/ |
 | 2026-10-12T16:5xZ | k≥1 信号假设检验：N−1 块末 HF 是否已 <1（A/B/C 分类，$ 加权） | agy flash-high（U26D，≤1800 请求） | wt-gen-c112-k1trigger / PID 97452 | 运行中 | DATA/gen/c2/c112/k1trigger/ |
+| 2026-10-12T17:0xZ | ③a S1 平静日经济学 | agy flash-high | 80163 | 有界接受：57 个平静日、第一期 30 市场仅 40 笔（WETH 17 / cbBTC 16 / wstETH 7；k=0 36、k≥1 4），46/57 天 0 次，日上限 0% 触及；月净：严格实得 $0.12/$0.49/$0.72，外推 $0.98/$4.74/$7.35；k=0 36 笔赢家实得 UNKNOWN（不确定度主要在此）。**战略含义（已 ESCALATE）**：S1 平静日 EV <$5/月，而 P7 在崩盘（60 s >3 笔）锁停 S1——授权形态下 S1 期望≈0 | ops/c2/gen/quietecon/ |
