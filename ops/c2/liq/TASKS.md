@@ -65,3 +65,4 @@
 | 10:48Z | R-046 终判（10/13 02Z）按顾问 #5 写条件结论：slack=1×胜率按 0 计，只看 slack≥2 ≥$25 且总额 ≥$50；修复版批次 ≥20 笔有效数据则同口径重算并入；附自建 RH 节点一节 | c2 | C017 20:15Z | 待 | INBOX 11:00Z |
 | 10:58Z | C025 部分接受（agy）：契约贯通、runner fail-closed；违规 3 项（c108-sync `|| true`、watcher:178 缺字段静默、watcher:381 缺 pred_id 静默）+ 无输入活性信号；更正：新机实读 c109/predicted_times.jsonl（0 字节存在，合规）；"提前量 1 s"为 INFERRED；可行性疑点：提前量门槛 ≥3 s vs c108 实际提前量分布 → 转 c2-gen | c2 | — | 部分接受 | REPORT-C025-C006-FIELD-AUDIT.md |
 | 10:58Z | C026 watcher 缺字段 fail-closed + 输入静默报警（离线，golden fixture 正例）；部署须一级审 + 用户授权 | agy flash-medium | wt-c2liq-c006fix | 进行中 | specs/C026-C006-WATCHER-FAILCLOSED.md |
+| 11:15Z | 一级：C025 ①c108-sync 吞错 / L1 心跳 / 提前量 ≥3 s 可行性 已转 c2-gen；C026 部署前交一级审 diff → 一级请用户授权 | 一级 / c2-gen | — | 已记录 | INBOX 11:15Z |
