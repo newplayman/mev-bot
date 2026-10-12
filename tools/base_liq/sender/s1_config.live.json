@@ -4,7 +4,7 @@
   "chain_id": 8453,
   "rpc_endpoints": ["https://mainnet.base.org"],
   "live_endpoint_hosts": ["mainnet.base.org"],
-  "live_host_id": "TBD_TIER1",
+  "live_host_id": "ip-172-31-17-139",
   "key_path": "~/base/secrets/live_key",
   "work_dir": "~/base/c112-s1",
   "live_stop_file": "~/base/secrets/LIVE_STOP_BASE",
