@@ -113,3 +113,4 @@
 | 2026-10-12T13:3xZ | P4b 10/08 最密 10 分钟 k=1 原始节奏 + G3a 定价 + 逐对落位（U26D 执行，Mac 端点限额） | agy flash-high | wt-gen-c112-p4b / PID 28385 | 运行中 | DATA/gen/c2/c112/p4b/ |
 | 2026-10-12T13:3xZ | 主机级 RPC 限额落实 | c2 | — | Mac：mainnet.base.org 当前 0 作业（深度已结束）；新机：仅候选循环；U26D：P4b。429 停 10 分钟写入 P4b 规格 | INBOX 13:15Z |
 | 2026-10-12T13:5xZ | 审批版注册表同步新机给 S0 | c2 | 新机 opportunities/collateral_registry.json（SHA 588bb46c… = 一级审批版，30 approved / 211 excluded；旧版备份 .g2_pending.bak-20261012T1355Z） | DONE：候选循环（启动时读注册表）已重启 PID 935046；S0 908277 未动；LIVE=false。首条本可发送守护（Mac，每 60 s 查新机，进程数 <2 报 BLOCKED） | p5/first_sendable_watch.sh |
+| 2026-10-12T14:0xZ | S1-DEPLOY（一级/用户派 t2-c112）BLOCKED 知悉 | — | — | codex 正确拒绝（Mac 无热钱包、live_host_id 未填、deploy 要求 live=true 与'部署时 LIVE=false'冲突）；c2 已 ESCALATE 建议加'仅部署'闸门在新机执行；本线不动 | REPORT-S1-DEPLOY.md |
