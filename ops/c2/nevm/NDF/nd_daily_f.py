@@ -14,5 +14,5 @@ for l in open(d0+'/samples.jsonl'):
             valid+=1; nets.append(nb)
             if nb>0: pos+=1; run+=1; best=max(best,run)
             else: run=0
-s=sorted(nets)
+s=sorted(nets) or [float("nan")]
 print(f"ND-F {day or 'ALL'} | n={n} valid={valid} | net>0={pos} ({100*pos/max(valid,1):.3f}%) maxrun={best} | net_bps min/med/p99/max={s[0]:.1f}/{st.median(s):.1f}/{s[int(.99*len(s))]:.1f}/{s[-1]:.1f}")
