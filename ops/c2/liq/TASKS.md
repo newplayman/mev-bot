@@ -82,3 +82,6 @@
 | 14:08Z | C029 L-B 周一开盘补记（HL 1m K 线 02:00→13:29Z 收益 vs 01:00Z D_rh/D_pool 方向与量级；HL 公共 API ≤20 请求） | agy flash-medium | wt-c2liq-lb-lookback | ACCEPT（D 无预测力，4/6 与 2/6，量级远小于 r1） | specs/C029-LB-MONDAY-OPEN.md |
 | 14:10Z | C027 一级裁决：C006 选 A（无输入等价不续期；开批前复核 c109 0 B / watcher 全 0 / Mac mirror+bridge 停，任一变则停）；stage-budget 按 09:35Z 方式重跑一次，再败即停；续跑指令由用户贴 t2-liq → 按第 3–5 条。c2 守护 75812 已退出→重挂批次报告守护 | 一级/用户 → codex | — | 等续跑 | INBOX 14:10Z |
 | 14:25Z | C027 续2：stage-budget PASS、无输入闸门过；--activate 14:17:06Z 在连 feed 前失败（配置 sidecar 路径 trigger-pack/r040-rust-feed 不存在），未签名未广播，nonce 256。长录制 619499 14:14:27Z 起停。用户：探针优先、录制暂缓 → 一级允许改为同 SHA 二进制，用户亲贴续3。c2 实查：同 SHA 4e935986 的二进制有两处 trigger-pack/bin/r040-rust-feed（09:36Z 批 1 所用）与 recorder-pack/r040-rust-feed | 用户 → codex / c2 验收 | — | 等续3 | INBOX 14:25Z |
+| 14:58Z | 一级：探针今晚必须跑通，续7/续7补充由用户贴 codex（诊断—修复—重试，同类连败 3 次停）；c2 每轮验收报告 → [DONE]/[ESCALATE] | codex / c2 验收 | — | 进行中 | INBOX 14:58Z |
+| 15:0xZ | C030（一级称 C029，撞号改记）探针从长录制分流：设计完成（TeeRecorder 进程内分流，已审文件零改动；单订阅者 unix socket；断开/gap/心跳超时 fail-closed）；附风险：SpillQueue 背压时 calldata 会写入 spool 文件 | c2 | — | 设计交一级 | specs/C030-FEED-HUB-DESIGN.md |
+| 15:0xZ | C030A hub 离线组件 + 真实夹具测试（录制逐字节同、831 命中带 calldata 无 raw_tx、慢订阅断开、延迟 p50/p99） | agy flash-high | wt-c2liq-feedhub | 进行中 | specs/C030A-FEED-HUB-IMPL.md |
