@@ -139,3 +139,5 @@
 | 2026-10-12T18:1xZ | U26D 影子 1459449 退出告警 | c2 | — | 预期：为去 key2 主动优雅重启；新 PID 1463113 心跳新鲜。旧守护已随告警退出，新远程退出守护 Mac PID 67353（bin/u26d-shadow-exit-watch.sh，ssh 连续 10 分钟不通也报） | — |
 | 2026-10-12T18:1xZ | 观察名单预计算首次写出缓存 | c2 修复生效 | 新机管线 1216387 | 第 1 轮 ok：名单 300 个非尘埃（HF 1.00–1.02 58 个），本轮 5 个 → 4 行缓存；但 443 s、约 72 请求/头寸（路由发现开销大）→ 全名单覆盖需数小时，待 G4 结论一并优化（池缓存复用/只报已知最佳路由） | ~/base/c112/s0/watchlist_cache.jsonl |
 | 2026-10-12T18:2xZ | G3d 观察名单预计算提速（Multicall3 批量状态 + 按交易对分组批量报价，目标 ~300 头寸 ≤10 分钟/轮、≤300 请求/轮，免费端点、无 key2） | agy flash-high | wt-gen-c112-wlfast / PID 68866 | 运行中（与 G4 并行，一级 17:40Z） | DATA/gen/c2/c112/wlfast/ |
+| 2026-10-12T18:4xZ | P7 崩盘档 fork 彩排（c2 实跑，本地计数代理 cap 15k） | c2 | forkproxy/p7crash/ | BLOCKED：r1 NameError——sender.py:377 崩盘档退出对账调用 subprocess.run 但未 import subprocess（102 单测未覆盖该路径）；已退 codex（补 import + 不 mock subprocess 的退出对账单测）；key2 本轮 2,824 CU | — |
+| 2026-10-12T18:4xZ | 进度：G4（agy 60962）在扫日志，Mac 对 mainnet.base.org 遇 429，已按规则冷却 10 分钟后续扫；G3d 提速（agy 68866）进行中、尚无产物 | — | — | 跟进 | — |
