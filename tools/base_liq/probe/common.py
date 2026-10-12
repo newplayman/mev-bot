@@ -6,6 +6,7 @@ import ctypes.util
 import json
 import os
 import time
+import urllib.request
 import zlib
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,13 @@ DAY_LIMIT_USD = 1.0
 TOTAL_LIMIT_USD = 5.0
 DEFAULT_ETH_USD = 5_000.0
 L1_FEE_ESTIMATE_WEI = 10_000_000_000_000  # Conservative per-transfer reserve; actual charged fee comes from receipt.
+USER_AGENT = "c112p-probe/1.0"
+
+
+def rpc_request(url: str, method: str, params: list[Any]) -> urllib.request.Request:
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    return urllib.request.Request(url, body,
+        {"Content-Type": "application/json", "User-Agent": USER_AGENT})
 
 
 def decode_flashblock(raw: str | bytes) -> dict[str, Any]:

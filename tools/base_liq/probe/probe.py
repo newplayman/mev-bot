@@ -14,16 +14,14 @@ from typing import Any
 
 from eth_account import Account
 from common import (CHAIN_ID, DEFAULT_ETH_USD, GAS_LIMIT, L1_FEE_ESTIMATE_WEI, append_jsonl,
-                    costs_usd, decode_flashblock, stop_requested, utc_day)
+                    costs_usd, decode_flashblock, rpc_request, stop_requested, utc_day)
 from preflight import FB_URL, HEADS_URL, HTTP_URL, rpc, run_preflight
 
 PRIORITY_DEFAULT = 1_000_000
 
 
 def send_rpc(url: str, method: str, params: list[Any]) -> Any:
-    req = urllib.request.Request(url, json.dumps({"jsonrpc": "2.0", "id": 1,
-                               "method": method, "params": params}).encode(),
-                                {"Content-Type": "application/json"})
+    req = rpc_request(url, method, params)
     with urllib.request.urlopen(req, timeout=8) as response:
         result = json.loads(response.read())
     if "error" in result:

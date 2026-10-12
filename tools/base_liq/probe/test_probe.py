@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from eth_account import Account
 
-from common import budget_allows, decode_flashblock, stop_requested
+from common import USER_AGENT, budget_allows, decode_flashblock, stop_requested
 from keygen import create_key
 from probe import Probe, StaleSignal, next_fb_target, raw_hashes
 
@@ -59,6 +59,22 @@ class ProbeUnitTests(unittest.TestCase):
                     Path(tmp) / "PROBE_STOP", Path(tmp) / "fees.jsonl", channel="fb")
             self.assertTrue(result["flashblocks_ws"])
             ws.assert_awaited_once_with("ws://fb", None)
+
+    def test_all_http_json_rpc_requests_send_probe_user_agent(self):
+        import preflight
+        import probe
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self, *_args): return False
+            def read(self): return b'{"jsonrpc":"2.0","id":1,"result":"0x1"}'
+        seen = []
+        def fake_urlopen(request, timeout=0):
+            seen.append(request.get_header("User-agent"))
+            return Response()
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            self.assertEqual(preflight.rpc("http://rpc", "eth_chainId", []), "0x1")
+            self.assertEqual(probe.send_rpc("http://rpc", "eth_chainId", []), "0x1")
+        self.assertEqual(seen, [USER_AGENT, USER_AGENT])
 
     def test_stale_signal_is_rejected_before_signing(self):
         with tempfile.TemporaryDirectory() as tmp:

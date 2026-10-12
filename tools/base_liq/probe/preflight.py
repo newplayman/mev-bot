@@ -10,7 +10,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from common import CHAIN_ID, DEFAULT_ETH_USD, GAS_LIMIT, L1_FEE_ESTIMATE_WEI, budget_allows
+from common import (CHAIN_ID, DEFAULT_ETH_USD, GAS_LIMIT, L1_FEE_ESTIMATE_WEI,
+                    budget_allows, rpc_request)
 
 HEADS_URL = "wss://base-rpc.publicnode.com"
 FB_URL = "wss://mainnet.flashblocks.base.org/ws"
@@ -18,8 +19,7 @@ HTTP_URL = "https://mainnet.base.org"
 
 
 def rpc(url: str, method: str, params: list[Any]) -> Any:
-    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-    req = urllib.request.Request(url, body, {"Content-Type": "application/json"})
+    req = rpc_request(url, method, params)
     with urllib.request.urlopen(req, timeout=5) as response:
         payload = json.loads(response.read())
     if "error" in payload:
