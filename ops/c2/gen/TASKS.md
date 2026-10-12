@@ -54,3 +54,4 @@
 | 2026-10-12T10:55Z | F123 发送端修复（F1 minProfit 按机会借款币、F2 早退 status0∧gas<100k、F3 Chainlink ETH/USD 偏离>5% 停机） | codex t2-c112（发送端代码，tmux 送达） | ops/t2/c112/SPEC-F123_CN.md | 已派；完成后 c2 复跑测试 | AUDIT-T1-C112-S1_CN.md |
 | 2026-10-12T10:37Z | c112-sync 只读核实 | c2 | U26D PID 1459449 | 在跑（etime 11:23:45）；U26D heartbeat 10:36:56Z 新鲜，块 52506033，lag p50 3.0 s / p95 62 s，gate_errors 1，清算 0；陈旧的只是 Mac 端 sync（不动，交一级/用户） | — |
 | 2026-10-12T10:58Z | GE-W1 G-013 越线窗口 1 报告（离线读 ge_g013_crossing/out，零网络） | agy flash-medium | wt-gen-g013 / PID 81474，守护 81691 | 运行中（守护 81591 指错 PID 误发过一次 DONE） | ge_g013_crossing/out_report/ |
+| 2026-10-12T11:00Z | c112-sync 已由用户重启（Mac PID 81369，heartbeat 10:37Z 新鲜），第 2 项关闭 | 一级/用户 | — | DONE | — |
