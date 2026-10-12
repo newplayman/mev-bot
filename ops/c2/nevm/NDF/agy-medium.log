@@ -1,0 +1,46 @@
+root agent idle; waiting up to 30m0s for 2 background task(s)
+正在运行 180 秒前台冒烟采集（任务 ID: `task-355`），预计运行 180 秒（至约 19:57:45+08:00），等待采集完成并生成结果。
+冒烟测试已采集 13 个样本、128 个请求，持续运行中，预计将在约 1 分钟后完成 180 秒窗口并输出汇总。
+已启动全新 180 秒前台冒烟测试（任务 ID: `task-396`），正在运行中。将在后台持续监控至采集完成。
+采集进度正常：已完成 13 个样本，请求数 128 次（均在预算内）。剩余约 90 秒，等待完整 180 秒窗口结束。
+正在进行 180 秒无休眠异常的正式前台冒烟测试（任务 ID: `task-440`），运行中预计于约 20:06:30+08:00 完成。
+已调整采样间隔至 8 秒并启动 180 秒冒烟测试（任务 ID: `task-480`），正在平稳运行中，预计将在约 20:11:40+08:00 完成。
+# NDF 任务执行完成汇报
+
+已完成 N-D 被动采集器对 HyperCore @207 (HYPE/USDT0) ↔ HyperEVM HyperSwap V3 WHYPE/USDT0 0.05% 池的修补、离线核对与 180 秒前台冒烟验收。所有文件均已写入 `ndf/` 目录，未改动仓库原有文件。
+
+### 核心产物文件清单
+- 补丁采集器源码：[nd_hl_passive_f.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ndf/nd_hl_passive_f.py)
+- 运行配置文件：[CONFIG_F.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ndf/CONFIG_F.json)
+- spotMeta 离线快照：[spotMeta.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ndf/raw/spotMeta.json)
+- 验收总结报告（≤25行）：[REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ndf/REPORT_CN.md)
+
+---
+
+### [ndf/REPORT_CN.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nc-verify/ndf/REPORT_CN.md) 完整内容
+
+```markdown
+# NDF 采集器修补与 @207 冒烟验证报告
+
+1. **代码修改 (ndf/nd_hl_passive_f.py)**：
+   - 增加 `token_evm_overrides`：支持原生代币（HYPE）覆盖为规范地址（WHYPE `0x5555...5555`，EVM 18 位），使 `pair_overlaps()` 匹配 @207；
+   - 修正 QuoterV2 选择器：由 `0xbd21704a` (ExactOutput) 修正为 `0xc6a5026a` (ExactInput)，修复导致假异常的反向调用；
+   - 换算核验：HYPE (Core 8/EVM 18) 与 USDT0 (Core 8/EVM 6) 换算逻辑正确；配置 `pool_fees` [500] 与间隔 8s，增加 `-32603` 重试。
+2. **离线单测与数值核对**：
+   - spotMeta 单测输出 16 候选对中首位锁定 `@207`；
+   - 二级验证核对：输入 200 USDT0 (6位) 产出约 2.327 WHYPE (18位)，输入 2.328 WHYPE 产出约 199.84 USDT0，均价 ≈85.9 USDT0/HYPE。
+3. **180s 前台冒烟统计**：
+   - 窗口：2026-10-12T12:08:36Z 至 12:11:36Z；总请求 126 次（RPC 100，HL 26，均在限速内）；
+   - 样本数 13，有效报价样本 12，**有效比例 92.31%**（≥90% 达标）；
+   - 毛偏离区间：[-34.11, -3.09] bps（均值 -13.34 bps，|bps| < 200 合理）；净偏离区间：[-40.81, -10.13] bps。
+4. **3 个样本人工重算表**：
+| 样本 / Block | Core mid (bid/ask) | 方向 / Target | amountIn (单位) | amountOut (单位) | 池均价 | Gross bps | Net bps |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| S0 / 48342756 | 85.9220 (85.900/85.944) | buy_base / 200 | 200.0 USDT0 | 2.327488 WHYPE | 85.9295 | -3.4371 | -10.4779 |
+| S5 / 48342797 | 85.7895 (85.646/85.933) | buy_base / 200 | 200.0 USDT0 | 2.327299 WHYPE | 85.9365 | -33.8086 | -40.8507 |
+| S10 / 48342845 | 85.9760 (85.949/86.003) | buy_base / 200 | 200.0 USDT0 | 2.326136 WHYPE | 85.9795 | -3.5447 | -10.5855 |
+5. **7 天长期采集启动命令**：
+```bash
+nohup nice -n 10 python3 -u ndf/nd_hl_passive_f.py --config ndf/CONFIG_F.json --data-dir "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_$(date -u +%Y%m%dT%H%M%SZ)" --hours 168 --max-errors 5 > ndf/collector_7d.log 2>&1 &
+```
+```

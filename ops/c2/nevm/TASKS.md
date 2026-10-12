@@ -34,3 +34,8 @@
 | 2026-10-12T11:40:00Z | NDP 验收 | 二级独立eth_call复算:agy报告的"@207严重失配/@255 quoter revert"是小数位错误(amountIn未换算);正确换算@207 200USDT0→2.322 WHYPE(均价86.1,与Core mid≈86.2差~7bps),@255池薄(2HYPE卖出均价70.9) | - | PARTIAL_ACCEPTED:选定@207/池0x337b…0c30(HyperSwap fee500);REPORT结论作废 | NDP/ |
 | 2026-10-12T11:40:00Z | ND采集器现状 | 采集器09:13Z因盘EPERM崩溃(collector.log),已死;根因:pair_overlaps仅信spotMeta.evmContract,原生HYPE无→@207选不到 | 需补丁+重启 | DEAD | ND passive collector.log |
 | 2026-10-12T11:40:00Z | NDF 采集器补丁(HYPE→WHYPE覆盖)+3min冒烟 | agy flash-medium;不改ART原文件,副本在wt ndf/;验收线有效比≥90% | wt-c2nevm-nc-verify / PID 24761 / 50min | RUNNING | NDF/SPEC.md |
+| 2026-10-12T12:30Z | NDF 验收+7天采集启动 | 二级抽查diff(选择器0xbd21704a→0xc6a5026a、HYPE→WHYPE覆盖)+冒烟12/13;独立复算均价吻合 | Mac PID 60455 / F_20261012T121754Z / 终判10/19 12:18Z | ACCEPTED_RUNNING | NDF/REPORT_CN.md |
+| 2026-10-12T12:30Z | C-003 N-C离线重算+停阶段3扫描 | 无执行器(二级直接用缓存副本重跑census,无新请求);hl/mon/arc均<\$500/日→放弃 | U26D nc3_offline/ | DONE | REPORT-C-003.md |
+| 2026-10-12T12:30Z | base2 缩窗重启(2窗,14h,80000请求) | 二级操作 | U26D run_base3.sh | RUNNING | base2.log |
+| 2026-10-12T12:30Z | NAVI 日跑在新tmux重启 | 二级 | Mac PID 62152,下次10/13 07:10Z | RUNNING | REPORT-C-003.md §3 |
+| 2026-10-12T12:30Z | T108 补跑方案(明晨07:00Z写盘失败时) | 见REPORT-C-003 §3;重启由一级/用户 | - | PENDING_L1 | REPORT-C-003.md |
