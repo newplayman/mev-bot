@@ -5,7 +5,7 @@
 GRACE_UNTIL=$(( $(date +%s) + ${GRACE:-1200} ))
 V="/Volumes/My Passport/Local-Migrations"
 declare -a CHECKS=(
-  "c108-sync|$V/onchain-research-data/gen/c2/c108-wsnet-shadow/sync.log|300"
+  "c108-sync|$V/onchain-research-data/gen/c108/sync_heartbeat.json|300"
   "c112-shadow-heartbeat|$V/onchain-research-data/gen/c2/c112/run_7d/heartbeat.json|1500"
   "lc-b-state|$V/codex-t2/lc-b-20261011/live/state.json|2700"
   "traffic-monitor|$V/codex-t2/tmp/r017_evidence/daemon_snapshots.jsonl|2400"
