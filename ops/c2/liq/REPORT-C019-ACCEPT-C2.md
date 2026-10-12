@@ -1,4 +1,4 @@
-# C019 验收（c2-liq，进行中）
+# C019 验收（c2-liq）— ACCEPT 05:36Z
 
 ## 代码审（27cffdc5，05:20Z）
 - 测试：`pytest -q test_supervisor.py test_watcher.py test_ssh_wiring.py` → 28 passed in 5.43s（c2 复跑）。
@@ -19,3 +19,10 @@
 - Mac：最小 supervisor PID 5059（+ pid-guard 5060），mirror / bridge PID 5093 / 5094。
 - 注：现场跑的是最小版（codex-t2/liq/C019-minimal-20261012T0522Z/），不是 2b4c095b 完整版；切换完整版须再验。
 - 未决：第二轮续期 PID（≈06:08Z 后）→ c2 守护 PID 7539 于 06:10Z 起核 Ohio watcher≠108099 且 Mac mirror/bridge 换新 PID。
+
+## 终验（c2 05:35Z 实查，只读）— ACCEPT
+- 现场已切完整版：Ohio `supervisor.py` sha256 e3e66b3a… / `watcher.py` 5940848c…，与 2b4c095b 本地文件一致；最小版 108098/108099 已退出（pgrep 只剩完整版）。c2 复跑 `pytest -q test_supervisor.py test_watcher.py` → 33 passed in 7.64s。
+- Ohio 续期实证：supervisor PID 116901（锁 supervisor.lock）；第 1 轮 watcher 116902（root 设 10 s）05:32:30Z exit 0 `NORMAL_DEADLINE` → 5 s 后第 2 轮 117304（05:32:35Z 起，45 min，≈06:17:35Z）。
+- Mac 续期实证：supervisor PID 10099（pid-guard 10100，远端守护 10356）；mirror 10118→10242、bridge 10119→10364，均 exit 0 `NORMAL_DEADLINE` 后续期。
+- 闸门：`stop_paths` 仅 PROBE_STOP（LIVE_STOP 不读 ✔）；日 20 次读 watcher 真实 attempts（待核 2 ✔，轮数不设日上限，不会在 15 h 后误停）；每小时续期 ≤4、间隔 ≥5 s；runner SHA 99f9b550… 校验 ✔；硬截止 10/16 23:59:59Z；watcher state stopped=false、attempts=0。
+- c2 守护 7539 已撤（续期证据已拿到）。
