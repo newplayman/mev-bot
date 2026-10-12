@@ -44,3 +44,5 @@
 | 2026-10-12T07:55Z | Δfb 实测（FB 20 笔，21k gas） | c2 新机执行 | DATA/gen/c2/c112/probe/p3_dfb/ | DONE：Δfb=1 17/20；Δfb=2 3/20（信号在 idx0 或 idx10，idx0 只有 deposit → 实际均落在下一个可用 sub-block）；R=0 19/20；费用 2.5e-6 ETH | — |
 | 2026-10-12T07:55Z | E1 出价经济学离线脚本（x=10/25/50%，安静 / 崩盘） | codex t2-c112 → c2 主机运行 | — | 已派 | INBOX 末节 |
 | 2026-10-12T07:55Z | S0 影子待命 | c2 | 新机 | 等真实清算事件输入（7d 影子至今 0 清算） | — |
+| 2026-10-12T08:05Z | S1 准备（方案 B）：L1 发送端主网模式（LIVE=false 默认 + 合同 §3 闸门全测）/ L2 部署脚本（只写）/ L3 每日对账 / L4 S0 持续 runner | codex t2-c112（c2 验收） | tools/base_liq | 已派 | PROPOSAL_C112_S1_LIVE_CN.md |
+| 2026-10-12T08:05Z | 热钱包 keygen（新机 ~/base/secrets/live_key 600，只报地址，不注资） | c2 | 新机 | DONE：0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3 | — |
