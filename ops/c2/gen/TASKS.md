@@ -105,3 +105,4 @@
 | 2026-10-12T14:2xZ | P7c | codex | — | ACCEPT：去 ≥500k 拒发；优先费上限固定 min(10%,$1.50)（s1_gates.py:64–68 超限即拒），配置含抬高键拒启动；sender 全量 OK | REPORT-P7c.md |
 | 2026-10-12T14:2xZ | P2b | agy flash-medium | 89642 | ACCEPT：d 改测 LIVE_STOP_BASE（放文件停、未签名；不放不停）；overall PASS/PASS_WITH_SKIPS/FAIL 退出码 0/2/1；15/15；合入 49d566cf | — |
 | 2026-10-12T14:2xZ | P3 c2 实跑 r1/r2 | c2（本地计数代理 key2 cap 15k CU） | — | BLOCKED：部署步骤 deploy_s1 urlopen timeout=12 s，anvil 经 3 rps 代理拉状态超时；c2 让错误带 stderr（fork_rehearsal.py:235）；退回 codex P3b 放宽 anvil 模式超时 | forkproxy/p3_* |
+| 2026-10-12T14:3xZ | P5b S0 候选循环（observer 新行 → G3b 定价 → 生成器 → s0/candidates.jsonl） | agy flash-medium | wt-gen-c112-p5 / PID 99922 | 运行中；交付后 c2 部署新机并用 start_s0.sh 启动 S0 | DATA/gen/c2/c112/p5/ |
