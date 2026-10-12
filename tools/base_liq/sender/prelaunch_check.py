@@ -223,35 +223,30 @@ class PrelaunchChecker:
 
     def check_d_stop_file(self) -> dict[str, Any]:
         """Check d: assert dry loop halts within 1 cycle when stop file exists (pure local, no net)."""
+        import socket
         from sender import Sender, SenderError
-        from unittest.mock import patch
 
         with tempfile.TemporaryDirectory() as tmpdir:
             tmppath = Path(tmpdir)
             test_config = dict(self.config)
-            test_config["work_dir"] = str(tmppath)
-            test_config["live"] = False
-            test_config["chain_id"] = 31337
-            test_config["rpc_endpoints"] = ["http://127.0.0.1:8545"]
-            test_config["live_endpoint_hosts"] = ["127.0.0.1"]
-            test_config["live_host_id"] = "TEST"
-
-            # Create stop file
-            stop_file = tmppath / "SEND_STOP"
+            test_config.update({"work_dir": str(tmppath), "live": True, "s1_mode": True, "chain_id": 8453,
+                                "rpc_endpoints": ["https://127.0.0.1:8545"], "live_endpoint_hosts": ["127.0.0.1"],
+                                "live_host_id": socket.gethostname()})
+            stop_file = tmppath / "LIVE_STOP_BASE"
             stop_file.write_text("STOP\n", encoding="utf-8")
+            test_config["live_stop_file"] = str(stop_file)
 
-            # Initialize sender
-            sender = Sender(test_config)
+            # Initialize sender in S1 live mode
+            sender = Sender(test_config, live_approval=True)
 
-            # Assert check_stops raises SenderError
             try:
                 sender.check_stops()
-                return {"status": "FAIL", "reason": "check_stops() did not raise SenderError when SEND_STOP present"}
+                return {"status": "FAIL", "reason": "check_stops() did not raise SenderError when LIVE_STOP_BASE present"}
             except SenderError as exc:
-                if "SEND_STOP exists" not in str(exc):
+                if "LIVE_STOP_BASE exists" not in str(exc):
                     return {"status": "FAIL", "reason": f"Unexpected SenderError: {exc}"}
 
-            # Assert run() stops within 1 iteration
+            # Assert run() stops within 1 iteration and never signs
             mock_opp = {
                 "market_params": {
                     "loan_token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
@@ -272,10 +267,11 @@ class PrelaunchChecker:
 
             try:
                 sender.run([mock_opp])
-                return {"status": "FAIL", "reason": "sender.run() did not abort when SEND_STOP present"}
+                return {"status": "FAIL", "reason": "sender.run() did not abort when LIVE_STOP_BASE present"}
             except SenderError as exc:
-                if "SEND_STOP exists" in str(exc):
-                    return {"status": "PASS", "evidence": "Sender successfully halted on SEND_STOP before processing loop"}
+                if "LIVE_STOP_BASE exists" in str(exc) and sender.account is None:
+                    return {"status": "PASS", "evidence": "Sender in S1 live halted within 1 cycle on LIVE_STOP_BASE without signing",
+                            "signed": False, "halted": True}
                 return {"status": "FAIL", "reason": f"Unexpected error during run(): {exc}"}
 
     def check_e_historical_simulation(self) -> dict[str, Any]:
@@ -319,12 +315,15 @@ class PrelaunchChecker:
             "d_stop_file": self.check_d_stop_file(),
             "e_historical_simulation": self.check_e_historical_simulation(),
         }
-        all_passed = True
-        for k, v in results.items():
-            status = v.get("status")
-            if status not in ("PASS", "SKIPPED_ENDPOINT"):
-                all_passed = False
-        results["overall_pass"] = all_passed
+        statuses = [v.get("status") for v in results.values() if isinstance(v, dict)]
+        if any(s not in ("PASS", "SKIPPED_ENDPOINT") for s in statuses):
+            overall = "FAIL"
+        elif any(s == "SKIPPED_ENDPOINT" for s in statuses):
+            overall = "PASS_WITH_SKIPS"
+        else:
+            overall = "PASS"
+        results["overall"] = overall
+        results["overall_pass"] = (overall == "PASS")
         return results
 
 
@@ -346,7 +345,8 @@ def main() -> int:
     )
     results = checker.run_all()
     print(json.dumps(results, indent=2))
-    return 0 if results["overall_pass"] else 1
+    overall = results.get("overall")
+    return 0 if overall == "PASS" else (2 if overall == "PASS_WITH_SKIPS" else 1)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 from eth_abi import encode
 from eth_utils import to_checksum_address
 
-from prelaunch_check import PrelaunchChecker, ROOT
+from prelaunch_check import PrelaunchChecker, ROOT, main
 
 DUMMY_CONTRACT = "0x1111111111111111111111111111111111111111"
 DUMMY_HOT_WALLET = "0x2222222222222222222222222222222222222222"
@@ -149,6 +149,28 @@ class PrelaunchCheckTests(unittest.TestCase):
     def test_check_d_stop_file_pass(self):
         res = self.checker.check_d_stop_file()
         self.assertEqual(res["status"], "PASS")
+        self.assertTrue(res.get("halted"))
+        self.assertFalse(res.get("signed"))
+        self.assertIn("LIVE_STOP_BASE", res.get("evidence", ""))
+
+    def test_check_d_live_stop_file_absent_does_not_halt(self):
+        import socket
+        from sender import Sender
+        with tempfile.TemporaryDirectory() as td:
+            cfg = dict(SAMPLE_CONFIG)
+            cfg.update({
+                "work_dir": td,
+                "live": True,
+                "s1_mode": True,
+                "chain_id": 8453,
+                "live_host_id": socket.gethostname(),
+                "live_endpoint_hosts": ["127.0.0.1"],
+                "rpc_endpoints": ["https://127.0.0.1:8545"],
+                "live_stop_file": str(Path(td) / "LIVE_STOP_BASE"),
+            })
+            sender = Sender(cfg, live_approval=True)
+            # When stop file does not exist, check_stops does not raise (does not halt)
+            sender.check_stops()
 
     def test_check_e_historical_simulation_skipped(self):
         with patch.object(self.checker, "rpc_call", return_value={"error": {"code": 3, "message": "execution reverted"}}):
@@ -161,7 +183,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             res = self.checker.check_e_historical_simulation()
             self.assertEqual(res["status"], "PASS")
 
-    def test_run_all(self):
+    def test_run_all_overall_pass(self):
         padded_owner = "0x" + "0" * 24 + DUMMY_HOT_WALLET[2:].lower()
         artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
@@ -181,12 +203,59 @@ class PrelaunchCheckTests(unittest.TestCase):
 
         with patch.object(self.checker, "rpc_call", side_effect=mock_rpc):
             results = self.checker.run_all()
+            self.assertEqual(results["overall"], "PASS")
             self.assertTrue(results["overall_pass"])
             self.assertEqual(results["a_bytecode"]["status"], "PASS")
             self.assertEqual(results["b_owner"]["status"], "PASS")
             self.assertEqual(results["c_allowances_balances"]["status"], "PASS")
             self.assertEqual(results["d_stop_file"]["status"], "PASS")
             self.assertEqual(results["e_historical_simulation"]["status"], "PASS")
+
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--hot-wallet", DUMMY_HOT_WALLET]), \
+             patch.object(PrelaunchChecker, "run_all", return_value=results):
+            self.assertEqual(main(), 0)
+
+    def test_run_all_overall_pass_with_skips(self):
+        results = {
+            "a_bytecode": {"status": "PASS"},
+            "b_owner": {"status": "PASS"},
+            "c_allowances_balances": {"status": "PASS"},
+            "d_stop_file": {"status": "PASS"},
+            "e_historical_simulation": {"status": "SKIPPED_ENDPOINT", "reason": "No archive node"},
+        }
+        with patch.object(self.checker, "check_a_bytecode", return_value=results["a_bytecode"]), \
+             patch.object(self.checker, "check_b_owner", return_value=results["b_owner"]), \
+             patch.object(self.checker, "check_c_allowances_and_balances", return_value=results["c_allowances_balances"]), \
+             patch.object(self.checker, "check_d_stop_file", return_value=results["d_stop_file"]), \
+             patch.object(self.checker, "check_e_historical_simulation", return_value=results["e_historical_simulation"]):
+            res = self.checker.run_all()
+            self.assertEqual(res["overall"], "PASS_WITH_SKIPS")
+            self.assertFalse(res["overall_pass"])
+
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--hot-wallet", DUMMY_HOT_WALLET]), \
+             patch.object(PrelaunchChecker, "run_all", return_value=res):
+            self.assertEqual(main(), 2)
+
+    def test_run_all_overall_fail(self):
+        results = {
+            "a_bytecode": {"status": "FAIL", "reason": "code mismatch"},
+            "b_owner": {"status": "PASS"},
+            "c_allowances_balances": {"status": "PASS"},
+            "d_stop_file": {"status": "PASS"},
+            "e_historical_simulation": {"status": "SKIPPED_ENDPOINT"},
+        }
+        with patch.object(self.checker, "check_a_bytecode", return_value=results["a_bytecode"]), \
+             patch.object(self.checker, "check_b_owner", return_value=results["b_owner"]), \
+             patch.object(self.checker, "check_c_allowances_and_balances", return_value=results["c_allowances_balances"]), \
+             patch.object(self.checker, "check_d_stop_file", return_value=results["d_stop_file"]), \
+             patch.object(self.checker, "check_e_historical_simulation", return_value=results["e_historical_simulation"]):
+            res = self.checker.run_all()
+            self.assertEqual(res["overall"], "FAIL")
+            self.assertFalse(res["overall_pass"])
+
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--hot-wallet", DUMMY_HOT_WALLET]), \
+             patch.object(PrelaunchChecker, "run_all", return_value=res):
+            self.assertEqual(main(), 1)
 
 
 if __name__ == "__main__":
