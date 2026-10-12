@@ -12,7 +12,8 @@ from crash_gate import MorphoCrashGate
 from sender import Sender, SenderError, market_id
 from s1_monitor import S1Monitor
 from s1_gates import (S1GateError, calculate_crash_tier_min_profit,
-    check_crash_tier_frequency, check_daily_gas, validate_opportunity)
+    check_crash_tier_frequency, check_daily_gas, validate_opportunity,
+    truncate_crash_tier_opportunity)
 from fork_rehearsal_crash import REAL_BURST_FIXTURE, recorded_burst_block, validate_fork_url
 
 _REAL_CRASH_NOTIFY = patch("crash_gate.t2_notify_cgen")
@@ -172,12 +173,29 @@ class CrashTierPolicyTests(unittest.TestCase):
     def test_crash_tier_repay_and_depth_limits(self):
         opp=good_opportunity()
         validate_opportunity(opp,[opp["market_params"]["loan_token"]],tier="crash")
-        opp["repay_usd"]=201
-        with self.assertRaisesRegex(S1GateError,r"\$200"):
-            validate_opportunity(opp,[opp["market_params"]["loan_token"]],tier="crash")
+        opp["repay_usd"]=10_000;opp["route_depth_usd"]=30_000
+        validate_opportunity(opp,[opp["market_params"]["loan_token"]],tier="crash")
         opp=good_opportunity();opp["route_depth_usd"]=299
         with self.assertRaisesRegex(S1GateError,"3x"):
             validate_opportunity(opp,[opp["market_params"]["loan_token"]],tier="crash")
+
+    def test_crash_tier_depth_truncates_seized_amount_profit_and_route_min_out(self):
+        opp=good_opportunity();opp.update({"repay_usd":1000,"route_depth_usd":1500,
+            "seized_assets":1001,"est_profit_usd":200})
+        opp["route"][0]["min_out"]=101
+        got=truncate_crash_tier_opportunity(opp)
+        self.assertEqual(got["repay_usd"],500)
+        self.assertEqual(got["seized_assets"],500)
+        self.assertEqual(got["route"][0]["min_out"],50)
+        self.assertEqual(got["est_profit_usd"],100)
+        self.assertEqual(got["crash_tier_repay_factor"],0.5)
+        self.assertEqual(opp["seized_assets"],1001)
+
+    def test_crash_tier_fixed_two_hundred_dollar_cap_is_removed_only_for_crash(self):
+        opp=good_opportunity();opp["repay_usd"]=250;opp["route_depth_usd"]=750
+        validate_opportunity(opp,[opp["market_params"]["loan_token"]],tier="crash")
+        with self.assertRaisesRegex(S1GateError,r"\$200"):
+            validate_opportunity(opp,[opp["market_params"]["loan_token"]],tier="normal")
 
     def test_crash_tier_min_profit_is_max_five_x_gas_and_ten_dollars(self):
         self.assertEqual(calculate_crash_tier_min_profit(200_000,100_000_000_000,3000,1,6),300_000_000)
@@ -232,7 +250,7 @@ class CrashTierPolicyTests(unittest.TestCase):
             runner.crash_gate.paused=True;runner.crash_gate.crash_day="2026-10-08"
             runner.crash_gate.reason="Morpho Liquidate burst fixture";runner.crash_gate._save()
             runner.crash_gate.arm_crash_tier("window",user_ack=True)
-            opp=good_opportunity()
+            opp=good_opportunity();opp.update({"repay_usd":400,"route_depth_usd":600})
             event_id=f"{opp['signal']['block']}:{market_id(opp)}:{opp['borrower'].lower()}"
             runner.s0_reference_cache[event_id]={"event_id":event_id}
             runner.cache.update({"nonce":0,"base_fee":1_000_000_000,"balance":10**20,
@@ -246,22 +264,43 @@ class CrashTierPolicyTests(unittest.TestCase):
                 def sign_transaction(self,tx):self.tx=tx;return Signed()
             account=AccountStub();runner.account=account
             captured={}
-            with patch("sender.calldata_for",side_effect=lambda opportunity,min_profit:(captured.update(min_profit=min_profit) or b"\x00")):
+            with patch("sender.calldata_for",side_effect=lambda opportunity,min_profit:(captured.update(
+                    min_profit=min_profit,seized_assets=opportunity["seized_assets"],
+                    repay_usd=opportunity["repay_usd"],profit_usd=opportunity["est_profit_usd"]) or b"\x00")):
                 runner.send_to_endpoints=lambda raw:"0x"+"11"*32
                 submission=runner.submit_fast(opp)
             max_fee=2*1_000_000_000+account.tx["maxPriorityFeePerGas"]
             expected=calculate_crash_tier_min_profit(500_000,max_fee,3000,1,6)
             self.assertEqual(captured["min_profit"],expected)
+            self.assertEqual(captured["repay_usd"],200)
+            self.assertEqual(captured["seized_assets"],500)
+            self.assertEqual(captured["profit_usd"],50)
             self.assertEqual(submission["crash_tier_window_id"],"window")
             self.assertEqual(runner.crash_gate.tier_status()["crash_tier"],"active")
+            runner.reserved_budget_usd=0.0;runner.reserved_crash_budget_usd=0.0
+            runner.reserved_balance_wei=0
+
+            opp["signal"]["block"]+=1
+            event_id=f"{opp['signal']['block']}:{market_id(opp)}:{opp['borrower'].lower()}"
+            runner.s0_reference_cache[event_id]={"event_id":event_id}
+            opp.update({"repay_usd":100,"route_depth_usd":30,"est_profit_usd":100})
+            sent=[];runner.send_to_endpoints=lambda raw:(sent.append(raw) or "0x"+"11"*32)
+            self.assertIsNone(runner.submit_fast(opp))
+            self.assertEqual(sent,[])
+            self.assertIn("crash_tier_min_profit_unreachable",
+                [json.loads(line)["reason"] for line in runner.events_file.read_text().splitlines()
+                 if json.loads(line).get("kind")=="opportunity_skipped"])
 
             runner.cache["today_cost_usd"]=0.0
+            opp.update({"repay_usd":400,"route_depth_usd":600,"est_profit_usd":100})
+            runner.reserved_crash_budget_usd=6.0
             opp["signal"]["block"]+=1
             event_id=f"{opp['signal']['block']}:{market_id(opp)}:{opp['borrower'].lower()}"
             runner.s0_reference_cache[event_id]={"event_id":event_id}
             with self.assertRaisesRegex(SenderError,r"Crash-tier daily gas cap \$6"):
                 runner.submit_fast(opp)
             runner.cache["today_cost_usd"]=9.0
+            runner.reserved_crash_budget_usd=0.0
             opp["signal"]["block"]+=1
             event_id=f"{opp['signal']['block']}:{market_id(opp)}:{opp['borrower'].lower()}"
             runner.s0_reference_cache[event_id]={"event_id":event_id}

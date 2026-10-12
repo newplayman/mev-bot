@@ -1,6 +1,8 @@
 """Fail-closed policy helpers for the C112 S1 final contract."""
 from __future__ import annotations
 import math, threading, time, urllib.parse
+from copy import deepcopy
+from decimal import Decimal, ROUND_FLOOR
 from typing import Any, Callable
 
 class S1GateError(RuntimeError): pass
@@ -11,7 +13,6 @@ EARLY_REVERT_GAS_CAP = 130_000
 NORMAL_DAILY_GAS_CAP_USD = 4.0
 CRASH_TIER_DAILY_GAS_CAP_USD = 6.0
 TOTAL_DAILY_GAS_CAP_USD = 10.0
-CRASH_TIER_REPAY_CAP_USD = 200.0
 CRASH_TIER_ROUTE_DEPTH_MULTIPLE = 3.0
 CRASH_TIER_ATTEMPT_WINDOW_SECONDS = 600
 CRASH_TIER_ATTEMPT_WINDOW_LIMIT = 10
@@ -59,13 +60,47 @@ def validate_opportunity(opportunity:dict[str,Any],borrow_token_addresses:list[s
     if oracle not in ORACLES: raise S1GateError("collateral oracle must be Chainlink or Morpho official adapter")
     repay=_finite_positive(opportunity.get("repay_usd"),"repay_usd")
     collateral_tier=str(collateral.get("tier","secondary")).lower()
-    cap=CRASH_TIER_REPAY_CAP_USD if tier=="crash" else (500.0 if collateral_tier=="mainstream" else 200.0)
-    if repay>cap: raise S1GateError(f"repay exceeds ${cap:.0f} collateral tier limit")
+    if tier!="crash":
+        cap=500.0 if collateral_tier=="mainstream" else 200.0
+        if repay>cap: raise S1GateError(f"repay exceeds ${cap:.0f} collateral tier limit")
     depth=_finite_positive(opportunity.get("route_depth_usd"),"route_depth_usd")
     multiple=CRASH_TIER_ROUTE_DEPTH_MULTIPLE if tier=="crash" else 2.0
     if depth+1e-9 < multiple*repay: raise S1GateError(f"route quote depth must be at least {multiple:g}x repay")
     _finite_positive(opportunity.get("est_profit_usd"),"expected profit")
     _finite_positive(opportunity.get("loan_token_usd"),"loan token USD price")
+
+def truncate_crash_tier_opportunity(opportunity:dict[str,Any])->dict[str,Any]:
+    """Cap crash-tier repay at one third of quoted route depth and scale call amounts."""
+    adjusted=deepcopy(opportunity)
+    full_repay=Decimal(str(_finite_positive(adjusted.get("repay_usd"),"repay_usd")))
+    depth=Decimal(str(_finite_positive(adjusted.get("route_depth_usd"),"route_depth_usd")))
+    repay=min(full_repay,depth/Decimal(CRASH_TIER_ROUTE_DEPTH_MULTIPLE))
+    factor=repay/full_repay
+    try:
+        seized=int(adjusted["seized_assets"])
+    except (KeyError,TypeError,ValueError) as exc:
+        raise S1GateError("crash-tier seized_assets is required for partial liquidation") from exc
+    scaled_seized=int((Decimal(seized)*factor).to_integral_value(rounding=ROUND_FLOOR))
+    if seized<=0 or scaled_seized<=0:
+        raise S1GateError("crash-tier truncated liquidation amount is too small")
+    adjusted["seized_assets"]=scaled_seized
+    if adjusted.get("repaid_shares") is not None:
+        shares=int(adjusted["repaid_shares"])
+        adjusted["repaid_shares"]=int((Decimal(shares)*factor).to_integral_value(rounding=ROUND_FLOOR))
+    route=adjusted.get("route")
+    if not isinstance(route,list) or not route:
+        raise S1GateError("crash-tier route is required")
+    for hop in route:
+        try:
+            min_out=int(hop["min_out"])
+        except (KeyError,TypeError,ValueError) as exc:
+            raise S1GateError("crash-tier route min_out is required") from exc
+        hop["min_out"]=max(1,int((Decimal(min_out)*factor).to_integral_value(rounding=ROUND_FLOOR)))
+    adjusted["repay_usd"]=float(repay)
+    adjusted["est_profit_usd"]=float(Decimal(str(_finite_positive(adjusted.get("est_profit_usd"),"expected profit")))*factor)
+    adjusted["crash_tier_original_repay_usd"]=float(full_repay)
+    adjusted["crash_tier_repay_factor"]=float(factor)
+    return adjusted
 
 def calculate_s1_priority_fee(profit_usd:float,gas_limit:int,base_fee_wei:int,eth_usd:float,
                               expected_l1_fee_wei:int=0,priority_cap_wei:int=2**256-1)->tuple[int,float]:

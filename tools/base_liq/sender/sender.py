@@ -30,6 +30,7 @@ from s1_gates import (S1GateError, SerializedEndpointGate, calculate_s1_priority
                       TOTAL_DAILY_GAS_CAP_USD,
                       check_human_review, check_runtime_window,
                       is_early_health_revert,
+                      truncate_crash_tier_opportunity,
                       realized_profit_from_receipt, validate_live_config,
                       validate_opportunity as validate_s1_opportunity)
 from crash_gate import LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS, MorphoCrashGate, t2_notify_cgen
@@ -706,6 +707,16 @@ class Sender:
 
     def _submit_fast(self, opportunity: dict[str, Any], started_ns: int) -> dict[str, Any] | None:
         """Use only warmed memory state before sending; no preparatory RPC is allowed here."""
+        if self.s1_live and self.crash_tier_ack:
+            try:
+                opportunity=truncate_crash_tier_opportunity(opportunity)
+            except S1GateError as exc:
+                self.event("opportunity_skipped",reason="crash_tier_depth_or_amount",detail=str(exc))
+                return None
+            if opportunity["crash_tier_repay_factor"]<1:
+                self.event("crash_tier_repay_truncated",original_repay_usd=opportunity["crash_tier_original_repay_usd"],
+                    repay_usd=opportunity["repay_usd"],route_depth_usd=opportunity["route_depth_usd"],
+                    repay_factor=opportunity["crash_tier_repay_factor"],seized_assets=opportunity["seized_assets"])
         signal = opportunity["signal"]
         self.update_signal_base_fee(signal.get("base_fee"))
         self.check_stops()
@@ -794,6 +805,14 @@ class Sender:
                 float(self.config.get("revert_probability", 0.5)),
                 int(self.config.get("expected_l1_fee_wei", 0)),
                 self.cache.get("eth_usd") if self.s1_live and self.cache.get("eth_usd_guard_ok") is True else None)
+        if self.s1_live and self.crash_tier_ack:
+            required_profit_usd=min_profit/(10**int(loan_decimals))*loan_price
+            expected_profit_usd=float(opportunity["est_profit_usd"])
+            if expected_profit_usd+1e-9<required_profit_usd:
+                self.event("opportunity_skipped",reason="crash_tier_min_profit_unreachable",
+                    expected_profit_usd=expected_profit_usd,required_profit_usd=required_profit_usd,
+                    repay_usd=opportunity["repay_usd"],route_depth_usd=opportunity["route_depth_usd"])
+                return None
         data = calldata_for(opportunity, min_profit)
         tx = {"type": 2, "chainId": self.chain_id, "nonce": nonce,
               "to": to_checksum_address(self.config["contract_address"]),
