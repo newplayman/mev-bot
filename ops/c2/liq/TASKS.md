@@ -73,4 +73,4 @@
 | 11:52Z | C006 Mac 监督器 66995 于 11:49:59Z 停（remote STOP check UNKNOWN，单次 ssh ConnectTimeout=3/timeout=4 s，supervisor.py:68-74；mirror/bridge -15）。新机正常：116901/799387 存活、无 PROBE_STOP；11:49:30–50:10 ssh 会话 17 个、MaxStartups 10:30:100 → 判为瞬时抖动。安全方向（Mac 停 = 不送新预测，不会发单）。建议：①按 C021 流程复位重启 ②STOP 检查改 3 次重试/总 ≤15 s 仍 UNKNOWN 才停，随 C026 一起部署 | 待一级 | — | DOWN | codex-t2/liq/C019-active-20261012T0530Z/supervisor-state.json |
 | 11:55Z | C006 Mac 监督器 **STOPPED**（11:49:59Z remote STOP check UNKNOWN；一级 12:05Z：暂不重启，等 c2-gen 提前量结果定复位/重设计/退役） | 一级 / c2-gen | — | STOPPED | INBOX 12:05Z |
 | 11:55Z | ssh 源头查清：新机 sshd 停机前 ~33 会话/min、停机后 1/min，全部 112.193.214.106（Mac）→ 即 C006 Mac 三守护各自每 1–2 s 新开 ssh（mirror:54 / bridge:53 / supervisor:67） | c2 | — | 已查清 | — |
-| 11:55Z | C026b STOP 检查 3 次重试 ≤15 s + 三守护 ssh ControlMaster 复用（缺省开、null 可关）；并入 C026 一版交一级审 | agy flash-medium | wt-c2liq-c006fix | 进行中 | specs/C026b-STOP-RETRY-SSH-MUX.md |
+| 11:55Z | C026b STOP 检查 3 次重试 ≤15 s + 三守护 ssh ControlMaster 复用（缺省开、null 可关）；并入 C026 一版交一级审 | agy flash-medium | a78e074d | ACCEPT（50 passed；实测复用 0.5 s）待一级审 | specs/C026b-STOP-RETRY-SSH-MUX.md |
