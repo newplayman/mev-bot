@@ -38,7 +38,7 @@
 | 00:55Z | C015 状态漂移逐笔归因（c 态 traceCall 真值 vs engine；DRIFT/MATH/PATH/HOOK_TAX；修复后严格可达） | Haiku xhigh / 最高优先 | wt-c2liq-midtier | 接受 e2cf46e9/b436318d | specs/C015-DRIFT.md |
 | 00:55Z | C016 hook 缺口做账（权限位、字节码聚类、人日、累计覆盖） | agy flash-medium | wt-c2liq-coverage / 见 dispatch | 接受 69a56a04 | specs/C016-HOOK-GAP.md |
 | 01:35Z | C015 PATH 13 笔可修性（原因分类、可捕获子集 $、人日） | Haiku high | 2649622 | 接受：可修仅 $1.59/窗口，建议不修 | — |
-| 01:35Z | C017 10/12 盘中窗口全管线重跑（采集→slack→覆盖→C014 engine 回放→C015 漂移；三档×两股票×两覆盖；大单尾部单列） | 待 10/12 20:15Z 提醒后派 Haiku xhigh | — | 待窗口 | specs/C017-1012-RERUN.md |
+| 01:35Z | C017 10/12 盘中窗口全管线重跑（采集→slack→覆盖→C014 engine 回放→C015 漂移；三档×两股票×两覆盖；大单尾部单列） | 待 10/12 20:15Z 提醒后派 agy flash-medium（失败→high→Haiku） | — | 待窗口 | specs/C017-1012-RERUN.md |
 | 02:05Z | C018 两个动态费率 hook（离线支持 + 严格回放） | Haiku xhigh | 2f5a07c8/5e19a7b9 | 接受 | specs/C018-DYNFEE-HOOKS.md |
 | 02:20Z | L-B 低成本待命（触发：池价或重开后 RH 报价偏离 >40 bps 持续 ≥5/10 min；监控：60 s 轮询池价 + HL mid，周日 23:30–01:00Z；月预算 $0 / key2 ≤20k CU；到期 2026-10-26） | c2 | 10/18 23:00Z 提醒已挂 | 待命 | LB-STANDBY_CN.md |
 | 04:58Z | 用户答复：股票代币池可计入 → R-046 终判口径定为 宽·含股票（稳健 $66.1）；C017 照旧 20:15Z 检验 | 一级/用户 | — | 已记录 | INBOX 04:55Z |
@@ -49,3 +49,9 @@
 | 06:40Z | C020 新机长录制 + R-046 触发式零值探针（单连接 trigger-pack；批1 20×官方0ms，批2 0/8ms×官方/BlockRazor ≥40；与 C006 共锁共预算） | codex（用户 06:39Z 亲派） | c2 守护：feed 单连接/FEED_FROZEN 60 s（c020feedwatch）+ nonce 监视（256→+20） | 执行中 | specs/C020-FEED-RECORD-PROBE.md |
 | 06:50Z | 新机 unattended-upgrades 06:44Z 起自动升级，06:46–47Z 重启 ssh/networkd → Mac C006 监督器 06:47:15Z 远程 STOP 检查 UNKNOWN 停机（镜像器/桥停，Ohio 守候盲跑）；C020 尚未连 feed | c2 | aptdonewatch PID 49813；已 ESCALATE（复位 Mac 监督器 / 是否关自动升级 由用户/一级定） | 等裁决 | — |
 | 07:35Z | C021 ACCEPT：Mac 监督器恢复（67099；mirror/bridge 实测续期），b757502a 残留标记修复，35 passed | c2 | — | 完成 | REPORT-C019-ACCEPT-C2.md |
+| 08:34Z | C020 原生 50 笔：步骤① recorder 已起（runtime 460898 / sidecar 460900），c2 实查 ss ESTAB :443 = 1（172.66.147.70），无 FEED_FROZEN；C006 08:3xZ 仍续期（469115）——步骤② 控制器开发前须已暂停 | c2 验收 | nonce 守护 256→306（PID 2591） | 进行中 | INBOX 08:23Z |
+| 09:03Z | C020 改走 R4 控制器（8f67c603，batch1 20 笔官方 0 ms，用户 09:01Z 亲派），native 弃用。c2 实查：native 08:47Z 计划内重启（flush recv 时间戳），08:51:30Z 闸门以 300 s 退避拒连 1 次（feed_guard_refused，非 4xx），现 recorder 507769/518322 ESTAB=1；nonce 仍 256；nonce 守护改回 →276（PID 50920，撤 2591） | c2 验收 | — | 进行中 | INBOX |
+| 09:10Z | 执行器纪律（用户 09:02Z）：非交易三级活一律先 agy flash-medium→high→Haiku；codex 仅签名/发送/部署/主网；[DONE] 注明执行器。c2-liq 待派：C017（20:15Z）、C020 批 1 排位分析（批 1 后）、L-B 周一开盘补记（14:05Z）→ 均 agy | c2 | — | 已记录 | INBOX 09:02Z |
+| 09:20Z | C022 R4 批次排位分析器 ACCEPT（执行器：Haiku，agy 因 git EPERM 不可用）：codex-t2/c2liq/c022/c022_rank.py，c2 复跑 14 passed；fixture 20 行全进表，j=-1 是假节点块号所致（trigger 1002 > own 1001），工具正确；Wilson 区间核过 | c2 | — | 完成，待批 1 实数据 | codex-t2/c2liq/c022/SPEC.md |
+| 09:20Z | tmux 重启接续核对：git 正常；codex t2-liq 09:18Z 恢复在核批1（R4 8f67c603）；nonce 守护 50920、c020feedwatch 45571、提醒 46554(20:15Z)/21601(14:05Z)/28532 存活；新机无 feed 进程 | c2 | — | DONE | — |
+| 09:20Z | C006 Mac 监督器 67099+mirror/bridge 09:13Z 因 EPERM 写 state.tmp 失败退出；Ohio 116901 仍续期；新机 probe-wallet.lock 陈旧（PID 310660 不存在）→ 已告知 codex：批1期间不恢复，批1结束后按 C021 流程恢复 | codex（批1后）/ c2 验收 | — | 等批1 | codex-t2/liq/C019-active-20261012T0530Z/supervisor-C021-code.log |
