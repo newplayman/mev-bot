@@ -449,6 +449,7 @@ class QuoteProducer:
                 kind = "UNIV3_ABI"
             candidates.append({"venue": venue, "amount_out_raw": str(out),
                 "pool_addresses": pools, "pool_parameters": params or [],
+                "token_path": list(path),
                 "_token_path": path, "_hop_outputs": hop_outputs, "_kind": kind})
 
         # Uniswap V3: direct and every existing fee-pair route via WETH and USDC.
