@@ -46,6 +46,77 @@ HF_WATCH_THRESHOLD = 1.05
 MAX_GRAPHQL_PAGE_SIZE = 100
 
 
+class SharedRpcGate(SerializedRpc):
+    """Shared rate gate: <=1 rps, 1 concurrency, halts 10 min on 429 across consumers."""
+
+    def __init__(self, url: str = pb.ENDPOINT, max_rps: float = DEFAULT_MAX_RPS, timeout_s: float = 12.0):
+        super().__init__(url, max_rps=max_rps, timeout_s=timeout_s)
+        self.rate_limit_until: float = 0.0
+
+    def trip_429(self, duration_s: float = RATE_LIMIT_429_SLEEP_S) -> None:
+        self.rate_limit_until = time.monotonic() + duration_s
+
+    def is_rate_limited(self) -> bool:
+        return time.monotonic() < self.rate_limit_until
+
+    def request(self, method: str, params: list[Any]) -> Any:
+        now = time.monotonic()
+        if now < self.rate_limit_until:
+            wait_s = self.rate_limit_until - now
+            raise GateTrip(f"HTTP 429 rate limit active; cooldown remaining {wait_s:.1f}s")
+        try:
+            return super().request(method, params)
+        except GateTrip as exc:
+            if "429" in str(exc).lower() or "rate limit" in str(exc).lower():
+                self.trip_429()
+            raise
+
+
+class RoundBudgetedRpc:
+    """Wraps a shared SerializedRpc gate, resetting request budget per round while gate state is shared."""
+
+    def __init__(self, gate: Any, max_requests: int = pb.MAX_REQUESTS):
+        self.gate = gate
+        self.max_requests = max_requests
+        self.round_requests = 0
+        self.log: list[dict[str, Any]] = []
+
+    def reset_round_budget(self, max_requests: int | None = None) -> None:
+        self.round_requests = 0
+        if max_requests is not None:
+            self.max_requests = max_requests
+
+    @property
+    def seq(self) -> int:
+        return getattr(self.gate, "seq", 0)
+
+    @property
+    def max_active(self) -> int:
+        return getattr(self.gate, "max_active", 0)
+
+    @property
+    def active(self) -> int:
+        return getattr(self.gate, "active", 0)
+
+    @property
+    def lock(self) -> Any:
+        return getattr(self.gate, "lock", None)
+
+    def request(self, method: str, params: list[Any]) -> Any:
+        if self.round_requests >= self.max_requests:
+            raise pb.BudgetExhausted(f"request cap {self.max_requests} reached for this round; no further requests")
+        entry: dict[str, Any] = {"method": method, "params": params}
+        self.log.append(entry)
+        try:
+            result = self.gate.request(method, params)
+        except Exception as exc:
+            entry["error"] = str(exc)[:300]
+            raise
+        self.round_requests += 1
+        entry["result"] = result
+        return result
+
+
 class MorphoApiError(Exception):
     """Fatal error from Morpho GraphQL API (4xx, 5xx, or GraphQL validation failure)."""
 
@@ -173,6 +244,21 @@ query($marketIds: [String!], $first: Int!, $skip: Int!) {
         return positions
 
 
+DEFAULT_TOKEN_DECIMALS: dict[str, int] = {
+    "usdc": 6,
+    "eurc": 6,
+    "weth": 18,
+    "cbbtc": 8,
+}
+
+DEFAULT_TOKEN_PRICES: dict[str, float] = {
+    "usdc": 1.0,
+    "eurc": 1.0,
+    "weth": 2500.0,
+    "cbbtc": 80000.0,
+}
+
+
 def load_approved_market_ids(registry_path: Path) -> list[str]:
     """Extract approved market IDs from collateral registry."""
     if not registry_path.is_file():
@@ -207,6 +293,111 @@ def load_approved_market_ids(registry_path: Path) -> list[str]:
         return []
 
 
+def load_approved_markets_info(registry_path: Path) -> dict[str, dict[str, Any]]:
+    """Extract approved markets info (loan token symbol, decimals, reference price) from collateral registry."""
+    if not registry_path.is_file():
+        return {}
+
+    try:
+        content = registry_path.read_text(encoding="utf-8").strip()
+        if not content:
+            return {}
+
+        markets_info: dict[str, dict[str, Any]] = {}
+        if content.startswith("{"):
+            reg_dict = json.loads(content)
+            markets = reg_dict.get("markets", [])
+            for m in markets:
+                if m.get("review_status") == "approved":
+                    mid = m.get("market_id")
+                    if mid:
+                        p = m.get("market_params") or {}
+                        markets_info[mid.lower()] = {
+                            "market_id": mid.lower(),
+                            "loan_token": str(p.get("loan_token", "")).lower(),
+                            "loan_token_symbol": p.get("loan_token_symbol", "USDC"),
+                            "loan_token_decimals": int(p.get("loan_token_decimals", 6)),
+                            "loan_token_usd": p.get("loan_token_usd"),
+                        }
+        else:
+            for line in content.splitlines():
+                if not line.strip():
+                    continue
+                row = json.loads(line)
+                if row.get("review_status") == "approved":
+                    mid = row.get("market_id")
+                    if mid:
+                        p = row.get("market_params") or {}
+                        markets_info[mid.lower()] = {
+                            "market_id": mid.lower(),
+                            "loan_token": str(p.get("loan_token", "")).lower(),
+                            "loan_token_symbol": p.get("loan_token_symbol", "USDC"),
+                            "loan_token_decimals": int(p.get("loan_token_decimals", 6)),
+                            "loan_token_usd": p.get("loan_token_usd"),
+                        }
+
+        return markets_info
+    except Exception:
+        return {}
+
+
+def estimate_position_borrow_usd(
+    borrow_assets: int,
+    market_id: str,
+    markets_info: dict[str, dict[str, Any]] | None = None,
+    known_prices: dict[str, float] | None = None,
+) -> float:
+    """Estimate borrow USD using USDC/EURC~1, WETH/cbBTC from known/registry/default price."""
+    info = (markets_info or {}).get(market_id.lower(), {})
+    symbol = str(info.get("loan_token_symbol", "USDC")).lower()
+    decimals = int(info.get("loan_token_decimals", DEFAULT_TOKEN_DECIMALS.get(symbol, 6)))
+
+    price_usd = 1.0
+    if known_prices and symbol in known_prices:
+        price_usd = float(known_prices[symbol])
+    elif "loan_token_usd" in info and info["loan_token_usd"] is not None:
+        price_usd = float(info["loan_token_usd"])
+    elif symbol in DEFAULT_TOKEN_PRICES:
+        price_usd = DEFAULT_TOKEN_PRICES[symbol]
+
+    return (borrow_assets / (10 ** decimals)) * price_usd
+
+
+def filter_dust_positions(
+    positions: list[dict[str, Any]],
+    markets_info: dict[str, dict[str, Any]] | None = None,
+    known_prices: dict[str, float] | None = None,
+    min_borrow_usd: float = 5.0,
+) -> tuple[list[dict[str, Any]], int]:
+    """Filter out dust: collateral == 0 or estimated borrow USD < min_borrow_usd ($5)."""
+    valid_positions: list[dict[str, Any]] = []
+    skipped_dust = 0
+
+    for pos in positions:
+        has_collateral = "collateral" in pos
+        has_borrow = "borrow_assets" in pos or "borrow_shares" in pos
+
+        if has_collateral:
+            collateral = int(pos.get("collateral") or 0)
+            if collateral == 0:
+                skipped_dust += 1
+                continue
+
+        if has_borrow:
+            borrow_assets = int(pos.get("borrow_assets") or 0)
+            mid = str(pos.get("market_id", "")).lower()
+            borrow_usd = estimate_position_borrow_usd(
+                borrow_assets, mid, markets_info=markets_info, known_prices=known_prices
+            )
+            if borrow_usd < min_borrow_usd:
+                skipped_dust += 1
+                continue
+
+        valid_positions.append(pos)
+
+    return valid_positions, skipped_dust
+
+
 def write_watchlist_heartbeat(
     heartbeat_file: Path,
     loop_index: int,
@@ -216,13 +407,17 @@ def write_watchlist_heartbeat(
     rpc_requests_count: int,
     duration_ms: float,
     extra: dict[str, Any] | None = None,
+    skipped_dust: int = 0,
 ) -> None:
     heartbeat_file.parent.mkdir(parents=True, exist_ok=True)
+    if extra and "skipped_dust" in extra:
+        skipped_dust = int(extra["skipped_dust"])
     payload = {
         "loop_index": loop_index,
         "status": status,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "watchlist_size": watchlist_size,
+        "skipped_dust": skipped_dust,
         "hf_distribution": hf_distribution,
         "rpc_requests_count": rpc_requests_count,
         "duration_ms": round(duration_ms, 2),
@@ -443,10 +638,17 @@ def watchlist_precompute_loop(
     rpc_client: Any = None,
     api_client: MorphoApiClient | None = None,
     max_iterations: int | None = None,
+    requests_per_round: int = pb.MAX_REQUESTS,
+    stop_event: Any = None,
+    known_prices: dict[str, float] | None = None,
 ) -> int:
-    """Main daemon loop for precomputing watchlist quotes."""
+    """Main daemon loop for precomputing watchlist quotes with per-round budget and shared rate gate."""
     if rpc_client is None:
-        rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=pb.MAX_REQUESTS, max_rps=DEFAULT_MAX_RPS)
+        shared_gate = SharedRpcGate(pb.ENDPOINT, max_rps=DEFAULT_MAX_RPS)
+        rpc_client = RoundBudgetedRpc(shared_gate, max_requests=requests_per_round)
+    elif not hasattr(rpc_client, "reset_round_budget"):
+        rpc_client = RoundBudgetedRpc(rpc_client, max_requests=requests_per_round)
+
     if api_client is None:
         api_client = MorphoApiClient()
 
@@ -455,7 +657,7 @@ def watchlist_precompute_loop(
     while True:
         loop_index += 1
 
-        if stop_file.is_file():
+        if (stop_event is not None and stop_event.is_set()) or stop_file.is_file():
             write_watchlist_heartbeat(
                 heartbeat_file=heartbeat_file,
                 loop_index=loop_index,
@@ -464,18 +666,24 @@ def watchlist_precompute_loop(
                 hf_distribution={},
                 rpc_requests_count=0,
                 duration_ms=0.0,
+                skipped_dust=0,
             )
             return 0
+
+        # Reset per-round request budget! Underlying gate remains shared.
+        if hasattr(rpc_client, "reset_round_budget"):
+            rpc_client.reset_round_budget(requests_per_round)
 
         start_time = time.time()
         initial_seq = getattr(rpc_client, "seq", 0)
 
-        # 1. Load approved market IDs
+        # 1. Load approved market IDs and market metadata
         approved_markets = load_approved_market_ids(registry_file)
+        markets_info = load_approved_markets_info(registry_file)
 
         # 2. Query Morpho Blue API for positions
         try:
-            positions = api_client.fetch_watchlist_positions(approved_markets)
+            raw_positions = api_client.fetch_watchlist_positions(approved_markets)
         except MorphoApiError as exc:
             duration_ms = (time.time() - start_time) * 1000
             write_watchlist_heartbeat(
@@ -486,12 +694,17 @@ def watchlist_precompute_loop(
                 hf_distribution={},
                 rpc_requests_count=0,
                 duration_ms=duration_ms,
+                skipped_dust=0,
             )
             return 5
 
+        # 3. Dust filtering: skip collateral == 0 or estimated borrow USD < $5
+        positions, skipped_dust = filter_dust_positions(
+            raw_positions, markets_info=markets_info, known_prices=known_prices
+        )
         hf_dist = compute_hf_distribution(positions)
 
-        # 3. Size and quote on-chain positions at head block
+        # 4. Size and quote on-chain positions at head block
         try:
             quote_rows = precompute_positions(
                 watchlist_positions=positions,
@@ -514,12 +727,17 @@ def watchlist_precompute_loop(
                 hf_distribution=hf_dist,
                 rpc_requests_count=requests_sent,
                 duration_ms=duration_ms,
+                skipped_dust=skipped_dust,
             )
             if is_429:
                 # Halt 10 minutes on 429
                 if max_iterations is not None:
                     return 3
-                time.sleep(RATE_LIMIT_429_SLEEP_S)
+                if stop_event is not None:
+                    if stop_event.wait(RATE_LIMIT_429_SLEEP_S):
+                        return 0
+                else:
+                    time.sleep(RATE_LIMIT_429_SLEEP_S)
                 continue
             return 3
         except RpcFailure as exc:
@@ -533,10 +751,11 @@ def watchlist_precompute_loop(
                 hf_distribution=hf_dist,
                 rpc_requests_count=requests_sent,
                 duration_ms=duration_ms,
+                skipped_dust=skipped_dust,
             )
             return 4
 
-        # 4. Merge into persistent cache
+        # 5. Merge into persistent cache
         existing_cache = load_existing_watchlist_cache(watchlist_cache_file)
         for r in quote_rows:
             mid = r.get("market_id", "").lower()
@@ -545,7 +764,7 @@ def watchlist_precompute_loop(
                 existing_cache[(mid, borrower)] = r
         save_watchlist_cache(watchlist_cache_file, list(existing_cache.values()))
 
-        # 5. Heartbeat & timing
+        # 6. Heartbeat & timing
         duration_ms = (time.time() - start_time) * 1000
         requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
         write_watchlist_heartbeat(
@@ -556,13 +775,18 @@ def watchlist_precompute_loop(
             hf_distribution=hf_dist,
             rpc_requests_count=requests_sent,
             duration_ms=duration_ms,
-            extra={"cached_rows_count": len(existing_cache)},
+            extra={"cached_rows_count": len(existing_cache), "total_raw_positions": len(raw_positions)},
+            skipped_dust=skipped_dust,
         )
 
         if max_iterations is not None and loop_index >= max_iterations:
             break
 
-        time.sleep(interval_s)
+        if stop_event is not None:
+            if stop_event.wait(interval_s):
+                break
+        else:
+            time.sleep(interval_s)
 
     return 0
 
@@ -619,6 +843,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Poll interval in seconds (default 300s)",
     )
     parser.add_argument(
+        "--requests-per-round",
+        type=int,
+        default=pb.MAX_REQUESTS,
+        help="Request budget per round (default 150)",
+    )
+    parser.add_argument(
         "--max-iterations",
         type=int,
         default=None,
@@ -635,6 +865,7 @@ def main(argv: list[str] | None = None) -> int:
         stop_file=args.stop_file,
         checkpoint_dir=args.checkpoint_dir,
         interval_s=args.interval,
+        requests_per_round=args.requests_per_round,
         max_iterations=args.max_iterations,
     )
 

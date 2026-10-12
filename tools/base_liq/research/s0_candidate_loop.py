@@ -13,6 +13,7 @@ import copy
 import json
 import os
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,7 @@ import time
 try:
     from research import opportunity_generator as og
     from research import position_pricer_b as pb
+    from research import watchlist_precompute as wp
     from research.route_quote_producer import GateTrip, RpcFailure, SerializedRpc
     from research.schema_validation import (
         SchemaValidationError,
@@ -39,6 +41,7 @@ try:
 except ModuleNotFoundError:
     import opportunity_generator as og
     import position_pricer_b as pb
+    import watchlist_precompute as wp
     from route_quote_producer import GateTrip, RpcFailure, SerializedRpc
     from schema_validation import (
         SchemaValidationError,
@@ -328,6 +331,7 @@ def candidate_loop(
     rpc_client: Any = None,
     max_iterations: int | None = None,
     watchlist_cache_file: Path | None = None,
+    stop_event: Any = None,
 ) -> int:
     """Core loop function."""
     if rpc_client is None:
@@ -356,8 +360,8 @@ def candidate_loop(
     while True:
         loop_index += 1
 
-        # Check S0_STOP
-        if stop_file.is_file():
+        # Check S0_STOP or stop_event
+        if (stop_event is not None and stop_event.is_set()) or stop_file.is_file():
             write_heartbeat(heartbeat_file, loop_index, "stopped_by_s0_stop")
             return 0
 
@@ -530,14 +534,168 @@ def candidate_loop(
         if max_iterations is not None and loop_index >= max_iterations:
             break
 
-        time.sleep(poll_interval)
+        if stop_event is not None:
+            if stop_event.wait(poll_interval):
+                break
+        else:
+            time.sleep(poll_interval)
 
     return 0
+
+
+def s0_pipeline_loop(
+    observer_file: Path,
+    offset_file: Path,
+    pricer_cache_file: Path,
+    candidates_file: Path,
+    loop_stats_file: Path,
+    heartbeat_file: Path,
+    stop_file: Path,
+    collateral_registry_file: Path,
+    pool_cache_file: Path,
+    rpc_log_file: Path,
+    checkpoint_dir: Path,
+    watchlist_cache_file: Path | None = None,
+    watchlist_heartbeat_file: Path | None = None,
+    poll_interval: float = DEFAULT_POLL_INTERVAL,
+    watchlist_interval: float = wp.DEFAULT_INTERVAL_S,
+    watchlist_requests_per_round: int = pb.MAX_REQUESTS,
+    max_quote_age_blocks: int = DEFAULT_MAX_QUOTE_AGE_BLOCKS,
+    shared_gate: Any = None,
+    api_client: Any = None,
+    max_iterations: int | None = None,
+    threading_mode: bool = True,
+) -> int:
+    """Unified single-process pipeline runner scheduling candidate loop + watchlist precompute.
+
+    Both loops share the EXACT same underlying on-chain RPC gate instance.
+    Candidate loop polls observer every poll_interval (2s).
+    Watchlist precompute runs every watchlist_interval (300s) with per-round request budget.
+    """
+    if shared_gate is None:
+        shared_gate = wp.SharedRpcGate(pb.ENDPOINT, max_rps=1.0)
+
+    if watchlist_cache_file is None:
+        watchlist_cache_file = pricer_cache_file.parent / "watchlist_cache.jsonl"
+    if watchlist_heartbeat_file is None:
+        watchlist_heartbeat_file = heartbeat_file.parent / "watchlist_heartbeat.json"
+
+    stop_event = threading.Event()
+    ret_codes: dict[str, int] = {}
+
+    def watchlist_worker():
+        try:
+            budgeted_rpc = wp.RoundBudgetedRpc(shared_gate, max_requests=watchlist_requests_per_round)
+            rc = wp.watchlist_precompute_loop(
+                registry_file=collateral_registry_file,
+                watchlist_cache_file=watchlist_cache_file,
+                pool_cache_file=pool_cache_file,
+                rpc_log_file=rpc_log_file,
+                heartbeat_file=watchlist_heartbeat_file,
+                stop_file=stop_file,
+                checkpoint_dir=checkpoint_dir,
+                interval_s=watchlist_interval,
+                rpc_client=budgeted_rpc,
+                api_client=api_client,
+                max_iterations=max_iterations,
+                requests_per_round=watchlist_requests_per_round,
+                stop_event=stop_event,
+            )
+            ret_codes["watchlist"] = rc
+        except Exception:
+            ret_codes["watchlist"] = 1
+        finally:
+            if stop_file.is_file():
+                stop_event.set()
+
+    if threading_mode:
+        t = threading.Thread(target=watchlist_worker, name="WatchlistPrecomputeWorker", daemon=True)
+        t.start()
+        try:
+            rc_cand = candidate_loop(
+                observer_file=observer_file,
+                offset_file=offset_file,
+                pricer_cache_file=pricer_cache_file,
+                candidates_file=candidates_file,
+                loop_stats_file=loop_stats_file,
+                heartbeat_file=heartbeat_file,
+                stop_file=stop_file,
+                collateral_registry_file=collateral_registry_file,
+                pool_cache_file=pool_cache_file,
+                rpc_log_file=rpc_log_file,
+                checkpoint_dir=checkpoint_dir,
+                poll_interval=poll_interval,
+                max_quote_age_blocks=max_quote_age_blocks,
+                rpc_client=shared_gate,
+                max_iterations=max_iterations,
+                watchlist_cache_file=watchlist_cache_file,
+                stop_event=stop_event,
+            )
+            ret_codes["candidate"] = rc_cand
+        finally:
+            stop_event.set()
+            t.join(timeout=2.0)
+        return ret_codes.get("candidate", 0)
+    else:
+        # Time-slice cooperative single-threaded mode
+        budgeted_rpc = wp.RoundBudgetedRpc(shared_gate, max_requests=watchlist_requests_per_round)
+        loop_cnt = 0
+        last_watchlist_ts = 0.0
+        while True:
+            loop_cnt += 1
+            if stop_file.is_file():
+                return 0
+            now = time.time()
+            if now - last_watchlist_ts >= watchlist_interval:
+                last_watchlist_ts = now
+                wp.watchlist_precompute_loop(
+                    registry_file=collateral_registry_file,
+                    watchlist_cache_file=watchlist_cache_file,
+                    pool_cache_file=pool_cache_file,
+                    rpc_log_file=rpc_log_file,
+                    heartbeat_file=watchlist_heartbeat_file,
+                    stop_file=stop_file,
+                    checkpoint_dir=checkpoint_dir,
+                    interval_s=watchlist_interval,
+                    rpc_client=budgeted_rpc,
+                    api_client=api_client,
+                    max_iterations=1,
+                    requests_per_round=watchlist_requests_per_round,
+                    stop_event=stop_event,
+                )
+            candidate_loop(
+                observer_file=observer_file,
+                offset_file=offset_file,
+                pricer_cache_file=pricer_cache_file,
+                candidates_file=candidates_file,
+                loop_stats_file=loop_stats_file,
+                heartbeat_file=heartbeat_file,
+                stop_file=stop_file,
+                collateral_registry_file=collateral_registry_file,
+                pool_cache_file=pool_cache_file,
+                rpc_log_file=rpc_log_file,
+                checkpoint_dir=checkpoint_dir,
+                poll_interval=poll_interval,
+                max_quote_age_blocks=max_quote_age_blocks,
+                rpc_client=shared_gate,
+                max_iterations=1,
+                watchlist_cache_file=watchlist_cache_file,
+                stop_event=stop_event,
+            )
+            if max_iterations is not None and loop_cnt >= max_iterations:
+                break
+            time.sleep(poll_interval)
+        return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     base_dir = Path.home() / "base/c112"
+    parser.add_argument(
+        "--with-watchlist",
+        action="store_true",
+        help="Run single-process unified pipeline with watchlist precompute",
+    )
     parser.add_argument(
         "--observer",
         type=Path,
@@ -581,6 +739,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Heartbeat JSON",
     )
     parser.add_argument(
+        "--watchlist-heartbeat",
+        type=Path,
+        default=base_dir / "s0/watchlist_heartbeat.json",
+        help="Watchlist heartbeat JSON",
+    )
+    parser.add_argument(
         "--stop-file",
         type=Path,
         default=Path.home() / "base/secrets/S0_STOP",
@@ -617,6 +781,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Poll interval in seconds",
     )
     parser.add_argument(
+        "--watchlist-interval",
+        type=float,
+        default=wp.DEFAULT_INTERVAL_S,
+        help="Watchlist precompute interval in seconds (default 300s)",
+    )
+    parser.add_argument(
+        "--watchlist-requests-per-round",
+        type=int,
+        default=pb.MAX_REQUESTS,
+        help="Watchlist precompute request budget per round (default 150)",
+    )
+    parser.add_argument(
         "--max-quote-age-blocks",
         type=int,
         default=DEFAULT_MAX_QUOTE_AGE_BLOCKS,
@@ -629,6 +805,28 @@ def main(argv: list[str] | None = None) -> int:
         help="Exit after N iterations (for testing)",
     )
     args = parser.parse_args(argv)
+
+    if args.with_watchlist:
+        return s0_pipeline_loop(
+            observer_file=args.observer,
+            offset_file=args.offset_file,
+            pricer_cache_file=args.pricer_cache,
+            candidates_file=args.candidates,
+            loop_stats_file=args.loop_stats,
+            heartbeat_file=args.heartbeat,
+            stop_file=args.stop_file,
+            collateral_registry_file=args.registry,
+            pool_cache_file=args.pool_cache,
+            rpc_log_file=args.rpc_log,
+            checkpoint_dir=args.checkpoint_dir,
+            watchlist_cache_file=args.watchlist_cache,
+            watchlist_heartbeat_file=args.watchlist_heartbeat,
+            poll_interval=args.poll_interval,
+            watchlist_interval=args.watchlist_interval,
+            watchlist_requests_per_round=args.watchlist_requests_per_round,
+            max_quote_age_blocks=args.max_quote_age_blocks,
+            max_iterations=args.max_iterations,
+        )
 
     return candidate_loop(
         observer_file=args.observer,
@@ -647,6 +845,15 @@ def main(argv: list[str] | None = None) -> int:
         max_iterations=args.max_iterations,
         watchlist_cache_file=args.watchlist_cache,
     )
+
+
+def main_pipeline(argv: list[str] | None = None) -> int:
+    """Entry point for s0_pipeline which always enables --with-watchlist."""
+    if argv is None:
+        argv = sys.argv[1:]
+    if "--with-watchlist" not in argv:
+        argv = ["--with-watchlist"] + list(argv)
+    return main(argv)
 
 
 if __name__ == "__main__":

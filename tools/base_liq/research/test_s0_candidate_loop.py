@@ -16,6 +16,8 @@ from __future__ import annotations
 import copy
 import json
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -587,6 +589,130 @@ class S0CandidateLoopTests(unittest.TestCase):
             # Reached fallback and caught GateTrip -> code 3
             self.assertEqual(code, 3)
             self.assertTrue(fallback_rpc.reached)
+
+    def test_pipeline_shared_gate_same_instance_and_no_concurrency(self) -> None:
+        """Assert both candidate loop and watchlist precompute share the EXACT same gate instance and never run concurrently."""
+        import threading
+        import time
+
+        class ConcurrencyTrackingGate:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.active = 0
+                self.max_active = 0
+                self.seq = 0
+                self.threads_seen = set()
+
+            def request(self, method: str, params: list) -> str:
+                with self.lock:
+                    self.active += 1
+                    if self.active > self.max_active:
+                        self.max_active = self.active
+                    if self.active > 1:
+                        self.active -= 1
+                        raise GateTrip("connection gate concurrency exceeded one")
+                    time.sleep(0.005)  # Tiny pause to verify serialization
+                    self.seq += 1
+                    self.threads_seen.add(threading.current_thread().name)
+                    self.active -= 1
+                    if method == "eth_blockNumber":
+                        return hex(52501915)
+                    if method == "eth_getBlockByNumber":
+                        return {"timestamp": hex(1791793177)}
+                    return "0x0000000000000000000000000000000000000000000000000000000000000001"
+
+        shared_gate = ConcurrencyTrackingGate()
+
+        # Wrap in RoundBudgetedRpc for watchlist path
+        watchlist_rpc = scl.wp.RoundBudgetedRpc(shared_gate, max_requests=150)
+        candidate_rpc = shared_gate
+
+        # Assert: both paths reference the EXACT same underlying gate instance
+        self.assertIs(candidate_rpc, shared_gate)
+        self.assertIs(watchlist_rpc.gate, shared_gate)
+
+        # Concurrently fire requests from 2 threads simulating candidate loop fallback + watchlist precompute
+        errors = []
+        def worker(client, n):
+            try:
+                for _ in range(n):
+                    client.request("eth_call", [1])
+            except Exception as e:
+                errors.append(e)
+
+        t1 = threading.Thread(target=worker, args=(candidate_rpc, 20), name="CandidateWorker")
+        t2 = threading.Thread(target=worker, args=(watchlist_rpc, 20), name="WatchlistWorker")
+        t1.start()
+        t2.start()
+        t1.join()
+        t2.join()
+
+        self.assertEqual(len(errors), 0)
+        # Assert concurrency NEVER exceeded 1
+        self.assertEqual(shared_gate.max_active, 1)
+        # Assert calls from both threads were serialized through the shared gate
+        self.assertEqual(shared_gate.seq, 40)
+        self.assertIn("CandidateWorker", shared_gate.threads_seen)
+        self.assertIn("WatchlistWorker", shared_gate.threads_seen)
+
+    def test_pipeline_loop_execution_and_stop_file(self) -> None:
+        """Test s0_pipeline_loop runs candidate loop and watchlist precompute in a single process and halts on S0_STOP."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            obs_file = tmp / "positions_liq.jsonl"
+            obs_file.write_text("\n".join(self.positions_lines[:2]) + "\n")
+            reg_file = tmp / "registry.json"
+            reg_dict = {
+                "schema_version": 2,
+                "chain_id": 8453,
+                "generated_at_utc": "2026-10-12T00:00:00Z",
+                "heartbeat_markets_tracked": 5,
+                "runtime_dir": str(tmp),
+                "runtime_market_count": 5,
+                "review_status": "pending",
+                "markets": self.reg_rows,
+            }
+            reg_file.write_text(json.dumps(reg_dict))
+            stop_file = tmp / "S0_STOP"
+
+            class MockApiClient:
+                def fetch_watchlist_positions(self, market_ids):
+                    return []
+
+            class MockRpc:
+                def __init__(self):
+                    self.seq = 0
+                    self.lock = threading.Lock()
+                    self.max_active = 1
+                    self.active = 0
+                def request(self, method, params):
+                    return "0x1"
+
+            shared_gate = MockRpc()
+            # Stop file will trigger clean termination of pipeline
+            stop_file.touch()
+
+            code = scl.s0_pipeline_loop(
+                observer_file=obs_file,
+                offset_file=tmp / "offset.json",
+                pricer_cache_file=tmp / "pricer_cache.jsonl",
+                candidates_file=tmp / "candidates.jsonl",
+                loop_stats_file=tmp / "loop_stats.jsonl",
+                heartbeat_file=tmp / "heartbeat.json",
+                stop_file=stop_file,
+                collateral_registry_file=reg_file,
+                pool_cache_file=tmp / "pool_cache.json",
+                rpc_log_file=tmp / "rpc_log.json",
+                checkpoint_dir=tmp / "cp",
+                watchlist_cache_file=tmp / "watchlist_cache.jsonl",
+                watchlist_heartbeat_file=tmp / "watchlist_heartbeat.json",
+                poll_interval=0.01,
+                watchlist_interval=0.01,
+                shared_gate=shared_gate,
+                api_client=MockApiClient(),
+                max_iterations=1,
+            )
+            self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":

@@ -248,6 +248,150 @@ class WatchlistPrecomputeTest(unittest.TestCase):
             hb = json.loads(heartbeat_file.read_text(encoding="utf-8"))
             self.assertEqual(hb["status"], "gate_tripped_429")
 
+    def test_round_budget_reset_and_shared_gate(self) -> None:
+        """Simulate 5 rounds of 100 requests without budget exhaustion; 151st in a round trips BudgetExhausted."""
+        class MockGate:
+            def __init__(self):
+                self.seq = 0
+                self.max_active = 1
+                self.active = 0
+                self.calls = []
+
+            def request(self, method, params):
+                self.seq += 1
+                self.calls.append((method, params))
+                return "0x123"
+
+        gate = MockGate()
+        budgeted_rpc = wp.RoundBudgetedRpc(gate, max_requests=150)
+
+        # 5 rounds, 100 requests each
+        for round_idx in range(1, 6):
+            budgeted_rpc.reset_round_budget()
+            self.assertEqual(budgeted_rpc.round_requests, 0)
+            for _ in range(100):
+                res = budgeted_rpc.request("eth_call", [round_idx])
+                self.assertEqual(res, "0x123")
+            self.assertEqual(budgeted_rpc.round_requests, 100)
+            # Gate seq is cumulative across rounds on the shared instance
+            self.assertEqual(gate.seq, round_idx * 100)
+
+        # Total 500 requests across 5 rounds without error
+        self.assertEqual(gate.seq, 500)
+
+        # In a single round, push to 150 (allowed), then 151st must raise BudgetExhausted
+        budgeted_rpc.reset_round_budget()
+        for i in range(150):
+            budgeted_rpc.request("eth_call", [i])
+        self.assertEqual(budgeted_rpc.round_requests, 150)
+
+        # 151st request trips BudgetExhausted
+        with self.assertRaises(pb.BudgetExhausted) as ctx:
+            budgeted_rpc.request("eth_call", ["151st"])
+        self.assertIn("150 reached for this round", str(ctx.exception))
+        # Total gate calls stopped at 650
+        self.assertEqual(gate.seq, 650)
+
+    def test_dust_filtering_and_skipped_dust_heartbeat(self) -> None:
+        """Test dust filtering: collateral == 0 or estimated borrow USD < $5 skipped and counted in heartbeat."""
+        markets_info = {
+            "0xusdc": {
+                "market_id": "0xusdc",
+                "loan_token_symbol": "USDC",
+                "loan_token_decimals": 6,
+                "loan_token_usd": 1.0,
+            },
+            "0xweth": {
+                "market_id": "0xweth",
+                "loan_token_symbol": "WETH",
+                "loan_token_decimals": 18,
+                "loan_token_usd": 2500.0,
+            },
+        }
+
+        raw_positions = [
+            # 1. Collateral == 0 (bad debt dust) -> skip
+            {
+                "market_id": "0xusdc",
+                "borrower": "0xuser1",
+                "health_factor": 0.8,
+                "borrow_assets": 100_000_000,  # $100
+                "collateral": 0,
+            },
+            # 2. Collateral > 0 but borrowAssets = $4 (< $5) -> skip
+            {
+                "market_id": "0xusdc",
+                "borrower": "0xuser2",
+                "health_factor": 0.9,
+                "borrow_assets": 4_000_000,  # 4 USDC = $4
+                "collateral": 50_000_000,
+            },
+            # 3. Collateral > 0 and borrowAssets = $6 (>= $5) -> keep
+            {
+                "market_id": "0xusdc",
+                "borrower": "0xuser3",
+                "health_factor": 0.95,
+                "borrow_assets": 6_000_000,  # 6 USDC = $6
+                "collateral": 50_000_000,
+            },
+            # 4. Collateral > 0 but borrowAssets = 0.001 WETH ($2.5 < $5) -> skip
+            {
+                "market_id": "0xweth",
+                "borrower": "0xuser4",
+                "health_factor": 0.85,
+                "borrow_assets": 1_000_000_000_000_000,  # 0.001 WETH @ 2500 = $2.5
+                "collateral": 100_000_000_000_000_000,
+            },
+            # 5. Collateral > 0 and borrowAssets = 0.01 WETH ($25 >= $5) -> keep
+            {
+                "market_id": "0xweth",
+                "borrower": "0xuser5",
+                "health_factor": 0.92,
+                "borrow_assets": 10_000_000_000_000_000,  # 0.01 WETH @ 2500 = $25
+                "collateral": 100_000_000_000_000_000,
+            },
+        ]
+
+        valid, skipped = wp.filter_dust_positions(raw_positions, markets_info=markets_info)
+        self.assertEqual(len(valid), 2)
+        self.assertEqual(skipped, 3)
+        self.assertEqual(valid[0]["borrower"], "0xuser3")
+        self.assertEqual(valid[1]["borrower"], "0xuser5")
+
+        # Test heartbeat writing with skipped_dust
+        with tempfile.TemporaryDirectory() as td:
+            hb_file = Path(td) / "heartbeat.json"
+            wp.write_watchlist_heartbeat(
+                heartbeat_file=hb_file,
+                loop_index=1,
+                status="ok",
+                watchlist_size=len(valid),
+                hf_distribution={},
+                rpc_requests_count=10,
+                duration_ms=120.0,
+                skipped_dust=skipped,
+            )
+            hb_data = json.loads(hb_file.read_text(encoding="utf-8"))
+            self.assertEqual(hb_data["watchlist_size"], 2)
+            self.assertEqual(hb_data["skipped_dust"], 3)
+            self.assertEqual(hb_data["status"], "ok")
+
+    def test_shared_gate_429_cooldown(self) -> None:
+        """Test SharedRpcGate records 429 and enforces 10 min cooldown."""
+        with mock.patch("urllib.request.urlopen") as mock_open:
+            gate = wp.SharedRpcGate()
+            self.assertFalse(gate.is_rate_limited())
+
+            # Trip 429
+            gate.trip_429(duration_s=600.0)
+            self.assertTrue(gate.is_rate_limited())
+
+            # Immediate request blocked without network call
+            with self.assertRaises(GateTrip) as ctx:
+                gate.request("eth_call", [])
+            self.assertIn("HTTP 429 rate limit active", str(ctx.exception))
+            mock_open.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
