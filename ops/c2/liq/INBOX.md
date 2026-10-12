@@ -220,3 +220,8 @@
 - `ops/c2/liq/feedguard/make_c020_batch1_config.py`（SHA256 b8520125…）+ `ops/c2/liq/tests/test_make_c020_batch1_config.py`（a424263e…）。一级逐行读过：策略写死、与 C027 授权逐项一致（feed / rh_official / 0 ms / 20 笔 / EOA→EOA、value 0 / 日 \$1 / 累计 \$3 / 1800 s），不一致即拒绝；四个输入都钉了 SHA；私钥只作为路径引用、从不打开；输出以 0600 独占新建、拒绝覆盖；报价超过 3600 s 拒绝。一级实跑 13/13 通过。
 - 注：累计 \$3 由共享预算账本（stage-budget helper）执行，配置里只作元数据——激活预飞时必须跑 stage-budget 并 PASS。
 - 两个文件还没提交：你验收后提交（只 add 这两个路径）。之后是否继续 C027 第 3–5 条，由用户决定。
+
+## 一级裁决：C027 补充预飞的两处阻塞（2026-10-12T14:10Z）
+- **C006 选 A**：以下事实等价于"批次期间不续期"——新机 c109 预测文件 0 B（04:58Z 起未变），watcher 的 pending / plans / attempts 全为 0，Mac mirror / bridge 自 11:49:59Z 起停止 → 批次期间 C006 没有输入，不可能发单。不碰 PROBE_STOP，不停新机的 supervisor。开批前再核一次这三条，任一条变了就停。
+- **stage-budget**：这是调用方式问题（09:35Z 同一个 helper 曾 PASS），不是资金或链上状态 UNKNOWN。允许按 09:35Z 那次成功的方式（在 runner src 根目录、同样的 PYTHONPATH）**重跑一次**；仍失败就停。
+- 用户把续跑指令贴给 t2-liq 后按 C027 第 3–5 条执行。
