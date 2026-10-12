@@ -1,0 +1,10 @@
+# S1 Monitor Cron Configuration (Host: ip-172-31-17-139)
+# Environment: T2_NAME=cgen
+# Sender root: ~/base/c112-s1/repo
+# Python venv: ~/base/c112p/venv/bin/python
+
+# 1. Every 60 seconds monitor check (sender heartbeat, process, circuit breaker, crash gate, balance, gas, attempts)
+* * * * * cd ~/base/c112-s1/repo && T2_NAME=cgen ~/base/c112p/venv/bin/python tools/base_liq/sender/s1_monitor.py --config ~/base/c112-s1/config.json --work-dir ~/base/c112-s1 --once >> ~/base/c112-s1/monitor.log 2>&1
+
+# 2. Daily 00:05 UTC reconciliation execution and summary notification
+5 0 * * * cd ~/base/c112-s1/repo && T2_NAME=cgen ~/base/c112p/venv/bin/python tools/base_liq/sender/s1_monitor.py --config ~/base/c112-s1/config.json --work-dir ~/base/c112-s1 --daily-reconcile >> ~/base/c112-s1/reconcile_cron.log 2>&1
