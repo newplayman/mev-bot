@@ -89,3 +89,5 @@
 | 2026-10-12T12:4xZ | P3/P4 验收条件更新（顾问 #6）：P3 三条停机各 fork 实测；P4 按原始时间戳定时回放 + 逐对落位/优先费对比；崩盘暂停闸门由一级/用户派，本线不派 | c2 | — | P3 已追加给 codex；P4 写入 p4/ACCEPT_ADDENDUM_CN.md，派发时并入 spec | — |
 | 2026-10-12T12:5xZ | P7 崩盘状态闸门（用户亲派 t2-c112，方案 A）验收：测试实跑、真实 fixture、回落不自动恢复、高 gas 档不可开 | codex（用户派）→ c2 验收 | — | 等交付；codex 队列 P7 → P3 | — |
 | 2026-10-12T12:30Z | 热钱包 0xA66a…8Fa3 已注资 0.02 ETH（一级链上核对 nonce 0，约 $51，距 <$40 停机约 $11 余量）；LIVE=false | 用户/一级 | — | 记录 | — |
+| 2026-10-12T13:0xZ | P1 G3a Haiku r1 | Haiku xhigh | 子代理 | BLOCKED：mainnet.base.org 宽区间 getLogs 429（本机 IP 同时有深度/G3 agy/P2 在打）、publicnode 归档需 token、llamarpc 525；代码+11 单测已提交 6b586221（无 fixture 跳过 1）→ 续用：改用回执取 Liquidate 日志、4 笔 10/08 真实清算（含 idx824）、≤1 rps、≤80 请求 | wt-gen-c112-g3h |
+| 2026-10-12T13:0xZ | P7 测试误发真实告警 | codex | — | 两条'S1 已锁停'为单测调用真实 t2-notify 的误报；已 ESCALATE 更正，退回 codex 要求 mock 通知 + 断言 | crash_gate.py:164 |
