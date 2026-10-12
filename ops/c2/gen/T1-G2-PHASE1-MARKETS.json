@@ -1,0 +1,255 @@
+{
+ "source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/oracle/collateral_registry.oracle_typed.json",
+ "rule": "oracle_type=morpho_chainlink_v2 AND collateral in P1 AND loan in USDC/WETH/EURC/cbBTC",
+ "count": 31,
+ "markets": [
+  {
+   "market_id": "0xa9b5142fa687a24c275faf731f13b52faa9873252bb4e1cb6077aa1f412edb0b",
+   "collateral": "WETH",
+   "collateral_token": "0x4200000000000000000000000000000000000006",
+   "loan": "EURC",
+   "lltv_pct": 86.0,
+   "oracle": "0xE1bb8E5b4930eC9FeC7f7943FCF6227649F14B37"
+  },
+  {
+   "market_id": "0x100a6574b7e85e2ad5768ed630d98120d9c8f52607a2eaf608a31da2cbee535e",
+   "collateral": "WETH",
+   "collateral_token": "0x4200000000000000000000000000000000000006",
+   "loan": "USDC",
+   "lltv_pct": 38.5,
+   "oracle": "0xFEa2D58cEfCb9fcb597723c6bAE66fFE4193aFE4"
+  },
+  {
+   "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+   "collateral": "WETH",
+   "collateral_token": "0x4200000000000000000000000000000000000006",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0xFEa2D58cEfCb9fcb597723c6bAE66fFE4193aFE4"
+  },
+  {
+   "market_id": "0x9b1946de21f8908e6410ea3fb51cbac45043af51877db37ebe7320bd86e47bce",
+   "collateral": "WETH",
+   "collateral_token": "0x4200000000000000000000000000000000000006",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x3342AA698ba53fd9Ba78947Da3Ca28B2df682927"
+  },
+  {
+   "market_id": "0xfdde1b6d1a2d091a7671f40e05282e0168726d9b991d30d67242f70d15bb2d69",
+   "collateral": "WETH",
+   "collateral_token": "0x4200000000000000000000000000000000000006",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x0A8C46EcFa05B08F279498F98B0613AcD77FCF94"
+  },
+  {
+   "market_id": "0xa7813c754ddd6a24e1a1a29ff3ea877803ac63d09efc2f121b1cf3f0bf3af2f6",
+   "collateral": "WETH",
+   "collateral_token": "0x4200000000000000000000000000000000000006",
+   "loan": "cbBTC",
+   "lltv_pct": 91.5,
+   "oracle": "0x05D2618404668D725B66c0f32B39e4EC15B393dC"
+  },
+  {
+   "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+   "collateral": "cbBTC",
+   "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+   "loan": "EURC",
+   "lltv_pct": 86.0,
+   "oracle": "0xA857411CB2231a6A87a3bEF987a4cED8A067d799"
+  },
+  {
+   "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+   "collateral": "cbBTC",
+   "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+   "loan": "USDC",
+   "lltv_pct": 38.5,
+   "oracle": "0x663BECd10daE6C4A3Dcd89F1d76c1174199639B9"
+  },
+  {
+   "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+   "collateral": "cbBTC",
+   "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x663BECd10daE6C4A3Dcd89F1d76c1174199639B9"
+  },
+  {
+   "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+   "collateral": "cbBTC",
+   "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+   "loan": "WETH",
+   "lltv_pct": 91.5,
+   "oracle": "0x10b95702a0ce895972C91e432C4f7E19811D320E"
+  },
+  {
+   "market_id": "0x7fc498ddcb7707d6f85f6dc81f61edb6dc8d7f1b47a83b55808904790564929a",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "EURC",
+   "lltv_pct": 86.0,
+   "oracle": "0x8C87DbD7A0c647A4291592Bc2994dbF95880fE2F"
+  },
+  {
+   "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "USDC",
+   "lltv_pct": 77.0,
+   "oracle": "0x97FF9CbD7E77348b2B8FfBB883bF29452aD18295"
+  },
+  {
+   "market_id": "0x754c962f1ceedf517e7a7b6dae0e34c28146de9f9c6869b5c503860e6722fa91",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "USDC",
+   "lltv_pct": 77.0,
+   "oracle": "0xEfbEac81b81F7518f3d572643DF2740ee87Ef6B7"
+  },
+  {
+   "market_id": "0x1c21c59df9db44bf6f645d854ee710a8ca17b479451447e9f56758aee10a2fad",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0xb40d93F44411D8C09aD17d7F88195eF9b05cCD96"
+  },
+  {
+   "market_id": "0xdba352d93a64b17c71104cbddc6aef85cd432322a1446b5b65163cbbc615cd0c",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x4756c26E01E61c7c2F86b10f4316e179db8F9425"
+  },
+  {
+   "market_id": "0x84662b4f95b85d6b082b68d32cf71bb565b3f22f216a65509cc2ede7dccdfe8c",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "WETH",
+   "lltv_pct": 94.5,
+   "oracle": "0xB03855Ad5AFD6B8db8091DD5551CAC4ed621d9E6"
+  },
+  {
+   "market_id": "0x6600aae6c56d242fa6ba68bd527aff1a146e77813074413186828fd3f1cdca91",
+   "collateral": "cbETH",
+   "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+   "loan": "WETH",
+   "lltv_pct": 96.5,
+   "oracle": "0xB03855Ad5AFD6B8db8091DD5551CAC4ed621d9E6"
+  },
+  {
+   "market_id": "0x0103cbcd14c690f68a91ec7c84607153311e9954c94ac6eac06c9462db3fabb6",
+   "collateral": "rETH",
+   "collateral_token": "0xB6fe221Fe9EeF5aBa221c348bA20A1Bf5e73624c",
+   "loan": "EURC",
+   "lltv_pct": 86.0,
+   "oracle": "0x4ec7eD23F76A8F7C07a045745B501e7d903a903e"
+  },
+  {
+   "market_id": "0xdb0bc9f10a174f29a345c5f30a719933f71ccea7a2a75a632a281929bba1b535",
+   "collateral": "rETH",
+   "collateral_token": "0xB6fe221Fe9EeF5aBa221c348bA20A1Bf5e73624c",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x7E1136C04372874cca9C3C9a2DbC461E3858b228"
+  },
+  {
+   "market_id": "0xdc69cf2caae7b7d1783fb5a9576dc875888afad17ab3d1a3fc102f741441c165",
+   "collateral": "rETH",
+   "collateral_token": "0xB6fe221Fe9EeF5aBa221c348bA20A1Bf5e73624c",
+   "loan": "WETH",
+   "lltv_pct": 94.5,
+   "oracle": "0x05f73c9910806EedE92C83DEb3f805b71C6098f2"
+  },
+  {
+   "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+   "collateral": "weETH",
+   "collateral_token": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+   "loan": "USDC",
+   "lltv_pct": 77.0,
+   "oracle": "0xaacbD2BbCA7927F772145f99EC942024Ddd0FAB0"
+  },
+  {
+   "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+   "collateral": "weETH",
+   "collateral_token": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+   "loan": "WETH",
+   "lltv_pct": 91.5,
+   "oracle": "0xcE629400c6AEdb64f087CAC40Ae6a382AEEef490"
+  },
+  {
+   "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+   "collateral": "weETH",
+   "collateral_token": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+   "loan": "WETH",
+   "lltv_pct": 94.5,
+   "oracle": "0xcE629400c6AEdb64f087CAC40Ae6a382AEEef490"
+  },
+  {
+   "market_id": "0xf7e40290f8ca1d5848b3c129502599aa0f0602eb5f5235218797a34242719561",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "EURC",
+   "lltv_pct": 86.0,
+   "oracle": "0xa54122f0E0766258377Ffe732e454A3248f454F4"
+  },
+  {
+   "market_id": "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0xD7A1abA119a236Fea5BBC5cAC6836465cbe9289A"
+  },
+  {
+   "market_id": "0x729aca58df2b595fb8b4136ace0356098e6bb5c4ffe4c9deb6c7b1f9ba91ebfa",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x813137F9Cc4bad9Be4ecF82D56BB2B8b81859e5F"
+  },
+  {
+   "market_id": "0xa066f3893b780833699043f824e5bb88b8df039886f524f62b9a1ac83cb7f1f0",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "USDC",
+   "lltv_pct": 86.0,
+   "oracle": "0x957e76d8f2D3ab0B4f342cd5f4b03A6f6eF2ce5F"
+  },
+  {
+   "market_id": "0x3a4048c64ba1b375330d376b1ce40e4047d03b47ab4d48af484edec9fec801ba",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "WETH",
+   "lltv_pct": 94.5,
+   "oracle": "0x4A11590e5326138B514E08A9B52202D42077Ca65"
+  },
+  {
+   "market_id": "0x6aa81f51dfc955df598e18006deae56ce907ac02b0b5358705f1a28fcea23cc0",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "WETH",
+   "lltv_pct": 96.5,
+   "oracle": "0xaE10cbdAa587646246c8253E4532A002EE4fa7A4"
+  },
+  {
+   "market_id": "0xade6749e981ae94420956cc22c299054e05ac3564cc196bf62f4c0924c03bfdf",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "WETH",
+   "lltv_pct": 96.5,
+   "oracle": "0x4A11590e5326138B514E08A9B52202D42077Ca65"
+  },
+  {
+   "market_id": "0x68c9aa4a34df7133b8a72e20e453195f28b0bddb2f55d4b24008951033a20793",
+   "collateral": "wstETH",
+   "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+   "loan": "cbBTC",
+   "lltv_pct": 91.5,
+   "oracle": "0x885dA8F13821369A3616a561dc62E245f3935aa5"
+  }
+ ]
+}
