@@ -63,3 +63,8 @@
 | 2026-10-12T11:3xZ | R12A 验收 r1 | c2 | — | 退回：sender 全量 37 中 1 error（旧用例假 WETH 地址）；research 17/17、forge 18/18、fixture 与真实录制逐字节一致 | REPORT-R12A.md |
 | 2026-10-12T11:4xZ | R12A 验收 r2（R12Ab） | c2 | — | ACCEPT：sender 37/37、research 17/17、forge mock 18/18；WETH canonical 校验未放宽；fixture 为真实录制 | REPORT-R12A.md / REPORT-R12Ab.md |
 | 2026-10-12T11:5xZ | C112-REPLAY 验收 | agy flash-medium | — | ACCEPT 有界：真实输入 0 条本可发送（167/167 censored 存量；生成器四个 USD 字段无上游产出 = 结构缺口）；[ESCALATE] 一级 | REVIEW-C112-REPLAY_CN.md |
+| 2026-10-12T11:00Z | 新机 observer 存活（只读） | c2 | 新机 438283 | DONE：heartbeat 10:58:18Z，最新处理块 52506675 vs 链头 52506680（落后 5 块≈10 s）；08:19Z 后 0 新跃迁 = 行情平静，非停机 | — |
+| 2026-10-12T11:15Z | G3 按头寸定价器（热路径零 RPC；≥3 笔真实清算 repay/seized 误差 ≤2%；167 存量诊断） | agy flash-high（一级指定） | wt-gen-c112-g3 / PID 97936 | 运行中 | DATA/gen/c2/c112/g3/ |
+| 2026-10-12T11:15Z | G2 注册表 oracle_type 只读识别（工厂 / feed 类型，识别不了 UNKNOWN 排除） | agy flash-medium | wt-gen-c112-oracle / PID 97951 | 运行中 | DATA/gen/c2/c112/oracle/ |
+| 2026-10-12T11:20Z | C025① c108-sync 静默失败修复 | c2（脚本小修） | DATA/gen/c2/bin/c108-sync.sh（备份 .bak-20261012T1120Z，副本 ops/c2/gen/c108-sync.sh） | DONE：失败写 FAIL 行 + OK↔FAIL 变化各 t2-notify 一次；远端文件尚未生成记 ABSENT（不算失败）；启动先建空输出、成功一轮写 sync_heartbeat.json。自测：坏目录 / 坏主机 → rc=1 + FAIL + 1 次通知；循环 3 轮只通知 1 次；正常 → heartbeat。mv 原子替换，56282 未动（仍跑旧 inode，重启后生效，交一级/用户）。**发现**：远端 predicted_times.jsonl / eval.jsonl 从未生成（C108 17.8 h 内 0 预测），旧脚本一直静默失败 | — |
+| 2026-10-12T11:25Z | C025② C006 提前量分布（实时 0 样本：17.8 h 0 预测 0 清算 → 历史 46 笔真实清算归档回放） | agy flash-high（AMD 家庭节点） | wt-gen-c108-wsnet-shadow / PID 99341 | 运行中 | DATA/gen/c2/c025-c006-lead/ |
