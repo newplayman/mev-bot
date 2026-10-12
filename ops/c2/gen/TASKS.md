@@ -40,3 +40,4 @@
 | 2026-10-12T06:20Z | (a)1/3/4 与 S0 | 用户亲派 codex t2-c112 | — | 等通知后 c2 验收 | — |
 | 2026-10-12T06:40Z | (a)1/3/4 + S0（用户亲派 t2-c112）验收；(a)1–3 出结果后按顾问判定式（按费排序 且 崩盘日体量可与 transmit 同块 → k=0 可达，否则回 k≥1 原账）给结论 → [DONE] 一级 | c2 验收 | codex t2-c112 | 等通知；codex 队列另有 B4b → P2 → B5 | — |
 | 2026-10-12T06:15Z | B5 一级抽审 ACCEPT；(a)2 ACCEPT（700k gas R=0 18/20）。执行栈冻结：只剩 B5b（idx94 minProfit>0 + included_fb_index）→ c2 复跑 fork 即收 | codex t2-c112 | tools/base_liq | B5b 进行中；之后等 (a)1/3/4 + S0 | — |
+| 2026-10-12T06:30Z | C108 已知限制（一级接受现状，不再派）：guard 暂停 / 恢复后只在最新块算 HF，暂停区间内"短暂 HF<1 又回升"的跨越点不补算；真实清算由区间 getLogs 兜底，不会漏；补算出的跨越点也来不及做定时探针 | — | AMD c108_wsnet_shadow | 记录；补扫 spec 被分类器拦截的残稿已改名留证 | wt-gen-c108-wsnet-shadow/tools/onchain_research/SPEC_C108_GAP_BACKFILL_BLOCKED_PARTIAL_DO_NOT_USE.md |
