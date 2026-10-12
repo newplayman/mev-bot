@@ -29,6 +29,10 @@ from s1_gates import (S1GateError, SerializedEndpointGate, calculate_s1_priority
                       validate_opportunity as validate_s1_opportunity)
 
 USER_AGENT = "c112-base-liq-sender/1.0"
+ETH_USD_FEED_SELECTOR = "0xfeaf968c"  # latestRoundData()
+ETH_USD_MAX_AGE_S = 3600
+ETH_USD_MAX_DEVIATION = 0.05
+BORROW_SYMBOLS = {"usdc", "weth", "eurc", "cbbtc"}
 MORPHO_ABI_TYPES = [
     "(address,address,address,address,uint256)", "address", "uint256",
     "((uint8,address,bool,uint256)[])", "uint256",
@@ -75,25 +79,84 @@ def calldata_for(opportunity: dict[str, Any], min_profit: int = 0) -> bytes:
     return keccak(text=MORPHO_SIGNATURE)[:4] + encoded
 
 
+def _normalized_address(value: Any) -> str:
+    text = str(value).lower()
+    if len(text) != 42 or not text.startswith("0x"):
+        raise ValueError("loan_token must be a 20-byte address")
+    try:
+        bytes.fromhex(text[2:])
+    except ValueError as exc:
+        raise ValueError("loan_token must be a 20-byte address") from exc
+    return text
+
+
 def calculate_min_profit(gas_limit: int, max_fee_per_gas: int, eth_usd: float,
-                         eth_per_loan_token: float, loan_token_decimals: int,
+                         opportunity: dict[str, Any], loan_token_decimals_by_address: dict[str, Any],
+                         loan_token_usd_by_address: dict[str, Any], borrow_token_addresses: list[str],
                          revert_probability: float = 0.5,
                          expected_l1_fee_wei: int = 0) -> int:
     """Return loan-token base units for max(3x risk-adjusted gas, $5)."""
     from decimal import Decimal, ROUND_CEILING
+    if not isinstance(opportunity, dict):
+        raise ValueError("opportunity is required for min_profit calculation")
+    market_params = opportunity.get("market_params") or {}
+    token = _normalized_address(market_params.get("loan_token", ""))
+    symbol = str(market_params.get("loan_token_symbol", opportunity.get("loan_token_symbol", ""))).lower()
+    if symbol not in BORROW_SYMBOLS:
+        raise ValueError("loan token is outside USDC/WETH/EURC/cbBTC whitelist")
+    try:
+        allowed = {_normalized_address(address) for address in borrow_token_addresses}
+    except (TypeError, ValueError) as exc:
+        raise ValueError("configured borrow-token address whitelist is invalid") from exc
+    if token not in allowed:
+        raise ValueError("loan token address is outside the configured whitelist")
+    try:
+        decimals_map = {_normalized_address(k): v for k, v in loan_token_decimals_by_address.items()}
+        prices_map = {_normalized_address(k): v for k, v in loan_token_usd_by_address.items()}
+    except (AttributeError, TypeError) as exc:
+        raise ValueError("loan token address configuration maps are required") from exc
+    if token not in decimals_map or token not in prices_map:
+        raise ValueError("loan token decimals and USD price configuration are required")
+    try:
+        loan_token_decimals = int(decimals_map[token])
+        loan_token_usd = Decimal(str(prices_map[token]))
+    except (TypeError, ValueError, ArithmeticError) as exc:
+        raise ValueError("loan token decimals and USD price configuration are invalid") from exc
+    if isinstance(decimals_map[token], bool) or str(decimals_map[token]).strip() != str(loan_token_decimals):
+        raise ValueError("configured loan_token_decimals must be an integer")
+    if not loan_token_usd.is_finite() or loan_token_usd <= 0:
+        raise ValueError("configured loan token USD price must be positive")
+    for key in ("loan_token_decimals",):
+        supplied = opportunity.get(key, market_params.get(key))
+        if supplied is not None:
+            try:
+                if int(supplied) != loan_token_decimals:
+                    raise ValueError("opportunity loan_token_decimals does not match configuration")
+            except (TypeError, ValueError) as exc:
+                if "does not match" in str(exc):
+                    raise
+                raise ValueError("opportunity loan_token_decimals is invalid") from exc
+    supplied_price = opportunity.get("loan_token_usd", market_params.get("loan_token_usd"))
+    if supplied_price is not None:
+        try:
+            parsed_price = Decimal(str(supplied_price))
+        except ArithmeticError as exc:
+            raise ValueError("opportunity loan_token_usd is invalid") from exc
+        if not parsed_price.is_finite() or parsed_price != loan_token_usd:
+            raise ValueError("opportunity loan_token_usd does not match configuration")
     if gas_limit <= 0 or max_fee_per_gas <= 0 or expected_l1_fee_wei < 0:
         raise ValueError("gas inputs must be positive and L1 fee nonnegative")
     eth_usd_decimal = Decimal(str(eth_usd))
-    eth_per_token = Decimal(str(eth_per_loan_token))
     probability = Decimal(str(revert_probability))
-    if eth_usd_decimal <= 0 or eth_per_token <= 0 or not Decimal(0) <= probability <= Decimal(1):
+    if not eth_usd_decimal.is_finite() or eth_usd_decimal <= 0 or not Decimal(0) <= probability <= Decimal(1):
         raise ValueError("price inputs must be positive and revert_probability in [0, 1]")
-    if not 0 <= loan_token_decimals <= 36:
-        raise ValueError("loan_token_decimals must be in [0, 36]")
+    if not 1 <= loan_token_decimals <= 36:
+        raise ValueError("loan_token_decimals must be in [1, 36]")
     gas_eth = Decimal(gas_limit * max_fee_per_gas + expected_l1_fee_wei) / Decimal(10**18)
     unit = Decimal(10**loan_token_decimals)
-    risk_tokens = Decimal(3) * gas_eth * (Decimal(1) + probability) / eth_per_token
-    five_dollars_tokens = Decimal(5) / eth_usd_decimal / eth_per_token
+    gas_cost_usd = gas_eth * eth_usd_decimal
+    risk_tokens = Decimal(3) * gas_cost_usd * (Decimal(1) + probability) / loan_token_usd
+    five_dollars_tokens = Decimal(5) / loan_token_usd
     return int((max(risk_tokens, five_dollars_tokens) * unit).to_integral_value(rounding=ROUND_CEILING))
 
 
@@ -117,6 +180,9 @@ class Sender:
     def __init__(self, config: dict[str, Any], *, live_approval: bool = False,
                  environ: dict[str, str] | None = None, reviewed_after_three: bool = False):
         self.config = config
+        legacy_price_keys = {"eth_per_loan_token", "loan_token_decimals"} & set(config)
+        if legacy_price_keys:
+            raise SenderError("obsolete single-token price config keys are forbidden: " + ", ".join(sorted(legacy_price_keys)))
         self.environ = os.environ if environ is None else environ
         self.live_approval = live_approval
         self.reviewed_after_three = reviewed_after_three
@@ -219,10 +285,23 @@ class Sender:
         early={r.get("tx_hash") for r in rows if r.get("kind")=="outcome" and r.get("early_health_check_revert")}
         return sum(1 for r in rows if r.get("kind","attempt")=="attempt" and r.get("tx_hash") not in early)
 
+    def s1_early_revert_count(self, utc_day: str | None = None)->int:
+        if not self.attempts_file.exists():return 0
+        with self.attempts_file.open(encoding="utf-8") as stream:
+            count = 0
+            for line in stream:
+                if not line.strip():continue
+                row=json.loads(line)
+                if row.get("kind")=="outcome" and row.get("early_health_check_revert") and (
+                        utc_day is None or row.get("utc_day")==utc_day):
+                    count += 1
+            return count
+
     def s1_validate_attempt(self,opportunity:dict[str,Any],gas_limit:int,base_fee:int)->int:
         try:
             validate_s1_opportunity(opportunity,self.config.get("borrow_token_addresses",[]))
-            check_s1_balance(int(self.cache["balance"]),float(self.config["eth_usd"]))
+            eth_usd=self.current_eth_usd()
+            check_s1_balance(int(self.cache["balance"]),eth_usd)
             check_net_loss(self.s1_cumulative_net())
             attempts=self.s1_daily_attempts()
             check_daily_attempts(attempts)
@@ -234,7 +313,7 @@ class Sender:
                 self.s1_state_file.parent.mkdir(parents=True,exist_ok=True)
                 self.s1_state_file.write_text(json.dumps({"started_utc":time.time(),"started_at":datetime.now(timezone.utc).isoformat()})+"\n")
             priority,_=calculate_s1_priority_fee(
-                float(opportunity["est_profit_usd"]),gas_limit,base_fee,float(self.config["eth_usd"]),
+                float(opportunity["est_profit_usd"]),gas_limit,base_fee,eth_usd,
                 int(self.config.get("expected_l1_fee_wei",0)),int(self.config.get("priority_cap_wei",2**256-1)))
             return priority
         except (S1GateError,KeyError,ValueError) as exc:
@@ -274,17 +353,77 @@ class Sender:
             if actual != self.chain_id:
                 raise SenderError(f"configured chain id {self.chain_id} does not match RPC chain id {actual}")
 
+    def current_eth_usd(self) -> float:
+        value = self.cache.get("eth_usd") if self.s1_live else self.config.get("eth_usd")
+        try:
+            result = float(value)
+        except (TypeError, ValueError) as exc:
+            raise SenderError("ETH/USD price is unavailable") from exc
+        if not math.isfinite(result) or result <= 0:
+            raise SenderError("ETH/USD price is unavailable")
+        return result
+
+    def read_verified_eth_usd(self, endpoint: str) -> float:
+        feed = self.config.get("eth_usd_feed_address")
+        if not feed:
+            raise SenderError("eth_usd_feed_address is required for S1")
+        try:
+            feed = to_checksum_address(feed)
+            decimals = int(self.config.get("eth_usd_feed_decimals", 8))
+        except Exception as exc:
+            raise SenderError("ETH/USD feed configuration is invalid") from exc
+        if not 0 <= decimals <= 36:
+            raise SenderError("ETH/USD feed decimals must be in [0, 36]")
+        raw = self.endpoint_rpc(endpoint, "eth_call", [{"to": feed, "data": ETH_USD_FEED_SELECTOR}, "latest"])
+        if not isinstance(raw, str) or not raw.startswith("0x"):
+            raise SenderError("Chainlink latestRoundData returned malformed data")
+        try:
+            payload = bytes.fromhex(raw[2:])
+            if len(payload) < 160:
+                raise ValueError("short tuple")
+            answer = int.from_bytes(payload[32:64], "big", signed=True)
+            updated_at = int.from_bytes(payload[96:128], "big")
+            live_price = answer / (10 ** decimals)
+            configured = float(self.config["eth_usd"])
+        except (ValueError, TypeError, KeyError, OverflowError) as exc:
+            raise SenderError("Chainlink ETH/USD response or configured reference is invalid") from exc
+        now = int(time.time())
+        if answer <= 0 or updated_at <= 0 or updated_at > now or now - updated_at > ETH_USD_MAX_AGE_S:
+            raise SenderError("Chainlink ETH/USD observation is stale or invalid")
+        if not math.isfinite(live_price) or not math.isfinite(configured) or configured <= 0:
+            raise SenderError("Chainlink ETH/USD price is invalid")
+        deviation = abs(live_price - configured) / configured
+        if deviation > ETH_USD_MAX_DEVIATION:
+            raise SenderError(f"Chainlink ETH/USD deviates from config by {deviation:.4%} (>5%)")
+        return live_price
+
+    def latch_eth_usd_stop(self, reason: str) -> None:
+        with self.cache_lock:
+            self.cache["eth_usd_guard_ok"] = False
+        payload = {"reason": "Chainlink ETH/USD guard failed", "detail": reason[:200],
+                   "utc_ns": time.time_ns()}
+        self.breaker_file.parent.mkdir(parents=True, exist_ok=True)
+        self.breaker_file.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+        self.event("eth_usd_guard_stop", reason=reason[:200])
+
     def refresh_cache(self) -> dict[str, Any]:
         """Refresh chain state off the opportunity path; callers may run this in a worker."""
         if self.account is None:
             raise SenderError("account must be loaded before cache refresh")
         endpoint = self.endpoints[0]
+        eth_usd = float(self.config.get("eth_usd", 0))
+        if self.s1_live:
+            try:
+                eth_usd = self.read_verified_eth_usd(endpoint)
+            except Exception as exc:
+                self.latch_eth_usd_stop(f"{type(exc).__name__}: {exc}")
+                raise CircuitBreaker("Chainlink ETH/USD validation failed; sender stopped") from exc
         nonce = int(self.endpoint_rpc(endpoint, "eth_getTransactionCount",
                                       [self.account.address, "pending"]), 16)
         balance = int(self.endpoint_rpc(endpoint, "eth_getBalance", [self.account.address, "latest"]), 16)
         block = self.endpoint_rpc(endpoint, "eth_getBlockByNumber", ["latest", False])
         base_fee = int(block["baseFeePerGas"], 16)
-        today, _ = self.read_fees()
+        today, _ = self.read_fees(eth_usd)
         if self.s1_live:
             ledger=Path(self.config.get("s0_ledger_path","~/base/c112/s0/continuous_signed.jsonl")).expanduser()
             refs={}
@@ -300,6 +439,8 @@ class Sender:
             if self.signal_base_fee_seq == 0:
                 self.cache["base_fee"] = base_fee
             self.cache["today_cost_usd"] = today
+            self.cache["eth_usd"] = eth_usd
+            self.cache["eth_usd_guard_ok"] = True
             self.cache["refreshed_mono_ns"] = time.monotonic_ns()
         if self.s1_live:
             day=today_utc(); path=self.work_dir/f"opening_balances-{day}.json"
@@ -340,14 +481,16 @@ class Sender:
             self.signal_base_fee_seq += 1
             self.cache["base_fee"] = int(base_fee)
 
-    def read_fees(self) -> tuple[float, float]:
+    def read_fees(self, eth_usd: float | None = None) -> tuple[float, float]:
         today_total = total = 0.0
+        price = float(eth_usd if eth_usd is not None else self.config["eth_usd"])
         if not self.fees_file.exists():
             return today_total, total
         with self.fees_file.open(encoding="utf-8") as stream:
             for line in stream:
                 row = json.loads(line)
-                cost = int(row["total_fee_wei"]) / 1e18 * float(self.config["eth_usd"])
+                cost = float(row["cost_usd"]) if row.get("cost_usd") is not None else (
+                    int(row["total_fee_wei"]) / 1e18 * price)
                 total += cost
                 if row.get("utc_day") == today_utc():
                     today_total += cost
@@ -437,7 +580,8 @@ class Sender:
             priority = self.priority_fee(opportunity, gas_limit)
         max_fee = 2 * base_fee + priority
         estimated_fee_wei = gas_limit * max_fee + (int(self.config.get("expected_l1_fee_wei",0)) if self.s1_live else 0)
-        estimated_usd = estimated_fee_wei / 1e18 * float(self.config["eth_usd"])
+        eth_usd = self.current_eth_usd()
+        estimated_usd = estimated_fee_wei / 1e18 * eth_usd
         daily_cap=4.0 if self.s1_live else float(self.config["daily_gas_limit_usd"])
         if today + self.reserved_budget_usd + estimated_usd > daily_cap:
             raise SenderError("daily gas cap would be exceeded")
@@ -448,10 +592,18 @@ class Sender:
         if balance < min_balance + estimated_fee_wei:
             raise SenderError("wallet balance is below configured floor plus estimated gas")
 
+        loan_token_address = str(opportunity["market_params"]["loan_token"]).lower()
+        configured_decimals = next((v for k, v in self.config.get("loan_token_decimals_by_address", {}).items()
+                                    if str(k).lower() == loan_token_address), None)
+        loan_decimals = opportunity.get("loan_token_decimals",
+            opportunity.get("market_params", {}).get("loan_token_decimals", configured_decimals))
+        if self.s1_live and loan_decimals is None:
+            raise SenderError("loan token decimals are unavailable")
         min_profit = calculate_min_profit(
-            gas_limit, max_fee, float(self.config["eth_usd"]),
-            self.config["eth_per_loan_token"],
-            int(self.config["loan_token_decimals"]),
+            gas_limit, max_fee, eth_usd, opportunity,
+            self.config.get("loan_token_decimals_by_address", {}),
+            self.config.get("loan_token_usd_by_address", {}),
+            self.config.get("borrow_token_addresses", []),
             float(self.config.get("revert_probability", 0.5)),
             int(self.config.get("expected_l1_fee_wei", 0)))
         data = calldata_for(opportunity, min_profit)
@@ -486,9 +638,9 @@ class Sender:
                 "signal_fb_index": signal.get("fb_index"), "base_fee": base_fee,
                 "estimated_fee_wei": estimated_fee_wei, "estimated_usd": estimated_usd,
                 "s1_loan_token_usd":float(opportunity["loan_token_usd"]) if self.s1_live else None,
-                "loan_token":opportunity["market_params"]["loan_token"].lower() if self.s1_live else None,
+                "loan_token":loan_token_address if self.s1_live else None,
                 "s0_reference":s0_reference,
-                "s1_loan_token_decimals":int(opportunity.get("loan_token_decimals",self.config.get("loan_token_decimals",18))) if self.s1_live else None,
+                "s1_loan_token_decimals":int(loan_decimals) if self.s1_live else None,
                 "opp_to_send_ms": opp_to_send_ms}
 
     def settle_receipt(self, submission: dict[str, Any]) -> dict[str, Any]:
@@ -508,15 +660,19 @@ class Sender:
         effective = int(receipt.get("effectiveGasPrice", hex(submission["base_fee"])), 16)
         l1_fee = int(receipt.get("l1Fee", "0x0"), 16)
         total_fee = gas_used * effective + l1_fee
+        settlement_eth_usd = self.current_eth_usd()
         fee_row = {"utc_day": today_utc(), "tx_hash": tx_hash, "gas_used": gas_used,
-                   "total_fee_wei": str(total_fee), "cost_usd": total_fee / 1e18 * float(self.config["eth_usd"])}
+                   "total_fee_wei": str(total_fee), "cost_usd": total_fee / 1e18 * settlement_eth_usd}
         self._append(self.fees_file, fee_row)
         status = int(receipt.get("status", "0x1"), 16)
+        early_health_revert = is_early_health_revert({**receipt, "status": status})
         if self.s1_live:
-            receipt_for_classification=dict(receipt);receipt_for_classification["status"]=status
-            early_health_revert=is_early_health_revert(receipt_for_classification)
             self._append(self.attempts_file,{"kind":"outcome","utc_day":today_utc(),"tx_hash":tx_hash,
                 "early_health_check_revert":early_health_revert,"gas_used":gas_used,"status":status})
+            if early_health_revert:
+                self.event("early_health_check_revert", tx_hash=tx_hash, gas_used=gas_used,
+                           daily_count=self.s1_early_revert_count(today_utc()),
+                           total_count=self.s1_early_revert_count())
         realized_profit_usd=0.0 if status==0 else None
         if self.s1_live and status==1:
             realized_profit_usd=realized_profit_from_receipt(receipt,self.config["contract_address"],
@@ -529,6 +685,7 @@ class Sender:
                "signal_fb_index": submission["signal_fb_index"],
                "loan_token":submission.get("loan_token"),
                "s0_reference":submission.get("s0_reference"),
+               "early_health_check_revert":early_health_revert,
                "opp_to_send_ms": submission["opp_to_send_ms"],"utc_day":today_utc()}
         if self.s1_live:
             row.update({"realized_profit_usd":realized_profit_usd,"net_pnl_usd":net_pnl_usd,
@@ -591,6 +748,8 @@ class Sender:
         rows=[row for row in rows if row is not None]
         summary = {"processed": len(rows), "successes": sum(row["status"] == 1 for row in rows),
                    "reverts": sum(row["status"] == 0 for row in rows)}
+        if self.s1_live:
+            summary["early_health_reverts_today"] = self.s1_early_revert_count(today_utc())
         (self.work_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         return summary
 

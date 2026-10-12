@@ -134,7 +134,9 @@ def main() -> int:
         config = {"chain_id": 31337, "rpc_endpoints": [url],
                   "work_dir": str(temp_root / "sender"), "key_path": str(temp_root / "sender-key"),
                   "contract_address": to_checksum_address(contract), "eth_usd": 3000,
-                  "eth_per_loan_token": "0.000333333333333333333333333333", "loan_token_decimals": 6,
+                  "borrow_token_addresses": [loan],
+                  "loan_token_decimals_by_address": {loan.lower(): 6},
+                  "loan_token_usd_by_address": {loan.lower(): 1.0},
                   "revert_probability": 0.5,
                   "daily_gas_limit_usd": 100, "gas_limit": 3_000_000,
                   "priority_cap_wei": 1_000_000_000, "min_balance_wei": 0,
@@ -142,10 +144,12 @@ def main() -> int:
                   "min_profit": 4_480_000_000}
         Path(config["key_path"]).write_text(account.key.hex(), encoding="ascii")
         Path(config["key_path"]).chmod(0o600)
-        opportunity = {"market_params": {"loan_token": loan, "collateral_token": collateral,
+        opportunity = {"market_params": {"loan_token": loan, "loan_token_symbol": "USDC",
+                         "loan_token_decimals": 6, "collateral_token": collateral,
                          "oracle": oracle, "irm": irm, "lltv": lltv},
                        "borrower": BORROWER, "seized_assets": 41_243_783_207,
                        "route": route, "est_profit_usd": 7_834,
+                       "loan_token_usd": 1.0,
                        "min_profit": 4_480_000_000,
                        "signal": {"block": 50_293_053, "fb_index": 0,
                                   "recv_ns": time.time_ns(), "base_fee": int(

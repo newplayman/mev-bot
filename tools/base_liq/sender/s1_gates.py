@@ -7,6 +7,7 @@ class S1GateError(RuntimeError): pass
 
 BORROW_TOKENS = {"usdc", "weth", "eurc", "cbbtc"}
 ORACLES = {"chainlink", "morpho_official_adapter"}
+EARLY_REVERT_GAS_CAP = 100_000
 
 def validate_live_config(config:dict[str,Any],ack:bool,hostname:str)->None:
     if config.get("live") is not True: raise S1GateError("LIVE must be explicitly true")
@@ -80,18 +81,13 @@ def check_human_review(attempts:int,review_after_three:bool)->None:
     if attempts>=10: raise S1GateError("10-attempt evaluation checkpoint reached; manual review required")
 
 def is_early_health_revert(receipt:dict[str,Any])->bool:
+    if "status" not in receipt or "gasUsed" not in receipt:
+        return False
     raw_status=receipt.get("status",0)
     status=int(raw_status,16) if isinstance(raw_status,str) else int(raw_status)
     raw_gas=receipt.get("gasUsed",0)
     gas=int(raw_gas,16) if isinstance(raw_gas,str) else int(raw_gas)
-    if status!=0 or gas>=60_000:return False
-    reason=receipt.get("revert_data") or receipt.get("revertReason") or receipt.get("error") or ""
-    if isinstance(reason,dict):reason=reason.get("data",reason.get("message",""))
-    text=str(reason)
-    if text.startswith("0x"):
-        from eth_utils import keccak
-        return text[:10].lower()==("0x"+keccak(text="NotLiquidatable()")[:4].hex()).lower()
-    return "NotLiquidatable" in text
+    return status == 0 and gas < EARLY_REVERT_GAS_CAP
 
 class SerializedEndpointGate:
     """One in-flight request, immediate stop on 4xx, exponential backoff otherwise."""

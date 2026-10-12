@@ -26,6 +26,8 @@ def sample_opportunity(block: int = 1, borrower_suffix: str = "01") -> dict:
     return {
         "market_params": {
             "loan_token": "0x0000000000000000000000000000000000000011",
+            "loan_token_symbol": "USDC",
+            "loan_token_decimals": 6,
             "collateral_token": "0x0000000000000000000000000000000000000022",
             "oracle": "0x0000000000000000000000000000000000000033",
             "irm": "0x0000000000000000000000000000000000000044",
@@ -40,6 +42,7 @@ def sample_opportunity(block: int = 1, borrower_suffix: str = "01") -> dict:
             "min_out": 1,
         }],
         "est_profit_usd": 100.0,
+        "loan_token_usd": 1.0,
         "signal": {"block": block, "fb_index": 2, "recv_ns": 123456789},
     }
 
@@ -88,8 +91,9 @@ class SenderAnvilTests(unittest.TestCase):
             "key_path": str(self.key_path),
             "contract_address": "0x0000000000000000000000000000000000000099",
             "eth_usd": 3000,
-            "eth_per_loan_token": "0.000333333333333333333333333333",
-            "loan_token_decimals": 6,
+            "loan_token_decimals_by_address": {"0x0000000000000000000000000000000000000011": 6},
+            "loan_token_usd_by_address": {"0x0000000000000000000000000000000000000011": 1.0},
+            "borrow_token_addresses": ["0x0000000000000000000000000000000000000011"],
             "daily_gas_limit_usd": 100,
             "gas_limit": 500000,
             "min_balance_wei": 0,
@@ -104,14 +108,66 @@ class SenderAnvilTests(unittest.TestCase):
         self.assertGreater(len(data), 4 + 5 * 32)
 
     def test_min_profit_uses_gas_risk_and_five_dollar_floor(self):
-        floor = calculate_min_profit(21_000, 1_000_000_000, 3000, "0.000333333333333333333333333333", 6)
-        self.assertGreaterEqual(floor, 5_000_000)
-        self.assertLessEqual(floor, 5_000_001)
-        gas_heavy = calculate_min_profit(700_000, 100_000_000_000, 3000, "0.000333333333333333333333333333", 6)
-        less_risk = calculate_min_profit(700_000, 100_000_000_000, 3000, "0.000333333333333333333333333333", 6,
-                                         revert_probability=0)
+        opportunity = sample_opportunity()
+        floor = calculate_min_profit(21_000, 1_000_000_000, 3000, opportunity,
+            self.config["loan_token_decimals_by_address"], self.config["loan_token_usd_by_address"],
+            self.config["borrow_token_addresses"])
+        self.assertEqual(floor, 5_000_000)
+        gas_heavy = calculate_min_profit(700_000, 100_000_000_000, 3000, opportunity,
+            self.config["loan_token_decimals_by_address"], self.config["loan_token_usd_by_address"],
+            self.config["borrow_token_addresses"])
+        less_risk = calculate_min_profit(700_000, 100_000_000_000, 3000, opportunity,
+            self.config["loan_token_decimals_by_address"], self.config["loan_token_usd_by_address"],
+            self.config["borrow_token_addresses"],
+            revert_probability=0)
         self.assertGreater(gas_heavy, 5_000_000)
         self.assertGreater(gas_heavy, less_risk)
+
+    def test_min_profit_uses_each_whitelisted_loan_token_units(self):
+        address_map = {"usdc": "0x0000000000000000000000000000000000000011",
+                       "eurc": "0x0000000000000000000000000000000000000021",
+                       "weth": "0x0000000000000000000000000000000000000031",
+                       "cbbtc": "0x0000000000000000000000000000000000000041"}
+        decimals = {address_map["usdc"]: 6, address_map["eurc"]: 6,
+                    address_map["weth"]: 18, address_map["cbbtc"]: 8}
+        prices = {address_map["usdc"]: 1, address_map["eurc"]: 1,
+                  address_map["weth"]: 3000, address_map["cbbtc"]: 100000}
+        expected = {"usdc": 5_000_000, "eurc": 5_000_000,
+                    "weth": 1_666_666_666_666_667, "cbbtc": 5_000}
+        allowed = list(address_map.values())
+        for symbol, address in address_map.items():
+            opportunity = sample_opportunity()
+            opportunity["market_params"].update({"loan_token": address, "loan_token_symbol": symbol,
+                                                  "loan_token_decimals": decimals[address]})
+            opportunity["loan_token_usd"] = prices[address]
+            got = calculate_min_profit(21_000, 1_000_000_000, 3000, opportunity, decimals, prices, allowed)
+            self.assertEqual(got, expected[symbol], symbol)
+
+    def test_min_profit_fails_closed_on_metadata_mismatch_missing_price_and_non_whitelist(self):
+        opportunity = sample_opportunity()
+        mismatch_decimals = dict(opportunity, loan_token_decimals=18)
+        with self.assertRaisesRegex(ValueError, "decimals does not match"):
+            calculate_min_profit(21_000, 1_000_000_000, 3000, mismatch_decimals,
+                self.config["loan_token_decimals_by_address"], self.config["loan_token_usd_by_address"],
+                self.config["borrow_token_addresses"])
+        mismatch_price = dict(opportunity, loan_token_usd=0.99)
+        with self.assertRaisesRegex(ValueError, "does not match configuration"):
+            calculate_min_profit(21_000, 1_000_000_000, 3000, mismatch_price,
+                self.config["loan_token_decimals_by_address"], self.config["loan_token_usd_by_address"],
+                self.config["borrow_token_addresses"])
+        with self.assertRaisesRegex(ValueError, "USD price configuration"):
+            calculate_min_profit(21_000, 1_000_000_000, 3000, opportunity,
+                self.config["loan_token_decimals_by_address"], {}, self.config["borrow_token_addresses"])
+        bad = sample_opportunity(); bad["market_params"]["loan_token_symbol"] = "DAI"
+        with self.assertRaisesRegex(ValueError, "outside .* whitelist"):
+            calculate_min_profit(21_000, 1_000_000_000, 3000, bad,
+                self.config["loan_token_decimals_by_address"], self.config["loan_token_usd_by_address"],
+                self.config["borrow_token_addresses"])
+
+    def test_legacy_single_token_price_config_is_rejected(self):
+        config = dict(self.config, eth_per_loan_token=0.5)
+        with self.assertRaisesRegex(SenderError, "obsolete single-token"):
+            Sender(config)
 
     def test_calldata_uses_supplied_min_profit_and_requires_positive_min_out(self):
         opportunity = sample_opportunity()
@@ -332,22 +388,137 @@ class S1FinalGateTests(unittest.TestCase):
         with self.assertRaisesRegex(S1GateError,"429"):gate.call(lambda:(_ for _ in ()).throw(HttpError()))
         with self.assertRaisesRegex(S1GateError,"stopped"):gate.call(lambda:"should not happen")
         self.assertEqual(gate.max_active,1)
-    def test_only_identified_b6_health_reverts_are_excluded_from_attempts(self):
-        from eth_utils import keccak
-        receipt={"status":0,"gasUsed":"0xc350","revert_data":"0x"+keccak(text="NotLiquidatable()")[:4].hex()}
-        self.assertTrue(is_early_health_revert(receipt))
-        self.assertFalse(is_early_health_revert({"status":0,"gasUsed":"0xc350"}))
-        self.assertFalse(is_early_health_revert({"status":0,"gasUsed":"0xea60","revertReason":"NotLiquidatable"}))
+    def test_status_and_gas_threshold_classify_early_health_reverts(self):
+        self.assertTrue(is_early_health_revert({"status":0,"gasUsed":74_914}))
+        self.assertTrue(is_early_health_revert({"status":"0x0","gasUsed":"0x1869f"}))
+        self.assertFalse(is_early_health_revert({"status":0,"gasUsed":100_000}))
+        self.assertFalse(is_early_health_revert({"status":1,"gasUsed":50_000}))
     def test_health_guard_reverts_are_separate_from_s1_attempt_counter(self):
         with tempfile.TemporaryDirectory() as td:
             runner=Sender({"rpc_endpoints":["https://example.invalid"],"chain_id":8453,
                            "work_dir":td,"key_path":str(Path(td)/"unused")})
             day=__import__("datetime").datetime.now(__import__("datetime").timezone.utc).date().isoformat()
-            runner._append(runner.attempts_file,{"kind":"attempt","utc_day":day,"tx_hash":"0x01"})
-            runner._append(runner.attempts_file,{"kind":"attempt","utc_day":day,"tx_hash":"0x02"})
-            runner._append(runner.attempts_file,{"kind":"outcome","utc_day":day,"tx_hash":"0x02","early_health_check_revert":True})
-            self.assertEqual(runner.s1_daily_attempts(),1)
-            self.assertEqual(runner.s1_total_attempts(),1)
+            for tx_hash, gas, early in (("0x01",74_914,True),("0x02",99_999,True),
+                                         ("0x03",100_000,False),("0x04",50_000,False)):
+                runner._append(runner.attempts_file,{"kind":"attempt","utc_day":day,"tx_hash":tx_hash})
+                runner._append(runner.attempts_file,{"kind":"outcome","utc_day":day,"tx_hash":tx_hash,
+                    "early_health_check_revert":early,"status":0,"gas_used":gas})
+            self.assertEqual(runner.s1_daily_attempts(),2)
+            self.assertEqual(runner.s1_total_attempts(),2)
+            self.assertEqual(runner.s1_early_revert_count(),2)
+
+
+class F123EthUsdGuardTests(unittest.TestCase):
+    def make_runner(self, root: Path) -> Sender:
+        return Sender({"s1_mode":True,"live":True,"chain_id":8453,
+            "rpc_endpoints":["https://example.invalid"],"work_dir":str(root),
+            "key_path":str(root/"unused"),"contract_address":"0x0000000000000000000000000000000000000099",
+            "loan_token_addresses":[],"loan_token_decimals_by_address":{},"loan_token_usd_by_address":{},
+            "borrow_token_addresses":[],
+            "eth_usd":3000,"eth_usd_feed_address":"0x0000000000000000000000000000000000000088",
+            "eth_usd_feed_decimals":8})
+
+    @staticmethod
+    def round_data(price: float, updated_at: int | None = None) -> str:
+        from eth_abi import encode
+        from eth_utils import to_hex
+        now = int(time.time())
+        updated = now if updated_at is None else updated_at
+        raw = encode(["uint80","int256","uint256","uint256","uint80"],
+                     [1,int(price*1e8),now,updated,1])
+        return to_hex(raw)
+
+    def refresh_with_feed(self, runner: Sender, feed_result):
+        runner.account = Account.create()
+        def endpoint(_url, method, _params):
+            if method == "eth_call":
+                if isinstance(feed_result, Exception): raise feed_result
+                return feed_result
+            if method == "eth_getTransactionCount": return "0x0"
+            if method == "eth_getBalance": return hex(10**20)
+            if method == "eth_getBlockByNumber": return {"baseFeePerGas":"0x1"}
+            raise AssertionError(method)
+        with patch.object(runner,"endpoint_rpc",side_effect=endpoint):
+            return runner.refresh_cache()
+
+    def test_eth_usd_deviation_4_9_percent_is_accepted_and_cached(self):
+        for price in (3147.0,2853.0):
+            with self.subTest(price=price),tempfile.TemporaryDirectory() as td:
+                runner=self.make_runner(Path(td))
+                cache=self.refresh_with_feed(runner,self.round_data(price))
+                self.assertAlmostEqual(cache["eth_usd"],price,places=6)
+                self.assertTrue(cache["eth_usd_guard_ok"])
+
+    def assert_price_stop(self, feed_result):
+        with tempfile.TemporaryDirectory() as td:
+            runner=self.make_runner(Path(td))
+            with self.assertRaisesRegex(CircuitBreaker,"Chainlink ETH/USD validation failed"):
+                self.refresh_with_feed(runner,feed_result)
+            self.assertTrue(runner.breaker_file.is_file())
+            with self.assertRaisesRegex(CircuitBreaker,"latched"):
+                runner.check_stops()
+
+    def test_eth_usd_deviation_5_1_percent_stops_sender(self):
+        for price in (3153.0,2847.0):
+            with self.subTest(price=price):
+                self.assert_price_stop(self.round_data(price))
+
+    def test_stale_eth_usd_observation_stops_sender(self):
+        self.assert_price_stop(self.round_data(3000.0,int(time.time())-3601))
+
+    def test_chainlink_rpc_error_stops_sender(self):
+        self.assert_price_stop(SenderError("mock RPC failure"))
+
+
+class F123MinProfitTests(unittest.TestCase):
+    def setUp(self):
+        self.addresses={"usdc":"0x0000000000000000000000000000000000000011",
+            "eurc":"0x0000000000000000000000000000000000000021",
+            "weth":"0x0000000000000000000000000000000000000031",
+            "cbbtc":"0x0000000000000000000000000000000000000041"}
+        self.decimals={self.addresses["usdc"]:6,self.addresses["eurc"]:6,
+            self.addresses["weth"]:18,self.addresses["cbbtc"]:8}
+        self.prices={self.addresses["usdc"]:1,self.addresses["eurc"]:1,
+            self.addresses["weth"]:3000,self.addresses["cbbtc"]:100000}
+
+    def opportunity(self,symbol):
+        address=self.addresses[symbol]
+        return {"market_params":{"loan_token":address,"loan_token_symbol":symbol,
+            "loan_token_decimals":self.decimals[address]},"loan_token_usd":self.prices[address]}
+
+    def test_all_four_borrow_assets_floor_to_five_usd_in_configured_units(self):
+        expected={"usdc":5_000_000,"eurc":5_000_000,
+            "weth":1_666_666_666_666_667,"cbbtc":5_000}
+        for symbol,raw in expected.items():
+            with self.subTest(symbol=symbol):
+                self.assertEqual(calculate_min_profit(21_000,1_000_000_000,3000,
+                    self.opportunity(symbol),self.decimals,self.prices,list(self.addresses.values())),raw)
+
+    def test_metadata_price_and_address_whitelist_fail_closed(self):
+        op=self.opportunity("weth");op["market_params"]["loan_token_decimals"]=6
+        with self.assertRaisesRegex(ValueError,"decimals does not match"):
+            calculate_min_profit(21_000,1_000_000_000,3000,op,self.decimals,self.prices,list(self.addresses.values()))
+        op=self.opportunity("weth");op["loan_token_usd"]=1
+        with self.assertRaisesRegex(ValueError,"does not match configuration"):
+            calculate_min_profit(21_000,1_000_000_000,3000,op,self.decimals,self.prices,list(self.addresses.values()))
+        with self.assertRaisesRegex(ValueError,"USD price configuration"):
+            calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,{},list(self.addresses.values()))
+        with self.assertRaisesRegex(ValueError,"USD price"):
+            calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,
+                {**self.prices,self.addresses["weth"]:0},list(self.addresses.values()))
+        with self.assertRaisesRegex(ValueError,"configured whitelist"):
+            calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,self.prices,[])
+
+    def test_legacy_single_token_configuration_is_rejected(self):
+        with self.assertRaisesRegex(SenderError,"obsolete single-token"):
+            Sender({"rpc_endpoints":["http://127.0.0.1"],"chain_id":31337,
+                    "work_dir":"/tmp/unused","key_path":"/tmp/unused",
+                    "loan_token_decimals":6})
+
+    def test_weth_min_profit_never_below_five_dollar_equivalent(self):
+        raw=calculate_min_profit(700_000,100_000_000_000,3000,self.opportunity("weth"),
+            self.decimals,self.prices,list(self.addresses.values()))
+        self.assertGreaterEqual(raw,1_666_666_666_666_667)
 
 
 if __name__ == "__main__":

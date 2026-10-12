@@ -55,3 +55,4 @@
 | 2026-10-12T10:37Z | c112-sync 只读核实 | c2 | U26D PID 1459449 | 在跑（etime 11:23:45）；U26D heartbeat 10:36:56Z 新鲜，块 52506033，lag p50 3.0 s / p95 62 s，gate_errors 1，清算 0；陈旧的只是 Mac 端 sync（不动，交一级/用户） | — |
 | 2026-10-12T10:58Z | GE-W1 G-013 越线窗口 1 报告（离线读 ge_g013_crossing/out，零网络） | agy flash-medium | wt-gen-g013 / PID 81474，守护 81691 | 运行中（守护 81591 指错 PID 误发过一次 DONE） | ge_g013_crossing/out_report/ |
 | 2026-10-12T11:00Z | c112-sync 已由用户重启（Mac PID 81369，heartbeat 10:37Z 新鲜），第 2 项关闭 | 一级/用户 | — | DONE | — |
+| 2026-10-12T11:2xZ | F123 验收 | c2 | — | ACCEPT：32/32 + forge mock 18/18；残留 2 条低风险 | REVIEW-F123_CN.md |
