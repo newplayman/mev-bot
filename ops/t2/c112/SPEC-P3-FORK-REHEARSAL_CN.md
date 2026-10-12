@@ -6,3 +6,10 @@
 4. 断言：tx status=1；合约/热钱包利润到账（借款币余额增量与 fork 测试利润一致，约 7,834 USDC）；reconcile_daily.py 对该日跑一遍，热钱包 ETH 前后差 = gas + L1 费，合约代币余额与利润对平（差值 0 或列出原因）。
 5. 再演练一次停机：建 LIVE_STOP 文件后 sender 不再签名（断言无新 tx）。
 产物：tools/base_liq/sender/fork_rehearsal.py（+ 运行说明），输出 JSON 打印到 stdout；沙箱连不上 127.0.0.1 就标 BLOCKED，由 c2 本机跑。写 ops/t2/c112/REPORT-P3.md 并 t2-notify。
+
+## 验收条件更新（一级 12:45Z，顾问 #6）
+6. 三条停机**各在 fork 上实际触发一次**并附证据（日志行 / event / 无新 tx 的断言）：
+   a. LIVE_STOP 文件：建文件后 sender 在 1 个循环内停止签名；
+   b. 累计净亏 ≥ $10 止损：在 fork 上制造真实净亏（例如对健康仓位发送触发早退 revert 消耗 gas，或把 eth_usd/成本参数调到使 gas 成本累计 ≥$10 的测试配置），断言熔断写入且后续不再签名；
+   c. 余额 < $40 停机：把测试热钱包余额 anvil_setBalance 降到 <$40 等值，断言下一次签名前被 check_balance 拦截。
+   每条在 REPORT-P3.md 里给出触发方式、日志/事件原文与断言结果。

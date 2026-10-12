@@ -86,3 +86,4 @@
 | 2026-10-12T12:40Z | P4 10/08 真实回放产出本可发送 | agy | — | 等 G3a | — |
 | 2026-10-12T12:40Z | P5 S0 持续影子新机就绪 | c2 | 新机 ~/base/c112/s0/start_s0.sh、start_quotes_loop.sh | 就绪未启动：代码已同步新机，s0_continuous --help 正常；停机标记 ~/base/secrets/S0_STOP（当前不存在）；产出 s0/continuous_signed.jsonl；脚本自检 candidates.jsonl 非空才启动——还缺"G3 定价缓存 + 生成器循环写 candidates"（G3b 接入）| — |
 | 2026-10-12T12:40Z | P6 第一期深度 | c2 前台跑（agy r1 后台被杀） | Mac | 运行中 | depth/run.out |
+| 2026-10-12T12:4xZ | P3/P4 验收条件更新（顾问 #6）：P3 三条停机各 fork 实测；P4 按原始时间戳定时回放 + 逐对落位/优先费对比；崩盘暂停闸门由一级/用户派，本线不派 | c2 | — | P3 已追加给 codex；P4 写入 p4/ACCEPT_ADDENDUM_CN.md，派发时并入 spec | — |
