@@ -717,3 +717,33 @@ class S0CandidateLoopTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class C2PricerShadowingRegressionTests(unittest.TestCase):
+    """c2 2026-10-12: registry loop clobbered `mid` → fallback quoted the last registry market; block-only checkpoint."""
+
+    def test_fallback_quotes_position_market_and_checkpoints_per_position(self):
+        import json as _json, tempfile
+        from pathlib import Path as _P
+        from unittest import mock
+        from research import s0_candidate_loop as loop
+        a = "0x" + "aa" * 32; b = "0x" + "bb" * 32
+        def mp(i):
+            return {"loan_token": "0x" + "11" * 20, "collateral_token": "0x" + f"{i:02x}" * 20,
+                    "oracle": "0x" + "33" * 20, "irm": "0x" + "44" * 20, "lltv": 860000000000000000}
+        seen, states = [], []
+        with tempfile.TemporaryDirectory() as d:
+            d = _P(d); reg = d / "reg.json"
+            reg.write_text(_json.dumps({"markets": [{"market_id": a, "market_params": mp(1)},
+                                                    {"market_id": b, "market_params": mp(2)}]}))
+            def fake_collect(rpc, watch, hints, block):
+                states.append(watch[0]["borrower"]); return {"state_block": block, "state_tag": hex(block), "positions": []}
+            def fake_quote(producer, rpc, state, symbols, only_markets, *rest):
+                seen.append(set(only_markets)); return {"counts": {}, "stop_reason": None}
+            with mock.patch.object(loop.pb, "collect_state", side_effect=fake_collect), \
+                 mock.patch.object(loop.pb, "quote_positions", side_effect=fake_quote):
+                for borrower in ("0x" + "01" * 20, "0x" + "02" * 20):
+                    pos = {"market_id": a, "borrower": borrower, "first_liq_block_B0": 100, "hf_at_b0": 0.99}
+                    loop.run_pricer_for_position(pos, d / "c.jsonl", d / "pool.json", d / "rpc.json", reg, d / "ck", rpc_client=object())
+        self.assertEqual(seen, [{a}, {a}])                      # position's own market, not the last registry row
+        self.assertEqual(states, ["0x" + "01" * 20, "0x" + "02" * 20])  # state collected for each position

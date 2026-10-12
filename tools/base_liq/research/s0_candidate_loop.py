@@ -247,10 +247,10 @@ def run_pricer_for_position(
                             p["irm"].lower(),
                             int(p["lltv"]),
                         )
-                        mid = row["market_id"].lower()
-                        if pb.pa.market_id(params).lower() == mid:
-                            hints[mid] = params
-                        symbols[mid] = p
+                        reg_mid = row["market_id"].lower()
+                        if pb.pa.market_id(params).lower() == reg_mid:
+                            hints[reg_mid] = params
+                        symbols[reg_mid] = p
             else:
                 hints = pb._load_hints(registry_file)
                 symbols = pb._load_registry_symbols(registry_file)
@@ -258,7 +258,8 @@ def run_pricer_for_position(
             hints = {}
             symbols = {}
 
-    checkpoint = checkpoint_dir / f"checkpoint_{state_block}.json"
+    # c2 fix: per-position checkpoint — a block-only key made later positions in the same block reuse a state without them.
+    checkpoint = checkpoint_dir / f"checkpoint_{state_block}_{mid.lower()[:10]}_{borrower[:10]}.json"
     producer = pb.QuoteProducer(
         rpc_client,
         runtime_dir=checkpoint_dir,
