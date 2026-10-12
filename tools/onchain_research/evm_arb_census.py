@@ -72,6 +72,12 @@ def keccak256(data: bytes) -> bytes:
 def topic(sig: str) -> str:
     return "0x" + keccak256(sig.encode()).hex()
 
+LP_OP_TOPICS = {topic(x) for x in (
+    "Mint(address,address,int24,int24,uint128,uint256,uint256)", "Burn(address,int24,int24,uint128,uint256,uint256)",
+    "Collect(address,address,int24,int24,uint128,uint128)", "Mint(address,uint256,uint256)", "Burn(address,uint256,uint256,address)",
+    "ModifyLiquidity(bytes32,address,int24,int24,int256,bytes32)")}
+
+
 
 assert topic("Swap(address,uint256,uint256,uint256,uint256,address)") == \
     "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822", "keccak self-test failed"
@@ -1027,7 +1033,8 @@ def main():
         c["gas_usd"] = c["gas_native"] * nat if nat else None
         c["gross_usd"] = gross if c["priced"] else None
         c["net_usd"] = gross - c["gas_usd"] if c["priced"] else None
-        c["suspect"] = bool(c["priced"] and gross > args.outlier_usd)
+        c["lp_op"] = any(l.get("topics") and l["topics"][0] in LP_OP_TOPICS for l in receipts.get(c["tx"], {}).get("logs", []))
+        c["suspect"] = bool(c["priced"] and (gross > args.outlier_usd or c["lp_op"]))
 
     P = [c for c in cyc if c["priced"]]
     P_clean = [c for c in P if not c["suspect"]]
@@ -1131,6 +1138,7 @@ def main():
         "receipts_failed_or_reverted_skipped": len(cands) - len(missing) - sum(1 for h in cands if h in receipts and receipts[h].get("status") in ("0x1", 1)),
         "cyclic": len(cyc), "cyclic_tx_fetch_missing_kept": len(no_tx), "cyclic_priced": len(P), "cyclic_unpriced": len(U),
         "cyclic_priced_suspect_excluded": len(P) - len(P_clean),
+        "cyclic_priced_lp_op_excluded": sum(1 for c in P if c.get("lp_op")),
         "non_cyclic_reasons": dict(near_miss),
         "headline_priced_excl_suspect": agg(P_clean) if P_clean else None,
         "priced_excl_suspect_incl_dust": agg(P_clean) if P_clean else None,
