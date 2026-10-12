@@ -37,5 +37,5 @@
 | 00:2xZ | C014-R2 改派 Haiku xhigh（agy 连续两次传输错误；接续未提交半成品 replay_engine.rs） | Haiku 子代理 | — | 接受 05790c34/384f9e13 | specs/C014-MIDTIER-R2.md |
 | 00:55Z | C015 状态漂移逐笔归因（c 态 traceCall 真值 vs engine；DRIFT/MATH/PATH/HOOK_TAX；修复后严格可达） | Haiku xhigh / 最高优先 | wt-c2liq-midtier | 接受 e2cf46e9/b436318d | specs/C015-DRIFT.md |
 | 00:55Z | C016 hook 缺口做账（权限位、字节码聚类、人日、累计覆盖） | agy flash-medium | wt-c2liq-coverage / 见 dispatch | 进行中 | specs/C016-HOOK-GAP.md |
-| 01:35Z | C015 PATH 13 笔可修性（原因分类、可捕获子集 $、人日） | Haiku high | wt-c2liq-midtier | 进行中 | — |
+| 01:35Z | C015 PATH 13 笔可修性（原因分类、可捕获子集 $、人日） | Haiku high | 2649622 | 接受：可修仅 $1.59/窗口，建议不修 | — |
 | 01:35Z | C017 10/12 盘中窗口全管线重跑（采集→slack→覆盖→C014 engine 回放→C015 漂移；三档×两股票×两覆盖；大单尾部单列） | 待 10/12 20:15Z 提醒后派 Haiku xhigh | — | 待窗口 | specs/C017-1012-RERUN.md |
