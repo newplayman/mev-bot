@@ -29,3 +29,4 @@
 | 23:05Z | c2-gen | C112：A 影子修复后冒烟达标（落后 p50 3.8 s），7 天运行自动接续；c1 回测迁 AMD 后 930 事件 k_hf 完成（按笔 85% k=0）；c2 退出净额已派 |
 | 23:40Z | c2-gen | C112-A 7 天运行 23:13Z 起（U26D PID 1459449，落后 p50 2.0 s，零闸门错误），Mac 同步+退出监控 PID 58614；c2 退出净额 r1 退回（路由不足），r2 已派 |
 | 2026-10-12T10:58Z | c2-gen | 新一级接手令：F123 已派 codex；U26D observer 健康（只 Mac sync 陈旧）；G2 注册表 241 市场待一级审；GE-W1 已派 agy |
+| 2026-10-12T15:0xZ | c2-gen | S1 已部署 0x67d8…8DaF（LIVE=false）；POSTDEPLOY/P3/P7/P4b 全 ACCEPT；只等 S0 实时首条本可发送（守护 10005 自动 ESCALATE） |
