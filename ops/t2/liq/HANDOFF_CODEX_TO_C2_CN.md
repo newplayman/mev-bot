@@ -30,3 +30,6 @@
 - 新机feed在tier1/feed-guard@6ea9f29a（含Rust内部重连）部署验证前硬禁连；未声称已审/已部署。定时可推进，但接口两阻断仍待处理；REPORT-R046-NEW-HOST.md。
 
 - C019最新覆盖：LIVE_STOP实测存在，新增第3条要求当前轮停/不得续期；Ohio91666、Mac87389/87391已精确SIGTERM，attempts0，持久state.stopped=true；不当仍运行。
+
+- C019用户最新修正PROBE_STOP-only，LIVE_STOP不读不改；监督代码2b4c095b根34PASS已部署。Ohio监督116901/guard10356/第二轮117304，Mac监督10099/guard10100/第二轮mirror10242+bridge10364；期限10/16 23:59:59Z。
+- 真实exit0/NORMAL首续已证：REPORT-C019-C006-PERSIST.md/T001/C019-ROOT-REAL-RENEWAL.json；持久fund计数、budget、journal、inode/offset不清零；05:43后复核脚本11424自动notify，C019-active-20261012T0530Z/。

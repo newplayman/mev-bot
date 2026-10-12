@@ -1,0 +1,123 @@
+{
+  "utc": "2026-10-12T05:36:57.473372+00:00",
+  "worker_branch": "liq/c006-timed-autofire",
+  "accepted_worker_commit": "2b4c095b8c12a3d41a7ab6c2439ddaf7f936e4d8",
+  "root_tests": "34 passed in 8.37s",
+  "stop_policy": "PROBE_STOP only; LIVE_STOP neither read nor modified",
+  "ohio": {
+    "supervisor_pid": 116901,
+    "state": {
+      "day_attempts": {
+        "2026-10-12": 2
+      },
+      "hour_launches": [
+        1791783155.4170883
+      ],
+      "next_round_at": 1791783160.4170883,
+      "rounds": [
+        {
+          "exit_code": 0,
+          "finished_at": "2026-10-12T05:32:30.412220Z",
+          "pid": 116902,
+          "started_at": "2026-10-12T05:32:19.395735Z",
+          "status": "NORMAL_DEADLINE"
+        },
+        {
+          "pid": 117304,
+          "started_at": "2026-10-12T05:32:35.417099Z",
+          "status": "RUNNING"
+        }
+      ],
+      "stopped": false,
+      "version": 1
+    },
+    "financial_state": {
+      "activation_started_at": 1791781090.4505553,
+      "attempts": [],
+      "cursor": 0,
+      "mirror_identity": {
+        "dev": 66305,
+        "ino": 2895564
+      },
+      "mirror_lag_bytes": 0,
+      "pending": {},
+      "plans": {},
+      "previous_stop_reason": "C019 LIVE_STOP exists; renewal forbidden",
+      "read_offset": 0,
+      "source_identity": null,
+      "stop_override_authorization": "User C019 PROBE_STOP-only correction",
+      "stopped": false,
+      "stopped_utc": "2026-10-12T05:13:41.034937+00:00",
+      "version": 1
+    },
+    "runner_sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "source_inode": 2895564
+  },
+  "mac": {
+    "hour_launches": [
+      1791783161.667328,
+      1791783175.991652
+    ],
+    "jobs": {
+      "bridge": {
+        "rounds": [
+          {
+            "exit_code": 0,
+            "finished_at": "2026-10-12T05:32:48.828225Z",
+            "pid": 10119,
+            "started_at": "2026-10-12T05:32:23.880430Z",
+            "status": "NORMAL_DEADLINE"
+          },
+          {
+            "pid": 10364,
+            "started_at": "2026-10-12T05:32:55.991721Z",
+            "status": "RUNNING"
+          }
+        ]
+      },
+      "mirror": {
+        "rounds": [
+          {
+            "exit_code": 0,
+            "finished_at": "2026-10-12T05:32:34.438467Z",
+            "pid": 10118,
+            "started_at": "2026-10-12T05:32:23.872678Z",
+            "status": "NORMAL_DEADLINE"
+          },
+          {
+            "pid": 10242,
+            "started_at": "2026-10-12T05:32:41.667363Z",
+            "status": "RUNNING"
+          }
+        ]
+      }
+    },
+    "next_launch_at": 1791783180.991652,
+    "stopped": false,
+    "version": 1
+  },
+  "mac_launch": {
+    "pid": 10099,
+    "guard_pid": 10100,
+    "utc": "2026-10-12T05:32:19.394327+00:00",
+    "config": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C019-active-20261012T0530Z/mac-supervisor.reviewed.json"
+  },
+  "remote_guard": {
+    "pid": 10356,
+    "remote_supervisor_pid": 116901
+  },
+  "after_0543_checkpoint": {
+    "pid": 11424
+  },
+  "code_sha256": {
+    "supervisor.py": "e3e66b3a399643db85898ab805506b8c77d4aa704f94fa4691f3e8905b29f27b",
+    "mac_event_bridge.py": "48b472af5bf1c3469815277a6082b26aa809fca22b89a35fe3a46891968ea3b2",
+    "mirror_daemon.py": "1cdc50dd837d669b0ab2110ca686d1c43d2e8e6dcbe56f9c3b5f559a7e774121",
+    "test_ssh_wiring.py": "eac44ff39c7cd5abdb55d81ee2d9a98a5760f5790e8ee5b69b95f75d1e9aaf70",
+    "test_supervisor.py": "68efad510cf645461a2de18526e0cc03d2fd48b9a0f61de497ca61680ff1673d",
+    "watcher.py": "5940848cab931834fba392c438d4901299828fb1e08734e717bc2ed560e99edf",
+    "preflight_readonly.py": "1093264c102da1b564227a024bfaa629f634ed20cdb9f86879c7754a45bc25af",
+    "test_watcher.py": "5ba97c0f35f09f565610fdcb65aa77677e124a25469bc320f5cd7fb898b4247c",
+    "make_config_existing.py": "343a259cf92af044db5762c29a815e4759bf9105d11d96c147e4e3089372845e"
+  }
+}

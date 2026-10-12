@@ -1,0 +1,16 @@
+[DONE] C019已按用户PROBE_STOP-only裁决实现、部署并确认真实续期；未发送探针
+- 分支liq/c006-timed-autofire，提交2b4c095b，message liq: C019 c006 persist；runner始终99f9b550…不改。
+- 最小循环05:23Z已接上；05:32Z升级完整监督，早于05:43；计划升级时核无runner子进程/资金attempts0。
+- 只解除本次过时LIVE_STOP停机原因，按本轮明确用户裁决；LIVE_STOP不读不改，UNKNOWN/其他财务停机状态不得清除。
+- 根远端nice10/4GiB复跑34 passed in8.37s（监督+原watcher+SSH接线）；代码SHA及全部原始证据T001/C019-ROOT-REAL-RENEWAL.json。
+- Ohio监督PID116901/独立Mac守护10356；锁supervisor.lock，持久supervisor-state.json，路径~/ohio_research/c006-timed-autofire/。
+- 真实首轮PID116902，05:32:30Z exit0 + NORMAL_DEADLINE；等待5s后05:32:35Z第二轮PID117304存活，财务attempts=[]。
+- Mac监督PID10099/独立guard10100；mirror首轮10118→第二轮10242，bridge10119→第二轮10364，均exit0/NORMAL_DEADLINE，正常续期间隔≥5s。
+- Mac状态/锁codex-t2/liq/C019-active-20261012T0530Z/supervisor-state.json、supervisor.lock；原镜像inode/offset及通知消费偏移保留。
+- 2700s/轮，监督硬截止2026-10-16T23:59:59Z；每小时续期≤4次，计数先持久化；20/UTC日限制只计真实fund-run尝试，不误限监督轮。
+- 仅自有Popen.wait实际exit0且typed NORMAL_DEADLINE才能续；UNKNOWN/异常/STOP/SHA/预算/journal/预飞失败停，崩溃遗留RUNNING/RESERVED不冒充正常。
+- 当前PROBE_STOP不存在；未来出现立即停当前轮及监督；只本线自有进程组graceful终止，不硬杀、不释放nonce。
+- 预算54历史settled/累计约$0.062774，日1USD/累计3USD与共journal跨轮不清零；本次无预测/0尝试/无广播。
+- feed始终冻结，未建立任何feed连接；共journal~/ohio_research/c006-timed-autofire/timed-journal.jsonl与carry不同文件。
+- 05:43:05Z后第二轮存活追加复核已排PID11424，输出C019-active-20261012T0530Z/after-0543-real-renewal.json并自动notify；不把未来检查当已通过。
+- 合入共享索引并发夹带gen REPORT-C112-A.md与TASKS.md两文件（0a5928c7），内容未改、历史不重写；已向c2说明，代码提交源分支仅本线文件。
