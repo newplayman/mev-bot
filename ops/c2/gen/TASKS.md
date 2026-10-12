@@ -60,3 +60,5 @@
 | 2026-10-12T11:10Z | R12A：R1 回执缺 status fail closed / R2 WETH 用已校验 Chainlink 价 / A observer+报价+注册表入口字段断言（正例用真实录制 fixture） | codex t2-c112（发送端代码） | ops/t2/c112/SPEC-R12A_CN.md | 已派（tmux） | REVIEW-T1-F123_CN.md |
 | 2026-10-12T11:15Z | C112-REPLAY 真实录制离线回放 observer→生成器→S0 影子签名（零网络、测试 key） | agy flash-medium | wt-gen-c112-replay / PID 90887，守护 90955 | 运行中 | DATA/gen/c2/c112/replay/ |
 | 2026-10-12T11:15Z | **阻塞项**：新机 S0 持续 runner（L4）未在运行（只有 observer 438283）；且报价器只跑过一次（块 52503707），生成器新鲜度闸门 2 块 → 实时无模板。波动时段 S0 记录前置需：报价器周期运行 + S0 runner 启动；c2 等回放结果确认链路后启动 | c2 | 新机 | 待回放 | — |
+| 2026-10-12T11:3xZ | R12A 验收 r1 | c2 | — | 退回：sender 全量 37 中 1 error（旧用例假 WETH 地址）；research 17/17、forge 18/18、fixture 与真实录制逐字节一致 | REPORT-R12A.md |
+| 2026-10-12T11:4xZ | R12A 验收 r2（R12Ab） | c2 | — | ACCEPT：sender 37/37、research 17/17、forge mock 18/18；WETH canonical 校验未放宽；fixture 为真实录制 | REPORT-R12A.md / REPORT-R12Ab.md |

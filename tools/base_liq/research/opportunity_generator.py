@@ -8,6 +8,9 @@ import math
 from pathlib import Path
 from typing import Any
 
+from research.schema_validation import (REQUIRED_OBSERVER_FIELDS, SchemaValidationError,
+    observer_issues, read_registry, read_validated_jsonl, route_quote_issues)
+
 BORROW_WHITELIST = {"usdc", "weth", "eurc", "cbbtc"}
 ALLOWED_ORACLES = {"chainlink", "morpho_official_adapter"}
 HARD_FALSE_FLAGS = (
@@ -16,19 +19,7 @@ HARD_FALSE_FLAGS = (
 
 
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    with path.open(encoding="utf-8") as stream:
-        for line_no, line in enumerate(stream, 1):
-            if not line.strip():
-                continue
-            try:
-                row = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{path}:{line_no}: invalid JSON") from exc
-            if not isinstance(row, dict):
-                raise ValueError(f"{path}:{line_no}: expected JSON object")
-            rows.append(row)
-    return rows
+    return read_validated_jsonl(path, observer_issues)
 
 
 def _key(row: dict[str, Any]) -> tuple[str, str]:
@@ -240,18 +231,23 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-quote-age-blocks", type=int, default=2)
     args = parser.parse_args()
-    positions = read_jsonl(args.positions)
-    quotes = read_jsonl(args.quotes)
-    registry = json.loads(args.registry.read_text(encoding="utf-8"))
-    rows, counts = build_templates(positions, quotes, registry, args.max_quote_age_blocks)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as stream:
-        for row in rows:
-            stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
-    print(json.dumps({"status": "complete", **counts, "output": str(args.output),
-                      "registry_s1_ready": registry.get("review_status") == "approved",
-                      "network_access": False}, sort_keys=True))
-    return 0
+    try:
+        positions = read_jsonl(args.positions)
+        quotes = read_validated_jsonl(args.quotes, route_quote_issues)
+        registry = read_registry(args.registry)
+        rows, counts = build_templates(positions, quotes, registry, args.max_quote_age_blocks)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with args.output.open("w", encoding="utf-8") as stream:
+            for row in rows:
+                stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+        print(json.dumps({"status": "complete", **counts, "output": str(args.output),
+                          "registry_s1_ready": registry.get("review_status") == "approved",
+                          "network_access": False}, sort_keys=True))
+        return 0
+    except SchemaValidationError as exc:
+        print(json.dumps({"status": "stopped_schema_validation", "reason": str(exc),
+                          "network_access": False}, sort_keys=True))
+        return 2
 
 
 if __name__ == "__main__":

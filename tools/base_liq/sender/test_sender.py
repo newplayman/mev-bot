@@ -126,7 +126,7 @@ class SenderAnvilTests(unittest.TestCase):
     def test_min_profit_uses_each_whitelisted_loan_token_units(self):
         address_map = {"usdc": "0x0000000000000000000000000000000000000011",
                        "eurc": "0x0000000000000000000000000000000000000021",
-                       "weth": "0x0000000000000000000000000000000000000031",
+                       "weth": "0x4200000000000000000000000000000000000006",
                        "cbbtc": "0x0000000000000000000000000000000000000041"}
         decimals = {address_map["usdc"]: 6, address_map["eurc"]: 6,
                     address_map["weth"]: 18, address_map["cbbtc"]: 8}
@@ -135,12 +135,15 @@ class SenderAnvilTests(unittest.TestCase):
         expected = {"usdc": 5_000_000, "eurc": 5_000_000,
                     "weth": 1_666_666_666_666_667, "cbbtc": 5_000}
         allowed = list(address_map.values())
+        chainlink_cache = {"eth_usd": 3000.0, "eth_usd_guard_ok": True}
+        verified_eth_usd = chainlink_cache["eth_usd"] if chainlink_cache["eth_usd_guard_ok"] is True else None
         for symbol, address in address_map.items():
             opportunity = sample_opportunity()
             opportunity["market_params"].update({"loan_token": address, "loan_token_symbol": symbol,
                                                   "loan_token_decimals": decimals[address]})
             opportunity["loan_token_usd"] = prices[address]
-            got = calculate_min_profit(21_000, 1_000_000_000, 3000, opportunity, decimals, prices, allowed)
+            got = calculate_min_profit(21_000, 1_000_000_000, 3000, opportunity, decimals, prices, allowed,
+                verified_eth_usd=verified_eth_usd if symbol == "weth" else None)
             self.assertEqual(got, expected[symbol], symbol)
 
     def test_min_profit_fails_closed_on_metadata_mismatch_missing_price_and_non_whitelist(self):
@@ -449,6 +452,18 @@ class F123EthUsdGuardTests(unittest.TestCase):
                 self.assertAlmostEqual(cache["eth_usd"],price,places=6)
                 self.assertTrue(cache["eth_usd_guard_ok"])
 
+    def test_static_weth_price_is_the_chainlink_deviation_reference(self):
+        with tempfile.TemporaryDirectory() as td:
+            config=self.make_runner(Path(td)).config
+            config["eth_usd"]=1000
+            config["loan_token_usd_by_address"]={"0x4200000000000000000000000000000000000006":3000}
+            runner=Sender(config)
+            with patch.object(runner,"endpoint_rpc",return_value=self.round_data(3147)):
+                self.assertAlmostEqual(runner.read_verified_eth_usd("https://example.invalid"),3147.0)
+            with patch.object(runner,"endpoint_rpc",return_value=self.round_data(3153)):
+                with self.assertRaisesRegex(SenderError,"deviates from config"):
+                    runner.read_verified_eth_usd("https://example.invalid")
+
     def assert_price_stop(self, feed_result):
         with tempfile.TemporaryDirectory() as td:
             runner=self.make_runner(Path(td))
@@ -474,7 +489,7 @@ class F123MinProfitTests(unittest.TestCase):
     def setUp(self):
         self.addresses={"usdc":"0x0000000000000000000000000000000000000011",
             "eurc":"0x0000000000000000000000000000000000000021",
-            "weth":"0x0000000000000000000000000000000000000031",
+            "weth":"0x4200000000000000000000000000000000000006",
             "cbbtc":"0x0000000000000000000000000000000000000041"}
         self.decimals={self.addresses["usdc"]:6,self.addresses["eurc"]:6,
             self.addresses["weth"]:18,self.addresses["cbbtc"]:8}
@@ -492,22 +507,19 @@ class F123MinProfitTests(unittest.TestCase):
         for symbol,raw in expected.items():
             with self.subTest(symbol=symbol):
                 self.assertEqual(calculate_min_profit(21_000,1_000_000_000,3000,
-                    self.opportunity(symbol),self.decimals,self.prices,list(self.addresses.values())),raw)
+                    self.opportunity(symbol),self.decimals,self.prices,list(self.addresses.values()),verified_eth_usd=3000),raw)
 
     def test_metadata_price_and_address_whitelist_fail_closed(self):
         op=self.opportunity("weth");op["market_params"]["loan_token_decimals"]=6
         with self.assertRaisesRegex(ValueError,"decimals does not match"):
-            calculate_min_profit(21_000,1_000_000_000,3000,op,self.decimals,self.prices,list(self.addresses.values()))
+            calculate_min_profit(21_000,1_000_000_000,3000,op,self.decimals,self.prices,list(self.addresses.values()),verified_eth_usd=3000)
         op=self.opportunity("weth");op["loan_token_usd"]=1
-        with self.assertRaisesRegex(ValueError,"does not match configuration"):
-            calculate_min_profit(21_000,1_000_000_000,3000,op,self.decimals,self.prices,list(self.addresses.values()))
-        with self.assertRaisesRegex(ValueError,"USD price configuration"):
+        self.assertGreater(calculate_min_profit(21_000,1_000_000_000,3000,op,self.decimals,
+            self.prices,list(self.addresses.values()),verified_eth_usd=3000),0)
+        with self.assertRaisesRegex(ValueError,"validated Chainlink"):
             calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,{},list(self.addresses.values()))
-        with self.assertRaisesRegex(ValueError,"USD price"):
-            calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,
-                {**self.prices,self.addresses["weth"]:0},list(self.addresses.values()))
         with self.assertRaisesRegex(ValueError,"configured whitelist"):
-            calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,self.prices,[])
+            calculate_min_profit(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,self.prices,[],verified_eth_usd=3000)
 
     def test_legacy_single_token_configuration_is_rejected(self):
         with self.assertRaisesRegex(SenderError,"obsolete single-token"):
@@ -517,8 +529,55 @@ class F123MinProfitTests(unittest.TestCase):
 
     def test_weth_min_profit_never_below_five_dollar_equivalent(self):
         raw=calculate_min_profit(700_000,100_000_000_000,3000,self.opportunity("weth"),
-            self.decimals,self.prices,list(self.addresses.values()))
+            self.decimals,self.prices,list(self.addresses.values()),verified_eth_usd=3000)
         self.assertGreaterEqual(raw,1_666_666_666_666_667)
+
+    def test_weth_uses_validated_dynamic_chainlink_price(self):
+        args=(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,
+              self.prices,list(self.addresses.values()))
+        low=calculate_min_profit(*args,verified_eth_usd=3000)
+        high=calculate_min_profit(*args,verified_eth_usd=3150)
+        self.assertNotEqual(high,low)
+
+    def test_weth_without_validated_price_or_with_noncanonical_address_fails_closed(self):
+        args=(21_000,1_000_000_000,3000,self.opportunity("weth"),self.decimals,
+              self.prices,list(self.addresses.values()))
+        with self.assertRaisesRegex(ValueError,"validated Chainlink"):
+            calculate_min_profit(*args)
+        bad=self.opportunity("weth");bad["market_params"]["loan_token"]="0x0000000000000000000000000000000000000031"
+        with self.assertRaisesRegex(ValueError,"canonical Base WETH"):
+            calculate_min_profit(21_000,1_000_000_000,3000,bad,self.decimals,self.prices,
+                list(self.addresses.values()),verified_eth_usd=3000)
+
+
+class R12AReceiptTests(unittest.TestCase):
+    def make_runner(self, root):
+        return Sender({"rpc_endpoints":["http://127.0.0.1:18545"],"chain_id":31337,
+            "work_dir":str(root),"key_path":str(root/"unused"),"eth_usd":3000})
+
+    def submission(self):
+        return {"tx_hash":"0x"+"11"*32,"base_fee":1,"market_id":"0x"+"22"*32,
+            "borrower":"0x"+"33"*20,"signal_block":10,"signal_fb_index":0,"opp_to_send_ms":1,
+            "estimated_usd":0.01,"estimated_fee_wei":1}
+
+    def test_missing_status_latches_breaker_and_emits_event(self):
+        with tempfile.TemporaryDirectory() as td:
+            runner=self.make_runner(Path(td)); receipt={"gasUsed":"0x5208","blockNumber":"0x10","transactionIndex":"0x0"}
+            with patch.object(runner,"endpoint_rpc",return_value=receipt),self.assertRaisesRegex(CircuitBreaker,"missing required fields: status"):
+                runner.settle_receipt(self.submission())
+            self.assertTrue(runner.breaker_file.is_file())
+            self.assertIn('"status"',runner.breaker_file.read_text())
+            event=json.loads(runner.events_file.read_text().splitlines()[-1])
+            self.assertEqual(event["kind"],"receipt_missing_field");self.assertIn("status",event["missing_fields"])
+
+    def test_explicit_success_and_revert_statuses_are_processed(self):
+        for status,expected in (("0x1",1),("0x0",0)):
+            with self.subTest(status=status),tempfile.TemporaryDirectory() as td:
+                runner=self.make_runner(Path(td));receipt={"status":status,"gasUsed":"0x5208",
+                    "blockNumber":"0x10","transactionIndex":"0x0","effectiveGasPrice":"0x1"}
+                with patch.object(runner,"endpoint_rpc",return_value=receipt):
+                    result=runner.settle_receipt(self.submission())
+                self.assertEqual(result["status"],expected)
 
 
 if __name__ == "__main__":

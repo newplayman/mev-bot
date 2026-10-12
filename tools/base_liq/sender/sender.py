@@ -39,6 +39,7 @@ MORPHO_ABI_TYPES = [
 ]
 MORPHO_SIGNATURE = "liquidate((address,address,address,address,uint256),address,uint256,((uint8,address,bool,uint256)[]),uint256)"
 ROUTE_KIND = {"UNIV3_ABI": 0, "AERO_V2": 1, "RESERVED": 2}
+BASE_WETH = "0x4200000000000000000000000000000000000006"
 
 
 class SenderError(RuntimeError):
@@ -94,7 +95,8 @@ def calculate_min_profit(gas_limit: int, max_fee_per_gas: int, eth_usd: float,
                          opportunity: dict[str, Any], loan_token_decimals_by_address: dict[str, Any],
                          loan_token_usd_by_address: dict[str, Any], borrow_token_addresses: list[str],
                          revert_probability: float = 0.5,
-                         expected_l1_fee_wei: int = 0) -> int:
+                         expected_l1_fee_wei: int = 0,
+                         verified_eth_usd: float | None = None) -> int:
     """Return loan-token base units for max(3x risk-adjusted gas, $5)."""
     from decimal import Decimal, ROUND_CEILING
     if not isinstance(opportunity, dict):
@@ -104,6 +106,8 @@ def calculate_min_profit(gas_limit: int, max_fee_per_gas: int, eth_usd: float,
     symbol = str(market_params.get("loan_token_symbol", opportunity.get("loan_token_symbol", ""))).lower()
     if symbol not in BORROW_SYMBOLS:
         raise ValueError("loan token is outside USDC/WETH/EURC/cbBTC whitelist")
+    if symbol == "weth" and token != BASE_WETH:
+        raise ValueError("WETH loan token address is not canonical Base WETH")
     try:
         allowed = {_normalized_address(address) for address in borrow_token_addresses}
     except (TypeError, ValueError) as exc:
@@ -115,11 +119,21 @@ def calculate_min_profit(gas_limit: int, max_fee_per_gas: int, eth_usd: float,
         prices_map = {_normalized_address(k): v for k, v in loan_token_usd_by_address.items()}
     except (AttributeError, TypeError) as exc:
         raise ValueError("loan token address configuration maps are required") from exc
-    if token not in decimals_map or token not in prices_map:
-        raise ValueError("loan token decimals and USD price configuration are required")
+    if token not in decimals_map:
+        raise ValueError("loan token decimals configuration is required")
+    is_weth = symbol == "weth"
+    if is_weth:
+        try: loan_token_usd = Decimal(str(verified_eth_usd))
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise ValueError("validated Chainlink ETH/USD price is required for WETH") from exc
+    else:
+        if token not in prices_map:
+            raise ValueError("loan token USD price configuration is required")
+        try: loan_token_usd = Decimal(str(prices_map[token]))
+        except (TypeError, ValueError, ArithmeticError) as exc:
+            raise ValueError("loan token USD price configuration is invalid") from exc
     try:
         loan_token_decimals = int(decimals_map[token])
-        loan_token_usd = Decimal(str(prices_map[token]))
     except (TypeError, ValueError, ArithmeticError) as exc:
         raise ValueError("loan token decimals and USD price configuration are invalid") from exc
     if isinstance(decimals_map[token], bool) or str(decimals_map[token]).strip() != str(loan_token_decimals):
@@ -137,7 +151,7 @@ def calculate_min_profit(gas_limit: int, max_fee_per_gas: int, eth_usd: float,
                     raise
                 raise ValueError("opportunity loan_token_decimals is invalid") from exc
     supplied_price = opportunity.get("loan_token_usd", market_params.get("loan_token_usd"))
-    if supplied_price is not None:
+    if supplied_price is not None and not is_weth:
         try:
             parsed_price = Decimal(str(supplied_price))
         except ArithmeticError as exc:
@@ -385,6 +399,10 @@ class Sender:
             updated_at = int.from_bytes(payload[96:128], "big")
             live_price = answer / (10 ** decimals)
             configured = float(self.config["eth_usd"])
+            for address, price in self.config.get("loan_token_usd_by_address", {}).items():
+                if _normalized_address(address) == BASE_WETH:
+                    configured = float(price)
+                    break
         except (ValueError, TypeError, KeyError, OverflowError) as exc:
             raise SenderError("Chainlink ETH/USD response or configured reference is invalid") from exc
         now = int(time.time())
@@ -605,7 +623,8 @@ class Sender:
             self.config.get("loan_token_usd_by_address", {}),
             self.config.get("borrow_token_addresses", []),
             float(self.config.get("revert_probability", 0.5)),
-            int(self.config.get("expected_l1_fee_wei", 0)))
+            int(self.config.get("expected_l1_fee_wei", 0)),
+            self.cache.get("eth_usd") if self.s1_live and self.cache.get("eth_usd_guard_ok") is True else None)
         data = calldata_for(opportunity, min_profit)
         tx = {"type": 2, "chainId": self.chain_id, "nonce": nonce,
               "to": to_checksum_address(self.config["contract_address"]),
@@ -637,7 +656,7 @@ class Sender:
                 "borrower": borrower, "signal_block": signal_block,
                 "signal_fb_index": signal.get("fb_index"), "base_fee": base_fee,
                 "estimated_fee_wei": estimated_fee_wei, "estimated_usd": estimated_usd,
-                "s1_loan_token_usd":float(opportunity["loan_token_usd"]) if self.s1_live else None,
+                "s1_loan_token_usd":(self.current_eth_usd() if str(opportunity["market_params"].get("loan_token_symbol", "")).lower()=="weth" else float(opportunity["loan_token_usd"])) if self.s1_live else None,
                 "loan_token":loan_token_address if self.s1_live else None,
                 "s0_reference":s0_reference,
                 "s1_loan_token_decimals":int(loan_decimals) if self.s1_live else None,
@@ -656,7 +675,32 @@ class Sender:
         if receipt is None:
             self.event("stopped", reason="receipt timeout", tx_hash=tx_hash)
             raise SenderError("receipt timeout; refusing retry")
-        gas_used = int(receipt["gasUsed"], 16)
+        required = ("status", "gasUsed", "blockNumber", "transactionIndex")
+        missing = [field for field in required if field not in receipt]
+        if missing:
+            reason = "receipt missing required fields: " + ", ".join(missing)
+            self.breaker_file.parent.mkdir(parents=True, exist_ok=True)
+            self.breaker_file.write_text(json.dumps({"reason": reason, "tx_hash": tx_hash,
+                "missing_fields": missing, "utc_ns": time.time_ns()}, sort_keys=True) + "\n", encoding="utf-8")
+            self.event("receipt_missing_field", tx_hash=tx_hash, missing_fields=missing)
+            raise CircuitBreaker(reason)
+        try:
+            status = int(receipt["status"], 16) if isinstance(receipt["status"], str) else int(receipt["status"])
+            gas_used = int(receipt["gasUsed"], 16) if isinstance(receipt["gasUsed"], str) else int(receipt["gasUsed"])
+            block_number = int(receipt["blockNumber"], 16) if isinstance(receipt["blockNumber"], str) else int(receipt["blockNumber"])
+            tx_index = int(receipt["transactionIndex"], 16) if isinstance(receipt["transactionIndex"], str) else int(receipt["transactionIndex"])
+        except (TypeError, ValueError) as exc:
+            self.event("receipt_invalid_field", tx_hash=tx_hash)
+            self.breaker_file.parent.mkdir(parents=True, exist_ok=True)
+            self.breaker_file.write_text(json.dumps({"reason":"receipt has malformed required fields",
+                "tx_hash":tx_hash,"utc_ns":time.time_ns()}, sort_keys=True) + "\n", encoding="utf-8")
+            raise CircuitBreaker("receipt has malformed required fields") from exc
+        if status not in (0, 1) or min(gas_used, block_number, tx_index) < 0:
+            self.event("receipt_invalid_field", tx_hash=tx_hash)
+            self.breaker_file.parent.mkdir(parents=True, exist_ok=True)
+            self.breaker_file.write_text(json.dumps({"reason":"receipt has invalid required fields",
+                "tx_hash":tx_hash,"utc_ns":time.time_ns()}, sort_keys=True) + "\n", encoding="utf-8")
+            raise CircuitBreaker("receipt has invalid required fields")
         effective = int(receipt.get("effectiveGasPrice", hex(submission["base_fee"])), 16)
         l1_fee = int(receipt.get("l1Fee", "0x0"), 16)
         total_fee = gas_used * effective + l1_fee
@@ -664,7 +708,6 @@ class Sender:
         fee_row = {"utc_day": today_utc(), "tx_hash": tx_hash, "gas_used": gas_used,
                    "total_fee_wei": str(total_fee), "cost_usd": total_fee / 1e18 * settlement_eth_usd}
         self._append(self.fees_file, fee_row)
-        status = int(receipt.get("status", "0x1"), 16)
         early_health_revert = is_early_health_revert({**receipt, "status": status})
         if self.s1_live:
             self._append(self.attempts_file,{"kind":"outcome","utc_day":today_utc(),"tx_hash":tx_hash,
@@ -678,8 +721,8 @@ class Sender:
             realized_profit_usd=realized_profit_from_receipt(receipt,self.config["contract_address"],
                 submission["s1_loan_token_decimals"],submission["s1_loan_token_usd"])
         net_pnl_usd=(realized_profit_usd-fee_row["cost_usd"]) if realized_profit_usd is not None else None
-        row = {"tx_hash": tx_hash, "status": status, "block": int(receipt["blockNumber"], 16),
-               "tx_index": int(receipt["transactionIndex"], 16), "gas_used": gas_used,
+        row = {"tx_hash": tx_hash, "status": status, "block": block_number,
+               "tx_index": tx_index, "gas_used": gas_used,
                "l1_fee_wei": l1_fee, "total_fee_wei": total_fee, "market_id": submission["market_id"],
                "borrower": submission["borrower"], "signal_block": submission["signal_block"],
                "signal_fb_index": submission["signal_fb_index"],

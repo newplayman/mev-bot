@@ -10,18 +10,21 @@ from websockets.exceptions import InvalidStatus
 from probe.common import decode_flashblock,append_jsonl
 from research.a1_flashblock_order import WS_URL,get_base_fee,tx_list,effective_tip
 from research.s0_shadow_sign import sign_event
+from research.schema_validation import (SchemaValidationError, observer_issues,
+    read_validated_jsonl, s0_candidate_issues)
 
 def keyed(rows:list[dict[str,Any]])->dict[tuple[str,str],dict[str,Any]]:
-    return {(str(x.get("market_id"," ")).lower(),str(x.get("borrower"," ")).lower()):x for x in rows}
+    return {(x["market_id"].lower(),x["borrower"].lower()):x for x in rows}
 def match_candidate(position:dict[str,Any],template:dict[str,Any],block:int,index:int)->dict[str,Any]|None:
-    if (str(position.get("market_id"," ")).lower(),str(position.get("borrower"," ")).lower()) != (str(template.get("market_id"," ")).lower(),str(template.get("borrower"," ")).lower()):return None
+    if (position["market_id"].lower(),position["borrower"].lower()) != (template["market_id"].lower(),template["borrower"].lower()):return None
     signal_block=int(template["signal_block"]);signal_index=int(template["signal_fb_index"])
     target=int(template.get("target_fb_index",signal_index+1))
     if block!=signal_block or index<target:return None
     result=dict(template);result["candidate_frame_index"]=index
     result["event_id"]=f"{signal_block}:{template['market_id']}:{template['borrower']}"
     return result
-def read_jsonl(path:Path)->list[dict[str,Any]]:
+def read_jsonl(path:Path,validator=None,*,allow_missing:bool=False)->list[dict[str,Any]]:
+    if validator is not None:return read_validated_jsonl(path,validator,allow_missing=allow_missing)
     if not path.exists():return []
     rows=[]
     with path.open(encoding="utf-8") as f:
@@ -30,14 +33,21 @@ def read_jsonl(path:Path)->list[dict[str,Any]]:
                 try:rows.append(json.loads(line))
                 except json.JSONDecodeError:continue # ignore the writer's current partial line
     return rows
-def load_map_if_changed(path:Path,cache:dict[str,Any])->dict[tuple[str,str],dict[str,Any]]:
-    try:stamp=path.stat().st_mtime_ns
-    except FileNotFoundError:return {}
+def load_map_if_changed(path:Path,cache:dict[str,Any],validator)->dict[tuple[str,str],dict[str,Any]]:
+    stamp=path.stat().st_mtime_ns
     if cache.get("stamp")!=stamp:
-        cache["stamp"]=stamp;cache["rows"]=keyed(read_jsonl(path))
+        rows=keyed(read_jsonl(path,validator))
+        cache["stamp"]=stamp;cache["rows"]=rows
     return cache.get("rows",{})
 async def run(observer:Path,candidates:Path,key:Path,output:Path,stop:Path,timeout_s:int=604800)->dict[str,Any]:
-    started=time.monotonic();deadline=started+min(timeout_s,604800); seen={str(x.get("event_id")) for x in read_jsonl(output)}; counters={"frames":0,"positions":0,"signed":0,"unmatched":0,"errors":0,"broadcast":False}
+    started=time.monotonic();deadline=started+min(timeout_s,604800)
+    counters={"frames":0,"positions":0,"signed":0,"unmatched":0,"errors":0,"broadcast":False}
+    try:
+        read_jsonl(observer,observer_issues)
+        read_jsonl(candidates,s0_candidate_issues)
+    except SchemaValidationError as exc:
+        return {**counters,"status":"stopped_schema_validation","reason":str(exc)}
+    seen={str(x.get("event_id")) for x in read_jsonl(output,allow_missing=True)}
     position_cache={};candidate_cache={}
     connect_times=deque();backoff=30
     while time.monotonic()<deadline and not stop.exists():
@@ -66,7 +76,7 @@ async def run(observer:Path,candidates:Path,key:Path,output:Path,stop:Path,timeo
                             try:fees.append(effective_tip(raw,base))
                             except Exception:counters["errors"]+=1
                         counters["frames"]+=1
-                        positions=load_map_if_changed(observer,position_cache);templates=load_map_if_changed(candidates,candidate_cache);counters["positions"]=len(positions)
+                        positions=load_map_if_changed(observer,position_cache,observer_issues);templates=load_map_if_changed(candidates,candidate_cache,s0_candidate_issues);counters["positions"]=len(positions)
                         for ident,template in templates.items():
                             position=positions.get(ident)
                             if not position:continue
@@ -78,9 +88,12 @@ async def run(observer:Path,candidates:Path,key:Path,output:Path,stop:Path,timeo
                             row=sign_event(event,key)
                             row.update({"signal_block":block,"signal_fb_index":int(template["signal_fb_index"]),
                                 "observed_fb_index":index,"delta_fb":index-int(template["signal_fb_index"]),
-                                "observer_first_liq_block":position.get("first_liq_block_B0"),"broadcast":False})
+                                "observer_first_liq_block":position["first_liq_block_B0"],"broadcast":False})
                             append_jsonl(output,row);seen.add(event_id);counters["signed"]+=1
+                    except SchemaValidationError:raise
                     except Exception:counters["errors"]+=1
+        except SchemaValidationError as exc:
+            return {**counters,"status":"stopped_schema_validation","reason":str(exc)}
         except InvalidStatus as exc:
             status=getattr(exc,"response",None);code=getattr(status,"status_code",None)
             if code and 400<=code<500:return {**counters,"status":"stopped_http_4xx","http_status":code,"broadcast":False}

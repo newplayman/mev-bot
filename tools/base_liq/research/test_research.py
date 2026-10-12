@@ -1,4 +1,4 @@
-import json, os, tempfile, unittest
+import asyncio, json, os, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 from eth_account import Account
@@ -10,6 +10,7 @@ from research import a1_flashblock_order as a1
 from research import a3_transmit_positions as a3
 from research import s0_shadow_sign as s0
 from research import s0_continuous as s0c
+from research import schema_validation as schema
 
 class A1Tests(unittest.TestCase):
     def test_raw_typed_transaction_priority_and_sort(self):
@@ -81,6 +82,55 @@ class S0Tests(unittest.TestCase):
         matched=s0c.match_candidate(pos,template,100,3)
         self.assertEqual(matched["candidate_frame_index"],3);self.assertTrue(matched["event_id"].startswith("100:"))
         self.assertIsNone(s0c.match_candidate(pos,template,101,3))
+
+class R12ASchemaTests(unittest.TestCase):
+    FIXTURES=Path(__file__).resolve().parent/"fixtures"
+    def test_real_recorded_observer_quote_and_registry_fixtures_validate(self):
+        positions=schema.read_validated_jsonl(self.FIXTURES/"positions_liq.head5.jsonl",schema.observer_issues)
+        quotes=schema.read_validated_jsonl(self.FIXTURES/"route_quotes.head5.jsonl",schema.route_quote_issues)
+        registry=schema.read_validated_jsonl(self.FIXTURES/"collateral_registry.head5.jsonl",schema.registry_row_issues)
+        self.assertEqual(len(positions),5);self.assertEqual(len(quotes),5);self.assertEqual(len(registry),5)
+
+    def test_missing_observer_field_alerts_and_fails_closed(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"positions.jsonl";path.write_text(json.dumps({"market_id":"0x"+"11"*32})+"\n")
+            with self.assertRaisesRegex(schema.SchemaValidationError,"borrower"):
+                schema.read_validated_jsonl(path,schema.observer_issues)
+            alert=Path(str(path)+".schema_alerts.jsonl")
+            row=json.loads(alert.read_text().splitlines()[0])
+            self.assertEqual(row["line_no"],1);self.assertTrue(any("borrower" in x for x in row["issues"]))
+
+    def test_missing_quote_and_registry_fields_report_the_field(self):
+        with tempfile.TemporaryDirectory() as td:
+            quote_path=Path(td)/"quotes.jsonl"
+            with self.assertRaises(schema.SchemaValidationError):
+                schema.validate_or_alert({},schema.route_quote_issues,quote_path,3)
+            quote_alert=json.loads(Path(str(quote_path)+".schema_alerts.jsonl").read_text())
+            self.assertTrue(any("market_params" in x for x in quote_alert["issues"]))
+            registry_path=Path(td)/"registry.json"
+            registry_path.write_text(json.dumps({"schema_version":1,"markets":[]}))
+            with self.assertRaises(schema.SchemaValidationError):schema.read_registry(registry_path)
+            registry_alert=json.loads(Path(str(registry_path)+".schema_alerts.jsonl").read_text())
+            self.assertTrue(any("chain_id" in x for x in registry_alert["issues"]))
+
+    def test_wrong_observer_type_alerts_with_row_number(self):
+        row={"market_id":"0x"+"11"*32,"borrower":"0x"+"22"*20,
+             "first_liq_block_B0":"99","block_timestamp":123,"hf_at_b0":0.99,
+             "borrow_assets_raw":"100","max_borrow_raw":"90","b0_censored":False}
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"positions.jsonl";path.write_text(json.dumps(row)+"\n")
+            with self.assertRaisesRegex(schema.SchemaValidationError,"first_liq_block_B0 must be a positive integer"):
+                schema.read_validated_jsonl(path,schema.observer_issues)
+            alert=json.loads(Path(str(path)+".schema_alerts.jsonl").read_text())
+            self.assertEqual(alert["line_no"],1)
+
+    def test_s0_rejects_missing_observer_before_opening_flashblocks(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);observer=root/"positions.jsonl";observer.write_text("{}\n")
+            candidates=root/"candidates.jsonl";candidates.write_text("{}\n")
+            result=asyncio.run(s0c.run(observer,candidates,root/"key",root/"out",root/"stop",1))
+            self.assertEqual(result["status"],"stopped_schema_validation")
+            self.assertTrue(Path(str(observer)+".schema_alerts.jsonl").exists())
 
 class ReconcileTests(unittest.TestCase):
     def test_daily_reconciliation_marks_unknowns_and_sums_realized(self):
