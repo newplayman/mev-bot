@@ -76,6 +76,17 @@ def remote_probe_stop(cfg: dict) -> tuple[bool | None, str]:
     return (True, "remote PROBE_STOP") if out == "STOP" else ((False, "") if out == "CLEAR" else (None, "remote STOP check UNKNOWN"))
 
 
+def normal_job_exit(code: int, state: dict) -> bool:
+    """Use the captured child result; historical helper errors cannot veto a normal round."""
+    if code != 0 or state.get("round_exit", {}).get("kind") != "NORMAL_DEADLINE" or state.get("stopped"):
+        state["last_status"] = "UNKNOWN"
+        return False
+    state["last_status"] = "NORMAL_DEADLINE"
+    state.pop("terminal_failure", None)
+    state.pop("last_error", None)
+    return True
+
+
 def run_jobs(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
     """Own and renew concurrent Ohio/Mac jobs; each job's existing state file is preserved."""
     path = Path(cfg["supervisor_state"])
@@ -122,7 +133,9 @@ def run_jobs(cfg: dict, clock=time.time, sleep=time.sleep) -> int:
                 js = json.loads(Path(job["state_path"]).read_text())
                 jr = state["jobs"][name]["rounds"][-1]
                 jr.update(exit_code=code, finished_at=now_iso())
-                normal = code == 0 and js.get("round_exit", {}).get("kind") == "NORMAL_DEADLINE" and not js.get("stopped") and not js.get("terminal_failure")
+                normal = normal_job_exit(code, js)
+                atomic(Path(job["state_path"]), js)
+                state["jobs"][name]["last_status"] = js["last_status"]
                 if not normal: raise RuntimeError(name + " exit UNKNOWN/non-normal")
                 jr["status"] = "NORMAL_DEADLINE"; del children[name]
                 hour = [t for t in state.get("hour_launches", []) if now-t < 3600]

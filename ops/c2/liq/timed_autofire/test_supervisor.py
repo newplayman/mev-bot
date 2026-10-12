@@ -114,7 +114,7 @@ def test_mac_helpers_round_metadata_preserves_offsets_and_started_at(tmp_path, m
     import subprocess
     source=tmp_path/"source.jsonl"; source.write_bytes(b"1234567")
     for module, name in ((mirror,"mirror"),(bridge,"bridge")):
-        state=tmp_path/f"{name}.json"; state.write_text(json.dumps({"offset":7,"started_at":1,"source_ino":source.stat().st_ino,"remote_ino":9,"kept":"C109"}))
+        state=tmp_path/f"{name}.json"; state.write_text(json.dumps({"offset":7,"started_at":1,"source_ino":source.stat().st_ino,"remote_ino":9,"kept":"C109","terminal_failure":"old SSH UNKNOWN","last_error":"old SSH UNKNOWN"}))
         base={"state_file":str(state),"guard_lock":str(tmp_path/f"{name}.lock"),"pid_file":str(tmp_path/f"{name}.pid"),"deadline_epoch":time.time()+20,"poll_seconds":1}
         if name=="mirror":
             base.update(source=str(source),source_prefix=str(tmp_path),ssh_bin="ssh",ssh_args=[],destination="ubuntu@18.188.1.151",remote_path="/data/mirror")
@@ -128,6 +128,30 @@ def test_mac_helpers_round_metadata_preserves_offsets_and_started_at(tmp_path, m
         saved=json.loads(state.read_text())
         assert saved["offset"]==7 and saved["started_at"]==1 and saved["kept"]=="C109"
         assert saved["round_exit"]["kind"]=="NORMAL_DEADLINE"
+        assert saved["last_status"]=="NORMAL_DEADLINE"
+        assert "terminal_failure" not in saved and "last_error" not in saved
         if name=="bridge":
             assert (tmp_path/"events").read_text()=="prior-event\n"
             assert (tmp_path/"results").read_text()=="prior-result\n"
+
+
+def test_c021_stale_failure_normal_round_renews_then_current_unknown_stops(tmp_path):
+    cfg, stop = fixture(tmp_path)
+    ws, count, worker = tmp_path / "bridge.json", tmp_path / "count-c021", tmp_path / "bridge.py"
+    worker.write_text("import pathlib,json,sys\np=pathlib.Path(sys.argv[1]); c=pathlib.Path(sys.argv[2]); n=int(c.read_text())+1 if c.exists() else 1; c.write_text(str(n)); p.write_text(json.dumps({'offset':398,'remote_ino':99,'terminal_failure':'old SSH UNKNOWN' if n==1 else 'current UNKNOWN','round_exit':{'kind':'NORMAL_DEADLINE' if n==1 else 'TERMINAL'}})); sys.exit(0 if n==1 else 2)\n")
+    cfg.update(financial_validation=False, jobs=[{"name":"bridge","argv":[sys.executable,str(worker),str(ws),str(count)],"state_path":str(ws),"stop_mode":"local","stop_paths":[str(stop)],"first_round_seconds":10,"round_seconds":2700}])
+    assert s.run(cfg, sleep=lambda _: None) == 3
+    st=json.loads(Path(cfg["supervisor_state"]).read_text())
+    rounds=st["jobs"]["bridge"]["rounds"]
+    assert len(rounds)==2 and rounds[0]["status"]=="NORMAL_DEADLINE"
+    assert rounds[1]["exit_code"]==2 and st["stopped"]
+    saved=json.loads(ws.read_text())
+    assert saved["offset"]==398 and saved["remote_ino"]==99
+    assert saved["terminal_failure"]=="current UNKNOWN" and saved["last_status"]=="UNKNOWN"
+
+
+def test_c021_unknown_never_cleared_by_stale_normal_metadata():
+    for code,kind in [(2,"NORMAL_DEADLINE"),(0,"TERMINAL"),(0,"UNKNOWN")]:
+        state={"terminal_failure":"current UNKNOWN","round_exit":{"kind":kind},"offset":398}
+        assert not s.normal_job_exit(code,state)
+        assert state["terminal_failure"]=="current UNKNOWN" and state["offset"]==398

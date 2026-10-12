@@ -1,0 +1,54 @@
+{
+  "at": "2026-10-12T07:19:02.405811+00:00",
+  "supervisor_pid": 67099,
+  "state": {
+    "hour_launches": [
+      1791789504.973708,
+      1791789519.7434828
+    ],
+    "jobs": {
+      "bridge": {
+        "last_status": "NORMAL_DEADLINE",
+        "rounds": [
+          {
+            "exit_code": 0,
+            "finished_at": "2026-10-12T07:18:32.327136Z",
+            "pid": 67170,
+            "started_at": "2026-10-12T07:18:06.645170Z",
+            "status": "NORMAL_DEADLINE"
+          },
+          {
+            "pid": 67881,
+            "started_at": "2026-10-12T07:18:39.743524Z",
+            "status": "RUNNING"
+          }
+        ]
+      },
+      "mirror": {
+        "last_status": "NORMAL_DEADLINE",
+        "rounds": [
+          {
+            "exit_code": 0,
+            "finished_at": "2026-10-12T07:18:17.756298Z",
+            "pid": 67169,
+            "started_at": "2026-10-12T07:18:06.635257Z",
+            "status": "NORMAL_DEADLINE"
+          },
+          {
+            "pid": 67655,
+            "started_at": "2026-10-12T07:18:24.973764Z",
+            "status": "RUNNING"
+          }
+        ]
+      }
+    },
+    "next_launch_at": 1791789524.7434828,
+    "stopped": false,
+    "version": 1
+  },
+  "code_shas": {
+    "mirror_daemon.py": "ab9c85d4e2eedc0fbc9aeef008d91a59be4d7e9b24ec1756f7d97c3da54d9587",
+    "mac_event_bridge.py": "c39448c43b43fe9312b574a0ec6ca2d2d6919a24e3bde0313889b3fe7b5e3773",
+    "supervisor.py": "6c5b7b33394de2a38cc7cc46c2bc17aa50d6c04ca627b28849e2692c8a448dfb"
+  }
+}

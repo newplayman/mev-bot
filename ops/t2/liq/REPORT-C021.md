@@ -1,9 +1,9 @@
-[BLOCKED] C021 已归档重启，镜像/桥首轮恢复，但旧桥 terminal_failure 阻断持续续期。
-07:10Z 按用户澄清排除常驻 PID845，其余包管理进程=0；Ohio116901存活、stopped=false、attempts=[]、PROBE_STOP不存在。
-归档：supervisor-state.json.stopped-remote-unknown-20261012T0647Z（mv，无删除）。
-新 Mac supervisor60197 / guard60198；锁实测占用；mirror60250 / bridge60251启动。
-镜像offset=0、Ohio inode2895564、cursor0、lag0延续；预测文件尚无新行。
-桥offset310→398、lag0，Ohio07:02:41Z最新events行已回传Mac。
-桥exit0且NORMAL_DEADLINE，但旧terminal_failure未清；07:11:21Z supervisor判bridge exit UNKNOWN/non-normal而停止。
-镜像续轮60415按停机流程退出；未修改桥状态/Ohio文件，未连接feed或发送交易。
-[ESCALATE] 请c2-liq裁决历史terminal_failure的清理或成功恢复时清除该字段的小修；C021暂不能报DONE。
+[DONE] C021 Mac监督器状态修复、代码小修、实际跨轮验收完成。
+bridge-state.json已mv为bridge-state.json.stale-0647Z；新状态初始仅offset=398/remote_size_seen=398。
+mirror无旧terminal_failure，保持offset=0及原状态；Ohio镜像inode2895564、cursor0、lag0延续。
+旧supervisor状态均mv归档，包括stale-bridge-20261012T071121Z及pre-C021-code-20261012T071802Z。
+代码：正常exit0+NORMAL_DEADLINE覆盖last_status并清旧terminal_failure/last_error；本轮UNKNOWN仍停，不改资金watcher闸门。
+测试：python3 -m pytest -q test_supervisor.py test_ssh_wiring.py → 12 passed in 7.38s；含旧失败正常续期及本轮UNKNOWN停机。
+新supervisor67099/guard67100持锁；mirror67169→67655、bridge67170→67881均首轮exit0/NORMAL_DEADLINE后续轮RUNNING。
+Ohio116901存活、stopped=false、attempts=[]、PROBE_STOP不存在；最新07:02:41Z事件与Mac回传一致。
+证据：ops/t2/liq/T001/C021-ROOT-RENEWAL.json（状态/PID/三文件SHA）；本任务未连feed、未发交易、未改Ohio文件。

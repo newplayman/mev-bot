@@ -101,6 +101,7 @@ def main() -> int:
             except Exception as e:
                 state["last_error"] = f"{type(e).__name__}: {e}"
                 state["terminal_failure"] = state["last_error"]
+                state["last_status"] = "UNKNOWN"
                 state["round_exit"] = {"kind": "TERMINAL", "at": time.time()}
                 state["lag_bytes"] = max(0, Path(cfg["source"]).stat().st_size - state["offset"])
                 atomic(state_path, state)
@@ -108,6 +109,9 @@ def main() -> int:
                 return 2
             time.sleep(max(1, min(10, int(cfg.get("poll_seconds", 2)))))
         state["round_exit"] = {"kind": "NORMAL_DEADLINE", "at": time.time()}
+        state["last_status"] = "NORMAL_DEADLINE"
+        state.pop("terminal_failure", None)
+        state.pop("last_error", None)
         atomic(state_path, state)
     return 0
 
