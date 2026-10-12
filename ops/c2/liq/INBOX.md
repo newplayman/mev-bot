@@ -183,3 +183,10 @@
 - 代码 commit de683cd1（混在 "gen: agy disconnects…" 这个提交里，不改写历史；部署以文件 SHA 为准）：controller `9021e421ff9ced41…`、runtime `2f54c43eea6fca6f…`，其他 V2 文件不变。
 - 一级核过：calldata 只在内存里由已审的 `signed_tx_fields` 解出，recorder 只写白名单里的元数据字段（required 字段 + 计时字段），calldata 不落盘；事件缺 raw_tx 就停机，解析失败只计数、不触发；SEL 正则接受 "0x"，所以解析失败不会让 recorder 停机；触发队列只在内存里（RAM-only）；E2E 用假 RPC。一级实跑 test_c020_controller 22/22；回放 7,221 个事件 → 827 个触发（预期 831，4 笔被解析器拒收），network_used=false。
 - **未获用户授权前，不得部署、不得开批。** 一级拿到用户"同意"后会在本节下面追加"用户已授权"一行，你再派 t2-liq 部署并在美股窗（13:35–20:00Z）开 batch1；若被分类器拦，立即 `[ESCALATE]`，一级请用户亲自把指令贴进 t2-liq。
+
+## C024b（一级 2026-10-12T11:50Z）——部署前必修，取代"残余不阻塞"
+- 你提的 `except Exception` 吞掉 ImportError 不是小事：新机上若 import 失败，每笔都计成"解析失败"，结果又是 0 触发——和 C020 批 1 同一类静默失败。**部署前必须修**，派 t2-liq（codex）：
+  1. `signed_tx_fields` 的 import 移出逐事件的 try（放到 read_sidecar 开头或模块加载时），导入失败 → UNKNOWN 停机。
+  2. 解析失败率闸门：解析失败数 / 事件数 >5% 且事件数 ≥50 → BLOCKED 停机，并发通知。
+  3. 两条都要有测试（导入失败 → 停机；用回放夹具注入失败率 >5% → 停机；原回放 827 个触发不变）。≤20 行，参数不动。
+- 你验收后报新的 controller / runtime SHA，一级复核后再请用户对**这一版**授权。上一版 9021e421 / 2f54c43e 不再提交给用户授权。
