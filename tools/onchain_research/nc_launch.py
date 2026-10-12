@@ -82,8 +82,10 @@ def main():
     latest,_=pool.call('eth_blockNumber',[]); hi=census.hx(latest)-30
     def timestamp(n):
      block,_=pool.call('eth_getBlockByNumber',[hex(n),False]); return census.hx(block['timestamp'])
+    bt=float(cfg['chains'][str(w['chain_id'])].get('block_time_s',1.0));lo0=0
+    if not w.get('from_utc','').startswith('RELATIVE_'):lo0=max(0,hi-int((time.time()-parse(w['from_utc']).timestamp())/max(bt,0.05)*1.5)-2000)
     def first_at_or_after(target):
-     lo,upper=0,hi
+     lo,upper=lo0,hi
      while lo<upper:
       mid=(lo+upper)//2
       if timestamp(mid)<target:lo=mid+1

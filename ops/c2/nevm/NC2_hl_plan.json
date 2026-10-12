@@ -1,0 +1,13 @@
+{
+ "task": "N-C secondary census hl",
+ "plan_created_utc": "2026-10-11T23:00:00Z",
+ "windows": [
+  {
+   "id": "hyperevm_20261011_12_18",
+   "chain_id": 999,
+   "from_utc": "2026-10-11T12:00:00Z",
+   "to_utc": "2026-10-11T18:00:00Z",
+   "status": "BLOCKS_REQUIRED"
+  }
+ ]
+}
