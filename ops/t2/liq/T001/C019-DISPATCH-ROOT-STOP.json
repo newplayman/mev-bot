@@ -1,0 +1,30 @@
+{
+  "utc": "2026-10-12T05:16:38.086720+00:00",
+  "dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-c006-timed-autofire",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "deadline_utc": "2026-10-12T05:35:41.419904+00:00",
+    "task": "C019-persist-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C019-persist-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C019-persist-medium/SPEC.md",
+    "start_utc": "2026-10-12T05:15:41.419904+00:00",
+    "rationale": "User explicitly C019 supervisor until10/16; medium true funds control code; original branch required",
+    "worker_pid": 95798,
+    "wrapper_pid": 95797,
+    "independent_guard_pid": 95799
+  },
+  "root_actual_gate": {
+    "PROBE_STOP_exists": false,
+    "LIVE_STOP_exists": true,
+    "watcher_old_pid": 91666,
+    "watcher_children": [],
+    "attempts": 0,
+    "persisted_stopped": true,
+    "reason": "C019 LIVE_STOP exists; renewal forbidden",
+    "mac_mirror_stopped": 87389,
+    "mac_bridge_stopped": 87391
+  },
+  "renewal_started": false,
+  "sender_broadcasts": 0
+}

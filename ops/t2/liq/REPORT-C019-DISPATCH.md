@@ -1,0 +1,12 @@
+[BLOCKED] C019新增LIVE_STOP闸门触发；已停当前轮，监督代码/测试继续实现
+- 完整规格已读；第3条明确PROBE_STOP或LIVE_STOP存在立即停，监督循环也不得续期。
+- 根新机实测PROBE_STOP=false/LIVE_STOP=true；不擅自改名或删除LIVE_STOP。
+- 已精确核Ohio91666 argv=本线watcher、children空、attempts=[]；持久state标stopped=true及C019LIVE_STOP原因后SIGTERM。
+- 已精确核Mac87389镜像/87391桥argv并SIGTERM；守护只通知退出，不自动重启，无活跃runner/无广播。
+- 不清日预算、累计carry、plans或journal；保留原时刻表inode与偏移。未连接feed。
+- 原分支liq/c006-timed-autofire已接根接线提交2901fb99；C019要求exact commit message已写入SPEC。
+- luna medium PID95798/guard95799，20min至2026-10-12T05:35:41.419904+00:00，在05:43前交监督+测试/被动包。
+- 重点：只有捕获exit0+正常到时语义才能续；STOP/UNKNOWN/异常/预算journalSHA预飞闸门失败永久停，不拿PID消失当正常。
+- 持久续期≥5s/滚动每小时≤4次；日尝试20次/日gas1USD/累计3USD仍跨轮累计，原runner99f9b550不改。
+- 真首续/第二轮PID当前被LIVE_STOP阻断，不能宣称不断档；要求交假进程正常两轮证据与真STOP反例区分。
+- 已notify c2-liq：须澄清现存LIVE_STOP是否确为该探针停止条件；等待明确裁决期间完成独立代码/测试，不开新资金轮。

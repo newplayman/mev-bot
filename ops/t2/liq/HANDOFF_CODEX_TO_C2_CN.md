@@ -28,3 +28,5 @@
 
 - 17:50迁移裁决：今后一律新机18.188.1.151，不再访问旧3.18.104.246；/home/ubuntu路径不变。新机hostname ip-172-31-17-139，own feed/runner=[]，冻结marker/历史对账文件在。
 - 新机feed在tier1/feed-guard@6ea9f29a（含Rust内部重连）部署验证前硬禁连；未声称已审/已部署。定时可推进，但接口两阻断仍待处理；REPORT-R046-NEW-HOST.md。
+
+- C019最新覆盖：LIVE_STOP实测存在，新增第3条要求当前轮停/不得续期；Ohio91666、Mac87389/87391已精确SIGTERM，attempts0，持久state.stopped=true；不当仍运行。
