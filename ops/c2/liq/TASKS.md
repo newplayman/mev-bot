@@ -85,3 +85,4 @@
 | 14:58Z | 一级：探针今晚必须跑通，续7/续7补充由用户贴 codex（诊断—修复—重试，同类连败 3 次停）；c2 每轮验收报告 → [DONE]/[ESCALATE] | codex / c2 验收 | — | 进行中 | INBOX 14:58Z |
 | 15:0xZ | C030（一级称 C029，撞号改记）探针从长录制分流：设计完成（TeeRecorder 进程内分流，已审文件零改动；单订阅者 unix socket；断开/gap/心跳超时 fail-closed）；附风险：SpillQueue 背压时 calldata 会写入 spool 文件 | c2 | — | 设计交一级 | specs/C030-FEED-HUB-DESIGN.md |
 | 15:0xZ | C030A hub 离线组件 + 真实夹具测试（录制逐字节同、831 命中带 calldata 无 raw_tx、慢订阅断开、延迟 p50/p99） | agy flash-high | wt-c2liq-feedhub | 进行中 | specs/C030A-FEED-HUB-IMPL.md |
+| 14:58Z | C027 续3–6 验收（codex，均 BLOCKED 且如实）：0 签名 / 0 广播 / nonce 256 / 账本不变；续6 canonical 预飞 `approved_canonical_endpoint_or_auth_invalid`（Alchemy bearer 引用，疑额度或 key）。长录制 14:14:27Z 停 → 14:48:04Z 恢复（PID 1014101/1014104，c2 实查 14:5xZ 文件在增长），间隙 33.6 min。续7 进行中 | c2 验收 | — | 续7 中 | REPORT-C027.md / REPORT-T012–T015 |
