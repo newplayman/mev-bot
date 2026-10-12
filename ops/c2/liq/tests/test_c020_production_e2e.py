@@ -18,7 +18,7 @@ from eth_utils import keccak
 
 ROOT=Path(__file__).resolve().parents[4]
 sys.path.insert(0,str(ROOT))
-ACCEPTED=Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t1-probe-params/scripts/liq_wsnet/r028_trigger_runner.py')
+ACCEPTED=ROOT/'scripts/liq_wsnet/r028_trigger_runner.py'
 sys.path.insert(0,str(ACCEPTED.parents[2]))
 from scripts.liq_wsnet import r011_send_prepare as r011
 spec=importlib.util.spec_from_file_location('c020_e2e_controller',ROOT/'ops/c2/liq/c020_controller.py')
@@ -44,7 +44,7 @@ while True:
 class Node:
     def __init__(self,mode):
         self.mode=mode;self.nonce=256;self.balance=10**18;self.receipts={};self.blocks={};self.head=1000
-        self.signed=[];self.broadcasts=[];self.calls=[];self.preflights=0;self.lock=threading.Lock()
+        self.signed=[];self.broadcasts=[];self.calls=[];self.route_calls=[];self.preflights=0;self.lock=threading.Lock()
     def receipt(self,h,own=False):
         if h not in self.receipts:
             self.head+=1;n=self.head;bh='0x'+hashlib.sha256(str(n).encode()).hexdigest()
@@ -67,7 +67,7 @@ class FakeTransport(OriginalTransport):
     def prepare_send(self,route,deadline=None):
         self._set_metadata({'socket_alive':True,'connection_reused':True,'warm_seconds':2.0});return 0.0
     def call(self,route,method,params,**_kw):
-        node=self.node;node.calls.append(method)
+        node=self.node;node.calls.append(method);node.route_calls.append((method,route['endpoint']))
         key=self._endpoint_key(route['endpoint'])
         if key not in self.connections:
             sock=SimpleNamespace(fileno=lambda:123)
@@ -78,7 +78,9 @@ class FakeTransport(OriginalTransport):
             if route.get('read_methods') is False:return r011._EXPECTED_SEND_ONLY_400
             return hex(1 if node.mode=='preflight' else 4663)
         if method=='eth_getCode':return '0x'
-        if method=='eth_getTransactionCount':return hex(node.nonce)
+        if method=='eth_getTransactionCount':
+            if node.mode=='send_nonce_mismatch' and route['endpoint']=='https://rpc.mainnet.chain.robinhood.com' and params[1]=='latest':return hex(node.nonce-1)
+            return hex(node.nonce)
         if method=='eth_estimateGas':return hex(21000)
         if method=='eth_getBalance':return hex(node.balance)
         if method=='eth_blockNumber':return hex(node.head)
@@ -125,7 +127,12 @@ def campaign(monkeypatch):
         fp=d/'fund.json';fp.write_text(json.dumps(fund))
         carry=d/'carry.jsonl';carry.write_text('')
         ledger=d/'ledger.json';ledger.write_text(json.dumps({'source_journal':{'path':str(carry),'sha256':c.sha256(carry)},'coverage_complete':True,'through_utc':time.strftime('%Y-%m-%dT00:00:00Z',time.gmtime()),'today_settled_usd':'0','cumulative_settled_usd':'0'}))
-        journal=d/'journal.jsonl';journal.write_text('')
+        journal=d/'journal.jsonl'
+        journal.write_text(json.dumps({'run_id':'c020-c027-batch1-20261012T1615Z',
+          'task_run_id':'c020-c027-batch1-20261012T1615Z','status':'RECONCILED_NOT_ONCHAIN',
+          'nonce':256,'tx_hash':'0x'+'ab'*32,'spend_usd':'0',
+          'timestamp_utc':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),
+          'utc_date':time.strftime('%Y-%m-%d',time.gmtime()),'reconciliation_evidence':{'status':'PASS'}})+'\n')
         if mode=='budget':
             journal.write_text(json.dumps({'task_run_id':'prior-20261012T000000Z','status':'SETTLED','nonce':1,'spend_usd':'1.01','timestamp_utc':__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),'utc_date':time.strftime('%Y-%m-%d',time.gmtime())})+'\n')
         config={'runner_path':str(ACCEPTED),'sidecar_binary':str(binary),'sidecar_sha256':c.sha256(binary),'registry_path':str(registry),'target_pool_evidence_path':str(evidence),
@@ -170,10 +177,10 @@ def run_campaign(d,node,backend,mode):
         else:backend.abort_fund_preparation()
         if source is not None:backend.stop_owned_feed_through_gate(source)
 
-@pytest.mark.parametrize('mode',['stop','reader','missing_raw','budget','preflight'])
+@pytest.mark.parametrize('mode',['stop','reader','missing_raw','budget','preflight','send_nonce_mismatch'])
 def test_production_e2e_negative_stops_before_signature(campaign,mode):
     d,node,backend=campaign(mode)
-    expected={'stop':'PROBE_STOP','reader':'reader UNKNOWN','missing_raw':'feed reader UNKNOWN','budget':'hard cap','preflight':'preflight mismatch'}[mode]
+    expected={'stop':'PROBE_STOP','reader':'reader UNKNOWN','missing_raw':'feed reader UNKNOWN','budget':'hard cap','preflight':'preflight mismatch','send_nonce_mismatch':'rh_official pending/latest nonce mismatch'}[mode]
     if mode=='missing_raw':
         with pytest.raises(Exception,match=expected):c.C020Controller(backend,ACCEPTED,batch_ids=('batch1',)).run()
         blocked=json.loads(Path(backend.c['notify_spool']).read_text())
@@ -190,6 +197,7 @@ def test_production_e2e_20_settled_canonical_notify_real_cadence(campaign):
     result=run_campaign(d,node,backend,'positive')
     rows=[json.loads(x) for x in Path(backend.c['shared_journal_path']).read_text().splitlines()]
     settled=[x for x in rows if x['status']=='SETTLED']
+    assert any(x['status']=='RECONCILED_NOT_ONCHAIN' and x['nonce']==256 for x in rows)
     assert len(settled)==20 and len(node.broadcasts)==20 and len(node.signed)==20
     assert [x['nonce'] for x in settled]==list(range(256,276))
     assert all(b['at_ns']-a['at_ns']>=30_000_000_000 for a,b in zip(node.broadcasts,node.broadcasts[1:]))
@@ -198,6 +206,7 @@ def test_production_e2e_20_settled_canonical_notify_real_cadence(campaign):
     assert result['canonical_confirmation']['balance_wei']==str(node.balance)
     assert result['canonical_confirmation']['estimate_gas']==21000
     assert node.preflights>=8 and 'eth_getTransactionReceipt' in node.calls and 'eth_getBlockByNumber' in node.calls
+    assert ('eth_getTransactionCount','https://rpc.mainnet.chain.robinhood.com') in node.route_calls
     spool=json.loads(Path(backend.c['notify_spool']).read_text())
     assert spool['event']=='C020_BATCH_COMPLETE' and spool['receipt']['settled']==20
     assert backend._wallet_fd is None
@@ -233,6 +242,20 @@ def test_event_without_raw_tx_stops_reader_and_contract_creation_only_counts_par
     sock_w.sendall((json.dumps(missing)+'\n').encode()); sock_w.shutdown(1)
     failure=[]; runtime.read_sidecar(sock_r,__import__('queue').Queue(),failure,threading.Event(),check_clock_freshness=False)
     assert failure and 'required raw_tx missing' in str(failure[0]); sock_r.close(); sock_w.close()
+
+
+def test_golden_feed_events_before_arm_are_counted_once_and_new_seq_is_consumed():
+    runtime,_=c.load_approved_runtime()
+    golden=json.loads(GOLDEN.read_text())
+    source=object.__new__(c.R046SharedTriggerSource)
+    source.triggers=c.TransientTriggerQueue(8); source._trigger_lock=threading.Lock()
+    source.latest_seen_seq=8394; source._armed_seq=0; source._prearm_late_dropped=0
+    source.triggers.put_nowait({**golden,'seq':8394})
+    armed_seq,count=source.arm_sequence()
+    assert armed_seq==8394 and count==1 and source.triggers.metrics()['dropped_messages']==0
+    fresh={**golden,'seq':8395}; source.triggers.put_nowait(fresh)
+    assert source.next_event(time.monotonic()+0.1)['seq']==8395
+    assert source._prearm_late_dropped==0
 
     from eth_account import Account
     account=Account.create(); tx={'chainId':4663,'nonce':1,'value':0,'gas':60000,'gasPrice':1000000,'data':'0x1234'}

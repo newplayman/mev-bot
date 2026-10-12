@@ -11,7 +11,7 @@ c=importlib.util.module_from_spec(spec)
 import sys
 sys.modules[spec.name]=c
 spec.loader.exec_module(c)
-ACCEPTED_PATH=Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t1-probe-params/scripts/liq_wsnet/r028_trigger_runner.py')
+ACCEPTED_PATH=ROOT/'scripts/liq_wsnet/r028_trigger_runner.py'
 
 class FakeBackend:
     def __init__(self, *, busy_at=None, stop_at=None, stop_gate_call=None, unknown_budget_at=None, cancel=False):
@@ -19,19 +19,27 @@ class FakeBackend:
         self.busy_at=busy_at; self.stop_at=stop_at; self.unknown_budget_at=unknown_budget_at
         self.stop_gate_call=stop_gate_call; self.gate_calls=0; self.fund_calls={'key':0,'sign':0,'send':0}
         self.cancel=cancel; self.released=False; self.events=[]; self.shared_journal=[]
-    def check_feed_processes_and_lock(self): self.feed_checks+=1; assert self.feed_starts==0
+        self.rehearsal=False; self.gates=[]; self.flow=[]
+    def record_gate(self,name,expected,actual,status='PASS'):
+        self.gates.append({'name':name,'expected':expected,'actual':actual,'status':status})
+    def verify_shared_journal_unchanged(self): return 'unchanged'
+    def check_feed_processes_and_lock(self): self.flow.append('check_feed_processes_and_lock'); self.feed_checks+=1; assert self.feed_starts==0
     def check_unattended_gate(self):
+        self.flow.append('check_unattended_gate')
         self.os_checks+=1
         if self.busy_at==self.os_checks: raise c.C020Blocked('unattended process gate busy: 1')
         return {'count':0}
     def check_probe_stop_and_budget(self):
+        self.flow.append('check_probe_stop_and_budget')
         self.gate_calls+=1
         if self.stop_gate_call==self.gate_calls: raise c.C020Blocked('PROBE_STOP during protected fund call')
         if self.stop_at==self.send_runs+1: raise c.C020Blocked('PROBE_STOP exists')
         if self.unknown_budget_at==self.send_runs+1: raise c.C020Blocked('shared budget UNKNOWN')
     def start_single_feed_and_recorder(self, deadline_utc):
+        self.flow.append('start_single_feed_and_recorder')
         self.feed_starts+=1; self.feed={'id':'one-shared-feed','recording':True,'deadline':deadline_utc}; return self.feed
     def prepare_fund_subrun(self,batch,*,feed):
+        self.flow.append('prepare_fund_subrun')
         assert feed is self.feed
         assert self.leases==0 # no cross-batch wallet lease is retained
         self.leases+=1
@@ -43,8 +51,9 @@ class FakeBackend:
         return {'config':{'gas_limit':21000,'gas_hard_limit':21000},'target_pool':'0x'+'11'*20,
                 'adapter':FakeFundAdapter(),'journal':self.shared_journal,'trigger_source':feed}
     def execute_fund_subrun(self,runner,batch,*,feed):
+        self.flow.append('execute_fund_subrun')
         assert feed is self.feed and runner.max_triggers==20
-        assert runner.route_arms==batch['routes'] and runner.delay_arms_ms==batch['delays_ms']
+        assert runner.config['route_arms']==batch['routes'] and runner.config['delay_arms_ms']==batch['delays_ms']
         self.send_runs+=1
         if self.cancel: raise KeyboardInterrupt('fake SIGINT')
         signer=runner.adapter.load_signer()
@@ -55,6 +64,7 @@ class FakeBackend:
              'journal':'shared-journal','lease_busy_during_send':self.leases,'status':'SETTLED'}
         self.shared_journal.append(row); return row
     def finish_fund_subrun(self,batch,runner):
+        self.flow.append('finish_fund_subrun')
         self.leases-=1
     def keep_recording_until(self,deadline_utc,*,feed,hourly_gate):
         assert feed is self.feed and deadline_utc==feed['deadline']; hourly_gate(); self.events.append('recording_deadline')
@@ -83,6 +93,28 @@ def test_batch_selection_allows_only_named_accepted_batch_ids_and_defaults_uncha
     with pytest.raises(c.C020Blocked,match='unique accepted batch IDs'):
         c.C020Controller(invalid,ACCEPTED_PATH,batch_ids=('batch1','batch1')).run()
     assert invalid.feed_starts==0
+
+def test_rehearse_matches_activate_gate_sequence_and_never_signs_or_sends():
+    live=FakeBackend(); c.C020Controller(live,ACCEPTED_PATH,batch_ids=('batch1',)).run()
+    rehearsal=FakeBackend(); rehearsal.rehearsal=True
+    result=c.C020Controller(rehearsal,ACCEPTED_PATH,batch_ids=('batch1',)).run()
+    execute_index=live.flow.index('execute_fund_subrun')
+    assert rehearsal.flow[:execute_index]==live.flow[:execute_index]
+    assert 'execute_fund_subrun' not in rehearsal.flow
+    assert result['status']=='REHEARSAL_READY'
+    assert rehearsal.fund_calls=={'key':0,'sign':0,'send':0} and rehearsal.send_runs==0
+    assert rehearsal.released and result['signing'] is False and result['broadcast'] is False
+
+def test_rehearsal_readonly_journal_preserves_shared_sha_and_rejects_append(tmp_path):
+    import hashlib
+    path=tmp_path/'shared.jsonl'
+    path.write_text(json.dumps({'run_id':'c020-c027-batch1-20261012T1615Z','nonce':256,
+        'status':'RECONCILED_NOT_ONCHAIN','spend_usd':'0'})+'\n')
+    before=hashlib.sha256(path.read_bytes()).hexdigest()
+    journal=c.ReadOnlyR028Journal(path,'c020-rehearsal',prior_spent=0,cumulative_spent=0,today_trigger_count=0)
+    with pytest.raises(c.C020Blocked,match='read-only'): journal.append({'status':'INTENT'})
+    journal.close()
+    assert hashlib.sha256(path.read_bytes()).hexdigest()==before
 
 
 def test_controller_fail_closed_path_emits_blocked_notification():
@@ -155,6 +187,25 @@ def test_shared_budget_includes_journal_and_fails_duplicate_or_unknown_nonce(tmp
     shared.write_text(json.dumps(row(f'{compact}Tother',3,'UNKNOWN','0'))+'\n')
     with pytest.raises(c.C020Blocked,match='UNKNOWN'):
         backend.check_probe_stop_and_budget()
+
+def test_reconciled_not_onchain_releases_shared_nonce_at_zero_spend(tmp_path):
+    from datetime import datetime,timezone
+    today=datetime.now(timezone.utc).date().isoformat(); compact=today.replace('-','')
+    carry=tmp_path/'carry-empty.jsonl'; carry.write_text('')
+    shared=tmp_path/'shared.jsonl'
+    run=f'{compact}Tc020-c033'
+    row={'task_run_id':run,'run_id':run,'nonce':256,'status':'RECONCILED_NOT_ONCHAIN',
+         'tx_hash':'0x'+'ab'*32,'spend_usd':'0','timestamp_utc':datetime.now(timezone.utc).isoformat(),
+         'utc_date':today,'reconciliation_evidence':{'status':'PASS'}}
+    shared.write_text(json.dumps(row)+'\n')
+    ledger={'source_journal':{'path':str(carry),'sha256':hashlib.sha256(carry.read_bytes()).hexdigest()},
+            'coverage_complete':True,'through_utc':today+'T00:00:00Z',
+            'cumulative_settled_usd':'0','today_settled_usd':'0'}
+    ledger_path=tmp_path/'ledger.json'; ledger_path.write_text(json.dumps(ledger))
+    runner_path=Path(__file__).resolve().parents[4]/'scripts/liq_wsnet/r028_trigger_runner.py'
+    cfg={'runner_path':str(runner_path),'shared_budget_ledger_path':str(ledger_path),
+         'shared_journal_path':str(shared),'probe_stop_stat_path':str(tmp_path/'PROBE_STOP')}
+    c.ProductionBackend(cfg).check_probe_stop_and_budget()
 
 def test_recording_wait_checks_stop_and_reader_error_at_two_second_bound(tmp_path):
     from datetime import datetime,timezone,timedelta
@@ -363,9 +414,32 @@ def test_trigger_spill_loss_fails_sends_closed_without_stopping_recording(tmp_pa
     assert [r['tx'] for r in written]==['a','b']
     recordq.close(); triggerq.close()
 
-def test_runner_sha_is_pinned_and_local_old_runner_rejected():
-    old=ROOT/'scripts/liq_wsnet/r028_trigger_runner.py'
+def test_runner_sha_is_pinned_and_local_old_runner_rejected(tmp_path):
+    old=tmp_path/'r028_trigger_runner.py'
+    old.write_bytes(b'old immutable runner 99f9')
     with pytest.raises(c.C020Blocked,match='SHA mismatch'): c.verify_accepted_runner(old)
+
+def test_exact_immutable_99f9_runner_digest_is_rejected(monkeypatch,tmp_path):
+    old=tmp_path/'immutable-99f9-runner.py'; old.write_bytes(b'read-only digest fixture')
+    monkeypatch.setattr(c,'sha256',lambda _path:'99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef')
+    with pytest.raises(c.C020Blocked,match='SHA mismatch'): c.verify_accepted_runner(old)
+
+@pytest.mark.parametrize('name', list(c.ACCEPTED_RUNNER_COMPANION_SHAS))
+def test_runner_companion_sha_mismatch_blocks(tmp_path,name):
+    source_dir=ROOT/'scripts/liq_wsnet'
+    target_dir=tmp_path/'src/scripts/liq_wsnet'; target_dir.mkdir(parents=True)
+    for filename in ('r028_trigger_runner.py', *c.ACCEPTED_RUNNER_COMPANION_SHAS):
+        (target_dir/filename).write_bytes((source_dir/filename).read_bytes())
+    (target_dir/name).write_bytes(b'old companion')
+    with pytest.raises(c.C020Blocked,match=f'companion SHA mismatch: {name}'):
+        c.verify_accepted_runner(target_dir/'r028_trigger_runner.py')
+
+def test_runner_rejects_cached_companion_from_another_tree(monkeypatch):
+    from types import SimpleNamespace
+    key='scripts.liq_wsnet.r011_send_prepare'
+    monkeypatch.setitem(sys.modules,key,SimpleNamespace(__file__='/old/src/scripts/liq_wsnet/r011_send_prepare.py'))
+    with pytest.raises(c.C020Blocked,match='companion import path mismatch: r011_send_prepare.py'):
+        c.verify_accepted_runner(ACCEPTED_PATH)
 
 def test_constructs_actual_immutable_accepted_r028_class_without_transport_io():
     accepted=ACCEPTED_PATH
@@ -375,8 +449,8 @@ def test_constructs_actual_immutable_accepted_r028_class_without_transport_io():
         target_pool='0x'+'11'*20,adapter=object(),trigger_source=object(),journal=object())
     try:
         assert runner.max_triggers==20
-        assert runner.route_arms==batch['routes'] and runner.delay_arms_ms==batch['delays_ms']
-        assert runner.trigger_source_kind=='feed'
+        assert runner.config['route_arms']==batch['routes'] and runner.config['delay_arms_ms']==batch['delays_ms']
+        assert runner.config['trigger_source']=='feed'
         golden=json.loads((Path(__file__).with_name('fixtures-c024-golden-event.json')).read_text())
         sys.path.insert(0,str(accepted.parents[2])); _runtime,modules=c.load_approved_runtime()
         to,calldata,_=modules['r028_feed_provider'].signed_tx_fields(bytes.fromhex(golden['raw_tx'][2:]))

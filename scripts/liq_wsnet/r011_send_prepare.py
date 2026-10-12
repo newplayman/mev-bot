@@ -18,6 +18,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 import http.client
+import select
 import socket
 import ssl
 from datetime import datetime, timezone
@@ -36,10 +37,12 @@ _EXPECTED_SEND_ONLY_400 = object()
 
 
 class GateError(ValueError):
-    def __init__(self, message, journal_ref=None, settled=False):
+    def __init__(self, message, journal_ref=None, settled=False, **diagnostics):
         super().__init__(message)
         self.journal_ref = journal_ref
         self.settled = settled
+        for name, value in diagnostics.items():
+            setattr(self, name, value)
 
 
 class SafetyJournal:
@@ -158,10 +161,13 @@ class GlobalRateLimit:
 
 class JsonRpcTransport:
     def __init__(self, rate_limit=None, timeout=8, backoff_sleep=time.sleep, clock=time.monotonic,
-                 resolver=socket.getaddrinfo):
+                 resolver=socket.getaddrinfo, send_idle_reconnect_seconds=15.0):
         self.rate_limit = rate_limit
         self.rate_limits = {}
         self.timeout = timeout
+        self.send_idle_reconnect_seconds = float(send_idle_reconnect_seconds)
+        if not math.isfinite(self.send_idle_reconnect_seconds) or self.send_idle_reconnect_seconds < 0:
+            raise ValueError("send idle reconnect threshold must be finite and nonnegative")
         self.backoff_sleep = backoff_sleep
         self.clock = clock
         self.resolver = resolver
@@ -281,15 +287,50 @@ class JsonRpcTransport:
         except Exception:
             return None
 
+    @staticmethod
+    def _socket_is_usable(sock):
+        """Nonblocking peek: EOF, pending socket errors, or unsupported probes force replacement."""
+        if sock is None:
+            return False
+        original_timeout = None
+        timeout_saved = False
+        try:
+            if sock.fileno() < 0 or sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR):
+                return False
+            pending = getattr(sock, "pending", None)
+            if callable(pending) and pending() > 0:
+                return False
+            readable, _, _ = select.select([sock], [], [], 0)
+            if not readable:
+                return True
+            original_timeout = sock.gettimeout()
+            timeout_saved = True
+            sock.settimeout(0.0)
+            try:
+                return sock.recv(1, socket.MSG_PEEK) != b""
+            except (BlockingIOError, socket.timeout, ssl.SSLWantReadError):
+                return True
+            except (OSError, ValueError, ssl.SSLError):
+                return False
+        except Exception:
+            return False
+        finally:
+            if timeout_saved:
+                try: sock.settimeout(original_timeout)
+                except Exception: pass
+
     def _set_metadata(self, metadata):
         self._metadata_local.value = dict(metadata)
         # Kept for compatibility with existing diagnostics; keyed by the exact
         # call thread, while decisions use thread-local metadata.
         self.call_metadata[threading.get_ident()] = dict(metadata)
 
-    def _read_bounded(self, response, deadline):
+    def _read_bounded(self, response, deadline, max_bytes=None):
         chunks = []
+        total = 0
         while True:
+            if max_bytes is not None and total >= max_bytes:
+                break
             remaining = deadline - self.clock()
             if remaining <= 0:
                 raise TimeoutError("response deadline exceeded")
@@ -303,13 +344,29 @@ class JsonRpcTransport:
             read_available = getattr(response, "read1", None)
             # HTTPResponse.read1 returns currently available bytes after one raw
             # read; read(n) may wait to fill n bytes while a peer keeps dripping.
-            chunk = read_available(65536) if callable(read_available) else response.read(1)
+            size = min(65536, max_bytes - total) if max_bytes is not None else 65536
+            chunk = read_available(size) if callable(read_available) else response.read(min(1, size))
             if not chunk:
                 break
             chunks.append(chunk)
+            total += len(chunk)
         if self.clock() > deadline:
             raise TimeoutError("response deadline exceeded")
         return b"".join(chunks)
+
+    @staticmethod
+    def _safe_response_head(raw, request_body, headers):
+        text = bytes(raw[:512]).decode("utf-8", "replace")
+        request_text = request_body.decode("utf-8", "replace")
+        if request_text:
+            text = text.replace(request_text, "[REDACTED_REQUEST]")
+        for value in headers.values():
+            if value:
+                text = text.replace(str(value), "[REDACTED_AUTH]")
+        text = re.sub(r"(?i)(authorization\s*:\s*)(?:bearer\s+)?[^\s,;]+",
+                      r"\1[REDACTED_AUTH]", text)
+        text = REDACT.sub(r"\1\2[REDACTED]", text)
+        return re.sub(r"(?i)0x[0-9a-f]{64,}", "[REDACTED_HEX_DATA]", text)[:512]
 
     def call(self, route, method, params, deadline=None):
         endpoint = route["endpoint"]
@@ -341,6 +398,7 @@ class JsonRpcTransport:
                                          headers=headers, method=route.get("http_method", "POST"))
         response_deadline = min(self.clock() + self.timeout, deadline or float("inf"))
         is_send = method == route.get("send_method")
+        send_started_at = self.clock()
         attempts = 1 if is_send else 3
         for attempt in range(attempts):
             limiter_wait = (0.0 if threading.get_ident() in self._prepared_threads
@@ -358,6 +416,18 @@ class JsonRpcTransport:
                     state = self.connection_state.get(key, {})
                     prior_socket = getattr(connection, "sock", None) if connection is not None else None
                     prior_identity = self._socket_identity(prior_socket)
+                    socket_age = (max(0.0, self.clock() - state["warmed_at"])
+                                  if state.get("warmed_at") is not None else None)
+                    forced_reconnect = bool(is_send and connection is not None and
+                        (not self._socket_is_usable(prior_socket) or
+                         (socket_age is not None and socket_age > self.send_idle_reconnect_seconds)))
+                    if forced_reconnect:
+                        connection.close()
+                        self.connections.pop(key, None)
+                        self.connection_state.pop(key, None)
+                        connection = None
+                        prior_socket = None
+                        prior_identity = None
                     prepared = self.metadata_on_current_thread()
                     metadata = {"route": route.get("name", ""), "thread_id": threading.get_ident(),
                         "connection_id": id(connection) if connection is not None else None,
@@ -366,7 +436,8 @@ class JsonRpcTransport:
                                                    and state.get("warmed_at") is not None
                                                    and self.clock() - state["warmed_at"] >= 1.0),
                         "reconnected": False, "warm_seconds": max(0.0, self.clock() - state.get("warmed_at", self.clock())),
-                        "limiter_wait": limiter_wait}
+                        "limiter_wait": limiter_wait, "socket_age_s": socket_age,
+                        "idle_reconnect": forced_reconnect}
                     if prepared.get("route") == route.get("name") and prepared.get("thread_id") == threading.get_ident():
                         metadata["limiter_wait"] = prepared.get("limiter_wait", limiter_wait)
                     self._set_metadata(metadata)
@@ -391,6 +462,10 @@ class JsonRpcTransport:
                         connection._create_connection = bounded_create
                     with self._connections_lock:
                         self.connections[key] = connection
+                current_metadata = self.metadata_on_current_thread()
+                current_metadata.update(connection_id=id(connection), socket_age_s=socket_age,
+                                        reconnected=forced_reconnect)
+                self._set_metadata(current_metadata)
                 connection.timeout = remaining
                 path = urllib.parse.urlunsplit(("", "", parsed.path or "/", parsed.query, ""))
                 connection.request(route.get("http_method", "POST"), path, body=body, headers=headers)
@@ -398,7 +473,8 @@ class JsonRpcTransport:
                 if response.status >= 400:
                     if (response.status == 400 and method == "eth_chainId" and
                             route.get("read_methods") is False):
-                        body_text = self._read_bounded(response, response_deadline).decode("utf-8", "replace")
+                        body_bytes = self._read_bounded(response, response_deadline)
+                        body_text = body_bytes.decode("utf-8", "replace")
                         identity = self._socket_identity(getattr(connection, "sock", None))
                         if ("invalid json request method" in body_text.lower() and identity is not None
                                 and not response.will_close):
@@ -411,7 +487,14 @@ class JsonRpcTransport:
                                 "connection_reused": False, "reconnected": False,
                                 "warm_seconds": 0.0, "limiter_wait": limiter_wait})
                             return _EXPECTED_SEND_ONLY_400
-                    raise urllib.error.HTTPError(endpoint, response.status, "HTTP error", response.headers, None)
+                    body_head = self._safe_response_head(
+                        self._read_bounded(response, response_deadline, 512), body, headers)
+                    error = urllib.error.HTTPError(endpoint, response.status, "HTTP error", response.headers, None)
+                    error.response_body_head = body_head
+                    error.elapsed_ms = max(0.0, (self.clock() - send_started_at) * 1000) if is_send else None
+                    error.connection_reused = self.metadata_on_current_thread().get("connection_reused")
+                    error.socket_age_s = self.metadata_on_current_thread().get("socket_age_s")
+                    raise error
                 payload = json.loads(self._read_bounded(response, response_deadline))
                 after_identity = self._socket_identity(getattr(connection, "sock", None))
                 current = self.metadata_on_current_thread()
@@ -434,6 +517,11 @@ class JsonRpcTransport:
                 break
             except urllib.error.HTTPError as exc:
                 code = exc.code
+                diagnostic = {"error_type": getattr(exc, "error_type", type(exc).__name__),
+                    "http_status": code, "response_body_head": getattr(exc, "response_body_head", None),
+                    "elapsed_ms": getattr(exc, "elapsed_ms", max(0.0, (self.clock()-send_started_at)*1000) if is_send else None),
+                    "connection_reused": getattr(exc, "connection_reused", self.metadata_on_current_thread().get("connection_reused")),
+                    "socket_age_s": getattr(exc, "socket_age_s", self.metadata_on_current_thread().get("socket_age_s"))}
                 exc.close()
                 connection = self.connections.pop(self._endpoint_key(endpoint), None)
                 if connection is not None:
@@ -445,14 +533,19 @@ class JsonRpcTransport:
                     self.backoff_sleep(min(2.0, 0.25 * (2 ** attempt), remaining))
                     continue
                 # A send is never repeated after any response ambiguity, including 429.
-                raise GateError("route HTTP request failed; diagnostic redacted") from None
-            except Exception:
+                raise GateError("route HTTP request failed; diagnostic redacted", **diagnostic) from None
+            except Exception as exc:
+                diagnostic = {"error_type": type(exc).__name__, "http_status": getattr(exc, "code", None),
+                    "response_body_head": getattr(exc, "response_body_head", None),
+                    "elapsed_ms": max(0.0, (self.clock()-send_started_at)*1000) if is_send else None,
+                    "connection_reused": self.metadata_on_current_thread().get("connection_reused"),
+                    "socket_age_s": self.metadata_on_current_thread().get("socket_age_s")}
                 connection = self.connections.pop(self._endpoint_key(endpoint), None)
                 if connection is not None:
                     connection.close()
                 if deadline is not None:
-                    raise GateError("RPC response deadline/error; outcome UNKNOWN") from None
-                raise GateError("route request failed; diagnostic redacted") from None
+                    raise GateError("RPC response deadline/error; outcome UNKNOWN", **diagnostic) from None
+                raise GateError("route request failed; diagnostic redacted", **diagnostic) from None
         else:
             raise GateError("route request failed; diagnostic redacted")
         if "error" in payload:
@@ -460,7 +553,13 @@ class JsonRpcTransport:
             classification = classify_send_error(rpc_message)
             if is_send and classification == "LOSS_ACK":
                 raise GateError("already known" if "known" in rpc_message.lower() else "nonce too low")
-            raise GateError("route RPC returned an error; diagnostic redacted")
+            response_head = self._safe_response_head(json.dumps(payload).encode(), body, headers)
+            raise GateError("route RPC returned an error; diagnostic redacted",
+                error_type="JsonRpcError", http_status=200 if is_send else None,
+                response_body_head=response_head if is_send else None,
+                elapsed_ms=max(0.0, (self.clock()-send_started_at)*1000) if is_send else None,
+                connection_reused=self.metadata_on_current_thread().get("connection_reused") if is_send else None,
+                socket_age_s=self.metadata_on_current_thread().get("socket_age_s") if is_send else None)
         return payload.get("result")
 
 
@@ -604,6 +703,21 @@ def _send_diagnostic(exc):
         seen.add(id(exc)); chain.append(exc); exc = exc.__cause__ or exc.__context__
     return type(chain[-1]).__name__, next((item.code for item in chain
         if isinstance(item, urllib.error.HTTPError)), None)
+
+
+def _send_diagnostic_fields(exc):
+    chain, seen = [], set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc)); chain.append(exc); exc = exc.__cause__ or exc.__context__
+    def first(name):
+        return next((getattr(item, name) for item in chain if getattr(item, name, None) is not None), None)
+    error_type = first("error_type") or type(chain[-1]).__name__
+    http_status = first("http_status")
+    if http_status is None:
+        http_status = next((item.code for item in chain if isinstance(item, urllib.error.HTTPError)), None)
+    return {"error_type": error_type, "http_status": http_status,
+        "response_body_head": first("response_body_head"), "elapsed_ms": first("elapsed_ms"),
+        "connection_reused": first("connection_reused"), "socket_age_s": first("socket_age_s")}
 
 
 def _classify_send_exception(exc):
@@ -888,6 +1002,7 @@ def _run_live_benchmark(config, transport, signer, sleep, journal, clock):
             except Exception as exc:
                 classification = _classify_send_exception(exc)
                 exc_class, http_status = _send_diagnostic(exc)
+                diagnostics = _send_diagnostic_fields(exc)
                 if classification == "LOSS_ACK":
                     send_end_ns = int(clock() * 1_000_000_000)
                     journal.append(nonce=nonce, route=route_name, status="LOSS_ACK",
@@ -900,7 +1015,7 @@ def _run_live_benchmark(config, transport, signer, sleep, journal, clock):
                     return classification
                 journal.append(nonce=nonce, route=route_name, status="UNKNOWN",
                                spend_usd=pair_reserve, result=expected, errorclass="route_send",
-                               exc_class=exc_class, http_status=http_status)
+                               exc_class=exc_class, **diagnostics)
                 raise GateError("route send outcome UNKNOWN") from None
             metadata = getattr(transport, "metadata_on_current_thread", lambda: {})()
             reused_check = getattr(transport, "reused_on_current_thread", None)

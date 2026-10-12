@@ -1,8 +1,8 @@
 {
   "schema": "c020-production-config-v1",
   "activation_mode": "LIVE_ROOT_ONLY",
-  "runner_path": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
-  "runner_sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+  "runner_path": "/home/ubuntu/ohio_research/c020-c033d-candidate/src/scripts/liq_wsnet/r028_trigger_runner.py",
+  "runner_sha256": "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974",
   "sidecar_binary": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/r040-rust-feed",
   "sidecar_sha256": "4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25",
   "registry_path": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/registry.json",

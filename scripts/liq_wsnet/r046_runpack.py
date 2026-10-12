@@ -417,7 +417,7 @@ def stage_budget_ledger(*, dated_utc: str, carry_journal: Path, canonical_closur
                 if run_date == dated_utc:
                     today += amount
                 unresolved.discard(key)
-            elif row.get("status") in {"NOT_SENT_DISCARDED", "CONFIRMED"}:
+            elif row.get("status") in {"NOT_SENT_DISCARDED", "CONFIRMED", "RECONCILED_NOT_ONCHAIN"}:
                 unresolved.discard(key)
             elif row.get("status") in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                         "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:

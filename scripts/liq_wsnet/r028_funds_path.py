@@ -204,21 +204,22 @@ def plan_routes(*, eira_warm: bool, blockrazor_warm: bool, br_last_send_ns: int 
 class AppendOnlyJournal:
     """Durable audit facts only; does not accept signed bytes or credentials."""
     ALLOWED = {"RUN_PREFLIGHT", "RUN_START", "PENDING", "ROUTE_RESULT", "UNKNOWN", "CANONICAL_WINNER",
-               "SETTLED", "NOT_SENT_DISCARDED", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
+               "SETTLED", "NOT_SENT_DISCARDED", "RECONCILED_NOT_ONCHAIN", "COMPETITOR", "STOP", "INTENT", "SIGNED", "TRIGGER",
                "SEND_START", "ACK", "SKIPPED_THROTTLE", "RECEIPT", "ARMED", "TRIGGER_STALE",
                "CADENCE_WAIT", "SKIPPED_CADENCE", "CADENCE_RESUME", "EVALUATION_DELAY",
-               "HEAD_GATE_PASS", "HEAD_GATE_PAUSE", "HEAD_GATE_UNKNOWN"}
+               "HEAD_GATE_PASS", "HEAD_GATE_PAUSE", "HEAD_GATE_UNKNOWN", "PRE_ARM_DRAIN"}
 
-    def __init__(self, path: Path, run_id: str):
+    def __init__(self, path: Path, run_id: str, *, reconcile_key: tuple[str, int] | None = None):
         if not SAFE_ID.fullmatch(run_id):
             raise GateError("unsafe run id")
         self.path, self.run_id = Path(path), run_id
+        self._reconcile_key = reconcile_key
         self.path.parent.mkdir(parents=True, exist_ok=True)
         flags = os.O_RDWR | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
         try:
             self.fd = os.open(self.path, flags, 0o600)
             fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            self._validate_existing()
+            self._validate_existing(reconcile_key=reconcile_key)
         except GateError:
             if getattr(self, "fd", None) is not None:
                 os.close(self.fd)
@@ -238,8 +239,9 @@ class AppendOnlyJournal:
         finally:
             os.close(dfd)
 
-    def _validate_existing(self):
+    def _validate_existing(self, *, reconcile_key: tuple[str, int] | None = None):
         unresolved = set()
+        terminal_keys = set()
         try:
             os.lseek(self.fd, 0, os.SEEK_SET)
             data = bytearray()
@@ -251,8 +253,9 @@ class AppendOnlyJournal:
             records = [json.loads(line) for line in data.decode("utf-8").splitlines() if line]
             for row in records:
                 key = (row["run_id"], row["nonce"])
-                if row["status"] in {"SETTLED", "NOT_SENT_DISCARDED"}:
+                if row["status"] in {"SETTLED", "NOT_SENT_DISCARDED", "RECONCILED_NOT_ONCHAIN"}:
                     unresolved.discard(key)
+                    terminal_keys.add(key)
                 elif row["status"] in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                         "CANONICAL_WINNER", "RECEIPT"}:
                     unresolved.add(key)
@@ -262,12 +265,63 @@ class AppendOnlyJournal:
         finally:
             os.lseek(self.fd, 0, os.SEEK_END)
         if unresolved:
-            raise GateError("journal has unresolved nonce/reservation; manual reconciliation required")
+            if (reconcile_key is None or unresolved != {reconcile_key}
+                    or reconcile_key in terminal_keys):
+                raise GateError("journal has unresolved nonce/reservation; manual reconciliation required")
+        elif reconcile_key is not None:
+            raise GateError("reconciliation target is not an unresolved nonce")
+
+    def append_reconciled_not_onchain(self, *, nonce: int, tx_hash: str, evidence: dict):
+        """Append the sole terminal status that requires independent read-only proof."""
+        endpoints = evidence.get("endpoints") if isinstance(evidence, dict) else None
+        required = {"rh_official", "alchemy"}
+        if (not isinstance(endpoints, dict) or set(endpoints) != required
+                or evidence.get("status") != "PASS"
+                or evidence.get("send_start_age_seconds", 0) < 120
+                or evidence.get("recording", {}).get("tx_hash_or_sender_hit_count") != 0):
+            raise GateError("RECONCILED_NOT_ONCHAIN requires validated evidence")
+        recording = evidence.get("recording", {})
+        files = recording.get("files")
+        merged = recording.get("merged")
+        policy = recording.get("coverage_policy")
+        if (not isinstance(files, list) or not files
+                or any(not item.get("path")
+                       or not re.fullmatch(r"[0-9a-f]{64}", str(item.get("sha256", "")))
+                       or type(item.get("row_count")) is not int or item["row_count"] <= 0
+                       for item in files)
+                or not isinstance(merged, dict)
+                or type(merged.get("first_recv_wall_ns")) is not int
+                or type(merged.get("last_recv_wall_ns")) is not int
+                or merged["last_recv_wall_ns"] < merged["first_recv_wall_ns"]
+                or merged.get("max_adjacent_gap_seconds", float("inf")) > 2.0
+                or not isinstance(policy, dict) or not policy.get("start") or not policy.get("end")
+                or policy.get("time_field") != "recv_wall_ns"
+                or not evidence.get("send_start_utc")):
+            raise GateError("RECONCILED_NOT_ONCHAIN recording/SEND_START evidence is incomplete")
+        if not re.fullmatch(r"0x[0-9a-fA-F]{64}", tx_hash):
+            raise GateError("reconciliation tx hash invalid")
+        for proof in endpoints.values():
+            if (proof.get("transaction", "missing") is not None
+                    or proof.get("receipt", "missing") is not None
+                    or proof.get("pending_nonce") != nonce or proof.get("latest_nonce") != nonce
+                    or type(proof.get("block_number")) is not int
+                    or not proof.get("query_utc")):
+                raise GateError("RECONCILED_NOT_ONCHAIN endpoint evidence is incomplete")
+        if self._reconcile_key != (self.run_id, nonce):
+            raise GateError("reconciliation journal was not opened for this target")
+        self._reconcile_append = True
+        try:
+            self.append("RECONCILED_NOT_ONCHAIN", nonce=nonce, tx_hash=tx_hash,
+                        spend_usd="0", reconciliation_evidence=evidence)
+        finally:
+            self._reconcile_append = False
 
     def append(self, status: str, *, nonce: int, route: str = "*", tx_hash: str = "",
                spend_usd: str = "0", errorclass: str = "", **fields):
         if status not in self.ALLOWED:
             raise GateError("journal status not allowed")
+        if status == "RECONCILED_NOT_ONCHAIN" and not getattr(self, "_reconcile_append", False):
+            raise GateError("RECONCILED_NOT_ONCHAIN can only be written through reconciliation evidence")
         if any(k.lower() in {"raw", "raw_tx", "signature", "private_key", "token", "authorization"}
                for k in fields):
             raise GateError("sensitive journal field rejected")
@@ -299,7 +353,7 @@ class AsyncAppendOnlyJournal:
     HOT = {"INTENT", "PENDING", "TRIGGER", "TRIGGER_STALE", "SEND_START", "ACK", "SKIPPED_THROTTLE",
            "CADENCE_WAIT", "SKIPPED_CADENCE", "CADENCE_RESUME", "EVALUATION_DELAY",
                "HEAD_GATE_PASS", "HEAD_GATE_PAUSE", "HEAD_GATE_UNKNOWN"}
-    DRAIN = {"ARMED", "NOT_SENT_DISCARDED", "UNKNOWN", "SETTLED", "CANONICAL_WINNER", "RECEIPT"}
+    DRAIN = {"ARMED", "PRE_ARM_DRAIN", "NOT_SENT_DISCARDED", "RECONCILED_NOT_ONCHAIN", "UNKNOWN", "SETTLED", "CANONICAL_WINNER", "RECEIPT"}
 
     def __init__(self, journal, max_queue=512):
         self.journal = journal

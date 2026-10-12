@@ -5,6 +5,7 @@ import hashlib
 import threading
 import queue
 import time
+import http.client
 from decimal import Decimal
 from pathlib import Path
 
@@ -109,6 +110,42 @@ def test_local_freshness_gate_uses_strict_50ms_and_seqdiff_two_boundaries():
     assert runner.stale_reason(1_000_000, 10, 2_000_000, 1_000_000, 10)[0] == "ARRIVED_BEFORE_ARMED"
 
 
+@pytest.mark.parametrize("failure,expected", [
+    (runner.r011.GateError("http failure", error_type="HTTPError", http_status=403,
+        response_body_head="error code: 1010", elapsed_ms=12.5, connection_reused=False,
+        socket_age_s=18.0), "HTTPError"),
+    (http.client.RemoteDisconnected("closed"), "RemoteDisconnected"),
+])
+def test_route_send_unknown_journals_sanitized_diagnostics_once(failure,expected):
+    class FailingAdapter(FakeAdapter):
+        def send(self,*_a,**_kw): raise failure
+    journal=FakeJournal(); obj=runner.R028TriggerRunner(full_config(),POOL,FailingAdapter(),None,journal,max_triggers=1)
+    _,errors=obj._send_routes(("rh_official",),b"PRIVATE_RAW_TX", "0x"+"ab"*32,256)
+    row=next(x for x in journal.rows if x.get("status")=="UNKNOWN")
+    assert errors=={"rh_official":"UNKNOWN"} and row["error_type"]==expected
+    if expected=="HTTPError":
+        assert row["http_status"]==403 and row["response_body_head"].startswith("error code: 1010")
+        assert row["elapsed_ms"]==12.5 and row["connection_reused"] is False and row["socket_age_s"]==18.0
+    assert "PRIVATE_RAW_TX" not in json.dumps(journal.rows)
+
+
+def test_arm_records_one_golden_queue_drain_without_per_event_stale_rows():
+    golden_path=Path(__file__).parents[1]/"ops/c2/liq/tests/fixtures-c024-golden-event.json"
+    golden=json.loads(golden_path.read_text())
+    now=[10.0]
+    class ArmingSource:
+        def arm_sequence(self): return golden["seq"],1
+        def next_event(self,deadline): now[0]=11.0; return None
+    journal=FakeJournal()
+    config=full_config(); config["run_timeout_seconds"]=0.02
+    obj=runner.R028TriggerRunner(config,POOL,FakeAdapter(),ArmingSource(),journal,max_triggers=1,
+                                clock=lambda:now[0])
+    obj.run()
+    drains=[row for row in journal.rows if row.get("status")=="PRE_ARM_DRAIN"]
+    assert len(drains)==1 and drains[0]["count"]==1 and drains[0]["armed_seq"]==golden["seq"]
+    assert not [row for row in journal.rows if row.get("status")=="TRIGGER_STALE"]
+
+
 def test_feed_reader_queue_overflow_is_counted_and_stops_reader(tmp_path):
     provider = feed_provider.NitroFeedProvider(POOL, {}, client=object(), lock_path=tmp_path / "feed.lock")
     provider.events = queue.Queue(maxsize=1)
@@ -208,6 +245,37 @@ def test_full_fake_run_with_async_durable_journal_measures_zero_caller_fsync(tmp
     rows = [json.loads(line) for line in (tmp_path / "async-run.jsonl").read_text().splitlines()]
     assert [r["status"] for r in rows if r["status"] in {"INTENT", "PENDING", "TRIGGER", "SEND_START", "ACK"}]
     assert any(r["status"] == "SETTLED" for r in rows)
+
+
+def test_arm_pre_arm_drain_is_durable_with_real_async_append_only_journal(tmp_path):
+    from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
+
+    class ArmSequenceSource:
+        def arm_sequence(self):
+            return EVENT["seq"], 1
+        def next_event(self, deadline):
+            time.sleep(max(0, deadline - time.monotonic()))
+            return None
+
+    path = tmp_path / "pre-arm-drain.jsonl"
+    base = AppendOnlyJournal(path, "c033b-pre-arm-drain")
+    base.prior_spent = Decimal("0")
+    base.cumulative_spent = Decimal("0.02")
+    base.today_trigger_count = 0
+    base.ledger_ready = True
+    journal = AsyncAppendOnlyJournal(base)
+    config = full_config()
+    config["run_timeout_seconds"] = 0.02
+    try:
+        result = runner.R028TriggerRunner(config, POOL, FakeAdapter(), ArmSequenceSource(),
+                                          journal, max_triggers=1).run()
+    finally:
+        journal.close()
+    assert result == []
+    rows = [json.loads(line) for line in path.read_text().splitlines()]
+    drains = [row for row in rows if row.get("status") == "PRE_ARM_DRAIN"]
+    assert len(drains) == 1 and drains[0]["count"] == 1
+    assert any(row.get("status") == "ARMED" for row in rows)
 
 
 def test_full_fake_send_timeout_recovers_fee_then_stops_before_next_nonce():

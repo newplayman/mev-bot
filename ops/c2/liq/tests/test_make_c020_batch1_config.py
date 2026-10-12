@@ -16,9 +16,7 @@ REGISTRY = STAGING / "registry.json"
 EVIDENCE = STAGING / "target-pool-evidence.json"
 FIXTURE = ROOT / "ops/c2/liq/tests/fixtures-c024-golden-event.json"
 GENERATOR = ROOT / "ops/c2/liq/feedguard/make_c020_batch1_config.py"
-ACCEPTED_RUNNER = Path(
-    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/"
-    "wt-t1-probe-params/scripts/liq_wsnet/r028_trigger_runner.py")
+ACCEPTED_RUNNER = ROOT / "scripts/liq_wsnet/r028_trigger_runner.py"
 
 spec = importlib.util.spec_from_file_location("make_c020_batch1_config", GENERATOR)
 g = importlib.util.module_from_spec(spec)

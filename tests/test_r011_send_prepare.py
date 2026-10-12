@@ -4,6 +4,8 @@ import sys
 import json
 import threading
 import io
+import http.client
+import urllib.error
 from decimal import Decimal
 from eth_account import Account
 from eth_utils import keccak
@@ -15,6 +17,7 @@ from scripts.liq_wsnet.r011_send_prepare import (
     run_mock, LiveRequest, validate_live_request, validate_live_config,
     run_live_benchmark, GlobalRateLimit,
 )
+from scripts.liq_wsnet import r011_send_prepare as r011
 
 
 def good(**kw):
@@ -68,6 +71,126 @@ def test_bad_or_unknown_fee_inputs_reject(kwargs):
 
 def test_config_diagnostics_are_redacted():
     assert redact("api_key=secret123 Authorization: Bearer") == "api_key=[REDACTED] Authorization: [REDACTED]"
+
+
+def test_send_http_error_preserves_bounded_redacted_body_and_metadata(monkeypatch):
+    now=[20.0]
+    class Limiter:
+        def wait(self,deadline=None): return 0.0
+    class Response:
+        status=403; headers={}; will_close=True
+        def __init__(self): self.body=io.BytesIO(b"error code: 1010 0x"+b"ab"*80)
+        def read1(self,n): return self.body.read(n)
+        def close(self): pass
+    class Connection:
+        def __init__(self,*a,**kw): self.sock=type('Sock',(),{'fileno':lambda self:11})(); self.closed=False
+        def request(self,*a,**kw): pass
+        def getresponse(self): return Response()
+        def close(self): self.closed=True
+    monkeypatch.setattr(r011.http.client,"HTTPSConnection",Connection)
+    transport=r011.JsonRpcTransport(rate_limit=Limiter(),clock=lambda:now[0])
+    route={"name":"rh_official","endpoint":"https://rpc.invalid","auth":{"type":"none"},
+           "send_method":"eth_sendRawTransaction"}
+    with pytest.raises(GateError) as caught:
+        transport.call(route,"eth_sendRawTransaction",["0x"+"ab"*80],deadline=30)
+    exc=caught.value
+    assert exc.http_status==403 and exc.response_body_head.startswith("error code: 1010")
+    assert len(exc.response_body_head.encode())<=512
+    assert "ab"*80 not in exc.response_body_head and exc.error_type=="HTTPError"
+    assert exc.elapsed_ms is not None and exc.connection_reused is False
+
+
+def test_send_json_rpc_error_branch_keeps_safe_diagnostics(monkeypatch):
+    class Limiter:
+        def wait(self,deadline=None): return 0.0
+    class Response:
+        status=200; headers={}; will_close=False
+        def __init__(self): self.body=io.BytesIO(b'{"error":{"code":-32000,"message":"error code: 1010"}}')
+        def read1(self,n): return self.body.read(n)
+    class Connection:
+        def __init__(self,*a,**kw): self.sock=type('Sock',(),{'fileno':lambda self:12})(); self.closed=False
+        def request(self,*a,**kw): pass
+        def getresponse(self): return Response()
+        def close(self): self.closed=True
+    monkeypatch.setattr(r011.http.client,"HTTPSConnection",Connection)
+    transport=r011.JsonRpcTransport(rate_limit=Limiter())
+    route={"name":"rh_official","endpoint":"https://rpc.invalid","auth":{"type":"none"},
+           "send_method":"eth_sendRawTransaction"}
+    with pytest.raises(GateError) as caught:
+        transport.call(route,"eth_sendRawTransaction",["0x"+"cd"*80])
+    assert caught.value.error_type=="JsonRpcError" and caught.value.http_status==200
+    assert caught.value.response_body_head.startswith('{"error"')
+    assert "cd"*80 not in caught.value.response_body_head and caught.value.elapsed_ms is not None
+
+
+def test_send_idle_socket_is_replaced_once_before_request(monkeypatch):
+    now=[20.0]; created=[]
+    class Limiter:
+        def wait(self,deadline=None): return 0.0
+    class Response:
+        status=200; headers={}; will_close=False
+        def __init__(self): self.body=io.BytesIO(('{"jsonrpc":"2.0","result":"0x'+'11'*32+'"}').encode())
+        def read1(self,n): return self.body.read(n)
+    class LiveSocket:
+        def __init__(self,fd): self.fd=fd; self.timeout=None
+        def fileno(self): return self.fd
+        def getsockopt(self,*_a): return 0
+        def pending(self): return 0
+        def gettimeout(self): return self.timeout
+        def settimeout(self,value): self.timeout=value
+        def recv(self,*_a): raise BlockingIOError()
+    class Connection:
+        def __init__(self,*a,**kw):
+            self.sock=LiveSocket(len(created)+20); self.closed=False; self.requests=0; created.append(self)
+        def request(self,*a,**kw): self.requests+=1
+        def getresponse(self): return Response()
+        def close(self): self.closed=True
+    monkeypatch.setattr(r011.http.client,"HTTPSConnection",Connection)
+    monkeypatch.setattr(r011.select,"select",lambda readers,writers,errors,timeout:([],[],[]))
+    transport=r011.JsonRpcTransport(rate_limit=Limiter(),clock=lambda:now[0],send_idle_reconnect_seconds=15)
+    route={"name":"rh_official","endpoint":"https://rpc.invalid","auth":{"type":"none"},
+           "send_method":"eth_sendRawTransaction"}
+    key=transport._endpoint_key(route['endpoint']); old=Connection()
+    transport.connections[key]=old; transport.connection_state[key]={"socket_identity":transport._socket_identity(old.sock),"warmed_at":0.0}
+    result=transport.call(route,"eth_sendRawTransaction",["0x00"],deadline=30)
+    assert result=="0x"+"11"*32 and len(created)==2
+    assert transport.connections[key] is created[-1] and id(old)!=transport.metadata_on_current_thread()["connection_id"] and old.closed
+    assert created[-1].requests==1 and transport.metadata_on_current_thread()["idle_reconnect"] is True
+
+
+def test_send_replaces_peer_closed_socket_even_before_idle_threshold(monkeypatch):
+    class Limiter:
+        def wait(self,deadline=None): return 0.0
+    class DeadPeerSocket:
+        def __init__(self): self.timeout=None
+        def fileno(self): return 41
+        def getsockopt(self,*_a): return 0
+        def pending(self): return 0
+        def gettimeout(self): return self.timeout
+        def settimeout(self,value): self.timeout=value
+        def recv(self,*_a): return b""
+    class Response:
+        status=200; headers={}; will_close=False
+        def __init__(self): self.body=io.BytesIO((('{"result":"0x'+'22'*32+'"}')).encode())
+        def read1(self,n): return self.body.read(n)
+    created=[]
+    class Connection:
+        def __init__(self,*a,**kw): self.sock=DeadPeerSocket(); self.closed=False; self.requests=0; created.append(self)
+        def request(self,*a,**kw): self.requests+=1
+        def getresponse(self): return Response()
+        def close(self): self.closed=True
+    monkeypatch.setattr(r011.http.client,"HTTPSConnection",Connection)
+    monkeypatch.setattr(r011.select,"select",lambda readers,writers,errors,timeout:(readers,[],[]))
+    transport=r011.JsonRpcTransport(rate_limit=Limiter(),clock=lambda:10.0,send_idle_reconnect_seconds=15)
+    route={"name":"rh_official","endpoint":"https://rpc.invalid","auth":{"type":"none"},
+           "send_method":"eth_sendRawTransaction"}
+    key=transport._endpoint_key(route['endpoint']); old=Connection()
+    transport.connections[key]=old; transport.connection_state[key]={"socket_identity":transport._socket_identity(old.sock),"warmed_at":9.0}
+    result=transport.call(route,"eth_sendRawTransaction",["0x01"],deadline=20)
+    assert result=="0x"+"22"*32 and old.closed and len(created)==2
+    assert id(old)!=transport.metadata_on_current_thread()["connection_id"]
+    assert old.requests==0 and created[-1].requests==1
+    assert transport.metadata_on_current_thread()["socket_age_s"]==1.0
 
 
 def test_mock_state_machine_stops_on_unknown_before_next_round():
@@ -417,6 +540,8 @@ def test_http_429_read_retries_bounded_but_send_is_never_retried(monkeypatch):
                 class TooMany:
                     status = 429
                     headers = {}
+                    will_close = True
+                    def read(self, _size=-1): return b"rate limited"
                 return TooMany()
             class Response:
                 status = 200

@@ -579,8 +579,9 @@ class R028TriggerRunner:
                                     transport_send_start_mono_ns=result.get("send_start_ns"))
                 return result
             except Exception as exc:
+                diagnostics = r011._send_diagnostic_fields(exc)
                 self.journal.append(nonce=nonce, route=name, status="UNKNOWN", result=tx_hash,
-                                    errorclass="route_send")
+                                    errorclass="route_send", **diagnostics)
                 raise RunnerError("route send outcome UNKNOWN; no resend") from None
         futures = {self.executor.submit(send_one, name): name for name in routes}
         for future in concurrent.futures.as_completed(futures):
@@ -1041,6 +1042,12 @@ class R028TriggerRunner:
                                     arm_monotonic_ns=arm_start_ns, arm_generation=triggers + 1,
                                     worst_reserve_usd=str(reserve / self.max_triggers),
                                     clock_source="time.monotonic_ns")
+                arm_sequence = getattr(self.trigger_source, "arm_sequence", None)
+                if callable(arm_sequence):
+                    armed_seq, drained_count = arm_sequence()
+                    self.journal.append(nonce=nonce, route="*", status="PRE_ARM_DRAIN",
+                                        result="discarded queued feed events through armed_seq",
+                                        count=drained_count, armed_seq=armed_seq)
                 self._cache["armed_ns"] = self.monotonic_ns()
             refresh_deadline = self._cache["prepared"] + float(self.config.get("presign_cache_seconds", 60))
             event_row = self.trigger_source.next_event(min(run_deadline, refresh_deadline))
@@ -1309,7 +1316,7 @@ def validate_budget_ledger(ledger_path: Path, journal_path: Path, *, utc_today=N
     unresolved = set()
     for row in rows:
         key = (row.get("task_run_id"), row.get("nonce"))
-        if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED"}:
+        if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED", "RECONCILED_NOT_ONCHAIN"}:
             unresolved.discard(key)
         elif row.get("status") in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                    "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:
@@ -1346,7 +1353,7 @@ def summarize_r028_journal(path: Path, *, utc_today=None) -> dict:
     unresolved = set()
     for row in rows:
         key = (row.get("task_run_id"), row.get("nonce"))
-        if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED"}:
+        if row.get("status") in {"SETTLED", "CONFIRMED", "NOT_SENT_DISCARDED", "RECONCILED_NOT_ONCHAIN"}:
             unresolved.discard(key)
         elif row.get("status") in {"ARMED", "INTENT", "SIGNED", "PENDING", "SEND_START", "UNKNOWN",
                                     "CANONICAL_WINNER", "RECEIPT", "LOSS_ACK", "INVALID"}:

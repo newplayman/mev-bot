@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """C020 offline orchestration for one accepted R046 feed source and immutable R028 runner."""
 from __future__ import annotations
-import argparse, hashlib, json, os, subprocess, sys, time, importlib.util
+import argparse, base64, hashlib, json, os, socket, struct, subprocess, sys, time, importlib.util
 import queue, threading
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,7 +9,12 @@ from typing import Protocol
 
 ROOT = Path(__file__).resolve().parents[3]
 APPROVED = ROOT / "ops/c2/liq/c020_approved_v2"
-ACCEPTED_RUNNER_SHA256 = "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef"
+ACCEPTED_RUNNER_SHA256 = "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974"
+ACCEPTED_RUNNER_COMPANION_SHAS = {
+    "r011_send_prepare.py": "2d8a3f4d187cc7863ae86aa72b782477fab690c9d6141eec35f8d2edfaa58d28",
+    "r028_funds_path.py": "d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20",
+    "r046_runpack.py": "4085c721fdabbed755d6db8411148daf04eb06695b25bd35f27cfe77d1b92616",
+}
 V2_SHAS = {
  "feed_conn_guard.py":"fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6",
  "feed_spill_queue.py":"9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd",
@@ -26,6 +31,107 @@ BATCHES = (
 
 class C020Blocked(RuntimeError): pass
 
+def _record_gate(backend, name: str, expected: str, actual: str, status: str='PASS'):
+    recorder=getattr(backend,'record_gate',None)
+    if recorder: recorder(name,expected,actual,status)
+
+def _checked_gate(backend, name: str, expected: str, callback):
+    try: result=callback()
+    except Exception as exc:
+        _record_gate(backend,name,expected,f'{type(exc).__name__}: blocked','FAIL')
+        raise
+    if isinstance(result,str): actual=result
+    elif isinstance(result,(dict,list,int,float,bool)): actual=json.dumps(result,sort_keys=True,default=str)
+    elif result is None: actual='PASS'
+    else: actual=f'{type(result).__name__} ready'
+    _record_gate(backend,name,expected,str(actual))
+    return result
+
+class ReadOnlyR028Journal:
+    """Read and validate an R028 journal snapshot without opening it for writes."""
+    def __init__(self,path: Path,run_id: str,*,prior_spent,cumulative_spent,today_trigger_count):
+        from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal
+        self.path=Path(path); flags=os.O_RDONLY|getattr(os,'O_NOFOLLOW',0)
+        try:
+            fd=os.open(self.path,flags)
+            try:
+                chunks=[]
+                while True:
+                    block=os.read(fd,1<<20)
+                    if not block: break
+                    chunks.append(block)
+            finally: os.close(fd)
+            raw=b''.join(chunks)
+            if raw and not raw.endswith(b'\n'): raise ValueError('journal has an incomplete final row')
+            rows=[json.loads(line) for line in raw.decode('utf-8').splitlines() if line]
+            if any(not isinstance(row,dict) or row.get('status') not in AppendOnlyJournal.ALLOWED for row in rows):
+                raise ValueError('journal row/status invalid')
+            unresolved=set(); terminals=set(); reconciled_256=False
+            for row in rows:
+                key=(row.get('run_id',row.get('task_run_id')),row.get('nonce'))
+                status=row['status']
+                if status in {'SETTLED','NOT_SENT_DISCARDED','RECONCILED_NOT_ONCHAIN'}:
+                    unresolved.discard(key); terminals.add(key)
+                    if status=='RECONCILED_NOT_ONCHAIN' and row.get('nonce')==256 and str(key[0]).startswith('c020-c027-batch1-20261012T1615Z'):
+                        reconciled_256=True
+                elif status in {'ARMED','INTENT','SIGNED','PENDING','SEND_START','UNKNOWN','CANONICAL_WINNER','RECEIPT'}:
+                    unresolved.add(key)
+            if unresolved: raise ValueError('shared journal has unresolved nonce state')
+            if not reconciled_256: raise ValueError('required RECONCILED_NOT_ONCHAIN nonce 256 row missing')
+            self.sha256=hashlib.sha256(raw).hexdigest()
+        except Exception as exc:
+            raise C020Blocked(f'rehearsal shared journal read-only validation failed: {type(exc).__name__}') from None
+        self.run_id=run_id; self.ledger_ready=True; self.prior_spent=prior_spent
+        self.cumulative_spent=cumulative_spent; self.today_trigger_count=today_trigger_count
+    def append(self,*_args,**_kwargs): raise C020Blocked('rehearsal journal is read-only')
+    def close(self): return None
+
+class _NoopFeedLease:
+    def release(self): return None
+
+class LoopbackGoldenFeed:
+    """Tiny local WebSocket source for a real R040 sidecar and R046 reader."""
+    MAGIC=b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
+    def __init__(self,fixture: Path):
+        raw=json.loads(Path(fixture).read_text()); signed=bytes.fromhex(raw['raw_tx'][2:])
+        message={'sequenceNumber':0,'message':{'message':{'l2Msg':base64.b64encode(b'\x04'+signed).decode()}}}
+        payload=json.dumps({'version':1,'messages':[message]},separators=(',',':')).encode()
+        self.listener=socket.socket(); self.listener.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1)
+        self.listener.bind(('127.0.0.1',0)); self.listener.listen(1); self.listener.settimeout(.2)
+        self.url=f'ws://127.0.0.1:{self.listener.getsockname()[1]}/'
+        self.payload=payload; self.stop=threading.Event(); self.conn=None; self.error=None
+        self.thread=threading.Thread(target=self._serve,name='c020-loopback-golden-feed',daemon=True); self.thread.start()
+    def _serve(self):
+        try:
+            while not self.stop.is_set():
+                try: self.conn,_=self.listener.accept(); break
+                except socket.timeout: continue
+            if self.conn is None: return
+            self.conn.settimeout(2); request=bytearray()
+            while b'\r\n\r\n' not in request:
+                block=self.conn.recv(4096)
+                if not block: raise ConnectionError('local websocket handshake ended')
+                request.extend(block)
+            key=next(line.split(b':',1)[1].strip() for line in request.split(b'\r\n')
+                     if line.lower().startswith(b'sec-websocket-key:'))
+            accept=base64.b64encode(hashlib.sha1(key+self.MAGIC).digest())
+            self.conn.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+b'\r\n\r\n')
+            size=len(self.payload)
+            head=b'\x81'+(bytes([size]) if size<126 else b'\x7e'+struct.pack('!H',size) if size<=65535 else b'\x7f'+struct.pack('!Q',size))
+            self.conn.sendall(head+self.payload)
+            while not self.stop.wait(.1): pass
+        except Exception as exc:
+            if not self.stop.is_set(): self.error=type(exc).__name__
+    def close(self):
+        self.stop.set()
+        for sock in (self.conn,self.listener):
+            if sock is not None:
+                try: sock.shutdown(socket.SHUT_RDWR)
+                except OSError: pass
+                try: sock.close()
+                except OSError: pass
+        self.thread.join(timeout=2)
+
 def sha256(path: Path) -> str:
     h=hashlib.sha256()
     with path.open('rb') as f:
@@ -41,6 +147,16 @@ def verify_v2(directory: Path=APPROVED) -> dict:
 def verify_accepted_runner(path: Path) -> str:
     actual=sha256(path)
     if actual != ACCEPTED_RUNNER_SHA256: raise C020Blocked('immutable accepted runner SHA mismatch')
+    module_dir=path.resolve().parents[2] / 'scripts' / 'liq_wsnet'
+    for name, expected in ACCEPTED_RUNNER_COMPANION_SHAS.items():
+        candidate=module_dir/name
+        if not candidate.is_file() or sha256(candidate) != expected:
+            raise C020Blocked(f'accepted runner companion SHA mismatch: {name}')
+    for name in ACCEPTED_RUNNER_COMPANION_SHAS:
+        candidate=module_dir/name
+        cached=sys.modules.get(f"scripts.liq_wsnet.{name[:-3]}")
+        if cached is not None and Path(getattr(cached,"__file__","")).resolve() != candidate.resolve():
+            raise C020Blocked(f'accepted runner companion import path mismatch: {name}')
     return actual
 
 def build_accepted_runner(path: Path, batch: dict, *, config: dict, target_pool, adapter, trigger_source, journal):
@@ -48,7 +164,8 @@ def build_accepted_runner(path: Path, batch: dict, *, config: dict, target_pool,
     verify_accepted_runner(path)
     module_name=f'_c020_accepted_runner_{os.getpid()}'
     accepted_root=str(path.resolve().parents[2])
-    if accepted_root not in sys.path: sys.path.insert(0,accepted_root)
+    if accepted_root in sys.path: sys.path.remove(accepted_root)
+    sys.path.insert(0,accepted_root)
     spec=importlib.util.spec_from_file_location(module_name,path)
     if spec is None or spec.loader is None: raise C020Blocked('accepted runner cannot be imported')
     module=importlib.util.module_from_spec(spec); sys.modules[module_name]=module
@@ -206,6 +323,7 @@ class R046SharedTriggerSource:
         rec_path=APPROVED/'r046_recorder.py'; rp=spec_from_file_location('_c020_recorder_prod',rec_path); rm=module_from_spec(rp); rp.loader.exec_module(rm)
         self.SpillQueue=sm.SpillQueue; self.recorder=rm.R046Recorder(self.out,queue_size=queue_size)
         self.triggers=TransientTriggerQueue(queue_size)
+        self._trigger_lock=threading.Lock(); self.latest_seen_seq=0; self._armed_seq=0; self._prearm_late_dropped=0
         self.segment=None; self.fd=None; self.worker=None; self.stop=threading.Event(); self.error=None
         self.stats={'feed_connections':0,'gap_count':0,'reconnect_count':0,'dropped_messages':0,'spilled_messages':0,'trigger_dropped':0,'unknown_transactions':0}
     def connect_once(self, lock_path):
@@ -230,12 +348,18 @@ class R046SharedTriggerSource:
                 try: kind,seq,row=records.get(timeout=.2)
                 except queue.Empty: continue
                 try:
-                    if kind=='heartbeat': self.recorder.heartbeat(seq); continue
+                    if kind=='heartbeat':
+                        self.recorder.heartbeat(seq)
+                        with self._trigger_lock: self.latest_seen_seq=max(self.latest_seen_seq,int(seq))
+                        continue
                     if kind=='unknown':
-                        self.recorder.record_unknown(row); self.stats['unknown_transactions']+=1; continue
+                        self.recorder.record_unknown(row); self.stats['unknown_transactions']+=1
+                        with self._trigger_lock: self.latest_seen_seq=max(self.latest_seen_seq,int(seq))
+                        continue
                     event=dict(row); event.pop('kind',None); self.recorder.accept(event)
                     router=str(event.get('to','')).lower(); selector=str(event.get('selector','')).lower()
                     calldata=event.get('calldata')
+                    trigger=None
                     if (router in self.trusted and selector in self.trusted[router] and isinstance(calldata,str)
                             and calldata[:10].lower()==selector):
                         digest=hashlib.sha256(bytes.fromhex(calldata[2:])).hexdigest()
@@ -243,20 +367,46 @@ class R046SharedTriggerSource:
                           'swap_topic':'0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67',
                           'match_method':'router_selector_proxy','router_address':router,
                           'evidence_sha256':digest,'match_monotonic_ns':time.monotonic_ns()}
-                        accepted=self.triggers.put_nowait(trigger)
-                        self.stats['trigger_dropped']=self.triggers.metrics()['dropped_messages']
-                        if accepted is False or self.stats['trigger_dropped']:
-                            raise C020Blocked('trigger spill loss; sender must remain stopped')
+                    with self._trigger_lock:
+                        if trigger is not None:
+                            accepted=self.triggers.put_nowait(trigger)
+                            self.stats['trigger_dropped']=self.triggers.metrics()['dropped_messages']
+                            if accepted is False or self.stats['trigger_dropped']:
+                                raise C020Blocked('trigger spill loss; sender must remain stopped')
+                        self.latest_seen_seq=max(self.latest_seen_seq,int(seq))
                 finally: records.task_done()
         except BaseException as exc:
             if not self.stop.is_set(): self.error=exc
     def next_event(self,deadline):
         while True:
-            if self.error: raise C020Blocked(f'feed fanout UNKNOWN: {type(self.error).__name__}')
+            error=getattr(self,'error',None)
+            if error: raise C020Blocked(f'feed fanout UNKNOWN: {type(error).__name__}')
             remaining=deadline-time.monotonic()
             if remaining<=0: return None
-            try: return self.triggers.get(timeout=min(.1,remaining))
+            try:
+                row=self.triggers.get(timeout=min(.1,remaining))
+                if type(row.get('seq')) is not int:
+                    raise C020Blocked('trigger sequence UNKNOWN after arm; fund sends remain stopped')
+                if row['seq']>self._armed_seq: return row
+                self._prearm_late_dropped+=1
             except queue.Empty: continue
+    def arm_sequence(self):
+        """Atomically advance the trigger cutoff and count older queued events once."""
+        with self._trigger_lock:
+            armed_seq=self.latest_seen_seq
+            q=self.triggers.queue
+            with q.mutex:
+                kept=type(q.queue)()
+                drained=0
+                for row in q.queue:
+                    if type(row.get('seq')) is int and row['seq']>armed_seq: kept.append(row)
+                    else: drained+=1
+                q.queue.clear(); q.queue.extend(kept)
+                q.unfinished_tasks=max(0,q.unfinished_tasks-drained)
+                if q.unfinished_tasks==0: q.all_tasks_done.notify_all()
+                if drained: q.not_full.notify_all()
+            self._armed_seq=armed_seq
+            return armed_seq,drained
     def close(self):
         if getattr(self, '_closed', False): return
         self._closed=True
@@ -277,7 +427,9 @@ class C020Controller:
     deadline_utc: str='2026-10-13T01:15:00Z'
     batch_ids: tuple[str, ...] | None = None
     def run(self) -> dict:
-        sources=verify_v2(); runner_sha=verify_accepted_runner(self.accepted_runner_path)
+        sources=_checked_gate(self.backend,'approved-v2 source SHA','all manifest SHAs match',verify_v2)
+        runner_sha=_checked_gate(self.backend,'runner and companion SHA',ACCEPTED_RUNNER_SHA256,
+                                 lambda:verify_accepted_runner(self.accepted_runner_path))
         plan=build_plan()
         if self.batch_ids is not None:
             allowed={b['id'] for b in plan}
@@ -287,19 +439,21 @@ class C020Controller:
             selected=set(self.batch_ids)
             plan=[b for b in plan if b['id'] in selected]
         # Guard exact own-process/lock state and C021 host package gate before first connection.
-        self.backend.check_feed_processes_and_lock()
-        self.backend.check_unattended_gate()
-        self.backend.check_probe_stop_and_budget()
-        feed=self.backend.start_single_feed_and_recorder(self.deadline_utc)
+        _checked_gate(self.backend,'feed process and lock','clear / correct lock',self.backend.check_feed_processes_and_lock)
+        _checked_gate(self.backend,'host package gate','PASS',self.backend.check_unattended_gate)
+        _checked_gate(self.backend,'PROBE_STOP and shared budget/journal','absent / within limits',self.backend.check_probe_stop_and_budget)
+        feed=_checked_gate(self.backend,'feed source','one accepted source',lambda:self.backend.start_single_feed_and_recorder(self.deadline_utc))
         done=[]
         try:
             for batch in plan:
                 # Re-check every batch; a busy/unknown OS gate blocks further root activation.
-                self.backend.check_unattended_gate()
-                self.backend.check_probe_stop_and_budget()
+                _checked_gate(self.backend,'per-batch host package gate','PASS',self.backend.check_unattended_gate)
+                _checked_gate(self.backend,'per-batch PROBE_STOP and budget/journal','PASS',self.backend.check_probe_stop_and_budget)
                 runner=None
                 try:
-                    prepared=self.backend.prepare_fund_subrun(batch,feed=feed)
+                    prepared=_checked_gate(self.backend,'fresh preflight, evidence, nonce and budget bindings',
+                        'PASS; key unopened; nonce 256 available after reconciliation',
+                        lambda:self.backend.prepare_fund_subrun(batch,feed=feed))
                 except BaseException:
                     # Preparation can fail before a runner exists; release only a lease
                     # for which no nonce has been reserved.
@@ -315,13 +469,25 @@ class C020Controller:
                     runner=build_accepted_runner(self.accepted_runner_path,batch,config=prepared['config'],
                         target_pool=prepared['target_pool'],adapter=guarded,
                         trigger_source=prepared.get('trigger_source',feed),journal=prepared['journal'])
-                    receipt=self.backend.execute_fund_subrun(runner,batch,feed=feed)
+                    if getattr(self.backend,'rehearsal',False):
+                        _record_gate(self.backend,'stop before execute_fund_subrun','execute not called','execute not called')
+                        receipt={'status':'REHEARSAL_READY','batch':batch['id'],'runner_sha256':runner_sha}
+                    else:
+                        receipt=self.backend.execute_fund_subrun(runner,batch,feed=feed)
                 finally:
                     try: self.backend.finish_fund_subrun(batch,runner)
                     finally:
                         executor=getattr(runner,'executor',None)
                         if executor is not None: executor.shutdown(wait=True,cancel_futures=True)
                 done.append({'batch':batch['id'],'receipt':receipt})
+                if getattr(self.backend,'rehearsal',False):
+                    stable=self.backend.verify_shared_journal_unchanged()
+                    _record_gate(self.backend,'shared journal unchanged','same SHA before/after rehearsal',stable)
+                    self.backend.stop_owned_feed_through_gate(feed)
+                    return {'status':'REHEARSAL_READY','sender_status':'UNARMED','feed_connections':1,
+                            'runner_sha256':runner_sha,'v2_source_shas':sources,'batches':done,
+                            'gates':self.backend.gates,'external_feed_network':False,
+                            'signing':False,'broadcast':False}
                 self.backend.notify({'event':'C020_BATCH_COMPLETE','batch':batch['id'],'receipt':receipt})
             self.backend.keep_recording_until(self.deadline_utc,feed=feed,
                                               hourly_gate=self.backend.check_unattended_gate)
@@ -353,6 +519,10 @@ class ProductionBackend:
         self.c=config; self.command=command; self.sleep=sleep; self.clock=monotonic
         self.runner_path=Path(config['runner_path']); self.feed=None; self._wallet_fd=None
         self._active=None; self._runtime=None; self._modules=None
+        self.rehearsal=bool(config.get('_rehearse',False)); self.gates=[]
+    def record_gate(self,name,expected,actual,status='PASS'):
+        self.gates.append({'name':name,'expected':expected,'actual':actual,'status':status})
+    def verify_shared_journal_unchanged(self): return True
     def check_unattended_gate(self): return check_c021_package_gate(run=self.command,lock_path=self.c.get('dpkg_lock_path','/var/lib/dpkg/lock-frontend'))
     def check_feed_processes_and_lock(self):
         p=self.command(['pgrep','-fc','[r]040-rust-feed'],capture_output=True,text=True,check=False)
@@ -387,7 +557,7 @@ class ProductionBackend:
             for row in shared_rows:
                 key=(row.get('task_run_id'),row.get('nonce'))
                 status=row.get('status')
-                if status in {'SETTLED','CONFIRMED','NOT_SENT_DISCARDED'}: unresolved.pop(key,None)
+                if status in {'SETTLED','CONFIRMED','NOT_SENT_DISCARDED','RECONCILED_NOT_ONCHAIN'}: unresolved.pop(key,None)
                 elif status in {'ARMED','INTENT','SIGNED','PENDING','SEND_START','UNKNOWN','CANONICAL_WINNER','RECEIPT','LOSS_ACK','INVALID'}:
                     unresolved[key]=status
         except Exception as exc:
@@ -408,15 +578,21 @@ class ProductionBackend:
         return runner
     def start_single_feed_and_recorder(self, deadline_utc):
         self.check_feed_processes_and_lock(); self.check_unattended_gate()
-        verify_v2(); binary=Path(self.c['sidecar_binary'])
-        if sha256(binary)!=self.c['sidecar_sha256']: raise C020Blocked('R040 binary SHA mismatch')
+        source_shas=verify_v2()
+        for name,digest in source_shas.items(): _record_gate(self,'approved-v2 '+name,V2_SHAS[name],digest)
+        binary=Path(self.c['sidecar_binary']); binary_sha=sha256(binary)
+        if binary_sha!=self.c['sidecar_sha256']: raise C020Blocked('R040 binary SHA mismatch')
+        _record_gate(self,'accepted R040 sidecar SHA',self.c['sidecar_sha256'],binary_sha)
         runtime,_=load_approved_runtime(); self._runtime=runtime
+        if self.rehearsal:
+            runtime.feed_conn_guard.acquire=lambda *_args,**_kwargs:_NoopFeedLease()
         import types
         registry_path=Path(self.c['registry_path'])
         if not registry_path.is_file(): raise C020Blocked('approved selector registry missing')
         args=types.SimpleNamespace(binary=str(binary),registry=str(registry_path),out=self.c['record_root'],
             lock_path=self.c['feed_lock_path'],feed_url_env=self.c.get('source_env_name','RUST_FEED_URL'),
-            duration_seconds=86400,queue_size=int(self.c.get('queue_size',4096)),user_agent='rh-feed/1.0')
+            duration_seconds=86400,queue_size=int(self.c.get('queue_size',4096)),user_agent='rh-feed/1.0',
+            offline_mock=self.rehearsal)
         from datetime import datetime,timezone,timedelta
         requested=datetime.fromisoformat(deadline_utc.replace('Z','+00:00'))
         self.record_until=max(requested,datetime.now(timezone.utc)+timedelta(hours=24)).isoformat().replace('+00:00','Z')
@@ -444,13 +620,16 @@ class ProductionBackend:
             if not config_path.is_file(): raise C020Blocked('root-staged reviewed fund config missing')
             cfg=json.loads(config_path.read_text())
             from scripts.liq_wsnet.r028_funds_path import AppendOnlyJournal, AsyncAppendOnlyJournal
-            journal=AppendOnlyJournal(Path(self.c['shared_journal_path']),self.c['task_run_id'])
+            if self.rehearsal:
+                journal=ReadOnlyR028Journal(Path(self.c['shared_journal_path']),self.c['task_run_id'],
+                    prior_spent=0,cumulative_spent=0,today_trigger_count=0)
+            else: journal=AppendOnlyJournal(Path(self.c['shared_journal_path']),self.c['task_run_id'])
             ledger=runner.validate_budget_ledger(Path(self.c['shared_budget_ledger_path']),Path(self.c['shared_journal_path']))
             own=runner.summarize_r028_journal(Path(self.c['shared_journal_path']))
             journal.ledger_ready=True; journal.cumulative_spent=ledger['cumulative_spent']+own['cumulative_spent']
             journal.today_trigger_count=own['today_trigger_count']; journal.prior_spent=ledger['today_spent']+own['today_spent']
             journal.clock_source_id='CLOCK_MONOTONIC'; journal.machine_id=os.uname().nodename
-            journal=AsyncAppendOnlyJournal(journal)
+            if not self.rehearsal: journal=AsyncAppendOnlyJournal(journal)
             self._active['journal'] = journal
             pools=json.loads(Path(self.c['target_pool_evidence_path']).read_text()).get('candidate_pools')
             pools=pools or [cfg['target_pool']]
@@ -463,10 +642,23 @@ class ProductionBackend:
             if batch_cfg['max_triggers']>20 or not 0<int(self.c.get('batch_deadline_seconds',0))<=1800:
                 raise C020Blocked('batch max-triggers/deadline exceeds C020 bound')
             # Resolve a fresh nonce for each bounded subrun, then bind preflight to
-            # that exact effective config. The immutable adapter still proves both
-            # canonical latest and pending nonce before any key access.
+            # that exact effective config. Nonce allocation follows the actual
+            # sending endpoint; canonical remains an independent read-only check.
             seed_adapter=runner.R011CProductionAdapter(cfg)
-            latest_now=seed_adapter.latest_nonce(self.clock()+30)
+            send_route=seed_adapter.route_by_name.get('rh_official')
+            if not isinstance(send_route,dict):
+                raise C020Blocked('rh_official nonce route missing')
+            try:
+                send_pending=runner.r011._strict_hex_int(seed_adapter.transport.call(
+                    send_route,'eth_getTransactionCount',[seed_adapter.eoa,'pending'],deadline=self.clock()+30),'rh_official pending nonce')
+                send_latest=runner.r011._strict_hex_int(seed_adapter.transport.call(
+                    send_route,'eth_getTransactionCount',[seed_adapter.eoa,'latest'],deadline=self.clock()+30),'rh_official latest nonce')
+            except Exception:
+                raise C020Blocked('rh_official nonce UNKNOWN') from None
+            if send_pending!=send_latest:
+                raise C020Blocked('rh_official pending/latest nonce mismatch')
+            _record_gate(self,'rh_official pending/latest nonce','equal',f'{send_pending}/{send_latest}')
+            latest_now=send_pending
             batch_cfg['starting_nonce']=latest_now
             self._active['allowed_nonces']=range(latest_now,latest_now+batch['n'])
             adapter=runner.R011CProductionAdapter(batch_cfg)
@@ -474,6 +666,8 @@ class ProductionBackend:
             preflight=adapter.preflight()
             if preflight.get('status')!='READ_ONLY_PREFLIGHT' or preflight.get('key_opened') is not False:
                 raise C020Blocked('fresh read-only fund preflight UNKNOWN')
+            _record_gate(self,'fresh canonical/rh_official read-only preflight','PASS; key_opened=false',
+                         json.dumps({k:preflight.get(k) for k in ('status','key_opened','nonce','latest_nonce','chainId')},sort_keys=True))
             effective_config_sha=hashlib.sha256(json.dumps(batch_cfg,sort_keys=True,separators=(',',':'),default=str).encode()).hexdigest()
             proof={'status':'PREFLIGHT_PASS','runner_sha256':verify_accepted_runner(self.runner_path),
                    'config_sha256':runner._config_sha(config_path),'effective_config_sha256':effective_config_sha,
@@ -497,6 +691,8 @@ class ProductionBackend:
                     raise C020Blocked('target-pool evidence does not bind to config')
                 pools=[proved_pool]
             else: raise C020Blocked('unsupported target-pool evidence schema')
+            _record_gate(self,'target-pool and selector evidence binding','matches C028 config',
+                         str(evidence.get('schema')))
             return {'config':batch_cfg,'target_pool':pools,'adapter':adapter,'journal':journal,'trigger_source':feed}
         except BaseException:
             self.abort_fund_preparation()
@@ -580,14 +776,65 @@ class ProductionBackend:
         path=Path(self.c['notify_spool']); path.parent.mkdir(parents=True,exist_ok=True)
         with path.open('a',encoding='utf-8') as f: f.write(json.dumps(event,sort_keys=True)+'\n')
 
+class RehearsalBackend(ProductionBackend):
+    """Production backend with loopback-only feed and isolated lock/output paths."""
+    def __init__(self,config,*,stage_root:Path,fixture:Path,command=subprocess.run):
+        stage_root=Path(stage_root).resolve(); stage_root.mkdir(parents=True,exist_ok=True)
+        staged=dict(config); staged['_rehearse']=True
+        for key,name in {'feed_lock_path':'feed.lock','wallet_lock_path':'wallet.lock',
+                         'record_root':'record','preflight_proof_path':'preflight.json',
+                         'notify_spool':'notify.jsonl','shared_budget_ledger_path':'budget-ledger.json'}.items():
+            staged[key]=str(stage_root/name)
+        staged['source_env_name']='C020_REHEARSE_FEED_URL'
+        self.stage_root=stage_root; self.fixture=Path(fixture); self.mock=None; self._old_env=None
+        self._journal_sha=sha256(Path(config['shared_journal_path']))
+        super().__init__(staged,command=command)
+    def check_feed_processes_and_lock(self):
+        Path(self.c['feed_lock_path']).parent.mkdir(parents=True,exist_ok=True)
+        fd=os.open(self.c['feed_lock_path'],os.O_RDWR|os.O_CREAT,0o600)
+        import fcntl
+        try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except OSError: os.close(fd); raise C020Blocked('rehearsal feed lock busy') from None
+        fcntl.flock(fd,fcntl.LOCK_UN); os.close(fd)
+        if len(str(Path(self.c['record_root'])/'r046-segment-0001.sock').encode())>=104:
+            raise C020Blocked('rehearsal Unix socket path is too long')
+        return 'staging feed lock clear; loopback only'
+    def start_single_feed_and_recorder(self,deadline_utc):
+        self.mock=LoopbackGoldenFeed(self.fixture)
+        env_name=self.c['source_env_name']; self._old_env=os.environ.get(env_name)
+        os.environ[env_name]=self.mock.url
+        try: return super().start_single_feed_and_recorder(deadline_utc)
+        finally:
+            if self._old_env is None: os.environ.pop(env_name,None)
+            else: os.environ[env_name]=self._old_env
+    def prepare_fund_subrun(self,batch,*,feed):
+        result=super().prepare_fund_subrun(batch,feed=feed)
+        if not isinstance(result['journal'],ReadOnlyR028Journal):
+            raise C020Blocked('rehearsal journal writer was selected')
+        return result
+    def verify_shared_journal_unchanged(self):
+        actual=sha256(Path(self.c['shared_journal_path']))
+        if actual!=self._journal_sha: raise C020Blocked('shared journal changed during rehearsal')
+        return actual
+    def stop_owned_feed_through_gate(self,feed):
+        try: super().stop_owned_feed_through_gate(feed)
+        finally:
+            if self.mock: self.mock.close(); self.mock=None
+
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group(required=True)
     mode.add_argument('--verify-only',action='store_true')
     mode.add_argument('--activate',action='store_true',help='root-only authorized runtime; performs live feed and fund operations')
+    mode.add_argument('--rehearse',action='store_true',help='same controller path with loopback feed and staged locks')
     p.add_argument('--config',type=Path,required=True)
     p.add_argument('--runner',type=Path,help='read-only runner override for verify-only')
     p.add_argument('--readiness-json',type=Path,help='root-captured pgrep result; offline validation only')
+    p.add_argument('--rehearse-root',type=Path)
+    p.add_argument('--golden-fixture',type=Path)
+    p.add_argument('--stage-budget-carry-journal',type=Path)
+    p.add_argument('--stage-budget-closure',type=Path)
+    p.add_argument('--stage-budget-validation-journal',type=Path)
     a=p.parse_args(argv)
     config=json.loads(a.config.read_text())
     if config.get('schema')!='c020-production-config-v1': raise C020Blocked('C020 config schema invalid')
@@ -604,6 +851,47 @@ def main(argv=None):
         result=C020Controller(backend,runner_path,config.get('deadline_utc','2026-10-13T01:15:00Z'),
                               tuple(config['batch_ids']) if 'batch_ids' in config else None).run()
         result.update({'mode':'ACTIVATED','network':True,'sender_status':'ARMED_THEN_STOPPED'})
+    elif a.rehearse:
+        if not all((a.rehearse_root,a.golden_fixture,a.stage_budget_carry_journal,
+                    a.stage_budget_closure,a.stage_budget_validation_journal)):
+            raise C020Blocked('rehearse requires staging root, golden fixture, and all stage-budget inputs')
+        if not a.golden_fixture.is_file(): raise C020Blocked('accepted golden fixture unavailable')
+        # The stage-budget helper writes only beneath the isolated rehearsal directory.
+        stage=a.rehearse_root.resolve(); stage.mkdir(parents=True,exist_ok=True)
+        from datetime import datetime,timezone
+        accepted_root=str(runner_path.resolve().parents[2])
+        if accepted_root in sys.path: sys.path.remove(accepted_root)
+        sys.path.insert(0,accepted_root)
+        runpack=importlib.util.spec_from_file_location('_c020_stage_runpack',runner_path.resolve().parents[0]/'r046_runpack.py')
+        if runpack is None or runpack.loader is None: raise C020Blocked('pinned stage-budget module unavailable')
+        runpack_mod=importlib.util.module_from_spec(runpack); runpack.loader.exec_module(runpack_mod)
+        if sha256(runner_path.resolve().parents[0]/'r046_runpack.py')!=ACCEPTED_RUNNER_COMPANION_SHAS['r046_runpack.py']:
+            raise C020Blocked('stage-budget runpack SHA mismatch')
+        dated=datetime.now(timezone.utc).date().isoformat()
+        budget=runpack_mod.stage_budget_ledger(dated_utc=dated,carry_journal=a.stage_budget_carry_journal,
+            canonical_closure=a.stage_budget_closure,output_journal=stage/'budget-carry.jsonl',
+            output_ledger=stage/'budget-ledger.json',validation_journal=a.stage_budget_validation_journal)
+        if budget.get('status')!='PASS': raise C020Blocked('stage-budget did not PASS')
+        config['_rehearse']=True; config['shared_budget_ledger_path']=str(stage/'budget-ledger.json')
+        backend=RehearsalBackend(config,stage_root=stage,fixture=a.golden_fixture)
+        _record_gate(backend,'stage-budget','PASS',json.dumps(budget,sort_keys=True))
+        # Confirm the input config is the C028 generated artifact and contains references only.
+        fund=Path(config['fund_config_path'])
+        if not fund.is_file(): raise C020Blocked('C028 generated fund config unavailable')
+        cfg=json.loads(fund.read_text())
+        if cfg.get('trigger_source')!='feed' or cfg.get('route_arms')!=['rh_official'] or cfg.get('delay_arms_ms')!=[0] or cfg.get('max_triggers')!=20:
+            raise C020Blocked('C028 generated config differs from authorized batch1')
+        _record_gate(backend,'C028 generated config','feed/rh_official/0ms/20', 'PASS')
+        try:
+            result=C020Controller(backend,runner_path,config.get('deadline_utc','2026-10-13T01:15:00Z'),
+                                  ('batch1',)).run()
+        except C020Blocked as exc:
+            backend.record_gate('rehearsal stopped before execute_fund_subrun','all required gates PASS',
+                                f'{type(exc).__name__}: blocked','FAIL')
+            print(json.dumps({'status':'BLOCKED','sender_status':'UNARMED','network':False,
+                              'signing':False,'broadcast':False,'gates':backend.gates},sort_keys=True))
+            return 2
+        result.update({'mode':'REHEARSED','network':False,'sender_status':'UNARMED','staging_root':str(stage)})
     else:
         batch_ids=config.get('batch_ids')
         if batch_ids is not None and (not isinstance(batch_ids,list) or any(not isinstance(x,str) for x in batch_ids)):

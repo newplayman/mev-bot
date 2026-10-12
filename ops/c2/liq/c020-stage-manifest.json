@@ -1,44 +1,222 @@
 {
-  "schema": "c020-offline-stage-v1",
-  "status": "C024_OFFLINE_VALIDATED_REQUIRES_ROOT_REVIEW",
-  "source_allowlist": "c020_approved_v2/",
-  "runner_sha256_required": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
-  "runner_readonly_source": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
-  "runner_mutable": false,
-  "network_used": false,
-  "key_accessed": false,
-  "transactions_sent": false,
-  "v2_source_sha256": {
-    "feed_conn_guard.py": "fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6",
-    "feed_spill_queue.py": "9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd",
-    "r028_feed_provider.py": "210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5",
-    "r040_sidecar_provider.py": "f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151",
-    "r046_recorder.py": "0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
-    "r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
-    "r046_triggered_mode.py": "f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"
+  "historical_runner_pin_superseded": [
+    "accepted_fund_module.sha256 (99f9b550…): historical C024 value, superseded by C032b/C033 runner pin",
+    "c032_candidate.accepted_runner_sha256_unchanged (99f9b550…): historical C032 value, superseded by C032b/C033 runner pin",
+    "c033.runner_immutable_sha_required_unchanged (99f9b550…): historical C033 value, superseded by C032b/C033 runner pin"
+  ],
+  "accepted_fund_module": {
+    "proof_path_field": "preflight_proof_path",
+    "runner_path": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
+    "sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef"
   },
-  "candidate_sha256": {
-    "ops/c2/liq/c020_controller.py": "6c0621dc64974fb6f1fde331104aecdd98ac9213bcfb3e37352ba2a22f59ebb4",
-    "ops/c2/liq/c020_approved_v2/r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
-    "ops/c2/liq/tests/test_c020_controller.py": "8720e0d56fe648dfd0d912dc9dc2fc8e3695c80481f498c38776d89fa3ec5c3e",
-    "ops/c2/liq/tests/test_c020_production_e2e.py": "826c6756cd55ae07d43441e322501853aadd1f5f3c70816f9d8050ebf601397a",
-    "ops/c2/liq/tests/fixtures-c024-golden-event.json": "8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a",
-    "ops/c2/liq/c020-config.template.json": "7b8c1954e88da256aa6d420900ab9603a9dbd177345b7c9868646f608cf17a1e",
-    "ops/c2/liq/tests/test_c024b_import_failrate.py": "c984f4dff48392ada685ac6b4831d3ef1b2000e402f1573465ba5a902dd4a982"
-  },
+  "batch_selection_rule": "Only unique IDs from the accepted BATCHES list; no numeric count override. No batch2 activation in this candidate.",
   "batches": [
     {
+      "delay_ms": 0,
       "id": "batch1",
       "n": 20,
-      "route": "rh_official",
-      "delay_ms": 0
+      "route": "rh_official"
     }
   ],
+  "c024_offline_replay": {
+    "calldata_parse_failures": 11,
+    "difference": -4,
+    "difference_reason": "four registry-hit transactions rejected by approved signed_tx_fields with ValueError: trailing RLP data",
+    "events": 7221,
+    "fixture_rows": 8395,
+    "fixture_sha256": "5d5a8b6a5b8a96a864617c05965bd4455b9022b58a23766410fa802c35d581aa",
+    "heartbeats": 1174,
+    "metadata_registry_hits": 831,
+    "network_used": false,
+    "recorder_metadata_only": true,
+    "recorder_transactions": 7221,
+    "sidecar_started": false,
+    "trigger_spill_file_created": false,
+    "triggers": 827
+  },
+  "c024b_offline": {
+    "controller_sha256": "6c0621dc64974fb6f1fde331104aecdd98ac9213bcfb3e37352ba2a22f59ebb4",
+    "deployment": "not deployed; no batch started",
+    "replay": {
+      "calldata_parse_failures": 11,
+      "events": 7221,
+      "fixture_sha256": "5d5a8b6a5b8a96a864617c05965bd4455b9022b58a23766410fa802c35d581aa",
+      "network_used": false,
+      "triggers": 827
+    },
+    "runtime_sha256": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
+    "tests": "test_c020_controller.py: 22 passed; test_c024b_import_failrate.py: 3 passed",
+    "tests_sha256": "c984f4dff48392ada685ac6b4831d3ef1b2000e402f1573465ba5a902dd4a982"
+  },
+  "c032_candidate": {
+    "accepted_runner_sha256_unchanged": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "arm_queue_rule": "PRE_ARM_DRAIN count=N; consume only seq > armed_seq; existing time/50ms/seqdiff gates retained",
+    "candidate_runner_source_sha256": "023dd5527cbec7083bcb83b42475204f4e002bce974050158d4cad44191c77b7",
+    "candidate_transport_source_sha256": "2d8a3f4d187cc7863ae86aa72b782477fab690c9d6141eec35f8d2edfaa58d28",
+    "deployment": "not deployed; accepted immutable runner source not modified",
+    "http_error_diagnostics": "error_type/http_status/response_body_head<=512B/elapsed_ms/connection_reused/socket_age_s; redacted; fail-closed; one send attempt",
+    "idle_send_reconnect_seconds": 15,
+    "pytest": "NOT RUN: explicit C032 scope prohibits running",
+    "send_socket_liveness": "nonblocking readiness/error/peek check; unknown/unusable socket replaced before send",
+    "status": "CODE_AND_TESTS_WRITTEN_NOT_RUN_BY_EXPLICIT_SCOPE",
+    "test_sha256": {
+      "ops/c2/liq/tests/test_c020_production_e2e.py": "f711ac90196ee2c7a0b344934b70c5ec7b68bf8739480a0745233ba68fe71686",
+      "tests/test_r011_send_prepare.py": "981598231252f7bdb06f1fa85935ba864af3e41ac0bfdd01d765b3f084c6f1fc",
+      "tests/test_r028_trigger_runner.py": "c381906eed8b9ce7ab0207aac9477eae6ae3dba12e7095e42e05ef6863f1ff3f"
+    }
+  },
+  "c032b_fix": {
+    "deployed": false,
+    "failures_fixed": [
+      "send test fake response bodies were str/bytes-incompatible or unreadable on HTTP 429",
+      "next_event tolerates partially constructed sources with missing error attr",
+      "golden arm test initializes accepted runtime",
+      "offline replay source initializes trigger mutex/sequence fields and classifies rows missing from gzip as untriggered UNKNOWN evidence"
+    ],
+    "feed_connected": false,
+    "network_used": false,
+    "replay_helper_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C024/replay_c024.py",
+    "replay_helper_sha256": "27d2a5e83c5440b784ce3a60f73733b17bc6c4181d005d65160e8d5bc02770ce",
+    "signed_or_sent": false,
+    "status": "OFFLINE_TESTS_PASS",
+    "test_tails": {
+      "python3 '/Volumes/My Passport/Local-Migrations/codex-t2/liq/C024/replay_c024.py'": "triggers=827, calldata_parse_failures=11, dispatch_error=null, network_used=false",
+      "python3 -m pytest -q ops/c2/liq/tests/ -k 'not real_cadence'": "47 passed, 1 deselected in 34.01s",
+      "python3 -m pytest -q tests/test_r011_send_prepare.py": "30 passed in 0.41s",
+      "python3 -m pytest -q tests/test_r028_trigger_runner.py": "37 passed in 1.21s"
+    }
+  },
+  "c033_offline": {
+    "artifacts": {
+      "ops/c2/liq/c020_controller.py": "e79dd69d65cec49d10b54ccb71761fd175d4544b63dd7fc6bd153595ab2d9c6e",
+      "ops/c2/liq/tests/test_c020_controller.py": "f6b4eb781798c194b35a20c79c3054969b1d07999cebb6142abf3e0fdb2db824",
+      "scripts/liq_wsnet/r028_funds_path.py": "d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20",
+      "scripts/liq_wsnet/r028_trigger_runner.py": "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974",
+      "scripts/liq_wsnet/r046_runpack.py": "4085c721fdabbed755d6db8411148daf04eb06695b25bd35f27cfe77d1b92616",
+      "scripts/liq_wsnet/reconcile_not_onchain.py": "ad9e3e1c9c49e996ba5194bb39b576ce1f412cf08e1de7f4dbbaa98991d48a39",
+      "tests/test_reconcile_not_onchain.py": "6b4e23cfef6c474175bb463d70244383d67fb8df02371b9c6b68dfb2e08e181b"
+    },
+    "key_or_auth_file_read_during_tests": false,
+    "network_used": false,
+    "new_tests": "tests/test_reconcile_not_onchain.py: 32 passed (C033b final)",
+    "recording_schema": "sealed gzip or newline-terminated plain JSONL; recv_wall_ns / tx_hash / from; C033b inclusive [SEND_START-5s, SEND_START+20s], merged max adjacent gap <=2.0s",
+    "regression": {
+      "ops/c2/liq/tests/ -k 'not real_cadence'": "48 passed, 1 deselected in 40.60s",
+      "tests/test_r011_send_prepare.py": "30 passed in 0.42s",
+      "tests/test_r028_trigger_runner.py": "38 passed in 1.24s"
+    },
+    "rpc_calls_in_tests": "fake only; no RPC endpoint contacted",
+    "rpc_hosts": {
+      "alchemy": "https://robinhood-mainnet.g.alchemy.com/v2",
+      "rh_official": "https://rpc.mainnet.chain.robinhood.com"
+    },
+    "runner_change_reason": "C020 shared-journal budget reducers otherwise leave earlier SIGNED/SEND_START rows unresolved after this new terminal; only terminal classification was added, preserving C032b send-diagnostic and pre-arm-drain changes.",
+    "runner_changed": true,
+    "runner_immutable_sha_required_unchanged": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "status": "OFFLINE_VALIDATED_PENDING_REVIEW",
+    "transactions_signed_or_sent": false
+  },
+  "c033b_fix": {
+    "artifacts": {
+      "scripts/liq_wsnet/r028_funds_path.py": "d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20",
+      "scripts/liq_wsnet/reconcile_not_onchain.py": "ad9e3e1c9c49e996ba5194bb39b576ce1f412cf08e1de7f4dbbaa98991d48a39",
+      "tests/fixtures/c033/feed-20261012T16-0000.jsonl.gz": "4badf470bd8bf02f02651802faf54705b4cbad0593675ee84a9d5fb5febc75cc",
+      "tests/test_r028_trigger_runner.py": "d59c7675ff01baf79699cb6f8a4f5c4d898f6608c6d0abd53df376c3365c51d6",
+      "tests/test_reconcile_not_onchain.py": "6b4e23cfef6c474175bb463d70244383d67fb8df02371b9c6b68dfb2e08e181b"
+    },
+    "deployment": false,
+    "network_rpc_feed_ssh_sign_send_or_shared_journal_write": false,
+    "pre_arm_drain": "Added to AppendOnlyJournal.ALLOWED and AsyncAppendOnlyJournal.DRAIN; real runner + AsyncAppendOnlyJournal(AppendOnlyJournal) integration test proves ARMED and PRE_ARM_DRAIN are durable.",
+    "recording_policy": {
+      "after_send_start_seconds": 20,
+      "before_send_start_seconds": 5,
+      "fixture_size_bytes": 285910,
+      "max_adjacent_gap_seconds": 2.0,
+      "observed_fixture_coverage_seconds": [
+        -6.826104356,
+        30.520098382
+      ],
+      "observed_max_adjacent_gap_seconds_in_required_window": 0.296084969,
+      "positive_fixture": "C031 feed-20261012T16-0000.jsonl.gz; 2,598 rows; fixture SHA256 4badf470bd8bf02f02651802faf54705b4cbad0593675ee84a9d5fb5febc75cc"
+    },
+    "static_guard": "AST guard checks literal R028 journal statuses in runner and controller against AppendOnlyJournal.ALLOWED; confirms INVALID/LOSS_ACK/ROUND_INVALID_SETTLED stay in r011 SafetyJournal and are not R028 statuses.",
+    "status": "OFFLINE_TESTS_PASS_PENDING_REVIEW",
+    "test_tails": {
+      "python3 -m pytest -q ops/c2/liq/tests/ -k 'not real_cadence'": "48 passed, 1 deselected in 36.68s",
+      "python3 -m pytest -q tests/test_r011_send_prepare.py": "30 passed in 0.44s",
+      "python3 -m pytest -q tests/test_r028_trigger_runner.py": "38 passed in 1.24s",
+      "python3 -m pytest -q tests/test_reconcile_not_onchain.py": "32 passed in 0.14s"
+    }
+  },
+  "c033c_fix": {
+    "behavior": {
+      "http_429": "read-only allowlist only; max 2 retries after initial request, delays 0.5s and 1.0s; other statuses fail immediately",
+      "http_errors": "Endpoint label, method, status, and redacted response prefix <=200B emitted to stdout; auth values and key-bearing URLs omitted",
+      "startup_validation": "Missing endpoint env or unreadable/empty Alchemy bearer reference fails with explicit safe message",
+      "user_agent": "rh-probe/1.0 on every RPC request"
+    },
+    "changes": {
+      "scripts/liq_wsnet/reconcile_not_onchain.py": {
+        "new_sha256": "da827ee478876a57ba255002ec14fa485fe0058bc996def214a54e07f60eeba9",
+        "old_sha256": "ad9e3e1c9c49e996ba5194bb39b576ce1f412cf08e1de7f4dbbaa98991d48a39"
+      },
+      "tests/test_reconcile_not_onchain.py": {
+        "new_sha256": "74cae4a4eadb9cad3bb6dfcdf24b3bdece7ad12c39f690df076e8af9c189a858",
+        "old_sha256": "6b4e23cfef6c474175bb463d70244383d67fb8df02371b9c6b68dfb2e08e181b"
+      }
+    },
+    "diagnostic": {
+      "calls": 8,
+      "credentials_printed": false,
+      "interval_seconds_minimum": 1.2,
+      "journal_written": false,
+      "result": "rh_official default UA: eth_blockNumber 403 error code 1010; rh-probe/1.0: 200; default UA transaction lookup: 403 error code 1010; Alchemy five calls: 200, tx/receipt null, nonce pending/latest 0x100",
+      "transaction_sent": false
+    },
+    "status": "OFFLINE_TESTS_PASS; T022 read-only diagnosis completed; no deployment/reconciliation/batch",
+    "tests": {
+      "ops/c2/liq/tests/ -k 'not real_cadence'": "48 passed, 1 deselected",
+      "tests/test_r011_send_prepare.py": "30 passed",
+      "tests/test_r028_trigger_runner.py": "38 passed",
+      "tests/test_reconcile_not_onchain.py": "36 passed"
+    }
+  },
+  "candidate_sha256": {
+    "ops/c2/liq/c020-config.template.json": "7b8c1954e88da256aa6d420900ab9603a9dbd177345b7c9868646f608cf17a1e",
+    "ops/c2/liq/c020_approved_v2/r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
+    "ops/c2/liq/c020_controller.py": "e79dd69d65cec49d10b54ccb71761fd175d4544b63dd7fc6bd153595ab2d9c6e",
+    "ops/c2/liq/tests/fixtures-c024-golden-event.json": "8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a",
+    "ops/c2/liq/tests/test_c020_controller.py": "f6b4eb781798c194b35a20c79c3054969b1d07999cebb6142abf3e0fdb2db824",
+    "ops/c2/liq/tests/test_c020_production_e2e.py": "f711ac90196ee2c7a0b344934b70c5ec7b68bf8739480a0745233ba68fe71686",
+    "ops/c2/liq/tests/test_c024b_import_failrate.py": "c984f4dff48392ada685ac6b4831d3ef1b2000e402f1573465ba5a902dd4a982",
+    "scripts/liq_wsnet/r011_send_prepare.py": "2d8a3f4d187cc7863ae86aa72b782477fab690c9d6141eec35f8d2edfaa58d28",
+    "scripts/liq_wsnet/r028_funds_path.py": "a8d96e1a999fbef045fc2d4c7d1a2ff3dcdbb93302a221e75c6aef8748c00c2f",
+    "scripts/liq_wsnet/r028_trigger_runner.py": "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974",
+    "scripts/liq_wsnet/r046_runpack.py": "4085c721fdabbed755d6db8411148daf04eb06695b25bd35f27cfe77d1b92616",
+    "scripts/liq_wsnet/reconcile_not_onchain.py": "7f37c85ffae8dcba83eef12e4eb0b13dd90ff48ae0d8f0707c8384ddd6b253e0",
+    "tests/test_r011_send_prepare.py": "981598231252f7bdb06f1fa85935ba864af3e41ac0bfdd01d765b3f084c6f1fc",
+    "tests/test_r028_trigger_runner.py": "c381906eed8b9ce7ab0207aac9477eae6ae3dba12e7095e42e05ef6863f1ff3f",
+    "tests/test_reconcile_not_onchain.py": "f83880f0af87c8b9e4498816a765db4763e24ece5015beecec1314938194ef0c"
+  },
   "deployment": "root-only; no live activation command executed by this offline task",
+  "e2e_status": {
+    "negative_case_coverage": "missing raw_tx -> reader UNKNOWN + C020_BLOCKED notify before signing; parser failure counted and omitted from triggers; selector mismatch filtered; trigger queue is bounded RAM-only and fails closed on drop; C024b import failure -> reader UNKNOWN before event dispatch; parse failure ratio >5% at >=50 events -> reader UNKNOWN and existing controller BLOCKED notify path",
+    "positive_input": "real recorded golden sidecar event; raw_tx present; calldata absent; real R046SharedTriggerSource, ProductionBackend, immutable runner; fake Unix socket/transport/signature/broadcast only",
+    "pytest": "test_production_e2e_20_settled_canonical_notify_real_cadence: 1 passed in 605.70s",
+    "required": "ProductionBackend preflight -> immutable R028 batch1 20 -> canonical receipt/nonce/balance/gas reconciliation -> notify spool",
+    "status": "PASS_OFFLINE"
+  },
+  "key_accessed": false,
+  "network_used": false,
+  "root_R4": {
+    "controller_sha256": "f7712a1f6a3098589056cf0d9db8b377c270516464aff91add98e77f51243c8a",
+    "e2e": "5 passed 604.31s",
+    "e2e_test_sha256": "8aa0d3c467b3bd898fe0a7ff3064f638eb7f763f4d6fc65922e1812bbdb9dcbf",
+    "proof_sha256": "9cacdfa9a251d41e71415925ee087b82d290adc93ba61b386bfbec201852e33e",
+    "regression": "58 passed 1 deselected 3.80s"
+  },
   "root_staging_inputs": {
-    "mode": "READ_ONLY_COPY",
-    "stage_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging",
-    "manifest_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/stage-input-manifest.json",
+    "fund_config_rule": "Root generates final fund config with the accepted 06151d32 helper and approved canonical/environment-auth references; staged legacy template is input evidence only.",
     "inputs": [
       {
         "file": "registry.json",
@@ -56,59 +234,27 @@
         "sha256": "82c6ed01883f025b647e34a424bf2545028d9b1618c567984717d230944a2fbf"
       }
     ],
-    "fund_config_rule": "Root generates final fund config with the accepted 06151d32 helper and approved canonical/environment-auth references; staged legacy template is input evidence only."
+    "manifest_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/stage-input-manifest.json",
+    "mode": "READ_ONLY_COPY",
+    "stage_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging"
   },
+  "runner_mutable": false,
+  "runner_readonly_source": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
+  "runner_sha256_required": "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974",
+  "schema": "c020-offline-stage-v1",
   "selected_initial_batch_ids": [
     "batch1"
   ],
-  "batch_selection_rule": "Only unique IDs from the accepted BATCHES list; no numeric count override. No batch2 activation in this candidate.",
-  "accepted_fund_module": {
-    "runner_path": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
-    "sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
-    "proof_path_field": "preflight_proof_path"
-  },
-  "e2e_status": {
-    "required": "ProductionBackend preflight -> immutable R028 batch1 20 -> canonical receipt/nonce/balance/gas reconciliation -> notify spool",
-    "status": "PASS_OFFLINE",
-    "pytest": "test_production_e2e_20_settled_canonical_notify_real_cadence: 1 passed in 605.70s",
-    "positive_input": "real recorded golden sidecar event; raw_tx present; calldata absent; real R046SharedTriggerSource, ProductionBackend, immutable runner; fake Unix socket/transport/signature/broadcast only",
-    "negative_case_coverage": "missing raw_tx -> reader UNKNOWN + C020_BLOCKED notify before signing; parser failure counted and omitted from triggers; selector mismatch filtered; trigger queue is bounded RAM-only and fails closed on drop; C024b import failure -> reader UNKNOWN before event dispatch; parse failure ratio >5% at >=50 events -> reader UNKNOWN and existing controller BLOCKED notify path"
-  },
-  "root_R4": {
-    "controller_sha256": "f7712a1f6a3098589056cf0d9db8b377c270516464aff91add98e77f51243c8a",
-    "e2e_test_sha256": "8aa0d3c467b3bd898fe0a7ff3064f638eb7f763f4d6fc65922e1812bbdb9dcbf",
-    "proof_sha256": "9cacdfa9a251d41e71415925ee087b82d290adc93ba61b386bfbec201852e33e",
-    "e2e": "5 passed 604.31s",
-    "regression": "58 passed 1 deselected 3.80s"
-  },
-  "c024_offline_replay": {
-    "fixture_sha256": "5d5a8b6a5b8a96a864617c05965bd4455b9022b58a23766410fa802c35d581aa",
-    "fixture_rows": 8395,
-    "events": 7221,
-    "heartbeats": 1174,
-    "recorder_transactions": 7221,
-    "calldata_parse_failures": 11,
-    "metadata_registry_hits": 831,
-    "triggers": 827,
-    "difference": -4,
-    "difference_reason": "four registry-hit transactions rejected by approved signed_tx_fields with ValueError: trailing RLP data",
-    "recorder_metadata_only": true,
-    "trigger_spill_file_created": false,
-    "network_used": false,
-    "sidecar_started": false
-  },
-  "c024b_offline": {
-    "runtime_sha256": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
-    "controller_sha256": "6c0621dc64974fb6f1fde331104aecdd98ac9213bcfb3e37352ba2a22f59ebb4",
-    "tests_sha256": "c984f4dff48392ada685ac6b4831d3ef1b2000e402f1573465ba5a902dd4a982",
-    "tests": "test_c020_controller.py: 22 passed; test_c024b_import_failrate.py: 3 passed",
-    "replay": {
-      "fixture_sha256": "5d5a8b6a5b8a96a864617c05965bd4455b9022b58a23766410fa802c35d581aa",
-      "events": 7221,
-      "calldata_parse_failures": 11,
-      "triggers": 827,
-      "network_used": false
-    },
-    "deployment": "not deployed; no batch started"
+  "source_allowlist": "c020_approved_v2/",
+  "status": "C024_OFFLINE_VALIDATED_REQUIRES_ROOT_REVIEW",
+  "transactions_sent": false,
+  "v2_source_sha256": {
+    "feed_conn_guard.py": "fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6",
+    "feed_spill_queue.py": "9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd",
+    "r028_feed_provider.py": "210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5",
+    "r040_sidecar_provider.py": "f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151",
+    "r046_recorder.py": "0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
+    "r046_runtime.py": "95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
+    "r046_triggered_mode.py": "f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"
   }
 }
