@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Read-only daily S1 ledger reconciliation against receipts and current balances."""
 from __future__ import annotations
-import argparse,datetime,json,sys,urllib.error,urllib.parse,urllib.request
+import argparse,datetime,json,sys,urllib.error,urllib.parse,urllib.request,ipaddress
 from pathlib import Path
 from s1_gates import S1GateError,SerializedEndpointGate,realized_profit_from_receipt
 
 UA="c112-s1-reconcile/1.0"
-def rpc(url,method,params):
+def rpc(url,method,params,timeout=15):
     body=json.dumps({"jsonrpc":"2.0","id":1,"method":method,"params":params}).encode()
     req=urllib.request.Request(url,body,{"Content-Type":"application/json","User-Agent":UA})
-    with urllib.request.urlopen(req,timeout=15) as response: data=json.loads(response.read())
+    with urllib.request.urlopen(req,timeout=timeout) as response: data=json.loads(response.read())
     if "error" in data:raise RuntimeError(f"RPC {method} returned error")
     return data["result"]
 def token_balance(raw:str)->int:return int(raw,16)
@@ -49,23 +49,30 @@ def main()->int:
     ap=argparse.ArgumentParser();ap.add_argument("--config",type=Path,required=True);ap.add_argument("--work-dir",type=Path,required=True)
     ap.add_argument("--day",default=datetime.datetime.now(datetime.timezone.utc).date().isoformat());a=ap.parse_args()
     cfg=json.loads(a.config.read_text());url=cfg["rpc_endpoints"][0];gate=SerializedEndpointGate()
+    rpc_timeout=600 if cfg.get("anvil_rehearsal") is True else 15
+    def rpc_request(method,params):return rpc(url,method,params,timeout=rpc_timeout)
     parsed=urllib.parse.urlparse(url)
-    if parsed.scheme!="https" or parsed.hostname not in {x.lower() for x in cfg["live_endpoint_hosts"]}:raise RuntimeError("RPC HTTPS/host gate failed")
-    if int(gated(gate,lambda:rpc(url,"eth_chainId",[])),16)!=8453:raise RuntimeError("RPC chain is not Base")
+    if cfg.get("anvil_rehearsal") is True:
+        try: is_loopback=parsed.hostname is not None and ipaddress.ip_address(parsed.hostname).is_loopback
+        except ValueError: is_loopback=parsed.hostname=="localhost"
+        if parsed.scheme!="http" or not is_loopback or parsed.hostname not in {x.lower() for x in cfg["live_endpoint_hosts"]}:
+            raise RuntimeError("Anvil rehearsal RPC must be allowlisted loopback HTTP")
+    elif parsed.scheme!="https" or parsed.hostname not in {x.lower() for x in cfg["live_endpoint_hosts"]}:raise RuntimeError("RPC HTTPS/host gate failed")
+    if int(gated(gate,lambda:rpc_request("eth_chainId",[])),16)!=8453:raise RuntimeError("RPC chain is not Base")
     result_path=a.work_dir/"results.jsonl";fee_path=a.work_dir/"fees.jsonl"
     results=[json.loads(x) for x in result_path.read_text().splitlines() if x.strip()] if result_path.exists() else []
     fees=[json.loads(x) for x in fee_path.read_text().splitlines() if x.strip()] if fee_path.exists() else []
     for row in results:
         if row.get("utc_day")==a.day and row.get("tx_hash"):
-            row["receipt"]=gated(gate,lambda h=row["tx_hash"]:rpc(url,"eth_getTransactionReceipt",[h])) or {}
+            row["receipt"]=gated(gate,lambda h=row["tx_hash"]:rpc_request("eth_getTransactionReceipt",[h])) or {}
     out=reconcile_rows(results,fees,a.day,cfg["contract_address"],cfg["loan_token_decimals_by_address"],cfg["loan_token_usd_by_address"],float(cfg["eth_usd"]))
-    wallet=cfg["wallet_address"];out["wallet_eth_wei"]=str(int(gated(gate,lambda:rpc(url,"eth_getBalance",[wallet,"latest"])),16))
+    wallet=cfg["wallet_address"];out["wallet_eth_wei"]=str(int(gated(gate,lambda:rpc_request("eth_getBalance",[wallet,"latest"])),16))
     token_balances={}
     for address in [cfg["contract_address"],wallet]:
         token_balances[address]={}
         for token in cfg["loan_token_addresses"]:
-            call={"to":token,"data":"0x70a08231"+"0"*24+address.lower().removeprefix("0x")}
-            raw=gated(gate,lambda c=call:rpc(url,"eth_call",[c,"latest"]))
+            token_call={"to":token,"data":"0x70a08231"+"0"*24+address.lower().removeprefix("0x")}
+            raw=gated(gate,lambda c=token_call:rpc_request("eth_call",[c,"latest"]))
             token_balances[address][token]=str(token_balance(raw))
     out["token_balances_raw"]=token_balances
     baseline=a.work_dir/f"opening_balances-{a.day}.json"

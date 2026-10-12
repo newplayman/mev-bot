@@ -99,7 +99,7 @@ def start_anvil(fork_url: str, block: int) -> tuple[subprocess.Popen, str, str]:
     proc = subprocess.Popen(
         [executable, "--fork-url", fork_url, "--fork-block-number", str(block),
          "--chain-id", "8453", "--accounts", "1", "--host", "127.0.0.1",
-         "--port", str(port)],
+         "--port", str(port), "--timeout", "600000", "--retries", "10"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
     )
     url = f"http://127.0.0.1:{port}"
@@ -145,14 +145,14 @@ def install_local_feed(url: str) -> None:
     # only into this process's Anvil state; the fixture is never used against a public endpoint.
     now = int(time.time())
     runtime = (
-        "6001600052" + f"65{CHAINLINK_PRICE_USD_8:010x}" + "602052" +
+        "6001600052" + f"65{CHAINLINK_PRICE_USD_8:012x}" + "602052" +
         "60" + f"{now:02x}" + "606052" + "6001608052" + "60a06000f3"
     )
     if now > 255:
         # Push the timestamp as the shortest immediate, up to uint64.
         encoded = now.to_bytes((now.bit_length() + 7) // 8, "big").hex()
-        runtime = "6001600052" + f"65{CHAINLINK_PRICE_USD_8:010x}" + "602052" + \
-            f"6{len(encoded):x}{encoded}" + "606052" + "6001608052" + "60a06000f3"
+        runtime = "6001600052" + f"65{CHAINLINK_PRICE_USD_8:012x}" + "602052" + \
+            f"{0x5f + len(encoded) // 2:02x}{encoded}" + "606052" + "6001608052" + "60a06000f3"
     rpc_call(url, "anvil_setCode", [CHAINLINK_TEST_FEED, "0x" + runtime])
 
 
@@ -251,7 +251,7 @@ def base_config(root: Path, url: str, account: Account, *, work_name: str,
         "loan_token_usd_by_address": {usdc.lower(): 1.0},
         "s0_ledger_path": str(root / "s0-reference.jsonl"),
         "eth_usd": 3000, "eth_usd_feed_address": CHAINLINK_TEST_FEED,
-        "eth_usd_feed_decimals": 8, "gas_limit": 700_000,
+        "eth_usd_feed_decimals": 8, "gas_limit": 1_000_000,
         "expected_l1_fee_wei": 0, "revert_probability": 0.5,
         "min_balance_wei": 0, "daily_gas_limit_usd": 4,
         "priority_cap_wei": 2_000_000_000, "deployment_priority_fee_wei": 1_000_000_000,
@@ -498,7 +498,7 @@ def run_rehearsal(fork_url: str) -> dict:
             result = result_rows[-1]
             receipt = result["receipt"]
             if summary.get("successes") != 1 or int(result["status"]) != 1:
-                raise AssertionError("S1 idx128 did not mine with status=1")
+                raise AssertionError("S1 idx128 did not mine with status=1: " + json.dumps({"summary": summary, "status": result.get("status"), "gas_used": result.get("gas_used"), "tx_hash": result.get("tx_hash")}, default=str)[:800])
             profit_raw = token_balance(url, loan, deployment["contract"])
             profit_delta = profit_raw
             if not 4_480_000_000 <= profit_delta <= 8_320_000_000:
@@ -521,7 +521,8 @@ def run_rehearsal(fork_url: str) -> dict:
             if reconcile.get("reconciled") is not True:
                 raise AssertionError("reconcile_daily reported unknown or unreconciled rows")
             deltas = reconcile.get("balance_deltas_raw", {})
-            contract_delta = int(deltas[deployment["contract"]][loan])
+            contract_deltas = {k.lower(): v for k, v in deltas[deployment["contract"]].items()}
+            contract_delta = int(contract_deltas[loan.lower()])
             wallet_eth_delta = int(deltas["wallet_eth_wei"])
             fee_wei = int(result["total_fee_wei"])
             if contract_delta != profit_delta:

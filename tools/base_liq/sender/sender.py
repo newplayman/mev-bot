@@ -371,6 +371,10 @@ class Sender:
 
     def endpoint_rpc(self, endpoint: str, method: str, params: list[Any]) -> Any:
         try:
+            if self.config.get("anvil_rehearsal") is True:
+                if self.s1_live:
+                    return self.s1_connection_gate.call(lambda: rpc(endpoint,method,params,timeout=600))
+                return rpc(endpoint, method, params, timeout=600)
             if self.s1_live:
                 return self.s1_connection_gate.call(lambda: rpc(endpoint,method,params))
             return rpc(endpoint, method, params)
