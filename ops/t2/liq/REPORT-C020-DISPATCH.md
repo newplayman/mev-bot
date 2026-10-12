@@ -1,0 +1,12 @@
+[DONE] C020完整规格已读、实现已派；根只读预飞PASS，尚未开跑
+- medium PID47499/独立guard47500至2026-10-12T07:19:25.404408+00:00；新worktree wt-liq-c020-feed-record-probe，message liq: C020。
+- root新机18.188.1.151核其他feed/runner=[]、PROBE_STOP=false/FEED_FROZEN=false；C006attempts=[]/pending0/仍守候。
+- v2 sidecar完整SHA4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25；旧pack ea4f不是本次资金runner。
+- accepted06151d32 runner99f9b550…仍不改；root06:46:50Z真实只读PREFLIGHT_PASS/key_opened=false/nonce256，配置SHA116c432c…。
+- 根仅预备路径~/ohio_research/c020-root-readiness-20261012T0645Z，不把这个只读预备PF当尚未交付控制器的最终放行。
+- 实现一个v2连接供全量小时滚动录制与20+20+20探针；≤6尝试/h、300s退避、1并发、4xx永久freeze不重试，写入不阻塞读取。
+- 批1官方20/0ms；批2两次20，用delay[0,0,8,8]×route[official,BR,official,BR]交叉四格各10，防两格伪覆盖。
+- 钱包锁~/ohio_research/probe-wallet.lock，carry ledger与C006共journal timed-journal.jsonl不拆预算；日1USD/累计3USD两线合计。
+- 每批新配置+独立PF/真实SHA/前后canonical对账，UNKNOWN停不重试/不释放nonce；24h记录gap/重连/丢弃，批完15min内notify。
+- 全量逐笔CSV/journal/同块对手经实际套利证明配对，n0写DEGENERATE/未知不装作赢率；初版10/13 01Z前供c2终判。
+- 实现验收与最终启动仍在途；目前0新feed连接/0签名/0广播，不冒称已开跑。调度证据T001/C020-DISPATCH-ROOT-READINESS.json。

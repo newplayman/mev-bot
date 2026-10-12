@@ -1,0 +1,34 @@
+{
+  "utc": "2026-10-12T06:48:33.468050+00:00",
+  "dispatch": {
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-c020-feed-record-probe",
+    "model": "gpt-6-luna",
+    "reasoning_effort": "medium",
+    "deadline_utc": "2026-10-12T07:19:25.404408+00:00",
+    "task": "C020-feed-record-probe-medium",
+    "out": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-medium/SPEC.md",
+    "start_utc": "2026-10-12T06:44:25.404408+00:00",
+    "rationale": "Explicit user C020 implement/run true funds orchestration; approved immutable runner/single feed",
+    "worker_pid": 47499,
+    "wrapper_pid": 47498,
+    "independent_guard_pid": 47500
+  },
+  "root_precheck": {
+    "host": "18.188.1.151",
+    "active_other_feed_processes": [],
+    "PROBE_STOP": false,
+    "FEED_FROZEN": false,
+    "C006_attempts": [],
+    "C006_pending": 0,
+    "runner_sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "sidecar_sha256": "4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25",
+    "read_only_preflight": "PREFLIGHT_PASS 2026-10-12T06:46:50.424032Z",
+    "config_sha256": "116c432ce35088e077c08fffe535294d33615b4377432aeba121ad77dbb0f3a2",
+    "key_opened": false,
+    "nonce": 256
+  },
+  "controller_started": false,
+  "feed_connected": false,
+  "broadcasts": 0
+}
