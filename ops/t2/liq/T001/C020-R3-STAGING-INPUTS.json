@@ -1,0 +1,28 @@
+{
+  "captured_utc": "2026-10-12T07:49:33.682312+00:00",
+  "host": "18.188.1.151",
+  "mode": "READ_ONLY_COPY",
+  "inputs": [
+    {
+      "file": "registry.json",
+      "remote_source": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/registry.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/registry.json",
+      "sha256": "407f9c8c47bbe571d19c809ec98f76c24931056777bf836b03ed48667f140a1f",
+      "bytes": 1385
+    },
+    {
+      "file": "target-pool-evidence.json",
+      "remote_source": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/target-pool-evidence.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/target-pool-evidence.json",
+      "sha256": "f3c8a8a82bb34feeb0e36721aaf89aa4932dfadc6f737ab95dca1785d655d1bb",
+      "bytes": 265818
+    },
+    {
+      "file": "r028-live-config.template.json",
+      "remote_source": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/r028-live-config.template.json",
+      "local_copy": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/r028-live-config.template.json",
+      "sha256": "82c6ed01883f025b647e34a424bf2545028d9b1618c567984717d230944a2fbf",
+      "bytes": 4839
+    }
+  ]
+}
