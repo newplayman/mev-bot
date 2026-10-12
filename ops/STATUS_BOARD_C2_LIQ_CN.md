@@ -47,3 +47,4 @@
 | 2026-10-12T05:36Z | c2-liq | C019 ACCEPT：C006 守候常驻化上线（Ohio supervisor 116901、Mac 10099），续期实证、仅 PROBE_STOP、日 20 次/gas 闸门跨轮；断档 05:13–05:23Z 无发送 |
 | 2026-10-12T06:50Z | c2-liq | 新机自动升级重启 ssh/网络 → C006 Mac 监督器 fail-closed 停（镜像/桥停）；建议 C020 等 apt 结束再连 feed；已 ESCALATE |
 | 2026-10-12T09:20Z | c2-liq | tmux 重启接续：codex 恢复核批1；C006 Mac 监督器 09:13Z EPERM 死（Ohio 续期中），批1后按 C021 恢复；守护/提醒存活 |
+| 2026-10-12T10:50Z | c2-liq | 接手令：C023 批1 0 触发诊断派 agy(82752)；LC-B RUNNING（80901，断档无存续新币）；C017 输入齐全 |
