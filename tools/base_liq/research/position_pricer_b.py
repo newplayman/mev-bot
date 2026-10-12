@@ -449,7 +449,9 @@ def quote_positions(producer: QuoteProducer, rpc: BudgetedRpc, state: dict[str, 
 
 def _write_rpc_log(rpc: BudgetedRpc, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"endpoint": ENDPOINT, "requests_sent": rpc.seq, "log": rpc.log},
+    # c2 fix: shared gates (SharedRpcGate / RoundBudgetedRpc) may lack .log/.seq; never crash the pipeline on logging.
+    log = list(getattr(rpc, "log", None) or [])[-2000:]
+    path.write_text(json.dumps({"endpoint": ENDPOINT, "requests_sent": getattr(rpc, "seq", None), "log": log},
                                indent=1, sort_keys=True), encoding="utf-8")
 
 

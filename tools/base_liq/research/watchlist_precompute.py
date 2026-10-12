@@ -58,6 +58,7 @@ class SharedRpcGate(SerializedRpc):
     def __init__(self, url: str = pb.ENDPOINT, max_rps: float = DEFAULT_MAX_RPS, timeout_s: float = 12.0):
         super().__init__(url, max_rps=max_rps, timeout_s=timeout_s)
         self.rate_limit_until: float = 0.0
+        self.log: list[dict[str, Any]] = []  # c2 fix: pb._write_rpc_log compatibility (bounded below)
 
     def trip_429(self, duration_s: float = RATE_LIMIT_429_SLEEP_S) -> None:
         self.rate_limit_until = time.monotonic() + duration_s
@@ -70,6 +71,8 @@ class SharedRpcGate(SerializedRpc):
         if now < self.rate_limit_until:
             wait_s = self.rate_limit_until - now
             raise GateTrip(f"HTTP 429 rate limit active; cooldown remaining {wait_s:.1f}s")
+        self.log.append({"method": method, "params": params})
+        del self.log[:-2000]
         try:
             return super().request(method, params)
         except GateTrip as exc:

@@ -732,3 +732,21 @@ class WatchlistPrecomputeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class C2RealGateLogCompatTests(unittest.TestCase):
+    """c2 2026-10-12: pipeline crashed with AttributeError 'SharedRpcGate' object has no attribute 'log'."""
+
+    def test_write_rpc_log_accepts_real_shared_and_round_gates(self):
+        import tempfile
+        from pathlib import Path as _P
+        from research import position_pricer_b as _pb
+        from research import watchlist_precompute as _wp
+        gate = _wp.SharedRpcGate()
+        wrapped = _wp.RoundBudgetedRpc(gate, max_requests=10)
+        with tempfile.TemporaryDirectory() as d:
+            for obj in (gate, wrapped, object()):
+                out = _P(d) / "rpc_log.json"
+                _pb._write_rpc_log(obj, out)
+                self.assertTrue(out.is_file())
+        self.assertEqual(gate.log, [])
