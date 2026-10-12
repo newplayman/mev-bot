@@ -40,7 +40,7 @@ class ProbeUnitTests(unittest.TestCase):
 
     def test_flashblock_receipt_hashes_in_dict_keys_are_collected(self):
         tx_hash = "0x" + "ab" * 32
-        payload = {"index": 4, "metadata": {"receipts": {tx_hash: {"status": "0x1"}}}}
+        payload = {"index": 4, "metadata": {"receipts": {tx_hash[2:].upper(): {"status": "0x1"}}}}
         self.assertIn(tx_hash, raw_hashes(payload))
 
     def test_fb_target_index_rotates_zero_through_ten(self):
@@ -157,13 +157,15 @@ class AnvilSmokeTest(unittest.TestCase):
                     return original_rpc(*args)
                 def watched_send(*args):
                     self.assertEqual(rpc_calls, [], "RPC occurred between signal receipt and send")
-                    return original_send(*args)
+                    sent_hash = original_send(*args)
+                    runner.fb_seen[sent_hash.lower()] = 7
+                    return sent_hash
                 with patch("probe.rpc", side_effect=watched_rpc), patch("probe.send_rpc", side_effect=watched_send):
                     row = runner.transact({"channel": "nh", "block": 0, "fb_index": None,
                                            "recv_ns": time.time_ns(), "base_fee": runner.cache["base_fee"]})
                 self.assertEqual(row["R"], row["block"])
                 self.assertEqual(row["gas_used"], 21000)
-                self.assertEqual(row["included_fb_index"], None)
+                self.assertEqual(row["included_fb_index"], 7)
                 record = json.loads((root / "run" / "results.jsonl").read_text())
                 self.assertEqual(record["signal_channel"], "nh")
                 self.assertEqual(record["l1_fee_wei"], 0)

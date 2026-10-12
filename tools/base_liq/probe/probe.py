@@ -31,17 +31,28 @@ def send_rpc(url: str, method: str, params: list[Any]) -> Any:
 
 def raw_hashes(value: Any) -> set[str]:
     found: set[str] = set()
-    if isinstance(value, str) and value.startswith("0x") and len(value) == 66:
-        found.add(value.lower())
+    if isinstance(value, str):
+        canonical = normalize_hash(value)
+        if canonical is not None:
+            found.add(canonical)
     elif isinstance(value, list):
         for v in value:
             found |= raw_hashes(v)
     elif isinstance(value, dict):
         for k, v in value.items():
-            if isinstance(k, str) and k.startswith("0x") and len(k) == 66:
-                found.add(k.lower())
+            if isinstance(k, str):
+                canonical = normalize_hash(k)
+                if canonical is not None:
+                    found.add(canonical)
             found |= raw_hashes(v)
     return found
+
+
+def normalize_hash(value: str) -> str | None:
+    raw = value[2:] if value.startswith(("0x", "0X")) else value
+    if len(raw) != 64 or any(char not in "0123456789abcdefABCDEF" for char in raw):
+        return None
+    return "0x" + raw.lower()
 
 
 def base_fee_from(payload: dict[str, Any]) -> int | None:
@@ -214,6 +225,10 @@ class Probe:
             raise RuntimeError("transaction receipt timeout (30s)")
         if int(receipt.get("status", "0x1"), 16) != 1:
             raise RuntimeError("transaction reverted; stopping without retry")
+        # Receipt notification can race the flashblocks listener; wait briefly for its receipt-key index.
+        index_deadline = time.monotonic() + 2
+        while tx_hash.lower() not in self.fb_seen and time.monotonic() < index_deadline:
+            time.sleep(0.01)
         block_number = int(receipt["blockNumber"], 16)
         gas_used = int(receipt["gasUsed"], 16)
         effective = int(receipt.get("effectiveGasPrice", hex(base_fee)), 16)
