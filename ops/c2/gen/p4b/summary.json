@@ -1,0 +1,80 @@
+{
+  "densest_window": {
+    "duration_seconds": 600,
+    "end_block": 52341843,
+    "events_count": 462,
+    "span_blocks": 300,
+    "start_block": 52341544
+  },
+  "estimated_win_share": {
+    "total_sample_gross_usd": 141999.93,
+    "win_count": 265,
+    "win_gross_share_pct": 14.92,
+    "win_gross_usd": 21180.33,
+    "win_profit_est_usd": 20636.48,
+    "win_share_pct": 57.36
+  },
+  "generated_at_utc": "2026-10-12T14:14:37.512232+00:00",
+  "limits_and_unknowns": {
+    "broadcast_status": "broadcast=false for all transactions",
+    "historical_fb_boundary": "tx_index / total_tx subblock proxy used for historical flashblock index",
+    "signer_key": "Temporary test key (chmod 600, non-production)",
+    "unknown_fields": [
+      "mempool_private_flow",
+      "exact_flashblock_bundle_builder_delay"
+    ]
+  },
+  "placement_breakdown": {
+    "opponent_lead_delta_lt_0": 180,
+    "our_lead_delta_gt_0": 228,
+    "same_flashblock_delta_eq_0": 54
+  },
+  "placement_delta_distribution": {
+    "delta_-1": 134,
+    "delta_-2": 31,
+    "delta_-3": 10,
+    "delta_-4": 4,
+    "delta_-5": 1,
+    "delta_0": 54,
+    "delta_1": 45,
+    "delta_2": 73,
+    "delta_3": 29,
+    "delta_4": 19,
+    "delta_5": 29,
+    "delta_6": 9,
+    "delta_7": 13,
+    "delta_8": 11
+  },
+  "pricing_accuracy": {
+    "mean_absolute_error_usd": 44.7,
+    "sample_first_event_c107": 13997.19,
+    "sample_first_event_est": 25501.57
+  },
+  "priority_fee_comparison": {
+    "our_bidding_rule": "min(10% * est_profit, $1.50)",
+    "our_fee_greater_or_equal_count": 229,
+    "our_fee_greater_or_equal_pct": 49.57
+  },
+  "queue_latency_ms": {
+    "max": 690.805,
+    "p50": 155.072,
+    "p90": 479.261,
+    "p95": 542.351,
+    "p99": 644.667
+  },
+  "rpc_gate_stats": {
+    "count_429": 0,
+    "endpoint": "https://mainnet.base.org",
+    "request_limit": 1500,
+    "total_requests": 0,
+    "trip_reason": "none",
+    "tripped": false
+  },
+  "task": "P4b 10/08 Crash Wave Timed Replay (k=1) + G3a Pricing",
+  "timing_replay": {
+    "burst_density_queueing": true,
+    "inter_event_delay_preserved": true,
+    "speedup_factor_k": 1.0,
+    "wall_clock_elapsed_s": 536.144
+  }
+}
