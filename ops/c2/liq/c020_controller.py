@@ -23,6 +23,10 @@ V2_SHAS = {
  "r046_recorder.py":"0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
  "r046_runtime.py":"95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c",
  "r046_triggered_mode.py":"f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"}
+RUNTIME_DEPENDENCY_SHAS = {
+ "tools/feed_recorder.py":"38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27",
+ "tools/r029_offline_decoder.py":"1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de",
+ "tools/onchain_research/keccak_topic.py":"b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e"}
 BATCHES = (
  {"id":"batch1","n":20,"routes":["rh_official"]*20,"delays_ms":[0]*20},
  {"id":"batch2a","n":20,"routes":["rh_official","blockrazor_us","rh_official","blockrazor_us"]*5,"delays_ms":[0,0,8,8]*5},
@@ -147,6 +151,12 @@ def verify_v2(directory: Path=APPROVED) -> dict:
     actual={name:sha256(directory/name) for name in V2_SHAS if (directory/name).is_file()}
     if set(actual)!=set(V2_SHAS) or actual!=V2_SHAS:
         raise C020Blocked('approved-v2 source missing or SHA mismatch')
+    repo_root=Path(directory).resolve().parents[3]
+    dependencies={name:sha256(repo_root/name) for name in RUNTIME_DEPENDENCY_SHAS
+                  if (repo_root/name).is_file()}
+    if set(dependencies)!=set(RUNTIME_DEPENDENCY_SHAS) or dependencies!=RUNTIME_DEPENDENCY_SHAS:
+        raise C020Blocked('approved-v2 runtime dependency missing or SHA mismatch')
+    actual.update(dependencies)
     return actual
 
 def verify_accepted_runner(path: Path) -> str:
@@ -602,7 +612,9 @@ class ProductionBackend:
     def start_single_feed_and_recorder(self, deadline_utc):
         self.check_feed_processes_and_lock(); self.check_unattended_gate()
         source_shas=verify_v2()
-        for name,digest in source_shas.items(): _record_gate(self,'approved-v2 '+name,V2_SHAS[name],digest)
+        for name,digest in source_shas.items():
+            expected=V2_SHAS.get(name,RUNTIME_DEPENDENCY_SHAS.get(name))
+            _record_gate(self,'approved-v2 '+name,expected,digest)
         binary=Path(self.c['sidecar_binary']); binary_sha=sha256(binary)
         if binary_sha!=self.c['sidecar_sha256']: raise C020Blocked('R040 binary SHA mismatch')
         _record_gate(self,'accepted R040 sidecar SHA',self.c['sidecar_sha256'],binary_sha)

@@ -140,6 +140,20 @@ def test_gate_report_never_serializes_auth_reference_from_prepared_config():
     assert auth_ref not in json.dumps(backend.gates)
     assert backend.gates[0]['actual'].startswith('{"adapter_type"')
 
+def test_verify_v2_pins_python_runtime_dependencies(tmp_path):
+    import shutil
+    approved=tmp_path/'ops/c2/liq/c020_approved_v2'; approved.mkdir(parents=True)
+    for name in c.V2_SHAS:
+        shutil.copyfile(c.APPROVED/name,approved/name)
+    for name in c.RUNTIME_DEPENDENCY_SHAS:
+        target=tmp_path/name; target.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(ROOT/name,target)
+    verified=c.verify_v2(approved)
+    assert all(verified[name]==sha for name,sha in c.RUNTIME_DEPENDENCY_SHAS.items())
+    (tmp_path/'tools/feed_recorder.py').write_text('changed')
+    with pytest.raises(c.C020Blocked,match='runtime dependency'):
+        c.verify_v2(approved)
+
 
 def test_controller_fail_closed_path_emits_blocked_notification():
     class UnknownFeedBackend(FakeBackend):
