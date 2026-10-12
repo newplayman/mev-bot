@@ -39,3 +39,4 @@
 | 2026-10-12T12:30Z | base2 缩窗重启(2窗,14h,80000请求) | 二级操作 | U26D run_base3.sh | RUNNING | base2.log |
 | 2026-10-12T12:30Z | NAVI 日跑在新tmux重启 | 二级 | Mac PID 62152,下次10/13 07:10Z | RUNNING | REPORT-C-003.md §3 |
 | 2026-10-12T12:30Z | T108 补跑方案(明晨07:00Z写盘失败时) | 见REPORT-C-003 §3;重启由一级/用户 | - | PENDING_L1 | REPORT-C-003.md |
+| 2026-10-12T12:45Z | 一级裁决:T108暂不重启 | 明早07:31Z一级核对产出;写盘失败则按REPORT-C-003 §3在U26D只读补跑(我执行);N-D新采集(PID60455)与base2补窗继续盯;base2守护guard_base2.sh | - | ACK | INBOX |
