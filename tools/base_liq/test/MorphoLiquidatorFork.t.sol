@@ -64,7 +64,8 @@ contract MorphoLiquidatorForkTest {
         route.hops = new RouteHop[](1);
         route.hops[0] = _hop(pool, mp.collateralToken);
         MorphoLiquidator liquidator = new MorphoLiquidator(address(this), MORPHO);
-        liquidator.liquidate(mp, IDX94_BORROWER, 6_027_321, route, 0);
+        // WETH loan token: ceil($5 / $3,000 per ETH) in 18-decimal base units.
+        liquidator.liquidate(mp, IDX94_BORROWER, 6_027_321, route, 1_666_666_666_666_667);
         require(IERC20Minimal(mp.loanToken).balanceOf(address(liquidator)) > 0,
             "idx94 produced no loan-token proceeds");
     }

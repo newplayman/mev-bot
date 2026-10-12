@@ -14,11 +14,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from eth_account import Account
+from eth_utils import keccak
 
 from common import (L1_FEE_ESTIMATE_WEI, USER_AGENT, budget_allows, decode_flashblock,
                     estimate_tx_fee_wei, stop_requested)
 from keygen import create_key
-from probe import Probe, StaleSignal, next_fb_target, raw_hashes
+from probe import Probe, StaleSignal, next_fb_target, raw_hashes, serialized_transaction_hashes
 
 
 class ProbeUnitTests(unittest.TestCase):
@@ -71,6 +72,16 @@ class ProbeUnitTests(unittest.TestCase):
         tx_hash = "0x" + "ab" * 32
         payload = {"index": 4, "metadata": {"receipts": {tx_hash[2:].upper(): {"status": "0x1"}}}}
         self.assertIn(tx_hash, raw_hashes(payload))
+
+    def test_flashblock_raw_diff_transactions_are_hashed_to_inclusion_index_key(self):
+        raw_tx = bytes.fromhex("02" + "ab" * 40)
+        tx_hash = "0x" + keccak(raw_tx).hex()
+        payload = {"diff": {"transactions": ["0x" + raw_tx.hex()]}}
+        self.assertEqual(serialized_transaction_hashes(payload), {tx_hash})
+        runner = Probe(Path("key"), Path("work"), "http://rpc", "ws://heads", "ws://fb",
+                       "fb", 1, 5000)
+        runner.fb_seen.update({h: 7 for h in raw_hashes(payload) | serialized_transaction_hashes(payload)})
+        self.assertEqual(runner.fb_seen.get(tx_hash), 7)
 
     def test_fb_target_index_rotates_zero_through_ten(self):
         self.assertEqual([next_fb_target(n) for n in range(22)], list(range(11)) * 2)

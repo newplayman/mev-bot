@@ -56,6 +56,34 @@ def normalize_hash(value: str) -> str | None:
     return "0x" + raw.lower()
 
 
+def serialized_transaction_hashes(payload: dict[str, Any]) -> set[str]:
+    """Hash raw transaction bytes from Flashblocks diff.transactions fields."""
+    from eth_utils import keccak
+
+    diff = payload.get("diff")
+    if not isinstance(diff, dict):
+        return set()
+    transactions = diff.get("transactions")
+    if not isinstance(transactions, list):
+        return set()
+    found: set[str] = set()
+    for transaction in transactions:
+        raw_values: list[str] = []
+        if isinstance(transaction, str):
+            raw_values.append(transaction)
+        elif isinstance(transaction, dict):
+            for key in ("raw", "rawTransaction", "raw_transaction", "serialized", "signedTransaction"):
+                value = transaction.get(key)
+                if isinstance(value, str):
+                    raw_values.append(value)
+        for value in raw_values:
+            raw = value[2:] if value.startswith(("0x", "0X")) else value
+            if len(raw) <= 64 or len(raw) % 2 or any(c not in "0123456789abcdefABCDEF" for c in raw):
+                continue
+            found.add("0x" + keccak(bytes.fromhex(raw)).hex())
+    return found
+
+
 def base_fee_from(payload: dict[str, Any]) -> int | None:
     candidates = [payload.get("baseFeePerGas"), payload.get("base_fee_per_gas")]
     for group in (payload.get("metadata"), payload.get("base")):
@@ -172,7 +200,8 @@ class Probe:
             async for message in ws:
                 recv_ns = time.time_ns()
                 decoded = decode_flashblock(message)
-                for tx_hash in raw_hashes(decoded["payload"]):
+                hashes = raw_hashes(decoded["payload"]) | serialized_transaction_hashes(decoded["payload"])
+                for tx_hash in hashes:
                     self.fb_seen.setdefault(tx_hash, decoded["index"])
                 fee = base_fee_from(decoded["payload"])
                 affordable = self.set_signal_base_fee(fee)
