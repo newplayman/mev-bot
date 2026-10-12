@@ -30,12 +30,14 @@ try:
     from research import position_pricer_b as pb
     from research.route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
     from research.schema_validation import read_registry
+    from research import host_rpc_guard
 except ModuleNotFoundError:
     import multicall_batch as mb
     import position_pricer_a as pa
     import position_pricer_b as pb
     from route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
     from schema_validation import read_registry
+    import host_rpc_guard
 
 MORPHO_GRAPHQL_URL = "https://blue-api.morpho.org/graphql"
 DEFAULT_USER_AGENT = "C112-Watchlist-Precompute/1.0"
@@ -155,15 +157,22 @@ class MorphoApiClient:
 
         try:
             self.last_request_time = time.time()
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
+            with host_rpc_guard.acquire(self.endpoint, min_interval=self.min_interval_s):
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+        except host_rpc_guard.HostBanned as exc:
+            raise MorphoApiError(f"Host banned: {exc}") from exc
         except urllib.error.HTTPError as exc:
+            if host_rpc_guard.is_rate_limit_error(exc):
+                host_rpc_guard.report_rate_limit(self.endpoint, reason=f"HTTP {exc.code} rate limit")
             # 4xx or 5xx must stop immediately without retry
             raise MorphoApiError(f"HTTP Error {exc.code}: {exc.reason}") from exc
         except urllib.error.URLError as exc:
             raise MorphoApiError(f"Network error: {exc.reason}") from exc
 
         if body.get("errors"):
+            if host_rpc_guard.is_rate_limit_error(body.get("errors")):
+                host_rpc_guard.report_rate_limit(self.endpoint, reason=f"GraphQL rate limit error: {str(body.get('errors'))[:100]}")
             raise MorphoApiError(f"GraphQL errors: {body['errors']}")
 
         return body.get("data", {})

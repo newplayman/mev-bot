@@ -26,6 +26,18 @@ class A1Tests(unittest.TestCase):
         self.assertEqual(a1.get_base_fee(p),100);self.assertEqual(a1.tx_list(p),["0x01"])
 
 class A3Tests(unittest.TestCase):
+    def setUp(self):
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self._orig_guard_dir = os.environ.get("C2_RPC_GUARD_DIR")
+        os.environ["C2_RPC_GUARD_DIR"] = self._temp_dir.name
+
+    def tearDown(self):
+        if self._orig_guard_dir is not None:
+            os.environ["C2_RPC_GUARD_DIR"] = self._orig_guard_dir
+        else:
+            os.environ.pop("C2_RPC_GUARD_DIR", None)
+        self._temp_dir.cleanup()
+
     def test_metrics_use_tx_position_receipt_gas_and_fill(self):
         block={"transactions":[{"hash":"0xaa"},{"hash":"0xbb"}],"gasUsed":"0x64","gasLimit":"0xc8"}
         receipts=[{"transactionHash":"0xaa","gasUsed":"0x14"},{"transactionHash":"0xbb","gasUsed":"0x50"}]

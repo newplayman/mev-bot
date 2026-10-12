@@ -28,6 +28,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+try:
+    from research import host_rpc_guard
+except ImportError:
+    import host_rpc_guard
+
 # Constants
 MORPHO_BLUE = "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb"
 LIQUIDATE_TOPIC = "0xa4946ede45d0c6f06a0f5ce92c9ad3b4751452d2fe0e25010783bcab57a67e41"
@@ -148,11 +153,15 @@ class RpcGate:
                 )
 
                 try:
-                    with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
-                        body = json.loads(resp.read().decode("utf-8"))
+                    with host_rpc_guard.acquire(self.url):
+                        with urllib.request.urlopen(req, timeout=self.timeout_s) as resp:
+                            body = json.loads(resp.read().decode("utf-8"))
                     break  # success
+                except host_rpc_guard.HostBanned as exc:
+                    raise GateStopError(f"Host banned: {exc}") from exc
                 except urllib.error.HTTPError as exc:
-                    if exc.code == 429:
+                    if host_rpc_guard.is_rate_limit_error(exc) or exc.code == 429:
+                        host_rpc_guard.report_rate_limit(self.url, reason=f"HTTP 429: {exc.reason}")
                         self.encountered_429_count += 1
                         ts_str = datetime.now(timezone.utc).isoformat()
                         log_entry = {
@@ -180,7 +189,8 @@ class RpcGate:
                 err = body["error"]
                 msg = str(err.get("message", "")) if isinstance(err, dict) else str(err)
                 lowered = msg.lower()
-                if "429" in lowered or "rate limit" in lowered or "too many requests" in lowered:
+                if host_rpc_guard.is_rate_limit_error(err) or "429" in lowered or "rate limit" in lowered or "too many requests" in lowered:
+                    host_rpc_guard.report_rate_limit(self.url, reason=f"RPC rate limit: {msg[:100]}")
                     self.encountered_429_count += 1
                     ts_str = datetime.now(timezone.utc).isoformat()
                     self.events_429_log.append({"timestamp_utc": ts_str, "attempt": self.encountered_429_count, "error": msg})

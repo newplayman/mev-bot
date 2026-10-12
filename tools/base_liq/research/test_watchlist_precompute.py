@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import tempfile
 import unittest
 import urllib.error
@@ -169,8 +170,18 @@ class MockMulticallRpc:
 
 class WatchlistPrecomputeTest(unittest.TestCase):
     def setUp(self) -> None:
+        self._temp_guard_dir = tempfile.TemporaryDirectory()
+        self._orig_guard_dir = os.environ.get("C2_RPC_GUARD_DIR")
+        os.environ["C2_RPC_GUARD_DIR"] = self._temp_guard_dir.name
         self.replay_log = json.loads((FIXTURE_DIR / "g3b_quote_rpc_log.json").read_text(encoding="utf-8"))["log"]
         self.state_fixture = FIXTURE_DIR / "g3b_state_52501915.json"
+
+    def tearDown(self) -> None:
+        if self._orig_guard_dir is not None:
+            os.environ["C2_RPC_GUARD_DIR"] = self._orig_guard_dir
+        else:
+            os.environ.pop("C2_RPC_GUARD_DIR", None)
+        self._temp_guard_dir.cleanup()
 
     def test_load_approved_market_ids(self) -> None:
         with tempfile.TemporaryDirectory() as td:

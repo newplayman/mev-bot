@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """One-shot dump of Base Morpho Blue market params (same universe as the C112-A observer) for runtime_market_registry.
 Gate: 1 request at a time, >=10 s apart, any HTTP 4xx/429 or GraphQL error stops without retry (worst case 360 req/h)."""
-import json, sys, time, urllib.request
+import json, sys, time, urllib.request, urllib.error
 from pathlib import Path
+
+try:
+    from research import host_rpc_guard
+except ImportError:
+    import host_rpc_guard
 
 URL = "https://blue-api.morpho.org/graphql"
 QUERY = """query($first: Int!, $skip: Int!) {
@@ -20,9 +25,17 @@ def main(out: Path) -> int:
             time.sleep(10)
         req = urllib.request.Request(URL, json.dumps({"query": QUERY, "variables": {"first": 200, "skip": skip}}).encode(),
                                      {"Content-Type": "application/json", "User-Agent": "C112-Shadow/1.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:  # HTTPError (4xx/5xx) propagates: stop, no retry
-            body = json.loads(resp.read())
+        try:
+            with host_rpc_guard.acquire(URL, min_interval=10.0):
+                with urllib.request.urlopen(req, timeout=30) as resp:  # HTTPError (4xx/5xx) propagates: stop, no retry
+                    body = json.loads(resp.read())
+        except urllib.error.HTTPError as exc:
+            if host_rpc_guard.is_rate_limit_error(exc):
+                host_rpc_guard.report_rate_limit(URL, reason=f"HTTP {exc.code} rate limit")
+            raise
         if body.get("errors"):
+            if host_rpc_guard.is_rate_limit_error(body.get("errors")):
+                host_rpc_guard.report_rate_limit(URL, reason=f"GraphQL rate limit error: {str(body.get('errors'))[:100]}")
             raise SystemExit(f"GRAPHQL_ERROR {str(body['errors'])[:200]}")
         page = body["data"]["markets"]
         total = page["pageInfo"]["countTotal"]

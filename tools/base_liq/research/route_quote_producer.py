@@ -19,8 +19,10 @@ from typing import Any
 from eth_utils import keccak
 try:
     from research.runtime_market_registry import ADDRESS_RE, load_runtime_markets
+    from research import host_rpc_guard
 except ModuleNotFoundError:  # Allow direct execution from this directory as well as via runner.
     from runtime_market_registry import ADDRESS_RE, load_runtime_markets
+    import host_rpc_guard
 
 CHAIN_ID = 8453
 UNI_FACTORY = "0x33128a8fC17869897dcE68Ed026d694621f6FDfD"
@@ -166,9 +168,14 @@ class SerializedRpc:
             request = urllib.request.Request(self.url, payload,
                 {"Content-Type": "application/json", "User-Agent": HTTP_UA})
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
-                    result = json.loads(response.read())
+                with host_rpc_guard.acquire(self.url):
+                    with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+                        result = json.loads(response.read())
+            except host_rpc_guard.HostBanned as exc:
+                raise GateTrip(f"Host banned: {exc}") from exc
             except urllib.error.HTTPError as exc:
+                if host_rpc_guard.is_rate_limit_error(exc):
+                    host_rpc_guard.report_rate_limit(self.url, reason=f"HTTP {exc.code} rate limit")
                 if 400 <= exc.code < 500:
                     raise GateTrip(f"HTTP {exc.code}; stopped without retry") from None
                 raise RpcFailure(f"HTTP {exc.code}; request stopped") from None
@@ -182,7 +189,8 @@ class SerializedRpc:
             error = result["error"]
             message = str(error.get("message", "")) if isinstance(error, dict) else str(error)
             lowered = message.lower()
-            if any(term in lowered for term in ("429", "rate limit", "too many requests", "throttl")):
+            if host_rpc_guard.is_rate_limit_error(error) or any(term in lowered for term in ("429", "rate limit", "too many requests", "throttl")):
+                host_rpc_guard.report_rate_limit(self.url, reason=f"RPC rate limit: {message[:100]}")
                 raise GateTrip("RPC provider rate limit; stopped without retry")
             safe_message = message.replace(self.url, "<RPC_URL>")
             raise RpcFailure(f"JSON-RPC error for {method}: {safe_message[:180]}")

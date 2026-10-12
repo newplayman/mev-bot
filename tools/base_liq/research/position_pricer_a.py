@@ -28,6 +28,10 @@ from pathlib import Path
 from typing import Any
 
 from eth_utils import keccak
+try:
+    from research import host_rpc_guard
+except ImportError:
+    import host_rpc_guard
 
 MORPHO = "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb"
 CHAIN_ID = 8453
@@ -468,9 +472,14 @@ class SerializedGate:
             request = urllib.request.Request(
                 self.url, body, {"Content-Type": "application/json", "User-Agent": USER_AGENT})
             try:
-                with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
-                    payload = json.loads(response.read())
+                with host_rpc_guard.acquire(self.url):
+                    with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+                        payload = json.loads(response.read())
+            except host_rpc_guard.HostBanned as exc:
+                raise GateTrip(f"Host banned: {exc}") from exc
             except urllib.error.HTTPError as exc:
+                if host_rpc_guard.is_rate_limit_error(exc):
+                    host_rpc_guard.report_rate_limit(self.url, reason=f"HTTP {exc.code} rate limit")
                 if 400 <= exc.code < 500:
                     raise GateTrip(f"HTTP {exc.code}; stopped without retry") from None
                 raise RpcFailure(f"HTTP {exc.code}") from None
@@ -482,7 +491,8 @@ class SerializedGate:
             err = payload["error"]
             message = str(err.get("message", "")) if isinstance(err, dict) else str(err)
             lowered = message.lower()
-            if any(term in lowered for term in ("429", "rate limit", "request limit", "too many requests", "throttl")):
+            if host_rpc_guard.is_rate_limit_error(err) or any(term in lowered for term in ("429", "rate limit", "request limit", "too many requests", "throttl")):
+                host_rpc_guard.report_rate_limit(self.url, reason=f"RPC rate limit: {message[:100]}")
                 raise GateTrip(f"RPC rate limit: {message[:160]}")
             raise RpcFailure(f"JSON-RPC error for {method}: {message[:200]}")
         return payload.get("result")

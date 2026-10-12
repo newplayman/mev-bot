@@ -5,6 +5,11 @@ import argparse,json,time,urllib.request,urllib.error
 from pathlib import Path
 from typing import Any
 from probe.common import USER_AGENT, append_jsonl
+try:
+    from research import host_rpc_guard
+except ImportError:
+    import host_rpc_guard
+
 RPC_DEFAULT="https://mainnet.base.org"
 # Chainlink OCR2 NewTransmission(bytes32,int192,int192,int192,int192,int192,uint64,uint32)
 TOPIC="0xc797025feeeaf2cd924c99e9205acb8ec04d5cad21c41ce637a38fb6dee6016a"
@@ -22,12 +27,23 @@ class RpcGate:
         req=urllib.request.Request(self.url,body,{"Content-Type":"application/json","User-Agent":USER_AGENT})
         self.last=self.clock()
         try:
-            with self.opener(req,timeout=30) as res: status=res.status; raw=res.read()
+            with host_rpc_guard.acquire(self.url):
+                with self.opener(req,timeout=30) as res: status=res.status; raw=res.read()
+        except host_rpc_guard.HostBanned as e:
+            raise RuntimeError(f"Host banned: {e}") from e
         except urllib.error.HTTPError as e:
+            if host_rpc_guard.is_rate_limit_error(e):
+                host_rpc_guard.report_rate_limit(self.url, reason=f"HTTP {e.code} rate limit")
             raise RuntimeError(f"HTTP {e.code}; stopped without retry") from e
-        if status>=400: raise RuntimeError(f"HTTP {status}; stopped without retry")
+        if status>=400:
+            if status == 429:
+                host_rpc_guard.report_rate_limit(self.url, reason="HTTP 429 rate limit")
+            raise RuntimeError(f"HTTP {status}; stopped without retry")
         data=json.loads(raw)
-        if "error" in data: raise RuntimeError("RPC error; stopped")
+        if "error" in data:
+            if host_rpc_guard.is_rate_limit_error(data["error"]):
+                host_rpc_guard.report_rate_limit(self.url, reason=f"RPC error rate limit: {str(data['error'])[:100]}")
+            raise RuntimeError("RPC error; stopped")
         return data["result"]
 
 def hexint(v): return int(v,16) if isinstance(v,str) else int(v)
