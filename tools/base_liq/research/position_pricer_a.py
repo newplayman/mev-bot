@@ -41,11 +41,8 @@ LIQUIDATION_CURSOR = 3 * 10**17  # 0.3e18
 MAX_LIQUIDATION_INCENTIVE_FACTOR = 115 * 10**16  # 1.15e18
 UINT128_MAX = 2**128 - 1
 
-ENDPOINTS = (
-    "https://mainnet.base.org",
-    "https://base-rpc.publicnode.com",
-    "https://base.llamarpc.com",
-)
+# Only mainnet.base.org is used (archive eth_call verified). Other endpoints were 403/525 in the first run.
+ENDPOINTS = ("https://mainnet.base.org",)
 USER_AGENT = "c112-g3a-pricer/1.0"
 
 SIG_MARKET = "market(bytes32)"
@@ -219,11 +216,13 @@ def is_healthy(market: Market, position: Position, params: MarketParams, price: 
 
 def liquidate(market: Market, position: Position, params: MarketParams, price: int, *,
               seized_assets: int = 0, repaid_shares: int = 0,
-              check_health: bool = True) -> Liquidation:
+              check_health: bool = True, enforce_bounds: bool = True) -> Liquidation:
     """Morpho.liquidate arithmetic on an already-accrued market.
 
     Exactly one of seized_assets / repaid_shares must be non-zero (Morpho: exactlyOneZero).
-    With check_health=False the health result is reported, not enforced (used for replays).
+    check_health=False reports healthy_at_state instead of raising. enforce_bounds=False
+    floors balances at zero instead of raising when repaid/seized exceed the stored state
+    (used only to replay an event whose state was read one block early).
     """
     if (seized_assets > 0) == (repaid_shares > 0):
         raise ValueError("exactly one of seized_assets / repaid_shares must be > 0")
@@ -244,15 +243,16 @@ def liquidate(market: Market, position: Position, params: MarketParams, price: i
 
     repaid_assets = to_assets_up(repaid_shares, market.total_borrow_assets, market.total_borrow_shares)
 
-    if repaid_shares > position.borrow_shares:
-        raise ValueError("repaid shares exceed borrow shares (Morpho reverts)")
-    if seized_assets > position.collateral:
-        raise ValueError("seized assets exceed collateral (Morpho reverts)")
+    if enforce_bounds:
+        if repaid_shares > position.borrow_shares:
+            raise ValueError("repaid shares exceed borrow shares (Morpho reverts)")
+        if seized_assets > position.collateral:
+            raise ValueError("seized assets exceed collateral (Morpho reverts)")
 
-    borrow_shares = position.borrow_shares - repaid_shares
-    total_borrow_shares = market.total_borrow_shares - repaid_shares
+    borrow_shares = max(0, position.borrow_shares - repaid_shares)
+    total_borrow_shares = max(0, market.total_borrow_shares - repaid_shares)
     total_borrow_assets = max(0, market.total_borrow_assets - repaid_assets)  # zeroFloorSub
-    collateral = position.collateral - seized_assets
+    collateral = max(0, position.collateral - seized_assets)
 
     bad_debt_shares = 0
     bad_debt_assets = 0
@@ -261,7 +261,6 @@ def liquidate(market: Market, position: Position, params: MarketParams, price: i
         bad_debt_assets = min(
             total_borrow_assets,
             to_assets_up(bad_debt_shares, total_borrow_assets, total_borrow_shares))
-        # Morpho also reduces totalBorrowAssets / totalSupplyAssets here; only the event fields are returned.
 
     return Liquidation(
         repaid_shares=repaid_shares,
@@ -368,7 +367,12 @@ def calldata_borrow_rate_view(params: MarketParams, market: Market) -> str:
 # ---------------------------------------------------------------- replay of a captured case
 
 def replay_case(case: dict[str, Any]) -> dict[str, Any]:
-    """Recompute repaid/seized/bad-debt from raw captured returns, offline."""
+    """Recompute repaid/seized/bad-debt from raw captured returns, offline.
+
+    repaidAssets does not depend on the oracle price. seizedAssets is computed with the
+    price read at block-1 (primary), and also with the price implied by the event and with
+    the price read at the liquidation block (diagnostics for in-block oracle updates).
+    """
     p = case["market_params"]
     params = MarketParams(p["loan_token"], p["collateral_token"], p["oracle"], p["irm"], int(p["lltv"]))
     raw = case["raw"]
@@ -385,12 +389,19 @@ def replay_case(case: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Liquidate log does not match case market/borrower")
 
     replayed = liquidate(accrued, position, params, price,
-                         repaid_shares=event["repaid_shares"], check_health=False)
+                         repaid_shares=event["repaid_shares"], check_health=False, enforce_bounds=False)
+    lif = replayed.liquidation_incentive_factor
+    assets_down = to_assets_down(event["repaid_shares"], accrued.total_borrow_assets, accrued.total_borrow_shares)
+    pre_fee = w_mul_down(assets_down, lif)
+
     implied_price = None
+    seized_with_implied = None
     if event["seized_assets"] > 0:
-        implied_price = (ORACLE_PRICE_SCALE * w_mul_down(
-            to_assets_down(event["repaid_shares"], accrued.total_borrow_assets, accrued.total_borrow_shares),
-            replayed.liquidation_incentive_factor)) // event["seized_assets"]
+        implied_price = ORACLE_PRICE_SCALE * pre_fee // event["seized_assets"]
+        seized_with_implied = mul_div_down(pre_fee, ORACLE_PRICE_SCALE, implied_price)
+
+    price_at_n = parse_uint(raw["price_at_liquidation_block"]) if "price_at_liquidation_block" in raw else None
+    seized_with_price_n = mul_div_down(pre_fee, ORACLE_PRICE_SCALE, price_at_n) if price_at_n else None
 
     fields = {
         "repaid_assets": (replayed.repaid_assets, event["repaid_assets"]),
@@ -404,9 +415,16 @@ def replay_case(case: dict[str, Any]) -> dict[str, Any]:
         "event": {name: expected for name, (_, expected) in fields.items()},
         "error_pct": errors,
         "healthy_at_state": replayed.healthy_at_state,
-        "oracle_price_at_state": price,
+        "oracle_price_block_minus_1": price,
         "oracle_price_implied_by_event": implied_price,
-        "lif": replayed.liquidation_incentive_factor,
+        "price_error_pct_block_minus_1_vs_implied": pct_error(price, implied_price) if implied_price else None,
+        "seized_with_implied_price": seized_with_implied,
+        "error_pct_seized_with_implied_price": (pct_error(seized_with_implied, event["seized_assets"])
+                                                if seized_with_implied is not None else None),
+        "oracle_price_at_liquidation_block_end": price_at_n,
+        "error_pct_seized_with_price_at_block_end": (pct_error(seized_with_price_n, event["seized_assets"])
+                                                     if seized_with_price_n is not None else None),
+        "lif": lif,
     }
 
 
@@ -427,11 +445,11 @@ class RpcFailure(Exception):
 
 
 class SerializedGate:
-    def __init__(self, url: str, max_rps: float = 3.0, timeout_s: float = 15.0):
+    def __init__(self, url: str, max_rps: float = 1.0, timeout_s: float = 15.0):
         if not url.startswith("https://") or "@" in url:
             raise ValueError("RPC URL must be HTTPS without embedded credentials")
-        if not 0 < max_rps <= 3:
-            raise ValueError("max_rps must be in (0, 3]")
+        if not 0 < max_rps <= 1.0:
+            raise ValueError("max_rps must be in (0, 1]")
         self.url = url
         self.min_gap = 1.0 / max_rps + 0.005
         self.timeout_s = timeout_s
@@ -477,107 +495,116 @@ def _eth_call(gate: SerializedGate, to: str, data: str, block_tag: str) -> str:
     return result
 
 
-def fetch_case(name: str, params: MarketParams, mid: str, borrower: str, *,
-               liquidation_block: int, tx_hash: str | None, out_dir: Path) -> Path:
-    """Capture raw returns for one liquidation into out_dir/g3a_case_<name>.json.
+SIG_ID_TO_PARAMS = "idToMarketParams(bytes32)"
 
-    State is read at liquidation_block - 1 (historical eth_call). Endpoints are probed in
-    ENDPOINTS order with the market() call at that block; the first to answer serves the rest
-    of the run. A GateTrip after endpoint selection aborts the run (no mid-run fallback).
+
+def calldata_id_to_params(mid: str) -> str:
+    return "0x" + selector(SIG_ID_TO_PARAMS).hex() + mid[2:].lower().rjust(64, "0")
+
+
+def parse_market_params(hex_result: str) -> MarketParams:
+    loan, collateral, oracle, irm, lltv = _words(hex_result, 5)
+    for word in (loan, collateral, oracle, irm):
+        if word >= 2**160:
+            raise ValueError("address word out of range")
+    return MarketParams("0x" + format(loan, "040x"), "0x" + format(collateral, "040x"),
+                        "0x" + format(oracle, "040x"), "0x" + format(irm, "040x"), lltv)
+
+
+def fetch_tx(gate: SerializedGate, name: str, tx_hash: str, out_dir: Path,
+             expect_block: int | None = None) -> list[Path]:
+    """Capture raw returns for every Morpho Liquidate log in tx_hash.
+
+    One fixture per log: out_dir/g3a_case_<name>.json when the tx has one Liquidate log,
+    otherwise out_dir/g3a_case_<name>_L<k>.json. Market id and borrower come from the log topics.
+    Market params come from idToMarketParams(id) at block-1 (hash checked). All state reads are
+    at block-1 (historical eth_call), plus one diagnostic price() read at the liquidation block.
+    Market-level reads are cached within the tx. Any GateTrip or RPC failure raises
+    RuntimeError and the caller stops the whole run.
     """
-    if market_id(params).lower() != mid.lower():
-        raise ValueError("market params do not hash to market id")
-    pre_tag = hex(liquidation_block - 1)
-    total_requests = 0
-    endpoint = None
-    gate: SerializedGate | None = None
-    market_raw = None
-    probe_errors: dict[str, str] = {}
-    for url in ENDPOINTS:
-        candidate = SerializedGate(url)
-        try:
-            market_raw = _eth_call(candidate, MORPHO, calldata_market(mid), pre_tag)
-            endpoint, gate = url, candidate
-            break
-        except (GateTrip, RpcFailure) as exc:
-            probe_errors[url] = str(exc)
-        finally:
-            total_requests += candidate.requests
-    if gate is None:
-        raise RuntimeError(f"BLOCKED: no endpoint served historical eth_call at {pre_tag}: {probe_errors}")
-
+    paths: list[Path] = []
     try:
-        if tx_hash:
-            receipt = gate.call("eth_getTransactionReceipt", [tx_hash])
-            if not receipt:
-                raise RpcFailure("receipt not found")
-            logs = [lg for lg in receipt["logs"]
+        receipt = gate.call("eth_getTransactionReceipt", [tx_hash])
+        if not receipt:
+            raise RpcFailure("receipt not found")
+        if receipt.get("status") != "0x1":
+            raise RpcFailure("transaction status is not success")
+        liq_logs = [lg for lg in receipt["logs"]
                     if lg["address"].lower() == MORPHO.lower() and lg["topics"][0].lower() == LIQUIDATE_TOPIC]
-            if int(receipt["blockNumber"], 16) != liquidation_block:
-                raise RpcFailure("receipt block differs from --block")
-        else:
-            borrower_topic = "0x" + borrower[2:].lower().rjust(64, "0")
-            logs = gate.call("eth_getLogs", [{
-                "address": MORPHO, "fromBlock": hex(liquidation_block), "toBlock": hex(liquidation_block),
-                "topics": [LIQUIDATE_TOPIC, mid.lower(), None, borrower_topic]}])
-        if len(logs) != 1:
-            raise RpcFailure(f"expected exactly one Liquidate log for borrower, got {len(logs)}")
-        log = logs[0]
-        block = gate.call("eth_getBlockByNumber", [hex(liquidation_block), False])
-        position_raw = _eth_call(gate, MORPHO, calldata_position(mid, borrower), pre_tag)
-        price_raw = _eth_call(gate, params.oracle, calldata_price(), pre_tag)
-        rate_raw = _eth_call(gate, params.irm, calldata_borrow_rate_view(params, parse_market(market_raw)), pre_tag)
+        if not liq_logs:
+            raise RpcFailure("no Morpho Liquidate log in receipt")
+        liq_block = int(receipt["blockNumber"], 16)
+        if expect_block is not None and liq_block != expect_block:
+            raise RpcFailure(f"receipt block {liq_block} != expected {expect_block}")
+        pre_tag = hex(liq_block - 1)
+        block = gate.call("eth_getBlockByNumber", [hex(liq_block), False])
+        cache: dict[str, dict[str, Any]] = {}
+        for index, log in enumerate(liq_logs):
+            mid = log["topics"][1].lower()
+            borrower = "0x" + log["topics"][3][-40:].lower()
+            if mid not in cache:
+                params_raw = _eth_call(gate, MORPHO, calldata_id_to_params(mid), pre_tag)
+                params = parse_market_params(params_raw)
+                if market_id(params).lower() != mid:
+                    raise RpcFailure("idToMarketParams does not hash to the log market id")
+                market_raw = _eth_call(gate, MORPHO, calldata_market(mid), pre_tag)
+                price_raw = _eth_call(gate, params.oracle, calldata_price(), pre_tag)
+                rate_raw = _eth_call(gate, params.irm,
+                                     calldata_borrow_rate_view(params, parse_market(market_raw)), pre_tag)
+                price_n_raw = _eth_call(gate, params.oracle, calldata_price(), hex(liq_block))
+                cache[mid] = {"params": params, "params_raw": params_raw, "market": market_raw,
+                              "price": price_raw, "rate": rate_raw, "price_n": price_n_raw}
+            c = cache[mid]
+            position_raw = _eth_call(gate, MORPHO, calldata_position(mid, borrower), pre_tag)
+            case_name = name if len(liq_logs) == 1 else f"{name}_L{index}"
+            case = {
+                "case": case_name,
+                "chain_id": CHAIN_ID,
+                "morpho": MORPHO,
+                "tx_hash": tx_hash.lower(),
+                "log_index_in_receipt": int(log["logIndex"], 16) if "logIndex" in log else None,
+                "market_id": mid,
+                "borrower": borrower,
+                "market_params": {
+                    "loan_token": c["params"].loan_token, "collateral_token": c["params"].collateral_token,
+                    "oracle": c["params"].oracle, "irm": c["params"].irm, "lltv": str(c["params"].lltv),
+                },
+                "market_params_source": "Morpho.idToMarketParams(id) eth_call at block-1 (hash checked)",
+                "liquidation_block": liq_block,
+                "state_block_tag": pre_tag,
+                "endpoint": ENDPOINTS[0],
+                "captured_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "requests_so_far_in_run": gate.requests,
+                "raw": {
+                    "receipt_liquidate_log": {"address": log["address"], "topics": log["topics"], "data": log["data"]},
+                    "block_timestamp": block["timestamp"],
+                    "id_to_market_params": c["params_raw"],
+                    "market": c["market"],
+                    "position": position_raw,
+                    "price": c["price"],
+                    "borrow_rate_view": c["rate"],
+                    "price_at_liquidation_block": c["price_n"],
+                    "liquidate_log": {"topics": log["topics"], "data": log["data"]},
+                },
+            }
+            case["replay_check"] = replay_case(case)
+            out_path = out_dir / f"g3a_case_{case_name}.json"
+            out_path.write_text(json.dumps(case, indent=2) + "\n", encoding="utf-8")
+            paths.append(out_path)
     except GateTrip as exc:
         raise RuntimeError(f"GATE STOP for {name}: {exc}; no retry") from None
     except RpcFailure as exc:
         raise RuntimeError(f"RPC FAILURE for {name}: {exc}") from None
-    total_requests += gate.requests
-
-    case = {
-        "case": name,
-        "chain_id": CHAIN_ID,
-        "morpho": MORPHO,
-        "market_id": mid.lower(),
-        "borrower": borrower.lower(),
-        "market_params": {
-            "loan_token": params.loan_token, "collateral_token": params.collateral_token,
-            "oracle": params.oracle, "irm": params.irm, "lltv": str(params.lltv),
-        },
-        "market_params_source": "g2/collateral_registry.json market_params (hash checked against market_id)",
-        "liquidation_block": liquidation_block,
-        "state_block_tag": pre_tag,
-        "tx_hash": log.get("transactionHash") or tx_hash,
-        "endpoint": endpoint,
-        "endpoint_probe_errors": probe_errors,
-        "captured_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "requests": total_requests,
-        "raw": {
-            "market": market_raw,
-            "position": position_raw,
-            "price": price_raw,
-            "borrow_rate_view": rate_raw,
-            "block_timestamp": block["timestamp"],
-            "liquidate_log": {"topics": log["topics"], "data": log["data"]},
-        },
-    }
-    replay = replay_case(case)
-    case["replay_check"] = {"error_pct": replay["error_pct"]}
-    out_path = out_dir / f"g3a_case_{name}.json"
-    out_path.write_text(json.dumps(case, indent=2) + "\n", encoding="utf-8")
-    return out_path
+    return paths
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="cmd", required=True)
-    fetch = sub.add_parser("fetch", help="capture raw returns for one liquidation (gated RPC)")
-    fetch.add_argument("--name", required=True)
-    fetch.add_argument("--market", required=True, help="Morpho market id")
-    fetch.add_argument("--borrower", required=True)
-    fetch.add_argument("--block", type=int, required=True, help="liquidation block")
-    fetch.add_argument("--txhash", help="optional tx hash; receipt is used instead of getLogs")
-    fetch.add_argument("--params-json", required=True, help="registry JSON containing market_params for the market")
+    fetch = sub.add_parser("fetch", help="capture raw returns for liquidation txs (gated RPC, shared 1 rps gate)")
     fetch.add_argument("--out-dir", required=True)
+    fetch.add_argument("--case", action="append", required=True,
+                       help="NAME:BLOCK:TXHASH; repeated; run stops at the first gate trip")
     replay = sub.add_parser("replay", help="recompute one captured case offline")
     replay.add_argument("fixture")
     args = parser.parse_args(argv)
@@ -587,20 +614,18 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, indent=2, default=str))
         return 0
 
-    registry = json.loads(Path(args.params_json).read_text(encoding="utf-8"))
-    rows = registry.get("markets", []) if isinstance(registry, dict) else registry
-    match = [r for r in rows if str(r.get("market_id", "")).lower() == args.market.lower()]
-    if not match or "market_params" not in match[0]:
-        raise SystemExit("market params not found in registry JSON")
-    mp = match[0]["market_params"]
-    params = MarketParams(mp["loan_token"], mp["collateral_token"], mp["oracle"], mp["irm"], int(mp["lltv"]))
-    try:
-        path = fetch_case(args.name, params, args.market, args.borrower, liquidation_block=args.block,
-                          tx_hash=args.txhash, out_dir=Path(args.out_dir))
-    except RuntimeError as exc:
-        print(str(exc), file=sys.stderr)
-        return 3
-    print(f"wrote {path}")
+    gate = SerializedGate(ENDPOINTS[0], max_rps=1.0)
+    for spec in args.case:
+        name, block_text, tx_hash = spec.split(":", 2)
+        try:
+            paths = fetch_tx(gate, name, tx_hash, Path(args.out_dir), expect_block=int(block_text))
+        except RuntimeError as exc:
+            print(str(exc), file=sys.stderr)
+            print(f"requests used: {gate.requests}", file=sys.stderr)
+            return 3
+        for path in paths:
+            print(f"wrote {path}")
+    print(f"requests used: {gate.requests}")
     return 0
 
 
