@@ -25,3 +25,14 @@
   - 模板第 5 行
 - **一致性测试**：controller pin == 生成器 pin == 模板 pin == manifest `runner_sha256_required` == `scripts/liq_wsnet/r028_trigger_runner.py` 实际 SHA，任一不等即失败。
 - **离线走一遍部署和预飞路径上的全部 SHA 校验**：`verify_accepted_runner()`，以及 controller / ProductionBackend / stage-budget 中所有 sha 比对。用将部署的确切文件集合，输出表格"校验点 / 期望 / 实际 / PASS"写进报告，证明不会再撞第二处。上文第 2 条（同树 r011 / funds_path / runpack 校验）的结果也列进这张表。
+
+## C033d 追加（c2 18:5xZ，落实一级 18:45Z"暂存环境全链路演练"硬要求）——新增 `--rehearse` 模式
+原因：`run()`（c020_controller.py:328-345）在激活前要过 `check_feed_processes_and_lock()`（长录制持锁，必拦）和 `start_single_feed_and_recorder()`（连官方 feed）；`prepare_fund_subrun()`:480 又要求 `feed is self.feed`。要在**不停录制、不连官方 feed** 的前提下演练到最后一道闸，需要演练模式。
+- `--rehearse`：与 `--activate` 走**同一个** `run()` 路径，只有以下差异：
+  - feed 锁路径改为暂存目录内的独立锁（不碰生产 `liq-feed.lock`）；
+  - `start_single_feed_and_recorder` 换成连本地 mock feed 服务器（复用 C011 mock / 回放 golden fixture，127.0.0.1，零外网），返回的对象作为 `self.feed`；
+  - 钱包锁用暂存路径（不和 C006 抢锁）；
+  - journal 以只读方式打开共享 journal 做 ledger / 终态汇总（不写入任何行）；
+  - 其余全部照真实：C028 生成器的配置、凭证文件引用（只引用不打印）、`r046_refresh_preflight` / canonical + rh_official 只读预飞 RPC（带 UA）、stage-budget、证据绑定、nonce 256 RECONCILED 识别、全部 SHA 校验。
+- 停在 `execute_fund_subrun()` 调用之前，**不加载 key、不签名、不发送**；输出全表 JSON：每一道闸"名称 / 期望 / 实际 / PASS|FAIL"。
+- 测试：rehearse 与 activate 的闸门序列在 execute 之前逐项一致（断言同一函数列表）；rehearse 模式下任何代码路径都不可能调用 sign / send（打桩断言 0 次）；rehearse 不写共享 journal（文件 SHA 前后相同）。
