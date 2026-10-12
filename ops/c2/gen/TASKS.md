@@ -112,3 +112,4 @@
 | 2026-10-12T13:2xZ | P5 S0 候选循环 + S0 持续影子 **已在新机运行** | agy 写（227ca8c3→5b08de93，41/41）+ c2 部署 | 新机 候选循环 PID 908878、S0 PID 908277 | 心跳正常；observer 13:00Z 首批真实非存量跃迁 2 笔（market 0x34f676bd USDC/wbCOIN，HF 0.989/0.992）已经过定价器：repay ≈$4.54、扣押 0.026 wbCOIN，wbCOIN 无路由 → 0 模板（尘埃 + 长尾，属实）。偏移已初始化跳过 167 条启动存量；新机只有本循环打 mainnet.base.org | ~/base/c112/s0/ |
 | 2026-10-12T13:3xZ | P4b 10/08 最密 10 分钟 k=1 原始节奏 + G3a 定价 + 逐对落位（U26D 执行，Mac 端点限额） | agy flash-high | wt-gen-c112-p4b / PID 28385 | 运行中 | DATA/gen/c2/c112/p4b/ |
 | 2026-10-12T13:3xZ | 主机级 RPC 限额落实 | c2 | — | Mac：mainnet.base.org 当前 0 作业（深度已结束）；新机：仅候选循环；U26D：P4b。429 停 10 分钟写入 P4b 规格 | INBOX 13:15Z |
+| 2026-10-12T13:5xZ | 审批版注册表同步新机给 S0 | c2 | 新机 opportunities/collateral_registry.json（SHA 588bb46c… = 一级审批版，30 approved / 211 excluded；旧版备份 .g2_pending.bak-20261012T1355Z） | DONE：候选循环（启动时读注册表）已重启 PID 935046；S0 908277 未动；LIVE=false。首条本可发送守护（Mac，每 60 s 查新机，进程数 <2 报 BLOCKED） | p5/first_sendable_watch.sh |
