@@ -1,0 +1,47 @@
+{
+  "task": "c112_k1_trigger_hypothesis_check",
+  "sampling": "全量扩展完成：共检验 406/406 笔 k>=1 事件（先行 Top 150 落盘后平稳扩展至全量）",
+  "dataset_total_events": 462,
+  "dataset_total_gross_usd": 141999.93,
+  "k1_events_tested": 406,
+  "k1_tested_gross_usd": 137658.56,
+  "category_distribution": {
+    "A": {
+      "count": 32,
+      "count_pct": 7.88,
+      "gross_usd": 41.0,
+      "gross_pct": 0.03
+    },
+    "B": {
+      "count": 374,
+      "count_pct": 92.12,
+      "gross_usd": 137617.56,
+      "gross_pct": 99.97
+    },
+    "C": {
+      "count": 0,
+      "count_pct": 0.0,
+      "gross_usd": 0.0,
+      "gross_pct": 0.0
+    }
+  },
+  "comparison": {
+    "p4b_corrected_baseline": {
+      "wins": 352,
+      "win_rate_pct": 76.19,
+      "gross_bonus_usd": 108445.63,
+      "gross_bonus_pct": 76.37
+    },
+    "k1_trigger_revised": {
+      "wins": 258,
+      "win_rate_pct": 55.84,
+      "gross_bonus_usd": 98653.87,
+      "gross_bonus_pct": 69.47
+    },
+    "deltas": {
+      "wins_diff": -94,
+      "gross_bonus_usd_diff": -9791.76,
+      "gross_bonus_pct_diff": -6.9
+    }
+  }
+}

@@ -129,3 +129,4 @@
 | 2026-10-12T16:5xZ | k≥1 信号假设检验：N−1 块末 HF 是否已 <1（A/B/C 分类，$ 加权） | agy flash-high（U26D，≤1800 请求） | wt-gen-c112-k1trigger / PID 97452 | 运行中 | DATA/gen/c2/c112/k1trigger/ |
 | 2026-10-12T17:0xZ | ③a S1 平静日经济学 | agy flash-high | 80163 | 有界接受：57 个平静日、第一期 30 市场仅 40 笔（WETH 17 / cbBTC 16 / wstETH 7；k=0 36、k≥1 4），46/57 天 0 次，日上限 0% 触及；月净：严格实得 $0.12/$0.49/$0.72，外推 $0.98/$4.74/$7.35；k=0 36 笔赢家实得 UNKNOWN（不确定度主要在此）。**战略含义（已 ESCALATE）**：S1 平静日 EV <$5/月，而 P7 在崩盘（60 s >3 笔）锁停 S1——授权形态下 S1 期望≈0 | ops/c2/gen/quietecon/ |
 | 2026-10-12T17:1xZ | G3c 验收 r1 → 退回 r2 | agy flash-high | r1 e7f624ec；r2 PID 13647 | r1：API 查询实测有效（healthFactor_lte 字段真实，全市场 1,352 个）、32 测试过；退回三项：①BudgetedRpc 150 次为生命周期总量→守护 1–3 轮即停；②同进程共用闸门只写在报告未实现（两进程两客户端，违反主机级限额）；③尘埃过滤 | watchlist/SPEC_R2_CN.md |
+| 2026-10-12T17:3xZ | k≥1 信号假设检验 | agy flash-high（U26D） | 97452 | ACCEPT：假设被证伪（A 类 0.03% 毛利）；重算可赢 258/462、69.5% 毛利 = 乐观上界（c2 复算 253 / 69.4%）；已作 S1 去向裁决输入报一级 | REPORT-C112-G3B-P4.md、ops/c2/gen/k1trigger/ |
