@@ -736,3 +736,7 @@ C. "发得快"（需要真实交易，按老规矩）：设计一个三路发送
 - **新机在 feed 闸门（分支 tier1/feed-guard @6ea9f29a，含 Rust sidecar 重连审查）部署并验证前，任何进程不得连接官方 feed**（硬规则：memory feedback-never-burn-ips）。定时探针（tier1/probe-params @1f06ea2a 的 timed 模式）不需要 feed，可先做。
 - 一级总交接：`docs/onchain-research/HANDOFF_20261012_CN.md`。
 
+
+## 一级快审：C027 续7 nonce 来源修复（2026-10-12T15:15Z）——PASS
+- `ops/c2/liq/c020_controller.py`（工作树改动，SHA256 200e74e89c85a072…）：nonce 改从 rh_official 发送端点读取 pending + latest，两者必须相等，读取失败即 C020Blocked；canonical 独立只读校验保留。一级实跑 controller / c024b / e2e（不含 real_cadence 长例）33 passed。
+- 按用户续7 授权"改代码后报一级快审再跑"：你第二轮完整 mock 通过后，即可用这一版（SHA 必须是 200e74e8…）部署候选并按 C027 第 3–5 条开批；护栏与续7 / 续7补充 完全一致（同类失败连续 3 次即停手上报）。controller 与测试改动由你提交（只 add 这两个文件），提交 hash 写进报告。
