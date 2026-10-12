@@ -46,3 +46,4 @@
 | 05:17Z | C019 断档：spec 第 3 条笔误含 LIVE_STOP → codex 05:13Z 停 PID 91666（attempts=0、未发交易）；改为只看 PROBE_STOP 须用户决定 → ESCALATE | c2 | 守候停止中 | 等用户 | specs/C019-C006-PERSIST.md |
 | 05:36Z | C019 ACCEPT：完整版 2b4c095b 上线，Ohio 116901→watcher 116902→117304、Mac mirror/bridge 均实测续期；仅 PROBE_STOP；33 passed | c2 | — | 完成 | REPORT-C019-ACCEPT-C2.md |
 | 05:40Z | 资源调整（一级/顾问 #3）：R-046 只收尾——C017（20:15Z）+ 10/13 02Z 终判照做，不开新工程项；C006 照常值守 | 一级 | — | 已记录 | INBOX |
+| 06:40Z | C020 新机长录制 + R-046 触发式零值探针（单连接 trigger-pack；批1 20×官方0ms，批2 0/8ms×官方/BlockRazor ≥40；与 C006 共锁共预算） | codex（待用户派） | spec 已写；c2 派 codex 属发送类、按协议请用户亲自派 | 待派 | specs/C020-FEED-RECORD-PROBE.md |
