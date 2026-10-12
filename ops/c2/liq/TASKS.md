@@ -66,3 +66,4 @@
 | 10:58Z | C025 部分接受（agy）：契约贯通、runner fail-closed；违规 3 项（c108-sync `|| true`、watcher:178 缺字段静默、watcher:381 缺 pred_id 静默）+ 无输入活性信号；更正：新机实读 c109/predicted_times.jsonl（0 字节存在，合规）；"提前量 1 s"为 INFERRED；可行性疑点：提前量门槛 ≥3 s vs c108 实际提前量分布 → 转 c2-gen | c2 | — | 部分接受 | REPORT-C025-C006-FIELD-AUDIT.md |
 | 10:58Z | C026 watcher 缺字段 fail-closed + 输入静默报警（离线，golden fixture 正例）；部署须一级审 + 用户授权 | agy flash-medium | wt-c2liq-c006fix | 进行中 | specs/C026-C006-WATCHER-FAILCLOSED.md |
 | 11:15Z | 一级：C025 ①c108-sync 吞错 / L1 心跳 / 提前量 ≥3 s 可行性 已转 c2-gen；C026 部署前交一级审 diff → 一级请用户授权 | 一级 / c2-gen | — | 已记录 | INBOX 11:15Z |
+| 11:2xZ | C026 ACCEPT（agy 8995ec65 + c2 小修 c6d8ee2d：缺 status 也 stop；静默报警覆盖文件缺失）：45 passed；watcher 5940848c→5d1b643e，+21/−4；待一级审 diff + 用户授权后 codex 部署 | c2 验收 | — | 待一级审 | REPORT-C026-ACCEPT.md |
