@@ -63,3 +63,5 @@
 | 10:48Z | C025 C006 逐层字段核对（顾问 #5）：shadow_monitor→c108-sync→mirror→watcher→runner timed；真实夹具 real_crossing_fixture_85816199 跑链；缺失行为表。现场：AMD/Mac/新机三处都没有 predicted_times.jsonl（按接口首次预测前不生成），c108-sync 的 rsync `|| true` 会吞错误 | agy flash-medium | PID 91568 guard 91573 | 进行中 | specs/C025-C006-FIELD-AUDIT.md |
 | 10:48Z | C006 watcher 正常轮次结束 → supervisor 116901 续期为 699291 | c2 核 | — | OK | — |
 | 10:48Z | R-046 终判（10/13 02Z）按顾问 #5 写条件结论：slack=1×胜率按 0 计，只看 slack≥2 ≥$25 且总额 ≥$50；修复版批次 ≥20 笔有效数据则同口径重算并入；附自建 RH 节点一节 | c2 | C017 20:15Z | 待 | INBOX 11:00Z |
+| 10:58Z | C025 部分接受（agy）：契约贯通、runner fail-closed；违规 3 项（c108-sync `|| true`、watcher:178 缺字段静默、watcher:381 缺 pred_id 静默）+ 无输入活性信号；更正：新机实读 c109/predicted_times.jsonl（0 字节存在，合规）；"提前量 1 s"为 INFERRED；可行性疑点：提前量门槛 ≥3 s vs c108 实际提前量分布 → 转 c2-gen | c2 | — | 部分接受 | REPORT-C025-C006-FIELD-AUDIT.md |
+| 10:58Z | C026 watcher 缺字段 fail-closed + 输入静默报警（离线，golden fixture 正例）；部署须一级审 + 用户授权 | agy flash-medium | wt-c2liq-c006fix | 进行中 | specs/C026-C006-WATCHER-FAILCLOSED.md |
