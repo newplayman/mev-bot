@@ -33,3 +33,4 @@
 | 2026-10-11T22:48Z | c2-liq | 闸门定稿部署包 v2 就位（新机新目录，未连 feed）：默认退避 300 s、UA rh-feed/1.0 sidecar 4e935986；verify_manifest 全过、banned=null、FEED_FROZEN 保持 |
 | 2026-10-11T23:24Z | c2-liq | C014 首轮：V2 getReserves bootstrap+5 测试、名单+101 池接受；'实测 $37.01' 驳回（Python 浮点近似、回退用链上执行后价格）→ R2 用 Rust engine 报价 |
 | 2026-10-11T23:24Z | c2-liq | L-B 23:20Z 核查：夜控 51833/51830 存活（SCHEDULED 23:50Z→02:00Z），家庭节点链头 age 0.9 s；守护 18458 待退出后验收原始数据 |
+| 2026-10-12T00:17Z | c2-liq | C014-R2：agy 两次 Remote end closed（第二次留下未提交 replay_engine.rs 半成品）→ 按阶梯改派 Haiku xhigh 接续 |
