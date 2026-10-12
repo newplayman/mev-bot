@@ -1,0 +1,79 @@
+{
+  "schema": "c020-offline-stage-v1",
+  "status": "BLOCKED_PRODUCTIONBACKEND_OFFLINE_E2E_MISSING",
+  "source_allowlist": "c020_approved_v2/",
+  "runner_sha256_required": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+  "runner_readonly_source": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
+  "runner_mutable": false,
+  "network_used": false,
+  "key_accessed": false,
+  "transactions_sent": false,
+  "v2_source_sha256": {
+    "feed_conn_guard.py": "fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6",
+    "feed_spill_queue.py": "9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd",
+    "r028_feed_provider.py": "210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5",
+    "r040_sidecar_provider.py": "f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151",
+    "r046_recorder.py": "0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60",
+    "r046_runtime.py": "4a7f70f02214cc3f81a237e6caa1ba6b6da20eccd9a92cb44c51d6436671fcd9",
+    "r046_triggered_mode.py": "f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123"
+  },
+  "candidate_sha256": {
+    "ops/c2/liq/c020_controller.py": "28f50792fd1cf3700934acae9c61e9ea19ee947eaaae4f71aa1a4b2342cc6e3a",
+    "ops/c2/liq/tests/test_c020_controller.py": "05ee0f20755bf0ed0610359235eb0fddb49ee00383d99d2a388e324aa41b8113",
+    "ops/c2/liq/c020-config.template.json": "7b8c1954e88da256aa6d420900ab9603a9dbd177345b7c9868646f608cf17a1e"
+  },
+  "batches": [
+    {
+      "id": "batch1",
+      "n": 20,
+      "route": "rh_official",
+      "delay_ms": 0
+    }
+  ],
+  "deployment": "root-only; no live activation command executed by this offline task",
+  "root_staging_inputs": {
+    "mode": "READ_ONLY_COPY",
+    "stage_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging",
+    "manifest_path": "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C020-R3-root-staging/stage-input-manifest.json",
+    "inputs": [
+      {
+        "file": "registry.json",
+        "remote_source": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/registry.json",
+        "sha256": "407f9c8c47bbe571d19c809ec98f76c24931056777bf836b03ed48667f140a1f"
+      },
+      {
+        "file": "target-pool-evidence.json",
+        "remote_source": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/target-pool-evidence.json",
+        "sha256": "f3c8a8a82bb34feeb0e36721aaf89aa4932dfadc6f737ab95dca1785d655d1bb"
+      },
+      {
+        "file": "r028-live-config.template.json",
+        "remote_source": "/home/ubuntu/ohio_research/r046-feedguard-9bc5566b-20261011T2300Z/trigger-pack/r028-live-config.template.json",
+        "sha256": "82c6ed01883f025b647e34a424bf2545028d9b1618c567984717d230944a2fbf"
+      }
+    ],
+    "fund_config_rule": "Root generates final fund config with the accepted 06151d32 helper and approved canonical/environment-auth references; staged legacy template is input evidence only."
+  },
+  "selected_initial_batch_ids": [
+    "batch1"
+  ],
+  "batch_selection_rule": "Only unique IDs from the accepted BATCHES list; no numeric count override. No batch2 activation in this candidate.",
+  "accepted_fund_module": {
+    "runner_path": "/home/ubuntu/ohio_research/probe-timed-06151d32-20261011T1900Z/src/scripts/liq_wsnet/r028_trigger_runner.py",
+    "sha256": "99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef",
+    "proof_path_field": "preflight_proof_path"
+  },
+  "e2e_status": {
+    "required": "ProductionBackend preflight -> immutable R028 batch1 20 -> canonical receipt/nonce/balance/gas reconciliation -> notify spool",
+    "status": "NOT_PROVEN",
+    "reason": "Existing offline tests do not drive ProductionBackend.prepare_fund_subrun/execute_fund_subrun through a real 20-row runner batch. Current funded controller positive-path coverage uses FakeBackend; no claim of ProductionBackend end-to-end pass.",
+    "negative_case_coverage": "Existing unit tests cover C020 stop/budget/preflight guards in separate components; requested same-class full-path negative matrix remains unproven."
+  },
+  "root_R4": {
+    "controller_sha256": "f7712a1f6a3098589056cf0d9db8b377c270516464aff91add98e77f51243c8a",
+    "e2e_test_sha256": "8aa0d3c467b3bd898fe0a7ff3064f638eb7f763f4d6fc65922e1812bbdb9dcbf",
+    "proof_sha256": "9cacdfa9a251d41e71415925ee087b82d290adc93ba61b386bfbec201852e33e",
+    "e2e": "5 passed 604.31s",
+    "regression": "58 passed 1 deselected 3.80s"
+  }
+}

@@ -1,0 +1,924 @@
+{
+  "fixture_dir": "/Volumes/My Passport/Local-Migrations/t/c20-ztfi90ys",
+  "settled": 20,
+  "nonce": 276,
+  "gas_wei": "420000000000",
+  "elapsed_seconds": 601.9653507090406,
+  "real_clock": true,
+  "real_cadence_seconds": 30,
+  "spool": {
+    "batch": "batch1",
+    "event": "C020_BATCH_COMPLETE",
+    "receipt": {
+      "canonical_confirmation": {
+        "balance_wei": "999999580000000000",
+        "estimate_gas": 21000,
+        "latest_nonce": 276,
+        "pending_nonce": 276
+      },
+      "rows": [
+        {
+          "block_number": 1001,
+          "competitor": null,
+          "delay_arm_index": 0,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 1,
+          "hotpath_fsync_count": 0,
+          "nonce": 256,
+          "own_canonical_position": {
+            "block_number": 1001,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271374451126458,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 488416,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 208,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 739750,
+            "presign_warm_ns": 488416,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 4608292,
+            "recv_to_send_ns": 5348042,
+            "send_start_to_ack_ns": {
+              "rh_official": 34000
+            }
+          },
+          "trigger_position": {
+            "block_number": 1002,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271374446449958,
+          "trigger_seq": 2,
+          "tx_hash": "0x4bc1c874bb1bcc2d4183fe3cf3db984b8a495895b3acd4477438973c3a9543b6",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1003,
+          "competitor": null,
+          "delay_arm_index": 1,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 259,
+          "hotpath_fsync_count": 0,
+          "nonce": 257,
+          "own_canonical_position": {
+            "block_number": 1003,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271404471690875,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 656125,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 334,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 732250,
+            "presign_warm_ns": 656125,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 4509833,
+            "recv_to_send_ns": 5242083,
+            "send_start_to_ack_ns": {
+              "rh_official": 22917
+            }
+          },
+          "trigger_position": {
+            "block_number": 1004,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271404467120458,
+          "trigger_seq": 260,
+          "tx_hash": "0x589dcf0f3c7ed40f70ede3efdb7f9776c56d2e2c297449db3f5f4a76d7a8cb53",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1005,
+          "competitor": null,
+          "delay_arm_index": 2,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 513,
+          "hotpath_fsync_count": 0,
+          "nonce": 258,
+          "own_canonical_position": {
+            "block_number": 1005,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271434554770500,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 2274708,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 250,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 976542,
+            "presign_warm_ns": 2274708,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 10821083,
+            "recv_to_send_ns": 11797625,
+            "send_start_to_ack_ns": {
+              "rh_official": 47000
+            }
+          },
+          "trigger_position": {
+            "block_number": 1006,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271434543874083,
+          "trigger_seq": 514,
+          "tx_hash": "0x89fe54f5420af47616487565500a41f88f1cbc8dab92bfda8136d660f946010c",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1007,
+          "competitor": null,
+          "delay_arm_index": 3,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 768,
+          "hotpath_fsync_count": 0,
+          "nonce": 259,
+          "own_canonical_position": {
+            "block_number": 1007,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271464615854333,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 633708,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 125,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 817625,
+            "presign_warm_ns": 633708,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 4657542,
+            "recv_to_send_ns": 5475167,
+            "send_start_to_ack_ns": {
+              "rh_official": 21333
+            }
+          },
+          "trigger_position": {
+            "block_number": 1008,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271464611131166,
+          "trigger_seq": 769,
+          "tx_hash": "0xd822dcb850bbbb5a8ae71d08b14965933ca34f381227bd9005349e1f7a27f7b5",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1009,
+          "competitor": null,
+          "delay_arm_index": 4,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 1023,
+          "hotpath_fsync_count": 0,
+          "nonce": 260,
+          "own_canonical_position": {
+            "block_number": 1009,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271494705877458,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 2673083,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 208,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 911583,
+            "presign_warm_ns": 2673083,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 5511417,
+            "recv_to_send_ns": 6423000,
+            "send_start_to_ack_ns": {
+              "rh_official": 29917
+            }
+          },
+          "trigger_position": {
+            "block_number": 1010,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271494700295541,
+          "trigger_seq": 1024,
+          "tx_hash": "0x4f0fb10526acb8e96b285284133e3aa6e4ff2d14d2123a279def3c6f189558b4",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1011,
+          "competitor": null,
+          "delay_arm_index": 5,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 1277,
+          "hotpath_fsync_count": 0,
+          "nonce": 261,
+          "own_canonical_position": {
+            "block_number": 1011,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271524760001791,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 861792,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 208,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 1058917,
+            "presign_warm_ns": 861792,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 4543583,
+            "recv_to_send_ns": 5602500,
+            "send_start_to_ack_ns": {
+              "rh_official": 22375
+            }
+          },
+          "trigger_position": {
+            "block_number": 1012,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271524755385958,
+          "trigger_seq": 1278,
+          "tx_hash": "0x15d8f36f922a90fa2d7ecb27f86ae21438b9cb3f1b636c7431ccb7ea575972f2",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1013,
+          "competitor": null,
+          "delay_arm_index": 6,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 1531,
+          "hotpath_fsync_count": 0,
+          "nonce": 262,
+          "own_canonical_position": {
+            "block_number": 1013,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271554845491791,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 5120625,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 4042,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 2913167,
+            "presign_warm_ns": 5120625,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 14677791,
+            "recv_to_send_ns": 17590958,
+            "send_start_to_ack_ns": {
+              "rh_official": 96583
+            }
+          },
+          "trigger_position": {
+            "block_number": 1014,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271554830615625,
+          "trigger_seq": 1532,
+          "tx_hash": "0x52619370d482f13aab9001890a8eb5f472ea57f4705e45d61f7edb0a327708ec",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1015,
+          "competitor": null,
+          "delay_arm_index": 7,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 1792,
+          "hotpath_fsync_count": 0,
+          "nonce": 263,
+          "own_canonical_position": {
+            "block_number": 1015,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271584874348416,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 4750916,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 16208,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 2546542,
+            "presign_warm_ns": 4750916,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 13153667,
+            "recv_to_send_ns": 15700209,
+            "send_start_to_ack_ns": {
+              "rh_official": 41916
+            }
+          },
+          "trigger_position": {
+            "block_number": 1016,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271584860997291,
+          "trigger_seq": 1793,
+          "tx_hash": "0x728c6b6de10e31eca54a14cb20e1f5a4f587e63911c9a4ce4a17d5eb41928378",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1017,
+          "competitor": null,
+          "delay_arm_index": 8,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 2048,
+          "hotpath_fsync_count": 0,
+          "nonce": 264,
+          "own_canonical_position": {
+            "block_number": 1017,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271614920999791,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 4642832,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 708,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 2798542,
+            "presign_warm_ns": 4642832,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 11963250,
+            "recv_to_send_ns": 14761792,
+            "send_start_to_ack_ns": {
+              "rh_official": 86917
+            }
+          },
+          "trigger_position": {
+            "block_number": 1018,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271614908821416,
+          "trigger_seq": 2049,
+          "tx_hash": "0x606dd05ab17dec7b36b909f8a764989181b601fc265b24f700c310ec2c849f61",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1019,
+          "competitor": null,
+          "delay_arm_index": 9,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 2313,
+          "hotpath_fsync_count": 0,
+          "nonce": 265,
+          "own_canonical_position": {
+            "block_number": 1019,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271645041108333,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 6335082,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 23125,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 2920167,
+            "presign_warm_ns": 6335082,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 11796667,
+            "recv_to_send_ns": 14716834,
+            "send_start_to_ack_ns": {
+              "rh_official": 67833
+            }
+          },
+          "trigger_position": {
+            "block_number": 1020,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271645029166291,
+          "trigger_seq": 2314,
+          "tx_hash": "0x0606a482e64aa9f7cc04d7614bb8c7222e3fe6f47fd3aecae6d0cb0d19807869",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1021,
+          "competitor": null,
+          "delay_arm_index": 10,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 2580,
+          "hotpath_fsync_count": 0,
+          "nonce": 266,
+          "own_canonical_position": {
+            "block_number": 1021,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271675120077208,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 3083208,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 500,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 3081750,
+            "presign_warm_ns": 3083208,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 11380708,
+            "recv_to_send_ns": 14462458,
+            "send_start_to_ack_ns": {
+              "rh_official": 71500
+            }
+          },
+          "trigger_position": {
+            "block_number": 1022,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271675108491958,
+          "trigger_seq": 2581,
+          "tx_hash": "0x43456abf267ef50cac75540806d6805ef8b8f8eb3f94fdfefb94d19be09bc9c7",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1023,
+          "competitor": null,
+          "delay_arm_index": 11,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 2850,
+          "hotpath_fsync_count": 0,
+          "nonce": 267,
+          "own_canonical_position": {
+            "block_number": 1023,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271705210671958,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 3518250,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 375,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 5481750,
+            "presign_warm_ns": 3518250,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 12881375,
+            "recv_to_send_ns": 18363125,
+            "send_start_to_ack_ns": {
+              "rh_official": 152750
+            }
+          },
+          "trigger_position": {
+            "block_number": 1024,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271705197574416,
+          "trigger_seq": 2851,
+          "tx_hash": "0x11089b22a227e8b6a5f04185b56cf07762d0c09868321e5b7681e4d4727a79f8",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1025,
+          "competitor": null,
+          "delay_arm_index": 12,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 3121,
+          "hotpath_fsync_count": 0,
+          "nonce": 268,
+          "own_canonical_position": {
+            "block_number": 1025,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271735293708041,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 4482624,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 6625,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 3896500,
+            "presign_warm_ns": 4482624,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 12789833,
+            "recv_to_send_ns": 16686333,
+            "send_start_to_ack_ns": {
+              "rh_official": 90709
+            }
+          },
+          "trigger_position": {
+            "block_number": 1026,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271735280720208,
+          "trigger_seq": 3122,
+          "tx_hash": "0xe3c271d2b70c21a6728282d56bc8111fb7f7f45087477da2b381c2df62104e97",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1027,
+          "competitor": null,
+          "delay_arm_index": 13,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 3391,
+          "hotpath_fsync_count": 0,
+          "nonce": 269,
+          "own_canonical_position": {
+            "block_number": 1027,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271765370489250,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 5412374,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 333,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 4110791,
+            "presign_warm_ns": 5412374,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 13718709,
+            "recv_to_send_ns": 17829500,
+            "send_start_to_ack_ns": {
+              "rh_official": 83250
+            }
+          },
+          "trigger_position": {
+            "block_number": 1028,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271765356591916,
+          "trigger_seq": 3392,
+          "tx_hash": "0x450c99d6c9b8150025f557385ebd9b7586f4fbeafaa62c4538565eaf64f7f983",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1029,
+          "competitor": null,
+          "delay_arm_index": 14,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 3663,
+          "hotpath_fsync_count": 0,
+          "nonce": 270,
+          "own_canonical_position": {
+            "block_number": 1029,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271795502230500,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 15854542,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 458,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 2145708,
+            "presign_warm_ns": 15854542,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 10133833,
+            "recv_to_send_ns": 12279541,
+            "send_start_to_ack_ns": {
+              "rh_official": 46000
+            }
+          },
+          "trigger_position": {
+            "block_number": 1030,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271795491988875,
+          "trigger_seq": 3664,
+          "tx_hash": "0x50e69f05af800f0c25eaf1e74072fa0f4dc3b86e65c78125ae13c59e2f630119",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1031,
+          "competitor": null,
+          "delay_arm_index": 15,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 3934,
+          "hotpath_fsync_count": 0,
+          "nonce": 271,
+          "own_canonical_position": {
+            "block_number": 1031,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271825564659416,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 5104209,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 417,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 4204541,
+            "presign_warm_ns": 5104209,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 10678584,
+            "recv_to_send_ns": 14883125,
+            "send_start_to_ack_ns": {
+              "rh_official": 95334
+            }
+          },
+          "trigger_position": {
+            "block_number": 1032,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271825553772041,
+          "trigger_seq": 3935,
+          "tx_hash": "0x37ca787a80b40b216b3a3ce398f04bd67b0688cf0afeccb57d4b5ed137d244eb",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1033,
+          "competitor": null,
+          "delay_arm_index": 16,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 4204,
+          "hotpath_fsync_count": 0,
+          "nonce": 272,
+          "own_canonical_position": {
+            "block_number": 1033,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271855590162833,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 1980667,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 292,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 1656000,
+            "presign_warm_ns": 1980667,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 4709250,
+            "recv_to_send_ns": 6365250,
+            "send_start_to_ack_ns": {
+              "rh_official": 31291
+            }
+          },
+          "trigger_position": {
+            "block_number": 1034,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271855585366750,
+          "trigger_seq": 4205,
+          "tx_hash": "0x3c60eb85c66d35c52b8bd0cd7c070e90014d696c3616a447273a70a328710088",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1035,
+          "competitor": null,
+          "delay_arm_index": 17,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 4474,
+          "hotpath_fsync_count": 0,
+          "nonce": 273,
+          "own_canonical_position": {
+            "block_number": 1035,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271885623451833,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 4715082,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 5916,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 4831667,
+            "presign_warm_ns": 4715082,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 9716416,
+            "recv_to_send_ns": 14548083,
+            "send_start_to_ack_ns": {
+              "rh_official": 95125
+            }
+          },
+          "trigger_position": {
+            "block_number": 1036,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271885613548500,
+          "trigger_seq": 4475,
+          "tx_hash": "0xb1824681a2bb4bcdf88c84d8073b0f1cca77fd421e6a044dac5698d198ac1561",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1037,
+          "competitor": null,
+          "delay_arm_index": 18,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 4745,
+          "hotpath_fsync_count": 0,
+          "nonce": 274,
+          "own_canonical_position": {
+            "block_number": 1037,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271915735775166,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 4048499,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 7833,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 4632958,
+            "presign_warm_ns": 4048499,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 13770584,
+            "recv_to_send_ns": 18403542,
+            "send_start_to_ack_ns": {
+              "rh_official": 100792
+            }
+          },
+          "trigger_position": {
+            "block_number": 1038,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271915721787416,
+          "trigger_seq": 4746,
+          "tx_hash": "0xa9998955a0616024af55a05456b90d4937063b26c49b9123792a44b4fe9a0e9e",
+          "tx_ordinal": 0
+        },
+        {
+          "block_number": 1039,
+          "competitor": null,
+          "delay_arm_index": 19,
+          "extra_delay_ms": 0,
+          "frame_ordinal": 5017,
+          "hotpath_fsync_count": 0,
+          "nonce": 275,
+          "own_canonical_position": {
+            "block_number": 1039,
+            "transaction_index": 0
+          },
+          "route_ack_count": 1,
+          "route_arm": "rh_official",
+          "route_unknown_count": 0,
+          "routes_attempted": [
+            "rh_official"
+          ],
+          "sample_quality": "UNKNOWN",
+          "send_start_mono_ns": 271945788200625,
+          "settled_spend_usd": "0.0000576145185",
+          "timing_ns": {
+            "arming_prep_ns": 13554124,
+            "decode_to_match_ns": null,
+            "evaluation_delay_actual_ns": 333,
+            "evaluation_delay_requested_ms": 0,
+            "match_to_send_start_ns": 6022000,
+            "presign_warm_ns": 13554124,
+            "queue_delay_ns": null,
+            "recv_to_decode_ns": null,
+            "recv_to_match_ns": 13323167,
+            "recv_to_send_ns": 19345167,
+            "send_start_to_ack_ns": {
+              "rh_official": 122500
+            }
+          },
+          "trigger_position": {
+            "block_number": 1040,
+            "transaction_index": 0
+          },
+          "trigger_recv_mono_ns": 271945774279708,
+          "trigger_seq": 5018,
+          "tx_hash": "0x80aef4f262a9706da3e84008481d62e0554935e63631e0c49b1db8c8ceadc0e7",
+          "tx_ordinal": 0
+        }
+      ],
+      "settled": 20
+    }
+  }
+}
