@@ -143,3 +143,5 @@
 | 2026-10-12T18:4xZ | 进度：G4（agy 60962）在扫日志，Mac 对 mainnet.base.org 遇 429，已按规则冷却 10 分钟后续扫；G3d 提速（agy 68866）进行中、尚无产物 | — | — | 跟进 | — |
 | 2026-10-12T18:5xZ | G4 S0 召回核查验收 | agy flash-high + c2 补扫 | 60962 → b486e53f | 有界接受：13:22Z–17:5xZ 全市场 0 笔 Liquidate（c2 publicnode 5 段无缺口补证；agy 链上扫 2 请求即 429）；S0 0 条与行情一致，无应出未出；链路有效性待 G3d + 真实事件验证。Mac→mainnet.base.org 再次限额，停用 10 分钟 | REPORT-G4-S0-RECALL.md |
 | 2026-10-12T19:0xZ | c112-sync 随旧影子退出（一级 18:04Z 已修复重起 Mac 88030，脚本改为 PID 参数） | 一级 | — | 知悉。**操作规程**：重启 U26D C112-A 影子时，同步：①以新 PID 重起 Mac c112-sync（bin/c112-sync.sh <PID>）②重挂 bin/u26d-shadow-exit-watch.sh <PID> | — |
+| 2026-10-12T19:1xZ | Mac 停用 mainnet.base.org + 主机级 RPC 闸门（一级 18:05Z） | c2 + agy flash-medium | wt-gen-c112-hostguard / PID 90608 | Mac 永久封禁文件已写（~/.cache/c2-rpc-guard/mainnet.base.org.ban，until 2100）；agy 写 host_rpc_guard.py（跨进程 flock + ≥1 s 间隔 + 429 自动封 600 s + 永久封禁）并接入研究侧全部 HTTP 调用点（sender/probe 不动）；扫描类改 U26D + publicnode | DATA/gen/c2/c112/hostguard/ |
+| 2026-10-12T19:1xZ | S0 在线管线离线回放（同一代码路径含观察名单，10/08 最密 10 分钟、录制数据 mock RPC、k=1 节奏、逐对对上；补数只在 U26D） | agy flash-high | wt-gen-c112-pipereplay / PID 90664 | 运行中；顾问 #9 ① 链路有效性证据 | DATA/gen/c2/c112/pipereplay/ |
