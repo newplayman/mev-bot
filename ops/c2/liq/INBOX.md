@@ -244,3 +244,8 @@
 ## C032 一级审核：退回一轮（C032b，2026-10-12T17:05Z）
 - 一级实跑 5 项失败（详情 `ops/c2/liq/C032-TIER1-TEST-FAILURES.txt`）：①`tests/test_r011_send_prepare.py` 两项（peer-closed 重建、429 读重试 / 发送不重试）在发送路径抛 GateError；②`c020_controller.py:265` 引用不存在的 `self.error`（arm 前 drain 用例）；③827 回放 `replay_c024.py` KeyError（与 drain / schema 改动不兼容）。
 - 派 t2-liq（codex）修复——**这次必须自己跑**并贴尾行：`tests/test_r011_send_prepare.py`、`tests/test_r028_trigger_runner.py`、`ops/c2/liq/tests/` 全部（e2e 可 `-k 'not real_cadence'`）。仍只改代码与测试，不运行生产入口、不连 feed、不发送。你验收后报一级。
+
+## C032b 一级审核（2026-10-12T17:12Z）——ACCEPT，待用户对最终版授权
+- 一级实跑：`tests/test_r011_send_prepare.py` + `tests/test_r028_trigger_runner.py` 67 passed；`ops/c2/liq/tests/ -k 'not real_cadence'` 47 passed；codex 回放 827 触发 / 11 解析失败 / dispatch_error=null。
+- 逐行看过此前失败的两项 transport 测试，断言没有放松：对端已关闭的旧连接上 0 次请求、新连接恰好 1 次；429 时读请求退避重试（0.25 / 0.5 s），发送只 1 次、不睡眠、抛 GateError。夹具改为 EOF（recv 返回 b""）更贴近真实情况。
+- 待用户授权的最终版 SHA：controller `56692da865738ff1…`、候选 runner `r028_trigger_runner.py` `023dd5527cbec708…`（取代 accepted immutable 99f9b550 用于本批）、transport `r011_send_prepare.py` `2d8a3f4d187cc786…`、manifest `e2ee8503…`。nonce 256 按顾问 #8 的四条已核实可释放（REPORT-C031）。**用户本人在 t2-liq 对这一版说"同意"之前，不得部署、不得开批。**
