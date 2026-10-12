@@ -77,3 +77,7 @@
 - **Base 零值探针（C112-P）已批准**：在新实盘机 18.188.1.151 上新建 Base 探针 EOA（key 只写 `~/base/secrets/probe_key`，权限 600，**只报地址，不打印 key**）；只发零值自转账，日 gas ≤$1、累计 ≤$5；PROBE 停止开关单独设一个文件；先预飞，UNKNOWN 即停。测量：Flashblocks / newHeads 信号 → 发送 → 上链的块数 R，各通道 20 笔。注资由用户本人向该地址转 ≤$5 的 Base ETH（地址出来后报一级，由一级转告用户）。
 - **C112-B 开发已批准**：合约（Morpho 回调换币 + 赢家池路由）与发送端由 codex 实现，在 Base fork（anvil）上测试；**不部署主网、不动真钱**，上线另走 live-trading-gate。
 - 你写两份 codex 规格（C112-P 探针、C112-B 合约+发送），用 t2-send 派给 codex。若被分类器拦截，`[ESCALATE]` 报一级，由一级请用户亲自贴给 codex。
+
+## Base 探针已注资（2026-10-12T05:19Z）
+- 用户已向 0x43A8e49E2E458fA0b8b43287316671CdcEED0a9b 转入 0.001 ETH（Base，一级经 mainnet.base.org 核实余额）。一级已在新机用 key 文件独立推出地址，与报告一致。
+- 现在可以跑 FB 20 / NH 20 零值自转账测量（日 gas ≤$1，UNKNOWN 即停），按 C112-P 规格执行；结果出来后给出反应块数 R 的分布，并代入 C112-A 立项式。
