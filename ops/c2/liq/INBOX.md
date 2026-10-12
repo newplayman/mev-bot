@@ -240,3 +240,7 @@
 - 授权对象：C020 batch1，controller `200e74e89c85a072…`（相对 12:20Z 授权版 6c0621dc 只改 nonce 来源：改从 rh_official 读取，要求 pending == latest，否则 Blocked）；runtime `95d2f868…`；配置由 C028 生成器生成，sidecar 用 recorder-pack 下同 SHA 的二进制，启动环境补齐 RUST_FEED_URL。
 - 参数不变：20 笔官方路由、0 ms、探针 EOA 零值自转账；日 gas ≤\$1、累计 ≤\$3；单窗 1800 s；任何 UNKNOWN 即停，不跑第二批；批前停长录制，批后 ≤2 min 重起。
 - 一级 15:15Z 快审 PASS（33 passed）；c2 复跑 38 passed、E2E 9/9。codex 按续7 / 续7补充 的护栏执行。
+
+## C032 一级审核：退回一轮（C032b，2026-10-12T17:05Z）
+- 一级实跑 5 项失败（详情 `ops/c2/liq/C032-TIER1-TEST-FAILURES.txt`）：①`tests/test_r011_send_prepare.py` 两项（peer-closed 重建、429 读重试 / 发送不重试）在发送路径抛 GateError；②`c020_controller.py:265` 引用不存在的 `self.error`（arm 前 drain 用例）；③827 回放 `replay_c024.py` KeyError（与 drain / schema 改动不兼容）。
+- 派 t2-liq（codex）修复——**这次必须自己跑**并贴尾行：`tests/test_r011_send_prepare.py`、`tests/test_r028_trigger_runner.py`、`ops/c2/liq/tests/` 全部（e2e 可 `-k 'not real_cadence'`）。仍只改代码与测试，不运行生产入口、不连 feed、不发送。你验收后报一级。

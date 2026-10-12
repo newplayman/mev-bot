@@ -1,0 +1,33 @@
+            def recv(self,*_a): raise BlockingIOError()
+                raise GateError("configured route auth environment variable is empty")
+                raise GateError("configured route auth file reference is missing")
+                raise GateError("configured route auth file is empty")
+            raise GateError("unsupported route auth type")
+                    raise TimeoutError("response deadline exceeded")
+                                except OSError as exc:
+                    error = urllib.error.HTTPError(endpoint, response.status, "HTTP error", response.headers, None)
+            except urllib.error.HTTPError as exc:
+                        raise GateError("RPC response deadline/error; outcome UNKNOWN") from None
+                raise GateError("route HTTP request failed; diagnostic redacted", **diagnostic) from None
+>                   raise GateError("RPC response deadline/error; outcome UNKNOWN", **diagnostic) from None
+E                   scripts.liq_wsnet.r011_send_prepare.GateError: RPC response deadline/error; outcome UNKNOWN
+scripts/liq_wsnet/r011_send_prepare.py:547: GateError
+                raise GateError("configured route auth environment variable is empty")
+                raise GateError("configured route auth file reference is missing")
+                raise GateError("configured route auth file is empty")
+            raise GateError("unsupported route auth type")
+                    raise TimeoutError("response deadline exceeded")
+                                except OSError as exc:
+stderr = 'Traceback (most recent call last):\n  File "/Volumes/My Passport/Local-Migrations/codex-t2/liq/C024/replay_c024.py", ... ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^\nKeyError: \'0xcd231325d47314614a6a306e31c8f82f8d6504f8c3745c150551c2a82d0d1b27\'\n'
+        CalledProcessError. The CalledProcessError object will have the return code
+                raise ValueError('stdin and input arguments may not both be used.')
+                raise ValueError('stdout and stderr arguments may not be used '
+>               raise CalledProcessError(retcode, process.args,
+E               subprocess.CalledProcessError: Command '['/Library/Frameworks/Python.framework/Versions/3.13/bin/python3', '/Volumes/My Passport/Local-Migrations/codex-t2/liq/C024/replay_c024.py']' returned non-zero exit status 1.
+/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/subprocess.py:579: CalledProcessError
+        assert armed_seq==8394 and count==1 and source.triggers.metrics()['dropped_messages']==0
+>       assert source.next_event(time.monotonic()+0.1)['seq']==8395
+E           AttributeError: 'R046SharedTriggerSource' object has no attribute 'error'
+ops/c2/liq/c020_controller.py:265: AttributeError
+FAILED ops/c2/liq/tests/test_c024b_import_failrate.py::test_original_fixture_replay_remains_827_triggers
+FAILED ops/c2/liq/tests/test_c020_production_e2e.py::test_golden_feed_events_before_arm_are_counted_once_and_new_seq_is_consumed
