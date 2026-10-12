@@ -71,3 +71,6 @@
 | 11:45Z | C024 一级 ACCEPT + c2 验收（22 passed；回放 827/831 触发，4 笔 trailing RLP；导入路径经 load_approved_runtime 注册，风险已排除；建议下一版加解析失败比例闸门）→ 等用户授权后派 t2-liq 部署 + 美股窗开 batch1 | 一级/用户 → codex | — | 等授权 | REPORT-C024-ACCEPT-C2.md |
 | 11:40Z | C024b 部署前必修（一级 11:50Z）：import 移出 try + 解析失败率 >5% 停机 + 3 测试；旧版 9021e421/2f54c43e 作废不送授权 | codex t2-liq | tmux t2-liq | 进行中 | specs/C024b-IMPORT-AND-FAILRATE.md |
 | 11:52Z | C006 Mac 监督器 66995 于 11:49:59Z 停（remote STOP check UNKNOWN，单次 ssh ConnectTimeout=3/timeout=4 s，supervisor.py:68-74；mirror/bridge -15）。新机正常：116901/799387 存活、无 PROBE_STOP；11:49:30–50:10 ssh 会话 17 个、MaxStartups 10:30:100 → 判为瞬时抖动。安全方向（Mac 停 = 不送新预测，不会发单）。建议：①按 C021 流程复位重启 ②STOP 检查改 3 次重试/总 ≤15 s 仍 UNKNOWN 才停，随 C026 一起部署 | 待一级 | — | DOWN | codex-t2/liq/C019-active-20261012T0530Z/supervisor-state.json |
+| 11:55Z | C006 Mac 监督器 **STOPPED**（11:49:59Z remote STOP check UNKNOWN；一级 12:05Z：暂不重启，等 c2-gen 提前量结果定复位/重设计/退役） | 一级 / c2-gen | — | STOPPED | INBOX 12:05Z |
+| 11:55Z | ssh 源头查清：新机 sshd 停机前 ~33 会话/min、停机后 1/min，全部 112.193.214.106（Mac）→ 即 C006 Mac 三守护各自每 1–2 s 新开 ssh（mirror:54 / bridge:53 / supervisor:67） | c2 | — | 已查清 | — |
+| 11:55Z | C026b STOP 检查 3 次重试 ≤15 s + 三守护 ssh ControlMaster 复用（缺省开、null 可关）；并入 C026 一版交一级审 | agy flash-medium | wt-c2liq-c006fix | 进行中 | specs/C026b-STOP-RETRY-SSH-MUX.md |
