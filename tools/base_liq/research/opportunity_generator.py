@@ -176,7 +176,10 @@ def build_templates(
         if any(collateral_policy.get(flag) is True for flag in HARD_FALSE_FLAGS):
             counts["filtered"] += 1
             continue
-        known_oracle = str(collateral_policy.get("oracle_type", "")).lower()
+        # JSON null means "not yet reviewed" (unknown), not the string "none": only a known,
+        # non-allowed oracle type filters the candidate here (G3b fix; was str(None) -> "none").
+        oracle_type = collateral_policy.get("oracle_type")
+        known_oracle = "" if oracle_type is None else str(oracle_type).lower()
         if known_oracle and known_oracle not in ALLOWED_ORACLES:
             counts["filtered"] += 1
             continue
