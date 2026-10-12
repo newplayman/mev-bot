@@ -1,0 +1,160 @@
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+import urllib.error
+from unittest.mock import AsyncMock
+from pathlib import Path
+from unittest.mock import patch
+
+from eth_account import Account
+
+from common import budget_allows, decode_flashblock, stop_requested
+from keygen import create_key
+from probe import Probe, StaleSignal, next_fb_target, raw_hashes
+
+
+class ProbeUnitTests(unittest.TestCase):
+    def test_budget_caps_and_stop_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fees = Path(tmp) / "fees.jsonl"
+            self.assertTrue(budget_allows(fees, 10**12, 5000))
+            fees.write_text(json.dumps({"utc_day": time.strftime("%Y-%m-%d", time.gmtime()),
+                                        "total_fee_wei": str(10**15)}) + "\n")
+            self.assertFalse(budget_allows(fees, 0, 5000))
+            stop = Path(tmp) / "PROBE_STOP"
+            self.assertFalse(stop_requested(stop))
+            stop.touch()
+            self.assertTrue(stop_requested(stop))
+
+    def test_decode_flashblock_json_and_invalid(self):
+        self.assertEqual(decode_flashblock('{"index":3,"metadata":{"block_number":"0x10"}}')["block"], 16)
+        with self.assertRaises(ValueError):
+            decode_flashblock(b"not a flashblock")
+
+    def test_flashblock_receipt_hashes_in_dict_keys_are_collected(self):
+        tx_hash = "0x" + "ab" * 32
+        payload = {"index": 4, "metadata": {"receipts": {tx_hash: {"status": "0x1"}}}}
+        self.assertIn(tx_hash, raw_hashes(payload))
+
+    def test_fb_target_index_rotates_zero_through_ten(self):
+        self.assertEqual([next_fb_target(n) for n in range(22)], list(range(11)) * 2)
+
+    def test_preflight_probes_only_selected_channel(self):
+        import preflight
+        with tempfile.TemporaryDirectory() as tmp:
+            def fake_rpc(_url, method, params):
+                return {"eth_chainId": "0x2105", "eth_getBalance": "0x100000000000000000",
+                        "eth_getTransactionCount": "0x0",
+                        "eth_getBlockByNumber": {"baseFeePerGas": "0x3b9aca00"}}[method]
+            with patch("preflight.rpc", side_effect=fake_rpc), \
+                 patch("preflight.ws_probe", new=AsyncMock(return_value=True)) as ws:
+                result = preflight.run_preflight("0x" + "11" * 20, "http://rpc", "ws://heads", "ws://fb",
+                    Path(tmp) / "PROBE_STOP", Path(tmp) / "fees.jsonl", channel="fb")
+            self.assertTrue(result["flashblocks_ws"])
+            ws.assert_awaited_once_with("ws://fb", None)
+
+    def test_stale_signal_is_rejected_before_signing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            acct = Account.create()
+            key = root / "key"
+            key.write_text(acct.key.hex())
+            key.chmod(0o600)
+            runner = Probe(key, root / "work", "http://unused", "ws://unused", "ws://unused", "nh", 1, 5000)
+            runner.account = acct
+            runner.cache = {"nonce": 0, "base_fee": 1, "balance": 10**18}
+            with self.assertRaises(StaleSignal):
+                runner.transact({"channel": "nh", "block": 1, "fb_index": None,
+                                 "recv_ns": time.time_ns() - 100_000_000})
+
+    def test_http_429_is_written_to_events(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            acct = Account.create()
+            key = root / "key"
+            key.write_text(acct.key.hex())
+            key.chmod(0o600)
+            runner = Probe(key, root / "work", "http://unused", "ws://unused", "ws://unused", "nh", 1, 5000)
+            runner.account = acct
+            runner.cache = {"nonce": 0, "base_fee": 1, "balance": 10**18}
+            error = urllib.error.HTTPError("http://unused", 429, "Too Many Requests", {}, None)
+            with patch("probe.send_rpc", side_effect=error), self.assertRaises(urllib.error.HTTPError):
+                runner.transact({"channel": "nh", "block": 1, "fb_index": None, "recv_ns": time.time_ns()})
+            events = [json.loads(line) for line in (root / "work" / "events.jsonl").read_text().splitlines()]
+            self.assertTrue(any(e.get("status_code") == 429 for e in events))
+
+    def test_keygen_permissions_and_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "secrets" / "probe_key"
+            # The key is created only in this temporary local test directory and never printed.
+            address = create_key(target)
+            self.assertTrue(address.startswith("0x"))
+            self.assertEqual(target.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(FileExistsError):
+                create_key(target)
+
+
+@unittest.skipUnless(shutil.which("anvil"), "anvil unavailable")
+class AnvilSmokeTest(unittest.TestCase):
+    def test_zero_value_self_transfer_mines_on_local_anvil(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        proc = subprocess.Popen(["anvil", "--chain-id", "8453", "--port", str(port)],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            url = f"http://127.0.0.1:{port}"
+            deadline = time.time() + 8
+            while time.time() < deadline:
+                try:
+                    from preflight import rpc
+                    if int(rpc(url, "eth_chainId", []), 16) == 8453:
+                        break
+                except Exception:
+                    time.sleep(0.1)
+            else:
+                self.fail("local Anvil did not start")
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                acct = Account.create()
+                # Local-only faucet RPC; test key remains in memory.
+                from preflight import rpc as call
+                call(url, "anvil_setBalance", [acct.address, hex(10**18)])
+                key_file = root / "probe_key"
+                key_file.write_text(acct.key.hex())
+                key_file.chmod(0o600)
+                runner = Probe(key_file, root / "run", url, "ws://127.0.0.1:1", "ws://127.0.0.1:2",
+                               "nh", 1, 5000)
+                runner.refresh_cache()
+                original_rpc = __import__("probe").rpc
+                rpc_calls = []
+                original_send = __import__("probe").send_rpc
+                def watched_rpc(*args):
+                    rpc_calls.append(args[1])
+                    return original_rpc(*args)
+                def watched_send(*args):
+                    self.assertEqual(rpc_calls, [], "RPC occurred between signal receipt and send")
+                    return original_send(*args)
+                with patch("probe.rpc", side_effect=watched_rpc), patch("probe.send_rpc", side_effect=watched_send):
+                    row = runner.transact({"channel": "nh", "block": 0, "fb_index": None,
+                                           "recv_ns": time.time_ns(), "base_fee": runner.cache["base_fee"]})
+                self.assertEqual(row["R"], row["block"])
+                self.assertEqual(row["gas_used"], 21000)
+                self.assertEqual(row["included_fb_index"], None)
+                record = json.loads((root / "run" / "results.jsonl").read_text())
+                self.assertEqual(record["signal_channel"], "nh")
+                self.assertEqual(record["l1_fee_wei"], 0)
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+
+
+if __name__ == "__main__":
+    unittest.main()
