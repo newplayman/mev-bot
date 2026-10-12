@@ -97,3 +97,4 @@
 | 2026-10-12T13:2xZ | P4 10/08 定时回放 + 逐对落位/优先费 | agy flash-high | wt-gen-c112-p4 / PID 83523 | 运行中 | DATA/gen/c2/c112/p4/ |
 | 2026-10-12T13:3xZ | P7 崩盘状态闸门验收（r2） | codex（用户派） | — | ACCEPT：正例 = c2 取的 Base 10/08 真实回执 5 条（逐条 tx+logIndex 比对一致），RH 复制行仅反例；sender 全量 OK、research OK；锁停后只能 resume_after_user_decision(acknowledged=True) 恢复（crash_gate.py:157），回落不自动解锁；崩盘日 gas_limit≥500k 拒发（:26,:149）且无配置可开；测试通知已 mock。**待一级定口径**：清算本身约 685k gas、配置 gas_limit=1,000,000，按此实现崩盘日（即使用户恢复）所有清算都会被拦——"高 gas 档"若指优先费档应改判据 | crash_gate.py |
 | 2026-10-12T13:3xZ | P3 重发 | codex | — | 原派单在 codex 忙时丢失（无产物），已重发并确认开工 | — |
+| 2026-10-12T13:4xZ | P7c 口径更正（高档=优先费档；去 ≥500k 拒发，优先费上限固定且配置不可抬高；恢复后 685k gas 可过） | codex（队列送达） | — | 已派 | INBOX 12:40Z |
