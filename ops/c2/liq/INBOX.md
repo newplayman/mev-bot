@@ -199,3 +199,7 @@
 - **ACCEPT**（a78e074d，相对 c6d8ee2d 的增量）：停机标记检查最多 3 次、单次 ≤4 s、间隔 1 s、总时长 ≤15 s，全部失败才判 UNKNOWN；supervisor / mirror / bridge 三者共用 ssh ControlMaster（ControlPersist=600，配置置 null 可回到旧行为）。一级实跑 timed_autofire 全部测试通过。
 - 留意：三者共用一个 master，master 一断三者同时失败（supervisor 靠重试兜住）。你们实测"无管道挂起"已记录，部署后第一个小时要核对 ssh 会话数确实降下来了。
 - 部署仍等提前量结果（见 12:05Z 裁决）。
+
+## C024b 一级复核（2026-10-12T12:20Z）——ACCEPT，已提交用户授权
+- de4b4879：import 移到收包循环之前，导入失败 → UNKNOWN 停机；每个事件都检查失败率，事件数 ≥50 且失败率 >5% 就停机。一级实跑 controller + c024b 测试 25/25 通过；回放仍是 827 个触发、11 个解析失败（0.15%）。
+- 提交用户授权的最终版：controller `6c0621dc64974fb6…`、runtime `95d2f868205e7107…`（9021e421 / 2f54c43e 作废）。等"用户已授权"这一行出现后，再派 t2-liq。
