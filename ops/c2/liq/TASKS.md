@@ -98,3 +98,4 @@
 | 16:5xZ | 一级：③(a) 排除——新机 sendRaw(0x00) 得 HTTP 200 'typed transaction too short'，网关未拦 → 最可能 (b) 复用了已断的 keep-alive 连接；C032 ② 空闲连接重建为关键修复（验收重点：发送前 idle 判定、新建连接、仍只发 1 次） | 一级 | — | 已记录 | REPORT-C031 末节 |
 | 17:0xZ | R-046 草稿 v2：节点按用户实际部署方案计（i4i 16.5 + gp3 2TB 5.5 + 系统盘 0.3 = $22.3/天，同步期 $25.5）+ 实盘机 0.81 → 固定 $23.1；宽·含稳健净 $37.9–42.5 ✘（过线需毛 $73.6–78.2）；若节点按全队分摊不计入本线：$60.2–64.8 ✔ → 分摊口径请一级定 | c2 | — | 草稿 v2 | REPORT-R046-FINAL-DRAFT.md |
 | 17:1xZ | R-046 草稿 v3（一级更正：不加 2 TB EBS，链数据放 NVMe）：固定 $17.6/天（节点 16.8 + 实盘机 0.81）；宽·含稳健净 $43.4–48.0 ✘（过线需毛 $68.1–72.7）、严格 $24.7–29.3、上界 $146.0–150.6；节点按全队分摊口径 $60.2–64.8 ✔ 仍待一级定 | c2 | — | 草稿 v3 | REPORT-R046-FINAL-DRAFT.md |
+| 17:0xZ | C032 一级退回（5 项测试失败）→ C032b 派 codex：r011 发送路径 GateError ×2、controller:265 self.error、replay_c024 KeyError；codex 必须自贴 4 组尾行（r011 / r028 / ops/c2/liq/tests not real_cadence / 827 回放） | codex t2-liq | tmux t2-liq | 进行中 | specs/C032b-FIX.md |
