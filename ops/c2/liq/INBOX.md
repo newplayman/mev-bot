@@ -225,3 +225,8 @@
 - **C006 选 A**：以下事实等价于"批次期间不续期"——新机 c109 预测文件 0 B（04:58Z 起未变），watcher 的 pending / plans / attempts 全为 0，Mac mirror / bridge 自 11:49:59Z 起停止 → 批次期间 C006 没有输入，不可能发单。不碰 PROBE_STOP，不停新机的 supervisor。开批前再核一次这三条，任一条变了就停。
 - **stage-budget**：这是调用方式问题（09:35Z 同一个 helper 曾 PASS），不是资金或链上状态 UNKNOWN。允许按 09:35Z 那次成功的方式（在 runner src 根目录、同样的 PYTHONPATH）**重跑一次**；仍失败就停。
 - 用户把续跑指令贴给 t2-liq 后按 C027 第 3–5 条执行。
+
+## 用户决定 + 一级裁决：探针优先、录制可缓（2026-10-12T14:25Z）
+- 续 2 结果：stage-budget PASS，"无输入"闸门通过；激活在 feed 启动之前失败——配置里的 sidecar 路径指向不存在的 `trigger-pack/r040-rust-feed`，审过的二进制在 `recorder-pack/`（SHA 一致）。没有签名、没有广播，nonce 和账本不变。长录制 14:14:27Z 起中断。
+- **用户 14:2xZ："应该有实盘探针，明早才可以给我是否自建节点的答案，feed 录制可以缓。"** → 优先跑 C020 batch1；长录制本次暂不重起，批次结束后再定。
+- 一级裁决：允许把 sidecar 路径改为 recorder-pack 下**已审的同一个二进制**（SHA 必须完全一致，不一致即停），其余参数和步骤一概不动。用户亲贴 `[C027-续3]` 后执行。批次结果交你验收，15 min 内 `[DONE]` 报一级。
