@@ -16,6 +16,9 @@ UA="c112-s1-deployer/1.0"
 GATE=SerializedEndpointGate()
 OWNER_SELECTOR="0x8da5cb5b"  # owner()
 MORPHO_SELECTOR="0x"+keccak(text="morpho()")[:4].hex()
+DEPLOY_ONLY_OWNER="0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3"
+DEPLOY_PIN_NAMES=("C112_S1_B6_SOURCE_SHA256", "C112_S1_B6_CREATION_BYTECODE_SHA256",
+                  "C112_S1_B6_RUNTIME_BYTECODE_SHA256")
 
 def rpc(url:str,method:str,params:list,timeout:float=12):
     def once():
@@ -31,11 +34,50 @@ def rpc(url:str,method:str,params:list,timeout:float=12):
         except Exception:
             if attempt==max_attempts-1:raise
 
+def validate_required_pins(actual:dict[str,str],expected:dict[str,str])->None:
+    for name in DEPLOY_PIN_NAMES:
+        value=expected.get(name,"")
+        if len(value)!=64 or actual[name].lower()!=value.lower():
+            raise RuntimeError(f"{name} pin missing or does not match")
+
+def load_deploy_only_account(cfg:dict,ack:bool,hostname:str):
+    """Validate deployment-only authorization and signer before any RPC send."""
+    if not ack:raise RuntimeError("deployment-only mode requires --user-ack-deploy")
+    if cfg.get("live") is not False:raise RuntimeError("deployment-only requires LIVE=false")
+    if cfg.get("s1_mode") is not True:raise RuntimeError("deployment-only requires s1_mode=true")
+    if int(cfg.get("chain_id",0))!=8453:raise RuntimeError("deployment-only chain must be Base 8453")
+    if not cfg.get("live_host_id") or cfg["live_host_id"]!=hostname:
+        raise RuntimeError("deployment-only host identity mismatch")
+    endpoints=cfg.get("rpc_endpoints") or []
+    allowed={str(x).lower() for x in cfg.get("live_endpoint_hosts",[])}
+    if len(endpoints)!=1 or not allowed:
+        raise RuntimeError("deployment-only requires one allowlisted RPC endpoint")
+    parsed=urllib.parse.urlparse(endpoints[0])
+    if (parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password
+            or parsed.hostname.lower() not in allowed):
+        raise RuntimeError("deployment-only RPC must be HTTPS and host-allowlisted")
+    key_path=Path(cfg["key_path"]).expanduser()
+    if not key_path.is_file() or stat.S_IMODE(key_path.stat().st_mode)!=0o600:
+        raise RuntimeError("key file must have mode 0600")
+    account=Account.from_key(key_path.read_text().strip())
+    if to_checksum_address(account.address)!=to_checksum_address(DEPLOY_ONLY_OWNER):
+        raise RuntimeError("deployment-only signer does not match authorized owner")
+    return account
+
 def main()->int:
     ap=argparse.ArgumentParser();ap.add_argument("--config",type=Path,required=True)
-    ap.add_argument("--artifact",type=Path,required=True);ap.add_argument("--deploy",action="store_true")
+    ap.add_argument("--artifact",type=Path,required=True)
+    deploy_modes=ap.add_mutually_exclusive_group()
+    deploy_modes.add_argument("--deploy",action="store_true")
+    deploy_modes.add_argument("--deploy-only",action="store_true",help="deploy the contract while keeping sender LIVE=false")
     ap.add_argument("--anvil-rehearsal",action="store_true",help="permit deployment only to a loopback Anvil Base fork")
-    ap.add_argument("--ack-user-final-contract",action="store_true");args=ap.parse_args()
+    ap.add_argument("--ack-user-final-contract",action="store_true")
+    ap.add_argument("--user-ack-deploy",action="store_true",help="explicit acknowledgment for deployment-only mode")
+    args=ap.parse_args()
+    if args.user_ack_deploy and not args.deploy_only:
+        ap.error("--user-ack-deploy is valid only with --deploy-only")
+    if args.deploy_only and args.anvil_rehearsal:
+        ap.error("--deploy-only is for Base mainnet; use --deploy --anvil-rehearsal for fork rehearsals")
     cfg=json.loads(args.config.read_text())
     b5=subprocess.run(["git","merge-base","--is-ancestor",B5_COMMIT,"HEAD"],cwd=ROOT,check=False)
     if b5.returncode!=0: raise RuntimeError("current source is not descended from accepted B5 commit")
@@ -52,7 +94,7 @@ def main()->int:
     expected_source=os.environ.get("C112_S1_B6_SOURCE_SHA256","")
     expected_bytecode=os.environ.get("C112_S1_B6_CREATION_BYTECODE_SHA256","")
     expected_runtime=os.environ.get("C112_S1_B6_RUNTIME_BYTECODE_SHA256","")
-    if not args.deploy:
+    if not args.deploy and not args.deploy_only:
         pins={"C112_S1_B6_SOURCE_SHA256":actual_source,
               "C112_S1_B6_CREATION_BYTECODE_SHA256":creation_sha,
               "C112_S1_B6_RUNTIME_BYTECODE_SHA256":expected_runtime_sha}
@@ -65,22 +107,29 @@ def main()->int:
             "source_sha256":actual_source,"creation_bytecode_sha256":creation_sha,
             "runtime_bytecode_sha256":expected_runtime_sha,"pins":pins,"broadcast":False},
             sort_keys=True));return 0
-    for name,value,actual in (("C112_S1_B6_SOURCE_SHA256",expected_source,actual_source),
-                              ("C112_S1_B6_CREATION_BYTECODE_SHA256",expected_bytecode,creation_sha),
-                              ("C112_S1_B6_RUNTIME_BYTECODE_SHA256",expected_runtime,expected_runtime_sha)):
-        if len(value)!=64 or actual.lower()!=value.lower():
-            raise RuntimeError(f"{name} pin missing or does not match")
-    if args.anvil_rehearsal:
+    actual_pins={"C112_S1_B6_SOURCE_SHA256":actual_source,
+                 "C112_S1_B6_CREATION_BYTECODE_SHA256":creation_sha,
+                 "C112_S1_B6_RUNTIME_BYTECODE_SHA256":expected_runtime_sha}
+    expected_pins={"C112_S1_B6_SOURCE_SHA256":expected_source,
+                   "C112_S1_B6_CREATION_BYTECODE_SHA256":expected_bytecode,
+                   "C112_S1_B6_RUNTIME_BYTECODE_SHA256":expected_runtime}
+    validate_required_pins(actual_pins,expected_pins)
+    if args.deploy_only:
+        account=load_deploy_only_account(cfg,args.user_ack_deploy,socket.gethostname())
+    elif args.anvil_rehearsal:
         if cfg.get("anvil_rehearsal") is not True or cfg.get("live") is not True or not args.ack_user_final_contract:
             raise RuntimeError("Anvil rehearsal requires explicit live config and acknowledgment")
         if int(cfg.get("chain_id",0))!=8453 or cfg.get("live_host_id")!=socket.gethostname():
             raise RuntimeError("Anvil rehearsal Base chain/host identity gate failed")
+        account=None
     else:
         try:validate_live_config(cfg,args.ack_user_final_contract,socket.gethostname())
         except S1GateError as exc:raise RuntimeError(f"deployment gate: {exc}") from exc
-    key_path=Path(cfg["key_path"]).expanduser()
-    if not key_path.is_file() or stat.S_IMODE(key_path.stat().st_mode)!=0o600: raise RuntimeError("key file must have mode 0600")
-    account=Account.from_key(key_path.read_text().strip())
+        account=None
+    if account is None:
+        key_path=Path(cfg["key_path"]).expanduser()
+        if not key_path.is_file() or stat.S_IMODE(key_path.stat().st_mode)!=0o600: raise RuntimeError("key file must have mode 0600")
+        account=Account.from_key(key_path.read_text().strip())
     morpho=to_checksum_address(cfg["morpho_address"])
     init=code+encode(["address","address"],[account.address,morpho])
     url=cfg["rpc_endpoints"][0]
