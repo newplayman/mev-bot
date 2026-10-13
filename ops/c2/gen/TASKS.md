@@ -276,3 +276,5 @@
 | 2026-10-13T18:00:45.114948+00:00 | S0-RPC-429-SHARED-GATE独立新运行范围 | agy gemini-3.8-flash-medium（默认新scope） | 90109 PPID1/guard95328；deadline18:15Z | RUNNING：只S0参加Native共享state/alias/lock、保2400/120/429，local三参与者测试；不改R4SHA、不部署observer，必要patch候选另一级批 | SPEC-S0-RPC-429-SHARED-GATE-CN.md |
 | 2026-10-13T18:00:45.114948+00:00 | S0-SENDABLE-PAIR-AUDIT-PREP首轮 | medium66051/c2 7tests+假PASS实反例 | 66051/73682退；f26a1290/c32df2fb | REJECT-1：3重复invalid候选/1actual/no registry/fee仍PASS，错txPASS/坏状态仍PASS/新rmtree，不计目标不合入 | REPORT-S0-SENDABLE-PAIR-AUDIT-PREP-ACCEPT.md |
 | 2026-10-13T18:00:45.114948+00:00 | S0-SENDABLE-PAIR-AUDIT-PREP-R2 | agy gemini-3.8-flash-high（首medium失败允许升档） | 97931 PPID1/guard241；deadline18:25Z | RUNNING：同scope修独立同条完整证据、schema经济/时序/费用、真实滑窗覆盖与持久增量、禁删除；第二轮收口不第三 | SPEC-S0-SENDABLE-PAIR-AUDIT-PREP-R2-CN.md |
+
+| 2026-10-13T18:09Z | S0-SENDABLE-PAIR-AUDIT-PREP-R2二级验收 | high97931退出；二级14/0.012s及独立反例 | PARTIAL ACCEPT；假PASS仍在，<=30行解除可发送/达标判定，只合offline诊断；不第三同spec，不LIVE | REPORT-S0-SENDABLE-PAIR-AUDIT-PREP-R2-ACCEPT.md |
