@@ -137,3 +137,8 @@
 | 05:1xZ | 更正：C036-R2 用户 04:20Z 已手动续跑（676342，540/1134，约 06:40Z 完）；pidwatch 73582 盯退出；R-046 / PENDING 文件已改 | c2 | 73582 | 在跑 | C036R2-PENDING-USER.md |
 | 05:1xZ | C037-R2 ACCEPT：controller ff044a63 / manifest 4d5032b7 已登记；c2 本地复跑 ops/c2/liq/tests 66 passed / 1 deselected；新机 workspace SHA 一致；c037-rehearse-r3 REHEARSAL_READY 33/33。代码仍在工作树，待一级复核后提交 | c2 | — | ACCEPT | REPORT-C037R2.md |
 | 05:1xZ | 执行层切换（用户 05:25Z）：守护全部用 detach.sh（perl setsid）重起 → 88828/88837/88850/88862/88880；写 HANDOFF_20261013T0515Z.md，报 READY | c2 | 见左 | 交接 | HANDOFF_20261013T0515Z.md |
+| 2026-10-13T05:35Z | 接手核PID+录制缺口：实际1.931s，1223s为segment生命周期；新机单feed/journal174/在写；C036 875/1134 | c2轻量只读核验 | 交接PID全部核存活 | DONE 接手/核验 | REPORT-C-RESUME-20261013.md / resume-20261013原始证据 |
+| 2026-10-13T05:33Z | C030B-OFFLINE hub接实时控制路径离线准备；一级05:34Z指定，切换前已派允许续完 | codex gpt-6-luna high | wt-liq-c030b-hub-offline-20261013；worker11944/wrapper11942/exitguard12417/deadlineguard22154；截止07:00Z | RUNNING | specs/C030B-HUB-OFFLINE-20261013.md；c2liq/c030b-offline-20261013 |
+| 2026-10-13T05:33Z | C014/C018 V4/hook/股票池接实时发现/报价离线改造；一级05:34Z指定，切换前已派允许续完 | codex gpt-6-luna high | wt-liq-live-coverage-offline-20261013；worker12428/wrapper12426/exitguard13047/deadlineguard22176；截止07:30Z | RUNNING | specs/C014-C018-LIVE-OFFLINE-20261013.md；c2liq/live-coverage-offline-20261013 |
+| 2026-10-13T05:38Z | C038去除授权配置短时效报价；选现取价+固定区间；真实>=65min同config复验后ESCALATE | t2-liq codex luna high（资金/预算路径例外，一级05:45Z） | tmux t2-liq；报告watch22140；首次演练/65min timer待执行器登记 | DISPATCHED，最终验收未完 | specs/C038-EXPIRING-AUTH-INPUTS.md；MSGLOG05:38:12Z送达 |
+| 2026-10-13T05:40Z 一级指令 | 后续普通新任务改agy flash-medium；同任务失败一次才high并记理由；不可用ESCALATE，不自行回退codex；资金路径例外 | c2执行器纪律 | 现有11944/12428做完即止 | 生效 | PROTOCOL_C2末节 |

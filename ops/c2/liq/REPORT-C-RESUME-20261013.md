@@ -1,0 +1,22 @@
+[DONE] c2-liq 接手核验与派单完成；研究/改造/C038仍在途，未宣布最终验收
+
+- 已读 C2 全协议（含两次执行器切换、成本/判定纪律）、liq ROLE、INBOX末三节、最新 HANDOFF_20261013T0515Z，并接收本轮追加指令。
+- 主分支 claude/onchain-arbitrage-research-b5afe3；接手 tip 43559a5c。C037生产候选仍未提交，未改动他人候选/分支。
+- 本机交接PID 88828/88837/88850/88862/88880/80901 全部存活；05:35Z实际 ps 输出见外置证据目录 local-pids.txt。
+- amd-mi50扫描676342在推进，05:35Z为875/1134（77.2%），扫描阶段ETA 34.5m；bursts/report/receipts_cache尚未生成，频率仍UNKNOWN。未起/停该机作业。
+- 新机2157992/2157994/2188758、C006 116901/2162575均存活；feed单进程，journal174行；录制05:26Z 12,080,432B→05:35Z 15,598,881B。
+- 缺口复核：1222.656660s为segment启动→失败记账；实际接收断点05:07:59.879890→05:08:01.811302=1.931412051s，seq87255770→87255785。缺失内容UNKNOWN，不能当连续完整。
+- feedguard账本近1h两次尝试，banned=false；未新增feed连接。
+- C037本地SHA复核：controller ff044a63 / manifest 4d5032b7 / pin test 3db0ee60，均与交接一致。未重复跑已接受全套测试。
+- 新机现存 c037-rehearse-r3 原始输出复核：REHEARSAL_READY，33/33 PASS，逐笔20/20授权/dispatch/route_arms均rh_official；signing/broadcast/external_feed_network=false。
+- C030B-OFFLINE已派codex luna high：worker11944/wrapper11942，exitguard12417，deadlineguard22154；独立worktree wt-liq-c030b-hub-offline-20261013，截止07:00Z。只新增适配层，已审controller/v2零改动。
+- LIVE-COVERAGE-OFFLINE已派codex luna high：worker12428/wrapper12426，exitguard13047，deadlineguard22176；独立worktree wt-liq-live-coverage-offline-20261013，基于1eead7ec，截止07:30Z。
+- 后续普通新任务改agy flash-medium；同任务失败一次才high并记理由；agy不可用ESCALATE。现有两luna做完即止。
+- C038已通过t2-send --tmux liq送达，MSGLOG有05:38:12Z回执；资金路径例外codex luna。选择现取价+固定区间并保留USD硬限额，spec见specs/C038-EXPIRING-AUTH-INPUTS.md；阶段报告watch22140。
+- C038实际>=65min复验尚未开始/完成，待执行器给首次演练时间、timer PID与两轮原始预飞。未满足前不写最终PASS；最终REPORT-C038后ESCALATE一级审。
+- v4实际T034报价年龄3844.1s被拦；按REPORT-T034，未激活/签/发，录制无影响。v5前不再找用户授权；c2不发开批/不开批指令。
+- 下一步：C036退出后拷产物、核已知爆发/3笔闭环/聚合器排除/扫描天数及候选验证覆盖，再并入R046；三级退出后15min内核commit/diff/SHA/test及抽样复跑。
+- C030B使用C037候选快照；C038若改变接口/pin，整合前必须重新核依赖，不部署旧快照。
+- RH链按全队年收益与链年成本核算，集中度不是放弃理由；低投入且可达净收益>0继续结网。
+- 原始证据：/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/resume-20261013/{local-pids.txt,c036-progress.txt,c037-shas.txt,recording-audit.json,rehearsal-route-audit.json}；任务各自worker/guard日志在同级交付目录。
+- 预先创建的空worktree wt-liq-resume-gap-20261013未派执行器，仅保留；缺口已由二级轻量只读核实，无删除。
