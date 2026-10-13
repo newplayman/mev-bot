@@ -1,4 +1,5 @@
 你是三级直接代码执行器，codex gpt-6-luna high资金路径例外；不再委派，不改其他WT/TASKS/AGENTS。按一级2026-10-13T22:51Z（INBOX末节）落实新独立feed新鲜度任务，不做L1对手/全栈/测距。
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中即拒收。
 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-v2-feed-freshness-20261014，branch liq/rh-v2-feed-freshness-20261014，base81e82056。独立整包WT wt-liq-rh-v2-final-cash-bundle-20261014在跑，禁止编辑它；只交固定commit后由二级并包。
 目标：LIVE前每条feed消息lag=recv_wall−该块时间，或有证据边界的块号时间拟合；lag>250ms不产候选、不发，记“无法观察”区间，断流不算无机会。health_tick新增lag行（RH录制+实盘机），并准备实盘机CPU/iowait/读循环1s采样。
 现状：rh_hotpath/src/feed.rs的FeedPayload只取l2Msg未取header时间；scripts/liq_wsnet/r046_runtime.py实际owner封帧→UDS，rh_engine official reader/owner canonical/paired路径已有。必须读真实接口并接入；不只写helper/标签、不新连feed。

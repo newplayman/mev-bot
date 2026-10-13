@@ -1,4 +1,5 @@
 你是三级直接执行器codex gpt-6-luna high（资金记账路径代码例外）；不再委派，不改TASKS/AGENTS/他人树。按一级2026-10-13T22:51Z新裁决，只记账价、不影响交易决策或风险放行。
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中即拒收。
 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-onchain-price-20261014，branch liq/rh-cash-onchain-price-20261014，baseb6bc75bf。独立final cash包另WT在跑，不编辑它；交固定commit待二级合并。
 新增独立链上价格reader/原件留存→cash_evidence_adapter规范化输入（不能仅虚构source字符串）。优先RH Chainlink ETH/USD AggregatorV3若可验证存在；无已证可用地址时规范WETH/USDG池块末中间价；读失败/身份/时间/decimals/reorg缺证UNKNOWN，不填0。
 已核配置config/contracts.toml：chain4663 WETH0x0bd7d308f8e1639fab988df18a8011f41eacad73/18，USDG0x5fc5360d0400a0fd4f2af552add042d716f1d168/6；config/watchlist.medium.json规范V3 WETH/USDG候选0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca与0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a，地址须配置并实际token0/token1/decimals/factory核验。

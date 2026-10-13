@@ -1,0 +1,13 @@
+[ESCALATE] 二轮接受284项同SHA静态包/27mock测试与public日桥UNKNOWN链；真实价/现金与回执资金阻断保留，不认LIVE就绪。
+UTC 2026-10-13T23:25Z；source f604712f/report5161ee79 clean。先按一级新规则scan14交付Python/shell及新增diff禁止调用：0命中；原diff仅3行旧TempDir移除，无新可执行删除调用。原scan外置c2-no-delete-scan-20261013T2323.json保留。
+c2本地逐项284文件重算同AMD final manifest8dcf76ce9b049e7a1a111dbd62d96ae394fb6433ba87a7f4050babffbfefb4c9，包含Rust deps/Cargo/config/Python owner与wrapper脚本。
+AMD source.actual.before/after/after-owner均为8dcf76ce…，两个diff空/exit0，两次全manifest check exit0；不是把7或269文件清单冒充本轮。
+attempt9真实cash6/adapter8/receipt9/typed2/sharedreceipt1/owner1共27PASS；双live/mock bin check各exit0。c2直接读每stdout/exit及test result，不以完成通知认证。
+cash6 stdout01dabd3eca805810a7c9f2168d97decc75ce0671fd0d8bd443680c94fae5d18d；adapter8 2e4e9815ff8cd0beaef84d517b72cc1bcda187ae6fac5d2828a878e55f72e56c；receipt9 efb3e524371dc3bcdc0df0551a53414fc193a37eac5072ad00c5a660d1f6f49d。
+typed2 89d6cc97291bac119fdae6e43a56761737ea08c8054ea826afba4d0444370412；shared1 a536a7ce9e8612bd92595c005b0d3cddb0682967bd97046a3ba5290cef85b5f8；owner retry c2f5aaff491ad105c9515aacc4126aa8b71b64458ddfca4885da140cd200b729。
+owner首失败101/原stdout ebb06eb1…保留，因本单持久fixture根权限0775非0700；仅chmod本单目录，同SHA重跑PASS。attempt8 PathBuf move编译101保留，borrow修后本轮freeze，不当旧源PASS。
+public append_daily_cash_from_config实际接live aux，mock公共接口确实config→boundary RPC→balances→prices→producer→durable ledger；缺price UNKNOWN、有全部合成价格但无flows/event/gas仍UNKNOWN，输出净额null正确。
+完整实际净现金来源/外部流及refund分类、独立event/gas证据仍缺；cash onchain price未合入本包，LiveRpc bare/envelope不兼容冻结，不能称能生成实盘USD桥。
+receipt caller live/mock对Ok canonical unknown/reorged的outcome处理不同，资金阻断未修；与秒级feed不可观察/实盘配置及部署/golden正例/最小真钱V2成交共同阻止就绪。
+按两轮冻结本单事实/UNKNOWN，不第三轮同现金包返修。feed新任务R2到23:35:42/70702仍在途，完成后只核新增条件与汇总，不把此冻结包换成未验源码。
+无真实RPC、钱包钥匙、签发、LIVE、服务/节点/新feed操作；旧fixture删除V003和报告重建V004已独立记录，不以本轮scan0否认历史违规。
