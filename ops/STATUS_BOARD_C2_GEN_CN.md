@@ -119,3 +119,7 @@
 | 2026-10-13T22:13:57Z | c2-gen | T044：S0 75测+反例过，预授权3324719→3407345→3410663（真实API timeout root1行修a1fd3663），两线程HB恢复/offset推进，quote仍被GraphQL队列卡，medium22984诊断。HF账本1→0候选/坏ledger/假HF0拒收，high21343 R2最新S0基准；monitor1755110min在跑，R5冻结。 |
 
 | 2026-10-13T22:15:09Z | c2-gen | T044监视收口：21点649.17s0读错/S0两线程/保护PID全在/offset+1531，源/R5无漂移；GraphQLqueue仍阻塞报价，不宣恢复成功，medium22984和HFhigh21343续跑23Z。 |
+
+| 2026-10-13T22:53:38.751136+00:00 | G1④R2收口 | high21343退；root30行小修 | 部分接受4173ff15；10专题/13counter/候选1→1；全127=126过+既有1失败，默认关未部署/不G1PASS | REPORT-G1-HF-EVALUATION-LEDGER-R2-ACCEPT.md |
+| 2026-10-13T22:53:38.751136+00:00 | S0 GraphQL queue第二质量轮 | 首medium22984无REPORT/false归因/0.570s mockgap失败→agy high | PID52009/guard52004，23:30Z，真实query+3方只local，未生产 | SPEC-S0-GRAPHQL-QUEUE-DIAG-R2-CN.md |
+| 2026-10-13T22:53:38.751136+00:00 | G1②原时序全链证据审计 | agy medium默认新scope | PID52025/guard52017，23:30Z，只offline历史输入与真实入口，0签名/广播/RPC | SPEC-G1-REPLAY-CHAIN-AUDIT-CN.md |

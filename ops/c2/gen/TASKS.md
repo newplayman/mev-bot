@@ -343,3 +343,7 @@
 | 2026-10-13T22:13:57Z | G1④首验与第二质量轮 | medium831退10安全替身过+3counter失败 | REJECT-1未合；high21343/guard21339、23Z，重基准a1fd3663/新WT，不覆盖watch修复/不删 | REPORT-G1-HF-EVALUATION-LEDGER-R1-ACCEPT.md / SPEC-G1-HF-EVALUATION-LEDGER-R2-CN.md |
 
 | 2026-10-13T22:15:09Z | 新S03410663十分钟只读验收 | 原生17551退；二级21样本原始重算 | 649.17s/0读错/两线程/PID全在/offset142330→143861/source与R5逐点匹配；报价UNKNOWN，GraphQLqueue诊断22984在跑 | DATA/watch-worker/r2/parent-review/deploy/api-gatetimeout-a1fd3663/monitor-parent-audit.json |
+
+| 2026-10-13T22:53:38.751136+00:00 | G1④R2收口 | high21343退；root30行小修 | 部分接受4173ff15；10专题/13counter/候选1→1；全127=126过+既有1失败，默认关未部署/不G1PASS | REPORT-G1-HF-EVALUATION-LEDGER-R2-ACCEPT.md |
+| 2026-10-13T22:53:38.751136+00:00 | S0 GraphQL queue第二质量轮 | 首medium22984无REPORT/false归因/0.570s mockgap失败→agy high | PID52009/guard52004，23:30Z，真实query+3方只local，未生产 | SPEC-S0-GRAPHQL-QUEUE-DIAG-R2-CN.md |
+| 2026-10-13T22:53:38.751136+00:00 | G1②原时序全链证据审计 | agy medium默认新scope | PID52025/guard52017，23:30Z，只offline历史输入与真实入口，0签名/广播/RPC | SPEC-G1-REPLAY-CHAIN-AUDIT-CN.md |

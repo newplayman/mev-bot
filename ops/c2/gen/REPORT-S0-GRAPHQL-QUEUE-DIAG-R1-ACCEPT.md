@@ -1,0 +1,7 @@
+[DONE] S0 GraphQL队列诊断首medium22984验收REJECT-1；原证保留、未改源码或生产，升high第二质量轮。
+
+22:51Z收到退出通知，实核进程退出/无REPORT或manifest；worker.log后台等待30m并terminating background，违反前台要求，不据DONE文字宣交付。driver.stdout/exit0、results/timeline存在；二级实际解析原证runtime26.893s/RSS28.38MiB。场景A两GraphQL直接acquire间仅0.5s，遗漏实际MorphoApiClient.query本地10s节流，第二请求“required delay7.98>remaining3.50”不能证明生产分页归因。场景BGraphQL成功等1.9797s，没有复现native timeout/饥饿；报告正文预称“两distinct modes复现”不采信。
+原driver actual committed turn跨participant最小gap约0.570s（raw-parent-audit精确值），不符合实验全机>=1s；candidate/graphql acquire走hostguard dispatch默认min_host_interval0.56，不是显式1.0，仅observer构造1.0；“全部参与者>=1”未证。只是本地mock，没有真实RPC超限证据；生产真实派发间距UNKNOWN，不能用source默认代替实测。该默认也需后续一致性核查，不改observer/S1冻结guard。
+22:52:15Z二级只读新机：S03410663/observer3209830/continuous908277全alive、S0两线程、offset148506/line384（22:50:47），watch22:52:08 api_transient_error/native lock GateTimeout、round5.01s；报价仍UNKNOWN，不盲重启。三个生产源未换/R5manifest e09b25454067fa22cff7b550c5b16c3f683535de97e153cf9d528c2b6a9cef1d保持。
+high第二质量轮PID52009/guard52004，23:30Z；独立WT@4173ff15。只local/mock真实query+持续三方、物理预算与区间分解/原source SHA，锁饥饿不能复现就UNKNOWN。两个质量轮后部分接受、不第三，后续实现另依实际诊断拆范围；未给部署证书。
+证据DATA/s0-graphql-queue-diag-20261013/{driver_graphql_queue_diag.py,driver_results.json,driver_timeline.jsonl,driver.stdout/exit,worker.log,parent-review/raw-parent-audit.json}；新机fresh位于DATA/s0-watch-worker-exit-20261013/r2/parent-review/deploy/api-gatetimeout-a1fd3663/readonly-t045-latest.stdout/stderr/exit。原件不删除/改写。

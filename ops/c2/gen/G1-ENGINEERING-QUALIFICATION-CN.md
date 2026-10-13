@@ -22,3 +22,5 @@ F-R3按用户现行发行方代理许可：不新增“一律排代理”过滤�
 2026-10-13T21:40:20Z G1⑤流诊断两轮收口：二级独立83+83帧完整Brotli复原、1077+353 RLP调用意图锚，既有rawSHA不变；不是应用provider真实transmit/规范块对照。recvUTC/提前量仍UNKNOWN，资格不PASS，见REPORT-G1-STREAM-SOURCE-DIAG-R2-ACCEPT.md。G1④本地实现已并行派default medium831/guard827，独立WT，合入/生产整合等S0 watch R2验收；不扩监控241或改策略。
 
 2026-10-13T22:15Z 更新：④medium831首10安全替身测过但实际candidate1→0/坏ledger接受/缺collateral算HF0拒收，未合未生产；high21343/guard21339同R2、最新S0 a1fd3663基准、23Z。S0已换3410663，21点649s两线程与offset推进证实，但GraphQL排队仍阻塞quote；不是G1全量评估已PASS，见T044及两验收报告。
+
+2026-10-13T22:53:38.751136+00:00 ④两轮部分接受4173ff15/30行二级修，默认关闭未部署；10专题与13反例过、完整127有基线既有1失败，未资格PASS，独立覆盖分母UNKNOWN。②medium52025只读审计原节奏与实际生成/签名入口、真实fb证据；S0报价阻断诊断high52009，两槽23:30Z。
