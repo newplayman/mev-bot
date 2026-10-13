@@ -12,14 +12,49 @@ import argparse
 import copy
 import json
 import os
+import re
 import sys
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+def sanitize_key_materials(text: str) -> str:
+    """Redact API keys, tokens, hex private keys, and sensitive auth data from text."""
+    if not text:
+        return ""
+    # Redact hex private keys (64 hex characters preceded by 0x)
+    text = re.sub(r"0x[0-9a-fA-F]{64}", "0x[REDACTED_KEY]", text)
+    # Redact URL query params: key, apiKey, token, secret, etc.
+    text = re.sub(r"(?i)(api[-_]?key|key|token|secret|password|auth|bearer)=([^&\s\"\'\\]+)", r"\1=[REDACTED]", text)
+    # Redact URL path keys: /v2/<key>, /rpc/<key> (keys with >=20 alphanumeric/dash characters)
+    text = re.sub(r"(/(?:v[1-9]|rpc|api)/)([a-zA-Z0-9_-]{20,})", r"\1[REDACTED_PATH_KEY]", text)
+    # Redact Authorization header
+    text = re.sub(r"(?i)bearer\s+[a-zA-Z0-9_\-\.]+", "Bearer [REDACTED]", text)
+    return text
+
+def _read_last_known_heartbeat(heartbeat_file: Path) -> dict[str, Any]:
+    if not heartbeat_file.is_file():
+        return {}
+    try:
+        old_hb = json.loads(heartbeat_file.read_text(encoding="utf-8"))
+        return {
+            "loop_index": old_hb.get("loop_index"),
+            "status": old_hb.get("status"),
+            "watchlist_size": old_hb.get("watchlist_size"),
+            "coverage": old_hb.get("coverage"),
+            "groups": old_hb.get("groups"),
+            "rpc_requests_count": old_hb.get("rpc_requests_count"),
+            "timestamp_utc": old_hb.get("timestamp_utc"),
+        }
+    except Exception:
+        return {}
+
 
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
@@ -542,23 +577,27 @@ def write_watchlist_heartbeat(
     heartbeat_file: Path,
     loop_index: int,
     status: str,
-    watchlist_size: int,
-    hf_distribution: dict[str, int],
-    rpc_requests_count: int,
-    duration_ms: float,
+    watchlist_size: Any,
+    hf_distribution: dict[str, int] | Any,
+    rpc_requests_count: Any,
+    duration_ms: Any,
     extra: dict[str, Any] | None = None,
-    skipped_dust: int = 0,
-    batch_calls: int = 0,
-    groups: int = 0,
-    fallback_count: int = 0,
-    coverage: float = 0.0,
-    round_seconds: float = 0.0,
+    skipped_dust: Any = 0,
+    batch_calls: Any = 0,
+    groups: Any = 0,
+    fallback_count: Any = 0,
+    coverage: Any = 0.0,
+    round_seconds: Any = 0.0,
 ) -> None:
     heartbeat_file.parent.mkdir(parents=True, exist_ok=True)
     if extra and "skipped_dust" in extra:
-        skipped_dust = int(extra["skipped_dust"])
-    if round_seconds == 0.0 and duration_ms > 0:
+        skipped_dust = extra["skipped_dust"]
+    if round_seconds == 0.0 and isinstance(duration_ms, (int, float)) and duration_ms > 0:
         round_seconds = duration_ms / 1000.0
+
+    def _round_if_num(v: Any, ndigits: int) -> Any:
+        return round(v, ndigits) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
     payload = {
         "loop_index": loop_index,
         "status": status,
@@ -567,18 +606,24 @@ def write_watchlist_heartbeat(
         "skipped_dust": skipped_dust,
         "hf_distribution": hf_distribution,
         "rpc_requests_count": rpc_requests_count,
-        "duration_ms": round(duration_ms, 2),
+        "duration_ms": _round_if_num(duration_ms, 2),
         "batch_calls": batch_calls,
         "groups": groups,
         "fallback_count": fallback_count,
-        "coverage": round(coverage, 4),
-        "round_seconds": round(round_seconds, 2),
+        "coverage": _round_if_num(coverage, 4),
+        "round_seconds": _round_if_num(round_seconds, 2),
     }
     if extra:
         payload.update(extra)
-    temp_file = heartbeat_file.with_name(f"{heartbeat_file.name}.tmp")
-    temp_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    temp_file.replace(heartbeat_file)
+    try:
+        temp_file = heartbeat_file.with_name(f"{heartbeat_file.name}.tmp.{uuid.uuid4().hex[:8]}")
+        temp_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        temp_file.replace(heartbeat_file)
+    except Exception as exc:
+        sys.stderr.write(f"[write_watchlist_heartbeat] ERROR: WBfault - failed to persist heartbeat to {heartbeat_file}: {exc}\n")
+        sys.stderr.flush()
+        raise
+
 
 
 def compute_hf_distribution(positions: list[dict[str, Any]]) -> dict[str, int]:
@@ -692,9 +737,12 @@ def save_watchlist_cache(cache_file: Path, rows: list[dict[str, Any]]) -> None:
     except Exception as exc:
         if temp_file is not None and temp_file.exists():
             try:
-                temp_file.unlink()
-            except Exception:
-                pass
+                unique_suffix = f"{time.time_ns()}.{uuid.uuid4().hex[:8]}"
+                failed_file = temp_file.with_name(f"{temp_file.name}.failed.{unique_suffix}")
+                temp_file.rename(failed_file)
+            except Exception as ren_err:
+                sys.stderr.write(f"[save_watchlist_cache] WARN: failed to rename temp file: {ren_err}\n")
+                sys.stderr.flush()
         raise IOError(f"Failed to persist watchlist cache to {cache_file}: {exc}") from exc
 
 
@@ -996,24 +1044,93 @@ def watchlist_precompute_loop(
         # 2. Query Morpho Blue API for positions
         try:
             raw_positions = api_client.fetch_watchlist_positions(approved_markets)
-        except MorphoApiError as exc:
+        except Exception as exc:
             duration_ms = (time.time() - start_time) * 1000
-            write_watchlist_heartbeat(
-                heartbeat_file=heartbeat_file,
-                loop_index=loop_index,
-                status=f"api_error: {str(exc)[:100]}",
-                watchlist_size=0,
-                hf_distribution={},
-                rpc_requests_count=0,
-                duration_ms=duration_ms,
-                skipped_dust=0,
-                batch_calls=0,
-                groups=0,
-                fallback_count=0,
-                coverage=0.0,
-                round_seconds=duration_ms / 1000.0,
+            safe_err = sanitize_key_materials(str(exc))
+            tb_str = sanitize_key_materials(traceback.format_exc())
+            last_known = _read_last_known_heartbeat(heartbeat_file)
+
+            is_429 = "429" in str(exc).lower() or "rate limit" in str(exc).lower() or isinstance(exc, host_rpc_guard.HostBanned)
+            is_transient = isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)) or (
+                isinstance(exc, MorphoApiError) and any(kw in str(exc).lower() for kw in ["network", "timeout", "timed out", "503", "502", "504"])
             )
-            return 5
+
+            if is_429:
+                status_str = f"api_rate_limited_429: {safe_err[:100]}"
+                write_watchlist_heartbeat(
+                    heartbeat_file=heartbeat_file,
+                    loop_index=loop_index,
+                    status=status_str,
+                    watchlist_size="UNKNOWN",
+                    hf_distribution={},
+                    rpc_requests_count=0,
+                    duration_ms=duration_ms,
+                    skipped_dust="UNKNOWN",
+                    batch_calls=0,
+                    groups=0,
+                    fallback_count=0,
+                    coverage="UNKNOWN",
+                    round_seconds=duration_ms / 1000.0,
+                    extra={"last_known": last_known, "stop_reason": safe_err[:200]},
+                )
+                if max_iterations is not None:
+                    return 5
+                pause_s = max(interval_s, RATE_LIMIT_429_SLEEP_S)
+                if stop_event is not None:
+                    if stop_event.wait(pause_s):
+                        return 0
+                else:
+                    time.sleep(pause_s)
+                continue
+            elif is_transient:
+                status_str = f"api_transient_error: {type(exc).__name__}: {safe_err[:100]}"
+                write_watchlist_heartbeat(
+                    heartbeat_file=heartbeat_file,
+                    loop_index=loop_index,
+                    status=status_str,
+                    watchlist_size="UNKNOWN",
+                    hf_distribution={},
+                    rpc_requests_count=0,
+                    duration_ms=duration_ms,
+                    skipped_dust="UNKNOWN",
+                    batch_calls=0,
+                    groups=0,
+                    fallback_count=0,
+                    coverage="UNKNOWN",
+                    round_seconds=duration_ms / 1000.0,
+                    extra={"last_known": last_known, "stop_reason": safe_err[:200]},
+                )
+                if max_iterations is not None:
+                    return 5
+                pause_s = min(interval_s, 60.0)
+                if stop_event is not None:
+                    if stop_event.wait(pause_s):
+                        return 0
+                else:
+                    time.sleep(pause_s)
+                continue
+            else:
+                # Fatal schema error, bad debt, or unknown response schema: fail closed, do NOT retry, no HTTP dispatch
+                status_str = f"api_error_unknown_schema: {type(exc).__name__}: {safe_err[:100]}"
+                sys.stderr.write(f"[WatchlistPrecompute] FATAL API schema error: {type(exc).__name__}: {safe_err}\n{tb_str}\n")
+                sys.stderr.flush()
+                write_watchlist_heartbeat(
+                    heartbeat_file=heartbeat_file,
+                    loop_index=loop_index,
+                    status=status_str,
+                    watchlist_size="UNKNOWN",
+                    hf_distribution={},
+                    rpc_requests_count=0,
+                    duration_ms=duration_ms,
+                    skipped_dust="UNKNOWN",
+                    batch_calls=0,
+                    groups=0,
+                    fallback_count=0,
+                    coverage="UNKNOWN",
+                    round_seconds=duration_ms / 1000.0,
+                    extra={"last_known": last_known, "traceback": tb_str[:1000], "error": safe_err[:200]},
+                )
+                return 5
 
         # 3. Dust filtering: skip collateral == 0 or estimated borrow USD < $5
         positions, skipped_dust = filter_dust_positions(
@@ -1045,7 +1162,13 @@ def watchlist_precompute_loop(
             duration_ms = (time.time() - start_time) * 1000
             requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
             is_429 = "429" in str(exc).lower() or "rate limit" in str(exc).lower()
-            status_str = "gate_tripped_429" if is_429 else f"gate_tripped: {str(exc)[:100]}"
+            is_timeout = "timeout" in str(exc).lower() or isinstance(exc, host_rpc_guard.GateTimeout)
+            if is_429:
+                status_str = "gate_tripped_429"
+            elif is_timeout:
+                status_str = f"gate_timeout: {str(exc)[:100]}"
+            else:
+                status_str = f"gate_tripped: {str(exc)[:100]}"
             succ_in_watch = len(valid_partial_keys.intersection(target_keys))
             coverage = min(1.0, max(0.0, succ_in_watch / len(target_keys))) if target_keys else 0.0
             write_watchlist_heartbeat(
@@ -1108,7 +1231,40 @@ def watchlist_precompute_loop(
                     "cached_rows_count": len(load_existing_watchlist_cache(watchlist_cache_file)),
                 },
             )
-            return 4
+            if max_iterations is not None:
+                return 4
+            pause_s = interval_s
+            if stop_event is not None:
+                if stop_event.wait(pause_s):
+                    return 0
+            else:
+                time.sleep(pause_s)
+            continue
+        except Exception as exc:
+            duration_ms = (time.time() - start_time) * 1000
+            tb_str = sanitize_key_materials(traceback.format_exc())
+            safe_err = sanitize_key_materials(str(exc))
+            last_known = _read_last_known_heartbeat(heartbeat_file)
+            requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
+            if requests_sent == 0 and hasattr(rpc_client, "seq") and getattr(rpc_client, "seq", 0) > 0:
+                requests_sent = getattr(rpc_client, "seq")
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status=f"error_unknown: {type(exc).__name__}: {safe_err[:100]}",
+                watchlist_size="UNKNOWN",
+                hf_distribution=hf_dist if 'hf_dist' in locals() else {},
+                rpc_requests_count=requests_sent,
+                duration_ms=duration_ms,
+                skipped_dust=skipped_dust if 'skipped_dust' in locals() else "UNKNOWN",
+                batch_calls="UNKNOWN",
+                groups="UNKNOWN",
+                fallback_count="UNKNOWN",
+                coverage="UNKNOWN",
+                round_seconds=duration_ms / 1000.0,
+                extra={"traceback": tb_str[:1000], "error": safe_err[:200], "last_known": last_known},
+            )
+            raise
 
         # 5. Merge into persistent cache
         head_block = stats.get("head_block")

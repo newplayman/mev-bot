@@ -15,6 +15,8 @@ import json
 import os
 import sys
 import threading
+import time
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -23,8 +25,6 @@ from typing import Any
 _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
-
-import time
 
 try:
     from research import opportunity_generator as og
@@ -385,8 +385,25 @@ def candidate_loop(
     max_iterations: int | None = None,
     watchlist_cache_file: Path | None = None,
     stop_event: Any = None,
+    watch_worker_thread: threading.Thread | None = None,
+    watch_ret_codes: dict[str, int] | None = None,
 ) -> int:
     """Core loop function."""
+    _global_write_hb = globals()["write_heartbeat"]
+
+    def write_heartbeat(hb_file: Path, idx: int, status: str, extra: dict[str, Any] | None = None) -> None:
+        merged = dict(extra or {})
+        if watch_worker_thread is not None:
+            w_alive = watch_worker_thread.is_alive()
+            w_code = watch_ret_codes.get("watchlist") if watch_ret_codes is not None else None
+            merged["watch_worker_alive"] = w_alive
+            if not w_alive:
+                merged["watch_worker_exit_code"] = w_code
+                if not (stop_event and stop_event.is_set()) and not stop_file.is_file():
+                    sys.stderr.write(f"[candidate_loop] WARN: WatchlistPrecomputeWorker is DEAD (exit_code={w_code})\n")
+                    sys.stderr.flush()
+        _global_write_hb(hb_file, idx, status, merged)
+
     if rpc_client is None:
         rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=DEFAULT_PER_POSITION_BUDGET, max_rps=DEFAULT_MAX_RPS)
 
@@ -803,7 +820,6 @@ def candidate_loop(
                             time.sleep(1)
                     break
 
-            # Write stats
             stats_entry = {
                 "loop_index": loop_index,
                 "utc": datetime.now(timezone.utc).isoformat(),
@@ -814,6 +830,8 @@ def candidate_loop(
                 "cache_rows_written": len(all_new_cache_rows),
                 "candidates_written": len(valid_candidates),
             }
+            if watch_worker_thread is not None:
+                stats_entry["watch_worker_alive"] = watch_worker_thread.is_alive()
             append_jsonl(loop_stats_file, [stats_entry])
 
         write_heartbeat(
@@ -831,6 +849,14 @@ def candidate_loop(
                 break
         else:
             time.sleep(poll_interval)
+
+    if watch_worker_thread is not None and not watch_worker_thread.is_alive():
+        write_heartbeat(
+            heartbeat_file,
+            loop_index,
+            "stopped_by_s0_stop" if (stop_file.is_file() or (stop_event and stop_event.is_set())) else "idle_completed",
+            {"line_no": total_lines, "byte_offset": current_offset, "total_lines": total_lines},
+        )
 
     return 0
 
@@ -877,6 +903,7 @@ def s0_pipeline_loop(
     ret_codes: dict[str, int] = {}
 
     def watchlist_worker():
+        budgeted_rpc = None
         try:
             budgeted_rpc = wp.RoundBudgetedRpc(shared_gate, max_requests=watchlist_requests_per_round)
             rc = wp.watchlist_precompute_loop(
@@ -895,8 +922,62 @@ def s0_pipeline_loop(
                 stop_event=stop_event,
             )
             ret_codes["watchlist"] = rc
-        except Exception:
+        except Exception as exc:
+            raw_tb = traceback.format_exc()
+            safe_tb = wp.sanitize_key_materials(raw_tb)
+            safe_err = wp.sanitize_key_materials(str(exc))
             ret_codes["watchlist"] = 1
+            sys.stderr.write(f"[WatchlistWorker CRASHED] {type(exc).__name__}: {safe_err}\n{safe_tb}\n")
+            sys.stderr.flush()
+
+            last_known = {}
+            if watchlist_heartbeat_file.is_file():
+                try:
+                    old_hb = json.loads(watchlist_heartbeat_file.read_text(encoding="utf-8"))
+                    last_known = {
+                        "loop_index": old_hb.get("loop_index"),
+                        "status": old_hb.get("status"),
+                        "watchlist_size": old_hb.get("watchlist_size"),
+                        "coverage": old_hb.get("coverage"),
+                        "groups": old_hb.get("groups"),
+                        "rpc_requests_count": old_hb.get("rpc_requests_count"),
+                        "timestamp_utc": old_hb.get("timestamp_utc"),
+                    }
+                except Exception:
+                    pass
+
+            cur_reqs = None
+            if budgeted_rpc is not None and hasattr(budgeted_rpc, "seq"):
+                cur_reqs = budgeted_rpc.seq
+            elif hasattr(shared_gate, "seq"):
+                cur_reqs = shared_gate.seq
+            if cur_reqs is None:
+                cur_reqs = "UNKNOWN"
+
+            try:
+                wp.write_watchlist_heartbeat(
+                    heartbeat_file=watchlist_heartbeat_file,
+                    loop_index=-1,
+                    status=f"worker_crashed_unknown: {type(exc).__name__}: {safe_err[:100]}",
+                    watchlist_size="UNKNOWN",
+                    hf_distribution={},
+                    rpc_requests_count=cur_reqs,
+                    duration_ms="UNKNOWN",
+                    skipped_dust="UNKNOWN",
+                    batch_calls="UNKNOWN",
+                    groups="UNKNOWN",
+                    fallback_count="UNKNOWN",
+                    coverage="UNKNOWN",
+                    round_seconds="UNKNOWN",
+                    extra={
+                        "traceback": safe_tb[:1000],
+                        "error": safe_err[:200],
+                        "last_known": last_known,
+                    },
+                )
+            except Exception as hb_exc:
+                sys.stderr.write(f"[WatchlistWorker] ERROR: WBfault - failed to persist crash heartbeat: {hb_exc}\n")
+                sys.stderr.flush()
         finally:
             if stop_file.is_file():
                 stop_event.set()
@@ -923,12 +1004,30 @@ def s0_pipeline_loop(
                 max_iterations=max_iterations,
                 watchlist_cache_file=watchlist_cache_file,
                 stop_event=stop_event,
+                watch_worker_thread=t,
+                watch_ret_codes=ret_codes,
             )
             ret_codes["candidate"] = rc_cand
         finally:
             stop_event.set()
             t.join(timeout=2.0)
-        return ret_codes.get("candidate", 0)
+            if not t.is_alive() and ret_codes.get("watchlist", 0) != 0:
+                try:
+                    if heartbeat_file.is_file():
+                        cand_hb_dict = json.loads(heartbeat_file.read_text(encoding="utf-8"))
+                        if cand_hb_dict.get("watch_worker_alive") is True or cand_hb_dict.get("watch_worker_exit_code") is None:
+                            cand_hb_dict["watch_worker_alive"] = False
+                            cand_hb_dict["watch_worker_exit_code"] = ret_codes.get("watchlist", 1)
+                            heartbeat_file.write_text(json.dumps(cand_hb_dict, indent=2) + "\n", encoding="utf-8")
+                except Exception:
+                    pass
+        rc_cand = ret_codes.get("candidate", 0)
+        rc_watch = ret_codes.get("watchlist", 0)
+        if rc_cand != 0:
+            return rc_cand
+        if rc_watch != 0:
+            return rc_watch
+        return 0
     else:
         # Time-slice cooperative single-threaded mode
         budgeted_rpc = wp.RoundBudgetedRpc(shared_gate, max_requests=watchlist_requests_per_round)
@@ -941,21 +1040,70 @@ def s0_pipeline_loop(
             now = time.time()
             if now - last_watchlist_ts >= watchlist_interval:
                 last_watchlist_ts = now
-                wp.watchlist_precompute_loop(
-                    registry_file=collateral_registry_file,
-                    watchlist_cache_file=watchlist_cache_file,
-                    pool_cache_file=pool_cache_file,
-                    rpc_log_file=rpc_log_file,
-                    heartbeat_file=watchlist_heartbeat_file,
-                    stop_file=stop_file,
-                    checkpoint_dir=checkpoint_dir,
-                    interval_s=watchlist_interval,
-                    rpc_client=budgeted_rpc,
-                    api_client=api_client,
-                    max_iterations=1,
-                    requests_per_round=watchlist_requests_per_round,
-                    stop_event=stop_event,
-                )
+                try:
+                    wp.watchlist_precompute_loop(
+                        registry_file=collateral_registry_file,
+                        watchlist_cache_file=watchlist_cache_file,
+                        pool_cache_file=pool_cache_file,
+                        rpc_log_file=rpc_log_file,
+                        heartbeat_file=watchlist_heartbeat_file,
+                        stop_file=stop_file,
+                        checkpoint_dir=checkpoint_dir,
+                        interval_s=watchlist_interval,
+                        rpc_client=budgeted_rpc,
+                        api_client=api_client,
+                        max_iterations=1,
+                        requests_per_round=watchlist_requests_per_round,
+                        stop_event=stop_event,
+                    )
+                except Exception as exc:
+                    raw_tb = traceback.format_exc()
+                    safe_tb = wp.sanitize_key_materials(raw_tb)
+                    safe_err = wp.sanitize_key_materials(str(exc))
+                    sys.stderr.write(f"[WatchlistSync CRASHED] {type(exc).__name__}: {safe_err}\n{safe_tb}\n")
+                    sys.stderr.flush()
+                    last_known = {}
+                    if watchlist_heartbeat_file.is_file():
+                        try:
+                            old_hb = json.loads(watchlist_heartbeat_file.read_text(encoding="utf-8"))
+                            last_known = {
+                                "loop_index": old_hb.get("loop_index"),
+                                "status": old_hb.get("status"),
+                                "watchlist_size": old_hb.get("watchlist_size"),
+                                "coverage": old_hb.get("coverage"),
+                                "groups": old_hb.get("groups"),
+                                "rpc_requests_count": old_hb.get("rpc_requests_count"),
+                                "timestamp_utc": old_hb.get("timestamp_utc"),
+                            }
+                        except Exception:
+                            pass
+                    cur_reqs = None
+                    if hasattr(budgeted_rpc, "seq"):
+                        cur_reqs = budgeted_rpc.seq
+                    elif hasattr(shared_gate, "seq"):
+                        cur_reqs = shared_gate.seq
+                    if cur_reqs is None:
+                        cur_reqs = "UNKNOWN"
+                    try:
+                        wp.write_watchlist_heartbeat(
+                            heartbeat_file=watchlist_heartbeat_file,
+                            loop_index=-1,
+                            status=f"worker_crashed_unknown: {type(exc).__name__}: {safe_err[:100]}",
+                            watchlist_size="UNKNOWN",
+                            hf_distribution={},
+                            rpc_requests_count=cur_reqs,
+                            duration_ms="UNKNOWN",
+                            skipped_dust="UNKNOWN",
+                            batch_calls="UNKNOWN",
+                            groups="UNKNOWN",
+                            fallback_count="UNKNOWN",
+                            coverage="UNKNOWN",
+                            round_seconds="UNKNOWN",
+                            extra={"traceback": safe_tb[:1000], "error": safe_err[:200], "last_known": last_known},
+                        )
+                    except Exception as hb_exc:
+                        sys.stderr.write(f"[WatchlistSync] ERROR: WBfault - failed to persist crash heartbeat: {hb_exc}\n")
+                        sys.stderr.flush()
             candidate_loop(
                 observer_file=observer_file,
                 offset_file=offset_file,
