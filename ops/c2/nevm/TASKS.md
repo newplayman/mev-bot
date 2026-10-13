@@ -59,3 +59,4 @@
 | 2026-10-13T03:25:00Z | Avalanche 守护 | guard_remote_pid.sh u26d 3823134(14h 超时 [BLOCKED]) | 本机 | RUNNING | guards/ |
 | 2026-10-13T04:40:00Z | N-R 全链重判(用户纠正:低收益≠放弃,看增量成本+资金占用 vs 净收益) | agy flash-medium(默认档,首次);自包含 spec 含新标准、5 字段、数据表(来自 NC3 结果与各 REPORT)、仅离线;Avalanche 普查未出→PENDING 待补;**上轮 Pulse/Polygon/Base"放弃"结论作废待重判**(原判依据是低收益/集中度,与新标准不符) | NR/SPEC.md / agy PID 51906 / 守护 | RUNNING | REPORT-NR-RECHECK.md |
 | 2026-10-13T04:55:00Z | N-R 验收 | 二级抽查:机器人数/净额/\$16.8 成本与原始 JSON 一致;**纠错**:Base 开发量/备付额误用 S1 清算合约(改 UNKNOWN)、Polygon 待命理由混淆普查成本(改结网);加二级复核节 | agy flash-medium 一次 | PARTIAL_ACCEPTED(已改正);6 结网/2 待命/0 放弃;Avalanche PENDING;旧 Pulse/Polygon/Base"放弃"作废 | REPORT-NR-RECHECK.md |
+| 2026-10-13T05:20:00Z | N-R 成本口径复核(用户 05:00Z 新规:按链全队分摊,年化专用成本>全策略年均收益才关停) | 二级直接计算,无执行器;REPORT-NR-RECHECK.md 汇总表加列+§5 | - | 8 条链现状日常成本均 $0(U26D 共用+免费 RPC),无一触发关停;专用节点情景下 HyperEVM/Monad 无法承担 $6.1k/年 | REPORT-NR-RECHECK.md §5 |
