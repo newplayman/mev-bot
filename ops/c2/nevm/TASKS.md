@@ -92,3 +92,6 @@
 | 2026-10-13T12:10:21Z | AVAX冻结S3短汇总 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID89525 / 守护90961 / 20min上限 | RUNNING纯本地冻结S2，不混获批续跑缓存；净額UNKNOWN | AVAX_SHORT/S3/SPEC.md,agy-medium.log |
 | 2026-10-13T12:21:48Z | AVAX冻结S3验收 | agy medium短单+二级实际复跑 | 89525/90961退出 | ACCEPTED_PREPRICE；308=29+1+278，CSV SHA一致；全窗/OURnetUNKNOWN | REPORT-C020-AVAX-S3-ACCEPTANCE.md |
 | 2026-10-13T12:21:48Z | C017 START真实续跑验收 | agy medium短单+二级1行守护路径小修/隔离mock复跑 | U26D1747294/child1747339；远端guard1775179；Mac2825；14h截止10/14 02:12:38Z | STARTED_ACCEPTED；ledger40000→40758/55000，单worker nice10/3GiB；第六429403暂停 | REPORT-C021-AVAX-RESUME-ACCEPTANCE.md |
+| 2026-10-13T12:57:36Z | 一级12:56Z N-E10/14终裁数字预备 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-nrf-audit-20261013 / PID27195 / 守护27370 / 20min约13:17Z | RUNNING零RPC；链成本vs全部策略收益、链归属去重，未知不填0 | NE_PREP/SPEC.md；REPORT-C022-NE-GNOSIS-SHORT-DISPATCH.md |
+| 2026-10-13T12:57:36Z | 一级12:56Z Gnosis N-R三问补数字 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID27205 / 守护27375 / 20min约13:17Z | RUNNING零RPC缓存14窗；gas场景非库存实证，收益UNKNOWN不伪造 | GNOSIS_RECHECK/SPEC.md；REPORT-C022-NE-GNOSIS-SHORT-DISPATCH.md |
+| 2026-10-13T12:57:36Z | AVAX C017守护巡检 | 二级只读SSH/本地exactPID | 1747294/1747339/1775179+Mac2825存活 | RUNNING；ledger44270/55000；连续429403=0，未暂停 | REPORT-C023-AVAX-C017-GUARD-CHECK.md |
