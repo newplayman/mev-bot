@@ -293,3 +293,7 @@
 | 2026-10-13T19:12Z | observer兼容授权部署+条件回滚 | 一级18:50；2684789→3195547→3209830 | 外head探测403未证10min闸，自动回滚c158/gaps不变；修生产格式后200，窗口外不反称PASS | REPORT-OBS-PAUSE-DEPLOY-ROLLBACK.md |
 | 2026-10-13T19:12Z | S0新source十分钟监视收口 | 原生43381退出；20/615.979s | 进程/SHA正常，首新watch19:00 22RPC/947s408仍coverage0；候选408，非quote恢复 | DATA/sharedgate/parent-review/postdeploy-monitor-summary.json |
 | 2026-10-13T19:12Z | S0-NATIVE-WAIT-DIAG新运行长等待 | agy medium默认；独立947s runtime诊断只读 | PID63359/guard64290 PPID1；deadline19:40Z | RUNNING；不改原sharedgate/生产/S1，非第三同spec | SPEC-S0-NATIVE-WAIT-DIAG-CN.md |
+| 2026-10-13T19:25Z | S0-WATCH-408-PROGRESS-FIX首验 | medium31554退出，二级6/.041s过+反例coverage3.0 | REJECT-1，未合入/部署；high R2 71514/guard72119 PPID1、deadline19:50Z | REPORT-S0-WATCH-408-PROGRESS-FIX-R1-ACCEPT.md |
+| 2026-10-13T19:25Z | S0-NATIVE-WAIT-DIAG二级验收 | medium63359退出；独立33.363s/3进程/min1.00054 | 有限peer反例S0首等28.245s已证，947全部因果UNKNOWN | REPORT-S0-NATIVE-WAIT-DIAG-ACCEPT.md |
+| 2026-10-13T19:25Z | S0-NATIVE-WAIT-FIX独立runtime实现 | agy medium新任务默认；诊断已收口 | PID77558/guard78692 PPID1；deadline20:00Z | RUNNING，仅S0/puremock，不改S1/observer/生产 | SPEC-S0-NATIVE-WAIT-FIX-CN.md |
+| 2026-10-13T19:25Z | S1冒烟授权终审 | 一级19:14核过，仅改用户贴起→10/14T23:59Z窗口 | WAIT_USER_T2_C112；二级不自行开批/不改钱路径，真实smoke0笔 | S1-SMOKE-R4-USER-AUTH-TEXT.md末节 |
