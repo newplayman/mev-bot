@@ -1,0 +1,14 @@
+--- observer-c158-source.py.orig
++++ observer-c158-source.py
+@@ -207,6 +207,11 @@
+                     except Exception:
+                         state = {}
+                 now = time.time()
++                endpoint_pause_until = float(state.get("endpoint_pauses", {}).get(endpoint_alias, 0.0))
++                if endpoint_pause_until > now:
++                    pause_rem = endpoint_pause_until - now
++                    # Failclosed without holding global lock across processes
++                    raise RuntimeError(f"endpoint {endpoint_alias} paused across processes for {pause_rem:.1f}s")
+                 last_host = float(state.get("last_host_dispatch", 0.0))
+                 last_ep = float(state.get("last_endpoint_dispatch", {}).get(endpoint_alias, 0.0))
+ 

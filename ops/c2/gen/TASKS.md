@@ -285,3 +285,7 @@
 | 2026-10-13T18:23Z | S0-RPC-429-SHARED-GATE-R2网络重试1 | agy high，同第二质量轮续作；首次非质量503不满足codex回退 | PID23416/guard23604 PPID1；deadline18:45Z | RUNNING；若再次非质量断线则按PROTOCOL codex luna high | DATA/r2/network-retry-1/SPEC_CN.md |
 | 2026-10-13T18:30Z | S0-WATCH-408-DIAG二级验收 | medium16949退出；四源blob匹配、真实入口mock | 有界接受异常丢成功row进度；精确现场payload/成功行数UNKNOWN，23序列缺driver不当raw | REPORT-S0-WATCH-408-DIAG-ACCEPT.md |
 | 2026-10-13T18:30Z | S0-WATCH-408-PROGRESS-FIX独立实现 | agy medium，新实现默认档（前任务诊断已收口） | PID31554/guard31819 PPID1；deadline19:00Z | RUNNING local/mock，partial cache+小包、不改sharedgate/S1/预算/生产 | SPEC-S0-WATCH-408-PROGRESS-FIX-CN.md |
+| 2026-10-13T18:47Z | S0-RPC-429-SHARED-GATE-R2二级验收/部署 | high重试23416退出；二级70/10.450s；min1.00178s | 有界接受合29ee12f9；S0按一级16:12授权3077954→3185242/offset不变；observer兼容未批不部署 | REPORT-S0-RPC-429-SHARED-GATE-R2-ACCEPT.md |
+| 2026-10-13T18:47Z | 新S0 sharedgate10min监视 | 原生只读43381 PPID1；20样本30s | RUNNING，不占三级槽，不额外RPC/签发 | DATA/sharedgate/r2/network-retry-1/parent-review/monitor_after_start.sh |
+| 2026-10-13T18:46Z | S1-R4第二只读预飞重试 | 原生shell42481 PPID1；同manifest15hash/ban0/budget125 | RUNNING；首16:34:40PASS间隔>=65min，原250账本不reset；全PASS才授权原文 | stage-check/repeat_second_retry.sh |
+| 2026-10-13T18:47Z | 新机observer endpoint_pause兼容 | 二级具体5linepatch/AST+dryrunexit0 | WAIT_TIER1：S0授权不含observer；未动2684789/U26D | OBS-C158-ENDPOINT-PAUSE-COMPAT.patch |
