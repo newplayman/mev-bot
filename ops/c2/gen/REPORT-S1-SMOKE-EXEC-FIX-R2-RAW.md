@@ -1,0 +1,18 @@
+[DONE] S1-SMOKE-EXEC-FIX-R2：返修交付；可部分接受代码，真实预飞状态 UNKNOWN
+- 范围：仅 sender.py、prelaunch_check.py、test_sender.py、test_prelaunch_check.py；未commit。
+- 技术状态：测试 mock PASS；没有本轮真实 RPC/预飞，不能据此声称链上 PASS、起草可执行授权或发送。
+- 修正：技术 gate 汇总排除 approval/signing/broadcast 的 NOT_ARMED/NOT_REACHED；任一技术 UNKNOWN/FAIL 均 BLOCKED。
+- 固定注册表 SHA `588bb46c…17c6`，30个已批 S1 市场静态抵押品策略矩阵30/30 PASS；共用地址白名单，cbBTC/weETH例外按精确地址及发行方匹配；未知发行方、fee-on-transfer、rebasing、hooks拒绝。
+- RPC：prelaunch `--budget-state` 与 sender 指向同一既存 stage JSON 时共用100预算、失败/重试计数、跨进程锁与全局≤1rps；缺文件/used>100拒绝重置；本轮未调用RPC。
+- 旧RPC数更正：worker原始JSON 4×12 + ledger-final 12 + dRPC 58 = 至少118；PublicNode 58推算176；精确完整账 UNKNOWN，原152低报。
+- round：非默认 round ID 必须由外部当轮授权提供；同工作账本跨重启续计，已有轮次拒绝换ID绕限；CLI布尔标记不作为聊天授权证明。
+- 初始账本：proof要求审计路径及文件内容SHA匹配当前nonce/deploy tx；现存旧proof缺路径且审计SHA为空内容，不能补零；真实初始audit UNKNOWN，未写生产账本。
+- 签前完整比对 pinned calldata/nonce/to/value/chain/gas/tip/maxFee；漂移拒绝签名。Smoke receipt要求status/gas/block/index/effectiveGasPrice/l1Fee；PublicNode receipt错误回退dRPC，可靠txindex trace缺失即停。
+- 15块语义：保留包含receipt区块在内的15块深度（receipt block + 后续14块），不是另加15个后续确认；未达阈值停机。
+- 余额$40、止损-$10、配置日gas较低值（生产cfg例为$4）、总gas/$50、三笔轮限、单笔$0.03/累计$0.10、LIVE_STOP均保留；stage及生产cfg/ledger/stop均未再动。
+- `inputs.no-current-opportunity.jsonl` 经manifest校验为空（空SHA）；仅说明当前无候选输入，不证明30市场没有健康仓位。selector/L1费/当前nonce及codehash本轮均UNKNOWN。
+- 测试原始尾：`unittest discover`：Ran 130 tests in 13.199s / OK；S0 research：100 passed in 2.93s；`git diff --check` PASS。原始输出见 `unittest-final.log`、`s0100-pytest.log`。
+- Patch：`change.patch` SHA256 `2eafaf02acc0fd27eae5466d14ffd8541863674f0c1df368c0be1bea52bd70c5`。
+- blob/source SHA256：sender `21951de879192658b6fd3e189f10d1a279591be1` / `c5c9cb3dd57bf9ab19b35574a2f562bfb127fcda3d2a8bde8a513a0b5d226b1b`；prelaunch `b658aa84a14a5340bcb28a3022ae76bdb2054465` / `5b76982a8fe76eaf8d77b20df31f820afc18c3b3ecff6db5dbbc74635324a3fd`。
+- blob/source SHA256：test_sender `3e72c21d3fc1a8aab122edb9fb167e7cbdc7e398` / `0735a108275d113e5ca646474b25f005a7f378909b5db394ebae2e25b5dd3843`；test_prelaunch `71176bd4e5d886e656f9295a718bb3b944edf1b1` / `f5f1e5d804ded04d5e4986b6f7f9158bcd9c624877e90e2c4710b446fa3f45df`。
+- 未决：没有真实健康候选、pinned eth_call、L1 GPO、当前链状态或可信完整初始ledger evidence；本轮只mock且无可执行授权。按要求到此部分接受/UNKNOWN，不开第三轮同spec。

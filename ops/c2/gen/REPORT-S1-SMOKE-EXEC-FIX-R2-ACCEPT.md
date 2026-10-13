@@ -1,0 +1,16 @@
+[ESCALATE] S1-SMOKE-EXEC-FIX-R2 两轮后部分接受/收口：本地代码可保存，完整发送与真实预飞未完成（2026-10-13T09:01:27Z）
+- 45767/守护46482均退出，exit0非完成证明；保留RAW报告（原文自报部分接受），二级不派第三轮同spec。
+- 二级独立复跑130tests/13.606s/OK、S0100=100 passed/2.93s；原130/13.199s记录另存，不混称二级结果。parent-review/unittest.log、s0100.log。
+- 30真实注册表静态policy二级逐条30/30（sha588bb46c…17c6）；新增technical所有PASS/NOT_ARMED可返回技术PASS，任一UNKNOWN仍BLOCKED；均仅本地/mocks，无实际链上新PASS。
+- 共享预算两个入口均要求既存预算文件，文件缺失或used>=100拒，不自动重置；失败重试先占请求、fcntl跨进程锁/串行>=1s，二级核源码及多进程test；之前RPC预算下限118已超，现不追加RPC。
+- 首次proof要求原审计路径/文件SHA与当前nonce/deploy证据；旧proof无路径/空SHA不再当0账本PASS。真实初始ledger audit UNKNOWN，不写生产初始化。
+- 交易字段漂移比较、同轮账本三笔/累计费用与公共receipt失败回退代码/mocks有据；未实测debug_trace支持或实际费用。没有真实候选仅因输入空，不证明链上无健康仓位。
+- 二级新增未完成代码断点：sender.py:500–504/552–556输出summary字段chain_id/tip_wei/max_fee_wei；main:1908直接交给匹配函数:100，其要求chainId/maxPriorityFeePerGas/maxFeePerGas，真实桥接不匹配，拒签。parent-review/static-policy-and-integration-repro.json原函数反例match=false。
+- 主入口:1907仍须initial_ledger_audit与production_ledgers双PASS，已有账本重启后无首次proof不会设smoke_initial_state_proven；helper同轮计数覆盖不等于完整CLI续作。不得宣称跨重启完整发送已通。
+- endpoint_rpc:1135仅s1_live走共享限速；smoke live=false的发送期receipt0.15s/head0.5s轮询未采用该闸。当前一次性签前预算已受约束，但不能声称整个未来发送期<=1rps；15块语义待规格对齐，不把额外确认深度当已批。
+- 本轮没有网络/SSH/真实key/sign/send/新机stage上传；真实codehash/nonce/selector/L1当前读数UNKNOWN，旧观察不能冒称当前预飞。
+- 已证代码+tests4文件复制到ART作为未部署的候选框架；生产不可用。S1 sender/prelaunch SHA分别c5c9cb3d…6b1b/5b76982a…a3fd，blobs21951de8/b658aa84；完整SHA在parent-review/final-source-sha256.json。
+- 二级小修仅测试：以不存在的missing-budget路径验证缺文件，替代删除新建state文件；单测1/0.001s通过。test_sender最终SHA bba417faabdd27848698812fd604db86548b912f32e0645b370cc80defd6498b/blobneed5faf4；与RAW原SHA区分。
+- 暂存29manifest仍是前轮代码，不因本地合入就重钉成新版；无生产部署、无可执行授权原文。prelaunch新增必需budget-state是显式接口变更，未配置时拒绝。
+- 一级待裁决：两轮已收口的上述代码接口/续作/发送限速断点及是否另立明确范围任务；若继续真实只读预飞，须另给清楚的新预算（旧100已超），先核候选与账本证据。不得自行开同spec第三轮或给用户签发原文。
+- 不依赖裁决的待办：OBS本地R2 agy high53053/54271仍跑；已派OBS-GAP-PROBE agy medium60622/60966，执行一级05:55Z明确独立<=20次免费归档小测，非S1追加额度，缺口始终UNBACKFILLED。

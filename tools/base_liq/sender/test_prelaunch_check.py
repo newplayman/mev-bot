@@ -52,6 +52,8 @@ class PrelaunchCheckTests(unittest.TestCase):
         self.tmp_path = Path(self.tmp.name)
         self.cfg_file = self.tmp_path / "config.json"
         self.cfg_file.write_text(json.dumps(SAMPLE_CONFIG), encoding="utf-8")
+        self.budget_file = self.tmp_path / "shared-budget.json"
+        self.budget_file.write_text('{"limit":100,"used":0}', encoding="utf-8")
 
         contract_file = ROOT / "contracts" / "MorphoLiquidator.sol"
         self.source_sha = hashlib.sha256(contract_file.read_bytes()).hexdigest()
@@ -226,6 +228,11 @@ class PrelaunchCheckTests(unittest.TestCase):
         urlopen.assert_not_called()
         self.assertEqual(checker.rpc_requests, 0)
 
+    def test_rpc_budget_hard_caps_at_100(self):
+        checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
+            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=101)
+        self.assertEqual(checker.max_requests, 100)
+
     def test_check_d_stop_file_pass(self):
         res = self.checker.check_d_stop_file()
         self.assertEqual(res["status"], "PASS")
@@ -291,7 +298,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(results["d_stop_file"]["status"], "PASS")
             self.assertEqual(results["e_historical_simulation"]["status"], "PASS")
 
-        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET]), \
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET, "--budget-state", str(self.budget_file)]), \
              patch.object(PrelaunchChecker, "run_all", return_value=results):
             self.assertEqual(main(), 0)
 
@@ -312,7 +319,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(res["overall"], "PASS_WITH_SKIPS")
             self.assertFalse(res["overall_pass"])
 
-        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET]), \
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET, "--budget-state", str(self.budget_file)]), \
              patch.object(PrelaunchChecker, "run_all", return_value=res):
             self.assertEqual(main(), 2)
 
@@ -333,7 +340,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(res["overall"], "FAIL")
             self.assertFalse(res["overall_pass"])
 
-        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET]), \
+        with patch("sys.argv", ["prelaunch_check.py", "--config", str(self.cfg_file), "--contract", DUMMY_CONTRACT, "--expected-source-sha", self.source_sha[:8], "--expected-creation-sha", self.creation_sha, "--expected-runtime-sha", self.runtime_sha, "--hot-wallet", DUMMY_HOT_WALLET, "--budget-state", str(self.budget_file)]), \
              patch.object(PrelaunchChecker, "run_all", return_value=res):
             self.assertEqual(main(), 1)
 

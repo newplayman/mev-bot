@@ -25,6 +25,7 @@ from typing import Any
 
 from eth_abi import encode, decode
 from eth_utils import to_checksum_address
+from sender import reserve_smoke_rpc_budget
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_ROOT = Path(os.environ.get("C112_FOUNDRY_OUT", ROOT / "out"))
@@ -54,7 +55,7 @@ class PrelaunchChecker:
     def __init__(self, config_path: Path, contract_address: str, expected_source_sha: str,
                  hot_wallet: str, expected_creation_sha: str = "", expected_runtime_sha: str = "",
                  rpc_url: str = DEFAULT_RPC, min_delay_s: float = 1.0,
-                 max_requests: int = 50):
+                 max_requests: int = 100, budget_state_path: Path | None = None):
         self.config_path = config_path
         with open(config_path, "r", encoding="utf-8") as f:
             self.config = json.load(f)
@@ -67,7 +68,8 @@ class PrelaunchChecker:
         self.min_delay_s = min_delay_s
         self.last_rpc_time = 0.0
         self.rpc_requests = 0
-        self.max_requests = int(max_requests)
+        self.max_requests = min(100, max(0, int(max_requests)))
+        self.budget_state_path = Path(budget_state_path).expanduser() if budget_state_path else None
 
     def rpc_call(self, method: str, params: list[Any]) -> Any:
         if self.rpc_requests >= self.max_requests:
@@ -77,6 +79,9 @@ class PrelaunchChecker:
         if elapsed < self.min_delay_s:
             time.sleep(self.min_delay_s - elapsed)
         self.last_rpc_time = time.monotonic()
+        if self.budget_state_path is None:
+            raise RuntimeError("--budget-state is required for the shared smoke RPC budget")
+        reserve_smoke_rpc_budget(self.budget_state_path, self.min_delay_s)
         self.rpc_requests += 1
 
         payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
@@ -390,6 +395,8 @@ class PrelaunchChecker:
             overall = "PASS"
         results["overall"] = overall
         results["overall_pass"] = (overall == "PASS")
+        results["rpc_requests"] = self.rpc_requests
+        results["rpc_request_budget"] = self.max_requests
         return results
 
 
@@ -401,7 +408,12 @@ def main() -> int:
     parser.add_argument("--expected-creation-sha", default="", help="Pinned SHA-256 of artifact creation bytecode")
     parser.add_argument("--expected-runtime-sha", default="", help="Pinned SHA-256 of artifact runtime bytecode with immutables masked")
     parser.add_argument("--hot-wallet", required=True, help="Expected owner hot wallet address")
-    parser.add_argument("--rpc", default=DEFAULT_RPC, help="Base RPC endpoint URL")
+    parser.add_argument("--rpc", choices=["https://base-rpc.publicnode.com", "https://base.drpc.org"],
+                        default="https://base-rpc.publicnode.com", help="approved free read-only Base RPC endpoint")
+    parser.add_argument("--max-requests", type=int, default=100,
+                        help="maximum total RPC requests including retries (capped at 100)")
+    parser.add_argument("--budget-state", required=True,
+                        help="existing stage-local shared JSON budget ledger (limit=100, used never reset)")
     args = parser.parse_args()
 
     checker = PrelaunchChecker(
@@ -412,6 +424,8 @@ def main() -> int:
         expected_runtime_sha=args.expected_runtime_sha,
         hot_wallet=args.hot_wallet,
         rpc_url=args.rpc,
+        max_requests=args.max_requests,
+        budget_state_path=Path(args.budget_state),
     )
     results = checker.run_all()
     print(json.dumps(results, indent=2))
