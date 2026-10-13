@@ -28,3 +28,7 @@
 5. 回滚：把备份目录的三个文件复制回去，再按第 3 步重启。
 
 风险：低（研究影子，只签不发，不碰资金）；重启期间约 10 分钟没有观察名单覆盖。
+
+## 追加（10/13 03:2xZ）：S1-P7-v3 也要一起部署
+- 一级 03:10Z 裁决：S0 `opportunity_generator.py:15` 和 S1 `s1_gates.py:11` 的 ORACLES 要对齐 `morpho_chainlink_v2`（属标签不一致：`MorphoChainlinkOracleV2` 就是 Morpho 官方 Chainlink 适配器，合同 §7 允许）。已派 codex t2-c112，规格 `ops/t2/c112/SPEC-S1-P7-V3_CN.md`。
+- 不修这一项，5cdffa34 单独部署也不会让 S0 产出本可发送。建议两者一起部署到新机（S0），S1 sender 的版本则在 LIVE 授权原文里重钉 SHA。codex 交付、c2 复跑测试后，这里补上提交 SHA 和测试尾行。
