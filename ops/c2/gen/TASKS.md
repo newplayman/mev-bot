@@ -329,3 +329,7 @@
 | 2026-10-13T21:09:04Z | 两新任务启动驻留修正 | 原79702/79718日志空且PID退出，无交付 | 非模型质量/网络失败；setsid后81129/81138实存，守护81114/81126在；基准519d8938；旧DONE已经核过不重复派 | DATA两任务initial-launch-no-worker-evidence.txt / launch-detached.stdout |
 
 | 2026-10-13T21:12:22Z | 一级21:10 G2残余裁决落实 | 二级规格/资格表更新 | G1⑥WAIT_SMOKE_CLOSE；FR1/FR2+B0同批只smoke真实收口后派t2-c112 luna high；FR3一级信封风险告知，不改代理许可 | SPEC-S1-POST-SMOKE-B0-FR-CN.md / REPORT-T041.md |
+
+| 2026-10-13T21:22:25Z | G1-stream首轮验收 | medium81138退、二级rawSHA+Brotli真实反例 | 握手/raw有界ACCEPT，binary未解码/policyAND/付费必选论REJECT-1 | REPORT-G1-STREAM-SOURCE-DIAG-R1-ACCEPT.md |
+| 2026-10-13T21:22:25Z | G1-stream R2 | agy high：medium同任务质量失败一次 | PID89092/guard89088；22Z，只offline原bytes不新WS/RPC/生产；二次后部分接受不第三 | SPEC-G1-STREAM-SOURCE-DIAG-R2-CN.md |
+| 2026-10-13T21:22:25Z | G1④全HF评估ledger | 默认medium下一空槽/S0恢复后 | SPEC_READY/WAIT_S0_FIX/WAIT_SLOT，无新RPC/策略改动；全所观察HF<1与241覆盖分开 | SPEC-G1-HF-EVALUATION-LEDGER-CN.md |

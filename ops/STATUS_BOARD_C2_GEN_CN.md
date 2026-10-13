@@ -111,3 +111,5 @@
 | 2026-10-13T21:07:17Z | c2-gen | T040：G2两轮有界部分接受，pool/中间币/代理升级安全边界不全面PASS；S0 3324719仅主线程/watch退出，另派medium81129诊修；G1流来源medium81138只读，两槽均挂守护22Z。R5一级终审ACCEPT后等待用户本人t2贴，不催不开批。 |
 
 | 2026-10-13T21:12:22Z | c2-gen | T041：G1第⑥项已加，FR1独立pool/factory+FR2中间币许可/逐资产收尾与B0参数同批规格备妥；WAIT_SMOKE_CLOSE未派码，R5冻结等待用户；FR3由一级写LIVE风险知悉。S0/G1两medium任务在跑。 |
+
+| 2026-10-13T21:22:25Z | c2-gen | T042：G1 stream raw握手实83+83帧/两WS405可接受；Brotli未解码误判REJECT-1，high89092仅offline R2、guard89088。S0 medium81129继续；G1全HF评估记录下一批spec备妥，R5冻结等待用户。 |
