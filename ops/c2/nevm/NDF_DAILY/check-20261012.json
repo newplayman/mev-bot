@@ -1,0 +1,544 @@
+{
+  "schema": "ND-F_MERGED_DAILY_SUMMARY_V1",
+  "date": "2026-10-12",
+  "day_completeness": "INCOMPLETE_AS_OF_SNAPSHOT",
+  "as_of_cutoff_utc": "2026-10-12T23:59:59.999999Z",
+  "observed_as_of_last_utc": "2026-10-12T23:59:46.477838+00:00",
+  "inputs": {
+    "segment1": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_20261012T121754Z/samples.jsonl",
+      "status": "AVAILABLE",
+      "size_bytes": 37860632,
+      "sha256": "9e0643f532ea6f29e77487569018ea4a261008effa09c4876e2013c38835a26e",
+      "mtime_epoch": 1791860565,
+      "mtime_utc": "2026-10-13T03:02:45.212345+00:00"
+    },
+    "segment2": {
+      "path": null,
+      "status": "UNKNOWN"
+    },
+    "segment2_remote_source": "u26d:/home/u00/mev-research/nevm/ndf/F2_20261013T030642Z/samples.jsonl",
+    "segment2_remote_initial_stat_bytes": null,
+    "segment2_remote_initial_mtime_epoch": null,
+    "segment2_snapshot_cap_bytes": 33554432
+  },
+  "utc_bounds_and_gap": {
+    "handoff_claim_seg1_end_utc": "2026-10-13T03:02:45Z",
+    "handoff_claim_seg2_start_utc": "2026-10-13T03:06:42Z",
+    "handoff_claim_gap_seconds": 237.0,
+    "observed_seg1_last_record_utc": "2026-10-12T23:59:46.477838+00:00",
+    "observed_seg1_last_record_start_utc": "2026-10-12T23:59:41.395911+00:00",
+    "observed_seg1_last_measured_utc": "2026-10-12T23:59:46.477838+00:00",
+    "observed_seg2_first_record_utc": "UNKNOWN",
+    "observed_seg2_first_record_start_utc": "UNKNOWN",
+    "actual_gap_record_utc_to_utc_seconds": null,
+    "actual_gap_record_utc_to_start_utc_seconds": null,
+    "actual_gap_measured_utc_to_measured_utc_seconds": null
+  },
+  "counts_and_denominators": {
+    "segment1": {
+      "lines_total": 5494,
+      "malformed_lines": 0,
+      "partial_trailing_lines": 0,
+      "date_filtered_out": 1132,
+      "cutoff_filtered_out": 0,
+      "records_in_window": 4362,
+      "duplicate_records": 0,
+      "pre_f_excluded_records": 0,
+      "error_records": 8,
+      "missing_quote_records": 0,
+      "measured_records": 4354,
+      "markets_total": 4354,
+      "markets_valid_numeric_net_bps": 4351,
+      "markets_invalid_or_missing_net_bps": 3,
+      "markets_stale_true": 1,
+      "markets_fresh_valid": 4350,
+      "markets_positive_net_bps": 1,
+      "markets_positive_fresh_net_bps": 1,
+      "max_positive_run": 1,
+      "max_positive_run_fresh": 1,
+      "edges_total": 17411,
+      "edges_valid_numeric_net_bps": 17411,
+      "edges_positive_net_bps": 2,
+      "edges_positive_gross_bps": 22,
+      "first_utc": "2026-10-12T12:18:21.354196+00:00",
+      "first_start_utc": "2026-10-12T12:18:17.628916+00:00",
+      "last_utc": "2026-10-12T23:59:46.477838+00:00",
+      "last_start_utc": "2026-10-12T23:59:41.395911+00:00",
+      "last_measured_utc": "2026-10-12T23:59:46.477838+00:00",
+      "first_block": 48343338,
+      "last_block": 48386124
+    },
+    "segment2": "UNKNOWN",
+    "merged": {
+      "lines_total": 5494,
+      "malformed_lines": 0,
+      "partial_trailing_lines": 0,
+      "date_filtered_out": 1132,
+      "cutoff_filtered_out": 0,
+      "records_in_window": 4362,
+      "duplicate_records": 0,
+      "pre_f_excluded_records": 0,
+      "error_records": 8,
+      "missing_quote_records": 0,
+      "measured_records": 4354,
+      "markets_total": 4354,
+      "markets_valid_numeric_net_bps": 4351,
+      "markets_invalid_or_missing_net_bps": 3,
+      "markets_stale_true": 1,
+      "markets_fresh_valid": 4350,
+      "markets_positive_net_bps": 1,
+      "markets_positive_fresh_net_bps": 1,
+      "max_positive_run": 1,
+      "max_positive_run_fresh": 1,
+      "edges_total": 17411,
+      "edges_valid_numeric_net_bps": 17411,
+      "edges_positive_net_bps": 2,
+      "edges_positive_gross_bps": 22,
+      "first_utc": "2026-10-12T12:18:21.354196+00:00",
+      "first_start_utc": "2026-10-12T12:18:17.628916+00:00",
+      "last_utc": "2026-10-12T23:59:46.477838+00:00",
+      "last_start_utc": "2026-10-12T23:59:41.395911+00:00",
+      "last_measured_utc": "2026-10-12T23:59:46.477838+00:00",
+      "first_block": 48343338,
+      "last_block": 48386124
+    }
+  },
+  "ratios": {
+    "positive_over_valid_markets": 0.00022983222247759135,
+    "positive_over_all_records_in_window": 0.00022925263640531865,
+    "positive_fresh_over_fresh_valid_markets": 0.00022988505747126436,
+    "valid_markets_over_all_records_in_window": 0.9974782209995415,
+    "error_records_over_all_records_in_window": 0.0018340210912425492,
+    "stale_markets_over_valid_markets": 0.00022983222247759135
+  },
+  "positive_runs": {
+    "max_positive_run_all_valid": 1,
+    "max_positive_run_fresh_only": 1,
+    "reset_policy": "Resets to 0 on invalid/error/missing-quote records, non-positive net_bps (<=0), and across segment boundaries/gaps.",
+    "continuity_caveat": "Sampled positive runs reflect discrete poll observations only and do NOT prove continuous profitable duration."
+  },
+  "distributions": {
+    "market_net_bps_merged_all_valid": {
+      "count": 4351,
+      "min": -61.68062701958302,
+      "p01": -44.01327309523199,
+      "p05": -38.52853668751064,
+      "p25": -16.655029119072516,
+      "median": -13.904366221168997,
+      "mean": -16.93369623829907,
+      "p75": -11.966360232011207,
+      "p95": -9.652234903512515,
+      "p99": -8.174143504564123,
+      "max": 14.868113073670541
+    },
+    "market_net_bps_merged_fresh_only": {
+      "count": 4350,
+      "min": -61.68062701958302,
+      "p01": -44.01327309523199,
+      "p05": -38.49840424264859,
+      "p25": -16.652451638765694,
+      "median": -13.904081215517088,
+      "mean": -16.928189432482796,
+      "p75": -11.966360232011207,
+      "p95": -9.652234903512515,
+      "p99": -8.174143504564123,
+      "max": 14.868113073670541
+    },
+    "market_net_bps_segment1": {
+      "count": 4351,
+      "min": -61.68062701958302,
+      "p01": -44.01327309523199,
+      "p05": -38.52853668751064,
+      "p25": -16.655029119072516,
+      "median": -13.904366221168997,
+      "mean": -16.93369623829907,
+      "p75": -11.966360232011207,
+      "p95": -9.652234903512515,
+      "p99": -8.174143504564123,
+      "max": 14.868113073670541
+    },
+    "market_net_bps_segment2": "UNKNOWN",
+    "executable_edge_net_bps_merged": {
+      "count": 17411,
+      "min": -1682.9582498556103,
+      "p01": -50.523588058943254,
+      "p05": -43.84590004734125,
+      "p25": -25.03212250171983,
+      "median": -18.763227503857404,
+      "mean": -22.817020835066312,
+      "p75": -14.734165555605172,
+      "p95": -10.887807558091739,
+      "p99": -9.108979021428276,
+      "max": 14.868113073670541
+    },
+    "executable_edge_gross_bps_merged": {
+      "count": 17411,
+      "min": -1675.5079246902362,
+      "p01": -43.11298022796564,
+      "p05": -36.521054066899694,
+      "p25": -17.84408280489053,
+      "median": -11.646419086941313,
+      "mean": -15.660363372860399,
+      "p75": -7.619731573467481,
+      "p95": -3.747094885545721,
+      "p99": -1.9836956266104266,
+      "max": 22.006056970324952
+    }
+  },
+  "price_and_quote_provenance": {
+    "net_bps_reason": {
+      "computed from QuoterV2 exact-input output, Core executable depth, reference Core fee and estimated gas": 4354
+    },
+    "quote_provenance": {
+      "Uniswap QuoterV2 eth_call (read-only); amount is exact input": 17411,
+      "UNKNOWN": 5
+    },
+    "venue": {
+      "HyperSwap V3": 17411,
+      "UNKNOWN": 5
+    },
+    "pool": {
+      "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30": 17416
+    },
+    "core_market": {
+      "@207": 4354
+    },
+    "pool_quote_status": {
+      "MEASURED": 4351,
+      "PARTIAL_OR_UNKNOWN": 3
+    }
+  },
+  "positive_net_bps_examples": [
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T23:55:08.501429+00:00",
+      "block": 48385836,
+      "asset_id": "@207",
+      "net_bps": 14.868113073670541,
+      "stale": false,
+      "raw_market": {
+        "age_ms": 111.015869140625,
+        "asset_id": "@207",
+        "capture_utc": "2026-10-12T23:55:08.501212+00:00",
+        "continuity_burst": {
+          "first_core_book_age_ms": 7917.419921875,
+          "reason": "first Core book missing or stale",
+          "status": "UNKNOWN"
+        },
+        "core_market": "@207",
+        "depth": {
+          "asks": {
+            "best": {
+              "px": 81.068,
+              "quote_units": 197.80592,
+              "sz": 2.44
+            },
+            "fixed_quote_unit_executions": {
+              "200": {
+                "filled_base": 2.466997416020672,
+                "filled_quote_units": 200.0,
+                "full_depth": true,
+                "requested_quote_units": 200,
+                "unfilled_quote_units": 0,
+                "usd_conversion": "UNKNOWN: no observed quote-token/USD pair or allowed independent USD oracle",
+                "vwap_quote_units_per_base": 81.07021057306375
+              },
+              "300": {
+                "filled_base": 3.6974637627660885,
+                "filled_quote_units": 300.0,
+                "full_depth": true,
+                "requested_quote_units": 300,
+                "unfilled_quote_units": 0,
+                "usd_conversion": "UNKNOWN: no observed quote-token/USD pair or allowed independent USD oracle",
+                "vwap_quote_units_per_base": 81.13669781460379
+              }
+            },
+            "quote_unit": "USDC-denominated nominal units; USD parity not verified",
+            "visible_quote_depth_units": 85475.96038
+          },
+          "bids": {
+            "best": {
+              "px": 81.016,
+              "quote_units": 213.88224000000002,
+              "sz": 2.64
+            },
+            "fixed_quote_unit_executions": {
+              "200": {
+                "filled_base": 2.468648168263059,
+                "filled_quote_units": 200.0,
+                "full_depth": true,
+                "requested_quote_units": 200,
+                "unfilled_quote_units": 0,
+                "usd_conversion": "UNKNOWN: no observed quote-token/USD pair or allowed independent USD oracle",
+                "vwap_quote_units_per_base": 81.016
+              },
+              "300": {
+                "filled_base": 3.703182222222222,
+                "filled_quote_units": 300.0,
+                "full_depth": true,
+                "requested_quote_units": 300,
+                "unfilled_quote_units": 0,
+                "usd_conversion": "UNKNOWN: no observed quote-token/USD pair or allowed independent USD oracle",
+                "vwap_quote_units_per_base": 81.01140640602198
+              }
+            },
+            "quote_unit": "USDC-denominated nominal units; USD parity not verified",
+            "visible_quote_depth_units": 117804.14268
+          },
+          "spread_bps": 6.418485237482674
+        },
+        "executable_edges": [
+          {
+            "calculation_status": "MEASURED",
+            "core_depth": {
+              "filled_base": 2.465059792216162,
+              "full_depth": true,
+              "quote_units": 199.7092841261846,
+              "unfilled_base": 0
+            },
+            "core_fee_bps_reference": 7.0,
+            "gas_cost_quote_units": 0.0021619640068205777,
+            "gas_estimate": 95088,
+            "gas_price_wei": 280997049,
+            "gross_bps": -14.53579369077005,
+            "native_quote_price": 80.9135,
+            "net_bps": -21.64389189111108,
+            "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+            "pool_fee_units_in_quote_included_by_quoter": 500,
+            "side": "buy_base",
+            "target_quote_units": 200,
+            "venue": "HyperSwap V3"
+          },
+          {
+            "calculation_status": "MEASURED",
+            "core_depth": {
+              "filled_base": 2.468648168263059,
+              "full_depth": true,
+              "quote_units": 200.1341566347388,
+              "unfilled_base": 0
+            },
+            "core_fee_bps_reference": 7.0,
+            "gas_cost_quote_units": 0.002760728541984004,
+            "gas_estimate": 121423,
+            "gas_price_wei": 280997049,
+            "gross_bps": 22.006056970324952,
+            "native_quote_price": 80.9135,
+            "net_bps": 14.868113073670541,
+            "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+            "pool_fee_units_in_quote_included_by_quoter": 500,
+            "side": "sell_base",
+            "target_quote_units": 200,
+            "venue": "HyperSwap V3"
+          },
+          {
+            "calculation_status": "MEASURED",
+            "core_depth": {
+              "filled_base": 3.6941015508657404,
+              "full_depth": true,
+              "quote_units": 299.264465620125,
+              "unfilled_base": 0
+            },
+            "core_fee_bps_reference": 7.0,
+            "gas_cost_quote_units": 0.002027773451037986,
+            "gas_estimate": 89186,
+            "gas_price_wei": 280997049,
+            "gross_bps": -24.517812662499715,
+            "native_quote_price": 80.9135,
+            "net_bps": -31.585405110867647,
+            "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+            "pool_fee_units_in_quote_included_by_quoter": 500,
+            "side": "buy_base",
+            "target_quote_units": 300,
+            "venue": "HyperSwap V3"
+          },
+          {
+            "calculation_status": "MEASURED",
+            "core_depth": {
+              "filled_base": 3.7029722523945883,
+              "full_depth": true,
+              "quote_units": 300.4476749521082,
+              "unfilled_base": 0
+            },
+            "core_fee_bps_reference": 7.0,
+            "gas_cost_quote_units": 0.002884301173410365,
+            "gas_estimate": 126858,
+            "gas_price_wei": 280997049,
+            "gross_bps": -19.846049805618215,
+            "native_quote_price": 80.9135,
+            "net_bps": -26.94204992190702,
+            "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+            "pool_fee_units_in_quote_included_by_quoter": 500,
+            "side": "sell_base",
+            "target_quote_units": 300,
+            "venue": "HyperSwap V3"
+          }
+        ],
+        "latency_ms": 380.817174911499,
+        "net_bps": 14.868113073670541,
+        "net_bps_reason": "computed from QuoterV2 exact-input output, Core executable depth, reference Core fee and estimated gas",
+        "pool_quote": {
+          "quotes": [
+            {
+              "amount_in_raw": "200000000",
+              "amount_out_decimals": 18,
+              "amount_out_raw": "2465059792216162070",
+              "fee_units": 500,
+              "initialized_ticks_crossed": 0,
+              "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+              "quote_provenance": "Uniswap QuoterV2 eth_call (read-only); amount is exact input",
+              "quoter_gas_estimate": 95088,
+              "side": "buy_base",
+              "sqrt_price_x96_after": "713578976361834076143768",
+              "status": "OK",
+              "target_core_quote_units": 200,
+              "token_in_decimals": 6,
+              "venue": "HyperSwap V3"
+            },
+            {
+              "amount_in_raw": "2468648168263058944",
+              "amount_out_decimals": 6,
+              "amount_out_raw": "200574573",
+              "fee_units": 500,
+              "initialized_ticks_crossed": 1,
+              "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+              "quote_provenance": "Uniswap QuoterV2 eth_call (read-only); amount is exact input",
+              "quoter_gas_estimate": 121423,
+              "side": "sell_base",
+              "sqrt_price_x96_after": "714238719267218275533285",
+              "status": "OK",
+              "target_core_quote_units": 200,
+              "token_in_decimals": 18,
+              "venue": "HyperSwap V3"
+            },
+            {
+              "amount_in_raw": "300000000",
+              "amount_out_decimals": 18,
+              "amount_out_raw": "3694101550865740649",
+              "fee_units": 500,
+              "initialized_ticks_crossed": 1,
+              "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+              "quote_provenance": "Uniswap QuoterV2 eth_call (read-only); amount is exact input",
+              "quoter_gas_estimate": 89186,
+              "side": "buy_base",
+              "sqrt_price_x96_after": "713973080573236800978413",
+              "status": "OK",
+              "target_core_quote_units": 300,
+              "token_in_decimals": 6,
+              "venue": "HyperSwap V3"
+            },
+            {
+              "amount_in_raw": "3702972252394588160",
+              "amount_out_decimals": 6,
+              "amount_out_raw": "299851405",
+              "fee_units": 500,
+              "initialized_ticks_crossed": 1,
+              "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+              "quote_provenance": "Uniswap QuoterV2 eth_call (read-only); amount is exact input",
+              "quoter_gas_estimate": 126858,
+              "side": "sell_base",
+              "sqrt_price_x96_after": "712953399687600327322765",
+              "status": "OK",
+              "target_core_quote_units": 300,
+              "token_in_decimals": 18,
+              "venue": "HyperSwap V3"
+            }
+          ],
+          "status": "MEASURED"
+        },
+        "pool_slot0": [
+          {
+            "pool": "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30",
+            "slot0": {
+              "fee_protocol": 102,
+              "observation_cardinality": 541,
+              "observation_cardinality_next": 541,
+              "observation_index": 253,
+              "sqrt_price_x96": "713349658051120942158160",
+              "tick": -232370,
+              "unlocked": true
+            }
+          }
+        ],
+        "response_time_ms": 1791849300584,
+        "stale": false
+      }
+    }
+  ],
+  "positive_net_bps_statement": "NONE: 0 positive net_bps samples observed in 2026-10-12; valid denominator=4351.",
+  "closest_to_positive_net_bps_samples": [
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T23:55:08.501429+00:00",
+      "block": 48385836,
+      "asset_id": "@207",
+      "net_bps": 14.868113073670541,
+      "stale": false,
+      "age_ms": 111.015869140625,
+      "spread_bps": 6.418485237482674
+    },
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T20:53:09.526560+00:00",
+      "block": 48374733,
+      "asset_id": "@207",
+      "net_bps": -3.1464452591305405,
+      "stale": false,
+      "age_ms": 329.36083984375,
+      "spread_bps": 5.3867700926524265
+    },
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T21:09:24.637038+00:00",
+      "block": 48375729,
+      "asset_id": "@207",
+      "net_bps": -5.033624231760038,
+      "stale": false,
+      "age_ms": 574.9111328125,
+      "spread_bps": 6.241448015940065
+    }
+  ],
+  "positive_gross_bps_negative_net_examples": [
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T23:55:08.501429+00:00",
+      "block": 48385836,
+      "asset_id": "@207",
+      "side": "sell_base",
+      "target_quote_units": 200,
+      "gross_bps": 22.006056970324952,
+      "net_bps": 14.868113073670541,
+      "core_fee_bps_reference": 7.0,
+      "gas_cost_quote_units": 0.002760728541984004
+    },
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T20:16:16.485808+00:00",
+      "block": 48372138,
+      "asset_id": "@207",
+      "side": "buy_base",
+      "target_quote_units": 300,
+      "gross_bps": 15.854919735560694,
+      "net_bps": 8.82571822449567,
+      "core_fee_bps_reference": 7.0,
+      "gas_cost_quote_units": 0.0008760453319507069
+    },
+    {
+      "segment": "seg1",
+      "utc": "2026-10-12T20:53:09.526560+00:00",
+      "block": 48374733,
+      "asset_id": "@207",
+      "side": "sell_base",
+      "target_quote_units": 300,
+      "gross_bps": 3.895149777147385,
+      "net_bps": -3.1464452591305405,
+      "core_fee_bps_reference": 7.0,
+      "gas_cost_quote_units": 0.0012485262351860937
+    }
+  ],
+  "notes": [
+    "Day 2026-10-12 is an incomplete snapshot ending at 2026-10-12T23:59:46.477838+00:00; requested cutoff 2026-10-12T23:59:59.999999Z is not observed coverage.",
+    "No annualized PnL projections or route rejections are made.",
+    "ERROR records=8, missing quotes=0; both retained in total denominator=4362."
+  ]
+}

@@ -1,0 +1,334 @@
+{
+  "schema": "ND-F_MERGED_DAILY_SUMMARY_V1",
+  "date": "2026-10-13",
+  "day_completeness": "INCOMPLETE_AS_OF_SNAPSHOT",
+  "as_of_cutoff_utc": "2026-10-13T05:55:52.298274Z",
+  "observed_as_of_last_utc": "2026-10-13T05:55:52.298274+00:00",
+  "inputs": {
+    "segment1": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_20261012T121754Z/samples.jsonl",
+      "status": "AVAILABLE",
+      "size_bytes": 37860632,
+      "sha256": "9e0643f532ea6f29e77487569018ea4a261008effa09c4876e2013c38835a26e",
+      "mtime_epoch": 1791860565,
+      "mtime_utc": "2026-10-13T03:02:45.212345+00:00"
+    },
+    "segment2": {
+      "path": "ops/c2/nevm/NDF_DAILY/seg2_samples_snapshot.jsonl",
+      "status": "AVAILABLE",
+      "size_bytes": 5415654,
+      "sha256": "0212e14033fc3612b5d68544c0c0962d8cc4c32ae785caba31e00f43b04d1066",
+      "mtime_epoch": 1791871968,
+      "mtime_utc": "2026-10-13T06:12:48.548097+00:00"
+    },
+    "segment2_remote_source": "u26d:/home/u00/mev-research/nevm/ndf/F2_20261013T030642Z/samples.jsonl",
+    "segment2_remote_initial_stat_bytes": 5415654,
+    "segment2_remote_initial_mtime_epoch": 1791870952,
+    "segment2_snapshot_cap_bytes": 33554432
+  },
+  "utc_bounds_and_gap": {
+    "handoff_claim_seg1_end_utc": "2026-10-13T03:02:45Z",
+    "handoff_claim_seg2_start_utc": "2026-10-13T03:06:42Z",
+    "handoff_claim_gap_seconds": 237.0,
+    "observed_seg1_last_record_utc": "2026-10-13T03:02:45.211935+00:00",
+    "observed_seg1_last_record_start_utc": "2026-10-13T03:00:28.389216+00:00",
+    "observed_seg1_last_measured_utc": "2026-10-13T02:51:25.041587+00:00",
+    "observed_seg2_first_record_utc": "2026-10-13T03:06:49.077287+00:00",
+    "observed_seg2_first_record_start_utc": "2026-10-13T03:06:46.841867+00:00",
+    "actual_gap_record_utc_to_utc_seconds": 243.865352,
+    "actual_gap_record_utc_to_start_utc_seconds": 241.629932,
+    "actual_gap_measured_utc_to_measured_utc_seconds": 924.0357
+  },
+  "counts_and_denominators": {
+    "segment1": {
+      "lines_total": 5494,
+      "malformed_lines": 0,
+      "partial_trailing_lines": 0,
+      "date_filtered_out": 4362,
+      "cutoff_filtered_out": 0,
+      "records_in_window": 1132,
+      "duplicate_records": 0,
+      "pre_f_excluded_records": 0,
+      "error_records": 7,
+      "missing_quote_records": 0,
+      "measured_records": 1125,
+      "markets_total": 1125,
+      "markets_valid_numeric_net_bps": 1125,
+      "markets_invalid_or_missing_net_bps": 0,
+      "markets_stale_true": 3,
+      "markets_fresh_valid": 1122,
+      "markets_positive_net_bps": 0,
+      "markets_positive_fresh_net_bps": 0,
+      "max_positive_run": 0,
+      "max_positive_run_fresh": 0,
+      "edges_total": 4500,
+      "edges_valid_numeric_net_bps": 4500,
+      "edges_positive_net_bps": 0,
+      "edges_positive_gross_bps": 2,
+      "first_utc": "2026-10-13T00:00:00.422138+00:00",
+      "first_start_utc": "2026-10-12T23:59:49.403401+00:00",
+      "last_utc": "2026-10-13T03:02:45.211935+00:00",
+      "last_start_utc": "2026-10-13T03:00:28.389216+00:00",
+      "last_measured_utc": "2026-10-13T02:51:25.041587+00:00",
+      "first_block": 48386132,
+      "last_block": 48396592
+    },
+    "segment2": {
+      "lines_total": 784,
+      "malformed_lines": 0,
+      "partial_trailing_lines": 0,
+      "date_filtered_out": 0,
+      "cutoff_filtered_out": 0,
+      "records_in_window": 784,
+      "duplicate_records": 0,
+      "pre_f_excluded_records": 0,
+      "error_records": 0,
+      "missing_quote_records": 0,
+      "measured_records": 784,
+      "markets_total": 784,
+      "markets_valid_numeric_net_bps": 784,
+      "markets_invalid_or_missing_net_bps": 0,
+      "markets_stale_true": 1,
+      "markets_fresh_valid": 783,
+      "markets_positive_net_bps": 0,
+      "markets_positive_fresh_net_bps": 0,
+      "max_positive_run": 0,
+      "max_positive_run_fresh": 0,
+      "edges_total": 3136,
+      "edges_valid_numeric_net_bps": 3136,
+      "edges_positive_net_bps": 0,
+      "edges_positive_gross_bps": 4,
+      "first_utc": "2026-10-13T03:06:49.077287+00:00",
+      "first_start_utc": "2026-10-13T03:06:46.841867+00:00",
+      "last_utc": "2026-10-13T05:55:52.298274+00:00",
+      "last_start_utc": "2026-10-13T05:55:43.587735+00:00",
+      "last_measured_utc": "2026-10-13T05:55:52.298274+00:00",
+      "first_block": 48397535,
+      "last_block": 48407843
+    },
+    "merged": {
+      "lines_total": 6278,
+      "malformed_lines": 0,
+      "partial_trailing_lines": 0,
+      "date_filtered_out": 4362,
+      "cutoff_filtered_out": 0,
+      "records_in_window": 1916,
+      "duplicate_records": 0,
+      "pre_f_excluded_records": 0,
+      "error_records": 7,
+      "missing_quote_records": 0,
+      "measured_records": 1909,
+      "markets_total": 1909,
+      "markets_valid_numeric_net_bps": 1909,
+      "markets_invalid_or_missing_net_bps": 0,
+      "markets_stale_true": 4,
+      "markets_fresh_valid": 1905,
+      "markets_positive_net_bps": 0,
+      "markets_positive_fresh_net_bps": 0,
+      "max_positive_run": 0,
+      "max_positive_run_fresh": 0,
+      "edges_total": 7636,
+      "edges_valid_numeric_net_bps": 7636,
+      "edges_positive_net_bps": 0,
+      "edges_positive_gross_bps": 6,
+      "first_utc": "2026-10-13T00:00:00.422138+00:00",
+      "first_start_utc": "2026-10-12T23:59:49.403401+00:00",
+      "last_utc": "2026-10-13T05:55:52.298274+00:00",
+      "last_start_utc": "2026-10-13T05:55:43.587735+00:00",
+      "last_measured_utc": "2026-10-13T05:55:52.298274+00:00",
+      "first_block": 48386132,
+      "last_block": 48407843
+    }
+  },
+  "ratios": {
+    "positive_over_valid_markets": 0.0,
+    "positive_over_all_records_in_window": 0.0,
+    "positive_fresh_over_fresh_valid_markets": 0.0,
+    "valid_markets_over_all_records_in_window": 0.9963465553235908,
+    "error_records_over_all_records_in_window": 0.0036534446764091857,
+    "stale_markets_over_valid_markets": 0.0020953378732320588
+  },
+  "positive_runs": {
+    "max_positive_run_all_valid": 0,
+    "max_positive_run_fresh_only": 0,
+    "reset_policy": "Resets to 0 on invalid/error/missing-quote records, non-positive net_bps (<=0), and across segment boundaries/gaps.",
+    "continuity_caveat": "Sampled positive runs reflect discrete poll observations only and do NOT prove continuous profitable duration."
+  },
+  "distributions": {
+    "market_net_bps_merged_all_valid": {
+      "count": 1909,
+      "min": -830.0237550125904,
+      "p01": -51.306399361705004,
+      "p05": -43.07944878541859,
+      "p25": -26.35260014671448,
+      "median": -16.42444592118494,
+      "mean": -22.431919624602163,
+      "p75": -13.936565644452333,
+      "p95": -11.194692098644465,
+      "p99": -9.80519484820355,
+      "max": -0.7466116363607632
+    },
+    "market_net_bps_merged_fresh_only": {
+      "count": 1905,
+      "min": -830.0237550125904,
+      "p01": -50.72252752230546,
+      "p05": -43.04117808731382,
+      "p25": -26.190010622275256,
+      "median": -16.424287339244795,
+      "mean": -22.36673859743881,
+      "p75": -13.929525508376607,
+      "p95": -11.194692098644465,
+      "p99": -9.80519484820355,
+      "max": -0.7466116363607632
+    },
+    "market_net_bps_segment1": {
+      "count": 1125,
+      "min": -133.55466125209844,
+      "p01": -52.852909413595576,
+      "p05": -45.27628585955939,
+      "p25": -36.560528371211355,
+      "median": -17.722727733101202,
+      "mean": -24.180325373274073,
+      "p75": -14.650651205203888,
+      "p95": -11.648588382435971,
+      "p99": -10.089775127688888,
+      "max": -5.018219299509101
+    },
+    "market_net_bps_segment2": {
+      "count": 784,
+      "min": -830.0237550125904,
+      "p01": -43.42070580002117,
+      "p05": -39.39593886783218,
+      "p25": -17.348333465071438,
+      "median": -15.206763006700939,
+      "mean": -19.923046579632906,
+      "p75": -13.244580868627994,
+      "p95": -10.795837033836813,
+      "p99": -9.565120479652563,
+      "max": -0.7466116363607632
+    },
+    "executable_edge_net_bps_merged": {
+      "count": 7636,
+      "min": -1877.0669922138757,
+      "p01": -72.0068429943748,
+      "p05": -49.27698523574087,
+      "p25": -38.85845223436331,
+      "median": -22.787681404162015,
+      "mean": -35.76159507089751,
+      "p75": -17.72003848971487,
+      "p95": -12.890891608914892,
+      "p99": -10.885348885357917,
+      "max": -0.7466116363607632
+    },
+    "executable_edge_gross_bps_merged": {
+      "count": 7636,
+      "min": -1869.349297484175,
+      "p01": -64.12138902316103,
+      "p05": -41.96883492327473,
+      "p25": -31.732481016370546,
+      "median": -15.685619935179492,
+      "mean": -28.592411359681623,
+      "p75": -10.643307029234629,
+      "p95": -5.840988840867567,
+      "p99": -3.7550212761516377,
+      "max": 6.404938255631976
+    }
+  },
+  "price_and_quote_provenance": {
+    "net_bps_reason": {
+      "computed from QuoterV2 exact-input output, Core executable depth, reference Core fee and estimated gas": 1909
+    },
+    "quote_provenance": {
+      "Uniswap QuoterV2 eth_call (read-only); amount is exact input": 7636
+    },
+    "venue": {
+      "HyperSwap V3": 7636
+    },
+    "pool": {
+      "0x337b56d87a6185cd46af3ac2cdf03cbc37070c30": 7636
+    },
+    "core_market": {
+      "@207": 1909
+    },
+    "pool_quote_status": {
+      "MEASURED": 1909
+    }
+  },
+  "positive_net_bps_examples": [],
+  "positive_net_bps_statement": "NONE: 0 positive net_bps samples observed in 2026-10-13; valid denominator=1909.",
+  "closest_to_positive_net_bps_samples": [
+    {
+      "segment": "seg2",
+      "utc": "2026-10-13T04:18:25.175934+00:00",
+      "block": 48401883,
+      "asset_id": "@207",
+      "net_bps": -0.7466116363607632,
+      "stale": false,
+      "age_ms": 437.887451171875,
+      "spread_bps": 34.88329840966031
+    },
+    {
+      "segment": "seg2",
+      "utc": "2026-10-13T04:10:22.663355+00:00",
+      "block": 48401336,
+      "asset_id": "@207",
+      "net_bps": -4.036729438165241,
+      "stale": false,
+      "age_ms": 270.7314453125,
+      "spread_bps": 6.269894858685898
+    },
+    {
+      "segment": "seg1",
+      "utc": "2026-10-13T00:17:17.540380+00:00",
+      "block": 48387190,
+      "asset_id": "@207",
+      "net_bps": -5.018219299509101,
+      "stale": false,
+      "age_ms": -0.033935546875,
+      "spread_bps": 10.015951329895856
+    }
+  ],
+  "positive_gross_bps_negative_net_examples": [
+    {
+      "segment": "seg2",
+      "utc": "2026-10-13T04:18:25.175934+00:00",
+      "block": 48401883,
+      "asset_id": "@207",
+      "side": "buy_base",
+      "target_quote_units": 200,
+      "gross_bps": 6.404938255631976,
+      "net_bps": -0.7466116363607632,
+      "core_fee_bps_reference": 7.0,
+      "gas_cost_quote_units": 0.0030309978398547757
+    },
+    {
+      "segment": "seg2",
+      "utc": "2026-10-13T04:10:22.663355+00:00",
+      "block": 48401336,
+      "asset_id": "@207",
+      "side": "buy_base",
+      "target_quote_units": 200,
+      "gross_bps": 3.0302727121750195,
+      "net_bps": -4.036729438165241,
+      "core_fee_bps_reference": 7.0,
+      "gas_cost_quote_units": 0.0013400430068052063
+    },
+    {
+      "segment": "seg1",
+      "utc": "2026-10-13T00:17:17.540380+00:00",
+      "block": 48387190,
+      "asset_id": "@207",
+      "side": "buy_base",
+      "target_quote_units": 300,
+      "gross_bps": 2.094646554648231,
+      "net_bps": -5.018219299509101,
+      "core_fee_bps_reference": 7.0,
+      "gas_cost_quote_units": 0.0033859756247199427
+    }
+  ],
+  "notes": [
+    "Day 2026-10-13 is an incomplete snapshot ending at 2026-10-13T05:55:52.298274+00:00; requested cutoff 2026-10-13T05:55:52.298274Z is not observed coverage.",
+    "No annualized PnL projections or route rejections are made.",
+    "ERROR records=7, missing quotes=0; both retained in total denominator=1916."
+  ]
+}

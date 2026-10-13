@@ -15,3 +15,4 @@
 | 2026-10-13T05:34:23Z | C005执行层调整：NRF5516完成即止；下一轮新任务agy medium，失败一次才high，不可用ESCALATE | REPORT-C005-EXECUTOR-SWITCH.md |
 | 2026-10-13T05:44:36Z | NRF初轮PARTIAL：六链原子可行UNKNOWN；RPC重复/可能预算超限ESCALATE；N-R库存列纠正；agy medium26678纯离线二轮复核在跑 | REPORT-C006-NRF-ACCEPTANCE.md |
 | 2026-10-13T05:57:10Z | NRF二轮最终PARTIAL/UNKNOWN，不立项；Polygon>=48/间隔0.579s违规已证ESCALATE；接续NDF合并日报agy medium43369+守护43993 | REPORT-C007-NRF-FINAL.md |
+| 2026-10-13T06:21:51Z | ND-F两段当日快照验收：截至05:55:52Z，1916记录/1905新鲜有效/正0；有效测量gap15.4min；7天采集继续，07:00/07:10Z槽位待到期 | REPORT-C008-NDF-DAILY.md |

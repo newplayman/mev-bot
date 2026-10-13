@@ -69,3 +69,4 @@
 | 2026-10-13T05:44:36Z | NRF二轮最终验收复核（纯离线） | agy gemini-3.8-flash-medium（最新用户默认档） | wt-c2nevm-nrf-audit-20261013 / PID26678 / 守护27054 / 截止06:45Z；初始25812启动未留输出已替换 | RUNNING；无网络RPC，不做第三轮 | NRF_AUDIT/SPEC.md,agy-medium.log |
 | 2026-10-13T05:57:10Z | NRF二轮最终验收 | agy medium一次；二级复跑数值+26行原文去重核对；纠正部分接受，不做第三轮 | 26678/27054已退出 | PARTIAL_ACCEPTED_FINAL；六链原子/本金UNKNOWN；已证Polygon调用>=48/间隔0.579s，ESCALATE | REPORT-C007-NRF-FINAL.md；REPORT-NR-FLASH-FEASIBILITY.md |
 | 2026-10-13T05:57:10Z | ND-F两段2026-10-13日摘要（进行中日快照） | agy gemini-3.8-flash-medium默认档 | wt-c2nevm-nrf-audit-20261013 / PID43369 / 守护43993 / 截止07:00Z | RUNNING；仅读取采集文件，无新RPC | NDF_DAILY/SPEC.md,agy-medium.log |
+| 2026-10-13T06:21:51Z | ND-F合并当日摘要验收 | agy medium一次+二级原样复跑/20行小修/跨日复跑 | 43369/43993已退出；观测截止05:55:52Z | ACCEPTED_SNAPSHOT：记录1916，新鲜1905，正0；有效测量gap15.4min；非全日/非七天终判 | REPORT-C008-NDF-DAILY.md；NDF_DAILY/SUMMARY.json |
