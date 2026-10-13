@@ -200,3 +200,10 @@
 | 2026-10-13T07:48:47Z | 授权来源更正（一级07:48Z） | c2 | 05:55Z一级预授权→07:17Z一级放行 | DONE：SPEC/TASKS/报告统一“一级”，非用户真实交易授权；599177 lag327在追/drpc，2976已入一级PID表，新机仍暂停 | REPORT-AUTHORITY-CORRECTION.md |
 | 2026-10-13T08:13:44Z | U26D30min监视验收 | agy medium / c2逐行核实 | 5680退出；61样本/1801.31s，无三级报告 | PARTIAL：lag20–119/gap完整/key2新增0；新408一次、fresh6/61、HB最大125s，不报正常；停止新机部署，离线诊断接续 | REPORT-OBS-U26D-MONITOR.md |
 | 2026-10-13T08:16:21Z | OBS批量追赶/心跳/408离线诊断 | agy gemini-3.8-flash-medium | PID33758 PPID1；守护34156；截止2026-10-13T08:36:21Z | RUNNING：源码+已有61样本，不新RPC/SSH、不改代码或生产，不重跑长监视；给最小建议与口径差异证据 | SPEC-OBS-BATCH-DIAG-CN.md；DATA/observer-batch-diag-20261013/ |
+
+| 2026-10-13T08:28:12Z | OBS-BATCH-DIAG验收 | agy medium / c2源码核实 | 33758退出 | PARTIAL ACCEPT：catchup/HB根因已证；2.13s只是均值，408服务端阈值/市场数UNKNOWN | REPORT-OBS-BATCH-DIAG-ACCEPT.md |
+| 2026-10-13T08:28:12Z | S1-SMOKE-EXEC-V1实证验收 | luna high / c2逐hash与raw核 | 11498退出；候选4M隔离 | PARTIAL/BLOCKED：原152低报，已证>=118、推算176；预算100超额、机会0/L1UNKNOWN；不新增RPC/不合入发送代码 | REPORT-S1-SMOKE-EXEC-V1-ACCEPT.md |
+| 2026-10-13T08:28:12Z | OBS-BATCH-FIX：本地时间片真实head/HB与multicall分包修复 | agy gemini-3.8-flash-medium（新任务默认档） | wt-gen-observer-batch-fix-20261013；PID40206 PPID1；守护40551；截止09:14Z | RUNNING；只本地代码/mock，禁RPC/SSH/生产；保持30s freshness与因果/限速，量化分包吞吐 | SPEC-OBS-BATCH-FIX-CN.md；DATA/observer-batch-fix-20261013/ |
+| 2026-10-13T08:28:12Z | S1-SMOKE-EXEC-REVIEW：候选发送/nonce/回执代码只读审查 | codex gpt-6-luna high（PROTOCOL真实交易代码例外） | 原独立候选wt；PID40212 PPID1；守护40554；截止09:14Z | RUNNING；不改代码、不网络、轻量复跑，判断可安全部分合入及具体阻断；不是第三轮旧spec | SPEC-S1-SMOKE-EXEC-REVIEW-CN.md；DATA/s1-smoke-exec-review-20261013/ |
+| 2026-10-13T08:37:06Z | S1-SMOKE-EXEC-REVIEW验收 | luna high / c2源码与AST核实 | 40212退出；124/100 | REJECT候选；接受预算/证据缺口，但不把CLI flag或可换round ID单独当漏洞；新增技术PASS永不可达和policy不对齐 | REPORT-S1-SMOKE-EXEC-REVIEW-ACCEPT.md |
+| 2026-10-13T08:37:06Z | S1-SMOKE-EXEC-FIX-R2：第二轮仅本地返修 | codex gpt-6-luna high（发送/nonce代码例外） | 原独立候选wt；PID45767 PPID1；守护46482；截止09:33Z | RUNNING；技术PASS/30policy/共享预算/审计proof/同轮restart/字段pin/receipt回退mock，禁止任何网络/SSH/追加RPC/签发/生产或stage更新；两轮仍不足部分收口 | SPEC-S1-SMOKE-EXEC-FIX-R2-CN.md；DATA/s1-smoke-exec-fix-r2-20261013/ |

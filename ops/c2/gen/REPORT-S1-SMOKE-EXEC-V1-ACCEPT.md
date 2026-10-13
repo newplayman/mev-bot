@@ -1,0 +1,14 @@
+[ESCALATE] S1-SMOKE-EXEC-V1 二级实证验收：预算超额、预飞未全PASS，候选隔离
+- 11498已退出；原报告保留DATA/s1-smoke-exec-v1-20261013/REPORT-S1-SMOKE-EXEC-V1.md。本次未签名/广播；不拟可执行授权、不追加任何RPC。
+- 原报告152次=58+58+3x12低报。二级核worker.log:19545/23403/26848/28553四次JSON分别块52544216/52544269/52544302/52544330，各12次；另存ledger-audit-final块52544351/12次，合计5x12=60。
+- dRPC prelaunch实际JSON rpc_requests58，故独立有据下限118次，已超过一级批准的100；PublicNode首次历史eth_call403仅存traceback，无完整counter，按同58调用路径推算总176，完整请求账UNKNOWN，不能把推算写成精确实测。
+- 该超額是已发生的三级违反预算；single-process max_requests并不能共用预算。已ESCALATE一级，新的离线审查禁止网络，追加预算须一级另定。
+- codehash结果：固定块52544351，rawKeccak2cccd106…97dc，masked runtime f27ad9ff…0532，与固定pins相符；artifact/source/creation输出有据，链上原始bytecode/RPC body未独立重算，不能冒称全链独立核。
+- 初始账本报告以部署nonce0/status1、owner latest/pending1/1、进程0/生产文件ABSENT证明，仅stage初始化；二级接受链上初始态证据线索，proof字段与原文件/生产路径可信性仍交只读代码审查。
+- 输入候选文件为空（未完成真实健康仓位选择，不证明链上无健康机会）、health selector/完整待签交易/L1datafee UNKNOWN；余额$50.626/生产live=false/较低日闸$4保持；technical_preflight=BLOCKED、arming=NOT_ARMED。
+- dRPC overall=PASS_WITH_SKIPS且overall_pass=false；历史仿真E因execution reverted而跳项，不能把错误泛称免费端点不支持或判全PASS。PublicNode eth_call403根因UNKNOWN。
+- payload tar SHA2569c0f0b54a0d387d9b8b68f303a324036717f60e28a5aa097368d09c075192fde；二级逐项算tar29/29与manifest匹配，worktree26/26匹配，其余输入/registry/artifact在tar内；远端manifest log29个OK，无新SSH复核。
+- 4候选源码SHA与原交付清单逐项一致，gitstatus4M+报告；原测试日志124/OK、S0100=100 passed/2.91s。后续只读review独立复跑124/13.569s、S0100=100/2.92s；二级核原始尾行。
+- S1-SMOKE-EXEC-REVIEW40212已验收REJECT：技术汇总永不PASS/静态policy未共用；返修45767/守护46482仅本地/mock，禁止网络。
+- 原spec首次交付部分接受仅证据；新增发送候选仍在独立worktree，未合入ART、未生产部署。正式冒烟需技术全PASS后一级再拟用户授权原文。
+- 证据DATA/s1-smoke-exec-v1-20261013/parent-acceptance/{manifest-check,rpc-distinct-run-evidence}.json及remote-evidence/，原报告不覆盖。

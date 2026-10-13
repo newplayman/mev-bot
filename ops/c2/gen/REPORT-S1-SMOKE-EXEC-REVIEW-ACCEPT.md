@@ -1,0 +1,11 @@
+[DONE] S1-SMOKE-EXEC-REVIEW 二级验收：候选REJECT，第二轮仅本地修复已派
+- 40212已退出，原报告DATA/s1-smoke-exec-review-20261013/REPORT-S1-SMOKE-EXEC-REVIEW.md保留；二级接受“当前候选不可合入/不可真实冒烟”，不凭124测试判完整。
+- 独立审查原始日志Ran124/13.569s/OK，S0100=100 passed/2.92s；二级核实际日志存在/尾行。本轮无网络/真实key签发。
+- 预算、初始proof仅信非空hash、缺健康输入/L1实测、不可把PASS_WITH_SKIPS当全PASS的意见成立；生产work_dir共享落点需按正式授权限定，不能称发送也只写stage。
+- 两个审查推断不作独立漏洞：CLI布尔批准参数只是操作者确认载体，用户当轮授权在协议外部验证；round ID每次授权可不同，不能仅因可改ID就判绕过同轮限额。禁止为此自行新增密码/签名审批系统或追加用户许可流程。
+- 二级新增确定阻断sender.py:510-519：技术status汇总仅排除approval，signing/broadcast的NOT_REACHED必使complete_pass=false；已用AST抽出原表达式，本地全技术PASS输入仍false，无RPC。证据parent-acceptance/preflight-aggregation-repro.json。
+- sender.py:263无条件拒pausable_or_blacklist、proxy仅issuer非空，未沿用P7v5共享完整地址policy；30市场静态交叉闸须补验（cbBTC/weETH已批放宽，未知风险仍拒）。
+- 签前仅block相同不足证明最终签发calldata/nonce/fee与健康预验交易完全一致；初始nonce1证明与已有账本跨restart须分开；receipt当前required含L1fee/egp，不能误判默认0已放行。
+- 已派S1-SMOKE-EXEC-FIX-R2 luna high45767/守护46482，第二轮同V1、仅本地修复和mock，不是旧PREP第三轮；禁止网络/SSH/RPC/真实签发/新机stage写。
+- 必补：技术PASS不ARMED正例/30市场共享policy/持久共用100预算（旧任务已耗尽）/初始审计内容绑定/已有账本同轮续作/签前字段漂移/公共receipt403免费回退/nonce与止损异常。任何实测缺口保持UNKNOWN；两轮仍不足部分接受收口。
+- 无真实机会只是空输入文件，不证明链上30市场无健康仓位；不得用mock补实际L1/selector/PASS。新机observer更换仍待一级正常窗口裁决。
