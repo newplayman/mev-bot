@@ -91,3 +91,5 @@
 - 2026-10-13T18:14Z T030：pair审计两轮仅诊断合ce4767d7；shared gate首轮排队实反例0.000316s拒收，high16208/guard16387；408只读medium16949/17116，均18:45Z；S0 HB loop1600但新429报价coverage0；S1预算125/250、二次未PASS，无签发。
 
 - 2026-10-13T18:23Z T031：shared gate high16208服务503/grpc2无完整交付，未验PASS，原diff留证；同high网络重试1 23416/guard23604；408 medium16949继续，均截止18:45Z；生产/S1冻结未动。
+
+- 2026-10-13T18:31Z T032：408诊断有界验收，真实precompute mock证成功row后408跳过正式缓存；实际payload未知。接最小实现medium31554/guard31819（19Z），sharedgate high23416续跑（18:45Z）。无新增RPC/生产部署/签发。

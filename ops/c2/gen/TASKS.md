@@ -283,3 +283,5 @@
 | 2026-10-13T18:13Z | S0-WATCH-408-DIAG | agy medium独立新408运行问题 | PID16949/guard17116 PPID1；deadline18:45Z | RUNNING只local/offline/mock，无RPC/生产写，解释零coverage和分批进度 | SPEC-S0-WATCH-408-DIAG-CN.md |
 | 2026-10-13T18:22Z | S0-RPC-429-SHARED-GATE-R2 high退出验收 | high16208退出，原始503 UNAVAILABLE/grpc2 | NETWORK_FAIL-1：无REPORT/原始测试，冻结unfinished source；非质量，不PASS/不部署 | REPORT-T031.md |
 | 2026-10-13T18:23Z | S0-RPC-429-SHARED-GATE-R2网络重试1 | agy high，同第二质量轮续作；首次非质量503不满足codex回退 | PID23416/guard23604 PPID1；deadline18:45Z | RUNNING；若再次非质量断线则按PROTOCOL codex luna high | DATA/r2/network-retry-1/SPEC_CN.md |
+| 2026-10-13T18:30Z | S0-WATCH-408-DIAG二级验收 | medium16949退出；四源blob匹配、真实入口mock | 有界接受异常丢成功row进度；精确现场payload/成功行数UNKNOWN，23序列缺driver不当raw | REPORT-S0-WATCH-408-DIAG-ACCEPT.md |
+| 2026-10-13T18:30Z | S0-WATCH-408-PROGRESS-FIX独立实现 | agy medium，新实现默认档（前任务诊断已收口） | PID31554/guard31819 PPID1；deadline19:00Z | RUNNING local/mock，partial cache+小包、不改sharedgate/S1/预算/生产 | SPEC-S0-WATCH-408-PROGRESS-FIX-CN.md |
