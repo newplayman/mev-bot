@@ -249,3 +249,6 @@
 
 | 2026-10-13T14:48:44.714818+00:00 | OBS-LOG-CURSOR首轮验收 | agy medium77080/c2独立7tests+实反例 | 77080/77753退出；blob13536cd7 | REJECT-1：MC阻游标/队列fsync后丢任务/无topic与deposit费用伪0/费用duplicate/driver零请求零推进PASS；136只实回放24，不起stage/不合ART | REPORT-OBS-LOG-CURSOR-ACCEPT.md |
 | 2026-10-13T14:48:44.714818+00:00 | OBS-LOG-CURSOR-R2 | agy gemini-3.8-flash-high（首medium实质量失败一次，协议允许升档） | 9458 PPID1/guard10362 PPID1；deadline15:30Z | RUNNING：logcursor与因果statecursor分开、持久queue/幂等feejoin/136完整raw回放/falsePASSdriver修；只local/mock，无部署；两轮不足部分收口不第三轮 | SPEC-OBS-LOG-CURSOR-R2-CN.md |
+
+| 2026-10-13T14:56:18.872574+00:00 | OBS-LOG-CURSOR-R2 9458退出验收 | agy high/c2源码hash+原AGY_ERROR | 9458/10362退出 | TRANSPORT-FAIL-1：HTTP500 INTERNAL/grpc2，无report/无source改变，非质量交付；本线最近1h实际AGY_ERROR仅此1条，未达2断线codex阈值 | REPORT-OBS-LOG-CURSOR-R2-TRANSPORT.md |
+| 2026-10-13T14:56:18.872574+00:00 | OBS-LOG-CURSOR-R2网络重试1（同质量轮） | agy gemini-3.8-flash-high（medium首质量失败升档沿用；非新第三轮） | 15007 PPID1/guard16343 PPID1；deadline15:30Z | RUNNING：继承R2全部实反例，直接修复；若再断按末节自动codex luna high并记agy断线回退，无需等一级 | DATA/observer-log-cursor-20261013/r2/transport-retry1/SPEC_CN.md |

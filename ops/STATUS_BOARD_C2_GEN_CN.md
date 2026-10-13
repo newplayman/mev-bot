@@ -73,3 +73,5 @@
 - 2026-10-13T14:21:38.170650+00:00 S1-R3 70083首轮94/15.523s/OK但二级三实反例REJECT，RPC0/250，stage缺依赖/真实六闸UNKNOWN，无AUTH未合ART；R3第二轮luna high89439守护接续（原pool不reset，deadline16Z），P1新scope medium77080仍在跑；新机研究主源/U26D备份保持，生产/S0不改。
 
 - 2026-10-13T14:48:44.714818+00:00 OBS-LOG-CURSOR medium77080退出二级7/OK但核心反例REJECT：MC仍阻游标、queue丢任务/fee重复/无topic及deposit费用默认0、零请求零推进stage假PASS。high9458按首失败升档R2（15:30Z）并行S1 luna high89439（16Z），不部署/不起未过driver；主源新机14:47同步lag0、U26D备份保留。
+
+- 2026-10-13T14:56:18.872574+00:00 OBS-LOG-CURSOR-R2 high9458仅计划即服务端500/grpc2退出，无source/report改动；最近1h首次非质量断线，按同档high15007网络重试1（15:30Z），第二断线再按规则直接luna high。S1 high89439仍跑，新机主源14:55同步lag0/U26D备份保持，不起未过driver/不部署。
