@@ -14,3 +14,4 @@ summary字段实际CONDITIONAL_ASSOCIATION_UNDER_CONSTANT_REPAY_HYPOTHESIS，不
 256.817467ms为积压窗口观测关联；2/3/4正常反应n/p50/p90及我方全栈差、网络/处理拆分UNKNOWN。
 本单两轮部分收口，不第三轮返修。下一新独立纯V2-only库存/至多1state-pair单：medium99810/launcher99807、exitguard220/21:57guard221，新增≤150仅家庭RPC，不旧分类器修复。
 V2真实整链mock独立codex luna继续21:45；无新feed/实发/开LIVE/生产启停；L1 01:30、五项03:30总报不变。
+V2并行补充21:40Z：owner cause→paired quote→candidate已三级报进展（整包待核），发送适配器原V2_GUARD_UNAVAILABLE；曾把trigger index兜底两池state index的改动已c2拒，直接核revert d0cbe2cb。不得伪填池索引，缺typed block-end guard仍UNKNOWN，21:45先交原拒绝。

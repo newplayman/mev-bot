@@ -232,3 +232,4 @@
 
 | 2026-10-13T21:39Z | CAUSAL高88026交4faa8f14：同源10本地/10AMD复跑；14raw+manifest各SHA核，no-mutation真拒；V3仍未实现、receipt缺省固定金额、fee证据缺 | agy high第二轮部分收口，无第三轮旧单 | 88026已退；21:40guard86427旧阶段作废 | PARTIAL原状态与安全降级；strict/正常reaction UNKNOWN。本轮新增5家庭RPC（不是报告0），两轮10、external0/key2未用 | REPORT-RH-L1-CAUSAL-ANCHOR-R2-C2.md |
 | 2026-10-13T21:37Z | 新纯V2-only库存/全池state-pair实际数学，旧混V3两轮收口；不改旧parser，最多1个案例、无样本照实 | agy gemini-3.8-flash-medium新任务首档 | 实际99810/launcher99807；exit220/21:57deadline221；独立wt-liq-rh-l1-v2-state-pair-20261014 | RUNNING只家庭localhost8547≤150新RPC/4每秒/nice10≤2GiB，无新feed/删除/资金 | specs/RH-L1-V2-STATE-PAIR.md |
+| 2026-10-13T21:40Z | V2 OWNER-CASH-E2E actual candidate后的GUARD_UNAVAILABLE；trigger log index替两池last-state index兜底被c2拒，实际diff核d0cbe2cb全撤 | 受控codex luna high资金例外，仍21:45短单 | 原timeout/guard拒绝留证，不把被中断错误尝试计通过 | RUNNING准确报告/freeze；typed canonical block-end observe缺，禁止伪造每池index/放宽闸 | REPORT-RH-V2-OWNER-CASH-E2E待交 / T027补充 |
