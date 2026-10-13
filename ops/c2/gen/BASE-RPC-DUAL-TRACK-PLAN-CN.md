@@ -16,3 +16,8 @@
 只读验证分期：本地真实录制fixture（断线、重连、去重、reorg、408拆包、429暂停、月预算拒绝）；用户开户且硬限额核验后另立小额只读能力预算，验证Base chainId/近端state/receipt/filtered订阅与transmit；按真实方法CU测预计月费，流失联则UNKNOWN不切假实时。接入实现/observer重启须对应批准，S1 sender变更只在冒烟完成后走t2-c112。
 
 B.0-2落地排队：真实冒烟收尾后取早退revert实际费用（含L1 fee），minProfit=max($0.50,20×实测失败成本)；bid≤预期净利40%取消$1.50；监控241而执行逐币审批不扩。独立复核+golden fixture+真实最小交易的内容验证替代机械65min；版本SHA绑定保留。P7无名义cap，日$50=$20+$30/累计亏$10/余额$40保持；真钱启用仍用户LIVE信封授权。
+
+
+2026-10-13T20:32Z 补核：官方当前文档明确raw WS给node operator，应用应接provider订阅；列出raw URL不等于承诺免费可用、无认证或生产SLA。本轮未实际连WS，故“官方免费WS可直接用于生产”状态UNKNOWN，只把能力验证排队；不采纳二手“官方WS不免费公开”作已核事实。[官方API说明](https://docs.base.org/base-chain/api-reference/flashblocks-api/flashblocks-api-overview)
+
+Denim迁移登记：官方表Sepolia Scheduled 2026-10-21、Mainnet Planning November 2026无具体日；将以200ms规范块/秒5块取代Flashblocks。现在不改S1 R5的15块确认/2s轮询或observer；10/21之后先只读Sepolia评估块语义、transmit日志/receipt/reorg、费用/出价和P7落位，再由一级决定主网迁移，未经主网上线不能把5块/秒当当前参数。[官方Denim说明](https://docs.base.org/upgrades/denim/overview)

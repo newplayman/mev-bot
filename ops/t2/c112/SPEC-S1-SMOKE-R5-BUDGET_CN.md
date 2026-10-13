@@ -24,3 +24,8 @@ R4已正确BLOCKED，无签名/广播/新增RPC；R3账本198/250余52，旧prof
 3 validate_smoke_rpc_storage允许raw_dir无marker symlink指向R3marker目标，独立mockclient实际写入R3-target raw。解析resolved路径验证R3/三路径不交叉，不只字符串排除；prelaunch与sender统一同样防护；本地新profile init仍O_EXCL不能覆盖旧ledger。给实际请求入口0writeR3证明。
 4 独立全套111项因旧R3配置期望的approved smoke fixture1error，其他通过；补齐R5相关测试配置而不是删/跳过原功能断言。全量sender测试需完整stdout/exit及实际模块列表；artifact只引用ART已有out pin，不改源码重编。KeepDir持久/no cleanup，别删fixture。
 交新的4源SHA/diff与全部tests原始输出+反例翻转；同第二质量轮，不第三。预算/轮询仍原scope，具体问题已授权修；00:30Z前还需二级独立审与一次只读预飞/原文终审。真实最小交易在用户R5本人重新贴后才补，代码任务不沿R4授权自动发送。
+
+## 一级准残余小修（2026-10-13T20:29Z，以INBOX末节实际UTC为准）
+准t2-c112 codex luna high仅validate_smoke_rpc_storage≤10行实现小修：realpath大小写归一拒旧目录s1-smoke-r3-20261013与R3 profile；sender/prelaunch现已共用此helper，保持共享，勿重构别处。请相对DATA/r2-frozen/sender.py冻结基准308cf8a1…统计新增+删除实现差异，≤10，超限退回，不第三大轮。
+反例DATA/independent-review-r2（不是仅symlink）：普通非symlink实际旧style目录/s1-smoke-r3-20261013/{http-requests.jsonl,raw}实际Sender.endpoint_rpc仍会写2ledger/1raw。准补同型大小写与realpath测试：0URL/0write、budget0/旧file SHA不变；原113全回归（若新增测试总数更多如实报告），本地Anvil/KeepDir不删。
+允许这次一级特批的小修和回归，仍不SSH/RPC/生产/真实keys/签发/部署/付费/其他参数。其余budget/profile/70+12/16poll15块/2s不动。交baseline-vs-final exact<=10line source diff、源SHA/完整113+新增stdout/exit+mockcounter翻转，然后二级独立复核、真实只读预飞1次、新原文ESCALATE；用户须重新贴R5原文才真钱，R4不续跑。

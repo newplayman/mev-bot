@@ -319,3 +319,11 @@
 
 | 2026-10-13T21:05Z | S1-R5C最终验收+唯一新SHA只读预飞 | t2作者luna /独立/root/r5_independent_review均完成 | ACCEPT/114 tests/0skip；7db2d1bb、73/300余227、min1.11836s、R3不变；原文ESCALATE一级，用户新贴才真钱 | REPORT-S1-R5-PREFLIGHT-ACCEPT.md / S1-SMOKE-R5-USER-AUTH-TEXT.md |
 | 2026-10-13T21:05Z | S0 bounded native wait验收+预授权恢复 | high25337退出、二级真实counter/三进程竞争 | a29c32af；3300845→3324719/offset不退；20:48锁超时后20:58下一轮恢复line354，watch报价仍UNKNOWN | DATA/native-wait/r2/parent-review/deploy |
+
+| 2026-10-13T21:07:17Z | G2独立安全复核二级终验 | medium54845/high63841退出；8SHA+独立6issuer测 | CONDITIONAL PARTIAL ACCEPT：旧本金反例纠正，pool/intermediate/升级安全边界UNKNOWN；不第三、不自动LIVE | REPORT-G2-CONTRACT-INDEPENDENT-REVIEW-ACCEPT.md |
+| 2026-10-13T21:07:17Z | S0新运行watch线程退出 | agy gemini-3.8-flash-medium独立scope | PID81129/guard81114；22Z；RUNNING本地诊修，不动S1/guard/生产；线程快照21:04:47仅主线程 | SPEC-S0-WATCH-WORKER-EXIT-CN.md |
+| 2026-10-13T21:07:17Z | G1第五项真实流来源缺口 | agy gemini-3.8-flash-medium默认新scope | PID81138/guard81126；22Z；RUNNING只读官方文档/公开WS≤60s，不用RPC/key/token、不部署 | SPEC-G1-STREAM-SOURCE-DIAG-CN.md |
+| 2026-10-13T21:07:17Z | R5一级终审 | 一级21:02Z ACCEPT原文不改 | WAIT_USER_T2_C112；用户本人新贴才生效，二级不催不开批；not armed | S1-SMOKE-R5-USER-AUTH-TEXT.md末节 |
+| 2026-10-13T21:07:17Z | G1全量HF<1评估/原时间全链回放 | 下一空槽继续，先S0恢复 | WAIT_S0_RUNTIME/WAIT_SLOT，不能用当前HF0/旧代理落位充PASS；S1参数改码仍等smoke真实收口 | G1-ENGINEERING-QUALIFICATION-CN.md |
+
+| 2026-10-13T21:09:04Z | 两新任务启动驻留修正 | 原79702/79718日志空且PID退出，无交付 | 非模型质量/网络失败；setsid后81129/81138实存，守护81114/81126在；基准519d8938；旧DONE已经核过不重复派 | DATA两任务initial-launch-no-worker-evidence.txt / launch-detached.stdout |
