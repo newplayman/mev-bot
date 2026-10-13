@@ -23,3 +23,9 @@
 > 免费publicnode/drpc走整机共享≤1rps、禁key2、禁付费端点。使用固定新profile `S1-SMOKE-EXEC-R5-20261013T1954Z` 的300请求账本 `/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/r5-rpc-budget.json`；此次签前只读预飞已用73、余227，后续所有签前刷新/发送/轮询/收尾请求含失败均计入，不重置、不另开profile。旧R3 profile与198/250账本保持只读不变。每笔签名前代码硬闸要求剩余请求≥完整单笔路径上界70+收尾保留12=82，不足即0签名并STOP；收尾预算耗尽记UNKNOWN+STOP，不当0。head/receipt轮询至少间隔2s，确认深度仍15块；因此≤3是上限，不承诺3笔。资金收尾未知时不得标完成。
 >
 > 每笔receipt后等头块≥receipt.block+15确认，再核latest/pending nonce一致、receipt.txhash/blockhash稳定、gasUsed/effectiveGasPrice/实际l1Fee，实际费用=gasUsed×effectiveGasPrice+l1Fee，以新鲜ETH/USD记账，与前后余额差对上，记录dailyGas/cumulativeNet/roundSpend/txhash并续用原ledger（不排除此tx费用）。最后0未决交易、没有新增allowance/token仓位/合约余额/残余债务须核实；ETH差额只允许已证gas费用。未知不记0，留STOP/现场并报；收尾不授权额外资金处置。
+
+## 一级终审（2026-10-13T21:02Z）：ACCEPT，原文不改
+- 一级独立核：提交 7db2d1bb 存在；该提交下 sender.py SHA256 = 479aeede…3369a10、prelaunch_check.py = ab04a6d3…616d50a，与原文一致。bd6ce236→7db2d1bb 的 sender/prelaunch diff 只涉及预算 profile / ledger 路径闸 / 轮询，**无 gas、费用、tip、calldata、nonce、selector、目标仓位改动**（diff 中 research/ 下 S0 文件不在冻结 stage 内，stage 仍用 R4 冻结 host guard）。
+- stage config SHA 由 f91bc766 变为 14764b91：以二级报告为准（仅预算 profile 字段），一级未 SSH 复核，记为二级证据。
+- 已知效率限制（非安全问题）：本次签前预飞用 73 次；若每笔签前刷新同量，余 227 大概率只够 1 笔（目标本就是 ≥1 笔）。预算不足即 0 签名 STOP，属 fail-closed。
+- 用户本人在 t2-c112 贴出上方整段即生效；R4 授权作废、不覆盖本次。
