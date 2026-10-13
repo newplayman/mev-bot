@@ -219,17 +219,25 @@ class Sender:
             raise SenderError("S1 bid-cap override configuration is forbidden")
         forbidden_tier_keys = {"crash_tier_repay_usd", "crash_tier_min_profit_usd",
             "crash_tier_min_profit_gas_multiple", "crash_tier_depth_multiple",
-            "crash_tier_daily_gas_limit_usd", "crash_tier_attempt_limit",
+            "crash_tier_attempt_limit",
             "crash_tier_attempt_window_s", "crash_tier_revert_limit",
-            "crash_tier_cooldown_s", "daily_gas_total_limit_usd",
-            "normal_daily_gas_limit_usd"}
+            "crash_tier_cooldown_s"}
+        gas_cap_config_maxima = {
+            "daily_gas_limit_usd": NORMAL_DAILY_GAS_CAP_USD,
+            "normal_daily_gas_limit_usd": NORMAL_DAILY_GAS_CAP_USD,
+            "crash_tier_daily_gas_limit_usd": CRASH_TIER_DAILY_GAS_CAP_USD,
+            "daily_gas_total_limit_usd": TOTAL_DAILY_GAS_CAP_USD,
+        }
         def raises_crash_tier_limit(key:Any)->bool:
             normalized=str(key).lower().replace("-","_")
+            if normalized in gas_cap_config_maxima:
+                try:
+                    value=float(config[key])
+                    return not math.isfinite(value) or value < 0 or value > gas_cap_config_maxima[normalized]
+                except (TypeError,ValueError):
+                    return True
             if normalized in forbidden_tier_keys or "crash_tier_" in normalized:
                 return True
-            if normalized=="daily_gas_limit_usd":
-                try:return float(config[key])>NORMAL_DAILY_GAS_CAP_USD
-                except (TypeError,ValueError):return True
             if "crash" in normalized and any(word in normalized for word in
                     ("cap","limit","repay","profit","depth","attempt","cooldown","revert","frequency")):
                 return True

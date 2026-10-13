@@ -206,13 +206,16 @@ class CrashTierPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(S1GateError,"10-minute"):
             check_crash_tier_frequency([100.0+i for i in range(10)],110.0)
 
-    def test_separate_tier_caps_and_combined_ten_dollar_cap(self):
-        check_daily_gas(6,0,0,6,"Crash-tier")
-        with self.assertRaisesRegex(S1GateError,r"\$6"):
-            check_daily_gas(5,0,1.01,6,"Crash-tier")
-        check_daily_gas(9.5,0,.5,10,"S1 combined")
-        with self.assertRaisesRegex(S1GateError,r"\$10"):
-            check_daily_gas(9.5,0,.51,10,"S1 combined")
+    def test_separate_tier_caps_and_combined_fifty_dollar_cap_boundaries(self):
+        check_daily_gas(20,0,0,20,"S1 normal-tier")
+        with self.assertRaisesRegex(S1GateError,r"\$20"):
+            check_daily_gas(20,0,.01,20,"S1 normal-tier")
+        check_daily_gas(30,0,0,30,"Crash-tier")
+        with self.assertRaisesRegex(S1GateError,r"\$30"):
+            check_daily_gas(30,0,.01,30,"Crash-tier")
+        check_daily_gas(50,0,0,50,"S1 combined")
+        with self.assertRaisesRegex(S1GateError,r"\$50"):
+            check_daily_gas(50,0,.01,50,"S1 combined")
 
     def test_parameter_override_keys_are_rejected(self):
         with tempfile.TemporaryDirectory() as td:
@@ -222,6 +225,15 @@ class CrashTierPolicyTests(unittest.TestCase):
             with self.assertRaisesRegex(SenderError,"parameter override"):
                 Sender({"s1_mode":True,"live":False,"chain_id":8453,"rpc_endpoints":["https://example.invalid"],
                     "work_dir":td,"key_path":str(Path(td)/"key"),"crash-tier-daily-gas-cap-usd":99})
+            for key, allowed, rejected in (("daily_gas_limit_usd",20,20.01),
+                    ("normal_daily_gas_limit_usd",20,20.01),
+                    ("crash_tier_daily_gas_limit_usd",30,30.01),
+                    ("daily_gas_total_limit_usd",50,50.01)):
+                base={"s1_mode":True,"live":False,"chain_id":8453,"rpc_endpoints":["https://example.invalid"],
+                      "work_dir":td,"key_path":str(Path(td)/"key")}
+                Sender({**base,key:allowed})
+                with self.assertRaisesRegex(SenderError,"parameter override"):
+                    Sender({**base,key:rejected})
 
     def test_global_balance_and_net_loss_stops_precede_crash_monitor_and_tier(self):
         with tempfile.TemporaryDirectory() as td:
@@ -293,18 +305,18 @@ class CrashTierPolicyTests(unittest.TestCase):
 
             runner.cache["today_cost_usd"]=0.0
             opp.update({"repay_usd":400,"route_depth_usd":600,"est_profit_usd":100})
-            runner.reserved_crash_budget_usd=6.0
+            runner.reserved_crash_budget_usd=30.0
             opp["signal"]["block"]+=1
             event_id=f"{opp['signal']['block']}:{market_id(opp)}:{opp['borrower'].lower()}"
             runner.s0_reference_cache[event_id]={"event_id":event_id}
-            with self.assertRaisesRegex(SenderError,r"Crash-tier daily gas cap \$6"):
+            with self.assertRaisesRegex(SenderError,r"Crash-tier daily gas cap \$30"):
                 runner.submit_fast(opp)
-            runner.cache["today_cost_usd"]=9.0
+            runner.cache["today_cost_usd"]=50.0
             runner.reserved_crash_budget_usd=0.0
             opp["signal"]["block"]+=1
             event_id=f"{opp['signal']['block']}:{market_id(opp)}:{opp['borrower'].lower()}"
             runner.s0_reference_cache[event_id]={"event_id":event_id}
-            with self.assertRaisesRegex(SenderError,r"S1 combined daily gas cap \$10"):
+            with self.assertRaisesRegex(SenderError,r"S1 combined daily gas cap \$50"):
                 runner.submit_fast(opp)
 
 
@@ -347,5 +359,7 @@ class CrashTierHarnessTests(unittest.TestCase):
             limits=monitor.check_daily_gas_and_attempts(today)
             self.assertEqual(limits["normal_daily_gas_usd"],3.5)
             self.assertEqual(limits["crash_tier_daily_gas_usd"],4.0)
-            self.assertEqual(limits["gas_limit_usd"],10.0)
+            self.assertEqual(limits["gas_limit_usd"],50.0)
+            self.assertEqual(limits["normal_gas_limit_usd"],20.0)
+            self.assertEqual(limits["crash_tier_gas_limit_usd"],30.0)
             self.assertFalse(limits["gas_exceeded"])

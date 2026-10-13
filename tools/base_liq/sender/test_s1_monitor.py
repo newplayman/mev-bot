@@ -117,11 +117,11 @@ class TestS1Monitor(unittest.TestCase):
         monitor = S1Monitor(self.config_path, self.work_dir, notifier=self.mock_notifier)
         today = "2026-10-13"
 
-        # Write fees.jsonl: total $4.20
+        # Write fees.jsonl: total $50.01
         fees_file = self.work_dir / "fees.jsonl"
         fees_file.write_text(
-            json.dumps({"utc_day": today, "cost_usd": 2.50}) + "\n"
-            + json.dumps({"utc_day": today, "cost_usd": 1.70}) + "\n"
+            json.dumps({"utc_day": today, "cost_usd": 25.00}) + "\n"
+            + json.dumps({"utc_day": today, "cost_usd": 25.01}) + "\n"
             + json.dumps({"utc_day": "2026-10-12", "cost_usd": 10.00}) + "\n"
         )
 
@@ -135,7 +135,7 @@ class TestS1Monitor(unittest.TestCase):
         attempts_file.write_text("\n".join(lines) + "\n")
 
         res = monitor.check_daily_gas_and_attempts(today_str=today)
-        self.assertAlmostEqual(res["daily_gas_usd"], 4.20)
+        self.assertAlmostEqual(res["daily_gas_usd"], 50.01)
         self.assertTrue(res["gas_exceeded"])
         # 21 - 1 = 20 attempts
         self.assertEqual(res["daily_attempts"], 20)

@@ -348,9 +348,12 @@ class S1FinalGateTests(unittest.TestCase):
         with self.assertRaisesRegex(S1GateError,"whitelist"):validate_opportunity(bad,[bad["market_params"]["loan_token"]])
         with self.assertRaisesRegex(S1GateError,"address"):validate_opportunity(self.good_opportunity(),[])
     def test_collateral_hard_filters_and_route_depth(self):
-        for key in ("fee_on_transfer","rebasing","pausable_or_blacklist","transfer_hooks"):
+        for key in ("fee_on_transfer","rebasing","transfer_hooks"):
             bad=self.good_opportunity();bad["collateral_policy"][key]=True
             with self.subTest(key=key),self.assertRaisesRegex(S1GateError,"hard filter"):validate_opportunity(bad,[bad["market_params"]["loan_token"]])
+        bad=self.good_opportunity();bad["collateral_policy"]["pausable_or_blacklist"]=True
+        with self.assertRaisesRegex(S1GateError,"pausable_or_blacklist"):
+            validate_opportunity(bad,[bad["market_params"]["loan_token"]])
         bad=self.good_opportunity();bad["collateral_policy"]["upgradeable_proxy"]=True
         with self.assertRaisesRegex(S1GateError,"upgradeable"):
             validate_opportunity(bad,[bad["market_params"]["loan_token"]])
@@ -374,7 +377,7 @@ class S1FinalGateTests(unittest.TestCase):
                 "work_dir":td,"key_path":str(Path(td)/"key"),"priority_cap_usd":100})
     def test_daily_gas_attempt_loss_balance_and_stop_switch(self):
         check_daily_gas(2,1,1)
-        with self.assertRaisesRegex(S1GateError,r"\$4"):check_daily_gas(3,1,0.01)
+        with self.assertRaisesRegex(S1GateError,r"\$20"):check_daily_gas(19,1,0.01)
         check_daily_attempts(19)
         with self.assertRaisesRegex(S1GateError,"20"):check_daily_attempts(20)
         with self.assertRaisesRegex(S1GateError,r"\$10"):check_net_loss(-10)

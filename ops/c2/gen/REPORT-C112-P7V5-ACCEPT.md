@@ -1,0 +1,17 @@
+[DONE] C112 P7-v5 二级验收 ACCEPT（2026-10-13T05:29:44Z）
+- S1 独立复跑：Ran 106 tests in 1.434s；OK。日志：DATA/gen/c2/c112/p7v5/acceptance/s1-unittest.log。
+- S0 独立复跑：100 passed in 2.96s；忽略 G4/G5 两个研究测试，禁写主盘缓存。
+- 原始注册表 SHA256=588bb46c7e2753fb73f7804b497aa29460f18c0ec52deef4899fde15726c17c6；241 条中已批 fixture 30 条的 market_params / collateral_policy 与原始条目完全一致。
+- 使用原始条目（不改风险标记）调用 S0 _policy_result 与 S1 validate_opportunity：30/30 PASS；矩阵 result=30 PASS / 0 rejected。
+- cbBTC 4、weETH 3 个 pausable 市场通过；未知地址代理/pausable、fee/rebasing/hooks、非官方 oracle 负例在全量测试中保持拒绝。
+- 日闸代码常量：普通 $20、崩盘 $30、合计 $50；配置超出常量或非有限数拒绝；边界 +$0.01 测试通过。
+- 余额 <$40 与累计净亏 <=−$10 保留；热钱包不动时约 $10 gas 是旧余额估算，当前值待暂存演练直验，不把 $50 日闸当可用资金。
+- 官方地址补证：https://github.com/etherfi-protocol/weETH-cross-chain/ Base L2_OFT 列与 weETH 地址一致；原报告部署文档当前未呈现该地址，采用官方仓库交叉证据。
+- 核对代码 blob 与三级报告一致；完整清单 DATA/gen/c2/c112/p7v5/acceptance/blob-manifest.json。
+- `tools/base_liq/collateral_policy.py`：`ff2cdf86a315c7bf66ed81494f65c9b060216404`
+- `tools/base_liq/research/opportunity_generator.py`：`3b2659ec004ef1799cf9557799b78cdbb3b48c19`
+- `tools/base_liq/sender/s1_gates.py`：`d938e646d9ced024acc310b4955339a69f7373cf`
+- `tools/base_liq/sender/sender.py`：`94261ca2d20bc4f1a39c4d348cbf4f40024a86ad`
+- `tools/base_liq/sender/s1_monitor.py`：`62ef894566c142784e6c35e2c3c2c268d9eed2d7`
+- 仅验收本地代码；尚无 S1 新版生产部署证据，静态市场矩阵不代表 LIVE 放行。
+- 接续：按用户本轮 05:33Z 指令派 luna high 做新机暂存演练；仅直验生产钱包/nonce/配置/余额，止于签名前，不读取私钥内容、不广播、不动生产开关。

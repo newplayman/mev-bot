@@ -5,7 +5,7 @@ Runs every 60s (or in daemon mode):
 - Heartbeat / process liveness of sender
 - Circuit breaker & crash_gate status files
 - Hot wallet balance (<$45 warning, <$40 halted)
-- Daily gas usage vs $4
+- Daily gas usage vs the S1 normal/crash/combined caps
 - Daily attempt count vs 20
 - Alerts via t2-notify (T2_NAME=cgen)
 - Daily 00:05Z triggers run_reconcile_daily.sh and notifies summary
@@ -213,7 +213,7 @@ class S1Monitor:
         }
 
     def check_daily_gas_and_attempts(self, today_str: str | None = None) -> dict[str, Any]:
-        """Check normal/crash tier ledgers and the combined $10 daily gas cap."""
+        """Check normal/crash tier ledgers and the combined $50 daily gas cap."""
         if today_str is None:
             today_str = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
 
@@ -333,7 +333,7 @@ class S1Monitor:
             issues.append(f"Wallet balance ${bal['balance_usd']:.2f} < $45 (WARNING)")
 
         if limits["gas_exceeded"]:
-            issues.append(f"Daily gas normal=${limits['normal_daily_gas_usd']:.2f}/$4, crash=${limits['crash_tier_daily_gas_usd']:.2f}/$6, total=${limits['daily_gas_usd']:.2f}/$10")
+            issues.append(f"Daily gas normal=${limits['normal_daily_gas_usd']:.2f}/${NORMAL_DAILY_GAS_CAP_USD:g}, crash=${limits['crash_tier_daily_gas_usd']:.2f}/${CRASH_TIER_DAILY_GAS_CAP_USD:g}, total=${limits['daily_gas_usd']:.2f}/${TOTAL_DAILY_GAS_CAP_USD:g}")
 
         if limits["crash_tier_attempts_exceeded"]:
             issues.append(f"Crash-tier rolling 10-minute attempts reached {limits['crash_tier_attempts_10m']}/10")

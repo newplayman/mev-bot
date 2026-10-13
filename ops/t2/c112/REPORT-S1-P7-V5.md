@@ -1,0 +1,11 @@
+[DONE] S1-P7-v5 完成（仅代码、测试、矩阵；未部署、未启动 sender、未广播、未 SSH、未连 RPC）
+- 共享精确地址白名单新增 weETH `0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A`，注册表 3 个 weETH 市场地址逐字一致；发行方 ether.fi 官方部署表列明该 Base 地址，官方合约说明 weETH 为 eETH 的非 rebasing wrapper。
+- 依据：[ether.fi Base 部署表](https://etherfi.gitbook.io/etherfi/developers/contracts-and-integrations/deployed-contracts)、[ether.fi 合约说明](https://github.com/etherfi-protocol/smart-contracts/blob/master/README.md)、合同 §12。
+- S0/S1 共用四地址表：cbETH、wstETH、cbBTC、weETH；精确地址命中时豁免 upgradeable_proxy 与 pausable_or_blacklist。其他地址的这两项仍 fail closed；fee_on_transfer、rebasing、transfer_hooks、verified_contract、ORACLES、深度、repay/minProfit 规则保持不变。
+- 日 gas 常量更新：普通 $4→$20、崩盘 $6→$30、合计 $10→$50。配置值只能不高于相应常量；边界 +$0.01 拒绝。热钱包资金未改；余额 <$40 和累计净亏 ≤−$10 止损未改，现有资金下实际可用 gas 约 $10。
+- [P7V5_GATE_MATRIX.json](P7V5_GATE_MATRIX.json)：588bb46c 快照 30/30 静态闸通过；cbBTC 4 个、weETH 3 个 pausable 市场均通过；拒绝 0。候选级报价/偿还/深度与全局 LIVE=false 闸不计入市场矩阵。
+- Sender 全量：`python3 -m unittest` → `Ran 106 tests ... OK`。
+- S0 全量：`python3 -m pytest -q research --ignore=research/test_g4_s0_recall.py --ignore=research/test_g5_s1_viability.py` → `100 passed in 2.84s`。
+- 主要代码 blob：`collateral_policy.py` ff2cdf86a315c7bf66ed81494f65c9b060216404；`opportunity_generator.py` 3b2659ec004ef1799cf9557799b78cdbb3b48c19；`s1_gates.py` d938e646d9ced024acc310b4955339a69f7373cf；`sender.py` 94261ca2d20bc4f1a39c4d348cbf4f40024a86ad；`s1_monitor.py` 62ef894566c142784e6c35e2c3c2c268d9eed2d7。
+- 测试 blob：`test_p7v4_issuer_policy.py` bba3fe14d4d6fcf7e9f420baa3de366e0aca85d2；`test_crash_tier.py` 93d328e4b6ba4159be6e87ccf61c5fd60d5b8329；`test_sender.py` 26b60f07a9d7748940233f6ae5f8f12b9945837e；`test_s1_monitor.py` 54840ea305b45215b93a2628c33ce91eca768e92；`test_p7v3_oracle_alignment.py` 95cfbaa0e4a0141d341cd3d89c10705634a667c8。
+- 矩阵 blob：2658cf365bd00e453d8a263ae20a9a7a52ad95a5。t2-notify 已发送 cgen。

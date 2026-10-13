@@ -1,0 +1,844 @@
+{
+  "task": "S1-P7-v5",
+  "source": "ops/t2/c112/SPEC-S1-P7-V5_CN.md; PROPOSAL_C112_S1_LIVE_CN.md §12",
+  "snapshot": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/p7v3/collateral_registry.live_snapshot.json",
+    "sha256": "588bb46c7e2753fb73f7804b497aa29460f18c0ec52deef4899fde15726c17c6",
+    "approved_count": 30,
+    "market_count_total": 241,
+    "runtime_markets_tracked": 348
+  },
+  "scope_note": "30/30 为人工批准注册表的静态市场闸结果；候选级报价/偿还额度/深度/minProfit 及 LIVE=false 全局发送闸不属于该快照矩阵。余额 $40 与累计净亏 -$10 仍作为实际发送停机条件，因此名义日 gas 上限 $50 不改变钱包资金。",
+  "gas_caps_usd": {
+    "normal": 20,
+    "crash_tier": 30,
+    "combined": 50,
+    "constant_only": true
+  },
+  "shared_address_allowlist": [
+    {
+      "address": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "symbol": "cbETH",
+      "issuer": "Coinbase",
+      "basis": "Registry issuer=Coinbase and upgradeable_proxy=true; Coinbase identifies the Base cbETH address at https://help.coinbase.com/en/coinbase/getting-started/crypto-education/glossary/contract-address and https://www.coinbase.com/price/coinbase-wrapped-staked-eth; PROPOSAL §10.",
+      "exemptions": [
+        "upgradeable_proxy",
+        "pausable_or_blacklist"
+      ],
+      "snapshot_market_count": 7,
+      "proxy_market_count": 7,
+      "pausable_market_count": 0
+    },
+    {
+      "address": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "symbol": "wstETH",
+      "issuer": "Lido",
+      "basis": "Registry issuer=Lido and upgradeable_proxy=true; Lido Base deployments list this WstETH ERC20Bridged address as a proxy at https://docs.lido.fi/deployed-contracts/; PROPOSAL §10.",
+      "exemptions": [
+        "upgradeable_proxy",
+        "pausable_or_blacklist"
+      ],
+      "snapshot_market_count": 8,
+      "proxy_market_count": 8,
+      "pausable_market_count": 0
+    },
+    {
+      "address": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+      "symbol": "cbBTC",
+      "issuer": "Coinbase",
+      "basis": "Registry issuer=Coinbase and upgradeable_proxy=true; Coinbase cbBTC page lists the Base contract at https://www.coinbase.com/cbbtc; PROPOSAL §§10, 12.",
+      "exemptions": [
+        "upgradeable_proxy",
+        "pausable_or_blacklist"
+      ],
+      "snapshot_market_count": 4,
+      "proxy_market_count": 4,
+      "pausable_market_count": 4
+    },
+    {
+      "address": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+      "symbol": "weETH",
+      "issuer": "ether.fi",
+      "basis": "Registry issuer=ether.fi and upgradeable_proxy=true; ether.fi Deployed Contracts cross-chain table lists this exact Base weETH address at https://etherfi.gitbook.io/etherfi/developers/contracts-and-integrations/deployed-contracts; ether.fi describes weETH as its non-rebasing wrapper in https://github.com/etherfi-protocol/smart-contracts/blob/master/README.md; PROPOSAL §12.",
+      "exemptions": [
+        "upgradeable_proxy",
+        "pausable_or_blacklist"
+      ],
+      "snapshot_market_count": 3,
+      "proxy_market_count": 3,
+      "pausable_market_count": 3
+    }
+  ],
+  "gate_policy": {
+    "proxy_exception": "exact collateral_token address match only",
+    "pausable_exception": "same exact shared allowlist address; outside list must be false",
+    "must_remain_false": [
+      "fee_on_transfer",
+      "rebasing",
+      "transfer_hooks"
+    ],
+    "must_be_true": [
+      "verified_contract"
+    ],
+    "allowed_oracles": [
+      "chainlink",
+      "morpho_chainlink_v2",
+      "morpho_official_adapter"
+    ]
+  },
+  "historical_scenario_counts": [
+    {
+      "scenario": "v3 baseline",
+      "passing": 8,
+      "total": 30
+    },
+    {
+      "scenario": "§10 explicit proxy allowlist only",
+      "passing": 23,
+      "total": 30
+    },
+    {
+      "scenario": "§10 plus pause exception before weETH addition",
+      "passing": 27,
+      "total": 30
+    },
+    {
+      "scenario": "v5 shared proxy and pause allowlist including weETH",
+      "passing": 30,
+      "total": 30
+    }
+  ],
+  "result": {
+    "passing_count": 30,
+    "total": 30,
+    "rejected_count": 0
+  },
+  "markets": [
+    {
+      "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x100a6574b7e85e2ad5768ed630d98120d9c8f52607a2eaf608a31da2cbee535e",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "WETH",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x1c21c59df9db44bf6f645d854ee710a8ca17b479451447e9f56758aee10a2fad",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "cbBTC",
+      "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x3a4048c64ba1b375330d376b1ce40e4047d03b47ab4d48af484edec9fec801ba",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "cbBTC",
+      "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x6600aae6c56d242fa6ba68bd527aff1a146e77813074413186828fd3f1cdca91",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+      "loan_symbol": "EURC",
+      "collateral_symbol": "cbBTC",
+      "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x68c9aa4a34df7133b8a72e20e453195f28b0bddb2f55d4b24008951033a20793",
+      "loan_symbol": "cbBTC",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "weETH",
+      "collateral_token": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+      "issuer": "ether.fi",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x6aa81f51dfc955df598e18006deae56ce907ac02b0b5358705f1a28fcea23cc0",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x729aca58df2b595fb8b4136ace0356098e6bb5c4ffe4c9deb6c7b1f9ba91ebfa",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x754c962f1ceedf517e7a7b6dae0e34c28146de9f9c6869b5c503860e6722fa91",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "weETH",
+      "collateral_token": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+      "issuer": "ether.fi",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x7fc498ddcb7707d6f85f6dc81f61edb6dc8d7f1b47a83b55808904790564929a",
+      "loan_symbol": "EURC",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x84662b4f95b85d6b082b68d32cf71bb565b3f22f216a65509cc2ede7dccdfe8c",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "WETH",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "cbBTC",
+      "collateral_token": "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0x9b1946de21f8908e6410ea3fb51cbac45043af51877db37ebe7320bd86e47bce",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "WETH",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xa066f3893b780833699043f824e5bb88b8df039886f524f62b9a1ac83cb7f1f0",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xa7813c754ddd6a24e1a1a29ff3ea877803ac63d09efc2f121b1cf3f0bf3af2f6",
+      "loan_symbol": "cbBTC",
+      "collateral_symbol": "WETH",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xa9b5142fa687a24c275faf731f13b52faa9873252bb4e1cb6077aa1f412edb0b",
+      "loan_symbol": "EURC",
+      "collateral_symbol": "WETH",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xade6749e981ae94420956cc22c299054e05ac3564cc196bf62f4c0924c03bfdf",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xdb0bc9f10a174f29a345c5f30a719933f71ccea7a2a75a632a281929bba1b535",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "rETH",
+      "collateral_token": "0xB6fe221Fe9EeF5aBa221c348bA20A1Bf5e73624c",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xdba352d93a64b17c71104cbddc6aef85cd432322a1446b5b65163cbbc615cd0c",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "cbETH",
+      "collateral_token": "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22",
+      "issuer": "Coinbase",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xdc69cf2caae7b7d1783fb5a9576dc875888afad17ab3d1a3fc102f741441c165",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "rETH",
+      "collateral_token": "0xB6fe221Fe9EeF5aBa221c348bA20A1Bf5e73624c",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xf7e40290f8ca1d5848b3c129502599aa0f0602eb5f5235218797a34242719561",
+      "loan_symbol": "EURC",
+      "collateral_symbol": "wstETH",
+      "collateral_token": "0xc1CBa3fCea344f92D9239c08C0568f6F2F0ee452",
+      "issuer": "Lido",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+      "loan_symbol": "WETH",
+      "collateral_symbol": "weETH",
+      "collateral_token": "0x04C0599Ae5A44757c0af6F9eC3b93da8976c150A",
+      "issuer": "ether.fi",
+      "upgradeable_proxy": true,
+      "pausable_or_blacklist": true,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    },
+    {
+      "market_id": "0xfdde1b6d1a2d091a7671f40e05282e0168726d9b991d30d67242f70d15bb2d69",
+      "loan_symbol": "USDC",
+      "collateral_symbol": "WETH",
+      "collateral_token": "0x4200000000000000000000000000000000000006",
+      "issuer": null,
+      "upgradeable_proxy": false,
+      "pausable_or_blacklist": false,
+      "static_gates": {
+        "approved_review": true,
+        "s0_shadow_allowed": true,
+        "s1_eligible": true,
+        "borrow_token_whitelist": true,
+        "verified_contract": true,
+        "fee_on_transfer_false": true,
+        "rebasing_false": true,
+        "transfer_hooks_false": true,
+        "oracle_allowed": true,
+        "proxy_false_or_allowlisted": true,
+        "pausable_false_or_allowlisted": true
+      },
+      "status": "PASS",
+      "rejection_reasons": []
+    }
+  ],
+  "global_sender_gates": {
+    "live_config_live": false,
+    "balance_below_usd": 40,
+    "cumulative_net_loss_usd": -10,
+    "changed": false
+  }
+}
