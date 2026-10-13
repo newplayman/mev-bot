@@ -83,3 +83,5 @@
 - 2026-10-13T15:49:17.099768+00:00 R2 stage45928已验：21点638s/maxlag96<150/双端txgas-egp-L1-topic一致，689累计PRE/UPDATE齐/key20；但lag2→96与吞吐.353<链.500、2NET无响应raw空、源部分接受，已ESCALATE非同728不自动部署。79KB eth_call228×2.165s瓶颈，独立transport新实验medium59834（16:05）prepare/mock接续；新机主源lag0/U26D备份参考差706，S0/生产/S1授权保持。
 
 | 2026-10-13T16:20:46.015674+00:00 | gen | Base S0/S1优先；S0管线2133741已退HTTP525，提前offset风险已核，新P0 medium91512在跑待验后预授权重启；S1 R4 luna92220只spend修复，过后原文ESCALATE；observer新机主/U26D备，运输mock6/6归档不追加 | REPORT-T027.md |
+
+| 2026-10-13T16:43:39.094320+00:00 | gen | R4 bd6ce236冻结/101OK，第一轮真实scopePASS/累计125，≥65min二次12997待17:39:41Z；S0首medium实际预算2计1+403卡同仓REJECT，high15740返修后按一级预授权恢复；未签发、未部署失败版 | REPORT-T028.md |
