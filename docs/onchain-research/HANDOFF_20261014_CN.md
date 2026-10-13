@@ -40,3 +40,12 @@
 3. S1：二轮预飞 PASS 后审冒烟原文给用户；S0 盯候选。
 4. N-E 10/14 07Z 终裁结果核收。
 5. 会话变长前写下一份交接，别等自动压缩。
+
+## 5. 收尾状态（2026-10-13T19:18Z，本会话结束前）——下一任先做这几件
+1. **S1 冒烟正在执行（最高优先盯）**：用户约 19:2xZ 已在 **t2-c112** 贴审定原文（ops/c2/gen/S1-SMOKE-R4-USER-AUTH-TEXT.md 末节"一级终审定稿"；窗口至 2026-10-14T23:59Z；≤3 笔、合计 <$0.10、对健康仓位注定早退、须 status=0 且 gasUsed<130000、15 块确认 + 余额差收尾）。S1 热钱包 owner 0xA66a…8Fa3、合约 0x67d8…8DaF（Base）。盯 `tmux capture-pane -t t2-c112` 与 alerts.jsonl（env cgen / c112）；结果出来用大白话报用户：笔数、tx hash、gasUsed、费用、余额差是否吻合。任何 UNKNOWN 即停的报告也照实报。
+2. **PROBE-LITE 毫秒差距表**：61 笔已完成且对账吻合（REPORT-PROBE-LITE-FINAL-ACCEPT-C2.md）。c2-liq 被要求 19:45Z 前交离线 join 结果（发出→进 feed ms 按路由；对手 2/3/4 腿反应时间；我方全栈差几 ms）。收到后核数并报用户——这是用户最关心的结论。
+3. **RH 节点 48 h**：c2-liq 工具 10/14 03:30Z 前汇总。已知缺口：V2 引擎 FeedTx 只计时、候选来自节点日志（已加"无官方 feed 入口不产候选、拒 --feed-url"防线 15ddb7e9）；余量 / V4 / 现金桥未闭环。审完拟 V2 实盘信封原文给用户（风险规则：零本金、不设名义上限、48 h ≤$6、UTC 日 ≤$3）。
+4. **Base observer**：T033 补丁部署后外部 lag 条件未证，已按条件自动回滚到 c158（PID 3209830），gaps 不增；S0 管线 3185242（共享闸新版 29ee12f9）在跑，候选 0。
+5. **N-E**：c2-nevm 待命，只做 10/14 07Z 终裁核收。
+6. 监控：本会话的 patrol / delivwatch / fresh_watch / Monitor 随会话结束全部失效，按 §0 重挂；**每次 patrol 触发后立刻重挂**（本会话三次漏挂）。
+7. 全项目总结文档（给外部专家）已完成：https://claude.ai/code/artifact/86d32177-55c7-439a-a9fb-343951b10ece
