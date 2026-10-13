@@ -12,3 +12,6 @@ R2台账添加：opportunity id/触发块/官方signal source/detection slack/qu
 测试需真实负例覆盖上述4错误、跨日、重复/重组、注资、负利润、未定价、巨整数/NaN、L1已含/另含、midblock拒、两臂错块/缺臂；贴原始unittest输出及exit，不弱化原测试；如旧测试期待错误改并解释。
 外置原始证据 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-proof48h-ledger-r2-20261014/，测试仅Mac小于300MB，无cargo重活。保留所有原产物、不清理。
 报告 ops/c2/liq/REPORT-RH-PROOF48H-LEDGER-R2.md，源码SHA/commit/git status/原测试/fixture输出/UNKNOWN边界。仅自己的tool/fixture/test/report提交；不改TASKS/INBOX。缺实时真实数据留UNKNOWN。本轮完成立即退出，不陪跑03:30。
+
+## 一级16:47Z裁决与预算追加
+V2真实套利gas日≤3USD、48h≤6USD，probe独立，不混费用池；本台账记录UTC日/fixed48h epoch、两种gas来源。捕获率r分母=明确可执行V2两腿机会，含attempt和有证skip，未知人口/缺报价不得当0或成功；节点/remote分层r、成交与ArbSkipped减量以及报价错块率，已实现现金另列。节点臂无优势关、有优势且r×可执行日额≥25.2留，缺关键证据UNKNOWN、用户决定延期/关；本工具不启动执行或停节点。V3只离线，信号始终official。

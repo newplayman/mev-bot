@@ -182,3 +182,11 @@
 | 2026-10-13T16:42Z | 台账缺证UNKNOWN/负收益/单位/重组修复、信号official及报价源AB | agy gemini-3.8-flash-high；medium首轮质量失败升档，非断线回退 | 18799/guard19528/deadline19537；17:03Z | RUNNING离线，WT39313aff | specs/RH-PROOF48H-LEDGER-QUOTE-AB-R2.md |
 | 2026-10-13T16:42Z | V2真实block-final/minProfit借款币单位≥3gas/默认LIVEoff/熔断/报价源小时AB | codex CLI gpt-6-luna high；资金路径例外，一级16:36Z指定 | 18793/guard19509/deadline19517；17:08Z；独立wt-liq-v2-blockend-r2-20261014 | RUNNING只代码测试，无签发/节点服务/新feed | specs/RH-V2-BLOCK-END-R2-CODE.md |
 | 2026-10-13T16:45Z | R2五项03:30Z终汇提醒，节点健康才起T0 | 自有只读提醒 | 22236于10/14T03:20Z；PROBE-LITE旧23Z截止85476仍在 | WAITING任务在跑，不签发/不起停 | T019 |
+
+| 2026-10-13T16:49Z | PROBE-LITE v4真signer/三route/StageAB/fee余额差/join/授权草案 | t2-liq下codex luna high（/root/probe_lite_v4，父窗口已接）；资金例外 | 23:30Z deadline33262；旧23Z85476仅进度提醒 | RUNNING只码/测试/dry-run；草案末节已写，未生效 | specs/PROBE-LITE-V4-STAGES-CODE.md / REPORT-PROBE-LITE-V3-C2.md |
+| 2026-10-13T16:52Z | V2 18793交38cdc180/9d0579df只有shadow/minProfit，无Rust/预算/AB；拒就绪，接gas短单 | codex luna high，但自行当二级转派，未接受该偏差 | 18793已退，旧17:08提醒19517作废 | PARTIAL源存证不放行 | ops/t2/liq/REPORT-RH-V2-BLOCK-END-R2.md |
+| 2026-10-13T16:54–16:56Z | 32725又转派agy资金路径33566/33930；空日志均退、真实资金新码未产，协调器已由c2 TERM停止 | 违反资金路径codex例外；不是正常完成 | 32725已停/guard33244已结束；deadline33253只旧提醒 | SUPERSEDED；不能凭退出验收 | rh-v2-gas-r2-20261014/worker.log / T020 |
+| 2026-10-13T16:56Z | V2日3USD/固定48h6USD持久Gate/UNKNOWN/STOP/熔断+AMD回归 | 受控codex gpt-6-luna high子代理/root/v2_gas_r2_direct_luna，直接编码禁止转派 | managed agent生命周期通知，无虚构OS PID；17:20Z另提醒；AMD真实build PID由三级提供 | RUNNING，不签发；config已写待独验 | RH-V2-R2-GAS-BUDGET-FOLLOWUP.md / T020 |
+| 2026-10-13T17:02Z | high18799交663d4867，24PASS但缺腿/异hash异币VALID反例，c2≤30行小修ead752c2后24PASS+6反例拒；synthetic夹具补完整，实际UNKNOWN未填 | c2二轮部分接受，不第三轮派修 | 18799已退，19528退；旧deadline19537已通知 | DONE工具部分；canonical ingestion/r/seq-gap/旧feed时钟分支UNKNOWN | REPORT-RH-PROOF48H-LEDGER-R2-C2.md |
+| 2026-10-13T17:05Z | 新scope捕获率与R2裁决/独立canonical receipt admission、日3/48h6审计、报价AB可比暴露 | agy gemini-3.8-flash-medium，新16:47任务首档，非旧ledger第三轮修复 | 42208；20min截止17:26Z；退出/截止守护已挂 | RUNNING只离线工具，不改资金/前两算法 | specs/RH-R2-CAPTURE-VERDICT-OFFLINE.md |
+| 2026-10-13T17:11Z | V2真实quote provider/source与块末锚定/UTC小时AB下一单spec就绪，依赖当前gas提交 | codex luna high，资金例外禁止再转派 | reportwatch46562；managed agent完成后立即验并派，不能用shadow标签冒充live准备 | QUEUED依赖；五项③⑤admission已在42208跑 | specs/RH-V2-QUOTE-SOURCE-BLOCK-END.md |

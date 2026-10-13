@@ -7,3 +7,8 @@
 4 每机会日志明确signal_source=official、quote_source、quote_block/hash、block_end、detect_slack、decision/skip_reason/sendns/receipt block/index；逐小时AB source选择只实现确定性UTC选臂/显式覆盖，并关联同机会双源报价偏差（做不到在线切换可纯离线配对但说清边界）。不把node feed latency当报价增益。
 5 Rust回归：相关已有unit/integration tests + 新midblock拒/错块拒/未知价拒/minProfit 6和18decimals且>=3gas/浮点ceil边界/STOP/revert71%vs70%/gas未知/defaultliveoff/AB小时边界。在AMD自有stage用nice10/jobs2/进程≤4GiB，总≤8GiB；复用 /home/d3/mev-research/liq/rh-proof48h-offline-20261014/target 缓存但用独立stage或CARGO_TARGET_DIR避免并发污染。Mac不cargo编译；禁止live/sign/sendRaw/feed/节点RPC调用；新机dry-run由t2窗口后续只读执行，本三级不SSH新机。
 交付 REPORT-RH-V2-BLOCK-END-R2.md ≤40行（中文），实际源码SHA/gitcommit/原测试退出码/二进制features与sha/接口命令说明为纯offline/shadow（不能可直接误启动live），改动如何到真实引擎/ABI的file:line；生产binary未部署与新机dry-run/链上flashloan仍UNKNOWN。对原始现有问题不claimPASS。只提交本单明确文件，不add-A、不改别人分支。完成通知c2后退出。
+
+## 追加一级用户决定 2026-10-13T16:47Z（优先于“gas预算待用户定”）
+真实V2套利：gas 日≤3 USD、48h累计≤6 USD，写入候选风险配置并机械校验；LIVE默认关闭，不签发。UTC日与固定48h起点明确，跨日/重启不重置累计；已付+UNKNOWN保留+本笔最坏gas计预算，未知金额/缺价格fail-closed，测试3/6边界、跨UTC日、重启、UNKNOWN保留。日限制不能当单笔名义上限。
+节点裁决只按R2两项证据：真实V2成交+捕获率r（分母是可执行机会，缺失/未知单列）及本地块末报价vs远程逐小时AB。节点臂无优势则关；有优势且r×两腿可执行日额≥25.2USD留；有优势有成交样本不足由用户选择延期72h同信封或先关；0成交但引擎正常、工具未备好按规则关。二级不得自行停节点/延期。
+V3只离线compile+fork验收不部署；五项03:30Z汇总，一级再拟探针/V2两份授权。候选可默认LIVEoff而可授权启用，不要以永久拒绝live的影子helper冒充真实引擎准备就绪；未能接线如实UNKNOWN。

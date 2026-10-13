@@ -1,0 +1,10 @@
+你是三级codex gpt-6-luna high，资金路径例外，直接编码禁止再转派。本任务接V2 gas子单提交之后的同线工作，不碰其他人的在途WT。只码/mock/AMD离线测试与只读dry-run，不签发、不实际live、不开新feed/录制、不节点SSH/~/rh/服务、不秘密/删除/AGENTS。
+用户16:36/16:47 R2：信号恒官方feed，节点独有价值=本地完整块末状态报价消除ArbSkipped；真实V2两腿、zero本金Morpho+链上minProfit借款币单位≥3gas；日gas3USD/48h6USD、LIVE默认off。V3不部署，不扩股票名单或hook，不C036/C039。
+接本WT最新预算/minProfit/Gate提交，先核测试与config，不重做新risk模块。聚焦当前RunArgs.rpc_url/allow_remote_rpc、pipeline block-final报价/状态回填入口与OrderBuildInputs/quote meta。实现可配置 node_local|remote quotation provider（已有RPC state engine可复用），禁止只写tag或独立不接的helper。
+1 每次对实际V2两腿池 quote state使用明确目标完成块号/块hash，eth_call/read reserve绑定同一BLOCK_END，禁pending/块内局部state。错误target/hash/缺腿/未同步或已知陈旧时SKIP UNKNOWN，不用未知零reserves。锁定source后不隐式转其他source，source选择和所有实际RPC host要记录；真实遥测信号不切到node newHeads。
+2 节点源默认新节点privateHTTP引用172.31.20.134:8547（只未来配置不本机尝试节点连接）；remote既有官方公共RH RPC引用。V2仅两腿，保持token/pool/executor ACL，报价buffer/fee/minProfit rawABI见已验逻辑，quote区间不能绕链上利润下限。节点未同步时不得借健康测试发live。
+3 UTC小时 deterministic node/remote arm（预设可配置firstarm并记录epoch），把source/quote block/hash/target block/hash/phase/slack/opportunity id/decision skipReason发布到真实engine逐机会JSONL；缺价/quote/fee/gasbudget/STOP记录明确skip原因。同机会两源paper quote偏差可做离线，并与实际chosen source分开；不得把两臂paper成交相加算真实fill。
+4 接用户R2_CAPTURE离线schema，真实send/receipt由已有pipeline产生。非秘密schema配置必填字段与version，单feed连接主机guard原样复用。dry-run/fixture只读，无加载key/auth/signature。不能用shadow-only永久拒LIVE的入口冒充用户批准后的可运行V2；live默认关闭和必要Gate默认failclosed应保留。
+5 测试actual调用链：source/node和remote对应RPC mocked endpoint、target完整块final vs midblock/错hash/错误chain/stale/price UNKNOWN、UTC小时边界、节点不ready SKIP、单位/ABI≥3gas、风控STOP在提交前；证明官方信号source不变。AMD ssh d3-111-claude，自有/home/d3/mev-research/liq/rh-v2-quote-source-20261014，nice10/jobs2/≤4GiB复用同线cargo cache，不Mac cargo，不连接节点RPC/feed；允许离线编译 --features live，但不运行live。
+6 新机验证留t2-liq父窗口，仅部署scratch候选并 --dry-run/shadow fixture，不取生产wallet/feed锁，不碰prod服务；CLI如果会连接feed或loadkey不能当只读dry-run执行，给无需这些路径的检查模式。原始test/stdout/exit+二进制SHA/feature+source SHA写报告，不假claimdeployment已完成。
+25min短单交ops/t2/liq/REPORT-RH-V2-QUOTE-SOURCE-BLOCK-END.md≤40行；如代码路径缺关键前提具体报告，已证部分接受/缺口UNKNOWN，不偷改schema字段充数。只自己的明确文件commit。03:30Z前R2总验，不能因工具欠缺自行延期或停node。根指挥会验收，不自行发用户授权。

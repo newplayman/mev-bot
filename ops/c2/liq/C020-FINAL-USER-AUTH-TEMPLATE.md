@@ -65,3 +65,17 @@ v5 本次官方拒绝 intrinsic gas too low；C039→v6已按一级17:40/17:55�
 | tools/feed_recorder.py | `38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27` |
 | tools/onchain_research/keccak_topic.py | `b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e` |
 | tools/r029_offline_decoder.py | `1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de` |
+
+
+## PROBE-LITE v4 探针信封授权草案（16:49Z任务；待一级终审，尚未生效）
+本节替代探针重型v5/v6路线，不恢复历史C020批次。v4代码、三路transport、StageA/B与offline join尚在验收；下文不是当前发送指令，只有用户本人在t2-liq贴出一级审定原文后才生效。源码SHA仅记录版本，验收后附完整值；本节不钉会过期的报价/账本快照。
+
+> 【用户授权 PROBE-LITE 探针风险信封】我授权 t2-liq 在本人贴出后72h内使用唯一探针EOA 0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A，在RH chainId4663仅做value=0、data=0x的EOA自转账，显式单路由集合为{rh_official,eira_az3,blockrazor_us}；本信封累计≤100笔且实际gas总额≤$1，全部RH探针共享UTC日gas≤$1、至2026-10-16T23:59Z累计≤$3（包含既有支出与UNKNOWN最坏保留，不因重启/改码/换route重置）。执行期限为本人贴出起固定72h，不继承旧v5的固定截止时间。信封内修码无需重新授权，改变EOA/零值/路由/次数/预算/窗口则重批；源码SHA仅保存运行版本，不作授权条件。
+> 先StageA仅1笔rh_official，成功receipt、nonce与余额差核对：总feeWei=gasUsed×effectiveGasPrice，gasUsedForL1为已包含子集，不再加L1fee；余额差≠fee或有未归属入出/UNKNOWN即停，不进入B。A通过后，StageB按rh_official→eira_az3→blockrazor_us逐路显式运行，每路至多20笔、间隔≥30s；任一错误/拒绝/超时/UNKNOWN立即停，无发送重试、回退路由、跳nonce、轮换IP，预算不足可提前停止，不能为凑样本放宽闸门。
+> 每笔签名前从官方公共RPC以实际交易形状取estimateGas，gasLimit=ceil(1.3×estimate)≤60000、maxFeePerGas≤0.05gwei、priority≤0.001gwei；估算失败/超限即停。美元预算报价运行时现取、来源可核、年龄≤300s，余额覆盖本笔最坏gas，已付+未决保留+本笔最坏成本不得超预算。key与EIRA header_file/BR bearer_file仅沿用受审配置的文件引用、闸后运行时加载，禁止输出或复制明文、签名字节。
+> LIVE默认关闭；执行前复核候选、同一probe-wallet.lock与C006互斥、pending=latest及既有未决nonce终态、余额与共享预算、NTP同步、原长录制持续写入和feedguard余量；任一UNKNOWN不开始。停机路径/home/ubuntu/ohio_research/control/PROBE_STOP及/home/ubuntu/ohio_research/control/PROBE_LITE_STOP，任一存在或检查UNKNOWN即停，旧哨兵路径并集保守检查；不自行移除STOP、不启动新feed或控制器，不手动重启录制，不绕过主机连接闸。
+> 持久记录每笔真实NTP发送UTCns/monotonic、route/nonce/hash、脱敏响应、receipt块号/index、gasUsed/gasUsedForL1/effectiveGasPrice与结算费用；对现有长录制离线取first_recv/seq/frame，缺口/未同钟/未见hash保留UNKNOWN；对手2/3/4腿只统计有因果锚的trigger→arb，不将零值探针延迟冒充真实套利利润或全栈检测时延。
+> 结束或停止后15min内只读收尾：每route实际attempt/submitted/onchain/error/UNKNOWN、UTC日/全信封/共享gas、余额桥、pending/latest与append-only状态/共享journal核对；能证0未决才写0，不能证明就保留UNKNOWN并停止新增风险，不自动重发/替换/转账。确认原长录制继续写入，不新增官方feed连接。本人授权只限此探针信封，V2真实套利另用独立信封，不混预算。
+
+激活前t2清单：v4真实CLI/signer/三路adapter负例与dry-run证据已审；未来LIVE闸可用但现在off；key/sign/broadcast只读验收计数0；所有STOP/锁/状态路径一致，既有nonce257未决已合法收敛或保持阻断；共享探针预算carry不缺口；StageA之前留余额基准与官方NTP；三route引用完整、无提交鉴权未知被假称PASS；源文件/日志版本记录齐全。当前任何缺项保持未就绪，本草案不得当“已授权”。
+当前v4 SHA记录：UNKNOWN（待最终交付填写，不用v3 SHA冒充）；真实StageA上链证据：未执行。只有≥1笔真实最小交易上链后才可称发送演练通过。
