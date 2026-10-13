@@ -1,0 +1,12 @@
+[ESCALATE] OBS终版已换U26D，首次生产出现408/陈旧head，新机更换暂停
+- 一级07:17Z独立核终版并确认05:55Z预授权生效；二级亦核终版c15806a9 / SHA256 c32e25e4…与最终实跑证据一致。
+- U26D原1463113已TERM退出；新599177于2026-10-13T07:23:33Z启动，--no-key2、nice10；源码SHA与终版一致，原duration剩余489015.7s保留。
+- 更换前heartbeat：07:19:59Z，last_processed_block52526121；更换后07:24:52Z，last_processed52543441、head自报52543441、lag0、data_fresh=false。
+- 缺口明确[52526121,52543427]共17307块，UNBACKFILLED_GAP；当前恢复近端而非假记0清算；依据最初失败块保守含52526121（旧heartbeat曾推进至该块）。
+- 备份：/home/u00/mev-research/gen/c112_base_shadow/observer-backup-20261013T072249Z，含旧源码/out/runtime；无删除。
+- 原始部署/前后证据：DATA/gen/c2/c112/observer-deploy-20261013/u26d-deploy.log、u26d-after.log、u26d-deployment.json。
+- 初生产日志：drpc eth_call HTTP408，85515字节multicall请求，free-plan request timeout；head读取过30秒标脏，不把内部lag0当真实实时性证明。
+- 已ESCALATE；新机438283更换暂停，不能将有异常窗口判30min正常。继续只读观察599177是否恢复，收集独立外部head与RPC错误增量。
+- Mac同步2976、退出守护2981已绑599177；旧1463113退出的BLOCKED通知属本次计划换进程。
+- 新机S0 2133741/908277与observer438283均未动；07:16Z已核存活，908277 RSS426516KiB，较此前已下降。
+- S1新指令：R2两轮部分接受，不做同spec第三轮；100请求一次性prelaunch与独立smoke开关/完整发送路径另立任务，仍无真实签发授权。

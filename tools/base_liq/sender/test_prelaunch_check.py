@@ -12,7 +12,7 @@ from unittest.mock import MagicMock, patch
 from eth_abi import encode
 from eth_utils import to_checksum_address
 
-from prelaunch_check import PrelaunchChecker, ROOT, main
+from prelaunch_check import ARTIFACT_ROOT, PrelaunchChecker, ROOT, main
 import prelaunch_check as prelaunch_module
 
 DUMMY_CONTRACT = "0x1111111111111111111111111111111111111111"
@@ -55,7 +55,7 @@ class PrelaunchCheckTests(unittest.TestCase):
 
         contract_file = ROOT / "contracts" / "MorphoLiquidator.sol"
         self.source_sha = hashlib.sha256(contract_file.read_bytes()).hexdigest()
-        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_file = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
         self.creation_sha = hashlib.sha256(bytes.fromhex(artifact["bytecode"]["object"].removeprefix("0x"))).hexdigest()
         runtime = PrelaunchChecker.mask_immutable_references(
@@ -84,7 +84,7 @@ class PrelaunchCheckTests(unittest.TestCase):
 
     def test_check_a_bytecode_pass(self):
         # Load local artifact deployedBytecode
-        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_file = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
         local_code = artifact["deployedBytecode"]["object"]
 
@@ -125,7 +125,7 @@ class PrelaunchCheckTests(unittest.TestCase):
         (fake_root / "out" / "MorphoLiquidator.sol").mkdir(parents=True)
         source = ROOT / "contracts" / "MorphoLiquidator.sol"
         (fake_root / "contracts" / source.name).write_bytes(source.read_bytes())
-        artifact_path = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_path = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
         creation = list(artifact["bytecode"]["object"].removeprefix("0x"))
         creation[0] = "f" if creation[0] != "f" else "e"
@@ -134,13 +134,14 @@ class PrelaunchCheckTests(unittest.TestCase):
         checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
             expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET,
             expected_creation_sha=self.creation_sha, expected_runtime_sha=self.runtime_sha, min_delay_s=0.0)
-        with patch.object(prelaunch_module, "ROOT", fake_root):
+        with patch.object(prelaunch_module, "ROOT", fake_root), \
+             patch.object(prelaunch_module, "ARTIFACT_ROOT", fake_root / "out"):
             res = checker.check_a_bytecode()
         self.assertEqual(res["status"], "FAIL")
         self.assertIn("Creation bytecode SHA-256 mismatch", res["reason"])
 
     def test_check_a_bytecode_pass_when_only_immutables_differ(self):
-        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_file = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
         deployed = artifact["deployedBytecode"]["object"].removeprefix("0x")
         refs = artifact["deployedBytecode"].get("immutableReferences", {})
@@ -197,6 +198,34 @@ class PrelaunchCheckTests(unittest.TestCase):
             self.assertEqual(res["status"], "FAIL")
             self.assertIn("Found non-zero allowances", res["reason"])
 
+    def test_check_c_allowance_rpc_error_is_unknown_not_zero(self):
+        with patch.object(self.checker, "rpc_call", return_value={"error": {"message": "unavailable"}}):
+            res = self.checker.check_c_allowances_and_balances()
+        self.assertEqual(res["status"], "FAIL")
+        self.assertEqual(res["reason"], "allowance query is UNKNOWN")
+
+    def test_check_c_empty_token_balance_is_unknown_not_zero(self):
+        def mock_call(method, params):
+            if method == "eth_call" and params[0].get("data", "").startswith("0x70a08231"):
+                return {"result": "0x"}
+            if method == "eth_call":
+                return {"result": "0x" + "0" * 64}
+            return {"result": "0x0"}
+        with patch.object(self.checker, "rpc_call", side_effect=mock_call):
+            res = self.checker.check_c_allowances_and_balances()
+        self.assertEqual(res["status"], "FAIL")
+        self.assertEqual(res["reason"], "token balance query is UNKNOWN")
+
+    def test_rpc_budget_blocks_before_a_51st_request(self):
+        checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
+            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET,
+            rpc_url="https://mainnet.base.org", min_delay_s=0.0, max_requests=0)
+        with patch.object(prelaunch_module.urllib.request, "urlopen") as urlopen:
+            with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
+                checker.rpc_call("eth_chainId", [])
+        urlopen.assert_not_called()
+        self.assertEqual(checker.rpc_requests, 0)
+
     def test_check_d_stop_file_pass(self):
         res = self.checker.check_d_stop_file()
         self.assertEqual(res["status"], "PASS")
@@ -236,7 +265,7 @@ class PrelaunchCheckTests(unittest.TestCase):
 
     def test_run_all_overall_pass(self):
         padded_owner = "0x" + "0" * 24 + DUMMY_HOT_WALLET[2:].lower()
-        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_file = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         artifact = json.loads(artifact_file.read_text(encoding="utf-8"))
         local_code = artifact["deployedBytecode"]["object"]
 

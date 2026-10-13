@@ -27,6 +27,7 @@ from eth_abi import encode, decode
 from eth_utils import to_checksum_address
 
 ROOT = Path(__file__).resolve().parents[1]
+ARTIFACT_ROOT = Path(os.environ.get("C112_FOUNDRY_OUT", ROOT / "out"))
 DEFAULT_RPC = "https://mainnet.base.org"
 USER_AGENT = "c112-p2-prelaunch/1.0"
 MORPHO_BASE = "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb"
@@ -52,7 +53,8 @@ FIRST_PHASE_COLLATERALS = [
 class PrelaunchChecker:
     def __init__(self, config_path: Path, contract_address: str, expected_source_sha: str,
                  hot_wallet: str, expected_creation_sha: str = "", expected_runtime_sha: str = "",
-                 rpc_url: str = DEFAULT_RPC, min_delay_s: float = 0.34):
+                 rpc_url: str = DEFAULT_RPC, min_delay_s: float = 1.0,
+                 max_requests: int = 50):
         self.config_path = config_path
         with open(config_path, "r", encoding="utf-8") as f:
             self.config = json.load(f)
@@ -64,13 +66,18 @@ class PrelaunchChecker:
         self.rpc_url = rpc_url
         self.min_delay_s = min_delay_s
         self.last_rpc_time = 0.0
+        self.rpc_requests = 0
+        self.max_requests = int(max_requests)
 
     def rpc_call(self, method: str, params: list[Any]) -> Any:
+        if self.rpc_requests >= self.max_requests:
+            raise RuntimeError(f"RPC request budget exhausted ({self.max_requests})")
         now = time.monotonic()
         elapsed = now - self.last_rpc_time
         if elapsed < self.min_delay_s:
             time.sleep(self.min_delay_s - elapsed)
         self.last_rpc_time = time.monotonic()
+        self.rpc_requests += 1
 
         payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
         req = urllib.request.Request(
@@ -133,7 +140,7 @@ class PrelaunchChecker:
                 "reason": f"Contract source SHA-256 mismatch: actual {actual_sha} vs expected {self.expected_source_sha}",
             }
 
-        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_file = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         # A pinned artifact may have been built on the operator workstation and
         # copied here. Rebuild only when no artifact is available locally.
         if not artifact_file.exists():
@@ -225,26 +232,44 @@ class PrelaunchChecker:
                 data = "0xdd62ed3e" + encode(["address", "address"], [self.contract_address, spender]).hex()
                 call_res = self.rpc_call("eth_call", [{"to": token, "data": data}, "latest"])
                 if "error" in call_res:
-                    continue
+                    return {"status": "FAIL", "reason": "allowance query is UNKNOWN",
+                            "token": token, "spender": spender}
                 raw = call_res.get("result")
-                if raw and raw != "0x":
+                if not isinstance(raw, str) or not raw.startswith("0x") or len(raw) < 66:
+                    return {"status": "FAIL", "reason": "allowance query is UNKNOWN",
+                            "token": token, "spender": spender}
+                try:
                     allowance = int(raw, 16)
-                    allowances_checked += 1
-                    if allowance != 0:
-                        non_zero_allowances.append({"token": token, "spender": spender, "allowance": allowance})
+                except ValueError:
+                    return {"status": "FAIL", "reason": "allowance query is UNKNOWN",
+                            "token": token, "spender": spender}
+                allowances_checked += 1
+                if allowance != 0:
+                    non_zero_allowances.append({"token": token, "spender": spender, "allowance": allowance})
 
         # Check balances
         # ETH balance
         eth_bal_res = self.rpc_call("eth_getBalance", [self.contract_address, "latest"])
-        eth_bal_wei = int(eth_bal_res.get("result", "0x0"), 16) if "result" in eth_bal_res else 0
+        eth_balance_raw = eth_bal_res.get("result")
+        if not isinstance(eth_balance_raw, str) or not eth_balance_raw.startswith("0x"):
+            return {"status": "FAIL", "reason": "contract ETH balance is UNKNOWN"}
+        try:
+            eth_bal_wei = int(eth_balance_raw, 16)
+        except ValueError:
+            return {"status": "FAIL", "reason": "contract ETH balance is UNKNOWN"}
 
         # Token balances: balanceOf selector: 0x70a08231
         token_balances = {}
         for token in tokens_to_check:
             data = "0x70a08231" + encode(["address"], [self.contract_address]).hex()
             call_res = self.rpc_call("eth_call", [{"to": token, "data": data}, "latest"])
-            if "error" not in call_res and call_res.get("result"):
-                token_balances[token] = int(call_res["result"], 16)
+            raw_balance = call_res.get("result")
+            if "error" in call_res or not isinstance(raw_balance, str) or not raw_balance.startswith("0x"):
+                return {"status": "FAIL", "reason": "token balance query is UNKNOWN", "token": token}
+            try:
+                token_balances[token] = int(raw_balance, 16)
+            except ValueError:
+                return {"status": "FAIL", "reason": "token balance query is UNKNOWN", "token": token}
 
         if non_zero_allowances:
             return {
@@ -317,7 +342,7 @@ class PrelaunchChecker:
 
     def check_e_historical_simulation(self) -> dict[str, Any]:
         """Check e: simulate idx128 on historical blocks with stateOverride."""
-        artifact_file = ROOT / "out" / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
+        artifact_file = ARTIFACT_ROOT / "MorphoLiquidator.sol" / "MorphoLiquidator.json"
         if not artifact_file.exists():
             return {"status": "FAIL", "reason": "MorphoLiquidator artifact not found"}
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import math
 import os
@@ -15,6 +16,7 @@ import urllib.parse
 import urllib.request
 import threading
 import socket
+import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -48,6 +50,321 @@ MORPHO_SIGNATURE = "liquidate((address,address,address,address,uint256),address,
 ROUTE_KIND = {"UNIV3_ABI": 0, "AERO_V2": 1, "RESERVED": 2}
 BASE_WETH = "0x4200000000000000000000000000000000000006"
 S1_BID_CAP_SAFE_KEYS = {"priority_cap_wei", "deployment_priority_fee_wei"}
+SMOKE_GAS_LIMIT = 200_000
+SMOKE_TIP_WEI = 1_000_000  # 0.001 gwei
+SMOKE_MAX_FEE_WEI = 50_000_000  # 0.05 gwei
+SMOKE_SINGLE_USD_CAP = 0.03
+SMOKE_TOTAL_USD_CAP = 0.10
+SMOKE_REVERT_SELECTOR = "0xddeb79ba"
+SMOKE_CONTRACT_ADDRESS = "0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF"
+SMOKE_APPROVED_REGISTRY_SHA256 = "588bb46c7e2753fb73f7804b497aa29460f18c0ec52deef4899fde15726c17c6"
+
+
+def smoke_fee_budget(base_fee_wei: int, l1_fee_wei: int, eth_usd: float,
+                     prior_spend_usd: float = 0.0) -> dict[str, Any]:
+    """Calculate the immutable smoke fee cap; unknown L1 fee is a hard failure."""
+    from decimal import Decimal
+    if l1_fee_wei is None or int(l1_fee_wei) < 0:
+        raise SenderError("Base L1 data fee is unknown")
+    if int(base_fee_wei) < 0 or not math.isfinite(float(eth_usd)) or float(eth_usd) <= 0:
+        raise SenderError("smoke base fee or ETH/USD input is invalid")
+    max_fee = 2 * int(base_fee_wei) + SMOKE_TIP_WEI
+    if max_fee > SMOKE_MAX_FEE_WEI:
+        raise SenderError("smoke maxFeePerGas exceeds 0.05 gwei")
+    cost = (Decimal(SMOKE_GAS_LIMIT * max_fee + int(l1_fee_wei)) /
+            Decimal(10**18) * Decimal(str(eth_usd)))
+    prior = Decimal(str(prior_spend_usd))
+    if not prior.is_finite() or prior < 0:
+        raise SenderError("smoke prior spend is invalid")
+    if cost > Decimal(str(SMOKE_SINGLE_USD_CAP)):
+        raise SenderError("smoke single-transaction fee exceeds $0.03")
+    if prior + cost > Decimal(str(SMOKE_TOTAL_USD_CAP)):
+        raise SenderError("smoke cumulative fee exceeds $0.10")
+    return {"gas_limit": SMOKE_GAS_LIMIT, "tip_wei": SMOKE_TIP_WEI,
+            "max_fee_wei": max_fee, "l1_fee_wei": int(l1_fee_wei),
+            "estimated_fee_usd": float(cost), "total_estimated_usd": float(prior + cost)}
+
+
+def prepare_smoke_transaction(opportunity: dict[str, Any], contract_address: str,
+                              chain_id: int, nonce: int, base_fee_wei: int,
+                              eth_usd: float, l1_fee_wei: int | None,
+                              prior_spend_usd: float = 0.0) -> dict[str, Any]:
+    """Build the bounded smoke transaction for inspection; this function never signs or sends."""
+    budget = smoke_fee_budget(base_fee_wei, l1_fee_wei, eth_usd, prior_spend_usd)
+    data = calldata_for(opportunity, min_profit=1)
+    tx = {"type": 2, "chainId": int(chain_id), "nonce": int(nonce),
+          "to": to_checksum_address(contract_address), "value": 0,
+          "data": "0x" + data.hex(), "gas": SMOKE_GAS_LIMIT,
+          "maxPriorityFeePerGas": SMOKE_TIP_WEI,
+          "maxFeePerGas": budget["max_fee_wei"]}
+    return {"transaction": tx, "data_sha256": hashlib.sha256(data).hexdigest(),
+            "data_prefix": "0x" + data[:10].hex(), "budget": budget}
+
+
+class SmokeReadOnlyRPC:
+    """Serial, rate-limited read-only RPC client with a hard request budget."""
+    def __init__(self, endpoints: list[str], max_requests: int = 50,
+                 min_delay_s: float = 1.0, transport=None):
+        self.endpoints = endpoints
+        self.max_requests = min(50, int(max_requests))
+        self.min_delay_s = max(1.0, float(min_delay_s))
+        self.transport = transport
+        self.count = 0
+        self.last_at = 0.0
+        self.endpoint_index = 0
+
+    def call(self, method: str, params: list[Any]) -> Any:
+        if method.startswith("eth_send") or "sign" in method.lower():
+            raise SenderError("read-only smoke RPC refuses signing and send methods")
+        if self.count >= self.max_requests:
+            raise SenderError("read-only smoke RPC request budget exhausted")
+        delay = self.min_delay_s - (time.monotonic() - self.last_at)
+        if delay > 0:
+            time.sleep(delay)
+        self.last_at = time.monotonic()
+        endpoint = self.endpoints[self.endpoint_index]
+        self.count += 1
+        try:
+            return (self.transport or rpc)(endpoint, method, params)
+        except Exception:
+            # Only fail over between the two explicitly approved free public RPCs.
+            if self.endpoint_index + 1 >= len(self.endpoints):
+                raise
+            self.endpoint_index += 1
+            return self.call(method, params)
+
+
+def _hex_int(value: Any, label: str) -> int:
+    if isinstance(value, bool):
+        raise SenderError(f"{label} is malformed")
+    try:
+        return int(value, 16) if isinstance(value, str) else int(value)
+    except (TypeError, ValueError) as exc:
+        raise SenderError(f"{label} is malformed") from exc
+
+
+def _ledger_snapshot(work_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    statuses: dict[str, str] = {}
+    summary: dict[str, Any] = {}
+    for name in ("fees.jsonl", "results.jsonl", "attempts.jsonl"):
+        path = work_dir / name
+        if not path.is_file():
+            statuses[name] = "UNKNOWN"
+            continue
+        try:
+            rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            if not rows:
+                statuses[name] = "UNKNOWN"
+                continue
+            statuses[name] = "PASS"
+            if name == "fees.jsonl":
+                if any("cost_usd" not in row or "utc_day" not in row for row in rows):
+                    statuses[name] = "UNKNOWN"
+                else:
+                    summary["daily_gas_usd"] = sum(float(row["cost_usd"])
+                        for row in rows if row["utc_day"] == today_utc())
+            elif name == "results.jsonl":
+                if any("net_pnl_usd" not in row for row in rows):
+                    statuses[name] = "UNKNOWN"
+                else:
+                    summary["cumulative_net_usd"] = sum(float(row["net_pnl_usd"]) for row in rows)
+            else:
+                if any("kind" not in row for row in rows):
+                    statuses[name] = "UNKNOWN"
+                else:
+                    summary["attempt_rows"] = len(rows)
+                    if all("smoke_round_id" in row for row in rows):
+                        summary["smoke_attempt_rows"] = sum(1 for row in rows
+                            if row.get("kind") in {"attempt", "outcome"})
+        except (OSError, ValueError, TypeError, KeyError):
+            statuses[name] = "FAIL"
+    overall = "PASS" if all(v == "PASS" for v in statuses.values()) else (
+        "FAIL" if any(v == "FAIL" for v in statuses.values()) else "UNKNOWN")
+    return {"status": overall, "files": statuses, "summary": summary}, summary
+
+
+def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
+                           rpc_endpoints: list[str] | None = None,
+                           rpc_client: SmokeReadOnlyRPC | None = None,
+                           approved_registry_path: Path | None = None,
+                           hot_wallet: str | None = None) -> dict[str, Any]:
+    """Pinned read-only smoke preflight; never constructs Sender or touches a key."""
+    gates: dict[str, dict[str, Any]] = {}
+    try:
+        config_bytes = Path(config_path).read_bytes()
+        config = json.loads(config_bytes)
+        opportunities = read_opportunities(Path(opportunities_path))
+    except Exception as exc:
+        return {"status": "FAIL", "mode": "smoke-stop-before-sign",
+                "gates": {"inputs": {"status": "FAIL", "reason": f"{type(exc).__name__}: {exc}"}},
+                "rpc_requests": 0, "signed": False, "broadcast": False}
+    if hot_wallet:
+        config = dict(config)
+        config["hot_wallet_address"] = to_checksum_address(hot_wallet)
+    gates["config_sha256"] = {"status": "PASS", "value": hashlib.sha256(config_bytes).hexdigest()}
+    gates["live_switch"] = {"status": "PASS" if config.get("live") is True else "FAIL",
+                             "value": config.get("live", "UNKNOWN")}
+    gates["chain_id_config"] = {"status": "PASS" if config.get("chain_id") == 8453 else "FAIL",
+                                "value": config.get("chain_id", "UNKNOWN")}
+    gates["opportunity_count"] = {"status": "PASS" if len(opportunities) == 1 else "FAIL",
+                                  "value": len(opportunities)}
+    if len(opportunities) == 1:
+        mid = market_id(opportunities[0])
+        approved = {str(x).lower() for x in config.get("approved_market_ids", [])}
+        if approved_registry_path:
+            try:
+                registry_bytes = Path(approved_registry_path).read_bytes()
+                registry = json.loads(registry_bytes)
+                registry_hash = hashlib.sha256(registry_bytes).hexdigest()
+                if (registry_hash == SMOKE_APPROVED_REGISTRY_SHA256 and
+                        registry.get("chain_id") == 8453 and registry.get("review_status") == "approved"):
+                    approved.update(str(row["market_id"]).lower() for row in registry.get("markets", [])
+                                    if row.get("s1_eligible") is True and row.get("review_status") == "approved")
+                else:
+                    gates["approved_registry"] = {"status": "FAIL", "sha256": registry_hash,
+                        "reason": "fixed approved-market registry SHA or metadata mismatch"}
+            except Exception:
+                gates["approved_registry"] = {"status": "FAIL", "reason": "registry could not be verified"}
+        gates.setdefault("approved_registry", {"status": "PASS" if approved else "UNKNOWN",
+            "market_count": len(approved), "sha256": hashlib.sha256(Path(approved_registry_path).read_bytes()).hexdigest()
+            if approved_registry_path and Path(approved_registry_path).is_file() else "UNKNOWN"})
+        gates["opportunity"] = {"status": "PASS" if mid.lower() in approved else "FAIL",
+                                "market_id": mid, "borrower": opportunities[0].get("borrower", "UNKNOWN"),
+                                "approved_market_id": mid.lower() in approved}
+    else:
+        gates["opportunity"] = {"status": "UNKNOWN"}
+    stop_path = Path(config.get("live_stop_file", "~/base/secrets/LIVE_STOP_BASE")).expanduser()
+    gates["LIVE_STOP"] = {"status": "FAIL" if stop_path.exists() else "PASS",
+                           "value": "present" if stop_path.exists() else "absent"}
+    key_path = Path(config.get("key_path", "~/base/secrets/live_key")).expanduser()
+    try:
+        key_stat = key_path.stat()
+        key_ok = key_path.is_file() and (key_stat.st_mode & 0o777) == 0o600
+        gates["key_file_stat"] = {"status": "PASS" if key_ok else "FAIL",
+                                  "exists": key_path.is_file(), "mode": oct(key_stat.st_mode & 0o777)}
+    except FileNotFoundError:
+        gates["key_file_stat"] = {"status": "FAIL", "exists": False}
+    except OSError as exc:
+        gates["key_file_stat"] = {"status": "UNKNOWN", "reason": type(exc).__name__}
+    work_dir = Path(config.get("work_dir", "~/base/c112-s1")).expanduser()
+    gates["production_ledgers"], ledger_summary = _ledger_snapshot(work_dir)
+    daily_cap = min(20.0, float(config.get("daily_gas_limit_usd", 20.0)))
+    daily_gas = ledger_summary.get("daily_gas_usd")
+    cumulative_net = ledger_summary.get("cumulative_net_usd")
+    gates["daily_gas"] = {"status": "UNKNOWN" if daily_gas is None else
+        "PASS" if 0 <= daily_gas < daily_cap else "FAIL", "spent_usd": daily_gas or "UNKNOWN",
+        "cap_usd": daily_cap}
+    gates["cumulative_loss"] = {"status": "UNKNOWN" if cumulative_net is None else
+        "PASS" if cumulative_net > -10.0 else "FAIL", "net_usd": cumulative_net or "UNKNOWN",
+        "stop_usd": -10.0}
+    smoke_attempt_count = ledger_summary.get("smoke_attempt_rows")
+    gates["smoke_round_limit"] = {"status": "UNKNOWN" if smoke_attempt_count is None else
+        "PASS" if smoke_attempt_count < 3 else "FAIL", "used": smoke_attempt_count or "UNKNOWN", "max": 3}
+    gates["approval"] = {"status": "FAIL", "reason": "no current-turn send approval was supplied; this run is read-only"}
+    contract_ok = str(config.get("contract_address", "")).lower() == SMOKE_CONTRACT_ADDRESS.lower()
+    gates["contract_address"] = {"status": "PASS" if contract_ok else "FAIL",
+        "value": config.get("contract_address", "UNKNOWN"), "expected": SMOKE_CONTRACT_ADDRESS}
+    gates["owner"] = {"status": "UNKNOWN", "reason": "expected hot wallet address is not configured in an approved field"}
+    gates["chain_state"] = {"status": "UNKNOWN", "reason": "pinned RPC evidence unavailable"}
+    gates["transaction"] = {"status": "UNKNOWN", "reason": "calldata, pinned selector, L1 fee and quote state not verified"}
+    rpc_client = rpc_client or SmokeReadOnlyRPC(rpc_endpoints or [
+        "https://base-rpc.publicnode.com", "https://base.drpc.org"])
+    tx_summary = None
+    try:
+        opportunity = opportunities[0] if len(opportunities) == 1 else None
+        tx_data = calldata_for(opportunity, min_profit=1) if opportunity is not None else None
+        try:
+            block = rpc_client.call("eth_getBlockByNumber", ["latest", False])
+            block_number = _hex_int(block["number"], "block number")
+            block_tag = hex(block_number)
+            actual_chain = _hex_int(rpc_client.call("eth_chainId", []), "chain id")
+            code = rpc_client.call("eth_getCode", [config["contract_address"], block_tag])
+            code_hash = "0x" + keccak(bytes.fromhex(code.removeprefix("0x"))).hex()
+            owner_raw = rpc_client.call("eth_call", [{"to": config["contract_address"], "data": "0x8da5cb5b"}, block_tag])
+            owner = to_checksum_address("0x" + owner_raw[-40:]) if isinstance(owner_raw, str) and len(owner_raw) >= 66 else None
+            expected_owner = config.get("hot_wallet_address") or config.get("owner_address")
+            gates["owner"] = {"status": "PASS" if owner and expected_owner and owner.lower() == str(expected_owner).lower() else "UNKNOWN",
+                               "actual": owner or "UNKNOWN", "expected": expected_owner or "UNKNOWN"}
+            expected_code_hash = config.get("expected_runtime_codehash") or config.get("expected_codehash")
+            code_hash_ok = bool(expected_code_hash) and code_hash.lower() == str(expected_code_hash).lower()
+            gate = {"block_number": block_number, "chain_id": actual_chain,
+                    "codehash_keccak256": code_hash,
+                    "status": "FAIL" if actual_chain != 8453 or code == "0x" else
+                              "PASS" if code_hash_ok else "UNKNOWN",
+                    "codehash_expected": expected_code_hash or "UNKNOWN"}
+            gates["chain_state"] = gate
+            eth_call_selector = "UNKNOWN"
+            if tx_data and gates["opportunity"].get("status") == "PASS" and expected_owner:
+                tx = {"from": expected_owner, "to": config["contract_address"], "data": "0x" + tx_data.hex(),
+                      "value": "0x0", "gas": hex(SMOKE_GAS_LIMIT)}
+                try:
+                    rpc_client.call("eth_call", [tx, block_tag])
+                    eth_call_selector = "SUCCESS"
+                except Exception as exc:
+                    selector = getattr(exc, "data", None)
+                    if isinstance(selector, dict): selector = selector.get("data")
+                    if not selector:
+                        selector = getattr(exc, "rpc_data", None)
+                    if isinstance(selector, str) and selector.startswith("0x") and len(selector) >= 10:
+                        eth_call_selector = selector[:10].lower()
+                gates["health_eth_call"] = {"status": "PASS" if eth_call_selector == SMOKE_REVERT_SELECTOR else
+                    "FAIL" if eth_call_selector == "SUCCESS" or (eth_call_selector.startswith("0x") and eth_call_selector != "UNKNOWN") else "UNKNOWN",
+                    "selector": eth_call_selector, "block_number": block_number}
+                tx_summary = {"to": config["contract_address"], "data_prefix": "0x" + tx_data[:10].hex(),
+                              "data_sha256": hashlib.sha256(tx_data).hexdigest()}
+            else:
+                gates["health_eth_call"] = {"status": "UNKNOWN", "selector": "UNKNOWN",
+                    "reason": "one approved market opportunity and expected owner are required"}
+            gates["nonce"] = {"status": "UNKNOWN", "latest": "UNKNOWN", "pending": "UNKNOWN"}
+            if expected_owner:
+                latest_nonce = _hex_int(rpc_client.call("eth_getTransactionCount", [expected_owner, block_tag]), "latest nonce")
+                pending_nonce = _hex_int(rpc_client.call("eth_getTransactionCount", [expected_owner, "pending"]), "pending nonce")
+                gates["nonce"] = {"status": "PASS" if latest_nonce == pending_nonce else "FAIL",
+                                   "latest": latest_nonce, "pending": pending_nonce}
+                balance_wei = _hex_int(rpc_client.call("eth_getBalance", [expected_owner, block_tag]), "balance")
+                gates["balance"] = {"status": "UNKNOWN", "wei": str(balance_wei), "eth": balance_wei / 1e18,
+                    "reason": "ETH/USD price not yet verified"}
+                feed = config.get("eth_usd_feed_address")
+                if feed:
+                    raw = rpc_client.call("eth_call", [{"to": feed, "data": ETH_USD_FEED_SELECTOR}, block_tag])
+                    payload = bytes.fromhex(raw.removeprefix("0x"))
+                    answer = int.from_bytes(payload[32:64], "big", signed=True)
+                    updated_at = int.from_bytes(payload[96:128], "big")
+                    price = answer / (10 ** int(config.get("eth_usd_feed_decimals", 8)))
+                    price_ok = answer > 0 and 0 < updated_at <= time.time() and time.time() - updated_at <= ETH_USD_MAX_AGE_S
+                    gates["eth_usd"] = {"status": "PASS" if price_ok else "FAIL",
+                                         "value": price, "updated_at": updated_at, "block_number": block_number}
+                    balance_usd = balance_wei / 1e18 * price
+                    gates["balance"] = {"status": "PASS" if price_ok and balance_usd >= 40 else "FAIL" if price_ok else "UNKNOWN",
+                        "wei": str(balance_wei), "eth": balance_wei / 1e18,
+                        "usd": balance_usd if price_ok else "UNKNOWN"}
+            else:
+                gates["nonce"] = {"status": "UNKNOWN", "latest": "UNKNOWN", "pending": "UNKNOWN"}
+                gates["balance"] = {"status": "UNKNOWN", "reason": "expected hot wallet address unavailable"}
+            if tx_data and gates["health_eth_call"]["status"] == "PASS":
+                l1 = rpc_client.call("eth_estimateL1Fee", [{"to": config["contract_address"],
+                    "data": "0x" + tx_data.hex(), "gas": hex(SMOKE_GAS_LIMIT),
+                    "maxFeePerGas": hex(SMOKE_MAX_FEE_WEI), "maxPriorityFeePerGas": hex(SMOKE_TIP_WEI)}])
+                l1_fee = _hex_int(l1, "L1 data fee")
+                base_fee = _hex_int(block["baseFeePerGas"], "base fee")
+                price = gates.get("eth_usd", {}).get("value")
+                fee = smoke_fee_budget(base_fee, l1_fee, price)
+                tx_summary.update({"nonce": gates.get("nonce", {}).get("pending", "UNKNOWN"),
+                    "gas": fee["gas_limit"], "tip_wei": fee["tip_wei"], "max_fee_wei": fee["max_fee_wei"],
+                    "chain_id": actual_chain, "estimated_fee_usd": fee["estimated_fee_usd"]})
+                gates["transaction"] = {"status": "PASS", "budget": fee}
+        except Exception as exc:
+            gates.setdefault("rpc_error", {"status": "UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"})
+    except Exception as exc:
+        gates.setdefault("preflight_error", {"status": "UNKNOWN", "reason": f"{type(exc).__name__}: {exc}"})
+    gates["signing"] = {"status": "NOT_REACHED"}
+    gates["broadcast"] = {"status": "NOT_REACHED"}
+    statuses = [v.get("status") for v in gates.values() if isinstance(v, dict) and "status" in v]
+    complete_pass = all(status == "PASS" for status in statuses)
+    status = "PREFLIGHT_READ_ONLY_PASS_NOT_ARMED" if complete_pass and gates["approval"]["status"] == "PASS" else "BLOCKED"
+    return {"status": status, "mode": "smoke-stop-before-sign", "gates": gates,
+            "pinned_transaction": tx_summary, "rpc_requests": rpc_client.count,
+            "signed": False, "broadcast": False}
 
 
 class SenderError(RuntimeError):
@@ -58,13 +375,35 @@ class CircuitBreaker(SenderError):
     pass
 
 
+class RPCError(SenderError):
+    def __init__(self, message: str, *, data: Any = None, http_status: int | None = None,
+                 response_class: str = "json"):
+        super().__init__(message)
+        self.rpc_data = data
+        self.http_status = http_status
+        self.response_class = response_class
+
+
 def rpc(url: str, method: str, params: list[Any], timeout: float = 8) -> Any:
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
     req = urllib.request.Request(url, body, {"Content-Type": "application/json", "User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=timeout) as response:
-        payload = json.loads(response.read())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            payload = json.loads(response.read())
+    except urllib.error.HTTPError as exc:
+        raw = exc.read(4096)
+        try:
+            parsed = json.loads(raw)
+            response_class = "json"
+            rpc_data = parsed.get("error", {}).get("data") if isinstance(parsed, dict) else None
+        except (ValueError, TypeError):
+            response_class, rpc_data = "non_json", None
+        raise RPCError(f"HTTP {exc.code} from RPC ({response_class} response; body redacted)",
+                       data=rpc_data, http_status=exc.code, response_class=response_class) from exc
     if "error" in payload:
-        raise SenderError(f"RPC {method} returned an error")
+        error = payload["error"] if isinstance(payload["error"], dict) else {}
+        raise RPCError(f"RPC {method} returned an error (data {'present' if error.get('data') else 'absent'})",
+                       data=error.get("data"))
     return payload["result"]
 
 
@@ -1027,13 +1366,34 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--opportunities", type=Path)
-    parser.add_argument("--i-have-live-gate-approval", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--i-have-live-gate-approval", action="store_true")
+    mode.add_argument("--smoke", action="store_true")
+    parser.add_argument("--stop-before-sign", action="store_true")
+    parser.add_argument("--rpc-endpoint", action="append", choices=[
+        "https://base-rpc.publicnode.com", "https://base.drpc.org"],
+        help="free read-only Base RPC endpoint; may be repeated in priority order")
+    parser.add_argument("--approved-registry", type=Path,
+        help="read-only fixed snapshot containing the approved 30-market list")
+    parser.add_argument("--hot-wallet", help="public expected owner address; never a key or secret")
     parser.add_argument("--i-reviewed-after-three", action="store_true")
     tier_action=parser.add_mutually_exclusive_group()
     tier_action.add_argument("--crash-tier-ack", help="user acknowledgment window ID for a P7-locked crash tier")
     tier_action.add_argument("--revoke-crash-tier", help="user revocation window ID; relatch P7 and reconcile")
     args = parser.parse_args()
+    if args.stop_before_sign and not args.smoke:
+        parser.error("--stop-before-sign requires --smoke")
+    if args.smoke and not args.stop_before_sign:
+        parser.error("--smoke requires --stop-before-sign; this command will never enter the signing path")
     try:
+        if args.smoke:
+            if args.opportunities is None:
+                parser.error("--opportunities is required with --smoke")
+            result = smoke_stop_before_sign(args.config, args.opportunities,
+                rpc_endpoints=args.rpc_endpoint, approved_registry_path=args.approved_registry,
+                hot_wallet=args.hot_wallet)
+            print(json.dumps(result, sort_keys=True))
+            return 0 if result.get("status") == "PASS" else 2
         config = json.loads(args.config.read_text(encoding="utf-8"))
         if args.revoke_crash_tier:
             if config.get("s1_mode") is not True:
