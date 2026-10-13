@@ -316,3 +316,6 @@
 | 2026-10-13T20:26Z | S0-WATCH-408修复R2有界验收+更新 | high95152退出+二级≤30行补边界、生产guard集成68测 | 8c1a5694；3185242→3300845，offset132226不退；watch新轮仍待观测 | REPORT-S0-WATCH-408-PROGRESS-FIX-R2-ACCEPT.md |
 | 2026-10-13T20:26Z | S0 408源更新10min监视 | 原生SSH只读47938 PPID1，不新RPC | RUNNING；20样本30s，核candidate/watch HB/offset，不冒quote PASS | DATA/408/r2/network-retry-1/parent-review/deploy |
 | 2026-10-13T20:26Z | S0-NATIVE-WAIT-FIX-R2已启动 | 首medium反例失败后high25337 PPID1 | RUNNING；队列/退出守护13264，deadline20:45Z；未合/部署 | DATA/native-wait/r2 |
+
+| 2026-10-13T21:05Z | S1-R5C最终验收+唯一新SHA只读预飞 | t2作者luna /独立/root/r5_independent_review均完成 | ACCEPT/114 tests/0skip；7db2d1bb、73/300余227、min1.11836s、R3不变；原文ESCALATE一级，用户新贴才真钱 | REPORT-S1-R5-PREFLIGHT-ACCEPT.md / S1-SMOKE-R5-USER-AUTH-TEXT.md |
+| 2026-10-13T21:05Z | S0 bounded native wait验收+预授权恢复 | high25337退出、二级真实counter/三进程竞争 | a29c32af；3300845→3324719/offset不退；20:48锁超时后20:58下一轮恢复line354，watch报价仍UNKNOWN | DATA/native-wait/r2/parent-review/deploy |
