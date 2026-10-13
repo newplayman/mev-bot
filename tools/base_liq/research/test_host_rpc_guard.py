@@ -13,10 +13,15 @@ from __future__ import annotations
 import json
 import multiprocessing
 import os
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 from research import host_rpc_guard
 
@@ -38,10 +43,13 @@ class HostRpcGuardTest(unittest.TestCase):
     def setUp(self):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.guard_path = Path(self.tmp_dir.name)
+        self.orig_native_env = os.environ.pop("C112_NATIVE_RATE_STATE_PATH", None)
         self.orig_env = os.environ.get("C2_RPC_GUARD_DIR")
         os.environ["C2_RPC_GUARD_DIR"] = str(self.guard_path)
 
     def tearDown(self):
+        if self.orig_native_env is not None:
+            os.environ["C112_NATIVE_RATE_STATE_PATH"] = self.orig_native_env
         if self.orig_env is not None:
             os.environ["C2_RPC_GUARD_DIR"] = self.orig_env
         else:

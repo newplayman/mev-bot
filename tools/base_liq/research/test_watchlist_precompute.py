@@ -172,7 +172,9 @@ class WatchlistPrecomputeTest(unittest.TestCase):
     def setUp(self) -> None:
         self._temp_guard_dir = tempfile.TemporaryDirectory()
         self._orig_guard_dir = os.environ.get("C2_RPC_GUARD_DIR")
+        self._orig_native_rate = os.environ.get("C112_NATIVE_RATE_STATE_PATH")
         os.environ["C2_RPC_GUARD_DIR"] = self._temp_guard_dir.name
+        os.environ["C112_NATIVE_RATE_STATE_PATH"] = str(Path(self._temp_guard_dir.name) / "c112_host_rate_limiter.json")
         self.replay_log = json.loads((FIXTURE_DIR / "g3b_quote_rpc_log.json").read_text(encoding="utf-8"))["log"]
         self.state_fixture = FIXTURE_DIR / "g3b_state_52501915.json"
 
@@ -181,6 +183,10 @@ class WatchlistPrecomputeTest(unittest.TestCase):
             os.environ["C2_RPC_GUARD_DIR"] = self._orig_guard_dir
         else:
             os.environ.pop("C2_RPC_GUARD_DIR", None)
+        if self._orig_native_rate is not None:
+            os.environ["C112_NATIVE_RATE_STATE_PATH"] = self._orig_native_rate
+        else:
+            os.environ.pop("C112_NATIVE_RATE_STATE_PATH", None)
         self._temp_guard_dir.cleanup()
 
     def test_load_approved_market_ids(self) -> None:
