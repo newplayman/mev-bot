@@ -12,7 +12,7 @@ from research.schema_validation import (REQUIRED_OBSERVER_FIELDS, SchemaValidati
     observer_issues, read_registry, read_validated_jsonl, route_quote_issues)
 
 BORROW_WHITELIST = {"usdc", "weth", "eurc", "cbbtc"}
-ALLOWED_ORACLES = {"chainlink", "morpho_official_adapter"}
+ALLOWED_ORACLES = {"chainlink", "morpho_official_adapter", "morpho_chainlink_v2"}
 HARD_FALSE_FLAGS = (
     "fee_on_transfer", "rebasing", "pausable_or_blacklist", "upgradeable_proxy", "transfer_hooks"
 )
@@ -70,7 +70,7 @@ def _policy_result(registry_row: dict[str, Any], params: dict[str, Any]) -> tupl
     oracle = str(policy.get("oracle_type", "")).lower()
     observed_oracle_type = str(params.get("oracle_type", oracle)).lower()
     if oracle not in ALLOWED_ORACLES or oracle != observed_oracle_type:
-        reasons.append("oracle must be confirmed as Chainlink or Morpho official adapter")
+        reasons.append("oracle must be Chainlink, Morpho official adapter, or morpho_chainlink_v2")
     return not reasons, reasons
 
 

@@ -1,0 +1,836 @@
+{
+  "task": "S1-P7-v3",
+  "snapshot": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/p7v3/collateral_registry.live_snapshot.json",
+    "sha256": "588bb46c7e2753fb73f7804b497aa29460f18c0ec52deef4899fde15726c17c6",
+    "market_count_total": 241,
+    "approved_count": 30
+  },
+  "decision": "Add exact label morpho_chainlink_v2 to both allowlists; do not normalize/map labels.",
+  "global_static_gates": [
+    {
+      "name": "S1 LIVE switch",
+      "source": "tools/base_liq/sender/s1_config.live.json:3",
+      "pass": false,
+      "value": false,
+      "effect": "globally rejects live submission while false"
+    },
+    {
+      "name": "S1 chain id",
+      "source": "tools/base_liq/sender/s1_config.live.json:4",
+      "pass": true,
+      "value": 8453
+    },
+    {
+      "name": "S1 one configured RPC host",
+      "source": "tools/base_liq/sender/s1_config.live.json:5-6",
+      "pass": true,
+      "value": {
+        "rpc_endpoints": [
+          "https://mainnet.base.org"
+        ],
+        "live_endpoint_hosts": [
+          "mainnet.base.org"
+        ]
+      }
+    },
+    {
+      "name": "S1 configured host identity",
+      "source": "tools/base_liq/sender/s1_config.live.json:7",
+      "pass": true,
+      "value": "ip-172-31-17-139"
+    },
+    {
+      "name": "S1 configured contract address",
+      "source": "tools/base_liq/sender/s1_config.live.json:11",
+      "pass": true,
+      "value": "0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF"
+    },
+    {
+      "name": "S1 minProfit",
+      "source": "tools/base_liq/sender/sender.py:178-185",
+      "pass": null,
+      "value": "candidate economics required; not derivable from market-only registry"
+    }
+  ],
+  "market_gates": [
+    {
+      "name": "S0 manual review approved",
+      "source": "tools/base_liq/research/opportunity_generator.py:61",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 shadow allowed",
+      "source": "tools/base_liq/research/opportunity_generator.py:123",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 loan symbol whitelist",
+      "source": "tools/base_liq/research/opportunity_generator.py:145",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 reviewed params completeness / self-match",
+      "source": "tools/base_liq/research/opportunity_generator.py:39,55",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 exact oracle label (pre-fix)",
+      "source": "tools/base_liq/research/opportunity_generator.py:15",
+      "scope": "per_market",
+      "pass_count": 0,
+      "total": 30,
+      "pass_rate": 0.0,
+      "rejected": [
+        {
+          "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x100a6574b7e85e2ad5768ed630d98120d9c8f52607a2eaf608a31da2cbee535e",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x1c21c59df9db44bf6f645d854ee710a8ca17b479451447e9f56758aee10a2fad",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x3a4048c64ba1b375330d376b1ce40e4047d03b47ab4d48af484edec9fec801ba",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x6600aae6c56d242fa6ba68bd527aff1a146e77813074413186828fd3f1cdca91",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x68c9aa4a34df7133b8a72e20e453195f28b0bddb2f55d4b24008951033a20793",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x6aa81f51dfc955df598e18006deae56ce907ac02b0b5358705f1a28fcea23cc0",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x729aca58df2b595fb8b4136ace0356098e6bb5c4ffe4c9deb6c7b1f9ba91ebfa",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x754c962f1ceedf517e7a7b6dae0e34c28146de9f9c6869b5c503860e6722fa91",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x7fc498ddcb7707d6f85f6dc81f61edb6dc8d7f1b47a83b55808904790564929a",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x84662b4f95b85d6b082b68d32cf71bb565b3f22f216a65509cc2ede7dccdfe8c",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x9b1946de21f8908e6410ea3fb51cbac45043af51877db37ebe7320bd86e47bce",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xa066f3893b780833699043f824e5bb88b8df039886f524f62b9a1ac83cb7f1f0",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xa7813c754ddd6a24e1a1a29ff3ea877803ac63d09efc2f121b1cf3f0bf3af2f6",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xa9b5142fa687a24c275faf731f13b52faa9873252bb4e1cb6077aa1f412edb0b",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xade6749e981ae94420956cc22c299054e05ac3564cc196bf62f4c0924c03bfdf",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xdb0bc9f10a174f29a345c5f30a719933f71ccea7a2a75a632a281929bba1b535",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xdba352d93a64b17c71104cbddc6aef85cd432322a1446b5b65163cbbc615cd0c",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xdc69cf2caae7b7d1783fb5a9576dc875888afad17ab3d1a3fc102f741441c165",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xf7e40290f8ca1d5848b3c129502599aa0f0602eb5f5235218797a34242719561",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xfdde1b6d1a2d091a7671f40e05282e0168726d9b991d30d67242f70d15bb2d69",
+          "reason": "morpho_chainlink_v2"
+        }
+      ]
+    },
+    {
+      "name": "S0 exact oracle label (post-fix)",
+      "source": "tools/base_liq/research/opportunity_generator.py:15",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 verified contract",
+      "source": "tools/base_liq/research/opportunity_generator.py:68",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 hard-false fee_on_transfer",
+      "source": "tools/base_liq/research/opportunity_generator.py:12,174",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 hard-false rebasing",
+      "source": "tools/base_liq/research/opportunity_generator.py:12,174",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 hard-false pausable_or_blacklist",
+      "source": "tools/base_liq/research/opportunity_generator.py:12,174",
+      "scope": "per_market",
+      "pass_count": 23,
+      "total": 30,
+      "pass_rate": 0.7666666666666667,
+      "rejected": [
+        {
+          "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+          "reason": true
+        },
+        {
+          "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+          "reason": true
+        },
+        {
+          "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+          "reason": true
+        },
+        {
+          "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+          "reason": true
+        },
+        {
+          "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+          "reason": true
+        },
+        {
+          "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+          "reason": true
+        },
+        {
+          "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+          "reason": true
+        }
+      ]
+    },
+    {
+      "name": "S0 hard-false upgradeable_proxy",
+      "source": "tools/base_liq/research/opportunity_generator.py:12,174",
+      "scope": "per_market",
+      "pass_count": 8,
+      "total": 30,
+      "pass_rate": 0.26666666666666666,
+      "rejected": [
+        {
+          "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+          "reason": true
+        },
+        {
+          "market_id": "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae",
+          "reason": true
+        },
+        {
+          "market_id": "0x1c21c59df9db44bf6f645d854ee710a8ca17b479451447e9f56758aee10a2fad",
+          "reason": true
+        },
+        {
+          "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+          "reason": true
+        },
+        {
+          "market_id": "0x3a4048c64ba1b375330d376b1ce40e4047d03b47ab4d48af484edec9fec801ba",
+          "reason": true
+        },
+        {
+          "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+          "reason": true
+        },
+        {
+          "market_id": "0x6600aae6c56d242fa6ba68bd527aff1a146e77813074413186828fd3f1cdca91",
+          "reason": true
+        },
+        {
+          "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+          "reason": true
+        },
+        {
+          "market_id": "0x68c9aa4a34df7133b8a72e20e453195f28b0bddb2f55d4b24008951033a20793",
+          "reason": true
+        },
+        {
+          "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+          "reason": true
+        },
+        {
+          "market_id": "0x6aa81f51dfc955df598e18006deae56ce907ac02b0b5358705f1a28fcea23cc0",
+          "reason": true
+        },
+        {
+          "market_id": "0x729aca58df2b595fb8b4136ace0356098e6bb5c4ffe4c9deb6c7b1f9ba91ebfa",
+          "reason": true
+        },
+        {
+          "market_id": "0x754c962f1ceedf517e7a7b6dae0e34c28146de9f9c6869b5c503860e6722fa91",
+          "reason": true
+        },
+        {
+          "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+          "reason": true
+        },
+        {
+          "market_id": "0x7fc498ddcb7707d6f85f6dc81f61edb6dc8d7f1b47a83b55808904790564929a",
+          "reason": true
+        },
+        {
+          "market_id": "0x84662b4f95b85d6b082b68d32cf71bb565b3f22f216a65509cc2ede7dccdfe8c",
+          "reason": true
+        },
+        {
+          "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+          "reason": true
+        },
+        {
+          "market_id": "0xa066f3893b780833699043f824e5bb88b8df039886f524f62b9a1ac83cb7f1f0",
+          "reason": true
+        },
+        {
+          "market_id": "0xade6749e981ae94420956cc22c299054e05ac3564cc196bf62f4c0924c03bfdf",
+          "reason": true
+        },
+        {
+          "market_id": "0xdba352d93a64b17c71104cbddc6aef85cd432322a1446b5b65163cbbc615cd0c",
+          "reason": true
+        },
+        {
+          "market_id": "0xf7e40290f8ca1d5848b3c129502599aa0f0602eb5f5235218797a34242719561",
+          "reason": true
+        },
+        {
+          "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+          "reason": true
+        }
+      ]
+    },
+    {
+      "name": "S0 hard-false transfer_hooks",
+      "source": "tools/base_liq/research/opportunity_generator.py:12,174",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 repay cap evidence exists",
+      "source": "tools/base_liq/research/opportunity_generator.py:163",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 depth evidence \u22652\u00d7 $200",
+      "source": "registry depth_200 evidence",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S0 depth evidence \u22652\u00d7 $500",
+      "source": "registry depth_500 evidence",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 manually enabled",
+      "source": "tools/base_liq/sender/s1_gates.py:47",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 borrow symbol whitelist",
+      "source": "tools/base_liq/sender/s1_gates.py:50",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 configured loan address whitelist",
+      "source": "tools/base_liq/sender/s1_gates.py:51; s1_config.live.json:13",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 loan decimals config match",
+      "source": "tools/base_liq/sender/sender.py:126-149; s1_config.live.json:25",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 loan USD config present",
+      "source": "tools/base_liq/sender/sender.py:126-168; s1_config.live.json:31",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 exact oracle label (pre-fix)",
+      "source": "tools/base_liq/sender/s1_gates.py:11",
+      "scope": "per_market",
+      "pass_count": 0,
+      "total": 30,
+      "pass_rate": 0.0,
+      "rejected": [
+        {
+          "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x100a6574b7e85e2ad5768ed630d98120d9c8f52607a2eaf608a31da2cbee535e",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x1c21c59df9db44bf6f645d854ee710a8ca17b479451447e9f56758aee10a2fad",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x3a4048c64ba1b375330d376b1ce40e4047d03b47ab4d48af484edec9fec801ba",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x6600aae6c56d242fa6ba68bd527aff1a146e77813074413186828fd3f1cdca91",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x68c9aa4a34df7133b8a72e20e453195f28b0bddb2f55d4b24008951033a20793",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x6aa81f51dfc955df598e18006deae56ce907ac02b0b5358705f1a28fcea23cc0",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x729aca58df2b595fb8b4136ace0356098e6bb5c4ffe4c9deb6c7b1f9ba91ebfa",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x754c962f1ceedf517e7a7b6dae0e34c28146de9f9c6869b5c503860e6722fa91",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x7fc498ddcb7707d6f85f6dc81f61edb6dc8d7f1b47a83b55808904790564929a",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x84662b4f95b85d6b082b68d32cf71bb565b3f22f216a65509cc2ede7dccdfe8c",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x8793cf302b8ffd655ab97bd1c695dbd967807e8367a65cb2f4edaf1380ba1bda",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0x9b1946de21f8908e6410ea3fb51cbac45043af51877db37ebe7320bd86e47bce",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xa066f3893b780833699043f824e5bb88b8df039886f524f62b9a1ac83cb7f1f0",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xa7813c754ddd6a24e1a1a29ff3ea877803ac63d09efc2f121b1cf3f0bf3af2f6",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xa9b5142fa687a24c275faf731f13b52faa9873252bb4e1cb6077aa1f412edb0b",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xade6749e981ae94420956cc22c299054e05ac3564cc196bf62f4c0924c03bfdf",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xdb0bc9f10a174f29a345c5f30a719933f71ccea7a2a75a632a281929bba1b535",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xdba352d93a64b17c71104cbddc6aef85cd432322a1446b5b65163cbbc615cd0c",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xdc69cf2caae7b7d1783fb5a9576dc875888afad17ab3d1a3fc102f741441c165",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xf7e40290f8ca1d5848b3c129502599aa0f0602eb5f5235218797a34242719561",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+          "reason": "morpho_chainlink_v2"
+        },
+        {
+          "market_id": "0xfdde1b6d1a2d091a7671f40e05282e0168726d9b991d30d67242f70d15bb2d69",
+          "reason": "morpho_chainlink_v2"
+        }
+      ]
+    },
+    {
+      "name": "S1 exact oracle label (post-fix)",
+      "source": "tools/base_liq/sender/s1_gates.py:11",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 verified contract",
+      "source": "tools/base_liq/sender/s1_gates.py:58",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 hard-false fee_on_transfer",
+      "source": "tools/base_liq/sender/s1_gates.py:57-60",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 hard-false rebasing",
+      "source": "tools/base_liq/sender/s1_gates.py:57-60",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 hard-false pausable_or_blacklist",
+      "source": "tools/base_liq/sender/s1_gates.py:57-60",
+      "scope": "per_market",
+      "pass_count": 23,
+      "total": 30,
+      "pass_rate": 0.7666666666666667,
+      "rejected": [
+        {
+          "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+          "reason": true
+        },
+        {
+          "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+          "reason": true
+        },
+        {
+          "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+          "reason": true
+        },
+        {
+          "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+          "reason": true
+        },
+        {
+          "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+          "reason": true
+        },
+        {
+          "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+          "reason": true
+        },
+        {
+          "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+          "reason": true
+        }
+      ]
+    },
+    {
+      "name": "S1 hard-false upgradeable_proxy",
+      "source": "tools/base_liq/sender/s1_gates.py:57-60",
+      "scope": "per_market",
+      "pass_count": 8,
+      "total": 30,
+      "pass_rate": 0.26666666666666666,
+      "rejected": [
+        {
+          "market_id": "0x0ca10126f6c94cbd9cf0a48cc9516ae5e3dec5aa68303e6d988ee37c5149bf0d",
+          "reason": true
+        },
+        {
+          "market_id": "0x13c42741a359ac4a8aa8287d2be109dcf28344484f91185f9a79bd5a805a55ae",
+          "reason": true
+        },
+        {
+          "market_id": "0x1c21c59df9db44bf6f645d854ee710a8ca17b479451447e9f56758aee10a2fad",
+          "reason": true
+        },
+        {
+          "market_id": "0x2990655b2a05c2a067f10b94e28470cd86284f384c52ca71b9dec49f8fe8ef18",
+          "reason": true
+        },
+        {
+          "market_id": "0x3a4048c64ba1b375330d376b1ce40e4047d03b47ab4d48af484edec9fec801ba",
+          "reason": true
+        },
+        {
+          "market_id": "0x5dffffc7d75dc5abfa8dbe6fad9cbdadf6680cbe1428bafe661497520c84a94c",
+          "reason": true
+        },
+        {
+          "market_id": "0x6600aae6c56d242fa6ba68bd527aff1a146e77813074413186828fd3f1cdca91",
+          "reason": true
+        },
+        {
+          "market_id": "0x67ebd84b2fb39e3bc5a13d97e4c07abe1ea617e40654826e9abce252e95f049e",
+          "reason": true
+        },
+        {
+          "market_id": "0x68c9aa4a34df7133b8a72e20e453195f28b0bddb2f55d4b24008951033a20793",
+          "reason": true
+        },
+        {
+          "market_id": "0x6a331b22b56c9c0ee32a1a7d6f852d2c682ea8b27a1b0f99a9c484a37a951eb7",
+          "reason": true
+        },
+        {
+          "market_id": "0x6aa81f51dfc955df598e18006deae56ce907ac02b0b5358705f1a28fcea23cc0",
+          "reason": true
+        },
+        {
+          "market_id": "0x729aca58df2b595fb8b4136ace0356098e6bb5c4ffe4c9deb6c7b1f9ba91ebfa",
+          "reason": true
+        },
+        {
+          "market_id": "0x754c962f1ceedf517e7a7b6dae0e34c28146de9f9c6869b5c503860e6722fa91",
+          "reason": true
+        },
+        {
+          "market_id": "0x78d11c03944e0dc298398f0545dc8195ad201a18b0388cb8058b1bcb89440971",
+          "reason": true
+        },
+        {
+          "market_id": "0x7fc498ddcb7707d6f85f6dc81f61edb6dc8d7f1b47a83b55808904790564929a",
+          "reason": true
+        },
+        {
+          "market_id": "0x84662b4f95b85d6b082b68d32cf71bb565b3f22f216a65509cc2ede7dccdfe8c",
+          "reason": true
+        },
+        {
+          "market_id": "0x9103c3b4e834476c9a62ea009ba2c884ee42e94e6e314a26f04d312434191836",
+          "reason": true
+        },
+        {
+          "market_id": "0xa066f3893b780833699043f824e5bb88b8df039886f524f62b9a1ac83cb7f1f0",
+          "reason": true
+        },
+        {
+          "market_id": "0xade6749e981ae94420956cc22c299054e05ac3564cc196bf62f4c0924c03bfdf",
+          "reason": true
+        },
+        {
+          "market_id": "0xdba352d93a64b17c71104cbddc6aef85cd432322a1446b5b65163cbbc615cd0c",
+          "reason": true
+        },
+        {
+          "market_id": "0xf7e40290f8ca1d5848b3c129502599aa0f0602eb5f5235218797a34242719561",
+          "reason": true
+        },
+        {
+          "market_id": "0xfd0895ba253889c243bf59bc4b96fd1e06d68631241383947b04d1c293a0cfea",
+          "reason": true
+        }
+      ]
+    },
+    {
+      "name": "S1 hard-false transfer_hooks",
+      "source": "tools/base_liq/sender/s1_gates.py:57-60",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 normal-tier repay cap evidence",
+      "source": "tools/base_liq/sender/s1_gates.py:61-65",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    },
+    {
+      "name": "S1 quote-depth evidence \u22652\u00d7 approved repay cap",
+      "source": "registry depth evidence; S1 s1_gates.py:66-68",
+      "scope": "per_market",
+      "pass_count": 30,
+      "total": 30,
+      "pass_rate": 1.0,
+      "rejected": []
+    }
+  ],
+  "overall_rejection_type_gates": [
+    {
+      "name": "S1 live=false blanket stop",
+      "pass_count": 0,
+      "total": 30,
+      "rejected_market_count": 30,
+      "reason": "config explicitly sets live=false; correctly blocks all real sends"
+    },
+    {
+      "name": "S1 upgradeable_proxy hard filter",
+      "pass_count": 8,
+      "total": 30,
+      "rejected_market_count": 22,
+      "reason": "approved snapshot has positive proxy flag; must fail closed under S1 hard filter"
+    },
+    {
+      "name": "S0/S1 oracle label pre-fix",
+      "pass_count": 0,
+      "total": 30,
+      "rejected_market_count": 30,
+      "reason": "all approved rows use morpho_chainlink_v2; fixed in this task"
+    }
+  ],
+  "excluded_dynamic_checks": [
+    "S0 quote age/head block",
+    "S1 live RPC chain/host connection checks",
+    "candidate-specific repay/depth/profit/minProfit",
+    "nonce/balance/baseFee/day gas current state",
+    "prelaunch on-chain bytecode/owner/allowance/simulation checks"
+  ]
+}

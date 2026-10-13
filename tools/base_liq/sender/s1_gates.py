@@ -8,7 +8,7 @@ from typing import Any, Callable
 class S1GateError(RuntimeError): pass
 
 BORROW_TOKENS = {"usdc", "weth", "eurc", "cbbtc"}
-ORACLES = {"chainlink", "morpho_official_adapter"}
+ORACLES = {"chainlink", "morpho_official_adapter", "morpho_chainlink_v2"}
 EARLY_REVERT_GAS_CAP = 130_000
 NORMAL_DAILY_GAS_CAP_USD = 4.0
 CRASH_TIER_DAILY_GAS_CAP_USD = 6.0
@@ -57,7 +57,7 @@ def validate_opportunity(opportunity:dict[str,Any],borrow_token_addresses:list[s
     for flag in required_false:
         if collateral.get(flag) is not False: raise S1GateError(f"collateral hard filter rejected: {flag}")
     oracle=str(collateral.get("oracle_type","" )).lower()
-    if oracle not in ORACLES: raise S1GateError("collateral oracle must be Chainlink or Morpho official adapter")
+    if oracle not in ORACLES: raise S1GateError("collateral oracle must be Chainlink, Morpho official adapter, or morpho_chainlink_v2")
     repay=_finite_positive(opportunity.get("repay_usd"),"repay_usd")
     collateral_tier=str(collateral.get("tier","secondary")).lower()
     if tier!="crash":
