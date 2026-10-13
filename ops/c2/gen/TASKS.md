@@ -356,3 +356,5 @@
 | 2026-10-13T23:25:25.013089+00:00 | G1②R2两轮部分收口 | high60617退；root17行小修+9case/安全exclusive输出验证 | 原始12SHA/3样例join/proxycounts已证；selector-only无真sender，真fb/recvUTC UNKNOWN、不资格PASS | REPORT-G1-REPLAY-CHAIN-AUDIT-R2-ACCEPT.md |
 | 2026-10-13T23:25:25.013089+00:00 | G1⑤应用流receiver新阶段 | 默认agy medium72254/guard72250 | 10/14 00:10Z，free文档/最多3documentedWSS/60s8MiB，只只读录制，不nodefeed冒appsource | SPEC-G1-APPLICATION-STREAM-CAPTURE-CN.md |
 | 2026-10-13T23:25:25.013089+00:00 | 防删新令流程落实 | 二级原位编辑两在途spec首段/新流程 | first-rg脚本+diff命中拒收；产物新路径、不覆盖重建/TempDir清理；只文本下发不冒已被在途agent读取 | EXECUTION_SAFETY_CN.md |
+
+| 2026-10-13T23:40:54.644642+00:00 | S0 GraphQL实现首验硬闸拒收→R2 | medium67601退，closure11处TempDir调用命中；high82782/guard82778 | 10/14 00:20Z；先扫实际执行闭包、持久安全测试版本/实测diagnostics/撤裸typename/真实三方；未合未部署 | REPORT-T049.md / SPEC-S0-GRAPHQL-PROGRESS-FIX-R2-CN.md |
