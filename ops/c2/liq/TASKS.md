@@ -135,3 +135,5 @@
 | 04:4xZ | C037 派 codex t2-liq（一级 04:47Z，排在长录制恢复之后）：重建 live 共享账本到当天零点 + 演练直验 live 账本/锁/journal/配置 + 跨日 fail-closed；演练全 PASS → REPORT-C037。录制：04:45Z 仍 0 feed，codex 恢复中，feedwatch 47191 盯 | codex t2-liq | filewatch REPORT-C037 | 进行中 | INBOX 04:47Z |
 | 05:0xZ | C037 部分接受：c2 核新机 live 账本 02bdfef0 through 10/13 零点、合计 $0.0639457；长录制 04:47:37Z 恢复（2157992/94/97，recording-fallback 在写，缺口 04:42–04:47Z）；c2 复跑：controller/e2e 49 passed，但 test_c033d_runner_pins FAIL——manifest d659103e 仍登记 73b7e507，未登记新 controller ff044a63 → 退回 C037-R2 | codex t2-liq | — | 第 2 轮 | REPORT-C037.md |
 | 05:1xZ | 更正：C036-R2 用户 04:20Z 已手动续跑（676342，540/1134，约 06:40Z 完）；pidwatch 73582 盯退出；R-046 / PENDING 文件已改 | c2 | 73582 | 在跑 | C036R2-PENDING-USER.md |
+| 05:1xZ | C037-R2 ACCEPT：controller ff044a63 / manifest 4d5032b7 已登记；c2 本地复跑 ops/c2/liq/tests 66 passed / 1 deselected；新机 workspace SHA 一致；c037-rehearse-r3 REHEARSAL_READY 33/33。代码仍在工作树，待一级复核后提交 | c2 | — | ACCEPT | REPORT-C037R2.md |
+| 05:1xZ | 执行层切换（用户 05:25Z）：守护全部用 detach.sh（perl setsid）重起 → 88828/88837/88850/88862/88880；写 HANDOFF_20261013T0515Z.md，报 READY | c2 | 见左 | 交接 | HANDOFF_20261013T0515Z.md |
