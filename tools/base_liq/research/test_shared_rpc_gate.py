@@ -173,6 +173,62 @@ def _run_participant_obs(guard_dir: str, state_path: str, endpoint: str, count: 
         queue.put({"success": False, "error": str(exc), "participant": "OBS"})
 
 
+def _worker_prior_timer_test(lock_path_str: str, queue: multiprocessing.Queue):
+    """Isolated child worker verifying that existing ITIMER_REAL is NOT clobbered."""
+    try:
+        import signal
+        lock_p = Path(lock_path_str)
+        with lock_p.open("a+") as fd:
+            signal.setitimer(signal.ITIMER_REAL, 5.0)
+            before = signal.getitimer(signal.ITIMER_REAL)[0]
+            acquired = host_rpc_guard._acquire_flock_bounded(fd.fileno(), deadline_monotonic=time.monotonic() + 1.0)
+            after = signal.getitimer(signal.ITIMER_REAL)[0]
+            fcntl.flock(fd.fileno(), fcntl.LOCK_UN)
+            signal.setitimer(signal.ITIMER_REAL, 0.0)
+        queue.put({
+            "ok": True,
+            "acquired": acquired,
+            "before": before,
+            "after": after,
+        })
+    except Exception as exc:
+        queue.put({"ok": False, "error": str(exc)})
+
+
+def _worker_prior_timer_triggers_test(lock_path_str: str, queue: multiprocessing.Queue):
+    """Isolated child worker verifying that existing custom alarm triggers as scheduled."""
+    try:
+        import signal
+        lock_p = Path(lock_path_str)
+        alarm_fired = False
+
+        def handler(signum, frame):
+            nonlocal alarm_fired
+            alarm_fired = True
+
+        old_h = signal.signal(signal.SIGALRM, handler)
+        signal.setitimer(signal.ITIMER_REAL, 0.05)
+
+        # External lock holder to force bounded waiting
+        ext_fd = lock_p.open("a+")
+        fcntl.flock(ext_fd.fileno(), fcntl.LOCK_EX)
+        with lock_p.open("a+") as fd:
+            t0 = time.monotonic()
+            acquired = host_rpc_guard._acquire_flock_bounded(fd.fileno(), deadline_monotonic=t0 + 0.15)
+        fcntl.flock(ext_fd.fileno(), fcntl.LOCK_UN)
+        ext_fd.close()
+        signal.setitimer(signal.ITIMER_REAL, 0.0)
+        signal.signal(signal.SIGALRM, old_h)
+        queue.put({
+            "ok": True,
+            "alarm_fired": alarm_fired,
+            "acquired": acquired,
+        })
+    except Exception as exc:
+        queue.put({"ok": False, "error": str(exc)})
+
+
+
 class SharedRpcGateCrossProcessTest(unittest.TestCase):
     def setUp(self):
         DATA_FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
@@ -490,6 +546,213 @@ class SharedRpcGateCrossProcessTest(unittest.TestCase):
 
         self.assertEqual(round_rpc_atomic.round_requests, 100)
 
+    def test_08_bounded_wait_and_future_state_zero_dispatch(self):
+        """8. Bounded wait & timeout regressions:
+        - When an external process holds C2 host lock or native lock, S0 times out with GateTimeout within timeout_s.
+        - Future timestamp in native state (or delay exceeding deadline) raises GateTimeout with 0 socket dispatched.
+        - Other endpoints continue to work without being blocked.
+        """
+        endpoint = "https://base.drpc.org"
+        host = host_rpc_guard.extract_host(endpoint)
+        lock_path = self.guard_dir / f"{host}.lock"
+
+        # 8a. External process holds C2 host lock -> S0 times out with GateTimeout
+        ext_fd = open(lock_path, "a")
+        fcntl.flock(ext_fd.fileno(), fcntl.LOCK_EX)
+        try:
+            t0 = time.time()
+            dispatched = False
+            with self.assertRaises(host_rpc_guard.GateTimeout) as ctx:
+                with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=0.5):
+                    dispatched = True
+            elapsed = time.time() - t0
+            self.assertFalse(dispatched)
+            self.assertLess(elapsed, 1.5)
+            self.assertIn("timeout acquiring host lock", str(ctx.exception))
+        finally:
+            fcntl.flock(ext_fd.fileno(), fcntl.LOCK_UN)
+            ext_fd.close()
+
+        # 8b. Future timestamp in native state -> required wait exceeds deadline -> GateTimeout, 0 socket
+        future_epoch = time.time() + 100.0
+        self.state_path.write_text(json.dumps({
+            "last_host_dispatch": future_epoch,
+            "last_endpoint_dispatch": {"drpc": future_epoch},
+            "endpoint_pauses": {}
+        }), encoding="utf-8")
+
+        dispatched = False
+        t0 = time.time()
+        with self.assertRaises(host_rpc_guard.GateTimeout) as ctx:
+            with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=0.3):
+                dispatched = True
+        elapsed = time.time() - t0
+        self.assertFalse(dispatched)
+        self.assertLess(elapsed, 1.0)
+        self.assertIn("exceeds remaining deadline", str(ctx.exception))
+
+        # 8c. Other endpoints (publicnode) can still acquire normally when drpc is held or delayed
+        ep_b = "https://base-rpc.publicnode.com"
+        # Reset state for publicnode
+        self.state_path.write_text(json.dumps({
+            "last_host_dispatch": 0.0,
+            "last_endpoint_dispatch": {"drpc": future_epoch, "publicnode": 0.0},
+            "endpoint_pauses": {}
+        }), encoding="utf-8")
+        dispatched_b = False
+        with host_rpc_guard.acquire(ep_b, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=2.0):
+            dispatched_b = True
+        self.assertTrue(dispatched_b)
+
+    def test_09_counterexample_1_drift_inversion_zero_dispatch(self):
+        """9. Inversion of Counterexample 1:
+        - When last_endpoint_dispatch is now - 0.95s, timeout_s=0.2s, and sleep drifts by +0.2s,
+          the call MUST raise GateTimeout.
+        - native state MUST NOT be updated (native_turn_committed=False).
+        - Direct acquire() entry MUST raise GateTimeout, 0 socket yielded, 0 host.last updated.
+        """
+        endpoint = "https://base.drpc.org"
+        host = host_rpc_guard.extract_host(endpoint)
+        now = time.time()
+        self.state_path.write_text(json.dumps({
+            "last_host_dispatch": now - 0.95,
+            "last_endpoint_dispatch": {"drpc": now - 0.95},
+            "endpoint_pauses": {},
+        }), encoding="utf-8")
+
+        # 9a. dispatch_shared_rpc with drifting sleep raises GateTimeout and leaves state intact
+        t0 = time.monotonic()
+        dispatched = False
+        error = None
+        try:
+            host_rpc_guard.dispatch_shared_rpc(
+                "drpc",
+                state_path=self.state_path,
+                timeout_s=0.2,
+                sleep=lambda n: time.sleep(n + 0.2),
+            )
+            dispatched = True
+        except Exception as exc:
+            error = exc
+        elapsed = time.monotonic() - t0
+
+        self.assertFalse(dispatched)
+        self.assertIsInstance(error, host_rpc_guard.GateTimeout)
+        self.assertGreaterEqual(elapsed, 0.2)
+        # Check native state was not committed
+        state_after = json.loads(self.state_path.read_text(encoding="utf-8"))
+        self.assertAlmostEqual(state_after["last_endpoint_dispatch"]["drpc"], now - 0.95, places=3)
+
+        # 9b. Same for acquire() entry point: 0 socket, 0 host.last written
+        last_file = self.guard_dir / f"{host}.last"
+        if last_file.exists():
+            last_file.rename(last_file.with_name(last_file.name + f".preserved.{time.time_ns()}"))
+
+        now_b = time.time()
+        self.state_path.write_text(json.dumps({
+            "last_host_dispatch": now_b - 0.95,
+            "last_endpoint_dispatch": {"drpc": now_b - 0.95},
+            "endpoint_pauses": {},
+        }), encoding="utf-8")
+
+        socket_sentinel_reached = False
+        with self.assertRaises(host_rpc_guard.GateTimeout):
+            with host_rpc_guard.acquire(
+                endpoint,
+                guard_dir=self.guard_dir,
+                native_state_path=self.state_path,
+                timeout_s=0.2,
+                sleep=lambda n: time.sleep(n + 0.2),
+            ):
+                socket_sentinel_reached = True
+
+        self.assertFalse(socket_sentinel_reached)
+        self.assertFalse(last_file.exists())
+
+    def test_10_counterexample_2_prior_timer_preserved_and_fired(self):
+        """10. Inversion of Counterexample 2:
+        - When process has active ITIMER_REAL before calling _acquire_flock_bounded,
+          it is NOT overwritten (after timer remains ~5.0s, not 0.0s).
+        - When an existing timer expires during bounded wait, user handler executes as scheduled.
+        All signal-modifying tests run in isolated worker subprocesses to protect harness.
+        """
+        lock_file = self.guard_dir / "timer_test.lock"
+
+        # 10a. Prior timer preservation
+        q = multiprocessing.Queue()
+        p = multiprocessing.Process(target=_worker_prior_timer_test, args=(str(lock_file), q))
+        p.start()
+        p.join(timeout=10)
+        res = q.get(timeout=2)
+        self.assertTrue(res["ok"], f"Worker failed: {res}")
+        self.assertTrue(res["acquired"])
+        self.assertGreater(res["before"], 4.5)
+        self.assertGreater(res["after"], 4.5)
+        self.assertNotEqual(res["after"], 0.0)
+
+        # 10b. Prior timer triggers during bounded lock polling
+        q2 = multiprocessing.Queue()
+        p2 = multiprocessing.Process(target=_worker_prior_timer_triggers_test, args=(str(lock_file), q2))
+        p2.start()
+        p2.join(timeout=10)
+        res2 = q2.get(timeout=2)
+        self.assertTrue(res2["ok"], f"Worker 2 failed: {res2}")
+        self.assertTrue(res2["alarm_fired"], "Existing timer failed to fire!")
+
+    def test_11_parameter_validation_and_safe_unknown_classification(self):
+        """11. Input parameter safety and UNKNOWN / Timeout handling:
+        - NaN, Inf, and negative values fail closed with GateTrip (no bypasses).
+        - GateTimeout is classified as GateTrip, does NOT write 429 bans or endpoint_pauses.
+        - Subsequent normal requests succeed immediately without persistent ban.
+        """
+        endpoint = "https://base.drpc.org"
+
+        # 11a. Parameter validation: NaN, Inf, negative
+        with self.assertRaises(host_rpc_guard.GateTrip):
+            with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=float("nan")):
+                pass
+
+        with self.assertRaises(host_rpc_guard.GateTrip):
+            with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=float("inf")):
+                pass
+
+        with self.assertRaises(host_rpc_guard.GateTrip):
+            with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=-1.0):
+                pass
+
+        with self.assertRaises(host_rpc_guard.GateTrip):
+            with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, deadline_monotonic=float("nan")):
+                pass
+
+        # 11b. GateTimeout does not pollute ban file
+        future_epoch = time.time() + 100.0
+        self.state_path.write_text(json.dumps({
+            "last_host_dispatch": future_epoch,
+            "last_endpoint_dispatch": {"drpc": future_epoch},
+            "endpoint_pauses": {},
+        }), encoding="utf-8")
+
+        with self.assertRaises(host_rpc_guard.GateTimeout):
+            with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=0.1):
+                pass
+
+        host = host_rpc_guard.extract_host(endpoint)
+        ban_file = self.guard_dir / f"{host}.ban"
+        self.assertFalse(ban_file.exists(), "GateTimeout must not generate a .ban file!")
+
+        # 11c. Reset state: subsequent valid request succeeds normally
+        self.state_path.write_text(json.dumps({
+            "last_host_dispatch": 0.0,
+            "last_endpoint_dispatch": {"drpc": 0.0},
+            "endpoint_pauses": {},
+        }), encoding="utf-8")
+
+        succeeded = False
+        with host_rpc_guard.acquire(endpoint, guard_dir=self.guard_dir, native_state_path=self.state_path, timeout_s=2.0):
+            succeeded = True
+        self.assertTrue(succeeded)
+
 
 if __name__ == "__main__":
     unittest.main()
+

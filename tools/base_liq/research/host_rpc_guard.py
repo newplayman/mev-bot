@@ -14,12 +14,15 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import fcntl
 import json
 import math
 import os
 import re
+import signal
 import tempfile
+import threading
 import time
 import urllib.parse
 from datetime import datetime, timezone
@@ -50,6 +53,19 @@ def _validate_non_negative_float(val: Any, name: str) -> float:
         raise GateTrip(f"invalid {name}: numeric value cannot be NaN or Inf ({val})")
     if fval < 0.0:
         raise GateTrip(f"invalid {name}: numeric value cannot be negative ({val})")
+    return fval
+
+
+def _validate_finite_float(val: Any, name: str) -> float:
+    """Strictly validate that a value is a finite float (NaN/Inf forbidden).
+
+    Fails closed on NaN, Inf, bool, or non-numeric types.
+    """
+    if val is None or isinstance(val, bool) or not isinstance(val, (int, float)):
+        raise GateTrip(f"invalid {name}: expected number, got {type(val).__name__} ({val!r})")
+    fval = float(val)
+    if math.isnan(fval) or math.isinf(fval):
+        raise GateTrip(f"invalid {name}: numeric value cannot be NaN or Inf ({val})")
     return fval
 
 
@@ -104,6 +120,10 @@ def get_effective_hourly_cap(env_override: Optional[int | str] = None) -> int:
 
 class GateTrip(RuntimeError):
     """Permanent stop or safety trip required by RPC gate."""
+
+
+class GateTimeout(GateTrip):
+    """Raised when queue waiting or lock acquisition deadline is exceeded (bounded wait)."""
 
 
 class HostBanned(Exception):
@@ -473,6 +493,88 @@ def pause_shared_rpc_endpoint(
         lock_fd.close()
 
 
+def _acquire_flock_bounded(
+    fd: int,
+    deadline_monotonic: Optional[float] = None,
+    sleep_fn: Any = time.sleep,
+) -> bool:
+    """Acquire flock bounded by deadline_monotonic.
+
+    Guarantees:
+    1. If process already has an active ITIMER_REAL (value > 0 or interval > 0) or custom SIGALRM handler,
+       DO NOT touch/clobber the timer or handler; use bounded non-blocking flock polling instead.
+    2. If in subthread or signals unavailable, fallback to bounded non-blocking polling.
+    3. If main thread and NO prior timer/handler, use kernel-blocking flock with ITIMER_REAL to guarantee
+       fair queuing against tight legacy peer loops.
+    4. Never swallow external cancellation / user exceptions.
+    5. Unexpected OS errors (bad fd, etc.) failclosed with GateTrip.
+    """
+    if deadline_monotonic is None:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        return True
+
+    timeout = deadline_monotonic - time.monotonic()
+    if timeout <= 0.0:
+        return False
+
+    can_use_signal = False
+    is_main = (threading.current_thread() is threading.main_thread())
+    if is_main and hasattr(signal, "setitimer") and hasattr(signal, "getitimer") and hasattr(signal, "SIGALRM"):
+        try:
+            cur_timer = signal.getitimer(signal.ITIMER_REAL)
+            cur_handler = signal.getsignal(signal.SIGALRM)
+            if (cur_timer[0] == 0.0 and cur_timer[1] == 0.0) and (cur_handler in (signal.SIG_DFL, None)):
+                can_use_signal = True
+        except Exception:
+            can_use_signal = False
+
+    if can_use_signal:
+        class _FlockAlarmTimeout(Exception):
+            pass
+
+        def _alarm_handler(signum, frame):
+            raise _FlockAlarmTimeout()
+
+        old_handler = signal.signal(signal.SIGALRM, _alarm_handler)
+        timeout = deadline_monotonic - time.monotonic()
+        if timeout <= 0.0:
+            signal.signal(signal.SIGALRM, old_handler)
+            return False
+
+        try:
+            signal.setitimer(signal.ITIMER_REAL, timeout)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+                return True
+            except _FlockAlarmTimeout:
+                return False
+            except (BlockingIOError, InterruptedError, OSError) as exc:
+                err = getattr(exc, "errno", None)
+                if isinstance(exc, InterruptedError) or err == errno.EINTR:
+                    return False
+                raise GateTrip(f"unexpected flock error: {exc}") from exc
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0.0)
+            signal.signal(signal.SIGALRM, old_handler)
+
+    # Fallback bounded non-blocking loop (when prior timer exists, subthread, or signals unavailable)
+    while True:
+        if time.monotonic() >= deadline_monotonic:
+            return False
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except (BlockingIOError, OSError) as exc:
+            err = getattr(exc, "errno", None)
+            if isinstance(exc, BlockingIOError) or err in (errno.EAGAIN, errno.EWOULDBLOCK, errno.EINTR):
+                rem = deadline_monotonic - time.monotonic()
+                if rem <= 0.0:
+                    return False
+                sleep_fn(min(0.001, max(0.0, rem)))
+            else:
+                raise GateTrip(f"unexpected flock error: {exc}") from exc
+
+
 def dispatch_shared_rpc(
     alias_or_url: str,
     state_path: Optional[Path] = None,
@@ -481,17 +583,25 @@ def dispatch_shared_rpc(
     min_host_interval: float = 0.56,
     sleep: Any = time.sleep,
     clock: Any = time.time,
+    timeout_s: Optional[float] = 5.0,
+    deadline_monotonic: Optional[float] = None,
 ) -> None:
-    """Acquire dispatch turn in native c112 host rate limiter state without prolonged lock contention.
+    """Acquire dispatch turn in native c112 host rate limiter state with bounded queue waiting.
 
     Enforces observer-compatible rates:
     - min_endpoint_interval: default 1.05s (<= 1.0 rps)
     - min_host_interval: default 0.56s (<= 1.8 rps aggregate host limit)
 
+    Wait and fairness guarantees:
+    - Hold native flock for short interval sleeps (<= min_endpoint_interval, default 1.05s) to prevent
+      starvation by continuous peer polling.
+    - If endpoint is paused (600s), reject immediately (0 socket) without sleeping or blocking other endpoints.
+    - Queue waiting and lock acquisition are bounded by deadline_monotonic / timeout_s.
+      Exceeding deadline raises GateTimeout (0 socket, classifyable UNKNOWN/exhausted).
+
     Failclosed:
     - Any corruption, NaN/Inf/negative, malformed JSON, or unwriteable lock raises GateTrip.
     - Paused endpoint raises HostBanned immediately (0 socket).
-    - Sleeps ONLY outside the native lock.
     """
     try:
         alias = canonical_rpc_alias(alias_or_url)
@@ -501,20 +611,41 @@ def dispatch_shared_rpc(
     path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = path.with_suffix(".lock")
 
+    if timeout_s is not None:
+        _validate_non_negative_float(timeout_s, "timeout_s")
+    if deadline_monotonic is not None:
+        _validate_finite_float(deadline_monotonic, "deadline_monotonic")
+
     ep_interval = float(min_interval_s) if min_interval_s is not None else min_endpoint_interval
     host_interval = float(min_host_interval)
+    max_hold_sleep = ep_interval
+
+    effective_deadline_mono: Optional[float] = None
+    if deadline_monotonic is not None:
+        effective_deadline_mono = float(deadline_monotonic)
+        if timeout_s is not None:
+            effective_deadline_mono = min(effective_deadline_mono, time.monotonic() + float(timeout_s))
+    elif timeout_s is not None:
+        effective_deadline_mono = time.monotonic() + float(timeout_s)
 
     while True:
+        if effective_deadline_mono is not None and time.monotonic() >= effective_deadline_mono:
+            raise GateTimeout(f"timeout waiting for native dispatch turn on {alias} (exceeded deadline)")
+
         try:
             lock_fd = lock_path.open("a+", encoding="utf-8")
         except Exception as exc:
             raise GateTrip(f"failed to open native limiter lock: {exc}") from exc
 
         try:
-            fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
-        except Exception as exc:
+            acquired = _acquire_flock_bounded(lock_fd.fileno(), deadline_monotonic=effective_deadline_mono, sleep_fn=sleep)
+            if not acquired:
+                raise GateTimeout(f"timeout acquiring native lock for {alias} (exceeded deadline)")
+            if effective_deadline_mono is not None and time.monotonic() >= effective_deadline_mono:
+                raise GateTimeout(f"deadline exceeded after acquiring native lock for {alias}")
+        except Exception:
             lock_fd.close()
-            raise GateTrip(f"failed to acquire native limiter lock: {exc}") from exc
+            raise
 
         delay = 0.0
         try:
@@ -561,7 +692,20 @@ def dispatch_shared_rpc(
             delay_ep = max(0.0, ep_interval - (now - last_endpoint))
             delay = max(delay_host, delay_ep)
 
+            # Hold lock and sleep if delay is a reasonable short interval (<= max_hold_sleep)
+            if 0 < delay <= max_hold_sleep:
+                if effective_deadline_mono is not None:
+                    rem_mono = effective_deadline_mono - time.monotonic()
+                    if delay > rem_mono:
+                        raise GateTimeout(f"required delay {delay:.2f}s exceeds remaining deadline {rem_mono:.2f}s for {alias}")
+                sleep(delay)
+                if effective_deadline_mono is not None and time.monotonic() >= effective_deadline_mono:
+                    raise GateTimeout(f"deadline exceeded after hold-lock sleep for {alias}")
+                delay = 0.0
+
             if delay <= 0:
+                if effective_deadline_mono is not None and time.monotonic() >= effective_deadline_mono:
+                    raise GateTimeout(f"deadline exceeded before committing native turn for {alias}")
                 now_commit = clock()
                 state.setdefault("last_endpoint_dispatch", {})[alias] = now_commit
                 state["last_host_dispatch"] = now_commit
@@ -583,7 +727,13 @@ def dispatch_shared_rpc(
             lock_fd.close()
 
         if delay > 0:
+            if effective_deadline_mono is not None:
+                rem_mono = effective_deadline_mono - time.monotonic()
+                if delay > rem_mono:
+                    raise GateTimeout(f"required delay {delay:.2f}s exceeds remaining deadline {rem_mono:.2f}s for {alias}")
             sleep(delay)
+            if effective_deadline_mono is not None and time.monotonic() >= effective_deadline_mono:
+                raise GateTimeout(f"deadline exceeded after outside sleep for {alias}")
 
 
 def report_rate_limit(
@@ -616,15 +766,17 @@ def acquire(
     clock: Any = time.time,
     sleep: Any = time.sleep,
     native_state_path: Optional[Path] = None,
+    timeout_s: Optional[float] = 5.0,
+    deadline_monotonic: Optional[float] = None,
 ) -> Iterator[str]:
     """Context manager acquiring the host-level cross-process lock and enforcing rate limiting.
 
     Deterministic lock order:
-    1. Acquire C2 host lock (<host>.lock) first. Any S0 process waiting for C2 lock is serialized here
-       BEFORE touching native state timestamp.
+    1. Acquire C2 host lock (<host>.lock) first with bounded deadline (timeout_s / deadline_monotonic).
+       Any S0 process waiting for C2 lock is serialized here BEFORE touching native state timestamp.
     2. Check ban status (<host>.ban) under C2 lock.
-    3. If endpoint is canonical or native_state_path provided, acquire native shared dispatch turn.
-       Otherwise enforce host-level spacing via <host>.last.
+    3. If endpoint is canonical or native_state_path provided, acquire native shared dispatch turn
+       within the remaining deadline. Otherwise enforce host-level spacing via <host>.last.
     4. Record exact pre-socket timestamp in <host>.last (failclosed on write failure).
     5. Yield host for socket transmission.
     6. Release C2 host lock in finally block.
@@ -635,21 +787,43 @@ def acquire(
     lock_file_path = d / f"{host}.lock"
     last_file_path = d / f"{host}.last"
 
-    # Step 1: Acquire C2 host-level lock first
+    if timeout_s is not None:
+        _validate_non_negative_float(timeout_s, "timeout_s")
+    if deadline_monotonic is not None:
+        _validate_finite_float(deadline_monotonic, "deadline_monotonic")
+
+    deadline_mono: Optional[float] = None
+    if deadline_monotonic is not None:
+        deadline_mono = float(deadline_monotonic)
+        if timeout_s is not None:
+            deadline_mono = min(deadline_mono, time.monotonic() + float(timeout_s))
+    elif timeout_s is not None:
+        deadline_mono = time.monotonic() + float(timeout_s)
+
+    if deadline_mono is not None and time.monotonic() >= deadline_mono:
+        raise GateTimeout(f"timeout before acquiring host lock for {host} (exceeded deadline)")
+
+    # Step 1: Acquire C2 host-level lock first with bounded timeout
     try:
         lock_fd = open(lock_file_path, "a")
     except Exception as exc:
         raise GateTrip(f"failed to open host lock file: {exc}") from exc
 
     try:
-        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
-    except Exception as exc:
+        acquired = _acquire_flock_bounded(lock_fd.fileno(), deadline_monotonic=deadline_mono, sleep_fn=sleep)
+        if not acquired:
+            raise GateTimeout(f"timeout acquiring host lock for {host} (exceeded deadline)")
+        if deadline_mono is not None and time.monotonic() >= deadline_mono:
+            raise GateTimeout(f"deadline exceeded after acquiring host lock for {host}")
+    except Exception:
         lock_fd.close()
-        raise GateTrip(f"failed to acquire host lock: {exc}") from exc
+        raise
 
     try:
         # Step 2: Verify ban status under lock
         check_banned(host, guard_dir=d, now_epoch=clock())
+        if deadline_mono is not None and time.monotonic() >= deadline_mono:
+            raise GateTimeout(f"deadline exceeded after checking ban status for {host}")
 
         # Step 3: Enter native shared rate state dispatch if canonical endpoint or native_state_path provided
         should_use_native = (
@@ -664,6 +838,7 @@ def acquire(
                 min_interval_s=min_interval,
                 sleep=sleep,
                 clock=clock,
+                deadline_monotonic=deadline_mono,
             )
         else:
             last_ts = 0.0
@@ -681,9 +856,17 @@ def acquire(
             elapsed = now - last_ts
             if 0 <= elapsed < min_interval:
                 wait_time = min_interval - elapsed
+                if deadline_mono is not None:
+                    rem_mono = deadline_mono - time.monotonic()
+                    if wait_time > rem_mono:
+                        raise GateTimeout(f"required wait {wait_time:.2f}s exceeds remaining deadline {rem_mono:.2f}s for {host}")
                 sleep(wait_time)
+                if deadline_mono is not None and time.monotonic() >= deadline_mono:
+                    raise GateTimeout(f"deadline exceeded after host wait for {host}")
 
         # Step 4: Record physical pre-socket timestamp in <host>.last (failclosed on failure)
+        if deadline_mono is not None and time.monotonic() >= deadline_mono:
+            raise GateTimeout(f"deadline exceeded before recording host last timestamp for {host}")
         now_commit = clock()
         try:
             last_file_path.write_text(f"{now_commit:.6f}\n", encoding="utf-8")
@@ -691,6 +874,8 @@ def acquire(
             raise GateTrip(f"failed to record host last timestamp: {exc}") from exc
 
         # Step 5: Socket transmission
+        if deadline_mono is not None and time.monotonic() >= deadline_mono:
+            raise GateTimeout(f"deadline exceeded before yielding host for {host}")
         yield host
     finally:
         try:
