@@ -5,7 +5,7 @@
 | 项 | 状态 | 已核证据与缺口 | 接续 |
 |---|---|---|---|
 | 1 真实 S1 冒烟 | R5_TECHNICAL_PASS / WAIT_USER_R5 | R4预算正确签前停；R5最终7db2d1bb独立114PASS、golden fixture回放、20:50一次签前只读PASS，73/300余227；0真实smoke/NOT_ARMED | 一级21:02Z终审ACCEPT且已交用户；等待用户本人t2-c112贴出，不催不开批；真实交易及收尾原证交付后再验 |
-| 2 原节奏 observer→生成器→签名器回放及赢家逐对 | PARTIAL / AUDIT_R2_RUNNING | 独立462/462/406与3样例fields对账；真fb/recvUTC/真实sender硬闸未知，medium driver篡改市场/费用仍PASS拒收 | high第二轮只核原文件SHA/join/反例与入口源码，不签名或广播；不把代理胜场或旧WT当当前实况 |
+| 2 原节奏 observer→生成器→签名器回放及赢家逐对 | PARTIAL / AUDIT_CLOSED | 独立462/462/406与3样例fields对账；真fb/recvUTC/真实sender硬闸未知，medium driver篡改市场/费用仍PASS拒收 | 两轮+根17行审核收口：SHA/join/篡改已证，但历史签名为selector-only、无真实sender闸；真fb/recvUTC仍UNKNOWN，应用流录制在跑 |
 | 3 三条停机实触发 | PASS（历史 fork 范围） | P3_FORK_REHEARSAL_PASS.json 与 forkproxy/p3_rehearsal.out 载荷及文件 SHA 相同 a7a452ad042123e58f26497e10c7b8717e51d6052662742a2f2d2944af3ec44a；源码 53123de8e511dd43a8e2feab66eb75e84876699738a415651c8f47f2ea02aaa4 仍一致；三记录均 new_signature_or_tx=false | 直接引用既有一级 ACCEPT；不称当前新版 sender 重跑过 |
 | 4 全量 HF<1 评估含低于 minProfit | PARTIAL / WAIT_INTEGRATION | 两轮源码4173ff15有界接受、默认关未部署；10专题/13反例过、127项有基线既有1失败，独立覆盖分母UNKNOWN | 待S0报价恢复再整合；核输入→各排除原因与低利润样本/offset，241与执行白名单分开 |
 | 5 transmit 来自 flashblock + 链头差告警 | PARTIAL / FAIL（流来源） | 生产 c158 冻结源 SHA c32e25e4… 第1121–1128行使用 eth_getLogs，默认关闭逐块feed读取；无 flashblock 流实证。health_tick.sh:36–38 按 lag<150/失败 WARN（代码已证、当前运行效果未复核） | 准备免费WS/付费RPC双轨；不擅重启observer；真实录制 transmit 对照块/tx/时间/流 index |

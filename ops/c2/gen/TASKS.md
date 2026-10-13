@@ -352,3 +352,7 @@
 | 2026-10-13T23:04:46.360828+00:00 | G1②第二质量轮 | agy high（首medium同任务质量失败） | PID60617/guard60609，23:40Z；原SHA/join/tamper/source时代范围，0签名/RPC/生产，两轮后不第三 | SPEC-G1-REPLAY-CHAIN-AUDIT-R2-CN.md |
 
 | 2026-10-13T23:15:08.264418+00:00 | GraphQL诊断R2两轮收口→新S0实现 | high52009退部分接受；默认medium67601/guard67597新工程 | 23:55Z，只local watch/guard/tests；原生产.56配置已实核，observer1行提案未部署待一级；G1②high60617已退立即验 | REPORT-T047.md / SPEC-S0-GRAPHQL-PROGRESS-FIX-CN.md |
+
+| 2026-10-13T23:25:25.013089+00:00 | G1②R2两轮部分收口 | high60617退；root17行小修+9case/安全exclusive输出验证 | 原始12SHA/3样例join/proxycounts已证；selector-only无真sender，真fb/recvUTC UNKNOWN、不资格PASS | REPORT-G1-REPLAY-CHAIN-AUDIT-R2-ACCEPT.md |
+| 2026-10-13T23:25:25.013089+00:00 | G1⑤应用流receiver新阶段 | 默认agy medium72254/guard72250 | 10/14 00:10Z，free文档/最多3documentedWSS/60s8MiB，只只读录制，不nodefeed冒appsource | SPEC-G1-APPLICATION-STREAM-CAPTURE-CN.md |
+| 2026-10-13T23:25:25.013089+00:00 | 防删新令流程落实 | 二级原位编辑两在途spec首段/新流程 | first-rg脚本+diff命中拒收；产物新路径、不覆盖重建/TempDir清理；只文本下发不冒已被在途agent读取 | EXECUTION_SAFETY_CN.md |
