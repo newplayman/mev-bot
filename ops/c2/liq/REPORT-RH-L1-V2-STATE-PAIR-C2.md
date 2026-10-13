@@ -1,0 +1,12 @@
+[ESCALATE] 纯V2单首轮部分验：条件库存可用，严格状态对函数拒；c2三行收紧后9PASS+单腿反例拒。
+UTC 2026-10-13T22:00:32Z；medium99810交8b936d94已退；21:57提醒只是旧阶段，不重派。
+AMD stage-backlog原run source e533962bf8e4792a28fe226712dc1b3f39ac925e8a8b80ffb93a53539f14bd5c；log 73ddd7377da3ab72a5d94ebfaa63a267262c416474036055f5662f874508b979；summary e8043873c9864a29274efe6745efebe104c2e417b396f569575b8b3ba24c41cc；exit实0。
+c2独立stream topic-only计数1180 unique（60重复）：1160含已识别非V2事件，剩20含8单Swap/12双Swap。仅四topic条件缓存，不是全市场随机母体，不证明未识别DEX不存在。
+双Swap12内9同池+3跨池；3跨池实际cached receipt独核：7168a67a…本金token -2023578185950249629201580、USDG +744216634；d187c8cb…本金token -42843085317410000000000、另一token +6868438076171130646400；均有不同币本金缺口。
+b0324536…top-level原value=0x6f05b59d3b20000即0.5ETH，token出账未显示还本；不能把买到代币当闭环收益。完整native return边界和身份未证时仍UNKNOWN，不泛化到市场无套利。
+因此这份缓存尚无已验跨池纯V2闭环案例；不估r/日盈利，不把0严格样本理解为全市场0机会。已匹配12 earliest feed不代表12因果样本。
+仅新增3家庭RPC：net_version4663/eth_blockNumber87842412/eth_syncingfalse，实际target87709066满足历史闸；该源码用network ID冒名chainId，未独自请求eth_chainId（同端点前单chainId4663已有原响应）。外部RH RPC0/key2/auth未用。
+原9单测复跑PASS，但状态对helper仅一池且不提供还款/其他池/同币净收益，c2输入单腿1000换1205（另一币）仍STRICT_PROVEN；output改善不等于利润翻转，拒此判据。
+c2自有WT小修815f56c4只加FULL_ROUTE_REPAYMENT_AND_ALL_POOL_STATES_UNPROVEN三行；同反例现UNKNOWN/False，原9 tests 0.02s PASS。最终本地source9d56136f575d64a0d01b9f0f583f108c5a88824223f86bdd67b3b374d3a73c10，未拷生产/未重跑AMD，库存原结果不受未调用helper变动影响。
+不扩大纯V2搜索、不返修旧分类器；本单部分收口。下一独立actual-header包络单medium13842/launcher13839，exit14819/22:17deadline14820，非旧OLS模型第三轮换参。
+已有12/61同窗反应与80–97ms网络/处理拆分仍UNKNOWN；不新feed/签发/LIVE/生产起停，01:30Z L1终报。
