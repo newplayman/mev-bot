@@ -89,3 +89,5 @@
 | 2026-10-13T18:00:45.114948+00:00 | gen | S0 ad164已预授权恢复3077954/两服务/338行EOF/HB持续；20点617s后新增drpc429/408报价coverage0，shared gate medium90109在跑；S1第二65min读HostBanned/0RPC/剩125/原SHA，未双PASS；逐对采集首假PASS REJECT→high97931，>=3真实目标未达 | REPORT-T029.md |
 
 - 2026-10-13T18:14Z T030：pair审计两轮仅诊断合ce4767d7；shared gate首轮排队实反例0.000316s拒收，high16208/guard16387；408只读medium16949/17116，均18:45Z；S0 HB loop1600但新429报价coverage0；S1预算125/250、二次未PASS，无签发。
+
+- 2026-10-13T18:23Z T031：shared gate high16208服务503/grpc2无完整交付，未验PASS，原diff留证；同high网络重试1 23416/guard23604；408 medium16949继续，均截止18:45Z；生产/S1冻结未动。

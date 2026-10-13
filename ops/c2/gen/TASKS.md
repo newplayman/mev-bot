@@ -281,3 +281,5 @@
 | 2026-10-13T18:13Z | S0-RPC-429-SHARED-GATE首验 | medium90109退出；6/7.264s OK | REJECT-1：实际排队同端点0.000316s/不安全observer pause patch；未部署 | REPORT-S0-RPC-429-SHARED-GATE-R1-ACCEPT.md |
 | 2026-10-13T18:13Z | S0-RPC-429-SHARED-GATE-R2 | agy high：medium同任务质量失败1次 | PID16208/guard16387 PPID1；deadline18:45Z | RUNNING local/mock，不动S1/生产，observer兼容另待一级 | SPEC-S0-RPC-429-SHARED-GATE-R2-CN.md |
 | 2026-10-13T18:13Z | S0-WATCH-408-DIAG | agy medium独立新408运行问题 | PID16949/guard17116 PPID1；deadline18:45Z | RUNNING只local/offline/mock，无RPC/生产写，解释零coverage和分批进度 | SPEC-S0-WATCH-408-DIAG-CN.md |
+| 2026-10-13T18:22Z | S0-RPC-429-SHARED-GATE-R2 high退出验收 | high16208退出，原始503 UNAVAILABLE/grpc2 | NETWORK_FAIL-1：无REPORT/原始测试，冻结unfinished source；非质量，不PASS/不部署 | REPORT-T031.md |
+| 2026-10-13T18:23Z | S0-RPC-429-SHARED-GATE-R2网络重试1 | agy high，同第二质量轮续作；首次非质量503不满足codex回退 | PID23416/guard23604 PPID1；deadline18:45Z | RUNNING；若再次非质量断线则按PROTOCOL codex luna high | DATA/r2/network-retry-1/SPEC_CN.md |
