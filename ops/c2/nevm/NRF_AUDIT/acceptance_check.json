@@ -1,0 +1,114 @@
+{
+  "checked_utc": "2026-10-13T05:54:44.845870+00:00",
+  "complete_records": [
+    [
+      "rpc_evidence.jsonl",
+      1,
+      137,
+      24
+    ],
+    [
+      "rpc_evidence.jsonl",
+      2,
+      369,
+      12
+    ],
+    [
+      "rpc_evidence.jsonl",
+      3,
+      8453,
+      17
+    ],
+    [
+      "rpc_evidence.jsonl",
+      4,
+      5042,
+      10
+    ],
+    [
+      "rpc_evidence.jsonl",
+      5,
+      999,
+      15
+    ],
+    [
+      "rpc_evidence.jsonl",
+      6,
+      143,
+      6
+    ],
+    [
+      "rpc_evidence.jsonl",
+      8,
+      369,
+      12
+    ],
+    [
+      "luna-high.log",
+      681,
+      137,
+      24
+    ],
+    [
+      "luna-high.log",
+      682,
+      369,
+      12
+    ],
+    [
+      "luna-high.log",
+      683,
+      8453,
+      17
+    ],
+    [
+      "luna-high.log",
+      684,
+      5042,
+      10
+    ],
+    [
+      "luna-high.log",
+      685,
+      999,
+      15
+    ],
+    [
+      "luna-high.log",
+      686,
+      143,
+      4
+    ]
+  ],
+  "distinct_call_lower_bounds": {
+    "137": 48,
+    "369": 36,
+    "8453": 34,
+    "5042": 20,
+    "999": 30,
+    "143": 10
+  },
+  "min_task_gap_seconds": {
+    "137": 0.578825,
+    "369": 1.786706,
+    "8453": 1.392119,
+    "5042": 1.678154,
+    "999": 1.232431,
+    "143": 1.759313
+  },
+  "429": [
+    {
+      "timestamp_utc": "2026-10-13T05:32:14.670781+00:00",
+      "chain_id": 143,
+      "method": "eth_call"
+    },
+    {
+      "timestamp_utc": "2026-10-13T05:32:50.573291+00:00",
+      "chain_id": 143,
+      "method": "eth_getCode"
+    }
+  ],
+  "raw_count": 9287,
+  "eligible_count": 9200,
+  "note": "audit.py numeric part rerun; hardcoded RPC/source claims excluded; totals are lower bounds"
+}

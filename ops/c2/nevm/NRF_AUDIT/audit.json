@@ -1,0 +1,601 @@
+{
+  "audit_timestamp_utc": "2026-10-13T06:00:00Z",
+  "input_hashes": {
+    "poly_cyclic_txs.json": "e5875c9377d91feb92f5e45d895a7b2c0c23abdacfb3f5fb9c1c67a7ca71d842",
+    "poly_result.json": "477167edc123518798f1fac92a6978da96b7fb105be08aacc9288baa9cfd36fc",
+    "pulse_cyclic_txs.json": "9113c6995b884e134866d3e246fbd06ecd0b8977c9845b26d12424b0ea887807",
+    "pulse_result.json": "204e1afe5795a79f18884470c9d159a88899e46d8a07c7b2b5bca6cc6afaa73f",
+    "base0909_cyclic_txs.json": "d37ab55ce6c12f5ebb6011886be605dd5e93d5c845417d012b6f783001e27130",
+    "base0909_result.json": "c0ffc8c773d5fbd87487f89f0ea87c689b8e96a81be6bc4f40bec7df98aa5b10",
+    "base1011_cyclic_txs.json": "49165a425eed706955e4f9a8e9793ecc5be5a900e7522099b17ce92b530a879b",
+    "base1011_result.json": "76cf53afa7c97b8f60137a01cab19e6b1317ee8dddfcd05a1e047788189e7c41",
+    "base1012_cyclic_txs.json": "99f27b834a259c82bd0c0ece10767f202ceff5395efb80fb69f0477e8c1e794c",
+    "base1012_result.json": "9b05ead7797613bdaa50a01a684ba3eaac73ac112df7e875a1d37aeca202dd1a",
+    "arc_cyclic_txs.json": "2e7cfc5831c7d36d8e290971b573ba05e827217d2e2942005063862cba42031e",
+    "arc_result.json": "1b934df7506e4c27f108dd486c9e860b59f869797e0d28840bf55bda4fc83eb8",
+    "hl_cyclic_txs.json": "a2beceda1d4759f014d3f4d2430dcc124f5b872e8b0d85945db6653cd31f3e6c",
+    "hl_result.json": "b0b30b92860c108b66c471a03de4dbbe8871a3c88b4b4649f5d3456d3fb21773",
+    "mon_cyclic_txs.json": "78a78c19238bd10317cc0c47b4f6fc0958d4ceaec645da06b83dbddd555f6db0",
+    "mon_result.json": "e51a940be6261f8466818a929a32ca62c059f4be9fd8c93811266f95e4bb549f",
+    "original_report": "15918daccc9292e22c514477bfc2b6212a86c267c928c99c792752dde73c660d",
+    "rpc_evidence_jsonl": "4c9865aa07d22485952631f4f922b2620e04efe8388b17c94ea218141ccece4c",
+    "rpc_first_complete_records_jsonl": "b92b568a77a13380e456c2e1f1b754c7ef962e0bd0cc4105eecff3401fe54b56",
+    "luna_high_log": "4b61510facae84809b5a38394b2188f6022b9be6a8707b82feb750a90f55d380"
+  },
+  "chains": {
+    "137": {
+      "name": "Polygon",
+      "native_symbol": "POL",
+      "raw_tx_count": 55,
+      "suspect_count": 0,
+      "lp_op_count": 1,
+      "eligible_count": 54,
+      "priced_eligible_count": 51,
+      "unpriced_eligible_count": 3,
+      "avg_gas_native_all": 0.41223633612639915,
+      "avg_gas_native_priced": 0.4279494736338739,
+      "window_seconds_total": 7198.0,
+      "daily_rate_all": 648.1800500138927,
+      "daily_rate_priced": 612.1700472353431,
+      "native_price_usd_simple_avg": 0.10142840453466385,
+      "native_price_usd_gas_weighted": 0.10142840453466384,
+      "m10_coverages": [
+        "COMPLETE"
+      ],
+      "m10_all_complete": true,
+      "m10_same_signer_failed_receipt_count": 182,
+      "top3_bot_failed_candidate_count": 0,
+      "failure_ratio_m10": 3.3703703703703702,
+      "failure_ratio_top3_lower_bound": 0.0,
+      "gas_float_7d_m10_simple_price": {
+        "5pct": {
+          "native": 408.7221903102396,
+          "usd": 41.45603966108085
+        },
+        "15pct": {
+          "native": 1226.1665709307192,
+          "usd": 124.3681189832426
+        }
+      },
+      "gas_float_7d_m10_gas_weighted_price": {
+        "5pct": {
+          "native": 408.7221903102396,
+          "usd": 41.456039661080844
+        },
+        "15pct": {
+          "native": 1226.1665709307192,
+          "usd": 124.36811898324257
+        }
+      },
+      "gas_float_7d_top3_lower_bound": {
+        "5pct": {
+          "native": 93.52117913878365,
+          "usd": 9.485703990247314
+        },
+        "15pct": {
+          "native": 280.563537416351,
+          "usd": 28.457111970741945
+        }
+      },
+      "gas_float_7d_zero_failure_scenario": {
+        "5pct": {
+          "native": 93.52117913878365,
+          "usd": 9.485703990247314
+        },
+        "15pct": {
+          "native": 280.563537416351,
+          "usd": 28.457111970741945
+        }
+      },
+      "pool_type_conflicts_count": 12,
+      "pool_type_conflicts_sample": {
+        "0xa374094527e1673a86de625aa59517c5de346d32": [
+          "uniswapv2",
+          "v3like"
+        ],
+        "0x9b08288c3be4f62bbf8d1c20ac9c5e6f9467d8b7": [
+          "uniswapv2",
+          "uniswapv4",
+          "v3like"
+        ],
+        "0x0b23bd7d56160272049c6b33e2d4d575b6be46ae": [
+          "uniswapv2",
+          "v3like"
+        ]
+      }
+    },
+    "369": {
+      "name": "PulseChain",
+      "native_symbol": "PLS",
+      "raw_tx_count": 5379,
+      "suspect_count": 0,
+      "lp_op_count": 0,
+      "eligible_count": 5379,
+      "priced_eligible_count": 5090,
+      "unpriced_eligible_count": 289,
+      "avg_gas_native_all": 312.411344412942,
+      "avg_gas_native_priced": 317.15035732915584,
+      "window_seconds_total": 21590.0,
+      "daily_rate_all": 21525.965724872625,
+      "daily_rate_priced": 20369.43029180176,
+      "native_price_usd_simple_avg": 1.0001963559002088e-05,
+      "native_price_usd_gas_weighted": 1.0001963559002086e-05,
+      "m10_coverages": [
+        "COMPLETE"
+      ],
+      "m10_all_complete": true,
+      "m10_same_signer_failed_receipt_count": 8220,
+      "top3_bot_failed_candidate_count": 4939,
+      "failure_ratio_m10": 1.528165086447295,
+      "failure_ratio_top3_lower_bound": 0.918200408997955,
+      "gas_float_7d_m10_simple_price": {
+        "5pct": {
+          "native": 5950629.542824879,
+          "usd": 59.517979840455695
+        },
+        "15pct": {
+          "native": 17851888.628474638,
+          "usd": 178.55393952136708
+        }
+      },
+      "gas_float_7d_m10_gas_weighted_price": {
+        "5pct": {
+          "native": 5950629.542824879,
+          "usd": 59.51797984045569
+        },
+        "15pct": {
+          "native": 17851888.628474638,
+          "usd": 178.55393952136706
+        }
+      },
+      "gas_float_7d_top3_lower_bound": {
+        "5pct": {
+          "native": 4514934.5998137435,
+          "usd": 45.158211338614734
+        },
+        "15pct": {
+          "native": 13544803.79944123,
+          "usd": 135.4746340158442
+        }
+      },
+      "gas_float_7d_zero_failure_scenario": {
+        "5pct": {
+          "native": 2353734.562163029,
+          "usd": 23.54196731831835
+        },
+        "15pct": {
+          "native": 7061203.686489085,
+          "usd": 70.62590195495503
+        }
+      },
+      "pool_type_conflicts_count": 760,
+      "pool_type_conflicts_sample": {
+        "0x1b45b9148791d3a104184cd5dfe5ce57193a3ee9": [
+          "balancerv2",
+          "uniswapv2",
+          "v3like_pancake"
+        ],
+        "0x22f627fc5710fcf3b5d8ac7154d00a3525886f8a": [
+          "uniswapv2",
+          "v3like_pancake"
+        ],
+        "0x96abb228a404b2e2b72eace3dd19469cd25d0090": [
+          "uniswapv2",
+          "v3like_pancake"
+        ]
+      }
+    },
+    "8453": {
+      "name": "Base",
+      "native_symbol": "ETH",
+      "raw_tx_count": 2474,
+      "suspect_count": 40,
+      "lp_op_count": 41,
+      "eligible_count": 2433,
+      "priced_eligible_count": 2417,
+      "unpriced_eligible_count": 16,
+      "avg_gas_native_all": 1.9039445869450243e-05,
+      "avg_gas_native_priced": 1.9149070095588038e-05,
+      "window_seconds_total": 10794.0,
+      "daily_rate_all": 19474.819344080046,
+      "daily_rate_priced": 19346.748193440802,
+      "native_price_usd_simple_avg": 2494.3030567295946,
+      "native_price_usd_gas_weighted": 2497.8307157529207,
+      "m10_coverages": [
+        "COMPLETE",
+        "COMPLETE",
+        "COMPLETE"
+      ],
+      "m10_all_complete": true,
+      "m10_same_signer_failed_receipt_count": 3290,
+      "top3_bot_failed_candidate_count": 87,
+      "failure_ratio_m10": 1.3522400328812165,
+      "failure_ratio_top3_lower_bound": 0.035758323057953144,
+      "gas_float_7d_m10_simple_price": {
+        "5pct": {
+          "native": 0.30526528821720583,
+          "usd": 761.4241415136172
+        },
+        "15pct": {
+          "native": 0.9157958646516176,
+          "usd": 2284.2724245408517
+        }
+      },
+      "gas_float_7d_m10_gas_weighted_price": {
+        "5pct": {
+          "native": 0.30526528821720583,
+          "usd": 762.5010133621049
+        },
+        "15pct": {
+          "native": 0.9157958646516176,
+          "usd": 2287.5030400863147
+        }
+      },
+      "gas_float_7d_top3_lower_bound": {
+        "5pct": {
+          "native": 0.13441700616937946,
+          "usd": 335.27674936472397
+        },
+        "15pct": {
+          "native": 0.40325101850813844,
+          "usd": 1005.830248094172
+        }
+      },
+      "gas_float_7d_zero_failure_scenario": {
+        "5pct": {
+          "native": 0.1297764190516271,
+          "usd": 323.70171873189423
+        },
+        "15pct": {
+          "native": 0.3893292571548812,
+          "usd": 971.1051561956825
+        }
+      },
+      "pool_type_conflicts_count": 229,
+      "pool_type_conflicts_sample": {
+        "0x6b0f53cbd9272d8117e9535fe25371dedf39a1be": [
+          "v3like",
+          "v3like_pancake"
+        ],
+        "0xb4cb800910b228ed3d0834cf79d697127bbb00e5": [
+          "algebra_fee",
+          "solidly",
+          "uniswapv2",
+          "uniswapv4",
+          "v3like",
+          "v3like_pancake"
+        ],
+        "0x07c4bc0f5fb6cb069124df3e1ae0b8fd8148ccc4": [
+          "v3like",
+          "v3like_pancake"
+        ]
+      }
+    },
+    "5042": {
+      "name": "Arc",
+      "native_symbol": "USDC",
+      "raw_tx_count": 102,
+      "suspect_count": 7,
+      "lp_op_count": 24,
+      "eligible_count": 78,
+      "priced_eligible_count": 4,
+      "unpriced_eligible_count": 74,
+      "avg_gas_native_all": 0.04040674097512055,
+      "avg_gas_native_priced": 0.013628758000626677,
+      "window_seconds_total": 21599.0,
+      "daily_rate_all": 312.01444511319966,
+      "daily_rate_priced": 16.000740775035883,
+      "native_price_usd_simple_avg": 0.9996910676516166,
+      "native_price_usd_gas_weighted": 0.9996910676516166,
+      "m10_coverages": [
+        "NOT_RUN"
+      ],
+      "m10_all_complete": false,
+      "m10_same_signer_failed_receipt_count": 0,
+      "top3_bot_failed_candidate_count": 4,
+      "failure_ratio_m10": 0.0,
+      "failure_ratio_top3_lower_bound": 0.05128205128205128,
+      "gas_float_7d_m10_simple_price": {
+        "5pct": {
+          "native": 4.41262040246476,
+          "usd": 4.411257201281302
+        },
+        "15pct": {
+          "native": 13.237861207394277,
+          "usd": 13.233771603843904
+        }
+      },
+      "gas_float_7d_m10_gas_weighted_price": {
+        "5pct": {
+          "native": 4.41262040246476,
+          "usd": 4.411257201281302
+        },
+        "15pct": {
+          "native": 13.237861207394277,
+          "usd": 13.233771603843904
+        }
+      },
+      "gas_float_7d_top3_lower_bound": {
+        "5pct": {
+          "native": 4.638908628232183,
+          "usd": 4.6374755192957275
+        },
+        "15pct": {
+          "native": 13.916725884696547,
+          "usd": 13.91242655788718
+        }
+      },
+      "gas_float_7d_zero_failure_scenario": {
+        "5pct": {
+          "native": 4.41262040246476,
+          "usd": 4.411257201281302
+        },
+        "15pct": {
+          "native": 13.237861207394277,
+          "usd": 13.233771603843904
+        }
+      },
+      "pool_type_conflicts_count": 13,
+      "pool_type_conflicts_sample": {
+        "0x6a3bacaa6493734c1ac221ebf42cf530a96c1e02": [
+          "solidly",
+          "uniswapv4",
+          "v3like"
+        ],
+        "0x82916bee18fcef517b26c72d7cb5f13694e1db41": [
+          "uniswapv4",
+          "v3like"
+        ],
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951:0xffc14015e15378de5ef05e9ebe5fc410e8aebb5fcf5dbfba6589e826021a1f84": [
+          "uniswapv4",
+          "v3like"
+        ]
+      }
+    },
+    "999": {
+      "name": "HyperEVM",
+      "native_symbol": "HYPE",
+      "raw_tx_count": 230,
+      "suspect_count": 11,
+      "lp_op_count": 11,
+      "eligible_count": 219,
+      "priced_eligible_count": 217,
+      "unpriced_eligible_count": 2,
+      "avg_gas_native_all": 0.0004655175870232707,
+      "avg_gas_native_priced": 0.0004690612432290299,
+      "window_seconds_total": 21599.0,
+      "daily_rate_all": 876.0405574332145,
+      "daily_rate_priced": 868.0401870456965,
+      "native_price_usd_simple_avg": 85.67791807693743,
+      "native_price_usd_gas_weighted": 85.67791807693743,
+      "m10_coverages": [
+        "NOT_RUN"
+      ],
+      "m10_all_complete": false,
+      "m10_same_signer_failed_receipt_count": 0,
+      "top3_bot_failed_candidate_count": 9,
+      "failure_ratio_m10": 0.0,
+      "failure_ratio_top3_lower_bound": 0.0410958904109589,
+      "gas_float_7d_m10_simple_price": {
+        "5pct": {
+          "native": 0.14273430025079087,
+          "usd": 12.22917768365625
+        },
+        "15pct": {
+          "native": 0.42820290075237255,
+          "usd": 36.687533050968746
+        }
+      },
+      "gas_float_7d_m10_gas_weighted_price": {
+        "5pct": {
+          "native": 0.14273430025079087,
+          "usd": 12.22917768365625
+        },
+        "15pct": {
+          "native": 0.42820290075237255,
+          "usd": 36.687533050968746
+        }
+      },
+      "gas_float_7d_top3_lower_bound": {
+        "5pct": {
+          "native": 0.14860009341178226,
+          "usd": 12.73174662955993
+        },
+        "15pct": {
+          "native": 0.44580028023534674,
+          "usd": 38.19523988867979
+        }
+      },
+      "gas_float_7d_zero_failure_scenario": {
+        "5pct": {
+          "native": 0.14273430025079087,
+          "usd": 12.22917768365625
+        },
+        "15pct": {
+          "native": 0.42820290075237255,
+          "usd": 36.687533050968746
+        }
+      },
+      "pool_type_conflicts_count": 15,
+      "pool_type_conflicts_sample": {
+        "0x5cbe810071de393de35e574fb2830e16da794bab": [
+          "uniswapv2",
+          "v3like"
+        ],
+        "0x705d5dda03d170384eb43eb1aa692a6fc548306f": [
+          "uniswapv2",
+          "v3like"
+        ],
+        "0x2786cd87444bcef6362b1b683a923c13b30d692c": [
+          "curve_int",
+          "v3like"
+        ]
+      }
+    },
+    "143": {
+      "name": "Monad",
+      "native_symbol": "MON",
+      "raw_tx_count": 1047,
+      "suspect_count": 10,
+      "lp_op_count": 10,
+      "eligible_count": 1037,
+      "priced_eligible_count": 1033,
+      "unpriced_eligible_count": 4,
+      "avg_gas_native_all": 0.045021470786174723,
+      "avg_gas_native_priced": 0.044885089960561515,
+      "window_seconds_total": 21599.0,
+      "daily_rate_all": 4148.192045928053,
+      "daily_rate_priced": 4132.191305153016,
+      "native_price_usd_simple_avg": 0.025971753465337085,
+      "native_price_usd_gas_weighted": 0.02597175346533709,
+      "m10_coverages": [
+        "NOT_RUN"
+      ],
+      "m10_all_complete": false,
+      "m10_same_signer_failed_receipt_count": 0,
+      "top3_bot_failed_candidate_count": 113,
+      "failure_ratio_m10": 0.0,
+      "failure_ratio_top3_lower_bound": 0.10896817743490839,
+      "gas_float_7d_m10_simple_price": {
+        "5pct": {
+          "native": 65.36519745391726,
+          "usd": 1.6976487934862183
+        },
+        "15pct": {
+          "native": 196.0955923617518,
+          "usd": 5.092946380458656
+        }
+      },
+      "gas_float_7d_m10_gas_weighted_price": {
+        "5pct": {
+          "native": 65.36519745391726,
+          "usd": 1.6976487934862188
+        },
+        "15pct": {
+          "native": 196.0955923617518,
+          "usd": 5.092946380458657
+        }
+      },
+      "gas_float_7d_top3_lower_bound": {
+        "5pct": {
+          "native": 72.48792388814356,
+          "usd": 1.8826384884369833
+        },
+        "15pct": {
+          "native": 217.46377166443065,
+          "usd": 5.647915465310949
+        }
+      },
+      "gas_float_7d_zero_failure_scenario": {
+        "5pct": {
+          "native": 65.36519745391726,
+          "usd": 1.6976487934862183
+        },
+        "15pct": {
+          "native": 196.0955923617518,
+          "usd": 5.092946380458656
+        }
+      },
+      "pool_type_conflicts_count": 84,
+      "pool_type_conflicts_sample": {
+        "0x63e48b725540a3db24acf6682a29f877808c53f2": [
+          "algebra_fee",
+          "curve_int",
+          "traderjoe_lb",
+          "uniswapv2",
+          "uniswapv4",
+          "v3like",
+          "v3like_pancake"
+        ],
+        "0xd5b70d70cbe6c42bcd1aaa662a21673a83f4615b": [
+          "traderjoe_lb",
+          "uniswapv2",
+          "uniswapv4",
+          "v3like",
+          "v3like_pancake"
+        ],
+        "0xdd0a93642b0e1e938a75b400f31095af4c4bece5": [
+          "traderjoe_lb",
+          "uniswapv2",
+          "uniswapv4",
+          "v3like_pancake"
+        ]
+      }
+    }
+  },
+  "rpc_integrity": {
+    "evidence_file": "ops/c2/nevm/NRF/work/rpc_evidence.jsonl",
+    "raw_lines_count": 9,
+    "complete_records_count": 7,
+    "malformed_fragments_count": 2,
+    "runs_identified": 2,
+    "run1": {
+      "invoker": "verify_rpc.py invocation 1 (SSH u26d)",
+      "lines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "chains_completed": [
+        137,
+        369,
+        8453,
+        5042,
+        999,
+        143
+      ],
+      "calls_per_chain": {
+        "137": 24,
+        "369": 12,
+        "8453": 17,
+        "5042": 10,
+        "999": 15,
+        "143": 6
+      },
+      "time_start_utc": "2026-10-13T05:30:02.202996+00:00",
+      "time_end_utc": "2026-10-13T05:32:14.670781+00:00",
+      "monad_429_timestamp_utc": "2026-10-13T05:32:14.670781+00:00",
+      "monad_429_call": "eth_call 0x3bd359c1... balanceOf -> HTTP 429 OnFinality rate limit"
+    },
+    "run2": {
+      "invoker": "verify_rpc.py invocation 2 (SSH u26d, appended concurrently/subsequently)",
+      "lines_in_evidence": [
+        7,
+        8,
+        9
+      ],
+      "lines_in_log": "luna-high.log lines 681-686",
+      "time_start_utc": "2026-10-13T05:30:37.891811+00:00",
+      "time_end_utc": "2026-10-13T05:32:50.573291+00:00",
+      "monad_429_timestamp_utc": "2026-10-13T05:32:50.573291+00:00",
+      "monad_429_call": "eth_getCode 0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb -> HTTP 429"
+    },
+    "inter_request_gaps": {
+      "throttle_target": ">=1.0s between calls",
+      "min_observed_gap_seconds": 1.2324,
+      "max_observed_gap_seconds": 3.1877,
+      "throttle_compliant": true
+    },
+    "stop_429_semantics": {
+      "rule": "Stop chain on 403/429",
+      "actual_behavior": "stop_chain flag stopped only the individual chain in that script invocation. It did NOT abort other running processes or prevent subsequent chains in the same run."
+    },
+    "polygon_budget_incident": {
+      "limit": 40,
+      "run1_calls": 24,
+      "run2_calls_in_corrupt_line7": 22,
+      "run2_calls_in_log": 24,
+      "total_polygon_calls_observed": 46,
+      "status": "BUDGET_EXCEEDED (Total Polygon calls >=46, exceeding 40 call limit)"
+    }
+  },
+  "semantic_checks": {
+    "candidate_share_definition": "Percentage of eligible cycles having at least one positive-flow token matching a positive raw ERC-20 balanceOf on a verified lender address. Does NOT establish borrowable liquidity depth, required principal/start token, or full-cycle atomic execution.",
+    "aave_pool_balanceOf_caveat": "Aave V3 Pool ERC-20 balanceOf represents contract-held tokens, NOT total pool liquidity (which is supplied to aToken contracts). Zero or positive balanceOf cannot prove available flashLoan capacity.",
+    "vault_deployment_caveat": "eth_getCode non-empty and getProtocolFeesCollector view call only establish contract deployment and configuration view. They do NOT establish that flashLoan is active, unpaused, or that callbacks will succeed in atomic arbitrage.",
+    "atomic_compatibility_verdict": "UNKNOWN across all six chains (missing token0/token1/fee/reentrancy proof)."
+  }
+}

@@ -14,3 +14,4 @@
 | 2026-10-13T05:29:52Z | codex 接续：交接 PID 核验存活；NRF luna-high5516+守护6043；N-E新口径准备完成；AVAX/ND-F续跑 | REPORT-C004-RESUME.md |
 | 2026-10-13T05:34:23Z | C005执行层调整：NRF5516完成即止；下一轮新任务agy medium，失败一次才high，不可用ESCALATE | REPORT-C005-EXECUTOR-SWITCH.md |
 | 2026-10-13T05:44:36Z | NRF初轮PARTIAL：六链原子可行UNKNOWN；RPC重复/可能预算超限ESCALATE；N-R库存列纠正；agy medium26678纯离线二轮复核在跑 | REPORT-C006-NRF-ACCEPTANCE.md |
+| 2026-10-13T05:57:10Z | NRF二轮最终PARTIAL/UNKNOWN，不立项；Polygon>=48/间隔0.579s违规已证ESCALATE；接续NDF合并日报agy medium43369+守护43993 | REPORT-C007-NRF-FINAL.md |
