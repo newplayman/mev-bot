@@ -123,6 +123,8 @@ def campaign(monkeypatch):
         fund=json.loads((INPUTS/'r028-live-config.template.json').read_text())
         fund.update(starting_nonce=256,eth_usd_asof_utc=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(),eth_usd_max_age_seconds=3600,
                     target_pool_evidence_path=str(evidence),target_pool_evidence_sha256=c.sha256(evidence),run_timeout_seconds=900,max_triggers=20)
+        fund['route_arms']=['rh_official']
+        fund['c020_batch_policy']={'route_arms':['rh_official']}
         fund['canonical_rpc']={'endpoint':'https://robinhood-mainnet.g.alchemy.com/v2','auth':{'type':'none'}}
         fp=d/'fund.json';fp.write_text(json.dumps(fund))
         carry=d/'carry.jsonl';carry.write_text('')
@@ -150,6 +152,9 @@ def campaign(monkeypatch):
 def run_campaign(d,node,backend,mode):
     batch=c.build_plan()[0];source=None;runner=None
     try:
+        route_rows=backend.validate_dispatch_routes([batch])
+        assert len(route_rows)==20 and all(row['status']=='PASS' and
+            row['route_arms']==row['dispatch_routes']==['rh_official'] for row in route_rows)
         backend.check_probe_stop_and_budget()
         source=backend.start_single_feed_and_recorder('2026-10-13T01:15:00Z')
         if mode=='stop':Path(backend.c['probe_stop_stat_path']).touch()

@@ -23,6 +23,11 @@ class FakeBackend:
     def record_gate(self,name,expected,actual,status='PASS'):
         self.gates.append({'name':name,'expected':expected,'actual':actual,'status':status})
     def verify_shared_journal_unchanged(self): return 'unchanged'
+    def validate_dispatch_routes(self,plan):
+        self.flow.append('validate_dispatch_routes')
+        return [{'batch':b['id'],'trigger':i,'route_arms':[route],
+                 'dispatch_routes':[route],'status':'PASS'}
+                for b in plan for i,route in enumerate(b['routes'],1)]
     def check_feed_processes_and_lock(self): self.flow.append('check_feed_processes_and_lock'); self.feed_checks+=1; assert self.feed_starts==0
     def check_unattended_gate(self):
         self.flow.append('check_unattended_gate')
@@ -48,7 +53,8 @@ class FakeBackend:
             def load_signer(self): backend.fund_calls['key']+=1; return object()
             def sign(self,*_a): backend.fund_calls['sign']+=1; return b'fake-signed', '0x'+'11'*32
             def send(self,*_a): backend.fund_calls['send']+=1; return {'ack':'fake'}
-        return {'config':{'gas_limit':21000,'gas_hard_limit':21000},'target_pool':'0x'+'11'*20,
+        return {'config':{'gas_limit':21000,'gas_hard_limit':21000,'starting_nonce':257,
+                          'route_arms':['rh_official','blockrazor_us']},'target_pool':'0x'+'11'*20,
                 'adapter':FakeFundAdapter(),'journal':self.shared_journal,'trigger_source':feed}
     def execute_fund_subrun(self,runner,batch,*,feed):
         self.flow.append('execute_fund_subrun')
@@ -82,6 +88,10 @@ def test_full_fake_controller_one_feed_three_batches_four_cells(tmp_path,monkeyp
     assert cells=={('rh_official',0):30,('rh_official',8):10,('blockrazor_us',0):10,('blockrazor_us',8):10}
     assert backend.feed_starts==1 and len(backend.shared_journal)==3 and backend.leases==0
     assert backend.os_checks>=5 and backend.events[-1]=='recording_deadline'
+    nonce_gate=next(g for g in backend.gates if g['name']=='fresh preflight, evidence, nonce and budget bindings')
+    assert nonce_gate['expected']=='PASS; key unopened; nonce bound to current RH pending/latest'
+    assert 'nonce 256 available' not in nonce_gate['expected']
+    assert json.loads(nonce_gate['actual'])['current_nonce']==257
 
 def test_batch_selection_allows_only_named_accepted_batch_ids_and_defaults_unchanged():
     one=FakeBackend()
@@ -102,6 +112,11 @@ def test_rehearse_matches_activate_gate_sequence_and_never_signs_or_sends():
     assert rehearsal.flow[:execute_index]==live.flow[:execute_index]
     assert 'execute_fund_subrun' not in rehearsal.flow
     assert result['status']=='REHEARSAL_READY'
+    assert result['dispatch_route_comparison']
+    assert len(result['dispatch_route_comparison'])==20
+    assert all(row['route_arms']==row['dispatch_routes']==['rh_official']
+               and row['status']=='PASS' for row in result['dispatch_route_comparison'])
+    assert rehearsal.flow.index('validate_dispatch_routes') < rehearsal.flow.index('start_single_feed_and_recorder')
     assert rehearsal.fund_calls=={'key':0,'sign':0,'send':0} and rehearsal.send_runs==0
     assert rehearsal.released and result['signing'] is False and result['broadcast'] is False
 
@@ -195,6 +210,75 @@ def test_unattended_gate_fails_closed_for_unknown_or_nonzero():
         with pytest.raises(c.C020Blocked): c.parse_unattended_count(stdout,code)
     assert c.parse_unattended_count('0\n',1)==0
 
+def test_c037_live_ledger_direct_validation_requires_today_and_binds_sha(tmp_path):
+    from datetime import datetime, timezone, timedelta
+    today=datetime.now(timezone.utc).date().isoformat()
+    carry=tmp_path/'carry.jsonl'; carry.write_bytes(b'')
+    journal=tmp_path/'shared.jsonl'; journal.write_bytes(b'')
+    ledger=tmp_path/'ledger.json'
+    ledger.write_text(json.dumps({'coverage_complete':True,'through_utc':today+'T00:00:00Z',
+        'cumulative_settled_usd':'0','today_settled_usd':'0',
+        'source_journal':{'path':str(carry),'sha256':hashlib.sha256(b'').hexdigest()}}))
+    checked=c.validate_current_budget_ledger(ledger,journal,utc_today=today)
+    assert checked['through_utc']==today+'T00:00:00Z'
+    assert checked['sha256']==hashlib.sha256(ledger.read_bytes()).hexdigest()
+    stale=(datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()
+    doc=json.loads(ledger.read_text());doc['through_utc']=stale+'T00:00:00Z'
+    ledger.write_text(json.dumps(doc))
+    with pytest.raises(c.C020Blocked,match='live shared budget ledger is stale'):
+        c.validate_current_budget_ledger(ledger,journal,utc_today=today)
+
+def test_c037_activation_budget_gate_fails_closed_on_stale_live_ledger(tmp_path):
+    from datetime import datetime, timezone, timedelta
+    yesterday=(datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()
+    carry=tmp_path/'carry.jsonl';carry.write_bytes(b'')
+    ledger=tmp_path/'ledger.json'
+    ledger.write_text(json.dumps({'coverage_complete':True,'through_utc':yesterday+'T00:00:00Z',
+        'cumulative_settled_usd':'0','today_settled_usd':'0',
+        'source_journal':{'path':str(carry),'sha256':hashlib.sha256(b'').hexdigest()}}))
+    journal=tmp_path/'shared.jsonl';journal.write_bytes(b'')
+    backend=c.ProductionBackend({'runner_path':str(ACCEPTED_PATH),
+        'probe_stop_stat_path':str(tmp_path/'PROBE_STOP'),
+        'shared_budget_ledger_path':str(ledger),'shared_journal_path':str(journal)})
+    with pytest.raises(c.C020Blocked,match='live shared budget ledger is stale'):
+        backend.check_probe_stop_and_budget()
+
+def test_c037_rehearsal_directly_validates_staged_locks_ledger_journal_and_config(tmp_path):
+    from datetime import datetime, timezone
+    today=datetime.now(timezone.utc).date().isoformat()
+    stage=tmp_path/'stage';stage.mkdir()
+    carry=stage/'budget-carry.jsonl';carry.write_bytes(b'')
+    shared=tmp_path/'live-shared.jsonl'
+    row={'run_id':'c020-c027-batch1-20261012T1615Z','nonce':256,
+         'status':'RECONCILED_NOT_ONCHAIN','spend_usd':'0'}
+    shared.write_text(json.dumps(row)+'\n')
+    (stage/'shared-journal.snapshot.jsonl').write_bytes(shared.read_bytes())
+    ledger={'coverage_complete':True,'through_utc':today+'T00:00:00Z',
+        'cumulative_settled_usd':'0','today_settled_usd':'0',
+        'source_journal':{'path':str(carry),'sha256':hashlib.sha256(b'').hexdigest()}}
+    (stage/'budget-ledger.json').write_text(json.dumps(ledger))
+    (stage/'feed.lock').touch();(stage/'wallet.lock').touch()
+    fund=stage/'fund-config.json';fund.write_text('{}')
+    (stage/'controller-config.json').write_text(json.dumps({
+        'feed_lock_path':str(stage/'feed.lock'),'wallet_lock_path':str(stage/'wallet.lock'),
+        'shared_budget_ledger_path':str(stage/'budget-ledger.json'),
+        'shared_journal_path':str(stage/'shared-journal.snapshot.jsonl'),
+        'fund_config_path':str(fund)}))
+    backend=c.RehearsalBackend({'runner_path':str(ACCEPTED_PATH),
+        'shared_journal_path':str(stage/'shared-journal.snapshot.jsonl'),
+        'shared_budget_ledger_path':str(stage/'budget-ledger.json'),
+        'fund_config_path':str(fund),
+        '_live_fund_config_sha256':hashlib.sha256(fund.read_bytes()).hexdigest(),
+        '_staged_fund_config_sha256':hashlib.sha256(fund.read_bytes()).hexdigest(),
+        '_live_shared_journal_path':str(shared)},stage_root=stage,
+        fixture=Path(__file__).with_name('fixtures-c024-golden-event.json'))
+    result=backend.verify_staged_snapshot_inputs()
+    assert result['lock_paths']=='PASS'
+    assert result['journal_sha256']==hashlib.sha256(shared.read_bytes()).hexdigest()
+    (stage/'wallet.lock').unlink()
+    with pytest.raises(c.C020Blocked,match='staged wallet_lock_path direct validation failed'):
+        backend.verify_staged_snapshot_inputs()
+
 def test_shared_budget_includes_journal_and_fails_duplicate_or_unknown_nonce(tmp_path):
     from datetime import datetime,timezone
     today=datetime.now(timezone.utc).date().isoformat(); compact=today.replace('-','')
@@ -225,6 +309,35 @@ def test_shared_budget_includes_journal_and_fails_duplicate_or_unknown_nonce(tmp
     shared.write_text(json.dumps(row(f'{compact}Tother',3,'UNKNOWN','0'))+'\n')
     with pytest.raises(c.C020Blocked,match='UNKNOWN'):
         backend.check_probe_stop_and_budget()
+
+def test_shared_budget_gate_reports_combined_carry_and_journal_totals(tmp_path):
+    from datetime import datetime,timezone,timedelta
+    today=datetime.now(timezone.utc).date().isoformat(); compact=today.replace('-','')
+    previous=(datetime.now(timezone.utc).date()-timedelta(days=1)).isoformat()
+    carry_date=(datetime.now(timezone.utc).date()-timedelta(days=2)).isoformat()
+    carry=tmp_path/'carry.jsonl'; shared=tmp_path/'shared.jsonl'
+    def row(run,nonce,status,spend):
+        return {'task_run_id':run,'nonce':nonce,'status':status,'spend_usd':spend,
+                'timestamp_utc':datetime.now(timezone.utc).isoformat(),'utc_date':today}
+    carried=row(carry_date.replace('-','')+'Tcarry',8,'SETTLED','0.0627742242384663010')
+    carried.update(timestamp_utc=carry_date+'T00:00:00Z',utc_date=carry_date)
+    carry_rows=[carried]
+    carry.write_text(''.join(json.dumps(x)+'\n' for x in carry_rows))
+    ledger={'source_journal':{'path':str(carry),'sha256':hashlib.sha256(carry.read_bytes()).hexdigest()},
+            'coverage_complete':True,'through_utc':today+'T00:00:00Z',
+            'cumulative_settled_usd':'0.0627742242384663010','today_settled_usd':'0'}
+    ledger_path=tmp_path/'ledger.json'; ledger_path.write_text(json.dumps(ledger))
+    settled=row('c020-c027-batch1-'+previous.replace('-','')+'T2013Z',256,'SETTLED','0.0011714409657720')
+    settled.update(timestamp_utc=previous+'T20:13:00Z',utc_date=previous)
+    shared.write_text(json.dumps(settled)+'\n')
+    cfg={'runner_path':str(ACCEPTED_PATH),'shared_budget_ledger_path':str(ledger_path),
+         'shared_journal_path':str(shared),'probe_stop_stat_path':str(tmp_path/'PROBE_STOP')}
+    totals=c.ProductionBackend(cfg).check_probe_stop_and_budget()
+    assert totals=={'status':'PASS','ledger_today_usd':'0','shared_journal_today_usd':'0',
+        'combined_today_usd':'0','ledger_cumulative_usd':'0.0627742242384663010',
+        'shared_journal_cumulative_usd':'0.0011714409657720',
+        'combined_cumulative_usd':'0.0639456652042383010','ledger_settled_rows':1,
+        'shared_settled_rows':1,'unresolved_nonce_count':0}
 
 def test_reconciled_not_onchain_releases_shared_nonce_at_zero_spend(tmp_path):
     from datetime import datetime,timezone
@@ -379,7 +492,7 @@ def test_production_backend_uses_real_source_recorder_and_immutable_runner_offli
         config={'gas_limit':21000,'gas_hard_limit':70000,'gas_margin':1000,'max_fee_gwei':'1','reserve_factor':'1',
                 'eth_usd_upper_bound':'2500','prior_spent':'0','cumulative_spent':'0','starting_nonce':5,
                 'timeout_seconds':1,'confirmations':1,'fee_refresh_threshold_gwei':'0.005',
-                'eoa':'0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A'},
+                'eoa':'0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A','route_arms':['rh_official']},
         target_pool=[pool],adapter=object(),trigger_source=source,journal=object())
     try:
         assert type(accepted).__name__=='R028TriggerRunner'
@@ -457,6 +570,28 @@ def test_runner_sha_is_pinned_and_local_old_runner_rejected(tmp_path):
     old.write_bytes(b'old immutable runner 99f9')
     with pytest.raises(c.C020Blocked,match='SHA mismatch'): c.verify_accepted_runner(old)
 
+def test_t028_dispatch_routes_are_rejected_against_rh_official_authorization():
+    assert c.compare_dispatch_routes(['rh_official'],['rh_official'])['status']=='PASS'
+    with pytest.raises(c.C020Blocked,match='dispatch route set differs'):
+        c.compare_dispatch_routes(['rh_official'],['eira_az3','blockrazor_us'])
+
+def test_production_route_preflight_rejects_batch_outside_fund_arms(tmp_path):
+    fund=tmp_path/'fund.json'
+    fund.write_text(json.dumps({'route_arms':['rh_official'],
+        'c020_batch_policy':{'route_arms':['rh_official']}}))
+    backend=c.ProductionBackend({'runner_path':str(ACCEPTED_PATH),'fund_config_path':str(fund)})
+    batch={'id':'t028','n':1,'routes':['eira_az3'],'delays_ms':[0]}
+    with pytest.raises(c.C020Blocked,match='exceeds route_arms'):
+        backend.validate_dispatch_routes([batch])
+
+def test_production_route_preflight_requires_policy_and_runtime_arms_to_match(tmp_path):
+    fund=tmp_path/'fund.json'
+    fund.write_text(json.dumps({'route_arms':['rh_official'],
+        'c020_batch_policy':{'route_arms':['eira_az3']}}))
+    backend=c.ProductionBackend({'runner_path':str(ACCEPTED_PATH),'fund_config_path':str(fund)})
+    with pytest.raises(c.C020Blocked,match='disagree with batch policy'):
+        backend.validate_dispatch_routes(c.build_plan()[:1])
+
 def test_exact_immutable_99f9_runner_digest_is_rejected(monkeypatch,tmp_path):
     old=tmp_path/'immutable-99f9-runner.py'; old.write_bytes(b'read-only digest fixture')
     monkeypatch.setattr(c,'sha256',lambda _path:'99f9b55042f9e6a3a1f4afb604cddc7bc5c275f6beecd1b9da4f5faed93b25ef')
@@ -483,7 +618,8 @@ def test_constructs_actual_immutable_accepted_r028_class_without_transport_io():
     accepted=ACCEPTED_PATH
     assert c.verify_accepted_runner(accepted)==c.ACCEPTED_RUNNER_SHA256
     batch=c.build_plan()[1]
-    runner=c.build_accepted_runner(accepted,batch,config={'gas_limit':21000,'gas_hard_limit':21000},
+    runner=c.build_accepted_runner(accepted,batch,config={'gas_limit':21000,'gas_hard_limit':21000,
+        'route_arms':['rh_official','blockrazor_us']},
         target_pool='0x'+'11'*20,adapter=object(),trigger_source=object(),journal=object())
     try:
         assert runner.max_triggers==20

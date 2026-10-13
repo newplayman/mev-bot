@@ -54,3 +54,8 @@
 - T-031：manifest `d659103e` 登记新 controller；新机 32/32 SHA、30/30 闸 PASS、20/20 rh_official、预算合计显示正确、nonce 257/257。
 - 一级实跑：runner 40 / reconcile 36 / r011 30 / liq 63 passed；20 笔 real_cadence E2E 1 passed（610 s，C034 版）。
 - 最终 SHA：controller `73b7e507d50915f7`、runner `e194f6471193a86e`、transport `2d8a3f4d187cc786`、funds_path `d85b8ccfd25aa1ab`、runpack `4085c721fdabbed7`、reconcile `da827ee478876a57`、generator `7ebb346b7856f2e2`、manifest `d659103efdbfb164`；live config `…/output/t031/c020-live-controller-config.json` `53f6ab8a1c0a2931`、fund config `25c02b44abbdeeca`。
+
+## C037-R2 一级终审（2026-10-13 ~05:20Z）——ACCEPT，授权原文 v4
+- 一级新机直验：live config `444c6819`（生产锁两条）、live 账本 `02bdfef0` through_utc=2026-10-13T00:00:00Z、workspace controller `ff044a63`；演练输出含 live 账本直验闸（carry \$0.0627742 + shared → 合计 \$0.0639457）。
+- 一级本地实跑：runner 40 / reconcile 36 / r011 30 / liq 66 passed（1 deselected）；manifest `4d5032b7` 登记 controller `ff044a63`。
+- v4 原文须在 2026-10-13 UTC 内执行；跨日须先重建账本再授权。

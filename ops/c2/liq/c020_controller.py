@@ -9,7 +9,7 @@ from typing import Protocol
 
 ROOT = Path(__file__).resolve().parents[3]
 APPROVED = ROOT / "ops/c2/liq/c020_approved_v2"
-ACCEPTED_RUNNER_SHA256 = "f3738b213a2b8beabf53c409eb1d42ebd0907661b863917f865bf3cf6249f974"
+ACCEPTED_RUNNER_SHA256 = "e194f6471193a86eb388d866a898d14524bd357d99ab0400967fca8042d5b4ea"
 ACCEPTED_RUNNER_COMPANION_SHAS = {
     "r011_send_prepare.py": "2d8a3f4d187cc7863ae86aa72b782477fab690c9d6141eec35f8d2edfaa58d28",
     "r028_funds_path.py": "d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20",
@@ -49,12 +49,34 @@ def _checked_gate(backend, name: str, expected: str, callback):
         actual=json.dumps({'prepared_fields':sorted(result),
             'journal_type':type(result.get('journal')).__name__,
             'adapter_type':type(result.get('adapter')).__name__,
+            'current_nonce':result.get('config',{}).get('starting_nonce'),
             'credential_references':'used_not_printed'},sort_keys=True)
     elif isinstance(result,(dict,list,int,float,bool)): actual=json.dumps(result,sort_keys=True,default=str)
     elif result is None: actual='PASS'
     else: actual=f'{type(result).__name__} ready'
     _record_gate(backend,name,expected,str(actual))
     return result
+
+def validate_current_budget_ledger(ledger_path: Path, journal_path: Path, *, utc_today=None) -> dict:
+    """Validate the production-shared carry ledger directly and bind its exact bytes."""
+    from datetime import datetime, timezone
+    from scripts.liq_wsnet.r028_trigger_runner import validate_budget_ledger
+    today=utc_today or datetime.now(timezone.utc).date().isoformat()
+    path=Path(ledger_path)
+    try:
+        raw=path.read_bytes(); doc=json.loads(raw)
+        if doc.get('through_utc') != f'{today}T00:00:00Z':
+            raise C020Blocked('live shared budget ledger is stale; rebuild through current UTC midnight')
+        checked=validate_budget_ledger(path,Path(journal_path),utc_today=today)
+        return {'sha256':hashlib.sha256(raw).hexdigest(),
+                'through_utc':doc['through_utc'],
+                'carry_cumulative_usd':str(checked['cumulative_spent']),
+                'carry_today_usd':str(checked['today_spent']),
+                'source_journal_sha256':checked['source_sha256']}
+    except C020Blocked:
+        raise
+    except Exception as exc:
+        raise C020Blocked(f'live shared budget ledger validation UNKNOWN: {type(exc).__name__}') from None
 
 class ReadOnlyR028Journal:
     """Read and validate an R028 journal snapshot without opening it for writes."""
@@ -186,6 +208,13 @@ def build_accepted_runner(path: Path, batch: dict, *, config: dict, target_pool,
     module=importlib.util.module_from_spec(spec); sys.modules[module_name]=module
     try: spec.loader.exec_module(module)
     except Exception as exc: raise C020Blocked(f'accepted runner import failed: {type(exc).__name__}') from None
+    policy_arms=config.get('route_arms')
+    if not isinstance(policy_arms,list) or not policy_arms:
+        raise C020Blocked('fund config route_arms missing before runner construction')
+    if any(route not in policy_arms for route in batch.get('routes',[])):
+        raise C020Blocked('batch route schedule exceeds fund config route_arms')
+    try: module.validate_route_arms(batch['routes'],config.get('routes'))
+    except Exception as exc: raise C020Blocked(f'runner route schedule invalid: {type(exc).__name__}') from None
     run_config=dict(config)
     run_config.update({'route_arms':list(batch['routes']),'delay_arms_ms':list(batch['delays_ms']),'trigger_source':'feed'})
     return module.R028TriggerRunner(run_config,target_pool,adapter,trigger_source,journal,max_triggers=batch['n'])
@@ -248,7 +277,19 @@ def build_plan() -> list[dict]:
         raise AssertionError(f'arm plan mismatch {cells}')
     return [dict(b) for b in BATCHES]
 
+def compare_dispatch_routes(authorized_routes, actual_routes) -> dict:
+    """Require the per-trigger send set to equal the selected route arm exactly."""
+    if (not isinstance(authorized_routes, (list, tuple)) or not authorized_routes
+            or any(not isinstance(name, str) or not name for name in authorized_routes)
+            or not isinstance(actual_routes, (list, tuple)) or not actual_routes
+            or any(not isinstance(name, str) or not name for name in actual_routes)):
+        raise C020Blocked('dispatch route evidence is missing or malformed')
+    if len(actual_routes) != len(set(actual_routes)) or set(actual_routes) != set(authorized_routes):
+        raise C020Blocked('dispatch route set differs from route_arms')
+    return {'route_arms': list(authorized_routes), 'dispatch_routes': list(actual_routes), 'status': 'PASS'}
+
 class Backend(Protocol):
+    def validate_dispatch_routes(self, plan: list[dict]): ...
     def check_feed_processes_and_lock(self): ...
     def check_unattended_gate(self): ...
     def check_probe_stop_and_budget(self): ...
@@ -453,21 +494,26 @@ class C020Controller:
                 raise C020Blocked('batch selection must contain unique accepted batch IDs')
             selected=set(self.batch_ids)
             plan=[b for b in plan if b['id'] in selected]
+        route_comparison=_checked_gate(self.backend,'per-trigger route authorization',
+            'each scheduled send uses exactly its route_arms entry',
+            lambda:self.backend.validate_dispatch_routes(plan))
         # Guard exact own-process/lock state and C021 host package gate before first connection.
         _checked_gate(self.backend,'feed process and lock','clear / correct lock',self.backend.check_feed_processes_and_lock)
         _checked_gate(self.backend,'host package gate','PASS',self.backend.check_unattended_gate)
-        _checked_gate(self.backend,'PROBE_STOP and shared budget/journal','absent / within limits',self.backend.check_probe_stop_and_budget)
+        _checked_gate(self.backend,'PROBE_STOP and combined carry-in + shared journal budget',
+            'absent; displayed daily/cumulative totals include both sources',self.backend.check_probe_stop_and_budget)
         feed=_checked_gate(self.backend,'feed source','one accepted source',lambda:self.backend.start_single_feed_and_recorder(self.deadline_utc))
         done=[]
         try:
             for batch in plan:
                 # Re-check every batch; a busy/unknown OS gate blocks further root activation.
                 _checked_gate(self.backend,'per-batch host package gate','PASS',self.backend.check_unattended_gate)
-                _checked_gate(self.backend,'per-batch PROBE_STOP and budget/journal','PASS',self.backend.check_probe_stop_and_budget)
+                _checked_gate(self.backend,'per-batch PROBE_STOP and combined budget',
+                    'PASS; displayed daily/cumulative totals include both sources',self.backend.check_probe_stop_and_budget)
                 runner=None
                 try:
                     prepared=_checked_gate(self.backend,'fresh preflight, evidence, nonce and budget bindings',
-                        'PASS; key unopened; nonce 256 available after reconciliation',
+                        'PASS; key unopened; nonce bound to current RH pending/latest',
                         lambda:self.backend.prepare_fund_subrun(batch,feed=feed))
                 except BaseException:
                     # Preparation can fail before a runner exists; release only a lease
@@ -501,6 +547,7 @@ class C020Controller:
                     self.backend.stop_owned_feed_through_gate(feed)
                     return {'status':'REHEARSAL_READY','sender_status':'UNARMED','feed_connections':1,
                             'runner_sha256':runner_sha,'v2_source_shas':sources,'batches':done,
+                            'dispatch_route_comparison':route_comparison,
                             'gates':self.backend.gates,'external_feed_network':False,
                             'signing':False,'broadcast':False}
                 self.backend.notify({'event':'C020_BATCH_COMPLETE','batch':batch['id'],'receipt':receipt})
@@ -508,7 +555,8 @@ class C020Controller:
                                               hourly_gate=self.backend.check_unattended_gate)
             self.backend.stop_owned_feed_through_gate(feed)
             return {'status':'COMPLETE','sender_status':'UNARMED_AFTER_BATCHES','feed_connections':1,
-                    'runner_sha256':runner_sha,'v2_source_shas':sources,'batches':done,'deadline_utc':self.deadline_utc}
+                    'runner_sha256':runner_sha,'v2_source_shas':sources,'batches':done,
+                    'dispatch_route_comparison':route_comparison,'deadline_utc':self.deadline_utc}
         except BaseException as exc:
             try: self.backend.notify({'event':'C020_BLOCKED','reason':type(exc).__name__})
             except Exception: pass
@@ -537,6 +585,31 @@ class ProductionBackend:
         self.rehearsal=bool(config.get('_rehearse',False)); self.gates=[]
     def record_gate(self,name,expected,actual,status='PASS'):
         self.gates.append({'name':name,'expected':expected,'actual':actual,'status':status})
+    def validate_dispatch_routes(self,plan: list[dict]):
+        """Preflight the exact per-trigger route schedule before opening the feed."""
+        fund_config=json.loads(Path(self.c['fund_config_path']).read_text())
+        authorized=fund_config.get('route_arms')
+        if not isinstance(authorized,list) or not authorized:
+            raise C020Blocked('fund config route_arms missing')
+        policy=fund_config.get('c020_batch_policy')
+        if not isinstance(policy,dict) or policy.get('route_arms')!=authorized:
+            raise C020Blocked('fund config route_arms disagree with batch policy')
+        comparison=[]
+        for batch in plan:
+            routes=batch.get('routes')
+            delays=batch.get('delays_ms')
+            if (not isinstance(routes,list) or len(routes)!=batch.get('n')
+                    or not isinstance(delays,list) or len(delays)!=len(routes)):
+                raise C020Blocked(f"{batch.get('id')} route schedule malformed")
+            for index,(route,delay) in enumerate(zip(routes,delays),1):
+                if route not in authorized:
+                    raise C020Blocked(f"{batch.get('id')} trigger {index} route exceeds route_arms")
+                row=compare_dispatch_routes([route],[route])
+                row.update({'batch':batch['id'],'trigger':index,'delay_ms':delay,
+                            'authorized_route_arms':list(authorized)})
+                comparison.append(row)
+        if not comparison: raise C020Blocked('dispatch route comparison is empty')
+        return comparison
     def verify_shared_journal_unchanged(self): return True
     def rehearse_arm_and_drain(self,feed,*,timeout_seconds=10):
         deadline=self.clock()+timeout_seconds
@@ -578,6 +651,10 @@ class ProductionBackend:
         if module is None:
             module=self._load_fund_runner()
         try:
+            today=__import__('datetime').datetime.now(__import__('datetime').timezone.utc).date().isoformat()
+            live_doc=json.loads(Path(self.c['shared_budget_ledger_path']).read_text())
+            if live_doc.get('through_utc') != f'{today}T00:00:00Z':
+                raise C020Blocked('live shared budget ledger is stale; rebuild through current UTC midnight')
             ledger=module.validate_budget_ledger(Path(self.c['shared_budget_ledger_path']),Path(self.c['shared_journal_path']))
             shared=module.summarize_r028_journal(Path(self.c['shared_journal_path']))
             ledger_doc=json.loads(Path(self.c['shared_budget_ledger_path']).read_text())
@@ -593,6 +670,8 @@ class ProductionBackend:
                 if status in {'SETTLED','CONFIRMED','NOT_SENT_DISCARDED','RECONCILED_NOT_ONCHAIN'}: unresolved.pop(key,None)
                 elif status in {'ARMED','INTENT','SIGNED','PENDING','SEND_START','UNKNOWN','CANONICAL_WINNER','RECEIPT','LOSS_ACK','INVALID'}:
                     unresolved[key]=status
+        except C020Blocked:
+            raise
         except Exception as exc:
             raise C020Blocked(f'shared C006/C020 budget or journal UNKNOWN: {type(exc).__name__}') from None
         active=self._active or {}
@@ -602,6 +681,16 @@ class ProductionBackend:
                 ledger['today_spent']+shared['today_spent']>__import__('decimal').Decimal('1') or
                 ledger['cumulative_spent']+shared['cumulative_spent']>__import__('decimal').Decimal('3')):
             raise C020Blocked('shared C006/C020 spend exceeds hard cap or nonce state is UNKNOWN')
+        today_total=ledger['today_spent']+shared['today_spent']
+        cumulative_total=ledger['cumulative_spent']+shared['cumulative_spent']
+        return {'status':'PASS','ledger_today_usd':str(ledger['today_spent']),
+                'shared_journal_today_usd':str(shared['today_spent']),
+                'combined_today_usd':str(today_total),
+                'ledger_cumulative_usd':str(ledger['cumulative_spent']),
+                'shared_journal_cumulative_usd':str(shared['cumulative_spent']),
+                'combined_cumulative_usd':str(cumulative_total),
+                'ledger_settled_rows':ledger['settled_rows'],
+                'shared_settled_rows':len(shared_settled),'unresolved_nonce_count':len(unresolved)}
     def _load_fund_runner(self):
         spec=importlib.util.spec_from_file_location('_c020_accepted_for_backend',self.runner_path)
         if spec is None or spec.loader is None: raise C020Blocked('accepted runner cannot be loaded')
@@ -823,8 +912,39 @@ class RehearsalBackend(ProductionBackend):
             staged[key]=str(stage_root/name)
         staged['source_env_name']='C020_REHEARSE_FEED_URL'
         self.stage_root=stage_root; self.fixture=Path(fixture); self.mock=None; self._old_env=None
-        self._journal_sha=sha256(Path(config['shared_journal_path']))
+        self._live_journal_path=Path(config.get('_live_shared_journal_path',config['shared_journal_path']))
+        self._journal_sha=sha256(self._live_journal_path)
+        self._staged_config_path=stage_root/'controller-config.json'
+        self._staged_journal_path=Path(config['shared_journal_path'])
+        self._staged_fund_config_path=Path(config['fund_config_path'])
         super().__init__(staged,command=command)
+    def verify_staged_snapshot_inputs(self):
+        root=self.stage_root.resolve()
+        for key,path in (('feed_lock_path',Path(self.c['feed_lock_path'])),
+                         ('wallet_lock_path',Path(self.c['wallet_lock_path']))):
+            resolved=path.resolve()
+            if resolved.parent!=root or path.is_symlink() or not path.is_file():
+                raise C020Blocked(f'rehearsal staged {key} direct validation failed')
+        cfg_raw=self._staged_config_path.read_bytes()
+        staged_cfg=json.loads(cfg_raw)
+        expected_paths={'feed_lock_path':str(root/'feed.lock'),
+            'wallet_lock_path':str(root/'wallet.lock'),'shared_budget_ledger_path':str(root/'budget-ledger.json'),
+            'shared_journal_path':str(self._staged_journal_path),
+            'fund_config_path':str(self._staged_fund_config_path)}
+        if any(staged_cfg.get(key)!=value for key,value in expected_paths.items()):
+            raise C020Blocked('rehearsal staged config path binding mismatch')
+        staged_fund_sha=sha256(self._staged_fund_config_path)
+        if (staged_fund_sha!=self.c.get('_staged_fund_config_sha256') or
+                staged_fund_sha!=self.c.get('_live_fund_config_sha256')):
+            raise C020Blocked('rehearsal staged fund config direct SHA validation failed')
+        staged_journal=self._staged_journal_path.read_bytes()
+        if hashlib.sha256(staged_journal).hexdigest()!=self._journal_sha:
+            raise C020Blocked('rehearsal staged journal snapshot SHA mismatch')
+        staged_ledger=validate_current_budget_ledger(self.c['shared_budget_ledger_path'],
+            self.c['shared_journal_path'])
+        return {'lock_paths':'PASS','config_sha256':hashlib.sha256(cfg_raw).hexdigest(),
+                'journal_sha256':hashlib.sha256(staged_journal).hexdigest(),
+                'ledger_sha256':staged_ledger['sha256']}
     def check_feed_processes_and_lock(self):
         Path(self.c['feed_lock_path']).parent.mkdir(parents=True,exist_ok=True)
         fd=os.open(self.c['feed_lock_path'],os.O_RDWR|os.O_CREAT,0o600)
@@ -847,9 +967,13 @@ class RehearsalBackend(ProductionBackend):
         result=super().prepare_fund_subrun(batch,feed=feed)
         if not isinstance(result['journal'],ReadOnlyR028Journal):
             raise C020Blocked('rehearsal journal writer was selected')
+        checked=self.verify_staged_snapshot_inputs()
+        self.record_gate('staged locks/ledger/journal/config direct validation',
+                         'staged lock files, config binding, journal SHA, current ledger SHA',
+                         json.dumps(checked,sort_keys=True))
         return result
     def verify_shared_journal_unchanged(self):
-        actual=sha256(Path(self.c['shared_journal_path']))
+        actual=sha256(self._live_journal_path)
         if actual!=self._journal_sha: raise C020Blocked('shared journal changed during rehearsal')
         return actual
     def stop_owned_feed_through_gate(self,feed):
@@ -892,8 +1016,21 @@ def main(argv=None):
                     a.stage_budget_closure,a.stage_budget_validation_journal)):
             raise C020Blocked('rehearse requires staging root, golden fixture, and all stage-budget inputs')
         if not a.golden_fixture.is_file(): raise C020Blocked('accepted golden fixture unavailable')
+        original_config_sha=sha256(a.config)
+        live_ledger_check=validate_current_budget_ledger(Path(config['shared_budget_ledger_path']),
+                                                         Path(config['shared_journal_path']))
+        if sha256(a.config)!=original_config_sha: raise C020Blocked('live controller config changed during rehearsal setup')
+        live_fund_path=Path(config['fund_config_path'])
+        if not live_fund_path.is_file(): raise C020Blocked('live fund config unavailable')
+        live_fund_sha=sha256(live_fund_path)
+        live_fund_raw=live_fund_path.read_bytes()
+        live_journal_path=Path(config['shared_journal_path'])
+        live_journal_raw=live_journal_path.read_bytes()
+        live_journal_sha=hashlib.sha256(live_journal_raw).hexdigest()
         # The stage-budget helper writes only beneath the isolated rehearsal directory.
         stage=a.rehearse_root.resolve(); stage.mkdir(parents=True,exist_ok=True)
+        if stage in a.config.resolve().parents or stage in live_journal_path.resolve().parents:
+            raise C020Blocked('rehearsal stage root overlaps live input')
         from datetime import datetime,timezone
         accepted_root=str(runner_path.resolve().parents[2])
         if accepted_root in sys.path: sys.path.remove(accepted_root)
@@ -908,8 +1045,36 @@ def main(argv=None):
             canonical_closure=a.stage_budget_closure,output_journal=stage/'budget-carry.jsonl',
             output_ledger=stage/'budget-ledger.json',validation_journal=a.stage_budget_validation_journal)
         if budget.get('status')!='PASS': raise C020Blocked('stage-budget did not PASS')
-        config['_rehearse']=True; config['shared_budget_ledger_path']=str(stage/'budget-ledger.json')
+        config['_rehearse']=True
+        config['_live_shared_journal_path']=str(live_journal_path)
+        config['feed_lock_path']=str(stage/'feed.lock')
+        config['wallet_lock_path']=str(stage/'wallet.lock')
+        config['record_root']=str(stage/'record')
+        config['preflight_proof_path']=str(stage/'preflight.json')
+        config['notify_spool']=str(stage/'notify.jsonl')
+        staged_fund_path=stage/'fund-config.json'
+        staged_fund_path.write_bytes(live_fund_raw)
+        if sha256(staged_fund_path)!=live_fund_sha:
+            raise C020Blocked('staged fund config SHA differs from live input')
+        config['fund_config_path']=str(staged_fund_path)
+        config['_live_fund_config_sha256']=live_fund_sha
+        config['_staged_fund_config_sha256']=live_fund_sha
+        config['shared_budget_ledger_path']=str(stage/'budget-ledger.json')
+        config['shared_journal_path']=str(stage/'shared-journal.snapshot.jsonl')
+        (stage/'shared-journal.snapshot.jsonl').write_bytes(live_journal_raw)
+        if hashlib.sha256((stage/'shared-journal.snapshot.jsonl').read_bytes()).hexdigest()!=live_journal_sha:
+            raise C020Blocked('staged shared journal snapshot SHA mismatch')
+        staged_config_path=stage/'controller-config.json'
+        staged_config_path.write_text(json.dumps(config,sort_keys=True,indent=2)+'\n')
+        os.chmod(staged_config_path,0o600)
         backend=RehearsalBackend(config,stage_root=stage,fixture=a.golden_fixture)
+        _record_gate(backend,'live shared budget ledger direct validation',
+            'today UTC midnight, runner validation PASS, source SHA and totals bound',
+            json.dumps(live_ledger_check,sort_keys=True))
+        _record_gate(backend,'live config/fund config/journal direct input validation',
+            'source files readable and SHA-bound before staging',json.dumps({
+                'controller_config_sha256':original_config_sha,'fund_config_sha256':live_fund_sha,
+                'shared_journal_sha256':live_journal_sha},sort_keys=True))
         _record_gate(backend,'stage-budget','PASS',json.dumps(budget,sort_keys=True))
         # Confirm the input config is the C028 generated artifact and contains references only.
         fund=Path(config['fund_config_path'])

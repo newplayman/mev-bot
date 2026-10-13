@@ -54,3 +54,12 @@
 - **按链核算**：某条链的节点成本由该链上**所有**策略 / 研究线全队分摊（例：RH 节点 \$16.8/天 由 R-046、探针、爆发期权、C036 等 RH 线共同承担，不压在单一策略上）。
 - 该链日常成本 = 专用 RPC 开销 + 专用 VPS / 节点开销；与其他链共用、占用不大的 VPS 记为 0。
 - **只有当该链日常成本（年化）> 该链所有策略年均收益之和时，才关闭这条链的研究与运行。** 否则保留（结网）。不得按单一策略或单日数字关停。
+
+## 执行层切换（用户 2026-10-13 ~05:25Z，取代 §1 的 agy / Haiku 顺序）
+- **二级 = codex CLI `gpt-6.1-sol`**（liq / gen：high；nevm：medium），会话名仍是 `c2-liq / c2-gen / c2-nevm`，由 `ops/c2/bin/c2 up <线>` 启动（用户本人执行）。一级照旧用 `c2 send / c2 peek` 与二级通信；转发器、patrol 不变。
+- **三级 = codex CLI `gpt-6-luna` high**，一次性非交互运行：
+  `env CODEX_HOME="$T2_ROOT/home" TMPDIR="$T2_ROOT/tmp" codex exec -C <独立 worktree> -c model=gpt-6-luna -c model_reasoning_effort=high "<自包含 spec>" > <log> 2>&1 &`
+  每派一个都要挂退出守护（`until ! kill -0 <PID>; do sleep 30; done; t2-notify "[DONE]/[BLOCKED] <任务号> 执行器已退出"`），并写进 TASKS（执行器、PID、截止）。
+- agy / Haiku 不再作为默认执行器（仅当 codex 额度耗尽时报一级再定）。
+- **真实交易 / 签名 / 广播 / 部署** 仍只在 `t2-liq` / `t2-c112` 两个 codex 窗口执行，且只认用户本人当轮授权；二级不得向它们下达开批 / 不开批类指令。
+- 额度：codex 账户于每日 UTC 0 点重置，当日额度可放开使用。

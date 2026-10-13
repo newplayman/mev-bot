@@ -110,6 +110,9 @@ def validate_live_config(config: dict) -> dict:
         raise RunnerError("trusted router and swap-selector registry required")
     if set(config.get("routes", {})) != set(r011.ROUTES):
         raise RunnerError("R011C route schema must include EIRA, BlockRazor, and canonical-only reference")
+    route_arms = config.get("route_arms")
+    if route_arms is not None:
+        route_arms = validate_route_arms(route_arms, config["routes"])
     for route_name in R028_ROUTES:
         route = config["routes"][route_name]
         if route.get("send_method") != "eth_sendRawTransaction" or not r011._contains_raw_tx(route.get("send_params")):
@@ -118,6 +121,20 @@ def validate_live_config(config: dict) -> dict:
     # The small nonzero matchup tuple satisfies its shape check; R028 reserves by triggers below.
     config["pair_counts"] = [1, 1, 1]
     return r011.validate_live_config(config, acknowledged=True)
+
+
+def validate_route_arms(route_arms, routes=None) -> tuple[str, ...]:
+    """Validate the exact route set a caller authorizes for each C020 send."""
+    if (not isinstance(route_arms, list) or not route_arms
+            or any(not isinstance(name, str) or name not in r011.ROUTES for name in route_arms)):
+        raise RunnerError("route_arms must be a non-empty list of supported route names")
+    if routes is not None:
+        for name in route_arms:
+            route = routes.get(name)
+            if (not isinstance(route, dict) or route.get("send_method") != "eth_sendRawTransaction"
+                    or not r011._contains_raw_tx(route.get("send_params"))):
+                raise RunnerError(f"authorized route is not send-capable: {name}")
+    return tuple(route_arms)
 
 
 def validate_trigger(value: dict, target_pool: str | list[str] | set[str], trusted_router_selectors=None) -> PoolTrigger:
@@ -419,6 +436,8 @@ class R028TriggerRunner:
         self.results_path = results_path
         self.scheduled_mode = scheduled_mode
         self.r046_triggered_mode = r046_triggered_mode
+        self.route_arms = (validate_route_arms(config["route_arms"])
+                           if "route_arms" in config else None)
         self.seed = seed
         self.r046_window = r046_window
         if r046_triggered_mode:
@@ -539,6 +558,19 @@ class R028TriggerRunner:
             if not 0 <= index < len(self._r046_routes):
                 raise RunnerError("R046 route allocation index outside seeded schedule")
             name = self._r046_routes[index]
+            if self.route_arms is not None and name not in self.route_arms:
+                raise RunnerError("R046 selected route is outside route_arms")
+            state = self.adapter.warm_status(name)
+            if (not state.get("socket_alive") or not state.get("connection_reused")
+                    or state.get("warm_seconds", 0) < 1.0 or state.get("limiter_wait_seconds", 0) > 0.005):
+                raise RunnerError(f"{name} persistent warm socket gate failed; no reconnect/retry")
+            return (name,)
+        if self.route_arms is not None:
+            nonce0 = self.config.get("starting_nonce")
+            index = self._current_nonce - nonce0 if type(nonce0) is int and type(self._current_nonce) is int else -1
+            if not 0 <= index < len(self.route_arms):
+                raise RunnerError("route_arms index is outside the authorized send schedule")
+            name = self.route_arms[index]
             state = self.adapter.warm_status(name)
             if (not state.get("socket_alive") or not state.get("connection_reused")
                     or state.get("warm_seconds", 0) < 1.0 or state.get("limiter_wait_seconds", 0) > 0.005):
@@ -554,6 +586,14 @@ class R028TriggerRunner:
         return R028_ROUTES
 
     def _send_routes(self, routes, raw, tx_hash, nonce):
+        if self.route_arms is not None:
+            nonce0 = self.config.get("starting_nonce")
+            index = self._current_nonce - nonce0 if type(nonce0) is int and type(self._current_nonce) is int else -1
+            expected = (self._r046_routes[index:index + 1] if self.r046_triggered_mode
+                        and 0 <= index < len(self._r046_routes)
+                        else ((self.route_arms[index],) if 0 <= index < len(self.route_arms) else ()))
+            if tuple(routes) != tuple(expected):
+                raise RunnerError("dispatch route set differs from route_arms; no send attempted")
         errors = {}
         outputs = {}
         cycle_started = self.clock()

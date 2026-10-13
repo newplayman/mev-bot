@@ -91,6 +91,30 @@ def test_br_throttle_uses_eira_only_below_six_seconds():
     r.last_br_send_mono = 3
     assert r._choose_routes() == runner.R028_ROUTES
 
+def test_authorized_route_arm_selects_only_rh_official():
+    class Adapter(FakeAdapter):
+        def __init__(self): super().__init__(); self.warmed=[]
+        def warm_status(self,name):
+            self.warmed.append(name)
+            return super().warm_status(name)
+    adapter=Adapter(); cfg={**full_config(),'starting_nonce':256,'route_arms':['rh_official']}
+    obj=runner.R028TriggerRunner(cfg,POOL,adapter,None,FakeJournal(),max_triggers=1)
+    obj._current_nonce=256
+    assert obj._choose_routes()==('rh_official',)
+    assert adapter.warmed==['rh_official']
+
+def test_route_arm_mismatch_is_rejected_before_any_journal_or_send():
+    class Adapter(FakeAdapter):
+        def __init__(self): super().__init__(); self.sent=[]
+        def send(self,*args,**kwargs): self.sent.append(args); return super().send(*args,**kwargs)
+    adapter=Adapter(); journal=FakeJournal()
+    cfg={**full_config(),'starting_nonce':256,'route_arms':['rh_official']}
+    obj=runner.R028TriggerRunner(cfg,POOL,adapter,None,journal,max_triggers=1)
+    obj._current_nonce=256
+    with pytest.raises(runner.RunnerError,match='dispatch route set differs'):
+        obj._send_routes(('eira_az3','blockrazor_us'),b'fake-raw','0x'+'ab'*32,256)
+    assert adapter.sent==[] and journal.rows==[]
+
 
 def test_initial_campaign_bounds_are_fail_closed():
     class FakeAdapter:

@@ -8,22 +8,23 @@ ART="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude
 T2_ROOT="/Volumes/My Passport/Local-Migrations/codex-t2"
 cmd="${1:-}"; line="${2:-}"
 case "$line" in
-  liq)  MODEL=opus;   EFFORT=high ;;
-  gen)  MODEL=opus;   EFFORT=medium ;;
-  nevm) MODEL=sonnet; EFFORT=high ;;
+  liq)  MODEL=gpt-6.1-sol; EFFORT=high ;;
+  gen)  MODEL=gpt-6.1-sol; EFFORT=high ;;
+  nevm) MODEL=gpt-6.1-sol; EFFORT=medium ;;
   *) echo "usage: c2 up|send|peek <liq|gen|nevm> ..." >&2; exit 1 ;;
 esac
 S="c2-$line"
 case "$cmd" in
   up)
     tmux has-session -t "$S" 2>/dev/null && { echo "session $S already exists" >&2; exit 1; }
-    BOOT="你是二级指挥 c2-${line}。先读 ops/c2/PROTOCOL_C2_CN.md、ops/c2/${line}/ROLE_CN.md 和 ops/c2/${line}/INBOX.md，按 INBOX 最新指令执行。"
+    BOOT="你是二级指挥 c2-${line}（codex）。先读 ops/c2/PROTOCOL_C2_CN.md（含末节执行层切换与判定纪律）、ops/c2/${line}/ROLE_CN.md、ops/c2/${line}/INBOX.md 末三节，以及 ops/c2/${line}/ 下最新的 HANDOFF_*.md，核对其中 PID 后接续；三级用 codex gpt-6-luna high。"
     if [[ "${3:-}" == "--dry-run" ]]; then
-      echo "tmux new-session -d -s $S -c ART env T2_NAME=c$line ... claude --model $MODEL --effort $EFFORT --permission-mode auto -n $S \"$BOOT\""; exit 0
+      echo "tmux new-session -d -s $S -c ART env CODEX_HOME=T2_ROOT/home T2_NAME=c$line ... codex -C ART -c model=$MODEL -c model_reasoning_effort=$EFFORT \"$BOOT\""; exit 0
     fi
+    # 2026-10-13 user: tier-2 = codex CLI gpt-6.1-sol (was Claude CLI); session names unchanged so relay/patrol/c2 send keep working
     tmux new-session -d -s "$S" -x 200 -y 50 -c "$ART" \
-      env T2_NAME="c$line" T2_ROOT="$T2_ROOT" T2_ART="$ART" PATH="$T2_ROOT/bin:$HOME/.local/bin:$PATH" \
-      claude --model "$MODEL" --effort "$EFFORT" --permission-mode auto -n "$S" "$BOOT"
+      env CODEX_HOME="$T2_ROOT/home" T2_NAME="c$line" T2_ROOT="$T2_ROOT" T2_ART="$ART" TMPDIR="$T2_ROOT/tmp" PATH="$T2_ROOT/bin:$HOME/.local/bin:$PATH" \
+      codex -C "$ART" -c model="$MODEL" -c model_reasoning_effort="$EFFORT" "$BOOT"
     echo "launched $S ($MODEL/$EFFORT)" ;;
   send)
     shift 2; msg="$*"
