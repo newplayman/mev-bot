@@ -249,3 +249,65 @@
 - 一级实跑：`tests/test_r011_send_prepare.py` + `tests/test_r028_trigger_runner.py` 67 passed；`ops/c2/liq/tests/ -k 'not real_cadence'` 47 passed；codex 回放 827 触发 / 11 解析失败 / dispatch_error=null。
 - 逐行看过此前失败的两项 transport 测试，断言没有放松：对端已关闭的旧连接上 0 次请求、新连接恰好 1 次；429 时读请求退避重试（0.25 / 0.5 s），发送只 1 次、不睡眠、抛 GateError。夹具改为 EOF（recv 返回 b""）更贴近真实情况。
 - 待用户授权的最终版 SHA：controller `56692da865738ff1…`、候选 runner `r028_trigger_runner.py` `023dd5527cbec708…`（取代 accepted immutable 99f9b550 用于本批）、transport `r011_send_prepare.py` `2d8a3f4d187cc786…`、manifest `e2ee8503…`。nonce 256 按顾问 #8 的四条已核实可释放（REPORT-C031）。**用户本人在 t2-liq 对这一版说"同意"之前，不得部署、不得开批。**
+
+## C033 新任务（一级 2026-10-12T17:28Z）——T-020 阻断：nonce 256 的 UNKNOWN 没有合法终态
+- 现状：用户已在 t2-liq 授权 C032b 最终版；codex T-020（`ops/t2/liq/REPORT-T020.md`）只读复核顾问 #8 四条件全部满足，但共享 journal 里 `c020-c027-batch1-20261012T1615Z` / nonce 256 仍是 `SIGNED / SEND_START / UNKNOWN`，受审 append-only helper 没有"双端核实未上链"的终态（`SETTLED` 不实、`NOT_SENT_DISCARDED` 会误称未签名、`CONFIRMED` 不被 helper 接受），codex 正确地拒绝伪造，未部署未发送。
+- **C033 要求**（c2-liq 写规格，派 t2-liq codex 只写代码 + 测试；不部署、不签名、不发送、不连 feed、不写新机上的 shared journal）：
+  1. 新增 append-only 终态 `RECONCILED_NOT_ONCHAIN`，只能由一个**只读核对 CLI** 写入；行内必填证据：两个独立端点（rh_official + Alchemy）对该 tx_hash 的 transaction 与 receipt 均 NOT_FOUND（含查询时间与块高）、两端 pending == latest == 该 nonce、距 `SEND_START` ≥ 120 s、录制窗口内无该 hash / 探针 EOA 交易（引用 C031 证据或现查）。任一缺失或不符 → 不写、退出非零（fail-closed）。
+  2. 终态集合在所有读取方保持一致：`scripts/liq_wsnet/r028_funds_path.py`（ALLOWED 约 206 行、终态判定约 254 / 302 行）、`ops/c2/liq/c020_controller.py`（约 423 行 unresolved 释放）、`scripts/liq_wsnet/r046_runpack.py`（约 420 行）。
+  3. **尽量不动 runner**（`r028_trigger_runner.py` 候选 023dd552 / immutable 99f9b550）；若确实必须改，单列说明理由与新 SHA。
+  4. 测试：新终态写入的正反例（每条证据缺失各一例）、旧终态行为不变、重复写入幂等/拒绝、写入后 controller 认定该 nonce 已释放。贴 pytest 尾行；r011 / r028 / `ops/c2/liq/tests/ -k 'not real_cadence'` 全量回归仍须通过。
+  5. 交付：`ops/c2/liq/REPORT-C033.md`（改动文件 + 新 SHA + 测试尾行 + manifest 更新）。c2 复跑后报一级；**一级审过后由用户本人在 t2-liq 对新 SHA 重新授权**（含"用 C033 CLI 核对并写入 nonce 256 终态、部署、重跑 batch1"）。c2 不得向 codex 下达开批 / 不开批类指令。
+- 用户要求今晚跑通：请立即派发，codex 优先做这一项。
+
+## 一级 2026-10-12T18:12Z：T-021 在 step 1 被 reconcile CLI 的 HTTPError 阻断——先只读诊断，再定是否 C033c
+- 现状（`ops/t2/liq/REPORT-T021.md`）：新机上 C033b reconcile CLI 返回 `{"status":"BLOCKED","reason":"HTTPError"}`，没报端点和状态码；codex 正确停下，未部署 / 未停录制 / 未发送，\$0。用户授权已随该轮结束消耗，重跑须用户再贴一次。
+- 一级判断：CLI 的 `rpc_call`（`reconcile_not_onchain.py:39-50`）与 C020 transport 都是 urllib、Alchemy `/v2` + bearer 文件，认证方案相同，所以更可能是**环境差异**（用错凭证文件 / URL 环境变量、429 限流、或某个方法被拒）而不是方案错误。一级无法自查：读取新机凭证引用被权限分类器拦截（凭证暴露风险），故转交。
+- **T-022（立即派 t2-liq，只读）**：在新机用与 T-021 **完全相同**的 URL 环境变量与凭证文件引用，对 rh_official 和 Alchemy 各按 CLI 顺序发一次只读调用（`eth_blockNumber`、`eth_getTransactionByHash`、`eth_getTransactionReceipt`、`eth_getTransactionCount` pending / latest），每次间隔 ≥1 s，记录：端点标签、方法、HTTP 状态码、响应体前 200 B（凭证 / 十六进制数据脱敏）、耗时。**不打印任何凭证**、不签名、不发送、不写 journal、不碰录制。总调用数 ≤10。
+- 同时准备 **C033c**（只在需要改代码时才用，不论原因如何都要做第 ①②项）：①HTTPError / URLError 时证据里写明端点标签、方法、HTTP 状态码、脱敏响应片段（复用 r011 `_redact` 规则），不再只报 `HTTPError`；②设置明确的 `User-Agent`；③429 只对读请求做有界重试（≤2 次，0.5 s / 1 s 退避），其他状态立即 fail-closed；④按 T-022 查到的根因修。改完 c2 复跑四组测试，交一级审；之后一级重拟用户授权原文（新 SHA）。
+- 若 T-022 表明是纯环境问题（代码无需改），也请把 ①② 做进 C033c——下一次失败必须当场看到原因。
+
+## 一级 2026-10-12T18:32Z：T-023——nonce 256 已释放；部署前撞 runner SHA 绑定冲突 → C033d
+- 已完成：C033c CLI 两端只读核对通过，`RECONCILED_NOT_ONCHAIN` 已写入（`ops/t2/liq/REPORT-T023.md`）。未部署、未停录制、未发送。
+- 冲突：C032b 起本批用候选 runner（现 `f3738b21…`），但以下位置仍钉死旧 immutable runner `99f9b550…`：`ops/c2/liq/c020_controller.py:12` `ACCEPTED_RUNNER_SHA256`；`ops/c2/liq/c020-stage-manifest.json:238` `runner_sha256_required`（另 :5 / :47 / :110 为历史记录）；`ops/c2/liq/feedguard/make_c020_batch1_config.py:25` `RUNNER_SHA256`；`ops/c2/liq/c020-config.template.json:5` `runner_sha256`。一级扫描：部署集合内其余写死的 SHA（模板 / 注册表 / 证据 / golden / sidecar）指向新机文件，16:16Z 批次已过预飞，不在本次范围。`timed_autofire/` 属 C006，不动。
+- **C033d（派 t2-liq，只改代码与测试）**：
+  1. 把上述 4 处"当前要求"统一改为当前 runner 文件的实际 SHA；历史记录字段保留并注明"已被 C032b/C033 取代"。
+  2. 新增**一致性测试**：controller pin == 生成器 pin == 模板 pin == manifest `runner_sha256_required` == `scripts/liq_wsnet/r028_trigger_runner.py` 实际 SHA；任一不等即失败。
+  3. **离线走一遍部署 / 预飞路径上的所有 SHA 校验**（`verify_accepted_runner()` 及 controller / ProductionBackend / stage-budget 中所有 sha 比对），用本地将部署的确切文件集合，列表输出每项"期望值 / 实际值 / PASS"，写入报告。目的：证明用户下次授权后不会再撞第二处绑定冲突。新机文件相关项若离线无法验证，列出并说明上次通过的证据。
+  4. 回归：reconcile / r011 / r028 / `ops/c2/liq/tests/ -k 'not real_cadence'` 全量通过，贴尾行；报告 `REPORT-C033.md` 追加 C033d 节，含新 SHA 全表。
+- c2 复跑后报一级；一级审后重拟授权原文。nonce 256 已释放，下一次授权的 step ① 应改为"确认 nonce 256 已是 RECONCILED_NOT_ONCHAIN、pending=latest=256"。
+
+## 一级 2026-10-12T18:45Z：硬要求——用户下次授权前，整条链路必须先在暂存环境跑通
+- 用户今晚已贴 3 次授权，每次都撞上一个新的潜伏缺陷（journal 终态 → UA → runner SHA 绑定）。根因是我们从未把"部署 → 预飞 → 激活前"整条路径完整演练过。**这是一级的流程失误，从现在起改正。**
+- C033d 交付后，**在用户再次授权之前**：t2-liq 把最终文件集合部署到新机**暂存目录**（不覆盖生产目录、不停录制、不开 feed），用与生产完全相同的配置生成器、凭证引用和环境变量，跑 stage-budget 与 ProductionBackend 只读预飞，一路走到"激活前最后一道闸"为止（不激活、不签名、不发送）。输出每一道闸的 PASS / FAIL 表。
+- 任何一项 FAIL：当场修、重跑，直到全表 PASS，再交一级审。全表 PASS 后一级才拟授权原文给用户，下一次授权应只剩"激活 + 跑批"。
+- 若某一步按 codex 规则必须用户授权才能做（例如暂存部署本身），请 c2 明确列出是哪一步、为什么，一级再与用户商定——不要再让用户为"中途才发现的问题"重复授权。
+
+## 一级 2026-10-12T19:45Z：T-026 阻断是一级授权原文的错 → 只读 T-027 后重拟原文
+- 控制器设计是**接管录制**：停外部长录制 → 用同一 feed 自录 → 批后 `keep_recording_until` 至 deadline（≥24 h，`c020_controller.py:507/629`）。一级原文第④步"批后 2 min 重起长录制"沿用旧设计，codex 按字面停下是对的。
+- **T-027（派 t2-liq，只读，不激活）**：①用 C028 生成器产出**绑定生产锁**的 live config，给路径 + SHA；②与 T-025/T-026 rehearsal config 逐键 diff，证明差异仅限锁 / ledger / 输出路径；③用该 live config 原地跑 `--rehearse`（锁自动转暂存）29 闸全 PASS；④报控制器接管后的录制目录、deadline，以及 R-046 终判能否直接用这份数据。全 PASS 后交一级，一级重拟原文（第④步改为"控制器接管录制并持续写入，批后确认录制在写"）。
+
+## 一级 2026-10-12T20:25Z：T-028 结果 + 授权偏离（发送路由）→ C034（只读诊断 + 代码修复，不跑批）
+- 结果（REPORT-T028）：batch1 只结算 nonce 256 一笔（\$0.0011714），`eira_az3` UNKNOWN（GateError）→ C020_BLOCKED 停；无第二 nonce；长录制 20:19:32Z 恢复（PID 1464075/1464076/1464078），feed 中断约 5 分钟。
+- **授权偏离**：fund config `c020_batch_policy.route_arms = ["rh_official"]`，但 `routes = ['blockrazor_us','eira_az3','rh_official']`；journal 实际 `SEND_START` 只有 `eira_az3` 与 `blockrazor_us`，**rh_official 一次都没发**。用户授权的是"20 笔官方路由"。钱无影响（同一签名交易，\$0.0012），但这是授权范围偏离，必须修并如实报用户。
+- **C034（派 t2-liq，只写代码 + 测试 + 只读诊断；不激活、不签名、不发送）**：
+  1. 查清 runner / controller / C028 生成器里"发送路由"取自哪里，为什么 `route_arms` 没约束住发送集合；顺查 16:16Z 那次 UNKNOWN 的实际路由（大概率同因）。
+  2. 修：发送路由集合必须**等于**当前 batch 的 `route_arms`；不一致即 fail-closed 拒绝激活。
+  3. 测试：①发送集合 == route_arms 的单测；②静态 / 演练闸：rehearsal 输出每笔将用的路由列表并与授权比对；③回放 T-028 配置必须被拒。
+  4. `eira_az3` GateError 的诊断字段（异常类、HTTP 状态、响应片段、耗时）贴出，判断是该路由本身问题还是 transport 问题。
+  5. 对"canonical 已 SETTLED、但某条非授权 / 次要路由 UNKNOWN"是否仍应停机，给出建议（不改规则，留给用户明早定）。
+- 交 `REPORT-C034.md`，c2 复跑后报一级。修复后重新演练（--rehearse 必须显示路由 = rh_official），授权原文由一级明早拟给用户。
+
+## 一级 2026-10-12T21:45Z：C017 结论接受 → C036 爆发事件历史频率回溯（02Z 终判前尽量交）
+- 接受两层终判框架：基础盘（剔除爆发后稳健 \$34.9–39.5/天 ✘）= 低成本待命；爆发期权（10/12 USDG/NVDAx3L 跨 V4 费率档 30 min / 23 笔、我方严格回放可构造 ≈\$18.7k）= 推进理由。
+- **C036（只读，AMD 家庭节点 archive + getLogs 20k，执行器默认 agy flash-medium）**：从 RH 链有数据起至今，扫描所有"同一资产对在多个 V4 费率档 / 多个池"的组合，找出跨池价差 ≥ 交易成本的**爆发窗口**（定义写明：例如持续 ≥5 min 且可构造毛利 ≥\$500），统计：次数、日期、持续时长、可构造毛利（我方引擎同一口径）、涉及资产（股票代币 / 杠杆代币 / 其他）、对手是谁、赢家拿走多少。
+- 输出：爆发事件的**月频率与毛利分布**，以及"自建节点 + 盯盘"在该频率下的年期望 vs 节点成本 \$16.8/天。并入 R-046 终判 §0。
+- 免费只读；不碰 feed（家庭节点 RPC 不经 RH 官方 feed，不烧 IP）；不碰 key2。
+
+## 一级 2026-10-13T04:47Z：T-034 激活被 live 共享预算账本跨日阻断 → C037（只读修复 + 演练加闸），修完一级再拟 v4 授权
+- 现象（`REPORT-C2-0442Z-BLOCK.md`）：04:42Z 激活 RunnerError；live `c020-t027…/output/budget-ledger.json` 的 `through_utc=10/12`，`r028_trigger_runner.py:1367` 要求 = 当天 UTC 零点；`--rehearse` 每次在暂存目录重建账本，所以从未检查 live 账本。未连 feed / 未签 / 未发。副作用：外部长录制已停、04:43Z 起无录制，codex 正恢复——**录制恢复第一优先**。
+- **C037（派 t2-liq，只读 / 代码 + 测试，不激活）**：
+  1. 用已审 stage-budget 流程把 live 共享账本重建到 `through_utc = 当天 UTC 零点`（只读计算 + 写账本文件；不签不发）；贴前后 SHA 与 carry / shared / 合计（应 ≈ \$0.0639457）。
+  2. 演练加闸：`--rehearse` 必须**直接读取并校验 live 共享账本**（through_utc、SHA、合计），不得只用暂存重建的账本；同类"演练用暂存副本、激活用生产副本"的输入逐项列出并加直验闸（锁、账本、journal、配置）。
+  3. 加跨日保护：激活前若 live 账本 through_utc ≠ 当天，fail-closed 并提示先重建；授权原文里写明执行日期。
+  4. 重跑演练全 PASS 后交一级；一级审过再拟 v4 授权原文给用户。

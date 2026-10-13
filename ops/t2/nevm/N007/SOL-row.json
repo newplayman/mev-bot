@@ -1,0 +1,32 @@
+{
+  "chain": "SOL",
+  "window": "2026-10-08T16:29:26Z..2026-10-09T16:29:24Z (24h, slots 454598482..454925811)",
+  "sampling": "600/327330 (0.1833%, Horvitz-Thompson PSU=slot)",
+  "strict_success_count": 611,
+  "qualified_actor_failed_count": 11596,
+  "priced_gross_usd": 277.72,
+  "fee_tip_failure_cost_usd": 149.0,
+  "priced_net_usd": 128.72,
+  "net_usd_per_day_ci95": "$70,225.85 [$-17,950.19, $189,525.09] (trimmed: $-7,235.57 [$-53,411.14, $23,601.14])",
+  "unpriced_count": 49,
+  "signers": 127,
+  "owned_program_clusters": "UNKNOWN (Unproven; top programs are unverified interaction routers)",
+  "top1_usd": "68.6%",
+  "top1_txshares": "1.8%",
+  "clusters_ge10_usd_per_day": 38,
+  "median_tx_net_usd": 0.0014,
+  "ordering": "Gulf Stream pipeline + Local Priority Fees + Jito Auction (No global public mempool)",
+  "data_cost": "$0.00 (Public mainnet-beta official cluster)",
+  "tool_difficulty": "HIGH (Parsed loadedAddresses, summed raw token accounts, depth-tracked scoped call stack, WSOL unwraps, Jito system transfer tips)",
+  "status": "PENDING_T2_SAMPLE_CHECK",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z/pertx_ledger.jsonl.gz",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z/cluster_distribution.json",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z/summary.json",
+    "prices_manifest": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z/prices/manifest.json",
+    "verify_samples_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z/verify_samples.py",
+    "verify_samples_log": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sol/n007_accounting_20261009_194304Z/verify_samples.log"
+  },
+  "limitations": "Read-only sample lower bound. Off-chain mempool races & dropped bundles invisible. Program ownership unproven without upgrade authority. LP capital withdrawals excluded."
+}

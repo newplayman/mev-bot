@@ -1,0 +1,685 @@
+{
+  "schema": 1,
+  "started_utc": "2026-10-11T06:50:21.719027+00:00",
+  "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z",
+  "status": "PARTIAL_BUDGET_STOP",
+  "completed": [
+    {
+      "id": "gnosis_20261008_h00",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T00:00:00Z",
+      "to_utc": "2026-10-08T01:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48643007,
+      "to_block": 48643713,
+      "actual_from_utc": "2026-10-08T00:00:00+00:00",
+      "actual_to_utc": "2026-10-08T00:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h00/result.json",
+      "requests": 2094,
+      "result_sha256": "5f4fcf1d41ef9410b2116e7b289fc837bd4e1bd35dbaa6f0d040aba629bc7067"
+    },
+    {
+      "id": "base_20261010_00",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T00:00:00Z",
+      "to_utc": "2026-10-10T01:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 52400527,
+      "to_block": 52402326,
+      "actual_from_utc": "2026-10-10T00:00:01+00:00",
+      "actual_to_utc": "2026-10-10T00:59:59+00:00",
+      "chain_id_verified": 8453,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/base_20261010_00/result.json",
+      "requests": 8821,
+      "result_sha256": "617cc7a739699dbaf8d2545958f8834f4efbd5a2900edcb798e7767b0ba2bd46"
+    },
+    {
+      "id": "gnosis_20261008_h01",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T01:00:00Z",
+      "to_utc": "2026-10-08T02:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48643714,
+      "to_block": 48644414,
+      "actual_from_utc": "2026-10-08T01:00:00+00:00",
+      "actual_to_utc": "2026-10-08T01:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h01/result.json",
+      "requests": 2333,
+      "result_sha256": "830f1cec122f1508aad65e8074890a866063189e8d0d6b0d91b4e72bcdce4041"
+    },
+    {
+      "id": "gnosis_20261008_h02",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T02:00:00Z",
+      "to_utc": "2026-10-08T03:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48644415,
+      "to_block": 48645123,
+      "actual_from_utc": "2026-10-08T02:00:00+00:00",
+      "actual_to_utc": "2026-10-08T02:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h02/result.json",
+      "requests": 2037,
+      "result_sha256": "f45398b454770a5c02cf6f6d75b56fbd901f0515e70cbaba76e009849a8eedec"
+    },
+    {
+      "id": "gnosis_20261008_h03",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T03:00:00Z",
+      "to_utc": "2026-10-08T04:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48645124,
+      "to_block": 48645830,
+      "actual_from_utc": "2026-10-08T03:00:00+00:00",
+      "actual_to_utc": "2026-10-08T03:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h03/result.json",
+      "requests": 2147,
+      "result_sha256": "e92535609e5146c56bc00db98bf21e4d8bd0ffef242c63538ab83411e4a9750d"
+    },
+    {
+      "id": "gnosis_20261008_h04",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T04:00:00Z",
+      "to_utc": "2026-10-08T05:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48645831,
+      "to_block": 48646544,
+      "actual_from_utc": "2026-10-08T04:00:00+00:00",
+      "actual_to_utc": "2026-10-08T04:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h04/result.json",
+      "requests": 2593,
+      "result_sha256": "d40d0f103264074e81bb5a36010dc72b6cd7e983d471aa39a5ff17bc1eac9fae"
+    },
+    {
+      "id": "gnosis_20261008_h05",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T05:00:00Z",
+      "to_utc": "2026-10-08T06:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48646545,
+      "to_block": 48647252,
+      "actual_from_utc": "2026-10-08T05:00:00+00:00",
+      "actual_to_utc": "2026-10-08T05:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h05/result.json",
+      "requests": 2157,
+      "result_sha256": "1cadad7c615ed5fb882528f265935b198a8a8c764a5830db088571995bb0b517"
+    },
+    {
+      "id": "gnosis_20261008_h06",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T06:00:00Z",
+      "to_utc": "2026-10-08T07:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48647253,
+      "to_block": 48647950,
+      "actual_from_utc": "2026-10-08T06:00:00+00:00",
+      "actual_to_utc": "2026-10-08T06:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h06/result.json",
+      "requests": 2143,
+      "result_sha256": "65ef51b61331cf41e9ab16890a86ba6a280fe15166c4410510a15acf3db299c9"
+    },
+    {
+      "id": "gnosis_20261008_h07",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T07:00:00Z",
+      "to_utc": "2026-10-08T08:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 48647951,
+      "to_block": 48648651,
+      "actual_from_utc": "2026-10-08T07:00:00+00:00",
+      "actual_to_utc": "2026-10-08T07:59:55+00:00",
+      "chain_id_verified": 100,
+      "timestamp_brackets_verified": true,
+      "result": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h07/result.json",
+      "requests": 2511,
+      "result_sha256": "2a53e57eafd9c49ada6e39e0b9de50426c894da87d963b404dbed38726272dfd"
+    }
+  ],
+  "pending": [
+    {
+      "id": "gnosis_20261008_h08",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T08:00:00Z",
+      "to_utc": "2026-10-08T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h09",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T09:00:00Z",
+      "to_utc": "2026-10-08T10:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h10",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T10:00:00Z",
+      "to_utc": "2026-10-08T11:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h11",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T11:00:00Z",
+      "to_utc": "2026-10-08T12:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h12",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T12:00:00Z",
+      "to_utc": "2026-10-08T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h13",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T13:00:00Z",
+      "to_utc": "2026-10-08T14:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h14",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T14:00:00Z",
+      "to_utc": "2026-10-08T15:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h15",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T15:00:00Z",
+      "to_utc": "2026-10-08T16:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h16",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T16:00:00Z",
+      "to_utc": "2026-10-08T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h17",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T17:00:00Z",
+      "to_utc": "2026-10-08T18:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h18",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T18:00:00Z",
+      "to_utc": "2026-10-08T19:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h19",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T19:00:00Z",
+      "to_utc": "2026-10-08T20:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h20",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T20:00:00Z",
+      "to_utc": "2026-10-08T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h21",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T21:00:00Z",
+      "to_utc": "2026-10-08T22:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h22",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T22:00:00Z",
+      "to_utc": "2026-10-08T23:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261008_h23",
+      "chain_id": 100,
+      "from_utc": "2026-10-08T23:00:00Z",
+      "to_utc": "2026-10-09T00:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h00",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T00:00:00Z",
+      "to_utc": "2026-10-09T01:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h01",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T01:00:00Z",
+      "to_utc": "2026-10-09T02:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h02",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T02:00:00Z",
+      "to_utc": "2026-10-09T03:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h03",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T03:00:00Z",
+      "to_utc": "2026-10-09T04:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h04",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T04:00:00Z",
+      "to_utc": "2026-10-09T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h05",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T05:00:00Z",
+      "to_utc": "2026-10-09T06:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h06",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T06:00:00Z",
+      "to_utc": "2026-10-09T07:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h07",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T07:00:00Z",
+      "to_utc": "2026-10-09T08:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h08",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T08:00:00Z",
+      "to_utc": "2026-10-09T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h09",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T09:00:00Z",
+      "to_utc": "2026-10-09T10:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h10",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T10:00:00Z",
+      "to_utc": "2026-10-09T11:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h11",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T11:00:00Z",
+      "to_utc": "2026-10-09T12:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h12",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T12:00:00Z",
+      "to_utc": "2026-10-09T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h13",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T13:00:00Z",
+      "to_utc": "2026-10-09T14:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h14",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T14:00:00Z",
+      "to_utc": "2026-10-09T15:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h15",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T15:00:00Z",
+      "to_utc": "2026-10-09T16:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h16",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T16:00:00Z",
+      "to_utc": "2026-10-09T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h17",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T17:00:00Z",
+      "to_utc": "2026-10-09T18:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h18",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T18:00:00Z",
+      "to_utc": "2026-10-09T19:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h19",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T19:00:00Z",
+      "to_utc": "2026-10-09T20:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h20",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T20:00:00Z",
+      "to_utc": "2026-10-09T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h21",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T21:00:00Z",
+      "to_utc": "2026-10-09T22:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h22",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T22:00:00Z",
+      "to_utc": "2026-10-09T23:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261009_h23",
+      "chain_id": 100,
+      "from_utc": "2026-10-09T23:00:00Z",
+      "to_utc": "2026-10-10T00:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h00",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T00:00:00Z",
+      "to_utc": "2026-10-10T01:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h01",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T01:00:00Z",
+      "to_utc": "2026-10-10T02:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h02",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T02:00:00Z",
+      "to_utc": "2026-10-10T03:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h03",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T03:00:00Z",
+      "to_utc": "2026-10-10T04:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h04",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T04:00:00Z",
+      "to_utc": "2026-10-10T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h05",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T05:00:00Z",
+      "to_utc": "2026-10-10T06:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h06",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T06:00:00Z",
+      "to_utc": "2026-10-10T07:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h07",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T07:00:00Z",
+      "to_utc": "2026-10-10T08:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h08",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T08:00:00Z",
+      "to_utc": "2026-10-10T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h09",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T09:00:00Z",
+      "to_utc": "2026-10-10T10:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h10",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T10:00:00Z",
+      "to_utc": "2026-10-10T11:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h11",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T11:00:00Z",
+      "to_utc": "2026-10-10T12:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h12",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T12:00:00Z",
+      "to_utc": "2026-10-10T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h13",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T13:00:00Z",
+      "to_utc": "2026-10-10T14:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h14",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T14:00:00Z",
+      "to_utc": "2026-10-10T15:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h15",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T15:00:00Z",
+      "to_utc": "2026-10-10T16:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h16",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T16:00:00Z",
+      "to_utc": "2026-10-10T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h17",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T17:00:00Z",
+      "to_utc": "2026-10-10T18:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h18",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T18:00:00Z",
+      "to_utc": "2026-10-10T19:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h19",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T19:00:00Z",
+      "to_utc": "2026-10-10T20:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h20",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T20:00:00Z",
+      "to_utc": "2026-10-10T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h21",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T21:00:00Z",
+      "to_utc": "2026-10-10T22:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h22",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T22:00:00Z",
+      "to_utc": "2026-10-10T23:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "gnosis_20261010_h23",
+      "chain_id": 100,
+      "from_utc": "2026-10-10T23:00:00Z",
+      "to_utc": "2026-10-11T00:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_04",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T04:00:00Z",
+      "to_utc": "2026-10-10T05:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_08",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T08:00:00Z",
+      "to_utc": "2026-10-10T09:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_12",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T12:00:00Z",
+      "to_utc": "2026-10-10T13:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_16",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T16:00:00Z",
+      "to_utc": "2026-10-10T17:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "base_20261010_20",
+      "chain_id": 8453,
+      "from_utc": "2026-10-10T20:00:00Z",
+      "to_utc": "2026-10-10T21:00:00Z",
+      "status": "BLOCKS_REQUIRED"
+    },
+    {
+      "id": "arc_last_complete_6h",
+      "chain_id": 5042,
+      "from_utc": "RELATIVE_LAST_COMPLETE_6H",
+      "to_utc": "RELATIVE_LAUNCH_UTC",
+      "status": "ENUMERATE_ON_LAUNCH",
+      "reason": "nc_launch runs bounded nc_arc_prepare.py; the census starts only if ABI/code-verified complete address manifest is READY"
+    }
+  ],
+  "request_budget": 272645,
+  "byte_budget": 8589934592,
+  "requests_used": 27355,
+  "last_command": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/onchain_research/evm_arb_census.py",
+    "--chain-id",
+    "100",
+    "--rpc-file",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/onchain_research/nc_rpc_pools.json",
+    "--from-block",
+    "48647951",
+    "--to-block",
+    "48648651",
+    "--out",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h07",
+    "--raw-dir",
+    "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h07/raw",
+    "--workers",
+    "2",
+    "--min-gross-usd",
+    "0",
+    "--max-requests",
+    "300000",
+    "--max-bytes",
+    "8589934592",
+    "--no-competition",
+    "--scan-actor-failures"
+  ],
+  "bytes_used": 1001218500,
+  "arc_requests_counted": 3,
+  "attempts": [
+    {
+      "window": "arc_last_complete_6h",
+      "status": "ARC_ENUMERATION_PARTIAL",
+      "request_count": 3,
+      "reason": "PARTIAL_ERROR"
+    }
+  ],
+  "ended_utc": "2026-10-11T14:07:18.157063+00:00"
+}

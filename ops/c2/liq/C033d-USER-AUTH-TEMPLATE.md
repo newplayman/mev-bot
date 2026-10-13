@@ -1,0 +1,3 @@
+# 供用户本人在 t2-liq 粘贴的授权原文（一级拟，2026-10-12 ~19:25Z；取代 C033b / C033c 版）
+
+【用户授权 C020 batch1 最终版】我同意并授权本轮按 T-025 演练通过的最终版执行：controller `112e91270a179a59`、runner `f3738b213a2b8bea`、transport `2d8a3f4d187cc786`、funds_path `d85b8ccfd25aa1ab`、runpack `4085c721fdabbed7`、reconcile CLI `da827ee478876a57`、C028 生成器 `2840f2cfaec58d22`、manifest `a0691f89073d94a3`（一级 19:25Z 终审 ACCEPT）。步骤：①确认 nonce 256 在共享 journal 中已是 RECONCILED_NOT_ONCHAIN 且两端 pending=latest=256，不符即停；②只在 T-025 演练通过的同一暂存 workspace、同一 venv 与环境变量下运行，先原地再跑一次 --rehearse，29 闸全 PASS 才继续，任一 FAIL 即停并报告；③批前停长录制，激活并跑 C020 batch1，参数不变：20 笔官方路由、0 ms、探针 EOA 零值自转账、日 gas ≤$1、10/16 前累计 ≤$3、单窗 1800 s、任何 UNKNOWN 即停、不跑第二批；④批后 ≤2 分钟重起长录制并确认 feed 连上；⑤报告成功笔数、gas 花费、有无 UNKNOWN。全程任何不符即停，不得自行放宽。

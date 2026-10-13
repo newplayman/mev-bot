@@ -1,0 +1,18 @@
+{
+  "utc": "2026-10-11T13:31:24.041140+00:00",
+  "pid": 59347,
+  "args": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/onchain_research/nevm_migrate_t106_controller.py",
+    "--execute",
+    "--reviewed-by-t2",
+    "--runner",
+    "97716",
+    "--launcher",
+    "97719",
+    "--child",
+    "58983",
+    "--reviewed-other-nevm-data-bytes",
+    "659620"
+  ]
+}

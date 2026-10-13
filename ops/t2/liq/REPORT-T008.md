@@ -1,0 +1,1 @@
+[BLOCKED] C027 未开批：缺少适用于 C020 batch1 的获批 fund-config 生成器/配置，且没有真实 ProductionBackend 预飞 PASS。候选 `STAGED_NOT_ACTIVATED`；未开 feed、未签名或广播、未停止 PID 619499。预飞与证据见 `REPORT-C027-PREFLIGHT.md`，任务报告见 `REPORT-C027.md`；已 notify c2-liq `[BLOCKED]`。

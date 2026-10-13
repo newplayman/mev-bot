@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# nevm line wrapper around the shared t2 tools: pins T2_ART to this worktree (ops/t2/nevm lives here).
+# Usage: t2n up [-m model -e effort] | t2n send [--tmux] <msg...> | t2n peek [args] | t2n attach
+set -euo pipefail
+export T2_ROOT="/Volumes/My Passport/Local-Migrations/codex-t2"
+export T2_ART="/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3"
+BIN="$T2_ROOT/bin"
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  up)     exec "$BIN/t2-up" nevm "$@" ;;
+  send)
+    flag=""; args=()
+    for a in "$@"; do if [[ "$a" == "--tmux" ]]; then flag="--tmux"; else args+=("$a"); fi; done
+    if [[ -n "$flag" ]]; then exec "$BIN/t2-send" --tmux nevm ${args[@]+"${args[@]}"}; else exec "$BIN/t2-send" nevm ${args[@]+"${args[@]}"}; fi ;;
+  peek)   exec "$BIN/t2-peek" nevm "$@" ;;
+  attach) exec tmux attach -t t2-nevm ;;
+  *) echo "usage: t2n up|send [--tmux] <msg>|peek|attach" >&2; exit 1 ;;
+esac

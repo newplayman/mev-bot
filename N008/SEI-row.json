@@ -1,0 +1,64 @@
+{
+  "chain": "sei",
+  "chain_id": 1329,
+  "status": "PRECISION_REQUIRED",
+  "status_reason": "Expanded signer positive upper (2110.5430 USD/day) >= 100.0 USD/day in broad candidate frame (contains aggregator/normal transfers). Prior certified cyclic subset gives 0.4031 USD/day (< 100 USD/day).",
+  "window": {
+    "from_block": 236591359,
+    "to_block": 236638834,
+    "total_blocks": 47476,
+    "duration_sec": 21599,
+    "scale_factor_per_day": 4.00018519375897
+  },
+  "broad_candidate_frame": {
+    "candidate_txs": 449,
+    "observed_signer_pos_sum_usd": 527.6113173,
+    "expanded_day_signer_usd": 2110.54297805,
+    "tx_with_signer_pos": 78,
+    "unpriced_tx_count": 80,
+    "missing_field_tx_count": 0,
+    "observed_contract_pos_sum_usd": 5021.20862058,
+    "observed_combined_pos_sum_usd": 5548.81993788
+  },
+  "certified_cyclic_subset_frame": {
+    "certified_txs": 48,
+    "observed_signer_pos_sum_usd": 0.10077179,
+    "expanded_day_signer_usd": 0.40310586,
+    "tx_with_signer_pos": 24,
+    "observed_contract_pos_sum_usd": 0.10912775,
+    "observed_combined_pos_sum_usd": 0.20989953
+  },
+  "priced_assets": [
+    {
+      "token": "0xe15fc38f6d8c56af07bbcbe3baf5708a2bf42392",
+      "symbol": "USDC",
+      "decimals": 6,
+      "price_usd": 0.999666535668737
+    },
+    {
+      "token": "0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7",
+      "symbol": "wSEI",
+      "decimals": 18,
+      "price_usd": 0.06598547364430714
+    },
+    {
+      "token": "__native__",
+      "symbol": "SEI",
+      "decimals": 18,
+      "price_usd": 0.06598547364430714
+    }
+  ],
+  "window_price_source_sha256": "fbf5d1221ddc6a7f0218eee9c5e5fa2f9964dbf4f65970d037f8348623949efb",
+  "psu_weights": {
+    "total_psu_blocks": 47476,
+    "psu_weight_per_block": 1.0,
+    "active_blocks": 69,
+    "zero_psu_blocks": 47407
+  },
+  "coverage_conditions": {
+    "receipts_raw_sha256": "b2876950b53f655f39e854e82d348499a5b5ea98e038905e61e101d8327c8994",
+    "native_asset_coverage": "UNKNOWN (Receipt lacks internal trace & native SEI balance snapshot)",
+    "unpriced_assets_rule": "User permitted unpriced assets treated as 0 value with tx count recorded"
+  },
+  "generated_utc": "2026-10-09T19:55:00Z"
+}

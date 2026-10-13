@@ -1,0 +1,1 @@
+agy-task started pid=41445 wt=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-cost-watcher log=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N005/agy-flash-high.log

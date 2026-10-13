@@ -1,0 +1,60 @@
+{
+  "chain": "XLM",
+  "window": "2026-10-08T16:53:47Z..2026-10-09T16:53:47Z (24h, ledgers 64838529..64855809)",
+  "sampling": "分层随机 24/17281 (0.1389%), 24 strata, pi=1/720 (strata 0..22), pi=1/721 (stratum 23)",
+  "strict_success_count": 3,
+  "qualified_actor_failed_count": 3,
+  "priced_gross_usd": 4.559e-05,
+  "fee_tip_failure_cost_usd": 2.306e-05,
+  "priced_net_usd": 2.254e-05,
+  "net_usd_per_day_ci95": {
+    "measured_sample_net_usd": 2.254e-05,
+    "ht_subgroup_daily_net_usd": 0.016226,
+    "ht_subgroup_daily_ci95": [
+      -0.011066,
+      0.049647
+    ],
+    "ht_succ_only_daily_net_usd": 0.024526,
+    "ht_succ_only_daily_ci95": [
+      0.0,
+      0.05518
+    ],
+    "trimmed_1pct_daily_net_usd": 0.004302,
+    "trimmed_1pct_daily_ci95": [
+      -0.0166,
+      0.026214
+    ],
+    "whole_chain_net_usd_per_day": "UNKNOWN (仅3笔完成第一手严格认证，43笔赞助代付候选待验证)",
+    "distinction_note": "已测样本净额 0.00002254 USD; 已知π(1/720, 1/721)子群外推点估计 0.0162 USD/天 (95% CI: [-0.0111, 0.0496] USD/天) 为跨层探索性重抽样敏感度; 全链总体套利净额及置信区间为 UNKNOWN"
+  },
+  "unpriced_count": 0,
+  "signers": 1,
+  "owned_program_clusters": "UNKNOWN (原生协议操作非自有程序)",
+  "top1_usd": "100.0% (仅认证子集 account count 1, 全链 UNKNOWN)",
+  "top1_txshares": "100.0% (仅认证子集 3/3, 全链 UNKNOWN)",
+  "clusters_ge10_usd_per_day": 0,
+  "median_tx_net_usd": 9.45e-06,
+  "ordering": "Stellar 账本交易集规范排序 (ledger txset canonical order, surge pricing fee_bid 优先, 同费出价伪随机排序)",
+  "data_cost": "$0.00 (免费公共 Horizon RPC)",
+  "tool_difficulty": "MEDIUM (需翻页 effects 补齐成交详情、解析 Offer/LiquidityPool 撮合与 fee_account 代付识别)",
+  "proofpaths": {
+    "data_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/pertx_ledger.jsonl",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/summary.json",
+    "cluster_distribution": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/cluster_distribution.json",
+    "bootstrap_ci": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/bootstrap_ci.json",
+    "samples_evidence": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/samples_evidence.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/verify_samples.py",
+    "verify_output": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/verify_samples_output.txt",
+    "price_gz": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/price/binance_xlmusdt_klines_1h.json.gz",
+    "report_md": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n006_accounting_20261009T194339Z/REPORT.md"
+  },
+  "limitations": [
+    "Stellar 原生 path payment 单操作内可包含多跳订单簿及流动性池撮合，但外层交易存在 fee_account 代付 / 赞助现象。",
+    "严格子集仅认定 operation sender == fee_account 的闭环自资金套利（3笔），未将 43 笔由其他账户代付手续费的套利候选计入严格净利。",
+    "全网总体套利规模及 Top 1 垄断程度为 UNKNOWN，仅证明认证子集内由单一账户垄断 100%。",
+    "原生协议操作不构成 owned program，故 owned_program_clusters 标为 UNKNOWN。",
+    "全网总套利规模下界极小（子群日化净利 ~$0.016 USD/天），未达 G1 阈值。"
+  ],
+  "status": "PENDING_T2_SAMPLE_CHECK"
+}

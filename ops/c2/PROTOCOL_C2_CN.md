@@ -7,6 +7,7 @@
 - 二级：tmux 会话 `c2-liq`（Opus high）、`c2-gen`（Opus medium）、`c2-nevm`（Sonnet high），Claude CLI，`--permission-mode auto`。负责拆任务、派三级、抽查验收、写 REPORT、通知一级。**二级自己不写大段代码、不跑重计算**，只做抽查和小修（≤30 行）。
 - 三级（执行器），按顺序：
   1. agy：`~/.local/bin/agy-task <worktree> <abs spec> <abs log> [gemini-3.8-flash-medium|gemini-3.8-flash-high]`，spec 第一行必须是 "unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery."；先 medium，失败或不够再 high。
+     - **默认档位 = `gemini-3.8-flash-medium`（用户 2026-10-12T19:45Z 重申）**。只有 medium 同一任务失败一次后，或一级明确指定，才升 `gemini-3.8-flash-high`；升档理由写进 TASKS。不得一上来就用 high。
   2. agy 做不了或额度没了（429 / RESOURCE_EXHAUSTED）：二级用 Agent 工具派子代理，`model: haiku`，`effort: high` 起，复杂的用 `xhigh`。
   3. **例外**：会发真实交易或动资金路径的代码（发送端、签名、nonce），按既有经验 Claude 分类器会拦，仍交 codex `gpt-6-luna`（medium → high），二级只做审查。其他一律不用 codex。
 - 不使用 gemini-worker MCP（无法访问本地仓库）。
@@ -44,3 +45,12 @@
 - 普通进展用 `[DONE]` 通知即可，一级不逐条回复；每 2–3 小时或每完成一个推进项，在状态板写一行进展。
 - 自己写的文件自己提交：`git add <具体路径> && git commit -m "<线>: …"`，不要 `git add -A`。
 - **避免权限弹窗卡住**（auto 模式下无法核查的命令会弹确认，约 2 分钟后自动拒绝）：守护和定时脚本写成独立的 `.sh` 文件再用 `nohup bash <file> &` 启动，不要用长串 `sh -c "…"`；文件名避免含 `rm` 子串（例如 `alarm` 改成 `alert`）；不在一条命令里混合多个后台进程启动。被拒绝了就拆小重试，不要停下。
+
+## 判定纪律：放弃的唯一合法理由（用户 2026-10-13 重申）
+- 不得仅凭"收益低 / 份额集中"判放弃。必须先给出：①增量基础设施成本（能否复用现有机器、是否要付费 RPC / 新节点）；②资金占用（库存、锁仓，能否闪电贷免库存）；③我方可达净收益区间。
+- 投入少且可达净收益 >0 → **结网**（低成本保留、定期收获）；只有"增量成本 > 可达收益"或"需大额资金 / 高额基础设施"才可判放弃，并写明数字。
+
+## 成本口径与关停规则（用户 2026-10-13 ~05:00Z 定）
+- **按链核算**：某条链的节点成本由该链上**所有**策略 / 研究线全队分摊（例：RH 节点 \$16.8/天 由 R-046、探针、爆发期权、C036 等 RH 线共同承担，不压在单一策略上）。
+- 该链日常成本 = 专用 RPC 开销 + 专用 VPS / 节点开销；与其他链共用、占用不大的 VPS 记为 0。
+- **只有当该链日常成本（年化）> 该链所有策略年均收益之和时，才关闭这条链的研究与运行。** 否则保留（结网）。不得按单一策略或单日数字关停。

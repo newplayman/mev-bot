@@ -1,0 +1,84 @@
+{
+  "chain": "sei",
+  "window": "2026-10-09 10:38:52Z..2026-10-09 16:38:51Z (6h / 21599s, blocks 236591359..236638834)",
+  "sampling": "47476 / 47476 blocks (rate 100.0%, frozen census window, complete coverage)",
+  "analysis_type": "N008_FIRST_HAND_UPPER_SCREEN",
+  "total_transactions_seen": 449,
+  "successful_transactions": 449,
+  "failed_transactions": 0,
+  "missing_field_tx_count": 0,
+  "missing_field_note": "0 transactions missing fields; all 449 receipts contain complete from, to, status, gasUsed, and logs.",
+  "observed_sample_usd": {
+    "broad_candidate_frame": 527.6113173,
+    "certified_cyclic_subset": 0.10077179
+  },
+  "expanded_daily_usd": {
+    "broad_candidate_frame": 2110.54297805,
+    "certified_cyclic_subset": 0.40310586
+  },
+  "unpriced_tx_count": {
+    "broad_candidate_frame": 80,
+    "certified_cyclic_subset": 0
+  },
+  "threshold_usd_per_day": 100.0,
+  "is_degenerate": false,
+  "status": "PRECISION_REQUIRED",
+  "status_reason": "Expanded daily upper screen (,110.54/day) >= /day threshold in broad candidate frame (contains DEX aggregator/normal transfer flows). Certified cyclic arbitrage subset gives zsh.40/day (< /day).",
+  "operational_interpretation": "The sample expanded positive metric is an operational screen per user directive, not a mathematically rigorous population bound nor future forecast. Normal transfers and DEX aggregator swaps inflate this upper screen because all negative legs and fees are intentionally ignored. This is NOT realized profit.",
+  "price_sources": {
+    "wsei_price_usd": 0.06598547364430714,
+    "usdc_price_usd": 0.999666535668737,
+    "price_source_raw_sha256": "fbf5d1221ddc6a7f0218eee9c5e5fa2f9964dbf4f65970d037f8348623949efb",
+    "verified_assets": [
+      {
+        "symbol": "USDC",
+        "address": "0xe15fc38f6d8c56af07bbcbe3baf5708a2bf42392",
+        "price_usd": 0.999666535668737
+      },
+      {
+        "symbol": "wSEI",
+        "address": "0xe30fedd158a2e3b13e9badaeabafc5516e95e8c7",
+        "price_usd": 0.06598547364430714
+      },
+      {
+        "symbol": "SEI",
+        "address": "__native__",
+        "price_usd": 0.06598547364430714
+      }
+    ]
+  },
+  "ordering": "Sei EVM \u5757\u5185\u4ea4\u6613\u987a\u5e8f\u6267\u884c\uff08\u4f9d Tendermint/Sei \u5f15\u64ce\u51fa\u5757\u6392\u5e8f\uff09\uff0c\u65e0\u79c1\u6709 mempool \u72ec\u7acb\u62cd\u5356\u673a\u5236",
+  "data_cost": "zsh (\u5b8c\u5168\u4f7f\u7528\u5b98\u65b9\u53ca\u516c\u5171 RPC \u7aef\u70b9)",
+  "tool_difficulty": "LOW-MEDIUM (\u89e3\u6790 EVM Receipt logs \u4e2d\u7684 ERC20 Transfer \u4e8b\u4ef6\uff0c\u8ba1\u7b97 Signer \u51c0\u6b63\u5411\u4ee3\u5e01\u5dee\u989d\uff0c\u652f\u6301\u5bbd\u5019\u9009\u4ea4\u6613\u6c60\u4e0e\u4e25\u683c\u95ed\u73af\u5957\u5229\u5bf9\u6bd4)",
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n008_upper_20261009T195500Z",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n008_upper_20261009T195500Z/summary.json",
+    "psuledger_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n008_upper_20261009T195500Z/psuledger.json",
+    "intdeltas_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n008_upper_20261009T195500Z/intdeltas.json",
+    "prices_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/sei/n008_upper_20261009T195500Z/prices.json"
+  },
+  "verified_examples": [
+    {
+      "hash": "0x2b939307d27ab07dc30498780b47d823f5aa91ed6249cf96ce68fba6c9c3c83a",
+      "raw_sha256": "ec529e18e0117e1398bd901e6f230c8ee658c1d783d8411941f7f7ef80455c95",
+      "signer": "0x8f12932a3a4a31206c65e173a5408e4efc77bf19",
+      "type": "DEX Aggregator Swap (Meme to wSEI)",
+      "n008_positive_usd": 151.632842
+    },
+    {
+      "hash": "0x9dcad829376c86dacd7919d8f150358ad3d7d1ac1e37a5c77258e03762adb58a",
+      "raw_sha256": "41fbaaef7960c7c3c03142dd8297cc93a2ca51ba377bbc603b892ce4c3ce49c6",
+      "signer": "0x60502700b853a9a718b06ebfbd53c69d0bb7f76d",
+      "type": "DEX Aggregator Swap (to USDC)",
+      "n008_positive_usd": 65.467009
+    },
+    {
+      "hash": "0xedb7c958fe4081ae3c6d1d60c2a8f9be36c2ce29c788224bcfe8a2351ecd0c12",
+      "raw_sha256": "5795691a077c24f0b69e419793c56ab52dacc53b349e757ed0028fe61d38e732",
+      "signer": "0x7eb99570d3e7f48588c371d1feb159cab1830939",
+      "type": "Certified Cyclic Arbitrage (wSEI loop)",
+      "n008_positive_usd": 0.010064
+    }
+  ],
+  "proposed_source_sha": "8c121070"
+}

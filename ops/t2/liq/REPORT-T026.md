@@ -1,0 +1,8 @@
+[BLOCKED] T-026 C020 batch1 最终版执行
+
+- 授权版本：controller `112e91270a179a59`、runner `f3738b213a2b8bea`、transport `2d8a3f4d187cc786`、funds_path `d85b8ccfd25aa1ab`、runpack `4085c721fdabbed7`、reconcile CLI `da827ee478876a57`、C028 generator `2840f2cfaec58d22`、manifest `a0691f89073d94a3`。
+- 新机 `ip-172-31-17-139` 上同一 T-025 workspace 的最新 rehearsal 日志：`/home/ubuntu/ohio_research/c020r3/o/rehearse.log`，19:28:38Z；`REHEARSAL_READY`，29/29 闸 PASS。nonce 256 `RECONCILED_NOT_ONCHAIN`、rh_official pending/latest=256/256、canonical/rh_official 只读预飞通过，journal 前后 SHA 相同 `1587022bee2d5189e8a3b12a7d9da6688b2d77a76686b50284658ed00bece00c`；key_opened/signing/broadcast=false。
+- 阻断：授权要求批后 2 分钟内重起 root-launch 长录制。控制器 [c020_controller.py](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/c020_controller.py:632) 把录制截止设为至少当前时间 +24 小时；成功路径随后在 [c020_controller.py](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/c020_controller.py:800) 等到该时刻才释放其 feed。这样无法按授权时限在批后重启独立 root-launch。修改会改变本轮 SHA 钉住的已审控制器；强行终止也不能证明其正常释放 feed 锁。
+- 另一个激活前阻断：T-025 的 rehearsal config 把 feed/wallet lock 指向 rehearsal output 下的暂存锁；原样用于 `--activate` 不会持有生产 `/home/ubuntu/ohio_research/liq-feed.lock` 和 `probe-wallet.lock`。需要与批准版本绑定的 live config，但本轮授权要求先以同一 rehearsal 通过版本执行，且未审配置模板指向旧 sidecar/路径。
+- 现状：长录制仍运行（root-launch PID 1137834，R040 PID 1264658）；未停录制、未激活、未加载 key、未签名、未发送。批次成功数 0；gas 花费 0；UNKNOWN 0。未重启长录制，因为仍在运行。
+- 结论：按“任何不符即停”停止在执行边界前。需一级审定符合 2 分钟恢复要求的已审控制器/运行方式，并提供生产锁绑定的 live config 后，方可重新预飞；不更改任何资金参数或既有 SHA。

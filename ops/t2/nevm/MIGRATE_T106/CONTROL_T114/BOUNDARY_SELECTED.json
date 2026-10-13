@@ -1,0 +1,5 @@
+{
+  "utc": "2026-10-11T13:31:24.040102+00:00",
+  "child": 58983,
+  "command": "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/onchain_research/evm_arb_census.py --chain-id 100 --rpc-file /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/tools/onchain_research/nc_rpc_pools.json --from-block 48647951 --to-block 48648651 --out /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h07 --raw-dir /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nc/20261011T055925Z/campaign_20261011T064927Z/gnosis_20261008_h07/raw --workers 2 --min-gross-usd 0 --max-requests 300000 --max-bytes 8589934592 --no-competition --scan-actor-failures\n"
+}

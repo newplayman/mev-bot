@@ -1,0 +1,10 @@
+{
+  "started_utc": "2026-10-11T15:00:00.002938+00:00",
+  "ended_utc": "2026-10-11T15:00:07.423510+00:00",
+  "elapsed_seconds": 7.420572,
+  "rc": 0,
+  "timeout": false,
+  "recovered": true,
+  "model": "gemini-3.8-flash-medium",
+  "output": "OK\n"
+}

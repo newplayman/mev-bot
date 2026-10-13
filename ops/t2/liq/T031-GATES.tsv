@@ -1,0 +1,31 @@
+gate	expected	actual_summary	status
+stage-budget	PASS	status=PASS today_usd=0 cumulative_usd=0.0627742242384663010	PASS
+C028 generated config	feed/rh_official/0ms/20	PASS	PASS
+approved-v2 source SHA	all manifest SHAs match	all 10 manifest v2/runtime dependencies match	PASS
+runner and companion SHA	e194f6471193a86eb388d866a898d14524bd357d99ab0400967fca8042d5b4ea	e194f6471193a86eb388d866a898d14524bd357d99ab0400967fca8042d5b4ea	PASS
+per-trigger route authorization	each scheduled send uses exactly its route_arms entry	20/20 authorized=dispatch=rh_official	PASS
+feed process and lock	clear / correct lock	staging feed lock clear; loopback only	PASS
+host package gate	PASS	"{""dpkg_lock_owner"": false, ""excluded_pid"": 845, ""other_package_pids"": 0, ""status"": ""PASS""}"	PASS
+PROBE_STOP and combined carry-in + shared journal budget	absent; displayed daily/cumulative totals include both sources	"{""combined_cumulative_usd"": ""0.0639456652042383010"", ""combined_today_usd"": ""0.0011714409657720"", ""ledger_cumulative_usd"": ""0.0627742242384663010"", ""ledger_settled_rows"": 54, ""ledger_today_usd"": ""0"", ""shared_journal_cumulative_usd"": ""0.0011714409657720"", ""shared_journal_today_usd"": ""0.0011714409657720"", ""shared_settled_rows"": 1, ""status"": ""PASS"", ""unresolved_nonce_count"": 0}"	PASS
+approved-v2 feed_conn_guard.py	fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6	fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6	PASS
+approved-v2 feed_spill_queue.py	9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd	9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd	PASS
+approved-v2 r028_feed_provider.py	210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5	210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5	PASS
+approved-v2 r040_sidecar_provider.py	f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151	f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151	PASS
+approved-v2 r046_recorder.py	0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60	0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60	PASS
+approved-v2 r046_runtime.py	95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c	95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c	PASS
+approved-v2 r046_triggered_mode.py	f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123	f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123	PASS
+approved-v2 tools/feed_recorder.py	38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27	38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27	PASS
+approved-v2 tools/r029_offline_decoder.py	1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de	1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de	PASS
+approved-v2 tools/onchain_research/keccak_topic.py	b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e	b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e	PASS
+accepted R040 sidecar SHA	4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25	4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25	PASS
+feed source	one accepted source	R046SharedTriggerSource ready	PASS
+per-batch host package gate	PASS	"{""dpkg_lock_owner"": false, ""excluded_pid"": 845, ""other_package_pids"": 0, ""status"": ""PASS""}"	PASS
+per-batch PROBE_STOP and combined budget	PASS; displayed daily/cumulative totals include both sources	status=PASS ledger_today_usd=0 shared_journal_today_usd=0.0011714409657720 combined_today_usd=0.0011714409657720 ledger_cumulative_usd=0.0627742242384663010 shared_journal_cumulative_usd=0.0011714409657720 combined_cumulative_usd=0.0639456652042383010 unresolved_nonce_count=0	PASS
+rh_official pending/latest nonce	equal	257/257	PASS
+fresh canonical/rh_official read-only preflight	PASS; key_opened=false	"{""chainId"": 4663, ""key_opened"": false, ""latest_nonce"": 257, ""nonce"": 257, ""status"": ""READ_ONLY_PREFLIGHT""}"	PASS
+target-pool and selector evidence binding	matches C028 config	r037-g018-router-selector-evidence-v1	PASS
+ARM sequence cutoff	golden event queued before cutoff	0	PASS
+PRE_ARM_DRAIN	all queued seq <= armed_seq discarded	"{""armed_seq"": 0, ""drained"": 1}"	PASS
+fresh preflight, evidence, nonce and budget bindings	PASS; key unopened; nonce bound to current RH pending/latest	"{""adapter_type"": ""R011CProductionAdapter"", ""credential_references"": ""used_not_printed"", ""current_nonce"": 257, ""journal_type"": ""ReadOnlyR028Journal"", ""prepared_fields"": [""adapter"", ""config"", ""journal"", ""target_pool"", ""trigger_source""]}"	PASS
+stop before execute_fund_subrun	execute not called	execute not called	PASS
+shared journal unchanged	same SHA before/after rehearsal	83fe87685132ba94a9604ee7444be5e01bb7ef9b6aea72231fdbc4168d10d05f	PASS

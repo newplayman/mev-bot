@@ -1,0 +1,46 @@
+{
+  "chain": "XLM",
+  "window": "2026-10-08T16:53:47Z..2026-10-09T16:53:47Z (24h, ledgers 64838529..64855809)",
+  "status": "UPPER_BOUND_CLOSE",
+  "observed_sum_usd": 0.01142689,
+  "expanded_usd_day": 8.227469,
+  "diff_from_threshold_usd_day": -91.772531,
+  "unpriced_tx_count": 5,
+  "missing_field_tx_count": 54,
+  "priced_asset_list": [
+    "native:XLM:None",
+    "credit_alphanum4:USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
+    "credit_alphanum12:yUSDC:GDGTVWSM4MGS4T7Z6W4RPWOCHE2I6RDFCIFZGS3DOA63LWQTRNZNTTFF"
+  ],
+  "window_price_source_sha256": "994eacd558c3a735faf2f81c0541aee4dd8cc234488b13ea7c5ce1206b26544b",
+  "price_vwap_usd": 0.19212593657332774,
+  "psu_weights": "24 strata: 720 (strata 0..22), 721 (stratum 23)",
+  "coverage": {
+    "population_units": 17281,
+    "sampled_psus": 24,
+    "frame1_same_asset_txs": 57,
+    "frame1_same_asset_ops": 57,
+    "frame2_broad_path_txs": 191,
+    "frame2_broad_path_ops": 492,
+    "sponsored_ops_included": 43,
+    "certified_own_fee_payer_ops_included": 3,
+    "other_cached_same_asset_ops_included": 11,
+    "effects_complete_count": 3,
+    "effects_incomplete_count": 54
+  },
+  "frames_comparison": {
+    "frame1_same_asset_arbitrage": {
+      "observed_usd": 0.01142689,
+      "expanded_usd_day": 8.227469,
+      "status": "UPPER_BOUND_CLOSE"
+    },
+    "frame2_broad_path_trades": {
+      "observed_usd": 1518.27611213,
+      "expanded_usd_day": 1093159.080613,
+      "status": "PRECISION_REQUIRED",
+      "note": "Inflated by normal one-way trade receipts where user sold an input asset; not realized arbitrage profit"
+    }
+  },
+  "gate_decision": "G1_FAILED_UPPER_BOUND_CLOSE",
+  "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/xlm/n008_upper_20261009T195845Z"
+}

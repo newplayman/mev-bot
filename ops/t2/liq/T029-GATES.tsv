@@ -1,0 +1,31 @@
+#	gate	expected	actual_summary	status
+1	stage-budget	PASS	status=PASS today_usd=0 cumulative_usd=0.0627742242384663010	PASS
+2	C028 generated config	feed/rh_official/0ms/20	PASS	PASS
+3	approved-v2 source SHA	all manifest SHAs match	SHA verified	PASS
+4	runner and companion SHA	e194f6471193a86eb388d866a898d14524bd357d99ab0400967fca8042d5b4ea	e194f6471193a86eb388d866a898d14524bd357d99ab0400967fca8042d5b4ea	PASS
+5	per-trigger route authorization	each scheduled send uses exactly its route_arms entry	20/20 per-trigger comparisons PASS	PASS
+6	feed process and lock	clear / correct lock	temporary rehearsal lock clear; loopback only	PASS
+7	host package gate	PASS	PASS	PASS
+8	PROBE_STOP and shared budget/journal	absent / within limits	PASS	PASS
+9	approved-v2 feed_conn_guard.py	fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6	fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6	PASS
+10	approved-v2 feed_spill_queue.py	9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd	9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd	PASS
+11	approved-v2 r028_feed_provider.py	210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5	210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5	PASS
+12	approved-v2 r040_sidecar_provider.py	f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151	f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151	PASS
+13	approved-v2 r046_recorder.py	0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60	0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60	PASS
+14	approved-v2 r046_runtime.py	95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c	95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c	PASS
+15	approved-v2 r046_triggered_mode.py	f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123	f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123	PASS
+16	approved-v2 tools/feed_recorder.py	38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27	38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27	PASS
+17	approved-v2 tools/r029_offline_decoder.py	1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de	1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de	PASS
+18	approved-v2 tools/onchain_research/keccak_topic.py	b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e	b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e	PASS
+19	accepted R040 sidecar SHA	4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25	4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25	PASS
+20	feed source	one accepted source	one loopback source	PASS
+21	per-batch host package gate	PASS	PASS	PASS
+22	per-batch PROBE_STOP and budget/journal	PASS	PASS	PASS
+23	rh_official pending/latest nonce	equal	257/257	PASS
+24	fresh canonical/rh_official read-only preflight	PASS; key_opened=false	status=READ_ONLY_PREFLIGHT chainId=4663 nonce=257 latest_nonce=257 key_opened=False	PASS
+25	target-pool and selector evidence binding	matches C028 config	matches C028 config	PASS
+26	ARM sequence cutoff	golden event queued before cutoff	seq=0	PASS
+27	PRE_ARM_DRAIN	all queued seq <= armed_seq discarded	drained=1 armed_seq=0	PASS
+28	fresh preflight, evidence, nonce and budget bindings	PASS; key unopened; nonce 256 available after reconciliation	prepared; key unopened; nonce 257	PASS
+29	stop before execute_fund_subrun	execute not called	execute not called	PASS
+30	shared journal unchanged	same SHA before/after rehearsal	83fe87685132ba94a9604ee7444be5e01bb7ef9b6aea72231fdbc4168d10d05f	PASS

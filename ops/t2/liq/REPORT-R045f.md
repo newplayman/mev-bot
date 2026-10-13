@@ -1,0 +1,19 @@
+[DONE] REPORT-R045f: RH 传统Swap夹击模式只读测量分析报告
+- **判定结论**：低成本待命（候选夹击模式 n=0，已证实攻击 n=0，经济DEGENERATE=True；缺证绝不放弃）。
+- **裁决判据**：在审计的 3104 个完整区块中，未发现精确同EOA的夹击三交易顺序模式（有效阴性观测 n=0）；共享Router同向/反向组合 n=1279 笔因EOA不同排除；样本量不足触发DEGENERATE=True；mempool与trace为UNKNOWN；维持低成本待命。
+- **观察窗口与覆盖**：ChainId 4663（RH）；采样区间 [79012837, 79957614]，完整块 3104 个（空块 0），单tx收据块 380 个（外部单块 344，严格排除出分母）。
+- **收据审计与过滤**：去重总收据 40183 笔（块收据tx 39801，单tx收据 430，重合 48，冲突 0）；成功收据 40183 笔。
+- **模式分级统计**：候选夹击 CANDIDATE_SANDWICH_ORDERING 为 0 组；歧义排除样本 0 组；共享Router但EOA不同排序组 1279 组；已证实恶意夹击 VERIFIED_MALICIOUS_SANDWICH 严格为 0（缺mempool/trace归因标UNKNOWN）。
+- **执行者与竞争归因**：精确同EOA独立两笔tx夹击者 0 个；共享Router执行者 1279 组均由不同EOA独立触发，属于独立套利或普通做市时序重合，明确竞争归因 UNKNOWN。
+- **证据案例 1（同EOA反向连续相邻_无中间受害交易）**：块 79167242 | 池 0x31f8624041c93e2abd0fb23540d259b069fa76c053eb7e3f5abc754d7194726b | 排除原因: 同EOA反向Swap直接相邻 (idx 4 与 idx 5)，中间无任何第三方Victim Swap，非夹击结构
+  - Front: Tx 0xf9cafc65122d53c30d9470411e30394c4aef5e6d3e8ca97f082824bdc19b2957 idx 4 | EOA 0x9dffb8cdd66e2323d0717c7d2d7b3ad68c07b158 | to 0xac24ce15ac5f4ca34be88a4bf1b5e17303dab423 | logIdx=42 | d0_raw=-398183669149882783 | gasWei=25282127850000
+  - Back: Tx 0xc80150865cfb4afeed0f4a60e6e474bd7b402fb068a4252ba41bfde2151a1ad5 idx 5 | EOA 0x9dffb8cdd66e2323d0717c7d2d7b3ad68c07b158 | to 0xac24ce15ac5f4ca34be88a4bf1b5e17303dab423 | logIdx=77 | d0_raw=532882066442745932 | gasWei=11395322400000
+- **证据案例 2（同EOA反向间隔_池内无中间交易）**：块 79641243 | 池 0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca | 排除原因: 同EOA反向Swap在Tx idx 6与idx 8之间，中间Tx idx 7未触碰该池，该池事件紧邻无受害者
+  - Front: Tx 0xd4e2613a66b2ce81b4cc6ed54148ca9fcfc66f6ea363a934e3312ac44012992c idx 6 | EOA 0x979c18a7da00286bca38359800c58648c46c8b2f | to 0xac24ce15ac5f4ca34be88a4bf1b5e17303dab423 | logIdx=134 | d0_raw=666325968 | gasWei=7970819820000
+  - Back: Tx 0x36d397341b93fdc72e8ee67a5911ed229f27bb24b24f6240778cc3180525acea idx 8 | EOA 0x979c18a7da00286bca38359800c58648c46c8b2f | to 0xac24ce15ac5f4ca34be88a4bf1b5e17303dab423 | logIdx=144 | d0_raw=-98848973050583425 | gasWei=9967689160000
+- **证据案例 3（同EOA夹击方向失效_Front与Back同向）**：块 79583373 | 池 0x6e78aeb79a3c0bfbd80d22c377227c5a49f16ebed266f92ab1dc4d2151ae8e20 | 排除原因: 同EOA之Front (idx 2) 与 Back (idx 13) 均为买入 (d0<0)，方向未反转，非夹击对冲
+  - Front: Tx 0xdb382c2b52e224ba020af7cd22af301d8adb712003ebca77359127945b17029a idx 2 | EOA 0xea20ff65e2c69dd6e1bb75423673884a0b5cc370 | to 0x055de4ce27753aab185eb4387851ea12b00bb341 | logIdx=3 | d0_raw=-271826943156256550 | gasWei=3807924980000
+  - Victim: Tx 0xd33e54e5de4af152462fedd394221bf6b8ecddf20b7dba51a9856607371f8105 idx 3 | EOA 0x2680ea0da89fb6683ac0abd0ab3846d0f6f292f0 | to 0x055de4ce27753aab185eb4387851ea12b00bb341 | logIdx=5 | d0_raw=68170080941209825
+  - Back: Tx 0x2d6fcaec00dbeea3e217e817593d91e9a0404bcf96f35761b85638f6bd9bb43e idx 13 | EOA 0xea20ff65e2c69dd6e1bb75423673884a0b5cc370 | to 0x055de4ce27753aab185eb4387851ea12b00bb341 | logIdx=14 | d0_raw=-170892151347033370 | gasWei=3441290610000
+- **经济性与证据缺失说明**：未包含 mempool 广播时序、内部 trace 及全币种公允 USD 定价；受害损失与利润均记 UNKNOWN；生产运维成本 UNKNOWN，研究增量服务成本为 0。
+- **推进触发条件**：需获取真实 mempool 广播时序、前态价格及连续归档，并实证可达净利覆盖基础设施成本，方可推进；当前维持低成本待命。

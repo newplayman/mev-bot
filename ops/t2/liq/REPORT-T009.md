@@ -1,0 +1,1 @@
+[DONE] C028：新增 C020 batch1 专用配置生成器与测试；13 项测试通过，使用真实 C024 录制 golden event 并以不可变 R028 runner 做本地 schema 校验。生成策略固定为 feed/rh_official/0ms/20、EOA 零值自转账、日 $1/累计 $3/1800 秒，漂移 fail-closed；认证仅文件/env 引用，未读取密钥。未执行 CLI、生成生产配置、部署、激活或连接 feed。详见 `REPORT-C028.md`。

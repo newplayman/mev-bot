@@ -1,0 +1,100 @@
+{
+  "chain": "STRK",
+  "window": "2026-10-08T16:55:02Z..2026-10-09T16:55:02Z (24h, blocks 16087071..16134081)",
+  "population_blocks": 47011,
+  "sample_blocks_planned": 600,
+  "sample_blocks_effective": 600,
+  "sampling_pi_planned": 0.01276297,
+  "sampling_pi_effective": 0.01276297,
+  "candidate_frame": "Broad available successful transaction frame from 600 frozen sampled blocks",
+  "total_tx_inspected": 2828,
+  "total_succeeded_tx": 2168,
+  "total_reverted_tx": 571,
+  "total_missing_receipt_tx": 89,
+  "positive_signer_tx_count": 642,
+  "unpriced_tx_count": 67,
+  "missing_field_tx_count": 93,
+  "sample_observed_positive_usd": 105831.64,
+  "per_asset_positive_qty": {
+    "USDC_NATIVE": 50725.655038,
+    "STRK": 650886.819881,
+    "WBTC": 0.002009,
+    "ETH": 4.757668,
+    "USDC_BRIDGED": 5.628044,
+    "USDT": 16.567989
+  },
+  "per_asset_positive_usd": {
+    "USDC_NATIVE": 50725.66,
+    "STRK": 43110.16,
+    "WBTC": 165.3,
+    "ETH": 11808.33,
+    "USDC_BRIDGED": 5.63,
+    "USDT": 16.57
+  },
+  "expanded_usd_per_day": 8292085.73,
+  "expanded_usd_per_day_effective": 8292085.73,
+  "zero_psus_count": 307,
+  "priced_asset_list": [
+    {
+      "contract_address": "0x4718f5a0fc34cc1af16a1cdee98ffb20c31f5cd61d6ab07201858f4287c938d",
+      "symbol": "STRK",
+      "decimals": 18,
+      "price_usd": 0.06623296296296297,
+      "source": "Binance 1h klines avg_close=$0.0662"
+    },
+    {
+      "contract_address": "0x49d36570d4e46f48e99674bd3fcc84644ddd6b96f7c741b1562b82f9e004dc7",
+      "symbol": "ETH",
+      "decimals": 18,
+      "price_usd": 2481.9577777777777,
+      "source": "Binance 1h klines avg_close=$2481.96"
+    },
+    {
+      "contract_address": "0x33068f6539f8e6e6b131e6b2b814e6c34a5224bc66947c47dab9dfee93b35fb",
+      "symbol": "USDC_NATIVE",
+      "decimals": 6,
+      "price_usd": 1.0,
+      "source": "Fixed $1.00 USD peg"
+    },
+    {
+      "contract_address": "0x53c91253bc9682c04929ca02ed00b3e423f6710d2ee7e0d5ebb06f3ecf368a8",
+      "symbol": "USDC_BRIDGED",
+      "decimals": 6,
+      "price_usd": 1.0,
+      "source": "Fixed $1.00 USD peg"
+    },
+    {
+      "contract_address": "0x68f5c6a61780768455de69077e07e89787839bf8166decfbf92b645209c0fb8",
+      "symbol": "USDT",
+      "decimals": 6,
+      "price_usd": 1.0,
+      "source": "Fixed $1.00 USD peg"
+    },
+    {
+      "contract_address": "0x3fe2b97c1fd336e750087d68b9b867997fd64a2661ff3ca5a7c771641e8e7ac",
+      "symbol": "WBTC",
+      "decimals": 8,
+      "price_usd": 82259.82185185186,
+      "source": "Binance 1h klines avg_close=$82259.82"
+    }
+  ],
+  "window_price_source_sha256": "6177653ed8b58f62365106db46fbca3ef739951f36b764e9b30b51fa8319df61",
+  "status": "PRECISION_REQUIRED",
+  "status_evaluation": "expanded_usd_per_day (8292085.73 USD/\u5929) >= 100.00 USD/\u5929\uff08\u5dee\u503c: +8291985.73 USD/\u5929\uff09\uff0c\u672a\u89e6\u53d1\u5c0f\u4e8e100\u5224\u5173",
+  "inflation_honesty": "\u8be5\u5bbd\u677e\u4e0a\u754c\u5305\u542b\u4e86\u6837\u672c\u5185\u5168\u90e8 642 \u7b14\u5177\u6709\u7b7e\u540d\u8005\u51c0\u8d44\u4ea7\u6b63\u53d8\u52a8\u7684\u6210\u529f\u4ea4\u6613\uff0c\u6db5\u76d6\u666e\u901a\u8f6c\u8d26\u3001\u5151\u6362\u4e70\u5165\u3001\u63d0\u73b0\u6536\u6b3e\u7b49\u666e\u901a\u7528\u6237\u73b0\u91d1\u6d41\uff08\u5982 STRK \u6b63\u53d8\u52a8 650886.82 STRK \u6298\u5408 43110.16 USD\uff0c\u539f\u751f USDC \u6b63\u53d8\u52a8 50725.66 USD\uff0cETH \u6b63\u53d8\u52a8 4.7577 ETH \u6298\u5408 11808.33 USD\uff09\u3002\u8ba1\u7b97\u4e2d\u672a\u6263\u9664\u8d1f\u817f\uff08\u5982\u4e70\u5165\u8d44\u4ea7\u65f6\u4ed8\u51fa\u7684\u539f\u751f\u5e01\uff09\u3001\u672a\u6263\u9664\u5931\u8d25\u624b\u7eed\u8d39\u3001\u672a\u9650\u5b9a\u95ed\u73af\u53ca DEX \u4ea4\u4e92\u6570\u3002\u56e0\u6b64\u8be5\u4e0a\u754c\u4e25\u91cd\u9ad8\u4f30\u771f\u5b9e\u5957\u5229\u5229\u6da6\uff0c\u7edd\u975e\u5df2\u5b9e\u73b0\u5957\u5229\u5229\u6da6\uff08Not Realized Profit\uff09\uff0c\u4ec5\u4f5c\u4e3a N-008 \u95f8\u95e8\u524d\u7f6e\u5bbd\u7b5b\u3002",
+  "degeneracy_report": {
+    "is_degenerate": false,
+    "reasons": []
+  },
+  "proofpaths": {
+    "output_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z",
+    "pertx_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z/pertx_ledger.jsonl.gz",
+    "prices_metadata": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z/prices/price_metadata.json",
+    "psu_ledger": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z/psu_ledger.json",
+    "summary_json": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z/summary.json",
+    "verify_script": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/strk/n008_upper_20261009T195841Z/verify_samples.py"
+  },
+  "commit_sha": "bf9026c1",
+  "branch": "nevm/n008-strk",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-nevm-n008-strk"
+}

@@ -1,0 +1,9 @@
+{
+  "chain": "STRK",
+  "utc": "2026-10-09T20:05:16.166195+00:00",
+  "phase": "DELIVERY_READY_PENDING_T2",
+  "attempt": 1,
+  "returncode": 0,
+  "delivery": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N006/DELIVERY_STRK_CN.md",
+  "row": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/nevm/N006/STRK-row.json"
+}

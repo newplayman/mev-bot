@@ -1,0 +1,17 @@
+[ESCALATE] C024 离线实现与验收完成；提交隔离发生并发污染
+- 规范：最新版 `C024-C020-CALLDATA-FIX.md`，spec commit `6cc2f5d1a841db3b2106ae9a1a2c34b270508313`。
+- 代码 commit：`de683cd1de59d3b3434603100501d3b2b4c1683a`，其中包含本任务六个 C020 文件；并行提交同时包含 `ops/c2/gen/TASKS.md`，提交说明为 `gen: agy disconnects on G3/oracle, rerouted`。
+- 未改写并行提交历史；因此未能得到规范要求的独立 C024 commit/message，需一级审阅该提交隔离问题。
+- 改动：reader 用已审 `signed_tx_fields(raw_tx)` 仅在内存生成 to/calldata；raw_tx 缺失触发 UNKNOWN 停机；短 selector/parse failure 不触发，parse failure 计数。
+- C020 trigger queue 改为有界 RAM-only；drop 保持 fail-closed。recorder 仍仅存元数据。
+- 代码 diff（不含测试）：39 行变更，controller +18/-5，runtime +14/-2。
+- SHA controller：旧 `f7712a1f6a3098589056cf0d9db8b377c270516464aff91add98e77f51243c8a`；新 `9021e421ff9ced4100d00537611804eeda2b811daa6eba7fc38834a30e9439f5`。
+- SHA runtime：旧 `4a7f70f02214cc3f81a237e6caa1ba6b6da20eccd9a92cb44c51d6436671fcd9`；新 `2f54c43eea6fca6fc88758ed14cbd2d019b9f51d3ed9c6f9a9cc8b9d1de98670`。
+- golden fixture：`ops/c2/liq/tests/fixtures-c024-golden-event.json`，SHA256 `8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a`。
+- 测试：`pytest -q ops/c2/liq/tests/test_c020_controller.py` → 22 passed；Production E2E 排除长正例 → 7 passed, 1 deselected。
+- 正例命令 `pytest -q -s ops/c2/liq/tests/test_c020_production_e2e.py::test_production_e2e_20_settled_canonical_notify_real_cadence` → 1 passed in 605.70s；20/20 settled，nonce 256→276，canonical latest/pending 一致，gas estimate 21,000，notify spool 已写。
+- 离线 replay：夹具 SHA `5d5a8b6a5b8a96a864617c05965bd4455b9022b58a23766410fa802c35d581aa`；8,395 行/7,221 事件，7,221 recorder rows，827 triggers。
+- replay 预期元数据命中 831；4 笔因 approved parser `ValueError: trailing RLP data` 被安全跳过；另 7 笔解析失败未命中。11 笔失败均计数、不触发、不停机。
+- replay 验证 `recorder_metadata_only=true`、无 trigger spill 文件、dispatch 无错误；registry/evidence SHA 与 staged copies 一致。
+- 回放脚本/输出：`/Volumes/My Passport/Local-Migrations/codex-t2/liq/C024/replay_c024.py`、`replay-output.json`。
+- 未部署、未开真钱批、未连网络；未触碰长录制 PID 619499。剩余：一级审阅并行提交隔离问题。

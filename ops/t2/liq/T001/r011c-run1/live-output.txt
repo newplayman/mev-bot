@@ -1,0 +1,12 @@
+usage: r011_send_prepare.py [-h] [--dry-run] [--live] [--preflight-only]
+                            [--ack-live-risk] [--config-file CONFIG_FILE]
+                            [--journal-file JOURNAL_FILE]
+                            [--task-run-id TASK_RUN_ID] [--key-file KEY_FILE]
+                            [--seed SEED] [--pairs-eira-br N]
+                            [--pairs-eira-rh N] [--pairs-br-rh N] [--eoa EOA]
+                            [--gas-limit GAS_LIMIT]
+                            [--max-fee-gwei MAX_FEE_GWEI] [--eth-usd ETH_USD]
+                            [--usd-source USD_SOURCE]
+                            [--budget-usd BUDGET_USD]
+                            [--mock-results MOCK_RESULTS]
+r011_send_prepare.py: error: send outcome UNKNOWN; canonical fee settled; halting before next round journal_ref=sha256:44557d12c82b3a30e34a060cc2a0abffe3f92f8d56cb9f2b067a7e3e8512d51a
