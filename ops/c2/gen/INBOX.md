@@ -350,3 +350,25 @@
 
 
 > **一级时间戳更正（2026-10-13T16:27Z 取自 date -u）**：本会话此前写入的"一级 17:40Z / 17:55Z / 18:10Z / 18:40Z / 18:45Z"均为估算错误，实际约为 16:00Z–16:25Z；内容有效，时间以本条为准。
+
+## 一级 2026-10-13T19:43Z：新一级接手；按顾问指令 docs/onchain-research/ADVISOR_DIRECTIVE_20261014_CN.md（B.4 / B.5）执行，与旧指令冲突处以该文为准
+- **已取消**："平静日 ≥3 条本可发送且与实际清算逐对对上"作为 LIVE 前置。S0 改为**记录全部 HF<1 评估（含低于 minProfit 的）**作管线活性证据。
+- **G1（B.4.2 工程资格五项，出检查表，五项 PASS 才进 LIVE 信封）**：①S1 冒烟真实发送（等用户在 t2-c112 贴，未贴不催）；②10/08 崩盘日**按原时间戳节奏**定时回放 observer→生成器→签名器（不广播），产出本可发送记录并与实际赢家逐对比（flashblock 落位、优先费）；③停机文件 / 累计净亏 −$10 / 余额 <$40 各实际触发一次（P3 fork 彩排若已有原证据直接引用 file+SHA，没有就补）；④S0 全量 HF<1 记录；⑤observer 确认预言机 transmit 从 flashblock 流读取，health_tick 按离链头距离告警。截止 10/16 [ESCALATE]。
+- **G2（B.4.1 合约独立安全复核，派不是写合约的执行器，agy medium 只读）**：回调仅 Morpho 在正确会话可调；路由不能换收款方/spender；不得用合约已有余额补贴；利润校验代币可信；中间资产与受保护余额不被消耗；还款前校验 = 初始余额+待还款+minProfit、还款后校验 = 初始余额+minProfit，两路径不混用；owner 提现与 approval 范围；fee-on-transfer / 可升级代理被白名单排除。逐条 PASS/FAIL + file:line，截止 10/15 06Z。
+- **G3（B.5 相邻机会只读，agy/Haiku 各 ≤1 天，10/18 前）**：部分/残余清算（90 天）、退出路径（4626/包装/PT 赎回限制，对照 Morpho 官方 blue-liquidation bot 只读）、预清算授权仓位、逐市场 SVR/OEV。四张表 + "有样本才开发"。
+- **P7 崩盘档注意**：顾问 B.4.4 写了 repay ≤$200，但用户 10/12 已明确取消名义上限（P7-v2 = min(可清算量, 出场深度/3)）。**维持用户现行规则，不改代码**，一级已报用户。
+- 参数变更（minProfit max($0.50, 20×实测失败成本)、出价 ≤净利 40% 取消 $1.50、监控 241 市场）**等用户批准**，现在不改发送端。
+
+## 一级 2026-10-13T19:54Z：S1-SMOKE-R4 BLOCKED（RPC 请求预算 52 < 单笔完整路径 ~53+12）→ S1-SMOKE-R5 预算修复（最高优先）
+- 根因：授权原文要求续用 R3 的 250 次账本（余 52）且签前留 ≥12 次收尾；250 上限与 profile ID 硬编码在冻结 sender.py:435/444 与 prelaunch_check.py:71–81，不改码无法加额。codex 停在签名前是正确的（REPORT-S1-SMOKE-R4.md）。
+- **派 t2-c112 codex luna（真实交易代码例外），只写码 + 测试，不签名不广播不部署**：
+  1. 新预算 profile `S1-SMOKE-EXEC-R5-<UTC>`，limit 300，新 ledger 文件；R3 ledger 保持只读 198/250 不重置不删除。仍只用免费 publicnode/drpc、整机共享 ≤1 rps、禁 key2。
+  2. **签前硬闸（代码内，fail closed）**：每笔签名前要求 剩余请求 ≥ 单笔完整路径上界 + 收尾保留 12；单笔上界为常量（按 R4 实测路径估，建议 70），不足即不签并 STOP。收尾途中预算耗尽 → 状态记 UNKNOWN（不记 0）+ STOP。
+  3. 降低请求数：15 块确认按 Base 出块节奏（≈2 s）轮询，不按秒；receipt 轮询同理。
+  4. 测试：预算不足拒签；收尾中耗尽 → UNKNOWN+STOP；R3 ledger 不被写；其余 sender 逻辑 / gas 参数 / calldata / 目标仓位 **一律不改**（diff 只许涉及预算与轮询节奏）。
+- 验收（按用户 B.0-5 内容型验证，**不再等 65 min**）：c2-gen 审 diff + 全测试 → 独立复核 ACCEPT → 新 SHA 只读预飞 1 次 PASS（计入新 ledger）→ c2-gen 出 R5 授权原文（与 R4 定稿只差：新 SHA、R5 ledger 300、轮次 ID；窗口仍至 2026-10-14T23:59Z）→ [ESCALATE] 一级终审 → 用户本人在 t2-c112 贴。
+- 截止：代码 + 复核 + 预飞 10/14 00:30Z 前。
+
+## 一级 2026-10-13T19:59Z：Base 机制变更提示（docs/onchain-research/CHAIN_MECHANISMS_20261014_CN.md，一级已直读 docs.base.org/upgrades/denim/overview 核实）
+- **Denim 升级以 5 块/秒（200 ms）规范块取代 Flashblocks**：Base Sepolia 定于 2026-10-21，Mainnet "Planning, November 2026"（无具体日）。应用须迁到规范块 + RPC 流。两周验证期（至 10/28）内主网仍是 Flashblocks，**不改当前工程**；但 G1⑤（预言机 transmit 从 flashblock 流读）与 observer/S0/S1 须登记一条"Denim 迁移"待办（10/21 Sepolia 上线后只读评估），P7 崩盘档的落位/出价假设同样受影响。
+- 子代理称官方说 Flashblocks WebSocket 不免费公开（未经一级复核）——B.0-3 双轨方案里"官方 Flashblocks WS 免费先用"这句先核实，写进方案。
