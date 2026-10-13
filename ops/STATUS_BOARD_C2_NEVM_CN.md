@@ -13,3 +13,4 @@
 | 2026-10-13T03:10Z | Polygon 终判放弃(top1合约0.89,≈$20/h);Avalanche 已派 agy,次级普查队列最后一条 |
 | 2026-10-13T05:29:52Z | codex 接续：交接 PID 核验存活；NRF luna-high5516+守护6043；N-E新口径准备完成；AVAX/ND-F续跑 | REPORT-C004-RESUME.md |
 | 2026-10-13T05:34:23Z | C005执行层调整：NRF5516完成即止；下一轮新任务agy medium，失败一次才high，不可用ESCALATE | REPORT-C005-EXECUTOR-SWITCH.md |
+| 2026-10-13T05:44:36Z | NRF初轮PARTIAL：六链原子可行UNKNOWN；RPC重复/可能预算超限ESCALATE；N-R库存列纠正；agy medium26678纯离线二轮复核在跑 | REPORT-C006-NRF-ACCEPTANCE.md |

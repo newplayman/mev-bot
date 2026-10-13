@@ -65,3 +65,5 @@
 | 2026-10-13T05:29:52Z | NRF 零本金可行性 | codex gpt-6-luna high（用户最新执行层指定） | wt-c2nevm-nrf-20261013 / PID 5516 / 守护6043 / 截止07:40Z | RUNNING；初次启动5093缺launch脚本已修复 | NRF/luna-high.log；验收后带回 REPORT-NR-FLASH-FEASIBILITY.md |
 | 2026-10-13T05:29:52Z | N-E 新口径终裁准备 | 二级报告/只读核实 | watcher62104；10/14 07:00Z | PREPARED；旧 ABANDON_PROXY 标签失效，收益 UNKNOWN 不能当0 | REPORT-NE-FINAL-PREP.md |
 | 2026-10-13T05:34:23Z | C005 三级执行器再调整（用户05:40Z） | 后续新活 agy gemini-3.8-flash-medium；同任务失败一次才high并记理由；不可用ESCALATE | NRF5516/守护6043继续当轮；不再派codex新活 | APPLIED | REPORT-C005-EXECUTOR-SWITCH.md；PROTOCOL末节 |
+| 2026-10-13T05:44:36Z | NRF5516初轮验收 | 二级抽查+Polygon独立复算 | 5516/6043已退出，原文和证据已归档 | PARTIAL；原子六链UNKNOWN；RPC预算/日志事故ESCALATE；N-R库存列改UNKNOWN | REPORT-C006-NRF-ACCEPTANCE.md |
+| 2026-10-13T05:44:36Z | NRF二轮最终验收复核（纯离线） | agy gemini-3.8-flash-medium（最新用户默认档） | wt-c2nevm-nrf-audit-20261013 / PID26678 / 守护27054 / 截止06:45Z；初始25812启动未留输出已替换 | RUNNING；无网络RPC，不做第三轮 | NRF_AUDIT/SPEC.md,agy-medium.log |

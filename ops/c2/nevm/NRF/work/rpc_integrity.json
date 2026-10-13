@@ -1,0 +1,54 @@
+{
+  "raw_file": "ops/c2/nevm/NRF/work/rpc_evidence.jsonl",
+  "complete_rows": 7,
+  "rows": [
+    {
+      "chain_id": 137,
+      "calls": 24,
+      "stopped_403_429": false
+    },
+    {
+      "chain_id": 369,
+      "calls": 12,
+      "stopped_403_429": false
+    },
+    {
+      "chain_id": 8453,
+      "calls": 17,
+      "stopped_403_429": false
+    },
+    {
+      "chain_id": 5042,
+      "calls": 10,
+      "stopped_403_429": false
+    },
+    {
+      "chain_id": 999,
+      "calls": 15,
+      "stopped_403_429": false
+    },
+    {
+      "chain_id": 143,
+      "calls": 6,
+      "stopped_403_429": true
+    },
+    {
+      "chain_id": 369,
+      "calls": 12,
+      "stopped_403_429": false
+    }
+  ],
+  "malformed_rows": [
+    {
+      "line": 7,
+      "error": "Extra data: line 1 column 66 (char 65)",
+      "bytes": 56654
+    },
+    {
+      "line": 9,
+      "error": "Unterminated string starting at: line 1 column 56499 (char 56498)",
+      "bytes": 65536
+    }
+  ],
+  "note": "Repeated script invocations caused interleaved output. Complete rows are intact but may belong to distinct runs; do not sum as exact total attempts. Corrupt fragments can be incomplete and exact per-chain retry totals are unrecoverable."
+}
