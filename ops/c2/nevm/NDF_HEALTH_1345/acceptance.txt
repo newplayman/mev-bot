@@ -1,0 +1,73 @@
+================================================================================
+ACCEPTANCE REPORT: NDF_HEALTH_1345 (2026-10-13 13:45Z INTRADAY AUDIT)
+================================================================================
+
+1. REMOTE COLLECTOR HEALTH (PID 3769684 on u26d)
+--------------------------------------------------------------------------------
+Command: ps -p 3769684 -o pid,ppid,user,ni,rss,vsz,%cpu,%mem,stat,etime,args
+Output:
+    PID    PPID USER      NI   RSS    VSZ %CPU %MEM STAT     ELAPSED COMMAND
+3769684 3769677 u00       10 35188  49384  0.5  0.3 SN      10:37:59 python3 -u nd_hl_passive_f.py --config CONFIG_F2.json --data-dir /home/u00/mev-research/nevm/ndf/F2_20261013T030642Z --hours 153.2 --max-errors 75
+
+Remote initial stat: 17388104 bytes, mtime 1791899060 (2026-10-13 21:44:20 +0800)
+Log status: /home/u00/mev-research/nevm/ndf/collector_f2.log (0 bytes)
+
+2. SNAPSHOT ARTIFACT VERIFICATION
+--------------------------------------------------------------------------------
+Local snapshot path: /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_snapshot.jsonl
+Snapshot size: 17,401,889 bytes (under 32MiB cap)
+Snapshot lines: 2,519 lines (complete JSONL records, trailing partial line truncated)
+Snapshot SHA256: b98a8db82951619366aa79aeebc71a05e25e0c459795b12e2ca16a4840430718
+Segment 1 SHA256: 9e0643f532ea6f29e77487569018ea4a261008effa09c4876e2013c38835a26e (37,860,632 bytes)
+Observed as-of last record UTC: 2026-10-13T13:45:14.750431+00:00 (Freshness: ~18s)
+
+3. MERGED DATASET METRICS & COVERAGE
+--------------------------------------------------------------------------------
+Analyzer: nd_merged_daily_f.py (as-of 2026-10-13T13:45:14.750431Z)
+Total records in window: 3,651 (seg1: 1,132, seg2: 2,519)
+Duplicate records: 0
+Error records: 7 (seg1 handshake timeouts, retained in denominator)
+Valid numeric markets: 3,644 (fresh: 3,639, stale: 5)
+Net BPS > 0 count: 1 / 3,644 (0.027% of markets, 1 / 3,651 = 0.027% of records)
+Max positive run: 1 (discrete observation only; does not prove continuous profitability)
+Net BPS distributions:
+  Min: -830.02 bps
+  P25: -20.92 bps
+  Median: -15.72 bps
+  P75: -13.40 bps
+  P99: -9.04 bps
+  Max: +19.41 bps
+Gaps:
+  Handoff gap: 243.87 seconds (03:02:45.211Z to 03:06:49.077Z)
+  Seg1 max intra-gap: 199.43 seconds (02:01:26.684Z to 02:04:46.114Z)
+  Seg2 max intra-gap: 234.26 seconds (13:30:12.977Z to 13:34:07.239Z)
+
+4. FORMULA CHECK & COST MODEL RECONCILIATION
+--------------------------------------------------------------------------------
+Formula: net_bps = gross_bps - core_fee_bps_ref (7.0) - (gas_cost_quote / target_quote) * 10000
+
+Sample 1 (Positive Net BPS, 2026-10-13T13:37:39.079Z, block 48435936):
+  Side: sell_base 200u
+  Gross BPS: +26.4540 bps
+  Core fee ref: 7.0000 bps
+  Gas cost quote: 0.00080903 u (Gas BPS: 0.0405 bps)
+  Net BPS: +19.4137 bps (Exact match)
+
+Sample 2 (Near-zero Net BPS, 2026-10-13T04:18:25.175Z, block 48401883):
+  Side: buy_base 200u
+  Gross BPS: +6.4049 bps
+  Core fee ref: 7.0000 bps
+  Gas cost quote: 0.00303100 u (Gas BPS: 0.1515 bps)
+  Net BPS: -0.7466 bps (Exact match)
+
+5. CONSTRAINT & INTEGRITY VERIFICATION
+--------------------------------------------------------------------------------
+- Git workspace cleanliness: No repository deletions or unstaged pollutions.
+- Snapshot external storage: Stored exclusively in /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/ (17.4MB).
+- Target reports generated:
+    ops/c2/nevm/NDF_HEALTH_1345/REPORT.md (30 lines <= 35 lines)
+    ops/c2/nevm/NDF_HEALTH_1345/SUMMARY.json (comprehensive statistics)
+    ops/c2/nevm/NDF_HEALTH_1345/META.json (task metadata)
+    ops/c2/nevm/NDF_HEALTH_1345/acceptance.txt (verification record)
+- Decision: Health check PASSED. 7-day research collection continuing without interruption.
+================================================================================

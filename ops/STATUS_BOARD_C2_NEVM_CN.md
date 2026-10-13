@@ -34,3 +34,5 @@
 | 2026-10-13T13:43:07Z | AVAX独立审计通过：21622块/556唯一失败/1.612489749AVAX费，307循环差分闭合；局部-$13.8063复算，全扣/我方收益UNKNOWN，保持待命；接ND-F健康 | REPORT-C028-AVAX-C017-OFFLINE-ACCEPTANCE.md |
 | 2026-10-13T13:44:16Z | AVAX审计收口后接ND-F健康：collector3769684/RSS34MiB继续更新；派agy medium62620零RPC20min日内有界快照，不作七天终判 | REPORT-C029-NDF-HEALTH-DISPATCH.md |
 | 2026-10-13T13:48:38Z | 新回退令已记录：agy同任务断2/本线1h断>=2→codex luna high；质量仍medium→high。近期短单无断线签名，ND-F62620/63359继续 | REPORT-C030-AGY-DISCONNECT-FALLBACK.md |
+| 2026-10-13T13:54:03Z | ND-F修正13:44Z快照3649records/3637fresh/1正19.414bps，continuity UNKNOWN；有效段间gap15.4min；实际Core金额分母复算通过，接专项 | REPORT-C031-NDF-HEALTH-ACCEPTANCE.md |
+| 2026-10-13T13:55:39Z | 日内健康验收后接正样本专项：agy medium72893零RPC20min；核首book旧/重取时序、Core实际金额200.594费用分母与双腿本金，不提前终判 | REPORT-C032-NDF-POSITIVE-DISPATCH.md |

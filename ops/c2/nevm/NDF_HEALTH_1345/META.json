@@ -1,0 +1,68 @@
+{
+  "task": "NDF_HEALTH_1345",
+  "task_type": "nd_f_intraday_health_check",
+  "generated_at_utc": "2026-10-13T13:46:00Z",
+  "as_of_last_observed_utc": "2026-10-13T13:45:14.750431+00:00",
+  "date": "2026-10-13",
+  "inputs": {
+    "seg1": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_20261012T121754Z/samples.jsonl",
+      "size_bytes": 37860632,
+      "sha256": "9e0643f532ea6f29e77487569018ea4a261008effa09c4876e2013c38835a26e"
+    },
+    "seg2_remote": {
+      "host": "u26d",
+      "path": "/home/u00/mev-research/nevm/ndf/F2_20261013T030642Z/samples.jsonl",
+      "initial_stat_bytes": 17388104,
+      "initial_mtime_epoch": 1791899060,
+      "initial_mtime_str": "2026-10-13 21:44:20.011438769 +0800"
+    },
+    "seg2_local_snapshot": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_snapshot.jsonl",
+      "size_bytes": 17401889,
+      "lines": 2519,
+      "sha256": "b98a8db82951619366aa79aeebc71a05e25e0c459795b12e2ca16a4840430718"
+    }
+  },
+  "collector_process": {
+    "target_pid": 3769684,
+    "status": "ALIVE",
+    "stat": "SN",
+    "ppid": 3769677,
+    "user": "u00",
+    "ni": 10,
+    "rss_kb": 35188,
+    "vsz_kb": 49384,
+    "cpu_percent": 0.5,
+    "mem_percent": 0.3,
+    "elapsed": "10:37:59",
+    "command": "python3 -u nd_hl_passive_f.py --config CONFIG_F2.json --data-dir /home/u00/mev-research/nevm/ndf/F2_20261013T030642Z --hours 153.2 --max-errors 75",
+    "log_file": "/home/u00/mev-research/nevm/ndf/collector_f2.log",
+    "log_size_bytes": 0,
+    "last_observation_freshness_seconds": 18.26
+  },
+  "coverage_and_counts": {
+    "records_in_window": 3651,
+    "seg1_records": 1132,
+    "seg2_records": 2519,
+    "error_records": 7,
+    "duplicate_records": 0,
+    "measured_records": 3644,
+    "fresh_valid_markets": 3639,
+    "stale_markets": 5,
+    "positive_net_bps_count": 1,
+    "positive_net_bps_ratio": 0.00027442371020856203,
+    "segment_gap_seconds": 243.865352,
+    "seg1_max_intra_gap_seconds": 199.430255,
+    "seg2_max_intra_gap_seconds": 234.261601
+  },
+  "c2_accepted_snapshot": {
+    "source_original_sha256": "b98a8db82951619366aa79aeebc71a05e25e0c459795b12e2ca16a4840430718",
+    "initial_stat_bytes": 17388104,
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_initial_stat_prefix.jsonl",
+    "size_bytes": 17388104,
+    "sha256": "5578967578d2d78141f46fa8fecc80e166806c766406f98f8c23706bf32778a8",
+    "last_utc": "2026-10-13T13:44:20.011235+00:00"
+  },
+  "c2_boundary": "原snapshot比initial stat多13785bytes，原件保留；最终采用initial-stat前缀、3649records/3642numeric/3637fresh；有效测量段间gap924.0357s。"
+}
