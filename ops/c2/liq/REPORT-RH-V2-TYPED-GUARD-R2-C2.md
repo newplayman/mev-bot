@@ -1,0 +1,10 @@
+[ESCALATE] typed声明失败不降级与清预填guard部分接受；receipt→cash实际回调仍UNKNOWN，两轮收口。
+UTC 2026-10-13T22:26:40Z；source09fd6496/fc8b9d72 / reportf493f82e，codes与focused tests可用，非LIVE-ready。
+c2独立git archive fc8b9d72流式核r2-source.manifest1382项全部匹配，SHA5964834eecee569c17bb4d1fda63f1b0b86f1063b0e54b4e84b3113306262b3f。
+原red public1FAIL/EXPECTED101 SHA7ea44f27f41345422e3699eb77dd031a8fa0da4eb878d76e1c4bc4fe7ebedad4；原adapter-prepop1FAIL/EXPECTED101 be5206ce18b3b6c8bc4fe93b975b7b4c0a4860376981a84ff01f443ae4db8c86，c2远端直核。
+最终public focused2PASS/EXIT0 SHA4336f359c76c2fe2ff5ed1ff59bb7efb7bc53eca71f83677255c22d959e442cc；owner fixture1PASS/EXIT0 582708623e8c98e5f5058ae46469a9018b0b93c671ab41f930a2dc16eca70ba2。原25属于bca40c6f，不套当前新SHA。
+接受typed snapshot/phase block_end或block-final/selected块末来源为独占typed路径，坏/缺proof不落legacy；adapter清caller预填guard并UNAVAILABLE，pool log_index保持None；focused legacy derivation仅明确legacy_local_event。
+边界：当前无块末声明且有caller预填guard的旧分支仍未重新认证，不宣称全部输入已fail-closed；本轮只接受已测typed声明路径。
+receipt callback缺口按二轮收口UNKNOWN：N1现金部分是env.finish后手工parse/from_receipt/self-hash canonical/append；USDG事件币与WETH delta不一致，不认真实回调或同币PnL。
+不第三轮同guard单；下一独立runtime receipt ingestion scope需生产aux与mock共享core，独立header/同币事件，随后再最终组合；不签发、不放行。
+默认LIVEfalse/STOP/日3固定48h6/minProfit≥3gas保持；03:30五项总报。旧22:23/28提醒已完阶段作废。
