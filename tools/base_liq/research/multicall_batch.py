@@ -41,6 +41,7 @@ try:
         GateTrip,
         QuoteProducer,
         RpcFailure,
+        RpcTimeout,
         decode_array,
         decode_uint,
         encode_aero_routes,
@@ -64,6 +65,7 @@ except ModuleNotFoundError:
         GateTrip,
         QuoteProducer,
         RpcFailure,
+        RpcTimeout,
         decode_array,
         decode_uint,
         encode_aero_routes,
@@ -74,7 +76,8 @@ except ModuleNotFoundError:
     )
 
 MULTICALL3_ADDRESS = "0xcA11bde05977b3631167028862bE2a173976CA11"
-MAX_BATCH_SIZE = 150
+MAX_BATCH_SIZE = 50  # Conservative default <= 50 subcalls
+MAX_HTTP_PAYLOAD_BYTES = 20480  # Conservative <= 20KiB (20480 bytes) JSON-RPC eth_call payload
 POOL_TTL_24H_S = 86400
 
 AGGREGATE3_SELECTOR = keccak(text="aggregate3((address,bool,bytes)[])")[:4]
@@ -95,31 +98,138 @@ def decode_aggregate3(raw_bytes: bytes) -> list[tuple[bool, bytes]]:
     return [(bool(s), bytes(d)) for s, d in decoded]
 
 
+def calculate_eth_call_payload_size(
+    calls: list[tuple[str, bool, bytes]],
+    block_tag: str,
+    rpc_client: Any = None,
+) -> int:
+    """Calculate exact JSON-RPC eth_call HTTP request payload bytes size.
+
+    Reflects realistic RPC client seq/fields matching SerializedRpc formatting.
+    """
+    calldata = encode_aggregate3(calls)
+    rpc_id: Any = 1
+    if rpc_client is not None:
+        raw_seq = getattr(rpc_client, "seq", 0)
+        if isinstance(raw_seq, int):
+            rpc_id = raw_seq + 1
+    payload_dict = {
+        "jsonrpc": "2.0",
+        "id": rpc_id,
+        "method": "eth_call",
+        "params": [{"to": MULTICALL3_ADDRESS, "data": hex_data(calldata)}, block_tag],
+    }
+    return len(json.dumps(payload_dict).encode("utf-8"))
+
+
+def split_calls_by_constraints(
+    calls: list[tuple[str, bool, bytes]],
+    block_tag: str,
+    max_subcalls: int = MAX_BATCH_SIZE,
+    max_payload_bytes: int = MAX_HTTP_PAYLOAD_BYTES,
+    rpc_client: Any = None,
+) -> list[list[tuple[str, bool, bytes]]]:
+    """Split calls into contiguous chunks respecting both max_subcalls (hard <= 50) and max_payload_bytes (<= 20KiB).
+
+    If an individual call alone exceeds max_payload_bytes, it is returned as a single-element chunk
+    which caller will mark as UNKNOWN/unsupported without sending (0 HTTP).
+    """
+    if not calls:
+        return []
+
+    effective_max_subcalls = min(int(max_subcalls), MAX_BATCH_SIZE)
+    chunks: list[list[tuple[str, bool, bytes]]] = []
+    current_chunk: list[tuple[str, bool, bytes]] = []
+
+    for call in calls:
+        test_chunk = current_chunk + [call]
+        if len(test_chunk) > effective_max_subcalls or (
+            current_chunk and calculate_eth_call_payload_size(test_chunk, block_tag, rpc_client=rpc_client) > max_payload_bytes
+        ):
+            if current_chunk:
+                chunks.append(current_chunk)
+            current_chunk = [call]
+        else:
+            current_chunk = test_chunk
+
+    if current_chunk:
+        chunks.append(current_chunk)
+
+    return chunks
+
+
 def execute_multicall3(
     rpc_client: Any,
     calls: list[tuple[str, bool, bytes]],
     block_tag: str,
     batch_size: int = MAX_BATCH_SIZE,
+    max_payload_bytes: int = MAX_HTTP_PAYLOAD_BYTES,
 ) -> tuple[list[tuple[bool, bytes]], int]:
-    """Execute aggregate3 calls in chunks <= batch_size, returning results and RPC calls count."""
+    """Execute aggregate3 calls in chunks <= batch_size (hard <= 50) and <= max_payload_bytes (<= 20KiB),
+    returning results and RPC calls count.
+
+    - Hard cap <= 50 enforced even if explicit batch_size > 50 passed.
+    - Exact JSON-RPC HTTP size verified including realistic client seq.
+    - Single call exceeding 20KiB marked as UNKNOWN / failed with 0 HTTP dispatch.
+    - Result length mismatch treated as integrity failure (RpcFailure), not normal decode.
+    - Bounded chunk split (depth < 2) on RpcTimeout without re-sending already succeeded chunks.
+    """
     if not calls:
         return [], 0
 
+    hard_batch_size = min(int(batch_size), MAX_BATCH_SIZE)
+    max_payload_bytes = min(int(max_payload_bytes), MAX_HTTP_PAYLOAD_BYTES)
+    if max_payload_bytes <= 0:
+        raise ValueError("Multicall payload budget must be positive")
     results: list[tuple[bool, bytes]] = []
     rpc_count = 0
 
-    for i in range(0, len(calls), batch_size):
-        chunk = calls[i : i + batch_size]
+    initial_chunks = split_calls_by_constraints(
+        calls, block_tag, max_subcalls=hard_batch_size, max_payload_bytes=max_payload_bytes, rpc_client=rpc_client
+    )
+
+    work_queue: list[tuple[list[tuple[str, bool, bytes]], int]] = [(c, 0) for c in initial_chunks]
+
+    while work_queue:
+        chunk, split_depth = work_queue.pop(0)
+        # Check if single call or chunk exceeds max_payload_bytes
+        payload_size = calculate_eth_call_payload_size(chunk, block_tag, rpc_client=rpc_client)
+        if payload_size > max_payload_bytes:
+            if len(chunk) > 1 and split_depth < 2:
+                mid = len(chunk) // 2
+                work_queue.insert(0, (chunk[mid:], split_depth + 1))
+                work_queue.insert(0, (chunk[:mid], split_depth + 1))
+                continue
+            else:
+                # Unsupported oversized call/chunk: mark as UNKNOWN / failed without dispatching (0 HTTP)
+                results.extend([(False, b"") for _ in chunk])
+                continue
+
         calldata = encode_aggregate3(chunk)
-        raw_hex = rpc_client.request(
-            "eth_call",
-            [{"to": MULTICALL3_ADDRESS, "data": hex_data(calldata)}, block_tag],
-        )
-        rpc_count += 1
-        if not isinstance(raw_hex, str) or not raw_hex.startswith("0x"):
-            raise RpcFailure("Multicall3 eth_call returned non-hex response")
-        chunk_res = decode_aggregate3(bytes.fromhex(raw_hex.removeprefix("0x")))
-        results.extend(chunk_res)
+        try:
+            raw_hex = rpc_client.request(
+                "eth_call",
+                [{"to": MULTICALL3_ADDRESS, "data": hex_data(calldata)}, block_tag],
+            )
+            rpc_count += 1
+            if not isinstance(raw_hex, str) or not raw_hex.startswith("0x"):
+                raise RpcFailure("Multicall3 eth_call returned non-hex response")
+            chunk_res = decode_aggregate3(bytes.fromhex(raw_hex.removeprefix("0x")))
+            if len(chunk_res) != len(chunk):
+                raise RpcFailure(
+                    f"Multicall3 result count mismatch: expected {len(chunk)}, got {len(chunk_res)}"
+                )
+            results.extend(chunk_res)
+        except RpcTimeout as exc:
+            # 408 timeout on chunk: if chunk can be split boundedly (depth < 2), split into halves
+            # Succeeded chunks remain in results, NEVER re-sent!
+            if len(chunk) > 1 and split_depth < 2:
+                mid = len(chunk) // 2
+                work_queue.insert(0, (chunk[mid:], split_depth + 1))
+                work_queue.insert(0, (chunk[:mid], split_depth + 1))
+            else:
+                # Timeout at boundary: raise RpcTimeout so caller can handle boundedly or skip group
+                raise exc
 
     return results, rpc_count
 
@@ -749,6 +859,13 @@ def batch_quote_positions(
             stop_reason = f"{type(exc).__name__}: {exc}"
             counts["stopped"] += 1
             break
+        except RpcTimeout as exc:
+            # 408 timeout: bounded skip of this group, do NOT infinitely fallback to item-by-item single queries
+            counts["unpriced"] += len(group_positions)
+            counts["skipped_groups"] = counts.get("skipped_groups", 0) + 1
+            counts["partial_timeout"] = True
+            unpriced_reasons.append(f"{pair_key}: multicall timed out (408), skipped group: {exc}")
+            continue
         except (RpcFailure, AssertionError, Exception):
             group_fallback = True
 
@@ -819,5 +936,7 @@ def batch_quote_positions(
         "batch_calls": batch_calls,
         "groups": len(sorted_pairs),
         "fallback_count": fallback_count,
+        "skipped_groups": counts.get("skipped_groups", 0),
+        "partial_timeout": counts.get("partial_timeout", False),
         "rows": written_rows,
     }

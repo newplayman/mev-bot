@@ -54,6 +54,11 @@ class RpcFailure(RuntimeError):
     pass
 
 
+class RpcTimeout(RpcFailure):
+    """Diagnosed RPC request timeout (e.g. HTTP 408) allowing bounded chunk split or group skip."""
+    pass
+
+
 def selector(signature: str) -> bytes:
     return keccak(text=signature)[:4]
 
@@ -183,6 +188,8 @@ class SerializedRpc:
                     host_rpc_guard.report_rate_limit(self.url, reason=f"HTTP {exc.code} rate limit")
                 if exc.code == 403:
                     raise RpcFailure(f"HTTP 403 Forbidden; archive query rejected by {self.url}")
+                if exc.code == 408:
+                    raise RpcTimeout(f"HTTP 408 Request Timeout; query timed out on {self.url}")
                 if 400 <= exc.code < 500:
                     raise GateTrip(f"HTTP {exc.code}; stopped without retry") from None
                 raise RpcFailure(f"HTTP {exc.code}; request stopped") from None
@@ -199,6 +206,8 @@ class SerializedRpc:
             if host_rpc_guard.is_rate_limit_error(error) or any(term in lowered for term in ("429", "rate limit", "too many requests", "throttl")):
                 host_rpc_guard.report_rate_limit(self.url, reason=f"RPC rate limit: {message[:100]}")
                 raise GateTrip("RPC provider rate limit; stopped without retry")
+            if "408" in lowered or "request timeout" in lowered or "query timed out" in lowered:
+                raise RpcTimeout(f"JSON-RPC 408 timeout for {method}: {message[:180]}")
             safe_message = message.replace(self.url, "<RPC_URL>")
             raise RpcFailure(f"JSON-RPC error for {method}: {safe_message[:180]}")
         return result.get("result")

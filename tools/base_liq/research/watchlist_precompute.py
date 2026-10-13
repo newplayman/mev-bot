@@ -29,15 +29,17 @@ try:
     from research import multicall_batch as mb
     from research import position_pricer_a as pa
     from research import position_pricer_b as pb
-    from research.route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
+    from research.route_quote_producer import GateTrip, QuoteProducer, RpcFailure, RpcTimeout, SerializedRpc
     from research.schema_validation import read_registry
+    from research import schema_validation as sv
     from research import host_rpc_guard
 except ModuleNotFoundError:
     import multicall_batch as mb
     import position_pricer_a as pa
     import position_pricer_b as pb
-    from route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc
+    from route_quote_producer import GateTrip, QuoteProducer, RpcFailure, RpcTimeout, SerializedRpc
     from schema_validation import read_registry
+    import schema_validation as sv
     import host_rpc_guard
 
 MORPHO_GRAPHQL_URL = "https://blue-api.morpho.org/graphql"
@@ -592,6 +594,64 @@ def compute_hf_distribution(positions: list[dict[str, Any]]) -> dict[str, int]:
     return dist
 
 
+def validate_successful_quote_row(
+    row: Any,
+    expected_head_block: int | None = None,
+) -> bool:
+    """Validate that a quote row represents an authentic, valid, complete quote.
+
+    1. Schema & Market/Borrower: Valid dict with 32-byte hex market_id and 20-byte address borrower.
+    2. Status: quote_status must be 'quoted' (strictly reject 'no_route_quote', 'unknown', or error).
+    3. Amounts: amount_in_raw, amount_out_raw (or quote_out_1x_raw) must be positive decimal integer strings (> 0).
+    4. Route: Non-empty valid hop list with positive min_out.
+    5. Block Verifiability: If expected_head_block is provided, quote_block/head_block must match.
+       Stale old block rows or unverified claimed blocks are rejected.
+    """
+    if not isinstance(row, dict):
+        return False
+
+    mid = row.get("market_id")
+    borrower = row.get("borrower")
+    if not isinstance(mid, str) or not sv.MARKET_ID_RE.fullmatch(mid):
+        return False
+    if not isinstance(borrower, str) or not sv.ADDRESS_RE.fullmatch(borrower):
+        return False
+
+    if row.get("quote_status") != "quoted":
+        return False
+
+    amount_in = row.get("amount_in_raw")
+    if not isinstance(amount_in, str) or not sv.RAW_UINT_RE.fullmatch(amount_in) or int(amount_in) <= 0:
+        return False
+
+    amount_out = row.get("amount_out_raw") or row.get("quote_out_1x_raw")
+    if amount_out is None or not isinstance(amount_out, str) or not sv.RAW_UINT_RE.fullmatch(amount_out) or int(amount_out) <= 0:
+        return False
+
+    route = row.get("route")
+    if not isinstance(route, list) or len(route) == 0:
+        return False
+    for hop in route:
+        if not isinstance(hop, dict):
+            return False
+        if not hop.get("kind") or not hop.get("pool") or not isinstance(hop.get("min_out"), int) or hop["min_out"] <= 0:
+            return False
+
+    if expected_head_block is not None:
+        qb = row.get("quote_block")
+        hb = row.get("head_block")
+        # Must match verified current head or state block, rejecting stale old blocks (e.g. quote_block=1)
+        try:
+            if qb is None or isinstance(qb, bool) or int(qb) != expected_head_block:
+                return False
+            if hb is not None and (isinstance(hb, bool) or int(hb) != expected_head_block):
+                return False
+        except (ValueError, TypeError, OverflowError):
+            return False
+
+    return True
+
+
 def load_existing_watchlist_cache(cache_file: Path) -> dict[tuple[str, str], dict[str, Any]]:
     cache: dict[tuple[str, str], dict[str, Any]] = {}
     if not cache_file.is_file():
@@ -601,10 +661,15 @@ def load_existing_watchlist_cache(cache_file: Path) -> dict[tuple[str, str], dic
             stripped = line.strip()
             if not stripped:
                 continue
-            row = json.loads(stripped)
-            mid = row.get("market_id", "").lower()
-            borrower = row.get("borrower", "").lower()
-            if mid and borrower:
+            try:
+                row = json.loads(stripped)
+            except Exception:
+                continue
+            if not isinstance(row, dict):
+                continue
+            mid = str(row.get("market_id", "")).lower()
+            borrower = str(row.get("borrower", "")).lower()
+            if mid and borrower and sv.MARKET_ID_RE.fullmatch(mid) and sv.ADDRESS_RE.fullmatch(borrower):
                 prev = cache.get((mid, borrower))
                 if prev is None or int(row.get("quote_block", -1)) >= int(prev.get("quote_block", -1)):
                     cache[(mid, borrower)] = row
@@ -614,12 +679,46 @@ def load_existing_watchlist_cache(cache_file: Path) -> dict[tuple[str, str], dic
 
 
 def save_watchlist_cache(cache_file: Path, rows: list[dict[str, Any]]) -> None:
-    cache_file.parent.mkdir(parents=True, exist_ok=True)
-    temp_file = cache_file.with_name(f"{cache_file.name}.tmp")
-    with temp_file.open("w", encoding="utf-8") as stream:
-        for row in rows:
-            stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
-    temp_file.replace(cache_file)
+    temp_file: Path | None = None
+    try:
+        cache_file.parent.mkdir(parents=True, exist_ok=True)
+        temp_file = cache_file.with_name(f"{cache_file.name}.tmp.{os.getpid()}")
+        with temp_file.open("w", encoding="utf-8") as stream:
+            for row in rows:
+                stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        temp_file.replace(cache_file)
+    except Exception as exc:
+        if temp_file is not None and temp_file.exists():
+            try:
+                temp_file.unlink()
+            except Exception:
+                pass
+        raise IOError(f"Failed to persist watchlist cache to {cache_file}: {exc}") from exc
+
+
+def merge_and_save_cache(
+    cache_file: Path,
+    candidate_rows: list[dict[str, Any]],
+    expected_head_block: int | None = None,
+) -> set[tuple[str, str]]:
+    """Validate candidate rows, discard bad/stale/no_route rows from corrupting cache,
+    merge valid successful rows into formal cache, and return set of successfully quoted (mid, borrower).
+    """
+    existing_cache = load_existing_watchlist_cache(cache_file)
+    valid_succ_keys: set[tuple[str, str]] = set()
+
+    for r in candidate_rows:
+        if validate_successful_quote_row(r, expected_head_block=expected_head_block):
+            mid = str(r["market_id"]).lower()
+            borrower = str(r["borrower"]).lower()
+            existing_cache[(mid, borrower)] = r
+            valid_succ_keys.add((mid, borrower))
+
+    # Persist the merged valid cache
+    save_watchlist_cache(cache_file, list(existing_cache.values()))
+    return valid_succ_keys
 
 
 def precompute_positions(
@@ -705,7 +804,7 @@ def precompute_positions(
                 block_timestamp=block_timestamp,
                 head_block=head_block,
             )
-        except GateTrip:
+        except (GateTrip, RpcTimeout):
             raise
         except Exception:
             # Fallback to single pb.collect_state if multicall fails (e.g. legacy fixture without multicall)
@@ -717,6 +816,13 @@ def precompute_positions(
                 checkpoint_file.write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         except Exception:
             pass
+
+    # A checkpoint's acquisition head is metadata, not this round's verified head.
+    if not isinstance(state, dict) or int(state.get("state_block", -1)) != head_block:
+        raise RpcFailure("checkpoint state block does not match the verified quote block")
+    if str(state.get("state_tag", "")).lower() != tag.lower():
+        raise RpcFailure("checkpoint state tag does not match the verified quote block")
+    state["head_block"] = head_block
 
     # For positions with HF < 1.05 that are healthy at this exact block,
     # compute full liquidation sizing proactively so quotes can be generated
@@ -765,29 +871,31 @@ def precompute_positions(
     producer.current_block_number = head_block
     producer.current_block_tag = state["state_tag"]
 
-    tmp_out = checkpoint_dir / f"watchlist_quote_tmp_{head_block}_{int(time.time()*1000)}.jsonl"
-    if tmp_out.exists():
-        tmp_out.unlink()
+    tmp_out = checkpoint_dir / f"watchlist_quote_partial_{head_block}_{int(time.time()*1000)}.jsonl"
 
     only_markets = {p["market_id"].lower() for p in watchlist_positions}
-    result = mb.batch_quote_positions(
-        producer=producer,
-        rpc_client=rpc_client,
-        state=state,
-        symbols=symbols,
-        only=only_markets,
-        out_cache=tmp_out,
-        pool_cache=pool_cache_file,
-        rpc_log=rpc_log_file,
-        pool_ttl_s=POOL_TTL_24H_S,
-    )
+    batch_exc: Exception | None = None
+    try:
+        result = mb.batch_quote_positions(
+            producer=producer,
+            rpc_client=rpc_client,
+            state=state,
+            symbols=symbols,
+            only=only_markets,
+            out_cache=tmp_out,
+            pool_cache=pool_cache_file,
+            rpc_log=rpc_log_file,
+            pool_ttl_s=POOL_TTL_24H_S,
+        )
+    except Exception as exc:
+        batch_exc = exc
+        result = {}
 
     rows: list[dict[str, Any]] = []
     if tmp_out.is_file():
         for line in tmp_out.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 rows.append(json.loads(line))
-        tmp_out.unlink()
     elif result.get("rows"):
         rows = result["rows"]
 
@@ -795,13 +903,33 @@ def precompute_positions(
         stats["batch_calls"] = state_batch_calls + result.get("batch_calls", 0)
         stats["groups"] = result.get("groups", 0)
         stats["fallback_count"] = result.get("fallback_count", 0)
+        stats["skipped_groups"] = result.get("skipped_groups", 0)
+        stats["partial_timeout"] = result.get("partial_timeout", False)
+        stats["stop_reason"] = result.get("stop_reason")
+        stats["head_block"] = head_block
+
+    if batch_exc is not None:
+        setattr(batch_exc, "partial_rows", rows)
+        setattr(batch_exc, "head_block", head_block)
+        raise batch_exc
 
     reason = result.get("stop_reason") or ""
-    # c2 fix: a per-round budget stop keeps the rows already quoted (they were discarded before); 429 still raises.
+    # c2 fix: a per-round budget stop keeps the rows already quoted; 429 still raises.
     if "429" in reason or ("GateTrip" in reason and "BudgetExhausted" not in reason and "request cap" not in reason):
-        raise GateTrip(reason)
+        exc = GateTrip(reason)
+        setattr(exc, "partial_rows", rows)
+        setattr(exc, "head_block", head_block)
+        raise exc
+    if "RpcTimeout" in reason or "408" in reason:
+        exc = RpcTimeout(reason)
+        setattr(exc, "partial_rows", rows)
+        setattr(exc, "head_block", head_block)
+        raise exc
     if "RpcFailure" in reason:
-        raise RpcFailure(reason)
+        exc = RpcFailure(reason)
+        setattr(exc, "partial_rows", rows)
+        setattr(exc, "head_block", head_block)
+        raise exc
     return rows
 
 
@@ -897,6 +1025,7 @@ def watchlist_precompute_loop(
 
         # 4. Size and quote on-chain positions at head block via Multicall3 batching
         stats: dict[str, Any] = {}
+        target_keys = {(p["market_id"].lower(), p["borrower"].lower()) for p in positions}
         try:
             quote_rows = precompute_positions(
                 watchlist_positions=positions,
@@ -908,10 +1037,17 @@ def watchlist_precompute_loop(
                 stats=stats,
             )
         except GateTrip as exc:
+            partial_rows = getattr(exc, "partial_rows", []) or []
+            head_block = getattr(exc, "head_block", stats.get("head_block"))
+            valid_partial_keys = merge_and_save_cache(
+                watchlist_cache_file, partial_rows, expected_head_block=head_block
+            )
             duration_ms = (time.time() - start_time) * 1000
             requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
             is_429 = "429" in str(exc).lower() or "rate limit" in str(exc).lower()
             status_str = "gate_tripped_429" if is_429 else f"gate_tripped: {str(exc)[:100]}"
+            succ_in_watch = len(valid_partial_keys.intersection(target_keys))
+            coverage = min(1.0, max(0.0, succ_in_watch / len(target_keys))) if target_keys else 0.0
             write_watchlist_heartbeat(
                 heartbeat_file=heartbeat_file,
                 loop_index=loop_index,
@@ -924,8 +1060,12 @@ def watchlist_precompute_loop(
                 batch_calls=stats.get("batch_calls", 0),
                 groups=stats.get("groups", 0),
                 fallback_count=stats.get("fallback_count", 0),
-                coverage=0.0,
+                coverage=coverage,
                 round_seconds=duration_ms / 1000.0,
+                extra={
+                    "stop_reason": str(exc)[:200],
+                    "cached_rows_count": len(load_existing_watchlist_cache(watchlist_cache_file)),
+                },
             )
             if max_iterations is not None:
                 return 3
@@ -937,12 +1077,21 @@ def watchlist_precompute_loop(
                 time.sleep(pause_s)
             continue
         except RpcFailure as exc:
+            partial_rows = getattr(exc, "partial_rows", []) or []
+            head_block = getattr(exc, "head_block", stats.get("head_block"))
+            valid_partial_keys = merge_and_save_cache(
+                watchlist_cache_file, partial_rows, expected_head_block=head_block
+            )
             duration_ms = (time.time() - start_time) * 1000
             requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
+            is_408 = isinstance(exc, RpcTimeout) or "408" in str(exc)
+            status_str = "rpc_timeout_408" if is_408 else f"rpc_failure: {str(exc)[:100]}"
+            succ_in_watch = len(valid_partial_keys.intersection(target_keys))
+            coverage = min(1.0, max(0.0, succ_in_watch / len(target_keys))) if target_keys else 0.0
             write_watchlist_heartbeat(
                 heartbeat_file=heartbeat_file,
                 loop_index=loop_index,
-                status=f"rpc_failure: {str(exc)[:100]}",
+                status=status_str,
                 watchlist_size=len(positions),
                 hf_distribution=hf_dist,
                 rpc_requests_count=requests_sent,
@@ -951,34 +1100,51 @@ def watchlist_precompute_loop(
                 batch_calls=stats.get("batch_calls", 0),
                 groups=stats.get("groups", 0),
                 fallback_count=stats.get("fallback_count", 0),
-                coverage=0.0,
+                coverage=coverage,
                 round_seconds=duration_ms / 1000.0,
+                extra={
+                    "stop_reason": str(exc)[:200],
+                    "skipped_groups": stats.get("skipped_groups", 0),
+                    "cached_rows_count": len(load_existing_watchlist_cache(watchlist_cache_file)),
+                },
             )
             return 4
 
         # 5. Merge into persistent cache
-        existing_cache = load_existing_watchlist_cache(watchlist_cache_file)
-        for r in quote_rows:
-            mid = r.get("market_id", "").lower()
-            borrower = r.get("borrower", "").lower()
-            if mid and borrower:
-                existing_cache[(mid, borrower)] = r
-        save_watchlist_cache(watchlist_cache_file, list(existing_cache.values()))
+        head_block = stats.get("head_block")
+        valid_succ_keys = merge_and_save_cache(
+            watchlist_cache_file, quote_rows, expected_head_block=head_block
+        )
 
         # 6. Heartbeat & timing
         round_seconds = time.time() - start_time
         duration_ms = round_seconds * 1000
         requests_sent = getattr(rpc_client, "seq", 0) - initial_seq
-        coverage = len(quote_rows) / len(positions) if positions else 0.0
+        succ_in_watch = len(valid_succ_keys.intersection(target_keys))
+        coverage = min(1.0, max(0.0, succ_in_watch / len(target_keys))) if target_keys else 0.0
+
+        skipped_groups = stats.get("skipped_groups", 0)
+        has_partial_timeout = stats.get("partial_timeout", False) or skipped_groups > 0
+        status_str = "partial_timeout" if has_partial_timeout else "ok"
+
+        extra_hb = {
+            "cached_rows_count": len(load_existing_watchlist_cache(watchlist_cache_file)),
+            "total_raw_positions": len(raw_positions),
+            "skipped_groups": skipped_groups,
+        }
+        if has_partial_timeout:
+            extra_hb["partial_timeout"] = True
+            extra_hb["stop_reason"] = stats.get("stop_reason") or f"skipped_{skipped_groups}_groups_on_408"
+
         write_watchlist_heartbeat(
             heartbeat_file=heartbeat_file,
             loop_index=loop_index,
-            status="ok",
+            status=status_str,
             watchlist_size=len(positions),
             hf_distribution=hf_dist,
             rpc_requests_count=requests_sent,
             duration_ms=duration_ms,
-            extra={"cached_rows_count": len(existing_cache), "total_raw_positions": len(raw_positions)},
+            extra=extra_hb,
             skipped_dust=skipped_dust,
             batch_calls=stats.get("batch_calls", 0),
             groups=stats.get("groups", 0),
