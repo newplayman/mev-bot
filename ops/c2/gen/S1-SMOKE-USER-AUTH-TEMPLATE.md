@@ -4,7 +4,7 @@
 
 已完成的前置：P7-v5独立验收提交 `2f95849a`，S1 106/S0 100，原始注册表静态闸30/30；cbBTC/weETH放宽，日闸$20/$30/$50，余额$40与−$10止损保留。
 
-签名前暂存任务：codex gpt-6-luna high，PID10769、守护11101，独立worktree `wt-gen-s1-smoke-prep-luna-20261013`；仅新机暂存目录直验生产输入。候选代码blob经二级合入后才能钉发布版本。
+签名前暂存首轮已部分交付并BLOCKED：luna PID10769已退出；候选S1 114/S0 100独立复跑通过，29个暂存blob一致，但固定块eth_call/nonce绑定/完整发送路径未完成，代码尚未合入。详 `REPORT-C112-SMOKE-PREP-R1.md`。
 
 | 冒烟约束 | 待审定参数 |
 |---|---|
@@ -21,3 +21,5 @@
 新增上游风险：C-OBS-STALL正在诊断。旧observer样本不得充当“当前健康仓位”证据，健康性需固定块链上直验；不把签名前暂存PASS当作LIVE条件已满足。
 
 签名前演练若有FAIL/UNKNOWN，列出真实原因；不改配置、伪造余额、假nonce或移除停止开关来取得PASS。该阶段不需要主网发送授权；真实冒烟仍须一级审定后由用户本人在t2-c112当轮另行授权。
+
+配置核查更正：指定的`~/base/c112-s1/config.json`不存在；正确合约地址的候选位于`~/base/c112/repo/tools/base_liq/sender/s1_config.live.json`，SHA256 `95628b0c7512412c2b77b43386a330371532b44d77e60e05e226451c53f6c756`，`live=false`、日gas配置仍$4。候选实际运行用途待核，不能改值制造PASS。冒烟mainnet.base.org首次`eth_chainId`403与publicnode receipt/archive403是否同源未证；RPC选型并入OBS-STALL-R2（agy medium PID42062）。
