@@ -257,3 +257,6 @@
 
 | 2026-10-13T15:29:59.302099+00:00 | OBS-LOG-CURSOR-R2网络重试15007验收/两轮收口 | agy high/c2独立10+30tests/136集合+新实反例 | 15007/16343退出；blob660fce90 | PARTIAL ACCEPT：persist次序/fee幂等/普通receipt0/136logs已证；MC同步/backlog/坏queue/driver缺UPDATE假PASS残余，不第三轮/不部署，留独立候选 | REPORT-OBS-LOG-CURSOR-R2-ACCEPT.md |
 | 2026-10-13T15:29:59.302099+00:00 | OBS-LOG-CURSOR-R2二级serial-stage性能+内容验证 | c2<=30line复用native只读驱动（独立测试，非第三轮返修） | 45928 PPID1/guard46601 PPID1；15:22:56Z起/约15:34Z退出，硬720s | RUNNING：原2000池339累计起/全PRE+UPDATE+raw/同host限速/no-key2/RSS300；独立head与双端receipt，全>=600s/21点后重算，不据三级假PASS部署 | DATA/observer-log-cursor-20261013/r2/stage-run/manifest.json |
+
+| 2026-10-13T15:49:17.099768+00:00 | OBS-LOG-CURSOR R2 serial-stage45928退出验收 | c2原始21点/账689/双端receipt重算 | 45928/46601退出 | PARTIAL：10min性能PASS/lag2→96/max96/637.924s；吞吐.353<chain.500、30min稳态UNKNOWN；348raw齐+2NET无响应，源f33部分接受，非728同版，不自动部署 | REPORT-OBS-LOG-CURSOR-STAGE-ACCEPT.md |
+| 2026-10-13T15:49:17.099768+00:00 | STATE-RPC-TRANSPORT-BENCH独立新性能实验 | agy gemini-3.8-flash-medium（默认；新79KB传输profile，非第三旧spec返修） | 59834 PPID1/guard62649 PPID1；deadline16:05Z | RUNNING：只prepare/mock gzip wire与紧凑请求比照、不改observer/原遗留队列；root核后≤20原2000池689起/余1311，禁key2/私有host限速/reset | SPEC-STATE-RPC-TRANSPORT-BENCH-CN.md |

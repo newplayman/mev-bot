@@ -79,3 +79,5 @@
 - 2026-10-13T15:10:26.556379+00:00 S1-R3第二轮89439二级96/OK，真实签前PASS：52PRE/UPDATE/rawhash齐、nonce1/1/余额50.44USD/HF1.05017/selector/GPO上界实证、250余198/key20/send0；远端CLIexit0纠正本地旧exit2。但mock0.50USD后spendAPI仍0（排除flag未清），loss账/CLI续作未证，两轮部分收口留候选、授权原文不发，已ESCALATE。P1 high网络重试15007仍在跑，生产/S0/研究主源保持。
 
 - 2026-10-13T15:29:59.302099+00:00 OBS-LOG-CURSOR R2网络重试15007独立10+30/OK、136冻结日志missing0/extra0，两轮部分接受；MC同步/backlog/坏queue/driver假PASS残余明确、不第三轮。二级serial-stage45928/46601已起，原2000池339累计/no-key2/720s/RSS300，前301s11点lag2→42，未满窗口不PASS，预计15:34退出后核原始数据；不自动部署。S1发送账本残余仍已ESCALATE，无授权原文/签发，生产/S0保持。
+
+- 2026-10-13T15:49:17.099768+00:00 R2 stage45928已验：21点638s/maxlag96<150/双端txgas-egp-L1-topic一致，689累计PRE/UPDATE齐/key20；但lag2→96与吞吐.353<链.500、2NET无响应raw空、源部分接受，已ESCALATE非同728不自动部署。79KB eth_call228×2.165s瓶颈，独立transport新实验medium59834（16:05）prepare/mock接续；新机主源lag0/U26D备份参考差706，S0/生产/S1授权保持。
