@@ -243,3 +243,6 @@
 | 2026-10-13T14:05:55.559525+00:00 | S1-SMOKE-EXEC-R3一级13:52新范围 | codex gpt-6-luna high（真实发送代码例外） | 70083 PPID1/guard71178；deadline16:00Z | RUNNING：250新预算只读至签前、共享限速/ledger续作/15depth；旧超100不重置；全PASS后原文ESCALATE一级，禁签发 | SPEC-S1-SMOKE-EXEC-R3-CN.md |
 | 2026-10-13T14:05:55.559525+00:00 | C112研究主源切新机一级14:02 | c2小修/rsync核 | 新sync78107/backup78102/exitwatch2981 PPID1 | DONE：主目录run_7d新机2684789，备份独立目录U26D599177，缺口仍UNBACKFILLED，不动production/S0 | REPORT-C112-PRIMARY-NEW-MACHINE.md |
 | 2026-10-13T14:05:55.559525+00:00 | OBS-LOG-CURSOR新架构一级14:02 | agy gemini-3.8-flash-medium（默认独立新范围） | 77080 PPID1/guard77753；deadline15:00Z | RUNNING：getLogs cursor＋清算异步receipt/pending持久、feeUNKNOWN不算完整，local/mock/raw回放；不得自跑联网或部署 | SPEC-OBS-LOG-CURSOR-CN.md |
+
+| 2026-10-13T14:21:38.170650+00:00 | S1-SMOKE-EXEC-R3首轮验收 | luna high70083/c2独立94tests+真实反例 | 70083/71178已退出；f0567119 | REJECT-1：94/OK但pausedPRE缺UPDATE/任意额度与无profile/超费不入ledger；stage依赖缺、RPC0/250，六闸UNKNOWN，无AUTH/未合ART | REPORT-S1-SMOKE-EXEC-R3-ACCEPT.md |
+| 2026-10-13T14:21:38.170650+00:00 | S1-SMOKE-EXEC-R3-R2 | codex gpt-6-luna high（真实发送/nonce代码例外，R3本身第二轮非旧spec第三轮） | 89439 PPID1/guard90605 PPID1；deadline16:00Z | RUNNING：修实反例+既有stage独立venv+真实250同pool/no-key2/<=1rps预飞签前，原budget/profile沿用不reset；两轮不足部分收口 | SPEC-S1-SMOKE-EXEC-R3-R2-CN.md |

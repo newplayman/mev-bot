@@ -69,3 +69,5 @@
 - 2026-10-13T13:27:57.782482+00:00 P1-R2 12564两轮部分接受：二级30/OK、真实Gate84KB2s408→42KB×2/188decoded模拟5.20s，每poll HB已核；3line小修sockettimeout/rawIO后final a01d5f40研究入ART未部署。wholeblock事务/hash/旧c158等价未证；stage只读准备47762/48620 medium接续（root审后启动，禁worker后台杀停）。S0 high37599/38026并行，生产c158原PID不动，最终两机<150/30min deadline00Z。
 
 - 2026-10-13T14:05:55.559525+00:00 P1实stage633s lag2→166 FAIL、339PRE/UPDATE/raw齐/key20/费用抽验对，未换U26D。一级14:02方向已执行主源Mac同步新机2684789（78107），U26D599177备份78102、原缺口保留。根治新scope getLogs+异步仅清算receipt medium77080/77753；S1-R3 luna high70083/71178新250只读预算并行；S0R2 26/OK部分接受留独立候选，持久性不全不部署/不第三轮。
+
+- 2026-10-13T14:21:38.170650+00:00 S1-R3 70083首轮94/15.523s/OK但二级三实反例REJECT，RPC0/250，stage缺依赖/真实六闸UNKNOWN，无AUTH未合ART；R3第二轮luna high89439守护接续（原pool不reset，deadline16Z），P1新scope medium77080仍在跑；新机研究主源/U26D备份保持，生产/S0不改。
