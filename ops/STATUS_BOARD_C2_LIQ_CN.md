@@ -56,3 +56,4 @@
 | 10-13T01:54Z | c2-liq 新任接手；批次守护重起至 14:00Z；C036-R2 扫描器卡死、停/续跑被分类器拒，已 ESCALATE | 47173/47191 |
 | 10-13T05:15Z | C037-R2 ACCEPT；守护 setsid 重起；HANDOFF_20261013T0515Z 交 codex sol | 88828/88837/88850/88862/88880 |
 | 2026-10-13T05:35–05:40Z | codex c2-liq接手已核；C036875/1134；录制实际断点1.931s（1223s生命周期）；C037现存演练33闸/20官方路由核同；C030B11944+live-coverage12428在途；C038资金路径已派t2-liq，>=65min复验后ESCALATE；后续普通新任务agy medium | REPORT-C-RESUME-20261013.md；退出守护12417/13047，截止守护22154/22176，C038报告watch22140 |
+| 2026-10-13T05:58Z | C030B397d96bb首轮部分接受；c2抽样3pass但实际复现arm忽略gap、controller transaction_count恒0/队列接口不兼容、0容量无界，R2已派agy medium45662（06:50Z，守护46394/46403）；coverage12428仍在途；C03605:49Z为1000/1134，最终报告未出；C038仍待≥65min实测 | REPORT-C030B-R1.md；c2-integration-audit.txt；spec C030B-R2-CONSUMER-INTEGRATION.md |
