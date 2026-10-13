@@ -50,3 +50,4 @@
 | 2026-10-13T16:38Z | NAVI实际9probe SHA/ledger通过，HF延迟/全网失败UNKNOWN；接同一天sender/PTB局部测量agy medium14483/14630，≤50新增同600账。ND已停退出通知符合预期，不重启；NE07Z在途 | REPORT-C045-NAVI-PROBE-ACCEPTANCE.md |
 | 2026-10-13T16:52Z | NAVI已知5sender当天56tx/10显式失败/5含exact清算MoveCall，原始分页/SHA均核；总API15/600。HF缺口最后≤8只读核验agy medium31429/31733；之后收口待命，全网UNKNOWN | REPORT-C046-NAVI-DAY-CAPTURE-ACCEPTANCE.md |
 | 2026-10-13T17:10Z | NAVI唯一一天只读任务PARTIAL收口待命：已知56tx/10失败/5含NAVI清算MoveCall，HF首次破1延迟及全网失败UNKNOWN；22calls实核。AVAX/NR/NRF/ND停止，仅NE07Z终裁待槽62104 | REPORT-C047-NAVI-ONE-DAY-FINAL.md |
+| 2026-10-13T18:50:49Z | 一级明确正常待命，不新开任何任务；唯一N-E10/14 07Z终裁核收，watcher62104存活。其他本线均停止/待命 | REPORT-C048-STANDBY-ONLY-NE.md |
