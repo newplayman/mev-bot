@@ -10,5 +10,5 @@
 - 证据：parent-review/config-discovery.log（允许字段过滤，未输出token或私钥内容）。
 - 冒烟首个403来自mainnet.base.org eth_chainId；原始readonly-chain-probe.log只存HTTPError，无响应体。与publicnode receipt/getLogs archive403是否同源仍UNKNOWN。
 - 生产nonce/余额/codehash/ETHUSD/L1fee/健康仓位与审批、账本尚未实际核到；不把UNKNOWN当0或PASS。
-- 用户05:45Z要求RPC选型并入OBS-STALL；05:55Z裁决修订receipt取数方案后统一复验，下一轮agy medium只做observer代码与只读输入诊断，不改sender发送/签名代码。
+- 一级05:45Z要求RPC选型并入OBS-STALL；05:55Z裁决修订receipt取数方案后统一复验，下一轮agy medium只做observer代码与只读输入诊断，不改sender发送/签名代码。
 - 冒烟草稿保留BLOCKED，不给可直接开批原文；未签名、广播、改生产目录/开关/进程。

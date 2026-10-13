@@ -1,6 +1,6 @@
 unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
 Do NOT use run_in_background / background shells; run everything in the foreground and finish.
-你是c2-gen三级codex gpt-6-luna high，执行S1-SMOKE-PREP-R2。这是发送/签名/nonce路径代码的协议例外（PROTOCOL末节允许仍交codex），当前不执行任何真实签名/广播。用户之前已授权代码+新机暂存到签名前；常设接续授权沿用。本轮只写代码/mock测试/只读暂存预飞；你不能启动LIVE/部署生产/移除任何开关/读取真实私钥内容。
+你是c2-gen三级codex gpt-6-luna high，执行S1-SMOKE-PREP-R2。这是发送/签名/nonce路径代码的协议例外（PROTOCOL末节允许仍交codex），当前不执行任何真实签名/广播。一级之前已授权代码+新机暂存到签名前；常设接续授权沿用。本轮只写代码/mock测试/只读暂存预飞；你不能启动LIVE/部署生产/移除任何开关/读取真实私钥内容。
 本worktree包含R1未提交候选（137行helper），其DATA报告BLOCKED。二级独立S1 114/S0 100、暂存29blob通过，但核心功能缺口：smoke_stop_before_sign无条件BLOCKED，chain_state/transaction只写UNKNOWN，没有真实固定块eth_call/nonce绑定/完整签名广播回执路径。请完成原SPEC-S1-SMOKE-PREP_CN.md任务A剩余代码，最多本轮第二次交付；不足就部分交付真实UNKNOWN，不伪造PASS，不做第三轮。
 先读ops/t2/c112/SPEC-S1-SMOKE-PREP_CN.md、sender.py/prelaunch_check.py/测试与DATA_R1/REPORT-S1-SMOKE-PREP.md。不要通读仓库，不派下级，不git commit。
 新证据与修订边界：

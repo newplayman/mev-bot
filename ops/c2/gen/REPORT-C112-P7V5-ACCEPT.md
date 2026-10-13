@@ -14,4 +14,4 @@
 - `tools/base_liq/sender/sender.py`：`94261ca2d20bc4f1a39c4d348cbf4f40024a86ad`
 - `tools/base_liq/sender/s1_monitor.py`：`62ef894566c142784e6c35e2c3c2c268d9eed2d7`
 - 仅验收本地代码；尚无 S1 新版生产部署证据，静态市场矩阵不代表 LIVE 放行。
-- 接续：按用户本轮 05:33Z 指令派 luna high 做新机暂存演练；仅直验生产钱包/nonce/配置/余额，止于签名前，不读取私钥内容、不广播、不动生产开关。
+- 接续：按一级05:33Z 指令派 luna high 做新机暂存演练；仅直验生产钱包/nonce/配置/余额，止于签名前，不读取私钥内容、不广播、不动生产开关。

@@ -4,7 +4,7 @@
 - 首个冒烟403方法为mainnet.base.org eth_chainId，无响应体，同源尚UNKNOWN。详REPORT-C112-SMOKE-PREP-R1.md。
 - OBS原始首错证据已抽查：两机publicnode eth_getTransactionReceipt403后base_org getLogs429，首版跳头未修方法阻断，10mock虽过仍REJECT-1，不部署。
 - REPORT-OBS-STALL.md已更正；原三级首稿另存REPORT-OBS-STALL-AGY-R1.md；首版源码原样归档DATA/observer-stall-20261013/source-r1/。
-- 按用户05:45/05:55Z指令，报告落盘后派R2 agy gemini-3.8-flash-medium，PID42062（PPID1已核）、守护42934，截止2026-10-13T07:26:26Z。
+- 按一级05:45/05:55Z指令，报告落盘后派R2 agy gemini-3.8-flash-medium，PID42062（PPID1已核）、守护42934，截止2026-10-13T07:26:26Z。
 - R2修publicnode getBlockReceipts固定块/drpc单笔receipt回退；403方法×深度；端点/主机限速；no-key2；mock+U26D研究staging真实≥10min链头窗口，lag全程<150且至少1个Morpho事件块。
 - 本轮预授权已记：条件达标经二级验收后先U26D1463113，观察30min正常再新机438283，仅observer；不碰2133741/908277。
 - 不请求重复授权；未满足条件前不部署。未签名/广播/读key内容/生产覆盖或重启，key2禁用。

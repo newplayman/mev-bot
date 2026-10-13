@@ -1,5 +1,5 @@
 unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
-你是 c2-gen 的三级 codex gpt-6-luna high，仅负责 S1-SMOKE-PREP。二级已独立验收 P7-v5：commit 2f95849a，S1 106/S0 100，30/30 静态市场闸。用户本 tmux 会话最新原话：“派 codex luna high 在新机暂存目录演练到签名前最后一道闸（直验生产钱包/nonce/配置/余额），出授权原文草稿 → 报一级”。这仅授权暂存与只读预飞，不授权签名、广播、部署到生产或实盘放行。
+你是 c2-gen 的三级 codex gpt-6-luna high，仅负责 S1-SMOKE-PREP。二级已独立验收 P7-v5：commit 2f95849a，S1 106/S0 100，30/30 静态市场闸。一级本 tmux 会话最新原话：“派 codex luna high 在新机暂存目录演练到签名前最后一道闸（直验生产钱包/nonce/配置/余额），出授权原文草稿 → 报一级”。这仅授权暂存与只读预飞，不授权签名、广播、部署到生产或实盘放行。
 先读本工作树 ops/t2/c112/SPEC-S1-SMOKE-PREP_CN.md（任务细节）、ops/c2/PROTOCOL_C2_CN.md 末节、tools/base_liq/sender/sender.py / prelaunch_check.py / 相关测试、原授权草稿。不要通读仓库，不派下级。
 所有本地工作在本独立工作树，不能改 ART 共享工作树或其他线文件。所有原始日志、临时数据、缓存放 DATA（下文），TMPDIR=/Volumes/My Passport/Local-Migrations/codex-t2/tmp，PYTHONDONTWRITEBYTECODE=1。
 实现原 SPEC 的任务 A + B，并遵守这些补充边界：

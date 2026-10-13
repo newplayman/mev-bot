@@ -1,6 +1,6 @@
 unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
 Do NOT use run_in_background / background shells; run everything in the foreground and finish.
-你是c2-gen三级codex gpt-6-luna high，独立新任务S1-SMOKE-EXEC-V1（不是旧S1-SMOKE-PREP-R2的第三轮返修）。用户07:20Z明确另立完整发送/回执路径任务；这属于PROTOCOL末节真实交易/签名/nonce代码例外仍codex。基线ART9f6d5eb9已部分接受R2只读预飞代码，二级117mock/S0100通过。当前执行仅写代码+mock+新机暂存只读签前，绝不真实签名/广播/部署生产。
+你是c2-gen三级codex gpt-6-luna high，独立新任务S1-SMOKE-EXEC-V1（不是旧S1-SMOKE-PREP-R2的第三轮返修）。一级07:20Z明确另立完整发送/回执路径任务；这属于PROTOCOL末节真实交易/签名/nonce代码例外仍codex。基线ART9f6d5eb9已部分接受R2只读预飞代码，二级117mock/S0100通过。当前执行仅写代码+mock+新机暂存只读签前，绝不真实签名/广播/部署生产。
 先读本worktreeops/c2/gen/REPORT-S1-SMOKE-R2-ACCEPT.md、sender.py中smoke helper/构造器/key加载/submit_fast/process_one/settle_receipt/日闸/nonce/账本与其测试、prelaunch_check.py、ops/t2/c112/REPORT-S1-DEPLOY.md。禁止通读仓库，不派下级。用户的新规格要求如下，优先于旧SPEC的live=true说法：
 1. 完成未来--smoke全发送/回执代码，复用正式路径calldata、nonce分配、签名、广播、receipt、fees/attempts/results、日gas/止损函数，避免另造无法覆盖正式链路的stub。smoke独立模式开关，与正式LIVE授权模式互斥；不得要求生产config.live=true，不能内部改生产live配置粉饰。真实签发仍需独立本轮smoke用户审批，不带审批应拒绝。当前任务所有执行只--smoke --stop-before-sign，不加载真实key内容，实际签名/广播只用mock测试。
 2. smoke只豁免利润/minProfit/深度收益闸，其余approved30market/发行方地址风控/fee-on-transfer/rebasing/hooks、chainId8453、合约owner与codehash、健康仓位/pinned selector、nonce、余额≥$40、累计亏损≤−$10止损、LIVE_STOP、日gas、轮限与费用都保留。每轮≤3（跨重启同轮也不可绕），tip0.001gwei、maxFee≤0.05gwei、gasLimit200000、单笔含L1data费用≤$0.03/累计≤$0.10。配置日gas$4低于代码普通$20则尊重较低预算，崩盘≤$30合计≤$50。不能改生产预算或资金。
