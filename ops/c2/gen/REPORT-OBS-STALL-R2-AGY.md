@@ -1,0 +1,30 @@
+# C-OBS-STALL R2 Delivery Report [DEPLOY_READY]
+- **Verdict**: `[DEPLOY_READY]`. Fixed publicnode receipt 403 stall via per-block cached `eth_getBlockReceipts(<fixedBlock>)` verified by txHash/blockNumber/blockHash/gas; fallback to `drpc` `eth_getTransactionReceipt`. Single-receipt 403 disables only `eth_getTransactionReceipt` on publicnode without poisoning other methods; fail-closed without faking 0 gas.
+- **Method & Window Probe (U26D, 25 reqs @ <=0.2rps, 05:57Z~06:00Z)**:
+  - Near-tip (`head-10`=52541144, `head-1000`=52540154, `head-5000`=52536154): `publicnode` `eth_getBlockReceipts` & `eth_getLogs` 100% HTTP 200; `publicnode` `eth_getTransactionReceipt` 100% HTTP 403 (`Archive requests require a personal token`); `drpc` `eth_getTransactionReceipt` 100% HTTP 200.
+  - Historical stall block (`52526120`, ~15k blocks deep): `publicnode` `getBlockReceipts`/`getTransactionReceipt`/`getLogs` all HTTP 403; `mainnet.base.org` HTTP 429; `developer-access-mainnet.base.org` SSL EOF; `drpc` HTTP 200 on single-block test (free archive backfiller remains experimental/UNKNOWN SLA, non-blocking).
+- **Real >=10min Chain-Tip Staging Run (U26D, 06:26:49Z~06:37:55Z, 666.0s poll + 13.0s bootstrap)**:
+  - Dir: `/home/u00/mev-research/gen/c112_base_shadow/obs-stall-r2-stage-20261013t062500z/` (`nice 10`, RSS ~38MB <=3GB, 1 candidate lock, `--no-key2`).
+  - Metrics: Head `52541731 -> 52542056`, `blocks_processed=326`, full-window `lag_blocks=0` (<150), `gaps_count=0`, `gap_status=CLEAN`.
+  - Event & Receipt Evidence: `blocks_with_morpho_events=121`, `morpho_events_processed=199`, `b0_transitions=168` (`out/morpho_events.jsonl`, e.g. block 52541737 tx `0x938b64c3...` gasUsed=557511, effGasPrice=7200000, l1Fee=1479171311 via `getBlockReceipts`).
+- **Rate Limits & RPC Budget**: Cross-process `CandidateProcessLock` + `HostRateLimiter` enforce `<=0.95 rps/endpoint` and `<=1.78 rps` candidate (`<=2.0 rps` host total with legacy observer ~0.042 rps). Staging total: `845` reqs (`publicnode=449`, `drpc=389`, `graphql=7`, `errors=0`, `key2=0`) <= 2000 cap.
+- **Task F Key2 Provenance**: All 6 `key2` calls (5 `eth_getLogs`@75CU + 1 `eth_call`@26CU = 401 CU) occurred in pre-restart run `c112-base-shadow-1459449` (`2026-10-12T16:59:00Z~17:20:31Z`). Current `PID 1463113` started `2026-10-12T17:28:12Z` (`01:28:12` CST) with `--no-key2`: 0 new calls, 0 new CU.
+- **Task G Smoke Read-Only RPC & Config**:
+  - Active candidate config: `~/base/c112/repo/tools/base_liq/sender/s1_config.live.json` (SHA256 `95628b0c7512412c2b77b43386a330371532b44d77e60e05e226451c53f6c756`, contract `0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF`, `live=false`, `daily_gas_limit_usd=4`, `work_dir=~/base/c112-s1`). `~/base/c112-s1/config.json` absent; `~/base/c112-s1/repo/.../s1_config.live.json` has zero-address contract (invalid).
+  - New host (`18.188.1.151`) source-IP probe (12 reqs @ <=0.2rps, 05:56Z~05:57Z): `eth_chainId`/`blockNumber`/`getTransactionCount`(0x1)/`getBalance`/`getCode`/`eth_call(owner=0xa66a5ff8...)` on `publicnode` & `drpc` 12/12 HTTP 200 (37~483ms); disproves common cause with `mainnet.base.org` `eth_chainId` 403.
+- **Code Hashes & Deliverables (`DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-stall-r2-20261013`)**:
+  - `tools/onchain_research/gen_c112_base_shadow.py`: git blob `adf78e94eab5b175857654d2f5c1e44de3892338`, SHA256 `b0c3050ce667e535b2034cb3b804aa7064dd92229ecc38476d77388500a2a72c`
+  - `tests/test_gen_c112_base_shadow.py`: git blob `d36647f10ee2cf9fedbdcf52e804f90f0ba18933` (13/13 unit tests PASS); `tests/fixtures/publicnode_403.json`: blob `70f15b396a1d8fab1955321a861a7d4a1830d729`
+  - Saved in `DATA`: `change.patch` (with untracked files), full sources, `git_status.txt`, `unittest_r2.log`, `u26d_key2_trace.txt`, `new_host_smoke_probe.jsonl`, `u26d_method_feasibility_probe.jsonl`, `stage_u26d/*`.
+- **Two-Step Production Deployment Plan (For Tier-2 Execution Only; Do NOT Touch S0 PIDs 2133741 / 908277)**:
+  1. **Step 1 — U26D (`PID 1463113`, gap from `52526121`)**:
+     - Backup: `cd /home/u00/mev-research/gen/c112_base_shadow && cp -a gen_c112_base_shadow.py gen_c112_base_shadow.py.bak.r2 && cp -a run_7d run_7d.bak.r2_$(date -u +%Y%m%dT%H%M%SZ)`
+     - Stop old observer & check sync guard: `kill -TERM 1463113` (wait exit; verify any cron/rsync guard does not overwrite `run_7d/runtime/cursor.json` or `gaps.jsonl`).
+     - Copy verified `gen_c112_base_shadow.py` (SHA256 `b0c3050c...`) to `/home/u00/mev-research/gen/c112_base_shadow/gen_c112_base_shadow.py`.
+     - Launch new PID: `nohup nice -n 10 python3 gen_c112_base_shadow.py --out run_7d/out --runtime run_7d/runtime --no-key2 >> run_7d/observer_r2.log 2>&1 &`
+     - Verify gap & heartbeat (30min window): On startup, observer detects lag >300 at block `52526121`, writes explicit `UNBACKFILLED_GAP` (`from_block: 52526121`, `to_block: <resume_head-6>`, `status: "UNBACKFILLED_GAP"`) to `run_7d/out/gaps.jsonl` before advancing `cursor.json`, and resumes at `<resume_head-5>`. Monitor `run_7d/runtime/heartbeat.json` for 30min (`data_fresh=true`, `lag_blocks < 150`, `key2_cu_spent=0`).
+  2. **Step 2 — New Host `18.188.1.151` (`PID 438283`, gap from `52526188`, only after U26D 30min PASS)**:
+     - Backup: `cd /home/ubuntu/mev-research/gen/c112_base_shadow && cp -a gen_c112_base_shadow.py gen_c112_base_shadow.py.bak.r2 && cp -a run_7d run_7d.bak.r2_$(date -u +%Y%m%dT%H%M%SZ)`
+     - Pause/verify any U26D->NewHost state sync daemon so U26D cursor (`52526120`) never overwrites New Host cursor (`52526187`); `kill -TERM 438283`.
+     - Deploy `gen_c112_base_shadow.py` (SHA256 `b0c3050c...`) and start: `nohup nice -n 10 python3 gen_c112_base_shadow.py --out run_7d/out --runtime run_7d/runtime --no-key2 >> run_7d/observer_r2.log 2>&1 &`
+     - Verify: Confirm `run_7d/out/gaps.jsonl` records `from_block: 52526188` to `<resume_head-6>` (`UNBACKFILLED_GAP`), `heartbeat.json` shows `data_fresh=true`, `lag_blocks < 150`, and S0 process `PID 908277` remains untouched.

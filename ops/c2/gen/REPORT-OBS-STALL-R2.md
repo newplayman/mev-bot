@@ -1,0 +1,13 @@
+[DONE] C-OBS-STALL R2 核心部分接受；最终小修版本需复验10min后部署
+- 二级独立复跑13项mock：Ran 13 tests in 0.144s / OK。真实403夹具、blockReceipts缓存、drpc回退、失配拒绝、no-key2与gap重启覆盖已核。
+- 远端staging脚本/采样/事件文件SHA与本地证据一致，源码原blob adf78e94 / SHA256 b0c3050c…已核；原报告归档REPORT-OBS-STALL-R2-AGY.md。
+- 实跑06:26:49→06:37:55Z，666s，326个处理块，199条Morpho事件/121个事件块；46次采样lag实际0–1，不是报告的“全0”，全<150。
+- 测试runner未patch/mock实际observer，远端真实运行--no-key2；publicnode按固定块getBlockReceipts，drpc单笔回退验证了txHash/blockNumber/blockHash和费用证据。
+- 845请求含GraphQL7；gate计838 RPC；未调用key2。历史6次/401CU属于旧1459449进程，早于1463113的--no-key2重启；不记本轮新增费用。
+- 冒烟配置候选路径已核，仍live=false/$4；两免费端点12个普通只读调用200支持改选端点，但不足以“证明mainnet403必然不同源”，根因仍UNKNOWN。
+- 二级发现并≤30行小修：receipt缓存只留当前事件块；锁/限速文件按主机临时根共享，不随runtime分裂；head读取超过30秒未更新即data_fresh=false，lag>=150亦非fresh。
+- 最终blob c15806a9c406093145e6f39cd1c971fc93d91ca0；13mock复跑通过，独立补验1000块缓存大小≤1、不同runtime共享锁/限速与head陈旧标脏均通过。
+- 最终完整manifest与补验输出：DATA/gen/c2/c112/observer-stall-r2-20261013/parent-review/。
+- 原adf78e94实跑不能冒充最终c15806a9实跑，先对最终版本再验≥10min/lag<150/含Morpho事件；本单不做第三轮返修，已证核心合入、余项留实跑验收。
+- 用户05:55Z预授权保留：最终版本达标后二级先U26D1463113，观察30min正常再新机438283；只observer，不碰S0管线2133741/908277。
+- 此刻未部署生产，未停现有observer；key2禁用，停滞区间必须UNBACKFILLED_GAP，不当0清算。
