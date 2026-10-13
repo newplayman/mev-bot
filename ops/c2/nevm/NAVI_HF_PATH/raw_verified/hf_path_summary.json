@@ -1,0 +1,125 @@
+{
+  "execution": {
+    "pid": 2847310,
+    "nice": 19,
+    "calls_made_this_run": 4,
+    "total_seq": 22,
+    "global_cap": 600,
+    "hard_seq_limit": 23,
+    "timestamp_utc": "2026-10-13T17:02:49.699708+00:00"
+  },
+  "findings": {
+    "query_object_args": [
+      {
+        "name": "address",
+        "type": {
+          "name": null,
+          "kind": "NON_NULL",
+          "ofType": {
+            "name": "SuiAddress",
+            "kind": "SCALAR"
+          }
+        }
+      },
+      {
+        "name": "version",
+        "type": {
+          "name": "UInt53",
+          "kind": "SCALAR",
+          "ofType": null
+        }
+      },
+      {
+        "name": "rootVersion",
+        "type": {
+          "name": "UInt53",
+          "kind": "SCALAR",
+          "ofType": null
+        }
+      },
+      {
+        "name": "atCheckpoint",
+        "type": {
+          "name": "UInt53",
+          "kind": "SCALAR",
+          "ofType": null
+        }
+      }
+    ],
+    "object_has_version": true,
+    "object_has_dynamicField": true,
+    "object_has_dynamicFields": true,
+    "object_has_asMoveObject": true,
+    "historical_storage_result": {
+      "object_present": true,
+      "returned_version": 8202844,
+      "errors": null
+    },
+    "storage_current_version": 1046479255,
+    "storage_contents_keys": [
+      "id",
+      "version",
+      "paused",
+      "reserves",
+      "reserves_count",
+      "users",
+      "user_info"
+    ],
+    "storage_df_nodes_count": 5,
+    "storage_df_sample": [
+      {
+        "type": {
+          "repr": "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::storage::EMODE_KEY"
+        },
+        "json": {
+          "dummy_field": false
+        }
+      },
+      {
+        "type": {
+          "repr": "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::storage::MARKET_KEY"
+        },
+        "json": {
+          "dummy_field": false
+        }
+      },
+      {
+        "type": {
+          "repr": "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::storage::BORROW_WEIGHT_KEY"
+        },
+        "json": {
+          "dummy_field": false
+        }
+      },
+      {
+        "type": {
+          "repr": "0xee0041239b89564ce870a7dec5ddc5d114367ab94a1137e90aa0633cb76518e0::storage::DESIGNATED_LIQUIDATORS_KEY"
+        },
+        "json": {
+          "dummy_field": false
+        }
+      },
+      {
+        "type": {
+          "repr": "0xee0041239b89564ce870a7dec5ddc5d114367ab94a1137e90aa0633cb76518e0::storage::PROTECTED_LIQUIDATION_USERS_KEY"
+        },
+        "json": {
+          "dummy_field": false
+        }
+      }
+    ],
+    "historical_oracle_result": {
+      "object_present": true,
+      "returned_version": 8202835,
+      "errors": null
+    }
+  },
+  "verdict": {
+    "schema_version_supported": true,
+    "historical_storage_found": true,
+    "status": "HISTORICAL_RECONSTRUCTION_INCONCLUSIVE",
+    "hf_first_cross_delay": "UNKNOWN",
+    "whole_network_failed_ptbs": "UNKNOWN",
+    "justification": "Query.object schema explicitly defines 'version' argument (UInt53). However, historical queries for Storage Object (version 8202844) return null/pruned on public mainnet endpoint, and NAVI borrower obligations are stored in dynamic table entries without bounded historical reconstruction. HF < 1 first crossing time cannot be reconstructed."
+  }
+}

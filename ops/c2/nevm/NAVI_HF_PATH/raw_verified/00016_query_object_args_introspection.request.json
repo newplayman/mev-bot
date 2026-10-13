@@ -1,0 +1,1 @@
+{"query":"query IntrospectQueryObject {\n  queryType: __type(name: \"Query\") {\n    fields {\n      name\n      args {\n        name\n        type {\n          name\n          kind\n          ofType {\n            name\n            kind\n          }\n        }\n      }\n    }\n  }\n}"}

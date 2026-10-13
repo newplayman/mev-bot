@@ -1,0 +1,1 @@
+{"query":"query IntrospectObjectAndDF {\n  objectType: __type(name: \"Object\") {\n    fields {\n      name\n      args {\n        name\n        type {\n          name\n          kind\n        }\n      }\n    }\n  }\n  dfType: __type(name: \"DynamicField\") {\n    fields {\n      name\n      type {\n        name\n        kind\n      }\n    }\n  }\n}"}

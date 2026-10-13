@@ -1,0 +1,20 @@
+{
+  "status": "PARTIAL_CLOSED_STANDBY",
+  "snapshot_day": "2026-10-12",
+  "known_sender_count": 5,
+  "known_sender_tx": 56,
+  "explicit_failed_tx": 10,
+  "failed_ptbs_with_exact_navi_liquidation_movecall": 5,
+  "whole_network_failed_ptbs": "UNKNOWN",
+  "hf_first_cross_delay": "UNKNOWN",
+  "hf_classification": "HISTORY_VERSION_SUPPORTED_BUT_HF_UNRECONSTRUCTED",
+  "historical_version_reads_succeeded": true,
+  "historical_borrower_hf_trajectory_obtained": false,
+  "api_calls_cumulative": 22,
+  "api_calls_last_stage": 7,
+  "reported_process_last_run_calls": 4,
+  "note": "7 counts complete last stage, 4 only last invocation; initial shared version returns empty genesis state, not proof of pruning or impossibility",
+  "ledger_sha256": "62a3423559c167b3cc8f8b2efa1bc1a77c15dc10148f9d14eaa4736ea13c9df4",
+  "deadline_utc": "2026-10-14T16:05:40Z",
+  "new_jobs_allowed": false
+}

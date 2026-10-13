@@ -1,0 +1,1 @@
+{"query":"query {\n  object(address: \"0xbb4e2f4b6205c2e2a2db47aeb4f830796ec7c005f88537ee775986639bc442fe\") {\n    address\n    version\n    digest\n    asMoveObject {\n      hasPublicTransfer\n    }\n  }\n}"}

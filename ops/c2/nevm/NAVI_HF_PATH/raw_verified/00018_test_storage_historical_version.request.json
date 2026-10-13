@@ -1,0 +1,1 @@
+{"query":"query HistoricalStorageObject {\n  object(address: \"0xbb4e2f4b6205c2e2a2db47aeb4f830796ec7c005f88537ee775986639bc442fe\", version: 8202844) {\n    address\n    version\n    digest\n    status\n  }\n}"}

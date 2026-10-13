@@ -1,0 +1,1 @@
+{"query":"query HistoricalOracleObject {\n  object(address: \"0x1568865ed9a0b5ec414220e8f79b3d04c77acc82358f6e5ae4635687392ffbef\", version: 8202835) {\n    address\n    version\n    digest\n  }\n}"}

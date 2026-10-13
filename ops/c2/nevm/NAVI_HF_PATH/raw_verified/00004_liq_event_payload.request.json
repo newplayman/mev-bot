@@ -1,0 +1,1 @@
+{"query":"query {\n  events(first: 1, filter: { type: \"0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::event::LiquidationEvent\" }) {\n    nodes {\n      timestamp\n      contents { json }\n      transaction { digest }\n    }\n  }\n}"}

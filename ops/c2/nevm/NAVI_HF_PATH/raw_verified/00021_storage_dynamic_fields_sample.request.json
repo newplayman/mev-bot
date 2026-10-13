@@ -1,0 +1,1 @@
+{"query":"query StorageDynamicFieldsSample {\n  object(address: \"0xbb4e2f4b6205c2e2a2db47aeb4f830796ec7c005f88537ee775986639bc442fe\") {\n    address\n    version\n    dynamicFields(first: 5) {\n      nodes {\n        name {\n          type {\n            repr\n          }\n          json\n        }\n      }\n    }\n  }\n}"}

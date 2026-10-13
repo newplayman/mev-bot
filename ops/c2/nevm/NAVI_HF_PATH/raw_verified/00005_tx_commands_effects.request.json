@@ -1,0 +1,1 @@
+{"query":"query {\n  transaction(digest: \"BXuseA8SuT9dHr2E8smzwggMgEhw9ZFJbbSRbnieggtv\") {\n    digest\n    sender { address }\n    effects { status timestamp }\n  }\n}"}

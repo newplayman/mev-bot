@@ -1,0 +1,25 @@
+[START] Process PID=2847310, nice=19, raw_dir=/home/u00/mev-research/nevm/navi_one_day_20261013
+[LEDGER] Verified existing ledger: 18 complete pairs. Current seq = 18
+[CACHE] Loaded 00016 findings: query_object_args present
+[CACHE] Loaded 00017 findings: object features verified
+
+[HTTP] Executing Seq 00019 (historical_storage_version_clean), size=293B ...
+[HTTP] Seq 00019 OK: status 200, response 568 bytes
+[FINDING] Historical Storage query (v=8202844): present=True, errors=None
+[RATE_LIMIT] Sleeping 8.76s based on UTC gap from previous reservation...
+
+[HTTP] Executing Seq 00020 (current_storage_contents), size=272B ...
+[HTTP] Seq 00020 OK: status 200, response 647 bytes
+[FINDING] Current Storage version: 1046479255, contents keys: ['id', 'version', 'paused', 'reserves', 'reserves_count', 'users', 'user_info']
+[RATE_LIMIT] Sleeping 8.75s based on UTC gap from previous reservation...
+
+[HTTP] Executing Seq 00021 (storage_dynamic_fields_sample), size=327B ...
+[HTTP] Seq 00021 OK: status 200, response 922 bytes
+[FINDING] Storage DF sample nodes: 5, sample: [{'type': {'repr': '0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::storage::EMODE_KEY'}, 'json': {'dummy_field': False}}, {'type': {'repr': '0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::storage::MARKET_KEY'}, 'json': {'dummy_field': False}}, {'type': {'repr': '0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb::storage::BORROW_WEIGHT_KEY'}, 'json': {'dummy_field': False}}, {'type': {'repr': '0xee0041239b89564ce870a7dec5ddc5d114367ab94a1137e90aa0633cb76518e0::storage::DESIGNATED_LIQUIDATORS_KEY'}, 'json': {'dummy_field': False}}, {'type': {'repr': '0xee0041239b89564ce870a7dec5ddc5d114367ab94a1137e90aa0633cb76518e0::storage::PROTECTED_LIQUIDATION_USERS_KEY'}, 'json': {'dummy_field': False}}]
+[RATE_LIMIT] Sleeping 8.76s based on UTC gap from previous reservation...
+
+[HTTP] Executing Seq 00022 (historical_oracle_version), size=199B ...
+[HTTP] Seq 00022 OK: status 200, response 174 bytes
+[FINDING] Historical Oracle query (v=8202835): present=True, errors=None
+
+[DONE] Probe summary written to /home/u00/mev-research/nevm/navi_one_day_20261013/hf_path_summary.json

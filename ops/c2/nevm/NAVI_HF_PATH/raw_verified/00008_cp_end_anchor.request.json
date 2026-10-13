@@ -1,0 +1,1 @@
+{"query":"query {\n  checkpoint(sequenceNumber: 333357405) {\n    sequenceNumber\n    timestamp\n    digest\n  }\n}"}

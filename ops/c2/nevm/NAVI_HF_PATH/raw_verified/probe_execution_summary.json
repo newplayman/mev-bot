@@ -1,0 +1,158 @@
+{
+  "deadline_utc": "2026-10-14T16:05:40+00:00",
+  "end_time_utc": "2026-10-13T16:33:13.766697+00:00",
+  "gate_stopped": false,
+  "pid": 2730376,
+  "probe_reserved_count": 9,
+  "results": [
+    {
+      "data_present": true,
+      "desc": "Introspect Event GraphQL type",
+      "graphql_errors": null,
+      "probe_id": "PRB_01_SCHEMA_EVENT_EFFECTS",
+      "summary": {
+        "event_fields": [
+          "contents",
+          "eventBcs",
+          "sender",
+          "sequenceNumber",
+          "timestamp",
+          "transaction",
+          "transactionModule"
+        ]
+      },
+      "tag": "schema_event_effects"
+    },
+    {
+      "data_present": true,
+      "desc": "Introspect MoveValue and Transaction GraphQL types",
+      "graphql_errors": null,
+      "probe_id": "PRB_02_SCHEMA_MOVE_VALUE_TX",
+      "summary": {
+        "move_value_fields": [
+          "asAddress",
+          "asVector",
+          "bcs",
+          "display",
+          "extract",
+          "format",
+          "json",
+          "type"
+        ],
+        "transaction_fields": [
+          "id",
+          "digest",
+          "effects",
+          "kind",
+          "expiration",
+          "gasInput",
+          "sender",
+          "transactionBcs",
+          "transactionJson",
+          "signatures"
+        ]
+      },
+      "tag": "schema_move_value_tx"
+    },
+    {
+      "data_present": true,
+      "desc": "Fetch 1 real NAVI LiquidationEvent with contents/json to verify fields (borrower, debt, collateral, HF)",
+      "graphql_errors": null,
+      "probe_id": "PRB_03_LIQ_EVENT_PAYLOAD",
+      "summary": {
+        "contains_hf": false,
+        "contents_present": true,
+        "json_present": true,
+        "sample_json": {
+          "collateral_amount": "6676704",
+          "collateral_asset": 5,
+          "collateral_price": "932937640",
+          "debt_amount": "5663",
+          "debt_asset": 10,
+          "debt_price": "999944",
+          "market_id": "0",
+          "sender": "0xcb4a951aba0b52a2af66440a9f731e04a5684ec9062565de533cc0f407ffaf7b",
+          "treasury": "394532",
+          "user": "0xeeb8861dd5773e61def20892c80219c0dda34694fe801831fa6f027df8be88a9"
+        },
+        "sample_json_keys": [
+          "sender",
+          "user",
+          "collateral_asset",
+          "collateral_price",
+          "collateral_amount",
+          "treasury",
+          "debt_asset",
+          "debt_price",
+          "debt_amount",
+          "market_id"
+        ]
+      },
+      "tag": "liq_event_payload"
+    },
+    {
+      "data_present": true,
+      "desc": "Fetch known liquidation tx details (BXuseA8...) with effects",
+      "graphql_errors": null,
+      "probe_id": "PRB_04_TX_COMMANDS_EFFECTS",
+      "summary": {
+        "digest": "BXuseA8SuT9dHr2E8smzwggMgEhw9ZFJbbSRbnieggtv",
+        "effects_status": "SUCCESS"
+      },
+      "tag": "tx_commands_effects"
+    },
+    {
+      "data_present": true,
+      "desc": "Probe sender transactions filter for known liquidator (0xa635...) to check failure status detection",
+      "graphql_errors": null,
+      "probe_id": "PRB_05_SENDER_COHORT_FILTER",
+      "summary": {
+        "returned_tx_count": 5,
+        "statuses_seen": [
+          "SUCCESS",
+          "SUCCESS",
+          "SUCCESS",
+          "SUCCESS",
+          "SUCCESS"
+        ]
+      },
+      "tag": "sender_cohort_filter"
+    },
+    {
+      "data_present": true,
+      "desc": "Verify start checkpoint sequence 332984963 timestamp",
+      "graphql_errors": null,
+      "probe_id": "PRB_06_CHECKPOINT_START_ANCHOR",
+      "summary": {
+        "sequenceNumber": 332984963,
+        "timestamp": "2026-10-11T23:59:57.700Z"
+      },
+      "tag": "cp_start_anchor"
+    },
+    {
+      "data_present": true,
+      "desc": "Verify end checkpoint sequence 333357405 timestamp",
+      "graphql_errors": null,
+      "probe_id": "PRB_07_CHECKPOINT_END_ANCHOR",
+      "summary": {
+        "sequenceNumber": 333357405,
+        "timestamp": "2026-10-13T00:00:01.999Z"
+      },
+      "tag": "cp_end_anchor"
+    },
+    {
+      "data_present": true,
+      "desc": "Probe NAVI storage object for dynamic fields / obligation state readability",
+      "graphql_errors": null,
+      "probe_id": "PRB_08_POSITION_STORAGE_OBJECT",
+      "summary": {
+        "address": "0xbb4e2f4b6205c2e2a2db47aeb4f830796ec7c005f88537ee775986639bc442fe",
+        "version": 1046455426
+      },
+      "tag": "position_storage_object"
+    }
+  ],
+  "start_time_utc": "2026-10-13T16:32:02.460129+00:00",
+  "stop_reason": null,
+  "total_ledger_count": 9
+}
