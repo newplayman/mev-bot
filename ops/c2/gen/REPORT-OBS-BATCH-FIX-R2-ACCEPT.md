@@ -1,0 +1,12 @@
+[DONE] OBS-BATCH-FIX-R2 两轮后部分接受：本地机制通过，生产适用性待10min实跑（2026-10-13T09:15:45Z）
+- 53053/54271退出；RAW原报告保留。source blob81c5ffebc5715d5634f933bc89da36568f227077/SHA c0ef096ddebb72e01c43116a1f646abea0d63fc91cd510cdcbc54faf231fe4f4，二级实核/ART一致。
+- 测试blob62dbb56310a4ccfc1e3eae94c496f7e0eb8ab7a5/SHA58e3f1e8900a8a7d8c15650c3a7029b7087d73a5e945c30d048bb3322f472a61；二级20tests/0.191s/OK，原20/0.178s单列。
+- 本地已证：编码字符24000+50调用双界、逐chunk结果count/structure匹配、同hex_b全部chunk成功后映射；5块/8s时间片返回run，真实head30s/lag150闸保留。
+- distinct oracle/market6word/position3word夹具unsplit/split的market/position/HF/B0/cursor一致；该夹具没有实际Liquidate，不能把k/回执因果全部称实测。mock时钟周期HB、head失败35s标脏、duration/stop有据；单RPC/单块仍可>10s。
+- 二级encoder测70position包[46,24]/JSON body23830/12566B（RAW差3B为参数格式）；102markets205calls包[50,50,50,50,5]、body约21014–21078B（末2390B）；小3调用一包。
+- cap只是本地保守参数，非服务器阈值；对任意超大单call不能保证界，当前observer固定ABI为4/36/68bytes。morpho_events在chunks前append的旧继承重试重复风险保留，不声称整块事务原子。
+- 102markets持续集合时publicnode getLogs1+drpc5/块，未计head/HTTP延迟的理论吞吐上限0.190476块/s<链速0.5；常态1.12s/0.89只是忽略head/延迟的理想估算，不是保证追上或零408实测。
+- 已证source/tests入ART候选，生产U26D599177仍原c15806a9，新机438283/S02133741与908277未动；两轮本地收口，不第三轮同spec返修。
+- 已接OBS-BATCH-R2-VERIFY agy medium68539/守护68780，nice10/no-key2/660s、Mac唯一research stage/RSS<300MB；全主机原锁限速，全部HTTP含失败/bootstrap/独立head<=2000先占预算，不用S1额度。
+- 一级05:55Z明示Mac/U26D修订版链头>=10min验证授权；本次Mac避免绕过U26D生产candidate锁。此任务只验不改、非第三轮代码返修、三级不部署；需真实外部lag<150/含Morpho事件/SHA不变，失败原样保存。
+- 原30min正常窗口fresh/408解释差异仍待一级裁决，新机未更换。证据DATA/parent-review/unittest.log、payload-and-throughput.json、source-sha256.json。

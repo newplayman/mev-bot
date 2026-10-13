@@ -1,0 +1,29 @@
+# C112 Observer 批次追赶与 Multicall 自适应分包本地修复报告 [OBS-BATCH-FIX-R2]
+
+- **交付定位与硬线守则**：严格在独立 worktree 完成本地修复与离线验证；绝无 Git commit、无网络/RPC/SSH、不动 ART、不动 S0/S1/生产及机器配置、不启付费 key2。
+- **源码与补丁哈希**：
+  - 原终版 blob `c15806a9c406093145e6f39cd1c971fc93d91ca0` | SHA256 `c32e25e4ad5a36b9077ad431a75455e19ae114cbf8b1eb1ff7acd7808adde0b2`
+  - 首轮候选 blob `2a5dc2f892328ff36565acb7b362cdf69dee42e7` | SHA256 `7f2aabdf63b3763085fd304201efdf7587fdf0af3e01544578737f10806525fe`
+  - R2 候选 blob `81c5ffebc5715d5634f933bc89da36568f227077` | SHA256 `c0ef096ddebb72e01c43116a1f646abea0d63fc91cd510cdcbc54faf231fe4f4`
+  - 交付补丁：`change.patch` SHA256 `98ac83b2e91c17dfa0cd1b33f2b081b3843e6e5ff07c1074546dba0d013fc0f8`
+  - 原始测试日志：`test_output.txt` SHA256 `a06473b7abd89d081c8bfefb6347fa2394be811718ca07acb2773e92bd2e5af3`
+- **Multicall 双约束分包与实际包体积实测**：
+  - 首轮反例核实：原固定 70 position calls 实际 HTTP body 达 36118 字节（打破 R1 <30KB 假设）；
+  - R2 实施 `MAX_PAYLOAD_CHARS = 24000`（~12KB ABI）与 `MAX_CHUNK_CALLS = 50` 双约束；24KB 为本地保守参数而非服务器硬限；
+  - 实测验证：70 position calls 拆为 [46, 24]（body 23827B / 12563B，严格 < 24.5KB）；102 markets（205 calls）拆为 5 chunks（每 chunk body ~21KB）；小 bundle 保持单包 1 chunk 零拆分。
+- **解码一致性与历史继承原子性风险**：
+  - 严格校验：每 chunk decode 结果数与结构与请求严格匹配，异常/缺失/多出即刻拒执行，cursor 不进；全部 chunk 成功后才映射 market/position 状态；
+  - 继承风险说明：`morpho_events` 文件在 multicall 前写入，若当前块在 multicall 阶段重试存在旧继承 append 重复日志风险（未做破坏性大改）。
+- **时间片与推进时钟心跳验证**：
+  - `catchup_to_head` 实施 `max_blocks=5` 与 `max_elapsed_sec=8.0` 双约束；昂贵单 RPC/单块可能突破 10s，不伪造读数；
+  - 真实 head 30s 与 lag 150 硬闸严格保留；测试注入 mock 时钟推进，验证主循环内记录 3 次周期性 heartbeat（>=10s）与 head 读交替序列；
+  - 验证真 head 失败标脏（`data_fresh=False`）不盲跳 cursor，duration 跨 slice 退出与 stop 块间退出。
+- **吞吐测算与客观剩余物理限制**：
+  - 限速约束：`min_endpoint_interval = 1.05s`，`min_host_interval = 0.56s`；
+  - 常态小 bundle（2 次 API: 1 getLogs + 1 multicall）耗时 ~1.12s，吞吐 ~0.89 块/s > 0.5 块/s 链速，追赶可消除积压；
+  - 全量刷新块（1 getLogs + 5 drpc chunks）长期吞吐上限 $\min(1/(5 \times 1.05), 1/(6 \times 0.56)) = 0.190$ 块/s（3 chunks 时为 0.31746 块/s）；
+  - 客观事实：若极端行情导致 102 markets（p95/p99 危险集合）持续全量刷新，免费端点物理吞吐必然低于 Base 链速（0.5 块/s）导致积压；此为系统已知剩余限制，不伪造 lagPASS。
+- **等价性测试与裁决状态区分**：
+  - 单测 20 项全通过（`Ran 20 tests in 0.178s, OK`），跨 chunk 边界各 market/position 逐项 HF/B0/k/cursor 与 unsplit 基线 100% 相同，位置与市场绝不串包；
+  - **ACCEPT 部分**：本地分包与 unsplit 状态完全等价、周期 HB 推进机制、双约束包体积受控、各异常分支 fail-closed；
+  - **未证部分与生产状态**：未在真实公网免费 RPC 跑长期零 408 运行证明；生产 U26D 未部署保持原状，待一级正常窗口裁决。

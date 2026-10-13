@@ -60,6 +60,9 @@ SEL_UNISWAP_SLOT0 = "0x3850c7bd"
 SEL_MC3_BLOCK_TS = "0x0f28c97d"
 FULL_REFRESH_BLOCKS = 30
 NEAR_HF = 1.5  # Multicall3.getCurrentBlockTimestamp()
+MULTICALL_MAX_PAYLOAD_CHARS = 24000  # Conservative local payload char limit (~12KB ABI, HTTP body < 24.5KB)
+MULTICALL_MAX_CHUNK_CALLS = 50       # Reasonable call count limit per multicall batch
+MULTICALL_CHUNK_SIZE = MULTICALL_MAX_CHUNK_CALLS  # Backward compatibility alias
 
 CU_COST = {
     "eth_blockNumber": 10,
@@ -150,6 +153,38 @@ def decode_aggregate3(res_hex: str) -> List[Tuple[bool, str]]:
         data = b[data_start + 32:data_start + 32 + data_len]
         results.append((success, "0x" + data.hex()))
     return results
+
+
+def split_multicall_calls(
+    calls: List[Tuple[str, bool, str]],
+    max_payload_chars: int = MULTICALL_MAX_PAYLOAD_CHARS,
+    max_chunk_calls: int = MULTICALL_MAX_CHUNK_CALLS,
+) -> List[List[Tuple[str, bool, str]]]:
+    """Splits multicall calls using dual constraints: max encoded payload chars and max call count.
+
+    Preserves single bundle (0 extra split) when whole bundle is within limits.
+    """
+    if not calls:
+        return []
+    if len(calls) <= max_chunk_calls and len(encode_aggregate3(calls)) <= max_payload_chars:
+        return [calls]
+
+    chunks: List[List[Tuple[str, bool, str]]] = []
+    current_chunk: List[Tuple[str, bool, str]] = []
+    for call in calls:
+        trial = current_chunk + [call]
+        if len(trial) > max_chunk_calls or len(encode_aggregate3(trial)) > max_payload_chars:
+            if current_chunk:
+                chunks.append(current_chunk)
+                current_chunk = [call]
+            else:
+                chunks.append([call])
+                current_chunk = []
+        else:
+            current_chunk = trial
+    if current_chunk:
+        chunks.append(current_chunk)
+    return chunks
 
 
 class CandidateProcessLock:
@@ -1231,11 +1266,24 @@ class MorphoBlueShadowObserver:
             pos_query_order.append((mid, borrower))
 
         if multicall_calls:
-            payload = encode_aggregate3(multicall_calls)
-            res_raw = self.gate.rpc_call("eth_call", [{"to": MULTICALL3, "data": payload}, hex_b], preferred_endpoint="drpc")
-            decoded = decode_aggregate3(res_raw)
+            chunks = split_multicall_calls(multicall_calls)
+            all_decoded: List[Tuple[bool, str]] = []
+            for chunk_idx, chunk in enumerate(chunks):
+                payload = encode_aggregate3(chunk)
+                res_raw = self.gate.rpc_call("eth_call", [{"to": MULTICALL3, "data": payload}, hex_b], preferred_endpoint="drpc")
+                if not isinstance(res_raw, str) or not res_raw.startswith("0x"):
+                    raise RuntimeError(f"INVALID_MULTICALL_RAW_RESPONSE_CHUNK_{chunk_idx}_{block_num}")
+                chunk_decoded = decode_aggregate3(res_raw)
+                if len(chunk_decoded) != len(chunk):
+                    raise RuntimeError(
+                        f"MULTICALL_CHUNK_DECODE_MISMATCH_CHUNK_{chunk_idx}_{block_num}: expected {len(chunk)}, got {len(chunk_decoded)}"
+                    )
+                for item in chunk_decoded:
+                    if not (isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], bool) and isinstance(item[1], str)):
+                        raise RuntimeError(f"MULTICALL_CHUNK_MALFORMED_STRUCTURE_CHUNK_{chunk_idx}_{block_num}")
+                all_decoded.extend(chunk_decoded)
 
-            succ_ts, data_ts = decoded[0]
+            succ_ts, data_ts = all_decoded[0]
             if not succ_ts or len(data_ts) < 66:
                 raise RuntimeError(f"BLOCK_TS_UNAVAILABLE_{block_num}")
             block_ts = int(data_ts[2:66], 16)
@@ -1243,8 +1291,8 @@ class MorphoBlueShadowObserver:
             self.lag_records.append(lag_sec)
             d_idx = 1
             for mid in market_query_order:
-                succ_price, data_price = decoded[d_idx]
-                succ_market, data_market = decoded[d_idx + 1]
+                succ_price, data_price = all_decoded[d_idx]
+                succ_market, data_market = all_decoded[d_idx + 1]
                 d_idx += 2
                 if succ_price and len(data_price) >= 66:
                     self.markets[mid]["oracle_price"] = int(data_price[2:66], 16)
@@ -1258,7 +1306,7 @@ class MorphoBlueShadowObserver:
                     self.markets[mid]["last_update"] = last_up
 
             for (mid, borrower) in pos_query_order:
-                succ_pos, data_pos = decoded[d_idx]
+                succ_pos, data_pos = all_decoded[d_idx]
                 d_idx += 1
                 if succ_pos and len(data_pos) >= 2 + 64 * 3:
                     raw_b = bytes.fromhex(data_pos.removeprefix("0x"))
@@ -1488,7 +1536,7 @@ class MorphoBlueShadowObserver:
         tmp.write_text(json.dumps(hb, indent=2))
         os.replace(tmp, self.heartbeat_file)
 
-    def catchup_to_head(self, curr_head: int):
+    def catchup_to_head(self, curr_head: int, max_blocks: Optional[int] = 5, max_elapsed_sec: Optional[float] = 8.0):
         """Processes blocks from last_processed_block + 1 up to curr_head, or skips with explicit gap on persistent stall."""
         if curr_head <= 0:
             return
@@ -1500,7 +1548,12 @@ class MorphoBlueShadowObserver:
         if curr_head <= self.last_processed_block:
             return
 
-        for b in range(self.last_processed_block + 1, curr_head + 1):
+        target_end = curr_head
+        if max_blocks is not None and max_blocks > 0:
+            target_end = min(curr_head, self.last_processed_block + max_blocks)
+
+        t_start = time.time()
+        for b in range(self.last_processed_block + 1, target_end + 1):
             if self.stop_requested:
                 break
             try:
@@ -1527,6 +1580,10 @@ class MorphoBlueShadowObserver:
                     if gap_to >= b:
                         self._record_gap_and_advance(b, gap_to, reason=err_str)
                 break
+
+            if max_elapsed_sec is not None and max_elapsed_sec > 0:
+                if (time.time() - t_start) >= max_elapsed_sec:
+                    break
 
     def run(self, max_duration_sec: Optional[float] = None):
         """Poll-based event loop: checks eth_blockNumber every 1s, tracks gaps on stall."""
@@ -1580,7 +1637,7 @@ class MorphoBlueShadowObserver:
                     time.sleep(1.0)
                     continue
 
-                self.catchup_to_head(curr_head)
+                self.catchup_to_head(curr_head, max_blocks=5, max_elapsed_sec=8.0)
 
                 # Heartbeat every 10s
                 if time.time() - last_hb >= 10.0:
@@ -1588,8 +1645,9 @@ class MorphoBlueShadowObserver:
                     self.write_hourly_summary()
                     last_hb = time.time()
 
-                # Poll interval: 1s
-                time.sleep(1.0)
+                # Sleep only when caught up to current head snapshot
+                if self.last_processed_block >= curr_head:
+                    time.sleep(1.0)
 
             # Final summaries on exit
             self.write_hourly_summary()

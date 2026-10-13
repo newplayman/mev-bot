@@ -51,3 +51,5 @@
 - 2026-10-13T09:01:27Z S1二轮45767二级130/100/30matrix通过，候选代码部分接受、未部署；CLI字段桥接/已有ledger续作/future发送限速缺口明确，真实预飞UNKNOWN，不第三轮同spec，报一级定新范围/预算。OBS-R253053仍跑；一级05:55独立20次归档小测60622/60966接续，生产未动。
 
 - 2026-10-13T09:08:41Z OBS-GAP-PROBE20次已二级核，dRPC旧块receipts/状态有据且离线2Morpho事件；address38hex错误使getLogsUNKNOWN，纠正报告统计11/9、无新RPC/回填，gap仍UNBACKFILLED。53053刚退出立即接验收，生产未操作。
+
+- 2026-10-13T09:15:45Z OBS-R2二级20/OK、source81c5ffeb，编码/HB机制部分接受；102markets5包理想<=0.19048块/s，实用性未证。68539/68780 agy medium接Mac10min研究stage（05:55一级授权/<=2000HTTP），生产未动；归档20次已收口，S1后续范围/预算及原新机正常窗口裁决待一级。
