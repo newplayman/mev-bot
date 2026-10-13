@@ -87,3 +87,5 @@
 | 2026-10-13T16:43:39.094320+00:00 | gen | R4 bd6ce236冻结/101OK，第一轮真实scopePASS/累计125，≥65min二次12997待17:39:41Z；S0首medium实际预算2计1+403卡同仓REJECT，high15740返修后按一级预授权恢复；未签发、未部署失败版 | REPORT-T028.md |
 
 | 2026-10-13T18:00:45.114948+00:00 | gen | S0 ad164已预授权恢复3077954/两服务/338行EOF/HB持续；20点617s后新增drpc429/408报价coverage0，shared gate medium90109在跑；S1第二65min读HostBanned/0RPC/剩125/原SHA，未双PASS；逐对采集首假PASS REJECT→high97931，>=3真实目标未达 | REPORT-T029.md |
+
+- 2026-10-13T18:14Z T030：pair审计两轮仅诊断合ce4767d7；shared gate首轮排队实反例0.000316s拒收，high16208/guard16387；408只读medium16949/17116，均18:45Z；S0 HB loop1600但新429报价coverage0；S1预算125/250、二次未PASS，无签发。

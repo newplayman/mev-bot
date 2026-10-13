@@ -278,3 +278,6 @@
 | 2026-10-13T18:00:45.114948+00:00 | S0-SENDABLE-PAIR-AUDIT-PREP-R2 | agy gemini-3.8-flash-high（首medium失败允许升档） | 97931 PPID1/guard241；deadline18:25Z | RUNNING：同scope修独立同条完整证据、schema经济/时序/费用、真实滑窗覆盖与持久增量、禁删除；第二轮收口不第三 | SPEC-S0-SENDABLE-PAIR-AUDIT-PREP-R2-CN.md |
 
 | 2026-10-13T18:09Z | S0-SENDABLE-PAIR-AUDIT-PREP-R2二级验收 | high97931退出；二级14/0.012s及独立反例 | PARTIAL ACCEPT；假PASS仍在，<=30行解除可发送/达标判定，只合offline诊断；不第三同spec，不LIVE | REPORT-S0-SENDABLE-PAIR-AUDIT-PREP-R2-ACCEPT.md |
+| 2026-10-13T18:13Z | S0-RPC-429-SHARED-GATE首验 | medium90109退出；6/7.264s OK | REJECT-1：实际排队同端点0.000316s/不安全observer pause patch；未部署 | REPORT-S0-RPC-429-SHARED-GATE-R1-ACCEPT.md |
+| 2026-10-13T18:13Z | S0-RPC-429-SHARED-GATE-R2 | agy high：medium同任务质量失败1次 | PID16208/guard16387 PPID1；deadline18:45Z | RUNNING local/mock，不动S1/生产，observer兼容另待一级 | SPEC-S0-RPC-429-SHARED-GATE-R2-CN.md |
+| 2026-10-13T18:13Z | S0-WATCH-408-DIAG | agy medium独立新408运行问题 | PID16949/guard17116 PPID1；deadline18:45Z | RUNNING只local/offline/mock，无RPC/生产写，解释零coverage和分批进度 | SPEC-S0-WATCH-408-DIAG-CN.md |
