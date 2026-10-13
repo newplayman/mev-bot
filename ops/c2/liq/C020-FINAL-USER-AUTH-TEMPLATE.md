@@ -1,3 +1,65 @@
-# 供用户本人在 t2-liq 粘贴的授权原文（一级拟，2026-10-13 ~05:20Z；v4，取代此前所有版本；**必须在 2026-10-13 UTC 内执行**）
+# 历史 v4（已作废；请勿粘贴或执行）
 
 【用户授权 C020 batch1 执行版 v4（执行日 2026-10-13 UTC）】我同意并授权本轮按 C037-R2 只读演练通过的版本执行：controller ff044a63a68793b2、runner e194f6471193a86e、transport 2d8a3f4d187cc786、funds_path d85b8ccfd25aa1ab、runpack 4085c721fdabbed7、reconcile CLI da827ee478876a57、C028 生成器 7ebb346b7856f2e2、manifest 4d5032b7b516c0f3、live controller config /home/ubuntu/ohio_research/c020-t033-20261013T0427Z/c020-live-controller-config.json（SHA 444c6819fd9f78dd，feed_lock_path=/home/ubuntu/ohio_research/liq-feed.lock、wallet_lock_path=/home/ubuntu/ohio_research/probe-wallet.lock）、fund config c51bc11dfaa43246、live 共享账本 /home/ubuntu/ohio_research/c020-t027-20261012T1948Z/output/budget-ledger.json（SHA 02bdfef04b55f3a8，through_utc=2026-10-13T00:00:00Z）。步骤：①确认上述 SHA、两条锁路径、账本 through_utc 等于当天 UTC 零点、两端 pending=latest=257，任一不符即停；②在 T-025/C037-R2 同一 workspace、同一长录制 venv 与环境变量下，用该 live config 原地 --rehearse，全部闸（含 live 账本直验闸）PASS 且逐笔路由 20/20 为 rh_official 才继续；③停掉现有外部长录制（root-launch 进程组），立即用同一 live config 激活 C020 控制器，由控制器接管 feed 与录制并跑 batch1：20 笔仅走 rh_official、0 ms、探针 EOA 零值自转账、日 gas ≤$1、10/16 前累计 ≤$3（含已花 $0.0639）、单窗 1800 s、任何 UNKNOWN 即停、不跑第二批；④若激活失败或控制器退出、录制停写，按 feedguard 退避后用原方式重起长录制并确认写入；⑤报告成功笔数、每笔实际路由、gas 花费、有无 UNKNOWN、录制状态。全程任何不符即停，不得自行放宽。
+
+
+## v5 授权原文（c2 复核草稿，待一级终审后供用户本人整段贴 t2-liq）
+
+本文件和一级转发不是用户授权；只有用户本人在 t2-liq/c112 当轮贴出以下原文才授权执行。旧 v4、9c76659f manifest 与 a11b7d43 config 均不适用于本版。
+
+> 【用户授权 C020 batch1 执行版 v5】我授权本轮仅以冻结 manifest SHA 75893841209cb44d3a86ca69fdb8235fc1cac9141ac6a3885780982a9687d04c 及其 candidate_sha256 全部 39 个文件（完整 SHA 清单附后）执行；c020_controller.py SHA 8c1b9a2d660cf04366a4388272b2f2e58548207da72de97c439057e115bb8da4；r028_trigger_runner.py SHA 139819a9a609f6d9771d31fc968e53f18f53984948a22905daff4556df5a7b76；r011_send_prepare.py SHA 06b158e6986b79601a137a1cf93366fb166b983bbfbda27432cfff5dd0974f22；r028_funds_path.py SHA d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20；r046_runpack.py SHA 31cf6294ff13b8192b47dc4381472a5281051b89fe39f3273f95bf838998e6ef；reconcile_not_onchain.py SHA da827ee478876a57ba255002ec14fa485fe0058bc996def214a54e07f60eeba9；make_c020_batch1_config.py SHA 90f8f66c2fa22903ca2d1f204f757c8b9d51e61417ef09ce1f69daac89d650f7；build_readonly_settlement_closure.py SHA c953012603222cb73ee4bdb381b04ca5c4925c56e1043528bddbca477b66b1da；R040 二进制 SHA 4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25；live controller config /home/ubuntu/ohio_research/c020-c038l-20261013T0930Z/output/pathfix-20261013T124330Z/c020-live-controller-config.json、SHA 05ca8b4a6c44901abed088f60e106a2c1c996c08dc4483ee71e621b0dd10a8af；fund config /home/ubuntu/ohio_research/c020-c038l-20261013T0930Z/output/fund-static-config.json、SHA cfbc91ded6a3d32f888d3040833ead54f794e523ed50926ac5745bc445e7d666，workspace=/home/ubuntu/ohio_research/c020-c038l-20261013T0930Z/workspace，沿用已演练的长录制 venv。生产 feed_lock_path=/home/ubuntu/ohio_research/liq-feed.lock、wallet_lock_path=/home/ubuntu/ohio_research/probe-wallet.lock、PROBE_STOP=/home/ubuntu/ohio_research/control/PROBE_STOP，配置路径必须逐字一致；新旧哨兵任一存在或检查 UNKNOWN 即停，只引用凭据文件而不打印/复制内容、不移除任何 STOP。授权窗口自本人贴出起至 2026-10-16T23:59:00Z，仅 batch1 一次、20 笔仅 rh_official、0 ms、单窗 1800 s、chainId=4663，唯一探针 EOA 0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A 的零值 EOA 自转账，不运行第二批。全部 RH 探针共享日 gas ≤$1、至窗口结束累计 ≤$3，包含既有累计 $0.0639456652042383010 及后续共享 journal 支出。授权钉账本重建程序 r046_runpack.py 上述 SHA 与输入来源（候选 inputs/budget-carry.jsonl、同源只读 canonical receipt/block closure、inputs/validation-journal.jsonl、共享 journal /home/ubuntu/ohio_research/c006-timed-autofire/timed-journal.jsonl）；每次 prepare 自动重建共享预算账本到当天 UTC 00:00、验证来源/覆盖/无重复/合计/未决 nonce，并保存动态 ledger SHA；不钉会跨日过期的账本内容 SHA、不重新授权跨日。报价激活及发送前现取并校验 Coinbase ETH/USD：固定 $2384.22925–$2635.20075、年龄 ≤300 s，超区间、过期或读取 UNKNOWN 即停止，不自动扩区间或改配置。先完成下列 t2 自检，任何不满足都不激活；核对 SHA 后以同一 config 原地只读预飞，各闸 PASS、20/20 路由等于 rh_official。只有全部通过后才授权按已验接管流程停止原外部长录制、立即以同一配置 --activate，由 controller 独占 feed/wallet flock 并接管同源录制；锁获取失败即停止，feedguard 并发=1、退避与滚动预算不绕过。签名之前再次核余额足够批预算与 gas 保留、pending=latest、未决 nonce=0；保持 gas_limit=21000、gas_hard_limit=60000、max_fee_gwei≤0.05、max_priority_fee_gwei≤0.001。提交被拒、429/403、超时、UNKNOWN、余额/nonce/预算/报价/录制/锁异常或停止哨兵出现，立即停止新增签名和发送；不回退其他路由、不重发、不推进下一 nonce、不轮换 IP，不掩盖未决 nonce。只做有界只读结算核验；本金损失 $0，可能已落链的 gas 仍计入预算。若接管失败/退出或录制停写，仅按已授权原录制恢复流程与 feedguard 退避恢复并确认写入，不人工绕过连接闸。结束或停止后 15 min 内报告触发/发送/结算数、每笔实际路由/tx hash/gas、pending/latest 与共享 journal/余额/账本对账，证明 0 未决 nonce；不能证明则保留 UNKNOWN 并停止，不宣称清零；同时确认录制继续写入并按候选设定保持至少 24 h。任何 SHA 漂移或范围变化均需重新审核和本人授权，不自行放宽。
+
+### 激活前 t2 自检清单
+
+- 确认授权为用户本人本轮原话；一级转发、草稿、三级报告和演练结果均不能代替；当前时间未超过 2026-10-16T23:59:00Z。
+- 本地与部署 workspace 全 39 文件、manifest、config、fund config、R040 SHA 与本节全部匹配；config bytes 未变、三条生产路径逐字一致，`_rehearse` 不得为 true。任何漂移停止。
+- 现有真实 feed 连续在线 ≥3 min，原录制持续写入；feedguard 滚动小时使用 ≤4/6、余量 ≥2，活动 lease=1、无 ban/Cloudflare challenge/4xx；证据 UNKNOWN 即停，不手动起停 feed/录制。演练 loopback 的进程数不可混作真实连接数。
+- 生产锁仅只读检查存在/owner/holder：feed holder 是当前 recorder/runtime，wallet 不被其他作业持有；新 PROBE_STOP 直验、live 新旧哨兵并集检查，仅检查存在性而不读 secrets 内容。激活后仍须成功独占 wallet flock，失败即 fail-closed。
+- 当轮动态报价在固定区间且 ≤300 s；chainId=4663、canonical/rh_official nonce 一致且 pending=latest（257 仅历史快照，不钉过期值）；rh_official 只读余额 ≥当轮预算折算+gas reserve，缺证据不加载 key。
+- 重建程序与只读 closure builder SHA 不变；prepare 账本 through 为当天 UTC 午夜，carry/closure/validation/shared journal 来源与覆盖校验通过、无重复和未决 nonce，今日≤$1、累计≤$3。账本内容 SHA 只记证据，不作为跨日授权钉。
+- 单批 20/20 `rh_official`、0 ms、1800 s，先同 SHA 只读预飞全闸 PASS；提交至多一次，无 fallback/UNKNOWN 重试/下一 nonce。dRPC 每 transport ≤1/s、60/min、1800/30min、timeout≤2 s、429/403 停止；同 IP 其他调用量 UNKNOWN，不将此当全 IP 限速证明，不增并发或换 IP。
+- 全部满足后才使用本人授权的接管步骤；失败仍留停止闸和 nonce 现场，恢复录制遵循既有 feedguard。批后 15 min 内附路由/gas/余额/nonce/journal/账本对账与录制状态，未决项不得填 0。
+
+### v5 冻结 SHA 附件（授权正文绑定的完整 39 文件）
+
+| 文件 | SHA-256 |
+|---|---|
+| ops/c2/liq/c020-config.template.json | `00efb16efa803532c00d2b1d16b365124603ba7c941017c793a4fa3d76b93ebf` |
+| ops/c2/liq/c020_approved_v2/feed_conn_guard.py | `fe7d9e35aa1845a1d33c9da940c6c884efdcc0e74d25d0aee898cf0ee4a439a6` |
+| ops/c2/liq/c020_approved_v2/feed_spill_queue.py | `9c9c8de1c1321d3765a3b25c4c2e18fe5ebda333a43111fc9cbc841519e3dacd` |
+| ops/c2/liq/c020_approved_v2/r028_feed_provider.py | `210568effea4a3d04ed6bd19220357ec59950cb9f67fe87b6a6dc3479fc40dc5` |
+| ops/c2/liq/c020_approved_v2/r040_sidecar_provider.py | `f0f4cc44d8168e270e0a13b038c7366dcb050a4fd82ea632b8b49d08d3ac3151` |
+| ops/c2/liq/c020_approved_v2/r046_recorder.py | `0bf21cb6add351f048a1a067177ba0b4b63a5bca2cb5252528e82853094e1e60` |
+| ops/c2/liq/c020_approved_v2/r046_runtime.py | `95d2f868205e7107531f1ce0161aef9fcff415c5680e7fb7b8c1a3c22380838c` |
+| ops/c2/liq/c020_approved_v2/r046_triggered_mode.py | `f365828d31d8404c6b33ff54f58535e8d4e886c019102ab5ca4d1cbb77d67123` |
+| ops/c2/liq/c020_controller.py | `8c1b9a2d660cf04366a4388272b2f2e58548207da72de97c439057e115bb8da4` |
+| ops/c2/liq/feedguard/build_readonly_settlement_closure.py | `c953012603222cb73ee4bdb381b04ca5c4925c56e1043528bddbca477b66b1da` |
+| ops/c2/liq/feedguard/make_c020_batch1_config.py | `90f8f66c2fa22903ca2d1f204f757c8b9d51e61417ef09ce1f69daac89d650f7` |
+| ops/c2/liq/specs/C006-TIMED-AUTOFIRE.md | `1ff3e85d0eab3390fa10e50662b5e4bb90edf8047070017a86784ba1c4814073` |
+| ops/c2/liq/tests/fixtures-c024-golden-event.json | `8ada22ada9ee381e85bd15389e2e67d93c1f5b1ddc943c8955802e9ccf00bf8a` |
+| ops/c2/liq/tests/test_c020_controller.py | `c294ba75c50de8c447ee3b27f7f2dd8d492fc8e5b01ed461ccd903708f4f8842` |
+| ops/c2/liq/tests/test_c020_production_e2e.py | `3fe005ee0d78ad471728dfc30eb108e06bacaf51c78923cc9b5a5f90ebf5ad5f` |
+| ops/c2/liq/tests/test_c033d_runner_pins.py | `50e56c4b9e1cc46fcaabe9ef83e408e65f4015b96392e27bc0b4a39a0d42fb01` |
+| ops/c2/liq/tests/test_c038l_closure_builder.py | `21e07220b9e3a36206dbfad3ec991fdd4d76516aec6c539f8819aac207fa63fc` |
+| ops/c2/liq/tests/test_c038l_long_auth_pins.py | `9737ec9d8d1a935875fb317776e3a3bc2709782f48535a43f4820fd77272f05c` |
+| ops/c2/liq/tests/test_make_c020_batch1_config.py | `0d916eb3d24295ee442fc9453a995919f8e16f0aee9d274fb7c3549e96aa3a83` |
+| ops/c2/liq/timed_autofire/config.example.json | `0e65cc9753b35620e1cd32fabcb24e5c697e727558bd07c8647f58ca3fe1c54e` |
+| ops/c2/liq/timed_autofire/mac-supervisor.example.json | `f481d68f610cc946437eae34a0ae69ecdd5f9db77609e01f19e9136902cdfd51` |
+| ops/c2/liq/timed_autofire/supervisor.example.json | `1ceb020b1eb07450b2ebbe1e4ecd12dc4cb28fae51f5930ad51b7b129aba8f90` |
+| ops/c2/liq/timed_autofire/test_supervisor.py | `c1a8a4ae8dd9ddee09758fe22dd28ab8652581f067cacd038e6ba426bf9c4f01` |
+| scripts/liq_wsnet/r011_send_prepare.py | `06b158e6986b79601a137a1cf93366fb166b983bbfbda27432cfff5dd0974f22` |
+| scripts/liq_wsnet/r028_funds_path.py | `d85b8ccfd25aa1ab82c0e0e1ac3de071aa5175299ed87262eac446147a3a4f20` |
+| scripts/liq_wsnet/r028_trigger_runner.py | `139819a9a609f6d9771d31fc968e53f18f53984948a22905daff4556df5a7b76` |
+| scripts/liq_wsnet/r046_refresh_preflight.py | `bdcf1440ecd688c1606fd78498c20de518f75fd31196b0087cf7affe1bbd8ad2` |
+| scripts/liq_wsnet/r046_runpack.py | `31cf6294ff13b8192b47dc4381472a5281051b89fe39f3273f95bf838998e6ef` |
+| scripts/liq_wsnet/r046_scheduled_probe.py | `707b3db04eba12e50f2606f9ef6d35b9fc0fc949e0fa96933c893d8a1edebab0` |
+| scripts/liq_wsnet/reconcile_not_onchain.py | `da827ee478876a57ba255002ec14fa485fe0058bc996def214a54e07f60eeba9` |
+| tests/fixtures/c033/feed-20261012T16-0000.jsonl.gz | `4badf470bd8bf02f02651802faf54705b4cbad0593675ee84a9d5fb5febc75cc` |
+| tests/test_r011_send_prepare.py | `a49b3fdead45ffa493579a2999fecb343cc9f69d13a8bfd562ee8d7946e75c60` |
+| tests/test_r028_trigger_runner.py | `39a45fa39a0303dbbaf56b17a88710294b9d2dfeb7958d9cb3bae0d47583bca5` |
+| tests/test_r046_refresh_preflight.py | `b76916a2db93a3677807f9a037f11bdc1b33d64b6216600a39e5e53133f38670` |
+| tests/test_r046_runpack.py | `16e6205613222fa6aeea19d7c14c7fcee44526f94d1b323cb4674f20a807aced` |
+| tests/test_reconcile_not_onchain.py | `9a944baa9b0562113586c28cc8200987bbfc853e4f58ade8040ab779988caee9` |
+| tools/feed_recorder.py | `38d55217bc4e8f95085f846b8e2933011d82b0aef83b2f03b0fc399abdee5c27` |
+| tools/onchain_research/keccak_topic.py | `b34ea8620ccaa3a6597cbc68f88149ef8c51a1cc63607cc08b4ea25c3d67777e` |
+| tools/r029_offline_decoder.py | `1a520307a723cf5d93cfadfdff4d1d83e8c0e2819be7beeaa820db8d91e328de` |

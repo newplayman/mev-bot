@@ -1,0 +1,20 @@
+[ESCALATE] C038-L c2复核通过；v5原文、自检清单及39SHA已写，待一级终审；未激活/签名/发送/改feed。
+
+- 第二轮远端原日志与本地副本SHA同为 `7be5266df190fc38b006633278e70f75de240e3d9c20436a129f163d92bc6c20`；REHEARSAL_READY、rc0、51/51 PASS、20/20 rh_official，key/sign/broadcast/external_feed=false。c2未重跑演练。
+- 首轮结束13:01:38.705071803Z，第二轮结束14:22:12.229106Z，真实间隔4833.525419227s≥3900；两轮manifest/controller/config/fund/runner/R040冻结SHA不变。本地与远端candidate均39/39匹配。
+- 当前manifest `75893841209cb44d3a86ca69fdb8235fc1cac9141ac6a3885780982a9687d04c`、controller `8c1b9a2d660cf04366a4388272b2f2e58548207da72de97c439057e115bb8da4`；config `05ca8b4a6c44901abed088f60e106a2c1c996c08dc4483ee71e621b0dd10a8af`、fund `cfbc91ded6a3d32f888d3040833ead54f794e523ed50926ac5745bc445e7d666`；全部源SHA见v5附件，旧9c766/a11b作废。
+- timer摘要bug单列：`C038-L-PATHGATE-TIMER.sh` 用Mac `[[ -f "$REMOTE_LOG" ]]`/summary检查远端绝对路径，未scp原日志/摘要，本机缺summary即默认FAIL（0/0、UNKNOWN）。t2误报节已更正并保留旧日志；旧timer不重跑，脚本本体尚未改。已只读取回日志及从raw stdout保存second-summary.json。
+- 新config逐键diff恰3处：feed_lock=/home/ubuntu/ohio_research/liq-feed.lock、wallet_lock=/home/ubuntu/ohio_research/probe-wallet.lock、sentinel=/home/ubuntu/ohio_research/control/PROBE_STOP；其他值不变。exact-path闸在rehearse/activate双侧；演练config bytes不变、生产锁仅stat+fuser，无获取/释放。
+- PROBE_STOP live新旧并集STOP，rehearsal直验新路径、不stat旧secrets；读取异常fail-closed。核对脚本清单：controller、timed_autofire/watcher.py、supervisor.py均读取者；该执行范围仓库源码无创建/touch生产哨兵脚本。已同步c020-config.template.json、timed_autofire/config.example.json、supervisor.example.json、mac-supervisor.example.json及test_supervisor.py；历史证据旧路径不改，不读secrets/改AGENTS。
+- wallet flock：controller741–752仅rehearsal跳过；CLI1248–1252 --activate创建ProductionBackend，部署config无_rehearse=true；prepare_fund_subrun:921先锁再预算/key。独立全mock审计验证LOCK_EX|LOCK_NB、busy抛C020Blocked并close fd、rehearsal零open/flock，真实钱包syscall=0。证据wallet-flock-mode-audit.json PASS。
+- 余额闸在prepare前只读rh_official latest balance≥当轮批USD预算折wei+最大gas保留，不足/异常fail-closed，先于key。第二轮1894334490915195≥457885635731722wei；nonce257/257仅快照，激活重查。
+- 报价第二轮14:22:03Z $2513.285；固定2384.22925–2635.20075/300s，超带/过期/UNKNOWN即停不扩带；r046_refresh_preflight.py的3600s写回在C020入口拒绝隔离。
+- 重建程序r046_runpack.py SHA `31cf6294ff13b8192b47dc4381472a5281051b89fe39f3273f95bf838998e6ef`；prepare重建当天UTC午夜，carry+只读canonical闭包+validation journal来源/覆盖/合计校验，与共享journal防重复/未决/预算闸；动态ledger SHA入证据，不钉每日内容SHA。54settled/108calls闭包读取实证。跨日、篡改、截止边界测试PASS。
+- ①T-028 Alchemy/bearer_file用于canonical只读chainId/getCode/nonce/head/estimateGas/receipt+block确认，实际提交走routes配置。v5明确变更为dRPC/none，保留相应JSON-RPC方法语义；54settled闭包/nonce/head闸可证，只读余额新增从rh_official核，收尾balance走canonical。不是端点/性能逐字等价；完整有效提交与收尾仍待本人授权。证据C038-CONFIG-PARITY.md及r011/r028调用链，未打开凭据文件。
+- ②T-028 rh_official实际提交0次；一级08:35新机0x00（非交易）得到HTTP200 typed transaction too short/chainId0x1237，过鉴权层，一级关闭本项；c2未发送该请求。[官方RPC文档](https://docs.robinhood.com/chain/connecting/)与[部署文档](https://docs.robinhood.com/chain/deploy-smart-contracts/)支持公共提交入口；不声称已成功有效签名提交。EIRA鉴权UNKNOWN不在batch1路由。
+- ③官方submit至多1次；拒绝/429/超时/UNKNOWN保留nonce、停止、不fallback、不重发、不推进下一nonce；仅有界只读reconcile。本金$0；明确未收录拒绝无新增gas，含糊可能已收录gas。60000×0.05gwei=0.000003ETH×2635.20075=$0.00790560225/笔，20笔≤$0.158112045，仍受共享$1/日/$3累计。测试test_c038l_official_submit_unknown_has_no_fallback_or_next_nonce通过。
+- ④dRPC代码每transport≤1/s、60/min、1800/30min，timeout≤2s、attempts1（含429/403不重试）；真实闭包108calls。官方公布CU/IP而非RH固定RPS（常态120000CU/min/IP、高负载最低50400、最小10CU/request），RH个别网络规则及同IP其他调用量UNKNOWN，不声称全IP预算已证，不加并发/换IP/烧IP。[官方速率文档](https://drpc.org/docs/howitworks/ratelimiting)。
+- c2本轮生产路径/锁/哨兵10 passed；c038l/报价/窗口5 passed；全mock wallet审计PASS；原始测试输出外置c2liq/c038-c2-review-20261013。三级全套98 passed/1 deselected另保留，不冒充c2全量重跑。
+- feed：10:11Z双进程为loopback演练约9s；12:02恢复稳定由一级确认，原始ledger快照滚动小时4/6、无ban。今日RH主动断开精确去重总数尚UNKNOWN，raw journal反复携带旧stderr不能逐行计；独立续核统计，不代替激活时实时feedguard闸。用户贴授权前不动录制。
+- 原始证据目录：外置codex-t2/liq/C038-L-PATHGATE-20261013（frozen-first-rehearse.log、second-rehearse.log、remote-second.stdout、second-summary.json、timer.log）；独立审计c2liq/c038-c2-review-20261013/second-independent-audit.json。
+- v5正文+完整39SHA+激活前t2清单见 `ops/c2/liq/C020-FINAL-USER-AUTH-TEMPLATE.md`末节。资金候选源码/config/manifest不由c2提交；一级批准也不替代用户本人t2-liq授权；批后15min验收。
