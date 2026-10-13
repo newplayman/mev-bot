@@ -1,0 +1,96 @@
+{
+  "date": "2026-10-12",
+  "threshold_usd": "5000.0",
+  "triggered": true,
+  "known_marked_entity_cashflow_usd": "6402.055124369188530107403963",
+  "metrics": {
+    "count": 53,
+    "known_marked_entity_cashflow_usd": "6402.055124369188530107403963",
+    "positive_tx": 20,
+    "gt100": 4,
+    "gt1000": 3,
+    "max_single_usd": "2513.806156558871790382419666",
+    "gas_usd": "1530.528459133109848685890830",
+    "unpriced_tx": 0,
+    "gas_multiple_p50": 5.0,
+    "gas_multiple_p90": 123.51
+  },
+  "entity_tiers": {
+    "Tier 1 (Top 1-5)": {
+      "entities_count": 5,
+      "tx_count": 5,
+      "cashflow_usd": "6402.448411041760306943350271",
+      "share_of_total": 1.000061431316184,
+      "median_gas_multiple": 104759.02
+    },
+    "Tier 2 (Top 6-20)": {
+      "entities_count": 10,
+      "tx_count": 48,
+      "cashflow_usd": "-0.3932866725717768359463074",
+      "share_of_total": -6.143131618388375e-05,
+      "median_gas_multiple": 5.0
+    },
+    "Tier 3 (Rest)": {
+      "entities_count": 0,
+      "tx_count": 0,
+      "cashflow_usd": "0",
+      "share_of_total": 0.0,
+      "median_gas_multiple": 1.0
+    }
+  },
+  "top5_winners": [
+    {
+      "actual_entity": "0x50d8f3cb767216bd24225600a0c75d8f7834ff808fae16c2696d9125c8c68e2f",
+      "tx_count": 1,
+      "cashflow_usd": "2513.806156558871790382419666"
+    },
+    {
+      "actual_entity": "0x028fe619a3ecc0c57ba68d01f09586ccfe39a3e6fd6653b57f660dde6da7f088",
+      "tx_count": 1,
+      "cashflow_usd": "1830.417924555115614352389114"
+    },
+    {
+      "actual_entity": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+      "tx_count": 1,
+      "cashflow_usd": "1779.741156495915751667663294"
+    },
+    {
+      "actual_entity": "0x8eb09f1bab9cf9d7804ff7627aa55867748d570c3e2cd51f96271ad0c1e0097e",
+      "tx_count": 1,
+      "cashflow_usd": "277.0828089402863239001785665"
+    },
+    {
+      "actual_entity": "0x25b17d20d25caa33e3185b9d9bf9f7895a6c1e0356f45ca2cb67a518cad59494",
+      "tx_count": 1,
+      "cashflow_usd": "1.4003644915708266406996310"
+    }
+  ],
+  "top3_single_tx": [
+    {
+      "digest": "BXuseA8SuT9dHr2E8smzwggMgEhw9ZFJbbSRbnieggtv",
+      "cashflow_usd": "2513.806156558871790382419666",
+      "gas_multiple": "104759.02",
+      "timestamp_utc": "2026-10-12T21:45:56.941Z"
+    },
+    {
+      "digest": "5GsTQTv57SmSfyZdPpr6F7QAgsLxSrc34qiHy7m6Db7R",
+      "cashflow_usd": "1830.417924555115614352389114",
+      "gas_multiple": "149999.99",
+      "timestamp_utc": "2026-10-12T23:02:20.848Z"
+    },
+    {
+      "digest": "BzW9j7xCc5gJLSt6uBhuqY8iWSwmfxcf5hYAecmnbg5r",
+      "cashflow_usd": "1779.741156495915751667663294",
+      "gas_multiple": "530250",
+      "timestamp_utc": "2026-10-12T23:02:18.147Z"
+    }
+  ],
+  "gas_multiple_distribution": {
+    "count": 53,
+    "min": 1.0,
+    "p10": 1.01,
+    "p50": 5.0,
+    "p90": 123.51,
+    "max": 530250.0
+  }
+}
