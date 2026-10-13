@@ -1,0 +1,9 @@
+{
+  "corrected_utc": "2026-10-13T12:19:48.617074+00:00",
+  "collector_pid": 1747294,
+  "child_pid": 1747339,
+  "original_guard_pid": 1747299,
+  "guard_pid": 1775179,
+  "actual_gate_file": "/home/u00/mev-research/nevm/t106_nc/rate_gate.json",
+  "reason": "guard path mismatch corrected; collector not restarted"
+}

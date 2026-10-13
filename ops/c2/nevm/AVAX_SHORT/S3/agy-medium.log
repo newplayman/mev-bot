@@ -1,0 +1,75 @@
+### AVAX Short S3 冻结离线汇总执行与快照交付终报
+
+根据指令要求，全流程在严格断网隔离环境（无 SSH / 无 RPC / 无网络外联 / 内存受限 / 纯本地只读消费冻结源数据）下全量执行完毕。已在限定作用域完成交付，未触碰任何未获父级 JOB 批准之服务、未擅自改写续跑状态。
+
+---
+
+### 1. 实际执行命令与退出状态 (Actual Command & Exit Status)
+
+- **执行命令**:
+  ```bash
+  python3 ops/c2/nevm/AVAX_SHORT/S3/summarize.py
+  ```
+- **退出代码 (Exit Code)**: `0` (执行完成，耗时 < 1 秒，内存占用 < 20MB)。
+- **工作目录与隔离作用域 (Git Scope)**:
+  - 工作树根目录: `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013`
+  - 新增写入仅限于:
+    - [summarize.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/summarize.py)
+    - [summary.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/summary.json)
+    - [cyclic_and_eligible_subset.csv](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/cyclic_and_eligible_subset.csv)
+    - [REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/REPORT.md) (严格 12 行，满足 $\le 20$ 行要求)
+    - [REPORT-NC_AVAX-SNAPSHOT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/REPORT-NC_AVAX-SNAPSHOT.md) (严格 30 行，满足 $\le 35$ 行要求)
+
+---
+
+### 2. 核心量化指标与正交闭合证明
+
+#### (1) 输入源校验与指纹
+- 输入 `S2/full_summary.json` SHA256: `d91ad2108b8440b3a76019cd436063e44667fabc8d3985165c2e0a6fa5e1a67b`
+- 输入 `S2/full_txs.jsonl` SHA256: `35a07f41a30c552a205cca60a3ee2a80bb56c74f80cc620754880c47a77b369d`
+- 全量候选交易笔数: **3,186** 笔，交易回执状态 `status` **全部为 0x1**。
+
+#### (2) 派生计数与混淆澄清
+- **全量候选 `lp_op` 标记**: 158 笔（**重要混淆澄清**：在 308 笔 raw_cyclic 中仅有 **29** 笔，其余 129 笔均在非循环交易中，绝非全集等同）。
+- **全量候选原生支付**: 1 笔（位于 raw_cyclic 内）。
+- **缺失字段统计**: `missing_receipt`: 0 笔；`missing_gas`: 0 笔；`missing_tx`: 2,878 笔（全部为非循环交易，不可表述为套利机会缺失）；`missing_tx_value`: 2,878 笔。
+- **初始排除**: `excluded_or_unknown`: 2,908 笔（系不符合严格循环特征，绝非真实价格可疑 Price Suspect）。
+- **初筛合格**: `eligible_before_price_suspect_validation`: **278** 笔。
+
+#### (3) 原始循环集合 (308 笔) 严格正交分解
+$$\text{raw\_cyclic}(308) = \text{LP独占}(29) + \text{原生支付独占}(1) + \text{两者重叠}(0) + \text{正交合格}(278)$$
+*集合互斥且完备，验证和严格闭合为 308。*
+
+#### (4) 地址归属与 Gas / 经济子集核算
+- **地址归属**: 冻结 JSONL 源数据行未记录 `from`/`to`/`bot`/`eoa` 字段，严格标记为 **UNKNOWN**，恪守事实原则，绝不凭空伪造。
+- **初筛合格 278 笔累计 Gas**: **0.54787204 AVAX**。
+- **纯 WAVAX 结算子集**（假定配置合约地址与 18 位精度，链上精度未验证）:
+  - **循环纯 WAVAX 子集 (225 笔)**: 毛额 **0.87864613 AVAX**，Gas **0.42712094 AVAX**，毛净差 **0.45152520 AVAX**。
+  - **合格纯 WAVAX 子集 (222 笔)**: 毛额 **0.85446355 AVAX**，Gas **0.40017966 AVAX**，毛净差 **0.45428389 AVAX**。
+- **非 WAVAX 与全链边界**: 83 笔非 WAVAX 循环交易收益严格保持 **UNKNOWN**（绝非 0）；未经历史成交价验证，绝不将原生代币收益称为已实现 USD 现金利润；全链完全扣费净利及全窗净利保持 **UNKNOWN**。
+- **阶段3 失败费用隔离**: 阶段3 历史扫描 17,937/21,622（82.96% 局部）归集的 506 笔失败费用（1.388643 AVAX）属未证明执行者的局部队列，**严禁全量扣减于 WAVAX 子集**。
+
+---
+
+### 3. 明细产物与指纹清单 (Artifacts & Hashes)
+
+| 文件路径 | 行数 | SHA256 校验码 | 备注 |
+| :--- | :--- | :--- | :--- |
+| [`summary.json`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/summary.json) | 75 | `d70f65fc82b8fd095482444ec5fedf51d354f34e92e7fb152df72b991f284ab4` | 动态 UTC 汇总与边界说明 |
+| [`cyclic_and_eligible_subset.csv`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/cyclic_and_eligible_subset.csv) | 309 | `07a30abe1cf6fb4c4e252b5bf0b7536267138bc965d89547a82ff9aaa4166ee0` | 308 笔明细包含正交分类与未伪造地址 |
+| [`REPORT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/ops/c2/nevm/AVAX_SHORT/S3/REPORT.md) | 12 | `ad14a178bc574ff9db02e48aa410d49f697491cf67a213e4b77f985b98357a55` | 交付报告 ($\le 20$ 行) |
+| [`REPORT-NC_AVAX-SNAPSHOT.md`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-t108-audit-20261013/REPORT-NC_AVAX-SNAPSHOT.md) | 30 | `fba0e633d937a0ffc6198f12c8b0fb099f6ba8148b5258fcbaaa3a502c4fc62a` | 拟议审计终判快照报告 ($\le 35$ 行) |
+
+#### CSV 数据样例 1 (Raw Example 1)
+```csv
+tx_hash,block_number,status,raw_cyclic,lp_op,has_native_value,eligible_before_price_validation,candidate_bot_address,candidate_eoa_address,gas_native,tx_value_native,wavax_gross_native,wavax_gross_assumption
+0x0045429056f26539f7fdad98f16a145c711f56f744eb8d09d0cb5cff3c62c588,97291851,0x1,True,False,False,True,UNKNOWN,UNKNOWN,0.001381688927011728,0,0.003011471069699846,configured_WAVAX_address_and_18_decimals_assumed; cached_onchain_decimals_not_verified
+```
+
+---
+
+### 4. N-R 提案与恢复状态澄清
+- **日常固定共享成本**: **$0**（U26D 共用硬件资源与免费公共 RPC）。
+- **代币库存 / 我方预估净收益**: **UNKNOWN**。
+- **推荐策略**: **待命**（保留低频影子配置，静候外部高精定价与后续排期）。
+- **工单恢复边界**: 尽管 C017 已于 12:00Z 获批，但真实 worker 的启动仍属独立事务；本任务未在无父级 `JOB.json` 批准凭证下伪造 PID/预算收据，未擅自改写续跑状态。快照截止于 S2 完成时间（11:55:48Z）。

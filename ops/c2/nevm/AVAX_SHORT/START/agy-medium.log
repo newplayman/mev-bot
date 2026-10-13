@@ -1,0 +1,37 @@
+已按照用户与 Level 1 的批复条件（C017），完成预检、隔离环境代码修补、离线 Mock 测试，并在 U26D 上作为独立后台任务正式启动 AVAX 增量普查任务。
+
+### 交付清单与状态摘要
+
+所有交付工件已写入目录：[`ops/c2/nevm/AVAX_SHORT/START`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START)
+
+- [REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/REPORT.md)：紧凑报告（12 行）
+- [JOB.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/JOB.json)：实时运行元数据采样
+- [preflight.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/preflight.json)：只读预检证明
+- [tests.txt](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/tests.txt)：7 项离线 Mock 安全测试全部 PASS 日志
+- [code_patch.diff](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/code_patch.diff)：隔离代码补丁差分
+- [launch.sh](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/launch.sh)：实际启动脚本
+- [rate_gate.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-audit-20261013/ops/c2/nevm/AVAX_SHORT/START/rate_gate.py)：速率门控代码实现
+
+---
+
+### 核心安全约束执行情况
+
+1. **隔离环境与原始代码保护**：
+   - 原始代码保留在 `/home/u00/mev-research/nevm/t106_nc/code_avax`，哈希未变：
+     - `nc_launch.py`: `b08f84c67baa11dfbba017f3970648273d3b1fd54767648c004df506a0895a1a`
+     - `evm_arb_census.py`: `4ff51ef6dcfec5013c008986f73bac77951ba11b68d77ea849b030d394fcf890`
+   - 修补与运行时完全位于独立目录：`/home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/`。
+2. **并发与端点限制**：
+   - 全链路强制 `--workers 1`（启动器及子进程参数均已打补丁锁定）。
+   - 严格仅使用 Chain 43114 的 2 个官方免费端点，且 `rps <= 1.0`。
+3. **速率熔断机制（Rate Gate）**：
+   - 跨进程持久化门控文件 `rate_gate.json`。
+   - 遇到 HTTP 429/403 递增计数；遇到 HTTP 200 或非 429/403 正常 HTTP 响应重置为 0；传输层故障（超时、断网）保持不重置。
+   - 连续第 6 次触发时，记录 `PAUSED_RATE_GATE`（脱敏端点别名，绝无敏感 URL），直接触发不可被拦截的 `exit 75` 并停机，父进程即刻终止不循环。
+4. **账本闭门失效（Fail-Closed）**：
+   - 启动前核验账本处于 `40,000`；若账本损坏或解析异常直接终止抛错，绝不重置为 0；上限严格卡在 `55,000`。
+5. **实际运行采样**：
+   - **主任务 PID**: `1747294`（子采集进程 PID: `1747339`）
+   - **后台守护 Guard PID**: `1747299`（持续监听门控与退出）
+   - **请求账本当前采样**: 已从 `40,000` 动态推进至 `40,164`，运行平稳无报错。
+   - **NDF 任务隔离**: 独立任务 PID `3769684` 未受任何干扰。

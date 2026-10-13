@@ -90,3 +90,5 @@
 | 2026-10-13T12:10:21Z | AVAX独立S2离线全量验收 | agy medium短单+二级远端exit0/hash和3186行复计 | job1680943退出，77114/77578退出 | ACCEPTED_PREPRICE：308cyclic/29LP/1native/278eligible；全窗USD/OURnetUNKNOWN | REPORT-C019-AVAX-S2-ACCEPTANCE.md |
 | 2026-10-13T12:10:21Z | AVAX获批START安全前置与启动 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-nrf-audit-20261013 / PID85566 / 守护87442 / 20min上限 | RUNNING；隔离copy单worker/global429403/ledgerfailclosed/mock通过再启动；采集PID待实际交付 | AVAX_SHORT/START/SPEC.md,agy-medium.log |
 | 2026-10-13T12:10:21Z | AVAX冻结S3短汇总 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID89525 / 守护90961 / 20min上限 | RUNNING纯本地冻结S2，不混获批续跑缓存；净額UNKNOWN | AVAX_SHORT/S3/SPEC.md,agy-medium.log |
+| 2026-10-13T12:21:48Z | AVAX冻结S3验收 | agy medium短单+二级实际复跑 | 89525/90961退出 | ACCEPTED_PREPRICE；308=29+1+278，CSV SHA一致；全窗/OURnetUNKNOWN | REPORT-C020-AVAX-S3-ACCEPTANCE.md |
+| 2026-10-13T12:21:48Z | C017 START真实续跑验收 | agy medium短单+二级1行守护路径小修/隔离mock复跑 | U26D1747294/child1747339；远端guard1775179；Mac2825；14h截止10/14 02:12:38Z | STARTED_ACCEPTED；ledger40000→40758/55000，单worker nice10/3GiB；第六429403暂停 | REPORT-C021-AVAX-RESUME-ACCEPTANCE.md |

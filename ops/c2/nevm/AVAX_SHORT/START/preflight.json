@@ -1,0 +1,43 @@
+{
+  "timestamp_utc": "2026-10-13T12:03:47Z",
+  "disk_free_gb": 21.0,
+  "disk_free_check_passed": true,
+  "original_hashes": {
+    "nc_launch_sha256": "b08f84c67baa11dfbba017f3970648273d3b1fd54767648c004df506a0895a1a",
+    "evm_arb_census_sha256": "4ff51ef6dcfec5013c008986f73bac77951ba11b68d77ea849b030d394fcf890"
+  },
+  "original_ledger": {
+    "path": "/home/u00/mev-research/nevm/t106_nc/avax_data/request_ledger.json",
+    "requests_used": 40000,
+    "verified": true
+  },
+  "original_manifest": {
+    "path": "/home/u00/mev-research/nevm/t106_nc/avax_data/manifest.json",
+    "status": "PARTIAL_BUDGET_STOP",
+    "requests_used": 40000,
+    "verified": true
+  },
+  "active_process_check": {
+    "own_avax_census_running": false,
+    "original_avax_pid_3823134_exited": true,
+    "ndf_pid_3769684_untouched": true
+  },
+  "endpoints_chain_43114": [
+    {
+      "alias": "avax_official",
+      "url": "https://api.avax.network/ext/bc/C/rpc",
+      "tier": 0,
+      "rps": 1.0,
+      "max_range": 2048
+    },
+    {
+      "alias": "avax_publicnode",
+      "url": "https://avalanche-c-chain-rpc.publicnode.com",
+      "tier": 0,
+      "rps": 1.0,
+      "max_range": 1000
+    }
+  ],
+  "endpoints_check_passed": true,
+  "preflight_rpc_probe": "NONE (read-only preflight)"
+}

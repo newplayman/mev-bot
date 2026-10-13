@@ -1,0 +1,151 @@
+--- /home/u00/mev-research/nevm/t106_nc/code_avax/tools/onchain_research/nc_launch.py	2026-10-13 11:19:12.769224877 +0800
++++ /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/nc_launch.py	2026-10-13 20:09:41.527422145 +0800
+@@ -2,6 +2,11 @@
+ """Foreground, bounded N-C window runner. No daemonization; each census window is resumable."""
+ import argparse, datetime as dt, json, os, pathlib, signal, subprocess, sys, time
+ import importlib.util
++try:
++    from tools.onchain_research.rate_gate import read_gate, get_gate_file
++except ImportError:
++    from rate_gate import read_gate, get_gate_file
++
+ ROOT=pathlib.Path(__file__).resolve().parents[2]
+ CENSUS=ROOT/'tools/onchain_research/evm_arb_census.py'
+ CFG=ROOT/'tools/onchain_research/nc_rpc_pools.json'
+@@ -17,7 +22,7 @@
+  if not (0 < a.max_hours <= 24 and 0 < a.max_requests <= 300000 and 0 < a.max_bytes <= 8*1024**3):p.error('limits must be positive and <=24h, 300000 requests, 8 GiB')
+  root=pathlib.Path(a.data_dir).resolve(); root.mkdir(parents=True,exist_ok=True)
+  plan=json.load(open(a.plan)); started=time.monotonic(); stop=started+a.max_hours*3600; calls=0
+- manifest=root/'manifest.json'; ledger=root/'request_ledger.json'
++ manifest=root/'manifest.json'; ledger=root/'request_ledger.json'; gate_file=get_gate_file(root.parent/'rate_gate.json')
+  manifest_state={'schema':1,'started_utc':dt.datetime.now(UTC).isoformat(),'data_dir':str(root),'status':'RUNNING','completed':[],'pending':plan['windows'],'request_budget':a.max_requests,'byte_budget':a.max_bytes}
+  state=manifest_state
+  if manifest.exists():
+@@ -25,8 +30,14 @@
+  if not ledger.exists():ledger.write_text(json.dumps({'requests_used':int(state.get('requests_used',0))})+'\n')
+  os.environ['NC_REQUEST_LEDGER']=str(ledger)
+  def read_calls():
+-  try:return int(json.load(open(ledger)).get('requests_used',0))
+-  except (OSError,ValueError,TypeError):return int(state.get('requests_used',0))
++  if not ledger.exists():raise SystemExit(f"FAIL-CLOSED: ledger {ledger} missing")
++  try:
++   dat=json.load(open(ledger))
++   if not isinstance(dat,dict) or "requests_used" not in dat or not isinstance(dat["requests_used"],int):
++    raise ValueError(f"malformed ledger content: {dat}")
++   return int(dat["requests_used"])
++  except Exception as e:
++   raise SystemExit(f"FAIL-CLOSED: reading ledger failed: {e}")
+  calls=read_calls(); stop_requested=False; active_child=None
+  deferred=[]
+  os.environ['NC_DEADLINE_EPOCH']=str(time.time()+(stop-time.monotonic()))
+@@ -41,6 +52,9 @@
+  save()
+  while state['pending']:
+   calls=read_calls()
++  gate_info=read_gate(gate_file)
++  if gate_info.get('status')=='PAUSED_RATE_GATE' or gate_info.get('paused'):
++   state['status']='PAUSED_RATE_GATE';state['last_error']='rate gate paused';state['requests_used']=calls;save();sys.exit(75)
+   if stop_requested or time.monotonic()>=stop or size()>=a.max_bytes or calls>=a.max_requests:
+    state['status']='PARTIAL_BUDGET_STOP'; break
+   w=state['pending'][0]
+@@ -108,19 +122,23 @@
+    except Exception as e:
+     calls=read_calls();state['status']='PARTIAL_BOUNDARY_ERROR';state['last_error']=type(e).__name__+': '+str(e)[:200];state['requests_used']=calls;save();break
+   out=root/w['id']; raw=out/'raw'; out.mkdir(parents=True,exist_ok=True)
+-  cmd=[sys.executable,str(CENSUS),'--chain-id',str(w['chain_id']),'--rpc-file',str(CFG),'--from-block',str(w['from_block']),'--to-block',str(w['to_block']),'--out',str(out),'--raw-dir',str(raw),'--workers','2','--min-gross-usd','0','--max-requests',str(a.max_requests),'--max-bytes',str(a.max_bytes),'--no-competition','--scan-actor-failures']
++  cmd=[sys.executable,str(CENSUS),'--chain-id',str(w['chain_id']),'--rpc-file',str(CFG),'--from-block',str(w['from_block']),'--to-block',str(w['to_block']),'--out',str(out),'--raw-dir',str(raw),'--workers','1','--min-gross-usd','0','--max-requests',str(a.max_requests),'--max-bytes',str(a.max_bytes),'--no-competition','--scan-actor-failures']
+   if w.get('address_file'):cmd.extend(['--address-file',w['address_file']])
+   topic_map=root/'arc_address_topics.json'
+   if w.get('chain_id')==5042 and topic_map.exists():cmd.extend(['--address-topic-map-file',str(topic_map)])
+   arc_evidence=root/'arc_address_manifest.json'
+   if w.get('chain_id')==5042 and arc_evidence.exists():cmd.extend(['--address-coverage-evidence-file',str(arc_evidence)])
+   state['last_command']=cmd;save()
+-  env={**os.environ,'NC_REQUEST_LEDGER':str(ledger),'NC_DEADLINE_EPOCH':str(time.time()+(stop-time.monotonic()))}
++  env={**os.environ,'NC_REQUEST_LEDGER':str(ledger),'NC_DEADLINE_EPOCH':str(time.time()+(stop-time.monotonic())),'NC_RATE_GATE_FILE':str(gate_file)}
+   try:
+    active_child=subprocess.Popen(cmd,env=env)
+    while active_child.poll() is None and time.monotonic()<stop and not stop_requested:time.sleep(.25)
+    if active_child.poll() is None:active_child.terminate();active_child.wait(timeout=10)
+    code=active_child.returncode;active_child=None;calls=read_calls()
++   gate_info=read_gate(gate_file)
++   if code==75 or gate_info.get('status')=='PAUSED_RATE_GATE' or gate_info.get('paused'):
++    state['status']='PAUSED_RATE_GATE';state['last_error']=f'rate gate triggered on consecutive 429/403 >= 6 (child exit {code})';state['requests_used']=calls;save()
++    sys.stderr.write(f"Parent launcher detected PAUSED_RATE_GATE (code={code}). Terminating no cycle with exit 75.\n");sys.stderr.flush();sys.exit(75)
+    if code!=0:
+     if stop_requested or time.monotonic()>=stop:
+      w['status']='INTERRUPTED_RESUMABLE';w['reason']=f'collector_exit_{code}; requests_used={calls}; raw cache retained'
+--- /home/u00/mev-research/nevm/t106_nc/code_avax/tools/onchain_research/evm_arb_census.py	2026-10-13 11:19:12.769518391 +0800
++++ /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/evm_arb_census.py	2026-10-13 20:08:31.384390157 +0800
+@@ -28,6 +28,11 @@
+ import urllib.parse
+ import urllib.request
+ from pathlib import Path
++try:
++    from tools.onchain_research.rate_gate import check_gate_before_request, record_http_response, record_transport_failure
++except ImportError:
++    from rate_gate import check_gate_before_request, record_http_response, record_transport_failure
++
+ 
+ # ----------------------------------------------------------------------------- keccak256 (pure python)
+ _RC = [0x0000000000000001, 0x0000000000008082, 0x800000000000808A, 0x8000000080008000, 0x000000000000808B,
+@@ -197,10 +202,14 @@
+             request_ledger = getattr(self, "request_ledger", None)
+             if request_ledger:
+                 request_ledger.parent.mkdir(parents=True, exist_ok=True)
++                if not request_ledger.exists():
++                    raise RpcError(f"FAIL-CLOSED: request_ledger missing: {request_ledger}")
+                 try:
+                     state = json.loads(request_ledger.read_text())
+-                except (OSError, ValueError):
+-                    state = {"requests_used": 0}
++                    if not isinstance(state, dict) or "requests_used" not in state or not isinstance(state["requests_used"], int):
++                        raise ValueError(f"malformed ledger state: {state}")
++                except Exception as e:
++                    raise RpcError(f"FAIL-CLOSED: reading request_ledger failed: {e}")
+                 used = int(state.get("requests_used", 0))
+                 if used >= self.max_requests:
+                     raise RpcError(f"global request budget reached ({self.max_requests})")
+@@ -241,6 +250,7 @@
+         return best, 0.0
+ 
+     def _http(self, ep: Endpoint, payload: dict, timeout: float = 40.0):
++        check_gate_before_request()
+         with ep.lock:
+             slot = max(time.time(), ep.next_slot)
+             ep.next_slot = slot + ep.min_gap
+@@ -254,8 +264,16 @@
+                                      {"Content-Type": "application/json", "User-Agent": self.ua})
+         deadline_epoch = getattr(self, "deadline_epoch", None)
+         if deadline_epoch is not None: timeout=min(timeout,max(.1,deadline_epoch-time.time()))
+-        with urllib.request.urlopen(req, timeout=timeout) as r:
+-            body = r.read(8 * 1024 * 1024 + 1)
++        try:
++            with urllib.request.urlopen(req, timeout=timeout) as r:
++                body = r.read(8 * 1024 * 1024 + 1)
++            record_http_response(200, ep.alias)
++        except urllib.error.HTTPError as e:
++            record_http_response(e.code, ep.alias)
++            raise
++        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException, json.JSONDecodeError, OSError) as e:
++            record_transport_failure()
++            raise
+         if len(body) > 8 * 1024 * 1024:
+             raise ResponseTooLarge("response exceeds 8 MiB limit; body truncated and not parsed")
+         return json.loads(body)
+@@ -891,7 +909,7 @@
+     ap.add_argument("--to-block", type=int)
+     ap.add_argument("--out", required=True)
+     ap.add_argument("--raw-dir", help="default <out>/raw")
+-    ap.add_argument("--workers", type=int, default=6)
++    ap.add_argument("--workers", type=int, default=1)
+     ap.add_argument("--top-bots", type=int, default=10)
+     ap.add_argument("--no-competition", action="store_true")
+     ap.add_argument("--competition-max-pages", type=int, default=25, help="Blockscout pages (50 tx each) per top bot")
+@@ -906,6 +924,7 @@
+     ap.add_argument("--no-external-price", action="store_true", help="do not call price APIs; USD amounts and gates remain UNKNOWN")
+     ap.add_argument("--address-coverage-evidence-file", help="manifest proving complete address enumeration for address-filtered scope")
+     args = ap.parse_args()
++    args.workers = 1
+     if not (0 < args.max_requests <= 300000 and 0 < args.max_bytes <= 8 * 1024**3):
+         ap.error("budgets must be positive and <=300000 requests / 8 GiB")
+     if not (args.hours or args.minutes or args.from_block):

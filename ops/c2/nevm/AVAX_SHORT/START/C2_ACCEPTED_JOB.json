@@ -1,0 +1,43 @@
+{
+  "status": "STARTED",
+  "pid": 1747294,
+  "pgid": 1747273,
+  "guard_pid": 1775179,
+  "pid_alive": true,
+  "start_utc": "2026-10-13T12:12:38Z",
+  "ledger_start": 40000,
+  "ledger_now": 40164,
+  "max_requests": 55000,
+  "max_hours": 14.0,
+  "max_bytes": 3221225472,
+  "workers": 1,
+  "gate_file": "/home/u00/mev-research/nevm/t106_nc/rate_gate.json",
+  "resume_log": "/home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/resume.log",
+  "exact_cmd": "/usr/bin/python3 -u /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/nc_launch.py --plan /home/u00/mev-research/nevm/t106_nc/avax_plan.json --data-dir /home/u00/mev-research/nevm/t106_nc/avax_data --max-hours 14.0 --max-requests 55000 --max-bytes 3221225472",
+  "parent_dir": "/home/u00/mev-research/nevm/t106_nc",
+  "job_dir": "/home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z",
+  "gate_status": {
+    "consecutive_429_403": 0,
+    "status": "OK",
+    "paused": false,
+    "last_endpoint_alias": null,
+    "last_status_code": null,
+    "last_update_utc": "2026-10-13T12:12:38Z"
+  },
+  "guard_status": {
+    "guard_state": "RUNNING",
+    "reason": "Guard monitoring active",
+    "target_pid": 1747294,
+    "time_utc": "2026-10-13T12:12:38.795112+00:00"
+  },
+  "hashes": {
+    "orig_nc_launch_sha256": "b08f84c67baa11dfbba017f3970648273d3b1fd54767648c004df506a0895a1a",
+    "orig_evm_arb_census_sha256": "4ff51ef6dcfec5013c008986f73bac77951ba11b68d77ea849b030d394fcf890"
+  },
+  "c2_accepted_utc": "2026-10-13T12:21:48Z",
+  "original_guard_pid": 1747299,
+  "child_pid": 1747339,
+  "local_exit_guard_pid": 2825,
+  "guard_path_corrected": true,
+  "ledger_sample_note": "see c2_actual_verification.txt; original ledger_now40164 is executor snapshot"
+}

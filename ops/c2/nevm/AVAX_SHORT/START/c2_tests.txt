@@ -1,0 +1,2 @@
+2026-10-13T12:20Z 二级实际隔离mock：5次HTTP429 exit0；第6次exit75；持久paused=true、consecutive=6。仅本地临时文件，无RPC。
+S3 summarize.py实际复跑exit0，CSV SHA07a30abe1cf6fb4c4e252b5bf0b7536267138bc965d89547a82ff9aaa4166ee0一致。

@@ -1,0 +1,38 @@
+    PID    PPID    PGID  NI    VSZ   RSS COMMAND
+1747294       1 1747273  10  44188 27432 /usr/bin/python3 -u /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/nc_launch.py --plan /home/u00/mev-research/nevm/t106_nc/avax_plan.json --data-dir /home/u00/mev-research/nevm/t106_nc/avax_data --max-hours 14.0 --max-requests 55000 --max-bytes 3221225472
+1747339 1747294 1747273  10 287100 205352 /usr/bin/python3 /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/evm_arb_census.py --chain-id 43114 --rpc-file /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/nc_rpc_pools.json --from-block 97277059 --to-block 97298680 --out /home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18 --raw-dir /home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw --workers 1 --min-gross-usd 0 --max-requests 55000 --max-bytes 3221225472 --no-competition --scan-actor-failures
+1775179       1 1775179   0  27700 13136 /usr/bin/python3 /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/guard.py 1747294
+Limit                     Soft Limit           Hard Limit           Units     
+Max cpu time              unlimited            unlimited            seconds   
+Max file size             unlimited            unlimited            bytes     
+Max data size             unlimited            unlimited            bytes     
+Max stack size            8388608              unlimited            bytes     
+Max core file size        0                    unlimited            bytes     
+Max resident set          unlimited            unlimited            bytes     
+Max processes             45589                45589                processes 
+Max open files            1024                 524288               files     
+Max locked memory         8388608              8388608              bytes     
+Max address space         3221225472           3221225472           bytes     
+Max file locks            unlimited            unlimited            locks     
+Max pending signals       45589                45589                signals   
+Max msgqueue size         819200               819200               bytes     
+Max nice priority         0                    0                    
+Max realtime priority     0                    0                    
+Max realtime timeout      unlimited            unlimited            us        
+{"requests_used": 40819}
+{
+  "consecutive_429_403": 0,
+  "endpoint_alias": "avax_publicnode",
+  "last_endpoint_alias": "avax_publicnode",
+  "last_status_code": 200,
+  "last_update_utc": "2026-10-13T12:20:53.902947+00:00",
+  "paused": false,
+  "status": "OK",
+  "time": "2026-10-13T12:20:53.902947+00:00"
+}
+{
+  "guard_state": "RUNNING",
+  "reason": "Guard monitoring active",
+  "target_pid": 1747294,
+  "time_utc": "2026-10-13T12:19:48.693669+00:00"
+}

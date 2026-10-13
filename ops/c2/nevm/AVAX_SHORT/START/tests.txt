@@ -1,0 +1,17 @@
+--- Test 1: 5 bad allowed, 6th stops (SystemExit 75) ---
+PASS: 5 allowed, 6th exited with 75 and wrote PAUSED_RATE_GATE
+--- Test 2: Success and non-429/403 HTTP response reset counter ---
+PASS: 200 and non-429 responses correctly reset counter to 0
+--- Test 3: Transport failure does NOT reset counter ---
+PASS: Transport failure preserved counter at 2
+--- Test 4: Counter persists across separate processes ---
+PASS: Counter persisted across process A and B, triggered 75 on 6th
+--- Test 5: Invalid ledger fails closed; Cap 55000 stops ---
+PASS: Malformed ledger raised RpcError with FAIL-CLOSED
+PASS: Request at 55000 cap rejected with RpcError
+--- Test 6: Assert command workers=1, rps<=1.0, ulimit=3GiB, maxhours=14h ---
+PASS: Endpoints verified strictly free tier and rps <= 1.0
+=== ALL OFFLINE TESTS PASSED ===
+--- Test 7: Launcher fail closed on invalid ledger & workers=1 ---
+PASS: Launcher exited non-zero with FAIL-CLOSED on corrupted ledger
+=== LAUNCHER INTEGRATION TEST PASSED ===

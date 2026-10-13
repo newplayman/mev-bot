@@ -1,0 +1,75 @@
+{
+  "stage": "SHORT_S3_OFFLINE_SUMMARY",
+  "start_time_utc": "2026-10-13T12:20:00Z",
+  "end_time_utc": "2026-10-13T12:20:00Z",
+  "source_s2_artifacts": {
+    "full_summary_sha256": "d91ad2108b8440b3a76019cd436063e44667fabc8d3985165c2e0a6fa5e1a67b",
+    "full_txs_sha256": "35a07f41a30c552a205cca60a3ee2a80bb56c74f80cc620754880c47a77b369d"
+  },
+  "all_candidates_count": 3186,
+  "status_all_0x1": true,
+  "derived_counts": {
+    "all_candidates": 3186,
+    "status_0x1": 3186,
+    "raw_cyclic": 308,
+    "lp_op_in_all_candidates": 158,
+    "native_value_in_all_candidates": 1,
+    "eligible_before_price_suspect_validation": 278,
+    "excluded_or_unknown": 2908,
+    "missing_tx": 2878,
+    "missing_receipt": 0,
+    "missing_gas_count": 0,
+    "missing_tx_value_count": 2878
+  },
+  "raw_cyclic_breakdown": {
+    "raw_cyclic_total": 308,
+    "lp_only": 29,
+    "native_only": 1,
+    "lp_and_native": 0,
+    "eligible_disjoint": 278,
+    "verification_sum": 308
+  },
+  "address_attribution_audit": {
+    "candidate_bot_address": "UNKNOWN (frozen JSON row has no address fields; do not invent)",
+    "candidate_eoa_address": "UNKNOWN (frozen JSON row has no address fields; do not invent)"
+  },
+  "native_gas_totals": {
+    "eligible_278_gas_native_sum": 0.54787204
+  },
+  "wavax_only_subsets": {
+    "cyclic_wavax_only": {
+      "count": 225,
+      "gross_native": 0.87864613,
+      "gas_native": 0.42712094,
+      "gross_minus_gas_native": 0.4515252,
+      "assumption": "configured_WAVAX_address_and_18_decimals_assumed; cached_onchain_decimals_not_verified"
+    },
+    "eligible_wavax_only": {
+      "count": 222,
+      "gross_native": 0.85446355,
+      "gas_native": 0.40017966,
+      "gross_minus_gas_native": 0.45428389,
+      "assumption": "configured_WAVAX_address_and_18_decimals_assumed; cached_onchain_decimals_not_verified"
+    }
+  },
+  "economic_and_pricing_boundaries": {
+    "non_wavax_cyclic_count": 83,
+    "non_wavax_eligible_count": 56,
+    "unknown_non_wavax_profits": "UNKNOWN (strictly UNKNOWN, not 0)",
+    "native_usd_cash_profit_realized": "UNKNOWN (cannot be called realized cash profit without verified historical execution prices)",
+    "all_chain_fully_costed_net": "UNKNOWN",
+    "whole_window_usd": "UNKNOWN",
+    "our_net_profit": "UNKNOWN"
+  },
+  "prior_stage3_frozen_proof_reference": {
+    "failure_blocks_coverage": "17937/21622 (82.96% PARTIAL)",
+    "actor_failure_receipts_count": 506,
+    "actor_failure_gas_native": 1.388643,
+    "attribution_note": "Stage3 failure fee is a partial cohort; must NOT be subtracted from WAVAX subsets with unproven actor assignment"
+  },
+  "output_artifacts": {
+    "csv_path": "cyclic_and_eligible_subset.csv",
+    "csv_rows_count": 308,
+    "csv_sha256": "07a30abe1cf6fb4c4e252b5bf0b7536267138bc965d89547a82ff9aaa4166ee0"
+  }
+}
