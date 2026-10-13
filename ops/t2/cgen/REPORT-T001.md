@@ -1,0 +1,12 @@
+[DONE] c2-gen 接续、P7-v5验收及两项派活（2026-10-13）
+- P7-v5 ACCEPT：提交2f95849a，二级独立S1 106/S0 100，原始注册表静态闸30/30；日闸$20/$30/$50，余额$40/止损−$10保留。
+- 验收报告：ops/c2/gen/REPORT-C112-P7V5-ACCEPT.md；日志DATA/gen/c2/c112/p7v5/acceptance/。
+- S1-SMOKE-PREP已派codex gpt-6-luna high，PID10769/退出守护11101；当前在跑，未取得签名前实测交付，未执行签名广播。
+- 用户本轮允许新机暂存直验生产钱包/nonce/配置/余额；生产目录/开关/进程不动，私钥内容不读。
+- C-OBS-STALL独立复核05:37Z：新机52526187、U26D52526120，心跳更新时间仍推进，不能当采集健康。
+- C-OBS-STALL已派agy gemini-3.8-flash-medium，PID18414/守护18807；初17138空日志退出，独立会话重起，不算模型失败。
+- 诊断报告与规格：ops/c2/gen/REPORT-C-OBS-STALL-DISPATCH.md、SPEC-OBS-STALL-CN.md；DATA/gen/c2/c112/observer-stall-20261013/。
+- [NEED-APPROVAL] 后续若需要生产覆盖/重启/实盘发送，先交一级/用户明确授权；当前只读诊断与暂存演练，无此动作。
+- 旧冒烟模板nonce/SHA已撤为待实测草稿；LIVE草稿统一$50且注明observer停滞阻断和G5-d模拟局限。
+- 提交203bb966记录冒烟派活与LIVE对齐；90994bcf记录observer派活与旧pin失效；未提交其他线文件。
+- 两项均在跑；按c2协议派活后结束本轮，退出通知唤醒后验收并继续，无需等待一级逐项许可。
