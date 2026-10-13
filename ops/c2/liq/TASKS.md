@@ -181,3 +181,4 @@
 | 2026-10-13T16:43Z | RH-PROOF48H medium97146交39313aff，7SHA与两个二进制SHA核同、原10PASS；台账虚认证/跨主机mono差实证拒 | agy medium已退出；c2验收 | 原deadline99007仅旧提醒作废 | 部分接受构建存在、不认现金桥/AB；R2修 | REPORT-RH-PROOF48H-OFFLINE-C2.md |
 | 2026-10-13T16:42Z | 台账缺证UNKNOWN/负收益/单位/重组修复、信号official及报价源AB | agy gemini-3.8-flash-high；medium首轮质量失败升档，非断线回退 | 18799/guard19528/deadline19537；17:03Z | RUNNING离线，WT39313aff | specs/RH-PROOF48H-LEDGER-QUOTE-AB-R2.md |
 | 2026-10-13T16:42Z | V2真实block-final/minProfit借款币单位≥3gas/默认LIVEoff/熔断/报价源小时AB | codex CLI gpt-6-luna high；资金路径例外，一级16:36Z指定 | 18793/guard19509/deadline19517；17:08Z；独立wt-liq-v2-blockend-r2-20261014 | RUNNING只代码测试，无签发/节点服务/新feed | specs/RH-V2-BLOCK-END-R2-CODE.md |
+| 2026-10-13T16:45Z | R2五项03:30Z终汇提醒，节点健康才起T0 | 自有只读提醒 | 22236于10/14T03:20Z；PROBE-LITE旧23Z截止85476仍在 | WAITING任务在跑，不签发/不起停 | T019 |
