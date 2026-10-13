@@ -263,3 +263,4 @@
 
 | 2026-10-13T23:07:54Z | receipt旧R2 guard46779退出提醒去重，81e已两轮收口/阻断不变，不再派 | c2读报告/实际46779已无进程 | 旧阶段仅提醒，不算新交付 | DONE状态核 | REPORT-T033.md |
 | 2026-10-13T23:07:54Z | final cash aac8450f真269SHA/原6+9+7核；269缺Python运行包，4/5/6异源，public daily caller未执行，首验partial | 同/root/v2_final_cash_bundle_luna codex luna high资金例外R2，≤10min内续 | 2026-10-13T23:25:54Z/guard63758；49032已完R1旧阶段 | RUNNING全包freeze/同SHA/public日桥UNKNOWN，不改第三轮callback | REPORT-RH-V2-FINAL-CASH-BUNDLE-R1-C2.md |
+| 2026-10-13T23:12:45Z | price dbad08ac/68fc0bbf真19家庭RPC/20raw行/4原PASS/4源核；sqrt有理数价2507.841729 proxy核 | codex luna high首验实际public空raw+任意price也qualified，质量失败R2，同worker≤10min续，不是agy断线 | R2 23:29:09Z/guard66138，旧23:13 guard54810仅R1提醒；零新增RPC | RUNNING真实来源raw绑定/复算/golden拒例，最终日桥收益UNKNOWN | REPORT-RH-CASH-ONCHAIN-PRICE-R1-C2.md |
