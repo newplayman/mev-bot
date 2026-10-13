@@ -1,0 +1,15 @@
+[DONE] OBS-PERF-P1-CODE第二轮部分接受收口：local已证，接只读stage（2026-10-13T13:27:25.209424+00:00）
+- 12564/13686已退出，交付DATA REPORT-P1-CODE-R2/test_results/diff存在；实际仅observer/tests改动，sourceR2 blob4e2e446bd176f7352acb6e60c7e49f4ac9f64ab6/SHA3a40f5222de714a9dafe4fdb98a9d1b9f2e80e7748acb58199cba1f1b44daed3、tests82589478603b66397b04f10225a200622ce917c7/SHA5ae8d5b1754354a9b82a4af8da1706183ee837f68c6cadc52325dcc3a0626ea3二级独立核。
+- 二级30单测/0.243s/OK；不是只采信worker30/.25。PRE预算flock内重载持久占、UPDATE分开/重启按PRE计、raw完整70k/1.09MB、rangecache失败留存/None拒、真实408cause/429共享pause、gap4000/freshhead/后gapcensored方向本地已证。
+- 一级12:56每poll要求已落run try-finally，无10s HB闸，head失败/budget/刷新异常均回到finally；summary保留10s节流；source与实际入口mock核，不把每poll频繁HB当cursor已推进。
+- 二级另用真实ConnectionGate路径+原endpoint1.05s/host.56s、可控时钟：188calls/84488B→drpc/publicnode各2s408→42376B×2成功，全部188decoded，模拟5.20s；不是直接mock rpc_call字符串408或无延迟的3KB小包。
+- 8s内全部切片继续408反例真实终止：180calls80904B→40584B仍408、模拟8s TIMEOUT，没有无限重试；不因此声称真实网络总timeout恒8s（各非MC3请求另时限）。
+- 二级小修3行：keepalive复用时更新现有socket timeout（仅conn.timeout不能改既有socket）；raw落盘失败抛RAW_AUDIT_WRITE_FAILED而非只warn。额外mock现socket.settimeout2.5及IO失败确报错。
+- 小修后30/0.227s/OK；最终source blob a01d5f40744d20837779ca14ed49e2e08b9f1518/SHA c485788103d5866a71b2da503f6e48daef2d039285e8c8388d65761b454eebf7，test pins不变。已copy到ART，未部署生产。
+- 部分接受边界：range1 vs16是同新代码两种路径，不是完整旧c158逐行等价；同tx多log的morpho_events新为tx单位，topic只首条，完整getLogs raw留存，不能与旧event计数直接比较。
+- 尚无whole-block输出事务：MC3失败前morpho_events可能已append，重试可能重复；price/state逐项decode后可能部分修改，未证任意故障点完全回滚。hash字段仅非空、未完整hex/冲突判据；stage独立receipt/raw审计与去重必须照此核，不把数据层全PASS。
+- 未实跑两机连续30min<150、全生产适用性UNKNOWN；两轮收口不第三轮同spec，原候选仅研究部分接受，不给生产放行结论。
+- worker旧监测叙述有误：真实首末U26D580→705=+125，572为min，不是首值；新机11→15、min3/max20。二级纠正，旧数据1792s不是完整1800s。
+- 下一项独立STAGE-PREP agy medium47762已派（默认），仅写660s/720hardwall/2000PRE预算/独立head+receipt抽验/RSS300MB的Mac只读driver，不自动起网络/长后台；二级审后自行启动。
+- S0 high37599/38026仍跑；生产c158两机与S0保持原PID，未启停/改变key2/资金。最终P1两机连续30min<150截止10/14 00Z，10min Mac研究PASS也不冒充该结论。
+- raw /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-perf-p1-code-20261013/r2/parent-review下large-408-recovery.json/large-408-clock.json/small-fixes.json/final源码，parent-tests及parent-final-tests.log。

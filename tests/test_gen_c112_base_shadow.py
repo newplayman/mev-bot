@@ -16,12 +16,13 @@ Verifies:
 """
 from __future__ import annotations
 
-import datetime as dt
 import json
 import os
 import pathlib
 import time
 import unittest
+import urllib.error
+import urllib.request
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
@@ -274,7 +275,9 @@ class TestReceiptHandlingAndMorphoObserver(unittest.TestCase):
             "data": "0x" + "00" * 32,
             "blockNumber": hex(block_num),
             "blockHash": block_hash,
-            "transactionHash": tx_hash
+            "transactionHash": tx_hash,
+            "transactionIndex": "0x0",
+            "logIndex": "0x1"
         }
 
         receipt = {
@@ -515,560 +518,1077 @@ class TestMorphoMathAndLogic(unittest.TestCase):
         self.assertAlmostEqual(hf / shadow.WAD, 2.15, places=2)
 
 
-
-class TestMulticallChunkingAndBatchSlicing(unittest.TestCase):
+class TestRequirementAGetLogsPrefetch(unittest.TestCase):
     def setUp(self):
         self.test_dir = make_test_dir(self._testMethodName)
         self.out_dir = self.test_dir / "out"
         self.runtime_dir = self.test_dir / "runtime"
         self.fast_limiter = shadow.HostRateLimiter(
-            self.test_dir / "host_rate.json",
-            min_endpoint_interval=0.0,
-            min_host_interval=0.0
+            self.test_dir / "host_rate.json", min_endpoint_interval=0.0, min_host_interval=0.0
         )
         self.gate = shadow.ConnectionGate(
-            endpoints=[("drpc", "https://mock.drpc.org"), ("publicnode", "https://mock.publicnode.com")],
             gate_state_file=self.runtime_dir / "gate.json",
             host_rate_limiter=self.fast_limiter,
             no_key2=True
         )
 
-    def _encode_aggregate3_return(self, items):
-        count = len(items)
-        head = [f"{32:064x}", f"{count:064x}"]
-        offsets = []
-        blobs = []
-        cur_struct_off = count * 32
-        for succ, val in items:
-            offsets.append(f"{cur_struct_off:064x}")
-            pad = (32 - len(val) % 32) % 32
-            data_hex = val.hex() + "00" * pad
-            blob = f"{int(succ):064x}" + f"{64:064x}" + f"{len(val):064x}" + data_hex
-            blobs.append(blob)
-            cur_struct_off += len(blob) // 2
-        return "0x" + "".join(head) + "".join(offsets) + "".join(blobs)
-    def _decode_aggregate3_calldata(self, data_hex: str) -> List[Tuple[str, bool, str]]:
-        raw = bytes.fromhex(data_hex.removeprefix("0x"))
-        arr_off = int.from_bytes(raw[4:36], "big")
-        count = int.from_bytes(raw[4 + arr_off:4 + arr_off + 32], "big")
-        offsets = [int.from_bytes(raw[4 + arr_off + 32 + i * 32:4 + arr_off + 32 + (i + 1) * 32], "big") for i in range(count)]
-        calls = []
-        for off in offsets:
-            item_start = 4 + arr_off + 32 + off
-            target = "0x" + raw[item_start + 12:item_start + 32].hex()
-            allow_fail = int.from_bytes(raw[item_start + 32:item_start + 64], "big") != 0
-            data_rel_off = int.from_bytes(raw[item_start + 64:item_start + 96], "big")
-            data_start = item_start + data_rel_off
-            data_len = int.from_bytes(raw[data_start:data_start + 32], "big")
-            cdata = "0x" + raw[data_start + 32:data_start + 32 + data_len].hex()
-            calls.append((target, allow_fail, cdata))
-        return calls
-
-    def test_multicall_dual_constraint_chunking_and_http_body_limits(self):
-        """Verifies dual-constraint chunking (payload size & count) and proves body <= 24.5KB."""
-        # 1. 70 position calls (which previously produced 36118 bytes in R1)
-        mid = "0x" + "11" * 32
-        borrower = "0x" + "22" * 20
-        pos_calls = [(shadow.MORPHO_BLUE, True, shadow.SEL_POSITION + mid[2:] + borrower.removeprefix("0x").rjust(64, "0")) for _ in range(70)]
-        chunks = shadow.split_multicall_calls(pos_calls, max_payload_chars=24000, max_chunk_calls=50)
-        self.assertEqual(len(chunks), 2)
-        self.assertEqual(len(chunks[0]), 46)
-        self.assertEqual(len(chunks[1]), 24)
-        for idx, ch in enumerate(chunks):
-            p = shadow.encode_aggregate3(ch)
-            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": shadow.MULTICALL3, "data": p}, "0x1234"]})
-            body_bytes = len(body.encode("utf-8"))
-            self.assertLessEqual(len(p), 24000)
-            self.assertLessEqual(body_bytes, 24500)
-
-        # 2. 102 markets (205 calls)
-        calls_205 = [(shadow.MULTICALL3, False, shadow.SEL_MC3_BLOCK_TS)]
-        for i in range(102):
-            calls_205.append((f"0x{i+1:040x}", True, shadow.SEL_PRICE))
-            calls_205.append((shadow.MORPHO_BLUE, True, shadow.SEL_MARKET + f"{i+1:064x}"))
-        chunks_205 = shadow.split_multicall_calls(calls_205, max_payload_chars=24000, max_chunk_calls=50)
-        self.assertEqual(len(chunks_205), 5)
-        for ch in chunks_205:
-            p = shadow.encode_aggregate3(ch)
-            body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": shadow.MULTICALL3, "data": p}, "0x1234"]})
-            body_bytes = len(body.encode("utf-8"))
-            self.assertLessEqual(len(p), 24000)
-            self.assertLessEqual(body_bytes, 24500)
-
-        # 3. Small bundle (5 markets, 11 calls) stays unsplit (1 chunk)
-        small_calls = [(shadow.MULTICALL3, False, shadow.SEL_MC3_BLOCK_TS)]
-        for i in range(5):
-            small_calls.append((f"0x{i+1:040x}", True, shadow.SEL_PRICE))
-            small_calls.append((shadow.MORPHO_BLUE, True, shadow.SEL_MARKET + f"{i+1:064x}"))
-        small_chunks = shadow.split_multicall_calls(small_calls, max_payload_chars=24000, max_chunk_calls=50)
-        self.assertEqual(len(small_chunks), 1)
-        self.assertEqual(len(small_chunks[0]), 11)
-
-    def test_chunked_multicall_preserves_order_and_matches_unsplit_result(self):
-        """Verifies that chunked multicall produces 100% identical state to unsplit baseline with distinct payloads."""
-        block_num = 52500000
-        block_ts = 1700000000
-
-        oracle_prices = {}
-        market_payloads = {}
-        position_payloads = {}
-
-        # 30 markets with distinct oracle prices and distinct 6-word payloads
-        for i in range(30):
-            mid = f"0x{i+1:064x}"
-            oracle = f"0x{i+1000:040x}"
-            price = int((2000 + i * 50) * (10**18))
-            oracle_prices[oracle.lower()] = price
-
-            w_sa = (10**24 + i * 10**20).to_bytes(32, "big")
-            w_ss = (10**24 + i * 10**20).to_bytes(32, "big")
-            w_ba = (5 * 10**23 + i * 10**20).to_bytes(32, "big")
-            w_bs = (5 * 10**23 + i * 10**20).to_bytes(32, "big")
-            w_lu = int(block_ts - 3600 + i * 10).to_bytes(32, "big")
-            w_fee = int(0).to_bytes(32, "big")
-            market_payloads[mid.lower()] = w_sa + w_ss + w_ba + w_bs + w_lu + w_fee
-
-        # 30 positions with distinct 3-word payloads
-        for j in range(30):
-            mid = f"0x{j+1:064x}"
-            borrower = f"0x{j+5000:040x}"
-            w_ss = int(0).to_bytes(32, "big")
-            w_bs = int(10**21 + j * 10**19).to_bytes(32, "big")
-            w_col = int(2 * 10**21 + j * 10**19).to_bytes(32, "big")
-            position_payloads[(mid.lower(), borrower.lower())] = w_ss + w_bs + w_col
-
-        def make_observer(sub_dir_name):
-            od = self.out_dir / sub_dir_name
-            rd = self.runtime_dir / sub_dir_name
-            od.mkdir(parents=True, exist_ok=True)
-            rd.mkdir(parents=True, exist_ok=True)
-            obs = shadow.MorphoBlueShadowObserver(gate=self.gate, out_dir=od, runtime_dir=rd)
-            obs.last_processed_block = block_num - 1
-            for i in range(30):
-                mid = f"0x{i+1:064x}"
-                oracle = f"0x{i+1000:040x}"
-                obs.markets[mid] = {
-                    "oracle": oracle,
-                    "lltv": 860 * 10**15,
-                    "total_borrow_assets": 0,
-                    "total_borrow_shares": 0,
-                    "last_update": 0,
-                    "oracle_price": 0
-                }
-                borrower = f"0x{i+5000:040x}"
-                obs.positions[(mid, borrower)] = {
-                    "market_id": mid,
-                    "borrower": borrower,
-                    "borrow_shares": 1,
-                    "collateral": 1,
-                    "last_hf": 999.0,
-                    "hf_src": "chain"
-                }
-            return obs
-
-        obs_baseline = make_observer("baseline")
-        obs_chunked = make_observer("chunked")
-
-        def rpc_dispatcher(method, params, preferred_endpoint=None):
-            if method == "eth_getLogs":
-                logs = []
-                for j in range(30):
-                    m_id = f"0x{j+1:064x}"
-                    b_addr = f"0x{j+5000:040x}"
-                    logs.append({
-                        "topics": [
-                            shadow.TOPIC_BORROW,
-                            m_id,
-                            "0x" + "00"*32,
-                            "0x" + b_addr.removeprefix("0x").rjust(64, "0")
-                        ],
-                        "data": "0x",
-                        "blockNumber": hex(block_num)
-                    })
-                return logs
-            if method == "eth_call":
-                b_tag = params[1]
-                self.assertEqual(b_tag, hex(block_num))
-                calldata = params[0].get("data")
-                calls = self._decode_aggregate3_calldata(calldata)
-                items = []
-                for target, allow_fail, cdata in calls:
-                    t_lower = target.lower()
-                    if cdata == shadow.SEL_MC3_BLOCK_TS:
-                        items.append((True, int(block_ts).to_bytes(32, "big")))
-                    elif cdata.startswith(shadow.SEL_PRICE):
-                        price = oracle_prices.get(t_lower, 0)
-                        items.append((True, int(price).to_bytes(32, "big")))
-                    elif cdata.startswith(shadow.SEL_MARKET):
-                        mid_hex = "0x" + cdata[len(shadow.SEL_MARKET):].lower()
-                        m_bytes = market_payloads.get(mid_hex, b"\x00" * 192)
-                        items.append((True, m_bytes))
-                    elif cdata.startswith(shadow.SEL_POSITION):
-                        mid_hex = "0x" + cdata[len(shadow.SEL_POSITION):len(shadow.SEL_POSITION)+64].lower()
-                        b_hex = "0x" + cdata[len(shadow.SEL_POSITION)+64:][-40:].lower()
-                        p_bytes = position_payloads.get((mid_hex, b_hex), b"\x00" * 96)
-                        items.append((True, p_bytes))
-                    else:
-                        items.append((False, b""))
-                return self._encode_aggregate3_return(items)
-            return None
-
-        # 1. Run baseline by forcing split_multicall_calls to return a single chunk
-        with patch.object(self.gate, "rpc_call", side_effect=rpc_dispatcher):
-            with patch("tools.onchain_research.gen_c112_base_shadow.split_multicall_calls", side_effect=lambda c, **kw: [c]):
-                obs_baseline.process_block(block_num)
-
-        # 2. Run candidate with real split_multicall_calls (splits 91 calls into 2 chunks [50, 41])
-        recorded_chunk_sizes = []
-        def recorded_rpc_dispatcher(method, params, preferred_endpoint=None):
-            if method == "eth_call":
-                calldata = params[0].get("data")
-                calls = self._decode_aggregate3_calldata(calldata)
-                recorded_chunk_sizes.append(len(calls))
-            return rpc_dispatcher(method, params, preferred_endpoint=preferred_endpoint)
-
-        with patch.object(self.gate, "rpc_call", side_effect=recorded_rpc_dispatcher):
-            obs_chunked.process_block(block_num)
-
-        # Verify candidate chunked into 2 chunks under dual constraints
-        self.assertEqual(recorded_chunk_sizes, [50, 41])
-        self.assertGreaterEqual(len(recorded_chunk_sizes), 2)
-
-        # 3. Comprehensive equality check: candidate vs unsplit baseline
-        self.assertEqual(obs_chunked.last_processed_block, obs_baseline.last_processed_block)
-        self.assertEqual(obs_chunked.blocks_processed, obs_baseline.blocks_processed)
-        self.assertEqual(len(obs_chunked.markets), len(obs_baseline.markets))
-        self.assertEqual(len(obs_chunked.positions), len(obs_baseline.positions))
-
-        for mid, m_base in obs_baseline.markets.items():
-            m_cand = obs_chunked.markets[mid]
-            self.assertEqual(m_cand["oracle_price"], m_base["oracle_price"])
-            self.assertEqual(m_cand["total_borrow_assets"], m_base["total_borrow_assets"])
-            self.assertEqual(m_cand["total_borrow_shares"], m_base["total_borrow_shares"])
-            self.assertEqual(m_cand["last_update"], m_base["last_update"])
-            self.assertGreater(m_cand["oracle_price"], 0)
-
-        for pos_key, p_base in obs_baseline.positions.items():
-            p_cand = obs_chunked.positions[pos_key]
-            self.assertEqual(p_cand["borrow_shares"], p_base["borrow_shares"])
-            self.assertEqual(p_cand["collateral"], p_base["collateral"])
-            self.assertEqual(p_cand["last_hf"], p_base["last_hf"])
-            self.assertNotEqual(p_cand["last_hf"], 999.0)
-
-        def strip_timing(transitions_dict):
-            cleaned = {}
-            for k, v in transitions_dict.items():
-                v_copy = dict(v)
-                v_copy.pop("observed_at_utc", None)
-                v_copy.pop("lag_sec", None)
-                cleaned[k] = v_copy
-            return cleaned
-
-        self.assertEqual(strip_timing(obs_chunked.b0_transitions), strip_timing(obs_baseline.b0_transitions))
-
-    def test_chunk_failure_and_decode_mismatch_does_not_advance_cursor(self):
-        """Verifies that chunk RPC failure, count mismatch, or corrupt data strictly prevents cursor advance."""
-        block_num = 52500000
-
-        def make_obs():
-            obs = shadow.MorphoBlueShadowObserver(gate=self.gate, out_dir=self.out_dir, runtime_dir=self.runtime_dir)
-            obs.last_processed_block = block_num - 1
-            for i in range(102):
-                mid = f"0x{i+1:064x}"
-                obs.markets[mid] = {
-                    "oracle": f"0x{i+1:040x}",
-                    "lltv": 860 * 10**15,
-                    "total_borrow_assets": 0,
-                    "total_borrow_shares": 0,
-                    "last_update": 0,
-                    "oracle_price": 0
-                }
-                obs.positions[(mid, "0x1111111111111111111111111111111111111111")] = {
-                    "market_id": mid,
-                    "borrower": "0x1111111111111111111111111111111111111111",
-                    "borrow_shares": 1,
-                    "collateral": 1,
-                    "last_hf": 1.1,
-                    "hf_src": "chain"
-                }
-            return obs
-
-        # Sub-test 1: Second chunk fails with HTTP 408
-        obs1 = make_obs()
-        call_idx = 0
-        def fail_second_chunk(method, params, preferred_endpoint=None):
-            nonlocal call_idx
-            if method == "eth_getLogs":
-                return []
-            if method == "eth_call":
-                call_idx += 1
-                if call_idx == 2:
-                    raise RuntimeError("HTTP 408 Request timeout")
-                return self._encode_aggregate3_return([(True, int(1700000000).to_bytes(32, "big"))] * 50)
-            return None
-
-        with patch.object(self.gate, "rpc_call", side_effect=fail_second_chunk):
-            with self.assertRaises(RuntimeError) as cm:
-                obs1.process_block(block_num)
-            self.assertIn("408", str(cm.exception))
-        self.assertEqual(obs1.last_processed_block, block_num - 1)
-        self.assertEqual(obs1.blocks_processed, 0)
-        self.assertEqual(obs1.markets[f"0x{1:064x}"]["oracle_price"], 0)
-
-        # Sub-test 2: Chunk returns fewer decoded items than requested (count mismatch)
-        obs2 = make_obs()
-        call_idx_2 = 0
-        def mismatch_count(method, params, preferred_endpoint=None):
-            nonlocal call_idx_2
-            if method == "eth_getLogs":
-                return []
-            if method == "eth_call":
-                call_idx_2 += 1
-                if call_idx_2 == 2:
-                    return self._encode_aggregate3_return([(True, int(1700000000).to_bytes(32, "big"))] * 49)
-                return self._encode_aggregate3_return([(True, int(1700000000).to_bytes(32, "big"))] * 50)
-            return None
-
-        with patch.object(self.gate, "rpc_call", side_effect=mismatch_count):
-            with self.assertRaises(RuntimeError) as cm:
-                obs2.process_block(block_num)
-            self.assertIn("MULTICALL_CHUNK_DECODE_MISMATCH", str(cm.exception))
-        self.assertEqual(obs2.last_processed_block, block_num - 1)
-
-        # Sub-test 3: Corrupt non-hex return
-        obs3 = make_obs()
-        def corrupt_rpc(method, params, preferred_endpoint=None):
-            if method == "eth_getLogs":
-                return []
-            if method == "eth_call":
-                return "INVALID_NOT_HEX"
-            return None
-
-        with patch.object(self.gate, "rpc_call", side_effect=corrupt_rpc):
-            with self.assertRaises(RuntimeError) as cm:
-                obs3.process_block(block_num)
-            self.assertIn("INVALID_MULTICALL_RAW_RESPONSE", str(cm.exception))
-        self.assertEqual(obs3.last_processed_block, block_num - 1)
-
-    def test_catchup_time_slicing_and_periodic_head_refresh(self):
-        """Verifies that catchup slices by max_blocks and respects max_elapsed_sec."""
+    def test_baseline_and_batch_equivalence_and_ordering(self):
+        """Verifies baseline per-block getLogs vs batch prefetch yield identical events and deterministic ordering."""
         observer = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir,
+            max_logs_range_blocks=16
+        )
+        observer.head_block = 1005
+
+        sample_raw_logs = [
+            {"address": shadow.MORPHO_BLUE, "blockNumber": hex(1002), "transactionIndex": hex(3), "logIndex": hex(1), "blockHash": "0x" + "a1"*32, "transactionHash": "0x" + "b1"*32, "topics": [shadow.TOPIC_BORROW, "0x" + "aa"*32, "0x" + "00"*12 + "bb"*20, "0x" + "00"*12 + "cc"*20], "data": "0x"},
+            {"address": shadow.MORPHO_BLUE, "blockNumber": hex(1000), "transactionIndex": hex(1), "logIndex": hex(0), "blockHash": "0x" + "a2"*32, "transactionHash": "0x" + "b2"*32, "topics": [shadow.TOPIC_LIQUIDATE, "0x" + "11"*32, "0x" + "00"*12 + "22"*20, "0x" + "00"*12 + "33"*20], "data": "0x" + "00"*96},
+            {"address": shadow.MORPHO_BLUE, "blockNumber": hex(1000), "transactionIndex": hex(0), "logIndex": hex(5), "blockHash": "0x" + "a3"*32, "transactionHash": "0x" + "b3"*32, "topics": [shadow.TOPIC_SUPPLY_COLLATERAL, "0x" + "11"*32, "0x" + "00"*12 + "22"*20, "0x" + "00"*12 + "33"*20], "data": "0x"},
+        ]
+
+        with patch.object(self.gate, "rpc_call", return_value=list(sample_raw_logs)) as mock_rpc:
+            # Block 1000 triggers range query [1000, 1005] (since head is 1005, capped at head)
+            logs_1000 = observer._fetch_morpho_logs_for_block(1000)
+            mock_rpc.assert_called_once()
+            self.assertEqual(len(logs_1000), 2)
+            # Must be sorted by (block, txIndex, logIndex) -> tx 0 log 5 comes before tx 1 log 0
+            self.assertEqual(int(logs_1000[0]["transactionIndex"], 16), 0)
+            self.assertEqual(int(logs_1000[1]["transactionIndex"], 16), 1)
+
+            # Block 1001 should hit cache without RPC call
+            mock_rpc.reset_mock()
+            logs_1001 = observer._fetch_morpho_logs_for_block(1001)
+            mock_rpc.assert_not_called()
+            self.assertEqual(len(logs_1001), 0)
+
+            # Block 1002 should hit cache
+            logs_1002 = observer._fetch_morpho_logs_for_block(1002)
+            mock_rpc.assert_not_called()
+            self.assertEqual(len(logs_1002), 1)
+            self.assertEqual(logs_1002[0]["topics"][0], shadow.TOPIC_BORROW)
+
+    def test_getlogs_range_failure_fail_closed_does_not_advance_cursor(self):
+        """Range query error fails closed immediately and preserves cursor."""
+        observer = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir,
+            max_logs_range_blocks=32
+        )
+        observer.last_processed_block = 500
+        observer.head_block = 510
+
+        def fail_getlogs(method, params, preferred_endpoint=None):
+            if method == "eth_getLogs":
+                raise RuntimeError("RPC_TIMEOUT_GETLOGS")
+            return []
+
+        with patch.object(self.gate, "rpc_call", side_effect=fail_getlogs):
+            observer.catchup_to_head(510)
+            # Must remain at 500 without advancing cursor
+            self.assertEqual(observer.last_processed_block, 500)
+            self.assertEqual(observer.consecutive_block_failures, 1)
+
+
+class TestRequirementBMC3AdaptiveFallback(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = make_test_dir(self._testMethodName)
+        self.out_dir = self.test_dir / "out"
+        self.runtime_dir = self.test_dir / "runtime"
+        self.fast_limiter = shadow.HostRateLimiter(
+            self.test_dir / "host_rate.json", min_endpoint_interval=0.0, min_host_interval=0.0
+        )
+        self.gate = shadow.ConnectionGate(
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True
+        )
+        self.observer = shadow.MorphoBlueShadowObserver(
             gate=self.gate,
             out_dir=self.out_dir,
             runtime_dir=self.runtime_dir
         )
-        observer.last_processed_block = 100
-        observer.head_block = 120
 
-        processed = []
-        def mock_process_block(b):
-            processed.append(b)
-            observer.last_processed_block = b
+    def test_single_bundle_success_normal_path(self):
+        """Normal single bundle execution without error."""
+        calls = [
+            (shadow.MULTICALL3, False, shadow.SEL_MC3_BLOCK_TS),
+            (shadow.MORPHO_BLUE, True, shadow.SEL_MARKET + "11"*32)
+        ]
+        with patch.object(self.gate, "rpc_call", return_value="0x" + "00"*64):
+            with patch("tools.onchain_research.gen_c112_base_shadow.decode_aggregate3", return_value=[(True, "0x" + "01"*32), (True, "0x" + "02"*32)]):
+                res = self.observer._execute_multicall3_bundle(calls, "0x100")
+                self.assertEqual(len(res), 2)
+                self.assertTrue(res[0][0])
+                self.assertTrue(res[1][0])
 
-        with patch.object(observer, "process_block", side_effect=mock_process_block):
-            observer.catchup_to_head(120, max_blocks=5)
-            self.assertEqual(processed, [101, 102, 103, 104, 105])
-            self.assertEqual(observer.last_processed_block, 105)
+    def test_adaptive_bisection_on_408_504_fixture(self):
+        """Encountering 408/504 causes adaptive bisection and preserves original order."""
+        calls = [
+            (shadow.MULTICALL3, False, shadow.SEL_MC3_BLOCK_TS),
+            ("0x" + "aa"*20, True, shadow.SEL_PRICE),
+            (shadow.MORPHO_BLUE, True, shadow.SEL_MARKET + "11"*32),
+            (shadow.MORPHO_BLUE, True, shadow.SEL_POSITION + "11"*32 + "00"*12 + "22"*20)
+        ]
 
-            observer.catchup_to_head(120, max_blocks=5)
-            self.assertEqual(processed, [101, 102, 103, 104, 105, 106, 107, 108, 109, 110])
-            self.assertEqual(observer.last_processed_block, 110)
+        attempt_count = 0
+        def side_effect_rpc(method, params, preferred_endpoint=None):
+            nonlocal attempt_count
+            attempt_count += 1
+            if attempt_count == 1:
+                raise urllib.error.HTTPError("https://base.drpc.org", 504, "Gateway Timeout", {}, None)
+            return "0x1234"
 
-        # Verify max_elapsed_sec constraint
-        processed_timed = []
-        t_now = [100.0]
-        def mock_time_elapsed():
-            return t_now[0]
+        def mock_decode(res_hex):
+            return [(True, "0x11"), (True, "0x22")]
 
-        def mock_process_timed(b):
-            processed_timed.append(b)
-            observer.last_processed_block = b
-            t_now[0] += 3.0
+        with patch.object(self.gate, "rpc_call", side_effect=side_effect_rpc):
+            with patch("tools.onchain_research.gen_c112_base_shadow.decode_aggregate3", side_effect=mock_decode):
+                res = self.observer._execute_multicall3_bundle(calls, "0x100")
+                self.assertEqual(len(res), 4)
+                self.assertGreaterEqual(attempt_count, 3)
 
-        with patch("time.time", side_effect=mock_time_elapsed):
-            with patch.object(observer, "process_block", side_effect=mock_process_timed):
-                observer.catchup_to_head(120, max_blocks=10, max_elapsed_sec=8.0)
-                self.assertEqual(processed_timed, [111, 112, 113])
-                self.assertEqual(observer.last_processed_block, 113)
 
-    def test_run_loop_slices_and_refreshes_head_and_heartbeat_with_clock_advancement(self):
-        """Verifies that time advancement triggers >= 2 periodic heartbeats during run loop with recorded sequence."""
-        class MockClock:
-            def __init__(self, start_time: float = 1700000000.0):
-                self._current_time = start_time
+class TestRequirementCArchiveHardBoundary(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = make_test_dir(self._testMethodName)
+        self.out_dir = self.test_dir / "out"
+        self.runtime_dir = self.test_dir / "runtime"
+        self.fast_limiter = shadow.HostRateLimiter(
+            self.test_dir / "host_rate.json", min_endpoint_interval=0.0, min_host_interval=0.0
+        )
+        self.gate = shadow.ConnectionGate(
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True
+        )
 
-            def time(self) -> float:
-                return self._current_time
-
-            def sleep(self, delta: float):
-                self._current_time += delta
-
-            def advance(self, delta: float):
-                self._current_time += delta
-
-        clock = MockClock(1700000000.0)
+    def test_active_gap_jump_on_hard_boundary_threshold(self):
+        """When curr_head - cursor >= 4000, active gap jump triggers with durable write and marks b0_censored."""
         observer = shadow.MorphoBlueShadowObserver(
             gate=self.gate,
             out_dir=self.out_dir,
-            runtime_dir=self.runtime_dir
+            runtime_dir=self.runtime_dir,
+            max_archive_gap_threshold=4000,
+            skip_head_offset=5
         )
-        observer.last_processed_block = 100
-        observer.head_block = 100
+        observer.last_processed_block = 1000
+        observer.last_head_read_time = time.time()  # fresh head
 
-        events = []
-        head_call_count = 0
-        def mock_rpc(method, params, preferred_endpoint=None):
-            nonlocal head_call_count
-            if method == "eth_blockNumber":
-                head_call_count += 1
-                curr_t = clock.time()
-                events.append(("head", 115, curr_t))
-                return hex(115)
-            return None
+        curr_head = 5100  # lag = 4100 >= 4000
+        observer.catchup_to_head(curr_head)
 
-        def mock_process_block(b):
-            observer.last_processed_block = b
-            observer.blocks_processed += 1
-            observer.last_success_at_utc = dt.datetime.now(dt.timezone.utc).isoformat()
-            clock.advance(2.5)
-            if b >= 115:
-                observer.stop_requested = True
+        # Gap should be recorded [1001, 5094], cursor advances to 5094 (5100 - 5 - 1 = 5094)
+        self.assertEqual(len(observer.gaps), 1)
+        self.assertEqual(observer.gaps[0]["from_block"], 1001)
+        self.assertEqual(observer.gaps[0]["to_block"], 5094)
+        self.assertEqual(observer.gaps[0]["status"], "UNBACKFILLED_GAP")
+        self.assertEqual(observer.last_processed_block, 5094)
+        self.assertTrue(observer._just_jumped_gap)
 
-        orig_write_hb = observer.write_heartbeat
-        def mock_write_heartbeat():
-            events.append(("heartbeat", clock.time(), observer.last_processed_block))
-            orig_write_hb()
+        # Gap file must be written durably
+        gaps_content = (self.out_dir / "gaps.jsonl").read_text(encoding="utf-8")
+        self.assertIn("ACTIVE_HARD_BOUNDARY_ARCHIVE_GAP", gaps_content)
 
-        with patch("time.time", side_effect=clock.time), \
-             patch("time.sleep", side_effect=clock.sleep), \
-             patch.object(self.gate, "rpc_call", side_effect=mock_rpc), \
-             patch.object(observer, "bootstrap_universe", return_value=None), \
-             patch.object(observer, "process_block", side_effect=mock_process_block), \
-             patch.object(observer, "write_heartbeat", side_effect=mock_write_heartbeat), \
-             patch.object(observer.candidate_lock, "acquire", return_value=None), \
-             patch.object(observer.candidate_lock, "release", return_value=None):
-            observer.run(max_duration_sec=100.0)
-
-        hb_events = [ev for ev in events if ev[0] == "heartbeat"]
-        head_events = [ev for ev in events if ev[0] == "head"]
-
-        # Must record at least 2 periodic updates in run loop prior to final exit
-        self.assertGreaterEqual(len(hb_events), 3)  # 3 periodic + final exit
-        self.assertGreaterEqual(len(head_events), 3)
-
-        # Verify ordering of interleaved head read and periodic heartbeat
-        self.assertEqual(head_events[0][0], "head")
-        self.assertEqual(hb_events[0][0], "heartbeat")
-        self.assertLess(head_events[0][2], hb_events[0][1])
-
-        self.assertTrue(observer.heartbeat_file.exists())
-        hb_data = json.loads(observer.heartbeat_file.read_text(encoding="utf-8"))
-        self.assertEqual(hb_data["last_processed_block"], 115)
-        self.assertTrue(hb_data["data_fresh"])
-
-    def test_run_head_failure_marks_stale_and_does_not_blind_jump(self):
-        """Verifies that head read failure marks data_fresh False after 30s, emits heartbeat, and does not jump cursor."""
-        class MockClock:
-            def __init__(self, start_time: float = 1700000000.0):
-                self._current_time = start_time
-            def time(self) -> float:
-                return self._current_time
-            def sleep(self, delta: float):
-                self._current_time += delta
-            def advance(self, delta: float):
-                self._current_time += delta
-
-        clock = MockClock(1700000000.0)
+    def test_stale_head_refuses_gap_jump_and_sets_unknown_stall(self):
+        """When head read time > 30s, refusing blind jump and heartbeat shows UNKNOWN_STALL."""
         observer = shadow.MorphoBlueShadowObserver(
             gate=self.gate,
             out_dir=self.out_dir,
-            runtime_dir=self.runtime_dir
+            runtime_dir=self.runtime_dir,
+            max_archive_gap_threshold=4000
         )
-        observer.last_processed_block = 100
-        observer.head_block = 100
-        observer.last_success_at_utc = dt.datetime.now(dt.timezone.utc).isoformat()
+        observer.last_processed_block = 1000
+        observer.last_head_read_time = time.time() - 35.0  # stale > 30s
 
-        call_count = 0
-        def mock_rpc(method, params, preferred_endpoint=None):
-            nonlocal call_count
-            if method == "eth_blockNumber":
-                call_count += 1
-                if call_count == 1:
-                    return hex(100)
-                elif call_count == 2:
-                    clock.advance(35.0)
-                    observer.stop_requested = True
-                    raise RuntimeError("DRPC head read timeout")
-                return hex(100)
-            return None
+        curr_head = 5100
+        observer.catchup_to_head(curr_head)
 
-        with patch("time.time", side_effect=clock.time), \
-             patch("time.sleep", side_effect=clock.sleep), \
-             patch.object(self.gate, "rpc_call", side_effect=mock_rpc), \
-             patch.object(observer, "bootstrap_universe", return_value=None), \
-             patch.object(observer.candidate_lock, "acquire", return_value=None), \
-             patch.object(observer.candidate_lock, "release", return_value=None):
-            observer.run(max_duration_sec=100.0)
+        # Must NOT jump
+        self.assertEqual(len(observer.gaps), 0)
+        self.assertEqual(observer.last_processed_block, 1000)
 
-        self.assertEqual(observer.last_processed_block, 100)
-        self.assertTrue(observer.heartbeat_file.exists())
-        hb = json.loads(observer.heartbeat_file.read_text(encoding="utf-8"))
-        self.assertEqual(hb["last_processed_block"], 100)
+        # Heartbeat must mark UNKNOWN_STALL
+        observer.write_heartbeat()
+        hb = json.loads((self.runtime_dir / "heartbeat.json").read_text(encoding="utf-8"))
+        self.assertEqual(hb["gap_status"], "UNKNOWN_STALL")
+        self.assertTrue(hb["head_stale"])
         self.assertFalse(hb["data_fresh"])
 
-    def test_run_duration_and_stop_requested_boundaries(self):
-        """Verifies duration exit across slices and stop_requested exit between blocks."""
-        class MockClock:
-            def __init__(self, start_time: float = 1700000000.0):
-                self._current_time = start_time
-            def time(self) -> float:
-                return self._current_time
-            def sleep(self, delta: float):
-                self._current_time += delta
-            def advance(self, delta: float):
-                self._current_time += delta
+    def test_crash_recovery_order_and_no_regression(self):
+        """Crash after writing gaps.jsonl but before cursor.json recovers gracefully without regression."""
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        gaps_file = self.out_dir / "gaps.jsonl"
+        gap_record = {
+            "from_block": 1001,
+            "to_block": 5000,
+            "missing_blocks": 4000,
+            "status": "UNBACKFILLED_GAP",
+            "reason": "CRASH_TEST"
+        }
+        gaps_file.write_text(json.dumps(gap_record) + "\n", encoding="utf-8")
 
-        clock = MockClock(1700000000.0)
-        obs_dur = shadow.MorphoBlueShadowObserver(gate=self.gate, out_dir=self.out_dir, runtime_dir=self.runtime_dir)
-        obs_dur.last_processed_block = 100
+        # Create new observer with stale cursor file at 1000
+        cursor_file = self.runtime_dir / "cursor.json"
+        cursor_file.write_text(json.dumps({"last_processed_block": 1000}), encoding="utf-8")
 
-        def mock_rpc_dur(method, params, preferred_endpoint=None):
+        observer = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir
+        )
+        # Cursor must advance to max_gap_to = 5000 without regressing
+        self.assertEqual(observer.last_processed_block, 5000)
+        self.assertEqual(len(observer.gaps), 1)
+
+
+class TestRequirementDGlobalHttpBudgetAndAudit(unittest.TestCase):
+    def setUp(self):
+        self.test_dir = make_test_dir(self._testMethodName)
+        self.runtime_dir = self.test_dir / "runtime"
+        self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        self.ledger_path = self.runtime_dir / "ats-http-budget-journal.jsonl"
+        self.raw_body_dir = self.runtime_dir / "raw_responses"
+        self.fast_limiter = shadow.HostRateLimiter(
+            self.test_dir / "host_rate.json", min_endpoint_interval=0.0, min_host_interval=0.0
+        )
+
+    def test_http_budget_includes_graphql_and_failed_fallback_and_blocks_on_exhaustion(self):
+        """Budget covers GraphQL and failed RPC attempts; raises HTTP_BUDGET_EXHAUSTED once limit is reached."""
+        gate = shadow.ConnectionGate(
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            http_budget=3,
+            audit_ledger_path=self.ledger_path,
+            raw_body_dir=self.raw_body_dir
+        )
+
+        # Attempt 1: mock GraphQL call
+        with patch("urllib.request.urlopen") as mock_open:
+            mock_resp = MagicMock()
+            mock_resp.status = 200
+            mock_resp.read.return_value = b'{"data":{"test":1}}'
+            mock_open.return_value.__enter__.return_value = mock_resp
+            data = gate.graphql_call("{ test }")
+            self.assertEqual(data, {"test": 1})
+        self.assertEqual(gate.cumulative_attempts, 1)
+
+        # Attempt 2: mock failed RPC call with single endpoint to trigger quick exhaustion
+        single_ep_gate = shadow.ConnectionGate(
+            endpoints=[("ep1", "https://ep1.test")],
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            http_budget=3,
+            audit_ledger_path=self.ledger_path,
+            raw_body_dir=self.raw_body_dir
+        )
+        single_ep_gate.cumulative_attempts = 1
+        with patch.object(single_ep_gate, "_post_keepalive", side_effect=urllib.error.HTTPError("http://err", 500, "Err", {}, None)):
+            # Force st consecutive_backoffs >= 3 so it advances without sleeping
+            single_ep_gate.endpoint_states["ep1"]["consecutive_backoffs"] = 3
+            with self.assertRaises(RuntimeError):
+                single_ep_gate.rpc_call("eth_blockNumber", [])
+        self.assertGreaterEqual(single_ep_gate.cumulative_attempts, 2)
+
+        gate.cumulative_attempts = single_ep_gate.cumulative_attempts
+
+        # If budget exhausted, dispatch must be blocked
+        gate.cumulative_attempts = 3
+        with self.assertRaises(RuntimeError) as ctx:
+            gate.graphql_call("{ test }")
+        self.assertIn("HTTP_BUDGET_EXHAUSTED", str(ctx.exception))
+
+    def test_restart_preserves_cumulative_budget_ledger(self):
+        """Audit journal persistence ensures budget cannot be reset by restarting process."""
+        record = {
+            "attempt_id": "test-000001",
+            "alias": "drpc",
+            "method": "eth_blockNumber",
+            "cumulative_attempts": 1
+        }
+        self.ledger_path.write_text(json.dumps(record) + "\n" + json.dumps(record) + "\n", encoding="utf-8")
+
+        gate = shadow.ConnectionGate(
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            http_budget=2,
+            audit_ledger_path=self.ledger_path,
+            raw_body_dir=self.raw_body_dir
+        )
+        self.assertEqual(gate.cumulative_attempts, 2)
+        with self.assertRaises(RuntimeError) as ctx:
+            gate._check_budget()
+        self.assertIn("HTTP_BUDGET_EXHAUSTED", str(ctx.exception))
+
+    def test_http_429_triggers_10min_lockout(self):
+        """HTTP 429 triggers a 10-minute backoff lock on endpoint."""
+        gate = shadow.ConnectionGate(
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            audit_ledger_path=self.ledger_path,
+            raw_body_dir=self.raw_body_dir
+        )
+        ep_alias = gate.endpoints[0][0]
+        t0 = time.time()
+        gate._handle_error_backoff(ep_alias, is_429=True)
+        st = gate.endpoint_states[ep_alias]
+        self.assertGreaterEqual(st["backoff_until"] - t0, 590.0)
+
+
+def make_mc3_result_hex(items: list) -> str:
+    """ABI-encodes Multicall3 aggregate3 return value: (bool success, bytes returnData)[]."""
+    head = [f"{32:064x}", f"{len(items):064x}"]
+    offsets = []
+    blobs = []
+    curr_struct_offset = len(items) * 32
+    for succ, data_hex in items:
+        offsets.append(f"{curr_struct_offset:064x}")
+        succ_field = f"{int(succ):064x}"
+        offset_to_bytes = f"{64:064x}"
+        d_bytes = bytes.fromhex(data_hex.removeprefix("0x"))
+        d_len = f"{len(d_bytes):064x}"
+        pad = (32 - len(d_bytes) % 32) % 32
+        d_padded = d_bytes.hex() + "00" * pad
+        blob = succ_field + offset_to_bytes + d_len + d_padded
+        blobs.append(blob)
+        curr_struct_offset += len(blob) // 2
+    return "0x" + "".join(head) + "".join(offsets) + "".join(blobs)
+
+
+def decode_aggregate3_calls(data_hex: str):
+    raw = bytes.fromhex(data_hex.removeprefix("0x").removeprefix(shadow.SEL_AGGREGATE3[2:]))
+    arr_offset = int.from_bytes(raw[0:32], "big")
+    count = int.from_bytes(raw[arr_offset:arr_offset+32], "big")
+    offsets = [int.from_bytes(raw[arr_offset+32+i*32:arr_offset+32+(i+1)*32], "big") for i in range(count)]
+    calls = []
+    for off in offsets:
+        item_start = arr_offset + 32 + off
+        target = "0x" + raw[item_start+12:item_start+32].hex()
+        allow_fail = int.from_bytes(raw[item_start+32:item_start+64], "big") != 0
+        data_rel_offset = int.from_bytes(raw[item_start+64:item_start+96], "big")
+        data_start = item_start + data_rel_offset
+        data_len = int.from_bytes(raw[data_start:data_start+32], "big")
+        call_data = "0x" + raw[data_start+32:data_start+32+data_len].hex()
+        calls.append((target, allow_fail, call_data))
+    return calls
+
+
+def respond_mc3(b_num: int, c_data: str, price_map: dict):
+    calls = decode_aggregate3_calls(c_data)
+    items = []
+    m_state = ((0).to_bytes(64, "big") +
+               (1000 * shadow.WAD).to_bytes(32, "big") +
+               (1000 * shadow.WAD).to_bytes(32, "big") +
+               (1700000000 + b_num).to_bytes(32, "big")).hex()
+    p_state = ((0).to_bytes(32, "big") +
+               (1000 * shadow.WAD).to_bytes(32, "big") +
+               (1 * shadow.WAD).to_bytes(32, "big")).hex()
+
+    for target, allow_fail, call_data in calls:
+        if call_data.startswith(shadow.SEL_MC3_BLOCK_TS):
+            items.append((True, f"0x{(1700000000 + b_num):064x}"))
+        elif call_data.startswith(shadow.SEL_PRICE):
+            price_val = 2000 * 10**36
+            for ep_key, p_val in price_map.items():
+                if ep_key.lower().removeprefix("0x") in target.lower():
+                    price_val = p_val
+                    break
+            items.append((True, f"0x{price_val:064x}"))
+        elif call_data.startswith(shadow.SEL_MARKET):
+            items.append((True, "0x" + m_state))
+        elif call_data.startswith(shadow.SEL_POSITION):
+            items.append((True, "0x" + p_state))
+        else:
+            items.append((True, f"0x{(1700000000 + b_num):064x}"))
+    return make_mc3_result_hex(items)
+
+
+class TestRound2CounterexamplesRegression(unittest.TestCase):
+    """Rigorous tests specifically covering Round-2 Counterexamples (1 through 7)."""
+
+    def setUp(self):
+        self.test_dir = make_test_dir(self._testMethodName)
+        self.out_dir = self.test_dir / "out"
+        self.runtime_dir = self.test_dir / "runtime"
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        self.runtime_dir.mkdir(parents=True, exist_ok=True)
+        self.ledger_path = self.runtime_dir / "budget-journal.jsonl"
+        self.raw_body_dir = self.runtime_dir / "raw_responses"
+        self.fast_limiter = shadow.HostRateLimiter(
+            self.test_dir / "host_rate.json", min_endpoint_interval=0.0, min_host_interval=0.0
+        )
+        self.gate = shadow.ConnectionGate(
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            audit_ledger_path=self.ledger_path,
+            raw_body_dir=self.raw_body_dir
+        )
+
+    def test_r2_counterexample_1_budget_pre_reservation_and_concurrency(self):
+        """Counterexample 1: PRE reservation before socket HTTP, durable fsync, multi-gate concurrency, fail-closed."""
+        shared_ledger = self.runtime_dir / "shared_ledger.jsonl"
+        gate_a = shadow.ConnectionGate(
+            endpoints=[("ep1", "https://ep1.test")],
+            gate_state_file=self.runtime_dir / "gate_a.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            http_budget=2,
+            audit_ledger_path=shared_ledger,
+            raw_body_dir=self.raw_body_dir
+        )
+        gate_b = shadow.ConnectionGate(
+            endpoints=[("ep1", "https://ep1.test")],
+            gate_state_file=self.runtime_dir / "gate_b.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            http_budget=2,
+            audit_ledger_path=shared_ledger,
+            raw_body_dir=self.raw_body_dir
+        )
+
+        checked_pre_at_dispatch = False
+
+        def mock_post_check_ledger(alias, url, payload, *args, **kwargs):
+            nonlocal checked_pre_at_dispatch
+            self.assertTrue(shared_ledger.exists(), "Ledger must exist before HTTP socket dispatch")
+            lines = [json.loads(line) for line in shared_ledger.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertGreater(len(lines), 0)
+            self.assertEqual(lines[-1]["status"], "PRE", "Last record must be PRE reservation at dispatch")
+            checked_pre_at_dispatch = True
+            return 200, b'{"jsonrpc":"2.0","id":1,"result":"0x1"}'
+
+        with patch.object(gate_a, "_post_keepalive", side_effect=mock_post_check_ledger):
+            res_a = gate_a.rpc_call("eth_blockNumber", [])
+            self.assertEqual(res_a, "0x1")
+            self.assertTrue(checked_pre_at_dispatch)
+
+        # gate_b shares the same ledger, performs attempt 2
+        with patch.object(gate_b, "_post_keepalive", return_value=(200, b'{"jsonrpc":"2.0","id":1,"result":"0x2"}')):
+            res_b = gate_b.rpc_call("eth_blockNumber", [])
+            self.assertEqual(res_b, "0x2")
+
+        # Now 2 attempts are reserved. Attempt 3 from either gate must be blocked before socket dispatch!
+        with patch.object(gate_a, "_post_keepalive") as mock_post_blocked:
+            with self.assertRaises(shadow.HttpBudgetExhaustedError):
+                gate_a.rpc_call("eth_blockNumber", [])
+            mock_post_blocked.assert_not_called()
+
+        with patch.object(gate_b, "_post_keepalive") as mock_post_blocked_b:
+            with self.assertRaises(shadow.HttpBudgetExhaustedError):
+                gate_b.rpc_call("eth_blockNumber", [])
+            mock_post_blocked_b.assert_not_called()
+
+        # Restarting a new gate instance must restore cumulative attempts based on PRE records
+        gate_c = shadow.ConnectionGate(
+            endpoints=[("ep1", "https://ep1.test")],
+            gate_state_file=self.runtime_dir / "gate_c.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True,
+            http_budget=2,
+            audit_ledger_path=shared_ledger,
+            raw_body_dir=self.raw_body_dir
+        )
+        self.assertEqual(gate_c.cumulative_attempts, 2)
+        with self.assertRaises(shadow.HttpBudgetExhaustedError):
+            gate_c._check_budget()
+
+    def test_r2_counterexample_2_raw_body_untruncated_70kb_and_1mb(self):
+        """Counterexample 2: raw response saving must NOT truncate at 65536 bytes; whole SHA and length match."""
+        # 1. 70,000 bytes fixture
+        big_70k = b'{"jsonrpc":"2.0","id":1,"result":"' + (b'x' * 69900) + b'"}'
+        big_70k_len = len(big_70k)
+        sha_70k = shadow.hashlib.sha256(big_70k).hexdigest()
+
+        # 2. 1.09 MB fixture
+        big_1mb = b'{"jsonrpc":"2.0","id":1,"result":"' + (b'y' * 1090000) + b'"}'
+        big_1mb_len = len(big_1mb)
+        sha_1mb = shadow.hashlib.sha256(big_1mb).hexdigest()
+
+        with patch.object(self.gate, "_post_keepalive", side_effect=[(200, big_70k), (200, big_1mb)]):
+            self.gate.rpc_call("eth_call", [{"to": shadow.MULTICALL3, "data": "0x"}, "latest"])
+            self.gate.rpc_call("eth_getTransactionReceipt", ["0x123"])
+
+        # Check 70k file
+        file_70k = self.raw_body_dir / f"{sha_70k}.bin"
+        self.assertTrue(file_70k.exists(), "70k raw body file must exist")
+        bytes_70k_disk = file_70k.read_bytes()
+        self.assertEqual(len(bytes_70k_disk), big_70k_len, f"Expected {big_70k_len} bytes, got {len(bytes_70k_disk)}")
+        self.assertEqual(shadow.hashlib.sha256(bytes_70k_disk).hexdigest(), sha_70k)
+
+        # Check 1.09MB file
+        file_1mb = self.raw_body_dir / f"{sha_1mb}.bin"
+        self.assertTrue(file_1mb.exists(), "1.09MB raw body file must exist")
+        bytes_1mb_disk = file_1mb.read_bytes()
+        self.assertEqual(len(bytes_1mb_disk), big_1mb_len, f"Expected {big_1mb_len} bytes, got {len(bytes_1mb_disk)}")
+        self.assertEqual(shadow.hashlib.sha256(bytes_1mb_disk).hexdigest(), sha_1mb)
+
+    def test_r2_counterexample_3_morpho_logs_fail_closed_and_cache_retry_safety(self):
+        """Counterexample 3: Fail closed on None, wrong address/topic, missing fields, out of range; cache retry preserves events."""
+        observer = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir,
+            max_logs_range_blocks=10
+        )
+        observer.last_processed_block = 999
+        observer.head_block = 1005
+
+        # 1. RPC returns None -> Fail closed (cannot treat None as [])
+        with patch.object(self.gate, "rpc_call", return_value=None):
+            with self.assertRaises(RuntimeError) as ctx:
+                observer._fetch_morpho_logs_for_block(1000)
+            self.assertIn("GETLOGS_FAILED", str(ctx.exception))
+            self.assertEqual(len(observer._logs_prefetch_cache), 0)
+
+        # 2. Wrong address -> Fail closed
+        bad_addr_log = [{
+            "address": "0x1111111111111111111111111111111111111111",
+            "topics": [shadow.TOPIC_BORROW],
+            "blockNumber": hex(1000),
+            "transactionIndex": "0x0",
+            "logIndex": "0x0",
+            "blockHash": "0x" + "aa"*32,
+            "transactionHash": "0x" + "bb"*32
+        }]
+        with patch.object(self.gate, "rpc_call", return_value=bad_addr_log):
+            with self.assertRaises(RuntimeError) as ctx:
+                observer._fetch_morpho_logs_for_block(1000)
+            self.assertIn("GETLOGS_WRONG_ADDRESS", str(ctx.exception))
+
+        # 3. Wrong topic -> Fail closed
+        bad_topic_log = [{
+            "address": shadow.MORPHO_BLUE,
+            "topics": ["0xdeadbeef00000000000000000000000000000000000000000000000000000000"],
+            "blockNumber": hex(1000),
+            "transactionIndex": "0x0",
+            "logIndex": "0x0",
+            "blockHash": "0x" + "aa"*32,
+            "transactionHash": "0x" + "bb"*32
+        }]
+        with patch.object(self.gate, "rpc_call", return_value=bad_topic_log):
+            with self.assertRaises(RuntimeError) as ctx:
+                observer._fetch_morpho_logs_for_block(1000)
+            self.assertIn("GETLOGS_WRONG_TOPIC", str(ctx.exception))
+
+        # 4. Out of range log -> Fail closed
+        out_of_range_log = [{
+            "address": shadow.MORPHO_BLUE,
+            "topics": [shadow.TOPIC_BORROW],
+            "blockNumber": hex(1020),  # beyond requested range [1000, 1005]
+            "transactionIndex": "0x0",
+            "logIndex": "0x0",
+            "blockHash": "0x" + "aa"*32,
+            "transactionHash": "0x" + "bb"*32
+        }]
+        with patch.object(self.gate, "rpc_call", return_value=out_of_range_log):
+            with self.assertRaises(RuntimeError) as ctx:
+                observer._fetch_morpho_logs_for_block(1000)
+            self.assertIn("GETLOGS_OUT_OF_RANGE", str(ctx.exception))
+
+        # 5. Cache retry safety: failed block processing does NOT evict cache
+        valid_logs_range = [{
+            "address": shadow.MORPHO_BLUE,
+            "topics": [shadow.TOPIC_BORROW, "0x" + "11"*32, "0x" + "00"*12 + "22"*20, "0x" + "00"*12 + "33"*20],
+            "blockNumber": hex(1000),
+            "transactionIndex": "0x0",
+            "logIndex": "0x0",
+            "blockHash": "0x" + "aa"*32,
+            "transactionHash": "0x" + "bb"*32
+        }]
+        # First call loads cache
+        with patch.object(self.gate, "rpc_call", return_value=valid_logs_range):
+            logs = observer._fetch_morpho_logs_for_block(1000)
+            self.assertEqual(len(logs), 1)
+            # The log must still be in cache!
+            self.assertIn(1000, observer._logs_prefetch_cache)
+
+        # If block 1000 processing fails, second attempt reads from cache without losing event
+        logs_retry = observer._fetch_morpho_logs_for_block(1000)
+        self.assertEqual(len(logs_retry), 1)
+
+        # Only when block is successfully confirmed processed is it evicted
+        observer._confirm_block_processed(1000)
+        self.assertNotIn(1000, observer._logs_prefetch_cache)
+
+    def test_r2_counterexample_4_real_gate_408_bisection_and_cross_process_429(self):
+        """Counterexample 4: Real ConnectionGate path preserving 408 structure for adaptive bisection, not generic exhausted."""
+        gate = shadow.ConnectionGate(
+            endpoints=[("publicnode", "https://publicnode.test"), ("drpc", "https://drpc.test")],
+            gate_state_file=self.runtime_dir / "gate.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True
+        )
+        observer = shadow.MorphoBlueShadowObserver(
+            gate=gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir
+        )
+
+        calls = [
+            (shadow.MULTICALL3, True, "0x0f28c97d"),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "11" * 32),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "22" * 32),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "33" * 32),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "44" * 32),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "55" * 32),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "66" * 32),
+            (shadow.MORPHO_BLUE, True, "0x5c60e39a" + "77" * 32)
+        ]
+
+        attempt_payload_sizes = []
+
+        def mock_post(alias, url, payload, *args, **kwargs):
+            attempt_payload_sizes.append(len(payload))
+            # If payload contains 8 calls (length ~3783 > 2500), simulate gateway 408 timeout
+            if len(payload) > 2500:
+                return 408, b'{"error":{"code":-32000,"message":"Gateway Timeout (408)"}}'
+            # Smaller chunks succeed
+            req = json.loads(payload.decode("utf-8"))
+            c_data = req["params"][0]["data"]
+            call_cnt = int(c_data[10+64:10+128], 16)
+            items = [(True, "0x" + "12345678" * 8) for _ in range(call_cnt)]
+            encoded_res = make_mc3_result_hex(items)
+            return 200, json.dumps({"jsonrpc": "2.0", "id": 1, "result": encoded_res}).encode()
+
+        with patch.object(gate, "_post_keepalive", side_effect=mock_post):
+            decoded = observer._execute_multicall3_bundle(calls, "0x100")
+            self.assertEqual(len(decoded), 8)
+            for succ, data in decoded:
+                self.assertTrue(succ)
+                self.assertGreater(len(data), 0)
+
+        # Verify that payloads were bisected (not 3 identical large payloads!)
+        self.assertGreater(len(attempt_payload_sizes), 1)
+        self.assertTrue(any(s < attempt_payload_sizes[0] for s in attempt_payload_sizes))
+
+        # Test cross-process 429 lockout
+        gate._handle_error_backoff("publicnode", is_429=True)
+        rem = self.fast_limiter.get_endpoint_pause_remaining("publicnode")
+        self.assertGreater(rem, 500.0)
+
+        # Another gate instance in a separate "process" must read the shared lockout
+        gate2 = shadow.ConnectionGate(
+            endpoints=[("publicnode", "https://publicnode.test"), ("drpc", "https://drpc.test")],
+            gate_state_file=self.runtime_dir / "gate2.json",
+            host_rate_limiter=self.fast_limiter,
+            no_key2=True
+        )
+        gate2._check_and_advance_endpoint("eth_call")
+        # Must have rotated away from publicnode
+        self.assertEqual(gate2.endpoints[gate2.active_endpoint_idx][0], "drpc")
+
+    def test_r2_counterexample_5_baseline_vs_prefetch_e2e_equivalence(self):
+        """Counterexample 5: Comprehensive E2E equivalence between Baseline (range=1) and Prefetch (range=16).
+
+        Tests: empty block price drop triggering B0, multi-log single tx, receipt gas/l1Fee, multi-market,
+        and transactional fail-closed on error without committing partial state.
+        """
+        # Shared test fixtures for blocks 100..103
+        mid1 = "0x" + "11" * 32
+        mid2 = "0x" + "22" * 32
+        borrower1 = "0x" + "aa" * 20
+        borrower2 = "0x" + "bb" * 20
+
+        # Market setup
+        markets_init = {
+            mid1: {
+                "market_id": mid1, "lltv": int(0.85 * shadow.WAD), "oracle": "0x" + "01"*20,
+                "loan_decimals": 18, "collateral_decimals": 18, "oracle_price": 2000 * 10**18,
+                "total_borrow_assets": 1000 * shadow.WAD, "total_borrow_shares": 1000 * shadow.WAD, "last_update": 1700000000
+            },
+            mid2: {
+                "market_id": mid2, "lltv": int(0.80 * shadow.WAD), "oracle": "0x" + "02"*20,
+                "loan_decimals": 18, "collateral_decimals": 18, "oracle_price": 100 * 10**18,
+                "total_borrow_assets": 500 * shadow.WAD, "total_borrow_shares": 500 * shadow.WAD, "last_update": 1700000000
+            }
+        }
+        # Position setup: borrower1 initially healthy (HF > 1)
+        positions_init = {
+            (mid1, borrower1): {
+                "market_id": mid1, "borrower": borrower1, "collateral": 1 * shadow.WAD,
+                "borrow_shares": int(1600 * shadow.WAD), "last_hf": 1.0625, "hf_src": "chain", "postgap_healthy_seen": True, "last_chain_block": 99
+            }
+        }
+
+        # Block 100: Empty block (no logs), but oracle price drops from 2000 to 1500 -> HF drops to 0.7968 -> B0!
+        # Block 101: Multi-log tx (Supply + Borrow)
+        # Block 102: Liquidate event with receipt having gasUsed=150000, l1Fee=30000
+        # Block 103: Multi-market event
+
+        def run_observer_mode(max_range: int):
+            out_d = self.test_dir / f"out_mode_{max_range}"
+            rt_d = self.test_dir / f"rt_mode_{max_range}"
+            out_d.mkdir(parents=True, exist_ok=True)
+            rt_d.mkdir(parents=True, exist_ok=True)
+
+            gate = shadow.ConnectionGate(
+                gate_state_file=rt_d / "gate.json",
+                host_rate_limiter=self.fast_limiter,
+                no_key2=True
+            )
+            obs = shadow.MorphoBlueShadowObserver(
+                gate=gate,
+                out_dir=out_d,
+                runtime_dir=rt_d,
+                max_logs_range_blocks=max_range
+            )
+            obs.markets = {k: dict(v) for k, v in markets_init.items()}
+            obs.positions = {k: dict(v) for k, v in positions_init.items()}
+            obs.last_processed_block = 99
+            obs.head_block = 104
+
+            # Mock RPC responses
+            def mock_rpc(method, params, preferred_endpoint=None, **kwargs):
+                if method == "eth_getLogs":
+                    q = params[0]
+                    fb = int(q["fromBlock"], 16)
+                    tb = int(q["toBlock"], 16)
+                    logs_out = []
+                    # Block 101 event
+                    if fb <= 101 <= tb:
+                        logs_out.append({
+                            "address": shadow.MORPHO_BLUE, "blockNumber": hex(101), "transactionIndex": "0x0", "logIndex": "0x0",
+                            "blockHash": "0x" + "a1"*32, "transactionHash": "0x" + "t1"*32,
+                            "topics": [shadow.TOPIC_SUPPLY_COLLATERAL, mid1, "0x" + "00"*12 + borrower1[2:], "0x" + "00"*12 + borrower1[2:]],
+                            "data": "0x"
+                        })
+                        logs_out.append({
+                            "address": shadow.MORPHO_BLUE, "blockNumber": hex(101), "transactionIndex": "0x0", "logIndex": "0x1",
+                            "blockHash": "0x" + "a1"*32, "transactionHash": "0x" + "t1"*32,
+                            "topics": [shadow.TOPIC_BORROW, mid1, "0x" + "00"*12 + borrower1[2:], "0x" + "00"*12 + borrower1[2:]],
+                            "data": "0x"
+                        })
+                    # Block 102 event
+                    if fb <= 102 <= tb:
+                        liq_data = f"{1000*shadow.WAD:064x}" + f"{1000*shadow.WAD:064x}" + f"{1*shadow.WAD:064x}"
+                        logs_out.append({
+                            "address": shadow.MORPHO_BLUE, "blockNumber": hex(102), "transactionIndex": "0x0", "logIndex": "0x0",
+                            "blockHash": "0x" + "a2"*32, "transactionHash": "0x" + "t2"*32,
+                            "topics": [shadow.TOPIC_LIQUIDATE, mid1, "0x" + "00"*12 + "99"*20, "0x" + "00"*12 + borrower1[2:]],
+                            "data": "0x" + liq_data
+                        })
+                    # Block 103 event
+                    if fb <= 103 <= tb:
+                        logs_out.append({
+                            "address": shadow.MORPHO_BLUE, "blockNumber": hex(103), "transactionIndex": "0x0", "logIndex": "0x0",
+                            "blockHash": "0x" + "a3"*32, "transactionHash": "0x" + "t3"*32,
+                            "topics": [shadow.TOPIC_BORROW, mid2, "0x" + "00"*12 + borrower2[2:], "0x" + "00"*12 + borrower2[2:]],
+                            "data": "0x"
+                        })
+                    return logs_out
+
+                elif method == "eth_call":
+                    req = params[0]
+                    c_data = req.get("data", "")
+                    b_num = int(params[1], 16)
+                    call_cnt = int(c_data[10+64:10+128], 16)
+                    price_val = 1500 * 10**18 if b_num == 100 else 2000 * 10**18
+                    m_state = ((0).to_bytes(64, "big") +
+                               (1000 * shadow.WAD).to_bytes(32, "big") +
+                               (1000 * shadow.WAD).to_bytes(32, "big") +
+                               (1700000000 + b_num).to_bytes(32, "big")).hex()
+                    p_state = ((0).to_bytes(32, "big") +
+                               int(1600 * shadow.WAD).to_bytes(32, "big") +
+                               (1 * shadow.WAD).to_bytes(32, "big")).hex()
+                    items = [(True, f"0x{(1700000000 + b_num):064x}")]
+                    if call_cnt == 3:
+                        items.append((True, f"0x{price_val:064x}"))
+                        items.append((True, "0x" + m_state))
+                    elif call_cnt == 4:
+                        items.append((True, f"0x{price_val:064x}"))
+                        items.append((True, "0x" + m_state))
+                        items.append((True, "0x" + p_state))
+                    elif call_cnt == 6:
+                        items.append((True, f"0x{price_val:064x}"))
+                        items.append((True, "0x" + m_state))
+                        items.append((True, f"0x{price_val:064x}"))
+                        items.append((True, "0x" + m_state))
+                        items.append((True, "0x" + p_state))
+                    else:
+                        for _ in range(1, call_cnt):
+                            items.append((True, f"0x{price_val:064x}"))
+                    return make_mc3_result_hex(items)
+
+                elif method == "eth_getBlockReceipts":
+                    b_num = int(params[0], 16)
+                    if b_num == 101:
+                        return [{
+                            "transactionHash": "0x" + "t1"*32, "blockNumber": hex(101), "blockHash": "0x" + "a1"*32,
+                            "gasUsed": "0x186a0", "effectiveGasPrice": "0x3b9aca00", "l1Fee": "0x0"
+                        }]
+                    elif b_num == 102:
+                        return [{
+                            "transactionHash": "0x" + "t2"*32, "blockNumber": hex(102), "blockHash": "0x" + "a2"*32,
+                            "gasUsed": hex(150000), "effectiveGasPrice": hex(1000000000), "l1Fee": hex(30000)
+                        }]
+                    elif b_num == 103:
+                        return [{
+                            "transactionHash": "0x" + "t3"*32, "blockNumber": hex(103), "blockHash": "0x" + "a3"*32,
+                            "gasUsed": "0x186a0", "effectiveGasPrice": "0x3b9aca00", "l1Fee": "0x0"
+                        }]
+                    return []
+
+                return None
+
+            with patch.object(gate, "rpc_call", side_effect=mock_rpc):
+                # Process blocks 100, 101, 102, 103
+                for b in range(100, 104):
+                    obs.process_block(b)
+
+            return obs, out_d
+
+        obs_base, out_base = run_observer_mode(max_range=1)
+        obs_pref, out_pref = run_observer_mode(max_range=16)
+
+        # Assert identical results across baseline and prefetch
+        self.assertEqual(obs_base.last_processed_block, obs_pref.last_processed_block)
+
+        def clean_rec(r):
+            return {k: v for k, v in r.items() if k not in ("observed_at_utc", "lag_sec")}
+
+        cleaned_base_b0 = {k: clean_rec(v) for k, v in obs_base.b0_transitions.items()}
+        cleaned_pref_b0 = {k: clean_rec(v) for k, v in obs_pref.b0_transitions.items()}
+        self.assertEqual(cleaned_base_b0, cleaned_pref_b0)
+        self.assertIn((mid1, borrower1), obs_base.b0_transitions)
+        self.assertEqual(obs_base.b0_transitions[(mid1, borrower1)]["first_liq_block_B0"], 100)
+        self.assertEqual(obs_base.total_liquidations, obs_pref.total_liquidations)
+        self.assertEqual(obs_base.total_liquidations, 1)
+
+        # Output files must be semantically identical
+        base_b0 = [clean_rec(json.loads(x)) for x in (out_base / "positions_liq.jsonl").read_text().splitlines() if x.strip()]
+        pref_b0 = [clean_rec(json.loads(x)) for x in (out_pref / "positions_liq.jsonl").read_text().splitlines() if x.strip()]
+        self.assertEqual(base_b0, pref_b0)
+
+        base_liqs = [clean_rec(json.loads(x)) for x in (out_base / "liquidations.jsonl").read_text().splitlines() if x.strip()]
+        pref_liqs = [clean_rec(json.loads(x)) for x in (out_pref / "liquidations.jsonl").read_text().splitlines() if x.strip()]
+        self.assertEqual(base_liqs, pref_liqs)
+
+    def test_r2_counterexample_6_active_gap_boundary_fresh_head_and_postgap_censorship(self):
+        """Counterexample 6: Active hard boundary gap jump requires fresh head; post-gap censorship across restart."""
+        observer = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir,
+            max_archive_gap_threshold=4000,
+            skip_head_offset=5
+        )
+        mid_a = "0x" + "11" * 32
+        mid_c = "0x" + "22" * 32
+        borrower_a = "0x" + "aa" * 20
+        borrower_c = "0x" + "cc" * 20
+
+        observer.markets = {
+            mid_a: {
+                "market_id": mid_a, "lltv": int(0.85 * shadow.WAD), "oracle": "0x" + "01"*20,
+                "loan_decimals": 18, "collateral_decimals": 18, "oracle_price": 2000 * 10**36,
+                "total_borrow_assets": 1000 * shadow.WAD, "total_borrow_shares": 1000 * shadow.WAD, "last_update": 1700000000
+            },
+            mid_c: {
+                "market_id": mid_c, "lltv": int(0.85 * shadow.WAD), "oracle": "0x" + "02"*20,
+                "loan_decimals": 18, "collateral_decimals": 18, "oracle_price": 2000 * 10**36,
+                "total_borrow_assets": 1000 * shadow.WAD, "total_borrow_shares": 1000 * shadow.WAD, "last_update": 1700000000
+            }
+        }
+        observer.positions = {
+            (mid_a, borrower_a): {"market_id": mid_a, "borrower": borrower_a, "collateral": 1 * shadow.WAD, "borrow_shares": 1000 * shadow.WAD, "last_hf": 1.7, "hf_src": "chain", "postgap_healthy_seen": True},
+            (mid_c, borrower_c): {"market_id": mid_c, "borrower": borrower_c, "collateral": 1 * shadow.WAD, "borrow_shares": 1000 * shadow.WAD, "last_hf": 1.7, "hf_src": "chain", "postgap_healthy_seen": True}
+        }
+        observer.last_processed_block = 1000
+        observer.last_head_read_time = time.time()  # fresh head
+
+        curr_head = 6000  # lag 5000 >= 4000
+        observer.catchup_to_head(curr_head)
+
+        # Gap should be recorded: [1001, 5994]
+        self.assertEqual(len(observer.gaps), 1)
+        self.assertEqual(observer.gaps[0]["to_block"], 5994)
+        self.assertEqual(observer.last_processed_block, 5994)
+
+        # Positions must have postgap_healthy_seen reset
+        self.assertFalse(observer.positions[(mid_a, borrower_a)]["postgap_healthy_seen"])
+        self.assertFalse(observer.positions[(mid_c, borrower_c)]["postgap_healthy_seen"])
+
+        # Simulate restart: new observer instance loading from disk
+        obs_restarted = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir,
+            max_archive_gap_threshold=4000,
+            skip_head_offset=5
+        )
+        self.assertEqual(obs_restarted.last_processed_block, 5994)
+        self.assertEqual(len(obs_restarted.gaps), 1)
+        obs_restarted.markets = dict(observer.markets)
+        obs_restarted.positions = dict(observer.positions)
+
+        # Mock block 5995: mid_a drops to HF < 1 on first postgap evaluation -> b0_censored = True
+        log_5995 = [{
+            "address": shadow.MORPHO_BLUE, "blockNumber": hex(5995), "transactionIndex": "0x0", "logIndex": "0x0",
+            "blockHash": "0x" + "a1"*32, "transactionHash": "0x" + "t1"*32,
+            "topics": [shadow.TOPIC_BORROW, mid_a, "0x" + "00"*12 + borrower_a[2:], "0x" + "00"*12 + borrower_a[2:]],
+            "data": "0x"
+        }]
+        market_state_hex = (
+            (0).to_bytes(64, "big") +
+            (1000 * shadow.WAD).to_bytes(32, "big") +
+            (1000 * shadow.WAD).to_bytes(32, "big") +
+            (1700005995).to_bytes(32, "big")
+        ).hex()
+        pos_state_a = (
+            (0).to_bytes(32, "big") +
+            (1000 * shadow.WAD).to_bytes(32, "big") +
+            (1 * shadow.WAD).to_bytes(32, "big")
+        ).hex()
+        raw_mc3_5995 = make_mc3_result_hex([
+            (True, f"0x{1700005995:064x}"),
+            (True, f"0x{(1000 * 10**36):064x}"), # mid_a price drops
+            (True, "0x" + market_state_hex),
+            (True, "0x" + pos_state_a)
+        ])
+
+        def rpc_5995(method, params, **kwargs):
+            if method == "eth_getLogs":
+                return log_5995
+            elif method == "eth_getBlockReceipts":
+                return [{
+                    "transactionHash": "0x" + "t1"*32, "blockNumber": hex(5995), "blockHash": "0x" + "a1"*32,
+                    "gasUsed": "0x186a0", "effectiveGasPrice": "0x3b9aca00", "l1Fee": "0x0"
+                }]
+            elif method == "eth_call":
+                return respond_mc3(5995, params[0]["data"], {"01"*20: 1000 * 10**36, "02"*20: 2000 * 10**36})
+            return []
+
+        with patch.object(self.gate, "rpc_call", side_effect=rpc_5995):
+            obs_restarted.process_block(5995)
+
+        # borrower_a transitioned to HF < 1 on postgap, must be marked b0_censored = True!
+        b0_rec_a = obs_restarted.b0_transitions.get((mid_a, borrower_a))
+        self.assertIsNotNone(b0_rec_a)
+        self.assertTrue(b0_rec_a["b0_censored"], "First post-gap evaluation without observing healthy state must be censored")
+
+        # In later block 6000: mid_c is touched and observed healthy first (HF = 1.7)
+        log_6000 = [{
+            "address": shadow.MORPHO_BLUE, "blockNumber": hex(6000), "transactionIndex": "0x0", "logIndex": "0x0",
+            "blockHash": "0x" + "a2"*32, "transactionHash": "0x" + "t2"*32,
+            "topics": [shadow.TOPIC_SUPPLY_COLLATERAL, mid_c, "0x" + "00"*12 + borrower_c[2:], "0x" + "00"*12 + borrower_c[2:]],
+            "data": "0x"
+        }]
+
+        def rpc_6000(method, params, **kwargs):
+            if method == "eth_getLogs":
+                return log_6000
+            elif method == "eth_getBlockReceipts":
+                return [{
+                    "transactionHash": "0x" + "t2"*32, "blockNumber": hex(6000), "blockHash": "0x" + "a2"*32,
+                    "gasUsed": "0x186a0", "effectiveGasPrice": "0x3b9aca00", "l1Fee": "0x0"
+                }]
+            elif method == "eth_call":
+                return respond_mc3(6000, params[0]["data"], {"01"*20: 1000 * 10**36, "02"*20: 2000 * 10**36})
+            return []
+
+        with patch.object(self.gate, "rpc_call", side_effect=rpc_6000):
+            obs_restarted.process_block(6000)
+
+        self.assertTrue(obs_restarted.positions[(mid_c, borrower_c)]["postgap_healthy_seen"])
+
+        # Then at block 6001: mid_c price drops -> genuine liquidation transition!
+        log_6001 = [{
+            "address": shadow.MORPHO_BLUE, "blockNumber": hex(6001), "transactionIndex": "0x0", "logIndex": "0x0",
+            "blockHash": "0x" + "a3"*32, "transactionHash": "0x" + "t3"*32,
+            "topics": [shadow.TOPIC_BORROW, mid_c, "0x" + "00"*12 + borrower_c[2:], "0x" + "00"*12 + borrower_c[2:]],
+            "data": "0x"
+        }]
+
+        def rpc_6001(method, params, **kwargs):
+            if method == "eth_getLogs":
+                return log_6001
+            elif method == "eth_getBlockReceipts":
+                return [{
+                    "transactionHash": "0x" + "t3"*32, "blockNumber": hex(6001), "blockHash": "0x" + "a3"*32,
+                    "gasUsed": "0x186a0", "effectiveGasPrice": "0x3b9aca00", "l1Fee": "0x0"
+                }]
+            elif method == "eth_call":
+                return respond_mc3(6001, params[0]["data"], {"01"*20: 1000 * 10**36, "02"*20: 1000 * 10**36})
+            return []
+
+        with patch.object(self.gate, "rpc_call", side_effect=rpc_6001):
+            obs_restarted.process_block(6001)
+
+        b0_rec_c = obs_restarted.b0_transitions.get((mid_c, borrower_c))
+        self.assertIsNotNone(b0_rec_c)
+        self.assertFalse(b0_rec_c["b0_censored"], "Position observed healthy postgap before transitioning must NOT be censored")
+
+    def test_r2_counterexample_7_heartbeat_unknown_stall_and_clean_exit(self):
+        """Counterexample 7: Heartbeat UNKNOWN_STALL when head is stale, and budget exhausted terminal exit."""
+        observer = shadow.MorphoBlueShadowObserver(
+            gate=self.gate,
+            out_dir=self.out_dir,
+            runtime_dir=self.runtime_dir
+        )
+        observer.last_processed_block = 1000
+        observer.last_head_read_time = 0.0  # never read or stale
+
+        observer.write_heartbeat()
+        hb = json.loads((self.runtime_dir / "heartbeat.json").read_text(encoding="utf-8"))
+        self.assertEqual(hb["gap_status"], "UNKNOWN_STALL")
+        self.assertTrue(hb["head_stale"])
+        self.assertFalse(hb["data_fresh"])
+
+        # Terminal stop on budget exhaustion
+        with patch.object(self.gate, "rpc_call", side_effect=shadow.HttpBudgetExhaustedError("BUDGET_EXHAUSTED")):
+            observer.catchup_to_head(1005)
+            self.assertTrue(observer.stop_requested)
+            self.assertEqual(len(observer.gaps), 0, "Budget exhausted must not record fake gap")
+
+        # Test every-poll heartbeat during run loop (Requirement: P1-ADDENDUM-1256Z-CN)
+        hb_calls = 0
+        original_write_hb = observer.write_heartbeat
+        def counting_hb():
+            nonlocal hb_calls
+            hb_calls += 1
+            original_write_hb()
+
+        poll_heads = ["0x3e8", "0x3e9", "0x3ea"]
+        head_idx = 0
+        def fake_rpc(method, params, **kwargs):
+            nonlocal head_idx
             if method == "eth_blockNumber":
-                return hex(150)
-            return None
+                if head_idx < len(poll_heads):
+                    res = poll_heads[head_idx]
+                    head_idx += 1
+                    return res
+                return "0x3ea"
+            elif method == "eth_getLogs":
+                return []
+            return "0x0"
 
-        def mock_process_block_dur(b):
-            obs_dur.last_processed_block = b
-            obs_dur.blocks_processed += 1
-            obs_dur.last_success_at_utc = dt.datetime.now(dt.timezone.utc).isoformat()
-            clock.advance(1.8)
+        with patch.object(observer, "bootstrap_universe"):
+            with patch.object(self.gate, "rpc_call", side_effect=fake_rpc):
+                with patch.object(observer, "write_heartbeat", side_effect=counting_hb):
+                    with patch("time.sleep", return_value=None):
+                        # Force stop after 3 polls
+                        observer.stop_requested = False
+                        def stop_after_3():
+                            counting_hb()
+                            if hb_calls >= 3:
+                                observer.stop_requested = True
+                        with patch.object(observer, "write_heartbeat", side_effect=stop_after_3):
+                            observer.run(max_duration_sec=30.0)
 
-        with patch("time.time", side_effect=clock.time), \
-             patch("time.sleep", side_effect=clock.sleep), \
-             patch.object(self.gate, "rpc_call", side_effect=mock_rpc_dur), \
-             patch.object(obs_dur, "bootstrap_universe", return_value=None), \
-             patch.object(obs_dur, "process_block", side_effect=mock_process_block_dur), \
-             patch.object(obs_dur.candidate_lock, "acquire", return_value=None), \
-             patch.object(obs_dur.candidate_lock, "release", return_value=None):
-            obs_dur.run(max_duration_sec=15.0)
-
-        self.assertEqual(obs_dur.blocks_processed, 10)
-        self.assertEqual(obs_dur.last_processed_block, 110)
-
-        obs_stop = shadow.MorphoBlueShadowObserver(gate=self.gate, out_dir=self.out_dir, runtime_dir=self.runtime_dir)
-        obs_stop.last_processed_block = 100
-        processed = []
-        def mock_process_block_stop(b):
-            processed.append(b)
-            obs_stop.last_processed_block = b
-            if b == 102:
-                obs_stop.stop_requested = True
-
-        with patch.object(obs_stop, "process_block", side_effect=mock_process_block_stop):
-            obs_stop.catchup_to_head(120, max_blocks=10)
-
-        self.assertEqual(processed, [101, 102])
-        self.assertEqual(obs_stop.last_processed_block, 102)
+        self.assertGreaterEqual(hb_calls, 3, "Heartbeat must be emitted unconditionally on every poll cycle")
+        hb_final = json.loads((self.runtime_dir / "heartbeat.json").read_text(encoding="utf-8"))
+        self.assertIn("timestamp_utc", hb_final)
+        self.assertIn("head_block", hb_final)
+        self.assertIn("lag_blocks", hb_final)
+        self.assertIn("head_stale", hb_final)
 
 
 if __name__ == "__main__":

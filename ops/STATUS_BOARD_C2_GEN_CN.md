@@ -65,3 +65,5 @@
 - 2026-10-13T12:56:51.251182+00:00 一级12:56 P1补充已落spec/验收：每poll head/lag HB、84KB真实Gate408后二分缩payload。12564 high当前仍跑且run旧10s gate待收尾验，9149 medium S0并行；不提前PASS/不改正在写的source或production，最终deadline00Z保持。
 
 - 2026-10-13T13:14:22.854317+00:00 S0首轮9149实反例REJECT（empty pending恢复卡住/坏journal忽略/HB临时文件竞争/新增unlink），high37599/38026（medium失败后升档）本地R2接续。生产13:12原2133741/908277/2684789均在，已2400小时闸暂停（13:09HB），cp17→40，非卡死不重启/回退offset。P1 high12564仍在途，最终deadline00Z。
+
+- 2026-10-13T13:27:57.782482+00:00 P1-R2 12564两轮部分接受：二级30/OK、真实Gate84KB2s408→42KB×2/188decoded模拟5.20s，每poll HB已核；3line小修sockettimeout/rawIO后final a01d5f40研究入ART未部署。wholeblock事务/hash/旧c158等价未证；stage只读准备47762/48620 medium接续（root审后启动，禁worker后台杀停）。S0 high37599/38026并行，生产c158原PID不动，最终两机<150/30min deadline00Z。

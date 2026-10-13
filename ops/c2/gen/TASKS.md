@@ -234,3 +234,6 @@
 
 | 2026-10-13T13:14:22.854317+00:00 | S0-BATCH-PROGRESS首轮验收 | agy medium/c2实际入口+并发反例 | 9149/9520已退出；29613560/e80d0c34 | REJECT-1：empty pending不commit/坏journal忽略/HB竞争/新增unlink；保留方向不合入；13:12生产明确2400cap暂停非卡死 | REPORT-S0-BATCH-PROGRESS-ACCEPT.md |
 | 2026-10-13T13:14:22.854317+00:00 | S0-BATCH-PROGRESS-R2 | agy gemini-3.8-flash-high（首medium三实反例失败一次+删除硬线，允许升档） | 原独立wt；37599 PPID1/守护38026 PPID1；截止14:15Z | RUNNING：仅local/mock空pending提交/坏journalfailclosed/archive/HB单writer/durable输出/非空exactlyonce，第二轮仍部分收口；禁生产/RPC | SPEC-S0-BATCH-PROGRESS-R2-CN.md |
+
+| 2026-10-13T13:27:57.782482+00:00 | OBS-PERF-P1-CODE-R2两轮收口 | agy high/c2独立30tests+84KB真实Gate clockmock | 12564/13686退出；R2 4e2e446b→二级3line最终a01d5f40 | PARTIAL ACCEPT：PRE/raw/real408/everypoll本地已证；30/.227s、84k→42k×2/188decoded；wholeblock事务/hash/旧c158等价未证，不部署/不第三轮同spec | REPORT-OBS-PERF-P1-CODE-R2-ACCEPT.md |
+| 2026-10-13T13:27:57.782482+00:00 | OBS-PERF-P1-STAGE-PREP | agy gemini-3.8-flash-medium（独立验证准备默认） | 合法gap-probe wt只harness；47762 PPID1/守护48620 PPID1；截止14:00Z | RUNNING：只写Mac660s只读driver/2000PRE/RSS300/独立head+receipt，禁真正RPC/后台长跑，二级审后自行起 | SPEC-OBS-PERF-P1-STAGE-PREP-CN.md |
