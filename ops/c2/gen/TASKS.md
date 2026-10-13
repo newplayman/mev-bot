@@ -297,3 +297,16 @@
 | 2026-10-13T19:25Z | S0-NATIVE-WAIT-DIAG二级验收 | medium63359退出；独立33.363s/3进程/min1.00054 | 有限peer反例S0首等28.245s已证，947全部因果UNKNOWN | REPORT-S0-NATIVE-WAIT-DIAG-ACCEPT.md |
 | 2026-10-13T19:25Z | S0-NATIVE-WAIT-FIX独立runtime实现 | agy medium新任务默认；诊断已收口 | PID77558/guard78692 PPID1；deadline20:00Z | RUNNING，仅S0/puremock，不改S1/observer/生产 | SPEC-S0-NATIVE-WAIT-FIX-CN.md |
 | 2026-10-13T19:25Z | S1冒烟授权终审 | 一级19:14核过，仅改用户贴起→10/14T23:59Z窗口 | WAIT_USER_T2_C112；二级不自行开批/不改钱路径，真实smoke0笔 | S1-SMOKE-R4-USER-AUTH-TEXT.md末节 |
+
+| 2026-10-13T19:54Z | S0-WATCH-408-PROGRESS-FIX-R2网络重试1 | high71514非质量grpc2首次断线；partial冻结 | high95152/guard95543 PPID1、20:10Z；同第二质量轮，未PASS/未部署 | DATA/408/r2/network-retry-1 |
+| 2026-10-13T19:54Z | G1工程资格初检查表 | 二级轻核P3/raw/file SHA | INITIAL PARTIAL，10/16截止；旧≥3前置取消，待真实smoke/流锚/全量HF评估 | G1-ENGINEERING-QUALIFICATION-CN.md |
+| 2026-10-13T19:54Z | G2合约独立安全复核 | agy medium默认；不是合约作者 | QUEUED自动派发守护5743，空95152/77558之一即启；workerPID见DATA/worker.pid、目标21Z/总10/15 06Z | SPEC-G2-CONTRACT-INDEPENDENT-REVIEW-CN.md |
+| 2026-10-13T19:54Z | G3相邻机会四表 | 单项agy medium≤1天 | SCOPE_READY，10/18截止，在S0修复/G2之后 | G3-READONLY-SCOPE-CN.md |
+| 2026-10-13T19:54Z | B.0-2参数实现 | 用户已批，真钱代码交t2-c112/codex | WAIT_SMOKE_CLOSE；minProfit/40%/监控241已批，当前manifest冻结勿动 | PROTOCOL19:49Z/BASE-RPC-DUAL-TRACK-PLAN-CN.md |
+| 2026-10-13T19:54Z | B.0-3 RPC双轨≤$20/月 | 已批方案，官方文档查证 | PLAN_READY；开户/付款/提供商硬限額由用户，未付费接入 | BASE-RPC-DUAL-TRACK-PLAN-CN.md |
+| 2026-10-13T19:54Z | B.0-5内容型复验 | 用户已批 | 替代65min；独立审+golden fixture+真实最小交易，SHA绑定保持 | PROTOCOL末节 |
+
+| 2026-10-13T20:00Z | S1-SMOKE-R5最高优先预算修复 | t2-c112派/root/s1_r5_budget codex luna high（指定真钱代码例外） | RUNNING前台shell10503/guard10471，模型PID未暴露；目标21Z、全验预飞原文00:30Z | ops/t2/c112/SPEC-S1-SMOKE-R5-BUDGET_CN.md |
+| 2026-10-13T20:00Z | G2独立审排队更正 | R5新P0优先 | PAUSED_QUEUE/WAIT_R5_PRIORITY；guardian5743已TERM，无G2worker；不是生产停止 | SPEC-G2-CONTRACT-INDEPENDENT-REVIEW-CN.md |
+| 2026-10-13T20:00Z | S0-NATIVE-WAIT-FIX首轮验收 | medium77558退出/二级8tests过 | REJECT-1：过deadline仍commit/原ITIMER被取消；不部署 | REPORT-S0-NATIVE-WAIT-FIX-R1-ACCEPT.md |
+| 2026-10-13T20:00Z | S0-NATIVE-WAIT-FIX-R2 | 首medium实际反例失败后升agy high | QUEUED guard13264 PPID1，95152退出后启、workerPID见DATA/r2；目标20:45Z | SPEC-S0-NATIVE-WAIT-FIX-R2-CN.md |

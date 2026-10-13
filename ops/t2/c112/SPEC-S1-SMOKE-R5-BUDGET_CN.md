@@ -1,0 +1,18 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+Do NOT use run_in_background / background shells; run everything in the foreground and finish.
+一级19:54Z S1-SMOKE-R5最高优先，代码+独立复核+一次只读预飞+授权原文须2026-10-14T00:30Z前交。t2-c112派codex gpt-6-luna high（用户指定真钱发送代码例外），本任务只写代码+mock测试，禁止签名/广播/部署/生产启停/读取钱包私钥/删除/KEY2。不要执行R4或自动接续它的真实授权。
+ART=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3
+BASE=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004
+DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-r5-budget-20261013
+独立WT由t2在BASE/wt-*创建，仅自身文件，保留所有已存在改动，不reset/删/改他人分支。三级报告实际workerPID/档位/守护。尽量21:00Z交码，留独立复核与预飞时间；不做未要求的参数改码。
+必读ops/c2/gen/INBOX.md末节19:54Z，PROTOCOL末节19:49Z，ops/t2/c112/REPORT-S1-SMOKE-R4.md，ops/c2/gen/S1-SMOKE-R4-USER-AUTH-TEXT.md末节（只读，不改R4原文）。
+冻结基准bd6ce2360b320a85fddbd7577b2cba6d8c68adbe：sender.py SHA822fd1382e827f3ad00e0e2e9adeb9f6240e025d2da8f7fcd661b65e8fe24dd6；prelaunch_check.py SHA3b52ef6c32740152f6d96933857b2cff4b4e436a4962583cb6bc3d56824985b3。
+R4已正确BLOCKED，无签名/广播/新增RPC；R3账本198/250余52，旧profile S1-SMOKE-EXEC-R3-20261013T1352Z必须只读保留，不重置/删/借用。新profile固定S1-SMOKE-EXEC-R5-20261013T1954Z，limit300，新ledger/raw路径。配置预算相关字段可出补丁模板（不改生产）。当前所有R4配置/manifest/目标/gas/calldata/策略代码维持冻结；R5只更改预算与轮询所必须项，重新钉SHA+manifest。
+1 sender.py/prelaunch_check.py支持严格授权R5 300profile及持久新ledger，不能放开任意profile/limit调高；错profile/limit/path/坏账failclosed。对旧R3禁止写，不得把不同profile初始化覆盖同路径；路径不允许R3ledger，已有不一致拒绝。
+2 每笔sign_transaction之前硬闸：remaining>=单笔完整路径硬上界70+收尾保留12，82不足即不签/STOP；边界81拒82可通过检查。上界70须覆盖实际发送/receipt/15确认/trace正常/失败分支并有限poll，不把建议常量当未证明上界；不能未收尾再签下一笔。并发账本或preflight消耗后须签前重读/原子检查，不以CLI先检查代替代码闸。
+3 确认深度仍15块，head/receipt轮询>=2s而非每秒，所有实际请求（失败亦计）走整机共享<=1rps免费publicnode/drpc；禁key2/新付费端点。receipt待回执上界/timeout后UNKNOWN+STOP，预算耗尽收尾UNKNOWN+STOP，不能补0/吞异常/无限重试。所有发送期calls共享同R5预算；无签前预留则拒绝签名。
+4 tests真实发送入口mock签名/广播sentinel，证明budget不足0sign0send、边界82、重读消耗、收尾耗尽UNKNOWN+STOP、旧R3file字节SHA不变、R5重启续账/错误profile/错limit/初始化不覆盖R3、poll>=2s与15块，所有其他预算/fee/codehash/nonce/ledger/日闸回归完整stdout+exit。
+其余sender逻辑/gasLimit200000/maxFeePerGas/fee caps/nonce策略/合约/市场/calldata/value0一律不改；B.0-2新minProfit/40%/241已批但须冒烟收口后另任务，现在不能夹带。
+真实owner/nonce/余额/codehash/L1fee只读预飞由二级在新暂存新profile之后做；三级不SSH/RPC/读任何key。所有测试纯离线持久fixture外置，不TemporaryDirectory自动清理/unlink/rmtree。
+交DATA/REPORT_CN.md<=40行、精确diff/SHA/blob/实际tests.stdout+exit、可复跑mockdriver/边界反例；不要提交/合ART/部署或宣独立复核已通过，二级独立审。需要修改超scope先标UNKNOWN/说明，不能暗改R4 manifest。
+新SHA验收后由c2做独立复核ACCEPT+真实录制golden fixture回放+一次签前只读PASS，不等65min。R5授权原文由c2起草，只差新SHA、300profile/新ledger、R5轮次ID，窗口仍至2026-10-14T23:59Z，提交一级终审后才用户本人t2重贴；本派活不是真钱授权。
