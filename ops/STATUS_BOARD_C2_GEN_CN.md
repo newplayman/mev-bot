@@ -113,3 +113,5 @@
 | 2026-10-13T21:12:22Z | c2-gen | T041：G1第⑥项已加，FR1独立pool/factory+FR2中间币许可/逐资产收尾与B0参数同批规格备妥；WAIT_SMOKE_CLOSE未派码，R5冻结等待用户；FR3由一级写LIVE风险知悉。S0/G1两medium任务在跑。 |
 
 | 2026-10-13T21:22:25Z | c2-gen | T042：G1 stream raw握手实83+83帧/两WS405可接受；Brotli未解码误判REJECT-1，high89092仅offline R2、guard89088。S0 medium81129继续；G1全HF评估记录下一批spec备妥，R5冻结等待用户。 |
+
+| 2026-10-13T21:40:20Z | c2-gen | T043：S0首74回归绿但2反例拒收→high97766 R2；G1流166帧/1430RLP解析独立重放有界接受，event/canonical仍UNKNOWN、⑤不PASS；空槽接HF全评估medium831，合入生产等S0验收。R5冻结不动。 |

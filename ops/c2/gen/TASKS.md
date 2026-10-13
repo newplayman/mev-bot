@@ -333,3 +333,7 @@
 | 2026-10-13T21:22:25Z | G1-stream首轮验收 | medium81138退、二级rawSHA+Brotli真实反例 | 握手/raw有界ACCEPT，binary未解码/policyAND/付费必选论REJECT-1 | REPORT-G1-STREAM-SOURCE-DIAG-R1-ACCEPT.md |
 | 2026-10-13T21:22:25Z | G1-stream R2 | agy high：medium同任务质量失败一次 | PID89092/guard89088；22Z，只offline原bytes不新WS/RPC/生产；二次后部分接受不第三 | SPEC-G1-STREAM-SOURCE-DIAG-R2-CN.md |
 | 2026-10-13T21:22:25Z | G1④全HF评估ledger | 默认medium下一空槽/S0恢复后 | SPEC_READY/WAIT_S0_FIX/WAIT_SLOT，无新RPC/策略改动；全所观察HF<1与241覆盖分开 | SPEC-G1-HF-EVALUATION-LEDGER-CN.md |
+
+| 2026-10-13T21:40:20Z | S0-watch-worker首验 | medium81129退；二级74tests+2actual counter | REJECT-1 unknownAPI60s循环/崩溃9计0，未合/未部署；high97766/guard97762同R222Z | REPORT-S0-WATCH-WORKER-EXIT-R1-ACCEPT.md / SPEC-S0-WATCH-WORKER-EXIT-R2-CN.md |
+| 2026-10-13T21:40:20Z | G1-stream R2独立终验 | high89092退/driver独立0.102s | 两轮有界部分ACCEPT：166帧/1430RLP锚已证，真实event/canonical/提前量UNKNOWN；不第三、不资格PASS | REPORT-G1-STREAM-SOURCE-DIAG-R2-ACCEPT.md |
+| 2026-10-13T21:40:20Z | G1④HF<1评估ledger实现 | agy medium默认独立scope | PID831/guard827、23Z；本地先并行，合入生产等S0诊修验收，不扩大监控或策略 | SPEC-G1-HF-EVALUATION-LEDGER-CN.md |

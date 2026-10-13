@@ -23,3 +23,5 @@ B.0-2落地排队：真实冒烟收尾后取早退revert实际费用（含L1 fee
 Denim迁移登记：官方表Sepolia Scheduled 2026-10-21、Mainnet Planning November 2026无具体日；将以200ms规范块/秒5块取代Flashblocks。现在不改S1 R5的15块确认/2s轮询或observer；10/21之后先只读Sepolia评估块语义、transmit日志/receipt/reorg、费用/出价和P7落位，再由一级决定主网迁移，未经主网上线不能把5块/秒当当前参数。[官方Denim说明](https://docs.base.org/upgrades/denim/overview)
 
 2026-10-13T21:18Z 首WS诊断二级验收：raw mainnet/sepolia各83帧/约16s免费握手成功、原SHA已核；base.org两个WS端点405。原binary为Brotli，首三级未解码，二级首frame实际解出index/base.timestamp/metadata.block_number/diff.transactions；全帧与真实transmit尚待离线R2。只说明当前诊断连接能接收，不将raw nodeoperator流作为生产应用入口；其他免费Flashblocks-aware provider可用性UNKNOWN，不限死Alchemy。付费切换保持“免费报错 OR HF<1.03”，不采用首报告AND。[官方流用途及字段](https://docs.base.org/base-chain/api-reference/flashblocks-api/flashblocks-api-overview)
+
+2026-10-13T21:40:20Z 第二轮离线解析已独立重放：166完整Brotli帧、1430raw交易RLP/Keccak调用锚可得，记录无receipts/logs；没有逐帧recvUTC/canonical/提前量证明。其他provider免费档UNKNOWN；不把raw可读转成生产直连或付费接入批准，原trigger OR及硬cap条件不变。

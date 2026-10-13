@@ -18,3 +18,5 @@
 Denim后续只读迁移待办：10/21 Sepolia后评估；当前主网仍按现工程，G1⑤真实流来源仍需实证，不将计划升级当已上线，见RPC双轨方案末节/官方链接。
 
 F-R3按用户现行发行方代理许可：不新增“一律排代理”过滤。发行方升级/暂停/黑名单等残余风险由一级写入LIVE信封由用户知悉承担，不推断异常最多亏gas；第⑥项不能替代这项风险告知。后续批次规格见SPEC-S1-POST-SMOKE-B0-FR-CN.md，现仅准备未派码。
+
+2026-10-13T21:40:20Z G1⑤流诊断两轮收口：二级独立83+83帧完整Brotli复原、1077+353 RLP调用意图锚，既有rawSHA不变；不是应用provider真实transmit/规范块对照。recvUTC/提前量仍UNKNOWN，资格不PASS，见REPORT-G1-STREAM-SOURCE-DIAG-R2-ACCEPT.md。G1④本地实现已并行派default medium831/guard827，独立WT，合入/生产整合等S0 watch R2验收；不扩监控241或改策略。
