@@ -51,3 +51,5 @@
 | 2026-10-12T21:55:00Z | Polygon(137)次级普查配置+启动 | agy flash-medium(默认档);**窗口由 6h 缩为 2h(10/11 12–14Z)**:实测每块回执≈590KB(65 tx/块),6h≈10.8k 块≈6.4GB 超 3GiB 上限且挤占 U26D(余23G);2h≈3.6k 块≈2.1GB;3 个免费RPC(publicnode/drpc/1rpc) | POLY/SPEC.md / agy PID 85814 / 守护 PID 85953 | RUNNING | POLY/REPORT.md |
 | 2026-10-12T22:27:00Z | POLY agy 验收 | 二级直查 U26D:code_poly 含 137 配置(保留 drpc max_range100/1rps1.5 + 1rpc max_range10 rps1.0,publicnode 因 getLogs 403 被剔除)、poly_plan.json 与 run_poly.sh 与 SPEC 一致、`nc_launch` PID 2522374 存活(agy 退出未带走进程),stage2 800/4110(2h≈4110 块),盘余 23G | agy flash-medium 一次 | PARTIAL_ACCEPTED:配置/启动正确;缺 POLY/REPORT.md 交付物,不再追(二级已直查证据) | POLY/ |
 | 2026-10-12T22:27:00Z | Polygon 普查守护 | guard_remote_pid.sh u26d 2522374(8h 超时 [BLOCKED]) | 本机 | RUNNING | guards/ |
+| 2026-10-13T03:05:00+08 | Polygon 终判 | 阶段3 COMPLETE;55 笔循环、top1 合约 0.89、trimmed≈\$20/h | - | **放弃**(REPORT-NC_POLY.md) | NC3/result_poly.json |
+| 2026-10-13T03:10:00+08 | Avalanche(43114)普查配置+启动 | agy flash-medium(默认档,首次);6h窗10/11 12–18Z(C链块稀疏≈2.4KB/块,产物<100MB);publicnode 为唯一支持 getBlockReceipts 的免费端点;spec 强调缺 REPORT.md=失败 | AVAX/SPEC.md / agy PID 90854 / 守护 | RUNNING | AVAX/REPORT.md |
