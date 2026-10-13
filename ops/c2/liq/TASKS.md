@@ -162,3 +162,6 @@
 | 2026-10-13T09:37Z | C036-POP medium3107ca1e首轮实际CLI零DB核验/关联、缺字段填0，升high补真正流水线/端到端小样本；4条仅合成不是SSH实证 | agy gemini-3.8-flash-high；升档理由同medium首轮空主入口/缺腿闸失败 | 82929/guard83835/deadline83844；09:55Z/20min | RUNNING；验后另后台启动单，不模型陪跑长计算，总14Z | specs/C036-POP-SCRIPT-R2.md；REPORT-C036-POP-SCRIPT-R1.md |
 | 2026-10-13T09:31Z实际派发，来源一级08:35/08:45Z | C038-L授权钉重建程序/来源，prepare当日重建、跨日不丢累计、窗至10/16 23:59Z；今日演练+明日時钟测试；③不fallback重发/最坏gas，④dRPC读取/IP预算代码验证 | t2-liq codex luna资金路径例外 | tmux liq，待REPORT-C038-L；10:30Z截止 | DISPATCHED；用户本人≥11:40Z回贴授权前，不动feed/录制/批次。rh_official鉴权来源一级实测关闭②，c2未提交任何字节 | specs/C038-L-LONG-AUTH.md / MSGLOG09:31:14Z |
 | 第二轮14:22Z证据复核 | C038-L生产路径51/51、20/20、真实4833s同SHA；timer本地路径判断误FAIL已更正，v5+自检+39SHA已写 | 既有t2-liq codex资金路径例外，c2只读核/mock审计 | 40484 timer已交原JSON，不重演 | ESCALATE一级终审；manifest75893841/config05ca8b4a；待用户本人贴授权 | REPORT-C038.md / REPORT-T011.md |
+
+| C036-POP截止部分 | 脚本6f46d485/root26PASS、启动medium33145、resume medium19922/675d617e；875/938056，STALE_HEAD暂停；43/28/27/16及五额外同两池对账 | agy短单+AMD自有背景nice19≤4GiB/oom1000，来源一级07:55 | 所有AMD作业退出，deadline14Z已过；未续跑 | ESCALATE部分并R046，经济频率/原23/q UNKNOWN | REPORT-C036-POP-FINAL-PARTIAL.md / T012 |
+| 2026-10-13T15:00Z | C038-L今日RH端断开去重统计+timer本地摘要离线回归，不重演不改生产 | agy gemini-3.8-flash-medium（新任务首次medium） | worker23621，启动器23618已退；退出守护25004/截止守护24640，15:25Z | RUNNING；启动器退出通知已辨，不冒充完成 | specs/C038-L-FEED-READONLY-AUDIT.md |
