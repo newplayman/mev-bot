@@ -180,3 +180,5 @@
 | 2026-10-13T03:5xZ | S1-P7-v4 验收 | codex / c2 | d78d4d5e | ACCEPT：106/106、S0 98 通过；三档通过数 8 / 23 / 27；白名单按完整地址匹配（cbETH / wstETH / cbBTC），weETH 待用户；test_sender 未被削弱。部署清单与要重钉的 SHA 已写进 S0-FIX-DEPLOY-PENDING.md | REPORT-S1-P7-V4.md |
 | 2026-10-13T05:2xZ | Base 链成本核算（用户 05:00Z 口径） | c2 | 060c8fae | 完成：专用 RPC $0、专用机 $0（新机与 RH 共用，Base 约占 18% 内存；最坏全额 $295/年）< S1 +$6.0k/年 → 保留。新机 s0_continuous RSS 248→564 MB，观察中 | REPORT-G5-S1-VIABILITY.md 末节 |
 | 2026-10-13T05:2xZ | G5-d：S1 年收益只按过静态闸的市场重算（23 / 27 / 30 / 全部），必须先复现 G5-c 的 +$6,027 | agy flash-medium | wt-gen-c112-g5c / PID 72391 | 运行中 | g5d/ |
+| 2026-10-13T05:3xZ | S1-P7-v5：cbBTC / weETH 放宽 + 日 gas 合计 $50（$20 / $30）；余额线 / 止损不改；矩阵目标 30/30（用户 §12，一级 05:15Z） | codex t2-c112 | tmux 已送达；报告守护 83674 | 运行中 | SPEC-S1-P7-V5_CN.md |
+| 2026-10-13T05:3xZ | S1 冒烟准备规格（已写好，v5 验收后再派）：sender 加 --smoke / --stop-before-sign（发送端代码 → codex）；新机暂存目录演练到签名前，直验生产输入，不签名不广播 | codex t2-c112（排队） | — | 待 v5 | SPEC-S1-SMOKE-PREP_CN.md |
