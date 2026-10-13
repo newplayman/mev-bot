@@ -1,0 +1,15 @@
+[ESCALATE] C-OBS-STALL 首轮验收退回，按05:55Z裁决修订（2026-10-13T05:52:07Z）
+- 二级已独立核实新机52526187/U26D52526120停滞；原始heartbeat见DATA/gen/c2/c112/observer-stall-20261013/parent-*-heartbeat.json。
+- 已抽查new_host_first_stall.txt与u26d_first_stall.txt：两机首个失败均为publicnode eth_getTransactionReceipt HTTP403、Archive requests require a personal token；随后base_org getLogs429导致耗尽。
+- 首版ba554a09be仅区分泛archive403与跳链头，没解决链头receipt403；gen_c112_base_shadow.py:1064仍取单笔receipt，不能部署。
+- 首版mock二级复跑10项OK，只证明既有测试范围，没覆盖最新裁决要求的方法回退；日志parent-review/unittest-r1.log。
+- 免费getLogs探针仅证明所测head−5000可用/head−10000拒绝，不能推成所有深度的精确阈值或全时可用性。
+- 一级最新实测线索：publicnode getBlockReceipts200、drpc单笔receipt200；二级下一轮要求非latest固定块和约5k窗口再核。
+- 首版报告另存REPORT-OBS-STALL-AGY-R1.md；原始U26D key2计数6/CU401须按时间溯源，不声称本轮花费或违规。
+- 修订要求：publicnode按块receipt+drpc单笔回退；方法×深度403分类；端点与主机合计速率限制；保留cursor/gap/链头新鲜度。
+- 部署前必须当前链头连续实跑≥10min、lag持续<150、至少1个Morpho事件块；不足不得写PASS。
+- 用户本轮预授权：满足实跑条件后可先恢复U26D1463113，正常观察30min再新机438283；仅observer，不碰2133741/908277。
+- 二级将先验收候选与原始实跑日志，再按预授权条件实施；三级本单仍禁止改/停现有生产observer。
+- 缺口52526188至恢复块必须显式UNBACKFILLED_GAP；U26D起点按其真实cursor52526120单列；免费归档可行性另≤20请求，不阻塞条件达标后的部署。
+- 冒烟配置路径已更正并发现live=false/旧$4配置，详REPORT-C112-SMOKE-PREP-R1.md；首个chainId403与receipt403不混作同方法。
+- 原始数据保留；停滞时段无输出不能证明无清算，S0/7d新鲜性待恢复后重积有效样本。

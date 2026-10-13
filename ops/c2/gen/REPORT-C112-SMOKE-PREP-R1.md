@@ -1,0 +1,14 @@
+[BLOCKED] S1-SMOKE-PREP 首轮部分交付验收与配置路径更正（2026-10-13T05:52:07Z）
+- luna执行器10769已退出，exit-code=0仅代表进程正常退出；三级报告首行BLOCKED，任务未通过。
+- 二级独立复跑候选：S1 Ran 114 tests in 1.239s / OK；S0 100 passed in 2.89s；日志 DATA/gen/c2/c112/s1-smoke-prep-luna-20261013/parent-review/。
+- 二级逐文件核三级暂存核对记录：29个blob与当前候选worktree一致；artifact SHA256 df62ebaf4ed02bd0189ae030162fb1e7f9394a87aaf0cc731221c556f415aa5b一致。
+- 未合入候选sender：smoke_stop_before_sign（sender.py:101）对chain_state/transaction写UNKNOWN并无条件BLOCKED；--smoke拒绝进入签名路径，未实现所需固定块eth_call、nonce绑定、完整发送与回执。测试通过不证明任务A完成。
+- prelaunch与sender的远端FileNotFoundError已核：规格写的~/base/c112-s1/config.json确实不存在，不能据此说新机没有任何配置。
+- 二级05:47:48Z发现候选~/base/c112/repo/tools/base_liq/sender/s1_config.live.json存在，SHA256=95628b0c7512412c2b77b43386a330371532b44d77e60e05e226451c53f6c756。
+- 该候选含目标合约0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF、chain_id8453、live=false、daily_gas_limit_usd4、work_dir~/base/c112-s1；其实际运行用途待核，不修改生产配置或抬高限额。
+- ~/base/c112-s1/repo/tools/base_liq/sender/s1_config.live.json也存在，但contract_address=零地址，SHA256=a083890562347b0bb81635031f569b5aef02ac9c5711f7f7b9bc8bb29c8236ce，不能用作目标合约配置。
+- 证据：parent-review/config-discovery.log（允许字段过滤，未输出token或私钥内容）。
+- 冒烟首个403来自mainnet.base.org eth_chainId；原始readonly-chain-probe.log只存HTTPError，无响应体。与publicnode receipt/getLogs archive403是否同源仍UNKNOWN。
+- 生产nonce/余额/codehash/ETHUSD/L1fee/健康仓位与审批、账本尚未实际核到；不把UNKNOWN当0或PASS。
+- 用户05:45Z要求RPC选型并入OBS-STALL；05:55Z裁决修订receipt取数方案后统一复验，下一轮agy medium只做observer代码与只读输入诊断，不改sender发送/签名代码。
+- 冒烟草稿保留BLOCKED，不给可直接开批原文；未签名、广播、改生产目录/开关/进程。
