@@ -327,3 +327,5 @@
 | 2026-10-13T21:07:17Z | G1全量HF<1评估/原时间全链回放 | 下一空槽继续，先S0恢复 | WAIT_S0_RUNTIME/WAIT_SLOT，不能用当前HF0/旧代理落位充PASS；S1参数改码仍等smoke真实收口 | G1-ENGINEERING-QUALIFICATION-CN.md |
 
 | 2026-10-13T21:09:04Z | 两新任务启动驻留修正 | 原79702/79718日志空且PID退出，无交付 | 非模型质量/网络失败；setsid后81129/81138实存，守护81114/81126在；基准519d8938；旧DONE已经核过不重复派 | DATA两任务initial-launch-no-worker-evidence.txt / launch-detached.stdout |
+
+| 2026-10-13T21:12:22Z | 一级21:10 G2残余裁决落实 | 二级规格/资格表更新 | G1⑥WAIT_SMOKE_CLOSE；FR1/FR2+B0同批只smoke真实收口后派t2-c112 luna high；FR3一级信封风险告知，不改代理许可 | SPEC-S1-POST-SMOKE-B0-FR-CN.md / REPORT-T041.md |
