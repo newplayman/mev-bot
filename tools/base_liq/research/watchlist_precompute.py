@@ -302,12 +302,37 @@ class MorphoApiClient:
         self.user_agent = user_agent
         self.min_interval_s = min_interval_s
         self.last_request_time: float = 0.0
+        self.diagnostics: dict[str, Any] = {
+            "pages_attempted": 0,
+            "socket_attempts": 0,
+            "local_wait_s": 0.0,
+            "guard_acquire_s": 0.0,
+            "total_duration_s": 0.0,
+            "last_error_stage": None,
+        }
+
+    def reset_round_diagnostics(self) -> None:
+        self.diagnostics = {
+            "pages_attempted": 0,
+            "socket_attempts": 0,
+            "local_wait_s": 0.0,
+            "guard_acquire_s": 0.0,
+            "total_duration_s": 0.0,
+            "last_error_stage": None,
+        }
 
     def query(self, query_str: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+        t0 = time.monotonic()
+        self.diagnostics["pages_attempted"] += 1
+        self.diagnostics["last_error_stage"] = "local_wait"
+
         now = time.time()
         elapsed = now - self.last_request_time
         if elapsed < self.min_interval_s and self.last_request_time > 0:
-            time.sleep(self.min_interval_s - elapsed)
+            wait_s = self.min_interval_s - elapsed
+            t_sleep_start = time.monotonic()
+            time.sleep(wait_s)
+            self.diagnostics["local_wait_s"] += (time.monotonic() - t_sleep_start)
 
         payload = {"query": query_str, "variables": variables or {}}
         data_bytes = json.dumps(payload).encode("utf-8")
@@ -317,13 +342,27 @@ class MorphoApiClient:
             headers={"Content-Type": "application/json", "User-Agent": self.user_agent},
         )
 
+        body: dict[str, Any] = {}
+        t_acq_start = time.monotonic()
         try:
-            self.last_request_time = time.time()
-            with host_rpc_guard.acquire(self.endpoint, min_interval=self.min_interval_s):
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
+            self.diagnostics["last_error_stage"] = "guard_acquire"
+            try:
+                with host_rpc_guard.acquire(self.endpoint, min_interval=self.min_interval_s, timeout_s=15.0):
+                    self.diagnostics["guard_acquire_s"] += (time.monotonic() - t_acq_start)
+                    self.diagnostics["last_error_stage"] = "socket_urlopen"
+                    self.last_request_time = time.time()
+                    self.diagnostics["socket_attempts"] += 1
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        self.diagnostics["last_error_stage"] = "read_parse_body"
+                        body = json.loads(resp.read().decode("utf-8"))
+            except Exception:
+                if self.diagnostics["last_error_stage"] == "guard_acquire":
+                    self.diagnostics["guard_acquire_s"] += (time.monotonic() - t_acq_start)
+                raise
         except host_rpc_guard.HostBanned as exc:
             raise MorphoApiError(f"Host banned: {exc}") from exc
+        except host_rpc_guard.GateTrip:
+            raise
         except urllib.error.HTTPError as exc:
             if host_rpc_guard.is_rate_limit_error(exc):
                 host_rpc_guard.report_rate_limit(self.endpoint, reason=f"HTTP {exc.code} rate limit")
@@ -331,16 +370,21 @@ class MorphoApiClient:
             raise MorphoApiError(f"HTTP Error {exc.code}: {exc.reason}") from exc
         except urllib.error.URLError as exc:
             raise MorphoApiError(f"Network error: {exc.reason}") from exc
+        finally:
+            self.diagnostics["total_duration_s"] += (time.monotonic() - t0)
 
         if body.get("errors"):
+            self.diagnostics["last_error_stage"] = "graphql_errors"
             if host_rpc_guard.is_rate_limit_error(body.get("errors")):
                 host_rpc_guard.report_rate_limit(self.endpoint, reason=f"GraphQL rate limit error: {str(body.get('errors'))[:100]}")
             raise MorphoApiError(f"GraphQL errors: {body['errors']}")
 
+        self.diagnostics["last_error_stage"] = "success"
         return body.get("data", {})
 
     def fetch_watchlist_positions(self, market_ids: list[str]) -> list[dict[str, Any]]:
         """Fetch borrow positions with HF < 1.05 for given approved market unique keys."""
+        self.reset_round_diagnostics()
         if not market_ids:
             return []
 
@@ -1035,6 +1079,7 @@ def watchlist_precompute_loop(
             rpc_client.reset_round_budget(requests_per_round)
 
         start_time = time.time()
+        start_time_mono = time.monotonic()
         initial_seq = getattr(rpc_client, "seq", 0)
 
         # 1. Load approved market IDs and market metadata
@@ -1045,14 +1090,21 @@ def watchlist_precompute_loop(
         try:
             raw_positions = api_client.fetch_watchlist_positions(approved_markets)
         except Exception as exc:
-            duration_ms = (time.time() - start_time) * 1000
+            duration_ms = (time.monotonic() - start_time_mono) * 1000.0
             safe_err = sanitize_key_materials(str(exc))
             tb_str = sanitize_key_materials(traceback.format_exc())
             last_known = _read_last_known_heartbeat(heartbeat_file)
 
-            is_429 = "429" in str(exc).lower() or "rate limit" in str(exc).lower() or isinstance(exc, host_rpc_guard.HostBanned)
-            is_transient = isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, host_rpc_guard.GateTimeout)) or (
-                isinstance(exc, MorphoApiError) and any(kw in str(exc).lower() for kw in ["network", "timeout", "timed out", "503", "502", "504"])
+            diag_extra = getattr(api_client, "diagnostics", {})
+
+            is_429 = (
+                "429" in str(exc).lower()
+                or "rate limit" in str(exc).lower()
+                or isinstance(exc, host_rpc_guard.HostBanned)
+            )
+            is_transient = (
+                isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, host_rpc_guard.GateTimeout))
+                or (isinstance(exc, MorphoApiError) and any(kw in str(exc).lower() for kw in ["network", "timeout", "timed out", "503", "502", "504"]))
             )
 
             if is_429:
@@ -1071,7 +1123,7 @@ def watchlist_precompute_loop(
                     fallback_count=0,
                     coverage="UNKNOWN",
                     round_seconds=duration_ms / 1000.0,
-                    extra={"last_known": last_known, "stop_reason": safe_err[:200]},
+                    extra={"last_known": last_known, "stop_reason": safe_err[:200], **diag_extra},
                 )
                 if max_iterations is not None:
                     return 5
@@ -1098,7 +1150,7 @@ def watchlist_precompute_loop(
                     fallback_count=0,
                     coverage="UNKNOWN",
                     round_seconds=duration_ms / 1000.0,
-                    extra={"last_known": last_known, "stop_reason": safe_err[:200]},
+                    extra={"last_known": last_known, "stop_reason": safe_err[:200], **diag_extra},
                 )
                 if max_iterations is not None:
                     return 5
@@ -1128,7 +1180,7 @@ def watchlist_precompute_loop(
                     fallback_count=0,
                     coverage="UNKNOWN",
                     round_seconds=duration_ms / 1000.0,
-                    extra={"last_known": last_known, "traceback": tb_str[:1000], "error": safe_err[:200]},
+                    extra={"last_known": last_known, "traceback": tb_str[:1000], "error": safe_err[:200], **diag_extra},
                 )
                 return 5
 

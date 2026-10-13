@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -410,9 +411,7 @@ def run_pricer_for_position(
     producer.current_block_tag = state["state_tag"]
 
     # We quote specifically for this market/borrower
-    tmp_out = checkpoint_dir / f"tmp_quote_{mid[:10]}_{borrower[:10]}.jsonl"
-    if tmp_out.exists():
-        tmp_out.unlink()
+    tmp_out = checkpoint_dir / f"tmp_quote_{mid[:10]}_{borrower[:10]}_{uuid.uuid4().hex}.jsonl"
 
     result = pb.quote_positions(
         producer,
@@ -437,7 +436,6 @@ def run_pricer_for_position(
         for line in tmp_out.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 rows.append(json.loads(line))
-        tmp_out.unlink()
 
     return rows
 

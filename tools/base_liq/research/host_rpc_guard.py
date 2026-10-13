@@ -580,7 +580,7 @@ def dispatch_shared_rpc(
     state_path: Optional[Path] = None,
     min_interval_s: Optional[float] = None,
     min_endpoint_interval: float = 1.05,
-    min_host_interval: float = 0.56,
+    min_host_interval: float = 1.0,
     sleep: Any = time.sleep,
     clock: Any = time.time,
     timeout_s: Optional[float] = 5.0,
@@ -590,7 +590,7 @@ def dispatch_shared_rpc(
 
     Enforces observer-compatible rates:
     - min_endpoint_interval: default 1.05s (<= 1.0 rps)
-    - min_host_interval: default 0.56s (<= 1.8 rps aggregate host limit)
+    - min_host_interval: default 1.0s (<= 1.0 rps aggregate host limit)
 
     Wait and fairness guarantees:
     - Hold native flock for short interval sleeps (<= min_endpoint_interval, default 1.05s) to prevent
@@ -838,6 +838,7 @@ def acquire(
                 min_interval_s=min_interval,
                 sleep=sleep,
                 clock=clock,
+                timeout_s=None,
                 deadline_monotonic=deadline_mono,
             )
         else:
