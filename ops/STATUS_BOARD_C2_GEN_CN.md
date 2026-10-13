@@ -85,3 +85,5 @@
 | 2026-10-13T16:20:46.015674+00:00 | gen | Base S0/S1优先；S0管线2133741已退HTTP525，提前offset风险已核，新P0 medium91512在跑待验后预授权重启；S1 R4 luna92220只spend修复，过后原文ESCALATE；observer新机主/U26D备，运输mock6/6归档不追加 | REPORT-T027.md |
 
 | 2026-10-13T16:43:39.094320+00:00 | gen | R4 bd6ce236冻结/101OK，第一轮真实scopePASS/累计125，≥65min二次12997待17:39:41Z；S0首medium实际预算2计1+403卡同仓REJECT，high15740返修后按一级预授权恢复；未签发、未部署失败版 | REPORT-T028.md |
+
+| 2026-10-13T18:00:45.114948+00:00 | gen | S0 ad164已预授权恢复3077954/两服务/338行EOF/HB持续；20点617s后新增drpc429/408报价coverage0，shared gate medium90109在跑；S1第二65min读HostBanned/0RPC/剩125/原SHA，未双PASS；逐对采集首假PASS REJECT→high97931，>=3真实目标未达 | REPORT-T029.md |
