@@ -1,0 +1,35 @@
+source /home/u00/mev-research/nevm/ndf/nd_hl_passive_f.py SHA256 43dcdc96a5c850fbbc0a209cb67b67eb794329008b792aecf628499d157b6234
+312: def quote_v3(client,pool,token_in,token_out,fee,amount_in,block_tag="latest"):
+313:     # QuoterV2 quoteExactInputSingle((address,address,uint256,uint24,uint160)) is eth_call only.
+314:     data="0xc6a5026a"+abi_word_address(token_in)+abi_word_address(token_out)+abi_word_int(amount_in)+abi_word_int(fee)+abi_word_int(0)
+315:     raw=evm_call(client,pool.get("quoter_v2",V3_QUOTER_V2),data,"v3_executable_quote",block_tag)
+316:     words=[int(raw[i:i+64],16) for i in range(2,len(raw),64)]
+317:     if len(words)<4: raise ValueError("QuoterV2 response missing four ABI words")
+318:     return {"amount_out_raw":str(words[0]),"sqrt_price_x96_after":str(words[1]),"initialized_ticks_crossed":words[2],"quoter_gas_estimate":words[3],"pool":pool["address"],"fee_units":fee,"quote_provenance":"Uniswap QuoterV2 eth_call (read-only); amount is exact input"}
+379: def positive_continuity_burst(client,pair,pools,first_block,first_book,first_edges,core_fee,native_quote_price,stale_limit_ms=2000):
+380:     """Only trigger after a fully measured positive quote; sample the immediately following block once."""
+381:     first_net=max((x["net_bps"] for x in first_edges if isinstance(x.get("net_bps"),(int,float))),default=None)
+382:     if first_net is None or first_net<=0:return {"status":"NOT_TRIGGERED","reason":"no fully measured positive net quote"}
+383:     first_age=time.time()*1000-float(first_book.get("time",0)) if first_book.get("time") else None
+384:     if first_age is None or first_age>stale_limit_ms:return {"status":"UNKNOWN","reason":"first Core book missing or stale","first_core_book_age_ms":first_age}
+385:     first_sync_ms=abs(float(first_book["time"])/1000-int(first_block["timestamp"],16))*1000
+386:     if first_sync_ms>stale_limit_ms:return {"status":"UNKNOWN","reason":"first Core book timestamp is outside the block synchronization threshold","first_book_block_delta_ms":first_sync_ms}
+747:                 requested=time.time()
+748:                 book=hl(c,{"type":"l2Book","coin":pair["core_market"]},2,"l2book_"+pair["core_market"].replace("/","_"))
+749:                 latency_ms=(time.time()-requested)*1000
+750:                 age_ms=(time.time()*1000-float(book["time"])) if book.get("time") else None
+751:                 pools=[]
+752:                 for pool in pair.get("v3_pools",[]):
+753:                     pools.append({"pool":pool["address"],"slot0":pool_slot0(c,pool["address"],hex(block))})
+754:                 executable=executable_pool_quotes(c,pair,pair.get("v3_pools",[]),book,hex(block))
+755:                 core_fee=cfg.get("core_taker_fee_bps_reference")
+756:                 native_price=cfg.get("native_hype_quote_price")
+757:                 if native_price is None and isinstance(mids,dict):
+758:                     native_price=float(mids.get("HYPE", mids.get(pair["core_market"], 0))) or None
+759:                 edges=compare_executable_quotes(book,executable,core_fee,native_price,gas_price_wei)
+760:                 finite_net=[x["net_bps"] for x in edges if isinstance(x.get("net_bps"),(int,float))]
+761:                 quote_utc=utc();capture={"core_market":pair["core_market"],"asset_id":pair["core_market"],"capture_utc":quote_utc,"response_time_ms":book.get("time"),"latency_ms":latency_ms,"age_ms":age_ms,"stale":(age_ms>result["thresholds"]["quote_stale_ms"]) if age_ms is not None else "UNKNOWN","depth":l2_depth(book),"pool_slot0":pools if pools else "NO_POOL_IN_TESTED_V3_FEES","pool_quote":executable,"executable_edges":edges,"net_bps":max(finite_net) if finite_net else "UNKNOWN","net_bps_reason":"missing executable pool quote, reference fee, gas price, or HYPE-to-quote conversion" if not finite_net else "computed from QuoterV2 exact-input output, Core executable depth, reference Core fee and estimated gas"}
+762:                 if finite_net and max(finite_net)>0:
+763:                     burst=positive_continuity_burst(c,pair,pair.get("v3_pools",[]),{**block_raw,"quote_utc":quote_utc},book,edges,core_fee,native_price,result["thresholds"]["quote_stale_ms"])
+764:                     capture["continuity_burst"]=burst
+765:                     if isinstance(burst.get("continuity"),dict) and isinstance(burst["continuity"].get("persistent_one_second_blocks"),(int,float)):
