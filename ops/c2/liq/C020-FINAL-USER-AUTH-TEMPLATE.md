@@ -106,3 +106,8 @@ v5 本次官方拒绝 intrinsic gas too low；C039→v6已按一级17:40/17:55�
 
 冻结表（终审前不得当有效授权）：源码组合manifest SHA=UNKNOWN；Linux binary/features SHA=UNKNOWN；风控/plan/allowlist SHA=UNKNOWN；reader/publisher/wrapper SHA=UNKNOWN；STOP实际配置绑定与负例=UNKNOWN；T0/T1=UNKNOWN。当前仅可追溯实现版本：reader8f557460、cash0e1fe2a5；配对A/B及最终集成仍在途，不能以两个分支SHA代替最终整包。
 终审检查：实际生产输入完整、单feed受控publisher、配对双报价单执行、三类回放保留经济保护、借款单位/minProfit、合约回调/收款/spender/初始余额保护独立复核、持久日3/48h6及跨日/UNKNOWN/熔断/STOP、golden回放原证、最终SHA与新机只读dry-run、既定复验规则、台账与余额桥均列PASS/FAIL/UNKNOWN。任何缺项不伪称ready；03:30Z一并交一级审，由一级拟最终原文给用户。
+
+## 一级22:51Z新增条件（2026-10-13T22:58Z纳入V2草稿；尚未终审、生效）
+V2候选和发送入口必须核同一官方feed的新鲜度证据：lag=recv_wall−块时间（或已证有误差界的块号时间换算）；lag>250ms、缺可信时间/精度/时钟/完整性即不产候选、不发送，记“无法观察”起止与原因，不把断流/积压当无机会。队列旧候选在发送前重核，不因恢复新消息自动放行旧输入；health_tick须记录lag/来源/观察状态，实盘机需CPU/iowait/读取循环1s采样。新代码与实际接线、部署状态目前UNKNOWN，LIVE默认关闭。
+现金桥记账价格优先已证RH Chainlink ETH/USD聚合器，否则规范WETH/USDG池canonical块末中间价；只自建/家庭节点只读，记block/hash/来源地址/原响应与SHA，禁付费API/key2。池价标明USDG记账代理单位/来源，未知资产或读取失败当日bridge=UNKNOWN，不填0，不将记账源接到交易报价或经济保护。实际可用Aggregator地址未证，规范池只读模块在验收中。
+一级接受L1为已证部分；对手2/3/4、全栈差、80–97ms拆分UNKNOWN冻结，不测距。真钱内容型验证仍为独立ACCEPT+真实录制golden+至少1笔真实最小交易，源SHA绑定保留；本草稿与探针既有61笔不能代替V2本人授权或最小套利成交。
