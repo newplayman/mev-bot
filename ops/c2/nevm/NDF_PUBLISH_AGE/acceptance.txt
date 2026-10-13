@@ -1,0 +1,96 @@
+================================================================================
+ACCEPTANCE REPORT: NDF_PUBLISH_AGE (2026-10-13 13:45Z OFFLINE DIAGNOSTIC)
+================================================================================
+
+1. COMMAND EXECUTION & PROVENANCE
+--------------------------------------------------------------------------------
+Command: python3 ops/c2/nevm/NDF_PUBLISH_AGE/publish_age_diagnostic.py --out ops/c2/nevm/NDF_PUBLISH_AGE/SUMMARY.json
+Exit Code: 0
+Generated UTC: 2026-10-13T14:27:51Z
+Execution Environment: Mac local standalone stream, zero external RPC/HTTP/SSH
+Process Memory: < 50MB (within <300MB requirement)
+
+2. INPUT DATASETS & VERIFIED CHECKSUMS
+--------------------------------------------------------------------------------
+Segment 1:
+  Path: /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_20261012T121754Z/samples.jsonl
+  Size: 37,860,632 bytes
+  SHA256: 9e0643f532ea6f29e77487569018ea4a261008effa09c4876e2013c38835a26e
+Segment 2 Initial Stat Prefix:
+  Path: /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_initial_stat_prefix.jsonl
+  Size: 17,388,104 bytes
+  SHA256: 5578967578d2d78141f46fa8fecc80e166806c766406f98f8c23706bf32778a8
+Filter Parameters:
+  Date: 2026-10-13 (records out-of-date: 4,362)
+  Cutoff UTC: 2026-10-13T13:44:20.011235Z (records post-cutoff: 0)
+
+3. DENOMINATOR ALIGNMENT WITH ESTABLISHED METRICS
+--------------------------------------------------------------------------------
+Total records in window: 3,649
+Malformed lines: 0
+Duplicate records: 0
+Error records: 7 (counted in total records denominator)
+Missing quote records: 0
+Measured market records: 3,642
+Valid numeric markets: 3,642 (Exact match with c2_prefix_rerun.txt 3642)
+Collector prequote fresh: 3,637 (Exact match with c2_prefix_rerun.txt fresh 3637)
+Collector prequote stale: 5 (Exact match with c2_prefix_rerun.txt stale 5)
+
+4. DIAGNOSTIC FRESHNESS BREAKDOWN (THRESHOLD 2000ms FROM CONFIG_F2 quote_stale_ms)
+--------------------------------------------------------------------------------
+Prequote Age (Collector):
+  Fresh: 3,637 / 3,642 (99.863%)
+  Stale: 5 / 3,642 (0.137%)
+  Unknown: 0
+Capture Age (Core response_time_ms to DEX capture_utc):
+  Fresh: 548 / 3,642 (15.047%)
+  Stale: 3,094 / 3,642 (84.953%)
+  Unknown: 0
+Record Publish Age (Core response_time_ms to row.utc):
+  Fresh: 548 / 3,642 (15.047%)
+  Stale: 3,094 / 3,642 (84.953%)
+  Unknown: 0
+
+5. DISTRIBUTIONS (min / median / p95 / max ms)
+--------------------------------------------------------------------------------
+Prequote Age:        -164.43 ms / 495.18 ms /  794.75 ms /  2,776.81 ms
+Capture Age:        1,444.79 ms / 5,118.45 ms / 16,743.05 ms / 83,222.76 ms
+Record Publish Age: 1,444.99 ms / 5,118.60 ms / 16,743.31 ms / 83,222.96 ms
+Block to Row Delay: 2,300.38 ms / 7,084.45 ms / 19,217.44 ms / 89,690.77 ms
+
+6. OLDEST 3 SAMPLES BY RECORD PUBLISH AGE
+--------------------------------------------------------------------------------
+1. Block 48416156 (08:13:25Z): 83,222.96 ms (83.223s) | net_bps: -10.9631 | prequote_age: 677.83ms
+2. Block 48414508 (07:46:29Z): 82,794.77 ms (82.795s) | net_bps: -11.1637 | prequote_age: 363.99ms
+3. Block 48435936 (13:37:39Z): 80,732.69 ms (80.733s) | net_bps: +19.4137 | prequote_age: 753.14ms
+
+7. TARGET SAMPLE (BLOCK 48435936) VERIFICATION
+--------------------------------------------------------------------------------
+Block: 48435936
+Row UTC: 2026-10-13T13:37:39.079692+00:00
+Block Timestamp UTC: 2026-10-13T13:36:17+00:00
+Capture UTC: 2026-10-13T13:37:39.077307+00:00
+Core response_time_ms: 1791898578347 (2026-10-13T13:36:18.347Z)
+Net BPS: +19.413680236940394 bps
+Raw collector stale flag: False
+Raw collector age_ms: 753.142578125 ms
+Calculated Capture Age: 80,730.307102 ms (80.730307s)
+Calculated Record Publish Age: 80,732.692003 ms (80.732692s)
+Block to Row Delay: 82,079.691887 ms (82.079692s)
+
+8. POSITIVE EVENT FRESHNESS COMPARISON
+--------------------------------------------------------------------------------
+Total Net Positive Events (net_bps > 0): 1
+Raw nominal net measurement: +19.413680236940394 bps
+Prequote-Fresh Positive Count: 1
+Capture-Fresh Positive Count: 0
+Record-Publish-Fresh Positive Count: 0
+
+Interpretation & Safeguard:
+The target positive sample satisfied the collector's prequote freshness criteria (<2000ms),
+but its underlying Core orderbook was already >80.7 seconds stale at capture and publication.
+This diagnostic demonstrates that publication-time market information was NOT fresh.
+This finding does NOT establish fillability or realized profit, nor does it provide grounds
+for causal route falsification or strategy termination. Wire pinning remains UNKNOWN.
+7-day passive data collection continues uninterrupted.
+================================================================================

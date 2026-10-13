@@ -1,0 +1,2 @@
+Diagnostic results saved to ops/c2/nevm/NDF_PUBLISH_AGE/SUMMARY.json
+ALL CHECKS PASSED.

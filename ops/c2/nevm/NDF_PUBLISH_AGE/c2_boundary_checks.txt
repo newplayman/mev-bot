@@ -1,0 +1,1 @@
+实际边界fixture通过：未来10ms/缺timestamp→UNKNOWN；缺blocktimestamp不沿用上行delay；正值读取数据非硬编码。

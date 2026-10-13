@@ -1,0 +1,170 @@
+{
+  "diagnostic_schema": "NDF_PUBLISH_AGE_DIAGNOSTIC_V1",
+  "created_utc": "2026-10-13T14:31:43.490324+00:00",
+  "input_files": {
+    "seg1": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_20261012T121754Z/samples.jsonl",
+      "size_bytes": 37860632,
+      "sha256": "9e0643f532ea6f29e77487569018ea4a261008effa09c4876e2013c38835a26e"
+    },
+    "seg2": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_initial_stat_prefix.jsonl",
+      "size_bytes": 17388104,
+      "sha256": "5578967578d2d78141f46fa8fecc80e166806c766406f98f8c23706bf32778a8"
+    }
+  },
+  "parameters": {
+    "target_date": "2026-10-13",
+    "as_of_cutoff_utc": "2026-10-13T13:44:20.011235Z",
+    "threshold_ms": 2000.0,
+    "threshold_source": "existing collector freshness threshold (CONFIG_F2.json quote_stale_ms=2000), offline diagnostic reference only"
+  },
+  "counts_and_denominators": {
+    "lines_total": 8011,
+    "malformed_lines": 0,
+    "date_filtered_out": 4362,
+    "cutoff_filtered_out": 0,
+    "records_in_window": 3649,
+    "duplicate_records": 0,
+    "error_records": 7,
+    "missing_quote_records": 0,
+    "measured_records": 3642,
+    "markets_total": 3642,
+    "markets_valid_numeric_net_bps": 3642
+  },
+  "alignment_check": {
+    "expected_numeric_markets": 3642,
+    "actual_numeric_markets": 3642,
+    "numeric_match": true,
+    "expected_prequote_fresh_markets": 3637,
+    "actual_prequote_fresh_markets": 3637,
+    "prequote_fresh_match": true
+  },
+  "age_distributions_ms": {
+    "prequote_age": {
+      "count": 3642,
+      "min": -164.43408203125,
+      "median": 495.178466796875,
+      "p95": 794.74765625,
+      "max": 2776.814208984375
+    },
+    "capture_age": {
+      "count": 3642,
+      "min": 1444.7870254516602,
+      "median": 5118.447422981262,
+      "p95": 16743.049728870392,
+      "max": 83222.75710105896
+    },
+    "publish_age": {
+      "count": 3642,
+      "min": 1444.9949264526367,
+      "median": 5118.601441383362,
+      "p95": 16743.31088066101,
+      "max": 83222.96404838562
+    },
+    "block_to_row_delay": {
+      "count": 3642,
+      "min": 2300.3759384155273,
+      "median": 7084.449052810669,
+      "p95": 19217.43972301483,
+      "max": 89690.77205657959
+    }
+  },
+  "freshness_classification": {
+    "collector_prequote": {
+      "fresh_count": 3637,
+      "stale_count": 5,
+      "unknown_count": 0,
+      "fresh_ratio_over_valid": 0.9986271279516749,
+      "stale_ratio_over_valid": 0.0013728720483250961
+    },
+    "numeric_prequote_breakdown": {
+      "fresh_count": 3595,
+      "stale_count": 5,
+      "unknown_count": 42,
+      "note": "Negative raw prequote age_ms records are UNKNOWN in numeric evaluation; cause unproven, collector flag remains separately counted"
+    },
+    "capture": {
+      "fresh_count": 548,
+      "stale_count": 3094,
+      "unknown_count": 0,
+      "fresh_ratio_over_valid": 0.15046677649643053,
+      "stale_ratio_over_valid": 0.8495332235035694
+    },
+    "record_publish": {
+      "fresh_count": 548,
+      "stale_count": 3094,
+      "unknown_count": 0,
+      "fresh_ratio_over_valid": 0.15046677649643053,
+      "stale_ratio_over_valid": 0.8495332235035694
+    }
+  },
+  "positive_events_summary": {
+    "total_positive_events": 1,
+    "raw_nominal_positive_net_bps": 19.413680236940394,
+    "prequote_fresh_positive_count": 1,
+    "capture_fresh_positive_count": 0,
+    "record_publish_fresh_positive_count": 0,
+    "interpretation_caveat": "Publish-age freshness diagnostic evaluates whether underlying market information was fresh at the time of record publication. It does NOT imply execution fillability, realizable profit, causal falsification of route feasibility, nor grounds for strategy termination. Wire-pinning / raw payload pin remains UNKNOWN as concluded in prior audit."
+  },
+  "oldest_3_publish_age_examples": [
+    {
+      "block": 48416156,
+      "utc": "2026-10-13T08:13:25.433964+00:00",
+      "capture_utc": "2026-10-13T08:13:25.433757+00:00",
+      "response_time_ms": 1791879122211,
+      "net_bps": -10.96305543392799,
+      "collector_stale": false,
+      "prequote_age_ms": 677.82666015625,
+      "capture_age_ms": 83222.75710105896,
+      "publish_age_ms": 83222.96404838562,
+      "prequote_fresh": true,
+      "capture_fresh": false,
+      "publish_fresh": false
+    },
+    {
+      "block": 48414508,
+      "utc": "2026-10-13T07:46:29.690772+00:00",
+      "capture_utc": "2026-10-13T07:46:29.690497+00:00",
+      "response_time_ms": 1791877506896,
+      "net_bps": -11.163686496293433,
+      "collector_stale": false,
+      "prequote_age_ms": 363.99462890625,
+      "capture_age_ms": 82794.49701309204,
+      "publish_age_ms": 82794.77214813232,
+      "prequote_fresh": true,
+      "capture_fresh": false,
+      "publish_fresh": false
+    },
+    {
+      "block": 48435936,
+      "utc": "2026-10-13T13:37:39.079692+00:00",
+      "capture_utc": "2026-10-13T13:37:39.077307+00:00",
+      "response_time_ms": 1791898578347,
+      "net_bps": 19.413680236940394,
+      "collector_stale": false,
+      "prequote_age_ms": 753.142578125,
+      "capture_age_ms": 80730.30710220337,
+      "publish_age_ms": 80732.69200325012,
+      "prequote_fresh": true,
+      "capture_fresh": false,
+      "publish_fresh": false
+    }
+  ],
+  "target_block_48435936": {
+    "block": 48435936,
+    "utc": "2026-10-13T13:37:39.079692+00:00",
+    "block_timestamp_utc": "2026-10-13T13:36:17+00:00",
+    "capture_utc": "2026-10-13T13:37:39.077307+00:00",
+    "response_time_ms": 1791898578347,
+    "net_bps": 19.413680236940394,
+    "raw_collector_stale": false,
+    "prequote_age_ms": 753.142578125,
+    "capture_age_ms": 80730.30710220337,
+    "capture_age_s": 80.73030710220337,
+    "publish_age_ms": 80732.69200325012,
+    "publish_age_s": 80.73269200325012,
+    "block_to_row_delay_ms": 82079.69188690186,
+    "block_to_row_delay_s": 82.07969188690186
+  }
+}
