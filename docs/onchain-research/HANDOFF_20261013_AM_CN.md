@@ -83,3 +83,13 @@
 - 提交：`0de85fba`、`d1a4bbcb` 已推送；P7-v5 代码（tools/base_liq）未审未提交。
 - 健康脚本 PID 表：c112-sync 88030、c108-sync 89327、NAVI 94294、T108 53542。
 - 本会话的 patrol / fresh_watch / 交付监视 / cron 已在结束前**全部停止**，新会话按 §0 重挂（patrol 用 30 min 空闲阈值）。
+
+## 9. 接手记录（新一级会话 art-handoff-docs-7271a6，2026-10-13 05:31Z 起）
+- 对账（05:31Z）：tmux 5 会话齐、relay 92250、§8 PID 表全活；ART tip `a7b35dd7`（后续 c2-nevm `09d8f2b9`）。长录制在写（`c020-t033-…/recording-fallback/`，末记录 1 s）。
+- 已重挂：patrol（三线、30 min 空闲、1800 s 心跳）、`fresh_watch.sh`（GRACE=300）、交付监视（scratchpad `deliv_watch.sh`，按任务号）、cron :17/:47 health_tick，一次性 14:43 / 15:37 本地（C036-R2；NAVI / T108 + NRF）。
+- health_tick 修：录制通配改 `recording*`（原只认 `recording/`，误报）；observer / U26D 影子加 `head_lag`（publicnode 链头）。
+- **新阻断 C-OBS-STALL（c2-gen）**：新机 438283 与 U26D C112 observer 自 10/12 ~21:48Z 卡在块 52526187 / 52526120，落后链头 ≈13.9k 块（≈7.7 h）；publicnode getLogs 403（archive 需 token）、base_org 429；key2 0 请求。旧 health_tick 只看心跳时间，漏报一整夜。影响 S0 头寸输入、U26D 7d 影子样本、该时段"0 笔清算"结论。见 `ops/c2/gen/INBOX.md` 末节。
+- **T-034（v4）BLOCKED**（t2-liq 05:32Z，`ops/t2/liq/REPORT-T034.md`）：fund config 内 ETH/USD 报价 04:27:28Z，3844 s > 3600 s，预飞 RPC 前 fail-closed，\$0。派 **C038**（`ops/c2/liq/INBOX.md` 末节）：消除授权内时效输入、排查同类、演练后等 ≥65 min 再预飞仍 PASS；v5 授权前不找用户。
+- **用户 05:35Z 新令**：在跑的 codex luna high 三级做完即止，下一轮起三级 = agy gemini-3.8-flash-medium（失败一次才 high）；真实交易代码例外仍 codex。已写 PROTOCOL 末节并通知三线（c2-nevm 已落实 `09d8f2b9`）。
+- **时间更正（11:54Z 实测 `date -u`）**：§8 写作时一级误以为约 05:40Z，实际已近 11:50Z。v4 授权截止 2026-10-13 24:00Z（剩约 12 h）。05:35–11:50Z 期间各线交付一级未逐条审，新会话先读 alerts.jsonl 第 3676 行之后与各线 REPORT。
+- 11:54Z 发现：新机 S0 候选循环心跳 11:37Z 起停更（观察名单心跳正常），已交 c2-gen 查。
