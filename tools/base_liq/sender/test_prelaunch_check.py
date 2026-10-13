@@ -21,7 +21,8 @@ SAMPLE_CONFIG = {
     "borrow_token_addresses": ["0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"],
     "work_dir": "/tmp/dummy",
     "rpc_endpoints": ["https://base.drpc.org"],
-    "smoke_rpc_budget_profile_id": "S1-SMOKE-EXEC-R3-20261013T1352Z",
+    "smoke_rpc_budget_profile_id": "S1-SMOKE-EXEC-R5-20261013T1954Z",
+    "smoke_rpc_budget_limit": 300,
     "live_endpoint_hosts": ["base.drpc.org"],
     "live_host_id": "TEST",
     "chain_id": 8453,
@@ -52,12 +53,15 @@ class PrelaunchCheckTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.tmp_path = Path(self.tmp.name)
         self.cfg_file = self.tmp_path / "config.json"
-        config = dict(SAMPLE_CONFIG, smoke_rpc_budget_state=str(self.tmp_path / "shared-budget.json"))
+        config = dict(SAMPLE_CONFIG,
+            smoke_rpc_budget_state=str(self.tmp_path / "r5-budget.json"),
+            smoke_rpc_ledger_path=str(self.tmp_path / "r5-requests.jsonl"),
+            smoke_rpc_raw_dir=str(self.tmp_path / "r5-raw"))
         self.cfg_file.write_text(json.dumps(config), encoding="utf-8")
         self.budget_file = self.tmp_path / "shared-budget.json"
-        self.budget_file.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z",
-            "limit":250,"used":0,
-            "last_at_monotonic":0}), encoding="utf-8")
+        self.budget_file.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z",
+            "limit":300,"used":0,
+            "authorized_at":"2026-10-13T19:54:00Z","last_at_monotonic":0}), encoding="utf-8")
 
         contract_file = ROOT / "contracts" / "MorphoLiquidator.sol"
         self.source_sha = hashlib.sha256(contract_file.read_bytes()).hexdigest()
@@ -226,7 +230,7 @@ class PrelaunchCheckTests(unittest.TestCase):
     def test_rpc_budget_blocks_before_a_51st_request(self):
         checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
             expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET,
-            rpc_url="https://base.drpc.org", min_delay_s=0.0, max_requests=250)
+            rpc_url="https://base.drpc.org", min_delay_s=0.0, max_requests=300)
         checker.max_requests=0
         with patch.object(prelaunch_module.urllib.request, "urlopen") as urlopen:
             with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
@@ -234,13 +238,13 @@ class PrelaunchCheckTests(unittest.TestCase):
         urlopen.assert_not_called()
         self.assertEqual(checker.rpc_requests, 0)
 
-    def test_rpc_budget_is_fixed_at_250(self):
+    def test_rpc_budget_is_fixed_at_300(self):
         checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
-            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=250)
-        self.assertEqual(checker.max_requests, 250)
-        with self.assertRaisesRegex(ValueError,"authorized 250-request R3 profile"):
+            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=300)
+        self.assertEqual(checker.max_requests, 300)
+        with self.assertRaisesRegex(ValueError,"authorized 300-request R5 profile"):
             PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
-                expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=251)
+                expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=301)
 
     def test_check_d_stop_file_pass(self):
         res = self.checker.check_d_stop_file()

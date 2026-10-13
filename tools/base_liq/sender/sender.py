@@ -18,6 +18,7 @@ import threading
 import fcntl
 import socket
 import tempfile
+import uuid
 import importlib.util
 import urllib.parse
 import rlp
@@ -60,6 +61,14 @@ SMOKE_GAS_LIMIT = 200_000
 SMOKE_TIP_WEI = 1_000_000  # 0.001 gwei
 SMOKE_MAX_FEE_WEI = 50_000_000  # 0.05 gwei
 SMOKE_CONFIRMATION_DEPTH = 15
+SMOKE_RPC_BUDGET_PROFILE_ID = "S1-SMOKE-EXEC-R5-20261013T1954Z"
+SMOKE_RPC_BUDGET_AUTHORIZED_AT = "2026-10-13T19:54:00Z"
+SMOKE_RPC_BUDGET_LIMIT = 300
+SMOKE_SIGNING_PATH_UPPER_BOUND = 70
+SMOKE_SETTLEMENT_RESERVE = 12
+SMOKE_RECEIPT_POLL_INTERVAL_S = 2.0
+SMOKE_MAX_RECEIPT_POLLS = 15
+SMOKE_MAX_CONFIRMATION_POLLS = 16
 SMOKE_PREFLIGHT_MAX_PIN_LAG_BLOCKS = 30
 SMOKE_SINGLE_USD_CAP = 0.03
 SMOKE_TOTAL_USD_CAP = 0.10
@@ -271,12 +280,15 @@ def pause_shared_rpc_endpoint(alias: str, state_path: Path | None = None,
 def initialize_smoke_rpc_budget(path: Path, profile_id: str,
                                 authorized_at: str) -> None:
     """Create the explicitly authorized new round ledger once; never reset it."""
-    if profile_id != "S1-SMOKE-EXEC-R3-20261013T1352Z" or authorized_at != "2026-10-13T13:52:00Z":
-        raise RuntimeError("budget initialization is bound to the authorized R3 profile and 13:52Z round")
+    if profile_id != SMOKE_RPC_BUDGET_PROFILE_ID or authorized_at != SMOKE_RPC_BUDGET_AUTHORIZED_AT:
+        raise RuntimeError("budget initialization is bound to the authorized R5 profile and 19:54Z round")
     path = Path(path)
+    if "S1-SMOKE-EXEC-R3-20261013T1352Z" in str(path):
+        raise RuntimeError("refusing to initialize or write any R3 ledger path")
     path.parent.mkdir(parents=True, exist_ok=True)
     state = {"schema":1,"profile_id":profile_id,"authorized_at":authorized_at,
-        "limit":250,"used":0,"last_at_monotonic":0.0,"legacy_budget":"limit=100; readonly; not reused"}
+        "limit":SMOKE_RPC_BUDGET_LIMIT,"used":0,"last_at_monotonic":0.0,
+        "reserved_signing":None,"previous_profile":"S1-SMOKE-EXEC-R3-20261013T1352Z; readonly"}
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as out:
         json.dump(state, out, sort_keys=True); out.write("\n"); out.flush(); os.fsync(out.fileno())
@@ -286,7 +298,7 @@ class SmokeReadOnlyRPC:
     """Serial, rate-limited read-only RPC client with a hard request budget."""
     def __init__(self, endpoints: list[str], max_requests: int = 50,
                  min_delay_s: float = 1.0, transport=None, budget_state_path: Path | None = None,
-                 budget_limit: int = 250, budget_profile_id: str | None = None,
+                 budget_limit: int = SMOKE_RPC_BUDGET_LIMIT, budget_profile_id: str | None = None,
                  raw_dir: Path | None = None, ledger_path: Path | None = None,
                  host_rate_state_path: Path | None = None,
                  host_guard_dir: Path | None = None):
@@ -306,6 +318,14 @@ class SmokeReadOnlyRPC:
             (Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json"))
         self.host_rate_lock_path = self.host_rate_state_path.with_suffix(".lock")
         self.host_guard_dir = Path(host_guard_dir) if host_guard_dir else None
+        if self.budget_profile_id == SMOKE_RPC_BUDGET_PROFILE_ID:
+            validate_smoke_rpc_storage({
+                "smoke_rpc_budget_profile_id": self.budget_profile_id,
+                "smoke_rpc_budget_limit": self.budget_limit,
+                "smoke_rpc_budget_state": self.budget_state_path,
+                "smoke_rpc_raw_dir": self.raw_dir,
+                "smoke_rpc_ledger_path": self.ledger_path,
+            })
 
     def _reserve_budget(self) -> int:
         if self.budget_state_path is None:
@@ -429,11 +449,12 @@ class SmokeReadOnlyRPC:
 
 
 def reserve_smoke_rpc_budget(path: Path, min_delay_s: float = 1.0,
-                             expected_limit: int = 250,
-                             profile_id: str | None = None) -> int:
+                             expected_limit: int = SMOKE_RPC_BUDGET_LIMIT,
+                             profile_id: str | None = None,
+                             signing_reservation_id: str | None = None) -> int:
     """Atomically pre-reserve one request from a profile-bound persistent ledger."""
-    if expected_limit != 250 or profile_id != "S1-SMOKE-EXEC-R3-20261013T1352Z":
-        raise RuntimeError("only the authorized S1-SMOKE-EXEC-R3-20261013T1352Z 250-request profile is writable")
+    if expected_limit != SMOKE_RPC_BUDGET_LIMIT or profile_id != SMOKE_RPC_BUDGET_PROFILE_ID:
+        raise RuntimeError("only the authorized S1-SMOKE-EXEC-R5-20261013T1954Z 300-request profile is writable")
     path = Path(path).expanduser()
     if not path.is_file():
         raise RuntimeError("persistent shared smoke RPC budget state is missing; refusing to reset")
@@ -441,10 +462,20 @@ def reserve_smoke_rpc_budget(path: Path, min_delay_s: float = 1.0,
         fcntl.flock(f.fileno(), fcntl.LOCK_EX)
         try:
             state = json.load(f); used = int(state.get("used", -1)); limit = int(state.get("limit", -1))
-            if (used < 0 or limit != 250 or used > limit or
+            if (used < 0 or limit != SMOKE_RPC_BUDGET_LIMIT or used > limit or
                     state.get("profile_id") != profile_id or
-                    state.get("authorized_at") != "2026-10-13T13:52:00Z"):
+                    state.get("authorized_at") != SMOKE_RPC_BUDGET_AUTHORIZED_AT):
                 raise RuntimeError("persistent shared smoke RPC budget state is invalid or profile mismatch")
+            reservation = state.get("reserved_signing")
+            if reservation:
+                if (not signing_reservation_id or reservation.get("id") != signing_reservation_id or
+                        int(reservation.get("remaining", 0)) <= 0):
+                    raise RuntimeError("smoke signing reserve is active; request is not covered by its bounded path")
+                reservation["remaining"] = int(reservation["remaining"]) - 1
+                state["used"] = used + 1
+                state["last_at_monotonic"] = time.monotonic()
+                f.seek(0); json.dump(state, f, sort_keys=True); f.truncate(); f.flush(); os.fsync(f.fileno())
+                return used + 1
             if used >= limit:
                 raise RuntimeError("persistent shared smoke RPC budget exhausted")
             last_at = float(state.get("last_at_monotonic", 0.0))
@@ -457,6 +488,95 @@ def reserve_smoke_rpc_budget(path: Path, min_delay_s: float = 1.0,
             return used + 1
         finally:
             fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def reserve_smoke_signing_path(path: Path, profile_id: str, expected_limit: int) -> str:
+    """Atomically reserve the proved send/settlement upper bound plus closeout headroom."""
+    if profile_id != SMOKE_RPC_BUDGET_PROFILE_ID or expected_limit != SMOKE_RPC_BUDGET_LIMIT:
+        raise RuntimeError("smoke signing requires the fixed R5 300-request profile")
+    path = Path(path).expanduser()
+    with path.open("r+", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            state = json.load(f)
+            used, limit = int(state.get("used", -1)), int(state.get("limit", -1))
+            if (state.get("profile_id") != profile_id or state.get("authorized_at") != SMOKE_RPC_BUDGET_AUTHORIZED_AT
+                    or limit != expected_limit or used < 0 or used > limit):
+                raise RuntimeError("persistent R5 budget ledger is invalid or mismatched")
+            if state.get("reserved_signing"):
+                raise RuntimeError("an unresolved smoke signing reservation already exists")
+            needed = SMOKE_SIGNING_PATH_UPPER_BOUND + SMOKE_SETTLEMENT_RESERVE
+            if limit - used < needed:
+                raise RuntimeError(f"smoke signing blocked: {limit-used} remaining < {needed} required")
+            reservation_id = uuid.uuid4().hex
+            state["reserved_signing"] = {"id": reservation_id,
+                "remaining": SMOKE_SIGNING_PATH_UPPER_BOUND,
+                "upper_bound": SMOKE_SIGNING_PATH_UPPER_BOUND,
+                "closeout_reserve": SMOKE_SETTLEMENT_RESERVE,
+                "created_at_utc": datetime.now(timezone.utc).isoformat()}
+            f.seek(0); json.dump(state, f, sort_keys=True); f.truncate(); f.flush(); os.fsync(f.fileno())
+            return reservation_id
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def release_smoke_signing_path(path: Path, reservation_id: str) -> None:
+    """Release unused headroom only after the transaction has a fully reconciled closeout."""
+    with Path(path).expanduser().open("r+", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        try:
+            state = json.load(f); reservation = state.get("reserved_signing")
+            if not reservation or reservation.get("id") != reservation_id:
+                raise RuntimeError("smoke signing reservation is missing or mismatched")
+            state["reserved_signing"] = None
+            f.seek(0); json.dump(state, f, sort_keys=True); f.truncate(); f.flush(); os.fsync(f.fileno())
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def verify_smoke_signing_path(path: Path, reservation_id: str) -> None:
+    """Re-read the atomic hold immediately before signing; headroom cannot be spent elsewhere."""
+    with Path(path).expanduser().open("r", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_SH)
+        try:
+            state = json.load(f); reservation = state.get("reserved_signing")
+            if (not reservation or reservation.get("id") != reservation_id or
+                    int(reservation.get("remaining", 0)) < SMOKE_SIGNING_PATH_UPPER_BOUND - 1 or
+                    int(reservation.get("closeout_reserve", 0)) != SMOKE_SETTLEMENT_RESERVE):
+                raise RuntimeError("R5 send/closeout reservation failed the final pre-sign check")
+        finally:
+            fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def validate_smoke_rpc_storage(config: dict[str, Any]) -> tuple[Path, Path, Path]:
+    """Require an explicitly separate R5 budget state, request ledger, and raw directory."""
+    if (config.get("smoke_rpc_budget_profile_id") != SMOKE_RPC_BUDGET_PROFILE_ID or
+            int(config.get("smoke_rpc_budget_limit", -1)) != SMOKE_RPC_BUDGET_LIMIT):
+        raise SenderError("smoke RPC config must use the fixed R5 profile and 300-request limit")
+    values = (config.get("smoke_rpc_budget_state"), config.get("smoke_rpc_ledger_path"),
+              config.get("smoke_rpc_raw_dir"))
+    r3_markers = ("s1-smoke-exec-r3-20261013t1352z", "s1-smoke-r3-20261013")
+    if any(not value or any(marker in str(value).casefold() for marker in r3_markers) for value in values):
+        raise SenderError("R5 budget, request ledger, and raw directory must be explicit and new")
+    paths = tuple(Path(value).expanduser() for value in values)
+    resolved = []
+    for path in paths:
+        # Reject existing symlinks in every path component, including a parent
+        # of a target that has not yet been created.
+        probe = Path(path.anchor) if path.is_absolute() else Path.cwd()
+        for part in path.parts[1:] if path.is_absolute() else path.parts:
+            probe = probe / part
+            if probe.is_symlink():
+                raise SenderError("R5 budget, request ledger, and raw directory must not use symlinks")
+        target = path.resolve(strict=False)
+        if any(marker in str(target).casefold() for marker in r3_markers):
+            raise SenderError("R5 storage resolves into the protected R3 ledger path")
+        resolved.append(target)
+    for index, left in enumerate(resolved):
+        for right in resolved[index + 1:]:
+            if left == right or left in right.parents or right in left.parents:
+                raise SenderError("R5 budget, request ledger, and raw directory must have disjoint resolved targets")
+    return paths
 
 def _hex_int(value: Any, label: str) -> int:
     if isinstance(value, bool):
@@ -519,6 +639,7 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
         config_bytes = Path(config_path).read_bytes()
         config = json.loads(config_bytes)
         opportunities = read_opportunities(Path(opportunities_path))
+        validate_smoke_rpc_storage(config)
     except Exception as exc:
         return {"status": "FAIL", "mode": "smoke-stop-before-sign",
                 "gates": {"inputs": {"status": "FAIL", "reason": f"{type(exc).__name__}: {exc}"}},
@@ -622,8 +743,8 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
     gates["transaction"] = {"status": "UNKNOWN", "reason": "calldata, pinned selector, L1 fee and quote state not verified"}
     rpc_client = rpc_client or SmokeReadOnlyRPC(rpc_endpoints or [
         "https://base-rpc.publicnode.com", "https://base.drpc.org"],
-                max_requests=int(config.get("smoke_rpc_budget_limit", 250)),
-                budget_limit=int(config.get("smoke_rpc_budget_limit", 250)),
+                max_requests=int(config.get("smoke_rpc_budget_limit", SMOKE_RPC_BUDGET_LIMIT)),
+                budget_limit=int(config.get("smoke_rpc_budget_limit", SMOKE_RPC_BUDGET_LIMIT)),
         budget_profile_id=config.get("smoke_rpc_budget_profile_id"),
         budget_state_path=config.get("smoke_rpc_budget_state"),
         raw_dir=config.get("smoke_rpc_raw_dir"),
@@ -1083,6 +1204,7 @@ class Sender:
         self.live_approval = live_approval
         self.smoke_mode = bool(smoke_mode)
         self.smoke_send_approved = bool(smoke_send_approved)
+        self.smoke_budget_reservation_id: str | None = None
         if self.smoke_mode and config.get("live") is not False:
             raise SenderError("smoke mode requires the unchanged production live=false setting")
         if self.smoke_mode and not self.smoke_send_approved:
@@ -1423,9 +1545,18 @@ class Sender:
         if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
             budget_path=self.config.get("smoke_rpc_budget_state")
             if not budget_path:raise SenderError("persistent shared HTTP budget required for S1 RPC")
-            reserved_attempt=reserve_smoke_rpc_budget(Path(budget_path),1.0,
-                int(self.config.get("smoke_rpc_budget_limit",250)),self.config.get("smoke_rpc_budget_profile_id"))
-            self._smoke_http_pre(reserved_attempt,endpoint,method,params)
+            try:
+                validate_smoke_rpc_storage(self.config)
+                reserved_attempt=reserve_smoke_rpc_budget(Path(budget_path),1.0,
+                    int(self.config.get("smoke_rpc_budget_limit",SMOKE_RPC_BUDGET_LIMIT)),
+                    self.config.get("smoke_rpc_budget_profile_id"),self.smoke_budget_reservation_id)
+                self._smoke_http_pre(reserved_attempt,endpoint,method,params)
+            except Exception as exc:
+                if self.smoke_mode and self.smoke_budget_reservation_id:
+                    try:self.latch_smoke_stop("UNKNOWN+STOP: smoke request budget exhausted after signing; reservation retained",
+                        method=method,error=f"{type(exc).__name__}: {exc}")
+                    except Exception:pass
+                raise SenderError(f"RPC budget reservation failed: {type(exc).__name__}") from exc
         def dispatch() -> Any:
             alias = None
             if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
@@ -1470,6 +1601,12 @@ class Sender:
             if reserved_attempt is not None:self._smoke_http_finish_not_reached(reserved_attempt,endpoint,method,params,exc)
             raise SenderError(f"HTTP {exc.code} from RPC") from exc
         except Exception as exc:
+            if self.smoke_mode and self.smoke_budget_reservation_id:
+                try:
+                    self.latch_smoke_stop("UNKNOWN+STOP: RPC failed after signing; budget reservation retained",
+                        error=f"{type(exc).__name__}: {exc}")
+                except Exception:
+                    pass
             if reserved_attempt is not None:self._smoke_http_finish_not_reached(reserved_attempt,endpoint,method,params,exc)
             raise
 
@@ -1501,11 +1638,14 @@ class Sender:
 
     def _budgeted_rpc(self, endpoint: str, method: str, params: list[Any],
                       reserved_attempt: int | None = None) -> Any:
+        if self.config.get("smoke_rpc_budget_profile_id") == SMOKE_RPC_BUDGET_PROFILE_ID:
+            validate_smoke_rpc_storage(self.config)
         budget_path=self.config.get("smoke_rpc_budget_state")
         if not budget_path:
             raise SenderError("persistent shared HTTP budget required for S1 RPC")
         attempt=reserved_attempt or reserve_smoke_rpc_budget(Path(budget_path),1.0,
-            int(self.config.get("smoke_rpc_budget_limit",250)),self.config.get("smoke_rpc_budget_profile_id"))
+            int(self.config.get("smoke_rpc_budget_limit",SMOKE_RPC_BUDGET_LIMIT)),
+            self.config.get("smoke_rpc_budget_profile_id"),self.smoke_budget_reservation_id)
         alias=canonical_rpc_alias(endpoint)
         stamp=datetime.now(timezone.utc).isoformat()
         ledger=Path(self.config.get("smoke_rpc_ledger_path",Path(budget_path).with_name("http-requests.jsonl")))
@@ -1948,15 +2088,30 @@ class Sender:
               "to": to_checksum_address(self.config["contract_address"]),
               "value": 0, "data": "0x" + data.hex(), "gas": gas_limit,
               "maxPriorityFeePerGas": priority, "maxFeePerGas": max_fee}
+        send_block = int(self.cache.get("block_number",signal_block))
         if self.smoke_mode:
             pinned = self.config.get("smoke_pinned_transaction")
             if not pinned_smoke_transaction_matches(tx, pinned):
                 self.latch_smoke_stop("final signed transaction fields differ from pinned preflight")
                 raise CircuitBreaker("smoke final transaction differs from pinned preflight; refusing to sign")
+            try:
+                validate_smoke_rpc_storage(self.config)
+                budget_path = Path(self.config["smoke_rpc_budget_state"])
+                self.smoke_budget_reservation_id = reserve_smoke_signing_path(
+                    budget_path, self.config.get("smoke_rpc_budget_profile_id"),
+                    int(self.config.get("smoke_rpc_budget_limit", SMOKE_RPC_BUDGET_LIMIT)))
+                # The fresh send-time head is counted inside the reserved 70-call
+                # path, and the reservation is re-read immediately before sign.
+                send_block = _hex_int(self.endpoint_rpc(self.endpoints[0],"eth_blockNumber",[]),"send-time head")
+                verify_smoke_signing_path(budget_path, self.smoke_budget_reservation_id)
+            except (KeyError, OSError, RuntimeError, ValueError) as exc:
+                self.latch_smoke_stop("smoke signing budget unavailable; refusing to sign",
+                    error=f"{type(exc).__name__}: {exc}")
+                raise CircuitBreaker("smoke signing requires 82 remaining R5 requests") from exc
+        elif self.s1_live:
+            send_block = _hex_int(self.endpoint_rpc(self.endpoints[0],"eth_blockNumber",[]),"send-time head")
         signed = self.account.sign_transaction(tx)
         expected_hash = "0x" + signed.hash.hex()
-        send_block = (_hex_int(self.endpoint_rpc(self.endpoints[0],"eth_blockNumber",[]),"send-time head")
-                      if self.s1_live or self.smoke_mode else int(self.cache.get("block_number",signal_block)))
         with self.cache_lock:
             # Reserve nonce and budget before broadcast to serialize concurrent opportunities.
             self.cache["nonce"] = max(int(self.cache["nonce"]), nonce + 1)
@@ -2049,9 +2204,15 @@ class Sender:
     def settle_receipt(self, submission: dict[str, Any]) -> dict[str, Any]:
         endpoint = self.endpoints[0]
         tx_hash = submission["tx_hash"]
-        deadline = time.monotonic() + float(self.config.get("receipt_timeout_s", 30))
+        configured_timeout = float(self.config.get("receipt_timeout_s", 30))
+        receipt_timeout = (min(configured_timeout,
+                               SMOKE_MAX_RECEIPT_POLLS * SMOKE_RECEIPT_POLL_INTERVAL_S)
+                           if self.smoke_mode else configured_timeout)
+        deadline = time.monotonic() + receipt_timeout
         receipt = None
-        while time.monotonic() < deadline:
+        receipt_polls = 0
+        while time.monotonic() < deadline and (not self.smoke_mode or receipt_polls < SMOKE_MAX_RECEIPT_POLLS):
+            receipt_polls += 1
             if self.smoke_mode:
                 receipt, endpoint = self.smoke_receipt_with_fallback(tx_hash)
             else:
@@ -2069,10 +2230,11 @@ class Sender:
                     self.latch_smoke_stop("pending transaction has no receipt after 15 subsequent blocks",
                         tx_hash=tx_hash,send_block=send_block,last_head=pending_head)
                     raise CircuitBreaker("pending smoke transaction exceeded 15-block receipt window")
-            time.sleep(1.0 if self.s1_live or self.smoke_mode else 0.15)
+            time.sleep(SMOKE_RECEIPT_POLL_INTERVAL_S if self.smoke_mode else
+                       (1.0 if self.s1_live else 0.15))
         if receipt is None:
             self.event("stopped", reason="receipt timeout", tx_hash=tx_hash)
-            if self.smoke_mode:self.latch_smoke_stop("receipt timeout",tx_hash=tx_hash)
+            if self.smoke_mode:self.latch_smoke_stop("UNKNOWN+STOP: receipt timeout",tx_hash=tx_hash)
             raise SenderError("receipt timeout; refusing retry")
         required = ("status", "gasUsed", "blockNumber", "transactionIndex")
         if self.smoke_mode:
@@ -2103,13 +2265,20 @@ class Sender:
                 "tx_hash":tx_hash,"utc_ns":time.time_ns()}, sort_keys=True) + "\n", encoding="utf-8")
             raise CircuitBreaker("receipt has invalid required fields")
         if self.smoke_mode:
-            confirm_deadline=time.monotonic()+float(self.config.get("receipt_timeout_s",30))
-            while time.monotonic()<confirm_deadline:
+            # The first head is at t=0; a 16th sample at t=30s is needed to
+            # confirm receipt_block + 15 with two-second polling.
+            confirm_deadline=time.monotonic()+max(
+                min(float(self.config.get("receipt_timeout_s",30)),
+                    SMOKE_MAX_CONFIRMATION_POLLS * SMOKE_RECEIPT_POLL_INTERVAL_S),
+                SMOKE_MAX_CONFIRMATION_POLLS * SMOKE_RECEIPT_POLL_INTERVAL_S + 0.001)
+            confirmation_polls=0
+            while time.monotonic()<confirm_deadline and confirmation_polls<SMOKE_MAX_CONFIRMATION_POLLS:
+                confirmation_polls += 1
                 head=_hex_int(self.endpoint_rpc(endpoint,"eth_blockNumber",[]),"confirmation head")
                 if smoke_depth_reached(head,block_number):break
-                time.sleep(0.5)
+                time.sleep(SMOKE_RECEIPT_POLL_INTERVAL_S)
             else:
-                self.latch_smoke_stop("receipt did not reach configured 15-block inclusion depth",tx_hash=tx_hash,
+                self.latch_smoke_stop("UNKNOWN+STOP: receipt did not reach configured 15-block inclusion depth",tx_hash=tx_hash,
                     receipt_block=block_number,last_head=head)
                 raise CircuitBreaker("smoke receipt did not reach 15 subsequent blocks after receipt block")
         replay_selector="NOT_REQUIRED"
@@ -2214,6 +2383,10 @@ class Sender:
         else:
             self.revert_streak = 0
             self.event("transaction_mined", tx_hash=tx_hash, block=row["block"], gas_used=gas_used)
+        if self.smoke_mode and self.smoke_budget_reservation_id:
+            release_smoke_signing_path(Path(self.config["smoke_rpc_budget_state"]),
+                                       self.smoke_budget_reservation_id)
+            self.smoke_budget_reservation_id = None
         return row
 
     def process_one(self, opportunity: dict[str, Any]) -> dict[str, Any] | None:

@@ -25,7 +25,8 @@ from typing import Any
 
 from eth_abi import encode, decode
 from eth_utils import to_checksum_address
-from sender import SmokeReadOnlyRPC
+from sender import (SMOKE_RPC_BUDGET_LIMIT, SMOKE_RPC_BUDGET_PROFILE_ID,
+                    SmokeReadOnlyRPC, validate_smoke_rpc_storage)
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_ROOT = Path(os.environ.get("C112_FOUNDRY_OUT", ROOT / "out"))
@@ -55,7 +56,7 @@ class PrelaunchChecker:
     def __init__(self, config_path: Path, contract_address: str, expected_source_sha: str,
                  hot_wallet: str, expected_creation_sha: str = "", expected_runtime_sha: str = "",
                  rpc_url: str = DEFAULT_RPC, min_delay_s: float = 1.0,
-                 max_requests: int = 250, budget_state_path: Path | None = None):
+                 max_requests: int = SMOKE_RPC_BUDGET_LIMIT, budget_state_path: Path | None = None):
         self.config_path = config_path
         with open(config_path, "r", encoding="utf-8") as f:
             self.config = json.load(f)
@@ -68,18 +69,25 @@ class PrelaunchChecker:
         self.min_delay_s = min_delay_s
         self.last_rpc_time = 0.0
         self.rpc_requests = 0
-        if int(max_requests) != 250:
-            raise ValueError("prelaunch is bound to the authorized 250-request R3 profile")
-        self.max_requests = 250
+        if int(max_requests) != SMOKE_RPC_BUDGET_LIMIT:
+            raise ValueError("prelaunch is bound to the authorized 300-request R5 profile")
+        self.max_requests = SMOKE_RPC_BUDGET_LIMIT
         budget_state_path = budget_state_path or self.config.get("smoke_rpc_budget_state")
         self.budget_state_path = Path(budget_state_path).expanduser() if budget_state_path else None
         if self.budget_state_path is None:
-            raise ValueError("--budget-state is required for the shared R3 RPC budget")
-        if self.config.get("smoke_rpc_budget_profile_id") != "S1-SMOKE-EXEC-R3-20261013T1352Z":
-            raise ValueError("config must identify the authorized S1-SMOKE-EXEC-R3-20261013T1352Z profile")
-        self.rpc_client = SmokeReadOnlyRPC([rpc_url],max_requests=250,min_delay_s=min_delay_s,
-            budget_state_path=self.budget_state_path,budget_limit=250,
-            budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+            raise ValueError("--budget-state is required for the new shared R5 RPC budget")
+        if self.config.get("smoke_rpc_budget_profile_id") != SMOKE_RPC_BUDGET_PROFILE_ID:
+            raise ValueError(f"config must identify the authorized {SMOKE_RPC_BUDGET_PROFILE_ID} profile")
+        if int(self.config.get("smoke_rpc_budget_limit", -1)) != SMOKE_RPC_BUDGET_LIMIT:
+            raise ValueError("config must use the fixed R5 300-request limit")
+        try:
+            validate_smoke_rpc_storage({**self.config,
+                "smoke_rpc_budget_state": str(self.budget_state_path)})
+        except Exception as exc:
+            raise ValueError(str(exc)) from exc
+        self.rpc_client = SmokeReadOnlyRPC([rpc_url],max_requests=SMOKE_RPC_BUDGET_LIMIT,min_delay_s=min_delay_s,
+            budget_state_path=self.budget_state_path,budget_limit=SMOKE_RPC_BUDGET_LIMIT,
+            budget_profile_id=SMOKE_RPC_BUDGET_PROFILE_ID,
             raw_dir=self.config.get("smoke_rpc_raw_dir"),
             ledger_path=self.config.get("smoke_rpc_ledger_path"),
             host_rate_state_path=self.config.get("smoke_host_rate_state_path"),
@@ -400,10 +408,10 @@ def main() -> int:
     parser.add_argument("--hot-wallet", required=True, help="Expected owner hot wallet address")
     parser.add_argument("--rpc", choices=["https://base-rpc.publicnode.com", "https://base.drpc.org"],
                         default="https://base-rpc.publicnode.com", help="approved free read-only Base RPC endpoint")
-    parser.add_argument("--max-requests", type=int, default=250,
-                        help="maximum total RPC requests including retries (fixed at 250 for the R3 profile)")
+    parser.add_argument("--max-requests", type=int, default=SMOKE_RPC_BUDGET_LIMIT,
+                        help="maximum total RPC requests including retries (fixed at 300 for the R5 profile)")
     parser.add_argument("--budget-state", required=True,
-                        help="existing stage-local shared R3 JSON budget ledger (limit=250, used never reset)")
+                        help="existing stage-local shared R5 JSON budget ledger (limit=300, used never reset)")
     args = parser.parse_args()
 
     checker = PrelaunchChecker(

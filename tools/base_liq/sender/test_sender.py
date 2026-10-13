@@ -13,7 +13,7 @@ import time
 import unittest
 import urllib.request
 from pathlib import Path
-from contextlib import redirect_stdout
+from contextlib import nullcontext, redirect_stdout
 from unittest.mock import patch
 
 from eth_account import Account
@@ -27,9 +27,14 @@ from sender import (CircuitBreaker, Sender, SenderError, calculate_min_profit,
                     reserve_smoke_rpc_budget, smoke_round_ledger_allows)
 from sender import (bridge_smoke_summary_to_transaction, initialize_smoke_rpc_budget,
                     pinned_smoke_transaction_matches, dispatch_shared_rpc,
-                    smoke_depth_reached)
+                    smoke_depth_reached, reserve_smoke_signing_path,
+                    release_smoke_signing_path, SMOKE_SIGNING_PATH_UPPER_BOUND,
+                    SMOKE_SETTLEMENT_RESERVE, SMOKE_RPC_BUDGET_PROFILE_ID,
+                    SMOKE_RPC_BUDGET_AUTHORIZED_AT, SMOKE_RPC_BUDGET_LIMIT,
+                    verify_smoke_signing_path)
 from crash_gate import (LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS,
                         WINDOW_SECONDS, MorphoCrashGate)
+from prelaunch_check import PrelaunchChecker
 _T2_NOTIFY_TEST_PATCH = patch("sender.t2_notify_cgen")
 _CRASH_GATE_NOTIFY_TEST_PATCH = patch("crash_gate.t2_notify_cgen")
 _T2_NOTIFY_TEST_MOCK = _T2_NOTIFY_TEST_PATCH.start()
@@ -72,8 +77,8 @@ def sample_opportunity(block: int = 1, borrower_suffix: str = "01") -> dict:
 
 def _reserve_in_child(path: str) -> str:
     try:
-        reserve_smoke_rpc_budget(Path(path), min_delay_s=0, expected_limit=250,
-                                 profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+        reserve_smoke_rpc_budget(Path(path), min_delay_s=0, expected_limit=300,
+                                 profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z")
         return "PASS"
     except RuntimeError:
         return "BLOCKED"
@@ -121,29 +126,29 @@ class SmokePreparationTests(unittest.TestCase):
 
     def test_persistent_rpc_budget_shared_across_clients_and_never_resets(self):
         with tempfile.TemporaryDirectory() as td:
-            state=Path(td)/"budget.json"; state.write_text(json.dumps({"limit":250,"used":249,
-                "profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","authorized_at":"2026-10-13T13:52:00Z"}))
-            self.assertEqual(reserve_smoke_rpc_budget(state,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z"),250)
+            state=Path(td)/"budget.json"; state.write_text(json.dumps({"limit":300,"used":299,
+                "profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","authorized_at":"2026-10-13T19:54:00Z"}))
+            self.assertEqual(reserve_smoke_rpc_budget(state,expected_limit=300,profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z"),300)
             with self.assertRaisesRegex(RuntimeError,"exhausted"):
-                reserve_smoke_rpc_budget(state,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+                reserve_smoke_rpc_budget(state,expected_limit=300,profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z")
             state.write_text('{"limit":100,"used":118}')
             with self.assertRaisesRegex(RuntimeError,"profile mismatch|invalid"):
-                reserve_smoke_rpc_budget(state,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+                reserve_smoke_rpc_budget(state,expected_limit=300,profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z")
             with self.assertRaisesRegex(RuntimeError,"refusing to reset"):
-                reserve_smoke_rpc_budget(Path(td) / "missing-budget.json",expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+                reserve_smoke_rpc_budget(Path(td) / "missing-budget.json",expected_limit=300,profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z")
             with self.assertRaisesRegex(RuntimeError,"only the authorized"):
-                reserve_smoke_rpc_budget(state,expected_limit=10000,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+                reserve_smoke_rpc_budget(state,expected_limit=10000,profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z")
 
     def test_persistent_rpc_budget_rejects_cross_process_overrun(self):
         with tempfile.TemporaryDirectory() as td:
-            state=Path(td)/"budget.json"; state.write_text(json.dumps({"limit":250,"used":249,
-                "profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","authorized_at":"2026-10-13T13:52:00Z"}))
+            state=Path(td)/"budget.json"; state.write_text(json.dumps({"limit":300,"used":299,
+                "profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","authorized_at":"2026-10-13T19:54:00Z"}))
             ctx=multiprocessing.get_context("fork")
             with ctx.Pool(4) as pool:
                 outcomes=pool.map(_reserve_in_child,[str(state)]*4)
             self.assertEqual(outcomes.count("PASS"),1)
             self.assertEqual(outcomes.count("BLOCKED"),3)
-            self.assertEqual(json.loads(state.read_text())["used"],250)
+            self.assertEqual(json.loads(state.read_text())["used"],300)
 
     def test_smoke_round_ledger_persists_across_restart_and_rejects_round_switch(self):
         attempts=[{"kind":"attempt","smoke_round_id":"approval-2026-10-13-a"}]
@@ -151,19 +156,19 @@ class SmokePreparationTests(unittest.TestCase):
         self.assertFalse(smoke_round_ledger_allows(attempts,"approval-2026-10-13-b"))
         self.assertFalse(smoke_round_ledger_allows([],"S1-SMOKE-CURRENT"))
 
-    def test_new_250_budget_profile_is_initialized_once_and_old_100_cannot_be_reused(self):
+    def test_new_300_budget_profile_is_initialized_once_and_old_r3_cannot_be_reused(self):
         with tempfile.TemporaryDirectory() as td:
             old=Path(td)/"old.json";old.write_text('{"limit":100,"used":118}')
             with self.assertRaisesRegex(RuntimeError,"invalid|profile mismatch"):
-                reserve_smoke_rpc_budget(old,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
-            fresh=Path(td)/"r3.json"
-            initialize_smoke_rpc_budget(fresh,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
-            self.assertEqual(reserve_smoke_rpc_budget(fresh,expected_limit=250,
-                profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z"),1)
+                reserve_smoke_rpc_budget(old,expected_limit=300,profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z")
+            fresh=Path(td)/"r5.json"
+            initialize_smoke_rpc_budget(fresh,"S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
+            self.assertEqual(reserve_smoke_rpc_budget(fresh,expected_limit=300,
+                profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z"),1)
             with self.assertRaises(FileExistsError):
-                initialize_smoke_rpc_budget(fresh,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
-            with self.assertRaisesRegex(RuntimeError,"authorized S1-SMOKE-EXEC-R3-20261013T1352Z"):
-                reserve_smoke_rpc_budget(fresh,expected_limit=250,profile_id="other-round")
+                initialize_smoke_rpc_budget(fresh,"S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
+            with self.assertRaisesRegex(RuntimeError,"authorized S1-SMOKE-EXEC-R5-20261013T1954Z"):
+                reserve_smoke_rpc_budget(fresh,expected_limit=300,profile_id="other-round")
 
     def test_summary_bridge_maps_all_fee_and_chain_fields_and_detects_drift(self):
         summary={"chain_id":8453,"nonce":7,"to":"0x"+"11"*20,"value":0,
@@ -177,12 +182,12 @@ class SmokePreparationTests(unittest.TestCase):
     def test_sender_endpoint_rpc_persists_pre_update_and_raw_with_shared_budget(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);budget=root/"budget.json"
-            budget.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","limit":250,"used":0,
-                "authorized_at":"2026-10-13T13:52:00Z","last_at_monotonic":0}))
+            budget.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","limit":300,"used":0,
+                "authorized_at":"2026-10-13T19:54:00Z","last_at_monotonic":0}))
             cfg={"live":False,"chain_id":8453,"rpc_endpoints":["https://base-rpc.publicnode.com"],
                 "work_dir":str(root/"stage-work"),"key_path":str(root/"unused"),
-                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":250,
-                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","smoke_rpc_raw_dir":str(root/"raw"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":300,
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","smoke_rpc_raw_dir":str(root/"raw"),
                 "smoke_rpc_ledger_path":str(root/"requests.jsonl"),
                 "smoke_host_rate_state_path":str(root/"host-rate.json"),
                 "smoke_host_guard_dir":str(root/"host-guard")}
@@ -203,12 +208,12 @@ class SmokePreparationTests(unittest.TestCase):
     def test_sender_429_counts_attempt_pauses_shared_endpoint_and_never_falls_back(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);budget=root/"budget.json"
-            budget.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","limit":250,"used":0,
-                "authorized_at":"2026-10-13T13:52:00Z","last_at_monotonic":0}))
+            budget.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","limit":300,"used":0,
+                "authorized_at":"2026-10-13T19:54:00Z","last_at_monotonic":0}))
             cfg={"live":False,"chain_id":8453,"rpc_endpoints":["https://base-rpc.publicnode.com","https://base.drpc.org"],
                 "work_dir":str(root/"stage-work"),"key_path":str(root/"unused"),
-                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":250,
-                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","smoke_rpc_raw_dir":str(root/"raw"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":300,
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","smoke_rpc_raw_dir":str(root/"raw"),
                 "smoke_rpc_ledger_path":str(root/"requests.jsonl"),
                 "smoke_host_rate_state_path":str(root/"host-rate.json"),
                 "smoke_host_guard_dir":str(root/"host-guard")}
@@ -227,11 +232,11 @@ class SmokePreparationTests(unittest.TestCase):
     def test_sender_shared_gate_denial_closes_reserved_pre_without_http(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);budget=root/"budget.json"
-            initialize_smoke_rpc_budget(budget,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            initialize_smoke_rpc_budget(budget,"S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
             cfg={"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
                 "work_dir":str(root/"work"),"key_path":str(root/"unused"),
-                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":250,
-                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","smoke_rpc_raw_dir":str(root/"raw"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":300,
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z","smoke_rpc_raw_dir":str(root/"raw"),
                 "smoke_rpc_ledger_path":str(root/"requests.jsonl"),
                 "smoke_host_rate_state_path":str(root/"host.json"),"smoke_host_guard_dir":str(root/"guard")}
             runner=Sender(cfg,smoke_mode=True,smoke_send_approved=True)
@@ -247,10 +252,10 @@ class SmokePreparationTests(unittest.TestCase):
     def test_smoke_rpc_json_revert_preserves_selector_and_records_raw(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);budget=root/"budget.json"
-            initialize_smoke_rpc_budget(budget,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            initialize_smoke_rpc_budget(budget,"S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
             client=SmokeReadOnlyRPC(["https://base.drpc.org"],max_requests=1,
-                budget_state_path=budget,budget_limit=250,
-                budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                budget_state_path=budget,budget_limit=300,
+                budget_profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z",
                 raw_dir=root/"raw",ledger_path=root/"requests.jsonl",
                 host_rate_state_path=root/"host.json",host_guard_dir=root/"guard")
             class Response:
@@ -334,7 +339,13 @@ class SmokePreparationTests(unittest.TestCase):
                 "work_dir":str(root),"key_path":str(root/"key"),"live_stop_file":str(root/"LIVE_STOP_BASE"),
                 "borrow_token_addresses":[opportunity["market_params"]["loan_token"]],"daily_gas_limit_usd":4,
                 "smoke_approved_market_rows":{mid:market_row},"smoke_initial_state_proven":True,
-                "smoke_round_id":"round-fixed","receipt_timeout_s":5}
+                "smoke_round_id":"round-fixed","receipt_timeout_s":32,
+                "smoke_rpc_budget_state":str(root/"r5-budget.json"),
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R5-20261013T1954Z",
+                "smoke_rpc_budget_limit":300,"smoke_rpc_ledger_path":str(root/"r5-requests.jsonl"),
+                "smoke_rpc_raw_dir":str(root/"r5-raw")}
+            initialize_smoke_rpc_budget(Path(config["smoke_rpc_budget_state"]),
+                "S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
             config["smoke_pinned_block"] = 256
             pinned=prepare_smoke_transaction(opportunity,config["contract_address"],8453,7,10_000_000,2500.0,1000)
             config["smoke_pinned_transaction"]=pinned["transaction"]
@@ -343,14 +354,15 @@ class SmokePreparationTests(unittest.TestCase):
             runner.cache.update({"nonce":7,"base_fee":10_000_000,"balance":20_000_000_000_000_000,
                 "today_cost_usd":0.0,"eth_usd":2500.0,"smoke_l1_fee_wei":1000,"block_number":256})
             sent={}
-            head_calls={"n":0}
+            head_calls={"n":0}; clock={"t":0.0}; sleeps=[]
             def fake_send(raw):
                 sent["hash"]="0x"+keccak(bytes.fromhex(raw.removeprefix("0x"))).hex()
                 return sent["hash"]
             def fake_rpc(endpoint,method,params):
                 if method=="eth_blockNumber":
                     head_calls["n"]+=1
-                    return "0x100" if head_calls["n"]==1 else "0x10f"
+                    if head_calls["n"] == 1: return "0x100"  # pre-sign head
+                    return hex(0x100 + int(clock["t"] // 2))
                 tx_hash=sent["hash"]
                 if method=="eth_getTransactionReceipt":return {"status":"0x0","gasUsed":"0x5208","blockNumber":"0x100","transactionIndex":"0x0","effectiveGasPrice":"0x989680","l1Fee":"0x3e8"}
                 if method=="eth_getBlockByNumber":return {"transactions":[{"hash":tx_hash}]}
@@ -358,11 +370,16 @@ class SmokePreparationTests(unittest.TestCase):
                 if method=="debug_traceTransaction":return {"error":"execution reverted","output":"0xddeb79ba"+"0"*56}
                 raise AssertionError(method)
             with patch.object(runner,"send_to_endpoints",side_effect=fake_send), \
-                 patch.object(runner,"endpoint_rpc",side_effect=fake_rpc):
+                 patch.object(runner,"endpoint_rpc",side_effect=fake_rpc), \
+                 patch("sender.time.monotonic",side_effect=lambda:clock["t"]), \
+                 patch("sender.time.sleep",side_effect=lambda seconds:(sleeps.append(seconds),clock.__setitem__("t",clock["t"]+seconds))):
                 result=runner.process_one(opportunity)
             self.assertEqual(result["status"],0)
             self.assertTrue(result["early_health_check_revert"])
             self.assertEqual(result["replay_selector"],"0xddeb79ba")
+            self.assertEqual(head_calls["n"],17)  # pre-sign + 16 confirmation samples
+            self.assertEqual(clock["t"],30.0)
+            self.assertEqual(sleeps,[2.0]*15)
             attempt_rows=[json.loads(x) for x in runner.attempts_file.read_text().splitlines()]
             self.assertEqual([x["kind"] for x in attempt_rows],["attempt","outcome"])
             self.assertEqual(attempt_rows[0]["smoke_round_id"],"round-fixed")
@@ -426,14 +443,19 @@ class SmokePreparationTests(unittest.TestCase):
             config = {"live": True, "chain_id": 8453,
                 "approved_market_ids": [],
                 "live_stop_file": str(root / "LIVE_STOP_BASE"), "key_path": str(root / "key"),
-                "work_dir": str(work), "smoke_rpc_budget_state": str(root / "budget.json")}
-            initialize_smoke_rpc_budget(root / "budget.json","S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+                "work_dir": str(work), "smoke_rpc_budget_state": str(root / "budget.json"),
+                "smoke_rpc_ledger_path": str(root / "r5-requests.jsonl"),
+                "smoke_rpc_raw_dir": str(root / "r5-raw"),
+                "smoke_rpc_budget_profile_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+                "smoke_rpc_budget_limit": SMOKE_RPC_BUDGET_LIMIT}
+            initialize_smoke_rpc_budget(root / "budget.json","S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
             config_file = root / "config.json"
             config_file.write_text(json.dumps(config))
             output = io.StringIO()
             fake_rpc = SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"],
                 budget_state_path=root / "budget.json",
-                budget_limit=250,budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                budget_limit=300,budget_profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z",
+                ledger_path=root/"r5-requests.jsonl",raw_dir=root/"r5-raw",
                 host_rate_state_path=root/"host.json",
                 transport=lambda *_: (_ for _ in ()).throw(RPCError("mock read unavailable")))
             with patch("sys.argv", ["sender.py", "--config", str(config_file),
@@ -473,7 +495,12 @@ class SmokePreparationTests(unittest.TestCase):
                 "hot_wallet_address":expected_owner,
                 "live_stop_file":str(root / "LIVE_STOP_BASE"), "key_path":str(root / "key"),
                 "work_dir":str(work), "eth_usd_feed_address":"0x00000000000000000000000000000000000000bb",
-                "eth_usd_feed_decimals":8, "daily_gas_limit_usd":4}
+                "eth_usd_feed_decimals":8, "daily_gas_limit_usd":4,
+                "smoke_rpc_budget_state":str(root/"budget.json"),
+                "smoke_rpc_ledger_path":str(root/"r5-requests.jsonl"),
+                "smoke_rpc_raw_dir":str(root/"r5-raw"),
+                "smoke_rpc_budget_profile_id":SMOKE_RPC_BUDGET_PROFILE_ID,
+                "smoke_rpc_budget_limit":SMOKE_RPC_BUDGET_LIMIT}
             config_path=root / "config.json"; config_path.write_text(json.dumps(config))
             from eth_utils import keccak
             words=[0, 2500_00000000, 0, int(time.time()), 0]
@@ -496,10 +523,11 @@ class SmokePreparationTests(unittest.TestCase):
                     if params[0].get("to","").lower() == sender_module.BASE_GAS_PRICE_ORACLE.lower() and data.startswith(sender_module.BASE_GPO_L1_FEE_UPPER_BOUND_SELECTOR): return hex(1000)
                     raise RPCError("mock revert", data="0xddeb79ba"+"0"*56)
                 raise AssertionError(method)
-            budget_state=root/"budget.json"; initialize_smoke_rpc_budget(budget_state,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            budget_state=root/"budget.json"; initialize_smoke_rpc_budget(budget_state,"S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
             client=SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"], min_delay_s=1,
                                     budget_state_path=budget_state,
-                                    budget_limit=250,budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                                    budget_limit=300,budget_profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z",
+                                    ledger_path=root/"r5-requests.jsonl",raw_dir=root/"r5-raw",
                                     host_rate_state_path=root/"host.json",
                                     transport=transport)
             with patch.object(Sender,"load_key",side_effect=AssertionError("key must not be read")), \
@@ -522,10 +550,11 @@ class SmokePreparationTests(unittest.TestCase):
         with self.assertRaisesRegex(SenderError,"budget state path is required"):
             client.call("eth_chainId",[])
         with tempfile.TemporaryDirectory() as td:
-            path=Path(td)/"budget.json";initialize_smoke_rpc_budget(path,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            path=Path(td)/"budget.json";initialize_smoke_rpc_budget(path,"S1-SMOKE-EXEC-R5-20261013T1954Z","2026-10-13T19:54:00Z")
             client=SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"],max_requests=1,
                 transport=lambda *_:"0x1",budget_state_path=path,
-                budget_limit=250,budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                budget_limit=300,budget_profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z",
+                ledger_path=Path(td)/"requests.jsonl",raw_dir=Path(td)/"raw",
                 host_rate_state_path=Path(td)/"host.json")
             self.assertEqual(client.call("eth_chainId",[]),"0x1")
             with self.assertRaisesRegex(SenderError,"refuses signing and send"):
@@ -533,10 +562,13 @@ class SmokePreparationTests(unittest.TestCase):
             with self.assertRaisesRegex(SenderError,"budget exhausted"):
                 client.call("eth_blockNumber",[])
 
-    def test_smoke_rpc_request_budget_allows_only_explicit_250_profile(self):
-        client = SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"], max_requests=251,
-            budget_limit=250, budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z", transport=lambda *_: "0x1")
-        self.assertEqual(client.max_requests,250)
+    def test_smoke_rpc_request_budget_allows_only_explicit_300_profile(self):
+        with tempfile.TemporaryDirectory() as td:
+            client = SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"], max_requests=301,
+                budget_state_path=Path(td)/"budget.json",ledger_path=Path(td)/"requests.jsonl",
+                raw_dir=Path(td)/"raw",budget_limit=300,
+                budget_profile_id="S1-SMOKE-EXEC-R5-20261013T1954Z",transport=lambda *_: "0x1")
+            self.assertEqual(client.max_requests,300)
 
     def test_missing_smoke_inputs_return_structured_fail_without_traceback(self):
         with tempfile.TemporaryDirectory() as td:
@@ -545,6 +577,308 @@ class SmokePreparationTests(unittest.TestCase):
         self.assertEqual(result["gates"]["inputs"]["status"], "FAIL")
         self.assertFalse(result["signed"])
         self.assertFalse(result["broadcast"])
+
+
+class SmokeR5BudgetGateTests(unittest.TestCase):
+    """Exercise the actual submit_fast entry with signature/send sentinels."""
+    DATA = Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-r5-budget-20261013")
+
+    def submit_at_remaining(self, remaining: int) -> tuple[Sender, dict[str, int], Path]:
+        root = self.DATA / "fixtures" / f"sender-entry-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        (root / "work").mkdir()
+        budget = root / "r5-budget.json"
+        budget.write_text(json.dumps({"schema": 1, "profile_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+            "authorized_at": SMOKE_RPC_BUDGET_AUTHORIZED_AT, "limit": SMOKE_RPC_BUDGET_LIMIT,
+            "used": SMOKE_RPC_BUDGET_LIMIT - remaining, "last_at_monotonic": 0.0,
+            "reserved_signing": None}), encoding="utf-8")
+        cfg = {"live": False, "chain_id": 8453, "rpc_endpoints": ["https://base.drpc.org"],
+            "work_dir": str(root / "work"), "key_path": str(root / "no-key-read"),
+            "contract_address": "0x" + "44" * 20, "live_stop_file": str(root / "LIVE_STOP_BASE"),
+            "smoke_rpc_budget_state": str(budget), "smoke_rpc_budget_limit": SMOKE_RPC_BUDGET_LIMIT,
+            "smoke_rpc_budget_profile_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+            "smoke_rpc_ledger_path": str(root / "r5-requests.jsonl"),
+            "smoke_rpc_raw_dir": str(root / "r5-raw"), "smoke_round_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+            "smoke_pinned_block": 256, "smoke_initial_state_proven": True,
+            "daily_gas_limit_usd": 4}
+        runner = Sender(cfg, smoke_mode=True, smoke_send_approved=True)
+        runner.account = object()
+        runner.cache = {"nonce": 7, "balance": 10**18, "base_fee": 1, "today_cost_usd": 0.0,
+                        "eth_usd": 2500.0, "smoke_l1_fee_wei": 0}
+        calls = {"sign": 0, "send": 0}
+        class Signed:
+            hash = bytes.fromhex("11" * 32)
+            raw_transaction = b"\x01\x02"
+        def sign(_tx):
+            calls["sign"] += 1
+            return Signed()
+        runner.account = type("MockAccount", (), {"sign_transaction": staticmethod(sign)})()
+        return runner, calls, root
+
+    def run_actual_sender_entry(self, remaining: int) -> tuple[dict[str, int], Path, BaseException | None]:
+        runner, calls, root = self.submit_at_remaining(remaining)
+        def endpoint(_endpoint, method, _params):
+            if method == "eth_blockNumber": return "0x100"
+            if method == "eth_sendRawTransaction":
+                calls["send"] += 1
+                return "0x" + "11" * 32
+            raise AssertionError(method)
+        error = None
+        with patch.object(runner, "smoke_validate_opportunity"), \
+             patch.object(runner, "current_eth_usd", return_value=2500.0), \
+             patch.object(runner, "smoke_prior_spend_usd", return_value=0.0), \
+             patch.object(runner, "s1_cumulative_net", return_value=0.0), \
+             patch.object(runner, "endpoint_rpc", side_effect=endpoint), \
+             patch("sender.calldata_for", return_value=b"\x12\x34"), \
+             patch("sender.pinned_smoke_transaction_matches", return_value=True):
+            try:
+                runner.submit_fast(sample_opportunity(block=256))
+            except BaseException as exc:
+                error = exc
+        return calls, root, error
+
+    def test_81_remaining_refuses_actual_sender_sign_and_send(self):
+        calls, root, error = self.run_actual_sender_entry(81)
+        self.assertIsInstance(error, CircuitBreaker)
+        self.assertEqual(calls, {"sign": 0, "send": 0})
+        state = json.loads((root / "r5-budget.json").read_text())
+        self.assertIsNone(state["reserved_signing"])
+
+    def test_82_remaining_allows_actual_sender_sign_and_send(self):
+        calls, root, error = self.run_actual_sender_entry(82)
+        self.assertIsNone(error)
+        self.assertEqual(calls, {"sign": 1, "send": 1})
+        state = json.loads((root / "r5-budget.json").read_text())
+        self.assertEqual(state["reserved_signing"]["remaining"], SMOKE_SIGNING_PATH_UPPER_BOUND)
+        release_smoke_signing_path(root / "r5-budget.json", state["reserved_signing"]["id"])
+
+    def test_r3_ledger_bytes_stay_unchanged_and_r5_init_never_overwrites(self):
+        root = self.DATA / "fixtures" / f"r3-readonly-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        r3 = root / "S1-SMOKE-EXEC-R3-20261013T1352Z.json"
+        frozen = b'{"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","limit":250,"used":198}\n'
+        r3.write_bytes(frozen)
+        before = hashlib.sha256(r3.read_bytes()).hexdigest()
+        with self.assertRaisesRegex(RuntimeError, "R3 ledger path"):
+            initialize_smoke_rpc_budget(r3, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+        with self.assertRaisesRegex(RuntimeError, "only the authorized"):
+            reserve_smoke_rpc_budget(r3, expected_limit=250,
+                profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+        self.assertEqual(hashlib.sha256(r3.read_bytes()).hexdigest(), before)
+
+    def test_symlink_raw_target_rejected_at_real_rpc_write_entry_before_any_write(self):
+        root = self.DATA / "fixtures" / f"r3-symlink-entry-{os.getpid()}-{time.time_ns()}"
+        r3 = root / "S1-SMOKE-EXEC-R3-20261013T1352Z" / "raw"
+        r3.mkdir(parents=True, exist_ok=False)
+        budget = root / "r5-budget.json"
+        initialize_smoke_rpc_budget(budget, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+        link = root / "r5-raw"; link.symlink_to(r3, target_is_directory=True)
+        config = {"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
+            "work_dir":str(root/"work"),"key_path":str(root/"unused"),
+            "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":300,
+            "smoke_rpc_budget_profile_id":SMOKE_RPC_BUDGET_PROFILE_ID,
+            "smoke_rpc_ledger_path":str(root/"r5-requests.jsonl"),"smoke_rpc_raw_dir":str(link)}
+        runner = Sender(config, smoke_mode=True, smoke_send_approved=True)
+        with patch("sender.urllib.request.urlopen") as urlopen, \
+             self.assertRaises(SenderError) as rejected:
+            runner.endpoint_rpc("https://base.drpc.org", "eth_chainId", [])
+        urlopen.assert_not_called()
+        self.assertIn("symlinks", str(rejected.exception.__cause__))
+        self.assertEqual(list(r3.iterdir()), [])
+        self.assertFalse((root/"r5-requests.jsonl").exists())
+        self.assertEqual(json.loads(budget.read_text())["used"], 0)
+
+    def test_legacy_r3_storage_names_rejected_before_sender_rpc_writes(self):
+        for suffix in ("s1-smoke-r3-20261013", "S1-SmOkE-ExEc-R3-20261013T1352Z"):
+            root = self.DATA / "fixtures" / f"legacy-r3-style-{os.getpid()}-{time.time_ns()}"
+            legacy = root / "new-r5-stage" / "legacy" / suffix
+            legacy.mkdir(parents=True, exist_ok=False)
+            old_ledger = legacy / "http-requests.jsonl"
+            old_ledger.write_bytes(b'{"profile_id":"legacy-r3","used":198}\n')
+            old_sha = hashlib.sha256(old_ledger.read_bytes()).hexdigest()
+            raw = legacy / "raw"; raw.mkdir()
+            budget = root / "new-budget.json"
+            initialize_smoke_rpc_budget(budget, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+            config = {"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
+                "work_dir":str(root/"work"),"key_path":str(root/"unused"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_profile_id":SMOKE_RPC_BUDGET_PROFILE_ID,
+                "smoke_rpc_budget_limit":300,"smoke_rpc_ledger_path":str(old_ledger),
+                "smoke_rpc_raw_dir":str(raw)}
+            runner = Sender(config, smoke_mode=True, smoke_send_approved=True)
+            with patch("sender.urllib.request.urlopen") as urlopen, self.assertRaises(SenderError):
+                runner.endpoint_rpc("https://base.drpc.org", "eth_chainId", [])
+            urlopen.assert_not_called()
+            self.assertEqual(json.loads(budget.read_text())["used"], 0)
+            self.assertEqual(hashlib.sha256(old_ledger.read_bytes()).hexdigest(), old_sha)
+            self.assertEqual(len(old_ledger.read_text().splitlines()), 1)
+            self.assertEqual(list(raw.iterdir()), [])
+
+    def test_wrong_r5_limit_or_profile_is_fail_closed(self):
+        root = self.DATA / "fixtures" / f"bad-profile-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        ledger = root / "budget.json"
+        initialize_smoke_rpc_budget(ledger, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+        with self.assertRaisesRegex(RuntimeError, "only the authorized"):
+            reserve_smoke_rpc_budget(ledger, expected_limit=250, profile_id=SMOKE_RPC_BUDGET_PROFILE_ID)
+        with self.assertRaisesRegex(RuntimeError, "only the authorized"):
+            reserve_smoke_rpc_budget(ledger, expected_limit=300, profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+
+    def test_reserved_head_request_is_counted_and_other_client_cannot_spend_hold(self):
+        root = self.DATA / "fixtures" / f"reservation-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        budget = root / "r5-budget.json"
+        budget.write_text(json.dumps({"schema": 1, "profile_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+            "authorized_at": SMOKE_RPC_BUDGET_AUTHORIZED_AT, "limit": SMOKE_RPC_BUDGET_LIMIT,
+            "used": SMOKE_RPC_BUDGET_LIMIT - 82, "last_at_monotonic": 0.0,
+            "reserved_signing": None}), encoding="utf-8")
+        reservation = reserve_smoke_signing_path(budget, SMOKE_RPC_BUDGET_PROFILE_ID,
+                                                  SMOKE_RPC_BUDGET_LIMIT)
+        self.assertEqual(reserve_smoke_rpc_budget(budget, min_delay_s=0,
+            profile_id=SMOKE_RPC_BUDGET_PROFILE_ID,
+            signing_reservation_id=reservation), 219)
+        verify_smoke_signing_path(budget, reservation)
+        with self.assertRaisesRegex(RuntimeError, "reserve is active"):
+            reserve_smoke_rpc_budget(budget, min_delay_s=0,
+                profile_id=SMOKE_RPC_BUDGET_PROFILE_ID)
+        state = json.loads(budget.read_text())
+        self.assertEqual(state["reserved_signing"]["remaining"], SMOKE_SIGNING_PATH_UPPER_BOUND - 1)
+        self.assertEqual(state["reserved_signing"]["closeout_reserve"], SMOKE_SETTLEMENT_RESERVE)
+        release_smoke_signing_path(budget, reservation)
+
+    def test_prelaunch_checker_requires_fixed_r5_storage_and_limit(self):
+        root = self.DATA / "fixtures" / f"prelaunch-r5-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        budget = root / "r5-budget.json"
+        initialize_smoke_rpc_budget(budget, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+        config = {"smoke_rpc_budget_state": str(budget),
+            "smoke_rpc_ledger_path": str(root / "r5-requests.jsonl"),
+            "smoke_rpc_raw_dir": str(root / "r5-raw"),
+            "smoke_rpc_budget_profile_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+            "smoke_rpc_budget_limit": SMOKE_RPC_BUDGET_LIMIT}
+        config_path = root / "config.json"
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+        checker = PrelaunchChecker(config_path, "0x" + "11" * 20, "source",
+            "0x" + "22" * 20, budget_state_path=budget)
+        self.assertEqual(checker.rpc_client.budget_limit, SMOKE_RPC_BUDGET_LIMIT)
+        self.assertEqual(checker.rpc_client.budget_profile_id, SMOKE_RPC_BUDGET_PROFILE_ID)
+        config["smoke_rpc_budget_limit"] = 250
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "fixed R5 300-request limit"):
+            PrelaunchChecker(config_path, "0x" + "11" * 20, "source",
+                "0x" + "22" * 20, budget_state_path=budget)
+
+    def test_prelaunch_rejects_r5_paths_that_resolve_to_r3(self):
+        root = self.DATA / "fixtures" / f"prelaunch-symlink-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        r3 = root / "S1-SMOKE-EXEC-R3-20261013T1352Z" / "raw"
+        r3.mkdir(parents=True)
+        link = root / "r5-raw"; link.symlink_to(r3, target_is_directory=True)
+        budget = root / "r5-budget.json"
+        initialize_smoke_rpc_budget(budget, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+        cfg = {"smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_profile_id":SMOKE_RPC_BUDGET_PROFILE_ID,
+            "smoke_rpc_budget_limit":300,"smoke_rpc_ledger_path":str(root/"r5-requests.jsonl"),
+            "smoke_rpc_raw_dir":str(link)}
+        config_path = root / "config.json"; config_path.write_text(json.dumps(cfg))
+        with self.assertRaisesRegex(ValueError, "symlinks|R3"):
+            PrelaunchChecker(config_path, "0x"+"11"*20, "source", "0x"+"22"*20,
+                budget_state_path=budget)
+
+    def test_sender_rpc_counts_success_and_http_failure_in_persistent_r5_ledger(self):
+        for case in ("success", "http429"):
+            root = self.DATA / "fixtures" / f"rpc-{case}-{os.getpid()}-{time.time_ns()}"
+            root.mkdir(parents=True, exist_ok=False)
+            budget = root / "r5-budget.json"
+            initialize_smoke_rpc_budget(budget, SMOKE_RPC_BUDGET_PROFILE_ID, SMOKE_RPC_BUDGET_AUTHORIZED_AT)
+            endpoint = "https://base.drpc.org"
+            cfg = {"live": False, "chain_id": 8453, "rpc_endpoints": [endpoint],
+                "work_dir": str(root / "work"), "key_path": str(root / "no-key-read"),
+                "contract_address": "0x" + "44" * 20, "live_stop_file": str(root / "STOP"),
+                "smoke_rpc_budget_state": str(budget), "smoke_rpc_budget_limit": SMOKE_RPC_BUDGET_LIMIT,
+                "smoke_rpc_budget_profile_id": SMOKE_RPC_BUDGET_PROFILE_ID,
+                "smoke_rpc_ledger_path": str(root / "r5-requests.jsonl"),
+                "smoke_rpc_raw_dir": str(root / "r5-raw"),
+                "smoke_host_rate_state_path": str(root / "host-rate.json"),
+                "smoke_host_guard_dir": str(root / "host-guard")}
+            runner = Sender(cfg, smoke_mode=True, smoke_send_approved=True)
+            class Response:
+                status = 200
+                def __enter__(self): return self
+                def __exit__(self, *_): return False
+                def read(self): return b'{"jsonrpc":"2.0","id":1,"result":"0x2105"}'
+            response = Response()
+            error = urllib.request.HTTPError(endpoint, 429, "Too Many", {}, io.BytesIO(b"429"))
+            with patch("sender.dispatch_shared_rpc"), \
+                 patch.object(runner, "endpoint_rpc", wraps=runner.endpoint_rpc) as _real, \
+                 patch("sender.HOST_RPC_GUARD.acquire", return_value=nullcontext()), \
+                 patch("sender.urllib.request.urlopen", side_effect=error if case == "http429" else None,
+                       return_value=response):
+                if case == "success":
+                    self.assertEqual(runner.endpoint_rpc(endpoint, "eth_chainId", []), "0x2105")
+                else:
+                    with self.assertRaisesRegex(SenderError, "429"):
+                        runner.endpoint_rpc(endpoint, "eth_chainId", [])
+            state = json.loads(budget.read_text())
+            self.assertEqual(state["used"], 1)
+            rows = [json.loads(line) for line in (root / "r5-requests.jsonl").read_text().splitlines()]
+            self.assertEqual([row["kind"] for row in rows], ["PRE", "UPDATE"])
+            self.assertEqual(rows[-1]["http_status"], 200 if case == "success" else 429)
+
+    def test_budget_exhaustion_during_settlement_latches_unknown_and_stop(self):
+        runner, _calls, root = self.submit_at_remaining(82)
+        state = json.loads((root / "r5-budget.json").read_text())
+        state["reserved_signing"] = {"id": "mock-inflight", "remaining": 0,
+            "upper_bound": SMOKE_SIGNING_PATH_UPPER_BOUND, "closeout_reserve": SMOKE_SETTLEMENT_RESERVE}
+        (root / "r5-budget.json").write_text(json.dumps(state))
+        runner.smoke_budget_reservation_id = "mock-inflight"
+        runner.config["receipt_timeout_s"] = 1
+        with self.assertRaisesRegex(SenderError, "RPC budget reservation failed"):
+            runner.settle_receipt({"tx_hash": "0x" + "11" * 32, "send_block": 100})
+        stop = json.loads(runner.breaker_file.read_text())
+        self.assertIn("UNKNOWN", stop["reason"])
+        self.assertIn("STOP", stop["reason"].upper())
+        self.assertEqual(json.loads((root / "r5-budget.json").read_text())["reserved_signing"]["id"],
+                         "mock-inflight")
+
+    def test_confirmation_depth_15_polls_at_two_seconds(self):
+        runner, _calls, root = self.submit_at_remaining(100)
+        receipt = {"status": "0x0", "gasUsed": "0x2710", "blockNumber": "0x64",
+            "transactionIndex": "0x0", "effectiveGasPrice": "0x1", "l1Fee": "0x0"}
+        heads = iter(("0x72", "0x73"))
+        requests, waits = [], []
+        def mock_rpc(_endpoint, method, _params):
+            requests.append(method)
+            if method == "eth_getTransactionReceipt": return receipt
+            if method == "eth_blockNumber": return next(heads)
+            raise AssertionError(method)
+        with patch.object(runner, "endpoint_rpc", side_effect=mock_rpc), \
+             patch.object(runner, "smoke_trace_health_selector", return_value="0xddeb79ba"), \
+             patch("sender.time.sleep", side_effect=waits.append):
+            row = runner.settle_receipt({"tx_hash": "0x" + "22" * 32, "send_block": 100,
+                "base_fee": 1, "market_id": "0x" + "33" * 32, "borrower": "0x" + "44" * 20,
+                "signal_block": 99, "signal_fb_index": 0, "opp_to_send_ms": 1,
+                "estimated_usd": 0.001, "estimated_fee_wei": 1})
+        self.assertEqual(row["block"], 100)
+        self.assertEqual(requests, ["eth_getTransactionReceipt", "eth_blockNumber", "eth_blockNumber"])
+        self.assertEqual(waits, [2.0])
+        self.assertFalse((root / "work" / "circuit_breaker.json").exists())
+
+    def test_pending_receipt_poll_waits_two_seconds_and_times_out_unknown(self):
+        runner, _calls, root = self.submit_at_remaining(100)
+        runner.config["receipt_timeout_s"] = 30
+        requests, waits = [], []
+        def mock_rpc(_endpoint, method, _params):
+            requests.append(method)
+            if method == "eth_getTransactionReceipt": return None
+            if method == "eth_blockNumber": return "0x65"
+            raise AssertionError(method)
+        with patch.object(runner, "endpoint_rpc", side_effect=mock_rpc), \
+             patch("sender.time.sleep", side_effect=waits.append), \
+             self.assertRaisesRegex(SenderError, "receipt timeout"):
+            runner.settle_receipt({"tx_hash": "0x" + "33" * 32, "send_block": 100})
+        self.assertEqual(requests, ["eth_getTransactionReceipt", "eth_blockNumber"] * 15)
+        self.assertEqual(waits, [2.0] * 15)
+        stop = json.loads(runner.breaker_file.read_text())
+        self.assertIn("UNKNOWN+STOP", stop["reason"])
 
 
 @unittest.skipUnless(shutil.which("anvil"), "anvil unavailable")
