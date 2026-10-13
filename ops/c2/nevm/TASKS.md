@@ -119,3 +119,8 @@
 | 2026-10-13T16:17:17Z | 用户止线与余项限时裁决 | 用户17:55Z亲令，覆盖旧自主扩线/旧结网判定 | AVAX/NR三级已退出；NAVI94294/T10853542/53543本轮已停止等待调度 | USER_CLOSED：AVAX、N-R/NRF；NAVI仅1天后待命；ND修复≤半天，否则停；NE07Z终裁后收口 | REPORT-C041-USER-STOP-RESIDUAL-LIMITS.md |
 | 2026-10-13T16:17:17Z | ND-F限时新鲜报价修复候选 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID84023 / 守护85324 / 15min約16:28Z | RUNNING离线；总截止10/14 04:05:40Z，旧collector3769684；deadline guards Mac85322/U26D2659826 | ND_REPAIR_LIMIT/SPEC.md；CONTROL.json |
 | 2026-10-13T16:17:17Z | NAVI唯一1天HF→实际清算/失败PTB可测性与候选 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-nrf-audit-20261013 / PID84033 / 守护85339 / 15min約16:28Z | RUNNING离线；整体截止10/14 16:05:40Z，之后待命；本轮0RPC/真实任务同600累计信封 | NAVI_ONE_DAY/SPEC.md |
+
+| 2026-10-13T16:28Z | ND-F medium初验 | agy medium84023 + 二级AST/计划实核 | 84023/85324退出 | PARTIAL；无runner/错误LAN目标/限速burst，一次真实质量失败非断线 | REPORT-C042-ND-REPAIR-FIRST.md |
+| 2026-10-13T16:24:55Z | ND-F限时修复质量二轮 | agy gemini-3.8-flash-high（medium一次质量失败） | PID2686 / 守护6907 / 15min总限约16:40Z | RUNNING纯离线；真实runner与持续账本，不自启smoke；整体04:05:40Z不顺延 | ND_REPAIR_LIMIT/SPEC-HIGH.md |
+| 2026-10-13T16:28Z | NAVI medium初验 | agy medium84033 + 二级状态/账本实查 | 84033/85339退出 | PARTIAL；HF缺口保留，缺status不得算failed；一次质量失败非断线 | REPORT-C043-NAVI-ONE-DAY-FIRST.md |
+| 2026-10-13T16:24:55Z | NAVI一天任务质量二轮限额实际probe | agy gemini-3.8-flash-high（medium一次质量失败） | PID2696 / 守护6915 / 15min总限约16:40Z | RUNNING公开只读≤10次，计入同600/day账；未取得HF/失败证据不造0；整体10/14 16:05:40Z后待命 | NAVI_ONE_DAY/SPEC-HIGH.md |

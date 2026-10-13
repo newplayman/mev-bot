@@ -1,0 +1,55 @@
+{
+  "task": "ND-F Fresh Quote Verification Smoke Plan",
+  "created_utc": "2026-10-13T16:16:00Z",
+  "execution_boundary": {
+    "offline_candidate_path": "ops/c2/nevm/ND_REPAIR_LIMIT/repair_candidate.py",
+    "u26d_host": "u00@192.168.1.100",
+    "u26d_target_dir": "/home/u00/mev-research/nevm/ndf",
+    "existing_collector_pid": 3769684,
+    "prerequisite_rule": "DO NOT switch, kill, or replace existing collector 3769684 until parent review approval.",
+    "smoke_budget": {
+      "max_public_calls": 30,
+      "max_duration_seconds": 600,
+      "u26d_nice": 10,
+      "u26d_memory_limit_gib": 3.0,
+      "public_rate_limit_rps": 1.0,
+      "rpc_per_minute": 40,
+      "hl_weight_per_minute": 600
+    },
+    "subsequent_validation_budget": {
+      "max_total_calls": 300,
+      "max_duration_minutes": 30,
+      "target_samples": 50,
+      "target_fresh_ratio": 0.8,
+      "hard_deadline_utc": "2026-10-14T04:05:40Z"
+    }
+  },
+  "candidate_architecture": {
+    "latency_fix": "Single 200 quote-unit tier with alternating direction (buy_base <-> sell_base) per poll; eliminates redundant serial slot0 calls; separates slot0 into warm cache with TTL.",
+    "timing_metrics": [
+      "core_to_block_diff_ms",
+      "capture_age_ms",
+      "publish_age_ms",
+      "block_to_publish_delay_ms"
+    ],
+    "freshness_criteria": {
+      "freshness_threshold_ms": 2000.0,
+      "mutual_freshness_required": true,
+      "asymmetric_pairing_forbidden": true,
+      "output_measured_valid_fresh_only_when_both_fresh": true
+    },
+    "abort_conditions": [
+      "HTTP 429 received from any endpoint -> immediate abort (exit code 10)",
+      "HTTP 403 received from any endpoint -> immediate abort (exit code 11)",
+      "Any HTTP 4xx client error -> immediate abort without retry",
+      "Process memory exceeds 3GiB on U26D -> immediate abort",
+      "Hard deadline 2026-10-14T04:05:40Z reached -> immediate stop"
+    ]
+  },
+  "smoke_command_template": "ssh -o BatchMode=yes u00@192.168.1.100 'nice -n 10 python3 /home/u00/mev-research/nevm/ndf/repair_candidate.py --smoke --max-calls 30 --max-time 600'",
+  "acceptance_rubric": {
+    "step_1_smoke_review": "Parent review verifies clean exit, 0 4xx errors, calls <= 30, memory <= 3GiB, timing breakdown recorded.",
+    "step_2_controlled_50_sample_validation": "Runs 50 alternating samples (25 buy_base, 25 sell_base). Validates actual published mutual freshness >= 80% (>= 0.80). Old and new data streams kept strictly partitioned.",
+    "step_3_stop_condition": "If fresh ratio < 0.80 or any rate limit / IP error occurs or deadline 04:05:40Z passes, STOP and declare PARTIAL / recommend cessation without opening new exploration tracks."
+  }
+}

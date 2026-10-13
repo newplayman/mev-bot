@@ -1,0 +1,23 @@
+test_01_old_quote_80s_rejected (__main__.TestNDFRepairCandidate.test_01_old_quote_80s_rejected)
+Old quote delayed 80s (like block 48435936) must be classified STALE and rejected from MEASURED_VALID_FRESH. ... ok
+test_02_fresh_positive_sample (__main__.TestNDFRepairCandidate.test_02_fresh_positive_sample)
+Fresh sample within 2000ms threshold should be classified MEASURED_VALID_FRESH. ... ok
+test_03_missing_or_future_timestamps (__main__.TestNDFRepairCandidate.test_03_missing_or_future_timestamps)
+Missing or future timestamps (< -100ms clock skew) must yield UNKNOWN and never MEASURED_VALID_FRESH. ... ok
+test_04_prohibit_asymmetric_pairing (__main__.TestNDFRepairCandidate.test_04_prohibit_asymmetric_pairing)
+Old EVM paired with fresh Core (or vice-versa) must be rejected from MEASURED_VALID_FRESH. ... ok
+test_05_fee_denominator_and_unknowns (__main__.TestNDFRepairCandidate.test_05_fee_denominator_and_unknowns)
+Verifies net bps formula, denominator guard, and UNKNOWN propagation. ... ok
+test_06_request_caps_and_rate_limits (__main__.TestNDFRepairCandidate.test_06_request_caps_and_rate_limits)
+Strict rate limits: rpc_per_min <= 40, hl_weight_per_min <= 600. ... ok
+test_07_immediate_abort_on_429_and_4xx (__main__.TestNDFRepairCandidate.test_07_immediate_abort_on_429_and_4xx)
+Immediate FatalHTTPError raised on 429, 403, or any 4xx status. No retry burn. ... ok
+test_08_alternating_direction_scheduler (__main__.TestNDFRepairCandidate.test_08_alternating_direction_scheduler)
+Single direction per poll, cleanly alternating. ... ok
+test_09_slot0_warm_cache_ttl (__main__.TestNDFRepairCandidate.test_09_slot0_warm_cache_ttl)
+Slot0 warm cache retains value within TTL, returns UNKNOWN_EXPIRED when stale. ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.002s
+
+OK

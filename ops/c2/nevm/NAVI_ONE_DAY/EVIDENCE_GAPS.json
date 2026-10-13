@@ -1,0 +1,79 @@
+{
+  "audit_version": "1.0.0",
+  "audit_mode": "STRICT_OFFLINE_NO_RPC",
+  "audit_timestamp_utc": "2026-10-14T00:15:00Z",
+  "task_deadline_utc": "2026-10-14T16:05:40Z",
+  "target_protocol": "NAVI",
+  "package_id": "0x1e4a13a0494d5facdbe8473e74127b838c2d446ecec0ce262e2eddafa77259cb",
+  "evidence_sources_reviewed": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/NAVI_REVIEW/remote_20261012/2026-10-12/raw",
+      "manifest_file": "request_manifest.jsonl",
+      "records_count": 70,
+      "events_files_sample": [
+        "00013_events_20261012_p01.response.json",
+        "00014_events_20261012_p02.response.json"
+      ],
+      "tx_files_sample": [
+        "00015_tx_20261012_b001.response.json",
+        "00016_tx_20261012_b002.response.json",
+        "00018_tx_20261012_b004.response.json"
+      ]
+    },
+    {
+      "path": "ops/c2/nevm/REPORT-NAVI-TRIGGER-20261012.md",
+      "reviewed_sections": ["1. 触发指标精确复算", "2. 链上机理证据与执行可复现性", "4. 基础设施与资本门槛"]
+    },
+    {
+      "path": "tools/onchain_research/nevm_sui_collect.py",
+      "reviewed_sections": ["GRAPHQL_PAGE_QUERY", "fetch_checkpoint_page", "rate_limit_and_error_handling"]
+    },
+    {
+      "path": "ops/t2/nevm/SUI_TRIGGER_T108/RUNTIME_T112/CONFIG.json",
+      "reviewed_sections": ["limits", "thresholds", "checkpoint_anchors"]
+    }
+  ],
+  "metrics_evidence_gaps": {
+    "hf_less_than_one_to_liquidation_delay": {
+      "status": "UNKNOWN",
+      "observed_value": null,
+      "raw_field_present": false,
+      "gap_details": [
+        "现存 GraphQL events 检索仅查询了 'timestamp' 与 'transaction.digest'，未请求事件 payload (json 字段)。",
+        "现存 GraphQL transaction 批量检索仅获取了 sender, gasInput, effects (status, balanceChangesJson, checkpoint, gasEffects)，未获取 PTB commands 或 NAVI 借贷头寸对象快照。",
+        "经字符匹配验证，raw 中出现的 'HF' 为交易哈希 Base58 字符串偶然碰撞 (如 'HFu', 'Hfm')，不存在任何 Health Factor 数值字段。",
+        "因果与时间截断断裂：HF 首次破 1 (first observed < 1) 与实际跌破 (actual breach) 存在轮询时间截断 (interval censoring)。现有缓存没有任何头寸进入不健康状态的时点记录，严禁捏造 delay = 0。"
+      ],
+      "causal_requirement": {
+        "denominator": "所有在观测窗口内被观测到 HF < 1 的有效头寸/借款人集合",
+        "numerator_delay": "同借款人/positionID 从首次观测到 HF < 1 到成功清算交易上链时间之差",
+        "censoring_rule": "未发生清算的头寸必须保留为右截断 (right-censored) 样本，不得丢弃，不得视作 0 或无限大"
+      }
+    },
+    "failed_ptb_count": {
+      "status": "UNKNOWN",
+      "observed_value": null,
+      "raw_field_present": false,
+      "gap_details": [
+        "现存采集机制是基于已发生的 LiquidationEvent 倒查交易摘要。执行失败的交易在 Move 虚拟机中发生 MoveAbort，不会抛出 LiquidationEvent。",
+        "现有 53 笔交易在 raw 数据中的 effects.status 均为 SUCCESS (100% 成功)，现有机制对失败交易的检出率为 0%。",
+        "严禁从 '无失败事件' 虚构 '失败 PTB = 0'。在无专门失败交易检索管道前，失败 PTB 状态严格判定为 UNKNOWN。"
+      ],
+      "causal_requirement": {
+        "definition": "PTB execution status == FAILED (含 MoveAbort) 且 commands/MoveCall 明确命中 NAVI 清算入口函数",
+        "coverage_boundary": "在公开端点 (<=600 请求/天) 限制下，无法对全链历史 checkpoint 进行全量失败交易检索，必须明确其仅能针对已知清算者群体 (Sender Cohort) 或限定抽样，不得声称全市场完整度"
+      }
+    }
+  },
+  "operational_constraints": {
+    "request_budget_max": 600,
+    "rate_limit_rps": 0.1,
+    "interval_seconds_min": 10.0,
+    "payload_bytes_max": 8388608,
+    "gate_stop_on_error": "Immediate exit on HTTP 429 or 4xx, no proxy/IP evasion",
+    "u26d_nice_level": 10,
+    "u26d_max_memory_gib": 3.0,
+    "mac_rss_memory_mb_max": 300,
+    "network_execution_status": "OFFLINE_STANDBY_NO_HTTP_DISPATCHED"
+  }
+}
