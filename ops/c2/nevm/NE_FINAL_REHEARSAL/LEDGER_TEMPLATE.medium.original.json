@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "task": "N-E Final Rehearsal Ledger Template and Current Evaluation",
+  "target_chain_scope": {
+    "chain_name": "HyperEVM",
+    "chain_id": 999,
+    "hypercore_hip4_domain": "HyperCore info orderbook/HIP-4 outcome trading execution domain (not off-chain)",
+    "relationship": "HyperEVM (chain 999) is EVM execution layer; HyperCore is native L1 engine. N-D is cross-domain spread between HyperEVM and HyperCore. N-E is HyperCore HIP-4 outcome proxy.",
+    "deduplication_and_domain_rules": "N-E info domain and N-C chain 999 are listed separately by strategy. Cross-domain N-D relies on both domains; ecosystem merge must count N-D profit at most once to avoid double-counting across legs. Proxies and mechanical shares must not be counted as profit."
+  },
+  "costs": {
+    "research_mode": {
+      "shared_machine_incremental_usd_per_day": 0.0,
+      "shared_machine_incremental_usd_per_month": 0.0,
+      "total_annual_usd": 0.0,
+      "public_free_api_incremental_usd": 0.0,
+      "source": "REPORT-NR-RECHECK.md:12,106; U26D shared + public API approved"
+    },
+    "execution_dedicated_mode": {
+      "dedicated_rpc_annual_usd": "UNKNOWN",
+      "dedicated_vps_node_annual_usd": "UNKNOWN",
+      "reference_benchmark_nitro_node_annual_usd": 6132.0,
+      "reference_source": "TASK_RH_NODE_DEPLOY_20261012_CN.md:19 ($16.8/day = $6,132/year)",
+      "note": "Execution dedicated requirements unproven for HyperEVM/HyperCore; no fabricated quotation"
+    }
+  },
+  "known_strategies_annual_net_profit": {
+    "NC_HyperEVM_cyclic": {
+      "strategy_id": "N-C",
+      "domain": "HyperEVM (chain 999)",
+      "our_achievable_actual_profit_usd": "UNKNOWN",
+      "realized_profit_usd": "UNKNOWN（本线只读研究无已验执行成交，不代表全队已实现收益为0）",
+      "raw_census_trimmed_daily_pool_usd": 22.186795447877007,
+      "distinct_bots": 18,
+      "mechanical_equal_share_daily_usd": 1.2325997471042782,
+      "mechanical_top15pct_share_daily_usd": 3.328019317181551,
+      "mechanical_annual_range_usd": [438.0, 1204.5],
+      "failure_cost_boundary": "m10 failure scan NOT_RUN; pool is not fully costed net profit",
+      "note": "Mechanical equal share ($1.2–$3.3/day) is a theoretical mathematical scenario, NOT proven reachable profit. Public RPC has no latency edge. Never treat as our profit floor."
+    },
+    "ND_cross_domain_spread": {
+      "strategy_id": "N-D",
+      "domain": "HyperEVM (999) <-> HyperCore",
+      "our_achievable_actual_profit_usd": "UNKNOWN",
+      "realized_profit_usd": "UNKNOWN（本线只读研究无已验执行成交，不代表全队已实现收益为0）",
+      "sample_stats": "10/12 sample net>0 is 1/4351 (0.023%), max +14.8681bps; 10/13 sample net>0 is 0/1909 (fresh 0/1905)",
+      "sample_source": "REPORT-C008-NDF-DAILY.md:3,7; REPORT-NR-RECHECK.md:106",
+      "note": "Raw sample ratio is measurement frequency, NOT profit. Zero executed trades."
+    },
+    "NE_HIP4_outcome": {
+      "strategy_id": "N-E",
+      "domain": "HyperCore (HIP-4 outcome market)",
+      "our_achievable_actual_profit_usd": "UNKNOWN",
+      "realized_profit_usd": "UNKNOWN（本线只读研究无已验执行成交，不代表全队已实现收益为0）",
+      "proxy_observed_daily_volume_usd": [
+        "3169.1939150947750461360",
+        "3324.4610804666839987975170"
+      ],
+      "proxy_observed_source": "2026-10-12/RESULT.json; 2026-10-13/RESULT.json",
+      "note": "Proxy volume is orderbook trading volume, NOT profit. Proxy volume * 365 is NOT profit."
+    }
+  },
+  "strategy_coverage_completeness": "UNPROVEN_PARTIAL",
+  "comparator_rules": {
+    "comparability_condition": "Script cost and all strategies profit can only be compared when coverage is proven complete, metrics verified, non-overlapping, and not mechanical shares.",
+    "unknown_handling": "Unknown parameters cannot be treated as 0. Unaudited realized profits cannot be treated as 0.",
+    "shutdown_trigger_condition": "Proven annual dedicated cost > sum of all proven annual achievable strategy net profits.",
+    "legacy_proxy_threshold_override": "Watcher/read_once legacy $3M threshold (initial_proxy_decision: ABANDON_PROXY) is obsolete; strictly superseded by ledger comparative criteria."
+  },
+  "decision_evaluation": {
+    "status": "EVIDENCE_INSUFFICIENT",
+    "decision": "READ_ONLY_KEEP_PENDING",
+    "shutdown_recommended": false,
+    "automatic_shutdown_action": "NONE",
+    "rationale": "Dedicated execution costs and achievable strategy net profits are UNKNOWN; total research cost is $0. Shutdown criterion not met; remain read-only pending."
+  }
+}

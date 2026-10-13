@@ -1,0 +1,21 @@
+[DONE] N-E 10/14终裁预演与离线三槽位验收套件已就绪；10/14槽位PENDING
+- 核验时间：2026-10-13T15:00:00Z；三级原档重试离线交付完成，零网络/零SSH/零RPC。
+- 交付文件：ops/c2/nevm/NE_FINAL_REHEARSAL/{final_audit.py,REHEARSAL.json,REPORT.md,acceptance.txt,LEDGER_TEMPLATE.json}。
+- 两真实槽位复算：
+  - 10/12: 1h蜡烛, quote 3170.160, daily $3169.1939150947750461360, weekly $22184.3574056634253229520, age 304.102s, outcome 11382。
+  - 10/13: 1h蜡烛, quote 3325.014990, daily $3324.4610804666839987975170, weekly $23271.2275632667879915826190, age 298.125s, outcome 11844。
+  - age均基于各observedUTC比对CoinGecko时间戳，不倒查当前时间；两日Decimal精确匹配。
+- 10/14槽位与终裁状态：
+  - 10/14目录不存在明确判定PENDING，不虚报三日完成；overall_status=PENDING，three_day_complete=false。
+  - 原watcher/read_once旧$3M阈值输出ABANDON_PROXY属旧标签，不当终裁，不驱动关停。
+- 独立数字账LEDGER_TEMPLATE.json与未知守卫：
+  - 固定研究年成本$0；执行专用RPC/节点成本UNKNOWN，全策略(N-C/N-D/N-E)实际年均收益UNKNOWN。
+  - 去重与执行域明确分列，生态合并仅计一次N-D；不把proxy或机械1.2–3.3/日当利润，不把未审计当0。
+  - 未知成本/收益守卫：比较器输出EVIDENCE_INSUFFICIENT/READ_ONLY_KEEP_PENDING，shutdown_authorized=false。
+- 离线fixture测试全PASS：基线2槽+缺槽PENDING、成本未知guard拦截关停、重复蜡烛/时戳超时/outcome不匹配拒收BLOCKED、多蜡烛复算支持；合成项标PARTIAL不当真凭据。
+- 输入SHA256：
+  - numbers.json: 67e9266d5686ab5778ce724530e0f5d43f94ff476265d940b5309d4728560a9f
+  - 10/12 raw: RESULT d8af934d, candles 1d79d7c7, usd 60ccb4bb, meta 32ea0693
+  - 10/13 raw: RESULT 61d11b51, candles 777395d9, usd cffbcbdc, meta 56ea8b36
+- 明日计划执行：python3 ops/c2/nevm/NE_FINAL_REHEARSAL/final_audit.py --data-dir "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ne/proxy_t092"。
+- 零新行情汇总、零提前终裁、零购买节点、零外部动作，维持只读待命。

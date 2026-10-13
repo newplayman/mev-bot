@@ -1,0 +1,94 @@
+{
+  "task": "N-E Final Rehearsal",
+  "generated_utc": "2026-10-13T15:00:00Z",
+  "scope": "offline_read_only_rehearsal",
+  "rehearsal_coverage": {
+    "target_slots": [
+      "2026-10-12",
+      "2026-10-13",
+      "2026-10-14"
+    ],
+    "covered_slots": [
+      "2026-10-12",
+      "2026-10-13"
+    ],
+    "pending_slot": "2026-10-14",
+    "three_day_complete": false,
+    "rehearsal_status": "PENDING"
+  },
+  "real_slots_verification": {
+    "2026-10-12": {
+      "status": "PROXY_OBSERVED",
+      "market_outcome": 11382,
+      "observed_utc": "2026-10-12T07:00:00.101518Z",
+      "price_age_seconds": 304.102,
+      "candles_count": 1,
+      "coverage_span_hours": 1,
+      "quote_notional_approx": "3170.160",
+      "usdc_reference_price": "0.9996952567361821",
+      "daily_proxy_usd": "3169.1939150947750461360",
+      "weekly_proxy_usd": "22184.3574056634253229520",
+      "recalc_match": true,
+      "initial_proxy_decision_raw": "ABANDON_PROXY",
+      "note": "Legacy $3M threshold only; not chain shutdown verdict"
+    },
+    "2026-10-13": {
+      "status": "PROXY_OBSERVED",
+      "market_outcome": 11844,
+      "observed_utc": "2026-10-13T07:00:00.125004Z",
+      "price_age_seconds": 298.125,
+      "candles_count": 1,
+      "coverage_span_hours": 1,
+      "quote_notional_approx": "3325.014990",
+      "usdc_reference_price": "0.9998334114176983",
+      "daily_proxy_usd": "3324.4610804666839987975170",
+      "weekly_proxy_usd": "23271.2275632667879915826190",
+      "recalc_match": true,
+      "initial_proxy_decision_raw": "ABANDON_PROXY",
+      "note": "Legacy $3M threshold only; not chain shutdown verdict"
+    },
+    "2026-10-14": {
+      "status": "PENDING",
+      "reason": "Scheduled observation slot not yet reached (watcher PID 62104 active for 2026-10-14T07:00:00Z)"
+    }
+  },
+  "ledger_evaluation_guard": {
+    "ledger_file": "ops/c2/nevm/NE_FINAL_REHEARSAL/LEDGER_TEMPLATE.json",
+    "research_annual_cost_usd": 0.0,
+    "execution_dedicated_rpc_usd": "UNKNOWN",
+    "execution_dedicated_node_usd": "UNKNOWN",
+    "strategies_evaluated": [
+      "NC_HyperEVM_cyclic",
+      "ND_cross_domain_spread",
+      "NE_HIP4_outcome"
+    ],
+    "unknown_profits": [
+      "NC_HyperEVM_cyclic",
+      "ND_cross_domain_spread",
+      "NE_HIP4_outcome"
+    ],
+    "comparator_verdict": "EVIDENCE_INSUFFICIENT",
+    "decision": "READ_ONLY_KEEP_PENDING",
+    "shutdown_recommended": false
+  },
+  "input_file_hashes_sha256": {
+    "numbers.json": "67e9266d5686ab5778ce724530e0f5d43f94ff476265d940b5309d4728560a9f",
+    "REPORT-C024-NE-PREP-ACCEPTANCE.md": "89975a978efba1f7712c2fb2df94909211b940ea4b3e7139ba3cdc594c3cb533",
+    "REPORT-NE-FINAL-PREP.md": "d2adddf4a2647e7e3af3c00af2c0ff66058aaf15fc067236a09f049ce7071f74",
+    "CONFIG.json": "1ac2d971614076f6f5cd4787a3122f1ae146cdf9600b376158726f7bd53de683",
+    "read_once.py": "62d74834cfdb3d8fa4ca34cb8a505b09a8429d078d9e712cd247f2d212a19de2",
+    "watcher.py": "07f6ea7f82e0710565b27c31409cd3cfc6ccb3ef38b63a126dd7dd1b5d313a5c",
+    "2026-10-12/RESULT.json": "d8af934d0d83dde24e3781945dd05d381525c4a323654b432b4e073279c7b7d2",
+    "2026-10-12/candles.response": "1d79d7c7833fd230ed8695f4c7c6b74391b143cf93197719514964b0b8712bab",
+    "2026-10-12/usd_reference.response": "60ccb4bbd951374c304e8800ec40035a2ea5f4c4771ecb229d68f7b58451b63e",
+    "2026-10-12/outcomeMeta.response": "32ea0693775faa54c00d948734d4dcafdb1f146c2c6e3b7e0dc59c90a96ba4e1",
+    "2026-10-13/RESULT.json": "61d11b516538458db9b9725617d959a674a58861704e990a21e475cdea7ccef6",
+    "2026-10-13/candles.response": "777395d90b0cf214f42edba363935b987ba3c67baaeb7dd637f16b0d4102edd7",
+    "2026-10-13/usd_reference.response": "cffbcbdc52ddd1151038a46c8c00324a8e973b7d73c4617a4938c50b7a7d7455",
+    "2026-10-13/outcomeMeta.response": "56ea8b36197fc790cddd9c282ff8d614c0efa046f41d94fe771e0824fcdee957"
+  },
+  "planned_tomorrow_execution": {
+    "target_utc": "2026-10-14T07:00:00Z",
+    "command": "python3 ops/c2/nevm/NE_FINAL_REHEARSAL/final_audit.py --data-dir \"/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/ne/proxy_t092\""
+  }
+}

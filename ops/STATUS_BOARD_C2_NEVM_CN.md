@@ -42,3 +42,5 @@
 | 2026-10-13T14:33:18Z | ND-F诊断验收：发表新鲜548/3642=15.05%，原正测量发表age80.73s/发表新鲜正0；不作路线证伪，接NE明日离线终裁预演 | REPORT-C036-NDF-PUBLISH-AGE-ACCEPTANCE.md |
 | 2026-10-13T14:35:07Z | 发表年龄诊断验收后接NE终裁离线预演：agy medium1306，零RPC20min；旧ABANDON_PROXY不作新终裁，62104继续等明日槽位 | REPORT-C037-NE-FINAL-REHEARSAL-DISPATCH.md |
 | 2026-10-13T14:54:18Z | NE1306首次grpc断线无交付，已ESCALATE记录；原档medium13610零RPC15min重派，若再断直接luna high，不算质量失败 | REPORT-C038-NE-TRANSPORT-RETRY.md |
+| 2026-10-13T15:06:29Z | NE重试交付但验收护栏失败：旧日可冒充新槽、缺成本默0已复现；fixture删除分支移除并记录硬线问题；升high28045零网络15min修，读数保持PENDING | REPORT-C039-NE-RETRY-FIRST-QUALITY.md |
+| 2026-10-13T15:21:24Z | NE预演canonical验收：日期/price/candles/UNKNOWN账guard及保留fixture通过；2/3槽PENDING，成本年0仅研究/收益UNKNOWN；不授权关停。日槽/ND七天继续 | REPORT-C040-NE-FINAL-REHEARSAL-ACCEPTANCE.md |

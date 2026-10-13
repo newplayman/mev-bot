@@ -1,0 +1,37 @@
+=== Running Offline Fixture Verification Suite (R2) ===
+Fixture directory retained (zero deletion policy enforced): /Volumes/My Passport/Local-Migrations/codex-t2/tmp/ne_audit_r2_test_ti8mernr
+  test_baseline_two_real_plus_one_pending: PASS
+  test_unknown_cost_guard_blocks_shutdown: PASS
+  test_fixture_copied_slot_without_shift_blocked: PASS
+  test_fixture_future_price_timestamp_blocked: PASS
+  test_fixture_candles_count_mismatch_blocked: PASS
+  test_fixture_missing_or_unproven_costs_never_default_zero: PASS
+  test_fixture_synthetic_multi_candle_properly_shifted_PARTIAL: PASS
+  retained_fixture_path: /Volumes/My Passport/Local-Migrations/codex-t2/tmp/ne_audit_r2_test_ti8mernr
+All fixtures verified. Synthetics marked PARTIAL, strictly not treated as real evidence.
+
+================ N-E 3-SLOT FINAL AUDIT REHEARSAL (R2) ================
+Audit UTC:             2026-10-13T15:21:24.259021Z
+Overall Status:        PENDING
+Three-Day Complete:    False
+Completed Slots:       2 / 3
+Pending Slots:         ['2026-10-14']
+Blocked Slots:         []
+--- Slot Recalculations ---
+  2026-10-12: MATCH (Outcome=11382, Daily=$3169.1939150947750461360, Weekly=$22184.3574056634253229520, PriceAge=304.102s, Candles=1, SpanH=1.0, EffH=1.0)
+  2026-10-13: MATCH (Outcome=11844, Daily=$3324.4610804666839987975170, Weekly=$23271.2275632667879915826190, PriceAge=298.125s, Candles=1, SpanH=1.0, EffH=1.0)
+  2026-10-14: PENDING - Slot directory missing for 2026-10-14; scheduled observation pending
+--- Ledger Decision Evaluation ---
+  Ledger Status:       VALID
+  Research Cost/yr:    $0.0
+  Execution RPC/yr:    UNKNOWN
+  Execution Node/yr:   UNKNOWN
+  Unknown Costs:       ['dedicated_rpc', 'dedicated_node']
+  Unknown Profits:     ['NC_HyperEVM_cyclic', 'ND_cross_domain_spread', 'NE_HIP4_outcome']
+  Comparator Verdict:  EVIDENCE_INSUFFICIENT
+  Decision:            READ_ONLY_KEEP_PENDING
+  Shutdown Recommended:False
+  Shutdown Authorized: False
+  Reason:              Decision blocked: unproven/unknown costs (['dedicated_rpc', 'dedicated_node']), unproven/unknown profits (['NC_HyperEVM_cyclic', 'ND_cross_domain_spread', 'NE_HIP4_outcome']), coverage_completeness=UNPROVEN_PARTIAL. Never assume 0 for unproven cost items or unquantified strategies. Financial comparator guard strictly halts decision.
+Next Action:           Wait for slot 2026-10-14 scheduled at 2026-10-14T07:00:00Z
+=======================================================================

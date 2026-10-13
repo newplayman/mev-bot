@@ -14,3 +14,5 @@
 - 不立项、不写发送/签名/部署代码、不执行资金动作。
 
 - 12:56Z短单数字补审以 REPORT-C024-NE-PREP-ACCEPTANCE.md / NE_PREP/numbers.json 为准：两日均仅1h蜡烛，非日/周量，年均我方收益UNKNOWN；明日槽位PENDING。
+
+- 离线预演入口已验收：NE_FINAL_REHEARSAL/final_audit.py --json；明日第三槽到达后运行，以C040/canonical为准，R2安全fixtures保留，无删除收尾。原watcher FINAL旧proxy标签不作新终裁。

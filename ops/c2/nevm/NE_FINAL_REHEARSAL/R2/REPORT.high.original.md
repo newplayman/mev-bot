@@ -1,0 +1,21 @@
+[DONE] N-E 离线三槽终裁预演R2高质量验收交付；10/14槽位PENDING
+- 核验时间：2026-10-13T15:15:00Z；二轮质量修复完成，零网络/零SSH/零RPC，Mac内存占用<300MB。
+- 交付路径：ops/c2/nevm/NE_FINAL_REHEARSAL/R2/{final_audit.py,REHEARSAL.json,LEDGER_TEMPLATE.json,REPORT.md,acceptance.txt}，未覆盖medium原件。
+- 零删除与保留路径：彻底移除rmtree/unlink/remove及TemporaryDirectory清理路径，fixtures保留于外置TMPDIR并报告。
+- 真实槽Decimal复算通过：
+  - 10/12: daily $3169.1939150947750461360, weekly $22184.3574056634253229520, age 304.102s, candles 1, 跨度1.0h/有效1.0h。
+  - 10/13: daily $3324.4610804666839987975170, weekly $23271.2275632667879915826190, age 298.125s, candles 1, 跨度1.0h/有效1.0h。
+  - 10/14: 槽目录不存在，明确判定PENDING；overall_status=PENDING，three_day_complete=false。
+- 槽位严格护栏与时间平移：
+  - observed_utc必须为ISO aware UTC且在目标07Z槽±300s内；直接复制旧日raw到新日被拦截判定为drift超限BLOCKED。
+  - usd_reference拦截未来时间戳(BLOCKED)、非finite或<=0价格；严格比对RESULT与实际过滤candle数(BLOCKED)及partial_current_hour。
+- 数字账护栏与只读授权：
+  - 双执行域澄清：HyperEVM与HyperCore为同一L1生态内双执行域，非独立链；跨域N-D合并去重不重计。
+  - N-D引用C031/C036：原prequote 1/3642正、fresh 0/548正，明确为抽样测量频次而非利润；N-C机械年值仅保留已验情景[449.8989, 1214.727]，不当可达净利。
+  - 成本缺失/None/未证专用费及所有策略收益UNKNOWN均拦截为EVIDENCE_INSUFFICIENT，绝不默认补0；shutdown_authorized永远硬编码false。
+- 重点Fixture测试真跑全PASS（见acceptance.txt）：基线真实2槽+缺槽PENDING、复制未平移槽BLOCKED、未来价BLOCKED、蜡烛数不符BLOCKED、缺分项不补0守卫PASS、平移多candle合成(PARTIAL)PASS。
+- 输入哈希SHA256：
+  - numbers.json: 67e9266d5686ab5778ce724530e0f5d43f94ff476265d940b5309d4728560a9f
+  - 10/12 raw: RESULT d8af934d, candles 1d79d7c7, usd 60ccb4bb, meta 32ea0693
+  - 10/13 raw: RESULT 61d11b51, candles 777395d9, usd cffbcbdc, meta 56ea8b36
+- 明日计划：按计划维持只读等待2026-10-14T07:00:00Z槽位；两质量轮后缺证部分以UNKNOWN收口，不做第三轮；若通信再断按令回退codex。

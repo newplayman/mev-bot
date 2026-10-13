@@ -1,0 +1,1 @@
+真实2槽/PENDING复算通过；旧日复制到14被原版误判PROXY_OBSERVED；缺cost total且exec分项1+1时被原版默认0并判PROFIT_COVERS_COST。fixture保留：/Volumes/My Passport/Local-Migrations/codex-t2/tmp/ne-first-guard-evidence-v0yhf1ei
