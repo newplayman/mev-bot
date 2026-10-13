@@ -177,3 +177,4 @@
 | 2026-10-13T03:2xZ | S1-P7-v3：S0 + S1 的 ORACLES 对齐 morpho_chainlink_v2 + 全部静态闸 × 已批 30 市场交叉核（一级 03:10Z） | codex t2-c112（S0 改动被分类器拦给 c2，按一级裁决并交 codex） | tmux 已送达；报告守护 95619 | 运行中；基准快照 p7v3/collateral_registry.live_snapshot.json（sha 588bb46c = 线上）；部署等用户 | SPEC-S1-P7-V3_CN.md |
 | 2026-10-13T03:3xZ | S1-P7-v3 验收 | codex / c2 | 660755fd | ACCEPT（一级先审）：c2 复跑 S1 106/106、S0 94 通过；codex 的代码、测试、矩阵由 c2 代为提交 | REPORT-S1-P7-V3.md |
 | 2026-10-13T03:3xZ | S1-P7-v4：按合同 §10，upgradeable_proxy 只对显式发行方白名单放行（S0 / S1 共用定义）；pausable 不改，7 个市场单列；重出矩阵三档通过数（一级 03:20Z） | codex t2-c112 | tmux 已送达；报告守护见 p7v3/guard_report_v4 | 运行中；部署等用户 | SPEC-S1-P7-V4_CN.md |
+| 2026-10-13T03:5xZ | S1-P7-v4 验收 | codex / c2 | d78d4d5e | ACCEPT：106/106、S0 98 通过；三档通过数 8 / 23 / 27；白名单按完整地址匹配（cbETH / wstETH / cbBTC），weETH 待用户；test_sender 未被削弱。部署清单与要重钉的 SHA 已写进 S0-FIX-DEPLOY-PENDING.md | REPORT-S1-P7-V4.md |

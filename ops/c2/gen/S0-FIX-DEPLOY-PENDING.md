@@ -32,3 +32,10 @@
 ## 追加（10/13 03:2xZ）：S1-P7-v3 也要一起部署
 - 一级 03:10Z 裁决：S0 `opportunity_generator.py:15` 和 S1 `s1_gates.py:11` 的 ORACLES 要对齐 `morpho_chainlink_v2`（属标签不一致：`MorphoChainlinkOracleV2` 就是 Morpho 官方 Chainlink 适配器，合同 §7 允许）。已派 codex t2-c112，规格 `ops/t2/c112/SPEC-S1-P7-V3_CN.md`。
 - 不修这一项，5cdffa34 单独部署也不会让 S0 产出本可发送。建议两者一起部署到新机（S0），S1 sender 的版本则在 LIVE 授权原文里重钉 SHA。codex 交付、c2 复跑测试后，这里补上提交 SHA 和测试尾行。
+
+## 追加（10/13 03:5xZ）：P7-v3 660755fd + P7-v4 d78d4d5e 已验收，部署仍待用户
+- 静态闸三档通过数（`ops/t2/c112/P7V4_GATE_MATRIX.json`，30 个已批市场）：v3 现状 8；**v4（§10 发行方地址白名单：cbETH / wstETH / cbBTC）23**；若再对同一白名单放宽 pausable_or_blacklist（只算，未实现）27。
+- 待用户定：①cbBTC 4 个市场被 pausable_or_blacklist 挡住（发行方 Coinbase 在白名单内）——是否放宽；②weETH（ether.fi）3 个市场——是否把 ether.fi 加入发行方白名单（不在 §10 的举例里）。
+- 测试（c2 复跑）：sender `Ran 106 tests … OK`；S0 `98 passed in 2.90s`。
+- **部署 S0 到新机时文件清单要扩大**：除 5cdffa34 的三个文件外，还要 `research/opportunity_generator.py`，以及**新文件 `tools/base_liq/collateral_policy.py`**（S0 和 S1 都要 import，漏传会在 import 时直接崩溃）。部署前先备份新机上的 opportunity_generator.py。
+- S1 授权原文要重钉的 blob：s1_gates.py **db83bb28**（原 ae8b7229）、collateral_policy.py **b04631ce**（新增）；sender.py e343de46、s1_config.live.json 27c64459 不变。
