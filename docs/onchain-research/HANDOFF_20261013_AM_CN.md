@@ -73,3 +73,13 @@
 - **已派 C037**（`ops/c2/liq/INBOX.md` 末节）：重建 live 账本到当天零点；演练加闸直验 live 账本 / 锁 / journal / 配置（不得只验暂存副本）；跨日 fail-closed。修完演练全 PASS → 一级审 → 拟 **v4 授权原文**给用户（又要用户贴一次）。
 - 长录制 **04:47:40Z 已恢复**（单 feed 进程，中断约 5 min：04:42:59–04:47:40Z）。
 - **下一任第一件事**：再确认长录制在写（`ps -eo comm= | grep -cx r040-rust-feed` ≥1）；跟进 C037；v4 原文要写明执行日期，跨 UTC 零点须重建账本后再授权。
+
+## 8. 最终状态补记（2026-10-13 ~05:40Z，本会话结束前）
+- **二级已切换为 codex gpt-6.1-sol**（用户 05:25Z）：c2-liq / c2-gen（high）、c2-nevm（medium），会话名不变，`ops/c2/bin/c2 up <线>` 启动（用户本人执行；Claude 版备份 `c2.bak-claude-20261013`）。**三级 = codex gpt-6-luna high**（`codex exec`，见 PROTOCOL 末节）。各线交接：`ops/c2/{liq,gen,nevm}/HANDOFF_20261013T05*.md`。
+- **codex 二级每轮结束就停等**：patrol 空闲阈值用 **30 min**，WATCH_SESSIONS 含三条线；IDLE 即 `c2 send` 下一步任务。
+- **探针 v4 授权**（`ops/c2/liq/C020-FINAL-USER-AUTH-TEMPLATE.md`）待用户贴 t2-liq，**必须在 2026-10-13 UTC 内**；跨日要先重建 live 账本（C037 有跨日 fail-closed）。
+- 在办：P7-v5（c2-gen 验收中，cbBTC / weETH 放宽、日闸 $50=$20+$30）→ 一级审 → S1 冒烟暂存演练与授权原文；C036-R2 ~06:40Z；NRF 零本金评估（c2-nevm 已派 luna high）；Avalanche ~12:30Z；N-E 终裁按链成本口径。
+- 用户新规则：按链分摊成本、链年化日常成本 > 该链全部策略年均收益才关停（§1 已写）。跨链执行器：需要本金则搁置，待 NRF 结论。热钱包不动；停机线 $40 / 累计止损 $10 是否调整未定（不调则 $50 日闸实际用不满）。
+- 提交：`0de85fba`、`d1a4bbcb` 已推送；P7-v5 代码（tools/base_liq）未审未提交。
+- 健康脚本 PID 表：c112-sync 88030、c108-sync 89327、NAVI 94294、T108 53542。
+- 本会话的 patrol / fresh_watch / 交付监视 / cron 已在结束前**全部停止**，新会话按 §0 重挂（patrol 用 30 min 空闲阈值）。
