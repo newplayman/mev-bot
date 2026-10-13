@@ -1,0 +1,30 @@
+# OBS-BATCH-R2-VERIFY: BLOCKED/UNKNOWN (5chunks吞吐受限积压, 外部lag突破150)
+- **任务性质与运行规范**：Mac本地前台受控只读运行（nice 10、`--no-key2`、`--duration 660`、TMPDIR外置），全过程严格零修改worktree/ART、零新依赖、零读生产配置/钱包/私钥、零生产网络交互。
+- **源码哈希与环境锁**：
+  - 候选源码 blob `81c5ffebc5715d5634f933bc89da36568f227077` | SHA256 `c0ef096ddebb72e01c43116a1f646abea0d63fc91cd510cdcbc54faf231fe4f4`；
+  - 宿主共用序列锁 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/c112_candidate_observer.lock`（真实无绕锁，单实例串行）；
+  - 限速状态文件 `/Volumes/My Passport/Local-Migrations/codex-t2/tmp/c112_host_rate_limiter.json`（宿主<=1.8 rps，端点<=1.0 rps）。
+- **运行窗口与资源消耗**：
+  - 实际前台运行时间：811.1s（含bootstrap与660s主轮正常退出，exit_code=0）；
+  - 进程最大 RSS 峰值：46.69 MB（严格远低于 <300 MB 硬限）；
+  - 全任务实际 HTTP attempts：71 次（probe 27 次 + gate 44 次，无超出 2000 预算上限）。
+- **链头追赶、Lag 与 Freshness 实测**：
+  - 外部独立探针链头（drpc `eth_blockNumber` 每30s）：52546903 -> 52547303（增长 400 块，链速 ~0.493 块/s）；
+  - 候选 cursor 推进：52546910 -> 52546916（仅成功推进 6 个块，处理速度 ~0.0074 块/s）；
+  - 外部实际 lag：初始 0 -> 最大 388 块（在 t=345s 即突破 150 阈值达 158，窗口后段持续积压至 387 块）；
+  - 采样统计（50次）：`data_fresh=True` 占 28.0%（14/50），`data_fresh=False` 占 68.0%（34/50），UNKNOWN 4.0%；
+  - 心跳文件更新：最大 heartbeat age 达 304.26s（主循环深陷单块耗时 multicall/receipt 处理无法按时返回主循环 emit 心跳）。
+- **5chunk 瓶颈触发机制分析**：
+  - bootstrap 阶段 5000 个仓位引入时全部 `hf_src="api"`，导致 `danger_markets` 条件 `p0.get("hf_src") != "chain"` 对几乎全部 348 个市场为真；
+  - 每个块均触发 102+ markets（205 calls）全量多包查询，强制拆分为 5 个 multicall chunks（单包 ~21KB）；
+  - 叠加 publicnode `eth_getBlockReceipts` 超时重试（2次）与 drpc `eth_call` 超时（1次），单块耗时突破 100~300s；
+  - 理论极限 0.190 块/s 在真实网络抖动与全量 `hf_src!="chain"` 初始风暴下退化为 0.0074 块/s，物理吞吐远落后于 Base 0.5 块/s 产块速度，导致 lag 必然累积至 150 以上。
+- **Morpho 真实事件处理与独立核实**：
+  - 成功捕获并落盘 4 笔真实 Morpho 事件（`morpho_events.jsonl`），包括块 52546912/52546913/52546915/52546916 中的 AccrueInterest（`0x9d9bd501...`）；
+  - 独立链上抽验 tx `0x61eff554ada605fce78c7ac8df01646f1ce2ad4bafd633746292157307538874`（块 52546912）：drpc `eth_getTransactionReceipt` 验证 blockHash `0x8132436b...`、gasUsed 739902、egp 6000000、l1Fee 3314768195 严格一致，确含 Morpho Blue 真实事件日志。
+- **端点与密钥安全审计**：
+  - 全过程仅调用公共免费端点（publicnode 14 reqs / drpc 30 reqs / morpho graphql 7 reqs）；
+  - `--no-key2` 生效，未读取 `ATS_ALCHEMY_KEY2`，实际 endpoint ledger 与 state 零 key2，`key2_cu_spent_this_task = 0`。
+- **裁决结论**：
+  - 实跑证明 5chunks 在首轮大集合冷启动/全量刷新机制下必然导致严重积压（外部 lag 达 388 块，远超 150 阈值）；
+  - 严格遵守禁止第三轮返修、禁止调包改源码、禁止加钱之硬线，客观交付真实测试证据，结果定性为 `BLOCKED/UNKNOWN`，留待二级与一级评估生产部署范围。

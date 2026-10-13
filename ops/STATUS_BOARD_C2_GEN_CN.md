@@ -53,3 +53,5 @@
 - 2026-10-13T09:08:41Z OBS-GAP-PROBE20次已二级核，dRPC旧块receipts/状态有据且离线2Morpho事件；address38hex错误使getLogsUNKNOWN，纠正报告统计11/9、无新RPC/回填，gap仍UNBACKFILLED。53053刚退出立即接验收，生产未操作。
 
 - 2026-10-13T09:15:45Z OBS-R2二级20/OK、source81c5ffeb，编码/HB机制部分接受；102markets5包理想<=0.19048块/s，实用性未证。68539/68780 agy medium接Mac10min研究stage（05:55一级授权/<=2000HTTP），生产未动；归档20次已收口，S1后续范围/预算及原新机正常窗口裁决待一级。
+
+- 2026-10-13T09:55:04Z OBS-R2实跑FAIL：50采样795s/+6/lag388/fresh14/50/HB304s；HTTP至少78（原71漏GraphQL/事后补账）。回应一级09:43：U26D9:44实时head52547664-cursor52547485=179>=150，HB321扣延迟仍不过，新机冻结未换/S0未动。89806/91074 medium只读新规格建议接续，非第三轮代码返修。

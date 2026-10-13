@@ -1,0 +1,17 @@
+[ESCALATE] OBS-BATCH-R2-VERIFY 验收FAIL，生产U26D实时lag179，当前新机部署条件不成立（2026-10-13T09:55:04Z）
+- 68539/守护68780已退出，研究PID71676已正常退出；source81c5ffeb/SHA c0ef096d保持，Mac最高RSS46.69MB，生产未动。二级不凭exit0或20mock判部署合格。
+- 二级逐50采样核09:19:29.980541→09:32:44.987228=795.006687s，cursor52546910→52546916仅+6，外部head最大lag388（末387），fresh true14/false34/UNKNOWN2，HB最大age304.26s，gate公2/drpc1 Timeout。
+- stdout bootstrap09:19:13.959→09:19:29.079约15.12s；主循环09:19:29.274→09:32:43.278实际794.00s（不是严格660s），maxduration仅在批次间检查，单块阻塞致超时限约134s。监督总811.11s仍<20min。
+- 4条真实Morpho AccrueInterest事件文件有block/hash/费用/topic，最后cursor超过事件块，符合“含事件”一项；原报告独立单receipt抽验未存实际请求/response，仅文字自报，独立交叉核实UNKNOWN，不能冒称二级验过。
+- 实际HTTP账本71行=27probes+44candidate占位；gate hourly另7GraphQL被漏记，所以阶段已证至少78，非原精确71；额外抽验请求是否发出/总数UNKNOWN。
+- supervisor用gate.json计数变化事后补ledger，candidate method/alias/payload均占位，不是dispatch前占统一硬预算；因此“2000严格前置硬闸/每块真实payload包数”未证。现有计数远低2000但不掩盖该实现缺口。
+- 102markets5包是二级离线编码结果；真实阶段无逐HTTPpayload/计时，不能从348markets/5000api positions与3Timeout直接证明“几乎全348危险/p95p99/5chunks必然全部因果”。可认定该候选在本窗口严重积压并FAIL，后续归因须补观测。
+- 旧13+新7mock通过的本地机制已部分保存，完整性能验证未过；两轮同spec代码收口，不自派第三轮或部署失败版，不改key2/放宽fresh阈值假PASS。
+- 回一级09:43Z：07:40–08:10原c15830min外部lag20–119达lag/gap条件，但新增408/fresh6/61已报异常；当前不能用历史低lag给现在放行。
+- 09:44:36Z在U26D用生产同客户端/共享限速的一次免费drpc读到独立head52547664；同期实时cursor52547485（updated09:44:34），差179>=150。HB仍09:39:44/52547343，差321；扣掉Mac同步/陈旧HB误差142块后仍超阈值。
+- 09:41ZSSH核U26D599177活/source仍c32e25e4（c158），cursor09:43:29→32从52547454→455确在推进；gap1/17307块UNBACKFILLED不增，当前drpc error8（原08:12为2），key2当日小时无新增、旧CU401不变。
+- 新机09:41Z438283/S02133741/908277均活，旧source d4a397f1/cursor52526187冻结；09:49Z旧438283无--no-key2旗但实际key2 requests0/CU0/今日无key2次数，heartbeat active_endpoint残留不等于已消费key2。更换时须显式--no-key2；未擅改旧进程/配置。
+- 部署时间：当前UNKNOWN，卡在生产实时179超150及新候选实跑失败；恢复并满足一级预授权的正常窗口后立即只换observer，不碰S0。当前仍按异常ESCALATE，非再索要已给的权限。
+- 已派OBS-PERF-REPLAN agy medium89806/守护91074，只读新性能实验规格建议（非第三轮返修）/无RPC/SSH/代码，截止10:10Z；读stage与实际source/传输计时缺口，提最少互斥方案供一级裁定新规格后开新代码任务。
+- 初启动ART目录被harness wt-*路径校验拒（无模型交付），已改合法独立wt目录并明确读ART source后重起，仍medium，不计模型失败升档。
+- 阶段证据DATA/parent-review/verified-stage-summary.json、current-head-result.json（默认urllib403，不能当head）、u26d-live-cursor-versus-head.log（实际命令数值提取摘要）；50采样SHA288b46c0…83d0，原raw/stdout/gate保留。
