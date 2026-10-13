@@ -176,3 +176,8 @@
 | 2026-10-13T16:09Z c2独立复核 | 原录制已恢复2983926/2983928/2983937，gzip3s+33409B，guard2/6、lease1/无ban | c2只读 | 未启停 | DONE恢复写入核实 | REPORT-C039-INITIAL-READONLY.md / T017 |
 | 来源一级17:40/17:55 | PROBE-LITE独立≤150行/显式两路/estimate×1.3≤60000/≤100/$1/72h信封；仅代码/单测/新机两路dry-run、不签发 | t2-liq下codex gpt-6-luna high（真实发送代码例外/一级指定） | spec已tmux送达，待新WT/agent信息；reportwatch与23Z截止已挂 | RUNNING派发，最高优先级；未上链只称静态检查，不拟v6 | specs/PROBE-LITE-CODE-DRYRUN.md / T017 |
 | C036-HIST最后验收 | 63641已交3a415de8等，c2复跑41PASS/2000清单核同；随机0/2000、CI0宽反例/runner8GiB无oom资源缺口驳回 | 部分接受存证，不再返修 | 旧完成deadline64355核后停，无长抽样运行 | READONLY STANDBY，用户17:40/17:55裁决 | REPORT-C036-HISTORICAL-FINAL-STANDBY.md |
+
+| 2026-10-13T16:22–16:44Z | RH实盘只读盘点、合约owner/paused/余额与节点sync原JSON；R2取代旧清单 | c2只读 | 无生产启停/签发；T0未开始 | DONE，生产binary/ACL/minProfit UNKNOWN | REPORT-RH-LIVE-READINESS-20261014.md / T018 |
+| 2026-10-13T16:43Z | RH-PROOF48H medium97146交39313aff，7SHA与两个二进制SHA核同、原10PASS；台账虚认证/跨主机mono差实证拒 | agy medium已退出；c2验收 | 原deadline99007仅旧提醒作废 | 部分接受构建存在、不认现金桥/AB；R2修 | REPORT-RH-PROOF48H-OFFLINE-C2.md |
+| 2026-10-13T16:42Z | 台账缺证UNKNOWN/负收益/单位/重组修复、信号official及报价源AB | agy gemini-3.8-flash-high；medium首轮质量失败升档，非断线回退 | 18799/guard19528/deadline19537；17:03Z | RUNNING离线，WT39313aff | specs/RH-PROOF48H-LEDGER-QUOTE-AB-R2.md |
+| 2026-10-13T16:42Z | V2真实block-final/minProfit借款币单位≥3gas/默认LIVEoff/熔断/报价源小时AB | codex CLI gpt-6-luna high；资金路径例外，一级16:36Z指定 | 18793/guard19509/deadline19517；17:08Z；独立wt-liq-v2-blockend-r2-20261014 | RUNNING只代码测试，无签发/节点服务/新feed | specs/RH-V2-BLOCK-END-R2-CODE.md |

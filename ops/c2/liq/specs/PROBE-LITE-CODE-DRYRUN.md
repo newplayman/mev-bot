@@ -12,3 +12,17 @@
 测试必含：estimate24042→31255与ceil边界/hard60000/失效RPC；官方拒/429/超时只能1submit无其他route；笔数/累计worst gas/72h跨重启不重置；nonce/锁busy fail-closed；dry-run证明signer/key/sendRawTransaction/wallet flock全0calls；请求日志不含key/auth/raw signed payload；mock receipt缺L1字段UNKNOWN。可以用mock signer，禁止生成真实私钥/真实签名。
 新机18.188.1.151只部署独立候选与dry-run脚本，优先沿用既有venv依赖，不更改prod服务/feeds；两route各1 estimate实际原输出/源码SHA/行数/测试命令exitcode/NTPSynchronized、实际dryrun key/sign/broadcastfalse写证据。不claim“演练通过”：PROTOCOL新条要求至少1笔真实最小交易上链才可用该词，本单只能“静态检查/只读dry-run”，真实发送留信封审批后。
 今天内交ops/t2/liq/REPORT-PROBE-LITE.md，首[ESCALATE]≤40行：源码/测试具体路径、完整SHA、wc≤150、实际tests/两route dryrun、未决项/风险边界、预计测量N与30s间隔时长；二级验收后ESCALATE一级审→信封式授权原文。不得自行给用户贴授权/启动send。及时派≤20min代码单，不让model陪跑后台/计时；需要修复单时返回具体失败而不是整体全PASS。
+
+## 一级18:40Z更正（优先于18:10的库存/名义/收尾换币条款）
+- 旧库存≤200/单笔≤100/收盘换币/钱包降15USD停机全部作废。套利依用户10/7：零本金flash loan+链上minProfit，不设置名义金额上限，只控gas；本零值probe仍≤100笔/总gas1USD/72h信封，不能把“单笔100USD”误解成probe笔数100。
+- 本机NTP UTC send_time、长录制first_recv_time+seq/frame、receipt block/index必须按每笔txhash可join。独立发送器不接feed、不启动录制：另用离线只读join现有recording得到首次接收，缺失/缺口/未校时UNKNOWN，不能用receipt时间代first recv。
+- 统计分组输出rh_official/eira_az3/blockrazor_us三类（历史eira样本可列）；本信封route集合仍仅rh_official/BR，不能为了三类统计新增EIRA发送。若希望实发EIRA，属于信封参数变化需用户批准，不本单扩大。
+- 新raw输出要让离线join保留sendUTC/mono、txhash/nonce/route、receipt index/L1fee、source，私钥/auth/raw签名内容不落日志。c2普通准备任务另做对手2/3/4腿反应分布与我方全栈ms差；发送器只提供已证时间字段，不假装自己已有全栈检测/报价阶段。
+
+## 一级16:28Z v2意见（取代前文两route各1estimate/BR需支持估算要求）
+- 所有先前17:40–18:45标注均为一级估算错误，内容有效但实际约16:00–16:25；执行证据用真实UTC。
+- 删除作废的库存200USD/单笔100USD声明层（原位改，不删任何文件）。保留零值selftransfer/动态gas/只控gas预算/100笔/72h/停止哨兵/LIVE默认关。
+- dry-run estimateGas统一官方公共RPC rpc.mainnet.chain.robinhood.com无鉴权，只1次真正只读estimate，不签名。这是用户明确要求的HTTP只读，不是新feed连接或实盘启动；禁止新官方feed连接不能误解成禁止这次只读HTTP。
+- rh_official/eira_az3/blockrazor_us URL及auth引用从现有C020 fund config运行时读取；codex仅处理引用/公共字段，不打开secrets或输出credential。估算来源official，不冒充验证BR/EIRA提交鉴权；future单笔submit仍显式chosen route、不fallback/重试。
+- NTP send_ns/txhash、现24h录制firstrecv_ns/seq/frame、receipt block/index，三route分组p50/p90；对手2/3/4腿基于可核trigger→arb对，无法因果/未同钟UNKNOWN。输出我方各route send→feed和对手reaction及我方P4/int6实际feed→decision→send相加的ms差表，缺全栈数据UNKNOWN。
+- 最终三route授权集合由用户在新信封原文定，本代码支持三路公共引用，但没有任何发送授权在本单发生。保留已存在文件只原位修，曾违规删除自己新风险配置的偏差记录留报告，并核原路径恢复，不再删。
