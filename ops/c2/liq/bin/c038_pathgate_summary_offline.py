@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import os
+import math
 import sys
 from pathlib import Path
 
@@ -99,10 +100,27 @@ def main():
         reasons.append(f"gate pass/count {gate_pass}/{gate_count} != 51/51")
     if route_count != 20 or route_official_pass != 20:
         reasons.append(f"route pass/count {route_official_pass}/{route_count} != 20/20")
-    if not isinstance(elapsed, (int, float)) or elapsed < 3900:
+    if type(elapsed) not in (int, float) or not math.isfinite(elapsed) or elapsed < 3900:
         reasons.append(f"elapsed {elapsed} < 3900s requirement")
     if signing is not False or broadcast is not False or ext_feed is not False:
         reasons.append(f"safety flag violated: signing={signing}, broadcast={broadcast}, external_feed={ext_feed}")
+
+    expected_pins = {
+        "manifest_sha256": "75893841209cb44d3a86ca69fdb8235fc1cac9141ac6a3885780982a9687d04c",
+        "controller_sha256": "8c1b9a2d660cf04366a4388272b2f2e58548207da72de97c439057e115bb8da4",
+        "config_sha256": "05ca8b4a6c44901abed088f60e106a2c1c996c08dc4483ee71e621b0dd10a8af",
+        "fund_config_sha256": "cfbc91ded6a3d32f888d3040833ead54f794e523ed50926ac5745bc445e7d666",
+        "runner_sha256": "139819a9a609f6d9771d31fc968e53f18f53984948a22905daff4556df5a7b76",
+        "r040_sha256": "4e935986ce27694fcf037d76450897040dc3a275ce3e9036543278dce5c8bb25",
+    }
+    for key, expected in expected_pins.items():
+        if data.get(key) != expected:
+            reasons.append(f"frozen SHA mismatch: {key}")
+    for key in ("config_sha_unchanged", "fund_sha_unchanged", "shared_journal_sha_unchanged"):
+        if data.get(key) is not True:
+            reasons.append(f"unchanged evidence missing/false: {key}")
+    if data.get("key_opened") is not False:
+        reasons.append("key_opened must be false")
 
     if reasons:
         fail_closed("; ".join(reasons), out_path=out_path, extra={"raw_data": data, "input_sha256": file_sha})

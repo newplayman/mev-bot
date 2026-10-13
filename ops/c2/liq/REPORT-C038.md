@@ -15,6 +15,6 @@
 - ③官方submit至多1次；拒绝/429/超时/UNKNOWN保留nonce、停止、不fallback、不重发、不推进下一nonce；仅有界只读reconcile。本金$0；明确未收录拒绝无新增gas，含糊可能已收录gas。60000×0.05gwei=0.000003ETH×2635.20075=$0.00790560225/笔，20笔≤$0.158112045，仍受共享$1/日/$3累计。测试test_c038l_official_submit_unknown_has_no_fallback_or_next_nonce通过。
 - ④dRPC代码每transport≤1/s、60/min、1800/30min，timeout≤2s、attempts1（含429/403不重试）；真实闭包108calls。官方公布CU/IP而非RH固定RPS（常态120000CU/min/IP、高负载最低50400、最小10CU/request），RH个别网络规则及同IP其他调用量UNKNOWN，不声称全IP预算已证，不加并发/换IP/烧IP。[官方速率文档](https://drpc.org/docs/howitworks/ratelimiting)。
 - c2本轮生产路径/锁/哨兵10 passed；c038l/报价/窗口5 passed；全mock wallet审计PASS；原始测试输出外置c2liq/c038-c2-review-20261013。三级全套98 passed/1 deselected另保留，不冒充c2全量重跑。
-- feed：10:11Z双进程为loopback演练约9s；12:02恢复稳定由一级确认，原始ledger快照滚动小时4/6、无ban。今日RH主动断开精确去重总数尚UNKNOWN，raw journal反复携带旧stderr不能逐行计；独立续核统计，不代替激活时实时feedguard闸。用户贴授权前不动录制。
+- feed续核：10:11Z双进程为loopback约9s；已核远端两小日志SHA相同，04:47–14:21覆盖内5次exit1错误（2 ConnectionClosed/2 BrokenPipe/1明确peer TLS close）、10次超时，RH主动断开精确全日总数UNKNOWN。11:47/11:52有旧stderr重复，不证明新关闭亦不证明无关闭。旧ledger4attempt最晚11:52而非11:50；14:21更新2attempt不当当前实时小时计数，激活必重查。详REPORT-C038-L-FEED-AUDIT.md。
 - 原始证据目录：外置codex-t2/liq/C038-L-PATHGATE-20261013（frozen-first-rehearse.log、second-rehearse.log、remote-second.stdout、second-summary.json、timer.log）；独立审计c2liq/c038-c2-review-20261013/second-independent-audit.json。
 - v5正文+完整39SHA+激活前t2清单见 `ops/c2/liq/C020-FINAL-USER-AUTH-TEMPLATE.md`末节。资金候选源码/config/manifest不由c2提交；一级批准也不替代用户本人t2-liq授权；批后15min验收。
