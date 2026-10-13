@@ -1,0 +1,15 @@
+[DONE] 新机 observer 同版恢复已验；P1 性能与归档边界仍在推进（2026-10-13T11:43:45.273869+00:00）
+- 授权：一级05:55Z预授权、07:17Z放行，11:32Z明确趋势例外立即换新机；只observer，不是用户真实交易授权。
+- U26D仍599177、c158；11:27独立head52550749−cursor52550163=586，近30min起点估lag328→586，上升事实不改，11:32例外解除部署阻断。
+- 新机旧438283→新2684789；启动11:36:50Z，命令强制--no-key2；S0 2133741/908277前后均原PID存在。源码commit5c41774a/blob c15806a9c406093145e6f39cd1c971fc93d91ca0。
+- 远端核SHA256 c32e25e4ad5a36b9077ad431a75455e19ae114cbf8b1eb1ff7acd7808adde0b2，与U26D版一致；未用ART失败81c5候选。
+- 前HB11:31:23Z last52526187；后HB11:37:16Z last/head52551036、lag0/fresh=true，cursor11:37:21Z 52551038，证明启动后处理。
+- 二次核11:42:19Z：cursor52551180（比首cursor+142）；HB11:41:50Z last/head52551165、自报lag0但fresh=false；不能把自报lag0当当前独立链头差或30min PASS。
+- 二次HB事件计数96、事件块69，尾部block52551178 tx0xd1c1a4f… gas451450/egp6944700/l1Fee14249027960、receipt_method=getBlockReceipts；恢复实际产出，尚非独立逐笔全对账。
+- gap52526188–52551025共24838块，显式UNBACKFILLED_GAP；gaps_count1；key2_cu_spent_this_task0；累计端点错误可能包含旧状态，需监测新增。
+- 原脚本TERM等待60s超时主动停在源码替换前；随后只读核438283确实退出、无deployment记录后，用小修完成脚本继续（未发KILL）。原source/运行数据备份observer-backup-20261013T113218Z保存。
+- 生产日志run_7d/observer-final-20261013T113650Z.log、deployment-20261013T113650Z.json；本地raw：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-newmachine-deploy-20261013下deploy.log/complete.log/after-1.txt/after-2.txt与脚本。
+- 归档保护核源码：c158失败>=3且archive/lag>=300才记gap跳head-5，纯吞吐落后无失败不会主动跳、head可能批次陈旧。不能保证约5k窗前自动恢复，已单独ESCALATE；P1要求真实head lag>=4000主动记gap，陈旧>30s先新读，>=3500只读监测预警。
+- P1代码三级agy medium65416/守护65734（新独立wt、c158基线），截止10/13 13:00Z：range-filter logs/cache保留逐块MC3/HF因果，adaptive bundle、前置全HTTP计账、主动gap界；本轮无网络/生产。
+- P1诊断三级agy medium65429/守护65737，截止12:30Z：两机61点/1800s独立head实时cursor监测；最多200免费HTTP（含失败/文档/20诊断），沿用共享限速，禁key2/S1旧预算。模型参数medium已launch证，实际模型回显尚未验证。
+- 最终目标仍两机连续30min lag稳定<150、截止10/14 00:00Z；目前只恢复部署DONE，性能PASS尚未证。任务已挂退出通知，全部可推进待办在跑。
