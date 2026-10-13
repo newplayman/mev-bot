@@ -1051,7 +1051,7 @@ def watchlist_precompute_loop(
             last_known = _read_last_known_heartbeat(heartbeat_file)
 
             is_429 = "429" in str(exc).lower() or "rate limit" in str(exc).lower() or isinstance(exc, host_rpc_guard.HostBanned)
-            is_transient = isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError)) or (
+            is_transient = isinstance(exc, (urllib.error.URLError, TimeoutError, ConnectionError, host_rpc_guard.GateTimeout)) or (
                 isinstance(exc, MorphoApiError) and any(kw in str(exc).lower() for kw in ["network", "timeout", "timed out", "503", "502", "504"])
             )
 
