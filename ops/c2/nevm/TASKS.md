@@ -64,3 +64,4 @@
 | 2026-10-13T05:25:00Z | NRF 零本金可行性(一级 05:15Z) | spec 已写(NRF/SPEC.md)、数据已拷;**未派**(用户令不再派 agy;待新二级改 luna high 派) | - | PENDING_DISPATCH | NRF/SPEC.md |
 | 2026-10-13T05:29:52Z | NRF 零本金可行性 | codex gpt-6-luna high（用户最新执行层指定） | wt-c2nevm-nrf-20261013 / PID 5516 / 守护6043 / 截止07:40Z | RUNNING；初次启动5093缺launch脚本已修复 | NRF/luna-high.log；验收后带回 REPORT-NR-FLASH-FEASIBILITY.md |
 | 2026-10-13T05:29:52Z | N-E 新口径终裁准备 | 二级报告/只读核实 | watcher62104；10/14 07:00Z | PREPARED；旧 ABANDON_PROXY 标签失效，收益 UNKNOWN 不能当0 | REPORT-NE-FINAL-PREP.md |
+| 2026-10-13T05:34:23Z | C005 三级执行器再调整（用户05:40Z） | 后续新活 agy gemini-3.8-flash-medium；同任务失败一次才high并记理由；不可用ESCALATE | NRF5516/守护6043继续当轮；不再派codex新活 | APPLIED | REPORT-C005-EXECUTOR-SWITCH.md；PROTOCOL末节 |
