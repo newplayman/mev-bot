@@ -416,3 +416,15 @@
 - 端点：dry-run 的 estimateGas 一律走 rh_official 公共 RPC（`https://rpc.mainnet.chain.robinhood.com`，无鉴权）；发送路由 rh_official / eira_az3 / blockrazor_us 的 URL 与鉴权**引用**从现有 C020 config 读取（进程运行时读文件，codex 不读 secrets 内容）。
 - 必加（探针目的 = 我方全栈 vs 对手差几 ms）：每笔 NTP 发送时刻（ns）+ tx hash；离线脚本把 tx hash 对到 24 h 长录制里首次出现的 recv 时刻 / 序号、落块号与 index；同一录制统计对手反应时间（触发 tx → 对手套利 tx 进 feed 的 ms，按 2 / 3 / 4 腿分组）；输出我方各路由"发出→进 feed"与对手反应时间的 p50 / p90 对比表。
 - 交付后在新机做真正的 dry-run（rh_official estimateGas 1 次，不签名），`[ESCALATE]`；一级审后拟信封原文（路由集合 {rh_official, eira_az3, blockrazor_us} 由用户定）。
+
+## 一级 2026-10-13T16:36Z：节点 48 h 方案改按顾问 R2（ADVISOR_REPLY_20261014_NODE_R2_CN.md，一级同意）——取代"16:0xZ（误标 18:10Z）"那份工具清单
+- 节点唯一可能的贡献 = **本地块末状态报价**消除 ArbSkipped（0/136 的主因是报价陈旧，不是发得慢）。信号源一律用官方 feed（节点 newHeads 晚 p50 7.39 ms，不当信号源）。
+- 节点可用前（≈10/14 04Z）必备 5 项（资金路径代码 → codex luna high；只写码 / 测试 / dry-run，不启动实盘、不发送）：
+  1. PROBE-LITE（在做）。
+  2. **V2 两腿引擎在新实盘机就绪**：信号 = 官方 feed；报价状态源可配置"节点本地 / 远程"并打标；**只用块末状态报价**（禁块中间状态，P4 一轮 17/26 失败点）；minProfit 以借款币单位写明且 ≥3× 预期 gas。
+  3. 逐机会台账 + 每日现金桥：触发块、检测时 slack、报价源、报价块、决策（attempt / skip 原因）、发送时刻、落块 / index、status、事件时价格净额、gas；每日钱包对账。
+  4. 停机文件 + gas 预算（具体额度待用户定）+ 50 次内 revert 率 >70% 熔断 + 单 feed 连接与主机闸门；LIVE 默认关，用户当轮打开。
+  5. 报价状态源逐小时 A/B 切换并打标（做不到就并行记录两路报价块偏差，离线算）。
+- 覆盖面模块 / 名单扩展**不在 48 h 必备内**；V3 三腿 48 h 内**只做离线**：修 rh_tri 编译、重跑 fork 验收、出独立复核，不部署。
+- 现停：C036 补样、家庭节点爆发抽样、新 hook 建模、C039 系列、覆盖名单扩展。
+- 就绪盘点报告（REPORT-RH-LIVE-READINESS-20261014.md）照交；10/14 03:30Z 前 5 项汇总 `[ESCALATE]`。
