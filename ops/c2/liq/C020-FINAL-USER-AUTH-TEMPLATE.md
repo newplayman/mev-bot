@@ -92,3 +92,17 @@ v5 本次官方拒绝 intrinsic gas too low；C039→v6已按一级17:40/17:55�
 
 ### 最终执行版本记录更新（c2复核；信封风险参数与一级17:34Z原文不变）
 最终源码 SHA=297ec8b958a53a53651962a5fdb1aa7994187d019660b502fc16f239da813826（150行）；风险JSON SHA=92860a2334d6775984feb28762527b1d7826d8476f1f4e32d3c7bdd2a38b5a27，仍LIVE=false/allowed_routes=[]。在已审b3f65384基础上仅修hex文本key向Account.from_key的参数兼容与mock负例，不读实际key/不真实签名；预算/路由/窗口/次数无变，SHA仅记录不作授权条件。c2原29项测试全PASS，远端SHA核同，父窗口新机一次只读estimate0x53ec/上限27930/NTPyes/key-sign-broadcastfalse；见REPORT-PROBE-LITE-V4-C2-FINAL.md。此条仅记录版本核查；后续t2的RUN报告已记录本人信封输入后的预检，尚未StageA，见c2报告18:04Z更新。c2不下开批指令。
+
+
+## V2 两腿实盘信封草稿（一级19:43Z L3/B.7；仅供03:30Z终审，未生效）
+本节为候选授权文本，不是发送指令。生产reader publisher、最终组合源码/二进制/非秘密配置manifest、独立合约复核、完整golden与三类回放尚未验收；未完成前不提供用户执行原文。既有PROBE-LITE本人信封不包含V2套利权限。65min规则仍按现PROTOCOL，顾问建议替换尚待用户裁定。
+
+> 【候选：用户授权 RH V2 两腿风险信封】我授权 t2-liq 使用交易EOA 0x25Fdb76Eb2208a6f03231eF3FC8076cAbd316726，在RH chainId4663以ArbExecutorV2 0x742A5a4734c8Fd002C7d0a4a6C868873cb34718D执行受审两腿原子套利。只用零本金闪电贷，不设单笔名义额度或库存上限；不得用执行合约原有余额补贴亏损，不部署V3、不执行未建模hook。执行市场/池/借款币及真实提交路由仅限最终受审配置的明确白名单（草稿候选rh_official单路由，待一级确认；不继承探针三路授权）。链上还款与利润保护始终开启，minProfit明确为借款币原子单位，按受审价格/decimals转换且至少覆盖3倍预计gas，缺价格或单位证据拒绝。
+> 本信封从本人明确授权并首次通过激活闸后起固定48h；UTC日gas≤$3，整信封累计gas≤$6，已付+UNKNOWN最坏费用保留在持久账本，不因跨日、重启、换源码或路由重置，不静默开启新的48h信封。节点裁决固定为2026-10-16T04:00Z，不因本信封或爆发期权申请延后；裁决时由用户/一级处理节点，c2不得操作节点服务。执行起止T0/T1须终审时写入配置和报告。
+> 授权钉最终源码提交、完整源码manifest SHA、Linux二进制SHA/features、非秘密风控/计划配置SHA及入口SHA（如下冻结表，由一级终审填写完整值；任何未填视为拒绝激活）。凭据与私钥仅运行时按既有文件引用载入，不写入命令行、日志或报告。运行默认LIVE关，只有本人在t2-liq贴出一级审定原文后才可在预飞通过时开启，结束/异常后恢复关；不得移除停机文件。
+> 官方feed只消费现有受控reader；不新开feed、不手动重启录制或轮换IP。逐候选同时取节点本地和远程两份块末报价，记录实际可得state block/hash、开始/完成时刻、经济可执行性和失败原因；只有显式选定的一条路径执行，另一只影子记录，禁止失败后回退/双发。积压/缺口、信号源owner/epoch/单连接证明、时间域、新鲜度、canonical hash或nonce不明即拒新增风险并保存证据。
+> 提交前估算gas并持久预留最坏费用；estimate失败/余额不足/额度不足/签名前STOP存在/50次受审窗口revert率>70%即停。gasUsed×effectiveGasPrice为实际费用，gasUsedForL1不重复叠加。未决nonce/回执超时/提交拒绝/链重组均停止并只读核查，无发送重试风暴、nonce跳跃或自动改路由；不得把UNKNOWN记0或擅自续开。
+> 停机哨兵候选为/home/ubuntu/ohio_research/control/RH_V2_LIVE_STOP（非秘密目录），须最终配置与入口逐字一致、实际负例验证；旧/其他受审STOP任一存在即拒绝，不自动移除。结束核对逐机会漏斗、唯一hash的attempt/onchain/skip/revert/UNKNOWN、余额与token腿、每日现金桥、费用预算及latest/pending；不能证0未决/0残余即保持UNKNOWN并停止，不自动换币、提现或转资金。任何成交（含净负）立即报告。探针账与V2账、gas账与基础设施账分开。
+
+冻结表（终审前不得当有效授权）：源码组合manifest SHA=UNKNOWN；Linux binary/features SHA=UNKNOWN；风控/plan/allowlist SHA=UNKNOWN；reader/publisher/wrapper SHA=UNKNOWN；STOP实际配置绑定与负例=UNKNOWN；T0/T1=UNKNOWN。当前仅可追溯实现版本：reader8f557460、cash0e1fe2a5；配对A/B及最终集成仍在途，不能以两个分支SHA代替最终整包。
+终审检查：实际生产输入完整、单feed受控publisher、配对双报价单执行、三类回放保留经济保护、借款单位/minProfit、合约回调/收款/spender/初始余额保护独立复核、持久日3/48h6及跨日/UNKNOWN/熔断/STOP、golden回放原证、最终SHA与新机只读dry-run、既定复验规则、台账与余额桥均列PASS/FAIL/UNKNOWN。任何缺项不伪称ready；03:30Z一并交一级审，由一级拟最终原文给用户。
