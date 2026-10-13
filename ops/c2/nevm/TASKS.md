@@ -95,3 +95,6 @@
 | 2026-10-13T12:57:36Z | 一级12:56Z N-E10/14终裁数字预备 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-nrf-audit-20261013 / PID27195 / 守护27370 / 20min约13:17Z | RUNNING零RPC；链成本vs全部策略收益、链归属去重，未知不填0 | NE_PREP/SPEC.md；REPORT-C022-NE-GNOSIS-SHORT-DISPATCH.md |
 | 2026-10-13T12:57:36Z | 一级12:56Z Gnosis N-R三问补数字 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID27205 / 守护27375 / 20min约13:17Z | RUNNING零RPC缓存14窗；gas场景非库存实证，收益UNKNOWN不伪造 | GNOSIS_RECHECK/SPEC.md；REPORT-C022-NE-GNOSIS-SHORT-DISPATCH.md |
 | 2026-10-13T12:57:36Z | AVAX C017守护巡检 | 二级只读SSH/本地exactPID | 1747294/1747339/1775179+Mac2825存活 | RUNNING；ledger44270/55000；连续429403=0，未暂停 | REPORT-C023-AVAX-C017-GUARD-CHECK.md |
+| 2026-10-13T13:05:07Z | N-E终裁数字账验收 | agy medium一次+二级3行failclosed小修/实际复跑 | 27195/27370退出 | PARTIAL_ACCEPTED；研究年成本0、全链收益UNKNOWN；1h proxy非利润；10/14 PENDING | REPORT-C024-NE-PREP-ACCEPTANCE.md |
+| 2026-10-13T13:06:33Z | Gnosis三问数字验收 | agy medium一次+二级11行验证小修/14SHA/6169gas复计/2raw抽查 | 27205/27375退出 | PARTIAL_ACCEPTED；研究年成本0/本金及我方收益UNKNOWN；删72h与20美元自拟门槛，待命 | REPORT-C025-GNOSIS-RECHECK-ACCEPTANCE.md |
+| 2026-10-13T13:07:38Z | N-E/Gnosis交付后接续AVAX守护 | 二级只读SSH | 1747294/1747339/1775179存活 | RUNNING；ledger45455/55000/连续429403=0；待办均采集/明日槽位在途 | REPORT-C026-AVAX-GUARD-AFTER-AUDITS.md |

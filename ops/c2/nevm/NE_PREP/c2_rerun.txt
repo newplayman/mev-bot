@@ -1,0 +1,6 @@
+=== Verification Summary ===
+2026-10-12: MATCH
+2026-10-13: MATCH
+2026-10-14: {'status': 'PENDING', 'reason': 'slot 2026-10-14 directory missing'}
+NC3 HyperEVM: {'dust_excluded_trimmed_daily_net_usd': 22.186795447877007, 'distinct_bot_contracts_cyclic': 18, 'mechanical_daily_low': 1.2325997471042782, 'mechanical_daily_high_15pct': 3.328019317181551}
+Available slots verified; 10/14 pending is not final completeness.

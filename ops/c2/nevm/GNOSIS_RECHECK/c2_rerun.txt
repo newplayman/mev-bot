@@ -1,0 +1,2 @@
+VERIFICATION SUCCESS: All Gnosis recheck numbers, distributions, and strict boundaries validated.
+Summary: 14 Windows Median=$0.0356/h, Mean=$3.2096/h | De-spiked Median=$0.0313/h, Mean=$0.3303/h | Exit 0

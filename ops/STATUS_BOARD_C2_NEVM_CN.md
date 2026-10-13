@@ -27,3 +27,6 @@
 | 2026-10-13T12:10:21Z | C01755k获批新增单worker/第六429403暂停，START85566/87442补安全闸门后启动；S2离线278preprice样本验收，S389525/90961冻结汇总 | REPORT-C018/C019 |
 | 2026-10-13T12:21:48Z | S3冻结308循环/278preprice复跑通过、净额UNKNOWN；C017真实续跑PID1747294/child1747339/guard1775179+Mac2825，ledger40000→40758/55000；守护路径已修正，ND-F继续 | REPORT-C020/C021 |
 | 2026-10-13T12:57:36Z | NE预备27195/27370与Gnosis三问27205/27375已派agy medium零RPC短单；AVAX44270/55000，采集/守护存活无熔断；明日NE watcher62104存活 | REPORT-C022/C023 |
+| 2026-10-13T13:05:07Z | N-E数字账验收：两日1h proxy复算通过，已知研究年成本0、全链全部策略收益/专用执行成本UNKNOWN，明日槽位PENDING，无关停依据 | REPORT-C024-NE-PREP-ACCEPTANCE.md |
+| 2026-10-13T13:06:33Z | Gnosis14窗/6169循环复核：去尖峰小时中位$0.03134；研究固定年成本0，库存与我方年收益UNKNOWN；gas原回执极值通过，维持待命 | REPORT-C025-GNOSIS-RECHECK-ACCEPTANCE.md |
+| 2026-10-13T13:07:38Z | 两短单验收完毕；AVAX守护复核ledger45455/55000，无熔断；NE明日槽位/ND七天窗口在途 | REPORT-C024/C025/C026 |

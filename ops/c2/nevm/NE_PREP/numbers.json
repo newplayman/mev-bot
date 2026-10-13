@@ -1,0 +1,156 @@
+{
+  "generated_utc": "2026-10-13T12:58:30Z",
+  "task": "N-E 10/14 prep numbers ledger",
+  "target_chain_scope": {
+    "chain_name": "HyperEVM",
+    "chain_id": 999,
+    "source": "NC3/result_hl.json:chain_id",
+    "hypercore_hip4_domain": "HyperCore info接口执行域；不称off-chain",
+    "relationship": "HyperEVM (chain 999) is EVM execution layer; HyperCore is native L1 engine (orderbook/HIP-4 outcome trading). N-D is cross-domain spread (HyperEVM vs HyperCore). HIP-4 proxy is HyperCore outcomeMeta/candle data.",
+    "cross_domain_note": "N-E info接口与N-C链999按策略去重；缓存不足以证明两条独立结算链，链级成本清点待补。"
+  },
+  "raw_proxy_observations": {
+    "2026-10-12": {
+      "slot": "2026-10-12T07:00:00+00:00",
+      "source_result": "onchain-research-data/nevm/ne/proxy_t092/2026-10-12/RESULT.json",
+      "status": "PROXY_OBSERVED",
+      "market_outcome": 11382,
+      "candles_count": 1,
+      "candle_interval": "1h",
+      "candle_window_utc": "2026-10-12T06:00:00Z to 2026-10-12T06:59:59.999Z",
+      "coverage_span_hours": 1,
+      "is_true_weekly_volume": false,
+      "quote_notional_approx": "3170.160",
+      "usd_reference_price": 0.9996952567361821,
+      "usd_reference_source": "coins.llama.fi USDC at ts 1791788096",
+      "daily_proxy_usd": "3169.1939150947750461360",
+      "weekly_proxy_usd": "22184.3574056634253229520",
+      "initial_proxy_decision_raw": "ABANDON_PROXY",
+      "initial_proxy_decision_rule": "ABANDON_PROXY if week < 3000000 (read_once.py:30, old $3M threshold; deprecated for chain shutdown)"
+    },
+    "2026-10-13": {
+      "slot": "2026-10-13T07:00:00+00:00",
+      "source_result": "onchain-research-data/nevm/ne/proxy_t092/2026-10-13/RESULT.json",
+      "status": "PROXY_OBSERVED",
+      "market_outcome": 11844,
+      "candles_count": 1,
+      "candle_interval": "1h",
+      "candle_window_utc": "2026-10-13T06:00:00Z to 2026-10-13T06:59:59.999Z",
+      "coverage_span_hours": 1,
+      "is_true_weekly_volume": false,
+      "quote_notional_approx": "3325.014990",
+      "usd_reference_price": 0.9998334114176983,
+      "usd_reference_source": "coins.llama.fi USDC at ts 1791874502",
+      "daily_proxy_usd": "3324.4610804666839987975170",
+      "weekly_proxy_usd": "23271.2275632667879915826190",
+      "initial_proxy_decision_raw": "ABANDON_PROXY",
+      "initial_proxy_decision_rule": "ABANDON_PROXY if week < 3000000 (read_once.py:30, old $3M threshold; deprecated for chain shutdown)"
+    },
+    "2026-10-14": {
+      "slot": "2026-10-14T07:00:00+00:00",
+      "status": "PENDING",
+      "reason": "Scheduled slot not yet reached (scheduled for 2026-10-14T07:00:00Z; watcher PID 62104 active)"
+    }
+  },
+  "costs": {
+    "research_mode_approved": {
+      "shared_machine_incremental_usd_per_day": 0.0,
+      "shared_machine_incremental_usd_per_month": 0.0,
+      "shared_machine_incremental_usd_per_year": 0.0,
+      "public_free_api_incremental_usd": 0.0,
+      "total_research_incremental_annual_usd": 0.0,
+      "source": "REPORT-NR-RECHECK.md:12,106; U26D shared + public API approved"
+    },
+    "execution_dedicated_mode": {
+      "dedicated_rpc_usd_per_year": "UNKNOWN",
+      "dedicated_vps_node_usd_per_year": "UNKNOWN",
+      "reference_benchmark_nitro_node_annual_usd": 6132.0,
+      "reference_benchmark_source": "TASK_RH_NODE_DEPLOY_20261012_CN.md:19 ($16.8/day = $6,132/year)",
+      "note": "Execution dedicated requirements unknown for HyperEVM/HyperCore; no fabricated quotation"
+    }
+  },
+  "known_strategies_annual_net_profit_ledger": {
+    "NC_HyperEVM_cyclic": {
+      "chain": "HyperEVM (999)",
+      "realized_profit_usd": "UNKNOWN（本线只读研究无已验执行成交，不代表全队已实现收益为0）",
+      "backtested_profit_usd": "UNKNOWN",
+      "raw_census_trimmed_daily_pool_usd": 22.186795447877007,
+      "raw_census_source": "NC3/result_hl.json:74 (dust_excluded_trimmed_daily_net_usd)",
+      "distinct_bots": 18,
+      "mechanical_equal_share_daily_usd": 1.2325997471042782,
+      "mechanical_top15pct_share_daily_usd": 3.328019317181551,
+      "mechanical_annual_range_usd": [
+        438.0,
+        1204.5
+      ],
+      "mechanical_annual_range_source": "REPORT-NR-RECHECK.md:12,106",
+      "our_achievable_actual_profit_usd": "UNKNOWN",
+      "note": "Mechanical equal share ($1.2/day) is a theoretical mathematical scenario, NOT a proven reachable floor. Public RPC has no latency edge. Not usable for decision-making without execution proof.",
+      "failure_cost_boundary": "source m10_all_actor_window_failure_scan.coverage=NOT_RUN; pool is not fully costed annual profit",
+      "mechanical_annual_exact_unproven_usd": [
+        449.8989076930616,
+        1214.7270507712662
+      ]
+    },
+    "ND_cross_domain_spread": {
+      "chain": "HyperEVM (999) <-> HyperCore",
+      "realized_profit_usd": "UNKNOWN（本线只读研究无已验执行成交，不代表全队已实现收益为0）",
+      "sample_stats": "10/12 sample net>0 is 1/4351 (0.023%), max +14.8681bps; 10/13 sample net>0 is 0/1909 (fresh 0/1905)",
+      "sample_source": "REPORT-C008-NDF-DAILY.md:3,7; REPORT-NR-RECHECK.md:106",
+      "our_achievable_actual_profit_usd": "UNKNOWN",
+      "note": "1/3485 or 1/4351 is raw measurement sample ratio, NOT profit. No trade executed."
+    },
+    "NE_HIP4_outcome": {
+      "chain": "HyperCore (HIP-4 outcome market)",
+      "realized_profit_usd": "UNKNOWN（本线只读研究无已验执行成交，不代表全队已实现收益为0）",
+      "proxy_observed_daily_volume_usd": [
+        3169.19,
+        3324.46
+      ],
+      "proxy_observed_source": "2026-10-12/RESULT.json:31; 2026-10-13/RESULT.json:31",
+      "our_achievable_actual_profit_usd": "UNKNOWN",
+      "note": "Proxy volume is trading volume, NOT profit. Volume * 365 is NOT profit."
+    },
+    "strategy_coverage_completeness": "UNPROVEN_PARTIAL (other possible strategies UNKNOWN; coverage of full strategy space cannot be claimed as zero or complete)"
+  },
+  "aggregation_scenarios": {
+    "disjoint_chains": {
+      "HyperEVM_999": {
+        "annual_research_cost_usd": 0.0,
+        "achievable_profit_usd": "UNKNOWN (mechanical scenario $438–$1204.5/yr is unproven)",
+        "shutdown_criterion_met": false
+      },
+      "HyperCore_HIP4": {
+        "annual_research_cost_usd": 0.0,
+        "achievable_profit_usd": "UNKNOWN (proxy volume $3.1k–$3.3k/d is not profit)",
+        "shutdown_criterion_met": false
+      }
+    },
+    "ecosystem_merged_scenario": {
+      "annual_research_cost_usd": 0.0,
+      "combined_achievable_profit_usd": "UNKNOWN",
+      "deduplication_rule": "N-D relies on both domains; do not double count N-D spread and single leg market volumes. Must avoid double-counting profits across N-C, N-D, N-E.",
+      "shutdown_criterion_met": false
+    }
+  },
+  "three_questions": {
+    "1_incremental_infrastructure": {
+      "research_mode": "0 (shared machine U26D + free public API)",
+      "dedicated_execution_mode": "UNKNOWN (no fabricated quotation)"
+    },
+    "2_inventory_gas_lockup": {
+      "hype_gas_reserve": "UNKNOWN；链999执行gas不自动等于HIP-4/Core执行费用",
+      "token_inventory_lockup": "UNKNOWN (atomic single-tx flash swap depth unproven; NRF audit in progress)"
+    },
+    "3_our_achievable_profit": {
+      "status": "UNKNOWN",
+      "proof_gap": "Zero realized profits; mechanical share formula lacks competitiveness proof; latency on free RPC unproven; proxy volume is not profit."
+    }
+  },
+  "shutdown_decision": {
+    "status": "NOT_PROVEN_NO_SHUTDOWN",
+    "rule": "Shutdown ONLY when proven annual chain cost > proven sum of all strategies annual net profit. Currently proven cost is $0/yr (research mode), and profit is UNKNOWN. Shutdown criterion NOT met.",
+    "old_threshold_correction": "read_once.py initial_proxy_decision used $3,000,000/week volume proxy threshold; this threshold is obsolete and does NOT govern chain shutdown."
+  },
+  "c2_boundary_correction": "研究模式已知固定增量年成本0；全部策略专用费用与年均收益覆盖UNKNOWN，不能断言0<=未知收益。daily_proxy字段仅1小时样本，不是完整日量。"
+}
