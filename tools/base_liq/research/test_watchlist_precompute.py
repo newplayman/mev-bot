@@ -768,12 +768,15 @@ class C2HardBudgetTests(unittest.TestCase):
             r.request("eth_call", [])
 
     def test_gate_hourly_cap_blocks_without_network(self):
+        import time
         from unittest import mock
         from research import watchlist_precompute as _wp
-        with mock.patch.dict(os.environ, {"C112_GATE_HOURLY_CAP": "2"}):
+        d = Path(os.environ.get("C2_RPC_GUARD_DIR", "/tmp")) / f"cap_test_{time.time_ns()}"
+        d.mkdir(parents=True, exist_ok=True)
+        with mock.patch.dict(os.environ, {"C112_GATE_HOURLY_CAP": "2", "C2_RPC_GUARD_DIR": str(d)}):
             g = _wp.SharedRpcGate()
-        with mock.patch.object(_wp.SerializedRpc, "request", return_value="0x1") as sent:
-            g.request("eth_blockNumber", []); g.request("eth_blockNumber", [])
-            with self.assertRaises(_wp.GateTrip):
-                g.request("eth_blockNumber", [])
-            self.assertEqual(sent.call_count, 2)
+            with mock.patch.object(_wp.SerializedRpc, "request", return_value="0x1") as sent:
+                g.request("eth_blockNumber", []); g.request("eth_blockNumber", [])
+                with self.assertRaises(_wp.GateTrip):
+                    g.request("eth_blockNumber", [])
+                self.assertEqual(sent.call_count, 2)

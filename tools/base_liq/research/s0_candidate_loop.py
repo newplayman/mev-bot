@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import os
 import sys
@@ -56,8 +57,25 @@ except ModuleNotFoundError:
 DEFAULT_POLL_INTERVAL = 2.0
 DEFAULT_MAX_QUOTE_AGE_BLOCKS = 5
 DEFAULT_MAX_RPS = 3.0
+DEFAULT_PER_POSITION_BUDGET = 120
 DUMMY_TO_ADDRESS = "0x0000000000000000000000000000000000000001"
 DUMMY_DATA = "0x"
+
+
+def count_lines_up_to_offset(filepath: Path, target_offset: int) -> int:
+    """Accurately count number of newlines up to target_offset in file."""
+    if target_offset <= 0 or not filepath.is_file():
+        return 0
+    cnt = 0
+    with filepath.open("rb") as f:
+        remaining = target_offset
+        while remaining > 0:
+            chunk = f.read(min(remaining, 65536))
+            if not chunk:
+                break
+            cnt += chunk.count(b"\n")
+            remaining -= len(chunk)
+    return cnt
 
 
 def load_offset(offset_file: Path) -> int:
@@ -75,14 +93,25 @@ def load_offset(offset_file: Path) -> int:
 
 def save_offset(offset_file: Path, offset: int, line_count: int = 0) -> None:
     offset_file.parent.mkdir(parents=True, exist_ok=True)
-    temp_file = offset_file.with_name(f"{offset_file.name}.tmp")
+    temp_file = offset_file.with_name(f"{offset_file.name}.tmp.{os.getpid()}")
     data = {
         "offset": offset,
         "line_count": line_count,
         "updated_at_utc": datetime.now(timezone.utc).isoformat(),
     }
-    temp_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    with temp_file.open("w", encoding="utf-8") as f:
+        f.write(json.dumps(data, indent=2) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     temp_file.replace(offset_file)
+    try:
+        dfd = os.open(str(offset_file.parent), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except Exception:
+        pass
 
 
 def read_new_positions(
@@ -102,19 +131,21 @@ def read_new_positions(
 
     new_offset = current_offset
     read_lines = 0
+    base_line_no = count_lines_up_to_offset(positions_file, current_offset)
 
     with positions_file.open("r", encoding="utf-8") as stream:
         stream.seek(current_offset)
-        line_no = 0
+        line_no = base_line_no
         while True:
             line_start = stream.tell()
             line = stream.readline()
             if not line:
                 break
             line_no += 1
+            line_end = stream.tell()
             stripped = line.strip()
             if not stripped:
-                new_offset = stream.tell()
+                new_offset = line_end
                 continue
             try:
                 row = json.loads(stripped)
@@ -129,8 +160,12 @@ def read_new_positions(
 
             # Validate against schema
             validate_or_alert(row, observer_issues, positions_file, line_no, alert_file)
+            row["_line_start_offset"] = line_start
+            row["_line_end_offset"] = line_end
+            row["_input_line_no"] = line_no
+            row["_raw_line"] = line
             new_rows.append(row)
-            new_offset = stream.tell()
+            new_offset = line_end
             read_lines += 1
 
     return new_rows, new_offset, read_lines
@@ -150,8 +185,11 @@ def write_heartbeat(
     }
     if extra:
         payload.update(extra)
-    temp_file = heartbeat_file.with_name(f"{heartbeat_file.name}.tmp")
-    temp_file.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    temp_file = heartbeat_file.with_name(f"{heartbeat_file.name}.tmp.{os.getpid()}")
+    with temp_file.open("w", encoding="utf-8") as f:
+        f.write(json.dumps(payload, indent=2) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     temp_file.replace(heartbeat_file)
 
 
@@ -162,6 +200,8 @@ def append_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("a", encoding="utf-8") as stream:
         for row in rows:
             stream.write(json.dumps(row, sort_keys=True, separators=(",", ":")) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
 
 
 def template_to_candidate(template: dict[str, Any], default_to: str = DUMMY_TO_ADDRESS) -> dict[str, Any]:
@@ -217,7 +257,7 @@ def run_pricer_for_position(
     registry_file: Path | None,
     checkpoint_dir: Path,
     rpc_client: Any,
-    max_requests: int = 150,
+    max_requests: int = DEFAULT_PER_POSITION_BUDGET,
 ) -> list[dict[str, Any]]:
     """Invoke position_pricer_b for a single observer row and return generated cache rows."""
     mid = position["market_id"]
@@ -348,7 +388,7 @@ def candidate_loop(
 ) -> int:
     """Core loop function."""
     if rpc_client is None:
-        rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=pb.MAX_REQUESTS, max_rps=DEFAULT_MAX_RPS)
+        rpc_client = pb.BudgetedRpc(pb.ENDPOINT, max_requests=DEFAULT_PER_POSITION_BUDGET, max_rps=DEFAULT_MAX_RPS)
 
     if watchlist_cache_file is None:
         watchlist_cache_file = pricer_cache_file.parent / "watchlist_cache.jsonl"
@@ -358,7 +398,8 @@ def candidate_loop(
     loop_alert_file = loop_stats_file.with_name("s0_candidate_loop.alerts.jsonl")
 
     loop_index = 0
-    total_lines = 0
+    total_lines = count_lines_up_to_offset(observer_file, current_offset)
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
     # Ensure registry exists and is readable
     registry: dict[str, Any] = {}
@@ -375,7 +416,16 @@ def candidate_loop(
 
         # Check S0_STOP or stop_event
         if (stop_event is not None and stop_event.is_set()) or stop_file.is_file():
-            write_heartbeat(heartbeat_file, loop_index, "stopped_by_s0_stop")
+            write_heartbeat(
+                heartbeat_file,
+                loop_index,
+                "stopped_by_s0_stop",
+                {
+                    "line_no": total_lines,
+                    "byte_offset": current_offset,
+                    "total_lines": total_lines,
+                },
+            )
             return 0
 
         # Read new observer lines
@@ -384,14 +434,15 @@ def candidate_loop(
                 observer_file, current_offset, schema_alert_file
             )
         except SchemaValidationError as exc:
-            write_heartbeat(heartbeat_file, loop_index, "stopped_schema_validation", {"error": str(exc)})
+            write_heartbeat(
+                heartbeat_file,
+                loop_index,
+                "stopped_schema_validation",
+                {"error": str(exc), "line_no": total_lines, "byte_offset": current_offset},
+            )
             return 2
 
         if read_count > 0:
-            total_lines += read_count
-            current_offset = new_offset
-            save_offset(offset_file, current_offset, total_lines)
-
             # Reload registry if file changed/available
             if collateral_registry_file.is_file():
                 try:
@@ -410,6 +461,154 @@ def candidate_loop(
             watchlist_cache = load_watchlist_cache(watchlist_cache_file)
 
             for pos in new_positions:
+                pos_start = pos.get("_line_start_offset", current_offset)
+                pos_end = pos.get("_line_end_offset", current_offset)
+                pos_line_no = pos.get("_input_line_no", total_lines + 1)
+
+                mid = str(pos.get("market_id", "")).lower()
+                borrower = str(pos.get("borrower", "")).lower()
+                b0 = int(pos.get("first_liq_block_B0", 0))
+
+                pos_raw_line = pos.get("_raw_line", "")
+                content_hash = hashlib.sha256(pos_raw_line.encode("utf-8")).hexdigest() if pos_raw_line else ""
+
+                # Check S0_STOP during batch
+                if (stop_event is not None and stop_event.is_set()) or stop_file.is_file():
+                    write_heartbeat(
+                        heartbeat_file,
+                        loop_index,
+                        "stopped_by_s0_stop",
+                        {
+                            "line_no": total_lines,
+                            "byte_offset": current_offset,
+                            "current_position": f"{mid}:{borrower}",
+                            "total_lines": total_lines,
+                        },
+                    )
+                    return 0
+
+                # Durable per-row budget recovery and state management
+                row_budget_file = checkpoint_dir / "current_row_budget.json"
+                used_requests = 0
+                if row_budget_file.is_file():
+                    try:
+                        budget_raw = row_budget_file.read_text(encoding="utf-8").strip()
+                        if not budget_raw:
+                            raise GateTrip("current_row_budget file is empty / truncated")
+                        b_data = json.loads(budget_raw)
+                        if not isinstance(b_data, dict):
+                            raise GateTrip("current_row_budget file schema invalid")
+                        b_status = b_data.get("status")
+                        if b_status == "in_progress":
+                            b_src = b_data.get("source")
+                            b_offset = b_data.get("byte_offset")
+                            b_hash = b_data.get("content_hash")
+                            if b_src == str(observer_file.resolve()) and b_offset == pos_start:
+                                if content_hash and b_hash and b_hash != content_hash:
+                                    raise SchemaValidationError(f"input line content changed while in progress at offset {pos_start}; failclosed")
+                                used_requests = int(b_data.get("attempts_used", 0))
+                            else:
+                                raise SchemaValidationError(f"durable row budget mismatch: expected offset {b_offset}, got {pos_start}; failclosed")
+                    except SchemaValidationError as exc:
+                        emit_schema_alert(
+                            observer_file,
+                            pos_line_no,
+                            [f"durable budget schema/content validation failed: {exc}"],
+                            loop_alert_file,
+                        )
+                        write_heartbeat(
+                            heartbeat_file,
+                            loop_index,
+                            "stopped_schema_validation",
+                            {"error": str(exc), "line_no": pos_line_no, "byte_offset": pos_start},
+                        )
+                        return 2
+                    except GateTrip:
+                        raise
+                    except Exception as exc:
+                        raise GateTrip(f"failed to read current_row_budget: {exc}") from exc
+
+                def persist_row_state(attempts: int, st: str = "in_progress") -> None:
+                    payload = {
+                        "source": str(observer_file.resolve()),
+                        "byte_offset": pos_start,
+                        "line_no": pos_line_no,
+                        "content_hash": content_hash,
+                        "market_id": mid,
+                        "borrower": borrower,
+                        "attempts_used": attempts,
+                        "max_budget": DEFAULT_PER_POSITION_BUDGET,
+                        "status": st,
+                        "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+                    }
+                    tmp_b = row_budget_file.with_name(f"{row_budget_file.name}.tmp.{os.getpid()}")
+                    tmp_b.parent.mkdir(parents=True, exist_ok=True)
+                    with tmp_b.open("w", encoding="utf-8") as f:
+                        f.write(json.dumps(payload, indent=2) + "\n")
+                        f.flush()
+                        os.fsync(f.fileno())
+                    tmp_b.replace(row_budget_file)
+
+                # If previously exhausted 120 across restarts/pauses, terminate as UNKNOWN immediately
+                if used_requests >= DEFAULT_PER_POSITION_BUDGET:
+                    unknown_record = {
+                        "status": "UNKNOWN",
+                        "quote_status": "unknown",
+                        "market_id": mid,
+                        "borrower": borrower,
+                        "first_liq_block_B0": b0,
+                        "input_line_no": pos_line_no,
+                        "input_byte_offset": pos_start,
+                        "budget_limit": DEFAULT_PER_POSITION_BUDGET,
+                        "budget_used": used_requests,
+                        "reason": f"BudgetExhausted: request cap {DEFAULT_PER_POSITION_BUDGET} reached for this round across restarts",
+                        "source_ref": "tools/base_liq/research/s0_candidate_loop.py:run_pricer_for_position",
+                        "utc": datetime.now(timezone.utc).isoformat(),
+                    }
+                    append_jsonl(pricer_cache_file, [unknown_record])
+                    all_new_cache_rows.append(unknown_record)
+                    persist_row_state(used_requests, st="unknown")
+                    write_heartbeat(
+                        heartbeat_file,
+                        loop_index,
+                        "budget_exhausted_unknown",
+                        {
+                            "reason": unknown_record["reason"],
+                            "line_no": pos_line_no,
+                            "byte_offset": pos_start,
+                            "current_position": f"{mid}:{borrower}",
+                            "total_lines": total_lines,
+                            "budget_remaining": 0,
+                            "budget_used": used_requests,
+                        },
+                    )
+                    current_offset = pos_end
+                    total_lines = pos_line_no
+                    save_offset(offset_file, current_offset, total_lines)
+                    continue
+
+                persist_row_state(used_requests, st="in_progress")
+                if hasattr(rpc_client, "reset_round_budget"):
+                    rpc_client.reset_round_budget(
+                        max_requests=DEFAULT_PER_POSITION_BUDGET,
+                        initial_requests=used_requests,
+                        persistence_cb=lambda attempts: persist_row_state(attempts, "in_progress"),
+                    )
+
+                write_heartbeat(
+                    heartbeat_file,
+                    loop_index,
+                    "processing",
+                    {
+                        "line_no": pos_line_no,
+                        "byte_offset": pos_start,
+                        "current_position": f"{mid}:{borrower}",
+                        "total_lines": total_lines,
+                        "budget_remaining": max(0, DEFAULT_PER_POSITION_BUDGET - used_requests),
+                        "budget_used": used_requests,
+                    },
+                )
+
                 t_start = time.time()
                 obs_utc_str = pos.get("observed_at_utc")
                 elapsed_ms_from_obs = 0.0
@@ -421,10 +620,6 @@ def candidate_loop(
                         elapsed_ms_from_obs = (time.time() - t_start) * 1000.0
                 else:
                     elapsed_ms_from_obs = (time.time() - t_start) * 1000.0
-
-                mid = str(pos.get("market_id", "")).lower()
-                borrower = str(pos.get("borrower", "")).lower()
-                b0 = int(pos.get("first_liq_block_B0", 0))
 
                 cached = watchlist_cache.get((mid, borrower))
                 hit = False
@@ -445,10 +640,12 @@ def candidate_loop(
                         repriced_row["head_block"] = b0
                         repriced_row["cache_hit"] = True
                         all_new_cache_rows.append(repriced_row)
+                        append_jsonl(pricer_cache_file, [repriced_row])
                         cache_hits += 1
 
+                        pos_clean = {k: v for k, v in pos.items() if not k.startswith("_")}
                         pos_templates, _ = og.build_templates(
-                            [pos],
+                            [pos_clean],
                             [repriced_row],
                             registry,
                             max_quote_age_blocks=max_quote_age_blocks,
@@ -466,28 +663,35 @@ def candidate_loop(
                             valid_candidates.extend(hit_cands)
 
                         hit_latencies_ms.append(elapsed_ms_from_obs)
+
+                        persist_row_state(used_requests, st="completed")
+                        current_offset = pos_end
+                        total_lines = pos_line_no
+                        save_offset(offset_file, current_offset, total_lines)
                         continue
 
                 # Cache miss fallback
                 cache_misses += 1
                 try:
-                    if hasattr(rpc_client, "reset_round_budget"):
-                        rpc_client.reset_round_budget()  # c2: hard per-position budget for fallback pricing
+                    pos_clean = {k: v for k, v in pos.items() if not k.startswith("_")}
                     cache_rows = run_pricer_for_position(
-                        pos,
+                        pos_clean,
                         pricer_cache_file,
                         pool_cache_file,
                         rpc_log_file,
                         collateral_registry_file if collateral_registry_file.is_file() else None,
                         checkpoint_dir,
                         rpc_client,
+                        max_requests=DEFAULT_PER_POSITION_BUDGET,
                     )
                     for r in cache_rows:
                         r["cache_hit"] = False
                     all_new_cache_rows.extend(cache_rows)
+                    if cache_rows:
+                        append_jsonl(pricer_cache_file, cache_rows)
 
                     pos_templates, _ = og.build_templates(
-                        [pos],
+                        [pos_clean],
                         cache_rows,
                         registry,
                         max_quote_age_blocks=max_quote_age_blocks,
@@ -504,37 +708,100 @@ def candidate_loop(
                         append_jsonl(candidates_file, miss_cands)
                         valid_candidates.extend(miss_cands)
 
-                except GateTrip as exc:
+                    cur_used = getattr(rpc_client, "round_requests", used_requests)
+                    persist_row_state(cur_used, st="completed")
+                    current_offset = pos_end
+                    total_lines = pos_line_no
+                    save_offset(offset_file, current_offset, total_lines)
+
+                except Exception as exc:
+                    exc_str = str(exc)
+                    cur_used = getattr(rpc_client, "round_requests", used_requests)
                     emit_schema_alert(
                         "SerializedRpc",
-                        loop_index,
-                        [f"GateTrip: {exc}"],
+                        pos_line_no,
+                        [f"{type(exc).__name__}: {exc}"],
                         loop_alert_file,
                     )
-                    write_heartbeat(heartbeat_file, loop_index, "gate_tripped", {"reason": str(exc)})
-                    # c2: per-position budget exhausted -> skip this position; 429 / hourly cap -> pause 10 min, keep running.
-                    if "request cap" in str(exc) and "hourly" not in str(exc):
+
+                    is_403 = ("403" in exc_str)
+                    is_budget = ("request cap" in exc_str and "hourly" not in exc_str) or ("BudgetExhausted" in exc_str)
+                    is_exhausted_fail = isinstance(exc, RpcFailure) or ("RpcFailure" in type(exc).__name__) or is_403 or is_budget
+
+                    if is_exhausted_fail:
+                        # HTTP 403 archive rejection, budget exhaustion, or all endpoints failed:
+                        # durable UNKNOWN record -> persist -> advance offset & proceed to next position
+                        if is_403:
+                            status_label = "http_403_unknown"
+                        elif is_budget:
+                            status_label = "budget_exhausted_unknown"
+                        else:
+                            status_label = "rpc_failure_unknown"
+
+                        unknown_record = {
+                            "status": "UNKNOWN",
+                            "quote_status": "unknown",
+                            "market_id": mid,
+                            "borrower": borrower,
+                            "first_liq_block_B0": b0,
+                            "input_line_no": pos_line_no,
+                            "input_byte_offset": pos_start,
+                            "budget_limit": DEFAULT_PER_POSITION_BUDGET,
+                            "budget_used": cur_used,
+                            "reason": f"{type(exc).__name__}: {exc}",
+                            "source_ref": "tools/base_liq/research/s0_candidate_loop.py:run_pricer_for_position",
+                            "utc": datetime.now(timezone.utc).isoformat(),
+                        }
+                        append_jsonl(pricer_cache_file, [unknown_record])
+                        all_new_cache_rows.append(unknown_record)
+                        persist_row_state(cur_used, st="unknown")
+                        write_heartbeat(
+                            heartbeat_file,
+                            loop_index,
+                            status_label,
+                            {
+                                "reason": str(exc),
+                                "line_no": pos_line_no,
+                                "byte_offset": pos_start,
+                                "current_position": f"{mid}:{borrower}",
+                                "total_lines": total_lines,
+                                "budget_remaining": max(0, DEFAULT_PER_POSITION_BUDGET - cur_used),
+                                "budget_used": cur_used,
+                            },
+                        )
+                        current_offset = pos_end
+                        total_lines = pos_line_no
+                        save_offset(offset_file, current_offset, total_lines)
                         continue
+
+                    # Otherwise (429 rate limit or hourly cap reached):
+                    # do NOT advance offset; retain position in progress; pause and retry
+                    persist_row_state(cur_used, st="in_progress")
+                    write_heartbeat(
+                        heartbeat_file,
+                        loop_index,
+                        "gate_tripped",
+                        {
+                            "reason": str(exc),
+                            "line_no": pos_line_no,
+                            "byte_offset": pos_start,
+                            "current_position": f"{mid}:{borrower}",
+                            "total_lines": total_lines,
+                            "budget_remaining": max(0, DEFAULT_PER_POSITION_BUDGET - cur_used),
+                            "budget_used": cur_used,
+                        },
+                    )
                     if max_iterations is not None:
                         return 3
                     if stop_event is not None:
                         if stop_event.wait(600):
                             return 0
                     else:
-                        time.sleep(600)
-                    continue
-                except RpcFailure as exc:
-                    emit_schema_alert(
-                        "SerializedRpc",
-                        loop_index,
-                        [f"RpcFailure: {exc}"],
-                        loop_alert_file,
-                    )
-                    write_heartbeat(heartbeat_file, loop_index, "rpc_failure", {"reason": str(exc)})
-                    return 4
-
-            if all_new_cache_rows:
-                append_jsonl(pricer_cache_file, all_new_cache_rows)
+                        for _ in range(600):
+                            if stop_file.is_file():
+                                return 0
+                            time.sleep(1)
+                    break
 
             # Write stats
             stats_entry = {
@@ -553,7 +820,7 @@ def candidate_loop(
             heartbeat_file,
             loop_index,
             "running",
-            {"offset": current_offset, "total_lines": total_lines},
+            {"line_no": total_lines, "byte_offset": current_offset, "total_lines": total_lines},
         )
 
         if max_iterations is not None and loop_index >= max_iterations:

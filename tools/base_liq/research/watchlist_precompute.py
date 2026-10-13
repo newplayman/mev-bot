@@ -13,6 +13,7 @@ import copy
 import json
 import os
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -44,7 +45,7 @@ DEFAULT_USER_AGENT = "C112-Watchlist-Precompute/1.0"
 DEFAULT_INTERVAL_S = 300.0
 DEFAULT_POLL_INTERVAL_S = 2.0
 DEFAULT_MAX_RPS = 1.0
-DEFAULT_REQUESTS_PER_ROUND = 300
+DEFAULT_REQUESTS_PER_ROUND = 450
 RATE_LIMIT_429_SLEEP_S = 600.0  # 10 minutes sleep on 429
 GRAPHQL_MIN_INTERVAL_S = 10.0
 HF_WATCH_THRESHOLD = 1.05
@@ -52,15 +53,46 @@ MAX_GRAPHQL_PAGE_SIZE = 100
 POOL_TTL_24H_S = 86400
 
 
-class SharedRpcGate(SerializedRpc):
-    """Shared rate gate: <=1 rps, 1 concurrency, halts 10 min on 429 across consumers."""
+APPROVED_ENDPOINTS = (
+    "https://base-rpc.publicnode.com",
+    "https://base.drpc.org",
+)
 
-    def __init__(self, url: str = pb.ENDPOINT, max_rps: float = DEFAULT_MAX_RPS, timeout_s: float = 12.0):
-        super().__init__(url, max_rps=max_rps, timeout_s=timeout_s)
+
+class SharedRpcGate(SerializedRpc):
+    """Shared rate gate: <=1 rps, 1 concurrency, halts 10 min on 429 across consumers, rotates on 525/403."""
+
+    def __init__(
+        self,
+        url: str | list[str] | tuple[str, ...] | None = None,
+        max_rps: float = DEFAULT_MAX_RPS,
+        timeout_s: float = 12.0,
+        endpoints: list[str] | tuple[str, ...] | None = None,
+    ):
+        target_eps = endpoints if endpoints is not None else url
+        if target_eps is None:
+            self.endpoints = list(APPROVED_ENDPOINTS)
+        elif isinstance(target_eps, (list, tuple)):
+            self.endpoints = list(target_eps)
+        else:
+            # Single url string
+            if target_eps in APPROVED_ENDPOINTS:
+                self.endpoints = [target_eps] + [ep for ep in APPROVED_ENDPOINTS if ep != target_eps]
+            else:
+                self.endpoints = [target_eps]
+        self.current_idx = 0
+        super().__init__(self.endpoints[0], max_rps=max_rps, timeout_s=timeout_s)
         self.rate_limit_until: float = 0.0
-        self.hour_cap = int(os.environ.get("C112_GATE_HOURLY_CAP", "2400"))  # c2: host-level hard cap per rolling hour
+        self.hour_cap = host_rpc_guard.get_effective_hourly_cap()  # c2: host-level hard cap <= 2400 per rolling hour
         self.hour_sends: list[float] = []
-        self.log: list[dict[str, Any]] = []  # c2 fix: pb._write_rpc_log compatibility (bounded below)
+        self.log: list[dict[str, Any]] = []
+        self._active_budget_tracker: Any = None
+        self._budget_lock = threading.RLock()
+
+    def _rotate_endpoint(self, reason: str = "") -> str:
+        self.current_idx = (self.current_idx + 1) % len(self.endpoints)
+        self.url = self.endpoints[self.current_idx]
+        return self.url
 
     def trip_429(self, duration_s: float = RATE_LIMIT_429_SLEEP_S) -> None:
         self.rate_limit_until = time.monotonic() + duration_s
@@ -73,34 +105,109 @@ class SharedRpcGate(SerializedRpc):
         if now < self.rate_limit_until:
             wait_s = self.rate_limit_until - now
             raise GateTrip(f"HTTP 429 rate limit active; cooldown remaining {wait_s:.1f}s")
-        cutoff = now - 3600.0
-        self.hour_sends = [t for t in self.hour_sends if t > cutoff]
-        if len(self.hour_sends) >= self.hour_cap:
-            raise GateTrip(f"hourly request cap {self.hour_cap} reached; no further requests this hour")
-        self.hour_sends.append(now)
-        self.log.append({"method": method, "params": params})
-        del self.log[:-2000]
-        try:
-            return super().request(method, params)
-        except GateTrip as exc:
-            if "429" in str(exc).lower() or "rate limit" in str(exc).lower():
-                self.trip_429()
-            raise
+
+        attempts = 0
+        max_attempts = len(self.endpoints)
+        last_exc: Exception | None = None
+
+        while attempts < max_attempts:
+            attempts += 1
+            current_url = self.url
+            host = host_rpc_guard.extract_host(current_url)
+
+            # 1. Local ban check (no socket connection, does NOT consume attempt budget)
+            if host_rpc_guard.is_banned(host):
+                if len(self.endpoints) > 1:
+                    self._rotate_endpoint(reason=f"Host {host} is locally banned")
+                    continue
+                raise GateTrip(f"Host banned: {host}")
+
+            # 2. Check row budget before dispatch (if tracked)
+            tracker = getattr(self, "_active_budget_tracker", None)
+            if tracker is not None:
+                if tracker.round_requests >= tracker.max_requests:
+                    raise pb.BudgetExhausted(f"request cap {tracker.max_requests} reached for this round; no further requests")
+
+            # 3. Atomically check and reserve hourly budget in durable state (failclosed on corrupt/overlimit)
+            now_real = time.time()
+            host_rpc_guard.reserve_hourly_request(now_real, max_cap=self.hour_cap)
+            self.hour_sends.append(time.monotonic())
+
+            # 4. Increment row budget upon actual physical attempt
+            if tracker is not None:
+                tracker.round_requests += 1
+                if getattr(tracker, "persistence_cb", None):
+                    try:
+                        tracker.persistence_cb(tracker.round_requests)
+                    except Exception as exc:
+                        raise GateTrip(f"failed to persist row budget before dispatch: {exc}") from exc
+
+            entry: dict[str, Any] = {"method": method, "params": params}
+            self.log.append(entry)
+            del self.log[:-2000]
+
+            try:
+                result = super().request(method, params)
+                entry["result"] = result
+                return result
+            except host_rpc_guard.HostBanned as exc:
+                last_exc = exc
+                if len(self.endpoints) > 1:
+                    self._rotate_endpoint(reason=str(exc))
+                    continue
+                raise GateTrip(f"Host banned: {exc}") from exc
+            except GateTrip as exc:
+                exc_str = str(exc)
+                if "429" in exc_str.lower() or "rate limit" in exc_str.lower():
+                    self.trip_429()
+                raise
+            except RpcFailure as exc:
+                last_exc = exc
+                entry["error"] = str(exc)[:300]
+                exc_str = str(exc)
+                if "525" in exc_str or "handshake" in exc_str.lower() or "403" in exc_str:
+                    if len(self.endpoints) > 1:
+                        self._rotate_endpoint(reason=f"failure on {current_url}: {exc}")
+                        continue
+                raise
+
+        if last_exc:
+            raise RpcFailure(f"all approved endpoints exhausted: {last_exc}")
+        raise RpcFailure("all approved endpoints exhausted")
 
 
 class RoundBudgetedRpc:
     """Wraps a shared SerializedRpc gate, resetting request budget per round while gate state is shared."""
 
-    def __init__(self, gate: Any, max_requests: int = pb.MAX_REQUESTS):
+    def __init__(
+        self,
+        gate: Any,
+        max_requests: int = pb.MAX_REQUESTS,
+        initial_requests: int = 0,
+        persistence_cb: Any = None,
+    ):
         self.gate = gate
         self.max_requests = max_requests
-        self.round_requests = 0
+        self.round_requests = initial_requests
+        self.persistence_cb = persistence_cb
+        self._budget_lock = getattr(gate, "_budget_lock", threading.RLock())
         self.log: list[dict[str, Any]] = []
 
-    def reset_round_budget(self, max_requests: int | None = None) -> None:
-        self.round_requests = 0
+    def reset_round_budget(
+        self,
+        max_requests: int | None = None,
+        initial_requests: int = 0,
+        persistence_cb: Any = None,
+    ) -> None:
+        self.round_requests = initial_requests
         if max_requests is not None:
             self.max_requests = max_requests
+        if persistence_cb is not None:
+            self.persistence_cb = persistence_cb
+
+    @property
+    def remaining_budget(self) -> int:
+        return max(0, self.max_requests - self.round_requests)
 
     @property
     def seq(self) -> int:
@@ -119,19 +226,26 @@ class RoundBudgetedRpc:
         return getattr(self.gate, "lock", None)
 
     def request(self, method: str, params: list[Any]) -> Any:
+        with self._budget_lock:
+            return self._request_with_budget(method, params)
+
+    def _request_with_budget(self, method: str, params: list[Any]) -> Any:
         if self.round_requests >= self.max_requests:
             raise pb.BudgetExhausted(f"request cap {self.max_requests} reached for this round; no further requests")
-        entry: dict[str, Any] = {"method": method, "params": params}
-        self.log.append(entry)
-        del self.log[:-2000]
-        self.round_requests += 1  # c2 fix: count attempts (incl. failures) before sending — hard cap
+        old_tracker = getattr(self.gate, "_active_budget_tracker", None)
+        self.gate._active_budget_tracker = self
+        prev_requests = self.round_requests
         try:
-            result = self.gate.request(method, params)
-        except Exception as exc:
-            entry["error"] = str(exc)[:300]
-            raise
-        entry["result"] = result
-        return result
+            return self.gate.request(method, params)
+        finally:
+            self.gate._active_budget_tracker = old_tracker
+            if not isinstance(self.gate, SharedRpcGate) and self.round_requests == prev_requests:
+                self.round_requests += 1
+                if self.persistence_cb:
+                    try:
+                        self.persistence_cb(self.round_requests)
+                    except Exception as exc:
+                        raise GateTrip(f"failed to persist row budget: {exc}") from exc
 
 
 class MorphoApiError(Exception):

@@ -34,9 +34,14 @@ except ModuleNotFoundError:  # direct execution from this directory
     from route_quote_producer import GateTrip, QuoteProducer, RpcFailure, SerializedRpc, USDC, WETH
     from schema_validation import observer_issues, read_validated_jsonl
 
-ENDPOINT = "https://mainnet.base.org"
+ENDPOINT = "https://base-rpc.publicnode.com"
+APPROVED_ENDPOINTS = (
+    "https://mainnet.base.org",
+    "https://base-rpc.publicnode.com",
+    "https://base.drpc.org",
+)
 CHAIN_ID = 8453
-MAX_REQUESTS = 150
+MAX_REQUESTS = 120
 HF_WATCH_MAX = 1.05
 DEPTH_MAX_SLIPPAGE = 0.01  # 2x-size slippage vs 1x above this -> depth is the 1x value
 # Pool addresses from factory getPool() are immutable once a pool exists, so cached answers are reused
@@ -62,8 +67,8 @@ class BudgetedRpc(SerializedRpc):
     """SerializedRpc with a hard request cap and a log of every raw return (for fixtures)."""
 
     def __init__(self, url: str, max_requests: int = MAX_REQUESTS, max_rps: float = 1.0):
-        if url != ENDPOINT:
-            raise ValueError("only https://mainnet.base.org is allowed")
+        if url not in APPROVED_ENDPOINTS and url != ENDPOINT:
+            raise ValueError(f"only approved endpoints {APPROVED_ENDPOINTS} are allowed")
         if not 0 < max_requests <= MAX_REQUESTS:
             raise ValueError(f"max_requests must be in (0, {MAX_REQUESTS}]")
         super().__init__(url, max_rps=max_rps)

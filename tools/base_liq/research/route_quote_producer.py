@@ -40,9 +40,14 @@ HTTP_UA = "c112-opportunity-quoter/1.0"
 ZERO = "0x" + "00" * 20
 ID_RE = re.compile(r"^0x[0-9a-fA-F]{64}$")
 
-
-class GateTrip(RuntimeError):
-    """Permanent stop required by the external connection gate."""
+try:
+    from research.host_rpc_guard import GateTrip
+except ImportError:
+    try:
+        from host_rpc_guard import GateTrip
+    except ImportError:
+        class GateTrip(RuntimeError):
+            """Permanent stop required by the external connection gate."""
 
 
 class RpcFailure(RuntimeError):
@@ -176,6 +181,8 @@ class SerializedRpc:
             except urllib.error.HTTPError as exc:
                 if host_rpc_guard.is_rate_limit_error(exc):
                     host_rpc_guard.report_rate_limit(self.url, reason=f"HTTP {exc.code} rate limit")
+                if exc.code == 403:
+                    raise RpcFailure(f"HTTP 403 Forbidden; archive query rejected by {self.url}")
                 if 400 <= exc.code < 500:
                     raise GateTrip(f"HTTP {exc.code}; stopped without retry") from None
                 raise RpcFailure(f"HTTP {exc.code}; request stopped") from None
@@ -449,7 +456,6 @@ class QuoteProducer:
                 kind = "UNIV3_ABI"
             candidates.append({"venue": venue, "amount_out_raw": str(out),
                 "pool_addresses": pools, "pool_parameters": params or [],
-                "token_path": list(path),
                 "_token_path": path, "_hop_outputs": hop_outputs, "_kind": kind})
 
         # Uniswap V3: direct and every existing fee-pair route via WETH and USDC.
