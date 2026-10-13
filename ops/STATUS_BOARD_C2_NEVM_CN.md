@@ -41,3 +41,4 @@
 | 2026-10-13T14:20:14Z | 接新任务离线发表年龄分母：agy medium88638/88964，零SSH/RPC20min；固定前缀与旧3642数值分母对齐，不第三轮wire核查，不动collector | REPORT-C035-NDF-PUBLISH-AGE-DISPATCH.md |
 | 2026-10-13T14:33:18Z | ND-F诊断验收：发表新鲜548/3642=15.05%，原正测量发表age80.73s/发表新鲜正0；不作路线证伪，接NE明日离线终裁预演 | REPORT-C036-NDF-PUBLISH-AGE-ACCEPTANCE.md |
 | 2026-10-13T14:35:07Z | 发表年龄诊断验收后接NE终裁离线预演：agy medium1306，零RPC20min；旧ABANDON_PROXY不作新终裁，62104继续等明日槽位 | REPORT-C037-NE-FINAL-REHEARSAL-DISPATCH.md |
+| 2026-10-13T14:54:18Z | NE1306首次grpc断线无交付，已ESCALATE记录；原档medium13610零RPC15min重派，若再断直接luna high，不算质量失败 | REPORT-C038-NE-TRANSPORT-RETRY.md |
