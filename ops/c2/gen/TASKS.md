@@ -254,3 +254,6 @@
 | 2026-10-13T14:56:18.872574+00:00 | OBS-LOG-CURSOR-R2网络重试1（同质量轮） | agy gemini-3.8-flash-high（medium首质量失败升档沿用；非新第三轮） | 15007 PPID1/guard16343 PPID1；deadline15:30Z | RUNNING：继承R2全部实反例，直接修复；若再断按末节自动codex luna high并记agy断线回退，无需等一级 | DATA/observer-log-cursor-20261013/r2/transport-retry1/SPEC_CN.md |
 
 | 2026-10-13T15:10:26.556379+00:00 | S1-SMOKE-EXEC-R3-R2两轮收口 | luna high89439/c2独立96tests+raw52+实反例 | 89439/90605退出；sender99fc336a/prelauncheb1679da | PARTIAL：签前technicalPASS/真实52PRE+UPDATE/raw齐/GPO上界健康nonce实证；spendAPI排除标记未清实$0.50后仍0、loss账/CLI续作未证；留独立候选不部署/不第三轮，无二级授权原文 | REPORT-S1-SMOKE-EXEC-R3-R2-ACCEPT.md |
+
+| 2026-10-13T15:29:59.302099+00:00 | OBS-LOG-CURSOR-R2网络重试15007验收/两轮收口 | agy high/c2独立10+30tests/136集合+新实反例 | 15007/16343退出；blob660fce90 | PARTIAL ACCEPT：persist次序/fee幂等/普通receipt0/136logs已证；MC同步/backlog/坏queue/driver缺UPDATE假PASS残余，不第三轮/不部署，留独立候选 | REPORT-OBS-LOG-CURSOR-R2-ACCEPT.md |
+| 2026-10-13T15:29:59.302099+00:00 | OBS-LOG-CURSOR-R2二级serial-stage性能+内容验证 | c2<=30line复用native只读驱动（独立测试，非第三轮返修） | 45928 PPID1/guard46601 PPID1；15:22:56Z起/约15:34Z退出，硬720s | RUNNING：原2000池339累计起/全PRE+UPDATE+raw/同host限速/no-key2/RSS300；独立head与双端receipt，全>=600s/21点后重算，不据三级假PASS部署 | DATA/observer-log-cursor-20261013/r2/stage-run/manifest.json |

@@ -1,0 +1,18 @@
+[DONE] OBS-LOG-CURSOR R2两轮部分接受，网络重试15007确有交付；二级独立只读阶段已启动，未部署。
+UTC 2026-10-13T15:29:59.302099+00:00。15007/16343已退出；9458此前500非质量断线不算第二质量交付，重试高档不是第三轮。无第二断线/无需codex回退。
+二级实际复跑10/.647s/OK（新专项）+30/.217s/OK（基线），原stdout DATA/parent-tests.log、parent-baseline-tests.log；不把40test当100%旧c158语义兼容。
+源码blob660fce901fbcd79d8cb5dfdd0b758b7d9bcd3aff/SHAf33c83affec4010ed138d3a537bd98d5f0682ebc5c1dde8bc63e6a1a379b4396；driverblob5d1559fd1a9994f6728ba155245b551f1c456228/SHA7040f16a31b943beb4337b7b34331251b67091cbd8432dccfd22d978cd454668。
+新增test blobc0e23a5be6e10d3943cf6da4e588b9aed7537d3f/SHA5df4c98095f60d3d622449e567d7ed7baa9e1efcc3c8a43abdb83e0b4505ac83；基线testblob67e4cd71/SHAadd1a5a2d216294442595997f91adc2801adae3c84a619fa5406b1d95d9f3615。
+已证：普通Morpho不取receipt；清算独立socket异步queue；enqueue/mark先fsync后发内存；费用taskkey幂等；非deposit/L1存在/MorphoLiquidate topic与logIndex更严；log事实cursor先持久、state状态单列；UNKNOWN费用不伪0。
+完整raw回放二级另重算136源唯一logs/136输出唯一logs，missing0/extra0，覆盖156块；按原stage PID57742/339PRE冻结分母。旧2000池现在含新stage，不按全池不断增长的getLogs总数伪报原回放漏数。
+R2残余：_try_refresh_state仍主poll同步，cursor先写但下一块须等MC返回，不是状态异步吞吐解耦；失败state_backlog未重放，后续block成功可state_cursor跳过旧缺口且FRESH，完整B0因果未证。
+坏queue只记corrupted_queue_journal.log仍继续，二级坏JSON反例acceptedtrue；max_resolved_in_memory5000参数未用于限制/归档，长期内存UNKNOWN；证据缺失resolved重启校验未证。
+事实morpho/liquidation append尚无fsync/重启去重保证，cursor可领先未durable事实；正常窗口无崩溃不能证明wholeblock事务。worker5s+1s关连接若仍活会raise，但外层吞warning，不能称关闭安全隔离/无僵尸完整已证。
+三级stage driver仍不安全：STAGE_SOURCE_SHA写首轮且未校验，HostRateLimiter放runtime私有文件绕同host共享；720s仅合作检查且计时不含bootstrap；独立fee只检查正数未核tx/block/hash/topic/type；判据不核rawhash、允许<=2漏UPDATE、仅文件exists，无进程退出完整审计。
+二级新实反例：正cursor+20/21点600s、伪event1+PRE1/UPDATE0→stage_passtrue；DATA/parent-review/residuals.json。三级driver不运行/不用于部署裁决，不做第三轮同spec。
+二级复用30行串行native driver（不改observer source）启动只读性能实验：实际原HostRateLimiter/两免费端点/no-key2、预算原池2000累计339起、worker共享flock/全raw、硬墙钟720s含bootstrap/RSS>300MiB止，仅终止自己stage。
+Stage PID45928 PPID1/守护46601 PPID1；source freeze f33c83af，driverSHAed80bb97d91d8da9c571023adaf40c2ad5c95c7af8808f997fe323ad8e80d109；15:22:56.303241Z起，native660s，预期约15:34Z退出，非worker背景采样。
+每>=25s在同主线程poll-HB后独立head（不改内部head）；样本/资源落盘含statecursor/status。末尾独立drpc单receipt+pubBlockReceipts对普通Morpho同tx抽验，所有调用仍原同2000池，不从None费用冒充对账通过。
+前301.244s/11点：lag2→42，cursor+110、gaps0/stateFRESH；未满600s/21点，不能PASS；实际网络延迟可能使观测漏点，退出后严格判据重算不补造样本。
+本阶段只观察改法性能与原raw内容，退出后二级独立审PRE/UPDATE/rawhash/正cursor/真实事件/双端费用/跨600s；即便性能达标，残余数据持久/因果与兼容性仍需一级接受，不自动部署未完整接受的候选。
+S1-R3已两轮部分收口、签前PASS但发送费用API残余已ESCALATE，无授权原文；生产observer2684789/599177、S02133741/908277与Mac主源/备份不改。
