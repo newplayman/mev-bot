@@ -25,6 +25,9 @@ from sender import (CircuitBreaker, Sender, SenderError, calculate_min_profit,
                     SmokeReadOnlyRPC, RPCError, smoke_unsigned_type2_envelope_size,
                     classify_smoke_preflight, smoke_collateral_policy_allowed,
                     reserve_smoke_rpc_budget, smoke_round_ledger_allows)
+from sender import (bridge_smoke_summary_to_transaction, initialize_smoke_rpc_budget,
+                    pinned_smoke_transaction_matches, dispatch_shared_rpc,
+                    smoke_depth_reached)
 from crash_gate import (LIQUIDATE_TOPIC, MORPHO_BLUE_ADDRESS,
                         WINDOW_SECONDS, MorphoCrashGate)
 _T2_NOTIFY_TEST_PATCH = patch("sender.t2_notify_cgen")
@@ -69,13 +72,21 @@ def sample_opportunity(block: int = 1, borrower_suffix: str = "01") -> dict:
 
 def _reserve_in_child(path: str) -> str:
     try:
-        reserve_smoke_rpc_budget(Path(path), min_delay_s=0)
+        reserve_smoke_rpc_budget(Path(path), min_delay_s=0, expected_limit=250,
+                                 profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
         return "PASS"
     except RuntimeError:
         return "BLOCKED"
 
 
 class SmokePreparationTests(unittest.TestCase):
+    def setUp(self):
+        guard= tempfile.TemporaryDirectory()
+        self.addCleanup(guard.cleanup)
+        self._guard_env=patch.dict(os.environ,{"C2_RPC_GUARD_DIR":guard.name})
+        self._guard_env.start()
+        self.addCleanup(self._guard_env.stop)
+
     def test_all_technical_gates_pass_even_when_sign_broadcast_are_not_reached(self):
         technical_keys=("inputs","live_switch","chain_id_config","opportunity_count","approved_registry",
             "opportunity","smoke_market_risk","LIVE_STOP","key_file_stat","production_ledgers",
@@ -110,31 +121,177 @@ class SmokePreparationTests(unittest.TestCase):
 
     def test_persistent_rpc_budget_shared_across_clients_and_never_resets(self):
         with tempfile.TemporaryDirectory() as td:
-            state=Path(td)/"budget.json"; state.write_text('{"limit":100,"used":99}')
-            self.assertEqual(reserve_smoke_rpc_budget(state),100)
+            state=Path(td)/"budget.json"; state.write_text(json.dumps({"limit":250,"used":249,
+                "profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","authorized_at":"2026-10-13T13:52:00Z"}))
+            self.assertEqual(reserve_smoke_rpc_budget(state,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z"),250)
             with self.assertRaisesRegex(RuntimeError,"exhausted"):
-                reserve_smoke_rpc_budget(state)
+                reserve_smoke_rpc_budget(state,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
             state.write_text('{"limit":100,"used":118}')
-            with self.assertRaisesRegex(RuntimeError,"already exceeded 100"):
-                reserve_smoke_rpc_budget(state)
+            with self.assertRaisesRegex(RuntimeError,"profile mismatch|invalid"):
+                reserve_smoke_rpc_budget(state,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
             with self.assertRaisesRegex(RuntimeError,"refusing to reset"):
-                reserve_smoke_rpc_budget(Path(td) / "missing-budget.json")
+                reserve_smoke_rpc_budget(Path(td) / "missing-budget.json",expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+            with self.assertRaisesRegex(RuntimeError,"only the authorized"):
+                reserve_smoke_rpc_budget(state,expected_limit=10000,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
 
     def test_persistent_rpc_budget_rejects_cross_process_overrun(self):
         with tempfile.TemporaryDirectory() as td:
-            state=Path(td)/"budget.json"; state.write_text('{"limit":100,"used":99}')
+            state=Path(td)/"budget.json"; state.write_text(json.dumps({"limit":250,"used":249,
+                "profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","authorized_at":"2026-10-13T13:52:00Z"}))
             ctx=multiprocessing.get_context("fork")
             with ctx.Pool(4) as pool:
                 outcomes=pool.map(_reserve_in_child,[str(state)]*4)
             self.assertEqual(outcomes.count("PASS"),1)
             self.assertEqual(outcomes.count("BLOCKED"),3)
-            self.assertEqual(json.loads(state.read_text())["used"],100)
+            self.assertEqual(json.loads(state.read_text())["used"],250)
 
     def test_smoke_round_ledger_persists_across_restart_and_rejects_round_switch(self):
         attempts=[{"kind":"attempt","smoke_round_id":"approval-2026-10-13-a"}]
         self.assertTrue(smoke_round_ledger_allows(attempts,"approval-2026-10-13-a"))
         self.assertFalse(smoke_round_ledger_allows(attempts,"approval-2026-10-13-b"))
         self.assertFalse(smoke_round_ledger_allows([],"S1-SMOKE-CURRENT"))
+
+    def test_new_250_budget_profile_is_initialized_once_and_old_100_cannot_be_reused(self):
+        with tempfile.TemporaryDirectory() as td:
+            old=Path(td)/"old.json";old.write_text('{"limit":100,"used":118}')
+            with self.assertRaisesRegex(RuntimeError,"invalid|profile mismatch"):
+                reserve_smoke_rpc_budget(old,expected_limit=250,profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z")
+            fresh=Path(td)/"r3.json"
+            initialize_smoke_rpc_budget(fresh,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            self.assertEqual(reserve_smoke_rpc_budget(fresh,expected_limit=250,
+                profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z"),1)
+            with self.assertRaises(FileExistsError):
+                initialize_smoke_rpc_budget(fresh,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            with self.assertRaisesRegex(RuntimeError,"authorized S1-SMOKE-EXEC-R3-20261013T1352Z"):
+                reserve_smoke_rpc_budget(fresh,expected_limit=250,profile_id="other-round")
+
+    def test_summary_bridge_maps_all_fee_and_chain_fields_and_detects_drift(self):
+        summary={"chain_id":8453,"nonce":7,"to":"0x"+"11"*20,"value":0,
+            "data":"0x1234","gas":200000,"tip_wei":1000000,"max_fee_wei":3000000}
+        tx=bridge_smoke_summary_to_transaction(summary)
+        self.assertEqual(tx["chainId"],8453);self.assertEqual(tx["maxPriorityFeePerGas"],1000000)
+        self.assertEqual(tx["maxFeePerGas"],3000000);self.assertTrue(pinned_smoke_transaction_matches(tx,{"transaction":tx}))
+        changed=dict(tx,maxFeePerGas=3000001)
+        self.assertFalse(pinned_smoke_transaction_matches(changed,{"transaction":tx}))
+
+    def test_sender_endpoint_rpc_persists_pre_update_and_raw_with_shared_budget(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);budget=root/"budget.json"
+            budget.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","limit":250,"used":0,
+                "authorized_at":"2026-10-13T13:52:00Z","last_at_monotonic":0}))
+            cfg={"live":False,"chain_id":8453,"rpc_endpoints":["https://base-rpc.publicnode.com"],
+                "work_dir":str(root/"stage-work"),"key_path":str(root/"unused"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":250,
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","smoke_rpc_raw_dir":str(root/"raw"),
+                "smoke_rpc_ledger_path":str(root/"requests.jsonl"),
+                "smoke_host_rate_state_path":str(root/"host-rate.json"),
+                "smoke_host_guard_dir":str(root/"host-guard")}
+            runner=Sender(cfg,smoke_mode=True,smoke_send_approved=True)
+            class Response:
+                status=200
+                def __enter__(self):return self
+                def __exit__(self,*_):return False
+                def read(self):return b'{"jsonrpc":"2.0","id":1,"result":"0x2105"}'
+            with patch("sender.urllib.request.urlopen",return_value=Response()):
+                self.assertEqual(runner.endpoint_rpc(cfg["rpc_endpoints"][0],"eth_chainId",[]),"0x2105")
+            self.assertEqual(json.loads(budget.read_text())["used"],1)
+            rows=[json.loads(line) for line in (root/"requests.jsonl").read_text().splitlines()]
+            self.assertEqual([row["kind"] for row in rows],["PRE","UPDATE"])
+            self.assertEqual(rows[-1]["http_status"],200)
+            self.assertEqual(hashlib.sha256(next((root/"raw").iterdir()).read_bytes()).hexdigest(),rows[-1]["raw_sha256"])
+
+    def test_sender_429_counts_attempt_pauses_shared_endpoint_and_never_falls_back(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);budget=root/"budget.json"
+            budget.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","limit":250,"used":0,
+                "authorized_at":"2026-10-13T13:52:00Z","last_at_monotonic":0}))
+            cfg={"live":False,"chain_id":8453,"rpc_endpoints":["https://base-rpc.publicnode.com","https://base.drpc.org"],
+                "work_dir":str(root/"stage-work"),"key_path":str(root/"unused"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":250,
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","smoke_rpc_raw_dir":str(root/"raw"),
+                "smoke_rpc_ledger_path":str(root/"requests.jsonl"),
+                "smoke_host_rate_state_path":str(root/"host-rate.json"),
+                "smoke_host_guard_dir":str(root/"host-guard")}
+            runner=Sender(cfg,smoke_mode=True,smoke_send_approved=True)
+            error=urllib.request.HTTPError(cfg["rpc_endpoints"][0],429,"Too Many",{},io.BytesIO(b"429"))
+            with patch("sender.urllib.request.urlopen",side_effect=error), \
+                 self.assertRaisesRegex(SenderError,"429"):
+                runner.endpoint_rpc(cfg["rpc_endpoints"][0],"eth_blockNumber",[])
+            self.assertEqual(json.loads(budget.read_text())["used"],1)
+            rows=[json.loads(line) for line in (root/"requests.jsonl").read_text().splitlines()]
+            self.assertEqual([row["kind"] for row in rows],["PRE","UPDATE"])
+            self.assertEqual(rows[-1]["http_status"],429)
+            self.assertGreater(json.loads((root/"host-rate.json").read_text())["endpoint_pauses"]["publicnode"],time.time())
+            self.assertTrue((root/"host-guard"/"base-rpc.publicnode.com.ban").is_file())
+
+    def test_sender_shared_gate_denial_closes_reserved_pre_without_http(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);budget=root/"budget.json"
+            initialize_smoke_rpc_budget(budget,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            cfg={"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
+                "work_dir":str(root/"work"),"key_path":str(root/"unused"),
+                "smoke_rpc_budget_state":str(budget),"smoke_rpc_budget_limit":250,
+                "smoke_rpc_budget_profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z","smoke_rpc_raw_dir":str(root/"raw"),
+                "smoke_rpc_ledger_path":str(root/"requests.jsonl"),
+                "smoke_host_rate_state_path":str(root/"host.json"),"smoke_host_guard_dir":str(root/"guard")}
+            runner=Sender(cfg,smoke_mode=True,smoke_send_approved=True)
+            with patch("sender.dispatch_shared_rpc",side_effect=SenderError("paused")), \
+                 patch("sender.urllib.request.urlopen") as urlopen, self.assertRaisesRegex(SenderError,"paused"):
+                runner.endpoint_rpc(cfg["rpc_endpoints"][0],"eth_blockNumber",[])
+            urlopen.assert_not_called()
+            rows=[json.loads(line) for line in (root/"requests.jsonl").read_text().splitlines()]
+            self.assertEqual([row["kind"] for row in rows],["PRE","UPDATE"])
+            self.assertEqual(rows[-1]["http_status"],"DISPATCH_NOT_REACHED")
+            self.assertEqual(json.loads(budget.read_text())["used"],1)
+
+    def test_smoke_rpc_json_revert_preserves_selector_and_records_raw(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);budget=root/"budget.json"
+            initialize_smoke_rpc_budget(budget,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
+            client=SmokeReadOnlyRPC(["https://base.drpc.org"],max_requests=1,
+                budget_state_path=budget,budget_limit=250,
+                budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                raw_dir=root/"raw",ledger_path=root/"requests.jsonl",
+                host_rate_state_path=root/"host.json",host_guard_dir=root/"guard")
+            class Response:
+                status=200
+                def __enter__(self):return self
+                def __exit__(self,*_):return False
+                def read(self):return b'{"error":{"code":3,"message":"execution reverted","data":"0xddeb79ba0000"}}'
+            with patch("sender.urllib.request.urlopen",return_value=Response()), \
+                 self.assertRaises(RPCError) as caught:
+                client.call("eth_call",[{"to":"0x"+"11"*20,"data":"0x1234"},"0x1"])
+            self.assertEqual(caught.exception.rpc_data,"0xddeb79ba0000")
+            rows=[json.loads(line) for line in (root/"requests.jsonl").read_text().splitlines()]
+            self.assertEqual([row["kind"] for row in rows],["PRE","UPDATE"])
+            self.assertEqual(rows[-1]["http_status"],200)
+            raw=next((root/"raw").iterdir()).read_bytes()
+            self.assertIn(b"0xddeb79ba",raw)
+
+    def test_receipt_fallback_does_not_bypass_429(self):
+        with tempfile.TemporaryDirectory() as td:
+            runner=Sender({"live":False,"chain_id":8453,
+                "rpc_endpoints":["https://base-rpc.publicnode.com","https://base.drpc.org"],
+                "work_dir":td,"key_path":str(Path(td)/"unused")},
+                smoke_mode=True,smoke_send_approved=True)
+            calls=[]
+            def rpc_call(endpoint, *_):
+                calls.append(endpoint);raise SenderError("RPC HTTP 429; endpoint paused")
+            with patch.object(runner,"endpoint_rpc",side_effect=rpc_call),self.assertRaisesRegex(SenderError,"429"):
+                runner.smoke_receipt_with_fallback("0x"+"11"*32)
+            self.assertEqual(calls,["https://base-rpc.publicnode.com"])
+
+    def test_host_rate_state_uses_observer_alias_schema(self):
+        with tempfile.TemporaryDirectory() as td:
+            state=Path(td)/"c112_host_rate_limiter.json"
+            dispatch_shared_rpc("publicnode",state)
+            saved=json.loads(state.read_text())
+            self.assertEqual(set(saved),{"last_endpoint_dispatch","last_host_dispatch"})
+            self.assertIn("publicnode",saved["last_endpoint_dispatch"])
+
+    def test_confirmation_depth_exact_14_15_boundary(self):
+        self.assertFalse(smoke_depth_reached(114,100))
+        self.assertTrue(smoke_depth_reached(115,100))
 
     def test_smoke_receipt_publicnode_403_falls_back_to_drpc(self):
         with tempfile.TemporaryDirectory() as td:
@@ -186,13 +343,16 @@ class SmokePreparationTests(unittest.TestCase):
             runner.cache.update({"nonce":7,"base_fee":10_000_000,"balance":20_000_000_000_000_000,
                 "today_cost_usd":0.0,"eth_usd":2500.0,"smoke_l1_fee_wei":1000,"block_number":256})
             sent={}
+            head_calls={"n":0}
             def fake_send(raw):
                 sent["hash"]="0x"+keccak(bytes.fromhex(raw.removeprefix("0x"))).hex()
                 return sent["hash"]
             def fake_rpc(endpoint,method,params):
+                if method=="eth_blockNumber":
+                    head_calls["n"]+=1
+                    return "0x100" if head_calls["n"]==1 else "0x10f"
                 tx_hash=sent["hash"]
                 if method=="eth_getTransactionReceipt":return {"status":"0x0","gasUsed":"0x5208","blockNumber":"0x100","transactionIndex":"0x0","effectiveGasPrice":"0x989680","l1Fee":"0x3e8"}
-                if method=="eth_blockNumber":return "0x10e"
                 if method=="eth_getBlockByNumber":return {"transactions":[{"hash":tx_hash}]}
                 if method=="eth_getTransactionByHash":return {"blockNumber":"0x100","transactionIndex":"0x0"}
                 if method=="debug_traceTransaction":return {"error":"execution reverted","output":"0xddeb79ba"+"0"*56}
@@ -267,12 +427,14 @@ class SmokePreparationTests(unittest.TestCase):
                 "approved_market_ids": [],
                 "live_stop_file": str(root / "LIVE_STOP_BASE"), "key_path": str(root / "key"),
                 "work_dir": str(work), "smoke_rpc_budget_state": str(root / "budget.json")}
-            (root / "budget.json").write_text('{"limit":100,"used":0}')
+            initialize_smoke_rpc_budget(root / "budget.json","S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
             config_file = root / "config.json"
             config_file.write_text(json.dumps(config))
             output = io.StringIO()
             fake_rpc = SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"],
                 budget_state_path=root / "budget.json",
+                budget_limit=250,budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                host_rate_state_path=root/"host.json",
                 transport=lambda *_: (_ for _ in ()).throw(RPCError("mock read unavailable")))
             with patch("sys.argv", ["sender.py", "--config", str(config_file),
                     "--opportunities", str(opportunity_file), "--smoke", "--stop-before-sign"]), \
@@ -334,9 +496,11 @@ class SmokePreparationTests(unittest.TestCase):
                     if params[0].get("to","").lower() == sender_module.BASE_GAS_PRICE_ORACLE.lower() and data.startswith(sender_module.BASE_GPO_L1_FEE_UPPER_BOUND_SELECTOR): return hex(1000)
                     raise RPCError("mock revert", data="0xddeb79ba"+"0"*56)
                 raise AssertionError(method)
-            budget_state=root/"budget.json"; budget_state.write_text('{"limit":100,"used":0}')
+            budget_state=root/"budget.json"; initialize_smoke_rpc_budget(budget_state,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
             client=SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"], min_delay_s=1,
                                     budget_state_path=budget_state,
+                                    budget_limit=250,budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                                    host_rate_state_path=root/"host.json",
                                     transport=transport)
             with patch.object(Sender,"load_key",side_effect=AssertionError("key must not be read")), \
                  patch.object(Sender,"send_to_endpoints",side_effect=AssertionError("broadcast forbidden")), \
@@ -358,19 +522,21 @@ class SmokePreparationTests(unittest.TestCase):
         with self.assertRaisesRegex(SenderError,"budget state path is required"):
             client.call("eth_chainId",[])
         with tempfile.TemporaryDirectory() as td:
-            path=Path(td)/"budget.json";path.write_text('{"limit":100,"used":0}')
+            path=Path(td)/"budget.json";initialize_smoke_rpc_budget(path,"S1-SMOKE-EXEC-R3-20261013T1352Z","2026-10-13T13:52:00Z")
             client=SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"],max_requests=1,
-                transport=lambda *_:"0x1",budget_state_path=path)
+                transport=lambda *_:"0x1",budget_state_path=path,
+                budget_limit=250,budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+                host_rate_state_path=Path(td)/"host.json")
             self.assertEqual(client.call("eth_chainId",[]),"0x1")
             with self.assertRaisesRegex(SenderError,"refuses signing and send"):
                 client.call("eth_sendRawTransaction",["0x00"])
             with self.assertRaisesRegex(SenderError,"budget exhausted"):
                 client.call("eth_blockNumber",[])
 
-    def test_smoke_rpc_request_budget_hard_caps_at_100(self):
-        client = SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"], max_requests=101,
-            transport=lambda *_: "0x1")
-        self.assertEqual(client.max_requests,100)
+    def test_smoke_rpc_request_budget_allows_only_explicit_250_profile(self):
+        client = SmokeReadOnlyRPC(["https://base-rpc.publicnode.com"], max_requests=251,
+            budget_limit=250, budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z", transport=lambda *_: "0x1")
+        self.assertEqual(client.max_requests,250)
 
     def test_missing_smoke_inputs_return_structured_fail_without_traceback(self):
         with tempfile.TemporaryDirectory() as td:
@@ -1006,7 +1172,7 @@ class R12AReceiptTests(unittest.TestCase):
                 "effectiveGasPrice":"0x1","l1Fee":"0x1","logs":[]}
             def fake_rpc(endpoint,method,params):
                 if method=="eth_getTransactionReceipt":return receipt
-                if method=="eth_blockNumber":return "0x1e"
+                if method=="eth_blockNumber":return "0x1f"
                 raise AssertionError(method)
             submission={**self.submission(),"s1_loan_token_decimals":6,"s1_loan_token_usd":1.0,
                 "loan_token":"0x"+"55"*20}
@@ -1030,7 +1196,7 @@ class R12AReceiptTests(unittest.TestCase):
                     "effectiveGasPrice":"0x1","l1Fee":"0x1"}
                 def fake_rpc(endpoint,method,params):
                     if method=="eth_getTransactionReceipt":return receipt
-                    if method=="eth_blockNumber":return "0x1e"
+                    if method=="eth_blockNumber":return "0x1f"
                     if method=="eth_getBlockByNumber":return {"transactions":[{"hash":tx_hash}]}
                     if method=="eth_getTransactionByHash":return {"blockNumber":"0x10","transactionIndex":"0x0"}
                     if method=="debug_traceTransaction":
@@ -1041,6 +1207,135 @@ class R12AReceiptTests(unittest.TestCase):
                      self.assertRaisesRegex(CircuitBreaker,"did not replay selector"):
                     runner.settle_receipt({**self.submission(),"tx_hash":tx_hash})
                 self.assertTrue(runner.breaker_file.is_file())
+
+    def test_smoke_actual_receipt_fee_over_cap_stops(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            runner=Sender({"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
+                "work_dir":str(root),"key_path":str(root/"unused"),"contract_address":"0x"+"44"*20,
+                "eth_usd":2500,"receipt_timeout_s":1},smoke_mode=True,smoke_send_approved=True)
+            runner.cache["eth_usd"]=2500
+            receipt={"status":"0x0","gasUsed":"0x30d40","blockNumber":"0x10","transactionIndex":"0x0",
+                "effectiveGasPrice":"0x3b9aca00","l1Fee":"0x0"}
+            with patch.object(runner,"endpoint_rpc",side_effect=lambda _e,m,_p:
+                    receipt if m=="eth_getTransactionReceipt" else "0x1f"), \
+                    self.assertRaisesRegex(CircuitBreaker,"actual receipt fee exceeds"):
+                runner.settle_receipt(self.submission())
+            fee_rows=[json.loads(x) for x in runner.fees_file.read_text().splitlines()]
+            outcome_rows=[json.loads(x) for x in runner.attempts_file.read_text().splitlines() if json.loads(x).get("kind")=="outcome"]
+            self.assertEqual(len(fee_rows),1);self.assertGreater(fee_rows[0]["cost_usd"],0.03)
+            self.assertEqual(len(outcome_rows),1)
+
+    def test_pending_smoke_transaction_stops_after_15_blocks_without_receipt(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            runner=Sender({"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
+                "work_dir":str(root),"key_path":str(root/"unused"),"receipt_timeout_s":2},
+                smoke_mode=True,smoke_send_approved=True)
+            calls=[]
+            def rpc_call(_endpoint,method,_params):
+                calls.append(method)
+                return None if method=="eth_getTransactionReceipt" else "0x11f"
+            with patch.object(runner,"endpoint_rpc",side_effect=rpc_call), \
+                    self.assertRaisesRegex(CircuitBreaker,"15-block receipt window"):
+                runner.settle_receipt({**self.submission(),"signal_block":256,"send_block":272})
+            self.assertEqual(calls,["eth_getTransactionReceipt","eth_blockNumber"])
+
+
+class SmokeSettlementFeeAccountingR4Tests(unittest.TestCase):
+    """Persistent local fixtures for fee visibility across real settlement exits."""
+
+    DATA = Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-exec-r4-20261013")
+
+    def setUp(self):
+        root = self.DATA / "fixtures" / f"settle-fees-{os.getpid()}-{time.time_ns()}"
+        root.mkdir(parents=True, exist_ok=False)
+        self.root = root
+        self.runner = self.make_runner(root)
+        self.runner.cache["eth_usd"] = 2500.0
+
+    def make_runner(self, root):
+        runner=Sender({"live":False,"chain_id":8453,"rpc_endpoints":["https://base.drpc.org"],
+            "work_dir":str(root),"key_path":str(root/"unused"),"contract_address":"0x"+"44"*20,
+            "eth_usd":2500,"receipt_timeout_s":1},smoke_mode=True,smoke_send_approved=True)
+        runner.cache["eth_usd"] = 2500.0
+        return runner
+
+    def submission(self, tx_byte):
+        return {"tx_hash":"0x"+tx_byte*64,"base_fee":1,"market_id":"0x"+"22"*32,
+            "borrower":"0x"+"33"*20,"signal_block":10,"signal_fb_index":0,"opp_to_send_ms":1,
+            "estimated_usd":0.01,"estimated_fee_wei":1}
+
+    def receipt(self, tx_hash, cost_usd=0.025):
+        # 10,000 gas * 1 gwei is $0.025 at the fixed local mock price of $2,500/ETH.
+        gas_used = 10_000 if cost_usd <= 0.03 else int(cost_usd / 2500 * 1e18 / 1e9)
+        return {"status":"0x0","gasUsed":hex(gas_used),"blockNumber":"0x10","transactionIndex":"0x0",
+            "effectiveGasPrice":"0x3b9aca00","l1Fee":"0x0"}
+
+    def settle_mock(self, runner, submission, cost_usd=0.025, selector="0xddeb79ba"):
+        receipt = self.receipt(submission["tx_hash"], cost_usd)
+        def fake_rpc(_endpoint, method, _params):
+            if method == "eth_getTransactionReceipt": return receipt
+            if method == "eth_blockNumber": return "0x1f"
+            raise AssertionError(method)
+        selector_patch=(patch.object(runner,"smoke_trace_health_selector",side_effect=selector)
+            if isinstance(selector,Exception) else
+            patch.object(runner,"smoke_trace_health_selector",return_value=selector))
+        with patch.object(runner,"endpoint_rpc",side_effect=fake_rpc), selector_patch:
+            return runner.settle_receipt(submission)
+
+    def write_fee(self, tx_hash, cost_usd):
+        Sender._append(self.runner.fees_file,{"utc_day":"2026-10-14","tx_hash":tx_hash,
+            "cost_usd":cost_usd,"smoke_mode":True})
+
+    def test_r3_fifty_cent_counterexample_old_exclusion_returns_zero_settle_exit_keeps_fee(self):
+        submission=self.submission("a")
+        with self.assertRaisesRegex(CircuitBreaker,"actual receipt fee exceeds"):
+            self.settle_mock(self.runner,submission,cost_usd=0.50)
+        rows=[json.loads(line) for line in self.runner.fees_file.read_text().splitlines()]
+        legacy_total=sum(float(row["cost_usd"]) for row in rows
+            if row.get("smoke_mode") is True and row.get("tx_hash")
+            and str(row["tx_hash"]).lower()!=submission["tx_hash"].lower())
+        self.assertEqual(legacy_total,0.0)
+        self.assertAlmostEqual(rows[0]["cost_usd"],0.50)
+        self.assertAlmostEqual(self.runner.smoke_prior_spend_usd(),0.50)
+        self.assertTrue(self.runner.breaker_file.is_file())
+        self.assertFalse(hasattr(self.runner,"_exclude_fee_tx_hash"))
+
+    def test_normal_fee_and_two_tx_cumulative_are_visible_after_settle(self):
+        first=self.submission("b")
+        self.settle_mock(self.runner,first)
+        self.assertAlmostEqual(self.runner.smoke_prior_spend_usd(),0.025)
+        second=self.submission("c")
+        self.settle_mock(self.runner,second)
+        self.assertAlmostEqual(self.runner.smoke_prior_spend_usd(),0.05)
+
+    def test_duplicate_settlement_and_restart_restore_persisted_fees_once(self):
+        submission=self.submission("d")
+        self.settle_mock(self.runner,submission)
+        self.settle_mock(self.runner,submission)
+        self.assertAlmostEqual(self.runner.smoke_prior_spend_usd(),0.025)
+        restarted=self.make_runner(self.root)
+        self.assertAlmostEqual(restarted.smoke_prior_spend_usd(),0.025)
+        fee_rows=[json.loads(line) for line in restarted.fees_file.read_text().splitlines()]
+        self.assertEqual(len(fee_rows),1)
+
+    def test_cumulative_breaker_keeps_existing_ledger_plus_actual_fee_visible(self):
+        self.write_fee("0x"+"e"*64,0.085)
+        with self.assertRaisesRegex(CircuitBreaker,"actual receipt fee exceeds"):
+            self.settle_mock(self.runner,self.submission("f"),cost_usd=0.025)
+        self.assertAlmostEqual(self.runner.smoke_prior_spend_usd(),0.11)
+        self.assertTrue(self.runner.breaker_file.is_file())
+        self.assertEqual(len(self.runner.fees_file.read_text().splitlines()),2)
+
+    def test_selector_exception_after_fee_write_leaves_api_unexcluded(self):
+        submission=self.submission("1")
+        with self.assertRaisesRegex(CircuitBreaker,"did not replay selector"):
+            self.settle_mock(self.runner,submission,selector=RuntimeError("mock selector failure"))
+        self.assertAlmostEqual(self.runner.smoke_prior_spend_usd(),0.025)
+        restarted=self.make_runner(self.root)
+        self.assertAlmostEqual(restarted.smoke_prior_spend_usd(),0.025)
+        self.assertFalse(hasattr(self.runner,"_exclude_fee_tx_hash"))
 
 
 if __name__ == "__main__":

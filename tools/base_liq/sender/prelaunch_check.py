@@ -25,11 +25,11 @@ from typing import Any
 
 from eth_abi import encode, decode
 from eth_utils import to_checksum_address
-from sender import reserve_smoke_rpc_budget
+from sender import SmokeReadOnlyRPC
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACT_ROOT = Path(os.environ.get("C112_FOUNDRY_OUT", ROOT / "out"))
-DEFAULT_RPC = "https://mainnet.base.org"
+DEFAULT_RPC = "https://base.drpc.org"
 USER_AGENT = "c112-p2-prelaunch/1.0"
 MORPHO_BASE = "0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb"
 
@@ -55,7 +55,7 @@ class PrelaunchChecker:
     def __init__(self, config_path: Path, contract_address: str, expected_source_sha: str,
                  hot_wallet: str, expected_creation_sha: str = "", expected_runtime_sha: str = "",
                  rpc_url: str = DEFAULT_RPC, min_delay_s: float = 1.0,
-                 max_requests: int = 100, budget_state_path: Path | None = None):
+                 max_requests: int = 250, budget_state_path: Path | None = None):
         self.config_path = config_path
         with open(config_path, "r", encoding="utf-8") as f:
             self.config = json.load(f)
@@ -68,39 +68,29 @@ class PrelaunchChecker:
         self.min_delay_s = min_delay_s
         self.last_rpc_time = 0.0
         self.rpc_requests = 0
-        self.max_requests = min(100, max(0, int(max_requests)))
+        if int(max_requests) != 250:
+            raise ValueError("prelaunch is bound to the authorized 250-request R3 profile")
+        self.max_requests = 250
+        budget_state_path = budget_state_path or self.config.get("smoke_rpc_budget_state")
         self.budget_state_path = Path(budget_state_path).expanduser() if budget_state_path else None
+        if self.budget_state_path is None:
+            raise ValueError("--budget-state is required for the shared R3 RPC budget")
+        if self.config.get("smoke_rpc_budget_profile_id") != "S1-SMOKE-EXEC-R3-20261013T1352Z":
+            raise ValueError("config must identify the authorized S1-SMOKE-EXEC-R3-20261013T1352Z profile")
+        self.rpc_client = SmokeReadOnlyRPC([rpc_url],max_requests=250,min_delay_s=min_delay_s,
+            budget_state_path=self.budget_state_path,budget_limit=250,
+            budget_profile_id="S1-SMOKE-EXEC-R3-20261013T1352Z",
+            raw_dir=self.config.get("smoke_rpc_raw_dir"),
+            ledger_path=self.config.get("smoke_rpc_ledger_path"),
+            host_rate_state_path=self.config.get("smoke_host_rate_state_path"),
+            host_guard_dir=self.config.get("smoke_host_guard_dir"))
 
     def rpc_call(self, method: str, params: list[Any]) -> Any:
         if self.rpc_requests >= self.max_requests:
             raise RuntimeError(f"RPC request budget exhausted ({self.max_requests})")
-        now = time.monotonic()
-        elapsed = now - self.last_rpc_time
-        if elapsed < self.min_delay_s:
-            time.sleep(self.min_delay_s - elapsed)
-        self.last_rpc_time = time.monotonic()
-        if self.budget_state_path is None:
-            raise RuntimeError("--budget-state is required for the shared smoke RPC budget")
-        reserve_smoke_rpc_budget(self.budget_state_path, self.min_delay_s)
+        result = self.rpc_client.call(method,params)
         self.rpc_requests += 1
-
-        payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode("utf-8")
-        req = urllib.request.Request(
-            self.rpc_url,
-            headers={"User-Agent": USER_AGENT, "Content-Type": "application/json"},
-            data=payload,
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                res = json.loads(resp.read().decode("utf-8"))
-                if "error" in res:
-                    return {"error": res["error"]}
-                return {"result": res.get("result")}
-        except urllib.error.HTTPError as exc:
-            # 4xx / 429 must stop immediately
-            raise RuntimeError(f"RPC HTTP Error {exc.code}: {exc.reason}") from exc
-        except Exception as exc:
-            raise RuntimeError(f"RPC Network Error: {exc}") from exc
+        return {"result":result}
 
     @staticmethod
     def strip_cbor_metadata(bytecode_hex: str) -> str:
@@ -410,10 +400,10 @@ def main() -> int:
     parser.add_argument("--hot-wallet", required=True, help="Expected owner hot wallet address")
     parser.add_argument("--rpc", choices=["https://base-rpc.publicnode.com", "https://base.drpc.org"],
                         default="https://base-rpc.publicnode.com", help="approved free read-only Base RPC endpoint")
-    parser.add_argument("--max-requests", type=int, default=100,
-                        help="maximum total RPC requests including retries (capped at 100)")
+    parser.add_argument("--max-requests", type=int, default=250,
+                        help="maximum total RPC requests including retries (fixed at 250 for the R3 profile)")
     parser.add_argument("--budget-state", required=True,
-                        help="existing stage-local shared JSON budget ledger (limit=100, used never reset)")
+                        help="existing stage-local shared R3 JSON budget ledger (limit=250, used never reset)")
     args = parser.parse_args()
 
     checker = PrelaunchChecker(

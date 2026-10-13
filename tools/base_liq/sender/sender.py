@@ -17,6 +17,8 @@ import urllib.request
 import threading
 import fcntl
 import socket
+import tempfile
+import importlib.util
 import urllib.parse
 import rlp
 from datetime import datetime, timezone
@@ -57,6 +59,8 @@ S1_BID_CAP_SAFE_KEYS = {"priority_cap_wei", "deployment_priority_fee_wei"}
 SMOKE_GAS_LIMIT = 200_000
 SMOKE_TIP_WEI = 1_000_000  # 0.001 gwei
 SMOKE_MAX_FEE_WEI = 50_000_000  # 0.05 gwei
+SMOKE_CONFIRMATION_DEPTH = 15
+SMOKE_PREFLIGHT_MAX_PIN_LAG_BLOCKS = 30
 SMOKE_SINGLE_USD_CAP = 0.03
 SMOKE_TOTAL_USD_CAP = 0.10
 SMOKE_REVERT_SELECTOR = "0xddeb79ba"
@@ -68,6 +72,12 @@ SMOKE_CREATION_SHA256 = "5a09e654ffa25f5210e229937831b44d0734d843e2832b487b48830
 SMOKE_DEPLOY_TX = "0xbc26fa6d6d8337ca5ef5162220e5d02167ebcf681a25e4f2bca95d808bff7374"
 BASE_GAS_PRICE_ORACLE = "0x420000000000000000000000000000000000000f"
 BASE_GPO_L1_FEE_UPPER_BOUND_SELECTOR = "0xf1c7a58b"
+_HOST_GUARD_PATH = Path(__file__).resolve().parents[1] / "research" / "host_rpc_guard.py"
+_HOST_GUARD_SPEC = importlib.util.spec_from_file_location("c112_host_rpc_guard", _HOST_GUARD_PATH)
+if _HOST_GUARD_SPEC is None or _HOST_GUARD_SPEC.loader is None:
+    raise RuntimeError("HostRpcGuard module is unavailable")
+HOST_RPC_GUARD = importlib.util.module_from_spec(_HOST_GUARD_SPEC)
+_HOST_GUARD_SPEC.loader.exec_module(HOST_RPC_GUARD)
 
 
 def smoke_collateral_policy_allowed(policy: dict[str, Any], collateral_address: object) -> bool:
@@ -100,6 +110,8 @@ def classify_smoke_preflight(gates: dict[str, dict[str, Any]]) -> dict[str, Any]
 def pinned_smoke_transaction_matches(tx: dict[str, Any], pinned: Any) -> bool:
     if not isinstance(pinned, dict):
         return False
+    if "transaction" in pinned:
+        pinned = pinned["transaction"]
     for key in ("chainId", "nonce", "to", "value", "data", "gas",
                 "maxPriorityFeePerGas", "maxFeePerGas"):
         left, right = tx.get(key), pinned.get(key)
@@ -113,6 +125,22 @@ def pinned_smoke_transaction_matches(tx: dict[str, Any], pinned: Any) -> bool:
             except SenderError:
                 return False
     return True
+
+
+def bridge_smoke_summary_to_transaction(summary: dict[str, Any]) -> dict[str, Any]:
+    """Map named preflight summary fields to the exact unsigned transaction schema."""
+    try:
+        tx = {"type":2,"chainId":_hex_int(summary["chain_id"],"chain_id"),
+            "nonce":_hex_int(summary["nonce"],"nonce"),"to":summary["to"],
+            "value":_hex_int(summary["value"],"value"),"data":summary["data"],
+            "gas":_hex_int(summary["gas"],"gas"),
+            "maxPriorityFeePerGas":_hex_int(summary["tip_wei"],"tip_wei"),
+            "maxFeePerGas":_hex_int(summary["max_fee_wei"],"max_fee_wei")}
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SenderError("smoke summary cannot be bridged to unsigned transaction") from exc
+    if not pinned_smoke_transaction_matches(tx, tx):
+        raise SenderError("bridged unsigned transaction is malformed")
+    return tx
 
 
 def smoke_round_ledger_allows(attempt_rows: list[dict[str, Any]], round_id: str) -> bool:
@@ -172,51 +200,240 @@ def smoke_unsigned_type2_envelope_size(tx: dict[str, Any]) -> int:
     return len(b"\x02" + rlp.encode(fields))
 
 
+def canonical_rpc_alias(endpoint: str) -> str:
+    host = urllib.parse.urlparse(endpoint).hostname
+    aliases = {"base-rpc.publicnode.com": "publicnode", "base.drpc.org": "drpc"}
+    if host not in aliases:
+        raise SenderError("RPC endpoint is not in the approved public endpoint map")
+    return aliases[host]
+
+
+def rpc_block_param(params: list[Any]) -> Any:
+    for value in params:
+        if isinstance(value, dict):
+            return {key:value[key] for key in ("fromBlock", "toBlock") if key in value} or "UNKNOWN"
+        if isinstance(value, str) and (value == "latest" or value.startswith("0x")):
+            return value
+    return "UNKNOWN"
+
+
+def smoke_depth_reached(head: int, receipt_block: int) -> bool:
+    return int(head) >= int(receipt_block) + SMOKE_CONFIRMATION_DEPTH
+
+
+def dispatch_shared_rpc(alias: str, state_path: Path | None = None,
+                        min_interval_s: float = 1.0) -> None:
+    path = Path(state_path or (Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_suffix(".lock").open("a+", encoding="utf-8") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            state = json.loads(path.read_text()) if path.exists() else {}
+            if not isinstance(state, dict):raise SenderError("shared host rate state is invalid")
+            for key in ("endpoint_pauses", "last_endpoint_dispatch"):
+                if key in state and not isinstance(state[key], dict):
+                    raise SenderError("shared host rate state is invalid")
+            paused = float(state.get("endpoint_pauses", {}).get(alias, 0.0))-time.time()
+            if paused > 0:raise SenderError(f"shared host gate endpoint paused for {paused:.1f}s")
+            last_host = float(state.get("last_host_dispatch", 0.0))
+            last_endpoint = float(state.get("last_endpoint_dispatch", {}).get(alias, 0.0))
+            delay = max(float(min_interval_s)-(time.time()-last_host),
+                        float(min_interval_s)-(time.time()-last_endpoint))
+            if delay > 0:time.sleep(delay)
+            now = time.time()
+            state.setdefault("last_endpoint_dispatch", {})[alias] = now
+            state["last_host_dispatch"] = now
+            tmp = path.with_suffix(".tmp")
+            with tmp.open("w", encoding="utf-8") as out:
+                json.dump(state, out, sort_keys=True);out.flush();os.fsync(out.fileno())
+            os.replace(tmp, path)
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def pause_shared_rpc_endpoint(alias: str, state_path: Path | None = None,
+                              pause_seconds: int = 600) -> None:
+    path = Path(state_path or (Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json"))
+    with path.with_suffix(".lock").open("a+", encoding="utf-8") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        try:
+            state = json.loads(path.read_text()) if path.exists() else {}
+            pauses = state.setdefault("endpoint_pauses", {})
+            pauses[alias] = max(float(pauses.get(alias, 0.0)), time.time()+pause_seconds)
+            tmp = path.with_suffix(".tmp")
+            with tmp.open("w", encoding="utf-8") as out:
+                json.dump(state, out, sort_keys=True);out.flush();os.fsync(out.fileno())
+            os.replace(tmp, path)
+        finally:
+            fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def initialize_smoke_rpc_budget(path: Path, profile_id: str,
+                                authorized_at: str) -> None:
+    """Create the explicitly authorized new round ledger once; never reset it."""
+    if profile_id != "S1-SMOKE-EXEC-R3-20261013T1352Z" or authorized_at != "2026-10-13T13:52:00Z":
+        raise RuntimeError("budget initialization is bound to the authorized R3 profile and 13:52Z round")
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state = {"schema":1,"profile_id":profile_id,"authorized_at":authorized_at,
+        "limit":250,"used":0,"last_at_monotonic":0.0,"legacy_budget":"limit=100; readonly; not reused"}
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        json.dump(state, out, sort_keys=True); out.write("\n"); out.flush(); os.fsync(out.fileno())
+
+
 class SmokeReadOnlyRPC:
     """Serial, rate-limited read-only RPC client with a hard request budget."""
     def __init__(self, endpoints: list[str], max_requests: int = 50,
-                 min_delay_s: float = 1.0, transport=None, budget_state_path: Path | None = None):
+                 min_delay_s: float = 1.0, transport=None, budget_state_path: Path | None = None,
+                 budget_limit: int = 250, budget_profile_id: str | None = None,
+                 raw_dir: Path | None = None, ledger_path: Path | None = None,
+                 host_rate_state_path: Path | None = None,
+                 host_guard_dir: Path | None = None):
         self.endpoints = endpoints
-        self.max_requests = min(100, max(0, int(max_requests)))
+        self.budget_limit = int(budget_limit)
+        self.budget_profile_id = budget_profile_id
+        self.max_requests = min(self.budget_limit, max(0, int(max_requests)))
         self.min_delay_s = max(1.0, float(min_delay_s))
         self.transport = transport
         self.count = 0
-        self.last_at = 0.0
         self.endpoint_index = 0
         self.budget_state_path = Path(budget_state_path) if budget_state_path else None
         self.budget_state_path = self.budget_state_path.expanduser() if self.budget_state_path else None
+        self.raw_dir = Path(raw_dir) if raw_dir else None
+        self.ledger_path = Path(ledger_path) if ledger_path else None
+        self.host_rate_state_path = Path(host_rate_state_path or
+            (Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json"))
+        self.host_rate_lock_path = self.host_rate_state_path.with_suffix(".lock")
+        self.host_guard_dir = Path(host_guard_dir) if host_guard_dir else None
 
     def _reserve_budget(self) -> int:
         if self.budget_state_path is None:
             raise SenderError("persistent shared smoke RPC budget state path is required")
         try:
-            return reserve_smoke_rpc_budget(self.budget_state_path, self.min_delay_s)
+            return reserve_smoke_rpc_budget(self.budget_state_path, self.min_delay_s,
+                expected_limit=self.budget_limit, profile_id=self.budget_profile_id)
         except RuntimeError as exc:
             raise SenderError(str(exc)) from exc
 
     def call(self, method: str, params: list[Any]) -> Any:
+        endpoint = self.endpoints[self.endpoint_index]
+        if self.host_guard_dir:self.host_guard_dir.mkdir(parents=True,exist_ok=True)
+        with HOST_RPC_GUARD.acquire(endpoint, min_interval=1.0, guard_dir=self.host_guard_dir):
+            return self._call_guarded(method, params)
+
+    def _call_guarded(self, method: str, params: list[Any]) -> Any:
         if method.startswith("eth_send") or "sign" in method.lower():
             raise SenderError("read-only smoke RPC refuses signing and send methods")
         if self.count >= self.max_requests:
             raise SenderError("read-only smoke RPC request budget exhausted")
-        delay = self.min_delay_s - (time.monotonic() - self.last_at)
-        if delay > 0:
-            time.sleep(delay)
-        self.last_at = time.monotonic()
         endpoint = self.endpoints[self.endpoint_index]
-        self._reserve_budget()
+        attempt = self._reserve_budget()
         self.count += 1
+        alias = canonical_rpc_alias(endpoint)
+        started = datetime.now(timezone.utc).isoformat()
+        self._record_pre(attempt, alias, method, params, started)
+        started_mono = time.monotonic()
+        status_code = "ERROR"
+        raw = b""
         try:
-            return (self.transport or rpc)(endpoint, method, params)
-        except Exception:
-            if self.endpoint_index + 1 >= len(self.endpoints):
+            self._shared_host_dispatch(alias)
+        except Exception as exc:
+            # A PRE is durable before the shared host queue is consulted. Close it
+            # even when dispatch is denied, so the audit ledger is always balanced.
+            raw = json.dumps({"dispatch": "NOT_REACHED", "reason": type(exc).__name__},
+                             sort_keys=True).encode()
+            self._record_attempt(attempt, endpoint, alias, method, params, started,
+                                 "DISPATCH_NOT_REACHED", raw, started_mono)
+            if isinstance(exc, SenderError):
                 raise
-            self.endpoint_index += 1
-            return self.call(method, params)
+            raise SenderError(f"shared RPC dispatch denied: {type(exc).__name__}") from exc
+        try:
+            if self.transport:
+                result = self.transport(endpoint, method, params)
+                raw = json.dumps({"result": result}, sort_keys=True, default=str).encode()
+            else:
+                payload = json.dumps({"jsonrpc":"2.0","id":attempt,"method":method,
+                    "params":params}, separators=(",", ":")).encode()
+                req = urllib.request.Request(endpoint, data=payload,
+                    headers={"Content-Type":"application/json","User-Agent":USER_AGENT})
+                with urllib.request.urlopen(req, timeout=15) as response:
+                    status_code = int(response.status)
+                    raw = response.read()
+                decoded = json.loads(raw)
+                if "error" in decoded:
+                    rpc_error=decoded.get("error")
+                    data=rpc_error.get("data") if isinstance(rpc_error,dict) else None
+                    raise RPCError("RPC JSON error (raw response recorded)",data=data,
+                        response_class="json")
+                result = decoded.get("result")
+            status_code = 200 if status_code == "ERROR" else status_code
+            self._record_attempt(attempt, endpoint, alias, method, params, started,
+                                 status_code, raw, started_mono)
+            return result
+        except urllib.error.HTTPError as exc:
+            status_code = int(exc.code)
+            try: raw = exc.read()
+            except Exception: raw = b""
+            self._record_attempt(attempt, endpoint, alias, method, params, started,
+                                 status_code, raw, started_mono)
+            if exc.code == 429:
+                self._pause_endpoint(alias, 600)
+                HOST_RPC_GUARD.report_rate_limit(endpoint, "HTTP 429", self.host_guard_dir, 600)
+                raise SenderError("RPC HTTP 429; endpoint paused for 600 seconds") from exc
+            raise SenderError(f"RPC HTTP {exc.code}") from exc
+        except Exception as exc:
+            if not raw: raw = str(exc).encode()
+            self._record_attempt(attempt, endpoint, alias, method, params, started,
+                                 status_code, raw, started_mono)
+            if isinstance(exc, SenderError): raise
+            raise SenderError(f"RPC attempt failed: {type(exc).__name__}") from exc
+
+    def _shared_host_dispatch(self, alias: str) -> None:
+        """Use the same c112 host limiter schema/lock as observer RPC clients."""
+        dispatch_shared_rpc(alias, self.host_rate_state_path, self.min_delay_s)
+
+    def _pause_endpoint(self, alias: str, seconds: int) -> None:
+        pause_shared_rpc_endpoint(alias, self.host_rate_state_path, seconds)
+
+    def _record_attempt(self, attempt: int, endpoint: str, alias: str, method: str,
+                        params: list[Any], started: str, status: Any, raw: bytes,
+                        started_mono: float) -> None:
+        digest = hashlib.sha256(raw).hexdigest()
+        raw_path = None
+        if self.raw_dir:
+            self.raw_dir.mkdir(parents=True, exist_ok=True)
+            raw_file = self.raw_dir / f"{attempt:03d}-{digest}.raw"
+            with raw_file.open("wb") as out:
+                out.write(raw); out.flush(); os.fsync(out.fileno())
+            raw_path = str(raw_file)
+        if self.ledger_path:
+            self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+            row = {"kind":"UPDATE","attempt":attempt,"utc":started,"endpoint":alias,
+                "method":method,"block":rpc_block_param(params),"http_status":status,
+                "raw_sha256":digest,"raw_path":raw_path,
+                "elapsed_s":round(time.monotonic()-started_mono,6)}
+            with self.ledger_path.open("a", encoding="utf-8") as out:
+                fcntl.flock(out.fileno(), fcntl.LOCK_EX)
+                out.write(json.dumps(row, sort_keys=True)+"\n"); out.flush(); os.fsync(out.fileno())
+
+    def _record_pre(self, attempt: int, alias: str, method: str,
+                    params: list[Any], started: str) -> None:
+        if not self.ledger_path:return
+        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        row = {"kind":"PRE","attempt":attempt,"utc":started,"endpoint":alias,
+            "method":method,"block":rpc_block_param(params)}
+        with self.ledger_path.open("a", encoding="utf-8") as out:
+            fcntl.flock(out.fileno(), fcntl.LOCK_EX)
+            out.write(json.dumps(row, sort_keys=True)+"\n"); out.flush(); os.fsync(out.fileno())
 
 
-def reserve_smoke_rpc_budget(path: Path, min_delay_s: float = 1.0) -> int:
-    """Atomically consume one unit from the explicit shared 100-request ledger."""
+def reserve_smoke_rpc_budget(path: Path, min_delay_s: float = 1.0,
+                             expected_limit: int = 250,
+                             profile_id: str | None = None) -> int:
+    """Atomically pre-reserve one request from a profile-bound persistent ledger."""
+    if expected_limit != 250 or profile_id != "S1-SMOKE-EXEC-R3-20261013T1352Z":
+        raise RuntimeError("only the authorized S1-SMOKE-EXEC-R3-20261013T1352Z 250-request profile is writable")
     path = Path(path).expanduser()
     if not path.is_file():
         raise RuntimeError("persistent shared smoke RPC budget state is missing; refusing to reset")
@@ -224,9 +441,11 @@ def reserve_smoke_rpc_budget(path: Path, min_delay_s: float = 1.0) -> int:
         fcntl.flock(f.fileno(), fcntl.LOCK_EX)
         try:
             state = json.load(f); used = int(state.get("used", -1)); limit = int(state.get("limit", -1))
-            if used < 0 or limit != 100 or used > 100:
-                raise RuntimeError("persistent shared smoke RPC budget state is invalid or already exceeded 100")
-            if used >= 100:
+            if (used < 0 or limit != 250 or used > limit or
+                    state.get("profile_id") != profile_id or
+                    state.get("authorized_at") != "2026-10-13T13:52:00Z"):
+                raise RuntimeError("persistent shared smoke RPC budget state is invalid or profile mismatch")
+            if used >= limit:
                 raise RuntimeError("persistent shared smoke RPC budget exhausted")
             last_at = float(state.get("last_at_monotonic", 0.0))
             delay = max(0.0, float(min_delay_s) - (time.monotonic() - last_at))
@@ -292,7 +511,8 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
                            rpc_client: SmokeReadOnlyRPC | None = None,
                            approved_registry_path: Path | None = None,
                            hot_wallet: str | None = None,
-                           initial_state_proof_path: Path | None = None) -> dict[str, Any]:
+                           initial_state_proof_path: Path | None = None,
+                           pinned_block_number: int | None = None) -> dict[str, Any]:
     """Pinned read-only smoke preflight; never constructs Sender or touches a key."""
     gates: dict[str, dict[str, Any]] = {}
     try:
@@ -374,20 +594,25 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
         gates["key_file_stat"] = {"status": "FAIL", "exists": False}
     except OSError as exc:
         gates["key_file_stat"] = {"status": "UNKNOWN", "reason": type(exc).__name__}
-    work_dir = Path(config.get("work_dir", "~/base/c112-s1")).expanduser()
+    work_dir = Path(config.get("production_ledger_read_path",
+        config.get("work_dir", "~/base/c112-s1"))).expanduser()
     gates["production_ledgers"], ledger_summary = _ledger_snapshot(work_dir)
     daily_cap = min(20.0, float(config.get("daily_gas_limit_usd", 20.0)))
     daily_gas = ledger_summary.get("daily_gas_usd")
     cumulative_net = ledger_summary.get("cumulative_net_usd")
     gates["daily_gas"] = {"status": "UNKNOWN" if daily_gas is None else
-        "PASS" if 0 <= daily_gas < daily_cap else "FAIL", "spent_usd": daily_gas or "UNKNOWN",
+        "PASS" if 0 <= daily_gas < daily_cap else "FAIL", "spent_usd": daily_gas if daily_gas is not None else "UNKNOWN",
         "cap_usd": daily_cap}
     gates["cumulative_loss"] = {"status": "UNKNOWN" if cumulative_net is None else
-        "PASS" if cumulative_net > -10.0 else "FAIL", "net_usd": cumulative_net or "UNKNOWN",
+        "PASS" if cumulative_net > -10.0 else "FAIL", "net_usd": cumulative_net if cumulative_net is not None else "UNKNOWN",
         "stop_usd": -10.0}
     smoke_attempt_count = ledger_summary.get("smoke_attempt_rows")
     gates["smoke_round_limit"] = {"status": "UNKNOWN" if smoke_attempt_count is None else
-        "PASS" if smoke_attempt_count < 3 else "FAIL", "used": smoke_attempt_count or "UNKNOWN", "max": 3}
+        "PASS" if smoke_attempt_count < 3 else "FAIL", "used": smoke_attempt_count if smoke_attempt_count is not None else "UNKNOWN", "max": 3}
+    if gates["production_ledgers"]["status"] == "PASS":
+        gates["initial_ledger_audit"] = {"status":"PASS","mode":"reuse verified production ledgers; no initialization or reset"}
+    else:
+        gates["initial_ledger_audit"] = {"status":"UNKNOWN","mode":"first-run proof required; missing production ledger is not zero"}
     gates["approval"] = {"status": "NOT_ARMED", "reason": "no independent current-turn smoke send approval; this run is read-only"}
     contract_ok = str(config.get("contract_address", "")).lower() == SMOKE_CONTRACT_ADDRESS.lower()
     gates["contract_address"] = {"status": "PASS" if contract_ok else "FAIL",
@@ -397,13 +622,27 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
     gates["transaction"] = {"status": "UNKNOWN", "reason": "calldata, pinned selector, L1 fee and quote state not verified"}
     rpc_client = rpc_client or SmokeReadOnlyRPC(rpc_endpoints or [
         "https://base-rpc.publicnode.com", "https://base.drpc.org"],
-        budget_state_path=config.get("smoke_rpc_budget_state"))
+                max_requests=int(config.get("smoke_rpc_budget_limit", 250)),
+                budget_limit=int(config.get("smoke_rpc_budget_limit", 250)),
+        budget_profile_id=config.get("smoke_rpc_budget_profile_id"),
+        budget_state_path=config.get("smoke_rpc_budget_state"),
+        raw_dir=config.get("smoke_rpc_raw_dir"),
+        ledger_path=config.get("smoke_rpc_ledger_path"),
+        host_rate_state_path=config.get("smoke_host_rate_state_path"),
+        host_guard_dir=config.get("smoke_host_guard_dir"))
     tx_summary = None
     try:
         opportunity = opportunities[0] if len(opportunities) == 1 else None
         tx_data = calldata_for(opportunity, min_profit=1) if opportunity is not None else None
         try:
-            block = rpc_client.call("eth_getBlockByNumber", ["latest", False])
+            latest_block = rpc_client.call("eth_getBlockByNumber", ["latest", False])
+            latest_number = _hex_int(latest_block["number"], "latest block number")
+            if pinned_block_number is None:
+                block = latest_block
+            else:
+                if int(pinned_block_number) > latest_number or latest_number-int(pinned_block_number) > SMOKE_PREFLIGHT_MAX_PIN_LAG_BLOCKS:
+                    raise SenderError("requested preflight block is future or more than 30 blocks behind latest")
+                block = rpc_client.call("eth_getBlockByNumber", [hex(int(pinned_block_number)), False])
             block_number = _hex_int(block["number"], "block number")
             block_tag = hex(block_number)
             gates["signal_freshness"] = {"status": "PASS" if opportunities and
@@ -555,6 +794,7 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
                 tx_summary.update({"nonce": gates.get("nonce", {}).get("pending", "UNKNOWN"),
                     "gas": fee["gas_limit"], "tip_wei": fee["tip_wei"], "max_fee_wei": fee["max_fee_wei"],
                     "chain_id": actual_chain, "estimated_fee_usd": fee["estimated_fee_usd"]})
+                tx_summary["transaction"] = bridge_smoke_summary_to_transaction(tx_summary)
                 gates["transaction"] = {"status": "PASS", "budget": fee}
                 tx_summary.update({"base_fee_wei": base_fee, "l1_fee_wei": l1_fee,
                     "l1_fee_method": "eth_call GasPriceOracle.getL1FeeUpperBound(uint256)",
@@ -573,6 +813,7 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
             nonce_gate = gates.get("nonce", {})
             evidence_status = "UNKNOWN"
             evidence_details = []
+            evidence_docs = {}
             evidence_rows = (("process_audit_path", "process_audit_sha256"),
                              ("ledger_audit_path", "ledger_audit_sha256"),
                              ("preflight_rpc_evidence_path", "preflight_rpc_evidence_sha256"))
@@ -587,9 +828,34 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
                     actual_hash = hashlib.sha256(evidence_path.read_bytes()).hexdigest()
                     if actual_hash != str(proof[hash_key]).lower() or actual_hash == hashlib.sha256(b"").hexdigest():
                         evidence_status = "FAIL"; evidence_details.append(f"hash-mismatch:{path_key}")
+                    else:
+                        try: evidence_docs[path_key] = json.loads(evidence_path.read_text(encoding="utf-8"))
+                        except (OSError,ValueError,TypeError):
+                            evidence_status = "FAIL"; evidence_details.append(f"invalid-json:{path_key}")
             elif any(proof.get(p) or proof.get(h) for p, h in evidence_rows):
                 evidence_status = "FAIL"
                 evidence_details.append("audit evidence paths or content hashes are incomplete")
+            expected_ledger_dir = str(Path(config.get("production_ledger_read_path",
+                config.get("work_dir","~/base/c112-s1"))).expanduser().resolve())
+            process_doc=evidence_docs.get("process_audit_path",{})
+            ledger_doc=evidence_docs.get("ledger_audit_path",{})
+            chain_doc=evidence_docs.get("preflight_rpc_evidence_path",{})
+            ledger_files=ledger_doc.get("files",{}) if isinstance(ledger_doc,dict) else {}
+            semantic_evidence_ok = (
+                process_doc.get("sender_process_count") == 0 and
+                ledger_doc.get("work_dir") == expected_ledger_dir and
+                ledger_doc.get("s1_attempt_files_present") is False and
+                all(ledger_files.get(name) == "missing" for name in ("fees.jsonl","results.jsonl","attempts.jsonl")) and
+                chain_doc.get("chain_id") == 8453 and
+                str(chain_doc.get("contract_address","")).lower() == SMOKE_CONTRACT_ADDRESS.lower() and
+                str(chain_doc.get("owner","")).lower() == str(config.get("hot_wallet_address",config.get("owner_address",""))).lower() and
+                str(chain_doc.get("deployment_tx","")).lower() == SMOKE_DEPLOY_TX and
+                chain_doc.get("deployment_nonce") == 0 and chain_doc.get("deployment_receipt_status") == 1 and
+                chain_doc.get("latest_nonce") == 1 and chain_doc.get("pending_nonce") == 1 and
+                proof.get("sender_process_count") == process_doc.get("sender_process_count") and
+                proof.get("s1_attempt_files_present") is ledger_doc.get("s1_attempt_files_present"))
+            if evidence_status == "PASS" and not semantic_evidence_ok:
+                evidence_status = "FAIL"; evidence_details.append("evidence content does not prove the configured first-run ledger basis")
             valid_initial = (
                 proof.get("chain_id") == 8453 and
                 str(proof.get("contract_address", "")).lower() == SMOKE_CONTRACT_ADDRESS.lower() and
@@ -600,7 +866,7 @@ def smoke_stop_before_sign(config_path: Path, opportunities_path: Path,
                 proof.get("sender_process_count") == 0 and proof.get("s1_attempt_files_present") is False and
                 nonce_gate.get("latest") == proof.get("latest_nonce") == 1 and
                 nonce_gate.get("pending") == proof.get("pending_nonce") == 1 and
-                evidence_status == "PASS")
+                evidence_status == "PASS" and semantic_evidence_ok)
             gates["initial_ledger_audit"] = {"status": "PASS" if valid_initial else
                 ("FAIL" if evidence_status == "FAIL" or proof.get("chain_id") not in (None, 8453) else "UNKNOWN"),
                 "mode": "chain-proven initial state; production ledger paths remain read-only",
@@ -1070,11 +1336,31 @@ class Sender:
             return []
         return [json.loads(line) for line in self.attempts_file.read_text(encoding="utf-8").splitlines() if line.strip()]
 
-    def smoke_prior_spend_usd(self) -> float:
+    def smoke_prior_spend_usd(self, exclude_tx_hash: str | None = None) -> float:
         if not self.fees_file.is_file():
             return 0.0
         rows = [json.loads(line) for line in self.fees_file.read_text(encoding="utf-8").splitlines() if line.strip()]
-        return sum(float(row["cost_usd"]) for row in rows if row.get("smoke_mode") is True)
+        latest = {}
+        for row in rows:
+            if row.get("smoke_mode") is True and row.get("tx_hash"):
+                latest.setdefault(str(row["tx_hash"]).lower(), row)
+        excluded = str(exclude_tx_hash).lower() if exclude_tx_hash else None
+        return sum(float(row["cost_usd"]) for tx,row in latest.items() if tx != excluded)
+
+    @staticmethod
+    def _append_once_by_tx_hash(path:Path,row:dict[str,Any])->None:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        with path.open("a+",encoding="utf-8") as stream:
+            fcntl.flock(stream.fileno(),fcntl.LOCK_EX)
+            stream.seek(0)
+            for line in stream:
+                try: existing=json.loads(line)
+                except ValueError: continue
+                if (existing.get("kind")==row.get("kind") and
+                        str(existing.get("tx_hash","")).lower()==str(row.get("tx_hash","")).lower()):
+                    return
+            stream.seek(0,os.SEEK_END);stream.write(json.dumps(row,separators=(",",":"),sort_keys=True)+"\n")
+            stream.flush();os.fsync(stream.fileno())
 
     def smoke_validate_opportunity(self, opportunity: dict[str, Any]) -> None:
         mid = market_id(opportunity).lower()
@@ -1133,20 +1419,138 @@ class Sender:
             }, indent=2) + "\n")
 
     def endpoint_rpc(self, endpoint: str, method: str, params: list[Any]) -> Any:
+        reserved_attempt=None
+        if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+            budget_path=self.config.get("smoke_rpc_budget_state")
+            if not budget_path:raise SenderError("persistent shared HTTP budget required for S1 RPC")
+            reserved_attempt=reserve_smoke_rpc_budget(Path(budget_path),1.0,
+                int(self.config.get("smoke_rpc_budget_limit",250)),self.config.get("smoke_rpc_budget_profile_id"))
+            self._smoke_http_pre(reserved_attempt,endpoint,method,params)
+        def dispatch() -> Any:
+            alias = None
+            if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                alias = canonical_rpc_alias(endpoint)
+                dispatch_shared_rpc(alias, Path(self.config.get("smoke_host_rate_state_path",
+                    Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json")), 1.0)
+            try:
+                if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                    return self._budgeted_rpc(endpoint,method,params,reserved_attempt)
+                return rpc(endpoint, method, params,
+                    timeout=600 if self.config.get("anvil_rehearsal") is True else 8)
+            except RPCError as exc:
+                if exc.http_status == 429 and alias:
+                    pause_shared_rpc_endpoint(alias, Path(self.config.get("smoke_host_rate_state_path",
+                        Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json")), 600)
+                    HOST_RPC_GUARD.report_rate_limit(endpoint, "HTTP 429",
+                        Path(self.config["smoke_host_guard_dir"]) if self.config.get("smoke_host_guard_dir") else None, 600)
+                raise
+        def guarded_dispatch() -> Any:
+            if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                guard_dir=Path(self.config["smoke_host_guard_dir"]) if self.config.get("smoke_host_guard_dir") else None
+                if guard_dir:guard_dir.mkdir(parents=True,exist_ok=True)
+                with HOST_RPC_GUARD.acquire(endpoint,min_interval=1.0,guard_dir=guard_dir):
+                    return dispatch()
+            return dispatch()
         try:
             if self.config.get("anvil_rehearsal") is True:
                 if self.s1_live:
-                    return self.s1_connection_gate.call(lambda: rpc(endpoint,method,params,timeout=600))
-                return rpc(endpoint, method, params, timeout=600)
+                    return self.s1_connection_gate.call(guarded_dispatch)
+                return guarded_dispatch()
             if self.s1_live:
-                return self.s1_connection_gate.call(lambda: rpc(endpoint,method,params))
+                return self.s1_connection_gate.call(guarded_dispatch)
+            if self.smoke_mode:
+                return guarded_dispatch()
             return rpc(endpoint, method, params)
         except S1GateError as exc:
             self.event("connection_gate_stop",method=method,reason=str(exc))
+            if reserved_attempt is not None:self._smoke_http_finish_not_reached(reserved_attempt,endpoint,method,params,exc)
             raise SenderError(str(exc)) from exc
         except urllib.error.HTTPError as exc:
             self.event("http_error", method=method, status_code=exc.code, endpoint_index=self.endpoints.index(endpoint))
+            if reserved_attempt is not None:self._smoke_http_finish_not_reached(reserved_attempt,endpoint,method,params,exc)
             raise SenderError(f"HTTP {exc.code} from RPC") from exc
+        except Exception as exc:
+            if reserved_attempt is not None:self._smoke_http_finish_not_reached(reserved_attempt,endpoint,method,params,exc)
+            raise
+
+    def _smoke_http_ledger(self) -> Path:
+        budget_path=Path(self.config["smoke_rpc_budget_state"])
+        return Path(self.config.get("smoke_rpc_ledger_path",budget_path.with_name("http-requests.jsonl")))
+
+    def _smoke_http_pre(self,attempt:int,endpoint:str,method:str,params:list[Any])->None:
+        ledger=self._smoke_http_ledger();ledger.parent.mkdir(parents=True,exist_ok=True)
+        row={"kind":"PRE","attempt":attempt,"utc":datetime.now(timezone.utc).isoformat(),
+            "endpoint":canonical_rpc_alias(endpoint),"method":method,"block":rpc_block_param(params)}
+        with ledger.open("a",encoding="utf-8") as out:
+            fcntl.flock(out.fileno(),fcntl.LOCK_EX);out.write(json.dumps(row,sort_keys=True)+"\n");out.flush();os.fsync(out.fileno())
+
+    def _smoke_http_finish_not_reached(self,attempt:int,endpoint:str,method:str,params:list[Any],exc:Exception)->None:
+        ledger=self._smoke_http_ledger()
+        try:rows=[json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+        except (OSError,ValueError):rows=[]
+        if any(r.get("kind")=="UPDATE" and r.get("attempt")==attempt for r in rows):return
+        raw=json.dumps({"dispatch":"NOT_REACHED","reason":type(exc).__name__},sort_keys=True).encode()
+        digest=hashlib.sha256(raw).hexdigest();raw_dir=Path(self.config.get("smoke_rpc_raw_dir",ledger.parent/"raw"));raw_dir.mkdir(parents=True,exist_ok=True)
+        raw_path=raw_dir/f"{attempt:03d}-{digest}.raw"
+        with raw_path.open("wb") as out:out.write(raw);out.flush();os.fsync(out.fileno())
+        row={"kind":"UPDATE","attempt":attempt,"utc":datetime.now(timezone.utc).isoformat(),
+            "endpoint":canonical_rpc_alias(endpoint),"method":method,"block":rpc_block_param(params),
+            "http_status":"DISPATCH_NOT_REACHED","raw_sha256":digest,"raw_path":str(raw_path)}
+        with ledger.open("a",encoding="utf-8") as out:
+            fcntl.flock(out.fileno(),fcntl.LOCK_EX);out.write(json.dumps(row,sort_keys=True)+"\n");out.flush();os.fsync(out.fileno())
+
+    def _budgeted_rpc(self, endpoint: str, method: str, params: list[Any],
+                      reserved_attempt: int | None = None) -> Any:
+        budget_path=self.config.get("smoke_rpc_budget_state")
+        if not budget_path:
+            raise SenderError("persistent shared HTTP budget required for S1 RPC")
+        attempt=reserved_attempt or reserve_smoke_rpc_budget(Path(budget_path),1.0,
+            int(self.config.get("smoke_rpc_budget_limit",250)),self.config.get("smoke_rpc_budget_profile_id"))
+        alias=canonical_rpc_alias(endpoint)
+        stamp=datetime.now(timezone.utc).isoformat()
+        ledger=Path(self.config.get("smoke_rpc_ledger_path",Path(budget_path).with_name("http-requests.jsonl")))
+        raw_dir=Path(self.config.get("smoke_rpc_raw_dir",Path(budget_path).with_name("raw")))
+        ledger.parent.mkdir(parents=True,exist_ok=True)
+        def append(row:dict[str,Any])->None:
+            with ledger.open("a",encoding="utf-8") as out:
+                fcntl.flock(out.fileno(),fcntl.LOCK_EX)
+                out.write(json.dumps(row,sort_keys=True)+"\n");out.flush();os.fsync(out.fileno())
+        payload=json.dumps({"jsonrpc":"2.0","id":attempt,"method":method,"params":params},
+            separators=(",",":")).encode()
+        request=urllib.request.Request(endpoint,payload,{"Content-Type":"application/json","User-Agent":USER_AGENT})
+        status="ERROR";body=b"";start=time.monotonic()
+        try:
+            with urllib.request.urlopen(request,timeout=8) as response:
+                status=int(response.status);body=response.read()
+            parsed=json.loads(body)
+            result=parsed.get("result")
+            error=parsed.get("error")
+        except urllib.error.HTTPError as exc:
+            status=int(exc.code)
+            try:body=exc.read()
+            except Exception:body=b""
+            error=exc
+            result=None
+        except Exception as exc:
+            body=type(exc).__name__.encode();error=exc;result=None
+        digest=hashlib.sha256(body).hexdigest();raw_dir.mkdir(parents=True,exist_ok=True)
+        raw_path=raw_dir/f"{attempt:03d}-{digest}.raw"
+        with raw_path.open("wb") as out:
+            out.write(body);out.flush();os.fsync(out.fileno())
+        append({"kind":"UPDATE","attempt":attempt,"utc":stamp,"endpoint":alias,
+            "method":method,"block":rpc_block_param(params),"http_status":status,
+            "raw_sha256":digest,"raw_path":str(raw_path),"elapsed_s":round(time.monotonic()-start,6)})
+        if isinstance(error,urllib.error.HTTPError):
+            if status==429:
+                pause_shared_rpc_endpoint(alias,Path(self.config.get("smoke_host_rate_state_path",
+                    Path(tempfile.gettempdir())/"c112_host_rate_limiter.json")),600)
+                guard_dir=Path(self.config["smoke_host_guard_dir"]) if self.config.get("smoke_host_guard_dir") else None
+                HOST_RPC_GUARD.report_rate_limit(endpoint,"HTTP 429",guard_dir,600)
+            raise RPCError(f"HTTP {status} from RPC (body recorded)",http_status=status)
+        if error is not None:
+            if isinstance(error,Exception):raise SenderError(f"RPC request failed: {type(error).__name__}") from error
+            raise RPCError("JSON-RPC returned an error",data=error.get("data") if isinstance(error,dict) else None)
+        return result
 
     def check_chain(self) -> None:
         for endpoint in self.endpoints:
@@ -1551,6 +1955,8 @@ class Sender:
                 raise CircuitBreaker("smoke final transaction differs from pinned preflight; refusing to sign")
         signed = self.account.sign_transaction(tx)
         expected_hash = "0x" + signed.hash.hex()
+        send_block = (_hex_int(self.endpoint_rpc(self.endpoints[0],"eth_blockNumber",[]),"send-time head")
+                      if self.s1_live or self.smoke_mode else int(self.cache.get("block_number",signal_block)))
         with self.cache_lock:
             # Reserve nonce and budget before broadcast to serialize concurrent opportunities.
             self.cache["nonce"] = max(int(self.cache["nonce"]), nonce + 1)
@@ -1562,7 +1968,7 @@ class Sender:
         self.check_stops()
         if self.s1_live or self.smoke_mode:
             attempt_row={"kind":"attempt","utc_day":today_utc(),"tx_hash":expected_hash,"market_id":mid,
-                         "borrower":borrower,"signal_block":signal_block}
+                         "borrower":borrower,"signal_block":signal_block,"send_block":send_block}
             if self.smoke_mode:attempt_row["smoke_round_id"]=str(self.config.get("smoke_round_id", "S1-SMOKE-CURRENT"))
             self._append(self.attempts_file,attempt_row)
             if self.crash_tier_ack:
@@ -1589,7 +1995,7 @@ class Sender:
                    signal_block=signal_block, signal_fb_index=signal.get("fb_index"),
                    signal_recv_ns=signal.get("recv_ns"), opp_to_send_ms=opp_to_send_ms)
         return {"tx_hash": tx_hash, "expected_hash": expected_hash, "market_id": mid,
-                "borrower": borrower, "signal_block": signal_block,
+                "borrower": borrower, "signal_block": signal_block,"send_block":send_block,
                 "signal_fb_index": signal.get("fb_index"), "base_fee": base_fee,
                 "estimated_fee_wei": estimated_fee_wei, "estimated_usd": estimated_usd,
                 "s1_loan_token_usd":(self.current_eth_usd() if str(opportunity["market_params"].get("loan_token_symbol", "")).lower()=="weth" else float(opportunity["loan_token_usd"])) if self.s1_live or self.smoke_mode else None,
@@ -1632,6 +2038,8 @@ class Sender:
                 if receipt:
                     return receipt, endpoint
             except SenderError as exc:
+                if "429" in str(exc):
+                    raise
                 last_error = exc
                 continue
         if last_error:
@@ -1650,7 +2058,18 @@ class Sender:
                 receipt = self.endpoint_rpc(endpoint, "eth_getTransactionReceipt", [tx_hash])
             if receipt:
                 break
-            time.sleep(0.15)
+            if self.smoke_mode:
+                pending_head=_hex_int(self.endpoint_rpc(endpoint,"eth_blockNumber",[]),"pending head")
+                send_block=submission.get("send_block")
+                if send_block is None:
+                    self.latch_smoke_stop("pending submission has no persisted send-time block; refusing to infer from signal block",
+                        tx_hash=tx_hash)
+                    raise CircuitBreaker("pending smoke send-time block is UNKNOWN")
+                if smoke_depth_reached(pending_head,int(send_block)):
+                    self.latch_smoke_stop("pending transaction has no receipt after 15 subsequent blocks",
+                        tx_hash=tx_hash,send_block=send_block,last_head=pending_head)
+                    raise CircuitBreaker("pending smoke transaction exceeded 15-block receipt window")
+            time.sleep(1.0 if self.s1_live or self.smoke_mode else 0.15)
         if receipt is None:
             self.event("stopped", reason="receipt timeout", tx_hash=tx_hash)
             if self.smoke_mode:self.latch_smoke_stop("receipt timeout",tx_hash=tx_hash)
@@ -1687,12 +2106,12 @@ class Sender:
             confirm_deadline=time.monotonic()+float(self.config.get("receipt_timeout_s",30))
             while time.monotonic()<confirm_deadline:
                 head=_hex_int(self.endpoint_rpc(endpoint,"eth_blockNumber",[]),"confirmation head")
-                if head>=block_number+14:break
+                if smoke_depth_reached(head,block_number):break
                 time.sleep(0.5)
             else:
                 self.latch_smoke_stop("receipt did not reach configured 15-block inclusion depth",tx_hash=tx_hash,
                     receipt_block=block_number,last_head=head)
-                raise CircuitBreaker("smoke receipt did not reach 15-block inclusion depth (receipt block plus 14 subsequent blocks)")
+                raise CircuitBreaker("smoke receipt did not reach 15 subsequent blocks after receipt block")
         replay_selector="NOT_REQUIRED"
         replay_error=None
         early_health_revert=is_early_health_revert({**receipt,"status":status})
@@ -1714,12 +2133,20 @@ class Sender:
         if self.smoke_mode:fee_row["smoke_mode"]=True
         if submission.get("crash_tier_window_id"):
             fee_row.update({"tier":"crash","crash_tier_window_id":submission["crash_tier_window_id"]})
-        self._append(self.fees_file, fee_row)
+        prior_spend=self.smoke_prior_spend_usd(exclude_tx_hash=tx_hash) if self.smoke_mode else 0.0
+        self._append_once_by_tx_hash(self.fees_file,fee_row)
         if self.s1_live or self.smoke_mode:
-            self._append(self.attempts_file,{"kind":"outcome","utc_day":today_utc(),"tx_hash":tx_hash,
+            self._append_once_by_tx_hash(self.attempts_file,{"kind":"outcome","utc_day":today_utc(),"tx_hash":tx_hash,
                 "early_health_check_revert":early_health_revert,"gas_used":gas_used,"status":status,
                 **({"smoke_round_id":str(self.config.get("smoke_round_id","S1-SMOKE-CURRENT")),
                    "replay_selector":replay_selector,"replay_error":replay_error} if self.smoke_mode else {})})
+        if self.smoke_mode and (fee_row["cost_usd"] > SMOKE_SINGLE_USD_CAP or
+                prior_spend + fee_row["cost_usd"] > SMOKE_TOTAL_USD_CAP):
+            self.latch_smoke_stop("actual receipt fee exceeds smoke per-tx or cumulative cap",
+                tx_hash=tx_hash,actual_fee_usd=fee_row["cost_usd"],
+                prior_spend_usd=prior_spend)
+            raise CircuitBreaker("smoke actual receipt fee exceeds $0.03 per transaction or $0.10 cumulative")
+        if self.s1_live or self.smoke_mode:
             if early_health_revert:
                 self.event("early_health_check_revert", tx_hash=tx_hash, gas_used=gas_used,
                            daily_count=self.s1_early_revert_count(today_utc()),
@@ -1867,6 +2294,8 @@ def main() -> int:
     parser.add_argument("--hot-wallet", help="public expected owner address; never a key or secret")
     parser.add_argument("--initial-state-proof", type=Path,
         help="stage-local evidence for chain-proven first-run ledger initialization")
+    parser.add_argument("--preflight-block", type=lambda value:int(value,0),
+        help="pin all state reads to a block independently verified by the stage health audit")
     parser.add_argument("--i-reviewed-after-three", action="store_true")
     tier_action=parser.add_mutually_exclusive_group()
     tier_action.add_argument("--crash-tier-ack", help="user acknowledgment window ID for a P7-locked crash tier")
@@ -1888,7 +2317,8 @@ def main() -> int:
                 parser.error("--opportunities is required with --smoke")
             result = smoke_stop_before_sign(args.config, args.opportunities,
                 rpc_endpoints=args.rpc_endpoint, approved_registry_path=args.approved_registry,
-                hot_wallet=args.hot_wallet, initial_state_proof_path=args.initial_state_proof)
+                hot_wallet=args.hot_wallet, initial_state_proof_path=args.initial_state_proof,
+                pinned_block_number=args.preflight_block)
             print(json.dumps(result, sort_keys=True))
             if result.get("technical_preflight") != "PASS":
                 return 2

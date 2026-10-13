@@ -20,8 +20,9 @@ DUMMY_HOT_WALLET = "0x2222222222222222222222222222222222222222"
 SAMPLE_CONFIG = {
     "borrow_token_addresses": ["0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"],
     "work_dir": "/tmp/dummy",
-    "rpc_endpoints": ["https://mainnet.base.org"],
-    "live_endpoint_hosts": ["mainnet.base.org"],
+    "rpc_endpoints": ["https://base.drpc.org"],
+    "smoke_rpc_budget_profile_id": "S1-SMOKE-EXEC-R3-20261013T1352Z",
+    "live_endpoint_hosts": ["base.drpc.org"],
     "live_host_id": "TEST",
     "chain_id": 8453,
     "key_path": "~/base/secrets/live_key",
@@ -51,9 +52,12 @@ class PrelaunchCheckTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.tmp_path = Path(self.tmp.name)
         self.cfg_file = self.tmp_path / "config.json"
-        self.cfg_file.write_text(json.dumps(SAMPLE_CONFIG), encoding="utf-8")
+        config = dict(SAMPLE_CONFIG, smoke_rpc_budget_state=str(self.tmp_path / "shared-budget.json"))
+        self.cfg_file.write_text(json.dumps(config), encoding="utf-8")
         self.budget_file = self.tmp_path / "shared-budget.json"
-        self.budget_file.write_text('{"limit":100,"used":0}', encoding="utf-8")
+        self.budget_file.write_text(json.dumps({"schema":1,"profile_id":"S1-SMOKE-EXEC-R3-20261013T1352Z",
+            "limit":250,"used":0,
+            "last_at_monotonic":0}), encoding="utf-8")
 
         contract_file = ROOT / "contracts" / "MorphoLiquidator.sol"
         self.source_sha = hashlib.sha256(contract_file.read_bytes()).hexdigest()
@@ -72,6 +76,7 @@ class PrelaunchCheckTests(unittest.TestCase):
             expected_creation_sha=self.creation_sha,
             expected_runtime_sha=self.runtime_sha,
             min_delay_s=0.0,
+            budget_state_path=self.budget_file,
         )
 
     def tearDown(self):
@@ -221,17 +226,21 @@ class PrelaunchCheckTests(unittest.TestCase):
     def test_rpc_budget_blocks_before_a_51st_request(self):
         checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
             expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET,
-            rpc_url="https://mainnet.base.org", min_delay_s=0.0, max_requests=0)
+            rpc_url="https://base.drpc.org", min_delay_s=0.0, max_requests=250)
+        checker.max_requests=0
         with patch.object(prelaunch_module.urllib.request, "urlopen") as urlopen:
             with self.assertRaisesRegex(RuntimeError, "budget exhausted"):
                 checker.rpc_call("eth_chainId", [])
         urlopen.assert_not_called()
         self.assertEqual(checker.rpc_requests, 0)
 
-    def test_rpc_budget_hard_caps_at_100(self):
+    def test_rpc_budget_is_fixed_at_250(self):
         checker = PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
-            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=101)
-        self.assertEqual(checker.max_requests, 100)
+            expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=250)
+        self.assertEqual(checker.max_requests, 250)
+        with self.assertRaisesRegex(ValueError,"authorized 250-request R3 profile"):
+            PrelaunchChecker(config_path=self.cfg_file, contract_address=DUMMY_CONTRACT,
+                expected_source_sha=self.source_sha, hot_wallet=DUMMY_HOT_WALLET, max_requests=251)
 
     def test_check_d_stop_file_pass(self):
         res = self.checker.check_d_stop_file()
