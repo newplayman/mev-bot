@@ -1,0 +1,15 @@
+[ESCALATE] typed块末guard首轮部分验：冻结源与25项原输出通过，但公共入口降级和真实receipt回调缺口未收。
+UTC 2026-10-13T22:10:00Z；三级source bca40c6f02ed4e8470b18dfe4e2c09ba92b91b81 / report4c7e2604，资金路径codex luna high；非真钱就绪。
+c2从git archive bca40c6f流式核AMD source.manifest 1382文件/217277201字节全部匹配，manifest SHA3f1ed1ec29be68836cff4228b62a952fd1cc443ddc628d15f342c772931a8b2d；未内存整包/未写Mac大文件。
+AMD source.verify.log SHA3fc50aef4292ba933993577c5bc7fdf4cf7698d67cbb2ef4f636142973966654，末EXIT0；日志manifest20a88fe633e725e194546e0194e5acc729033938ac604d8092966d9a8d8cf5df。
+原日志c2直接核22：cash4+snapshot2+wallet3+receipt-final2 9+paired-final2+owner-hint-final1+legacy_e2e1均exit0；旧paired0tests、receipt feature冲突101日志保留不计。
+新增guard-final2PASS SHA8dbea08a7fba682aaa50343eb46f2325c9565a407a90525dcc82708cb2be74e5；e2e-final1PASS SHA326f626b388b6abc6ecc845888c52c930784797de93b0b8be866ecaf6cc6c842，实际25计入本冻结测试。
+12原日志/manifest已归档外置 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-v2-typed-first-c2-20261014，不依赖后续可变stage覆盖。
+接受代码实际从selected read_full_snapshot传递chain4663/block/hash/header前后/完整V2两池来源，pool last-log-index保持None，guard未伪填trigger index。ETH chainId和canonical header实读回调存在，真实节点未调用。
+未接受公共入口fail-closed：derive_guard_observation先legacy.or_else(typed)，若坏typed proof同时带完整旧pool_state/log_index，代码可先走legacy忽略坏证明；现有负例只调用私有typed函数未测此公共路径。R2须实际红例并独占typed块末验证，不能降级。
+未接受完整runtime receipt→cash：e2e在env.finish后人工ReceiptParser/from_receipt/ledger.append，手填canonical_status用hash与自己比较，证明的是前段真实mock+后段手动API串联，非生产aux receipt callback。
+该手工receipt event_token_quote=USDG而Transfers=WETH，不能作同币实际盈利桥；netUSD/native余额仍null安全，但经济capture未证。
+R2同luna已接公共入口负例及同币fixture/真实共享receipt ingestion callback，仅码/mock；20min保守截止22:23Z，guard21405。原22:12/22:28提醒旧阶段作废；新source须重新freeze，旧25不套新SHA。
+UTC-cash producer另luna23e0cf78在独立WT编译（未验），22:14Z guard21406，原22:16旧提醒作废；长build交真实PID/exit/源证据不模型陪跑。
+c2只读AMD22:02实际可用14142MiB，cargo105900KiB+rustc87632KiB RSS，NI10；未操作strata/nitro节点或其他生产进程。
+真实golden/价源开盘余额/refund/最小真钱交易仍未过；LIVEfalse/STOP保留/日gas3固定48h6/minProfit≥3gas，无新feed/钱包/key/签发/生产锁/服务启停。
