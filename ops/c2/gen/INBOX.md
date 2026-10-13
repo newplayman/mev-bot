@@ -316,3 +316,34 @@
   3. 重出 30 市场矩阵：分别给出"仅 §10 放宽后"与"若再放宽可暂停 / 黑名单（同发行方白名单）后"的通过数。
   4. 测试：发行方白名单内的代理代币放行、白名单外拒、fee-on-transfer / rebasing / hooks 仍拒；S1 全量 + S0 测试。
 - 部署仍等用户。
+
+## 一级 2026-10-13T05:15Z：用户裁决（PROPOSAL §12）→ P7-v5 + S1 冒烟准备
+- 用户原话："cbBTC和weETH都放宽，日gas上限用$50，热钱包资金暂不动，要做S1冒烟"。
+- **P7-v5（派 t2-c112，只写代码 + 测试）**：①cbBTC 的 `pausable_or_blacklist` 对发行方白名单放宽；②weETH（ether.fi）加入共享发行方地址白名单（附官方地址依据）；③日 gas 合计闸 \$10 → \$50（普通档 \$20、崩盘档 \$30），常量仍不可经配置调高；④余额 <\$40 停机、累计净亏 \$10 止损**不改**；⑤重出 30 市场矩阵（目标 30/30，列出仍被拒的及原因）；S0 与 S1 同步；全量测试。
+- **S1 冒烟准备（c2-gen）**：P7-v5 验收后，更新 `S1-SMOKE-USER-AUTH-TEMPLATE.md`：先由 codex 把 sender 新版（含 collateral_policy）部署到新机并核 SHA，再走真实发送路径发 ≤3 笔注定早退的调用（总 <\$0.10），钉全部 SHA，写明停止条件与验收证据。**先在新机暂存目录完整演练到签名前最后一道闸并全 PASS（直验生产输入：钱包、nonce、配置、余额），再交一级审**；一级审过才给用户。
+
+## 一级 2026-10-13T05:40Z：C112 observer 停滞（新机 + U26D 影子）→ C-OBS-STALL（优先级高于冒烟准备之外的其他待办）
+- 证据（一级只读核）：新机 PID 438283 `run_7d/runtime/heartbeat.json` 05:31Z `last_processed_block=52526187`；U26D 影子 heartbeat `52526120`；Base 链头 05:32Z = 52540103 → **落后 13,916 块 ≈7.7 h**。`run_7d/stderr.log`：`Block processing error at 52526188: ALL_RPC_ENDPOINTS_EXHAUSTED` ×3,789；publicnode `eth_getLogs` 403 "Archive requests require a personal token"，base_org 429。gate.json 小时请求量 10/12 20Z 5,716 → 21Z 4,431 → 22Z 起 ~150/h；`liquidations.jsonl` 末写 21:48:19Z（块 52526119）、`positions_liq.jsonl` 末写 18:40Z。key2 请求 0（未花 CU）。
+- 影响：①10/12 ~21:48Z 起 S0 依赖的 observer 头寸 / B0 数据冻结；②U26D 7d 影子样本自此无效；③任何"该时段 Base Morpho 0 笔清算"的结论不可用；④health_tick / fresh_watch 只看心跳时间，漏报（一级在修 health_tick 加链头差）。
+- 要求（三级按新规用 agy medium；只读诊断 + 本地代码修复，不动生产进程，重启前报一级）：
+  1. 定性：publicnode 何时、按什么阈值把 getLogs 当 archive（是否只要落后 >N 块）；base_org 429 的速率；为何 observer 不跳到近端而死磕旧块。
+  2. 方案：免费端点下的追赶 / 跳块策略（停滞超阈值则记录缺口区间、跳到链头附近继续，缺口另找免费 Base 归档源补数；home RH 节点不是 Base，不可用）；心跳增加 `head_block` 与 `lag_blocks`。**不得改用 key2**（718k/760k 硬停）。
+  3. 缺口影响评估：21:48Z 至恢复期间 S0 / G4 / 7d 影子哪些结论要作废或补数。
+  4. 交 `ops/c2/gen/REPORT-OBS-STALL.md`，`[ESCALATE]` 通知一级审后再动生产。
+
+## 一级 2026-10-13T05:55Z：C-OBS-STALL 裁决——补丁 `ba554a09be` 暂不部署（漏了真正触发点），按下列修订后再报
+- 一级核原始证据：两机首个失败都是 **publicnode `eth_getTransactionReceipt` 403 "Archive requests require a personal token"**，发生在**链头**（块 52526120，紧接 52526119 那笔清算），之后 base_org getLogs 429 → 耗尽 → 死循环。agy 报告只测了 getLogs 深度边界（head-5000 OK / head-10000 403），没测 receipt。
+- 一级 05:5xZ 实测（共 6 次免费调用）：publicnode `eth_getTransactionReceipt` 对**最新块里的交易也 403**；publicnode `eth_getBlockReceipts("latest")` **200**；`base.drpc.org` `eth_getTransactionReceipt` **200**；`base.llamarpc.com` 525 不可用。⇒ 现补丁"跳到链头"后，遇到下一个需要 receipt 的块仍会再卡。
+- 修订要求（agy medium；同任务已失败一次的话可升 high，写 TASKS）：
+  1. receipt 取数改走 publicnode `eth_getBlockReceipts(<blockNumber>)`（先验证非 latest 的近端块号也 200、以及在 ~5k 块窗口内可用），失败再回退 `base.drpc.org` 单笔 receipt；端点级 + 主机级速率上限写进代码（禁止烧 IP），**仍不得用 key2**。
+  2. 403 按"方法 × 深度"分类：近端 receipt 403 = 方法被封（永久，换方法），深度 getLogs 403 = 超归档窗口（记缺口）。保留现补丁的 cursor / gaps.jsonl / 心跳 `head_block` `lag_blocks` 改进。
+  3. 测试必须含：链头 receipt 403 不卡、不跳块（改走 getBlockReceipts 后正常处理该块）；用真实录得的 403 响应体做夹具。
+  4. 部署前：在 U26D 或 Mac 用修订版对**当前链头**实跑 ≥10 min，lag_blocks 持续 <150、至少处理过 1 个含 Morpho 事件的块，贴原始日志。
+  5. 顺带：U26D 报告写"key2 请求 6、CU 401"——说明这 6 次发生在何时（--no-key2 重启前还是后）；S1-SMOKE-PREP 的 403 是否同一方法（若是，冒烟读数改用 latest 级方法或 drpc）。
+- 部署授权（一级预先给出，满足 4 后生效，不必再等我）：先 U26D 1463113、观察 30 min 正常再新机 438283；只换 observer，不碰 S0 管线 2133741 / 908277；重启前后贴 PID 与心跳。缺口 52526188→重启块记 `UNBACKFILLED_GAP`；补数源（drpc 等免费归档）另做 ≤20 次调用的可行性小测，结果写报告，不阻塞部署。
+
+## 一级 2026-10-13T13:52Z：S1 冒烟裁决（补 09:01Z 的 ESCALATE，一级漏看致延误约 5 h）+ U26D 立即修
+- **S1-SMOKE-EXEC-R3（新范围，开）**：codex luna high（真实交易代码例外），截止 16:00Z。范围：①发送期 receipt / head 轮询全部走共享限速（≤1 rps，与 s1_live 同闸），给测试；②summary 字段对接 + 续用现有 ledger（不重置、不写生产初始化）；③确认深度按规格写死一个值（规格含糊则取 15 块，写入冒烟授权原文）。
+- **真实只读预飞预算**：新机暂存、免费 Base 端点（publicnode / drpc）、串行 ≤1 rps、**新预算 250 次**（含失败；旧 100 已超的部分单列不重置），禁 key2、禁签名 / 广播。实测当前 codehash / nonce / selector / L1 费用 / 余额 / 健康仓位，UNKNOWN 不当 PASS。
+- R3 全 PASS 后 c2-gen 写冒烟授权原文（钉 SHA、≤3 笔、<\$0.10、注定早退、执行窗口），`[ESCALATE]` 一级审，一级发用户在 t2-c112 贴。
+- **U26D observer 不等 10/14 00Z**：00Z 是上限不是计划。P1-R2（728bddb3）的 10 min 只读阶段验证（47762）一过，立即按 05:55Z 预授权换到 U26D（只换 observer，前后贴 PID / heartbeat / lag），新机保持现版（已追上）。

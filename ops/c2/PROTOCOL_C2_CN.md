@@ -63,3 +63,10 @@
 - agy / Haiku 不再作为默认执行器（仅当 codex 额度耗尽时报一级再定）。
 - **真实交易 / 签名 / 广播 / 部署** 仍只在 `t2-liq` / `t2-c112` 两个 codex 窗口执行，且只认用户本人当轮授权；二级不得向它们下达开批 / 不开批类指令。
 - 额度：codex 账户于每日 UTC 0 点重置，当日额度可放开使用。
+
+## 三级执行器再调整（用户 2026-10-13 ~05:35Z，取代上节"三级 = codex luna high / agy 不再默认"）
+- **在跑的 codex `gpt-6-luna` high 三级任务做完即止**（05:35Z 在跑：NRF 5516、S1-SMOKE-PREP 10770、C030b hub 11944、live-coverage 12428），**不再给 codex 三级派新活**。
+- **下一轮起三级 = agy**：`~/.local/bin/agy-task <worktree> <abs spec> <abs log> gemini-3.8-flash-medium`，spec 首行照 §1。**默认 medium**；同一任务 medium 失败一次、或一级指定，才升 `gemini-3.8-flash-high`，升档理由写进 TASKS。每派一个照旧挂退出守护 + 写 TASKS（执行器、档位、PID、截止）。agy 有伪造前科：验收必须抽查原始输出 / 实际 diff / 测试输出。
+- 例外不变：会发真实交易 / 签名 / nonce / 广播 / 部署路径的代码仍交 codex luna（二级只审查）；真实执行仍只在 `t2-liq` / `t2-c112` 且只认用户当轮授权。
+- agy 不可用（429 / RESOURCE_EXHAUSTED / 断连）→ 报一级（`[ESCALATE]`）再定，不自行回退 codex。
+- **agy 断线回退（用户 2026-10-13 ~13:50Z）**：同一任务 agy 断线（Remote end closed / grpc code 2 等，非质量失败）**两次**，或同一条线 1 小时内 agy 断线 ≥2 次，该任务直接改派 **codex CLI `gpt-6-luna` high**（`codex exec` 一次性运行，见上节命令），TASKS 写明"agy 断线回退"；不必再报一级。质量失败仍按 medium→high 升档。

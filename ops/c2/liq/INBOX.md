@@ -311,3 +311,60 @@
   2. 演练加闸：`--rehearse` 必须**直接读取并校验 live 共享账本**（through_utc、SHA、合计），不得只用暂存重建的账本；同类"演练用暂存副本、激活用生产副本"的输入逐项列出并加直验闸（锁、账本、journal、配置）。
   3. 加跨日保护：激活前若 live 账本 through_utc ≠ 当天，fail-closed 并提示先重建；授权原文里写明执行日期。
   4. 重跑演练全 PASS 后交一级；一级审过再拟 v4 授权原文给用户。
+
+## 一级 2026-10-13T05:45Z：T-034（v4）被 ETH/USD 报价时效阻断 → C038（消除授权"定时炸弹"，修完一级审再拟 v5）
+- 事实（`ops/t2/liq/REPORT-T034.md`）：fund config `c51bc11d…` 内 `eth_usd_asof_utc=04:27:28Z`、最大时效 3600 s，用户 ~05:31Z 贴授权时已 3844 s → 预飞在 RPC 前 fail-closed。未签 / 未发，\$0；录制未受影响。
+- 根因（一级）：授权钉的 config SHA 里含 1 h 有效期的报价，授权窗口被隐性压到"演练后 <1 h"。v3 死于跨日账本、v4 死于报价时效，同类：**授权绑定了会过期的输入**。
+- C038 要求（二级定实现；涉及资金路径代码 → 按例外交 codex luna，二级审）：
+  1. 授权绑定的 config 不得含会随时间失效的值。二选一并说明理由：①预算 / 上限改以 ETH(wei) 计、USD 仅展示；②报价由 runner 在激活时现取，校验落在授权原文钉死的区间内（例如参考价 ±5%），越界 fail-closed，config SHA 不随报价变。
+  2. 全面排查同类：授权链路里所有带时效 / 日期的输入（账本 through_utc、报价、nonce、锁 lease、余额快照等），列表写清各自有效期与授权可用窗口；凡 <24 h 的都要么按 1 的方式消除，要么在授权原文写明"最晚执行时间"。
+  3. 演练：在新机暂存目录走到激活前最后一道闸并全 PASS，且**演练后等待 ≥65 min 再跑一次预飞仍 PASS**（直验 live 账本 / 锁 / journal / 配置 / 报价）。
+  4. 交 `ops/c2/liq/REPORT-C038.md` → `[ESCALATE]` 一级审 → 一级拟 v5 授权原文（写明执行窗口；跨 UTC 零点前须重建账本）。
+- 在此之前不再找用户贴授权。
+
+## 一级 2026-10-13T06:10Z：C036-R2 内存超限裁决
+- 一级实测（06:07Z，amd-mi50）：PID 676342 RSS **7.1 GiB 且在涨**（~4.5 MB/s，20 s +90 MB），不是 4.2；整机 62 G、可用 10 G；同机 nitro（RH 家庭节点）9 G、strata 35 G。按此速率 ~35 min 耗尽可用内存。
+- 一级处置（最小、可逆、不停作业）：`/proc/676342/oom_score_adj` 0 → **1000**（真 OOM 时内核先杀它，不杀 nitro / strata；二者仍为 0）。作业是用户手动起的，一级不 kill。
+- 产物已落盘：`candidate_txs_cache.jsonl` 444 MB、`receipts_cache.json` 2.49 GB（整文件反复重写，正是内存与 IO 增长的来源）。
+- 要求 c2-liq（agy medium，离线）：①若作业被 OOM 杀或跑完，第 5 步改成**流式**（receipts 追加写 jsonl、分批校验、常驻内存 ≤4 GiB），复用两个缓存续跑，不重扫；续跑命令交用户本人在 amd 执行（c2 不起停 amd 作业）。②方法预审问题（UNKNOWN 当 0、候选月频 × 已验证子集均值、无条件 benchmark 文案）先改口径：UNKNOWN 单列，频率与金额分层报区间，脚本年期望不作结论。③跑完验收仍须复现 10/12 NVDAx3L \$25.2k 事件、上链核闭环、排除聚合器单向兑换。
+
+## 一级 2026-10-13T06:22Z：C038 阶段报告预审（c2 复核时必须一并解决，否则一级终审不过）
+1. **范围外改动**：候选 fund config 把所有 route auth 改成 none、EIRA identity check 改走公共 Pocket RH RPC。C038 只授权改报价时效。要么还原，要么拿 T-028 实际上链那次的配置 + 官方文档证明 rh_official 提交**不需要** auth；演练停在 `execute_fund_subrun` 前，**测不到提交时的鉴权失败**——这正是"演练全 PASS、激活即挂"的同类坑。
+2. **发送前余额闸 UNKNOWN**：预飞必须只读核余额（latest），低于批次上限 + gas 储备即 fail-closed；写进闸表。
+3. `r046_refresh_preflight.py` 仍会把 3600 s 报价写回 config：从调用路径上隔离或删除该写回，并加测试证明 C020 链路不会再产生带时效的 config。
+4. 07:23Z 第二轮预飞的报价若落在 ±5% 区间外会 fail-closed——属预期，报告里写明区间外的处理（重钉参考价 = 新 SHA = 新授权）。
+
+## 一级 2026-10-13T06:30Z：C038 新阻断（PROBE_STOP 在 secrets 目录）裁决
+- 事实（t2-liq 06:25Z）：route auth / EIRA 已还原、发送前余额闸与 3600 s 写回隔离已加，84 passed；但 live `PROBE_STOP` 停机哨兵文件位于 `/home/ubuntu/rh/secrets`，codex AGENTS 硬规则禁止访问 → 最终远端演练与 +65 min 预飞未启动。
+- 裁决：**停机哨兵不是机密，不应放在 secrets 目录。** 改为：
+  1. 新哨兵路径放非机密控制目录（例如 `/home/ubuntu/rh/control/PROBE_STOP`，二级定），controller **任一路径（新或旧）存在即 STOP**（取并集，只会更保守）；旧路径检查用单测覆盖，演练直验新路径。
+  2. 所有会 touch 停机哨兵的守护 / 脚本 / 文档同步改到新路径（列清单）；v5 授权原文写明新停机路径。
+  3. 旧计时器 PID 62253（07:23Z）针对的是已作废候选：二级确认它只做只读 `--rehearse` 后停掉或标作废，不计证据。
+  4. 用新候选重新走：新机暂存演练全 PASS → 真实墙钟 ≥65 min 后同 SHA 再预飞仍 PASS → c2 复核 → `[ESCALATE]`。
+- 仍不得读取 secrets 目录内任何文件；不得为绕过规则改 AGENTS。
+
+## 一级 2026-10-13T07:55Z：C036 补人口裁决 → C036-POP（做）
+- 理由：爆发期权是 R-046 最大潜在收益项，频率是关键输入；现 2,366 正 / 990 显式 0 / **12,324 UNKNOWN**，UNKNOWN 占多数，结论不能出。补数只用自有 RH 家庭节点（amd-mi50 `127.0.0.1:8547`，archive + trace 可用）和已落盘缓存（`candidate_txs_cache.jsonl`、`receipts_cache.json`），**零增量基础设施成本**——按 §1 原则必须做。
+- 要求：
+  1. 对 12,324 个 UNKNOWN 窗口的候选 tx 用 `debug_traceTransaction` callTracer 判"单 tx 闭环"（所有腿含 native / ETH 都净 ≥0 才算闭环；缺腿 = UNKNOWN，绝不填 0）；聚合器单向兑换排除。
+  2. 作业按 PROTOCOL §5 在 amd 跑：nice 10、常驻 ≤4 GiB、流式追加写 jsonl、可断点续跑、`oom_score_adj=1000`；挂退出守护。
+  3. **执行器拆小**：agy 今天已 3 次长任务断连（64920 / 88260 / 1512）。每个 agy 任务控制在 ~20 min 内（写脚本 + 小样本验证 / 启动后台作业 / 汇总统计 各一单），长计算交后台作业，不让 agy 会话陪跑。
+  4. 交付：完整 23 笔 10/12 事件复现（逐笔闭环与否）、按金额分层的频率区间（UNKNOWN 单列）、可达额与对手落地块分布；并入 R-046 §C036 后 `[ESCALATE]`。截止 2026-10-13 14:00Z，届时未完成就交部分 + UNKNOWN 边界。
+
+## 一级 2026-10-13T08:35Z：C038 收口 → v5 必须"一次贴成、到 10/16 不过期"（用户外出，只能等他回来贴一次）
+- **提交鉴权已解决（一级实测）**：新机 → `rpc.mainnet.chain.robinhood.com` 发 `eth_sendRawTransaction("0x00")`（非交易、无签名）→ HTTP 200 `-32000 typed transaction too short`（已过鉴权层，到解码层才拒）；`eth_chainId` = 0x1237。rh_official auth=none 与 T-028 一致且可用。终审前置 ② 关闭。
+- **剩余时效炸弹 = 日账本**（TTL 清单第 7 / 13 / 15 行：ledger 只到当日 00:00Z，跨日须重建）。要求 C038-L：
+  1. 授权不再钉 ledger 内容 SHA，改钉**重建程序**（脚本 SHA + 输入来源 = journal + 链上只读）；controller 在每次 prepare 时自动重建到当日 00:00Z 并校验（缺覆盖 / 合计不符 / 来源不符 → fail-closed），重建产物与 SHA 记入证据。
+  2. 执行窗口 = 授权起至 **2026-10-16 23:59Z**（与 \$1/日、\$3 累计信封一致），跨日无需新授权。
+  3. 演练：今天做一次 + 用伪造"明日"时钟的单测证明跨日自动重建通过、篡改即拒。
+- 终审前置 ③（提交被拒必须 fail-closed、不回退其他路由、不重试风暴、列最坏损失）、④（dRPC 读速率与 IP 预算）仍须答。
+- 目标 10:30Z 前 `[ESCALATE]`；一级审完拟 v5 原文（一句话版，用户可直接贴）。
+
+## 一级 2026-10-13T12:10Z：C038-L manifest 例外裁定 → 接受；c2 收尾并写 v5 原文
+- 裁定：两轮演练（间隔 5,726 s）controller / runner / r011 / funds_path / runpack / generator / config `a11b7d43…` / fund config `cfbc91de…` SHA 全同；manifest `50b408…`→`9c76659f…` 差异仅为新增时钟边界**测试**文件 SHA / pin，不在执行路径上。65 min 复验的目的（运行代码与配置无 <1 h 时效炸弹）已满足 → **接受，最终 manifest 定为 `9c76659f…`**。
+- feed：12:02:33Z 重连后稳定（一级 12:05Z 核 3 min 连续在线）；feedguard 滚动小时 4/6、无 ban；10:11Z 双进程为演练 loopback mock，已排除。
+- 要求 c2-liq（12:30Z 前）：
+  1. 完成 c2 复核（重点：PROBE_STOP 新路径与所有 touch 脚本清单、发送前余额闸、提交被拒 fail-closed 不回退不重试、dRPC 读速率 / IP 预算、账本重建程序 SHA 与跨日单测）。
+  2. 在 `ops/c2/liq/C020-FINAL-USER-AUTH-TEMPLATE.md` 末节写 **v5 授权原文**（用户整段复制贴 t2-liq）：钉 manifest `9c76659f…` 及上述各 SHA、账本重建程序 SHA、探针 EOA、route_arms=rh_official、20 次、\$1/日、\$3 累计、报价区间 \$2,384.23–\$2,635.20 且 ≤300 s、执行窗口至 **2026-10-16 23:59Z**、新 PROBE_STOP 路径、停止条件与收尾核验（0 未决 nonce、余额与 journal 对账）。
+  3. 附"激活前 t2 自检清单"（feed 在线 ≥3 min、feedguard 余量 ≥2 次 / 小时、余额闸、无 PROBE_STOP），任一不满足 t2 不激活并报告。
+  4. `[ESCALATE]` 一级，一级核完把原文发给用户。

@@ -13,7 +13,7 @@ ssh -i ~/.ssh/aws-rh.pem -o IdentitiesOnly=yes -o ConnectTimeout=10 -o BatchMode
 now=$(date +%s)
 out(){ printf "%-4s %-20s %s\n" "$1" "$2" "$3"; }
 n=$(ps -eo comm= | grep -cx r040-rust-feed)
-f=$(ls -t ~/ohio_research/*/recording/feed-*.jsonl.gz 2>/dev/null | head -1)
+f=$(ls -t ~/ohio_research/*/recording*/feed-*.jsonl.gz 2>/dev/null | head -1)
 if [ -n "$f" ]; then
   ns=$(zcat "$f" 2>/dev/null | tail -1 | python3 -c 'import sys,json
 try: print(json.loads(sys.stdin.read())["recv_wall_ns"])
@@ -25,10 +25,17 @@ else out WARN recording "no feed-*.jsonl.gz found, feed_procs=$n"; fi
 hb=~/base/c112/run_7d/runtime/heartbeat.json
 python3 - "$hb" <<'PY'
 import json,sys,time,datetime as d
+def head():
+    import urllib.request
+    try:
+        r=urllib.request.urlopen(urllib.request.Request("https://base-rpc.publicnode.com",data=b'{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}',headers={"content-type":"application/json","user-agent":"health-tick"}),timeout=8)
+        return int(json.load(r)["result"],16)
+    except Exception: return None
 try:
     h=json.load(open(sys.argv[1])); age=time.time()-d.datetime.fromisoformat(h["timestamp_utc"]).timestamp()
-    st="OK" if age<600 and h.get("active_endpoint")!="key2" else "WARN"
-    print(f'{st:<4} {"c112-observer":<20} age={age:.0f}s block={h["last_processed_block"]} endpoint={h.get("active_endpoint")} b0_trans={h.get("b0_transitions_count")}')
+    hd=head(); lag=(hd-h["last_processed_block"]) if hd else None
+    st="OK" if age<600 and lag is not None and lag<150 else "WARN"
+    print(f'{st:<4} {"c112-observer":<20} age={age:.0f}s block={h["last_processed_block"]} head_lag={lag} endpoint={h.get("active_endpoint")} b0_trans={h.get("b0_transitions_count")}')
 except Exception as e: print(f'WARN {"c112-observer":<20} unreadable {e}')
 PY
 s0=~/base/c112/s0; a=$(( now - $(stat -c %Y $s0/candidate_loop_heartbeat.json 2>/dev/null || echo 0) )); c=$(wc -l < $s0/candidates.jsonl 2>/dev/null)
@@ -47,10 +54,17 @@ st=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("status"
 out $([ "$st" = ok ] && [ "$a" -le 300 ] && echo OK || echo WARN) c108-sync "status=$st age=${a}s"
 python3 - "$V/onchain-research-data/gen/c2/c112/run_7d/heartbeat.json" <<'PY'
 import json,sys,time,datetime as d
+def head():
+    import urllib.request
+    try:
+        r=urllib.request.urlopen(urllib.request.Request("https://base-rpc.publicnode.com",data=b'{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}',headers={"content-type":"application/json","user-agent":"health-tick"}),timeout=8)
+        return int(json.load(r)["result"],16)
+    except Exception: return None
 try:
     h=json.load(open(sys.argv[1])); age=time.time()-d.datetime.fromisoformat(h["timestamp_utc"]).timestamp()
-    st="OK" if age<1500 and h.get("active_endpoint")!="key2" else "WARN"
-    print(f'{st:<4} {"c112-shadow-U26D":<20} age={age:.0f}s block={h["last_processed_block"]} endpoint={h.get("active_endpoint")} reqs={h.get("total_requests")}')
+    hd=head(); lag=(hd-h["last_processed_block"]) if hd else None
+    st="OK" if age<1500 and lag is not None and lag<1000 else "WARN"
+    print(f'{st:<4} {"c112-shadow-U26D":<20} age={age:.0f}s block={h["last_processed_block"]} head_lag={lag} endpoint={h.get("active_endpoint")} reqs={h.get("total_requests")}')
 except Exception as e: print(f'WARN {"c112-shadow-U26D":<20} unreadable {e}')
 PY
 python3 - "$V/codex-t2/lc-b-20261011/live/state.json" <<'PY'
@@ -62,7 +76,7 @@ except Exception as e: print(f'WARN {"lc-b":<20} unreadable {e}')
 PY
 a=$(mage "$V/codex-t2/tmp/r017_evidence/daemon_snapshots.jsonl"); out $([ "$a" -le 2400 ] && echo OK || echo WARN) traffic-monitor "snapshot_age=${a}s"
 a=$(mage ~/.cache/t2-patrol/relay.log); out $([ "$a" -le 900 ] && echo OK || echo WARN) t2-relay "log_age=${a}s"
-dead=""; for p in 92250:relay 33043:traffic 80901:lc-b 88030:c112-sync 89327:c108-sync 94294:navi 53542:t108; do
+dead=""; for p in 92250:relay 33043:traffic 80901:lc-b 2976:c112-sync 89327:c108-sync 94294:navi 53542:t108; do
   kill -0 "${p%%:*}" 2>/dev/null || dead="$dead ${p#*:}(${p%%:*})"; done
 out $([ -z "$dead" ] && echo OK || echo WARN) mac-pids "${dead:-all alive}"
 ag=$(pgrep -f '/\.local/bin/agy|agy-task' | wc -l | tr -d ' ')

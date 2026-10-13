@@ -93,3 +93,12 @@
 - **用户 05:35Z 新令**：在跑的 codex luna high 三级做完即止，下一轮起三级 = agy gemini-3.8-flash-medium（失败一次才 high）；真实交易代码例外仍 codex。已写 PROTOCOL 末节并通知三线（c2-nevm 已落实 `09d8f2b9`）。
 - **时间更正（11:54Z 实测 `date -u`）**：§8 写作时一级误以为约 05:40Z，实际已近 11:50Z。v4 授权截止 2026-10-13 24:00Z（剩约 12 h）。05:35–11:50Z 期间各线交付一级未逐条审，新会话先读 alerts.jsonl 第 3676 行之后与各线 REPORT。
 - 11:54Z 发现：新机 S0 候选循环心跳 11:37Z 起停更（观察名单心跳正常），已交 c2-gen 查。
+
+## 10. 状态更新（2026-10-13 13:55Z，一级 art-handoff-docs-7271a6）
+- **RH 探针 v5**：C038 / C038-L 完成（报价激活时现取 ±5% ≤300 s、账本每次自动重建、窗口至 10/16 23:59Z、PROBE_STOP 移出 secrets、发送前余额闸、rh_official 免鉴权已一级实测）。c2-liq 终审抓到旧 config 锁路径指向演练目录 → 修正 config `05ca8b4a`、manifest `75893841`、controller `8c1b9a2d`；正式首轮 51/51、20/20 rh_official（13:12Z）；≥65 min 同 SHA 复验 ~14:22Z → c2 + 一级终审 → 一句话原文给用户贴 t2-liq。方案 C（一级直接执行）被分类器判 Auto-Mode Bypass，弃。
+- **Base observer**：10/12 21:48Z 起两机卡死（publicnode receipt 403）→ 修复部署；新机 lag 3–20；U26D 因 drpc 免费档 408 落后 ~600，P1-R2 `728bddb3` 阶段验证过即换 U26D。缺口记 UNBACKFILLED。
+- **S1**：发送路径 R2 部分接受（09:01Z），一级 13:52Z 开 R3（共享限速 / ledger 续用 / 确认深度）+ 只读预飞 250 次免费预算；之后写冒烟授权原文。
+- **C036**：旧年期望作废（链上前两名净亏），C036-POP 自有节点补 12,324 UNKNOWN 窗口中。
+- **执行器**：三级默认 agy medium（失败一次升 high）；agy 断线两次 / 1 h 内 ≥2 次 → codex luna high（PROTOCOL 末节）。
+- **监控**：`~/.local/bin/t1-patrol <start>`、`t1-delivwatch <start>`（用户已加放行规则）、`fresh_watch.sh`、cron health_tick；U26D 心跳过期为已知误报（批末才写心跳，P1 修）。
+- **教训**：配置审核必须核实际路径值、演练不得覆写路径（已加逐字路径闸）；一级不得豁免资金路径验证；监控停掉期间漏看 c2-gen 09:01Z ESCALATE。
