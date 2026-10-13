@@ -1,0 +1,9 @@
+[DONE] G1④HF评估账本两轮有界部分接受；源码合入、默认关闭、未部署，不构成G1④PASS。
+
+实际核验2026-10-13T22:50Z；high21343已退出，WT@a1fd3663。作者三源manifest与r2-frozen逐字SHA匹配。首候选1→0反例已翻转为1→1，不以新增账本过滤候选；缺collateral为UNKNOWN、坏JSON拒收；只local/mock，无RPC/资金/服务动作。
+二级新反例原证：empty_tracker未测HF却sendableTrue，坏coverage吞错全0，完整JSON仅record_id仍接受。按两质量轮纪律不第三，二级小修最终严格30行(add+del，含空行；parent-smallfix.patch/count)：取消finalize自动True，sendable仅连接实际producer s0_signable声明（仍须独立sender闸）；坏coverage/缺status或sendable/无换行WAL拒收；invalidschema诊断写失败传播LedgerWriteError；checkpoint块号须匹配且HF有限非负；无独立分母保UNKNOWN，不能用账本分子自动证明全覆盖。
+独立13counterchecks全部真：空tracker不sendable、bad/weak/partial WAL构造及summary均拒、无分母UNKNOWN、NaN/Inf/负HF/错stateblockUNKNOWN、正确healthy1.2保留。candidate入口ledger关/开实际均1候选且rc0。专题10/10过。
+完整独立测试127项=126过/1失败/0error/0skip，2.255s/97.41MiB；test_8_two_positions_real_pricer_chain_first_unknown_second_success期望rc0实3。未加账本a1fd3663基线117项=116过/同一失败/0skip，2.243s，故为既有回归，未宣全量PASS。作者103跳过importfailure（pair audit模块未加载）；根完整导入fatal、所有网络connect/删除禁用、TemporaryDirectory持久替身，测试不销毁证据。根第一次tempfile内部探删被拦、第二次缺tools根路径也保留stdout，不能算源码失败。
+最终SHA：candidate860ae9b3fb3eb26a061e8ee4108ffb30896ca5311777f8c7ebb6ab325536edba；helper269f4260e6c87053b115be359ffad50c345ac9db1b04e8c151368609278448be；test49e6fcf26db32b4b58c8496ea0c84c38cce51af04a6b10952d98eba7cb633f7c。默认--hf-ledger=None，无线上启动参数改动。
+残余：current_state_hf是明确state_block的历史checkpoint（candidate用B0），不是当前链头HF；缓存报价状态与B0来源仍需实录逐对核。helper过滤统计模拟现普通档，不代表P7崩盘档/未来B0参数。rid含stateblock，同输入不同块可能两条、同状态重评内容不更新；IN_PROGRESS及停止/意外异常未完成项须UNKNOWN。无生产独立分母、全量逐行offset对账/241扫描，不称全覆盖。避免报价尚阻断时额外重启；待S0恢复及整合核验再决定启用。
+原证DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-hf-evaluation-20261013/r2/parent-review：r2-frozen、parent-smallfix.patch、smallfix-count.json、counter-certification.json(旧失败)、final-counterchecks.json/stdout/exit、candidate-invariance.json、final-suite.stdout/exit、independent-suite-audit.json、baseline-suite.stdout/exit/audit。无真钱/部署或资格证书。

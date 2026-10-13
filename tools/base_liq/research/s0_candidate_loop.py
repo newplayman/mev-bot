@@ -27,6 +27,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 try:
+    from research import g1_hf_evaluation as ghe
     from research import opportunity_generator as og
     from research import position_pricer_b as pb
     from research import watchlist_precompute as wp
@@ -40,6 +41,7 @@ try:
         validate_or_alert,
     )
 except ModuleNotFoundError:
+    import g1_hf_evaluation as ghe
     import opportunity_generator as og
     import position_pricer_b as pb
     import watchlist_precompute as wp
@@ -118,6 +120,7 @@ def read_new_positions(
     positions_file: Path,
     current_offset: int,
     alert_file: Path | None = None,
+    hf_ledger: Any | None = None,
 ) -> tuple[list[dict[str, Any]], int, int]:
     """Read new lines starting from current_offset with schema validation."""
     if not positions_file.is_file():
@@ -156,10 +159,82 @@ def read_new_positions(
                     [f"invalid JSON: {exc.msg}"],
                     alert_file,
                 )
+                if hf_ledger is not None:
+                    c_hash = hashlib.sha256(line.encode("utf-8")).hexdigest()
+                    rec = {
+                        "schema_version": 1,
+                        "record_id": f"unknown:unknown:UNKNOWN:{c_hash}:{line_start}",
+                        "market_id": "unknown",
+                        "borrower": "unknown",
+                        "observer_block": "UNKNOWN",
+                        "source_file": str(positions_file.resolve()),
+                        "source_line": line_no,
+                        "source_offset": line_start,
+                        "source_sha": c_hash,
+                        "observer_hf_at_b0": "UNKNOWN",
+                        "state_block": "UNKNOWN",
+                        "current_state_hf": "UNKNOWN",
+                        "repay_usd": "UNKNOWN",
+                        "route_depth_usd": "UNKNOWN",
+                        "est_profit_usd": "UNKNOWN",
+                        "loan_token_usd": "UNKNOWN",
+                        "gas_cost_usd": "UNKNOWN",
+                        "strategy_thresholds": {},
+                        "exclusion_reasons": ["invalid_schema"],
+                        "quote_status": "invalid_schema",
+                        "budget_requested": "UNKNOWN",
+                        "budget_used": "UNKNOWN",
+                        "budget_limit": 120,
+                        "sendable": False,
+                        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "evaluation_status": "UNKNOWN",
+                    }
+                    try:
+                        hf_ledger.append_record(rec)
+                    except Exception as exc:
+                        raise ghe.LedgerWriteError("Fail-closed: diagnostic ledger write failed") from exc
                 raise SchemaValidationError(f"{positions_file}:{line_no}: invalid JSON")
 
             # Validate against schema
-            validate_or_alert(row, observer_issues, positions_file, line_no, alert_file)
+            try:
+                validate_or_alert(row, observer_issues, positions_file, line_no, alert_file)
+            except SchemaValidationError:
+                if hf_ledger is not None:
+                    c_hash = hashlib.sha256(line.encode("utf-8")).hexdigest()
+                    rec = {
+                        "schema_version": 1,
+                        "record_id": f"unknown:unknown:UNKNOWN:{c_hash}:{line_start}",
+                        "market_id": str(row.get("market_id", "unknown")).lower(),
+                        "borrower": str(row.get("borrower", "unknown")).lower(),
+                        "observer_block": row.get("first_liq_block_B0", "UNKNOWN"),
+                        "source_file": str(positions_file.resolve()),
+                        "source_line": line_no,
+                        "source_offset": line_start,
+                        "source_sha": c_hash,
+                        "observer_hf_at_b0": row.get("hf_at_b0", "UNKNOWN"),
+                        "state_block": "UNKNOWN",
+                        "current_state_hf": "UNKNOWN",
+                        "repay_usd": "UNKNOWN",
+                        "route_depth_usd": "UNKNOWN",
+                        "est_profit_usd": "UNKNOWN",
+                        "loan_token_usd": "UNKNOWN",
+                        "gas_cost_usd": "UNKNOWN",
+                        "strategy_thresholds": {},
+                        "exclusion_reasons": ["invalid_schema"],
+                        "quote_status": "invalid_schema",
+                        "budget_requested": "UNKNOWN",
+                        "budget_used": "UNKNOWN",
+                        "budget_limit": 120,
+                        "sendable": False,
+                        "evaluated_at_utc": datetime.now(timezone.utc).isoformat(),
+                        "evaluation_status": "UNKNOWN",
+                    }
+                    try:
+                        hf_ledger.append_record(rec)
+                    except Exception as exc:
+                        raise ghe.LedgerWriteError("Fail-closed: diagnostic ledger write failed") from exc
+                raise
+
             row["_line_start_offset"] = line_start
             row["_line_end_offset"] = line_end
             row["_input_line_no"] = line_no
@@ -387,6 +462,8 @@ def candidate_loop(
     stop_event: Any = None,
     watch_worker_thread: threading.Thread | None = None,
     watch_ret_codes: dict[str, int] | None = None,
+    hf_ledger_file: Path | None = None,
+    min_profit_usd: float = 0.0,
 ) -> int:
     """Core loop function."""
     _global_write_hb = globals()["write_heartbeat"]
@@ -409,6 +486,10 @@ def candidate_loop(
 
     if watchlist_cache_file is None:
         watchlist_cache_file = pricer_cache_file.parent / "watchlist_cache.jsonl"
+
+    ledger: ghe.HFEvaluationLedger | None = None
+    if hf_ledger_file is not None:
+        ledger = ghe.HFEvaluationLedger(hf_ledger_file)
 
     current_offset = load_offset(offset_file)
     schema_alert_file = observer_file.with_name(f"{observer_file.name}.schema_alerts.jsonl")
@@ -448,7 +529,7 @@ def candidate_loop(
         # Read new observer lines
         try:
             new_positions, new_offset, read_count = read_new_positions(
-                observer_file, current_offset, schema_alert_file
+                observer_file, current_offset, schema_alert_file, hf_ledger=ledger
             )
         except SchemaValidationError as exc:
             write_heartbeat(
@@ -488,6 +569,28 @@ def candidate_loop(
 
                 pos_raw_line = pos.get("_raw_line", "")
                 content_hash = hashlib.sha256(pos_raw_line.encode("utf-8")).hexdigest() if pos_raw_line else ""
+
+                # Track HF < 1 positions entering observer -> S0 prior to filtration
+                raw_hf = pos.get("hf_at_b0")
+                is_below_1 = False
+                if raw_hf is not None:
+                    try:
+                        is_below_1 = (float(raw_hf) < 1.0)
+                    except (ValueError, TypeError):
+                        is_below_1 = False
+
+                hf_tracker: Any | None = None
+                if ledger is not None and is_below_1:
+                    hf_tracker = ghe.HFEvaluationTracker(
+                        ledger=ledger,
+                        observer_row=pos,
+                        source_file=str(observer_file.resolve()),
+                        source_line=pos_line_no,
+                        source_offset=pos_start,
+                        source_sha=content_hash,
+                        strategy_thresholds={"min_profit_usd": min_profit_usd, "audit_only": True},
+                    )
+                    hf_tracker.record_intent()
 
                 # Check S0_STOP during batch
                 if (stop_event is not None and stop_event.is_set()) or stop_file.is_file():
@@ -568,6 +671,9 @@ def candidate_loop(
 
                 # If previously exhausted 120 across restarts/pauses, terminate as UNKNOWN immediately
                 if used_requests >= DEFAULT_PER_POSITION_BUDGET:
+                    if hf_tracker is not None:
+                        hf_tracker.add_exclusion_reason(ghe.REASON_BUDGET_EXHAUSTED)
+                        hf_tracker.finalize(status="UNKNOWN")
                     unknown_record = {
                         "status": "UNKNOWN",
                         "quote_status": "unknown",
@@ -675,6 +781,42 @@ def candidate_loop(
                             if not s0_candidate_issues(cand):
                                 hit_cands.append(cand)
 
+                        if hf_tracker is not None:
+                            cur_hf = "UNKNOWN"
+                            cur_status = "unknown"
+                            if checkpoint_dir.is_dir():
+                                cur_hf, cur_status = ghe.extract_state_hf_from_checkpoint(
+                                    checkpoint_dir, b0, mid, borrower
+                                )
+                            hf_tracker.set_state_details(state_block=b0, current_state_hf=cur_hf)
+                            if cur_status == "healthy" or (isinstance(cur_hf, (int, float)) and not isinstance(cur_hf, bool) and cur_hf >= 1.0):
+                                hf_tracker.add_exclusion_reason(ghe.REASON_HEALTHY_AT_STATE)
+
+                            reg_row = ghe.get_market_from_registry(registry, mid)
+                            reasons, _ = ghe.evaluate_filter_reasons(
+                                pos,
+                                repriced_row,
+                                reg_row,
+                                min_profit_usd=min_profit_usd,
+                                max_quote_age_blocks=max_quote_age_blocks,
+                                state_status=cur_status,
+                                current_state_hf=cur_hf,
+                            )
+                            for r in reasons:
+                                hf_tracker.add_exclusion_reason(r)
+
+                            hf_tracker.set_quote_economics(
+                                quote_status=repriced_row.get("quote_status", "unknown"),
+                                repay_usd=repriced_row.get("repay_usd", "UNKNOWN"),
+                                route_depth_usd=repriced_row.get("route_depth_usd", "UNKNOWN"),
+                                est_profit_usd=repriced_row.get("est_profit_usd", "UNKNOWN"),
+                                loan_token_usd=repriced_row.get("loan_token_usd", "UNKNOWN"),
+                                gas_cost_usd=repriced_row.get("gas_cost_usd", "UNKNOWN"),
+                                budget_used=used_requests,
+                            )
+                            hf_tracker.mark_sendable(any(c.get("s0_signable") is True for c in hit_cands))
+                            hf_tracker.finalize()
+
                         if hit_cands:
                             append_jsonl(candidates_file, hit_cands)
                             valid_candidates.extend(hit_cands)
@@ -721,6 +863,44 @@ def candidate_loop(
                         if not s0_candidate_issues(cand):
                             miss_cands.append(cand)
 
+                    if hf_tracker is not None:
+                        cur_hf = "UNKNOWN"
+                        cur_status = "unknown"
+                        if checkpoint_dir.is_dir():
+                            cur_hf, cur_status = ghe.extract_state_hf_from_checkpoint(
+                                checkpoint_dir, b0, mid, borrower
+                            )
+                        hf_tracker.set_state_details(state_block=b0, current_state_hf=cur_hf)
+                        if cur_status == "healthy" or (isinstance(cur_hf, (int, float)) and not isinstance(cur_hf, bool) and cur_hf >= 1.0):
+                            hf_tracker.add_exclusion_reason(ghe.REASON_HEALTHY_AT_STATE)
+
+                        reg_row = ghe.get_market_from_registry(registry, mid)
+                        quote_obj = cache_rows[0] if cache_rows else None
+                        reasons, _ = ghe.evaluate_filter_reasons(
+                            pos,
+                            quote_obj,
+                            reg_row,
+                            min_profit_usd=min_profit_usd,
+                            max_quote_age_blocks=max_quote_age_blocks,
+                            state_status=cur_status,
+                            current_state_hf=cur_hf,
+                        )
+                        for r in reasons:
+                            hf_tracker.add_exclusion_reason(r)
+
+                        if quote_obj:
+                            hf_tracker.set_quote_economics(
+                                quote_status=quote_obj.get("quote_status", "unknown"),
+                                repay_usd=quote_obj.get("repay_usd", "UNKNOWN"),
+                                route_depth_usd=quote_obj.get("route_depth_usd", "UNKNOWN"),
+                                est_profit_usd=quote_obj.get("est_profit_usd", "UNKNOWN"),
+                                loan_token_usd=quote_obj.get("loan_token_usd", "UNKNOWN"),
+                                gas_cost_usd=quote_obj.get("gas_cost_usd", "UNKNOWN"),
+                                budget_used=getattr(rpc_client, "round_requests", used_requests),
+                            )
+                        hf_tracker.mark_sendable(any(c.get("s0_signable") is True for c in miss_cands))
+                        hf_tracker.finalize()
+
                     if miss_cands:
                         append_jsonl(candidates_file, miss_cands)
                         valid_candidates.extend(miss_cands)
@@ -746,6 +926,15 @@ def candidate_loop(
                     is_exhausted_fail = isinstance(exc, RpcFailure) or ("RpcFailure" in type(exc).__name__) or is_403 or is_budget
 
                     if is_exhausted_fail:
+                        if hf_tracker is not None:
+                            if is_403:
+                                hf_tracker.add_exclusion_reason("http_403")
+                            elif is_budget:
+                                hf_tracker.add_exclusion_reason(ghe.REASON_BUDGET_EXHAUSTED)
+                            else:
+                                hf_tracker.add_exclusion_reason(ghe.REASON_RPC_FAILURE)
+                            hf_tracker.finalize(status="UNKNOWN")
+
                         # HTTP 403 archive rejection, budget exhaustion, or all endpoints failed:
                         # durable UNKNOWN record -> persist -> advance offset & proceed to next position
                         if is_403:
@@ -884,6 +1073,7 @@ def s0_pipeline_loop(
     api_client: Any = None,
     max_iterations: int | None = None,
     threading_mode: bool = True,
+    hf_ledger_file: Path | None = None,
 ) -> int:
     """Unified single-process pipeline runner scheduling candidate loop + watchlist precompute.
 
@@ -1006,6 +1196,7 @@ def s0_pipeline_loop(
                 stop_event=stop_event,
                 watch_worker_thread=t,
                 watch_ret_codes=ret_codes,
+                hf_ledger_file=hf_ledger_file,
             )
             ret_codes["candidate"] = rc_cand
         finally:
@@ -1122,6 +1313,7 @@ def s0_pipeline_loop(
                 max_iterations=1,
                 watchlist_cache_file=watchlist_cache_file,
                 stop_event=stop_event,
+                hf_ledger_file=hf_ledger_file,
             )
             if max_iterations is not None and loop_cnt >= max_iterations:
                 break
@@ -1245,6 +1437,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Exit after N iterations (for testing)",
     )
+    parser.add_argument(
+        "--hf-ledger",
+        type=Path,
+        default=None,
+        help="Optional path to HF < 1 evaluation ledger JSONL",
+    )
     args = parser.parse_args(argv)
 
     if args.with_watchlist:
@@ -1267,6 +1465,7 @@ def main(argv: list[str] | None = None) -> int:
             watchlist_requests_per_round=args.watchlist_requests_per_round,
             max_quote_age_blocks=args.max_quote_age_blocks,
             max_iterations=args.max_iterations,
+            hf_ledger_file=args.hf_ledger,
         )
 
     return candidate_loop(
@@ -1285,6 +1484,7 @@ def main(argv: list[str] | None = None) -> int:
         max_quote_age_blocks=args.max_quote_age_blocks,
         max_iterations=args.max_iterations,
         watchlist_cache_file=args.watchlist_cache,
+        hf_ledger_file=args.hf_ledger,
     )
 
 
