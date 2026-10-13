@@ -1,4 +1,4 @@
-禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中即拒收。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff。临时目录用 tempfile.mkdtemp() 或 Rust keep()/into_path() 只建不删；命中自动清理时交执行器机械替换后复跑，实质内容按原证据保留。
 你是三级codex gpt-6-luna high，资金路径代码例外，直接执行本单，禁止再委派/改他人WT/TASKS/AGENTS。本单是独立跨模块审阅包封装，不第三轮返修已两轮冻结的cash/price/feed算法或证据。
 一级03:30Z五项汇总需要同一可核查审阅包。工作根 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004；新WT wt-liq-rh-v2-review-bundle-20261014，branch liq/rh-v2-review-bundle-20261014；base f604712f。
 合入已验固定范围：feed源0d503050、7d14e835、c975a79f（其WT wt-liq-rh-v2-feed-freshness-20261014基81e82056），price dbad08ac、20e9f2e（WT wt-liq-rh-cash-onchain-price-20261014基b6bc75bf），仅相关源码/配置/必要原件，不混另一分支的root TASKS/report。

@@ -1,5 +1,5 @@
 你是三级直接代码执行器，不是二级；仅执行本单，禁止再委派、禁止改TASKS/AGENTS/其他人的分支。
-禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中即拒收。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff。临时目录用 tempfile.mkdtemp() 或 Rust keep()/into_path() 只建不删；命中自动清理时交执行器机械替换后复跑，实质内容按原证据保留。
 
 新独立目标：将已经两轮冻结的typed guard、UTC现金producer/adapter和当前receipt接线合成一个可审查包，并接上现金配置读取。资金路径例外：codex gpt-6-luna high。18min短单，实际启动时二级给UTC截止/guard；到期交部分原件与真实后台PID，不陪跑长编译。
 
