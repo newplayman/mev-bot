@@ -224,3 +224,8 @@
 
 | 2026-10-13T11:57:49.231608+00:00 | S0候选HB停更诊断（一级11:54） | c2小范围核实 | pipeline2133741/continuous908277原在 | DONE：168行批次逐仓位回退，checkpoint16→17/RPC+101；非当前卡死/2400暂停；不重启 | REPORT-S0-CANDIDATE-HB-STALL.md |
 | 2026-10-13T11:57:49.231608+00:00 | S0批内HB与未完成批次offset恢复纪律 | agy medium待P1并发槽释放 | QUEUED | 待修：循环心跳整批才写、offset先移可在异常重启漏未完成行；本地/mock后生产需一级，不放宽RPC限额/丢仓位 | REPORT-S0-CANDIDATE-HB-STALL.md |
+
+| 2026-10-13T12:37:10.564917+00:00 | OBS-PERF-P1-DIAG验收 | agy medium/c2重算48点/源码 | 65429/65737已退出 | PARTIAL/FAIL：1792s非61点1800s；新机3–20/U26D572–705上升；budget107下限/事后计/raw缺；不追加同轮RPC | REPORT-OBS-PERF-P1-DIAG-ACCEPT.md |
+| 2026-10-13T12:37:10.564917+00:00 | S0-BATCH-PROGRESS派发（接已排队项） | agy gemini-3.8-flash-medium（默认） | wt-gen-s0-batch-progress；9149 PPID1/守护9520 PPID1；截止13:15Z | RUNNING：仅local/mock进度HB/pendingoffset恢复，不放宽budget/不改production/不签发 | SPEC-S0-BATCH-PROGRESS-CN.md |
+| 2026-10-13T12:37:10.564917+00:00 | OBS-PERF-P1-CODE首轮验收 | agy medium/c2独立23tests+4反例 | 65416/65734已退出；e0d197e8 | REJECT-1：budget入口0、raw截断hashfalse、null/wrong日志放行、actualgate408不split；未合入/部署 | REPORT-OBS-PERF-P1-CODE-ACCEPT.md |
+| 2026-10-13T12:37:10.564917+00:00 | OBS-PERF-P1-CODE-R2 | agy gemini-3.8-flash-high（首medium实反例失败一次，PROTOCOL末节允许升档） | 原独立wt；12564 PPID1/守护13686 PPID1；截止13:45Z | RUNNING：只local/mock真实PRE/raw/408/共享429/因果+gap持久；第二轮仍不足部分接受，不第三轮；最终两机30min<150截止10/14 00Z | SPEC-OBS-PERF-P1-CODE-R2-CN.md |

@@ -59,3 +59,5 @@
 - 2026-10-13T11:43:45.273869+00:00 一级11:32趋势例外已执行新机438283→2684789/c158/--no-key2，S0两PID原在；cursor52526187→52551180/96新事件，gap24838 UNBACKFILLED。U26D599177仍同版；P1代码65416/65734与两机30min监测诊断65429/65737 medium接续，最终<150截止10/14 00Z。归档纯吞吐无fail不跳的边界已ESCALATE并纳入P1真实lag4000主动gap，未谎报性能PASS。
 
 - 2026-10-13T11:57:49.231608+00:00 一级11:54 S0停更已核：恢复observer后168行批次回退定价中，11:54→11:56 checkpoint16→17/RPC+101、无GateTrip alert；pipeline2133741和continuous908277在。HB整批后写，非当前卡死/小时暂停；不重启，不跳提前移offset的未完成仓位。批内进度/offset恢复修复排队，P165416/65429仍跑。
+
+- 2026-10-13T12:37:10.564917+00:00 P1-DIAG65429部分接受48点/1792s（完整30min未达）：新机lag3–20、U26D572–705/+125，gap/key2未新增；raw/事前budget缺，已ESCALATE。CODE65416独立23tests通过但4组反例REJECT，R2 high12564/13686（medium失败后升档）返修；S0批内HB/pendingoffset9149/9520 medium并行local/mock。两机生产维持c158，最终<150 deadline10/14 00Z。

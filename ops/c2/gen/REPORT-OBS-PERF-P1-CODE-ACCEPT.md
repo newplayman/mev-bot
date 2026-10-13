@@ -1,0 +1,12 @@
+[ESCALATE] OBS-PERF-P1-CODE首轮REJECT：23测试通过但4组反例阻断（2026-10-13T12:36:16.473088+00:00）
+- PID65416/守护65734退出，source/test仅独立wt修改，不合入ART/不部署；报告在worktree根，二级保留至DATA parent-review/REPORT-P1-CODE-RAW.md。
+- 实核source blob e0d197e8ccba75ac8131004beadc73cb9a295870/SHA58914278f2d399028c2c75b2b6f9757b6ec03a7fc53ef73e577466a0f140067b，test blob568d27de00f8956848491d2b708b948f5528c64c/SHA94765a66c5952beb8e647fe798adfb9da3b65da2ef53aa1fb150fb12674342d5；基线c158。
+- 二级unittest实际23/0.159s/OK；源码新增range/cache/adaptive/active-gap/HB状态/optionalbudget方向可保留，不等于四大需求完整。
+- 反例1：真实_post_keepalive mock入口cumulative_attempts=0且ledger不存在，请求后才_record_attempt_audit+=1；没有dispatch前持久PRE占账，崩溃/restart/多实例可漏预算，audit错误吞掉。
+- 反例2：70,000B响应留65536B，responseSHA仍全文，文件hash!=账本hash；实际1.09MB receipt不能完整复核。
+- 反例3：getLogs None被转[]，wrong Morpho address/topic/missingblockHash接受1条，无校验range超界/removed/冲突等；不可称异常/截断failclosed。仅测试缓存排序，不是B0/fee/实际process_block基线等价。
+- 反例4：实际ConnectionGate._post_keepalive=408/b'timeout'，禁等待backoff的mock下3次3334B同payload，最终ALL_RPC_ENDPOINTS_EXHAUSTED；MC3外层只匹配408字符串，真实cause被抹掉而不二分。实路径退避30/60s更会破8s声明，maxduration只在调用前检查，HTTP仍15s。
+- 429只self.endpoint_state暂停600s，未共享host pause；预算/raw与limits尚不全。gap flag仅一块、不持久，restart/后续市场跨gap可能误censored；这些源码缺口须第二轮集成测试补。
+- 理论1.03125RPC/块只在32块backlog存在时成立，追head range=1不能当48.4%稳态节省；实吞吐UNKNOWN。
+- 反例raw /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-perf-p1-code-20261013/parent-review/counterexamples-2.json；parent-tests.log保存；首次反例未mock内层等待，已中断，不作为通过证据，第二次全mock结果有效、无真实HTTP。
+- 第二轮agy gemini-3.8-flash-high已派，升档因首medium失败一次；沿原wt/c158基线继续，截止13:45Z，全部local/mock禁RPC/生产，不第三轮同spec。最终两机目标10/14 00Z保持。

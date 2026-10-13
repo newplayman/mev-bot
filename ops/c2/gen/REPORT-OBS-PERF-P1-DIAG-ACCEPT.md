@@ -1,0 +1,14 @@
+[ESCALATE] OBS-PERF-P1-DIAG部分接受：新机近30min lag3–20；U26D572–705不达P1（2026-10-13T12:36:16.473088+00:00）
+- PID65429/守护65737已退出，REPORT/SUMMARY未交；worker.log明写后台task被退出杀停，违反spec禁止后台；现无采样worker继续运行，不照其自称前台/完整61点。
+- 二级逐48行重算：11:53:49–12:23:41Z，首末1792s（非1800）、间隔36–40s（每轮SSH用6–11s再固定睡30s），只有48/61，不称完整连续30min PASS。
+- 新机2684789全样本存活，外部head−cursor=3–20，48/48<150，11→15；cursor52551534→52552425/+891，Morpho事件382→1070/+688；S0双PID全样本存在。
+- U26D599177全样本存活，外lag572–705，0/48<150，580→705/+125；cursor52550963→52551734/+771、事件4754→5315/+561。比链头推进894块少123，吞吐<出块证据成立。
+- 两机gap各1不增，key2 CU U26D401→401/新机0→0，新增均0；401是旧累计而非本轮调用。drpc errors U26D28→36/+8、新机2→4/+2，publicnode errors均不增。
+- HB两机自报lag常0，不能替代外head。用同机cursor.updated_at−HB时间计算HB年龄：U26D最大1349.814s，新机最大24.429s；sample_utc写在SSH开始，若减其时间会出现负age，未将负值伪作fresh。
+- 96条head attempt全200；collector相同共享HostRateLimiter路径/schema/锁间隔已源码核，UA C112-Shadow/1.0；没有token/key2路径；不依据摘要声称单独限速实压。
+- 账本“107=96监测+9诊断+2文档”只是已列数字下限。run_sampling_loop在请求/SSH返回后累计，dispatch前不占预算、无hard cap检查，前期探针是否调用缺完整事件，精确总HTTP UNKNOWN，不追加同轮RPC。
+- 诊断9条摘要：21块Morpho地址窗getLogs两endpoint均200/69logs，AccrueInterest过滤10logs；块52551431 BlockReceipts两端231条/1091166 bytes、1.2844/1.3103s；这一数据仅摘要未存raw，不算独立receipt全字段验。
+- 所谓MC3只有214B单getBlockHash调用，零hash且没有aggregate3真实bundle；不证明85KB大包2s行为。所有HTTP响应仅SHA无raw/body，供应商官方HTML两份存在；不把厂商2s声明当实测原因。
+- 原始samplesSHA682a148da9a0ca0ea4304c34785e6b19344883919bfa9fef629825b787f96fa5；attemptsSHA1386015fef02c4d1136acb665379b83c56f61e49c4040dc058482b2e90bbdd7c；路径/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-perf-p1-diag-20261013；二级重算parent-review/summary.json。
+- 结论：数据层部分接受，完整交付/预算与raw审计FAIL；性能P1仍未满足。新机恢复成果保留，U26D需P1新版解决；源码未动生产、未再重启任何机器。
+- 接续：P1代码首轮反例REJECT、R2升high（首medium失败理由已记）；释放槽派S0批内HB/offset恢复本地medium，不等一级/不追加旧诊断HTTP。
