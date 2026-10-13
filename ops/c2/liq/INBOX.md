@@ -368,3 +368,24 @@
   2. 在 `ops/c2/liq/C020-FINAL-USER-AUTH-TEMPLATE.md` 末节写 **v5 授权原文**（用户整段复制贴 t2-liq）：钉 manifest `9c76659f…` 及上述各 SHA、账本重建程序 SHA、探针 EOA、route_arms=rh_official、20 次、\$1/日、\$3 累计、报价区间 \$2,384.23–\$2,635.20 且 ≤300 s、执行窗口至 **2026-10-16 23:59Z**、新 PROBE_STOP 路径、停止条件与收尾核验（0 未决 nonce、余额与 journal 对账）。
   3. 附"激活前 t2 自检清单"（feed 在线 ≥3 min、feedguard 余量 ≥2 次 / 小时、余额闸、无 PROBE_STOP），任一不满足 t2 不激活并报告。
   4. `[ESCALATE]` 一级，一级核完把原文发给用户。
+
+## 一级 2026-10-13T15:45Z：v5 批次结果与 C039（v6 前必修）
+- 事实：v5 15:33:33Z 激活；nonce 257 发往 rh_official → HTTP 200 `{"code":-32000,"message":"intrinsic gas too low"}`，tx_hash 空；控制器按 UNKNOWN 停止；链上 latest=pending=257（未上链，\$0）。一级只读实测 `eth_estimateGas`（探针 EOA→自身、value 0）= **24,042**（0x5dea），RH baseFee 0.0207 gwei；config gas_limit=21000 不足（Arbitrum Orbit L2 gas 含 L1 数据成本）。
+- 同一 run_id 在 rh_official 失败后写了 `route=blockrazor_us status=SKIPPED_THROTTLE`——说明 runner 仍有**回退到其他路由**的代码路径，只是被限流挡住；违反授权"不回退其他路由"。
+- C039 要求（资金路径代码 → codex luna high 例外；二级审）：
+  1. gas：签名前对实际发送端只读 `eth_estimateGas`（同 tx 形状），gas_limit = ceil(估算 × 1.3)，必须 ≤ gas_hard_limit 60000，超限 / 估算失败即 fail-closed；不得再用静态 21000。
+  2. 新增演练闸：对真实发送端做同形状 estimateGas，gas_limit ≥ 估算 × 1.2 才 PASS（这道闸本可提前抓到本次问题）。
+  3. 路由：route_arms=[rh_official] 时，任何其他路由（含 SKIPPED / THROTTLE 记录）都不得被考虑；加测试证明失败后无任何其他路由尝试。
+  4. nonce 257：用 reconcile_not_onchain 依据（错误原文 + latest=pending=257 + 无 hash）把 UNKNOWN 收敛为"未上链 / 被拒"终态，证据入 journal；若有任何疑点保留 UNKNOWN。
+  5. 全量回归 + 新机暂存演练（含新 estimateGas 闸）全 PASS → 同 SHA ≥65 min 复验 → c2 复核 → `[ESCALATE]`，一级终审后拟 v6 原文（窗口仍至 10/16 23:59Z）。
+- 期间不得再激活；原长录制按 feedguard 退避恢复。
+
+## 一级 2026-10-13T17:40Z：顾问裁决（ADVISOR_REPLY_20261013_CN.md）+ 一级同意 → 停 C039→v6，改 PROBE-LITE
+- **停**：C039→v6 重型路线。已在跑的 luna 任务收尾即止，不再演练 / 复验 / 拟 v6。只保留两条结论进新发送器：动态 `estimateGas×1.3 ≤ 60000`；每笔显式路由、无任何回退。
+- **新派 PROBE-LITE**（codex luna high，真实交易代码例外；本单只写代码 + dry-run，**不签名不发送**）：
+  1. 独立发送器 ≤150 行（不 import controller / feed / 账本模块），零值自转账，唯一探针 EOA，单路由由参数显式指定（`rh_official` / `blockrazor_us`）。
+  2. 模式：`--dry-run`（只读 estimateGas + 构造交易，不签名）；`--send N --interval 30`（顺序发送）。
+  3. 每笔记录：本机 NTP 校时的发送时刻、请求与原始响应、tx hash、receipt（块号、块内 index、gasUsed、effectiveGasPrice、L1 费）。
+  4. 闸：gas_limit = ceil(估算×1.3) 且 ≤60000；max_fee ≤0.05 gwei、priority ≤0.001 gwei；nonce 取链上 pending；单进程锁；累计 gas ≤\$1、总笔数 ≤100；**任何错误 / 超时 / UNKNOWN 立即停，不重试、不回退、不跳 nonce**；不接 feed、不碰录制与控制器、不读 secrets 内容以外的东西。
+  5. 交付：源码 + 单测（含"错误即停""无回退""gas 上限""笔数 / 金额上限"）+ 新机 `--dry-run` 实测（rh_official 与 blockrazor_us 各 1 次 estimateGas，不签名）。今天内 `[ESCALATE]`，一级审后拟**信封式**授权原文给用户。
+- RH 其余（C036 爆发期权、家庭节点抽样）按顾问降为只读待命：已在跑的作业跑完即止，不再派新单。

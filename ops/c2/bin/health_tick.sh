@@ -13,7 +13,7 @@ ssh -i ~/.ssh/aws-rh.pem -o IdentitiesOnly=yes -o ConnectTimeout=10 -o BatchMode
 now=$(date +%s)
 out(){ printf "%-4s %-20s %s\n" "$1" "$2" "$3"; }
 n=$(ps -eo comm= | grep -cx r040-rust-feed)
-f=$(ls -t ~/ohio_research/*/recording*/feed-*.jsonl.gz 2>/dev/null | head -1)
+f=$(ls -t ~/ohio_research/*/recording*/feed-*.jsonl.gz ~/ohio_research/*/feed-*.jsonl.gz 2>/dev/null | head -1)
 if [ -n "$f" ]; then
   ns=$(zcat "$f" 2>/dev/null | tail -1 | python3 -c 'import sys,json
 try: print(json.loads(sys.stdin.read())["recv_wall_ns"])
