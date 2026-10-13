@@ -102,3 +102,4 @@
 | 2026-10-13T13:31:41Z | AVAX C017终产物独立离线核验 | agy gemini-3.8-flash-medium短单默认档 | wt-c2nevm-nrf-audit-20261013 / PID51150 / 守护51670 / 20min约13:51Z | RUNNING零RPC；21622块/556失败/307差分/fee归属与三问 | AVAX_RESUME_AUDIT/SPEC.md |
 | 2026-10-13T13:43:07Z | AVAX C017离线核验验收 | agy medium一次+二级<30行核验小修/实际复跑 | 51150/51670退出 | PARTIAL_ACCEPTED_FINAL；21622块/556失败1.612489749AVAX；307差分通过，全扣/OURnetUNKNOWN；待命 | REPORT-C028-AVAX-C017-OFFLINE-ACCEPTANCE.md |
 | 2026-10-13T13:44:16Z | ND-F日内健康与有效覆盖快照（自主§6，距05:55快照8h） | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID62620 / 守护63359 / 20min约14:04Z | RUNNING零RPC；有界seg2快照+已验脚本/费用抽样，采集3769684仍在跑 | REPORT-C029-NDF-HEALTH-DISPATCH.md；NDF_HEALTH_1345/SPEC.md |
+| 2026-10-13T13:48:38Z | 用户13:52Z执行器断线回退新令 | 二级核协议末节/近1h短单日志 | NDF62620/63359仍在途 | APPLIED：同任务断2或本线1h断>=2直接codex luna high，理由agy 断线回退；质量仍medium→high；当前未触发 | REPORT-C030-AGY-DISCONNECT-FALLBACK.md |
