@@ -3,6 +3,7 @@
 > 本会话：worktree `art-handoff-docs-7271a6`（一级），ART 工作树 `onchain-arbitrage-research-b5afe3`（分支 `claude/onchain-arbitrage-research-b5afe3`）。**时间一律先取 `date -u`，不得估算**（本会话曾把 16:0x–16:2xZ 误记成 17:40–18:45Z）。用户时区 UTC+8，常在手机上；给用户的东西用中文、大白话、可直接粘贴的原文。
 
 ## 0. 接手第一步（发现与本文不符，先报用户再动手）
+0. **先读顾问指令 `docs/onchain-research/ADVISOR_DIRECTIVE_20261014_CN.md`（用户委托），按其第二部分 B.1–B.12 执行；B.0 的 6 项须用户决定，一级只准备原文。** 其中与本文冲突处以该指令为准（如节点 10/16 04Z 到期规则、Base 取消"平静日 ≥3 条"前置、V3 10/21 前仅 ≤5 条路线闸门）。
 1. 对账：`tmux ls`（c2-liq / c2-gen / c2-nevm = codex gpt-6.1-sol；t2-liq / t2-c112 = codex luna）；转发器 `pgrep -fl bin/t2-relay` = 92250；ART tip（交接时约 `0ab91633`，二级持续提交）。
 2. **重挂一级后台件**（随会话消失）：
    - patrol：`t1-patrol <alerts.jsonl 当前行数>`（用户已在 settings 放行 `t1-patrol` / `t1-delivwatch`；包装脚本在 `~/.local/bin/`，固定 STRICT、三条线、30 min 空闲、1800 s 心跳）。**每次触发后立即重挂**——本会话两次忘挂，漏看 c2-gen 一条 ESCALATE 约 5 h。
