@@ -20,3 +20,4 @@
 | 2026-10-13T08:00:33Z | T108今日槽位验收：14raw/SHA/UTC/分页完整，Suilend10events/7tx、NAVI53/53tx；估值UNKNOWN；NAVI经济性18303仍跑 | REPORT-C010-T108-ACCEPTANCE.md |
 | 2026-10-13T08:07:56Z | NAVI初轮TRIGGERED$6402.06复算通过；经济结论有gas双扣/伪成本等一次失败，升agy high28998/守护29329二轮；可达净收益/本金暂UNKNOWN | REPORT-C011-NAVI-FIRST.md |
 | 2026-10-13T08:21:14Z | NAVI触发两轮收口：69raw hash/复算通过，cashflow$6402.06已含gas；我方可达净收益与token本金UNKNOWN；结网基建0至11/30/执行待命。AVAX/ND续跑 | REPORT-C012-NAVI-FINAL.md |
+| 2026-10-13T10:45:01Z | AVAX3823134请求预算40000停止exit1，无最终result；N-R维持UNKNOWN待命；派agy medium20080/守护20359离线核验完整子窗，不新增RPC | REPORT-C013-AVAX-BUDGET-STOP.md |

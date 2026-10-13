@@ -76,3 +76,5 @@
 | 2026-10-13T08:07:56Z | NAVI触发medium初验 | agy gemini-3.8-flash-medium一次；review.py实际复跑 | 18303/18624退出 | PARTIAL_ACCEPTED指标；FAIL经济结论一次：gas双扣/无来源净区间与节点价/赞助误认/单策略成本倒挂 | NAVI_REVIEW/agy-medium.log；REPORT-C011-NAVI-FIRST.md |
 | 2026-10-13T08:07:56Z | NAVI触发二轮最终修正 | agy gemini-3.8-flash-high（同任务medium经济结论一次真实验收失败，见上行） | wt-c2nevm-nrf-audit-20261013 / PID28998 / 守护29329 / 截止09:10Z | RUNNING纯离线；两轮后部分接受UNKNOWN，不第三轮 | NAVI_REVIEW/SPEC-R2.md,agy-high.log |
 | 2026-10-13T08:21:14Z | NAVI触发二轮最终验收 | agy high（medium经济结论一次失败后升档）+二级源/本线复跑 | 28998/29329退出 | PARTIAL_ACCEPTED_FINAL；触发模型YES/新人复现及可达净收益token本金UNKNOWN；WATCH基建0/执行待命；不第三轮 | REPORT-C012-NAVI-FINAL.md；REPORT-NAVI-TRIGGER-20261012.md |
+| 2026-10-13T10:45:01Z | Avalanche六小时普查退出初验 | 二级原log/manifest/目录核验 | U26D3823134退出；exit1/40000请求到顶/10:37:15Z | PARTIAL_BUDGET_STOP；无result.json，不作完整窗口判定 | REPORT-C013-AVAX-BUDGET-STOP.md |
+| 2026-10-13T10:45:01Z | AVAX缓存离线核验/完整子窗可行性 | agy gemini-3.8-flash-medium默认档 | wt-c2nevm-t108-audit-20261013 / PID20080 / 守护20359 / 截止12:00Z | RUNNING零新增RPC；stage3覆盖/经济数/预算补齐计划 | AVAX_FINAL/SPEC.md,agy-medium.log；REPORT-NC_AVAX.md |
