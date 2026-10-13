@@ -1,0 +1,13 @@
+[DONE] 一级11:54Z S0候选心跳停更诊断：活跃大批次回退定价，不触发卡死重启（2026-10-13T11:57:49.231608+00:00）
+- 11:54:05核pipeline2133741主线程hrtimer_nanosleep、watchlist线程futex等待，S0 continuous908277仍在；pipeline.log空不能单独判正常。
+- 候选HB11:37:01 loop12735/running/offset65638；11:37:03 offset文件已移130672、line_count168，对应observer恢复后的168行批次；observer仓位文件大小130672。
+- 源码candidate_loop在处理整批new_positions之前save_offset，逐pos缓存不命中调用run_pricer_for_position；整批for结束才write_heartbeat。新批次回退报价使HB长时间不刷新。
+- 活跃证据：checkpoint_52551026_0x669b68ae_0x84b4422b 11:54:11/head52551549；0xff0f2bd5_0x74513519 11:54:26/head52551557；0xff0f2bd5_0xa85f4f52 11:56:08/head52551608，前两项state liquidatable。同批checkpoint数量16→17、链头在新读数中推进。
+- rpc_log.requests_sent 11:54为11081→11:56:01为11182（+101），新请求实际推进；watchlist HB11:53:17/ok。不能判卡死，也无当前10min GateTrip暂停证据。
+- 小时闸：远端SharedRpcGate源码hour_cap环境默认2400；C112_*环境键不存在，hour_sends仅内存/不落盘，精确rolling当前数UNKNOWN，不能拿累计11081当当小时预算。
+- candidate GateTrip路径会先写s0_candidate_loop.alerts.jsonl与HB gate_tripped再wait600；当前alerts文件不存在、HB仍running；结合新checkpoint/RPC进展，不支持已被2400闸暂停。将来仍可能触闸，不预测永远无暂停。
+- 本轮未停启任何进程、未改生产代码/限额/offset/资金；一级只在确认卡死后授权按start_pipeline.sh恢复，此条件未满足。实际S0两进程存在，未重启故无须重挂首条守护。
+- 重启风险：offset已先移整批尾端，而仅17个checkpoint不能证明168行全部完成；此时重启会跳过内存未完成部分。保留现批处理及原始数据。
+- 原始probe-1/2/3/4在/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-stall-20261013；remote源码SHA watchlist bf8209418aa49b25aa7d82731d0feee4fc1a4a207288a1ada1c74a69c14f0a19，candidate cb8d405997027fa4e0bee97fad5ba92b2798feb584249fbb38b6fec9e241ff0c。
+- 本地参考tools/base_liq/research/s0_candidate_loop.py:390先移offset、:415逐pos循环、:552整批后HB；watchlist_precompute.py:61/77小时闸；远端片段probe-2已存，不仅依据ART版本断言。
+- 后续小修任务待P1并发槽释放：候选批内写进度HB、停止/时间预算与offset确认顺序，修复必须保留未处理行可恢复，不删市场/候选/查询或放宽限额；当前不在生产加补丁。

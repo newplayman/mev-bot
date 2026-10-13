@@ -221,3 +221,6 @@
 | 2026-10-13T11:43:45.273869+00:00 | OBS-PERF-REPLAN验收 | agy medium/c2纠错 | 89806/91074已退出 | PARTIAL：Base2s/块，拒空事件省HF；新P1一级11:32明确范围不属旧同spec第三轮 | REPORT-OBS-PERF-REPLAN-ACCEPT.md |
 | 2026-10-13T11:43:45.273869+00:00 | OBS-PERF-P1-CODE | agy gemini-3.8-flash-medium（新P1默认档） | 独立wt-gen-observer-perf-p1；65416 PPID1/守护65734 PPID1；截止13:00Z | RUNNING：c158基线range logs/同块HF/adaptive MC3/主动gap4000/全HTTP事前计账；local/mock无RPC生产；最终两机30min<150截止10/14 00Z | SPEC-OBS-PERF-P1-CODE-CN.md |
 | 2026-10-13T11:43:45.273869+00:00 | OBS-PERF-P1-DIAG | agy gemini-3.8-flash-medium（新P1默认档） | 合法gap-probe wt；65429 PPID1/守护65737 PPID1；截止12:30Z | RUNNING：两机61点/1800s独立head/cursor+免费dRPC诊断；所有HTTP<=200含失败/官方页，共享原限速、不碰S0/生产/key2 | SPEC-OBS-PERF-P1-DIAG-CN.md |
+
+| 2026-10-13T11:57:49.231608+00:00 | S0候选HB停更诊断（一级11:54） | c2小范围核实 | pipeline2133741/continuous908277原在 | DONE：168行批次逐仓位回退，checkpoint16→17/RPC+101；非当前卡死/2400暂停；不重启 | REPORT-S0-CANDIDATE-HB-STALL.md |
+| 2026-10-13T11:57:49.231608+00:00 | S0批内HB与未完成批次offset恢复纪律 | agy medium待P1并发槽释放 | QUEUED | 待修：循环心跳整批才写、offset先移可在异常重启漏未完成行；本地/mock后生产需一级，不放宽RPC限额/丢仓位 | REPORT-S0-CANDIDATE-HB-STALL.md |
