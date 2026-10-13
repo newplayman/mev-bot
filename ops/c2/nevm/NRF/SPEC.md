@@ -1,7 +1,7 @@
 unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
 
 # GOAL
-Write `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/REPORT-NR-FLASH-FEASIBILITY.md` (Chinese, <=130 lines): for each of 6 chains — Polygon 137, PulseChain 369, Base 8453, Arc 5042, HyperEVM 999, Monad 143 — decide whether a chain-agnostic cyclic-arbitrage executor can run with ZERO capital using flash loans / flash swaps, or needs a small inventory, or large capital. The user's rule: if capital is required, the project is shelved. DO NOT write executor code. No trading, no keys, no funds.
+Write `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c2nevm-nrf-20261013/ops/c2/nevm/REPORT-NR-FLASH-FEASIBILITY.md` (Chinese, <=130 lines): for each of 6 chains — Polygon 137, PulseChain 369, Base 8453, Arc 5042, HyperEVM 999, Monad 143 — decide whether a chain-agnostic cyclic-arbitrage executor can run with ZERO capital using flash loans / flash swaps, or needs a small inventory, or large capital. The user's rule: if capital is required, the project is shelved. DO NOT write executor code. No trading, no keys, no funds.
 
 # QUESTIONS PER CHAIN
 1. Flash liquidity that exists on-chain: Balancer V2 Vault flashLoan, Uniswap V2-style flash swap (pair.swap with data), Uniswap V3-style pool.flash(), Aave V3 flashLoanSimple, Morpho Blue flashLoan, others. For each source give: contract address, fee, which tokens / depth. A source counts only if VERIFIED (see method) — otherwise write UNVERIFIED and exclude it from the conclusion.
@@ -20,3 +20,10 @@ Top: summary table (chain x {verified flash sources + fee, share of observed cyc
 
 # CONSTRAINTS
 Never delete anything; only create the report and a scratch dir ops/c2/nevm/NRF/work/ for scripts. No secrets. Do not modify any existing file. Numbers must come from data or verified calls; otherwise UNKNOWN.
+
+# EXECUTION AND EVIDENCE CLARIFICATIONS (2026-10-13 c2-nevm)
+Executor: codex gpt-6-luna high. Work only in this isolated worktree. No delegation, background shells, trading, signing, deployments, wallets, keys, RH nodes, deletion, paid services, cron/service changes, or modification of shared ART files. Do not commit; report git status and input SHA256. All scratch on external disk; Mac numeric work must be streaming/light (<300MB); substantial analysis goes to U26D with nice 10 and <=3GB. Finish foreground research and write report plus reproducible analysis script/JSON and raw RPC evidence in ops/c2/nevm/NRF/work/.
+Missing source/path evidence implies UNKNOWN / 证据不足, never automatically 需少量库存 or 需大额本金. The three verdict labels apply only when supported; otherwise explicitly use UNKNOWN.
+Zero token inventory is not zero money: list gas float separately. Pool token support and positive balance alone do not prove executable flash liquidity or successful atomic arbitrage. Distinguish candidate upper bound from proven atomic-compatible share; pos/pools/types alone do not show ordered execution or required principal. No >=50% feasibility claim without adequate token/depth/path/reentrancy evidence; current RPC depth does not prove historical depth.
+Flash methods must be verified from primary official docs/source as well as deployed code/view calls; read-only view calls cannot prove callbacks. Obtain primary source URLs with browse/search tools if available or fetch official docs/source read-only; label unsupported fee/function claims UNVERIFIED. Limit RPC exactly as above, retain request/response timestamp/chain/method and count. 403/429 stop that chain immediately. Separate observation-derived bot gas burn from our hypothetical capture share/unknown failure rates.
+Deadline checkpoint: 2026-10-13T07:40Z. If unable to finish, still deliver partial report with explicit UNKNOWN and blockers, preserving evidence.

@@ -11,3 +11,4 @@
 | 2026-10-12T17:50Z | c2-nevm 接续:PID 全核对存活;base2 首窗验收(<$150/h 孤例);PulseChain 次级普查已起(U26D);Polygon/Avalanche 待其完成后依次排 |
 | 2026-10-12T19:45Z | base2 次窗验收→Base 放弃定案;PulseChain 中期 ≈$545/日(trimmed,刚过线,top3 81%),阶段3 跑完 ETA 20:40Z;ND-F 10/12 net>0=0 |
 | 2026-10-13T03:10Z | Polygon 终判放弃(top1合约0.89,≈$20/h);Avalanche 已派 agy,次级普查队列最后一条 |
+| 2026-10-13T05:29:52Z | codex 接续：交接 PID 核验存活；NRF luna-high5516+守护6043；N-E新口径准备完成；AVAX/ND-F续跑 | REPORT-C004-RESUME.md |

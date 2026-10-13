@@ -62,3 +62,5 @@
 | 2026-10-13T05:20:00Z | N-R 成本口径复核(用户 05:00Z 新规:按链全队分摊,年化专用成本>全策略年均收益才关停) | 二级直接计算,无执行器;REPORT-NR-RECHECK.md 汇总表加列+§5 | - | 8 条链现状日常成本均 $0(U26D 共用+免费 RPC),无一触发关停;专用节点情景下 HyperEVM/Monad 无法承担 $6.1k/年 | REPORT-NR-RECHECK.md §5 |
 | 2026-10-13T05:25:00Z | 执行器切换+守护重起(用户 05:28Z) | 二级→codex sol,三级→luna high,不再派 agy/Haiku;本线守护全部用 daemonize.py(新会话)重起:Avalanche 守护 94269、ND-F 守护 94273、Midnight 提醒 94277、NAVI 日跑 94294;旧 5459/95021/43278/62152 已停 | - | DONE | guards/daemonize.py,HANDOFF_20261013T0520Z.md |
 | 2026-10-13T05:25:00Z | NRF 零本金可行性(一级 05:15Z) | spec 已写(NRF/SPEC.md)、数据已拷;**未派**(用户令不再派 agy;待新二级改 luna high 派) | - | PENDING_DISPATCH | NRF/SPEC.md |
+| 2026-10-13T05:29:52Z | NRF 零本金可行性 | codex gpt-6-luna high（用户最新执行层指定） | wt-c2nevm-nrf-20261013 / PID 5516 / 守护6043 / 截止07:40Z | RUNNING；初次启动5093缺launch脚本已修复 | NRF/luna-high.log；验收后带回 REPORT-NR-FLASH-FEASIBILITY.md |
+| 2026-10-13T05:29:52Z | N-E 新口径终裁准备 | 二级报告/只读核实 | watcher62104；10/14 07:00Z | PREPARED；旧 ABANDON_PROXY 标签失效，收益 UNKNOWN 不能当0 | REPORT-NE-FINAL-PREP.md |
