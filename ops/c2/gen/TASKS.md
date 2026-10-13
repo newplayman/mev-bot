@@ -237,3 +237,9 @@
 
 | 2026-10-13T13:27:57.782482+00:00 | OBS-PERF-P1-CODE-R2两轮收口 | agy high/c2独立30tests+84KB真实Gate clockmock | 12564/13686退出；R2 4e2e446b→二级3line最终a01d5f40 | PARTIAL ACCEPT：PRE/raw/real408/everypoll本地已证；30/.227s、84k→42k×2/188decoded；wholeblock事务/hash/旧c158等价未证，不部署/不第三轮同spec | REPORT-OBS-PERF-P1-CODE-R2-ACCEPT.md |
 | 2026-10-13T13:27:57.782482+00:00 | OBS-PERF-P1-STAGE-PREP | agy gemini-3.8-flash-medium（独立验证准备默认） | 合法gap-probe wt只harness；47762 PPID1/守护48620 PPID1；截止14:00Z | RUNNING：只写Mac660s只读driver/2000PRE/RSS300/独立head+receipt，禁真正RPC/后台长跑，二级审后自行起 | SPEC-OBS-PERF-P1-STAGE-PREP-CN.md |
+
+| 2026-10-13T14:05:55.559525+00:00 | P1-STAGE-PREP47762与serial-stage57742验收 | c2实反例/raw重算 | 均退出 | PREP REJECT假PASS；实跑FAIL lag2→166/18点633s，PRE339齐/raw全对，未换U26D | REPORT-OBS-PERF-P1-STAGE-ACCEPT.md |
+| 2026-10-13T14:05:55.559525+00:00 | S0-BATCH-PROGRESS-R2收口 | high37599/c2独立26tests | 37599/38026退出 | PARTIAL ACCEPT研究证据，剩余fsync/journal/半行/exactlyonce未过，独立WT留候选，不部署不第三轮 | REPORT-S0-BATCH-PROGRESS-R2-ACCEPT.md |
+| 2026-10-13T14:05:55.559525+00:00 | S1-SMOKE-EXEC-R3一级13:52新范围 | codex gpt-6-luna high（真实发送代码例外） | 70083 PPID1/guard71178；deadline16:00Z | RUNNING：250新预算只读至签前、共享限速/ledger续作/15depth；旧超100不重置；全PASS后原文ESCALATE一级，禁签发 | SPEC-S1-SMOKE-EXEC-R3-CN.md |
+| 2026-10-13T14:05:55.559525+00:00 | C112研究主源切新机一级14:02 | c2小修/rsync核 | 新sync78107/backup78102/exitwatch2981 PPID1 | DONE：主目录run_7d新机2684789，备份独立目录U26D599177，缺口仍UNBACKFILLED，不动production/S0 | REPORT-C112-PRIMARY-NEW-MACHINE.md |
+| 2026-10-13T14:05:55.559525+00:00 | OBS-LOG-CURSOR新架构一级14:02 | agy gemini-3.8-flash-medium（默认独立新范围） | 77080 PPID1/guard77753；deadline15:00Z | RUNNING：getLogs cursor＋清算异步receipt/pending持久、feeUNKNOWN不算完整，local/mock/raw回放；不得自跑联网或部署 | SPEC-OBS-LOG-CURSOR-CN.md |
