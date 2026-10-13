@@ -12,3 +12,6 @@
 - journal15:36 SHA f16c9599970e9fe0eaf78d3b3e068ee648e6001d3b7c48f2eeecacec66cf6fc9。外置c2liq/c039-readonly-20261013/audit-snapshot.json保存15:45公共投影（错误原文/nonce/C006/锁/guard/文件stat，无key或lease token），动态文件后续可变。
 - C039 spec已送t2-liq codex luna high资金例外，gas估算/无implicit回退/nonce收尾/新SHA全回归+真65min；reportwatch60437/17:45deadline60445。旧C03865min不继承，一级终审后拟v6，c2不下批次指令。
 - C036-HIST两次传输失败35434(500/grpc2)、44358(Remote end closed/grpc2)，零交付/WT675d617e；用户13:52规则“agy断线回退”codex luna high58789，退出59963/16:03deadline59972，验后另后台。当前退出待验，不凭退出完成。
+
+- 后续录制恢复：c2于16:09:47Z独立核2983926/2983928/2983937存活，c020-r039-recovery-20261013T1550Z gzip3s由6792363→6825772B，guard2/6、单lease2983928、无ban。15:45未恢复为当时快照，现已收尾；c2未启停。
+- 一级17:40/17:55已停止C039→v6推进，现产物仅收尾，不续演练/65min/拟v6；改PROBE-LITE代码+静态dry-run。C036完成代码单部分验收后转只读待命，不再启动后台。
