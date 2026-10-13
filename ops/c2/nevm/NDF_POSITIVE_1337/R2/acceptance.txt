@@ -1,0 +1,100 @@
+================================================================================
+ACCEPTANCE REPORT: NDF_POSITIVE_1337 R2 HIGH SHORT-TASK
+================================================================================
+Agent Role: agy gemini-3.8-flash-high (R2 High Audit)
+Execution Time UTC: 2026-10-13T14:12:00Z
+Target Sample: Block 48435936 / 2026-10-13T13:37:39Z / Asset @207 / Record #2503
+
+1. PROVENANCE & SHA256 INTEGRITY
+--------------------------------------------------------------------------------
+Input Files & Checksums:
+- SUMMARY.json:
+  Path: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/NDF_HEALTH_1345/SUMMARY.json
+  SHA256: a6c983b1e93e7aa5acb1c117f188c03c2f3b1a54ae291c21f04d7e8c4ceef807 [MATCH]
+- Snapshot Prefix JSONL:
+  Path: /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_initial_stat_prefix.jsonl
+  SHA256: 5578967578d2d78141f46fa8fecc80e166806c766406f98f8c23706bf32778a8 [MATCH]
+- Collector Source Script:
+  Remote: /home/u00/mev-research/nevm/ndf/nd_hl_passive_f.py
+  SHA256: 43dcdc96a5c850fbbc0a209cb67b67eb794329008b792aecf628499d157b6234 [MATCH]
+- Original Medium Report:
+  Path: ops/c2/nevm/NDF_POSITIVE_1337/REPORT.md
+  SHA256: abca5bd4f58c7178fab8bf12c5e1b0ea570d812882f6fdbab5d2c0947d5890c1 [PRESERVED UNTOUCHED]
+
+2. TEMPORAL ALIGNMENT, DUAL AGES & PINNING CAUSALITY
+--------------------------------------------------------------------------------
+- Target Block: 48435936, timestamp 13:36:17Z
+- Core Orderbook Timestamp: 1791898578347 (13:36:18.347Z)
+- Core vs Block Alignment: 13:36:18.347 - 13:36:17.000 = 1.347s (aligned within single-block threshold)
+- Dual Age Decoupling:
+  * prequote_age_ms = 753.142578125 ms (calculated at line 750 after Core book fetch, BEFORE Quoter call)
+  * publish_age_ms = 80730.307102 ms (80.730s from Core book to capture_utc/publish at 13:37:39Z)
+- stale Flag Semantics:
+  * stale=false reflects prequote age (<2000ms threshold) at Quoter call dispatch time.
+  * It does NOT certify freshness at publish time (80.73s later).
+- Quoter Pinning Chain in Source Code:
+  * Line 753: pool_slot0(c, pool["address"], hex(block))
+  * Line 754: executable_pool_quotes(c, pair, pair.get("v3_pools",[]), book, hex(block))
+  * Line 341: quote_v3(client, pool, token_in, token_out, pool["fee_units"], raw_amount, block_tag)
+  * Line 315: evm_call(client, pool.get("quoter_v2",V3_QUOTER_V2), data, "v3_executable_quote", block_tag)
+  * Line 188-189: rpc(client, "eth_call", [{"to":to,"data":data}, block_tag], tag)
+  * Intended Block Tag: '0x2e30bc0' (48435936)
+- Raw eth_call RPC Payload Verification:
+  * Manifest stream limit and unextracted raw request logs yield UNKNOWN for wire payload matching.
+  * In accordance with strict guidelines, lack of wire raw log is recorded as UNKNOWN; no failure cause is fabricated.
+  * Causal conclusion of medium ("80s stale core paired with new DEX") is disproven; historical states are aligned (1.347s gap).
+
+3. ARITHMETIC RE-VERIFICATION & LEG SPECIFICATION
+--------------------------------------------------------------------------------
+- Selected Target Quote Units: 200 (200 & 300 are multi-depth levels of one measurement, not 2 independent opportunities)
+- Legs:
+  * DEX Leg: Sell 2.46578720256441856 HYPE (18 dec) -> Receive 201.124907 quote units (6 dec)
+  * Core Leg: Buy 2.4657872025644187 HYPE -> Actual Fill Cost = 200.59425471581804 quote units
+- Denominator: Core cost 200.59425471581804 quote units
+- Gross Spread: +0.53065228418196 quote units (+26.454012 bps)
+- Reference Core Fee (7.0 bps): 0.14041597830107263 quote units
+- Estimated EVM Gas: 97638 * 102045666 / 1e18 = 0.000009963534736868 HYPE
+- Gas Cost in Quote Units: 0.0008090340388695611 quote units (0.040332 bps @ 81.1995 native px)
+- Nominal Net Profit: +0.3894272718420178 quote units (+19.413680237 bps) [RE-VERIFIED PASS]
+- Currency Definition: Nominal quote units, NOT USD; USD parity unverified; NOT an achievable net lower bound.
+- Continuity Burst Clarification:
+  * In positive_continuity_burst (line 383-384), first Core book age reached 80732.62ms (>2000ms threshold).
+  * Burst aborted with status UNKNOWN due to stale prequote book; this is NOT a failed re-measurement.
+  * Flanking samples (#2501 #2502 #2504 #2505) negative does NOT equal permanent route invalidation.
+
+4. SECTION 1 THREE QUESTIONS
+--------------------------------------------------------------------------------
+- Q1 Incremental Fixed Annual Cost: $0.00 USD (Shared existing U26D node, public free RPC/API).
+- Q2 Illustrative Prefunded Capital Requirements:
+  * Core Domain: 200.734670694 quote units (Actual fill cost 200.594254716 + ref fee 0.140415978).
+  * EVM Domain: 2.465787203 HYPE base spot + estimated gas 97638*102045666/1e18 HYPE (~0.00000996 HYPE).
+  * Unfounded 0.01 HYPE recommendation REMOVED.
+  * Does NOT constitute empirical inventory proof, large inventory demand, or capital authorization.
+- Q3 Flashloan & Joint Rollback:
+  * EVM flashloan relief for Core principal and cross-domain joint rollback are UNKNOWN based on available sources.
+  * Marked UNKNOWN rather than asserting impossibility solely based on disparate domains.
+
+5. LAYERED VERDICTS & DISPOSITION
+--------------------------------------------------------------------------------
+- Measurement Arithmetic: PASS
+- Historical Observation: PASS_OR_UNKNOWN (Core vs Block delta 1.347s, code pin hex(block), raw wire match UNKNOWN)
+- Realtime Capturability: UNKNOWN (Publish age 80.73s, net interval unproven)
+- Continuous Reproducibility: UNKNOWN (Burst aborted due to stale book, unmeasured)
+- Route Action: READ_ONLY_CONTINUE (Maintain 7-day passive monitoring, no early route termination, no executor build)
+- Operational Note: Recommend offline daily report to include publish_age_ms diagnostic metric; no running collector code modified.
+
+6. SCRIPT VERIFICATION EXECUTION
+--------------------------------------------------------------------------------
+Command: python3 ops/c2/nevm/NDF_POSITIVE_1337/R2/verify.py
+Exit Code: 0
+Output:
+[PASS] SHA256 integrity check passed.
+[PASS] SUMMARY.json sample fields verified.
+[PASS] Arithmetic verification (gross 26.454 bps, net 19.414 bps, nominal diff 0.389427 quote units) passed.
+[PASS] Temporal alignment confirmed: Core vs Block delta = 1.347s; prequote_age = 753.1ms; publish_age = 80.730s.
+[PASS] Source code block-tag pinning verified (lines 188-189, 315, 750, 753-754).
+[PASS] Section 1 three questions parameters strictly verified (Q1=0, Q2=200.73467 quote units, Q3=UNKNOWN).
+[PASS] Layered verdicts validated (no fabricated causal FAIL).
+[PASS] 5-sample continuity confirmed (isolated positive among 4 negative samples).
+ALL R2 HIGH VERIFICATIONS PASSED SUCCESSFULLY.
+================================================================================

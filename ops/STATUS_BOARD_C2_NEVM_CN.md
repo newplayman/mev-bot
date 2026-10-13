@@ -37,3 +37,5 @@
 | 2026-10-13T13:54:03Z | ND-F修正13:44Z快照3649records/3637fresh/1正19.414bps，continuity UNKNOWN；有效段间gap15.4min；实际Core金额分母复算通过，接专项 | REPORT-C031-NDF-HEALTH-ACCEPTANCE.md |
 | 2026-10-13T13:55:39Z | 日内健康验收后接正样本专项：agy medium72893零RPC20min；核首book旧/重取时序、Core实际金额200.594费用分母与双腿本金，不提前终判 | REPORT-C032-NDF-POSITIVE-DISPATCH.md |
 | 2026-10-13T14:06:08Z | ND-F正样本算术通过但medium因果失败：Quote固定旧块/prequote age，不可称旧Core配新DEX；升agy high79267/79687零RPC20min补raw核证，收益仍UNKNOWN | REPORT-C033-NDF-POSITIVE-FIRST.md |
+| 2026-10-13T14:17:55Z | ND-F正样本两轮收口：状态时差1.347s，发布age80.73s；source pin链通过/raw UNKNOWN，名义差0.389427quote非可达收益；接离线publish-age分母诊断 | REPORT-C034-NDF-POSITIVE-FINAL.md |
+| 2026-10-13T14:20:14Z | 接新任务离线发表年龄分母：agy medium88638/88964，零SSH/RPC20min；固定前缀与旧3642数值分母对齐，不第三轮wire核查，不动collector | REPORT-C035-NDF-PUBLISH-AGE-DISPATCH.md |

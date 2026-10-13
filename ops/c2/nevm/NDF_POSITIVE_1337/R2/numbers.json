@@ -1,0 +1,150 @@
+{
+  "schema": "NDF_POSITIVE_1337_R2_NUMBERS_V1",
+  "audit_version": "R2_HIGH",
+  "audit_utc": "2026-10-13T14:10:00Z",
+  "input_provenance": {
+    "summary_json": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/NDF_HEALTH_1345/SUMMARY.json",
+      "sha256": "a6c983b1e93e7aa5acb1c117f188c03c2f3b1a54ae291c21f04d7e8c4ceef807"
+    },
+    "seg2_samples_initial_stat_prefix_jsonl": {
+      "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/seg2_samples_initial_stat_prefix.jsonl",
+      "sha256": "5578967578d2d78141f46fa8fecc80e166806c766406f98f8c23706bf32778a8"
+    },
+    "source_script": {
+      "remote_path": "/home/u00/mev-research/nevm/ndf/nd_hl_passive_f.py",
+      "sha256": "43dcdc96a5c850fbbc0a209cb67b67eb794329008b792aecf628499d157b6234"
+    },
+    "medium_report_original": {
+      "path": "ops/c2/nevm/NDF_POSITIVE_1337/REPORT.md",
+      "sha256": "abca5bd4f58c7178fab8bf12c5e1b0ea570d812882f6fdbab5d2c0947d5890c1"
+    }
+  },
+  "sample_identification": {
+    "target_record_index": 2503,
+    "block_number": 48435936,
+    "block_hex": "0x2e312e0",
+    "asset_id": "@207",
+    "publish_utc": "2026-10-13T13:37:39.079692+00:00",
+    "capture_utc": "2026-10-13T13:37:39.077307+00:00",
+    "start_utc": "2026-10-13T13:36:16.887048+00:00",
+    "block_timestamp_utc": "2026-10-13T13:36:17+00:00",
+    "core_orderbook_time_ms": 1791898578347,
+    "core_orderbook_time_utc": "2026-10-13T13:36:18.347000+00:00"
+  },
+  "temporal_alignment_and_ages": {
+    "core_relative_to_block_seconds": 1.347,
+    "prequote_age_ms": 753.142578125,
+    "publish_age_ms": 80730.307102,
+    "burst_first_core_book_age_ms": 80732.624512,
+    "collector_stale_flag": false,
+    "stale_flag_semantic_explanation": "Flag evaluates prequote age (753ms < 2000ms threshold) right before Quoter eth_call; it confirms freshness at query dispatch time, but cannot be treated as freshness at publish time (80.73s later)",
+    "dex_quote_pinning_evidence": {
+      "source_lines": "nd_hl_passive_f.py:753-754 passes hex(block) to pool_slot0 and executable_pool_quotes; 341 passes to quote_v3; 315 passes to evm_call; 188-189 formats eth_call with block_tag",
+      "intended_block_tag": "0x2e30bc0",
+      "raw_request_match_status": "UNKNOWN",
+      "raw_request_match_note": "Code proves intended block tag pinning; raw RPC payload match is UNKNOWN due to streaming limit and unextracted logs; failure cause not fabricated"
+    }
+  },
+  "arithmetic_verification": {
+    "size_edges_explanation": "200 and 300 quote unit levels are multi-depth levels of the same measurement, not independent opportunities",
+    "selected_target_quote_units": 200,
+    "side": "sell_base",
+    "execution_direction": "Sell HYPE on HyperSwap V3 (DEX), Buy HYPE on HyperLiquid L1 (Core)",
+    "dex_amount_in_base": 2.4657872025644187,
+    "dex_amount_out_quote": 201.124907,
+    "core_filled_base": 2.4657872025644187,
+    "core_cost_quote_units": 200.59425471581804,
+    "denominator_quote_units": 200.59425471581804,
+    "nominal_gross_profit_quote_units": 0.53065228418196,
+    "gross_bps": 26.454012101879183,
+    "reference_core_fee_bps": 7.0,
+    "reference_core_fee_quote_units": 0.14041597830107264,
+    "quoter_gas_estimate": 97638,
+    "gas_price_wei": 102045666,
+    "estimated_gas_hype": 9.963534736868e-06,
+    "native_quote_price": 81.1995,
+    "gas_cost_quote_units": 0.0008090340388695611,
+    "gas_cost_bps": 0.04033186493878887,
+    "nominal_net_profit_quote_units": 0.3894272718420178,
+    "net_bps": 19.413680236940394,
+    "usd_parity": "UNVERIFIED (quoted in nominal quote units, USD parity not guaranteed)",
+    "achievable_lower_bound": "NOT_AN_ACHIEVABLE_LOWER_BOUND"
+  },
+  "five_sample_sequence": {
+    "sequence": [
+      {
+        "index": 2501,
+        "utc": "2026-10-13T13:35:25.702785+00:00",
+        "block": 48435878,
+        "net_bps": -39.82523114766142
+      },
+      {
+        "index": 2502,
+        "utc": "2026-10-13T13:36:10.541408+00:00",
+        "block": 48435924,
+        "net_bps": -38.120417750802225
+      },
+      {
+        "index": 2503,
+        "utc": "2026-10-13T13:37:39.079692+00:00",
+        "block": 48435936,
+        "net_bps": 19.413680236940394
+      },
+      {
+        "index": 2504,
+        "utc": "2026-10-13T13:37:44.571616+00:00",
+        "block": 48436019,
+        "net_bps": -36.52454330376845
+      },
+      {
+        "index": 2505,
+        "utc": "2026-10-13T13:38:07.521529+00:00",
+        "block": 48436043,
+        "net_bps": -54.69335992381775
+      }
+    ],
+    "context": "Isolated positive sample flanked by negative observations; prior/subsequent negative samples do NOT prove permanent route invalidation",
+    "continuity_status": "UNKNOWN",
+    "continuity_reason": "positive_continuity_burst aborted because prequote book aged 80.73s relative to burst execution time (>2000ms stale limit); this is stale burst abort, NOT a failed re-measurement"
+  },
+  "section1_three_questions": {
+    "q1_extra_fixed_cost_annual_usd": 0.0,
+    "q1_rationale": "Shared existing U26D allocation and free public RPC/API; research incremental fixed annual cost is strictly 0",
+    "q2_prefunded_capital_requirements": {
+      "core_l1_quote_units": 200.7346706941191,
+      "core_l1_breakdown": "Actual fill cost 200.594254716 + reference fee 0.140415978 = 200.734670694 quote units",
+      "evm_base_units": 2.4657872025644187,
+      "evm_gas_hype": 9.963534736868e-06,
+      "gas_formula": "97638 * 102045666 / 1e18 HYPE",
+      "unfounded_buffer_recommendation": "REMOVED (unfounded 0.01 HYPE recommendation removed; illustrative quote sizing must NOT be treated as empirical inventory proof, large inventory demand, or capital authorization)",
+      "capital_authorization": "NONE"
+    },
+    "q3_sensitivity_and_atomicity": {
+      "core_fee_sensitivity": "Net bps decreases 1.0 bp per 1.0 bp Core fee increase (breakeven at 26.41 bps Core fee)",
+      "gas_sensitivity": "Low (0.0403 bps impact)",
+      "evm_flashloan_core_relief": "UNKNOWN",
+      "cross_domain_joint_rollback": "UNKNOWN",
+      "atomicity_reason": "Existing evidence does not demonstrate cross-domain joint rollback or flashloan funding across Core/EVM; marked UNKNOWN rather than asserting impossibility based solely on disparate domains"
+    }
+  },
+  "verdict_layers": {
+    "measurement_arithmetic": "PASS",
+    "historical_observation": "PASS_OR_UNKNOWN",
+    "realtime_capturability": "UNKNOWN",
+    "continuous_reproducibility": "UNKNOWN",
+    "route_action": "READ_ONLY_CONTINUE"
+  },
+  "operational_recommendations": {
+    "offline_daily_report_enhancement": "Recommend adding publish_age_ms (capture_utc - response_time_ms) diagnostic metric to offline daily reporting",
+    "source_code_modification": "NONE (no running collector code modified in this task)"
+  },
+  "c2_final_boundary": {
+    "expected_block_tag": "0x2e312e0",
+    "original_hex_typo": "0x2e30bc0 equals48434112, corrected; wire payload still UNKNOWN",
+    "source_hash_matches_parent_excerpt": true,
+    "historical_joint_execution": "UNKNOWN; timestamp offset/source pin intent do not prove matched executable states",
+    "real_time_our_net_interval": "UNKNOWN",
+    "round_policy": "two rounds partial final; no third raw-pin task"
+  }
+}
