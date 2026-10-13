@@ -38,3 +38,4 @@
 | 2026-10-13T05:39:23Z | c2-gen | C-OBS-STALL：二级核新机处理块52526187不前进；agy medium独立会话PID18414/守护18807已派（首17138无交付重起）。冒烟luna继续，旧授权模板撤为待实测草稿；生产恢复待一级裁决。 |
 | 2026-10-13T05:56:26Z | c2-gen | 首轮冒烟BLOCKED（114/100复跑通过但功能未齐）；发现实际正确合约配置候选~/base/c112/repo/tools/base_liq/sender/s1_config.live.json。OBS首版REJECT（漏链头receipt403）；R2 agy medium PID42062/守护42934已派，10min实跑与条件部署顺序已钉。 |
 | 2026-10-13T06:58:43Z | c2-gen | OBS-R2核心部分接受5c41774a；小修后final c15806a9复验agy medium84134/守护86300（生产仍未动）。S1冒烟发送路径例外luna high85612/守护86304已接续；两项在跑，key2禁用。 |
+| 2026-10-13T07:41:40Z | c2-gen | U26D终版1463113→599177已换/gap17307块显式记账；生产408/fresh=false已ESCALATE，30min观察agy5680，未更换新机。S1 R2部分接受9f6d5eb9；新完整smoke任务luna11498已派，100预飞/独立开关/三项实证，不实际签发。 |
