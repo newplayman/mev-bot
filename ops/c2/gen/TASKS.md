@@ -260,3 +260,7 @@
 
 | 2026-10-13T15:49:17.099768+00:00 | OBS-LOG-CURSOR R2 serial-stage45928退出验收 | c2原始21点/账689/双端receipt重算 | 45928/46601退出 | PARTIAL：10min性能PASS/lag2→96/max96/637.924s；吞吐.353<chain.500、30min稳态UNKNOWN；348raw齐+2NET无响应，源f33部分接受，非728同版，不自动部署 | REPORT-OBS-LOG-CURSOR-STAGE-ACCEPT.md |
 | 2026-10-13T15:49:17.099768+00:00 | STATE-RPC-TRANSPORT-BENCH独立新性能实验 | agy gemini-3.8-flash-medium（默认；新79KB传输profile，非第三旧spec返修） | 59834 PPID1/guard62649 PPID1；deadline16:05Z | RUNNING：只prepare/mock gzip wire与紧凑请求比照、不改observer/原遗留队列；root核后≤20原2000池689起/余1311，禁key2/私有host限速/reset | SPEC-STATE-RPC-TRANSPORT-BENCH-CN.md |
+
+| 2026-10-13T16:20:46.015674+00:00 | 一级16:12/16:13Z优先裁决与运输59834收尾 | c2生产冻结/独立mock6/6 | 59834/62649退出 | DONE离线部分接受；不新增RPC/observer吞吐待命；S0实际loop12736非输入行、提前offset到338行EOF/525mainnet.base.org | REPORT-T027.md / REPORT-STATE-RPC-TRANSPORT-BENCH-ACCEPT.md |
+| 2026-10-13T16:20:46.015674+00:00 | S0-P0-PROGRESS新生产故障 | agy gemini-3.8-flash-medium（默认新scope） | 91512 PPID1/guard92223；deadline10/13 17:15Z | RUNNING：生产7文件冻结基线，逐仓<=120/UNKNOWN持久/逐仓offset/525剔除/2400与429限速原封；二级验收后一级预授权start_pipeline重启，不touch908277 | SPEC-S0-P0-PROGRESS-CN.md |
+| 2026-10-13T16:20:46.015674+00:00 | S1-SMOKE-EXEC-R4一级16:13Z窄范围 | codex gpt-6-luna high（发送代码例外） | 92220 PPID1/guard92226；deadline10/14 02:00Z | RUNNING：只spend API排除flag与0.50反例+回归，不重开R3全spec；通过直接auth原文ESCALATE，SHA/65min条件保留，禁签发/RPC | SPEC-S1-SMOKE-EXEC-R4-CN.md |

@@ -1,0 +1,10 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+Do NOT use run_in_background / background shells; run everything in the foreground and finish.
+三级codex gpt-6-luna high，真实发送代码例外；一级16:13Z明确开R4窄范围，截止2026-10-14T02:00Z，尽快完成。二级只审查，三级不签名/广播/部署/真钱/私钥/钱包访问/生产写入/SSH/联网/key2。只local/mock，单进程<300MiB、临时/fixture外置、不删除、不提交、不动他人branch/ART、不派下级。
+WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-s1-settlement-accounting-20261013
+DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-exec-r4-20261013
+R3-R2冻结证据=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-exec-r3-20261013/r2；旧WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-s1-smoke-exec-r3-20261013（只读）。新WT已复制旧WT候选四文件：sender/prelaunch_check/test_sender/test_prelaunch_check，senderSHA6e8a26205cadfb2863ff97aa9d463fe4ade579347be9e575a14f1058cbdc2274。先核基线与冻结manifest。
+范围严格只有 spend API 漏计费用 + 回归测试：settle设置 _exclude_fee_tx_hash 用来排除本笔计算prior，但从未清掉；二级原$0.50反例已写fees与stop文件，smoke_prior_spend_usd却返回0。证据R3-R2/parent-review/receipt-fee-countercheck.json。通过无持久副作用的参数排除或try/finally清理实现：计算本笔prior时不重复；settle成功/超费raise/selector异常等所有出口后公开spend API必须包含已经真实写入的费用；同tx重复settle/restart不重复算，多个tx与已有ledger合计正确。不要扩展损益账重构/CLI续作/其它旧R3残余；这些按一级部分接受裁决附注，不第三轮全spec返修。
+不得更改$0.03单笔、$0.10累计、<=3笔、15个后续块、早退gasUsed<130000、0xddeb79ba、LIVE=false smoke独立开关、余额40/净亏-10、日闸普通20+崩盘30=50、production配置更低$4不得抬高、免费端点<=1rps、原250预算52已用不reset。不要网络预飞，R3-R2真实52raw只是签前静态/只读检查证据；按PROTOCOL新末节，未有>=1真实最小交易上链不得叫发送演练通过。
+测试先重现旧0.50结果0，再修后实际settle出口返回0.50，另外正常<0.03/两笔累计/同tx幂等/超累计断路后包括全部费用/restart从持久fees恢复/异常时无排除flag遗留。不能只测试独立sum函数绕settle。fixtures长期保留DATA，避免unlink/rmtree/TemporaryDirectory删除。
+相关全量sender/prelaunch测试：R3-R2已96/OK，artifact在R3-R2/artifact-cache/out，设置C112_FOUNDRY_OUT该外置目录，不为找源码遍历整库/编译新artifact。记录实际测试命令/尾行/出口码，交小diff、四文件SHA/blob、新manifest、REPORT-S1-SMOKE-EXEC-R4.md<=40行和tests.stdout。原实际productionconfigSHA95628b0c7512412c2b77b43386a330371532b44d77e60e05e226451c53f6c756不变。不要自己写用户已授权/启动sender；二级验收后直接拟授权原文ESCALATE一级，SHA绑定与>=65min复验仍执行条件。

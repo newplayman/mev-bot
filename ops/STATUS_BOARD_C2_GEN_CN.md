@@ -81,3 +81,5 @@
 - 2026-10-13T15:29:59.302099+00:00 OBS-LOG-CURSOR R2网络重试15007独立10+30/OK、136冻结日志missing0/extra0，两轮部分接受；MC同步/backlog/坏queue/driver假PASS残余明确、不第三轮。二级serial-stage45928/46601已起，原2000池339累计/no-key2/720s/RSS300，前301s11点lag2→42，未满窗口不PASS，预计15:34退出后核原始数据；不自动部署。S1发送账本残余仍已ESCALATE，无授权原文/签发，生产/S0保持。
 
 - 2026-10-13T15:49:17.099768+00:00 R2 stage45928已验：21点638s/maxlag96<150/双端txgas-egp-L1-topic一致，689累计PRE/UPDATE齐/key20；但lag2→96与吞吐.353<链.500、2NET无响应raw空、源部分接受，已ESCALATE非同728不自动部署。79KB eth_call228×2.165s瓶颈，独立transport新实验medium59834（16:05）prepare/mock接续；新机主源lag0/U26D备份参考差706，S0/生产/S1授权保持。
+
+| 2026-10-13T16:20:46.015674+00:00 | gen | Base S0/S1优先；S0管线2133741已退HTTP525，提前offset风险已核，新P0 medium91512在跑待验后预授权重启；S1 R4 luna92220只spend修复，过后原文ESCALATE；observer新机主/U26D备，运输mock6/6归档不追加 | REPORT-T027.md |
