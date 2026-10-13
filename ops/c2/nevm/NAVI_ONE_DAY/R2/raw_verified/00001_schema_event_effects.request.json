@@ -1,0 +1,1 @@
+{"query":"query {\n  event_type: __type(name: \"Event\") {\n    fields { name type { name kind } }\n  }\n  effects_type: __type(name: \"TransactionBlockEffects\") {\n    fields { name type { name kind } }\n  }\n}"}

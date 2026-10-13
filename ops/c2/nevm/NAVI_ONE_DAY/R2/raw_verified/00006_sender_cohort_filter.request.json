@@ -1,0 +1,1 @@
+{"query":"query {\n  transactions(first: 5, filter: { sentAddress: \"0xa63573498f634fcbd98193e8982c45c2e1780fb30734a0b32799c00c81885045\" }) {\n    nodes {\n      digest\n      effects { status timestamp }\n    }\n  }\n}"}

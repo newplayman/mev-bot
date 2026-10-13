@@ -125,3 +125,5 @@
 | 2026-10-13T16:28Z | NAVI medium初验 | agy medium84033 + 二级状态/账本实查 | 84033/85339退出 | PARTIAL；HF缺口保留，缺status不得算failed；一次质量失败非断线 | REPORT-C043-NAVI-ONE-DAY-FIRST.md |
 | 2026-10-13T16:24:55Z | NAVI一天任务质量二轮限额实际probe | agy gemini-3.8-flash-high（medium一次质量失败） | PID2696 / 守护6915 / 15min总限约16:40Z | RUNNING公开只读≤10次，计入同600/day账；未取得HF/失败证据不造0；整体10/14 16:05:40Z后待命 | NAVI_ONE_DAY/SPEC-HIGH.md |
 | 2026-10-13T16:34Z | ND-F high二轮最终验收与停止 | agy high2686 + 二级AST/SSH exactPID核停 | 2686/6907退出；3769684/3769677已退出；截止guards收尾 | PARTIAL_FINAL/USER_STOPPED；主循环无quote不作smoke、不第三轮；测试TemporaryDirectory违约ESCALATE | REPORT-C044-ND-REPAIR-FINAL-STOP.md |
+| 2026-10-13T16:38Z | NAVI实际probe两轮最终部分验收 | agy high2696 + 二级remote全9rawSHA/ledger/字段实核 | 2696/6915/2730376已退出 | PARTIAL_FINAL；9calls真实/间隔10.006s；PTB未查、2月事件非当日、历史HF不可得未证 | REPORT-C045-NAVI-PROBE-ACCEPTANCE.md |
+| 2026-10-13T16:37:49Z | NAVI唯一一天已知sender实际采集阶段 | agy gemini-3.8-flash-medium默认短单 | PID14483 / 守护14630 / 15min约16:53Z | RUNNING；同600/day账已9，新单≤50/累计≤59，真实PTB/explicit失败/日内分页覆盖；不延整体截止 | NAVI_DAY_CAPTURE/SPEC.md |

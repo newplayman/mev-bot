@@ -1,0 +1,22 @@
+# [DONE] NAVI 单日只读公共探针审计报告 (R2 PROBE_REPORT)
+- **任务与截止**: NAVI_ONE_DAY_R2 | Deadline: 2026-10-14T16:05:40Z (UTC严格检查，不顺延，无新线)
+- **执行环境与资源**: U26D (PID=2730376, nice 10, RLIMIT_AS=3GiB硬限, 0.1rps/间隔>=10.0s)
+- **执行时间(UTC)**: 2026-10-13T16:32:02.460Z 至 2026-10-13T16:33:13.766Z (耗时71.3s，无本地时区混标)
+- **预算与账本**: 本次Probe预留执行9 calls (<=10授权cap) | 总预算已用9/600 (剩余591 calls) | 4xx/429触发: 0
+- **账本哈希与路径**: U26D `/home/u00/mev-research/nevm/navi_one_day_20261013/request_manifest.jsonl` (SHA256: `b8b3421b8d8d110e6f6b4dc01ff48546829d211199c71f7c40e06bed68edb19e`)
+- **Schema Introspection (PRB_01/02)**:
+  - `Event`字段: `contents`(MoveValue), `eventBcs`, `sender`, `sequenceNumber`, `timestamp`, `transaction`, `transactionModule`
+  - `MoveValue`支持`json`; `Transaction`暴露`digest`, `effects`, `transactionJson`, `signatures`
+- **清算事件 Payload 铁证 (PRB_03)**:
+  - 真实事件json: `{"collateral_amount":"6676704","collateral_asset":5,"debt_amount":"5663","debt_asset":10,"market_id":"0","sender":"0xcb4a...","user":"0xeeb8...","treasury":"394532"}`
+  - 核心结论: **确证无任何 Health Factor 字段**；公网端点无借款人历史HF序列，**指标严格判定为 UNKNOWN / PUBLIC_FIELD_UNAVAILABLE**，严禁造delay=0。
+- **PTB与失败交易检索 (PRB_04/05)**:
+  - 真实成功tx `BXuseA8SuT9dHr2E8smzwggMgEhw9ZFJbbSRbnieggtv` effects.status=SUCCESS，具备commands/effects
+  - 清算者Cohort `0xa635...` 历史5笔交易全部为SUCCESS；修正常规判定，无明确FAILED状态；全网失败PTB总量判定为 **UNKNOWN**。
+- **Checkpoint 起止锚点整日验证 (PRB_06/07)**:
+  - CP 332984963: `2026-10-11T23:59:57.700Z` (距整日-2.3s) | CP 333357405: `2026-10-13T00:00:01.999Z` (距整日+2.0s)
+  - 链上真实时间戳完全闭环覆盖历史完整日 `2026-10-12`，整日边界成立非伪造。
+- **头寸对象可读性 (PRB_08)**: 核心Storage `0xbb4e...` 仅能读取当前版本(1046455426)，公开端点无法回溯历史快照。
+- **后序方案与状态定调**:
+  - 方案储备: 剩余591次预算可在同deadline内用于针对Top 5清算者开展单日分页检索(Known-Cohort)，但鉴于HF不可测，清算延迟指标已确认为不可行。
+  - 状态定调: 探针完成，指标以 **UNKNOWN / PUBLIC_FIELD_UNAVAILABLE** 严格收口；任务保持待命，不随意自启长期collector，不提前宣布SHELVE，交由父级裁决。

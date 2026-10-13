@@ -1,0 +1,1 @@
+{"query":"query {\n  move_value: __type(name: \"MoveValue\") {\n    fields { name type { name kind } }\n  }\n  tx_type: __type(name: \"Transaction\") {\n    fields { name type { name kind } }\n  }\n}"}
