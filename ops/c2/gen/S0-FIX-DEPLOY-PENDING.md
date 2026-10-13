@@ -39,3 +39,8 @@
 - 测试（c2 复跑）：sender `Ran 106 tests … OK`；S0 `98 passed in 2.90s`。
 - **部署 S0 到新机时文件清单要扩大**：除 5cdffa34 的三个文件外，还要 `research/opportunity_generator.py`，以及**新文件 `tools/base_liq/collateral_policy.py`**（S0 和 S1 都要 import，漏传会在 import 时直接崩溃）。部署前先备份新机上的 opportunity_generator.py。
 - S1 授权原文要重钉的 blob：s1_gates.py **db83bb28**（原 ae8b7229）、collateral_policy.py **b04631ce**（新增）；sender.py e343de46、s1_config.live.json 27c64459 不变。
+
+## 接续更正（2026-10-13T05:33:33Z）：P7-v5 已验收；生产部署分开记
+- 旧“1356875 / 未部署”描述属历史状态。交接记载新机 S0 管线已由他人在04:32Z更新至d78d4d5e；本轮只读 ps 核实2133741存活，未复核生产文件blob，不扩大为本轮部署证明。
+- P7-v5 本地代码验收提交2f95849a：S1 106/S0 100，原始注册表30/30；weETH地址/pausable放宽、日闸20/30/50。
+- S1 新版生产目录未覆盖；当前仅派luna high在新机独立暂存目录演练到签名前。候选blob须经二级验收合入并重钉，不把暂存当生产部署。
