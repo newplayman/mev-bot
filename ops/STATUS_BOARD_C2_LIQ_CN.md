@@ -70,3 +70,4 @@
 - C036-POP：截止部分并R046，SQLite875/938056、937181待处理，STALE_HEAD退出无续跑；基准43/28/27/16已区分，原23/频率/q UNKNOWN；已ESCALATE。C038-L feed去重只读短单agy medium23621在途。
 - 一级15:10Z历史trace闸修订已派C036-POP-HIST agy medium35434：≤head−100/非初始重同步；实时闸保持。先23+top、随机2000窗口/CI，20min脚本单后另后台，未起全量。
 - C038-L feed审计部分接受：原5终止/10超时，RH主动全日精确数UNKNOWN；离线摘要11PASS不改生产。C036-HIST35434服务500/grpc2零交付，同medium44358重试至15:42Z，再断线直接luna high。
+- v5只读核HTTP200 intrinsic gas too low；BR skip同C020误标/C006同wallet锁空state未证双发；15:45录制0已ESCALATE。C039代码只读派t2-liq luna high；C036两断线回退luna high58789已退出待验。

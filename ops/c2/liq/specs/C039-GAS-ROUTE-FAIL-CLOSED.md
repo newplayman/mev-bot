@@ -1,0 +1,13 @@
+# C039 资金路径代码/只读收尾任务（一级15:45Z；codex luna high例外）
+交t2-liq既有资金代码执行器，三级codex gpt-6-luna high。仅代码、测试、只读收尾核验、隔离演练。本单不是批次指令/真钱授权；实际签名/发送/生产feed或录制操作不属本单，由用户本人原授权与一级既有恢复流程约束。禁止新发任何交易字节、读取secret内容、改AGENTS、删除/reset/forcepush/起停节点或绕feedguard。
+先完成用户原v5授权/既有流程中的录制收尾；c2不给接管/开批指令。主工作树及ops/t2/liq/REPORT-C038-L.md/INBOX最后C039自查，保留他人脏文件，资金候选代码不由c2提交；实测输出保存外置盘。
+1 根因与证据：journal L185官方nonce257 SEND_START15:33:56Z，L186 HTTP200/JsonRpcError -32000 intrinsic gas too low、elapsed14.680ms，L188 receipt_timeout30s。signed gas_limit21000；一级eth_estimateGas24042。chain4663预算/报价规则沿用，不再钉静态21000或会过期的gas估算输入。
+2 实际发送端rh_official对实际零转账tx形状只读estimateGas（from/to/value/data/nonce/fee/type一致，必要字段与将签tx一致）。每次签名准备动态gas_limit=ceil(estimate*1.3)，用整数ceil避免浮点；正整数/有效RPC/来源验证、gas_limit≤hard60000，否则fail-closed。实际缓存签名绑定chosen gas及估算证据，报价/余额预留使用动态chosen gas且硬60000保证最坏gas预算。估算/价费变化使证据不足或比率<1.2时拒，不自动突破cap/换route。24042例应为31255。
+3 演练新增实际rh_official同形状estimateGas闸，动态gas_limit≥estimate*1.2且≤60000，证据原RPC/形状/SHA/ chosen gas；演练不key/sign/broadcast/external feed、不获取/释放生产feed/wallet锁，不改任何生产config路径，新旧PROBE_STOP等C038-L51闸不能弱化。虚mock不代真实只读estimate实证。
+4 路由彻底fail-closed：route_arms=[rh_official]只考虑这一条，不访问/预热/提交/限流/记录任何其他发送路由；显式失败后只有限只读reconcile，不fallback、不重发/推进下一nonce。消除所有implicit default多路由分支或用明确授权边界拒绝，并消除假SKIPPED_THROTTLE。
+  c2独立原码证据：冻结runner SHA139819…1215–1217条件是BR不在selected且非r046模式，即写旧last BR SEND_START<6s；该行同C020 run_id且实际只1官方SEND_START，因此这条skip本身不是实发BR或实际回退证明。报告需逐个调用/分支核是否考虑其他route，纠正过强文案但执行一级“移除回退路径/无其他route记录”要求。
+5 测试：estimate24042→31255、边界ceil/hardcap超限、无效/未知/错误RPC、缓存tx gas绑定、动态余额/gas预算、实际同形状≥1.2闸；官方明确拒绝/429/网络未知后 calls仅官方1次，其他路由无calls/no SKIPPED/no THROTTLE、无新nonce；合并已有跨日ledger/报价区间300s/窗口10/16/生产路径与wallet flock/哨兵并集回归，不弱化测试。
+6 nonce257收敛：只读原错误原文、两端latest=pending=257、signed hash0xaaa96df7569a531661150f3fc133bc6eb6009650a353ace6f377de71f2bdbcba transaction+receipt查无、无别的发送route；证明explicit拒且无竞争send后用reconcile_not_onchain终态证据。若疑点UNKNOWN保留。生产journal收尾写回仅在t2用户本人原v5收尾授权明确涵盖时按该原授权执行；否则形成待写记录+NEED-APPROVAL，不擅自清理/释放nonce、不删旧UNKNOWN，不借一级编码任务作资金授权。
+7 冻结新controller/runner/transport/fund module/gas policy/config/generator/manifest/test所有SHA（完整39+新增项）。新机隔离stage全量回归+含新gas闸演练PASS；首轮完成UTC后真实墙钟≥3900s，同所有SHA第二预飞PASS。旧C038-L4833s/旧SHA不继承，不用伪时钟代真实。timer必须正确从远端复制原日志/summary（已知Mac -f远端路径bug不得复用），记录原日志SHA、闸/routes/ key/sign/feedfalse，校验SSH rc及完整JSON；挂计时器退出守护，返回准确PID/最早复验UTC。
+8 检查C006 watcher与C020是否共享同一nonce全程runner_lock/probe-wallet flock；若不一致/能双发送即ESCALATE，只读报告不改/停C006。录制恢复是否写入/唯一feedlease/退避计数附原始证据。实际执行权限只认用户本人，不向其他路由发鉴权探测。
+交ops/t2/liq/REPORT-C039.md（首标签、≤40行），全部diff/具体路径/完整SHA/日志与退出码/两轮时间/nonce终态证据/录制状态；通知c2→c2复核[ESCALATE]一级终审后才拟v6（窗口仍10/16 23:59Z），本单不拟用户原文/不签发/不自行扩scope。
