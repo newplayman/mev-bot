@@ -80,3 +80,7 @@
 - 2026-10-13T18:04Z c2验收：capture high55197第二轮部分接受，native−80ETH反例拒真实fill/经济r/KEEP；V2激活48h预算修正独核10PASS、source provider部分，真实dispatch在受控luna跑；Probe系统解释器缺包已定位既有venv0.13.7可用、录制路径纠正实际增长，t2尚未StageA，c2无批次指令；流式时延适配medium8890在跑。03:30Z五项汇总仍待整体实证。
 
 - 2026-10-13T18:24Z PROBE-LITE StageA首笔官方真上链独核，fee436535610000wei与前后块余额差严格同，StageB在跑（11已结算快照非最终）；SOURCE-DISPATCH316b4a31部分接受，同SHA漏同步已final6/bin补证，SOURCE-PROOF在luna测；测量agy8890断连零产物，medium23650重试。零c2签发/批次令。
+
+- 2026-10-13T19:08Z 本人探针信封61笔三路真上链且独立余额桥残差0，nonce latest=pending318/LIVE false已一级认可；19Z18小时data join成为最高优先medium57147，19:45终报。测量4e91f144/24PASS二轮partial，不第三轮；V2真slack725145c6部分已证，官方trigger ingress还缺，luna新agent后台继续，零生产启停/新feed。
+
+- 2026-10-13T19:35Z：Lite61真实join录制最早观测表已独核，②③因果与全栈差距UNKNOWN；V2 typed cause ba22315b离线部分验，生产reader接线/真outcome现金桥在途，LIVE未放行。

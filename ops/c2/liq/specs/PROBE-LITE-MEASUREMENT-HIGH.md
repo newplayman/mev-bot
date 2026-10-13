@@ -1,0 +1,9 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+你是agy gemini-3.8-flash-high；medium23650实际代码首轮质量失败，故升high（8890仅首次传输失败，不是本轮断线回退）。WT wt-liq-probe-measurement-20261014，baseline a435bdd8由c2冻结三级未提交产物。聚焦离线测量真实性第二轮≤20min：只改tools/probe_lite_measurement.py、test/report，禁止改sender/资金/nonce/LIVE/老capture，禁止RPC/WS/keys/节点机或生产启停，禁止删除文件/AGENTS/reset。轻量test<300MB外置；真实小时录制尚无合法同源metadata时保持UNKNOWN，别另挑10-11旧录制说已接真实新probe。
+已独跑12PASS但反例 c2liq/probe-lite-measurement-20261014/c2-counterexamples.json：gap位于send1s→recv1.1s之间(1.025→1.03)却JOINED100ms；无录制绑定的fake-manifest仅写BOOT_A/source_id便JOINED；P4BOOT_B且decision5s>send2.01s也CALCULATED110ms。三者必须拒，不仅标签写UNKNOWN实际数值仍计入。保留原证。
+修复要求：1 manifest必须逐录制源/文件绑定（path/id+SHA或受证prefix长度/SHA、clock/boot/run、时间范围、来源），recording_paths参数真实参与核验；不能任意manifest顶层boot覆盖所有行，更不能clock_run_id当boot_id。缺绑定UNKNOWN。
+2 gap覆盖需明确证据窗口/source/clock/起止范围覆盖目标区间，不得仅路径存在/空文件就声称全覆盖。判断[send,firstrecv]及[trigger,opponent]整个区间是否与gap交叉，包含端点/内部；段外gap不污染另一已认证完整窗口。坏gap/坏行/覆盖边界缺失/序列或ordinal gap需UNKNOWN。未知字段不得当0或完整；无recv wall/seq不得JOINED“first”。
+3 P4 sample必须feed<=decision<=send、非负int/非bool、与所对应probe/route同clock/boot/window/source（不能混BOOT_B）；单独不同机器仅在明确相对时长且已证校准/可比条件下分开输出，不伪称同域全栈。缺actual样本保留UNKNOWN，合成需标SYNTHETIC并验证多组件分布，禁止直接相加分位数。
+4 对手腿数与因果需要具体逐腿列表和独立证据引用/对应hash/source/window；legs_verified=true/legs_evidence=true或[{},{}]不是证明。只能统计有证匹配，不按邻近猜因果。真实受证标签尚缺时UNKNOWN。
+5 卷积当前Cartesian无界，P4样本无上限；给严格内存/样本/组合上限或有说明的可复现有界经验抽样（输出是否approx/seed/样本数），不可堆10000x10000列表OOM。所有samples、gap列表有界/超限UNKNOWN或拒，不能只测2万无关交易宣称整个工具内存有界。
+新增三c2反例+wrongfileSHA/source/time范围/empty gap no coverage/interval内外gap/错误decision/跨boot混P4/假腿/large-target与有界卷积测试。原正fixture升级独立synthetic证据不弱化负例；12原tests回归stdout+新增实际tests/exit/SHA/counterexample输出存 c2liq/probe-lite-measurement-20261014/high/，所有临时保留不删除。报告 REPORT-PROBE-LITE-MEASUREMENT-R2.md≤30行首标签，实际提交具体自己的文件；超20min列partial/UNKNOWN退出，c2二轮收口不第三轮。
