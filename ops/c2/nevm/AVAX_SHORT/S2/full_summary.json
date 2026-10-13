@@ -1,0 +1,109 @@
+{
+  "stage": "S2_FULL_OFFLINE",
+  "timestamp_utc": "2026-10-13T11:55:47Z",
+  "base_dir": "/home/u00/mev-research/nevm/t106_nc",
+  "raw_dir": "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw",
+  "total_swap_logs": 29592,
+  "total_candidate_txs_across_chunks": 3186,
+  "max_sample_configured": 100,
+  "sampled_candidates_count": 3186,
+  "classification_counts": {
+    "raw_cyclic": 308,
+    "native_value": 1,
+    "missing_tx": 2878,
+    "missing_receipt": 0,
+    "lp_op": 158,
+    "excluded_or_unknown": 2908,
+    "eligible_before_price_suspect_validation": 278
+  },
+  "chunk_range_proofs": [
+    {
+      "chunk_index": 1,
+      "filename": "97277059_97281058.json.gz",
+      "configured_range": [
+        97277059,
+        97281058
+      ],
+      "configured_block_count": 4000,
+      "observed_block_min": 97277061,
+      "observed_block_max": 97281056,
+      "logs_count": 4623,
+      "out_of_chunk_count": 0,
+      "range_consistent": true
+    },
+    {
+      "chunk_index": 2,
+      "filename": "97281059_97285058.json.gz",
+      "configured_range": [
+        97281059,
+        97285058
+      ],
+      "configured_block_count": 4000,
+      "observed_block_min": 97281060,
+      "observed_block_max": 97285057,
+      "logs_count": 4552,
+      "out_of_chunk_count": 0,
+      "range_consistent": true
+    },
+    {
+      "chunk_index": 3,
+      "filename": "97285059_97289058.json.gz",
+      "configured_range": [
+        97285059,
+        97289058
+      ],
+      "configured_block_count": 4000,
+      "observed_block_min": 97285064,
+      "observed_block_max": 97289058,
+      "logs_count": 4999,
+      "out_of_chunk_count": 0,
+      "range_consistent": true
+    },
+    {
+      "chunk_index": 4,
+      "filename": "97289059_97293058.json.gz",
+      "configured_range": [
+        97289059,
+        97293058
+      ],
+      "configured_block_count": 4000,
+      "observed_block_min": 97289072,
+      "observed_block_max": 97293057,
+      "logs_count": 9658,
+      "out_of_chunk_count": 0,
+      "range_consistent": true
+    },
+    {
+      "chunk_index": 5,
+      "filename": "97293059_97297058.json.gz",
+      "configured_range": [
+        97293059,
+        97297058
+      ],
+      "configured_block_count": 4000,
+      "observed_block_min": 97293061,
+      "observed_block_max": 97297045,
+      "logs_count": 4159,
+      "out_of_chunk_count": 0,
+      "range_consistent": true
+    },
+    {
+      "chunk_index": 6,
+      "filename": "97297059_97298680.json.gz",
+      "configured_range": [
+        97297059,
+        97298680
+      ],
+      "configured_block_count": 1622,
+      "observed_block_min": 97297059,
+      "observed_block_max": 97298678,
+      "logs_count": 1601,
+      "out_of_chunk_count": 0,
+      "range_consistent": true
+    }
+  ],
+  "price_suspect_validation": "UNKNOWN (no complete historical price evidence)",
+  "whole_window_usd": "UNKNOWN",
+  "our_net_profit": "UNKNOWN",
+  "evidence_boundary_note": "Cache and range proof only cover raw swap_logs chunk files; API/file existence does not equate to all-chain venues."
+}

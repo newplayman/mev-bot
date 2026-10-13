@@ -1,5 +1,6 @@
 #!/bin/bash
-# NEED-APPROVAL: level1 must approve before using.
+# HISTORICAL PROPOSAL: budget approved 12:00Z with NEW single-worker/rate-gate conditions.
+# Do not execute this original-code variant; START builds the compliant isolated copy.
 # SINGLE approved research run only; no backgrounding, no env secrets.
 set -euo pipefail
 B="/home/u00/mev-research/nevm/t106_nc"

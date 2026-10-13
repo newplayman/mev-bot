@@ -1,0 +1,21 @@
+{
+  "stage": "S2_FULL_OFFLINE",
+  "status": "DONE",
+  "exit_code": 0,
+  "remote_host": "u26d",
+  "remote_scratch": "/home/u00/mev-research/nevm/t106_nc/avax_offline_accept_20261013/short_s2",
+  "remote_pid": 1680943,
+  "start_time_utc": "2026-10-13T11:55:47Z",
+  "end_time_utc": "2026-10-13T11:55:48Z",
+  "command": "cd /home/u00/mev-research/nevm/t106_nc/avax_offline_accept_20261013/short_s2 && ulimit -v 3145728 && nice -n 10 python3 offline_verify.py --base /home/u00/mev-research/nevm/t106_nc --out full --full > full.log 2>&1",
+  "script_sha256": "81ddbc398b27d1e4dde9f5694604fbf9a8a63b54eb949ac765320d387073f0fa",
+  "run_script_sha256": "075670a0cb992a3b835e4029ebb7c36994d26931a8d1f8c0d42d6515d77d3a5d",
+  "full_summary_sha256": "d91ad2108b8440b3a76019cd436063e44667fabc8d3985165c2e0a6fa5e1a67b",
+  "full_txs_sha256": "35a07f41a30c552a205cca60a3ee2a80bb56c74f80cc620754880c47a77b369d",
+  "candidates_total": 3186,
+  "raw_cyclic": 308,
+  "eligible_before_price_suspect_validation": 278,
+  "excluded_or_unknown": 2908,
+  "whole_window_usd": "UNKNOWN",
+  "our_net_profit": "UNKNOWN"
+}

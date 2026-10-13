@@ -86,3 +86,7 @@
 | 2026-10-13T11:58:29Z | AVAX短S1验收 | agy medium一次+二级100candidate原样复跑/小修 | 68485/69210退出 | ACCEPTED_SAMPLE；改版syntax通过，S2先改版preflight；不外推小样本收益 | REPORT-C016-AVAX-S1-S2.md |
 | 2026-10-13T11:58:29Z | AVAX短S2离线全量启动/结果收取 | agy gemini-3.8-flash-medium默认短档 | wt-c2nevm-t108-audit-20261013 / PID77114 / 守护77578 / 20min≈12:15Z | RUNNING；远端后台离线job，jobPID待交付；无新RPC | AVAX_SHORT/S2/SPEC.md,agy-medium.log |
 | 2026-10-13T11:58:29Z | AVAX短PLAN验收/累计55k请求提额 | agy medium一次+二级原source/hash/ledger只读核实 | 68966/69335退出；proposed_resume.sh仅bash-n | PREPARED_NEED_LEVEL1_APPROVAL：累计40k→55k，不重置账本，未执行 | REPORT-C017-AVAX-BUDGET-REQUEST.md；AVAX_SHORT/PLAN/proposed_resume.sh |
+| 2026-10-13T12:10:21Z | C017累计55k获批（用户12:00Z） | 本线批准记录；单worker/第六429403暂停新增条件 | ledger预飞40000，未重置；原proposal不直接执行 | APPROVED_CONDITIONAL；START落实安全闸门后启动 | REPORT-C018-AVAX-APPROVED-PREP.md |
+| 2026-10-13T12:10:21Z | AVAX独立S2离线全量验收 | agy medium短单+二级远端exit0/hash和3186行复计 | job1680943退出，77114/77578退出 | ACCEPTED_PREPRICE：308cyclic/29LP/1native/278eligible；全窗USD/OURnetUNKNOWN | REPORT-C019-AVAX-S2-ACCEPTANCE.md |
+| 2026-10-13T12:10:21Z | AVAX获批START安全前置与启动 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-nrf-audit-20261013 / PID85566 / 守护87442 / 20min上限 | RUNNING；隔离copy单worker/global429403/ledgerfailclosed/mock通过再启动；采集PID待实际交付 | AVAX_SHORT/START/SPEC.md,agy-medium.log |
+| 2026-10-13T12:10:21Z | AVAX冻结S3短汇总 | agy gemini-3.8-flash-medium短单 | wt-c2nevm-t108-audit-20261013 / PID89525 / 守护90961 / 20min上限 | RUNNING纯本地冻结S2，不混获批续跑缓存；净額UNKNOWN | AVAX_SHORT/S3/SPEC.md,agy-medium.log |
