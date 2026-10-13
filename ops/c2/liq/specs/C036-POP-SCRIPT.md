@@ -1,0 +1,18 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+
+# C036-POP 单1：写流式人口/闭环核验器+小样本验证，<=20min，长计算另派后台单
+执行器agy gemini-3.8-flash-medium（新C036-POP任务首次medium），本单截止08:15Z；总人口补证截止14:00Z。
+来源：一级07:55Z裁决，见主仓ops/c2/liq/INBOX.md末节；明确允许amd自有RH节点人口补证及后台长计算，非资金授权。只问：能否提供真正UNKNOWN fail-closed、唯一hash去重、可续跑核验脚本？
+工作树 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-c036-pop-script-20261013；分支liq/c036-pop-script-20261013。交付 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/c036-pop-script-20261013。
+只写新tools/c036_pop_verify.py、tests/test_c036_pop_verify.py和本任务报告；不要复用错误tools/c036_accounting_reviewer.py（在另WT已驳回）。不要改任何资金/发送/签名/nonce/AGENTS/生产/他人文件。
+输入schema二级已实核：amd ssh d3-111-claude，~/mev-research/liq/c036r2/{bursts.csv,candidate_txs_cache.jsonl,receipts_cache.json}已有，零收费/不重扫；RPC只127.0.0.1:8547。candidate单行keys tx_hash/block_number/pair_key/pools；receipt为{tx_hash:receipt_object}的3.45GB大字典；CSV header window_id,pair_key,pair_label,asset_category,start_utc,end_utc,duration_min,start_block,end_block,candidate_tx_count,verified_arb_count,unverified_tx_count,gross_profit_usd,primary_winner_from,primary_winner_to,winner_share。
+CSV真实字段：2366旧正标记/990显式0/12324 UNKNOWN。窗口出现计数1068688不是独立tx。所有窗口同hash只trace一次，关联多个窗口；不得重复计金额/事件，最终人口ID可追踪。
+程序分阶段可续：SQLite(受限cache)或流式追加JSONL作索引/checkpoint；选12324 UNKNOWN窗候选+全部NVDA基准hash+4链样；candidate逐行，receipt大dict真流式decode，绝不能json.load3.45GB/将全candidates收进内存。可用现有依赖，不装工具；缺依赖用stdlib bounded parser，小夹具测试截断/坏JSON/跨chunk。给可靠命令行/阶段边界，启动全量另单，不陪跑。
+核闭环：完整receipt ERC20 Transfer整数净流(明确from/to边界)、callTracer全部成功CALL native跨边界流；errored祖先/DELEGATECALL不重复计。缺trace/字段/腿、格式错、timeout、UNKNOWN价格一律UNKNOWN，禁止默认0。receipt status/gas证据单列；native按before_gas，gas wei另列，正native能抵偿已转value不可无条件tx.value>0拒。
+绝不能“任何ERC20正流入=已证利润”：非起始资产负净流即库存/兑换；所有代币/原生腿完整且非负(扣gas另列)、有正剩余才能标已核闭环；未定价正剩余标闭环但金额UNKNOWN，不杜撰USD。拒聚合器单向兑换(-2mWALLET)。missing native/unknown field/-1库存都要回归。
+四个回归样本来自二级既有JSON，主外置D=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/c036r2/audit/{chain-sample-0631.json,native-trace-sample-0633.json}：6245ea92994f731f96e732690b7c1804493e2ba6ca41087f278d2804ae52c775 native-80ETH；67e4e821c10d521e2fe7ba5a20ea50f21a1fede3df5f668804bdfef3e7f5afba native-66.7；a557045fa443d85554cde95d2f8d0d47c7e3f2b0855f9c6ae610cab4413eb2ef WALLET-2m；b274633269cc663b8a472823e8d96d80fa5fcee3908917df900da7c9460edf59 USDG+8101.149355/NVDAx3L0/native0/gas5437440534000wei。
+基准完整23笔不能硬凑：事件86729116–86745520(宽窗86709912–86751793亦保留)，pair tokensUSDG0x5fc5360d0400a0fd4f2af552add042d716f1d168/NVDAx3L0xf51fb54de60f6e16252e852a5ed0e60b8307606a，两PoolId044011363351aeb1b983654246584dff42bea604bc8141bc20e358cec45699c5及59de14b62a322e317e753fa23a23b72db0b8c4b593649e69ebcef09c456e2718。过滤population_1012只有16行/$25212.5669865，不能称全原始人口。保留所有原candidate事件逐hash再核receipt/trace，优先队列基准，人数不同交差异证据。
+统计仅区分活动窗/经济闭环窗/未知金额/金额分层；有无利润、金额阈值、频率上下区间明确分母，同hash跨pair重复不算收益。每窗时间端点未精准校准则时间证据UNKNOWN。我方engine可达/q不由trace臆造，不报年期望。
+资源：Mac仅编码小夹具<300MB；远端专属~/mev-research/liq/c036-pop-20261013，nice10，单<=4GiB/合<=8GiB，<=16线程，RPC默认并发1(可配置最大2)/有限timeout/缓退避，不重扫，不碰nitro/strata/~/rh/18.191.158.48。每批RH新鲜度syncfalse/head<=10s，否则checkpoint后暂停，不堆重试。运行程序只给自己的进程写/proc/self/oom_score_adj=1000，读回失败即不启动长计算；RSS过限自checkpoint退出，不kill其他进程。
+本单先写PROGRESS.txt，只直接terminal执行小测试；禁止Task/subagent/background shell和等大计算。可SSH复制自有脚本到专属stage做4条真实小样本验证（小脚本进程nice10/oom1000/资源限制），本单不要启动全量。20min未完交partial与准确下单命令，不把计划当完成。
+交REPORT-C036-POP-SCRIPT.md<=30行：脚本SHA/commit/gitstatus、pytest原始日志/exit、小样本证据、后台作业建议命令及checkpoint；下一单负责启动/监控/汇总。只git add自己两文件，英文commit liq: add streaming C036 population verifier；不push/delete/reset/forcepush，不打印args/env值/秘密，不签发/连feed/改服务。

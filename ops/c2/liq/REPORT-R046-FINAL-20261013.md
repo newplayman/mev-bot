@@ -38,7 +38,7 @@
 - 基准块86729116–86745520，精确两池过滤人口16行/16唯一hash、旧profit_usd Decimal合计25212.5669865199684可复算；不能说16全为链证，不能据过滤人口认原23错配。宽窗2301为43候选/旧26标记，原candidate/receipt完整子事件仍UNKNOWN。
 - high1512交付新工具仍缺native证据却判闭环、将UNKNOWN填0；二级实际反例复现后驳回，未合入。接受小CSV分层与既有独立链证，其余UNKNOWN，不继续无限返修。
 - 经济爆发次数/月频率/全人口净金额区间/我方可达份额q仍UNKNOWN，UNKNOWN不折0，不报脚本年期望。链成本按RH全队分摊，保留/结网；样本回放可构造收益不等于实际已实现收益。
-- 证据：REPORT-C036-METHOD-FINAL.md及外置c2liq/c036-method-acceptance-high-20261013/c2-audit.json；链证c036r2/audit/{chain-sample-0631.json,native-trace-sample-0633.json}。已[ESCALATE]一级：是否另补原cache人口/唯一hash及闭环证据由一级裁决，当前不声称C036全量完成。
+- 证据：REPORT-C036-METHOD-FINAL.md及外置c2liq/c036-method-acceptance-high-20261013/c2-audit.json；链证c036r2/audit/{chain-sample-0631.json,native-trace-sample-0633.json}。一级07:55Z已裁决补C036-POP：12,324 UNKNOWN窗口原cache/唯一hash/callTracer闭环、完整基准及金额分层频率，总截止14:00Z；脚本单medium21503<=20min，长计算另后台单。当前不声称C036全量完成。
 
 ## 下一步建议
 1. 用户授权 C020 修复版批次 → 拿到 20 笔排位数据，校正 slack'=1。
