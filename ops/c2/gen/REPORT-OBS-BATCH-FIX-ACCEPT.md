@@ -1,0 +1,14 @@
+[DONE] OBS-BATCH-FIX 首轮二级验收：REJECT-1，第二轮仅本地返修已派（2026-10-13T08:48:57Z）
+- 40206退出，2源码/测试改动；原交付DATA/observer-batch-fix-20261013/REPORT-OBS-BATCH-FIX.md保持原文。不凭DONE或17mock通过判部署合格。
+- 候选blob2a5dc2f892328ff36565acb7b362cdf69dee42e7/SHA7f2aabdf63b3763085fd304201efdf7587fdf0af3e01544578737f10806525fe已命令实核；DATA change.patch/test_output原SHA核相符。
+- 二级独立复跑17tests/0.154s/OK（parent-review/unittest.log），旧13receipt/gaps/no-key2等回归仍通过；新增断言不足，不能当未分包等价与周期心跳证明。
+- 源码新增max_blocks5使批次返回run；这部分方向保留，但无elapsed时间片，昂贵单块/5块长批仍可能>30s；删除caught-up前sleep不能当吞吐或fresh实测PASS。
+- 分包仅MULTICALL_CHUNK_SIZE70，未按真实编码HTTP大小。二级用真实encoder编码70个position calls：calldata17988 bytes/hex35978字符，HTTP body36118 bytes，直接反证报告“HTTP body<30KB”。
+- 新test_chunked...全部响应为同一个32-byte数，真实market结果需要至少6words；未运行未分包基线、未比较market/position/HF/B0/k，也未覆盖跨chunk结果映射。
+- 新run_loop测试不推进时钟，循环<0.001s，10s周期HB分支未执行；仅退出final HB存在，不能证周期head/HB或duration。
+- chunk RPC失败不进cursor成立，但process_block在chunks之前已append morpho_events/计数；报告“整块无状态污染”过度，旧继承重试重复风险仍须说明。decoded长度/结构未逐chunk验证也需补。
+- 102markets205calls分3包，共publicnode1+drpc3/块；按真实间隔1.05s/endpoint、0.56s/host长期吞吐理论上限<=min(1/(3*1.05),1/(4*.56))=0.31746块/s，加head轮询更低，非报告0.238。Base0.5需说明持续大包积压，不能推断付费是唯一办法。
+- 原始反例parent-review/payload-bound-repro.json；单包成功/fixedhex_b的行为可保留，未有免费端点零408或链头实跑证明。
+- 派第二轮OBS-BATCH-FIX-R2 agy gemini-3.8-flash-high53053（首轮medium同任务已失败一次，按PROTOCOL升档），守护54271；仅原独立wt本地代码/mock，禁网络/RPC/SSH/生产。
+- 重点实际body上限/合理请求数/完整distinct字段与unsplit比较/周期真head-HB/stop-duration；两轮仍不足按PROTOCOL部分接受，不派第三轮同spec。
+- 生产U26D599177、新机438283及S02133741/908277本轮未动；原新机裁决仍待一级。S1本地fix45767/守护46482在跑，无追加RPC或真实签发。
