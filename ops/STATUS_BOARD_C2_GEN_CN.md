@@ -126,3 +126,5 @@
 
 | 2026-10-13T23:04:46.360828+00:00 | G1②首轮验收 | medium52025退；12SHA/3样例join/3全集计数+forged反例 | REJECT-1：假市场/负winnerfee仍exit0、旧WT误称现生产；只proxy计数已证 | REPORT-G1-REPLAY-CHAIN-AUDIT-R1-ACCEPT.md |
 | 2026-10-13T23:04:46.360828+00:00 | G1②第二质量轮 | agy high（首medium同任务质量失败） | PID60617/guard60609，23:40Z；原SHA/join/tamper/source时代范围，0签名/RPC/生产，两轮后不第三 | SPEC-G1-REPLAY-CHAIN-AUDIT-R2-CN.md |
+
+| 2026-10-13T23:15:08.264418+00:00 | GraphQL诊断R2两轮收口→新S0实现 | high52009退部分接受；默认medium67601/guard67597新工程 | 23:55Z，只local watch/guard/tests；原生产.56配置已实核，observer1行提案未部署待一级；G1②high60617已退立即验 | REPORT-T047.md / SPEC-S0-GRAPHQL-PROGRESS-FIX-CN.md |
