@@ -16,3 +16,11 @@ R4已正确BLOCKED，无签名/广播/新增RPC；R3账本198/250余52，旧prof
 真实owner/nonce/余额/codehash/L1fee只读预飞由二级在新暂存新profile之后做；三级不SSH/RPC/读任何key。所有测试纯离线持久fixture外置，不TemporaryDirectory自动清理/unlink/rmtree。
 交DATA/REPORT_CN.md<=40行、精确diff/SHA/blob/实际tests.stdout+exit、可复跑mockdriver/边界反例；不要提交/合ART/部署或宣独立复核已通过，二级独立审。需要修改超scope先标UNKNOWN/说明，不能暗改R4 manifest。
 新SHA验收后由c2做独立复核ACCEPT+真实录制golden fixture回放+一次签前只读PASS，不等65min。R5授权原文由c2起草，只差新SHA、300profile/新ledger、R5轮次ID，窗口仍至2026-10-14T23:59Z，提交一级终审后才用户本人t2重贴；本派活不是真钱授权。
+
+## 二级独立复核 REJECT-1（2026-10-13T20:15Z）→同任务第二质量轮
+证据DATA/independent-review，由另一独立luna high实际复现，不再仅跑10专题。继续原独立作者WT，只以下窄修/测试，不部署/不SSH/RPC/签发/删除/夹带B0参数。
+1 sender.py:2182新min(receipt_timeout_s,30)不限smoke，实际非smoke90s配置只跑30.15s/201calls就timeout；改成仅smoke受新poll上界，其他模式保持原配置/循环逻辑。
+2 smoke确认15head立即first t0，每2s到t28只+14，t30+15已无第16次检查，实际settle_receipt入口CircuitBreaker/15head/last28s114。允许第16次head检查并相应deadline，15“块”确认深度仍不变；70路径上界重算（66<=70），receipt轮询仍>=2s，不通过mock第一次直接+15逃避。
+3 validate_smoke_rpc_storage允许raw_dir无marker symlink指向R3marker目标，独立mockclient实际写入R3-target raw。解析resolved路径验证R3/三路径不交叉，不只字符串排除；prelaunch与sender统一同样防护；本地新profile init仍O_EXCL不能覆盖旧ledger。给实际请求入口0writeR3证明。
+4 独立全套111项因旧R3配置期望的approved smoke fixture1error，其他通过；补齐R5相关测试配置而不是删/跳过原功能断言。全量sender测试需完整stdout/exit及实际模块列表；artifact只引用ART已有out pin，不改源码重编。KeepDir持久/no cleanup，别删fixture。
+交新的4源SHA/diff与全部tests原始输出+反例翻转；同第二质量轮，不第三。预算/轮询仍原scope，具体问题已授权修；00:30Z前还需二级独立审与一次只读预飞/原文终审。真实最小交易在用户R5本人重新贴后才补，代码任务不沿R4授权自动发送。

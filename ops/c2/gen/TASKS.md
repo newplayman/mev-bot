@@ -310,3 +310,9 @@
 | 2026-10-13T20:00Z | G2独立审排队更正 | R5新P0优先 | PAUSED_QUEUE/WAIT_R5_PRIORITY；guardian5743已TERM，无G2worker；不是生产停止 | SPEC-G2-CONTRACT-INDEPENDENT-REVIEW-CN.md |
 | 2026-10-13T20:00Z | S0-NATIVE-WAIT-FIX首轮验收 | medium77558退出/二级8tests过 | REJECT-1：过deadline仍commit/原ITIMER被取消；不部署 | REPORT-S0-NATIVE-WAIT-FIX-R1-ACCEPT.md |
 | 2026-10-13T20:00Z | S0-NATIVE-WAIT-FIX-R2 | 首medium实际反例失败后升agy high | QUEUED guard13264 PPID1，95152退出后启、workerPID见DATA/r2；目标20:45Z | SPEC-S0-NATIVE-WAIT-FIX-R2-CN.md |
+
+| 2026-10-13T20:26Z | S1-R5首轮独立验收 | 独立codex luna high /root/r5_independent_review | REJECT-1：非smoke timeout/15poll仅+14/R3 symlink；111=96PASS14SKIP1ERR | DATA/R5/independent-review |
+| 2026-10-13T20:26Z | S1-R5第二质量轮+独立复核 | 原作者luna high shell35564，交付守护35074已结束；独立reviewer续<10min | 作者113/0skip/exit0已交，独立复核RUNNING；未预飞/未合sender，00:30Z | DATA/R5/independent-review-r2 |
+| 2026-10-13T20:26Z | S0-WATCH-408修复R2有界验收+更新 | high95152退出+二级≤30行补边界、生产guard集成68测 | 8c1a5694；3185242→3300845，offset132226不退；watch新轮仍待观测 | REPORT-S0-WATCH-408-PROGRESS-FIX-R2-ACCEPT.md |
+| 2026-10-13T20:26Z | S0 408源更新10min监视 | 原生SSH只读47938 PPID1，不新RPC | RUNNING；20样本30s，核candidate/watch HB/offset，不冒quote PASS | DATA/408/r2/network-retry-1/parent-review/deploy |
+| 2026-10-13T20:26Z | S0-NATIVE-WAIT-FIX-R2已启动 | 首medium反例失败后high25337 PPID1 | RUNNING；队列/退出守护13264，deadline20:45Z；未合/部署 | DATA/native-wait/r2 |
