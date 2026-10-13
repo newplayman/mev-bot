@@ -1,0 +1,50 @@
+{
+  "task": "ND-F Fresh Quote Repair Candidate R2 Smoke & Validation Plan",
+  "review_guard": {
+    "offline_pure": true,
+    "parent_review_required": true,
+    "stop_existing_collector_3769684_before_smoke": true,
+    "modify_guard_control": "FORBIDDEN (parent launcher only)"
+  },
+  "remote_target": {
+    "ssh_host": "u26d",
+    "ssh_note": "STRICT ALIAS u26d ONLY; NO LAN INTERFACE OR 192.168.1.100 ALLOWED",
+    "remote_code_target": "/home/u00/mev-research/nevm/ndf/repair_candidate_r2.py",
+    "remote_config_path": "/home/u00/mev-research/nevm/ndf/CONFIG_F2.json",
+    "isolated_out_dir": "/home/u00/mev-research/nevm/ndf/R2_SMOKE",
+    "isolated_ledger_file": "/home/u00/mev-research/nevm/ndf/R2_SMOKE/persistent_ledger.json"
+  },
+  "resource_limits": {
+    "cpu_priority": "nice -n 10",
+    "max_memory": "3GiB",
+    "mac_memory_bound": "<300MB"
+  },
+  "phase_1_small_smoke": {
+    "max_calls": 30,
+    "max_time_seconds": 600,
+    "target_samples": 10,
+    "min_start_interval_seconds": 1.5,
+    "rate_limits": {
+      "rpc_per_minute": 40,
+      "hl_weight_per_minute": 600
+    },
+    "executable_command": "ssh -o BatchMode=yes u26d 'nice -n 10 python3 /home/u00/mev-research/nevm/ndf/repair_candidate_r2.py --config /home/u00/mev-research/nevm/ndf/CONFIG_F2.json --out-dir /home/u00/mev-research/nevm/ndf/R2_SMOKE --ledger /home/u00/mev-research/nevm/ndf/R2_SMOKE/persistent_ledger.json --max-calls 30 --max-time 600 --max-samples 10 --min-interval 1.5 --deadline-utc 2026-10-14T04:05:40Z --smoke'",
+    "success_criteria": [
+      "Exit code 0",
+      "No 429/403 or 4xx errors",
+      "Persistent ledger records all reserved calls accurately",
+      "Request start intervals strictly >= 1.5s (no 40-call burst)",
+      "Timing metrics recorded and valid"
+    ]
+  },
+  "phase_2_full_validation": {
+    "max_cumulative_calls": 300,
+    "max_time_seconds": 1800,
+    "target_samples": 50,
+    "target_fresh_ratio": 0.8,
+    "min_start_interval_seconds": 1.5,
+    "executable_command": "ssh -o BatchMode=yes u26d 'nice -n 10 python3 /home/u00/mev-research/nevm/ndf/repair_candidate_r2.py --config /home/u00/mev-research/nevm/ndf/CONFIG_F2.json --out-dir /home/u00/mev-research/nevm/ndf/R2_SMOKE --ledger /home/u00/mev-research/nevm/ndf/R2_SMOKE/persistent_ledger.json --max-calls 300 --max-time 1800 --max-samples 50 --min-interval 1.5 --deadline-utc 2026-10-14T04:05:40Z'",
+    "feasibility_rule": "If rate/budget limits or public RPC network latencies physically prevent reaching >=0.8 fresh ratio, report INFEASIBLE and stop. Do not escalate to paid RPC, parallel threads, or broader exploration."
+  },
+  "deadline_utc": "2026-10-14T04:05:40Z"
+}

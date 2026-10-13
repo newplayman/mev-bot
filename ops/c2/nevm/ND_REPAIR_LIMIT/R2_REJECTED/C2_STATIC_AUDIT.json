@@ -1,0 +1,11 @@
+{
+  "runner_sha256": "2c608dbb3be3ffce28be58c51c7330e682dcf92718db6f05603718a197a2216c",
+  "main_network_calls": [
+    "client.rpc",
+    "client.hl"
+  ],
+  "main_quote_function_calls": 0,
+  "test_contains_forbidden_auto_cleanup": true,
+  "parent_executed_test": false,
+  "new_smoke_calls": 0
+}

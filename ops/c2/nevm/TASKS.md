@@ -124,3 +124,4 @@
 | 2026-10-13T16:24:55Z | ND-F限时修复质量二轮 | agy gemini-3.8-flash-high（medium一次质量失败） | PID2686 / 守护6907 / 15min总限约16:40Z | RUNNING纯离线；真实runner与持续账本，不自启smoke；整体04:05:40Z不顺延 | ND_REPAIR_LIMIT/SPEC-HIGH.md |
 | 2026-10-13T16:28Z | NAVI medium初验 | agy medium84033 + 二级状态/账本实查 | 84033/85339退出 | PARTIAL；HF缺口保留，缺status不得算failed；一次质量失败非断线 | REPORT-C043-NAVI-ONE-DAY-FIRST.md |
 | 2026-10-13T16:24:55Z | NAVI一天任务质量二轮限额实际probe | agy gemini-3.8-flash-high（medium一次质量失败） | PID2696 / 守护6915 / 15min总限约16:40Z | RUNNING公开只读≤10次，计入同600/day账；未取得HF/失败证据不造0；整体10/14 16:05:40Z后待命 | NAVI_ONE_DAY/SPEC-HIGH.md |
+| 2026-10-13T16:34Z | ND-F high二轮最终验收与停止 | agy high2686 + 二级AST/SSH exactPID核停 | 2686/6907退出；3769684/3769677已退出；截止guards收尾 | PARTIAL_FINAL/USER_STOPPED；主循环无quote不作smoke、不第三轮；测试TemporaryDirectory违约ESCALATE | REPORT-C044-ND-REPAIR-FINAL-STOP.md |

@@ -46,3 +46,4 @@
 | 2026-10-13T15:21:24Z | NE预演canonical验收：日期/price/candles/UNKNOWN账guard及保留fixture通过；2/3槽PENDING，成本年0仅研究/收益UNKNOWN；不授权关停。日槽/ND七天继续 | REPORT-C040-NE-FINAL-REHEARSAL-ACCEPTANCE.md |
 | 2026-10-13T16:17:17Z | 用户止线落实：AVAX/NR/NRF停止续作；旧NAVI/T108月跑已退出。只保留NAVI1天84033/85339、ND半天修复84023/85324（双机截止guards）、NE10/14 07Z终裁。不开新线 | REPORT-C041-USER-STOP-RESIDUAL-LIMITS.md |
 | 2026-10-13T16:28Z | ND/NAVI medium初验均PARTIAL、各一次质量失败；agy high2686/2696，守护6907/6915约16:40Z硬限。ND纯离线，NAVI实际public≤10计入600/day；原止线决定和总截止不变 | REPORT-C042-ND-REPAIR-FIRST.md；REPORT-C043-NAVI-ONE-DAY-FIRST.md |
+| 2026-10-13T16:34Z | ND-F两轮未实现可执行报价，按用户限时修复否则停收口；旧collector及包装ps无行，0新增smoke RPC。测试自动清理违约已上报，原件隔离保留；NAVI/NE仍在途 | REPORT-C044-ND-REPAIR-FINAL-STOP.md |

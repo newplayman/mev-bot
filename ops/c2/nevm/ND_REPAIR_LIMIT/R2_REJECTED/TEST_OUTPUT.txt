@@ -1,0 +1,29 @@
+test_01_old_quote_80s_rejected (__main__.TestNDFRepairCandidateR2.test_01_old_quote_80s_rejected)
+Old quote delayed 80s (e.g. block 48435936) is classified STALE and rejected. ... ok
+test_02_fresh_positive_sample (__main__.TestNDFRepairCandidateR2.test_02_fresh_positive_sample)
+Fresh sample within 2000ms threshold qualifies as MEASURED_VALID_FRESH. ... ok
+test_03_missing_or_future_timestamps (__main__.TestNDFRepairCandidateR2.test_03_missing_or_future_timestamps)
+Future timestamp (> 0.01ms skew) or missing timestamps must yield UNKNOWN/UNKNOWN_FUTURE. ... ok
+test_04_prohibit_asymmetric_pairing (__main__.TestNDFRepairCandidateR2.test_04_prohibit_asymmetric_pairing)
+Old EVM paired with fresh Core must be rejected from MEASURED_VALID_FRESH. ... ok
+test_05_fee_denominator_and_unknowns (__main__.TestNDFRepairCandidateR2.test_05_fee_denominator_and_unknowns)
+Verifies net bps formula, denominator guard, and UNKNOWN propagation. ... ok
+test_06_caps_and_anti_burst_min_interval (__main__.TestNDFRepairCandidateR2.test_06_caps_and_anti_burst_min_interval)
+Verifies rate limiter enforces min_interval between starts (>= 1.5s) to eliminate bursts. ... ok
+test_07_immediate_abort_on_429_and_4xx (__main__.TestNDFRepairCandidateR2.test_07_immediate_abort_on_429_and_4xx)
+Immediate FatalHTTPError raised on 429, 403, or 4xx status. ... ok
+test_08_alternating_direction_scheduler (__main__.TestNDFRepairCandidateR2.test_08_alternating_direction_scheduler)
+Alternates directions cleanly. ... ok
+test_09_slot0_warm_cache_ttl (__main__.TestNDFRepairCandidateR2.test_09_slot0_warm_cache_ttl)
+Warm cache returns UNKNOWN_EXPIRED when TTL expires. ... ok
+test_10_ledger_persistence_and_fail_closed (__main__.TestNDFRepairCandidateR2.test_10_ledger_persistence_and_fail_closed)
+Verifies ledger reserves before call, survives restarts, and fails closed on corruption. ... ok
+test_11_block_tag_explicit_parameters (__main__.TestNDFRepairCandidateR2.test_11_block_tag_explicit_parameters)
+Verifies EVM calls contain explicit block parameter and raw data. ... ok
+test_12_cli_arguments_parsing (__main__.TestNDFRepairCandidateR2.test_12_cli_arguments_parsing)
+Verifies CLI parser supports all required arguments. ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 1.507s
+
+OK

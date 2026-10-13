@@ -4,5 +4,8 @@
   "target_pid": 3769684,
   "command_fragment": "nd_hl_passive_f.py",
   "fix_verified": false,
-  "authority": "parent-only verified actual freshness acceptance; agents must not edit this state"
+  "authority": "parent-only verified actual freshness acceptance; agents must not edit this state",
+  "terminal_status": "STOPPED_REPAIR_FAILED_TWO_ROUNDS",
+  "stopped_pid": 3769684,
+  "stopped_utc": "2026-10-13T16:33:43.197089+00:00"
 }

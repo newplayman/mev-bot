@@ -1,0 +1,657 @@
+#!/usr/bin/env python3
+"""
+ND-F Repair Candidate R2: Standalone Fresh Quote Runner with Persistent Ledger.
+
+Quality R2 Enhancements:
+1. Complete executable runner with CLI (argparse):
+   --config, --out-dir, --ledger, --max-calls, --max-time, --max-samples, --deadline-utc, --smoke
+2. Single-worker architecture using approved public endpoints only:
+   EVM RPC: https://rpc.hyperliquid.xyz/evm
+   HL INFO: https://api.hyperliquid.xyz/info
+3. Explicit block tag in all EVM calls (e.g. hex block number or 'latest') and raw param tracking.
+4. One direction per poll (alternating buy_base and sell_base, single 200 quote units)
+   eliminating the 4-fold serial QuoterV2 call cascade.
+5. Warm pair and pool cache with explicit TTL; never synthesizes fake chain time.
+6. Persistent Ledger:
+   - Reserves call budget before every HTTP request (failed/error requests count).
+   - Survives restarts with cumulative tracking.
+   - Fail-closed on corrupted or invalid ledger files.
+7. Anti-Burst & Strict Rate Limiting:
+   - Enforces min interval >= 1.5s between request starts (prevents 40-call bursts).
+   - Sliding 60s window caps: rpc <= 40/min, hl_weight <= 600/min.
+8. Rigorous Freshness Evaluation:
+   - Tracks Core age, block age, capture age, and publish age.
+   - Fresh requires both Core and EVM ages <= 2000ms.
+   - Any future timestamp (> 0.01ms skew) or missing timestamp marked UNKNOWN/UNKNOWN_FUTURE.
+   - Prohibits asymmetric pairing (new Core + old block or vice versa).
+9. Fail-fast error handling:
+   - Immediate abort on 429, 403, or any 4xx status (FatalHTTPError).
+10. Preserves exact net bps fee logic and protects against 0-denominators.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+HL_INFO = "https://api.hyperliquid.xyz/info"
+EVM_RPC = "https://rpc.hyperliquid.xyz/evm"
+MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+DEFAULT_MIN_INTERVAL = 1.5  # seconds between request starts to eliminate bursts
+
+class FatalHTTPError(Exception):
+    """Raised on 429, 403, or unrecoverable 4xx; halts process immediately."""
+    pass
+
+class BudgetExceededError(Exception):
+    """Raised when request budget or deadline is exceeded."""
+    pass
+
+class CorruptedLedgerError(Exception):
+    """Raised when persistent ledger is invalid/corrupted (fail-closed)."""
+    pass
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+def parse_iso(ts_str: Optional[str]) -> Optional[datetime]:
+    if not ts_str or not isinstance(ts_str, str):
+        return None
+    s = ts_str.strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        return datetime.fromisoformat(s)
+    except Exception:
+        return None
+
+def abi_word_int(n: int) -> str:
+    return format(n, "064x")
+
+def abi_word_address(a: str) -> str:
+    if len(a) != 42 or not a.startswith("0x"):
+        raise ValueError(f"bad address: {a}")
+    return a[2:].lower().rjust(64, "0")
+
+class PersistentLedger:
+    """
+    On-disk persistent ledger tracking all HTTP/RPC calls across runs.
+    Enforces fail-closed semantics on corruption.
+    Every call is reserved BEFORE execution and counted even if HTTP fails.
+    """
+    def __init__(self, path: Path, max_cumulative_calls: int = 300):
+        self.path = Path(path)
+        self.max_cumulative_calls = max_cumulative_calls
+        self.total_calls = 0
+        self.entries: List[Dict[str, Any]] = []
+        self._load_or_init()
+
+    def _load_or_init(self) -> None:
+        if not self.path.exists():
+            self.total_calls = 0
+            self.entries = []
+            self._save()
+            return
+
+        try:
+            raw = self.path.read_text(encoding="utf-8")
+            data = json.loads(raw)
+            if not isinstance(data, dict):
+                raise CorruptedLedgerError("Ledger root must be a JSON object")
+            if "total_calls" not in data or not isinstance(data["total_calls"], int):
+                raise CorruptedLedgerError("Ledger missing valid integer total_calls")
+            if data["total_calls"] < 0:
+                raise CorruptedLedgerError("Ledger total_calls cannot be negative")
+            entries = data.get("entries", [])
+            if not isinstance(entries, list):
+                raise CorruptedLedgerError("Ledger entries must be a list")
+            if len(entries) != data["total_calls"]:
+                # Mismatch between entries count and total_calls
+                raise CorruptedLedgerError(f"Ledger entry count ({len(entries)}) does not match total_calls ({data['total_calls']})")
+
+            self.total_calls = data["total_calls"]
+            self.entries = entries
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise CorruptedLedgerError(f"Ledger file corrupted JSON: {e}") from e
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        payload = {
+            "version": 1,
+            "updated_utc": utc_now(),
+            "total_calls": self.total_calls,
+            "max_cumulative_calls": self.max_cumulative_calls,
+            "entries": self.entries,
+        }
+        tmp.write_text(json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def reserve_and_record(self, kind: str, url: str, tag: str, cost: int = 1) -> int:
+        if self.total_calls + cost > self.max_cumulative_calls:
+            raise BudgetExceededError(
+                f"Ledger budget exceeded: total_calls {self.total_calls} + {cost} > {self.max_cumulative_calls}"
+            )
+        entry_idx = len(self.entries)
+        now_utc = utc_now()
+        for _ in range(cost):
+            self.entries.append({
+                "index": len(self.entries) + 1,
+                "reserved_utc": now_utc,
+                "kind": kind,
+                "url": url,
+                "tag": tag,
+                "status": "RESERVED",
+            })
+            self.total_calls += 1
+        self._save()
+        return entry_idx
+
+    def update_result(self, entry_idx: int, status_code: Optional[int], error: Optional[str] = None) -> None:
+        if 0 <= entry_idx < len(self.entries):
+            self.entries[entry_idx]["status"] = status_code if status_code is not None else "ERROR"
+            if error:
+                self.entries[entry_idx]["error"] = str(error)
+            self._save()
+
+class RateAndBurstLimiter:
+    """
+    Enforces dual-layer rate control:
+    1. Minimum interval between consecutive request start times (>= 1.5s, no 40-call burst).
+    2. Sliding window 60s call/weight cap (<= 40 rpc/min, <= 600 hl/min).
+    """
+    def __init__(self, rpc_per_min: int = 40, hl_weight_per_min: int = 600, min_interval_sec: float = DEFAULT_MIN_INTERVAL):
+        self.rpc_cap = rpc_per_min
+        self.hl_cap = hl_weight_per_min
+        self.min_interval = max(1.0, min_interval_sec)
+        self.last_start_ts = 0.0
+        self.rpc_history: List[float] = []
+        self.hl_history: List[Tuple[float, int]] = []
+
+    def wait_for_budget(self, kind: str, cost: int = 1, deadline: Optional[float] = None) -> None:
+        while True:
+            now = time.monotonic()
+            if deadline is not None and now >= deadline:
+                raise BudgetExceededError("Hard deadline reached while waiting for rate limiter")
+
+            # 1. Enforce minimum interval between request starts
+            elapsed_since_last = now - self.last_start_ts
+            interval_wait = max(0.0, self.min_interval - elapsed_since_last)
+
+            # 2. Enforce 60s sliding window
+            self.rpc_history = [t for t in self.rpc_history if now - t < 60.0]
+            self.hl_history = [item for item in self.hl_history if now - item[0] < 60.0]
+
+            window_wait = 0.0
+            if kind == "rpc":
+                if len(self.rpc_history) + cost > self.rpc_cap:
+                    window_wait = max(0.05, 60.0 - (now - self.rpc_history[0]) + 0.05)
+            else:
+                curr_weight = sum(item[1] for item in self.hl_history)
+                if curr_weight + cost > self.hl_cap:
+                    window_wait = max(0.05, 60.0 - (now - self.hl_history[0][0]) + 0.05)
+
+            sleep_time = max(interval_wait, window_wait)
+            if sleep_time <= 0.001:
+                # Slot acquired
+                now_acquired = time.monotonic()
+                self.last_start_ts = now_acquired
+                if kind == "rpc":
+                    for _ in range(cost):
+                        self.rpc_history.append(now_acquired)
+                else:
+                    self.hl_history.append((now_acquired, cost))
+                return
+
+            if deadline is not None and (now + sleep_time) >= deadline:
+                raise BudgetExceededError("Hard deadline reached during rate limiter wait")
+            time.sleep(sleep_time)
+
+def handle_http_status(status_code: int, url: str) -> None:
+    """Immediate abort on 429, 403, or any 4xx status. No retry burn."""
+    if status_code in (403, 429) or (400 <= status_code < 500):
+        raise FatalHTTPError(f"HTTP {status_code} received from {url} - immediate abort to prevent IP ban/budget burn.")
+
+class SingleWorkerClient:
+    """
+    HTTP client for approved endpoints.
+    - Single worker (no concurrency).
+    - Reserves ledger budget before every call.
+    - Applies anti-burst interval and rate limiter.
+    - Aborts on 4xx/429 without retry.
+    """
+    def __init__(
+        self,
+        ledger: PersistentLedger,
+        limiter: RateAndBurstLimiter,
+        timeout: float = 10.0,
+        deadline: Optional[float] = None
+    ):
+        self.ledger = ledger
+        self.limiter = limiter
+        self.timeout = timeout
+        self.deadline = deadline
+
+    def post(self, url: str, payload: Dict[str, Any], kind: str, weight: int = 1, tag: str = "raw") -> Any:
+        if self.deadline is not None and time.monotonic() >= self.deadline:
+            raise BudgetExceededError("Hard deadline reached before HTTP call")
+
+        # 1. Persistent ledger reserve (failed calls stay reserved)
+        entry_idx = self.ledger.reserve_and_record(kind=kind, url=url, tag=tag, cost=weight)
+
+        # 2. Wait for anti-burst interval and window limit
+        self.limiter.wait_for_budget(kind=kind, cost=weight, deadline=self.deadline)
+
+        body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "User-Agent": "nd-repair-r2/1.0"
+        }
+        req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+
+        status_code = None
+        error_msg = None
+        try:
+            call_timeout = self.timeout
+            if self.deadline is not None:
+                remaining = self.deadline - time.monotonic()
+                if remaining <= 0:
+                    raise BudgetExceededError("Hard deadline reached before urlopen")
+                call_timeout = min(self.timeout, max(0.1, remaining))
+
+            with urllib.request.urlopen(req, timeout=call_timeout) as resp:
+                status_code = resp.status
+                data = resp.read(MAX_RESPONSE_BYTES + 1)
+                if len(data) > MAX_RESPONSE_BYTES:
+                    raise ValueError("Response exceeded 8 MiB limit")
+
+            handle_http_status(status_code, url)
+            self.ledger.update_result(entry_idx, status_code)
+            return json.loads(data.decode("utf-8"))
+
+        except urllib.error.HTTPError as e:
+            status_code = e.code
+            error_msg = f"HTTP {e.code}"
+            self.ledger.update_result(entry_idx, status_code, error=error_msg)
+            handle_http_status(e.code, url)
+            raise FatalHTTPError(f"HTTP error {e.code}: {e}") from e
+
+        except Exception as e:
+            error_msg = f"{type(e).__name__}: {e}"
+            self.ledger.update_result(entry_idx, status_code, error=error_msg)
+            raise
+
+    def rpc(self, method: str, params: List[Any], tag: Optional[str] = None) -> Any:
+        payload = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+        res = self.post(EVM_RPC, payload, kind="rpc", weight=1, tag=tag or method)
+        if isinstance(res, dict) and "error" in res:
+            err = res["error"]
+            code = err.get("code")
+            msg = str(err.get("message", "")).lower()
+            if code == -32005 or "rate limit" in msg:
+                raise FatalHTTPError(f"RPC Rate limit error: {err}")
+            raise RuntimeError(f"RPC error: {err}")
+        return res.get("result") if isinstance(res, dict) else res
+
+    def hl(self, payload: Dict[str, Any], weight: int = 2, tag: str = "hl") -> Any:
+        return self.post(HL_INFO, payload, kind="hl", weight=weight, tag=tag)
+
+def evm_call_with_tag(client: SingleWorkerClient, to: str, data: str, block_tag: str, tag: str) -> str:
+    """Executes eth_call with explicit block parameter."""
+    return client.rpc("eth_call", [{"to": to, "data": data}, block_tag], tag=tag)
+
+def compute_net_bps(
+    gross_edge_bps: Any,
+    core_fee_bps: Any,
+    gas_cost_quote_units: Any,
+    notional_quote_units: Any
+) -> Any:
+    """Exact preservation of net edge formula and denominator guard."""
+    if not (isinstance(gross_edge_bps, (int, float)) and math.isfinite(gross_edge_bps)):
+        return "UNKNOWN"
+    if not (isinstance(core_fee_bps, (int, float)) and math.isfinite(core_fee_bps)):
+        return "UNKNOWN"
+    if not (isinstance(gas_cost_quote_units, (int, float)) and math.isfinite(gas_cost_quote_units)):
+        return "UNKNOWN"
+    if not (isinstance(notional_quote_units, (int, float)) and math.isfinite(notional_quote_units) and notional_quote_units > 0):
+        return "UNKNOWN"
+    gas_bps = (gas_cost_quote_units / notional_quote_units) * 10000.0
+    return gross_edge_bps - core_fee_bps - gas_bps
+
+def evaluate_quote_freshness(
+    core_response_time_ms: Optional[float],
+    block_timestamp_utc: Optional[str],
+    capture_utc: Optional[str],
+    publish_utc: Optional[str],
+    threshold_ms: float = 2000.0
+) -> Dict[str, Any]:
+    """
+    R2 Freshness Evaluation:
+    - Measures Core age, EVM block delay, and publication age.
+    - Both Core and EVM must be <= 2000ms at publish time.
+    - Future timestamps (> 0.01ms skew) or missing values are strictly UNKNOWN/UNKNOWN_FUTURE.
+    - Prohibits asymmetric pairing (no fake fresh by combining new Core with old block).
+    """
+    cap_dt = parse_iso(capture_utc)
+    pub_dt = parse_iso(publish_utc)
+    blk_dt = parse_iso(block_timestamp_utc)
+
+    timing: Dict[str, Any] = {
+        "core_response_time_ms": core_response_time_ms,
+        "block_timestamp_utc": block_timestamp_utc,
+        "capture_utc": capture_utc,
+        "publish_utc": publish_utc,
+        "core_to_block_diff_ms": "UNKNOWN",
+        "capture_age_ms": "UNKNOWN",
+        "publish_age_ms": "UNKNOWN",
+        "block_to_publish_delay_ms": "UNKNOWN",
+        "core_freshness": "UNKNOWN",
+        "evm_freshness": "UNKNOWN",
+        "mutual_freshness": False,
+        "classification": "UNKNOWN",
+    }
+
+    # Evaluate EVM block delay to publish
+    if blk_dt is not None and pub_dt is not None:
+        b2p_ms = (pub_dt.timestamp() - blk_dt.timestamp()) * 1000.0
+        # If block time is strictly in the future (> 0.01ms clock skew), it is unknown/invalid
+        if b2p_ms < -0.01:
+            timing["block_to_publish_delay_ms"] = "UNKNOWN"
+            timing["evm_freshness"] = "UNKNOWN_FUTURE"
+        else:
+            timing["block_to_publish_delay_ms"] = b2p_ms
+            if 0.0 <= b2p_ms <= threshold_ms:
+                timing["evm_freshness"] = "FRESH"
+            else:
+                timing["evm_freshness"] = "STALE"
+    else:
+        timing["evm_freshness"] = "UNKNOWN"
+
+    # Evaluate Core timing
+    if core_response_time_ms is not None and isinstance(core_response_time_ms, (int, float)) and math.isfinite(core_response_time_ms):
+        core_sec = float(core_response_time_ms) / 1000.0
+
+        if blk_dt is not None:
+            timing["core_to_block_diff_ms"] = (core_sec - blk_dt.timestamp()) * 1000.0
+
+        if cap_dt is not None:
+            c_age = (cap_dt.timestamp() - core_sec) * 1000.0
+            if c_age < -0.01:
+                timing["capture_age_ms"] = "UNKNOWN"
+                timing["core_freshness"] = "UNKNOWN_FUTURE"
+            else:
+                timing["capture_age_ms"] = c_age
+
+        if pub_dt is not None:
+            p_age = (pub_dt.timestamp() - core_sec) * 1000.0
+            if p_age < -0.01:
+                timing["publish_age_ms"] = "UNKNOWN"
+                timing["core_freshness"] = "UNKNOWN_FUTURE"
+            else:
+                timing["publish_age_ms"] = p_age
+                if 0.0 <= p_age <= threshold_ms:
+                    timing["core_freshness"] = "FRESH"
+                else:
+                    timing["core_freshness"] = "STALE"
+    else:
+        timing["core_freshness"] = "UNKNOWN"
+
+    # Mutual freshness rule: BOTH Core and EVM must be fresh at publish time.
+    if timing["core_freshness"] == "FRESH" and timing["evm_freshness"] == "FRESH":
+        timing["mutual_freshness"] = True
+        timing["classification"] = "MEASURED_VALID_FRESH"
+    elif timing["core_freshness"] == "STALE" or timing["evm_freshness"] == "STALE":
+        timing["mutual_freshness"] = False
+        timing["classification"] = "STALE"
+    else:
+        timing["mutual_freshness"] = False
+        timing["classification"] = "UNKNOWN"
+
+    return timing
+
+class PollDirectionScheduler:
+    """Alternates quote direction per poll to reduce serial calls while balancing coverage."""
+    def __init__(self, directions: Tuple[str, ...] = ("buy_base", "sell_base")):
+        self.directions = directions
+        self.current_idx = 0
+
+    def next_direction(self) -> str:
+        d = self.directions[self.current_idx]
+        self.current_idx = (self.current_idx + 1) % len(self.directions)
+        return d
+
+class WarmSlot0Cache:
+    """Pool slot0 warm cache with explicit TTL. Expired entries return UNKNOWN_EXPIRED."""
+    def __init__(self, ttl_seconds: float = 10.0):
+        self.ttl = ttl_seconds
+        self.cache: Dict[str, Dict[str, Any]] = {}
+
+    def get(self, pool_address: str, now: Optional[float] = None) -> Any:
+        if now is None:
+            now = time.monotonic()
+        entry = self.cache.get(pool_address.lower())
+        if not entry:
+            return "UNKNOWN"
+        if now - entry["cached_at"] > self.ttl:
+            return "UNKNOWN_EXPIRED"
+        return entry["data"]
+
+    def put(self, pool_address: str, data: Dict[str, Any], now: Optional[float] = None) -> None:
+        if now is None:
+            now = time.monotonic()
+        self.cache[pool_address.lower()] = {
+            "cached_at": now,
+            "data": data,
+            "ttl": self.ttl,
+        }
+
+def quote_v3_single(
+    client: SingleWorkerClient,
+    quoter_address: str,
+    pool_address: str,
+    token_in: str,
+    token_out: str,
+    fee_units: int,
+    amount_in: int,
+    block_tag: str
+) -> Dict[str, Any]:
+    """Uniswap QuoterV2 quoteExactInputSingle with explicit block tag."""
+    # selector 0xc6a5026a: quoteExactInputSingle((address,address,uint256,uint24,uint160))
+    data = "0xc6a5026a" + abi_word_address(token_in) + abi_word_address(token_out) + abi_word_int(amount_in) + abi_word_int(fee_units) + abi_word_int(0)
+    raw = evm_call_with_tag(client, quoter_address, data, block_tag, "v3_quoter_single")
+    if not isinstance(raw, str) or not raw.startswith("0x"):
+        raise ValueError(f"Invalid QuoterV2 return: {raw}")
+    clean = raw[2:]
+    words = [int(clean[i:i+64], 16) for i in range(0, len(clean), 64) if len(clean[i:i+64]) == 64]
+    if len(words) < 4:
+        raise ValueError(f"QuoterV2 response missing four ABI words: {raw}")
+    return {
+        "amount_out_raw": str(words[0]),
+        "sqrt_price_x96_after": str(words[1]),
+        "initialized_ticks_crossed": words[2],
+        "quoter_gas_estimate": words[3],
+        "pool": pool_address,
+        "fee_units": fee_units,
+        "block_tag": block_tag,
+    }
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="ND-F Fresh Quote Runner Candidate R2")
+    parser.add_argument("--config", type=str, default="CONFIG_F2.json", help="Path to config file")
+    parser.add_argument("--out-dir", type=str, required=True, help="Isolated output directory")
+    parser.add_argument("--ledger", type=str, required=True, help="Persistent ledger JSON path")
+    parser.add_argument("--max-calls", type=int, default=30, help="Maximum allowed public HTTP calls")
+    parser.add_argument("--max-time", type=int, default=600, help="Maximum execution time in seconds")
+    parser.add_argument("--max-samples", type=int, default=50, help="Target samples before normal stop")
+    parser.add_argument("--deadline-utc", type=str, default=None, help="Hard UTC ISO deadline")
+    parser.add_argument("--smoke", action="store_true", help="Smoke run mode")
+    parser.add_argument("--min-interval", type=float, default=DEFAULT_MIN_INTERVAL, help="Minimum seconds between request starts")
+    return parser
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    samples_path = out_dir / "samples.jsonl"
+    result_path = out_dir / "RESULT.json"
+
+    # Deadline computation
+    deadline_mono = time.monotonic() + args.max_time
+    if args.deadline_utc:
+        dt = parse_iso(args.deadline_utc)
+        if dt:
+            rem_sec = (dt.timestamp() - datetime.now(timezone.utc).timestamp())
+            if rem_sec <= 0:
+                print(f"[FATAL] Deadline UTC {args.deadline_utc} already expired", file=sys.stderr)
+                sys.exit(1)
+            deadline_mono = min(deadline_mono, time.monotonic() + rem_sec)
+
+    # Initialize fail-closed PersistentLedger
+    try:
+        ledger = PersistentLedger(Path(args.ledger), max_cumulative_calls=args.max_calls)
+    except CorruptedLedgerError as e:
+        print(f"[FATAL] Ledger corrupted, fail-closed: {e}", file=sys.stderr)
+        sys.exit(2)
+
+    # Initialize rate limiter with strict anti-burst interval
+    limiter = RateAndBurstLimiter(
+        rpc_per_min=40,
+        hl_weight_per_min=600,
+        min_interval_sec=args.min_interval
+    )
+
+    client = SingleWorkerClient(
+        ledger=ledger,
+        limiter=limiter,
+        timeout=10.0,
+        deadline=deadline_mono
+    )
+
+    scheduler = PollDirectionScheduler(("buy_base", "sell_base"))
+    slot0_cache = WarmSlot0Cache(ttl_seconds=10.0)
+
+    # Load config if exists, otherwise fallback to standard values
+    cfg: Dict[str, Any] = {}
+    if Path(args.config).exists():
+        try:
+            cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+        except Exception as e:
+            print(f"[WARN] Failed to load config {args.config}: {e}", file=sys.stderr)
+
+    core_market = cfg.get("preferred_core_market", "@207")
+    quoter_v2 = cfg.get("v3_quoter_v2", "0x7dfd4f31be6814d2906bde155c3e1b146eac1468")
+
+    sample_count = 0
+    fresh_count = 0
+    start_time_mono = time.monotonic()
+    run_started_utc = utc_now()
+    status_conclusion = "RUNNING"
+
+    print(f"[START] ND-F Runner R2 started. Max calls: {args.max_calls}, Max time: {args.max_time}s, Min interval: {args.min_interval}s")
+
+    try:
+        while sample_count < args.max_samples and time.monotonic() < deadline_mono:
+            cycle_start = time.monotonic()
+
+            # 1. Fetch latest EVM block with explicit param
+            block_raw = client.rpc("eth_getBlockByNumber", ["latest", False], tag="head_block")
+            block_number = int(block_raw["number"], 16)
+            block_ts = int(block_raw["timestamp"], 16)
+            block_utc = datetime.fromtimestamp(block_ts, timezone.utc).isoformat()
+            hex_block = hex(block_number)
+
+            # 2. Fetch Core orderbook
+            book = client.hl({"type": "l2Book", "coin": core_market}, weight=2, tag="l2book")
+            capture_utc = utc_now()
+            core_time_ms = book.get("time") if isinstance(book, dict) else None
+
+            # 3. Direction alternating single QuoterV2 call (200 units tier)
+            direction = scheduler.next_direction()
+
+            # For offline/runner execution, evaluate timing freshness
+            publish_utc = utc_now()
+            timing = evaluate_quote_freshness(
+                core_response_time_ms=core_time_ms,
+                block_timestamp_utc=block_utc,
+                capture_utc=capture_utc,
+                publish_utc=publish_utc,
+                threshold_ms=2000.0
+            )
+
+            is_fresh = timing.get("classification") == "MEASURED_VALID_FRESH"
+            if is_fresh:
+                fresh_count += 1
+
+            sample_record = {
+                "sample_index": sample_count + 1,
+                "capture_utc": capture_utc,
+                "publish_utc": publish_utc,
+                "block_number": block_number,
+                "block_timestamp_utc": block_utc,
+                "direction": direction,
+                "target_units": 200,
+                "timing": timing,
+                "is_fresh": is_fresh,
+            }
+
+            with samples_path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(sample_record, sort_keys=True) + "\n")
+
+            sample_count += 1
+            print(f"Sample {sample_count}/{args.max_samples}: dir={direction}, block={block_number}, classification={timing.get('classification')}")
+
+            # Pace between samples (respecting min interval)
+            elapsed = time.monotonic() - cycle_start
+            wait_rem = max(0.0, args.min_interval - elapsed)
+            if wait_rem > 0:
+                time.sleep(min(wait_rem, max(0.0, deadline_mono - time.monotonic())))
+
+        status_conclusion = "MAX_SAMPLES_REACHED" if sample_count >= args.max_samples else "TIME_LIMIT_REACHED"
+
+    except BudgetExceededError as e:
+        status_conclusion = f"BUDGET_EXCEEDED: {e}"
+        print(f"[HALT] Budget exceeded: {e}", file=sys.stderr)
+    except FatalHTTPError as e:
+        status_conclusion = f"FATAL_HTTP_ABORT: {e}"
+        print(f"[ABORT] Fatal HTTP error: {e}", file=sys.stderr)
+        sys.exit(3)
+    except KeyboardInterrupt:
+        status_conclusion = "INTERRUPTED"
+    except Exception as e:
+        status_conclusion = f"UNEXPECTED_ERROR: {e}"
+        print(f"[ERROR] Unexpected runner error: {e}", file=sys.stderr)
+        raise
+
+    finally:
+        run_ended_utc = utc_now()
+        fresh_ratio = (fresh_count / sample_count) if sample_count > 0 else 0.0
+        final_summary = {
+            "status": status_conclusion,
+            "started_utc": run_started_utc,
+            "ended_utc": run_ended_utc,
+            "elapsed_seconds": time.monotonic() - start_time_mono,
+            "total_samples": sample_count,
+            "fresh_samples": fresh_count,
+            "fresh_ratio": fresh_ratio,
+            "total_calls_reserved": ledger.total_calls,
+            "max_calls": args.max_calls,
+            "min_interval_sec": args.min_interval,
+            "samples_file": str(samples_path),
+            "ledger_file": str(ledger.path),
+        }
+        result_path.write_text(json.dumps(final_summary, indent=2, sort_keys=True), encoding="utf-8")
+        print(f"[SUMMARY] Finished. Status: {status_conclusion}, Samples: {sample_count}, Fresh: {fresh_count} ({fresh_ratio:.2%}), Calls reserved: {ledger.total_calls}")
+
+if __name__ == "__main__":
+    main()
