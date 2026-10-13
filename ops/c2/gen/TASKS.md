@@ -231,3 +231,6 @@
 | 2026-10-13T12:37:10.564917+00:00 | OBS-PERF-P1-CODE-R2 | agy gemini-3.8-flash-high（首medium实反例失败一次，PROTOCOL末节允许升档） | 原独立wt；12564 PPID1/守护13686 PPID1；截止13:45Z | RUNNING：只local/mock真实PRE/raw/408/共享429/因果+gap持久；第二轮仍不足部分接受，不第三轮；最终两机30min<150截止10/14 00Z | SPEC-OBS-PERF-P1-CODE-R2-CN.md |
 
 | 2026-10-13T12:56:51.251182+00:00 | 一级12:56Z P1补充：每poll HB/84KB真实408二分 | c2追加在跑R2验收 | high12564/13686继续，非新第三轮 | SPEC UPDATED：当前run10s gate未满足；退出后实际run每轮HB/真实408更小payload核，遗漏二级<=30line小修不碰并行source | P1-ADDENDUM-1256Z-CN.md |
+
+| 2026-10-13T13:14:22.854317+00:00 | S0-BATCH-PROGRESS首轮验收 | agy medium/c2实际入口+并发反例 | 9149/9520已退出；29613560/e80d0c34 | REJECT-1：empty pending不commit/坏journal忽略/HB竞争/新增unlink；保留方向不合入；13:12生产明确2400cap暂停非卡死 | REPORT-S0-BATCH-PROGRESS-ACCEPT.md |
+| 2026-10-13T13:14:22.854317+00:00 | S0-BATCH-PROGRESS-R2 | agy gemini-3.8-flash-high（首medium三实反例失败一次+删除硬线，允许升档） | 原独立wt；37599 PPID1/守护38026 PPID1；截止14:15Z | RUNNING：仅local/mock空pending提交/坏journalfailclosed/archive/HB单writer/durable输出/非空exactlyonce，第二轮仍部分收口；禁生产/RPC | SPEC-S0-BATCH-PROGRESS-R2-CN.md |

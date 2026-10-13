@@ -1,0 +1,15 @@
+[ESCALATE] S0-BATCH-PROGRESS首轮REJECT；生产当前小时闸暂停已确认（2026-10-13T13:14:22.854317+00:00）
+- 9149/9520退出；报告在独立wt ops/c2/gen/而非要求DATA，已冻结到DATA parent-review/r1-*；仅candidate/test两文件改，实际numstat source+526/-171、tests+482。
+- 二级核source blob29613560e6484137a146f055259d32d4f4aa025d/SHA8007f224a5762363e030ef8719872d2f10baeffd0d14fccd91b75940a1ef673d，test e80d0c346b5bcea5717898655a8724d18770cced/SHAc9289d472d26113f4e5a19b1ee48bfc054126f123fe4b450158d859ecedc563d。
+- 可保留方向：进度HB字段、内部定时线程、pending journal、预算暂停留当前pos。worker自报19/0.577s/OK仅其输出，二级未直接全套运行含新增unlink的路径；用实际candidate_loop/并发flush三反例独立核。
+- 反例1：合法pending=[]/processed2/target100，committed0。restart candidate_loop(max_iterations1)返回0，但committed仍0/journal仍在；commit在if new_positions内，最终确认后崩溃会永久idle，失败并非假mock。
+- 反例2：坏journal '{'被load返回None，读取失败当无journal；未验证pending/schema/offset边界/不一致会fail open。journal/offset原子replace有但没有fsync durablity，不能承诺任意写入点恢复。
+- 反例3：两个真实tracker.flush对同heartbeat.tmp replace同步，复现FileNotFoundError；payload造完释放锁再写，主/定时双writer碰撞。周期线程吞异常，可能持续陈旧HB或主异常终止。
+- 新增BatchJournal.remove→unlink违反用户不删除文件硬线，run_pricer继承tmp_out.unlink也在任务路径；本轮不执行删除，返修改archive唯一名保留证据。不申请放宽，因为可安全修复。
+- 其它源码断点：每pos先确认journal，cache rows却全batch后写，中途崩溃丢已确认研究cache；candidate去重仅tail5000+部分字段，非持久完整语义；resume total_lines重复加processedcount；last_rpc_attempt只是position/quote起点不是每真实RPC；paused_429未区分、extra状态不清、finally仍processing。
+- 原test168批0.5s内结束，10s周期worker没tick；所谓two-phase test只直接write/remove，无fault injection入口；crash/restart fixture不产生非空候选，若file不存在即跳去重断言，不能证明exactlyonce非空输出。
+- 原“168中17cp/151未知”只能指11:56历史，且cp不等于成功候选，未交actual dryrun清单。不将worker静态口径当当前事实。
+- 生产13:12:54只读核：2133741/908277/2684789全在；候选HB13:09:51 statusgate_tripped/reasonhourly cap2400；alerts12:27:11、13:09:51两次同cap。现在是明确预算暂停，与11:56无cap活跃回退事实不矛盾，不重启绕闸。
+- 生产cp40（此前17）、offset仍130672/168行，watchlist13:09:50 ok/370req/371.99s/coverage34.92%；保留原批次，不回退offset/假补数。raw /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-batch-progress-20261013/parent-review/production-1311Z.txt（内容真实13:12:54）。
+- 第二轮agy high37599/守护38026已起，首medium实失败一次升档；同wt local/mock，截止14:15Z，修空pendingcommit/坏journalfailclosed/archive/HB单writer/durable output/非空exactlyonce，不第三轮。
+- P1 high12564/13686仍在途（13:12核），deadline10/14 00Z；本轮未合入候选/未部署/未启停任何生产或碰资金。反例raw /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-batch-progress-20261013/parent-review/counterexamples.json。

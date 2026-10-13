@@ -63,3 +63,5 @@
 - 2026-10-13T12:37:10.564917+00:00 P1-DIAG65429部分接受48点/1792s（完整30min未达）：新机lag3–20、U26D572–705/+125，gap/key2未新增；raw/事前budget缺，已ESCALATE。CODE65416独立23tests通过但4组反例REJECT，R2 high12564/13686（medium失败后升档）返修；S0批内HB/pendingoffset9149/9520 medium并行local/mock。两机生产维持c158，最终<150 deadline10/14 00Z。
 
 - 2026-10-13T12:56:51.251182+00:00 一级12:56 P1补充已落spec/验收：每poll head/lag HB、84KB真实Gate408后二分缩payload。12564 high当前仍跑且run旧10s gate待收尾验，9149 medium S0并行；不提前PASS/不改正在写的source或production，最终deadline00Z保持。
+
+- 2026-10-13T13:14:22.854317+00:00 S0首轮9149实反例REJECT（empty pending恢复卡住/坏journal忽略/HB临时文件竞争/新增unlink），high37599/38026（medium失败后升档）本地R2接续。生产13:12原2133741/908277/2684789均在，已2400小时闸暂停（13:09HB），cp17→40，非卡死不重启/回退offset。P1 high12564仍在途，最终deadline00Z。
