@@ -337,3 +337,9 @@
 | 2026-10-13T21:40:20Z | S0-watch-worker首验 | medium81129退；二级74tests+2actual counter | REJECT-1 unknownAPI60s循环/崩溃9计0，未合/未部署；high97766/guard97762同R222Z | REPORT-S0-WATCH-WORKER-EXIT-R1-ACCEPT.md / SPEC-S0-WATCH-WORKER-EXIT-R2-CN.md |
 | 2026-10-13T21:40:20Z | G1-stream R2独立终验 | high89092退/driver独立0.102s | 两轮有界部分ACCEPT：166帧/1430RLP锚已证，真实event/canonical/提前量UNKNOWN；不第三、不资格PASS | REPORT-G1-STREAM-SOURCE-DIAG-R2-ACCEPT.md |
 | 2026-10-13T21:40:20Z | G1④HF<1评估ledger实现 | agy medium默认独立scope | PID831/guard827、23Z；本地先并行，合入生产等S0诊修验收，不扩大监控或策略 | SPEC-G1-HF-EVALUATION-LEDGER-CN.md |
+
+| 2026-10-13T22:13:57Z | S0 watch R2终验与预授权恢复 | high97766退；根75+2counter+真实transport429 | 566045ca：3324719→3407345；真实API GateTimeout误分→root1行a1fd3663：3407345→3410663/offset不退/两线程；quote未证，monitor17551 | REPORT-S0-WATCH-WORKER-EXIT-R2-ACCEPT.md |
+| 2026-10-13T22:13:57Z | S0 GraphQL native排队新运行scope | agy medium默认/只诊断 | PID22984/guard22980；23Z；no网络/生产/源码变更，持续三参与者≤60s | SPEC-S0-GRAPHQL-QUEUE-DIAG-CN.md |
+| 2026-10-13T22:13:57Z | G1④首验与第二质量轮 | medium831退10安全替身过+3counter失败 | REJECT-1未合；high21343/guard21339、23Z，重基准a1fd3663/新WT，不覆盖watch修复/不删 | REPORT-G1-HF-EVALUATION-LEDGER-R1-ACCEPT.md / SPEC-G1-HF-EVALUATION-LEDGER-R2-CN.md |
+
+| 2026-10-13T22:15:09Z | 新S03410663十分钟只读验收 | 原生17551退；二级21样本原始重算 | 649.17s/0读错/两线程/PID全在/offset142330→143861/source与R5逐点匹配；报价UNKNOWN，GraphQLqueue诊断22984在跑 | DATA/watch-worker/r2/parent-review/deploy/api-gatetimeout-a1fd3663/monitor-parent-audit.json |

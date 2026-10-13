@@ -1,0 +1,6 @@
+[ESCALATE] S0两轮验收后已按预授权更新并修正真实API GateTimeout分类；线程恢复/候选进度在走，GraphQL排队仍阻塞报价，已另派诊断。G1④首验拒收→high。
+
+实际UTC 2026-10-13T22:13:57Z。S0独立75/1.176s全过，原未知API与9→0反例翻转，真实urllib mock429暂停600s/0追加socket边界验证；合566045ca。21:58:57 3324719→3407345、offset141184不退，首次新WB真实捕获API GateTimeout误判schema，保现场。根一行分类小修a1fd3663、75测及独立API known timeout counter过，22:01:46 3407345→3410663、offset141568不退。两backup/root源SHA/R5freeze/protectedPID都核过，source仅S0两文件/后一轮1文件，未动S1/observer/资金/STOP。
+22:03:05新S0两线程/watch_aliveTrue、WB新api_transient_error取代旧19:40HB，candidate line369offset142330；截至22:11:44 offset143861推进，watch quote仍UNKNOWN。原生monitor17551已结束并独立重算21点/649.17s/0读错，S0两线程全程在/保护PID全alive，offset142330→143861/所有源和R5精确pin不漂移；报价仍UNKNOWN；新GraphQL原生队列默认medium22984/guard22980（23Z）仅local三参与者诊断/最小建议，不改基础设施/生产，不是同watch-spec第三轮。
+G1 HF medium831已退，禁删替身10专题虽全过，3实际counter失败：开ledger前后candidate1→0；已审registrywrapper当mid-map导致假未审；坏ledger被接受、missing collateral变HF0。test cleanup含unlink/rmtree不能照跑；根未执行这些分支，首agent是否已删fixtureUNKNOWN。未合HF/不G1④PASS，重基准a1fd3663另WT派high21343/guard21339同R223Z，修observability-only/持久化/真实HF与禁删，全原证保留。
+两工程槽现为21343+22984，原生monitor不占；退出立即验。R5冻结等用户本人t2，不催不开批；FR1/FR2+B0只真实smoke收口后t2-c112，G1六项未全过/P7与代理许可不改。本轮root未签发/读key内容/用key2/付费。下一T045。

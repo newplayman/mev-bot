@@ -1,0 +1,14 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+Do NOT use run_in_background / background shells; run everything in the foreground and finish.
+三级agy gemini-3.8-flash-medium，独立实际运行新scope，只诊断不修改源码/生产；截止2026-10-13T23:00Z，不派下级。
+WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-s0-graphql-queue-diag-20261013@a1fd3663
+ART=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3
+DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-graphql-queue-diag-20261013
+本任务是S0 watch新版本运行后定位GraphQL请求无法取得native锁，非S0-watch-worker已两质量轮第三修复。S0两轮源码566045ca已独立75 tests过并部署，21:58 PID3324719→3407345首次真实WB记录GateTimeout('timeout acquiring native lock for graphql');二级一行分类a1fd3663后22:01 3407345→3410663，新WB api_transient_error GateTimeout，线程aliveTrue/offset推进，但22:03→22:09仍无新quote。原精确退出从此前UNKNOWN已由真实trace定位，不重新虚构。
+原证兄弟DATA/s0-watch-worker-exit-20261013/r2/parent-review/deploy：apply.stdout；api-gatetimeout-a1fd3663/apply.stdout、after-read.stdout、monitor.jsonl/monitor.stdout（当前原生只读21点600s采样，仍写入），看已完整行不等待背景任务。macsource host_rpc_guard SHA3f60f558…、candidate891e…、watch52dd…，runtime observer c158/3209830不改；S1 stage guard529614…冻结不改。
+只local/offline/mock，禁止RPC/HTTP/WS/SSH/生产服务/源码修改/钱包私钥/key2/签名/广播/安装/删除/提交；RSS<300MiB，测量前台硬runtime≤60s，所有夹具持久外置。三个参与者至少持续drpc observer + S0 candidate + GraphQL，使用真实现实现，不仅两请求通过就说公平。
+1 读当前3f guard.acquire / dispatch_shared_rpc：C2 host锁、nativeflock、min_host_interval、min_interval_s/graphql10s、max_hold_sleep、deadline5s与时间来源、_budget_lock持锁；读MorphoApiClient.query：分页本地10s和acquire min_interval10s。准确分解日志75s总时长 vs GateTimeout排队15/5s，调用多页/重试/本地wait造成何段UNKNOWN，不把全部75s归native单锁。
+2 使用parent已保存observer c158源：兄弟DATA/s0-rpc-429-shared-gate-20261013/parent-review/observer-c158-source.py；已有driver兄弟s0-native-wait-fix-20261013/driver_competition_sim.py可参考AST extraction。取实际HostRateLimiter，区分默认host0.56与原rehearsal设置1.0；没有生产CLI参数证据实际值UNKNOWN，不伪全机≤1rps。root3f native commit遵守1.0；本实验所有参与者明确设置≥1s且记录起派实际gap，不能为复现放宽IP纪律。
+3 在mocksocket下持续drpc dispatch、graphql min_interval10s+timeout5s实际请求尝试≤3次，fake/durable资源且有真实wall时间timestamps输出排队/锁成功/被拒/commit/next_endpoint_deadline。保600s ban/rolling2400/round450+120/共享seq物理预算，0HTTP。可比较令graphql endpoint ready的global_host vs endpoint delay，观测没拿到锁/无公平性与interval后退各是哪种。最长60s以内收尾，若不能复现写UNKNOWN，不无限等/后台采样。
+4 只给最小具体修复建议（代码位置/状态格式兼容/回滚/风险），不改源码，不提出绕rate或增预算/改observer/换key2/改R5sender。若建议优先队列或Native短锁需旧observer/S1 stage共享state兼容证明，移走持锁sleep不能自动保证公平或1rps。判断graphql是否应参加nativechainRPC global gate必须按用户“整机共享≤1rps”纪律说明，不能擅自把graphql排除扩大总吞吐。
+交REPORT<=40行+manifest SHA/blob+actualcommands stdout/exit、可独立重跑driver与schema/请求日志timelines，已证与UNKNOWN分别；测试不能unlink/rmtree/TemporaryDirectorycleanup，只保留或rename。三级不给部署证书；二级验后是否另实现任务按新scope决定。当前仅研究影子，没有资金操作权限。

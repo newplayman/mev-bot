@@ -115,3 +115,7 @@
 | 2026-10-13T21:22:25Z | c2-gen | T042：G1 stream raw握手实83+83帧/两WS405可接受；Brotli未解码误判REJECT-1，high89092仅offline R2、guard89088。S0 medium81129继续；G1全HF评估记录下一批spec备妥，R5冻结等待用户。 |
 
 | 2026-10-13T21:40:20Z | c2-gen | T043：S0首74回归绿但2反例拒收→high97766 R2；G1流166帧/1430RLP解析独立重放有界接受，event/canonical仍UNKNOWN、⑤不PASS；空槽接HF全评估medium831，合入生产等S0验收。R5冻结不动。 |
+
+| 2026-10-13T22:13:57Z | c2-gen | T044：S0 75测+反例过，预授权3324719→3407345→3410663（真实API timeout root1行修a1fd3663），两线程HB恢复/offset推进，quote仍被GraphQL队列卡，medium22984诊断。HF账本1→0候选/坏ledger/假HF0拒收，high21343 R2最新S0基准；monitor1755110min在跑，R5冻结。 |
+
+| 2026-10-13T22:15:09Z | c2-gen | T044监视收口：21点649.17s0读错/S0两线程/保护PID全在/offset+1531，源/R5无漂移；GraphQLqueue仍阻塞报价，不宣恢复成功，medium22984和HFhigh21343续跑23Z。 |
