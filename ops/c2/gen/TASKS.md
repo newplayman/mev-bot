@@ -246,3 +246,6 @@
 
 | 2026-10-13T14:21:38.170650+00:00 | S1-SMOKE-EXEC-R3首轮验收 | luna high70083/c2独立94tests+真实反例 | 70083/71178已退出；f0567119 | REJECT-1：94/OK但pausedPRE缺UPDATE/任意额度与无profile/超费不入ledger；stage依赖缺、RPC0/250，六闸UNKNOWN，无AUTH/未合ART | REPORT-S1-SMOKE-EXEC-R3-ACCEPT.md |
 | 2026-10-13T14:21:38.170650+00:00 | S1-SMOKE-EXEC-R3-R2 | codex gpt-6-luna high（真实发送/nonce代码例外，R3本身第二轮非旧spec第三轮） | 89439 PPID1/guard90605 PPID1；deadline16:00Z | RUNNING：修实反例+既有stage独立venv+真实250同pool/no-key2/<=1rps预飞签前，原budget/profile沿用不reset；两轮不足部分收口 | SPEC-S1-SMOKE-EXEC-R3-R2-CN.md |
+
+| 2026-10-13T14:48:44.714818+00:00 | OBS-LOG-CURSOR首轮验收 | agy medium77080/c2独立7tests+实反例 | 77080/77753退出；blob13536cd7 | REJECT-1：MC阻游标/队列fsync后丢任务/无topic与deposit费用伪0/费用duplicate/driver零请求零推进PASS；136只实回放24，不起stage/不合ART | REPORT-OBS-LOG-CURSOR-ACCEPT.md |
+| 2026-10-13T14:48:44.714818+00:00 | OBS-LOG-CURSOR-R2 | agy gemini-3.8-flash-high（首medium实质量失败一次，协议允许升档） | 9458 PPID1/guard10362 PPID1；deadline15:30Z | RUNNING：logcursor与因果statecursor分开、持久queue/幂等feejoin/136完整raw回放/falsePASSdriver修；只local/mock，无部署；两轮不足部分收口不第三轮 | SPEC-OBS-LOG-CURSOR-R2-CN.md |

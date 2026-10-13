@@ -71,3 +71,5 @@
 - 2026-10-13T14:05:55.559525+00:00 P1实stage633s lag2→166 FAIL、339PRE/UPDATE/raw齐/key20/费用抽验对，未换U26D。一级14:02方向已执行主源Mac同步新机2684789（78107），U26D599177备份78102、原缺口保留。根治新scope getLogs+异步仅清算receipt medium77080/77753；S1-R3 luna high70083/71178新250只读预算并行；S0R2 26/OK部分接受留独立候选，持久性不全不部署/不第三轮。
 
 - 2026-10-13T14:21:38.170650+00:00 S1-R3 70083首轮94/15.523s/OK但二级三实反例REJECT，RPC0/250，stage缺依赖/真实六闸UNKNOWN，无AUTH未合ART；R3第二轮luna high89439守护接续（原pool不reset，deadline16Z），P1新scope medium77080仍在跑；新机研究主源/U26D备份保持，生产/S0不改。
+
+- 2026-10-13T14:48:44.714818+00:00 OBS-LOG-CURSOR medium77080退出二级7/OK但核心反例REJECT：MC仍阻游标、queue丢任务/fee重复/无topic及deposit费用默认0、零请求零推进stage假PASS。high9458按首失败升档R2（15:30Z）并行S1 luna high89439（16Z），不部署/不起未过driver；主源新机14:47同步lag0、U26D备份保留。
