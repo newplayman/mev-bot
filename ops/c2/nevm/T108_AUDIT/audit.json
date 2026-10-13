@@ -1,0 +1,70 @@
+{
+  "audit_timestamp_utc": "2026-10-13T07:59:23.458192+00:00",
+  "slot_target_date": "2026-10-12",
+  "ledger_entries_count": 14,
+  "raw_responses_count": 14,
+  "ledger_raw_agreement": true,
+  "http_graphql_errors_count": 0,
+  "checkpoint_boundary_verification": {
+    "query_after_checkpoint_exclusive": 332984972,
+    "query_before_checkpoint_exclusive": 333357396,
+    "inclusive_checkpoint_range": [
+      332984973,
+      333357395
+    ],
+    "start_cp_332984973_ts": "2026-10-11T23:59:59.886Z",
+    "start_cp_332984974_ts": "2026-10-12T00:00:00.091Z",
+    "end_cp_333357395_ts": "2026-10-12T23:59:59.781Z",
+    "end_cp_333357396_ts": "2026-10-13T00:00:00.045Z",
+    "boundary_inclusion_verdict": "VERIFIED_CACHED_BOUNDARIES",
+    "scope": "configured event types; exclusive checkpoint filter semantics"
+  },
+  "suilend": {
+    "raw_nodes_count": 10,
+    "in_window_events": 10,
+    "unique_transactions": 7,
+    "pages": 1,
+    "hasNextPage_final": false,
+    "coverage": "COMPLETE",
+    "earliest_event_ts": "2026-10-12T04:44:52.953Z",
+    "latest_event_ts": "2026-10-12T23:02:23.152Z"
+  },
+  "navi": {
+    "raw_nodes_count": 53,
+    "in_window_events": 53,
+    "unique_transactions": 53,
+    "pages": 2,
+    "cursor_chain_valid": true,
+    "hasNextPage_final": false,
+    "coverage": "COMPLETE",
+    "earliest_event_ts": "2026-10-12T05:45:52.612Z",
+    "latest_event_ts": "2026-10-12T23:34:19.197Z"
+  },
+  "navi_peer_review_cross_check": {
+    "peer_data_available": true,
+    "details": {
+      "nrf_nodes_count": 53,
+      "nrf_unique_digests": 53,
+      "same_count_53": true,
+      "same_digest_set": true,
+      "identical_sequence": true
+    }
+  },
+  "event_inventory_vs_valuation": {
+    "event_inventory_coverage": "COMPLETE",
+    "valuation_status": "PRICE_BLOCKED",
+    "reason": "Event logs contain counts/raw coin amounts, but lack USD price feeds/coin metadata adapter; bonus and profit cannot be inferred."
+  },
+  "timeline": {
+    "slot_utc": "2026-10-13T07:00:00+00:00",
+    "first_query_ledger_utc": "2026-10-13T07:00:06.813502+00:00",
+    "last_query_ledger_utc": "2026-10-13T07:02:29.878607+00:00",
+    "result_mtime_utc": "2026-10-13T07:02:29+00:00",
+    "ledger_mtime_utc": "2026-10-13T07:02:29+00:00",
+    "scheduler_exit_mtime_utc": "2026-10-13T07:02:44.649837+00:00",
+    "notification_mtime_utc": "2026-10-13T07:02:44.555754+00:00",
+    "actual_run_window_utc": "07:00:06Z - 07:02:44Z",
+    "process_context": "Scheduler 53542 executed slot 2026-10-13 07:00:00Z during 07:00-07:02Z, exited rc=0 for day 2026-10-12, recorded in scheduler_state.json, and remains in background loop waiting for future slots."
+  },
+  "final_integrity_verdict": "INTEGRITY_VERIFIED_COMPLETE"
+}
