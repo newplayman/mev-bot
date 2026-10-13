@@ -1,0 +1,105 @@
+{
+  "generated_utc": "2026-10-13T13:40:40.571394+00:00",
+  "manifest": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/AVAX_RESUME_AUDIT/input/manifest.json",
+    "sha256": "3e2f6b32b247d5db6c47bd7e3d159866a1dc1f79c2c67414dcac812e51b30eca",
+    "status": "COMPLETE",
+    "started_utc": "2026-10-13T03:19:59.359441+00:00",
+    "ended_utc": "2026-10-13T13:26:03.831410+00:00",
+    "requests_used_total": 47377,
+    "requests_used_attempt": 7377,
+    "bytes_used": 58090667
+  },
+  "result": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/AVAX_RESUME_AUDIT/input/result.json",
+    "sha256": "9065e6e75c2d3d4846886b49d5654ec541d3d542cb91184c68442506ae28eb2c",
+    "chain_id": 43114,
+    "from_block": 97277059,
+    "to_block": 97298680,
+    "blocks_count": 21622,
+    "seconds": 21597,
+    "native_price_usd": 10.61433148459457,
+    "candidates": 3186,
+    "cyclic_raw": 307,
+    "cyclic_priced": 302,
+    "cyclic_unpriced": 5,
+    "lp_op_excluded": 29,
+    "headline_count": 273,
+    "headline_gross_usd": 10.068229337351744,
+    "headline_gas_usd": 5.661091032378446,
+    "headline_net_usd": 4.407138304973297,
+    "dust_count": 54,
+    "nondust_count": 219,
+    "nondust_gross_usd": 10.06144961859335,
+    "nondust_gas_usd": 4.170725890666741,
+    "nondust_net_usd": 5.890723727926609,
+    "trimmed_net_usd": 3.309188187220179,
+    "top3_bot_failed_candidate_count": 31,
+    "top3_bot_failed_candidate_gas_native": 0.05447372847483545,
+    "top3_bot_failed_candidate_gas_usd": 0.5782022112337016,
+    "net_after_top3_bot_failures_usd": 3.8289360937395953
+  },
+  "m10_failure_scan": {
+    "blocks_requested": 21622,
+    "blocks_complete": 21622,
+    "coverage": "COMPLETE",
+    "receipts_count": 556,
+    "unique_tx_count": 556,
+    "status_set": [
+      "0x0"
+    ],
+    "failed_fee_native": 1.6124897491181645,
+    "failed_fee_usd": 17.115500712650935,
+    "observed_cost_adjusted_trimmed_usd": -13.806312525430755,
+    "m10_trimmed_net_after_failed_fees_usd": null,
+    "m10_same_signer_failed_fee_native": null,
+    "m10_other_fee_attribution": "UNKNOWN: receipt exposes native gas and configured L1 fields only; other fee categories are not attributed"
+  },
+  "differential_s2_vs_c017": {
+    "s2_raw_cyclic": 308,
+    "s2_lp_op": 29,
+    "s2_native_in": 1,
+    "s2_eligible": 278,
+    "c017_cyclic": 307,
+    "c017_native_excluded_tx": "0xba92001e65c39dddca54e8aede071e9e3e0faab3585e4de8017babf9bdce119e",
+    "c017_unpriced_txs": [
+      {
+        "tx": "0xbe72c647abfa01bbe219efe93e4c968929c0708c99878c6fb67803321a165c4b",
+        "tokens": [
+          "0x1b27d7a06deea4d5cb4fd60c164153c90f64281d"
+        ]
+      },
+      {
+        "tx": "0x9180fe1f0c0a8136d73e6a7623eae4daf62c6345e35078988da490d55c1d5707",
+        "tokens": [
+          "0xbe86795b0f66190047f765420090d33862e15c40"
+        ]
+      },
+      {
+        "tx": "0x076f5186321f49eca1bf214ea8dfa39449e04952743fe8546f4e78ffd41ec01f",
+        "tokens": [
+          "0xf3e5914ca1f678e0a3a38031b5514682e3450919"
+        ]
+      },
+      {
+        "tx": "0xf959de493a6dbd8e177c1e781fe59aa3e885434d6348016752723b5dd056a984",
+        "tokens": [
+          "0xa2cde628d7617956eaf4780e32f68df19cc13d62"
+        ]
+      },
+      {
+        "tx": "0x7d2a7333e8f3ad78c3241407cca2005afb5d2e3ac2fe1387a15790de2de632c5",
+        "tokens": [
+          "0xa2cde628d7617956eaf4780e32f68df19cc13d62"
+        ]
+      }
+    ]
+  },
+  "c2_acceptance_boundary": {
+    "research_incremental_annual_usd": 0,
+    "token_inventory_atomic_feasibility": "UNKNOWN",
+    "our_achievable_annual_net": "UNKNOWN",
+    "full_window_fully_costed_net": "UNKNOWN",
+    "note": "去dust/top3收益与全体失败费用混合的局部诊断，不是全策略或我方利润；无偶发重试归因实证，不设24h门槛"
+  }
+}

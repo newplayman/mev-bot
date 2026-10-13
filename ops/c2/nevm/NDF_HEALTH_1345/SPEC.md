@@ -1,0 +1,7 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+三级agy medium短单18min软截止/20min硬限，仅离线只读，无新HTTP/RPC（预算0），不改采集器/系统/生产/资金/钱包/签名/~/rh。禁止删除/提交/再派代理/全环境或目录大列表。Mac<300MB，临时及数据仅外置盘，必要remote nice10/<=3GiB。仅写 ops/c2/nevm/NDF_HEALTH_1345/REPORT.md、SUMMARY.json、META.json、acceptance.txt（可复制验证脚本但不要重写已有400行脚本），原始17MB快照只存 /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/health_20261013T1345Z/，不放Git仓库。
+目标：延续本线ND-F七天采集的日内健康/有效覆盖核验，距上次05:55Z快照8小时，不作终判。参考ART /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/NDF_DAILY/nd_merged_daily_f.py（已验收可直接跑--seg1 --seg2 --date2026-10-13 --as-of --out-json）、REPORT-C008-NDF-DAILY.md。输入seg1 /Volumes/My Passport/Local-Migrations/onchain-research-data/nevm/nd/F_20261012T121754Z/samples.jsonl；seg2 U26D /home/u00/mev-research/nevm/ndf/F2_20261013T030642Z/samples.jsonl。授权SSH只读此文件与exact PID3769684及collector_f2.log的小末尾，不全目录ls/rsync缓存、不停止或重启。
+1. 只读seg2初始stat长度，至多32MiB，最多2次SSH连接/ConnectTimeout20，截断末尾未完整JSONL行；记录snapshot字节/原始文件stat/实际观测末UTC/sha。复制原始数据到上述外置数据目录。若SSH或文件异常，部分报告UNKNOWN，不无限重试。
+2. 跑已有合并脚本，as-of固定实际快照观测末UTC，不用将来的时间；复核当天total records/numeric markets/fresh/stale/errors/duplicates/gaps与net>0测量样本比例、时段最长gap以及段间gap。positive不当实际成交/连续可盈利，不外推年均或关停。
+3. 给采集健康：exactPID存活/RSS/ni/最后观测新鲜度；最多抽2个raw samples比对gross/corefee/gas/net bps公式，不读每样本大rawresponse、不加网络行情。费用假设/未计费部分写明。
+4. 输出≤35行REPORT、SUMMARY/META及实际命令输出；所有数字来自快照，不直接从旧报告抄当当前值。无需要则不改脚本；别升级成长任务。窗口终判10/19按原计划，N-E10/14另任务，不动。

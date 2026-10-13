@@ -1,0 +1,16 @@
+[2026-10-13T13:40:36.701362+00:00] Starting AVAX C017 Offline Audit Verification...
+✓ result.json SHA256 verified: 9065e6e75c2d3d4846886b49d5654ec541d3d542cb91184c68442506ae28eb2c
+✓ manifest.json matches result SHA256
+✓ Window verified: 21622 blocks (97277059..97298680), time 2026-10-11 12:00:00Z -> 2026-10-11 17:59:57Z
+✓ Remote 556 failed receipts verified: all 0x0 status, 556 unique txs, native gas = 1.612490 AVAX ($17.115501)
+✓ S2 vs C017 diff verified: exactly 1 tx (0xba92001e65c39dddca54e8aede071e9e3e0faab3585e4de8017babf9bdce119e) excluded in C017 due to msg.value > 0 (tx_value_native_in)
+✓ C017 breakdown verified: 307 cyclic = 302 priced + 5 unpriced; 29 LP excluded -> 273 headline
+✓ Headline 273 recomputed: gross=$10.0682, gas=$5.6611, net=$4.4071, pos=219
+✓ Non-dust 219 recomputed: gross=$10.0614, gas=$4.1707, net=$5.8907
+✓ Top3 trimmed net recomputed: $3.309188
+✓ Top3 bot failed candidate adjusted net: $3.828936
+✓ M10 observed partial cost recomputed: $-13.806313 (matches -13.806313)
+✓ M10 unknown fee fields and nulls verified
+✓ Wrote /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/AVAX_RESUME_AUDIT/numbers.json
+Remote cache read only; output saved locally.
+Verification successfully completed!
