@@ -75,3 +75,5 @@
 - 2026-10-13T14:48:44.714818+00:00 OBS-LOG-CURSOR medium77080退出二级7/OK但核心反例REJECT：MC仍阻游标、queue丢任务/fee重复/无topic及deposit费用默认0、零请求零推进stage假PASS。high9458按首失败升档R2（15:30Z）并行S1 luna high89439（16Z），不部署/不起未过driver；主源新机14:47同步lag0、U26D备份保留。
 
 - 2026-10-13T14:56:18.872574+00:00 OBS-LOG-CURSOR-R2 high9458仅计划即服务端500/grpc2退出，无source/report改动；最近1h首次非质量断线，按同档high15007网络重试1（15:30Z），第二断线再按规则直接luna high。S1 high89439仍跑，新机主源14:55同步lag0/U26D备份保持，不起未过driver/不部署。
+
+- 2026-10-13T15:10:26.556379+00:00 S1-R3第二轮89439二级96/OK，真实签前PASS：52PRE/UPDATE/rawhash齐、nonce1/1/余额50.44USD/HF1.05017/selector/GPO上界实证、250余198/key20/send0；远端CLIexit0纠正本地旧exit2。但mock0.50USD后spendAPI仍0（排除flag未清），loss账/CLI续作未证，两轮部分收口留候选、授权原文不发，已ESCALATE。P1 high网络重试15007仍在跑，生产/S0/研究主源保持。

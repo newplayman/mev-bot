@@ -252,3 +252,5 @@
 
 | 2026-10-13T14:56:18.872574+00:00 | OBS-LOG-CURSOR-R2 9458退出验收 | agy high/c2源码hash+原AGY_ERROR | 9458/10362退出 | TRANSPORT-FAIL-1：HTTP500 INTERNAL/grpc2，无report/无source改变，非质量交付；本线最近1h实际AGY_ERROR仅此1条，未达2断线codex阈值 | REPORT-OBS-LOG-CURSOR-R2-TRANSPORT.md |
 | 2026-10-13T14:56:18.872574+00:00 | OBS-LOG-CURSOR-R2网络重试1（同质量轮） | agy gemini-3.8-flash-high（medium首质量失败升档沿用；非新第三轮） | 15007 PPID1/guard16343 PPID1；deadline15:30Z | RUNNING：继承R2全部实反例，直接修复；若再断按末节自动codex luna high并记agy断线回退，无需等一级 | DATA/observer-log-cursor-20261013/r2/transport-retry1/SPEC_CN.md |
+
+| 2026-10-13T15:10:26.556379+00:00 | S1-SMOKE-EXEC-R3-R2两轮收口 | luna high89439/c2独立96tests+raw52+实反例 | 89439/90605退出；sender99fc336a/prelauncheb1679da | PARTIAL：签前technicalPASS/真实52PRE+UPDATE/raw齐/GPO上界健康nonce实证；spendAPI排除标记未清实$0.50后仍0、loss账/CLI续作未证；留独立候选不部署/不第三轮，无二级授权原文 | REPORT-S1-SMOKE-EXEC-R3-R2-ACCEPT.md |
