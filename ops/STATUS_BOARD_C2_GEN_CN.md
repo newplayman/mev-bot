@@ -49,3 +49,5 @@
 - 2026-10-13T08:48:57Z OBS-BATCH-FIX40206二级独立17/OK但REJECT-1：body36118B反例、未证unsplit/周期HB；R253053 agy high（medium失败后升档）仅本地返修。S1local45767仍跑，生产observer/S0未动，原新机裁决仍待一级。
 
 - 2026-10-13T09:01:27Z S1二轮45767二级130/100/30matrix通过，候选代码部分接受、未部署；CLI字段桥接/已有ledger续作/future发送限速缺口明确，真实预飞UNKNOWN，不第三轮同spec，报一级定新范围/预算。OBS-R253053仍跑；一级05:55独立20次归档小测60622/60966接续，生产未动。
+
+- 2026-10-13T09:08:41Z OBS-GAP-PROBE20次已二级核，dRPC旧块receipts/状态有据且离线2Morpho事件；address38hex错误使getLogsUNKNOWN，纠正报告统计11/9、无新RPC/回填，gap仍UNBACKFILLED。53053刚退出立即接验收，生产未操作。

@@ -1,0 +1,16 @@
+[DONE] OBS-GAP-PROBE 二级部分验收：免费旧块receipts/状态有据，getLogs未证，缺口未回填（2026-10-13T09:08:41Z）
+- 60622已退出，无repo改动（独立wt gitstatus空）；20 raw/20 ATTEMPTED+20 update（ledger40行）、序号1–20齐全，别把更新行计作额外请求。
+- 二级逐raw核实际drpc11/publicnode9，非原报告12/8；UTC开始间隔最小1.786885s>=1.05，全任务20次额度用尽；没有重跑/追加RPC，key2/钱包/S1无接触。
+- 原head52546348/52546349与chain8453响应有据，报告UTC是请求UTC而非区块timestamp；真实block UTC未查询。
+- 原probe硬编码Morpho地址0xbbbbbbbbbbc5e90e3b3af64bdaf62c37eeffcb仅38hex，应0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb（ART源码常量40hex）。
+- req4/6/8/10 dRPC getLogs的-32602来自无效地址参数，不能判免费历史日志不支持；req9 publicnode gap_end getLogs HTTP200同样参数错误，反证原报告“全报403”。正确address小窗日志能力UNKNOWN。
+- req16/18 dRPC历史eth_call也400/地址38错误；仅req20修正地址，HTTP200/完整6word market状态，SEL_MARKET与源码一致，固定块52526121、market_id0068a…271b0在注册表（非S1批准市场），证明该处历史状态读取可用。
+- req13 dRPC固定块52526121 eth_getBlockReceipts HTTP200/214笔；二级核214唯一index0–213、统一blockHash1cf82950…0a63/块号，无空/跨块行。
+- req14单receipt与req13对应transactionHash/blockHash/blockNumber/gasUsed/egp/l1Fee一致，但选的是系统L1属性tx（fromdeaddead…0001、0logs、egp/l1Fee=0），不能用作Morpho事件及普通交易费用证明。
+- 二级离线从req13正确合约过滤出2个Morpho receipts/2条logs（index63/73），gasUsed0x5000e/0x6f0a2、egp0x158b78a/0x1422f7e、L1fee0x42470a6b/0x3ee3dae1均实存；该块Liquidate topic0条，不外推整段0清算。
+- 这支持用免费dRPC blockreceipts抽取历史Morpho日志的替代路径；214全块receipt提供的信息与未完成的getLogs小测分开记，其他块/服务器范围/全区间可用性UNKNOWN。
+- req5/7/11/12/15/17/19 publicnode实际archive403仅限这些case，不能从无效参数case推整个gap或所有方法统一封档。
+- 缺口[52526121,52543427]17307块继续UNBACKFILLED；没写任何生产gaps/cursor/状态数据。receipts全量路径至少17307请求；<=1rps仅理想速率下限>=4.8075h，实际HTTP延迟/限速等待/额外state查询更久，未获全量补数授权。
+- 原始ledger及req13/14/20 SHA与RAW报告逐项相符；二级证据DATA/parent-review/verified-summary.json、morpho-receipts-from-block.json。
+- 已准备2个修正地址getLogs请求JSON于parent-review/corrected-log-probe-requests-NOT-EXECUTED.json供审；旧20额度已耗尽，未发出，必要时一级另定新预算，不擅开第二个20窗口。
+- 原报告误述不覆盖，保存RAW另附二级纠正；可行性小测部分收口，不阻塞原部署裁决。OBS-BATCH-FIX-R253053刚退出，立即接其验收；S1两轮部分接受不第三轮同spec。
