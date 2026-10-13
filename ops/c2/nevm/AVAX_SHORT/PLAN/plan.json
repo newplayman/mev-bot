@@ -1,0 +1,57 @@
+{
+  "chain": "avalanche",
+  "chain_id": 43114,
+  "window_id": "avax_20261011_12_18",
+  "block_range": {
+    "from_block": 97277059,
+    "to_block": 97298680,
+    "total_blocks": 21622
+  },
+  "progress_state": {
+    "completed_blocks": 17937,
+    "completed_fraction": 0.82957173,
+    "missing_blocks": 3685,
+    "missing_block_range": [
+      97294996,
+      97298680
+    ],
+    "actor_failure_receipts_found": 506,
+    "actor_failure_gas_native_avax": 1.3886432687661026,
+    "all_chain_net": "UNKNOWN",
+    "our_net": "UNKNOWN"
+  },
+  "assumptions_and_scope": {
+    "stage1_swap_logs_cached": true,
+    "stage2_receipts_cached": true,
+    "stage3_failure_scan_mode": "sequential_worker_1",
+    "rpc_endpoint_limits": "1.0 rps each (avax_official, avax_publicnode)",
+    "request_accounting": "cumulative_ledger_shared",
+    "original_requests_used": 40000,
+    "proposed_cumulative_cap": 55000,
+    "remaining_request_budget": 15000
+  },
+  "request_estimates_remaining_3685_blocks": {
+    "optimistic_bulk_receipts_available": {
+      "calls_per_block": 2,
+      "estimated_calls": 7370,
+      "fits_in_15000_budget": true,
+      "scope": "normal two successful RPC calls/block; attempts/retries may increase; not guaranteed finish"
+    },
+    "pessimistic_per_tx_receipt_fallback": {
+      "calls_per_block": "1 header + attempted bulk request(s) + tx_count individual receipt calls; retries extra",
+      "estimated_calls": "UNKNOWN",
+      "fits_in_15000_budget": "UNKNOWN"
+    },
+    "unobserved_boundary_and_price_calls": {
+      "boundary_calls": "UNKNOWN (nc_launch re-verifies timestamp brackets)",
+      "price_queries": "UNKNOWN",
+      "extra_metadata_calls": "UNKNOWN"
+    }
+  },
+  "governance": {
+    "requires_level1_approval": true,
+    "approval_scope": "+15000 cumulative RPC requests only; zero paid infra / zero node changes",
+    "status": "NEED-APPROVAL"
+  },
+  "parent_verified_utc": "2026-10-13T11:58:29Z"
+}

@@ -1,0 +1,164 @@
+=== File: code_avax/tools/onchain_research/nc_launch.py ===
+SHA256: b08f84c67baa11dfbba017f3970648273d3b1fd54767648c004df506a0895a1a
+
+Lines 13-17:
+ p=argparse.ArgumentParser()
+ p.add_argument('--data-dir',required=True); p.add_argument('--plan',default=str(ROOT/'ops/t2/nevm/NC/CONFIG.json'))
+ p.add_argument('--max-hours',type=float,default=24); p.add_argument('--max-requests',type=int,default=300000); p.add_argument('--max-bytes',type=int,default=8*1024**3)
+ a=p.parse_args()
+ if not (0 < a.max_hours <= 24 and 0 < a.max_requests <= 300000 and 0 < a.max_bytes <= 8*1024**3):p.error('limits must be positive and <=24h, 300000 requests, 8 GiB')
+
+Lines 23-30:
+ if manifest.exists():
+  old=json.load(open(manifest)); state.update(old); state['status']='RUNNING'
+ if not ledger.exists():ledger.write_text(json.dumps({'requests_used':int(state.get('requests_used',0))})+'\n')
+ os.environ['NC_REQUEST_LEDGER']=str(ledger)
+ def read_calls():
+  try:return int(json.load(open(ledger)).get('requests_used',0))
+  except (OSError,ValueError,TypeError):return int(state.get('requests_used',0))
+ calls=read_calls(); stop_requested=False; active_child=None
+
+Lines 42-45:
+ while state['pending']:
+  calls=read_calls()
+  if stop_requested or time.monotonic()>=stop or size()>=a.max_bytes or calls>=a.max_requests:
+   state['status']='PARTIAL_BUDGET_STOP'; break
+
+Lines 97-106:
+  out=root/w['id']; raw=out/'raw'; out.mkdir(parents=True,exist_ok=True)
+  cmd=[sys.executable,str(CENSUS),'--chain-id',str(w['chain_id']),'--rpc-file',str(CFG),'--from-block',str(w['from_block']),'--to-block',str(w['to_block']),'--out',str(out),'--raw-dir',str(raw),'--workers','2','--min-gross-usd','0','--max-requests',str(a.max_requests),'--max-bytes',str(a.max_bytes),'--no-competition','--scan-actor-failures']
+  if w.get('address_file'):cmd.extend(['--address-file',w['address_file']])
+  topic_map=root/'arc_address_topics.json'
+  if w.get('chain_id')==5042 and topic_map.exists():cmd.extend(['--address-topic-map-file',str(topic_map)])
+  arc_evidence=root/'arc_address_manifest.json'
+  if w.get('chain_id')==5042 and arc_evidence.exists():cmd.extend(['--address-coverage-evidence-file',str(arc_evidence)])
+  state['last_command']=cmd;save()
+  env={**os.environ,'NC_REQUEST_LEDGER':str(ledger),'NC_DEADLINE_EPOCH':str(time.time()+(stop-time.monotonic()))}
+
+
+=== File: code_avax/tools/onchain_research/evm_arb_census.py ===
+SHA256: 4ff51ef6dcfec5013c008986f73bac77951ba11b68d77ea849b030d394fcf890
+
+Lines 184-190:
+        self.max_requests = int(cfg.get("max_requests", 300000))
+        self.request_count = 0
+        self.max_bytes = int(cfg.get("max_bytes", 8 * 1024**3))
+        self.disk_used = 0
+        self.disk_lock = threading.Lock()
+        self.request_ledger = Path(os.environ["NC_REQUEST_LEDGER"]) if os.environ.get("NC_REQUEST_LEDGER") else None
+        self.deadline_epoch = float(os.environ["NC_DEADLINE_EPOCH"]) if os.environ.get("NC_DEADLINE_EPOCH") else None
+
+Lines 197-213:
+            request_ledger = getattr(self, "request_ledger", None)
+            if request_ledger:
+                request_ledger.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    state = json.loads(request_ledger.read_text())
+                except (OSError, ValueError):
+                    state = {"requests_used": 0}
+                used = int(state.get("requests_used", 0))
+                if used >= self.max_requests:
+                    raise RpcError(f"global request budget reached ({self.max_requests})")
+                state["requests_used"] = used + 1
+                tmp = request_ledger.with_suffix(request_ledger.suffix + ".part")
+                tmp.write_text(json.dumps(state, sort_keys=True) + "\n")
+                os.replace(tmp, request_ledger)
+            if self.request_count >= self.max_requests:
+                raise RpcError(f"request budget reached ({self.max_requests})")
+            self.request_count += 1
+
+Lines 536-542:
+def fetch_actor_failure_receipts(pool: RpcPool, frm: int, to: int, actors: set[str], rawdir: Path,
+                                 workers: int = 1) -> tuple[list[dict], set[int], dict]:
+    """Scan every block, including no-Swap blocks; validate full-block receipt coverage.
+
+    If eth_getBlockReceipts is unavailable or incomplete, enumerate block tx hashes and
+    request receipts individually. Per-block completion is durable and resumable.
+    """
+
+Lines 559-578:
+    for block_num in range(frm, to + 1):
+        if block_num in complete: continue
+        block, _ = pool.call("eth_getBlockByNumber", [hex(block_num), False])
+        tx_hashes = [x if isinstance(x, str) else x.get("hash") for x in block.get("transactions", [])]
+        tx_hashes = [x for x in tx_hashes if x]
+        got = None
+        try:
+            got, _ = pool.call("eth_getBlockReceipts", [hex(block_num)])
+        except RpcError:
+            got = None
+        if not isinstance(got, list) or {str(r.get("transactionHash", "")).lower() for r in got} != {h.lower() for h in tx_hashes}:
+            got = []
+            block_ok = True
+            for txh in tx_hashes:
+                try:
+                    receipt, _ = pool.call("eth_getTransactionReceipt", [txh])
+                    if not receipt: block_ok = False
+                    else: got.append(receipt)
+                except RpcError:
+                    block_ok = False
+                    break
+
+Lines 908-912:
+    args = ap.parse_args()
+    if not (0 < args.max_requests <= 300000 and 0 < args.max_bytes <= 8 * 1024**3):
+        ap.error("budgets must be positive and <=300000 requests / 8 GiB")
+    if not (args.hours or args.minutes or args.from_block):
+        ap.error("need --hours/--minutes or --from-block")
+
+Lines 1090-1092:
+    if args.scan_actor_failures and cyc:
+        all_actor_failure_rows, complete_failure_blocks, failure_scan = fetch_actor_failure_receipts(
+            pool, a, b, {c["from"] for c in cyc}, raw, workers=1)
+
+
+=== File: code_avax/tools/onchain_research/nc_rpc_pools.json ===
+SHA256: 7ab50e5050bcf6fb6475f7ebcb4a5b7b8a462383fa8a89270604f66b4847d590
+
+Excerpt:
+  "43114": {
+   "name": "avalanche",
+   "llama": "avax",
+   "native_price": "coingecko:avalanche-2",
+   "native_symbol": "AVAX",
+   "block_time_s": 2.0,
+   "endpoints": [
+    {
+     "alias": "avax_official",
+     "url": "https://api.avax.network/ext/bc/C/rpc",
+     "tier": 0,
+     "rps": 1.0,
+     "max_range": 2048
+    },
+    {
+     "alias": "avax_publicnode",
+     "url": "https://avalanche-c-chain-rpc.publicnode.com",
+     "tier": 0,
+     "rps": 1.0,
+     "max_range": 1000
+    }
+   ]
+  }
+
+
+=== File: run_avax.sh ===
+SHA256: 06510a781966b27a3b7436ed295603a9a6b529316feff54ed8d3139572ea62cc
+
+Full Content:
+#!/bin/bash
+cd /home/u00/mev-research/nevm/t106_nc
+ulimit -v 3145728
+exec nice -n 10 /usr/bin/python3 -u code_avax/tools/onchain_research/nc_launch.py --plan avax_plan.json --data-dir /home/u00/mev-research/nevm/t106_nc/avax_data --max-hours 14.0 --max-requests 40000 --max-bytes 3221225472
+
+
+=== File: avax_plan.json ===
+SHA256: 3888e7fa5a46d3ebf789a8b87e7f2736faa8af2849b4bb94813993084666cf8f
+
+Full Content:
+{
+ "task": "N-C secondary census avalanche",
+ "plan_created_utc": "2026-10-13T03:19:00Z",
+ "windows": [
+  {"id": "avax_20261011_12_18", "chain_id": 43114, "from_utc": "2026-10-11T12:00:00Z", "to_utc": "2026-10-11T18:00:00Z", "status": "BLOCKS_REQUIRED"}
+ ]
+}

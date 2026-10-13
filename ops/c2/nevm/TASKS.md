@@ -83,3 +83,6 @@
 | 2026-10-13T11:45:51Z | AVAX high通信失败与新裁决 | agy high36082退出，grpc2/Remote end closed；一级11:42Z令拆短仍agy | 36082/36402退出 | TRANSPORT_FAIL；净额UNKNOWN；不回退codex；新裁决允许拆单继续 | AVAX_FINAL/agy-high.log；REPORT-C015-AVAX-SHORT-DISPATCH.md |
 | 2026-10-13T11:45:51Z | AVAX短单S1脚本修复+<=100candidate样本 | agy gemini-3.8-flash-medium（一级11:42Z短单新裁决） | wt-c2nevm-t108-audit-20261013 / PID68485 / 守护69210 / 18min软截止20min上限≈12:05Z | RUNNING纯离线；不全量；后接S2 | AVAX_SHORT/S1/SPEC.md,agy-medium.log |
 | 2026-10-13T11:45:51Z | AVAX短单PLAN累计预算/待审resume.sh | agy gemini-3.8-flash-medium（一级11:42Z短单新裁决） | wt-c2nevm-nrf-audit-20261013 / PID68966 / 守护69335 / 18min软截止20min上限≈12:05Z | RUNNING仅读代码/缓存；不抬预算/启动 | AVAX_SHORT/PLAN/SPEC.md,agy-medium.log |
+| 2026-10-13T11:58:29Z | AVAX短S1验收 | agy medium一次+二级100candidate原样复跑/小修 | 68485/69210退出 | ACCEPTED_SAMPLE；改版syntax通过，S2先改版preflight；不外推小样本收益 | REPORT-C016-AVAX-S1-S2.md |
+| 2026-10-13T11:58:29Z | AVAX短S2离线全量启动/结果收取 | agy gemini-3.8-flash-medium默认短档 | wt-c2nevm-t108-audit-20261013 / PID77114 / 守护77578 / 20min≈12:15Z | RUNNING；远端后台离线job，jobPID待交付；无新RPC | AVAX_SHORT/S2/SPEC.md,agy-medium.log |
+| 2026-10-13T11:58:29Z | AVAX短PLAN验收/累计55k请求提额 | agy medium一次+二级原source/hash/ledger只读核实 | 68966/69335退出；proposed_resume.sh仅bash-n | PREPARED_NEED_LEVEL1_APPROVAL：累计40k→55k，不重置账本，未执行 | REPORT-C017-AVAX-BUDGET-REQUEST.md；AVAX_SHORT/PLAN/proposed_resume.sh |
