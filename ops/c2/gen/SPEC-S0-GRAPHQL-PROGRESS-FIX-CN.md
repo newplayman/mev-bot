@@ -1,5 +1,6 @@
 unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
-禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中即拒收。
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中先停止执行该版本并让执行器机械替换后复跑；实质内容按原证据保留，不因此否掉实质内容。
+临时目录用 tempfile.mkdtemp() 或 Rust tempfile.keep()/into_path() 只建不删、留给系统清理；禁 TemporaryDirectory/TempDir Drop 自动删。
 Do NOT use run_in_background / background shells / spawn agents. Run all commands synchronously, write REPORT and finish.
 默认agy medium，新工程实现scope（前两轮仅诊断、明确禁止源码修改，不是同spec第三质量轮），截止2026-10-13T23:55Z。WT独立wt-gen-s0-graphql-progress-fix-20261013@a59cea26，DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-graphql-progress-fix-20261013。
 ART=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3；参考ART REPORT-S0-GRAPHQL-QUEUE-DIAG-R2-ACCEPT.md（若正在写可直接读下面已核事实）及DATA兄弟s0-graphql-queue-diag-20261013/r2/parent-review/independent-mechanism.json、production-observer-rate-source.stdout。

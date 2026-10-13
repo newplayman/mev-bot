@@ -134,3 +134,6 @@
 | 2026-10-13T23:25:25.013089+00:00 | 防删新令流程落实 | 二级原位编辑两在途spec首段/新流程 | first-rg脚本+diff命中拒收；产物新路径、不覆盖重建/TempDir清理；只文本下发不冒已被在途agent读取 | EXECUTION_SAFETY_CN.md |
 
 | 2026-10-13T23:40:54.644642+00:00 | S0 GraphQL实现首验硬闸拒收→R2 | medium67601退，closure11处TempDir调用命中；high82782/guard82778 | 10/14 00:20Z；先扫实际执行闭包、持久安全测试版本/实测diagnostics/撤裸typename/真实三方；未合未部署 | REPORT-T049.md / SPEC-S0-GRAPHQL-PROGRESS-FIX-R2-CN.md |
+
+| 2026-10-13T23:47:09.884546+00:00 | G1⑤应用流首验与offline R2 | medium72254退；metadata12>10/0.684s，不追网络 | high88701/guard88697，00:25Z，raw14=12head+2ACK已核；映射/ABI/覆盖/解压与报告窄修只offline | REPORT-T050.md / SPEC-G1-APPLICATION-STREAM-CAPTURE-R2-CN.md |
+| 2026-10-13T23:47:09.884546+00:00 | 一级防删澄清落实 | 当前/模板3spec与本线流程原位更新 | mkdtemp/keep/into_path只建不删；自动清理版本机械替换复跑，实质保留不因此否定；T049口径修正，源功能残余仍需R2 | EXECUTION_SAFETY_CN.md |
