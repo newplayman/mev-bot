@@ -1,0 +1,251 @@
+{
+  "audit_version": "r2_final",
+  "timestamp_utc": "2026-10-13T08:19:23.623482+00:00",
+  "source_files_sha256": {
+    "00019_tx_response": "7634425e10ffb6b602f1fc1e4e5d8ed484df5776501da2d071f2fdf3ca5e2980",
+    "result_json": "513eca2fd2f723c8fa00b34a24df4bbd7d1fc1c241e7505500dd9d7d24032dbe",
+    "triggered_json": "67c7846edfc6fe809dc9ccbcad66735747e9534dfc6e34f75228208bebdbcda2",
+    "r1_review_py": "8e0bc6468c153308f030bf516de436f91163e6109217a183e47bd8919dfcb9eb",
+    "r1_review_json": "e541515a33e13f0c376054d7c53b08211e7758177dcfcb5aceb30011e64bdab6",
+    "r1_report_md": "df540a0b2b00ce0a840d1264a39390a41befa6c0285334d81e63cf6c4be18142"
+  },
+  "raw_hash_audit": {
+    "total_files": 69,
+    "all_passed": true,
+    "mismatches": []
+  },
+  "comparator_audit": {
+    "threshold_usd": "5000.0",
+    "tot_cashflow_usd": "6402.055124369188530107403963",
+    "strict_gt_result": true,
+    "gte_result": true,
+    "status": "AFFECTED_NEITHER (Both True for 6402.06 > 5000.0)"
+  },
+  "token_decimals_audit": {
+    "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI": {
+      "standard_decimal": 9,
+      "defillama_decimal": 9,
+      "match": true
+    },
+    "0x5d4b302506645c37ff133b98c4b50a5ae14841659738d6d733d59d0d217a93bf::coin::COIN": {
+      "standard_decimal": 6,
+      "defillama_decimal": 6,
+      "match": true
+    },
+    "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC": {
+      "standard_decimal": 6,
+      "defillama_decimal": 6,
+      "match": true
+    },
+    "0xc060006111016b8a020ad5b33834984a437aaa7d3c74c18e09a95d48aceab08c::coin::COIN": {
+      "standard_decimal": 6,
+      "defillama_decimal": 6,
+      "match": true
+    },
+    "0xbde4ba4c2e274a60ce15c1cfff9e5c42e41654ac8b6d906a57efa4bd3c29f47d::hasui::HASUI": {
+      "standard_decimal": 9,
+      "defillama_decimal": 9,
+      "match": true
+    }
+  },
+  "pricing_staleness_distribution": {
+    "total_tx": 53,
+    "fallback_count": 0,
+    "coin_vs_tx_diff_sec_min": -161,
+    "coin_vs_tx_diff_sec_max": 32,
+    "coin_vs_tx_diff_sec_median": -38.0,
+    "top3_diffs": [
+      3,
+      -15,
+      -13
+    ]
+  },
+  "entity_attribution_audit": {
+    "diff_sponsor_count": 0,
+    "sender_receiver_split_count": 2,
+    "split_tx_digests": [
+      "5s8wGtXVeimxF5hGRvtRkeRiR3UBfMzjgc7oNLFWKJ5p",
+      "BzW9j7xCc5gJLSt6uBhuqY8iWSwmfxcf5hYAecmnbg5r"
+    ],
+    "top3_attribution": {
+      "top1": "sender==sponsor==receiver (0x50d8...)",
+      "top2": "sender==sponsor==receiver (0x028f...)",
+      "top3": "sender==sponsor (0x55ba...) pays gas, receiver (0xa965...) receives SUI. Common ownership NOT PROVEN (heuristic grouping only). Not a sponsored transaction."
+    }
+  },
+  "gross_vs_payer_gas_decomposition": {
+    "tot_gross_receipts_usd": "7932.583583502298378793294795",
+    "tot_payer_gas_cost_usd": "1530.528459133109848685890830",
+    "tot_net_cashflow_usd": "6402.055124369188530107403965",
+    "top5_net_cashflow_usd": "6402.448411041760306943350271",
+    "other48_net_cashflow_usd": "-0.3932866725717768359463074"
+  },
+  "gas_and_cashflow_reproduction": {
+    "tot_cashflow_usd": "6402.055124369188530107403963",
+    "top5_cashflow_usd": "6402.448411041760306943350271",
+    "other48_cashflow_usd": "-0.3932866725717768359463074",
+    "tot_gas_usd": "1530.528459133109848685890830",
+    "gas_multiple_min": 1.0,
+    "gas_multiple_p10": 1.01,
+    "gas_multiple_p50": 5.0,
+    "gas_multiple_p90": 123.51,
+    "gas_multiple_max": 530250.0
+  },
+  "top3_transactions": [
+    {
+      "digest": "BXuseA8SuT9dHr2E8smzwggMgEhw9ZFJbbSRbnieggtv",
+      "timestamp_utc": "2026-10-12T21:45:56.941Z",
+      "sender": "0x50d8f3cb767216bd24225600a0c75d8f7834ff808fae16c2696d9125c8c68e2f",
+      "gas_sponsor": "0x50d8f3cb767216bd24225600a0c75d8f7834ff808fae16c2696d9125c8c68e2f",
+      "is_sponsor_separate": false,
+      "gas_budget_sui": "390",
+      "gas_consumed_sui": "199.042522159",
+      "gas_multiple": "104759.02",
+      "gross_receipt_usd": "2724.305090247863141731523",
+      "gas_usd": "210.4989336889913513491033335",
+      "marked_cashflow_usd": "2513.806156558871790382419666",
+      "balance_changes": [
+        {
+          "address": "0x50d8f3cb767216bd24225600a0c75d8f7834ff808fae16c2696d9125c8c68e2f",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-199042522159"
+        },
+        {
+          "address": "0x50d8f3cb767216bd24225600a0c75d8f7834ff808fae16c2696d9125c8c68e2f",
+          "coinType": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+          "amount": "2725058833"
+        }
+      ],
+      "pricing_time_diff_sec": 3
+    },
+    {
+      "digest": "5GsTQTv57SmSfyZdPpr6F7QAgsLxSrc34qiHy7m6Db7R",
+      "timestamp_utc": "2026-10-12T23:02:20.848Z",
+      "sender": "0x028fe619a3ecc0c57ba68d01f09586ccfe39a3e6fd6653b57f660dde6da7f088",
+      "gas_sponsor": "0x028fe619a3ecc0c57ba68d01f09586ccfe39a3e6fd6653b57f660dde6da7f088",
+      "is_sponsor_separate": false,
+      "gas_budget_sui": "390",
+      "gas_consumed_sui": "283.501353099",
+      "gas_multiple": "149999.99",
+      "gross_receipt_usd": "2126.9604311178550150300962",
+      "gas_usd": "296.542506562739400677707086",
+      "marked_cashflow_usd": "1830.417924555115614352389114",
+      "balance_changes": [
+        {
+          "address": "0x028fe619a3ecc0c57ba68d01f09586ccfe39a3e6fd6653b57f660dde6da7f088",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-283501353099"
+        },
+        {
+          "address": "0x028fe619a3ecc0c57ba68d01f09586ccfe39a3e6fd6653b57f660dde6da7f088",
+          "coinType": "0xdba34672e30cb065b1f93e3ab55318768fd6fef66c15942c9f7cb846e2f900e7::usdc::USDC",
+          "amount": "2127431186"
+        }
+      ],
+      "pricing_time_diff_sec": -15
+    },
+    {
+      "digest": "BzW9j7xCc5gJLSt6uBhuqY8iWSwmfxcf5hYAecmnbg5r",
+      "timestamp_utc": "2026-10-12T23:02:18.147Z",
+      "sender": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "gas_sponsor": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+      "is_sponsor_separate": false,
+      "gas_budget_sui": "3181.5",
+      "gas_consumed_sui": "779.468536996",
+      "gas_multiple": "530250",
+      "gross_receipt_usd": "2595.065497000449779843216038",
+      "gas_usd": "815.324340504534028175552744",
+      "marked_cashflow_usd": "1779.741156495915751667663294",
+      "balance_changes": [
+        {
+          "address": "0x55ba0de97ef574b0bad7641366f31c44162642a3a28f4051bb0b8978b9f025bc",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "-779468536996"
+        },
+        {
+          "address": "0xa965093ae7053fad481266dcbc7c8fc196397f6dab5c91fde6ad12425df08068",
+          "coinType": "0x0000000000000000000000000000000000000000000000000000000000000002::sui::SUI",
+          "amount": "2480941394567"
+        }
+      ],
+      "pricing_time_diff_sec": -13
+    }
+  ],
+  "scenarios": {
+    "formula": "net_one_match = observed aggregate markedcash - incremental gas OVER observed gas - mark-to-exit haircut - failed_attempts*failed_fee - incremental dedicated infra allocation",
+    "scenario_zero_win": {
+      "description": "Zero wins: net = - assumed loss budget",
+      "assumed_loss_budgets": [
+        {
+          "assumed_budget_usd": "-100.00",
+          "net_usd": "-100.00"
+        },
+        {
+          "assumed_budget_usd": "-296.54 (Top 2 gas equivalent)",
+          "net_usd": "-296.54"
+        }
+      ]
+    },
+    "scenario_top2_match": {
+      "observed_aggregate_markedcash_usd": "1830.4179",
+      "observed_gas_usd": "296.54",
+      "gross_receipt_usd": "2126.96",
+      "cases": [
+        {
+          "case_name": "Case B1: Same gas level, 1% haircut on gross ($2126.96 * 1% = $21.27), 0 failed attempts, dedicated infra $0",
+          "incremental_gas_over_observed_usd": "0.00",
+          "haircut_usd": "21.27",
+          "failed_attempts_fee_usd": "0.00",
+          "infra_usd": "0.00",
+          "net_usd": "1809.1479"
+        },
+        {
+          "case_name": "Case B2: +10% gas outbid (extra 28.35 SUI = $29.65), 5% haircut ($106.35), 1 failed attempt at Top 4 gas ($207.18), dedicated infra $0",
+          "incremental_gas_over_observed_usd": "29.65",
+          "haircut_usd": "106.35",
+          "failed_attempts_fee_usd": "207.18",
+          "infra_usd": "0.00",
+          "net_usd": "1487.2379"
+        }
+      ]
+    },
+    "scenario_top4_match": {
+      "observed_aggregate_markedcash_usd": "277.0828",
+      "observed_gas_usd": "207.18",
+      "gross_receipt_usd": "484.26",
+      "cases": [
+        {
+          "case_name": "Case C1: Same gas level, 1% haircut on gross ($484.26 * 1% = $4.84), 0 failed attempts, dedicated infra $0",
+          "incremental_gas_over_observed_usd": "0.00",
+          "haircut_usd": "4.84",
+          "failed_attempts_fee_usd": "0.00",
+          "infra_usd": "0.00",
+          "net_usd": "272.2428"
+        },
+        {
+          "case_name": "Case C2: Same gas level, 1% haircut ($4.84), 1 failed attempt at 50 SUI ($52.38), dedicated infra $0",
+          "incremental_gas_over_observed_usd": "0.00",
+          "haircut_usd": "4.84",
+          "failed_attempts_fee_usd": "52.38",
+          "infra_usd": "0.00",
+          "net_usd": "219.8628"
+        }
+      ]
+    }
+  },
+  "costs_and_capital": {
+    "infra_watch_cost_usd": "0.0 (shared U26D / free RPC)",
+    "infra_execution_cost_usd": "UNKNOWN (no quotes, fictitious node costs rejected)",
+    "all_sui_strategies_annual_net": "UNKNOWN",
+    "proven_gas_capital_top3": {
+      "top1_consumed_sui": "199.0425",
+      "top1_budget_sui": "390.0",
+      "top2_consumed_sui": "283.5014",
+      "top2_budget_sui": "390.0",
+      "top3_consumed_sui": "779.4685",
+      "top3_budget_sui": "3181.5"
+    },
+    "token_principal_required": "UNKNOWN (PTB input / flashloan vs pre-inventory unobserved)",
+    "decision": "\u7ed3\u7f51 (\u53ea\u8bfb\u76d1\u63a7\u81f3 11/30\uff0c\u514d\u8d39\u9884\u7b97) / execution \u5f85\u547d (SHELVE_EXECUTION)"
+  }
+}
