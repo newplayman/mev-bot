@@ -289,3 +289,7 @@
 | 2026-10-13T18:47Z | 新S0 sharedgate10min监视 | 原生只读43381 PPID1；20样本30s | RUNNING，不占三级槽，不额外RPC/签发 | DATA/sharedgate/r2/network-retry-1/parent-review/monitor_after_start.sh |
 | 2026-10-13T18:46Z | S1-R4第二只读预飞重试 | 原生shell42481 PPID1；同manifest15hash/ban0/budget125 | RUNNING；首16:34:40PASS间隔>=65min，原250账本不reset；全PASS才授权原文 | stage-check/repeat_second_retry.sh |
 | 2026-10-13T18:47Z | 新机observer endpoint_pause兼容 | 二级具体5linepatch/AST+dryrunexit0 | WAIT_TIER1：S0授权不含observer；未动2684789/U26D | OBS-C158-ENDPOINT-PAUSE-COMPAT.patch |
+| 2026-10-13T19:12Z | S1-R4第二真实只读预飞验收 | 原生42481退出0；二级198raw/73新/8031s间隔 | PASS(scope健康早退签前)；授权原文已ESCALATE，真实smoke0/NOT_ARMED | REPORT-S1-R4-SECOND-PREFLIGHT-ACCEPT.md / S1-SMOKE-R4-USER-AUTH-TEXT.md |
+| 2026-10-13T19:12Z | observer兼容授权部署+条件回滚 | 一级18:50；2684789→3195547→3209830 | 外head探测403未证10min闸，自动回滚c158/gaps不变；修生产格式后200，窗口外不反称PASS | REPORT-OBS-PAUSE-DEPLOY-ROLLBACK.md |
+| 2026-10-13T19:12Z | S0新source十分钟监视收口 | 原生43381退出；20/615.979s | 进程/SHA正常，首新watch19:00 22RPC/947s408仍coverage0；候选408，非quote恢复 | DATA/sharedgate/parent-review/postdeploy-monitor-summary.json |
+| 2026-10-13T19:12Z | S0-NATIVE-WAIT-DIAG新运行长等待 | agy medium默认；独立947s runtime诊断只读 | PID63359/guard64290 PPID1；deadline19:40Z | RUNNING；不改原sharedgate/生产/S1，非第三同spec | SPEC-S0-NATIVE-WAIT-DIAG-CN.md |
