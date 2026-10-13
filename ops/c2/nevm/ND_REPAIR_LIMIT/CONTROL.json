@@ -1,0 +1,8 @@
+{
+  "task": "ND_REPAIR_LIMIT",
+  "deadline_utc": "2026-10-14T04:05:40Z",
+  "target_pid": 3769684,
+  "command_fragment": "nd_hl_passive_f.py",
+  "fix_verified": false,
+  "authority": "parent-only verified actual freshness acceptance; agents must not edit this state"
+}

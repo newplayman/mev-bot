@@ -44,3 +44,4 @@
 | 2026-10-13T14:54:18Z | NE1306首次grpc断线无交付，已ESCALATE记录；原档medium13610零RPC15min重派，若再断直接luna high，不算质量失败 | REPORT-C038-NE-TRANSPORT-RETRY.md |
 | 2026-10-13T15:06:29Z | NE重试交付但验收护栏失败：旧日可冒充新槽、缺成本默0已复现；fixture删除分支移除并记录硬线问题；升high28045零网络15min修，读数保持PENDING | REPORT-C039-NE-RETRY-FIRST-QUALITY.md |
 | 2026-10-13T15:21:24Z | NE预演canonical验收：日期/price/candles/UNKNOWN账guard及保留fixture通过；2/3槽PENDING，成本年0仅研究/收益UNKNOWN；不授权关停。日槽/ND七天继续 | REPORT-C040-NE-FINAL-REHEARSAL-ACCEPTANCE.md |
+| 2026-10-13T16:17:17Z | 用户止线落实：AVAX/NR/NRF停止续作；旧NAVI/T108月跑已退出。只保留NAVI1天84033/85339、ND半天修复84023/85324（双机截止guards）、NE10/14 07Z终裁。不开新线 | REPORT-C041-USER-STOP-RESIDUAL-LIMITS.md |
