@@ -1,7 +1,7 @@
 #!/bin/bash
-# Read-only C020 watch on new box every 60s until 10/13 02:00Z: notify on first feed start, on >1 feed process (single-connection breach), on new FEED_FROZEN, and when feed processes vanish.
+# Read-only C020 watch on new box every 60s until $1 (default 10/13 02:00Z): notify on first feed start, on >1 feed process (single-connection breach), on new FEED_FROZEN, and when feed processes vanish.
 . "$(dirname "$0")/guardlib.sh"
-END=$(date -j -u -f %Y-%m-%dT%H:%M:%S 2026-10-13T02:00:00 +%s)
+END=$(date -j -u -f %Y-%m-%dT%H:%M:%S "${1:-2026-10-13T02:00:00}" +%s)
 started=0; multi=0; frozen=0; fails=0
 while [ "$(date -u +%s)" -lt "$END" ]; do
   o=$(ssh -i ~/.ssh/aws-rh.pem -o ConnectTimeout=8 -o BatchMode=yes ubuntu@18.188.1.151 'echo "N=$(pgrep -xc r040-rust-feed)"; pgrep -x r040-rust-feed | tr "\n" " "; echo; ls ~/rh/secrets ~/ohio_research 2>/dev/null | grep -x "FEED_FROZEN.*" | grep -v unfrozen' 2>/dev/null)
