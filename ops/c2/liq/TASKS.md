@@ -165,3 +165,4 @@
 
 | C036-POP截止部分 | 脚本6f46d485/root26PASS、启动medium33145、resume medium19922/675d617e；875/938056，STALE_HEAD暂停；43/28/27/16及五额外同两池对账 | agy短单+AMD自有背景nice19≤4GiB/oom1000，来源一级07:55 | 所有AMD作业退出，deadline14Z已过；未续跑 | ESCALATE部分并R046，经济频率/原23/q UNKNOWN | REPORT-C036-POP-FINAL-PARTIAL.md / T012 |
 | 2026-10-13T15:00Z | C038-L今日RH端断开去重统计+timer本地摘要离线回归，不重演不改生产 | agy gemini-3.8-flash-medium（新任务首次medium） | worker23621，启动器23618已退；退出守护25004/截止守护24640，15:25Z | RUNNING；启动器退出通知已辨，不冒充完成 | specs/C038-L-FEED-READONLY-AUDIT.md |
+| 2026-10-13T15:10Z一级新裁定/15:11Z派发 | C036-POP历史数据可用闸替代历史head时效，先23+毛额top、分层随机2000窗口与95%CI/UNKNOWN界；本单仅代码+小样本，验后后台启动 | agy gemini-3.8-flash-medium（新任务首次medium） | 35434实际worker/35431启动器；退出与15:32Zdeadline守护已挂；WT675d617e | RUNNING，不恢复93.8万全量；实时head≤10s保持；来源一级15:10Z | specs/C036-POP-HISTORICAL-SAMPLE.md / REPORT-T013.md |
