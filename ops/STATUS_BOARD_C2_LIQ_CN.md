@@ -76,3 +76,5 @@
 - 2026-10-13T16:44Z：RH只读就绪盘点DONE，节点仍同步/T0未开始；97146构建存在核SHA接受、台账/跨机时钟反例拒；R2台账high18799与V2资金代码luna18793已派，PROBE-LITE优先、新机只读由t2父窗口执行，无签发。
 
 - 2026-10-13T17:07Z：16:47 V2 gas3/6与16:49 Lite v4已落实spec/未生效草案；v3远端SHA独核，R2台账小修24PASS/6反例拒部分接受；纠正CLI资金转派agy为受控luna直接编码，日3/48h6配置/Gate在验；新捕获率adapter medium42208在跑。未签发/生产起停。
+
+- 2026-10-13T18:04Z c2验收：capture high55197第二轮部分接受，native−80ETH反例拒真实fill/经济r/KEEP；V2激活48h预算修正独核10PASS、source provider部分，真实dispatch在受控luna跑；Probe系统解释器缺包已定位既有venv0.13.7可用、录制路径纠正实际增长，t2尚未StageA，c2无批次指令；流式时延适配medium8890在跑。03:30Z五项汇总仍待整体实证。
