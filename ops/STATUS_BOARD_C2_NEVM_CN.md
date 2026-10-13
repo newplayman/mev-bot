@@ -21,3 +21,4 @@
 | 2026-10-13T08:07:56Z | NAVI初轮TRIGGERED$6402.06复算通过；经济结论有gas双扣/伪成本等一次失败，升agy high28998/守护29329二轮；可达净收益/本金暂UNKNOWN | REPORT-C011-NAVI-FIRST.md |
 | 2026-10-13T08:21:14Z | NAVI触发两轮收口：69raw hash/复算通过，cashflow$6402.06已含gas；我方可达净收益与token本金UNKNOWN；结网基建0至11/30/执行待命。AVAX/ND续跑 | REPORT-C012-NAVI-FINAL.md |
 | 2026-10-13T10:45:01Z | AVAX3823134请求预算40000停止exit1，无最终result；N-R维持UNKNOWN待命；派agy medium20080/守护20359离线核验完整子窗，不新增RPC | REPORT-C013-AVAX-BUDGET-STOP.md |
+| 2026-10-13T11:14:08Z | AVAX初验：stage3缓存17937/21622=82.96%、506失败gas1.3886AVAX复算通过；净额UNKNOWN，经济/续跑方案medium失败一次升high36082/守护36402，无新RPC | REPORT-C014-AVAX-FIRST.md |

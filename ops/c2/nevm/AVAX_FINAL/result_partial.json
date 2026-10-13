@@ -1,0 +1,260 @@
+{
+  "chain": "avalanche",
+  "chain_id": 43114,
+  "tool": "evm_arb_census.py v0.1 (offline audit recovery)",
+  "generated_utc": "2026-10-13T12:00:00Z",
+  "window": {
+    "chain_id": 43114,
+    "chain": "avalanche",
+    "from_block": 97277059,
+    "to_block": 97298680,
+    "total_blocks": 21622,
+    "from_utc": "2026-10-11T12:00:00Z",
+    "to_utc": "2026-10-11T17:59:57Z",
+    "duration_hours": 6.0
+  },
+  "swap_logs": 29592,
+  "swap_logs_by_type": {
+    "v3like": 19195,
+    "traderjoe_lb": 4998,
+    "uniswapv2": 4258,
+    "uniswapv4": 1010,
+    "balancerv2": 35,
+    "curve_int": 48,
+    "v3like_pancake": 45,
+    "curve_uint": 3
+  },
+  "swap_txs": 20549,
+  "candidates": 3186,
+  "receipts_missing": 0,
+  "receipts_failed_or_reverted_skipped": 0,
+  "cyclic": 307,
+  "cyclic_tx_fetch_missing_kept": 0,
+  "cyclic_priced": 0,
+  "cyclic_unpriced": 307,
+  "cyclic_priced_suspect_excluded": 0,
+  "cyclic_priced_lp_op_excluded": 29,
+  "non_cyclic_reasons": {
+    "neg_token": 1745,
+    "no_positive": 537,
+    "venue_not_balanced(one-sided dump)": 562,
+    "v4_amount_unexplained(hidden native leg?)": 30,
+    "positive_not_funded_by_venues": 4,
+    "tx_value_native_in(excluded)": 1
+  },
+  "headline_priced_excl_suspect": null,
+  "priced_excl_suspect_incl_dust": null,
+  "priced_excl_suspect_excl_dust": null,
+  "min_gross_usd": 0.0,
+  "failed_swap_candidate_txs": 0,
+  "gross_usd": "UNKNOWN",
+  "gas_native_total": 1.034976434169595,
+  "gas_usd_total": 10.713205768683883,
+  "net_usd": "UNKNOWN",
+  "top1_share_gross": "UNKNOWN",
+  "top3_share_gross": "UNKNOWN",
+  "top1_share_txcount": 0.3941368078175896,
+  "top3_share_txcount": 0.758957654723127,
+  "judgment": {
+    "status": "PARTIAL",
+    "excluded_from_total": true,
+    "reasons": [
+      "stage3_scan_incomplete",
+      "global_budget_exhausted_40000",
+      "external_price_lookup_disabled"
+    ]
+  },
+  "m10_all_actor_window_failure_scan": {
+    "blocks_requested": 21622,
+    "blocks_complete": 17937,
+    "coverage": "PARTIAL",
+    "coverage_pct": 82.9572
+  },
+  "m10_same_signer_failed_receipt_count": 506,
+  "m10_same_signer_failed_fee_native": 1.3886432687661026,
+  "m10_same_signer_failed_fee_usd": 14.374067453550623,
+  "m10_partial_trimmed_net_upper_usd": "UNKNOWN",
+  "m10_failure_coverage": "PARTIAL",
+  "value_coverage": "PARTIAL",
+  "price_coverage": "PARTIAL (tokens UNKNOWN)",
+  "address_coverage": "ALL_ADDRESSES_UNFILTERED_QUERY",
+  "event_coverage": "PARTIAL: 11 recognized Swap signatures",
+  "distinct_bot_contracts_cyclic": 22,
+  "distinct_eoas_cyclic": 63,
+  "native_price_usd": 10.3511591327,
+  "native_symbol": "AVAX",
+  "price_source": "recorded 2026-10-13 snapshot (current, not historical execution price)",
+  "distinct_pools_in_cyclic": 332,
+  "pool_type_mix_in_cyclic": {
+    "v3like": 363,
+    "uniswapv2": 371,
+    "traderjoe_lb": 92,
+    "uniswapv4": 32,
+    "v3like_pancake": 6,
+    "curve_int": 8,
+    "balancerv2": 2
+  },
+  "top_bots": [
+    [
+      "0x99658a82e8d4f3142c673ab809a3f87a8e8861b8",
+      {
+        "txs": 121,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 2.7357113769686117,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x14f4b01401c1e7ecfdd61e0a71c519b9bbebd4bb",
+          "0x35b97f8ea6297635772b0da866d43206f93ba960",
+          "0x6e6ba6a3677c2211777cd01422e0499c6ff16b61",
+          "0x8864acd57ffc63b211e49b4d79b75ebb7d311e38",
+          "0xa7b7d3df6269246d5f550797b2441263ee9a7d0f",
+          "0xac47f32ab465e207f8f8aaa77d4fc22ffbec8abb",
+          "0xf01446ec52e630a26d81d1596f13445b775fbb4a",
+          "0xf9d8da146dbd8e003717828d916e4222c95f7e4c"
+        ]
+      }
+    ],
+    [
+      "0x3c7baba41c56d94ea62d72c07b8e6f3d2095dfc2",
+      {
+        "txs": 82,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.9055527368799958,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x00b9bcc38b160d4d3edabd8e32143b76ed6b5011",
+          "0x01b0ad2a31d6f6e388e4fe4d0284a62bc03f2276",
+          "0x02b6b535c7b1930495838ff72acc1092b276ae74",
+          "0x03b9b8ca05d3b8713438359175539280e8ee8287",
+          "0x04b84722c14c970b1f830841d98db78ef1a22f9b",
+          "0x05b9e576453a6166232ff5cb27a169e160d7695c",
+          "0x06b5bf3e619c377d5a15ac6b9dd224b80e8ba93d",
+          "0x07b805df38ac6656e497cd31a3b89112cf066cc3",
+          "0x08b9ca932801e4984cb99963619cc7555900a971",
+          "0x09b8ff9a2d47c81c833489d99c30d6a45407df73"
+        ]
+      }
+    ],
+    [
+      "0x000000003304cc6fd1e5bbf851762ed988736af3",
+      {
+        "txs": 30,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.8023037305887181,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x01c38a52562a992ca26710683998ab85d705b3e0",
+          "0x03d5cbef5466172b7dbf6507151bcd27856853b7",
+          "0x09848abe98431163c3f46e96804ee0f07b3ae60d",
+          "0x1f728deeedbfe0e83b1564e03bac6522dd829455",
+          "0x27734cf5f25f5f593c73d50f6989f838a106b69c",
+          "0x2bac458f4b1f334d56b9e2daf6feb9c761f488da",
+          "0x488ee89cbc6e5d993447dd4bd5cbd1f7cc920bdd",
+          "0x48f1f84149a8e1e41d7eac7fa0efed9e6f176cee",
+          "0x4a9c9245f1926b4c9d40ca6c115a8b1683b56dd2",
+          "0x5f45ce1eda61d13a01023fd979205ca955089be8",
+          "0x70839ce9406dee5f78b83c234e54439cae44674c",
+          "0x79c270a16cd8f2fcf59c80ad94025b1f7c4f3525",
+          "0x8c2e96f1e123242b7643622e7903fc4a4ece4b01",
+          "0x8c8ad14cbebc65c6af15c484098c501f08ecb611",
+          "0xa2fdf319500419579d0f60b28d6e67cbc1260ed5",
+          "0xaed309c7b8034b6c14d6ec5c43400be4fe782c08",
+          "0xd3996d3a25170f33bef20f6b0b97a72a0026817c",
+          "0xda907a338accbbf46088dfda8040460e92bea9d8",
+          "0xe1a9fc32755bd4ed8955c01a23afc6430a07f575",
+          "0xe2b80dfdd9abdf311e3ba2eb11d8188630797e23"
+        ]
+      }
+    ],
+    [
+      "0xbd80d70e690373dfc6daaa39770ad013c2f583fd",
+      {
+        "txs": 11,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 1.9885032626694632,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x115ca501703bb4679bf77e0fc4ecb0f6b42a4edd"
+        ]
+      }
+    ],
+    [
+      "0x1bfde6944d14a667b6f506288811da8fcc09812e",
+      {
+        "txs": 10,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.2766197746497229,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0xa5cae1527121723a2e20684ccd54996bf7fa0eae"
+        ]
+      }
+    ],
+    [
+      "0xa75d8bc4f67441e98335363f5519e8110b96bc82",
+      {
+        "txs": 9,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 1.526794137074121,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x6b5a519b646384f62a6da78bc29ddc1bf25e2fb6"
+        ]
+      }
+    ],
+    [
+      "0xf5fba16a08a8f87fefded1f37f51e51d37266543",
+      {
+        "txs": 8,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.10818741545299865,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x2d13969f8129883d9019a213ac46dab2c1f82bff",
+          "0x39a4228314af5598d5c33287030197f052025b0e",
+          "0x43c575abaa70785098484e0af1a4b66f51761373",
+          "0xc03056470257b9becf95e61c16b02add521ebb50"
+        ]
+      }
+    ],
+    [
+      "0xd1f6ca075b345c3532ee3957f0a32a0a0c881449",
+      {
+        "txs": 6,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.14196814397463234,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x644e5b7c5d4bc8073732cea72c66e0bb90dfc00f",
+          "0xaee4b1937b2f7574f9ca43db3a4d7c6773c4d11e",
+          "0xd312427b78e4cc05a23fbb855ae87c77728d644b"
+        ]
+      }
+    ],
+    [
+      "0x319d65ddaa647a130ab59f10250479c34581b6c6",
+      {
+        "txs": 5,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.1981637194820861,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x37b7bea30f2f14933e933c4e3b70e1c2b5ed9432",
+          "0x67e5080ff64868bd3e3d3fbdf07d4c35d47837bd"
+        ]
+      }
+    ],
+    [
+      "0xa5cfc51f74718f06e0a21bcee05b722fd93d4096",
+      {
+        "txs": 3,
+        "gross_usd": "UNKNOWN",
+        "gas_usd": 0.7078859010362629,
+        "net_usd": "UNKNOWN",
+        "eoas": [
+          "0x7870e0ae13fa91fb335337a7b25cab4a3e820069"
+        ]
+      }
+    ]
+  ]
+}

@@ -1,0 +1,367 @@
+{
+  "window": {
+    "chain_id": 43114,
+    "chain": "avalanche",
+    "from_block": 97277059,
+    "to_block": 97298680,
+    "total_blocks": 21622,
+    "from_utc": "2026-10-11T12:00:00Z",
+    "to_utc": "2026-10-11T17:59:57Z",
+    "duration_hours": 6.0
+  },
+  "coverage": {
+    "stage1": {
+      "status": "COMPLETE",
+      "swap_logs": 29592,
+      "swap_txs": 20549,
+      "candidate_txs": 3186,
+      "candidate_blocks": 2453,
+      "swap_log_chunks": 6
+    },
+    "stage2": {
+      "status": "COMPLETE",
+      "candidate_blocks": 2453,
+      "candidate_receipts_needed": 3186,
+      "candidate_receipts_cached": 3186,
+      "candidate_receipts_missing": 0,
+      "bulk_complete_blocks": 57,
+      "total_receipts_cached": 5897
+    },
+    "stage3": {
+      "status": "PARTIAL",
+      "requested_blocks": 21622,
+      "completed_blocks": 17937,
+      "completed_range": [
+        97277059,
+        97294995
+      ],
+      "contiguous": true,
+      "coverage_pct": 82.9572,
+      "missing_blocks": 3685,
+      "missing_range": [
+        97294996,
+        97298680
+      ],
+      "halt_reason": "RpcError: global request budget reached (40000)",
+      "observed_actor_failure_receipts": 506,
+      "observed_actor_failure_fee_avax": 1.3886432687661026,
+      "observed_actor_failure_fee_usd": 14.374067453550623
+    }
+  },
+  "census_results_6h": {
+    "cyclic_txs": 307,
+    "cyclic_lp_op_flagged": 29,
+    "near_miss_reasons": {
+      "neg_token": 1745,
+      "no_positive": 537,
+      "venue_not_balanced(one-sided dump)": 562,
+      "v4_amount_unexplained(hidden native leg?)": 30,
+      "positive_not_funded_by_venues": 4,
+      "tx_value_native_in(excluded)": 1
+    },
+    "distinct_bot_contracts": 22,
+    "distinct_eoas": 63,
+    "gas_native": 1.034976434169595,
+    "gas_usd": 10.713205768683883,
+    "native_price_usd": 10.3511591327,
+    "native_price_source": "recorded 2026-10-13 snapshot (current, not historical execution price)",
+    "token_prices": "UNKNOWN (external pricing disabled in offline audit)",
+    "gross_usd": "UNKNOWN",
+    "net_usd": "UNKNOWN",
+    "top1_bot_contract_share_tx": 0.3941368078175896,
+    "top3_bot_contract_share_tx": 0.758957654723127,
+    "distinct_pools": 332,
+    "pool_type_mix": {
+      "v3like": 363,
+      "uniswapv2": 371,
+      "traderjoe_lb": 92,
+      "uniswapv4": 32,
+      "v3like_pancake": 6,
+      "curve_int": 8,
+      "balancerv2": 2
+    },
+    "top_bots": [
+      [
+        "0x99658a82e8d4f3142c673ab809a3f87a8e8861b8",
+        {
+          "txs": 121,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 2.7357113769686117,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x14f4b01401c1e7ecfdd61e0a71c519b9bbebd4bb",
+            "0x35b97f8ea6297635772b0da866d43206f93ba960",
+            "0x6e6ba6a3677c2211777cd01422e0499c6ff16b61",
+            "0x8864acd57ffc63b211e49b4d79b75ebb7d311e38",
+            "0xa7b7d3df6269246d5f550797b2441263ee9a7d0f",
+            "0xac47f32ab465e207f8f8aaa77d4fc22ffbec8abb",
+            "0xf01446ec52e630a26d81d1596f13445b775fbb4a",
+            "0xf9d8da146dbd8e003717828d916e4222c95f7e4c"
+          ]
+        }
+      ],
+      [
+        "0x3c7baba41c56d94ea62d72c07b8e6f3d2095dfc2",
+        {
+          "txs": 82,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.9055527368799958,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x00b9bcc38b160d4d3edabd8e32143b76ed6b5011",
+            "0x01b0ad2a31d6f6e388e4fe4d0284a62bc03f2276",
+            "0x02b6b535c7b1930495838ff72acc1092b276ae74",
+            "0x03b9b8ca05d3b8713438359175539280e8ee8287",
+            "0x04b84722c14c970b1f830841d98db78ef1a22f9b",
+            "0x05b9e576453a6166232ff5cb27a169e160d7695c",
+            "0x06b5bf3e619c377d5a15ac6b9dd224b80e8ba93d",
+            "0x07b805df38ac6656e497cd31a3b89112cf066cc3",
+            "0x08b9ca932801e4984cb99963619cc7555900a971",
+            "0x09b8ff9a2d47c81c833489d99c30d6a45407df73"
+          ]
+        }
+      ],
+      [
+        "0x000000003304cc6fd1e5bbf851762ed988736af3",
+        {
+          "txs": 30,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.8023037305887181,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x01c38a52562a992ca26710683998ab85d705b3e0",
+            "0x03d5cbef5466172b7dbf6507151bcd27856853b7",
+            "0x09848abe98431163c3f46e96804ee0f07b3ae60d",
+            "0x1f728deeedbfe0e83b1564e03bac6522dd829455",
+            "0x27734cf5f25f5f593c73d50f6989f838a106b69c",
+            "0x2bac458f4b1f334d56b9e2daf6feb9c761f488da",
+            "0x488ee89cbc6e5d993447dd4bd5cbd1f7cc920bdd",
+            "0x48f1f84149a8e1e41d7eac7fa0efed9e6f176cee",
+            "0x4a9c9245f1926b4c9d40ca6c115a8b1683b56dd2",
+            "0x5f45ce1eda61d13a01023fd979205ca955089be8",
+            "0x70839ce9406dee5f78b83c234e54439cae44674c",
+            "0x79c270a16cd8f2fcf59c80ad94025b1f7c4f3525",
+            "0x8c2e96f1e123242b7643622e7903fc4a4ece4b01",
+            "0x8c8ad14cbebc65c6af15c484098c501f08ecb611",
+            "0xa2fdf319500419579d0f60b28d6e67cbc1260ed5",
+            "0xaed309c7b8034b6c14d6ec5c43400be4fe782c08",
+            "0xd3996d3a25170f33bef20f6b0b97a72a0026817c",
+            "0xda907a338accbbf46088dfda8040460e92bea9d8",
+            "0xe1a9fc32755bd4ed8955c01a23afc6430a07f575",
+            "0xe2b80dfdd9abdf311e3ba2eb11d8188630797e23"
+          ]
+        }
+      ],
+      [
+        "0xbd80d70e690373dfc6daaa39770ad013c2f583fd",
+        {
+          "txs": 11,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 1.9885032626694632,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x115ca501703bb4679bf77e0fc4ecb0f6b42a4edd"
+          ]
+        }
+      ],
+      [
+        "0x1bfde6944d14a667b6f506288811da8fcc09812e",
+        {
+          "txs": 10,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.2766197746497229,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0xa5cae1527121723a2e20684ccd54996bf7fa0eae"
+          ]
+        }
+      ],
+      [
+        "0xa75d8bc4f67441e98335363f5519e8110b96bc82",
+        {
+          "txs": 9,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 1.526794137074121,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x6b5a519b646384f62a6da78bc29ddc1bf25e2fb6"
+          ]
+        }
+      ],
+      [
+        "0xf5fba16a08a8f87fefded1f37f51e51d37266543",
+        {
+          "txs": 8,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.10818741545299865,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x2d13969f8129883d9019a213ac46dab2c1f82bff",
+            "0x39a4228314af5598d5c33287030197f052025b0e",
+            "0x43c575abaa70785098484e0af1a4b66f51761373",
+            "0xc03056470257b9becf95e61c16b02add521ebb50"
+          ]
+        }
+      ],
+      [
+        "0xd1f6ca075b345c3532ee3957f0a32a0a0c881449",
+        {
+          "txs": 6,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.14196814397463234,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x644e5b7c5d4bc8073732cea72c66e0bb90dfc00f",
+            "0xaee4b1937b2f7574f9ca43db3a4d7c6773c4d11e",
+            "0xd312427b78e4cc05a23fbb855ae87c77728d644b"
+          ]
+        }
+      ],
+      [
+        "0x319d65ddaa647a130ab59f10250479c34581b6c6",
+        {
+          "txs": 5,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.1981637194820861,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x37b7bea30f2f14933e933c4e3b70e1c2b5ed9432",
+            "0x67e5080ff64868bd3e3d3fbdf07d4c35d47837bd"
+          ]
+        }
+      ],
+      [
+        "0xa5cfc51f74718f06e0a21bcee05b722fd93d4096",
+        {
+          "txs": 3,
+          "gross_usd": "UNKNOWN",
+          "gas_usd": 0.7078859010362629,
+          "net_usd": "UNKNOWN",
+          "eoas": [
+            "0x7870e0ae13fa91fb335337a7b25cab4a3e820069"
+          ]
+        }
+      ]
+    ]
+  },
+  "subwindow_salvage": {
+    "viable_complete_subwindow_with_cached_timestamps": false,
+    "reason": "Block timestamps for candidate blocks and boundary block 97294995 were not persisted in raw cache files (only window boundary timestamps in manifest.json). Cannot establish proven contiguous subwindow timestamp bounds without network RPC calls. Retaining UNKNOWN.",
+    "needed_missing_artifacts": [
+      "Block timestamps for block 97294995 or intermediate blocks",
+      "Full stage3 actor failure receipts for blocks 97294996..97298680 (3685 blocks)",
+      "Historical ERC20 token pricing records for the 20 cyclic tokens"
+    ]
+  },
+  "remaining_work_plan": {
+    "missing_blocks": 3685,
+    "missing_block_range": [
+      97294996,
+      97298680
+    ],
+    "requests_needed_estimate": 7370,
+    "request_budget_recommendation": 12000,
+    "recommended_concurrency": 2,
+    "rate_limit_rps": 2.0,
+    "memory_bound_mb": 3072,
+    "candidate_resume_command": "nice -n 10 /usr/bin/python3 -u code_avax/tools/onchain_research/nc_launch.py --plan avax_plan.json --data-dir /home/u00/mev-research/nevm/t106_nc/avax_data --max-hours 14.0 --max-requests 55000 --max-bytes 3221225472",
+    "budget_approval_status": "NEED-APPROVAL (requires user/c2 approval to increase global budget from 40000 to 55000)"
+  },
+  "evidence_hashes": {
+    "/home/u00/mev-research/nevm/t106_nc/avax_plan.json": {
+      "size": 259,
+      "mtime": 1791861571.8365812,
+      "sha256": "3888e7fa5a46d3ebf789a8b87e7f2736faa8af2849b4bb94813993084666cf8f"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/run_avax.sh": {
+      "size": 291,
+      "mtime": 1791861571.9505796,
+      "sha256": "06510a781966b27a3b7436ed295603a9a6b529316feff54ed8d3139572ea62cc"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax.log": {
+      "size": 2924,
+      "mtime": 1791887835.2214417,
+      "sha256": "983f584ccf159f6c39ccad1dd315195829a7bcd2f84f4d17a0dc758c5a8813f9"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/manifest.json": {
+      "size": 1704,
+      "mtime": 1791887835.2214417,
+      "sha256": "874ff4cc3beed76044d9ad446f5254249f92cb2d2b628274b959922e344432f7"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/request_ledger.json": {
+      "size": 25,
+      "mtime": 1791887834.0855505,
+      "sha256": "1e07a5d3b6785320997a4e9eb46ea84d0661f4c08d9adaa20856ccd54d5a118b"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/code_avax/tools/onchain_research/evm_arb_census.py": {
+      "size": 66902,
+      "mtime": 1791861552.7695184,
+      "sha256": "4ff51ef6dcfec5013c008986f73bac77951ba11b68d77ea849b030d394fcf890"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/code_avax/tools/onchain_research/nc_launch.py": {
+      "size": 11065,
+      "mtime": 1791861552.769225,
+      "sha256": "b08f84c67baa11dfbba017f3970648273d3b1fd54767648c004df506a0895a1a"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/code_avax/tools/onchain_research/nc_rpc_pools.json": {
+      "size": 5104,
+      "mtime": 1791861552.8308828,
+      "sha256": "7ab50e5050bcf6fb6475f7ebcb4a5b7b8a462383fa8a89270604f66b4847d590"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/block_receipts_complete.json": {
+      "size": 570,
+      "mtime": 1791863581.3605464,
+      "sha256": "1cf6e165cda1cddbf3f234b0959e87731d0e239885fbaeb649db6fef3fc24f6e"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/actor_failure_blocks_complete.jsonl": {
+      "size": 161433,
+      "mtime": 1791887834.781391,
+      "sha256": "c6662e4e3bb35bd799285dda23c907addf1bcc6d529f141fd5841a7fee2b51a3"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/actor_failure_receipts.jsonl": {
+      "size": 505043,
+      "mtime": 1791887271.9021292,
+      "sha256": "bdb36d2af5d8710c32591903e70e4cab37daaad71803d62335867147b5840237"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/txs.jsonl": {
+      "size": 67443,
+      "mtime": 1791863747.5200822,
+      "sha256": "10f25cf9a09c593e342aa7958df50514667b51f8d383cb22353dbb64f006ea66"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/receipts.jsonl": {
+      "size": 53847014,
+      "mtime": 1791863592.5195398,
+      "sha256": "92d63324ebb8af613cccac84c6d563146f9d4bc1d5a48b4ae27d52f675009f43"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/swap_logs/97277059_97281058.json.gz": {
+      "size": 513253,
+      "mtime": 1791861632.3376217,
+      "sha256": "58371342ec09de380a219cf4a9d8458bc1c6a07d49de7f4f86ef1c95f1b45c76"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/swap_logs/97281059_97285058.json.gz": {
+      "size": 494992,
+      "mtime": 1791861644.996421,
+      "sha256": "b3d0b99b150abd75ea0730eba7b9cc68f36c37ec6ae09d200fa193b0847cae52"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/swap_logs/97285059_97289058.json.gz": {
+      "size": 543900,
+      "mtime": 1791861799.7139673,
+      "sha256": "b59b72e14a420701bf9d94d7c8f8375730c197b3fa835a5dffc9aec11d453ae6"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/swap_logs/97289059_97293058.json.gz": {
+      "size": 975217,
+      "mtime": 1791862092.5303233,
+      "sha256": "6bb956953f10b2c34de769f0384f77fde48627361c93e9c6efa4860c1fd2533c"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/swap_logs/97293059_97297058.json.gz": {
+      "size": 468572,
+      "mtime": 1791861805.7618713,
+      "sha256": "bde707e250601bdca3199e050c58eda468d74c3d90da61a5bc1660a565a7fca4"
+    },
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw/swap_logs/97297059_97298680.json.gz": {
+      "size": 178126,
+      "mtime": 1791861808.3628302,
+      "sha256": "96f9741c0ea1fa10eaec4f22659e21256d885acd5af3fb19029f8575e1a6773f"
+    }
+  }
+}
