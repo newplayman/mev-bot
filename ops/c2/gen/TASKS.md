@@ -229,3 +229,5 @@
 | 2026-10-13T12:37:10.564917+00:00 | S0-BATCH-PROGRESS派发（接已排队项） | agy gemini-3.8-flash-medium（默认） | wt-gen-s0-batch-progress；9149 PPID1/守护9520 PPID1；截止13:15Z | RUNNING：仅local/mock进度HB/pendingoffset恢复，不放宽budget/不改production/不签发 | SPEC-S0-BATCH-PROGRESS-CN.md |
 | 2026-10-13T12:37:10.564917+00:00 | OBS-PERF-P1-CODE首轮验收 | agy medium/c2独立23tests+4反例 | 65416/65734已退出；e0d197e8 | REJECT-1：budget入口0、raw截断hashfalse、null/wrong日志放行、actualgate408不split；未合入/部署 | REPORT-OBS-PERF-P1-CODE-ACCEPT.md |
 | 2026-10-13T12:37:10.564917+00:00 | OBS-PERF-P1-CODE-R2 | agy gemini-3.8-flash-high（首medium实反例失败一次，PROTOCOL末节允许升档） | 原独立wt；12564 PPID1/守护13686 PPID1；截止13:45Z | RUNNING：只local/mock真实PRE/raw/408/共享429/因果+gap持久；第二轮仍不足部分接受，不第三轮；最终两机30min<150截止10/14 00Z | SPEC-OBS-PERF-P1-CODE-R2-CN.md |
+
+| 2026-10-13T12:56:51.251182+00:00 | 一级12:56Z P1补充：每poll HB/84KB真实408二分 | c2追加在跑R2验收 | high12564/13686继续，非新第三轮 | SPEC UPDATED：当前run10s gate未满足；退出后实际run每轮HB/真实408更小payload核，遗漏二级<=30line小修不碰并行source | P1-ADDENDUM-1256Z-CN.md |

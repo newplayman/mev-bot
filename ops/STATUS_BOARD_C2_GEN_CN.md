@@ -61,3 +61,5 @@
 - 2026-10-13T11:57:49.231608+00:00 一级11:54 S0停更已核：恢复observer后168行批次回退定价中，11:54→11:56 checkpoint16→17/RPC+101、无GateTrip alert；pipeline2133741和continuous908277在。HB整批后写，非当前卡死/小时暂停；不重启，不跳提前移offset的未完成仓位。批内进度/offset恢复修复排队，P165416/65429仍跑。
 
 - 2026-10-13T12:37:10.564917+00:00 P1-DIAG65429部分接受48点/1792s（完整30min未达）：新机lag3–20、U26D572–705/+125，gap/key2未新增；raw/事前budget缺，已ESCALATE。CODE65416独立23tests通过但4组反例REJECT，R2 high12564/13686（medium失败后升档）返修；S0批内HB/pendingoffset9149/9520 medium并行local/mock。两机生产维持c158，最终<150 deadline10/14 00Z。
+
+- 2026-10-13T12:56:51.251182+00:00 一级12:56 P1补充已落spec/验收：每poll head/lag HB、84KB真实Gate408后二分缩payload。12564 high当前仍跑且run旧10s gate待收尾验，9149 medium S0并行；不提前PASS/不改正在写的source或production，最终deadline00Z保持。
