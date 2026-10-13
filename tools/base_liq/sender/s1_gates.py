@@ -4,6 +4,13 @@ import math, threading, time, urllib.parse
 from copy import deepcopy
 from decimal import Decimal, ROUND_FLOOR
 from typing import Any, Callable
+from pathlib import Path
+import sys
+
+_BASE_LIQ_PATH = str(Path(__file__).resolve().parents[1])
+if _BASE_LIQ_PATH not in sys.path:
+    sys.path.insert(0, _BASE_LIQ_PATH)
+from collateral_policy import upgradeable_proxy_allowed
 
 class S1GateError(RuntimeError): pass
 
@@ -52,10 +59,13 @@ def validate_opportunity(opportunity:dict[str,Any],borrow_token_addresses:list[s
     if not addresses or str(mp.get("loan_token","" )).lower() not in addresses:
         raise S1GateError("borrow token address is not in configured S1 whitelist")
     collateral=opportunity.get("collateral_policy") or {}
-    required_false=("fee_on_transfer","rebasing","pausable_or_blacklist","upgradeable_proxy","transfer_hooks")
+    required_false=("fee_on_transfer","rebasing","pausable_or_blacklist","transfer_hooks")
     if collateral.get("verified_contract") is not True: raise S1GateError("collateral contract must be verified")
     for flag in required_false:
         if collateral.get(flag) is not False: raise S1GateError(f"collateral hard filter rejected: {flag}")
+    collateral_address=mp.get("collateral_token")
+    if not upgradeable_proxy_allowed(collateral,collateral_address):
+        raise S1GateError("upgradeable collateral proxy is not on the explicit issuer address allowlist")
     oracle=str(collateral.get("oracle_type","" )).lower()
     if oracle not in ORACLES: raise S1GateError("collateral oracle must be Chainlink, Morpho official adapter, or morpho_chainlink_v2")
     repay=_finite_positive(opportunity.get("repay_usd"),"repay_usd")

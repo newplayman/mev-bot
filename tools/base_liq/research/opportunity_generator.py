@@ -10,11 +10,12 @@ from typing import Any
 
 from research.schema_validation import (REQUIRED_OBSERVER_FIELDS, SchemaValidationError,
     observer_issues, read_registry, read_validated_jsonl, route_quote_issues)
+from collateral_policy import is_explicit_issuer_proxy_allowlisted, upgradeable_proxy_allowed
 
 BORROW_WHITELIST = {"usdc", "weth", "eurc", "cbbtc"}
 ALLOWED_ORACLES = {"chainlink", "morpho_official_adapter", "morpho_chainlink_v2"}
 HARD_FALSE_FLAGS = (
-    "fee_on_transfer", "rebasing", "pausable_or_blacklist", "upgradeable_proxy", "transfer_hooks"
+    "fee_on_transfer", "rebasing", "pausable_or_blacklist", "transfer_hooks"
 )
 
 
@@ -67,6 +68,9 @@ def _policy_result(registry_row: dict[str, Any], params: dict[str, Any]) -> tupl
     for flag in HARD_FALSE_FLAGS:
         if policy.get(flag) is not False:
             reasons.append(f"collateral hard-filter evidence missing or rejected: {flag}")
+    collateral_address = (registry_row.get("market_params") or {}).get("collateral_token")
+    if not upgradeable_proxy_allowed(policy, collateral_address):
+        reasons.append("upgradeable collateral proxy is not on the explicit issuer address allowlist")
     oracle = str(policy.get("oracle_type", "")).lower()
     observed_oracle_type = str(params.get("oracle_type", oracle)).lower()
     if oracle not in ALLOWED_ORACLES or oracle != observed_oracle_type:
@@ -173,7 +177,10 @@ def build_templates(
         collateral_policy = registry_row.get("collateral_policy") or {}
         # An affirmative hard-filter violation blocks even shadow output. Unknown evidence
         # remains shadow-visible while S1 is closed until the human-reviewed registry is complete.
-        if any(collateral_policy.get(flag) is True for flag in HARD_FALSE_FLAGS):
+        collateral_address = (registry_row.get("market_params") or {}).get("collateral_token")
+        if (any(collateral_policy.get(flag) is True for flag in HARD_FALSE_FLAGS)
+                or (collateral_policy.get("upgradeable_proxy") is True
+                    and not is_explicit_issuer_proxy_allowlisted(collateral_address))):
             counts["filtered"] += 1
             continue
         # JSON null means "not yet reviewed" (unknown), not the string "none": only a known,

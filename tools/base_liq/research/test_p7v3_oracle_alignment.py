@@ -37,6 +37,7 @@ class P7V3OracleAlignmentTests(unittest.TestCase):
                 isolated_policy = dict(policy)
                 for flag in og.HARD_FALSE_FLAGS:
                     isolated_policy[flag] = False
+                isolated_policy["upgradeable_proxy"] = False
                 opportunity = {
                     "s1_eligible": True,
                     "market_params": row["market_params"],
@@ -68,6 +69,7 @@ class P7V3OracleAlignmentTests(unittest.TestCase):
                 }
                 for flag in og.HARD_FALSE_FLAGS:
                     opportunity["collateral_policy"][flag] = False
+                opportunity["collateral_policy"]["upgradeable_proxy"] = False
                 with self.assertRaisesRegex(S1GateError, "oracle"):
                     validate_opportunity(opportunity, [row["market_params"]["loan_token"]])
 
@@ -90,6 +92,7 @@ class P7V3OracleAlignmentTests(unittest.TestCase):
         }
         for flag in og.HARD_FALSE_FLAGS:
             opportunity["collateral_policy"][flag] = False
+        opportunity["collateral_policy"]["upgradeable_proxy"] = False
         with self.assertRaisesRegex(S1GateError, "oracle"):
             validate_opportunity(opportunity, [row["market_params"]["loan_token"]])
 

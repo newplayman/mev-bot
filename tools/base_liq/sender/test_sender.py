@@ -348,9 +348,12 @@ class S1FinalGateTests(unittest.TestCase):
         with self.assertRaisesRegex(S1GateError,"whitelist"):validate_opportunity(bad,[bad["market_params"]["loan_token"]])
         with self.assertRaisesRegex(S1GateError,"address"):validate_opportunity(self.good_opportunity(),[])
     def test_collateral_hard_filters_and_route_depth(self):
-        for key in ("fee_on_transfer","rebasing","pausable_or_blacklist","upgradeable_proxy","transfer_hooks"):
+        for key in ("fee_on_transfer","rebasing","pausable_or_blacklist","transfer_hooks"):
             bad=self.good_opportunity();bad["collateral_policy"][key]=True
             with self.subTest(key=key),self.assertRaisesRegex(S1GateError,"hard filter"):validate_opportunity(bad,[bad["market_params"]["loan_token"]])
+        bad=self.good_opportunity();bad["collateral_policy"]["upgradeable_proxy"]=True
+        with self.assertRaisesRegex(S1GateError,"upgradeable"):
+            validate_opportunity(bad,[bad["market_params"]["loan_token"]])
         bad=self.good_opportunity();bad["collateral_policy"]["oracle_type"]="custom"
         with self.assertRaisesRegex(S1GateError,"oracle"):validate_opportunity(bad,[bad["market_params"]["loan_token"]])
         bad=self.good_opportunity();bad["route_depth_usd"]=999
