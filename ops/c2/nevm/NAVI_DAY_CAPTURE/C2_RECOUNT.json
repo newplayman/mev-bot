@@ -1,0 +1,63 @@
+{
+  "counts": {
+    "total": 56,
+    "explicit_failed": 10,
+    "liquidation_failed": 5
+  },
+  "failed_ptbs": [
+    {
+      "digest": "5Adn1BYXWYrhNYHfSXnaw1BkbFPQPDmEx6iA6gNDCAEP",
+      "timestamp": "2026-10-12T21:45:57.163Z",
+      "status": "FAILURE",
+      "function": "0x512f28261c1a293f49416d8885b8d5d32bde6dd68a99a0be36fe42b248e6833a::incentive_v3::liquidation_v2"
+    },
+    {
+      "digest": "9LCe5PofdJeGfk2eGQrowNdiMHimX3eCbvP8dvhqNarF",
+      "timestamp": "2026-10-12T23:02:18.366Z",
+      "status": "FAILURE",
+      "function": "0x512f28261c1a293f49416d8885b8d5d32bde6dd68a99a0be36fe42b248e6833a::incentive_v3::liquidation_v2"
+    },
+    {
+      "digest": "7eUXnRaSNwy4f8oBff8AzZao3nREjDFbitfxDRSorpnE",
+      "timestamp": "2026-10-12T06:55:09.880Z",
+      "status": "FAILURE",
+      "function": "0x512f28261c1a293f49416d8885b8d5d32bde6dd68a99a0be36fe42b248e6833a::incentive_v3::liquidation_v2"
+    },
+    {
+      "digest": "EvqTW12aeZ6BoGXcn7xwV4JMZmekJzxQStWS9rHqcXqC",
+      "timestamp": "2026-10-12T07:01:07.003Z",
+      "status": "FAILURE",
+      "function": "0x512f28261c1a293f49416d8885b8d5d32bde6dd68a99a0be36fe42b248e6833a::incentive_v3::liquidation_v2"
+    },
+    {
+      "digest": "2i4sRhUAZSGhcasceMYdv2DwHhYu9SSvtCz337J1BCwu",
+      "timestamp": "2026-10-12T21:45:58.512Z",
+      "status": "FAILURE",
+      "function": "0x512f28261c1a293f49416d8885b8d5d32bde6dd68a99a0be36fe42b248e6833a::incentive_v3::liquidation_v2"
+    }
+  ],
+  "cached_top5": [
+    [
+      "0xa63573498f634fcbd98193e8982c45c2e1780fb30734a0b32799c00c81885045",
+      38
+    ],
+    [
+      "0xb0c43f0c5d5a9c4c3410d5ef3817dcade788b49f10f88e1c370a1918cd0459b6",
+      2
+    ],
+    [
+      "0xb813b5b5ccb4891da177dbd8f8bae69b85e95874de19791dcc5b50c712621ca1",
+      1
+    ],
+    [
+      "0x3d977ebb26cb8c5ab06b7052189bd9544fb4d8d69a2929b8f896eb527af138f6",
+      1
+    ],
+    [
+      "0xbb5cde0debdee3bb9fd56ac9c76268827c6081622f9aa2e0e6c1218dc1500b81",
+      1
+    ]
+  ],
+  "whole_network_failed": "UNKNOWN",
+  "hf_delay": "UNKNOWN"
+}

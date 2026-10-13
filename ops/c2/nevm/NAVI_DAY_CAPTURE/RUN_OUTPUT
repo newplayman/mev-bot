@@ -1,0 +1,24 @@
+[LEDGER] Verified existing ledger: 9 complete pairs. Current seq = 9
+[START] Process PID=2784700, nice=19, raw_dir=/home/u00/mev-research/nevm/navi_one_day_20261013
+
+--- Phase 1: Pre-query filter & Transaction schema validation ---
+[PRE_CHECK] Combined sentAddress + after/beforeCheckpoint filter SUCCEEDED!
+
+--- Phase 2: Multi-sender paginated capture ---
+
+Processing Sender 1/5: 0xa63573498f634fcbd98193e8982c45c2e1780fb30734a0b32799c00c81885045
+[RATE_LIMIT] Sleeping 8.73s based on UTC gap from previous reservation...
+
+Processing Sender 2/5: 0xb0c43f0c5d5a9c4c3410d5ef3817dcade788b49f10f88e1c370a1918cd0459b6
+[RATE_LIMIT] Sleeping 8.16s based on UTC gap from previous reservation...
+
+Processing Sender 3/5: 0xbc6a8e57a4236daf13791ef35216e7384daaaf65499d6f0d867d9be1a010fa58
+[RATE_LIMIT] Sleeping 8.42s based on UTC gap from previous reservation...
+
+Processing Sender 4/5: 0xbb5cde0debdee3bb9fd56ac9c76268827c6081622f9aa2e0e6c1218dc1500b81
+[RATE_LIMIT] Sleeping 9.15s based on UTC gap from previous reservation...
+
+Processing Sender 5/5: 0xb813b5b5ccb4891da177dbd8f8bae69b85e95874de19791dcc5b50c712621ca1
+[RATE_LIMIT] Sleeping 9.22s based on UTC gap from previous reservation...
+
+[DONE] Summary written to ops/c2/nevm/NAVI_DAY_CAPTURE/numbers.json

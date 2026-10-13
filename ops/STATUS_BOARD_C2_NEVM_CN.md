@@ -48,3 +48,4 @@
 | 2026-10-13T16:28Z | ND/NAVI medium初验均PARTIAL、各一次质量失败；agy high2686/2696，守护6907/6915约16:40Z硬限。ND纯离线，NAVI实际public≤10计入600/day；原止线决定和总截止不变 | REPORT-C042-ND-REPAIR-FIRST.md；REPORT-C043-NAVI-ONE-DAY-FIRST.md |
 | 2026-10-13T16:34Z | ND-F两轮未实现可执行报价，按用户限时修复否则停收口；旧collector及包装ps无行，0新增smoke RPC。测试自动清理违约已上报，原件隔离保留；NAVI/NE仍在途 | REPORT-C044-ND-REPAIR-FINAL-STOP.md |
 | 2026-10-13T16:38Z | NAVI实际9probe SHA/ledger通过，HF延迟/全网失败UNKNOWN；接同一天sender/PTB局部测量agy medium14483/14630，≤50新增同600账。ND已停退出通知符合预期，不重启；NE07Z在途 | REPORT-C045-NAVI-PROBE-ACCEPTANCE.md |
+| 2026-10-13T16:52Z | NAVI已知5sender当天56tx/10显式失败/5含exact清算MoveCall，原始分页/SHA均核；总API15/600。HF缺口最后≤8只读核验agy medium31429/31733；之后收口待命，全网UNKNOWN | REPORT-C046-NAVI-DAY-CAPTURE-ACCEPTANCE.md |

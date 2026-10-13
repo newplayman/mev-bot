@@ -1,0 +1,1 @@
+{"query":"query {\n  transactions(first: 50, filter: {\n    sentAddress: \"0xbb5cde0debdee3bb9fd56ac9c76268827c6081622f9aa2e0e6c1218dc1500b81\",\n    afterCheckpoint: 332984963,\n    beforeCheckpoint: 333357405\n  }) {\n    pageInfo { hasNextPage endCursor }\n    nodes {\n      digest\n      effects { status timestamp }\n      transactionJson\n    }\n  }\n}"}
