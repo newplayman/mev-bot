@@ -1,6 +1,6 @@
 [ESCALATE] OBS-PERF-P1-CODE首轮REJECT：23测试通过但4组反例阻断（2026-10-13T12:36:16.473088+00:00）
 - PID65416/守护65734退出，source/test仅独立wt修改，不合入ART/不部署；报告在worktree根，二级保留至DATA parent-review/REPORT-P1-CODE-RAW.md。
-- 实核source blob e0d197e8ccba75ac8131004beadc73cb9a295870/SHA58914278f2d399028c2c75b2b6f9757b6ec03a7fc53ef73e577466a0f140067b，test blob568d27de00f8956848491d2b708b948f5528c64c/SHA94765a66c5952beb8e647fe798adfb9da3b65da2ef53aa1fb150fb12674342d5；基线c158。
+- 实核source blob e0d197e8ccba75ac8131004beadc73cb9a295870/SHA58914278f2d399028c2c75b2b6f9757b6ec03a7fc53ef73e577466a0f140067b；基线c158。首轮worker报告列test568d27de/SHA94765a66；独立复跑时未冻结test文件，R2起后核test已8bf8fb73/SHA62c7ac9a，不将首轮test全hash冒称独立核实。
 - 二级unittest实际23/0.159s/OK；源码新增range/cache/adaptive/active-gap/HB状态/optionalbudget方向可保留，不等于四大需求完整。
 - 反例1：真实_post_keepalive mock入口cumulative_attempts=0且ledger不存在，请求后才_record_attempt_audit+=1；没有dispatch前持久PRE占账，崩溃/restart/多实例可漏预算，audit错误吞掉。
 - 反例2：70,000B响应留65536B，responseSHA仍全文，文件hash!=账本hash；实际1.09MB receipt不能完整复核。
