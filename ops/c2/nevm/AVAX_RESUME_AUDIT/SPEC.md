@@ -1,0 +1,10 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+你是三级agy medium短单，18分钟软截止/20分钟硬限。只读离线，零新增RPC/HTTP；禁止资金/交易/钱包/密钥/签名/广播/部署/~/rh；禁止删除reset改他人代码，不提交、不发通知、不再派代理，不重启采集/调额度。只写 ops/c2/nevm/AVAX_RESUME_AUDIT/REPORT.md、numbers.json、verify.py，允许U26D /home/u00/mev-research/nevm/t106_nc/avax_c017_offline_audit/专属新目录放脚本/小输出。Mac进程<300MB，远端必要计算nice10、单worker/<=3GiB，不读全环境。输入ART根 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/AVAX_RESUME_AUDIT/input/{result.json,cyclic_txs.json,manifest.json,request_ledger.json}（父级正在只读复制，缺文件可读remote源，不要伪造）；旧冻结 AVAX_SHORT/S2/full_txs.jsonl与S3/summary.json（按需选小文件）。
+远端ssh u26d授权只读源 /home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw；源码隔离副本 /home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/evm_arb_census.py（定价/fee/筛选相关函数）及nc_launch.py。原始SOURCE只读，不修改，不能新网络取价。分析仅有限目标文件，不通读仓库/大量hash56MB原始数据。
+目标：C017作业13:26:03Z COMPLETE，总ledger47377，增量7377/新增cap15000，result SHA9065e6e75c2d3d4846886b49d5654ec541d3d542cb91184c68442506ae28eb2c。报告<=40行。
+(1) 独立核SHA、21622块97277059..97298680 complete标记集合去重/缺块/超窗/时间边界，556失败回执唯一/0x0及raw gas(native)总量，仍缺other_fee_attribution时全扣净额UNKNOWN。
+(2) 3186候选/307循环/302priced/5unpriced/29LP排除/273headline vs旧冻结308raw循环=29LP+1native+278preprice。集合差分，找1native排除及5未价解释，不能混freeze。字段正确含义必须对源码相关段。
+(3) 直接复算cyclic_txs中headline273、dust后219、gross/gas/net，dust排除是以gas过滤亏损不能当全部策略净额；精确定价参考10.614331 AVAX缓存且partialprices。
+(4) m10_all_actor_window_failure_scan COMPLETE不等全部经济fee完整。source字段m10_observed_known_cost_adjusted_trimmed_partial_usd=-13.806312525430755、m10_trimmed_net_after_failed_fees_usd=null、m10_same_signer_failed_fee_native=null、m10_other_fee_attribution UNKNOWN不能以0填补。独立复算负13.806口径、已知native失败成本及actor/signers集合归属，对top3剪裁和556全体不要混。
+(5) 初稿source"DEGENERATE(sample_hours<24)"标签不是放弃依据。三问：复用U26D/免费RPC研究固定增量年成本0；原子借还/token本金/新人捕获净区间UNKNOWN，资金数缺证不可造。按整链年化日常成本vs全部策略年均净收益，不能以单6h低额或局部负额关停。N-R保持只读待命，明确改变结论最小证据。
+verify.py要真正读取原始源、可轻量重跑，失败不输出成功。所有数字引用file:field/line、生成UTC及hash。实际跑并留简短输出，不要仅计划；若未完成允许部分交付UNKNOWN，别把本单变成长任务。

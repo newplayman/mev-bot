@@ -1,0 +1,536 @@
+{
+ "chain": "avalanche",
+ "chain_id": 43114,
+ "tool": "evm_arb_census.py v0.1",
+ "generated_utc": "2026-10-13 13:26:03Z",
+ "window": {
+  "from_block": 97277059,
+  "to_block": 97298680,
+  "blocks": 21622,
+  "from_utc": "2026-10-11 12:00:00Z",
+  "to_utc": "2026-10-11 17:59:57Z",
+  "seconds": 21597,
+  "price_ts": 1791730798,
+  "price_utc": "2026-10-11 14:59:58Z"
+ },
+ "swap_logs": 29592,
+ "swap_logs_by_type": {
+  "v3like": 19195,
+  "traderjoe_lb": 4998,
+  "uniswapv2": 4258,
+  "uniswapv4": 1010,
+  "balancerv2": 35,
+  "curve_int": 48,
+  "v3like_pancake": 45,
+  "curve_uint": 3
+ },
+ "swap_txs": 20549,
+ "candidates": 3186,
+ "receipts_missing": 0,
+ "receipts_failed_or_reverted_skipped": 0,
+ "cyclic": 307,
+ "cyclic_tx_fetch_missing_kept": 0,
+ "cyclic_priced": 302,
+ "cyclic_unpriced": 5,
+ "cyclic_priced_suspect_excluded": 29,
+ "cyclic_priced_lp_op_excluded": 29,
+ "non_cyclic_reasons": {
+  "neg_token": 1745,
+  "no_positive": 537,
+  "venue_not_balanced(one-sided dump)": 562,
+  "v4_amount_unexplained(hidden native leg?)": 30,
+  "positive_not_funded_by_venues": 4,
+  "tx_value_native_in(excluded)": 1
+ },
+ "headline_priced_excl_suspect": {
+  "n": 273,
+  "gross_usd": 10.068229337351744,
+  "gas_usd": 5.661091032378446,
+  "net_usd": 4.407138304973297,
+  "net_positive_txs": 219
+ },
+ "priced_excl_suspect_incl_dust": {
+  "n": 273,
+  "gross_usd": 10.068229337351744,
+  "gas_usd": 5.661091032378446,
+  "net_usd": 4.407138304973297,
+  "net_positive_txs": 219
+ },
+ "priced_excl_suspect_excl_dust": {
+  "n": 219,
+  "gross_usd": 10.06144961859335,
+  "gas_usd": 4.170725890666741,
+  "net_usd": 5.890723727926609,
+  "net_positive_txs": 219
+ },
+ "min_gross_usd": 0.0,
+ "dust_rule": "gross_usd < max(min_gross_usd, same_tx_gas_usd)",
+ "dust_txs": 54,
+ "failed_swap_candidate_txs": 0,
+ "top3_bot_failed_candidate_count": 31,
+ "top3_bot_failed_candidate_gas_native": 0.05447372847483545,
+ "top3_bot_failed_candidate_gas_usd": 0.5782022112337016,
+ "net_after_observed_top3_failed_candidate_gas_usd": 3.8289360937395953,
+ "dust_excluded_trimmed_net_usd": 3.309188187220179,
+ "dust_excluded_trimmed_net_usd_per_hour": 0.5516079767556904,
+ "dust_excluded_trimmed_daily_net_usd": 13.23859144213657,
+ "top1_share_gross_excl_dust": 0.24151731297244955,
+ "top1_signer_share_gross_excl_dust": 0.24151731297244955,
+ "top1_contract_share_gross_excl_dust": 0.7553301053519347,
+ "judgment": {
+  "status": "DEGENERATE",
+  "excluded_from_total": true,
+  "reasons": [
+   "sample_hours<24"
+  ]
+ },
+ "m10_all_actor_window_failure_scan": {
+  "blocks_requested": 21622,
+  "blocks_complete": 21622,
+  "blocks_unknown_this_run": [],
+  "coverage": "COMPLETE"
+ },
+ "m10_same_signer_failed_receipt_count": 556,
+ "m10_same_signer_failed_fee_native": null,
+ "m10_same_signer_failed_fee_usd": null,
+ "m10_partial_trimmed_net_upper_usd": null,
+ "m10_observed_known_cost_adjusted_trimmed_partial_usd": -13.806312525430755,
+ "m10_trimmed_net_after_failed_fees_usd": null,
+ "m10_failure_coverage": "PARTIAL",
+ "m10_missing_required_fee_fields": true,
+ "m10_fee_component_coverage": {
+  "native_gas": "KNOWN_FROM_gasUsed_x_effectiveGasPrice",
+  "l1_fee_fields": "NOT_REQUIRED_BY_CHAIN_CONFIG",
+  "other_fee_attribution": "UNKNOWN"
+ },
+ "m10_other_fee_attribution": "UNKNOWN: receipt exposes native gas and configured L1 fields only; other fee categories are not attributed",
+ "value_coverage": "PARTIAL",
+ "price_coverage": "PARTIAL",
+ "address_coverage": "ALL_ADDRESSES_UNFILTERED_QUERY",
+ "event_coverage": "PARTIAL: 11 recognized Swap signatures; unenumerated venues/topics and non-atomic paths remain UNKNOWN",
+ "eth_getBlockReceipts_complete_candidate_blocks": 57,
+ "candidate_blocks": 2453,
+ "failed_gas_coverage": "PARTIAL",
+ "priced_incl_suspect": {
+  "n": 302,
+  "gross_usd": 1405.660069384086,
+  "gas_usd": 10.831378591349155,
+  "net_usd": 1394.828690792737,
+  "net_positive_txs": 240
+ },
+ "unpriced_gas_native_total": 0.014527938937502198,
+ "unpriced_tokens_top": [
+  [
+   "0xa2cde628d7617956eaf4780e32f68df19cc13d62",
+   2
+  ],
+  [
+   "0x1b27d7a06deea4d5cb4fd60c164153c90f64281d",
+   1
+  ],
+  [
+   "0xbe86795b0f66190047f765420090d33862e15c40",
+   1
+  ],
+  [
+   "0xf3e5914ca1f678e0a3a38031b5514682e3450919",
+   1
+  ]
+ ],
+ "native_price_usd": 10.61433148459457,
+ "native_symbol": "AVAX",
+ "price_source": "coins.llama.fi historical public endpoint",
+ "distinct_bot_contracts_cyclic": 22,
+ "distinct_eoas_cyclic": 63,
+ "distinct_bot_contracts_priced": 16,
+ "top1_share_gross": 0.7548214830795917,
+ "top3_share_gross": 0.9597071061140623,
+ "top1_share_net_pos": 0.8177251806731396,
+ "top3_share_net_pos": 0.9628017956272504,
+ "top1_share_txcount": 0.3941368078175896,
+ "top3_share_txcount": 0.758957654723127,
+ "path_len_dist": {
+  "2": 117,
+  "3": 150,
+  "4": 25,
+  "5": 11,
+  "7": 2,
+  "8": 1,
+  "13": 1
+ },
+ "pool_type_mix_in_cyclic": {
+  "v3like": 363,
+  "uniswapv2": 371,
+  "traderjoe_lb": 92,
+  "uniswapv4": 32,
+  "v3like_pancake": 6,
+  "curve_int": 8,
+  "balancerv2": 2
+ },
+ "distinct_pools_in_cyclic": 332,
+ "top_bots": [
+  {
+   "bot": "0x99658a82e8d4f3142c673ab809a3f87a8e8861b8",
+   "cyclic_txs": 121,
+   "gross_usd": 7.599715800405298,
+   "gas_usd": 2.8052652875936688,
+   "net_usd": 4.794450512811629,
+   "eoas": 8,
+   "competition": null
+  },
+  {
+   "bot": "0x3c7baba41c56d94ea62d72c07b8e6f3d2095dfc2",
+   "cyclic_txs": 82,
+   "gross_usd": 1.5422996250493706,
+   "gas_usd": 0.9285759017713955,
+   "net_usd": 0.6137237232779745,
+   "eoas": 10,
+   "competition": null
+  },
+  {
+   "bot": "0x1bfde6944d14a667b6f506288811da8fcc09812e",
+   "cyclic_txs": 10,
+   "gross_usd": 0.5205358155878763,
+   "gas_usd": 0.28365267557819357,
+   "net_usd": 0.2368831400096826,
+   "eoas": 1,
+   "competition": null
+  },
+  {
+   "bot": "0x6c081e70c5a6ef81d10aea448fcd9cc03967b027",
+   "cyclic_txs": 2,
+   "gross_usd": 0.16962153329747565,
+   "gas_usd": 0.061143408587420775,
+   "net_usd": 0.10847812471005486,
+   "eoas": 1,
+   "competition": null
+  },
+  {
+   "bot": "0x907c52bcc2f69125c9a5fb763f1824fdf5a220e9",
+   "cyclic_txs": 1,
+   "gross_usd": 0.16354942503397135,
+   "gas_usd": 0.08182216916759567,
+   "net_usd": 0.08172725586637568,
+   "eoas": 1,
+   "competition": null
+  },
+  {
+   "bot": "0x0bdf522d0345b0f34253e204bc5c26faf0984134",
+   "cyclic_txs": 2,
+   "gross_usd": 0.027894627865854938,
+   "gas_usd": 0.016065280802602167,
+   "net_usd": 0.011829347063252772,
+   "eoas": 2,
+   "competition": null
+  },
+  {
+   "bot": "0x13a4953ee4a7fb9397b8512903fdbf174b569e34",
+   "cyclic_txs": 1,
+   "gross_usd": 0.02047834910644091,
+   "gas_usd": 0.013037907513188342,
+   "net_usd": 0.007440441593252569,
+   "eoas": 1,
+   "competition": null
+  },
+  {
+   "bot": "0x36b0517264c87a92163c38dc05b9f8a013951f52",
+   "cyclic_txs": 1,
+   "gross_usd": 0.02029762310702989,
+   "gas_usd": 0.011673907475261437,
+   "net_usd": 0.008623715631768452,
+   "eoas": 1,
+   "competition": null
+  },
+  {
+   "bot": "0xc92305c1173b73ba11dae2137444836ffdfe3086",
+   "cyclic_txs": 2,
+   "gross_usd": 0.0017292073478004553,
+   "gas_usd": 0.1276315505622942,
+   "net_usd": -0.12590234321449376,
+   "eoas": 2,
+   "competition": null
+  },
+  {
+   "bot": "0x777e0fc6d730cc42b853dc66e9fa1d8700000000",
+   "cyclic_txs": 3,
+   "gross_usd": 0.000886345319047492,
+   "gas_usd": 0.10400850861777762,
+   "net_usd": -0.10312216329873013,
+   "eoas": 3,
+   "competition": null
+  }
+ ],
+ "top_txs_by_gross": [
+  {
+   "tx": "0x44810c537f45c6236e5887ac1f958f56a3648cb0a39021baf7f38debd88175bb",
+   "block": 97297786,
+   "to": "0xa5cfc51f74718f06e0a21bcee05b722fd93d4096",
+   "from": "0x7870e0ae13fa91fb335337a7b25cab4a3e820069",
+   "path_len": 2,
+   "gross_usd": 775.7723487957156,
+   "gas_usd": 0.20354868991210676,
+   "net_usd": 775.5688001058036,
+   "suspect": true
+  },
+  {
+   "tx": "0xe369f799e638cc7cae3bba3d72febdcee99914fd7c55cb4d02f55f6ee8af70b9",
+   "block": 97277171,
+   "to": "0xa5cfc51f74718f06e0a21bcee05b722fd93d4096",
+   "from": "0x7870e0ae13fa91fb335337a7b25cab4a3e820069",
+   "path_len": 2,
+   "gross_usd": 449.45049261208385,
+   "gas_usd": 0.24060362283397896,
+   "net_usd": 449.20988898924986,
+   "suspect": true
+  },
+  {
+   "tx": "0xc2bbf50c7a4f6fa5d2107525743bf3f7aa6d7de0b120f99dcefb13acff46dd7f",
+   "block": 97297327,
+   "to": "0xa5cfc51f74718f06e0a21bcee05b722fd93d4096",
+   "from": "0x7870e0ae13fa91fb335337a7b25cab4a3e820069",
+   "path_len": 2,
+   "gross_usd": 158.67996970859122,
+   "gas_usd": 0.28173118595633606,
+   "net_usd": 158.39823852263487,
+   "suspect": true
+  },
+  {
+   "tx": "0x826a084da626a1c4babdc037e4d7b636ba1a67bb59070abe9054d756e60fbe5e",
+   "block": 97298642,
+   "to": "0xa75d8bc4f67441e98335363f5519e8110b96bc82",
+   "from": "0x6b5a519b646384f62a6da78bc29ddc1bf25e2fb6",
+   "path_len": 2,
+   "gross_usd": 2.1981114708584837,
+   "gas_usd": 0.08521598839216761,
+   "net_usd": 2.112895482466316,
+   "suspect": true
+  },
+  {
+   "tx": "0x3b7047633c03637f963bf9de418f3b10574120d43197de17c38f4a2567714f40",
+   "block": 97285699,
+   "to": "0xa75d8bc4f67441e98335363f5519e8110b96bc82",
+   "from": "0x6b5a519b646384f62a6da78bc29ddc1bf25e2fb6",
+   "path_len": 2,
+   "gross_usd": 2.0812687280898174,
+   "gas_usd": 0.1864844232271173,
+   "net_usd": 1.8947843048627002,
+   "suspect": true
+  },
+  {
+   "tx": "0x0d00f798ea268666c4a61c24dd6fc7ff7fd83d0797fbadce7e826eb141809fac",
+   "block": 97298617,
+   "to": "0x99658a82e8d4f3142c673ab809a3f87a8e8861b8",
+   "from": "0x14f4b01401c1e7ecfdd61e0a71c519b9bbebd4bb",
+   "path_len": 2,
+   "gross_usd": 2.020527748189017,
+   "gas_usd": 0.5616573978142155,
+   "net_usd": 1.4588703503748013,
+   "suspect": false
+  },
+  {
+   "tx": "0x7e19f6f63d4279d6576661ccea5875113bddf4247926e16ba5054cbbaa9729c2",
+   "block": 97279871,
+   "to": "0xa75d8bc4f67441e98335363f5519e8110b96bc82",
+   "from": "0x6b5a519b646384f62a6da78bc29ddc1bf25e2fb6",
+   "path_len": 2,
+   "gross_usd": 1.6025125822457935,
+   "gas_usd": 0.1850421937617591,
+   "net_usd": 1.4174703884840345,
+   "suspect": true
+  },
+  {
+   "tx": "0x2c35c4c46ae689202a841e446044c709920ca603ef634d02073805e663fbe919",
+   "block": 97298617,
+   "to": "0x99658a82e8d4f3142c673ab809a3f87a8e8861b8",
+   "from": "0x6e6ba6a3677c2211777cd01422e0499c6ff16b61",
+   "path_len": 2,
+   "gross_usd": 0.9456179791540735,
+   "gas_usd": 0.20790685712311563,
+   "net_usd": 0.7377111220309579,
+   "suspect": false
+  },
+  {
+   "tx": "0xf230c085da7d58d7484aae8e2368a71a63002e9420fd612fdd53b9a74bae2c92",
+   "block": 97297790,
+   "to": "0xbd80d70e690373dfc6daaa39770ad013c2f583fd",
+   "from": "0x115ca501703bb4679bf77e0fc4ecb0f6b42a4edd",
+   "path_len": 2,
+   "gross_usd": 0.6255897038869913,
+   "gas_usd": 0.18434944939663472,
+   "net_usd": 0.4412402544903566,
+   "suspect": true
+  },
+  {
+   "tx": "0x9f16f80950234f26ca3613ef3dbe9840a59f1e63605d300ae3139bc7e1c284ea",
+   "block": 97297325,
+   "to": "0xa75d8bc4f67441e98335363f5519e8110b96bc82",
+   "from": "0x6b5a519b646384f62a6da78bc29ddc1bf25e2fb6",
+   "path_len": 2,
+   "gross_usd": 0.596268663579366,
+   "gas_usd": 0.18454931726448567,
+   "net_usd": 0.4117193463148804,
+   "suspect": true
+  }
+ ],
+ "prices_used": {
+  "0x152b9d0fdc40c096757f570a51e494bd4b943e50": {
+   "price": 83079.64195046366,
+   "decimals": 8,
+   "symbol": "btc.b",
+   "confidence": 0.99
+  },
+  "0x191c10aa4af7c30e871e70c95db0e4eb77237530": {
+   "price": 13.104750904192175,
+   "decimals": 18,
+   "symbol": "aAvaLINK",
+   "confidence": 0.99
+  },
+  "0x26e9dbe75aed331e41272bece932ff1b48926ca9": {
+   "price": 0.14196517406180595,
+   "decimals": 18,
+   "symbol": "p33",
+   "confidence": 0.99
+  },
+  "0x2b2c81e08f1af8835a78bb2a90ae924ace0ea4be": {
+   "price": 13.641858198334935,
+   "decimals": 18,
+   "symbol": "sAVAX",
+   "confidence": 0.99
+  },
+  "0x46b9144771cb3195d66e4eda643a7493fadcaf9d": {
+   "price": 5.7922701753869084e-05,
+   "decimals": 18,
+   "symbol": "BLS",
+   "confidence": 0.99
+  },
+  "0x49d5c2bdffac6ce2bfdb6640f4f80f226bc10bab": {
+   "price": 2504.3476150753377,
+   "decimals": 18,
+   "symbol": "WETH",
+   "confidence": 0.99
+  },
+  "0x60781c2586d68229fde47564546784ab3faca982": {
+   "price": 0.03283794077022452,
+   "decimals": 18,
+   "symbol": "png",
+   "confidence": 0.99
+  },
+  "0x88f89be3e9b1dc1c5f208696fb9cabfcc684bd5f": {
+   "price": 0.0006011686698818669,
+   "decimals": 18,
+   "symbol": "FLD",
+   "confidence": 0.99
+  },
+  "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7": {
+   "price": 0.9990900671532863,
+   "decimals": 6,
+   "symbol": "USDT",
+   "confidence": 0.99
+  },
+  "0xa7d7079b0fead91f3e65f86e8915cb59c1a4c664": {
+   "price": 0.999662303859063,
+   "decimals": 6,
+   "symbol": "USDC",
+   "confidence": 0.99
+  },
+  "0xb31f66aa3c1e785363f0875a1b74e27b85fd66c7": {
+   "price": 10.609690573187272,
+   "decimals": 18,
+   "symbol": "WAVAX",
+   "confidence": 0.99
+  },
+  "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e": {
+   "price": 0.9996641293669344,
+   "decimals": 6,
+   "symbol": "AvalancheUSDC",
+   "confidence": 0.99
+  },
+  "0xc7198437980c041c805a1edcba50c1ce5db95118": {
+   "price": 0.9990838498999104,
+   "decimals": 6,
+   "symbol": "USDT.e",
+   "confidence": 0.99
+  },
+  "0xcd94a87696fac69edae3a70fe5725307ae1c43f6": {
+   "price": 0.0048703859385499145,
+   "decimals": 18,
+   "symbol": "BLACK",
+   "confidence": 0.99
+  },
+  "0xd1c3f94de7e5b45fa4edbba472491a9f4b166fc4": {
+   "price": 0.15238324831112768,
+   "decimals": 18,
+   "symbol": "XAVA",
+   "confidence": 0.99
+  },
+  "0xd586e7f844cea2f87f50152665bcbc2c279d8d70": {
+   "price": 1.0000603454461723,
+   "decimals": 18,
+   "symbol": "DAI",
+   "confidence": 0.99
+  },
+  "__native__": {
+   "price": 10.61433148459457,
+   "decimals": null,
+   "symbol": "AVAX",
+   "confidence": 0.99
+  }
+ },
+ "rpc_usage": {
+  "_pool": {
+   "requests": 7377,
+   "max_requests": 55000
+  },
+  "avax_official": {
+   "tier": 0,
+   "calls": 3688,
+   "ok": 3687,
+   "errors": 1,
+   "max_range_learned": 2048,
+   "dead": false,
+   "disabled_methods": [
+    "eth_getBlockReceipts"
+   ],
+   "last_error": null
+  },
+  "avax_publicnode": {
+   "tier": 0,
+   "calls": 3688,
+   "ok": 3687,
+   "errors": 1,
+   "max_range_learned": 1000,
+   "dead": false,
+   "disabled_methods": [],
+   "last_error": {
+    "type": "URLError",
+    "message": "<urlopen error [SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1081)>",
+    "truncated": false
+   }
+  }
+ },
+ "rpc_fallbacks": [],
+ "rpc_skipped": [],
+ "rpc_usage_cumulative_this_rawdir": {
+  "_pool": {
+   "calls": 0,
+   "ok": 0,
+   "http429": 0,
+   "errors": 0,
+   "range_errors": 0
+  },
+  "avax_official": {
+   "calls": 3688,
+   "ok": 3687,
+   "http429": 0,
+   "errors": 1,
+   "range_errors": 0
+  },
+  "avax_publicnode": {
+   "calls": 3688,
+   "ok": 3687,
+   "http429": 0,
+   "errors": 1,
+   "range_errors": 0
+  }
+ }
+}

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "started_utc": "2026-10-13T03:19:59.359441+00:00",
+  "data_dir": "/home/u00/mev-research/nevm/t106_nc/avax_data",
+  "status": "COMPLETE",
+  "completed": [
+    {
+      "id": "avax_20261011_12_18",
+      "chain_id": 43114,
+      "from_utc": "2026-10-11T12:00:00Z",
+      "to_utc": "2026-10-11T18:00:00Z",
+      "status": "BLOCKS_REQUIRED",
+      "from_block": 97277059,
+      "to_block": 97298680,
+      "actual_from_utc": "2026-10-11T12:00:00+00:00",
+      "actual_to_utc": "2026-10-11T17:59:57+00:00",
+      "chain_id_verified": 43114,
+      "timestamp_brackets_verified": true,
+      "result": "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/result.json",
+      "requests": 7377,
+      "result_sha256": "9065e6e75c2d3d4846886b49d5654ec541d3d542cb91184c68442506ae28eb2c"
+    }
+  ],
+  "pending": [],
+  "request_budget": 7623,
+  "byte_budget": 3221225472,
+  "requests_used": 47377,
+  "last_command": [
+    "/usr/bin/python3",
+    "/home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/evm_arb_census.py",
+    "--chain-id",
+    "43114",
+    "--rpc-file",
+    "/home/u00/mev-research/nevm/t106_nc/avax_resume_20261013T1200Z/code_avax/tools/onchain_research/nc_rpc_pools.json",
+    "--from-block",
+    "97277059",
+    "--to-block",
+    "97298680",
+    "--out",
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18",
+    "--raw-dir",
+    "/home/u00/mev-research/nevm/t106_nc/avax_data/avax_20261011_12_18/raw",
+    "--workers",
+    "1",
+    "--min-gross-usd",
+    "0",
+    "--max-requests",
+    "55000",
+    "--max-bytes",
+    "3221225472",
+    "--no-competition",
+    "--scan-actor-failures"
+  ],
+  "attempts": [
+    {
+      "window": "avax_20261011_12_18",
+      "status": "FAILED_PARTIAL",
+      "exit_code": 1,
+      "requests_used": 40000,
+      "raw_cache_retained": true
+    }
+  ],
+  "ended_utc": "2026-10-13T13:26:03.831410+00:00",
+  "bytes_used": 58090667
+}
