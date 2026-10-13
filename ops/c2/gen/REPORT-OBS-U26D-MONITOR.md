@@ -1,0 +1,13 @@
+[ESCALATE] U26D监视部分接受：30min lag条件达标，但新408/心跳标脏未证正常窗口（2026-10-13T08:13:44Z）
+- agy5680已退出；没有REPORT-U26D-OBS-MONITOR.md；worker.log末行terminating background task on exit。退出通知不等于正常验收。
+- 二级逐行核61样本，07:40:37→08:10:38Z，1801.31秒；599177全程存活，处理块52543923→52544770，推进847块。
+- 外部独立链头lag20–119，全<150；gaps_count始终1；UNBACKFILLED_GAP仍[52526121,52543427]、17307块；未新跳块或假记0事件。
+- data_fresh=true仅6/61，心跳最大年龄124.63s；08:12Z另核仍false，不把内部lag0当动态链头证明。
+- 07:54:07Z样本drpc_errors1→2，日志新增eth_call HTTP408，multicall请求83019bytes；初始408为85515bytes，均免费plan timeout。
+- publicnode错误无增量；历史key2CU401/journal2078行无新增，key2_hourly0；RSS47504–55688KiB，PID正常。
+- 部分接受实际采样、头差/缺口/资金隔离证据；没有连续30min“无异常且fresh”证据，不报NORMAL_30MIN，不继续新机部署。
+- 与一级05:55/07:17Z条件放行口径相关：明确lag<150和gap记账已满足，但窗口新408与标脏是否允许推进仍需一级裁决；现按异常条款暂停并ESCALATE。
+- 源码仍终版c15806a9 / SHA c32e25e4…；未再改/重启599177，新机438283/S0 2133741/908277不动；sync2976/退出守护2981保留。
+- 原始证据：DATA/gen/c2/c112/observer-u26d-monitor-20261013/raw_samples.jsonl、parent-summary.json、parent-after.log、worker.log；原始异常历史未覆盖。
+- 自主接续：离线诊断批量追赶下head/heartbeat刷新的语义与83–85k multicall408，小范围读源码/证据，不重复长监视、不部署或动生产。
+- 二级monitor spec将“正常”解释为fresh持续且无新增RPC错误；一级预授权明确写的是lag<150与gap记账。该口径差异如实报一级，不声称额外指标是用户硬性要求。
