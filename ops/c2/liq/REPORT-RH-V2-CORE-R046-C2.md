@@ -1,0 +1,16 @@
+[ESCALATE] V2整包/实际R046 owner callback部分接受；全链owner→cash仍未验，不放行LIVE。
+UTC 2026-10-13T21:19Z；受控codex luna high /root/v2_final_integration_luna，资金路径例外；WT wt-liq-v2-final-integration-20261014。
+代码b49fdeed5823989d4abe7024868ba8632d9e115a / 报告286c1fdc4d9b884ef2fd6eff1d044301a921945e，git status clean。
+AMD /home/d3/mev-research/liq/rh-v2-core-r046-b49fdeed；1652行local与remote normalized manifest字节全同，SHA c9993ae2a26531bc774392f3e5897d74c9351e0ca6cf7a72c680231acd75ac87。
+Python真实12PASS日志SHA37eec7d4738db3644818e2fbfec0c8e43a9625cf52c72e7dffc9f989ffb9afee。
+AMD直接原stdout：official_feed 8PASS d93b28e13a2d3d30489531e80ac2088dc26969aa43d0f7a156f5214ce1640293；candidate1PASS 102d79f8584faef24d72e647b0198aa7a11dd4f32028598d7cdaf6c97ff13391。
+test-mock既有CLI1PASS c7e3c7ebe5c43a06ca9279cf409b1093840ee286ee8e76d18d56789b46971a73；两个0-test stdout不计通过。
+实际runtime主循环acquire lease后spawn、heartbeat取真实PID/boot/start/holder/globalcount、unknown拒、reap确认后release代码存在；当前未生产运行。
+原C030 guard移植+ART runtime/recorder引用SHA已三级列明；owner默认参数空=off；受控模式无reconnect；publisher下一heartbeat才seal，新增一帧延迟影响尚UNKNOWN。
+仅同txhash canonical swap log绑pool，未以全局watchlist伪造cause；paired two-thread concurrent和selected-only提交模块已前单核，不等于本轮单一全链完成。
+旧367源22 tests有receipt9在freeze之前，不能叫所有22最终同SHA；本轮也未复跑receipt9/22，保留UNKNOWN。
+V2-V001测试留存边界：此前TemporaryDirectory确实仅自动清理mock fixture（三级报告），生产未见删除；b49fdeed改必须外置RH_FIXTURE_ROOT、退出不清理、ledger失败留tmp，未执行代码中的unlink已删除。
+下一独立OWNER-CASH-E2E短单同受控luna已接，截至21:45Z，guard88290；要求单一公开真实接口mock全链及同freeze22回归，不另造影子实现。
+真实golden/UTC开盘token与EOA余额/当时价格/refund/≥1最小真钱上链仍独立未过；日gas3、固定48h6/minProfit≥3gas/LIVEfalse/STOP保持。
+PROTOCOL末节19:49Z记录内容型验证取代65min，不能由此推导c2实发授权；本人实盘信封未贴，不签发不启生产/feed。
+03:30Z五项总ESCALATE；L3现草稿缺最终bundle/binary/runtime pins，未生效。
