@@ -92,3 +92,5 @@
 - 2026-10-14T00:22:24Z R2-NEXT首轮部分接受，资金实接/public E2E仍缺；N123唯一R2+N4真回放+配对零send影子准备并行至00:39Z。未启动影子/新feed，V2仍NOT_READY；V005纠正新空文件，V006ps凭据误输出按实际事件报一级。
 
 - 2026-10-14T00:50:10Z R2-NEXT二轮部分收口：N2 5+1/Cadence2已证，N1 NO_TEST/owner与send拒例失败未闭合，NOT_READY。N4二级真61native桥复跑残差0/1row；shadow零改动受信输入不足，design留用户醒后，不改producer/新feed；7spec安全条款已落实。
+
+- 2026-10-14T01:43:17Z FEED-DROP独立验收已交：8观察中断622.19s、最近两次606.52s/97.48%，条件短退避可省540s；server周期UNKNOWN。只交设计硬rolling≤6/软4，无改guard/新feed；R1统计纠错/R2无产物二轮部分收口，V2 NOT_READY/影子NOT_RUNNING保持。

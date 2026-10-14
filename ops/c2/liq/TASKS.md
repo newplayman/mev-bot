@@ -295,3 +295,6 @@
 | 2026-10-14T00:50:10Z | N123 R2最终cc3/reporte938，matrixcd源38项before-after同0e76；cash5/endpoint1/cadence2PASS，NO_TEST/orderpathFAIL/owner0of2 | codex luna high二轮partial收口，不第三轮同scope，原后台全结束 | 原13057已触发，保留原错误日志不伪sameSHA | ESCALATE NOT_READY，信封不给用户、待一级具体新裁决 | REPORT-R2-NEXT-N123-R2-C2.md |
 
 | 2026-10-14T01:30:11Z / 一级FEED-DROP新范围 | 15:50Z起全量gap统计/周期性判断/30s首短+后300+rolling cap风险方案，只离线不改feed | agy gemini-3.8-flash-medium首轮默认；WT liq/feed-drop base d85e9f3f | 实际51495（51490仅launcher，旧51491错误提醒去重），actual exit53071/deadline51492至01:40:36Z | RUNNING；26完整行SHA8afd0601…/8recovered/9failure初核，03:00Z总ESCALATE | specs/FEED-DROP-20261014.md |
+
+| 2026-10-14T01:43:17Z | FEED-DROP R1实际1f8d1c29 source/4SHA/scan0核；seq重复与606.52/541贡献错、周期过强，首质量失败 | agy medium→flash-high 唯一R2，非断线回退 | 01:35:40Z actual59381/exit59387/deadline59388至01:53:40Z，51490仅旧launcher | R2实际退出/0B/无diff交付FAILED UNKNOWN，二轮部分收口；c2独立23行exit0接受8gap622.19/长2为606.52/条件540/seq7一次 | REPORT-FEED-DROP-C2-20261014.md / T043 |
+| 2026-10-14T01:43:17Z | 仅已收口FEED-DROP提醒清理 | c2已知PID安全字段核身份，无args/cmdline | TERM旧51492/新59388，复核均无；59381/59387自然已退 | DONE不删文件/不动feed；其它已冻scope不重派 | REPORT-T043.md |
