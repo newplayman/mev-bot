@@ -11,3 +11,5 @@ managed agent生命周期自动报完成；独立04:00Z守护已挂，OS PID未�
 联合表/我方延迟可达净/$20部署闸仍UNKNOWN；不发送、部署或新feed。
 
 并行人口底表新范围已派agy medium actual39967，exit守护39968/deadline39969，04:02:46Z截止；只3189已验腿聚合，不新增RPC或重新调用已冻parser。
+
+PID更正：39967是shell启动器，实际agy39975；安全comm已核，新退出守护41211/截止41212，原提醒仅停进程不删。原dispatch与追加映射保留。

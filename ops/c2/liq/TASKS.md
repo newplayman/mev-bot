@@ -323,3 +323,5 @@
 | 2026-10-14T03:43:31Z | route01真实历史EVM后端与专用三腿合约新阶段，仅4集合第一条 | 新/root/b8_route01_evm_backend_luna codex gpt-6-luna high资金例外；旧交付超10min不warm；禁止转派 | managed生命周期自动报完+04:00Z shell守护（OS PID未捕获UNKNOWN），新唯一WT；阶段read≤24/间隔≥1.05s | RUNNING无签发/部署/新feed，不清旧22请求账 | specs/B8-3-ROUTE01-EVM-BACKEND-R1-20261014.md |
 
 | 2026-10-14T03:45:19Z | B8已验载体人口底表新scope，route/pool/hook/stock/in_sample分母、收益三视图UNKNOWN，不重开LEG parser | agy gemini-3.8-flash-medium首档，新WT liq/b8-certified-population-20261014 baseef7c1980 | actual39967/exit39968/deadline39969至04:02:46Z；前台wait session8115保存原exit | RUNNING零RPC/新feed/资金，只聚合小原件 | specs/B8-1-CERTIFIED-POPULATION-TABLE-R1-20261014.md / T050 |
+
+| 2026-10-14T03:46:48.134114+00:00 | 人口单PID纠正：39967为agy-cpa shell，actual agy39975/proxy39971（仅known PID comm） | c2按launcher子PID查安全字段，无args或凭据值 | 已TERM提醒39968/39969，新actual退出守护41211/截止41212；04:02:46Z不变 | RUNNING；原dispatch保留追加correction，不停止模型或生产 | T050 / actual-pid-correction.json |
