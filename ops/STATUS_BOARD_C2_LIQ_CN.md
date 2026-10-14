@@ -160,3 +160,5 @@
 - 2026-10-14T22:03:53.738081+00:00 T088：head不动现闸保留，A有限readonly重试/B另批canonical给用户一页由agy82749准备(22:20)；只概率模型不造实测，0新RPC/资金改闸。早退76302/M478463/NI79503并行，至多4，T035 BLOCKED。
 
 - 2026-10-14T22:14:08.328023+00:00 T089：用户A/B一页已备（纠CREATEcap3e14/nativefloor4e14/nonce动态），现head闸不改；M4逐tx prestate新裁87838续原作者、总64MiB保留，早退+NI原件/气费缺件agy87999非作者审；在跑2≤4，0真签发/新feed，T035 BLOCKED。
+
+- 2026-10-14T22:26:31.349078+00:00 T090：早退独审medium原11tests0/6SHA部分，7防伪case无actual→high96718；全18read+6s入300ms窗与L1真0硬拒已定位，用户页A只CREATE，现head闸不改。M487838在途，2≤4，0真签发，T035 BLOCKED。

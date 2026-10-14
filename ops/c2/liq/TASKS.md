@@ -618,3 +618,7 @@
 - 2026-10-14T22:10:57.271194+00:00 RH-EARLY-SENDER-NI-INDEPENDENT-R1 agy medium：新早退242源/11原unit+NI4同N raw非作者审/复跑/官方gas语义缺件，现head闸不改；actual=87999 wrapper=87988 guards=[88006, 88007] hardguard=88008 deadline=2026-10-14T22:28:57.271194+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-early-sender-ni-independent-20261014T221057Z/dispatch.json；RPC/SSH0，不改资金代码、不假三验，根不复跑。
 
 - 2026-10-14T22:14:08.328023+00:00 T089：选项82749已交，一页root小修cap/floor/动态nonce/模型非上界并保留原件，最终RH-HEAD-GATE-USER-OPTIONS-R1-CN-20261014.md，0retry/钱闸改；早退76302/NI79503/M478463均自然退（Luna通知误标纠），原11mock/NI delta60000/M4trace4MiB n0已交agy87999与M4同UUID87838逐tx新裁，当前2≤4。模板5父目录+/tmp违scope留存交独审，不删。旧CHECK不重派。
+
+- 2026-10-14T22:24:42.078169+00:00 RH-EARLY-SENDER-NI-INDEPENDENT-QUALITY-R2 agy high：87999首实质quality失败，7case只有expected JSON无actual/源码还硬拒真实NI0，unique high R2实counter+primary实现+计时可达性，现head与钱code不改；actual=96718 wrapper=96712 guards=[96725, 96726] hardguard=96727 deadline=2026-10-14T22:42:42.078169+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-early-sender-ni-review-quality-r2-20261014T222442Z/dispatch.json；RPC/SSH0，根不复跑/不新luna。
+
+- 2026-10-14T22:26:31.349078+00:00 T090：87999 review6SHA/11原unit0部分，7反例仅expected JSON非actual拒收→唯一high96718，primary intrinsic/NI BF语义仍未知。early≥18read两3s冷却全入300ms窗/≤0拒真NI0明确code阻断；用户页补A仅CREATE42RPC，早退先修实现不放head/300ms，可变控制字段不得静态化。scope5父template+/tmp6项保留未删待high逐核。M487838/agy96718在跑2≤4，0新luna/根复跑/钱code改/真钱RPC。
