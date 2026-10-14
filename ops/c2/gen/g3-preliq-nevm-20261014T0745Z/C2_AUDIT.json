@@ -1,0 +1,21 @@
+{
+  "audit_utc": "2026-10-14T08:50:35.314437+00:00",
+  "rows": 241,
+  "candidate_overlap": 31,
+  "authorization_counts_unknown": 241,
+  "http_reserves": 20,
+  "http_completed": 20,
+  "unique_request_ids": 16,
+  "last_http_status": 401,
+  "remote_raw_hashes_verified": 20,
+  "remote_host_min_start_gap_seconds": 17.239052534103394,
+  "new_parent_api_calls": 0,
+  "source_hashes": {
+    "PreLiquidation.sol": "5e27611c19377eea12ad3e77a811c234b256b4f5865c3e922816a99a665eaa3b",
+    "PreLiquidationFactory.sol": "110bfc738134b0fd2c39524cc43ba9c8e05ead17ff0560808ba27589e4478203",
+    "README.md": "d41f5aa91c7b19923dc9dbc2592b117217e69f1230ec172907b319f12b183d23"
+  },
+  "source_price_is_preLiquidationOracle": true,
+  "executable_exit_proven": false,
+  "instance_preLltv_preLIF_proven": false
+}

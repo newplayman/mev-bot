@@ -1,0 +1,19 @@
+{
+  "audit_utc": "2026-10-14T08:50:35.314437+00:00",
+  "rows": 241,
+  "candidate_overlap": 31,
+  "distinct_oracles": 227,
+  "distinct_cached_feeds": 127,
+  "oracle_types": {
+    "custom": 79,
+    "morpho_chainlink_v2": 88,
+    "UNKNOWN": 40,
+    "morpho_chainlink_v2_nonchainlink_feed": 34
+  },
+  "all_oracle_rows_match_input": true,
+  "svr_yes": 0,
+  "svr_no": 0,
+  "svr_unknown": 241,
+  "official_svr_access_raw_proof": "NOT_DELIVERED",
+  "new_parent_api_calls": 0
+}

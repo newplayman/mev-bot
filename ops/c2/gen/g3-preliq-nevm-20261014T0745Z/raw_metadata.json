@@ -1,0 +1,231 @@
+{
+  "task": "G3 PRELIQ (Base Pre-liquidation)",
+  "timestamp_utc": "2026-10-14T08:00:00Z",
+  "shared_flock_path": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/shared_http.lock",
+  "shared_last_start_path": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/last_start.json",
+  "budget_cap": 24,
+  "physical_requests_executed": 20,
+  "stop_reason": "Encountered HTTP 401 on GitHub code search (authenticated required); stopped immediately per rule: any 429/4xx stop immediately without endpoint bypass",
+  "requests": [
+    {
+      "req_id": 1,
+      "timestamp_end": 1791964193.8270452,
+      "url": "https://api.github.com/orgs/morpho-org/repos?per_page=100",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 477093,
+      "body_sha256": "6c8ff4a754317668b21364ac86e6165ca6933beb086b985204390697e29d46c1",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/001_6c8ff4a754317668.raw",
+      "error": null
+    },
+    {
+      "req_id": 3,
+      "timestamp_end": 1791964223.6849055,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/contents",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 8945,
+      "body_sha256": "841abaefee77342710b350937c5ea4867c8f56e287740c2a3558902649214bfb",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/003_841abaefee773427.raw",
+      "error": null
+    },
+    {
+      "req_id": 5,
+      "timestamp_end": 1791964241.8847027,
+      "url": "https://raw.githubusercontent.com/morpho-org/pre-liquidation/main/README.md",
+      "host": "raw.githubusercontent.com",
+      "status_code": 200,
+      "body_bytes": 5753,
+      "body_sha256": "d41f5aa91c7b19923dc9dbc2592b117217e69f1230ec172907b319f12b183d23",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/005_d41f5aa91c7b1992.raw",
+      "error": null
+    },
+    {
+      "req_id": 7,
+      "timestamp_end": 1791964263.543506,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/contents/src",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 3995,
+      "body_sha256": "298c014251839db2abcf2a07f9620af645d3ed11e684c16e485ac8a6a0f181a0",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/007_298c014251839db2.raw",
+      "error": null
+    },
+    {
+      "req_id": 9,
+      "timestamp_end": 1791964283.3650932,
+      "url": "https://raw.githubusercontent.com/morpho-org/pre-liquidation/main/src/PreLiquidationFactory.sol",
+      "host": "raw.githubusercontent.com",
+      "status_code": 200,
+      "body_bytes": 2054,
+      "body_sha256": "110bfc738134b0fd2c39524cc43ba9c8e05ead17ff0560808ba27589e4478203",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/009_110bfc738134b0fd.raw",
+      "error": null
+    },
+    {
+      "req_id": 11,
+      "timestamp_end": 1791964300.6176016,
+      "url": "https://raw.githubusercontent.com/morpho-org/pre-liquidation/main/src/PreLiquidation.sol",
+      "host": "raw.githubusercontent.com",
+      "status_code": 200,
+      "body_bytes": 9724,
+      "body_sha256": "5e27611c19377eea12ad3e77a811c234b256b4f5865c3e922816a99a665eaa3b",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/011_5e27611c19377eea.raw",
+      "error": null
+    },
+    {
+      "req_id": 13,
+      "timestamp_end": 1791964323.5634296,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/contents/test",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 3669,
+      "body_sha256": "484e588f08f3cecbb6c676aef3e667d88b86aaf986bfe2636f174a50504b67e2",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/013_484e588f08f3cecb.raw",
+      "error": null
+    },
+    {
+      "req_id": 15,
+      "timestamp_end": 1791964341.6335742,
+      "url": "https://raw.githubusercontent.com/morpho-org/pre-liquidation/main/test/BaseTest.sol",
+      "host": "raw.githubusercontent.com",
+      "status_code": 200,
+      "body_bytes": 6599,
+      "body_sha256": "e7f3a15bfd6a9260de9d57785d466784cfc0d5902fc2a1bd4a3a708b247a2261",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/015_e7f3a15bfd6a9260.raw",
+      "error": null
+    },
+    {
+      "req_id": 17,
+      "timestamp_end": 1791964373.8438044,
+      "url": "https://api.github.com/repos/morpho-org/morpho-blue-deployment/contents",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 11947,
+      "body_sha256": "d6b2b4d2ce04abdb4e319c0be3fc29a8a7cdba847cf4b75858b13dcc27c9ae6c",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/017_d6b2b4d2ce04abdb.raw",
+      "error": null
+    },
+    {
+      "req_id": 19,
+      "timestamp_end": 1791964392.0381095,
+      "url": "https://api.github.com/repos/morpho-org/morpho-blue-deployment/contents/broadcast",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 6148,
+      "body_sha256": "a89445f3d0f51828be05cf6fcba59fe3895ac1adb99a39b91710d6681729230a",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/019_a89445f3d0f51828.raw",
+      "error": null
+    },
+    {
+      "req_id": 21,
+      "timestamp_end": 1791964412.8314493,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/commits?per_page=20",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 93681,
+      "body_sha256": "61f3d3041b5f69fcd164505a1f2d8b5b6aa5606548d0579886041dad14d39d2e",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/021_61f3d3041b5f69fc.raw",
+      "error": null
+    },
+    {
+      "req_id": 23,
+      "timestamp_end": 1791964440.830861,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/releases",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 2,
+      "body_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/023_4f53cda18c2baa0c.raw",
+      "error": null
+    },
+    {
+      "req_id": 13,
+      "timestamp_end": 1791964493.011785,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/contents/audits",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 2142,
+      "body_sha256": "24f727c96a6dd9587abc26f8c6591d72197f250533ce73efcab39cb707e8d26f",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/013_24f727c96a6dd958.raw",
+      "error": null
+    },
+    {
+      "req_id": 14,
+      "timestamp_end": 1791964514.4297335,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/pulls?state=all&per_page=15",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 272858,
+      "body_sha256": "fb0e8ce2b9360105e84b9acb678b87a900f048f9f7ab47e7681d7bf985995a3e",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/014_fb0e8ce2b9360105.raw",
+      "error": null
+    },
+    {
+      "req_id": 15,
+      "timestamp_end": 1791964543.1775856,
+      "url": "https://api.github.com/repos/morpho-org/pre-liquidation/pulls?state=all&page=2&per_page=30",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 542175,
+      "body_sha256": "b9fd2665b16ecf836574c42a43c7a6666a9bf99bdcbc02e1275294b2e9512291",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/015_b9fd2665b16ecf83.raw",
+      "error": null
+    },
+    {
+      "req_id": 16,
+      "timestamp_end": 1791964588.3526695,
+      "url": "https://docs.morpho.org/sitemap.xml",
+      "host": "docs.morpho.org",
+      "status_code": 200,
+      "body_bytes": 30639,
+      "body_sha256": "fc9495f41e331a07c97bdd3d4eb170d9f117647884a234b5ba346332560ca2b5",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/016_fc9495f41e331a07.raw",
+      "error": null
+    },
+    {
+      "req_id": 17,
+      "timestamp_end": 1791964614.6981475,
+      "url": "https://docs.morpho.org/developers/contracts/addresses/",
+      "host": "docs.morpho.org",
+      "status_code": 200,
+      "body_bytes": 2972264,
+      "body_sha256": "9815c0bbcd318d1886e26f52544f5818f62d3496a1d44f9bc1624a558f157b94",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/017_9815c0bbcd318d18.raw",
+      "error": null
+    },
+    {
+      "req_id": 18,
+      "timestamp_end": 1791964657.6570773,
+      "url": "https://raw.githubusercontent.com/morpho-org/pre-liquidation/main/foundry.toml",
+      "host": "raw.githubusercontent.com",
+      "status_code": 200,
+      "body_bytes": 490,
+      "body_sha256": "e9f3a3a95fca1a72ab3c668f969fa5353eb41bc805137bdcb75fa284e9a9e22d",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/018_e9f3a3a95fca1a72.raw",
+      "error": null
+    },
+    {
+      "req_id": 19,
+      "timestamp_end": 1791964675.4384124,
+      "url": "https://api.github.com/search/issues?q=repo:morpho-org/pre-liquidation+deploy",
+      "host": "api.github.com",
+      "status_code": 200,
+      "body_bytes": 51272,
+      "body_sha256": "e6611e89e6e8f08e7ebdeeacffc4599b3c76d3e6b63080aa4ef180c51f4fd6f6",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/019_e6611e89e6e8f08e.raw",
+      "error": null
+    },
+    {
+      "req_id": 20,
+      "timestamp_end": 1791964702.970688,
+      "url": "https://api.github.com/search/code?q=PreLiquidationFactory",
+      "host": "api.github.com",
+      "status_code": 401,
+      "body_bytes": 120,
+      "body_sha256": "b7dbd173f33b19650f61b1c528737e2037cf768d90076fdfce5d32541765e29e",
+      "raw_file": "/home/u00/mev-research/base/g3_readonly_20261014T0745Z/preliq/raw/020_b7dbd173f33b1965.raw",
+      "error": "HTTP Error 401: Unauthorized"
+    }
+  ]
+}

@@ -134,3 +134,4 @@
 | 2026-10-14T07:42Z | N-E07Z三日终裁核收 | 二级已验canonical复跑，0API | watcher62104已退出；3/3槽完整 | DONE/STANDBY；财务UNKNOWN不以proxy证伪，不再追加 | REPORT-C049-NE-FINAL-ACCEPTANCE.md |
 | 2026-10-14T07:46Z | 代Base G3预清算表 | agy gemini-3.8-flash-medium | PID75030/guard75277/约08:06Z，wt-nrf-audit | RUNNING；gen协调0RPC/0数据API只本地官方文档；原74235因范围协调停止不计失败 | BASE_G3_DELEGATION_20261014T0745Z/SPEC-PRELIQ.md；输出gen/G3-PRELIQ-NEVM-20261014.md |
 | 2026-10-14T07:46Z | 代Base G3逐市场SVR/OEV表 | agy gemini-3.8-flash-medium | PID75036/guard75282/约08:06Z，wt-t108-audit | RUNNING；0RPC/0数据API/逐241market证据，原74244范围协调停止不计失败 | BASE_G3_DELEGATION_20261014T0745Z/SPEC-SVR-OEV.md；输出gen/G3-SVR-OEV-NEVM-20261014.md |
+| 2026-10-14T08:53Z | Base借调G3两表验收交gen | agy medium两单 + 二级原raw20SHA/官方源码/241IDs/manifest核收 | 75030/75036/75277/75282退出 | PARTIAL_ACCEPTED_FINAL；授权/实例参数/退出经济学及SVR/OEV准入UNKNOWN，拒硬编码，通知gen后待命无新轮 | gen/G3-PRELIQ.md；gen/G3-SVR-OEV.md；REPORT-C051-BASE-G3-FINAL-ACCEPTANCE.md |

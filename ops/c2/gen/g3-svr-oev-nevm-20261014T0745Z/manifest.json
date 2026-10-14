@@ -1,0 +1,25 @@
+{
+  "inputs": {
+    "registry": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/oracle/collateral_registry.oracle_typed.json",
+    "registry_sha256": "b690d78c2c0a3386ef6a535453b233a63aacfaa294612a0527639002df134f42",
+    "candidate_markets": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/T1-G2-PHASE1-MARKETS.json",
+    "candidate_sha256": "ad64c25ea28af2efbec02529de22466c5ef9990533b6e7813fcfff84e7bd1c84"
+  },
+  "outputs": {
+    "market_241_svr_oev_census.csv": "c307e41ebcaddac9c9f069ad6d0bf46b220a9b1cd03fb77043abfcbe69823023",
+    "market_241_svr_oev_census.json": "72498ee8ac04ee10f3eb030d770e2c6f264446b37e2cb2b5916254d3eb8db6c6",
+    "MARKET_241_SVR_OEV_TABLE.md": "d7f74b75820b784ebb746268ca0fe7bc23279764360509585d523e217aaaa703",
+    "unique_oracles_summary.csv": "4224e3c8019abc6ac7442d71438058a03f659bba6f1eea1f2a5ad6225af38d72",
+    "unique_feeds_summary.csv": "0608feeeec1819a36e5ee4de31e365124eb40a44527e998092938c6fc5dbef05",
+    "build_svr_oev_census.py": "50eb3509fc2c03867faabc4529fe35fee576fbf7167ecae952f69c3e35846482"
+  },
+  "census_metrics": {
+    "total_markets": 241,
+    "candidate_31_count": 31,
+    "unique_oracles": 227,
+    "unique_feeds": 127,
+    "svr_oev_unknown_count": 241,
+    "svr_oev_yes_count": 0,
+    "svr_oev_no_count": 0
+  }
+}

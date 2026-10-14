@@ -1,0 +1,19 @@
+{
+  "generated_at_utc": "2026-10-14T08:00:00Z",
+  "registry_source": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/oracle/collateral_registry.oracle_typed.json",
+  "registry_total_markets": 241,
+  "candidate_total_markets": 31,
+  "execution_whitelist_current": "UNKNOWN; 31 candidate is not automatically current30 executed",
+  "collateral_category_breakdown_241": {
+    "VANILLA": 188,
+    "WRAPPED_LST_LRT": 30,
+    "PT": 12,
+    "WRAPPED_NATIVE": 8,
+    "ERC4626": 3
+  },
+  "authorized_position_count_all": "UNKNOWN; zero RPC / zero Morpho API allowed, no local active borrower authorization snapshot",
+  "observed_auth_floor_all": "UNKNOWN",
+  "data_gap_statement": "0 RPC / 0 Morpho API budget leaves current borrower authorization state unverifiable; no positive/negative assertions made without evidence.",
+  "incremental_infrastructure_cost": "$0 (research only, no deployment/execution infrastructure)",
+  "actionable_net_profit": "UNKNOWN (no sample with verified authorization and live quote)"
+}
