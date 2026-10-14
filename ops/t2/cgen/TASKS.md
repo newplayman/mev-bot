@@ -14,3 +14,7 @@
 - T102 2026-10-14T13:46:24.987922+00:00 paid e5 39+19+7raw核/1.9M$.57硬帽部分接受10min试跑；root反例纠正public fallback错误，rev2 startupHB race+active input已拒并交luna rev3/60+反例；lite完整+baseline仍跑，原R587余213，未部署。
 
 - T103 2026-10-14T14:21:55.258813+00:00 gapD162306/162307因method缺141条误TERM已停/cur52598483/gaps7；14:10准<=20补+E一次，luna在跑。lite541cea/source1c4/141物理8mock已派agy最终60140+stage61326，最高优先dry前；R587余213/newgasnonce1。
+
+- T104 2026-10-14T14:46:29.183515+00:00 lite4a因一级撤回8秒规格改<=6行last_ts luna；agy独立78010/stage78011在跑，真dry未启/R587余213。E770cb root73test/0RPC前置PASS，单次apply返回中，保S0/U26D。
+
+- T104续 14:52Z E209868已head_stale停/cursor52599934/gaps8/paid59无429408，原授权不再重启；lite d713/e8一级ACCEPT，agy78010/78011在跑，新20manifesta684/预算87余213。

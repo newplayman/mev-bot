@@ -41,7 +41,7 @@ PY
 python3 - <<'PCU'
 import json,subprocess
 try:
-    root='/home/ubuntu/base/c112/observer/'; run='observer-paid-mainpath-deploy-prep-20261014T1328Z-gapD-rev3'
+    root='/home/ubuntu/base/c112/observer/'; run='observer-paid-metric-contract-gap-e-20261014T1410Z'
     j=json.loads(subprocess.check_output(['/home/ubuntu/base/c112p/venv/bin/python',root+'resync-control/'+run+'/cloud_rpc_paid_status.py','--profile',root+'profiles/'+run+'/profile.json','--module-dir',root+'modules/'+run],timeout=10))
     st='WARN' if j.get('disabled_reason') not in (None,'none','') or float(j['estimated_balance_usd'])<2 or float(j['day_usd'])>=0.57 else 'INFO'
     print(f'{st:<4} {"drpc-paid-cu":<20} day_CU={j["day_cu"]}/1900000 day_usd={j["day_usd"]}/0.57 balance_usd={j["estimated_balance_usd"]} disabled={j.get("disabled_reason")}')
