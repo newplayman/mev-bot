@@ -110,3 +110,7 @@
 - 2026-10-14T05:27Z c2-liq T053：04:29/05:00已接续；M2/脱敏包medium、M4/LA/fee资金luna与四固定路线并行；LB/LC实际质量缺口唯一high R2，均未生产启动；LDmock1+1+2核、V2仍NOT_READY，无多区域/新official feed/签发。
 
 - 2026-10-14T05:43Z c2-liq T053追加：M2结构adj344/2103已证、parent legacy拒→high；输入包61子窗部分拒→high补完整；M4CPU合成双臂已核1691同SHA，不全栈；LC17测试仍2反例不部署、LB一次INTERNAL高档重试；LA AMD最后attempt在途，V2 NOT_READY。
+
+- 2026-10-14T07:28:21.273019+00:00 T054：官方2GB停机已新目录受控恢复+9642双录制4015179/4015257；hourly/no-totalcap/free10GB，guard1/6唯一lease，622relay帧已落；CPU/steal/iowait每秒，因果/credit仍UNKNOWN。独立medium至07:43，V2仍NOT_READY。
+
+- 2026-10-14T10:14:24.797273+00:00 T056：逐核五单；M2/LB/B8测试虽过但源/时钟/贷款basis闸失败→唯一high R2；M4一次断连medium重派；EXT8SHA+7assert已核，入口交一级补URLs；5实际执行器在跑，产物不生产合入/不发送。

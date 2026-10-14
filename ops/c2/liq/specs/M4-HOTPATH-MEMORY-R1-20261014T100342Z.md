@@ -1,0 +1,6 @@
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir Drop自动清理/覆盖重建；仅追加新路径。临时目录mkdtemp或Rustkeep，仅建不删。禁宽ps/args/cmdline/environ；只已知PID安全字段；不读/转写密钥值或搜索暴露值。do NOT use run_in_background / background shells; run everything in the foreground and finish。
+简体中文交付。二级按一级最新令验收后接续；18min短单；唯一WT/目录。只读研究与离线脚本，不改真实交易/签名/发送/nonce/部署代码，不打开LIVE或移除STOP，不新feed/WS、不启停生产，不碰~/rh/AGENTS/secrets/路由器。Mac仅轻量<300MB，不跑Cargo；需要编译/大统计只准备AMD新unique stage nice10/AS4GiB/j1，总并发≤8GiB，暂不SSH/真实RPC，报告实际缺件/UNKNOWN。git提交仅本人新增修改路径，真实输出/exit/SHA保存在本任务新目录，报告≤35行首行标签；不得exit=完成。
+
+升档/续作依据：原medium一次Remote end closed transport，未交付；同档重派一次并推进内存报价桩
+任务：原medium日志仅grpc code2/Remote end closed，0diff/无报告，不是质量失败。基线b3608795 CPU合成200samples，A.227/B.084ms不是全栈。实现离线可运行内存报价桩与replay计时adapter，复用Rust pure quote或明确Python测试桩只用于输入验证：不改资金runner，遥远RPC不可mock标签成真实网络；阶段decode/quote/decision/write与sign UNKNOWN分开，真实同一packet状态下两臂单位/结果相等。先读本WT M4已有source/report。输出将录制前缀送进现有public Rust解码/quote入口的可执行实验（无发送）与AMD构建脚本（不执行）。只允许纯bench工具新增，涉及money code改动交给root派luna。零签名。原真实record文件未下载就UNKNOWN，不叫真实回放。若第二次同task断连应立即交error，不自动重试/回退。REPORT-M4-HOTPATH-MEMORY-R1.md及src/test/stdout。
+唯一WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-hotpath-memory-r1-20261014T100342Z；新产物目录 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/five-accept-next-20261014T100342Z/M4-HOTPATH-MEMORY-R1。原份都保留，报告SHA必须实算。

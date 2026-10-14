@@ -1,0 +1,15 @@
+[ESCALATE] T056 首轮五单已验收，4项接续 + 实际数据提取在跑
+- 时间2026-10-14T10:14:24.797273+00:00；原批 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/five-agy-medium-20261014T085513Z；逐项看execution/log、实际git状态、新文件与禁删scan，不凭退出。
+- M2 medium33045 exit0，有2未tracked产物未提交；c2新5+原8测试13PASS/exit0。结构表部分接受，d全UNKNOWN；报告恢复原件SHA不一致且缺实际统计stdout，唯一high R2实际12631。
+- M4 medium33044日志430B为Remote end closed/grpc2/error_id，无diff/无报告；一次transport失败，重派medium12627；不作质量升档，不假通过。再同task断线可依协议luna回退。
+- EXT medium33047 exit0，core数据8/8SHA实算全同；c2 audit_sanitization实际exit0/7安全断言通过。61probe/34382blocks/2103k0，ACK与父块盈利均UNKNOWN。
+- EXT首报告附加恢复SHA及快样本积压主导断言不接受：核心包接受、元叙述c2独立勘误；07:2x/07:38是历史快照，非当前PID存活证据。一级已收到新入口与补公开feed/RPC URLs（4）（5）请求。
+- 权威入口 /Volumes/My Passport/Local-Migrations/onchain-research-data/rh-latency-ext-inputs-20261014/c2-handoff-20261014T100630Z/ENTRYPOINT-C2.md；accepted-r2-20261014T055905Z/8文件保持不变，旧R1保留。
+- L-B medium33048 exit0/5未tracked源/scan0；原stdout13PASS，c2复跑13PASS/exit0；实际函数单一boot_candidates==1即可mono且未绑定每源，未解payload_raw_b64全seq，重复map覆盖first，受控窗口不证relay连续。代码部分，拒过全闸；唯一high R2实际12630。
+- B8 medium33049 exit0/7未tracked产物/scan0；原tests.stdout与exit0实际存在，c2复跑5PASS；静态表借款币03 USDG/04 COIN混了已验证WETH旋转执行器，不能当我方费用/net basis。历史净/常态尾部/可达日净/20美元闸UNKNOWN；唯一high R2实际12632。
+- 各R2独立WT复制自身未tracked文件，原WT不改不删；默认medium仅M4，质量首败M2/LB/B8升high理由已记TASKS；不生产合入/签发/开LIVE。
+- 新scope L-B真实已封口08Z有界前缀提取medium实际19008，SSH仅实盘机18.188.1.151（非节点）；既有文件只读、16MiB/15s/AS256MiB上限、零feed/RPC新增，完整sourceSHA与全覆盖不假称。实际采集未验收。
+- 10:06与后续已知PID安全ps实核前4及19008在跑；每个有实际退出+18min截止守护。当前在跑5，不把启动器、managed或后台Cargo计入。
+- 本批截止首4 10:21:47Z，capture截止见dispatch.json；30min一次性安全数量记账/ESCALATE监控PID25961，不启停生产。
+- 本批证据 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/five-accept-next-20261014T100342Z；首轮测试真实命令输出见本轮工具原stdout和原任务evidence，禁止把测试成功当业务闸通过。
+- V2仍NOT_READY/日可达净UNKNOWN；下一轮按实际交付验收，不做同spec第三质量轮，新的真实数据阶段单列。
