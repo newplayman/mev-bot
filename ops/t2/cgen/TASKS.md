@@ -64,3 +64,9 @@
 - T118 2026-10-14T20:23:20.075896+00:00 [ESCALATE] root真实头纠正medium缓存91假警；599177保原活/cursor52607939/HBage954，长窗543/1136.640s=0.4777 b/s/dRPC错误+1，无盲重启。R5209余91。报告T118；设计high17063在跑，本线1。
 
 - T120 2026-10-14T20:25:11.326544+00:00 [ESCALATE] 钱码两轮b0/5f partial：高审50329无REPORT/8审ImportError，94+22接受子集；root真K1+asset反例翻转/真Slipstream golden1正3负1缺raw，新机同SHACLI缺crashstate0RPC拒；独立/golden/full dry未全PASS。R5209余91；下个新scope输入自举只读诊断待设计R2完成即派，非第三同spec。
+
+- T121在途 2026-10-14T20:27:08.524931+00:00 S1首次crashstate输入自举只读诊断新scope agy flash-medium guard20360/8min，本线1，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-diag-2j7atmyl。不改missing默认/不空造state/不重置K1/R5/无生产或资金；随后钱码spec按实际源决定，非第三同批。
+
+- T119 2026-10-14T20:29:10.982310+00:00 [ESCALATE] 设计两轮PARTIAL收口：high17064退出0，root三数字翻转复跑通过，完整需求/启动20块仍UNKNOWN，不部署/不第三同spec。修订一页提交一级；下一input20360实际在跑单槽。
+
+- T121网络重试1 2026-10-14T20:30:01.613233+00:00 medium20361 SSL EOF/grpc2退出3/无REPORT/INPUTS，不当DONE；保原OUT，仍medium新OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-network1-q_a4hhak/guard22271，单槽8min/0生产/RPC/key，不占RH。

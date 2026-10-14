@@ -288,3 +288,5 @@
 - T114 2026-10-14T18:09:28.620611+00:00 [DONE] K1四行账d8663a62/旧186878d3/R5198复核0RPC收口。已实际派唯一luna high managed agent /root/probe_lite_sign_send_draft，新WT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o/base9ed4bc2c，B0+F-R1/2钱码，18:35目标；非钱独立/observer后排，不占RH/不LIVE。
 
 - 2026-10-14T20:25:11.326544+00:00 [ESCALATE] T117/T118/T120：K1已结算/新版b0-5f两轮部分；94+22子集与真实pool/K1反例核，新机dry输入缺/独立审未齐；U26D活但真实约2k落后/HB卡长追块，新机停；observer设计R2 high已派1槽不占RH，R5209/300，无LIVE。
+
+- 2026-10-14T20:29:10.982310+00:00 [ESCALATE] T119 observer设计两轮PARTIAL：1.9M/$0.57配额算术接受，canonical最坏2.724M/$0.8172、完整需求未知；head独立/三时钟/超限UNKNOWN设计已交一级，未部署。下项S1 input bootstrap只读20360在跑。
