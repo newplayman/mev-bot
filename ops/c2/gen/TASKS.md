@@ -512,3 +512,5 @@
 - T101 2026-10-14T13:42:14.379195+00:00 R10 9ed182+独立17241已核/真实11HTTP200间隔1.150077但gas账缺失BLOCKED，87/300余213，一级13:40准转lite；money完整luna+baselineagy28422实际已派，独立gas账nonce1基线+R5RPC原账；paid e5 review部分，root否定公网fallback假因果，部署prep在跑。
 
 - T102 2026-10-14T13:46:24.987922+00:00 paid e5 39+19+7raw核/1.9M$.57硬帽部分接受10min试跑；root反例纠正public fallback错误，rev2 startupHB race+active input已拒并交luna rev3/60+反例；lite完整+baseline仍跑，原R587余213，未部署。
+
+- T103 2026-10-14T14:21:55.258813+00:00 gapD162306/162307因method缺141条误TERM已停/cur52598483/gaps7；14:10准<=20补+E一次，luna在跑。lite541cea/source1c4/141物理8mock已派agy最终60140+stage61326，最高优先dry前；R587余213/newgasnonce1。
