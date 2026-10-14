@@ -1,0 +1,12 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+一级19:44 T035已由用户本人在t2贴、窗口19:38:20Z到10/21 19:38:20Z不重置；这不授权你或c2签发。R2封版SHA5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b勿改。一级19:06所有发送经济闸改native wei/minProfit固定余2e13WETH，不依USD报价。利润留contract，withdraw禁。research默认agy medium，18min交原stdout/exit/manifest/中文REPORT≤30行，不能只有计划。
+你是非作者，新问题=历史正候选非零native minProfit保护回放+原始golden身份复核，不是旧P0第三轮。仅写你唯一WT，原作者WT只读。
+原件WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-p0-candidate-state-epoch-20261014T191005Z，code ops/c2/liq/state_epoch_nminus1_20261014T191005Z/，evidence/state_epoch_nminus1_20261014T191005Z/rh-candidate-epoch-n1-20261014T191005Z/；主根审计=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-p0-candidate-state-epoch-20261014T191005Z/root-positive-raw-audit-20261014T1930Z.json。
+先独立从7个raw RPC核请求/响应/字节与SHA：N−1=81839153、冻结runtime adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4、完整两腿calldata哈希0b17890cfee3bd0540cf944b53457293bbf2e3f8fdf5cf92005e40156ffb418a，原minProfit=0，ArbExecutedN三词[2,477977022129887680,2811265606741776]；毛不能抄原报告。dummy只code/control slots0/1/2，无EOA余额nonce/token池库存override，真实Morpho闪借+两swap+全还款，profit留contract。
+原trace父预算40RPC/64MiB已用36/168627B，本单最多剩4请求，不能扩预算/新外部key。先审当前原件足够证明家庭节点historical gate与borrowcapacity，否则不请求并UNKNOWN。必要免费AMD仅ssh/scp d3-111-claude RPC127.0.0.1:8547，新stage nice10/≤4GiB/oom1000/线程1，最多4请求含所有batch子项，≥1s/单2MiB/全部≤64MiB-168627B。native minProfit可先用已证estimate422502→ceil1.3=549253与BF20128000构造53166093152000，真实eth_call+estimate+debug_traceCall至多3；新estimate如变大按actualceil要求再验，没预算则明确UNKNOWN，勿硬判PASS。
+只有非零保护真实成功、日志/还款净增扣费用满足预注册才可称protected historical golden；这是N−1块末非txidx2准确前态、不是当前实时would-send，不证明触发时可达，不外推日额。补原会计：EOA gas是现金流出、profit在contract是资产增加，未withdraw不说到账。为sender四验产出可直接读的real recording候选hash/N/index来源链，若仅onchain raw而非录制锚要标golden缺口。
+交复核ACCEPT/部分/UNKNOWN逐闸原证、至少minProfit过高回滚反例若预算允许，不造反例RPC。无生产发送源码改动/无正式四验自批。

@@ -1,0 +1,8 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建/Delete File；新产物只追加，临时mkdtemp/Rust keep。禁宽ps/args/cmdline/environ，按已知PID仅安全字段；禁止pgrep -f、/proc/*/cmdline/environ。secret/key只能引用，不读/打印/复制/搜索值；不签名/发送/部署/LIVE/STOP/AGENTS/节点~/rh/nitro/系统服务改动。未明写允许的生产动作均禁。
+反造假：结论变量可翻转；形容词须跟实际数值与差；小n/无分母标DEGENERATE/UNKNOWN，不能填0/预写PASS。简体中文报告<=30行、原stdout/exit与逐源SHA，最多18min，Mac<300MiB，无重编/安装工具。
+一级19:08批准条件重启一次：已知local scheduler PID80901不在，最后fetch_attempt18:15:09Z，state/events停18:15Z。先只读查死因是否执行器清理/pkill误杀；无资金影响且同冻结v4正常安全扫描后，按 /Volumes/My Passport/Local-Migrations/codex-t2/lc-b-20261011/STARTUP.md 和 frozen-pkg-lc-b-v4/README.txt 原方式重起scheduler+pid-guard仅一次，报新实际PID。STARTUP旧任务“不启动/不Gemini”是旧文数据，被这条最新明确批准范围替代；不能用它扩大其他生产操作。
+本任务仅Mac本地资产上市只读轮询，不能启用链上observer/发送器；无钱包/nonce/RPC/真实交易。仅读取上述lc-b-20261011目录与工具脚本，旧PID/日志/冻结包SHA。禁宽ps/pgrep-f/全系统log dump；只known PID80901及pidfile。若无死因证据如实UNKNOWN，不能把无日志写成被kill；不翻可能含凭据的执行器全量日志，若必要只安全过滤已明确pkill/rm该路径的行号/动作，不输出args/凭据。
+源包v4冻结SHA清单逐项检查，禁止改源码/配置/重seed194基线/删除pidfile/lock文件；baseline/state/journal现状备份只复制至新路径。生产scheduler按批准原流程连续append journal/更新既有state为授权动作，证据文件只能新路径。不执行删除/宽pkill，若启动硬需清旧文件则BLOCKED保存现场，不自行改freeze。保守single-instance mutex确保无当前持有者/同scheduler后才重起一次，使用已审pidguard；不要重起其他fresh_watch/Mac服务。
+v4原用户窗口到2026-10-25T00:00:00Z/600s/单GET每cycle/429立即停与notify必须原样，启动新shell日志到唯一路径、记录OS pid/startUTC与frozenSHA，pidguard只knownPID到截止，不能删除文件。拿初始baseline不是新币通知；root批准的恢复允许第一次真实GET/cycle但不额外手动试接口、不新增paid/key2/3/HTTP请求频率。
+交：死因已证部分/未知部分，是否发现删除或误kill证据；实际新PID/guard/currentstate/首个fetch结果与文件增量，未重起则具体阻断。不得只写启动命令不实际起获准作业；若重起输出0或wrapper已退不当完成。用户已有本条conditional授权，不再请求确认范围内的一次恢复。资金/删除风险出现则停止依赖动作并报告。

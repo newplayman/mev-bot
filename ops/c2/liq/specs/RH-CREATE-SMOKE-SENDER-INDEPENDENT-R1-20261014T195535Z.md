@@ -1,0 +1,13 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+一级19:44 T035已由用户本人在t2贴、窗口19:38:20Z到10/21 19:38:20Z不重置；这不授权你或c2签发。R2封版SHA5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b勿改。一级19:06所有发送经济闸改native wei/minProfit固定余2e13WETH，不依USD报价。利润留contract，withdraw禁。research默认agy medium，18min交原stdout/exit/manifest/中文REPORT≤30行，不能只有计划。
+你是非作者发送路径审查员，不写签/发/部署代码，只在自己唯一WT写审计/tests；生产候选当前唯一luna作者81503仍在写，因此先只读审查有明确SHA的文件快照，若最后SHA变化/manifest不完整必须记未冻结，不宣布同版ACCEPT，不等待或轮询。
+作者prompt必读（只读）MAIN ops/c2/liq/specs/RH-CREATE-SMOKE-PRODUCTION-SENDER-R1-20261014T194802Z.md；最新产物作者实际写到MAIN ops/c2/liq/rh-send-framework-r1-20261014T194938Z-f724f718/（codex resume CWD仍main，不是旧作者WT）。这个目录只读，不要改删/自动格式化/写pycache。审查source sender_r3.py或最新实际文件（只能选该目录，检查源码文件列表/mtime，不搜索secrets）；引用其SHA，保留精确snapshot到你的新目录，tests -B避免原目录pycache。
+作者模型log位于 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-smoke-production-sender-20261014T194802Z/luna-high.log 只看结尾报告路径/测试结果，禁翻凭据输出，当前并未发现secret但任何疑似值不转写。dryrun阶段须实际源码分支到sign-before，mock代真transport不接受；CLI若仅readonly但真实发送函数无法安全调入，不能说生产sender已可执行。
+核CREATE真正构造/安全keyloader未来only/EOA20byte/chain4663/frozenfullinitcode/maxFee3×同块basefee/ceil含L1estimate1.3/wei日1e15累计2e15CREATE3e14SMOKE3e13floor4e14；UNKNOWN未决跨日保留、不reset账；真实LOCK_EX NB从最早不可并发步骤持至15块receipt+balance/codeSHA/owner核，锁失败0签0发；同nonce拒并发，签前fresh现核不可沿用历史nonce318或quote。
+只rh_official实际transport（读取receipt可以内网，但只能单提交路由），拒绝/timeout立即stop无重试fallbackreplace；receipt300ms≤15s+15canonical确认须范围处理，不无限RPC或对confirmation新增读取视超过同24budget却偷偷忽略。receipt.from/to/data/nonce/value/hash/status/gas费及余额exact核，unknown/reorgfailclosed，坏code/owner/PM禁止继续smoke。SMOKE必须empty legs执行BAD_LEG_COUNT、实际冻结ABI/真实reason、完整stateoverride仅虚拟未来contract控制槽，无EOA/token/AMM余额补贴；estimateGas expectedrevert不能当成功估值，缺含L1upper明确UNKNOWN。readonly观察wallet锁不能获取释放；livefuture签名时实际持锁不可只有require_lock布尔假字段。
+ARB未来入口不能仅paramplaceholder宣布四验，必须匹配minProfit非零、注册路线/WETH/实际借还、保护净增与fees/利润留contract。核不接受作者自判independentACCEPT。独立至少6个有意义反例/原stdout与exit（badkey path等必须fake临时新目录mkdtemp只建不删，绝不真实key）；禁删除扫描先做，命中自动清理可要求机械替换后复跑，不否实质内容。
+本单SSH/RPC/WS预算0，利用作者真实prod原件离线独核SHA/request内容；没有prod原件则该闸UNKNOWN。中文report≤30行+问题file:line+rawtests/manifest。同版未freeze就PRELIMINARY，二级随后最终一致性核并再终审，不能把你的早期snapshot当最终独立通过。

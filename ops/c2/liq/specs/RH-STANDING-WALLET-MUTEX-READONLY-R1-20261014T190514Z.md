@@ -1,0 +1,8 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建/Delete File；新产物只追加，临时mkdtemp/Rust keep。禁宽ps/args/cmdline/environ，按已知PID仅安全字段；禁止pgrep -f、/proc/*/cmdline/environ。secret/key只能引用，不读/打印/复制/搜索值；不签名/发送/部署/LIVE/STOP/AGENTS/节点~/rh/nitro/系统服务改动。未明写允许的生产动作均禁。
+反造假：结论变量可翻转；形容词须跟实际数值与差；小n/无分母标DEGENERATE/UNKNOWN，不能填0/预写PASS。简体中文报告<=30行、原stdout/exit与逐源SHA，最多18min，Mac<300MiB，无重编/安装工具。
+一级19:06常设信封R2必改3：在实际发送机补只读钱包互斥预飞；本单只是只读审查诊断，agy flash-medium，不是签发代码。禁止获取/释放任何flock或改state，0链RPC/WS/新feed/服务启停。
+唯一远程ubuntu@18.188.1.151，SSH ~/.ssh/aws-rh.pem按路径，不复制/打印key，禁止节点SSH/其他主机。EOA0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A；wallet路径=/home/ubuntu/ohio_research/probe-wallet.lock。stat取dev/inode，/proc/locks只输出该目标匹配行的安全字段锁种类/状态/holder PID，不能打印其他锁/argv；无holder只证明该快照，不证明未来无竞争。
+C006已知supervisor116901、历史watcher2949014（可能已换），允许按这些PID及pgrep -P已知父链查pid/ppid/stat/comm/starttime，不宽搜所有进程。目录只C006 c006-timed-autofire与c109/predicted_times.jsonl，可读取已知监督器state/pid、watcher.reviewed.json的安全白名单runner_lock/LIVE/execute/pending/attempts/plans/offset；不得输出URL/auth/key字段。state缺文件则UNKNOWN，不穷举secrets。用旧REPORT-C039-INITIAL-READONLY.md定位已reviewed文件/source，对只读SHA与AST中run_one/flock和send调用受锁边界取证，短摘要行号；无法证明所有发送路径受同锁则UNKNOWN。
+旧Lite风险已知 /tmp/probe-lite-v4-85349b6c/probe_lite_risk_envelope.json 只投影LIVE/allowed_routes，可能文件已不在则UNKNOWN；旧控制器只可按状态/pid/原报告known进程值核，不宽查args。记录本地旧C006 supervisor66995等若需要只knownPID安全字段，绝不重启或停任何程序。
+交PASS/FAIL/UNKNOWN逐项表：锁inode/holder、C006 supervisor/watcher是否可能签发、旧Lite/控制器当前LIVE、共享nonce writer互斥路径、是否能由未来用户同轮独占flock阻止C006双发。C006活着但所有sign/send都被同FLOCK包住且当前lock空，可给受条件的互斥准入；不要把进程存在=已双发或lock空=永远无人。必须保存真实远端投影stdout/exit与SHA、取证程序源码/哈希。最终摘要供RH常设R2原文引用，不能伪造前置通过。

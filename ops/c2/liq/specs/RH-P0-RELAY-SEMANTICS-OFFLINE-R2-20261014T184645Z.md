@@ -1,0 +1,7 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建/Delete File；新路径只追加，临时mkdtemp/Rust keep。禁宽ps/args/cmdline/environ，knownPID安全字段。禁止secret/key/钱包/签名/发送/部署/LIVE/STOP/AGENTS/节点~/rh/SSH/RPC/WS/新feed/子agent。只本地原录制与公开官方Nitro源码文档GET（≤6页/6MiB，不发任何chainRPC、不用APIkey）。
+medium首质量失败后的唯一flash-high R2，原p0_relay_semantics_20261014T182910Z不改，交新唯一目录。
+根核失败：R1仅两时间点周期推断却称字段数学确证，需官方Nitro L1IncomingMessageHeader类型和consume调用处源码证明。sample_counterexample_frame.json明确重构synth不是10/14真raw，原frame_hash不能称同SHA；旧09/26 fixture真sample可留。实测88MiB其实4.5假膨胀系数公式；queue1000*16MiB=16GiB，报告queue100与源码1000不符；队列bytebudget缺。主线程RPC阻塞不可能改变WS wire单帧n，不能由12s直接推出帧超限因果，服务端帧大小未知；0.1–2ms抖动/80%优化/<.05ms入队皆无实测，删结论转UNKNOWN。
+源码interface_design_for_p0.FeedClientConfig.offset默认0且require_offset_calibration未使用，未校验proof就给L2 N，反例必fail-close。纯parser accept_offset参数也须标已验证的输入契约，不只叫calibrated。明确定义外部已校准Witness字段和过期/身份约束，没proof=UNKNOWN，包括config默认不能0自动通过。
+目标：1)将已知官方L1字段出处URL/源码版本/SHA/行证据落盘；用真09/26录制复跑，只fixture确认header原字段，不用周期统计替代primary类型。2)原frame/synthetic界限清楚，序号与L2 N匹配没有真实tx/receipt的证据则UNKNOWN，不把相差834当84s实测。3)纯parser与interface默认UNKNOWN、防错层/无proof/伪proof、队列严格全bytes预算≤16MiB，不能仅条数界限；用小尺寸突发真实/合成测试证明reject/drop并记录gap，合成明确MOCK。4)轻量子进程实际ru_maxrss峰值≤256MiB、测试出口/计数/RSS原stdout，内存推断与实测分开；无生产socket或重连，不盲升16MiB解析容量解决8MiB失败。
+所有数据/结论从输入与判据变量翻转，不能硬写PASS/秒差。小n字段语义不推断频率/延迟。交简体REPORT<=30行、修复source/原测试stdout/exit/RSS/manifest；不改P0资金作者WT。18min内只实证，缺绑定接口证据可UNKNOWN并部分保留，不假装完整P0。

@@ -526,3 +526,29 @@
 - 2026-10-14T18:37:26.287246+00:00 T071/T072验收：43877本地4边界、64174独立2原测试、81959完整initcode原VM2PASS与source/runtime/47+2manifest全部SHA接受；一级18:34 ACCEPT新公开地址CREATE dry-run97556在途，不出原文直到PASS。74640实际luna非agy，8unit/12误块号UNKNOWN/帧上限停，只部分接受；高毛利80400两轮保留5原receipt/flow候选，receipt价冒baseFee/借款证据缺拒更正，无第三轮。
 - 2026-10-14T18:37:26.287246+00:00 纪律LIQ-FEE-CAP-DELETE-20261014：56376 Delete File清掉旧84行fee_floor_prepare.py（前缺失SHA null）；root恢复原SHA901c7bc75d4b162a3012252cb23a943dd6d78673030ee284aabc2aac4078d6e8，已ESCALATE，proof rh-fee-cap-same-author-20261014T173754Z/root-file-restoration.json。P0作者自报mv归档记LIQ-P0-STAGE-RENAME-20261014（未经根核命令细节），以后只追加新路径。1.099s差1ms偏差明确。
 - 2026-10-14T18:37:26.287246+00:00 实际执行数=3（97556/93396/799已安全字段核，2luna+1agy≤4、无下限）；0真实签/发/部署，0新officialfeed；首launch92421是代理非模型已纠正，旧截止提醒不重派。T071/T072完成，主线合约参数接受/P0及G1 UNKNOWN；证据/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-closeout-20261014T183726Z/active-safe-pids.json。
+
+- 2026-10-14T18:42:17.203020+00:00 RH-2TO4-DEPLOY-READONLY-PREFLIGHT-R2 luna high资金例外/同UUID唯一R2：原第4RPC与B真实39位末A截断，4/16已用，本轮≤12累计16；actual=10647/launcher=10646，guards=10648/10649，截止2026-10-14T19:00:17.226103+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-deploy-address-validated-r2-20261014T184217Z/dispatch.json。必须本地地址/身份/请求反例0RPC，PASS前无原文，无key/签/发。97556实际luna非转发所称agy。
+
+- 2026-10-14T18:46:45.022357+00:00 RH-P0-RELAY-SEMANTICS-OFFLINE-R2 agy flash-high唯一质量R2：R1默认offset0/no witness、公式88MiB冒实测、队列1000×16MiB边界失败、重构非raw/12s帧因果无证；actual=16196/wrapper=16187，guards=16214/16215，截止2026-10-14T19:04:45.022357+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-p0-relay-semantics-quality-r2-20261014T184645Z/dispatch.json；0SSH/RPC/WS，只官方文档GET≤6页，先原stdout/真实RSS。
+
+- 2026-10-14T18:50:45.408201+00:00 一级18:44新常设RH信封R1已c2起草（RH-LIVE-STANDING-USER-AUTH-DRAFT-R1-20261014.md），168h/四验修版免重贴，候选日3累计6/native底线5/CREATE单2/早退单0.10；全为待一级终审建议，当前NOT_READY/0授权生效。后续模拟/回放/研究一律agy medium，799既在途按一级不杀，旧“资金模拟例外”取消；luna仅签发/部署代码。
+
+- 2026-10-14T18:55:42.085826+00:00 信封R1建议native底线由初稿$5改$1（新观测native0.001868235102377195ETH、部署最坏余0.001588448811557195ETH；美元值UNKNOWN，不能强迫充值）。$1=10×早退阶段$0.10上界建议，待一级/用户选，不生效。部署R2根核8raw/110SHA与ceil1.3/cap，已通过原生wei CREATE快照预飞，sender四验/USD/真实冒烟未过。
+
+- 2026-10-14T19:05:14.035931+00:00 RH-STANDING-WALLET-MUTEX-READONLY-R1 agy flash-medium（一级最新明确范围，非资金默认）：actual=37277/wrapper=37268，guards=37297/37298，截止2026-10-14T19:23:14.035931+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-standing-wallet-mutex-20261014T190514Z/dispatch.json。wallet只读不取放锁；LC-B仅冻结v4/无资金确认后一次条件重起，0新feed/真实签发/删除。
+
+- 2026-10-14T19:05:17.035620+00:00 LC-B-FRESH-WATCH-CAUSE-RESTART-R1 agy flash-medium（一级最新明确范围，非资金默认）：actual=37362/wrapper=37356，guards=37387/37388，截止2026-10-14T19:23:17.035620+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/lc-b-fresh-watch-20261014T190517Z/dispatch.json。wallet只读不取放锁；LC-B仅冻结v4/无资金确认后一次条件重起，0新feed/真实签发/删除。
+
+- 2026-10-14T19:10:05.347505+00:00 RH-P0-CANDIDATE-STATE-EPOCH-R2 agy flash-medium：依一级18:44模拟/研究默认AGY，799已自然收尾、非续luna；actual=43234/wrapper=43228，guards=43238/43239，截止2026-10-14T19:28:05.347505+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-p0-candidate-state-epoch-20261014T191005Z/dispatch.json。新状态N−1与对手tx前态身份取证，父40RPC已用29、本轮≤11，不改合约/原M4作者，0新feed/真实签发。
+
+- 2026-10-14T19:27:12.419886+00:00 RH常设R2已写：四条19:06必改完整，root CREATE审计a2bdf778…/锁AST审计021fda29…，wei日1e15/累计2e15/部署3e14/早退3e13/native底线4e14/revert日>3.9e14/minProfit余2e13WETH，均候选待一级终审/本人贴。c2独核锁inode305390无holder与C006源码同步invoke mutex；C006活着root_live true，只有条件准入非永久不发。
+
+- 2026-10-14T19:48:02.162339+00:00 RH-CREATE-SMOKE-PRODUCTION-SENDER-R1 luna high：一级19:44明确真实CREATE/早退生产签发代码例外，原作者同UUID；actual=81503/launcher=81492，guards=81504/81505，截止2026-10-14T20:06:02.187511+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-smoke-production-sender-20261014T194802Z/dispatch.json。R2文件5358cf6c冻结不改，T035本人t2窗口来源一级19:44（不授权c2），0key读/签/发/部署，只码/单测/新机readonly签前一步，24RPC/32MiB。
+
+- 2026-10-14T19:54:15.632806+00:00 RH-P0-PROTECTED-GOLDEN-INDEPENDENT-R1 agy flash-medium：非作者历史保护golden/录制影子新范围，actual=89166 wrapper=89160 guards=[89191, 89192] 截止=2026-10-14T20:12:15.632806+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t035-evidence-followups-20261014T195412Z/rh-p0-protected-golden-review/dispatch.json；0真实签发/部署/key/新feed，预算按spec。
+
+- 2026-10-14T19:54:17.717227+00:00 RH-P0-RECORDED-WOULD-SEND-R1 agy flash-medium：非作者历史保护golden/录制影子新范围，actual=89239 wrapper=89233 guards=[89266, 89267] 截止=2026-10-14T20:12:17.717227+00:00；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t035-evidence-followups-20261014T195412Z/rh-p0-recorded-would-send/dispatch.json；0真实签发/部署/key/新feed，预算按spec。
+
+- 2026-10-14T19:55:37.988442+00:00 RH-CREATE-SMOKE-SENDER-INDEPENDENT-R1 agy flash-medium：非作者只读预审，作者仍写则snapshot非最终ACCEPT；actual=90912 wrapper=90906 guards=[90929, 90930] deadline=2026-10-14T20:13:37.988442+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-smoke-independent-20261014T195535Z/dispatch.json；0RPC/SSH/key/签发/删除。作者resume实际CWD主WT新rh-send-framework目录，非旧WT，核报告按真实路径。
+
+- 2026-10-14T19:58:03.221081+00:00 T073/T074：封版R2 5358cf6c…一级19:36 ACCEPT，已只读核t2 REPORT-T035窗口19:38:20Z–10/21同刻、不需重贴但仍BLOCKED。A110SHA/8RPC与B同flock只条件接受；LC-B冻结15SHA/42385+42386两fetch接受、死因UNKNOWN；N−1 own event正毛2.811e15但minProfit0待89166保护独核、当前wouldsend待89239；81503生产sender/90912非作者在途。实际模型在跑=4，安全PID证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-closeout-20261014T195803Z/active-safe-pids.json。0真实签发/部署/key，新feed0；利润留contract/withdraw另批。
