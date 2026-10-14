@@ -14,3 +14,5 @@
 [NEED-APPROVAL] 供应商开户/控制台证仍由用户提供，当前不请求用户新动作；请一级裁决准入与坏账残余的新拆分scope或接受BLOCKED，对S0-only已准部署无影响。
 S0已3696337/cbec，监视87332至02:30:01，remote p5守护总进程实核2（pipeline+continuous）；新HB有api_progress随后原生共享锁GateTimeout有界退出，offset173204→174361，不称报价恢复。observer85841/守护85835新HB scope离线03:00Z在跑，不空等。
 证据 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-track-20261014/r2/parent-review-a2439c4a7a844a93907d2298627324e6/source-pin-audit.json、deletion-scan.json、independent-test-runner.*、counter.py/stdout/stderr/exit、counter-fixtures、accepted-facts.json；三级原src=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-track-20261014/r2/3ef3a88f517c47a1ac2b7086fec838df。下一T074核S0十分钟或HB交付。
+
+监视补记 2026-10-14T02:27:17.653725+00:00：本地只读monitor87332已正常终止并保原monitor.jsonl，换90889 PPID1/monitor-v2.py（原部署600s截止02:30:01不延后），修collector在pipeline退出时仍报pidsfalse，并显式触发既有S0-only回滚；新WB/progress初值有apply+v1真实证，非凭空填。生产3696337/observer3593900/continuous908277未因监视替换启停，v2新路径/x；source/R5/offset留采样待二级总核，下一T074。
