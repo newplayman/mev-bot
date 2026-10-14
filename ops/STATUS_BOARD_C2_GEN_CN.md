@@ -191,3 +191,5 @@
 | 2026-10-14T02:38:40.873096+00:00 | observer追赶HB首验→R2 | medium85841实际质量失败HBfault误记gap/负agefalsefresh；8根回归过仍拒全PASS | agy high98049/guard98045第二轮03:20Z，不部署；PAID-MIN94789/luna high至05:00 | REPORT-T076.md |
 
 | 2026-10-14T04:20:31.930937+00:00 | 最高优先R6配置冻结/授权原文 | 仅work_dir1行/15codepin不动/独立luna ACCEPT+0RPC加载PASS | cfgad9aeec2/manifest70ddc7ff，R5预算73不变；原文ESCALATE一级待用户重贴 | REPORT-T077.md |
+
+| 2026-10-14T04:42:49.276258+00:00 | R7交t2-c112 + FreeKey核心根验 | R7已queue、待实workerPID；Free core150行/16test0RPC过/URL0600sha8核 | core暂不即adapter；一级新预授权只obs ethcall、R6close已满足、接新运输scope | REPORT-T078.md |
