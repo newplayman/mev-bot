@@ -116,3 +116,7 @@
 - 2026-10-14T10:14:24.797273+00:00 T056：逐核五单；M2/LB/B8测试虽过但源/时钟/贷款basis闸失败→唯一high R2；M4一次断连medium重派；EXT8SHA+7assert已核，入口交一级补URLs；5实际执行器在跑，产物不生产合入/不发送。
 
 - 2026-10-14T11:55:51.023168+00:00 T058：计费R1/L-C审计反例阻断，限定R2已起；LB真实28seq前缀p50=-7.353s、读取超合计预算不认PASS；M4真实quote/fullstack UNKNOWN。3在跑（agy2/luna1），max4无下限；费用/可达日净未过闸，A/B不追加投入。
+
+- 2026-10-14T12:14:08.215844+00:00 T059：真实Route01十请求已核，992010 Panic停，NI估计不绑route fee；计费R2/LC R2 root16/20PASS为部分/离线接受。agy1h三次grpc2→按用户协议回退luna52554/52757，零生产操作；2在跑max4无下限，V2/可达日净UNKNOWN。
+
+- 2026-10-14T12:35:19.919160+00:00 T060：节点改G1内部全链p50≤5ms/CPU型号，取消10/15 12Z无AB早关。M4core agy70900/sign luna70915+LAT agy71165已实际启动；3在跑≤4。READSAFE18rootPASS离线接受；LCadapter8fakePASS但release分类没接/删除自报待核，拒部署。LAT无新官方feed，14:30Z交。
