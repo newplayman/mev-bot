@@ -304,3 +304,7 @@
 | 2026-10-14T02:25:17Z / 一级02:15Z B.8新范围 | B8-2-ROUTE-INVENTORY仅现有小原件/收益或模型路线审计，不修发送/部署 | agy medium首实际87021退出0B无diff交付失败→flash-high唯一R2，原因未知非断线回退；前台wait记录器 | actual88838/exit88840/deadline88841，02:41:32Z；wrapper存活已核 | RUNNING待原产物，不认0B成功；两旧短提醒87013/87024已停 | REPORT-B8-DISPATCH-C2-20261014.md / T044 |
 
 | 2026-10-14T02:26:38.418393+00:00 | B.8退出提醒去掉误标medium | c2仅自有退出守护标签小修，不改模型/生产 | {"B8-1-SOURCE-JOINT": {"old_exit_guard_pid": 88839, "new_exit_guard_pid": 90874, "reason": "只修提醒模型标签为中性，实际CLI flash-high不变", "utc": "2026-10-14T02:26:38.414047+00:00"}, "B8-2-ROUTE-INVENTORY": {"old_exit_guard_pid": 88840, "new_exit_guard_pid": 90876, "reason": "只修提醒模型标签为中性，实际CLI flash-high不变", "utc": "2026-10-14T02:26:38.417786+00:00"}} | DONE原dispatch保留，guard-label-correction记录映射 | T044 |
+
+| 2026-10-14T02:37:09Z | B8-1实质9581eb2a/17SHA/scan0/6unit原exit0独核；1320中样本425、C01865同hash49构造变化 | agy high交付但Fast虚贴/1000名义额/firstwins丢新hook/NaN可达，拒统计结论；首medium0B不算实质通过 | 实际88837已exit0，短提醒88842仅停；B82 88838在途/88841截止 | PARTIAL只保留原字段/probe61；不第三轮该pipeline，接真实原始六列新数据子任务，联合表仍待10/16T06Z | REPORT-B8-1-SOURCE-JOINT-C2.md / T045 |
+
+| 2026-10-14T02:40:38Z | B8-1-LEG-INPUTS新的原始六列/版本取证，与旧假定joint实现分离，不修/调用9581 | agy gemini-3.8-flash-medium首档，前台wait原exit保存 | actual98897已核存活，02:56:48Z截止；exit99232/deadline99234；初始98898/98899路径错defunct，30s内纠正留原 | RUNNING≤4真实例/本地全表字段，需补RPC仅AMD家庭24read总≤1/s；不部署/新feed | specs/B8-1-LEG-INPUTS-R1-20261014.md / T045 |
