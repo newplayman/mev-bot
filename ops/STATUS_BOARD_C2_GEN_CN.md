@@ -248,3 +248,5 @@
 - 2026-10-14T10:37:56.858660+00:00 T094 R9在跑，R8模板陈旧预飞BLOCKED；独立复核+新机真实只读全路径干跑计原R5为放行前置；12:00目标。observer STOP/no restart。
 
 - 2026-10-14T11:05:40.664593+00:00 T095 paid observer用户明确准重启，先core硬闸离线工程；R9代码/全测/独立/真干跑未PASS，两预算/白名单口径已升级，12:00目标，0新RPC。
+
+- 2026-10-14T12:06:19.785739+00:00 T097 R9 final389b6777/179tests待stage；paid observer55624观察中；G1 API Top20 PARTIAL；backup nonce反例拒运行。

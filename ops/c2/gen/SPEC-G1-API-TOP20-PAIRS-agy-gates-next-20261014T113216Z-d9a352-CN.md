@@ -1,0 +1,14 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中先停止执行该版本并让执行器机械替换后复跑；实质内容按原证据保留，不因此否掉实质内容。
+临时目录用 tempfile.mkdtemp() 或 Rust tempfile.keep()/into_path() 只建不删、留给系统清理；禁 TemporaryDirectory/TempDir Drop 自动删。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。
+   明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；
+   做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，
+   不得混入总裁决。
+一级11:10执行器纠偏，明确派你 agy gemini-3.8-flash-medium；新OUT唯一产物，仅该OUT写入。只读源/交付，不改源/测试/branch/生产，不SSH/RPC/HTTP/key/sign/send，不spawn后台、不管理生产PID、不git提交。每case<=60秒/内存300MiB，前台脚本实际stdout/exit，先AST/rg防删。任何钱包keyfixture内容不得打印。最终未commit不可冒终验PASS，草稿发现写PRE_REVIEW；root后续提供finalSHA再执行最终验收，11:35交本轮结果。
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3
+OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/agy-gates-next-20261014T113216Z-d9a352/g1-api-top20-pairs
+DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112
+新一级11:14/用户采用G1②新的工程资格口径：用Morpho API事件重建10/08波内前20最大清算（仓位/预言机更新block/赢家txIndex和优先费），逐对“本可发送”比较，不烧付费CU；不是重做全量STATE_MISS第三轮。先读root ops/c2/gen/REPORT-G1-2-R2-PARTIAL-CLOSE.md和source tools/onchain_research/gen_ga_morpho_wave.py、t5_fetch.py、t5_gql.py及tools/base_liq/research/s0_sendable_pair_audit.py。能从现DATA/g1-2-r2-network-fallback-d3fb4f62/preflight-20261014T094238Z raw+GA existing liquidations/winnerjson/quote先重建，API补缺允许至多60公共Morpho GraphQL HTTP（https://api.morpho.org/graphql 或blue-api.morpho.org同官方，串行>=1s，每attempt包括429/超时均append新预算，429永久stop本轮不切端点绕；0RPC/0付费CU/0key/0SSH）。模型网页搜索也必须官方Morpho文档，不能未测支持字段硬编请求；源schema可先introspection再query。window必须按已录10/08wave起止UTC/hash输出，不用当前仓位替历史。rank最大按repay/USD历史借款币报价（USDC 1估算需明示，仅同token raw规模rank不能混不同decimals，不用赢家净盈利rank），缺历史quote标UNKNOWN/rank_scope子集，不能伪全域top20；单tx多market borrower logIndex去重，不把txCount混事件。20表字段：market borrower block/logIndex/txhash/winner/txIndex/fee_bid_or_paid(type分清)/position-before evidence/oracle-updateblock causal/our candidate_created_ts signal timestamp route pair/eth_call or fork eligible/raw netprofit/arrival-lag/reference path&SHA/status reason。费用maxPriorityFeePerGas不等effectiveGasPrice，实际tip要减该blockbaseFee，有本地raw再算，不借赢家Pnl当我们净利。旧futurequote52503707不能灌进10/08历史更早块；缺state不能全判可发，逐项UNKNOWN。原署173matrix/mocksign不算historical execution。交top20真实raw/table/summary.json，所有数由脚本变量计算/root重算，不硬写20/20 PASS。若API供不了beforeposition/oracle/fee字段，按缺项报PARTIAL而非编造，列还需哪种免费证据，不为缺state烧付费。前台每段<=60s，不启动后台采样被harness杀；所有raw/query/reqcount/HTTP status/sha只追加OUT，脚本禁删除/cleanup。12:10交可审表。
