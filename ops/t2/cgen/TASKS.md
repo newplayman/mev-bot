@@ -76,3 +76,7 @@
 - T123 2026-10-14T20:54:35.676962+00:00 [ESCALATE] 首次输入两轮PARTIAL/high28350无报告+后台扫描终止，root真构造5例+实K1 hash/fee过，bootstrap live仍UNKNOWN；不第三同spec。下一新scope observer真实fresh钱码 codex luna high managed /root/s1_live_observer_fresh_gate 已实派，baseb0/WT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-observer-fresh-code-jadyhgif/worktree，30min；native通知无伪PID/本线1不占RH/0RPC生产。
 
 - T124 2026-10-14T21:04:45.628091+00:00 [ESCALATE] luna fresh新scope初版在途：root纠正缺gap默认0/已记账gap被当须回填/最终head==GPO误用/预key配置钱包主体回归；首94+22前台4errors待trace，未冻结。作者整改，目标21:23全测；本线1/0RPC生产/R5209，不启LIVE。
+
+- T125在途 2026-10-14T21:17:27.215007+00:00 [ESCALATE] fresh eab/417d源clean/118+8作者原测待agy抽验；一级额度令生效24%/≤10停luna/禁新会话。只读时序真实函数反例agymedium guard53564/7min已派单槽，root不复跑；不能取头在前再3请求当sign时最新，scope局部，不全盘扫。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fresh-independent-phase-iarba04v。
+
+- 用户/一级额度令 2026-10-14T21:18:47.931924+00:00 以当轮21:20消息为准：reported24%周额度；≤10停派luna/余留t2；仅关键钱码RH CREATE/早退sender/S1fresh可luna，其余agy；不新codex会话/不醒nevm/root长复跑交agy。覆盖旧agy网络两败自动codex回退的非钱码部分。T125medium53565/guard53564正在真实method局部核，当前0新root复跑/0新codex。

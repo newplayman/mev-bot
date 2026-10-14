@@ -1,0 +1,8 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fresh-independent-phase-iarba04v",
+  "guard_pid": 53564,
+  "utc": "2026-10-14T21:17:27.215007+00:00",
+  "candidate": "eab63c3142872c397a16ac72ac86f8979cd1231a",
+  "model": "agy gemini-3.8-flash-medium",
+  "scope": "independent offline real-method final head age counter"
+}
