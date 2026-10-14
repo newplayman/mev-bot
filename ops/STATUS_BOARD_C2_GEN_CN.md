@@ -193,3 +193,6 @@
 | 2026-10-14T04:20:31.930937+00:00 | 最高优先R6配置冻结/授权原文 | 仅work_dir1行/15codepin不动/独立luna ACCEPT+0RPC加载PASS | cfgad9aeec2/manifest70ddc7ff，R5预算73不变；原文ESCALATE一级待用户重贴 | REPORT-T077.md |
 
 | 2026-10-14T04:42:49.276258+00:00 | R7交t2-c112 + FreeKey核心根验 | R7已queue、待实workerPID；Free core150行/16test0RPC过/URL0600sha8核 | core暂不即adapter；一级新预授权只obs ethcall、R6close已满足、接新运输scope | REPORT-T078.md |
+
+| 2026-10-14T04:52:06.542403+00:00 | T079 FreeKey adapter | agy medium2333/guard2329，独立WT/冻结core，05:20Z | 在跑；先真主入口全测+独立复核，后按预授权试跑 | REPORT-T079.md |
+| 2026-10-14T04:52:06.542403+00:00 | T079 HB R2离线收口/R7实际PID | HB17tests+2反例/19SHA ACCEPT；R7 luna91099/guard90142在跑 | HB-only部署提审；S1公共1rps与keyed独立namespace补裁已落盘 | REPORT-T079.md |

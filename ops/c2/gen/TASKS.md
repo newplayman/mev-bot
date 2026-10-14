@@ -423,3 +423,6 @@
 | 2026-10-14T04:36Z | S1-SMOKE-R7独立编码轮 | codex `gpt-6-luna` high CLI worker PID 91099（session 01a138b3-24be-70a2-8e13-d0708bc078ee） | 独立 WT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c112-s1-smoke-r7` @7db2d1bb；退出守护 PID 90142，截止 05:45Z | 只代码+测试，0 RPC/keys/sign/send/deploy；完成目标含全测、真实 golden fixture、diff/SHA/资源/audit | SPEC-S1-SMOKE-R7-CN.md |
 
 | 2026-10-14T04:42:49.276258+00:00 | R7交t2-c112 + FreeKey核心根验 | R7已queue、待实workerPID；Free core150行/16test0RPC过/URL0600sha8核 | core暂不即adapter；一级新预授权只obs ethcall、R6close已满足、接新运输scope | REPORT-T078.md |
+
+| 2026-10-14T04:52:06.542403+00:00 | T079 FreeKey adapter | agy medium2333/guard2329，独立WT/冻结core，05:20Z | 在跑；先真主入口全测+独立复核，后按预授权试跑 | REPORT-T079.md |
+| 2026-10-14T04:52:06.542403+00:00 | T079 HB R2离线收口/R7实际PID | HB17tests+2反例/19SHA ACCEPT；R7 luna91099/guard90142在跑 | HB-only部署提审；S1公共1rps与keyed独立namespace补裁已落盘 | REPORT-T079.md |

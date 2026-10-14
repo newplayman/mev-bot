@@ -1,0 +1,128 @@
+--- a/gen_c112_base_shadow.py
++++ b/gen_c112_base_shadow.py
+@@ -685,6 +685,7 @@
+         self.cursor_file = self.runtime_dir / "cursor.json"
+         self.candidate_lock = CandidateProcessLock(pathlib.Path(tempfile.gettempdir()) / "c112_candidate_observer.lock")
+         self.last_head_read_time = 0.0
++        self.last_heartbeat_time = 0.0
+ 
+         # Per-block receipt cache: block_num -> {tx_hash_lower: receipt_dict}
+         self._block_receipts_cache: Dict[int, Dict[str, Dict[str, Any]]] = {}
+@@ -1475,19 +1476,43 @@
+         tmp.write_text(json.dumps(summary, indent=2))
+         os.replace(tmp, self.hourly_summary_file)
+ 
+-    def write_heartbeat(self):
+-        """Writes heartbeat file every 10s with explicit chain freshness and gap status."""
++    def write_heartbeat(self, force: bool = False, min_interval_s: float = 10.0):
++        """Writes heartbeat file throttled at min_interval_s (default 10s) with explicit chain freshness and gap status."""
++        now = time.time()
++        now_valid = isinstance(now, (int, float)) and not isinstance(now, bool) and math.isfinite(now) and now > 0
++        intv = min_interval_s if (isinstance(min_interval_s, (int, float)) and not isinstance(min_interval_s, bool) and math.isfinite(min_interval_s) and min_interval_s > 0) else 10.0
++        if not force and now_valid and (0 <= (now - self.last_heartbeat_time) < intv):
++            return
++
+         lag_blocks = max(0, self.head_block - self.last_processed_block) if self.head_block > 0 and self.last_processed_block > 0 else 0
+         is_stalled = (self.consecutive_block_failures > 0) or (lag_blocks > self.max_lag_skip_threshold)
+         gap_status = "STALLED" if is_stalled else ("HAS_GAPS" if self.gaps else "CLEAN")
++
++        # Head read age & freshness evaluation: conservative non-fresh on unknown/NaN/Inf/bool/<=0/future/negative
++        is_valid_time = (
++            now_valid
++            and isinstance(self.last_head_read_time, (int, float))
++            and not isinstance(self.last_head_read_time, bool)
++            and math.isfinite(self.last_head_read_time)
++            and self.last_head_read_time > 0
++            and self.head_block > 0
++        )
++        head_read_age_s = (now - float(self.last_head_read_time)) if is_valid_time else None
++        if head_read_age_s is not None and (head_read_age_s < 0 or not math.isfinite(head_read_age_s)):
++            head_read_age_s = None
++        head_stale = (head_read_age_s is None) or (head_read_age_s >= 30.0)
++
+         hb = {
+             "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+             "last_processed_block": self.last_processed_block,
+             "head_block": self.head_block,
++            "head_read_age_s": round(head_read_age_s, 3) if head_read_age_s is not None else None,
++            "head_stale": head_stale,
+             "lag_blocks": lag_blocks,
+             "last_success_at_utc": self.last_success_at_utc,
+-            "data_fresh": (lag_blocks < 150 and time.time() - self.last_head_read_time < 30
+-                           and self.consecutive_block_failures == 0 and self.last_success_at_utc is not None),
++            "data_fresh": (lag_blocks < 150 and (not head_stale)
++                           and self.consecutive_block_failures == 0 and self.last_success_at_utc is not None
++                           and self.head_block > 0 and self.last_processed_block > 0),
+             "gap_status": gap_status,
+             "gaps_count": len(self.gaps),
+             "missing_blocks_total": sum(int(g.get("missing_blocks", 0)) for g in self.gaps),
+@@ -1506,6 +1531,7 @@
+         tmp = self.heartbeat_file.with_suffix(".tmp")
+         tmp.write_text(json.dumps(hb, indent=2))
+         os.replace(tmp, self.heartbeat_file)
++        self.last_heartbeat_time = now if now_valid else time.time()
+ 
+     def catchup_to_head(self, curr_head: int):
+         """Processes blocks from last_processed_block + 1 up to curr_head, or skips with explicit gap on persistent stall."""
+@@ -1545,7 +1571,9 @@
+                     gap_to = target_resume_block - 1
+                     if gap_to >= b:
+                         self._record_gap_and_advance(b, gap_to, reason=err_str)
++                self.write_heartbeat()
+                 break
++            self.write_heartbeat()
+ 
+     def run(self, max_duration_sec: Optional[float] = None):
+         """Poll-based event loop: checks eth_blockNumber every 1s, tracks gaps on stall."""
+@@ -1567,7 +1595,8 @@
+             print(f"[{dt.datetime.now(dt.timezone.utc).isoformat()}] Starting poll loop from cursor {self.last_processed_block} (head {start_block})...")
+ 
+             start_time = time.time()
+-            last_hb = time.time()
++            last_summary_time = time.time()
++            self.write_heartbeat(force=True)
+ 
+             while not self.stop_requested:
+                 loop_now = time.time()
+@@ -1592,32 +1621,32 @@
+                 except Exception as e:
+                     print(f"RPC blockNumber error: {e}", file=sys.stderr)
+                     # Do NOT blind-jump when head cannot be read; still emit heartbeat so stall is visible
+-                    if time.time() - last_hb >= 10.0:
+-                        self.write_heartbeat()
+-                        self.write_hourly_summary()
+-                        last_hb = time.time()
++                    self.write_heartbeat()
+                     time.sleep(1.0)
+                     continue
+ 
+                 self.catchup_to_head(curr_head)
+ 
+-                # Heartbeat every 10s
+-                if time.time() - last_hb >= 10.0:
+-                    self.write_heartbeat()
++                # Heartbeat every 10s (covers empty catchup and steady-state loop)
++                self.write_heartbeat()
++
++                # Low-frequency summary along run path, decoupled from catchup heartbeats
++                if time.time() - last_summary_time >= 10.0:
+                     self.write_hourly_summary()
+-                    last_hb = time.time()
++                    last_summary_time = time.time()
+ 
+                 # Poll interval: 1s
+                 time.sleep(1.0)
+ 
+             # Final summaries on exit
+             self.write_hourly_summary()
+-            self.write_heartbeat()
++            self.write_heartbeat(force=True)
+             self._persist_cursor()
+             self.gate._persist_state()
+             print(f"[{dt.datetime.now(dt.timezone.utc).isoformat()}] Observer stopped. Blocks processed: {self.blocks_processed}.")
+         finally:
+             self.candidate_lock.release()
++
+ 
+ 
+ def read_secret_key2() -> str:
