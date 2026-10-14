@@ -7,3 +7,5 @@
 新scope交付要求：state字段→真源/必需证据/缺失停机、K1承账/用户risk window、P7旧manual冲突、真observer3/6/30输入、最小只读初始化计划；不空造state、不resetR5/K1、不改生产，0SSH/RPC/HTTP/key/sign。
 本线1执行器，不占RH，R5原账209/300余91。收到退出即验收；第二网络失败达到规则再按协议回退，不在当前首败猜测已成功。
 已完成T119 observer两轮PARTIAL一页设计报一级，T120钱码两轮PARTIAL收口，G1/LIVE首版四验仍BLOCKED。
+
+2026-10-14T20:32:53.286307+00:00 接转发器迟到首败通知，实核22271/22272仍存活（状态Ss/S），ENDED/REPORT/INPUTS未生成；没有第二次断连，勿提前回退/升档。root补核sender1806严格查源先于crashgate构造；旧gate71–82缺文件默认内存空态，不能借此空造生产状态PASS。ROOT-SOURCE-CHECK.json/源码SHA留证，0RPC/key/生产变更；重试持续，退出守护照常。
