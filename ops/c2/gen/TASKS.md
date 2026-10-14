@@ -428,3 +428,6 @@
 | 2026-10-14T04:52:06.542403+00:00 | T079 HB R2离线收口/R7实际PID | HB17tests+2反例/19SHA ACCEPT；R7 luna91099/guard90142在跑 | HB-only部署提审；S1公共1rps与keyed独立namespace补裁已落盘 | REPORT-T079.md |
 
 | 2026-10-14T04:57:42.424742+00:00 | T080 HB-only获准部署 | 3593900→3861218/e8，sync13540；监视13545至05:05:17Z | 10min待验，条件失败回4fb7；FREEKEY待HB通过后以e8集成 | REPORT-T080.md |
+
+| 2026-10-14T05:08:58.083082+00:00 | T081 HB10min根验收 | 46点/554.8s，末602.6s；age0.044–13.591/cursor+138/gaps1；pause未触发0完整窗 | 保3861218/e8，非真lag跟头PASS；报告动态pause缺证 | REPORT-T081.md |
+| 2026-10-14T05:08:58.083082+00:00 | T081 FREEKEY运输首拒→R2 | medium13回归过/4实反例成立，真实质量失败升agy high22473/guard22469 | 独立e8基线WT至05:40Z，全测+独立复核后再试跑，未部署 | REPORT-T081.md |
