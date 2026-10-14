@@ -1,0 +1,9 @@
+[DONE] T116 2026-10-14T18:53:59.190461+00:00 一级18:50K1事实传递与t2只读核账收口；首版LIVE四验继续
+
+- 已实际t2-send --tmux c112送454字符事实/exit0：K1 tx/块52603200/status0/健康早退/确认211/nonce2/实费476219120079wei，远端K1 ledger路径与完整d8663a62...SHA、外置raw路径。消息只含事实，没有启用或不启用指令。t2已在REPORT-S1-K1-RECONCILE-20261014T1850Z.md/REPORT-S1-LIVE-168H-20261014T1848Z.md更新18:51只读核账，从其16:37旧快照修正为四行/reconciliation_settled，K1经济事实已结算。
+- t2核实raw SHA fa1bb55e8b84157e0e366e346a38162af62a68daebadb4d46bc4b3630aee71c8、summary SHA029cf2fb65d8d407d6da00d3ec9a9b3931e002534402b23c0d7e89228976edaa、K1账d8663a62f6dad1390af3aeb12403ad8fb0f8c71525f563cbd5ff73e48598b945、K0账186878d3...不变。原UNKNOWN审计行保留不删除；冻结probe LEDGER_SEQUENCE仍拒续发，不能据结算重新运行旧probe。
+- t2报告初复述独立作者17/17；root已实际补送259字符事实/exit0，要求口径以T112的15接受/2源码文字拒为准（旧sender错来源、早退前无任何状态写入两条拒）。t2完成通知确认修正。其追加一次publicnode403后原R5已199/300（root本轮0新增链请求），该偏差已t2记录不再请求；不能再按198描述当前账，也不重试403/不reset预算。
+- 依一级18:50传达，用户本人已在t2-c112贴R2常设信封；t2UTC核起点2026-10-14T18:48:53Z、截止2026-10-21T18:48:53Z。此为已记录风险窗口，不代替首版独立/golden/新机同SHA dry/一级终审；root没有资金/key/签发/STOP操作指令。首版待熔断/F-R2等反例修好后照四验登记。
+- 另root已在新机独立新stage实际加载首候选3eb/e94，source67文件manifest/bundle保外置和remote唯一目录：/home/ubuntu/base/c112/staging/s1-live-newstage-inputcheck-sr9t1tsl-3eb415ab；Python依赖venv真实导入，sourceSHA e94d1c5f...一致，shadow新路径、生产状态只读，network/key/sign hook禁止。构造报FileNotFoundError生产crash_state缺失；physicalHTTP/key/sign/send=0，R5当时198未变。证据s1-live-newstage-inputcheck-sr9t1tsl stdout/exit0/manifest，属于真实新机0RPC输入检查BLOCKED，绝不称完整链上dry PASS。
+- 已用K1真实input SHAfc430afa...重建新ordinary unsigned calldata：原smoke floor1，新minProfit500000USDC原子单位($.50)、selector2bef3c6d、market/borrower一致。证据s1-live-independent-vas39mti/ROOT-K1-CALLDATA-GOLDEN.json；仅健康早退录制样本/费用转换，不证明正收益golden或pool实际官方身份。先前root真实K1 settle反例首回滚误熔断仍REJECT；第二质量规格已写，不烧RPC绕已知输入缺口。
+- 当前唯一执行器agy medium独立network-retry1 PID10054/guard10053；首6247 SSL EOF已退出无报告，不叫DONE。第一版作者luna已停；本线只1不占RH。review交后luna修核心，observer设计agy接续；不启动新机observer209868/S0/S1资金服务。

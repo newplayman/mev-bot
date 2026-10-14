@@ -17,3 +17,8 @@ paid当前core只准eth_call/eth_blockNumber/eth_getLogs；如提用eth_getBlock
 给一张建议方法quota表（例如head21600/log21600/calls44800/receipt1000/header2000/retry4000合95000，仅算式候选不是强制正确；实际证明不能成立就否决），最少留真实retry/启动余量。说明月30/31日不会自动全天供给（17月帽/余额2优先停止），预存10余额2满.57约14天，不能写本月24/7保证。
 真实producer反例：引用或0RPC调用现有generator.write_heartbeat/controller对长call片段以及paid_transport实际metric emit，证明HB新但head旧=>LIVE false（actualexisting代码阈值30与新6差别注明），别手写dict当producer。未来调度若尚未实现不能称10min链上PASS。新fresh谓词的nan/bool/负age/cachedhead/hash/缺method负例可纯计算但明确未部署。
 交REPORT<100行（核心一页即可）、cost.json、counter脚本/原始stdout/exit（所有新路径）和改动建议file:line；动态变量可翻转。禁止生产进程操作、付费key读、后台采样；设计交一级审后才考虑新实施/部署授权。
+
+ROOT追加实核：旧offline_head_cadence_analysis.py的write_test_heartbeat是手写dict，不是generator.write_heartbeat，因此旧counter只证明真实transport出5metric+控制器消费模拟HB，不能当真实HBproducer证据。必须实际调用generator类write_heartbeat(force=True)，import时禁HTTP/GraphQL+绕__init__只设置该方法必要属性，每样本heartbeat_file给新唯一路径保留（避免os.replace覆盖旧样本）；有实际原代码调用stdout。不需完整observer启动。
+_prefetch_paid_morpho_logs:1614对每有Morpho事件块另取canonical header，目前普通cursor靠getLogs但process_block perblock eth_call时间戳/仓位仍同步。header需求未知最多43200/日，不是拍脑袋2000已够；free只标UNKNOWN容量，若付费fallback全43200=864k CU额外不能藏。旧5kreceipt也不是实测需求，数据不足明确DEGENERATE。单次header最新读取替eth_blockNumber可合number/hash/链上timestamp，须申请新增paid method而不是假已准。
+
+Root已补真正HBproducer5样本(counter.py/ROOT-ACTUAL-PRODUCER.json/stdout/exit0)：DATA/observer-real-hb-root-qe71caq0，实际sourceSHA525444bd2036ed654ed4c2b5586ceb7ade4a036b34c21bd7c2b120bc8a810d58；调用真实MorphoBlueShadowObserver.write_heartbeat(force=True)，未用手写HB。age6.1/10旧data_fresh仍true，age35false；HB age0/lag0；5样本均没有head/header timestamp，严格LIVE资格不能仅因read新就PASS。设计时复核这份原始source/hash+调用，说明要求新增header取数+输出，不需重造劣质mock大脚本。

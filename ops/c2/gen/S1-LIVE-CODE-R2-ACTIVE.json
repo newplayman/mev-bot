@@ -1,0 +1,10 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-b0-fr-r2-m5ybst4h",
+  "spec": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-b0-fr-r2-m5ybst4h/SPEC.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o",
+  "executor": "/root/probe_lite_sign_send_draft",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "utc": "2026-10-14T18:56:34.211479+00:00",
+  "quality_round": 2
+}

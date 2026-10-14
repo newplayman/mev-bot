@@ -48,3 +48,7 @@
 - T115 2026-10-14T18:41:04.360303+00:00 [ESCALATE] 3eb/e94首验，170单测但K1真实0HTTP回放status0一次误熔断；agy独立6247/guard6246实跑，本线1/RH不占。真实config crashstate缺/新dry未PASS，R5198未动；review后luna质量轮与observer设计顺接。
 
 - T115续 2026-10-14T18:41:49.208362+00:00 首独立agy6247实际SSL EOF/grpc2/exit3，无REPORT非DONE；按原协议网络重试1仍medium/guard10053/OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-independent-network1-vzf13g8c，计一次断连，原产物保留。root golden反例已实证，不等一级。
+
+- T116 2026-10-14T18:53:59.190461+00:00 [DONE] 一级18:50K1事实已tmux实际送/t2已18:51核账d866收口，15接受/2拒已纠正；R5因t2额外403现199/300/不再请求。常设window10/21 18:48:53记，首版四验未PASS；唯一agy10054独立retry1在跑，之后moneyR2+observer。新机新stage3eb/e94输入缺0RPC实复证，不冒称dryPASS。
+
+- T117在途 2026-10-14T18:57:03.511246+00:00 first independent medium10054(网络重试1)print timeout14min/exit0但REPORT/RESULT缺、counterfixture error exit1，质量PARTIAL/不ACCEPT；root真K1+合成asset反例已核。唯一luna high managed /root/probe_lite_sign_send_draft 实际R2派，OUTs1-live-b0-fr-r2-m5ybst4h，19:20目标；之后独立high窄审+observeragy设计。window用户10/21 18:48:53固定/R5199原账，不占RH/无LIVE。
