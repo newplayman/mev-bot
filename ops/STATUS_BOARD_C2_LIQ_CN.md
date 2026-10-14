@@ -114,3 +114,5 @@
 - 2026-10-14T07:28:21.273019+00:00 T054：官方2GB停机已新目录受控恢复+9642双录制4015179/4015257；hourly/no-totalcap/free10GB，guard1/6唯一lease，622relay帧已落；CPU/steal/iowait每秒，因果/credit仍UNKNOWN。独立medium至07:43，V2仍NOT_READY。
 
 - 2026-10-14T10:14:24.797273+00:00 T056：逐核五单；M2/LB/B8测试虽过但源/时钟/贷款basis闸失败→唯一high R2；M4一次断连medium重派；EXT8SHA+7assert已核，入口交一级补URLs；5实际执行器在跑，产物不生产合入/不发送。
+
+- 2026-10-14T11:55:51.023168+00:00 T058：计费R1/L-C审计反例阻断，限定R2已起；LB真实28seq前缀p50=-7.353s、读取超合计预算不认PASS；M4真实quote/fullstack UNKNOWN。3在跑（agy2/luna1），max4无下限；费用/可达日净未过闸，A/B不追加投入。

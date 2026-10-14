@@ -1,0 +1,7 @@
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir Drop自动清理/覆盖重建；只追加到新路径，临时目录mkdtemp/Rustkeep保留。禁宽ps/args/cmdline/environ与凭据值；只已知PID安全字段，不搜索暴露值。do NOT use run_in_background / background shells; run everything in the foreground and finish。
+一级11:10执行器纠偏：本单非资金路径，必须agy gemini-3.8-flash-medium。不是方案征询，明确授权下面的只读代码/测试/审查动作，立即执行，不以问确认结束。18min短单，报告≤35行首标签，真实原stdout/exit/SHA/PID留新目录，只提交自身文件。不得签名/发送/nonce/广播/部署或改计费闸代码；这些留codex luna。本单不动LIVE/STOP、生产feed/录制/服务/节点~/rh/AGENTS/secrets/路由器，不新feed/付费RPC/key2。Mac<300MB/noCargo；离线重活AMD nice10/AS≤4GiB/j1，总≤8GiB、独立唯一stage、不覆盖旧run.sh。二级未验收原产物，本单独立审查不把作者报告当原件；二轮冻结不做同实现第三轮。本单新数据/独立审scope，绝不借旧PASS冒充新source。
+为何使用agy而非codex：L-C连接预算/重连状态机独立审非资金计费闸，默认agy
+任务：独立审 tools/host_budget_state_machine.py 及 tests/test_host_budget_state_machine.py / REPORT-LC-HOST-BUDGET-STATE-MACHINE-R1.md。复跑原纯tests，新反例：同timestamp多attempt计数、跨tag共1连接/硬6软4每小时、first qualifying30s仅一次/后≥300s、schema/value/auth不归network、所有4xx永久stop、clock回拨/ledger坏形/两个clients并发/重启稳定lease不绕spacing。legacy fe7共享ledger迁移只读preflight缺字段就拒，不自行清lease/重置attempts或改环境。独立src SHA+真实counter/timing/ledger文件原件，临时目录只mkdtemp不删。纯连接budget不是gas计费，仍agy；任何部署代码/生产起停只报root。用户b已批≠当前代码可不经复核部署。最多两轮同实现后unknown冻结；本单仅非作者独立审查，不能生成第三修复迭代。
+WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-lc-connection-state-audit-r1-20261014T111319Z
+新产物 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-only-followups-20261014T111319Z/LC-CONNECTION-STATE-AUDIT-R1
+交付ops/c2/liq/REPORT-LC-CONNECTION-STATE-AUDIT-R1.md。
