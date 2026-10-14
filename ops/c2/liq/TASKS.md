@@ -308,3 +308,6 @@
 | 2026-10-14T02:37:09Z | B8-1实质9581eb2a/17SHA/scan0/6unit原exit0独核；1320中样本425、C01865同hash49构造变化 | agy high交付但Fast虚贴/1000名义额/firstwins丢新hook/NaN可达，拒统计结论；首medium0B不算实质通过 | 实际88837已exit0，短提醒88842仅停；B82 88838在途/88841截止 | PARTIAL只保留原字段/probe61；不第三轮该pipeline，接真实原始六列新数据子任务，联合表仍待10/16T06Z | REPORT-B8-1-SOURCE-JOINT-C2.md / T045 |
 
 | 2026-10-14T02:40:38Z | B8-1-LEG-INPUTS新的原始六列/版本取证，与旧假定joint实现分离，不修/调用9581 | agy gemini-3.8-flash-medium首档，前台wait原exit保存 | actual98897已核存活，02:56:48Z截止；exit99232/deadline99234；初始98898/98899路径错defunct，30s内纠正留原 | RUNNING≤4真实例/本地全表字段，需补RPC仅AMD家庭24read总≤1/s；不部署/新feed | specs/B8-1-LEG-INPUTS-R1-20261014.md / T045 |
+
+| 2026-10-14T02:49:51Z | B8-2 47bc实证10SHA/scan0/9unitPASS；4条12腿拓扑源核，5th方向/货币错排除，3fee及c/tx标签root新fixture纠正 | agy high部分收口，不第三轮inventory；日频/延迟净UNKNOWN不称最终选择 | 88838已exit0，02:41旧88841提醒去重 | PARTIAL4工程目标冻结，不合helper，不宣布20美元/部署闸 | REPORT-B8-2-ROUTES-C2.md / T046 |
+| 2026-10-14T02:49:51Z | B8-3仅冻结4路线tri真实接线/compile/下单fork准备 | /root/b8_tri_four_luna codex gpt-6-luna high资金路径例外，不转派，sourcef2bee33a | managed生命周期自动通知；03:06Z/guard6228，OS executor PID N/A不假填；AMD真compile另报真实PID | RUNNING只码/tests，首单不RPC/签发/部署，不造fork或日净 | specs/B8-3-TRI-COMPILE-FOUR-R1-20261014.md / T046 |
