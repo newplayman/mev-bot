@@ -411,3 +411,5 @@
 | 2026-10-14T02:25:46.391040+00:00 | paid offline R2两轮部分收口 | high72336已退；20独立回归/6反例实际阻断，不合可执行源码 | 仅已证事实入库/不开第三；账户证未到不接；S0监视87332、HBmedium85841继续 | REPORT-T073.md |
 
 | 2026-10-14T02:27:17.653725+00:00 | S0监视检测退出补记 | 仅Mac只读87332→90889，原样本保留/部署600s截止不变 | 生产不动；v2显式pipeline exited触发原授权S0回滚 | REPORT-T073.md补记 |
+
+| 2026-10-14T02:31:18.532075+00:00 | PAID-MIN新极简scope | 一级02:27指定计费资金路径codex luna high93224/guard93223 | 05:00Z <=150行/6counter翻转/defaultdisabled/no account-no deploy，非旧第三轮 | REPORT-T074.md |

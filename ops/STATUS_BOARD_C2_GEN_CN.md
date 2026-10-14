@@ -183,3 +183,5 @@
 | 2026-10-14T02:22:40.474256+00:00 | 一级02:17准S0页修部署 | 3539915→3696337/cbec；offset/cache保、新WB真实api_progress | 87332监视至02:30:01；HB新实现默认medium85841/guard85835至03:00 | REPORT-T072.md |
 
 | 2026-10-14T02:25:46.391040+00:00 | paid offline R2两轮部分收口 | high72336已退；20独立回归/6反例实际阻断，不合可执行源码 | 仅已证事实入库/不开第三；账户证未到不接；S0监视87332、HBmedium85841继续 | REPORT-T073.md |
+
+| 2026-10-14T02:31:18.532075+00:00 | PAID-MIN新极简scope | 一级02:27指定计费资金路径codex luna high93224/guard93223 | 05:00Z <=150行/6counter翻转/defaultdisabled/no account-no deploy，非旧第三轮 | REPORT-T074.md |
