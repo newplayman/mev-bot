@@ -6,3 +6,5 @@
 每pair记录两臂block/hash/开始完成mono/报价结果/费用经济保护/新鲜度证明与unknown；node incremental仅node已证fresh+economicpositive且remote已证无法成交，remote UNKNOWN不能当失败。N3 relative新鲜度尚未明确commit前旧250ms一律UNKNOWN保留，不偷绕闸。未完成receipt/price不能冒真成交/现金利润。
 必须实际独立shadow CLI/public入口无signer/send实例化，send0结构拒、同candidate双quote、bounded sampling、gap/boot/source unknown、队列背压、只读原录制、分段切换测试。准备实际新机零发送运行配置与安全命令、不可用输入与所需最小生产改动清单。二级验收后才能起影子，不自行部署或启动生产研究。AMD build nice10/AS4GiB/jobs1/sharedtarget/total8GiB，Mac禁cargo。
 独立源包manifest、二级复核后的newhost shadow PID/时长/请求账本/原stdout/exit和record-only日志路径，REPORT-R2-NEXT-SHADOW.md≤20行；18min deadline派时给。无实际启动诚实写NOT_RUNNING及具体输入缺口，不凭mock声称实测A/B。
+
+执行目录纪律补强（一级V2-V005裁决）：远端stage/日志/产物必须新建唯一目录，先test不存在再mkdir（不用mkdir-p/exist_ok），任一步发现已有路径即停；tar只进入本单确认新建空目录，绝不复用预存stage或覆盖旧脚本。恢复例外仅本条具名文件且原SHA核验，由二级操作，不授予三级恢复他人路径。

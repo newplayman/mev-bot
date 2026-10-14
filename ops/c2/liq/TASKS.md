@@ -281,3 +281,4 @@
 | 2026-10-14T00:01:37Z | N4真实日现金输入/61golden与配对A/B影子 | c2备好两个新spec，待三受控槽位首个交付即接续 | 新任务派时起18min guard | QUEUED，影子必须复用原流，先验收再运行、send0 | specs/R2-NEXT-N4-TRUE-CASH-REPLAY.md / specs/R2-NEXT-PAIRED-AB-SHADOW.md |
 | 2026-10-14T00:01:37Z | 已验收review84061提醒已自然退出；终报已一级接收，精确身份TERM五项22236及sleep97517 | c2仅自有提醒，无文件删除/生产服务动作 | 新audit r2-next-dispatch-20261013T2359Z/closed-reminders.json | DONE；未完成周末88880保留 | REPORT-T038.md |
 | 2026-10-14T00:02Z | V2-V005 N2误用已有stage mkdir-p/tar，run.sh现0B，root stat同inode61476485/mtime00:01:29.234；未知原归属/受影响文件 | codex luna自述+二级独核meta，原目录冻结，无恢复/删除；改唯一新目录 | deadline不变00:16Z，N1已test-not-exists/Mkdir新stage，N3已提醒 | INCIDENT疑覆写，不能说无覆盖或已删 | T038 / 外置V2-V005-root-stat.txt |
+| 2026-10-14T00:08:00Z | V005终核更正：birth支持N2本次新建stage/空run.sh；git-all与4SHA清单无原版，ps/cwd/cron/18timer服务已查0依赖 | c2只读原件核+一级允许0B备份，原路径不恢复/不改；空SHAe3b0c442 | 仍记未先查新路径流程缺陷，撤销将tar后audit10当预存他人证据 | DONE已查范围，不可读他UID/部分cwd仍UNKNOWN | REPORT-V2-V005-AMD-STAGE-AUDIT.md / T039 |

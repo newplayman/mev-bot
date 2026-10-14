@@ -7,3 +7,5 @@ golden真数据已有validation_logs/rh-cash-onchain-price/probe-{initial,pools,
 Chainlink具体地址UNKNOWN继续仅规范V3 WETH/USDG历史proxy（2507841729micros/WETH、87743517），非当前价/peg证据，未覆盖资产UNKNOWN。不额外跑RPC/trace/付费/key2/新feed；新机只读dry-run先交具体安全命令供二级，不签发。
 代码尽量限定price与必要RpcClient/LiveRpc边界，保留其他probe/receipt语义；跨模块改动列明commit与SHA供并包。AMD ssh d3-111-claude新stage、nice10/AS4GiB/jobs1/actual总8GiB，共享/data/cargo-target-liq-receipt-ingest；Mac禁cargo/大文件。
 18min短单精确deadline随后给，原失败/最终stdout/exit/actualPID/before-aftermanifest新路径保留；REPORT-R2-NEXT-N2.md≤20行+commit clean。无secret/钱包/签名/send/LIVE/服务/node~/rh操作，不delete重建report。
+
+执行目录纪律补强（一级V2-V005裁决）：远端stage/日志/产物必须新建唯一目录，先test不存在再mkdir（不用mkdir-p/exist_ok），任一步发现已有路径即停；tar只进入本单确认新建空目录，绝不复用预存stage或覆盖旧脚本。恢复例外仅本条具名文件且原SHA核验，由二级操作，不授予三级恢复他人路径。

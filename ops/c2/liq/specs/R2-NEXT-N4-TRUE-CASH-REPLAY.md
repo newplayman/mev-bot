@@ -7,3 +7,5 @@
 实际profile source配置manifest/钱包身份/事件覆盖口径/日界，真实读文件回放余额与61费一次计算，重复receipt去重/restart/missing或错canonical原件/账本断档 UNKNOWN。wei闭合可证；USD链上时间价未知须UNKNOWN，不借历史单点proxy冒事件时价，也不得因此丢原生币已证桥。
 至少一个原61文件经public production输入入口产生durable bridge正例，拒篡改fee/hash/余额/double count，不单纯测试helper或独立脚本算sum。原始观察两个balance块界不完整则先真实native桥profile输出已证与unknown，禁止伪造所有午夜balance或完整USD日桥。
 AMD ssh d3-111-claude nice10/AS4GiB/jobs1/actual总≤8GiB，共享/data/cargo-target-liq-receipt-ingest；Mac禁cargo。测试fixture只建保留。交commit clean、新REPORT-R2-NEXT-N4.md≤20行与source/config before-aftermanifest/原stdout/exit/PID。18min准确deadline派时给。新机dry-run命令先供二级，不实际发送。
+
+执行目录纪律补强（一级V2-V005裁决）：远端stage/日志/产物必须新建唯一目录，先test不存在再mkdir（不用mkdir-p/exist_ok），任一步发现已有路径即停；tar只进入本单确认新建空目录，绝不复用预存stage或覆盖旧脚本。恢复例外仅本条具名文件且原SHA核验，由二级操作，不授予三级恢复他人路径。

@@ -7,3 +7,5 @@ canonical真实执行/skip/revert正常分支与gasUsed×effectiveGasPrice一次
 测试shared决策/真实public aux路径Live mock相同、错链/hash/缺header UNKNOWN无成功outcome+后续send0、合法canonical仍按正常结果、持久pending/restart边界。现owner E2E intentional reorg可改为新合同的halt/UNKNOWN负例，不再期望普通outcome；fixtures无自动清理。
 只代码/AMD mock，绝不secret/钱包读取、真实签名/send/LIVE/新RPC或feed/生产部署/服务/node~/rh。Mac禁cargo，AMD ssh d3-111-claude新研究stage，nice10/AS4GiB/jobs1/threads≤16/actual总≤8GiB，共用/data/cargo-target-liq-receipt-ingest，原stdout/exit+最终source/config before-after SHA。
 18min短单精确deadline二级随后给，长build后台实际PID/guard不陪跑。交固定commit/clean与新REPORT-R2-NEXT-N1.md≤20行，已有原件不覆盖，test执行与compile-only分列。每scope最多两轮，首fail再R2，资金未解决ESCALATE。
+
+执行目录纪律补强（一级V2-V005裁决）：远端stage/日志/产物必须新建唯一目录，先test不存在再mkdir（不用mkdir-p/exist_ok），任一步发现已有路径即停；tar只进入本单确认新建空目录，绝不复用预存stage或覆盖旧脚本。恢复例外仅本条具名文件且原SHA核验，由二级操作，不授予三级恢复他人路径。

@@ -7,3 +7,5 @@
 测试稳定bootstrap/pass、停顿>250、seq间断与0tx帧、burst/drain/reset、clock/owner mismatch、queued candidate/send stale、exact边界。保留sidecar read timing scope与不可观察区间/health，现有1s timestamp仅metadata不得成为新认证依据。
 并行影子模式待二级供已有输入，不新建任何feed/WS/RPC；代码默认LIVE关，不读取secret/钱包、不签名/send/部署或节点服务。AMD ssh d3-111-claude独立stage nice10/AS4GiB/jobs1/actual总8GiB、shared target；Mac禁cargo。原logs/exit/finalsource before-after新路径，18min准确deadline随后给。
 REPORT-R2-NEXT-N3.md≤20行，commit clean/实际candidate E2E/相对指标与绝对UNKNOWN/接口兼容边界。每新scope最多两轮，不重新派L1测距/对手。
+
+执行目录纪律补强（一级V2-V005裁决）：远端stage/日志/产物必须新建唯一目录，先test不存在再mkdir（不用mkdir-p/exist_ok），任一步发现已有路径即停；tar只进入本单确认新建空目录，绝不复用预存stage或覆盖旧脚本。恢复例外仅本条具名文件且原SHA核验，由二级操作，不授予三级恢复他人路径。
