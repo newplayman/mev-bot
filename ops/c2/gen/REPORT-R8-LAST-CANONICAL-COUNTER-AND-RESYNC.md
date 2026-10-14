@@ -11,3 +11,5 @@ RESYNC按一级08:22/08:35执行4075433→4095230，同源4fb7 SHA保；链头52
 prep v1兼容风险已报一级接受；v2只STOP保状态不回跳/重启，root5行补legacy暂停dict/坏类型failclosed，新controlSHA56f1550c67d8d1e711ead03f464c484147c3f19b866101b5d54eac0abac237a9。实际apply exit0；原cursor/args/gap副本 /home/ubuntu/base/c112/observer/resync-control/observer-resync-20261014/，本地证 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-resync-prep/observer-resync-prep-668iwfhn/reviewed-b6084fde7f4548f6afabea3adf75c8c0。
 新sync19868/监视19873已setsid，10min约08:53：每60snode共闸真实head、30s保守年龄上界，lag<150持续/完整paused窗dispatch0/仅准新增gap。fail只停4095230保现场ESCALATE，不删除/回原cursor。当前10minPENDING不冒PASS；S1仅离线，后续R8真实开跑避切换窗口但资格不依赖observer是否跟头。
 五原agy源任务已退出有各REPORT，未因为自报DONE接受；按满负荷立即派4个独立agy medium审G1②③/⑤/G3部分残余/退出表，先禁删扫描及真实raw/计数，单case有界、0网络/生产，08:55首验。已核PID与scope见FULLLOAD-REVIEW-ACTIVE.json。nevm两表不重复，其待验报告不自行宣G3完成。
+
+实PID补记 2026-10-14T08:46:31.358683+00:00：t2-c112 pane与根ps已核R8-R2 luna high worker17037/guard17036，在跑约6min、矩阵测试中；先前QUEUED状态仅当时事实，现已实际执行。08:50目标不变，待最终SHA/170+8+慢响应反例，原草稿不生效。

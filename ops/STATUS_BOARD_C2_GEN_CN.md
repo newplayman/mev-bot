@@ -231,3 +231,5 @@
 | 2026-10-14T08:44:52.132937+00:00 | T088 g1-5-review 独立验收 | agy medium16780/guard16774，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G1-5-REVIEW-accce4a1-CN.md |
 | 2026-10-14T08:44:52.132937+00:00 | T088 g3-partial-review 独立验收 | agy medium16825/guard16818，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G3-PARTIAL-REVIEW-eca74a95-CN.md |
 | 2026-10-14T08:44:52.132937+00:00 | T088 g3-exit-review 独立验收 | agy medium16885/guard16881，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G3-EXIT-REVIEW-ed6ec581-CN.md |
+
+| 2026-10-14T08:46:31.358683+00:00 | T088 R8-R2实PID补记 | luna high17037/guard17036根ps+pane在跑约6min，矩阵测试中 | 替代当时QUEUED，08:50目标/全PASS才原文 | REPORT-T088.md补记 |
