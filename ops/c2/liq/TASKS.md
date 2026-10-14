@@ -628,3 +628,5 @@
 - 2026-10-14T22:33:31.447280+00:00 M4-R14-POSTSTATE-ORACLE-INDEPENDENT-R1 agy medium：R14逐槽oracle3/3/84真实trace/REVM own overlay/缓存provenance+profile原件非作者审，root不复跑；actual=3034 wrapper=3028 guards=[3038, 3039] hardguard=3040 deadline=2026-10-14T22:51:31.447280+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-r14-poststate-oracle-independent-20261014T223331Z/dispatch.json，0RPC/SSH/代码修改。
 
 - 2026-10-14T22:34:48.827962+00:00 T091：87838实际luna22:29:04rc0，R14原报告根SHA核；作者主N81839154/84trace/REVM3槽=oracle记录但未独验，G1n0因混合V3V2无quote/sign，AMD n1 apply204ms须核profile不外推i4i。mixed报价新组件同UUID2854/非作者3034原件审各22:51，旧预算200/240+21.23MB保留，96718早退high还在跑，合3≤4。0新codex会话/根复跑/真签发/部署/feed，旧87999 CHECK不重派。
+
+- 2026-10-14T22:40:59.840049+00:00 T092/RH-EARLY-SENDER-NI-INDEPENDENT-QUALITY-R2-RETRY agy high：96718首high Remoteendclosed/grpc2仅error无新review，非quality；同档retry仍唯一qualityR2，最新节流不fallback研究luna；actual=7784 wrapper=7778 guards=[7804, 7805] hardguard=7806 deadline=2026-10-14T22:58:59.840049+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-early-sender-ni-review-high-retry-20261014T224059Z/dispatch.json，0RPC/SSH/钱code改/真签发；M42854/3034在途合3≤4。
