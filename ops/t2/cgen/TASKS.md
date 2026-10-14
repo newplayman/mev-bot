@@ -80,3 +80,5 @@
 - T125在途 2026-10-14T21:17:27.215007+00:00 [ESCALATE] fresh eab/417d源clean/118+8作者原测待agy抽验；一级额度令生效24%/≤10停luna/禁新会话。只读时序真实函数反例agymedium guard53564/7min已派单槽，root不复跑；不能取头在前再3请求当sign时最新，scope局部，不全盘扫。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fresh-independent-phase-iarba04v。
 
 - 用户/一级额度令 2026-10-14T21:18:47.931924+00:00 以当轮21:20消息为准：reported24%周额度；≤10停派luna/余留t2；仅关键钱码RH CREATE/早退sender/S1fresh可luna，其余agy；不新codex会话/不醒nevm/root长复跑交agy。覆盖旧agy网络两败自动codex回退的非钱码部分。T125medium53565/guard53564正在真实method局部核，当前0新root复跑/0新codex。
+
+- T126 2026-10-14T21:26:50.926793+00:00 [ESCALATE] agy53565实method1rps反例支持REJECT-1 eab，PASS算3/真实end5；脚本HB重写与age文字机械偏差后续agy修留。关键R2≤30行末次头窄修只followup现有luna /root/s1_live_observer_fresh_gate，本线1，不新会话/root不复跑，+5最大future RPC需再审，R5209无生产变更。

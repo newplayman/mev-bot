@@ -8,7 +8,10 @@
   "executor": "codex gpt-6-luna high managed agent",
   "scope": "standing S1 independent observer freshness gate only",
   "agent": "/root/s1_live_observer_fresh_gate",
-  "started_utc": "2026-10-14T20:54:35.676962+00:00",
+  "started_utc": "2026-10-14T21:26:50.926793+00:00",
   "os_pid": "NOT_APPLICABLE_MANAGED_AGENT",
-  "completion_guard": "native collaboration completion notification"
+  "completion_guard": "native collaboration completion notification",
+  "quality_round": 2,
+  "rejected_candidate": "eab63c3142872c397a16ac72ac86f8979cd1231a",
+  "reason": "agy actual-method 1rps synthetic chain produced PASS lag3 while true end lag5; last header sampled too early"
 }
