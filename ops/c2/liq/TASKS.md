@@ -594,3 +594,7 @@
 - 2026-10-14T21:28:56.204918+00:00 RH-CREATE-NATIVE-QUAL-FRESH-R2 luna high：一级21:20允许关键CREATE送钱路径，沿既有部署UUID resume非新codex会话；新native资格首quality唯一R2，修完整模块SHA/钉N fresh/采样计时；actual=60813 launcher=60812 guards=60814/60815 deadline=2026-10-14T21:46:56.226465+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-native-qual-fresh-r2-20261014T212856Z/dispatch.json；本轮RPC/SSH0/0key/真实锁账签发部署/新feed，代码与mock交包，复跑agy。CREATE48/48与smoke16/16不重置。
 
 - 2026-10-14T21:30:26.752078+00:00 T084：54689已有107SHA审/反测exit0/20产物根SHA清单部分验；修正freshscope n0不必然KeyError/无依据路径白名单不采，module SHA绑定与钉N是真缺；smoke high断流但2raw正确N88659621/gas32767/BAD_LEG_COUNT，父16/16、NI同N UNKNOWN，不重跑/不第三轮。60813既有luna关键CREATE窄R2、42766M4例外在跑2≤4，旧CHECK非新派信号；0新codex会话/根复跑/RPC/真实签发/部署。
+
+- 2026-10-14T21:39:15.295429+00:00 RH-CREATE-QUAL-FRESH-R2-INDEPENDENT-READONLY-R1 agy flash-medium：新最终资格包非作者审+sameSHA发送机真实readonly，根不复跑；actual=67518 wrapper=67512 guards=[67522, 67523] hardguard=67524 deadline=2026-10-14T21:57:15.295429+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-qual-fresh-independent-readonly-20261014T213915Z/dispatch.json；新阶段免费内网14logicalRPC/16MiB显式单列，旧CREATE48/48、smoke16/16不重置，不真实key/签发/部署/生产锁/生产账/新feed。
+
+- 2026-10-14T21:40:09.378484+00:00 T085：60813真实luna return0/21:35:44Z，root28SHA+20原mock exit0部分，不生产；new final8da7/f683 actualRPCn0→agy67518非作者+14新free logical只读预算明确单列，旧48/16不重置。M4原42766例外仍在跑，合计2≤4；root无复跑/无新codex会话。54689旧CHECK不重派。
