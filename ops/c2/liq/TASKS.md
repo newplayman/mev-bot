@@ -646,3 +646,7 @@
 - M4父块输入PID即时纠正：26744为本地兼容代理，不是执行器；safe known子PID核实际agy26748/launcher26742。原3个仅本单提醒守护已精确停止且不删文件，重挂实际模型guards[27213, 27214]/hard27215，deadline不变；dispatch已修正。
 
 - 2026-10-14T23:10:27.337542+00:00 T094：16974实际luna23:06:18exit0，原199+13SHA/size核，prefix3槽UNKNOWN/quote未接/实际sign0，251150ns AMD n1不当G1；独立parent输入新agy26748(非proxy26744)已起23:27截止，<=8原240余额/0新增总额度，root无复跑/钱操作，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t094-prefix-intake-20261014T231027Z/intake.json。
+
+- 2026-10-14T23:15:02.661886+00:00 M4-PARENT输入26748已退出，root核8raw/6403B/父hash闭合/3槽等idx2；bundle混算借款利润+误标6a纠正不采。新独立数据到→M4原UUID luna 30523/launcher30522 guards30524/30525至2026-10-14T23:33:02.684770+00:00，stage唯一/quote真接线+非零minProfit公开testkeybench，0新增RPC，累计208/240下界21240114B，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-g1-parent-cache-quote-wire-20261014T231502Z/dispatch.json；不新codex会话/钱闸改/真钱。
+
+- 2026-10-14T23:16:25.992371+00:00 T095：16974旧CHECK去重；26748补件root核8raw/request重建hash、父hash闭合/3槽delta0，仅采数据不采借款利润混算/6a误标/耗时错报。launch stdout/exit与持久逐请求注册未齐，8为已见增量/账面208，未宣完整预算审通过；M4原luna30523已起至23:33，0新RPC，当前1≤4。

@@ -1,0 +1,17 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+本轮最高优先M4沿原UUID 01a13b5f-8c8d-74c3-9ff9-fb39839f1976/同单作者Luna明确21:22例外（先20有效，不自动200），非新Codex会话。上一16974实际Luna23:06:18exit0，199source/13evidence已root核SHA/size。不是继续盲等旧PID。
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-g1-standard-tx20-20261014T170437Z。新唯一stage=CWD/ops/c2/liq/m4_g1_parent_cache_quote_20261014T231502Z/；复用release target与混合报价实现，禁止覆盖旧R14/R15/T071/T072/任何旧stage。18min交首可验quote/sign与原stdout/exit/SHA，不为20块拖延首成果，不模型sleep轮询。
+新增独立输入已备：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent-pool-inputs-20261014T230913Z/evidence-20261014T230913Z/parent-state-bundle.json，SHA7a48392aa43ac5253c4c7addaee0225e058df66f2c915ac2672f05e0dc40f033。root核8真实raw/6403B与summarySHA一致；父81839153 hash0xbaa5d0ed7bd7b8276fc479cb20a59aaac9db4470316ad84afe6dcc76b1240912两header闭合且=目标N81839154 parentHash；家庭节点chain4663/syncfalse/target<=head−100。数据是独立父块eth_getStorageAt，非竞品idx2 prestate拷贝。
+从bundle pools_parent_storage仅读取parent_val（V3slot0/4,V2slot8）与其独立raw。其他未证值不可猜。bundle里idx2_prestate_comparison_oracle只校验不可输入。bundle最末checklist compare_seed_with_registry把借款477977022129887680与利润2811265606741776混算、差值亦错，完全忽略该条，不能抄。0x6a是ArbOS内部交易不是Blob/SetCode，报告该错误已纠正。
+现有prefix0..1 raw表明两池均未触达，父3槽=idx2三槽差0：本event不能证明idx1触发套利，可能早块已有机会；必须分开“真实状态下可报价/有机会”与“本trigger创造机会”。不把benchmark当实时可发送/不用强制candidate。仍可用真实parent池状态进行cache→前缀→找环→公共testkey签名功能验收并标因果UNKNOWN。
+修真正缺口，不只给下一步计划：1在prepared热cache预装独立parent池槽，account字段沿原真实proof/已知prestate来源，不默认code/nonce；缓存初始化在计时外。2prefix后导出池槽包括未被trigger修改的账户3槽，与idx2 oracle逐槽比较、cachemiss0。3真正接入既有整数V3→V2/逆向内存quote与route评估（旧mixed_v3v2实现），不再空路径UnknownExecutionSemantics/quote_NOT_IMPLEMENTED；真实feeV3=100pips/tickSpacing1、V2=30/10000按现证据。跨tick数据缺则明确域限制UNKNOWN，不猜。先以真实477977022129887680借款/amount规模，报告逐腿in/out、手续费、gross=finalWETH−initialWETH及与registry毛利2.811e15的绝对/相对差，无法匹配要具体原因，不硬调fee/reserve。
+4仅数据资格真的满足时，以真实ABI/nonzero minProfit构造测试payload、公开testkey签名recover；从不读真实key/不广播/不碰生产锁账/不改LIVE/STOP/head闸。若gross正但经济资格不满足可做明确标bench-only的测试签名，不伪造send candidate，不把独立microbenchmark算全链。
+计时：真实单trigger bytes在手→decode→incremental REVM apply（tx0环境准备在计时外）→前缀池state→内存quote→公开testkey签名，real monotonic分段；不能把12MBread/fullblock/cache准备/全包decode计入。trigger typed raw286B必须keccak原hash。空quote/sign分支时间不能冒阶段耗时。真实state/hashidentity缺任一UNKNOWN。
+先一个distinct事件功能，再20distinct触发计划；重复同一event只n_event1/n_repeat，不伪20。不需要同一轮扩到200。CPU AMD Xeon E5仅functional，release证齐；i4i实际CPU尚未跑，不宣p50PASS/正式G1。准备离线冻结可移植bundle，0节点SSH/agent/nitro/~/rh。
+预算本轮硬0新增RPC。父块数据8次已完成：累计208/240，response bytes下界21240114B/64MiB，旧预算不reset。不新开任何feed/外部provider。缺account/code/tick先查现原件，缺则明示最小缺件，不自行RPC。
+AMD新job nice10/−j1/<=4GiB/oom1000/线程1，总jobs<=8GiB，不Mac重编；用原已成release依赖target，不重拉千crate。有限后台job记录knownPID/startticks/deadline/exit/原stdout，guard观察完成，不让模型sleep等待轮询。源/evidence manifest相对根写准。
+最后<=30行中文report+actualresult/fullstageSHA/真实原test或回放exit；脚本结论由判据生成、0删除调用、所有unknown单列。当前钱闸用户A/B仍待本人，不动资金代码。

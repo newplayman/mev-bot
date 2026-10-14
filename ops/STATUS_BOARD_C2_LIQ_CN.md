@@ -172,3 +172,5 @@
 - 2026-10-14T22:58:45.707923+00:00 T093：8737父580SHA+三raw槽独核接受块末组件，83标准+1跳过纠口径；7784交付9SHA/原counter0部分，c14虚拟复刻/c15改钟不生产dryrun，6s/300ms、NI0硬拒、空资格hash缺陷维持BLOCKED，根因/费用界限不拔高。M4一级22:53前竞品prefix/单trigger新spec已同作者16974起至23:12，0新RPC/现闸不改，实际1≤4，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t093-intake-20261014T225845Z/intake.json。
 
 - 2026-10-14T23:10:27.337542+00:00 T094：16974实际luna23:06:18exit0，原199+13SHA/size核，prefix3槽UNKNOWN/quote未接/实际sign0，251150ns AMD n1不当G1；独立parent输入新agy26748(非proxy26744)已起23:27截止，<=8原240余额/0新增总额度，root无复跑/钱操作，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t094-prefix-intake-20261014T231027Z/intake.json。
+
+- 2026-10-14T23:16:25.992371+00:00 T095：16974旧CHECK去重；26748补件root核8raw/request重建hash、父hash闭合/3槽delta0，仅采数据不采借款利润混算/6a误标/耗时错报。launch stdout/exit与持久逐请求注册未齐，8为已见增量/账面208，未宣完整预算审通过；M4原luna30523已起至23:33，0新RPC，当前1≤4。
