@@ -145,3 +145,5 @@
 | 2026-10-14T00:13:38.073193+00:00 | T053 | G1⑤两轮PARTIAL，审版6测/3schema反例翻转，真raw仅12head+2ACK；ABI/confirmed UNKNOWN；接S0新监视验收 |
 
 | 2026-10-14T00:17:46.499895+00:00 | T054 | S0两线程/offset+1555B，WB仍启动前旧值，不报价PASS；medium8805新诊断；observer4907条件仍待验/primary跟随9764 |
+
+| 2026-10-14T00:24:39.004646+00:00 | T055 | observer3561437/c32回滚已核，sync10298/primary匹配/gaps不增；RPC-SPLIT medium14267与S0新运行诊断8805在跑，只读/02:30Z审方案 |

@@ -1,0 +1,11 @@
+[DONE] observer条件回滚原证已独立验；RPC-SPLIT已派默认agy medium14267/守护14263，01:30Z交付供02:30Z前二级验收ESCALATE一级，只读方案不部署。
+
+实际UTC 2026-10-14T00:24:39.004646+00:00。原生4907在600.009689s以请求前cursor52572021/独立head52573858计算1837，>=150正确回滚。00:17:50 observer3548368→3561437、source c32e25e4ad5a36b9077ad431a75455e19ae114cbf8b1eb1ff7acd7808adde0b2恢复；gaps1/SHA8dc6dd11…未变，原backup保留，S03539915/908277与三源/R5 e09…前后pin断言过。Mac sync4601已退出，10298 PPID1接回滚PID；primary_source实际3561437/c32/ROLLED_BACK已核。未达10min不继续30min假PASS。原证DATA/observer-minhost1-deploy-0677d9bdd2844330a03d4fccc1406c98/rollback-independent-audit.json、rollback.json、samples.jsonl、primary-source-condition-update.json。
+一级00:18 RPC-SPLIT新spec已读：整机1rps不足仅推断待证、日志方法需求与Base2s稳态/追赶分开、按官方50%拆端点；一级审后才部署。新medium14267/guard14263真实驻留，独立WT wt-gen-rpc-split-demand-plan-20261014@4d67304e，DATA/rpc-split-demand-plan-20261014，01:30Z三级deadline给最终02:30Z留验收。另S0页级活性medium8805/guard8801仍跑00:35Z，本轮已原位补背景回滚说明+DATA独立STATE-UPDATE；不宣在途已读取。
+根已浏览官方限额和计价并冻结原读结果：dRPC公开限速页常规120000CU/min/IP、拥塞最低50400CU/min、网络可自定义，2s超时/10k logs/3batch/filter禁；月210M/30d按注册起算，匿名Base具体适用性待证，50%需同时算IP/CU月额、不能直接把21rps条件算式当Base已保证配额。[官方限速](https://drpc.org/docs/howitworks/ratelimiting)
+普通方法当前20CU/$0.30每1M，0CU方法与最小计速10CU另列，不能用旧Alchemy CU_COST当dRPC账；月需求与持续占空比/失败attempt待三级按现有原日志实算。[官方CU计价](https://drpc.org/docs/pricing/compute-units)、[免费/付费范围](https://drpc.org/docs/pricing/requests)
+PublicNode主页显示平台整体流量，不是我方IP额度；本次主页/Terms未找到官方per-IP数，先记UNKNOWN，不写无上限或满足50%。只用官方依据，三级后续最多4官方网页GET、不得重复seed/不得链RPC试配额。[主页](https://www.publicnode.com/)、[Terms](https://www.publicnode.com/terms)
+方案spec明确：原12>10取文违规原账保留，本次用户另授权官方限额研究；精确区分官方网页访问与0新链RPC。统计driver需stream/新UUID/x、冻结raw/SHA、共享seq/重启counter/HTTP vs Multicall去混；GraphQL不换BaseRPCURL，PublicNode方法403不能忽略，429暂停600s/ban无重试/禁key2与IP绕封、2400/120/450拟改必须列待审，不自动抬闸。
+付费<=20/月只写承担方法/占空比/CU/费用/provider硬cap+告警清单，免费失败OR已有HF<1.03触发，用户开户付款；provider侧未证不接入。S1冒烟R5账本300/签前82/<=1rps/冻结manifest与本人授权全保持，不发签广播/不催开批。
+交付检查：SHA、真实窗口/分母/attempt与success、官方原文适用范围、UNKNOWN额度不聚合、JSON表/公式反算、反例测试/资源/scan stdout-exit；不足medium→high最多两质量轮后部分接受，不伪证排队唯一归因。本轮未生产变更/未新增链RPC。
+下一T056，两个工程槽14267+8805在跑，退出立即验。主要规格SPEC-RPC-SPLIT-DEMAND-PLAN-CN.md，DATA三份official-web原读JSON与official-source-seed.json已保存；自己文件专路径提交，不带一级INBOX/他线改动。

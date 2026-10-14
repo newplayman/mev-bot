@@ -369,3 +369,5 @@
 | 2026-10-14T00:13:38.073193+00:00 | G1应用流R2两轮收口 | high88701退；root17行审版/独立6+3counter | PARTIAL；raw14/16MiB/exclusive已证，ABI无pin UNKNOWN；纯offline，不第三不部署 | REPORT-T053.md |
 
 | 2026-10-14T00:17:46.499895+00:00 | S0部署10min监视已核→新运行断点诊断 | 20样本600s全source/R5一致，但旧WB未更新 | agy medium8805/guard8801新只读scope，00:35Z；0RPC，页/锁/STOP进度核实，不改生产 | REPORT-T054.md / SPEC-S0-POSTSTART-LIVENESS-DIAG-CN.md |
+
+| 2026-10-14T00:24:39.004646+00:00 | observer600s条件回滚已核→RPC-SPLIT | 一级00:18新scope，默认agy medium14267/guard14263 | 01:30Z交付/02:30Z前ESCALATE，0新链RPC；原日志需求+官方50%配额+<=20/月付费分担，不部署，S1不变 | REPORT-T055.md / SPEC-RPC-SPLIT-DEMAND-PLAN-CN.md |

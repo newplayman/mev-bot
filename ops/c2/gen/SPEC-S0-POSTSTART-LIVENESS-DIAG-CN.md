@@ -11,3 +11,5 @@ WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-s0-poststa
 3 只local/mock真实MorphoApiClient.query/fetch调用、真实loop，构造>=3分页含empty终止/未知重复page不收敛等可复现实例，虚clock记录页/physical_mock socket开始/实际HB生成点、STOP延迟（virtual本地无网）；不要mock待查核心函数或自写理想模拟。保存原stdout/exit/JSON counters与sourceSHA，调用前rg执行闭包，发现清理版本机械转换后复跑，全部x/newUUID。切勿执行原candidate2unlink版本（生产安全627在上文DATA/production-no-cleanup-s0_candidate_loop.py可只读）。
 4 给最小新的工程建议：页级心跳含pages/socket/guard/localwait与UNKNOWN覆盖、分页有界/STOP及时、真实RLock范围与询价逐位置更新；不改市场范围/HF筛选/参数/阈值/预算/日闸/offset/Stop/frozenR5，不伪归因为一个原因、不提前写恢复。实现另任务裁决二级，不直接改产品源。
 交REPORT<=30行+manifest+实际两快照/driver/output。No Commit/No Deploy。所有产物DATA独占新路径，原证不覆写。所有测试是synthetic诊断，不G1资格PASS。
+
+最新背景覆盖：一级00:03条件守护已于00:17:50回滚observer3548368→3561437/c32，10min独立lag1837；gaps仍1，Mac sync10298，S0/R5未动。一级00:18另派RPC-SPLIT统计+官方限额方案，整机1rps不足仅推断待证；本单只继续S0分页/锁/HB诊断，不重复限额检索或RPC探针。
