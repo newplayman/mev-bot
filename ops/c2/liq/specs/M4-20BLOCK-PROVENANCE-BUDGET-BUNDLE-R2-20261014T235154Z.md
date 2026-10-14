@@ -1,0 +1,15 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-20block-bundle-r2-20261014T235154Z，新OUT=CWD/evidence-20261014T235154Z。medium43762已交只读单，root核19SHA/30245865B/20distinctIDs/仅1ready；本轮唯一qualityR2 agy flash-high，理由：缺逐块source SHA，6次/块预算未覆盖proof/receipts；包只清单没199源、ldd无原stdout，日期目录模板错误，源码统计不得代实际ready。
+只读旧包=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-20block-inventory-i4i-bundle-r1-20261014T233554Z/evidence-20261014T233554Z/i4i-offline-bundle，冻结作者stage=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-g1-standard-tx20-20261014T170437Z/ops/c2/liq/m4_g1_parent_cache_quote_20261014T231502Z。0RPC/外部API/节点SSH/代码agent/服务/真实key/钱包/签发/生产锁账/LIVE/STOP；不改M4原作者源码/旧包/旧报告，只新路径。root不复跑，18min交实际输出+exit/JSON/manifest，不模型sleep轮询。不新全盘find/不后台agent搜索native40等待30min：只用旧包、已知原WT及现成清单，必要metadata glob限定目录层数<=4与<=500条；找不到source明确UNKNOWN，不造来源。
+1重建20块盘点：旧inventory20 IDs确实不同，但只有主81839154完整且parent_code_state_ready=false。对每块列原始record来源文件绝对路径+SHA+对应字段JSONpath/行号，5已注册路线可直接旧registry.json、另15若缺native40原件必须UNVERIFIED_IDENTITIES，不把旧表当独立raw。不继承“40 distinct”无人展示源40清单。已READY最多1且是当前固定路线benchmark，不是可泛化20块系统。
+2预算不能统一6次/块称minimum114，不能把下界bytes当精确余量。按每块真实arb idx/prefix实际length/已拿fulltx/prestate/receipt/account补proof/独立parent storage和双header closure分项。方法列：full block、receipt(逐tx还是eth_getBlockReceipts支持未知)、prestate per-tx或整block(大小/语义待证)、eth_getProof/代码nonce余额补全、3槽是否适用于该路线。RPC JSON batch仍每项logical计；20候选不能默认同V3V2两池、未来oracle不作输入。列可证下界+不确定项，禁止未经支持性测试就按批端点1call省费用。
+已账面208/240、剩名义32，response下界21240114、总67108864，byte余量只能上界45868750而非精确保证。不增额/不采集。给先扩其余4已注册路线的最小可审取件清单与最多32内有限phase方案（无法在32内完就诚实说不能），再给到20的实际缺件/需额外多少未知区间，不硬报82。所有cost增量免费家庭RPC=0美元但受读次数/bytes/资源预算；不外部/key2。
+3旧自包含包问题：只有source-manifest无199文件，不能称源码自包含；在新OUT package可只建立审计可用source快照（根据原manifest199路径安全读取），其余旧binary/input不改并记录继承SHA。源码/构建依赖若非全齐就“binary replay bundle”而非可重编包。实际包size<=40MiB，超限只出清单，不删除或重建。
+4运行模板正确：日期用date -u +%Y%m%dT%H%M%SZ，唯一目录用mkdtemp/显式mkdir排重（不mkdir -p复用输出）。CLI参数对冻结源码clap核--packet/--registry/--v2-fees/--output；输入SHA、binarySHA、已无网络/secret路径核，日志stdout/exit原样保留。对老binary仅AMD有限一次完整离线replay验证模板（nice10/<=4GiB/0RPC，复用已成bin，不编译）；若与另单49928重合可只验其真实原stdout/exit+同SHA，不重复跑。节点命令仅出说明/准入清单，不SSH节点，不执行。节点运行nice19/10min<=4GiB，CPU当前UNKNOWN，不宣i4i结果。
+5动态库：ldd/readelf检查实际AMD旧binary需原命令stdout/exit/GLIBC版本需求，单列节点实际兼容UNKNOWN，不能凭DT_NEEDED名称无libssl就宣必可运行/无需安装。本单不装依赖。
+6最重要旧ce10356f二进制计时有ABI重复10208ns且分段拼接，当前只能功能重放，严禁旧包拿去测G1。原Luna49941在独立新stage修连续计时，你不并改；新版包采纳新binary必须另SHA/原record后续办理，不先捏造新性能。
+7root验收只能数字，不用硬编码DONE；report<=30行+machineJSON/manifest/模板演练原证。脚本无删除调用/TempDirDrop，新测试目录只建不删。标清R1记录时间与来源，不改旧件。
