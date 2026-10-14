@@ -636,3 +636,5 @@
 - 2026-10-14T22:54:27.896282+00:00 M4-G1-TRIGGER-PREFIX-INCREMENTAL-R1 luna high：一级22:53明确竞品index2前prefix0..1/单触发增量计时（不含12MBread/全blockdecode），沿M4原UUID例外resume非新会话；actual=16974 launcher=16973 guards=16975/16976 deadline=2026-10-14T23:12:27.917753+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-g1-trigger-prefix-incremental-20261014T225427Z/dispatch.json；0新增RPC，真实idx2prestate作prefix oracle非N末，旧200/240账保留；release+i4i才p50，AMD仅功能/不node agent/真签发部署。
 
 - 2026-10-14T22:58:45.707923+00:00 T093：8737父580SHA+三raw槽独核接受块末组件，83标准+1跳过纠口径；7784交付9SHA/原counter0部分，c14虚拟复刻/c15改钟不生产dryrun，6s/300ms、NI0硬拒、空资格hash缺陷维持BLOCKED，根因/费用界限不拔高。M4一级22:53前竞品prefix/单trigger新spec已同作者16974起至23:12，0新RPC/现闸不改，实际1≤4，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t093-intake-20261014T225845Z/intake.json。
+
+- 2026-10-14T23:00:01.016887+00:00 T093旧CHECK去重：7784已退出且9SHA/原counter验收已在T093收口，18min提醒不触发重派/第三轮；known安全PID复核16974仍在跑，实际1≤4，继续既定prefix增量任务至23:12:27Z；0新RPC/钱代码变更/签发。
