@@ -209,3 +209,5 @@
 
 | 2026-10-14T07:19:51.122139+00:00 | T084 一级07:15准R8新窄scope | t2-c112 luna high51338/guard51337实ps在跑，独立WT基631 | 07:45代码/08:00根验原文，全PASS才放行文本，0真实RPC签发 | REPORT-T084.md |
 | 2026-10-14T07:19:51.122139+00:00 | T084 FREEKEY残余<=30行 | 新scope默认agy medium52076/guard52072实ps在跑；原R2/5SHA保 | 07:45交付/独立核后准e8试跑，目前未部署；observer3861218实活/HB3.67s/gaps1 | REPORT-T084.md |
+
+| 2026-10-14T07:38:28.184648+00:00 | T085 FREEKEY残余独立离线ACCEPT | 冻结2e7f571e/30行，29回归+真实HTTP12callbacks过；试跑新profile3.4/1.4 | 部署prep luna high在跑，根审后准e8试跑+10min核，不当已部署 | REPORT-T085.md |
