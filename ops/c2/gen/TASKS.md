@@ -373,3 +373,5 @@
 | 2026-10-14T00:24:39.004646+00:00 | observer600s条件回滚已核→RPC-SPLIT | 一级00:18新scope，默认agy medium14267/guard14263 | 01:30Z交付/02:30Z前ESCALATE，0新链RPC；原日志需求+官方50%配额+<=20/月付费分担，不部署，S1不变 | REPORT-T055.md / SPEC-RPC-SPLIT-DEMAND-PLAN-CN.md |
 
 | 2026-10-14T00:38:13.010802+00:00 | S0 poststart首验→R2 | medium8805真实质量失败（手工HB/unusedSTOP/14grant冒socket）→agy high21324/guard21320 | 01:00Z，真实loop/STOP/10svirtual/隔离守护，纯offline不生产；RPC-SPLIT14267已退待验 | REPORT-T056.md / SPEC-S0-POSTSTART-LIVENESS-DIAG-R2-CN.md |
+
+| 2026-10-14T00:42:47.729189+00:00 | observer紧急HB陈旧只读核 | 3561437活，50s cursor+32，长catchup后才HB | c158共享pause不读取实证；21行4fb7补丁/7本地case待一级批准，未生产；接RPC-SPLIT14267验收 | REPORT-T057.md |
