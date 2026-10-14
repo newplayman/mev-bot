@@ -302,3 +302,5 @@
 | 2026-10-14T02:25:17Z / 一级02:15Z B.8新范围 | B8-1-SOURCE-JOINT仅现有小原件/收益或模型路线审计，不修发送/部署 | agy medium首实际87007退出0B无diff交付失败→flash-high唯一R2，原因未知非断线回退；前台wait记录器 | actual88837/exit88839/deadline88842，02:41:32Z；wrapper存活已核 | RUNNING待原产物，不认0B成功；两旧短提醒87013/87024已停 | REPORT-B8-DISPATCH-C2-20261014.md / T044 |
 
 | 2026-10-14T02:25:17Z / 一级02:15Z B.8新范围 | B8-2-ROUTE-INVENTORY仅现有小原件/收益或模型路线审计，不修发送/部署 | agy medium首实际87021退出0B无diff交付失败→flash-high唯一R2，原因未知非断线回退；前台wait记录器 | actual88838/exit88840/deadline88841，02:41:32Z；wrapper存活已核 | RUNNING待原产物，不认0B成功；两旧短提醒87013/87024已停 | REPORT-B8-DISPATCH-C2-20261014.md / T044 |
+
+| 2026-10-14T02:26:38.418393+00:00 | B.8退出提醒去掉误标medium | c2仅自有退出守护标签小修，不改模型/生产 | {"B8-1-SOURCE-JOINT": {"old_exit_guard_pid": 88839, "new_exit_guard_pid": 90874, "reason": "只修提醒模型标签为中性，实际CLI flash-high不变", "utc": "2026-10-14T02:26:38.414047+00:00"}, "B8-2-ROUTE-INVENTORY": {"old_exit_guard_pid": 88840, "new_exit_guard_pid": 90876, "reason": "只修提醒模型标签为中性，实际CLI flash-high不变", "utc": "2026-10-14T02:26:38.417786+00:00"}} | DONE原dispatch保留，guard-label-correction记录映射 | T044 |
