@@ -391,3 +391,5 @@
 | 2026-10-14T01:30:05.342302+00:00 | U26D独立cursor/临时替代只读核 | 一级新令/3SSH+独立1head，不RPC-SPLIT增量 | 599177alive/cursor推进，相对29s旧头仍差305；health_tick U26D路径错，未切S0；条件草案待审 | REPORT-T064.md |
 
 | 2026-10-14T01:33:27.984739+00:00 | RPC-SPLIT R2两轮终审 | high35910 grpc2退但实物部分可核/10pins+8counter独立过 | PARTIAL_NOT_DEPLOYABLE；固定稳态下界1.00rps/30min至150下界3.424rps，配额/paidcap未知，02:30前ESCALATE | REPORT-T065.md |
+
+| 2026-10-14T01:36:23.514548+00:00 | health_tick U26D 9行审阅patch | 一级先看再落盘，原SHA不变 | 真实ssh collector/Bash语法核过，0新链RPC；cursor age+hb_age分列，待一级准 | REPORT-T066.md |
