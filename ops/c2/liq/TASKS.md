@@ -293,3 +293,5 @@
 | 2026-10-14T00:50:10Z | N4 acfdd42c native实际profile回放首验：4源同AMD/binary同、原3PASS/4mutations拒；C2独立2replay/残差0/1row | luna high首交+二级抽样复跑；USD全日/V2事件利润UNKNOWN | 原13058已触发去重/任务结束 | PARTIAL接受native区间，不称引擎日结ready | REPORT-R2-NEXT-N4-R1-C2.md |
 | 2026-10-14T00:50:10Z | 影子零改动合同输入不足，fanout design留用户；a560→f2d4仅保留夹具修正，source4SHA核/原6+C2新6PASS | c2不改producer/record、不新feed、NOT_RUNNING | 原13059已触发去重 | CLOSED设计/已证框架，quote机会/lag UNKNOWN；不生产启用 | REPORT-R2-NEXT-SHADOW-R1-C2.md |
 | 2026-10-14T00:50:10Z | N123 R2最终cc3/reporte938，matrixcd源38项before-after同0e76；cash5/endpoint1/cadence2PASS，NO_TEST/orderpathFAIL/owner0of2 | codex luna high二轮partial收口，不第三轮同scope，原后台全结束 | 原13057已触发，保留原错误日志不伪sameSHA | ESCALATE NOT_READY，信封不给用户、待一级具体新裁决 | REPORT-R2-NEXT-N123-R2-C2.md |
+
+| 2026-10-14T01:30:11Z / 一级FEED-DROP新范围 | 15:50Z起全量gap统计/周期性判断/30s首短+后300+rolling cap风险方案，只离线不改feed | agy gemini-3.8-flash-medium首轮默认；WT liq/feed-drop base d85e9f3f | 实际51495（51490仅launcher，旧51491错误提醒去重），actual exit53071/deadline51492至01:40:36Z | RUNNING；26完整行SHA8afd0601…/8recovered/9failure初核，03:00Z总ESCALATE | specs/FEED-DROP-20261014.md |
