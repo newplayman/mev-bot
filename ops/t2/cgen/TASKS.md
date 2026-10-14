@@ -38,3 +38,7 @@
 - T112在途 2026-10-14T16:43:10.192751+00:00 K1收尾一级16:42授权：root mainnet.base.org只读N-1/N allowance/positions/资金差，计原R5、不重试publicnode。agy flash-medium独立本地0RPC review PID1088，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/lite-k1-closeout-review-xrlldqff；审查非资金路径选agy。追加gas reconciliation待证据PASS，不改原UNKNOWN/不再发送。
 
 - T112 2026-10-14T16:48:30.489439+00:00 [DONE] K1 txc17fa064 status0/健康早退/确认211/nonce2；40免费收尾RPC198/300余102，allowance/自身position/合约资金N-1/N全零差；fee$0.001157423，minProfit$.50。只追加reconciliation一行，旧UNKNOWN前缀不改/新账d8663a62/冻结probe仍拒续发。RH优先/下一7天LIVE草案单执行器。
+
+- T113在途 2026-10-14T16:54:23.774964+00:00 用户16:46常设LIVE草案已写S1-LIVE-STANDING-USER-AUTH-DRAFT-20261014.md；唯一执行器agy flash-medium 15288/guard15287，0RPC/0key/不改生产的文档审查。7天/$350建议/20+30=50原闸/版本四验免重贴；G1/F-R1/F-R2/B0-2/observer待全PASS。
+
+- T113 2026-10-14T17:00:29.192542+00:00 [ESCALATE] 常设LIVE R2已写：P7纳入自动/无逐窗贴；回滚连续10或UTC日实费>$1停/UNKNOWN及成交净亏一次停；其余8授权段逐字同。20/30/50+累计350+40/亏10承K1、168h、四验版本免贴；前置未全PASS不可启动；0RPC/worker0，RH优先。
