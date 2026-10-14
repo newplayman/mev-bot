@@ -496,3 +496,5 @@
 - T093 2026-10-14T10:25:37.086427+00:00 [DONE] 方法构成/同族pause只读已交；G1②406STATE_MISS与G3两轮部分收口，资格未全过。R8维持2fc/5917，t2用户贴已观察但c2不接管资金，改码待smoke收尾。下一T094。
 
 - T094 2026-10-14T10:37:56.858660+00:00 [ESCALATE] R9唯一作者t2 /root/r9_preflight_signal /wt-c112-r9-fnCWSC，代码11:20–11:35预计；root两luna high只读review/stageprep；真实≤63RPC/余≥164全路径干跑先过才原文，12:00目标。
+
+- T095 2026-10-14T11:05:40.664593+00:00 [ESCALATE] R9首173=150/23待修+2裁决；paid observer drpc_paid月预存10/余额2/日.57/1.9MCU新spec实际luna high /root/observer_paid_10usd_code_prep，11:25码目标，未远端启动，R9最高。
