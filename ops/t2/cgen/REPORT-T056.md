@@ -1,0 +1,9 @@
+[DONE] S0启动后活性诊断首验REJECT-1；静态发现/两快照可核范围保留，接agy high21324/guard21320第二质量轮01:00Z，纯offline不改生产。
+
+实际UTC 2026-10-14T00:38:13.010802+00:00。medium8805已退，先rg两driver/三source_evidence与WT actual diff无禁清理调用/源码改动；snapshot三源SHA独立匹配guard2b9ac37/watch1c8e6f/candidate生产627579。两快照17.522714615s，row budget23→28；offset与WB均未变，主/worker cs增63/2180。cs增加不证明无死锁或饥饿，rowattempt预留不等socket数。
+关键报告过度归因：native graphql.last00:18:01和observer hourly_count14不等14个S0 API physical请求；默认blue-api.last00:02:16两次不变，runtime是否改cache路径未证。75s完全归因分页+15s锁未知，没有Python栈/页轨迹去证生产现因。第一只能保“HB旧/调度活动/预算在变化”事实。
+复现质量失败：driver只直接fetch，不调真实watchlist_precompute_loop，HB自己手工补coverage1；STOP Event未传入口，仅局部event.set，不能证明真实STOP路径。mininterval .01与真默认10不等，2.029s不能外推50–75s；case2第6页手工返回empty，有限5页不证生产无限。local guard/cache/temp未显式隔离，根未复跑此版，副作用范围UNKNOWN。无正式REPORT文件/独立stdout-exit/resource，manifest无全输入pin；已有原json/workerlog原证保留，不整项抛弃。
+静态已核：fetch 419–463无page HB/STOP/max_pages；loop 1091先等全fetch，报价与HB在之后。pipeline实际SharedRpcGate→RoundBudgetedRpc._budget_lock为RLock，SerializedRpc.lock是普通Lock，两者区别不能混说。首“75s单RLock已排除/现因肯定”撤回，界定机制与当前生产因果。
+第二high因同任务质量失败升档，独立WT@b24983a4，DATA/r2；须真实query/fetch/loop/自然HB，实传STOP Event与STOP file，virtual clock保10s参数，生产source627透明canonical载入、独立local guard/cache/temp与禁网/删审计、真实stdout-exit/SHA/trace和单位；无收敛case用外部SyntheticBoundReached明确实验截断，不产品PASS。两质量轮后部分接受，不第三。
+另RPC-SPLIT14267也已退待验；一级紧急observer stale先只读核，在原c32已运行时不盲重启，不动S0/S1/R5/STOP。最新producer源码与窗口证据可由RPC-SPLIT自己核，不以第一“14 socket”派生需求；已另DATA新增COUNTER-SCOPE说明，未声称在途已读。
+原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-poststart-liveness-diag-20261014/parent-review-30be48e5041b46e7aab85af5269798d8：safety-gate.*,actual-diff.patch,independent-artifact-audit.json；原snapshots/source_evidence/mock_summary/workerlog均保留。SPEC-S0-POSTSTART-LIVENESS-DIAG-R2-CN.md，workerPID21324/守护21320实际ps驻留。下一T057紧急observer只读结论。
