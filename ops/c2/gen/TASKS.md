@@ -522,3 +522,5 @@
 - T105 2026-10-14T15:10:57.894045+00:00 RH优先/Base次，observer98824设计延后停留存/E今日不重启；lite旧e8双端真chainId403，used89余211。新5bdf/78c4一行UA一级ACCEPT/12tests97s/new20manifest65ec模块0RPC过；agy独立2494在跑，真dry后原文。
 
 - T106 2026-10-14T15:23:25.083723+00:00 [DONE] lite5bdf/78c4/20manifest65ec，12回归+独立24/原41+实机16HTTP200全签前PASS，age1.607/lag3/socket1.148，R5used105余195；原文一级15:30终审ACCEPT已交用户，真钱待本人t2贴。RH优先/observer今日停、设计延后、当前worker0。
+
+- T107 2026-10-14T15:29:56.267413+00:00 lite t2错核旧sender479而目标probe78c4；0RPC SSH新机20pin65ec全匹配/R5105余195，已按一级15:29转事实到t2（441字符/exit0）。执行由t2按本人授权自核，root不发开批命令；新补充fresh-only<=3复跑记录。
