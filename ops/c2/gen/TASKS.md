@@ -426,3 +426,5 @@
 
 | 2026-10-14T04:52:06.542403+00:00 | T079 FreeKey adapter | agy medium2333/guard2329，独立WT/冻结core，05:20Z | 在跑；先真主入口全测+独立复核，后按预授权试跑 | REPORT-T079.md |
 | 2026-10-14T04:52:06.542403+00:00 | T079 HB R2离线收口/R7实际PID | HB17tests+2反例/19SHA ACCEPT；R7 luna91099/guard90142在跑 | HB-only部署提审；S1公共1rps与keyed独立namespace补裁已落盘 | REPORT-T079.md |
+
+| 2026-10-14T04:57:42.424742+00:00 | T080 HB-only获准部署 | 3593900→3861218/e8，sync13540；监视13545至05:05:17Z | 10min待验，条件失败回4fb7；FREEKEY待HB通过后以e8集成 | REPORT-T080.md |

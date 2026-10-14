@@ -13,3 +13,6 @@ transport每attempt20CU永久计、失败429/408还计；urllib的timeout有界�
 
 ## 用户本会话补裁：公共与 keyed 速率口径（2026-10-14）
 S1 公共轨维持原共享 ≤1 rps；observer 的 dRPC keyed 端点为独立 namespace，追平 ≤3.5 rps、平时 ≤1.5 rps。S1 不使用 keyed、不计入 keyed 调度，keyed 不计入公共 1 rps。dRPC 公共与 keyed 同族共享 429 暂停。此条仅明确已有双轨限速口径，不抬 S1 预算/签前硬闸、不授权签发。R7 授权原文按此表述；免费 key 试跑准备照常。
+
+## 一级04:53Z部署顺序覆盖（实现范围不变）
+已批准HB-only4fb7→e8；先部署HB并过10min，FREEKEY之后以e8为基线。三级仍按已派transport范围交付，不与root同时改源；root对你的实际交付应用已审HB补丁，最终完整集成源全测/独立复核后才能试跑。不能跳过HB10min，不自动部署。

@@ -9,3 +9,6 @@
 指标：429 / 真 physical attempts，408 单列；keyed 与 public 请求分开；持续 rps 和实际最小 dispatch 间隔；cursor 推进、head/lag 时间序列；gaps_count 与 missing_blocks_total；CU/本地日月闸、预算暂停、CPU/RSS/全史账扫描耗时。跨日不清 trial 总计。阶段未知 lag 保守 ≤1.5rps；真 lag>=150 才可 ≤3.5，跟头 ≤1.5；1.5 是上限非持续目标，日 1.9M 闸优先。
 回滚：30min 内真 lag 不下降、429>1%、或任何 gaps 增加，立即按预授权回 4fb7 并 ESCALATE；暂停端点 600s 内 dispatch 增量须 0，公共 dRPC 不绕同族暂停，可回 publicnode。依本地 hard gate 到限停止 keyed 回公共。回滚保全部新增账/指标，不撤销 CU。
 24h 达标：429<1%、最终追平 lag<150 且进度稳定，未新增 gaps。若缺指标不能 PASS。免费 key 仍 2s 服务超时，不假保证解决大请求 408；失败按证据判断是否建议用户升级付费，不自动升级或读取其他 key。
+
+## 一级04:53Z顺序覆盖
+先按HB-only授权4fb7→e8c1fbf7部署并过10min（HB age<30s/cursor推进/paused dispatch0/gaps不增）。通过后FREEKEY最终集成以e8为基线，独立复核对完整集成源，不再把4fb7-only运输直接部署；失败回4fb7并ESCALATE，FREEKEY顺延。R7实际冒烟在跑则推迟部署。回滚4fb7的预授权保持。
