@@ -11,3 +11,4 @@ chainId4663/sync=false；父81839153、head88750105，head−父6910952>=100，�
 已按原M4单作者例外resume luna30523/launcher30522/guards30524/30525至23:33:02Z；spec M4-G1-PARENT-CACHE-QUOTE-WIRE-R1-20261014T231502Z.md，dispatch codex-t2/c2liq/m4-g1-parent-cache-quote-wire-20261014T231502Z/dispatch.json。
 接线目标：独立父槽入cache且导出未变槽→真实V3/V2整数quote→gross规模对照→非零minProfit ABI/公开测试key签名；真实单trigger计时，20distinct/i4i未跑前不宣G1。非新codex会话，不改真钱/head/300ms闸。
 当前known模型1≤4（30523）；root0RPC/测试复跑/真实key签发部署/生产锁账/feed，T035仍BLOCKED。
+补核 2026-10-14T23:28:02.190635+00:00：26748旧18min CHECK去重，不重派；30523仍活/无execution交付，日志test3.exit0仅局部证据，build6终态未交，不认G1完成。
