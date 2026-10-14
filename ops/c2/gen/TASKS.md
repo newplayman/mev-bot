@@ -457,3 +457,13 @@
 | 2026-10-14T07:19:51.122139+00:00 | T084 FREEKEY残余<=30行 | 新scope默认agy medium52076/guard52072实ps在跑；原R2/5SHA保 | 07:45交付/独立核后准e8试跑，目前未部署；observer3861218实活/HB3.67s/gaps1 | REPORT-T084.md |
 
 | 2026-10-14T07:38:28.184648+00:00 | T085 FREEKEY残余独立离线ACCEPT | 冻结2e7f571e/30行，29回归+真实HTTP12callbacks过；试跑新profile3.4/1.4 | 部署prep luna high在跑，根审后准e8试跑+10min核，不当已部署 | REPORT-T085.md |
+
+| 2026-10-14T07:45:32.030074+00:00 | T086 g1-2-timed-replay | agy medium73574/guard73568实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G1-2-TIMED-REPLAY-20261014T074355Z-CN.md |
+
+| 2026-10-14T07:45:32.030074+00:00 | T086 g1-3-stop-proof | agy medium73602/guard73596实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G1-3-STOP-PROOF-20261014T074355Z-CN.md |
+
+| 2026-10-14T07:45:32.030074+00:00 | T086 g1-5-transmit-gap | agy medium73642/guard73636实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G1-5-TRANSMIT-GAP-20261014T074355Z-CN.md |
+
+| 2026-10-14T07:45:32.030074+00:00 | T086 g3-partial-residual-table | agy medium73705/guard73698实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G3-PARTIAL-RESIDUAL-TABLE-20261014T074355Z-CN.md |
+
+| 2026-10-14T07:45:32.030074+00:00 | T086 g3-exit-path-table | agy medium73782/guard73776实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G3-EXIT-PATH-TABLE-20261014T074355Z-CN.md |

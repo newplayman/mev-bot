@@ -1,0 +1,52 @@
+[
+  {
+    "task": "g1-2-timed-replay",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-2-timed-replay-67a74645",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-2-timed-replay-20261014T074355Z-67a74645",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-2-TIMED-REPLAY-20261014T074355Z-CN.md",
+    "guard_pid": 73568,
+    "model": "gemini-3.8-flash-medium",
+    "checkpoint": "08:30Z",
+    "worker_pid": 73574
+  },
+  {
+    "task": "g1-3-stop-proof",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-3-stop-proof-7ec517db",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-3-stop-proof-20261014T074355Z-7ec517db",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-3-STOP-PROOF-20261014T074355Z-CN.md",
+    "guard_pid": 73596,
+    "model": "gemini-3.8-flash-medium",
+    "checkpoint": "08:30Z",
+    "worker_pid": 73602
+  },
+  {
+    "task": "g1-5-transmit-gap",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-5-transmit-gap-b315d9d9",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-5-transmit-gap-20261014T074355Z-b315d9d9",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-5-TRANSMIT-GAP-20261014T074355Z-CN.md",
+    "guard_pid": 73636,
+    "model": "gemini-3.8-flash-medium",
+    "checkpoint": "08:30Z",
+    "worker_pid": 73642
+  },
+  {
+    "task": "g3-partial-residual-table",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-partial-residual-table-fc0f2e30",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-partial-residual-table-20261014T074355Z-fc0f2e30",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-PARTIAL-RESIDUAL-TABLE-20261014T074355Z-CN.md",
+    "guard_pid": 73698,
+    "model": "gemini-3.8-flash-medium",
+    "checkpoint": "08:30Z",
+    "worker_pid": 73705
+  },
+  {
+    "task": "g3-exit-path-table",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-exit-path-table-b7a4e289",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-exit-path-table-20261014T074355Z-b7a4e289",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-EXIT-PATH-TABLE-20261014T074355Z-CN.md",
+    "guard_pid": 73776,
+    "model": "gemini-3.8-flash-medium",
+    "checkpoint": "08:30Z",
+    "worker_pid": 73782
+  }
+]
