@@ -94,3 +94,7 @@
 - T129在途 2026-10-14T22:49:14.007975+00:00 原子末读medium7622官方5raw hash接受/设计过度claims首验REJECT-1；high第二质量轮guard13417/7min，只文档+离线ABI真实bytes+剩1official HTTP/0链RPC/不新Codex不真钱码，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-final-read-r2-high-uek9ae_c，证据替换待一级裁。
 
 - T129补PID 2026-10-14T22:50:19.073817+00:00 agy high13418/guard13417二质量轮只ABI/official证据界核，不送钱码；medium5hash/source接受，payload/latency/91budget/canonical过度词拒；真实R5209不变，待可审新scope给一级，root0复跑。
+
+- T130在途 2026-10-14T22:59:35.947135+00:00 原子设计两轮PARTIAL/六raw SHA与ABI2312/1766接受，HB real lag/gap条款根轻修给一级。下一预期MC3 runtime codehash只读旧公开deploytx推导agy medium guard20286/7min/0新HTTP链RPC/单槽，不送钱码或新Codex。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-mc3-expected-codehash-prep-qvrwtv3v。
+
+- T130 2026-10-14T23:04:24.956883+00:00 [ESCALATE] 原子设计两轮PARTIAL/六SHA+1092/2312/864/1766原输出核，实际cursor/gap/证据分型根修正；A/B5行交一级。0RPC预期runtime agymedium20287/guard20286实起单槽，R5209，无新Codex/生产变更。

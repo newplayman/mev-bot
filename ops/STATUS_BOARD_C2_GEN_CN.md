@@ -292,3 +292,5 @@
 - 2026-10-14T20:29:10.982310+00:00 [ESCALATE] T119 observer设计两轮PARTIAL：1.9M/$0.57配额算术接受，canonical最坏2.724M/$0.8172、完整需求未知；head独立/三时钟/超限UNKNOWN设计已交一级，未部署。下项S1 input bootstrap只读20360在跑。
 
 - 2026-10-14T20:54:35.676962+00:00 [ESCALATE] T123 输入两轮PARTIAL：root真构造证缺文件/空态不等bootstrap proof，完整事件覆盖/成本仍未知。下一常设S1 observer3/6/30资金闸新scope luna high已派，隔离WT/0RPC，无LIVE。
+
+- T130 2026-10-14T23:04:24.956883+00:00 [ESCALATE] 原子设计两轮PARTIAL/六SHA+1092/2312/864/1766原输出核，实际cursor/gap/证据分型根修正；A/B5行交一级。0RPC预期runtime agymedium20287/guard20286实起单槽，R5209，无新Codex/生产变更。
