@@ -1,0 +1,14 @@
+[ESCALATE] T110 2026-10-14T16:27:52.418152+00:00 K1最终验收通过；新机无key完整只读PASS；新原文交一级终审
+
+- 当前唯一冻结钱码：f42212228132cf40b10dc1a47969828b2fbbd152 / probe_lite_money.py SHA7e2a01728db2d1680afee207f3f2a66156d728e48e4b0f74a1a6e5a231fbb00e，144行，作者WT干净；一级16:15 ACCEPT。cf747→f422净2行移动，8b的missing-file跳过已撤净；5bdf旧轮次不可用于K1。
+- 防删优先扫描source/tests/独立counter/root runner/golden脚本及diff，0命中，证据ROOT-SAFETY-SCAN.json。作者全16测试/171.219s/exit0已核实际stdout（非17）。包含真实合成64hex文本strip解析、坏hex/错owner/给定缺文件均拒、no-key传None输出false、STOP/last_ts/nonce/费用/授权与回归；不读生产key、不做真钱签发。
+- 转发56320对应旧cf747规格，实交30/33并指出源前移，判SUPERSEDED/保留原报告，不能当最终PASS。最终agy medium66275/guard66274实已退出0，独立39/39；初38/39是复核fixture共用budget累计到<142，改为execute独立本地预算后翻转39，原失败stdout保留。root重跑实际counter同39/39；合成key真库解析且签名spy/send=0，execute错owner在intent前停止/新GAS不建；独立报告文字不作为裁决。
+- 新唯一stage `/home/ubuntu/base/c112/staging/s1-probe-lite-k1-final-lite-k1-root-stage-_2u2m2jl`；20项manifest SHA `5500cf633a438f1a18fa5dbb22053634d9a43ad6fd7f406b65968e9417203235`，builder15/15、offline-load14/14、实际module加载0网络/0key。pins7a0578f5/baseec0b5340不变。root helper仅无key路径，继承from_key/sign/send硬拒，子进程移除PROBE_LITE_KEY_FILE环境，绝不把key_owner_match=false称key已核。
+- 同SHA新机真只读16HTTP200，16:23:05–16:23:23Z，R5 used121→137/300余163，profile不换/不reset/无reservation。nonce latest=pending1；健康52602825→末latest52602828差3（闸≤3边缘），header age0.199148178s/socket最小1.142776349s，健康0xddeb79ba。余额$48.483255/ETHUSD2425.46446566/L1上界9066096470wei/费用上界$0.005358011319。原账留存SHA186878d3…前后一致，新GAS未建，key/sign/send=0。只读完整PASS不是真钱成功。
+- 16条真实录制响应已0网络golden回放；正例16/本地budget137余163/noGAS；篡改健康selector在12条HEALTH_SELECTOR拒。原始逐请求时刻/params/response SHA与body/socket全部保留；root判据由actual数据重算，不复制worker PASS句。
+- 新gas账 `/home/ubuntu/base/c112/staging/s1-probe-lite-k1-money-20261014T1600Z/ledger.jsonl`，round S1-PROBE-LITE-K1-20261014T1600Z；旧账悬挂intent不改。首笔必须nonce1基线证明此前0发送；当前true只读nonce1已核。key错误已移intent之前，root不载key。
+- 新原文 `ops/c2/gen/S1-PROBE-LITE-K1-USER-AUTH-TEXT.md`；明确t2用户本人授权后第一步完整 --dry-run --key-file，只核owner、不签，必须key_owner_match=true；然后才按用户原文独立决定执行。root无key并不取代t2 key核对。预算163→keydry147→exec签前131→发送/轮询/canonical最坏余69，启动≥142/签≥82/总300不变，≤3只是上限，UNKNOWN停止。
+- 旧5bdf真正执行在写intent后key bytes64异常，无签发；一级16:00独立nonce1/余额不变。该段事实归因一级；root本轮另有0RPC旧账hash+真实nonce证据，不用missing-ledger当零。
+- 请求一级终审新原文（sender7e2/manifest5500/expiry1792022340，窗口至UTC10/14 23:59）。二级不开批、不催用户；RH第一/Base第二，S0/U26D不动，新机observer209868停、今日不重启，离线head设计延后。实际在跑三级0（66275/56320均退出），不凑数。
+
+主证据目录：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/lite-k1-root-stage-_2u2m2jl。独立：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/lite-k1-final-independent-peyti6_h；作者：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/lite-k1-key-dry-final-1j6zud12；作者WT：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-probe-lite-money-b206f73f。

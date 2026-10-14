@@ -30,3 +30,5 @@
 - T108只读pause-watch root PID31370在跑（不是三级执行器）；24×30s上界/0RPC，只通知自然到期，不启动probe，用户补充草案待一级。
 
 - T109 2026-10-14T15:49:33.548895+00:00 [BLOCKED] root只读pause-watch31370实4样本/末15:44:05自然解除且15:48再核，R5105余195；监视验收完。本人新补充改付费endpoint<REDACTED>不在78c4精确白名单，一级15:46已令t2待本人澄清，冻结源不改/0RPC。
+
+- T110 2026-10-14T16:27:52.418152+00:00 [ESCALATE] K1 f422/7e2/20manifest5500；作者16+独立39(root复跑39)已验；实机16HTTP200/age.199/lag3/socket1.142776，R5137余163/旧intentSHA不变/新GAS未建。原文已写待一级终审，t2用户授权后先完整dry-key核owner；root无key签发0。worker0，RH优先/observer今日停。
