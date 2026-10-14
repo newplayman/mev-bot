@@ -82,3 +82,7 @@
 - 用户/一级额度令 2026-10-14T21:18:47.931924+00:00 以当轮21:20消息为准：reported24%周额度；≤10停派luna/余留t2；仅关键钱码RH CREATE/早退sender/S1fresh可luna，其余agy；不新codex会话/不醒nevm/root长复跑交agy。覆盖旧agy网络两败自动codex回退的非钱码部分。T125medium53565/guard53564正在真实method局部核，当前0新root复跑/0新codex。
 
 - T126 2026-10-14T21:26:50.926793+00:00 [ESCALATE] agy53565实method1rps反例支持REJECT-1 eab，PASS算3/真实end5；脚本HB重写与age文字机械偏差后续agy修留。关键R2≤30行末次头窄修只followup现有luna /root/s1_live_observer_fresh_gate，本线1，不新会话/root不复跑，+5最大future RPC需再审，R5209无生产变更。
+
+- T127在途 2026-10-14T22:31:09.699648+00:00 一级22:29催接后实核e58/4564clean/原件quality2-finalhead-20261015，作者118+8/净14。独立agy medium guard1376/7min实派，0RPC/只原件+真实method虚拟时序，核安全堵反例与1rps同头L1可用性分开；单槽/no newCodex/root不复跑。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fresh-final-independent-jtebpbmc。
+
+- T127补PID 2026-10-14T22:31:58.148241+00:00 独立medium1377/guard1376实起，e58原件directory已核；code2轮候选PARTIAL，核安全与1rps功能分开，root0复跑/无新Codex，原R5209。
