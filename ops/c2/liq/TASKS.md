@@ -586,3 +586,7 @@
 - 2026-10-14T21:10:29.822101+00:00 RH-SMOKE-FAMILY-BLOCK-BINDING-R2 agy flash-high：34371首质量失败wronghex/旧head混header/历史catchup拒，唯一R2绝对原件校准+同N可选2traceRPC，不扩父16已14预算；actual=48736 wrapper=48730 guards=[48750, 48751] hardguard=48752 deadline=2026-10-14T21:28:29.822101+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-smoke-family-block-binding-r2-20261014T211029Z/dispatch.json；0真key/签发/部署/新feed/生产锁。
 
 - 2026-10-14T21:14:35.886742+00:00 T080/T081/T082：19519/34371原件核，24SHA/6raw但oldhead混header+wronghex/历史sync误闸首quality→唯一high48736；CREATE26767新107SHA/根12mock PASS仍最终版本实际dryrun缺；新独审47631。19466(1534s)/25416(1305s)仅known模型TERM≤20min违规纠正，保留原件不是断线；25416已落14SHA/30raw/24revert部分冻结，父42/120，无第三轮。M4原作者42766在跑/2块原fixture+4MiB闸停采集尚有效n0。known安全在跑agy2+luna1=3≤4 proof=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-smoke-native-audit-20261014T210915Z/active-safe-pids.json；0key/真签发/部署/生产锁/账/feed。
+
+- 2026-10-14T21:19:16.690916+00:00 T083 一级21:20节流/21:22M4例外：42766保留原M4作者先20，无有效数停checkpoint不自动200；24%/09Z耗尽是一级口径非root实测；其他全agy medium先/luna仅关键真发送代码/≤10%停止派luna/不新会话不唤醒nevm。47631DONE报告、48736首SSL grpc2断流partial，原件/根复跑交新agy medium 54689 wrapper54683 guards[54698, 54699] hardguard54700截止2026-10-14T21:37:16.690916+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-delivered-stage-evidence-audit-20261014T211916Z/dispatch.json，RPC/SSH0。实际在跑2≤4。
+
+- 2026-10-14T21:20:01.992008+00:00 M4 18min CHECK复核：42766仍存活，不凭提醒判断已完成/停止；一级21:22明确保留例外，20块结果未交不宣有效数/不上200，后续20块n0停checkpoint报一级。新agy54689原件核验在途，root无复跑。

@@ -148,3 +148,5 @@
 - 2026-10-14T20:41:56.081775+00:00 T078/T079：native起始账root9RPC+nonce317/全journal已证0快照；R2sender298SHA/15tests仍NOT_READY，new整合26767/非作者19466/早退19519；竞品5registry仅15SHA静态资料，真实raw缺→high25416补实际已支持callback路线+逐块保护，0签发/部署。
 
 - 2026-10-14T21:14:35.886742+00:00 T080–T082：M4原luna作者42766恢复20→200/检查点21:19Z，真实2块fixture但有效G1n0；CREATE107SHA/12根mock部分，新非作者47631，最终同SHA真实预飞缺；smoke错块号绑定→high48736，gas/L1 UNKNOWN。registry14SHA/30raw/24revert部分冻结，不能判无机会。在跑3≤4；T035仍BLOCKED，0签发/部署。
+
+- 2026-10-14T21:20:01.992008+00:00 T083节流：仅留既有M4 luna42766（一级21:22例外/20块检查点），原件验收与复跑agy54689，2≤4；无新codex会话，≤10%停止派luna留t2。独审47631/冒烟断流48736已转原件核，T035仍BLOCKED。
