@@ -176,3 +176,5 @@
 - 2026-10-14T23:16:25.992371+00:00 T095：16974旧CHECK去重；26748补件root核8raw/request重建hash、父hash闭合/3槽delta0，仅采数据不采借款利润混算/6a误标/耗时错报。launch stdout/exit与持久逐请求注册未齐，8为已见增量/账面208，未宣完整预算审通过；M4原luna30523已起至23:33，0新RPC，当前1≤4。
 
 - 2026-10-14T23:36:33.509075+00:00 T096：30523实际luna23:33:20exit0（迟18s），根199SHA/size+原3exit0核，首历史块gross2811265606741776差0/三槽3匹配/隔离test签名作者10check；1.228499ms同事件分段合计非i4i/p50，n_block1。新agy medium43709真数学/ABI/计时独审、43762二十块库存+i4i离线包并行23:53截止，RPC0/不新codex会话，实际2≤4，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t096-quote-sign-intake-20261014T233633Z/intake.json。
+
+- 2026-10-14T23:46:49.859624+00:00 T097：43709原12SHA/counter0核，动态毛利差0/两扰动翻负/ECDSA恢复部分接受；漏真binary独立回放+signeddata绑定→唯一high49928至00:04。原CLI证实ABI重复10208ns，旧1.228499ms不作G1→原M4 luna49941新连续时钟组件同截止，43762库存仍期限内无交件。模型3≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t097-independent-quote-intake-20261014T234649Z/intake.json。

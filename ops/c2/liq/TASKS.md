@@ -658,3 +658,9 @@
 - 2026-10-14T23:35:54.563793+00:00 M4-20BLOCK-INVENTORY-I4I-BUNDLE-R1 agy medium：M4首quote/sign作者30523已23:33:20exit0，独立数学/ABI/计时核与20不同块人口/离线i4i包两缺件并行，不改原Luna引擎；actual43762/wrapper43756/guards[43768, 43769]/hard43770至2026-10-14T23:53:54.563793+00:00，RPC0/节点SSH0/不新codex会话；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-20block-inventory-i4i-bundle-r1-20261014T233554Z/dispatch.json。
 
 - 2026-10-14T23:36:33.509075+00:00 T096：30523实际luna23:33:20exit0（迟18s），根199SHA/size+原3exit0核，首历史块gross2811265606741776差0/三槽3匹配/隔离test签名作者10check；1.228499ms同事件分段合计非i4i/p50，n_block1。新agy medium43709真数学/ABI/计时独审、43762二十块库存+i4i离线包并行23:53截止，RPC0/不新codex会话，实际2≤4，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t096-quote-sign-intake-20261014T233633Z/intake.json。
+
+- 2026-10-14T23:46:07.751876+00:00 M4-FIRST-QUOTE-REPLAY-PROOF-R2 agy high：43709原12SHA/实际mathcounter与ECDSA部分接受但缺独立binary重跑/签名data绑定，medium首quality失败唯一R2升档；actual49928/wrapper49922/guards[49937, 49938]/hard49939至2026-10-15T00:04:07.751876+00:00，冻结旧ce10356f binary不随作者漂移，RPC0；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-first-quote-replay-proof-r2-20261014T234607Z/dispatch.json。
+
+- 2026-10-14T23:46:11.138264+00:00 M4-G1-CONTIGUOUS-TIMING-R1原Luna单作者例外resume：新真实span替换旧quote/ABI重复10208ns拼接，非资金改动/非第三轮旧审。actual49941/launcher49940 guards49942/49943至2026-10-15T00:04:11.165107+00:00，0RPC/节点SSH/新codex会话；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-g1-contiguous-timing-20261014T234611Z/dispatch.json。
+
+- 2026-10-14T23:46:49.859624+00:00 T097：43709原12SHA/counter0核，动态毛利差0/两扰动翻负/ECDSA恢复部分接受；漏真binary独立回放+signeddata绑定→唯一high49928至00:04。原CLI证实ABI重复10208ns，旧1.228499ms不作G1→原M4 luna49941新连续时钟组件同截止，43762库存仍期限内无交件。模型3≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t097-independent-quote-intake-20261014T234649Z/intake.json。
