@@ -52,8 +52,8 @@ EOS
 j="$V/onchain-research-data/gen/c108/sync_heartbeat.json"
 st=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1])).get("status"))' "$j" 2>/dev/null); a=$(mage "$j")
 out $([ "$st" = ok ] && [ "$a" -le 300 ] && echo OK || echo WARN) c108-sync "status=$st age=${a}s"
-python3 - "$V/onchain-research-data/gen/c2/c112/run_7d/heartbeat.json" <<'PY'
-import json,sys,time,datetime as d
+python3 - <<'PY'
+import json,sys,time,datetime as d,subprocess,shlex
 def head():
     import urllib.request
     try:
@@ -61,10 +61,11 @@ def head():
         return int(json.load(r)["result"],16)
     except Exception: return None
 try:
-    h=json.load(open(sys.argv[1])); age=time.time()-d.datetime.fromisoformat(h["timestamp_utc"]).timestamp()
+    collector = "import json,pathlib; p=pathlib.Path('/home/u00/mev-research/gen/c112_base_shadow/run_7d/runtime'); assert pathlib.Path('/proc/599177').exists(), 'U26D observer 599177 exited'; h=json.loads((p/'heartbeat.json').read_text()); c=json.loads((p/'cursor.json').read_text()); g=json.loads((p/'gate.json').read_text()); h['_hb_ts']=h['timestamp_utc']; h.update({'timestamp_utc':c['updated_at_utc'],'last_processed_block':c['last_processed_block'],'total_requests':sum(e.get('total_requests',0) for e in g.get('endpoints',{}).values())}); print(json.dumps(h))"
+    h=json.loads(subprocess.check_output(["ssh","-o","BatchMode=yes","-o","ConnectTimeout=10","u26d","python3 -c "+shlex.quote(collector)],timeout=20)); age=time.time()-d.datetime.fromisoformat(h["timestamp_utc"]).timestamp()
     hd=head(); lag=(hd-h["last_processed_block"]) if hd else None
     st="OK" if age<1500 and lag is not None and lag<1000 else "WARN"
-    print(f'{st:<4} {"c112-shadow-U26D":<20} age={age:.0f}s block={h["last_processed_block"]} head_lag={lag} endpoint={h.get("active_endpoint")} reqs={h.get("total_requests")}')
+    print(f'{st:<4} {"c112-shadow-U26D":<20} age={age:.0f}s block={h["last_processed_block"]} head_lag={lag} hb_age={time.time()-d.datetime.fromisoformat(h["_hb_ts"]).timestamp():.0f}s endpoint={h.get("active_endpoint")} rpc_attempts={h.get("total_requests")}')
 except Exception as e: print(f'WARN {"c112-shadow-U26D":<20} unreadable {e}')
 PY
 python3 - "$V/codex-t2/lc-b-20261011/live/state.json" <<'PY'

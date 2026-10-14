@@ -1,0 +1,5 @@
+[DONE] 一级审过的health_tick U26D 9行patch已原位落盘并提交；原SHA检查无漂移，bash -n过，未执行全段新增head请求。
+
+实际UTC 2026-10-14T01:37:54.924571+00:00。ops/c2/bin/health_tick.sh由6de1629c2d1aa0ce0902d333c6eafa6e6445faf69ddccb09a9030bccdee9c3bb变为4471a974aeb2f81df17eec93246372cad43bbf2ff00785fe316b4a1f60eceb3e；内容精确等T066 proposal，增删合9行，一级明确ACCEPT后才写。真实ssh u26d独立状态，20s超时，失败WARN不吞不旧副本fallback；PID599177硬pin残余一级接受，未来重启随角色卡同步改。
+新U26D显示cursor.updated_at age/真实cursor block，另独立hb_age，attempt来自gate累计；阈值/headprobe函数/新机/其他服务不变，不S0改源/生产observer重启/S1R5改动。T066只读collector实测已核，落盘后只bash-n不运行全health脚本（避免其既有head两调用新增）；0本次chainRPC。文件备份proposal与applied-owner-approval.json在DATA/health-u26d-review-908f2c9155da4850babb056520019c50保留。
+接付费轨offline实现默认medium与dRPC/Alchemy官方对照；提供商选择/开户/硬cap证据未定，禁paid接入/实际key读取/key2复用。S0页修medium39142已退实物在验，15min内给首验。
