@@ -256,3 +256,5 @@
 - 2026-10-14T12:46:52.612652+00:00 T099 R10两处1.15等final，6格可签/2格五块安全拒；observer paid mainpath离线已派/旧55624保持停，fullcost未PASS，官方所有paid RPC20CU纠正。
 
 - T100 2026-10-14T13:22:12.156455+00:00 cee1.15/181原raw核；modeA sender diff20待182fullraw+finalcommit，root r20计时0RPC ready；paid e5/core107/modelLIMITED已交agy medium 13042/guard13040独立审，R10后部署；R5现76余224，S0活/observer已停。
+
+- T101 2026-10-14T13:42:14.379195+00:00 R10 9ed182+独立17241已核/真实11HTTP200间隔1.150077但gas账缺失BLOCKED，87/300余213，一级13:40准转lite；money完整luna+baselineagy28422实际已派，独立gas账nonce1基线+R5RPC原账；paid e5 review部分，root否定公网fallback假因果，部署prep在跑。

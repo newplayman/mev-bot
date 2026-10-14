@@ -8,3 +8,5 @@
 - T099 2026-10-14T12:46:52.612652+00:00 R10第二质量轮两处1.15及181+8raw在跑/预审81552 PARTIAL不终验；observer head/logs主方法新批，codex luna high计费部署例外 /root/observer_paid_mainpath_code 实起新WT d16，full成本未PASS/14:00码，R10之后部署；官方paid三method均20CU新核。
 
 - T100 2026-10-14T13:22:12.156455+00:00 cee1.15/181原raw核；modeA sender diff20待182fullraw+finalcommit，root r20计时0RPC ready；paid e5/core107/modelLIMITED已交agy medium 13042/guard13040独立审，R10后部署；R5现76余224，S0活/observer已停。
+
+- T101 2026-10-14T13:42:14.379195+00:00 R10 9ed182+独立17241已核/真实11HTTP200间隔1.150077但gas账缺失BLOCKED，87/300余213，一级13:40准转lite；money完整luna+baselineagy28422实际已派，独立gas账nonce1基线+R5RPC原账；paid e5 review部分，root否定公网fallback假因果，部署prep在跑。
