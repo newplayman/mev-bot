@@ -86,3 +86,5 @@
 - 2026-10-13T19:35Z：Lite61真实join录制最早观测表已独核，②③因果与全栈差距UNKNOWN；V2 typed cause ba22315b离线部分验，生产reader接线/真outcome现金桥在途，LIVE未放行。
 
 - 2026-10-13T19:51Z：新一级B.3/B.7已接；L1 all-window积压/剔积压ms+同窗对手准备medium99304，01:30总报；L2改同候选配对AB受控luna；L3 V2信封未生效草稿待03:30最终SHA汇总，无新feed。
+
+- 2026-10-14T00:01:37Z R2-NEXT N1/N2/N3资金例外luna并行新范围至00:16Z；N4/配对影子待槽位接续，尚未影子运行。节点syncfalse/头龄0.854s已观察，准确T0/service内部UNKNOWN；feed3511500现写，V2仍NOT_READY，零发送/新feed。
