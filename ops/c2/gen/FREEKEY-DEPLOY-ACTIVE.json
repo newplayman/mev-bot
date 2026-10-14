@@ -1,0 +1,18 @@
+{
+  "reviewed_bundle": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/drpc-freekey-residual-1c5fe32b685146ef91db350f5acdab1b/parent-review-52ced942ee38473daf2f5855db629f0c/reviewed-deploy-42698546db994a8fb722579b4797a2e9",
+  "remote_bundle": "/home/ubuntu/base/c112/observer/incoming/freekey-d55e68c92d6e443cb779f2a0488f82fd",
+  "deployment_id": "7dc1cd6c-58f9-42ca-a59a-9b3d597e1b26",
+  "monitor_sha": "11bb238625dc6c4d4da076c5ce5724f270601e758e1bf29f642ac93f95df44ef",
+  "control_sha": "88024dd6b867a10a4baee7b79b45eb4be215409b9ed6e0c26f306cedb7862c22",
+  "root_fix": "complete active pause windows only; 8-line monitor correction; original v2 retained",
+  "applied": {
+    "event": "APPLIED",
+    "new_pid": 4039757,
+    "source_sha": "5ead5c44b7aa4c7b5e073fad12e9fec54fdcb49c1fc99f6841a50e37a0751f88",
+    "baseline_head": 52587383,
+    "baseline_lag": 7661
+  },
+  "new_pid": 4039757,
+  "sync_pid": 77953,
+  "monitor_watch_pid": 79975
+}

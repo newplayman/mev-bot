@@ -467,3 +467,7 @@
 | 2026-10-14T07:45:32.030074+00:00 | T086 g3-partial-residual-table | agy medium73705/guard73698实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G3-PARTIAL-RESIDUAL-TABLE-20261014T074355Z-CN.md |
 
 | 2026-10-14T07:45:32.030074+00:00 | T086 g3-exit-path-table | agy medium73782/guard73776实ps在跑，满负荷新scope | 08:30首轮进度；独立WT/新产物，无资金/生产 | SPEC-G3-EXIT-PATH-TABLE-20261014T074355Z-CN.md |
+| 2026-10-14T07:51Z | S1-SMOKE-R8 根独立验收 | 新隔离WT基631；guard51337/worker51338 exit0；170/170全量+最终SHA八相位×延迟完整矩阵PASS | 冻结529实际镜像SHA正确；物理间隔min1.046033s、签时lag4；预算198/300含既用73及82保留；0真实链RPC/key/sign/send/deploy | REPORT-T085.md；非发送放行 |
+
+| 2026-10-14T07:54:09.685767+00:00 | T087 FREEKEY实际预授权部署 | 3861218→4039757/集成5ead，baseline head52587383 lag7661，sync77953 | monitor79975/child79977至约08:01/08:21，gaps1/10min待验，不碰S0S1U26D | REPORT-T087.md |
+| 2026-10-14T07:54:09.685767+00:00 | T087 G3 nevm代派确认 | PRELIQ75030/guard75277、SVROEV75036/75282，agy medium | 08:06硬限/其先验后交gen两表，不重复派 | INBOX 07:41Z |
