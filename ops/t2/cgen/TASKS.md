@@ -86,3 +86,7 @@
 - T127在途 2026-10-14T22:31:09.699648+00:00 一级22:29催接后实核e58/4564clean/原件quality2-finalhead-20261015，作者118+8/净14。独立agy medium guard1376/7min实派，0RPC/只原件+真实method虚拟时序，核安全堵反例与1rps同头L1可用性分开；单槽/no newCodex/root不复跑。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fresh-final-independent-jtebpbmc。
 
 - T127补PID 2026-10-14T22:31:58.148241+00:00 独立medium1377/guard1376实起，e58原件directory已核；code2轮候选PARTIAL，核安全与1rps功能分开，root0复跑/无新Codex，原R5209。
+
+- T128在途 2026-10-14T22:40:48.807788+00:00 e58两轮代码PARTIAL：独立1377实method已堵lag5，8/8模型1rps feeUNKNOWN拒/实机UNKNOWN。新scope原子末读只设计agy medium guard7621/8min，最多8official docs HTTP/0链RPC/不送钱码/不新Codex/单槽，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-final-read-design-ufldkk2q。
+
+- T128补核 2026-10-14T22:41:46.700833+00:00 独立1377实method safety negative拒/8phase1rps feeunknown全拒，仅合成不真实100%死；e58两轮PARTIAL不第三money。新设计medium7622/guard7621已起；0RPC root不复跑/额度节流。

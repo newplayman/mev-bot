@@ -32,3 +32,5 @@ F-R3按用户现行发行方代理许可：不新增“一律排代理”过滤�
 2026-10-14T18:41:04.360303+00:00 T115：F-R1/F-R2/B0候选3eb/e94交付170单测，root真实K1录制回放揭status0一次误熔断，首验REJECT/独立6247在跑。readonly资产snapshot前返回/生产crashstate缺，真实golden和新机dry未PASS，常设资格仍关闭。
 
 2026-10-14T20:25:11.326544+00:00 T118/T120：U26D599177原c32仍推进，长catchup读头/HB被挡，独立真头证明约2k滞后，缓存lag91假警论拒；新机209868停，⑤不能供LIVE fresh。⑥两轮部分接受，独立高审仅94+22子集/8审import失败，真stage缺crashstate；完整四验仍BLOCKED，见REPORT-T118/T120。
+
+2026-10-14T22:41:46.700833+00:00 T128：e58/4564 fresh两轮+独立真实函数堵旧true-lag5漏放，8合成1rps场景费用UNKNOWN全拒、实机可发未证，⑤/首版四验不PASS。原子末读新scope只文档agy已派，不第三同scope送钱码，不启LIVE。
