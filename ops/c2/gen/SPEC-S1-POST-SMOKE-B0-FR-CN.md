@@ -17,3 +17,6 @@
 交付：精确diff/SHA/blob/git status，sender/prelaunch全量与S0相关回归完整stdout/exit及反例翻转；证明新验证未被profit/crash路径绕过。二级再派非作者独立复核ACCEPT及真实录制golden fixture回放，更新G1第⑥项，六项全过才交一级LIVE信封；不自行开LIVE。
 
 F-R3由一级写LIVE信封：用户许可已审发行方代理保持，告知发行方升级/暂停/黑名单和标准token语义变化的残余风险，不能承诺所有升级异常仅损失gas。此项不夹带“全排代理”改码，二级不替用户接受风险。真钱路径新SHA须绑定新的用户LIVE信封。
+
+## 一级18:03Z接续：启动条件已满足，已实际派码
+K1在T112已真实最小交易+完整收尾，本轮0RPC重核四行追加结算/旧账SHA通过，旧WAIT_SMOKE_CLOSE被覆盖。当前唯一钱码luna high agent /root/probe_lite_sign_send_draft，WT/规格/基准9ed4bc2c见SPEC-S1-LIVE-B0-FR-20261014T1803Z-CN.md与S1-LIVE-CODE-ACTIVE.json。只写码/离线测，无key/真实RPC/部署/LIVE。18:35Z目标，独立+golden+新机dry+一级终审随后，不占RH执行器。

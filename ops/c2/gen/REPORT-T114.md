@@ -1,0 +1,8 @@
+[DONE] T114 2026-10-14T18:09:28.620611+00:00 K1结算复核收口；F-R1/F-R2+B.0-2已实际派唯一luna写码
+
+- ①K1已在T112完整收尾并追加结算；本轮新机只读文件重核0链上RPC：K1四行账SHA `d8663a62f6dad1390af3aeb12403ad8fb0f8c71525f563cbd5ff73e48598b945`，末条EXPECTED_HEALTHY_REVERT/476219120079wei；旧K0 SHA `186878d3b06dfbb5e7fe195f7f0cf3df30cfce5af10b93620f37919d2aa77f48`未变，R5 `198/300`/余102、profile不换。没有重复追加结算，也未把旧UNKNOWN删改。证据 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/k1-final-closeout-recheck-ci6jwsmk`（stdout/exit0）。本项DONE，不等一级再重复查链。
+- ②已actual followup /root/probe_lite_sign_send_draft（原模型codex gpt-6-luna high、钱码例外），唯一新WT `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o`，基准9ed4bc2c，sender062e8adf…（完整R10钱码candidate），不能用root旧7db/479或K1的probe。独立branch/newOUT `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-b0-fr-code-ehic010o`，spec首段防删/0key/0RPC/不改生产。managed agent按collaboration真实状态记，不编造OS PID；会话完成通知代退出守护，收到即验。
+- 核心要求：普通链上floor$.50（K1实费倍率），priority≤净利40%实际2/7(G−C0)/取消1.50；241监控但只已审执行；sender逐hop官方factory闭环F-R1；中间币地址白名单+逐资产签前收尾F-R2；同LIVE逻辑0key stage只读入口，不复活R11冒烟harness。全sender/prelaunch/受影响S0回归，反例实际entrypoint0签发；目标准确交付18:35Z。
+- 常设R2 lifecycle 168h/350/P7自动/回滚10或当UTC日回滚fee>1/UNKNOWN一次停/observer3-head6-HB30需同批兼容审计；不能小而完整实现的残余明确列gap，不能假称全LIVE合规。旧K1/R5冻结stage与生产账不改，LIVE没有启动授权。独立复核+真实golden+新机0key真实dry与一级终审后才算四验；当前钱码未PASS。
+- ③observer已有agy离线设计OUT observer-head-cadence-offline-nmwyhfur（此前延后），root核其4s基线head21600/log21610/call51790=95000请求=1.9MCU/$0.57没有任何paid retry/receipt余量；其5s/10s方案不能直接满足已采纳head_age≤6/lag≤3。钱码完成释放单执行器后派agy修订一页全成本+真正producer反例与head优先调度；当前不部署、不重启、不读paidkey、不占RH。
+- 最高RH、本线执行器自用，仍同时1执行器，没有空等；本报告①DONE/②③在途逐项报一级。下一T115验码或observer设计。

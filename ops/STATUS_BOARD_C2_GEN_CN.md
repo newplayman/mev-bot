@@ -284,3 +284,5 @@
 - T112 2026-10-14T16:48:30.489439+00:00 [DONE] K1 txc17fa064 status0/健康早退/确认211/nonce2；40免费收尾RPC198/300余102，allowance/自身position/合约资金N-1/N全零差；fee$0.001157423，minProfit$.50。只追加reconciliation一行，旧UNKNOWN前缀不改/新账d8663a62/冻结probe仍拒续发。RH优先/下一7天LIVE草案单执行器。
 
 - T113 2026-10-14T17:00:29.192542+00:00 [ESCALATE] 常设LIVE R2已写：P7纳入自动/无逐窗贴；回滚连续10或UTC日实费>$1停/UNKNOWN及成交净亏一次停；其余8授权段逐字同。20/30/50+累计350+40/亏10承K1、168h、四验版本免贴；前置未全PASS不可启动；0RPC/worker0，RH优先。
+
+- T114 2026-10-14T18:09:28.620611+00:00 [DONE] K1四行账d8663a62/旧186878d3/R5198复核0RPC收口。已实际派唯一luna high managed agent /root/probe_lite_sign_send_draft，新WT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o/base9ed4bc2c，B0+F-R1/2钱码，18:35目标；非钱独立/observer后排，不占RH/不LIVE。

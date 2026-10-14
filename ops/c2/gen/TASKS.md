@@ -542,3 +542,5 @@
 - T113在途 2026-10-14T16:54:23.774964+00:00 用户16:46常设LIVE草案已写S1-LIVE-STANDING-USER-AUTH-DRAFT-20261014.md；唯一执行器agy flash-medium 15288/guard15287，0RPC/0key/不改生产的文档审查。7天/$350建议/20+30=50原闸/版本四验免重贴；G1/F-R1/F-R2/B0-2/observer待全PASS。
 
 - T113 2026-10-14T17:00:29.192542+00:00 [ESCALATE] 常设LIVE R2已写：P7纳入自动/无逐窗贴；回滚连续10或UTC日实费>$1停/UNKNOWN及成交净亏一次停；其余8授权段逐字同。20/30/50+累计350+40/亏10承K1、168h、四验版本免贴；前置未全PASS不可启动；0RPC/worker0，RH优先。
+
+- T114 2026-10-14T18:09:28.620611+00:00 [DONE] K1四行账d8663a62/旧186878d3/R5198复核0RPC收口。已实际派唯一luna high managed agent /root/probe_lite_sign_send_draft，新WT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o/base9ed4bc2c，B0+F-R1/2钱码，18:35目标；非钱独立/observer后排，不占RH/不LIVE。
