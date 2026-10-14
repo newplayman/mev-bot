@@ -612,3 +612,9 @@
 - 2026-10-14T22:02:46.401446+00:00 RH-USER-HEAD-GATE-OPTIONS-R1 agy medium：一级22:04现head闸不改，用户本人裁A保留+有限readonly重试/B另批latest canonical；只写一页/模型概率与RPC预算/早退同问题，不执行retry/资金code，0RPC/SSH；actual=82749 wrapper=82743 guards=[82759, 82760] hardguard=82761 deadline=2026-10-14T22:20:46.401446+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-user-head-gate-options-20261014T220246Z/dispatch.json。
 
 - 2026-10-14T22:03:53.738081+00:00 T088：一级22:04只有用户本人裁head闸，现闸不改/不retry；一页A保持+N上限/概率budget模型、B另批latest canonical风险及早退同问题交agy82749(22:20)，0RPC/SSH。本线known在跑=4≤4，proof=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-user-head-gate-options-20261014T220246Z/root-safe-pids.json；早退/M4/NI既定任务继续，不root复跑/新codex会话/真签发。
+
+- 2026-10-14T22:10:57.271194+00:00 M4-G1-PER-TX-PRESTATE-STREAM-R2 luna high：一级22:08逐tx prestate/diff新策略，单响应按需16MiB但总64MiB不变，沿原M4 UUID；旧78463已22:05:52exit0/5receipt但prestate/oracle n0，新人口首次质量R2，先主N81839154/index2完整一块再20；actual=87838 launcher=87832 guards=87839/87840 deadline=2026-10-14T22:28:57.292876+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-g1-per-tx-prestate-20261014T221057Z/dispatch.json；预算240已15/64MiB已下界9142799保留，不重置，不整块重复扫/不sleep轮询编译/0真钱key/签发部署/feed/节点agent。
+
+- 2026-10-14T22:10:57.271194+00:00 RH-EARLY-SENDER-NI-INDEPENDENT-R1 agy medium：新早退242源/11原unit+NI4同N raw非作者审/复跑/官方gas语义缺件，现head闸不改；actual=87999 wrapper=87988 guards=[88006, 88007] hardguard=88008 deadline=2026-10-14T22:28:57.271194+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-early-sender-ni-independent-20261014T221057Z/dispatch.json；RPC/SSH0，不改资金代码、不假三验，根不复跑。
+
+- 2026-10-14T22:14:08.328023+00:00 T089：选项82749已交，一页root小修cap/floor/动态nonce/模型非上界并保留原件，最终RH-HEAD-GATE-USER-OPTIONS-R1-CN-20261014.md，0retry/钱闸改；早退76302/NI79503/M478463均自然退（Luna通知误标纠），原11mock/NI delta60000/M4trace4MiB n0已交agy87999与M4同UUID87838逐tx新裁，当前2≤4。模板5父目录+/tmp违scope留存交独审，不删。旧CHECK不重派。
