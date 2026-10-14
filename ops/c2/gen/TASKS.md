@@ -381,3 +381,5 @@
 | 2026-10-14T00:57:36.825083+00:00 | RPC-SPLIT首验→R2 | medium14267质量失败硬编码/单位混淆/官方适用过度→high | 35910/guard35905，01:45Z；0新增链RPC/不部署，02:30Z前ESCALATE | REPORT-T059.md / SPEC-RPC-SPLIT-DEMAND-PLAN-R2-CN.md |
 
 | 2026-10-14T00:58:26.789162+00:00 | observer pause21 10min验 | 独立head52575028/cursor52572778/lag2250 | 暂停3窗dispatch0/gaps1/保护一致，继续34751到30min；HB仍旧，不性能PASS | REPORT-T060.md |
+
+| 2026-10-14T01:00:54.209538+00:00 | S0活性诊断R2两轮收口 | high21324退/14pin+独立STOP case过 | PARTIAL；页HB/STOP机制已证，生产75s因果/报价未证；新实现scope接续，不第三诊断 | REPORT-T061.md |

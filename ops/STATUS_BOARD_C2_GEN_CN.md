@@ -157,3 +157,5 @@
 | 2026-10-14T00:57:36.825083+00:00 | T059 | RPC-SPLIT首轮REJECT，第二high35910在跑；免费需求/适用性UNKNOWN，未抬闸/部署 |
 
 | 2026-10-14T00:58:26.789162+00:00 | T060 | observer pause21 10min真实ban3窗dispatch0、cursor+164/gaps1；真实lag2250，30min继续，不性能PASS |
+
+| 2026-10-14T01:00:54.209538+00:00 | T061 | S0活性诊断两轮部分接受，真loop STOP后继续取页已复现；root0网络20s case，待新实现不报价PASS |
