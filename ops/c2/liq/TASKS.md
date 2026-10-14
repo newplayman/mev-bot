@@ -668,3 +668,13 @@
 - 2026-10-14T23:51:54.671312+00:00 M4-20BLOCK-PROVENANCE-BUDGET-BUNDLE-R2 agy high：43762首quality部分19SHA/20IDs1ready接受，但来源/114请求估算/自包含与库证据缺→唯一R2；actual53904/wrapper53898/guards[53914, 53915]/hard53916至2026-10-15T00:09:54.671312+00:00，0RPC/节点SSH/原作者code改/新find，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-20block-bundle-r2-20261014T235154Z/dispatch.json。
 
 - 2026-10-14T23:52:31.145817+00:00 T098：43762退，root包19SHA/30245865B/20unique IDs核，1标签ready非泛化G1；15身份source缺、114rpc/82差额与字节精确余量拒采、包仅manifest非199源/库入口无原实证。唯一high53904补新预算/来源/包证至00:09；49928独立replay+49941连续计时仍在途，模型3≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t098-inventory-intake-20261014T235231Z/intake.json。
+
+- 2026-10-14T23:55:41.883056+00:00 一级23:55新M4家庭采集上限480logic/256MiB/单16MiB/<=5rps，仅192.168.3.111免费20块fixture，不扩第三方/真钱；旧观察208/21240114B不reset，保守预留按240/64MiB执法。新agy medium56324/wrapper56318/guards[56332, 56334]/hard56335先脚本+真首block<=40增量checkpoint至2026-10-15T00:13:41.883056+00:00，原数据native40原SHA已root核40行，0新feed/钱包；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-family-collect-20261014T235541Z/dispatch.json。
+
+- 2026-10-14T23:57:14.847371+00:00 T099：一级23:55新家庭M4帽480/256MiB/单16MiB/5rps已写预算JSON，旧观察208不reset/未审余量保守预留，collector medium56324先<=40checkpoint00:13。native40 canonical40行/40不同hash已root核；49941 R3单span1.585734ms/AMD n1/有效0，manifest224核。两旧CHECK去重，49928/53904仍0RPC，模型2≤4（当次快照，49928已退）。
+
+- 2026-10-14T23:58:29.114350+00:00 M4-R3-CONTIGUOUS-SPAN-INDEPENDENT-R1新R3计时组件独审agy medium，不第三轮旧数学审：actual58094/wrapper58081/guards[58098, 58099]/hard58100至2026-10-15T00:16:29.114350+00:00，0RPC/AMD重跑/节点SSH/code改，collector56324独占新fixture读预算；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-r3-span-review-20261014T235829Z/dispatch.json。
+
+- 2026-10-14T23:59:25.998642+00:00 T100：49928真实独审R2交13SHA与AMD原replay0，RLP-data900B强绑定/改1byte反例/deadline+60核，首历史quote/testsign冻结组件接受，不RH生产资格。新R3计时独审medium58094至00:16，53904/56324继续，快照3≤4；新fixture帽480/256MiB仅collector，新审核RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t100-replay-proof-intake-20261014T235925Z/intake.json。
+
+- T099在跑数补正：intake.json当次safe_ps仅53904/56324，49928采样间已退，故该快照实际2，原3口径已修；T100补核其交付并新派58094后当前快照3。

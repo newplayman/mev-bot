@@ -1,0 +1,21 @@
+{
+  "schema": "m4-family-fixture-budget-v2",
+  "authorization_source": "一级2026-10-14T23:55Z，当前会话原文",
+  "scope": "M4/G1 20 distinct block fixtures only",
+  "endpoint": "192.168.3.111 self-hosted RH via d3-111-claude ->127.0.0.1:8547",
+  "logical_rpc_cap": 480,
+  "total_response_bytes_cap": 268435456,
+  "single_response_bytes_cap": 16777216,
+  "requests_per_second_cap": 5,
+  "observed_prior_logical_rpc": 208,
+  "observed_prior_response_bytes_lower_bound": 21240114,
+  "initial_enforcement_charge_rpc": 240,
+  "initial_enforcement_charge_bytes": 67108864,
+  "reserve_unverified_prior_rpc": 32,
+  "reserve_unverified_prior_bytes": 45868750,
+  "applies_to_third_party": false,
+  "applies_to_funds_path": false,
+  "new_collector_model_pid": 56324,
+  "new_collector_first_checkpoint_max_calls": 40,
+  "old_collectors_must_not_restart": true
+}

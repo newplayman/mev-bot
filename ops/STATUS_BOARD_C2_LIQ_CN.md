@@ -180,3 +180,7 @@
 - 2026-10-14T23:46:49.859624+00:00 T097：43709原12SHA/counter0核，动态毛利差0/两扰动翻负/ECDSA恢复部分接受；漏真binary独立回放+signeddata绑定→唯一high49928至00:04。原CLI证实ABI重复10208ns，旧1.228499ms不作G1→原M4 luna49941新连续时钟组件同截止，43762库存仍期限内无交件。模型3≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t097-independent-quote-intake-20261014T234649Z/intake.json。
 
 - 2026-10-14T23:52:31.145817+00:00 T098：43762退，root包19SHA/30245865B/20unique IDs核，1标签ready非泛化G1；15身份source缺、114rpc/82差额与字节精确余量拒采、包仅manifest非199源/库入口无原实证。唯一high53904补新预算/来源/包证至00:09；49928独立replay+49941连续计时仍在途，模型3≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t098-inventory-intake-20261014T235231Z/intake.json。
+
+- 2026-10-14T23:57:14.847371+00:00 T099：一级23:55新家庭M4帽480/256MiB/单16MiB/5rps已写预算JSON，旧观察208不reset/未审余量保守预留，collector medium56324先<=40checkpoint00:13。native40 canonical40行/40不同hash已root核；49941 R3单span1.585734ms/AMD n1/有效0，manifest224核。两旧CHECK去重，49928/53904仍0RPC，模型2≤4（当次快照，49928已退）。
+
+- 2026-10-14T23:59:25.998642+00:00 T100：49928真实独审R2交13SHA与AMD原replay0，RLP-data900B强绑定/改1byte反例/deadline+60核，首历史quote/testsign冻结组件接受，不RH生产资格。新R3计时独审medium58094至00:16，53904/56324继续，快照3≤4；新fixture帽480/256MiB仅collector，新审核RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t100-replay-proof-intake-20261014T235925Z/intake.json。
