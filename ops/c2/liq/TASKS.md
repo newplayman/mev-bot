@@ -640,3 +640,9 @@
 - 2026-10-14T23:00:01.016887+00:00 T093旧CHECK去重：7784已退出且9SHA/原counter验收已在T093收口，18min提醒不触发重派/第三轮；known安全PID复核16974仍在跑，实际1≤4，继续既定prefix增量任务至23:12:27Z；0新RPC/钱代码变更/签发。
 
 - 2026-10-14T23:02:04.612078+00:00 T093旧CHECK去重：8737已退出，父580SHA/三槽原raw验收已收口，本次提醒不重派；M4实际16974仍存活、未见execution交付，实际1≤4，继续既定任务至23:12:27Z，0新RPC/根复跑/资金操作。
+
+- 2026-10-14T23:09:13.772429+00:00 M4-PARENT-POOL-STATE-INPUTS-R1 agy medium：16974已23:06:18exit0/3prefix槽UNKNOWN且quote未接；新缺件独立N−1初值，非第三轮作者，先源199/证13审再家庭节点<=8原余额RPC（200/240不reset、64MiB总帽）。actual26744/wrapper26742/guards[26760, 26761]/hard26762 deadline2026-10-14T23:27:13.772429+00:00，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-parent-pool-inputs-20261014T230913Z/dispatch.json；0M4引擎改/真实key签发部署/新feed，作者待数据不空转。
+
+- M4父块输入PID即时纠正：26744为本地兼容代理，不是执行器；safe known子PID核实际agy26748/launcher26742。原3个仅本单提醒守护已精确停止且不删文件，重挂实际模型guards[27213, 27214]/hard27215，deadline不变；dispatch已修正。
+
+- 2026-10-14T23:10:27.337542+00:00 T094：16974实际luna23:06:18exit0，原199+13SHA/size核，prefix3槽UNKNOWN/quote未接/实际sign0，251150ns AMD n1不当G1；独立parent输入新agy26748(非proxy26744)已起23:27截止，<=8原240余额/0新增总额度，root无复跑/钱操作，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t094-prefix-intake-20261014T231027Z/intake.json。
