@@ -1,0 +1,4 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery. 禁删除/TempDir自动清理/覆盖重建/宽ps与cmdline/secret、key内容/签名、发送、实盘/LIVE/STOP、节点~/rh。codex gpt-6-luna high真实资金热路径例外；禁止转派。
+一级05:00Z M4同任务唯一R2，首05:38Z最终10/15T12Z。R1 7fa066cc/fba3测试源与AMD真实profile日志ab34a6ac同、2PASS/exit0独核，6帧test-fixture decode+memorywrite部分接受；quote/decision/sign/全栈NO_TEST/UNKNOWN，资源AS4GiB未设记缺陷。不得freeze partial就停原完整scope。
+基于7fa066cc新WT，补现有真实Rust QuoteProvider/决策两臂：捕获RPC response盘replay(REPLAY_NO_NETWORK不是RTT)与同状态内存AMM；同packet量/币单位/决定一致。只已有本地安全raw或明显合成，不能nearest猜typedcause。每packet mono decode/quote/decision/write/serialtotal保留raw，同cohortwarm n>=100+多个事件，初始化单列/不可相加不同群体p50。sign继续SIGNING_REAL_UNKNOWN不读/造key，不真实sign/network发送，模拟标明不能全栈PASS或推断29.3ms来源。
+AMD新stage真实ulimit-v4194304、nice10/jobs1/threads16/全线<=8GiB，manifest实际source/config/lock/input前后SHA；原stdout/PID/exit/缺字段清单，报告<=35行。Mac不cargo、进程<300MB。禁止RPC/SSH生产/feed连接。签名阶段未知不阻独立CPU quote/decision测量；不可只重复R1解析。资金与新鲜度守卫不放松。
