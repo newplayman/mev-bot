@@ -104,3 +104,5 @@
 - 2026-10-14T03:43:31Z B8-3 a0b23测试/exit2拒绝已核，94/95运行源同、lock变更单列，上一134完整核；未真实fork。新luna专用route01后端到04:00Z，B81闭环/误差/可达日净UNKNOWN，生产不动。
 
 - 2026-10-14T04:05:39Z B8 route01真实历史机械闭环与还款已独核，源码独立solc全同；经济费用/可达日净UNKNOWN。人口R1计数partial/stock751更正，唯一high R2与fund guarded harness R2并行至04:15/04:22，零新RPC/部署/feed。
+
+- 2026-10-14T04:21:21Z B8人口/harness两个R2已原14/9PASS独核、部分收口；固定底表与route01机制保留，一般输入与采集复用不足UNKNOWN不第三轮。route02原18读交付待核；fee prepare只离线至04:38Z，RH费用与部署闸未知，无签发/新feed。
