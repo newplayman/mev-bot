@@ -1,0 +1,22 @@
+{
+  "preliq": {
+    "worker": 75030,
+    "guard": 75277,
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/BASE_G3_DELEGATION_20261014T0745Z/SPEC-PRELIQ.md"
+  },
+  "svr_oev": {
+    "worker": 75036,
+    "guard": 75282,
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/BASE_G3_DELEGATION_20261014T0745Z/SPEC-SVR-OEV.md"
+  },
+  "status": "RUNNING",
+  "dispatch_utc": "2026-10-14T07:46:40.866231+00:00",
+  "short_deadline_utc": "2026-10-14T08:06:00Z",
+  "rpc_calls_allowed": 0,
+  "data_api_calls_allowed": 0,
+  "official_docs_http_per_task_cap": 24,
+  "outputs": [
+    "ops/c2/gen/G3-PRELIQ-NEVM-20261014.md",
+    "ops/c2/gen/G3-SVR-OEV-NEVM-20261014.md"
+  ]
+}

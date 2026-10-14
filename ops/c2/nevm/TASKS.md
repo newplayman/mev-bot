@@ -132,3 +132,5 @@
 | 2026-10-13T17:10Z | NAVI HF路径最终验收及唯一一天任务收口 | agy medium31429 + 二级全22ledger/SHA/历史raw核验 | 31429/31733/2847310退出；无NAVI常驻作业 | PARTIAL_CLOSED_STANDBY；5已知失败PTB已证，HF延迟/全网UNKNOWN；历史version支持，拒pruned/无界必需断言，不再续派 | REPORT-C047-NAVI-ONE-DAY-FINAL.md |
 | 2026-10-13T18:50:49Z | 一级确认正常待命与唯一余项 | 二级记录/ps实核，无新派单 | N-E watcher62104存活，10/14 07Z槽 | STANDBY_ONLY_NE；唯一终裁核收后DONE，不自取新项 | REPORT-C048-STANDBY-ONLY-NE.md |
 | 2026-10-14T07:42Z | N-E07Z三日终裁核收 | 二级已验canonical复跑，0API | watcher62104已退出；3/3槽完整 | DONE/STANDBY；财务UNKNOWN不以proxy证伪，不再追加 | REPORT-C049-NE-FINAL-ACCEPTANCE.md |
+| 2026-10-14T07:46Z | 代Base G3预清算表 | agy gemini-3.8-flash-medium | PID75030/guard75277/约08:06Z，wt-nrf-audit | RUNNING；gen协调0RPC/0数据API只本地官方文档；原74235因范围协调停止不计失败 | BASE_G3_DELEGATION_20261014T0745Z/SPEC-PRELIQ.md；输出gen/G3-PRELIQ-NEVM-20261014.md |
+| 2026-10-14T07:46Z | 代Base G3逐市场SVR/OEV表 | agy gemini-3.8-flash-medium | PID75036/guard75282/约08:06Z，wt-t108-audit | RUNNING；0RPC/0数据API/逐241market证据，原74244范围协调停止不计失败 | BASE_G3_DELEGATION_20261014T0745Z/SPEC-SVR-OEV.md；输出gen/G3-SVR-OEV-NEVM-20261014.md |

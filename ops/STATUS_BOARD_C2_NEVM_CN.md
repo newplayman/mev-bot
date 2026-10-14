@@ -52,3 +52,4 @@
 | 2026-10-13T17:10Z | NAVI唯一一天只读任务PARTIAL收口待命：已知56tx/10失败/5含NAVI清算MoveCall，HF首次破1延迟及全网失败UNKNOWN；22calls实核。AVAX/NR/NRF/ND停止，仅NE07Z终裁待槽62104 | REPORT-C047-NAVI-ONE-DAY-FINAL.md |
 | 2026-10-13T18:50:49Z | 一级明确正常待命，不新开任何任务；唯一N-E10/14 07Z终裁核收，watcher62104存活。其他本线均停止/待命 | REPORT-C048-STANDBY-ONLY-NE.md |
 | 2026-10-14T07:42Z | N-E三槽核收完成，第三槽1h名义额$1963.16；链全部策略年净/执行成本UNKNOWN，财务无法比较；遵用户决定收口待命，watcher退出。下一仅Base借调两只读表 | REPORT-C049-NE-FINAL-ACCEPTANCE.md |
+| 2026-10-14T07:46Z | N-E终裁收口后借调Base G3预清算75030/75277、SVR/OEV75036/75282；两个agy medium20min，只本地官方文档0RPC/0数据API，与gen残余API单隔离；交回gen，不开nevm新线 | REPORT-C050-BASE-G3-DELEGATION.md |

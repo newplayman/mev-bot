@@ -1,0 +1,9 @@
+{
+  "registry": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/oracle/collateral_registry.oracle_typed.json",
+  "registry_sha256": "b690d78c2c0a3386ef6a535453b233a63aacfaa294612a0527639002df134f42",
+  "registry_count": 241,
+  "candidate_markets": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/T1-G2-PHASE1-MARKETS.json",
+  "candidate_sha256": "ad64c25ea28af2efbec02529de22466c5ef9990533b6e7813fcfff84e7bd1c84",
+  "candidate_count": 31,
+  "execution_whitelist_current": "UNKNOWN;31 candidate is not automatically current30 executed"
+}
