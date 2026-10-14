@@ -16,3 +16,5 @@ unattended, do not ask Proceed. Execute the full task now; a plan alone is a fai
 10min监控实际22次最多公共head(与S1共享1rps)原窗口600s/21采样，返回每点真实head/cursor/HB age/lag/gaps/paid metrics429/status/pauseddispatch。要求lag<150且趋势不升、paid429<=1%/pauseddispatch0、gaps仅D新增且prefix不变，HB age<30s/进程活；失败TERM精确自己的observer PID、保现场、ESCALATE，不自动重启、不回cursor、不删gap。停止处理可有一笔已inflight，尾metric与窗口分母区分。警告paidfamilypause会failclosed停，此风险要报告。
 准备付费status helper新7元账兼容+只读sync新PID配置/primary_source.json更新方案；只有root部署后落实它们。原prelaunch R5/work/529guard/manifest都不能改。生产端只会由root按条件启动，执行器不做。stdout/exit/SHA+反例测试逐项提供：pkg重复init、PID/source/cursor/gaps漂移、CUledger坏/anchor/旧史不重置、protected二机边界、newgap前缀、监控TypeError显式失败并stop、不碰私钥。全套旧45意义测试结合新mock，新产物只open x/mkdtemp留存。
 交ROOT-REVIEW.md/REPORT.md/控制器raw+样例plan、SHA/commit/status。13:50Z内，轻量<300MB，不后台长跑。禁止通过UNKNOWN写PASS，不把配置method帽当实际需求足够；代码safe先交，模型LIMITED/root独立仍待审。
+
+root T102复核追加：正确unique FAILED_STOPPED active快照由root现场核后生成，别用Mac WATCHING primary文件；rev3须600s有界startup readiness（精确PID/HB>=deploymentUTC/cursor推进/age<30/datafreshtrue；失败stop保，无新RPC），完整600s/21样本/22head从ready后开始，原60+boot stale→ready/timeout/oldHB反例。e5源码不改，overall429所有paid发出，不剔低n方法。
