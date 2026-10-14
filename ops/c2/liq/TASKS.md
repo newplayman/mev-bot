@@ -314,3 +314,7 @@
 
 | 2026-10-14T03:01:10Z | B8-1 LEG cc92实际11SHA/scan0/8unit0核，355数值stable腿NONE其中108VALID，静态RPC6/4forensics无raw、head矛盾2048 | 首medium有产物但质量失败→唯一flash-high R2，准确理由补reason-correction（非无产物/非断线） | actual10237/exit10238/deadline10239至03:13:45Z；原98897已exit0，旧提醒去重 | RUNNING实际raw/美元单位/双版腿/状态拒绝，R1仅字段counts保留不收取证 | REPORT-B8-1-LEG-INPUTS-R1-C2.md / T047 |
 | 2026-10-14T03:01:10Z | B8-3 c2冻结输入漏核PoolKey全部hash已更正，作者独立抓route03 spacing错 | c2 Crypto Keccak5槽5keys，旧1错/新5same；作者按c2修订保留旧拒例 | revision2 SHA3a98dc85…；managed /root/b8_tri_four_luna 03:06不延，旧adapter2 job3451417原源待核 | RUNNING新fixture正例，非用户资金授权/非forkPASS，不扩4路线 | T047 / specs/B8-3-TRI-COMPILE-FOUR-R1-20261014.md |
+
+| 2026-10-14T03:27:01Z | B8-3 88b3原5PASS+双exit0/77源码及3fixture localAMD同独核；test私有adapter/合成quote非runtime或fork | codex luna high首段部分接受，无同compile第三轮 | 3468473/3455097已退，旧03:06提醒仅去重 | DONE编译已证；历史经济闭环/完整full manifest仍待 | REPORT-B8-3-TRI-COMPILE-C2.md / T048 |
+| 2026-10-14T03:27:01Z | B8-1 LEG R2 24b7 15+2+4SHA/12raw id和SHA/14unit0独核，NONE_VALID0；946经验误标上界、4forensics写死、闸不拒绝 | agy high二轮partial收口不第三轮parser；c2新安全载体只原值+UNKNOWN，不合unsafe reader | 10237已exit0/03:08，旧03:13提醒去重 | ESCALATE raw/fee载体接受，闭环/可达/完整USD均UNKNOWN | REPORT-B8-1-LEG-INPUTS-R2-C2.md / T049 |
+| 2026-10-14T03:27:01Z | B8-3新route01真实historical fork CLI/kernel/实际reject路径，仍同4范围，补fullmanifest134列表 | warm /root/b8_tri_four_luna codex luna high资金路径例外，非作者审核待c2 | managed自动完成通知/03:30Z截止guard29116，实际RPC17/累计24（第17拒绝计入）余≤7，间隔≥1.05s | RUNNING不得当code/mock=真实fork，无签发/部署或新feed | specs/B8-3-HISTORICAL-FORK-ONE-R1-20261014.md / T048-T049 |

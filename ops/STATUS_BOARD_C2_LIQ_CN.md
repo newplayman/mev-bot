@@ -98,3 +98,5 @@
 - 2026-10-14T02:25:17Z B.8已按新范围启动联合表/≤5路线审计，medium0B失败后唯一high两实际wrapper88837/88838存活、02:41Z短单；10/16T06Z联合表/10/21路线表。历史净/常态尾部/自家可达分离，误差未知剔可达；仅冻结≤5后luna修tri/fork，不部署/新feed。
 
 - 2026-10-14T02:40:38Z B8-1实际9581eb2a/17SHA/6helper tests已核；autoFast、1000假名义额、C01849变化丢失导致联合/收益拒收。部分保留1320中425人口/probe61index3/11eq1；已接真实逐腿输入新medium98897至02:56Z，B8288838在途，不合错误脚本/不部署。
+
+- 2026-10-14T03:27:01Z B.8 compiler88b3私有test/5PASS/77源同已证；leg24b7 raw12/14unit/NONE_VALID0接受，仅carrier，经验上界与硬写repay拒收；新的route01 fork-only代码由luna至03:30，原4范围，生产不动。联合表/20美元闸仍UNKNOWN。
