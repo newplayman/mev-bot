@@ -485,3 +485,6 @@
 
 | 2026-10-14T09:08:58.632979+00:00 | T089 nevm G3两表接收PARTIAL | 各241唯一ID/授权与SVR241UNKNOWN，PRE_ORACLE边界/无出处成本断言修拒 | nevm待命，不派同spec新轮；原证全保 | REPORT-G3-NEVM-PARTIAL-ACCEPT.md |
 | 2026-10-14T09:08:58.632979+00:00 | T089 RESYNC失败现场实核 | 13样本/原头52589192 raw149 bound151，4095230 STOPPED/protectedok/gap2 | 一级09:01组合prep luna high只本地在跑，09:13脚本目标，未重启 | REPORT-T089.md |
+| 2026-10-14T09:21Z | T088 R8-R2最终代码验收 | c86基独立WT；worker17037/guard17036已exit0；sender SHA323b9f10 | 171/171全量+真实73响应fixture及冻结529 8/8矩阵PASS；198/300预算、min physical gap 1.048377s；只改离线代码/测试，host时钟±250ms/不跳变前提待root预飞 | ops/t2/c112/REPORT-T088.md |
+
+- T090 2026-10-14T09:30:14.138237+00:00：R8 physical counter拒0.654875/一级09:26准≤20行；组合4132611因monitor Path+str失败stop保，准修monitor后一次retry；G1/G3四R2实际54212/54241/54344/54417，09:50。

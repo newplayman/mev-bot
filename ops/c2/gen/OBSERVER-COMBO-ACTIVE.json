@@ -1,0 +1,35 @@
+{
+  "local": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-combo-root-7aea7de24ad34268ba50026043d79ab1",
+  "bundle": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-combo-root-7aea7de24ad34268ba50026043d79ab1/bundle",
+  "run_id": "observer-combo-b855de58e6234db3",
+  "remote_incoming": "/home/ubuntu/base/c112/observer/combo-incoming/observer-combo-b855de58e6234db3",
+  "remote_control": "/home/ubuntu/base/c112/observer/resync-control/observer-combo-b855de58e6234db3",
+  "sources": {
+    "gen_c112_base_shadow.py": "5ead5c44b7aa4c7b5e073fad12e9fec54fdcb49c1fc99f6841a50e37a0751f88",
+    "observer_paid_min.py": "044d7d9ea78c32b6f18887bca3dca02d5f7e74b05f23e58ba056c17a7903cb87",
+    "drpc_free_keyed_transport.py": "2e7f571e83e22c337bdbbe69ed451970e316f36d48cebf696cb989faa06dc62b"
+  },
+  "status": "FAILED_MONITOR_PATH_TYPEERROR_STOPPED",
+  "helper_sha256": "ca09021c7032df51f474450337f7de22a1d29980e518daa4187390964e593875",
+  "helper_source_sha256": "bc5a562d2e59cc2862d3ac02286dfd65edbc57b2ed39c233ee2de40c2ef79e4b",
+  "root_change": "Remove only monitor active_s1 failure; predeploy active_s1 guard remains; coexistence per existing authorization.",
+  "new_pid": 4132611,
+  "head": 52590185,
+  "target": 52590165,
+  "gap": {
+    "from_block": 52589045,
+    "to_block": 52590164,
+    "to_block_exclusive": 52590165,
+    "missing_blocks": 1120,
+    "range_convention": "half-open [from_block,to_block_exclusive)",
+    "reason": "operator-authorized RESYNC+FREEKEY; interval was not observed",
+    "status": "UNOBSERVED_STOPPED_20261014",
+    "recorded_at_utc": "2026-10-14T09:21:58.567871Z"
+  },
+  "monitor_pid": 4132965,
+  "sync_pid": 61140,
+  "failure_utc": "2026-10-14T09:22:20.996848Z",
+  "last_cursor": 52590166,
+  "gaps": 3,
+  "retry_authorized": "\u4e00\u7ea72026-10-14T09:26Z exactly once after monitor fix"
+}

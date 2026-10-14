@@ -236,3 +236,5 @@
 
 | 2026-10-14T09:08:58.632979+00:00 | T089 nevm G3两表接收PARTIAL | 各241唯一ID/授权与SVR241UNKNOWN，PRE_ORACLE边界/无出处成本断言修拒 | nevm待命，不派同spec新轮；原证全保 | REPORT-G3-NEVM-PARTIAL-ACCEPT.md |
 | 2026-10-14T09:08:58.632979+00:00 | T089 RESYNC失败现场实核 | 13样本/原头52589192 raw149 bound151，4095230 STOPPED/protectedok/gap2 | 一级09:01组合prep luna high只本地在跑，09:13脚本目标，未重启 | REPORT-T089.md |
+
+- 2026-10-14T09:30:14.138237+00:00 [ESCALATE] T090 R8物理发出闸残余已一级准小修；组合monitor误停已准一次重试。源与资金保护一致；未真实签发。

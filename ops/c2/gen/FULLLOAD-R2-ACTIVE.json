@@ -1,0 +1,38 @@
+[
+  {
+    "task": "g1-2-r2",
+    "model": "gemini-3.8-flash-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-2-R2-43434b5d-CN.md",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-2-r2-43434b5d",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-2-r2-43434b5d",
+    "guard_pid": 54207,
+    "worker_pid": 54212
+  },
+  {
+    "task": "g3-partial-r2",
+    "model": "gemini-3.8-flash-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-PARTIAL-R2-71a29f83-CN.md",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-partial-r2-71a29f83",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-partial-r2-71a29f83",
+    "guard_pid": 54236,
+    "worker_pid": 54241
+  },
+  {
+    "task": "g3-exit-r2",
+    "model": "gemini-3.8-flash-high",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-EXIT-R2-f47a3646-CN.md",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-exit-r2-f47a3646",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-exit-r2-f47a3646",
+    "guard_pid": 54336,
+    "worker_pid": 54344
+  },
+  {
+    "task": "g1-5-review-netretry",
+    "model": "gemini-3.8-flash-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-5-REVIEW-NETRETRY-307d35c0-CN.md",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-5-review-netretry-307d35c0",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-5-review-netretry-307d35c0",
+    "guard_pid": 54413,
+    "worker_pid": 54417
+  }
+]
