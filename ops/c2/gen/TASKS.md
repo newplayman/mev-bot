@@ -399,3 +399,5 @@
 | 2026-10-14T01:43:35.260612+00:00 | S0 pageprogress首验→R2 | medium39142真实quality失败STOP后1socket/HBfault吞/guard假关卡→high63315/guard63311 | 02:10Z，两轮上限/0network，不部署 | REPORT-T068.md / SPEC-S0-PAGE-PROGRESS-BOUND-R2-CN.md |
 
 | 2026-10-14T01:43:35.260612+00:00 | OBSERVER-PAID-TRACK-OFFLINE新scope | 一级明确离线准备，默认agy medium61682/guard61675 | 02:30Z，local18USD/新filekey/evidence failclosed；0net/不接入/不开户 | SPEC-OBSERVER-PAID-TRACK-OFFLINE-CN.md |
+
+| 2026-10-14T01:52:25.604784+00:00 | paid官方两商对照/选型覆盖 | root官方事实+Decimal数值断言；首字符串assert失败消息撤回 | T069正式重交；defaultdRPC disabled/local日1.9M+.57/月17/consoleproof先，不接入 | REPORT-T069.md |

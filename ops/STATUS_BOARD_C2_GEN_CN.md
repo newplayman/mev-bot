@@ -173,3 +173,5 @@
 | 2026-10-14T01:37:54.924571+00:00 | T067 | health_tick U26D真实ssh patch已批准落盘，cursor age+hb age分列；接paid offline/官方双商对照与S0验 |
 
 | 2026-10-14T01:43:35.260612+00:00 | T068 | S0 medium首验2实counter拒/high63315二轮；paid offline medium61682在跑，无provider proof不接；health修已批落盘 |
+
+| 2026-10-14T01:52:25.604784+00:00 | T069 | 官方对照现正式落盘，最新选型dRPC默认但禁用，日1.9M/月17强闸先key/socket，31d不靠日额冒月17.1 |
