@@ -590,3 +590,7 @@
 - 2026-10-14T21:19:16.690916+00:00 T083 一级21:20节流/21:22M4例外：42766保留原M4作者先20，无有效数停checkpoint不自动200；24%/09Z耗尽是一级口径非root实测；其他全agy medium先/luna仅关键真发送代码/≤10%停止派luna/不新会话不唤醒nevm。47631DONE报告、48736首SSL grpc2断流partial，原件/根复跑交新agy medium 54689 wrapper54683 guards[54698, 54699] hardguard54700截止2026-10-14T21:37:16.690916+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-delivered-stage-evidence-audit-20261014T211916Z/dispatch.json，RPC/SSH0。实际在跑2≤4。
 
 - 2026-10-14T21:20:01.992008+00:00 M4 18min CHECK复核：42766仍存活，不凭提醒判断已完成/停止；一级21:22明确保留例外，20块结果未交不宣有效数/不上200，后续20块n0停checkpoint报一级。新agy54689原件核验在途，root无复跑。
+
+- 2026-10-14T21:28:56.204918+00:00 RH-CREATE-NATIVE-QUAL-FRESH-R2 luna high：一级21:20允许关键CREATE送钱路径，沿既有部署UUID resume非新codex会话；新native资格首quality唯一R2，修完整模块SHA/钉N fresh/采样计时；actual=60813 launcher=60812 guards=60814/60815 deadline=2026-10-14T21:46:56.226465+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-native-qual-fresh-r2-20261014T212856Z/dispatch.json；本轮RPC/SSH0/0key/真实锁账签发部署/新feed，代码与mock交包，复跑agy。CREATE48/48与smoke16/16不重置。
+
+- 2026-10-14T21:30:26.752078+00:00 T084：54689已有107SHA审/反测exit0/20产物根SHA清单部分验；修正freshscope n0不必然KeyError/无依据路径白名单不采，module SHA绑定与钉N是真缺；smoke high断流但2raw正确N88659621/gas32767/BAD_LEG_COUNT，父16/16、NI同N UNKNOWN，不重跑/不第三轮。60813既有luna关键CREATE窄R2、42766M4例外在跑2≤4，旧CHECK非新派信号；0新codex会话/根复跑/RPC/真实签发/部署。
