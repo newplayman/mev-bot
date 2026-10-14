@@ -286,3 +286,5 @@
 - T113 2026-10-14T17:00:29.192542+00:00 [ESCALATE] 常设LIVE R2已写：P7纳入自动/无逐窗贴；回滚连续10或UTC日实费>$1停/UNKNOWN及成交净亏一次停；其余8授权段逐字同。20/30/50+累计350+40/亏10承K1、168h、四验版本免贴；前置未全PASS不可启动；0RPC/worker0，RH优先。
 
 - T114 2026-10-14T18:09:28.620611+00:00 [DONE] K1四行账d8663a62/旧186878d3/R5198复核0RPC收口。已实际派唯一luna high managed agent /root/probe_lite_sign_send_draft，新WT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o/base9ed4bc2c，B0+F-R1/2钱码，18:35目标；非钱独立/observer后排，不占RH/不LIVE。
+
+- 2026-10-14T20:25:11.326544+00:00 [ESCALATE] T117/T118/T120：K1已结算/新版b0-5f两轮部分；94+22子集与真实pool/K1反例核，新机dry输入缺/独立审未齐；U26D活但真实约2k落后/HB卡长追块，新机停；observer设计R2 high已派1槽不占RH，R5209/300，无LIVE。

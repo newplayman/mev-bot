@@ -52,3 +52,15 @@
 - T116 2026-10-14T18:53:59.190461+00:00 [DONE] 一级18:50K1事实已tmux实际送/t2已18:51核账d866收口，15接受/2拒已纠正；R5因t2额外403现199/300/不再请求。常设window10/21 18:48:53记，首版四验未PASS；唯一agy10054独立retry1在跑，之后moneyR2+observer。新机新stage3eb/e94输入缺0RPC实复证，不冒称dryPASS。
 
 - T117在途 2026-10-14T18:57:03.511246+00:00 first independent medium10054(网络重试1)print timeout14min/exit0但REPORT/RESULT缺、counterfixture error exit1，质量PARTIAL/不ACCEPT；root真K1+合成asset反例已核。唯一luna high managed /root/probe_lite_sign_send_draft 实际R2派，OUTs1-live-b0-fr-r2-m5ybst4h，19:20目标；之后独立high窄审+observeragy设计。window用户10/21 18:48:53固定/R5199原账，不占RH/无LIVE。
+
+- T117 2026-10-14T19:18:51.915377+00:00 [ESCALATE] 两轮b0/5f frozen，safe94+pre22同SHA、不含Anvil16；4 auto-cleanup偏差机械修复保原证；agy high guard50317/worker50329独立已起。root真pool9RPC确Slipstream2000，R5208余92；HB真producer5条补，设计下一单槽，RH不占/无LIVE。
+
+- T118在途 2026-10-14T20:01:27.720368+00:00 一级19:59 U26D urgent，真实0RPC只读collector已起、agy medium guard98442单槽急诊5min。允许SSH read-only/no secret；恢复仅root核后按原样预授权，observer设计后续单槽，RH不占。钱码b0冻结/高审无REPORT先不ACCEPT。
+
+- T119在途 2026-10-14T20:09:17.841847+00:00 observer一页design实际派agy medium guard8369/7min，head6s/LIVE3/HB30+全成本CU+真producer反例，无部署/key/RPC/SSH。本线1不占RH。U26Durgent部分收口纠正cachedhead真lag约2k，保持原599177跟链，无盲重启。
+
+- T119质量轮2 2026-10-14T20:21:56.465941+00:00 agy flash-high guard17063/单槽，medium8370配额算术接受/完整成本拒，R2只文档+0RPC数字翻转，产物/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-design-r2-high-2_yuulc0；7min硬限，不占RH/不部署。
+
+- T118 2026-10-14T20:23:20.075896+00:00 [ESCALATE] root真实头纠正medium缓存91假警；599177保原活/cursor52607939/HBage954，长窗543/1136.640s=0.4777 b/s/dRPC错误+1，无盲重启。R5209余91。报告T118；设计high17063在跑，本线1。
+
+- T120 2026-10-14T20:25:11.326544+00:00 [ESCALATE] 钱码两轮b0/5f partial：高审50329无REPORT/8审ImportError，94+22接受子集；root真K1+asset反例翻转/真Slipstream golden1正3负1缺raw，新机同SHACLI缺crashstate0RPC拒；独立/golden/full dry未全PASS。R5209余91；下个新scope输入自举只读诊断待设计R2完成即派，非第三同spec。
