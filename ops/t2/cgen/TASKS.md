@@ -74,3 +74,5 @@
 - T122在途 2026-10-14T20:39:12.347989+00:00 T121 medium22272质量首验REJECT-1：无观测window/旧锁却pausedfalse初始化拒、test常量自等未跑，字段定位部分留。新high第二质量轮guard28349/7min//Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-r2-high-88kwsw3h，只文档+真源码局部反例，0RPC/key/生产，本线1不占RH。
 
 - T123 2026-10-14T20:54:35.676962+00:00 [ESCALATE] 首次输入两轮PARTIAL/high28350无报告+后台扫描终止，root真构造5例+实K1 hash/fee过，bootstrap live仍UNKNOWN；不第三同spec。下一新scope observer真实fresh钱码 codex luna high managed /root/s1_live_observer_fresh_gate 已实派，baseb0/WT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-observer-fresh-code-jadyhgif/worktree，30min；native通知无伪PID/本线1不占RH/0RPC生产。
+
+- T124 2026-10-14T21:04:45.628091+00:00 [ESCALATE] luna fresh新scope初版在途：root纠正缺gap默认0/已记账gap被当须回填/最终head==GPO误用/预key配置钱包主体回归；首94+22前台4errors待trace，未冻结。作者整改，目标21:23全测；本线1/0RPC生产/R5209，不启LIVE。
