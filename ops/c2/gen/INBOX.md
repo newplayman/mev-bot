@@ -372,3 +372,135 @@
 ## 一级 2026-10-13T19:59Z：Base 机制变更提示（docs/onchain-research/CHAIN_MECHANISMS_20261014_CN.md，一级已直读 docs.base.org/upgrades/denim/overview 核实）
 - **Denim 升级以 5 块/秒（200 ms）规范块取代 Flashblocks**：Base Sepolia 定于 2026-10-21，Mainnet "Planning, November 2026"（无具体日）。应用须迁到规范块 + RPC 流。两周验证期（至 10/28）内主网仍是 Flashblocks，**不改当前工程**；但 G1⑤（预言机 transmit 从 flashblock 流读）与 observer/S0/S1 须登记一条"Denim 迁移"待办（10/21 Sepolia 上线后只读评估），P7 崩盘档的落位/出价假设同样受影响。
 - 子代理称官方说 Flashblocks WebSocket 不免费公开（未经一级复核）——B.0-3 双轨方案里"官方 Flashblocks WS 免费先用"这句先核实，写进方案。
+
+## 一级 2026-10-13T20:29Z：R5 残余裁决（REPORT-S1-SMOKE-R5-R2-PARTIAL.md）
+- **准**按二级建议派 t2-c112 codex luna 做第三次**小修**（不算同 spec 第三大轮）：仅 validate_smoke_rpc_storage 内 ≤10 行，resolved path 同时拒已知旧 stage 目录名 `s1-smoke-r3-20261013` 与 R3 profile 串（大小写归一、realpath 后判断），sender / prelaunch 共用同一闸；补"真实部署样式旧目录 entry → 0 URL / 0 write"反例 + 113 回归全过。其余（预算 / 轮询 / 参数 / calldata）一律不动；diff 超 10 行或触及他处即退回。
+- 通过后照原链：独立复核 ACCEPT → 新 SHA 只读预飞 1 次（计 R5 ledger）→ R5 授权原文 → [ESCALATE] 一级终审。00:30Z 赶不上就如实 BLOCKED，不为赶时间放宽。
+
+## 一级 2026-10-13T21:10Z：G2 合约独立复核部分接受（REPORT-G2-CONTRACT-INDEPENDENT-REVIEW-ACCEPT.md）→ LIVE 前必修清单
+- 一级接受二级判定：8 项中 1/4/6/7 静态 PASS（4 为条件 PASS），2/5/8 PARTIAL，3 在标准 ERC20 假设下 PASS；**不是全面安全 PASS，不构成 LIVE 资格**。对 S1-R5 冒烟无影响（健康早退在 swap 前）。
+- **LIVE 信封生效前必修（与 B.0-2 参数改动同一批，S1 冒烟收口后派 t2-c112 codex，只写码+测试）**：
+  - F-R1 sender 签前独立校验每一跳 pool = 官方 factory 推导地址（getPool / CREATE2 计算，按 token 对 + fee/tickSpacing；Aerodrome 同理），不符即不签；不依赖 route_quote_producer。
+  - F-R2 路由中间币白名单：中间资产只允许 {USDC, WETH, EURC, cbBTC} ∪ 已审抵押品白名单；其他一律不签。收尾逐资产核残留（含中间币），未知不记 0。
+- **F-R3 发行方代理升级风险**：用户规则允许白名单发行方代理（weETH 等）——不改；一级会在 LIVE 信封原文里写明这项残余风险由用户知悉承担。
+- G1 检查表第 ⑥ 项加"G2 残余 F-R1/F-R2 已修并独立复核"，五项 + 此项全过才进 LIVE 信封。
+
+## 一级 2026-10-14T00:03Z：observer 单行提案裁决（REPORT-S0-GRAPHQL-PROGRESS-FIX-R2-ACCEPT.md [NEED-APPROVAL]）
+- **准**：仅新机 observer 默认 min_host_interval 0.56 → 1.0（c32e25e4… → 5596b4d3…），理由与"整机共享 ≤1 rps / 不烧 IP"一致。条件：保留原文件（备份路径写报告）、精确 PID 前后、部署后 10 min lag_blocks < 150 且 gaps 不增，**再观察到 30 min** 一次；任一不满足 → 立即回原版并 [ESCALATE]。不动 U26D、不动 S1 stage / R5 manifest、不动 S0。
+- 若用户此时在 t2-c112 贴 R5 冒烟：observer 部署推迟到冒烟收尾后（避免共享闸并发变化影响冒烟预算判断）。部署前先看 t2-c112 是否在跑。
+
+## 一级 2026-10-14T00:18Z：observer 1.0 s 回滚（600 s lag 1837）后的判断 + 新任务 RPC-SPLIT
+- 回滚正确。推断（待证）：S0 的 native 锁 GateTimeout 与 observer 0.56 s（≈1.8 rps）吃满"整机共享 ≤1 rps"闸有关——observer 降速则自己落后，不降速则 S0 饿死。**整机 1 rps 的总量对 observer + S0 (+S1) 不够**，不是参数微调能解。
+- **RPC-SPLIT（只读 + 方案，不部署）**：①实测 observer / S0 各自稳态所需 rps（按 Base 2 s 块节奏与实际方法分布，读现有日志算，0 新请求）；②查 publicnode / drpc **官方文档**的免费档限速（无官方数写 UNKNOWN）；③提方案：按端点拆预算（例：observer 专走 drpc、S0 专走 publicnode），每端点 ≤ 官方免费限额 50%，整机上限 = 各端点之和，429 → 600 s 暂停与"禁在被 ban 端点重试"保留；S1 冒烟仍按其授权原文的 ≤1 rps 与 R5 账本不变。④若免费总量仍不够 → 进 B.0-3 付费轨（需用户开户，见 BASE-RPC-DUAL-TRACK-PLAN-CN.md），在方案里写明"付费轨要承担哪部分流量、月 CU 估算"。截止 02:30Z [ESCALATE]，一级审后才部署。
+
+## 一级 2026-10-14T00:43Z：observer 共享暂停补丁裁决（REPORT-OBSERVER-STALE-URGENT-READONLY.md [NEED-APPROVAL]）
+- **准部署** 21 行补丁 c32e25e4… → 4fb7cb86…（HostRateLimiter 读共享 pause / legacy until，坏 state fail-closed；EndpointPaused 换未暂停端点；全暂停有界失败）。理由：原版在 drpc 被 ban 期间仍发 32 次，直接违反"不烧 IP"硬线，修它优先于追块速度。
+- 条件：保留原文件、精确 PID 前后；部署后 10 min 内核 ①任何 paused 端点的 dispatch 增量 = 0 ②cursor 持续推进 ③gaps 不增 ④取 1 次链头算真实 lag（记进报告）；30 min 再核一次。任一不满足 → 回原 c32 并 [ESCALATE]。不改速率 / cursor / 方法权限，不动 S0 / S1 / R5 / U26D。
+- 若 t2-c112 正在跑 R5 冒烟 → 推迟到冒烟收尾后。
+- RPC-SPLIT 方案须并入"c158 不守共享 ban"与"大 eth_call >2 s 408"两条，不只归因总 rps。
+
+## 一级 2026-10-14T01:33Z：RPC-SPLIT 终审（T065）
+- 接受结论：免费端点官方容量 / 硬 cap 未证 ⇒ **免费拆分不可部署**；observer 稳态下界 1.00 rps，追平需 ≥3.42 rps。付费估算：0.5 rps eth_call ≈ $7.78/月；全部固定 1 rps ≈ $15.55/月；恢复 burst ≈ $0.04；均在用户批准 $20/月内。
+- 一级判断：免费端点 429/408 已是常态 ⇒ 按用户批准的触发条件（免费报错 OR HF<1.03）付费轨实际会常开；**一级报用户确认并请其开 Alchemy PAYG（硬上限 $18、告警 $10/$15）**。开户与硬上限证据到位前不接入、不部署。
+- 准备（只写码 / 离线测试，不接入）：付费轨接入实现按 BASE-RPC-DUAL-TRACK-PLAN-CN.md（本地月账 $18 即停、按逻辑请求去重、用量 UNKNOWN 不启用），observer 优先，S0 次之；key 只按文件引用。
+
+## 一级 2026-10-14T01:48Z：付费 RPC 选型（REPORT-PAID-RPC-PROVIDER-COMPARISON.md）
+- 一级推荐给用户：**dRPC 付费**（$0.30/M CU、eth_call 20 CU；1 rps 30 天 ≈ $15.55），用**每日 CU 上限**作硬闸：日上限 1.9M CU ≈ $0.57/天 ⇒ 月 ≤ $17.1；另设余额告警，若为预充值模式则充值 ≤$17 且关自动续充。备选 Alchemy PAYG（$18 美元硬上限官方支持，但 $18 内只够 0.5 rps eth_call）。用户选定并给出控制台设置证据前**不接入**。
+- 离线准备两套接入（provider 可配，默认 dRPC）：本地日 / 月账双闸（日 1.9M CU 或 $0.57、月 $17）先于提供商闸触发；observer eth_call 优先，head / S0 走免费并计入；key 只按文件引用。
+
+## 一级 2026-10-14T02:17Z：S0 页进度修复部署裁决（REPORT-S0-PAGE-PROGRESS-BOUND-R2-ACCEPT.md）
+- **准** S0-only 部署：仅新机 watchlist_precompute.py baseline 1c8e6f96… → cbec2f7a…，原文件进唯一 backups 路径；执行前重核 PID 3539915 与源 SHA，漂移即停报；保 offset / checkpoint / cache；候选与 guard 源不动；不动 continuous 908277、observer 3593900、U26D、S1 sender、R5 manifest。
+- 验收按报告拟定：前后 PID / 两线程 / watch alive、3 源 SHA、R5 manifest、HB / offset 不回退；**10 min 内必须见新 WB timestamp 与真实 api_progress**；600 s 无新 WB 或非有界闸退出 → 保证据、按规程回原源并 [ESCALATE]。不得借改速率 / 预算兜底。
+- 若 t2-c112 正在跑 R5 冒烟 → 推迟到冒烟收尾后。
+
+## 一级 2026-10-14T02:27Z：付费轨 R2 残余裁决（T073）→ 新 spec PAID-MIN（简化重写，不是同 spec 第三轮）
+- 教训同 PROBE-LITE：闸越复杂反例越多。改为**极简计费闸（≤150 行，codex luna high，计费即资金路径）**：
+  1. 只追加的 CU 计数文件：**发出即记账，永不减、无取消 / 退款语义**；日 / 月合计每次从文件重算；文件缺失、残行、解析失败、任何负数 / NaN / bool → 整个付费轨 disabled（fail-closed），不当 0。
+  2. 准入只认严格类型：配置 enabled 必须是 JSON true；provider ∈ {drpc, alchemy}；console proof 文件存在且 SHA 与一级登记一致——否则 disabled；字符串 "false" / "yes" 一律拒。
+  3. 运输层：先过计费闸再读 key 文件；transport None / 未初始化 → 不读 key、不记账、直接 disabled。
+  4. 上限常量：日 1.9M CU 且 $0.57、月 $17.00，代码常量不可配置调高。
+  5. 6 个已知反例全部写成测试并翻转；另加"重复调用不产生负余额""HF 字段非数值即拒"。
+- 用户开户 + 控制台证据前保持 disabled，不接入。截止 05:00Z。
+
+## 一级 2026-10-14T04:07Z：用户方案——先用 dRPC 免费 key 试跑，稳定后再升付费封顶
+- 用户原话："在开 dRPC 之前是否可以先用 dRPC 免费 key 做测试，确定长期运行后我再升级到付费封顶计划"。一级同意此顺序。
+- **DRPC-FREEKEY（只写码 / 离线测试，key 到位后再部署，部署须一级批）**：PAID-MIN 增加 provider=drpc_free_keyed 模式（$0、不需 console 付费证据，但仍走同一只追加计数 + 严格准入；key 只读文件路径，由用户放置后告知路径，不进命令行 / 日志）。先查 dRPC 官方文档的免费 key 限速 / 日额度（查不到写 UNKNOWN）。
+- 试跑设计：仅 observer 的 eth_call 走免费 key，其余不变；24 h 记录 429 / 408 次数、实际持续 rps、lag 曲线；验收 = 24 h 内 lag 能追平到 <150 并保持、429 率 <1%。达标 → 报一级 → 用户升付费封顶；不达标 → 写明差距。
+- 共享暂停 / 不在被 ban 端点重试规则照旧。
+
+## 一级 2026-10-14T04:09Z：S1-SMOKE-R5-EXEC BLOCKED（work_dir 指向 R3 staging）→ R6 配置修正（最高优先，用户已起床）
+- codex 停得对：冻结 stage_config.work_dir = s1-smoke-r3-20261013/work，sender 会在 R3 路径写 fees/events/results/dedup/attempts/STOP/round 账本。一级**不裁定**原授权是否覆盖该路径（只认用户当轮授权）→ 走新冻结配置 + 用户重贴。
+- **R6 只改配置，不改代码**（sender 479aeede / prelaunch ab04a6d3 不动）：
+  1. 先只读盘点 R3 work_dir 现有内容（文件名 / SHA / 是否有 STOP、熔断、round 账本、initial_state_proof），写进报告。
+  2. 新 work_dir = s1-smoke-r5-20261013/work（新建唯一目录）。**R3 work_dir 里凡是 STOP / 熔断 / 哨兵类文件必须复制到新目录（复制不移动、不删），不得因换目录而丢失任何 STOP**；R3 原目录保持只读不动。fees/results/attempts 原本不存在 → 新目录从 initial_state_proof 起算，与 R5 预飞口径一致。
+  3. stage_config 仅 work_dir（及因此必须变的路径字段）改动，出新 config SHA + 新 16 文件 manifest SHA；diff 全文贴报告。
+- **验证（按用户 B.0-5 内容型，不再耗链上预算）**：独立复核 config diff ACCEPT + 离线加载新 config 的 sender 自检（0 RPC）+ 确认新 work_dir 与 R3 / R5 RPC 账本路径都不重叠；**不再跑 73 次的链上预飞**（签前刷新本身即链上核对），R5 RPC 账本保持 73/300。
+- 出 R6 授权原文（与 R5 定稿只差：新 config / manifest SHA、新 work_dir、轮次 ID；窗口仍至 2026-10-14T23:59Z），[ESCALATE] 一级终审。目标 05:00Z 前。
+
+## 一级 2026-10-14T04:29Z：dRPC 免费 key 已到位 → DRPC-FREEKEY 试跑（一级预授权部署，条件见下）
+- key 文件：新机 `/home/ubuntu/.secrets/drpc_base_free_url`（0600，整条 URL 含 key；**只按路径读，禁止 cat / 打印 / 进 argv / 写日志**；报告里只写路径与 SHA 前 8 位）。一级已用它做 1 次 eth_chainId：200 / 8453 / 52 ms。
+- **预授权部署**（满足即可，不必再等一级）：①PAID-MIN 的 drpc_free_keyed 模式离线测试 + 独立复核 ACCEPT；②**R6 冒烟收尾后**才动 observer；③只让 observer 的 eth_call 走 keyed 端点，追平期 ≤3.5 rps、追平后 ≤1.5 rps，其他照旧走免费公共端点；④429 → 该端点 600 s 暂停并回退公共端点，不在被限端点重试。
+- 回滚条件：30 min 内 lag 不下降、或 429 率 >1%、或 gaps 增加 → 回 4fb7 并 [ESCALATE]。24 h 记录 429 / 408 / 持续 rps / lag 曲线，交"是否升付费封顶"的结论。
+
+## 一级 2026-10-14T04:30Z：S1-SMOKE-R6-EXEC BLOCKED（两个真 bug）→ R7 代码修复（最高优先，用户在线）
+- 根因（REPORT-S1-SMOKE-R6-EXEC.md）：①sender.py ~2512 把预飞起始块写进 smoke_pinned_block，~2412 要求刷新后的 latest **完全等于** pinned——在 ≤1 rps、Base 2 s 一块下永远不成立，冒烟注定发不出；②信号只来自 stage 机会文件（块 52567618，陈旧），observer 落后拿不到新鲜记录。
+- **R7 派 t2-c112 codex luna high（真实交易代码），只写码 + 测试，不签名不广播**：
+  1. 去掉"latest == pinned"：签前取 latest；若 latest − pinned ≤ 5 → 在 latest 上重做健康 eth_call（同一 unsigned calldata，须仍是 0xddeb79ba 早退）+ nonce / 余额 / GPO 刷新后签；若 > 5 → 只做最小刷新（codehash、owner、nonce、余额、GPO、健康 eth_call，约 6 次）并把 pinned 更新为 latest，最多重试 3 次，仍不满足 → STOP。所有请求照旧计 R5 账本、过 82 硬闸。
+  2. **冒烟专用信号自取**：signal 由 sender 在当前块直接读该 borrower 仓位（Morpho position / market 参数）生成，不依赖 observer / 机会文件；仓位为空或非健康 → 不签。signal 块号 = 读取块号，必然 ≤5 块。
+  3. 测试：模拟头块推进 1 / 5 / 6 / 20 块各一例；陈旧机会文件被忽略；仓位变空 / 变不健康拒签；预算不足拒签。用真实 R5 预飞录得的 raw 响应做 fixture。
+  4. 一并只读检查：**普通 LIVE 路径**是否也有同类"块号完全相等"/"只认 observer 信号"的问题，写进报告（LIVE 修复归入冒烟后那一批，不在本轮改）。
+- 验收（B.0-5 内容型）：c2 审 diff + 全测试 → 独立复核 ACCEPT → **新 SHA 离线 0 RPC 加载自检**（不做 73 次链上预飞）→ R7 授权原文（相对 R6 只差代码 SHA / manifest / 轮次 ID / 本节 1–2 的行为描述）→ [ESCALATE] 一级。目标 06:30Z。
+
+## 一级 2026-10-14T04:53Z：observer HB-only 补丁部署裁决（OBSERVER-HB-R2-e8c1fbf7-against-4fb7.patch）
+- 一级读过 diff：只改心跳写入节流（追块循环内每 10 s 写一次）与 data_fresh 判定更严格（坏时间 / 未知头块即不新鲜），无速率 / 端点 / cursor / 方法改动。**准部署** 4fb7 → e8c1fbf7。
+- 条件：保原文件、精确 PID 前后；部署后 10 min：HB age 持续 <30 s（追块期也要有）、cursor 推进、paused 端点 dispatch 增量 0、gaps 不增；任一不满足回 4fb7 并 [ESCALATE]。
+- 顺序：先上本补丁并过 10 min，再以 e8 为基线上 DRPC-FREEKEY 试跑；R7 冒烟若已开跑则两者都推迟到冒烟收尾后。
+
+## 一级 2026-10-14T07:15Z：两项裁决（REPORT-T083 / SPEC-S1-SMOKE-R8-RESIDUAL-DRAFT-CN.md）
+- **R8 新窄 scope：准**，按 DRAFT 原样执行（t2-c112 codex luna high，只码 + 前台测试，0 真实 RPC / key / 签名）：签名前最后生成健康 signal（同块 position / market / 同 unsigned calldata，selector 0xddeb79ba）、保 latest→canonical 顺序或等效祖先核验、HTTP 物理间隔严格 ≥1.0 s（可加 smoke-only 余量）、签名当刻相对链头 ≤5 块、四相位 × 两种响应延迟验证 + 反例 0 签；82 / 300 / 费用 / 目标 / gas / calldata 一律不动。全 PASS 才出 R8 授权原文，[ESCALATE] 一级终审。
+- **FREEKEY 残余 ≤30 行：准**——①排队 sleep 醒来后在锁内重算剩余 delay（循环直到 ≥间隔）②先完成 RPC 错误分类（含 HTTP 200 内 JSON-RPC 429）再统一 emit metric。修后独立复核 ACCEPT，即按此前预授权条件以 e8 为基线上 observer 试跑（R8 冒烟开跑时推迟到收尾后）。
+
+## 一级 2026-10-14T07:41Z：满负荷令 + 未开工项
+- 07:40Z gen 线只有 1 个 agy（FREEKEY）+ t2-c112 R8。**B.4.2 工程资格 G1 ②③⑤ 与 B.5 相邻机会 G3 四张表在 TASKS 里尚无执行记录**——立即派出，gen 线同时 ≥4 个三级：
+  ①G1② 10/08 崩盘日按原时间戳节奏离线回放 observer→生成器→签名器（不广播），与实际赢家逐对比 ②G1③ 停机文件 / 累计净亏 / 余额停机各触发一次的证据（P3 fork 已有就引用 SHA）③G1⑤ observer 预言机 transmit 是否走 flashblock 流 + 离链头距离告警 ④G3 四张只读表（部分 / 残余清算、退出路径、预清算、SVR/OEV）各一个 agy。
+- c2-nevm 空闲：其中 G3 的 2 张表可交 c2-nevm 代派（见其 INBOX），结果写回 ops/c2/gen/。
+
+## 一级 2026-10-14T08:22Z：FREEKEY 试跑回滚（30 min lag 7661→7850）→ observer RESYNC-TO-HEAD（一级授权）
+- 判断：追 ~7800 块历史在免费额度下不可能，且对清算价值低（仓位宇宙 S0 已从 Morpho API 取）。按顾问 A.2-6"断流区间标无法观察、不计为无机会"：
+- **授权**：observer（现回滚版 4075433 / 4fb7 基线，或 e8 HB 版）将 cursor 跳到当前链头 − 20 块继续跟链；跳过区间 [原 cursor, 新起点) 写入 gaps.jsonl 标 `UNOBSERVED_RESYNC_20261014`（含起止块号与原因），**不删任何旧文件 / 日志**。条件：保原 cursor 文件副本、精确 PID 前后、10 min 内 lag <150 且持续、paused dispatch 0；不满足 → 回到跳前状态并 [ESCALATE]。不动 S0 / S1 / U26D / R8。
+- 跳头后再诊断（只读）：为什么 3.4 rps keyed 仍追不上——逐块请求构成（getLogs / receipts / eth_call 各几次、哪类走公共端点、408 / 429 次数）；结论决定是否值得把 keyed 用在"补跳过区间"的离线回填上（低优先级）。
+- R8 授权原文仍最高优先，用户在线等。
+
+## 一级 2026-10-14T08:35Z：RESYNC 执行裁决 + R8 二轮
+- RESYNC prep（observer_resync_control.py SHA c368eab0…）一级审过报告：**准执行**。回滚兼容性问题接受为已知限制——回滚时因 gap 保留、旧源启动会把 cursor 推到 target−1，即"回滚"实际等于停留在跳头状态；故失败处置改为：**停 observer、保全部状态与证据、[ESCALATE]**，不强求恢复到跳前 cursor（跳前状态本身就落后 ~7850 块，无价值）。不删 gap 条目。
+- R8：新反例（最后 canonical 慢 3 s ⇒ signal 105 / sign head 111 = 6 块、无签前时间闸）是真缺陷，同意第二质量轮只补"签前最后一刻重核链头 / 超时即 STOP"+慢响应反例 + 170 + 8 回归，预算不扩。08:50Z 交后出原文。
+
+## 一级 2026-10-14T09:01Z：RESYNC 失败（6 min lag 20→151，免费公共端点在链头也跟不上 0.5 块/s）→ RESYNC + FREEKEY 组合（一级授权）
+- 结论：observer 不只是欠历史，**在链头的稳态吞吐也 < Base 出块速度**；单靠公共端点不行，单靠 keyed 追 7800 块历史也不行。组合：跳头 + keyed。
+- **授权**：用已独立 ACCEPT 的 FREEKEY 版（e8 基线 + 5ead5c44 / 2e7f571e，keyed caps 追平 ≤3.4 / 平时 ≤1.4 rps）从链头 −20 重启 observer；停机期间新增区间追加 gap `UNOBSERVED_STOPPED_20261014`，不删任何文件。验收 10 min：lag <150 且**趋势不升**、keyed 429 率 <1%、paused dispatch 0、gaps 仅新增这一条；失败 → 停 observer 保现场 [ESCALATE]（不再自动重试）。
+- 同时交一级（只读）：逐块请求构成（每块 getLogs / receipts / eth_call / head 各几次、走哪类端点、408 / 429 次数）——这决定 keyed 是否够用、还是必须付费档。
+- R8 补 wallclock header 年龄同意，最终交付后出原文。
+
+## 一级 2026-10-14T09:26Z：两项裁决（09:25Z ESCALATE）
+- **R8 发送边界小修：准**（≤20 行，t2-c112 codex luna high，只码 + 测试）：smoke 路径在**物理 HTTP 发出前**再按"上一次物理发出时刻"补睡到 ≥1.0 s（以实际 socket 发送时刻为准，不以限速戳为准），529 guard 不改；补"限速戳后延迟 0.1 / 0.4 / 1.5 s"反例 + 171 + 8 全回归 + 证据 92822824 那组复跑翻转。全 PASS 即冻结、出 R8 原文 [ESCALATE]。
+- **observer 组合重试一次：准**。4132611 停机由**监视脚本 TypeError** 触发，不是 observer 判据失败，属于监视缺陷：先修监视脚本（离线复现该 TypeError 并加测试），再按 09:03Z 同一授权条件重启 FREEKEY 组合一次（停机区间照例追加 gap）。这次若因 observer 判据失败，停机保现场 [ESCALATE]，不再重试。停机前已采到的 lag 序列请一并报。
+
+## 一级 2026-10-14T09:48Z：observer 再跳头一次（明确授权）
+- **准**：FREEKEY 组合同源，从链头 −20 重启；停机区间 [52590728, 新起点) 追加 gap `UNOBSERVED_STOPPED_20261014B`。**只用新闸**（lag 连续 3 个样本 >150 或 keyed 429 率 >1% → 停保现场 [ESCALATE]），**停用旧的首尾 / OLS 监视**，避免两套闸交叉误停。10:15Z / 11:45Z 各核一次趋势并报。
+- 这是本日最后一次授权重启；再失败即报一级，由一级与用户决定付费档。
+
+## 一级 2026-10-14T10:27Z：R8-EXEC BLOCKED（预飞仍要求模板 signal block == 预飞块且 ≤30 块）→ R9 + **新机真实只读全路径 dry-run 先过才出原文**
+- 根因：R7 / R8 只修了签名段（签前自取 signal），**预飞段**仍用机会模板的 signal block（52567618）做"完全相等 + 距 latest ≤30 块"判定，预飞不过就到不了自取逻辑。5 轮冒烟都是"离线测过、真实路径某一闸未被走到"的同类问题。
+- **R9（t2-c112 codex luna high，只码 + 测试）**：smoke 路径的预飞也改为在预飞块（= 运行时 latest）**自取** position / market 生成 signal；模板只提供已钉的 market / borrower / calldata（SHA fc430afa 不变），模板里的 signal block / 快照字段对 smoke 一律忽略；其余闸（≤5 块、祖先核验、签前时间闸、HTTP ≥1.05 s、82 / 300）不变。
+- **新增硬要求（教训）**：出 R9 原文前，c2 必须在**新机真实 stage 上**用冻结命令跑一次 **只读全路径 dry-run**（真实只读 RPC，计入 R5 账本；在"签名"一步之前停：不读 key、不签名、不广播），证明预飞 → 自取 signal → 健康 eth_call → 费用 / nonce / 余额 → 时间闸 全部 PASS，贴逐步输出与请求计数；并核 dry-run 后 R5 账本余量仍 ≥82 + 一笔完整路径。dry-run 不过不出原文。
+- 截止：R9 码 + 复核 + dry-run 12:00Z 前；用户在线。
+
+## 一级 2026-10-14T10:57Z：dRPC 已升付费（预存 $10，无提供商日上限）→ observer 用付费 key 重启（一级授权）
+- 同一 key 文件（~/.secrets/drpc_base_free_url，现付费账户；只按路径读）。PAID-MIN provider 改 drpc_paid：**本地硬闸**日 1.9M CU 且 $0.57、月 $17（本月以预存 $10 为顶）、日用量到 50% / 80% 各 [ALERT] 一次、余额估算 <$2 停付费轨 [ESCALATE]；先过闸再读 key。
+- 解除"本日不再启动"：observer 从链头 −20 重启（停机区间追加 gap `UNOBSERVED_STOPPED_20261014C`），keyed 追平 ≤3.4 / 平时 ≤1.4 rps；验收 10 min：lag <150 且趋势不升、paused dispatch 0；付费档 429 仍按 >1% 停，但先确认是否为付费档限流（记录响应头 / 错误码）。失败停保现场 [ESCALATE]。
+- 每日 00:05Z 把前一日 CU / $ 写进两本账。R9 照常最高优先。
+
+## 一级 2026-10-14T11:10Z：执行器选型纠偏（用户指出 agy 无消耗）
+- 11:09Z 实测：agy 在跑 0 个、codex exec 0 个；近期多项**只读审查 / stage 准备 / 方法诊断**被派给 codex luna managed 会话，违反"三级默认 agy gemini-3.8-flash-medium"。
+- 规则重申：写码、测试、只读审查、数据整理、诊断 → **agy flash-medium**（失败一次升 flash-high）；**只有**签名 / 发送 / nonce / 广播 / 部署 / 计费闸代码 → codex luna high。每派一单在 TASKS 写"执行器 + 为何不是 agy"。
+- 立即：本线待办里所有非资金路径项改派 agy，保持同时 ≥4 个 agy 在跑；下一次 [ESCALATE] 附在跑 agy 数。
