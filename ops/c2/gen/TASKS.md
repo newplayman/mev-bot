@@ -429,5 +429,17 @@
 
 | 2026-10-14T04:57:42.424742+00:00 | T080 HB-only获准部署 | 3593900→3861218/e8，sync13540；监视13545至05:05:17Z | 10min待验，条件失败回4fb7；FREEKEY待HB通过后以e8集成 | REPORT-T080.md |
 
+| 2026-10-14T05:09:45Z | S1-SMOKE-R7根复核完成 | worker 91099已退出；守护90142观察到提交；commit 3f100b1150d4 | 全量166/166 PASS、0RPC自检PASS；不预飞/不签发/不部署；REPORT-S1-SMOKE-R7.md | SPEC-S1-SMOKE-R7-CN.md |
+
 | 2026-10-14T05:08:58.083082+00:00 | T081 HB10min根验收 | 46点/554.8s，末602.6s；age0.044–13.591/cursor+138/gaps1；pause未触发0完整窗 | 保3861218/e8，非真lag跟头PASS；报告动态pause缺证 | REPORT-T081.md |
 | 2026-10-14T05:08:58.083082+00:00 | T081 FREEKEY运输首拒→R2 | medium13回归过/4实反例成立，真实质量失败升agy high22473/guard22469 | 独立e8基线WT至05:40Z，全测+独立复核后再试跑，未部署 | REPORT-T081.md |
+
+| 2026-10-14T05:12Z | R7代码验收状态澄清 | 代码/测试/根复核已完成（commit 3f100b1150d4，166/166，0RPC自检）；R7真实smoke尚未启动，sender/preflight/reconcile均0次 | HB-only观察窗为并行事项，不构成R7发送放行；FREEKEY仅在HB 10min过验后以e8集成 | REPORT-S1-SMOKE-R7.md |
+
+| 2026-10-14T05:14Z | R7验收并行状态更新 | HB10min收口保3861218/e8；46点age<13.6s、cursor+138、gaps1、pause未触发 | FREEKEY首轮真实反例拒收、升high，未生产接入；R7 smoke仍未启动 | REPORT-S1-SMOKE-R7.md |
+
+| 2026-10-14T05:18Z | S1-SMOKE-R7 R2窄修开工 | Luna High Codex PID 32118；退出守护 PID 32119；独立 WT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c112-s1-smoke-r7` 分支 `c112/s1-smoke-r7-r2` @3f100b1150d4 | 仅>5缺health pin闸、真实73响应fixture回放+逐RPC≤1rps submit/mock-sign测试；不做RPC/key/sign/send/deploy | 截止06:30Z；证据 `/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-r7-20261014/r2-root-4c472a3c-9533-4711-93bc-ba9fd42e3125/` |
+
+| 2026-10-14T05:18Z | R7 R2 worker有效PID更正 | codex exec实际PID 32464/session 87035，Luna High；守护shell PID 32648/session 67994；独立WT分支 `c112/s1-smoke-r7-r2` @3f100b1150d4 | 初次nohup启动的stdin重定向覆盖prompt、进程未执行任务，PID 32118/32119无效；无代码变更。现以前台会话正确启动 | 截止06:30Z；证据目录仍为 `.../r2-root-4c472a3c-9533-4711-93bc-ba9fd42e3125/` |
+
+| 2026-10-14T05:20:45.371580+00:00 | T082 C2 R7独立首拒覆盖t2全测完成口径 | 3f100b11/166回归与根7过但>5缺health+13synthetic非真golden；新73真raw已核 | R2窄修已queue，首32118/32119空输入退出，操作重试待实PID；06:30原文 | REPORT-T082.md |

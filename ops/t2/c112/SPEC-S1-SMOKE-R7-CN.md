@@ -13,3 +13,7 @@ unattended, do not ask Proceed. Execute the full task now; a plan alone is a fai
 
 ## 用户本会话补裁：公共与 keyed 速率口径（2026-10-14）
 S1 公共轨维持原共享 ≤1 rps；observer 的 dRPC keyed 端点为独立 namespace，追平 ≤3.5 rps、平时 ≤1.5 rps。S1 不使用 keyed、不计入 keyed 调度，keyed 不计入公共 1 rps。dRPC 公共与 keyed 同族共享 429 暂停。此条仅明确已有双轨限速口径，不抬 S1 预算/签前硬闸、不授权签发。R7 授权原文按此表述；免费 key 试跑准备照常。
+
+## C2 REJECT-1 第二质量轮窄修（2026-10-14）
+独立luna high拒3f100b11：>5分支1656–1691缺health eth_call却更新pin，补同unsigned calldata当前块selector=0xddeb79ba后才更新pin，失败0签发；max3/82/300不抬，新最坏RPC数实算。root7/0.025s过不等于通过。原13fixture实来自R5C合成fixtures/publicnode20:31Z，不是实际73drpc20:47Z，别伪标真golden，保留改口径。真正R5预飛录制root只读copy73SHA核已可用：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-r7-20261014/c2-review-2f89555ce78e45e298f195ec6a8efc4d/real-r5-recording-stream-c042b3b1a9a24361bd1cb59b7aa92f93/r5-raw、r5-http-requests.jsonl、provenance.json，0新链RPC。不用SSH/真实key。以真实录制响应回放成功核心健康路径，可将回放clock设为录制UTC但不改响应字节；position/market若没有真实录制应明确合成边界，不伪造录制数据。新fixture新目录，不删除旧13条。
+补逐物理RPC推进clock/Base2s-block/公共≤1rps的submit→signmock正例，非固定heads/仅helper，证明限速下不又注定过期；>5/reorg/health失败仍STOP。不放宽5块/跳guard。只同作者codex luna high第二轮窄修+全量回归，06:30原文目标不变，完成即交最终SHA/全测/资源/最坏请求trace。未新SHA授权不按R6执行；LIVE仍只读。
