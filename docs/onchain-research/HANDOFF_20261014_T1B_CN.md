@@ -30,3 +30,11 @@
 3. RH：盯 R2-NEXT；10/15 12Z 检查点；10/16 02Z 请顾问；10/16 04Z 裁决。
 4. N-E 07Z 终裁核收 → 填待命登记表。
 5. 上下文 ≥60% 即写下一份交接。
+
+## 5. 补记（2026-10-14T01:44Z）——待用户醒后处理 / 决定
+1. 贴 R5 冒烟授权（t2-c112）。
+2. 轮换 AMD tunnel 凭据（V006），改文件 / 环境变量引用。
+3. Base 付费 RPC：RPC-SPLIT 终审——免费拆分不可部署；observer 稳态 ≥1.00 rps、追平 ≥3.42 rps；**$7.8–15.6/月是 dRPC CU 算式，Alchemy 实价未证**；等 c2-gen 出 dRPC vs Alchemy 对照（价格 / 提供商侧美元硬上限 / Base 方法）后一级给推荐，用户开户 + 设硬上限。observer 共享暂停补丁 4fb7 已上线（paused dispatch 0），但净落后在扩大（0.43 < 0.5 块/s），Base 实际失明。
+4. RH feed 录制扇出设计（影子 A/B 前提）：`ops/c2/liq/R2-NEXT-FEED-FANOUT-DESIGN-C2-CN.md`，改 / 不改。
+5. RH feedguard 快恢复方案（`ops/c2/liq/REPORT-FEED-DROP-C2-20261014.md`）：自 15:50Z 共 8 次缺口 622 s，今晚两次占 607 s；方案 = 合格首败 30 s 重试一次、之后 ≥300 s、整机滚动每小时硬 6 / 软 4、任何 4xx 永久停；可省 ~540 s / 两次。涉及"不烧 IP"硬线 → 用户定。
+- health_tick U26D 行已改为读 U26D 真实 observer（c2-gen 落盘）。
