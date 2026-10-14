@@ -1,0 +1,8 @@
+[DONE] R8紧急版本冲突已0RPC实核消除；最终仍2fcfc956/5917a293，2250仅作SUPERSEDED候选保留。
+
+实际UTC 2026-10-14T10:15:39.348547+00:00。唯一当前R8授权版本：commit2fcfc956c9f7fcce87c1b364844bd6a7ff4f34dc / sender5917a293b7a6d7130f3eeb4ba70fc5a049c3ed835b83db34e7c985928892fe85。一级10:06终审原文ACCEPT不改，二级未开批/无签发，待用户本人贴。
+新机唯一冻结stage /home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b；manifest7206e1309fb757b48ed9b6e4588ebaa7f6f7dc7ca9797d60dcfcb8a8c6135665。root10:11:48.474276Z真实SSH0RPC复核sender/manifest全SHA吻合、16pins错误0、configad9aeec2...不变，RPC73/300且预算SHA5f93478f...、work仍空；原文与stage一致。actual proof /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-r8-final-freeze-0d84b5723714428890652ba9c13cd985/version-conflict-remote.stdout/stderr/exit。
+2250ae1cc923e5aa46c959f3bdf1d7ca431bdc92 / sender ae32044fe0de46eb432f1ffb67e8f899eebf8eb05ae7bde508fb0873f795811e 为t2并行重复physical实现（18+/1-，reported min1.0176），没有当前授权效力。保提交/测试证，不删除、不回退其branch；标SUPERSEDED_DO_NOT_EXECUTE，不替换stage、不改已终审原文。已queue明确停改/唯一绝对执行入口（stage/tools/base_liq/sender/sender.py）与config_path，版本锁S1-SMOKE-R8-FINAL-VERSION-LOCK.json。新版候选不因后提交自动升级授权。
+协调缺陷如实：为赶关键路径root在t2旧消息队列header反复收口期间并行派同窄scope独立luna，后t2原queue也起同类worker。root10:05通知最终选2fc但t2后续又报2250，造成审阅歧义；现在单一版本锁，两个候选都保真证，不让较晚时间戳替代授权SHA。任何实际SHA不匹配仍不签。
+172/172 full实168.46s、8/8真实529mock矩阵/min1.050014s/signlag<=5/198预算、delay0.1/0.4/1.5各过，原0.654875反例最终1.054289翻转。独立review先因别DB无5395 object范围未证；root从实际t2WT gitshow5395导出SHA d51edd89基线，review独立字节diff11+/1-后ACCEPT，产品只smoke物理循环/锁，普通LIVE/guard529/资金参数/目标/5块/82/300无变；真实73fixture未改，旧失败/build缺失证保，新外置forge产物不入提交。
+production venv加载10:03:22Z0RPC/0key/0writePASS（未经用户授权smoke拒绝）；仅sender/test_sender两pin改、14原R6保持。全部只静态/本地mock；实际冒烟完成仍须用户授权后至少1笔真实上链与15块/费用/L1/余额收尾，不能称已冒烟PASS。

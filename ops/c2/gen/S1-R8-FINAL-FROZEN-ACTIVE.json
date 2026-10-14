@@ -1,0 +1,69 @@
+{
+  "utc": "2026-10-14T10:00:38.270682+00:00",
+  "stage": "/home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b",
+  "pins": 16,
+  "manifest_sha": "7206e1309fb757b48ed9b6e4588ebaa7f6f7dc7ca9797d60dcfcb8a8c6135665",
+  "sender_sha": "5917a293b7a6d7130f3eeb4ba70fc5a049c3ed835b83db34e7c985928892fe85",
+  "config_sha": "ad9aeec2f27d5be30cbab1a809f550f898f515afd03f21bedcb8c1f30e0d43b7",
+  "budget_used": 73,
+  "budget_sha_unchanged": "5f93478f9158cc52d471b3d818becc0ff39582868d6d7e15844e52325307f2b8",
+  "work_files": [],
+  "changed_pins": [
+    "tools/base_liq/sender/sender.py",
+    "tools/base_liq/sender/test_sender.py"
+  ],
+  "previous_stage_unchanged": true,
+  "commit": "2fcfc956c9f7fcce87c1b364844bd6a7ff4f34dc",
+  "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-c112-r8-physical-prep-ba75d51c18814044a9a5ab2becbbceb9",
+  "local_evidence": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-r8-final-freeze-0d84b5723714428890652ba9c13cd985",
+  "status": "FINAL_FROZEN_OFFLINE_PASS_AUTH_ESCALATED",
+  "offline_load": {
+    "utc": "2026-10-14T10:03:22.959286+00:00",
+    "offline_load_selfcheck": "PASS",
+    "allowed_readonly_architecture_checks": [
+      "stdlib-file-b-python-binary"
+    ],
+    "network_events": 0,
+    "key_open_events": 0,
+    "ledger_write_events": 0,
+    "unauthorized_smoke_rejected": true,
+    "sender_sha": "5917a293b7a6d7130f3eeb4ba70fc5a049c3ed835b83db34e7c985928892fe85",
+    "config_sha": "ad9aeec2f27d5be30cbab1a809f550f898f515afd03f21bedcb8c1f30e0d43b7",
+    "derived_work_paths": {
+      "stop_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/SEND_STOP",
+      "breaker_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/circuit_breaker.json",
+      "fees_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/fees.jsonl",
+      "events_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/events.jsonl",
+      "results_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/results.jsonl",
+      "dedup_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/dedup.jsonl",
+      "attempts_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/attempts.jsonl",
+      "crash_tier_ledger_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/crash_tier_ledger.jsonl",
+      "s1_state_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/s1_state.json",
+      "opening_balances_file": "/home/ubuntu/base/c112/staging/s1-smoke-r5-20261013/work/opening_balances.json"
+    },
+    "rpc_budget_sha_unchanged": "5f93478f9158cc52d471b3d818becc0ff39582868d6d7e15844e52325307f2b8",
+    "work_dir_existing_files_unchanged": true,
+    "actual_symlink_or_overlap_rejected": true,
+    "chain_preflight": "NOT_RUN",
+    "rpc_budget": {
+      "authorized_at": "2026-10-13T19:54:00Z",
+      "last_at_monotonic": 185537.75065241,
+      "limit": 300,
+      "previous_profile": "S1-SMOKE-EXEC-R3-20261013T1352Z; readonly",
+      "profile_id": "S1-SMOKE-EXEC-R5-20261013T1954Z",
+      "reserved_signing": null,
+      "schema": 1,
+      "used": 73
+    }
+  },
+  "auth_text": "ops/c2/gen/S1-SMOKE-R8-USER-AUTH-TEXT.md",
+  "round_id": "S1-SMOKE-R8-FINAL-20261014-5917a293",
+  "independent_review": "ACCEPT after SHA-bound 5395 baseline byte diff11+/1-",
+  "first_level_review": "ACCEPT \u539f\u6587\u4e0d\u6539 2026-10-14T10:06Z",
+  "superseded_candidate": {
+    "commit": "2250ae1cc923e5aa46c959f3bdf1d7ca431bdc92",
+    "sender_sha256": "ae32044fe0de46eb432f1ffb67e8f899eebf8eb05ae7bde508fb0873f795811e",
+    "status": "SUPERSEDED_DO_NOT_EXECUTE_CURRENT_R8_AUTH_DOES_NOT_COVER"
+  },
+  "version_reverified_utc": "2026-10-14T10:11:48.474276Z"
+}

@@ -1,0 +1,18 @@
+{
+  "commit": "2fcfc956c9f7fcce87c1b364844bd6a7ff4f34dc",
+  "sender_sha256": "5917a293b7a6d7130f3eeb4ba70fc5a049c3ed835b83db34e7c985928892fe85",
+  "stage": "/home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b",
+  "manifest_sha256": "7206e1309fb757b48ed9b6e4588ebaa7f6f7dc7ca9797d60dcfcb8a8c6135665",
+  "manifest_path": "/home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b/r8-final-frozen.json",
+  "config_sha256": "ad9aeec2f27d5be30cbab1a809f550f898f515afd03f21bedcb8c1f30e0d43b7",
+  "round_id": "S1-SMOKE-R8-FINAL-20261014-5917a293",
+  "execution_entrypoint": "/home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b/tools/base_liq/sender/sender.py",
+  "config_path": "/home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b/stage_config.json",
+  "superseded": {
+    "commit": "2250ae1cc923e5aa46c959f3bdf1d7ca431bdc92",
+    "sender_sha256": "ae32044fe0de46eb432f1ffb67e8f899eebf8eb05ae7bde508fb0873f795811e",
+    "status": "SUPERSEDED_DO_NOT_EXECUTE_CURRENT_R8_AUTH_DOES_NOT_COVER"
+  },
+  "status": "FIRST_LEVEL_ACCEPTED_USER_PASTE_REQUIRED_NO_C2_SEND_APPROVAL",
+  "remote_16_pins_reverified_utc": "2026-10-14T10:11:48.474276Z"
+}

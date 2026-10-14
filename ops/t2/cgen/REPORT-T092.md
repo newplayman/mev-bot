@@ -1,0 +1,13 @@
+[DONE] R8紧急版本冲突已0RPC实核消除；最终仍2fcfc956/5917a293，2250仅作SUPERSEDED候选保留。
+
+实际UTC 2026-10-14T10:15:39.348547+00:00。唯一当前R8授权版本：commit2fcfc956c9f7fcce87c1b364844bd6a7ff4f34dc / sender5917a293b7a6d7130f3eeb4ba70fc5a049c3ed835b83db34e7c985928892fe85。一级10:06终审原文ACCEPT不改，二级未开批/无签发，待用户本人贴。
+新机唯一冻结stage /home/ubuntu/base/c112/staging/s1-smoke-r8-final-20261014-a48b595b；manifest7206e1309fb757b48ed9b6e4588ebaa7f6f7dc7ca9797d60dcfcb8a8c6135665。root10:11:48.474276Z真实SSH0RPC复核sender/manifest全SHA吻合、16pins错误0、configad9aeec2...不变，RPC73/300且预算SHA5f93478f...、work仍空；原文与stage一致。actual proof /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-r8-final-freeze-0d84b5723714428890652ba9c13cd985/version-conflict-remote.stdout/stderr/exit。
+2250ae1cc923e5aa46c959f3bdf1d7ca431bdc92 / sender ae32044fe0de46eb432f1ffb67e8f899eebf8eb05ae7bde508fb0873f795811e 为t2并行重复physical实现（18+/1-，reported min1.0176），没有当前授权效力。保提交/测试证，不删除、不回退其branch；标SUPERSEDED_DO_NOT_EXECUTE，不替换stage、不改已终审原文。已queue明确停改/唯一绝对执行入口（stage/tools/base_liq/sender/sender.py）与config_path，版本锁S1-SMOKE-R8-FINAL-VERSION-LOCK.json。新版候选不因后提交自动升级授权。
+协调缺陷如实：为赶关键路径root在t2旧消息队列header反复收口期间并行派同窄scope独立luna，后t2原queue也起同类worker。root10:05通知最终选2fc但t2后续又报2250，造成审阅歧义；现在单一版本锁，两个候选都保真证，不让较晚时间戳替代授权SHA。任何实际SHA不匹配仍不签。
+172/172 full实168.46s、8/8真实529mock矩阵/min1.050014s/signlag<=5/198预算、delay0.1/0.4/1.5各过，原0.654875反例最终1.054289翻转。独立review先因别DB无5395 object范围未证；root从实际t2WT gitshow5395导出SHA d51edd89基线，review独立字节diff11+/1-后ACCEPT，产品只smoke物理循环/锁，普通LIVE/guard529/资金参数/目标/5块/82/300无变；真实73fixture未改，旧失败/build缺失证保，新外置forge产物不入提交。
+production venv加载10:03:22Z0RPC/0key/0writePASS（未经用户授权smoke拒绝）；仅sender/test_sender两pin改、14原R6保持。全部只静态/本地mock；实际冒烟完成仍须用户授权后至少1笔真实上链与15块/费用/L1/余额收尾，不能称已冒烟PASS。
+[ESCALATE] observer本日最后重启4160360已经10:02:54Z按新keyed429>1%闸正确STOP保：最终36physical、429=1(2.7778%)、408=2、success33；新watch4166510亦退出，最后两fresh lag29/25，不是lag>150或旧OLS误停。cursor52591392/gaps5/SHA b40cc937...保，源5ead/core044d/transport2e7不变，S0保护源/PID不动。授权重启次数0，10:15/11:45运行核N/A，付费档后续由一级/用户定。
+09:49最后jump head52591021→target52591001，gapB[52590728,52591001)273块，原gaps4→5，CU478行9560续用无reset。raw gap status base UNOBSERVED_STOPPED_20261014+gap_label B；INBOX规范后缀B通过独立append-only gap_status_annotations.jsonl及opcontrol gap-B-status-annotation.json追加，原gaps行不改/不删，计数不重复。
+新watch source9fd1d96e...经root补每30s必head避免浮点调度漏fresh、全局请求账、legacy pause dict兼容；新闸3fresh>150/429>1%，checkpoint10:15/11:45仅趋势、没有首尾/OLS停；公共drpc暂停期间dispatch冻结实证、keyed同族避让。实际纯readonlyhelper试飞事件SHA，公开头请求依共享guard，不用key2/S1预算。后续诊断不部署。
+三级watch报告错误覆盖历史REPORT-T057；root保误写和HEAD原文到本轮唯一证路径，并仅新增原历史前缀和误写隔离段，原文/误写字节皆保留、不删除。此违规记账不抹去5mock实证，所有新report需open x+新唯一名；T057不是新watch验收报告。
+下一T093；本报告没有授权真实资金动作。

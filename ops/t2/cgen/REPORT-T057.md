@@ -8,3 +8,18 @@ root独立反例：复原并核c32e25e4ad5a36b9077ad431a75455e19ae114cbf8b1eb1ff
 需批原因：既有00:03预授权仅default.56→1.0与条件回滚，原c32已在跑；本补丁改共享暂停读取/合法回退逻辑，属于不同生产变更。具体patch+源码+测试已可审。未获新一级批准不应用、不盲重启或清ban，观察与RPC-SPLIT审查继续。
 全部原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-stale-urgent-ad8bf127866144e4b33400a28d45ec60：readonly-1/2.stdout/stderr/exit、independent-readonly-summary.json、c158-verified-original.py、pause-counter-v2.stdout/exit、observer-pause-review-proposal.py/.patch、proposal-test.stdout/exit、proposal-safety.*。无资金/私钥读取/签发/改端点配置/U26D操作。
 RPC-SPLIT14267已退出，接下来立即验方法统计/官方限额适用范围与预算；high21324活性二轮继续01:00Z。对RPC-SPLIT必须补入“c158共享ban缺口”和大eth_call超2s408，不把全部问题只归总rps。下一T058。
+
+
+## 三级误用历史报告路径的内容（原样保留，不属于T057原任务）
+
+[DONE] 已准备 detached watchdog v2 与离线模拟测试，未连接生产、未读密钥、未部署或发起 RPC。
+
+交付位于外置盘唯一准备目录 `observer-resync-freekey-combo-prep-28336908-a330-45e8-af55-1e239e435bcf-pj7a992j`：`detached_watchdog_v2.py`、`test_detached_watchdog_v2_mock.py`、`WATCHDOG-METADATA-V2.md`。v1/v2旧控制文件保留未改。
+
+Watchdog 对已有 observer 做 detached 监视；每 30 秒轮询，fresh head 走 host_rpc_guard，滚动请求上限 120/h。头请求失败只记 UNKNOWN/age-bound；固定 10:15Z 与 11:45Z 记录趋势，不作为停机条件。只有连续 3 个 fresh raw lag >150 或 keyed HTTP 429 严格 >1%触发 observer-only stop；source/protected pins、PID argv、gap 快照和 pause dispatch 变化仍是完整性硬停条件。方法计数没有真实数据时标 UNKNOWN。
+
+验证：`python3 -m unittest -v test_detached_watchdog_v2_mock.py`（5/5通过），AST parse、CLI `--help`通过。测试覆盖连续超阈停机、UNKNOWN重置连续计数、429/新增gap停机、raw/age-bound分离，以及累计 CU ledger 字节不变。
+
+SHA-256：script `ce4bf126a5d5649fd00bf0d7761c3995c5c17583483186de097e88063989b103`；tests `1f19d8a72d396eb868f9d083d90c25694457fb3696b660d5bcceffbd7be926cd`；metadata doc `148cdf1b3dc357bc6cc36c27973c7fd609bfa9f95842674d48f61d1215ebe834`。
+
+由 root 生成绑定实际 active run 的 metadata（特别是 PID/profile/cursor/source pins、gaps_sha256、现有累计 metrics 与 rate state）后审查并决定是否启动；本 agent 未启动监视器。
