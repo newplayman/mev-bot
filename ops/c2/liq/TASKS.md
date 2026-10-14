@@ -325,3 +325,7 @@
 | 2026-10-14T03:45:19Z | B8已验载体人口底表新scope，route/pool/hook/stock/in_sample分母、收益三视图UNKNOWN，不重开LEG parser | agy gemini-3.8-flash-medium首档，新WT liq/b8-certified-population-20261014 baseef7c1980 | actual39967/exit39968/deadline39969至04:02:46Z；前台wait session8115保存原exit | RUNNING零RPC/新feed/资金，只聚合小原件 | specs/B8-1-CERTIFIED-POPULATION-TABLE-R1-20261014.md / T050 |
 
 | 2026-10-14T03:46:48.134114+00:00 | 人口单PID纠正：39967为agy-cpa shell，actual agy39975/proxy39971（仅known PID comm） | c2按launcher子PID查安全字段，无args或凭据值 | 已TERM提醒39968/39969，新actual退出守护41211/截止41212；04:02:46Z不变 | RUNNING；原dispatch保留追加correction，不停止模型或生产 | T050 / actual-pid-correction.json |
+
+| 2026-10-14T04:05:39Z | population16063600已证3189/1320与样本425；stock751非527，覆盖/冲突/静态缺失表质量FAIL | medium实际有产物，唯一flash-high R2 | actual47886（shell47878/proxy47882），exit48745/deadline48746至04:15:18Z；R1残提醒41212仅TERM | RUNNING R2零RPC，原计数partial | REPORT-B8-1-CERTIFIED-POPULATION-R1-C2.md / T051 |
+| 2026-10-14T04:05:39Z | route01 14265/2b07机械真实借款/3腿/还款核，23raw/92local/84AMD/独立solc全同；gas/net UNKNOWN | 非作者luna独立review7c700728 ACCEPT机械/REJECT复用；c2再编译原0.14s/40MB | 原模型完成，23/24余1关闭，旧04:00CHECK去重 | PARTIAL机械执行证据接受，不生产合入/部署 | REPORT-B8-3-ROUTE01-EVM-R1-C2.md / T051 |
+| 2026-10-14T04:05:39Z | route01 guarded harness R2唯一out/预算与response闸/原23golden/机械与经济分离 | 新/root/b8_route01_guarded_harness_r2_luna codex gpt-6-luna high资金/fork例外，无转派 | managed自动交付+deadline guard54741至04:22Z | RUNNING新WT/零RPC/不动生产，不第三轮此harness | specs/B8-3-ROUTE01-GUARDED-HARNESS-R2-20261014.md |
