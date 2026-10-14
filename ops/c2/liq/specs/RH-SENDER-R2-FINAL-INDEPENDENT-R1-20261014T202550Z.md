@@ -1,0 +1,12 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+一级19:44 T035已由用户本人在t2贴、窗口19:38:20Z到10/21 19:38:20Z不重置；这不授权你或c2签发。R2封版SHA5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b勿改。一级19:06所有发送经济闸改native wei/minProfit固定余2e13WETH，不依USD报价。利润留contract，withdraw禁。research默认agy medium，18min交原stdout/exit/manifest/中文REPORT≤30行，不能只有计划。
+你是非作者，R2最终source已冻结。新审查标的MAIN ops/c2/liq/rh-send-framework-r2-20261014T200535Z-981efedd/sender_r2e.py SHA98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262，manifest-final-v2.json 298项；只snapshot到自己新路径，不改作者。只读PROBE原件/R2授权5358cf6c；现场key/签发/生产锁/SSH/RPC预算0，仅本机mock+原件审查。
+先delete scan（mkdtemp保留），核298sha原件与15作者原unit，独立重跑关键mock拒例和至少1完全mock create成功链 prepare→flock→signerFactory→单official URL→null receipt轮询→15canonical→code/owner/PM→native exactdelta/nonce+1→settle；mock无法到达要原异常file:line，不硬写PASS，不读取real key。所有生产Path/网络都mock重定向到本机唯一temp，仅test signer fake，不真实测试签名；要测keymode用明确假值，不打印fake key。
+根已见两必查：prepare_create line234缺STOP文件就BLOCKED但live297任何存在就STOP，空file prepare通过live又停，无正常状态；line258 prepare_create_tx函数未定义（ASTfunc列表没有），有资格时调用必NameError。不能把metadata临时filledqual当非作者ACCEPT，只作为unit触达验证。Readonly阻断是真实有意义但不是生产可执行路径。
+审verify_bundle真实内容/ACCEPT角色/sender版本binding而不只immutable合约SHA；签前fresh sample时戳在读完10RPC后才设不能冒真实quoteage；锁获取在最早动态prepare之后是否race；ReadRpc新burst使用同out重新从rpc01命名可能覆盖既有证据并触WriteFileExists；canonical_wait 60reads是否仍受ReadRpc limit48不同计数提前阻；smoke/arb明确未实现仅默认拒，不称三/四验ready。 submit raw签名已由future用户授权日志append但本轮不执行，submit no retries/fallback、429/4xx停/rawtxhash合法64hex校验。
+跨日费用parse_ledger reset/doublecount/pending未知/nonEOA共享账bootstrap真实来源，root9读新证在codex-t2/c2liq/root-bootstrap-reconcile-20261014T202255Z/readonly.stdout（只public安全字段）：所有旧188journal nonce256/257<current318已消费，不能将尾部UNKNOWN直接当当前未决；也不能C006stateempty当共享future0。原8178metadata用错ops/t2/cliq/REPORT-T035.md旧研究报告，真正授权在ops/t2/liq/REPORT-T035.md。停止哨兵新旧路径并集存在即STOP且不能拿另一文件作ready，不读任何secret内容。
+结论逐项通过/缺/代码FAIL，REPORT≤30行/file:line，原testsstdout/exit/manifest及原件重算数。它已经两轮部分，根不能第三轮同spec，你只交review找阻断点供一级新范围裁，不修作者、不催t2。
