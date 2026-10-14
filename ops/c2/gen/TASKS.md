@@ -365,3 +365,5 @@
 | 2026-10-14T00:02:41.314666+00:00 | S0 GraphQL R2两轮部分收口 | high82782退；root6行安全小修/独立39+counter过 | af4c851b；一级预授权3410663→3539915，监视99642；报价待新HB/整机率UNKNOWN，observer单行待一级 | REPORT-T051.md |
 
 | 2026-10-14T00:11:50.711647+00:00 | observer单行部署 | 一级00:03Z准/先核t2无R5在跑 | 3209830→3548368/5596；sync4601/守护4907；00:17:39与00:37:39条件未证，不达回滚ESCALATE | REPORT-T052.md |
+
+| 2026-10-14T00:13:38.073193+00:00 | G1应用流R2两轮收口 | high88701退；root17行审版/独立6+3counter | PARTIAL；raw14/16MiB/exclusive已证，ABI无pin UNKNOWN；纯offline，不第三不部署 | REPORT-T053.md |

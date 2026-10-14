@@ -24,3 +24,5 @@ F-R3按用户现行发行方代理许可：不新增“一律排代理”过滤�
 2026-10-13T22:15Z 更新：④medium831首10安全替身测过但实际candidate1→0/坏ledger接受/缺collateral算HF0拒收，未合未生产；high21343/guard21339同R2、最新S0 a1fd3663基准、23Z。S0已换3410663，21点649s两线程与offset推进证实，但GraphQL排队仍阻塞quote；不是G1全量评估已PASS，见T044及两验收报告。
 
 2026-10-13T22:53:38.751136+00:00 ④两轮部分接受4173ff15/30行二级修，默认关闭未部署；10专题与13反例过、完整127有基线既有1失败，未资格PASS，独立覆盖分母UNKNOWN。②medium52025只读审计原节奏与实际生成/签名入口、真实fb证据；S0报价阻断诊断high52009，两槽23:30Z。
+
+2026-10-14T00:13:38.073193+00:00 G1⑤应用流R2两轮PARTIAL：真raw14=12head+2ACK/0FB，未证ABI UNKNOWN；根17行审版6测+3schema反例翻转/16MiB有界拒绝/无覆盖过，不生产/不transmit资格PASS。REPORT-G1-APPLICATION-STREAM-CAPTURE-R2-ACCEPT.md。
