@@ -1,0 +1,12 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+一级19:44 T035已由用户本人在t2贴、窗口19:38:20Z到10/21 19:38:20Z不重置；这不授权你或c2签发。R2封版SHA5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b勿改。一级19:06所有发送经济闸改native wei/minProfit固定余2e13WETH，不依USD报价。利润留contract，withdraw禁。research默认agy medium，18min交原stdout/exit/manifest/中文REPORT≤30行，不能只有计划。
+非作者只读新范围：给生产sender补本UTC日同EOA已花gas与未决/信封起始账初始化证据，不写签名/发送/计费闸代码，不改现有生产账或风险配置。作者R2已另luna3019，不改作者任何目录。
+现阻断：不能新建非空文件当累计0。用户T035窗口2026-10-14T19:38:20Z–10/21同刻，EOA0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A/RH4663。真实链上快照18:46与19:59 latest=pending318；native1.868e15wei。旧PROBE-LITE61笔当时nonce257–317，需从真实原receipt+header证最后317交易timestamp是否在UTC0前，和本轮current nonce318核；证明zero-outgoing需要旧最后nonce317存在/receipt成功链上canonical/headerUTC属于之前天+当前无codeEOA nonce=318，不能仅本地状态为空就宣称今日gas0。若317在本日则取本日本EOA所有连续nonce的原件/fee求和，缺任一UNKNOWN；禁止扫描全链/暴量RPC。
+窗口累计：18:46nonce318历史早于T035，t2 REPORT-T035没有发送，并现nonce318且无pending，原T035预飞+链证可以支持窗口内零EOA已发送，但共享C006/raw journal未决也要核同account/sourceSHA/state。从现有公开C006 config路径引用与wrapper state/timed-journal末已登记数据读安全非secret，查已知scope的SEND_START未决/terminal；不读key/credential/secrets值，不宽ps。wallet probe-wallet.lock只读inode/holder字段，不取放锁，不能宣称将来无人发。
+本机相关原件：main ops/t2/liq/REPORT-T035.md；codex-t2/c2liq/rh-standing-wallet-mutex-20261014T190514Z/ root auditB提供C006具体源配置摘要；main PROBE61归档路径可rg --files 在ops/c2/liq/或既有codex-t2/liq下用文件名probe_joined_61/receipt/settlement找到，不遍历home秘密；不要把一条missing file当已花0。费用严格gasUsed*effectiveGasPrice，gasUsedForL1不双加，利润contract余额不抵native费用。
+允许prod ubuntu@18.188.1.151只读known产物+新own evidence stage，SSH ~/.ssh/aws-rh.pem文件引用、不进key内容；节点仅prod HTTP172.31.20.134:8547免费。本任务≤16只读RPC子项/16MiB/单2MiB/≥1s，每请求预登记/responsehash与bytes/UTC，429/4xx停，不外部付费/key2、不新feed/nodeSSH。prod进程<128MiB，Mac<300MiB；缺历史source不用升级预算。key/sign/send/部署0，不碰真实nonce状态。
+18min交readonly-bootstrap.json（本UTC日spent_wei或UNKNOWN、信封spent_wei或UNKNOWN、pendingReservations或UNKNOWN、连续revert/日revert费用或UNKNOWN，所有值带原件SHA与起点/UTC日，不伪造empty合格字段），manifest/原响应/tests只数学与边界反例，中文REPORT≤30行。就是证据，不改变生产账状态；供root审与luna后续安全解析，不自己给t2执行指令。
