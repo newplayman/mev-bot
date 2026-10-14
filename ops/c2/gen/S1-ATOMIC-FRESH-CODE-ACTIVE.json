@@ -1,0 +1,13 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-fresh-code-i8qa1fb3",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-fresh-code-i8qa1fb3/worktree",
+  "base": "e58ea6c093cfb69608090d62d060cae0c30e08df",
+  "branch": "codex/s1-atomic-fresh-i8qa1fb3",
+  "executor": "existing /root/s1_live_observer_fresh_gate gpt-6-luna high",
+  "utc": "2026-10-14T23:07:22.009126+00:00",
+  "status": "DISPATCHED_EXISTING_MANAGED_AGENT",
+  "scope": "primary A ExecutionStateEvidence fresh gate only; offline code",
+  "real_rpc_limit": 0,
+  "future_primary_dry_rpc_limit": 24,
+  "completion_watch_pid": 26103
+}
