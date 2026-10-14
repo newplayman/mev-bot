@@ -1,0 +1,9 @@
+[DONE] T093：observer逐块构成已报；G1②/G3两轮部分收口，R8唯一冻结维持2fc/5917，t2已观察用户贴授权、执行仅由t2负责。
+
+实际UTC 2026-10-14T10:25:37.086427+00:00。新增交付 REPORT-OBSERVER-METHOD-COMPOSITION-ACCEPT.md：每成功处理块1逻辑getLogs+至少1MC eth_call，receipt仅Morpho事件块按块缓存/按txfallback；head每outer poll，feed_logs_enabledfalse。actual per-block/provider-method HTTP记录不存在，明确UNKNOWN、不用endpoint totals冒数；第二试keyed84/0err，B最后36/1x429/2x408，分母各自独立。
+关键机制已源证：公共drpc同族pause会让FreeRouter直接None→eth_call退公共；keyed独立namespace不代表绕过共享pause，32physical行长期不增与drpc冻结raw一致。实际caps3.4/1.4而非构造器默认3.5/1.5；head age>=30 returnsNone会落normal，但本轮<150本来normal，不能单归因降频或说付费保证解。给一级的方法仪表只是方案，未部署生产。
+G1②网络回退luna77416交actual406事件预检/trace，root实读counts：generator406、state_slot406、decoded_state0、causal_quote0、timestamps0、templates0、STATE_MISS406/mock_sign0；summary978236c4.../406trace核。缺历史输入不启动600s，更不拿future52503707quote当10/08历史输入；REPORT-G1-2-R2-PARTIAL-CLOSE.md收口，不第三同spec。不是策略证伪/资格PASS。
+G3部分/残余原CSV604c5d86... root2472rows/2221positions/85multi/336pairs/median1165.5blocks/winnerchange213=63.3929%、执行30仅2pairs(delta991857/987399)；同tx合并数277，与按market+borrower+txblock的事件数421区分。HF/净利润2472UNKNOWN。纠原报告数字，不以少样本开发或证伪。R2high54241只search被harness退杀、无新交，不冒PASS也不第三轮。退出R2独立认可30/241/20列/地址映射与源码缺PT/4626能力；无raw类别/instantDEX/资本0断言拒、能力UNKNOWN。REPORT-G3-PARTIAL-EXIT-R2-CLOSE.md已写，nevm两表T089无重复。
+R8版本紧急冲突已10:11实核且T092提交7648523d：唯一2fcfc956/5917a293/newstagea48b/manifest7206；2250/ae320SUPERSEDED且不可替stage，原文10:06一级ACCEPT不改，172/8及0RPC自检、73预算/work空证保，二级没开批或签发。现在tmux只读观察t2用户本人贴授权并开始准备；此属t2操作，不让c2拿外部pane当自己的钱包授权、不接管签发。B.0-2/F-R1/F-R2普通LIVE改码等该冒烟实际收尾后再交，当前sender冻结不动。
+observer4160360/新watch4166510已10:02:54因1/36>1%正确STOP，源/cursor52591392/gaps5/ledger保，本日重启权限0；10:15及11:45运行核因STOP N/A，待一级与用户定付费。S0/U26D/真实钱包不动，没有auto retry。所有在途source审/修worker已退出，保reports与raw，新的有样本开发/部署需要对应实证/明确一级裁决。
+下一T094。当前authoritative handoff与版本锁都已更新。

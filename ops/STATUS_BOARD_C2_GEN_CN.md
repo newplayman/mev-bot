@@ -242,3 +242,5 @@
 - 2026-10-14T09:39:15.998821+00:00 [DONE] T091 observer组合唯一重试4141992，前5min lag22→59在升，尚未PASS；R8physical≤20小修未收口。
 
 - 2026-10-14T10:15:39.348547+00:00 [DONE] T092 R8版本锁已消歧：最终2fc/5917 stage真16pin匹配，2250不在授权内；[ESCALATE] observer最后free试4292.78%已停保，禁止自动再试。
+
+- 2026-10-14T10:25:37.086427+00:00 [DONE] T093 observer方法报告与G1/G3partial收口；S1唯一R8已用户在t2贴（只读观察），收尾之前sender冻结。observer仍STOP等一级/用户paid裁决。
