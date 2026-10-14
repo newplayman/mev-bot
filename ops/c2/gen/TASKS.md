@@ -367,3 +367,5 @@
 | 2026-10-14T00:11:50.711647+00:00 | observer单行部署 | 一级00:03Z准/先核t2无R5在跑 | 3209830→3548368/5596；sync4601/守护4907；00:17:39与00:37:39条件未证，不达回滚ESCALATE | REPORT-T052.md |
 
 | 2026-10-14T00:13:38.073193+00:00 | G1应用流R2两轮收口 | high88701退；root17行审版/独立6+3counter | PARTIAL；raw14/16MiB/exclusive已证，ABI无pin UNKNOWN；纯offline，不第三不部署 | REPORT-T053.md |
+
+| 2026-10-14T00:17:46.499895+00:00 | S0部署10min监视已核→新运行断点诊断 | 20样本600s全source/R5一致，但旧WB未更新 | agy medium8805/guard8801新只读scope，00:35Z；0RPC，页/锁/STOP进度核实，不改生产 | REPORT-T054.md / SPEC-S0-POSTSTART-LIVENESS-DIAG-CN.md |
