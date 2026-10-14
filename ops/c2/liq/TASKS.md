@@ -298,3 +298,7 @@
 
 | 2026-10-14T01:43:17Z | FEED-DROP R1实际1f8d1c29 source/4SHA/scan0核；seq重复与606.52/541贡献错、周期过强，首质量失败 | agy medium→flash-high 唯一R2，非断线回退 | 01:35:40Z actual59381/exit59387/deadline59388至01:53:40Z，51490仅旧launcher | R2实际退出/0B/无diff交付FAILED UNKNOWN，二轮部分收口；c2独立23行exit0接受8gap622.19/长2为606.52/条件540/seq7一次 | REPORT-FEED-DROP-C2-20261014.md / T043 |
 | 2026-10-14T01:43:17Z | 仅已收口FEED-DROP提醒清理 | c2已知PID安全字段核身份，无args/cmdline | TERM旧51492/新59388，复核均无；59381/59387自然已退 | DONE不删文件/不动feed；其它已冻scope不重派 | REPORT-T043.md |
+
+| 2026-10-14T02:25:17Z / 一级02:15Z B.8新范围 | B8-1-SOURCE-JOINT仅现有小原件/收益或模型路线审计，不修发送/部署 | agy medium首实际87007退出0B无diff交付失败→flash-high唯一R2，原因未知非断线回退；前台wait记录器 | actual88837/exit88839/deadline88842，02:41:32Z；wrapper存活已核 | RUNNING待原产物，不认0B成功；两旧短提醒87013/87024已停 | REPORT-B8-DISPATCH-C2-20261014.md / T044 |
+
+| 2026-10-14T02:25:17Z / 一级02:15Z B.8新范围 | B8-2-ROUTE-INVENTORY仅现有小原件/收益或模型路线审计，不修发送/部署 | agy medium首实际87021退出0B无diff交付失败→flash-high唯一R2，原因未知非断线回退；前台wait记录器 | actual88838/exit88840/deadline88841，02:41:32Z；wrapper存活已核 | RUNNING待原产物，不认0B成功；两旧短提醒87013/87024已停 | REPORT-B8-DISPATCH-C2-20261014.md / T044 |
