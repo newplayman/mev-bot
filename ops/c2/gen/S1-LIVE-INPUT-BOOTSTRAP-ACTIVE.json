@@ -1,10 +1,8 @@
 {
-  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-network1-q_a4hhak",
-  "guard_pid": 22271,
-  "utc": "2026-10-14T20:30:01.613233+00:00",
-  "network_retry": 1,
-  "previous_out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-diag-2j7atmyl",
-  "previous_worker_pid": 20361,
-  "previous_exit": 3,
-  "reason": "SSL UNEXPECTED_EOF/grpc2; no REPORT/INPUTS"
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-r2-high-88kwsw3h",
+  "guard_pid": 28349,
+  "utc": "2026-10-14T20:39:12.347989+00:00",
+  "quality_round": 2,
+  "previous_worker": 22272,
+  "reason": "unproven paused=false bootstrap; no real test outputs"
 }

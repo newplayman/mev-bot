@@ -9,3 +9,5 @@
 已完成T119 observer两轮PARTIAL一页设计报一级，T120钱码两轮PARTIAL收口，G1/LIVE首版四验仍BLOCKED。
 
 2026-10-14T20:32:53.286307+00:00 接转发器迟到首败通知，实核22271/22272仍存活（状态Ss/S），ENDED/REPORT/INPUTS未生成；没有第二次断连，勿提前回退/升档。root补核sender1806严格查源先于crashgate构造；旧gate71–82缺文件默认内存空态，不能借此空造生产状态PASS。ROOT-SOURCE-CHECK.json/源码SHA留证，0RPC/key/生产变更；重试持续，退出守护照常。
+
+2026-10-14T20:40:28.397591+00:00 medium重试22272已交文档但首验REJECT-1，具体不安全初始化和伪proof见T122/ROOT-REJECT-1.md；已实际质量升high28350/guard28349，不叫DONE/PASS。

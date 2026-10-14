@@ -70,3 +70,5 @@
 - T119 2026-10-14T20:29:10.982310+00:00 [ESCALATE] 设计两轮PARTIAL收口：high17064退出0，root三数字翻转复跑通过，完整需求/启动20块仍UNKNOWN，不部署/不第三同spec。修订一页提交一级；下一input20360实际在跑单槽。
 
 - T121网络重试1 2026-10-14T20:30:01.613233+00:00 medium20361 SSL EOF/grpc2退出3/无REPORT/INPUTS，不当DONE；保原OUT，仍medium新OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-network1-q_a4hhak/guard22271，单槽8min/0生产/RPC/key，不占RH。
+
+- T122在途 2026-10-14T20:39:12.347989+00:00 T121 medium22272质量首验REJECT-1：无观测window/旧锁却pausedfalse初始化拒、test常量自等未跑，字段定位部分留。新high第二质量轮guard28349/7min//Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-input-bootstrap-r2-high-88kwsw3h，只文档+真源码局部反例，0RPC/key/生产，本线1不占RH。
