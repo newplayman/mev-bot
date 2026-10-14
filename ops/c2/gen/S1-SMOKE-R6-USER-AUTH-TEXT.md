@@ -26,3 +26,8 @@
 >
 > 每笔receipt后等头块≥receipt.block+15确认，再核latest/pending nonce一致、receipt.txhash/blockhash稳定、gasUsed/effectiveGasPrice/实际l1Fee，实际费用=gasUsed×effectiveGasPrice+l1Fee，以新鲜ETH/USD记账，与前后余额差对上，记录dailyGas/cumulativeNet/roundSpend/txhash并续用原ledger（不排除此tx费用）。最后0未决交易、没有新增allowance/token仓位/合约余额/残余债务须核实；ETH差额只允许已证gas费用。未知不记0，留STOP/现场并报；收尾不授权额外资金处置。
 
+
+## 一级终审（2026-10-14T04:21Z）：ACCEPT，原文不改
+- 一级逐句 diff R5 定稿 vs R6：仅轮次 ID、manifest 路径 / SHA（e09b2545→70ddc7ff）、stage config SHA（14764b91→ad9aeec2）、内容型验证表述、新增 work_dir 条款（s1-smoke-r5-20261013/work，不与 R3 work 及 R3/R5 RPC 账本重叠，本轮不得换 work_dir 或清账）不同；窗口、资金 / 链 / 目标 / calldata / gas / 费用 / nonce / STOP / 预算规则逐字相同。代码 SHA（sender 479aeede、prelaunch ab04a6d3）未变。
+- 远端 config diff（仅 work_dir 一行）与"R3 work 不存在、0 STOP 可复制"以二级 + 独立复核证据为准，一级未 SSH 复核（避免读取含密钥路径的配置）。
+- 用户本人在 t2-c112 贴出上方整段即生效；R5 授权作废、不覆盖本次。
