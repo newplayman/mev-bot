@@ -13,3 +13,5 @@ unattended, do not ask Proceed. Execute the full task now; a plan alone is a fai
 5 准备真实历史fork sandbox的下一步命令/inputs，含闭环还款/本金费用/minProfit单位明确、利润保护与失败零可达、实际delay/probe position只能场景输入（净已证才可达）。纯单腿原出量/原profit不是我方合约闭环证据。本单不调用RPC（与在途LEG-INPUTS 24read共享预算隔离），不eth_sendRawTransaction或eth_sendTransaction，真实fork另单按自有/家庭节点读历史状态及请求预算启动。只本地隔离VM可eth_call/状态注入，绝不上游写。
 6 独立复核非作者由c2后续做，不自己写ACCEPT；最终路线表10/21每条pooltype/实测delay日净/fork/独立复核。今日只真实第一段代码+tests，不造fork或日净。
 交REPORT-B8-3-TRI-COMPILE-FOUR-R1.md首[DONE]/[ESCALATE]≤35行，git commit exact自有paths/English，source manifest与原实际命令exit/stdout；执行≤18min，准确deadline2026-10-14T03:06Z。不足交实际partial与后台PID，不计划式交付。Mac进程<300MB，所有tmp外置TMPDIR。
+
+C2 2026-10-14T03:01:10Z 输入修订指令（沿一级B.8离线范围，非用户资金/部署授权）：原PoolKey只核了币种/方向，route03 tickSpacing60计算poolId不符。c2独立5槽Keccak重算5个V4键，新revision2全部相符；改用外置c2-route-audit-024454Z/revision2/selected4.json，SHA3a98dc85d831ddf91c0f36b92b9d75d80db22acabc22967dc2438c0316840965；仍同4路，旧15ea fixture及60失败拒例保留，不延03:06短单。

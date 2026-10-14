@@ -311,3 +311,6 @@
 
 | 2026-10-14T02:49:51Z | B8-2 47bc实证10SHA/scan0/9unitPASS；4条12腿拓扑源核，5th方向/货币错排除，3fee及c/tx标签root新fixture纠正 | agy high部分收口，不第三轮inventory；日频/延迟净UNKNOWN不称最终选择 | 88838已exit0，02:41旧88841提醒去重 | PARTIAL4工程目标冻结，不合helper，不宣布20美元/部署闸 | REPORT-B8-2-ROUTES-C2.md / T046 |
 | 2026-10-14T02:49:51Z | B8-3仅冻结4路线tri真实接线/compile/下单fork准备 | /root/b8_tri_four_luna codex gpt-6-luna high资金路径例外，不转派，sourcef2bee33a | managed生命周期自动通知；03:06Z/guard6228，OS executor PID N/A不假填；AMD真compile另报真实PID | RUNNING只码/tests，首单不RPC/签发/部署，不造fork或日净 | specs/B8-3-TRI-COMPILE-FOUR-R1-20261014.md / T046 |
+
+| 2026-10-14T03:01:10Z | B8-1 LEG cc92实际11SHA/scan0/8unit0核，355数值stable腿NONE其中108VALID，静态RPC6/4forensics无raw、head矛盾2048 | 首medium有产物但质量失败→唯一flash-high R2，准确理由补reason-correction（非无产物/非断线） | actual10237/exit10238/deadline10239至03:13:45Z；原98897已exit0，旧提醒去重 | RUNNING实际raw/美元单位/双版腿/状态拒绝，R1仅字段counts保留不收取证 | REPORT-B8-1-LEG-INPUTS-R1-C2.md / T047 |
+| 2026-10-14T03:01:10Z | B8-3 c2冻结输入漏核PoolKey全部hash已更正，作者独立抓route03 spacing错 | c2 Crypto Keccak5槽5keys，旧1错/新5same；作者按c2修订保留旧拒例 | revision2 SHA3a98dc85…；managed /root/b8_tri_four_luna 03:06不延，旧adapter2 job3451417原源待核 | RUNNING新fixture正例，非用户资金授权/非forkPASS，不扩4路线 | T047 / specs/B8-3-TRI-COMPILE-FOUR-R1-20261014.md |
