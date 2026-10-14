@@ -401,3 +401,5 @@
 | 2026-10-14T01:43:35.260612+00:00 | OBSERVER-PAID-TRACK-OFFLINE新scope | 一级明确离线准备，默认agy medium61682/guard61675 | 02:30Z，local18USD/新filekey/evidence failclosed；0net/不接入/不开户 | SPEC-OBSERVER-PAID-TRACK-OFFLINE-CN.md |
 
 | 2026-10-14T01:52:25.604784+00:00 | paid官方两商对照/选型覆盖 | root官方事实+Decimal数值断言；首字符串assert失败消息撤回 | T069正式重交；defaultdRPC disabled/local日1.9M+.57/月17/consoleproof先，不接入 | REPORT-T069.md |
+
+| 2026-10-14T01:58:07.172782+00:00 | paid offline首验→R2 | medium61682质量失败confirmed退费/伪proofPASS/真freeerror0fallback→high72336/guard72332 | 02:25Z，最新defaultdRPC disabled/day1.9M+.57/month17/consoleproof门，不接入 | REPORT-T070.md / SPEC-OBSERVER-PAID-TRACK-OFFLINE-R2-CN.md |

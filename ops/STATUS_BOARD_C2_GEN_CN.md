@@ -175,3 +175,5 @@
 | 2026-10-14T01:43:35.260612+00:00 | T068 | S0 medium首验2实counter拒/high63315二轮；paid offline medium61682在跑，无provider proof不接；health修已批落盘 |
 
 | 2026-10-14T01:52:25.604784+00:00 | T069 | 官方对照现正式落盘，最新选型dRPC默认但禁用，日1.9M/月17强闸先key/socket，31d不靠日额冒月17.1 |
+
+| 2026-10-14T01:58:07.172782+00:00 | T070 | paid首验3实counter拒，high72336接最新dRPC日/月17；S0high63315在跑，两工程槽有回传无paid/production |
