@@ -100,3 +100,5 @@
 - 2026-10-14T02:40:38Z B8-1实际9581eb2a/17SHA/6helper tests已核；autoFast、1000假名义额、C01849变化丢失导致联合/收益拒收。部分保留1320中425人口/probe61index3/11eq1；已接真实逐腿输入新medium98897至02:56Z，B8288838在途，不合错误脚本/不部署。
 
 - 2026-10-14T03:27:01Z B.8 compiler88b3私有test/5PASS/77源同已证；leg24b7 raw12/14unit/NONE_VALID0接受，仅carrier，经验上界与硬写repay拒收；新的route01 fork-only代码由luna至03:30，原4范围，生产不动。联合表/20美元闸仍UNKNOWN。
+
+- 2026-10-14T03:43:31Z B8-3 a0b23测试/exit2拒绝已核，94/95运行源同、lock变更单列，上一134完整核；未真实fork。新luna专用route01后端到04:00Z，B81闭环/误差/可达日净UNKNOWN，生产不动。

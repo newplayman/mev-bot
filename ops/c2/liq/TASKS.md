@@ -318,3 +318,8 @@
 | 2026-10-14T03:27:01Z | B8-3 88b3原5PASS+双exit0/77源码及3fixture localAMD同独核；test私有adapter/合成quote非runtime或fork | codex luna high首段部分接受，无同compile第三轮 | 3468473/3455097已退，旧03:06提醒仅去重 | DONE编译已证；历史经济闭环/完整full manifest仍待 | REPORT-B8-3-TRI-COMPILE-C2.md / T048 |
 | 2026-10-14T03:27:01Z | B8-1 LEG R2 24b7 15+2+4SHA/12raw id和SHA/14unit0独核，NONE_VALID0；946经验误标上界、4forensics写死、闸不拒绝 | agy high二轮partial收口不第三轮parser；c2新安全载体只原值+UNKNOWN，不合unsafe reader | 10237已exit0/03:08，旧03:13提醒去重 | ESCALATE raw/fee载体接受，闭环/可达/完整USD均UNKNOWN | REPORT-B8-1-LEG-INPUTS-R2-C2.md / T049 |
 | 2026-10-14T03:27:01Z | B8-3新route01真实historical fork CLI/kernel/实际reject路径，仍同4范围，补fullmanifest134列表 | warm /root/b8_tri_four_luna codex luna high资金路径例外，非作者审核待c2 | managed自动完成通知/03:30Z截止guard29116，实际RPC17/累计24（第17拒绝计入）余≤7，间隔≥1.05s | RUNNING不得当code/mock=真实fork，无签发/部署或新feed | specs/B8-3-HISTORICAL-FORK-ONE-R1-20261014.md / T048-T049 |
+
+| 2026-10-14T03:43:31Z | B8-3 a0b部分验：134全同/95有lock构建后变；远端原23PASS、CLI exit2、22raw核 | c2非作者源/原件核，不称forkPASS | 3578984/3582672原exit已核；29116现不存在去重 | PARTIAL真闭环/完整gas/日净UNKNOWN | REPORT-B8-3-HISTORICAL-FORK-R1-C2.md / T050 |
+| 2026-10-14T03:43:31Z | route01真实历史EVM后端与专用三腿合约新阶段，仅4集合第一条 | 新/root/b8_route01_evm_backend_luna codex gpt-6-luna high资金例外；旧交付超10min不warm；禁止转派 | managed生命周期自动报完+04:00Z shell守护（OS PID未捕获UNKNOWN），新唯一WT；阶段read≤24/间隔≥1.05s | RUNNING无签发/部署/新feed，不清旧22请求账 | specs/B8-3-ROUTE01-EVM-BACKEND-R1-20261014.md |
+
+| 2026-10-14T03:45:19Z | B8已验载体人口底表新scope，route/pool/hook/stock/in_sample分母、收益三视图UNKNOWN，不重开LEG parser | agy gemini-3.8-flash-medium首档，新WT liq/b8-certified-population-20261014 baseef7c1980 | actual39967/exit39968/deadline39969至04:02:46Z；前台wait session8115保存原exit | RUNNING零RPC/新feed/资金，只聚合小原件 | specs/B8-1-CERTIFIED-POPULATION-TABLE-R1-20261014.md / T050 |
