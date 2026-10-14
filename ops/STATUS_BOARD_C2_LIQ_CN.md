@@ -120,3 +120,5 @@
 - 2026-10-14T12:14:08.215844+00:00 T059：真实Route01十请求已核，992010 Panic停，NI估计不绑route fee；计费R2/LC R2 root16/20PASS为部分/离线接受。agy1h三次grpc2→按用户协议回退luna52554/52757，零生产操作；2在跑max4无下限，V2/可达日净UNKNOWN。
 
 - 2026-10-14T12:35:19.919160+00:00 T060：节点改G1内部全链p50≤5ms/CPU型号，取消10/15 12Z无AB早关。M4core agy70900/sign luna70915+LAT agy71165已实际启动；3在跑≤4。READSAFE18rootPASS离线接受；LCadapter8fakePASS但release分类没接/删除自报待核，拒部署。LAT无新官方feed，14:30Z交。
+
+- 2026-10-14T13:28:08.176287+00:00 T061：LAT用户13:16的Mac跳转stats已真实只读核，13:21u1/u2 rl/error0/cappedfalse，pub历史错误单列按新增保护所有upstream；两路125341/start24486385、guard125377/start24486585/boot42a9…已根核数据增长且原官方4030167/relay4015257存活。新LAT-KEY3-STATS-SIDECAR-R1 agy medium actual16595/wrapper16588/launcher16587，guards16599/16600，至2026-10-14T13:41:53.831887+00:00；spec=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/LAT-KEY3-STATS-SIDECAR-R1-20261014T132351Z.md；理由=新只读第三路/stats桥范围非资金默认AGY，必须实际起第三才认采集，现仅模型已起。M4 R2原编译101仍修复在途，真实全块未证，G1 UNKNOWN；签名单段rootAMD2000/2000,p50 372184ns仅部分收。安全字段已核3个agy≤4无下限，不凑数。
