@@ -44,3 +44,7 @@
 - T113 2026-10-14T17:00:29.192542+00:00 [ESCALATE] 常设LIVE R2已写：P7纳入自动/无逐窗贴；回滚连续10或UTC日实费>$1停/UNKNOWN及成交净亏一次停；其余8授权段逐字同。20/30/50+累计350+40/亏10承K1、168h、四验版本免贴；前置未全PASS不可启动；0RPC/worker0，RH优先。
 
 - T114 2026-10-14T18:09:28.620611+00:00 [DONE] K1四行账d8663a62/旧186878d3/R5198复核0RPC收口。已实际派唯一luna high managed agent /root/probe_lite_sign_send_draft，新WT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/wt-s1-live-b0-fr-ehic010o/base9ed4bc2c，B0+F-R1/2钱码，18:35目标；非钱独立/observer后排，不占RH/不LIVE。
+
+- T115 2026-10-14T18:41:04.360303+00:00 [ESCALATE] 3eb/e94首验，170单测但K1真实0HTTP回放status0一次误熔断；agy独立6247/guard6246实跑，本线1/RH不占。真实config crashstate缺/新dry未PASS，R5198未动；review后luna质量轮与observer设计顺接。
+
+- T115续 2026-10-14T18:41:49.208362+00:00 首独立agy6247实际SSL EOF/grpc2/exit3，无REPORT非DONE；按原协议网络重试1仍medium/guard10053/OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-independent-network1-vzf13g8c，计一次断连，原产物保留。root golden反例已实证，不等一级。
