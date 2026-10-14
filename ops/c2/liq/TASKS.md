@@ -622,3 +622,9 @@
 - 2026-10-14T22:24:42.078169+00:00 RH-EARLY-SENDER-NI-INDEPENDENT-QUALITY-R2 agy high：87999首实质quality失败，7case只有expected JSON无actual/源码还硬拒真实NI0，unique high R2实counter+primary实现+计时可达性，现head与钱code不改；actual=96718 wrapper=96712 guards=[96725, 96726] hardguard=96727 deadline=2026-10-14T22:42:42.078169+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-early-sender-ni-review-quality-r2-20261014T222442Z/dispatch.json；RPC/SSH0，根不复跑/不新luna。
 
 - 2026-10-14T22:26:31.349078+00:00 T090：87999 review6SHA/11原unit0部分，7反例仅expected JSON非actual拒收→唯一high96718，primary intrinsic/NI BF语义仍未知。early≥18read两3s冷却全入300ms窗/≤0拒真NI0明确code阻断；用户页补A仅CREATE42RPC，早退先修实现不放head/300ms，可变控制字段不得静态化。scope5父template+/tmp6项保留未删待high逐核。M487838/agy96718在跑2≤4，0新luna/根复跑/钱code改/真钱RPC。
+
+- 2026-10-14T22:33:31.447280+00:00 M4-G1-MIXED-V3V2-CACHED-QUOTE-R1 luna high：既定M4单作者例外/同UUIDresume，已交逐tx组件后新缺件混合V3V2内存报价+test签，不第三轮trace；actual=2854 launcher=2853 guards=2855/2856 deadline=2026-10-14T22:51:31.467799+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-g1-mixed-v3v2-cached-quote-20261014T223331Z/dispatch.json；R14 oracle3/3尚独审/G1n0，核debug-release，复用200/240余40与21.23MB/64cap，不改钱闸/真实key签发/节点agent。
+
+- 2026-10-14T22:33:31.447280+00:00 M4-R14-POSTSTATE-ORACLE-INDEPENDENT-R1 agy medium：R14逐槽oracle3/3/84真实trace/REVM own overlay/缓存provenance+profile原件非作者审，root不复跑；actual=3034 wrapper=3028 guards=[3038, 3039] hardguard=3040 deadline=2026-10-14T22:51:31.447280+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-r14-poststate-oracle-independent-20261014T223331Z/dispatch.json，0RPC/SSH/代码修改。
+
+- 2026-10-14T22:34:48.827962+00:00 T091：87838实际luna22:29:04rc0，R14原报告根SHA核；作者主N81839154/84trace/REVM3槽=oracle记录但未独验，G1n0因混合V3V2无quote/sign，AMD n1 apply204ms须核profile不外推i4i。mixed报价新组件同UUID2854/非作者3034原件审各22:51，旧预算200/240+21.23MB保留，96718早退high还在跑，合3≤4。0新codex会话/根复跑/真签发/部署/feed，旧87999 CHECK不重派。
