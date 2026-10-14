@@ -1,4 +1,4 @@
-禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；先grep交付脚本/新增diff，自动清理机械换mkdtemp或Rust keep/into_path后复跑，实质内容按原证据保留。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；先grep交付脚本/新增diff，自动清理机械换mkdtemp或Rust keep/into_path后复跑，实质内容按原证据保留。 执行器禁止宽 ps -ef / ps aux / ps -o args 参数查询及读取 /proc/*/cmdline；只按已知 PID 查 pid/ppid/etime/stat/comm 安全字段；不转写、不搜索、不复制暴露凭据值，不翻执行器会话日志找它，凭据轮换仅用户处理。
 三级codex gpt-6-luna high直接资金记账代码，不再委派。一级23:51Z R2-NEXT新范围N2授权解除此前格式适配冻结，仅代码/测试/只读dry-run，不真钱。
 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r2-next-n2-20261014，branch liq/r2-next-n2-20261014，base5e8efbb6；N1/N3并行勿改其树/TASKS/AGENTS。
 修cash_onchain_price.rs实际RpcClient/LiveRpc返回bare decoded result与validator完整JSONRPC envelope的接口不兼容。必须真实区分response format与原始字节来源，不能伪造网络原JSONRPC id/envelope或拿normalized SHA冒原HTTP SHA。

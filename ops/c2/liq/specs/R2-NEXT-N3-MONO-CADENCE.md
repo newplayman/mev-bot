@@ -1,4 +1,4 @@
-禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；先grep交付脚本/新增diff，自动清理机械换mkdtemp或Rust keep/into_path后复跑，实质内容按原证据保留。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；先grep交付脚本/新增diff，自动清理机械换mkdtemp或Rust keep/into_path后复跑，实质内容按原证据保留。 执行器禁止宽 ps -ef / ps aux / ps -o args 参数查询及读取 /proc/*/cmdline；只按已知 PID 查 pid/ppid/etime/stat/comm 安全字段；不转写、不搜索、不复制暴露凭据值，不翻执行器会话日志找它，凭据轮换仅用户处理。
 三级codex gpt-6-luna high直接资金发送门禁代码，不再委派。一级23:51Z R2-NEXT新范围N3：250ms改引擎本地mono接收时间vs块号节奏约9.9blk/s判相对积压，不依赖L2 timestamp，必须candidate入口E2E一条。
 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r2-next-n3-20261014，branch liq/r2-next-n3-20261014，base5e8efbb6；N1/N2并行勿编辑其树/TASKS/AGENTS。
 既有fresh source秒精度会全UNKNOWN；现将可信owner实际接收mono+完整frame sequence/block progression作为相对积压输入。保留single-owner/peer/epoch/clock-domain/seq cardinality要求，接收mono必须来自真实recv，不能读取旧录制重新打当前mono冒鲜；没anchor/缺gap/错boot/回拨UNKNOWN。

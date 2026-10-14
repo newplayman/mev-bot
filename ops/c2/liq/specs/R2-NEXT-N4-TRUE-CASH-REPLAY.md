@@ -1,4 +1,4 @@
-禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建；产物追加新路径，临时目录 mkdtemp 或 Rust keep()/into_path() 只建不删。先扫描交付脚本与新增diff，机械清理替换后复跑。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建；产物追加新路径，临时目录 mkdtemp 或 Rust keep()/into_path() 只建不删。先扫描交付脚本与新增diff，机械清理替换后复跑。 执行器禁止宽 ps -ef / ps aux / ps -o args 参数查询及读取 /proc/*/cmdline；只按已知 PID 查 pid/ppid/etime/stat/comm 安全字段；不转写、不搜索、不复制暴露凭据值，不翻执行器会话日志找它，凭据轮换仅用户处理。
 三级 codex gpt-6-luna high 资金记账例外，直接执行不再委派。一级23:51Z R2-NEXT 新范围，仅代码/测试/真实历史回放，不签发/钱包/秘密/服务/node~/rh。
 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r2-next-n4-20261014，branch liq/r2-next-n4-20261014，base5e8efbb6；N1/N2改动待明确commit再合，不编辑其WT/AGENTS/TASKS。
 目标：生产日现金输入配置与实际 public config→reader→adapter→durable bridge 入口，真回放一段。不是补造盈利价/事件/外部流；真实V2资料缺失仍UNKNOWN。默认LIVE关，交易EOA与探针EOA分开profile，不用探针当V2成交。

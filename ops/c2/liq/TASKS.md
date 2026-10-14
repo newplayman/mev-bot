@@ -288,3 +288,8 @@
 | 2026-10-14T00:22:24Z | N4生产日现金输入+61真原件回放 | 新/root/r2_next_n4_true_cash_luna codex luna high资金记账例外 | 2026-10-14T00:39Z/13058 | RUNNING，native桥与USD UNKNOWN分开，零RPC/send | specs/R2-NEXT-N4-TRUE-CASH-REPLAY.md |
 | 2026-10-14T00:22:24Z | 配对A/B record-only影子actual input/runner双quote独立CLI | 新/root/r2_next_paired_shadow_luna codex luna high runner路径例外 | 2026-10-14T00:39Z/13059 | RUNNING准备，未启动；代码二级验后才运行，不新增feed | specs/R2-NEXT-PAIRED-AB-SHADOW.md |
 | 2026-10-14T00:22:24Z | V2-V006执行器宽ps args输出既有tunnel命令行凭据 | N1-R2自报仅tool stdout无本地/AMD stage持久，未独核持久；root不含值转写 | 禁再读/复制，三三级已知PID metadata白名单提醒 | INCIDENT ESCALATE一级处置，不碰tunnel/凭据 | T040 / N123-R1-C2 |
+
+| 2026-10-14T00:50:10Z / 一级00:27Z | 7份NEXT/未来spec首段禁宽ps/cmdline、已知PID安全字段、不搜索复制暴露值；V006仅用户轮换 | c2已转达三active agent，不搜执行器会话日志 | 不碰tunnel或凭据 | DONE规则落实 | T041 |
+| 2026-10-14T00:50:10Z | N4 acfdd42c native实际profile回放首验：4源同AMD/binary同、原3PASS/4mutations拒；C2独立2replay/残差0/1row | luna high首交+二级抽样复跑；USD全日/V2事件利润UNKNOWN | 原13058已触发去重/任务结束 | PARTIAL接受native区间，不称引擎日结ready | REPORT-R2-NEXT-N4-R1-C2.md |
+| 2026-10-14T00:50:10Z | 影子零改动合同输入不足，fanout design留用户；a560→f2d4仅保留夹具修正，source4SHA核/原6+C2新6PASS | c2不改producer/record、不新feed、NOT_RUNNING | 原13059已触发去重 | CLOSED设计/已证框架，quote机会/lag UNKNOWN；不生产启用 | REPORT-R2-NEXT-SHADOW-R1-C2.md |
+| 2026-10-14T00:50:10Z | N123 R2最终cc3/reporte938，matrixcd源38项before-after同0e76；cash5/endpoint1/cadence2PASS，NO_TEST/orderpathFAIL/owner0of2 | codex luna high二轮partial收口，不第三轮同scope，原后台全结束 | 原13057已触发，保留原错误日志不伪sameSHA | ESCALATE NOT_READY，信封不给用户、待一级具体新裁决 | REPORT-R2-NEXT-N123-R2-C2.md |

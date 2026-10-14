@@ -1,4 +1,4 @@
-禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir Drop 自动清理/覆盖重建；产物追加唯一新目录，先test不存在再mkdir失败即停；不cargo clean，不删除坏cache。临时目录mkdtemp或Rust keep只建保留。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir Drop 自动清理/覆盖重建；产物追加唯一新目录，先test不存在再mkdir失败即停；不cargo clean，不删除坏cache。临时目录mkdtemp或Rust keep只建保留。 执行器禁止宽 ps -ef / ps aux / ps -o args 参数查询及读取 /proc/*/cmdline；只按已知 PID 查 pid/ppid/etime/stat/comm 安全字段；不转写、不搜索、不复制暴露凭据值，不翻执行器会话日志找它，凭据轮换仅用户处理。
 三级codex gpt-6-luna high直接资金代码，禁止转派。N1/N2/N3新scope首验已部分接受，本单是它们唯一R2：目标把三个已有修复真实接线并补最终同SHA运行证据，不凭compile完成。准确deadline随后给18min。
 新WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r2-next-n123-r2-20261014 branch liq/r2-next-n123-r2-20261014 base5e8efbb6；只合N1 f251a37f、N2 d3de3395+9d78c511、N3 c420e9d5（reports/spec勿覆盖）；测试冲突要保留两路cases，不删旧owner/cash测试换negative掩回归。旧三WT无agent在跑勿改。
 N1独核3源localAMD同32e5c9/799f2d/454b26，原direct unit1PASS/exit0 log17149a6e；后台2595069已结束101，错误E0460 ruint/rh_fastpath共享target混源，不是业务PASS。旧stdout /data/r2-next-n1-canonical-unknown-20261014/logs/receipt-ingest-pass.stdout 留原。可用新独立target或N3本线已完健康cache，绝不清cache/删除；总AMD资源≤8GiB，stage新唯一。

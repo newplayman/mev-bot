@@ -1,4 +1,4 @@
-禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；先grep交付脚本/新增diff，自动清理机械换mkdtemp或Rust keep/into_path后复跑，实质内容按原证据保留。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory 或 TempDir Drop 自动清理/覆盖重建，产物只追加到新路径；先grep交付脚本/新增diff，自动清理机械换mkdtemp或Rust keep/into_path后复跑，实质内容按原证据保留。 执行器禁止宽 ps -ef / ps aux / ps -o args 参数查询及读取 /proc/*/cmdline；只按已知 PID 查 pid/ppid/etime/stat/comm 安全字段；不转写、不搜索、不复制暴露凭据值，不翻执行器会话日志找它，凭据轮换仅用户处理。
 你是三级codex gpt-6-luna high，资金路径例外，直接写代码禁止再委派。来源一级23:51Z R2-NEXT新范围，明确取代此前该缺口冻结；不是真实交易授权。
 新独立WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-r2-next-n1-20261014，branch liq/r2-next-n1-20261014，base5e8efbb6。其它N2/N3并行，不编辑其他WT或TASKS/AGENTS。
 目标N1：live与mock同一canonical UNKNOWN解释；ingest返回Ok(row canonical unknown/reorged)也必须fail-closed，持久UNKNOWN/原证、停止新增风险，不出成交/成功outcome、不重发不改路由、不释放未决nonce/费用预留。

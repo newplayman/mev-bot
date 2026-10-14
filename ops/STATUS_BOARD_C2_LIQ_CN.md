@@ -90,3 +90,5 @@
 - 2026-10-14T00:01:37Z R2-NEXT N1/N2/N3资金例外luna并行新范围至00:16Z；N4/配对影子待槽位接续，尚未影子运行。节点syncfalse/头龄0.854s已观察，准确T0/service内部UNKNOWN；feed3511500现写，V2仍NOT_READY，零发送/新feed。
 
 - 2026-10-14T00:22:24Z R2-NEXT首轮部分接受，资金实接/public E2E仍缺；N123唯一R2+N4真回放+配对零send影子准备并行至00:39Z。未启动影子/新feed，V2仍NOT_READY；V005纠正新空文件，V006ps凭据误输出按实际事件报一级。
+
+- 2026-10-14T00:50:10Z R2-NEXT二轮部分收口：N2 5+1/Cadence2已证，N1 NO_TEST/owner与send拒例失败未闭合，NOT_READY。N4二级真61native桥复跑残差0/1row；shadow零改动受信输入不足，design留用户醒后，不改producer/新feed；7spec安全条款已落实。
