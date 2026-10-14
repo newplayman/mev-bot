@@ -1,0 +1,8 @@
+[DONE] 一级00:03Z observer单行批准已执行；10min/30min条件待原生守护核验，当前不宣部署最终PASS。
+
+实际UTC 2026-10-14T00:11:50.711647+00:00。部署前00:04:42只读新机无sender/prelaunch/reconcile运行进程；t2-c112窗停在R5C交付完成/无签广播结论，没有用户R5开批新输入。此核仅证当时不在执行，不将历史0笔当当前smoke结果。审批条件已读INBOX末节。
+00:07:34 before observer3209830/c32e25e4…；HB23:20:26已陈旧，HB lag0不当当前值；cursor00:07:32 last52571906/head52572144，内部lag238。源码唯一修改HostRateLimiter默认.56→1.0，源SHA5596b4d387aa2403813ae572193fd9abff2d494df9e8a51a4c06a5a4c291a234，原单行patch/AST/mock4turn/extra-state与编译证据保留；先rg控制脚本无删除调用，stage产物独占x。
+00:07:38 3209830→3548368，原argv/no-key2复用。after新HB00:07:38 last52571907/head52572144/lag237，gaps_lines1/SHA8dc6dd110e66e9d320aedcd21762334307bf13709fcc0c2a8a263c7a2816ba7b未变；不是新链头独立lag。原文件备份/home/ubuntu/base/c112/observer/backups/observer-minhost1-deploy-0677d9bdd2844330a03d4fccc1406c98/original.py，没有跳cursor/新增gap/重建输出。
+S0 3539915与continuous908277前后alive/三SHA精确，R5 e09b2545…manifest精确；U26D/S1/S0未变动。新日志stage/observer-minhost1.log独占新文件；MAC旧sync60002已退出（3209830退出通知是授权切换），同步script原位PID更新后新sync4601 PPID1，不删旧日志。原生monitor4907 PPID1在跑。
+守护以实际启动00:07:38起计：00:17:39至少10min时从共享限速取免费链头（drpc优先/publicnode回退，至多2attempt，2400全局请求闸与pause仍生效，禁key2）；以请求前cursor计算保守lag，必须<150且gaps不增、保护源匹配；到00:37:39再30min同核。任何checkpoint UNKNOWN/lag不达/gaps增加/observer退出即回原c32、精确PID启同observer并更新Mac sync，ESCALATE；回滚失败另ESCALATE，不动S0/S1/STOP。仅检查预计<=4免费head socket，独立记日志不重置现有账本；不认证全机并发1rps。
+原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-minhost1-deploy-0677d9bdd2844330a03d4fccc1406c98：upload.json、safety-gate.*、apply.stdout/exit、control_observer.py、monitor_observer.py、samples.jsonl、checkpoint-600/1800.json（实际通过后才存在）、rollback.json（仅触发后存在）。下一报告T053处理app R2；两轮不足部分收口不第三。
