@@ -62,3 +62,4 @@
 - **G1②** 改用 Morpho API 重建 10/08 前 20 大清算做逐对比较，不烧付费 CU；dRPC CU 进 health_tick 一级告警。
 - health_tick 的 recording 行 last_record_age 读数异常（只认到 relay 文件且字段不对）是已知误报，双录制实际在写（c2-liq 07:34Z 已定位为 glob / 字段问题，未修）。
 - **本会话已关闭的后台件**（下一任需重建）：t1-patrol / t2-patrol、t1-delivwatch、fresh_watch、t2-c112 专用监视、cron（health_tick :17/:47、10/15 12:07Z 节点检查点一次性提醒）。c2 / t2 tmux 会话、转发器 92250、各线执行器与生产进程**均未动**。
+- **转发器 t2-relay**：原 92250 于 05:09Z 到预设截止自然退出、无人重挂（这正是下午二级"执行器交付后不自醒"的主因）。一级 2026-10-14T11:20Z 重启为 **PID 89640**（nohup 脱离会话），起始行 4680，截止 **2026-10-21T11:20Z**；下一任对账时核 `pgrep -fl bin/t2-relay`，到期前续挂。
