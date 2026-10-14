@@ -1,0 +1,10 @@
+[DONE] T091：一级09:26唯一一次组合重试已实际启动；首sample机械修复复跑过，10min验收09:42Z未到，R8小修排队正督实际worker。
+
+实际UTC 2026-10-14T09:39:15.998821+00:00。v3控制源497c6122，仅改Path分组+正确report_rate_limit positional参数，rootAST无删除calls、4离线测试实际过（真实monitor首sample写JSON/stop模拟1，升lag/0metrics/incomplete3）。root部署版1d371191仅新baseline4132611dead/5eadsource/cursor52590166/gaps3+移除monitor active_s1误停，部署前S1活跃检查仍保；已授权两者运行中按共享pause共存。
+获准一次重试4132611(dead)→4141992 /5ead5c44，09:32:00.013524Z freshhead52590486/target52590466，新增[52590166,52590466)300块UNOBSERVED_STOPPED_20261014；gaps3→4旧条不删。source5ead/core044d/transport2e7未变，key路径只引用/0600/pin，no-key2，keyed only eth_call3.4/1.4；原CUledger394行7880CU继续计，不resetseed。新stage/原source/cursor/gaps/argv各备份保，4保护文件SHA/PID3696337/908277一致。
+server detached monitor4142074/Mac sync73034/只读completion watcher74691真实在跑；约09:42Z final。前6freshpoints原raw UTC09:32:03→09:37:03 lag22/16/19/34/47/59，keyedHTTP0/0/5/20/37/55，429/408各0，gaps exactdelta1。尚未PASS，趋势后半在升；按原10min判据到点不合格仅停保全、不再次重试。
+前次停机没有独立lag序列：Path+str在首sample写前TypeError，不能追造历史头。fail现场内部head52590194/cursor52590166=28仅缓存参考、不是链头真实实测；readonlypoststop以apply历史head算lag19也不是历史证。已一级明确报UNKNOWN。
+R8尚physical残余：旧时效171/8已保，root真实529+source771反例0.654875s，一级09:26准<=20产品行物理发出点补sleep。SPEC PHYSICAL-HTTP于09:27已queue t2，09:37再督actuallunahigh PID而非仅queued；代码parent此前仍处理旧R8时间闸队列，最新55a8header与171/8再交不能消物理counter，不冻结新AUTH。新目标09:58Z原文，若未过如实阻断。
+G1②R2 high54212首网络断线Remoteclosed/grpc2无实交；本线1h已有G1⑤review16780断线，按PROTOCOL用户回退规则改codex gpt-6-luna high77416/guard77414，沿同R2非第三质量轮，0RPC/0真实sign。另独立G3退出R2 review medium77629/77624、observer逐方法构成只读medium77671/77665，与仍在跑残余表R2high54241共>=4三级；09:50/09:55期限，原失败raw全保。
+G3退出R2 rootAST删除0、CSV30/241/20列/hash82aefa54/eda3f4d核过，但地址字典硬编码、0资金/0s/即时DEX无法从一般swap源码推出每资产池深，故仅映射事实待独立逐证不把作者PASS采信。G1⑤复核已交 ACCEPT_FACTS但mainnnet83frames/1164tx/transmit0、testnet85/382/transmit1仅意图，生产feed_logs_enabledfalse，资格未过，n=0提前量DEGENERATE；其“可达收益$0”不采而UNKNOWN。
+新scope最低要求继续，生产只observer，不动S0/S1/U26D/真实资金。证目录/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-combo-retry-root-98cfbadeae2743ed8b215ce0887567b8；下一T092。

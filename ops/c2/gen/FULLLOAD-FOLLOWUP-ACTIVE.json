@@ -1,0 +1,29 @@
+[
+  {
+    "task": "g1-2-r2-network-fallback",
+    "model": "gpt-6-luna high",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-2-R2-NETWORK-FALLBACK-d3fb4f62-CN.md",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-2-r2-network-fallback-d3fb4f62",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-2-r2-network-fallback-d3fb4f62",
+    "guard_pid": 77414,
+    "worker_pid": 77416
+  },
+  {
+    "task": "g3-exit-r2-independent",
+    "model": "gemini-3.8-flash-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-EXIT-R2-INDEPENDENT-aba7a0a1-CN.md",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-exit-r2-independent-aba7a0a1",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-exit-r2-independent-aba7a0a1",
+    "guard_pid": 77624,
+    "worker_pid": 77629
+  },
+  {
+    "task": "observer-method-composition-readonly",
+    "model": "gemini-3.8-flash-medium",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-OBSERVER-METHOD-COMPOSITION-READONLY-474cb491-CN.md",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-method-composition-readonly-474cb491",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-observer-method-composition-readonly-474cb491",
+    "guard_pid": 77665,
+    "worker_pid": 77671
+  }
+]

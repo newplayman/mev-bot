@@ -488,3 +488,5 @@
 | 2026-10-14T09:21Z | T088 R8-R2最终代码验收 | c86基独立WT；worker17037/guard17036已exit0；sender SHA323b9f10 | 171/171全量+真实73响应fixture及冻结529 8/8矩阵PASS；198/300预算、min physical gap 1.048377s；只改离线代码/测试，host时钟±250ms/不跳变前提待root预飞 | ops/t2/c112/REPORT-T088.md |
 
 - T090 2026-10-14T09:30:14.138237+00:00：R8 physical counter拒0.654875/一级09:26准≤20行；组合4132611因monitor Path+str失败stop保，准修monitor后一次retry；G1/G3四R2实际54212/54241/54344/54417，09:50。
+
+- T091 2026-10-14T09:39:15.998821+00:00：组合一次重试4141992/monitor4142074/sync73034，09:42核；G1②agy断线回退luna high77416，G3退出review77629、observer方法只读77671，残余表54241；R8实际worker催回，原文目标09:58。
