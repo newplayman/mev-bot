@@ -282,3 +282,9 @@
 | 2026-10-14T00:01:37Z | 已验收review84061提醒已自然退出；终报已一级接收，精确身份TERM五项22236及sleep97517 | c2仅自有提醒，无文件删除/生产服务动作 | 新audit r2-next-dispatch-20261013T2359Z/closed-reminders.json | DONE；未完成周末88880保留 | REPORT-T038.md |
 | 2026-10-14T00:02Z | V2-V005 N2误用已有stage mkdir-p/tar，run.sh现0B，root stat同inode61476485/mtime00:01:29.234；未知原归属/受影响文件 | codex luna自述+二级独核meta，原目录冻结，无恢复/删除；改唯一新目录 | deadline不变00:16Z，N1已test-not-exists/Mkdir新stage，N3已提醒 | INCIDENT疑覆写，不能说无覆盖或已删 | T038 / 外置V2-V005-root-stat.txt |
 | 2026-10-14T00:08:00Z | V005终核更正：birth支持N2本次新建stage/空run.sh；git-all与4SHA清单无原版，ps/cwd/cron/18timer服务已查0依赖 | c2只读原件核+一级允许0B备份，原路径不恢复/不改；空SHAe3b0c442 | 仍记未先查新路径流程缺陷，撤销将tar后audit10当预存他人证据 | DONE已查范围，不可读他UID/部分cwd仍UNKNOWN | REPORT-V2-V005-AMD-STAGE-AUDIT.md / T039 |
+
+| 2026-10-14T00:22:24Z | N1/N2/N3 R1原代码/输出首验，1unit/3PASS2FAIL/1send边界已证，缺public E2E/真LiveRpc及typed freshness | c2源码/本地AMD SHA/原FAIL核，截止非通过 | 旧97529/97530/97531已触发，阶段完成不重派 | PARTIAL首验；新各scope唯一R2整合 | REPORT-R2-NEXT-N123-R1-C2.md |
+| 2026-10-14T00:22:24Z | N1–N3共同源整合唯一R2；live/mock UNKNOWN+真LiveRpc+typed mono cadence/healthy拒例 | 同/root/r2_next_n1_luna codex luna high资金例外，上一交付<10min暖续 | 2026-10-14T00:39Z/13057 managed退出通知 | RUNNING，新WT base5e8efbb6；cache E0460原件不删除 | specs/R2-NEXT-N123-R2-INTEGRATION.md |
+| 2026-10-14T00:22:24Z | N4生产日现金输入+61真原件回放 | 新/root/r2_next_n4_true_cash_luna codex luna high资金记账例外 | 2026-10-14T00:39Z/13058 | RUNNING，native桥与USD UNKNOWN分开，零RPC/send | specs/R2-NEXT-N4-TRUE-CASH-REPLAY.md |
+| 2026-10-14T00:22:24Z | 配对A/B record-only影子actual input/runner双quote独立CLI | 新/root/r2_next_paired_shadow_luna codex luna high runner路径例外 | 2026-10-14T00:39Z/13059 | RUNNING准备，未启动；代码二级验后才运行，不新增feed | specs/R2-NEXT-PAIRED-AB-SHADOW.md |
+| 2026-10-14T00:22:24Z | V2-V006执行器宽ps args输出既有tunnel命令行凭据 | N1-R2自报仅tool stdout无本地/AMD stage持久，未独核持久；root不含值转写 | 禁再读/复制，三三级已知PID metadata白名单提醒 | INCIDENT ESCALATE一级处置，不碰tunnel/凭据 | T040 / N123-R1-C2 |
