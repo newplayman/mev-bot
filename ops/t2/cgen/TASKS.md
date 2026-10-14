@@ -90,3 +90,7 @@
 - T128在途 2026-10-14T22:40:48.807788+00:00 e58两轮代码PARTIAL：独立1377实method已堵lag5，8/8模型1rps feeUNKNOWN拒/实机UNKNOWN。新scope原子末读只设计agy medium guard7621/8min，最多8official docs HTTP/0链RPC/不送钱码/不新Codex/单槽，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-final-read-design-ufldkk2q。
 
 - T128补核 2026-10-14T22:41:46.700833+00:00 独立1377实method safety negative拒/8phase1rps feeunknown全拒，仅合成不真实100%死；e58两轮PARTIAL不第三money。新设计medium7622/guard7621已起；0RPC root不复跑/额度节流。
+
+- T129在途 2026-10-14T22:49:14.007975+00:00 原子末读medium7622官方5raw hash接受/设计过度claims首验REJECT-1；high第二质量轮guard13417/7min，只文档+离线ABI真实bytes+剩1official HTTP/0链RPC/不新Codex不真钱码，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-final-read-r2-high-uek9ae_c，证据替换待一级裁。
+
+- T129补PID 2026-10-14T22:50:19.073817+00:00 agy high13418/guard13417二质量轮只ABI/official证据界核，不送钱码；medium5hash/source接受，payload/latency/91budget/canonical过度词拒；真实R5209不变，待可审新scope给一级，root0复跑。
