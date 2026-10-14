@@ -445,3 +445,9 @@
 | 2026-10-14T05:20:45.371580+00:00 | T082 C2 R7独立首拒覆盖t2全测完成口径 | 3f100b11/166回归与根7过但>5缺health+13synthetic非真golden；新73真raw已核 | R2窄修已queue，首32118/32119空输入退出，操作重试待实PID；06:30原文 | REPORT-T082.md |
 
 | 2026-10-14T05:22:09.195989+00:00 | T082 C2实核R7 R2新PID | 前台luna high32464/session87035、守护32648/session67994均存活；新truefixture出现 | 第二质量轮在跑，06:30原文，首空输入PID无效证保；非第三轮 | REPORT-T082.md补记 |
+
+| 2026-10-14T05:30Z | S1-SMOKE-R7 R2根验收 | commit 631fc67a；有效worker PID32464/guard32648；真实R5 73/73逐字节/sha；R7专项10/10、sender全量169/169 PASS | 增量上限110，加R5已用73为183/300；82预留/300不变；无线上动作；REPORT-S1-SMOKE-R7-R2.md，待c2最终验收 | SPEC-S1-SMOKE-R7-CN.md |
+| 2026-10-14T05:31:27Z | S1-SMOKE-R7 R2 detached启动重试核 | 指定detach.py/setsid；Codex仅一次stdin prompt；guard PID48172、worker PID48173，ps两者在跑 | 新retry目录 `.../r2-detach-retry-20261014T0532Z/`；同R2候选离线复核中，不是第三质量轮；完成由guard wait并通知 | REPORT-S1-SMOKE-R7-R2-DETACH.md |
+
+| 2026-10-14T07:10:54.026961+00:00 | T083 R7 R2真实SPEC+最终验收 | 631/health+73truefixture已证；冻结529真实limiter实跑strict gap .997883失败，保守节流又暴露签时lag6 | 不发布授权；新R8 DRAFT待裁，当前最早08:00Z；收到新窄scope裁决后40min，全过才出原文 | REPORT-T083.md |
+| 2026-10-14T07:10:54.026961+00:00 | T083 FREEKEY R2两轮部分收口 | high22473已退出/grpc2，核心150固定/根23过但queue gap0+RPC429错metric两实际反例 | 未接入生产，不做第三同spec；新窄残余提案待一级裁 | REPORT-T083.md |

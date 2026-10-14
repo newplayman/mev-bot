@@ -1,0 +1,11 @@
+--- a/tools/base_liq/sender/sender.py
++++ b/tools/base_liq/sender/sender.py
+@@ -1756,7 +1756,7 @@
+             if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                 alias = canonical_rpc_alias(endpoint)
+                 dispatch_shared_rpc(alias, Path(self.config.get("smoke_host_rate_state_path",
+-                    Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json")), 1.0)
++                    Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json")), 1.05 if self.smoke_mode else 1.0)
+             try:
+                 if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                     return self._budgeted_rpc(endpoint,method,params,reserved_attempt)

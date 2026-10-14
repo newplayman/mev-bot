@@ -1,0 +1,29 @@
+--- a/tools/base_liq/sender/sender.py
++++ b/tools/base_liq/sender/sender.py
+@@ -1756,7 +1756,7 @@
+             if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                 alias = canonical_rpc_alias(endpoint)
+                 dispatch_shared_rpc(alias, Path(self.config.get("smoke_host_rate_state_path",
+-                    Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json")), 1.0)
++                    Path(tempfile.gettempdir()) / "c112_host_rate_limiter.json")), 1.01 if self.smoke_mode else 1.0)
+             try:
+                 if (self.s1_live or self.smoke_mode) and self.config.get("anvil_rehearsal") is not True:
+                     return self._budgeted_rpc(endpoint,method,params,reserved_attempt)
+@@ -2306,6 +2306,8 @@
+                 budget_path = Path(self.config["smoke_rpc_budget_state"])
+                 # Charge all health and signing-boundary reads first. Then require
+                 # the full 70+12 reserve before signing.
++                canonical_signal = self.endpoint_rpc(self.endpoints[0], "eth_getBlockByNumber",
++                    [hex(signal_block), False])
+                 latest = self.endpoint_rpc(self.endpoints[0], "eth_getBlockByNumber", ["latest", False])
+                 if not isinstance(latest, dict):
+                     raise SenderError("send-time latest block is unknown")
+@@ -2316,8 +2318,6 @@
+                     raise CircuitBreaker("smoke health signal is not within five blocks at signing")
+                 signal_block_hash = str(self.config.get("smoke_pinned_block_hash", "")).lower()
+                 latest_hash = str(latest.get("hash", "")).lower()
+-                canonical_signal = self.endpoint_rpc(self.endpoints[0], "eth_getBlockByNumber",
+-                    [hex(signal_block), False])
+                 if (not signal_block_hash.startswith("0x") or len(signal_block_hash) != 66 or
+                         (latest_hash != signal_block_hash and send_block == signal_block) or
+                         not isinstance(canonical_signal, dict) or
