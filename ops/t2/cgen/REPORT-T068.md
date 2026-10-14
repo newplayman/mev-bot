@@ -1,0 +1,9 @@
+[DONE] S0页级进度首验REJECT-1，实反例已留；agy high63315/守护63311第二质量轮02:10Z，不合入/不部署。付费offline medium61682/守护61675已并行启动02:30Z。
+
+实际UTC 2026-10-14T01:43:35.260612+00:00。medium39142交589d1aa77c23a94aafd019508ae1d5c2fa2cc6d19dae3020eebaa73f5c76fb81/test2aabeccce93120f183506c36660fc391da6c8a9e7d39ecb6f5af883926279a9c，源diff310增9删，只有watchlist+新test；先scan真实源/test无禁删调用，8source manifest全SHA匹配原输入已另audit。WT额外untracked a1zgijx7原物不删不合，测试临时只DATA。
+原10test stdout exit0不等范围全PASS：test03在query前stop.set()，没有进入guard，不能证明after_acquire关卡；test1整个precompute_positions被mock，只边界quote调用而非真正报价逻辑；旧baseline equality手造expected的独立性还待核。原代码stop file/event页前功能/有限页/HB进度证可保，部署不准。
+根真实query两反例0network/真实clock（没等速率首call）：progress_cb socket_urlopen设置actual Event STOP，返回后依旧urlopen(mock)1次/RETURNED；error callback在URLError阶段实际抛OSError被exceptpass吞，最终MorphoApiError而非WatchlistHeartbeatFault。真实stdout/stderr/exit0保留；计1socket为本地mock不链请求，不能说生产已STOP违例。
+高轮仅修回调后socket前STOP/deadline、error callback WBfault正确传播与有效STOP语义，補after_guard真触发/STOP file/event分别/真实writerfail/独立20页+180s边界/坏limit参数拒/真实precompute下游边界mock/原source过滤比较。生产10s/guard15s/HTTP30s/20页180s拟值保，不改预算/市场/候选/S1。独立WT@f0fe60f9覆盖首源与test副本，原首WT证不碰；两质量轮后部分收口不第三。
+DATA/s0-page-progress-bound-20261014/parent-review-d682be91bdf847c69125cf050556159c：actual.diff/source-pin-audit.json/counter.py/stdout/stderr/exit/safety-gate.*；独立反例先审计阻connect/delete，真实调用只有query核心，网络/guard边界mock。未运行原可能固定覆盖的driver。
+付费新scope按一级终审offline：provider暂UNSELECTED/disabled，任何账户/硬cap/alert/费率CU/周期证据缺失则在keyread/socket/ledgerwrite前拒；新key文件引用、不复用key2。local Decimal18USD append账与预留所有paid attempts/并发续账、10/15告警、只读methodallowlist、免费失败OR已有HF<1.03触发、observer4fb7接入提案。开户/提供商硬cap证据前不接入。WT wt-gen-observer-paid-track-20261014@f0fe60f9/SPEC-OBSERVER-PAID-TRACK-OFFLINE-CN.md，medium61682默认未直接high。
+health_tick9行补丁已f0fe60f9按一级ACCEPT提交，主机/S0/S1未启停；官方dRPC vsAlchemy对照根正在读官方页面，AlchemyPAYG.525每1M/methodCU与dRPC.30/20不同，不套旧估计。下个T069为paid派活/对照终表。
