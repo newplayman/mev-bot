@@ -379,3 +379,5 @@
 | 2026-10-14T00:55:21.640020+00:00 | observer共享pause21部署 | 一级00:43Z准/无R5活动 | 3561437→3593900/4fb7；sync30591/守护34751，00:56:40与01:16:40核，未宣PASS | REPORT-T058.md |
 
 | 2026-10-14T00:57:36.825083+00:00 | RPC-SPLIT首验→R2 | medium14267质量失败硬编码/单位混淆/官方适用过度→high | 35910/guard35905，01:45Z；0新增链RPC/不部署，02:30Z前ESCALATE | REPORT-T059.md / SPEC-RPC-SPLIT-DEMAND-PLAN-R2-CN.md |
+
+| 2026-10-14T00:58:26.789162+00:00 | observer pause21 10min验 | 独立head52575028/cursor52572778/lag2250 | 暂停3窗dispatch0/gaps1/保护一致，继续34751到30min；HB仍旧，不性能PASS | REPORT-T060.md |
