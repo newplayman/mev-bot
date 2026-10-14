@@ -137,3 +137,5 @@
 
 | 2026-10-13T23:47:09.884546+00:00 | G1⑤应用流首验与offline R2 | medium72254退；metadata12>10/0.684s，不追网络 | high88701/guard88697，00:25Z，raw14=12head+2ACK已核；映射/ABI/覆盖/解压与报告窄修只offline | REPORT-T050.md / SPEC-G1-APPLICATION-STREAM-CAPTURE-R2-CN.md |
 | 2026-10-13T23:47:09.884546+00:00 | 一级防删澄清落实 | 当前/模板3spec与本线流程原位更新 | mkdtemp/keep/into_path只建不删；自动清理版本机械替换复跑，实质保留不因此否定；T049口径修正，源功能残余仍需R2 | EXECUTION_SAFETY_CN.md |
+
+| 2026-10-14T00:02:41.314666+00:00 | T051 | S0新3539915两线程、39安全复跑全过；报价待监视99642，observer单行总闸待一级；app88701退接验 |

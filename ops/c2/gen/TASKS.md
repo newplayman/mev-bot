@@ -361,3 +361,5 @@
 
 | 2026-10-13T23:47:09.884546+00:00 | G1⑤应用流首验与offline R2 | medium72254退；metadata12>10/0.684s，不追网络 | high88701/guard88697，00:25Z，raw14=12head+2ACK已核；映射/ABI/覆盖/解压与报告窄修只offline | REPORT-T050.md / SPEC-G1-APPLICATION-STREAM-CAPTURE-R2-CN.md |
 | 2026-10-13T23:47:09.884546+00:00 | 一级防删澄清落实 | 当前/模板3spec与本线流程原位更新 | mkdtemp/keep/into_path只建不删；自动清理版本机械替换复跑，实质保留不因此否定；T049口径修正，源功能残余仍需R2 | EXECUTION_SAFETY_CN.md |
+
+| 2026-10-14T00:02:41.314666+00:00 | S0 GraphQL R2两轮部分收口 | high82782退；root6行安全小修/独立39+counter过 | af4c851b；一级预授权3410663→3539915，监视99642；报价待新HB/整机率UNKNOWN，observer单行待一级 | REPORT-T051.md |
