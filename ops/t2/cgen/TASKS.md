@@ -18,3 +18,7 @@
 - T104 2026-10-14T14:46:29.183515+00:00 lite4a因一级撤回8秒规格改<=6行last_ts luna；agy独立78010/stage78011在跑，真dry未启/R587余213。E770cb root73test/0RPC前置PASS，单次apply返回中，保S0/U26D。
 
 - T104续 14:52Z E209868已head_stale停/cursor52599934/gaps8/paid59无429408，原授权不再重启；lite d713/e8一级ACCEPT，agy78010/78011在跑，新20manifesta684/预算87余213。
+
+- T105 2026-10-14T15:10:57.894045+00:00 RH优先/Base次，observer98824设计延后停留存/E今日不重启；lite旧e8双端真chainId403，used89余211。新5bdf/78c4一行UA一级ACCEPT/12tests97s/new20manifest65ec模块0RPC过；agy独立2494在跑，真dry后原文。
+
+- T106 2026-10-14T15:23:25.083723+00:00 [DONE] lite5bdf/78c4/20manifest65ec，12回归+独立24/原41+实机16HTTP200全签前PASS，age1.607/lag3/socket1.148，R5used105余195；原文一级15:30终审ACCEPT已交用户，真钱待本人t2贴。RH优先/observer今日停、设计延后、当前worker0。
