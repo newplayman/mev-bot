@@ -10,3 +10,7 @@
 | SVR/OEV | 每market oracle/adapter/feed/实现，SVR/Atlas或其他机制、拍卖接入成本、公开更新后残余样本 | 官方部署/源码/交易锚；未知不当无OEV；改oracle不在范围 |
 
 四表每行证据与UNKNOWN理由；有样本才开发，不凭集中度/低收益放弃，判定列增量设施成本/资金占用/可达净收益。仅只读报告，不扩大执行白名单、不更新sender/参数/生产。
+
+## 2026-10-14T09:08:58.632979+00:00 nevm两表PARTIAL收口
+
+G3-PRELIQ.md/G3-SVR-OEV.md：各241旧监控ID/31候选索引接受，授权数及SVR241全UNKNOWN；真实当前30执行/实例/退出/经济学未满足。PRE_ORACLE HF边界与零占用断言已纠正，无出处的准入质押硬编码拒。原表/修订/父级审证保，不开同spec新轮/无样本不开发，不把UNKNOWN判无机会。见REPORT-G3-NEVM-PARTIAL-ACCEPT.md。

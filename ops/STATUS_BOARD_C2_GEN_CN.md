@@ -233,3 +233,6 @@
 | 2026-10-14T08:44:52.132937+00:00 | T088 g3-exit-review 独立验收 | agy medium16885/guard16881，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G3-EXIT-REVIEW-ed6ec581-CN.md |
 
 | 2026-10-14T08:46:31.358683+00:00 | T088 R8-R2实PID补记 | luna high17037/guard17036根ps+pane在跑约6min，矩阵测试中 | 替代当时QUEUED，08:50目标/全PASS才原文 | REPORT-T088.md补记 |
+
+| 2026-10-14T09:08:58.632979+00:00 | T089 nevm G3两表接收PARTIAL | 各241唯一ID/授权与SVR241UNKNOWN，PRE_ORACLE边界/无出处成本断言修拒 | nevm待命，不派同spec新轮；原证全保 | REPORT-G3-NEVM-PARTIAL-ACCEPT.md |
+| 2026-10-14T09:08:58.632979+00:00 | T089 RESYNC失败现场实核 | 13样本/原头52589192 raw149 bound151，4095230 STOPPED/protectedok/gap2 | 一级09:01组合prep luna high只本地在跑，09:13脚本目标，未重启 | REPORT-T089.md |

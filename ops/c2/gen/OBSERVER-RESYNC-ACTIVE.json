@@ -24,5 +24,7 @@
   "control_sha": "56f1550c67d8d1e711ead03f464c484147c3f19b866101b5d54eac0abac237a9",
   "conditions": "10min conservative lag<150 and paused dispatch0; failure STOPPED_PRESERVED_ESCALATE; no restore/restart",
   "sync_pid": 19868,
-  "monitor_pid": 19873
+  "monitor_pid": 19873,
+  "monitor_result": "FAILED_STOPPED_PRESERVED",
+  "last_lag_upper": 151
 }
