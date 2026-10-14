@@ -3,7 +3,7 @@
 Fixture `b8-selected4-r2.json` SHA `3a98dc85…16840965` 与 manifest 相同，route 为 `ROUTE-TRI-01-GME-V4DYN`；fixture 明示 state block 83350115、sample transaction block 83350118，前者是回放状态来源，不是本调用创造的块（fixture:1）。
 独立 ABI 编码+Keccak 得 V4 key0 `6ba18d46…a5035d2`、key1 `bb15d6b6…f20ae11`，与源码常量及 fixture 相同；方向分别 WETH→USDG zeroForOne、USDG→GME oneForZero。第二池 hook 为 C018 `0x08e5…7a080`（B8Route01Executor.sol:32）。
 990123 trace 实际调用该 C018 hook，返回动态费 500 pips；不是静态 fee fallback（repayment-trace/23_low_floor_repayment_trace.response.json:1）。
-编译 input 内源码字节等于工作树源码，solc ABI 等于保存 ABI，solc deployed runtime 5632 bytes 等于 runtime.hex；990123 override 仅 dummy `b8e30101` 的 code，字节相同，无 balance/storage/lender/pool/token override（solc-input.json:1；solc-output.json:1；runtime.hex:1；23_low_floor_repayment_trace.request.json:1）。
+存档一致性：input 源码字节等于工作树源码，solc ABI 等于保存 ABI，所存 deployed runtime 5632 bytes 等于 runtime.hex；本单遵守禁编译要求，未独立重跑 solc，source→runtime 独立再现 UNKNOWN（solc-input.json:1；solc-output.json:1；runtime.hex:1）。990123 override 仅 dummy `b8e30101` code 且字节同 runtime，无其他 override；历史 dummy code/WETH余额及 slot0–2 分别为空/零（23_low_floor_repayment_trace.request.json:1；05_dummy_code.response.json:1；06_dummy_weth_balance.response.json:1；branch-probes/16_dummy_storage_slot_0.response.json:1）。
 区块请求 `0x4f7d263`=83350115，目标块响应 hash `0x767c524e…a3728deb`；fixture 将交易块标为 83350118，来源与因果关系未混写（04_target_block.response.json:1；fixture:1）。
 原件复核：请求 ID 990101–990123 连续共 23；响应合计 72,232 bytes、起点最小间隔 1.05s、HTTP 200；每个响应 SHA 与 source-manifest 匹配（requests.ndjson:1；requests-extra.ndjson:1；source-manifest.sha256:1）。
 错误 calldata 原件 990107 及其 panic 响应仍保留；修正调用另存为 990121–990123，没有覆盖原件（07_route01_eth_call.request.json:1；07_route01_eth_call.response.json:1）。
