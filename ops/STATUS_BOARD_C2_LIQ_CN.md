@@ -154,3 +154,5 @@
 - 2026-10-14T21:30:26.752078+00:00 T084：CREATE非作者反例复跑核，native模块SHA/fresh绑定待修→原作者resume60813；smoke正确N trace32767/BAD_LEG_COUNT部分接受但NI未知/父16用尽。M4例外42766保留20块checkpoint；2模型≤4，0根复跑/新会话/真签发部署，T035 BLOCKED。
 
 - 2026-10-14T21:40:09.378484+00:00 T085：CREATE native窄R2 28SHA/原20mock部分，最终8da7/f683同SHA独审+实际readonly已交agy67518（14freeRPC新阶段），M442766例外20块未交；2执行器≤4，0根复跑/新codex会话/真签发，T035 BLOCKED。
+
+- 2026-10-14T21:59:54.373223+00:00 T086/T087：CREATE同SHA真实14raw/106SHA已核，fresh76.96ms但head+1→rc2，闸口径请一级裁。M4原0/20不扩200；新竞品块人口同作者78463已起，最终i4i计时不能用AMD替。早退76302/NI重试79503并行，3≤4，0真签发，T035 BLOCKED。
