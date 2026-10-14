@@ -12,3 +12,7 @@
 
 ## 一级04:53Z顺序覆盖
 先按HB-only授权4fb7→e8c1fbf7部署并过10min（HB age<30s/cursor推进/paused dispatch0/gaps不增）。通过后FREEKEY最终集成以e8为基线，独立复核对完整集成源，不再把4fb7-only运输直接部署；失败回4fb7并ESCALATE，FREEKEY顺延。R7实际冒烟在跑则推迟部署。回滚4fb7的预授权保持。
+
+## 一级07:15Z新残余scope与执行入口（2026-10-14T07:19:51.122139+00:00）
+
+已批准transport<=30行两点修复，以e8完整集成为基线；SPEC-DRPC-FREEKEY-RESIDUAL-30-CN.md，当前worker52076/guard52072。独立复核ACCEPT才按预授权部署；R8实际冒烟在跑时推迟收尾。07:18Z只读核3861218/e8活、HB3.669s/cursor52579095/gaps1；不把cachedlag当当前链头。源/精确PID部署前仍重核，S0/S1/U26D不动。

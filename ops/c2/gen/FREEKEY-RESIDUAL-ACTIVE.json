@@ -1,0 +1,17 @@
+{
+  "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-drpc-freekey-residual-031c263c",
+  "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/drpc-freekey-residual-1c5fe32b685146ef91db350f5acdab1b",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-DRPC-FREEKEY-RESIDUAL-30-CN.md",
+  "guard_pid": 52072,
+  "model": "gemini-3.8-flash-medium",
+  "deadline": "2026-10-14T07:45Z",
+  "baseline_sha": {
+    "tools/onchain_research/gen_c112_base_shadow.py": "5ead5c44b7aa4c7b5e073fad12e9fec54fdcb49c1fc99f6841a50e37a0751f88",
+    "tools/onchain_research/drpc_free_keyed_transport.py": "ef0b9bef1520e0923d5725a4a9e3903492af8e34576c2f926c6a2d0511ea7928",
+    "tools/onchain_research/observer_paid_min.py": "044d7d9ea78c32b6f18887bca3dca02d5f7e74b05f23e58ba056c17a7903cb87",
+    "tests/test_drpc_free_keyed_observer_adapter.py": "475e850efb526819e1b548b5e9dce129d10b741a711496e25af2bb59c2e45ec7",
+    "config/drpc_free_keyed_profile.template.json": "8eec2af9c15c2e85e61f19d95f468c3f105083d136c01260dc6be771954f8d85"
+  },
+  "authorization": "一级2026-10-14T07:15Z",
+  "worker_pid": 52076
+}

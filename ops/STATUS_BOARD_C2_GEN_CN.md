@@ -206,3 +206,6 @@
 
 | 2026-10-14T07:10:54.026961+00:00 | T083 R7 R2真实SPEC+最终验收 | 631/health+73truefixture已证；冻结529真实limiter实跑strict gap .997883失败，保守节流又暴露签时lag6 | 不发布授权；新R8 DRAFT待裁，当前最早08:00Z；收到新窄scope裁决后40min，全过才出原文 | REPORT-T083.md |
 | 2026-10-14T07:10:54.026961+00:00 | T083 FREEKEY R2两轮部分收口 | high22473已退出/grpc2，核心150固定/根23过但queue gap0+RPC429错metric两实际反例 | 未接入生产，不做第三同spec；新窄残余提案待一级裁 | REPORT-T083.md |
+
+| 2026-10-14T07:19:51.122139+00:00 | T084 一级07:15准R8新窄scope | t2-c112 luna high51338/guard51337实ps在跑，独立WT基631 | 07:45代码/08:00根验原文，全PASS才放行文本，0真实RPC签发 | REPORT-T084.md |
+| 2026-10-14T07:19:51.122139+00:00 | T084 FREEKEY残余<=30行 | 新scope默认agy medium52076/guard52072实ps在跑；原R2/5SHA保 | 07:45交付/独立核后准e8试跑，目前未部署；observer3861218实活/HB3.67s/gaps1 | REPORT-T084.md |
