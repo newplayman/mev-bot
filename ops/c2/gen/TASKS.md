@@ -375,3 +375,5 @@
 | 2026-10-14T00:38:13.010802+00:00 | S0 poststart首验→R2 | medium8805真实质量失败（手工HB/unusedSTOP/14grant冒socket）→agy high21324/guard21320 | 01:00Z，真实loop/STOP/10svirtual/隔离守护，纯offline不生产；RPC-SPLIT14267已退待验 | REPORT-T056.md / SPEC-S0-POSTSTART-LIVENESS-DIAG-R2-CN.md |
 
 | 2026-10-14T00:42:47.729189+00:00 | observer紧急HB陈旧只读核 | 3561437活，50s cursor+32，长catchup后才HB | c158共享pause不读取实证；21行4fb7补丁/7本地case待一级批准，未生产；接RPC-SPLIT14267验收 | REPORT-T057.md |
+
+| 2026-10-14T00:55:21.640020+00:00 | observer共享pause21部署 | 一级00:43Z准/无R5活动 | 3561437→3593900/4fb7；sync30591/守护34751，00:56:40与01:16:40核，未宣PASS | REPORT-T058.md |
