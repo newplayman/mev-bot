@@ -16,3 +16,10 @@ unattended, do not ask Proceed. Execute the full task now; a plan alone is a fai
 测试必须实际SmokeReadOnlyRPC.call通到urllib.request.urlopen mock物理开始点，两次请求(native dispatch之后额外.1/.4/1.5s延迟)记录actual start，各间隔>=1.05，无guard时间戳冒充。复用冻结529原文件SHA，不编造定时fallback；加readonly预飞→Sender._budgeted_rpc交界共用最后physical戳至少1反例；0网络/0key/0sign/broadcast，temp mkdtemp只建不删。实请求由c2下次冻结stage干跑，不由你做。
 冻结artifact=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-r7-stage-prep-bbde511e0af543b6bf2a6b7c68093bf2/mirror/tools/base_liq/out/MorphoLiquidator.sol/MorphoLiquidator.json，SHA df62ebaf4ed02bd0189ae030162fb1e7f9394a87aaf0cc731221c556f415aa5b；复制缺项到新路径，绝不重编覆盖。全R9 179+新增测试、4phase×2delay8矩阵、原R8sender物理延迟3cases仍通过，实际stdout/exit/SHA，diffcheck，提交only相关3源，保自有report不清理。最终代码冻结后提供finalcommit/3SHA/raw179+N及8trace，便于agy独立审查和rootstage。
 不掩R9真CLI下游UNKNOWN：都是早RPC第三次失败后未达到，不擅扩修费用/owner/round。若下次真stage又harness失败，本line不做R11，转<=150行lite草稿+新授权，且同样真实fullreadonly先PASS。真实交易仍用户本人在t2-c112当轮贴，不开批、不催。
+
+## 一级12:33Z补裁：R10第二质量轮（同spec最终修订）
+一级已审1df43543，授权只读与Sender两处共享physical锁的等待余量统一1.15s；审计阈值1.05与公共1rps不变。root核原181tests虽OK、8矩阵有1.049997s微秒反例，不能PASS。仅修此余量+必要测试，源总diff对389仍<=20行；记录实际signal生成后RPC数量/实际耗时/请求×1.15秒/墙钟header-age界/签时<=5，4phase×2delay八格每格physical>=1.05，不用stdout行前缀遗漏拼接JSON。复跑全量179+2/8trace，全部SHA与最终码绑定；冻结新commit后agy独立审查和root真stage干跑。预算现76/300余224，不reset。若1.15下时间闸真正不达标，应拒签并明确报数，不加大5块或改计时口径。
+
+## 一级12:55Z预算mode A裁决与13:00Z实飞余量纪律
+一级A：164是只读演练/出原文条件，真实发送模式仅启动>=142、签时>=82，显式mode，预算修补对cee812e2 source diff<=20行并单独报告对389总diff，不另R11；无授权flag不能进入send。5反例：send余192完整预飞可过、dry余192完整路径仍拒、签时<82拒、启动<142拒、无当轮approval flag不得进send。其他1.15/费用/STOP/caps/3轮/300账不动。原luna high只mode补码+5test，同SHA完整回归后agy独立终验→root新stage真实只读全pathPASS后才出原文。任何harness签前再次失败直接lite，不增加第11轮。
+一级13:00：真dry逐步贴晚取signal到签前的请求数、每请求实测耗时、lag块数；真实lag>=4，必须出原文前先报一级，不能把临界余量直接带进真钱。phase1.9的两格fail-closed要明示，不称8格成功签名。
