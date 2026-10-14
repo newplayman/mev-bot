@@ -159,3 +159,5 @@
 | 2026-10-14T00:58:26.789162+00:00 | T060 | observer pause21 10min真实ban3窗dispatch0、cursor+164/gaps1；真实lag2250，30min继续，不性能PASS |
 
 | 2026-10-14T01:00:54.209538+00:00 | T061 | S0活性诊断两轮部分接受，真loop STOP后继续取页已复现；root0网络20s case，待新实现不报价PASS |
+
+| 2026-10-14T01:02:58.609577+00:00 | T062 | 两工程槽RPC-SPLIT high35910+S0页进度medium39142在跑；observer34751继续30min，10min真ban0dispatch/lag2250已核 |
