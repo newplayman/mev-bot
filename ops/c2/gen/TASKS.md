@@ -403,3 +403,5 @@
 | 2026-10-14T01:52:25.604784+00:00 | paid官方两商对照/选型覆盖 | root官方事实+Decimal数值断言；首字符串assert失败消息撤回 | T069正式重交；defaultdRPC disabled/local日1.9M+.57/月17/consoleproof先，不接入 | REPORT-T069.md |
 
 | 2026-10-14T01:58:07.172782+00:00 | paid offline首验→R2 | medium61682质量失败confirmed退费/伪proofPASS/真freeerror0fallback→high72336/guard72332 | 02:25Z，最新defaultdRPC disabled/day1.9M+.57/month17/consoleproof门，不接入 | REPORT-T070.md / SPEC-OBSERVER-PAID-TRACK-OFFLINE-R2-CN.md |
+
+| 2026-10-14T02:16:12.313689+00:00 | S0页进度R2两轮部分收口+root19行小修 | high63315退出；23独立测试+3反例通过，原全GraphQL超时如实保留 | 最终cbec2f7a source/No Deploy，请一级S0-only审批；paid高72336仍跑 | REPORT-T071.md |

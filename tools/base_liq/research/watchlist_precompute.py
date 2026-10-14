@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import math
+import inspect
 import os
 import re
 import sys
@@ -88,6 +90,63 @@ GRAPHQL_MIN_INTERVAL_S = 10.0
 HF_WATCH_THRESHOLD = 1.05
 MAX_GRAPHQL_PAGE_SIZE = 100
 POOL_TTL_24H_S = 86400
+DEFAULT_MAX_PAGES = 20
+DEFAULT_PAGINATION_DEADLINE_S = 180.0
+
+
+class WatchlistStopped(Exception):
+    """Raised when daemon stop is signaled via stop_event or stop_file."""
+
+
+class WatchlistHeartbeatFault(Exception):
+    """Raised when heartbeat persistence fails (wb_fault)."""
+
+
+def check_stop_requested(stop_event: Any = None, stop_file: Path | None = None) -> bool:
+    """Check whether daemon termination has been signaled via event or file."""
+    if stop_event is not None and getattr(stop_event, "is_set", lambda: False)():
+        return True
+    if stop_file is not None and isinstance(stop_file, Path) and stop_file.is_file():
+        return True
+    return False
+
+
+def validate_pagination_bounds(max_pages: Any, pagination_deadline_s: Any) -> tuple[int, float]:
+    """Validate pagination bounding limits, strictly rejecting bool, non-numeric, NaN, inf, None, and non-positive values."""
+    if isinstance(max_pages, bool) or not isinstance(max_pages, int):
+        raise ValueError(f"max_pages must be an integer, got {type(max_pages).__name__}: {max_pages}")
+    if max_pages <= 0:
+        raise ValueError(f"max_pages must be positive integer > 0, got {max_pages}")
+
+    if isinstance(pagination_deadline_s, bool) or not isinstance(pagination_deadline_s, (int, float)):
+        raise ValueError(
+            f"pagination_deadline_s must be numeric, got {type(pagination_deadline_s).__name__}: {pagination_deadline_s}"
+        )
+    if math.isnan(pagination_deadline_s) or math.isinf(pagination_deadline_s) or pagination_deadline_s <= 0.0:
+        raise ValueError(f"pagination_deadline_s must be positive finite number > 0, got {pagination_deadline_s}")
+    return int(max_pages), float(pagination_deadline_s)
+
+
+def _dispatch_error_cb(
+    progress_cb: Any,
+    current_page: int,
+    skip: int,
+    exc: Exception,
+    stop_event: Any = None,
+    stop_file: Path | None = None,
+) -> None:
+    """Safely invoke progress callback on error without swallowing faults or leaking sensitive materials."""
+    if progress_cb:
+        try:
+            progress_cb(stage="error", current_page=current_page, skip=skip, exc=exc)
+        except (WatchlistStopped, WatchlistHeartbeatFault):
+            raise
+        except Exception as cb_exc:
+            safe_msg = sanitize_key_materials(str(cb_exc))
+            raise WatchlistHeartbeatFault(f"Heartbeat write fault during error callback: {safe_msg}") from cb_exc
+    if check_stop_requested(stop_event, stop_file):
+        raise WatchlistStopped(f"STOP requested during error handling on page {current_page}")
+
 
 
 APPROVED_ENDPOINTS = (
@@ -289,6 +348,10 @@ class MorphoApiError(Exception):
     """Fatal error from Morpho GraphQL API (4xx, 5xx, or GraphQL validation failure)."""
 
 
+class MorphoApiPaginationLimit(MorphoApiError):
+    """Fatal error when pagination reaches max_pages or pagination_deadline before full completion."""
+
+
 class MorphoApiClient:
     """Morpho Blue GraphQL client adhering to C112 gate: >=10s gap, 1 concurrency, 4xx halt."""
 
@@ -297,10 +360,15 @@ class MorphoApiClient:
         endpoint: str = MORPHO_GRAPHQL_URL,
         user_agent: str = DEFAULT_USER_AGENT,
         min_interval_s: float = GRAPHQL_MIN_INTERVAL_S,
+        max_pages: int = DEFAULT_MAX_PAGES,
+        pagination_deadline_s: float = DEFAULT_PAGINATION_DEADLINE_S,
     ):
         self.endpoint = endpoint
         self.user_agent = user_agent
         self.min_interval_s = min_interval_s
+        max_p, deadline_s = validate_pagination_bounds(max_pages, pagination_deadline_s)
+        self.max_pages = max_p
+        self.pagination_deadline_s = deadline_s
         self.last_request_time: float = 0.0
         self.diagnostics: dict[str, Any] = {
             "pages_attempted": 0,
@@ -321,18 +389,61 @@ class MorphoApiClient:
             "last_error_stage": None,
         }
 
-    def query(self, query_str: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+    def query(
+        self,
+        query_str: str,
+        variables: dict[str, Any] | None = None,
+        progress_cb: Any = None,
+        stop_event: Any = None,
+        stop_file: Path | None = None,
+        deadline_mono: float | None = None,
+        current_page: int = 1,
+        skip: int = 0,
+    ) -> dict[str, Any]:
         t0 = time.monotonic()
+        if check_stop_requested(stop_event, stop_file):
+            raise WatchlistStopped(f"STOP requested before page {current_page} query")
+        if deadline_mono is not None and time.monotonic() >= deadline_mono:
+            raise MorphoApiPaginationLimit(f"Pagination deadline exceeded before page {current_page} query")
+
         self.diagnostics["pages_attempted"] += 1
         self.diagnostics["last_error_stage"] = "local_wait"
+        if progress_cb:
+            try:
+                progress_cb(stage="local_wait", current_page=current_page, skip=skip)
+            except (WatchlistStopped, WatchlistHeartbeatFault):
+                raise
+            except Exception as exc:
+                safe_msg = sanitize_key_materials(str(exc))
+                raise WatchlistHeartbeatFault(f"Heartbeat write fault during local_wait: {safe_msg}") from exc
 
         now = time.time()
         elapsed = now - self.last_request_time
         if elapsed < self.min_interval_s and self.last_request_time > 0:
             wait_s = self.min_interval_s - elapsed
             t_sleep_start = time.monotonic()
-            time.sleep(wait_s)
+            remaining_wait = wait_s
+            while remaining_wait > 0:
+                if check_stop_requested(stop_event, stop_file):
+                    self.diagnostics["local_wait_s"] += (time.monotonic() - t_sleep_start)
+                    raise WatchlistStopped(f"STOP requested during local_wait on page {current_page}")
+                if deadline_mono is not None and time.monotonic() >= deadline_mono:
+                    self.diagnostics["local_wait_s"] += (time.monotonic() - t_sleep_start)
+                    raise MorphoApiPaginationLimit(f"Pagination deadline exceeded during local_wait on page {current_page}")
+                step = min(remaining_wait, 0.1)
+                if stop_event is not None and hasattr(stop_event, "wait"):
+                    if stop_event.wait(step):
+                        self.diagnostics["local_wait_s"] += (time.monotonic() - t_sleep_start)
+                        raise WatchlistStopped(f"STOP requested during local_wait on page {current_page}")
+                else:
+                    time.sleep(step)
+                remaining_wait = wait_s - (time.monotonic() - t_sleep_start)
             self.diagnostics["local_wait_s"] += (time.monotonic() - t_sleep_start)
+
+        if check_stop_requested(stop_event, stop_file):
+            raise WatchlistStopped(f"STOP requested after local_wait on page {current_page}")
+        if deadline_mono is not None and time.monotonic() >= deadline_mono:
+            raise MorphoApiPaginationLimit(f"Pagination deadline exceeded after local_wait on page {current_page}")
 
         payload = {"query": query_str, "variables": variables or {}}
         data_bytes = json.dumps(payload).encode("utf-8")
@@ -346,29 +457,66 @@ class MorphoApiClient:
         t_acq_start = time.monotonic()
         try:
             self.diagnostics["last_error_stage"] = "guard_acquire"
+            if progress_cb:
+                try:
+                    progress_cb(stage="guard_acquire", current_page=current_page, skip=skip)
+                except (WatchlistStopped, WatchlistHeartbeatFault):
+                    raise
+                except Exception as exc:
+                    safe_msg = sanitize_key_materials(str(exc))
+                    raise WatchlistHeartbeatFault(f"Heartbeat write fault during guard_acquire: {safe_msg}") from exc
+
             try:
                 with host_rpc_guard.acquire(self.endpoint, min_interval=self.min_interval_s, timeout_s=15.0):
                     self.diagnostics["guard_acquire_s"] += (time.monotonic() - t_acq_start)
+                    if check_stop_requested(stop_event, stop_file):
+                        raise WatchlistStopped(f"STOP requested after guard acquire before socket on page {current_page}")
+                    if deadline_mono is not None and time.monotonic() >= deadline_mono:
+                        raise MorphoApiPaginationLimit(f"Pagination deadline exceeded after guard acquire on page {current_page}")
+
                     self.diagnostics["last_error_stage"] = "socket_urlopen"
+                    if progress_cb:
+                        try:
+                            progress_cb(stage="socket_urlopen", current_page=current_page, skip=skip)
+                        except (WatchlistStopped, WatchlistHeartbeatFault):
+                            raise
+                        except Exception as exc:
+                            safe_msg = sanitize_key_materials(str(exc))
+                            raise WatchlistHeartbeatFault(f"Heartbeat write fault during socket_urlopen: {safe_msg}") from exc
+
+                    # Strictly re-check STOP and deadline after progress_cb before opening socket
+                    if check_stop_requested(stop_event, stop_file):
+                        raise WatchlistStopped(f"STOP requested after socket progress_cb on page {current_page}")
+                    if deadline_mono is not None and time.monotonic() >= deadline_mono:
+                        raise MorphoApiPaginationLimit(f"Pagination deadline exceeded after socket progress_cb on page {current_page}")
+
                     self.last_request_time = time.time()
                     self.diagnostics["socket_attempts"] += 1
                     with urllib.request.urlopen(req, timeout=30) as resp:
                         self.diagnostics["last_error_stage"] = "read_parse_body"
                         body = json.loads(resp.read().decode("utf-8"))
+            except (WatchlistStopped, MorphoApiPaginationLimit, WatchlistHeartbeatFault):
+                raise
             except Exception:
                 if self.diagnostics["last_error_stage"] == "guard_acquire":
                     self.diagnostics["guard_acquire_s"] += (time.monotonic() - t_acq_start)
                 raise
+        except (WatchlistStopped, MorphoApiPaginationLimit, WatchlistHeartbeatFault):
+            raise
         except host_rpc_guard.HostBanned as exc:
+            _dispatch_error_cb(progress_cb, current_page, skip, exc, stop_event, stop_file)
             raise MorphoApiError(f"Host banned: {exc}") from exc
-        except host_rpc_guard.GateTrip:
+        except host_rpc_guard.GateTrip as exc:
+            _dispatch_error_cb(progress_cb, current_page, skip, exc, stop_event, stop_file)
             raise
         except urllib.error.HTTPError as exc:
             if host_rpc_guard.is_rate_limit_error(exc):
                 host_rpc_guard.report_rate_limit(self.endpoint, reason=f"HTTP {exc.code} rate limit")
+            _dispatch_error_cb(progress_cb, current_page, skip, exc, stop_event, stop_file)
             # 4xx or 5xx must stop immediately without retry
             raise MorphoApiError(f"HTTP Error {exc.code}: {exc.reason}") from exc
         except urllib.error.URLError as exc:
+            _dispatch_error_cb(progress_cb, current_page, skip, exc, stop_event, stop_file)
             raise MorphoApiError(f"Network error: {exc.reason}") from exc
         finally:
             self.diagnostics["total_duration_s"] += (time.monotonic() - t0)
@@ -377,16 +525,54 @@ class MorphoApiClient:
             self.diagnostics["last_error_stage"] = "graphql_errors"
             if host_rpc_guard.is_rate_limit_error(body.get("errors")):
                 host_rpc_guard.report_rate_limit(self.endpoint, reason=f"GraphQL rate limit error: {str(body.get('errors'))[:100]}")
-            raise MorphoApiError(f"GraphQL errors: {body['errors']}")
+            err_exc = MorphoApiError(f"GraphQL errors: {body['errors']}")
+            _dispatch_error_cb(progress_cb, current_page, skip, err_exc, stop_event, stop_file)
+            raise err_exc
+
+        self.diagnostics["last_error_stage"] = "page_received"
+        if progress_cb:
+            try:
+                progress_cb(stage="page_received", current_page=current_page, skip=skip, body=body)
+            except (WatchlistStopped, WatchlistHeartbeatFault):
+                raise
+            except Exception as exc:
+                safe_msg = sanitize_key_materials(str(exc))
+                raise WatchlistHeartbeatFault(f"Heartbeat write fault after page_received: {safe_msg}") from exc
 
         self.diagnostics["last_error_stage"] = "success"
         return body.get("data", {})
 
-    def fetch_watchlist_positions(self, market_ids: list[str]) -> list[dict[str, Any]]:
+    def fetch_watchlist_positions(
+        self,
+        market_ids: list[str],
+        progress_cb: Any = None,
+        stop_event: Any = None,
+        stop_file: Path | None = None,
+        max_pages: int | None = None,
+        pagination_deadline_s: float | None = None,
+    ) -> list[dict[str, Any]]:
         """Fetch borrow positions with HF < 1.05 for given approved market unique keys."""
         self.reset_round_diagnostics()
         if not market_ids:
             return []
+
+        effective_max_pages = max_pages if max_pages is not None else self.max_pages
+        effective_deadline_s = pagination_deadline_s if pagination_deadline_s is not None else self.pagination_deadline_s
+        effective_max_pages, effective_deadline_s = validate_pagination_bounds(effective_max_pages, effective_deadline_s)
+        round_start_mono = time.monotonic()
+        deadline_mono = round_start_mono + effective_deadline_s
+
+        if check_stop_requested(stop_event, stop_file):
+            raise WatchlistStopped("STOP requested before fetch_watchlist_positions")
+
+        if progress_cb:
+            try:
+                progress_cb(stage="starting", current_page=0, skip=0)
+            except (WatchlistStopped, WatchlistHeartbeatFault):
+                raise
+            except Exception as exc:
+                safe_msg = sanitize_key_materials(str(exc))
+                raise WatchlistHeartbeatFault(f"Heartbeat write fault during starting: {safe_msg}") from exc
 
         query_str = """
 query($marketIds: [String!], $first: Int!, $skip: Int!) {
@@ -416,13 +602,35 @@ query($marketIds: [String!], $first: Int!, $skip: Int!) {
 """
         positions: list[dict[str, Any]] = []
         skip = 0
+        page = 0
         while True:
+            page += 1
+            if check_stop_requested(stop_event, stop_file):
+                raise WatchlistStopped(f"STOP requested before page {page}")
+            if page > effective_max_pages:
+                raise MorphoApiPaginationLimit(
+                    f"Pagination max_pages={effective_max_pages} reached before completion (skip={skip})"
+                )
+            if time.monotonic() >= deadline_mono:
+                raise MorphoApiPaginationLimit(
+                    f"Pagination deadline={effective_deadline_s}s reached before page {page} (skip={skip})"
+                )
+
             vars_dict = {
                 "marketIds": market_ids,
                 "first": MAX_GRAPHQL_PAGE_SIZE,
                 "skip": skip,
             }
-            data = self.query(query_str, vars_dict)
+            data = self.query(
+                query_str,
+                vars_dict,
+                progress_cb=progress_cb,
+                stop_event=stop_event,
+                stop_file=stop_file,
+                deadline_mono=deadline_mono,
+                current_page=page,
+                skip=skip,
+            )
             mp = data.get("marketPositions") or {}
             items = mp.get("items") or []
             if not items:
@@ -1040,8 +1248,12 @@ def watchlist_precompute_loop(
     requests_per_round: int = DEFAULT_REQUESTS_PER_ROUND,
     stop_event: Any = None,
     known_prices: dict[str, float] | None = None,
+    max_pages: int = DEFAULT_MAX_PAGES,
+    pagination_deadline_s: float = DEFAULT_PAGINATION_DEADLINE_S,
 ) -> int:
     """Main daemon loop for precomputing watchlist quotes with per-round budget and shared rate gate."""
+    max_pages, pagination_deadline_s = validate_pagination_bounds(max_pages, pagination_deadline_s)
+
     if rpc_client is None:
         shared_gate = SharedRpcGate(pb.ENDPOINT, max_rps=DEFAULT_MAX_RPS)
         rpc_client = RoundBudgetedRpc(shared_gate, max_requests=requests_per_round)
@@ -1049,14 +1261,14 @@ def watchlist_precompute_loop(
         rpc_client = RoundBudgetedRpc(rpc_client, max_requests=requests_per_round)
 
     if api_client is None:
-        api_client = MorphoApiClient()
+        api_client = MorphoApiClient(max_pages=max_pages, pagination_deadline_s=pagination_deadline_s)
 
     loop_index = 0
 
     while True:
         loop_index += 1
 
-        if (stop_event is not None and stop_event.is_set()) or stop_file.is_file():
+        if check_stop_requested(stop_event, stop_file):
             write_watchlist_heartbeat(
                 heartbeat_file=heartbeat_file,
                 loop_index=loop_index,
@@ -1081,19 +1293,120 @@ def watchlist_precompute_loop(
         start_time = time.time()
         start_time_mono = time.monotonic()
         initial_seq = getattr(rpc_client, "seq", 0)
+        last_known = _read_last_known_heartbeat(heartbeat_file)
 
         # 1. Load approved market IDs and market metadata
         approved_markets = load_approved_market_ids(registry_file)
         markets_info = load_approved_markets_info(registry_file)
 
         # 2. Query Morpho Blue API for positions
+        def on_page_progress(
+            stage: str,
+            current_page: int,
+            skip: int,
+            body: dict[str, Any] | None = None,
+            exc: Exception | None = None,
+        ) -> None:
+            elapsed_s = time.monotonic() - start_time_mono
+            status_msg = "api_incomplete" if exc is not None else "api_progress"
+            extra_info = {
+                "stage": stage,
+                "current_page": current_page,
+                "skip": skip,
+                "pages_attempted": getattr(api_client, "diagnostics", {}).get("pages_attempted", 0),
+                "socket_attempts": getattr(api_client, "diagnostics", {}).get("socket_attempts", 0),
+                "elapsed": round(elapsed_s, 2),
+                "last_error_stage": getattr(api_client, "diagnostics", {}).get("last_error_stage"),
+                "last_known": last_known,
+            }
+            if exc is not None:
+                extra_info["error"] = sanitize_key_materials(str(exc))[:200]
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status=status_msg,
+                watchlist_size="UNKNOWN",
+                hf_distribution={},
+                rpc_requests_count=0,
+                duration_ms=elapsed_s * 1000.0,
+                skipped_dust="UNKNOWN",
+                batch_calls=0,
+                groups=0,
+                fallback_count=0,
+                coverage="UNKNOWN",
+                round_seconds=elapsed_s,
+                extra=extra_info,
+            )
+
         try:
-            raw_positions = api_client.fetch_watchlist_positions(approved_markets)
+            fetch = api_client.fetch_watchlist_positions
+            fetch_kwargs = dict(progress_cb=on_page_progress, stop_event=stop_event, stop_file=stop_file,
+                                max_pages=max_pages, pagination_deadline_s=pagination_deadline_s)
+            try:
+                inspect.signature(fetch).bind(approved_markets, **fetch_kwargs)
+            except TypeError:
+                # Legacy signature only; runtime TypeError must never trigger a second fetch.
+                raw_positions = fetch(approved_markets)
+            else:
+                raw_positions = fetch(approved_markets, **fetch_kwargs)
+        except WatchlistStopped as exc:
+            duration_ms = (time.monotonic() - start_time_mono) * 1000.0
+            diag_extra = getattr(api_client, "diagnostics", {})
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status="stopped_by_s0_stop",
+                watchlist_size=0,
+                hf_distribution={},
+                rpc_requests_count=0,
+                duration_ms=duration_ms,
+                skipped_dust=0,
+                batch_calls=0,
+                groups=0,
+                fallback_count=0,
+                coverage=0.0,
+                round_seconds=duration_ms / 1000.0,
+                extra={"last_known": last_known, "stop_reason": str(exc), **diag_extra},
+            )
+            return 0
+        except WatchlistHeartbeatFault as exc:
+            sys.stderr.write(f"[WatchlistPrecompute] FATAL heartbeat write fault (wb_fault): {exc}\n")
+            sys.stderr.flush()
+            return 2
+        except MorphoApiPaginationLimit as exc:
+            duration_ms = (time.monotonic() - start_time_mono) * 1000.0
+            safe_err = sanitize_key_materials(str(exc))
+            diag_extra = getattr(api_client, "diagnostics", {})
+            status_str = f"api_incomplete: {safe_err[:100]}"
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status=status_str,
+                watchlist_size="UNKNOWN",
+                hf_distribution={},
+                rpc_requests_count=0,
+                duration_ms=duration_ms,
+                skipped_dust="UNKNOWN",
+                batch_calls=0,
+                groups=0,
+                fallback_count=0,
+                coverage="UNKNOWN",
+                round_seconds=duration_ms / 1000.0,
+                extra={"last_known": last_known, "stop_reason": safe_err[:200], **diag_extra},
+            )
+            if max_iterations is not None:
+                return 5
+            pause_s = min(interval_s, 60.0)
+            if stop_event is not None:
+                if stop_event.wait(pause_s):
+                    return 0
+            else:
+                time.sleep(pause_s)
+            continue
         except Exception as exc:
             duration_ms = (time.monotonic() - start_time_mono) * 1000.0
             safe_err = sanitize_key_materials(str(exc))
             tb_str = sanitize_key_materials(traceback.format_exc())
-            last_known = _read_last_known_heartbeat(heartbeat_file)
 
             diag_extra = getattr(api_client, "diagnostics", {})
 
@@ -1191,6 +1504,27 @@ def watchlist_precompute_loop(
         hf_dist = compute_hf_distribution(positions)
         # Sort positions lowest-HF first
         positions = sorted(positions, key=lambda p: float(p.get("health_factor", p.get("hf_at_b0", 9.0)) or 9.0))
+
+        # Check STOP before batch quoting entry
+        if check_stop_requested(stop_event, stop_file):
+            duration_ms = (time.monotonic() - start_time_mono) * 1000.0
+            write_watchlist_heartbeat(
+                heartbeat_file=heartbeat_file,
+                loop_index=loop_index,
+                status="stopped_by_s0_stop",
+                watchlist_size=0,
+                hf_distribution={},
+                rpc_requests_count=0,
+                duration_ms=duration_ms,
+                skipped_dust=0,
+                batch_calls=0,
+                groups=0,
+                fallback_count=0,
+                coverage=0.0,
+                round_seconds=duration_ms / 1000.0,
+                extra={"last_known": last_known, "stop_reason": "stopped_before_quote_batch"},
+            )
+            return 0
 
         # 4. Size and quote on-chain positions at head block via Multicall3 batching
         stats: dict[str, Any] = {}
@@ -1436,6 +1770,18 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Exit after N iterations (for testing)",
     )
+    parser.add_argument(
+        "--max-pages",
+        type=int,
+        default=DEFAULT_MAX_PAGES,
+        help=f"Maximum pages per round (default {DEFAULT_MAX_PAGES})",
+    )
+    parser.add_argument(
+        "--pagination-deadline",
+        type=float,
+        default=DEFAULT_PAGINATION_DEADLINE_S,
+        help=f"Pagination deadline seconds per round (default {DEFAULT_PAGINATION_DEADLINE_S})",
+    )
     args = parser.parse_args(argv)
 
     return watchlist_precompute_loop(
@@ -1449,6 +1795,8 @@ def main(argv: list[str] | None = None) -> int:
         interval_s=args.interval,
         requests_per_round=args.requests_per_round,
         max_iterations=args.max_iterations,
+        max_pages=args.max_pages,
+        pagination_deadline_s=args.pagination_deadline,
     )
 
 
