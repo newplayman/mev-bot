@@ -534,3 +534,7 @@
 - T110 2026-10-14T16:27:52.418152+00:00 [ESCALATE] K1 f422/7e2/20manifest5500；作者16+独立39(root复跑39)已验；实机16HTTP200/age.199/lag3/socket1.142776，R5137余163/旧intentSHA不变/新GAS未建。原文已写待一级终审，t2用户授权后先完整dry-key核owner；root无key签发0。worker0，RH优先/observer今日停。
 
 - T111 2026-10-14T16:32:01.025198+00:00 [ESCALATE] 一级16:35裁决仅去额外keydry：新K1原文R2/newJSONca26b97c，旧文本/JSON留证；163→147可再启一次≥142，次轮131→最低69；其它授权段逐字同。0新RPC/源7e2未动，交终审。
+
+- T112在途 2026-10-14T16:43:10.192751+00:00 K1收尾一级16:42授权：root mainnet.base.org只读N-1/N allowance/positions/资金差，计原R5、不重试publicnode。agy flash-medium独立本地0RPC review PID1088，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/lite-k1-closeout-review-xrlldqff；审查非资金路径选agy。追加gas reconciliation待证据PASS，不改原UNKNOWN/不再发送。
+
+- T112 2026-10-14T16:48:30.489439+00:00 [DONE] K1 txc17fa064 status0/健康早退/确认211/nonce2；40免费收尾RPC198/300余102，allowance/自身position/合约资金N-1/N全零差；fee$0.001157423，minProfit$.50。只追加reconciliation一行，旧UNKNOWN前缀不改/新账d8663a62/冻结probe仍拒续发。RH优先/下一7天LIVE草案单执行器。
