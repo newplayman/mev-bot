@@ -498,3 +498,5 @@
 - T094 2026-10-14T10:37:56.858660+00:00 [ESCALATE] R9唯一作者t2 /root/r9_preflight_signal /wt-c112-r9-fnCWSC，代码11:20–11:35预计；root两luna high只读review/stageprep；真实≤63RPC/余≥164全路径干跑先过才原文，12:00目标。
 
 - T095 2026-10-14T11:05:40.664593+00:00 [ESCALATE] R9首173=150/23待修+2裁决；paid observer drpc_paid月预存10/余额2/日.57/1.9MCU新spec实际luna high /root/observer_paid_10usd_code_prep，11:25码目标，未远端启动，R9最高。
+
+- T096 2026-10-14T11:27:46.387405+00:00 [ESCALATE] agy2实跑84667/86059；发送+计费/部署luna2=总4，AA142/164/82已tmux送。paid d16/102line/21test，deploy11:40待审。R9真RPC0/原73。备用150/G1API20/healthCU待slot。
