@@ -552,3 +552,5 @@
 - 2026-10-14T19:55:37.988442+00:00 RH-CREATE-SMOKE-SENDER-INDEPENDENT-R1 agy flash-medium：非作者只读预审，作者仍写则snapshot非最终ACCEPT；actual=90912 wrapper=90906 guards=[90929, 90930] deadline=2026-10-14T20:13:37.988442+00:00 dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-create-smoke-independent-20261014T195535Z/dispatch.json；0RPC/SSH/key/签发/删除。作者resume实际CWD主WT新rh-send-framework目录，非旧WT，核报告按真实路径。
 
 - 2026-10-14T19:58:03.221081+00:00 T073/T074：封版R2 5358cf6c…一级19:36 ACCEPT，已只读核t2 REPORT-T035窗口19:38:20Z–10/21同刻、不需重贴但仍BLOCKED。A110SHA/8RPC与B同flock只条件接受；LC-B冻结15SHA/42385+42386两fetch接受、死因UNKNOWN；N−1 own event正毛2.811e15但minProfit0待89166保护独核、当前wouldsend待89239；81503生产sender/90912非作者在途。实际模型在跑=4，安全PID证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-closeout-20261014T195803Z/active-safe-pids.json。0真实签发/部署/key，新feed0；利润留contract/withdraw另批。
+
+- 2026-10-14T20:00:07.159357+00:00 T075：转发T073/T074系自身进展回流，非三级DONE。安全字段核81503/90912/89166/89239仍在跑=4；保持既定守护，不重派、不自回notify，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/forwarder-selfecho-check-20261014T200007Z/safe-pids.json；交付/同版四验未齐，T035仍BLOCKED。
