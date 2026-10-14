@@ -443,3 +443,5 @@
 | 2026-10-14T05:18Z | R7 R2 worker有效PID更正 | codex exec实际PID 32464/session 87035，Luna High；守护shell PID 32648/session 67994；独立WT分支 `c112/s1-smoke-r7-r2` @3f100b1150d4 | 初次nohup启动的stdin重定向覆盖prompt、进程未执行任务，PID 32118/32119无效；无代码变更。现以前台会话正确启动 | 截止06:30Z；证据目录仍为 `.../r2-root-4c472a3c-9533-4711-93bc-ba9fd42e3125/` |
 
 | 2026-10-14T05:20:45.371580+00:00 | T082 C2 R7独立首拒覆盖t2全测完成口径 | 3f100b11/166回归与根7过但>5缺health+13synthetic非真golden；新73真raw已核 | R2窄修已queue，首32118/32119空输入退出，操作重试待实PID；06:30原文 | REPORT-T082.md |
+
+| 2026-10-14T05:22:09.195989+00:00 | T082 C2实核R7 R2新PID | 前台luna high32464/session87035、守护32648/session67994均存活；新truefixture出现 | 第二质量轮在跑，06:30原文，首空输入PID无效证保；非第三轮 | REPORT-T082.md补记 |

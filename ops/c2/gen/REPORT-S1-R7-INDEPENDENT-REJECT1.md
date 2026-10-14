@@ -10,3 +10,6 @@
 R2仅补>5health pin绑定/真golden成功回放/逐RPC限速正例，重算最坏刷新RPC、不抬70+12/82/300；LIVE和代码资金参数不动；06:30原文目标不变，修后再独立复核和0RPC加载，非新主网預飞73。
 启动真实性另实核：t2 R2首次32118/guard32119已退出、stdouterr均0字节；launch.sh:4最后 < /dev/null 覆盖前面prompt stdin，不能沿TASKS称在跑。已queue操作重试01a138d9-d3f7-7361-be4c-05411346e803，要求只保spec stdin/setsid脱离工具清场/新retry路径/实PID回报。不是第三质量轮，不删旧证。当前R2修复已交t2，但新实PID尚未核。
 FREEKEY high22473/guard22469实在跑05:40Z，冻结core150以e8集成/4反例翻转；HB10min已T081收口保3861218/e8（age<13.6s/cursor+138/gaps1，pause未触发动态证UNKNOWN），不因R7首拒改生产S0/S1或自行开批。
+
+## 2026-10-14T05:22:09.195989+00:00 实PID补记（覆盖上文“待实PID”）
+t2已纠正空输入启动，现前台Codex exec实际PID32464/session87035、退出守护bash32648/session67994；根ps实核两者存活(父31942)，luna high第二质量轮在跑、原WT分支c112/s1-smoke-r7-r2。真实新fixture目录s1_smoke_r5_real_recorded已出现，当前仅改码/测试，不主网请求/签发。首无效32118/32119及空日志保留，未当第三质量轮。FREEKEY22473/22469仍实存活，05:40Z。
