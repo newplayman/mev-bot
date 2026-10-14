@@ -290,3 +290,5 @@
 - 2026-10-14T20:25:11.326544+00:00 [ESCALATE] T117/T118/T120：K1已结算/新版b0-5f两轮部分；94+22子集与真实pool/K1反例核，新机dry输入缺/独立审未齐；U26D活但真实约2k落后/HB卡长追块，新机停；observer设计R2 high已派1槽不占RH，R5209/300，无LIVE。
 
 - 2026-10-14T20:29:10.982310+00:00 [ESCALATE] T119 observer设计两轮PARTIAL：1.9M/$0.57配额算术接受，canonical最坏2.724M/$0.8172、完整需求未知；head独立/三时钟/超限UNKNOWN设计已交一级，未部署。下项S1 input bootstrap只读20360在跑。
+
+- 2026-10-14T20:54:35.676962+00:00 [ESCALATE] T123 输入两轮PARTIAL：root真构造证缺文件/空态不等bootstrap proof，完整事件覆盖/成本仍未知。下一常设S1 observer3/6/30资金闸新scope luna high已派，隔离WT/0RPC，无LIVE。

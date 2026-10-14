@@ -1,0 +1,14 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-observer-fresh-code-jadyhgif",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-observer-fresh-code-jadyhgif/worktree",
+  "branch": "codex/s1-live-observer-fresh-jadyhgif",
+  "base": "b0e517b3b4efc86d1e5065dc295609f285e6ad13",
+  "spec": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-observer-fresh-code-jadyhgif/SPEC.md",
+  "utc": "2026-10-14T20:51:53.088455+00:00",
+  "executor": "codex gpt-6-luna high managed agent",
+  "scope": "standing S1 independent observer freshness gate only",
+  "agent": "/root/s1_live_observer_fresh_gate",
+  "started_utc": "2026-10-14T20:54:35.676962+00:00",
+  "os_pid": "NOT_APPLICABLE_MANAGED_AGENT",
+  "completion_guard": "native collaboration completion notification"
+}
