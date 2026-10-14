@@ -9,3 +9,5 @@
 observer4160360已经STOP，4291/36>1%，本日重启额度0；不重启不碰S0/U26D。普通LIVE B0/F-R1/R2仍待真实S1收口后另派。R8原文/manifest及重复2250全部保留。
 
 执行说明：本机只有python3，首次python写报告失败，后续add/commit未成功；首次notify误称已提交。现按实际结果更正，不将失败命令当证据。
+
+10:39:07Z 新机只读SSH/0RPC实盘点：config ad9aeec2、原R5账本 used73/rem227/SHA5f93478f/work空全保持；证据 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/r9-root-preflight-plan-6e36998237924c69815fe77a0a4de729/stdout（exit0）。独立开发期预审：候选早造signal后约15串行请求可能>5块；已queue反馈必须共用正式准备后晚自取与最终闸，不复制弱化gate。真实干跑计划公共drpc（publicnode receipt403已知），执行前只读查pause/ban，不新增probe。
