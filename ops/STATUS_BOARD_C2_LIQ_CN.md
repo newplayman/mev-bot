@@ -174,3 +174,5 @@
 - 2026-10-14T23:10:27.337542+00:00 T094：16974实际luna23:06:18exit0，原199+13SHA/size核，prefix3槽UNKNOWN/quote未接/实际sign0，251150ns AMD n1不当G1；独立parent输入新agy26748(非proxy26744)已起23:27截止，<=8原240余额/0新增总额度，root无复跑/钱操作，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t094-prefix-intake-20261014T231027Z/intake.json。
 
 - 2026-10-14T23:16:25.992371+00:00 T095：16974旧CHECK去重；26748补件root核8raw/request重建hash、父hash闭合/3槽delta0，仅采数据不采借款利润混算/6a误标/耗时错报。launch stdout/exit与持久逐请求注册未齐，8为已见增量/账面208，未宣完整预算审通过；M4原luna30523已起至23:33，0新RPC，当前1≤4。
+
+- 2026-10-14T23:36:33.509075+00:00 T096：30523实际luna23:33:20exit0（迟18s），根199SHA/size+原3exit0核，首历史块gross2811265606741776差0/三槽3匹配/隔离test签名作者10check；1.228499ms同事件分段合计非i4i/p50，n_block1。新agy medium43709真数学/ABI/计时独审、43762二十块库存+i4i离线包并行23:53截止，RPC0/不新codex会话，实际2≤4，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t096-quote-sign-intake-20261014T233633Z/intake.json。

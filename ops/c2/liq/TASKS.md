@@ -652,3 +652,9 @@
 - 2026-10-14T23:16:25.992371+00:00 T095：16974旧CHECK去重；26748补件root核8raw/request重建hash、父hash闭合/3槽delta0，仅采数据不采借款利润混算/6a误标/耗时错报。launch stdout/exit与持久逐请求注册未齐，8为已见增量/账面208，未宣完整预算审通过；M4原luna30523已起至23:33，0新RPC，当前1≤4。
 
 - 2026-10-14T23:28:02.190635+00:00 T095旧CHECK去重：26748已退、父块输入部分验收见T095，本18min提醒不重派。当前M4实际30523安全PID仍活，execution未交；原日志仅见test3.exit0与build6未终态，不能认全包通过。继续既定23:33:02Z截止，模型1≤4；0新RPC/根复跑/钱操作。
+
+- 2026-10-14T23:35:54.563793+00:00 M4-FIRST-QUOTE-SIGN-INDEPENDENT-R1 agy medium：M4首quote/sign作者30523已23:33:20exit0，独立数学/ABI/计时核与20不同块人口/离线i4i包两缺件并行，不改原Luna引擎；actual43709/wrapper43703/guards[43713, 43714]/hard43715至2026-10-14T23:53:54.563793+00:00，RPC0/节点SSH0/不新codex会话；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-first-quote-sign-independent-r1-20261014T233554Z/dispatch.json。
+
+- 2026-10-14T23:35:54.563793+00:00 M4-20BLOCK-INVENTORY-I4I-BUNDLE-R1 agy medium：M4首quote/sign作者30523已23:33:20exit0，独立数学/ABI/计时核与20不同块人口/离线i4i包两缺件并行，不改原Luna引擎；actual43762/wrapper43756/guards[43768, 43769]/hard43770至2026-10-14T23:53:54.563793+00:00，RPC0/节点SSH0/不新codex会话；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-20block-inventory-i4i-bundle-r1-20261014T233554Z/dispatch.json。
+
+- 2026-10-14T23:36:33.509075+00:00 T096：30523实际luna23:33:20exit0（迟18s），根199SHA/size+原3exit0核，首历史块gross2811265606741776差0/三槽3匹配/隔离test签名作者10check；1.228499ms同事件分段合计非i4i/p50，n_block1。新agy medium43709真数学/ABI/计时独审、43762二十块库存+i4i离线包并行23:53截止，RPC0/不新codex会话，实际2≤4，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t096-quote-sign-intake-20261014T233633Z/intake.json。
