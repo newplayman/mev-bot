@@ -1,0 +1,34 @@
+[
+  {
+    "task": "g1-23-review",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-23-review-22e7e94d",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-23-review-22e7e94d",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-23-REVIEW-22e7e94d-CN.md",
+    "guard_pid": 16741,
+    "worker_pid": 16747
+  },
+  {
+    "task": "g1-5-review",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-5-review-accce4a1",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-5-review-accce4a1",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-5-REVIEW-accce4a1-CN.md",
+    "guard_pid": 16774,
+    "worker_pid": 16780
+  },
+  {
+    "task": "g3-partial-review",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-partial-review-eca74a95",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-partial-review-eca74a95",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-PARTIAL-REVIEW-eca74a95-CN.md",
+    "guard_pid": 16818,
+    "worker_pid": 16825
+  },
+  {
+    "task": "g3-exit-review",
+    "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g3-exit-review-ed6ec581",
+    "wt": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g3-exit-review-ed6ec581",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G3-EXIT-REVIEW-ed6ec581-CN.md",
+    "guard_pid": 16881,
+    "worker_pid": 16885
+  }
+]

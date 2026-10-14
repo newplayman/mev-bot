@@ -1,0 +1,28 @@
+{
+  "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-resync-prep/observer-resync-prep-668iwfhn/reviewed-b6084fde7f4548f6afabea3adf75c8c0",
+  "remote": "/home/ubuntu/base/c112/observer/resync-incoming/5fb307c1fd864cc392806dac42753106",
+  "new_pid": 4095230,
+  "applied": {
+    "event": "RESYNC_APPLIED",
+    "new_pid": 4095230,
+    "head": 52588952,
+    "target": 52588932,
+    "gap": {
+      "from_block": 52580738,
+      "to_block": 52588931,
+      "missing_blocks": 8194,
+      "range_convention": "half-open [from_block,to_block_exclusive)",
+      "to_block_exclusive": 52588932,
+      "reason": "operator-authorized cursor resync; intervening blocks were not observed",
+      "status": "UNOBSERVED_RESYNC_20261014",
+      "recorded_at_utc": "2026-10-14T08:41:01.009704+00:00",
+      "original_cursor": 52580738,
+      "new_start_block": 52588932
+    },
+    "source_sha256": "4fb7cb86d93b8c63769370c218ab2bbd44c400cb77a986e67c7a107f07b8d357"
+  },
+  "control_sha": "56f1550c67d8d1e711ead03f464c484147c3f19b866101b5d54eac0abac237a9",
+  "conditions": "10min conservative lag<150 and paused dispatch0; failure STOPPED_PRESERVED_ESCALATE; no restore/restart",
+  "sync_pid": 19868,
+  "monitor_pid": 19873
+}

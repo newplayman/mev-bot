@@ -1,0 +1,11 @@
+{
+  "data": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-smoke-r8-freeze-32c081842b8c4aa692e5aaf38b7e4c40",
+  "remote_stage": "/home/ubuntu/base/c112/staging/s1-smoke-r8-20261014",
+  "manifest_sha": "499bcd97451b9435b1a08aaae0ba81381cd3a067bf2e87aafd7c2f613ec29b21",
+  "sender_sha": "29d76fc59a526100468e2a1e74ba9c81d10d14c3b0f0072d8ea48f09261e7774",
+  "offline_pass": true,
+  "budget_used": 73,
+  "config_sha": "ad9aeec2f27d5be30cbab1a809f550f898f515afd03f21bedcb8c1f30e0d43b7",
+  "source_commit": "c86ebcd755fbd94a4f2728a9d9a0d4e7ee6717dd",
+  "python": "/home/ubuntu/base/c112p/venv/bin/python"
+}

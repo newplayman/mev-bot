@@ -1,0 +1,8 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；验收先 grep 交付脚本与 diff 中这些调用，命中先停止执行该版本并让执行器机械替换后复跑；实质内容按原证据保留，不因此否掉实质内容。
+临时目录用 tempfile.mkdtemp() 或 Rust tempfile.keep()/into_path() 只建不删、留给系统清理；禁 TemporaryDirectory/TempDir Drop 自动删。
+一级07:41满负荷范围，独立验收执行器agy medium，不是原作者。只读旧交付/源/原日志，0外部RPC/HTTP/SSH/key/sign/send/生产/提交。不得执行旧脚本直到先AST+rg查删除/自动清理/覆盖；命中自动清理只保实质证据、机械替换需原作者复跑，此审查不改旧文件。测试仅新外置mkdtemp、显式tempfile.tempdir，不自动清理。不spawn/后台/管理PID。单proc<300MiB/每case<=60s，全前台08:55交。
+你的新WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-5-review-accce4a1，审证目录DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-5-review-accce4a1。以下源任务已结束，原REPORT不可信，逐项核SHA/计数/真实输入/source file:line/时间/表分母/字段来源/未知保留；结论仅ACCEPT_FACTS/PARTIAL/REJECT，不替root合源码或宣资格PASS。
+源spec=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/SPEC-G1-5-TRANSMIT-GAP-20261014T074355Z-CN.md；原WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-gen-g1-5-transmit-gap-b315d9d9；DATA=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/g1-5-transmit-gap-20261014T074355Z-b315d9d9；先读REPORT并核所有推导与原raw，不改或重跑收集器，不重复联网。
+针对G1②重点是否真实原节奏600s、真实observer→generator→sender硬闸且sign边界mock，是否用synthetic/后见state冒资格；③三个stop必须实际当前源码触发且gas/L1计净亏，历史P3与当前版本分开。针对⑤raw真transmit/flashblock/规范块关联不把ACK或nodefeed意图当应用stream，真实lag告警运行 vs静态区分。针对G3两表重点241/30确真实市场与asset地址映射、90天coverage/stateHF缺口未知、官方source raw/抓取SHA精确支撑，不能按名称/伪contract/统计即写即时redeem/净正。报告收益0未评估不能当经济学结论，UNKNOWN列要真实。
+输出<=35行审查报告+逐项CSV证据，新增反例只离线轻量/不写源；返回首拒问题及最窄修复建议，原字节证保。先列已核事实，不为补数fabricate，不基于未审python脚本label自证。

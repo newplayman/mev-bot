@@ -471,3 +471,12 @@
 
 | 2026-10-14T07:54:09.685767+00:00 | T087 FREEKEY实际预授权部署 | 3861218→4039757/集成5ead，baseline head52587383 lag7661，sync77953 | monitor79975/child79977至约08:01/08:21，gaps1/10min待验，不碰S0S1U26D | REPORT-T087.md |
 | 2026-10-14T07:54:09.685767+00:00 | T087 G3 nevm代派确认 | PRELIQ75030/guard75277、SVROEV75036/75282，agy medium | 08:06硬限/其先验后交gen两表，不重复派 | INBOX 07:41Z |
+| 2026-10-14T08:01Z | T086 observer 10min 状态 / R8 同SHA独立复跑 | c2 observer PID4039757监视；根离线验证 | 10min scoped check PASS，但独立head lag 7661→7809（+148），gaps=1、429/408=0；30min窗口继续。R8全量170/170，4×2矩阵8/8、当前SHA，离线mock；未签/未发送，真实开跑须先由c2核当前observer窗口 | REPORT-T086.md |
+| 2026-10-14T08:14:58Z | R8 两文件冻结提交 | t2-c112 | c86ebcd755fbd94a4f2728a9d9a0d4e7ee6717dd | 只提交sender.py/test_smoke_r7.py，源SHA仍29d76fc5/test SHA c58ec31e，worktree clean；无代码/RPC/签发动作，静态审并行中 | REPORT-T086.md |
+
+| 2026-10-14T08:44:52.132937+00:00 | T088 R8 final慢canonical反例 | c86/170+8/manifest499b/0RPC过但lastRPC3s signlag6实FAIL | 一级08:35准第二轮time闸，t2QUEUED待实际PID，08:50新原文；旧草稿不可用 | REPORT-T088.md |
+| 2026-10-14T08:44:52.132937+00:00 | T088 RESYNC实际执行 | 4075433→4095230/4fb，cursor52588932，gap8194显式UNOBSERVED | sync19868/monitor19873，08:53待验；失败只STOP/PRESERVE/ESCALATE | OBSERVER-RESYNC-ACTIVE.json |
+| 2026-10-14T08:44:52.132937+00:00 | T088 g1-23-review 独立验收 | agy medium16747/guard16741，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G1-23-REVIEW-22e7e94d-CN.md |
+| 2026-10-14T08:44:52.132937+00:00 | T088 g1-5-review 独立验收 | agy medium16780/guard16774，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G1-5-REVIEW-accce4a1-CN.md |
+| 2026-10-14T08:44:52.132937+00:00 | T088 g3-partial-review 独立验收 | agy medium16825/guard16818，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G3-PARTIAL-REVIEW-eca74a95-CN.md |
+| 2026-10-14T08:44:52.132937+00:00 | T088 g3-exit-review 独立验收 | agy medium16885/guard16881，原5任务退后续 | 08:55/0RPC新路径/先禁删、真实证据 | SPEC-G3-EXIT-REVIEW-ed6ec581-CN.md |
