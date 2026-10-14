@@ -146,3 +146,5 @@
 - 2026-10-14T20:17:09.919449+00:00 T076/T077：sender92SHA/CREATE8raw构造部分、真实生产路径拒→唯一lunaR23019；非作者102SHA/7tests部分；protected strict floor差4709952000wei拒经济PASS；P0旧5触发0 would-send→一级20:14新竞品route注册表agy11044，账证8178；T035仍BLOCKED，0签发/部署。
 
 - 2026-10-14T20:41:56.081775+00:00 T078/T079：native起始账root9RPC+nonce317/全journal已证0快照；R2sender298SHA/15tests仍NOT_READY，new整合26767/非作者19466/早退19519；竞品5registry仅15SHA静态资料，真实raw缺→high25416补实际已支持callback路线+逐块保护，0签发/部署。
+
+- 2026-10-14T21:14:35.886742+00:00 T080–T082：M4原luna作者42766恢复20→200/检查点21:19Z，真实2块fixture但有效G1n0；CREATE107SHA/12根mock部分，新非作者47631，最终同SHA真实预飞缺；smoke错块号绑定→high48736，gas/L1 UNKNOWN。registry14SHA/30raw/24revert部分冻结，不能判无机会。在跑3≤4；T035仍BLOCKED，0签发/部署。

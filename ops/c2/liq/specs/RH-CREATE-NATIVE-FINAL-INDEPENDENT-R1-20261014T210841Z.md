@@ -1,0 +1,14 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+新标的是CREATE/native bootstrap最终集成版，不是旧98ab全sender第三轮。只读非作者审，默认agy flash-medium。所有输入均用下面绝对路径；禁止全盘搜索、禁止内部background task/子agent等待，全部前台限时；18分钟交实际产物，20分钟模型硬停。RPC/SSH/真实生产锁/真实ledger/key读取全部预算0。原件不改、不overwrite、不生成假ACCEPT。可在自己新目录建明确mock测试，网络全部mock，测试key不真实签名。
+MAINROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3
+CANDIDATE=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-native-bootstrap-r2-20261014T203729Z-91c4e7
+重点文件create_entrypoint.py SHA2d7c22ab5ca05558a6b29f05d9fbe83b8a1d8309a2f6976a3b270765586caa4d、native_wei.py SHAd6c46bc22f72689d685c6b47a8843c5e3e18560c424542c41c0b88cdf4b038ed、r2_sender.py SHA98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262、tests/test_create_integration.py、artifact-manifest-r4.json SHA55093278a30f5dc2da854418a1527e61887041b2c6fb5497571fee1cd4b7cf22。manifest路径相对MAINROOT，不是CANDIDATE。root已核107/107但你独立复核。原runtime adc63869/initcode789a9f87/source1244a476 immutable。
+原作者实际发送机8RPC源9cf0515a/7007b471，不是final2d7c/d6c；最终同SHA新机12mock并非真实sameSHA dryrun，7.019s采样不达300ms。CREATE48/48预算耗尽，不能新增RPC或豁免代码差异。SMOKE/ARB仍未实现，不宣生产ready。R2授权5358cf6c封版不改，T035窗口19:38:20Z到10/21同刻，不给t2下指令。
+先防删/禁宽psscan交付代码(只上述3py+tests，不扫legacy全repo)，再核107SHA/原testsstdout与exit；只需要读这4代码和必要native proof/raw最多30文件，不找不存在relative MAIN。复跑真实12unittest，保留唯一temp到外置盘。测试全mock，禁止真实prepare/live命令。
+审所有资金准入：bootstrap动态nonce与日/累计/未决账、C006其他发送nonce变动failclosed、并集STOP成功absence=CLEAR/任一路unknown拒、先同生产walletflock再新鲜现核、未初始化账不默认0、reserve/异常UNKNOWN、no fallback/retry/replace、receipt300ms/15s+15canonical/owner/PM/codeSHA/exactgasbalance与nonce+1。
+必做独立拒例：1 ProductionQualification是否只锁entrypoint SHA而不绑定native_wei.py/import模块/运行配置；改native模块应该失效。2 EvidenceRpc.fresh_snapshot在self.n>0时byid[i+1]索引是否KeyError。3 oracle/nonce/balance全用latest跨块batch是否混状态。4 CLI live实例生产路径清单与传入路径字面匹配/STOP不得重定向。5 完整mock CREATE成功链不是单纯重新造helper。6 qualification独审/一级角色内容与UUID真约束，作者自填JSON不是已验收。全部file:line和可翻转实际输出。不能修资金代码，仅报告阻断与最小fix建议。
+产物全部放 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-create-native-final-independent-20261014T210841Z/review-20261014T210841Z/，输出REPORT.md≤30行(明确PARTIAL/BLOCKED/REJECT与边界)、原测试stdout/exit、scan结果、独立countertest、manifest。没有某项写UNKNOWN，不等待、不造positive。
