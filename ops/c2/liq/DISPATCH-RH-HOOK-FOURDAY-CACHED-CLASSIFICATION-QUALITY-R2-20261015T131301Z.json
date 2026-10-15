@@ -1,0 +1,20 @@
+{
+  "task": "RH-HOOK-FOURDAY-CACHED-CLASSIFICATION-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "medium exited0 with planning only and empty OUT; one quality R2",
+  "actual_pid": 7193,
+  "wrapper_pid": 7184,
+  "launcher_pid": 7183,
+  "guard_pids": [
+    7197,
+    7198
+  ],
+  "hard_guard_pid": 7199,
+  "deadline": "2026-10-15T13:31:01.199098+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HOOK-FOURDAY-CACHED-CLASSIFICATION-QUALITY-R2-20261015T131301Z.md",
+  "spec_sha256": "ead84082e04eb2ee0be4f92e52f4ae1d3d3685d97fa3536ac63b37c396b5402d",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-m4-planonly-r2-20261015T131239Z/hook",
+  "new_rpc": 0
+}

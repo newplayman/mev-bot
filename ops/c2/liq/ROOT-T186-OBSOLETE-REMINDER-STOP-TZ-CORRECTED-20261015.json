@@ -1,0 +1,26 @@
+[
+  {
+    "pid": 1505,
+    "safe_ps": "1505     1 Thu Oct 15 21:02:43 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+    "timezone": "Asia/Shanghai, UTC+8",
+    "stopped_obsolete_reminder": true
+  },
+  {
+    "pid": 1506,
+    "safe_ps": "1506     1 Thu Oct 15 21:02:43 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+    "timezone": "Asia/Shanghai, UTC+8",
+    "stopped_obsolete_reminder": true
+  },
+  {
+    "pid": 3105,
+    "safe_ps": "3105     1 Thu Oct 15 21:05:44 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+    "timezone": "Asia/Shanghai, UTC+8",
+    "stopped_obsolete_reminder": true
+  },
+  {
+    "pid": 3106,
+    "safe_ps": "3106     1 Thu Oct 15 21:05:44 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+    "timezone": "Asia/Shanghai, UTC+8",
+    "stopped_obsolete_reminder": true
+  }
+]

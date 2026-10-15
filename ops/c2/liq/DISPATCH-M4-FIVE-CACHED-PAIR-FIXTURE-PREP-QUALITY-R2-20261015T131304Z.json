@@ -1,0 +1,20 @@
+{
+  "task": "M4-FIVE-CACHED-PAIR-FIXTURE-PREP-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "medium exited0 with planning only and empty OUT; one quality R2",
+  "actual_pid": 7253,
+  "wrapper_pid": 7239,
+  "launcher_pid": 7238,
+  "guard_pids": [
+    7260,
+    7261
+  ],
+  "hard_guard_pid": 7262,
+  "deadline": "2026-10-15T13:31:04.234592+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FIVE-CACHED-PAIR-FIXTURE-PREP-QUALITY-R2-20261015T131304Z.md",
+  "spec_sha256": "a165734f63521226c587bafc6b83757f747cc753fa9b1a77d496284e7d0be8ac",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-five-cached-pair-fixture-prep-quality-r2-20261015T131304Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-five-cached-pair-fixture-prep-quality-r2-20261015T131304Z/evidence-20261015T131304Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-m4-planonly-r2-20261015T131239Z/m4",
+  "new_rpc": 0
+}
