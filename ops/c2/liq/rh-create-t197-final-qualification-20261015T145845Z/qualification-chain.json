@@ -1,0 +1,88 @@
+{
+  "schema": "rh-create-qualification-chain/t197",
+  "inherited_stage_chain": [
+    {
+      "role": "independent_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "2ca2c887c387951e621de6e1f637cbe33765d3f44787d81b7219fe1e44bc463b",
+      "path": "ops/c2/liq/reviews/C2-CREATE-INDEPENDENT-WRAPPER-20261015T112308Z/review.json",
+      "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+      "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+    },
+    {
+      "role": "level1_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "c499981401f5bc74de4e41d651789ec2e0a38d6266a95b2b1aa6cc577d5e5d56",
+      "path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-20261015T111940Z/review.json",
+      "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+      "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+    },
+    {
+      "role": "standing_r2_invariant_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+      "path": "ops/c2/liq/rh-t154-review-evidence-20261015T102631Z/REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+      "scope": "inherited contract invariant/standing envelope review accepted by tier-one; no new user permission"
+    }
+  ],
+  "stage": "create",
+  "current_bindings": {
+    "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+    "sender_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "entrypoint_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+    "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "runtime_config_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "stage": "create"
+  },
+  "reviews": [
+    {
+      "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+      "sender_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "entrypoint_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+      "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "runtime_config_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+      "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "stage": "create",
+      "role": "independent_review",
+      "path": "../reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/review.json",
+      "sha256": "bbec9a27f4d58e17a10fa36615e4257fe1572f3f93bd28f0ed9c2e8308469ea8",
+      "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid77245-dispatchfe1e9e947ce398d7",
+      "verdict": "ACCEPT",
+      "art_git_commit": "49ef5c2cbadfea9453034342d31ea0e0d116e57f",
+      "art_review_path": "ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/review.json"
+    },
+    {
+      "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+      "sender_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "entrypoint_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+      "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "runtime_config_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+      "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "stage": "create",
+      "role": "level1_review",
+      "path": "../reviews/T1-CREATE-LEVEL1-T197-20261015T145559Z/review.json",
+      "sha256": "de24fac7c0f3558094759fda14aad7ad06e4d8da8ca20daf0dea2f4652a55465",
+      "reviewer_uuid": "d3df4838-b971-4be1-ac4a-61da80fe722b",
+      "verdict": "ACCEPT",
+      "art_git_commit": "5014294cd496757d86b8e5100e5a6c10128527ed",
+      "art_review_path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-T197-20261015T145559Z/review.json"
+    }
+  ],
+  "scope": "static tier1+independent review; actual sender recorded-CLI replay still pending; not user authorization"
+}

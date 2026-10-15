@@ -994,3 +994,7 @@
 - 2026-10-15T14:54:20.009690+00:00 T203 新T197 high77245 ACCEPT（根核87SHA/原87+2+2tests0/边界6565同），新独审bbec9a27已按sender ca5f重出。实盘原CLI run先read_preflight再qual.check，全网阻断必停资格前；旧level1三绑定过期，已备新EXPECTED/REQUEST报一级先静态level1+裁录制RPC入口验证，不自改流程或伪PASS。0RPC/余31，HOOK停/G1收。证REPORT-T203。
 
 - T203独审原件入ART49ef5c2cbadfea9453034342d31ea0e0d116e57f后，冻结create.verify_review_provenance实际PASS（actual77245），INDEPENDENT-COMMITTED.json已补请求包；只核来源非CLI资格。已按known PID/lstart/comm停完成任务deadline77255/hard77256，文件保留。
+
+- 2026-10-15T14:59:49.219008+00:00 T204 RH-T197-ACTUAL-CLI-RECORDED-REPLAY-PREP: 唯一关键入口验证仪器工程，重要任务直接high actual93923/w93914/guards[93940, 93941]/hard93942至2026-10-15T15:17:49.219008+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-actual-cli-recorded-replay-prep-20261015T145949Z/evidence-20261015T145949Z。
+
+- T204 新level1入5014294cd，新manifest ada38e60组装静态check ACCEPT/bootstrap60ad PASS，明确不是实盘CLI证据。关键回放仪器high93923至15:17:49，0真实RPC/余31；readonly临时锁账与live强制canonical存在命令参数差异，已报一级明确例外，不改闸。REPORT-T204。

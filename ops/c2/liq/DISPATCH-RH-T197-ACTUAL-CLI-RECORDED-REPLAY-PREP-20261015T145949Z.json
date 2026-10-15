@@ -1,0 +1,20 @@
+{
+  "task": "RH-T197-ACTUAL-CLI-RECORDED-REPLAY-PREP",
+  "model": "gemini-3.8-flash-high",
+  "reason": "critical CLI evidence harness; user 03:1x allows important tasks high; no money source changes",
+  "actual_pid": 93923,
+  "wrapper_pid": 93914,
+  "launcher_pid": 93913,
+  "guard_pids": [
+    93940,
+    93941
+  ],
+  "hard_guard_pid": 93942,
+  "deadline": "2026-10-15T15:17:49.219008+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T197-ACTUAL-CLI-RECORDED-REPLAY-PREP-20261015T145949Z.md",
+  "spec_sha256": "ba06a16a34bee7263a934074f3902eaab2c0103466988688526d90f1c903ab37",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-actual-cli-recorded-replay-prep-20261015T145949Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-actual-cli-recorded-replay-prep-20261015T145949Z/evidence-20261015T145949Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t197-cli-material-20261015T145845Z/job",
+  "new_rpc": 0
+}
