@@ -341,3 +341,6 @@
 
 - T235 [IN-PROGRESS] 2026-10-15T18:01:57.816900+00:00 一级17:53放行7文件码/离线，实际agy flash-high6057/exec41473/独立双wake63183，20min deadline；prod源627重核，独立baseline78f6ddf8/0RPC0paid0key0服务。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t235-code-high-o_u1fu5c；t2已本人贴/并行。
 - T236 [BLOCKED] 2026-10-15T18:01:57.816900+00:00 提供商Stats需专用Bearer，现无统计凭据/登录浏览器可用，真实余额与provider月累计UNKNOWN；只读本地ledger seq1109/SHA1ba808fc月11900CU/$0.0035700，非真实账户余额；RPC0/付费0/不读key。不阻写码，报一级可从已登录账页核。
+
+- T236 [CLOSED] 2026-10-15T18:11:17.083853+00:00 按18:03新令关闭 provider 余额查询，不再查 Bearer/后台；原报告保留。
+- T237 [DONE] 2026-10-15T18:11:17.083853+00:00 本地预付累计口径落流程：$7报一级/$8停付费，现11900CU/$0.003570；冻结硬闸已覆盖$8，6边界+3坏值核过。只读$7检查器已备/未在线挂接，下一运行包必须明确告警接线。0RPC/paid0/不阻T235。
