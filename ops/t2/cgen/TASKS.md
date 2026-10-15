@@ -222,3 +222,5 @@
 - T191：[ESCALATE] controller独审两派PARTIAL(10pass/缺≥3samples/review)，root实核_advance_cursor未定义+trialmaxCU未runtime执行；≤5行A接受部件停用/B旧E窄重写建议B交一级，不第三派。独立新scopeS1 B现证盘点high55972至08:26:06Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-tier-b-prerequisite-inventory-hd7z989f，单槽/生产停。
 
 - T192：[BLOCKED] B盘点metadata4hash不能C raw≥3；root纠正0s/AST-FR1/G2全局0EVM误判，保既有条件A原证。最后high58851/58850固定3录制RPC抽核至08:29:27Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-b-prerequisite-raw-final-ra6sq_w6，本scope2/2无第3；controller等一级裁/生产停。
+
+- T193：[ESCALATE] 单池C抽核3真实RPC/3match收口(本scope2/2)；61463只读实核08:31 crashstate仍缺/HB昨日14:48 stale/gaps8、实际head未知。controller保两轮待T191裁，不第三派/不造空/不凑任务，当前0执行器，生产observer停。

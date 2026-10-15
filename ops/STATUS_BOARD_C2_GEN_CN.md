@@ -364,3 +364,5 @@
 - T191：controller两派收口/10测部分接受，游标未定义与试跑额约束实质阻断请一级裁；S1 B既有证据盘点high55972在跑，observer停。
 
 - T192：B盘点仅metadata部分接受，不加全量EVM新前置；真实RPC三条终轮抽核high58851在跑，controller不第三审/observer停。
+
+- T193：单池3raw非作者抽核完成，真实预飞输入仍BLOCKED(crashstate缺/HB昨日/data_fresh=false/gaps8)；controller两轮待一级裁，0执行器/生产observer停/无新RPC。
