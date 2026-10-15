@@ -7,3 +7,4 @@
 - 监护PID58072每10s读取候选/退出、首次would_send即notify；每UTC小时追加状态板。停止/1GiB帽/连续监护失败不自动重启；节点sync/age30s暂停，单响应8MiB/≤20rps。
 - 17:20:11Z首核常驻105采样块/945路线/REVERT945/UNKNOWN0/would_send0、alive真。候选schema缺容量/身份等仍incomplete，不能据此放行sender。
 - 证ROOT-T223-EXEC-R4-PILOT-RESIDENT-20261015.json及exec-r4-pilot-resident-20261015T172200Z；完整raw/route大文件留external原件+SHA，未删。
+- 2026-10-15T17:24:40.647374+00:00末核：常驻alive=True，累计采样块374/路线3366/wouldsend0/UNKNOWN0，监护58072仍在；快照见resident-closeout-snapshot.json。

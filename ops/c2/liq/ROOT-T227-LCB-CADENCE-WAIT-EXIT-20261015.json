@@ -1,0 +1,19 @@
+{
+  "pid": 57446,
+  "observed_utc": "2026-10-15T17:24:01.389767+00:00",
+  "exited_within_1h": true,
+  "same_ssl_eof": false,
+  "tail": "{\"scheduler_outcome\": \"CADENCE_WAIT\", \"cutoff_utc\": \"2026-10-25T00:00:00Z\", \"interval_seconds\": 600, \"rpc_request_cap_per_cycle\": 50}\n",
+  "classification": "CADENCE_WAIT, not recurrence of SSL EOF",
+  "last_attempt_utc": "2026-10-15T17:12:07.726863Z",
+  "stop_utc": "2026-10-15T17:22:07.722680Z",
+  "delta_seconds": 599.995817,
+  "remaining_to_600_seconds_at_stop": 0.004183,
+  "frozen_source_path": "frozen-pkg-lc-b-v4/tools/lc_assets_monitor.py:329",
+  "cause_boundary": "after sleeper, current-prior <600 triggers CADENCE_WAIT return; no HTTP attempt recorded in recovered run",
+  "second_recovery_performed": false,
+  "current_pidfile_empty": true,
+  "tail50": [
+    "{\"scheduler_outcome\": \"CADENCE_WAIT\", \"cutoff_utc\": \"2026-10-25T00:00:00Z\", \"interval_seconds\": 600, \"rpc_request_cap_per_cycle\": 50}"
+  ]
+}

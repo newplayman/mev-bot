@@ -1054,3 +1054,5 @@
 - 2026-10-15T17:22:28.674612+00:00 T223 R4已42SHA/根124PASS；pilot300s=300采样新块/2700REVERT(1200无reason/1200transferFrom/300K)/UNKNOWN0/wouldsend0，3602自家RPC逐rawSHA同。常驻1665321自17:18:26Z，监护58072/10s/每小时板报/STOP/1GiB停不自重启；源同，0签发。
 
 - 2026-10-15T17:23:01.747992+00:00 T226一级17:17新单次恢复已执行：LC-B同冻结v4/15SHA核，scheduler57446/guard57447/1h监护57448至18:19Z；health_tick mac-pids仅换57446并bash-n核，旧baseline不变True，最新fetch 2026-10-15T17:02:06.529936Z，0额外GET/资金/签发。
+
+- 2026-10-15T17:24:01.389767+00:00 T227 LC-B57446再次exit=CADENCE_WAIT（非SSL），17:22:07stop距原attempt599.995817s差4.183ms；恢复阶段0GET，当前pidfile空，不自第二起，请一级裁现已跨600s同包再恢复/机械修复。R4 resident照跑。

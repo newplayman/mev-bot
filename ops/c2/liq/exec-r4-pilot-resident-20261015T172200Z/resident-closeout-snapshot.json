@@ -1,0 +1,48 @@
+{
+  "utc": "2026-10-15T17:24:40.647374+00:00",
+  "pid": 1665321,
+  "alive": true,
+  "totals": {
+    "blocks": 374,
+    "routes": 3366,
+    "would_send": 0,
+    "unknown": 0,
+    "below_floor": 0,
+    "revert_total": 3366
+  },
+  "revert_by_reason": {
+    "REVERT_NO_REASON": 1496,
+    "transferFrom reverted": 1496,
+    "UniswapV2: K": 374
+  },
+  "last_block": {
+    "type": "block",
+    "block_N": 89400937,
+    "utc": "2026-10-15T17:24:40Z",
+    "routes": 9,
+    "would_send": 0,
+    "below_floor": 0,
+    "revert": {
+      "REVERT_NO_REASON": 4,
+      "transferFrom reverted": 4,
+      "UniswapV2: K": 1
+    },
+    "revert_total": 9,
+    "unknown": 0,
+    "degenerate": 0,
+    "elapsed_ms": 997.942,
+    "node_health": "OK",
+    "partial": false
+  },
+  "final": null,
+  "last_candidate": null,
+  "files": {
+    "shadow.jsonl.summary.jsonl": 116652,
+    "shadow.jsonl": 12761995,
+    "start-authority.json": 851,
+    "shadow.candidates_v1.jsonl": 0,
+    "command.json": 580,
+    "live.stdout": 64840,
+    "pid.json": 789
+  }
+}

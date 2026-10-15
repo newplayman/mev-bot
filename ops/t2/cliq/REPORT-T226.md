@@ -5,3 +5,4 @@
 - health_tick mac-pids已把旧42385换57446，仅这一项；bash -n PASS，未运行含宽ps/其他外网读的完整health_tick。
 - baseline未变=True，最新state fetch=2026-10-15T17:02:06.529936Z；启动等距上次17:12:07满600s，不手动多GET。
 - 本轮0钱包/key/签发/生产资金；现有LC-B资产轮询为批准的只读恢复。证ROOT-T226-LCB-APPROVED-RECOVERY-20261015.json。
+- 后续17:22:07Z已CADENCE_WAIT退出，当前不在跑；T227另报，初次PID登记是17:19启动事实，非持续运行承诺。
