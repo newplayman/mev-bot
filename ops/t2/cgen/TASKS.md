@@ -286,3 +286,11 @@
 - T219-R2：[IN-PROGRESS] 2026-10-15T14:40:43.742844+00:00 第一high74224只有MODEL，无REPORT/patch；raw3数值可核，但S0=1200/100%可用/拟合CU与baseline分解文字拒。最后非作者high78950/守护78949至14:42:46Z，固定MODEL计算+3raw核/书面，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-public-model-fixed-r2-07odm3xz。0RPC/只方案草案/不第三同spec。
 
 - T219：[ESCALATE] 2026-10-15T14:44:39.675112+00:00 最后high78950退出0/CHECKS+3raw齐/10数值等式过，缺书面REVIEW部分接受，不第三同spec；方案表/伪差异/数值模型/二选一裁决已落。建议public180+20/h、未核UNKNOWN拒S1，理论时间窗≤30%/实际UNKNOWN，付费全转超日帽/月帽不支持全月。只0RPC方案未实施/observer停，当前0worker。
+
+- T220：[IN-PROGRESS] 2026-10-15T14:53:24.060161+00:00 用户14:47方案C设计/成本/范围，重要分析agy high88919/独立守护88918至14:56:45Z，本线单槽。冻结sender ff7810b5/caeb已git-show抽出保SHA，root当前旧sender不作基准；observer只提去public核验+保HB checkpoint。0RPC/不改码/不派资金码，作者OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-design-author-b_fmsdla；后续非作者high B设计审，真机实读演练须实现后，当前不声称B运行资格全过。
+
+- T220-REVIEW：[IN-PROGRESS] 2026-10-15T15:00:08.560072+00:00 作者88919实交DESIGN/MODEL/SCOPE/pseudo，方向/成本接受；root拒scope4字节零改/只有Liquidate候选/缺证据可跳/未赋值header/ABI仍5/100ms/IP即物理独立等草稿错误。修订设计3件已落，唯一非作者high93888/守护93887至15:03:51Z审设计安全+3raw，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-independent-high-1c4kiy8o；0RPC/不派发送码/不部署。
+
+- T220-B-R2：[IN-PROGRESS] 2026-10-15T15:06:43.660185+00:00 首非作者high93888退出0/仅读无交付，拒B设计审PASS；最后非作者high97860/守护97859至15:08:34，全部固定原件与源码片段内嵌，plan/json-schema直接书面意见/禁工具与新RPC；root捕获stdout落盘，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-independent-r2-capsule-ll9t3qqq。不第三轮/不改生产。
+
+- T220：[ESCALATE] 2026-10-15T15:12:09.305008+00:00 方案C设计/成本/范围+审批包就绪，非作者末high97860书面设计附条件接受，root3raw/16数值核齐/两轮封顶。缺当前候选覆盖与实现/真机预飞，设计不等运行资格；public稳态0条件明确/候选新增free0–1、paid0。源未改/0RPC/未派t2钱码/旧observer停/当前worker0，交一级报用户批范围。

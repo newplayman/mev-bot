@@ -1,0 +1,96 @@
+{
+  "schema": "scheme-c-design-cost-v2",
+  "design_only": true,
+  "real_rpc_calls": 0,
+  "basis": {
+    "sender_commit": "ff7810b5e6a0bdf53da1e3d3138e9e97d298c114",
+    "sender_sha256": "caebbbf174bd59785feeedc31e69f8032f855dc23f2e1daa29df8f73010fef63",
+    "observer_module_sha256": "1bee0c55271ad78b1d931b4a7e2b7ac457c42937e5d000b888e0ac3a31c762d2"
+  },
+  "observer_steady": {
+    "public_rpc_h": 0,
+    "conditions": [
+      "strict drpc_paid H/G/eth_call no fallback",
+      "feed logs off",
+      "receipt durable queue on and no public drainer",
+      "no added public health probes"
+    ],
+    "graphql_http_calls": "separate data API, not claimed zero",
+    "paid_day_methods": {
+      "eth_blockNumber": 21600,
+      "eth_getLogs": 21600,
+      "eth_call": 43249
+    },
+    "cu_day": 1728980,
+    "usd_day": 0.518694,
+    "daily_cu_headroom": 171020,
+    "daily_usd_headroom": 0.05130599999999996,
+    "month30_usd": 15.56082,
+    "month31_usd": 16.079514,
+    "full_days_to_month10": 19.279189657100332,
+    "last_local_balance_estimate_usd": 9.99643,
+    "last_balance_estimate_timestamp": "2026-10-15T14:17:34Z; not refreshed",
+    "full_days_to_floor2_from_last_estimate": 15.416469054972682
+  },
+  "candidate": {
+    "standalone_independent_header_reads": 1,
+    "incremental_header_http_if_reusable_independent_B_equals_H": 0,
+    "incremental_header_http_otherwise": 1,
+    "new_outer_eth_call": 0,
+    "new_paid_rpc": 0,
+    "new_paid_usd": 0,
+    "mc3_subcalls_original": 5,
+    "mc3_subcalls_B_equals_H": 6,
+    "mc3_subcalls_B_not_H": 7,
+    "mc3_new_subcalls": [
+      1,
+      2
+    ],
+    "delta_free_http_per_candidate": [
+      0,
+      1
+    ],
+    "other_latency_effect": "UNKNOWN until real readonly preflight",
+    "source_families_must_differ": true
+  },
+  "controller": {
+    "trial_public_head_total_max": 22,
+    "watch_cadence_seconds": 30,
+    "nominal_watch_rate_per_h": 120,
+    "hour_boundary_inclusive_burst": "counts capped per run22; 120/h is cadence normalization, not a separate proven global hourly hard cap",
+    "observer_public_target_h": 200
+  },
+  "unchanged_limits": {
+    "paid_day_cu": 1900000,
+    "paid_day_usd": 0.57,
+    "paid_month_usd": 10,
+    "balance_floor_usd": 2,
+    "shared_host_public_h": 2400,
+    "sender_public_rps_max": 1,
+    "health_N_minus_H": [
+      1,
+      3
+    ],
+    "candidate_N_minus_B": [
+      1,
+      3
+    ],
+    "observer_N_minus_C": [
+      0,
+      3
+    ],
+    "state_header_age_seconds_max": 6,
+    "heartbeat_age_seconds_max": 30,
+    "signing_stop_and_deadline": true
+  },
+  "unknowns": [
+    "lambda candidates/h",
+    "S0 and existing S1 actual request rate",
+    "full_submit full request bound",
+    "current candidate input coverage, particularly no-log/oracle-only blocks",
+    "live provider balance",
+    "real stage6/7 payload timings",
+    "physical RPC backend independence beyond configured provider families"
+  ],
+  "review_stage": "design high review pending; code and real preflight NOT DONE"
+}
