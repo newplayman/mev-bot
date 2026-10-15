@@ -340,3 +340,5 @@
 - 2026-10-15T07:00:29.387906+00:00 T179：CLI候选5eaa/c3c2五项0RPC wiring过，固定同SHA37项独审high69147在跑；生产observer仍停/未部署。
 
 - T180：37原件验收；paid-profile None回退实证两行拒绝252113d7，38同SHA独审agyhigh79385在跑；生产observer仍停/S1前置未全。
+
+- T181：252113d7/source26dec2固定38同SHA独审通过；全成本/依赖准入agyhigh82816在跑，生产observer仍停，S1前置未全。

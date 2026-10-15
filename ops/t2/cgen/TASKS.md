@@ -198,3 +198,5 @@
 - T179 2026-10-15T07:00:29.387906+00:00 [DONE] CLI5eaa/c3c2 clean/main前字节同ba70、5测实际过/AST禁删0。独立high69147/supervisor69146至07:02:58Z，OUT observer-cli-final-pinned-review-ljb3rttf，固定37项4class；生产停，无drainer/试跑/RPC。
 
 - T180 2026-10-15T07:08:36.911776+00:00：[ESCALATE] 69147原37核过；入口None公共回退已2行修252113d7/source26dec2，单例实跑；agyhigh79385/supervisor79384固定38独审，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-entry-independent-5xwjktgh；非资金路径不用luna，单槽，生产停。
+
+- T181：[DONE] 79385/252113d7独立固定38项通过，scope离线；续独立agyhigh82816全成本/依赖准入只读，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-candidate-admission-cost-d2x8zz57，07:15:32Z截止，单槽；生产停。
