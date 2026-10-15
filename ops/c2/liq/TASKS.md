@@ -1146,3 +1146,5 @@
 - 2026-10-15T22:33:39.718770+00:00 T293：T286 agy2 high首轮23416独审review40c342c0已根核49清单、C253产物/9源/2binary、原release49+反例2exit0，离线组件ACCEPT；跨块相邻0/WS无socket未证。21wouldsend均coldfalse/dirtyhit>0/0submit。handoff hardcodedAMD AUTH_PREFIX与cold/resync全池代理语义到一级现C作者，不称当前21违规。所有研究gross非verified利润，88770401及>1%异常隔离。
 
 - 2026-10-15T22:42:00.256003+00:00 T294：T291 agy2 high第2次33318原raw已核：本地AMD1133SHA/9.237MB同、6块72receipt72trace/父46的162账户+541槽可交S增量回放；ledger504ba0aa/index576a2d23。代码拒收DO_NOT_RESUME：LIQ-T291-CURSOR-REPLACE-20261015 os.replace覆盖游标；LIQ-T291-HEALTH-EARLY-RESUME-20261015一次正常即恢复，提前168/169dataRPC。不是健康抖动计质败而是代码不合规。原raw单独接受，原程序不再跑，code_len/空cursor误导记根收据；不因已采齐再消耗修码模型槽。
+
+- 2026-10-15T22:45:10.995386+00:00 T295：一级收T294原raw并转现S sonnet跨块逐槽/脏集合/Gap-Reorg60min，本线勿重复。T292 luna39496与AMD实际collector3741836已知PID安全字段活，截面RPCRAW1820/STATE8/TAX58，均处理进度不冒完整/0税证明；HealthState两正常源码分支已核，现场恢复链最终待验。0root新RPC/钱动作。
