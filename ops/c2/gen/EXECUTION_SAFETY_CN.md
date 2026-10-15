@@ -15,3 +15,9 @@
 命中先停止该版本并保上下文，机械改用 mkdtemp()/keep()/into_path() 后安全复跑；真实自动清理调用不能解释为允许。输出覆盖安全另核 `open(...,w)` / write_text / 截断 / mkdir删除后重建链条，已有路径必须拒覆盖。
 
 一级澄清落实：临时目录用 tempfile.mkdtemp() 或 Rust tempfile.keep()/into_path() 只建不删、留给系统清理；禁 TemporaryDirectory/TempDir Drop 自动删。 自动清理命中处理是测试版本机械替换；源码候选与既有测试原证保留，实质通过与否仍按独立复跑及功能反例，不因命中直接抛弃内容。
+
+## 完成通知双通道（T132，2026-10-15T00:11Z）
+- t2-notify 写 events 成功不等于 c2-gen 已收到；旧watch23:18/作者23:20已写但漏唤醒证据见REPORT-T132。
+- 本线任务完成须同时 t2-notify + ops/c2/bin/c2 send gen，复用 ops/c2/gen/completion_wake.py，参数为外置实际ENDED.json或受限完成状态文件、新唯一receipt路径、<=390字符事实通知。
+- CLI任务guard退出后用ENDED作证；managed任务须最终交付标记，不以初版REPORT/RESULT出现即判终版。无最终产物在截止时标DEADLINE_REVIEW_NEEDED叫醒root，不停生产、不自动续钱码。
+- 根验两通道exit及实际TUI收到的消息；发失败必须留原证/报一级，不能只宣称挂了watch。本轮实测两exit0和本会话已收消息；独立65190已挂watch65674等ENDED投递。
