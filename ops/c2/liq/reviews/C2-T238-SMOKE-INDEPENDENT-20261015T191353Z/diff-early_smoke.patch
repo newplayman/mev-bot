@@ -1,0 +1,131 @@
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t045-rh-early-smoke-r8-second-fix-20261016T000000Z/early_smoke.py	2026-10-16 01:50:34
++++ /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/early_smoke.py	2026-10-16 02:21:28
+@@ -359,8 +359,11 @@
+           'open_intents':0,'unknown_unresolved':0,'uncovered_nonces':0}
+ 
+ class EarlySmokeCoordinator:
+- def __init__(self,*,root:Path,rpc:ReadRpc,gas_plan:Path,asset_plan:Path,deployment_path:Path,cross_sender_ledger:Path,qualification:SmokeQualification,create_qualification:SmokeQualification|None=None,auth_path:Path|None,ledger:nw.NativeWeiLedger,bootstrap:nw.BootstrapProof,lock_path:Path,signer_factory:Callable|None,submit:Any,stop:ce.StopUnion,now:Callable=nw.utc_now,lock_factory:Callable|None=None,mock_live:bool=False):
++ def __init__(self,*,root:Path,rpc:ReadRpc,gas_plan:Path,asset_plan:Path,deployment_path:Path,cross_sender_ledger:Path,qualification:SmokeQualification,create_qualification:SmokeQualification|None=None,auth_path:Path|None,ledger:nw.NativeWeiLedger,bootstrap:nw.BootstrapProof|None,lock_path:Path,signer_factory:Callable|None,submit:Any,stop:ce.StopUnion,now:Callable=nw.utc_now,lock_factory:Callable|None=None,mock_live:bool=False):
+   self.root=root;self.rpc=rpc;self.gas_plan_path=gas_plan;self.asset_plan=StageAssets(asset_plan);self.deployment_path=deployment_path;self.cross_sender_ledger=CrossSenderLedger(cross_sender_ledger);self.qualification=qualification;self.create_qualification=create_qualification;self.auth_path=auth_path;self.ledger=ledger;self.bootstrap=bootstrap;self.lock_path=lock_path;self.signer_factory=signer_factory;self.submit=submit;self.stop=stop;self.now=now;self.lock_factory=lock_factory or (lambda:nw.WalletLock(lock_path));self.mock_live=mock_live;self.reservation=None;self.lock_token=None
++ def _required_bootstrap(self)->nw.BootstrapProof:
++  if self.bootstrap is None:self.bootstrap=nw.BootstrapProof.load(self.root/'bootstrap-evidence')
++  return self.bootstrap
+  def _clock_epoch(self)->float:
+   try:
+    return time.time() if self.now is nw.utc_now else datetime.strptime(self.now(),'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc).timestamp()
+@@ -419,6 +422,67 @@
+   except hg.HeadGateError as e:raise SmokeBlocked(str(e)) from None
+   if enforce and not decision['pass']:raise SmokeBlocked('LATEST_PRE_SIGN_GATE_'+','.join(decision['reasons']))
+   return snapshot,decision
++ def _final_sign_gate(self,result:dict,prior_snapshot:dict)->dict:
++  """Final RPC sample immediately before signing. Block age uses UTC; elapsed_ns is monotonic diagnostic time."""
++  started_mono_ns=time.monotonic_ns()
++  try:
++   snapshot=hg.read_latest_snapshot(self.rpc,eoa=nw.EOA,prepared_block_number=result['block_number'],prepared_block_hash=result['block_hash'])
++  except hg.HeadGateError as e:raise SmokeBlocked('FINAL_SIGN_'+str(e)) from None
++  final_header=self.rpc.call('eth_getBlockByNumber',['latest',False])
++  if not isinstance(final_header,dict):raise SmokeBlocked('FINAL_SIGN_HEADER_UNKNOWN')
++  try:
++   final_number=inthex(final_header.get('number'));final_timestamp=inthex(final_header.get('timestamp'));final_base_fee=inthex(final_header.get('baseFeePerGas'))
++  except SmokeBlocked:raise SmokeBlocked('FINAL_SIGN_HEADER_FIELDS_UNKNOWN') from None
++  final_hash=final_header.get('hash')
++  if not re.fullmatch(r'0x[0-9a-fA-F]{64}',str(final_hash)):raise SmokeBlocked('FINAL_SIGN_HEADER_HASH_UNKNOWN')
++  if final_number<snapshot['block_number']:raise SmokeBlocked('FINAL_SIGN_HEAD_REGRESSION')
++  if final_number!=snapshot['block_number'] or final_hash.lower()!=snapshot['block_hash'].lower():
++   canonical=self.rpc.call('eth_getBlockByNumber',[hex(snapshot['block_number']),False])
++   if not isinstance(canonical,dict) or canonical.get('number')!=hex(snapshot['block_number']) or canonical.get('hash','').lower()!=snapshot['block_hash'].lower():
++    raise SmokeBlocked('FINAL_SIGN_SNAPSHOT_NOT_CANONICAL')
++  snapshot={**snapshot,'block_number':final_number,'block_hash':final_hash.lower(),'base_fee_wei':final_base_fee,'timestamp':final_timestamp}
++  ended_mono_ns=time.monotonic_ns()
++  gap=snapshot['block_number']-result['block_number']
++  if gap<0:raise SmokeBlocked('FINAL_SIGN_HEAD_ROLLBACK')
++  if gap>30:raise SmokeBlocked('FINAL_SIGN_HEAD_ADVANCED_OVER_30_BLOCKS')
++  try:head_age=self._clock_epoch()-int(snapshot['timestamp'])
++  except (KeyError,TypeError,ValueError):raise SmokeBlocked('FINAL_SIGN_HEADER_TIME_UNKNOWN') from None
++  if head_age<0:raise SmokeBlocked('FINAL_SIGN_HEADER_FROM_FUTURE')
++  if head_age>5:raise SmokeBlocked('FINAL_SIGN_HEADER_OVER_5S_OLD')
++  gas=result.get('gas')
++  if not isinstance(gas,dict):raise SmokeBlocked('FINAL_SIGN_GAS_UNKNOWN')
++  prepared_max_fee=result.get('prepared_max_fee_per_gas_wei')
++  base_fee=snapshot.get('base_fee_wei')
++  if type(prepared_max_fee) is not int or type(base_fee) is not int or base_fee<=0 or base_fee>prepared_max_fee:
++   raise SmokeBlocked('FINAL_SIGN_MAX_FEE_BOUNDARY')
++  final_max_fee=min(prepared_max_fee,3*base_fee)
++  final_cost=gas['gas_limit']*final_max_fee
++  reserve=gas.get('cost_cap_wei')
++  preview=result.get('ledger_preview') if isinstance(result.get('ledger_preview'),dict) else {}
++  day_prior=preview.get('day_prior_wei',0);envelope_prior=preview.get('envelope_prior_wei',0)
++  day_cap=preview.get('day_cap_wei',nw.DAY_CAP);envelope_cap=preview.get('envelope_cap_wei',nw.ENVELOPE_CAP)
++  rollback_today=preview.get('rollback_today_wei',0)
++  if (type(reserve) is not int or final_max_fee<base_fee or final_cost>reserve or
++      final_cost>nw.SMOKE_CAP or final_cost>nw.DAY_CAP or final_cost>nw.ENVELOPE_CAP or
++      type(day_prior) is not int or type(envelope_prior) is not int or type(day_cap) is not int or
++      type(envelope_cap) is not int or type(rollback_today) is not int or
++      day_prior+final_cost>day_cap or envelope_prior+final_cost>envelope_cap or
++      rollback_today>nw.REVERT_DAY_CAP):
++   raise SmokeBlocked('FINAL_SIGN_COST_CAP_BOUNDARY')
++  if snapshot['nonce_latest']!=result['nonce_latest'] or snapshot['nonce_pending']!=result['nonce_latest']:
++   raise SmokeBlocked('FINAL_SIGN_NONCE_DRIFT')
++  if snapshot['balance_wei']!=result['native_balance_wei']:
++   raise SmokeBlocked('FINAL_SIGN_BALANCE_DRIFT')
++  if snapshot['balance_wei']<nw.NATIVE_FLOOR+final_cost:
++   raise SmokeBlocked('FINAL_SIGN_BALANCE_BELOW_FLOOR')
++  final_snapshot={**prior_snapshot,**snapshot,'head_gap_from_prepared':gap,'head_age_seconds':head_age,
++                  'final_sign_sample_elapsed_monotonic_ns':ended_mono_ns-started_mono_ns,
++                  'final_sign_sample_clock':'monotonic_ns; block age evaluated in UTC epoch seconds'}
++  result['gas']['max_fee_per_gas_wei']=final_max_fee
++  result['gas']['cost_cap_wei']=final_cost
++  result['gas']['final_base_fee_wei']=base_fee
++  result['final_sign_snapshot']=final_snapshot
++  return final_snapshot
+  def _prepare(self,*,locked:bool)->dict:
+   binding=SmokeBundle(self.root).verify();q_smoke=self.qualification.check();stop=self.stop.inspect()
+   began=time.time_ns();chain=inthex(self.rpc.call('eth_chainId',[]));sync=self.rpc.call('eth_syncing',[]);header=self.rpc.call('eth_getBlockByNumber',['latest',False])
+@@ -452,9 +516,16 @@
+   else:base_checks['gas_plan_pass']=False
+   ledger_preview=None;ledger_error=None
+   try:
+-   if self.ledger.exists():ledger_preview=self.ledger.evaluate(today=self.now()[:10],observed_latest=nonce,observed_pending=pending,stage='smoke',new_cost=gas['cost_cap_wei'] if gas else 0,balance=native,daily_proof=self.bootstrap if self.bootstrap.daily_rebuilt else None)
++   if self.ledger.exists():
++    _,local_state=self.ledger._load()
++    if nonce!=pending:raise nw.GateError('CHAIN_NONCE_LATEST_PENDING_MISMATCH')
++    daily_proof=None if nonce==local_state['next_nonce'] else self._required_bootstrap()
++    ledger_preview=self.ledger.evaluate(today=self.now()[:10],observed_latest=nonce,observed_pending=pending,stage='smoke',new_cost=gas['cost_cap_wei'] if gas else 0,balance=native,daily_proof=daily_proof)
++    if daily_proof is not None and (daily_proof.utc_day!=self.now()[:10] or daily_proof.covered_through_nonce!=nonce):raise nw.GateError('DAILY_PROOF_NOT_CURRENT_OR_EXACT_NONCE')
++    if daily_proof is None:ledger_preview['bootstrap_proof_loaded']=False
+    else:
+-    genesis=self.bootstrap.authorize_genesis(self.now(),nonce,pending,allow_test_fixture=self.mock_live)
++    proof=self._required_bootstrap()
++    genesis=proof.authorize_genesis(self.now(),nonce,pending,allow_test_fixture=self.mock_live)
+     cost=gas['cost_cap_wei'] if gas else 0
+     if cost>nw.SMOKE_CAP or cost>nw.DAY_CAP or cost>nw.ENVELOPE_CAP or native-cost<nw.NATIVE_FLOOR:raise nw.GateError('GENESIS_PREVIEW_BUDGET_OR_FLOOR')
+     ledger_preview={'prospective_bootstrap':True,'day_prior_wei':0,'envelope_prior_wei':0,'new_cost_wei':cost,'day_cap_wei':nw.DAY_CAP,'envelope_cap_wei':nw.ENVELOPE_CAP,'bootstrap':genesis}
+@@ -490,8 +561,8 @@
+    else:
+     _,ledger_state=self.ledger._load()
+     if result['nonce_latest']!=ledger_state['next_nonce']:
+-     proof=self.bootstrap if self.bootstrap.daily_rebuilt else None
+-     if proof is None or proof.utc_day!=self.now()[:10] or proof.covered_through_nonce<result['nonce_latest'] or proof.previous_proof_sha256!=ledger_state['last_proof_sha256']:
++     proof=self._required_bootstrap() if self.bootstrap is None or not self.bootstrap.daily_rebuilt else self.bootstrap
++     if proof.utc_day!=self.now()[:10] or proof.covered_through_nonce!=result['nonce_latest'] or proof.previous_proof_sha256!=ledger_state['last_proof_sha256']:
+       raise nw.GateError('DAILY_PROOF_REQUIRED_FOR_NONCE_LEDGER_MISMATCH')
+      self.ledger.apply_daily_proof(proof,lock_token=held)
+    result['ledger_preview']=self.ledger.evaluate(today=self.now()[:10],observed_latest=result['nonce_latest'],observed_pending=result['nonce_pending'],stage='smoke',new_cost=result['gas']['cost_cap_wei'],balance=result['native_balance_wei'])
+@@ -518,6 +589,8 @@
+     if self.stop.inspect()['state']!='CLEAR':raise SmokeBlocked('STOP_CHANGED_AFTER_PROOF')
+     signer=self.signer_factory();result['signer_factory_called']=True
+     if signer.address.lower()!=nw.EOA.lower():raise SmokeBlocked('SIGNER_IDENTITY_MISMATCH')
++    fresh=self._final_sign_gate(result,fresh)
++    exclusive(out/'final-sign-gate.json',(json.dumps({'gate_pass':True,'prepared_block_number':result['block_number'],'prepared_block_hash':result['block_hash'],'nonce_latest':fresh['nonce_latest'],'nonce_pending':fresh['nonce_pending'],'balance_wei':fresh['balance_wei'],'base_fee_wei':fresh['base_fee_wei'],'max_fee_per_gas_wei':result['gas']['max_fee_per_gas_wei'],'cost_cap_wei':result['gas']['cost_cap_wei'],'final_snapshot':result['final_sign_snapshot'],'pre_sign_proof_sha256':result['pre_sign_proof']['sha256']},sort_keys=True,indent=2)+'\n').encode())
+     signed=signer.sign_transaction({'chainId':nw.CHAIN_ID,'nonce':fresh['nonce_latest'],'from':nw.EOA,'to':result['deployment_address'],'value':0,'data':result['calldata'],'gas':result['gas']['gas_limit'],'maxFeePerGas':result['gas']['max_fee_per_gas_wei'],'maxPriorityFeePerGas':0})
+     result['sign']=True;txhash=self.submit.submit_once(signed);result['send']=True;result['tx_hash']=txhash;result['stage_qualification_pass']=True
+     receipt_rpc=self.rpc.receipt_scope(limit=600) if hasattr(self.rpc,'receipt_scope') else self.rpc
+@@ -600,7 +673,7 @@
+    print('BLOCKED_QUALIFICATION:QUALIFICATION_MANIFEST_MISSING;data_gates=NOT_RUN;key_read=false;sign=false;send=false');return 2
+   trust=root/'REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md'
+   qual=SmokeQualification(a.qualification,binding,stage='smoke',trusted_root_path=trust,trusted_root_sha256=hash_file(trust))
+-  rpc=_test_rpc_factory(a.out) if _test_rpc_factory else ReadRpc(a.out);proof=_test_bootstrap if _test_bootstrap is not None else nw.BootstrapProof.load(root/'bootstrap-evidence');key_factory=(lambda:ce.R2FileSigner(a.key_file)) if a.mode=='live' else None
++  rpc=_test_rpc_factory(a.out) if _test_rpc_factory else ReadRpc(a.out);proof=_test_bootstrap;key_factory=(lambda:ce.R2FileSigner(a.key_file)) if a.mode=='live' else None
+   ledger_path=_test_ledger_path if _test_ledger_path is not None else a.ledger
+   stop=_test_stop_factory() if _test_stop_factory else ce.StopUnion()
+   coord=EarlySmokeCoordinator(root=root,rpc=rpc,gas_plan=a.gas_plan,asset_plan=a.asset_plan,deployment_path=a.deployment_evidence,cross_sender_ledger=a.cross_sender_ledger,qualification=qual,auth_path=a.authorization,ledger=nw.NativeWeiLedger(ledger_path),bootstrap=proof,lock_path=a.lock,signer_factory=key_factory,submit=ce.AuditedOfficialSubmit(a.out/'submit-audit.jsonl'),stop=stop,lock_factory=None,mock_live=_test_mock_live)

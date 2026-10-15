@@ -1,0 +1,2 @@
+CE21 shipped bootstrap-evidence has daily proof files: False False
+CE20 readonly ledger_blocker='EXTERNAL_EOA_NONCE_UNACCOUNTED_UNKNOWN' status='BLOCKED_DATA_QUALIFICATION_OR_HEAD' | live error='DATA_GATES_BLOCKED' signer_calls=[] posts=[]

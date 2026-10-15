@@ -1,0 +1,98 @@
+362c362
+<  def __init__(self,*,root:Path,rpc:ReadRpc,gas_plan:Path,asset_plan:Path,deployment_path:Path,cross_sender_ledger:Path,qualification:SmokeQualification,create_qualification:SmokeQualification|None=None,auth_path:Path|None,ledger:nw.NativeWeiLedger,bootstrap:nw.BootstrapProof,lock_path:Path,signer_factory:Callable|None,submit:Any,stop:ce.StopUnion,now:Callable=nw.utc_now,lock_factory:Callable|None=None,mock_live:bool=False):
+---
+>  def __init__(self,*,root:Path,rpc:ReadRpc,gas_plan:Path,asset_plan:Path,deployment_path:Path,cross_sender_ledger:Path,qualification:SmokeQualification,create_qualification:SmokeQualification|None=None,auth_path:Path|None,ledger:nw.NativeWeiLedger,bootstrap:nw.BootstrapProof|None,lock_path:Path,signer_factory:Callable|None,submit:Any,stop:ce.StopUnion,now:Callable=nw.utc_now,lock_factory:Callable|None=None,mock_live:bool=False):
+363a364,366
+>  def _required_bootstrap(self)->nw.BootstrapProof:
+>   if self.bootstrap is None:self.bootstrap=nw.BootstrapProof.load(self.root/'bootstrap-evidence')
+>   return self.bootstrap
+421a425,485
+>  def _final_sign_gate(self,result:dict,prior_snapshot:dict)->dict:
+>   """Final RPC sample immediately before signing. Block age uses UTC; elapsed_ns is monotonic diagnostic time."""
+>   started_mono_ns=time.monotonic_ns()
+>   try:
+>    snapshot=hg.read_latest_snapshot(self.rpc,eoa=nw.EOA,prepared_block_number=result['block_number'],prepared_block_hash=result['block_hash'])
+>   except hg.HeadGateError as e:raise SmokeBlocked('FINAL_SIGN_'+str(e)) from None
+>   final_header=self.rpc.call('eth_getBlockByNumber',['latest',False])
+>   if not isinstance(final_header,dict):raise SmokeBlocked('FINAL_SIGN_HEADER_UNKNOWN')
+>   try:
+>    final_number=inthex(final_header.get('number'));final_timestamp=inthex(final_header.get('timestamp'));final_base_fee=inthex(final_header.get('baseFeePerGas'))
+>   except SmokeBlocked:raise SmokeBlocked('FINAL_SIGN_HEADER_FIELDS_UNKNOWN') from None
+>   final_hash=final_header.get('hash')
+>   if not re.fullmatch(r'0x[0-9a-fA-F]{64}',str(final_hash)):raise SmokeBlocked('FINAL_SIGN_HEADER_HASH_UNKNOWN')
+>   if final_number<snapshot['block_number']:raise SmokeBlocked('FINAL_SIGN_HEAD_REGRESSION')
+>   if final_number!=snapshot['block_number'] or final_hash.lower()!=snapshot['block_hash'].lower():
+>    canonical=self.rpc.call('eth_getBlockByNumber',[hex(snapshot['block_number']),False])
+>    if not isinstance(canonical,dict) or canonical.get('number')!=hex(snapshot['block_number']) or canonical.get('hash','').lower()!=snapshot['block_hash'].lower():
+>     raise SmokeBlocked('FINAL_SIGN_SNAPSHOT_NOT_CANONICAL')
+>   snapshot={**snapshot,'block_number':final_number,'block_hash':final_hash.lower(),'base_fee_wei':final_base_fee,'timestamp':final_timestamp}
+>   ended_mono_ns=time.monotonic_ns()
+>   gap=snapshot['block_number']-result['block_number']
+>   if gap<0:raise SmokeBlocked('FINAL_SIGN_HEAD_ROLLBACK')
+>   if gap>30:raise SmokeBlocked('FINAL_SIGN_HEAD_ADVANCED_OVER_30_BLOCKS')
+>   try:head_age=self._clock_epoch()-int(snapshot['timestamp'])
+>   except (KeyError,TypeError,ValueError):raise SmokeBlocked('FINAL_SIGN_HEADER_TIME_UNKNOWN') from None
+>   if head_age<0:raise SmokeBlocked('FINAL_SIGN_HEADER_FROM_FUTURE')
+>   if head_age>5:raise SmokeBlocked('FINAL_SIGN_HEADER_OVER_5S_OLD')
+>   gas=result.get('gas')
+>   if not isinstance(gas,dict):raise SmokeBlocked('FINAL_SIGN_GAS_UNKNOWN')
+>   prepared_max_fee=result.get('prepared_max_fee_per_gas_wei')
+>   base_fee=snapshot.get('base_fee_wei')
+>   if type(prepared_max_fee) is not int or type(base_fee) is not int or base_fee<=0 or base_fee>prepared_max_fee:
+>    raise SmokeBlocked('FINAL_SIGN_MAX_FEE_BOUNDARY')
+>   final_max_fee=min(prepared_max_fee,3*base_fee)
+>   final_cost=gas['gas_limit']*final_max_fee
+>   reserve=gas.get('cost_cap_wei')
+>   preview=result.get('ledger_preview') if isinstance(result.get('ledger_preview'),dict) else {}
+>   day_prior=preview.get('day_prior_wei',0);envelope_prior=preview.get('envelope_prior_wei',0)
+>   day_cap=preview.get('day_cap_wei',nw.DAY_CAP);envelope_cap=preview.get('envelope_cap_wei',nw.ENVELOPE_CAP)
+>   rollback_today=preview.get('rollback_today_wei',0)
+>   if (type(reserve) is not int or final_max_fee<base_fee or final_cost>reserve or
+>       final_cost>nw.SMOKE_CAP or final_cost>nw.DAY_CAP or final_cost>nw.ENVELOPE_CAP or
+>       type(day_prior) is not int or type(envelope_prior) is not int or type(day_cap) is not int or
+>       type(envelope_cap) is not int or type(rollback_today) is not int or
+>       day_prior+final_cost>day_cap or envelope_prior+final_cost>envelope_cap or
+>       rollback_today>nw.REVERT_DAY_CAP):
+>    raise SmokeBlocked('FINAL_SIGN_COST_CAP_BOUNDARY')
+>   if snapshot['nonce_latest']!=result['nonce_latest'] or snapshot['nonce_pending']!=result['nonce_latest']:
+>    raise SmokeBlocked('FINAL_SIGN_NONCE_DRIFT')
+>   if snapshot['balance_wei']!=result['native_balance_wei']:
+>    raise SmokeBlocked('FINAL_SIGN_BALANCE_DRIFT')
+>   if snapshot['balance_wei']<nw.NATIVE_FLOOR+final_cost:
+>    raise SmokeBlocked('FINAL_SIGN_BALANCE_BELOW_FLOOR')
+>   final_snapshot={**prior_snapshot,**snapshot,'head_gap_from_prepared':gap,'head_age_seconds':head_age,
+>                   'final_sign_sample_elapsed_monotonic_ns':ended_mono_ns-started_mono_ns,
+>                   'final_sign_sample_clock':'monotonic_ns; block age evaluated in UTC epoch seconds'}
+>   result['gas']['max_fee_per_gas_wei']=final_max_fee
+>   result['gas']['cost_cap_wei']=final_cost
+>   result['gas']['final_base_fee_wei']=base_fee
+>   result['final_sign_snapshot']=final_snapshot
+>   return final_snapshot
+455c519,525
+<    if self.ledger.exists():ledger_preview=self.ledger.evaluate(today=self.now()[:10],observed_latest=nonce,observed_pending=pending,stage='smoke',new_cost=gas['cost_cap_wei'] if gas else 0,balance=native,daily_proof=self.bootstrap if self.bootstrap.daily_rebuilt else None)
+---
+>    if self.ledger.exists():
+>     _,local_state=self.ledger._load()
+>     if nonce!=pending:raise nw.GateError('CHAIN_NONCE_LATEST_PENDING_MISMATCH')
+>     daily_proof=None if nonce==local_state['next_nonce'] else self._required_bootstrap()
+>     ledger_preview=self.ledger.evaluate(today=self.now()[:10],observed_latest=nonce,observed_pending=pending,stage='smoke',new_cost=gas['cost_cap_wei'] if gas else 0,balance=native,daily_proof=daily_proof)
+>     if daily_proof is not None and (daily_proof.utc_day!=self.now()[:10] or daily_proof.covered_through_nonce!=nonce):raise nw.GateError('DAILY_PROOF_NOT_CURRENT_OR_EXACT_NONCE')
+>     if daily_proof is None:ledger_preview['bootstrap_proof_loaded']=False
+457c527,528
+<     genesis=self.bootstrap.authorize_genesis(self.now(),nonce,pending,allow_test_fixture=self.mock_live)
+---
+>     proof=self._required_bootstrap()
+>     genesis=proof.authorize_genesis(self.now(),nonce,pending,allow_test_fixture=self.mock_live)
+493,494c564,565
+<      proof=self.bootstrap if self.bootstrap.daily_rebuilt else None
+<      if proof is None or proof.utc_day!=self.now()[:10] or proof.covered_through_nonce<result['nonce_latest'] or proof.previous_proof_sha256!=ledger_state['last_proof_sha256']:
+---
+>      proof=self._required_bootstrap() if self.bootstrap is None or not self.bootstrap.daily_rebuilt else self.bootstrap
+>      if proof.utc_day!=self.now()[:10] or proof.covered_through_nonce!=result['nonce_latest'] or proof.previous_proof_sha256!=ledger_state['last_proof_sha256']:
+520a592,593
+>     fresh=self._final_sign_gate(result,fresh)
+>     exclusive(out/'final-sign-gate.json',(json.dumps({'gate_pass':True,'prepared_block_number':result['block_number'],'prepared_block_hash':result['block_hash'],'nonce_latest':fresh['nonce_latest'],'nonce_pending':fresh['nonce_pending'],'balance_wei':fresh['balance_wei'],'base_fee_wei':fresh['base_fee_wei'],'max_fee_per_gas_wei':result['gas']['max_fee_per_gas_wei'],'cost_cap_wei':result['gas']['cost_cap_wei'],'final_snapshot':result['final_sign_snapshot'],'pre_sign_proof_sha256':result['pre_sign_proof']['sha256']},sort_keys=True,indent=2)+'\n').encode())
+603c676
+<   rpc=_test_rpc_factory(a.out) if _test_rpc_factory else ReadRpc(a.out);proof=_test_bootstrap if _test_bootstrap is not None else nw.BootstrapProof.load(root/'bootstrap-evidence');key_factory=(lambda:ce.R2FileSigner(a.key_file)) if a.mode=='live' else None
+---
+>   rpc=_test_rpc_factory(a.out) if _test_rpc_factory else ReadRpc(a.out);proof=_test_bootstrap;key_factory=(lambda:ce.R2FileSigner(a.key_file)) if a.mode=='live' else None

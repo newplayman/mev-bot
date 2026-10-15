@@ -1,0 +1,155 @@
+{
+  "verdict": "ACCEPT",
+  "verdict_note": "No unauthorized loosening found; F1-F5 behave as claimed. Residual: live-mode CLI path cannot be driven offline without a real ACCEPT qualification (UNKNOWN, see F1-LIVE); a read-only rehearsal on the real box is still required before any user auth text.",
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate",
+  "sha_check": {
+    "manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+    "manifest_files_checked": 309,
+    "mismatches": 0,
+    "early_smoke.py": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
+    "native_wei.py": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8 (identical to pre-fix)",
+    "pins_synced": "early-smoke-config.json:8,13 ; runtime-config.json:17",
+    "pre_fix_vs_candidate_differing_manifest_files": [
+      "READONLY-SMOKE-T036.template.sh",
+      "UTC-REBUILD-READONLY-RPC-PLAN-R4.json",
+      "early-smoke-config.json",
+      "early_smoke.py",
+      "native_wei.py",
+      "runtime-config.json",
+      "tests/test_early_smoke.py",
+      "tests/test_t036_four_fix.py"
+    ]
+  },
+  "cli_runs": [
+    {
+      "id": "A_equal_nonce_no_proof",
+      "argv": "python3 early_smoke.py --mode readonly --out out-A --gas-plan fx/gas.json --asset-plan fx/assets.json --deployment-evidence fx/deployment.json --cross-sender-ledger fx/cross.json --qualification fx/qual-dummy.json --ledger fx/ledger.jsonl --lock fx/wallet.lock ; env http_proxy=http://127.0.0.1:18545 (stub nonce 318 == ledger next_nonce 318); cwd=OUT/cand; bootstrap-evidence has NO daily-*.json",
+      "exit": 2,
+      "stdout_sha": "bb2edb03cb18431e0f6dfd4b3a0de8ff354143544524a36fb237fde34ca59b1d",
+      "result_json_sha": "d4b15a3aa4cd2f83c154e05a0e423de5d9580202ee46011f325acff5c2edb7d1",
+      "observed": "ledger_blocker=null; data_checks.ledger_budget=true; ledger_preview.bootstrap_proof_loaded=false; stop at gas_plan_pass=false (GAS_PLAN_SCHEMA_INVALID) and stage_qualification=false (dummy qualification); 18 RPCs all to 127.0.0.1 stub; no DAILY_REBUILD_PROOF_OR_INPUT_MISSING_UNKNOWN"
+    },
+    {
+      "id": "B_mismatch_nonce_no_proof",
+      "argv": "same, stub nonce 320 vs ledger 318, port 18546",
+      "exit": 2,
+      "stdout_sha": "bb2edb03cb18431e0f6dfd4b3a0de8ff354143544524a36fb237fde34ca59b1d",
+      "result_json_sha": "d8977cc05965a808bd94868ad71ab8d26c728ebf55c2c29b295a3219edba7834",
+      "observed": "ledger_blocker=DAILY_REBUILD_PROOF_OR_INPUT_MISSING_UNKNOWN; ledger_budget=false; status BLOCKED_DATA_QUALIFICATION_OR_HEAD"
+    }
+  ],
+  "tests": [
+    {
+      "cmd": "python3 -m unittest -v test_early_smoke test_head_gate test_historical_rebuild test_native_ledger_rebuild test_t036_four_fix test_t148_qualification test_t178_recorded_replay test_t238_authorized_fixes test_t197_cli_trust_root (PYTHONPATH=network-guard:cand:cand/tests, no skips)",
+      "result": "Ran 105 tests ... OK",
+      "exit": 0,
+      "stderr_sha": "593c931de7570a1446b00e86a23ab2ce8e47e5fc38e17beef6fb2418b7fb20b0"
+    },
+    {
+      "cmd": "round-1 test_sonnet_counterexamples (21 tests)",
+      "result": "Ran 21, FAILED (failures=1): only CE21, which asserts the OLD defect (status!=0 and DAILY_REBUILD_PROOF_OR_INPUT_MISSING in stdout); now status==0 = defect fixed, inverted expectation, not a regression",
+      "exit": 1,
+      "stderr_sha": "aff4febbb50d2279578c2ca69c602c2a391822628f7a294fb7139c089478ee2f"
+    },
+    {
+      "cmd": "review2-tests/test_review2_f5_f2.py (8 tests: full mock-live lifecycle with drift injected after signer_factory)",
+      "result": "Ran 8 OK; nonce/balance/head+31/age6s/base_fee>max_fee all blocked with sign count 0; head+2 and no-drift sign; proof cover 321 and 319 vs chain 320 rejected, 320 accepted",
+      "exit": 0,
+      "stderr_sha": "9d5814470e8101645db93112b0594dd6c654cee6a86dc92ecb036de89e9947f3"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "PASS",
+      "file": "early_smoke.py",
+      "line": "364-366,519-531,564-567,676",
+      "evidence": "proof lazily loaded only when chain nonce != ledger next_nonce (522); real CLI run A passes the proof gate without proof files; run B (mismatch) requires and fails closed. main no longer force-loads bootstrap (676).",
+      "cmd": "cli_runs A,B",
+      "exit": 2
+    },
+    {
+      "id": "F1-LIVE",
+      "severity": "UNKNOWN",
+      "file": "early_smoke.py",
+      "line": "560-567",
+      "evidence": "live CLI needs ACCEPT qualification (2 real reviewer provenance files), authorization hash and key; cannot be driven offline without forging. Live branch is code-identical in logic (nonce==next_nonce -> evaluate with no proof; else exact-nonce proof) and covered by mock-live tests/ce11,ce14,ce18-20. Needs a real read-only rehearsal on the actual box with real qualification, readonly mode (readonly does not require ACCEPT to run data gates, but status needs it).",
+      "cmd": "n/a",
+      "exit": null
+    },
+    {
+      "id": "F2",
+      "severity": "PASS",
+      "file": "native_wei.py",
+      "line": "196,206",
+      "evidence": ">= changed to == (196), < changed to != (206); readonly preview adds explicit exact-nonce check (early_smoke.py:524) and live uses same ==/!= (566). proof 321/chain 320 and 319/320 rejected, 320 accepted; CE20 readonly ledger_blocker=EXTERNAL_EOA_NONCE_UNACCOUNTED_UNKNOWN, live DATA_GATES_BLOCKED, signer calls 0.",
+      "cmd": "test_review2_f5_f2 F2; ce1 CE20",
+      "exit": 0
+    },
+    {
+      "id": "F3",
+      "severity": "PASS_WITH_NOTE",
+      "file": "native_ledger_rebuild.py",
+      "line": "13-15,77,179,184",
+      "evidence": "byte-identical to pre-fix (sha 8a1a4523...). NOTE: spec text says cap/spacing is 'recorded not failing' but code RAISES ValueError at :77,:179,:184 (SENDER_RPC_RATE_EXCEEDS_2_PER_SECOND / SENDER_GLOBAL_RPC_CAP_EXCEEDED), so a daily proof rebuild with >48 sender records or <0.5s spacing is rejected. Unchanged, author discloses it needs separate authorization.",
+      "cmd": "shasum; grep",
+      "exit": 0
+    },
+    {
+      "id": "F4",
+      "severity": "PASS_WITH_NOTE",
+      "file": "READONLY-SMOKE-T036.template.sh",
+      "line": "6-8",
+      "evidence": "no 46 cap / active 500ms rule remain; text only states they were canceled (mentions '500ms' in a negation). RPC-PLAN-R4.json drops absolute_sender_cap/authorized_new_rpc_cap/max_sender_calls_per_second. ReadRpc has no cap/sleep (tests test_read_rpc_has_no_spacing_or_shared_request_cap).",
+      "cmd": "grep",
+      "exit": 0
+    },
+    {
+      "id": "F5",
+      "severity": "PASS",
+      "file": "early_smoke.py",
+      "line": "425-488,592",
+      "evidence": "_final_sign_gate runs after signer_factory and before sign_transaction; re-samples snapshot+latest header; gap 0..30 (447), age<=5s UTC (451), nonce (473) and balance (475) drift, fee/cost cap (457,471) all fail-closed with sign=0 in integrated drift tests. Fee can only be lowered (min(prepared,3*base_fee)).",
+      "cmd": "test_review2_f5_f2",
+      "exit": 0
+    },
+    {
+      "id": "F7",
+      "severity": "PASS",
+      "file": "early_smoke.py / native_wei.py",
+      "line": "diff-early_smoke.patch, diff-native_wei.patch (regenerated independently, 85/4 changed lines)",
+      "evidence": "Hunk classes: native_wei :196 and :206 TIGHTEN (>= / < to == / !=); early_smoke constructor Optional bootstrap + _required_bootstrap NEUTRAL; _prepare ledger branch: no proof when chain nonce == ledger next_nonce is the authorized F1 relaxation (ledger hash chain still verified via _load; latest!=pending, exact-nonce and same-day checks added = TIGHTEN); genesis branch NEUTRAL (lazy load only); live proof branch TIGHTEN (== and forced evidence load); _final_sign_gate NEW TIGHTEN; main drops _test_bootstrap fallback load NEUTRAL. No change to caps, STOP, lock, head-age constants.",
+      "cmd": "diff",
+      "exit": 0
+    },
+    {
+      "id": "N1",
+      "severity": "LOW",
+      "file": "tests/test_t238_authorized_fixes.py",
+      "line": "-",
+      "evidence": "new test file is not a SOURCE-MANIFEST member (grep count 0), so unpinned; tests/test_early_smoke.py:176 and test_t036_four_fix.py:13 were also edited (env/OUT path), both neutral.",
+      "cmd": "grep",
+      "exit": 0
+    },
+    {
+      "id": "N2",
+      "severity": "LOW",
+      "file": "early_smoke.py",
+      "line": "592-593",
+      "evidence": "final gate samples nonce/balance at snapshot then fetches final header separately; a nonce/balance change between those two reads in the same ~ms window is not re-read at the final block. Residual window is milliseconds and a drifted nonce would only make the tx fail/replace, not exceed caps. Not blocking.",
+      "cmd": "code read",
+      "exit": null
+    },
+    {
+      "id": "N3",
+      "severity": "LOW",
+      "file": "early_smoke.py",
+      "line": "589-593",
+      "evidence": "signer_factory (key read) happens before the final gate; gate failure after key read is fail-closed (no sign) but the key has already been loaded into memory.",
+      "cmd": "code read",
+      "exit": null
+    }
+  ],
+  "network": "only 127.0.0.1 stub (work/stub.py); logs work/stub-A.log, stub-B.log (18 requests each, 0 eth_sendRawTransaction); no key read, no sign, no send; no deletions; candidate original dir hashes re-verified unchanged after the run"
+}

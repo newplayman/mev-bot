@@ -1,0 +1,35 @@
+{
+  "schema": "rh-smoke-level1-request-bindings/v1",
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate",
+  "static_stage_bindings": {
+    "stage": "smoke",
+    "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+    "smoke_module_sha256": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
+    "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "create_native_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+    "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "runtime_config_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "stage_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+    "smoke_config_sha256": "d9e466275200822c03225767294fe1b17c9aa04fa3e55916fb62541be71c5ea6",
+    "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+    "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+    "candidate_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788"
+  },
+  "source_manifest_count": 309,
+  "trusted_root_file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+  "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+  "standing_r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+  "independent_review_path": "ops/c2/liq/reviews/C2-T238-SMOKE-INDEPENDENT-20261015T191353Z/review.json",
+  "independent_review_sha256": "68ff19d3c015bfe8b7ecf1d863b17bb3d12027ea9b7663ee4580712103183583",
+  "material_bindings_pending": [
+    "gas_plan_sha256",
+    "asset_plan_sha256",
+    "deployment_evidence_sha256",
+    "cross_sender_ledger_sha256"
+  ],
+  "qualification_ready": false,
+  "new_rpc": 0
+}

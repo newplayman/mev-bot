@@ -1,0 +1,15 @@
+{
+  "executor_pid": null,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_uuid": "derived:sonnet-t1-review2-spec703ceb1998271403-output8c81b553bac14fbd",
+  "executor_output_path": "executor-output.md",
+  "executor_output_sha256": "b6559a27d8f4cfe2434bd94160ed7d6bce40912fdce962b2abfe98245ba0e330",
+  "identity_kind": "explicit derived identifier from tier1 dispatch spec and raw review; OS PID UNKNOWN",
+  "raw_dispatch_spec_path": "raw-dispatch-spec.md",
+  "raw_dispatch_spec_sha256": "703ceb1998271403dd4203f7061cc02eaba69e3bee8c54ed3806135eb25607af",
+  "raw_review_path": "raw-review.json",
+  "raw_review_sha256": "8c81b553bac14fbd51f99ed6300d803a5fccc291a6ea127985dd9ed4ebfea0c1",
+  "source": "tier1 INBOX 2026-10-15T19:10Z accepted Sonnet review; actual executor provenance requested",
+  "actual_fix_author_uuid": "01a140c5-2a1d-7723-a095-175c9adc07e2",
+  "candidate_declared_author_uuid": "01a13b70-334d-7e31-b459-41195823c178"
+}

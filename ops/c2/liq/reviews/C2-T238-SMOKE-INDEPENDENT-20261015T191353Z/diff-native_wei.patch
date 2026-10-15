@@ -1,0 +1,20 @@
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t045-rh-early-smoke-r8-second-fix-20261016T000000Z/native_wei.py	2026-10-16 01:37:59
++++ /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/native_wei.py	2026-10-16 02:15:25
+@@ -193,7 +193,7 @@
+   events,state=self._load()
+   if observed_latest!=observed_pending:raise GateError('CHAIN_NONCE_LATEST_PENDING_MISMATCH')
+   nonce_mismatch=observed_latest!=state['next_nonce']
+-  proof_covers_nonce=daily_proof is not None and daily_proof.daily_rebuilt and daily_proof.covered_through_nonce>=observed_latest and daily_proof.previous_proof_sha256==state['last_proof_sha256']
++  proof_covers_nonce=daily_proof is not None and daily_proof.daily_rebuilt and daily_proof.covered_through_nonce==observed_latest and daily_proof.previous_proof_sha256==state['last_proof_sha256']
+   if nonce_mismatch and not proof_covers_nonce:raise GateError('EXTERNAL_EOA_NONCE_UNACCOUNTED_UNKNOWN')
+   # A complete local hash chain through the observed nonce is already the accounting
+   # source. Applying an unrelated/stale bootstrap proof here would reset or regress it.
+@@ -203,7 +203,7 @@
+   if new_cost>cap:raise GateError('STAGE_CAP_EXCEEDED')
+   d=state['day_spent_wei'].get(today,0);e=state['envelope_spent_wei'];r=state['rollback_by_day'].get(today,0)
+   if daily_proof is not None:
+-   if not daily_proof.daily_rebuilt or daily_proof.rebuild_program_sha256!=REBUILD_PROGRAM_SHA or daily_proof.utc_day!=today or daily_proof.covered_through_nonce<observed_latest:raise GateError('DAILY_PROOF_NOT_CURRENT_OR_COVERING_NONCE')
++   if not daily_proof.daily_rebuilt or daily_proof.rebuild_program_sha256!=REBUILD_PROGRAM_SHA or daily_proof.utc_day!=today or daily_proof.covered_through_nonce!=observed_latest:raise GateError('DAILY_PROOF_NOT_CURRENT_OR_COVERING_NONCE')
+    if daily_proof.proof_sha256!=state['last_proof_sha256'] and daily_proof.previous_proof_sha256!=state['last_proof_sha256']:raise GateError('DAILY_PROOF_NOT_LINKED_TO_LEDGER')
+    if daily_proof.envelope_spent_wei<e or daily_proof.daily_gas_spent_wei<d:raise GateError('DAILY_PROOF_CARRY_REGRESSION')
+    d=daily_proof.daily_gas_spent_wei;e=daily_proof.envelope_spent_wei

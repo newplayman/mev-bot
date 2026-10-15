@@ -1,0 +1,10 @@
+{
+  "task": "T251",
+  "review_dir": "ops/c2/liq/reviews/C2-T238-SMOKE-INDEPENDENT-20261015T191353Z",
+  "request_dir": "ops/c2/liq/rh-smoke-t238-t1-review-request-20261015T191353Z",
+  "review_sha256": "68ff19d3c015bfe8b7ecf1d863b17bb3d12027ea9b7663ee4580712103183583",
+  "raw_review_sha256": "8c81b553bac14fbd51f99ed6300d803a5fccc291a6ea127985dd9ed4ebfea0c1",
+  "reviewer_uuid": "derived:sonnet-t1-review2-spec703ceb1998271403-output8c81b553bac14fbd",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "qualification_ready": false
+}
