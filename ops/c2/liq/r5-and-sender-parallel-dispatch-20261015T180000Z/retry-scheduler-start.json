@@ -1,0 +1,10 @@
+{
+  "not_before_epoch": 1792088059.1250272,
+  "not_before_utc": "2026-10-15T18:14:19.125027+00:00",
+  "count": 1,
+  "account": "unchanged",
+  "model": "gemini-3.8-flash-high",
+  "reason": "all three first rounds empty exit/0B/zero artifacts; error UNKNOWN; conservative >=15min retry",
+  "scheduler_pid": 6992,
+  "script_sha256": "7d5be0cfc8730d5ea0c1e00f2d8487fc359f2f405191b800e77023dc6496b06c"
+}

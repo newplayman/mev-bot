@@ -1,0 +1,21 @@
+{
+  "task": "T233",
+  "label": "RH-T044-NONAUTHOR-HIGH-R1",
+  "model": "gemini-3.8-flash-high",
+  "reason": "用户17:34全high；一级17:47/17:51并行实现与独审",
+  "actual_pid": 99847,
+  "wrapper_pid": 99838,
+  "guard_pids": [
+    99869,
+    99870
+  ],
+  "hard_guard_pid": 99871,
+  "deadline": "2026-10-15T18:12:38.669319+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T044-NONAUTHOR-HIGH-R1-20261015T175300Z.md",
+  "spec_sha256": "84a32b0a1dd8f44c717025721889dd40f5e37ae4ac0503f25f59bdd11c76464d",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t044-nonauthor-high-r1-20261015T175436Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t044-nonauthor-high-r1-20261015T175436Z/evidence-20261015T175436Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/r5-dispatch-20261015T175100Z/T233",
+  "rpc": 0,
+  "ssh": 0
+}

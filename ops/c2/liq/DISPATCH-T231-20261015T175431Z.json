@@ -1,0 +1,21 @@
+{
+  "task": "T231",
+  "label": "RH-EXEC-SHADOW-R5-HIGH-R1",
+  "model": "gemini-3.8-flash-high",
+  "reason": "用户17:34全high；一级17:47/17:51并行实现与独审",
+  "actual_pid": 99679,
+  "wrapper_pid": 99671,
+  "guard_pids": [
+    99683,
+    99684
+  ],
+  "hard_guard_pid": 99685,
+  "deadline": "2026-10-15T18:12:34.325274+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-EXEC-SHADOW-R5-HIGH-R1-20261015T175300Z.md",
+  "spec_sha256": "461936f4d2e0501023b18ba457cf15d75d00cc351732e0d6bb9c5405ec8fb3e4",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-r5-high-r1-20261015T175431Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-r5-high-r1-20261015T175431Z/evidence-20261015T175431Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/r5-dispatch-20261015T175100Z/T231",
+  "rpc": 0,
+  "ssh": 0
+}

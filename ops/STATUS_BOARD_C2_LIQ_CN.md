@@ -412,3 +412,7 @@
 - 2026-10-15T17:23:01.747992+00:00 T226一级17:17新单次恢复已执行：LC-B同冻结v4/15SHA核，scheduler57446/guard57447/1h监护57448至18:19Z；health_tick mac-pids仅换57446并bash-n核，旧baseline不变True，最新fetch 2026-10-15T17:02:06.529936Z，0额外GET/资金/签发。
 
 - 2026-10-15T17:45:30.197497+00:00 T229/T230：R4首wouldsend已保全，家庭对照N阳性/后3块回滚，不认slack≥2；R4常驻1665321继续。LC-B同包单次恢复75889/首抓200/基线不变。R5暂停未派，新AGY全high；17:26新授权原文作废。
+
+- 2026-10-15T18:00:04.579388+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 2497, "routes": 22473, "would_send": 1, "unknown": 0, "below_floor": 0, "revert_total": 22472} REVERT={"REVERT_NO_REASON": 9987, "transferFrom reverted": 9988, "UniswapV2: K": 2497}；0key/签发，候选incomplete不放行。
+
+- 2026-10-15T18:00:17.476945+00:00 T231–234：R5 high99679/T045独审high99761/T044独审high99847均0B空退出，OUT0，不验收；原因UNKNOWN。唯一同账号high延迟重试scheduler6992至18:14:19Z，旧6提醒knownPID+lstart停。R5输入320源/312raw SHA核；G2 spec7857eb32交一级审后再codex-exec，未派。0链RPC/签发。

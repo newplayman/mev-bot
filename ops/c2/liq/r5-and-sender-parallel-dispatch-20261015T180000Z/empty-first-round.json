@@ -1,0 +1,58 @@
+{
+  "utc": "2026-10-15T17:58:41.194154+00:00",
+  "results": [
+    {
+      "task": "T231",
+      "pid": 99679,
+      "out_files": 0,
+      "log_bytes": 0,
+      "error": "UNKNOWN; empty exit, no explicit refusal/429/disconnection evidence"
+    },
+    {
+      "task": "T232",
+      "pid": 99761,
+      "out_files": 0,
+      "log_bytes": 0,
+      "error": "UNKNOWN; empty exit, no explicit refusal/429/disconnection evidence"
+    },
+    {
+      "task": "T233",
+      "pid": 99847,
+      "out_files": 0,
+      "log_bytes": 0,
+      "error": "UNKNOWN; empty exit, no explicit refusal/429/disconnection evidence"
+    }
+  ],
+  "closed_reminders": [
+    {
+      "pid": 99684,
+      "safe_ps": "99684 Fri Oct 16 01:54:34 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "terminated_reminder_only": true
+    },
+    {
+      "pid": 99685,
+      "safe_ps": "99685 Fri Oct 16 01:54:34 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "terminated_reminder_only": true
+    },
+    {
+      "pid": 99766,
+      "safe_ps": "99766 Fri Oct 16 01:54:36 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "terminated_reminder_only": true
+    },
+    {
+      "pid": 99767,
+      "safe_ps": "99767 Fri Oct 16 01:54:36 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "terminated_reminder_only": true
+    },
+    {
+      "pid": 99870,
+      "safe_ps": "99870 Fri Oct 16 01:54:38 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "terminated_reminder_only": true
+    },
+    {
+      "pid": 99871,
+      "safe_ps": "99871 Fri Oct 16 01:54:38 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "terminated_reminder_only": true
+    }
+  ]
+}

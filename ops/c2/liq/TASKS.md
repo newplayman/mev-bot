@@ -1060,3 +1060,11 @@
 - 2026-10-15T17:27:37.376012+00:00 T228一级17:26裁登记：LC-B停止，只读查证wall-clock单sleep后strict600导致CADENCE_WAIT，4ms微差底因UNKNOWN。R5一级Sonnet不重复派，R4继续对照1665321；t2新≤50ms/600行原文仅已交用户，贴后再核，不提前扩权。0RPC。
 
 - 2026-10-15T17:45:30.197497+00:00 T229/230：一级17:34新AGY档一律flash-high；R5暂停未派/上节新t2原文作废。R4首阳性6raw真核，家庭N正对照全同、N+1..3均真实REVERT，74raw核；0签发。LC-B新批准同v4/15SHA恢复actual75889/guard75890/watch75891，首抓HTTP200且基线不变，再退出只报。REPORT-T229/T230。
+
+- 2026-10-15T17:54:31.291141+00:00 T231 RH-EXEC-SHADOW-R5-HIGH-R1: agy flash-high actual99679/wrapper99671/guards[99683, 99684]/hard99685至2026-10-15T18:12:34.325274+00:00，唯一目录/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-r5-high-r1-20261015T175431Z/evidence-20261015T175431Z；0RPC/SSH/key/签发。退出通知验收，不凭退出通过。
+
+- 2026-10-15T17:54:34.329893+00:00 T232 RH-T045-NONAUTHOR-HIGH-R1: agy flash-high actual99761/wrapper99750/guards[99765, 99766]/hard99767至2026-10-15T18:12:36.062925+00:00，唯一目录/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t045-nonauthor-high-r1-20261015T175434Z/evidence-20261015T175434Z；0RPC/SSH/key/签发。退出通知验收，不凭退出通过。
+
+- 2026-10-15T17:54:36.075632+00:00 T233 RH-T044-NONAUTHOR-HIGH-R1: agy flash-high actual99847/wrapper99838/guards[99869, 99870]/hard99871至2026-10-15T18:12:38.669319+00:00，唯一目录/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t044-nonauthor-high-r1-20261015T175436Z/evidence-20261015T175436Z；0RPC/SSH/key/签发。退出通知验收，不凭退出通过。
+
+- 2026-10-15T18:00:17.476945+00:00 T231–234：R5 high99679/T045独审high99761/T044独审high99847均0B空退出，OUT0，不验收；原因UNKNOWN。唯一同账号high延迟重试scheduler6992至18:14:19Z，旧6提醒knownPID+lstart停。R5输入320源/312raw SHA核；G2 spec7857eb32交一级审后再codex-exec，未派。0链RPC/签发。
