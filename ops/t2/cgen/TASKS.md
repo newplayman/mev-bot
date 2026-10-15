@@ -148,3 +148,5 @@
 - T154 2026-10-15T02:25:27.208420+00:00 [DONE] ff/caeb窄修同SHA120+独立diff/局部golden已收口；observer high50309原HB3例/帽算术接受，手写run/需求未知，两轮PARTIAL不第三。按一级02:25暂停S1代码与observer设计轮，0执行器、不新派；R5最后209/24未用，真输入/full dry未齐不启LIVE。
 
 - T155 2026-10-15T03:12:42.830671+00:00 [DONE] 用户03:1x解除暂停/重要可direct high/独立必high/AMD仅data2/feed先报已落。observer新scope实际head调度候选与全成本，agyhigh88279/guard88277/wake88278，新WT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-code-_un250uw/worktree，截至2026-10-15T03:24:00.396903+00:00，单槽0网络/生产，paid闸不改/R5最后209/24保留。
+
+- T156 2026-10-15T03:25:27.598018+00:00 [ESCALATE] observer598906/fa3bb候选SHA/clean/9测原件接受有限；成本48/100无cap/receipt回退拒PASS，caller假时间/启动fallback待证。独立high98740/guard98738/wake98739实派，至2026-10-15T03:32:48.330187+00:00，单槽0网络/生产/源改，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-independent-60g13rxb。R5最后209/24保留。

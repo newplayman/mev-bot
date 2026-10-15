@@ -9,6 +9,10 @@
   "wake_watch_pid": 88278,
   "utc": "2026-10-15T03:12:00.396903+00:00",
   "deadline_utc": "2026-10-15T03:24:00.396903+00:00",
-  "status": "RUNNING",
-  "worker_pid": 88279
+  "status": "PARTIAL_REJECT_COST_ADMISSION_INDEPENDENT_PENDING",
+  "worker_pid": 88279,
+  "head": "598906f1d171c8a8e9f9a0f57569c64b97406521",
+  "candidate_sha256": "fa3bbd2b16a3132f453d258fd4fa97ca0176d892d94e62e8dc6ac53fd10ee207",
+  "ended_utc": "2026-10-15T03:23:01.365335+00:00",
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-code-_un250uw/ROOT-REVIEW-1.json"
 }
