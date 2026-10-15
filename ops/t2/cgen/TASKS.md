@@ -184,3 +184,5 @@
 - T172 2026-10-15T06:10:58.594372+00:00 [DONE] R2作者timeout/后16测过，两作者轮PARTIAL收口；root26行delta收紧+实际16过，冻结e827c3fd/1e48/clean。独立high35148/supervisor35147至06:14:23Z，OUT observer-pending-r2-independent-9ffzjjji，单槽组件未接observer/生产/R5与24未动。
 
 - T173 2026-10-15T06:17:30.740896+00:00 [DONE] 35148原16/2case过，另2case property调用错；root机械复跑2/2过有限收口。21行block绑定root反例旧接受→新拒/17测过，冻结7512/496c。窄独审high39954/supervisor39953至06:19:54Z，OUT observer-pending-block-bind-independent-0g0htfew，单槽不接observer/生产/R5和24未动。
+
+- T174 2026-10-15T06:22:36.581492+00:00 [ESCALATE] 39954误discovery465/1fail/165err+缺re，无指定复核/恢复，整轮拒；副作用范围UNKNOWN，WTclean。改固定source/test SHA+指定class17 driver，独立high43286/supervisor43285至06:24:44Z，OUT observer-pending-bind-pinned-review-7ucvel30，禁改driver/禁discovery；生产停，R5最后已核209/24未主动用。
