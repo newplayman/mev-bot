@@ -8,4 +8,4 @@
 
 ## 运维规程（2026-10-12 补）
 - 重启 U26D C112-A 影子（gen_c112_base_shadow.py，run_7d）后必须同步：①Mac `onchain-research-data/gen/c2/bin/c112-sync.sh <新PID>` 重起；②`bin/u26d-shadow-exit-watch.sh <新PID>` 重挂。影子须带 `--no-key2`。
-- 新机 S0 管线（s0_pipeline.py）重启用 `~/base/c112/s0/start_pipeline.sh`；重启后核对 Mac 首条守护 `p5/first_sendable_watch.sh` 的进程计数（应为 2）。
+- 新机 S0 管线（s0_pipeline.py）重启仅按当次一级批准，用 `~/base/c112/s0/start_pipeline.sh`；Mac首条守护按角色计数：pipeline期望1、continuous影子期望1，observer不在此计数；同键只告警一次/恢复再报。2026-10-15T247裁定：旧continuous不重启，新版部署待晨间本人原文，不因监视缺失盲起。

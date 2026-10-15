@@ -368,3 +368,5 @@
 - T245 [DONE] 2026-10-15T19:23:39.755291+00:00 核一级665961929/agy2 SHAcb8be3817966默认accept-edits显式传mode；非auto，本线未改。下份agy2实码/真实测试核执行，计划仍按v3计该档一次。在途T244档位2/model=gpt-6-luna/effort=xhigh/第1次93560不重启。
 
 - T246 [ESCALATE] 2026-10-15T19:29:57.768038+00:00 20Z前已只读查明：计数2=候选pipeline+continuous，缺908277持续影子签名器，非observer；3696337/HB在，精确退出因UNKNOWN。监视分角色/相同键去重与恢复方案已报审，原监视未改/不降健康，0RPCpaidkey启停。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-process-role-t246-ptoq1sma。
+
+- T247 [DONE] 2026-10-15T19:37:59.486814+00:00 一级裁已落只改Mac监视30740→10541，6/6本地桩+两真实轮询，pipeline1/continuous0各期望1、同键去重/恢复再报；不改生产。s0.log末18:21:24/stopped_connection_budget/six connections in one hour/signed0/broadcastfalse，真实wait码UNKNOWN/不盲起。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-monitor-role-t247-y2hugl2f。
