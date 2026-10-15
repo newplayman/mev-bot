@@ -1,0 +1,19 @@
+{
+  "label": "RH-UTC48-CURRENT-CANDIDATE-HARNESS-INTEGRATION-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 31706,
+  "wrapper_pid": 31695,
+  "guards": [
+    31710,
+    31711
+  ],
+  "hard_guard_pid": 31712,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-harness-r2-20261015T060532Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-harness-r2-20261015T060532Z/evidence-20261015T060532Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-harness-r2-20261015T060532Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-CURRENT-CANDIDATE-HARNESS-INTEGRATION-R2-20261015T060532Z.md",
+  "start_utc": "2026-10-15T06:05:32.080311+00:00",
+  "deadline_utc": "2026-10-15T06:23:32.080311+00:00",
+  "rpc_budget": 0,
+  "reason": "readonly harness current-candidate integration唯一质量R2；原准备旧4cap绑定不满足新候选，非资金代码不派luna"
+}
