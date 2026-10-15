@@ -1022,3 +1022,7 @@
 - 2026-10-15T16:11:42.831299+00:00 T213 一级16:11转报用户本人t2已贴SMOKE817342a6一次性窄修；代码+测试scope不扩，本线不指令t2。正式交后一次非作者high/两角色/实盘同CLI阻网录制/key属性；bootstrap00Z后按原已验采集器+家庭覆盖CREATE块采，未提前耗RPC。EXEC46626至16:20。REPORT-T213。
 
 - 2026-10-15T16:20:43.454246+00:00 T214 EXEC high46626 R2核17SHA/原6tests0/缓存3+107/9路线，历史正负例收；根证真runtime被SHA子串闸拒、伪code通过，最终call null仍would_sendTrue；RPC后计预算/无界read/raw缺/maxblock无执行。两轮满不自动第三，请一级裁定向收口/Sonnet，实时影子未起/真机会UNKNOWN，0新RPC。SMOKE候选待正式交付、bootstrap00Z后。REPORT-T214/ROOT-T214。
+
+- 2026-10-15T16:35:05.270000+00:00 T215 RH-SMOKE-FOUR-DIFF-NONAUTHOR-HIGH: 一级16:30Z指定一次非作者high四项SMOKE定向独审（CLI渠道） actual82579/w82571/guards[82583, 82584]/hard82585至2026-10-15T16:53:05.270000+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-four-diff-nonauthor-high-20261015T163505Z/evidence-20261015T163505Z。
+
+- 2026-10-15T16:37:11.779801+00:00 T215/T216：SMOKE一次非作者high CLI actual82579/w82571已空退出（worker0B/OUT0/error UNKNOWN，非完成），按一级CLI裁决保守≥15min唯一同档重试scheduler85213至2026-10-15T16:50:10.270000+00:00，不回退/不自动第三次。CREATE元数据34只读=core25+post9，旧余31→core余6/全计超3，安全新预算0已报一级；0新RPC。EXEC R3一级Sonnet。

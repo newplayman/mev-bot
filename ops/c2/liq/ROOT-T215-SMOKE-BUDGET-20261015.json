@@ -1,0 +1,207 @@
+{
+  "source": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution",
+  "registered_request_count": 34,
+  "groups": {
+    "post-live-closeout": 9,
+    "rpc": 25
+  },
+  "methods": {
+    "eth_getTransactionReceipt": 3,
+    "eth_getBlockByNumber": 7,
+    "eth_blockNumber": 2,
+    "eth_getTransactionCount": 7,
+    "eth_getBalance": 4,
+    "eth_getCode": 3,
+    "eth_call": 4,
+    "eth_chainId": 1,
+    "eth_syncing": 1,
+    "eth_estimateGas": 1,
+    "eth_getTransactionByHash": 1
+  },
+  "rows": [
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/01-b47ac1f571624852af9ec629cd3a69e1-request.json",
+      "method": "eth_getTransactionReceipt",
+      "id": 1
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/02-d45c27c19e47473e9e4330f6cebd5905-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 2
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/03-b87879a42935476fb0e2e575440db596-request.json",
+      "method": "eth_blockNumber",
+      "id": 3
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/04-003bb51e05ad408a8c5733e824f44bf3-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 4
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/05-6a6a7dfffd1f4b33b2dfa243c063871f-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 5
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/06-e4148b7276df4f92921095a9c700c784-request.json",
+      "method": "eth_getBalance",
+      "id": 6
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/07-3022bdede12645f6a24a3f0613fb9e82-request.json",
+      "method": "eth_getCode",
+      "id": 7
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/08-212198e9f6a445b38d02a569d93951de-request.json",
+      "method": "eth_call",
+      "id": 8
+    },
+    {
+      "file": "post-live-closeout/read-only-post-live-closeout-9a665a9af504410eacd7be252d09f543/09-9ec95a06885c49d79f6e967461fe3d29-request.json",
+      "method": "eth_call",
+      "id": 9
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/01-b147fff24cba4095956933b03e392669-request.json",
+      "method": "eth_chainId",
+      "id": 1
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/02-2c3d330b32814568861daa39a6b13606-request.json",
+      "method": "eth_syncing",
+      "id": 2
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/03-dbc604869b4f4626b74dd7166113c3ce-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 3
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/04-dd92d96019bd40adb46363f48d3e6a39-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 4
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/05-a61efd7d5d034c5e859b5b688125b788-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 5
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/06-a2e401d0569844f8b988494ce3091595-request.json",
+      "method": "eth_getBalance",
+      "id": 6
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/07-e586df0d7030442dbb28aa93c18eb870-request.json",
+      "method": "eth_getCode",
+      "id": 7
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/08-feac070ab6194457a42c95b3fbcc57e7-request.json",
+      "method": "eth_estimateGas",
+      "id": 8
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/01-4bd71c6ce1254f568f48a0cf86a9d435-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 1
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/02-793f2ece9f074823ab7429a4b3e3a716-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 2
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/03-06354c681f8c42da938297d28b6b545f-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 3
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/04-07bc902d44e042eab82aab478e1587a4-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 4
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/05-6a0920f067ad4a858398fb6dafe9b3f0-request.json",
+      "method": "eth_getBalance",
+      "id": 5
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/06-a47895b0e6c44c0b82a7268093d1ab6c-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 6
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/latest-pre-sign-bca8691034a8450fb469b8fd97bb0b77/07-9f982d5d91e044a3983bb23b1676a3a5-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 7
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/receipt-closeout-d4560db7283d41d3a053bdffde26dd7a/01-d42c4ccf358d489888e06d2386add75d-request.json",
+      "method": "eth_getTransactionReceipt",
+      "id": 1
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/receipt-closeout-d4560db7283d41d3a053bdffde26dd7a/02-294b91916a724c86a709b80ed8066182-request.json",
+      "method": "eth_getTransactionReceipt",
+      "id": 2
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/receipt-closeout-d4560db7283d41d3a053bdffde26dd7a/03-9504131ff4db4f9ebc23b548f9ffec9a-request.json",
+      "method": "eth_getTransactionByHash",
+      "id": 3
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/receipt-closeout-d4560db7283d41d3a053bdffde26dd7a/04-ea7a0f1e860a484b80e2734bfacf1f53-request.json",
+      "method": "eth_getBlockByNumber",
+      "id": 4
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/receipt-closeout-d4560db7283d41d3a053bdffde26dd7a/05-4c45c1a450054d5680e3cd1284c71ed5-request.json",
+      "method": "eth_blockNumber",
+      "id": 5
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/settlement-73dde4db216d425db8c9d23aa821fca8/01-9bfae1efa9c84b09b9adf340adae27d7-request.json",
+      "method": "eth_getTransactionCount",
+      "id": 1
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/settlement-73dde4db216d425db8c9d23aa821fca8/02-825f420634ec493fa1e224e8e1d212ff-request.json",
+      "method": "eth_getBalance",
+      "id": 2
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/settlement-73dde4db216d425db8c9d23aa821fca8/03-192d96404e914cd49a0733fb12df6893-request.json",
+      "method": "eth_getCode",
+      "id": 3
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/settlement-73dde4db216d425db8c9d23aa821fca8/04-60e298efd4394610afa2a658b8edf250-request.json",
+      "method": "eth_call",
+      "id": 4
+    },
+    {
+      "file": "rpc/preflight-846e8520184f44889f15465cc8014840/settlement-73dde4db216d425db8c9d23aa821fca8/05-6ade6a6ede15439a93c2f961e4cc9b80-request.json",
+      "method": "eth_call",
+      "id": 5
+    }
+  ],
+  "interpretation": {
+    "previous_remaining": 31,
+    "core_create_rpc": 25,
+    "t2_post_live_readonly_rpc": 9,
+    "remaining_if_core_only": 6,
+    "remaining_if_all_same_scope": -3,
+    "safe_additional_requests_until_scope_resolved": 0,
+    "scope_resolution": "tier1_required",
+    "smoke_prepare_minimum_excluding_asset_reads": 16,
+    "smoke_readrpc_maximum": 46,
+    "new_chain_rpc_this_turn": 0
+  },
+  "evidence_sha256": "a4b0ffad535569aee273bda8a12d6052cbef410ed20d5d32ab2af2d64fd92a2d",
+  "observed_utc": "2026-10-15T16:37:11.779801+00:00"
+}

@@ -1,0 +1,17 @@
+{
+  "observed_utc": "2026-10-15T16:37:11.779801+00:00",
+  "first_actual_pid": 82579,
+  "wrapper_pid": 82571,
+  "worker_log_bytes": 0,
+  "out_file_count": 0,
+  "actual_exited": true,
+  "exit_code": "UNKNOWN",
+  "error_class": "UNKNOWN; no 429/error log, no delivery",
+  "review_verdict": "NOT_DELIVERED",
+  "retry_at": "2026-10-15T16:50:10.270000+00:00",
+  "retry_scheduler_pid": 85213,
+  "retry_limit": 1,
+  "retry_model": "gemini-3.8-flash-high",
+  "new_rpc": 0,
+  "budget_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/ROOT-T215-SMOKE-BUDGET-20261015.json"
+}
