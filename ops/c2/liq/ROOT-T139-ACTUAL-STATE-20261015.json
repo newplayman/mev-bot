@@ -1,0 +1,70 @@
+{
+  "utc": "2026-10-15T07:03:20.534015+00:00",
+  "tag": "ESCALATE",
+  "m4_g1": "NOT_EVALUATED_n4_of20",
+  "new_dispatch": [
+    {
+      "label": "M4-REAL15-CAPTURE-SAFETY-REPAIR-R2",
+      "model": "gemini-3.8-flash-high",
+      "actual_executor_pid": 71984,
+      "wrapper_pid": 71976,
+      "guards": [
+        71988,
+        71989
+      ],
+      "hard_guard_pid": 71990,
+      "deadline_utc": "2026-10-15T07:20:17.094874+00:00",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real15-safe-r2-20261015T070215Z",
+      "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real15-safe-r2-20261015T070215Z/evidence-20261015T070215Z",
+      "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real15-safe-r2-20261015T070215Z",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-REAL15-CAPTURE-SAFETY-REPAIR-R2-20261015T070215Z.md",
+      "rpc_budget": 0,
+      "reason": "M4唯一R2/新实际raw接线重要high/独审high，按一级03:1x纪律"
+    },
+    {
+      "label": "RH-CASHFLOW-RAW-CACHE-INGESTION-INTEGRATION-R1",
+      "model": "gemini-3.8-flash-high",
+      "actual_executor_pid": 72032,
+      "wrapper_pid": 72016,
+      "guards": [
+        72040,
+        72041
+      ],
+      "hard_guard_pid": 72042,
+      "deadline_utc": "2026-10-15T07:20:18.229361+00:00",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-cache-integration-20261015T070215Z",
+      "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-cache-integration-20261015T070215Z/evidence-20261015T070215Z",
+      "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-cash-cache-integration-20261015T070215Z",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CASHFLOW-RAW-CACHE-INGESTION-INTEGRATION-R1-20261015T070215Z.md",
+      "rpc_budget": 0,
+      "reason": "M4唯一R2/新实际raw接线重要high/独审high，按一级03:1x纪律"
+    },
+    {
+      "label": "RH-UTC48-COLLECTOR-INDEPENDENT-HIGH-R1",
+      "model": "gemini-3.8-flash-high",
+      "actual_executor_pid": 72099,
+      "wrapper_pid": 72092,
+      "guards": [
+        72113,
+        72114
+      ],
+      "hard_guard_pid": 72115,
+      "deadline_utc": "2026-10-15T07:20:19.687707+00:00",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-collector-independent-20261015T070215Z",
+      "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-collector-independent-20261015T070215Z/evidence-20261015T070215Z",
+      "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-collector-independent-20261015T070215Z",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-COLLECTOR-INDEPENDENT-HIGH-R1-20261015T070215Z.md",
+      "rpc_budget": 0,
+      "reason": "M4唯一R2/新实际raw接线重要high/独审high，按一级03:1x纪律"
+    }
+  ],
+  "transfer_actual_pid": 3189125,
+  "transfer_startticks": "43010303",
+  "transfer_deadline": "2026-10-15T07:50:39Z",
+  "universe_actual_pid": 2877195,
+  "fund_actual_rpc_used": 0,
+  "fund_actual_rpc_cap": 48,
+  "intake": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t139-batch-20261015T0700Z/intake.json",
+  "cash_genuine_fixture_n": 1,
+  "old_synthetic_population": "REJECTED"
+}
