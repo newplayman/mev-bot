@@ -1,0 +1,20 @@
+{
+  "task": "RH-EXEC-SHADOW-ACCEPTED-ROUTE-PREP",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "tier1 15:45 new preparation scope; first medium",
+  "actual_pid": 28890,
+  "wrapper_pid": 28881,
+  "launcher_pid": 28880,
+  "guard_pids": [
+    28896,
+    28897
+  ],
+  "hard_guard_pid": 28898,
+  "deadline": "2026-10-15T16:06:14.046736+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-EXEC-SHADOW-ACCEPTED-ROUTE-PREP-20261015T154814Z.md",
+  "spec_sha256": "ab9c6d9d25e79aa77a40b1e1699ba6e735e9503cd8b8e3af9f4295ae94a7f32e",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-accepted-route-prep-20261015T154814Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-accepted-route-prep-20261015T154814Z/evidence-20261015T154814Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/post-create-prep-20261015T154811Z/RH-EXEC-SHADOW-ACCEPTED-ROUTE-PREP",
+  "new_rpc": 0
+}

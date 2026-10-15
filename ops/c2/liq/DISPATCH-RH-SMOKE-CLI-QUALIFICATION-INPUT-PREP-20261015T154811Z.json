@@ -1,0 +1,20 @@
+{
+  "task": "RH-SMOKE-CLI-QUALIFICATION-INPUT-PREP",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "tier1 15:45 new preparation scope; first medium",
+  "actual_pid": 28816,
+  "wrapper_pid": 28804,
+  "launcher_pid": 28803,
+  "guard_pids": [
+    28820,
+    28821
+  ],
+  "hard_guard_pid": 28822,
+  "deadline": "2026-10-15T16:06:11.309582+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-SMOKE-CLI-QUALIFICATION-INPUT-PREP-20261015T154811Z.md",
+  "spec_sha256": "4d03c06c9c096b04a5a291c56026913ec89600bebc3a770cdb509dfb6af53b8e",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-cli-qualification-input-prep-20261015T154811Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-cli-qualification-input-prep-20261015T154811Z/evidence-20261015T154811Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/post-create-prep-20261015T154811Z/RH-SMOKE-CLI-QUALIFICATION-INPUT-PREP",
+  "new_rpc": 0
+}

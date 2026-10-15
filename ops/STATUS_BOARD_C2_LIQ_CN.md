@@ -374,3 +374,9 @@
 - 2026-10-15T15:21:18.485104+00:00 T206 实盘机同T197 CLI阻网录制回放PASS：15raw/资格ACCEPT/bootstrap60ad/gates/BEFORE_SIGNER_FACTORY，key/socket/flock0，160项源未变/新RPC0余31。73证件根SHA全核。独审+level1+manifest齐；两精确命令仅mode/ledger/lock差异、CWD/解释器同，用户同意草稿交一级审不发t2。readonly执行目录rename保留让同out空位；未live。证REPORT-T206/ROOT-T206。
 
 - 2026-10-15T15:28:28.435244+00:00 T207 一级15:24补项PASS：key路径仅lstat0600/ubuntu/普通非链接/65B；R033配置SHA=exit=artifact+启动--config+冻结源码取key+5成功回执(219–223)路径闭环。consent定稿SHAbd62c8edf98f4f77fd9ff0144e0d55996b99b383bb3bf8822e9f74818b4d1a77交一级，冻结源/manifest不变；0key内容/新RPC/签发，余31。证REPORT-T207/ROOT-T207。
+
+- 2026-10-15T15:48:11.309582+00:00 T209 RH-SMOKE-CLI-QUALIFICATION-INPUT-PREP: 一级15:45新范围首轮medium actual28816/w28804/guards[28820, 28821]/hard28822至2026-10-15T16:06:11.309582+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-cli-qualification-input-prep-20261015T154811Z/evidence-20261015T154811Z。
+
+- 2026-10-15T15:48:14.046736+00:00 T209 RH-EXEC-SHADOW-ACCEPTED-ROUTE-PREP: 一级15:45新范围首轮medium actual28890/w28881/guards[28896, 28897]/hard28898至2026-10-15T16:06:14.046736+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-accepted-route-prep-20261015T154814Z/evidence-20261015T154814Z。
+
+- 2026-10-15T15:54:06.011578+00:00 T209 CREATE独核PASS（4413确认/运行码ownerPM/nonce319/fee70145101650000=真实签前余额差/账本唯一settle，旧历史state不可用留证）；独立Ohio13读。家庭9读sync对象：执行target领先11424块，增104/11.57s但gap微增，age1153s，整体CPU9.65%/IO0.063%/steal0/可用14.24GiB/data2 5.23%；深因UNKNOWN无节点操作。SMOKE medium28816/EXEC medium28890至16:06，0写钱路径。发送余量UNKNOWN不得沿用旧31。REPORT-T209。

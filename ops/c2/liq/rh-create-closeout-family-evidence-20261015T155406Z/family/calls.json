@@ -1,0 +1,101 @@
+[
+  {
+    "seq": 1,
+    "utc_ns": 1792079441443239203,
+    "method": "eth_chainId",
+    "params": [],
+    "http": 200,
+    "response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+    "error": null
+  },
+  {
+    "seq": 2,
+    "utc_ns": 1792079441966020819,
+    "method": "eth_syncing",
+    "params": [],
+    "http": 200,
+    "response_sha256": "a27ce163d6b4823692900c6fc9b0b4f65a1f6c28ca4e9307db901ad497240973",
+    "error": null
+  },
+  {
+    "seq": 3,
+    "utc_ns": 1792079442488612362,
+    "method": "web3_clientVersion",
+    "params": [],
+    "http": 200,
+    "response_sha256": "47fb3f85dd4661d7e0f2cca9bc11eb5abca44c05c90ec5f2af7bec208fffcb17",
+    "error": null
+  },
+  {
+    "seq": 4,
+    "utc_ns": 1792079443011881507,
+    "method": "net_peerCount",
+    "params": [],
+    "http": 200,
+    "response_sha256": "01d83a7557640f819768816d7c6182c122ba60340d01adfeeb5673c21d30d967",
+    "error": {
+      "code": -32601,
+      "message": "the method net_peerCount does not exist/is not available"
+    }
+  },
+  {
+    "seq": 5,
+    "utc_ns": 1792079443536042034,
+    "method": "eth_getBlockByNumber",
+    "params": [
+      "latest",
+      false
+    ],
+    "http": 200,
+    "response_sha256": "a4558870df017a5e06e5f0041b0f43900ed4bacb53b9f3ce85af7bfd68ea4246",
+    "error": null
+  },
+  {
+    "seq": 6,
+    "utc_ns": 1792079444059490640,
+    "method": "eth_getBlockByNumber",
+    "params": [
+      "safe",
+      false
+    ],
+    "http": 200,
+    "response_sha256": "783fd5b5da4a25caaf100d5418d667d36bda407399636adcbeb9c19a795d43ed",
+    "error": {
+      "code": -32000,
+      "message": "safe block not found"
+    }
+  },
+  {
+    "seq": 7,
+    "utc_ns": 1792079444582442829,
+    "method": "eth_getBlockByNumber",
+    "params": [
+      "finalized",
+      false
+    ],
+    "http": 200,
+    "response_sha256": "bd7e3668872fdd6c9f65098f9413bcd2d49dabb71a22ef71ca817d804b7ad26a",
+    "error": null
+  },
+  {
+    "seq": 8,
+    "utc_ns": 1792079455105858567,
+    "method": "eth_getBlockByNumber",
+    "params": [
+      "latest",
+      false
+    ],
+    "http": 200,
+    "response_sha256": "59b4c8b71eeace0aceb1ce3aa4fbb599b2672b188b359052fad9d528bf491d42",
+    "error": null
+  },
+  {
+    "seq": 9,
+    "utc_ns": 1792079455628411607,
+    "method": "eth_syncing",
+    "params": [],
+    "http": 200,
+    "response_sha256": "9c487e95476dd904279b19144895986d5c6252ca738c1e0b7a41ff2ede5df12e",
+    "error": null
+  }
+]

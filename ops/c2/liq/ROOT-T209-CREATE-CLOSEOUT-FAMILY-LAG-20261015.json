@@ -1,0 +1,72 @@
+{
+  "tag": "DEPLOY_CLOSEOUT_PASS_FAMILY_LAG_CONFIRMED",
+  "utc": "2026-10-15T15:54:06.011578+00:00",
+  "checks": {
+    "chain4663": true,
+    "tx_create_from_eoa": true,
+    "receipt_success": true,
+    "receipt_canonical": true,
+    "confirmations15": true,
+    "runtime": true,
+    "initcode": true,
+    "owner": true,
+    "pm": true,
+    "nonce_plus_one": true,
+    "cash_delta_fee": true,
+    "ledger_settled": true
+  },
+  "tx_hash": "0xa4e4315cc20b2b6bc4bdf6d3eb253fbcdb1b90605fbf2a0aa5813a647ea93c1c",
+  "contract": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "block": 89340107,
+  "confirmations": 4413,
+  "gas_used": 3177725,
+  "effective_gas_price_wei": 22074000,
+  "actual_fee_wei": 70145101650000,
+  "before_balance_source": "t2 actual pre-sign proof, not historical eth_getBalance",
+  "before_balance_wei": 1868235102377195,
+  "current_balance_wei": 1798090000727195,
+  "historical_state_gap": {
+    "code": -32000,
+    "message": "historical state a9f64b405a4b57d34248c53e496204ff801b2b5a52f9bb667cd43355e4d4da17 is not available"
+  },
+  "ledger_event_chain_verified": true,
+  "new_reservation_pending": false,
+  "legacy_uncertain_rows_are_inherited_not_new_unknown": true,
+  "independent_ohio_reads": 13,
+  "family_diagnostic": {
+    "rpc": 9,
+    "chain": "0x1237",
+    "sync1": {
+      "blockNum": 89333447,
+      "consensusMaxMessageCount": 89344869,
+      "executionSyncTarget": 89344860,
+      "messageOfLastBlock": 89333447
+    },
+    "sync2": {
+      "blockNum": 89333574,
+      "consensusMaxMessageCount": 89345003,
+      "executionSyncTarget": 89344998,
+      "messageOfLastBlock": 89333574
+    },
+    "backlog1": 11413,
+    "backlog2": 11424,
+    "head_progress": 104,
+    "sample_seconds": 11.569816533,
+    "blocks_per_second": 8.988906583208653,
+    "head_age_seconds": 1152.6292023658752,
+    "aggregate_cpu_busy_pct": 9.651652248848231,
+    "iowait_pct": 0.0629743793709191,
+    "steal_pct": 0.0,
+    "mem_available_gib": 14.234973907470703,
+    "data2_used_pct": 5.232795093088544,
+    "diagnosis": "consensus execution target has fresh messages but executed head behind and catching too slowly; this sampling eth_syncing is object, not false; deeper CPU/thread/batch implementation cause UNKNOWN, no service/config/node directory touched"
+  },
+  "evidence": "ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z",
+  "t2_sender_remaining_budget": "UNKNOWN pending t2 actual accounting; old31 is pre-deploy and no longer asserted",
+  "next_tasks": {
+    "smoke_medium_pid": 28816,
+    "exec_medium_pid": 28890,
+    "deadline": "16:06Z",
+    "sign_send_deploy": false
+  }
+}

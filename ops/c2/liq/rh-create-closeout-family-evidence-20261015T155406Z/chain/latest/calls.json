@@ -1,0 +1,85 @@
+[
+  {
+    "seq": 1,
+    "method": "eth_getBlockByNumber",
+    "params": [
+      "latest",
+      false
+    ],
+    "request_sha256": "38a161f3376c012276c3d6c9666dcbd4addcc3e56076a48d5d04e13fe2cd2b7d",
+    "response_sha256": "e51582db46e6f6b4c0598542970c01613dae4fb8a1ec491cd724808e8ac56208",
+    "bytes": 1960
+  },
+  {
+    "seq": 2,
+    "method": "eth_getCode",
+    "params": [
+      "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "0x5534a07"
+    ],
+    "request_sha256": "3c4fa9f8369fb1cd141409d3c61ba19fe1b420d284a6a009a7012fec1ce961e0",
+    "response_sha256": "5eb1f9aa2be2a09d4fb05af9bcd41bdd879a11a9df6e929dca19031651d984b2",
+    "bytes": 28500
+  },
+  {
+    "seq": 3,
+    "method": "eth_call",
+    "params": [
+      {
+        "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "data": "0x8da5cb5b"
+      },
+      "0x5534a07"
+    ],
+    "request_sha256": "bbba8bcd5a08fa1ff487766e8567bd13b7dd3d83c8ec25f76fa3211af48ff304",
+    "response_sha256": "44df308c5d54bc52b7422ce4ed50619247f1bfd96d284c59b2c0dbb6cf334628",
+    "bytes": 102
+  },
+  {
+    "seq": 4,
+    "method": "eth_call",
+    "params": [
+      {
+        "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "data": "0xdc4c90d3"
+      },
+      "0x5534a07"
+    ],
+    "request_sha256": "db624dc8e79516592e2622e968d38abb6d887b333a4f63d3e0602a1eccef21c3",
+    "response_sha256": "13c858fda8cb23c6794b6e9c6e52d151578e07f1db8bc1a5f44cf96ecdd57485",
+    "bytes": 102
+  },
+  {
+    "seq": 5,
+    "method": "eth_getTransactionCount",
+    "params": [
+      "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+      "0x5534a07"
+    ],
+    "request_sha256": "769ab18472f55bd0c76be935b6caeaca9304fb7d2c9da8e743a76e527d182711",
+    "response_sha256": "0c4568745305607912aa13a03f934816ed68929cd45c3e3ef653bc47082da560",
+    "bytes": 41
+  },
+  {
+    "seq": 6,
+    "method": "eth_getTransactionCount",
+    "params": [
+      "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+      "pending"
+    ],
+    "request_sha256": "eacc3040fb706cd5adedeeafe1e5f0490f16f4f22019910c89c884b56db70531",
+    "response_sha256": "5dc56ee82d0c993907f5a83aa57456431f7caa61448abb9fdc1610a002963798",
+    "bytes": 41
+  },
+  {
+    "seq": 7,
+    "method": "eth_getBalance",
+    "params": [
+      "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+      "0x5534a07"
+    ],
+    "request_sha256": "f05127cef4006e4c04646c9c7f91d73405b69c970ec72d494cc75dd6a5bdb6a5",
+    "response_sha256": "2544ac8e26ba7527c22a2b89e9498efda532d14ab8a6b79828747c742d9b6ee4",
+    "bytes": 51
+  }
+]
