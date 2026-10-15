@@ -1004,3 +1004,5 @@
 - 2026-10-15T15:21:18.485104+00:00 T206 实盘机同T197 CLI阻网录制回放PASS：15raw/资格ACCEPT/bootstrap60ad/gates/BEFORE_SIGNER_FACTORY，key/socket/flock0，160项源未变/新RPC0余31。73证件根SHA全核。独审+level1+manifest齐；两精确命令仅mode/ledger/lock差异、CWD/解释器同，用户同意草稿交一级审不发t2。readonly执行目录rename保留让同out空位；未live。证REPORT-T206/ROOT-T206。
 
 - 2026-10-15T15:28:28.435244+00:00 T207 一级15:24补项PASS：key路径仅lstat0600/ubuntu/普通非链接/65B；R033配置SHA=exit=artifact+启动--config+冻结源码取key+5成功回执(219–223)路径闭环。consent定稿SHAbd62c8edf98f4f77fd9ff0144e0d55996b99b383bb3bf8822e9f74818b4d1a77交一级，冻结源/manifest不变；0key内容/新RPC/签发，余31。证REPORT-T207/ROOT-T207。
+
+- 2026-10-15T15:43:54.763287+00:00 T208 一级15:42转报用户本人t2已贴CREATE同意bd62对应文本；本线不指令t2。最新仍T041未交发送结果，有限元数据watch24314至+30min等新REPORT一次唤醒，0RPC/最后预算31未动。之后只读核链上/15确认/code/owner/PM/nonce余额桥+账本。证REPORT-T208/ROOT-T208。
