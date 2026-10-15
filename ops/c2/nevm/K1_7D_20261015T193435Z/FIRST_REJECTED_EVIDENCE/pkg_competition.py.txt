@@ -1,0 +1,147 @@
+# competition.py
+import json, os, sys, threading, time
+from collections import defaultdict
+
+OUT = "/data2/c2-nevm-k1-7d-20261015T193435Z"
+ROOT = "/data2/t1-fastline-capacity-20261015T100509Z"
+V4_SWAP_TOPIC = "0xf3cd914c" # or SW["V4"]
+
+sys.path.insert(0, OUT)
+from pkg.client import RPCClient
+
+client = RPCClient(OUT)
+
+block_cache = {}
+block_lock = threading.Lock()
+
+def get_block_full(N):
+    with block_lock:
+        if N in block_cache: return block_cache[N]
+    
+    seq1, b_res = client.call("eth_getBlockByNumber", [hex(N), True])
+    seq2, rc_res = client.call("eth_getBlockReceipts", [hex(N)])
+    
+    b = b_res.get("result")
+    rcs = rc_res.get("result")
+    if not b or rcs is None:
+        return None
+        
+    rc_map = {r["transactionHash"].lower(): r for r in rcs}
+    val = {
+        "header": {k: b[k] for k in ("number", "timestamp", "baseFeePerGas", "gasUsed") if k in b},
+        "transactions": b["transactions"],
+        "receipts": rc_map,
+        "seqs": (seq1, seq2)
+    }
+    with block_lock:
+        block_cache[N] = val
+    return val
+
+def extract_pools_from_receipt(rc):
+    pools = set()
+    for l in rc.get("logs", []):
+        t0 = l["topics"][0] if l.get("topics") else None
+        if not t0: continue
+        # Uniswap V4 swap log topic: 0xf3cd914c...
+        # In V4, topic[1] is poolId (bytes32)
+        if len(l["topics"]) > 1 and "f3cd914c" in t0.lower():
+            pools.add(("v4", l["topics"][1].lower()))
+        else:
+            # V2 / V3
+            pools.add(("v23", l["address"].lower()))
+    return pools
+
+def analyze_event_competition(ev, known_bot_entities=None):
+    N = ev["N"]
+    tx_hash = ev["tx"].lower()
+    b_data = get_block_full(N)
+    if not b_data:
+        return {"tx": tx_hash, "N": N, "err": "failed to fetch block"}
+        
+    txs = b_data["transactions"]
+    rc_map = b_data["receipts"]
+    
+    # Locate winner tx
+    w_tx = next((t for t in txs if t["hash"].lower() == tx_hash), None)
+    w_rc = rc_map.get(tx_hash)
+    if not w_tx or not w_rc:
+        return {"tx": tx_hash, "N": N, "err": "winner tx not found in block"}
+        
+    w_idx = int(w_tx["transactionIndex"], 16)
+    w_from = w_tx["from"].lower()
+    w_to = (w_tx.get("to") or "").lower()
+    w_entity = ev.get("bot_entity", w_to or w_from).lower()
+    
+    # Extract pools touched by winner
+    w_pools = extract_pools_from_receipt(w_rc)
+    w_pool_addrs = {p[1] for p in w_pools if p[0] == "v23"}
+    w_v4_ids = {p[1] for p in w_pools if p[0] == "v4"}
+    
+    distinct_to = set([w_to])
+    distinct_senders = set([w_from])
+    distinct_entities = set([w_entity])
+    
+    competing_txs = []
+    
+    for t in txs:
+        h = t["hash"].lower()
+        if h == tx_hash: continue
+        r = rc_map.get(h)
+        if not r: continue
+        
+        t_idx = int(t["transactionIndex"], 16)
+        t_from = t["from"].lower()
+        t_to = (t.get("to") or "").lower()
+        t_input = (t.get("input") or "").lower()
+        status_ok = (r.get("status") == "0x1")
+        
+        # Check if touched winner pool
+        touched = False
+        match_type = []
+        if status_ok:
+            t_pools = extract_pools_from_receipt(r)
+            common = w_pools & t_pools
+            if common:
+                touched = True
+                match_type.append("receipt_pool_match")
+        else:
+            # Failed tx: check input for pool addresses or V4 poolIds
+            has_v23_addr = any(pa[2:] in t_input for pa in w_pool_addrs)
+            has_v4_id = any(v4_id[2:] in t_input for pa in w_v4_ids)
+            if has_v23_addr or has_v4_id:
+                touched = True
+                match_type.append("input_contains_pool")
+            elif known_bot_entities and (t_to in known_bot_entities or t_from in known_bot_entities):
+                # Bot failed in same block
+                match_type.append("known_bot_failed")
+                
+        if touched:
+            distinct_to.add(t_to)
+            distinct_senders.add(t_from)
+            # Entity derivation
+            ent = t_to if t_to else t_from
+            distinct_entities.add(ent)
+            competing_txs.append({
+                "hash": h, "idx": t_idx, "from": t_from, "to": t_to,
+                "status": r.get("status"), "match": match_type
+            })
+
+    k_incl = len(distinct_entities)
+    k_excl = max(0, k_incl - 1)
+    # Entrant prior: 1 / (k_incl + 1)
+    p_prior = 1.0 / (k_incl + 1)
+    
+    return {
+        "tx": tx_hash,
+        "N": N,
+        "winner_idx": w_idx,
+        "winner_entity": w_entity,
+        "distinct_to_count": len(distinct_to),
+        "sender_entity_count": len(distinct_senders),
+        "k_including_winner": k_incl,
+        "k_excluding_winner": k_excl,
+        "prior_win_rate_upper_bound": round(p_prior, 4),
+        "pools_count": len(w_pools),
+        "competing_txs_count": len(competing_txs),
+        "has_unresolved_v4": (len(w_v4_ids) > 0 and len(competing_txs) == 0)
+    }

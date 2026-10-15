@@ -1,0 +1,110 @@
+{
+  "2026-10-11": {
+    "EXECUTABLE": {
+      "raw_count": 17,
+      "weighted_count": 28.6,
+      "gross_usd": 63.6
+    },
+    "NON_WETH_QUOTE": {
+      "raw_count": 6,
+      "weighted_count": 17.6,
+      "gross_usd": 84.77
+    },
+    "NOT_CLOSED_CYCLE": {
+      "raw_count": 17,
+      "weighted_count": 37.3,
+      "gross_usd": 33.46
+    },
+    "UNKNOWN": {
+      "raw_count": 2,
+      "weighted_count": 4.9,
+      "gross_usd": 6.25
+    },
+    "UNMODELED_HOOK": {
+      "raw_count": 99,
+      "weighted_count": 304.9,
+      "gross_usd": 238.53
+    }
+  },
+  "2026-10-12": {
+    "EXECUTABLE": {
+      "raw_count": 26,
+      "weighted_count": 97.95,
+      "gross_usd": 87.71
+    },
+    "NON_WETH_QUOTE": {
+      "raw_count": 10,
+      "weighted_count": 42.62,
+      "gross_usd": 26.35
+    },
+    "NOT_CLOSED_CYCLE": {
+      "raw_count": 29,
+      "weighted_count": 72.13,
+      "gross_usd": 134.06
+    },
+    "UNKNOWN": {
+      "raw_count": 2,
+      "weighted_count": 2.0,
+      "gross_usd": 10.42
+    },
+    "UNMODELED_HOOK": {
+      "raw_count": 86,
+      "weighted_count": 342.06,
+      "gross_usd": 545.36
+    }
+  },
+  "2026-10-13": {
+    "EXECUTABLE": {
+      "raw_count": 17,
+      "weighted_count": 48.7,
+      "gross_usd": 32.33
+    },
+    "NON_WETH_QUOTE": {
+      "raw_count": 10,
+      "weighted_count": 30.98,
+      "gross_usd": 25.31
+    },
+    "NOT_CLOSED_CYCLE": {
+      "raw_count": 29,
+      "weighted_count": 96.39,
+      "gross_usd": 175.76
+    },
+    "UNKNOWN": {
+      "raw_count": 1,
+      "weighted_count": 4.57,
+      "gross_usd": 0.98
+    },
+    "UNMODELED_HOOK": {
+      "raw_count": 49,
+      "weighted_count": 157.49,
+      "gross_usd": 153.12
+    }
+  },
+  "2026-10-14": {
+    "EXECUTABLE": {
+      "raw_count": 48,
+      "weighted_count": 170.53,
+      "gross_usd": 219.91
+    },
+    "NON_WETH_QUOTE": {
+      "raw_count": 22,
+      "weighted_count": 45.7,
+      "gross_usd": 98.72
+    },
+    "NOT_CLOSED_CYCLE": {
+      "raw_count": 80,
+      "weighted_count": 239.22,
+      "gross_usd": 469.09
+    },
+    "UNKNOWN": {
+      "raw_count": 7,
+      "weighted_count": 19.23,
+      "gross_usd": 80.21
+    },
+    "UNMODELED_HOOK": {
+      "raw_count": 100,
+      "weighted_count": 268.64,
+      "gross_usd": 554.37
+    }
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "manifest_created_at_utc": "2026-10-15T19:48:00Z",
+  "output_directory": "/data2/c2-nevm-k1-7d-20261015T193435Z",
+  "input_artifacts_frozen": {
+    "ROOT_stage1c": {
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/stage1c.jsonl",
+      "sha256": "c65064304fcbfd7af7b0081f657f944b10439b7c5bbfdd03727373a7f7e59794"
+    },
+    "ROOT_stage3": {
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/stage3.jsonl",
+      "sha256": "a14984e7e9ae91af0d3e49c872831250e4ae3267d44f86649dd55de5b26c1560"
+    },
+    "ROOT_SUMMARY": {
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/SUMMARY.json",
+      "sha256": "81094ca89151a5731a43ca2c5a34c7248f7c30627790856e5de3eb580f837f1d"
+    },
+    "MULTI_SUMMARY": {
+      "path": "/data2/t1-fastline-3day-20261015T114336Z/SUMMARY.json",
+      "sha256": "af998d540de2483f728112707383e78f096418d7fb8b44686d7f28bb8e935dee"
+    },
+    "MULTI_bounds": {
+      "path": "/data2/t1-fastline-3day-20261015T114336Z/bounds.json",
+      "sha256": "39ca33290e520f1b18db4aba54b61251f1803c81e94cbbf1dc2d6f5b6899f725"
+    },
+    "MULTI_d1_stage1c": {
+      "path": "/data2/t1-fastline-3day-20261015T114336Z/d1/stage1c.jsonl",
+      "sha256": "b8d966cdf53b7ce83a2e9fda10dde021c20ac3a93a426522fa829594a77e36d8"
+    },
+    "MULTI_d2_stage1c": {
+      "path": "/data2/t1-fastline-3day-20261015T114336Z/d2/stage1c.jsonl",
+      "sha256": "74e4094e5323912660d07c356d3dcda225d5bb5723e6d7a845e9e7593a2e2871"
+    },
+    "MULTI_d3_stage1c": {
+      "path": "/data2/t1-fastline-3day-20261015T114336Z/d3/stage1c.jsonl",
+      "sha256": "46267302c489c27915f29b8e5d1fbd1e84f13e7bf48847f6250050180aff50b1"
+    },
+    "SLOW_runtime_bin": {
+      "path": "/data2/t1-slow-capture-sim-20261015T093612Z/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    }
+  },
+  "pipeline_scripts": {
+    "client_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/client.py",
+      "sha256": "f77d62b59e9b9e82036d5e70ff7ac4f445369865d86ab4f91a49b0c832881e49"
+    },
+    "reorganize_days_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/reorganize_days.py",
+      "sha256": "01a8eb74b20ca401f616996015956e533ea55de12f91509bb9737009f70d9421"
+    },
+    "classify_all_k1_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/classify_all_k1.py",
+      "sha256": "cd60035f7da28eb5087f2802314c94dd97776c53f1fc7b61a924d3ee99ae5861"
+    },
+    "competition_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/competition.py",
+      "sha256": "a2276a00eb6f7382c81a272eda46c3f4303471cad091e6ce665c1f5a92791faf"
+    },
+    "run_competition_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/run_competition.py",
+      "sha256": "d0bce1874bb6e6ac44a9ab3eb4ee2f98397527919ae07535ac32dbf0c72902b5"
+    },
+    "finalize_result_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/finalize_result.py",
+      "sha256": "540bf88f5ff28bb12482d3a7196798fab24d0714fb4e8c3f204ffca1198f9498"
+    },
+    "daemon_guard_py": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/pkg/daemon_guard.py",
+      "sha256": "097cc9b433e8bb69d328dd771bdd2974f51c546844ae3b2b152dd5f4f72acd88"
+    }
+  },
+  "output_results": {
+    "RESULT_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/RESULT.json",
+      "sha256": "ed453b02777d88dd96d2bdcd32dc1be7376e47c2641569ec45e107a53f897c0f"
+    },
+    "daily_summary_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/daily_summary.json",
+      "sha256": "6d493857b6daea8cd8411292bb20c11ddef8240ca436dcddae23a4f4d0c03ae0"
+    },
+    "utc_day_bounds_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/utc_day_bounds.json",
+      "sha256": "c9f394cfc53df4217cb94a8018c1a5d9188f81f312e9ee961c398878312cfbbd"
+    },
+    "daily_k1_summary_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/daily_k1_summary.json",
+      "sha256": "e2cb3df86e212e8b299f25e0ac7b441b7a0d4ba60d1d911b190fcadda1073474"
+    },
+    "daily_k1_rows_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/daily_k1_rows.json",
+      "sha256": "7a3d2879835d9ded3b66967f2c29d62608099781be8d76a97bf27cf8e2478f57"
+    },
+    "day_class_stats_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/day_class_stats.json",
+      "sha256": "e8f158a5622344e948a87693312832296724000ee26760bdba7e9e6061457233"
+    },
+    "classified_k1_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/classified_k1.json",
+      "sha256": "3e12946ab45c14f1cc765bf759bcffd70178afd2bfd844f3d536678e94a625f7"
+    },
+    "competition_rows_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/competition_rows.json",
+      "sha256": "3bed1ee3a9f67df86eecd77edeba5edcba4a3821d03aeaf3df8b970285b3252f"
+    },
+    "competition_summary_json": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/competition_summary.json",
+      "sha256": "aee3f1cc55b319fd8ca489674302638c7cf3a4722def63575270320ebad340c6"
+    },
+    "requests_jsonl": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/requests.jsonl",
+      "sha256": "5c30bd4b01ee3d5ae25705f5772b30bbcc55c2ae0d862bd89c835aca316830c6",
+      "bytes": 342913
+    },
+    "seq_counter": {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/seq.counter",
+      "content": "893"
+    }
+  }
+}

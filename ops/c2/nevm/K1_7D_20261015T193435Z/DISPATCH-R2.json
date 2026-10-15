@@ -1,0 +1,22 @@
+{
+  "task": "K1-7D",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "mode": "accept-edits",
+  "attempt": 2,
+  "out": "/data2/c2-nevm-k1-7d-20261015T193435Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/K1_7D_20261015T193435Z/SPEC-R2.md",
+  "spec_sha256": "d7f27963e3cb4564fbc6a2532593b4b32792ea3dce16c78b85d5b9ef527e7ce0",
+  "dispatch_utc": "2026-10-15T19:54:30.638931+00:00",
+  "short_limit_minutes": 20,
+  "whole_limit_hours": 12,
+  "worker_pid": 28202,
+  "launcher_pid": 28197,
+  "guard_pid": 28382,
+  "short_deadline_utc": "2026-10-15T20:14:37Z",
+  "whole_deadline_utc": "2026-10-16T07:34:35Z",
+  "first_attempt_status": "UNSATISFACTORY_1_REAL_QUALITY",
+  "stopped_idle_pid": 2779601,
+  "pid_file_preserved": true
+}

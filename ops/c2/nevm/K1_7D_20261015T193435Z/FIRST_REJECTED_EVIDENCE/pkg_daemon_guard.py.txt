@@ -1,0 +1,95 @@
+# daemon_guard.py
+import json, os, sys, time, resource, signal, threading
+
+OUT = "/data2/c2-nevm-k1-7d-20261015T193435Z"
+LOG_FILE = OUT + "/batch_daemon.log"
+PID_FILE = OUT + "/batch.pid"
+MAX_DURATION = 12 * 3600  # <= 12h hard cutoff
+
+def log(msg):
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    entry = f"[{ts}] [PID {os.getpid()}] {msg}"
+    print(entry, flush=True)
+    with open(LOG_FILE, "a") as f:
+        f.write(entry + "\n")
+
+# 1. Resource Limits
+try:
+    os.nice(10)
+    # 4 GiB address space limit
+    as_limit = 4 * 1024 * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_AS, (as_limit, as_limit))
+    log("Resource limits applied: nice=10, RLIMIT_AS=4GiB")
+except Exception as e:
+    log(f"Warning: Failed to set some limits: {repr(e)}")
+
+# 2. Write exact PID
+pid = os.getpid()
+with open(PID_FILE, "w") as f:
+    f.write(str(pid))
+log(f"Daemon started with exact PID {pid}")
+
+start_time = time.time()
+
+# 3. Hard deadline watchdog
+def watchdog():
+    while True:
+        elapsed = time.time() - start_time
+        if elapsed >= MAX_DURATION:
+            log(f"HARD DEADLINE REACHED (elapsed={elapsed:.1f}s >= {MAX_DURATION}s). Self-terminating safely.")
+            try:
+                if os.path.exists(PID_FILE):
+                    os.remove(PID_FILE)
+            except Exception: pass
+            os._exit(0)
+        time.sleep(30)
+
+wd_thread = threading.Thread(target=watchdog, daemon=True)
+wd_thread.start()
+
+# 4. Import isolated client with health check
+sys.path.insert(0, OUT)
+from pkg.client import RPCClient, HealthCheckFailedException
+
+try:
+    client = RPCClient(OUT, min_interval=0.25)
+    log("RPCClient initialized with strict health guard.")
+except Exception as e:
+    log(f"Fatal error initializing RPCClient: {repr(e)}")
+    sys.exit(1)
+
+# 5. Long-running batch execution loop
+iteration = 0
+log("Entering long-running background monitoring loop (max 12h)...")
+
+try:
+    while True:
+        iteration += 1
+        elapsed = time.time() - start_time
+        remaining = MAX_DURATION - elapsed
+        if remaining <= 0:
+            break
+            
+        try:
+            # Perform periodic health guard check
+            client.check_health(force=True)
+            log(f"Heartbeat iteration {iteration}: health OK, elapsed={elapsed:.1f}s, remaining={remaining:.1f}s")
+        except HealthCheckFailedException as hcf:
+            log(f"Node health check stopped further execution: {repr(hcf)}")
+            time.sleep(60)
+        except Exception as e:
+            log(f"Warning during loop iteration: {repr(e)}")
+            time.sleep(60)
+            
+        # Sleep interval between checks (e.g. 5 minutes)
+        sleep_time = min(300, remaining)
+        time.sleep(sleep_time)
+
+except Exception as ex:
+    log(f"Daemon terminating due to exception: {repr(ex)}")
+finally:
+    log("Daemon exiting cleanly.")
+    try:
+        if os.path.exists(PID_FILE):
+            os.remove(PID_FILE)
+    except Exception: pass

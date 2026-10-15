@@ -1,0 +1,29 @@
+{
+  "total_exec_events": 108,
+  "valid_analyzed_events": 108,
+  "k_including_winner_stats": {
+    "min": 5,
+    "p25": 30,
+    "median": 44,
+    "p75": 57,
+    "max": 87,
+    "mean": 43.2315
+  },
+  "k_excluding_winner_stats": {
+    "min": 4,
+    "p25": 29,
+    "median": 43,
+    "p75": 56,
+    "max": 86,
+    "mean": 42.2315
+  },
+  "prior_win_rate_upper_bound_stats": {
+    "min": 0.0114,
+    "p25": 0.0172,
+    "median": 0.0227,
+    "p75": 0.0323,
+    "max": 0.1667,
+    "mean": 0.0333
+  },
+  "disclaimer": "Prior win rate 1/(k+1) is a theoretical equal-speed upper bound assuming symmetric arrival. It is NOT measured win rate and does not prove 30% win rate."
+}
