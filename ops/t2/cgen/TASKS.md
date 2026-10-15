@@ -196,3 +196,5 @@
 - T178 2026-10-15T06:55:07.896458+00:00 [DONE] 首独审31/3err报告VERIFIED拒，root仅test夹具+fsync修，61619固定driver独立32/32(6+17+9含12head)实际过；sourceba70不变。新CLI/0RPC入口medium64968/supervisor64967至06:58:16Z，OUT observer-pending-cli-offline-sxmnanjh，只main+新test/单槽，生产停/R5最后209/24未主动用。
 
 - T179 2026-10-15T07:00:29.387906+00:00 [DONE] CLI5eaa/c3c2 clean/main前字节同ba70、5测实际过/AST禁删0。独立high69147/supervisor69146至07:02:58Z，OUT observer-cli-final-pinned-review-ljb3rttf，固定37项4class；生产停，无drainer/试跑/RPC。
+
+- T180 2026-10-15T07:08:36.911776+00:00：[ESCALATE] 69147原37核过；入口None公共回退已2行修252113d7/source26dec2，单例实跑；agyhigh79385/supervisor79384固定38独审，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-entry-independent-5xwjktgh；非资金路径不用luna，单槽，生产停。

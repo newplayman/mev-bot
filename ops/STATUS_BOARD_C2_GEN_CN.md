@@ -338,3 +338,5 @@
 - 2026-10-15T06:55:07.896458+00:00 T178：actual caller离线32项独立全过（含真实队列满/fsync停与净利UNKNOWN），main显式CLI+0RPC wiring medium64968在跑；尚无生产开启/付费试跑。
 
 - 2026-10-15T07:00:29.387906+00:00 T179：CLI候选5eaa/c3c2五项0RPC wiring过，固定同SHA37项独审high69147在跑；生产observer仍停/未部署。
+
+- T180：37原件验收；paid-profile None回退实证两行拒绝252113d7，38同SHA独审agyhigh79385在跑；生产observer仍停/S1前置未全。
