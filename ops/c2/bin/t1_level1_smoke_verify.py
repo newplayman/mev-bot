@@ -1,6 +1,11 @@
 """Tier-1 level1 verification for the RH early-exit SMOKE candidate (T238). Read-only, no network, no key.
 
 usage: python3 t1_level1_smoke_verify.py <candidate_dir> <request_dir> <independent_review_dir> <out_json>
+                [<gas_plan> <asset_plan> <deployment_evidence>]
+
+With the three production material files given, the binding is the full 18-key set that
+early_smoke.main() builds (:670 plus the :671 update); without them only the 14 static keys
+are checked and the output says so (not sufficient for a smoke qualification).
 
 Computes the qualification binding with the frozen candidate's own code path (the same
 expression early_smoke.main() uses), compares it with the request's EXPECTED-BINDINGS and the
@@ -13,6 +18,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True  # never write __pycache__ into the frozen candidate
 CAND, REQ, IND, OUT = (Path(a) for a in sys.argv[1:5])
+MATERIALS = [Path(a) for a in sys.argv[5:8]] if len(sys.argv) >= 8 else None
 sys.path.insert(0, str(CAND))
 import early_smoke as es  # noqa: E402
 import native_wei as nw  # noqa: E402
@@ -31,8 +37,9 @@ def check(name, expected, actual):
 
 
 expected = json.loads((REQ / "EXPECTED-BINDINGS.json").read_text())
-exp_b = dict(expected["static_stage_bindings"])
-exp_b.pop("candidate_manifest_sha256", None)
+exp_b = dict(expected.get("full_stage_bindings") or expected["static_stage_bindings"])
+if MATERIALS is None:
+    exp_b.pop("candidate_manifest_sha256", None)
 
 # 1. Binding exactly as early_smoke.main() builds it.
 bundle = es.SmokeBundle(CAND).verify()
@@ -52,6 +59,12 @@ binding = {
     "calldata_template_sha256": es.calldata_template_sha(),
     "cross_sender_rules_sha256": es.cross_sender_rules_sha(),
 }
+if MATERIALS is not None:  # early_smoke.py:671
+    gas_plan, asset_plan, deployment_evidence = MATERIALS
+    binding.update({"gas_plan_sha256": sha(gas_plan), "asset_plan_sha256": sha(asset_plan),
+                    "deployment_evidence_sha256": sha(deployment_evidence),
+                    "candidate_manifest_sha256": sha(CAND / es.SOURCE_MANIFEST)})
+check("binding_key_count", 18 if MATERIALS is not None else 14, len(binding))
 check("binding_keys", sorted(exp_b), sorted(binding))
 for k in sorted(binding):
     check("binding:" + k, exp_b.get(k), binding[k])
@@ -111,7 +124,9 @@ result = {
     "request": str(REQ),
     "binding": binding,
     "independent_provenance": prov,
-    "material_bindings_not_covered": expected.get("material_bindings_pending"),
+    "material_files": [str(p) for p in MATERIALS] if MATERIALS else None,
+    "binding_scope": "full-18-key (sufficient for smoke qualification)" if MATERIALS else
+                     "static-14-key only (NOT sufficient: early_smoke.py:671 adds 4 more keys)",
     "checks": checks,
     "all_ok": all(c["ok"] for c in checks),
     "network": 0, "key_access": 0,
