@@ -1,0 +1,65 @@
+{
+  "utc": "2026-10-15T15:51:05.240756+00:00",
+  "scope": "T222 ruling A minimal gen component only",
+  "gen_sha256": "05982211344bb2be17f9c5aa5b9d0feb76aa7398bb3f49ec79d33fd8089bd922",
+  "test_sha256": "45408bab2cc386e34c3112b6f20fe83c99ca1747d4401ccc1dcd710980c5ef52",
+  "baseline_gen_sha256": "1bee0c55271ad78b1d931b4a7e2b7ac457c42937e5d000b888e0ac3a31c762d2",
+  "actual_diff_lines": {
+    "added": 7,
+    "removed": 3
+  },
+  "other_four_modules_equal": true,
+  "class_methods_unchanged": 35,
+  "test_run": {
+    "tests": 17,
+    "failures": 0,
+    "errors": 0,
+    "network_attempts": 0,
+    "exit": 0
+  },
+  "independent_review": {
+    "pid": 27953,
+    "requested_model": "gemini-3.8-flash-high",
+    "backend_model_identity": "UNVERIFIED",
+    "duration_s": 109.367084,
+    "raw_json_path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-t224-independent-sv0f1xxk/RAW-STRUCTURED-REVIEW.json",
+    "local_scope_accepted": true,
+    "root_trace_checks": [
+      {
+        "case": "test_actual_process_writes_three_unverified_rows_and_advances_cursor",
+        "method_count": 1,
+        "methods": [
+          "eth_call"
+        ],
+        "matched": true
+      },
+      {
+        "case": "test_stop_after_checkpoint_prevents_cache_publication",
+        "method_count": 1,
+        "methods": [
+          "eth_getLogs"
+        ],
+        "matched": true
+      },
+      {
+        "case": "test_valid_range_keeps_empty_blocks_and_sorted_cache",
+        "method_count": 1,
+        "methods": [
+          "eth_getLogs"
+        ],
+        "matched": true
+      }
+    ]
+  },
+  "runtime_or_funds_authorized": false,
+  "production_applied": false,
+  "new_production_rpc": 0,
+  "new_paid_cu": 0,
+  "new_paid_usd": 0,
+  "limits": [
+    "True head/HB freshness, runtime throughput, paid CU and real public fullpath not measured in this run",
+    "No full scheme_c_v1 candidate evidence bridge or S0 adapter; oracle-only coverage UNKNOWN; sender still requires actual t2 user authorization",
+    "Old Borrow/Withdraw research identity parsing unchanged; new evidence cannot copy it",
+    "Reviewer sender-text statement is interpreted as authorization DRAFT, not delivered sender implementation; absent full runtime evidence is NOT_EVALUATED, not an executed failure"
+  ]
+}

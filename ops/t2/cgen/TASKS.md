@@ -304,3 +304,7 @@
 - T223：[IN-PROGRESS] 2026-10-15T15:38:43.086704+00:00 独立C类事实核（非第三轮gen作者），agy high/守护19630至150s，固定3raw+官方ABI内嵌，禁工具/0RPC，只核字段/身份风险/UNKNOWN覆盖；不代码B审/不运行，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-fields-c-independent-at63ww73。
 
 - T223：[DONE] 2026-10-15T15:40:46.921494+00:00 非作者high19632实际46.04s交书面/3raw，root身份hash+字段+键数3/3，ABI差异两类接受；拒fresh字段即新鲜/B≥旧B0充分/未测代码FAIL等判词，当前worker0。T222代码待一级裁/不第三派，observer停/0RPC。
+
+- T224：[IN-PROGRESS] 2026-10-15T15:47:32.344506+00:00 按15:43裁A root已原样落最小gen，SHA05982211/+7-3/其余4字节相同，17离线真实方法测试过/网络尝试0。唯一非作者high守护27952（worker见STARTED）180s，固定diff+方法+测试源+实际输出/3trace审；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-t224-independent-sv0f1xxk。0生产RPC/不运行observer，sender等本人t2授权。
+
+- T224：[DONE] 2026-10-15T15:51:05.240756+00:00 裁A根最小gen05982211/精确+7-3已落，17/17离线/网络0/其余4字节同；唯一非作者high27953实109.37s书面局部接受，root三trace3/3。演练准备已落，真实RPC/付费/生产0；sender及候选桥未完成/等本人t2授权，observer停，当前worker0。

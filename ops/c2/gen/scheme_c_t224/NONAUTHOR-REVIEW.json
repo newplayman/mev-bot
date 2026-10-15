@@ -1,0 +1,123 @@
+{
+  "diff_findings": [
+    {
+      "added": 7,
+      "added_diff": 0,
+      "expected_added": 7,
+      "expected_removed": 3,
+      "item": "changed_source_lines",
+      "removed": 3,
+      "removed_diff": 0,
+      "status": "PASS"
+    },
+    {
+      "diff": 0,
+      "expected_count": 4,
+      "identical_count": 4,
+      "item": "modules_integrity",
+      "status": "PASS"
+    },
+    {
+      "count": 35,
+      "diff": 0,
+      "expected_count": 35,
+      "item": "unchanged_methods",
+      "status": "PASS"
+    },
+    {
+      "added_heartbeat": true,
+      "added_poll_head_min_interval_4s": true,
+      "added_stop_requested_check": true,
+      "item": "prefetch_paid_morpho_logs",
+      "preserved_invariants": "2..20/range/hash/reorg/conflict/sort/cache_fill",
+      "removed_publicnode_header_rpc": true,
+      "status": "PASS"
+    },
+    {
+      "count": 3,
+      "diff": 0,
+      "expected_count": 3,
+      "injected_records": [
+        "morpho_events",
+        "positions_liq",
+        "liquidations"
+      ],
+      "item": "process_block_canonical_unverified",
+      "status": "PASS"
+    }
+  ],
+  "limitations": [
+    "paid_cu_real_consumption: 离线Mock无真实drpc调用，消耗量为0，无法折算实际费率 [DEGENERATE_EXCLUDED]",
+    "network_rhythm_4s_cadence: 测试耗时0.004s由mock返回，时钟流逝非真实网络延迟，无法折算抖动 [DEGENERATE_EXCLUDED]",
+    "sender_execution_evidence: sender仅交付只读代码文本尚未编码部署，样本数n=0，无实测证据 [DEGENERATE_EXCLUDED]",
+    "未实现scheme_c_v1完整桥接管道",
+    "未修改Morpho Blue Borrow/Withdraw之topic3历史遗留解析",
+    "无日志区块positions_liq输出不含block_hash（维持无伪造行为）",
+    "长链重组与深层归档在离线Mock中未做全路径覆盖"
+  ],
+  "raw_trace_checks": [
+    {
+      "boundary": "验证三文件UNVERIFIED标记追加，cursor推至100(增量1)，保留既有gaps，无公网header调用",
+      "case": "test_actual_process_writes_three_unverified_rows_and_advances_cursor",
+      "markers": {
+        "cursor_delta": 1,
+        "cursor_persisted": 100,
+        "cursor_prior": 99,
+        "gaps_count": 1,
+        "gaps_preserved": true,
+        "liquidations_canonical": "UNVERIFIED",
+        "morpho_events_canonical": "UNVERIFIED",
+        "positions_liq_canonical": "UNVERIFIED",
+        "receipt_method": "RECEIPT_PENDING_STORE"
+      },
+      "method_count": 1,
+      "method_dispatched": [
+        "eth_call"
+      ],
+      "trace_id": 1
+    },
+    {
+      "boundary": "循环内捕获stop_requested即刻抛出异常，缓存字典长度为0(差值0)，阻止脏缓存发布",
+      "case": "test_stop_after_checkpoint_prevents_cache_publication",
+      "markers": {
+        "cache_blocks_count": 0,
+        "cache_empty": true,
+        "checkpoints": [
+          "poll",
+          "heartbeat"
+        ],
+        "stop_requested": true
+      },
+      "method_count": 1,
+      "method_dispatched": [
+        "eth_getLogs"
+      ],
+      "trace_id": 2
+    },
+    {
+      "boundary": "空块102初始化空列表，日志按txi升序，依块hash数精确执行2次poll(4.0s)与2次心跳",
+      "case": "test_valid_range_keeps_empty_blocks_and_sorted_cache",
+      "markers": {
+        "block_100_tx_indices": [
+          1,
+          2
+        ],
+        "block_102_logs_count": 0,
+        "cache_blocks": [
+          100,
+          101,
+          102
+        ],
+        "checkpoints_count": 4,
+        "poll_head_min_interval_s": 4
+      },
+      "method_count": 1,
+      "method_dispatched": [
+        "eth_getLogs"
+      ],
+      "trace_id": 3
+    }
+  ],
+  "report": "{\n  \"audit_metadata\": {\n    \"role\": \"agy_high_independent_reviewer\",\n    \"timestamp_utc\": \"2026-10-15T15:47:33Z\",\n    \"target_scope\": \"T224_c112_observer_patch_and_offline_tests\",\n    \"production_rpc_called\": 0,\n    \"production_applied\": false\n  },\n  \"diff_verification\": {\n    \"lines_added\": 7,\n    \"expected_added\": 7,\n    \"added_delta\": 0,\n    \"lines_removed\": 3,\n    \"expected_removed\": 3,\n    \"removed_delta\": 0,\n    \"modules_byte_identical_count\": 4,\n    \"modules_byte_identical_expected\": 4,\n    \"unchanged_methods_count\": 35,\n    \"unchanged_methods_expected\": 35,\n    \"diff_details\": {\n      \"removed_publicnode_header_rpc\": true,\n      \"added_poll_head_min_interval\": 4.0,\n      \"added_heartbeat_dispatch\": true,\n      \"added_stop_requested_guard\": true,\n      \"injected_canonical_unverified_count\": 3,\n      \"injected_locations\": [\"morpho_events\", \"positions_liq\", \"liquidations\"],\n      \"preserved_invariants\": {\n        \"range_2_to_20\": true,\n        \"hash_format_and_hex_validation\": true,\n        \"reorg_conflict_check\": true,\n        \"duplicate_detection_and_conflict\": true,\n        \"log_sorting_by_block_txi_logi\": true,\n        \"empty_block_cache_initialization\": true,\n        \"cursor_gap_stop_parameters_unchanged\": true\n      }\n    }\n  },\n  \"test_suite_verification\": {\n    \"source_mode\": \"importlib_direct_load_candidate\",\n    \"is_code_mirror\": false,\n    \"discovery_banned\": true,\n    \"tempdir_pattern\": \"tempfile.mkdtemp_no_clean\",\n    \"network_attempts\": 0,\n    \"network_attempts_expected\": 0,\n    \"network_isolated\": true,\n    \"tests_run\": 17,\n    \"failures\": 0,\n    \"errors\": 0,\n    \"duration_seconds\": 0.004,\n    \"negative_counterexamples_flippable\": true,\n    \"mock_limitations\": {\n      \"mock_cadence_real_time_equivalent\": false,\n      \"paid_cu_measured\": false\n    }\n  },\n  \"raw_trace_checks\": [\n    {\n      \"trace_id\": 1,\n      \"case\": \"test_actual_process_writes_three_unverified_rows_and_advances_cursor\",\n      \"rpc_methods_dispatched\": [\"eth_call\"],\n      \"rpc_method_count\": 1,\n      \"state_markers\": {\n        \"morpho_events.canonical\": \"UNVERIFIED\",\n        \"positions_liq.canonical\": \"UNVERIFIED\",\n        \"liquidations.canonical\": \"UNVERIFIED\",\n        \"receipt_method\": \"RECEIPT_PENDING_STORE\",\n        \"cursor_persisted\": 100,\n        \"cursor_prior\": 99,\n        \"cursor_delta\": 1,\n        \"gaps_count\": 1,\n        \"gaps_preserved\": true\n      },\n      \"boundary_assessment\": \"单块执行写入三类记录UNVERIFIED标记；游标自99推进至100（增量1）；保留既有gaps（数量1，差值0）；排队至PendingStore未发起公网header查询。\"\n    },\n    {\n      \"trace_id\": 2,\n      \"case\": \"test_stop_after_checkpoint_prevents_cache_publication\",\n      \"rpc_methods_dispatched\": [\"eth_getLogs\"],\n      \"rpc_method_count\": 1,\n      \"state_markers\": {\n        \"stop_requested\": true,\n        \"cache_blocks_count\": 0,\n        \"cache_empty\": true,\n        \"checkpoint_events\": [\"poll\", \"heartbeat\"]\n      },\n      \"boundary_assessment\": \"预取循环捕获stop_requested=True抛出PAID_LOG_PREFETCH_STOP_REQUESTED；发布前缓存字典长度为0（差值0），阻断未确认数据注入消费端。\"\n    },\n    {\n      \"trace_id\": 3,\n      \"case\": \"test_valid_range_keeps_empty_blocks_and_sorted_cache\",\n      \"rpc_methods_dispatched\": [\"eth_getLogs\"],\n      \"rpc_method_count\": 1,\n      \"state_markers\": {\n        \"cache_blocks_allocated\": [100, 101, 102],\n        \"cache_block_100_tx_indices\": [1, 2],\n        \"cache_block_102_logs_count\": 0,\n        \"checkpoints_count\": 4,\n        \"poll_head_interval_param\": 4.0\n      },\n      \"boundary_assessment\": \"覆盖100..102区间；空块102保留空列表；块100日志按txi升序排列；依块hash数精确执行2次poll_head(min_interval_s=4.0)与2次heartbeat。\"\n    }\n  ],\n  \"degenerate_and_uncovered\": {\n    \"degenerate_metrics\": [\n      {\n        \"metric\": \"paid_cu_real_consumption\",\n        \"n_samples\": 0,\n        \"reason\": \"离线Mock环境无真实drpc调用，CU消耗为0，无法折算实际费率\",\n        \"status\": \"DEGENERATE_EXCLUDED\"\n      },\n      {\n        \"metric\": \"network_rhythm_4s_cadence\",\n        \"n_samples\": 0,\n        \"reason\": \"测试运行总耗时0.004s由mock直接返回，无法折算真实时钟网络抖动\",\n        \"status\": \"DEGENERATE_EXCLUDED\"\n      },\n      {\n        \"metric\": \"sender_execution_evidence\",\n        \"n_samples\": 0,\n        \"reason\": \"sender仅交付只读代码文本尚未编码部署，样本数n=0，无实测证据\",\n        \"status\": \"DEGENERATE_EXCLUDED\"\n      }\n    ],\n    \"uncovered_items\": [\n      \"未包含scheme_c_v1完整桥接管道\",\n      \"未修改Morpho Blue Borrow/Withdraw之topic3历史解析缺陷\",\n      \"无日志区块positions_liq输出不包含block_hash（维持无伪造行为）\",\n      \"深层归档与连续长重组在离线Mock中未做全路径覆盖\"\n    ]\n  },\n  \"verdicts\": {\n    \"local_diff_and_offline_test\": {\n      \"status\": \"PASS\",\n      \"assembly_evidence\": \"新增7行(预期7，差值0)+删除3行(预期3，差值0)+4模块字节完全相同(一致4/4)+35方法未改(差值0)+17离线测试全部通过(失败0/错误0)+0网络外泄(差值0)\"\n    },\n    \"full_system_scheme_c_runtime_clearance\": {\n      \"status\": \"REJECT\",\n      \"assembly_evidence\": \"sender代码仅文本交付未部署实测(样本n=0)+无真机public演练数据(样本n=0)+禁止以未实现sender承诺充抵运行闸\"\n    },\n    \"runtime_gate_policy\": \"observer维持停机；无真机演练授权；所有runtime/codehash/费用/私钥/资金闸门一律不放宽\"\n  }\n}",
+  "verdict": "LOCAL_DIFF_AND_OFFLINE_TEST_PASS_BUT_FULL_SYSTEM_RUNTIME_REJECT"
+}

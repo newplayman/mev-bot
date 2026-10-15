@@ -1,0 +1,45 @@
+{
+  "utc": "2026-10-15T15:44:48.547837+00:00",
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-root-t224-9w93iilc",
+  "bundle": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-root-t224-9w93iilc/bundle",
+  "repo_source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/gen/scheme_c_t224/gen_c112_base_shadow.py",
+  "modules": [
+    {
+      "name": "gen_c112_base_shadow.py",
+      "baseline_sha256": "1bee0c55271ad78b1d931b4a7e2b7ac457c42937e5d000b888e0ac3a31c762d2",
+      "candidate_sha256": "05982211344bb2be17f9c5aa5b9d0feb76aa7398bb3f49ec79d33fd8089bd922",
+      "same": false
+    },
+    {
+      "name": "observer_paid_daily_close.py",
+      "baseline_sha256": "c7a104c3fe8db90153c574c18c0097085abbb20270289f1a2b0dac76d56542e2",
+      "candidate_sha256": "c7a104c3fe8db90153c574c18c0097085abbb20270289f1a2b0dac76d56542e2",
+      "same": true
+    },
+    {
+      "name": "drpc_free_keyed_transport.py",
+      "baseline_sha256": "9c25d4f9a839da57af91c26b568f6b8411eda3016e54dd69c0b70b199a63736c",
+      "candidate_sha256": "9c25d4f9a839da57af91c26b568f6b8411eda3016e54dd69c0b70b199a63736c",
+      "same": true
+    },
+    {
+      "name": "observer_paid_min.py",
+      "baseline_sha256": "8451481e26eb13eaf3c02eba9959477364ac5ef95b664668a816c2732f77ce4b",
+      "candidate_sha256": "8451481e26eb13eaf3c02eba9959477364ac5ef95b664668a816c2732f77ce4b",
+      "same": true
+    },
+    {
+      "name": "observer_receipt_pending.py",
+      "baseline_sha256": "496cf417ca5f019062a3317948b189e9c3fc0533c893f41f315626db84f848ef",
+      "candidate_sha256": "496cf417ca5f019062a3317948b189e9c3fc0533c893f41f315626db84f848ef",
+      "same": true
+    }
+  ],
+  "changed_source_lines": {
+    "added": 7,
+    "removed": 3
+  },
+  "scope": "T222 ruling A exact proposal; no additional schema/identity adapter",
+  "production_rpc": 0,
+  "production_applied": false
+}
