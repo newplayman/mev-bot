@@ -1,0 +1,29 @@
+{
+  "task": "T258",
+  "utc": "2026-10-15T19:41:44.190586+00:00",
+  "origin": "一级19:40Z转用户令",
+  "inflight_not_restarted": true,
+  "executor_read_receipt": "UNKNOWN; acceptance gate now requires addendum",
+  "revisions": [
+    {
+      "path": "ops/c2/liq/specs/RH-G2-S-M1-M9-T249-20261015T190010Z.md",
+      "before_sha256": "fff9f58d1cab1c2aab65b2a3cc5bb577974359381112a8a62ccb3f21be6baa9d",
+      "after_sha256": "d44e5c1a90fb2cb025d54189c8832e2879e9d9bc20b24d0f0b141b9deedb1d94"
+    },
+    {
+      "path": "ops/c2/liq/specs/RH-G2-S-HOST-CLARIFIED-XHIGH-T252-20261015T192148Z.md",
+      "before_sha256": "deec7845e85396a40d5595cb2b61bb47a73981dab47ec70ee519fb1e30a638f8",
+      "after_sha256": "667e128146968a2370731d27e90053123c0b223597830c2d5ed1feef32f1c2fe"
+    },
+    {
+      "path": "ops/c2/liq/specs/RH-G2-D-M1-M9-T250-20261015T190010Z.md",
+      "before_sha256": "426276b69f3c14e52498c844bc07d5d8790ca9f2709158de69fc9eaa67664377",
+      "after_sha256": "cfdb1ef7400b742c88325e3b9b502c234e6a00b62bcdc3513f03d10219d53f29"
+    },
+    {
+      "path": "ops/c2/liq/specs/RH-G2-D-REPAIR-T254-20261015T192452Z.md",
+      "before_sha256": "ed511dadd82946a6e2329d11e8f6c5224ee66f8baa090c69ed9442716e06fd8d",
+      "after_sha256": "50ed6dd38a7e49badcbffe8ae1046900e3059b577282e794a3906e8d79d297a7"
+    }
+  ]
+}

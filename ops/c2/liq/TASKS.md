@@ -1088,3 +1088,5 @@
 - 2026-10-15T19:30:23.570557+00:00 T252–256：新v3阶梯执行登记：G2-S原high74774因把AMD代号当CPU厂商歧义中止（不计失败），同作者第二档luna xhigh第1次95041续原ROOT；NC-M1第一档agy2 high两次未达标（计划/平净流冒零本金）→第二档luna xhigh第1次99465，金额不采信；G2-D首轮有源码但召回/测试原证未齐→第一档agy2 high第2次99471，实际accept-edits入口；SMOKE四材料准备第一档agy2 high第1次3343，0新RPC，只读材料，合计4执行器。level1 c303c9b8/9913df737已收；AST根证两角色均缺CLI3个material SHA键，动态资格必拒，T255准备真材料后须真实补绑，资金码不改、原review不覆盖。REPORT-T252至256与DISPATCH登记。
 
 - 2026-10-15T19:35:31.875554+00:00 T257：用户/一级T256新裁已执行流程登记，旧静态双审原件不补写；T255真gas/asset/deploy齐→非材料作者agy2 high全18键材料独审提交→一级18键level1→sender readonly/key metadata→原文。真实CLI root阻网证early:668相同out第二次必FileExistsError exit1/0RPC，已建议只加--out新唯一目录差异，待一级裁，真材料并行不停。实际sender研究git根已只读定位，尚无生产预飞PASS。REPORT-T257。
+
+- 2026-10-15T19:41:44.190586+00:00 T257裁登记：同CLI仅mode/out/ledger/lock四项不同，五输入qualification/gas/asset/deployment/cross SHA同；readonly/live新唯一out，原件不删不复用。T258用户19:40热路径20ms及格/5ms目标已追加S/D四份spec并留原字节与旧新SHA；两在途不重启，AMD ROOT附录实放，未声称执行器已读。现CPU10ms/发现0.8ms不放宽，真实网络阶段仍UNKNOWN/0外连。证据ops/c2/liq/g2-timing-addendum-20261015T194144Z。
