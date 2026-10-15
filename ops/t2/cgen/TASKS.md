@@ -419,3 +419,5 @@
 - T269 [ESCALATE-HTTP403-STOP] 2026-10-15T23:20:12.416724+00:00 真1free/0paid/getCode0/49；余量24/块19，Archive token 403→永久ban/publicnode停，不重试不换端点。含T268总free4。S0六SHA/账cd9e同。root验收原件见REPORT-T269。T270独立盘点仍在跑。
 
 - T270 [BLOCKED-ROOT-READINESS] 2026-10-15T23:24:30.039513+00:00 root交晨间阻断与10sourceSHA，非作者盘点72072在途不冒PASS；continuous不重启/不key/不签/不feed。T271 [ESCALATE-PLAN-ONLY] 新裁archive403分类+latest51free/B-L临时EXTCODEHASH<=2paid；共享publicnode永久ban真实存在保持未动，窗口/ban处置/组合支持未知待一级审，不擅跑。
+
+- T272 [DONE-PAID-ONLY-TWO-POINT] 2026-10-15T23:31:33.105415+00:00 一级明确2paid/40CU/free0；实际2HTTP200/49B=L/0zero，40CU $.000012/累计$.005250，S0+ban7SHA同。T273 [IN-PROGRESS-C-RAW-REVIEW] 档1/model=gemini-3.8-flash/effort=high/第1次/非作者81083/retained27313/600s双wake，独立解双raw+3words。T270 [NO-DELIVERY-DEADLINE] 72072仅interrupted/不接受复核，不重复开启同一无增益盘点。

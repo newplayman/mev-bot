@@ -28,3 +28,10 @@
 - `bc548cf03` `tools/base_liq/sender/sender.py` SHA256 `aced7f97e704b85ec943da202fc462b20e9c616340f51234ad36b4aac0dc8521`（t2候选来源，未当作最终冻结）
 
 独立agy2 high72072仍在做离线源抽核；其结果另追加，不用未交报告充当前述事实。
+
+## T272更新（2026-10-15T23:31Z，原历史缺口口径由本节更新）
+
+- codehash原证已通过仅付费两次EXTCODEHASH获取：B52654112/L52658792共49地址hash全部相同，40CU/$0.000012，免费0。此事实替代“尚未取得任何codehash”；不替代代理配置/epoch/round/全路径缺证。
+- 新消费阻断：冻结registry loader只认eth_getCode原件，对三参state override/52word批量返回没有入口。须窄适配真实batch证明，禁止把eth_call响应重标getCode或假造bytecode；范围见T274。
+- publicnode共享ban至2100仍原样，一级明确这是生产guard状态；archive误归类事实纳入晨间给用户本人决定，二级不改不删。S0 23:25Z仍processing为一级只读事实，不将旧stderr当新增封IP证据。
+- 原晨间三级盘点72072于600.89s被自有controller按期中止，仅worker.log 19字节error: interrupted，无REVIEW/SAMPLES/READINESS。此次独审不成立，root已有源码SHA/行证据保留；不把缺交付当业务修复失败，不为凑数重派。

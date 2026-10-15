@@ -7,3 +7,5 @@
 - t2候选bc548cf03已定位；其是否最新最终冻结/独审回执、与cf73整合manifest及真实只读全路径PASS尚未合证。三文件仅作为找到的候选来源，不冒已审。
 - 离线高档三级盘点PID72072/档1 gemini-3.8-flash effort high/第1次/retained2458/600s双wake在途；报告无该独审PASS字样。其原SPEC误指不存在ops/t2/c112/TASKS.md，root实核此文件确缺；不把缺任务元数据当业务代码缺失，后续交付按实际源证据验收。现阶段阻断根核不依赖该缺文件。
 - 原件/10源码SHA表：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t270-morning-readiness-y3w9bf3n/ROOT-FROZEN-SOURCE-SHAS.json；一级可先逐SHA审BLOCKERS，后续只补具体缺项，不并行凑数/不占RH。
+
+补记：72072到600.89s仅19B interrupted，controller DEADLINE_REVIEW_NEEDED/无交付，未接受独审。根核清单保留；T272 codehash原证新进度及T274消费接口阻断见清单末节。
