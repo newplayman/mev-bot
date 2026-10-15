@@ -1,0 +1,21 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+M4-RECEIPT-SWAP-ROUTE-QUOTE-ADAPTER-R1 CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-receipt-swap-adapter-20261015T025227Z；唯一OUT=CWD/evidence-20261015T025227Z；截止2026-10-15T03:10:27.683479+00:00。agy flash-medium首轮新方法实现，非旧审第三轮。一级02:51裁：不要解竞品packed calldata，改从tx receipt Swap日志emitter取池地址，按logIndex排序得腿序与方向，金额取事件字段，再用我方报价器N−1/prefix态复算毛利，对得上才算有效。0新增RPC优先；02:25仅M4/G1节流，不新luna。
+旧medium66410已由root按knownPID停止及提醒停，原因方法过时非断连/失败，产物保留。本任务不再用word0合法性拒绝packed tx，也不篡改原tx.input/hash。保持主引擎单作者边界：不编辑原Luna worktree/主Rust/driver；在你唯一WT写离线receipt数据适配器、可调用现有数学/报价函数的companion模块，必要的原CLI接线修改只交精确patch/接口清单，root交单作者/一级处理。禁止改真实sign/send/deploy代码，测试只使用已有隔离链合成key路径，不访问任何钱包/私钥。
+现成真实输入：
+A 主事件目录=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-release-primary-replay-20261015T013439Z/evidence-20261015T013439Z；inputs/block_81839154.packet.json SHA0ff6683c...804c3，完整84tx/receipt/prestate，inputs/parent-state-bundle.json、registry.json、v2_fee_table.toml、route-meta-r1.json；remote_out/driver_run/event-81839154-df65e199f541.json实际release主输出。先做receipt派生金额，不从registry_gross喂报价；主case真实gross2811265606741776wei只作结果对照。
+B 新5块raw目录=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-stage1-historygate-20261015T024323Z/remote-capture：4/7/10/13/16.raw.json依次是81711493/81714821/81718038/81718214/81718894 full block；紧接receipt、parent各1。真实18pre/post/raw已root核，result.accounts有prefix识别。N81711493 idx1只有0x6a，无standard trigger，仍排除；另外4有标准prefix，但无独立N−1/prefix池状态/prestate，不得用receipt的Swap后态冒充之前态，quote必须UNKNOWN直到数据补齐。
+C 公开native40_full.jsonl.gz=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/p3_seg1/raw/native40_full.jsonl.gz，40真实receipt(仅37645B)，同目录native40_registry_subset.json元数据、txmeta_cw.jsonl.gz辅助流，不联网不执行旧脚本。只本地流式<300MB。全40+新5去重，派生可建模路线表，标准topic不自动等价fee/layout已证。
+冻结主CLI=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-g1-standard-tx20-20261014T170437Z/ops/c2/liq/m4_g1_amd20_admission_r2_20261015T003951Z/source/rh_preexec/src/bin/m4_g1_trigger_prefix.rs；同级父库quote_leg_v3_v4/quote_leg_v2是我方报价器。已有独立整数数学核工具=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-first-valid-audit-20261015T015032Z/evidence-20261015T015032Z/independent_valid_audit.py，可作交叉验算，不把第二Python公式叫现有Rust执行。
+交付优先级：先能运行的receipt路线/amount适配器与真实主case结果，再扩40receipt人口。不是只设计文档。
+1. 校验receipt txhash/N/blockhash/status和日志身份、removed、logIndex唯一且排序，严格V2 Swap解4个uint256(amount0In/amount1In/amount0Out/amount1Out)，V3 Swap解int256 amount0/1+sqrtP/liquidity/tick；signed补码正确，零/双正/多向/坏长度/未知emitter metadata failclosed。不解packed calldata。emitter池token0/token1/fee/layout只引用已证registry/fee表，未知写UNKNOWN。leg顺序保存原logIndex，有向token_in/out按事件流与token元数据求；缺腿/不能闭环UNKNOWN，不用token集合冒充闭环。
+2. 按实际事件记录borrow/input/output及每币surplus；如V2→V3或利润为token1，保持币种与循环起点一致，不强写wei/WETH、不用registry毛利当输入。允许有证明的环路循环旋转但保留原log顺序与理由，不能任意重排内嵌callback或跳腿强配。Swap事件为执行结果，不是N−1状态证据；quote状态只可取已备parent+实际prefix REVM结果，主case三slot已独立一致。每腿给eventamount vs我方quoteamount差，费用和舍入明确，最终gross逐币对账；不能以借用receipt后态得到同值报匹配。
+3. 主case用新receipt导出WETH输入477977022129887680、V3输出1288837148、V2最终480788287736629456（这些仅用于最终对照，计算要来自raw），与冻结Rust event真实quote逐字段差0并能独立重算；额外4case缺prefix状态只交真实事件路线/报价UNKNOWN/具体缺件method级计划。现有binary不支持新输入方式不能谎称已完成新REVM/G1 timing。
+4. 输出可被现有runner消费的receipt-route/seed schema+精确原CLI接口patch建议（替换calldata_word0/registry seed来源，事件hash/receiptlogSHA绑定，保持slot/receipt/cachemiss等闸），不改真实tx或原签名函数；若能新增独立离线companion调用我方quote库，写代码+本地轻量tests即可，不在Mac cargo、不启动构建/后台计算。AMD编译重活留root下轮有限前台执行。
+5. 真实输出stdout/stderr/exit和manifest，必要反例：signed负数、打乱log顺序排序、重复logIndex/坏txhash/未知fee、反向循环币种、缺N−1不填0、故意改主case输入amount使quote/gross差异翻转。临时目录只mkdtemp外置，不自动清理；所有输出exclusive新路径。
+现G1已证仍1/20/单次1.612784ms非p50；新增有效块数严格分事件已解/状态已备/我方报价匹配/全链REVM签名计时合格，不把decoder数量当G1 n。家庭预算charge289/67995569B、余191calls/200439887B，本单0新RPC，不扩额、不触节点机。报告<=30行，具体下一步plan而非泛审。

@@ -718,3 +718,5 @@
 - 2026-10-15T02:27:36.769367+00:00 T115：一级02:25只做M4/G1节流落地，CREATE/早退sender/P0暂停、不新luna。42792真8SHA+5source核，6不同N仅同池候选，方向/trigger常量、全窗上限6/75calls可行不采。唯一质量high54204/wrapper54197/guards54208,54209/hard54210至02:44:43Z实际1<=4；修证+stage1最多18calls有限采集器mock，worker0RPC。G1仍1/20，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real20-capture-quality-20261015T022643Z。
 
 - 2026-10-15T02:48:09.338254+00:00 T116：54204 R2真19SHA/12+10测试接受已证数据，collector缺raw/绑定/超时未跑。root复用T107窄框架：先2call194B strict-sync停，按一级历史Nitro数据可用闸新副本18call347760B采5块；1仅内部prefix排除，4packed seed不兼容冻结CLI，新增有效0/G1仍1/20。charge289/67995569B余191/200439887B。新离线兼容人口发现medium66410/wrapper66403/guards66414,66415/hard66416至03:05:03Z，1<=4/0新luna。CREATE/P0暂停。
+
+- 2026-10-15T02:53:09.388013+00:00 T117：一级02:51receipt Swap口径落地，known TERM过时word0人口模型66410及其guards66414/15/16，保留产物。新离线Swap路线/quote适配agy medium70894/wrapper70884/guards70898,70899/hard70900至03:10:27Z，实际1<=4/0RPC/0新luna；主case receipt amount对真实Rust quote，新4前态缺则UNKNOWN，不packed解码/不改原作者引擎。G1仍1/20。

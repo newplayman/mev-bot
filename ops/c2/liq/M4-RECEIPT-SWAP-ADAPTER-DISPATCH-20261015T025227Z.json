@@ -1,0 +1,19 @@
+{
+  "label": "M4-RECEIPT-SWAP-ROUTE-QUOTE-ADAPTER-R1",
+  "stamp": "20261015T025227Z",
+  "model": "gemini-3.8-flash-medium",
+  "authority": "一级02:51 receipt Swap路线口径，替代packed calldata种子",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-receipt-swap-adapter-20261015T025227Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-receipt-swap-adapter-20261015T025227Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-RECEIPT-SWAP-ROUTE-QUOTE-ADAPTER-R1-20261015T025227Z.md",
+  "wrapper_pid": 70884,
+  "actual_executor_pid": 70894,
+  "start_utc": "2026-10-15T02:52:27.683479+00:00",
+  "deadline_utc": "2026-10-15T03:10:27.683479+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    70898,
+    70899
+  ],
+  "hard_guard_pid": 70900
+}
