@@ -402,3 +402,5 @@
 - T210：native pause新8f129bf1独立三例通过，新包T210交一级请用户重批；日月成本闸不变，未部署/observer停/0CU/$0。
 
 - T211：T210单次apply真实失败于manifest dict/Path，未启动observer/0公共head/0新增CU/$0，gaps8/cursor不变；1行部署fix+新runid scope报一级，不自动重跑。
+
+- 2026-10-15T11:09:07.947107+00:00 T212：一级11:04已落实，原luna作者已续派一行Path修+新runid及全路径stub演练准备；真机演练/非作者high待完成，observer停/0新增已执行RPC。

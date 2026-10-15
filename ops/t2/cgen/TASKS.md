@@ -260,3 +260,5 @@
 - T210：[ESCALATE] 新8f129bf1非作者87625固定三例3/3过，17坏字段+缺文件拒，生产副本SHA未变/禁钩子0。新T210审阅包+manifest+用户重批草稿已齐，旧批准用尽/未部署未启动；0生产RPC/agy0待新批，不扩LIVE资格。
 
 - T211：[ESCALATE] 用户T210单次执行：0RPC preflight过/唯一apply TypeError(dict当bundlePath)/尚未head-gap-cursor-child；收尾实际0CU/$0/seq880/gap8不变/S0两PID hash同，归档保留、不重跑。新scope1行stage_bundle(args.bundle)+新runid+完整_apply隔离集成测试建议已报T211-RULINGS，未派。
+
+- T212：[DONE] 2026-10-15T11:09:07.947107+00:00 实际续派原luna high /root/observer_paid_10usd_code_prep（部署代码例外/单槽）至2026-10-15T11:19:07.947107+00:00，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-bundle-path-fullpath-code-u8oqd_fn；仅一行业务+新RUN_ID/隔离真机演练准备，root审脚本后实际跑，再一次非作者high审；未生产启动/旧批准用尽。
