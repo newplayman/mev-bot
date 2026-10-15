@@ -364,3 +364,5 @@
 
 - T241-R2 [REJECT] 2026-10-15T19:21:52.810263+00:00 档位1/model=gemini-3.8-flash/effort=high/第2次，实际a67cc9c82+35小测，但非空无关log缺coverage仍出1、future60+伪proof schema过；不是零交付，原证保留。
 - T244 [IN-PROGRESS] 2026-10-15T19:21:52.810263+00:00 同任务升档位2/model=gpt-6-luna/effort=xhigh/第1次，codex exec PID93560/24074双wake7247/20min，CLI头两项实核；同7+5范围/0RPCpaidkey生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t244-luna-xhigh-attempt1-nt2l_pr5。第2次仍不过才报一级sonnet。
+
+- T245 [DONE] 2026-10-15T19:23:39.755291+00:00 核一级665961929/agy2 SHAcb8be3817966默认accept-edits显式传mode；非auto，本线未改。下份agy2实码/真实测试核执行，计划仍按v3计该档一次。在途T244档位2/model=gpt-6-luna/effort=xhigh/第1次93560不重启。

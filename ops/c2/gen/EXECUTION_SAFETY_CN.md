@@ -80,3 +80,10 @@ worker不得写ENDED/PROCESS-EXIT/guard/wake/完成通知文件；worker OUT只�
 - sign/send/deploy代码直接档2 luna xhigh，仍按既有t2本人授权/角色分界，换模型不增加真钱、key或生产运行授权。
 - spec歧义先修spec，同档重派不计失败；次数按同任务/各档记，跨档保任务ID。TASKS每条写档位/model/effort/第几次。执行器升级不以旧mode问题为由改agy2或绕过安全审核。
 - 在途66753不重启；本次T241 R2记档1第2次。不达标后用档2第1次接同原范围，不再直接sonnet。
+
+
+## 2026-10-15T19:23:39.755291+00:00 T245：一级已提交 accept-edits，替代 mode 待定事实
+- 一级提交665961929现默认MODE=accept-edits，实际传--mode "$MODE"；已核源码SHA cb8be3817966f9789dae33277500923176f3a687889c435656b68c50531f7809。auto本账号不可用，不使用auto或自行绕过。gen未改入口。
+- 一级已实测一句话创建文件+回SHA，本线登记为一级实测事实。此前本线ACK14B仅证响应，不补记为文件写入证明；复杂任务零计划问题是否根除UNKNOWN。
+- 下一份本线agy2交付必须核真实diff/文件SHA/实际测试stdout与退出，不以计划、宣称执行、wrapper exit0替代；只出计划仍按v3计同任务该档一次不达标。作者与非作者均遵守。
+- 在途T244档2/gpt-6-luna/xhigh/第1次 PID93560不重启。之后新agy2使用已批准默认accept-edits、model gemini-3.8-flash、effort high；验收/资金边界不变。
