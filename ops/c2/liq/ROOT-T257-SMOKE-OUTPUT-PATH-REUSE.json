@@ -1,0 +1,13 @@
+{
+  "source_sha256": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
+  "line": 668,
+  "observed_exit": 1,
+  "file_exists_error": true,
+  "rpc": 0,
+  "key_read": false,
+  "sign": false,
+  "send": false,
+  "evidence_dir": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-sender-prep-20261015T193445Z",
+  "implication": "readonly/live exact same resolved --out cannot both run; use distinct fresh output directories, preserve argv otherwise; never delete/recreate readonly output",
+  "known_sender_git_root": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z"
+}
