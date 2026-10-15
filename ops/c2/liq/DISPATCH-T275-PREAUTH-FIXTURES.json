@@ -1,0 +1,18 @@
+{
+  "task": "T275",
+  "business_task": "SMOKE preauthorization fixtures only",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-fixtures-preauth-20261015T205354Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-fixtures-preauth-20261015T205354Z/fixtures-only-20261015T205354Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-fixtures-preauth-20261015T205354Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-SMOKE-PREAUTH-FIXTURES-ONLY-T275-20261015T205354Z.md",
+  "spec_sha256": "cbf3d7b797f497c6cdcf83f0eef2b8f9ad18c511693eb5daa7d767fb16bda9dc",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-fixtures-preauth-20261015T205354Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 71797,
+  "start_utc": "2026-10-15T20:54:10.387416+00:00"
+}
