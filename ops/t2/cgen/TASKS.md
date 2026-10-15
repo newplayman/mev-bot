@@ -327,3 +327,10 @@
 
 - T230 [DONE] 2026-10-15T16:44:52.004850+00:00 非作者high89517/141.645s完整交付，553两测试复现1fail1err，原窄修接受；报告熔断3/零前缀字节/全局0签/T226未作废文字纠正。不运行。
 - T231 [IN-PROGRESS] 2026-10-15T16:44:52.004850+00:00 T230退出后单槽medium93025/托管exec50246；10/08 15–18Z前100实际清算日志召回，free<=1rps/450HTTP上限/12min，paid0/key2禁；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-oracle-recall-medium-tkh0h7ls。
+
+- T231 [PARTIAL] 2026-10-15T17:02:11.341182+00:00 medium93025实际raw28/SHA28/间隔1.060238s接受；作者100%召回拒（页98却skip100/映射无raw/v1主体错），原证不删。
+- T232 [IN-PROGRESS] 2026-10-15T17:02:11.341182+00:00 第二质量轮非作者high11686，标准CLI托管72226，独立重算前100+原mapping≥3链式抽核；仅研究免费<=100新HTTP/<=1rps/12min/付费0，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-recall-r2-high-uq6vbrfe；双通道wake已起。
+
+- T232 [ESCALATE] 2026-10-15T17:13:14.905645+00:00 high11686实351.987s仅计划/交付0/新请求账0；两质量轮收口，不第三派。已交A(根有界补证)或B(一级另派)裁决，数字100%不接受/付费0。
+
+- T232补证 2026-10-15T17:13:56.493186+00:00 根非作者3市场raw链值抽核3/3/0RPC，SAMPLES /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/recall-root-three-raw-qk8at7zs/SAMPLES.json；仅片段接受，不提升100%/不重派。
