@@ -218,3 +218,5 @@
 - 2026-10-15T02:48:09.338254+00:00 T116：54204 R2真19SHA/12+10测试接受已证数据，collector缺raw/绑定/超时未跑。root复用T107窄框架：先2call194B strict-sync停，按一级历史Nitro数据可用闸新副本18call347760B采5块；1仅内部prefix排除，4packed seed不兼容冻结CLI，新增有效0/G1仍1/20。charge289/67995569B余191/200439887B。新离线兼容人口发现medium66410/wrapper66403/guards66414,66415/hard66416至03:05:03Z，1<=4/0新luna。CREATE/P0暂停。
 
 - 2026-10-15T02:53:09.388013+00:00 T117：一级02:51receipt Swap口径落地，known TERM过时word0人口模型66410及其guards66414/15/16，保留产物。新离线Swap路线/quote适配agy medium70894/wrapper70884/guards70898,70899/hard70900至03:10:27Z，实际1<=4/0RPC/0新luna；主case receipt amount对真实Rust quote，新4前态缺则UNKNOWN，不packed解码/不改原作者引擎。G1仍1/20。
+
+- 2026-10-15T03:09:38.218993+00:00 T118：70894真17SHA/原exit0核，receipt主case六delta0接受；根坏txhash仍闭环/缺fee默认0反例，patch残引用/无逆向不能用，G1仍1/20。唯一质量high83467/守护83482,83/hard84 +新前态采集准备medium83546/守护83550,51/hard52至03:26:11Z实际2<=4，均0RPC/不新luna；仅M4。未来stage99calls/64MiB计划待root核，当前预算289/67995569B不变。证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-receipt-adapter-and-state-20261015T030811Z。

@@ -1,0 +1,38 @@
+[
+  {
+    "label": "M4-RECEIPT-ADAPTER-QUALITY-R2",
+    "stamp": "20261015T030811Z",
+    "model": "gemini-3.8-flash-high",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-quality-r2-20261015T030811Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-receipt-adapter-and-state-20261015T030811Z/quality-r2",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-RECEIPT-ADAPTER-QUALITY-R2-20261015T030811Z.md",
+    "wrapper_pid": 83459,
+    "actual_executor_pid": 83467,
+    "start_utc": "2026-10-15T03:08:14.024363+00:00",
+    "deadline_utc": "2026-10-15T03:26:11.376465+00:00",
+    "rpc_budget": 0,
+    "guards": [
+      83482,
+      83483
+    ],
+    "hard_guard_pid": 83484
+  },
+  {
+    "label": "M4-FOUR-PREFIX-STATE-CAPTURE-PREP-R1",
+    "stamp": "20261015T030811Z",
+    "model": "gemini-3.8-flash-medium",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-capture-prep-20261015T030811Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-receipt-adapter-and-state-20261015T030811Z/capture-prep",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FOUR-PREFIX-STATE-CAPTURE-PREP-R1-20261015T030811Z.md",
+    "wrapper_pid": 83528,
+    "actual_executor_pid": 83546,
+    "start_utc": "2026-10-15T03:08:15.525319+00:00",
+    "deadline_utc": "2026-10-15T03:26:11.376465+00:00",
+    "rpc_budget": 0,
+    "guards": [
+      83550,
+      83551
+    ],
+    "hard_guard_pid": 83552
+  }
+]
