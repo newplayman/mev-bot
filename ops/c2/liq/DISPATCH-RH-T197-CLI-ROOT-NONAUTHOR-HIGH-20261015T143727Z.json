@@ -1,0 +1,20 @@
+{
+  "task": "RH-T197-CLI-ROOT-NONAUTHOR-HIGH",
+  "model": "gemini-3.8-flash-high",
+  "reason": "tier1 14:23/14:31 explicitly requires one nonauthor high review of T197 CLI pin fix",
+  "actual_pid": 77245,
+  "wrapper_pid": 77236,
+  "launcher_pid": 77235,
+  "guard_pids": [
+    77254,
+    77255
+  ],
+  "hard_guard_pid": 77256,
+  "deadline": "2026-10-15T14:55:27.368553+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T197-CLI-ROOT-NONAUTHOR-HIGH-20261015T143727Z.md",
+  "spec_sha256": "d28715f4b6c9f088d3c08b1d929e4940054c039f9f5c3214fd3ad4e7c3cb2720",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t197-cli-review-dispatch-20261015T143714Z/job",
+  "new_rpc": 0
+}
