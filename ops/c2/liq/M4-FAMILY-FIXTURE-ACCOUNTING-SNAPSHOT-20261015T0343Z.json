@@ -1,0 +1,20 @@
+{
+  "utc": "2026-10-15T03:44:07.116818+00:00",
+  "scope": "M4/G1 family only; CENSUS budget separate",
+  "previous_observed_calls_lower_bound": 257,
+  "previous_observed_bytes_lower_bound": 22126819,
+  "new_real_attempts": 99,
+  "new_response_bytes": 3546317,
+  "observed_calls_lower_bound": 356,
+  "observed_bytes_lower_bound": 25673136,
+  "unverified_prior_reserved_calls": 32,
+  "unverified_prior_reserved_bytes": 45868750,
+  "charge_calls": 388,
+  "charge_bytes": 71541886,
+  "cap_calls": 480,
+  "cap_bytes": 268435456,
+  "remaining_calls_max": 92,
+  "remaining_bytes_max": 196893570,
+  "capture": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-four-state-data2-20261015T034210Z",
+  "mock_charged": false
+}

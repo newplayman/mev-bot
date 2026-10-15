@@ -1,0 +1,18 @@
+{
+  "label": "M4-FOUR-REAL-PACKET-ASSEMBLY-R1",
+  "stamp": "20261015T034607Z",
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-real-packet-20261015T034607Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-four-real-packet-20261015T034607Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FOUR-REAL-PACKET-ASSEMBLY-R1-20261015T034607Z.md",
+  "wrapper_pid": 16443,
+  "actual_executor_pid": 16450,
+  "start_utc": "2026-10-15T03:46:07.773589+00:00",
+  "deadline_utc": "2026-10-15T04:04:07.773589+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    16454,
+    16455
+  ],
+  "hard_guard_pid": 16456
+}

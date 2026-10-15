@@ -1,0 +1,21 @@
+{
+  "label": "RH-COMPETITOR-CENSUS-24H-R1",
+  "stamp": "20261015T034001Z",
+  "model": "gemini-3.8-flash-high",
+  "authority": "一级03:45最高优先用户等待普查；不占M4槽；家庭<=10rps/data2",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-competitor-census-20261015T034001Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-competitor-census-24h-20261015T034001Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-COMPETITOR-CENSUS-24H-R1-20261015T034001Z.md",
+  "wrapper_pid": 11506,
+  "actual_executor_pid": 11513,
+  "start_utc": "2026-10-15T03:40:01.846663+00:00",
+  "deadline_utc": "2026-10-15T03:58:01.846663+00:00",
+  "research_report_deadline_utc": "2026-10-15T05:40:01.846663+00:00",
+  "pilot_rpc_cap": 20,
+  "long_job_started": false,
+  "guards": [
+    11518,
+    11519
+  ],
+  "hard_guard_pid": 11520
+}

@@ -1,0 +1,20 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+
+RH-COMPETITOR-CENSUS-24H-R1 CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-competitor-census-20261015T034001Z；唯一Mac OUT=CWD/evidence-20261015T034001Z；直接agy gemini-3.8-flash-high，一级03:45新最高优先研究单，用户在等，不占M4两槽。模型截止2026-10-15T03:58:01.846663+00:00，12min内先交可启动脚本+预算/短pilot原件，不等长计算；所有代码与重活你做，root只安全核与启动。
+请求：最近24h RH竞品套利事件普查，2h内出数，再扩7天。按块/同tx receipt Swap事件提2–4腿、首尾同币有向闭环=候选，记录N/hash/tx/idx/有序池路线(含V4 poolId)/腿数/起始币/终减初毛利/receipt实付gas/块内首位/前序是否触同池。交UTC日分布、毛利p50/p90/p99(精确n)、超过我方阈值1,000,000 gas×3×该块baseFee+20,000,000,000,000 wei WETH的笔数及总额、Top20路线。
+安全：只研究/只家庭AMD ssh d3-111-claude, RPC http://127.0.0.1:8547；禁止任何第三方/Ohio/官方feed/新relay连接，0钱包/密钥/真签发部署/生产锁账/LIVE。新AMD产物/source/cache/SQLite/log/tmp一律/data2/liq-rh-census-20261015T034001Z-<unique>，/home仅已存在只读cache源引用，不写/删/迁既有产物。Mac轻量<300MB。禁宽ps/args，仅knownPID安全字段；防删条款仍首段适用。
+研究口径：事件闭环候选不是已证真钱净利润/可捕获收入。逐币raw integer单位，未知token/decimals/成本不填0，实付gas=gasUsed×effectiveGasPrice（RH gasUsedForL1是子集，不双加）；毛利终-初与扣实付gas分别列，flashfee/其他转账费用未知不假零。阈值WETH口径严格：WETH起始可直接比；非WETH需同块可追溯链上换算且独立分层标方法/误差，否则阈值UNKNOWN，绝不能拿USDC raw同wei比。Top20不能混币raw直接排序，WETH/可换算/UNKNOWN分表，给count/gross与超阈值gross/扣门槛余额。
+方法不要逐个查询24h每个空块造成超时：RH~113ms，约76万blocks/24h，10rps逐块都需>20h。允许先eth_getLogs按Swap topic OR分段筛所有块、按tx聚合2–4 Swap候选，再按候选块取eth_getBlockReceipts核完整receipts（若方法不支持则明确回退独立txreceipt且前序触池覆盖边界），这仍按块/tx归档；保存已扫描空区间/过滤分母，只有全区间完成才24h COMPLETE。不能只筛native40或attribution旧4448冒最近24h全量，也不采Top利润偏样本代全窗。
+窗口：head−100冻结稳定N与timestamp，二分定位end_ts−86400 startN；24h边界/UTCday记录。逐range状态SQLite流式，响应16MiB帽/大range有明确拆分策略、去重(log blockHash/txHash/logIndex)，raw完整SHA/方法/时间/字节/错误/覆盖都落盘。按logIndex排2–4腿，token_in/out从签名字段+真实pool token0/1/fee元数据(已知ABI)，emitter为PM时indexed poolId必须作为池身份，不能PM所有池合成一个。现有源码ABIs/poolkey与C014/C018可只读复用，但未知mapping记UNKNOWN，不自称全部支持。不要沿旧报告把0x8366PM/0x40e9 Swap随口标Ramses，协议名按本地ABI证据核。只需数据归一化，不写新hook执行模型。
+复用公开原件/工具：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/P3_REPORT_24H_CN.md、p3_seg1/raw/native40_full.jsonl.gz、native40_registry_subset.json、现有p3 scripts可先rg --files定位再读，禁止直接执行旧脚本(可能删/联网)。M4已实现receipt adapter在/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-quality-r2-20261015T030811Z/evidence-20261015T030811Z；其2腿限制/metadata可选不是你普查口径，2–4腿自行有向连续性严格验，缺腿不填0。
+首位字段拆raw idx==0与first_standard_user_tx（0x0/0x2，0x6a/0x64内部跳过）；以完整blockreceipt.type/必要fullblock证，不默认idx1永远首位。前序同池：所有此前receipt日志的可观察pool触碰/Swap分别计，FALSE只代表未见事件，不宣称排除无日志call，V4需poolId区分。首尾同币但中间支出/留存不闭合的记录surplus向量/UNKNOWN而非假利润。
+可短真实pilot：写新安全脚本后，只准家庭节点前台<=60s、<=20逻辑RPC/32MiB/<=6rps，验证chain4663/历史sync可用、getBlockReceipts支持、1000块Swap日志密度/字节与方法耗时，写/data2新unique pilot，真实请求/响应/退出逐项记账。不读key，不代理/重定向，不自动重试，不开长作业/后台进程。pilot代码需限method白名单只读。它是新CENSUS预算单列，不混M4 charge289/余191账。
+长跑只能root亲起：交冻结脚本/包+自包含root命令、budget/endUTC/sourceSHA/finite runtime，不能你nohup后台后报成功。建议CENSUS本线<=6rps给并行M4留4rps，合计liq家庭<=10；M4无采集后root可设<=10，不自己超10。长job nice10、RAM<=4GiB、全liq研究<=8GiB、disk>=85% STOP、不删；SQLite batch小内存、最多8GiB新原始数据、单响应16MiB，截止root接单+2h(2026-10-15T05:40:01.846663+00:00)必写partial/complete与实测覆盖、错误、预计余量；不因到时把未扫补0。方法预算最多72,000logical/2h硬帽并记每项（不是可一次burst），probe单列20不可reset；有未知账保守留reserve。长job root拿实际PID/startticks/bootid并挂退出/2h guard，期间10min进度快照产出可看，不模型sleep轮询。
+先24h全覆盖与非UNKNOWN日报后才计划向前7天，分日resume同SQLiteledger，不覆盖/删除旧raw。7天不能偷偷扩2h预算，给估计逻辑请求/字节/耗时供root配置后启动。2h内全窗做不完，给真实覆盖窗分母与未扫区间/方法瓶颈，不伪日均/总体分位。
+交代码+mock真实反例(错chain/身份混tx/乱序/缺腿/unknown币种/单位阈值/预算耗尽/已扫区间与resume/parent方法不可用)，只外置mkdtemp无自动清理；report<=30行+完整manifest+stdout/stderr/exit+pilot raw证。最先交可启动采集器并给根明确文件路径，不能只交设计论文；无需Mac cargo/安装新依赖。
