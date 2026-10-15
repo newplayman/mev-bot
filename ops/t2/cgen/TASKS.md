@@ -308,3 +308,13 @@
 - T224：[IN-PROGRESS] 2026-10-15T15:47:32.344506+00:00 按15:43裁A root已原样落最小gen，SHA05982211/+7-3/其余4字节相同，17离线真实方法测试过/网络尝试0。唯一非作者high守护27952（worker见STARTED）180s，固定diff+方法+测试源+实际输出/3trace审；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-t224-independent-sv0f1xxk。0生产RPC/不运行observer，sender等本人t2授权。
 
 - T224：[DONE] 2026-10-15T15:51:05.240756+00:00 裁A根最小gen05982211/精确+7-3已落，17/17离线/网络0/其余4字节同；唯一非作者high27953实109.37s书面局部接受，root三trace3/3。演练准备已落，真实RPC/付费/生产0；sender及候选桥未完成/等本人t2授权，observer停，当前worker0。
+
+- T225：[IN-PROGRESS] 2026-10-15T15:58:34.983680+00:00 15:54令sender553cb746/f6cd2af0已抽到独立snapshot，baselineff→final4文件。一次非作者high/守护42273180s，diff+原5/3测输出+root纯validator反例（5种无关raw竟全accepted）内嵌审；test7TemporaryDirectory仅机械修复残余，不抹实质。0RPC/不跑服务；候选桥另出新scope，不默认改S0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-sender-t225-independent-nw7lifoc。
+
+- T226：[IN-PROGRESS] 2026-10-15T16:03:11.997148+00:00 T225独审退出后单槽派重要设计agy high/守护47527180s，生产S0源码只读0RPC取证完成，证据桥新scope字段来源/行数/0新增RPC方案A与额外报价另批B。只文档不改任何业务/不服务，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-bridge-t226-design-acjetnk4。
+
+- T225：[ESCALATE] 2026-10-15T16:05:00.154594+00:00 一次非作者high42274书面REJECT/原子与费用等原闸保留；root6pure counter逐条6/6，5异常raw均accepted，唯实质拒是log身份无ABI核。拒review统一topic3建议，机械7清理独立处理；报告已落交一级/t2，未改钱码/0RPC。
+
+- T226：[ESCALATE] 2026-10-15T16:10:00.093269+00:00 作者high47528实际52.02s交设计，root纠正假gen拆分路径/旧canonical与timestamp无证断言；新scope A(3业务文件250–410行/测试另计)/字段来源/批准草案已落报一级。实际S0 B0历史流与sender H=B限制已证，不造新鲜；A新增RPC0但可用率UNKNOWN。未实施/不服务，当前worker0。
+
+- T227：[ESCALATE] 2026-10-15T16:10:00.094086+00:00 按16:06起草validator窄修用户t2原话已交一级，限fresh_gate+两测试/五反例翻转/topic2正确/mkdtemp留存；无sender.py或桥改动，不下t2执行令。

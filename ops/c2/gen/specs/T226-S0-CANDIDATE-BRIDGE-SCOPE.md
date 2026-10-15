@@ -1,0 +1,15 @@
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；临时目录只用 tempfile.mkdtemp() 只建不删。
+T226重要设计作者agy high；一级15:54要“S0→sender候选证据桥”新范围方案：字段来源/S0哪些改动/行数量级，交一级报用户批，**未批不改业务码、不运行、不RPC**。只设计。所有输入已内嵌，不用任何工具，直接结构化JSON交设计与表/审批草案，≤2200汉字（表可简）。不再次外读/不网络/不SSH/不演练/不密钥。下面生产S0源码片段来自刚才只读SSH，不是主树旧S0。
+事实：T224 gen05982211只去public header+HB/STOP+3类canonical UNVERIFIED；没有raw topics/market-borrower/source_audit完整输出，另4模块不变。T221已测候选0字节，watchlist32/pricer92/positions100无hash，events100有hash缺身份；全局覆盖UNKNOWN。当前sender553cb746独立审T225实质拒：rawlog合约/事件/topic主体未校验，root5异常全accepted；修复必须t2 sender窄scope走自身授权，本方案不能顺改sender。
+**关键生产链路**：s0_candidate_loop.run_pricer_for_position state_block=int(position.first_liq_block_B0)；cachehit只允许 quote_block<=B0 且年龄相对B0。历史研究分支不能因bridge改个timestamp就变新鲜LIVE数据。当前S1 _submit_fast signal_block=int(signal['block'])且candidate=同一signal，所以本接口实际上H=B；helper虽支持B!=H但不能据此宣称真实入口不同块已可用。新桥第一版明确只H=B且真实quote/state/signal_block同B，不改sender接口，不偷换历史B0/后打时间。若要H!=B需额外t2接口scope另批。
+推荐方案A（最小0新增RPC、可用率UNKNOWN）：gen成功paid getLogs分支**在实际成功返回处**留本次route审计与真实原始log/接收时间/批次hash；S0新增纯只读adapter/index，按同块同market同真实ABI borrower匹配日志，且现有有效quote/state/template的block真实等于B；匹配才构造未启用的S1机会sidecar。无quote/超6s/无log/oracle-only/身份错/旧B0/未知source/缺S0引用→UNKNOWN诊断，不输出可发送机会，原研究S0流不中断。不能承诺0新增RPC方案能产机会。可列方案B“新鲜B报价分支”的额外范围与RPC预算未知，须另批，不默算入A。
+需要改哪：只gen新增真实日志carrier与成功路由审计（ConnectionGate严格paid已返回才记录，旧/失败先清last_audit防复用；模块中现profile drpc_paid成功严格不fallback，可作为实际分支源但不得仅抄旧HB.active_endpoint）。gen其余4模块仍不改，如证据无法只在gen拿到则BLOCKED另批，不能捏造response_alias。原始log与接收时间逐批保留，不能在后续读取/候选加工时刷新acquired_at。source_family统一逻辑drpc，真实namespace drpc_paid另列；当前sender source_audit期望configured/response_alias==source_family，须说明是规范化provider family alias并保原namespace与分支raw依据，不冒称服务器返回了provider标签/物理独立性。secret只读文件引用不读key/URL值、不打日志。
+S0新增schema/index/adapter+candidate_loop的glue/export独立sidecar，不能动签名/发送/nonce/钱包代码；s0_continuous.py/s0_shadow_sign.py只读现有event_id引用，不改也不启动，不自动把sidecar接到sender消费路径。沿用真实market_params/amount/route/已有完整calldata，不接受DUMMY默认替代，不生成交易/授权/签名。无完整机会或S0引用则输入阻断；需保S0 event_id关联但不能只凭event_id便自称交易逐对一致。
+桥必须rawABI：Morpho Blue地址0xBBBBBbbBBb9cC5e90e3b3Af64bdAF62C37EEFFCb；Borrow/WithdrawCollateral onBehalf topic2，Repay/SupplyCollateral/Liquidate topic3，market topic1。不取AccrueInterest(无borrower)/别仓位/同块其它日志冒证；log只能UNVERIFIED，sender按独立header+MC3祖先核该候选，不能把桥字段写VERIFIED。缺源log就UNKNOWN，方案A不覆盖oracle-only，实际比例UNKNOWN非0或100。
+请表列每scheme_c_v1字段类型、真实producer、现有缺口、校验与新改file/function、代码行估算；总行数给估算非承诺、测试另算；代码范围明示新批准包含“gen证据追加+S0只读sidecar桥”，不是已批T224的简单去header范围。成本新增RPC0/paidCU0是A设计约束，实际可用率/端到端耗时UNKNOWN；B新报价另批预算上界不得发明。保3/6/30/STOP/现日1.9M/$0.57/月$10/余额2/公共2400h/≤1rps，0wallet/0服务/不启动observer/S0/sender。待批范围而非代码已实施。
+审批文本供一级审后报用户，只批准新代码+离线测试，不批准生产/付费试跑/启用LIVE。验收含非作者high B/C规则、3raw lineage、离线缺字段/借壳/异源/旧时间反例，真机有限public+paid/sign/send stub另立审阅脚本，未授权不执行。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+固定source原件: /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-bridge-t226-design-acjetnk4/SPEC-AND-EVIDENCE.txt
