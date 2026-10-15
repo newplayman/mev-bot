@@ -425,3 +425,5 @@
 - T275 [DONE-PRIMARY-OWNED-FIX3-REGISTERED] 2026-10-15T23:34:25.800658+00:00 一级已批准T274两文件范围并称已派sonnet原作者同分支45min；本线不派/不改业务；新SHA/PID未收到记UNKNOWN。离线验收清单就绪；C非作者81083仍原任务在途，0新RPC/付费/生产动作。
 
 - T273 [ACCEPT-C-THREE-RAW-TWO-POINT-ONLY] 2026-10-15T23:37:12.489034+00:00 81083实323.03s交REVIEW/SAMPLES/独立脚本；root禁网络新目录open(x)机械复跑exit0/43正向判据、3词原raw/49同零空0；不称完整负例矩阵/代理epoch/LIVE通过。T274一级原作者fix3继续，无重复派/新RPC。
+
+- T276 [IN-PROGRESS-FIX3-NONAUTHOR] 2026-10-15T23:40:05.469085+00:00 档1/model=gemini-3.8-flash/effort=high/新批量EXT范围B第1轮/87727/retained13012/1200s双wake；冻结1ed7b354ae31fdb988cf30090109480c95f5e2ce/独立detached WT xwz35u31，固定112+3真原件+增量反例；不重开cf73旧B审、不派作者。BLOCKERS 49code项→fix3待独审，其余闸不放宽。

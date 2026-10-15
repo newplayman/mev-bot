@@ -5,7 +5,7 @@
 | 项 | 已有证据 | 尚缺/准确止步点 |
 |---|---|---|
 | gen/非签名S0版本 | cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae；T260非作者第2轮102/102、20SHA/12raw；T268实paid profile/EIP1898/RTT | 七业务SHA见下；原型全路径影子部署manifest/start_pipeline.sh路径绑定、保护offset/cache/gap及回滚包尚未冻结/真机演练。不得以此文启动生产。 |
-| 30市场身份 | T257固定B52654112，30/30单scale公式price精确；T268 B双源header同 | T269 codehash 0/49，精确archive403；49 latest+B对照改案另报T271。代理实现/epoch、round freshness、当前B依赖需各自真实证明；缺证市场UNKNOWN不进执行。 |
+| 30市场身份 | T257固定B52654112，30/30单scale公式price精确；T268 B双源header同 | T272两paid已取得49地址B/L运行时hash且全同，T273非作者C三raw已验收。fix3=1ed7b354ae31fdb988cf30090109480c95f5e2ce已由一级抽核，**49 code证据消费项：待T276非作者B独审**；代理实现/配置epoch、round freshness、当前B依赖仍须真实证明，缺证市场UNKNOWN不进执行。 |
 | sender/S0引用一体版本 | 找到t2实现bc548cf03（三文件源码可hash） | 尚未将t2本人交付最终SHA、独审/指定回归、与cf73合并manifest及新机真实只读全路径凭证合成一个冻结版本；不得将找到commit当最终已审版本。 |
 | 实时输入 | 新机observer按既有裁定停；U26D曾严重陈旧；原3块/6秒/30秒闸仍严 | 没有当前合格sealed head/observer→trigger→S0的真实输入闭环；本次只有历史B数据与传输测试，不证明实时资格。影子即使获准运行，也须把UNKNOWN记因，不以零候选推市场无机会。 |
 | continuous | T249旧六次尝试/h上限退出；bc548新增closed_state身份适配 | bc548:121为内存deque，:128重连官方WS，:129每次成功握手重置退避，:161实际sign_event，:181-186只捕HTTP4xx/一般except；未见逐连接审计或跨重启永久CF/4xx禁用。历史六次原因不可恢复。**晨间建议continuous保持停，不读key/不签名/不重连feed**；要恢复须t2窄修并审新SHA及明确连接授权。 |
@@ -37,3 +37,5 @@
 - 原晨间三级盘点72072于600.89s被自有controller按期中止，仅worker.log 19字节error: interrupted，无REVIEW/SAMPLES/READINESS。此次独审不成立，root已有源码SHA/行证据保留；不把缺交付当业务修复失败，不为凑数重派。
 
 T273更新：非作者81083已交书面/独立脚本/三原raw切片；root新唯一路径机械open(x)复跑43正向判据通过，3样本及49两点hash事实C验收ACCEPT。只收敛codehash数字抽核缺口，fix3 adapter/t2版本/代理配置epoch/round/实时输入/新机全路径等前置不自动放行；见REPORT-T273。
+
+T276更新：一级已交fix3=1ed7b354ae31fdb988cf30090109480c95f5e2ce；仅registry+指定测试，T272原件接入112回归一级已抽核。非作者agy2 high87727已实际启动/20min硬截止/双wake；当前待独审，不把一级抽核或原C数字验收充当B审。已知两hash word互换B自身不可辨、L仅诊断的限制保留。
