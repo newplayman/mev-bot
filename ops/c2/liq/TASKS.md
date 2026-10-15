@@ -856,3 +856,7 @@
 - 2026-10-15T09:21:54.647121+00:00 T149一级09:19已裁第3轮(非自动扩审)：原UUID luna high actual7602/wrapper7601至2026-10-15T09:39:54.557066+00:00，仅GasPlan静态规则+动态proof/审查git提交SHA+非作者身份两处，组件照收/wei帽不动；0workerRPC/签发/锁，后一次定向high+真预飞余46，目标11:30。
 
 - 2026-10-15T09:31:36.209517+00:00 T149验收：7602实际原luna自然exit0但明确拒发送路径修订，候选不存在/0测试；非工具审批拒绝，不改派绕过，已ESCALATE。slow86145全16SHA同/8mock0但入口mock_mode=True+按method复用golden/注入回滚，伪真实7RPC拒收，两轮已满报一级Sonnet承接。root纠错：锁未进入值是1(源码30/47)，此前要求0错误；旧spec/T147表述被本条取代。7day2483四件SHA同/仅JSON解析，文档依ERRATA部分收、无采集/第三泛审。known0模型，无下限；sender余46/0新chainRPC/feed/key签发。REPORT-T149与ROOT-T149快照。
+
+- 2026-10-15T09:36:26.243565+00:00 T150 RH-7DAY-SINGLE-DAY-COLLECTOR-R1 gemini-3.8-flash-medium actual19988/wrapper19979/guards[19996, 19997]/hard19998至2026-10-15T09:54:23.368565+00:00；新7day工程实现R1，不重复慢速Sonnet/不触T148，worker0RPC/SSH/socketguard项目测试，原件只读新路径；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-collector-20261015T093623Z。
+
+- 2026-10-15T09:36:27.976276+00:00 T150 RH-7DAY-OFFLINE-DAILY-TABLE-R1 gemini-3.8-flash-medium actual20072/wrapper20059/guards[20077, 20078]/hard20079至2026-10-15T09:54:23.368565+00:00；新7day工程实现R1，不重复慢速Sonnet/不触T148，worker0RPC/SSH/socketguard项目测试，原件只读新路径；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-table-20261015T093623Z。

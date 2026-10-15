@@ -1,0 +1,40 @@
+[
+  {
+    "label": "RH-7DAY-SINGLE-DAY-COLLECTOR-R1",
+    "model": "gemini-3.8-flash-medium",
+    "actual_executor_pid": 19988,
+    "wrapper_pid": 19979,
+    "launcher_pid": 19978,
+    "guards": [
+      19996,
+      19997
+    ],
+    "hard_guard_pid": 19998,
+    "deadline_utc": "2026-10-15T09:54:23.368565+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-collector-20261015T093623Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-collector-20261015T093623Z/evidence-20261015T093623Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-collector-20261015T093623Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-SINGLE-DAY-COLLECTOR-R1-20261015T093623Z.md",
+    "worker_rpc_budget": 0,
+    "reason": "新工程阶段，非第三轮文档泛审；用户默认medium，独审后high；一级Sonnet慢速题不重复，T148冻结不耗46"
+  },
+  {
+    "label": "RH-7DAY-OFFLINE-DAILY-TABLE-R1",
+    "model": "gemini-3.8-flash-medium",
+    "actual_executor_pid": 20072,
+    "wrapper_pid": 20059,
+    "launcher_pid": 20057,
+    "guards": [
+      20077,
+      20078
+    ],
+    "hard_guard_pid": 20079,
+    "deadline_utc": "2026-10-15T09:54:23.368565+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-table-20261015T093623Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-table-20261015T093623Z/evidence-20261015T093623Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-table-20261015T093623Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-OFFLINE-DAILY-TABLE-R1-20261015T093623Z.md",
+    "worker_rpc_budget": 0,
+    "reason": "新工程阶段，非第三轮文档泛审；用户默认medium，独审后high；一级Sonnet慢速题不重复，T148冻结不耗46"
+  }
+]
