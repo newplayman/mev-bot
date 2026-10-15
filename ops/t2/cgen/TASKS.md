@@ -132,3 +132,7 @@
 - T146 2026-10-15T01:53:00.749234+00:00 [DONE] 一级T144同意1–4已登记，生产observer设计审与用户付费试跑分开；24预算待上界验收再用。T145 agy31367实际alive=True，截止01:58:39Z，单槽，不重复派活/R5未动。
 
 - T147 2026-10-15T01:59:43.403958+00:00 [ESCALATE] T145 medium31367首验REJECT-1预算公式/时序无实trace，source3370-before3379风险部分留。high第二质量轮36323/guard36321/wake36322实派，局部精确源码异常+CLI全请求条件，0RPC/无源码改，截止2026-10-15T02:06:09.319932+00:00，单槽/R5最后209/24保留。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fullsubmit-call-trace-r2-high-jls7vjb4。
+
+- T148 2026-10-15T02:06:56.342246+00:00 [ESCALATE] high36323 exit0/6min timeout无交付，budget两轮PARTIAL不上界/不第三spec；root精确source AST局部复现SenderError<-UnboundLocalError3370前用3379后赋值，0route/RPC/sign/send。净+1/-1建议裁决文件已落，钱码未改/24未用/R5最后209。
+
+- T149 2026-10-15T02:08:03.475541+00:00 [DONE] observer原源码head/catchup调度局部反例新scope agymedium41672/guard41670/wake41671，3min/12tool硬限，0网络/生产/钱码改，单槽，截止2026-10-15T02:11:34.060353+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-catchup-local-proof-gzbcresz。T148钱码净2行建议待一级/24保留。

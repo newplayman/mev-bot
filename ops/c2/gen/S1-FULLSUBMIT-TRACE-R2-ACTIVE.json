@@ -5,7 +5,9 @@
   "wake_watch_pid": 36322,
   "utc": "2026-10-15T01:59:09.319932+00:00",
   "deadline_utc": "2026-10-15T02:06:09.319932+00:00",
-  "status": "RUNNING",
+  "status": "PARTIAL_CLOSED_NO_THIRD_SAME_SPEC",
   "reason": "medium first quality failure; second and final quality round",
-  "worker_pid": 36323
+  "worker_pid": 36323,
+  "ended_utc": "2026-10-15T02:05:11.296891+00:00",
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fullsubmit-call-trace-r2-high-jls7vjb4/ROOT-PARTIAL-CLOSE.json"
 }

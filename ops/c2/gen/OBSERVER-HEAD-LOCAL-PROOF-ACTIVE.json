@@ -1,0 +1,11 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-catchup-local-proof-gzbcresz",
+  "model": "agy gemini-3.8-flash-medium",
+  "guard_pid": 41670,
+  "wake_watch_pid": 41671,
+  "utc": "2026-10-15T02:07:34.060353+00:00",
+  "deadline_utc": "2026-10-15T02:11:34.060353+00:00",
+  "status": "RUNNING",
+  "scope": "offline exact producer head/catchup scheduling counterexample only",
+  "worker_pid": 41672
+}
