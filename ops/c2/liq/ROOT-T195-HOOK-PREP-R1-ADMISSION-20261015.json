@@ -1,0 +1,126 @@
+{
+  "source21_sha_all_match": [
+    {
+      "path": "ABI.json",
+      "sha256": "acedccd9155d7a3fdfb0523f1702ccc0ecb4f42396be3cca9a540036bc1d8685",
+      "match": true
+    },
+    {
+      "path": "REPORT-RH-HOOK-TWO-BEHAVIOR-STATEOVERRIDE-PREP-R1.md",
+      "sha256": "adb39b91479a74ee81990e3fdc1e686681e179fc479b21da2718a154236db08f",
+      "match": true
+    },
+    {
+      "path": "bindings.json",
+      "sha256": "bc6908438be63a17e92fa59e28ad9a5cec6ad0881cd4097c62d149f8d7b45970",
+      "match": true
+    },
+    {
+      "path": "creation.hex",
+      "sha256": "0d8f5bb1c3d6a12bcab3e137aa2fc34660a72522612f07dee11d9ee67fbe3062",
+      "match": true
+    },
+    {
+      "path": "exact_samples_plan.json",
+      "sha256": "34b0e883a8dbe7e96190e57b3a0f590b74396c681c717f0b24b01247ce18862d",
+      "match": true
+    },
+    {
+      "path": "home_node_runner.py",
+      "sha256": "e3eb5e938f73846c06e51805d9473e8629acad45a1608414b9d8353e331c180e",
+      "match": true
+    },
+    {
+      "path": "hook_behavior_evidence.json",
+      "sha256": "8d2e57983905be0ac12adb7bc9107d955d17385b621aab20451589c673732a36",
+      "match": true
+    },
+    {
+      "path": "offline_simulation_results.json",
+      "sha256": "2524f41a32f581d8ac8cb7722eb3906ba41a96fefe2ced32e39ca00a97735a4b",
+      "match": true
+    },
+    {
+      "path": "offline_simulation_runner.py",
+      "sha256": "f20848fa80dec312b09957e5579ffb30f6d18d122cc5e368924ed752a1645d0f",
+      "match": true
+    },
+    {
+      "path": "run_offline_test.exit",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+      "match": true
+    },
+    {
+      "path": "run_offline_test.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "match": true
+    },
+    {
+      "path": "run_offline_test.stdout",
+      "sha256": "fca940a903153f588cdeb1e0232c79346bd4fed418e24c433c2e17f7a067b684",
+      "match": true
+    },
+    {
+      "path": "runtime.bin",
+      "sha256": "dd120a325b3bfa1a8215b38a36bc4ed35b70c1e032f7f7762effd0b9c0660712",
+      "match": true
+    },
+    {
+      "path": "runtime.hex",
+      "sha256": "61cf081d79aed57ddddaa83d282b9a7c2eacc550c8aee6af95a5fd0858a966f0",
+      "match": true
+    },
+    {
+      "path": "samples_selection.json",
+      "sha256": "8d95ce240f6dc151532ec4c067c1f078a7ed2b6f6c8926d9a9121491aa872854",
+      "match": true
+    },
+    {
+      "path": "socketguard.py",
+      "sha256": "3a4a5a5d79d5ae7f3b25aa4379d2e9cb018a157b921bd92c17ee34fabb4a7531",
+      "match": true
+    },
+    {
+      "path": "solc-input.json",
+      "sha256": "4e775b98bca7b4c8916702acf2531697c6ae885eb28df76ab76c719298aaf6a7",
+      "match": true
+    },
+    {
+      "path": "solc-output.json",
+      "sha256": "00aa2856ad38126970d4fd52fe00b7a309131499acf3dd92003e8b83a6fddf0d",
+      "match": true
+    },
+    {
+      "path": "storageLayout.json",
+      "sha256": "0a6d79b590be8bab200d86250ea4d8dc6dc51501cea136d30cdadcbd0012a4a5",
+      "match": true
+    },
+    {
+      "path": "artifact-source/ArbExecutorTwoHookHarness.sol",
+      "sha256": "b17c811828f3a5112c1cfe3c64403dc94bbe29e0bc4d4a50ee065bdedd00384c",
+      "match": true
+    },
+    {
+      "path": "artifact-source/ExecSimArbV4.sol",
+      "sha256": "0dbd5295164e1fc475fd92d6e9745d8f3cce1632b019407d45df0630347430bb",
+      "match": true
+    }
+  ],
+  "original_mock_pass_claim": 7,
+  "root_reject_reasons": [
+    "all6eth_call data0x, no executeArbN encoded call",
+    "7mock cases only Python set/constant comparisons, no EVM or real runner negative case",
+    "unbounded resp.read before size check",
+    "no response id matching or actual chain/sync/history admission enforcement",
+    "JSON-RPC error only printed and processing continues; exception break then return0",
+    "no raw request/response persistence, only hashes; outputsummary w overwrites",
+    "no enforced32call/20min/nice/memory/oom/disk guard",
+    "claimed no EOA restriction and economic executability not proven"
+  ],
+  "home_simulation_started": false,
+  "actual_home_rpc": 0,
+  "my_profit": "UNKNOWN",
+  "hook_behavior": "claims retained pending raw and implementation verification",
+  "compiled_test_harness_only": true,
+  "report_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-behavior-stateoverride-prep-r1-20261015T133807Z/evidence-20261015T133807Z"
+}

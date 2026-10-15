@@ -1,0 +1,22 @@
+[
+  {
+    "path": "ROOT-AUTHOR-MATERIAL-INTAKE.json",
+    "sha256": "bfbf961d63747842c6a472b4161744dd88904522ef3e07498ce89e7facab8b3d",
+    "bytes": 601
+  },
+  {
+    "path": "REQUEST-CN.md",
+    "sha256": "c1a27eb18cdb89f4bfd1e51601729118d2a1fd7445e9c5dbc4d66d3703e08625",
+    "bytes": 1175
+  },
+  {
+    "path": "USER-DEPLOY-CONSENT-DRAFT-PENDING.md",
+    "sha256": "ede4cca81b767261644c45476936411c82dde7f8de7ca6a0e84ad17dad0d6e9e",
+    "bytes": 1355
+  },
+  {
+    "path": "binding-expectations.json",
+    "sha256": "4fbfac60b87077609e314a0c6928f99237ebe6bd917b09032340c8c3c2a287d3",
+    "bytes": 19172
+  }
+]

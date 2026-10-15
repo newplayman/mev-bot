@@ -1,0 +1,20 @@
+{
+  "task": "RH-T192-FULL-COORDINATOR-NONAUTHOR-HIGH",
+  "model": "gemini-3.8-flash-high",
+  "reason": "tier1 13:48 and13:56 explicitly require one high review of T192 fix and full coordinator signer-boundary replay",
+  "actual_pid": 47110,
+  "wrapper_pid": 47101,
+  "launcher_pid": 47100,
+  "guard_pids": [
+    47114,
+    47115
+  ],
+  "hard_guard_pid": 47116,
+  "deadline": "2026-10-15T14:15:32.698077+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T192-FULL-COORDINATOR-NONAUTHOR-HIGH-20261015T135732Z.md",
+  "spec_sha256": "c44f15b2b7970e2d6d2b552a66f48f2da4e7524c066a6914debe5a7cf6624507",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t192-final-review-dispatch-20261015T135732Z/job",
+  "new_rpc": 0
+}

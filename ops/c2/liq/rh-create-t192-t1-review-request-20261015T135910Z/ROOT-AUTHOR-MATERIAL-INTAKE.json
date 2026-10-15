@@ -1,0 +1,20 @@
+{
+  "source86_all_match": true,
+  "author_log15_raw_original_bytes_all_match": true,
+  "boundary_transaction_fields": {
+    "chainId": 4663,
+    "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+    "gas": 4165346,
+    "maxFeePerGas": 60120000,
+    "maxPriorityFeePerGas": 0,
+    "nonce": 318,
+    "to_absent": true,
+    "value": 0
+  },
+  "log_sha256": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+  "independent_review_pending": true,
+  "new_rpc": 0,
+  "sign": false,
+  "send": false
+}

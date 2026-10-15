@@ -1,0 +1,20 @@
+{
+  "task": "RH-HOOK-TWO-STATEOVERRIDE-ACTUAL-CALL-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "medium first delivery had empty calldata and comparison-only tests; one quality high R2",
+  "actual_pid": 50214,
+  "wrapper_pid": 50205,
+  "launcher_pid": 50204,
+  "guard_pids": [
+    50233,
+    50234
+  ],
+  "hard_guard_pid": 50235,
+  "deadline": "2026-10-15T14:19:12.936413+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HOOK-TWO-STATEOVERRIDE-ACTUAL-CALL-QUALITY-R2-20261015T140112Z.md",
+  "spec_sha256": "ed6daa58eb203738769614c84de4856432bb00485758ab37699ba2157fdce2a3",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-stateoverride-actual-call-quality-r2-20261015T140112Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-stateoverride-actual-call-quality-r2-20261015T140112Z/evidence-20261015T140112Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-stateoverride-r2-dispatch-20261015T140112Z/job",
+  "new_rpc": 0
+}
