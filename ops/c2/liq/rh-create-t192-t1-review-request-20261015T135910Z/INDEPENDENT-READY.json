@@ -1,0 +1,18 @@
+{
+  "stage": "create",
+  "candidate_source_sha256": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+  "source_manifest_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+  "independent_wrapper": "ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/review.json",
+  "independent_wrapper_sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+  "independent_raw_sha256": "77a47f49c538e3b1b46826255bb16bd5c217482089a898691f6b561db5deab6f",
+  "dispatch_sha256": "761a7f7e6ea64d9a38ba8ffc5cdd30b95b0690fa059266c49521b6c62652d2ab",
+  "executor_pid": 47110,
+  "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid47110-dispatchb6e8ce33cb74c2a1",
+  "review_scope": "T192 directed diff and T178 fifteen real raw responses replaying complete CREATE coordinator to recording-only signer boundary. No key/sign/send/network. Production qualification and user execution remain separate. Invariants inherited unchanged.",
+  "source86": true,
+  "raw15_and_root2_replay": true,
+  "level1_status": "AWAIT_NEW_T1_REVIEW",
+  "qualification_manifest_status": "NOT_FROZEN_UNTIL_TWO_ROLES_COMMITTED",
+  "new_rpc": 0,
+  "sender_remaining": 31
+}

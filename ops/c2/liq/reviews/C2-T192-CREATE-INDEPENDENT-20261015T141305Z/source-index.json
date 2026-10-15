@@ -1,0 +1,87 @@
+[
+  {
+    "path": "security-scan.json",
+    "sha256": "d9f785407bb3c16d59d885f7ae81930938474d96d0e38daae876ee50da78bab2",
+    "bytes": 424
+  },
+  {
+    "path": "diff.patch",
+    "sha256": "ef10607f875189430886e420fc4979cf99f9237bf9eff82e3ba8ab63cd99b982",
+    "bytes": 11574
+  },
+  {
+    "path": "raw-review.json",
+    "sha256": "77a47f49c538e3b1b46826255bb16bd5c217482089a898691f6b561db5deab6f",
+    "bytes": 8279
+  },
+  {
+    "path": "REPORT-RAW.md",
+    "sha256": "df8efe4eb8fd587fc6eac7d61876bdf345e7846576c6784dcefef6562e98f4a4",
+    "bytes": 1677
+  },
+  {
+    "path": "source-sha-manifest.json",
+    "sha256": "6ab3d69cbc7c64308d9595d925ab806b1b987d49761ee77796cbf8ca6270fb96",
+    "bytes": 32646
+  },
+  {
+    "path": "regression.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "path": "bundle.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "path": "dispatch.json",
+    "sha256": "761a7f7e6ea64d9a38ba8ffc5cdd30b95b0690fa059266c49521b6c62652d2ab",
+    "bytes": 772
+  },
+  {
+    "path": "raw-model-dispatch.json",
+    "sha256": "b6e8ce33cb74c2a14547c4b3f241ae551cc472ec637fc04bafc37f8460053422",
+    "bytes": 1144
+  },
+  {
+    "path": "bundle.stdout",
+    "sha256": "470089a58a4f17be87f24ed27d692e259daa9e19438a016bf4d8bcd47407bfa9",
+    "bytes": 49
+  },
+  {
+    "path": "raw-verification.json",
+    "sha256": "80ed76b203cde3e349d5fa65e9d317f5c25959cdd80326c187cb4caf53be71fb",
+    "bytes": 13758
+  },
+  {
+    "path": "regression.stderr",
+    "sha256": "404a0e3ffed244214f26b593f4a5067f49c14fd8df3c7fb5e8f46d9e6f606d45",
+    "bytes": 13649
+  },
+  {
+    "path": "regression.stdout",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "review.json",
+    "sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+    "bytes": 2310
+  },
+  {
+    "path": "bundle.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl",
+    "sha256": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+    "bytes": 6911
+  },
+  {
+    "path": "executor-output.log",
+    "sha256": "f54a5bc2a97ae8fe1a7395ddd0a19805b71781b720ad0a524db18baf56bd8448",
+    "bytes": 7373
+  }
+]

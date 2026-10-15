@@ -1,0 +1,181 @@
+--- a/create_entrypoint.py
++++ b/create_entrypoint.py
+@@ -386,7 +386,8 @@
+     result['prepared_max_fee_per_gas_wei']=pre['max_fee_per_gas']
+     result['effective_max_fee_per_gas_wei']=tx['maxFeePerGas']
+     result['effective_cost_wei']=decision['effective_cost_wei']
+-    result['pre_sign_proof']=write_pre_sign_proof(out,stage='create',current={'chain_id':nw.CHAIN_ID,'prepared_nonce':latest,'prepared_max_fee_per_gas_wei':pre['max_fee_per_gas'],'effective_max_fee_per_gas_wei':tx['maxFeePerGas'],'gas_limit':pre['gas_limit'],'effective_cost_wei':decision['effective_cost_wei'],'fresh':dict(fresh.__dict__),'fresh_gate':decision,'unsigned_tx':result['unsigned_tx']},rules={'fee_cap_formula':'min(prepared_max_fee_per_gas_wei,3*latest_base_fee_wei)','cost_formula':'gas_limit*effective_max_fee_per_gas_wei'},review={'stage_qualification':quals},rpc=rpc)
++    fresh_snapshot=dict(fresh)
++    result['pre_sign_proof']=write_pre_sign_proof(out,stage='create',current={'chain_id':nw.CHAIN_ID,'prepared_nonce':latest,'prepared_max_fee_per_gas_wei':pre['max_fee_per_gas'],'effective_max_fee_per_gas_wei':tx['maxFeePerGas'],'gas_limit':pre['gas_limit'],'effective_cost_wei':decision['effective_cost_wei'],'fresh':fresh_snapshot,'fresh_gate':decision,'unsigned_tx':result['unsigned_tx']},rules={'fee_cap_formula':'min(prepared_max_fee_per_gas_wei,3*latest_base_fee_wei)','cost_formula':'gas_limit*effective_max_fee_per_gas_wei'},review={'stage_qualification':quals},rpc=rpc)
+     proof_path=Path(result['pre_sign_proof']['path'])
+     if hash_file(proof_path)!=result['pre_sign_proof']['sha256']:raise RunBlocked('PRE_SIGN_PROOF_SHA_CHANGED')
+     proof_body=json.loads(proof_path.read_text())
+--- a/early-smoke-config.json
++++ b/early-smoke-config.json
+@@ -2,7 +2,7 @@
+   "chain_id": 4663,
+   "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+   "files": {
+-    "create_entrypoint.py": "87b25113ad5d7f01af75bb9433b5e415fe0409d2efb60d6e8735110b059ddf3a",
++    "create_entrypoint.py": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+     "early_smoke.py": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+     "early_smoke_entry.py": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+     "head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+--- a/runtime-config.json
++++ b/runtime-config.json
+@@ -10,7 +10,7 @@
+     "smoke": 30000000000000
+   },
+   "files": {
+-    "entrypoint": "87b25113ad5d7f01af75bb9433b5e415fe0409d2efb60d6e8735110b059ddf3a",
++    "entrypoint": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+     "head_gate_policy": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+     "initcode": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+     "ledger_rebuild": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+--- a/SOURCE-MANIFEST-T036-ABI-FINAL-R7.json
++++ b/SOURCE-MANIFEST-T036-ABI-FINAL-R7.json
+@@ -113,6 +113,11 @@
+       "size_bytes": 9678
+     },
+     {
++      "path": "T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl",
++      "sha256": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
++      "size_bytes": 6911
++    },
++    {
+       "path": "UTC-REBUILD-READONLY-RPC-PLAN-R4.json",
+       "sha256": "79159bd2d0903465deefc0bed3ce99941cb6df7b94b6d9c29cf0387bb20ebbc6",
+       "size_bytes": 3820
+@@ -149,12 +154,12 @@
+     },
+     {
+       "path": "create_entrypoint.py",
+-      "sha256": "87b25113ad5d7f01af75bb9433b5e415fe0409d2efb60d6e8735110b059ddf3a",
+-      "size_bytes": 44924
++      "sha256": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
++      "size_bytes": 44949
+     },
+     {
+       "path": "early-smoke-config.json",
+-      "sha256": "c5af0eed118f08ffdcb52262ecb1a745c198e1cf5f2f00554f720615b0d70c1f",
++      "sha256": "aac095dca565fe4e95708eaa0a0d6352686af4adadcbe38af64755337a7b9277",
+       "size_bytes": 1531
+     },
+     {
+@@ -224,7 +229,7 @@
+     },
+     {
+       "path": "runtime-config.json",
+-      "sha256": "626971bce7de23b5512d8a8bf1ede086c85bea5773e14a5289f49595e146aa5d",
++      "sha256": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+       "size_bytes": 1501
+     },
+     {
+@@ -424,8 +429,8 @@
+     },
+     {
+       "path": "tests/test_t178_recorded_replay.py",
+-      "sha256": "acc812cd28a3a3c242dc74970a505d30622c6f7da6c2ef696295ebfa79b4a224",
+-      "size_bytes": 3808
++      "sha256": "d1c5cce3dff053a7ff7570d568df5128d4258f8def48cbae938eb2cd14867148",
++      "size_bytes": 8895
+     }
+   ],
+   "frozen_bindings": {
+@@ -444,5 +449,5 @@
+   "schema": "rh-t036-source-manifest/v2",
+   "self_sha_excluded": true,
+   "socket_guard_external_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t036-abi-completion-20261015T083020Z/socket-guard/sitecustomize.py",
+-  "source_closure_sha256": "8298a5bd97319a214c34c2f9b8a8a583a8931ea01637a6f4be054ab1497baf56"
++  "source_closure_sha256": "3456862331b520555b70a74397000ee5bf5ef2227f4c1c4a673c81fac3e241e3"
+ }
+--- a/tests/test_t178_recorded_replay.py
++++ b/tests/test_t178_recorded_replay.py
+@@ -2,6 +2,7 @@
+ import hashlib
+ import json
+ from pathlib import Path
++import tempfile
+ import unittest
+ 
+ import create_entrypoint as ce
+@@ -30,13 +31,13 @@
+                     actual.get('data')=='0x'+(ROOT/'initcode.bin').read_bytes().hex())
+             if request.get('method')!=row['method'] or not params_ok or response.get('id')!=request.get('id') or 'error' in response:
+                 raise AssertionError('T178_RAW_BINDING_MISMATCH:'+stem)
+-            self.rows.append((request,response))
++            self.rows.append((request,response,row,req,resp))
+     def latest_scope(self,limit=8):
+         if limit<7:raise AssertionError('T178_REPLAY_SCOPE_TOO_SMALL')
+         return self
+     def call(self,method,params):
+         if self.n>=len(self.rows):raise AssertionError('T178_REPLAY_EXHAUSTED')
+-        request,response=self.rows[self.n];self.n+=1
++        request,response,_,_,_=self.rows[self.n];self.n+=1
+         if request.get('method')!=method or request.get('params')!=params:
+             raise AssertionError(f'T178_REPLAY_REQUEST_ORDER_MISMATCH:{self.n}:{method}')
+         return response['result']
+@@ -63,4 +64,63 @@
+         self.assertTrue(decision['pass'],decision['reasons'])
+         self.assertFalse(any(k in decision for k in ('sign','send','key_read')))
+ 
++    def test_full_create_coordinator_stops_at_non_signing_signer_boundary(self):
++        rpc=RecordedReplay(); signer_observation={}; boundary_log=[]
++        class AcceptedQualification:
++            def check(self,stage):return {'state':'ACCEPT','reasons':[],'test_fixture':'qualification-only'}
++        class SignerBoundaryReached(Exception):pass
++        class RecordingSigner:
++            address=nw.EOA
++            def sign_transaction(self,tx):
++                signer_observation.update({'chainId':tx['chainId'],'nonce':tx['nonce'],'from':tx['from'],
++                    'to_absent':'to' not in tx,'value':tx['value'],'data_sha256':hashlib.sha256(bytes.fromhex(tx['data'][2:])).hexdigest(),
++                    'gas':tx['gas'],'maxFeePerGas':tx['maxFeePerGas'],'maxPriorityFeePerGas':tx['maxPriorityFeePerGas']})
++                raise SignerBoundaryReached('test stops before any signing operation')
++        temp=Path(tempfile.mkdtemp(prefix='t192-create-replay-',dir=ROOT/'test-artifacts'))
++        lock_path=temp/'wallet.lock';lock_path.touch();ledger_path=temp/'budget-ledger.jsonl';out=temp/'run-output';out.mkdir()
++        fixture_proof=nw.BootstrapProof('a'*64,'2026-10-15T00:00:00Z',318,'b'*64,0,(),
++            {'fixture':'T178-recorded-test-only'},'2026-10-15',0,0,2_000_000_000_000_000_000,318,
++            None,nw.REBUILD_PROGRAM_SHA,True)
++        coordinator=ce.CreateCoordinator(bootstrap=fixture_proof,
++            bundle=ce.FrozenBundle(ROOT/'ArbExecutorV3.sol',ROOT/'runtime.bin',ROOT/'initcode.bin',ROOT/'r2_sender.py',
++                entrypoint=ROOT/'create_entrypoint.py',native=ROOT/'native_wei.py',config=ROOT/'runtime-config.json'),
++            ledger=nw.NativeWeiLedger(ledger_path),lock_path=lock_path,stop_union=ce.StopUnion(paths=(temp/'absent-stop',)),
++            qualification=AcceptedQualification(),authorization_path=ROOT/'RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md',
++            signer_factory=lambda:RecordingSigner(),submit_transport=None,source_runtime_path=ROOT/'runtime.bin',
++            initcode_path=ROOT/'initcode.bin',now=lambda:'2026-10-15T13:17:00Z',
++            lock_factory=lambda:nw.WalletLock(lock_path,test_only=True))
++        try: run_result=coordinator.run(mode='live',out=out,rpc=rpc,stage='create')
++        except SignerBoundaryReached: pass
++        else: self.fail('CREATE_COORDINATOR_DID_NOT_REACH_SIGNER_BOUNDARY:'+json.dumps({'rpc_calls':rpc.n,'ledger_exists':ledger_path.exists(),'result':run_result},default=str))
++        self.assertEqual(rpc.n,15)
++        self.assertEqual(signer_observation,{'chainId':nw.CHAIN_ID,'nonce':318,'from':nw.EOA,
++            'to_absent':True,'value':0,'data_sha256':nw.INITCODE_SHA,'gas':4165346,
++            'maxFeePerGas':60120000,'maxPriorityFeePerGas':0})
++        events=nw.parse_jsonl(ledger_path.read_bytes())
++        self.assertEqual([x['event'] for x in events],['bootstrap','reserve','unknown'])
++        self.assertFalse((out/'submit-audit.jsonl').exists())
++        proof_paths=list(out.glob('pre-sign-proof-*.json'));self.assertEqual(len(proof_paths),1)
++        proof_body=json.loads(proof_paths[0].read_text());current=proof_body['current']
++        self.assertIsInstance(current['fresh'],dict)
++        self.assertEqual(current['fresh_gate']['effective_max_fee_per_gas_wei'],signer_observation['maxFeePerGas'])
++        self.assertEqual(current['unsigned_tx']['maxFeePerGas'],signer_observation['maxFeePerGas'])
++        for i,(request,response,row,req,resp) in enumerate(rpc.rows,1):
++            boundary_log.append({'event':'recorded_rpc_replay','attempt':i,'method':row['method'],
++                'request_path':f'test-fixtures/T178-recorded-rpc/{i:02d}-request.raw',
++                'request_sha256':hashlib.sha256(req).hexdigest(),
++                'response_path':f'test-fixtures/T178-recorded-rpc/{i:02d}-response.raw',
++                'response_sha256':hashlib.sha256(resp).hexdigest(),'result_type':type(response['result']).__name__})
++        boundary_log.extend([
++            {'event':'coordinator_start','mode':'live','stage':'create','bundle_verified':True,'data_gates_pass':True,
++                'test_qualification_fixture':'ACCEPT','temporary_lock':True,'temporary_ledger':True},
++            {'event':'pre_sign_proof','exists':True,'fresh_snapshot_type':'dict','proof_fee_matches_transaction':True},
++            {'event':'pre_sign_gate','pass':True,'prepared_nonce':318,'prepared_max_fee_per_gas_wei':60420000,
++                'latest_base_fee_wei':20040000,'effective_max_fee_per_gas_wei':60120000,'effective_cost_wei':250420601520000},
++            {'event':'temporary_ledger_events','events':[x['event'] for x in events]},
++            {'event':'signer_boundary','signer':'recording-only-no-key','transaction_fields':signer_observation,
++                'sign_operation_performed':False,'send_operation_performed':False,'network_used':False},
++        ])
++        log_path=ROOT/'T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl'
++        log_path.write_text(''.join(json.dumps(x,sort_keys=True,separators=(',',':'))+'\n' for x in boundary_log))
++
+ if __name__=='__main__':unittest.main(verbosity=2)

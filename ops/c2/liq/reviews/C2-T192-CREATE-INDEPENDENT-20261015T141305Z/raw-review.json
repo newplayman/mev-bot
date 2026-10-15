@@ -1,0 +1,210 @@
+{
+  "checks": {
+    "candidate_files_count": 10121,
+    "candidate_post_sha256_tree": "b57bb5b74a386cce97364ac5e02184aa14090a7f194dd66d3d6c047eb2b05384",
+    "candidate_pre_sha256_tree": "b57bb5b74a386cce97364ac5e02184aa14090a7f194dd66d3d6c047eb2b05384",
+    "candidate_untouched": true,
+    "fixed_pin_checks": [
+      {
+        "actual_sha256": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+        "expected_sha256": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+        "file": "create_entrypoint.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "expected_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "file": "head_gate.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+        "expected_sha256": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+        "file": "early_smoke.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+        "expected_sha256": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+        "file": "runtime-config.json",
+        "matched": true
+      },
+      {
+        "actual_sha256": "aac095dca565fe4e95708eaa0a0d6352686af4adadcbe38af64755337a7b9277",
+        "expected_sha256": "aac095dca565fe4e95708eaa0a0d6352686af4adadcbe38af64755337a7b9277",
+        "file": "early-smoke-config.json",
+        "matched": true
+      },
+      {
+        "actual_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+        "expected_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+        "file": "SOURCE-MANIFEST-T036-ABI-FINAL-R7.json",
+        "matched": true
+      }
+    ],
+    "invariant_checks": [
+      {
+        "actual_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+        "delta_bytes": 0,
+        "expected_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+        "file": "native_wei.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "delta_bytes": 0,
+        "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "file": "r2_sender.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+        "delta_bytes": 0,
+        "expected_sha256": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+        "file": "early_smoke.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "delta_bytes": 0,
+        "expected_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "file": "head_gate.py",
+        "matched": true
+      },
+      {
+        "actual_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "delta_bytes": 0,
+        "expected_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "file": "ArbExecutorV3.sol",
+        "matched": true
+      },
+      {
+        "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "delta_bytes": 0,
+        "expected_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "file": "runtime.bin",
+        "matched": true
+      },
+      {
+        "actual_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "delta_bytes": 0,
+        "expected_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "file": "initcode.bin",
+        "matched": true
+      }
+    ],
+    "manifest_all_pass": true,
+    "manifest_closure_actual": "3456862331b520555b70a74397000ee5bf5ef2227f4c1c4a673c81fac3e241e3",
+    "manifest_closure_match": true,
+    "manifest_entries_count": 86,
+    "modified_files": [
+      {
+        "candidate_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+        "control_sha256": "f7506f946288effc6d2bb24fb0828b61aca710048693a68e7d557ab7ac7c9eff",
+        "path": "SOURCE-MANIFEST-T036-ABI-FINAL-R7.json"
+      },
+      {
+        "candidate_sha256": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+        "control_sha256": "87b25113ad5d7f01af75bb9433b5e415fe0409d2efb60d6e8735110b059ddf3a",
+        "path": "create_entrypoint.py"
+      },
+      {
+        "candidate_sha256": "aac095dca565fe4e95708eaa0a0d6352686af4adadcbe38af64755337a7b9277",
+        "control_sha256": "c5af0eed118f08ffdcb52262ecb1a745c198e1cf5f2f00554f720615b0d70c1f",
+        "path": "early-smoke-config.json"
+      },
+      {
+        "candidate_sha256": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+        "control_sha256": "626971bce7de23b5512d8a8bf1ede086c85bea5773e14a5289f49595e146aa5d",
+        "path": "runtime-config.json"
+      },
+      {
+        "candidate_sha256": "d1c5cce3dff053a7ff7570d568df5128d4258f8def48cbae938eb2cd14867148",
+        "control_sha256": "acc812cd28a3a3c242dc74970a505d30622c6f7da6c2ef696295ebfa79b4a224",
+        "path": "tests/test_t178_recorded_replay.py"
+      }
+    ],
+    "modified_files_count": 5,
+    "raw_verification_all_pass": true,
+    "raw_verification_count": 15,
+    "regression_all_pass": true,
+    "regression_exit_code": 0,
+    "regression_tests_ran": 85,
+    "replay_log_sha256": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+    "replay_log_sha_match": true,
+    "replay_metrics": {
+      "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "data_sha_match": true,
+      "delta_cost_wei": 0,
+      "delta_gas": 0,
+      "delta_maxFeePerGas": 0,
+      "delta_nonce": 0,
+      "delta_rpc_calls": 0,
+      "effective_cost_wei": 250420601520000,
+      "expected_cost_wei": 250420601520000,
+      "expected_data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "expected_gas": 4165346,
+      "expected_ledger_events": [
+        "bootstrap",
+        "reserve",
+        "unknown"
+      ],
+      "expected_maxFeePerGas": 60120000,
+      "expected_nonce": 318,
+      "expected_rpc_calls": 15,
+      "fresh_snapshot_type": "dict",
+      "gas": 4165346,
+      "maxFeePerGas": 60120000,
+      "n_rpc_calls": 15,
+      "network_used": false,
+      "nonce": 318,
+      "proof_fee_matches_transaction": true,
+      "send_operation_performed": false,
+      "sign_operation_performed": false,
+      "temporary_ledger_events": [
+        "bootstrap",
+        "reserve",
+        "unknown"
+      ],
+      "to_absent": true,
+      "value": 0
+    },
+    "security_checks": {
+      "all_clean": true,
+      "candidate_untouched": true,
+      "diff_clean": true,
+      "diff_violations_count": 0,
+      "production_wallets_untouched": true,
+      "runtime_network_used": false,
+      "runtime_send_performed": false,
+      "runtime_sign_performed": false,
+      "zero_real_rpc_used": true,
+      "zero_ssh_used": true
+    },
+    "smoke_bundle_pass": true
+  },
+  "metadata": {
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "conversation_id": "e8b6f731-c564-4547-943f-4f68c00144ec",
+    "duration_seconds": 7.088,
+    "model_agent": "agy gemini-3.8-flash-high",
+    "reviewer_role": "independent_non_author_high",
+    "reviewer_uuid": "UNKNOWN",
+    "script_pid": 55194,
+    "timestamp_utc": "2026-10-15T14:06:53Z"
+  },
+  "production_authorized": false,
+  "schema": "rh-t192-independent-high-review/v1",
+  "tasks": {
+    "candidate_tree_untouched": "PASS",
+    "security_scan": "PASS",
+    "task1_code_diff_and_invariants": "PASS",
+    "task2_15_raw_verification": "PASS",
+    "task3_recorded_replay_execution": "PASS",
+    "task4_signer_boundary_and_ledger": "PASS",
+    "task5_manifest_86_closure_and_tests": "PASS",
+    "task6_inheritance_coverage_and_safety": "PASS"
+  },
+  "verdict": "ACCEPT",
+  "verdict_scope": "code diff + recorded replay full boundary only"
+}

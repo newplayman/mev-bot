@@ -1,0 +1,17 @@
+{
+  "checks": {
+    "all_clean": true,
+    "candidate_untouched": true,
+    "diff_clean": true,
+    "diff_violations_count": 0,
+    "production_wallets_untouched": true,
+    "runtime_network_used": false,
+    "runtime_send_performed": false,
+    "runtime_sign_performed": false,
+    "zero_real_rpc_used": true,
+    "zero_ssh_used": true
+  },
+  "clean": true,
+  "diff_violations": [],
+  "schema": "rh-t192-security-scan/v1"
+}

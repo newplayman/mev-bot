@@ -1,0 +1,65 @@
+# T192 定向独审独立审计报告 (Non-Author High 首轮独审)
+
+本轮审计严格按照一级授权与规范独立完成，离线实际运行测试与回放，原候选目录一字未改。所有判据由实际运行数据与哈希对比动态拼装生成。
+
+---
+
+### 一、 核心审计元信息与审签结论
+
+- **审签角色**：独立非作者模型代理
+- **模型执行器**：`agy gemini-3.8-flash-high`（会话 ID: `e8b6f731-c564-4547-943f-4f68c00144ec`）
+- **审签脚本 PID**：`55194`（与模型代理分开标识）
+- **Reviewer UUID**：`UNKNOWN`（非作者，不得伪填签名布尔或存活 PID 闸）
+- **作者 UUID**：`01a13b70-334d-7e31-b459-41195823c178`（记录于 manifest）
+- **总裁决**：`ACCEPT`
+  - **裁决范围**：仅限 `code diff + recorded replay full boundary only`（代码差异与录制回放全边界范围）
+  - **生产授权状态**：`False`（生产资格 manifest 与新 level1 绑定须由 root 另组，本报告不构成生产授权）
+- **退化状态标记**：`DEGENERATE = False`（15 组 raw、86 项清单文件、85 项回归用例均完整执行，无除零或小样本退化）
+
+---
+
+### 二、 逐项任务审计结果 (PASS / FAIL / UNKNOWN)
+
+| 任务项 | 状态 | 实测数值与差值对比 | 判定依从 |
+| :--- | :---: | :--- | :--- |
+| **Task 1: 代码 Diff 与不变性** | **PASS** | 改动文件数 = 5，未授权改动 = 0（差值: 0）；7 项核心文件逐字比对 SHA 差值 = 0 字节；6 项固定 SHA 全匹配 | 仅 `fresh.__dict__` 改为 `dict(fresh)`，两 config 仅 entrypoint pin 变更，manifest 重冻 |
+| **Task 2: 15 Raw 逐项核验** | **PASS** | 候选 vs 外置原件 vs 根索引 SHA/id/method/params 吻合数 = 15/15（差值: 0）；estimateGas initcode SHA = `789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d`（差值: 0） | 15 组请求响应完全对齐，无 error 字段 |
+| **Task 3: 完整回放离线执行** | **PASS** | RPC 回放调用数 = 15/15（差值: 0）；未触达 submit factory/transport；临时 lock 与 ledger 均在独立测试目录 | 独立沙箱副本执行，不触碰生产锁/账本 |
+| **Task 4: 签名器边界与账本** | **PASS** | nonce = 318（差值: 0），gas = 4165346（差值: 0），maxFeePerGas = 60120000（差值: 0），cost = 250420601520000 wei（差值: 0），value = 0，to_absent = True；fresh 类型 = dict；账本事件 = `['bootstrap', 'reserve', 'unknown']`；sign/send/network = False | 替身无 key，记录 tx 字段即抛停止信号；回放日志 SHA 与作者完全匹配 |
+| **Task 5: 86 项清单与回归测试** | **PASS** | 清单项数 = 86/86（不匹配: 0）；闭包 SHA256 = `3456862331b520555b70a74397000ee5bf5ef2227f4c1c4a673c81fac3e241e3`（差值: 0）；实测执行测试数 = 85（预期 >= 85，耗时: 4.548s，exit: 0）；Smoke/FrozenBundle.verify = PASS | 完整离线回归覆盖，实测计数真实上报 |
+| **Task 6: 继承覆盖与安全隔离** | **PASS** | 覆盖余额正例与 nonce/fee 拒例；无新增真实结算 RPC；新增 diff 风险指令数 = 0（差值: 0）；原候选目录前后指纹一致 | 0 联网 / 0 SSH / 0 真实 RPC / 候选目录一字未改 |
+
+---
+
+### 三、 关键固定 SHA-256 核验明细
+
+1. `create_entrypoint.py`: `8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed`（匹配: True）
+2. `head_gate.py`: `5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac`（匹配: True）
+3. `early_smoke.py`: `0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0`（匹配: True）
+4. `runtime-config.json`: `9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424`（匹配: True）
+5. `early-smoke-config.json`: `aac095dca565fe4e95708eaa0a0d6352686af4adadcbe38af64755337a7b9277`（匹配: True）
+6. `SOURCE-MANIFEST-T036-ABI-FINAL-R7.json`: `61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d`（匹配: True）
+7. 实测生成回放日志 `T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl`: `6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83`（与作者预期匹配: True）
+8. 原候选目录全树指纹（测试前后比对）：
+   - 审计前指纹：`b57bb5b74a386cce97364ac5e02184aa14090a7f194dd66d3d6c047eb2b05384`（文件数: 10121）
+   - 审计后指纹：`b57bb5b74a386cce97364ac5e02184aa14090a7f194dd66d3d6c047eb2b05384`（文件数: 10121）
+   - 原候选目录一字未改: `True`
+
+---
+
+### 四、 审计产物交付清单
+
+所有交付文件已固化于唯一授权写目录 `evidence-20261015T135732Z/` 下：
+
+- 独立审查结果：[review.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/review.json)
+- 代码变更补丁：[diff.patch](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/diff.patch)
+- 安全扫描记录：[security-scan.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/security-scan.json)
+- 源 SHA 清单审计：[source-sha-manifest.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/source-sha-manifest.json)
+- 15 Raw 逐项核验：[raw-verification.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/raw-verification.json)
+- 边界回放实测日志：[T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl)
+- 原始测试标准输出：[T192-full-regression.stdout](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/T192-full-regression.stdout)
+- 原始测试标准错误（Ran 85 tests）：[T192-full-regression.stderr](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/T192-full-regression.stderr)
+- 原始测试退出码：[T192-full-regression.exit](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/T192-full-regression.exit)
+- SmokeBundle 输出：[T192-smoke-bundle.stdout](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/T192-smoke-bundle.stdout)
+- SmokeBundle 退出码：[T192-smoke-bundle.exit](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/T192-smoke-bundle.exit)
+- 简明报告（<=30 行）：[REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t192-full-coordinator-nonauthor-high-20261015T135732Z/evidence-20261015T135732Z/REPORT.md)
