@@ -1,0 +1,11 @@
+{
+  "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-parent26-bound-replay-20261015T124710Z",
+  "remote_pkg": "/data2/liq-m4-parent26-bound-pkg-20261015T124710Z",
+  "remote_out": "/data2/liq-m4-parent26-bound-run-20261015T124710Z",
+  "source_files_n": 83,
+  "new_rpc": 0,
+  "nonce_balance_numeric_checks": 26,
+  "cache_values_unchanged": true,
+  "packet_sha256": "2bfa224b9adc9832886ce5b4526e04273723ecd7533f02cabaf88ed45e9ebc70",
+  "binary_sha256": "75d2acc30f829c88632f3b0eb937881f298717c81fafc93bbd7c31203d4854e9"
+}

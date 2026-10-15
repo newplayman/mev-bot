@@ -1,0 +1,887 @@
+{
+  "utc": "2026-10-15T12:43:58.954254+00:00",
+  "raw": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-parent26-capture-20261015T124057Z/fetched/raw",
+  "logical_rpc": 43,
+  "response_bytes": 337615,
+  "all_raw_id_sha_verified": 43,
+  "topics_from_offline_keccak": {
+    "0xd78ad95fa46c994b6551d0da85fc275fe613ce37657fb8d5e3d130840159d822": "V2",
+    "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67": "V3",
+    "0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f": "V4",
+    "0x19b47279256b2a23a1665c810c8d55a1758940ee09377d4f8d26497a3577dc83": "PancakeV3"
+  },
+  "topic_signatures": {
+    "V2": "Swap(address,uint256,uint256,uint256,uint256,address)",
+    "V3": "Swap(address,address,int256,int256,uint160,uint128,int24)",
+    "V4": "Swap(bytes32,address,int128,int128,uint160,uint128,int24,uint24)",
+    "PancakeV3": "Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)"
+  },
+  "worker_wrong_v3_topic": "0xc42079f94a6350d7e6235f29174924f9d505051e2f50f93f3091513399929e73",
+  "worker_census_rejected": true,
+  "census": {
+    "81714821": {
+      "block": 81714821,
+      "tx_population": 16,
+      "swaps_by_event_abi": {
+        "V3": 5,
+        "V2": 1,
+        "V4": 1
+      },
+      "swap_event_n": 7,
+      "swap_tx_n": 5,
+      "heavy_by_swap_event_ge5": true,
+      "heavy_by_swap_tx_ge5": true,
+      "raw_receipts_id": 11,
+      "raw_response_sha256": "92713d8b9d5e1da17f99441f5b0020e4c373caddc3189df511673398c53f9c39"
+    },
+    "81718038": {
+      "block": 81718038,
+      "tx_population": 8,
+      "swaps_by_event_abi": {
+        "V2": 1,
+        "V3": 2
+      },
+      "swap_event_n": 3,
+      "swap_tx_n": 2,
+      "heavy_by_swap_event_ge5": false,
+      "heavy_by_swap_tx_ge5": false,
+      "raw_receipts_id": 12,
+      "raw_response_sha256": "3905fefc76295017ab0483eab29740f21129de44772b0c664da9517d77eeef39"
+    },
+    "81718214": {
+      "block": 81718214,
+      "tx_population": 24,
+      "swaps_by_event_abi": {
+        "V4": 5,
+        "V2": 1,
+        "V3": 8
+      },
+      "swap_event_n": 14,
+      "swap_tx_n": 10,
+      "heavy_by_swap_event_ge5": true,
+      "heavy_by_swap_tx_ge5": true,
+      "raw_receipts_id": 13,
+      "raw_response_sha256": "f356eb5e7dc0adc3d3373947cbf613a522ac78cbe2c28f990e1ae2c1faca136b"
+    },
+    "81718894": {
+      "block": 81718894,
+      "tx_population": 12,
+      "swaps_by_event_abi": {
+        "V2": 4,
+        "V3": 2
+      },
+      "swap_event_n": 6,
+      "swap_tx_n": 3,
+      "heavy_by_swap_event_ge5": true,
+      "heavy_by_swap_tx_ge5": false,
+      "raw_receipts_id": 14,
+      "raw_response_sha256": "2bbb6a1871e0141699c0e17d3cdd15165c2a48c3f338a3098acf6facc34b8e0f"
+    },
+    "88403609": {
+      "block": 88403609,
+      "tx_population": 45,
+      "swaps_by_event_abi": {
+        "V2": 1,
+        "V3": 8,
+        "V4": 1
+      },
+      "swap_event_n": 10,
+      "swap_tx_n": 7,
+      "heavy_by_swap_event_ge5": true,
+      "heavy_by_swap_tx_ge5": true,
+      "raw_receipts_id": 15,
+      "raw_response_sha256": "67ffd2221d1b7857e5e88de262686f87a48522572df104e3537368ce2377853f"
+    },
+    "88456450": {
+      "block": 88456450,
+      "tx_population": 16,
+      "swaps_by_event_abi": {
+        "V2": 1,
+        "V3": 4,
+        "V4": 2
+      },
+      "swap_event_n": 7,
+      "swap_tx_n": 5,
+      "heavy_by_swap_event_ge5": true,
+      "heavy_by_swap_tx_ge5": true,
+      "raw_receipts_id": 16,
+      "raw_response_sha256": "50ce22cafac098af70164b6eb2616c7be0da0735267ab57362ca253f59e08d4e"
+    }
+  },
+  "G1_admitted_n": 5,
+  "old5_heavy_by_swap_events": 4,
+  "old5_heavy_by_swap_transactions": 3,
+  "candidate_88456450_status": "PARENT_RAW_READY_PENDING_PACKET_BIND_AND_FROZEN_REPLAY",
+  "parent_field_evidence": {
+    "0x0000000000000000000000000000000000000000": {
+      "balance": {
+        "value": "0x45c46134f0dc4d68",
+        "request": {
+          "id": 17,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x0000000000000000000000000000000000000000",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":17,\"result\":\"0x45c46134f0dc4d68\"}",
+        "response_sha256": "9b962f5eb2679c48b20927431bc305248a2cde2b4319890e7a3376c67548b38d"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 18,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x0000000000000000000000000000000000000000",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":18,\"result\":\"0x0\"}",
+        "response_sha256": "68fe819151a3cc5bf5d644f051cc45d51e114eb21b839dffe95917fa5565ffd8"
+      }
+    },
+    "0x0000000000000000000000000000000000000064": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 19,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x0000000000000000000000000000000000000064",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":19,\"result\":\"0x0\"}",
+        "response_sha256": "ef6d78568fe8076fe81b879903e963a14f2f81a1ffb36499a3441f639d58f361"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 20,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x0000000000000000000000000000000000000064",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":20,\"result\":\"0x0\"}",
+        "response_sha256": "2de95544880f603f6115c8fcc0a844e0ee1deba10ada3c1928997666367ac930"
+      }
+    },
+    "0x0000000000000000000000000000000000000071": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 21,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x0000000000000000000000000000000000000071",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":21,\"result\":\"0x0\"}",
+        "response_sha256": "3bbaa087d5cf757f25b4f0ecbf548a095c47d5df85792f072d1bee9f3cf46e10"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 22,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x0000000000000000000000000000000000000071",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":22,\"result\":\"0x0\"}",
+        "response_sha256": "23ac2634cfd8c9d95ad45358c56a0ebac48c8300f2d09480414d5e3e792c99f0"
+      }
+    },
+    "0x0000000000000000000000000000000000000072": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 23,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x0000000000000000000000000000000000000072",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":23,\"result\":\"0x0\"}",
+        "response_sha256": "473270b26018719100394a360e3c31adfd41855a2520cccf356c86d9e6da9244"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 24,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x0000000000000000000000000000000000000072",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":24,\"result\":\"0x0\"}",
+        "response_sha256": "b31d092f401a6f458f370833bb834fafc68adbad75a09ac8f3faf3c3ed80d15d"
+      }
+    },
+    "0x00000000000000000000000000000000000a4b05": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 25,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x00000000000000000000000000000000000a4b05",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":25,\"result\":\"0x0\"}",
+        "response_sha256": "8a5d5aa0743da8b76fb8f55a4ec85145c402d7524dc9de959df5e8e8fd023ffc"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 26,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x00000000000000000000000000000000000a4b05",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":26,\"result\":\"0x0\"}",
+        "response_sha256": "4f1ab40ddc0dfda4165a950a2325f1f31dffa598fb5fc77f3644b387a72f6783"
+      }
+    },
+    "0x0000f90827f1c53a10cb7a02335b175320002935": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 27,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x0000f90827f1c53a10cb7a02335b175320002935",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":27,\"result\":\"0x0\"}",
+        "response_sha256": "ed6f9dc3c1852163279aeb254c4075f71a02b91549cf575b14654e261fcebd8e"
+      },
+      "nonce": {
+        "value": "0x1",
+        "request": {
+          "id": 28,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x0000f90827f1c53a10cb7a02335b175320002935",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":28,\"result\":\"0x1\"}",
+        "response_sha256": "43468aac6738ef6c19b856dfa49a695693c9c1d26990386cef35829d90510fa2"
+      }
+    },
+    "0x4d9b54ebe2fb49906ac704493d9b4237cd726869": {
+      "balance": {
+        "value": "0x1ebc9b7d61b7d47",
+        "request": {
+          "id": 29,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x4d9b54ebe2fb49906ac704493d9b4237cd726869",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":29,\"result\":\"0x1ebc9b7d61b7d47\"}",
+        "response_sha256": "68b34635554d73cb8b671bd16f8823c2240559766f0cbabcac3f799f16ca9aa6"
+      },
+      "nonce": {
+        "value": "0x11ef",
+        "request": {
+          "id": 30,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x4d9b54ebe2fb49906ac704493d9b4237cd726869",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":30,\"result\":\"0x11ef\"}",
+        "response_sha256": "17b37fb813af2cca06ead653bba7f2babd831aec2e21034671ee390f9bdc263c"
+      }
+    },
+    "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 31,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":31,\"result\":\"0x0\"}",
+        "response_sha256": "d94658f7bd62870b793e55a2310db03373e935c63c11d248bca4bc859a99b84f"
+      },
+      "nonce": {
+        "value": "0x1",
+        "request": {
+          "id": 32,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":32,\"result\":\"0x1\"}",
+        "response_sha256": "f4d073d2f6f8a82a951db9b4eca8b9c40b1ba01ff97eb1097276d337f6239349"
+      }
+    },
+    "0xa4b00000000000000000000000000000000000f6": {
+      "balance": {
+        "value": "0x35919368f49c10",
+        "request": {
+          "id": 33,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0xa4b00000000000000000000000000000000000f6",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":33,\"result\":\"0x35919368f49c10\"}",
+        "response_sha256": "c5fea97d0af20de1dc8127a6bc01c2641913898bd7f5a413aa292479e764db47"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 34,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0xa4b00000000000000000000000000000000000f6",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":34,\"result\":\"0x0\"}",
+        "response_sha256": "013a970387f908767ddf8fb36f0f5bf2c6307334f4b42e47f78c56d779c79cbf"
+      }
+    },
+    "0xa4b000000000000000000073657175656e636572": {
+      "balance": {
+        "value": "0x7768480ad6d151e",
+        "request": {
+          "id": 35,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0xa4b000000000000000000073657175656e636572",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":35,\"result\":\"0x7768480ad6d151e\"}",
+        "response_sha256": "b430d8b4fc3e41aa5902240b70463f6a7a3a0d396d28e2b674e84ad2943e206f"
+      },
+      "nonce": {
+        "value": "0x0",
+        "request": {
+          "id": 36,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0xa4b000000000000000000073657175656e636572",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":36,\"result\":\"0x0\"}",
+        "response_sha256": "a4502a497f53c278bc0c7e3383d094f57002f09e3185db264dbe129af4cd09f4"
+      }
+    },
+    "0xa4b05fffffffffffffffffffffffffffffffffff": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 37,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0xa4b05fffffffffffffffffffffffffffffffffff",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":37,\"result\":\"0x0\"}",
+        "response_sha256": "e1b61be772d20717c4935c821347fc6e5e92cb11c5423762892ff40913a73b7b"
+      },
+      "nonce": {
+        "value": "0x1",
+        "request": {
+          "id": 38,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0xa4b05fffffffffffffffffffffffffffffffffff",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":38,\"result\":\"0x1\"}",
+        "response_sha256": "693e16a48542dfeeec7011c52e3341351b88734f3e79f6277f35a214a5bca7ff"
+      }
+    },
+    "0xb2758d690f046ff79620b6b80a224b7b8a56a679": {
+      "balance": {
+        "value": "0xf60ef61b09d103",
+        "request": {
+          "id": 39,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0xb2758d690f046ff79620b6b80a224b7b8a56a679",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":39,\"result\":\"0xf60ef61b09d103\"}",
+        "response_sha256": "bdd60b254447b7e0d19aefd87311b200991caef0ec9accbf4f03f44da127e5a2"
+      },
+      "nonce": {
+        "value": "0xc52db",
+        "request": {
+          "id": 40,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0xb2758d690f046ff79620b6b80a224b7b8a56a679",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":40,\"result\":\"0xc52db\"}",
+        "response_sha256": "9429e22be1ed14ce08ab8ff503b6acb108dceedf68739a5a0168fcf23172db9b"
+      }
+    },
+    "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e": {
+      "balance": {
+        "value": "0x0",
+        "request": {
+          "id": 41,
+          "jsonrpc": "2.0",
+          "method": "eth_getBalance",
+          "params": [
+            "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":41,\"result\":\"0x0\"}",
+        "response_sha256": "9f57081f1f03e3bd5abf3819c3769e2c7e149f25ed65730433dfcda05c95f943"
+      },
+      "nonce": {
+        "value": "0x1",
+        "request": {
+          "id": 42,
+          "jsonrpc": "2.0",
+          "method": "eth_getTransactionCount",
+          "params": [
+            "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e",
+            "0x545bd01"
+          ]
+        },
+        "response_raw": "{\"jsonrpc\":\"2.0\",\"id\":42,\"result\":\"0x1\"}",
+        "response_sha256": "232d3c5ffae1c27fcf2ee357eafeabae4064d579ef40673d047b7c4cabd30406"
+      }
+    }
+  },
+  "audit": [
+    {
+      "id": 1,
+      "method": "eth_chainId",
+      "params": [],
+      "sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+    },
+    {
+      "id": 2,
+      "method": "eth_syncing",
+      "params": [],
+      "sha256": "4dc44832053e9105861c4c06cc86c4546b1d67ed64216597cd8fc4b28ac535b8"
+    },
+    {
+      "id": 3,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "latest",
+        false
+      ],
+      "sha256": "f9ee274f20ac3ee3bf8bdad9bcba23207c2def161075e376c2fe7f6932ba2453"
+    },
+    {
+      "id": 4,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x4dede85",
+        false
+      ],
+      "sha256": "6773e93a6f9bc6c3c9035aab1049a5a9da9ab44878705a5ba2e874458a290751"
+    },
+    {
+      "id": 5,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x4deeb16",
+        false
+      ],
+      "sha256": "e4d38b23dc5e429c16e0bf2692a1f659f83a2aadafc509205f57aba9d255a59a"
+    },
+    {
+      "id": 6,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x4deebc6",
+        false
+      ],
+      "sha256": "abf9c79e25c3e24c721e8f00572ea1595f09daa9332caab9a2406df8ada8201f"
+    },
+    {
+      "id": 7,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x4deee6e",
+        false
+      ],
+      "sha256": "855773e0101f8bfcaec5cafe42a0f7e908ca01d2589924f62671af9c2a7b813d"
+    },
+    {
+      "id": 8,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x544ee99",
+        false
+      ],
+      "sha256": "d9385f27e5d6e763c505e2f405f709fe606e2c854f16d0075bab03c11fd7d9f8"
+    },
+    {
+      "id": 9,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x545bd02",
+        false
+      ],
+      "sha256": "25565f1094c683a3c7d6eda2dacd5e9b0f847cb3cfc48f371465b983afdc5b93"
+    },
+    {
+      "id": 10,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x545bd01",
+        false
+      ],
+      "sha256": "3905ae19d9add8b8bab90fecbeb6ae9241fbfe41917bfcbe3a1d3b94e581cd18"
+    },
+    {
+      "id": 11,
+      "method": "eth_getBlockReceipts",
+      "params": [
+        "0x4dede85"
+      ],
+      "sha256": "92713d8b9d5e1da17f99441f5b0020e4c373caddc3189df511673398c53f9c39"
+    },
+    {
+      "id": 12,
+      "method": "eth_getBlockReceipts",
+      "params": [
+        "0x4deeb16"
+      ],
+      "sha256": "3905fefc76295017ab0483eab29740f21129de44772b0c664da9517d77eeef39"
+    },
+    {
+      "id": 13,
+      "method": "eth_getBlockReceipts",
+      "params": [
+        "0x4deebc6"
+      ],
+      "sha256": "f356eb5e7dc0adc3d3373947cbf613a522ac78cbe2c28f990e1ae2c1faca136b"
+    },
+    {
+      "id": 14,
+      "method": "eth_getBlockReceipts",
+      "params": [
+        "0x4deee6e"
+      ],
+      "sha256": "2bbb6a1871e0141699c0e17d3cdd15165c2a48c3f338a3098acf6facc34b8e0f"
+    },
+    {
+      "id": 15,
+      "method": "eth_getBlockReceipts",
+      "params": [
+        "0x544ee99"
+      ],
+      "sha256": "67ffd2221d1b7857e5e88de262686f87a48522572df104e3537368ce2377853f"
+    },
+    {
+      "id": 16,
+      "method": "eth_getBlockReceipts",
+      "params": [
+        "0x545bd02"
+      ],
+      "sha256": "50ce22cafac098af70164b6eb2616c7be0da0735267ab57362ca253f59e08d4e"
+    },
+    {
+      "id": 17,
+      "method": "eth_getBalance",
+      "params": [
+        "0x0000000000000000000000000000000000000000",
+        "0x545bd01"
+      ],
+      "sha256": "9b962f5eb2679c48b20927431bc305248a2cde2b4319890e7a3376c67548b38d"
+    },
+    {
+      "id": 18,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x0000000000000000000000000000000000000000",
+        "0x545bd01"
+      ],
+      "sha256": "68fe819151a3cc5bf5d644f051cc45d51e114eb21b839dffe95917fa5565ffd8"
+    },
+    {
+      "id": 19,
+      "method": "eth_getBalance",
+      "params": [
+        "0x0000000000000000000000000000000000000064",
+        "0x545bd01"
+      ],
+      "sha256": "ef6d78568fe8076fe81b879903e963a14f2f81a1ffb36499a3441f639d58f361"
+    },
+    {
+      "id": 20,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x0000000000000000000000000000000000000064",
+        "0x545bd01"
+      ],
+      "sha256": "2de95544880f603f6115c8fcc0a844e0ee1deba10ada3c1928997666367ac930"
+    },
+    {
+      "id": 21,
+      "method": "eth_getBalance",
+      "params": [
+        "0x0000000000000000000000000000000000000071",
+        "0x545bd01"
+      ],
+      "sha256": "3bbaa087d5cf757f25b4f0ecbf548a095c47d5df85792f072d1bee9f3cf46e10"
+    },
+    {
+      "id": 22,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x0000000000000000000000000000000000000071",
+        "0x545bd01"
+      ],
+      "sha256": "23ac2634cfd8c9d95ad45358c56a0ebac48c8300f2d09480414d5e3e792c99f0"
+    },
+    {
+      "id": 23,
+      "method": "eth_getBalance",
+      "params": [
+        "0x0000000000000000000000000000000000000072",
+        "0x545bd01"
+      ],
+      "sha256": "473270b26018719100394a360e3c31adfd41855a2520cccf356c86d9e6da9244"
+    },
+    {
+      "id": 24,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x0000000000000000000000000000000000000072",
+        "0x545bd01"
+      ],
+      "sha256": "b31d092f401a6f458f370833bb834fafc68adbad75a09ac8f3faf3c3ed80d15d"
+    },
+    {
+      "id": 25,
+      "method": "eth_getBalance",
+      "params": [
+        "0x00000000000000000000000000000000000a4b05",
+        "0x545bd01"
+      ],
+      "sha256": "8a5d5aa0743da8b76fb8f55a4ec85145c402d7524dc9de959df5e8e8fd023ffc"
+    },
+    {
+      "id": 26,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x00000000000000000000000000000000000a4b05",
+        "0x545bd01"
+      ],
+      "sha256": "4f1ab40ddc0dfda4165a950a2325f1f31dffa598fb5fc77f3644b387a72f6783"
+    },
+    {
+      "id": 27,
+      "method": "eth_getBalance",
+      "params": [
+        "0x0000f90827f1c53a10cb7a02335b175320002935",
+        "0x545bd01"
+      ],
+      "sha256": "ed6f9dc3c1852163279aeb254c4075f71a02b91549cf575b14654e261fcebd8e"
+    },
+    {
+      "id": 28,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x0000f90827f1c53a10cb7a02335b175320002935",
+        "0x545bd01"
+      ],
+      "sha256": "43468aac6738ef6c19b856dfa49a695693c9c1d26990386cef35829d90510fa2"
+    },
+    {
+      "id": 29,
+      "method": "eth_getBalance",
+      "params": [
+        "0x4d9b54ebe2fb49906ac704493d9b4237cd726869",
+        "0x545bd01"
+      ],
+      "sha256": "68b34635554d73cb8b671bd16f8823c2240559766f0cbabcac3f799f16ca9aa6"
+    },
+    {
+      "id": 30,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x4d9b54ebe2fb49906ac704493d9b4237cd726869",
+        "0x545bd01"
+      ],
+      "sha256": "17b37fb813af2cca06ead653bba7f2babd831aec2e21034671ee390f9bdc263c"
+    },
+    {
+      "id": 31,
+      "method": "eth_getBalance",
+      "params": [
+        "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+        "0x545bd01"
+      ],
+      "sha256": "d94658f7bd62870b793e55a2310db03373e935c63c11d248bca4bc859a99b84f"
+    },
+    {
+      "id": 32,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+        "0x545bd01"
+      ],
+      "sha256": "f4d073d2f6f8a82a951db9b4eca8b9c40b1ba01ff97eb1097276d337f6239349"
+    },
+    {
+      "id": 33,
+      "method": "eth_getBalance",
+      "params": [
+        "0xa4b00000000000000000000000000000000000f6",
+        "0x545bd01"
+      ],
+      "sha256": "c5fea97d0af20de1dc8127a6bc01c2641913898bd7f5a413aa292479e764db47"
+    },
+    {
+      "id": 34,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xa4b00000000000000000000000000000000000f6",
+        "0x545bd01"
+      ],
+      "sha256": "013a970387f908767ddf8fb36f0f5bf2c6307334f4b42e47f78c56d779c79cbf"
+    },
+    {
+      "id": 35,
+      "method": "eth_getBalance",
+      "params": [
+        "0xa4b000000000000000000073657175656e636572",
+        "0x545bd01"
+      ],
+      "sha256": "b430d8b4fc3e41aa5902240b70463f6a7a3a0d396d28e2b674e84ad2943e206f"
+    },
+    {
+      "id": 36,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xa4b000000000000000000073657175656e636572",
+        "0x545bd01"
+      ],
+      "sha256": "a4502a497f53c278bc0c7e3383d094f57002f09e3185db264dbe129af4cd09f4"
+    },
+    {
+      "id": 37,
+      "method": "eth_getBalance",
+      "params": [
+        "0xa4b05fffffffffffffffffffffffffffffffffff",
+        "0x545bd01"
+      ],
+      "sha256": "e1b61be772d20717c4935c821347fc6e5e92cb11c5423762892ff40913a73b7b"
+    },
+    {
+      "id": 38,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xa4b05fffffffffffffffffffffffffffffffffff",
+        "0x545bd01"
+      ],
+      "sha256": "693e16a48542dfeeec7011c52e3341351b88734f3e79f6277f35a214a5bca7ff"
+    },
+    {
+      "id": 39,
+      "method": "eth_getBalance",
+      "params": [
+        "0xb2758d690f046ff79620b6b80a224b7b8a56a679",
+        "0x545bd01"
+      ],
+      "sha256": "bdd60b254447b7e0d19aefd87311b200991caef0ec9accbf4f03f44da127e5a2"
+    },
+    {
+      "id": 40,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb2758d690f046ff79620b6b80a224b7b8a56a679",
+        "0x545bd01"
+      ],
+      "sha256": "9429e22be1ed14ce08ab8ff503b6acb108dceedf68739a5a0168fcf23172db9b"
+    },
+    {
+      "id": 41,
+      "method": "eth_getBalance",
+      "params": [
+        "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e",
+        "0x545bd01"
+      ],
+      "sha256": "9f57081f1f03e3bd5abf3819c3769e2c7e149f25ed65730433dfcda05c95f943"
+    },
+    {
+      "id": 42,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e",
+        "0x545bd01"
+      ],
+      "sha256": "232d3c5ffae1c27fcf2ee357eafeabae4064d579ef40673d047b7c4cabd30406"
+    },
+    {
+      "id": 43,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x545bd01",
+        false
+      ],
+      "sha256": "71519d42b79017f0f5cdca2e741d299d9af4b3e66e6768a664eabfd7c0cea7ea"
+    }
+  ],
+  "new_sender_rpc": 0,
+  "sender_remaining": 31,
+  "network_new_feed": false
+}

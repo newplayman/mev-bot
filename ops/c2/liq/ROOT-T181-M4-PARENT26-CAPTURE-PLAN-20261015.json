@@ -1,0 +1,20 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-strict-r2-20261015T121828Z/evidence-20261015T121828Z",
+  "tools_dir": "/data2/liq-m4-parent26-tools-20261015T124057Z",
+  "remote": "/data2/liq-m4-parent26-raw-20261015T124057Z",
+  "source_sha256": {
+    "collector.py": "9691bf99b32f69f5698ab5a76afa7e4be43769fa5d19d7cb2a6662141de47594",
+    "manifest.json": "8d2df51a4de812ac83bfadfd42f7fed0449df214dba13be115ba3c1cf345f295",
+    "INVENTORY-INDEX.json": "7b8d05854f57cab113f884af38e502200e2a2c638ff9081188869d83e504bad6",
+    "SHA256SUMS": "52160e466dd2b79397663903349acfecfdbb60e8615a059ef05c6b8a0dbc3cc7",
+    "collector.patch": "0976544393a25ab4fa29f5ef5e6474dd15bce1baa2df2ecb2c0440a0421f04e9"
+  },
+  "logical_plan": 43,
+  "logical_hard_cap": 48,
+  "family_aggregate_rps_max": 3,
+  "single_job_delay_sec": 0.35,
+  "endpoint": "http://127.0.0.1:8547",
+  "new_sender_RPC": 0,
+  "sender_remaining": 31,
+  "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-parent26-capture-20261015T124057Z"
+}

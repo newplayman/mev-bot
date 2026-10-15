@@ -1,0 +1,13 @@
+[DONE] M4新增第6个有效块，重块按Swap事件口径5；总体G1仍UNKNOWN。
+- 88456450新packet 2bfa224b…绑定真实26父字段与16完整receipt；原cache值只做数值核对，未改值，代码不变。
+- AMD新/data2/liq-m4-parent26-bound-run-20261015T124710Z实际rc0，同冻结75d2acc3二进制、83包源SHA起跑核。
+- 真回放结果9d40b862…：Qualified、cache miss0、receipt状态差0、oracle3槽 MATCH；trigger前缀indices0/1/2。
+- 连续span1594254ns（1.594254ms）；分段decode422830/apply49359/quote46026/ABI10751/test签名+恢复1003725ns。
+- 分段和1532691≤连续span；根核原JSON/原stdout、结果SHA、槽值数值等、真实raw字段26/26；不凭exit0。
+- CPU已当前只读核Intel Xeon E5-2686 v4 @2.30GHz；AMD保守上界，非i4i实测。
+- 新块全块Swap事件7、含Swap交易5；当前n6，按Swap事件≥5重块5；按含Swap交易≥5重块4（并列不混用）。
+- 采集器错V3 topic/漏V4统计被根纠正，原采集raw保留；新报告以离线keccak ABI计数为准。
+- 重块属性来自整块；性能段仍为逐触发增量段。总n6<20，driver本批单事件汇总NOT_EVALUATED，不升G1终判。
+- 回放只用chain0测试签名/INERT_TO、candidate_for_send=false，0真钱key/广播/新feed；本次回放0RPC，发送机余31不动。
+- 根证ROOT-T182-M4-SIXTH-SAMPLE-ACCEPTANCE-20261015.json，原件codex-t2/c2liq/root-m4-parent26-bound-replay-20261015T124710Z。
+- 下一步空槽用已有receipt缓存筛同支持池对的14个不同真实候选；不先加n/不扩执行器。
