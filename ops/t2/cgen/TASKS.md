@@ -244,3 +244,5 @@
 - T202：[BLOCKED] controller最后独审47898 fixed driver根hash抄漏6字符、suite0/14/exit1；原raw64位自洽，按09:55终止条款直接B终态/不再修重跑。新SHA仅scope已证。续assembler非作者high51003/51002至10:07:27Z，OUT DATA/s1-crash-evidence-r2-independent-lq6u9c28，0RPC/单槽/observer停。
 
 - T203：[DONE] 一级更正driver仅hash，非作者high53818新8dfa实际14/14+3raw/告警/startup stop一次，T202 B撤回/窄修离线PASS；试跑审阅包已落，observer停待用户批准。assembler51003仅6fixture通过/真C0。下一修后全函数0RPC trace high57576/57575至10:16:07Z，单槽、不改钱码、不用24。
+
+- T204：[BLOCKED] 修后trace57576实因自造fixture缺rpc_endpoints/oracle，未到readonly，sign/send=-1应UNKNOWN，拒real barrier/零请求全预算判词。第二质量high61134/61133至10:20:31Z，OUT DATA/s1-post-routefix-trace-r2-dhvb7r6x，只修fixture不修钱码，2轮封顶/24封存/0生产RPC。

@@ -386,3 +386,5 @@
 - T202：controller验收因root driver短hash在suite前退出，0/14；按最后裁决B收口不再修，原raw无损/observer停。assembler独审high51003在跑，0生产RPC。
 
 - T203：controller8dfa非作者14/14与3真账raw通过，待用户试跑批准/observer停；assembler独立6fixture通过/真C0。修后S1只读预算trace high57576在跑/0生产RPC。
+
+- T204：S1 trace首轮fixture字段缺/预算UNKNOWN，high61134第二轮只修隔离fixture，不改sender/不花24；observer停待用户批试跑。
