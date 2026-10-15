@@ -1,0 +1,68 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-native-col5-20261015T100931Z/evidence-20261015T100931Z",
+  "sha_checks": [
+    {
+      "file": "native-evidence-schema.json",
+      "expected": "bbb89611912da5ced3e1c434b09c2b545ca5ccc8d05a2d29aff1415e73db0553",
+      "actual": "bbb89611912da5ced3e1c434b09c2b545ca5ccc8d05a2d29aff1415e73db0553",
+      "match": true
+    },
+    {
+      "file": "test_exit",
+      "expected": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "actual": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "match": true
+    },
+    {
+      "file": "test_stdout.txt",
+      "expected": "e149af795dda92736de0fdf08c6d8041b122cfdc0b030d4b76cae9480dc07831",
+      "actual": "e149af795dda92736de0fdf08c6d8041b122cfdc0b030d4b76cae9480dc07831",
+      "match": true
+    },
+    {
+      "file": "pkg/adapter_col5.py",
+      "expected": "a34d4c33c55695b2f14e4aa734a85b4a59e401bb65d5a08bff5912306cb1044b",
+      "actual": "a34d4c33c55695b2f14e4aa734a85b4a59e401bb65d5a08bff5912306cb1044b",
+      "match": true
+    },
+    {
+      "file": "pkg/native_column5.py",
+      "expected": "ac0abd884060f8297d6ef0e82c5e3b540bd7516dbc8d8727aab9f14ef60fcf5c",
+      "actual": "ac0abd884060f8297d6ef0e82c5e3b540bd7516dbc8d8727aab9f14ef60fcf5c",
+      "match": true
+    },
+    {
+      "file": "pkg/test_native_column5.py",
+      "expected": "89358ccbd6927facb757a804ac7c7ac1e57da72b378d851fd52fd2e96f718fc6",
+      "actual": "89358ccbd6927facb757a804ac7c7ac1e57da72b378d851fd52fd2e96f718fc6",
+      "match": true
+    }
+  ],
+  "banned_destructive_calls": [],
+  "original_test_exit": "0\n",
+  "root_counter_exit": 0,
+  "root_counter": {
+    "counter_is_synthetic_test_only": true,
+    "unverified_arbitrary_sha_status": "VERIFIED",
+    "fabricated_source_index_match": true,
+    "fabricated_request_response_bound": true,
+    "tx_trace_value_mismatch_result": {
+      "native_complete": true,
+      "native_in_wei": 0,
+      "native_out_wei": 0,
+      "tx_value_counted": 256,
+      "error": null
+    },
+    "missing_trace_values_result": {
+      "native_complete": true,
+      "native_in_wei": 0,
+      "native_out_wei": 0,
+      "tx_value_counted": 0,
+      "error": null
+    }
+  },
+  "evidence_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t156-col5-intake-20261015T102313Z",
+  "r1_verdict": "REJECT_TRUE_PROVENANCE_AND_NATIVE_COMPLETE_CLAIMS",
+  "amounts_still_withheld": true,
+  "new_rpc": 0
+}

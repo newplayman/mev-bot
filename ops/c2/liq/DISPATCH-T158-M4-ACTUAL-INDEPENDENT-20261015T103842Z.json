@@ -1,0 +1,20 @@
+{
+  "tag": "20261015T103842Z",
+  "label": "M4-SPARE-ACTUAL-REPLAY-NONAUTHOR-HIGH",
+  "launcher_pid": 84657,
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-SPARE-ACTUAL-REPLAY-NONAUTHOR-HIGH-20261015T103842Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-actual-independent-20261015T103842Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-actual-independent-20261015T103842Z/evidence-20261015T103842Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-actual-independent-20261015T103842Z",
+  "deadline_utc": "2026-10-15T10:56:42.451444+00:00",
+  "reason": "用户分级验收C类非作者high抽核实际新增样本，非第3轮质量修复",
+  "worker_rpc_budget": 0,
+  "actual_executor_pid": 84664,
+  "wrapper_pid": 84658,
+  "model": "gemini-3.8-flash-high",
+  "guards": [
+    84917,
+    84918
+  ],
+  "hard_guard_pid": 84919
+}

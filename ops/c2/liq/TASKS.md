@@ -882,3 +882,13 @@
 - 2026-10-15T10:12:10.060647+00:00 T154闭合：10:03明确取消本线AB同题，root只TERM actual50091/ppid50082/comm agy，原件保留0RPC；新native第5列56930不是恢复AB。T148 high41570 REJECT根复现活PID死锁+无关活PID可过、旧pin必拒；纠正旧行号及PID1 false/子目录笼统误报，问题一次报一级、0真PF余46。7day R2 7/9 SHA与原14/19test0组件收(大carry全读/toy proof未闭，金额冻结)；M4 33SHA/4错hex拒→唯一high56860。n5/已证重0(5待核)，known2。REPORT-T154。
 
 - 2026-10-15T10:16:13.178429+00:00 T155一级10:14三项收口已记：t2新候选交付后唯一非作者high审审计链/新pin/有效fixture+原回归输出，再一次同SHA真实readonly(46内)；组件照收、不自动再循环/不指令t2。当前仅T037旧包，无新交付不重审；M4n5/重0已证(5待核)、56860/56930原窗，两active。REPORT-T155。
+
+- 2026-10-15T10:24:46.520749+00:00 T156 native col5 R1 56930核6SHA/原16tests0/禁删0，根3counter假SHA/矛盾value/缺value误complete拒真准入→唯一high R2 actual71894/w71885/guards[71900, 71901]/hard71902至2026-10-15T10:42:43.895511+00:00；0RPC/SSH/AB题，新原件链+未知值+流式adapter；C3真实抽核未齐/7day金额冻结，sender余46。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/col5-binding-r2-20261015T102443Z。
+
+- 2026-10-15T10:27:51.068974+00:00 T156 col5 R2首次71894 SSL EOF/grpc2/error b91b5979/exit3/OUT0不认完成，唯一同档high连接retry actual76052/w76043/guards[76056, 76057]/hard76058，原截止2026-10-15T10:42:43.895511+00:00不延时；再断报一级，不启非资金luna。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/col5-binding-r2-retry-20261015T102748Z。
+
+- 2026-10-15T10:33:40.726619+00:00 T157 新t2T038两源dd4981be/7be15403与manifest9ce38407共53SHA/7继承全同；一级最终三项非作者high actual81056/w81047/guards[81060, 81061]/hard81062至2026-10-15T10:51:37.898489+00:00，0workerRPC，审后同SHA一次真PF46内，不重组件/不自动循环/不指令t2。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t154-closeout-high-20261015T103337Z。
+
+- 2026-10-15T10:39:04.780955+00:00 T158 M4实际4事件核：88403609重复/88456450原1.500ms待非作者/另2UNKNOWN，暂n5重0已证(5待核)；新独立C类high actual84664/w84658/guards[84917, 84918]/hard84919至2026-10-15T10:56:42.451444+00:00，0RPC/SSH/编译，不算第3质量修；金额冻结/余46不动。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-actual-independent-20261015T103842Z。
+
+- 2026-10-15T10:39:49.861037+00:00 T156–T158：col5反例拒准入→唯一R2连接retry76052(10:42)；T154三项最终high81056(10:51)；M4真4回放2Qualified含1重复、88456450 1.500ms待high84664(10:56)，已证n5/重0已证(5待核)。known3，金额冻结/sender46未用，无feed/key/锁/签发。证REPORT-T156/T157/T158。

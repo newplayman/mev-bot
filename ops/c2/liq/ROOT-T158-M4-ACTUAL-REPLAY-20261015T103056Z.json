@@ -1,0 +1,81 @@
+{
+  "timestamp": "2026-10-15T10:39:49.861037+00:00",
+  "actual_exit": "0",
+  "actual_dir": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-spare-r2-actual-20261015T103056Z",
+  "events": [
+    {
+      "block": 88133879,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-spare-r2-actual-20261015T103056Z/remote-results/results/event-88133879-eb7c136eaed4.json",
+      "sha256": "40bf660beddc8586b47cda8c83e908381b57a83fc7e65651264dfe18c61397bd",
+      "revm_verdict": "UnknownExecutionSemantics { reason: \"registered route identity does not match this block/index/pools\" }",
+      "cache_miss_count": null,
+      "receipt_status_diff_n": null,
+      "slot_match_n": 3,
+      "slot_diff_n": 0,
+      "total_ns": 707793,
+      "segment_sum_ns": 683873,
+      "test_sign_status": "NOT_RUN",
+      "test_chain_id": null,
+      "recover_matches": null
+    },
+    {
+      "block": 88403609,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-spare-r2-actual-20261015T103056Z/remote-results/results/event-88403609-822618126150.json",
+      "sha256": "c9d40d07fdd20545f135b07a0cdb77c197b2305fd129c5a3f5fdd4d188cb163b",
+      "revm_verdict": "Qualified",
+      "cache_miss_count": 0,
+      "receipt_status_diff_n": 0,
+      "slot_match_n": 3,
+      "slot_diff_n": 0,
+      "total_ns": 1687182,
+      "segment_sum_ns": 1624652,
+      "test_sign_status": "TEST_ONLY_BENCH_SIGNATURE_RECOVERED",
+      "test_chain_id": 0,
+      "recover_matches": true
+    },
+    {
+      "block": 88456450,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-spare-r2-actual-20261015T103056Z/remote-results/results/event-88456450-7da81610220d.json",
+      "sha256": "f0310d85f9d099bc1510320bea6016732688ef333b0b66b99a0668f183974bdf",
+      "revm_verdict": "Qualified",
+      "cache_miss_count": 0,
+      "receipt_status_diff_n": 0,
+      "slot_match_n": 3,
+      "slot_diff_n": 0,
+      "total_ns": 1500000,
+      "segment_sum_ns": 1434645,
+      "test_sign_status": "TEST_ONLY_BENCH_SIGNATURE_RECOVERED",
+      "test_chain_id": 0,
+      "recover_matches": true
+    },
+    {
+      "block": 88770401,
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-spare-r2-actual-20261015T103056Z/remote-results/results/event-88770401-7845c7f001bd.json",
+      "sha256": "894f541c28bed10306c7a7f97d0678d89507293b9f4a05043a8b6c25ca859091",
+      "revm_verdict": "UnknownExecutionSemantics { reason: \"STATE_RANGE_INCOMPLETE\" }",
+      "cache_miss_count": null,
+      "receipt_status_diff_n": null,
+      "slot_match_n": 3,
+      "slot_diff_n": 0,
+      "total_ns": 867715,
+      "segment_sum_ns": 835661,
+      "test_sign_status": "NOT_RUN",
+      "test_chain_id": null,
+      "recover_matches": null
+    }
+  ],
+  "accepted_global_n": 5,
+  "new_block_88456450_pending_independent": true,
+  "duplicate_block": 88403609,
+  "heavy_verified": 0,
+  "heavy_population_unknown": 5,
+  "new_rpc": 0,
+  "sender_remaining_rpc": 46,
+  "independent_pid": 84664,
+  "notes": [
+    "171 requests/2494475 bytes source binding checked in root-verification.json",
+    "47 independent parent fields checked;70 other prestate-derived fields not independently reconstructed",
+    "88456450 quote12717 is not admitted as WETH/wei profit",
+    "1.500ms exact value comes from actual retained event; source uses event_start.elapsed; independent review pending"
+  ]
+}

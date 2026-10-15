@@ -1,0 +1,19 @@
+{
+  "label": "RH-7DAY-COL5-RAW-BINDING-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "第五列R1原件SHA与未知value三个根反例失败，唯一质量R2仍high；不重复已取消AB题",
+  "actual_executor_pid": 71894,
+  "wrapper_pid": 71885,
+  "launcher_pid": 71881,
+  "guards": [
+    71900,
+    71901
+  ],
+  "hard_guard_pid": 71902,
+  "deadline_utc": "2026-10-15T10:42:43.895511+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-col5-binding-r2-20261015T102443Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-col5-binding-r2-20261015T102443Z/evidence-20261015T102443Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/col5-binding-r2-20261015T102443Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-COL5-RAW-BINDING-QUALITY-R2-20261015T102443Z.md",
+  "worker_rpc_budget": 0
+}

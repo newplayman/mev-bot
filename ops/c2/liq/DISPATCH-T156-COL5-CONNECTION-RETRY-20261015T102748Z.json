@@ -1,0 +1,20 @@
+{
+  "label": "RH-7DAY-COL5-RAW-BINDING-R2-CONNECTION-RETRY",
+  "model": "gemini-3.8-flash-high",
+  "reason": "首次SSL EOF控制面失败同档唯一连接重试，原质量R2截止不延长",
+  "actual_executor_pid": 76052,
+  "wrapper_pid": 76043,
+  "launcher_pid": 76042,
+  "guards": [
+    76056,
+    76057
+  ],
+  "hard_guard_pid": 76058,
+  "deadline_utc": "2026-10-15T10:42:43.895511+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-col5-binding-r2-retry-20261015T102748Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-col5-binding-r2-retry-20261015T102748Z/evidence-20261015T102748Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/col5-binding-r2-retry-20261015T102748Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-COL5-RAW-BINDING-R2-CONNECTION-RETRY-20261015T102748Z.md",
+  "worker_rpc_budget": 0,
+  "prior_failed_executor_pid": 71894
+}
