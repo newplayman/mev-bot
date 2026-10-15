@@ -59,3 +59,4 @@
 | 2026-10-15T19:34Z | 第二单K1-7D agy2 flash/high accept-edits第1次9506/9699，与HOOK91461并行；真实7UTC日EXEC金额/笔数占比和竞争实体先验，实际测量不是胜率；短19:54Z | REPORT-C054-K1-7D-DISPATCH.md |
 | 2026-10-15T19:42Z | HOOK首轮有编译/37raw但无P对证与结果，记一次不达标；agy2 flash/high accept-edits第2次17004/17347至20:02Z接续，不重做聚合；K1-7D9506并行 | REPORT-C055-HOOK-M1-FIRST-ACCEPTANCE.md |
 | 2026-10-15T19:54Z | K1首轮经济学固定系数/竞争池误计被父级拒，空转daemon已核停未删pid；同任务不达标1，agy2 flash/high第2次28202/28382至20:14Z。HOOK17004并行 | REPORT-C056-K1-7D-FIRST-ACCEPTANCE.md |
+| 2026-10-15T20:02Z | HOOK-M1实证80P对证/30净正，1102raw全SHA/自己身份/N-1核过；父级纠正毛利当净额与竞品作上界，已测加权gross-floor$254.66/day，上界UNKNOWN。测量部分接受非实盘；K1-7D R2在途 | REPORT-C057-HOOK-M1-MEASURED-ACCEPTANCE.md |

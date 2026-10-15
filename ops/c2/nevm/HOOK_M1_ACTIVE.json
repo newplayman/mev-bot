@@ -21,5 +21,17 @@
   "first_saved_requests": 37,
   "first_saved_raw_sha_verified": true,
   "first_eth_call_count": 0,
-  "first_health_unlogged_count": "UNKNOWN"
+  "first_health_unlogged_count": "UNKNOWN",
+  "status": "PARTIAL_ACCEPTED_MEASURED_CAPACITY",
+  "final_audit_utc": "2026-10-15T20:02Z",
+  "samples": 128,
+  "p_pairs_verified": 80,
+  "net_positive_count": 30,
+  "weighted_positive_gross_usd_day": 270.8987756614547,
+  "weighted_positive_gross_minus_floor_usd_day": 254.66335485818993,
+  "unmeasured_samples": 6,
+  "full_upper_usd_day": "UNKNOWN",
+  "final_remote_dir": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2",
+  "final_remote_report": "C2-REPORT-HOOK-M1.md",
+  "final_remote_report_sha256": "493e1a4871037a6fb81d06746533a70da999eadff2fb31feb6cfd32e2a5efbc8"
 }
