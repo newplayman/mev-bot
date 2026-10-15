@@ -164,3 +164,5 @@
 - T162 2026-10-15T05:12:57.974456+00:00 [DONE] slot0候选55617e09/1a71e88clean，source/tests AST禁删0；缺REPORT/RESULT，root摘canonical tool末9/9含head12/12，仅部分。独立high78518/supervisor78517实派，至2026-10-15T05:20:06.107005+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-independent-g5wczuq6，单槽0网络/源paid闸不改；成本未知/生产停/24未动。
 
 - T163 2026-10-15T05:24:29.693033+00:00 [DONE] slot0独立78518原套件9+12/exit0与metaAST接受有限；自写扩展2次exit1/缺报告不采完整PASS。新实际paid/free重试链high92116/supervisor92115在途，至2026-10-15T05:31:54.092627+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-retry-runtime-trace-0ztuvg3b，0网络不改源码/单槽/R5最后209/24保留。
+
+- T164 2026-10-15T05:36:11.178964+00:00 [ESCALATE] 92116超时无runtime拒PASS；root实际receipt4次MC3=0/getLogs4/游标不动/ABI+192纠正假设。第二质量独立agyhigh6099/supervisor6098实派，OUT observer-receipt-route-independent-wp963iw8，05:39:49Z截止/单槽0网络；R5/24/生产未动。
