@@ -1,0 +1,171 @@
+{
+  "manifest_sha256": "eab56cc82d1cac8cad5f2b2ab3b8bfb963c681476e759e5f3edeb88dbd4a99c6",
+  "manifest_checked": 16,
+  "manifest_mismatches": [],
+  "source_sha256": "a965e1b85d0e69ae694148840bbde2b3b2216fbeb88a83bb2d4be36cb4a384f1",
+  "source_delete_scan": [],
+  "recall_rows": 53,
+  "sample3": [
+    {
+      "N": 88456637,
+      "n_minus_1": 88456636,
+      "path": [
+        "V4:Aa07A0>000000",
+        "V3:0Bd7D3>Aa07A0"
+      ],
+      "profit_evaluation": {
+        "local_gross_profit_wei": "853008521041529",
+        "profit_diff_wei": "-55453198661191",
+        "winner_net_profit_wei": "908461719702720"
+      },
+      "route_pools": [
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d"
+      ],
+      "rust_search_call": {
+        "cycles_returned": 86,
+        "latency_micros": 5245,
+        "limits": {
+          "max_cpu_micros": 20000,
+          "max_cycles_enumerated": 256,
+          "max_quote_points": 64,
+          "max_touched_pools": 64
+        },
+        "truncated": false
+      },
+      "sample_index": 0,
+      "touched_pools": [
+        "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73aa07a0e9209e16ac99708c3e"
+      ],
+      "tx": "0x0326c8a14490fe37e70d55bf98c9ec5b78c17ad8967d7b8e1d4c2ea783f224cf"
+    },
+    {
+      "N": 88367970,
+      "n_minus_1": 88367969,
+      "path": [
+        "V3:0Bd7D3>5fc536",
+        "V3:5fc536>0Bd7D3"
+      ],
+      "profit_evaluation": {
+        "local_gross_profit_wei": "260045278891111",
+        "profit_diff_wei": "31407955067898",
+        "winner_net_profit_wei": "228637323823213"
+      },
+      "route_pools": [
+        "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+      ],
+      "rust_search_call": {
+        "cycles_returned": 150,
+        "latency_micros": 5600,
+        "limits": {
+          "max_cpu_micros": 20000,
+          "max_cycles_enumerated": 256,
+          "max_quote_points": 64,
+          "max_touched_pools": 64
+        },
+        "truncated": false
+      },
+      "sample_index": 1,
+      "touched_pools": [
+        "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+      ],
+      "tx": "0x05219cfc010393b4904d8ca5bd52beb296c7431aa4399aa6add5d3c929cb5b16"
+    },
+    {
+      "N": 88887769,
+      "n_minus_1": 88887768,
+      "path": [
+        "V4:000000>7dbf38",
+        "V2:7dbf38>0Bd7D3"
+      ],
+      "profit_evaluation": {
+        "local_gross_profit_wei": "936744379765497",
+        "profit_diff_wei": "0",
+        "winner_net_profit_wei": "936744379765497"
+      },
+      "route_pools": [
+        "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+        "0x7b1fb27b472730d6bde5b857393acdb00af72d37"
+      ],
+      "rust_search_call": {
+        "cycles_returned": 2,
+        "latency_micros": 4728,
+        "limits": {
+          "max_cpu_micros": 20000,
+          "max_cycles_enumerated": 256,
+          "max_quote_points": 64,
+          "max_touched_pools": 64
+        },
+        "truncated": false
+      },
+      "sample_index": 2,
+      "touched_pools": [
+        "0x7b1fb27b472730d6bde5b857393acdb00af72d37",
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad737dbf38976f6d3b9c529e7d94"
+      ],
+      "tx": "0x0f7df8b81b8897223bde89629e30839aedd380344ab4bd280a57851dd9838faa"
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "lines": "264-265",
+      "raw": [
+        "        let best_amount_in = sim.and_then(|s| s.get(\"best_amountIn\")).and_then(|v| v.as_u64()).unwrap_or(0);",
+        "        let local_gross_profit = sim.and_then(|s| s.get(\"best_profit\")).and_then(|v| v.as_u64()).unwrap_or(0);",
+        ""
+      ],
+      "impact": "local profit copied from historical sim; no N-1 state to Rust quote evidence"
+    },
+    {
+      "id": "F2",
+      "lines": "347-352",
+      "raw": [
+        "    for record in &k1_records {",
+        "        let cls = record.get(\"cls\").and_then(|c| c.as_str()).unwrap();",
+        "        if cls == \"EXECUTABLE\" { continue; }",
+        "        // Non-EXEC candidates produce 0 executable opportunities",
+        "        let candidates_produced = 0;",
+        "        *false_positives_by_type.get_mut(cls).unwrap() += candidates_produced;",
+        "    }"
+      ],
+      "impact": "non-EXEC false positives hardcoded zero"
+    },
+    {
+      "id": "F3",
+      "lines": "181-185",
+      "raw": [
+        "    let limits = SearchLimits {",
+        "        max_touched_pools: 64,",
+        "        max_cycles_enumerated: 256,",
+        "        max_quote_points: 64,",
+        "        max_cpu_micros: 20000,",
+        "    };"
+      ],
+      "impact": "20000us exceeds discovery800us budget"
+    },
+    {
+      "id": "F4",
+      "lines": "240-246",
+      "raw": [
+        "        let found = cycles.iter().any(|c| {",
+        "            if c.len() == nlegs {",
+        "                let cycle_pools: HashSet<PoolId> = c.iter().map(|e| e.pool_id).collect();",
+        "                cycle_pools == expected_pools || cycle_pools.is_subset(&expected_pools)",
+        "            } else if nlegs == 4 && c.len() == 2 {",
+        "                let cycle_pools: HashSet<PoolId> = c.iter().map(|e| e.pool_id).collect();",
+        "                cycle_pools.is_subset(&expected_pools)",
+        "            } else {"
+      ],
+      "impact": "subset pools and 4-leg matched 2-leg weakens recall"
+    }
+  ],
+  "locked_log": "error: cannot create the lock file /data2/liq-g2-d-r2-20261015T192452Z/worktree/rh_discovery/Cargo.lock because --locked was passed to prevent this\nhelp: to generate the lock file without accessing the network, remove the --locked flag and use --offline instead.\n",
+  "offline_test_tail": "iling thiserror-impl v2.0.21\n   Compiling cfg-if v1.0.5\n   Compiling linux-raw-sys v0.12.1\n   Compiling bitflags v2.13.2\n   Compiling rh_quote v0.1.0 (/data2/liq-g2-d-r2-20261015T192452Z/worktree/rh_quote)\nwarning: unused variable: `min_net_profit_usd`\n   --> /data2/liq-g2-d-r2-20261015T192452Z/worktree/rh_quote/src/prescreen.rs:520:5\n    |\n520 |     min_net_profit_usd: f64,\n    |     ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_min_net_profit_usd`\n    |\n    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\n   Compiling once_cell v1.21.4\n   Compiling fastrand v2.5.0\nwarning: `rh_quote` (lib) generated 1 warning (run `cargo fix --lib -p rh_quote` to apply 1 suggestion)\n   Compiling rh_discovery v0.1.0 (/data2/liq-g2-d-r2-20261015T192452Z/worktree/rh_discovery)\n   Compiling tempfile v3.27.0\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.21s\n     Running unittests src/lib.rs (target/debug/deps/rh_discovery-6fdc9ade19f5af73)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/benchmark_timing.rs (target/debug/deps/benchmark_timing-f20c3e1a960ca745)\n\nrunning 1 test\n\n--- LATENCY BENCHMARK REPORT ---\nSamples (n): 200\np50: 213 us (0.213 ms)\np90: 218 us (0.218 ms)\np99: 251 us (0.251 ms)\nmax: 264 us (0.264 ms)\n--------------------------------\n\ntest test_timing_distribution ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s\n\n     Running tests/spec_1a_tests.rs (target/debug/deps/spec_1a_tests-77dd0f9be8a5583c)\n\nrunning 7 tests\ntest test_1_dynamic_new_ring_discovery ... ok\ntest test_3_lengths_and_directions ... ok\ntest test_4_deduplication_multi_touch ... ok\ntest test_2_touched_pool_locality ... ok\ntest test_5_guards_gap_reorg_epoch ... ok\ntest test_6_unsupported_hook_rejection ... ok\ntest test_7_search_limits_truncation ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests rh_discovery\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n",
+  "replay_log": "warning: unused variable: `min_net_profit_usd`\n   --> /data2/liq-g2-d-r2-20261015T192452Z/worktree/rh_quote/src/prescreen.rs:520:5\n    |\n520 |     min_net_profit_usd: f64,\n    |     ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_min_net_profit_usd`\n    |\n    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: `rh_quote` (lib) generated 1 warning (run `cargo fix --lib -p rh_quote` to apply 1 suggestion)\n   Compiling rh_discovery v0.1.0 (/data2/liq-g2-d-r2-20261015T192452Z/worktree/rh_discovery)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.68s\n     Running tests/k1_and_r5_replay.rs (target/debug/deps/k1_and_r5_replay-fe1f5ec90d08ec8b)\n\nrunning 1 test\n=== 1. Verifying SHA256 of Frozen Data Files ===\nData SHA256 verified successfully.\n=== 2. Loading Cand and Stage1c Maps ===\n=== 3. Analyzing K1 Population from stage3.jsonl ===\nTotal K1 records: 293\nK1 classification breakdown: {\"NON_WETH_QUOTE\": 21, \"EXECUTABLE\": 53, \"UNKNOWN\": 7, \"NOT_CLOSED_CYCLE\": 84, \"UNMODELED_HOOK\": 128}\n=== 4. Building PoolGraph with Exact Token Mappings ===\nTotal pools in graph: 69\n=== 5. Running CycleSearch for 53 EXEC Transactions ===\n=== K1 EXEC 53 Breakdown ===\nStatus counts: {\"RECALLED\": 52, \"UNSUPPORTED\": 1}\n=== 6. Verifying Non-EXEC 240 Candidates Produce Zero False Positives ===\nNon-EXEC false positives: {\"NOT_CLOSED_CYCLE\": 0, \"NON_WETH_QUOTE\": 0, \"UNKNOWN\": 0, \"UNMODELED_HOOK\": 0}\n=== 7. R5 56 Routes Benchmark Comparison (TOPOLOGY_ONLY) ===\nR5 Recall Summary (TOPOLOGY_ONLY): Supported=54/56, Recalled=49/54\n=== 8. M5 Drift Pools Tracking ===\nM5 Drift Pools: 816 detected\n=== ALL REPLAY AND SPECIFICATION CHECKS PASSED ===\ntest test_k1_and_r5_full_offline_replay ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s\n\n",
+  "decision": "SOURCE_COMPONENT_PARTIAL_ONLY; K1 recall/profit/false-positive claims rejected; tier1 second failure, upgrade tier2 xhigh attempt1",
+  "new_rpc": 0
+}

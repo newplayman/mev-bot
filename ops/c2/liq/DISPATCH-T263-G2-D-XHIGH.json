@@ -1,0 +1,18 @@
+{
+  "task": "T263",
+  "business_task": "G2-D",
+  "kind": "codex",
+  "tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "attempt_in_tier": 1,
+  "prior_agy_attempts": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-xhigh-20261015T195401Z",
+  "root": "/data2/liq-g2-d-xhigh-20261015T195401Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-xhigh-20261015T195401Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-REAL-STATE-XHIGH-T263-20261015T195401Z.md",
+  "spec_sha256": "88add657037e02aee83ece656cbf678f51a65d38da97ba3f550e6ede8feba129",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-xhigh-20261015T195401Z/luna-high.log",
+  "actual_pid": 27847,
+  "start_utc": "2026-10-15T19:54:14.516595+00:00"
+}

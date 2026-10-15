@@ -1094,3 +1094,5 @@
 - 2026-10-15T19:45:23.412047+00:00 T259：SMOKE发送机新研究ROOT已309SHA/字节0差，manifest6462c807；首传输Python转义错误解析前停，改正新路径exit0/原件留，不是预飞PASS。T260：NC T253第二档luna xhigh第1次99465自然0，根24SHA/6原tests/3receipt费用核，作者撤销正净流冒零本金及日外推；方法部分收口，完整净流独立复现未做，日金额UNKNOWN，不采信R2金额。材料3343/G2-S95041/G2-D99471在途3个，不凑槽；待材料真实交付再派非作者全18键审。REPORT-T259/260及ROOT-T259-260。
 
 - 2026-10-15T19:49:20.866301+00:00 T261 一级裁NC-M1继续：第二档codex exec gpt-6-luna/xhigh第2次实际PID23557，新ROOT/data2/liq-nc-top10-xhigh2-20261015T194824Z，只原普查Top10逐笔净流+资金分类+可重放入口+原响应SHA，只报③已证笔数/真实美元总额及解析能力，禁日外推/UNKNOWN硬归类。spec SHAe3fe64f468efbda3def065af4ff8d4e60c85047e01670fc5ac79ba1f2856856e，20min检查点、20:40Z截止，未达标升一级sonnet，不第3次luna。原件保留/0签发，现4执行器。
+
+- 2026-10-15T19:54:49.028645+00:00 T262 G2-D agy2 high第2次99471已退出：16SHA/原8+1tests核，但F1旧sim毛利冒本地quote、F2误产固定0、F3预算20ms超800us、F4四腿子集二腿混召回，关键REJECT/组件留存。按v3升T263第二档gpt-6-luna xhigh第1次实际27847 ROOT/data2/liq-g2-d-xhigh-20261015T195401Z specSHA88add657037e02aee83ece656cbf678f51a65d38da97ba3f550e6ede8feba129，20min检查点/45min窗口。T258新时延合同已随spec传入。材料3343/S95041/NC23557/T263共4，不签发。
