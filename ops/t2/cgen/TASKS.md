@@ -272,3 +272,7 @@
 - T216：[ESCALATE] 2026-10-15T13:54:41.271525+00:00 一级13:41同0953重演练：13:43真实head1/HTTP200/52641243+完整main0/stub双exit0，0paid/生产账S0同。非作者high37968/37967实22/22+5tests+4raw/书面ACCEPT；新26只读含hourly44最低/余172，历史精确PID分账UNKNOWN。新T216包+manifest报一级用户重批，真实observer停/三级0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-realhead-approved-retry-n5lsw4im。
 
 - T216-C补验：[DONE] 2026-10-15T13:59:23.524563+00:00 非作者high46505/46499只核原始3数组与helper，实8/8+3raw通过，scope两轮已收口；不重RPC/演练，0953不改，精确PID/未来余量仍UNKNOWN，三级0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-hourly-c-raw-independent-r2h32fnc。
+
+- T217：[ESCALATE] 2026-10-15T14:20:54.061242+00:00 用户单次0953已执行，入口小时余150/26核过；startup315.292s成功，watch90.005s/3样本heartbeat_not_fresh自动STOP，1501101/1501102gone，229次/4580CU/$0.001374/429408零，gap8→9仅一条/S0S1U26D身份同，未重跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t216-authorized-once-q8bqaj2a。
+
+- T218：[IN-PROGRESS] 2026-10-15T14:20:54.061242+00:00 一级14:17新令，agy medium63283/独立守护63282至14:23:49Z，0RPC现场HB时间线+路径时钟/卡顿诊断，仅建议最小修法/不改5模块/不部署。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t217-heartbeat-0rpc-diag-wm5dqhcp；spec ops/c2/gen/specs/T218-OBSERVER-HEARTBEAT-0RPC.md。
