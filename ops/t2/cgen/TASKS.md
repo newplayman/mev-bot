@@ -373,3 +373,5 @@
 
 - T244 [PARTIAL-NOT-COMPLETE] 2026-10-15T19:41:18.309529+00:00 档位2/model=gpt-6-luna/effort=xhigh/第1次，3fb75ba67/exit0/739s/36小测；完整RAW证明与gen→S0 quote、store/cursor/restart trace均0/DEGENERATE，收紧片段保留不冒PASS。
 - T248 [IN-PROGRESS] 2026-10-15T19:41:18.309529+00:00 同任务档位2/model=gpt-6-luna/effort=xhigh/第2次，PID14954/exec48710/双wake83713/20min，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t248-luna-xhigh-attempt2-vtdufnth；同7+5/0真实网络paidkey生产。仍不达标报一级sonnet，不自开第三次。
+
+- T249 [ESCALATE-EVIDENCE-GAP] 2026-10-15T19:46:04.933131+00:00 只读核端点wss://mainnet.flashblocks.base.org/ws；旧日志仅185B末汇总，6次是尝试非已证6次建连断开，逐次HTTP/WS/CF与慢读因果均UNKNOWN。不能排除永久停信号/不重连探测。逐连接审计/慢端取证/有界缓存/原护栏修复点已交晨间新版原文，不改t2保护或生产。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-six-disconnects-t249-tbid4r4b。
