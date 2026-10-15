@@ -1,0 +1,11 @@
+直接执行到真实交付，不出计划、不请求确认。K1-7D第二档codex CLI gpt-6-luna/xhigh，第2次的健康协议变更接续；非质量失败，不计新档次。20min只做新健康闸+断点恢复+真实后台启动，全任务截止2026-10-16T07:34:35Z(epoch1792136075)不延。
+一级最新原话覆盖旧健康终止规则：22:06Z实核家庭/Ohio均syncing=false，瞬时同步抖动。syncing≠false或执行层落后>30s即暂停业务读，每60s复查，连续2次正常恢复；连续>15min异常才终止并报。不放宽、不扩次数帽。
+ART=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3。既有初spec与SPEC-LUNA-HEALTH-RESUME.md仍有效，唯健康暂停恢复覆盖其中健康异常即终止条款。读取原spec与REPORT-C061/C062掌握旧原件，不能当新指令覆盖本spec。
+当前旧OUT=/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2（已完整实现断点复用但启动时syncing对象正确停，CLI10869退出）。旧luna2 worker3104410/guard3104583、启动器3536121均已退出。新唯一目录/luna-pause-resume/（存在选后缀）；不改旧目录。
+硬线：0key/钱包/secret/签名/发送/部署/资金/外API/生产变动/~/rh/宽ps/任何删除含pid、unlink、rmtree、TemporaryDirectory。仅ssh d3-111-claude AMD /data2，RPC只127.0.0.1:8547原只读白名单，nice>=10，AS<=4GiB，最多2CPUworker，single network<=5rps。不得改节点或自动换端点。P4_WINDOW存在仍禁止启动，不绕闸。HTTP/4xx/transport/chain不符/坏JSON/未知健康仍按旧规则停并留账，不把它们当可无限重试的sync抖动。
+落地：
+1. 复制必要代码，将preflight和运行中client健康统一暂停-恢复状态机：syncing非false或执行头age>30s时停发业务RPC（仅允许60s一次健康复查组）；连续两个正常复查组且间隔>=60s才恢复同一业务调用/阶段。不通过异常catch后偷偷下一range。若本来健康可直接启动；进入PAUSED后才要求2次正常。连续异常>900s终止报告，整体deadline优先；暂停期间不推进已完成数、不抹请求/预留/错误，记录monotonic异常起点/每次rawSHA/正常streak/状态时间。不以短暂一个正常清零恢复streak；连续异常计时定义明确，遇正常则中断连续异常，但尚须第二次正常才恢复。
+2. 健康组必须含syncing严格false与执行latest UTC age<=30s/chain4663，非缓存health。避免把不同瞬间eth_blockNumber和latest正常前进的不相等当失败；以最新执行头年龄判断，不要求1s间隔读取块号相等。健康缓存<=10s，所有真实RPC先落完整request+fsync后请求，rawSHA保留，暂停复查同限速账。没有等待60s前提前健康循环。至少真实健康组启动证据；离线保留fixture检验BAD→正常1(不恢复)→正常2(恢复)、异常>900s终止、deadline先到停止，测试不发新RPC/不sleep60s假装实等，不删除fixture。可逻辑时钟注入，只验证状态机边界，明确非真实抖动演练。
+3. 断点复用：10/08 stage1/stage1c1183/1183 K1 172，10/09 624/624 K1 138，SHA见旧resume_manifest和父级LUNA2_TERMINAL_AUDIT。复用两日已完成阶段，不重复网络请求。cache索引含luna2及luna1/run2/r2/ROOT/MULTI、健康不缓存。10/10部分getLogs原文也复用。旧seq以来源目录解析，不把旧seq当新ledger。原108sim保留。实际缓存样本验证后启动真worker+exactPID/start/path守护，后台不依赖CLI。
+4. 其余原任务不变：缺日与10/11边缘→route/EXEC/P/P+1/floor→竞争→每日/7日；Top1/去Top1、加权笔数与金额占比、双证净正数/仅可选净正容量、(PM,PoolId)竞争计数，7日不齐/证据不足保持UNKNOWN。不得把310K1分类冒EXEC最终完成。别为此另展开新研究或无谓重写管线。
+交付<=40行REPORT/RESULT.partial/WORK_STATE完整暂停状态/断点来源/真实样本与状态机测试/manifest SHA、新worker+start/guard+start/路径/deadline。启动后CLI退出，父级挂退出通知；不能只出计划或假daemon。若仍有真代码质量缺陷诚实报告，父级按v3裁决。所有大产物AMD，不git提交，不派代理。
