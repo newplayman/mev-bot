@@ -1136,3 +1136,7 @@
 - 2026-10-15T22:06:35.196823+00:00 T288：C清单补充SHAc28307f1bdb11f93e913e999a3a6e6e43ee1176dd45b7120c2d9abebab5ed54a，offline-prep21would-send非实时，最终WS/binary一级另派；T28623416+T28723426在跑，T2837055原人口不重复，合计本线3+一级WS1≤4。0实盘新连/真实发送。
 
 - 2026-10-15T22:08:19.080987+00:00 T289：一级22:06健康裁改暂停—恢复：阈值仍30s/syncing非false，每60s复查/连续2正常恢复/连续异常>15min终止；非质量失败不计档。T2837055/T28723426 controller及独立worktree INBOX追加、前像保全、原spec不变。policySHA06b1dc1195c8fdc9799ddc34d2518182c8fae5bf9e920946e795e9c520f17d0e，workerACK/代码落实UNKNOWN，验收或续采时核，不重启在途，不重发已采原件。
+
+- 2026-10-15T22:20:21.251689+00:00 T290/T283 R2：首轮7055退出UNKNOWN，无本地/AMD ROOT，日志217B（SHA021d3d9401730a849bb3f1d7eecdb21a21b0763ae9a5b2ef721bfbfdadffb20e），不收自报数据；计首轮零交付，不是健康pause/审批拒绝。第一档agy2 gemini-3.8-flash high第2次实际33311，specSHAe8fdf4cdf4ce2d2a7dbc1499781e1f5f42ebf941b8c7e62b46970916c90bcd2f，新ROOT/data2/liq-k1-state-tax-capture-r2-20261015T221939Z，禁Task后台/只计划/确认等待，先交代码与原raw。T289暂停恢复不变，再失败升luna xhigh不三轮agy。
+
+- 2026-10-15T22:20:21.251689+00:00 T291/T287 R2：首轮23426退出UNKNOWN，无本地/AMD ROOT，日志7538B（SHA98420c488604ea74214fa264f7c2956a210cd6917081b8b184626666468b98e6），不收自报数据；计首轮零交付，不是健康pause/审批拒绝。第一档agy2 gemini-3.8-flash high第2次实际33318，specSHAeb2cac7fc1bf7ca2f91b528a3a4ecd34838c3c3456765133d8ed0a6f6fd27cee，新ROOT/data2/liq-contiguous-family-capture-r2-20261015T221939Z，禁Task后台/只计划/确认等待，先交代码与原raw。T289暂停恢复不变，再失败升luna xhigh不三轮agy。

@@ -1,0 +1,22 @@
+{
+  "task": "T291",
+  "business_task": "T287 contiguous-family-capture-r2",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 2,
+  "prior_task": "T287",
+  "prior_actual_pid": 23426,
+  "prior_outcome": "NO_DELIVERABLES_NOT_HEALTH_FAILURE",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-contiguous-family-capture-r2-20261015T221939Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-contiguous-family-capture-r2-20261015T221939Z/evidence-20261015T221939Z",
+  "remote_root": "/data2/liq-contiguous-family-capture-r2-20261015T221939Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/family-collect-r2-20261015T221939Z/291",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CONTIGUOUS-FAMILY-CAPTURE-R2-T291-20261015T221939Z.md",
+  "spec_sha256": "eb2cac7fc1bf7ca2f91b528a3a4ecd34838c3c3456765133d8ed0a6f6fd27cee",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/family-collect-r2-20261015T221939Z/291/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 33318,
+  "start_utc": "2026-10-15T22:19:54.585797+00:00"
+}
