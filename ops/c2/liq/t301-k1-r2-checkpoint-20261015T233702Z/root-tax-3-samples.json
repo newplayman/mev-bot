@@ -1,0 +1,37 @@
+[
+  {
+    "claimed": "ZERO_TAX_PROVEN_FOR_CONTEXT",
+    "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+    "direction": "output",
+    "response_sha256": "e1c6f97175b67c0d3dbc7d681a7325da38c27392e13bcb56f9cb87a77b548049",
+    "calculated": "ZERO_TAX_PROVEN_FOR_CONTEXT",
+    "debit": "5841878435021427724043",
+    "credit": "5841878435021427724043",
+    "amount": "5841878435021427724043",
+    "transfer_return": 1,
+    "all_calls_success": true,
+    "same": true
+  },
+  {
+    "claimed": "TAXED_OBSERVED_FOR_CONTEXT",
+    "token": "0x84d6bb25d3b013c784be60dc598c920588f452bc",
+    "direction": "output",
+    "response_sha256": "50033023f8acf5603cd48cf5d324a6e8c93b044d9a644f8a27573bd64d303707",
+    "calculated": "TAXED_OBSERVED_FOR_CONTEXT",
+    "debit": "3388379853357575751128",
+    "credit": "3354496054823999993617",
+    "amount": "3388379853357575751128",
+    "transfer_return": 1,
+    "all_calls_success": true,
+    "same": true
+  },
+  {
+    "claimed": "UNKNOWN",
+    "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "direction": "input",
+    "response_sha256": "f8b37d9ffdf1ad0b4df10dbecc0ff8e8ec4917d5036f4dbefeb7adae64e9be4a",
+    "calculated": "UNKNOWN",
+    "reason": "ValueError",
+    "same": true
+  }
+]

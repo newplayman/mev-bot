@@ -1,0 +1,16 @@
+{
+  "task": "T302",
+  "wrapper_pid": 4053051,
+  "children_known": [
+    "4053054"
+  ],
+  "start_utc": "2026-10-15T23:36:29.564526+00:00",
+  "root": "/data2/liq-k1-collector-luna-xhigh-20261015T222814Z",
+  "log": "/data2/liq-k1-collector-luna-xhigh-20261015T222814Z/root-r2-launch-20261015T233628Z.log",
+  "sha256": {
+    "collector-r2.py": "31ccadb3d12262b2ab85026f2893440600d0ba12f3502ca98457b2816ff95f8f",
+    "run_collector-r2.sh": "d1de2e1d4e2ba154cba9ed5d9648da603e8d87f58732c689adaca812b3992505"
+  },
+  "boundary": "17min family-only<=5rps pause-resume health;old tax not registered",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/k1-r2-run-t302-20261015T233628Z"
+}
