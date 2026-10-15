@@ -1,0 +1,22 @@
+[
+  {
+    "path": "readonly-intake.py",
+    "sha256": "fbe8f301ae390ec4956c30118bda54ef4531f4470c23a6565e8c167199a2ca29",
+    "bytes": 3190
+  },
+  {
+    "path": "root-tax-three-new-samples.json",
+    "sha256": "ba24cc5ca484782e596ac8ab9cddc6e3a3ff5b29e984d251b5480a8d93603f80",
+    "bytes": 2380
+  },
+  {
+    "path": "stderr.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "stdout.json",
+    "sha256": "8288a148a9f6090990d5c4b0790b7502c640e8dbe16c2c7f7a36b213b135c53e",
+    "bytes": 35626
+  }
+]

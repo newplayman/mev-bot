@@ -1,0 +1,62 @@
+[
+  {
+    "claimed": "ZERO_TAX_PROVEN_FOR_CONTEXT",
+    "context": {
+      "amount": "3786159761227761870",
+      "block": "0x5446331",
+      "caller": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "code_sha256": "eb5a5f69ebb602e71cdf5fdeb7d49ca9e4b37d105432c0cbd31a754fc4d360a7",
+      "direction": "input",
+      "recipient": "0x7e845a8c440c5beb1e297d34e0abc7c4f05270e7",
+      "sender": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "transfer_logIndex": "0x7"
+    },
+    "response_sha256": "4802396bc24a798f990f3a1dbf8cfa96058f518d7ff5746e349f154587237385",
+    "calculated": "ZERO_TAX_PROVEN_FOR_CONTEXT",
+    "amount": "3786159761227761870",
+    "debit": "3786159761227761870",
+    "credit": "3786159761227761870",
+    "transfer_return": 1,
+    "same": true
+  },
+  {
+    "claimed": "TAXED_OBSERVED_FOR_CONTEXT",
+    "context": {
+      "amount": "956644115814991998457",
+      "block": "0x5469989",
+      "caller": "0x36f040fce8bdbb78e57604badfc9af0562e15e9d",
+      "code_sha256": "066b686e0014076f0d2efe4de194a5b79259c4a4d8a1e3679c6656801fa717b3",
+      "direction": "output",
+      "recipient": "0xc8da473ac83ed71d1715264976c3ef422b73ed1d",
+      "sender": "0x36f040fce8bdbb78e57604badfc9af0562e15e9d",
+      "token": "0x84d6bb25d3b013c784be60dc598c920588f452bc",
+      "transfer_logIndex": "0x47"
+    },
+    "response_sha256": "c2825504746968990a5a9039ef9c2eee3fb39dac8b00c9507fc439f8e7eb8e5c",
+    "calculated": "TAXED_OBSERVED_FOR_CONTEXT",
+    "amount": "956644115814991998457",
+    "debit": "956644115814991998457",
+    "credit": "947077674656842078473",
+    "transfer_return": 1,
+    "same": true
+  },
+  {
+    "claimed": "UNKNOWN",
+    "context": {
+      "amount": "3785093375961995182",
+      "block": "0x5446331",
+      "caller": "0x7e845a8c440c5beb1e297d34e0abc7c4f05270e7",
+      "code_sha256": "eb5a5f69ebb602e71cdf5fdeb7d49ca9e4b37d105432c0cbd31a754fc4d360a7",
+      "direction": "input",
+      "recipient": "0xddcbba3666f578e3f09516f21ff85bfee859ab5e",
+      "sender": "0x7e845a8c440c5beb1e297d34e0abc7c4f05270e7",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "transfer_logIndex": "0xc"
+    },
+    "response_sha256": "61fabad15c6ba51ad4f447081033b7b46f9b48332574940079c784fdd26ce653",
+    "calculated": "UNKNOWN",
+    "reason": "ValueError",
+    "same": true
+  }
+]
