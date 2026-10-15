@@ -1,0 +1,17 @@
+{
+  "status": "PASS",
+  "scope": "committed independent provenance only; not CLI qualification",
+  "verified": {
+    "art_git_commit": "49ef5c2cbadfea9453034342d31ea0e0d116e57f",
+    "art_review_path": "ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/review.json",
+    "review_sha256": "bbec9a27f4d58e17a10fa36615e4257fe1572f3f93bd28f0ed9c2e8308469ea8",
+    "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid77245-dispatchfe1e9e947ce398d7",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 77245,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/dispatch.json",
+    "executor_dispatch_sha256": "e01d61dd948ca75230506e24055540c8d9c80e8aebd07c6b90691f70dca273ee",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/executor-output.log",
+    "executor_output_sha256": "803c26db3be2008808db5a61c8a5560a006f52bf414149989722a79eb8b05ed1"
+  },
+  "rpc": 0
+}
