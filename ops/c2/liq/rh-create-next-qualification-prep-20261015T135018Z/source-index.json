@@ -1,0 +1,22 @@
+[
+  {
+    "path": "reference-qualification-chain.json",
+    "sha256": "a664bbab60b41d9d7f091fb57561332e7b1d52984597e86283e9953a83aaa479",
+    "bytes": 2368
+  },
+  {
+    "path": "README.md",
+    "sha256": "f85d4709766f40cd9646ef39708449b9c20bea3f22692c4422aa3070e00935df",
+    "bytes": 710
+  },
+  {
+    "path": "reference-manifest.json",
+    "sha256": "bc43459d3c7725ba2ef067ca9fe1b8b8a1561dea4ba66fee552ea3d830f70035",
+    "bytes": 5400
+  },
+  {
+    "path": "PENDING-BINDINGS.json",
+    "sha256": "7ace1794831a93921f88bcf48f69ac49d4feba573b647380958ae885c6be428a",
+    "bytes": 8335
+  }
+]

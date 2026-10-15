@@ -1,0 +1,45 @@
+{
+  "schema": "rh-create-accepted-stage-chain/v1",
+  "stages": [
+    {
+      "role": "independent_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "2ca2c887c387951e621de6e1f637cbe33765d3f44787d81b7219fe1e44bc463b",
+      "path": "ops/c2/liq/reviews/C2-CREATE-INDEPENDENT-WRAPPER-20261015T112308Z/review.json",
+      "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+      "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+    },
+    {
+      "role": "level1_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "c499981401f5bc74de4e41d651789ec2e0a38d6266a95b2b1aa6cc577d5e5d56",
+      "path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-20261015T111940Z/review.json",
+      "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+      "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+    },
+    {
+      "role": "standing_r2_invariant_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+      "path": "ops/c2/liq/rh-t154-review-evidence-20261015T102631Z/REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+      "scope": "inherited contract invariant/standing envelope review accepted by tier-one; no new user permission"
+    }
+  ],
+  "static_binding": {
+    "stage": "create",
+    "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+    "sender_sha256": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+    "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "entrypoint_sha256": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+    "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+    "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "runtime_config_sha256": "7db677b11f4bd964c5572fb0478dc5f2802292a16111bb117eb2be2acc68ccf0",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+  },
+  "real_chain_preflight_pass": false
+}

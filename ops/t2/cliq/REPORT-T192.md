@@ -1,0 +1,12 @@
+[ESCALATE] T188一次非作者high已验：费用min/bal组件接受，完整签前准入REJECT；已接一级13:48裁。
+- actual AGY22530自然exit0@13:42:48；4源码SHA/85manifest根核同，独审原件review.json已落；不凭exit当通过。
+- 更正先通知：独审原始6套证明75tests0，native_ledger_rebuild直接运行rc0/0输出未证明其9tests执行；不认84。
+- 根15真实raw逐字对外置原件+SHA全同；60420000→60120000，cost250420601520000，组件decision PASS。
+- 根snapshot真类型dict，执行源码389原AST表达式dict(fresh.__dict__)重现AttributeError；工厂394之前阻断。
+- live源码锁362/reserve374在389之前；独审“锁前”表述错误，若live可能留下UNKNOWN预留。根只跑组件/表达式，0真实锁/账本/key/签发。
+- bal正常nonce+1/余额差=fee根复跑PASS；错nonce/错fee两拒例拦，原NameError消除。
+- 15raw测试未走完整CreateCoordinator.run/proof/工厂边界，不是完整签前PASS；资格缺manifest属待组装，不列新代码bug。
+- 独审原JSON33388/报告30093为脚本PID，实际AGY22530；根包装明示派生标识，原件不改。
+- 一级13:48已请用户授权t2修389+同路径崩溃/15raw完整coordinator到签名器边界；本线不改钱代码/不向t2下指令。
+- 新交付后一次非作者high审diff+完整边界回放，0新RPC；资格包先备待绑定版，不伪填未知SHA/ACCEPT。
+- ROOT-T192含根复现stdout/原15raw/85清单；0新RPC，sender余31，HOOK29996继续，M4停派。

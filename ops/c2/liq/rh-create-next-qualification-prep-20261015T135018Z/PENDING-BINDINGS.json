@@ -1,0 +1,159 @@
+{
+  "status": "NOT_EXECUTABLE_AWAIT_FINAL_CANDIDATE_AND_REVIEWS",
+  "authority": "tier1 2026-10-15T13:48Z, candidate fix by user t2 only",
+  "reference_manifest_path": "ops/c2/liq/rh-create-qualification-20261015T112353Z/manifest.json",
+  "reference_manifest_sha256": "bc43459d3c7725ba2ef067ca9fe1b8b8a1561dea4ba66fee552ea3d830f70035",
+  "unchanged_binding_fields": {
+    "stage": "create",
+    "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+    "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+    "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "root_verifier_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "late_binding_fields": [
+    "sender_sha256",
+    "entrypoint_sha256",
+    "runtime_config_sha256",
+    "qualification_chain_file",
+    "qualification_chain_sha256",
+    "artifacts[*].path",
+    "artifacts[*].sha256",
+    "artifacts[*].reviewer_uuid",
+    "artifacts[*].art_git_commit",
+    "artifacts[*].art_review_path"
+  ],
+  "required_prerequisites": [
+    "t2 officially delivered final source/manifest and stopped writing",
+    "one nonauthor high directed diff ACCEPT with raw full coordinator15-response replay to signer_factory boundary; no actual signer/key/lock/ledger",
+    "tier1 review/provenance for changed bindings when required; old review remains historical only",
+    "review bytes committed to ART git; real identities or explicitly derived IDs; no alive-PID requirement",
+    "verify full source closure including head_gate/early_smoke pins and every unchanged invariant",
+    "new final manifest and chain SHA; no production execution during assembly"
+  ],
+  "prevent_auto_accept": "PENDING verdicts and null binding hashes intentionally fail closed; do not copy historical ACCEPT onto new source",
+  "gas_rpc_budget_remaining": 31,
+  "raw_replay_source": "ops/c2/liq/rh-create-real-readonly-20261015T120555Z",
+  "raw_replay_calls": 15,
+  "new_real_rpc": 0,
+  "bootstrap_valid_until": "2026-10-16T00:00:00Z",
+  "bootstrap_nonce": 318,
+  "bootstrap_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+  "inherited_stage_chain_historical_only": [
+    {
+      "role": "independent_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "2ca2c887c387951e621de6e1f637cbe33765d3f44787d81b7219fe1e44bc463b",
+      "path": "ops/c2/liq/reviews/C2-CREATE-INDEPENDENT-WRAPPER-20261015T112308Z/review.json",
+      "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+      "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+    },
+    {
+      "role": "level1_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "c499981401f5bc74de4e41d651789ec2e0a38d6266a95b2b1aa6cc577d5e5d56",
+      "path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-20261015T111940Z/review.json",
+      "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+      "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+    },
+    {
+      "role": "standing_r2_invariant_review",
+      "verdict": "ACCEPT",
+      "verified": true,
+      "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+      "path": "ops/c2/liq/rh-t154-review-evidence-20261015T102631Z/REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+      "scope": "inherited contract invariant/standing envelope review accepted by tier-one; no new user permission"
+    }
+  ],
+  "pending_manifest": {
+    "stage": "create",
+    "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+    "sender_sha256": null,
+    "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "entrypoint_sha256": null,
+    "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+    "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "runtime_config_sha256": null,
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "artifacts": [
+      {
+        "stage": "create",
+        "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+        "sender_sha256": null,
+        "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "entrypoint_sha256": null,
+        "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+        "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "runtime_config_sha256": null,
+        "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "role": "independent_review",
+        "path": null,
+        "sha256": null,
+        "reviewer_uuid": null,
+        "verdict": "PENDING",
+        "art_git_commit": null,
+        "art_review_path": null
+      },
+      {
+        "stage": "create",
+        "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+        "sender_sha256": null,
+        "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "entrypoint_sha256": null,
+        "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+        "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "runtime_config_sha256": null,
+        "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "role": "level1_review",
+        "path": null,
+        "sha256": null,
+        "reviewer_uuid": null,
+        "verdict": "PENDING",
+        "art_git_commit": null,
+        "art_review_path": null
+      }
+    ],
+    "existing_stage_chain": [
+      {
+        "role": "independent_review",
+        "verdict": "ACCEPT",
+        "verified": true,
+        "sha256": "2ca2c887c387951e621de6e1f637cbe33765d3f44787d81b7219fe1e44bc463b",
+        "path": "ops/c2/liq/reviews/C2-CREATE-INDEPENDENT-WRAPPER-20261015T112308Z/review.json",
+        "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+        "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+      },
+      {
+        "role": "level1_review",
+        "verdict": "ACCEPT",
+        "verified": true,
+        "sha256": "c499981401f5bc74de4e41d651789ec2e0a38d6266a95b2b1aa6cc577d5e5d56",
+        "path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-20261015T111940Z/review.json",
+        "art_git_commit": "ef421a05281dfc6d26345e9fcffc3600f7e10061",
+        "scope": "CREATE static binding/provenance/directed diff only; real readonly still required"
+      },
+      {
+        "role": "standing_r2_invariant_review",
+        "verdict": "ACCEPT",
+        "verified": true,
+        "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+        "path": "ops/c2/liq/rh-t154-review-evidence-20261015T102631Z/REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+        "scope": "inherited contract invariant/standing envelope review accepted by tier-one; no new user permission"
+      }
+    ],
+    "root_verifier_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "qualification_chain_file": null,
+    "qualification_chain_sha256": null
+  }
+}
