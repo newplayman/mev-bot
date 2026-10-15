@@ -1,0 +1,20 @@
+{
+  "dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/K1_7D_20261015T193435Z",
+  "task": "K1-7D",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "mode": "accept-edits",
+  "attempt": 1,
+  "out": "/data2/c2-nevm-k1-7d-20261015T193435Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/K1_7D_20261015T193435Z/SPEC.md",
+  "spec_sha256": "fcdb91f65e6ece812e36aee0fcad0a23e8192c1244ad5319c574f72e518fe7c4",
+  "dispatch_utc": "2026-10-15T19:34:35.188272+00:00",
+  "short_limit_minutes": 20,
+  "whole_limit_hours": 12,
+  "worker_pid": 9506,
+  "launcher_pid": 9500,
+  "guard_pid": 9699,
+  "short_deadline_utc": "2026-10-15T19:54:44Z",
+  "whole_deadline_utc": "2026-10-16T07:34:35Z"
+}
