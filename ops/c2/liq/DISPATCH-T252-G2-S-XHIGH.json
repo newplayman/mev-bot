@@ -1,0 +1,19 @@
+{
+  "task": "T252",
+  "business_task": "G2-S/T249",
+  "tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "attempt_in_tier": 1,
+  "prior_high_attempt_quality_count": 0,
+  "prior_failure_reason": "machine alias AMD misread as CPU vendor; spec ambiguity excluded from quality count",
+  "resume_session": "01a140f3-9151-7c73-9f83-f4bb339fddbd",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-s-20261015T190010Z",
+  "root": "/data2/liq-g2-s-20261015T190010Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-S-HOST-CLARIFIED-XHIGH-T252-20261015T192148Z.md",
+  "spec_sha256": "deec7845e85396a40d5595cb2b61bb47a73981dab47ec70ee519fb1e30a638f8",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-s-resume-xhigh-20261015T192148Z",
+  "actual_pid": 95041,
+  "start_utc": "2026-10-15T19:22:04.248567+00:00",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-s-resume-xhigh-20261015T192148Z/luna-xhigh.log"
+}

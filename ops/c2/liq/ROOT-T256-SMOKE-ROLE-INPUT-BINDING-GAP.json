@@ -1,0 +1,42 @@
+{
+  "cli_binding_keys": [
+    "stage",
+    "smoke_entry_sha256",
+    "smoke_module_sha256",
+    "create_entry_sha256",
+    "create_native_sha256",
+    "create_sender_sha256",
+    "runtime_config_sha256",
+    "runtime_sha256",
+    "source_sha256",
+    "initcode_sha256",
+    "stage_manifest_sha256",
+    "smoke_config_sha256",
+    "calldata_template_sha256",
+    "cross_sender_rules_sha256",
+    "gas_plan_sha256",
+    "asset_plan_sha256",
+    "deployment_evidence_sha256",
+    "candidate_manifest_sha256"
+  ],
+  "reviews": {
+    "ops/c2/liq/reviews/C2-T238-SMOKE-HOST-PROVENANCE-20261015T191644Z/review.json": {
+      "sha256": "eae5c95a761f6b2a87c287880bf557f0210c1000092df8fa0f27e6e3869a1e64",
+      "missing_cli_keys": [
+        "asset_plan_sha256",
+        "deployment_evidence_sha256",
+        "gas_plan_sha256"
+      ]
+    },
+    "ops/c2/liq/reviews/T1-SMOKE-LEVEL1-T238-20261015T192432Z/review.json": {
+      "sha256": "c303c9b801415662e63765544816d598003e1a38db3c0bbbb9bc1138350a85fa",
+      "missing_cli_keys": [
+        "asset_plan_sha256",
+        "deployment_evidence_sha256",
+        "gas_plan_sha256"
+      ]
+    }
+  },
+  "reason": "SmokeQualification.check lines188-189 requires every CLI key in every role review; missing keys are independent of future file content",
+  "new_rpc": 0
+}

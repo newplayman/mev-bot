@@ -1,0 +1,18 @@
+{
+  "task": "T254",
+  "business_task": "G2-D",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-repair-20261015T192452Z",
+  "root": "/data2/liq-g2-d-r2-20261015T192452Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-d-repairs-20261015T192452Z/G2-D",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-REPAIR-T254-20261015T192452Z.md",
+  "spec_sha256": "ed511dadd82946a6e2329d11e8f6c5224ee66f8baa090c69ed9442716e06fd8d",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-d-repairs-20261015T192452Z/G2-D/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 99471,
+  "start_utc": "2026-10-15T19:26:42.873061+00:00"
+}

@@ -1,0 +1,17 @@
+{
+  "task": "T253",
+  "business_task": "NC-M1",
+  "kind": "codex",
+  "tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-nc-m1-repair-20261015T192452Z",
+  "root": "/data2/liq-nc-m1-xhigh-20261015T192452Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-d-repairs-20261015T192452Z/NC-M1",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-NC-M1-REPAIR-T253-20261015T192452Z.md",
+  "spec_sha256": "bddcb5b26ff030349f2a4702c20851f07e2380e603c408a408db9b75396b54a9",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-d-repairs-20261015T192452Z/NC-M1/luna-high.log",
+  "actual_pid": 99465,
+  "start_utc": "2026-10-15T19:26:42.847466+00:00"
+}

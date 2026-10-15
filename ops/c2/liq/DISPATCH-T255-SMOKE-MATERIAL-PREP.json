@@ -1,0 +1,16 @@
+{
+  "task": "T255",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-prep-20261015T192832Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-SMOKE-FOUR-MATERIAL-READONLY-PREP-T255-20261015T192832Z.md",
+  "spec_sha256": "ad897089528842877f8939b45b62e376c671bb0cc3e513e27c2dbe2aaa71a881",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-prep-20261015T192832Z/worker.log",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-prep-20261015T192832Z",
+  "local_out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-prep-20261015T192832Z/evidence-material-20261015T192832Z",
+  "actual_pid": 3343,
+  "launcher_returncode": 0,
+  "start_utc": "2026-10-15T19:29:21.048771+00:00"
+}
