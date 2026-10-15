@@ -1,0 +1,19 @@
+{
+  "label": "RH-TRANSFER-CENSUS-BOUNDED-COLLECTOR-R1",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 36309,
+  "wrapper_pid": 36303,
+  "guards": [
+    36318,
+    36319
+  ],
+  "hard_guard_pid": 36320,
+  "deadline_utc": "2026-10-15T06:29:25.545044+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-transfer-collector-20261015T061125Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-transfer-collector-20261015T061125Z/evidence-20261015T061125Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-transfer-collector-20261015T061125Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-TRANSFER-CENSUS-BOUNDED-COLLECTOR-R1-20261015T061125Z.md",
+  "rpc_budget": 0,
+  "reason": "一级06:09重要新全量Transfer口径，重要任务直high；非资金不luna",
+  "contract": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-transfer-census-contract-20261015T061125Z/contract.json"
+}

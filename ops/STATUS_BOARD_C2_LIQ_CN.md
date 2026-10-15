@@ -252,3 +252,5 @@
 - 2026-10-15T06:00:32.084048+00:00 T133批验：UTC-R3 145/720+原33/独审41核；48cap新6ac1/95da根21/996与原34+25核，独审high19806至06:10、prep medium17580重派已交待验，0新增真钱RPC。M4真release75d2源200核/4preflight后4真实REVM UnknownPrestate code/nonce缺，仍1/20；high21142至06:11补真parent缺字段。全池新familyPID2877195/ticks42635259 adaptive200k–1M/JSONtimeout折半/carry不reset真跑，05:57解析17787历史V4key非全目标齐；新0RPC全383954快照B已05:59亲起，A+B<=8GiB。税R2测试scratch误标CHAIN_RAW拒采真实画像，mock与权限guard组件部分留，真实税0；无第三泛审。模型3<=4/0新feed签发，REPORT-T133，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t133-batch-20261015T055703Z。
 
 - 2026-10-15T06:06:22.004308+00:00 T134：全383954离线评估核，382853池UNKNOWN/278日志闭环；native误标WETH阈值不采。UTC48 high19806组件63/63+34/25核，真实0/48；readonly17580旧候选绑定未收，新high31706至06:23:32Z；M4 high21142在途/G1仍1/20，0新feed签发。见REPORT-T134。
+
+- 2026-10-15T06:12:05.641336+00:00 T135：一级06:09新全Transfer净流入口径，agy high collector36309(5min先交代码)+analyzer36364，至06:29:25Z，各exit/deadline/hard守护齐；原窗口383954不变，池身份照跑，worker0RPC/SSH。新实际采集待root核后亲起/data2/5rps/4GiB，先协调家庭总20rps/8GiB；M4/UTC并行，已知最多4<=4。原生ETH/主体/gas未知单列，0feed/签发。REPORT-T135。
