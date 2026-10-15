@@ -1,0 +1,16 @@
+{
+  "tag": "DRAFT_FOR_TIER1_ONLY",
+  "utc": "2026-10-15T16:08:51.562770+00:00",
+  "source": "一级16:06Z T211裁",
+  "draft": "ops/c2/liq/RH-SMOKE-NARROW-FIX-USER-AUTH-DRAFT-T211-20261015.md",
+  "draft_sha256": "e6784bad0fe301e0982914d71626f1af918ff5dc24b8a96e3432d2e51470d641",
+  "paste": "ops/c2/liq/RH-SMOKE-NARROW-FIX-USER-AUTH-T211-PASTE-20261015.txt",
+  "paste_sha256": "817342a6a778c313a548013f95375db0e8d31509492e6bfffdc6c095c3403344",
+  "money_code_changed": false,
+  "new_rpc": 0,
+  "sent_to_t2": false,
+  "bootstrap_after_utc": "2026-10-16T00:00:00Z",
+  "bootstrap_head_minimum_block": 89340107,
+  "deployment_tx_nonce": 318,
+  "account_nonce_after_create": 319
+}
