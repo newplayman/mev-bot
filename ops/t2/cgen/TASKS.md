@@ -429,3 +429,5 @@
 - T276 [IN-PROGRESS-FIX3-NONAUTHOR] 2026-10-15T23:40:05.469085+00:00 档1/model=gemini-3.8-flash/effort=high/新批量EXT范围B第1轮/87727/retained13012/1200s双wake；冻结1ed7b354ae31fdb988cf30090109480c95f5e2ce/独立detached WT xwz35u31，固定112+3真原件+增量反例；不重开cf73旧B审、不派作者。BLOCKERS 49code项→fix3待独审，其余闸不放宽。
 
 - T276 [PARTIAL-HTTP500-NO-REVIEW] / T277 [IN-PROGRESS-FINAL-NONAUTHOR] 2026-10-15T23:49:06.594349+00:00 112/3真raw/2SHA白名单接受；root纠路径夹具+错error期望，14拒实过。timestamp共同篡改收identity但未证IRM影响→5行裁题建议A。档1/model=gemini-3.8-flash/effort=high/同源第2且最后次/95690/retained92990/480s双wake，补书面，不改业务/不派作者/不第三次。
+
+- T278 [DONE-RULING-A-PACKAGE-COMPONENT] 2026-10-15T23:52:22.043810+00:00 一级裁A已登记；fix3 code identity现scope收，validator无独立header锚边界保留。双源B三字段+T272四raw SHA封存manifest0760c946…，离线原包过/5改包拒，组件未安装生产/完整资格仍闭。95690末轮独审继续，0新外连/paid/业务改。
