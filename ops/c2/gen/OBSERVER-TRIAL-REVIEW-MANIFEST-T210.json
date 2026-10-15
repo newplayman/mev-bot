@@ -1,0 +1,49 @@
+{
+  "schema": "observer-trial-review-packet-v2",
+  "controller": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-native-pause-root-fix-7y8i7yx6/observer_trial_control.py",
+    "sha256": "8f129bf1539db9fb88a37d105eab7949c3c623e30b9a385ca894e5c94d338bdf",
+    "previous_sha256": "8dfa25ec24dfffb18d36f112f2f6af9870658fe851b69f1dbe286ec015a9a29f",
+    "diff": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-native-pause-root-fix-7y8i7yx6/DIFF.patch",
+    "changes": "+19/-5, only _pause_state"
+  },
+  "source_modules": {
+    "gen_c112_base_shadow.py": "26dec2d7947372a62b56893ffa94c023a0e3baa71c34965d84473772b778b3a1",
+    "drpc_free_keyed_transport.py": "02bbac3354b2a6812ae146f3ec8ee4150403f667b4c17581a70ff8c64fe10d39",
+    "observer_paid_daily_close.py": "c7a104c3fe8db90153c574c18c0097085abbb20270289f1a2b0dac76d56542e2",
+    "observer_paid_min.py": "8451481e26eb13eaf3c02eba9959477364ac5ef95b664668a816c2732f77ce4b",
+    "observer_receipt_pending.py": "496cf417ca5f019062a3317948b189e9c3fc0533c893f41f315626db84f848ef"
+  },
+  "run_id": "observer-trial-252113d7-w_90t34l",
+  "stage": "/home/ubuntu/base/c112/staging/observer-252113d7-0rpc-20261015T072609Z",
+  "proof": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-native-pause-root-independent-mix1g_r1/ROOT-ACCEPTANCE-T210.json",
+  "native_production_copy": {
+    "path": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-native-gate-readonly-copy-8qm430co/gate.production-copy.json",
+    "sha256": "af1d200140e5318cf253092db4e5a728c4a6e053311749f9cc11d2db0e25a3c6"
+  },
+  "limits": {
+    "startup_s": 600,
+    "observation_s": 600,
+    "max_paid_cu_stop_threshold": 20000,
+    "threshold_usd": "0.006",
+    "threshold_is_atomic_hard_cap": false,
+    "overshoot_upper_bound": "UNKNOWN",
+    "daily_cu_hard_cap": 1900000,
+    "daily_usd_hard_cap": "0.57",
+    "monthly_usd_hard_cap": "10.00",
+    "method_caps": {
+      "eth_blockNumber": 21600,
+      "eth_getLogs": 21610,
+      "eth_call": 51790
+    },
+    "public_head_calls": 22,
+    "balance_floor_usd": "2.00"
+  },
+  "production_readonly_precheck": "REQUIRED_AGAIN_BEFORE_ANY_START; unknown/mismatch => do not start",
+  "approval": "NONE; 8dfa approval exhausted; new user approval required",
+  "unchanged_known_limits": [
+    "native persisted counters are observations, not complete packet capture",
+    "true head block timestamp unavailable in controller public eth_blockNumber; not strict LIVE head-age qualification",
+    "full current protected identities/previous-deployment inputs must be recaptured and validated; not certified by 3 tests"
+  ]
+}
