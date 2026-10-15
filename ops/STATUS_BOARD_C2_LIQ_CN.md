@@ -342,3 +342,5 @@
 - 2026-10-15T13:30:52.914900+00:00 T189 M4 high7253 R2核13SHA/原10mock0但准入拒：7 trace TX_BLOCK占位符，根离线反例disk99%与receipt错块/hash/idx仍SUCCESS40，adapter CLI0却0packet。两轮满上报一级不自动第3轮；0新RPC/n6重5。T188 t2正式交付后独审22530至13:47Z已起，费用min+bal/15raw/0RPC，余31。
 
 - 2026-10-15T13:34:59.429083+00:00 T190 HOOK四天R2部分收：17SHA/431/862raw全核，额外6原样本；桶620.17/169.62/511.59/294.59，UNKNOWN21。四天地址e5e7/fbf4首两位，完整表已交，硬编码负裁不收；0新RPC。一级13:33已接M4补样本本线停派，n6重5原路径留Sonnet。T188独审22530继续，余31。
+
+- 2026-10-15T13:38:07.771959+00:00 T191 RH-HOOK-TWO-BEHAVIOR-STATEOVERRIDE-PREP-R1: 一级13:36新授权hook行为/测试仿真，medium首轮 actual29996/w29987/guards[30000, 30001]/hard30002至2026-10-15T13:56:07.771959+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-behavior-stateoverride-prep-r1-20261015T133807Z/evidence-20261015T133807Z。

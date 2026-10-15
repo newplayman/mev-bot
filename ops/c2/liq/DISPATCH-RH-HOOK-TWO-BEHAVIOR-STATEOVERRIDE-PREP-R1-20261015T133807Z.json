@@ -1,0 +1,20 @@
+{
+  "task": "RH-HOOK-TWO-BEHAVIOR-STATEOVERRIDE-PREP-R1",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "tier1 13:36 new offline hook behavior/stateOverride task, medium first",
+  "actual_pid": 29996,
+  "wrapper_pid": 29987,
+  "launcher_pid": 29986,
+  "guard_pids": [
+    30000,
+    30001
+  ],
+  "hard_guard_pid": 30002,
+  "deadline": "2026-10-15T13:56:07.771959+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HOOK-TWO-BEHAVIOR-STATEOVERRIDE-PREP-R1-20261015T133807Z.md",
+  "spec_sha256": "ca1e7e78c061a8aa409e45dec2ce795fe076ef357910c814a2b2362608196d2b",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-behavior-stateoverride-prep-r1-20261015T133807Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-behavior-stateoverride-prep-r1-20261015T133807Z/evidence-20261015T133807Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-behavior-stateoverride-dispatch-20261015T133807Z/job",
+  "new_rpc": 0
+}
