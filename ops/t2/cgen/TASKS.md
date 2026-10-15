@@ -276,3 +276,9 @@
 - T217：[ESCALATE] 2026-10-15T14:20:54.061242+00:00 用户单次0953已执行，入口小时余150/26核过；startup315.292s成功，watch90.005s/3样本heartbeat_not_fresh自动STOP，1501101/1501102gone，229次/4580CU/$0.001374/429408零，gap8→9仅一条/S0S1U26D身份同，未重跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t216-authorized-once-q8bqaj2a。
 
 - T218：[IN-PROGRESS] 2026-10-15T14:20:54.061242+00:00 一级14:17新令，agy medium63283/独立守护63282至14:23:49Z，0RPC现场HB时间线+路径时钟/卡顿诊断，仅建议最小修法/不改5模块/不部署。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t217-heartbeat-0rpc-diag-wm5dqhcp；spec ops/c2/gen/specs/T218-OBSERVER-HEARTBEAT-0RPC.md。
+
+- T218-R2：[IN-PROGRESS] 2026-10-15T14:25:39.166865+00:00 首medium63283退出0/60读步无任何交付，拒PASS；第二最后high supervisor67529（实际worker见guard/STARTED）至14:29:26Z，限定先落时间线+3raw，再≤4源读取。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t217-heartbeat-r2-high-asbc6hap。0RPC/不改生产/不重跑，不做第三同spec。
+
+- T218：[DONE/PARTIAL] 2026-10-15T14:35:17.936788+00:00 high67530第二轮落数值草稿无REPORT；非作者3raw实际计算接受/判词不采，root核public+138及mono差5μs。一级14:32已准gen内层3行，PROPOSED.patch仅草案/AST过/0RPC未改源；REPORT-T218已落。
+
+- T219：[IN-PROGRESS] 一级14:32新scope稳态public≤200/h方案，重要任务直接agy high74224/守护74223至14:38:16Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-public-200h-model-z46nd7fy；只模型+安全影响+patch草案，不改5模块/日月帽/不RPC/不部署。

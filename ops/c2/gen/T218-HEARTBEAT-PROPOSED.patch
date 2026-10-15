@@ -1,0 +1,12 @@
+--- a/gen_c112_base_shadow.py
++++ b/gen_c112_base_shadow.py
+@@ -1677,6 +1677,9 @@
+             ordered.append(((block, txi, logi), log))
+         ordered.sort(key=lambda pair: pair[0])
+         for block, expected_hash in hashes.items():
++            self.poll_head(min_interval_s=4.0)
++            self.write_heartbeat()
++            if self.stop_requested: raise RuntimeError("PAID_LOG_PREFETCH_STOP_REQUESTED")
+             header = self.gate.rpc_call("eth_getBlockByNumber", [hex(block), False], preferred_endpoint="publicnode")
+             if not isinstance(header, dict) or str(header.get("hash", "")).lower() != expected_hash:
+                 raise RuntimeError("PAID_LOG_CANONICAL_HASH_UNKNOWN")
