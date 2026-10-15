@@ -202,3 +202,5 @@
 - T181：[DONE] 79385/252113d7独立固定38项通过，scope离线；续独立agyhigh82816全成本/依赖准入只读，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-candidate-admission-cost-d2x8zz57，07:15:32Z截止，单槽；生产停。
 
 - T182：[BLOCKED] 成本82816超时无3交付拒PASS；第二质量轮agyhigh88288/88284固定算术+局部行段至07:19:15Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-cost-admission-r2-pinned-xwwo2esk；只读单槽/生产停。
+
+- T183：[ESCALATE] 成本两轮PARTIAL收口，正常1728980CU/$.518694、H/G/B余0/10/8541；五SHA核过，拒ADMISSION3错数。新scope冻结包本地0RPC import/help独立high91861至07:21:58Z，单槽/无生产。
