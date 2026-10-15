@@ -1,0 +1,48 @@
+{
+  "utc": "2026-10-15T16:57:33.773484+00:00",
+  "authority": "用户本人在一级会话16:55Z明确说已贴，一级转报；c2另只读核t2-liq用户消息可见后段及助手开始写码响应",
+  "auth_final_path": "ops/c2/liq/rh-production-arb-sender-spec-20261015T164412Z/USER-CODE-ONLY-AUTH-FINAL-20261015T1653Z.txt",
+  "auth_final_sha256": "c3b4b9c19045a0f3ac37bf3e79f5f011196a54db26fd9cd097b738b9ee2a19fe",
+  "user_paste_confirmed": true,
+  "t2_window_directly_observed": true,
+  "window_observation_reference": "this session exec_command tmux capture-pane -p -t t2-liq -S -100; output chunk ffe7f6",
+  "window_full_message_prefix_available": false,
+  "full_window_auth_sha_match": "UNKNOWN (not claimed)",
+  "scope": [
+    "new unique directory code and offline tests",
+    "business code <=300 physical lines",
+    "slack>=2 and accepted EXEC registry<=9",
+    "only two native_wei arb-stage exceptions per tier1 ruling",
+    "preserve money gates; new native_wei SHA nonauthor review"
+  ],
+  "not_authorized": [
+    "real RPC/SSH for code task",
+    "key read",
+    "production lock/ledger access",
+    "sign/send/deploy/LIVE"
+  ],
+  "four_validations": [
+    {
+      "gate": "nonauthor high",
+      "status": "PENDING formal t2 delivery",
+      "scope": "all new sender code plus two-point native_wei diff and new dependency pins; key/sign integration reviewed explicitly"
+    },
+    {
+      "gate": "real golden replay",
+      "status": "PENDING accepted R4 real sender-host capture",
+      "scope": "eth_simulateV1 real final calldata/profit/floor/source evidence; mocks not sufficient"
+    },
+    {
+      "gate": "actual sender same CLI readonly",
+      "status": "PENDING final bundle+roles/bootstrap+real data",
+      "scope": "record RPC then full socket-denied replay to signer boundary, key metadata; no actual signing"
+    },
+    {
+      "gate": "tier1 final review",
+      "status": "PENDING prior evidence and final SHA"
+    }
+  ],
+  "money_execution_owner": "t2-liq only per personally pasted live text and standing R2; no c2 commands",
+  "formal_delivery_current": "latest REPORT-T043 is prior smoke delivery; sender not delivered",
+  "new_rpc": 0
+}
