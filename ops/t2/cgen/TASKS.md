@@ -140,3 +140,5 @@
 - T150 2026-10-15T02:10:12.507266+00:00 [DONE] 一级02:09裁A已落SPEC；仅净+1/-1route前移赋值，原luna high钱码例外QUEUED_NOT_DISPATCHED，等唯一observer41672退出立即续派。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz；120同SHA/独立agy/golden后四验，24待上界不动。
 
 - T151 2026-10-15T02:12:02.605331+00:00 [ESCALATE] observer41672首质量无产物/exit0拒，第二high后排；原luna /root/s1_live_observer_fresh_gate已实际followup仅route赋值+1/-1，不新会话/单槽，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz，完成双watch44794/截止2026-10-15T02:22:02.605331+00:00。24上界UNKNOWN/R5未动。
+
+- T152 2026-10-15T02:16:35.184379+00:00 [DONE] ff7810b5/caebbbf1 parent56clean/+1/-1原件核，作者120和4AST/2raw接受有限覆盖。独立agy medium47313/guard47311/wake47312实际派差异核+strict raw matching，单槽0RPC/截止2026-10-15T02:22:57.796965+00:00/OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-move-independent-t7x8bsdf；24上界UNKNOWN，旧新机stage56未换、不启LIVE。
