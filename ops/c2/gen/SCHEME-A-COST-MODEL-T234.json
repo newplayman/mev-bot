@@ -1,0 +1,67 @@
+{
+  "model_only": true,
+  "tariff_basis": "Existing frozen local accounting:20CU per attempt,0.0000003USD/CU; not a new supplier price verification",
+  "baseline_paid_head": {
+    "methods_per_day": {
+      "eth_blockNumber": 21600,
+      "eth_getLogs": 21600,
+      "eth_call": 43249
+    },
+    "cu_day": 1728980,
+    "usd_day": "0.5186940",
+    "usd_30_days": "15.5608200",
+    "daily_cu_headroom": 171020,
+    "full_days_budget10": "19.27918965710033275881348155",
+    "days_budget10_to_floor2": "15.42335172568026620705078524"
+  },
+  "fallback_full_existing_caps": {
+    "methods_per_day": {
+      "eth_blockNumber": 21600,
+      "eth_getLogs": 21610,
+      "eth_call": 51790
+    },
+    "cu_day": 1900000,
+    "usd_day": "0.5700000",
+    "usd_30_days": "17.1000000",
+    "daily_cu_headroom": 0,
+    "full_days_budget10": "17.54385964912280701754385965",
+    "days_budget10_to_floor2": "14.03508771929824561403508772"
+  },
+  "ws_if_approved_available_baseline": {
+    "methods_per_day": {
+      "eth_blockNumber": 0,
+      "eth_getLogs": 21600,
+      "eth_call": 43249
+    },
+    "cu_day": 1296980,
+    "usd_day": "0.3890940",
+    "usd_30_days": "11.6728200",
+    "daily_cu_headroom": 603020,
+    "full_days_budget10": "25.70073041475838743337085640",
+    "days_budget10_to_floor2": "20.56058433180670994669668512"
+  },
+  "ws_if_approved_available_full_existing_caps": {
+    "methods_per_day": {
+      "eth_blockNumber": 0,
+      "eth_getLogs": 21610,
+      "eth_call": 51790
+    },
+    "cu_day": 1468000,
+    "usd_day": "0.4404000",
+    "usd_30_days": "13.2120000",
+    "daily_cu_headroom": 432000,
+    "full_days_budget10": "22.70663033605812897366030881",
+    "days_budget10_to_floor2": "18.16530426884650317892824705"
+  },
+  "additional_eth_call_room_day": 8541,
+  "additional_getLogs_room_day": 10,
+  "public_observer_budget_h": {
+    "controller_heads_max": 120,
+    "liquidation_receipt_attempts_max": 80,
+    "sum": 200
+  },
+  "receipt_paid_method_allowed": false,
+  "monthly_usd_cap": 10,
+  "balance_floor_usd": 2,
+  "s0_sender_additional_public_rps_budget": "UNKNOWN; shared1rps/2400h remains hard; no invisible fallback"
+}

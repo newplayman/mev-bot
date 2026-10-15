@@ -1,0 +1,49 @@
+{
+  "schema": "scheme-a-t234-design-approval-manifest-v1",
+  "utc": "2026-10-15T17:40:57.400662+00:00",
+  "status": "DRAFT_FOR_T1_AND_USER_NOT_AUTHORIZED",
+  "files": [
+    {
+      "path": "ops/c2/gen/SCHEME-A-SCOPE-T234-CN.md",
+      "sha256": "baf0444412792834dbadf6bbe50d554fb9a5879df0ba510f199f4b36166a71a7",
+      "bytes": 18680
+    },
+    {
+      "path": "ops/c2/gen/SCHEME-A-COST-MODEL-T234.json",
+      "sha256": "8d7dfa375e50071c67c7eed7146dcd8ed547c2e0356151cfe74613f005fe14db",
+      "bytes": 2136
+    },
+    {
+      "path": "ops/c2/gen/SCHEME-A-USER-AUTH-DRAFT-T234-CN.md",
+      "sha256": "ebdf7ec2aec8bce63028299d89fd282b14568ab69c8a0049ea0ea39c2a0b4ed9",
+      "bytes": 4031
+    },
+    {
+      "path": "ops/c2/gen/S1-SCHEME-A-T2-CODE-AUTH-DRAFT-T234-CN.md",
+      "sha256": "805f226196ba0946759679772adcec441ac53f6944ba154dc047265af2f1fbb2",
+      "bytes": 4173
+    },
+    {
+      "path": "ops/c2/gen/scheme_a_t234_cost.py",
+      "sha256": "4e0da8338ac28e539b26aec20b9bc0ce3b5c51a1928b88b1487e72db3c3fb6b0",
+      "bytes": 1379
+    }
+  ],
+  "checks": {
+    "existing_method_caps_ast_match": true,
+    "full_day_caps_cu": 1900000,
+    "full_day_caps_usd": "0.57",
+    "new_chain_rpc": 0,
+    "new_paid_rpc": 0,
+    "websocket_connections": 0,
+    "third_level_workers_dispatched": 0,
+    "production_changes": 0
+  },
+  "known_boundaries": [
+    "T233 conditional coverage only; vault unknown is not execution eligibility",
+    "Official public RPC is HTTP-only; freeWS readiness not proven; no newfeed connection",
+    "S0 closed-state signature eligibility is t2 scope; no fake frame and no waiver of S0 reference",
+    "200 freeRPC +2 API /30min validation proposed to user, not presently authorized"
+  ],
+  "source_facts": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t234-design-t4j4s2r8/SOURCE-FACTS.json"
+}
