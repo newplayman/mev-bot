@@ -1,0 +1,18 @@
+{
+  "task": "T276",
+  "business_task": "G2-D release receipt-only nonauthor review",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z/receipt-review-20261015T205935Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-release-receipt-review-20261015T205935Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-RELEASE-RECEIPT-ONLY-REVIEW-T276-20261015T205935Z.md",
+  "spec_sha256": "fa625db6bd206aa96fa83e0cffe3b51684970eaa177e66dccb8451eb3269c6eb",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-release-receipt-review-20261015T205935Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 77479,
+  "start_utc": "2026-10-15T21:02:09.710233+00:00"
+}
