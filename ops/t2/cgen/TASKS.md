@@ -224,3 +224,5 @@
 - T192：[BLOCKED] B盘点metadata4hash不能C raw≥3；root纠正0s/AST-FR1/G2全局0EVM误判，保既有条件A原证。最后high58851/58850固定3录制RPC抽核至08:29:27Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-b-prerequisite-raw-final-ra6sq_w6，本scope2/2无第3；controller等一级裁/生产停。
 
 - T193：[ESCALATE] 单池C抽核3真实RPC/3match收口(本scope2/2)；61463只读实核08:31 crashstate仍缺/HB昨日14:48 stale/gaps8、实际head未知。controller保两轮待T191裁，不第三派/不造空/不凑任务，当前0执行器，生产observer停。
+
+- T194：[DONE] T1E/#10/#11已读，RH慢速第一/Base第二，t2本人分级ACK交接事实登记；controller待T191裁不第三轮。新独立缺crashstate初始化调用链事实任务medium98294/98293至09:14:10Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-crashstate-bootstrap-lineage-9oafou6t；仅本地0RPC/单槽，不占RH。

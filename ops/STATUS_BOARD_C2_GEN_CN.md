@@ -366,3 +366,5 @@
 - T192：B盘点仅metadata部分接受，不加全量EVM新前置；真实RPC三条终轮抽核high58851在跑，controller不第三审/observer停。
 
 - T193：单池3raw非作者抽核完成，真实预飞输入仍BLOCKED(crashstate缺/HB昨日/data_fresh=false/gaps8)；controller两轮待一级裁，0执行器/生产observer停/无新RPC。
+
+- T194：接T1E，RH慢速优先/Base第二；真实crashstate首次生成链路0RPC事实核medium98294在跑，controller待一级裁/新机observer仍停。
