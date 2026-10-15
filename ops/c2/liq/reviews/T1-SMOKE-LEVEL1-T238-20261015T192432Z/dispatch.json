@@ -1,0 +1,17 @@
+{
+ "schema": "rh-t1-level1-dispatch/v1",
+ "label": "RH-SMOKE-LEVEL1-REVIEW-T238",
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "reviewer_uuid": "d514fbb8-ffcb-4680-82a8-dd4c4ccae579",
+ "executor_pid": 97450,
+ "executor_output_path": "level1-verify-output.json",
+ "executor_output_sha256": "899c826a98ce638b6d29e5576245acb451350ff45c4b85ab762535df4353227c",
+ "request_package": "ops/c2/liq/rh-smoke-t238-t1-review-request-host-20261015T191644Z",
+ "request_package_sha256": {
+  "EXPECTED-BINDINGS.json": "fcceedf24c005222beb298fb425b733608614e763c1e2839a873730cd57b0287",
+  "INDEPENDENT-COMMITTED.json": "23f0c21fd7867c4f9ac079ba285f38f662633ce99c5a7fce55f017f3e00d0b11",
+  "REQUEST.md": "de6c278d48f37e92f244a7235f4166770d90932b9476c71813ceb5b8005a2686"
+ },
+ "requested_by": "c2-liq T251",
+ "verifier": "ops/c2/bin/t1_level1_smoke_verify.py sha256=de6ae49d1d3b01a162b02e50bb1513c430691e4063a94656d38377d4e2ec5af7 (read-only, no network, no key)"
+}
