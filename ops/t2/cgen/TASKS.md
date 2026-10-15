@@ -102,3 +102,5 @@
 - T131 2026-10-14T23:08:10.889236+00:00 [DONE] MC3预期runtime来源/3808字节/keccak d5c15d核过，旧derive1→0留；一级23:08采纳A新scope，关键钱码复用原luna high /root/s1_live_observer_fresh_gate已实派，新WT e58，0RPC/未来dry<=24，单槽watch26103，不新Codex不占RH。
 
 - T132 2026-10-15T00:12:08.577600+00:00 [ESCALATE] A最终605/e947三SHA+120stdout核，独立agy medium65190/guard65189实跑单槽。旧23:18watch确发日志未唤醒，双通道c2-gen实际投递回执PASS，current wake65674。新机0RPC实路径仍缺crashstate与HB/gap配置，R5209/dry24未动；20%节流/无新Codex。
+
+- T133 2026-10-15T00:17:08.617523+00:00 [ESCALATE] medium65190虽exit0但timeout/import错误/0交付拒；agy high第二质量轮guard70003/wake70004仅真实method年龄边界/0RPC。双通道任务完成实际叫醒已证。R5209/dry24未动/20%节流/本线1。
