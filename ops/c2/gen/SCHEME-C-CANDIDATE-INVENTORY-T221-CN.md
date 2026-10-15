@@ -19,3 +19,9 @@ gen原b0_record没有hash，ev_row没有market/borrower。新增字段只对同�
 适配边界：只改gen并不证明S0会传递新增字段。S0或其它输入适配若确需修改，须另列具体scope，未获批不得顺改；发送端对缺证据输入继续拒。schema与新gen SHA待实际交付/复核冻结。
 
 当前动作：已派agy high离线gen实现，worker12433/独立守护12432；sender只写码授权草案已交一级审，未发给t2执行。未启动observer、无付费试跑、无钱包或S0改动。
+
+## 追加：事件身份解析风险（仅代码取证，0RPC）
+
+官方 [EventsLib.sol](https://raw.githubusercontent.com/morpho-org/morpho-blue/main/src/libraries/EventsLib.sol) 的 indexed 参数显示：Borrow/WithdrawCollateral 的 onBehalf 为topics[2]，Repay/SupplyCollateral/Liquidate 为topics[3]，AccrueInterest没有borrower。已保留官方文件副本SHA256 c267b23c5a3086ed00a712b841ef12b674be508ac8b8cf2e3f289ae09bd1677a。旧gen的touched_positions统一取topics[3]不适用于前两类，属于旧研究身份解析风险。
+
+方案C新增证据必须按事件ABI真实绑定，不能复制统一topics[3]；本轮不顺改旧研究位置跟踪/刷新逻辑。若旧候选因此与真实日志主体不符，新增证据记UNKNOWN并拒签，不能改绑receiver以求可用。官方HTTP仅用于获取公开源码，非生产RPC，无key。

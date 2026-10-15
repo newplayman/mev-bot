@@ -1,0 +1,27 @@
+{
+  "utc": "2026-10-15T15:37:43.045064+00:00",
+  "baseline_sha256": "1bee0c55271ad78b1d931b4a7e2b7ac457c42937e5d000b888e0ac3a31c762d2",
+  "proposal_sha256": "05982211344bb2be17f9c5aa5b9d0feb76aa7398bb3f49ec79d33fd8089bd922",
+  "proposal_ast_parse": true,
+  "applied": false,
+  "production_rpc": 0,
+  "runtime_test": "NOT_RUN",
+  "limitations": [
+    "ONLY proposed root minimal performance/canonical marker diff; not full scheme_c_v1 evidence schema",
+    "No source/helper/market/borrower bridge implemented; current S0 coverage remains UNKNOWN",
+    "Original research borrower parsing remains unchanged; ABI mismatch noted in T221",
+    "Not B class implementation review or realhost rehearsal PASS"
+  ],
+  "author_rounds": [
+    {
+      "pid": 12433,
+      "exit": 0,
+      "actual": "54 read steps, print timeout, no implementation/test artifacts"
+    },
+    {
+      "pid": 15881,
+      "exit": 0,
+      "actual": "print timeout180s, response empty, structured_output absent, no implementation/test artifacts"
+    }
+  ]
+}

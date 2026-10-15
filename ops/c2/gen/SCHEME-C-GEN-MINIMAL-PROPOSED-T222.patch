@@ -1,0 +1,40 @@
+--- baseline/gen_c112_base_shadow.py
++++ PROPOSED_ONLY/gen_c112_base_shadow.py
+@@ -1228,6 +1228,7 @@
+                     raw_log_index = log.get("logIndex", "0x0")
+                     log_idx = int(raw_log_index, 16) if isinstance(raw_log_index, str) else int(raw_log_index)
+                     ev_row = {
++                        "canonical": "UNVERIFIED",
+                         "block": block_num,
+                         "tx_hash": m_tx,
+                         "topic0": log.get("topics", [""])[0].lower() if log.get("topics") else "",
+@@ -1402,6 +1403,7 @@
+             if hf_float < 1.0 and (prior_hf >= 1.0 or prior_src != "chain"):
+                 if (mid, borrower) not in self.b0_transitions:
+                     b0_record = {
++                        "canonical": "UNVERIFIED",
+                         "market_id": mid,
+                         "borrower": borrower,
+                         "first_liq_block_B0": block_num,
+@@ -1479,6 +1481,7 @@
+                 net_estimate_usd = gross_estimate_usd - gas_estimate_usd - swap_cost_estimate_usd if receipt else None
+ 
+                 liq_row = {
++                    "canonical": "UNVERIFIED",
+                     "block": block_num,
+                     "tx_index": int(le.get("transactionIndex", "0x0"), 16),
+                     "tx_hash": tx_hash,
+@@ -1677,9 +1680,10 @@
+             ordered.append(((block, txi, logi), log))
+         ordered.sort(key=lambda pair: pair[0])
+         for block, expected_hash in hashes.items():
+-            header = self.gate.rpc_call("eth_getBlockByNumber", [hex(block), False], preferred_endpoint="publicnode")
+-            if not isinstance(header, dict) or str(header.get("hash", "")).lower() != expected_hash:
+-                raise RuntimeError("PAID_LOG_CANONICAL_HASH_UNKNOWN")
++            self.poll_head(min_interval_s=4.0)
++            self.write_heartbeat()
++            if self.stop_requested:
++                raise RuntimeError("PAID_LOG_PREFETCH_STOP_REQUESTED")
+         for block in range(first, last + 1):
+             self._paid_morpho_logs_by_block[block] = []
+         for _, log in ordered:

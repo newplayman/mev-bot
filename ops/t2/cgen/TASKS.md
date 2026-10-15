@@ -296,3 +296,9 @@
 - T220：[ESCALATE] 2026-10-15T15:12:09.305008+00:00 方案C设计/成本/范围+审批包就绪，非作者末high97860书面设计附条件接受，root3raw/16数值核齐/两轮封顶。缺当前候选覆盖与实现/真机预飞，设计不等运行资格；public稳态0条件明确/候选新增free0–1、paid0。源未改/0RPC/未派t2钱码/旧observer停/当前worker0，交一级报用户批范围。
 
 - T221：[IN-PROGRESS] 2026-10-15T15:27:05.352170+00:00 已先完成0RPC实机字段盘点，S0候选0行/缓存缺hash，覆盖UNKNOWN；重要任务派agy high/守护12432（worker见STARTED）270s，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-implementation-5sge4lmo。只gen离线实现/四模块不改，缺证据UNKNOWN，不改S0/不运行observer。sender授权草案root同步起草，未交t2写码。
+
+- T221-R2：[IN-PROGRESS] 2026-10-15T15:32:40.782719+00:00 首high12433实际print超时/54读步无源码测试/退出0拒PASS；最后质量轮high守护15880（worker见STARTED）200s，不用工具/固定源与官方ABI内嵌，直接结构化补丁+测试交付由root机械落盘复跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-gen-r2-capsule-32ke6cue。Borrow/Withdraw新增证据正确用topic2，旧研究不改；0生产RPC/不运行。
+
+- T222：[ESCALATE] 2026-10-15T15:37:43.045064+00:00 两作者high均实际零源码/测试（12433仅读printtimeout；15881固定capsule180s超时response空），不验SUCCESS/不第三派。root最小gen PROPOSED patch/AST/SHA仅草案未应用，A小修/B第三轮工具超时裁决报一级；T221盘点/授权草案DONE，当前worker0/observer停/0RPC。
+
+- T223：[IN-PROGRESS] 2026-10-15T15:38:43.086704+00:00 独立C类事实核（非第三轮gen作者），agy high/守护19630至150s，固定3raw+官方ABI内嵌，禁工具/0RPC，只核字段/身份风险/UNKNOWN覆盖；不代码B审/不运行，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-fields-c-independent-at63ww73。

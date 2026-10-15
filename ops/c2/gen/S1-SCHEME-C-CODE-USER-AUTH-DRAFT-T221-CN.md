@@ -25,3 +25,5 @@
 15:22Z只读盘点：S0 candidates.jsonl为0字节；watchlist 32、pricer 92、positions 100条有界尾样本均无block_hash，events 100条有hash而无market/borrower。当前端到端可发送候选覆盖UNKNOWN。gen只增证据并不等于S0已传递；相关适配不得默默扩大本次范围。
 
 本草案尚未钉新实现SHA；基线/设计SHA已钉，候选schema及observer新SHA须实现复核后对接。一级可先审核写码范围，再由用户本人决定是否贴到t2-c112。原3/6/30与日月帽及停止语义不变。
+
+身份字段补充：Borrow/WithdrawCollateral的onBehalf在topics[2]，其余Repay/SupplyCollateral/Liquidate在topics[3]。新增候选证据必须按官方ABI核主体，不复用旧gen统一topic3推断；该补充不授权修改S0或旧observer位置跟踪逻辑。源码取证见候选盘点追加节。
