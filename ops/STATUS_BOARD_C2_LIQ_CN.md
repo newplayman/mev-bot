@@ -186,3 +186,5 @@
 - 2026-10-14T23:59:25.998642+00:00 T100：49928真实独审R2交13SHA与AMD原replay0，RLP-data900B强绑定/改1byte反例/deadline+60核，首历史quote/testsign冻结组件接受，不RH生产资格。新R3计时独审medium58094至00:16，53904/56324继续，快照3≤4；新fixture帽480/256MiB仅collector，新审核RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t100-replay-proof-intake-20261014T235925Z/intake.json。
 
 - 2026-10-15T00:11:39.193834+00:00 T101/T102：旧CHECK去重。R1采集18pre/post+18SHA/465410B核，226观察/258charge；旧resume不安全不启动→唯一high63432修至00:24。旧包216SHA部分冻结、预算算术/模板不足不三轮。58094新span独审4SHA/exit0组件接受，AMD n1/有效0不判G1；根已备新ef2353c7受限i4i功能包11文件18.2MB，AGENTS§5节点角色准入交一级，未节点执行。当前模型1≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t101-t102-intake-20261015T001139Z/intake.json。
+
+- 2026-10-15T00:16:53.875497+00:00 T103：一级00:15节点不执行/i4i包保留；新AMD release20不同块连续span gate JSON预注册nearest-rank p50/p90，<=5ms标签保守上界非i4i实测、>5ms交一级申请不换机。M4原luna69326同UUIDdriver已起00:34，collector63432至00:24在途，snapshot2≤4/RPC0；旧56324 CHECK去重。

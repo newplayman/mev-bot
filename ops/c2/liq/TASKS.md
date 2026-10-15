@@ -684,3 +684,7 @@
 - 2026-10-15T00:11:39.193834+00:00 T101/T102：旧CHECK去重。R1采集18pre/post+18SHA/465410B核，226观察/258charge；旧resume不安全不启动→唯一high63432修至00:24。旧包216SHA部分冻结、预算算术/模板不足不三轮。58094新span独审4SHA/exit0组件接受，AMD n1/有效0不判G1；根已备新ef2353c7受限i4i功能包11文件18.2MB，AGENTS§5节点角色准入交一级，未节点执行。当前模型1≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t101-t102-intake-20261015T001139Z/intake.json。
 
 - 2026-10-15T00:12:20.951459+00:00 T101补核：53904旧18min CHECK为已退且两轮部分验收任务，本轮已收口，不重派第三轮；collector63432新R2仍在跑，与旧提醒分开。
+
+- 2026-10-15T00:16:02.596640+00:00 一级00:15 G1改AMD release20不同块span p50/p90，<=5ms标签保守上界非i4i实测；>5ms交一级申请，禁止node运行/不再追node准入。原M4 luna同UUID新AMD20driver actual69326/launcher69325 guards69327/69328至2026-10-15T00:34:02.618033+00:00，0RPC/新codex会话/真钱；collector63432修复在途，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-amd20-driver-20261015T001602Z/dispatch.json。
+
+- 2026-10-15T00:16:53.875497+00:00 T103：一级00:15节点不执行/i4i包保留；新AMD release20不同块连续span gate JSON预注册nearest-rank p50/p90，<=5ms标签保守上界非i4i实测、>5ms交一级申请不换机。M4原luna69326同UUIDdriver已起00:34，collector63432至00:24在途，snapshot2≤4/RPC0；旧56324 CHECK去重。

@@ -9,3 +9,5 @@ root小修wrapper run_once.sh已bash-n exit0：先全部SHA，Linux x86_64，唯
 节点实际CPU/GLIBC兼容未知，本轮只Mac备包、未节点SSH/运行。具体命令bash ./run_once.sh，脚本成功仅功能回放成功不等G1 PASS。
 [NEED-APPROVAL] 本会话AGENTS§5明确“节点上只跑角色卡列明的只读闸门脚本”；现角色卡未列本新wrapper。请一级核已有用户授权及只读脚本准入，不能按一级口径自行豁免；包已具体可审，其他采集修复继续。
 当前known模型快照仅63432在跑=1≤4，其新R2 RPC0；root无真实key/签发部署/生产锁账/feed，T035/head A-B仍BLOCKED，未停止本线推进。
+
+一级00:15后续裁定已闭合上述节点准入事项：不在节点运行、不改AGENTS，i4i包保留；改用AMD20块保守上界判据，见T103。本线不再申请相同节点准入。

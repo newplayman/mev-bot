@@ -1,0 +1,21 @@
+{
+  "schema": "m4_g1_amd20_timing_gate_v1",
+  "decision_source": "一级2026-10-15T00:15Z 当前会话裁定",
+  "minimum_distinct_block_hashes": 20,
+  "target_initial_batch_blocks": 20,
+  "compiler_profile": "release",
+  "execution_host": "AMD Xeon E5-2686 v4; CPU evidence required per actual run",
+  "duration_metric": "one continuous monotonic event span, not sum/subtraction of segments",
+  "p50_limit_ns": 5000000,
+  "p50_estimator": "nearest_rank(sorted_spans, ceil(0.50*n))",
+  "p90_estimator": "nearest_rank(sorted_spans, ceil(0.90*n))",
+  "success_label": "G1计时PASS(保守上界，非i4i实测)",
+  "threshold_inclusive": true,
+  "insufficient_valid_n": "UNKNOWN_NO_PERCENTILE_GATE",
+  "invalid_events": "EXCLUDE_WITH_REASON_DO_NOT_FILL_ZERO",
+  "if_p50_above_limit": "REPORT_ONLY; 一级向用户申请节点执行或临时i4i；c2不自行换机",
+  "node_execution_allowed": false,
+  "i4i_bundle_policy": "retain_without_execution",
+  "conservative_upper_bound_source": "一级判定口径，非本线逐事件CPU对照实证",
+  "economic_sender_admission_unchanged": true
+}
