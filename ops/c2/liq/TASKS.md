@@ -946,3 +946,5 @@
 - 2026-10-15T12:52:51.651211+00:00 T182同75d2/83源新packet真AMD回放rc0，88456450 Qualified/cache0/statusdiff0/槽3MATCH，span1.594254ms。26父字段数值原cache全同+16receipt真绑定已根核，新入n6/重5(全块Swap事件>=5，交易口径重4)。G1仍UNKNOWN(n<20)；0replayRPC/余31。下一空槽14候选从accepted cached receipt仅离线筛选。证REPORT-T182/ROOT-T182。
 
 - 2026-10-15T13:00:00.167121+00:00 T183 HOOK地址终表已交：128样本/18地址/$620.17基准天，完整闭包前1/3/5=$226.67/$481.27/$542.70；29源/39raw/18runtime根核。四天hook缺stage3=UNKNOWN，行为UNKNOWN，建议前3离线验证；0新RPC/余31，M4 n6/重5。
+
+- 2026-10-15T13:02:41.142000+00:00 T184 RH-HOOK-FOURDAY-CACHED-CLASSIFICATION-R1 actual agy medium1500/w1491/guards[1504, 1505]/hard1506至2026-10-15T13:20:41.142000+00:00；431K1缓存862raw已取回/0新RPC，补四天hook闭包+前3静态证据，不重算净流/不推我方收益。唯一OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-hook-fourday-20261015T130241Z/evidence-20261015T130241Z。本线AGY实际在跑1。

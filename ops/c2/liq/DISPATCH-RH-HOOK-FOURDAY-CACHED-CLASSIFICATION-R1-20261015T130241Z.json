@@ -1,0 +1,20 @@
+{
+  "task": "RH-HOOK-FOURDAY-CACHED-CLASSIFICATION-R1",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "一级12:52四天hook口径；现有431缓存0RPC分类，不重复净流普查",
+  "actual_pid": 1500,
+  "wrapper_pid": 1491,
+  "launcher_pid": 1490,
+  "guard_pids": [
+    1504,
+    1505
+  ],
+  "hard_guard_pid": 1506,
+  "deadline": "2026-10-15T13:20:41.142000+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HOOK-FOURDAY-CACHED-CLASSIFICATION-R1-20261015T130241Z.md",
+  "spec_sha256": "8d647cfbdea50645e1a53b6a86dfedf868ef966628aab32a8e26243043029988",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-hook-fourday-20261015T130241Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-hook-fourday-20261015T130241Z/evidence-20261015T130241Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/hook-fourday-20261015T130241Z",
+  "new_rpc": 0
+}
