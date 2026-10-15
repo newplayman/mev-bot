@@ -194,3 +194,5 @@
 - 2026-10-15T00:30:41.900686+00:00 T105：69326实际luna自然exit0/216SHA核/原6policy PASS但新回放0，G1有效0/20。根实核AMD /data85%闸触发，/home60%仅候选路径；不降阈值/不删除/不节点执行。新AMD20准入首次独审agy medium78947/wrapper78937/guards78958,78960/hard78961至00:47:47Z，含实际counter及同机研究路径只读核；当时73415已退（在跑数更正见后条），新RPC0。证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-amd20-driver-review-20261015T002947Z。
 
 - 2026-10-15T00:32:37.119392+00:00 T105快照补正：73415在安全采样间已退，不计在跑；其8SHA核但触发误arb/runtime proof硬码/集合不等闭环/CLI仅mock/UID0与timeout fallback，不能采集。已唯一quality升agy high80322/wrapper80316/guards80327,80328/hard80329至00:49:45Z做真实finite exporter与counter，0RPC；78947新准入独审仍在途，当前实际2≤4。旧73415完成通知去重不另派第二份。
+
+- 2026-10-15T00:40:44.505321+00:00 T106：78947独审10SHA核，7+4缺原stdout-exit仅部分采；源3个构造JSON校验缺口，不认4个生产绕过，真实外层仍挡/有效0。续原M4例外Luna85490/launcher85489/guards85491,85492至00:58:02Z修字段绑定与实证，0RPC/新会话/本轮cargo；root核同机既有/home/d3/mev-research位/60%，未来显式stage需目标磁盘<85，/data85不写。80322high在途至00:49，安全snapshot实际2≤4，旧73415CHECK去重；证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-amd20-admission-repair-20261015T003951Z。
