@@ -1,0 +1,22 @@
+{
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "executor_output_path": "level1-verify-output.json",
+ "executor_output_sha256": "7f13514710c1c13dd0643683193d04f685486cb9238b140f851811a6c151c187",
+ "executor_pid": 61338,
+ "label": "RH-CREATE-LEVEL1-REVIEW-T192",
+ "request_package": "ops/c2/liq/rh-create-t192-t1-review-request-20261015T135910Z",
+ "request_package_sha256": {
+  "INDEPENDENT-COMMITTED.json": "9a42bb3f6c7890fbbd2210a0f373e8560489f6edef30fe957a18b212af9c32f8",
+  "INDEPENDENT-READY.json": "8aa8bf4cbe7a9bcc86b1824f7248c8f795d4f2b0da589347b31127d606adba64",
+  "REQUEST-CN.md": "c1a27eb18cdb89f4bfd1e51601729118d2a1fd7445e9c5dbc4d66d3703e08625",
+  "ROOT-AUTHOR-MATERIAL-INTAKE.json": "bfbf961d63747842c6a472b4161744dd88904522ef3e07498ce89e7facab8b3d",
+  "USER-DEPLOY-CONSENT-DRAFT-PENDING.md": "ede4cca81b767261644c45476936411c82dde7f8de7ca6a0e84ad17dad0d6e9e",
+  "USER-DEPLOY-CONSENT-DRAFT-R2-PENDING-QUALIFICATION.md": "2aade6c506204081247407ff0e314c94cf5b534c3804aca82ac08ead30caed29",
+  "binding-expectations.json": "4fbfac60b87077609e314a0c6928f99237ebe6bd917b09032340c8c3c2a287d3",
+  "source-index.json": "3fa3531d6269535657f093bfa8d3b02df815bb8a8c5cb3e064cf4a6ef301469b"
+ },
+ "requested_by": "c2-liq T194",
+ "reviewer_uuid": "d3df4838-b971-4be1-ac4a-61da80fe722b",
+ "schema": "rh-t1-level1-dispatch/v1",
+ "verifier": "tier-1 session read-only script v2 (no network, no key)"
+}

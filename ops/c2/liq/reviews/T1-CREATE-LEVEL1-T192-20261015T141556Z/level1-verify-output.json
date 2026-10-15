@@ -1,0 +1,187 @@
+{
+ "all_bindings_match": true,
+ "binding_checks": [
+  {
+   "actual": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+   "expected": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+   "file": "RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+   "group": "stage",
+   "key": "r2_sha256",
+   "match": true
+  },
+  {
+   "actual": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+   "expected": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+   "file": "create_entrypoint.py",
+   "group": "stage",
+   "key": "sender_sha256",
+   "match": true
+  },
+  {
+   "actual": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+   "expected": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+   "file": "create_entrypoint.py",
+   "group": "stage",
+   "key": "entrypoint_sha256",
+   "match": true
+  },
+  {
+   "actual": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+   "expected": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+   "file": "r2_sender.py",
+   "group": "stage",
+   "key": "r2_sender_sha256",
+   "match": true
+  },
+  {
+   "actual": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+   "expected": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+   "file": "native_wei.py",
+   "group": "stage",
+   "key": "native_wei_sha256",
+   "match": true
+  },
+  {
+   "actual": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+   "expected": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+   "file": "native_ledger_rebuild.py",
+   "group": "stage",
+   "key": "ledger_rebuild_sha256",
+   "match": true
+  },
+  {
+   "actual": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+   "expected": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+   "file": "runtime-config.json",
+   "group": "stage",
+   "key": "runtime_config_sha256",
+   "match": true
+  },
+  {
+   "actual": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+   "expected": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+   "file": "ArbExecutorV3.sol",
+   "group": "stage",
+   "key": "source_sha256",
+   "match": true
+  },
+  {
+   "actual": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+   "expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+   "file": "runtime.bin",
+   "group": "stage",
+   "key": "runtime_sha256",
+   "match": true
+  },
+  {
+   "actual": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "expected": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "file": "initcode.bin",
+   "group": "stage",
+   "key": "initcode_sha256",
+   "match": true
+  },
+  {
+   "actual": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+   "expected": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+   "file": "head_gate.py",
+   "group": "aux",
+   "key": "head_gate_sha256",
+   "match": true
+  },
+  {
+   "actual": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+   "expected": "0ed4ace219bed4246c2519ae18b6af237a7b4414519fe28492c1509c3366f5d0",
+   "file": "early_smoke.py",
+   "group": "aux",
+   "key": "early_smoke_sha256",
+   "match": true
+  },
+  {
+   "actual": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+   "expected": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+   "file": "T192-REPLAY-TO-SIGNER-BOUNDARY.jsonl",
+   "group": "aux",
+   "key": "author_boundary_log_sha256",
+   "match": true
+  }
+ ],
+ "diff_scope_vs_t178": {
+  "create_entrypoint.py": {
+   "changed_lines": 3,
+   "lines": [
+    "-    result['pre_sign_proof']=write_pre_sign_proof(out,stage='create',current={'chain_id':nw.CHAIN_ID,'prepared_nonce':latest,'prepared_max_fee_per_gas_wei':pre['max_fee_per_gas'],'effective_max_fee_per_gas_wei':tx['maxFeePerGas'],'gas_limit':pre['gas_limit'],'effective_cost_wei':decision['effective_cost_wei'],'fresh':dict(fresh.__dict__),'fresh_gate':decision,'unsigned_tx':result['unsigned_tx']},rules={'fee_cap_formula':'min(prepared_max_fee_per_gas_wei,3*latest_base_fee_wei)','cost_formula':'gas_limit*effective_max_fee_per_gas_wei'},review={'stage_qualification':quals},rpc=rpc)",
+    "+    fresh_snapshot=dict(fresh)",
+    "+    result['pre_sign_proof']=write_pre_sign_proof(out,stage='create',current={'chain_id':nw.CHAIN_ID,'prepared_nonce':latest,'prepared_max_fee_per_gas_wei':pre['max_fee_per_gas'],'effective_max_fee_per_gas_wei':tx['maxFeePerGas'],'gas_limit':pre['gas_limit'],'effective_cost_wei':decision['effective_cost_wei'],'fresh':fresh_snapshot,'fresh_gate':decision,'unsigned_tx':result['unsigned_tx']},rules={'fee_cap_formula':'min(prepared_max_fee_per_gas_wei,3*latest_base_fee_wei)','cost_formula':'gas_limit*effective_max_fee_per_gas_wei'},review={'stage_qualification':quals},rpc=rpc)"
+   ]
+  },
+  "early_smoke.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "head_gate.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "native_ledger_rebuild.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "native_wei.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "r2_sender.py": {
+   "changed_lines": 0,
+   "lines": []
+  }
+ },
+ "executor_pid": 61338,
+ "independent_review": {
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "commit": "1c0932d1761f4f748f7214927ed037520224e456",
+  "committed_sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+  "consistent": true,
+  "dispatch_sha256_actual": "761a7f7e6ea64d9a38ba8ffc5cdd30b95b0690fa059266c49521b6c62652d2ab",
+  "dispatch_sha256_recorded": "761a7f7e6ea64d9a38ba8ffc5cdd30b95b0690fa059266c49521b6c62652d2ab",
+  "output_sha256_actual": "f54a5bc2a97ae8fe1a7395ddd0a19805b71781b720ad0a524db18baf56bd8448",
+  "output_sha256_recorded": "f54a5bc2a97ae8fe1a7395ddd0a19805b71781b720ad0a524db18baf56bd8448",
+  "review_path": "ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/review.json",
+  "review_sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+  "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid47110-dispatchb6e8ce33cb74c2a1",
+  "verdict": "ACCEPT"
+ },
+ "network": "none",
+ "request_package_sha256": {
+  "INDEPENDENT-COMMITTED.json": "9a42bb3f6c7890fbbd2210a0f373e8560489f6edef30fe957a18b212af9c32f8",
+  "INDEPENDENT-READY.json": "8aa8bf4cbe7a9bcc86b1824f7248c8f795d4f2b0da589347b31127d606adba64",
+  "REQUEST-CN.md": "c1a27eb18cdb89f4bfd1e51601729118d2a1fd7445e9c5dbc4d66d3703e08625",
+  "ROOT-AUTHOR-MATERIAL-INTAKE.json": "bfbf961d63747842c6a472b4161744dd88904522ef3e07498ce89e7facab8b3d",
+  "USER-DEPLOY-CONSENT-DRAFT-PENDING.md": "ede4cca81b767261644c45476936411c82dde7f8de7ca6a0e84ad17dad0d6e9e",
+  "USER-DEPLOY-CONSENT-DRAFT-R2-PENDING-QUALIFICATION.md": "2aade6c506204081247407ff0e314c94cf5b534c3804aca82ac08ead30caed29",
+  "binding-expectations.json": "4fbfac60b87077609e314a0c6928f99237ebe6bd917b09032340c8c3c2a287d3",
+  "source-index.json": "3fa3531d6269535657f093bfa8d3b02df815bb8a8c5cb3e064cf4a6ef301469b"
+ },
+ "schema": "rh-t1-level1-verify-output/v2",
+ "signer_boundary": {
+  "event": "signer_boundary",
+  "network_used": false,
+  "send_operation_performed": false,
+  "sign_operation_performed": false,
+  "signer": "recording-only-no-key",
+  "transaction_fields": {
+   "chainId": 4663,
+   "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+   "gas": 4165346,
+   "maxFeePerGas": 60120000,
+   "maxPriorityFeePerGas": 0,
+   "nonce": 318,
+   "to_absent": true,
+   "value": 0
+  }
+ },
+ "source_items_checked": 86,
+ "source_items_mismatch": [],
+ "utc_ns": 1792073756076564000
+}
