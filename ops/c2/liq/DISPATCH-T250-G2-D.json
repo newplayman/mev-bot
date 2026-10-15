@@ -1,0 +1,20 @@
+{
+  "task": "T250",
+  "label": "G2-D",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-20261015T190010Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-M1-M9-T250-20261015T190010Z.md",
+  "spec_sha256": "426276b69f3c14e52498c844bc07d5d8790ca9f2709158de69fc9eaa67664377",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-sd-dispatch-20261015T190010Z/G2-D",
+  "root": "/data2/liq-g2-d-20261015T190010Z",
+  "baseline_root": "/data2/liq-g2-frozen-t236-20261015T190010Z",
+  "baseline_manifest_sha256": "3a8588ad2cc8a243393f1043bf04966596c6b46e90da05fcbd019b2a527f55e0",
+  "cargo_lock_sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+  "deadline_seconds": 2700,
+  "checkpoint_seconds": 1200,
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-sd-dispatch-20261015T190010Z/G2-D/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 74780,
+  "start_utc": "2026-10-15T19:04:26.326470+00:00"
+}

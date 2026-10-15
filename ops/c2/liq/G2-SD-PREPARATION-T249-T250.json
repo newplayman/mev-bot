@@ -1,0 +1,16 @@
+{
+  "stamp": "20261015T190010Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-sd-dispatch-20261015T190010Z",
+  "baseline_root": "/data2/liq-g2-frozen-t236-20261015T190010Z",
+  "source": "/data2/liq-g2-stage-a-macctl-20261015T181300Z/worktree",
+  "roots": {
+    "G2-S": "/data2/liq-g2-s-20261015T190010Z",
+    "G2-D": "/data2/liq-g2-d-20261015T190010Z"
+  },
+  "prior_t236_manifest_sha256": "8349198ff217b3554c71a7d9332a019d5917a97268a20f2c395d9bba3f2eec17",
+  "baseline_manifest_sha256": "3a8588ad2cc8a243393f1043bf04966596c6b46e90da05fcbd019b2a527f55e0",
+  "cargo_lock_sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+  "files": 534,
+  "bytes": 113099845,
+  "copied_sha_mismatches": 0
+}
