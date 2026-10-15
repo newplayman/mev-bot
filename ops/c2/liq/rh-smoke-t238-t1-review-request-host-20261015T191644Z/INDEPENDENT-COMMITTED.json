@@ -1,0 +1,23 @@
+{
+  "status": "ACCEPTED_COMMITTED_PROVENANCE",
+  "commit": "8cf03adf8319ea39a277551c7c951ddbf1cbae0a",
+  "review_path": "ops/c2/liq/reviews/C2-T238-SMOKE-HOST-PROVENANCE-20261015T191644Z/review.json",
+  "review_sha256": "eae5c95a761f6b2a87c287880bf557f0210c1000092df8fa0f27e6e3869a1e64",
+  "provenance_result": {
+    "art_git_commit": "8cf03adf8319ea39a277551c7c951ddbf1cbae0a",
+    "art_review_path": "ops/c2/liq/reviews/C2-T238-SMOKE-HOST-PROVENANCE-20261015T191644Z/review.json",
+    "review_sha256": "eae5c95a761f6b2a87c287880bf557f0210c1000092df8fa0f27e6e3869a1e64",
+    "reviewer_uuid": "derived:sonnet-5.5-subagent-hostpid62922-dispatch703ceb1998271403",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 62922,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T238-SMOKE-HOST-PROVENANCE-20261015T191644Z/dispatch.json",
+    "executor_dispatch_sha256": "728f83714057729c3b5cafb16fdb0ebec381ae6a2bc1614bed9bbda5a485cae0",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T238-SMOKE-HOST-PROVENANCE-20261015T191644Z/executor-final-report.txt",
+    "executor_output_sha256": "fc9918780ab6c0bda1fb914160f0fd83e306c74975a6d968d04e65bea7491088"
+  },
+  "executor_pid_note": "62922 is tier1 host process; review is an in-process Sonnet subagent without own OS PID",
+  "actual_model": "Sonnet 5.5 per tier1 dispatch record; executor_kind original sonnet-medium",
+  "new_rpc": 0,
+  "qualification_ready": false,
+  "remaining": "level1 review; actual gas/asset/deployment/cross-sender material bindings; actual sender readonly; key metadata; user consent draft"
+}
