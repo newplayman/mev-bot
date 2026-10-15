@@ -6,5 +6,7 @@
   "scope": "offline fullpath <=24 budget proof/input dependency",
   "utc": "2026-10-15T00:42:33.911028+00:00",
   "residual_review_draft": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-a-three-line-residual-draft-qowk2daz",
-  "worker_pid": 87241
+  "worker_pid": 87241,
+  "status": "NETWORK_FAILED_RETRY1_QUEUED_AFTER_MONEY_AND_INDEPENDENT",
+  "worker_exit": 3
 }

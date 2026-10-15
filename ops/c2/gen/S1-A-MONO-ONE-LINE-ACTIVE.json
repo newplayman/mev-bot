@@ -4,6 +4,8 @@
   "base": "e58dbcbb080ece12e86e530e4abe0ac01f5052d2",
   "executor": "existing /root/s1_live_observer_fresh_gate gpt-6-luna high",
   "scope": "primary approved mono RTT restore exactly one production line; no smoke exception",
-  "status": "QUEUED_SINGLE_SLOT_CURRENT_BUDGET_AGY_RUNNING",
-  "utc": "2026-10-15T00:45:23.652975+00:00"
+  "status": "DISPATCHED_EXISTING_MANAGED_AGENT",
+  "utc": "2026-10-15T00:45:23.652975+00:00",
+  "wake_watch_pid": 92070,
+  "dispatch_utc": "2026-10-15T00:49:40.849762+00:00"
 }

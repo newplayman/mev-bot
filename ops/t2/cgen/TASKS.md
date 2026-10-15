@@ -114,3 +114,5 @@
 - T137 2026-10-15T00:43:15.029780+00:00 [ESCALATE] A两轮PARTIAL：delta83342实8符合，但monoRTT7/wall1仍PASS，顶层PASS否；3line未应用稿交一级新scope裁。next全readonly budget/input agymedium87241/guard87239/wake872400RPC/单槽；R5209/dry24未动。
 
 - T138 2026-10-15T00:45:52.318727+00:00 [DONE] 一级仅monoRTT1line裁已登记，新SPEC ready/QUEUE单槽；禁止两个smoke豁免。budget87241仍跑/双wake守，结束即原luna 1line，不冒称已派，R5209/dry24未动。
+
+- T139 2026-10-15T00:49:40.850371+00:00 [BLOCKED] budget87241SSL EOF/grpc2 exit3无产物/上界UNKNOWN，medium networkretry1后排；获批monoRTT1line原luna已实际followup/10min/watch92070，严禁smoke两豁免，本线1/R5209/dry24未動。
