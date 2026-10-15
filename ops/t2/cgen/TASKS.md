@@ -381,3 +381,8 @@
 
 - T250-TIER3 [IN-PROGRESS-BY-T1] 2026-10-15T20:08:00.228606+00:00 档位3/model=sonnet-5.5/effort=high/第1次，一级子代理已申报派出，WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t1-scheme-a-t250-sonnet-20261015T200623Z /baseline830 /SPEC046ff765，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t250-tier3-sonnet-out-20261015T200623Z，75min计划21:21:23Z。gen不另派/不提前独审；一级抽核转交后接。
 - T251 [DONE] 2026-10-15T20:08:00.228606+00:00 已只读核WT/HEAD/branch/specSHA，登记第三档外部归属；未新起本线执行器，10541监视在/continuous停。
+
+- T252 [DONE] 2026-10-15T20:42:17.148122+00:00 旧receipt-pending两journal均空/0pending，批准eligible30/241；0RPC/CU，不在生产构造PendingStore。原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t252-pending-input-0_pxm3w7。
+- T253 [IN-PROGRESS] 2026-10-15T20:42:17.148122+00:00 档1/model=gemini-3.8-flash/effort=high/非作者第1次 PID61557/exec45204，冻结95d456a18，固定回归+差异/3raw；20min硬截止/双通道完成通知。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t253-fix1-independent-a_8utoi8。
+
+- T254 [IN-PROGRESS] 2026-10-15T20:42:44.275204+00:00 档1/model=gemini-3.8-flash/effort=high/第1次 PID62708/exec39237，30批准市场真实ABI采集；600尝试/12000CU/$.0036/serial>=1.05s/429与403停，原账不reset；20min/双wake。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t254-thirty-raw-collector-o7y730im。
