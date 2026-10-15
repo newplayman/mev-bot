@@ -86,7 +86,7 @@ except Exception as e: print(f'WARN {"lc-b":<20} unreadable {e}')
 PY
 a=$(mage "$V/codex-t2/tmp/r017_evidence/daemon_snapshots.jsonl"); out $([ "$a" -le 2400 ] && echo OK || echo WARN) traffic-monitor "snapshot_age=${a}s"
 a=$(mage ~/.cache/t2-patrol/relay.log); out $([ "$a" -le 900 ] && echo OK || echo WARN) t2-relay "log_age=${a}s"
-dead=""; for p in 89640:relay 33043:traffic 42385:lc-b 78102:c112-sync 89327:c108-sync; do
+dead=""; for p in 89640:relay 33043:traffic 57446:lc-b 78102:c112-sync 89327:c108-sync; do
   kill -0 "${p%%:*}" 2>/dev/null || dead="$dead ${p#*:}(${p%%:*})"; done
 out $([ -z "$dead" ] && echo OK || echo WARN) mac-pids "${dead:-all alive}"
 ag=$(pgrep -f '/\.local/bin/agy|agy-task' | wc -l | tr -d ' ')

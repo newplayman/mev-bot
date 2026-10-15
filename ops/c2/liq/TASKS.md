@@ -1044,3 +1044,13 @@
 - 2026-10-15T17:03:39.114045+00:00 T222：SMOKE358 high原ACCEPT/87SHA/10交付/90+6tests核，根阻网90PASS，但原代码debug方法缺且末头==N重新阻B；根正常末头N→N+1精确PRE_SIGN_DYNAMIC_HEADER_CHANGED，静头PASS，0RPC/签。组件收/运行拒，已报一级一次裁，不自修/不再循环审；原件保留。sender用户t2写码/R4一级照推。
 
 - T222收尾：仅按known PID+lstart(派发后15s内)+comm核对完成独审提醒367/368，匹配即停/不匹配不碰，见REMINDER-CLOSEOUT.json；文件全部保留。
+
+- 2026-10-15T17:13:28.755040+00:00 T224 T044 partial：native91660两点/11原tests0核，manifest73项差43，sender文件缺/整体NOT_READY。已报一级澄清通用ce signer/submit原语复用，不假传CREATE stage/不换作者/不指令t2。R4 pilot1659329 300s在途，42源+124根PASS，实盘REVERT非UNKNOWN、暂无wouldsend。
+
+- T224根审计更正：manifest ops/...按仓库根解析；先前43假缺失为root检查器路径锚错，最终73项差0，不归交付缺陷。
+
+- 2026-10-15T17:16:13.271488+00:00 T225 LC-B旧scheduler42385退出通知已核，17:12:12stop/SSL EOF，last成功17:02；无误kill证据，旧一次恢复用完不自起，请一级裁冻结v4再恢复。0新GET/RPC/钱，R4 pilot照跑。
+
+- 2026-10-15T17:22:28.674612+00:00 T223 R4已42SHA/根124PASS；pilot300s=300采样新块/2700REVERT(1200无reason/1200transferFrom/300K)/UNKNOWN0/wouldsend0，3602自家RPC逐rawSHA同。常驻1665321自17:18:26Z，监护58072/10s/每小时板报/STOP/1GiB停不自重启；源同，0签发。
+
+- 2026-10-15T17:23:01.747992+00:00 T226一级17:17新单次恢复已执行：LC-B同冻结v4/15SHA核，scheduler57446/guard57447/1h监护57448至18:19Z；health_tick mac-pids仅换57446并bash-n核，旧baseline不变True，最新fetch 2026-10-15T17:02:06.529936Z，0额外GET/资金/签发。

@@ -1,0 +1,94 @@
+{
+  "tag": "DONE_READONLY_FOLLOW_ACTIVE_NOT_LIVE_ADMISSION",
+  "utc": "2026-10-15T17:22:28.674612+00:00",
+  "r4_manifest_sha256": "be2843b876ab9edbfeed50ba2183610ee7cdb2535497628526755bdadc35a8a2",
+  "source_items": 42,
+  "root_tests_passed": 124,
+  "root_tests_exit": 0,
+  "pilot": {
+    "start_utc": "2026-10-15T17:11:48.783991+00:00",
+    "end_utc": "2026-10-15T17:16:49.141187+00:00",
+    "elapsed_s": 300.229,
+    "sampled_blocks": 300,
+    "interpretation": "sampled fresh heads, not all consecutive RH blocks",
+    "route_rows": 2700,
+    "status_counts": {
+      "REVERT": 2700
+    },
+    "revert_by_reason": {
+      "REVERT_NO_REASON": 1200,
+      "transferFrom reverted": 1200,
+      "UniswapV2: K": 300
+    },
+    "would_send": 0,
+    "candidate_rows": 0,
+    "healthy_blocks": 300,
+    "unhealthy_blocks": 0,
+    "rpc_count": 3602,
+    "methods": {
+      "eth_getBlockByNumber": 300,
+      "eth_getCode": 1,
+      "eth_call": 2,
+      "eth_syncing": 300,
+      "eth_simulateV1": 2700,
+      "eth_blockNumber": 299
+    },
+    "response_bytes": 6686590,
+    "raw_req_resp_pairs": 3602,
+    "all_raw_sha_size_mismatch": [],
+    "final_status": "RUN_ABORT: DEADLINE_EXCEEDED: 300.2s >= 300.0s",
+    "exit": 0,
+    "no_market_absence_claim": true
+  },
+  "raw_evidence_retained": {
+    "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/exec-r4-root-20261015T171100Z/pilot-evidence",
+    "raw_sha256": "e173ab6dbca7383776d59a91e9bd698a9e3b70b3fb11b2444507d7955b8498f5",
+    "raw_bytes": 20318437,
+    "route_records_sha256": "6c2cf94f0b3dbb63da947e244a11a08b45ae4ed8df41017582fd91b03f3a23c9",
+    "route_records_bytes": 10247074
+  },
+  "resident": {
+    "cli_pid": 1665321,
+    "started_utc": "2026-10-15T17:18:26.377213+00:00",
+    "out": "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/resident",
+    "command": [
+      "/usr/bin/python3",
+      "-u",
+      "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/package/live_shadow_cli.py",
+      "--readonly-live",
+      "--follow",
+      "--deadline-s",
+      "0",
+      "--endpoint",
+      "http://172.31.20.134:8547",
+      "--registry",
+      "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/package/exec_registry.json",
+      "--cache-dir",
+      "/home/ubuntu/ohio_research/exec-shadow-r3-20261015T164900Z/cache",
+      "--out",
+      "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/resident/shadow.jsonl",
+      "--stop-file",
+      "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/resident/STOP"
+    ],
+    "read_only": true,
+    "automatic_restart": false
+  },
+  "monitor": {
+    "monitor_pid": 58072,
+    "poll_interval_s": 10,
+    "hourly_status_board": true,
+    "automatic_restart": false
+  },
+  "limits": {
+    "node_read_endpoint": "http://172.31.20.134:8547",
+    "max_rps": 20,
+    "health_pause": "eth_syncing != false or head age>30s",
+    "single_response_bytes": 8388608,
+    "total_response_bytes": 1073741824,
+    "automatic_restart": false,
+    "stop_file": "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/resident/STOP"
+  },
+  "candidate_admission": "incomplete remains not eligible for sender; slack sampling is not proven contiguous survival",
+  "key_sign_submit_production_wallet_feed_actions": false,
+  "qualification_status": "real readonly observed, not four validation complete"
+}
