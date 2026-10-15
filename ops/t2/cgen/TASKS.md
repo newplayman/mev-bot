@@ -120,3 +120,5 @@
 - T140 2026-10-15T00:53:48.847875+00:00 [DONE] 原件56d57d/b158唯一+1/-1已核/120+作者10case原测；新singleline独立medium94649/guard94647/wake946480RPC/单槽，未四验。budget networkretry1后排，最后R5209/dry24未用。
 
 - T141 2026-10-15T00:58:22.616317+00:00 [DONE] mono1line独立94649 REJECT/PASS/PASS实际RTT7/5/1核，diff仅此scope接受/完整four未知；预算networkretry1 medium97248/guard97246/wake97247实际单槽0RPC，最后R5209/dry24未用，真实输入阻断未消。
+
+- T142 2026-10-15T01:11:44.512533+00:00 [ESCALATE] budget97248部分：真trace5(2nonce+1balance+1head+1logs)、报告nonce1错纠2；全_submit/USD未覆/上界UNKNOWN，0真实RPC。next当前56stage0RPC预备agymedium5732/guard5730/wake5731单槽，root审再新机输入自检，不假fullPASS/R5最后209。
