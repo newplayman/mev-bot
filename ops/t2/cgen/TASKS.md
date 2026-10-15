@@ -398,3 +398,6 @@
 - T259 [IN-PROGRESS-PREP-0RPC] 2026-10-15T21:11:20.342020+00:00 档1/model=gemini-3.8-flash/effort=high/第1次 PID83681/exec93670/15min双wake；只driver+唯一manifest+0RPCmock，root待T258 ACCEPT后前台开已批窗口。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t259-window-prep-cj7ggq40。
 
 - T258 [ACCEPT-OFFLINE] / T260 [DONE] 2026-10-15T21:18:09.264460+00:00 非作者第2轮79849退出/书面齐，cf73/102指定回归+20SHA+3旧市场12raw核齐；R4反例rc2/0请求，R6 .405总6.00143仍拒。实机qualification待已批窗口，T259 driver核过即跑。
+
+- T259 [REJECT-TOOL-FIRST-QUALITY] / T261 [ESCALATE] 2026-10-15T21:24:51.965689+00:00 83681退出697s/8mock实际过，但public无acquire/guard fallback/source错误与坏ledger吞、paidread/计时实缺陷。root非mock preflight反例0RPC已证，不执行首稿/上限未用。
+- T262 [PREPARED-TIER1-ATTEMPT2] 2026-10-15T21:24:51.965689+00:00 同任务档1/model=gemini-3.8-flash/effort=high/第2质量轮，原cf73不改；spec就绪/随后launch actual PID另记，15min/双wake；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t262-window-driver-r2-1ax7zipz。
