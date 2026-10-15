@@ -268,3 +268,7 @@
 - T214：[ESCALATE] 2026-10-15T13:23:51.845741+00:00 用户13:16单次d153已执行：只读24/24+preflight0，13:20唯一apply公共head403/exit2，before gap/cursor/child，0新增CU/$0/seq880原SHA同；S0/S1/U26D后核同，三级0/不重跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t213-authorized-once-7z0q2eym；A/B窄scope报T214-RULINGS。
 
 - T215：[ESCALATE] 2026-10-15T13:39:59.199107+00:00 原luna high UA统一候选0953b7b7/HEADd9ec3639完成、5/5；13:36唯一真实head演练public_head_GateTrip/HTTP0，小时账2400/2400/首条13:41:06释放，未绕闸/未重跑，0CU/$0/原账880与S0同。报告+T215-RULINGS已交，后置high待真实head门通过，三级0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-realhead-rehearsal-prep-xbd2ycuo。
+
+- T216：[ESCALATE] 2026-10-15T13:54:41.271525+00:00 一级13:41同0953重演练：13:43真实head1/HTTP200/52641243+完整main0/stub双exit0，0paid/生产账S0同。非作者high37968/37967实22/22+5tests+4raw/书面ACCEPT；新26只读含hourly44最低/余172，历史精确PID分账UNKNOWN。新T216包+manifest报一级用户重批，真实observer停/三级0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-realhead-approved-retry-n5lsw4im。
+
+- T216-C补验：[DONE] 2026-10-15T13:59:23.524563+00:00 非作者high46505/46499只核原始3数组与helper，实8/8+3raw通过，scope两轮已收口；不重RPC/演练，0953不改，精确PID/未来余量仍UNKNOWN，三级0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-hourly-c-raw-independent-r2h32fnc。
