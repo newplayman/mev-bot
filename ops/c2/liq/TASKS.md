@@ -1090,3 +1090,5 @@
 - 2026-10-15T19:35:31.875554+00:00 T257：用户/一级T256新裁已执行流程登记，旧静态双审原件不补写；T255真gas/asset/deploy齐→非材料作者agy2 high全18键材料独审提交→一级18键level1→sender readonly/key metadata→原文。真实CLI root阻网证early:668相同out第二次必FileExistsError exit1/0RPC，已建议只加--out新唯一目录差异，待一级裁，真材料并行不停。实际sender研究git根已只读定位，尚无生产预飞PASS。REPORT-T257。
 
 - 2026-10-15T19:41:44.190586+00:00 T257裁登记：同CLI仅mode/out/ledger/lock四项不同，五输入qualification/gas/asset/deployment/cross SHA同；readonly/live新唯一out，原件不删不复用。T258用户19:40热路径20ms及格/5ms目标已追加S/D四份spec并留原字节与旧新SHA；两在途不重启，AMD ROOT附录实放，未声称执行器已读。现CPU10ms/发现0.8ms不放宽，真实网络阶段仍UNKNOWN/0外连。证据ops/c2/liq/g2-timing-addendum-20261015T194144Z。
+
+- 2026-10-15T19:45:23.412047+00:00 T259：SMOKE发送机新研究ROOT已309SHA/字节0差，manifest6462c807；首传输Python转义错误解析前停，改正新路径exit0/原件留，不是预飞PASS。T260：NC T253第二档luna xhigh第1次99465自然0，根24SHA/6原tests/3receipt费用核，作者撤销正净流冒零本金及日外推；方法部分收口，完整净流独立复现未做，日金额UNKNOWN，不采信R2金额。材料3343/G2-S95041/G2-D99471在途3个，不凑槽；待材料真实交付再派非作者全18键审。REPORT-T259/260及ROOT-T259-260。

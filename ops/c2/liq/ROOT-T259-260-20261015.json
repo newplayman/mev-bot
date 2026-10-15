@@ -1,0 +1,71 @@
+{
+  "utc": "2026-10-15T19:45:23.412047+00:00",
+  "T259": {
+    "sender_root": "/home/ubuntu/ohio_research/rh-smoke-t238-20261015T194321Z",
+    "manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+    "files_checked": 309,
+    "sha_mismatches": 0,
+    "evidence_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-frozen-transfer-20261015T194256Z",
+    "first_attempt": "Python string syntax error before any remote statements; originals retained",
+    "corrected_exit": 0,
+    "scope": "staging only; real preflight NOT RUN; zero RPC/key/ledger/lock/sign/send"
+  },
+  "T260": {
+    "business": "T253 NC-M1 tier2 gpt-6-luna xhigh attempt1",
+    "decision": "METHOD_REPAIR_PARTIAL_ACCEPT; daily/achievable money UNKNOWN; no NC engineering",
+    "root_checks": {
+      "manifest_sha256": "4234186b6b4d29917bf1125fc50dd2ad6f7f88786b7240a9d218066a945c3d69",
+      "checked_sha_files": 24,
+      "sha_mismatches": [],
+      "sample3": [
+        {
+          "tx": "0x201bc629c887a51a25be93a025cad3481aebdf264b7d40b467ab60f0b6adf1f6",
+          "receipt_sha256": "aaf2f9cfbefb13fce4a7477fbf42209b32d4d67ec3e980e108f9b9bfaa40809a",
+          "trace_sha256": "be9220cb175852e0c2d643a31c890fd605bcf2eb98ee4e474eb832ff09d922b2",
+          "receipt_tx_matches": true,
+          "fee_raw_wei": 8532841536000,
+          "fee_row_wei": 8532841536000,
+          "fee_matches": true,
+          "category": "UNKNOWN",
+          "capital_evidence_missing": [
+            "subject_control_verified",
+            "initial_balances_complete"
+          ],
+          "scope": "independent SHA+receipt identity+fee sample only, not full cashflow/capital proof"
+        },
+        {
+          "tx": "0x7b254cb6b0144fec5be596762e7f33702cdf966d677c815e5dfbb41417f4f3f1",
+          "receipt_sha256": "dca4a022cb474ec3b21d9e3d265370bd7ea7762d640c852ce58cf078111fcdf0",
+          "trace_sha256": "6bc8818574bcd7d53969facf1e50215ba90916ef8b193c2d4e2f06bfbd7f40b4",
+          "receipt_tx_matches": true,
+          "fee_raw_wei": 59586423044000,
+          "fee_row_wei": 59586423044000,
+          "fee_matches": true,
+          "category": "CATEGORY_1_FALSE_POSITIVE",
+          "capital_evidence_missing": null,
+          "scope": "independent SHA+receipt identity+fee sample only, not full cashflow/capital proof"
+        },
+        {
+          "tx": "0x63e4058e53d2c0d349f21310f444225506045e9135d12c6a743a1afcc289e615",
+          "receipt_sha256": "61447d09dab6599d22d70506a9e22308c424c6e36f7ff71d1b479227482bfedf",
+          "trace_sha256": "5bfda4bc7924c10ec4907c79b16dd0298df2e19ad5586fef4421fd6c7b54c673",
+          "receipt_tx_matches": true,
+          "fee_raw_wei": 9328476360000,
+          "fee_row_wei": 9328476360000,
+          "fee_matches": true,
+          "category": "CATEGORY_1_FALSE_POSITIVE",
+          "capital_evidence_missing": null,
+          "scope": "independent SHA+receipt identity+fee sample only, not full cashflow/capital proof"
+        }
+      ],
+      "new_rpc": 0
+    },
+    "evidence_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-xhigh-root-intake-20261015T194447Z",
+    "raw_test_evidence": "/data2/liq-nc-m1-xhigh-20261015T192452Z/out/029-rerun-method-tests.stderr",
+    "raw_test_count": 6,
+    "raw_test_exit": 0,
+    "source_scan_delete_calls": 0,
+    "full_cashflow_independent_reproduction": "NOT DONE; no recovered daily profit accepted",
+    "next": "Do not repeat same selected-frame extrapolation; retain for future evidence-led NC decision"
+  }
+}
