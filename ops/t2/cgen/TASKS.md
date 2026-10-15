@@ -403,3 +403,6 @@
 - T262 [PREPARED-TIER1-ATTEMPT2] 2026-10-15T21:24:51.965689+00:00 同任务档1/model=gemini-3.8-flash/effort=high/第2质量轮，原cf73不改；spec就绪/随后launch actual PID另记，15min/双wake；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t262-window-driver-r2-1ax7zipz。
 
 - T262 [IN-PROGRESS-TIER1-ATTEMPT2] 2026-10-15T21:25:45.832835+00:00 实际PID95017/exec12640/15min双wake；0RPC修工具，冻结cf73不动。固定stage源bundle已exclusive落新机readonly-t262-20261015T212300Z/bundle(未执行)，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t262-window-driver-r2-1ax7zipz。
+
+- T262 [ACCEPT-BOUNDED-TOOL] / T263 [BLOCKED-PRESTART-0RPC] 2026-10-15T21:48:23.725023+00:00 原工具root10mock复跑/共享API核过；真机remaining0<60正确拒，ledger40e8不变/pipeline3696337同，0physical/0paid/0key/不启生产。原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t263-window-run-iz2xtwqe。
+- T264 [RUNNING-READONLY-GATE-WATCH] 2026-10-15T21:48:23.725023+00:00 root PID10725/exec60885每30s读小时余量，在原30min时窗内>=60才执行新唯一路径一次；原0spent/60free4paid不reset，wall收紧900s。未达标则0RPC结案/不动S0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t264-gate-release-window-xgydkony，双wake已写controller。
