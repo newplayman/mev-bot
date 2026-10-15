@@ -1,0 +1,17 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+
+
+
+RH-FEE-R2-REAL-SENDER-READONLY-QUAL-PREP-R1；一级04:33已认可费用组件，现实际发送机readonly<=16RPC→一页qualification→一级终审，一级ACCEPT后仅一级通知t2。本单agy medium非钱代码：只能包装运行冻结readonly路径、模板/证据组装，不改发送/签名/部署任何冻结源。CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-fee-readonly-prep-20261015T043538Z,OUT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-fee-readonly-prep-20261015T043538Z/evidence-20261015T043538Z，截止2026-10-15T04:47:38.338586+00:00。本单0SSH/0RPC，交root亲跑，不后台模型等待。
+冻结源ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-head-gate-b-fee-r2-20261015T040200Z，SOURCE4091bb0ce98c2b6d3e984c1443e45fd0f62842347cba23ab7cc28b9043c44563，DELIVERY72e54b83…b6c921ae。只有39delivery文件+该清单自身允许上传，实际源/依赖/配置SHA不能改。auth5358源1244/runtimeadc6/initcode789a不变。独审原件 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-fee-review-intake-20261015T0430Z 包含36原有效+根修正4错误夹具case，source组件接受，非生产资格。没有一级接受前禁止造ACCEPT/productionqualification。
+真实发送机ubuntu@18.188.1.151，SSH只用Mac aws-rh.pem路径引用不读内容。root会上传新唯一/home/ubuntu/ohio_research/rh-fee-r2-readonly-20261015T043538Z/package(这是发送机非AMD)，OUT相邻evidence。venv实际/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python。RPC冻结create_entrypoint.RPC_URL(先读代码确认)只能节点内网172.31.20.134:8547，不开任何feed/官方连接；key0/生产walletlock0/签发0/生产ledger只读/STOP只读不能碰。
+首要产物<=8min：完整非占位root命令+upload39文件清单+只读harness运行实际frozen create_entrypoint main --mode readonly --stage create --bootstrap-dir package/bootstrap-evidence --out evidence/newunique。不要凭手写相同read替代真实coordinator。代码actualread_preflight=8 RPC，再shared B latest helper通常5-7，总<=15；本轮新16逻辑帽已一级明确，不reset旧48+16账。必须跨EvidenceRpc子scope共享一个外层post发送计数cap16(不把父n当总)；readonly包装调用原类的post注入只读传输白名单/NoRedirect/noProxy/2MiBcap/每调用raw落盘保留，source文件SHA不改，wrapper单独列SHA不可冒冻结源。0key_file/auth/live参数，预算/异常即停无自动重试。若直接CLI源虽8+7<=15但没有全局硬帽，harness可以只提供post=受限传输，不替换任何fee/head/data判据，也不绕qualification。
+readonly生产wallet锁只允许exists/stat/holder安全只读，不获取不释放(调用nw.WalletLock时直接raise断言在harness防护)；真实keysign/submit不能被触到，read-onlymethod白名单发前拒绝任何send/sign。也不能写生产ledger/bootstrap；bootstrap用冻结附带只读原件，candidate missingledger只给preview不造真0账。真实data若BLOCKED如nonce变/费用超帽就保留原件不重试/不拿mock当PASS。若stagequalification尚无独立+一级manifest，允许readonly报告READY_FOR_REVIEW或资格UNKNOWN，不伪造ACCEPT。明确数据预飞与最终放行两层。
+ROOT/INPUTS/OUT全部填真实新唯一路径、python实际引用，不能SHA/UNIQUE占位文字。输出readonly-result+完整rpc实际reqresp/HTTP/全运行源前后SHA。一页qualification草稿<=40行含源依赖配置SHA、原mock+独审+预飞原件路径(未跑先PENDING不能预填PASS)、wei帽、保守CREATE费用结论、t2执行命令草案(钱包key仅引用路径不能读/不猜路径、不指示现在执行)。早退/ARB未验收分开列UNKNOWN，不为做这个CREATE预飞额外烧smokeRPC。
+测试只本地mock外置mkdtemp留存：16耗尽17拒绝、childscope共享、禁止send/key/lock/ledger写、FrozenBundle验证真39SHA、实际readonly同调用链、预算错误body处理。交原stdout/exit/manifest/report<=25行和root下一条命令。缺真实路径信息就写具体项，不自由搜索secrets，不install，不问Proceed。

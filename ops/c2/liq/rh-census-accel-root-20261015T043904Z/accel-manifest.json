@@ -1,0 +1,25 @@
+{
+  "root_notes": "ROOT scoped guards: inherited budget 3245/2821659681, new total cap144000 no reset, 8GiB unchanged; observed cadence lag bound; strict receipt/header binding; unknown prior counts; hard resources/absolute alarm; deterministic eth_call metadata revert maps UNKNOWN without retry; initial20rps after first lag safety check",
+  "files": {
+    "native40_registry_subset.json": {
+      "sha256": "ae378cf41ef018386f88f849a1db34f4062aef04cd1ce43dc9b32656face7761",
+      "bytes": 34308
+    },
+    "abi_codec.py": {
+      "sha256": "07f1e68827961f2ea5bfb446a4e73e361b5ae7cd67106682593d0b3d1f2685a2",
+      "bytes": 4136
+    },
+    "safe_rpc_client.py": {
+      "sha256": "e58b91a80d90cd99aabead75082ecdab1b41371b584a6b63b5943fe92faee4fe",
+      "bytes": 21482
+    },
+    "accel_capture.py": {
+      "sha256": "1d9946730bd677adcfaa2255212e6daabf47364b800aff88a00af6bae1c31b47",
+      "bytes": 9388
+    },
+    "rh_census_engine.py": {
+      "sha256": "6a93ea70d2b53750cb4dde8351d661a33dc4129c1073af7ebc6ecec398f62af9",
+      "bytes": 46022
+    }
+  }
+}

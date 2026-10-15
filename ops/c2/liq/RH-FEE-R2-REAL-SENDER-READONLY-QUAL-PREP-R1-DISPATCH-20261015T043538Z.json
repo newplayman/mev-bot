@@ -1,0 +1,18 @@
+{
+  "label": "RH-FEE-R2-REAL-SENDER-READONLY-QUAL-PREP-R1",
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-fee-readonly-prep-20261015T043538Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-fee-readonly-prep-20261015T043538Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-FEE-R2-REAL-SENDER-READONLY-QUAL-PREP-R1-20261015T043538Z.md",
+  "start_utc": "2026-10-15T04:35:38.338586+00:00",
+  "deadline_utc": "2026-10-15T04:47:38.338586+00:00",
+  "actual_executor_pid": 48036,
+  "wrapper_pid": 48030,
+  "guards": [
+    48040,
+    48041
+  ],
+  "hard_guard_pid": 48042,
+  "rpc_budget": 0,
+  "root_sender_readonly_rpc_cap": 16
+}

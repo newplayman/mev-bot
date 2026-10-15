@@ -1,0 +1,17 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+
+
+
+M4-FOUR-REAL-FIXTURE-BENCH-INTEGRATION-R1，M4重要真实fixture接线直接agy high，研究/bench代码非真钱发送。CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-bench-20261015T044122Z,OUT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-bench-20261015T044122Z/evidence-20261015T044122Z，截止2026-10-15T04:59:22.800326+00:00，0RPC/SSH/真实key/sign/send/部署/节点执行，别开子agent后台等。只唯一新copy改，不改任何冻结真钱包/原作者WT/AMD在跑源。
+真实新源码已root编译：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-receipt-build-retry-20261015T040303Z/evidence-20261015T040303Z/source_staging/source，200SHA根核/Cargo.lock ba1c正确。AMD/data2/liq-m4-build-20261015T040303Z，release -j1 offline locked 8m31 exit0，新binary b86e18da04ee09ee88228e02a02a2a9f365c072f20fa8f7acec8974424025b51；CLI f77502ff…6bdba/blockpack915512ef…f921/driver e9e92e99…2c90。root真实原件/源码包 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-companion-build-20261015T042457Z，root-replay-inspect.stdout含真实主case新回放1.598292ms、cache0/3slot差0/gross2811265606741776差0；同一N重复不增n，G1仍1/20。
+下一步必须真实四块而非再审主case数学：完整packet/parent bundles/receipt种子在 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-real-packet-20261015T034607Z/evidence-20261015T034607Z，24SHA根核，N81714821/81718038/81718214/81718894，trigger8/3/7/6，comp9/4/8/7，6真实回滚保留。父N-1池账户/storage三槽真在每parent-state-bundle-N.json，禁止再抄旧“无parent”说法；完整原raw采集在 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-four-state-data2-20261015T034210Z/remote-capture，99raw对应request/post/closure。无新RPC必要。quote前态只能REVM从parent+0..trigger套用，comp prestate只oracle，不拿作input。
+当前新binary虽主case通，但编译警告DerivedRouteSeed token_in/token_out/is_token0_cycle等unused。核是否四V2→V3 token1路线quote/ABI仍硬码WETH token0；不能因fields存在就称双向已通。测到具体缺口则仅新bench源码修：方向/币种/原始单位/executeArbN测试ABI必须对应同路线，签名仍原测试key/isolatedchain0/inertaddress不改成真实chain，不触productionfundcode。oldmain仍V3→V2 WETH。报价必须实际调用既有V2/V3数学，receipt毛利只对照，禁止直接喂真实output。token1毛利12692/12139/14203/11606157 raw-token1不叫WETH wei/净现金收入。
+交四fixture完整新manifest+driver机械适配(不弱化strictguard)/原source补丁若必需/全SHA/已有4输入source identity/有限root命令。四块oracle可能其他任意slot缺即UNKNOWN不伪造，保留6回滚逐笔核，trigger RLP哈希4匹配。计时预热0..trigger-1在外，单trigger增量apply→quote→测试sign同一monospan内；cachemiss0/3slotoracle差0/receipt差0/同N绑定才新增有效n。不把构建/exit0/纯mock当真实四样本。
+root会亲起AMD/data2有限offline build或直接b86回放(若源无需改)；你0SSH/后台cargo。若修改新src则root必须新binarySHA，不冒b86。严格root包既有 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-companion-build-20261015T042457Z/pkg/build_run.strict.sh 可复用，但新unique stage stamp不得复用旧/data2；不failopen，4GiB/oom1000/nice10、编译720s/总900s、correctlock保留。Mac<300MB，归档只能必要源码不二次复制全tar70MB×多份超预算。
+前8min先落四fixturemanifest/root有限命令和真实source差异，不只报告。报告<=25行/原mockstdout stderr exit/禁删scan/manifest。新20样本人口可给候选提取SQL设计：已有24h3M Swap和383954粗候选在AMD共享DB，但本单0SSH，只给按已支持两池配对筛不同N/trigger存在的只读SQL，不新采集/不混新unsupported模型。12Z目标20仍不变。
