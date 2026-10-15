@@ -1,0 +1,12 @@
+{
+  "tag": "ESCALATE",
+  "utc": "20261015T164412Z",
+  "channel_choice": "t2-liq user code-only paste after tier1 review; no new luna dispatched",
+  "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+  "spec_sha256": "2dd03c4c10be158d26b2c2181b06922f87d1200d3509f4cc053157b9b8bca87a",
+  "matrix_sha256": "d198c88f8c3677b20e0db8e9f06e3cb4aa53b70681ba3af428ab47af6654a447",
+  "code_auth_draft_sha256": "0d7ca080680288695bd307317e64bde78afcd388c898f8ece8c34b6a59b424bd",
+  "requires_tier1_resolution": "immutable R8 native_wei rejects arb in both evaluate and reserve parser; minimal stage arb capability would change that dependency SHA",
+  "production_rpc": 0,
+  "code_started": false
+}
