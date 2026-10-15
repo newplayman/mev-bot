@@ -1,0 +1,43 @@
+同意在 t2-liq 一次完成下述 RH 早退冒烟最窄修复、验证及自闸后的一笔发送。本段是本人对已贴 RH 常设信封 R2 的补充：只增加这里列明的代码/材料窄修和 --out 差异，不重置窗口、账本、额度、未决或熔断，不新增 CREATE、套利批次、充值、提款、桥、独立 approval、路由或 feed。二级只整理和验收证据，不向 t2-liq 下执行指令。
+
+一、基线与仅允许的窄修
+从已审 T238/T045 候选增量修，在新唯一目录交付，旧包与原件保留。基线 source manifest SHA256=6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788；early_smoke.py=639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef；native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2。不得从 R8/T046 重新分叉。
+
+1. 仅修 early_smoke.py 的 GasPlan.evaluate 中 L1 必须大于零与 NI/区块头 baseFee 必须相等这两处，及使这些窄修实际生效所需的规则、配置 pin、完整 manifest 和离线测试。本次只允许链 4663 的已证“明确零 L1 报价”分支：NodeInterface 地址/selector/ABI/返回长度和类型全部验证，l1_gas_units 为整数 0 且 l1_base_fee_estimate 为整数 0，NI 与区块头 baseFee 均为正整数时，将此零作为已知值；NI baseFee 仅作为估计元数据完整记入 proof，不在这个零 L1 分支要求它逐字等于区块头。不得把缺失、RPC 错误、负数、布尔值、ABI/形状不明当零；不满足这个特例的报价继续按原有闸判定，不将正 L1 报价的失配一概豁免。
+2. 费用仍由签名前同版本现取的 canonical latest 区块头定价：maxFee=min(准备时 maxFee, 3×签前 latest baseFee)，同时满足 maxFee≥latest baseFee、priorityFee=0、gasLimit/wei 费用上界及所有预算、余额与新鲜度闸。NI 的估计价格不得代替这个签名前价格，也不得扩大费用帽。签前头、nonce/latest=pending、余额、canonical 身份、当前 calldata/模拟与 gas 决策全部落 proof。不得以“预演期间链头不动”重新卡住已授权的 latest 签前策略，套利的严格新鲜闸不变。
+3. 修正 gas 材料的 intrinsic 口径：对 eth_simulateV1 已包含 intrinsic 的 gasUsed 不重复相加；以可独立重放的真实原响应与判别性对照证明适用性，无法证明就不发。每次现构 calldata 按实际零/非零字节计算，不把样本 260 字节/220 零/40 非零/22520 gas 固定套到未来 calldata。all_in_upper_gas_units 维持 120000，gasLimit=ceil(120000×13/10)=156000，规则上界和费用帽不因修复放宽；当前真实 all-in 超过上界即停。未知 L1 或缺 gas 上界即停。
+4. 原件补齐和材料更新只为上述修复服务：保留原始采集脚本/命令/响应/日志/退出码、来源 SHA，修正过时的报告 hash，重出 gas 规则审查及空 legs 专用资产/部署/跨 sender 证据。不得伪造 ACCEPT、原响应、PID/UUID 或将旧静态 14 键审补写为 18 键。native_wei.py、native_ledger_rebuild.py、签名/提交原语、冻结合约与其他资金闸不改；遇本范围外问题交回，不顺便修、不绕过。
+
+二、修后自闸与唯一一次 smoke
+先完成离线回归和负例：已证零 L1 报价可用；缺值/错误/负数/布尔/坏 ABI 拒绝；零 L1 的 NI/头价失配不会绕开签前费率范围与预算；正 L1 的原有约束仍在；已含 intrinsic 不重复计；超上界/nonce/余额/canonical/STOP/来源缺证仍拒绝。真实录制输入必须驱动完整 smoke 协调器到签名器前，不以 CREATE 的15条 raw 或 mock 资格冒充。
+
+只有以下五项全齐、且绑定同一最终版本，才允许 t2-liq 在本授权范围内执行下一节那唯一一次 live 命令；任一失败、缺失、UNKNOWN 或 SHA 漂移均 0 发送：
+（1）修后 diff、gas 规则和实际材料经非作者 high 独审 ACCEPT；
+（2）真实已提交的 independent_review 与 level1_review 两角色均 ACCEPT，身份不同，溯源可验，并按真实 CLI 算法绑定最终全部18键；trust root=908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130 不变；
+（3）实际发送机使用下列 future-live 同一 CLI 的 readonly 全路径 PASS，原件证明资格 ACCEPT、数据/gas/账本及必要 bootstrap PASS、停在签名器前、key读取/签名/发送均0，生产锁/账本不写；只读走自家节点，节点落后>30s暂停，不新增官方 feed；
+（4）仅 stat 私钥引用 /home/ubuntu/rh/secrets/probe_key：存在、普通文件、非链接、0600、属主正确、大小64–67字节，不读内容；
+（5）一级对最终源码/依赖/配置/完整清单、规则/材料、资格、同CLI证明与key元数据原件逐SHA终审 ACCEPT。
+
+记录修后实际全部 SHA、git commit、原件与 UTC；本段钉上述基线和唯一窄修范围，修后版本由这五项自闸冻结，不要求本人为同范围生成的新 SHA 再贴第二段。超范围或实质参数变化则本授权不覆盖。当前旧候选的 REJECT 不能当修后 ACCEPT。
+
+三、同 CLI 与精确命令
+我明确新增批准 --out 为第4项差异（T211 原文只允许 mode/ledger/lock 三项）。readonly/live 仅 --mode、--out、--ledger、--lock 的值可不同，其余 argv、解释器与工作目录逐字相同；qualification、gas、asset、deployment、cross 五个输入文件的实际 SHA256 必须完全相同并写入资格/执行记录。两个 --out 各是新的唯一目录，不删除、清空或复用原件。下列路径是本次预定交付布局，不表示材料当前已存在或已经 PASS；所有前置项齐后才可运行 live。
+
+readonly 精确命令：
+cd /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package && /home/ubuntu/probe_venv/bin/python3 /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/early_smoke_entry.py --mode readonly --out /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-out-001 --gas-plan /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/gas-plan.json --asset-plan /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/asset-plan.json --deployment-evidence /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/deployment-evidence.json --cross-sender-ledger /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/cross-sender-ledger.json --qualification /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/qualification-manifest.json --authorization /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md --key-file /home/ubuntu/rh/secrets/probe_key --enable-live --ledger /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-ledger.jsonl --lock /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-wallet.lock
+
+live 精确命令：
+cd /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package && /home/ubuntu/probe_venv/bin/python3 /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/early_smoke_entry.py --mode live --out /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/execution/live-out-001 --gas-plan /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/gas-plan.json --asset-plan /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/asset-plan.json --deployment-evidence /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/deployment-evidence.json --cross-sender-ledger /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/cross-sender-ledger.json --qualification /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/qualification-manifest.json --authorization /home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md --key-file /home/ubuntu/rh/secrets/probe_key --enable-live --ledger /home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl --lock /home/ubuntu/ohio_research/probe-wallet.lock
+
+四项差异逐项为：--mode readonly→live；--out verification/readonly-out-001→execution/live-out-001；--ledger verification/readonly-ledger.jsonl→/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl；--lock verification/readonly-wallet.lock→/home/ubuntu/ohio_research/probe-wallet.lock。正文中两条命令均含 --enable-live 和同一 key-file 引用，但 readonly 由已审 --mode readonly 保证不读 key、不签不发。只读的发送拦截/测试适配器不得进入 live。若预定 out 已存在或命令需改变，不清空或擅自改其余参数，先保留现场并由一级按本四项差异规则核新唯一布局，未核实不发。
+
+--authorization 引用仍为 package 内封版 R2 原字节（SHA256=5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b）；不覆盖该文件。本补充本人原文另存并记 SHA，与 R2 共同作为本次范围依据。
+
+四、发送边界、额度与收尾
+仅 RH chainId=4663（0x1237），PROBE-LITE EOA=0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A，已部署合约=0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe，runtime SHA256=adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4。只用原已审 rh_official 单路由，唯一一笔 value=0 的 executeArbN 空 legs，预期 BAD_LEG_COUNT 且外部 calls=0，不发起 flashLoan/swap。live 从构造到 canonical 收尾始终持原生产 wallet LOCK_EX|LOCK_NB，获取失败或其他 sender/nonce writer互斥不明即停；不杀进程、不换锁路径、不移除 STOP，不手动启停任何服务/feed。
+
+smoke 最坏 gasLimit×maxFee≤30000000000000wei，同时不超 UTC日全部同EOA gas 1000000000000000wei、原168h累计2000000000000000wei及 native余额减底线400000000000000wei的最紧余量。承接已付 CREATE 70145101650000wei和其余已付/未决预留，不重置累计、不以利润抵 gas。CREATE 已完成，本段不授权再部署。明确告知：原信封 arb 阶段没有固定单笔小帽，单笔最坏可达日帽1000000000000000wei；本段本身只授权这一笔 smoke，不新增 arb 运行资格。
+
+F3 现状不豁免：native_ledger_rebuild.py 的48次读帽是硬拒，若实际所需账本重建触帽或覆盖不足即停止，不自动扩大、不伪造 proof；须本人另授权才可改该程序。原nonce/账本/未决/熔断/停止规则全部保留。
+
+窗口仍为2026-10-14T19:38:20Z至2026-10-21T19:38:20Z，不从本补充重算168h、不得延长。过期/用户停令/STOP/预算或余额不足/来源不明即停。提交拒绝、4xx/429、超时、UNKNOWN、异常回滚或资产变化不明立即停止新增签发，无重试、替换、回退或下一nonce。只允许原受审有界只读回执轮询/确认与收尾，canonical≥15块；核预期status=0/BAD_LEG_COUNT、nonce恰+1、原生余额差=gasUsed×effectiveGasPrice、code/owner/PM与所有应监视代币/债务/allowance无异常，实费替代原子预留且不双记。gasUsedForL1已含gasUsed，不额外重复计费。预期早退revert不是套利净亏，但其gas计入预算/回滚账，异常或UNKNOWN仍立即停。只读补对账不作重发理由。

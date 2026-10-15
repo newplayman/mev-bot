@@ -1,0 +1,12 @@
+{
+  "source_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z",
+  "review_files": {
+    "review.json": "c7cf7d201f48aa74f957b24188bbbdac898c1008e2c84fbd6493e164a056ad72",
+    "gas-bound-review.json": "24cc6243e553e84b983d365bfac3211f10f49db82fb63a2b0dac02aa5e2bdf0a",
+    "SOURCE-MANIFEST.json": "3138da837f676ec65b4516d66fb8fef0261ba96111566c760064c98c8f111469",
+    "review-verification.stdout": "0c319778d61e29c826d568e4b24a8b15967ffdafb58bda0810a315fa590878d9",
+    "review-verification.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  "root_probes": "ops/c2/liq/smoke-gas-root-probes-20261015T203026Z",
+  "t1_requirement": "ops/c2/liq/RH-SMOKE-MORNING-MERGED-AUTH-REQUIREMENTS-T271-20261015.md"
+}

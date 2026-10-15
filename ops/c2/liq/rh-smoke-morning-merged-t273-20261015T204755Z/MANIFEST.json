@@ -1,0 +1,22 @@
+{
+  "task": "T273",
+  "files": {
+    "COMMANDS.json": {
+      "sha256": "9845e69dbf6b25d76edf616dc1d37207003806c03d515e2aa9abb69040ade35b",
+      "bytes": 3710
+    },
+    "USER-PASTE.txt": {
+      "sha256": "c6592abefecb60502fe30c83ce5f8e29409359d3439af6cf07149385bb51362c",
+      "bytes": 11281
+    },
+    "REQUEST-T1.md": {
+      "sha256": "a1668a1420a43aef84b37b5ae6faeddd93508e31ca5262898da94e05e102a82b",
+      "bytes": 2101
+    },
+    "REVIEW-SOURCE-INDEX.json": {
+      "sha256": "17a354653962f276d538e23c5fa9dcda022a1966425983ae210aedadbf523f71",
+      "bytes": 827
+    }
+  },
+  "stage": "DRAFT_FOR_T1_REVIEW; NOT_USER_AUTHORIZATION"
+}

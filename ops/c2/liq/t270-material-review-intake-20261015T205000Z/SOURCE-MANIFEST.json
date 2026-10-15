@@ -1,0 +1,40 @@
+{
+  "files": {
+    "REPORT-CN.md": {
+      "bytes": 18221,
+      "sha256": "84801296803bd65f7fb184003ddd2d3862eb5bf73eb27b9e107310dce6834b91"
+    },
+    "REVIEWER-PROVENANCE.json": {
+      "bytes": 3089,
+      "sha256": "96d8b3d813fc99650f1d0c251416ce096998e5f8fcfed128547c40fe5440bc39"
+    },
+    "gas-bound-review.json": {
+      "bytes": 1775,
+      "sha256": "24cc6243e553e84b983d365bfac3211f10f49db82fb63a2b0dac02aa5e2bdf0a"
+    },
+    "review-verification.command": {
+      "bytes": 119,
+      "sha256": "dec33b2a1bfc4e8a84b2b2c70cf57af824bcad07ed14c6d6c6d727fdae066add"
+    },
+    "review-verification.exit": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "review-verification.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "review-verification.stdout": {
+      "bytes": 4465,
+      "sha256": "0c319778d61e29c826d568e4b24a8b15967ffdafb58bda0810a315fa590878d9"
+    },
+    "review.json": {
+      "bytes": 10263,
+      "sha256": "c7cf7d201f48aa74f957b24188bbbdac898c1008e2c84fbd6493e164a056ad72"
+    }
+  },
+  "files_count": 8,
+  "review_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z",
+  "schema": "rh-smoke-review-manifest/v1",
+  "task": "T270"
+}

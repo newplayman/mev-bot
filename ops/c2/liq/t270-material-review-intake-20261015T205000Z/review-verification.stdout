@@ -1,0 +1,47 @@
+=== T270 Independent Material & Gas Non-Author Review ===
+Candidate root: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate
+Material root: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z/evidence-20261015T200751Z
+Output root: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z
+Reviewer PID: 52659
+Reviewer UUID: derived:agy2-gemini-3.8-flash-high-pid52659-dispatch2e887f8165212e0cd22f981240458add6b5872e43e6c53559702021fa69a844a
+Code Author UUID: 01a13b70-334d-7e31-b459-41195823c178
+
+[F1] Verifying NodeInterface ABI and BaseFee Mismatch...
+  RPC-12 raw result words: 0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000014b73900000000000000000000000000000000000000000000000000000000000000000
+  Decoded NI: l1_gas_units=0, base_fee=21722000, l1_base_fee_estimate=0
+  Header Block 89502850: baseFeePerGas=21706000
+  [CRITICAL BLOCKER] l1_gas_units=0 <= 0 triggers GasPlan.evaluate:313 NODE_INTERFACE_VALUE_UNKNOWN
+  [CRITICAL BLOCKER] base_fee mismatch: NI returned 21722000 vs header 21706000 (diff=16000 wei) triggers GasPlan.evaluate:314 NODE_INTERFACE_BASE_FEE_MISMATCH
+
+[F2] Verifying Gas Relation Evidence & Calldata Intrinsic...
+  Calldata length: 260 bytes
+  Actual metrics: zeros=220, nonzeros=40, intrinsic=22520
+  Claimed metrics: zeros=203, nonzeros=57, intrinsic=22724
+  [CRITICAL BLOCKER] Calldata metrics mismatch: claimed zeros=203, nonzeros=57, intrinsic=22724; actual zeros=220, nonzeros=40, intrinsic=22520 (diff=204)
+  [CRITICAL BLOCKER] Empirical evidence for excludes_intrinsic is insufficient: comparison between trace 32767 and simulate 32779 lacks opcode-level proof of intrinsic gas exclusion; if intrinsic is already included by EVM/simulator, explicit addition creates duplicate counting.
+
+[F3] Testing Post-Review Dynamic Predicates (Counterexample Proof)...
+  [PROVEN REJECT] Dynamic gate failure verified: NODE_INTERFACE_VALUE_UNKNOWN
+
+[F4] Verifying Asset Plan Scope & Reachability...
+  StageAssets load valid: True
+  Reachability Proof: executeArbN with empty legs immediately reverts at _validate() line 135: require(n >= 2 && n <= 4, 'BAD_LEG_COUNT').
+  Execution never enters _execute() or Morpho flashLoan; debt table is provably empty.
+  CRITICAL LIMITATION: complete=True is strictly valid for empty-legs BAD_LEG_COUNT early revert; CANNOT BE GENERALIZED to real arb execution.
+
+[F5] Verifying Deployment & CREATE Receipt Proofs...
+  CREATE Fee check: 3177725 * 22074000 = 70145101650000 (expected 70145101650000): True
+  Five immutable caps exact match: True
+  Runtime bytecode SHA exact match: True (adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4)
+
+[F6] Verifying Reproducibility & Report/Index Sync...
+  [ISSUE] Reproducibility Gap: Chain proof collection script was cited as a local scratch path (~/.gemini/brain/d9a66988-7c83-4561-af4e-505fe17b7aa4/scratch/collect_chain_proofs.py) and was NOT delivered with the material package. Missing collection command, exit code, stdout/stderr, and runtime RPC budget log.
+  [ISSUE] Report vs Material Drift: REPORT-CN.md table entries for cross-sender-ledger, gas-plan, gas-relation-evidence, GAS-REVIEW-REQUEST, gas-review-template, KEY-DIFF, and INPUT-REQUEST contain obsolete hashes and byte counts that do not match the finalized material files on disk and MATERIAL-INDEX.json.
+
+==========================================
+OVERALL REVIEW VERDICT: REJECT
+==========================================
+Written: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z/review.json (SHA: c7cf7d201f48aa74f957b24188bbbdac898c1008e2c84fbd6493e164a056ad72)
+Written: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z/gas-bound-review.json (SHA: 24cc6243e553e84b983d365bfac3211f10f49db82fb63a2b0dac02aa5e2bdf0a)
+Written: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z/REVIEWER-PROVENANCE.json (SHA: 96d8b3d813fc99650f1d0c251416ce096998e5f8fcfed128547c40fe5440bc39)
+=== Independent Review Execution Completed Successfully ===

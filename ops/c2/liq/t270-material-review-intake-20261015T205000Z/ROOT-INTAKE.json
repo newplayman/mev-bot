@@ -1,0 +1,26 @@
+{
+  "task": "T272",
+  "review_sha256": "c7cf7d201f48aa74f957b24188bbbdac898c1008e2c84fbd6493e164a056ad72",
+  "manifest_sha256": "3138da837f676ec65b4516d66fb8fef0261ba96111566c760064c98c8f111469",
+  "manifest_checked": 8,
+  "mismatches": [],
+  "verdict_raw": "REJECT",
+  "root_technical_findings_accepted": [
+    "NI zero and NI/header mismatch fail frozen313/314",
+    "intrinsic metrics are 260bytes/220zero/40nonzero/22520gas",
+    "asset plan only empty-legs scoped; deployment component retained"
+  ],
+  "root_calldata_metrics": {
+    "length": 260,
+    "zeros": 220,
+    "nonzero": 40,
+    "intrinsic": 22520
+  },
+  "limitations": [
+    "report text lists obsolete hashes/provisional 18 keys; do not use as qualification",
+    "F3 manual offline ni.base_fee differs from raw; no finding about author intention",
+    "review collection script not in delivery; original command references scratch; root core findings independently reproduced",
+    "REJECT not a production role ACCEPT; no gas-bound acceptance or final18 qualification generated"
+  ],
+  "next": "T273 one morning merged user draft for tier1 review; no code edit or live before user personally posts"
+}

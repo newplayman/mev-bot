@@ -1,0 +1,58 @@
+{
+  "author_identity": {
+    "code_author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "material_author_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-r2-20261015T200751Z",
+    "material_author_pid": 37565,
+    "material_author_task": "T266",
+    "material_author_worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z"
+  },
+  "produced_files": {
+    "gas-bound-review.json": {
+      "bytes": 1775,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z/gas-bound-review.json",
+      "sha256": "24cc6243e553e84b983d365bfac3211f10f49db82fb63a2b0dac02aa5e2bdf0a"
+    },
+    "review.json": {
+      "bytes": 10263,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z/review.json",
+      "sha256": "c7cf7d201f48aa74f957b24188bbbdac898c1008e2c84fbd6493e164a056ad72"
+    }
+  },
+  "review_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z",
+  "reviewer_identity": {
+    "actual_pid": 52659,
+    "attempt_in_tier": 1,
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-review-high-20261015T202853Z/dispatch.json",
+    "dispatch_sha256": "2e887f8165212e0cd22f981240458add6b5872e43e6c53559702021fa69a844a",
+    "effort": "high",
+    "model": "gemini-3.8-flash",
+    "reviewer_uuid": "derived:agy2-gemini-3.8-flash-high-pid52659-dispatch2e887f8165212e0cd22f981240458add6b5872e43e6c53559702021fa69a844a",
+    "role": "independent_non_author_reviewer",
+    "tier": 1
+  },
+  "schema": "rh-reviewer-provenance/v1",
+  "task": "T270",
+  "three_raw_evaluations": {
+    "raw_deployment_fee": {
+      "sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z/evidence-20261015T200751Z/create-closeout-archive.json",
+      "status": "VERIFIED_PASS_WITHIN_CAPS"
+    },
+    "raw_gas_simulate": {
+      "sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z/evidence-20261015T200751Z/chain_proofs/rpc-11-eth_simulateV1-response.json",
+      "status": "VERIFIED_REJECT_INTRINSIC_MISMATCH"
+    },
+    "raw_node_interface": {
+      "sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z/evidence-20261015T200751Z/chain_proofs/rpc-12-eth_call-response.json",
+      "status": "VERIFIED_REJECT_DYNAMIC_BLOCKER"
+    }
+  },
+  "zero_network_enforcement": {
+    "new_keys_loaded": 0,
+    "new_rpc_count": 0,
+    "new_signatures_issued": 0,
+    "socket_intercepted": true
+  }
+}

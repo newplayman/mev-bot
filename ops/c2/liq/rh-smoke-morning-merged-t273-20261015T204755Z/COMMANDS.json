@@ -1,0 +1,87 @@
+{
+  "cwd": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package",
+  "readonly_argv": [
+    "/home/ubuntu/probe_venv/bin/python3",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/early_smoke_entry.py",
+    "--mode",
+    "readonly",
+    "--out",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-out-001",
+    "--gas-plan",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/gas-plan.json",
+    "--asset-plan",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/asset-plan.json",
+    "--deployment-evidence",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/deployment-evidence.json",
+    "--cross-sender-ledger",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/cross-sender-ledger.json",
+    "--qualification",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/qualification-manifest.json",
+    "--authorization",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+    "--key-file",
+    "/home/ubuntu/rh/secrets/probe_key",
+    "--enable-live",
+    "--ledger",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-ledger.jsonl",
+    "--lock",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-wallet.lock"
+  ],
+  "live_argv": [
+    "/home/ubuntu/probe_venv/bin/python3",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/early_smoke_entry.py",
+    "--mode",
+    "live",
+    "--out",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/execution/live-out-001",
+    "--gas-plan",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/gas-plan.json",
+    "--asset-plan",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/asset-plan.json",
+    "--deployment-evidence",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/deployment-evidence.json",
+    "--cross-sender-ledger",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/cross-sender-ledger.json",
+    "--qualification",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/inputs/qualification-manifest.json",
+    "--authorization",
+    "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+    "--key-file",
+    "/home/ubuntu/rh/secrets/probe_key",
+    "--enable-live",
+    "--ledger",
+    "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+    "--lock",
+    "/home/ubuntu/ohio_research/probe-wallet.lock"
+  ],
+  "permitted_differences": [
+    {
+      "option": "--mode",
+      "readonly": "readonly",
+      "live": "live"
+    },
+    {
+      "option": "--out",
+      "readonly": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-out-001",
+      "live": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/execution/live-out-001"
+    },
+    {
+      "option": "--ledger",
+      "readonly": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-ledger.jsonl",
+      "live": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl"
+    },
+    {
+      "option": "--lock",
+      "readonly": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/verification/readonly-wallet.lock",
+      "live": "/home/ubuntu/ohio_research/probe-wallet.lock"
+    }
+  ],
+  "five_input_same_sha_required": [
+    "qualification",
+    "gas-plan",
+    "asset-plan",
+    "deployment-evidence",
+    "cross-sender-ledger"
+  ],
+  "state": "PLANNED_LAYOUT; not staged/qualified; user authorization and final gates required"
+}

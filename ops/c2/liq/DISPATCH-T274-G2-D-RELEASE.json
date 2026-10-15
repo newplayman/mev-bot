@@ -1,0 +1,18 @@
+{
+  "task": "T274",
+  "business_task": "G2-D release measurement correction",
+  "tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "attempt_in_tier": 1,
+  "counting_note": "measurement profile correction under new tier1 instruction, not a new quality retry",
+  "resume_session": "01a14121-2937-7293-96f5-42fe074ffcdd",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-xhigh-20261015T195401Z",
+  "root": "/data2/liq-g2-d-xhigh-20261015T195401Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-RELEASE-MEASUREMENT-FOLLOWUP-T274-20261015T204913Z.md",
+  "spec_sha256": "356e15720ebfa3766b8c8265a2b1bdecf6791e8bae86984603b473a703de0797",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-release-followup-20261015T204913Z",
+  "actual_pid": 67782,
+  "start_utc": "2026-10-15T20:49:17.931649+00:00",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-release-followup-20261015T204913Z/luna-xhigh.log"
+}

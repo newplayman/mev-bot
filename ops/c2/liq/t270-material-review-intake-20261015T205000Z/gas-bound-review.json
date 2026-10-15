@@ -1,0 +1,29 @@
+{
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "candidate_source_sha256": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef"
+  },
+  "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-review-high-20261015T202853Z/dispatch.json",
+  "executor_dispatch_sha256": "2e887f8165212e0cd22f981240458add6b5872e43e6c53559702021fa69a844a",
+  "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z/review.json",
+  "executor_output_sha256": "c7cf7d201f48aa74f957b24188bbbdac898c1008e2c84fbd6493e164a056ad72",
+  "executor_pid": 52659,
+  "gas_rules": {
+    "all_in_upper_gas_units": 120000,
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+    "max_fee_formula": "3*base_fee_wei",
+    "native_floor_wei": 400000000000000,
+    "relation_evidence_sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+    "smoke_cap_wei": 30000000000000,
+    "trace_gas_relation_to_intrinsic": "excludes_intrinsic"
+  },
+  "gas_rules_sha256": "6b469126932b7fe8a56e0090a1924c82d88a25d5184d9eb43229a63dc5bf8d32",
+  "reviewer_uuid": "derived:agy2-gemini-3.8-flash-high-pid52659-dispatch2e887f8165212e0cd22f981240458add6b5872e43e6c53559702021fa69a844a",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "verdict": "REJECT"
+}
