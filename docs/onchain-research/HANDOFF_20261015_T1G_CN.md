@@ -7,10 +7,10 @@
 
 ## 0. 接手第一步
 
-1. **对账**：`tmux ls`（应有 c2-liq / c2-gen / c2-nevm / t2-c112 / t2-liq）；`pgrep -f "bin/t2-relay"`（89640）；ART tip（交接时 **b115320fc** + 本交接提交）；`wc -l` alerts.jsonl（交接时 **6,130 行**，新监控从此起）。
+1. **对账**：`tmux ls`（应有 c2-liq / c2-gen / c2-nevm / t2-c112 / t2-liq）；`pgrep -f "bin/t2-relay"`（89640）；ART tip（交接时 **b115320fc** + 本交接提交）；`wc -l` alerts.jsonl（交接时 **6,130 行**；18:53Z 实测已到 **6132 行**（以接手时 `wc -l` 实测为准，不要用本文数字），新监控从此起）。
 2. **重挂监控**（脚本均在 ART `ops/c2/bin/`；本会话全部已停）：
-   - `zsh ops/c2/bin/patrol-wrap.sh 6130`（c2-liq/c2-gen 告警，退出即重挂）
-   - `zsh ops/c2/bin/t1-watch.sh 6130 3600 0`（t2-liq 全量、t2-c112 资金/阻断）
+   - `zsh ops/c2/bin/patrol-wrap.sh <接手时实测行号>`（c2-liq/c2-gen 告警，退出即重挂）
+   - `zsh ops/c2/bin/t1-watch.sh <接手时实测行号> 3600 0`（t2-liq 全量、t2-c112 资金/阻断）
    - `SKIP_FEED=1 GRACE=60 bash ops/c2/bin/fresh_watch_noc112.sh`
    - `zsh ops/c2/bin/quota-watch.sh 85`
    - cron：health_tick :17/:47（`bash ops/c2/bin/health_tick.sh`）。**已知常态 WARN 三条**（feed 按授权停录 / Base observer 按裁定停跑 / U26D 影子落后），不是新故障；只在**新增**项上报。
