@@ -1056,3 +1056,5 @@
 - 2026-10-15T17:23:01.747992+00:00 T226一级17:17新单次恢复已执行：LC-B同冻结v4/15SHA核，scheduler57446/guard57447/1h监护57448至18:19Z；health_tick mac-pids仅换57446并bash-n核，旧baseline不变True，最新fetch 2026-10-15T17:02:06.529936Z，0额外GET/资金/签发。
 
 - 2026-10-15T17:24:01.389767+00:00 T227 LC-B57446再次exit=CADENCE_WAIT（非SSL），17:22:07stop距原attempt599.995817s差4.183ms；恢复阶段0GET，当前pidfile空，不自第二起，请一级裁现已跨600s同包再恢复/机械修复。R4 resident照跑。
+
+- 2026-10-15T17:27:37.376012+00:00 T228一级17:26裁登记：LC-B停止，只读查证wall-clock单sleep后strict600导致CADENCE_WAIT，4ms微差底因UNKNOWN。R5一级Sonnet不重复派，R4继续对照1665321；t2新≤50ms/600行原文仅已交用户，贴后再核，不提前扩权。0RPC。

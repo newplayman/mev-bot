@@ -1,0 +1,51 @@
+{
+  "utc": "2026-10-15T17:27:37.376012+00:00",
+  "authority": "tier1 INBOX2026-10-15T17:26Z",
+  "lcb_status": "STOPPED; no automatic restart; low-priority read-only cause check complete",
+  "lcb_source_sha256": "2a87375029d767e14d21011f62221c3794a67e295349fd8c6a590a65713ce990",
+  "lcb_cause_proven": {
+    "clock_source": "datetime.now(timezone.utc), source line374",
+    "journal_fetch_attempt_reconciled_to_cadence": "load_state lines60-78",
+    "timer_path": "remaining computed from wall clock; sleep once then strict elapsed<600 returns CADENCE_WAIT, lines323-329",
+    "actual_elapsed_s": 599.995817,
+    "short_by_s": 0.004183,
+    "no_new_http_attempt_during_recovery": true
+  },
+  "cause_of_small_clock_gap": "UNKNOWN; cannot establish NTP correction vs early wake from retained evidence; no broad system logs queried",
+  "R5_owner": "tier1 Sonnet, no duplicate delegation",
+  "R4_continue": {
+    "pid": 1665321,
+    "monitor": 58072,
+    "snapshot_utc": "2026-10-15T17:27:30.939970+00:00",
+    "alive": true,
+    "totals": {
+      "blocks": 544,
+      "routes": 4896,
+      "would_send": 0,
+      "unknown": 0,
+      "below_floor": 0,
+      "revert_total": 4896
+    },
+    "node_health": "OK"
+  },
+  "t2_next_text": {
+    "status": "tier1 gave user text, not yet confirmed personally pasted in t2",
+    "intended_scope": [
+      "smoke four narrow fixes",
+      "sender continuation",
+      "speed <=50ms",
+      "business limit600 lines"
+    ],
+    "do_not_apply_as_user_authority_until_pasted": true
+  },
+  "R5_acceptance_notes": [
+    "expanded route population and canonical identity provenance; no unmodeled hook/false non-cycle treated executable",
+    "amount search and selected amount have real raw simulation, not historical gross or overwritten per-route best",
+    "batch independence must have explicit state-isolation evidence and counterexample; do not infer from API name",
+    "source N/quote block/final calldata/profit/gas floor and candidate schema remain bound; REVERT vs UNKNOWN counts",
+    "node health/rate/byte/STOP limits intact; actual short-run then swap only after acceptance",
+    "slack from sparse samples remains distinct from contiguous-block survival proof"
+  ],
+  "new_rpc": 0,
+  "production_changes": false
+}
