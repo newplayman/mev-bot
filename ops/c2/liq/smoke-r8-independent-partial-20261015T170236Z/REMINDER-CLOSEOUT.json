@@ -1,0 +1,16 @@
+{
+  "stopped_only_completed_review_reminders": [
+    {
+      "pid": 367,
+      "lstart": "Fri Oct 16 00:50:13 2026",
+      "comm": "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
+    },
+    {
+      "pid": 368,
+      "lstart": "Fri Oct 16 00:50:13 2026",
+      "comm": "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
+    }
+  ],
+  "skipped": [],
+  "files_deleted": false
+}
