@@ -380,3 +380,5 @@
 - T199：controller旧seq尾行被接受，两轮PARTIAL/第3裁交一级，未部署；离线assembler R2 high40957单槽在跑，0生产RPC/observer停。
 
 - T200：裁A最后suffix窄修high44512已派/固定driver就绪；再不过B收口。assembler第二6fixture局部、未独审。0生产RPC/observer停。
+
+- T201：8dfa25ec窄修8行scope过，独立high47898固定driver在跑；runtime未判PASS/失败B收口，observer停。
