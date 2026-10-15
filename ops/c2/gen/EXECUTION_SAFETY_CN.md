@@ -66,9 +66,17 @@ worker不得写ENDED/PROCESS-EXIT/guard/wake/完成通知文件；worker OUT只�
 - 初次一句话冒烟PID52795/log14字节/AGY2_SMOKE_OK/进程退出实证已报一级；key仅由agy2从0600文件读入进程环境，禁止读出/写入argv/spec/log/report。不得dump环境或含环境的ps。
 - 启动前用本机CLI原生model/effort，不再用旧CPA后缀。只证明参数显式传入，不宣称网络层思考预算已被独立证实。
 - 每次任务保留前台托管父进程、独立控制目录与双wake，达到截止时停止本次worker的精确进程树后留证（不只让supervisor退出、也不碰其他任务/生产）。不以后台PID或完成通知当内容交付。
-- 零交付仅准重试一次；第二次报一级改派sonnet，不自行回旧入口/换账号/擅退codex。B/C两轮纪律照旧。
+- 执行器档位按下方v3：agy2同任务2次不达标后升codex luna xhigh，codex同任务2次不达标再报一级sonnet；不回旧CPA/换账号绕过，验收与资金边界照旧。
 
 
 ## 2026-10-15T19:01:18.902597+00:00 T242：agy2 mode 未批，不绕过安全审核
 - 一级报告入口--mode遗漏可能导致规划模式，仅为假设。一级修改曾被安全审核拒并回滚，待用户本人决定；本线不改agy2，不以CLI/env/配置/替代wrapper添加auto或绕过。
-- 当前T241 R2继续原入口/原scope。R2若再只交计划，即第二次零交付：立即报一级改派sonnet，不第三轮、不擅退luna。未到截止不以目录暂空判最终失败。
+- 当前T241 R2继续原入口/原scope，不在途重启。按v3此为agy第2次，若不达标升codex luna xhigh第1次，不再直接sonnet；未到截止不以目录暂空判最终失败。
+
+
+## 2026-10-15T19:16:02.707350+00:00 T243：执行器阶梯 v3（覆盖全部旧执行器回退规则）
+- 用户19:14原话/PROTOCOL末节：档1 agy2，model=gemini-3.8-flash，原生effort=high，同任务第1/第2次；2次不达标（无交付/只计划/验不过）升档2。
+- 档2 codex exec，model=gpt-6-luna，model_reasoning_effort=xhigh，同任务第1/第2次；再2次不达标才ESCALATE一级派sonnet-5.5 high，二级不自行起sonnet。
+- sign/send/deploy代码直接档2 luna xhigh，仍按既有t2本人授权/角色分界，换模型不增加真钱、key或生产运行授权。
+- spec歧义先修spec，同档重派不计失败；次数按同任务/各档记，跨档保任务ID。TASKS每条写档位/model/effort/第几次。执行器升级不以旧mode问题为由改agy2或绕过安全审核。
+- 在途66753不重启；本次T241 R2记档1第2次。不达标后用档2第1次接同原范围，不再直接sonnet。

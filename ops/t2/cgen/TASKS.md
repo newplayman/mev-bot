@@ -358,3 +358,6 @@
 - T241 [IN-PROGRESS] 2026-10-15T18:58:44.716229+00:00 第二质量轮agy2 66753/model=gemini-3.8-flash effort=high/exec61285双wake82377/20min；同7+5范围真实接线修，0RPCpaidkey生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t241-quality-r2-code-xvob250l；修后最后一次非作者审，再不过报一级。
 
 - T242 [DONE] 2026-10-15T19:01:18.902597+00:00 agy2 mode待用户决定，入口SHAc31a685bbff8本线未改/不加auto不绕过；66753原20min R2继续，若仅计划立即报一级sonnet，不第三轮。
+
+- T243 [DONE] 2026-10-15T19:16:02.707350+00:00 阶梯v3覆盖旧令：档1/model=gemini-3.8-flash/effort=high/同任务2次→档2/model=gpt-6-luna/effort=xhigh/同任务2次→一级sonnet-5.5 high；sign/send/deploy直接档2。在途不重启/不改agy2。
+- T241-R2 [IN-PROGRESS] 2026-10-15T19:16:02.707350+00:00 档位1/model=gemini-3.8-flash/effort=high/第2次，PID66753原20min；最终若不达标升档位2/model=gpt-6-luna/effort=xhigh/第1次，保原任务/范围，旧直接sonnet口径作废。
