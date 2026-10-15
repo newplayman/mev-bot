@@ -1,0 +1,106 @@
+{
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "executor_pid": 7925,
+  "four_diff_conclusions": {
+    "diff1_gasplan_dynamic_calldata_and_rules": {
+      "adjacent_block_n_n_plus_1_supported": true,
+      "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+      "caps_checked": {
+        "chain_id": 4663,
+        "create_cap_wei": 300000000000000,
+        "day_cap_wei": 1000000000000000,
+        "envelope_cap_wei": 2000000000000000,
+        "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "max_smoke_wei": 30000000000000,
+        "native_floor_wei": 400000000000000,
+        "trace_calls_zero_required": true,
+        "trace_reason_bad_leg_count_required": true
+      },
+      "dynamic_pre_sign_refresh": true,
+      "head_regression_rejected": true,
+      "verdict": "PASS"
+    },
+    "diff2_cross_sender_rules_and_dynamic_proof": {
+      "dynamic_head_and_nonce_verified_pre_sign": true,
+      "pins_rules_not_result_file": true,
+      "rules_sha256": "837af2fa2e1858febe0e6d7ba030f9458cb8dc15463f86da13fd657855b1a3a2",
+      "sender_rpc_budget_limit": 46,
+      "source_files_sha_and_provenance_enforced": true,
+      "unknown_failclosed": true,
+      "verdict": "PASS"
+    },
+    "diff3_smoke_qualification_two_distinct_roles": {
+      "author_reviewer_rejected": true,
+      "distinct_reviewers_enforced": true,
+      "git_provenance_audited": true,
+      "level1_review_next_phase_acknowledged": true,
+      "required_roles": [
+        "independent_review",
+        "level1_review"
+      ],
+      "trust_root_file_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+      "trust_root_match": true,
+      "verdict": "PASS"
+    },
+    "diff4_cli_ledger_and_lock_isolation": {
+      "bootstrap_319_logic_preserved": true,
+      "key_access_in_readonly": false,
+      "live_requires_enable_live_flag": true,
+      "live_requires_production_paths": true,
+      "readonly_production_ledger_blocked": true,
+      "readonly_production_lock_blocked": true,
+      "readonly_requires_non_production_paths": true,
+      "verdict": "PASS"
+    }
+  },
+  "identified_issues": [],
+  "notes": "Offline code review only; real network SMOKE recording and level1 re-issuance belong to subsequent phase per T211/INBOX 16:30Z design.",
+  "reviewer_identity_statement": "Independent non-author reviewer (gemini-3.8-flash-high); UUID UNKNOWN without self-signed PKI",
+  "reviewer_role": "independent_review",
+  "reviewer_uuid": "UNKNOWN",
+  "source_shas": {
+    "early_smoke_config_json_expected": "d9ddab28fac97441971488fa3eeb2756d6237884fddde15da36263b9f08641fb",
+    "early_smoke_config_json_match": true,
+    "early_smoke_config_json_sha256": "d9ddab28fac97441971488fa3eeb2756d6237884fddde15da36263b9f08641fb",
+    "early_smoke_py_expected": "6306cf754e2d31859a182aebaa0e4d978acb2e2b0431791973472688da357323",
+    "early_smoke_py_match": true,
+    "early_smoke_py_sha256": "6306cf754e2d31859a182aebaa0e4d978acb2e2b0431791973472688da357323",
+    "manifest_file_count": 87,
+    "manifest_mismatches": 0,
+    "manifest_r8_expected_sha256": "8ae31f398e7161d94fd7e8b8c724dc85de7ca577d388afaa68a61cd08a4d68ee",
+    "manifest_r8_match": true,
+    "manifest_r8_sha256": "8ae31f398e7161d94fd7e8b8c724dc85de7ca577d388afaa68a61cd08a4d68ee",
+    "trust_root_expected": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "trust_root_match": true,
+    "trust_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "stage": "smoke_offline_code_review",
+  "test_execution": {
+    "actual_network_calls": 0,
+    "candidate_copy_verified": true,
+    "candidate_original_readonly": true,
+    "counterexamples_suite": {
+      "command": "python3 test_four_diff_counterexamples.py",
+      "errors": 0,
+      "exit_code": 0,
+      "exit_ref": "test_counterexamples.exit",
+      "failed": 0,
+      "passed": 6,
+      "stderr_ref": "test_counterexamples.stderr",
+      "stdout_ref": "test_counterexamples.stdout"
+    },
+    "network_socket_intercepted": true,
+    "offline_regression": {
+      "command": "python3 -m pytest -q tests",
+      "errors": 0,
+      "exit_code": 0,
+      "exit_ref": "test_regression.exit",
+      "failed": 0,
+      "passed": 90,
+      "stderr_ref": "test_regression.stderr",
+      "stdout_ref": "test_regression.stdout"
+    }
+  },
+  "timestamp_utc": "2026-10-15T16:58:09Z",
+  "verdict": "ACCEPT"
+}

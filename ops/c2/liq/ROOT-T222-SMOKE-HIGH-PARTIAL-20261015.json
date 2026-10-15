@@ -1,0 +1,100 @@
+{
+  "tag": "PARTIAL_ACCEPT_EVIDENCE_BLOCK_RUNTIME_ADMISSION",
+  "observed_utc": "2026-10-15T17:03:39.114045+00:00",
+  "independent_original_verdict": "ACCEPT (preserved, not adopted as overall admission)",
+  "actual_model_pid": 358,
+  "actual_wrapper_pid": 346,
+  "review_script_pid": 7925,
+  "reviewer_uuid": "UNKNOWN; do not confuse script PID with model PID",
+  "dispatch": "ops/c2/liq/DISPATCH-RH-SMOKE-FOUR-DIFF-NONAUTHOR-HIGH-CONNECTION-RETRY-20261015T165010Z.json",
+  "raw_review_sha256": "bb807f758cb4a298c668fd327c7a781e94ffa0e2e1955ae7f43bdc9a7ae7758f",
+  "source_manifest_sha256": "8ae31f398e7161d94fd7e8b8c724dc85de7ca577d388afaa68a61cd08a4d68ee",
+  "source_verification": {
+    "source_entries": 87,
+    "source_mismatch": [],
+    "worker_deliverables": 10,
+    "worker_sha_mismatch": [],
+    "delete_scan": []
+  },
+  "original_tests": {
+    "regression_passed": 90,
+    "regression_exit": 0,
+    "counterexamples_passed": 6,
+    "counterexamples_exit": 0
+  },
+  "root_socket_blocked_regression": {
+    "passed": 90,
+    "exit": 0
+  },
+  "source_static_diff_components_accepted": [
+    "gas-plan template/rules binding instead of dynamic calldata hash",
+    "cross-sender rule/source binding instead of current head file hash",
+    "two distinct real role requirements+source provenance",
+    "readonly temp/live production ledger-lock path guards"
+  ],
+  "blocking_findings": [
+    {
+      "file": "early_smoke.py",
+      "lines": [
+        385,
+        420,
+        504
+      ],
+      "code_path": "debug_traceCall in preparation/latest; debug_traceTransaction in post-settlement",
+      "evidence": "T218 18 real Ohio raw -32601 responses; no new RPC this task",
+      "scope": "execution capability gap; not profitability result; replacement must preserve revert reason/external calls/gas upper evidence"
+    },
+    {
+      "file": "early_smoke.py",
+      "lines": [
+        395,
+        396
+      ],
+      "error": "PRE_SIGN_DYNAMIC_HEADER_CHANGED",
+      "root_reproduction": {
+        "fixture_domain": "OFFLINE_SYNTHETIC_TRANSPORT_ONLY; actual source unchanged; not production evidence",
+        "prepare_data_pass": true,
+        "stationary_head_decision": {
+          "phase": "early_smoke",
+          "mode": "latest_pre_sign",
+          "pass": true,
+          "reasons": [],
+          "prepared_age_ns": 3109000,
+          "head_gap_from_prepared": 0,
+          "nonce_latest": 318,
+          "nonce_pending": 318,
+          "balance_wei": 2000000000000000000,
+          "required_balance_wei": 421938100000000,
+          "base_fee_wei": 100000000,
+          "original_max_fee_per_gas_wei": 300000000,
+          "effective_max_fee_per_gas_wei": 300000000,
+          "effective_cost_wei": 21938100000000,
+          "fee_cap_wei_per_gas": 300000000,
+          "sampled_span_ns": 11000,
+          "head_advanced_blocks": 0
+        },
+        "ordinary_last_head_progress_N_to_N_plus_1": "PRE_SIGN_DYNAMIC_HEADER_CHANGED",
+        "latest_calls_during_pre_sign": 3,
+        "signer_constructed": false,
+        "signed_or_submitted": false,
+        "real_network_calls": 0
+      },
+      "meaning": "latest B policy head_gate permits normal canonical progress, but outer smoke coordinator reimposes exact same head after gas calls",
+      "counter_test_limit": "worker adjacent N/N+1 test encodes calldata only; does not execute moving-head coordinator"
+    }
+  ],
+  "historical_claims_not_adopted": [
+    "readonly filesystem mount was claimed but no mount evidence; SHA verification only",
+    "96 passed does not establish full same-CLI live readiness or moving-head correctness",
+    "proof of no real network during original tests not independently measured; root rerun socket-denied documented"
+  ],
+  "original_large_diff": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-four-diff-nonauthor-high-connection-retry-20261015T165010Z/evidence-20261015T165010Z/diff.patch",
+    "sha256": "739c60107849d96e6d9df09b297eb303059bbf984954990ce69b2effb0a8f65a",
+    "size": 4063781,
+    "retained_external": true
+  },
+  "next_step": "tier1 directed adjudication; do not auto-retry quality review or edit money code; no level1 ACCEPT request before issues resolved",
+  "new_rpc": 0,
+  "sign_key_wallet_changes": false
+}

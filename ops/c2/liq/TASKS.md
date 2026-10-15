@@ -1040,3 +1040,5 @@
 - 2026-10-15T16:54:26.259536+00:00 T220：T217一级ea7c/c3b4原文及3输入SHA根核；两点arb例外准、新SHA独审，其余同SHA。写码原文已交用户≠已本人t2贴，不向t2令。EXEC R4由一级Sonnet，验收8项准备好，交付后只读follow/有wouldsend即报。SMOKE358仍在途17:08Z；0RPC。
 
 - 2026-10-15T16:57:33.773484+00:00 T221：用户16:55已本人t2贴c3b4写码原文登记，根窗口见后段权限+开始码响应（前缀无capture不冒全文SHA）；正式sender未交不冻结，四验清单PENDING，含native_wei新SHA high。0RPC/不向t2令；R4一级接手，SMOKE358在途。
+
+- 2026-10-15T17:03:39.114045+00:00 T222：SMOKE358 high原ACCEPT/87SHA/10交付/90+6tests核，根阻网90PASS，但原代码debug方法缺且末头==N重新阻B；根正常末头N→N+1精确PRE_SIGN_DYNAMIC_HEADER_CHANGED，静头PASS，0RPC/签。组件收/运行拒，已报一级一次裁，不自修/不再循环审；原件保留。sender用户t2写码/R4一级照推。

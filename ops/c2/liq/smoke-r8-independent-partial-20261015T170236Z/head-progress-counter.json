@@ -1,0 +1,28 @@
+{
+  "fixture_domain": "OFFLINE_SYNTHETIC_TRANSPORT_ONLY; actual source unchanged; not production evidence",
+  "prepare_data_pass": true,
+  "stationary_head_decision": {
+    "phase": "early_smoke",
+    "mode": "latest_pre_sign",
+    "pass": true,
+    "reasons": [],
+    "prepared_age_ns": 3109000,
+    "head_gap_from_prepared": 0,
+    "nonce_latest": 318,
+    "nonce_pending": 318,
+    "balance_wei": 2000000000000000000,
+    "required_balance_wei": 421938100000000,
+    "base_fee_wei": 100000000,
+    "original_max_fee_per_gas_wei": 300000000,
+    "effective_max_fee_per_gas_wei": 300000000,
+    "effective_cost_wei": 21938100000000,
+    "fee_cap_wei_per_gas": 300000000,
+    "sampled_span_ns": 11000,
+    "head_advanced_blocks": 0
+  },
+  "ordinary_last_head_progress_N_to_N_plus_1": "PRE_SIGN_DYNAMIC_HEADER_CHANGED",
+  "latest_calls_during_pre_sign": 3,
+  "signer_constructed": false,
+  "signed_or_submitted": false,
+  "real_network_calls": 0
+}
