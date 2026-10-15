@@ -1,0 +1,19 @@
+{
+  "task": "T297",
+  "business_task": "K1 T292 raw intake and r2 continuation safety independent review",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-intake-independent-20261015T230415Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-intake-independent-20261015T230415Z/evidence-20261015T230415Z",
+  "remote_root": "/data2/liq-k1-intake-independent-20261015T230415Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/k1-intake-independent-t297-20261015T230415Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-K1-RAW-INTAKE-RESUME-INDEPENDENT-T297-20261015T230415Z.md",
+  "spec_sha256": "273a21c074ab02e11ed3fa850c41b444c4c490a87d858522f504ebb98b0af3d0",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/k1-intake-independent-t297-20261015T230415Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 64088,
+  "start_utc": "2026-10-15T23:04:42.345537+00:00"
+}

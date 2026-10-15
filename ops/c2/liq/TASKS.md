@@ -1150,3 +1150,9 @@
 - 2026-10-15T22:45:10.995386+00:00 T295：一级收T294原raw并转现S sonnet跨块逐槽/脏集合/Gap-Reorg60min，本线勿重复。T292 luna39496与AMD实际collector3741836已知PID安全字段活，截面RPCRAW1820/STATE8/TAX58，均处理进度不冒完整/0税证明；HealthState两正常源码分支已核，现场恢复链最终待验。0root新RPC/钱动作。
 
 - 2026-10-15T22:51:27.742364+00:00 T29220min检查点：luna39496/AMD3741836活，RAW3931/9.18MB、STATE13处理非采齐；tax102自判72上下文零税/28UNK/2非零税未验不放行，headage.451s。继续同单，不重派，wrapper18min/模型45min原界。0root新RPC。
+
+- 20261015T230415Z T296：档1第1次agy2 gemini-3.8-flash effort high实际63026，specSHAd1f89c2f49afbe4be9f448852f70c1af7ef63a201b74499c78ced8825c694e8d，ROOT/data2/liq-crossblock-independent-20261015T230026Z；独审跨块6块/逐槽/负例/原语，0新RPC。一级核空账户补proof已取消，不重复采。
+
+- 2026-10-15T23:05:02.313053+00:00 T297：档1第1次agy2 gemini-3.8-flash effort high实际64088，specSHA273a21c074ab02e11ed3fa850c41b444c4c490a87d858522f504ebb98b0af3d0，ROOT/data2/liq-k1-intake-independent-20261015T230415Z；只审T292 raw与r2续采安全，0新RPC/不启动采集。
+
+- 2026-10-15T23:05:02.313053+00:00 T298：T292作者exit0真5392raw/4.866MB，root重算SHA/id均0错；50receipt/17状态处理/完整池0，方向重复税证据不注册。两独审63026/64088在跑，续采待T297，0root新RPC。

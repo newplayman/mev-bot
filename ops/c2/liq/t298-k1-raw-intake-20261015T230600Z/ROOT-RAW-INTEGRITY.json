@@ -1,0 +1,44 @@
+{
+  "raw_records": 5392,
+  "request_sha_mismatch": 0,
+  "response_sha_mismatch": 0,
+  "response_id_mismatch": 0,
+  "rpc_errors": 1,
+  "response_bytes": 4865922,
+  "partial_response": 0,
+  "method_counts": {
+    "eth_chainId": 1,
+    "eth_syncing": 19,
+    "eth_getBlockByNumber": 19,
+    "eth_getTransactionReceipt": 50,
+    "eth_getCode": 65,
+    "eth_call": 5122,
+    "eth_simulateV1": 72,
+    "eth_getStorageAt": 44
+  },
+  "input_raw_sha256": "3cc77561f6a0b51309bf106f75b84ee4831aa3112279cb044a8d59898a33d8ae",
+  "verdict": "RAW_INTEGRITY_ONLY_PENDING_NONAUTHOR",
+  "STATE-INDEX.jsonl": {
+    "lines": 17,
+    "sha256": "2db3669c396dc111136142539c3a99dcff673e0d686a3ac0ad3070941fa00a54"
+  },
+  "HEALTH.jsonl": {
+    "lines": 19,
+    "sha256": "bd94534050079941b9327a5bbd1d26df4809e0a96a619d371a3d52e3d17ded9e"
+  },
+  "RECEIPTS-INDEX.jsonl": {
+    "lines": 59,
+    "sha256": "036defb29af5c12601a16ca9b686afdd0cd1e44fa8455e4f5ebc94f27beb7fc0"
+  },
+  "TOKEN-TAX-EVIDENCE.jsonl": {
+    "lines": 148,
+    "sha256": "13e4987eb3714126e15352bfc9209fc9fe9aeaeae943b933702027b0639ea69c"
+  },
+  "source_sha256": {
+    "collector-r2.py": "31ccadb3d12262b2ab85026f2893440600d0ba12f3502ca98457b2816ff95f8f",
+    "run_collector-r2.sh": "d1de2e1d4e2ba154cba9ed5d9648da603e8d87f58732c689adaca812b3992505",
+    "test_collector-r2.py": "65f0721e62abb8399ca7d1a4dd255fa65d60e05715953b63c1ed280bd2224ec4"
+  },
+  "nonauthor_task": "T297",
+  "root_new_rpc": 0
+}

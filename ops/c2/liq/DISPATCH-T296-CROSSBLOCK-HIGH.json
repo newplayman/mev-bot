@@ -1,0 +1,20 @@
+{
+  "task": "T296",
+  "business_task": "crossblock six-block independent high review",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-crossblock-independent-20261015T230026Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-crossblock-independent-20261015T230026Z/evidence-20261015T230026Z",
+  "remote_root": "/data2/liq-crossblock-independent-20261015T230026Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/crossblock-independent-t296-20261015T230026Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CROSSBLOCK-INDEPENDENT-HIGH-T296-20261015T230026Z.md",
+  "spec_sha256": "d1f89c2f49afbe4be9f448852f70c1af7ef63a201b74499c78ced8825c694e8d",
+  "cancelled_extra_collection": "two eth_getProof requests cancelled by T1; root made zero RPC",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/crossblock-independent-t296-20261015T230026Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 63026,
+  "start_utc": "2026-10-15T23:03:09.710930+00:00"
+}
