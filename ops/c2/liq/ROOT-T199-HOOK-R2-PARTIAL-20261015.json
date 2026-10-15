@@ -1,0 +1,184 @@
+{
+  "tag": "PARTIAL_ACCEPT_COMPONENTS_ONLY",
+  "utc": "2026-10-15T14:28:36.949967+00:00",
+  "actual_executor": 50214,
+  "source_directory": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-two-stateoverride-actual-call-quality-r2-20261015T140112Z/evidence-20261015T140112Z",
+  "source_manifest_sha256": "2ead29eb2cbae6d425818c720365d48dfb9ec552f3126119ca8d48e8388f02fe",
+  "source_entries_verified": 70,
+  "sha_mismatches": [],
+  "delete_scan": {
+    "offline_simulation_runner.py": [],
+    "home_node_runner.py": [],
+    "socketguard.py": []
+  },
+  "calls_root_decoded": [
+    {
+      "id": 11,
+      "selector": "0xac832dd5",
+      "nonempty": true,
+      "legs": [
+        {
+          "venue": 4,
+          "in": "0x0",
+          "out": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+          "hook": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        },
+        {
+          "venue": 2,
+          "in": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+          "out": "0x0",
+          "hook": null
+        }
+      ],
+      "closed": true,
+      "minProfit": 500000000000000
+    },
+    {
+      "id": 12,
+      "selector": "0xac832dd5",
+      "nonempty": true,
+      "legs": [
+        {
+          "venue": 4,
+          "in": "0x0",
+          "out": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+          "hook": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        },
+        {
+          "venue": 2,
+          "in": "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+          "out": "0x0",
+          "hook": null
+        }
+      ],
+      "closed": true,
+      "minProfit": 500000000000000
+    },
+    {
+      "id": 21,
+      "selector": "0xac832dd5",
+      "nonempty": true,
+      "legs": [
+        {
+          "venue": 4,
+          "in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "out": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "hook": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        },
+        {
+          "venue": 3,
+          "in": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "hook": null
+        }
+      ],
+      "closed": true,
+      "minProfit": 1000000
+    },
+    {
+      "id": 22,
+      "selector": "0xac832dd5",
+      "nonempty": true,
+      "legs": [
+        {
+          "venue": 4,
+          "in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "out": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "hook": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        },
+        {
+          "venue": 3,
+          "in": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "hook": null
+        }
+      ],
+      "closed": true,
+      "minProfit": 1000000
+    },
+    {
+      "id": 31,
+      "selector": "0xac832dd5",
+      "nonempty": true,
+      "legs": [
+        {
+          "venue": 3,
+          "in": "0xbd7d308f8e1639fab988df18a8011f41eacad73",
+          "out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "hook": null
+        },
+        {
+          "venue": 3,
+          "in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "out": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "hook": null
+        },
+        {
+          "venue": 4,
+          "in": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "hook": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        },
+        {
+          "venue": 4,
+          "in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "out": "0xbd7d308f8e1639fab988df18a8011f41eacad73",
+          "hook": "0x0"
+        }
+      ],
+      "closed": true,
+      "minProfit": 10000000000
+    },
+    {
+      "id": 32,
+      "selector": "0xac832dd5",
+      "nonempty": true,
+      "legs": [
+        {
+          "venue": 3,
+          "in": "0xbd7d308f8e1639fab988df18a8011f41eacad73",
+          "out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "hook": null
+        },
+        {
+          "venue": 3,
+          "in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "out": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "hook": null
+        },
+        {
+          "venue": 4,
+          "in": "0xd0ca71118ca21d674f9018a53026a38a0ab54dbf",
+          "out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "hook": "0xfbf47e5de83e0cc2896d7e80165a59c61d90dddc"
+        },
+        {
+          "venue": 4,
+          "in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "out": "0xbd7d308f8e1639fab988df18a8011f41eacad73",
+          "hook": "0x0"
+        }
+      ],
+      "closed": true,
+      "minProfit": 10000000000
+    }
+  ],
+  "raw_test_exit": "0",
+  "raw_mock_test_count": 12,
+  "counterexample": {
+    "disk_probe_raises": "OSError",
+    "returned_percent": 0.0,
+    "fail_closed": false
+  },
+  "runner_code_locations": [
+    "home_node_runner.py:25-31 disk exception returns 0.0",
+    "home_node_runner.py:100 existing output accepted",
+    "home_node_runner.py:130 opens request wb (would overwrite reused path)"
+  ],
+  "family_rpc_this_task": 0,
+  "actual_hook_simulation": "UNKNOWN",
+  "economic_net": "UNKNOWN",
+  "next": "Two quality rounds exhausted; no third broad rewrite or actual run; tier1裁 for safe bounded collector/reuse accepted runner.",
+  "known_pid_safe_output": "",
+  "production_sender_rpc_remaining": 31
+}

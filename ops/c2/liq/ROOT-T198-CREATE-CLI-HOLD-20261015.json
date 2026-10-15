@@ -1,0 +1,29 @@
+{
+  "tag": "HOLD",
+  "utc": "2026-10-15T14:28:36.949967+00:00",
+  "instruction_source": "一级2026-10-15T14:23Z",
+  "supersedes": "T197 direct-function ACCEPT is not CLI entry evidence; consent not approved for user",
+  "money_code_edited": false,
+  "new_candidate_delivered": false,
+  "required_sequence": [
+    "t2 user-authorized main constant 908a87c7 fix + CLI tests/replay",
+    "one nonauthor agy high; new sender SHA in original independent binding",
+    "actual sender future-live identical CLI readonly with all network denied; temporary paths only; qualification ACCEPT/bootstrap PASS then first network blocked",
+    "new level1 review",
+    "new manifest and exact live command in consent; submit tier1"
+  ],
+  "sender_rpc_remaining": 31,
+  "network_this_turn": 0,
+  "G1": {
+    "authority": "一级2026-10-15T14:21Z抽核",
+    "n": 46,
+    "heavy": 43,
+    "p50_ms": 1.55,
+    "heavy_p95_ms": 2.29,
+    "cpu": "Intel Xeon E5-2686 v4",
+    "scope": "single pool pair; incremental trigger execution/quote/ABI/test signature; excludes feed/network/sequencer",
+    "status": "OFFLINE_CONDITIONS_MET",
+    "more_sampling": false,
+    "G2": "requires user authorization"
+  }
+}
