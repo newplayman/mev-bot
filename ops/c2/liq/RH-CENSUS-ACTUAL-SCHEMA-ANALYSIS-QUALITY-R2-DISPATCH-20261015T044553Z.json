@@ -1,0 +1,18 @@
+{
+  "label": "RH-CENSUS-ACTUAL-SCHEMA-ANALYSIS-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-analysis-quality-20261015T044553Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-census-analysis-quality-20261015T044553Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-ACTUAL-SCHEMA-ANALYSIS-QUALITY-R2-20261015T044553Z.md",
+  "start_utc": "2026-10-15T04:45:53.553596+00:00",
+  "deadline_utc": "2026-10-15T05:03:53.553596+00:00",
+  "actual_executor_pid": 57160,
+  "wrapper_pid": 57151,
+  "guards": [
+    57164,
+    57165
+  ],
+  "hard_guard_pid": 57166,
+  "rpc_budget": 0,
+  "amd_readonly_existing_research_ssh": true
+}

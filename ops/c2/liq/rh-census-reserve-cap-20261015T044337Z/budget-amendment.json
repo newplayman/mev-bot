@@ -1,0 +1,9 @@
+{
+  "authority": "一级04:20总帽按需上调；家庭免费RPC，不适用第三方/资金路径",
+  "keep_previous_conservative_charge": true,
+  "conservative_reserved_bytes_cap": 137438953472,
+  "actual_raw_request_response_bytes_cap": 8589934592,
+  "logical_rpc_cap": 144000,
+  "deadline_utc": "2026-10-15T05:40:01.846663Z",
+  "reason": "deterministic metadata RPC error bodies conservatively reserve16MiB each; do not silently erase charge"
+}

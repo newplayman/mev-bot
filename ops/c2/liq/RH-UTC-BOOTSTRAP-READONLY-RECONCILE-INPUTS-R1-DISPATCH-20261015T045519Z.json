@@ -1,0 +1,17 @@
+{
+  "label": "RH-UTC-BOOTSTRAP-READONLY-RECONCILE-INPUTS-R1",
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc-bootstrap-audit-20261015T045519Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc-bootstrap-audit-20261015T045519Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC-BOOTSTRAP-READONLY-RECONCILE-INPUTS-R1-20261015T045519Z.md",
+  "start_utc": "2026-10-15T04:55:19.238527+00:00",
+  "deadline_utc": "2026-10-15T05:07:19.238527+00:00",
+  "actual_executor_pid": 64065,
+  "wrapper_pid": 64057,
+  "guards": [
+    64069,
+    64070
+  ],
+  "hard_guard_pid": 64071,
+  "rpc_budget": 0
+}
