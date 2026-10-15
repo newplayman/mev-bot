@@ -1,0 +1,19 @@
+{
+  "task": "M4-FIVE-CACHED-PAIR-FIXTURE-PREP-R1",
+  "model": "gemini-3.8-flash-medium",
+  "actual_pid": 3100,
+  "wrapper_pid": 3091,
+  "launcher_pid": 3090,
+  "guard_pids": [
+    3104,
+    3105
+  ],
+  "hard_guard_pid": 3106,
+  "deadline": "2026-10-15T13:23:41.931579+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FIVE-CACHED-PAIR-FIXTURE-PREP-R1-20261015T130541Z.md",
+  "spec_sha256": "4e0410cdd1cb184a1159235f915739e5b4a2a417805016e1f0cb41c079415313",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-five-pair-20261015T130541Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-five-pair-20261015T130541Z/evidence-20261015T130541Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-five-pair-20261015T130541Z",
+  "new_rpc": 0
+}

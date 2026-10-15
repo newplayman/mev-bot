@@ -948,3 +948,5 @@
 - 2026-10-15T13:00:00.167121+00:00 T183 HOOK地址终表已交：128样本/18地址/$620.17基准天，完整闭包前1/3/5=$226.67/$481.27/$542.70；29源/39raw/18runtime根核。四天hook缺stage3=UNKNOWN，行为UNKNOWN，建议前3离线验证；0新RPC/余31，M4 n6/重5。
 
 - 2026-10-15T13:02:41.142000+00:00 T184 RH-HOOK-FOURDAY-CACHED-CLASSIFICATION-R1 actual agy medium1500/w1491/guards[1504, 1505]/hard1506至2026-10-15T13:20:41.142000+00:00；431K1缓存862raw已取回/0新RPC，补四天hook闭包+前3静态证据，不重算净流/不推我方收益。唯一OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-hook-fourday-20261015T130241Z/evidence-20261015T130241Z。本线AGY实际在跑1。
+
+- 2026-10-15T13:05:41.931579+00:00 T185 T184启动转发已核actual1500仍活/无产物，不验完成；M4空槽新样本medium3100/w3091/guards[3104, 3105]/hard3106至2026-10-15T13:23:41.931579+00:00，实际5缓存不同块，先idx3/4两块collector/adapter计划，0workerRPC；n6/重5不增。TASK DISPATCH-M4-FIVE-CACHED-PAIR-FIXTURE-PREP-R1-20261015T130541Z.json，当前两AGY在跑（1500/3100）。
