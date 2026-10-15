@@ -226,3 +226,5 @@
 - T193：[ESCALATE] 单池C抽核3真实RPC/3match收口(本scope2/2)；61463只读实核08:31 crashstate仍缺/HB昨日14:48 stale/gaps8、实际head未知。controller保两轮待T191裁，不第三派/不造空/不凑任务，当前0执行器，生产observer停。
 
 - T194：[DONE] T1E/#10/#11已读，RH慢速第一/Base第二，t2本人分级ACK交接事实登记；controller待T191裁不第三轮。新独立缺crashstate初始化调用链事实任务medium98294/98293至09:14:10Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-crashstate-bootstrap-lineage-9oafou6t；仅本地0RPC/单槽，不占RH。
+
+- T195：[DONE] 初始化调用链部分接受/纠正24失效与全历史源缺误报；新独立C类离线原证assembler medium3759/3758至09:20:17Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-crash-evidence-assembler-offline-q2sdho0x；仅fixture工程，不写生产/不自动解pause，单槽0RPC。

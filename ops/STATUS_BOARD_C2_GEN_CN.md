@@ -368,3 +368,5 @@
 - T193：单池3raw非作者抽核完成，真实预飞输入仍BLOCKED(crashstate缺/HB昨日/data_fresh=false/gaps8)；controller两轮待一级裁，0执行器/生产observer停/无新RPC。
 
 - T194：接T1E，RH慢速优先/Base第二；真实crashstate首次生成链路0RPC事实核medium98294在跑，controller待一级裁/新机observer仍停。
+
+- T195：真实crashstate strict前置已定位；离线canonical日志证据整理medium3759在跑，缺prior保持阻断，controller不第三轮/生产observer停。
