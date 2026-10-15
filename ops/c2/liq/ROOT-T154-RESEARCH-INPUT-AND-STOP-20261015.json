@@ -1,0 +1,98 @@
+{
+  "files": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/metadata.stdout",
+      "bytes": 212264,
+      "sha256": "53801d0af70c0368786aff1bd1d7403cd9e6a3ed25c163b854bf3da111a27b2f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/metadata.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/metadata.exit",
+      "bytes": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources.remote.json",
+      "bytes": 57668,
+      "sha256": "a7b99e203792ead97902f21bc816960063f707c16337218b7ce1567342fa9954"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/source-index.json",
+      "bytes": 2428,
+      "sha256": "84c0fe8fe5400fbf246ca6859163c76633aa22f08b44f720480085dd3a861ff9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/inputs/arb_events.jsonl",
+      "bytes": 19794094,
+      "sha256": "0b3b03194e7cd76ccf3254543b2472175f4a0064874e29e5f633c4f22076d517"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/inputs/slack_events.jsonl",
+      "bytes": 1432967,
+      "sha256": "305c43996fc6d881c8ddd9d4943399d4b16291668a84901c2f5b4f6388cd46b5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/native-4337-ab-20261015T100234Z/user-stop-1003.json",
+      "bytes": 309,
+      "sha256": "bf7fda18f2099482706770e6c959caf67a8d7c55996ed15bafe546c311674e78"
+    }
+  ],
+  "source_index": [
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/00-analyze.py",
+      "remote": "/data2/t1-census-final-20261015T081214Z/analyze.py",
+      "sha256": "7073e92d09bc4158743fc96545ba501a0e527ff808736ead78cad1de294ff9c2"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/01-slack.py",
+      "remote": "/data2/t1-census-slack-20261015T083306Z/slack.py",
+      "sha256": "303469323dd0cae73816711fc3418518783a0c3352a7da14465dfe3f06f2d989"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/02-recompute.py",
+      "remote": "/data2/t1-census-calib-20261015T084145Z/recompute.py",
+      "sha256": "de19b3398de11aef0dbf5f3637625e262b253e72bf753ec00ceaa476ddfc15b9"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/03-calib.json",
+      "remote": "/data2/t1-census-calib-20261015T084145Z/calib.json",
+      "sha256": "b6a28ac6aa5b6e5eb11d2cbca68e8d339173271d6bb981cc174f76be506031fa"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/04-ident.json",
+      "remote": "/data2/t1-census-calib-20261015T084145Z/ident.json",
+      "sha256": "8d48c478e85cf63e628f66a4921a218c79c39c9f2f39998f2da02f5cbcd60b17"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/05-netflow2.py",
+      "remote": "/data2/t1-slow-capture-sim-20261015T093612Z/pkg/netflow2.py",
+      "sha256": "53bedbbe45a061983d2d5344d3d12060045f7b04414768588bf1966b7e7b69b2"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/06-lib_v2.py",
+      "remote": "/data2/t1-slow-capture-sim-20261015T093612Z/pkg/lib_v2.py",
+      "sha256": "4f0cb8250efbb22a8d99b7022b6325fcc2a949d501a750c125c5e6b1df9f6b4d"
+    },
+    {
+      "local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-corrected-census-inputs-20261015T095810Z/sources/07-classify.py",
+      "remote": "/data2/t1-slow-capture-sim-20261015T093612Z/pkg/classify.py",
+      "sha256": "9b89255be45e59b775f803b9368a8e80ae11d3cfed05c40cd9e5b1a1da79a954"
+    }
+  ],
+  "user_stop": {
+    "utc": "2026-10-15T10:04:09.054444+00:00",
+    "reason": "一级转用户10:03取代09:57，本线不重复24hAB重算",
+    "pid": 50091,
+    "expected_parent": 50082,
+    "safe_ps": "50091 50082 /Users/bendu/.local/bin/agy\n",
+    "term_model_only": true,
+    "files_preserved": true,
+    "worker_network_budget": 0
+  },
+  "new_chain_rpc": 0,
+  "user_1003_replaces_0957_ab_task": true
+}

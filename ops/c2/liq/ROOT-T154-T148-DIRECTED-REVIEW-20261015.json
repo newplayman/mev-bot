@@ -1,0 +1,100 @@
+{
+  "reviewer_pid": 41570,
+  "reviewer_identity": "AGY high process+dispatch provenance; actual UUID unverified, do not invent UUID",
+  "author_uuid_constant": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_verdict": "REJECT",
+  "review_artifacts": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z/evidence-20261015T095401Z/READONLY-PREFLIGHT-PLAN.json",
+      "sha256": "4eaaf47eedccd9020ab15118913f217830224dad06a2c4839c7f27954d635e72"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z/evidence-20261015T095401Z/REPORT.md",
+      "sha256": "aad6b4a1e84396e3bd94e5cb3bbb3cb3e4b725259731b7a1a7a6989e655cca13"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z/evidence-20261015T095401Z/reproduce_provenance_and_plan.py",
+      "sha256": "48f02aeef2bab83b6d695bcdb44bc69d3e303e392d97c00567cfd9430021d5db"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z/evidence-20261015T095401Z/reproduction_summary.json",
+      "sha256": "bb4c62214d7570e39ec930732f447cc1e870ff5e04937fbf1bc8d50842444c3e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z/evidence-20261015T095401Z/review.json",
+      "sha256": "7475ea1d37f4b45d6c471601ebbb8f2ed5f402c3292ddcbe353c2fd138b328f9"
+    }
+  ],
+  "candidate_hashes": {
+    "early_smoke.py": "0243d98c8fd88050ae66c2d2048c779e9701f3d1cd2eddc814d4d188834d4bf1",
+    "create_entrypoint.py": "302089dbd5b384903e857011f1355c30a5f0324d8fc79f3dbd6f5760ee8383b6"
+  },
+  "root_actual_counter": {
+    "test_only": true,
+    "candidate_hashes": {
+      "early_smoke.py": "0243d98c8fd88050ae66c2d2048c779e9701f3d1cd2eddc814d4d188834d4bf1",
+      "create_entrypoint.py": "302089dbd5b384903e857011f1355c30a5f0324d8fc79f3dbd6f5760ee8383b6"
+    },
+    "bundle_result": "SmokeBlocked:SOURCE_MANIFEST_FILE_BINDING_MISMATCH:create_entrypoint.py",
+    "provenance_cases": [
+      {
+        "case": "ended",
+        "accepted": false,
+        "error": "REVIEW_EXECUTOR_PID_UNAVAILABLE",
+        "pid": 47900
+      },
+      {
+        "case": "unrelated_current_process",
+        "accepted": true,
+        "pid": 54756,
+        "bound_to_review_executor": false
+      }
+    ]
+  },
+  "root_counter_evidence": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-t148-directed-intake-20261015T100735Z/counter.exit",
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-t148-directed-intake-20261015T100735Z/counter.py",
+      "sha256": "41914a211ad3ea1f72ba77b4d9d03fdbfe71bc8d325e2d98a3920685a6084467"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-t148-directed-intake-20261015T100735Z/counter.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-t148-directed-intake-20261015T100735Z/counter.stdout",
+      "sha256": "3d2b65161adf3a00ed75ece613945d1ecc646cd3cce585ee3a02db861eadb7fd"
+    }
+  ],
+  "confirmed_source_positions": {
+    "pid_liveness": "create_entrypoint.py:132-133",
+    "repo_variable": "create_entrypoint.py:111",
+    "candidate_git_blob_hash_check": "create_entrypoint.py:122-129",
+    "output_path": "create_entrypoint.py:135-140",
+    "proof_before_signer": "early_smoke.py:397-405",
+    "updated_snapshot_input": "early_smoke.py:329"
+  },
+  "review_claims_not_adopted": {
+    "line_numbers": "reviewer38-39 etc wrong; root corrected to current frozen bytes",
+    "pid1_reuse_pass": "original reused_pid_passed_falsely false; root unrelated_current_process passed on actual candidate function instead",
+    "repo_subdirectory_path_bug": "not established: git cat-file commit:path is repository-root relative regardless git-C cwd; do not report blanket issue",
+    "suggested_dispatch_sha_only_format_check": "insufficient actual binding; root did not apply suggestion",
+    "regression_numbers": "test_head_gate14/7error and test_early_smoke17/1fail2error are reviewer-reported; raw terminal in model log, not standalone stdout delivered; root only reproduced bundle failure/PID facts"
+  },
+  "required_corrections_once": [
+    "replace liveness with actual preserved dispatch/output PID+hash+reviewer binding, rejecting altered referenced files, no PKI fiction",
+    "freeze new config/source manifests to reviewed candidate SHAs without loosening caps",
+    "update affected valid-input test fixtures and provide original regression stdout/exit; no new independent blanket review"
+  ],
+  "preflight": {
+    "attempted": false,
+    "blocked_before_network": true,
+    "reason": "candidate old manifest/config pins plus directed review REJECT; no fake ACCEPT/config override",
+    "remaining_logical_rpc": 46,
+    "status": "NOT_DONE_NOT_PASS"
+  },
+  "no_source_mutation": true
+}

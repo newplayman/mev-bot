@@ -1,0 +1,295 @@
+{
+  "collector_hashes": [
+    {
+      "file": "pkg/abi_codec.py",
+      "sha256": "b5c29fe19bd2062fe805974633efd51f69e74557141520947010b3b37e04a453",
+      "match": true
+    },
+    {
+      "file": "pkg/safe_rpc_client.py",
+      "sha256": "19e318925d4a87a9276bbf78dcc30ad33959ad11f397a202ab6690df3b1dd08b",
+      "match": true
+    },
+    {
+      "file": "pkg/single_day_collect.py",
+      "sha256": "f168d4248fac41da4775464dc7bd9d8489963150da0e10e53a04b5d22f51e39a",
+      "match": true
+    },
+    {
+      "file": "pkg/test_collector.py",
+      "sha256": "029d2c8284b39f0cffec3ce0b21c62ab4fc4e686e14ce68dd5652252a2b63fa2",
+      "match": true
+    },
+    {
+      "file": "run_single_day.sh",
+      "sha256": "08df875f3fc58c6e33ba1d00e742bf70f216dda913ecf458dc2b71442b073a11",
+      "match": true
+    },
+    {
+      "file": "test_stdout.log",
+      "sha256": "c973fdcfe977ffe87bbddc0cf8bd37d10377a10d65cad10496f6c410ddc7ebb6",
+      "match": true
+    },
+    {
+      "file": "test_exit.code",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "match": true
+    }
+  ],
+  "table_hashes": [
+    {
+      "file": "pkg/event-input-schema.json",
+      "sha256": "3999340061401a74fe40e785c7ec79d0f3094253b6372dd76a121276ea43df6e",
+      "match": true
+    },
+    {
+      "file": "counter.stdout",
+      "sha256": "5101de38c40ff251e75170dd8f3777e1ad6ba6cc53709624b2fb4708cdc86c39",
+      "match": true
+    },
+    {
+      "file": "counter.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "match": true
+    },
+    {
+      "file": "test_exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "match": true
+    },
+    {
+      "file": "pkg/test_daily_table.py",
+      "sha256": "9e6914277145c59fe7ba99580ce9dfdf0829bb090ed317fcb36606a04edde271",
+      "match": true
+    },
+    {
+      "file": "RUNBOOK.md",
+      "sha256": "d4ee4018123a0cd882adbd69292b96f234a2dc43586a7d26ab305daaf147668c",
+      "match": true
+    },
+    {
+      "file": "pkg/daily_table.py",
+      "sha256": "e0e73d0f32c9ad7452daddfe12f8f8aeea5375dec7b84a4371e825487217f5e8",
+      "match": true
+    },
+    {
+      "file": "pkg/result-schema.json",
+      "sha256": "e51fe3604629b125f633318532a5a0ce5930cb6f34bfd37c670657c884f5dd50",
+      "match": true
+    },
+    {
+      "file": "test_stdout.txt",
+      "sha256": "f9505308c7f1e9a8f6e266555f177a9f1e2eab271205bcd5227a2ab332871b08",
+      "match": true
+    }
+  ],
+  "m4_hashes": [
+    {
+      "file": "driver.py",
+      "sha256": "1731af0aafb7c29bce88cf3d1d08295d90ea6f9771ca51d46450aca4988e26a8",
+      "match": true
+    },
+    {
+      "file": "fixture-manifest.json",
+      "sha256": "7df48e2aa0f2251deb144c24413e0b731e67389a43a796a830134a1e6e9ab0f6",
+      "match": true
+    },
+    {
+      "file": "inputs/block_88133879.packet.json",
+      "sha256": "cc8f7568f03a2278d62db97b9bb4518356e724134550db6a3126805e7b6ee058",
+      "match": true
+    },
+    {
+      "file": "inputs/block_88403609.packet.json",
+      "sha256": "0aa70827975d01b1350112fd9c537aea475db7377d3d73421a9be0a2dcfa8df5",
+      "match": true
+    },
+    {
+      "file": "inputs/block_88456450.packet.json",
+      "sha256": "5415a97ca1431fd4287d4b73159e14283b8f7824415861f7c4a642de00e8a3e6",
+      "match": true
+    },
+    {
+      "file": "inputs/block_88770401.packet.json",
+      "sha256": "8a63fbd49419a9adb03fb3327c1653dbc1a497906db11526283646563e05bfb3",
+      "match": true
+    },
+    {
+      "file": "inputs/layout-runtime-proof-r3.json",
+      "sha256": "2eb2501aa37cbe1e2c65712021b52f0d87c4c3452ea0bdb6c38630f427ccfd92",
+      "match": true
+    },
+    {
+      "file": "inputs/parent-state-bundle-88133879.json",
+      "sha256": "d2206a1cfa27af7fde2b6e6aa7bbe9a3e744aee1a6dd04ed549ed62a67282cdb",
+      "match": true
+    },
+    {
+      "file": "inputs/parent-state-bundle-88403609.json",
+      "sha256": "acecc388e03feb1dc3be0110f58ce540285b3cacf71ee52eb389fe8ddf4881ff",
+      "match": true
+    },
+    {
+      "file": "inputs/parent-state-bundle-88456450.json",
+      "sha256": "d56aabe5c19f930446c3b33b7ce4fa7e154b294b1b016f8bababe4798a89c514",
+      "match": true
+    },
+    {
+      "file": "inputs/parent-state-bundle-88770401.json",
+      "sha256": "a91452ddee89877f5f055207439af1e297d72209b7a88ca971788a7f4a825ae7",
+      "match": true
+    },
+    {
+      "file": "inputs/registry-88133879.json",
+      "sha256": "1de75e306ca09c205246c933e83e11e6b22b1aa7107f23b77fb3709697b3ad57",
+      "match": true
+    },
+    {
+      "file": "inputs/registry-88403609.json",
+      "sha256": "c45f17c471bbae0c855d2709b178f0ca2ccdbf56090120d99e5f024da9520ad5",
+      "match": true
+    },
+    {
+      "file": "inputs/registry-88456450.json",
+      "sha256": "3a71482b63903b2d13736a9393d34a2e723f4225f0ee6662d2ab2d8bda5b5d8d",
+      "match": true
+    },
+    {
+      "file": "inputs/registry-88770401.json",
+      "sha256": "e9a078aa0d917b2c0d01d52894c1b2fdd1dcab8d631413dd2c5a6063450bc287",
+      "match": true
+    },
+    {
+      "file": "inputs/route-meta-88133879.json",
+      "sha256": "e0a92bffffd82c2ffe3cad2b23235b20fbee6cab291a1e8d07b29a43464c7307",
+      "match": true
+    },
+    {
+      "file": "inputs/route-meta-88403609.json",
+      "sha256": "ea88bd7dfaabc202add26551d644655eba7a114379f978c8e0cd8c1ab05cacb2",
+      "match": true
+    },
+    {
+      "file": "inputs/route-meta-88456450.json",
+      "sha256": "e0a92bffffd82c2ffe3cad2b23235b20fbee6cab291a1e8d07b29a43464c7307",
+      "match": true
+    },
+    {
+      "file": "inputs/route-meta-88770401.json",
+      "sha256": "7c63fa79cf210aced1aca51942c55289279c8f111ee9226bae63dbed5b82d332",
+      "match": true
+    },
+    {
+      "file": "inputs/route_seed_88133879.json",
+      "sha256": "9a6f1033398a6889df346a3a9b934f4ac09f63bae00a56e7795362b7105e0557",
+      "match": true
+    },
+    {
+      "file": "inputs/route_seed_88403609.json",
+      "sha256": "5bed1951714562ab03dfa093037d27fe59da440f1ea8590e3dcbf5a65e5ccedd",
+      "match": true
+    },
+    {
+      "file": "inputs/route_seed_88456450.json",
+      "sha256": "6e290b53ee02c697eadbe563229d4232bfb05a3edc94c1a3398ec93b2e989c0d",
+      "match": true
+    },
+    {
+      "file": "inputs/route_seed_88770401.json",
+      "sha256": "6d3b0891dba21d94541023421c5fa406c4a2a130eccc0bca3f83e3faea35a7cb",
+      "match": true
+    },
+    {
+      "file": "inputs/trigger-88133879.rpc-fields-reencoded.hex",
+      "sha256": "1891b22ce770cde1943a1e3f73a08795d6187a103937b9db5622759dbbb3f667",
+      "match": true
+    },
+    {
+      "file": "inputs/trigger-88403609.rpc-fields-reencoded.hex",
+      "sha256": "4b5a4c4ecabbf7226e414d1e51cdcf5af23eeaf97ccc480efdd4bbe77be9365c",
+      "match": true
+    },
+    {
+      "file": "inputs/trigger-88456450.rpc-fields-reencoded.hex",
+      "sha256": "13c9c5a8c3fb4c6317fcb1e7cbb59a1370e8e1bf2834354103708883d3f673b7",
+      "match": true
+    },
+    {
+      "file": "inputs/trigger-88770401.rpc-fields-reencoded.hex",
+      "sha256": "4856a0c413a63e887a0890787fab5ad32a0f538084897b08fc56085fa1456068",
+      "match": true
+    },
+    {
+      "file": "inputs/v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "match": true
+    },
+    {
+      "file": "network-guard/sitecustomize.py",
+      "sha256": "7b34ac9164b3bf86ae3fd57f4fa2bfaea74ffa259e825f5ae09027acb650e2bf",
+      "match": true
+    },
+    {
+      "file": "root_replay.py",
+      "sha256": "36856e40442bd711e5fc598410405346767e452e5106638af1f72ae3794beec5",
+      "match": true
+    },
+    {
+      "file": "run_root_data2_strict.sh",
+      "sha256": "e3e753e6bcba447be28c4873b8338674fa6aaa55cd79794daf5766a1501c33e1",
+      "match": true
+    },
+    {
+      "file": "source/rh_preexec/src/blockpack.rs",
+      "sha256": "915512ef4494b37121c6d8b92290037e6a587205b45dbe1f5641b9739775f921",
+      "match": true
+    },
+    {
+      "file": "source_patch/m4_g1_trigger_prefix.rs",
+      "sha256": "302d17e57be90effcbddc5911d0d7562810f2948b1ee97dd19f68d9e210f2dd2",
+      "match": true
+    }
+  ],
+  "forbidden_calls_scan": [],
+  "collector_original_tests": "0\n",
+  "table_original_tests": "0\n",
+  "table_counter": {
+    "test_only": true,
+    "missing_flows_accepted": false,
+    "claimed_net_without_gas_fx_accepted": null,
+    "missing_index_value": null,
+    "one_positive_flow_but_missing_gas_fx_net": null,
+    "first_reason": "MISSING_TOKEN_FLOWS_UNKNOWN",
+    "second_reason": null
+  },
+  "m4_original_preflight": "0\n",
+  "m4_raw_plan_errors": [
+    {
+      "block": 81714821,
+      "expected": "0x4dede85",
+      "given": "0x4deeed5"
+    },
+    {
+      "block": 81718038,
+      "expected": "0x4deeb16",
+      "given": "0x4defb66"
+    },
+    {
+      "block": 81718214,
+      "expected": "0x4deebc6",
+      "given": "0x4defc16"
+    },
+    {
+      "block": 81718894,
+      "expected": "0x4deee6e",
+      "given": "0x4defebe"
+    }
+  ],
+  "new_native_required_column": "NOT_IMPLEMENTED_IN_EXISTING_TABLE_R2_AMOUNT_FROZEN",
+  "table_root_verified_proof_literals": [
+    "verified_root_replay_proof_sha_001",
+    "verified_execution_evidence_root_anchor"
+  ],
+  "collector_carry_streaming_issue": "safe_rpc_client.py _process_carry_from hashes entire DB via f.read; not memory-bounded for large prior ledger",
+  "no_new_real_rpc": true
+}

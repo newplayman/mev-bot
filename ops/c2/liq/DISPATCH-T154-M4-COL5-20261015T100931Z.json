@@ -1,0 +1,40 @@
+[
+  {
+    "label": "M4-G1-SPARE-PACKET-RAW-BINDING-QUALITY-R2",
+    "model": "gemini-3.8-flash-high",
+    "reason": "M4 medium首失败唯一R2升high；或新原生第五列重要C数值接口直接high；不恢复用户取消24hAB题",
+    "actual_executor_pid": 56860,
+    "wrapper_pid": 56851,
+    "launcher_pid": 56850,
+    "guards": [
+      56864,
+      56865
+    ],
+    "hard_guard_pid": 56866,
+    "deadline_utc": "2026-10-15T10:27:31.669620+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-quality-r2-20261015T100931Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-quality-r2-20261015T100931Z/evidence-20261015T100931Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-quality-r2-20261015T100931Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-G1-SPARE-PACKET-RAW-BINDING-QUALITY-R2-20261015T100931Z.md",
+    "worker_rpc_budget": 0
+  },
+  {
+    "label": "RH-7DAY-NATIVE-COLUMN5-USEROP-ADAPTER-R1",
+    "model": "gemini-3.8-flash-high",
+    "reason": "M4 medium首失败唯一R2升high；或新原生第五列重要C数值接口直接high；不恢复用户取消24hAB题",
+    "actual_executor_pid": 56930,
+    "wrapper_pid": 56920,
+    "launcher_pid": 56916,
+    "guards": [
+      56937,
+      56938
+    ],
+    "hard_guard_pid": 56939,
+    "deadline_utc": "2026-10-15T10:27:31.669620+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-native-col5-20261015T100931Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-native-col5-20261015T100931Z/evidence-20261015T100931Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-native-col5-20261015T100931Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-NATIVE-COLUMN5-USEROP-ADAPTER-R1-20261015T100931Z.md",
+    "worker_rpc_budget": 0
+  }
+]

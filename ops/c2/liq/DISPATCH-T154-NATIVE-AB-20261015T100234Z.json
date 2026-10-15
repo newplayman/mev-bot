@@ -1,0 +1,22 @@
+{
+  "label": "RH-CENSUS-NATIVE-4337-AB-CORRECTION-R1",
+  "model": "gemini-3.8-flash-high",
+  "reason": "一级09:57新原生ETH+4337纠正口径喂节点判据，重要任务直接high；不重复Sonnet慢速仿真",
+  "actual_executor_pid": 50091,
+  "wrapper_pid": 50082,
+  "launcher_pid": 50081,
+  "guards": [
+    50095,
+    50096
+  ],
+  "hard_guard_pid": 50097,
+  "deadline_utc": "2026-10-15T10:20:34.622032+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-native-4337-ab-20261015T100234Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-native-4337-ab-20261015T100234Z/evidence-20261015T100234Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/native-4337-ab-20261015T100234Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-NATIVE-4337-AB-CORRECTION-R1-20261015T100234Z.md",
+  "worker_rpc_budget": 0,
+  "sender_remaining_rpc": 46,
+  "new_seven_day_amounts": "FROZEN_UNTIL_NATIVE_AND_USEROP_CORRECTED",
+  "population_scope": "phase1 old3348 exact comparable; broader42959/full383954 coverage explicit UNKNOWN, not full amount"
+}

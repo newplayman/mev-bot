@@ -872,3 +872,11 @@
 - 2026-10-15T09:47:35.246261+00:00 T152根验：collector4SHA/table5SHA同、AST禁删0、原8/11mock0组件收；collector无CLI carry/帽用new/target可覆盖、table缺flow+gasFX仍接net999/idx0/内存全量，实际拒。两唯一high R2 33926/33999至10:04:38；M4 27925仍n5/重UNKNOWN，模型3<=4留T148槽、sender余46不动/0chainRPC。证REPORT-T152。
 
 - 2026-10-15T09:54:04.916271+00:00 T153 一级09:52 T148两文件定向非作者agy high actual41570/w41561/guards[41574, 41575]/hard41576至2026-10-15T10:12:01.956391+00:00；源0243d98c/302089db根SHA同，必查os.kill活PID死锁/复用与旧pin，问题一次汇总不修源码/不指令t2；worker0RPC，真PF审后/46内，目前0。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t148-directed-high-20261015T095401Z。
+
+- 2026-10-15T10:02:37.427574+00:00 T154 09:57新口径native+4337 A=IN_BLOCK_TRIGGER/B=BLOCK_START纠正(非旧剔除口径A/B)，high actual50091/w50082/guards[50095, 50096]/hard50097至2026-10-15T10:20:34.622032+00:00；新纯净流复算小入口/有限family采集计划，worker0RPC，不重做慢速eth_call。根已取42959事件/3348slack与8source真实原件SHA；7day第5列原生+userOp未齐前金额冻结，sender余46不动。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/native-4337-ab-20261015T100234Z。
+
+- 2026-10-15T10:09:34.453210+00:00 T154 M4-G1-SPARE-PACKET-RAW-BINDING-QUALITY-R2 high actual56860/w56851/guards[56864, 56865]/hard56866至2026-10-15T10:27:31.669620+00:00；M4唯一质量R2(4旧hex错拦下)或7day原生第5列新工程，不重派24hAB；worker0RPC，原件只读新路径，0签发feed。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-quality-r2-20261015T100931Z。
+
+- 2026-10-15T10:09:36.113936+00:00 T154 RH-7DAY-NATIVE-COLUMN5-USEROP-ADAPTER-R1 high actual56930/w56920/guards[56937, 56938]/hard56939至2026-10-15T10:27:31.669620+00:00；M4唯一质量R2(4旧hex错拦下)或7day原生第5列新工程，不重派24hAB；worker0RPC，原件只读新路径，0签发feed。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-native-col5-20261015T100931Z。
+
+- 2026-10-15T10:12:10.060647+00:00 T154闭合：10:03明确取消本线AB同题，root只TERM actual50091/ppid50082/comm agy，原件保留0RPC；新native第5列56930不是恢复AB。T148 high41570 REJECT根复现活PID死锁+无关活PID可过、旧pin必拒；纠正旧行号及PID1 false/子目录笼统误报，问题一次报一级、0真PF余46。7day R2 7/9 SHA与原14/19test0组件收(大carry全读/toy proof未闭，金额冻结)；M4 33SHA/4错hex拒→唯一high56860。n5/已证重0(5待核)，known2。REPORT-T154。
