@@ -1,0 +1,45 @@
+{
+  "utc": "2026-10-15T09:00:52.194294+00:00",
+  "r1_manifest_count": 9,
+  "r1_bad_sha": [],
+  "delete_calls": [],
+  "selection_root_recount": {
+    "rows": 3348,
+    "k_ge2_block_start": 641,
+    "censored256": 73,
+    "legs": {
+      "2": 392,
+      "4": 107,
+      "3": 142
+    },
+    "has_v4": 488
+  },
+  "r1_verdict": "SELECTOR_COMPONENT_PARTIAL_SIMULATOR_REJECTED",
+  "r1_sim_defects": [
+    "no actual eth_call; VERIFIED branch literal SIMULATION_SUCCESS_WITH_PROOF and zero outputs",
+    "missing receipt would_send=false conflates unknown",
+    "owner=dummy and locked=1 mismatch frozen executor layout",
+    "claims family endpoint but actual 172.31.20.134 is Ohio, bounded client lacks id/error/read-before-cap"
+  ],
+  "capture": {
+    "raws_verified": 43,
+    "requests_verified": 43,
+    "source_top20_bindings": 20,
+    "total_response_bytes": 733323,
+    "minimum_request_interval_s": 0.21008912299294025,
+    "actual_exit": "0",
+    "family_research_rpc": 43,
+    "sender_rpc": 0,
+    "sender_remaining": 46,
+    "root_final": {
+      "status": "CAPTURED",
+      "logical_rpc": 43,
+      "actual_response_bytes": 733323,
+      "reserve_not_reused": true,
+      "sender_rpc": 0,
+      "out": "/data2/liq-k2-top20-capture-20261015T085518Z"
+    }
+  },
+  "known_model_safe_ps": "69279 69268 17:47 /Users/bendu/.local/bin/agy\n75534 75523 12:41 /Users/bendu/.local/bin/agy\n86145 86137 02:02 /Users/bendu/.local/bin/agy\n",
+  "source_priority": "用户08:5x原话慢速第一，M4/G1照常收尾不加码"
+}

@@ -1,0 +1,17 @@
+{
+  "label": "RH-K2-ACTUAL-SIMULATION-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 86145,
+  "wrapper_pid": 86137,
+  "guards": [
+    86150,
+    86151
+  ],
+  "hard_guard_pid": 86152,
+  "deadline_utc": "2026-10-15T09:16:50.376102+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k2-real-sim-r2-20261015T085847Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k2-real-sim-r2-20261015T085847Z/evidence-20261015T085847Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/k2-real-sim-r2-20261015T085847Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-K2-ACTUAL-SIMULATION-QUALITY-R2-20261015T085847Z.md",
+  "rpc_budget": 0
+}

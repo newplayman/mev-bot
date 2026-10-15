@@ -844,3 +844,7 @@
 - 2026-10-15T08:45:53.479042+00:00 T146：真实75d2 AMD两包各UnknownPrestate/registry false，新增0累计n4；16inputSHA同/actual exit0不等G1。新优先部署→BLOCK_START k2→swap>=5重块M4→7天分日，顾问#11四列/校准美元不入闸已入spec；safe known模型3<=4，0chainRPC/官方feed/签发，剩46。原证REPORT-T146。
 
 - 2026-10-15T08:48:11.740482+00:00 T146优先①：60895实际原luna自然08:45:00 exit0，最终SOURCEac89d1e8 52/DELba90969a60根SHA全同/原55tests0，实际CLI mock正例恢复；B第2(最后)轮nonauthor agy high actual75534/wrapper75523 至2026-10-15T09:06:11.470266+00:00，0workerRPC；ACCEPT后才真预飞<=46/2rps。作者阶段自迭代R7非7轮独审，B已用1+在审1，拒后一级裁不第三。
+
+- 2026-10-15T08:58:50.634251+00:00 T147用户08:5x慢速线升首优：69228筛选641/73已根算，simulator无RPC却SUCCESS_WITH_PROOF/全零/owner与lock错误，模拟拒收→唯一high R2 actual86145/wrapper86137 至2026-10-15T09:16:50.376102+00:00。根已真family43req/733323B全SHA/id/Top20绑定；sender0余46。更正slot1=paused非PM，source immutablePM不改。M4当前70548收尾不加码；各worker0RPC/签发/feed。
+
+- 2026-10-15T09:00:52.194294+00:00 T147验收：69228九SHA同/禁删0/原10test仅selector，模拟硬编码SUCCESS+全0拒收；根真Top20 43raw/733323B/20receipt身份全同，研究RPC43/sender0余46。慢速首优，M4仅70548收尾不加码，7day准备后排期。known3<=4；报告T147。
