@@ -25,3 +25,7 @@ gen原b0_record没有hash，ev_row没有market/borrower。新增字段只对同�
 官方 [EventsLib.sol](https://raw.githubusercontent.com/morpho-org/morpho-blue/main/src/libraries/EventsLib.sol) 的 indexed 参数显示：Borrow/WithdrawCollateral 的 onBehalf 为topics[2]，Repay/SupplyCollateral/Liquidate 为topics[3]，AccrueInterest没有borrower。已保留官方文件副本SHA256 c267b23c5a3086ed00a712b841ef12b674be508ac8b8cf2e3f289ae09bd1677a。旧gen的touched_positions统一取topics[3]不适用于前两类，属于旧研究身份解析风险。
 
 方案C新增证据必须按事件ABI真实绑定，不能复制统一topics[3]；本轮不顺改旧研究位置跟踪/刷新逻辑。若旧候选因此与真实日志主体不符，新增证据记UNKNOWN并拒签，不能改绑receiver以求可用。官方HTTP仅用于获取公开源码，非生产RPC，无key。
+
+## T223非作者C抽核
+
+agy high19632从固定三条原始记录独立核字段与ABI；root对hash/键数/字段存在性重算3/3。只接受逐行缺字段与官方索引事实；拒采其“有B字段即新鲜”与B≥旧B0判据。完整纠偏见REPORT-T223，0生产RPC，不代表B实现审或演练通过。

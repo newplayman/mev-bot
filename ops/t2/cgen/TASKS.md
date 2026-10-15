@@ -302,3 +302,5 @@
 - T222：[ESCALATE] 2026-10-15T15:37:43.045064+00:00 两作者high均实际零源码/测试（12433仅读printtimeout；15881固定capsule180s超时response空），不验SUCCESS/不第三派。root最小gen PROPOSED patch/AST/SHA仅草案未应用，A小修/B第三轮工具超时裁决报一级；T221盘点/授权草案DONE，当前worker0/observer停/0RPC。
 
 - T223：[IN-PROGRESS] 2026-10-15T15:38:43.086704+00:00 独立C类事实核（非第三轮gen作者），agy high/守护19630至150s，固定3raw+官方ABI内嵌，禁工具/0RPC，只核字段/身份风险/UNKNOWN覆盖；不代码B审/不运行，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-fields-c-independent-at63ww73。
+
+- T223：[DONE] 2026-10-15T15:40:46.921494+00:00 非作者high19632实际46.04s交书面/3raw，root身份hash+字段+键数3/3，ABI差异两类接受；拒fresh字段即新鲜/B≥旧B0充分/未测代码FAIL等判词，当前worker0。T222代码待一级裁/不第三派，observer停/0RPC。
