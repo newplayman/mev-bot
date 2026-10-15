@@ -178,3 +178,5 @@
 - T169 2026-10-15T05:55:29.493303+00:00 [DONE] 19733设计方向接受/无测量1-2s与零等待拒；进入新离线组件实现high21925/supervisor21924至06:01:08Z，OUT observer-pending-store-code-a2752vas/独立WT分支，6反例/只两个新文件，不接observer/生产。单槽/R5/24未动。
 
 - T170 2026-10-15T05:59:44.276121+00:00 [DONE] 21925提交689e5c6f/4f6e/clean/2新文件/原7测通过，AST禁删0；hex/UNKNOWN终结/生命周期锁/恢复信fee/blockNumber5项待证。独立high25569/supervisor25568在跑至06:03:17Z，OUT observer-pending-store-independent-667p7qz7；组件未接observer/生产/R5与24未动。
+
+- T171 2026-10-15T06:03:01.280500+00:00 [DONE] 25569五反例actualexit0核实，689e组件拒准入，report A期望pending/linecount纠偏。原作者第二最终质量high28800/supervisor28796在跑至06:08:29Z，OUT observer-pending-store-r2-code-x5814guz，只2文件/单槽0网络/不接observer与生产/R5和24未动。

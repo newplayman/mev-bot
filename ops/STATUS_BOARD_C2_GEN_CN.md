@@ -320,3 +320,5 @@
 - 2026-10-15T05:55:29.493303+00:00 T169：receipt设计独审收口，纯本地PendingStore离线组件high21925在跑，先证持久化/恢复再接observer；生产仍停/不花RPC。
 
 - 2026-10-15T05:59:44.276121+00:00 T170：PendingStore689e首版7测有限接受，关键5反例独立high25569在跑；尚未接observer/生产。
+
+- 2026-10-15T06:03:01.280500+00:00 T171：PendingStore五真实阻断拒首版，hex/UNKNOWN/恢复/锁R2 high28800在跑，未接observer/生产。
