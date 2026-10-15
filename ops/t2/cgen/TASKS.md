@@ -370,3 +370,6 @@
 - T246 [ESCALATE] 2026-10-15T19:29:57.768038+00:00 20Z前已只读查明：计数2=候选pipeline+continuous，缺908277持续影子签名器，非observer；3696337/HB在，精确退出因UNKNOWN。监视分角色/相同键去重与恢复方案已报审，原监视未改/不降健康，0RPCpaidkey启停。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-process-role-t246-ptoq1sma。
 
 - T247 [DONE] 2026-10-15T19:37:59.486814+00:00 一级裁已落只改Mac监视30740→10541，6/6本地桩+两真实轮询，pipeline1/continuous0各期望1、同键去重/恢复再报；不改生产。s0.log末18:21:24/stopped_connection_budget/six connections in one hour/signed0/broadcastfalse，真实wait码UNKNOWN/不盲起。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-monitor-role-t247-y2hugl2f。
+
+- T244 [PARTIAL-NOT-COMPLETE] 2026-10-15T19:41:18.309529+00:00 档位2/model=gpt-6-luna/effort=xhigh/第1次，3fb75ba67/exit0/739s/36小测；完整RAW证明与gen→S0 quote、store/cursor/restart trace均0/DEGENERATE，收紧片段保留不冒PASS。
+- T248 [IN-PROGRESS] 2026-10-15T19:41:18.309529+00:00 同任务档位2/model=gpt-6-luna/effort=xhigh/第2次，PID14954/exec48710/双wake83713/20min，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t248-luna-xhigh-attempt2-vtdufnth；同7+5/0真实网络paidkey生产。仍不达标报一级sonnet，不自开第三次。
