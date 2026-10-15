@@ -172,3 +172,5 @@
 - T166 2026-10-15T05:46:10.674851+00:00 [ESCALATE] 12188错误cursor导致空追平/3块当2块，$.3888判词拒；root机械实证20+2块/exit0/0网络，正常模型$.5184+bootstrap/历史增量。独立high15102/supervisor15101至05:49:35Z，OUT observer-catchup-cost-independent-ae9qlt_m/单槽；生产与R5/24未动。
 
 - T167 2026-10-15T05:51:14.398500+00:00 [ESCALATE] 15102实际20+2 raw/exit0有限接受，成本builderSyntaxError缺表两轮PARTIAL收口；root一页OBSERVER-HEAD-COST-DESIGN-T167-CN含方法余量/UNKNOWN，不放生产。新receipt pending设计medium18572/supervisor18571在跑至05:53:17Z，OUT observer-receipt-pending-design-jf6_0t3a，单槽0网络/R5与24未动。
+
+- T168 2026-10-15T05:52:27.985989+00:00 [DONE] receipt设计18572交付25行，切点/UNKNOWN接受方向；inline drain仍卡head/容量与持久化顺序不足。独立high19733/supervisor19732实派至05:55:03Z，OUT observer-receipt-design-independent-irh7erby，单槽0网络/仅设计。生产/S1/R5与24不动。
