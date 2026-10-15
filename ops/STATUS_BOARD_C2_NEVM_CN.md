@@ -54,3 +54,4 @@
 | 2026-10-14T07:42Z | N-E三槽核收完成，第三槽1h名义额$1963.16；链全部策略年净/执行成本UNKNOWN，财务无法比较；遵用户决定收口待命，watcher退出。下一仅Base借调两只读表 | REPORT-C049-NE-FINAL-ACCEPTANCE.md |
 | 2026-10-14T07:46Z | N-E终裁收口后借调Base G3预清算75030/75277、SVR/OEV75036/75282；两个agy medium20min，只本地官方文档0RPC/0数据API，与gen残余API单隔离；交回gen，不开nevm新线 | REPORT-C050-BASE-G3-DELEGATION.md |
 | 2026-10-14T08:53Z | Base借调预清算/SVR两表已补验PARTIAL交gen指定路径：241IDs31候选通过，授权/SVR机制仍UNKNOWN，原raw/源码出处核验与不实经济学纠正。无新任务待命 | REPORT-C051-BASE-G3-FINAL-ACCEPTANCE.md |
+| 2026-10-15T18:44Z | agy2新入口首用冒烟：首PID52581零输出，一次独立会话重试52906固定回复通过，日志14B；model flash/effort high分参，网络预算未证。不新开研究任务，待命 | REPORT-C052-AGY2-SMOKE.md |

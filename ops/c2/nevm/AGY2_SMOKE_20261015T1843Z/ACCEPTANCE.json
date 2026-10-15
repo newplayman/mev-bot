@@ -1,0 +1,17 @@
+{
+  "audit_utc": "2026-10-15T18:44:41.992905+00:00",
+  "entry": "sh ops/c2/bin/agy2",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "first_pid": 52581,
+  "first_log_bytes": 0,
+  "retry_launcher_pid": 52901,
+  "retry_worker_pid": 52906,
+  "retry_worker_status": "EXITED",
+  "retry_log_bytes": 14,
+  "retry_log_sha256": "8b0dc3dcff223dc09c12a3b86e2113e53940825b6b851d678d4f22feaa295cbc",
+  "reply_exact_match": true,
+  "worker_exit_code": "UNKNOWN (launcher does not persist child exit code)",
+  "network_reasoning_budget_verified": false,
+  "retry_count": 1
+}
