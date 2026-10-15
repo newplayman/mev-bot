@@ -1,0 +1,11 @@
+{
+  "files": {
+    "positive-nplus3-20261015T174000Z/result.json": "97bde41244d697ed15fb8e79121aeb60bbe1afbc2513c3a2d3265318fbd69e57",
+    "positive-nplus3-20261015T174000Z/records.jsonl": "485f02ba4cdd63d29905e14ae29d880d5ebf850889e9163afe979a5b2dd883e7",
+    "positive-nplus3-20261015T174000Z/records.jsonl.raw/20261015T17.jsonl": "d2c746dc1d6fdcd97d21317ab4bfa37d0f6ae5b16c7e64970a6016bcaf033415",
+    "original-positive-control-20261015T174400Z/result.json": "a4a8e16650074aa2602c19407bb4723d5ff55d8bd0ae4e9fc8095abac700493f",
+    "original-positive-control-20261015T174400Z/records.jsonl": "e30c7f5cd5b5b906fa3b43d4518532021a30cbc2faeb2662356ae5fb7d1497ba",
+    "original-positive-control-20261015T174400Z/records.jsonl.raw/20261015T17.jsonl": "1bf79b27550e6d0bbef437fa10ed191b87e19c0dd293495e6752b3bd178a5bbb"
+  },
+  "raw_lines_checked": 52
+}

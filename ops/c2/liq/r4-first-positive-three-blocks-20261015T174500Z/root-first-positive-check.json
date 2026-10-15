@@ -1,0 +1,34 @@
+{
+  "raw_bindings_verified": 6,
+  "probe_and_final": [
+    {
+      "seq": 7794,
+      "status": "0x1",
+      "event_words": [
+        3,
+        48700541748132367,
+        104441654912331
+      ],
+      "simulated_gas_used": 455513
+    },
+    {
+      "seq": 7796,
+      "status": "0x1",
+      "event_words": [
+        3,
+        48700541748132367,
+        104441654912331
+      ],
+      "simulated_gas_used": 455523
+    }
+  ],
+  "estimate_gas": 574796,
+  "gas_limit": 747235,
+  "base_fee": 21436000,
+  "floor": 68053188380000,
+  "gross": 104441654912331,
+  "gross_minus_floor": 36388466532331,
+  "slack": 0,
+  "incomplete": true,
+  "send_admission": false
+}

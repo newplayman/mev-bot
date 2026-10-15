@@ -1,0 +1,13 @@
+{
+  "pid": 75889,
+  "pidfile": "75889",
+  "last_success_utc": "2026-10-15T17:37:53.682752Z",
+  "baseline_unchanged": true,
+  "last_journal_rows": [
+    "{\"pid\":57446,\"type\":\"scheduler_stop\",\"utc\":\"2026-10-15T17:22:07.722680Z\"}",
+    "{\"pid\":75889,\"type\":\"scheduler_start\",\"utc\":\"2026-10-15T17:37:53.682437Z\"}",
+    "{\"type\":\"fetch_attempt\",\"utc\":\"2026-10-15T17:37:53.682752Z\"}"
+  ],
+  "safe_ps": "75889     1 05:32 SNs  /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n",
+  "scheduler_log_bytes": 0
+}

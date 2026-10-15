@@ -1,0 +1,35 @@
+{
+  "health": {
+    "N": 89409617,
+    "base_fee": 21458000,
+    "block_time": 1792085954,
+    "block_age_s": 0.0,
+    "block_hash": "0x1c271205a01f6a21d98bc46360efc871236d124908be911bc54ef237dc85957e",
+    "state_hash": "0x802abc295d942f61b67b4895d67386062fbc97888f6217fd136c62798c1003a2"
+  },
+  "health_status": "OK",
+  "results": [
+    {
+      "N_current": 89403693,
+      "status": "UNKNOWN",
+      "error": "RPC_ERROR[eth_getCode]: historical state 4af179c55ce39729c0078f1f47d3ed703a27ee4d2d5258f0a1ccbeec3af2f145 is not available"
+    },
+    {
+      "N_current": 89403694,
+      "status": "UNKNOWN",
+      "error": "RPC_ERROR[eth_getCode]: historical state 2ea2f0362cfa0d55bd72555cac9c1c7070c104dc0f7ba84bf6e43d81bb31dd46 is not available"
+    },
+    {
+      "N_current": 89403695,
+      "status": "UNKNOWN",
+      "error": "RPC_ERROR[eth_getCode]: historical state 100071219dc73aa07d8c0e1ae1ebc2b4251c3889e27dd022d452138700052808 is not available"
+    }
+  ],
+  "rpc_count": 8,
+  "response_bytes": 19326,
+  "manifest_sha256": "be2843b876ab9edbfeed50ba2183610ee7cdb2535497628526755bdadc35a8a2",
+  "out": "/home/ubuntu/ohio_research/exec-shadow-r4-20261015T171100Z/positive-nplus3-20261015T174000Z",
+  "signed": false,
+  "sent": false,
+  "key_read": false
+}

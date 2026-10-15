@@ -1,0 +1,107 @@
+{
+  "utc": "2026-10-15T17:44:36.616816+00:00",
+  "original_N": 89403692,
+  "positive_control_matches": true,
+  "calldata_target_checks": [
+    {
+      "N": 89403693,
+      "max_block": 89403694,
+      "deadline": 1792085415,
+      "call_status": "0x0"
+    },
+    {
+      "N": 89403694,
+      "max_block": 89403695,
+      "deadline": 1792085415,
+      "call_status": "0x0"
+    },
+    {
+      "N": 89403695,
+      "max_block": 89403696,
+      "deadline": 1792085415,
+      "call_status": "0x0"
+    },
+    {
+      "N": 89403692,
+      "max_block": 89403693,
+      "deadline": 1792085415,
+      "call_status": "0x1"
+    },
+    {
+      "N": 89403692,
+      "max_block": 89403693,
+      "deadline": 1792085415,
+      "call_status": "0x1"
+    }
+  ],
+  "first_positive": {
+    "raw_bindings_verified": 6,
+    "probe_and_final": [
+      {
+        "seq": 7794,
+        "status": "0x1",
+        "event_words": [
+          3,
+          48700541748132367,
+          104441654912331
+        ],
+        "simulated_gas_used": 455513
+      },
+      {
+        "seq": 7796,
+        "status": "0x1",
+        "event_words": [
+          3,
+          48700541748132367,
+          104441654912331
+        ],
+        "simulated_gas_used": 455523
+      }
+    ],
+    "estimate_gas": 574796,
+    "gas_limit": 747235,
+    "base_fee": 21436000,
+    "floor": 68053188380000,
+    "gross": 104441654912331,
+    "gross_minus_floor": 36388466532331,
+    "slack": 0,
+    "incomplete": true,
+    "send_admission": false
+  },
+  "next_three": [
+    {
+      "N": 89403693,
+      "status": "REVERT",
+      "reason": "REVERT_NO_REASON",
+      "gross_wei": "UNKNOWN",
+      "historical_would_send": false
+    },
+    {
+      "N": 89403694,
+      "status": "REVERT",
+      "reason": "REVERT_NO_REASON",
+      "gross_wei": "UNKNOWN",
+      "historical_would_send": false
+    },
+    {
+      "N": 89403695,
+      "status": "REVERT",
+      "reason": "REVERT_NO_REASON",
+      "gross_wei": "UNKNOWN",
+      "historical_would_send": false
+    }
+  ],
+  "own_rpc_actual": {
+    "ohio": 8,
+    "family_health": 3,
+    "family_followup": 17,
+    "family_control": 9
+  },
+  "raw_sha_checks": {
+    "original": 6,
+    "ohio": 16,
+    "family": 52
+  },
+  "no_feed_key_sign_send": true,
+  "external_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/r4-positive-three-blocks-20261015T173900Z"
+}
