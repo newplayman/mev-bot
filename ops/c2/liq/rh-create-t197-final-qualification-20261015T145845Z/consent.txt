@@ -25,3 +25,5 @@
   --key-file /home/ubuntu/rh/secrets/probe_key \
   --ledger /home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl \
   --lock /home/ubuntu/ohio_research/probe-wallet.lock
+
+补充只读证据：同一key-file路径lstat通过（0600/ubuntu/普通非链接/65B），R033五笔成功probe同路径配置与启动/源码/成功回执链已核；0key内容读取、0新RPC。证据 ops/c2/liq/rh-create-key-metadata-proof-20261015T152828Z。

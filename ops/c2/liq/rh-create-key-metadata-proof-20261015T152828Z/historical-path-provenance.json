@@ -1,0 +1,102 @@
+{
+  "scope": "historical R033 successful probe path provenance; not a claim that current file contents were compared or current key was opened",
+  "config": {
+    "path": "ops/t2/liq/T001/R033-SMOKE-EVIDENCE/r028-live-config.json",
+    "sha256": "ea7d800fb6391da7facff42b84d50085a9526a1efb463b7a5b90798444518737",
+    "safe_projection": {
+      "key_file": "/home/ubuntu/rh/secrets/probe_key",
+      "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+      "chain_id": 4663
+    },
+    "same_sha_in_live_exit_and_artifact_index": true
+  },
+  "launch": {
+    "path": "ops/t2/liq/T001/R033-SMOKE-EVIDENCE/live-start.json",
+    "sha256": "e3886659546f9c7b3200c335f641f36fff67b343d28c65684410020faedf1d9b",
+    "pid": 118130,
+    "started_utc": "2026-10-10T03:31:12.407101+00:00",
+    "config_argument": "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/r028-live-config.json",
+    "runner_accepted_sha256": "203eda90f20c9b8cd7bafe303e1c1175c112887490938fe442ff789b6db77247"
+  },
+  "exit": {
+    "path": "ops/t2/liq/T001/R033-SMOKE-EVIDENCE/live-exit.json",
+    "sha256": "8e0cf0294bc7f477fa7baeb44b1dd60ee0ee63689ea09457ff4297de3e9c0cb6",
+    "code": 0
+  },
+  "receipt_evidence": {
+    "path": "ops/t2/liq/T001/R033-SMOKE-EVIDENCE/canonical-receipts.json",
+    "sha256": "54d4ac32dd802a700fa86e3796c8c3f45aca2010d0c01478a9e60a4eabd342af",
+    "success_count": 5,
+    "samples": [
+      {
+        "tx_hash": "0xdde3a5d1b8b2e0c2ce0b17344ffe0c549e4091957f5a0752075940039d2b54a3",
+        "status": "0x1",
+        "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "to": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "block_number": "0x50c3125"
+      },
+      {
+        "tx_hash": "0xe525983908cc1f7aaa7725f07e0d8c9a75622c50766e9980b919e9fb2c4dd68c",
+        "status": "0x1",
+        "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "to": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "block_number": "0x50c31ba"
+      },
+      {
+        "tx_hash": "0xa9f2075a29ff91924584579504351ead5b34684516e9facd455d22c92f1322eb",
+        "status": "0x1",
+        "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "to": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "block_number": "0x50c32d2"
+      },
+      {
+        "tx_hash": "0x74177127ae515f914064aa9bb45529ff88d1900aceb45504e44d788d75fd54a6",
+        "status": "0x1",
+        "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "to": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "block_number": "0x50c3402"
+      },
+      {
+        "tx_hash": "0xe2c2388d5f81fd4f78bb6754508d8cb39a2bd17725ddc7f9fc9e2c8934ca06a1",
+        "status": "0x1",
+        "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "to": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "block_number": "0x50c3470"
+      }
+    ]
+  },
+  "cash_bridge": {
+    "reconciliation_sha256": "3d5b2a2dd65ba50b03b1601cc7f0b4c2f773f709a95f972398d79c120356555f",
+    "balance_delta_wei": 2129916994000,
+    "gas_fee_wei": 2129916994000,
+    "matches": true
+  },
+  "source_path_to_signer": {
+    "scripts/liq_wsnet/r028_trigger_runner.py": {
+      "commit": "b854a1b8",
+      "sha256": "203eda90f20c9b8cd7bafe303e1c1175c112887490938fe442ff789b6db77247",
+      "selected_source_lines": [
+        {
+          "line": 51,
+          "text": "    if config.get(\"key_file\") != R028_KEY_FILE:"
+        }
+      ]
+    },
+    "scripts/liq_wsnet/r011_send_prepare.py": {
+      "commit": "b854a1b8",
+      "sha256": "cc904c3e7ce62e1a52349ee8ea41b1acc8e995434c3bd5fc54ca74d0102f971b",
+      "selected_source_lines": [
+        {
+          "line": 806,
+          "text": "            key_text = validate_key_text(Path(config[\"key_file\"]).read_text(encoding=\"utf-8\"))"
+        },
+        {
+          "line": 807,
+          "text": "            signer = Account.from_key(key_text)"
+        }
+      ]
+    }
+  },
+  "new_chain_rpc": 0,
+  "key_contents_read": false
+}

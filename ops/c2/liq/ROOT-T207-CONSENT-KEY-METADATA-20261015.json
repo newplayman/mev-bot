@@ -1,0 +1,20 @@
+{
+  "tag": "FINAL_CONSENT_METADATA_COMPLETE",
+  "utc": "2026-10-15T15:28:28.435244+00:00",
+  "metadata_evidence": "ops/c2/liq/rh-create-key-metadata-proof-20261015T152828Z",
+  "current_metadata_pass": true,
+  "historical_successful_probes": 5,
+  "historical_nonce_range": [
+    219,
+    223
+  ],
+  "draft_path": "ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/USER-CREATE-CONSENT-T197-CN.md",
+  "draft_sha256": "bd62c8edf98f4f77fd9ff0144e0d55996b99b383bb3bf8822e9f74818b4d1a77",
+  "consent_sha256": "c4044bd7df9ae37470ca011bdb87d864cdd80c13066c35caf8c78052c099c315",
+  "frozen_sender_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "manifest_sha256": "ada38e608ea25b0d15087b798092c779b394f936e0ab8c75621c1a687d98acd5",
+  "new_chain_rpc": 0,
+  "key_contents_read": false,
+  "budget_remaining": 31,
+  "live_executed": false
+}

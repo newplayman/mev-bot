@@ -1,0 +1,16 @@
+{
+  "content_read": false,
+  "exists": true,
+  "gid": 1000,
+  "group": "ubuntu",
+  "mode": "0o600",
+  "owner": "ubuntu",
+  "pass": true,
+  "path": "/home/ubuntu/rh/secrets/probe_key",
+  "regular_file": true,
+  "rpc": 0,
+  "size": 65,
+  "symlink": false,
+  "uid": 1000,
+  "utc": "2026-10-15T15:24:57.795516+00:00"
+}
