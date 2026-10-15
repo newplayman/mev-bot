@@ -5,8 +5,10 @@
   "wake_watch_pid": 47312,
   "utc": "2026-10-15T02:15:57.796965+00:00",
   "deadline_utc": "2026-10-15T02:22:57.796965+00:00",
-  "status": "RUNNING",
+  "status": "ACCEPT_DIFF_AND_TWO_LOCAL_GOLDENS",
   "head": "ff7810b5e6a0bdf53da1e3d3138e9e97d298c114",
   "sender_sha256": "caebbbf174bd59785feeedc31e69f8032f855dc23f2e1daa29df8f73010fef63",
-  "worker_pid": 47313
+  "worker_pid": 47313,
+  "ended_utc": "2026-10-15T02:18:21.484403+00:00",
+  "root_accept": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-move-independent-t7x8bsdf/ROOT-ACCEPT.json"
 }

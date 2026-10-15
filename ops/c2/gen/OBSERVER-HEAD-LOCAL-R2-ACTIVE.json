@@ -1,0 +1,11 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-local-r2-high-xol2rf_v",
+  "model": "agy gemini-3.8-flash-high",
+  "guard_pid": 50307,
+  "wake_watch_pid": 50308,
+  "status": "RUNNING",
+  "utc": "2026-10-15T02:20:41.033627+00:00",
+  "deadline_utc": "2026-10-15T02:25:41.033627+00:00",
+  "reason": "medium first quality failure, second and final quality round",
+  "worker_pid": 50309
+}
