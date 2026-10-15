@@ -1,0 +1,20 @@
+{
+  "task": "T303",
+  "business_task": "stageC live shadow source independent architecture-neutral audit",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-live-source-review-20261015T234246Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-live-source-review-20261015T234246Z/evidence-20261015T234246Z",
+  "remote_root": "/data2/liq-stagec-live-source-review-20261015T234246Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-live-source-review-t303-20261015T234246Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-STAGEC-LIVE-SOURCE-NONAUTHOR-HIGH-T303-20261015T234246Z.md",
+  "spec_sha256": "3c9861c75ee8f28bafaa58df10066901096aec5df1c7be033e2ee5d4a435afa1",
+  "candidate_manifest_sha256": "a8c71e598942dfaf995c401f07ff50757679fc49c74ff1c68fc4caf78057dc16",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-live-source-review-t303-20261015T234246Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 90313,
+  "start_utc": "2026-10-15T23:42:59.872318+00:00"
+}
