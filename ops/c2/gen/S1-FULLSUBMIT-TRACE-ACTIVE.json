@@ -6,6 +6,8 @@
   "utc": "2026-10-15T01:51:39.959275+00:00",
   "deadline_utc": "2026-10-15T01:58:39.959275+00:00",
   "scope": "readonly full_submit physical-call trace; no source edits/network/key/sign/send",
-  "status": "RUNNING",
-  "worker_pid": 31367
+  "status": "REJECT_1_PARTIAL_STATIC_FINDING",
+  "worker_pid": 31367,
+  "ended_utc": "2026-10-15T01:57:41.961340+00:00",
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fullsubmit-call-trace-qv497dtr/ROOT-REJECT-1.json"
 }
