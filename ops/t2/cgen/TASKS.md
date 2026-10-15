@@ -252,3 +252,5 @@
 - T206：[ESCALATE] 用户10:22单次试跑先0RPC只读核，native gate顶层schema不符，遵约未apply/未启动；0新增CU/$/gap/PID，原账880/估算$9.997804有效。仅离线diag medium75840/75831至10:31:11Z，OUT DATA/observer-native-pause-schema-diag-diwl2ede，不改controller/不自重跑。
 
 - T207：[DONE] 一级10:29 scope已派新作者high80492/80491至10:37:20Z，OUT DATA/observer-native-pause-adapter-code-_6cq625r；仅_pause_state/真实gate副本SHAaf1d/3例，非作者high下一验。8dfa批准已用尽，新SHA须新包用户重批。0RPC/observer停/单槽。
+
+- T208：[ESCALATE] high80492只有8次读取/240s超时，无候选/三例。按10:29不自动循环，未重派；A/B接手方式已写T208-RULINGS。8dfa旧批准用尽/observer停/0新增CU/$/agy0。
