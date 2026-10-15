@@ -956,3 +956,5 @@
 - 2026-10-15T13:13:04.234592+00:00 T186 M4-FIVE-CACHED-PAIR-FIXTURE-PREP-QUALITY-R2: 前medium仅方案/无文件自然exit0拒收，唯一质量high R2 actual7253/w7239/guards[7260, 7261]/hard7262至2026-10-15T13:31:04.234592+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-five-cached-pair-fixture-prep-quality-r2-20261015T131304Z/evidence-20261015T131304Z。
 
 - 2026-10-15T13:14:02.565446+00:00 T186停止已拒首轮残留deadline/hard提醒，仅 known PID1505/1506/3105/3106经安全pid/ppid/lstart/comm核（Mac本地21点=UTC13点）后TERM；文件全保留，第二轮7193/7253守护不动。首读把local时区当UTC未停，第二日志记更正。
+
+- 2026-10-15T13:17:33.579442+00:00 T187 一级13:16用户t2已贴费用min+bal改码测试授权已登记；rh-t178-fee-reprice-20261015T131700Z在写非交付，不提前冻结/派独审。交付后一次非作者high+T17815raw离线回放到签前/0RPC+bal单测AST，0key/锁/账本/签发；余31不动，保留一槽。
