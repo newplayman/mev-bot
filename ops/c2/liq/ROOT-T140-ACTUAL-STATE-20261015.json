@@ -1,0 +1,31 @@
+{
+  "utc": "2026-10-15T07:15:51.316410+00:00",
+  "utc_intake": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t140-utc-intake-20261015T0715Z/intake.json",
+  "utc_independent_scope": "COMPONENT_ACCEPTED_NOT_ACTUAL_READY",
+  "new_dispatch": {
+    "label": "RH-UTC48-ACTUAL-CACHE-NONCE-COVERAGE-REPAIR-R2",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 86441,
+    "wrapper_pid": 86432,
+    "guards": [
+      86450,
+      86451
+    ],
+    "hard_guard_pid": 86454,
+    "deadline_utc": "2026-10-15T07:32:52.735573+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-cache-nonce-r2-20261015T071449Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-cache-nonce-r2-20261015T071449Z/evidence-20261015T071449Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-cache-nonce-r2-20261015T071449Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-ACTUAL-CACHE-NONCE-COVERAGE-REPAIR-R2-20261015T071449Z.md",
+    "rpc_budget": 0,
+    "reason": "真实入口已知nonce缓存覆盖/manifest绑定唯一质量R2，重要high不改钱源"
+  },
+  "fund_actual_rpc_used": 0,
+  "fund_actual_cap": 48,
+  "other_actual_model_pids": [
+    71984,
+    72032
+  ],
+  "m4_qualified_n": 4,
+  "m4_required_n": 20
+}

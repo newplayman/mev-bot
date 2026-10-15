@@ -1,0 +1,18 @@
+{
+  "label": "RH-UTC48-ACTUAL-CACHE-NONCE-COVERAGE-REPAIR-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 86441,
+  "wrapper_pid": 86432,
+  "guards": [
+    86450,
+    86451
+  ],
+  "hard_guard_pid": 86454,
+  "deadline_utc": "2026-10-15T07:32:52.735573+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-cache-nonce-r2-20261015T071449Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-cache-nonce-r2-20261015T071449Z/evidence-20261015T071449Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-cache-nonce-r2-20261015T071449Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-ACTUAL-CACHE-NONCE-COVERAGE-REPAIR-R2-20261015T071449Z.md",
+  "rpc_budget": 0,
+  "reason": "真实入口已知nonce缓存覆盖/manifest绑定唯一质量R2，重要high不改钱源"
+}
