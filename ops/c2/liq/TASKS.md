@@ -688,3 +688,7 @@
 - 2026-10-15T00:16:02.596640+00:00 一级00:15 G1改AMD release20不同块span p50/p90，<=5ms标签保守上界非i4i实测；>5ms交一级申请，禁止node运行/不再追node准入。原M4 luna同UUID新AMD20driver actual69326/launcher69325 guards69327/69328至2026-10-15T00:34:02.618033+00:00，0RPC/新codex会话/真钱；collector63432修复在途，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-amd20-driver-20261015T001602Z/dispatch.json。
 
 - 2026-10-15T00:16:53.875497+00:00 T103：一级00:15节点不执行/i4i包保留；新AMD release20不同块连续span gate JSON预注册nearest-rank p50/p90，<=5ms标签保守上界非i4i实测、>5ms交一级申请不换机。M4原luna69326同UUIDdriver已起00:34，collector63432至00:24在途，snapshot2≤4/RPC0；旧56324 CHECK去重。
+
+- 2026-10-15T00:21:51.585103+00:00 M4 collector63432两轮部分冻结：原mock8但RH门闸误42161/无fullpacket和prefix trace/10笔截断/对V2错slot0/4/只有arb oracle，不能直接跑全222浪费预算。新BlockPacket语义exporter独立模块agy medium73415/wrapper73409/guards[73419, 73420]/hard73421至2026-10-15T00:39:51.585103+00:00，不第三轮旧client审/0RPC，复用原native40与已证transport，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-blockpacket-assembler-20261015T002151Z/dispatch.json；原Luna69326多块driver并行。
+
+- 2026-10-15T00:23:04.654786+00:00 T104：63432退，原SHA10/mock8部分核，RH误42161且原调度器非完整BlockPacket，不能只改chain即跑；旧collector两轮部分冻结不第三审、不启动。新输入组装模块agy medium73415至00:39与原M4driver69326至00:34并行，0RPC/模型2≤4；观察226/charge258保留，旧58094 CHECK/T103回显去重，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t104-collector-semantic-intake-20261015T002304Z/intake.json。

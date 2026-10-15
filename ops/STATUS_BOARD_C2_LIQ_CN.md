@@ -188,3 +188,5 @@
 - 2026-10-15T00:11:39.193834+00:00 T101/T102：旧CHECK去重。R1采集18pre/post+18SHA/465410B核，226观察/258charge；旧resume不安全不启动→唯一high63432修至00:24。旧包216SHA部分冻结、预算算术/模板不足不三轮。58094新span独审4SHA/exit0组件接受，AMD n1/有效0不判G1；根已备新ef2353c7受限i4i功能包11文件18.2MB，AGENTS§5节点角色准入交一级，未节点执行。当前模型1≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t101-t102-intake-20261015T001139Z/intake.json。
 
 - 2026-10-15T00:16:53.875497+00:00 T103：一级00:15节点不执行/i4i包保留；新AMD release20不同块连续span gate JSON预注册nearest-rank p50/p90，<=5ms标签保守上界非i4i实测、>5ms交一级申请不换机。M4原luna69326同UUIDdriver已起00:34，collector63432至00:24在途，snapshot2≤4/RPC0；旧56324 CHECK去重。
+
+- 2026-10-15T00:23:04.654786+00:00 T104：63432退，原SHA10/mock8部分核，RH误42161且原调度器非完整BlockPacket，不能只改chain即跑；旧collector两轮部分冻结不第三审、不启动。新输入组装模块agy medium73415至00:39与原M4driver69326至00:34并行，0RPC/模型2≤4；观察226/charge258保留，旧58094 CHECK/T103回显去重，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t104-collector-semantic-intake-20261015T002304Z/intake.json。
