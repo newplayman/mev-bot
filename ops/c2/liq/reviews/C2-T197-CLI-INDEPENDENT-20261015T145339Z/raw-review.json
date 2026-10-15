@@ -1,0 +1,117 @@
+{
+  "checks": {
+    "candidate_initial_file_count": 11127,
+    "degenerate_checks": [],
+    "manifest_mismatches": [],
+    "mutated_files_in_original": [],
+    "predicate_evaluations": {
+      "cli_test_exec_ok": true,
+      "full_regression_pass": true,
+      "manifest_87_entries_pass": true,
+      "original_untouched": true,
+      "range1_diff_pass": true,
+      "range2_cli_test_static_pass": true,
+      "range4_tx_fields_pass": true,
+      "raw_15_verification_pass": true,
+      "security_clean": true,
+      "smoke_bundle_pass": true,
+      "source_closure_pass": true,
+      "t178_replay_test_pass": true
+    },
+    "range1_diff": {
+      "constant_present": true,
+      "modified_source_files": [
+        {
+          "baseline_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+          "candidate_sha256": "1066ceb6494438d39da80db4f280fd9a0192908a149da2bb04e6dfbcaf975642",
+          "path": "SOURCE-MANIFEST-T036-ABI-FINAL-R7.json",
+          "status": "MODIFIED"
+        },
+        {
+          "baseline_sha256": "8b93fa297feb66be144635a7e861f84d75da276512b11f5936c626bfa355b4ed",
+          "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+          "path": "create_entrypoint.py",
+          "status": "MODIFIED"
+        },
+        {
+          "baseline_sha256": "aac095dca565fe4e95708eaa0a0d6352686af4adadcbe38af64755337a7b9277",
+          "candidate_sha256": "c66e44762a10d5bb4a4174d633f7b9d2fb6a6127db83a14211fe83bcc7172954",
+          "path": "early-smoke-config.json",
+          "status": "MODIFIED"
+        },
+        {
+          "baseline_sha256": "9258b8de4440a1b6ee65de0b7ab08d778e297ff3268dad548c153e2d06758424",
+          "candidate_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+          "path": "runtime-config.json",
+          "status": "MODIFIED"
+        },
+        {
+          "baseline_sha256": null,
+          "candidate_sha256": "086cdb7ee703f66a6a7e1eb942b5fa8707638c3d68669dce96119b647f423c89",
+          "path": "tests/test_t197_cli_trust_root.py",
+          "status": "ADDED"
+        }
+      ],
+      "no_cli_override": true,
+      "pass": true,
+      "passed_to_qualification": true,
+      "unexpected_changes": [],
+      "unexpected_changes_count": 0
+    },
+    "range2_cli_test_static": {
+      "calls_main": true,
+      "calls_real_qualification_check": true,
+      "fixture_isolated": true,
+      "pass": true,
+      "tests_accept": true,
+      "tests_mismatch": true
+    },
+    "range4_tx_metrics": {
+      "cost": 250420601520000,
+      "cost_match": true,
+      "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "data_sha_match": true,
+      "delta_cost": 0,
+      "delta_gas": 0,
+      "delta_maxFee": 0,
+      "delta_nonce": 0,
+      "delta_value": 0,
+      "gas": 4165346,
+      "gas_match": true,
+      "maxFeePerGas": 60120000,
+      "maxFee_match": true,
+      "nonce": 318,
+      "nonce_match": true,
+      "to_absent": true,
+      "to_absent_match": true,
+      "value": 0,
+      "value_match": true
+    },
+    "raw_mismatches": [],
+    "regression_metrics": {
+      "delta_tests": 0,
+      "exit_code": 0,
+      "expected_tests": 87,
+      "pass": true,
+      "ran_tests": 87
+    },
+    "security_scan": {
+      "clean": true,
+      "violations": [],
+      "violations_count": 0
+    }
+  },
+  "metadata": {
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "duration_seconds": 11.193598985671997,
+    "model_agent": "agy gemini-3.8-flash-high",
+    "reviewer_role": "independent_non_author_high",
+    "reviewer_uuid": "UNKNOWN",
+    "script_pid": 85282,
+    "timestamp_utc": "2026-10-15T14:48:02Z"
+  },
+  "schema": "rh-t197-raw-review/v1",
+  "tasks": {},
+  "verdict": "ACCEPT",
+  "verdict_scope": "T197 trust-root narrow diff + offline replay test boundary only"
+}

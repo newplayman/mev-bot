@@ -1,0 +1,7 @@
+test_cli_main_accepts_manifest_with_pinned_trust_root (__main__.T197CliTrustRootTests.test_cli_main_accepts_manifest_with_pinned_trust_root) ... ok
+test_cli_main_blocks_manifest_with_different_trust_root (__main__.T197CliTrustRootTests.test_cli_main_blocks_manifest_with_different_trust_root) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.268s
+
+OK

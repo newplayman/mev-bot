@@ -1,0 +1,42 @@
+{
+  "tag": "INDEPENDENT_ACCEPTED_CLI_VALIDATION_PENDING",
+  "utc": "2026-10-15T14:53:39.424532+00:00",
+  "executor_pid": 77245,
+  "script_pid": 85282,
+  "original_exit": {
+    "returncode": 0,
+    "ended_utc": "2026-10-15T14:49:59.644162+00:00"
+  },
+  "manifest_entries_verified": 87,
+  "manifest_mismatch": [],
+  "logs": {
+    "test_t197_cli": {
+      "ran": 2,
+      "stderr_sha256": "4a0d827251b5c2cebd6e756d79df1f75794a2a51f99ac68af431db50062b789c",
+      "exit": 0
+    },
+    "test_t178_replay": {
+      "ran": 2,
+      "stderr_sha256": "3e78d72757b5d717d8a58afc07d17e604c9ec63c73a8b642941a85cafe4dadf9",
+      "exit": 0
+    },
+    "full_regression": {
+      "ran": 87,
+      "stderr_sha256": "6aa1688a53959756b1c1814d0d5a389603ace6e7a1a449f4df4dc50837cf4c9a",
+      "exit": 0
+    }
+  },
+  "boundary_sha256": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+  "delete_call_scan": [],
+  "independent_bundle": "ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z",
+  "review_sha256": "bbec9a27f4d58e17a10fa36615e4257fe1572f3f93bd28f0ed9c2e8308469ea8",
+  "request_directory": "ops/c2/liq/rh-create-t197-t1-review-request-20261015T145339Z",
+  "old_level1_binding_mismatches": [
+    "sender_sha256",
+    "entrypoint_sha256",
+    "runtime_config_sha256"
+  ],
+  "cli_order": "main BootstrapProof.load -> run read_preflight RPC -> qualification.check; all-network-denied CLI stops before qualification",
+  "sender_rpc_remaining": 31,
+  "new_rpc": 0
+}

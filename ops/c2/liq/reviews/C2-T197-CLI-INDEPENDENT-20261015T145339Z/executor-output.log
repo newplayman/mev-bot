@@ -1,0 +1,74 @@
+已启动独立非作者审验执行器（PID 派生任务），正在针对 T197 trust-root diff 及全量测试回归进行隔离执行与多维判据校验。等待测试与签名器边界回放完成通知。
+已执行更新后的审验执行器（启用 `network-guard` 套接字隔离与独立子进程环境），正在进行全量 87 回归、15raw 比对与边界日志核查，等待系统完成通知。
+执行器已启动针对修复后命令路径的独立审验流程，正在进行全量 87 回归、15raw 跨源校验以及真实签名器边界回放，等待系统自动通知。
+### T197 Trust-Root 独立非作者审查报告（首轮窄修复核）
+
+本审查由独立非作者 `agy gemini-3.8-flash-high`（PID 85282）在只读约束与离线隔离子进程环境下执行完毕。所有结论句由判据变量动态拼装，禁止形容词替代计算，数值差值显式列出。
+
+审查产物已全量输出至唯一允许写入目录：
+`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/`
+
+---
+
+### 一、判据核验与差值汇总表
+
+| 检查项 | 预期基准值 | 实际测试值 | 差值 (Delta) | 状态 |
+| :--- | :--- | :--- | :--- | :--- |
+| **create_entrypoint SHA** | `ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b` | `ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b` | 0 | **PASS** |
+| **runtime-config SHA** | `257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1` | `257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1` | 0 | **PASS** |
+| **early-smoke-config SHA**| `c66e44762a10d5bb4a4174d633f7b9d2fb6a6127db83a14211fe83bcc7172954` | `c66e44762a10d5bb4a4174d633f7b9d2fb6a6127db83a14211fe83bcc7172954` | 0 | **PASS** |
+| **R7 Manifest SHA** | `1066ceb6494438d39da80db4f280fd9a0192908a149da2bb04e6dfbcaf975642` | `1066ceb6494438d39da80db4f280fd9a0192908a149da2bb04e6dfbcaf975642` | 0 | **PASS** |
+| **Source Closure SHA** | `76328417ed82049fc0aaf13b3d14bbf5a996f06629cc1f918a9298d9760c826a` | `76328417ed82049fc0aaf13b3d14bbf5a996f06629cc1f918a9298d9760c826a` | 0 | **PASS** |
+| **源码差异范围 (非预期修改)** | 0 个文件 | 0 个文件 | 0 | **PASS** |
+| **TRUSTED_ROOT_SHA256** | `908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130` | `908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130` | 0 | **PASS** |
+| **CLI / Env 覆盖 Root 入口** | 0 个 | 0 个 | 0 | **PASS** |
+| **15raw 跨源比对异常数** | 0 个 | 0 个 (样本数: 15) | 0 | **PASS** |
+| **边界日志 SHA256** | `6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83` | `6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83` | 0 | **PASS** |
+| **交易 Nonce** | 318 | 318 | 0 | **PASS** |
+| **交易 Gas Limit** | 4165346 | 4165346 | 0 | **PASS** |
+| **交易 MaxFeePerGas** | 60120000 | 60120000 | 0 | **PASS** |
+| **交易 Effective Cost (wei)**| 250420601520000 | 250420601520000 | 0 | **PASS** |
+| **交易 Value** | 0 | 0 | 0 | **PASS** |
+| **交易 To 字段缺省** | True | True (合约创建) | 0 | **PASS** |
+| **交易 Initcode SHA** | `789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d` | `789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d` | 0 | **PASS** |
+| **CLI 隔离测试运行结果** | 2 tests OK, exit 0 | 2 tests OK, exit 0 | 0 | **PASS** |
+| **全量回归运行结果** | 87 tests OK, exit 0 | 87 tests OK, exit 0 | 0 | **PASS** |
+| **原候选目录变动文件数** | 0 个 | 0 个 (总数: 11127) | 0 | **PASS** |
+| **退化项检测 (Degenerate)** | 0 个 | 0 个 | 0 | **PASS** |
+
+---
+
+### 二、各范围专项审查结论
+
+1. **范围 1（逐行 Diff 与不变性）**：
+   - 源码仅在 [`create_entrypoint.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t197-cli-trust-root-20261015T140500Z/create_entrypoint.py#L20) 中新增固定常量 `TRUSTED_ROOT_SHA256='908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130'` 并直接传入 `ProductionQualification`；无 CLI/env/config 覆盖入口；
+   - 费用/nonce/余额/轮询规则及 Wei 帽继承基线未改；
+   - 配置文件 `runtime-config.json` 与 `early-smoke-config.json` 仅 pin 新 entrypoint SHA；
+   - 补丁已留存至 [diff.patch](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/diff.patch)。
+
+2. **范围 2（新 CLI 测试实现审查）**：
+   - 测试 [`tests/test_t197_cli_trust_root.py`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t197-cli-trust-root-20261015T140500Z/tests/test_t197_cli_trust_root.py) 真实调用 `create_entrypoint.main()` 且走 `ProductionQualification.check()` 原函数；
+   - 验证正确 manifest 返回 `ACCEPT`（`QUALIFIED_DATA_READY`），错误 root 返回 `BLOCKED` 并携带 `TRUST_ROOT_MISMATCH`；
+   - 测试通过 FakeCoordinator 和 FakeRpc 严格隔离，明示仅用于本地 fixture 测试，不作为实际发送机真实入口证据。
+
+3. **范围 3 & 4（独立新副本离线回放与回归）**：
+   - 在 OUT 独立副本下启用 `network-guard/sitecustomize.py` 套接字拦截（0 外部网络连接）；
+   - 新 CLI 测试：[test_t197_cli.stdout](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/test_t197_cli.stdout) / [test_t197_cli.stderr](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/test_t197_cli.stderr)（退出码 0，Ran 2 tests）；
+   - 清单 87 项与闭包：`SmokeBundle.verify()` 退出码 0（[smoke_bundle.stdout](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/smoke_bundle.stdout)）；
+   - T178 15 组原始请求/响应与根目录 `root-verification.json` 及外置 `codex-t2/.../results` 逐 SHA 比对，15/15 匹配（delta=0）；
+   - 签名器边界回放测试退出码 0（[test_t178_replay.stderr](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/test_t178_replay.stderr)），边界日志 SHA256 吻合 `6565dfc4...`；
+   - 全量回归：`unittest discover -s tests -v` 退出码 0，实际运行测试数 87 项无一失败（[full_regression.stderr](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/full_regression.stderr)）。
+
+4. **范围 5 & 6（独审原件与安全底线）**：
+   - 独审原件 [review.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/review.json) 与详细指标底表 [raw-review.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/raw-review.json) 已完整输出；
+   - 简明审查报告 [REPORT-REVIEW-T197.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-cli-root-nonauthor-high-20261015T143727Z/evidence-20261015T143727Z/REPORT-REVIEW-T197.md) 严格控制在 16 行（≤30行）；
+   - 执行全程 0 删除命令（rm/unlink/shutil.rmtree/os.remove 等调用数=0），未触碰任何密钥与生产账本锁，原候选目录 11127 个文件初始与终局哈希变动数=0。
+
+---
+
+### 三、独立审查裁决
+
+基于全量 87 回归全数通过、15 组真实 RPC 跨源哈希零差异、常量 Pin 纯粹且无覆盖入口的客观数据校验：
+
+**独审裁决判定：`ACCEPT`**  
+*(本裁决严格限定于本次 T197 窄代码 Diff 与离线回放测试边界，不代表生产资格认证与真实链上部署授权；新 level1/生产 manifest 由 root 另行组织)*

@@ -1,0 +1,14 @@
+{
+  "executor_pid": 77245,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid77245-dispatchfe1e9e947ce398d7",
+  "executor_output_path": "executor-output.log",
+  "executor_output_sha256": "803c26db3be2008808db5a61c8a5560a006f52bf414149989722a79eb8b05ed1",
+  "identity_kind": "explicit derived identity, not known UUID",
+  "original_dispatch_path": "raw-model-dispatch.json",
+  "original_dispatch_sha256": "fe1e9e947ce398d7c5c27b137664e43e657ee8f355bfc4bf851cf3573782dec7",
+  "original_raw_review_path": "raw-review.json",
+  "original_raw_review_sha256": "8de6baec862e5602b291bcd3e81de84f5e7a1e9164a2680d823b35209b23c716",
+  "actual_model": "gemini-3.8-flash-high",
+  "script_pid": 85282
+}

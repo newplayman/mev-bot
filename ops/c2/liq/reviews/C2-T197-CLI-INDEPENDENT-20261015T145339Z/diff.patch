@@ -1,0 +1,19 @@
+--- /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t192-create-coordinator-20261015T131700Z/create_entrypoint.py	2026-10-15 21:50:57
++++ /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t197-cli-trust-root-20261015T140500Z/create_entrypoint.py	2026-10-15 22:32:09
+@@ -17,6 +17,7 @@
+ R2_RUNTIME_SHA=nw.RUNTIME_SHA
+ R2_INITCODE_SHA=nw.INITCODE_SHA
+ PM='0x8366a39CC670B4001A1121B8F6A443A643e40951'; PM_SHA='6eb21c69298b064e37fcf8089a941ae096fe08c0f179b2d399567aef1b10585b'; PM_BYTES=24009
++TRUSTED_ROOT_SHA256='908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130'
+ CREATE_CAP=nw.CREATE_CAP;DAY_CAP=nw.DAY_CAP;ENVELOPE_CAP=nw.ENVELOPE_CAP;NATIVE_FLOOR=nw.NATIVE_FLOOR
+ 
+ class RunBlocked(Exception):pass
+@@ -462,7 +463,7 @@
+  a.out.mkdir(parents=True,exist_ok=False)
+  try:
+   here=Path(__file__).resolve().parent;bundle=FrozenBundle(here/'ArbExecutorV3.sol',here/'runtime.bin',here/'initcode.bin',here/'r2_sender.py',entrypoint=here/'create_entrypoint.py',native=here/'native_wei.py',config=here/'runtime-config.json');proof=nw.BootstrapProof.load(a.bootstrap_dir)
+-  qual=ProductionQualification(a.bundle,current_sender_sha=hash_file(Path(__file__)),package={k:v for k,v in binding_for_current_package(here).items()})
++  qual=ProductionQualification(a.bundle,current_sender_sha=hash_file(Path(__file__)),package={k:v for k,v in binding_for_current_package(here).items()},trusted_root_sha256=TRUSTED_ROOT_SHA256)
+   factory=(lambda:R2FileSigner(a.key_file)) if a.mode=='live' else None
+   coordinator=CreateCoordinator(bootstrap=proof,bundle=bundle,ledger=nw.NativeWeiLedger(a.ledger),lock_path=a.lock,stop_union=StopUnion(),qualification=qual,authorization_path=a.authorization,signer_factory=factory,submit_transport=None,source_runtime_path=here/'runtime.bin',initcode_path=here/'initcode.bin')
+   rpc=EvidenceRpc(a.out/'rpc',scope='preflight',limit=8,interval=1.0);result=coordinator.run(mode=a.mode,out=a.out,rpc=rpc,stage=a.stage)

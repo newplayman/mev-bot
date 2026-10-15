@@ -1,0 +1,108 @@
+{
+  "actual_executor": "UNKNOWN",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "configs": {
+    "early_matched": true,
+    "early_smoke_config_sha256": "c66e44762a10d5bb4a4174d633f7b9d2fb6a6127db83a14211fe83bcc7172954",
+    "runtime_config_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+    "runtime_matched": true
+  },
+  "constants": {
+    "expected_trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "root_matched": true,
+    "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "diff_patch_path": "diff.patch",
+  "diff_patch_sha256": "d77c9768fd9bbb997d295b268175e501557475fb1e025939dfbc0be428616522",
+  "dispatch_source": "UNKNOWN",
+  "entrypoint_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "eoachain": {
+    "chain_id": 4663,
+    "delta_chain_id": 0,
+    "eoa": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A"
+  },
+  "executions": {
+    "cli_tests": {
+      "exit": 0,
+      "ok": true,
+      "stderr_path": "test_t197_cli.stderr",
+      "stdout_path": "test_t197_cli.stdout"
+    },
+    "regression": {
+      "exit": 0,
+      "ok": true,
+      "ran_tests": 87,
+      "stderr_path": "full_regression.stderr",
+      "stdout_path": "full_regression.stdout"
+    },
+    "smoke_bundle": {
+      "exit": 0,
+      "ok": true,
+      "stderr_path": "smoke_bundle.stderr",
+      "stdout_path": "smoke_bundle.stdout"
+    },
+    "t178_replay": {
+      "exit": 0,
+      "ok": true,
+      "stderr_path": "test_t178_replay.stderr",
+      "stdout_path": "test_t178_replay.stdout"
+    }
+  },
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "ledger_rebuild_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+  "native_wei_sha256": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+  "newsource_manifest": {
+    "expected_sha256": "1066ceb6494438d39da80db4f280fd9a0192908a149da2bb04e6dfbcaf975642",
+    "matched": true,
+    "path": "SOURCE-MANIFEST-T036-ABI-FINAL-R7.json",
+    "sha256": "1066ceb6494438d39da80db4f280fd9a0192908a149da2bb04e6dfbcaf975642"
+  },
+  "production_authorized": false,
+  "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "r2_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+  "raw_15_verification": {
+    "mismatch_count": 0,
+    "pass": true,
+    "total_attempts": 15
+  },
+  "raw_review_sha256": "8de6baec862e5602b291bcd3e81de84f5e7a1e9164a2680d823b35209b23c716",
+  "reviewer_uuid": "UNKNOWN",
+  "role": "independent_review",
+  "runtime_config_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "schema": "rh-t197-cli-trust-root-independent-review/v1",
+  "scope": "T197 trust-root pin narrow diff and offline regression boundary replay review only. Production qualification and level1 packaging separate.",
+  "script_pid": 85282,
+  "sender_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "signer_boundary_tx": {
+    "boundary_log_sha256": "6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83",
+    "boundary_log_sha_matched": true,
+    "cost": 250420601520000,
+    "cost_match": true,
+    "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "data_sha_match": true,
+    "delta_cost": 0,
+    "delta_gas": 0,
+    "delta_maxFee": 0,
+    "delta_nonce": 0,
+    "delta_value": 0,
+    "gas": 4165346,
+    "gas_match": true,
+    "maxFeePerGas": 60120000,
+    "maxFee_match": true,
+    "nonce": 318,
+    "nonce_match": true,
+    "to_absent": true,
+    "to_absent_match": true,
+    "value": 0,
+    "value_match": true
+  },
+  "source_closure": {
+    "computed_sha256": "76328417ed82049fc0aaf13b3d14bbf5a996f06629cc1f918a9298d9760c826a",
+    "expected_sha256": "76328417ed82049fc0aaf13b3d14bbf5a996f06629cc1f918a9298d9760c826a",
+    "matched": true
+  },
+  "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "stage": "create",
+  "verdict": "ACCEPT"
+}

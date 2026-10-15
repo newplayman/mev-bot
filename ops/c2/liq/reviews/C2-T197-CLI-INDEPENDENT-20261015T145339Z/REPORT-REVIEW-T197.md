@@ -1,0 +1,16 @@
+# T197 Trust-Root 独立非作者审查报告 (审核判定: ACCEPT)
+- 审核员身份: UNKNOWN (派单来源: UNKNOWN, 执行器PID: 85282)
+- 作者UUID: 01a13b70-334d-7e31-b459-41195823c178
+- 候选sender_sha256: ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b (差值=0, 匹配预期=True)
+- 源码DIFF审查: 仅修改 create_entrypoint.py 注入常量 TRUSTED_ROOT_SHA256=908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130，无覆盖入口，非预期修改文件数=0
+- 配置PIN校验: runtime=257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1 (匹配=True), early=c66e44762a10d5bb4a4174d633f7b9d2fb6a6127db83a14211fe83bcc7172954 (匹配=True)
+- 清单与闭包: 87项文件SHA/大小校验异常数=0，closure=76328417ed82049fc0aaf13b3d14bbf5a996f06629cc1f918a9298d9760c826a (匹配=True)
+- 独立副本CLI测试: exit=0, 运行测试数=2, 异常数=0, 正确root得ACCEPT, 错误root阻断TRUST_ROOT_MISMATCH
+- 15组原始RPC逐SHA核对: 比对样本数=15, 根原件与外置原件SHA差异数=0 (delta=0)
+- 签名器边界回放: boundary_log SHA256=6565dfc471e1e323d6a53b7c769f8d59d31850447d5e674deb95087867054e83 (匹配=True)
+- 交易字段核验: nonce=318(delta=0), gas=4165346(delta=0), maxFeePerGas=60120000(delta=0)
+- 交易金额核验: effective_cost_wei=250420601520000(delta=0), value=0(delta=0), to缺省=True
+- 全量回归测试: discover 退出码=0, 实际运行测试数=87(delta=0), 失败数=0
+- 原候选只读验证: 原始目录文件数=11127, 执行后变动文件数=0 (delta=0)
+- 退化项检测: degenerate_count=0
+- 最终裁决: ACCEPT (范围仅限窄diff与离线回放测试，非生产资格与真实部署授权)
