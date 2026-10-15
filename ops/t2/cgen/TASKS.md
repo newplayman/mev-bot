@@ -350,3 +350,6 @@
 
 - T238 [PARTIAL] 2026-10-15T18:41:47.845573+00:00 27929超20min仍活，root仅停自有树留12文件；无作者报告/测试。冻结17c62214f(待审不合并)，root固定25/25/保护SHA同，规格接线/预算疑点未收。
 - T239 [IN-PROGRESS] 2026-10-15T18:41:47.845573+00:00 非作者high50892/exec33020/双wake79749/600s硬停，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t239-independent-high-q_496kko；固定回归+反例/三raw，只审不修/0RPCpaid。
+
+- T239 [STOPPED-ENTRY-SWITCH] 2026-10-15T18:45:33.138250+00:00 50892无交付，一级18:43停旧入口后root精确停止自有树，保原件；不是完成审查/质量失败，旧effort未核。
+- T240 [DONE-SMOKE/REVIEW-IN-PROGRESS] 2026-10-15T18:45:33.138250+00:00 agy2初次PID52795/log14B/ACK精确/进程退，model=gemini-3.8-flash effort=high原生参数；同17c62214f独审新PID53618/exec47018/wake64761/600s，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t240-agy2-independent-l11f1w35，0生产RPC付费。全部新派agy2，零交付最多一次重试。
