@@ -282,3 +282,7 @@
 - T218：[DONE/PARTIAL] 2026-10-15T14:35:17.936788+00:00 high67530第二轮落数值草稿无REPORT；非作者3raw实际计算接受/判词不采，root核public+138及mono差5μs。一级14:32已准gen内层3行，PROPOSED.patch仅草案/AST过/0RPC未改源；REPORT-T218已落。
 
 - T219：[IN-PROGRESS] 一级14:32新scope稳态public≤200/h方案，重要任务直接agy high74224/守护74223至14:38:16Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-public-200h-model-z46nd7fy；只模型+安全影响+patch草案，不改5模块/日月帽/不RPC/不部署。
+
+- T219-R2：[IN-PROGRESS] 2026-10-15T14:40:43.742844+00:00 第一high74224只有MODEL，无REPORT/patch；raw3数值可核，但S0=1200/100%可用/拟合CU与baseline分解文字拒。最后非作者high78950/守护78949至14:42:46Z，固定MODEL计算+3raw核/书面，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-public-model-fixed-r2-07odm3xz。0RPC/只方案草案/不第三同spec。
+
+- T219：[ESCALATE] 2026-10-15T14:44:39.675112+00:00 最后high78950退出0/CHECKS+3raw齐/10数值等式过，缺书面REVIEW部分接受，不第三同spec；方案表/伪差异/数值模型/二选一裁决已落。建议public180+20/h、未核UNKNOWN拒S1，理论时间窗≤30%/实际UNKNOWN，付费全转超日帽/月帽不支持全月。只0RPC方案未实施/observer停，当前0worker。

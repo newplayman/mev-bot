@@ -1,0 +1,101 @@
+{
+  "raw_samples": [
+    {
+      "file": "FINAL-READONLY-AUDIT-EXEC.json",
+      "paid_methods": {
+        "eth_blockNumber": 37,
+        "eth_call": 182,
+        "eth_getLogs": 10
+      },
+      "cu": 4580,
+      "processed_delta": 181
+    },
+    {
+      "file": "PUBLIC-GATE-COUNTERS-READONLY-EXEC.json",
+      "before": 123862,
+      "after": 124000,
+      "delta": 138
+    },
+    {
+      "file": "TRIAL-SNAPSHOT-08-EXEC.json",
+      "deployed": "2026-10-15T14:08:47.818211+00:00",
+      "final_hb": "2026-10-15T14:15:34.135353+00:00",
+      "duration_s": 406.3171420097351
+    }
+  ],
+  "observed_public_counter_per_h": 1222.6902304508162,
+  "observed_header_proxy_per_block": 0.7624309392265194,
+  "normalized_public_header_proxy_per_h": 1372.375690607735,
+  "shared_limit_h": 2400,
+  "s0_actual_per_h": "UNKNOWN",
+  "remaining_s0_h_if_proxy_holds": 1027.624309392265,
+  "baseline": {
+    "method_counts": {
+      "eth_blockNumber": 21600,
+      "eth_getLogs": 21600,
+      "eth_call": 43249
+    },
+    "cu_day": 1728980,
+    "usd_day": 0.518694,
+    "usd_month30": 15.56082,
+    "usd_month31": 16.079514,
+    "days_to_month_cap10": 19.279189657100332,
+    "days_from_current_estimate_to_balance_floor2": 15.416469054972682,
+    "official_price_for_new_header_method": "UNKNOWN; conditional20CU only"
+  },
+  "options": {
+    "paid_headers_proxy": {
+      "paid_cu_day_if_header20CU": 2387720.3314917125,
+      "paid_usd_day_if_header20CU": 0.7163160994475137,
+      "month30_if_header20CU": 21.48948298342541,
+      "month31_if_header20CU": 22.205799082872925,
+      "daily_fits_if_header20CU": false,
+      "public_h": 0,
+      "header_tariff_verified": false,
+      "canonical_cross_source_changes": true
+    },
+    "paid_headers_worst43200": {
+      "paid_cu_day_if_header20CU": 2592980,
+      "paid_usd_day_if_header20CU": 0.777894,
+      "month30_if_header20CU": 23.33682,
+      "month31_if_header20CU": 24.114714,
+      "daily_fits_if_header20CU": false,
+      "public_h": 0,
+      "header_tariff_verified": false,
+      "canonical_cross_source_changes": true
+    },
+    "sampled_public": {
+      "public_canonical_logical_hardcap": 180,
+      "public_other_hardcap": 20,
+      "public_total_hardcap": 200,
+      "sampling_min_gap_s": 20,
+      "canonical_unknown_for_unchecked": true,
+      "sampling_20s_s1_freshness_upper_bound_fraction": 0.3,
+      "actual_s1_availability": "UNKNOWN",
+      "paid_cu_day": 1728980,
+      "paid_usd_day": 0.518694,
+      "month30": 15.56082,
+      "month31": 16.079514,
+      "full_month_fits": false,
+      "fails_closed_at_budget_floor": true,
+      "extra_paid_recheck_calls": "NOT included; must reuse existing per-block logs/state evidence or reserve separately",
+      "frozen_sender_compatibility": "UNKNOWN; cannot deploy until verified canonical field gate is real"
+    },
+    "paid_full_headers_replace_head_half_state_CONDITIONAL": {
+      "header_method_calls_day": 43200,
+      "eth_blockNumber_calls_day": 0,
+      "getLogs_calls_day": 21600,
+      "state_calls_day": 21649,
+      "state_cadence_changed_s": 4,
+      "paid_cu_day_if_header20CU": 1728980,
+      "paid_usd_day_if_header20CU": 0.518694,
+      "month31_if_header20CU": 16.079514,
+      "daily_fits_if_header20CU": true,
+      "full_month_fits_if_header20CU": false,
+      "head_cache_reuse_unproved": true,
+      "same_provider_not_independent": true,
+      "new_tariff_unverified": true,
+      "implementation_readiness": "NOT_DEPLOYABLE; more than3lineHB scope"
+    }
+  }
+}
