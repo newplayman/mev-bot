@@ -1,0 +1,18 @@
+{
+  "status": "EVIDENCE_READY_FOR_T1_CONSENT_REVIEW",
+  "qualification_dir": "ops/c2/liq/rh-create-t192-final-qualification-20261015T141919Z",
+  "manifest_sha256": "3e1a3245006b850d29755f300aa1c64ae3383406f88c853cbd1dae37d7e8e7d0",
+  "qualification_chain_sha256": "d18a9bc43e2ea8b93f9c85e03445d336c08114aac3034dda94fc007f35c4577d",
+  "qualification_state": "ACCEPT",
+  "bootstrap_load": "PASS",
+  "bootstrap_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+  "bootstrap_expires_utc": "2026-10-16T00:00:00Z",
+  "source_manifest_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+  "consent_draft_path": "ops/c2/liq/rh-create-t192-final-qualification-20261015T141919Z/USER-CREATE-CONSENT-T192-CN.md",
+  "consent_draft_sha256": "0ada54da46f92df7c5477a168a7de591c914d04f714f63a48960d763d9fdc148",
+  "consent_text_sha256": "c8285ed4c7d48141b5c0272702bb126b97400e872255fd067a59b384df2c9b9a",
+  "new_rpc": 0,
+  "sender_remaining": 31,
+  "not_user_authorization": true,
+  "execution_scope": "CREATE one only; signer/live still user t2 decision"
+}

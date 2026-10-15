@@ -1,0 +1,1 @@
+Frozen ProductionQualification(manifest, current_sender_sha, package=binding_for_current_package(candidate), trusted_root_sha256=accepted upstream908a87c7).check("create"); BootstrapProof.load(original canonical bootstrap-dir); authorize_genesis(current UTC,318,318); network sockets blocked. No coordinator/live/lock/ledger/sign/RPC.

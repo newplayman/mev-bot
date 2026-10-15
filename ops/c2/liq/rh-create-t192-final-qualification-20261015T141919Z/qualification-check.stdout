@@ -1,0 +1,69 @@
+{
+  "qualification": {
+    "state": "ACCEPT",
+    "reasons": [],
+    "provenance": [
+      {
+        "art_git_commit": "1c0932d1761f4f748f7214927ed037520224e456",
+        "art_review_path": "ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/review.json",
+        "review_sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+        "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid47110-dispatchb6e8ce33cb74c2a1",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 47110,
+        "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/dispatch.json",
+        "executor_dispatch_sha256": "761a7f7e6ea64d9a38ba8ffc5cdd30b95b0690fa059266c49521b6c62652d2ab",
+        "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/executor-output.log",
+        "executor_output_sha256": "f54a5bc2a97ae8fe1a7395ddd0a19805b71781b720ad0a524db18baf56bd8448"
+      },
+      {
+        "art_git_commit": "82c3775b0bdb0631e68b66b88dcf05bd333e011e",
+        "art_review_path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-T192-20261015T141556Z/review.json",
+        "review_sha256": "957b531930567ede38a2483e336184a66667e0d00029e519e1d71f8804f0db3e",
+        "reviewer_uuid": "d3df4838-b971-4be1-ac4a-61da80fe722b",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 61338,
+        "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/T1-CREATE-LEVEL1-T192-20261015T141556Z/dispatch.json",
+        "executor_dispatch_sha256": "bcf70b3d0c4c1a40494f3291a58a21c41ffc75324a64dd65ac94d32c81797c2b",
+        "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/T1-CREATE-LEVEL1-T192-20261015T141556Z/level1-verify-output.json",
+        "executor_output_sha256": "7f13514710c1c13dd0643683193d04f685486cb9238b140f851811a6c151c187"
+      }
+    ]
+  },
+  "bootstrap": {
+    "load": "PASS",
+    "proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "utc_day": "2026-10-15",
+    "nonce": 318,
+    "balance_wei": 1868235102377195,
+    "day_spent_wei": 0,
+    "envelope_spent_wei": 0,
+    "genesis_offline_validation": {
+      "baseline_nonce": 318,
+      "utc_day": "2026-10-15",
+      "day_spent_snapshot_wei": 0,
+      "envelope_spent_snapshot_wei": 0,
+      "baseline_balance_wei": 1868235102377195,
+      "legacy_scope": "verified daily rebuild proof; legacy uncertain nonce treatment is inherited only from proof inputs",
+      "proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+      "rebuild_program_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "previous_proof_sha256": "81323301c7107acadcaf68cdda47800e7eda43f3c9a2d360a7771b4fecba74c0",
+      "daily_rebuilt": true
+    },
+    "expires_utc": "2026-10-16T00:00:00Z",
+    "current_chain_state_rechecked": false,
+    "sign_time_must_recheck": true
+  },
+  "manifest_sha256": "3e1a3245006b850d29755f300aa1c64ae3383406f88c853cbd1dae37d7e8e7d0",
+  "chain_sha256": "d18a9bc43e2ea8b93f9c85e03445d336c08114aac3034dda94fc007f35c4577d",
+  "candidate_source_manifest_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+  "upstream_trust_root_supplied_explicitly": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+  "mode": "pure-frozen-code-check-and-proof-load",
+  "network": false,
+  "new_rpc": 0,
+  "key": false,
+  "production_wallet_lock": false,
+  "production_ledger_write": false,
+  "sign": false,
+  "send": false,
+  "sender_remaining": 31
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "path": "qualification-check.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "path": "qualification-check.stdout",
+    "sha256": "d2476729457b24174397220e400d50454dc153bcc1a72f0fafb968aa63f717a8",
+    "bytes": 4044
+  },
+  {
+    "path": "qualification-chain.json",
+    "sha256": "d18a9bc43e2ea8b93f9c85e03445d336c08114aac3034dda94fc007f35c4577d",
+    "bytes": 3655
+  },
+  {
+    "path": "qualification-check.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "path": "manifest.json",
+    "sha256": "3e1a3245006b850d29755f300aa1c64ae3383406f88c853cbd1dae37d7e8e7d0",
+    "bytes": 5413
+  },
+  {
+    "path": "qualification-check.command.txt",
+    "sha256": "1b0e979488acf469d5cff0aeb025a3029d84ca9619bbe7cc6a88bcea434aa4fd",
+    "bytes": 335
+  },
+  {
+    "path": "USER-CREATE-CONSENT-T192-CN.md",
+    "sha256": "0ada54da46f92df7c5477a168a7de591c914d04f714f63a48960d763d9fdc148",
+    "bytes": 2493
+  },
+  {
+    "path": "consent.txt",
+    "sha256": "c8285ed4c7d48141b5c0272702bb126b97400e872255fd067a59b384df2c9b9a",
+    "bytes": 1575
+  }
+]
