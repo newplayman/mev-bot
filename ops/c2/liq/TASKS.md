@@ -1110,3 +1110,7 @@
 - 2026-10-15T20:54:45.226313+00:00 T275：一级20:52 T273原文c6592abe可交用户已实核；是一级审不是用户新授权，贴前不执行任何部分、冻结源码/材料/原文保持。夜间仅数据准备agy2 gemini-3.8-flash high第1次实际71797，specSHAcbf3d7b797f497c6cdcf83f0eef2b8f9ad18c511693eb5daa7d767fb16bda9dc，只离线夹具/既有只读证据索引/argv比较，禁止生产import/授权测试/改材料/预飞/钱操作，0新RPC。D67782继续release补证，S第3档一级负责，不凑执行器。
 
 - 2026-10-15T21:02:45.314019+00:00 T276：T274 PID67782原execution rc=0自然结束但未验收；有界非作者收据核已实际起第一档agy2 gemini-3.8-flash effort high第1次PID77479，specSHAfa625db6bd206aa96fa83e0cffe3b51684970eaa177e66dccb8451eb3269c6eb，只核原release/profile/常驻逐事件/manifest与分母，禁止root或执行器补跑benchmark/回放/测试/新RPC。3状态不冒53覆盖，公共锁pending/网络UNKNOWN保留。T275夹具71797仍活，T273贴前任何步骤不执行；S由一级sonnet负责，本线2在跑。
+
+- 2026-10-15T21:06:39.762363+00:00 T277：T275第一档agy2 high第1次71797退出码UNKNOWN；根核manifest96bb2db5 27/27、来源17/17、28向量全PENDING/执行0，argv25元素21同4差；仅ACCEPT_DATA_ONLY，原verify0不冒生产测试PASS，旧REJECT/未来SHA不变。收据ops/c2/liq/t277-fixture-intake-20261015T210639Z；贴前0资金步骤。新一级S阶段A裁登记：11签发+52候选事件/常驻release c2s p50 .865/p99 1.02ms，SIGKILL4×3及12负例通过为一级抽核，未冒本线独核；NODELAY最窄修仍在途，D release收据T27677479在审。
+
+- 2026-10-15T21:07:48.782173+00:00 T278：一级新裁G2-S第三档阶段A收口及NODELAY最小修已登记；阶段B合流R1规格SHA47bf8c310c972a0f9772140652583c9ccf2f98ffa50d84415f0332f1c4979f7c已交一级待审，V2先行/现S单作者/公共lock/常驻增量/800us与10ms及20ms合同/真实网络UNKNOWN齐，不新派作者。S完整根manifest待补实，D T276在审，不冒齐备。
