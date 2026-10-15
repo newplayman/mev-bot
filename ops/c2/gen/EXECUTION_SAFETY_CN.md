@@ -21,3 +21,9 @@
 - 本线任务完成须同时 t2-notify + ops/c2/bin/c2 send gen，复用 ops/c2/gen/completion_wake.py，参数为外置实际ENDED.json或受限完成状态文件、新唯一receipt路径、<=390字符事实通知。
 - CLI任务guard退出后用ENDED作证；managed任务须最终交付标记，不以初版REPORT/RESULT出现即判终版。无最终产物在截止时标DEADLINE_REVIEW_NEEDED叫醒root，不停生产、不自动续钱码。
 - 根验两通道exit及实际TUI收到的消息；发失败必须留原证/报一级，不能只宣称挂了watch。本轮实测两exit0和本会话已收消息；独立65190已挂watch65674等ENDED投递。
+
+## 用户新令（一级03:1xZ转告，登记2026-10-15T03:12:42.830671+00:00）
+
+- 用户自行恢复codex额度；解除02:25暂停S1代码与observer设计轮，恢复已授权前置工作，不等同LIVE或生产试跑放行。三级默认agy flash-medium，重要任务允许直接flash-high；独立复核一律agy flash-high。luna仅签/发/部署代码，继续省codex，不为恢复工作新开会话。
+- AMD续写只用/data2；不用/home，/data已85%不再写。家庭自建节点RPC上限可按需放开；Ohio扩用量须不拖慢追块。新增官方feed连接一律先报一级，既有本线任务不因此新连feed。
+- observer仍先离线head节奏/全成本/真实producer反例设计审，再单独请批含dRPC付费额度的试跑。24只读预算待完整上界，3块/6s/30s与密钥/资金硬线不变。

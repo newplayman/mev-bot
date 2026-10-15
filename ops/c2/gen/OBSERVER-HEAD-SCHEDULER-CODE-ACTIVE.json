@@ -1,0 +1,14 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-code-_un250uw",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-code-_un250uw/worktree",
+  "branch": "codex/observer-head-scheduler-_un250uw",
+  "base": "770cb0932d37b0209c2a40b07aca9d59169cc0fc",
+  "model": "agy gemini-3.8-flash-high",
+  "reason": "important freshness prerequisite; user03:1x permits direct high",
+  "guard_pid": 88277,
+  "wake_watch_pid": 88278,
+  "utc": "2026-10-15T03:12:00.396903+00:00",
+  "deadline_utc": "2026-10-15T03:24:00.396903+00:00",
+  "status": "RUNNING",
+  "worker_pid": 88279
+}
