@@ -344,3 +344,6 @@
 
 - T236 [CLOSED] 2026-10-15T18:11:17.083853+00:00 按18:03新令关闭 provider 余额查询，不再查 Bearer/后台；原报告保留。
 - T237 [DONE] 2026-10-15T18:11:17.083853+00:00 本地预付累计口径落流程：$7报一级/$8停付费，现11900CU/$0.003570；冻结硬闸已覆盖$8，6边界+3坏值核过。只读$7检查器已备/未在线挂接，下一运行包必须明确告警接线。0RPC/paid0/不阻T235。
+
+- T235 [BLOCKED-NETWORK] 2026-10-15T18:17:52.235195+00:00 6057实Remote end closed/grpc2，1072.6秒/0代码0测试/HEAD仍78f6；不验PASS、不算质量失败。
+- T238 [IN-PROGRESS] 2026-10-15T18:17:52.235195+00:00 原范围唯一网络重试同档high27929/exec8963/wake72922，20min，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t238-network1-high-jezi6en5；0RPC0paid，若再断报一级不擅退codex。
