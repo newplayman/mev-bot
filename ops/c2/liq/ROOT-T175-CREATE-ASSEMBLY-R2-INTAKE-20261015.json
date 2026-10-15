@@ -1,0 +1,38 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-create-readonly-assembly-api-repair-r2-20261015T113535Z/evidence-20261015T113535Z",
+  "artifact_sha_match": {
+    "create_readonly_runner.py": true,
+    "CACHE-ORIGIN-MAPPING.json": true,
+    "CACHE-DEFICIT-BUDGET.json": true,
+    "PLAN.json": true,
+    "REPORT.md": true,
+    "test-mock.exit": true,
+    "test-mock.stdout": true,
+    "test-mock.stderr": true,
+    "assembly-test-mock-summary.json": true
+  },
+  "frozen_sha_match": {
+    "create_entrypoint.py": true,
+    "native_wei.py": true,
+    "native_ledger_rebuild.py": true,
+    "head_gate.py": true,
+    "r2_sender.py": true,
+    "ArbExecutorV3.sol": true,
+    "runtime.bin": true,
+    "initcode.bin": true,
+    "runtime-config.json": true
+  },
+  "test_exit": 0,
+  "actual_test_outcome": "BLOCKED_DATA_GATES/DAILY_REBUILD_PROOF_NOT_VERIFIED with explicit TEST_MOCK fixture",
+  "production_gaps": [
+    "non-test branch never runs CreateCoordinator; BLOCKED_WORKER_ZERO_RPC",
+    "canonical bootstrap input collector not delivered",
+    "if proof missing uses mock_for_tests even in non-test construction; not admitted for production",
+    "StopUnion CLEAR sampled on Mac, not evidence for actual sender",
+    "budget upper-bound not feasibility lower-bound; cap must not change"
+  ],
+  "new_sender_rpc": 0,
+  "remaining_sender_rpc": 46,
+  "quality_rounds": 2,
+  "automatic_third_round": false
+}

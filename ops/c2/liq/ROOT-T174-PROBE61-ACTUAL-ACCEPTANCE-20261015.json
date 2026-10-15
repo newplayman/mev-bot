@@ -1,0 +1,146 @@
+{
+  "chain_rpc": 247,
+  "response_bytes": 4113174,
+  "request_response_sha_checked": 247,
+  "rate_enforcement": "source primitive enforces .35s between request starts; response stamps cannot measure request-start intervals",
+  "feed_boot": "42a9c274-746e-4176-95ea-ff8ef9f206e0",
+  "anchors_found": 61,
+  "calibrated": 4,
+  "negative_offset_UNKNOWN": 57,
+  "crowded_total": 2,
+  "crowded_calibrated": 0,
+  "positive_raw_crosschecks": [
+    {
+      "hash": "0xdc621f11d27754c6db058e10598b0bacc6c99654d9fde086ffb12837b51d9675",
+      "N": 87721930,
+      "exact_offset_ms": 4.044378,
+      "idx": 7,
+      "total": 8,
+      "fail": 2,
+      "source_file": "feed-20261013T18-0000.jsonl.gz",
+      "source_line": 121108,
+      "previous_block_hash": "0xedfe59384a0e551a73fa8246be942688ed085135c5ef05e6d68036d54fa9c66c",
+      "anchor_tx": "0x1cb7b1b7fb7f11d751ff45d97ae6ff6ced41f45e026dcefc17812ac2732261be"
+    },
+    {
+      "hash": "0xc8fecb279121b12649b2c1a21f667e1f540b16bebfbbbb019542505a56254b45",
+      "N": 87735308,
+      "exact_offset_ms": 27.64299,
+      "idx": 10,
+      "total": 11,
+      "fail": 0,
+      "source_file": "feed-20261013T18-0001.jsonl.gz",
+      "source_line": 89553,
+      "previous_block_hash": "0x97d309e79709982ca02e06a309e44b03e453665ca0b5996bc05f123b5f288c4f",
+      "anchor_tx": "0x043db921db5d3b7981b4e9b8f4fc09d7f2a6f76f9674009082652f8ce6b9a01f"
+    },
+    {
+      "hash": "0xd7651c9e98e6963591da1cf49917b6b9f884e0d6f8a1cba39f50ef6a9e28e6c1",
+      "N": 87735622,
+      "exact_offset_ms": 9.918968,
+      "idx": 8,
+      "total": 11,
+      "fail": 0,
+      "source_file": "feed-20261013T18-0001.jsonl.gz",
+      "source_line": 91698,
+      "previous_block_hash": "0x64daacd4578dc549b13b6a9c4add7ae93e8116eb16e8401a553c6079d29c8315",
+      "anchor_tx": "0x01580537f17389f11bfce8e75231e5345d1bdd6fcca94056c0dbada7643edf62"
+    },
+    {
+      "hash": "0xcacdefa463604adeb4a78ef88e951c883811925964a71b7aca14a5f580292139",
+      "N": 87736541,
+      "exact_offset_ms": 9.137577,
+      "idx": 11,
+      "total": 14,
+      "fail": 0,
+      "source_file": "feed-20261013T18-0001.jsonl.gz",
+      "source_line": 97838,
+      "previous_block_hash": "0x1678556d79e8563b4fdc7db8a8e469c7c71b32e0c9ee5f2ec7a4c204003dafa1",
+      "anchor_tx": "0x7c955bd84ae998fbb5abfc5258a342ad5a0262ebcec1818bba75f3762745ccd7"
+    }
+  ],
+  "cumulative_bins": {
+    "le5ms": {
+      "n": 1,
+      "idx_values": [
+        7
+      ],
+      "DEGENERATE": true,
+      "idx_p50": 7.0,
+      "idx_p90": 7.0
+    },
+    "le10ms": {
+      "n": 3,
+      "idx_values": [
+        7,
+        8,
+        11
+      ],
+      "DEGENERATE": false,
+      "idx_p50": 8.0,
+      "idx_p90": 10.4
+    },
+    "le20ms": {
+      "n": 3,
+      "idx_values": [
+        7,
+        8,
+        11
+      ],
+      "DEGENERATE": false,
+      "idx_p50": 8.0,
+      "idx_p90": 10.4
+    },
+    "le50ms": {
+      "n": 4,
+      "idx_values": [
+        7,
+        8,
+        10,
+        11
+      ],
+      "DEGENERATE": false,
+      "idx_p50": 9.0,
+      "idx_p90": 10.7
+    }
+  },
+  "exclusive_bins": {
+    "0_5ms": {
+      "n": 1,
+      "idx_values": [
+        7
+      ],
+      "DEGENERATE": true
+    },
+    "5_10ms": {
+      "n": 2,
+      "idx_values": [
+        8,
+        11
+      ],
+      "DEGENERATE": true
+    },
+    "10_20ms": {
+      "n": 0,
+      "idx_values": [],
+      "DEGENERATE": true
+    },
+    "20_50ms": {
+      "n": 1,
+      "idx_values": [
+        10
+      ],
+      "DEGENERATE": true
+    },
+    "50_Nonems": {
+      "n": 0,
+      "idx_values": [],
+      "DEGENERATE": true
+    }
+  },
+  "winning_probability": "UNKNOWN; historical zero-value probes, selected nonnegative subset, no opportunity denominator/counterfactual",
+  "raw_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-probe61-real-results-20261015T1151Z",
+  "worker_R2": "offline components only; root raw capture and frozen metadata guards added",
+  "new_sender_rpc": 0,
+  "remaining_sender_rpc": 46
+}

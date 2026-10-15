@@ -1,0 +1,22 @@
+{
+  "task": "T176",
+  "label": "M4-PARENT26-CAPTURE-ADMISSION-INDEPENDENT-HIGH",
+  "model": "gemini-3.8-flash-high",
+  "reason": "独立复核一律high；只补C类raw采集准入，M4低优先空槽",
+  "actual_executor_pid": 58797,
+  "wrapper_pid": 58788,
+  "launcher_pid": 58787,
+  "safe_ps": "58797 58788 /Users/bendu/.local/bin/agy\n",
+  "guards": [
+    58801,
+    58802
+  ],
+  "hard_guard_pid": 58803,
+  "deadline_utc": "2026-10-15T12:14:16.498632+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-admission-20261015T115616Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-admission-20261015T115616Z/evidence-20261015T115616Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-PARENT26-CAPTURE-ADMISSION-INDEPENDENT-HIGH-20261015T115616Z.md",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-parent26-admission-20261015T115616Z",
+  "worker_rpc_budget": 0,
+  "family_rps_max": 3
+}

@@ -1,0 +1,48 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-probe61-raw-schema-anchor-repair-r2-20261015T113535Z/evidence-20261015T113535Z",
+  "scan": [
+    {
+      "file": "test_schema_anchor_repair.py",
+      "hits": [],
+      "sha256": "c436fdfb5a012628a230e8ad9235bf1a2b149c4ab8901758cb55e232b7df937a"
+    },
+    {
+      "file": "root_bounded_extractor.py",
+      "hits": [
+        {
+          "line": 226,
+          "call": "remaining_targets.remove"
+        }
+      ],
+      "sha256": "6fbd407e73eaf67bf43852e6a5f13affecc63377132b79cc0c533f694c6a7faf"
+    },
+    {
+      "file": "root_family_receipt_collector.py",
+      "hits": [],
+      "sha256": "41575ebac695e51fadf88fdabf7271a19a75483184c06fb1ec6e77d58f444fb0"
+    },
+    {
+      "file": "offline_join_calibrator.py",
+      "hits": [],
+      "sha256": "d002bf0f0b6ed16db55c0997a8b0506df6bf59a2e4008e7f7b03173b7dba09ae"
+    }
+  ],
+  "root_test_exit": 0,
+  "root_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "root_stderr_sha256": "643c7cfc3921e5830e047bed28578bc933677c101c9c5a9f6610b6207052d03c",
+  "worker_raw_test_exit": "0\n",
+  "component_acceptance": "offline schema and synthetic unit tests only; no real calibration accepted",
+  "rejected_collector": [
+    "no raw response files",
+    "no response-id binding",
+    "no receipt block/hash binding",
+    "old5rps overridden3"
+  ],
+  "extractor_limitations": [
+    "producer boot constant requires root frozen audit_metadata binding",
+    "on earlier anchor update source_file_sha256 not updated",
+    "skip-sha test-only must not be used",
+    "canonical membership must be independently verified before extractor"
+  ],
+  "scan_false_positive_note": "remaining_targets.remove is Python set mutation, not filesystem removal; filesystem-delete matches=0"
+}

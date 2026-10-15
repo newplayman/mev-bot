@@ -928,3 +928,7 @@
 - 2026-10-15T11:36:25.141313+00:00 T172 PID纠正：启动器同父Python sibling44000非模型，实际agy=44005/父43998已安全字段实核，旧提醒/硬守护仅本任务停止，新guards[44967, 44968]/hard44969，截止不变11:53:35Z。
 
 - 2026-10-15T11:42:21.902992+00:00 T173一级11:41执行：7day/col5本线停派/一级Sonnet承接，不重复；家庭全线降<=3rps(取代T172/M4旧5)，worker0RPC，root实际采集前强核。known AGY43969+44005=2/4，CREATE装配→真实PF优先，Ohio<=2rps余46；探针其次/M4空槽，n5/重UNKNOWN。证REPORT-T173/RUNTIME-PRIORITY-T173。
+
+- 2026-10-15T11:54:37.028336+00:00 T174/T175：探针真122块247家庭RPC/4113174B、247SHA与4正差原feed独核；4.044378→idx7、9.137577→11、9.918968→8、27.642990→10ms，其余57负差UNKNOWN；拥挤2全UNKNOWN，胜率未知。CREATE43969九产物九冻结SHA全同/mock0仅bootstrap缺口；生产分支未接/collector未交，两轮止不自动第三，实际PF0余46，已报一级。原件REPORT-T174/T175。
+
+- 2026-10-15T11:56:19.133340+00:00 T176 M4非作者采集准入high actual58797/wrapper58788/guards[58801, 58802]/hard58803至2026-10-15T12:14:16.498632+00:00；空槽只审原5842的43调用准备，0workerRPC/SSH/编译，不改75d2，家庭新帽<=3rps；n5/重UNKNOWN不加n。CREATE两轮材料缺口已ESCALATE不自第三；当前known1<=4。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-parent26-admission-20261015T115616Z。
