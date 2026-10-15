@@ -1,0 +1,17 @@
+{
+  "label": "RH-CREATE-SMOKE-HEAD-GATE-B-NARROW-R1",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "一级转用户02:52选B，仅CREATE/早退签前latest闸窄修；原作者UUID resume，03:1x重置后关键资金代码例外",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CREATE-SMOKE-HEAD-GATE-B-NARROW-R1-20261015T031329Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-head-gate-b-20261015T031329Z",
+  "launcher_pid": 90012,
+  "actual_executor_pid": 90013,
+  "start_utc": "2026-10-15T03:13:29.755290+00:00",
+  "deadline_utc": "2026-10-15T03:31:29.755290+00:00",
+  "exit_guard_pid": 90014,
+  "deadline_guard_pid": 90015,
+  "hard_guard_pid": 90017
+}

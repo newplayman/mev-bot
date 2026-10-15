@@ -1,0 +1,9 @@
+{
+  "authority": "一级转用户03:1x并03:15更正",
+  "AMD_new_outputs": "/data2",
+  "existing_home_artifacts": "read-only retain, no delete",
+  "family_RPC": "按任务需求可放开，仍逐项记账不reset；目前191calls余量不变",
+  "independent_review_model": "agy gemini-3.8-flash-high",
+  "new_feed": "新增一律先报一级",
+  "M4_pending_prep_83546": "只写本地code/mock0SSH；root收件后须把runtime ROOT改/data2才能启动"
+}
