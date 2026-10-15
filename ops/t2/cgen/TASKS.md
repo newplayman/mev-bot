@@ -228,3 +228,5 @@
 - T194：[DONE] T1E/#10/#11已读，RH慢速第一/Base第二，t2本人分级ACK交接事实登记；controller待T191裁不第三轮。新独立缺crashstate初始化调用链事实任务medium98294/98293至09:14:10Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-crashstate-bootstrap-lineage-9oafou6t；仅本地0RPC/单槽，不占RH。
 
 - T195：[DONE] 初始化调用链部分接受/纠正24失效与全历史源缺误报；新独立C类离线原证assembler medium3759/3758至09:20:17Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-crash-evidence-assembler-offline-q2sdho0x；仅fixture工程，不写生产/不自动解pause，单槽0RPC。
+
+- T196：[DONE] 一级09:19 T191裁B已落实，agyhigh8870/8869 cursor原E复用+monitor runtimeCU至09:29:48Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-trial-ruling-b-code-3f83ha4f，新裁质量1/单槽/0生产RPC。真实ledger seq878-880各20CU独立原素材已存；assembler源8ab首6fixture部分接受、CLI覆盖/实际P7继承等实质问题停用，第二修复排后。
