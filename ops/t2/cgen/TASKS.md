@@ -110,3 +110,5 @@
 - T135 2026-10-15T00:27:42.256105+00:00 [ESCALATE] 独立72337真method反例接受/605拒：返state4/HB29+3s=end7/32仍PASS；原luna A第二质量轮只残余绝对deadline<=10line/0RPC/15min，watch77292双通道。本线1/无新Codex/R5209/dry24未动。
 
 - T136 2026-10-15T00:37:07.783949+00:00 [ESCALATE] A第二候选e58dbc/8b4原120+7matrix核，反例7/32已拒；净14target超因边界完整保。新diff独立medium83342/guard83340/wake83341单槽/0RPC，scope截止值/消费边界/clock/smoke；R5209/dry24未動。
+
+- T137 2026-10-15T00:43:15.029780+00:00 [ESCALATE] A两轮PARTIAL：delta83342实8符合，但monoRTT7/wall1仍PASS，顶层PASS否；3line未应用稿交一级新scope裁。next全readonly budget/input agymedium87241/guard87239/wake872400RPC/单槽；R5209/dry24未动。

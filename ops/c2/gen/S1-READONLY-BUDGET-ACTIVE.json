@@ -1,0 +1,10 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-readonly-fullpath-budget-th8tyc1i",
+  "guard_pid": 87239,
+  "wake_watch_pid": 87240,
+  "model": "agy gemini-3.8-flash-medium",
+  "scope": "offline fullpath <=24 budget proof/input dependency",
+  "utc": "2026-10-15T00:42:33.911028+00:00",
+  "residual_review_draft": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-a-three-line-residual-draft-qowk2daz",
+  "worker_pid": 87241
+}
