@@ -828,3 +828,7 @@
 - 2026-10-15T08:16:19.582239+00:00 T144 M4-FIRST2-RAW-PACKET-INDEPENDENT-HIGH-R1 agy flash-high actual51120/wrapper51106 deadline2026-10-15T08:34:19.582239+00:00；原因=用户/一级规定非作者high；新2packet首次C核；worker0RPC/SSH/socketguard项目隔离，禁止删除/宽ps，根后亲起。
 
 - 2026-10-15T08:17:39.192418+00:00 T144验收闭合：V4 27119 SHA11同/禁删0但main空跑拒收→R2 51070；M4两包preflight0未实测→C独审51120；T036原luna47969一次四修；安全实际3(1luna2agy)≤4。现金流接收合约口径依一级08:15作废不续，未派C5；官方feed计划结束不自动重启；G1新10/16 12Z n20/5重块/p50≤5/p95≤10；报告T144，T143为作者历史修复报告原留。
+
+- 2026-10-15T08:30:20.541772+00:00 T145：47969实为原codex luna非转发器agy，自然exit0；根47/64SHA全同/49tests0，但ABI仍UNKNOWN+CLI缺旧manifest，尚不送B第2轮high；root公开官方ABI固定commit67487333/文件f42de11f，两次公开HTTPS(非chainRPC)。同作者续luna60895/wrapper60894至2026-10-15T08:48:20.449544+00:00，原scope补ABI/实际CLI/46全局帽，不第三review；0workerRPC/key签发。
+
+- 2026-10-15T08:32:23.215328+00:00 T145 V4 51070 R2：15SHA同/原10mock0/禁删0组件收，生产target2+1 mock行/错误PM/读取head失败fallback，拒实际启动。两质量轮后冻结组件，不自动第三泛审，REPORT-T145升级一级裁。M4独审51120原窗，原luna补ABI/CLI60895在途，安全actual2<=4；官方feed不重启，现金流作废口径不续。

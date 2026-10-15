@@ -270,3 +270,5 @@
 - 2026-10-15T07:38:13.032673+00:00 T142：M4真15raw761pre/post/SHA/id/bytes全同0差，14.010MB/累计1230calls85580015B；新同75d2组包high5439(w5423/guards5443,5444/hard5445)至07:48:02，G1仍n4<20。身份按原07:28SIGALRM退2，470843历史键≠目标全解析：根真实12911V4target仅1643匹配/11268缺，报告COMPLETED拒。UTC R2 86441核19SHA/原test0组件收，CLI语义CASE1因URLError退化；发现两次worker未mock eth_chainId越界网络尝试(status0/noresponse)，事件LIQ-UTC-WORKER-NET-20261015，保守2/48剩46/发送机0。历史日timestamp+latest参数缺口与raw缓存补采预算NEED-T1，不改冻结钱源/不新luna。cash93553原窗；模型2<=4。REPORT-T142证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t142-m4-and-identity-20261015T0734Z。
 
 - 2026-10-15T08:17:39.192418+00:00 T144：T036四阻断luna47969/R2独审待冻结；V4运行空跑拒收R2 high51070；M4新2包独审51120，qualified n4。cashflow接收合约口径作废不续；3执行器；0feed/签发，剩46真实RPC。
+
+- 2026-10-15T08:32:23.215328+00:00 T145：T036 47/64SHA+49tests0但ABI/CLI缺，原luna60895续至08:48；B第2轮high未起。V4 R2 15SHA/10mock0但mock目标2+1/错PM，拒跑请一级裁；M4独审51120/n4。0chainRPC/签发/feed，剩46。

@@ -1,0 +1,20 @@
+{
+  "label": "RH-T036-ABI-CLI-COMPLETION-SAME-AUTHOR",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "同一四阻断作者阶段补官方ABI与实际CLI，B第2轮独审未开始",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T036-ABI-CLI-COMPLETION-SAME-AUTHOR-20261015T083020Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t036-abi-completion-20261015T083020Z",
+  "new_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t036-abi-completion-20261015T083020Z",
+  "worker_rpc_budget": 0,
+  "sender_remaining": 46,
+  "launcher_pid": 60894,
+  "actual_executor_pid": 60895,
+  "start_utc": "2026-10-15T08:30:20.449544+00:00",
+  "deadline_utc": "2026-10-15T08:48:20.449544+00:00",
+  "exit_guard_pid": 60896,
+  "deadline_guard_pid": 60897,
+  "hard_guard_pid": 60898
+}
