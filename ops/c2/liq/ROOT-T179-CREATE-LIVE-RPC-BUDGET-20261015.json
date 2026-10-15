@@ -1,0 +1,76 @@
+{
+  "verified_utc": "2026-10-15T12:14:02.311959+00:00",
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t154-review-evidence-20261015T102631Z/create_entrypoint.py",
+  "source_sha256": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+  "no_new_rpc": true,
+  "remaining": 31,
+  "per_stage": {
+    "prepare": 8,
+    "latest_before_sign": {
+      "min": 5,
+      "max": 7
+    },
+    "submit_once": 1,
+    "receipt_and_confirm": {
+      "formula": "q receipts + 1 getTransactionByHash + 2*c canonical-header/head pairs",
+      "min": 4,
+      "real_default_interval_1s_upper_bound": 62,
+      "structural_call_cap": 600
+    },
+    "settlement_reads_actual_code": 5,
+    "settlement_scope_unused_capacity": 2
+  },
+  "whole_flow": {
+    "min_happy_path": 23,
+    "T178_preparation_case_happy_path": 25,
+    "default_1s_poll_worst_upper_bound": 83,
+    "conservative_structural_cap_upper_bound": 621,
+    "remaining_31_covers_happy_path_only": true,
+    "with_prepare_15_constraint": "22+q+2*c <=31; q>=1,c>=1, q+2*c<=9",
+    "new_shared_budget_guard_in_frozen_code": false,
+    "note": "child scopes use independent counters and official submit is separate; no31global live cap is proven"
+  },
+  "zero_network_wait_canonical_actual_function_cases": [
+    {
+      "interval": 1.0,
+      "confirmation_success_pair": 1,
+      "receipt_scope_rpc": 4,
+      "elapsed_seconds": 3.0,
+      "outcome": "RETURN_CANONICAL"
+    },
+    {
+      "interval": 1.0,
+      "confirmation_success_pair": 30,
+      "receipt_scope_rpc": 62,
+      "elapsed_seconds": 61.0,
+      "outcome": "RETURN_CANONICAL"
+    },
+    {
+      "interval": 1.0,
+      "confirmation_success_pair": 9999,
+      "receipt_scope_rpc": 62,
+      "elapsed_seconds": 61.30000000000001,
+      "outcome": "RECEIPT_NOT_15_CANONICAL_UNKNOWN"
+    },
+    {
+      "interval": 0.0,
+      "confirmation_success_pair": 9999,
+      "receipt_scope_rpc": 402,
+      "elapsed_seconds": 60.00000000000094,
+      "outcome": "RECEIPT_NOT_15_CANONICAL_UNKNOWN"
+    }
+  ],
+  "additional_blocker": {
+    "bal_assignments": [],
+    "bal_loads": [
+      393
+    ],
+    "exact_branch_counter": {
+      "type": "NameError",
+      "message": "name 'bal' is not defined",
+      "source_line": 393
+    },
+    "effect": "successful after_nonce319 triggers NameError before code/owner/PM checks and ledger settle; chain CREATE may already have succeeded"
+  },
+  "action": "NO_RETRY_NO_CODE_CHANGE; tier-one handles user-authorized narrow repair"
+}
