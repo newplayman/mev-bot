@@ -1,0 +1,10 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz",
+  "spec": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz/SPEC.md",
+  "agent": "/root/s1_live_observer_fresh_gate",
+  "model": "codex gpt-6-luna high",
+  "status": "QUEUED_NOT_DISPATCHED_SINGLE_SLOT",
+  "waiting_on_observer_pid": 41672,
+  "approval": "primary 02:09Z T148 A; only source +1/-1",
+  "utc": "2026-10-15T02:10:12.507266+00:00"
+}
