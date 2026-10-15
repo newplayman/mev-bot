@@ -404,3 +404,5 @@
 - T211：T210单次apply真实失败于manifest dict/Path，未启动observer/0公共head/0新增CU/$0，gaps8/cursor不变；1行部署fix+新runid scope报一级，不自动重跑。
 
 - 2026-10-15T11:09:07.947107+00:00 T212：一级11:04已落实，原luna作者已续派一行Path修+新runid及全路径stub演练准备；真机演练/非作者high待完成，observer停/0新增已执行RPC。
+
+- 2026-10-15T12:59:10.692229+00:00 T213：新d1539e4c真机全路径隔离演练PASS/0RPC，非作者high最终14/14+5raw/书面ACCEPT；新包已报一级请用户重批。真实observer仍停，S0/原账hash同，月10/日0.57不变。
