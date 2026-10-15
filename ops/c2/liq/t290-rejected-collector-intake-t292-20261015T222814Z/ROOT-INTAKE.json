@@ -1,0 +1,55 @@
+{
+  "task": "T292",
+  "prior_task": "T290",
+  "prior_process_returncode": "UNKNOWN",
+  "prior_error": "INTERNAL500/grpc2/invalid stream chunk; not a safety approval rejection",
+  "prior_files": {
+    "collector.py": "4434b422dd33156786c7eaf12b34d682eed4a231c1034abb69126bdaeda2fd81",
+    "run_collector.sh": "8a623906e0790c0ac9068d46cd22ec0e0c9eef6745473e75357db4022d4b9ff7",
+    "worker.log": "d63844c98f54de3b7b9bafe8e77b435d2a632a93aeb4622fdf7e53e9ce8de7c8"
+  },
+  "root_executed_collector": false,
+  "verdict": "REJECT_NOT_STARTED",
+  "findings": [
+    {
+      "line": 470,
+      "file": "collector.py",
+      "issue": "transfer true alone asserted ZERO_TAX_PROVEN without pre/post token balances"
+    },
+    {
+      "line": 405,
+      "file": "collector.py",
+      "issue": "COLLECTED_V3 without initialized ticks/liquidityNet; missing state cannot be complete"
+    },
+    {
+      "line": 92,
+      "file": "collector.py",
+      "issue": "unbounded response read; redirect/proxy not denied"
+    },
+    {
+      "line": 115,
+      "file": "collector.py",
+      "issue": "only parsed response retained, original bytes SHA not independently reconstructible"
+    },
+    {
+      "line": 507,
+      "file": "collector.py",
+      "issue": "cursor overwrite on resume; progress not append-only"
+    },
+    {
+      "line": 196,
+      "file": "collector.py",
+      "issue": "continuous unhealthy clock not reset on an intervening healthy observation"
+    }
+  ],
+  "ladder": {
+    "agy_failures": 2,
+    "new_tier": 2,
+    "new_model": "gpt-6-luna",
+    "effort": "xhigh",
+    "attempt_in_tier": 1,
+    "actual_pid": 39496
+  },
+  "health_pause_failures_counted": false,
+  "can_enter_M3": false
+}

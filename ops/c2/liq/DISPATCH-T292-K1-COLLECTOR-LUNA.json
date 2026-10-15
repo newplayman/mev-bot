@@ -1,0 +1,23 @@
+{
+  "task": "T292",
+  "business_task": "T283 K1 collector after two agy outputs below requirements",
+  "kind": "codex",
+  "tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-collector-luna-xhigh-20261015T222814Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-collector-luna-xhigh-20261015T222814Z/evidence-20261015T222814Z",
+  "remote_root": "/data2/liq-k1-collector-luna-xhigh-20261015T222814Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/k1-collector-luna-xhigh-t292-20261015T222814Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-K1-COLLECTOR-LUNA-XHIGH-T292-20261015T222814Z.md",
+  "spec_sha256": "fb4b1ba8a45371bc4d9dc2a854a94393051663d512d29beb17f59112989c43f1",
+  "prior_tasks": [
+    "T283",
+    "T290"
+  ],
+  "prior_outcome": "NO_DELIVERY_THEN_UNSAFE_FALSE_GREEN_COLLECTOR_NOT_RUN",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/k1-collector-luna-xhigh-t292-20261015T222814Z/luna-high.log",
+  "actual_pid": 39496,
+  "start_utc": "2026-10-15T22:28:36.063624+00:00"
+}
