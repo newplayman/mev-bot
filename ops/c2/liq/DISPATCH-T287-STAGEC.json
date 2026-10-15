@@ -1,0 +1,19 @@
+{
+  "task": "T287",
+  "business_task": "stagec-contiguous-family-capture",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-contiguous-family-capture-20261015T220526Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-contiguous-family-capture-20261015T220526Z/evidence-20261015T220526Z",
+  "remote_root": "/data2/liq-stagec-contiguous-family-capture-20261015T220526Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-review-contiguous-20261015T220526Z/287",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-STAGEC-CONTIGUOUS-FAMILY-CAPTURE-T287-20261015T220526Z.md",
+  "spec_sha256": "ccbc2b859cf91ce2237cc42b3561b98d29be5d03ce24e2dd59a496efbc789ec8",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-review-contiguous-20261015T220526Z/287/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 23426,
+  "start_utc": "2026-10-15T22:05:46.617030+00:00"
+}

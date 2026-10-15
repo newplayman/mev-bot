@@ -1,0 +1,364 @@
+{
+ "official_run1": {
+  "counts": {
+   "events": 55,
+   "submitted": 42,
+   "outcomes": {
+    "SUBMITTED_LOCAL_STUB_ACKED|": 42,
+    "FAIL_CLOSED_PRE_SIGN|no_candidate_callback": 4,
+    "FAIL_CLOSED_PRE_SIGN|slot_oracle_not_3_of_3": 2,
+    "FAIL_CLOSED_PRE_EXEC|block_hash_mismatch_reorg_or_wrong_epoch": 1,
+    "FAIL_CLOSED_PRE_EXEC|trigger_raw_hash_mismatch_tx_not_in_block": 1,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Boot": 1,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Sequence": 1,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Expired": 1,
+    "FAIL_CLOSED_PRE_SIGN|discovery_unknown": 1,
+    "FAIL_CLOSED_AT_STAGE_A|candidate_gate:Profit": 1
+   }
+  },
+  "distinct_blocks_submitted": 42,
+  "heavy_ge30tx_submitted": 17,
+  "distinct_blocks_executed": 48,
+  "heavy_executed": 18,
+  "discovery_build_ns": {
+   "n": 42,
+   "p50": 5356,
+   "p90": 5707,
+   "p99": 12027,
+   "max": 12027,
+   "min": 5141
+  },
+  "discovery_search_ns": {
+   "n": 42,
+   "p50": 251289,
+   "p90": 281588,
+   "p99": 337329,
+   "max": 337329,
+   "min": 179918
+  },
+  "abi_ns": {
+   "n": 42,
+   "p50": 9837,
+   "p90": 10894,
+   "p99": 12428,
+   "max": 12428,
+   "min": 9269
+  },
+  "discovery_plus_abi_incl_oracle_ns": {
+   "n": 42,
+   "p50": 291899,
+   "p90": 321402,
+   "p99": 404822,
+   "max": 404822,
+   "min": 220449
+  },
+  "discovery_over_800us": 0,
+  "quote_points_used": {
+   "n": 42,
+   "p50": 108,
+   "p90": 108,
+   "p99": 108,
+   "max": 108,
+   "min": 108
+  },
+  "cycles_enumerated": {
+   "n": 42,
+   "p50": 2,
+   "p90": 2,
+   "p99": 2,
+   "max": 2,
+   "min": 2
+  },
+  "decode_ns": {
+   "n": 42,
+   "p50": 299730,
+   "p90": 326779,
+   "p99": 367514,
+   "max": 367514,
+   "min": 285271
+  },
+  "apply_ns": {
+   "n": 42,
+   "p50": 91449,
+   "p90": 455255,
+   "p99": 730544,
+   "max": 730544,
+   "min": 22490
+  },
+  "stageA.candidate_to_submit_begin_ns": {
+   "n": 42,
+   "p50": 892014,
+   "p90": 957340,
+   "p99": 1365283,
+   "max": 1365283,
+   "min": 810392
+  },
+  "stageA.sign_and_recover_ns": {
+   "n": 42,
+   "p50": 371182,
+   "p90": 432580,
+   "p99": 707219,
+   "max": 707219,
+   "min": 361958
+  },
+  "stageA.intent_write_plus_fdatasync_ns": {
+   "n": 42,
+   "p50": 415504,
+   "p90": 488972,
+   "p99": 581568,
+   "max": 581568,
+   "min": 351990
+  },
+  "stageA.budget_admission_ns": {
+   "n": 42,
+   "p50": 16597,
+   "p90": 18411,
+   "p99": 42002,
+   "max": 42002,
+   "min": 16238
+  },
+  "stageA.uds_accept_ns": {
+   "n": 42,
+   "p50": 20478,
+   "p90": 22205,
+   "p99": 44277,
+   "max": 44277,
+   "min": 19681
+  },
+  "stageA.submit_to_ack_ns": {
+   "n": 42,
+   "p50": 122524,
+   "p90": 184797,
+   "p99": 206133,
+   "max": 206133,
+   "min": 71932
+  },
+  "stageA.candidate_to_receipt_first_ns": {
+   "n": 42,
+   "p50": 1021918,
+   "p90": 1150376,
+   "p99": 1578158,
+   "max": 1578158,
+   "min": 904286
+  },
+  "event_start_to_candidate_ns": {
+   "n": 42,
+   "p50": 706792,
+   "p90": 1068593,
+   "p99": 1308278,
+   "max": 1308278,
+   "min": 593881
+  },
+  "event_start_to_ack_ns": {
+   "n": 42,
+   "p50": 1773452,
+   "p90": 2171032,
+   "p99": 2602775,
+   "max": 2602775,
+   "min": 1528972
+  },
+  "steady_preload_ns_all_executed": {
+   "n": 53,
+   "p50": 62676,
+   "p90": 117781,
+   "p99": 188162,
+   "max": 188162,
+   "min": 18798
+  },
+  "startup_prepare_ns_per_event": {
+   "n": 53,
+   "p50": 3384877,
+   "p90": 8818269,
+   "p99": 12328769,
+   "max": 12328769,
+   "min": 433757
+  },
+  "alignment": {
+   "all_wei_equal_true": 41,
+   "false": 0,
+   "not_comparable": 1
+  },
+  "cache_miss_events": 4
+ },
+ "repeats_pooled_NOT_new_events": {
+  "counts": {
+   "events": 165,
+   "submitted": 126,
+   "outcomes": {
+    "SUBMITTED_LOCAL_STUB_ACKED|": 126,
+    "FAIL_CLOSED_PRE_SIGN|no_candidate_callback": 12,
+    "FAIL_CLOSED_PRE_SIGN|slot_oracle_not_3_of_3": 6,
+    "FAIL_CLOSED_PRE_EXEC|block_hash_mismatch_reorg_or_wrong_epoch": 3,
+    "FAIL_CLOSED_PRE_EXEC|trigger_raw_hash_mismatch_tx_not_in_block": 3,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Boot": 3,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Sequence": 3,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Expired": 3,
+    "FAIL_CLOSED_PRE_SIGN|discovery_unknown": 3,
+    "FAIL_CLOSED_AT_STAGE_A|candidate_gate:Profit": 3
+   }
+  },
+  "distinct_blocks_submitted": 42,
+  "heavy_ge30tx_submitted": 17,
+  "distinct_blocks_executed": 48,
+  "heavy_executed": 18,
+  "discovery_build_ns": {
+   "n": 126,
+   "p50": 5435,
+   "p90": 5939,
+   "p99": 9549,
+   "max": 12027,
+   "min": 4835
+  },
+  "discovery_search_ns": {
+   "n": 126,
+   "p50": 261601,
+   "p90": 289958,
+   "p99": 450260,
+   "max": 498931,
+   "min": 174969
+  },
+  "abi_ns": {
+   "n": 126,
+   "p50": 10016,
+   "p90": 11916,
+   "p99": 16146,
+   "max": 28105,
+   "min": 8903
+  },
+  "discovery_plus_abi_incl_oracle_ns": {
+   "n": 126,
+   "p50": 302727,
+   "p90": 336772,
+   "p99": 509456,
+   "max": 555203,
+   "min": 214313
+  },
+  "discovery_over_800us": 0,
+  "quote_points_used": {
+   "n": 126,
+   "p50": 108,
+   "p90": 108,
+   "p99": 108,
+   "max": 108,
+   "min": 108
+  },
+  "cycles_enumerated": {
+   "n": 126,
+   "p50": 2,
+   "p90": 2,
+   "p99": 2,
+   "max": 2,
+   "min": 2
+  },
+  "decode_ns": {
+   "n": 126,
+   "p50": 309938,
+   "p90": 344724,
+   "p99": 367514,
+   "max": 368325,
+   "min": 282975
+  },
+  "apply_ns": {
+   "n": 126,
+   "p50": 89589,
+   "p90": 468524,
+   "p99": 730544,
+   "max": 847395,
+   "min": 22490
+  },
+  "stageA.candidate_to_submit_begin_ns": {
+   "n": 126,
+   "p50": 871682,
+   "p90": 957340,
+   "p99": 1365283,
+   "max": 3055206,
+   "min": 757743
+  },
+  "stageA.sign_and_recover_ns": {
+   "n": 126,
+   "p50": 388842,
+   "p90": 440502,
+   "p99": 707219,
+   "max": 746814,
+   "min": 359382
+  },
+  "stageA.intent_write_plus_fdatasync_ns": {
+   "n": 126,
+   "p50": 384361,
+   "p90": 452988,
+   "p99": 581568,
+   "max": 2551091,
+   "min": 253396
+  },
+  "stageA.budget_admission_ns": {
+   "n": 126,
+   "p50": 17069,
+   "p90": 25957,
+   "p99": 35851,
+   "max": 42002,
+   "min": 16238
+  },
+  "stageA.uds_accept_ns": {
+   "n": 126,
+   "p50": 20660,
+   "p90": 24070,
+   "p99": 44277,
+   "max": 50908,
+   "min": 19021
+  },
+  "stageA.submit_to_ack_ns": {
+   "n": 126,
+   "p50": 110374,
+   "p90": 179305,
+   "p99": 194715,
+   "max": 206133,
+   "min": 71269
+  },
+  "stageA.candidate_to_receipt_first_ns": {
+   "n": 126,
+   "p50": 1004349,
+   "p90": 1150376,
+   "p99": 1578158,
+   "max": 3188308,
+   "min": 879529
+  },
+  "event_start_to_candidate_ns": {
+   "n": 126,
+   "p50": 730551,
+   "p90": 1068593,
+   "p99": 1308278,
+   "max": 1702794,
+   "min": 583649
+  },
+  "event_start_to_ack_ns": {
+   "n": 126,
+   "p50": 1739002,
+   "p90": 2182928,
+   "p99": 2678971,
+   "max": 4157298,
+   "min": 1509106
+  },
+  "steady_preload_ns_all_executed": {
+   "n": 159,
+   "p50": 60281,
+   "p90": 116332,
+   "p99": 169512,
+   "max": 188162,
+   "min": 17581
+  },
+  "startup_prepare_ns_per_event": {
+   "n": 159,
+   "p50": 3275348,
+   "p90": 8872107,
+   "p99": 12699111,
+   "max": 12771276,
+   "min": 382090
+  },
+  "alignment": {
+   "all_wei_equal_true": 123,
+   "false": 0,
+   "not_comparable": 3
+  },
+  "cache_miss_events": 12
+ }
+}

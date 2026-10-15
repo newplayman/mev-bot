@@ -1126,3 +1126,11 @@
 - 2026-10-15T21:43:17.730326+00:00 T283：第一档agy2 gemini-3.8-flash effort high第1次实际7055，specSHA80d31ccf1344d2255d7996d5bec633f5bc9cff03654f3c2eb7ceb666c9006fa1，ROOT/data2/liq-stageb-k1-state-tax-capture-20261015T214157Z。家庭归档补采50N−1+9receipt+税证据，≤5rps/固定块/30s健康闸，税未知fail-closed，原响应SHA保留。 原B冻结，不重复派C作者，不签发。
 
 - 2026-10-15T21:43:17.730326+00:00 T284：C清单增补SHAc2a2c61a9b237295859cb6fa3fe34463127a6b2a75965ff0442d0eadac5634e2，REVM storage脏池/连续prefix/税无证据fail-closed/88770401未验证/>1%复核/只停本PID留证；C作者一级负责，未部署不新连。
+
+- 2026-10-15T22:03:59.553836+00:00 T285：T282第一档agy2 high首轮7048已核reviewfe97771c，244产物/15源同、原28/16测试stdout核，M1/M2离线ACCEPT。原55/42/42/17/13及p50251.289/max337.329us根对账；41对齐指同A输入金额，88770401未验。M3税/状态缺口保留，不把复核建议“全50/V4齐”擅自加成C总闸。C前置另审/连续块新补采接续。
+
+- 2026-10-15T22:06:35.196823+00:00 T286：档1第1次agy2 gemini-3.8-flash effort high实际23416，specSHA6f720a3d65cd0070659ab3cc1a6c9b776781e92bc6ca9a5ac009360d40651b48，ROOT/data2/liq-stagec-prep-independent-high-20261015T220526Z。非作者审C前置bc7e30d2，0新RPC。 0签发，一级另派WS作者，不重复。
+
+- 2026-10-15T22:06:35.196823+00:00 T287：档1第1次agy2 gemini-3.8-flash effort high实际23426，specSHAccbc2b859cf91ce2237cc42b3561b98d29be5d03ce24e2dd59a496efbc789ec8，ROOT/data2/liq-stagec-contiguous-family-capture-20261015T220526Z。T283追加独立连续块批，88142047..52 fullblock/receipts/逐tx prestate+父46账户/两池初态，仅家庭≤3rps/健康闸，原50K1/9receipt不重复。 0签发，一级另派WS作者，不重复。
+
+- 2026-10-15T22:06:35.196823+00:00 T288：C清单补充SHAc28307f1bdb11f93e913e999a3a6e6e43ee1176dd45b7120c2d9abebab5ed54a，offline-prep21would-send非实时，最终WS/binary一级另派；T28623416+T28723426在跑，T2837055原人口不重复，合计本线3+一级WS1≤4。0实盘新连/真实发送。

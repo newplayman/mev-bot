@@ -1,0 +1,193 @@
+{
+  "schema": "stageb-independent-review-v1",
+  "reviewer": "independent-high-reviewer-agy2",
+  "timestamp_utc": "2026-10-15T21:58:00Z",
+  "baseline": {
+    "ssh_host": "d3-111-claude",
+    "original_root": "/data2/liq-g2-stageb-20261015T211921Z",
+    "original_manifest_sha256": "5377539c637c763b7cb7a5aa543fcaf8df0005ad19074de24e485a47c875679c",
+    "original_root_sha_verified_before_after": true,
+    "independent_root": "/data2/liq-stageb-independent-high-20261015T214157Z"
+  },
+  "static_safety_and_prohibited_calls": {
+    "verdict": "ACCEPT",
+    "evidence": {
+      "rm_unlink_rmtree_os_remove_tempdir": "0 occurrences in tools/ and patches",
+      "wide_ps_calls": "0 occurrences (no ps aux, ps -ef, pgrep)",
+      "credential_leaks": "0 occurrences",
+      "private_key_read": "0 occurrences (only local synthetic test key)",
+      "signature_bytes_persisted": "0 occurrences (asserted in src/g2_stage_a_runtime.rs:556)"
+    }
+  },
+  "item_A_route_discovery_and_alignment": {
+    "verdict": "ACCEPT",
+    "file_lines": [
+      "rh_preexec/src/bin/m4_g1_stageb.rs:460-490",
+      "rh_preexec/src/bin/m4_g1_stageb.rs:580-620"
+    ],
+    "sources_sha256": "d64dc7086394989d3c519a99ffa3920addc4836cc02454055df76da6253852f5",
+    "route_id_given": false,
+    "discovery_mode": "independent V3->V2 cycle discovery from touched pool state",
+    "stage_a_alignment_true": 41,
+    "stage_a_alignment_false": 0,
+    "stage_a_alignment_not_comparable": 1,
+    "not_comparable_detail": {
+      "label": "b88770401",
+      "reason": "no stage-A reference quote (3% candidate unverified, zero profit credited, segregated)"
+    },
+    "slot_oracle_match_rate": "3/3 (100%)",
+    "boundary_distinction": "Production dirty pool = REVM written storage set since block start (Stage C scope); current run bounded by offline fixture proxy"
+  },
+  "item_B_golden_section_and_boundary_guards": {
+    "verdict": "ACCEPT",
+    "file_lines": [
+      "rh_discovery/src/quoter.rs:165-190",
+      "rh_discovery/src/quoter.rs:27-115",
+      "rh_discovery/src/traits.rs:21-45"
+    ],
+    "quoter_sha256": "7be12817216fe7d32d14eb43fc839672ad808f98de6c46d06025617973a30a21",
+    "traits_sha256": "e888ec05eaddd46eb03b1a2e8a5876fe1092e90974a93823963fe440eb69d8bf",
+    "golden_section_iterations": 48,
+    "precision_cutoff_wei": 1000000,
+    "discovery_search_ns": {
+      "p50": 251289,
+      "p90": 281588,
+      "p99": 337329,
+      "max": 337329,
+      "min": 179918,
+      "budget_limit_ns": 800000,
+      "over_limit_count": 0,
+      "truncated": false
+    },
+    "word_boundary_steps_semantics": "true = full tick stepping; false = single-tick/observed-window domain, fails closed with STATE_RANGE_INCOMPLETE on out-of-window",
+    "fail_closed_guards": {
+      "epoch_guard": "fail-closed",
+      "gap_reorg_guard": "fail-closed",
+      "arithmetic_overflow": "fail-closed",
+      "zero_amount": "fail-closed (error: Zero amount in)",
+      "unsupported_hook": "fail-closed",
+      "unknown_tax": "fail-closed"
+    }
+  },
+  "item_C_startup_staging_and_m2_counts": {
+    "verdict": "ACCEPT",
+    "file_lines": [
+      "rh_preexec/src/blockpack.rs:41-52",
+      "rh_preexec/src/blockpack.rs:871-930",
+      "rh_preexec/src/blockpack.rs:973-1045",
+      "rh_preexec/src/bin/m4_g1_stageb.rs:511-540"
+    ],
+    "blockpack_sha256": "ceb3d82271f64d0f87798bb6fe42a158cdb791554b46b136e867375ee9714e65",
+    "staging_mechanism": "thread_local RefCell STAGE holds (CacheDB, inspector); populated once during startup when STAGE_PREPARE=true, consumed once via .remove(&tag) during execution; no leakage across events or to future state",
+    "offline_vs_chain_boundary": "53 fixtures are independent reset parent states; startup preload does not establish multi-block incremental correctness",
+    "m2_event_counts": {
+      "total_events": 55,
+      "submitted": 42,
+      "distinct_blocks_submitted": 42,
+      "heavy_blocks_submitted_ge30tx": 17,
+      "rejected_total": 13,
+      "rejections_breakdown": {
+        "FAIL_CLOSED_PRE_SIGN|no_candidate_callback": 4,
+        "FAIL_CLOSED_PRE_SIGN|slot_oracle_not_3_of_3": 2,
+        "FAIL_CLOSED_PRE_EXEC|block_hash_mismatch_reorg_or_wrong_epoch": 1,
+        "FAIL_CLOSED_PRE_EXEC|trigger_raw_hash_mismatch_tx_not_in_block": 1,
+        "FAIL_CLOSED_AT_STAGE_A|token_accept:Boot": 1,
+        "FAIL_CLOSED_AT_STAGE_A|token_accept:Sequence": 1,
+        "FAIL_CLOSED_AT_STAGE_A|token_accept:Expired": 1,
+        "FAIL_CLOSED_PRE_SIGN|discovery_unknown": 1,
+        "FAIL_CLOSED_AT_STAGE_A|candidate_gate:Profit": 1
+      }
+    }
+  },
+  "item_D_primitives_lock_and_sigkill_reconciliation": {
+    "verdict": "ACCEPT",
+    "lockfile": {
+      "path": "rh_preexec/Cargo.lock",
+      "sha256": "8bb786b517160b43030ea28ff18503d933b0202cdba5f753c70d3abc6584a22b",
+      "third_party_package_delta": 0,
+      "diff": "only rh_discovery package entry and workspace dependency edge"
+    },
+    "stage_a_runtime_primitive": {
+      "path": "rh_preexec/src/g2_stage_a_runtime.rs",
+      "sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+      "verbatim_modified": false
+    },
+    "sigkill_matrix_4x3": {
+      "points": [
+        "pre_fdatasync",
+        "mid_write",
+        "post_fdatasync",
+        "post_submit"
+      ],
+      "runs_per_point": 3,
+      "total_falsifier_runs": 12,
+      "control_runs": 1,
+      "return_code_all_kills": -9,
+      "recovered_status": {
+        "pre_fdatasync": "UNKNOWN_REQUIRES_READONLY_RECONCILIATION, worker Stopped, 0 resend",
+        "mid_write": "recovery error Intent, worker Intent reject, 0 resend",
+        "post_fdatasync": "UNKNOWN_REQUIRES_READONLY_RECONCILIATION, worker Stopped, 0 resend",
+        "post_submit": "UNKNOWN_REQUIRES_READONLY_RECONCILIATION, worker Stopped, 0 additional resend"
+      },
+      "intent_dir_tampered": false
+    }
+  },
+  "item_E_invariants_and_independent_rerun": {
+    "verdict": "ACCEPT",
+    "class_a_invariants": {
+      "production_key_read": false,
+      "test_signature_persisted": false,
+      "exactly_once_fdatasync_before_submit": true,
+      "recovery_blocks_automatic_resend": true,
+      "token_and_lifecycle_locks_intact": true
+    },
+    "network_isolation": {
+      "strace_af_inet_count": 2,
+      "strace_af_inet_addresses": [
+        "127.0.0.1"
+      ],
+      "strace_af_unix_count": 47,
+      "strace_af_unix_path": "w/strace-b/uds/budget.sock",
+      "external_socket_calls": 0
+    },
+    "independent_rerun_in_new_root": {
+      "stage_a_release_tests": "28 passed / 0 failed (exit 0)",
+      "rh_discovery_tests": "16 passed / 0 failed (exit 0)",
+      "constraints": "nice 10, locked, offline, -j2, RSS<=4GiB"
+    }
+  },
+  "m3_evaluation": {
+    "verdict": "UNKNOWN",
+    "denominator": 53,
+    "evaluated_with_real_n_minus_1_state": 3,
+    "missing_state_unknown": 50,
+    "production_mode_evaluated": "3/3 UNSUPPORTED (token tax unknown, fail-closed)",
+    "diagnostic_mode_evaluated": "3/3 RECOVERED (exact pool set matched)",
+    "profit_discrepancy_evaluated": {
+      "0x05219cfc": {
+        "local_gross_wei": "263253425838538",
+        "winner_net_wei": "228637323823213",
+        "diff_wei": "+34616102015325"
+      },
+      "0x0fe27c39": {
+        "local_gross_wei": "17381296289503085",
+        "winner_net_wei": "6991829443455980",
+        "diff_wei": "+10389466846047105",
+        "ratio": 2.486,
+        "note": "local gross is 2.486x of winner net; unverified, zero profit credited"
+      },
+      "0x2c6e130f": {
+        "local_gross_wei": "270667548928679",
+        "winner_net_wei": "255165066036979",
+        "diff_wei": "+15502482891700"
+      }
+    },
+    "stage_c_gate_requirements": "\u8865\u9f50 50 \u4e2a\u7f3a\u5931 N-1 \u72b6\u6001 + \u4ee3\u5e01\u8f6c\u8d26\u7a0e\u8bc1\u636e + V4 \u771f\u5b9e\u72b6\u6001\u8bc4\u4f30"
+  },
+  "final_decision": {
+    "stage_b_merge_code_and_evidence": "ACCEPT",
+    "m1_m2_offline_milestones": "ACCEPT",
+    "m3_full_53_evaluation": "UNKNOWN (only 3/53 evaluated; 50 state missing; production tax unsupported)",
+    "stage_c_readiness": "BLOCKED_ON_STAGE_C_PREREQUISITES"
+  }
+}

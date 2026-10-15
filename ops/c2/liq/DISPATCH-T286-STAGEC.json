@@ -1,0 +1,19 @@
+{
+  "task": "T286",
+  "business_task": "stagec-prep-independent-high",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-prep-independent-high-20261015T220526Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-prep-independent-high-20261015T220526Z/evidence-20261015T220526Z",
+  "remote_root": "/data2/liq-stagec-prep-independent-high-20261015T220526Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-review-contiguous-20261015T220526Z/286",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-STAGEC-PREP-INDEPENDENT-HIGH-T286-20261015T220526Z.md",
+  "spec_sha256": "6f720a3d65cd0070659ab3cc1a6c9b776781e92bc6ca9a5ac009360d40651b48",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-review-contiguous-20261015T220526Z/286/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 23416,
+  "start_utc": "2026-10-15T22:05:46.572350+00:00"
+}

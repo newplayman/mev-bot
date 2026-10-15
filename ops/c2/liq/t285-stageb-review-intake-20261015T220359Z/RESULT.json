@@ -1,0 +1,173 @@
+{
+ "first_sentence": "只覆盖 1 条已验证路线，不代表快线可营利。",
+ "root": "/data2/liq-g2-stageb-20261015T211921Z",
+ "profile": "release",
+ "milestones": {
+  "M1": "DONE",
+  "M2": "DONE_WITH_LIMITS",
+  "M3": "PARTIAL_3_of_53_real_state"
+ },
+ "lock": {
+  "canonical_before": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+  "unified_after": "8bb786b517160b43030ea28ff18503d933b0202cdba5f753c70d3abc6584a22b",
+  "third_party_package_delta": 0,
+  "diff": "rh_discovery package entry + dependency edge only"
+ },
+ "m1": {
+  "event": "88142048",
+  "route_id_given": false,
+  "search_ns": [
+   280459,
+   252423,
+   278586
+  ],
+  "discovery_abi_oracle_ns": [
+   352151,
+   291250,
+   317833
+  ],
+  "limit_ns": 800000,
+  "stage_a_alignment_all_wei_equal": true,
+  "candidate_to_submit_begin_ns": [
+   1086982,
+   1142393,
+   1141455
+  ]
+ },
+ "m2_official": {
+  "counts": {
+   "events": 55,
+   "submitted": 42,
+   "outcomes": {
+    "SUBMITTED_LOCAL_STUB_ACKED|": 42,
+    "FAIL_CLOSED_PRE_SIGN|no_candidate_callback": 4,
+    "FAIL_CLOSED_PRE_SIGN|slot_oracle_not_3_of_3": 2,
+    "FAIL_CLOSED_PRE_EXEC|block_hash_mismatch_reorg_or_wrong_epoch": 1,
+    "FAIL_CLOSED_PRE_EXEC|trigger_raw_hash_mismatch_tx_not_in_block": 1,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Boot": 1,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Sequence": 1,
+    "FAIL_CLOSED_AT_STAGE_A|token_accept:Expired": 1,
+    "FAIL_CLOSED_PRE_SIGN|discovery_unknown": 1,
+    "FAIL_CLOSED_AT_STAGE_A|candidate_gate:Profit": 1
+   }
+  },
+  "distinct_blocks_submitted": 42,
+  "heavy_ge30tx_submitted": 17,
+  "distinct_blocks_executed": 48,
+  "alignment": {
+   "all_wei_equal_true": 41,
+   "false": 0,
+   "not_comparable": 1
+  },
+  "discovery_search_ns": {
+   "n": 42,
+   "p50": 251289,
+   "p90": 281588,
+   "p99": 337329,
+   "max": 337329,
+   "min": 179918
+  },
+  "discovery_plus_abi_incl_oracle_ns": {
+   "n": 42,
+   "p50": 291899,
+   "p90": 321402,
+   "p99": 404822,
+   "max": 404822,
+   "min": 220449
+  },
+  "candidate_to_submit_begin_ns": {
+   "n": 42,
+   "p50": 892014,
+   "p90": 957340,
+   "p99": 1365283,
+   "max": 1365283,
+   "min": 810392
+  },
+  "sign_and_recover_ns": {
+   "n": 42,
+   "p50": 371182,
+   "p90": 432580,
+   "p99": 707219,
+   "max": 707219,
+   "min": 361958
+  },
+  "submit_to_ack_ns": {
+   "n": 42,
+   "p50": 122524,
+   "p90": 184797,
+   "p99": 206133,
+   "max": 206133,
+   "min": 71932
+  },
+  "event_start_to_ack_ns": {
+   "n": 42,
+   "p50": 1773452,
+   "p90": 2171032,
+   "p99": 2602775,
+   "max": 2602775,
+   "min": 1528972
+  },
+  "steady_preload_ns": {
+   "n": 53,
+   "p50": 62676,
+   "p90": 117781,
+   "p99": 188162,
+   "max": 188162,
+   "min": 18798
+  },
+  "startup_prepare_ns_per_event": {
+   "n": 53,
+   "p50": 3384877,
+   "p90": 8818269,
+   "p99": 12328769,
+   "max": 12328769,
+   "min": 433757
+  }
+ },
+ "m2_pooled_repeats_n126_not_new_events": {
+  "discovery_search_ns": {
+   "n": 126,
+   "p50": 261601,
+   "p90": 289958,
+   "p99": 450260,
+   "max": 498931,
+   "min": 174969
+  },
+  "event_start_to_ack_ns": {
+   "n": 126,
+   "p50": 1739002,
+   "p90": 2182928,
+   "p99": 2678971,
+   "max": 4157298,
+   "min": 1509106
+  }
+ },
+ "m3": {
+  "exec_total": 53,
+  "real_state": 3,
+  "unknown_state_missing": 50,
+  "prod_unsupported": 3,
+  "diag_recovered": 3,
+  "diag_not_recovered": 0,
+  "diag_truncated": 0,
+  "diag_unknown": 0,
+  "new_rpc": 0,
+  "request_list": "/data2/liq-g2-stageb-20261015T211921Z/out/M3/k1_state_request_list.json"
+ },
+ "sigkill": {
+  "points": 4,
+  "runs_each": 3,
+  "all_ok": true
+ },
+ "tests": {
+  "stage_a_release": "28/28",
+  "rh_discovery": "15/15"
+ },
+ "strace": {
+  "non_loopback_inet": 0,
+  "af_inet": 2,
+  "af_unix": 47
+ },
+ "primitives_modified_this_round": false,
+ "g2_stage_a_runtime_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633"
+}

@@ -1,0 +1,16 @@
+{
+  "task": "T288",
+  "stage_b_nonauthor": "M1_M2_ACCEPT_T285; M3_PARTIAL",
+  "offline_C_root": "/data2/liq-g2-stagec-prep-20261015T214200Z",
+  "offline_C_manifest_sha256": "bc7e30d257e41e3314522de7d68206333db50dc0cb7fdc5cdb56868a0caeb057",
+  "C_review": "PENDING_T286",
+  "contiguous_inputs": "PENDING_T287",
+  "K1_tax_inputs": "PENDING_T283",
+  "actual_WS_author": "tier1 sonnet; do not duplicate",
+  "actual_shadow_binary_sha256": null,
+  "actual_C_argv": null,
+  "deployed": false,
+  "new_connections": 0,
+  "broadcast": 0,
+  "addendum_sha256": "c28307f1bdb11f93e913e999a3a6e6e43ee1176dd45b7120c2d9abebab5ed54a"
+}

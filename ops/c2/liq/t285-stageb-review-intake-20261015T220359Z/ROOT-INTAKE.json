@@ -1,0 +1,66 @@
+{
+  "task": "T285",
+  "utc": "2026-10-15T22:03:59.553836+00:00",
+  "verdict": {
+    "M1_M2_offline": "ACCEPT",
+    "M3": "PARTIAL_3_OF_53_TAX_UNKNOWN",
+    "C_continuous_realtime": "NOT_PROVEN"
+  },
+  "reviewer": {
+    "dispatch_pid": 7048,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "tier": 1,
+    "attempt": 1,
+    "process_returncode": "UNKNOWN",
+    "identity": "derived:agy-gemini-3.8-flash-high-pid7048-spec544d95df",
+    "author_identity": "T1 S sonnet third tier; independent reviewer is separately dispatched"
+  },
+  "original_files_sha256": {
+    "review.json": "fe97771ca492b26a5c2d17dd2102ddaa877128e4b3f17ab6c015d811e48fb915",
+    "REPORT-CN.md": "3d21ce4b14f3c5b156e8912b4537f8903bf42aba0225dc660677b98c339cb914",
+    "MANIFEST.json": "5377539c637c763b7cb7a5aa543fcaf8df0005ad19074de24e485a47c875679c",
+    "RESULT.json": "50859048c3cd0b88574572a0fe061500ac98f6c3f456db45f710fff6c3987dcc",
+    "STATS-B.json": "8a2db80583ea1a9867094fd236e4df9ec111b13943ff6f49e0946b1330dc2c31"
+  },
+  "root_checks": {
+    "baseline_manifest": "5377539c637c763b7cb7a5aa543fcaf8df0005ad19074de24e485a47c875679c",
+    "artifacts_verified": 244,
+    "artifact_bad": 0,
+    "source_pins_verified": 15,
+    "source_bad": 0,
+    "primitive_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+    "raw_events_path": "/data2/liq-g2-stageb-20261015T211921Z/out/RUN-M2-1/events.jsonl",
+    "raw_events_sha256": "73f0c61128d973051b5a9d938b2e4d344bfbe71e943d42e5d548dbab35253385",
+    "events": 55,
+    "submitted_loopback": 42,
+    "unique_submitted_blocks": 42,
+    "heavy30": 17,
+    "rejected": 13,
+    "search_p50_ns": 251289,
+    "search_max_ns": 337329,
+    "alignment_at_stage_a_amount_true": 41,
+    "alignment_false": 0,
+    "not_comparable": 1,
+    "unverified_block": 88770401,
+    "independent_test_stdout": {
+      "stage_a": {
+        "passed": 28,
+        "failed": 0,
+        "stdout_sha256": "da7765bafc810d5bf8f9ff807bb2c8885a4feffed489c4516ff89caa985df897"
+      },
+      "discovery": {
+        "passed": 16,
+        "failed": 0,
+        "stdout_sha256": "f209bacd8d03f449f7e1622798c3bd9c4b05cf59d7f0effaed11a6974005be08"
+      }
+    },
+    "profile": "release optimized in both stderr; no root test rerun"
+  },
+  "limits": [
+    "Wei alignment is quote alignment at the same Stage A input amount; optimized discovery input need not equal Stage A input.",
+    "Independent report adds requirement all50 state+V4 before C; this is reviewer recommendation, not new T1 gate. Only proven state/tax routes may be enabled; partial shadow coverage is explicit.",
+    "Review lacks standalone shell exit receipt for new test run; stdout shows all suites passed, do not invent rc0.",
+    "Unknown tax remains fail-closed; 88770401 and >1% anomalies excluded from verified profits."
+  ]
+}
