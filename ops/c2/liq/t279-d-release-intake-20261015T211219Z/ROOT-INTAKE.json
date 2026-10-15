@@ -1,0 +1,83 @@
+{
+  "task": "T279",
+  "utc": "2026-10-15T21:12:19.503742+00:00",
+  "review_process_returncode": "UNKNOWN",
+  "review_sha_checks": [
+    {
+      "path": "REPORT-CN.md",
+      "actual_sha256": "cc0911247ebb36014b8d337f9e06ba0bcb9e4f0e8f6e257c1eb6dbdc8575ebf6",
+      "expected_sha256": "cc0911247ebb36014b8d337f9e06ba0bcb9e4f0e8f6e257c1eb6dbdc8575ebf6",
+      "match": true
+    },
+    {
+      "path": "RECEIPT-CHECK.json",
+      "actual_sha256": "5b525245bd25f6bf4d0b017b0ee6a4ac85e73e1ec0ee2cb1f49f8f1df580cf9d",
+      "expected_sha256": "5b525245bd25f6bf4d0b017b0ee6a4ac85e73e1ec0ee2cb1f49f8f1df580cf9d",
+      "match": true
+    },
+    {
+      "path": "commands-audit.log",
+      "actual_sha256": "3f096f9c43b07785775939c4a5b7750dbc5e32a77563ca4cfe155c2e16a4161d",
+      "expected_sha256": "3f096f9c43b07785775939c4a5b7750dbc5e32a77563ca4cfe155c2e16a4161d",
+      "match": true
+    }
+  ],
+  "review_manifest_sha256": "2e465a242a7685a4c0ec7a9a5d0239845fd0229b7210f5be8e523b21f36fbed3",
+  "root_verdict": "ACCEPT_RELEASE_RECEIPT_ONLY_ENGINEERING_PARTIAL",
+  "d_frozen_root": "/data2/liq-g2-d-xhigh-20261015T195401Z/worktree-release-followup-20261015T204913Z",
+  "d_source_manifest": "/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/SOURCE-MANIFEST-release-followup.json",
+  "d_source_manifest_sha256": "db5bbca41d64348785c217ffaba5522290784974e7c5f4e68e381692ca95ed19",
+  "source_items_verified": 554,
+  "source_bad": 0,
+  "metrics": {
+    "profile": "release",
+    "unique_real_states": 3,
+    "warmup_calls": 15,
+    "steady_calls": 150,
+    "p50_us": 122.225,
+    "p90_us": 143.731,
+    "p99_us": 158.327,
+    "max_us": 162.082,
+    "status_counts": {
+      "Unsupported": 150
+    },
+    "unknown_state_count": 200,
+    "quote_failure_count": 200,
+    "candidate_semantics": "audit_only; candidates_found=0; audit_candidates exist; no production candidate acceptance"
+  },
+  "original_events_sha256": "0e1f4be7d35bf718f9d6c8e79757332aa97adc05937bd111b7ba53f736786c91",
+  "review_raw_citation_corrections": [
+    {
+      "line": 17,
+      "event_index": 0,
+      "review_claim_ns": 122709,
+      "actual_ns": 117992
+    },
+    {
+      "line": 18,
+      "event_index": 1,
+      "review_claim_ns": 125425,
+      "actual_ns": 126913
+    },
+    {
+      "line": 19,
+      "event_index": 2,
+      "review_claim_ns": 119923,
+      "actual_ns": 131385
+    }
+  ],
+  "limits": [
+    "Review original preserved; erroneous cited lines superseded by this root intake only.",
+    "800us passes only these executed audit calls; not successful executable candidates or K1 53 coverage.",
+    "50 EXEC states, 240 nonEXEC actual states and R5 recall remain UNKNOWN.",
+    "isolated lock d7cfe7c26ba6a22de7f1d724fdb9b75dd959f3d00f9f5ac18a2205b6eed8edef is not final shared lock.",
+    "release.exit.json empty; raw log EXIT_CODE=0/Exit status0/test1passed accepted with exit-observed metadata; helper PID not benchmark process PID.",
+    "Only original files/hashes and existing JSONL summarized. No cargo/test/benchmark/replay/newRPC/signing was executed by root intake."
+  ],
+  "stage_b_gate": {
+    "A1": "V2+V3 first increment and rediscover stage A V3→V2 route without route_id; exact wei comparison",
+    "A2_D": "RECEIPT_REVIEW_DONE_AND_ROOT_FROZEN",
+    "A2_S": "WAIT_T1_ACCEPT_NODELAY_SINGLE_WRITE_AND_S_MANIFEST",
+    "dispatch_allowed": false
+  }
+}

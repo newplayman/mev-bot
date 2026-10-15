@@ -1,0 +1,119 @@
+{
+  "task": "T276",
+  "business_task": "G2-D release receipt-only nonauthor review",
+  "review_created_at_utc": "2026-10-15T21:08:40Z",
+  "review_worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z",
+  "review_out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z/receipt-review-20261015T205935Z",
+  "new_review_artifacts": {
+    "REPORT-CN.md": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z/receipt-review-20261015T205935Z/REPORT-CN.md",
+      "sha256": "cc0911247ebb36014b8d337f9e06ba0bcb9e4f0e8f6e257c1eb6dbdc8575ebf6",
+      "lines": 37,
+      "max_lines_allowed": 60
+    },
+    "RECEIPT-CHECK.json": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z/receipt-review-20261015T205935Z/RECEIPT-CHECK.json",
+      "sha256": "5b525245bd25f6bf4d0b017b0ee6a4ac85e73e1ec0ee2cb1f49f8f1df580cf9d"
+    },
+    "commands-audit.log": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-d-release-receipt-review-20261015T205935Z/receipt-review-20261015T205935Z/commands-audit.log",
+      "sha256": "3f096f9c43b07785775939c4a5b7750dbc5e32a77563ca4cfe155c2e16a4161d"
+    }
+  },
+  "referenced_author_deliverable_artifacts": {
+    "host": "d3-111-claude",
+    "directory": "/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z",
+    "files": {
+      "INPUT-SHA256.json": {
+        "bytes": 36328,
+        "sha256": "9272d6a59796d2da48eb157761c7949147552f68a132276738f7630eef8d6b6d"
+      },
+      "REPORT-CN-ADDENDUM.md": {
+        "bytes": 546,
+        "sha256": "bfb5eb124c9840ec002ffd9c1b4ab71a44eb9f291d02fe371162482ceddad68b"
+      },
+      "REPORT-CN.md": {
+        "bytes": 8400,
+        "sha256": "0fd17fd52a547dc07bd4863332c06b026c154940d9e396689286c8a8449ce597"
+      },
+      "RESULT.json": {
+        "bytes": 5973,
+        "sha256": "5e039a7e088537ae3d50ea3b0067773ebe928c6fcc9075542ec4f45f399c5597"
+      },
+      "SOURCE-DIFF-release-followup.txt": {
+        "bytes": 8157,
+        "sha256": "734cfa0860e53578e4eef4ff0ed7f58940a242130be73ea0db2665e98bbdec37"
+      },
+      "SOURCE-MANIFEST-before-release.json": {
+        "bytes": 98804,
+        "sha256": "d49082ded9f20f1fbc32ede35da91809b1fdf1b5a4443122c53fcd8c94a03a11"
+      },
+      "SOURCE-MANIFEST-release-followup.json": {
+        "bytes": 101792,
+        "sha256": "db5bbca41d64348785c217ffaba5522290784974e7c5f4e68e381692ca95ed19"
+      },
+      "STARTED.json": {
+        "bytes": 1293,
+        "sha256": "cc0bef23f3a53a9465102f891bd9da07bcc3d378192d0281b23ff0215c5c563e"
+      },
+      "launch-release.sh": {
+        "bytes": 1798,
+        "sha256": "c41e83a55dba9c6feff9e669d24e3d441bb7ca565732c1d65e6a5e9996912274"
+      },
+      "release-command.txt": {
+        "bytes": 1006,
+        "sha256": "58b29b591e9956aabfca5853dd74d23ec3ba83a6513cba6ccd8996f56dcae9ce"
+      },
+      "release-events.jsonl": {
+        "bytes": 2787559,
+        "sha256": "0e1f4be7d35bf718f9d6c8e79757332aa97adc05937bd111b7ba53f736786c91"
+      },
+      "release.exit-observed.json": {
+        "bytes": 836,
+        "sha256": "bbbbe14a44fb11a659a195be9d0b7fa0ca1c669539d460daea8a887f1d6e70bf"
+      },
+      "release.exit.json": {
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "release.stdout-stderr.log": {
+        "bytes": 6106,
+        "sha256": "780a959cc2bb0d1f25acdea60e8a103ea7255b696a1dd9dfe301d5790538d979"
+      },
+      "run-release.sh": {
+        "bytes": 276,
+        "sha256": "70d488b6b7d56c4520c7578501d87f4799b2fc140e6459c947e02a039accb343"
+      },
+      "runner.pid": {
+        "bytes": 8,
+        "sha256": "7ba02195124ba7d35ebccf6be835c9f2dc700e329ac6e15875648065f944f9db"
+      }
+    },
+    "binary": {
+      "path": "/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/target/release/deps/release_followup_20261015-6e40fe47fd86182a",
+      "bytes": 1524104,
+      "sha256": "97b43c72b50a13815fb33d77f569e0562aacce9177d608e8e3ec88bb18f4293f"
+    },
+    "locks_and_baselines": {
+      "baseline_manifest_t236": "3a8588ad2cc8a243393f1043bf04966596c6b46e90da05fcbd019b2a527f55e0",
+      "canonical_public_lock": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+      "isolated_experiment_lock": {
+        "path": "/data2/liq-g2-d-xhigh-20261015T195401Z/worktree-release-followup-20261015T204913Z/rh_discovery/Cargo.lock",
+        "sha256": "d7cfe7c26ba6a22de7f1d724fdb9b75dd959f3d00f9f5ac18a2205b6eed8edef"
+      },
+      "fixture_sha256": "dd5a2aff98a60e8341f4e50e2531ef01ec4aac66f8c2d11cd9b6ff4382ce4fcd"
+    }
+  },
+  "referenced_controller_and_specs": {
+    "spec_t274_release": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-RELEASE-MEASUREMENT-FOLLOWUP-T274-20261015T204913Z.md",
+      "sha256": "356e15720ebfa3766b8c8265a2b1bdecf6791e8bae86984603b473a703de0797"
+    },
+    "spec_t276_receipt_review": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-D-RELEASE-RECEIPT-ONLY-REVIEW-T276-20261015T205935Z.md",
+      "sha256": "fa625db6bd206aa96fa83e0cffe3b51684970eaa177e66dccb8451eb3269c6eb"
+    },
+    "author_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-release-followup-20261015T204913Z",
+    "review_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-d-release-receipt-review-20261015T205935Z"
+  }
+}

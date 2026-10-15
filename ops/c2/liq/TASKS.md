@@ -1114,3 +1114,7 @@
 - 2026-10-15T21:06:39.762363+00:00 T277：T275第一档agy2 high第1次71797退出码UNKNOWN；根核manifest96bb2db5 27/27、来源17/17、28向量全PENDING/执行0，argv25元素21同4差；仅ACCEPT_DATA_ONLY，原verify0不冒生产测试PASS，旧REJECT/未来SHA不变。收据ops/c2/liq/t277-fixture-intake-20261015T210639Z；贴前0资金步骤。新一级S阶段A裁登记：11签发+52候选事件/常驻release c2s p50 .865/p99 1.02ms，SIGKILL4×3及12负例通过为一级抽核，未冒本线独核；NODELAY最窄修仍在途，D release收据T27677479在审。
 
 - 2026-10-15T21:07:48.782173+00:00 T278：一级新裁G2-S第三档阶段A收口及NODELAY最小修已登记；阶段B合流R1规格SHA47bf8c310c972a0f9772140652583c9ccf2f98ffa50d84415f0332f1c4979f7c已交一级待审，V2先行/现S单作者/公共lock/常驻增量/800us与10ms及20ms合同/真实网络UNKNOWN齐，不新派作者。S完整根manifest待补实，D T276在审，不冒齐备。
+
+- 2026-10-15T21:12:19.503742+00:00 T279：T276第一档agy2 high第1次77479退出UNKNOWN，3审查SHA同；根D冻结manifestdb5bbca4 554/554核同，release3状态150重复p50 122.225/max162.082us收据采信，仅audit Unsupported/实际candidate0不冒成功发现。独审3原行ns引用错根更正，汇总同；50EXEC/240非EXEC/R5/公共lock/网络仍缺。A2 S最小修及manifest未一级接收，暂不派B。
+
+- 2026-10-15T21:14:14.251092+00:00 T280：一级S NODELAY/单写ACCEPT已核消息；根S manifest37526912 65项/6源/binary全同，Ddb5bbca4 554项/收据核毕，A2_READY，报一级续派现S sonnet第三档。不另起作者。A1–A4新附录SHAc3224f10b567697bd147b7138458983feded62c212cf2aaf22f3b05d6602dbde：首增量V2+V3且重发现阶段A逐wei，B过审即C自家9642只读影子，D真实提交另规格；原47bf稿不改。

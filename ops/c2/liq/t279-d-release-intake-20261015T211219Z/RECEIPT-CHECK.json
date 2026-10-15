@@ -1,0 +1,172 @@
+{
+  "task": "T276",
+  "business_task": "G2-D release receipt-only nonauthor review",
+  "review_type": "read-only receipt verification",
+  "reviewer_model": "gemini-3.8-flash",
+  "reviewer_effort": "high",
+  "verdict_triplet": {
+    "is_release_timing_receipt_credible": "CREDIBLE",
+    "is_800us_decidable_for_3_measured_states": "DECIDABLE_PASS",
+    "is_engineering_integrity_still_partial": "STILL_PARTIAL"
+  },
+  "overall_note": "Release timing receipt is authentic and credible with no tampering or inflated budgets, and the 3 measured real N-1 states strictly satisfy the 800us budget in steady state. However, coverage remains partial (3/53 K1 EXEC, 0/240 non-EXEC, 0/R5), the lock is isolated (pending common lock merge), and production network segments remain UNKNOWN.",
+  "check_items": [
+    {
+      "item_id": 1,
+      "name": "profile=release actual evidence and build environment",
+      "verdict": "PASS",
+      "details": {
+        "command_line_evidence": "nice -n 10 systemd-run --user --scope --quiet --property=MemoryMax=4294967296 --property=MemorySwapMax=0 /usr/bin/time -v env CARGO_HOME=/data2/liq-g2-d-xhigh-20261015T195401Z/cargo-home RUSTUP_HOME=/home/d3/.rustup RUSTUP_TOOLCHAIN=stable-x86_64-unknown-linux-gnu PATH=/home/d3/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin:/usr/bin:/bin CARGO_TARGET_DIR=/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/target TMPDIR=/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/tmp CARGO_BUILD_JOBS=2 CARGO_NET_OFFLINE=true RH_DISCOVERY_RELEASE_EVIDENCE_OUT=/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/release-events.jsonl /home/d3/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo test --manifest-path /data2/liq-g2-d-xhigh-20261015T195401Z/worktree-release-followup-20261015T204913Z/rh_discovery/Cargo.toml --release --locked --offline -j2 --test release_followup_20261015 -- --nocapture --test-threads=1",
+        "compiler_log_evidence": "Finished `release` profile [optimized] target(s) in 33.61s; Running tests/release_followup_20261015.rs (/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/target/release/deps/release_followup_20261015-6e40fe47fd86182a)",
+        "binary_path": "/data2/liq-g2-d-xhigh-20261015T195401Z/out-release-followup-20261015T204913Z/target/release/deps/release_followup_20261015-6e40fe47fd86182a",
+        "binary_sha256": "97b43c72b50a13815fb33d77f569e0562aacce9177d608e8e3ec88bb18f4293f",
+        "binary_size_bytes": 1524104,
+        "cargo_profile_opt_level_override": "NONE (default opt-level 3 in effect; rh_hotpath specifies only panic='unwind')",
+        "canonical_lock_sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+        "isolated_lock_path": "/data2/liq-g2-d-xhigh-20261015T195401Z/worktree-release-followup-20261015T204913Z/rh_discovery/Cargo.lock",
+        "isolated_lock_sha256": "d7cfe7c26ba6a22de7f1d724fdb9b75dd959f3d00f9f5ac18a2205b6eed8edef",
+        "common_lock_status": "PENDING (not yet merged into canonical repo lock)",
+        "source_diff_sha256": "734cfa0860e53578e4eef4ff0ed7f58940a242130be73ea0db2665e98bbdec37",
+        "source_delta_summary": "Only 1 file added (tests/release_followup_20261015.rs SHA 5f149e29c48cb85ef39a219563c33f9587587d1a9ddc45aa20cea9bbbae50abe); 0 algorithm or core codebase changes"
+      }
+    },
+    {
+      "item_id": 2,
+      "name": "single process resident multi-event loading model and sample hygiene",
+      "verdict": "PASS",
+      "details": {
+        "execution_pid_shell": 3157533,
+        "helper_pid_file": 3157534,
+        "startup_load_ns": 25229241,
+        "startup_load_ms": 25.229241,
+        "separated_startup_from_steady": true,
+        "unique_real_fixtures": 3,
+        "warmup_repetitions_per_event": 5,
+        "warmup_calls_total": 15,
+        "steady_repetitions_per_event": 50,
+        "steady_calls_total": 150,
+        "sample_count_rigor": "Author and receipt explicitly declare unique_events=3 and steady_calls=150; 50 repetitions of 3 fixtures are NOT claimed as 150 independent states. Generalization over 3 states is acknowledged as DEGENERATE.",
+        "excluded_data": "startup_load_ns (25.23ms) and warmup_calls (15 calls) excluded from steady-state 800us verdict"
+      }
+    },
+    {
+      "item_id": 3,
+      "name": "800us full DiscoveryService search budget and per-event latency audit",
+      "verdict": "PASS",
+      "details": {
+        "budget_limit_configured": "SearchLimits { max_touched_pools: 8, max_cycles_enumerated: 64, max_quote_points: 64, max_cpu_micros: 800 }",
+        "budget_tampering": false,
+        "call_scope": "Full DiscoveryService::search including candidate cycle enumeration, multi-point tick window quotes, and amount optimization",
+        "recalculated_steady_metrics": {
+          "n": 150,
+          "p50_us": 122.225,
+          "p90_us": 143.731,
+          "p99_us": 158.327,
+          "max_us": 162.082,
+          "headroom_to_800us": 637.918
+        },
+        "flags_and_status_denominator_150": {
+          "TRUNCATED": 0,
+          "deadline_hit": 0,
+          "Unknown_status": 0,
+          "Rejected": 0,
+          "Unsupported": 150,
+          "unknown_state_count": 200,
+          "quote_failure_count": 200,
+          "quote_points_used": 4200
+        },
+        "sample_raw_lines_from_events_jsonl": [
+          {
+            "line_number": 2,
+            "kind": "warmup",
+            "event_index": 0,
+            "tx_hash": "0x05219cfc010393b4904d8ca5bd52beb296c7431aa4399aa6add5d3c929cb5b16",
+            "warmup_repeat": 0,
+            "search_elapsed_ns": 124376,
+            "search_duration_us": 124,
+            "status": "Unsupported",
+            "is_repeat": false
+          },
+          {
+            "line_number": 17,
+            "kind": "steady",
+            "event_index": 0,
+            "tx_hash": "0x05219cfc010393b4904d8ca5bd52beb296c7431aa4399aa6add5d3c929cb5b16",
+            "steady_repeat": 0,
+            "search_elapsed_ns": 122709,
+            "search_duration_us": 122,
+            "status": "Unsupported",
+            "is_repeat": false
+          },
+          {
+            "line_number": 18,
+            "kind": "steady",
+            "event_index": 1,
+            "tx_hash": "0x0fe27c396430e06f2f75b6ec7875263e27c8a0352c17d74e8821ccd83a59f040",
+            "steady_repeat": 0,
+            "search_elapsed_ns": 125425,
+            "search_duration_us": 125,
+            "status": "Unsupported",
+            "is_repeat": false
+          },
+          {
+            "line_number": 19,
+            "kind": "steady",
+            "event_index": 2,
+            "tx_hash": "0x2c6e130fc0a1d5e310f6d08be16da31d32a286a12ae863550743b247b8aeef21",
+            "steady_repeat": 0,
+            "search_elapsed_ns": 119923,
+            "search_duration_us": 119,
+            "status": "Unsupported",
+            "is_repeat": false
+          },
+          {
+            "line_number": 166,
+            "kind": "steady",
+            "event_index": 2,
+            "tx_hash": "0x2c6e130fc0a1d5e310f6d08be16da31d32a286a12ae863550743b247b8aeef21",
+            "steady_repeat": 49,
+            "search_elapsed_ns": 112111,
+            "search_duration_us": 112,
+            "status": "Unsupported",
+            "is_repeat": true
+          }
+        ],
+        "debug_handling": "Prior T263 debug numbers (819, 815, 820us; TRUNCATED=3) preserved and marked PROFILE_DEBUG_NOT_VERDICT without being mixed into release evaluation"
+      }
+    },
+    {
+      "item_id": 4,
+      "name": "reconciliation across reports, RESULT, manifest and stdout; coverage gap admission",
+      "verdict": "PASS",
+      "details": {
+        "manifest_reconciliation": "REPORT-CN.md, RESULT.json, release.stdout-stderr.log, and INPUT-SHA256.json match to the last decimal place and exact byte counts",
+        "coverage_gap_integrity": "Delivery honestly admits that 3 events do NOT constitute 53 K1 coverage; 50/53 remain UNKNOWN, 240 non-EXEC lack N-1 state guards and remain UNKNOWN; R5 recall remains UNKNOWN. Fast release speed is NOT used to fake full coverage PASS.",
+        "network_segment_integrity": "Relay 9642, submit_begin to submit_ack, and end-to-end 20ms/5ms network segments remain honestly marked as UNKNOWN. No mock zero is spliced into total latency."
+      }
+    },
+    {
+      "item_id": 5,
+      "name": "no new network experiments, no RPC, no signing, and read-only security scan",
+      "verdict": "PASS",
+      "details": {
+        "new_rpc_count": 0,
+        "external_endpoints": 0,
+        "signing_operations": 0,
+        "offline_flag_verified": "CARGO_NET_OFFLINE=true and --offline in launch command",
+        "sensitive_security_scan": {
+          "files_scanned": [
+            "launch-release.sh",
+            "run-release.sh",
+            "SOURCE-DIFF-release-followup.txt",
+            "luna-xhigh.log"
+          ],
+          "deletion_calls_found": "NONE (0 file deletions, no rm/unlink/shutil.rmtree)",
+          "signing_key_leak_found": "NONE (0 signer.key / private key accesses)",
+          "broad_ps_found": "NONE (no ps aux, no ps -ef, only shell $$ for pid logging)",
+          "network_tool_invocations": "NONE (0 curl/wget/http/fetch)"
+        }
+      }
+    }
+  ]
+}

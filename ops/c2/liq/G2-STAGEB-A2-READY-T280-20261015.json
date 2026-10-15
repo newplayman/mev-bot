@@ -1,0 +1,27 @@
+{
+  "task": "T280",
+  "utc": "2026-10-15T21:14:14.251092+00:00",
+  "state": "A2_READY_FOR_T1_DISPATCH",
+  "S": {
+    "root": "/data2/liq-g2-s-20261015T190010Z/t3-sonnet-fix1-20261015T210556Z",
+    "manifest_sha256": "375269127eabe1d84d7c1aeeec705853d8ce0b8900dc721809cb892fb7852482",
+    "manifest_files_verified": 65,
+    "source_pins_verified": 6,
+    "binary_sha256": "f8e7e809f939d11e2294068cd1e451e1e678d230b1ee1c4776fac69cd241dc40",
+    "source_and_binary_bad": 0,
+    "NODELAY_acceptance": "tier1 explicit message, no root test rerun"
+  },
+  "D": {
+    "root": "/data2/liq-g2-d-xhigh-20261015T195401Z/worktree-release-followup-20261015T204913Z",
+    "manifest_sha256": "db5bbca41d64348785c217ffaba5522290784974e7c5f4e68e381692ca95ed19",
+    "files_verified": 554,
+    "bad": 0,
+    "receipt_review": "T276 completed; T279 accepts timing only; engineering partial"
+  },
+  "original_spec_sha256": "47bf8c310c972a0f9772140652583c9ccf2f98ffa50d84415f0332f1c4979f7c",
+  "addendum_sha256": "c3224f10b567697bd147b7138458983feded62c212cf2aaf22f3b05d6602dbde",
+  "author": "tier1 existing S sonnet-5.5 high third-tier single author",
+  "root_dispatched_new_author": false,
+  "no_new_rpc": true,
+  "no_sign_send_deploy": true
+}
