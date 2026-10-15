@@ -35,3 +35,5 @@
 - 新消费阻断：冻结registry loader只认eth_getCode原件，对三参state override/52word批量返回没有入口。须窄适配真实batch证明，禁止把eth_call响应重标getCode或假造bytecode；范围见T274。
 - publicnode共享ban至2100仍原样，一级明确这是生产guard状态；archive误归类事实纳入晨间给用户本人决定，二级不改不删。S0 23:25Z仍processing为一级只读事实，不将旧stderr当新增封IP证据。
 - 原晨间三级盘点72072于600.89s被自有controller按期中止，仅worker.log 19字节error: interrupted，无REVIEW/SAMPLES/READINESS。此次独审不成立，root已有源码SHA/行证据保留；不把缺交付当业务修复失败，不为凑数重派。
+
+T273更新：非作者81083已交书面/独立脚本/三原raw切片；root新唯一路径机械open(x)复跑43正向判据通过，3样本及49两点hash事实C验收ACCEPT。只收敛codehash数字抽核缺口，fix3 adapter/t2版本/代理配置epoch/round/实时输入/新机全路径等前置不自动放行；见REPORT-T273。

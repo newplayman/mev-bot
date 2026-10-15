@@ -10,3 +10,5 @@
 - 新发现的消费接口阻断：cf73 scheme_a_registry.py:135/143/170只接受两参、单word普通eth_call，:242仅以eth_getCode raw生成code identity。本次三参批量hash原件不能直接塞入现有manifest，不能伪造method=eth_getCode。窄适配范围另交T274，不擅改业务码。
 - 非作者C抽核三地址/独立解码已派T273 agy2 high81083，当前在途，不冒充已审。root原始重算49对比/三样本见ROOT-RAW-RECHECK.json。
 - 原件 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t272-paid-extcodehash-zzuoxfy0；唯一实际命令、配置与工具SHA见SEAL-FINAL.json/START.json。已结束，2预算用满，不自动重跑。
+
+后续T273：非作者C三原raw抽核已实际交付并由root新路径复跑验收ACCEPT，仅两点runtime事实；原文中“在途”现由REPORT-T273更新，非fix3业务审或LIVE资格通过。
