@@ -1,0 +1,19 @@
+{
+  "label": "M4-REAL20-INVENTORY-CAPTURE-QUALITY-R2",
+  "stamp": "20261015T022643Z",
+  "model": "gemini-3.8-flash-high",
+  "reason": "首次质量失败：方向/trigger常量，24h上限与采集成本无原证；唯一high补实证+有限stage1采集器",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real20-capture-quality-20261015T022643Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real20-capture-quality-20261015T022643Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-REAL20-INVENTORY-CAPTURE-QUALITY-R2-20261015T022643Z.md",
+  "wrapper_pid": 54197,
+  "actual_executor_pid": 54204,
+  "start_utc": "2026-10-15T02:26:43.234522+00:00",
+  "deadline_utc": "2026-10-15T02:44:43.234522+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    54208,
+    54209
+  ],
+  "hard_guard_pid": 54210
+}
