@@ -1,0 +1,16 @@
+{
+  "task": "T236",
+  "model": "gpt-6-luna",
+  "reasoning": "high",
+  "wrapper_pid": 2191673,
+  "executor_pid": 2191679,
+  "start_utc": "2026-10-15T18:10:03.083138+00:00",
+  "root": "/data2/liq-g2-stage-a-20261015T181100Z",
+  "resource": "nice10 / RSS<=4GiB / cargo-j2 / AMD-data2 only",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-STAGE-A-CODEX-LUNA-HIGH-T236-20261015T180900Z.md",
+  "spec_sha256": "50d10f2d8c14af6a7fd6939ab552ba70f8cf1c0f801185642d4d80d8e192db24",
+  "accepted_spec_sha256": "7857eb3280ba2ba191d117932ff249d86ce2061b9b586e5153a050a2a0b23583",
+  "local_job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-stage-a-dispatch-20261015T181100Z",
+  "host": "d3-111-claude",
+  "new_rpc": 0
+}

@@ -1,0 +1,17 @@
+{
+  "old": [
+    {
+      "pid": 22271,
+      "safe_ps": "22271 Fri Oct 16 02:11:47 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "stopped_own_reminder": true
+    },
+    {
+      "pid": 22272,
+      "safe_ps": "22272 Fri Oct 16 02:11:47 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "stopped_own_reminder": true
+    }
+  ],
+  "exit_guard_pid": 25530,
+  "checkpoint_guard_pid": 25531,
+  "reason": "correct codex executor identity in notifications; do not label luna as agy"
+}

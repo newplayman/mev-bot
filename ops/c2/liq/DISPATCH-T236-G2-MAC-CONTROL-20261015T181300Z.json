@@ -1,0 +1,18 @@
+{
+  "label": "RH-G2-STAGEA-LUNA-HIGH-T236",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-g2-stagea-luna-high-20261015T181300Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-G2-STAGE-A-CODEX-LUNA-HIGH-T236-AMDONLY-20261015T181300Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/g2-stage-a-dispatch-20261015T181100Z/mac-controller",
+  "remote_root": "/data2/liq-g2-stage-a-macctl-20261015T181300Z",
+  "task": "T236",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "actual_executor_pid": 22270,
+  "launcher_pid": 22269,
+  "start_utc": "2026-10-15T18:11:47.957963+00:00",
+  "checkpoint_utc": "2026-10-15T18:29:47.957963+00:00",
+  "spec_sha256": "5b5fd9b490bb5cb6f95c8812e47d18bdddefcaa9a88b4f8b4ea344e9d5957125",
+  "reason": "一级18:04准codex-exec；AMD原CLI账号模型不支持、未写码；纠正为本线既有Mac控制面，工程只AMD/data2",
+  "exit_guard_pid": 22271,
+  "deadline_guard_pid": 22272
+}

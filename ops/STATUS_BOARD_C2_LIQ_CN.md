@@ -418,3 +418,5 @@
 - 2026-10-15T18:00:17.476945+00:00 T231–234：R5 high99679/T045独审high99761/T044独审high99847均0B空退出，OUT0，不验收；原因UNKNOWN。唯一同账号high延迟重试scheduler6992至18:14:19Z，旧6提醒knownPID+lstart停。R5输入320源/312raw SHA核；G2 spec7857eb32交一级审后再codex-exec，未派。0链RPC/签发。
 
 - 2026-10-15T18:03:17.750806+00:00 T235：一级18:01 T045唯一权威两全SHA真核；T046 SUPERSEDED-WRONG-BASELINE标记保留。三个旧high均退出0件，T232原本正确钉T045、T233查实际旧导入、T231非冒烟。重试spec新权威绑定，旧scheduler6992核停→11255，同18:14:19Z唯一high重试；不重写候选、不指令t2。REPORT-T235。
+
+- 2026-10-15T18:14:59.026772+00:00 T236/237/238：一级G2四修正已进spec，luna high actual22270（Mac控制面，工程仅AMD/data2/nice10/4GiB/j2）/退出25530/check25531至18:29:47Z；AMD旧CLI模型400失败原件留，未写码。一级三题已转Sonnet，pending agy11255于18:06核停，不重复。T045 F1F2F5/F4同当前46a7/786源增量作者luna25097/guards25098/25099至18:31:45Z；F3不动，修后一级派审。两作者在跑，0真签发。

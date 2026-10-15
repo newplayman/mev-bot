@@ -1,0 +1,19 @@
+{
+  "label": "RH-T045-F1F2F5-NARROW-LUNA-T238",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T045-F1F2F5-NARROW-LUNA-T238-20261015T181400Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t045-f1f2f5-luna-20261015T181400Z/controller",
+  "remote_root": "NOT_USED_OFFLINE_ONLY",
+  "task": "T238",
+  "model": "gpt-6-luna",
+  "reasoning_effort": "high",
+  "actual_executor_pid": 25097,
+  "launcher_pid": 25096,
+  "start_utc": "2026-10-15T18:13:45.352847+00:00",
+  "checkpoint_utc": "2026-10-15T18:31:45.352847+00:00",
+  "spec_sha256": "f42bc40618ed7a4968b568556921abdfb6106756a2694cdb19b111e98677041b",
+  "reason": "一级18:12裁F1/F2/F5+F4；当前T045上增量，F3禁改；资金路径luna high窄修",
+  "exit_guard_pid": 25098,
+  "deadline_guard_pid": 25099,
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z"
+}
