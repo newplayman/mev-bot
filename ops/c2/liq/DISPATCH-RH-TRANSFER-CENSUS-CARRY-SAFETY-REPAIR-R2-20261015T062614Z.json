@@ -1,0 +1,18 @@
+{
+  "label": "RH-TRANSFER-CENSUS-CARRY-SAFETY-REPAIR-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 46331,
+  "wrapper_pid": 46322,
+  "guards": [
+    46335,
+    46336
+  ],
+  "hard_guard_pid": 46337,
+  "deadline_utc": "2026-10-15T06:44:14.967794+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-transfer-carry-r2-20261015T062614Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-transfer-carry-r2-20261015T062614Z/evidence-20261015T062614Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-transfer-carry-r2-20261015T062614Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-TRANSFER-CENSUS-CARRY-SAFETY-REPAIR-R2-20261015T062614Z.md",
+  "rpc_budget": 0,
+  "reason": "重要唯一质量R2/独审按用户令high；非资金不luna"
+}

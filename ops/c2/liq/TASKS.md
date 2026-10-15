@@ -786,3 +786,5 @@
 - 2026-10-15T06:12:05.641336+00:00 T135：一级06:09新全Transfer净流入口径，agy high collector36309(5min先交代码)+analyzer36364，至06:29:25Z，各exit/deadline/hard守护齐；原窗口383954不变，池身份照跑，worker0RPC/SSH。新实际采集待root核后亲起/data2/5rps/4GiB，先协调家庭总20rps/8GiB；M4/UTC并行，已知最多4<=4。原生ETH/主体/gas未知单列，0feed/签发。REPORT-T135。
 
 - 2026-10-15T06:18:32.200726+00:00 T136：21142十三SHA/mock0部分验后root真家庭81RPC/27930B，M4总469/71569816B。真新四packet同75d2 release/CPU Xeon E5-2686v4：4×cache0/receipt差0/槽3匹配/连续1.452–1.662ms；4<20暂不判总G1，不拼老1进同SHA样本。新非作者agy high40319至06:35:26Z核81raw/oracle隔离/末毛利差1raw_token1；Transfer36309/36364与UTC31706并行上限4，0官方feed/真钱签发。REPORT-T136。
+
+- 2026-10-15T06:28:32.654278+00:00 T137：Transfer真family/data2 actual3029000/ticks42830222已06:20:39起，06:27覆盖86000块/832123 ERC20+24744ERC721/75新logic，首body10.55MB/idSHA全同；原4GiB帽预计不足，new唯一high carry-R2 46331至06:44规划总raw16GiB/原90min不reset，未运行中改源。UTC harness31706真11SHA/mock8+1核，新增high独审46379至06:44，实际fund0/48；M4 high40319与Transfer分析36364并行共4<=4。0feed/真钱签发；REPORT-T137。

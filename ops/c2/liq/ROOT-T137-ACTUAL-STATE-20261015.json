@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-15T06:28:32.654278+00:00",
+  "transfer_remote": "/data2/liq-rh-transfer-census-20261015T062031Z",
+  "transfer_pid": 3029000,
+  "startticks": "42830222",
+  "boot_id": "00916f63-efcb-478c-8752-09755915e936",
+  "transfer_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-transfer-census-actual-20261015T062031Z",
+  "transfer_raw_current_cap": 4294967296,
+  "planned_carry_raw_total_cap": 17179869184,
+  "whole_capture_deadline": "2026-10-15T07:50:39Z",
+  "carry_model_pid": 46331,
+  "harness_review_pid": 46379,
+  "m4_review_pid": 40319,
+  "analysis_pid": 36364,
+  "funding_actual_new_rpc": 0
+}
