@@ -1120,3 +1120,9 @@
 - 2026-10-15T21:14:14.251092+00:00 T280：一级S NODELAY/单写ACCEPT已核消息；根S manifest37526912 65项/6源/binary全同，Ddb5bbca4 554项/收据核毕，A2_READY，报一级续派现S sonnet第三档。不另起作者。A1–A4新附录SHAc3224f10b567697bd147b7138458983feded62c212cf2aaf22f3b05d6602dbde：首增量V2+V3且重发现阶段A逐wei，B过审即C自家9642只读影子，D真实提交另规格；原47bf稿不改。
 
 - 2026-10-15T21:17:51.643020+00:00 T281：一级已派阶段B现S作者sonnet第三档120min，本线勿重复。阶段C清单已备ops/c2/liq/g2-stagec-readonly-checklist-t281-20261015T211751Z SHAc73eede4aea015955214eb0298257ea1c6853dcad09f5537d8b9ee07f5b640f5：B非作者过审后实盘机冻结release/自家9642/合成key/0提交/连接账本，真实CLI与新SHA待B保留null。0上传/新连接/服务动作；官方ACK/到达钟证缺则UNKNOWN。
+
+- 2026-10-15T21:43:17.730326+00:00 T282：第一档agy2 gemini-3.8-flash effort high第1次实际7048，specSHA544d95dfc15b57250c1a0e0fe6f3626e07621bc863af7d82880bec5cd8ff61a3，ROOT/data2/liq-stageb-independent-high-20261015T214157Z。非作者审B diff/黄金分割48/word boundary/预载语义/lock/原语，0新RPC。 原B冻结，不重复派C作者，不签发。
+
+- 2026-10-15T21:43:17.730326+00:00 T283：第一档agy2 gemini-3.8-flash effort high第1次实际7055，specSHA80d31ccf1344d2255d7996d5bec633f5bc9cff03654f3c2eb7ceb666c9006fa1，ROOT/data2/liq-stageb-k1-state-tax-capture-20261015T214157Z。家庭归档补采50N−1+9receipt+税证据，≤5rps/固定块/30s健康闸，税未知fail-closed，原响应SHA保留。 原B冻结，不重复派C作者，不签发。
+
+- 2026-10-15T21:43:17.730326+00:00 T284：C清单增补SHAc2a2c61a9b237295859cb6fa3fe34463127a6b2a75965ff0442d0eadac5634e2，REVM storage脏池/连续prefix/税无证据fail-closed/88770401未验证/>1%复核/只停本PID留证；C作者一级负责，未部署不新连。

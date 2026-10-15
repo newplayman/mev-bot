@@ -1,0 +1,19 @@
+{
+  "task": "T283",
+  "business_task": "stageb-k1-state-tax-capture",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stageb-k1-state-tax-capture-20261015T214157Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stageb-k1-state-tax-capture-20261015T214157Z/evidence-20261015T214157Z",
+  "remote_root": "/data2/liq-stageb-k1-state-tax-capture-20261015T214157Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stageb-audit-capture-20261015T214157Z/283",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-STAGEB-K1-STATE-TAX-CAPTURE-T283-20261015T214157Z.md",
+  "spec_sha256": "80d31ccf1344d2255d7996d5bec633f5bc9cff03654f3c2eb7ceb666c9006fa1",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stageb-audit-capture-20261015T214157Z/283/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 7055,
+  "start_utc": "2026-10-15T21:42:19.154397+00:00"
+}

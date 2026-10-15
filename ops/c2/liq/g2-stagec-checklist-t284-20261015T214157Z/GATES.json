@@ -1,0 +1,18 @@
+{
+  "task": "T284",
+  "state": "PREPARED_NOT_DEPLOYED",
+  "B_root": "/data2/liq-g2-stageb-20261015T211921Z",
+  "B_manifest_sha256": "5377539c637c763b7cb7a5aa543fcaf8df0005ad19074de24e485a47c875679c",
+  "B_nonauthor_review": "PENDING_T282",
+  "M3": "PARTIAL; T283 collecting",
+  "C_root": null,
+  "C_release_binary_sha256": null,
+  "C_argv": null,
+  "dirty_pool_semantics": "REVM storage writes since last search",
+  "unknown_tax_action": "FAIL_CLOSED",
+  "unverified_block": 88770401,
+  "abnormal_gross_rate_threshold": ">1% manual review",
+  "no_submission": true,
+  "not_started": true,
+  "checklist_sha256": "c2a2c61a9b237295859cb6fa3fe34463127a6b2a75965ff0442d0eadac5634e2"
+}

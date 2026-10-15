@@ -1,0 +1,19 @@
+{
+  "task": "T282",
+  "business_task": "stageb-independent-high",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stageb-independent-high-20261015T214157Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stageb-independent-high-20261015T214157Z/evidence-20261015T214157Z",
+  "remote_root": "/data2/liq-stageb-independent-high-20261015T214157Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stageb-audit-capture-20261015T214157Z/282",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-STAGEB-INDEPENDENT-HIGH-T282-20261015T214157Z.md",
+  "spec_sha256": "544d95dfc15b57250c1a0e0fe6f3626e07621bc863af7d82880bec5cd8ff61a3",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stageb-audit-capture-20261015T214157Z/282/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 7048,
+  "start_utc": "2026-10-15T21:42:19.130786+00:00"
+}
