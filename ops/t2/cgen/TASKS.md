@@ -112,3 +112,5 @@
 - T136 2026-10-15T00:37:07.783949+00:00 [ESCALATE] A第二候选e58dbc/8b4原120+7matrix核，反例7/32已拒；净14target超因边界完整保。新diff独立medium83342/guard83340/wake83341单槽/0RPC，scope截止值/消费边界/clock/smoke；R5209/dry24未動。
 
 - T137 2026-10-15T00:43:15.029780+00:00 [ESCALATE] A两轮PARTIAL：delta83342实8符合，但monoRTT7/wall1仍PASS，顶层PASS否；3line未应用稿交一级新scope裁。next全readonly budget/input agymedium87241/guard87239/wake872400RPC/单槽；R5209/dry24未动。
+
+- T138 2026-10-15T00:45:52.318727+00:00 [DONE] 一级仅monoRTT1line裁已登记，新SPEC ready/QUEUE单槽；禁止两个smoke豁免。budget87241仍跑/双wake守，结束即原luna 1line，不冒称已派，R5209/dry24未动。
