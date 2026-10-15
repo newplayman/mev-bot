@@ -118,3 +118,5 @@
 - T139 2026-10-15T00:49:40.850371+00:00 [BLOCKED] budget87241SSL EOF/grpc2 exit3无产物/上界UNKNOWN，medium networkretry1后排；获批monoRTT1line原luna已实际followup/10min/watch92070，严禁smoke两豁免，本线1/R5209/dry24未動。
 
 - T140 2026-10-15T00:53:48.847875+00:00 [DONE] 原件56d57d/b158唯一+1/-1已核/120+作者10case原测；新singleline独立medium94649/guard94647/wake946480RPC/单槽，未四验。budget networkretry1后排，最后R5209/dry24未用。
+
+- T141 2026-10-15T00:58:22.616317+00:00 [DONE] mono1line独立94649 REJECT/PASS/PASS实际RTT7/5/1核，diff仅此scope接受/完整four未知；预算networkretry1 medium97248/guard97246/wake97247实际单槽0RPC，最后R5209/dry24未用，真实输入阻断未消。
