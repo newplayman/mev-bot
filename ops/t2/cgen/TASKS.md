@@ -246,3 +246,5 @@
 - T203：[DONE] 一级更正driver仅hash，非作者high53818新8dfa实际14/14+3raw/告警/startup stop一次，T202 B撤回/窄修离线PASS；试跑审阅包已落，observer停待用户批准。assembler51003仅6fixture通过/真C0。下一修后全函数0RPC trace high57576/57575至10:16:07Z，单槽、不改钱码、不用24。
 
 - T204：[BLOCKED] 修后trace57576实因自造fixture缺rpc_endpoints/oracle，未到readonly，sign/send=-1应UNKNOWN，拒real barrier/零请求全预算判词。第二质量high61134/61133至10:20:31Z，OUT DATA/s1-post-routefix-trace-r2-dhvb7r6x，只修fixture不修钱码，2轮封顶/24封存/0生产RPC。
+
+- T205：[BLOCKED] 修后trace第二61134 probe exit1/局部0请求，fixture缺chain_id与cache monitor状态，原gate拒；全预算UNKNOWN/24不动。两轮PARTIAL收口不第三同spec、不改钱码。controller14/14与assembler6fixture保留；试跑用户待批/observer停，本线agy0不凑数。
