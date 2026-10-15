@@ -1,0 +1,21 @@
+{
+  "task": "T281",
+  "state": "PREPARED_NOT_DEPLOYED",
+  "stage_b_owner": "tier1 existing S sonnet third tier; do not duplicate",
+  "stage_b_deadline_minutes": 120,
+  "prerequisite": "B nonauthor ACCEPT and pinned release artifact",
+  "future_host": "ubuntu@18.188.1.151",
+  "future_input": "ws://172.31.20.134:9642",
+  "release_binary_sha256": null,
+  "source_manifest_sha256": null,
+  "shared_lock_sha256": null,
+  "readonly_command": null,
+  "synthetic_key_only": true,
+  "submission_allowed": false,
+  "official_feed_allowed": false,
+  "network_opened_this_task": false,
+  "stage_d": "separate specification and user t2 authorization",
+  "files": {
+    "CHECKLIST-CN.md": "c73eede4aea015955214eb0298257ea1c6853dcad09f5537d8b9ee07f5b640f5"
+  }
+}
