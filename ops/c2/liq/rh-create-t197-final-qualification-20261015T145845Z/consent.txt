@@ -1,0 +1,27 @@
+同意按本人已贴 RH 常设 R2 信封（SHA 5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b），使用 T197 冻结发送器 ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b、源清单 1066ceb6494438d39da80db4f280fd9a0192908a149da2bb04e6dfbcaf975642、runtime-config 257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1、CREATE 资格 manifest ada38e608ea25b0d15087b798092c779b394f936e0ab8c75621c1a687d98acd5，仅由 t2-liq 依下列精确 live 命令执行 RH 4663 的一笔 CREATE，value=0，部署者及 owner=0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A；initcode SHA 789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d。沿用 R2 窗口至 2026-10-21T19:38:20Z 和全部 wei 闸：CREATE≤300000000000000、UTC日≤1000000000000000、信封累计≤2000000000000000、余额底线400000000000000；仅 rh_official 单路由，签前同 SHA 现取 latest 核 nonce/余额/baseFee，maxFee=min(准备maxFee,3×latest baseFee) 且≥latest baseFee，重核所有费用帽；bootstrap proof 60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b 只在2026-10-16T00:00Z前及nonce318/余额绑定仍有效时使用。发送预算余31不扩大；UNKNOWN/失败/预算耗尽即停，不重试不回退不重发，发后待只读对账。至少15块确认后核 getCode SHA=adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4、owner=部署者、PoolManager正确，并核nonce恰+1、余额差=gasUsed×effectiveGasPrice及账本收尾。以下只读命令与 live 命令除 --mode、--ledger、--lock 外逐字一致；只读录制回放不是当前链上状态预飞，实际签发必须走发送器现核，不使用回放适配器。
+
+工作目录：/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z
+
+已验证readonly命令：
+/home/ubuntu/probe_venv/bin/python3 /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/create_entrypoint.py \
+  --mode readonly \
+  --stage create \
+  --out /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution \
+  --bootstrap-dir /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/bootstrap-dir \
+  --bundle /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/manifest.json \
+  --authorization /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md \
+  --key-file /home/ubuntu/rh/secrets/probe_key \
+  --ledger /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-ledger.jsonl \
+  --lock /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-wallet.lock
+
+待授权live命令：
+/home/ubuntu/probe_venv/bin/python3 /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/create_entrypoint.py \
+  --mode live \
+  --stage create \
+  --out /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution \
+  --bootstrap-dir /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/bootstrap-dir \
+  --bundle /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/manifest.json \
+  --authorization /home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md \
+  --key-file /home/ubuntu/rh/secrets/probe_key \
+  --ledger /home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl \
+  --lock /home/ubuntu/ohio_research/probe-wallet.lock

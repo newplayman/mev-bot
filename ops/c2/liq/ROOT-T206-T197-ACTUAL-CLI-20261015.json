@@ -1,0 +1,102 @@
+{
+  "tag": "ACTUAL_SENDER_RECORDED_CLI_PASS",
+  "utc": "2026-10-15T15:21:18.485104+00:00",
+  "actual_host": "ubuntu@18.188.1.151",
+  "evidence_directory": "ops/c2/liq/rh-create-t197-actual-cli-evidence-20261015T152118Z",
+  "evidence_index_sha256": "f369a358ad8d725c06422f3b8137ea80ac4498335aabb7f7acabd448aa99535b",
+  "files_verified": 72,
+  "summary": {
+    "status": "PASS",
+    "checks": {
+      "exit_zero": true,
+      "qualification_accept": true,
+      "bootstrap_pass": true,
+      "genesis_pass": true,
+      "raw15": true,
+      "unchanged": true,
+      "gates": true,
+      "boundary": true,
+      "no_key_socket_flock": true,
+      "no_side_effects": true
+    },
+    "guard": {
+      "event": "guard_summary",
+      "flock_attempts": 0,
+      "key_read_attempts": 0,
+      "new_chain_rpc": 0,
+      "socket_attempts": 0
+    },
+    "recorded_rpc": 15,
+    "new_chain_rpc": 0,
+    "sender_budget_remaining": 31,
+    "command": [
+      "/home/ubuntu/probe_venv/bin/python3",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/create_entrypoint.py",
+      "--mode",
+      "readonly",
+      "--stage",
+      "create",
+      "--out",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution",
+      "--bootstrap-dir",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/bootstrap-dir",
+      "--bundle",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/manifest.json",
+      "--authorization",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+      "--key-file",
+      "/home/ubuntu/rh/secrets/probe_key",
+      "--ledger",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-ledger.jsonl",
+      "--lock",
+      "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-wallet.lock"
+    ],
+    "cwd": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z",
+    "interpreter": "/home/ubuntu/probe_venv/bin/python3",
+    "source_index_files": 160,
+    "cli_status_label": "DATA_READY_QUALIFICATION_BLOCKED",
+    "scope": "actual sender host, exact frozen CLI, recorded T178 raw replay, all sockets denied; not current-chain preflight and not user authorization",
+    "same_out_path_freed_by_retained_rename": true
+  },
+  "actual_qualification": {
+    "provenance": [
+      {
+        "art_git_commit": "49ef5c2cbadfea9453034342d31ea0e0d116e57f",
+        "art_review_path": "ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/review.json",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/dispatch.json",
+        "executor_dispatch_sha256": "e01d61dd948ca75230506e24055540c8d9c80e8aebd07c6b90691f70dca273ee",
+        "executor_output_path": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/executor-output.log",
+        "executor_output_sha256": "803c26db3be2008808db5a61c8a5560a006f52bf414149989722a79eb8b05ed1",
+        "executor_pid": 77245,
+        "review_sha256": "bbec9a27f4d58e17a10fa36615e4257fe1572f3f93bd28f0ed9c2e8308469ea8",
+        "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid77245-dispatchfe1e9e947ce398d7"
+      },
+      {
+        "art_git_commit": "5014294cd496757d86b8e5100e5a6c10128527ed",
+        "art_review_path": "ops/c2/liq/reviews/T1-CREATE-LEVEL1-T197-20261015T145559Z/review.json",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/reviews/T1-CREATE-LEVEL1-T197-20261015T145559Z/dispatch.json",
+        "executor_dispatch_sha256": "887fdbc6217fb4545673aab387d79f08a553c39452221c47de26cc1c03ee1aae",
+        "executor_output_path": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/reviews/T1-CREATE-LEVEL1-T197-20261015T145559Z/level1-verify-output.json",
+        "executor_output_sha256": "0cc7a8fb31ffc55a6a9593925605a69c6a476548f8226f76e8542a667bef437a",
+        "executor_pid": 91479,
+        "review_sha256": "de24fac7c0f3558094759fda14aad7ad06e4d8da8ca20daf0dea2f4652a55465",
+        "reviewer_uuid": "d3df4838-b971-4be1-ac4a-61da80fe722b"
+      }
+    ],
+    "reasons": [],
+    "state": "ACCEPT"
+  },
+  "recorded_raw_crosschecked": 15,
+  "readonly_result_sha256": "826f77bc90719c8fb90736354490e3f9ad6a60e6831c2243f36a8f297c35e12c",
+  "manifest_sha256": "ada38e608ea25b0d15087b798092c779b394f936e0ab8c75621c1a687d98acd5",
+  "guard_sha256": "38cefedb58624f331f174a8781bb18583077765acff1619e98fdb8bea2a4637d",
+  "original_adapter_sha256": "f88fe944aee1e4e96332ccb009e5a6278ca38c929d0ee2c31b2374f35de9ee63",
+  "worker_guard_gap": "original worker defined but did not attach file guard; root added retained 20-line sys.addaudithook + flock deny wrapper, frozen sender unchanged",
+  "budget_remaining": 31,
+  "new_chain_rpc": 0,
+  "live_executed": false,
+  "source_code_changed": false,
+  "same_out_path_freed": "readonly execution directory renamed into verification/retained-readonly-execution; no deletion"
+}

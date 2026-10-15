@@ -1,0 +1,74 @@
+{
+  "cwd": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z",
+  "readonly_argv": [
+    "/home/ubuntu/probe_venv/bin/python3",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/create_entrypoint.py",
+    "--mode",
+    "readonly",
+    "--stage",
+    "create",
+    "--out",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution",
+    "--bootstrap-dir",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/bootstrap-dir",
+    "--bundle",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/manifest.json",
+    "--authorization",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+    "--key-file",
+    "/home/ubuntu/rh/secrets/probe_key",
+    "--ledger",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-ledger.jsonl",
+    "--lock",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-wallet.lock"
+  ],
+  "live_argv": [
+    "/home/ubuntu/probe_venv/bin/python3",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/create_entrypoint.py",
+    "--mode",
+    "live",
+    "--stage",
+    "create",
+    "--out",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution",
+    "--bootstrap-dir",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/bootstrap-dir",
+    "--bundle",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/manifest.json",
+    "--authorization",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+    "--key-file",
+    "/home/ubuntu/rh/secrets/probe_key",
+    "--ledger",
+    "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+    "--lock",
+    "/home/ubuntu/ohio_research/probe-wallet.lock"
+  ],
+  "allowed_differences": [
+    {
+      "option": "--mode",
+      "readonly": "readonly",
+      "live": "live"
+    },
+    {
+      "option": "--ledger",
+      "readonly": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-ledger.jsonl",
+      "live": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl"
+    },
+    {
+      "option": "--lock",
+      "readonly": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-wallet.lock",
+      "live": "/home/ubuntu/ohio_research/probe-wallet.lock"
+    }
+  ],
+  "key_reference_source": "non-secret C020 frozen template key_file; key contents not accessed",
+  "interpreter_dependency_check": "/home/ubuntu/probe_venv/bin/python3 has Crypto and eth_account; system python lacks Crypto",
+  "readonly_environment": {
+    "PYTHONPATH": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/adapter",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "REPLAY_RAW_DIR": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/fixtures",
+    "INSTRUMENT_LOG_PATH": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/instrument.jsonl",
+    "PACKAGE_DIR": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package",
+    "GUARD_LOG": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/guard.jsonl"
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "status": "PASS",
+  "checks": {
+    "exit_zero": true,
+    "qualification_accept": true,
+    "bootstrap_pass": true,
+    "genesis_pass": true,
+    "raw15": true,
+    "unchanged": true,
+    "gates": true,
+    "boundary": true,
+    "no_key_socket_flock": true,
+    "no_side_effects": true
+  },
+  "guard": {
+    "event": "guard_summary",
+    "flock_attempts": 0,
+    "key_read_attempts": 0,
+    "new_chain_rpc": 0,
+    "socket_attempts": 0
+  },
+  "recorded_rpc": 15,
+  "new_chain_rpc": 0,
+  "sender_budget_remaining": 31,
+  "command": [
+    "/home/ubuntu/probe_venv/bin/python3",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/create_entrypoint.py",
+    "--mode",
+    "readonly",
+    "--stage",
+    "create",
+    "--out",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/execution",
+    "--bootstrap-dir",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/bootstrap-dir",
+    "--bundle",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/ops/c2/liq/rh-create-t197-final-qualification-20261015T145845Z/manifest.json",
+    "--authorization",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/package/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+    "--key-file",
+    "/home/ubuntu/rh/secrets/probe_key",
+    "--ledger",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-ledger.jsonl",
+    "--lock",
+    "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z/verification/temp-wallet.lock"
+  ],
+  "cwd": "/home/ubuntu/ohio_research/rh-create-t197-cli-20261015T145845Z",
+  "interpreter": "/home/ubuntu/probe_venv/bin/python3",
+  "source_index_files": 160,
+  "cli_status_label": "DATA_READY_QUALIFICATION_BLOCKED",
+  "scope": "actual sender host, exact frozen CLI, recorded T178 raw replay, all sockets denied; not current-chain preflight and not user authorization",
+  "same_out_path_freed_by_retained_rename": true
+}

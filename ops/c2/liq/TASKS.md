@@ -1000,3 +1000,5 @@
 - T204 新level1入5014294cd，新manifest ada38e60组装静态check ACCEPT/bootstrap60ad PASS，明确不是实盘CLI证据。关键回放仪器high93923至15:17:49，0真实RPC/余31；readonly临时锁账与live强制canonical存在命令参数差异，已报一级明确例外，不改闸。REPORT-T204。
 
 - 2026-10-15T15:02:11.423867+00:00 T205 一级15:01裁准命令仅mode/ledger/lock三值不同，其余参数/解释器/CWD逐字同；readonly日志证明key未读，最终原文并列精确命令标差异。原仪器93923至15:17:49，0RPC/余31；不另派/不改冻结代码。REPORT-T205。
+
+- 2026-10-15T15:21:18.485104+00:00 T206 实盘机同T197 CLI阻网录制回放PASS：15raw/资格ACCEPT/bootstrap60ad/gates/BEFORE_SIGNER_FACTORY，key/socket/flock0，160项源未变/新RPC0余31。73证件根SHA全核。独审+level1+manifest齐；两精确命令仅mode/ledger/lock差异、CWD/解释器同，用户同意草稿交一级审不发t2。readonly执行目录rename保留让同out空位；未live。证REPORT-T206/ROOT-T206。

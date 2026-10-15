@@ -370,3 +370,5 @@
 - 2026-10-15T14:54:20.009690+00:00 T203 新T197 high77245 ACCEPT（根核87SHA/原87+2+2tests0/边界6565同），新独审bbec9a27已按sender ca5f重出。实盘原CLI run先read_preflight再qual.check，全网阻断必停资格前；旧level1三绑定过期，已备新EXPECTED/REQUEST报一级先静态level1+裁录制RPC入口验证，不自改流程或伪PASS。0RPC/余31，HOOK停/G1收。证REPORT-T203。
 
 - 2026-10-15T14:59:49.219008+00:00 T204 RH-T197-ACTUAL-CLI-RECORDED-REPLAY-PREP: 唯一关键入口验证仪器工程，重要任务直接high actual93923/w93914/guards[93940, 93941]/hard93942至2026-10-15T15:17:49.219008+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-actual-cli-recorded-replay-prep-20261015T145949Z/evidence-20261015T145949Z。
+
+- 2026-10-15T15:21:18.485104+00:00 T206 实盘机同T197 CLI阻网录制回放PASS：15raw/资格ACCEPT/bootstrap60ad/gates/BEFORE_SIGNER_FACTORY，key/socket/flock0，160项源未变/新RPC0余31。73证件根SHA全核。独审+level1+manifest齐；两精确命令仅mode/ledger/lock差异、CWD/解释器同，用户同意草稿交一级审不发t2。readonly执行目录rename保留让同out空位；未live。证REPORT-T206/ROOT-T206。
