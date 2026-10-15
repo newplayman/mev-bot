@@ -1134,3 +1134,5 @@
 - 2026-10-15T22:06:35.196823+00:00 T287：档1第1次agy2 gemini-3.8-flash effort high实际23426，specSHAccbc2b859cf91ce2237cc42b3561b98d29be5d03ce24e2dd59a496efbc789ec8，ROOT/data2/liq-stagec-contiguous-family-capture-20261015T220526Z。T283追加独立连续块批，88142047..52 fullblock/receipts/逐tx prestate+父46账户/两池初态，仅家庭≤3rps/健康闸，原50K1/9receipt不重复。 0签发，一级另派WS作者，不重复。
 
 - 2026-10-15T22:06:35.196823+00:00 T288：C清单补充SHAc28307f1bdb11f93e913e999a3a6e6e43ee1176dd45b7120c2d9abebab5ed54a，offline-prep21would-send非实时，最终WS/binary一级另派；T28623416+T28723426在跑，T2837055原人口不重复，合计本线3+一级WS1≤4。0实盘新连/真实发送。
+
+- 2026-10-15T22:08:19.080987+00:00 T289：一级22:06健康裁改暂停—恢复：阈值仍30s/syncing非false，每60s复查/连续2正常恢复/连续异常>15min终止；非质量失败不计档。T2837055/T28723426 controller及独立worktree INBOX追加、前像保全、原spec不变。policySHA06b1dc1195c8fdc9799ddc34d2518182c8fae5bf9e920946e795e9c520f17d0e，workerACK/代码落实UNKNOWN，验收或续采时核，不重启在途，不重发已采原件。

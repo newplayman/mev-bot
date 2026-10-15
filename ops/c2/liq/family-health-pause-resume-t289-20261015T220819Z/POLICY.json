@@ -1,0 +1,21 @@
+{
+  "task": "T289",
+  "source": "一级22:06Z节点协调裁决；非用户新增授权",
+  "applies_to": [
+    "T283",
+    "T287"
+  ],
+  "chain_id": 4663,
+  "pause_if": "eth_syncing != false OR execution_head_age_seconds > 30",
+  "while_paused": "pause data RPC; health checks only every 60 seconds",
+  "resume_if": "two consecutive health checks pass both criteria",
+  "terminate_if": "continuous unhealthy duration > 900 seconds",
+  "recovery_resets_continuous_unhealthy_timer": true,
+  "checkpoint": "retain original request/response bytes and SHA; resume only missing requests",
+  "increment_quality_failure_count": false,
+  "rpc_count_limits_changed": false,
+  "existing_rate_limits_changed": false,
+  "inflight_restart": false,
+  "worker_acknowledged": "UNKNOWN; verify actual implementation on delivery/resume",
+  "no_root_rpc": true
+}

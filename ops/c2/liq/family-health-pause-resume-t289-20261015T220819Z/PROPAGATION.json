@@ -1,0 +1,22 @@
+[
+  {
+    "task": "T283",
+    "pid": 7055,
+    "controller_addendum": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stageb-audit-capture-20261015T214157Z/283/HEALTH-ADDENDUM-T289-20261015T220819Z.md",
+    "worktree_inbox": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stageb-k1-state-tax-capture-20261015T214157Z/ops/c2/liq/INBOX.md",
+    "prior_inbox_sha256": "3e7fafd18f746b16c724c20d63b18e56d508a45453a3dbcc33daddbd4c28a92e",
+    "updated_inbox_sha256": "d068359e7f00e03c656ca868b28ba545b1ab3549acad0b7543c0b545aa5b2470",
+    "worker_read_ack": "UNKNOWN",
+    "original_spec_unchanged_sha256": "80d31ccf1344d2255d7996d5bec633f5bc9cff03654f3c2eb7ceb666c9006fa1"
+  },
+  {
+    "task": "T287",
+    "pid": 23426,
+    "controller_addendum": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-review-contiguous-20261015T220526Z/287/HEALTH-ADDENDUM-T289-20261015T220819Z.md",
+    "worktree_inbox": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-contiguous-family-capture-20261015T220526Z/ops/c2/liq/INBOX.md",
+    "prior_inbox_sha256": "3e7fafd18f746b16c724c20d63b18e56d508a45453a3dbcc33daddbd4c28a92e",
+    "updated_inbox_sha256": "d068359e7f00e03c656ca868b28ba545b1ab3549acad0b7543c0b545aa5b2470",
+    "worker_read_ack": "UNKNOWN",
+    "original_spec_unchanged_sha256": "ccbc2b859cf91ce2237cc42b3561b98d29be5d03ce24e2dd59a496efbc789ec8"
+  }
+]
