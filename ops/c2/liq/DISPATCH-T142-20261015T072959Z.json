@@ -1,0 +1,18 @@
+{
+  "label": "M4-REAL15-RAW-TO-75D2-REPLAY-BUNDLE-R1",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 5439,
+  "wrapper_pid": 5423,
+  "guards": [
+    5443,
+    5444
+  ],
+  "hard_guard_pid": 5445,
+  "deadline_utc": "2026-10-15T07:48:02.587712+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real15-replay-bundle-20261015T072959Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real15-replay-bundle-20261015T072959Z/evidence-20261015T072959Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real15-replay-bundle-20261015T072959Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-REAL15-RAW-TO-75D2-REPLAY-BUNDLE-R1-20261015T072959Z.md",
+  "rpc_budget": 0,
+  "reason": "M4关键真实采齐15块接现75d2工程组包，新阶段重要high非资金"
+}
