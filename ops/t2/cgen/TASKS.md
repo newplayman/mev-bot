@@ -401,3 +401,5 @@
 
 - T259 [REJECT-TOOL-FIRST-QUALITY] / T261 [ESCALATE] 2026-10-15T21:24:51.965689+00:00 83681退出697s/8mock实际过，但public无acquire/guard fallback/source错误与坏ledger吞、paidread/计时实缺陷。root非mock preflight反例0RPC已证，不执行首稿/上限未用。
 - T262 [PREPARED-TIER1-ATTEMPT2] 2026-10-15T21:24:51.965689+00:00 同任务档1/model=gemini-3.8-flash/effort=high/第2质量轮，原cf73不改；spec就绪/随后launch actual PID另记，15min/双wake；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t262-window-driver-r2-1ax7zipz。
+
+- T262 [IN-PROGRESS-TIER1-ATTEMPT2] 2026-10-15T21:25:45.832835+00:00 实际PID95017/exec12640/15min双wake；0RPC修工具，冻结cf73不动。固定stage源bundle已exclusive落新机readonly-t262-20261015T212300Z/bundle(未执行)，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t262-window-driver-r2-1ax7zipz。
