@@ -1012,3 +1012,7 @@
 - 2026-10-15T15:48:14.046736+00:00 T209 RH-EXEC-SHADOW-ACCEPTED-ROUTE-PREP: 一级15:45新范围首轮medium actual28890/w28881/guards[28896, 28897]/hard28898至2026-10-15T16:06:14.046736+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-accepted-route-prep-20261015T154814Z/evidence-20261015T154814Z。
 
 - 2026-10-15T15:54:06.011578+00:00 T209 CREATE独核PASS（4413确认/运行码ownerPM/nonce319/fee70145101650000=真实签前余额差/账本唯一settle，旧历史state不可用留证）；独立Ohio13读。家庭9读sync对象：执行target领先11424块，增104/11.57s但gap微增，age1153s，整体CPU9.65%/IO0.063%/steal0/可用14.24GiB/data2 5.23%；深因UNKNOWN无节点操作。SMOKE medium28816/EXEC medium28890至16:06，0写钱路径。发送余量UNKNOWN不得沿用旧31。REPORT-T209。
+
+- 2026-10-15T16:02:24.931770+00:00 T210 RH-EXEC-SHADOW-ACTUAL-CACHE-QUALITY-R2: medium R1静态毛利+默认gas生成伪实时wouldsend，根反例拒收；唯一high质量R2 actual46626/w46617/guards[46630, 46631]/hard46632至2026-10-15T16:20:24.931770+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z/evidence-20261015T160224Z。
+
+- 2026-10-15T16:04:27.975101+00:00 T210/T211：EXEC R1拒（无RPC硬抄静态毛利+默认gas会wouldsend），真实150行/9EXEC/1144req/107raw已核0新RPC，唯一high46626至16:20Z。SMOKE medium原87tests0组件收，但根证gasplan动态calldataSHA+crosssender当前head均被资格钉文件SHA导致跨块失效，ROLES仅1/CLI无临时锁账参数，旧318proof在真实settle后319报覆盖不足；一次报一级裁/t2修，不耗真预飞、不改钱代码。ROOT-T210/T211/REPORT-T210/T211。

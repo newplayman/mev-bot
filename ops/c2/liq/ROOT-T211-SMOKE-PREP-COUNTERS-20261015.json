@@ -1,0 +1,34 @@
+{
+  "utc": "2026-10-15T16:04:27.971490+00:00",
+  "scope": "static isolated counterexamples; no new RPC or frozen source change",
+  "smoke_required_roles": [
+    "independent_review"
+  ],
+  "tier1_required_roles": [
+    "independent_review",
+    "level1_review"
+  ],
+  "calldata_sha_at_N": "469ee92fea6e7b382d03419c708e3509517c28c43b92967e5f13d379afcf22f7",
+  "calldata_sha_at_Nplus1": "22a1ce16789448f79aba420ab6511bc965ab2cd7907673098fe5c3a6bb152b1f",
+  "gasplan_dynamic_pin_error": "GAS_PLAN_BINDING_MISMATCH:calldata_sha256",
+  "cross_sender_dynamic_head_pin_error": "CROSS_SENDER_LEDGER_BINDING_MISMATCH:block_number",
+  "old_318_proof_at_319_error": "DAILY_PROOF_NOT_CURRENT_OR_COVERING_NONCE",
+  "source_locations": [
+    "early_smoke.py:43-48 dynamic calldata",
+    "early_smoke.py:245-247 gas-plan calldata SHA",
+    "early_smoke.py:293-297 cross sender current block/hash equality",
+    "early_smoke.py:493-495 qualification binds both file SHAs",
+    "early_smoke.py:139-140 smoke single required role",
+    "early_smoke.py:503 canonical ledger/lock hardcoded, no CLI paths",
+    "native_wei.py:202 proof coverage"
+  ],
+  "rpc": 0,
+  "worker_originals": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-cli-qualification-input-prep-20261015T154811Z/evidence-20261015T154811Z",
+    "source_manifest": "SHA256SUMS",
+    "source_entries_root_verified": 10,
+    "original_regression_stderr_sha256": "584575f2f7cf7d90275eea85739c3f4ed4c214f215e084a7adda45dd1e1b9e02",
+    "regression_count": 87,
+    "regression_exit": 0
+  }
+}

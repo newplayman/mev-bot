@@ -1,0 +1,20 @@
+{
+  "task": "RH-EXEC-SHADOW-ACTUAL-CACHE-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "medium R1 fabricated current would-send from static report without any RPC; unique high quality R2 with real accepted cache",
+  "actual_pid": 46626,
+  "wrapper_pid": 46617,
+  "launcher_pid": 46616,
+  "guard_pids": [
+    46630,
+    46631
+  ],
+  "hard_guard_pid": 46632,
+  "deadline": "2026-10-15T16:20:24.931770+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-EXEC-SHADOW-ACTUAL-CACHE-QUALITY-R2-20261015T160224Z.md",
+  "spec_sha256": "dc940952a291fe65d6181cf0b30696553d411d0e1ad4d1a751ff9528bc9f1f0d",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z/evidence-20261015T160224Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/post-create-prep-20261015T154811Z/EXEC-SHADOW-QUALITY-R2",
+  "new_rpc": 0
+}

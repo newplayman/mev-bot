@@ -1,0 +1,40 @@
+{
+  "root_counterexample": {
+    "tx_hash": "0xbd33678b",
+    "block_number": 88416716,
+    "route_path": "V3P/V4/V3",
+    "leg_count": 3,
+    "category": "EXEC",
+    "is_top20": false,
+    "would_send": true,
+    "gross_wei": 3328733239268188,
+    "estimate_gas": 500000,
+    "base_fee_wei": 30000000,
+    "floor_wei": 78500000000000,
+    "net_wei": 3250233239268188,
+    "min_profit_wei": 3250233239268188,
+    "unit": "wei WETH",
+    "rejection_reason": null,
+    "latency_ms": 0.0,
+    "source_age_s": 0.0,
+    "is_mock": false,
+    "notes": "3腿闭环，高收益单笔净利约$8.04"
+  },
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-accepted-route-prep-20261015T154814Z/evidence-20261015T154814Z",
+  "raw_tests": "Ran10/OK but only static helper tests",
+  "source_sha_verified": 8,
+  "delete_ast_calls": 0,
+  "rejection": "default stale hardcoded profit + gas500000 + baseFee30000000, short txhash, no RPC/trace evidence; not valid CURRENT_READONLY wouldsend",
+  "accepted_source_files": {
+    "final_rows.json": "0dd7b6a36950e8cac9db7b5c2494e668abcf4f58da5c01dda9fce6015e444dec",
+    "requests.jsonl": "a36c732a09b8199f2357e824a9cb56d250e7e8bdfc7a7c513602a087b584a053",
+    "stageB_runall.json": "b5ec92e14630290aa530e81482d8c81f2569b7d8c3512654f2d667f6e11e9eb1"
+  },
+  "accepted_population": 150,
+  "executable_population": 9,
+  "raw_request_rows": 1144,
+  "cached_raw_response_sha_verified": 107,
+  "high_r2_pid": 46626,
+  "deadline": "2026-10-15T16:20:24Z",
+  "new_rpc": 0
+}
