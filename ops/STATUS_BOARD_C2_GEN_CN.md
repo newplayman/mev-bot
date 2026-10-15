@@ -336,3 +336,5 @@
 - 2026-10-15T06:42:38.359012+00:00 T177：actual caller首次证receipt0且cursor进/净利UNKNOWN/容量停，冻结cd6e/ba70，独立测试high56339在跑；尚未生产接入。
 
 - 2026-10-15T06:55:07.896458+00:00 T178：actual caller离线32项独立全过（含真实队列满/fsync停与净利UNKNOWN），main显式CLI+0RPC wiring medium64968在跑；尚无生产开启/付费试跑。
+
+- 2026-10-15T07:00:29.387906+00:00 T179：CLI候选5eaa/c3c2五项0RPC wiring过，固定同SHA37项独审high69147在跑；生产observer仍停/未部署。
