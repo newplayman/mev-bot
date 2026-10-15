@@ -1,0 +1,21 @@
+{
+  "label": "M4-FOUR-PREFIX-STATE-CAPTURE-PREP-R1-RETRY-DATA2",
+  "stamp": "20261015T032542Z",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "首次断连零产物，同档retry一次；03:15 AMD续写/data2直接写入新spec",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-state-prep-data2-retry-20261015T032542Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-four-state-prep-data2-retry-20261015T032542Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FOUR-PREFIX-STATE-CAPTURE-PREP-R1-RETRY-DATA2-20261015T032542Z.md",
+  "wrapper_pid": 99329,
+  "actual_executor_pid": 99336,
+  "start_utc": "2026-10-15T03:25:42.841983+00:00",
+  "deadline_utc": "2026-10-15T03:43:42.841983+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    99340,
+    99341
+  ],
+  "hard_guard_pid": 99342,
+  "old_log_sha256": "526aa2c39424e93f376d35011929cbe0007222855a5e72ece97ab3ba2653c9a0",
+  "old_delivered_files": 0
+}
