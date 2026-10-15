@@ -1,0 +1,16 @@
+{
+  "label": "RH-UTC-REBUILD-NATIVE-WEI-NARROW-R1",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "\u4e00\u7ea705:09\u660e\u786e\u51c6\u8d44\u91d1\u8ba1\u8d39\u95f8\u7a84\u4fee\uff1b\u539f\u4f5c\u8005\u7eed\u4f1a\u8bdd\uff0c\u7814\u7a76\u4ecdAGY",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC-REBUILD-NATIVE-WEI-NARROW-R1-20261015T051013Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc-rebuild-native-repair-20261015T051013Z",
+  "launcher_pid": 77117,
+  "actual_executor_pid": 77118,
+  "start_utc": "2026-10-15T05:10:13.253497+00:00",
+  "deadline_utc": "2026-10-15T05:28:13.253497+00:00",
+  "exit_guard_pid": 77119,
+  "deadline_guard_pid": 77120
+}

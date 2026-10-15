@@ -1,0 +1,18 @@
+{
+  "label": "RH-CENSUS-FINAL-FROZEN-COHORT-REPORT-R1",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-final-cohort-20261015T051119Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-final-cohort-20261015T051119Z/evidence-20261015T051119Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-census-final-cohort-20261015T051119Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-FINAL-FROZEN-COHORT-REPORT-R1-20261015T051119Z.md",
+  "start_utc": "2026-10-15T05:11:19.940829+00:00",
+  "deadline_utc": "2026-10-15T05:29:19.940829+00:00",
+  "actual_executor_pid": 78026,
+  "wrapper_pid": 78017,
+  "guards": [
+    78030,
+    78031
+  ],
+  "hard_guard_pid": 78032,
+  "rpc_budget": 0
+}

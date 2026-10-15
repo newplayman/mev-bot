@@ -1,0 +1,16 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+M4-FOUR-REAL-FIXTURE-BENCH-REPAIR-R2
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-bench-repair-20261015T050920Z
+OUT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-bench-repair-20261015T050920Z/evidence-20261015T050920Z
+唯一质量R2，重要M4集成继续agy high，0RPC/SSH/真钱包签发。前轮包=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-bench-20261015T044122Z/evidence-20261015T044122Z，请只在本OUT新路径修，不碰原包/真实发送code。当前G1仅1/20；目标12Z。R1不启动的真实缺陷：build_run.strict.sh用Mac /Volumes源路径；cargo未指定source/rh_preexec/Cargo.toml；cp cache ||true漏闸；build exit无法留原件；manifest回写被覆盖；SQL fictional表mev_route_candidates+Postgres unnest不在实际SQLite。新CLI diff看似额外闭括号，先真正语法检查。fixturemanifest ../../逃出包在AMD不存在。禁止仅报告无父态：四块父态真实已齐。
+交自包含必要源码归档(或既有归档+覆盖单源的新归档，不能改原件)、200源SHA、完整4fixture inputs/manifest/driver、严格root AMD/data2新stage受控build脚本。原source archive /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-companion-build-20261015T042457Z/pkg/m4-source-companion.tar.gz SHA056702c040e8dd92303be2558e4c2aa07f140068a3255ce73ad74b3db2429537。布局source/rh_preexec；正确lock ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631，不联网/不Mac cargo。root真build后才填binary SHA，模板UNKNOWN不能写BUILT。
+实际4包=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-real-packet-20261015T034607Z/evidence-20261015T034607Z；完整parent/packet/route_seed/trigger原件，24SHA/6真实revert不改。99raw=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-four-state-data2-20261015T034210Z/remote-capture。R1 source V3 reverse false->true是否实际正确请据receipt/父态核；executeArbN借款币/金额与V2->V3 token1方向都必须真接，不能unused字段+allow deadcode掩饰。gross12692/12139/14203/11606157单位raw-token1，不能称WETHwei。旧主N81839154不改成第二样本。测试签名只孤立chain0/inert地址，不真实key。
+四preflight实际原stdout/exit若无可执行依赖则UNKNOWN，禁止虚构。缺slot/cache/receipt不闭合单列，不弱严格driver。最前8分钟先落可上传的自包含输入/源/命令；本单不真build，root亲起AMD nice10/4GiB/oom1000/offline locked j1/720s。新unique stage，所有新AMD写/data2；/home旧cache只读copy，不删不覆盖，source/config/binary前后绑定。
+SQL可降为明确实际SQLite schema设计而非假执行：candidates(tx_hash,block_number,tx_index,swap_count,status)，swap_logs(block_number,block_hash,tx_hash,tx_index,log_index,address,topic0,topic1,data)，arbitrage_events(tx_hash,block_number,tx_index,route_str,legs_count,start_token,gross_profit_raw TEXT,status)。同支持两池52e65../8803..按txhash/logIndex筛distinctN；trigger/type从wholeblock未读故UNKNOWN，不伪造现成列。
+交source diff/禁删扫描/真实本地有限测试stdout stderr exit/相对路径闭合断言/manifest，报告≤25行。不要开模型/后台进程。
