@@ -1,0 +1,36 @@
+[
+  {
+    "label": "RH-BLOCKSTART-K2-SHADOW-ROUTE-ADAPTER-R1",
+    "model": "gemini-3.8-flash-medium",
+    "actual_executor_pid": 69228,
+    "wrapper_pid": 69220,
+    "guards": [
+      69233,
+      69234
+    ],
+    "hard_guard_pid": 69235,
+    "deadline_utc": "2026-10-15T09:01:03.541540+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-k2-shadow-20261015T084301Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-k2-shadow-20261015T084301Z/evidence-20261015T084301Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-k2-shadow-20261015T084301Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-BLOCKSTART-K2-SHADOW-ROUTE-ADAPTER-R1-20261015T084301Z.md",
+    "rpc_budget": 0
+  },
+  {
+    "label": "RH-CENSUS-7DAY-DAILY-BATCH-SPEC-ADAPTER-R1",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 69279,
+    "wrapper_pid": 69268,
+    "guards": [
+      69284,
+      69285
+    ],
+    "hard_guard_pid": 69286,
+    "deadline_utc": "2026-10-15T09:01:05.017857+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-seven-day-daily-20261015T084301Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-seven-day-daily-20261015T084301Z/evidence-20261015T084301Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-seven-day-daily-20261015T084301Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-7DAY-DAILY-BATCH-SPEC-ADAPTER-R1-20261015T084301Z.md",
+    "rpc_budget": 0
+  }
+]

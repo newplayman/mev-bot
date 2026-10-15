@@ -1,0 +1,17 @@
+{
+  "label": "M4-REAL-RUNTIME-MISSING-FIELD-WIRE-R1",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 66712,
+  "wrapper_pid": 66703,
+  "guards": [
+    66716,
+    66717
+  ],
+  "hard_guard_pid": 66718,
+  "deadline_utc": "2026-10-15T08:57:30.102550+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real-runtime-wire-20261015T083927Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real-runtime-wire-20261015T083927Z/evidence-20261015T083927Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real-runtime-wire-20261015T083927Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-REAL-RUNTIME-MISSING-FIELD-WIRE-R1-20261015T083927Z.md",
+  "rpc_budget": 0
+}

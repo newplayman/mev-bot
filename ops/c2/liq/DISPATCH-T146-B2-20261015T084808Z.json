@@ -1,0 +1,21 @@
+{
+  "label": "RH-T036-B2-FINAL-NONAUTHOR-HIGH",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 75534,
+  "wrapper_pid": 75523,
+  "guards": [
+    75540,
+    75541
+  ],
+  "hard_guard_pid": 75542,
+  "deadline_utc": "2026-10-15T09:06:11.470266+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t036-b2-final-high-20261015T084808Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t036-b2-final-high-20261015T084808Z/evidence-20261015T084808Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t036-b2-final-high-20261015T084808Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T036-B2-FINAL-NONAUTHOR-HIGH-20261015T084808Z.md",
+  "rpc_budget": 0,
+  "B_review_round": 2,
+  "remaining_after_this": 0,
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t036-abi-completion-20261015T083020Z",
+  "source_manifest_sha256": "ac89d1e8d051b566935cd31fb91646ce337fb27eb97a69e44a24818cfcc693cd"
+}

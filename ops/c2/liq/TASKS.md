@@ -832,3 +832,15 @@
 - 2026-10-15T08:30:20.541772+00:00 T145：47969实为原codex luna非转发器agy，自然exit0；根47/64SHA全同/49tests0，但ABI仍UNKNOWN+CLI缺旧manifest，尚不送B第2轮high；root公开官方ABI固定commit67487333/文件f42de11f，两次公开HTTPS(非chainRPC)。同作者续luna60895/wrapper60894至2026-10-15T08:48:20.449544+00:00，原scope补ABI/实际CLI/46全局帽，不第三review；0workerRPC/key签发。
 
 - 2026-10-15T08:32:23.215328+00:00 T145 V4 51070 R2：15SHA同/原10mock0/禁删0组件收，生产target2+1 mock行/错误PM/读取head失败fallback，拒实际启动。两质量轮后冻结组件，不自动第三泛审，REPORT-T145升级一级裁。M4独审51120原窗，原luna补ABI/CLI60895在途，安全actual2<=4；官方feed不重启，现金流作废口径不续。
+
+- 2026-10-15T08:39:30.362400+00:00 T146 M4真实runtime输入接线工程(非第三泛审) agy flash-high actual66712/wrapper66703 至2026-10-15T08:57:30.102550+00:00；重要G1直接high，0workerRPC/SSH，读真2×UnknownPrestate/registry false→已取raw字段/registry adapter，不改75d2引擎/签名，根后亲起/data2。
+
+- 2026-10-15T08:43:03.801761+00:00 T146 RH-BLOCKSTART-K2-SHADOW-ROUTE-ADAPTER-R1 gemini-3.8-flash-medium actual69228/wrapper69220 截止2026-10-15T09:01:03.541540+00:00；新优先②默认medium；0workerRPC/SSH/key/签发/feed，root后亲起；只准备新/data2批入口不动生产。
+
+- 2026-10-15T08:43:05.276462+00:00 T146 RH-CENSUS-7DAY-DAILY-BATCH-SPEC-ADAPTER-R1 gemini-3.8-flash-high actual69279/wrapper69268 截止2026-10-15T09:01:05.017857+00:00；新优先④重要7天人口且一级顾问#11细则直接high；0workerRPC/SSH/key/签发/feed，root后亲起；只准备新/data2批入口不动生产。
+
+- 2026-10-15T08:44:03.273261+00:00 T146 M4 runtime66712首次SSL EOF/grpc2/error24a9206c/OUT0件不验收，唯一同档high retry actual70548/wrapper70533至2026-10-15T09:02:03.007601+00:00，不回退非资金luna。选择swap>=5重块已同步。shadow69228 medium/7day69279 high/luna60895并行，上限4，worker0RPC/新feed。
+
+- 2026-10-15T08:45:53.479042+00:00 T146：真实75d2 AMD两包各UnknownPrestate/registry false，新增0累计n4；16inputSHA同/actual exit0不等G1。新优先部署→BLOCK_START k2→swap>=5重块M4→7天分日，顾问#11四列/校准美元不入闸已入spec；safe known模型3<=4，0chainRPC/官方feed/签发，剩46。原证REPORT-T146。
+
+- 2026-10-15T08:48:11.740482+00:00 T146优先①：60895实际原luna自然08:45:00 exit0，最终SOURCEac89d1e8 52/DELba90969a60根SHA全同/原55tests0，实际CLI mock正例恢复；B第2(最后)轮nonauthor agy high actual75534/wrapper75523 至2026-10-15T09:06:11.470266+00:00，0workerRPC；ACCEPT后才真预飞<=46/2rps。作者阶段自迭代R7非7轮独审，B已用1+在审1，拒后一级裁不第三。

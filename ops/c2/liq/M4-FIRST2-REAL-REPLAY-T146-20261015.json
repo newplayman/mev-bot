@@ -1,0 +1,62 @@
+{
+  "utc": "2026-10-15T08:45:53.479042+00:00",
+  "actual_driver_exit": "0",
+  "actual_pid": 3686556,
+  "startticks": "43648031",
+  "binary_sha256": "75d2acc30f829c88632f3b0eb937881f298717c81fafc93bbd7c31203d4854e9",
+  "new_qualified": 0,
+  "existing_qualified": 4,
+  "events": [
+    {
+      "block": 88403609,
+      "result_sha256": "aa3f500b6ef2a56b386a93dc41e4e5b4691ea8a7139e887a3adff567c526aa49",
+      "prefix_qualified": false,
+      "missing_fields": [
+        "0x0000000000000000000000000000000000000000:nonce",
+        "0x0000000000000000000000000000000000000000:code",
+        "0x0000000000000000000000000000000000000064:nonce",
+        "0x0000000000000000000000000000000000000071:nonce",
+        "0x0000000000000000000000000000000000000072:nonce",
+        "0x00000000000000000000000000000000000a4b05:nonce",
+        "0xa4b00000000000000000000000000000000000f6:nonce",
+        "0xa4b00000000000000000000000000000000000f6:code",
+        "0xa4b000000000000000000073657175656e636572:nonce",
+        "0xa4b000000000000000000073657175656e636572:code",
+        "0xa4b05fffffffffffffffffffffffffffffffffff:code",
+        "0xf981560821ea861cec8f948e1e0d44199777441e:code"
+      ],
+      "registry_identity_ok": false,
+      "slot_match_n": 0,
+      "slot_unknown_n": 3,
+      "span_valid": false,
+      "sign_status": "NOT_RUN"
+    },
+    {
+      "block": 88770401,
+      "result_sha256": "0fbc43b4a03e208df4db0b560ab6d57e6b1813ec67e64803fd4fb85d82b3c2f5",
+      "prefix_qualified": false,
+      "missing_fields": [
+        "0x0000000000000000000000000000000000000000:nonce",
+        "0x0000000000000000000000000000000000000000:code",
+        "0x0000000000000000000000000000000000000064:nonce",
+        "0x0000000000000000000000000000000000000071:nonce",
+        "0x0000000000000000000000000000000000000072:nonce",
+        "0x00000000000000000000000000000000000a4b05:nonce",
+        "0xa4b00000000000000000000000000000000000f6:nonce",
+        "0xa4b00000000000000000000000000000000000f6:code",
+        "0xa4b000000000000000000073657175656e636572:nonce",
+        "0xa4b000000000000000000073657175656e636572:code",
+        "0xa4b05fffffffffffffffffffffffffffffffffff:code",
+        "0xd8dd59c949ffec6bacdbff1c83b47f1ea65aaa1f:code"
+      ],
+      "registry_identity_ok": false,
+      "slot_match_n": 0,
+      "slot_unknown_n": 3,
+      "span_valid": false,
+      "sign_status": "NOT_RUN"
+    }
+  ],
+  "known_model_safe_ps": "69228 69220 02:50 /Users/bendu/.local/bin/agy\n69279 69268 02:48 /Users/bendu/.local/bin/agy\n70548 70533 01:50 /Users/bendu/.local/bin/agy\n",
+  "chain_rpc": 0,
+  "sender_remaining": 46
+}
