@@ -416,3 +416,5 @@
 - 2026-10-15T18:00:04.579388+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 2497, "routes": 22473, "would_send": 1, "unknown": 0, "below_floor": 0, "revert_total": 22472} REVERT={"REVERT_NO_REASON": 9987, "transferFrom reverted": 9988, "UniswapV2: K": 2497}；0key/签发，候选incomplete不放行。
 
 - 2026-10-15T18:00:17.476945+00:00 T231–234：R5 high99679/T045独审high99761/T044独审high99847均0B空退出，OUT0，不验收；原因UNKNOWN。唯一同账号high延迟重试scheduler6992至18:14:19Z，旧6提醒knownPID+lstart停。R5输入320源/312raw SHA核；G2 spec7857eb32交一级审后再codex-exec，未派。0链RPC/签发。
+
+- 2026-10-15T18:03:17.750806+00:00 T235：一级18:01 T045唯一权威两全SHA真核；T046 SUPERSEDED-WRONG-BASELINE标记保留。三个旧high均退出0件，T232原本正确钉T045、T233查实际旧导入、T231非冒烟。重试spec新权威绑定，旧scheduler6992核停→11255，同18:14:19Z唯一high重试；不重写候选、不指令t2。REPORT-T235。

@@ -1,0 +1,9 @@
+{
+  "candidate_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t045-rh-early-smoke-r8-second-fix-20261016T000000Z",
+  "files_sha256": {
+    "early_smoke.py": "46a7201d261bf9ad7c3da310df475221f9bad0cb646e04f3a327c2513623f6f9",
+    "native_wei.py": "78646f76bdc9127dd74efd32f809895712ec1370c7bf101a237d15d51dcce4e5"
+  },
+  "ruling": "一级2026-10-15T18:01Z T045唯一权威；T046 SUPERSEDED-WRONG-BASELINE，仅留原件",
+  "R5": "not a smoke candidate review; R4 remains research source, no T046 runtime"
+}

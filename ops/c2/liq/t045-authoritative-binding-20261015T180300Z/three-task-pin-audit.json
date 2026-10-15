@@ -1,0 +1,35 @@
+[
+  {
+    "task": "T231",
+    "original_pid": 99679,
+    "alive": false,
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-EXEC-SHADOW-R5-HIGH-R1-20261015T175300Z.md",
+    "spec_sha256": "461936f4d2e0501023b18ba457cf15d75d00cc351732e0d6bb9c5405ec8fb3e4",
+    "authoritative_smoke_candidate": "NOT_APPLICABLE_R5_RESEARCH",
+    "early_smoke_sha256": null,
+    "native_wei_sha256": null,
+    "T046_review_or_preflight": false
+  },
+  {
+    "task": "T232",
+    "original_pid": 99761,
+    "alive": false,
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T045-NONAUTHOR-HIGH-R1-20261015T175300Z-AUTHORITY-T045-20261015T180300Z.md",
+    "spec_sha256": "dc3bb9f25f306064e0adc649f36a24f1c74d796c4b058e79f06988d680e80f4e",
+    "authoritative_smoke_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t045-rh-early-smoke-r8-second-fix-20261016T000000Z",
+    "early_smoke_sha256": "46a7201d261bf9ad7c3da310df475221f9bad0cb646e04f3a327c2513623f6f9",
+    "native_wei_sha256": "78646f76bdc9127dd74efd32f809895712ec1370c7bf101a237d15d51dcce4e5",
+    "T046_review_or_preflight": false
+  },
+  {
+    "task": "T233",
+    "original_pid": 99847,
+    "alive": false,
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T044-NONAUTHOR-HIGH-R1-20261015T175300Z-AUTHORITY-T045-20261015T180300Z.md",
+    "spec_sha256": "e8111ddbc692137fefe3f0e95f549cca408d049e8b515ce4051d02c96fc8b598",
+    "authoritative_smoke_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t045-rh-early-smoke-r8-second-fix-20261016T000000Z",
+    "early_smoke_sha256": "46a7201d261bf9ad7c3da310df475221f9bad0cb646e04f3a327c2513623f6f9",
+    "native_wei_sha256": "78646f76bdc9127dd74efd32f809895712ec1370c7bf101a237d15d51dcce4e5",
+    "T046_review_or_preflight": false
+  }
+]

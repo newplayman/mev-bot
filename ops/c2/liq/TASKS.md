@@ -1068,3 +1068,5 @@
 - 2026-10-15T17:54:36.075632+00:00 T233 RH-T044-NONAUTHOR-HIGH-R1: agy flash-high actual99847/wrapper99838/guards[99869, 99870]/hard99871至2026-10-15T18:12:38.669319+00:00，唯一目录/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t044-nonauthor-high-r1-20261015T175436Z/evidence-20261015T175436Z；0RPC/SSH/key/签发。退出通知验收，不凭退出通过。
 
 - 2026-10-15T18:00:17.476945+00:00 T231–234：R5 high99679/T045独审high99761/T044独审high99847均0B空退出，OUT0，不验收；原因UNKNOWN。唯一同账号high延迟重试scheduler6992至18:14:19Z，旧6提醒knownPID+lstart停。R5输入320源/312raw SHA核；G2 spec7857eb32交一级审后再codex-exec，未派。0链RPC/签发。
+
+- 2026-10-15T18:03:17.750806+00:00 T235：一级18:01 T045唯一权威两全SHA真核；T046 SUPERSEDED-WRONG-BASELINE标记保留。三个旧high均退出0件，T232原本正确钉T045、T233查实际旧导入、T231非冒烟。重试spec新权威绑定，旧scheduler6992核停→11255，同18:14:19Z唯一high重试；不重写候选、不指令t2。REPORT-T235。

@@ -1,0 +1,18 @@
+{
+  "utc": "2026-10-15T18:02:32.067027+00:00",
+  "old_scheduler_6992_stopped": true,
+  "safe_ps": " 6992 Fri Oct 16 01:59:19 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python\n",
+  "new_scheduler_pid": 11255,
+  "not_before_utc": "2026-10-15T18:14:19.125027+00:00",
+  "retry_count": 1,
+  "script_sha256": "c06ce2ce46f3f58e2138ca8afd9c12f2f1e3c2568e3e5ec20c8287ed43e2848e",
+  "overrides": {
+    "T232": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T045-NONAUTHOR-HIGH-R1-20261015T175300Z-AUTHORITY-T045-20261015T180300Z.md",
+    "T233": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T044-NONAUTHOR-HIGH-R1-20261015T175300Z-AUTHORITY-T045-20261015T180300Z.md"
+  },
+  "model": "gemini-3.8-flash-high",
+  "source_sha_pass": {
+    "early_smoke.py": "46a7201d261bf9ad7c3da310df475221f9bad0cb646e04f3a327c2513623f6f9",
+    "native_wei.py": "78646f76bdc9127dd74efd32f809895712ec1370c7bf101a237d15d51dcce4e5"
+  }
+}
