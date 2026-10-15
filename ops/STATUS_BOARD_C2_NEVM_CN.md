@@ -62,3 +62,4 @@
 | 2026-10-15T20:02Z | HOOK-M1实证80P对证/30净正，1102raw全SHA/自己身份/N-1核过；父级纠正毛利当净额与竞品作上界，已测加权gross-floor$254.66/day，上界UNKNOWN。测量部分接受非实盘；K1-7D R2在途 | REPORT-C057-HOOK-M1-MEASURED-ACCEPTANCE.md |
 | 2026-10-15T20:11Z | K1-7D agy两次未完成7日全管线，四日P实证与真batch保留；按v3升codex luna/xhigh第1次39914/40273至20:31Z，前序退出再串行联网。HOOK测量C057收口 | REPORT-C058-K1-7D-SECOND-ACCEPTANCE.md |
 | 2026-10-15T20:35Z | luna首轮真实七日队列已补采，但阶段返回值解包bug拒完整性；第二次luna/xhigh57149/57483至20:55Z，小修后复用采集原文串行接续，不重复扫；整体07:34Z | REPORT-C059-K1-7D-LUNA1-ACCEPTANCE.md |
+| 2026-10-15T20:51:46Z | K1-7D luna2小修/缓存P双证实核通过，AMD3104410/3104583继续真采集，Mac69305守退出；0/7整日，容量/份额/胜率UNKNOWN，10/16 07:34Z截止不延 | REPORT-C060-K1-7D-LUNA2-ACCEPTANCE.md |

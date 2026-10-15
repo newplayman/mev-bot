@@ -1,0 +1,47 @@
+{
+  "captured_utc": "2026-10-15T20:43:00.406397+00:00",
+  "old_worker": {
+    "pid": 3032477,
+    "start_ticks": 47926588,
+    "cmd": "/usr/bin/python3 /data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2/queue.py "
+  },
+  "old_guard": {
+    "pid": 3032516,
+    "start_ticks": 47926691,
+    "cmd": "/usr/bin/python3 /data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2/guardian.py 3032477 47926588 "
+  },
+  "phase": "GETLOGS_CANDIDATE_CENSUS",
+  "range": [
+    82878144,
+    83719338
+  ],
+  "seq_counter": "934",
+  "max_ledger_seq": 934,
+  "pending": [],
+  "last_completed": {
+    "seq": 934,
+    "method": "eth_getLogs",
+    "sha256": "594e63bf58eeab34280a48004f779764507cc4f85734c5ca0a0a052be33e0692",
+    "bytes": 23927605
+  },
+  "coverage_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2/days/2026-10-08/coverage.jsonl",
+  "coverage_lines": 587,
+  "coverage_sha256": "a62db59e39ff9ee7e84c84539fcc2ff896feb73add85e50f886b13f0f60d303e",
+  "coverage_last_line": "{\"tag\": \"swap\", \"a\": 83464144, \"b\": 83466143, \"seq\": 933, \"n\": 10832}",
+  "coverage_response_count": 934,
+  "state_status": "State:\tT (stopped)",
+  "old_queue_exit_verified": true,
+  "old_guard_exit_verified": true,
+  "cutover_utc": "2026-10-15T20:43:01.011351+00:00",
+  "exit_record": {
+    "signal": "SIGTERM",
+    "exact_queue_pid": 3032477,
+    "exact_queue_start_ticks": 47926588,
+    "queue_proc_absent_verified": true,
+    "exact_guard_pid": 3032516,
+    "exact_guard_start_ticks": 47926691,
+    "guard_proc_absent_verified": true,
+    "exit_code": "not exposed to non-parent controller; proc absence verified after exact signal",
+    "recorded_utc": "2026-10-15T20:46:29.404699+00:00"
+  }
+}

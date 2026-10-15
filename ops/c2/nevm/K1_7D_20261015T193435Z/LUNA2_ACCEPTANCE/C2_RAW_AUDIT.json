@@ -1,0 +1,31 @@
+{
+  "utc": "2026-10-15T20:50:53.471960+00:00",
+  "verified_cache_raw_seqs": [
+    39,
+    40,
+    42,
+    43,
+    44,
+    45,
+    52,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59
+  ],
+  "verified_code_sha_count": 12,
+  "block": 86036754,
+  "P_wei": 751340796114533,
+  "P_response": "0x",
+  "P_plus1_response": "execution reverted: INSUFFICIENT_PROFIT",
+  "floor_wei": 94874083871600,
+  "coverage_lines": 842,
+  "ledger_unique": 1141,
+  "old_workers_absent": [
+    3032477,
+    3032516
+  ],
+  "scope": "parent independently checked raw bytes+source SHA+request equality, calldata one uint increment, historical block, integer floor and exact process identities"
+}

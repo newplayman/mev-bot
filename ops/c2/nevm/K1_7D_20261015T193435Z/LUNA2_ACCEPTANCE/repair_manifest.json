@@ -1,0 +1,281 @@
+{
+  "actual_sample": {
+    "candidate_line_sha256": "dfe1500aeb7a6b24b785e5bd645ed64f9b107d137ba7ae920e0f96c78b5f6c3e",
+    "candidate_source_path": "/data2/t1-fastline-3day-20261015T114336Z/d3/stage1.jsonl",
+    "candidate_tx": "0x188df640464c00f542bc3c3fe1f8452c5d528f212a18cd72670446dbf2f7161c",
+    "proof_sha256": "150caf1cf995e666d8fd332de7cda50bd306b5a96c78afe3694c648e38456e22",
+    "stage_evidence_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/offline_pipeline_sample.json",
+    "stage_evidence_sha256": "2ae5f3e56f6a3880136aa4205b97cca4273485a1eac62c9ee2db24f955e20514",
+    "verified_cache_raw_count": 13,
+    "verified_cache_raw_sha256": [
+      {
+        "method": "eth_getTransactionReceipt",
+        "new_seq": 39,
+        "reused_raw_sha256": "697eb6e3a2e3ec987284917fc6bac0eb5a07ab6fd02d701479c3c4c9a5cb7a12",
+        "source_raw_sha256": "697eb6e3a2e3ec987284917fc6bac0eb5a07ab6fd02d701479c3c4c9a5cb7a12",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 1
+      },
+      {
+        "method": "debug_traceTransaction",
+        "new_seq": 40,
+        "reused_raw_sha256": "25a4f668bf3eda76fa5f48836aac0ebb7601fcd37d85f3c70bc3b651c37e7751",
+        "source_raw_sha256": "25a4f668bf3eda76fa5f48836aac0ebb7601fcd37d85f3c70bc3b651c37e7751",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 2
+      },
+      {
+        "method": "eth_call",
+        "new_seq": 42,
+        "reused_raw_sha256": "98b072ce064a28712f1d94ce13c06978decd26566e560c0443e5d4aac1d71ac1",
+        "source_raw_sha256": "98b072ce064a28712f1d94ce13c06978decd26566e560c0443e5d4aac1d71ac1",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 8
+      },
+      {
+        "method": "eth_getBlockByNumber",
+        "new_seq": 43,
+        "reused_raw_sha256": "0230545c05f3c97fc49f81ecb6fe6a1a68f29825e6f3d8db0fb236c0b9ff2f6d",
+        "source_raw_sha256": "0230545c05f3c97fc49f81ecb6fe6a1a68f29825e6f3d8db0fb236c0b9ff2f6d",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 9
+      },
+      {
+        "method": "debug_traceCall",
+        "new_seq": 44,
+        "reused_raw_sha256": "54472cd76c7803d55da454ccd6eb910140857d10e0861a62ac79da91bae169cf",
+        "source_raw_sha256": "54472cd76c7803d55da454ccd6eb910140857d10e0861a62ac79da91bae169cf",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 10
+      },
+      {
+        "method": "debug_traceCall",
+        "new_seq": 45,
+        "reused_raw_sha256": "23c80e60e1965f38e3534dac85e16f1d36c87e1f15064fa26c2ac82eed6e65e6",
+        "source_raw_sha256": "23c80e60e1965f38e3534dac85e16f1d36c87e1f15064fa26c2ac82eed6e65e6",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 11
+      },
+      {
+        "method": "eth_getBlockByNumber",
+        "new_seq": 52,
+        "reused_raw_sha256": "0fbef4de34b259344337838f9f3c7811583f0c3479cc2aad4d0c8d9a3430f63c",
+        "source_raw_sha256": "0fbef4de34b259344337838f9f3c7811583f0c3479cc2aad4d0c8d9a3430f63c",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 31
+      },
+      {
+        "method": "debug_traceCall",
+        "new_seq": 54,
+        "reused_raw_sha256": "a475087d559a2dbc05bcfa880b2dfb897a46c48f84cff976075b0da25866377e",
+        "source_raw_sha256": "a475087d559a2dbc05bcfa880b2dfb897a46c48f84cff976075b0da25866377e",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 33
+      },
+      {
+        "method": "debug_traceCall",
+        "new_seq": 55,
+        "reused_raw_sha256": "238d29ca97fe35c5cdd1cb0b18a1bad69c75fa8b605d67162700343bb8a2d766",
+        "source_raw_sha256": "238d29ca97fe35c5cdd1cb0b18a1bad69c75fa8b605d67162700343bb8a2d766",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 34
+      },
+      {
+        "method": "debug_traceCall",
+        "new_seq": 56,
+        "reused_raw_sha256": "08e713e47fa618b50dffc501319de680ea09c105e19b0ec0cce8bae965114f15",
+        "source_raw_sha256": "08e713e47fa618b50dffc501319de680ea09c105e19b0ec0cce8bae965114f15",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 35
+      },
+      {
+        "method": "eth_call",
+        "new_seq": 57,
+        "reused_raw_sha256": "0e9f71e65140292e80d504e2552e015e9fd5e8f956c6191ff903c9c5ec296b37",
+        "source_raw_sha256": "0e9f71e65140292e80d504e2552e015e9fd5e8f956c6191ff903c9c5ec296b37",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 36
+      },
+      {
+        "method": "eth_call",
+        "new_seq": 58,
+        "reused_raw_sha256": "9a0d87ee316588291c1d767bd1ad7cfec46df632d6dafb856ea5665855d33178",
+        "source_raw_sha256": "9a0d87ee316588291c1d767bd1ad7cfec46df632d6dafb856ea5665855d33178",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 37
+      },
+      {
+        "method": "eth_estimateGas",
+        "new_seq": 59,
+        "reused_raw_sha256": "44a1348151ef8aa64a4915bf42bf79de1c0df01c8d75a8adc8e394dfe413fee1",
+        "source_raw_sha256": "44a1348151ef8aa64a4915bf42bf79de1c0df01c8d75a8adc8e394dfe413fee1",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "source_seq": 38
+      }
+    ]
+  },
+  "attempt": 2,
+  "cache_index": {
+    "indexed_entries_sha_pending_validation": 27339,
+    "sha_verified_on_lookup": true,
+    "sources": [
+      "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2",
+      "/data2/c2-nevm-k1-7d-20261015T193435Z/r2",
+      "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1",
+      "/data2/c2-nevm-k1-7d-20261015T193435Z",
+      "/data2/t1-fastline-capacity-20261015T100509Z",
+      "/data2/t1-fastline-3day-20261015T114336Z",
+      "/data2/t1-fastline-3day-20261015T114336Z/d1",
+      "/data2/t1-fastline-3day-20261015T114336Z/d2",
+      "/data2/t1-fastline-3day-20261015T114336Z/d3"
+    ],
+    "unknown": {
+      "bad_lines": 0,
+      "bad_sha_metadata": 0,
+      "errors": 6,
+      "missing_raw": 0,
+      "pending": 0
+    },
+    "unknown_requests": [
+      {
+        "key_sha256": "1d02978fc5f8e69eabcf1e0a487b5a8fe5ee43806d3c959bcdf5ddec57beb45c",
+        "method": "eth_getLogs",
+        "reason": "error",
+        "seq": 336,
+        "source_root": "/data2/t1-fastline-3day-20261015T114336Z",
+        "status": "UNKNOWN"
+      },
+      {
+        "key_sha256": "2beacdb8bcdcf1e3d9d2aa43727056b2b6641f783705e3bb6ebfbc1b7e61f27b",
+        "method": "eth_getLogs",
+        "reason": "error",
+        "seq": 332,
+        "source_root": "/data2/t1-fastline-3day-20261015T114336Z",
+        "status": "UNKNOWN"
+      },
+      {
+        "key_sha256": "0f75f1b63871dfec3d9a3fe264f3f9362527757371a32f88d0892cc9c69d9d9c",
+        "method": "eth_getLogs",
+        "reason": "error",
+        "seq": 339,
+        "source_root": "/data2/t1-fastline-3day-20261015T114336Z",
+        "status": "UNKNOWN"
+      },
+      {
+        "key_sha256": "fb43a22822fe9e930d3bf00583c10653afedd405912b27ba8f26ee3e01ed6ea6",
+        "method": "eth_getLogs",
+        "reason": "error",
+        "seq": 333,
+        "source_root": "/data2/t1-fastline-3day-20261015T114336Z",
+        "status": "UNKNOWN"
+      },
+      {
+        "key_sha256": "989cc8f91093660bf4c493a823e28658f9213f8f91f7973ca532be0a630df1ad",
+        "method": "eth_getLogs",
+        "reason": "error",
+        "seq": 337,
+        "source_root": "/data2/t1-fastline-3day-20261015T114336Z",
+        "status": "UNKNOWN"
+      },
+      {
+        "key_sha256": "84158804936a1d52c3c97e8c28732a7332d6d57c1ddf840879ea872b9a4e0fd9",
+        "method": "eth_getLogs",
+        "reason": "error",
+        "seq": 335,
+        "source_root": "/data2/t1-fastline-3day-20261015T114336Z",
+        "status": "UNKNOWN"
+      }
+    ]
+  },
+  "deadline_epoch_utc_check": "2026-10-16T07:34:35+00:00",
+  "deadline_utc": "2026-10-16T07:34:35Z",
+  "luna2_code_sha256": {
+    "client.py": "c483e4fe03356a2b08d09fcb13a2e3513974179dc4e56d35311e52dace66625b",
+    "competition.py": "6a73cf8ceb3333b221691f247751432e0f5c9912feb20eaa7ab8c4348da5d4b2",
+    "guardian.py": "8a8a7eb0b7ac008605e293e966a4b7642fe739365fea88d8163906df830b3486",
+    "pkg/classify.py": "9b89255be45e59b775f803b9368a8e80ae11d3cfed05c40cd9e5b1a1da79a954",
+    "pkg/extract.py": "964b14ccd5880d018d639f4b711e8c515d7a734085210c2c2665c9644321906c",
+    "pkg/lib.py": "074163d4731a80d4e016d7bb2d7c1c92b1f9ef120c9df94c307393922a790f60",
+    "pkg/merged.py": "2a7eb10ccc8c4033c455d303ab42ad700cc7f1a8a94cae17fa498e0391b1bcf5",
+    "pkg/select_cand.py": "96f323841dc6b38c7ac3e7f0c01925075e72cb07bd315c42c19371589bc6133b",
+    "pkg/stage1.py": "f71137242d633950066173464b7f3f7cbab59fecbf87edd4d3a0d144aed52190",
+    "pkg/stage1c.py": "e3aaa419fa0386b03240beea99af02482deb17ab20d34ff6472dc898a7b4edc2",
+    "pkg/stage3.py": "5d89dafb1edc54b1f4502cbd6e3392dc2e269b6f64a080602e140b924c099bb6",
+    "queue.py": "2e6774f84a45d598a657152e43287ee451957790abbf67b2c78557b7cf283ee7"
+  },
+  "preserved_r2": {
+    "all_exec_sim_results_rows": 108,
+    "all_exec_sim_results_sha256": "928cf78241729a112d291e764f5ffebfd008994645bfde02dd5a403f966235d6",
+    "edge_backfill_chunk_files": 75,
+    "edge_backfill_names_sha256": "a1c432c38fa123404c4f82e88dcc0973ff7da5a87ae6b65803ad5676c13741ea",
+    "edge_backfill_total_bytes": 252157903
+  },
+  "remote_out": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+  "repair_diff": [
+    "queue.process_day now returns (rows, meta, proc_ok); all day/edge call sites use the triple",
+    "stage1/stage1c exceptions and missing trace/classification fields are recorded per candidate and mark day incomplete",
+    "route_simulate passes route record to stage3.sim_tx per function contract",
+    "client indexes run2/r2/ROOT/MULTI and d1-d3 by full normalized method+params; SHA checked before CACHE_HIT; pending/error/malformed rows marked UNKNOWN and fail closed",
+    "deadline UTC/epoch fixed: 2026-10-16T07:34:35Z / 1792136075"
+  ],
+  "runtime": {
+    "current_range": [
+      82878144,
+      83719338
+    ],
+    "current_state": "GETLOGS_CANDIDATE_CENSUS",
+    "guard_command": "/usr/bin/python3 /data2/c2-nevm-k1-7d-20261015T193435Z/luna2/guardian.py 3104410 48004982 ",
+    "guard_nice": 19,
+    "guard_pid": 3104583,
+    "guard_start_ticks": 48005085,
+    "phase": "GETLOGS_CANDIDATE_CENSUS",
+    "request_counts": {
+      "CACHE_HIT": 663,
+      "COMPLETED": 61,
+      "PENDING": 62
+    },
+    "request_counts_by_unique_seq": {
+      "CACHE_HIT": 663,
+      "COMPLETED": 184,
+      "UNKNOWN_PENDING": 1
+    },
+    "request_methods_by_unique_seq": {
+      "debug_traceCall": 12,
+      "debug_traceTransaction": 5,
+      "eth_blockNumber": 27,
+      "eth_call": 32,
+      "eth_chainId": 27,
+      "eth_estimateGas": 2,
+      "eth_getBlockByNumber": 46,
+      "eth_getLogs": 665,
+      "eth_getTransactionReceipt": 5,
+      "eth_syncing": 27
+    },
+    "result_status": "IN_PROGRESS",
+    "seven_day_percentiles": "UNKNOWN until 7/7",
+    "state_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/WORK_STATE.json",
+    "unresolved_requests": [
+      {
+        "method": "eth_getLogs",
+        "request_body_sha256": "0a561a8a09c573164e68b720333c7e60d9f9cb380b23a105615c75d0616a352b",
+        "seq": 848,
+        "status": "UNKNOWN until response is persisted"
+      }
+    ],
+    "whole_day_capacity": "UNKNOWN",
+    "worker_command": "/usr/bin/python3 /data2/c2-nevm-k1-7d-20261015T193435Z/luna2/queue.py ",
+    "worker_nice": 19,
+    "worker_pid": 3104410,
+    "worker_start_ticks": 48004982
+  },
+  "source_code_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2",
+  "source_code_sha256": {
+    "client.py": "094e09acca059fcca43970797e1651eef0ab064ebf408ae0fefc480805a6ba6f",
+    "competition.py": "1a529b872e922ade8dcb00e57ee12f65817ba9904d75f49096ab8dd4bd200ed4",
+    "guardian.py": "1a0c1faf1f2db59c17c2160b578ce522dcd3fb8ae5a65c9907479ff1a111b7f9",
+    "queue.py": "1aa98ea593aac79591e39a224110a2aba8003bd0aeac6e4927b579f4f0972a5e"
+  },
+  "task": "K1-7D",
+  "work_state_sha256_at_report": "7f78248c20bb531f952cabdf97f85554b2ee06c16743e333405db4c362584d3e"
+}

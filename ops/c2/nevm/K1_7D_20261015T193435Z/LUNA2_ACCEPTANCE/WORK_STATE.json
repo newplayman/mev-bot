@@ -1,0 +1,113 @@
+{
+  "absolute_deadline_utc": "2026-10-16T07:34:35Z",
+  "as_limit_bytes": 4294967296,
+  "complete_days": [],
+  "current_range": [
+    82878144,
+    83719338
+  ],
+  "current_task": "GETLOGS_CANDIDATE_CENSUS",
+  "deadline_ts": 1792136075,
+  "failure_gaps": [],
+  "guard_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/guardian.py",
+  "guard_pid": 3104583,
+  "guard_start_ticks": 48005085,
+  "items_completed": 0,
+  "last_heartbeat": 1792096991.136825,
+  "last_heartbeat_utc": "2026-10-15T20:43:11Z",
+  "launcher_pid": 3104410,
+  "log_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/logs/queue.log",
+  "max_worker_processes": 2,
+  "new_luna2_coverage_lines": 593,
+  "nice": 10,
+  "old_luna1_coverage_lines": 587,
+  "partial_days": [
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "phase": "GETLOGS_CANDIDATE_CENSUS",
+  "queue": [
+    {
+      "id": "T1",
+      "name": "verify pinned ROOT/MULTI sources, bounds, sample raw proofs",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T2",
+      "name": "2026-10-08 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-08",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T3",
+      "name": "2026-10-09 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-09",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T4",
+      "name": "2026-10-10 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-10",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T5",
+      "name": "2026-10-11 00:00..04:14:50 UTC edge; reuse predecessor Swap logs",
+      "range": [
+        85401778,
+        85551319
+      ],
+      "status": "QUEUED"
+    },
+    {
+      "id": "T6",
+      "name": "reuse 10/11..10/14 frozen day slices; route/EXEC/P-P+1/integer floor",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T7",
+      "name": "V23 exact-pool + V4 (PoolManager,PoolId) competitor/failed-trace recompute",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T8",
+      "name": "daily rows/summary, seven-day percentiles only at 7/7, report+manifest",
+      "status": "QUEUED"
+    }
+  ],
+  "queue_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/queue.py",
+  "request_counts": {
+    "CACHE_HIT": 663,
+    "COMPLETED": 184,
+    "UNKNOWN_PENDING": 1
+  },
+  "request_methods": {
+    "debug_traceCall": 12,
+    "debug_traceTransaction": 5,
+    "eth_blockNumber": 27,
+    "eth_call": 32,
+    "eth_chainId": 27,
+    "eth_estimateGas": 2,
+    "eth_getBlockByNumber": 46,
+    "eth_getLogs": 665,
+    "eth_getTransactionReceipt": 5,
+    "eth_syncing": 27
+  },
+  "status": "IN_PROGRESS",
+  "total_items": 0,
+  "unresolved_current_requests": [
+    {
+      "method": "eth_getLogs",
+      "request_body_sha256": "0a561a8a09c573164e68b720333c7e60d9f9cb380b23a105615c75d0616a352b",
+      "seq": 848,
+      "status": "UNKNOWN until response is persisted"
+    }
+  ],
+  "worker_pid": 3104410,
+  "worker_start_ticks": 48004982
+}
