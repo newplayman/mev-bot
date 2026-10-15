@@ -1,0 +1,19 @@
+{
+  "label": "RH-HEAD-GATE-B-INDEPENDENT-HIGH-R1",
+  "stamp": "20261015T033151Z",
+  "model": "gemini-3.8-flash-high",
+  "reason": "03:1x独立复核一律high；非作者审真实签前B窄路径，先0RPC再准同SHA预飞",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-head-gate-b-independent-20261015T033151Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-head-gate-b-independent-20261015T033151Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HEAD-GATE-B-INDEPENDENT-HIGH-R1-20261015T033151Z.md",
+  "wrapper_pid": 3698,
+  "actual_executor_pid": 3705,
+  "start_utc": "2026-10-15T03:31:51.855915+00:00",
+  "deadline_utc": "2026-10-15T03:49:51.855915+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    3709,
+    3710
+  ],
+  "hard_guard_pid": 3711
+}
