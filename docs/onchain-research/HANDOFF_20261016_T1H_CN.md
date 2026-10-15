@@ -1,0 +1,48 @@
+# 一级交接 T1H（2026-10-15 23:50Z 起草，持续更新）——接 T1G
+
+> 交出方：一级会话（Opus，工作树 `art-handoff-c2-liq-g2-c15405`，10/15 18:55Z 接 T1G）。ART 仍是 `onchain-arbitrage-research-b5afe3`。时间一律 UTC。只写已核实状态。**全程中文汇报。**
+
+## 0. 接手第一步
+1. 对账：`tmux ls`（c2-liq/c2-gen/c2-nevm/t2-c112/t2-liq）；转发器 `pgrep -f bin/t2-relay`；`wc -l` alerts.jsonl（**以实测为准**）。
+2. 重挂：`zsh ops/c2/bin/patrol-wrap.sh <行号>`、`zsh ops/c2/bin/t1-watch.sh <行号> 3600 0`、`SKIP_FEED=1 GRACE=60 bash ops/c2/bin/fresh_watch_noc112.sh`、`zsh ops/c2/bin/quota-watch.sh 85`、cron health_tick :17/:47。**巡检必须 run_in_background 且不得把输出丢进 /dev/null 或用 `&`**（本会话犯过 3 次，导致唤醒无内容或无唤醒）。
+3. 用户睡前已知：今晚无需配合；晨间只交一份 RH 冒烟合并原文（见 §2.1）。
+
+## 1. 用户本会话决定（原话，UTC）
+- ~19:15Z：执行器阶梯 v3——"agy 的 gemini-3.8-flash high … 同任务两次输出不达标就升级到 codex cli 的 gpt-6-luna xhigh … 还是两次同任务不达标就升级使用主脑的子代理 sonnet-5.5 high。"（已写 `ops/c2/PROTOCOL_C2_CN.md` 末节；sign/send/deploy 代码从 codex xhigh 起，一级解读，已告知用户）
+- ~19:18Z：同意 agy2 默认加 `--mode`（实测 `auto` 对本账号不可用，改 `accept-edits`，提交 665961929）。**注意：accept-edits 也没根治"只出计划/后台空等"零交付**。
+- ~19:30Z："尽可能多任务异步持续推进，不要闲置等待。"
+- ~19:40Z："rh链执行热路径rust最终要压到5-20ms才有希望和最快的竞争" → 端到端（feed 到我方主机→排序器受理）≤20 ms 及格、≤5 ms 目标，写入 G2 验收口径。
+- 用户追问 15%/30% 依据：已答（15% 来自单日实测，30% 胜率是情景非实测），并派 K1-7D 七日普查钉住。
+
+## 2. 待用户动作
+### 2.1 RH 冒烟晨间合并原文（一级审定可交，**一级未代写**）
+- 文件：`ops/c2/liq/rh-smoke-morning-merged-t273-20261015T204755Z/USER-PASTE.txt`，SHA `c6592abefecb60502fe30c83ce5f8e29409359d3439af6cf07149385bb51362c`；副本在一级会话目录 `RH_SMOKE_MORNING_PASTE_c6592abe.txt`。
+- 内容：最窄 gas 闸修（仅 chain 4663 明确零 L1 分支 + intrinsic 不重复计）+ 修后五项自闸（非作者 high ACCEPT、18 键双角色资格、实盘机同 CLI readonly PASS、key 仅 stat、一级逐 SHA 终审）全齐才 1 笔 smoke ≤3e13；--out 为用户明示第 4 项差异；F3 硬拒、arb 单笔可达 1e15、窗口至 10/21 19:38:20Z 均写明。一级审定记录在 `ops/c2/liq/INBOX.md` "T273 晨间合并原文"节。
+- 用户在 **t2-liq** 窗口贴；贴前不得执行任何部分。
+### 2.2 Base：技术未齐，无可执行原文
+- 阻断清单 `ops/c2/gen/BASE-MORNING-BLOCKERS-T270-CN.md`。s0_continuous 建议保持停（其 6 次连接帽自停 = 护栏生效；断因未记录）。
+- **需用户定**：新机共享 ban 文件 `~/.cache/c2-rpc-guard/base-rpc.publicnode.com.ban`（至 2100）是把 publicnode 的"archive 需 token"403 误归为封禁写入的；一级未删（生产 guard 状态）。S0 管线 3696337 仍在跑，未见新增拒绝。
+
+## 3. RH G2 全 Rust（主线）进度——全部离线/回环证据，0 真实发送
+- T246 规格 ACCEPT+M1–M9；阶段 B 规格 T278 ACCEPT+A1–A4（`ops/c2/liq/specs/`）。
+- **G2-S**（签名/意图 fdatasync/令牌/提交，第三档 sonnet）：release 常驻 c2s p50 0.87 ms/p99 1.02 ms；**Nagle 修**（单次 write_all + TCP_NODELAY）submit→ACK 81 ms→0.137 ms；SIGKILL 4 点×3 全 fail-closed。冻结 ROOT `d3-111-claude:/data2/liq-g2-s-20261015T190010Z/t3-sonnet-fix1-20261015T210556Z`。原语 `g2_stage_a_runtime.rs` SHA 4318178e…。
+- **阶段 B 合流** `/data2/liq-g2-stageb-20261015T211921Z`：不给 route_id 独立重发现 V3→V2 路线逐 wei 对齐；42 不同块走通发现→签名→桩 ACK；发现 p50 251 µs；M3 K1 EXEC53 仅 3 有状态（诊断 3/3 找回）。
+- **阶段 C 前置** `/data2/liq-g2-stagec-prep-20261015T214200Z`：脏集合（REVM 写存储）驱动搜索、9642 适配器（离线）、影子 record-only；非作者审 ACCEPT。
+- **跨连续块** `/data2/liq-g2-crossblock-20261015T224409Z`：6 连续块池槽 O1 21/0、O2 231/0；Gap/Reorg 负例有效；块 47 tx3 即发现机会（竞品 48 tx9 取走）。两"不存在账户"已由一级在家庭节点实核为空。
+- **阶段 C 实盘影子** `/data2/liq-g2-stagec-live-20261015T220500Z`：真实 9642 WS 接入（回环测）、按需冷读批量、ArbOS 刷新、连接账本、0 提交；62 单测；热路径不含冷读约 8–10 ms，其中 tx 解码验签 p50 6 ms（下一步优化项）。
+- **阻断：实盘机 18.188.1.151 是 aarch64（2 vCPU/3.8 GB/glibc 2.43）**，交付为 x86 → 23:45Z 已令作者按 R044A 先例在 Mac build-std musl + zig 交叉编译（不下载）。aarch64 性能全部 UNKNOWN，须实盘影子实测。实盘机 9642 当前 0 连接，R4 影子 1665321 不占 9642。
+- 冒烟：T238 二轮独审 ACCEPT（sonnet）；**level1 须按 18 键重出**（一级 c303c9b8 只覆盖 14 静态键，漏读 `early_smoke.py:671`；脚本 `ops/c2/bin/t1_level1_smoke_verify.py` 已支持 18 键）；gas 闸阻断待用户贴 §2.1。
+- NC：收口不投工程（Top10=①2/②7/③1 闪借、无法定价）。
+- K1 状态补采（50 笔）由 c2-liq 走 luna xhigh；K1-7D 七日普查已升第三档 sonnet（截止 10/16 07:34:35Z）；HOOK-M1 在 c2-nevm。
+
+## 4. Base 进度
+- 方案 A 实现：第三档 sonnet 分支 `t1/scheme-a-t250-sonnet-20261015T200623Z`（工作树 `wt-t1-scheme-a-t250-sonnet-20261015T200623Z`）：b5531ab96→fix1 95d456a18→fix2 cf73eb9bc→fix3 1ed7b354a；一级重跑 112/0/0/0 网络 0。fix2 非作者审 ACCEPT；fix3 待非作者审。
+- 关键：报价上限只由**真实客户端对象**决定（公共 ≤2、付费 ≤12），公共 1 rps 下报价不可达 6 s → 实际只走付费路由 1.4 rps；付费端点 EIP-1898 实测通过、RTT max 0.042 s；49 地址 codehash 经付费 EXTCODEHASH 批量取得（B=L）。
+
+## 5. 工作模式教训（本会话）
+1. 出 level1 前必须读完资格绑定的**全部构造代码**（漏 :671 导致 14→18 键返工）。
+2. 延迟一律 **release** 构建且注明 profile（debug 数字曾误判 13.6 ms 超标）。
+3. 部署前先核**目标机架构**（aarch64）——应在派实盘交付前做。
+4. 巡检重挂只用 run_in_background；勿与其他命令串联丢输出；勿重复挂同一行号。
+5. 403 先看响应体：publicnode archive-token 403 ≠ IP 封。
+6. 子代理交付一律抽核（重跑测试、核 SHA、核关键源码），本会话靠此发现 FIXED-DRIVER 批准根依赖等问题。
