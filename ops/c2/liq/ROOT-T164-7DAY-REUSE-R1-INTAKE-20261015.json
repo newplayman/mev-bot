@@ -1,0 +1,163 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-7day-accepted-reuse-20261015T105015Z/evidence-20261015T105015Z",
+  "frozen_module_29_sha": [
+    {
+      "path": "SUMMARY.json",
+      "match": true
+    },
+    {
+      "path": "summary_final.json",
+      "match": true
+    },
+    {
+      "path": "summary_stage2b.json",
+      "match": true
+    },
+    {
+      "path": "stage1c.jsonl",
+      "match": true
+    },
+    {
+      "path": "stage2.jsonl",
+      "match": true
+    },
+    {
+      "path": "stage3.jsonl",
+      "match": true
+    },
+    {
+      "path": "cand_meta.json",
+      "match": true
+    },
+    {
+      "path": "pkg/analyze1.py",
+      "match": true
+    },
+    {
+      "path": "pkg/analyze1c.py",
+      "match": true
+    },
+    {
+      "path": "pkg/analyze2.py",
+      "match": true
+    },
+    {
+      "path": "pkg/analyze2b.py",
+      "match": true
+    },
+    {
+      "path": "pkg/analyze3.py",
+      "match": true
+    },
+    {
+      "path": "pkg/analyze4.py",
+      "match": true
+    },
+    {
+      "path": "pkg/blk_sample.py",
+      "match": true
+    },
+    {
+      "path": "pkg/classify.py",
+      "match": true
+    },
+    {
+      "path": "pkg/entities.py",
+      "match": true
+    },
+    {
+      "path": "pkg/final.py",
+      "match": true
+    },
+    {
+      "path": "pkg/lib.py",
+      "match": true
+    },
+    {
+      "path": "pkg/merged.py",
+      "match": true
+    },
+    {
+      "path": "pkg/payee.py",
+      "match": true
+    },
+    {
+      "path": "pkg/probe_weth.py",
+      "match": true
+    },
+    {
+      "path": "pkg/probe_weth2.py",
+      "match": true
+    },
+    {
+      "path": "pkg/probe_weth3.py",
+      "match": true
+    },
+    {
+      "path": "pkg/stage1.py",
+      "match": true
+    },
+    {
+      "path": "pkg/stage1c.py",
+      "match": true
+    },
+    {
+      "path": "pkg/stage2.py",
+      "match": true
+    },
+    {
+      "path": "pkg/stage3.py",
+      "match": true
+    },
+    {
+      "path": "pkg/tb.py",
+      "match": true
+    },
+    {
+      "path": "pkg/verify.py",
+      "match": true
+    }
+  ],
+  "all_match": true,
+  "destructive_ast_calls": [],
+  "root_counter": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-7day-reuse-r1-20261015T110341Z",
+  "root_counter_results": {
+    "synthetic_only": true,
+    "real_subprocess_executed": false,
+    "analysis_calls": [
+      {
+        "cmd": [
+          "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+          "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t1-fastline-accepted-snapshot-20261015T104826Z/pkg/analyze1c.py"
+        ],
+        "cwd": "/data2/TEST_ONLY_NO_WRITE"
+      },
+      {
+        "cmd": [
+          "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+          "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t1-fastline-accepted-snapshot-20261015T104826Z/pkg/analyze2.py"
+        ],
+        "cwd": "/data2/TEST_ONLY_NO_WRITE"
+      },
+      {
+        "cmd": [
+          "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+          "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t1-fastline-accepted-snapshot-20261015T104826Z/pkg/analyze3.py"
+        ],
+        "cwd": "/data2/TEST_ONLY_NO_WRITE"
+      },
+      {
+        "cmd": [
+          "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+          "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t1-fastline-accepted-snapshot-20261015T104826Z/pkg/analyze4.py"
+        ],
+        "cwd": "/data2/TEST_ONLY_NO_WRITE"
+      }
+    ],
+    "analysis_exit": 0,
+    "verify_exit_with_zero_check": 0
+  },
+  "author_exit_is_metadata_only_not_raw_stdout": true,
+  "amounts_frozen": true,
+  "sender_remaining_rpc": 46
+}

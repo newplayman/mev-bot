@@ -1,0 +1,27 @@
+{
+  "task": "T172",
+  "label": "PROBE61-RAW-SCHEMA-ANCHOR-REPAIR-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "唯一质量R2；R1用不存在block_number匹配，改真实tx_hash锚",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/PROBE61-RAW-SCHEMA-ANCHOR-REPAIR-R2-20261015T113535Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-probe61-raw-schema-anchor-repair-r2-20261015T113535Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-probe61-raw-schema-anchor-repair-r2-20261015T113535Z/evidence-20261015T113535Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/probe61-raw-schema-anchor-repair-r2-20261015T113535Z",
+  "launcher_pid": 43997,
+  "wrapper_pid": 43998,
+  "actual_executor_pid": 44005,
+  "safe_ps": "44005 43998 /Users/bendu/.local/bin/agy\n",
+  "guards": [
+    44967,
+    44968
+  ],
+  "hard_guard_pid": 44969,
+  "deadline_utc": "2026-10-15T11:53:35.981706+00:00",
+  "worker_rpc_budget": 0,
+  "initial_sibling_pid_not_executor": 44000,
+  "initial_guards_stopped": [
+    44012,
+    44013,
+    44014
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "label": "RH-PROBE61-PREVBLOCK-LANDING-CALIBRATION-R1",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "一级11:03新离线标定，非发送/新feed",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-PROBE61-PREVBLOCK-LANDING-CALIBRATION-R1-20261015T110701Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-probe61-prevblock-landing-calibration-r1-20261015T110701Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-probe61-prevblock-landing-calibration-r1-20261015T110701Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-probe61-prevblock-landing-calibration-r1-20261015T110701Z/evidence-20261015T110701Z",
+  "launcher_pid": 16967,
+  "deadline_utc": "2026-10-15T11:25:01.390529+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 16969,
+  "actual_executor_pid": 16988,
+  "guards": [
+    19709,
+    19710
+  ],
+  "hard_guard_pid": 19711
+}

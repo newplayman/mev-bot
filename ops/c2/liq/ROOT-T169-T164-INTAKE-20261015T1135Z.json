@@ -1,0 +1,69 @@
+{
+  "time_utc": "2026-10-15T11:34:31.776192+00:00",
+  "new_sender_rpc": 0,
+  "sender_remaining": 46,
+  "source": {
+    "create": {
+      "dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-create-only-bootstrap-20261015T111812Z/evidence-20261015T111812Z",
+      "sha256": {
+        "test-mock.stderr": "4b6955896fb77c2870e704817beb349eef1cac8c0dfd56425a8805f74fd742dc",
+        "create_readonly_runner.py": "643b8475e47e275cc885dcb3dc199fb19ae8599d175c3534e64ff6b1321c860b",
+        "test-mock.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "PLAN.json": "253bdf9728efc4071c8ab8e880b8ed96a3c4c141b76b20f073c437cb76860a58",
+        "test-mock.exit": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+        "CACHE-ORIGIN-MAPPING.json": "6839e8259f137f8a4947e958fe336f5f51cd47e7166086754ef1f5e5db5db8c1",
+        "CACHE-COVERAGE.json": "08c57d5e38da4bc870857855c4b7d0dbc77c47bcc0219704a3c01b361df1f3cf"
+      },
+      "safety_scan": [
+        {
+          "file": "create_readonly_runner.py",
+          "delete_calls": []
+        }
+      ]
+    },
+    "seven_day": {
+      "dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-7day-accepted-reuse-operational-quality-r2-20261015T110701Z/evidence-20261015T110701Z",
+      "sha256": {
+        "DAY1-RECONCILIATION-RESULT.json": "c0ef9f6be5e85178521518d7f26f821b396bd00c3019e27dcab10c8ca67f4025",
+        "FIRSTDAY-RUN-PLAN.json": "0ccbbe7615f0c2177604aa685d109f41777cc9b1939a01ad5606a52fd4287269",
+        "SOURCE-MANIFEST.json": "544065bcb3a0f544b367e654fd2e75d1b7a320fcf6b57202d0c81d2a56ac4568",
+        "REPORT.md": "a573843c717baba2653fc32958c85a256a4aafeb59f602ab3b312808010caac6",
+        "reconcile_day1.py": "ec1ca8ad6a284afe2304d7a8a838c156b0c9900cc5f71eaa9c91519d1cf9c5d6",
+        "pkg_daily_runner.py": "b056897fa398c5686a051d17c0fc5b0a0ccf0827bcf45779d02ccac852877373",
+        "REPORT": "a573843c717baba2653fc32958c85a256a4aafeb59f602ab3b312808010caac6",
+        "test_results.json": "edc0df76c73cbcb1d01a4c0e966daf7066e918950a50ed4ebefe6c69cf6f5128",
+        "DEPENDENCY-GRAPH.json": "91c148d64271ecc1fb481ebdbaef44f0d87a618a06f736e6a619d688e25eae78",
+        "stdout.exit": "0f969a0a86d9b839207d01b2835382089d88578c9b121c80583927a3bc628490"
+      },
+      "safety_scan": [
+        {
+          "file": "reconcile_day1.py",
+          "delete_calls": []
+        },
+        {
+          "file": "pkg_daily_runner.py",
+          "delete_calls": []
+        }
+      ]
+    }
+  },
+  "findings": {
+    "create": {
+      "mock_exit": 2,
+      "raw_error": "AttributeError: native_wei.STOP_PATH absent",
+      "coordinator_constructor_and_run_api": "not accepted; unsupported keyword arguments present",
+      "frozen_money_sources_modified_by_root": false,
+      "budget_59": "worker upper-bound estimate, not proven minimum; no automatic cap increase",
+      "accepted_static_qualification": "ops/c2/liq/rh-create-qualification-20261015T112353Z/qualification-check.stdout"
+    },
+    "seven_day": {
+      "new_result_equals_accepted_stage1c": true,
+      "raw_function_examples": "inline synthetic raw_trace at reconcile_day1.py:352-420; not independently sampled chain raw",
+      "raw_cache_available": false,
+      "claimed_PASS_admitted": false,
+      "amounts": "FROZEN",
+      "quality_rounds": 2,
+      "third_auto_dispatch": false
+    }
+  }
+}

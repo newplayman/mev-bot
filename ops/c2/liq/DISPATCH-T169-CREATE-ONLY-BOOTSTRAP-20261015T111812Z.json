@@ -1,0 +1,19 @@
+{
+  "label": "RH-CREATE-ONLY-CANONICAL-BOOTSTRAP-ASSEMBLY",
+  "model": "gemini-3.8-flash-high",
+  "reason": "一级11:12新CREATE-only关键路径只读输入装配，非新增资金作者/复审",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CREATE-ONLY-CANONICAL-BOOTSTRAP-ASSEMBLY-20261015T111812Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-create-only-bootstrap-20261015T111812Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/create-only-bootstrap-20261015T111812Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-create-only-bootstrap-20261015T111812Z/evidence-20261015T111812Z",
+  "launcher_pid": 30286,
+  "deadline_utc": "2026-10-15T11:30:12.883586+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 30290,
+  "actual_executor_pid": 30296,
+  "guards": [
+    32876,
+    32877
+  ],
+  "hard_guard_pid": 32878
+}

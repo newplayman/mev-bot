@@ -1,0 +1,19 @@
+{
+  "label": "RH-7DAY-ACCEPTED-REUSE-OPERATIONAL-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "新复用工程R1已证入口不接线/旧输出自对账，唯一质量high R2，不重写净流",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-ACCEPTED-REUSE-OPERATIONAL-QUALITY-R2-20261015T110701Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-7day-accepted-reuse-operational-quality-r2-20261015T110701Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-7day-accepted-reuse-operational-quality-r2-20261015T110701Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-7day-accepted-reuse-operational-quality-r2-20261015T110701Z/evidence-20261015T110701Z",
+  "launcher_pid": 17004,
+  "deadline_utc": "2026-10-15T11:25:01.390529+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 17006,
+  "actual_executor_pid": 17014,
+  "guards": [
+    19715,
+    19716
+  ],
+  "hard_guard_pid": 19717
+}

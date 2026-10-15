@@ -1,0 +1,27 @@
+{
+  "task": "T171",
+  "label": "CREATE-READONLY-ASSEMBLY-API-REPAIR-R2",
+  "model": "gemini-3.8-flash-high",
+  "reason": "唯一只读装配质量R2；R1接口错，非B类发送代码再次复核",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/CREATE-READONLY-ASSEMBLY-API-REPAIR-R2-20261015T113535Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-create-readonly-assembly-api-repair-r2-20261015T113535Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-create-readonly-assembly-api-repair-r2-20261015T113535Z/evidence-20261015T113535Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/create-readonly-assembly-api-repair-r2-20261015T113535Z",
+  "launcher_pid": 43962,
+  "wrapper_pid": 43963,
+  "actual_executor_pid": 43969,
+  "safe_ps": "43969 43963 /Users/bendu/.local/bin/agy\n",
+  "guards": [
+    44963,
+    44964
+  ],
+  "hard_guard_pid": 44965,
+  "deadline_utc": "2026-10-15T11:53:35.981706+00:00",
+  "worker_rpc_budget": 0,
+  "initial_sibling_pid_not_executor": 43965,
+  "initial_guards_stopped": [
+    43972,
+    43973,
+    43974
+  ]
+}

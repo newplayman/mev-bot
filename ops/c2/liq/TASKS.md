@@ -908,3 +908,21 @@
 - 2026-10-15T10:53:07.382459+00:00 T160–162：T154三项最终high81056组件收/14+17+23原回归0，预飞物料有缺→只读harness准备93152(11:05)，sender余46/真实PF0；M4新88456450 1.500ms仍26字段+全receipt缺，n5/重UNKNOWN；一级10:45改复用T1已验源，7day薄接线96297(11:08)；HOOK500重试98275/落点设计93270原11:05。known4，旧COL5停写/金额待同窗差<=5%。
 
 - 2026-10-15T10:59:27.047168+00:00 T163：落点设计93270验12SHA/原4mock0，根61费用+3hash核；NTP与权限口径更正，负时差/无效锚/全未知原型不准入，只交设计ROOT-T163。空槽M4新26父字段+完整receipt采集准备medium5842/w5833/guards[6683, 6684]/hard6685至11:16Z，0workerRPC，n5/重UNKNOWN；其余93152/98275/96297，最多4，sender46未用。旧84664截止CHECK已闭不重派。
+
+- 2026-10-15T11:09:13.257994+00:00 T166 RH-PROBE61-PREVBLOCK-LANDING-CALIBRATION-R1 gemini-3.8-flash-medium actual16988/w16969/guards[19709, 19710]/hard19711至2026-10-15T11:25:01.390529+00:00；一级11:03新离线标定，非发送/新feed，0workerRPC/SSH/签发，不自派/不写旧快照；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-probe61-prevblock-landing-calibration-r1-20261015T110701Z。
+
+- 2026-10-15T11:09:13.282893+00:00 T164 RH-7DAY-ACCEPTED-REUSE-OPERATIONAL-QUALITY-R2 gemini-3.8-flash-high actual17014/w17006/guards[19715, 19716]/hard19717至2026-10-15T11:25:01.390529+00:00；新复用工程R1已证入口不接线/旧输出自对账，唯一质量high R2，不重写净流，0workerRPC/SSH/签发，不自派/不写旧快照；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-7day-accepted-reuse-operational-quality-r2-20261015T110701Z。
+
+- 2026-10-15T11:17:05.694765+00:00 T168一级11:12 CREATE-only审查请求包=ops/c2/liq/rh-create-t1-review-request-20261015T111609Z；绑定期望值来自同SHA模块纯离线实际输出，81056原件/ROOT-T165/trust/chain来源齐；bootstrap+CREATE预算21–23或最多46，缺缓存超帽停，先报后读。当前0新RPC/余46，不伪造一级review，不把smoke依赖当CREATE阻塞。
+
+- 2026-10-15T11:22:16.794028+00:00 T169 CREATE-only bootstrap输入装配重要high actual30296/w30290/guards[32876, 32877]/hard32878至2026-10-15T11:30:12.883586+00:00(12min)，前5min缓存覆盖；0workerRPC/SSH，不改钱源，不含smoke，先报预算global46/预留15。一级review请求已交T168，11:20真review到件将组装原件。
+
+- 2026-10-15T11:34:31.776192+00:00 T164–T170批验收：7day17014同文件自对账/内联synthetic raw不计首日PASS，金额冻/两轮满；61probe16988缺块锚全部UNKNOWN，原3gzip已家庭/data2保留；HOOK根128/18/$620.17毛利、39家庭RPC取18code未建模；CREATE资格纯静态ACCEPT，30296 mock2接口错不准入，真实bootstrap/PF0新RPC余46。M4n5/重UNKNOWN、5842采集准备待准入。详REPORT-T164/165/166/167/169/170。
+
+- 2026-10-15T11:35:38.712028+00:00 T171 CREATE-READONLY-ASSEMBLY-API-REPAIR-R2 gemini-3.8-flash-high actual43965/wrapper43963/guards[43972, 43973]/hard43974至2026-10-15T11:53:35.981706+00:00；唯一只读装配质量R2；R1接口错，非B类发送代码再次复核，0workerRPC/SSH，不改发送源，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/create-readonly-assembly-api-repair-r2-20261015T113535Z。
+
+- 2026-10-15T11:35:39.794070+00:00 T172 PROBE61-RAW-SCHEMA-ANCHOR-REPAIR-R2 gemini-3.8-flash-high actual44000/wrapper43998/guards[44012, 44013]/hard44014至2026-10-15T11:53:35.981706+00:00；唯一质量R2；R1用不存在block_number匹配，改真实tx_hash锚，0workerRPC/SSH，不改发送源，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/probe61-raw-schema-anchor-repair-r2-20261015T113535Z。
+
+- 2026-10-15T11:36:25.128698+00:00 T171 PID纠正：启动器同父Python sibling43965非模型，实际agy=43969/父43963已安全字段实核，旧提醒/硬守护仅本任务停止，新guards[44963, 44964]/hard44965，截止不变11:53:35Z。
+
+- 2026-10-15T11:36:25.141313+00:00 T172 PID纠正：启动器同父Python sibling44000非模型，实际agy=44005/父43998已安全字段实核，旧提醒/硬守护仅本任务停止，新guards[44967, 44968]/hard44969，截止不变11:53:35Z。
