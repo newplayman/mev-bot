@@ -376,3 +376,5 @@
 - T197：裁B首12测1错未PASS，high15993第二质量修CU收尾/schema，冻结模块不改；生产observer停，试跑待用户批。
 
 - T198：第二轮草稿机械落盘2f8aa94a、AST过，runtime尚待非作者high33101验；原件全部留存/0RPC/未部署，observer停/试跑待用户批。
+
+- T199：controller旧seq尾行被接受，两轮PARTIAL/第3裁交一级，未部署；离线assembler R2 high40957单槽在跑，0生产RPC/observer停。
