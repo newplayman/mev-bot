@@ -1148,3 +1148,5 @@
 - 2026-10-15T22:42:00.256003+00:00 T294：T291 agy2 high第2次33318原raw已核：本地AMD1133SHA/9.237MB同、6块72receipt72trace/父46的162账户+541槽可交S增量回放；ledger504ba0aa/index576a2d23。代码拒收DO_NOT_RESUME：LIQ-T291-CURSOR-REPLACE-20261015 os.replace覆盖游标；LIQ-T291-HEALTH-EARLY-RESUME-20261015一次正常即恢复，提前168/169dataRPC。不是健康抖动计质败而是代码不合规。原raw单独接受，原程序不再跑，code_len/空cursor误导记根收据；不因已采齐再消耗修码模型槽。
 
 - 2026-10-15T22:45:10.995386+00:00 T295：一级收T294原raw并转现S sonnet跨块逐槽/脏集合/Gap-Reorg60min，本线勿重复。T292 luna39496与AMD实际collector3741836已知PID安全字段活，截面RPCRAW1820/STATE8/TAX58，均处理进度不冒完整/0税证明；HealthState两正常源码分支已核，现场恢复链最终待验。0root新RPC/钱动作。
+
+- 2026-10-15T22:51:27.742364+00:00 T29220min检查点：luna39496/AMD3741836活，RAW3931/9.18MB、STATE13处理非采齐；tax102自判72上下文零税/28UNK/2非零税未验不放行，headage.451s。继续同单，不重派，wrapper18min/模型45min原界。0root新RPC。
