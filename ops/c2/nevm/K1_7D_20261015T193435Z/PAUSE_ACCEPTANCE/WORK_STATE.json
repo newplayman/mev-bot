@@ -1,0 +1,182 @@
+{
+  "absolute_deadline_utc": "2026-10-16T07:34:35Z",
+  "as_limit_bytes": 4294967296,
+  "complete_days": [],
+  "current_range": [
+    84562145,
+    85401777
+  ],
+  "current_task": "GETLOGS_CANDIDATE_CENSUS",
+  "deadline_ts": 1792136075,
+  "failure_gaps": [],
+  "guard_pid": 3607139,
+  "health_gate": {
+    "abnormal_since_monotonic": null,
+    "last_group_monotonic": 485903.332107726,
+    "last_group_utc": "2026-10-15T22:20:40.215534+00:00",
+    "last_health_group": {
+      "abnormal_since_monotonic": null,
+      "chain_id": 4663,
+      "continuous_bad_seconds": null,
+      "deadline_precedence": false,
+      "eth_block_number": 89576894,
+      "group_methods": [
+        "eth_syncing",
+        "eth_chainId",
+        "eth_blockNumber",
+        "eth_getBlockByNumber"
+      ],
+      "group_monotonic": 485903.332107726,
+      "group_utc": "2026-10-15T22:20:40.215534+00:00",
+      "latest_age_seconds": 1.2155275344848633,
+      "latest_block_number": 89576894,
+      "latest_timestamp": 1792102839,
+      "normal_streak": 0,
+      "outcome": "GOOD",
+      "raw_sha256": [
+        {
+          "http_err": null,
+          "method": "eth_syncing",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/000725.json",
+          "request_sha256": "ad559134a361fb687d1c40a220ccec3580edcde12664827d38a4a470601d8dfc",
+          "response_bytes": 41,
+          "response_sha256": "406423f25c67b72fef771e4d9f482009a82b67c7f12679bbf23b28683f8bb8fc",
+          "seq": 725
+        },
+        {
+          "http_err": null,
+          "method": "eth_chainId",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/000726.json",
+          "request_sha256": "d2346baa7999fe721f3fd229afddf7a0dac8d09bfaeb38cf49a4b449f2adb7f5",
+          "response_bytes": 44,
+          "response_sha256": "dd2b4ebf3ebe05bdd16ff638aaed21f38ad33eabf369c806ed756105718417d1",
+          "seq": 726
+        },
+        {
+          "http_err": null,
+          "method": "eth_blockNumber",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/000727.json",
+          "request_sha256": "e4ba86ed576e27edcbde830b4a67a86ee280d6ec7579e48f0c7227df16f94930",
+          "response_bytes": 47,
+          "response_sha256": "e1f51acee3ed45f3e95579d8aa529f83d57464b8d654a122870e0c254a865341",
+          "seq": 727
+        },
+        {
+          "http_err": null,
+          "method": "eth_getBlockByNumber",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/000728.json",
+          "request_sha256": "f0ad48251fd73f1eaf145f3d6d411dca2f9b01d741f842648829218d01717d1b",
+          "response_bytes": 1752,
+          "response_sha256": "b66f1098883edde355b064fc3ab418593b9be73d6b1e00f4ad4d7a36311d2d5c",
+          "seq": 728
+        }
+      ],
+      "reason": null,
+      "state_since_monotonic": 485480.778948924,
+      "state_since_utc": "2026-10-15T22:13:37.662379+00:00",
+      "status_after": "RUNNING",
+      "status_before": "RUNNING",
+      "syncing_result": false
+    },
+    "normal_streak": 0,
+    "reason": null,
+    "state_since_monotonic": 485480.778948924,
+    "state_since_utc": "2026-10-15T22:13:37.662379+00:00",
+    "status": "RUNNING"
+  },
+  "health_gate_status": "RUNNING",
+  "health_group_history_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_groups.jsonl",
+  "health_state_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_state.json",
+  "items_completed": 0,
+  "last_heartbeat": 1792102423.1620321,
+  "last_heartbeat_utc": "2026-10-15T22:13:43Z",
+  "log_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/logs/queue.log",
+  "max_worker_processes": 2,
+  "nice": 10,
+  "partial_days": [
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "phase": "GETLOGS_CANDIDATE_CENSUS",
+  "queue": [
+    {
+      "id": "T1",
+      "name": "verify pinned ROOT/MULTI sources, bounds, sample raw proofs",
+      "status": "QUEUED"
+    },
+    {
+      "detail": {
+        "candidate_count": 1183,
+        "candidate_processing_complete": true,
+        "first_block": 82878144,
+        "k1_rows": 172,
+        "last_block": 83719338,
+        "source": "resumed read-only from luna2/days/2026-10-08",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "stage1_count": 1183,
+        "stage1c_count": 1183,
+        "status": "COMPLETE"
+      },
+      "id": "T2",
+      "name": "2026-10-08 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-08",
+      "status": "DONE"
+    },
+    {
+      "detail": {
+        "candidate_count": 624,
+        "candidate_processing_complete": true,
+        "first_block": 83719339,
+        "k1_rows": 138,
+        "last_block": 84562144,
+        "source": "resumed read-only from luna2/days/2026-10-09",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "stage1_count": 624,
+        "stage1c_count": 624,
+        "status": "COMPLETE"
+      },
+      "id": "T3",
+      "name": "2026-10-09 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-09",
+      "status": "DONE"
+    },
+    {
+      "id": "T4",
+      "name": "2026-10-10 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-10",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T5",
+      "name": "2026-10-11 00:00..04:14:50 UTC edge; reuse predecessor Swap logs",
+      "range": [
+        85401778,
+        85551319
+      ],
+      "status": "QUEUED"
+    },
+    {
+      "id": "T6",
+      "name": "reuse 10/11..10/14 frozen day slices; route/EXEC/P-P+1/integer floor",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T7",
+      "name": "V23 exact-pool + V4 (PoolManager,PoolId) competitor/failed-trace recompute",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T8",
+      "name": "daily rows/summary, seven-day percentiles only at 7/7, report+manifest",
+      "status": "QUEUED"
+    }
+  ],
+  "status": "IN_PROGRESS",
+  "total_items": 0,
+  "worker_pid": 3607107
+}

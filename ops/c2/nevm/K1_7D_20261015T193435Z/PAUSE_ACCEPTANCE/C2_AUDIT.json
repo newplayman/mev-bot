@@ -1,0 +1,29 @@
+{
+  "utc": "2026-10-15T22:21:02.141857+00:00",
+  "code_sha_checked": 7,
+  "day_files_sha_checked": 12,
+  "health_groups_checked": 41,
+  "health_raw_sha_checked": 164,
+  "outcomes": [
+    "GOOD"
+  ],
+  "fixture_result": "PASS fixture cases=5; logical clock only; no RPC; no sleep",
+  "processes": {
+    "3607107": {
+      "start": 48548085,
+      "cmd": "/usr/bin/python3 /data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/queue.py ",
+      "as_limit": [
+        "Max address space         4294967296           4294967296           bytes     "
+      ]
+    },
+    "3607139": {
+      "start": 48548189,
+      "cmd": "/usr/bin/python3 /data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/guardian.py 3607107 48548085 ",
+      "as_limit": [
+        "Max address space         4294967296           4294967296           bytes     "
+      ]
+    }
+  },
+  "coverage_lines": 576,
+  "manifest_sha": "03955edaafead9a9ea60793c24c8fe11c12d2f5229b6af1c755b16d96a072a1a"
+}

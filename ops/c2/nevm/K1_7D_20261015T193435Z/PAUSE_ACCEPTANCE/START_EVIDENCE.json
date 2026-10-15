@@ -1,0 +1,50 @@
+{
+  "deadline_epoch": 1792136075,
+  "deadline_utc": "2026-10-16T07:34:35Z",
+  "guard": {
+    "as_limit_bytes": 4294967296,
+    "cmd_path_match": true,
+    "deadline_epoch": 1792136075,
+    "deadline_utc": "2026-10-16T07:34:35Z",
+    "live_start_ticks": 48548189,
+    "measured_utc": "2026-10-15T22:15:22.647176+00:00",
+    "nice": 19,
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/guardian.py",
+    "pid": 3607139,
+    "start_matches": true,
+    "start_ticks": 48548189
+  },
+  "guard_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/guardian.py",
+  "health_current_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_current.json",
+  "health_current_sha256": "dc0a603312d4c8a6e83b6ce9c8ab98e0a627668d07025b8054aa5dfa23a8e64d",
+  "health_groups_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_groups.jsonl",
+  "launch": {
+    "as_limit_bytes": 4294967296,
+    "cmd_path_match": true,
+    "deadline_epoch": 1792136075,
+    "deadline_utc": "2026-10-16T07:34:35Z",
+    "nice": 0,
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/launch_pause_resume.sh",
+    "pid": 3606460,
+    "start_ticks": 48547704
+  },
+  "launcher_state": "EXITED_AFTER_STARTUP",
+  "recorded_utc": "2026-10-15T22:15:22.653844+00:00",
+  "refreshed_utc": "2026-10-15T22:16:40.458997+00:00",
+  "resume_manifest_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resume_manifest.json",
+  "resume_manifest_sha256": "03955edaafead9a9ea60793c24c8fe11c12d2f5229b6af1c755b16d96a072a1a",
+  "worker": {
+    "as_limit_bytes": 4294967296,
+    "cmd_path_match": true,
+    "deadline_epoch": 1792136075,
+    "deadline_utc": "2026-10-16T07:34:35Z",
+    "live_start_ticks": 48548085,
+    "measured_utc": "2026-10-15T22:15:22.644795+00:00",
+    "nice": 19,
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/queue.py",
+    "pid": 3607107,
+    "start_matches": true,
+    "start_ticks": 48548085
+  },
+  "worker_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/queue.py"
+}

@@ -66,3 +66,4 @@
 | 2026-10-15T21:48:06Z | K1-7D因syncing对象正确停；10/08-09分类310K1有效，非EXEC最终完成。一次现核恢复健康，luna/xhigh10869/11160断点接续，整体07:34Z不延；最终指标UNKNOWN | REPORT-C061-K1-7D-HEALTH-STOP-RESUME.md |
 | 2026-10-15T22:04:52Z | K1-7D启动前syncing对象再次触闸；原文/复用样本已核，无后台worker/guard，不自动探测重启。有效310K1分类保留，七日EXEC/竞争0/7UNKNOWN；报一级节点可用状态，原截止不延 | REPORT-C062-K1-7D-HEALTH-PRESTART-BLOCKED.md |
 | 2026-10-15T22:07:45Z | 一级授权同步暂停恢复新护栏，已派luna/xhigh24995/25243接续，原断点保留；每60s复查/2正常恢复/>15min异常终止；七日指标UNKNOWN | REPORT-C063-K1-7D-PAUSE-RESUME-DISPATCH.md |
+| 2026-10-15T22:21:02Z | K1暂停恢复闸实核通过，AMD3607107/3607139后台续10/10，Mac34232守退出；7code/12复用/164health SHA及5fixture通过；0/7最终UNKNOWN，原截止不延 | REPORT-C064-K1-7D-PAUSE-RESUME-ACCEPTANCE.md |

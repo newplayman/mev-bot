@@ -1,0 +1,96 @@
+{
+  "cache_index_sha256": "de36661d3608981d1737eaa76a60f8755c78364ff91752ea5e6a41800b2f0e36",
+  "cache_sources": [
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/r2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z",
+    "/data2/t1-fastline-capacity-20261015T100509Z",
+    "/data2/t1-fastline-3day-20261015T114336Z",
+    "/data2/t1-fastline-3day-20261015T114336Z/d1",
+    "/data2/t1-fastline-3day-20261015T114336Z/d2",
+    "/data2/t1-fastline-3day-20261015T114336Z/d3"
+  ],
+  "deadline_epoch": 1792136075,
+  "health_gate_code_sha256": "e26dc06d3b5da956e23ec9b80ce14defb707da93a92f9cece213bdd63b22f212",
+  "health_gate_fixture_test_sha256": "91de7cd45bdfcf2eb5bddd4fa5fca1a2d6c2b166b50e555f0ef442718a0ccbc4",
+  "health_policy": "PAUSE_AND_RESUME_V1",
+  "new_code_sha256": {
+    "client.py": "2e18cc4fd1fbee955864c435150c04837a4944093969ed510e3cc106c97f0717",
+    "guardian.py": "8a8a7eb0b7ac008605e293e966a4b7642fe739365fea88d8163906df830b3486",
+    "health_gate.py": "e26dc06d3b5da956e23ec9b80ce14defb707da93a92f9cece213bdd63b22f212",
+    "health_gate_fixture_test.py": "91de7cd45bdfcf2eb5bddd4fa5fca1a2d6c2b166b50e555f0ef442718a0ccbc4",
+    "health_preflight.py": "9b1b5aa2aff4886d5d95d7d8f81f30c2426a6cc4cbf724fed4655f416f20d326",
+    "launch_pause_resume.sh": "1d347ec9a5c53ce5ce760bd9cc19e29a5a40447960dc6cab9f2a3f0ac289ecb5",
+    "queue.py": "d6f5ffbc6d630f702e8acddb409eee2c5e26c7e7b81a5d979cc6e917a0339c68"
+  },
+  "old_108_sim_preserved": "/data2/c2-nevm-k1-7d-20261015T193435Z/r2/all_exec_sim_results.jsonl",
+  "old_failed_closed_preserved": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/WORK_STATE.json",
+  "preserved_108_simulations": {
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/r2/all_exec_sim_results.jsonl",
+    "rows": 108,
+    "sha256": "928cf78241729a112d291e764f5ffebfd008994645bfde02dd5a403f966235d6"
+  },
+  "resume_sample_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resume_sample.json",
+  "resume_sample_sha256": "5b04d23c4ada55b53d9e0d6377011c8ee3e13f3a06b893fc0de9506e20d87c64",
+  "reused_days": {
+    "2026-10-08": {
+      "counts": {
+        "K1_rows": 172,
+        "candidate_count": 1183,
+        "candidate_meta_sha256": "e99ce53369a1eb562c177a5c7363af5c20e0c8511a3f43562cc9677aa93857ed",
+        "candidate_sha256": "03665412f32f41317f18cb05e6cb4cb219b1b49107a939f29f9fb960c124e1e2",
+        "daily_k1_sha256": "2aedf47c2f8c4f278f2cdda6d2bca826112638e119885b25c8a20fb0a93c70e6",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "stage1_count": 1183,
+        "stage1_sha256": "904442236e3080f86d831b0c85a09804ee3bd4c9be20c7a37f8d740eaee7ddbf",
+        "stage1c_count": 1183,
+        "stage1c_sha256": "ea40c8aeb47c06018e19031a925dd520ffc8ca5625dc65d581e00086bccc9186"
+      },
+      "files": {
+        "cand.json": "03665412f32f41317f18cb05e6cb4cb219b1b49107a939f29f9fb960c124e1e2",
+        "cand_meta.json": "e99ce53369a1eb562c177a5c7363af5c20e0c8511a3f43562cc9677aa93857ed",
+        "candidate_phase_status.json": "d2479cf9be9d9c23729ac5c3855910a0c0463ba9722ec8571c62cc4764dfc5f9",
+        "daily_k1_rows.json": "2aedf47c2f8c4f278f2cdda6d2bca826112638e119885b25c8a20fb0a93c70e6",
+        "stage1.jsonl": "904442236e3080f86d831b0c85a09804ee3bd4c9be20c7a37f8d740eaee7ddbf",
+        "stage1c.jsonl": "ea40c8aeb47c06018e19031a925dd520ffc8ca5625dc65d581e00086bccc9186"
+      },
+      "source": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/days/2026-10-08"
+    },
+    "2026-10-09": {
+      "counts": {
+        "K1_rows": 138,
+        "candidate_count": 624,
+        "candidate_meta_sha256": "1021f75c16ed2bc78ace2a2fb9b53a01589e901a83829d9cdbe0993dadfab236",
+        "candidate_sha256": "f5949c46b0c3f20fefc44892e7d1ac947c29d17aa69192341e5ef2af7311342b",
+        "daily_k1_sha256": "172b008d1494445e212f131868bc5c4a468d282622a5f485df8b0fbfe184a273",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "stage1_count": 624,
+        "stage1_sha256": "0517acf6256c85d9e50ba485bbe4176038f538384b2e047295588ba1365470c8",
+        "stage1c_count": 624,
+        "stage1c_sha256": "929bebed076580fe69613e48d74105434c29a63c21c68e1d1033d04ca3a8d5e7"
+      },
+      "files": {
+        "cand.json": "f5949c46b0c3f20fefc44892e7d1ac947c29d17aa69192341e5ef2af7311342b",
+        "cand_meta.json": "1021f75c16ed2bc78ace2a2fb9b53a01589e901a83829d9cdbe0993dadfab236",
+        "candidate_phase_status.json": "5acaede9347a0455dbfd3a9e4b879bda3fc8e77d5891a61c3872b69479ae4cc2",
+        "daily_k1_rows.json": "172b008d1494445e212f131868bc5c4a468d282622a5f485df8b0fbfe184a273",
+        "stage1.jsonl": "0517acf6256c85d9e50ba485bbe4176038f538384b2e047295588ba1365470c8",
+        "stage1c.jsonl": "929bebed076580fe69613e48d74105434c29a63c21c68e1d1033d04ca3a8d5e7"
+      },
+      "source": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/days/2026-10-09"
+    }
+  },
+  "source_manifest": {
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/resume_manifest.json",
+    "sha256": "893a5a6c1c64a080abd1e890851905c3c5d1e3cf17b01bf5a0e1d48523f066e5"
+  },
+  "startup_health_current": {
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_current.json",
+    "sha256": "dc0a603312d4c8a6e83b6ce9c8ab98e0a627668d07025b8054aa5dfa23a8e64d"
+  },
+  "status": "PRESTART_VALIDATED",
+  "task": "K1-7D"
+}
