@@ -152,3 +152,5 @@
 - T156 2026-10-15T03:25:27.598018+00:00 [ESCALATE] observer598906/fa3bb候选SHA/clean/9测原件接受有限；成本48/100无cap/receipt回退拒PASS，caller假时间/启动fallback待证。独立high98740/guard98738/wake98739实派，至2026-10-15T03:32:48.330187+00:00，单槽0网络/生产/源改，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-independent-60g13rxb。R5最后209/24保留。
 
 - T157 2026-10-15T03:33:00.415581+00:00 [ESCALATE] 独立98740三caller反例实stdout/RESULT核接受，p4改非paid/p9复用cursor判词拒；598906拒准入/成本UNKNOWN。第二最终质量high4247/guard4245/wake4246已派，至2026-10-15T03:44:26.118885+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-r2-code-g7pczv6c，只source安全+成本真实公式，不改paid闸/单槽0网络/R5最后209/24保留。
+
+- T158 2026-10-15T03:44:32.262146+00:00 [ESCALATE] 6a7afe/21f2两作者轮PARTIAL，12原测与source修订有限接受，hardcoded builder/26-10-15费率漏logs拒。独立high14119/guard14117/wake14118已起，截止2026-10-15T03:51:42.902196+00:00，delta+付费20权重公式/不改码不第三作者轮；余额仅按批准本地估算不新增provider API闸。24/R5未动。

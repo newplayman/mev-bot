@@ -6,8 +6,12 @@
   "wake_watch_pid": 4246,
   "utc": "2026-10-15T03:32:26.118885+00:00",
   "deadline_utc": "2026-10-15T03:44:26.118885+00:00",
-  "status": "RUNNING",
+  "status": "TWO_QUALITY_ROUNDS_PARTIAL_SAFETY_DIFF_PENDING_INDEPENDENT_COST_NUMBERS_REJECT",
   "base": "598906f1d171c8a8e9f9a0f57569c64b97406521",
   "reason": "three independently reproduced caller defects; second final quality round",
-  "worker_pid": 4247
+  "worker_pid": 4247,
+  "ended_utc": "2026-10-15T03:41:18.667871+00:00",
+  "head": "6a7afe35e3f6027987b43f42bfdf7ddf8189e5e6",
+  "source_sha256": "21f2b67e7f341d04c12f19039a81be6827689b7cfe0a4eb69247429724fec67e",
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-r2-code-g7pczv6c/ROOT-PARTIAL-REVIEW.json"
 }
