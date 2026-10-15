@@ -186,3 +186,5 @@
 - T173 2026-10-15T06:17:30.740896+00:00 [DONE] 35148原16/2case过，另2case property调用错；root机械复跑2/2过有限收口。21行block绑定root反例旧接受→新拒/17测过，冻结7512/496c。窄独审high39954/supervisor39953至06:19:54Z，OUT observer-pending-block-bind-independent-0g0htfew，单槽不接observer/生产/R5和24未动。
 
 - T174 2026-10-15T06:22:36.581492+00:00 [ESCALATE] 39954误discovery465/1fail/165err+缺re，无指定复核/恢复，整轮拒；副作用范围UNKNOWN，WTclean。改固定source/test SHA+指定class17 driver，独立high43286/supervisor43285至06:24:44Z，OUT observer-pending-bind-pinned-review-7ucvel30，禁改driver/禁discovery；生产停，R5最后已核209/24未主动用。
+
+- T175 2026-10-15T06:28:33.528038+00:00 [DONE] 43286锁定17项/恢复2控制/actualexit0收口组件7512；误跑HTTP统计已交，外部已证发送0条/全量UNKNOWN，删除attempt144被拦。新observer caller注入high47103/supervisor47102至06:35:27Z，OUT observer-pending-caller-integration-lvkq6av8/独立WT/仅2文件及3精确模块；生产停/R5最后209/24未主动用。
