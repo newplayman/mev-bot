@@ -1,0 +1,22 @@
+{
+  "status": "ACCEPTED_COMMITTED_PROVENANCE",
+  "commit": "1c0932d1761f4f748f7214927ed037520224e456",
+  "review_path": "ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/review.json",
+  "review_sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+  "provenance_result": {
+    "art_git_commit": "1c0932d1761f4f748f7214927ed037520224e456",
+    "art_review_path": "ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/review.json",
+    "review_sha256": "b385a14aa9332ced721356274ceeb633d7b68f8f1d621703ae7da87319b6cc76",
+    "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid47110-dispatchb6e8ce33cb74c2a1",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 47110,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/dispatch.json",
+    "executor_dispatch_sha256": "761a7f7e6ea64d9a38ba8ffc5cdd30b95b0690fa059266c49521b6c62652d2ab",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-T192-CREATE-INDEPENDENT-20261015T141305Z/executor-output.log",
+    "executor_output_sha256": "f54a5bc2a97ae8fe1a7395ddd0a19805b71781b720ad0a524db18baf56bd8448"
+  },
+  "actual_model_pid": 47110,
+  "new_rpc": 0,
+  "source_manifest_sha256": "61fa089d8803a3166e67727ded715675309e2bc119256b643f9b2b82758ef50d",
+  "remaining": "new level1 review, then complete manifest and offline qualification"
+}

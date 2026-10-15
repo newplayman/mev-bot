@@ -1,0 +1,12 @@
+[
+  {
+    "pid": 47115,
+    "safe_ps": "47115     1 Thu Oct 15 21:57:35 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+    "stopped_obsolete_reminder": true
+  },
+  {
+    "pid": 47116,
+    "safe_ps": "47116     1 Thu Oct 15 21:57:35 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+    "stopped_obsolete_reminder": true
+  }
+]
