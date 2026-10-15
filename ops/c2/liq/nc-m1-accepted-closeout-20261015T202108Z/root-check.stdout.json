@@ -1,0 +1,195 @@
+{
+  "manifest_sha256": "b2455122f88464a93de7a6594a438608c2446bce52a03173bb59ad0b804b8fec",
+  "manifest_entries": 242,
+  "manifest_mismatches": [],
+  "refs": [
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/REPORT-CN.constrained.md",
+      "sha256": "b73294a1e1a1fccbbd925b6a528bab46cf6e783e27d7d00adf3303d426f3d363",
+      "bytes": 5553
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/RESULT.constrained.json",
+      "sha256": "70b904bfd5ff18acc78f46af9d20587f5ca57bbe8642b015ca91768040e8de45",
+      "bytes": 2660
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/rows.constrained.jsonl",
+      "sha256": "cbbbcc5ac66cd0cdee890c62ca8b0912464170a90b926bb70039cd439ed6c459",
+      "bytes": 162665
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/spotcheck_constrained.jsonl",
+      "sha256": "365e5809742863541a43d5bd981319a375a136b269020e6554f7a748ebdc2fd8",
+      "bytes": 4847
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/024-entrypoint-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/025-tests-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/025b-method-tests-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/026-spotcheck-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    }
+  ],
+  "final_counts": {
+    "CATEGORY_2_INVENTORY_SWEEP": 7,
+    "CATEGORY_1_FALSE_POSITIVE": 2,
+    "CATEGORY_3_TRUE_ZERO_CAPITAL_CLOSED_UNPARSED": 1
+  },
+  "result": {
+    "category3_confirmed_beneficiary_payout_raw_by_token": {
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168": "517927460"
+    },
+    "category3_gas_fee_total_wei": "20351614256000",
+    "category3_lower_bound": 1,
+    "category3_real_usd_total": null,
+    "category3_usd_missing_reason": "no same-historical-block USD price evidence for each confirmed category3 output token; no constant ETH price and no assumed USDG peg",
+    "classification_counts": {
+      "CATEGORY_1_FALSE_POSITIVE": 2,
+      "CATEGORY_2_INVENTORY_SWEEP": 7,
+      "CATEGORY_3_TRUE_ZERO_CAPITAL_CLOSED_UNPARSED": 1,
+      "UNKNOWN": 0
+    },
+    "degenerate": {
+      "category3_n": 1,
+      "category3_n_below_2": true,
+      "means_intervals_bootstrap_and_daily_extrapolation_computed": false
+    },
+    "fast_stage3_nc_n": 103,
+    "historical_prices_used": {},
+    "new_rpc_count": 16,
+    "new_rpc_endpoint": "http://127.0.0.1:8547",
+    "old_manifest_checks": {
+      "candidate_sources_sha256": {
+        "declared": 15,
+        "mismatches": []
+      },
+      "deliverables_sha256": {
+        "declared": 9,
+        "mismatches": [
+          "029-rerun-method-tests.exit",
+          "029-rerun-method-tests.stderr",
+          "029-rerun-method-tests.stdout",
+          "REPORT-CN.md",
+          "RESULT-ADDENDUM.json",
+          "RESULT.json",
+          "diff.patch",
+          "prestate_queries.jsonl",
+          "rows.jsonl"
+        ]
+      }
+    },
+    "old_manifest_sha256": "4234186b6b4d29917bf1125fc50dd2ad6f7f88786b7240a9d218066a945c3d69",
+    "overlap_n": 4,
+    "parser_capability_for_confirmed_category3": [
+      "V4 PoolManager unlock/callback and CurrencyDelta sync/settle/take route linking"
+    ],
+    "population_n": 218,
+    "rank_score_usd_used_as_pnl": false,
+    "rows": 10,
+    "slow_nc_n": 119,
+    "status": "ESCALATE_REVIEW",
+    "task": "T261 NC-M1 original census top10 only",
+    "top10_frozen_matches_original": true,
+    "top10_hash_diff": [],
+    "top10_hashes": [
+      "0x201bc629c887a51a25be93a025cad3481aebdf264b7d40b467ab60f0b6adf1f6",
+      "0xcf424b6d5c7d7ee206038b2e4eb68c8073f551d5b01c44dd566aedc134f28b9a",
+      "0x983026e3207e4463ea7a1011048519ab4fa3c71a2960819a1b69f127540d0a82",
+      "0x94c0696923ba5d091a4fd8e78ca707513ac54db77f948de0fc21fad9f8c0feaf",
+      "0xee119745905e1caee32ef985814673937c6452a79261d1e7e9094ac27fe6e9b1",
+      "0x63e4058e53d2c0d349f21310f444225506045e9135d12c6a743a1afcc289e615",
+      "0x7b254cb6b0144fec5be596762e7f33702cdf966d677c815e5dfbb41417f4f3f1",
+      "0x1945b3c1d35babfd25364cf8cec6354903667c9fdfe2312f0f213cde55f161a5",
+      "0x59883071c6f1d574210284bebc0ac34ba3148e6da782cb5dbc6179a748983b02",
+      "0xe440c31970a50e65785bc660eb2c0bd6307cee0cbff247eee8ee1760545d734d"
+    ],
+    "unknown_count": 0,
+    "unknown_hashes": []
+  },
+  "ninth": {
+    "rank": 9,
+    "tx": "0x59883071c6f1d574210284bebc0ac34ba3148e6da782cb5dbc6179a748983b02",
+    "block_number": 88420518,
+    "transaction_index": 13,
+    "classification": "CATEGORY_3_TRUE_ZERO_CAPITAL_CLOSED_UNPARSED",
+    "selection_score_usd": 149.882628,
+    "selection_score_use": "source-ranking-only; not measured PnL",
+    "capital_source_evidence": {
+      "minimum_token_prefix_needs": [],
+      "morpho_flashloan_pairs": [],
+      "parser_gap": {
+        "missing_capability": [
+          "V4 PoolManager unlock/callback and CurrencyDelta sync/settle/take route linking"
+        ],
+        "poolmanager_cashflow_selectors": [
+          "0x0b0d9c09",
+          "0x11da60b4",
+          "0x48c89491",
+          "0x91dd7346",
+          "0xa5841194"
+        ],
+        "present": true,
+        "v4_swap_events": 2
+      },
+      "proven_initial_funding": [],
+      "same_token_funding_repayment_candidates": [
+        {
+          "borrow_log_index": 19,
+          "call_input_contains_principal": true,
+          "call_ordinal": 7,
+          "call_selector": "0x490e6cbc",
+          "event_order_verified": true,
+          "lender": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "minimum_initial_principal_required_raw": "0",
+          "parser_gap_proven": true,
+          "prestate_balance_zero": true,
+          "principal_raw": 149882628,
+          "repay_log_index": 45,
+          "repayment_excess_raw": 14989,
+          "repayment_raw": 149897617,
+          "same_token_beneficiary_payout_after_repayment": [
+            {
+              "amount_raw": "517927460",
+              "log_index": 47,
+              "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+            }
+          ],
+          "sequence_frame_order_verified": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "zero_capital_closed_unparsed": true
+        }
+      ]
+    },
+    "evidence": {
+      "prestate_request_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/rpc/prestate/012-debug_traceTransaction.request.json",
+      "prestate_request_sha256": "ddad882a0a65e4c5fd5437d92fc1711fae27b2aa5fd70f859a1ab72c60c074fa",
+      "prestate_response_bytes": 360224,
+      "prestate_response_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/rpc/prestate/012-debug_traceTransaction.response.json",
+      "prestate_response_sha256": "f15cb55b063c839730ff1a2745b031ae6ef301028436fb7f07512e0c8761697d",
+      "receipt_bytes": 21684,
+      "receipt_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/input/cache/fastline/resp/002017.json",
+      "receipt_sha256": "7eacf9ec22117b6f17d00df4737954f00fa4221d7119b4f124dd341bc62a10dc",
+      "trace_bytes": 64886,
+      "trace_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/input/cache/fastline/resp/002022.json",
+      "trace_sha256": "f34c7aa3e49063c093960e279667196981592e76355f8fb74b41b49b3608c7cf"
+    },
+    "gas_used": "984692",
+    "effective_gas_price_wei": "20668000",
+    "gas_fee_wei": "20351614256000"
+  },
+  "new_rpc": 0
+}

@@ -1,0 +1,82 @@
+{
+  "schema": "rh-readonly-reference-sample/v1",
+  "label": "闪借能力",
+  "business_task": "NC-M1/T261",
+  "rank": 9,
+  "tx": "0x59883071c6f1d574210284bebc0ac34ba3148e6da782cb5dbc6179a748983b02",
+  "chain_id": 4663,
+  "block_number": 88420518,
+  "transaction_index": 13,
+  "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+  "borrow_raw": "149882628",
+  "repayment_raw": "149897617",
+  "sender_payout_raw": "517927460",
+  "gas_fee_wei": "20351614256000",
+  "usd_profit": null,
+  "valuation_state": "UNPRICED; census $149.88 approximates borrowed principal, not profit",
+  "evidence_scope": "single historical zero-capital same-token borrow/repay; not our executability or expected return",
+  "n": 1,
+  "statistical_state": "DEGENERATE",
+  "parser_capability_needed": [
+    "V4 PoolManager unlock/callback and CurrencyDelta sync/settle/take route linking"
+  ],
+  "decision": "REFERENCE_ONLY; no NC engineering; reassess after HOOK",
+  "decision_source": "一级本会话T261 ACCEPT裁定; not user new authorization",
+  "canonical_result_manifest_sha256": "b2455122f88464a93de7a6594a438608c2446bce52a03173bb59ad0b804b8fec",
+  "source_evidence": {
+    "prestate_request_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/rpc/prestate/012-debug_traceTransaction.request.json",
+    "prestate_request_sha256": "ddad882a0a65e4c5fd5437d92fc1711fae27b2aa5fd70f859a1ab72c60c074fa",
+    "prestate_response_bytes": 360224,
+    "prestate_response_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/rpc/prestate/012-debug_traceTransaction.response.json",
+    "prestate_response_sha256": "f15cb55b063c839730ff1a2745b031ae6ef301028436fb7f07512e0c8761697d",
+    "receipt_bytes": 21684,
+    "receipt_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/input/cache/fastline/resp/002017.json",
+    "receipt_sha256": "7eacf9ec22117b6f17d00df4737954f00fa4221d7119b4f124dd341bc62a10dc",
+    "trace_bytes": 64886,
+    "trace_path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/input/cache/fastline/resp/002022.json",
+    "trace_sha256": "f34c7aa3e49063c093960e279667196981592e76355f8fb74b41b49b3608c7cf"
+  },
+  "canonical_outputs": [
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/REPORT-CN.constrained.md",
+      "sha256": "b73294a1e1a1fccbbd925b6a528bab46cf6e783e27d7d00adf3303d426f3d363",
+      "bytes": 5553
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/RESULT.constrained.json",
+      "sha256": "70b904bfd5ff18acc78f46af9d20587f5ca57bbe8642b015ca91768040e8de45",
+      "bytes": 2660
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/rows.constrained.jsonl",
+      "sha256": "cbbbcc5ac66cd0cdee890c62ca8b0912464170a90b926bb70039cd439ed6c459",
+      "bytes": 162665
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/spotcheck_constrained.jsonl",
+      "sha256": "365e5809742863541a43d5bd981319a375a136b269020e6554f7a748ebdc2fd8",
+      "bytes": 4847
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/024-entrypoint-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/025-tests-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/025b-method-tests-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "/data2/liq-nc-top10-xhigh2-20261015T194824Z/out/026-spotcheck-constrained.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    }
+  ],
+  "root_closeout": "ops/c2/liq/nc-m1-accepted-closeout-20261015T202108Z"
+}
