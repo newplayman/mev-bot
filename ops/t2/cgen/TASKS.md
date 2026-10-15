@@ -190,3 +190,5 @@
 - T175 2026-10-15T06:28:33.528038+00:00 [DONE] 43286锁定17项/恢复2控制/actualexit0收口组件7512；误跑HTTP统计已交，外部已证发送0条/全量UNKNOWN，删除attempt144被拦。新observer caller注入high47103/supervisor47102至06:35:27Z，OUT observer-pending-caller-integration-lvkq6av8/独立WT/仅2文件及3精确模块；生产停/R5最后209/24未主动用。
 
 - T176 2026-10-15T06:32:13.144750+00:00 [DONE] 47103仅plan/WTclean/无代码测试拒收；ROOT明确批准原scope实施，第二最终质量high49922/supervisor49921至06:36:39Z，OUT observer-pending-caller-r2-execute-v2usi4cn，原WT保留/只2文件3精确模块，单槽0真实RPC/生产停。
+
+- T177 2026-10-15T06:42:38.359012+00:00 [DONE] 两作者轮plan+半patch收口；root修明确漏项，cd6e/ba70实际caller cursor进/receipt0/UNKNOWN/容量stop过，AST禁删0。独立high56339/supervisor56338至06:47:50Z，OUT observer-caller-independent-tests-9gmb6aqp，只新增test+固定3class driver；生产停/无CLI无drainer/R5最后209/24未主动动。
