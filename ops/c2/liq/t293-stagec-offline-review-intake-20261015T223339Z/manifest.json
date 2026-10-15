@@ -1,0 +1,254 @@
+{
+  "schema": "t286-stagec-review-manifest/v1",
+  "timestamp": "2026-10-15T22:28:00Z",
+  "root_local": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-prep-independent-high-20261015T220526Z/evidence-20261015T220526Z",
+  "root_amd": "/data2/liq-stagec-prep-independent-high-20261015T220526Z",
+  "file_count": 49,
+  "files": [
+    {
+      "path": "REPORT",
+      "bytes": 3255,
+      "sha256": "93a55c052c3ee93c9a1bf21339dbc7993d2ac0ae74e192cb8653aaab62aac707"
+    },
+    {
+      "path": "build-stagec-cmd.txt",
+      "bytes": 77,
+      "sha256": "9a9aae1fb9fe529eaa4986fd332b1176ce489ec69146077db22ecfada00e7a72"
+    },
+    {
+      "path": "build-stagec-stderr.log",
+      "bytes": 6575,
+      "sha256": "64a1e533f8d7f83c90518a46210b30f1daab39d51eb2d7356f58b71664b45309"
+    },
+    {
+      "path": "build-stagec-stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "key_refusal/env_mnemonic.cmd",
+      "bytes": 230,
+      "sha256": "efebaf55ce4b4b24d07d42c8741950b3aea738481eafe7238cd8daeeda675154"
+    },
+    {
+      "path": "key_refusal/env_mnemonic.stderr",
+      "bytes": 93,
+      "sha256": "69f056930c6c2a66cf37b4b4ce79920152cdbca7ab58d8054b80301e74912312"
+    },
+    {
+      "path": "key_refusal/env_mnemonic.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "key_refusal/env_private_key.cmd",
+      "bytes": 230,
+      "sha256": "c6417fd94d8d2b21d73330fb6d38914ce8020e42b1798db09a00c502db471572"
+    },
+    {
+      "path": "key_refusal/env_private_key.stderr",
+      "bytes": 96,
+      "sha256": "c8dc00264e6802ae1b6d26c702481ad1b670f76a24dd3d77ce7d1465588dd0b8"
+    },
+    {
+      "path": "key_refusal/env_private_key.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "key_refusal/env_secret_key.cmd",
+      "bytes": 226,
+      "sha256": "a3c0bf978d4c10a9a5f379a812af13ba2455bbece3a1d1805f616bcec37d2672"
+    },
+    {
+      "path": "key_refusal/env_secret_key.stderr",
+      "bytes": 95,
+      "sha256": "f5ba42ab69f35a99605bbe4d573f533b6ff4ea1ba688dea4665c2d68b11500b9"
+    },
+    {
+      "path": "key_refusal/env_secret_key.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "key_refusal/env_wallet_key.cmd",
+      "bytes": 226,
+      "sha256": "f3bc33b3f5dcba602a19090a85e5524c396b4f3ee2694d5532dc4d310577532f"
+    },
+    {
+      "path": "key_refusal/env_wallet_key.stderr",
+      "bytes": 95,
+      "sha256": "debc6d92853f9d9b744633058b37fdea6b95273d6a6e63bdfe052506be4102b7"
+    },
+    {
+      "path": "key_refusal/env_wallet_key.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "key_refusal/key_file_arg.cmd",
+      "bytes": 232,
+      "sha256": "0d0e5cc6d6358991b3e296ea8118ff259053f9f380dd051a9de37eabcefa713c"
+    },
+    {
+      "path": "key_refusal/key_file_arg.stderr",
+      "bytes": 83,
+      "sha256": "276d1c21e7aecafe484ae9931292a9b301a943aec7a6452ac54b4751df74e539"
+    },
+    {
+      "path": "key_refusal/key_file_arg.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "key_refusal/summary.json",
+      "bytes": 921,
+      "sha256": "8187add85b5513ccafc070cace9eec0534aab338988e314375b804172a51bc84"
+    },
+    {
+      "path": "relay/ledger1/host-active.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relay/ledger1/host-connect.jsonl",
+      "bytes": 176,
+      "sha256": "872cb7a0743e09a6e5db6292526faf05ece76728627249bdbf18697279917bb7"
+    },
+    {
+      "path": "relay/ledger2/host-active.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relay/ledger2/host-connect.jsonl",
+      "bytes": 176,
+      "sha256": "d061badf0e860a86373a670116919284b20dcbb2aa64b0647ecb74306d593274"
+    },
+    {
+      "path": "relay/ledger3/host-active.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relay/ledger3/host-connect.jsonl",
+      "bytes": 176,
+      "sha256": "ca566d398e52e693ed0b294bf690cb97c49f66b7678201077871a9ac76591438"
+    },
+    {
+      "path": "relay/replay-3frames.json",
+      "bytes": 325,
+      "sha256": "ad122091aa7583396d931b662756a66b1b54dfbca9fdd8fdba3eeaafe0c2b3f1"
+    },
+    {
+      "path": "relay/replay-keepup.json",
+      "bytes": 340,
+      "sha256": "55648d34d0f59eea918fae10063a55b95e57c4609638a769203032f0e153ac0b"
+    },
+    {
+      "path": "relay/replay-slow.json",
+      "bytes": 339,
+      "sha256": "54721cea6bec1dcca4f2941ae0f798917fa21b7ce974d01cc6367005cd59e803"
+    },
+    {
+      "path": "relay/test1.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relay/test1.stdout",
+      "bytes": 277,
+      "sha256": "a646ad09baabbd5d81ac22a409a84b07fd4fe949f30822761314912f5de50ad9"
+    },
+    {
+      "path": "relay/test2.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relay/test2.stdout",
+      "bytes": 292,
+      "sha256": "db3d37fcd55e7571b9516f02b7b0f4b4812ad6bf75a37707452388eb1cf8df53"
+    },
+    {
+      "path": "relay/test3.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "relay/test3.stdout",
+      "bytes": 291,
+      "sha256": "1e1be59691d95a8f4a301d0193b8cb9d9d00321a82ca72c6402b7c1f057936ba"
+    },
+    {
+      "path": "review.json",
+      "bytes": 5822,
+      "sha256": "40c342c0f5fd2965c3cb63049b0a4138d0fc9206fb041477e1062a328a7346c4"
+    },
+    {
+      "path": "shadow_run/command.txt",
+      "bytes": 677,
+      "sha256": "8766ed6809c8cc7107af0fd8d602371a8ef5bebc63aef0275ba24ef00970b637"
+    },
+    {
+      "path": "shadow_run/events.jsonl",
+      "bytes": 106396,
+      "sha256": "efda7eff21cc008db525c5b38c9eabf0ea2e45ab7754db2ffc683976f644b00f"
+    },
+    {
+      "path": "shadow_run/stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "shadow_run/stdout.log",
+      "bytes": 1001,
+      "sha256": "251edde282bc2fb32efa484cf9fb03eacb7e24cef1140190500b78d6ec8e4dc1"
+    },
+    {
+      "path": "shadow_run/strace-network.txt",
+      "bytes": 14699,
+      "sha256": "2fd2515ff48b3a9a838172a8e8ebc92018b4776e8fda83e5153dee1d757ffcb1"
+    },
+    {
+      "path": "shadow_run/w-shadow-unique/synthetic-test-key-0600.bin",
+      "bytes": 32,
+      "sha256": "b7cc86d1ad66cb9c38305aff22f543fffff868db257cd862290719b48bfc655a"
+    },
+    {
+      "path": "shadow_run/w-shadow-unique/wallet.lifecycle.lock",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "test-g2-cmd.txt",
+      "bytes": 67,
+      "sha256": "38231b8116e817d5dfb47d2147ca4f4168f06dc61391ed989d8bab8f44148510"
+    },
+    {
+      "path": "test-g2-stderr.log",
+      "bytes": 4406,
+      "sha256": "82e69e3b8522f962cf996771d1b3a209bfaba828cca4673b3cfa5ff40fed5cc8"
+    },
+    {
+      "path": "test-g2-stdout.log",
+      "bytes": 3772,
+      "sha256": "b99ddb3d3847e8c406f342dd03e79d40c515bd6bcb82b35ab394b2df7db0acc9"
+    },
+    {
+      "path": "test-revert-dirty-cmd.txt",
+      "bytes": 108,
+      "sha256": "78c02c48c4047064bcdd9a49d0fb09665937a4cb7dd93b2209597e6d30a69b47"
+    },
+    {
+      "path": "test-revert-dirty-stderr.log",
+      "bytes": 16470,
+      "sha256": "537565b09e31fa36a1723d1f063c7c6419ced63ecafbeabb59c8bc029da9420f"
+    },
+    {
+      "path": "test-revert-dirty-stdout.log",
+      "bytes": 670,
+      "sha256": "078d9b6e4371007520930cad2883c1b17062719ee062ac8513013486d6285424"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+
+running 2 tests
+RESULT_STR2: Success { reason: Stop, gas: ResultGas { total_gas_spent: 23103, state_gas_spent: 0, refunded: 0, floor_gas: 21000 }, logs: [], output: Call(0x) }
+SLOAD_AUDIT_storage_changed: false
+RESULT_STR: Revert { gas: ResultGas { total_gas_spent: 43112, state_gas_spent: 0, refunded: 0, floor_gas: 21000 }, logs: [], output: 0x }
+REVERT_AUDIT_is_revert: true
+REVERT_AUDIT_storage_changed: false
+REVERT_AUDIT_committed_slot: 0
+test test_revm_sload_only_does_not_mark_storage_dirty ... ok
+test test_revm_revert_does_not_mark_storage_dirty_or_commit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

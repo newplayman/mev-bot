@@ -1,0 +1,2 @@
+cargo test --test t286_revm_revert_dirty_audit --release --locked --offline -j2 -- --nocapture
+EXIT_CODE: 0

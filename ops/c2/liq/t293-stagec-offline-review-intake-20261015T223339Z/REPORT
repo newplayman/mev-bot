@@ -1,0 +1,29 @@
+# T286 阶段C离线前置非作者独立审查报告
+
+## 1. 审查元数据与基准PIN核
+- 审查员身份: 非作者 high 独立审查 (模型: gemini-3.8-flash-high, 耗时档位: high)
+- 候选目录: /data2/liq-g2-stagec-prep-20261015T214200Z
+- MANIFEST SHA256: bc7e30d257e41e3314522de7d68206333db50dc0cb7fdc5cdb56868a0caeb057 (实测匹配: True)
+- 父B MANIFEST SHA256: 5377539c637c763b7cb7a5aa543fcaf8df0005ad19074de24e485a47c875679c (匹配: True)
+- Cargo.lock SHA256: 8bb786b517160b43030ea28ff18503d933b0202cdba5f753c70d3abc6584a22b (匹配: True)
+- 资金Runtime SHA256: 4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633 (匹配: True)
+
+## 2. 核心审查项核算结果
+- 项1 REVM脏集合: 只读SLOAD修改=False; Revert交易修改=False, 提交槽值=0; 消费清空=True; 错Epoch/Gap/Reorg全未知=True; V4 PM歧义UNKNOWN=True; V3->V2独立图发现=True
+- 项2 跨块增量: 区块总数=48, 高度范围=[81839154, 88882710], 最小高度差=20, 相邻块(gap=1)对数=0, 判据退化=[DEGENERATE_ZERO_DENOMINATOR]; 同块4块延续等价=4/4 (88457038, 88142048, 88211543, 88376273), 利润差值=0 wei, 槽匹配=3/3 per block; 负例88403914=[ERROR: trigger_not_type2]
+- 项3 9642适配器: 真实网络Socket代码=False; 账本并发上限=1, 小时上限=6, 退避区间ms=[30000, 600000], 4xx/挑战永久停=True; 队列满丢弃最旧=True, 序号断续检测=True; 回放3帧解析=3, 错误=0; 跟上3000帧解析=3000, 错误=0
+- 项4 Record-only安全与负例: 系统调用AF_INET=0, AF_INET6=0, UDS仅内部=True; 提交尝试=0, 广播=0, 磁盘意图文件数=0; 拒生产Key变体退出1率=5/5 (100.0%); 签名正文落盘=False
+- 项4 官方55事件与利润: 总事件=55, would_send=21, fail_closed=34, error=0; 拦截明细: no_dirty=25, no_cb=4, oracle!=3=2, block_hash=1, tx_hash=1, gate:Profit=1; 原始毛利=13110160658120052 wei; 未验证88770401毛利=7533105285050092 wei (占比 57.4601%, 单列排除); 已验证20事件毛利=5577055373069960 wei; 异常大单>1%: b88134097占已验证 49.5256%, b88304928占已验证 46.6764%; 剩余18单合计占比 3.7980%
+- 项5 独立审查副本测试: 离线发布单测=49/49, 耗时=0.11s; 发现硬编码约束: AUTH_PREFIX=/data2/liq-g2-stagec-prep- (src/bin/m4_g1_stagec.rs:252), UDS路径上限=108 bytes (Linux sockaddr_un)
+
+## 3. 审查三元裁决
+1. 离线实现: ACCEPT (REVM脏集合/状态机/Record-only/5种拒Key/49单测与55事件完全符合离线前置规格)
+2. 连续跨块: UNVERIFIED_MISSING_DATA (48区块最小差值20, 相邻差1对数为0, 分母为0退化, 仅同块4块等价与负例通过, 绝不可宣称已跨块验证)
+3. 真实WS: NOT_CONNECTED_NO_SOCKET_CODE (适配器无任何网络Socket代码, 保持离线抽象, 实测已连9642不成立)
+
+## 4. 身份Dispatch原件
+DISPATCH_ID: t286-stagec-prep-independent-high-review-20261015T220526Z
+REVIEWER_MODEL: gemini-3.8-flash (effort: high)
+ROLE: non-author independent reviewer
+AMD_EXEC_HOST: amd-mi50 (SSH: d3-111-claude, workdir: /data2/liq-stagec-prep-independent-high-20261015T220526Z)
+LOCAL_EVIDENCE_ROOT: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-prep-independent-high-20261015T220526Z/evidence-20261015T220526Z

@@ -1142,3 +1142,5 @@
 - 2026-10-15T22:20:21.251689+00:00 T291/T287 R2：首轮23426退出UNKNOWN，无本地/AMD ROOT，日志7538B（SHA98420c488604ea74214fa264f7c2956a210cd6917081b8b184626666468b98e6），不收自报数据；计首轮零交付，不是健康pause/审批拒绝。第一档agy2 gemini-3.8-flash high第2次实际33318，specSHAeb2cac7fc1bf7ca2f91b528a3a4ecd34838c3c3456765133d8ed0a6f6fd27cee，新ROOT/data2/liq-contiguous-family-capture-r2-20261015T221939Z，禁Task后台/只计划/确认等待，先交代码与原raw。T289暂停恢复不变，再失败升luna xhigh不三轮agy。
 
 - 2026-10-15T22:29:10.067311+00:00 T292：T290第一档agy2 high第2次33311 INTERNAL500退，留下2脚本但根拒collector:470 true冒零税/:405缺ticks冒完整/:115无rawbytes/:507覆盖游标/:92无响应帽和redirect/健康连续异常计时错，未启动，不入M3。原件ops/c2/liq/t290-rejected-collector-intake-t292-20261015T222814Z。按v3第二档gpt-6-luna xhigh第1次实际39496，specSHAfb4b1ba8a45371bc4d9dc2a854a94393051663d512d29beb17f59112989c43f1，ROOT/data2/liq-k1-collector-luna-xhigh-20261015T222814Z；非健康失败/审批拒绝，不再三轮agy。
+
+- 2026-10-15T22:33:39.718770+00:00 T293：T286 agy2 high首轮23416独审review40c342c0已根核49清单、C253产物/9源/2binary、原release49+反例2exit0，离线组件ACCEPT；跨块相邻0/WS无socket未证。21wouldsend均coldfalse/dirtyhit>0/0submit。handoff hardcodedAMD AUTH_PREFIX与cold/resync全池代理语义到一级现C作者，不称当前21违规。所有研究gross非verified利润，88770401及>1%异常隔离。

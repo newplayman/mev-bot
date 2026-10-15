@@ -1,0 +1,145 @@
+{
+  "schema": "t286-stagec-independent-review/v1",
+  "timestamp": "2026-10-15T22:26:00Z",
+  "reviewer": {
+    "role": "independent-high-reviewer",
+    "agent": "gemini-3.8-flash-high",
+    "author_code_written": false
+  },
+  "candidate": {
+    "root": "/data2/liq-g2-stagec-prep-20261015T214200Z",
+    "manifest_sha256": "bc7e30d257e41e3314522de7d68206333db50dc0cb7fdc5cdb56868a0caeb057",
+    "manifest_sha256_verified": true,
+    "stage_b_manifest_sha256": "5377539c637c763b7cb7a5aa543fcaf8df0005ad19074de24e485a47c875679c",
+    "stage_b_manifest_sha256_verified": true,
+    "cargo_lock_sha256": "8bb786b517160b43030ea28ff18503d933b0202cdba5f753c70d3abc6584a22b",
+    "cargo_lock_sha256_verified": true,
+    "runtime_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+    "runtime_sha256_verified": true,
+    "binaries_release_sha256": {
+      "m4_g1_stagec": "d00c45c01d52a4aaafcb1dcc830a035087939590aebf4320103274ade738d23e",
+      "m4_g1_relay_replay": "395aeb1d97722ba22f7d967c520320e329f91e06afd805ee306bfa599456a176"
+    }
+  },
+  "conclusions": {
+    "offline_implementation": "ACCEPT",
+    "continuous_cross_block": "UNVERIFIED_MISSING_DATA",
+    "real_ws_connection": "NOT_CONNECTED_NO_SOCKET_CODE"
+  },
+  "items": {
+    "1_revm_dirty_set": {
+      "verdict": "VERIFIED_CORRECT",
+      "source_location": "src/blockpack.rs:56-58, src/g2_stage_c.rs:20-35",
+      "source_sha256": {
+        "blockpack.rs": "10ea6cead6f6eb705e2c06fe548ac92a95c51b61bca272df0bcd7de2da2bd089",
+        "g2_stage_c.rs": "b8e7a8606af16930a11759353441f31d351e008dd71fc5a95659e1566bdd576d"
+      },
+      "metrics": {
+        "sload_only_storage_changed": false,
+        "revert_tx_storage_changed": false,
+        "revert_tx_committed_slot_value": "0",
+        "dirty_union_cleared_on_take": true,
+        "gap_reorg_epoch_all_unknown_enforced": true,
+        "v4_pm_ambiguity_unknown": true,
+        "v3_v2_independent_graph_discovery": true
+      }
+    },
+    "2_cross_block_continuity": {
+      "verdict": "UNVERIFIED_MISSING_DATA",
+      "source_location": "src/blockpack.rs:1018-1053, src/bin/m4_g1_stagec.rs:517-522",
+      "metrics": {
+        "fixture_blocks_n": 48,
+        "min_block_height": 81839154,
+        "max_block_height": 88882710,
+        "min_block_height_diff": 20,
+        "adjacent_blocks_count": 0,
+        "adjacent_fraction": "0/47 (0.00%)",
+        "criterion_degeneracy": "DEGENERATE_ZERO_DENOMINATOR",
+        "same_block_equivalence_tests_passed": "4/4 (88457038, 88142048, 88211543, 88376273)",
+        "same_block_profit_delta_wei": 0,
+        "same_block_slots_matched": "3/3 per block",
+        "negative_pair_88403914": "ERROR: trigger_not_type2"
+      }
+    },
+    "3_relay_frame_adapter": {
+      "verdict": "VERIFIED_OFFLINE_ONLY",
+      "source_location": "src/g2_relay.rs:1-120",
+      "source_sha256": {
+        "g2_relay.rs": "2bd5b338ae3bb70b6b6e42db13bfff27ee63c61153092364490787ab147b4234"
+      },
+      "metrics": {
+        "real_socket_code_present": false,
+        "shared_host_ledger_concurrency_max": 1,
+        "shared_host_ledger_rolling_hour_max": 6,
+        "shared_host_ledger_backoff_ms_range": [
+          30000,
+          600000
+        ],
+        "shared_host_ledger_permanent_stop_on_4xx_or_challenge": true,
+        "bounded_queue_drop_oldest": true,
+        "seq_continuity_gap_and_regress_detected": true,
+        "offline_replay_3frames_parsed": 3,
+        "offline_replay_3frames_errors": 0,
+        "offline_replay_keepup_parsed": 3000,
+        "offline_replay_keepup_errors": 0
+      }
+    },
+    "4_shadow_record_only": {
+      "verdict": "VERIFIED_CORRECT",
+      "source_location": "src/bin/m4_g1_stagec.rs:434-455, 739-747",
+      "source_sha256": {
+        "m4_g1_stagec.rs": "b37f2aa527960378ec2c8de8fabaf315d3fed9534829305f6183317498d52730"
+      },
+      "metrics": {
+        "strace_af_inet_count": 0,
+        "strace_af_inet6_count": 0,
+        "strace_af_unix_budget_sock_only": true,
+        "submit_count": 0,
+        "submit_attempts": 0,
+        "broadcast_count": 0,
+        "intent_files_written": 0,
+        "intent_files_on_disk": 0,
+        "key_refusal_tested_variants": 5,
+        "key_refusal_exit_1_count": 5,
+        "key_refusal_success_rate": "5/5 (100.0%)",
+        "signed_tx_body_persisted_to_disk": false,
+        "official_events_count": 55,
+        "official_would_send_count": 21,
+        "official_fail_closed_count": 34,
+        "official_error_count": 0,
+        "official_fail_closed_reasons": {
+          "no_search_no_dirty_universe_pool": 25,
+          "no_candidate_callback": 4,
+          "slot_oracle_not_3_of_3": 2,
+          "block_hash_mismatch_reorg_or_wrong_epoch": 1,
+          "trigger_raw_hash_mismatch_tx_not_in_block": 1,
+          "candidate_gate:Profit": 1
+        },
+        "total_gross_profit_wei_raw": "13110160658120052",
+        "unverified_event_88770401_gross_wei": "7533105285050092",
+        "unverified_event_88770401_fraction": "57.4601%",
+        "verified_gross_profit_wei": "5577055373069960",
+        "verified_anomalies_gt_1pct": {
+          "b88134097": {
+            "gross_wei": "2762071462149620",
+            "fraction_of_verified": "49.5256%"
+          },
+          "b88304928": {
+            "gross_wei": "2603169507649679",
+            "fraction_of_verified": "46.6764%"
+          }
+        },
+        "verified_remaining_18_events_fraction": "3.7980%"
+      }
+    },
+    "5_reproducibility_and_constraints": {
+      "verdict": "VERIFIED_WITH_HARDCODED_AUTH_PREFIX",
+      "tests_passed": "49/49",
+      "tests_failed": "0/49",
+      "tests_duration_s": 0.11,
+      "hardcoded_auth_prefix": "/data2/liq-g2-stagec-prep-",
+      "hardcoded_auth_prefix_location": "src/bin/m4_g1_stagec.rs:252",
+      "uds_length_limit": "108 bytes (Linux sockaddr_un)"
+    }
+  }
+}

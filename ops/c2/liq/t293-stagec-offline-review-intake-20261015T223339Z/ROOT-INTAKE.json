@@ -1,0 +1,89 @@
+{
+  "task": "T293",
+  "utc": "2026-10-15T22:33:39.718770+00:00",
+  "verdict": {
+    "offline_C_components": "ACCEPT_WITH_SCOPE_LIMITS",
+    "continuous_cross_block": "UNVERIFIED_ADJACENT_PAIRS_0",
+    "actual_WS": "NOT_CONNECTED_NO_SOCKET_CODE",
+    "production_eligibility": "NOT_GRANTED"
+  },
+  "review_provenance": {
+    "pid": 23416,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "tier": 1,
+    "attempt": 1,
+    "worker_returncode": "UNKNOWN",
+    "derived_id": "derived:agy-gemini-3.8-flash-high-pid23416-spec6f720a3d"
+  },
+  "review_source_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-prep-independent-high-20261015T220526Z/evidence-20261015T220526Z",
+  "snapshots_sha256": {
+    "review.json": "40c342c0f5fd2965c3cb63049b0a4138d0fc9206fb041477e1062a328a7346c4",
+    "manifest.json": "0f50e991f4ea6bf6e58b7941fde2833289fdbe6409b85d9b8c6649ec9c2445e0",
+    "REPORT": "93a55c052c3ee93c9a1bf21339dbc7993d2ac0ae74e192cb8653aaab62aac707",
+    "test-g2-cmd.txt": "38231b8116e817d5dfb47d2147ca4f4168f06dc61391ed989d8bab8f44148510",
+    "test-g2-stdout.log": "b99ddb3d3847e8c406f342dd03e79d40c515bd6bcb82b35ab394b2df7db0acc9",
+    "test-g2-stderr.log": "82e69e3b8522f962cf996771d1b3a209bfaba828cca4673b3cfa5ff40fed5cc8",
+    "test-revert-dirty-cmd.txt": "78c02c48c4047064bcdd9a49d0fb09665937a4cb7dd93b2209597e6d30a69b47",
+    "test-revert-dirty-stdout.log": "078d9b6e4371007520930cad2883c1b17062719ee062ac8513013486d6285424"
+  },
+  "root_verified": {
+    "review_manifest_files": 49,
+    "review_file_bad": 0,
+    "C_source_manifest": "bc7e30d257e41e3314522de7d68206333db50dc0cb7fdc5cdb56868a0caeb057",
+    "C_artifacts": 253,
+    "C_artifact_bad": 0,
+    "source_pins": 9,
+    "source_pin_bad": 0,
+    "release_binaries_match": 2,
+    "runtime_unchanged": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+    "unit_tests": {
+      "passed": 49,
+      "failed": 0,
+      "exit": 0
+    },
+    "revert_sload_counterexamples": {
+      "passed": 2,
+      "failed": 0,
+      "exit": 0
+    },
+    "profile": "release optimized",
+    "root_reran_tests": false,
+    "shadow_raw_sha256": "efda7eff21cc008db525c5b38c9eabf0ea2e45ab7754db2ffc683976f644b00f",
+    "shadow_events": 55,
+    "shadow_would_send": 21,
+    "submitted": 0,
+    "cold_resync_among_would_send": 0,
+    "zero_dirty_hit_among_would_send": 0,
+    "AF_INET": 0,
+    "AF_INET6": 0,
+    "source_and_delivered_script_diff_safety_scan": {
+      "files": 18,
+      "deletion_auto_cleanup_broad_ps_hits": 0
+    }
+  },
+  "research_gross_only": {
+    "all_21_wei": "13110160658120052",
+    "block_88770401_unverified_wei": "7533105285050092",
+    "other_gt1pct_anomalies_wei": [
+      "2762071462149620",
+      "2603169507649679"
+    ],
+    "remaining_18_quote_wei": "211814403270661",
+    "verified_profit": "UNKNOWN; no tax/exact simulation confirmation; do not adopt reviewer verified_gross_profit label",
+    "per_day": "NOT_ESTIMATED"
+  },
+  "implementation_handoff_notes": [
+    {
+      "path": "src/bin/m4_g1_stagec.rs:252,756",
+      "fact": "hardcoded /data2/liq-g2-stagec-prep- prefix prevents direct use at planned /home/ubuntu/ohio_research path; final WS client must use its reviewed allowed research path configuration"
+    },
+    {
+      "path": "src/g2_stage_c.rs:18-35; src/bin/m4_g1_stagec.rs:591-617",
+      "fact": "cold/resync library branch expands touched to all universe, contrary to strict committed-storage dirty definition unless explicitly restricted; current 21 official would-send all have cold=false and dirty hit>0; scope difference handed to T1/current author, no assertion of actual current 21 violation"
+    },
+    {
+      "fact": "no adjacent block pairs among48 fixtures; same-block4/4 cannot prove parent→prefix across blocks; T291 collects actual data"
+    }
+  ]
+}

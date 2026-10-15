@@ -1,0 +1,54 @@
+
+running 49 tests
+test g2_contract::sequence_tests::gap_repeat_hash_and_epoch_fail_closed ... ok
+test g2_contract::tests::bad_pool_and_sha_rejected ... ok
+test g2_contract::tests::bounded_queue_backpressures ... ok
+test g2_contract::tests::complete_route_validates ... ok
+test g2_contract::tests::calldata_length_capped ... ok
+test g2_contract::tests::low_profit_and_zero_epoch_rejected ... ok
+test g2_contract::tests::missing_cache_evidence_rejected ... ok
+test g2_relay::tests::endpoint_other_than_own_relay_or_loopback_refused ... ok
+test g2_relay::tests::seq_gap_and_regress_detected ... ok
+test g2_stage_a_final::tests::hourly_six_backoff_and_permanent_4xx ... ok
+test g2_stage_a_final::tests::replay_failure_denominator ... ok
+test g2_stage_a_final::tests::startup_rejects_nfs_and_fuse ... ok
+test g2_stage_a_final::tests::stop_nonce_and_one_inflight ... ok
+test g2_stage_a_final::tests::token_peer_sequence_boot_expiry_and_tamper ... ok
+test g2_stage_a_impl::tests::hourly_six_backoff_and_permanent_4xx ... ok
+test g2_stage_a_impl::tests::replay_failure_denominator ... ok
+test g2_stage_a_impl::tests::startup_rejects_nfs_and_fuse ... ok
+test g2_stage_a_final::tests::signer_fixture_ephemeral ... ok
+test g2_stage_a_final::tests::metadata_only_intent_create_new ... ok
+test g2_stage_a_impl::tests::token_peer_sequence_boot_expiry_and_tamper ... ok
+test g2_stage_a_impl::tests::stop_nonce_and_one_inflight ... ok
+test g2_stage_a_impl::tests::signer_fixture_ephemeral ... ok
+test g2_stage_a_runtime::injected_io_fail_closed_tests::short_write_error_does_not_advance_to_submit ... ok
+test g2_stage_a_impl::tests::metadata_only_intent_create_new ... ok
+test g2_stage_a_runtime::tests::actual_statfs_on_root_is_local_ext4 ... ok
+test g2_relay::tests::recorded_frames_replay_matches_expected_hashes ... ok
+test g2_stage_a_runtime::tests::gas_value_chain_nonce_and_wei_caps ... ok
+test g2_relay::tests::concurrency_is_one ... ok
+test g2_stage_a_runtime::tests::rolling_hour_six_and_backoff_hard_stop ... ok
+test g2_stage_a_runtime::injected_io_fail_closed_tests::injected_fdatasync_error_blocks_submit_and_restart_resend ... ok
+test g2_stage_a_runtime::tests::actual_uds_peercred_and_private_directory ... ok
+test g2_stage_a_runtime::tests::stopped_single_inflight_nonce_and_m9_counts ... ok
+test g2_stage_a_runtime::tests::token_gate_uid_sequence_boot_expiry_and_tamper ... ok
+test g2_stage_a_runtime::tests::stop_monitor_fails_on_appearance_and_nonregular_state ... ok
+test g2_stage_a_runtime::tests::restart_empty_or_partial_intents_fail_closed_without_resend ... ok
+test g2_stage_c::tests::chain_extend_keeps_state_and_gap_reorg_epoch_make_unknown ... ok
+test g2_stage_c::tests::cold_start_searches_whole_universe_once ... ok
+test g2_stage_a_runtime::tests::wallet_lifecycle_lock_is_exclusive_and_released ... ok
+test g2_stage_c::tests::long_extend_chain_counts ... ok
+test g2_stage_c::tests::multi_touch_same_cycle_dedups_to_one_search ... ok
+test g2_stage_c::tests::reorg_same_height_or_parent_mismatch_or_epoch_mismatch ... ok
+test g2_stage_c::tests::universe_write_triggers_only_written_pool ... ok
+test g2_stage_c::tests::unrelated_tx_does_not_trigger_search ... ok
+test g2_stage_a_runtime::tests::synced_intent_without_submit_recovers_unknown_and_blocks_restart ... ok
+test g2_stage_a_runtime::tests::fdatasync_intent_precedes_loopback_ack_and_first_receipt ... ok
+test g2_relay::tests::rolling_hour_cap_is_six ... ok
+test g2_stage_a_runtime::tests::shared_flock_ledger_caps_storm_and_permanent_stops ... ok
+test g2_relay::tests::backoff_30_to_600_and_4xx_permanent_stop ... ok
+test g2_relay::tests::slow_consumer_never_disconnects_bounded_with_drop_counts ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.11s
+

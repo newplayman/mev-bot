@@ -1,0 +1,2 @@
+cargo test --release --locked --offline -j2 --lib g2_
+EXIT_CODE: 0

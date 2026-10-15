@@ -1,0 +1,88 @@
+   Compiling rh_fastpath v0.1.0 (/data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rust_fastpath)
+   Compiling rh_core v0.1.0 (/data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_core)
+   Compiling rh-hotpath v0.1.0 (/data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_hotpath)
+   Compiling rh_quote v0.1.0 (/data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_quote)
+warning: unused variable: `min_net_profit_usd`
+   --> /data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_quote/src/prescreen.rs:520:5
+    |
+520 |     min_net_profit_usd: f64,
+    |     ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_min_net_profit_usd`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rh_quote` (lib) generated 1 warning (run `cargo fix --lib -p rh_quote` to apply 1 suggestion)
+   Compiling rh_discovery v0.1.0 (/data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_discovery)
+warning: unused import: `format_address`
+ --> /data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_discovery/src/graph.rs:4:22
+  |
+4 | use rh_core::types::{format_address, normalize_token_addr, ETH_ZERO_ADDR};
+  |                      ^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `rh_discovery` (lib) generated 1 warning (run `cargo fix --lib -p rh_discovery` to apply 1 suggestion)
+   Compiling rh_preexec v0.1.0 (/data2/liq-stagec-prep-independent-high-20261015T220526Z/review-workspace/rh_preexec)
+warning: unused import: `InspectCommitEvm`
+  --> src/blockpack.rs:23:17
+   |
+23 |     inspector::{InspectCommitEvm, InspectEvm},
+   |                 ^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `parent_sha`
+   --> src/blockpack.rs:299:17
+    |
+299 | ...   let parent_sha = proof.and_then(|v| v.get("provenance")).and_then(|p| p.get("parent_header_response_sha256")).and_then(serde_...
+    |           ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_parent_sha`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: variable `skipped_6a` is assigned to, but never used
+    --> src/blockpack.rs:1072:9
+     |
+1072 |     let mut skipped_6a = 0usize;
+     |         ^^^^^^^^^^^^^^
+     |
+     = note: consider using `_skipped_6a` instead
+
+warning: variable `skipped_64` is assigned to, but never used
+    --> src/blockpack.rs:1073:9
+     |
+1073 |     let mut skipped_64 = 0usize;
+     |         ^^^^^^^^^^^^^^
+     |
+     = note: consider using `_skipped_64` instead
+
+warning: unused variable: `tx_type`
+    --> src/blockpack.rs:1145:39
+     |
+1145 |     for (_iter_idx, (tx_idx, tx_hash, tx_type, tx_env)) in decoded_txs.into_iter().enumerate() {
+     |                                       ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_tx_type`
+
+warning: unused variable: `monotonic_valid`
+    --> src/blockpack.rs:1565:9
+     |
+1565 |     let monotonic_valid = subtotal_ns <= total_ns;
+     |         ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_monotonic_valid`
+
+warning: value assigned to `skipped_6a` is never read
+    --> src/blockpack.rs:1088:38
+     |
+1088 |                 if tx_type == 0x6a { skipped_6a += 1; } else { skipped_64 += 1; }
+     |                                      ^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+     = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `skipped_64` is never read
+    --> src/blockpack.rs:1088:64
+     |
+1088 |                 if tx_type == 0x6a { skipped_6a += 1; } else { skipped_64 += 1; }
+     |                                                                ^^^^^^^^^^^^^^^
+     |
+     = help: maybe it is overwritten before being read?
+
+warning: `rh_preexec` (lib test) generated 8 warnings (run `cargo fix --lib -p rh_preexec --tests` to apply 4 suggestions)
+    Finished `release` profile [optimized] target(s) in 31.78s
+     Running unittests src/lib.rs (/data2/liq-stagec-prep-independent-high-20261015T220526Z/target/release/deps/rh_preexec-1b294d221959a322)
