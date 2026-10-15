@@ -122,3 +122,5 @@
 - T141 2026-10-15T00:58:22.616317+00:00 [DONE] mono1line独立94649 REJECT/PASS/PASS实际RTT7/5/1核，diff仅此scope接受/完整four未知；预算networkretry1 medium97248/guard97246/wake97247实际单槽0RPC，最后R5209/dry24未用，真实输入阻断未消。
 
 - T142 2026-10-15T01:11:44.512533+00:00 [ESCALATE] budget97248部分：真trace5(2nonce+1balance+1head+1logs)、报告nonce1错纠2；全_submit/USD未覆/上界UNKNOWN，0真实RPC。next当前56stage0RPC预备agymedium5732/guard5730/wake5731单槽，root审再新机输入自检，不假fullPASS/R5最后209。
+
+- T143 2026-10-15T01:23:08.581443+00:00 [ESCALATE] stage5732首质量拒：23SHA数接受，generic覆盖/extract先hash后/输出overwrite/缺collateral依赖拒，未SSH。high11742/guard11740/wake11741第二机械轮新UPLOAD/STAGE/0RPC，本线1，b158源码不动/R5最后209。

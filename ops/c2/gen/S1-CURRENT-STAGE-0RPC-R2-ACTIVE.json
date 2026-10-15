@@ -1,0 +1,12 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-live-stage-0rpc-prep-r2-high-i2w05gu3",
+  "guard_pid": 11740,
+  "wake_watch_pid": 11741,
+  "model": "agy gemini-3.8-flash-high",
+  "reason": "medium first quality rejection for unsafe generic paths/extract order/output overwrite/import closure",
+  "stage": "/home/ubuntu/base/c112/staging/s1-live-56d57d-inputcheck-i2w05gu3",
+  "upload": "/home/ubuntu/base/c112/staging/s1-live-56d57d-inputcheck-i2w05gu3-upload",
+  "head": "56d57dd9f7d87fcd6e8bcde264033da71c6eead3",
+  "utc": "2026-10-15T01:19:52.275602+00:00",
+  "worker_pid": 11742
+}
