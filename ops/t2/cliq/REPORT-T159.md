@@ -1,0 +1,13 @@
+[ESCALATE] T159：COL5 R2组件部分收，数据准入仍拒；两轮满，报一级裁、不自动第3轮。
+- actual76052自然exit0，11清单SHA根核全同、禁删AST命中0；原21tests exit0、原3反例翻转已核。
+- 已收：矛盾value与缺子CALL value拒收；文件SHA流式重算；adapter逐行独占输出，不收外部net_usd。
+- 新根反例1：source_index={tx:{request_tx:tx}}且无任何raw/receipt/trace SHA，仍valid/bound/matched全true。
+- 新根反例2：root_verified_shas={}且输入SHA缺省，仍valid/bound/matched全true。
+- 新根反例3：磁盘仅{}无关JSON，仅核文件hash即对内存receipt/trace给valid/bound/matched全true，未验证实际req/resp内容链。
+- 新根反例4：tx_obj=None、root CALL缺value，仍native_complete=true/净流0；缺失未保持UNKNOWN。
+- 原件：/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-col5-r2-counter-20261015T104238Z/counter.stdout，exit0，显式synthetic-only，非真实成交。
+- 根快照：ops/c2/liq/ROOT-T159-COL5-R2-ACCEPTANCE-20261015.json（含11完整SHA/原测试路径/反例）。
+- 真实非作者C3原件抽核0；7day第5列与金额维持AMOUNTS_WITHHELD，不启动7day全采/不复算一级A/B同题。
+- 请求一级裁：按组件封存或另定最小准入改法；不派泛审/第3次质量修复、不回退luna。
+- T154最终三项high81056(10:51)与M4 C类high84664(10:56)仍在途；有效n5/已证重0(5待核)。
+- 发送机新增RPC0/剩46；无新feed、无key/锁/签发，已知模型在跑2≤4。

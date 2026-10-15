@@ -892,3 +892,5 @@
 - 2026-10-15T10:39:04.780955+00:00 T158 M4实际4事件核：88403609重复/88456450原1.500ms待非作者/另2UNKNOWN，暂n5重0已证(5待核)；新独立C类high actual84664/w84658/guards[84917, 84918]/hard84919至2026-10-15T10:56:42.451444+00:00，0RPC/SSH/编译，不算第3质量修；金额冻结/余46不动。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-actual-independent-20261015T103842Z。
 
 - 2026-10-15T10:39:49.861037+00:00 T156–T158：col5反例拒准入→唯一R2连接retry76052(10:42)；T154三项最终high81056(10:51)；M4真4回放2Qualified含1重复、88456450 1.500ms待high84664(10:56)，已证n5/重0已证(5待核)。known3，金额冻结/sender46未用，无feed/key/锁/签发。证REPORT-T156/T157/T158。
+
+- 2026-10-15T10:43:14.748306+00:00 T159：76052 exit0/11SHA/原21tests0组件收；root新4counter证明空index/空rootSHA/无关raw被绑定、缺root value当0，数据准入拒/7day金额冻结，2轮满报一级不自派第3轮。证ROOT-T159/REPORT-T159；known81056+84664=2，n5/已证重0(5待核)，sender余46/0RPC。
