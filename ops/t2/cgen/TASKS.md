@@ -216,3 +216,5 @@
 - T188：[DONE] 用户08:01分级原位落实：A全套/B合约不变量先验+非作者high+真只读/C非作者raw≥3，B/C≤2轮第三一级裁；t2信封不代改。T187首13测PARTIAL，原luna续第二质量轮补真实apply/monitor，12min、gen单槽、不执行生产。
 
 - T189：[ESCALATE] 作者r2 controller737974d6实际apply/monitor已补仍PARTIAL，10测raw保留，停止作者实现轮。首非作者high46670/46669固定10+raw≥3首独审至08:16:45Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-trial-r2-independent-6gkv25v_，B/C独审计数1/2，单槽/生产停。
+
+- T190：[BLOCKED] 46670零token/工具超时无独审；同档high52498/52497最后派发2/2至08:20:27Z，已完成独审0，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-trial-independent-final-cte6rtof；不第三派，生产停。
