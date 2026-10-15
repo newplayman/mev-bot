@@ -412,3 +412,10 @@
 - T265实际root supervisor PID20569/exec12981，2026-10-15T22:02:39.975396+00:00保持原>=60待自然释放；最小子窗3free+3paid方案已追加REPORT待一级裁，未降低门槛/未执行。
 
 - T266/T267 [BLOCKED-0RPC] / T268 [DONE-MINI-ONLY] 2026-10-15T22:14:24.581672+00:00 root核已批最小子窗：stage依赖+现有venv解决，真3free/3paid/6HTTP200；EIP1898三同/RTTmax.041770s；60CU $.000018，累计$.005238；S0六SHA同。49code/head2/round完整资格UNKNOWN，窗口终止不自动复跑。报告/原件见REPORT-T268。
+
+- T269 [IN-PROGRESS-AUTHORIZED-GETCODE] 2026-10-15T23:18:16.585031+00:00 root retained exec41301/SSH72824；49分块、每块<=实时余量-5、共享reserve原子max_cap2395给自身留5(全机2400不改)、总free含T268为<=60/paid0/30min；固定B52654112/publicnode不换端点。OUT scheme-a-t269-getcode-chunks-510qq7g5。
+- T270 [IN-PROGRESS] agy2档1/model=gemini-3.8-flash/effort=high/第1次/独立盘点 PID72072/exec2458/600s双wake；只本地readiness/晨间阻断、0RPC/0生产/key，不代用户起LIVE。OUT scheme-a-t270-morning-readiness-y3w9bf3n。
+
+- T269 [ESCALATE-HTTP403-STOP] 2026-10-15T23:20:12.416724+00:00 真1free/0paid/getCode0/49；余量24/块19，Archive token 403→永久ban/publicnode停，不重试不换端点。含T268总free4。S0六SHA/账cd9e同。root验收原件见REPORT-T269。T270独立盘点仍在跑。
+
+- T270 [BLOCKED-ROOT-READINESS] 2026-10-15T23:24:30.039513+00:00 root交晨间阻断与10sourceSHA，非作者盘点72072在途不冒PASS；continuous不重启/不key/不签/不feed。T271 [ESCALATE-PLAN-ONLY] 新裁archive403分类+latest51free/B-L临时EXTCODEHASH<=2paid；共享publicnode永久ban真实存在保持未动，窗口/ban处置/组合支持未知待一级审，不擅跑。

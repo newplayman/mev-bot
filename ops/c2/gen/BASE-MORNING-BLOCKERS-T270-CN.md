@@ -1,0 +1,30 @@
+# Base 晨间技术阻断清单 T270（非运行授权）
+
+本稿不形成可执行的用户原文：当前技术前置未齐。后续只组一份 t2-c112 原文，逐项钉 commit/source SHA、部署manifest/config/命令/输入路径，一级审后本人贴；LIVE始终off，不带任何签发/重连许可。
+
+| 项 | 已有证据 | 尚缺/准确止步点 |
+|---|---|---|
+| gen/非签名S0版本 | cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae；T260非作者第2轮102/102、20SHA/12raw；T268实paid profile/EIP1898/RTT | 七业务SHA见下；原型全路径影子部署manifest/start_pipeline.sh路径绑定、保护offset/cache/gap及回滚包尚未冻结/真机演练。不得以此文启动生产。 |
+| 30市场身份 | T257固定B52654112，30/30单scale公式price精确；T268 B双源header同 | T269 codehash 0/49，精确archive403；49 latest+B对照改案另报T271。代理实现/epoch、round freshness、当前B依赖需各自真实证明；缺证市场UNKNOWN不进执行。 |
+| sender/S0引用一体版本 | 找到t2实现bc548cf03（三文件源码可hash） | 尚未将t2本人交付最终SHA、独审/指定回归、与cf73合并manifest及新机真实只读全路径凭证合成一个冻结版本；不得将找到commit当最终已审版本。 |
+| 实时输入 | 新机observer按既有裁定停；U26D曾严重陈旧；原3块/6秒/30秒闸仍严 | 没有当前合格sealed head/observer→trigger→S0的真实输入闭环；本次只有历史B数据与传输测试，不证明实时资格。影子即使获准运行，也须把UNKNOWN记因，不以零候选推市场无机会。 |
+| continuous | T249旧六次尝试/h上限退出；bc548新增closed_state身份适配 | bc548:121为内存deque，:128重连官方WS，:129每次成功握手重置退避，:161实际sign_event，:181-186只捕HTTP4xx/一般except；未见逐连接审计或跨重启永久CF/4xx禁用。历史六次原因不可恢复。**晨间建议continuous保持停，不读key/不签名/不重连feed**；要恢复须t2窄修并审新SHA及明确连接授权。 |
+
+晨间一份原文未来必须分清：只准部署新S0报价/监测进程和无签名影子；原LIVE_STOP/钱包/资金阈值不动，sender不启动；continuous默认不重启。新S0部署只在精确旧PID/旧源SHA/新SHA/配置与保护文件核对全PASS时执行，失败不盲起/不自动换源。若需要任何影子签名/读取key/新feed连接，另在同一原文里明确列范围，不能用broadcast=false代替许可。
+
+当前结论：有条件准备部署包的工程证据，但还没有可供本人批准直接执行的完整就绪包。七文件独审已过，不再派第三轮重复审；缺口以补真实输入/身份和部署接线证据解决。
+
+## 固定源码SHA（完整64位）
+
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `ops/c2/gen/scheme_a_t234/gen_c112_base_shadow.py` SHA256 `d6bd5c4c52160e3f6f499675d7ecb9e684443e697f0671c96543a701beb0bab8`
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `tools/base_liq/research/scheme_a_registry.py` SHA256 `fc6c3415ec837ebff3cb5f426ddc456c9a7f4c3ffbfb3af79d51926ca2c7ddb4`
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `tools/base_liq/research/scheme_a_candidates.py` SHA256 `27eb425a110aa637de61730e6918f6a576a8f0787812f33ca99cdf033b08b028`
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `tools/base_liq/research/scheme_a_head_source.py` SHA256 `035da36a4daa6403827ea326e080a9dc9f4fd8cbbdd5b1cc72df878939e6981b`
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `tools/base_liq/research/s0_candidate_loop.py` SHA256 `6b476b04fc3d287f7f908a451dd3f4d5d6d2c75d805c3dc69c72d0db5afab7bf`
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `tools/base_liq/research/position_pricer_b.py` SHA256 `f45ef97547d56e9d4038a2b7d68da3c483a8bd77c5fca98b2c18c29f2cf1546f`
+- `cf73eb9bc3ca6301046842e2e35bad9ff39fb8ae` `tools/base_liq/research/schema_validation.py` SHA256 `eba6195e7747c45f1962d7669cb87d9f7990f30c091c48edb9c278f1c0c3feca`
+- `bc548cf03` `tools/base_liq/research/s0_continuous.py` SHA256 `1a3c2d7e9063d9fdb5fb2ca5049a9aa5afd3d0f080e8a1916ea72b6ee725cd3b`（t2候选来源，未当作最终冻结）
+- `bc548cf03` `tools/base_liq/sender/observer_fresh_gate.py` SHA256 `32aa1a785916fb32fb1fd08cf4d54d8a1e8c8e6eb17348408c5850a1a0379839`（t2候选来源，未当作最终冻结）
+- `bc548cf03` `tools/base_liq/sender/sender.py` SHA256 `aced7f97e704b85ec943da202fc462b20e9c616340f51234ad36b4aac0dc8521`（t2候选来源，未当作最终冻结）
+
+独立agy2 high72072仍在做离线源抽核；其结果另追加，不用未交报告充当前述事实。
