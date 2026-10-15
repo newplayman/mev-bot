@@ -1,0 +1,6 @@
+{
+  "original_dispatch_spec_sha256": "41b03ed3f9dc95b478185e7e526cb82ff28c43234e91ad908f9937b66a054ea5",
+  "spec_with_addendum_sha256": "1efdde8447c31a173d2eedd9e2d15c599d9eb60b35f169e9b273da09a9c8ba38",
+  "receipt_by_running_reviewer": "UNKNOWN; root acceptance requires considering probes",
+  "root_probe_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/smoke-gas-root-probes-20261015T203026Z"
+}

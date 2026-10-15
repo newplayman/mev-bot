@@ -1100,3 +1100,5 @@
 - 2026-10-15T20:09:03.924835+00:00 T264/T265：S首xhigh95041根5SHA/原24tests/单intent sync追踪已核，但0真实事件/null ingress→quote、崩溃闸缺，组件partial；同作者第二档luna xhigh第2次36293已实际续新OUT。T267/T266：T255材料4SHA/3源核，asset false/gasreview待审/气证无路径/旧CLI额外差异未闭，第一档agy2 high第2次37565实际补证；源与静态审不动。NC23557+D27847+S36293+材料37565共4在跑，0真钱。报告及派单/ROOT落盘。
 
 - 2026-10-15T20:21:08.308045+00:00 T268 NC-M1一级裁定ACCEPT收口：T261 constrained最终Top10=①2/②7/③1/UNKNOWN0，一级抽核4/4；根核最终manifestb2455122f88464a93de7a6594a438608c2446bce52a03173bb59ad0b804b8fec 242项0差。主体假阳性/库存扫单不适配我方零本金架构，NC不投工程、不再派、不升sonnet（覆盖T261原未达标升档待办）。第9笔0x59883071c6f1d574210284bebc0ac34ba3148e6da782cb5dbc6179a748983b02仅“闪借能力”备查/n1 DEGENERATE/美元不可定价；$149.88近借入额不是利润。registry ops/c2/liq/reference-samples/NC-M1-FLASH-BORROW-RANK09-20261015.json，HOOK之后再评。旧首轮3/6不引用、不覆盖；0新RPC/签发。
+
+- 2026-10-15T20:31:46.294612+00:00 T269/T270：T266 37565退出，材料53SHA根核0差、离线bundle/assets等原件齐，但GasPlan只停missing review。根3家庭RPC独证同N NI=[0,21722000,0]/头base21706000；EOA空模拟21000gas反驳execution-only主张，冻结:313/314冲突，NOT_PREFLIGHT_READY。非材料作者agy2 modelgemini-3.8-flash effort high首轮独审实际52659，spec原41b03ed3+根证据追加/前像保全，不重启/读取回执UNKNOWN。资金码/帽不改、不预飞不交同意原文；待独审裁窄后续。NC已收口不再派，S36293/D27847/审52659共3。

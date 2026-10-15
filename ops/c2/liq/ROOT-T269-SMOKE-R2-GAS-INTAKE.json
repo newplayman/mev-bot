@@ -1,0 +1,42 @@
+{
+  "task": "T269",
+  "material_manifest_sha256": "cb48ee3398e2bf37bc214532bcf3dbaaf573d64497dc2abafcb524f2a11db6bd",
+  "manifest_checked": 53,
+  "mismatches": [],
+  "offline_exit": "0",
+  "offline_scope": "bundle/deployment/cross/assets checked; gas stopped at missing review; does not prove downstream gates",
+  "root_probe_dir": "ops/c2/liq/smoke-gas-root-probes-20261015T203026Z",
+  "root_probe_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+  "root_probe_summary": {
+    "ni_words": [
+      0,
+      21722000,
+      0
+    ],
+    "pinned_header_base_fee_wei": 21706000,
+    "eoa_simulated_calls": [
+      [
+        {
+          "returnData": "0x",
+          "logs": [],
+          "gasUsed": "0x5208",
+          "maxUsedGas": "0x5208",
+          "status": "0x1"
+        }
+      ]
+    ],
+    "scope": "3 household-node readonly requests, no signature or broadcast"
+  },
+  "frozen_source_sha256": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
+  "frozen_predicates": {
+    "313": "  if ni.get('abi_verified') is not True or type(ni.get('l1_gas_units')) is not int or ni['l1_gas_units']<=0:raise SmokeBlocked('NODE_INTERFACE_VALUE_UNKNOWN')",
+    "314": "  if type(base_fee) is not int or base_fee<=0 or ni.get('base_fee')!=base_fee:raise SmokeBlocked('NODE_INTERFACE_BASE_FEE_MISMATCH')",
+    "315": "  intrinsic=intrinsic_gas(calldata);allin=simulation['gas_used']+(intrinsic if relation=='excludes_intrinsic' else 0)+ni['l1_gas_units']"
+  },
+  "verdict": "MATERIAL_PARTIAL; NOT_PREFLIGHT_READY",
+  "pending": "T270 nonauthor high gas/material review; frozen code unchanged; no fake role acceptance",
+  "new_logical_rpc": 3,
+  "endpoint": "own family node 127.0.0.1:8547 from AMD",
+  "sign": false,
+  "broadcast": false
+}

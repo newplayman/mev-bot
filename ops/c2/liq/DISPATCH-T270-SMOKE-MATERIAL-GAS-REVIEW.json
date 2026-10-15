@@ -1,0 +1,18 @@
+{
+  "task": "T270",
+  "business_task": "SMOKE material/gas nonauthor review",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-review-high-20261015T202853Z/review-20261015T202853Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-review-high-20261015T202853Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-SMOKE-MATERIAL-GAS-NONAUTHOR-HIGH-T270-20261015T202853Z.md",
+  "spec_sha256": "41b03ed3f9dc95b478185e7e526cb82ff28c43234e91ad908f9937b66a054ea5",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-review-high-20261015T202853Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 52659,
+  "start_utc": "2026-10-15T20:29:16.494906+00:00"
+}
