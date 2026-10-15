@@ -356,3 +356,5 @@
 
 - T240 [PARTIAL-REJECT] 2026-10-15T18:58:44.716229+00:00 53618截止停，独立25/25原输出齐；root复现NaN误放/缺coverage出1候选并重打时间，gen/S0未接拒。GENUINE_T233混synthetic拒，root3真实params+12feed核原SHA/派生id/UNKNOWN补证。
 - T241 [IN-PROGRESS] 2026-10-15T18:58:44.716229+00:00 第二质量轮agy2 66753/model=gemini-3.8-flash effort=high/exec61285双wake82377/20min；同7+5范围真实接线修，0RPCpaidkey生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t241-quality-r2-code-xvob250l；修后最后一次非作者审，再不过报一级。
+
+- T242 [DONE] 2026-10-15T19:01:18.902597+00:00 agy2 mode待用户决定，入口SHAc31a685bbff8本线未改/不加auto不绕过；66753原20min R2继续，若仅计划立即报一级sonnet，不第三轮。
