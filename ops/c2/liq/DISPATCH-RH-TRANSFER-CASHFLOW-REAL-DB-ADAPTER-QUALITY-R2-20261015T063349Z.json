@@ -1,0 +1,18 @@
+{
+  "label": "RH-TRANSFER-CASHFLOW-REAL-DB-ADAPTER-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 51342,
+  "wrapper_pid": 51336,
+  "guards": [
+    51347,
+    51348
+  ],
+  "hard_guard_pid": 51349,
+  "deadline_utc": "2026-10-15T06:51:49.793762+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-transfer-cashflow-real-r2-20261015T063349Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-transfer-cashflow-real-r2-20261015T063349Z/evidence-20261015T063349Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-transfer-cashflow-real-r2-20261015T063349Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-TRANSFER-CASHFLOW-REAL-DB-ADAPTER-QUALITY-R2-20261015T063349Z.md",
+  "rpc_budget": 0,
+  "reason": "唯一质量R2/重要M4真实新数据准备，用户03:1x重要high；非资金不luna"
+}

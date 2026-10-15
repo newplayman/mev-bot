@@ -1,0 +1,17 @@
+{
+  "utc": "2026-10-15T06:35:26.298566+00:00",
+  "actual_transfer_pid": 3029000,
+  "transfer_carry_pid": 46331,
+  "funding_review_pid": 46379,
+  "transfer_analyzer_r2_pid": 51342,
+  "m4_real20_prep_pid": 51407,
+  "component_qualified_same_binary": 4,
+  "required_g1_n": 20,
+  "m4_old_charge_calls": 469,
+  "m4_old_charge_bytes": 71569816,
+  "m4_inventory_true_n": 71,
+  "m4_closed_log_candidates": 64,
+  "census_synthetic_result_rejected": true,
+  "funding_new_rpc_executed": 0,
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t138-intake-20261015T0635Z"
+}
