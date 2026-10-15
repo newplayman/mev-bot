@@ -1,0 +1,137 @@
+{
+  "supersedes": "ROOT-INTAKE.json T296.reproductions search/candidate derived counts only; parser used wrong nesting",
+  "reason": "search.carried.candidate required, skipped search objects are not actual searches",
+  "scenarios": {
+    "baseline": {
+      "tx_count": 72,
+      "O1": [
+        21,
+        0
+      ],
+      "O2": [
+        231,
+        0
+      ],
+      "searches": 3,
+      "candidates": [
+        {
+          "block": 88142047,
+          "tx": 3,
+          "candidate": {
+            "legs": [
+              {
+                "venue": "V3",
+                "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+                "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                "token_out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                "zero_for_one": true,
+                "fee_pips": 100
+              },
+              {
+                "venue": "V2",
+                "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                "zero_for_one": false,
+                "fee_pips": 0
+              }
+            ],
+            "amount_in_wei": "17915695738332315",
+            "amount_out_wei": "17919371720774918",
+            "gross_profit_wei": "3675982442603"
+          },
+          "would_send": true
+        }
+      ],
+      "status_counts": {
+        "Unknown": 2,
+        "Success": 1
+      },
+      "exit_code": 0
+    },
+    "tamper_47": {
+      "tx_count": 72,
+      "O1": [
+        16,
+        0
+      ],
+      "O2": [
+        231,
+        0
+      ],
+      "searches": 2,
+      "candidates": [],
+      "status_counts": {
+        "Unknown": 2
+      },
+      "exit_code": 0
+    },
+    "drop_47": {
+      "tx_count": 66,
+      "O1": [
+        5,
+        0
+      ],
+      "O2": [
+        201,
+        0
+      ],
+      "searches": 1,
+      "candidates": [],
+      "status_counts": {
+        "Unknown": 1
+      },
+      "exit_code": 0
+    },
+    "drop_47_naive": {
+      "tx_count": 66,
+      "O1": [
+        11,
+        5
+      ],
+      "O2": [
+        130,
+        71
+      ],
+      "searches": 1,
+      "candidates": [
+        {
+          "block": 88142050,
+          "tx": 15,
+          "candidate": {
+            "legs": [
+              {
+                "venue": "V3",
+                "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+                "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                "token_out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                "zero_for_one": true,
+                "fee_pips": 100
+              },
+              {
+                "venue": "V2",
+                "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                "zero_for_one": false,
+                "fee_pips": 0
+              }
+            ],
+            "amount_in_wei": "18609502226742881",
+            "amount_out_wei": "18613561787153270",
+            "gross_profit_wei": "4059560410389"
+          },
+          "would_send": false
+        }
+      ],
+      "status_counts": {
+        "Success": 1
+      },
+      "exit_code": 0
+    }
+  },
+  "limits": [
+    "block48tx9 and50tx15 are Unknown quote-input/overflow, not verified negative profit",
+    "block47 candidate independent-per-block comparison NA; three numbers equal prior-stage B as separate evidence"
+  ]
+}

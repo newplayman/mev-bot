@@ -1,0 +1,47 @@
+{
+  "bin_sha_before": "b4d7ed412a0e75f265fd35dc880331b1661e32a8442c777f245e8c208934f31d",
+  "bin_sha_after": "b4d7ed412a0e75f265fd35dc880331b1661e32a8442c777f245e8c208934f31d",
+  "binary_unmodified": true,
+  "runs": [
+    {
+      "scenario": "baseline",
+      "command": "nice -n 10 /data2/liq-g2-crossblock-20261015T224409Z/target/release/m4_g1_crossblock --mode shadow --scenario baseline --data-dir /data2/liq-contiguous-family-capture-r2-20261015T221939Z --v2-fees /data2/liq-g2-crossblock-20261015T224409Z/src-copy/worktree/fixtures-24/inputs/v2_fee_table.toml --work-dir /data2/liq-g2-crossblock-independent-20261015T230026Z-w/baseline --output /data2/liq-crossblock-independent-20261015T230026Z/runs/baseline/events.jsonl",
+      "exit_code": 1,
+      "elapsed_sec": 0.0026,
+      "stdout_len": 0,
+      "stderr_len": 33,
+      "events_exists": false,
+      "events_bytes": 0
+    },
+    {
+      "scenario": "tamper_47",
+      "command": "nice -n 10 /data2/liq-g2-crossblock-20261015T224409Z/target/release/m4_g1_crossblock --mode shadow --scenario tamper_47 --data-dir /data2/liq-contiguous-family-capture-r2-20261015T221939Z --v2-fees /data2/liq-g2-crossblock-20261015T224409Z/src-copy/worktree/fixtures-24/inputs/v2_fee_table.toml --work-dir /data2/liq-g2-crossblock-independent-20261015T230026Z-w/tamper_47 --output /data2/liq-crossblock-independent-20261015T230026Z/runs/tamper_47/events.jsonl",
+      "exit_code": 1,
+      "elapsed_sec": 0.003,
+      "stdout_len": 0,
+      "stderr_len": 33,
+      "events_exists": false,
+      "events_bytes": 0
+    },
+    {
+      "scenario": "drop_47",
+      "command": "nice -n 10 /data2/liq-g2-crossblock-20261015T224409Z/target/release/m4_g1_crossblock --mode shadow --scenario drop_47 --data-dir /data2/liq-contiguous-family-capture-r2-20261015T221939Z --v2-fees /data2/liq-g2-crossblock-20261015T224409Z/src-copy/worktree/fixtures-24/inputs/v2_fee_table.toml --work-dir /data2/liq-g2-crossblock-independent-20261015T230026Z-w/drop_47 --output /data2/liq-crossblock-independent-20261015T230026Z/runs/drop_47/events.jsonl",
+      "exit_code": 1,
+      "elapsed_sec": 0.0022,
+      "stdout_len": 0,
+      "stderr_len": 33,
+      "events_exists": false,
+      "events_bytes": 0
+    },
+    {
+      "scenario": "drop_47_naive",
+      "command": "nice -n 10 /data2/liq-g2-crossblock-20261015T224409Z/target/release/m4_g1_crossblock --mode shadow --scenario drop_47_naive --data-dir /data2/liq-contiguous-family-capture-r2-20261015T221939Z --v2-fees /data2/liq-g2-crossblock-20261015T224409Z/src-copy/worktree/fixtures-24/inputs/v2_fee_table.toml --work-dir /data2/liq-g2-crossblock-independent-20261015T230026Z-w/drop_47_naive --output /data2/liq-crossblock-independent-20261015T230026Z/runs/drop_47_naive/events.jsonl",
+      "exit_code": 1,
+      "elapsed_sec": 0.0025,
+      "stdout_len": 0,
+      "stderr_len": 33,
+      "events_exists": false,
+      "events_bytes": 0
+    }
+  ]
+}

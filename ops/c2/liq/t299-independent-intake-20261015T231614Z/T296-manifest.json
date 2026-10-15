@@ -1,0 +1,214 @@
+{
+  "schema": "audit-manifest-v1",
+  "task": "T296",
+  "role": "non_author_independent_audit",
+  "timestamp_utc": "2026-10-15T23:13:00Z",
+  "file_count": 41,
+  "files": [
+    {
+      "path": "REPORT-CN.md",
+      "bytes": 3242,
+      "sha256": "341ab57412bbb4ffb58546aeb300e2734356eb0ba93b298b33aacf6ef9a897f7"
+    },
+    {
+      "path": "review.json",
+      "bytes": 10028,
+      "sha256": "e7b24a571cd67f1cc03b0301a547460fd62f2fa279c68f9a321342a94b3e3377"
+    },
+    {
+      "path": "runs/baseline/command.txt",
+      "bytes": 457,
+      "sha256": "438de5d18b8ba093616acfebe82a505dc489771fdbaadc924135e254f097946f"
+    },
+    {
+      "path": "runs/baseline/events-run1.jsonl",
+      "bytes": 28317,
+      "sha256": "3e108ce2a839cf15b9084ae5fe24108c991a242a744d4203eb83a812b0e49a9f"
+    },
+    {
+      "path": "runs/baseline/exit_code.txt",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "runs/baseline/stderr.log",
+      "bytes": 33,
+      "sha256": "b894277a8ff76dc8d16651e9e999892bddab9da7d948b290b861ea3de39fdd4e"
+    },
+    {
+      "path": "runs/baseline/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/drop_47/command.txt",
+      "bytes": 454,
+      "sha256": "43d15426027560922f6ca9f4144e1f98e1c7897432fc25093e87e00df482a6d0"
+    },
+    {
+      "path": "runs/drop_47/exit_code.txt",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "runs/drop_47/stderr.log",
+      "bytes": 33,
+      "sha256": "b894277a8ff76dc8d16651e9e999892bddab9da7d948b290b861ea3de39fdd4e"
+    },
+    {
+      "path": "runs/drop_47/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/drop_47_naive/command.txt",
+      "bytes": 472,
+      "sha256": "71270623b5c928df8db262440c07037aa67e720ae5234661c28aa59b9c3c5c25"
+    },
+    {
+      "path": "runs/drop_47_naive/exit_code.txt",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "runs/drop_47_naive/stderr.log",
+      "bytes": 33,
+      "sha256": "b894277a8ff76dc8d16651e9e999892bddab9da7d948b290b861ea3de39fdd4e"
+    },
+    {
+      "path": "runs/drop_47_naive/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/independent_repro_manifest.json",
+      "bytes": 2929,
+      "sha256": "5894ca3c636782e9b8f8858cef512e42042fc156194f9c53b7c2225ffc533c5c"
+    },
+    {
+      "path": "runs/independent_reproduction_manifest.json",
+      "bytes": 3026,
+      "sha256": "439f15dc9f314419c3a79c43dad77ce57e56032d17488fdc494b54a79e21a77b"
+    },
+    {
+      "path": "runs/repro-baseline-1-command.txt",
+      "bytes": 473,
+      "sha256": "8140443dcc4f72419b6fdcb508133503dea3ffdef955edd1f1a1890f827ee002"
+    },
+    {
+      "path": "runs/repro-baseline-1-events.jsonl",
+      "bytes": 28289,
+      "sha256": "ad30867af0c3392f066185d7db0121ff8e33d6d8b3c6a7e7f68e71c31d0cec24"
+    },
+    {
+      "path": "runs/repro-baseline-1-exit_code.txt",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "runs/repro-baseline-1-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/repro-baseline-1-stdout.log",
+      "bytes": 1036,
+      "sha256": "926b8fc6dfea301b69f65857177a258309597042472023a32c0e504010cd390f"
+    },
+    {
+      "path": "runs/repro-drop47-1-command.txt",
+      "bytes": 468,
+      "sha256": "8cf02930d7f138d21c10854e9ede58284321c0cfa243783ecbe860e21bb43c84"
+    },
+    {
+      "path": "runs/repro-drop47-1-events.jsonl",
+      "bytes": 22444,
+      "sha256": "8eafd94bc499d829df50efee4ad0b615aee1a0ede4c280b7ea290433e09f8006"
+    },
+    {
+      "path": "runs/repro-drop47-1-exit_code.txt",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "runs/repro-drop47-1-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/repro-drop47-1-stdout.log",
+      "bytes": 1033,
+      "sha256": "32418ca87f5f74881f51fdd84ed37658bc947fd6572dc9dc6dabf5d4192ab0ad"
+    },
+    {
+      "path": "runs/repro-drop47naive-1-command.txt",
+      "bytes": 484,
+      "sha256": "c3d9071f889ce0bc334dd9c9c5fa8746b79870068aece1fbc13d335c86b974e8"
+    },
+    {
+      "path": "runs/repro-drop47naive-1-events.jsonl",
+      "bytes": 38143,
+      "sha256": "39d3a6a37eba14ebc4999fca0d9834fd6e81c9b8568b03a86441309f12a46be6"
+    },
+    {
+      "path": "runs/repro-drop47naive-1-exit_code.txt",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "runs/repro-drop47naive-1-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/repro-drop47naive-1-stdout.log",
+      "bytes": 12504,
+      "sha256": "bad8eef30e7b3f1818c41a5c56ef6f976a7c0bf4fa843fd8c6fffba377d6c739"
+    },
+    {
+      "path": "runs/repro-tamper47-1-command.txt",
+      "bytes": 474,
+      "sha256": "9c97b249a7a334ea202b570f71b5652e148ea9dfa6dcac9cdb9a94bc6dd8e920"
+    },
+    {
+      "path": "runs/repro-tamper47-1-events.jsonl",
+      "bytes": 25763,
+      "sha256": "f23e29889bda0e97e26faa214de5d62e3f84b372d2a6d5c24238e724c6e84123"
+    },
+    {
+      "path": "runs/repro-tamper47-1-exit_code.txt",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "runs/repro-tamper47-1-stderr.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "runs/repro-tamper47-1-stdout.log",
+      "bytes": 1036,
+      "sha256": "5468c94115e114aa6c9626c4a1ee0e936f6db81eabe8d865f2cd26284e84fb40"
+    },
+    {
+      "path": "runs/tamper_47/command.txt",
+      "bytes": 460,
+      "sha256": "de3cd439d4e04328e712508de8aac5a5f00abe0daac50124c6103319707bd3ca"
+    },
+    {
+      "path": "runs/tamper_47/exit_code.txt",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "runs/tamper_47/stderr.log",
+      "bytes": 33,
+      "sha256": "b894277a8ff76dc8d16651e9e999892bddab9da7d948b290b861ea3de39fdd4e"
+    },
+    {
+      "path": "runs/tamper_47/stdout.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

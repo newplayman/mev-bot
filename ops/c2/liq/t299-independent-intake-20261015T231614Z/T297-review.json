@@ -1,0 +1,292 @@
+{
+  "metadata": {
+    "reviewer_model": "gemini-3.8-flash-high-agy2",
+    "audit_session_pid": 69469,
+    "created_utc": "2026-10-15T23:12:49.483357+00:00",
+    "local_review_out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-intake-independent-20261015T230415Z/evidence-20261015T230415Z",
+    "remote_review_root": "/data2/liq-k1-intake-independent-20261015T230415Z",
+    "author_candidate_pid": 39496,
+    "author_r1_exec_pids": [
+      3737676,
+      3741836
+    ],
+    "spec_01_sha256": "eb27bfc22300b76ea167d6cc1f1cadb4b4cef9810cc6a3a92e37c0329eca2162",
+    "spec_02_sha256": "d982e932ce8b82aee837ce818020c5285de7225379599fe91c07ccd36d873ac2"
+  },
+  "verdicts": {
+    "RAW_INTAKE": {
+      "verdict": "ACCEPTED",
+      "criteria_passed": true,
+      "constraints": [
+        "r1所有零税记录(去重49/上下文98)仅具有同序列余额证据，禁止直接用作生产注册或M3可执行依据",
+        "39个池状态complete均为0，禁止对外暴露可执行标志"
+      ]
+    },
+    "R2_RESUME_SAFE": {
+      "verdict": "SAFE_TO_RUN_PENDING_ROOT_APPROVAL",
+      "criteria_passed": true,
+      "required_approval": "root",
+      "known_boundaries_and_gaps": [
+        "原19笔健康检查全为normal，无线上异常转入恢复现场，恢复链仅由离线mock覆盖",
+        "V3 tick窗口覆盖未包含外部基于金额推导的quote窗口，维持complete=False",
+        "V2 factory fee未知维持complete=False，V4 sentinel维持complete=False"
+      ],
+      "minimal_fix_status": "已在collector-r2.py中完成方向绑定与RPC物理隔离，无需修改代码"
+    }
+  },
+  "sha_verifications": {
+    "input_50": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-collector-luna-xhigh-20261015T222814Z/evidence-20261015T222814Z/amd-root-snapshot-20261015T222814Z/k1_state_request_list.json",
+      "expected": "101eb4ea0a818316bba3f0917701d160c4413ad0df3cccf4623bb6ab93553187",
+      "actual": "101eb4ea0a818316bba3f0917701d160c4413ad0df3cccf4623bb6ab93553187",
+      "match": true,
+      "status": "PASS"
+    },
+    "raw_rpc": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-collector-luna-xhigh-20261015T222814Z/evidence-20261015T222814Z/amd-root-snapshot-20261015T222814Z/RPC-RAW.jsonl",
+      "expected": "3cc77561f6a0b51309bf106f75b84ee4831aa3112279cb044a8d59898a33d8ae",
+      "actual": "3cc77561f6a0b51309bf106f75b84ee4831aa3112279cb044a8d59898a33d8ae",
+      "match": true,
+      "status": "PASS"
+    },
+    "collector_r2": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-collector-luna-xhigh-20261015T222814Z/evidence-20261015T222814Z/amd-root-snapshot-20261015T222814Z/collector-r2.py",
+      "expected": "31ccadb3d12262b2ab85026f2893440600d0ba12f3502ca98457b2816ff95f8f",
+      "actual": "31ccadb3d12262b2ab85026f2893440600d0ba12f3502ca98457b2816ff95f8f",
+      "match": true,
+      "status": "PASS"
+    },
+    "run_collector_r2": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-collector-luna-xhigh-20261015T222814Z/evidence-20261015T222814Z/amd-root-snapshot-20261015T222814Z/run_collector-r2.sh",
+      "expected": "d1de2e1d4e2ba154cba9ed5d9648da603e8d87f58732c689adaca812b3992505",
+      "actual": "d1de2e1d4e2ba154cba9ed5d9648da603e8d87f58732c689adaca812b3992505",
+      "match": true,
+      "status": "PASS"
+    },
+    "spec_01": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-intake-independent-20261015T230415Z/01_DEVELOPMENT_SPEC_CN.md",
+      "expected": "eb27bfc22300b76ea167d6cc1f1cadb4b4cef9810cc6a3a92e37c0329eca2162",
+      "actual": "eb27bfc22300b76ea167d6cc1f1cadb4b4cef9810cc6a3a92e37c0329eca2162",
+      "match": true,
+      "status": "PASS"
+    },
+    "spec_02": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-intake-independent-20261015T230415Z/02_ACCEPTANCE_SPEC_CN.md",
+      "expected": "d982e932ce8b82aee837ce818020c5285de7225379599fe91c07ccd36d873ac2",
+      "actual": "d982e932ce8b82aee837ce818020c5285de7225379599fe91c07ccd36d873ac2",
+      "match": true,
+      "status": "PASS"
+    }
+  },
+  "metrics_and_differences": {
+    "raw_rpc_records": {
+      "actual": 5392,
+      "claimed": 5392,
+      "diff": 0
+    },
+    "response_bytes": {
+      "actual": 4865922,
+      "claimed": 4865922,
+      "diff": 0
+    },
+    "request_sha_mismatches": {
+      "actual": 0,
+      "claimed": 0,
+      "diff": 0
+    },
+    "response_sha_mismatches": {
+      "actual": 0,
+      "claimed": 0,
+      "diff": 0
+    },
+    "request_id_body_mismatches": {
+      "actual": 0,
+      "claimed": 0,
+      "diff": 0
+    },
+    "response_id_body_mismatches": {
+      "actual": 0,
+      "claimed": 0,
+      "diff": 0
+    },
+    "duplicate_successful_keys_excl_volatile_health": {
+      "actual": 0,
+      "claimed": 0,
+      "diff": 0
+    },
+    "receipt_transactions": {
+      "actual": 50,
+      "claimed": 50,
+      "diff": 0
+    },
+    "unknown_pool_transactions": {
+      "actual": 9,
+      "claimed": 9,
+      "diff": 0
+    },
+    "recognized_swap_candidates": {
+      "total": {
+        "actual": 22,
+        "claimed": 22,
+        "diff": 0
+      },
+      "v2_count": {
+        "actual": 2,
+        "claimed": 2,
+        "diff": 0
+      },
+      "v3_count": {
+        "actual": 16,
+        "claimed": 16,
+        "diff": 0
+      },
+      "v4_count": {
+        "actual": 4,
+        "claimed": 4,
+        "diff": 0
+      },
+      "v4_uses_pool_id_not_pm_emitter": true
+    },
+    "state_items": {
+      "total_items": {
+        "actual": 17,
+        "claimed": 17,
+        "diff": 0
+      },
+      "finalized_query": {
+        "actual": 16,
+        "claimed": 16,
+        "diff": 0
+      },
+      "retryable_query": {
+        "actual": 1,
+        "claimed": 1,
+        "diff": 0
+      }
+    },
+    "pool_states": {
+      "total_pools": {
+        "actual": 39,
+        "claimed": 39,
+        "diff": 0
+      },
+      "complete_pools": {
+        "actual": 0,
+        "claimed": 0,
+        "diff": 0
+      },
+      "venue_cohorts": {
+        "v2": {
+          "n": 4,
+          "label": "DEGENERATE",
+          "excluded_from_combined_judgment": true,
+          "statuses": {
+            "V2_STATE_AND_LAYOUT_CAPTURED_FEE_UNKNOWN": 2,
+            "V2_LAYOUT_OR_IDENTITY_UNVERIFIED": 2
+          }
+        },
+        "v3": {
+          "n": 26,
+          "label": "COUNTED_WITHIN_SCOPE",
+          "excluded_from_combined_judgment": false,
+          "statuses": {
+            "V3_BITMAP_AND_INITIALIZED_TICKS_CAPTURED_WINDOW_UNPROVEN": 25,
+            "V3_BASE_STATE_INCOMPLETE": 1
+          }
+        },
+        "v4": {
+          "n": 9,
+          "label": "COUNTED_WITHIN_SCOPE",
+          "excluded_from_combined_judgment": false,
+          "statuses": {
+            "UNKNOWN_V4_SENTINEL_OR_UNPROVEN_POOLKEY_PM_HOOK_LAYOUT": 9
+          }
+        }
+      }
+    },
+    "tax_evidence": {
+      "context_rows": {
+        "actual": 146,
+        "claimed": 146,
+        "diff": 0
+      },
+      "context_statuses": {
+        "zero": 98,
+        "taxed": 2,
+        "unknown": 46
+      },
+      "deduped_simulation_keys": {
+        "actual": 72,
+        "claimed": 72,
+        "diff": 0
+      },
+      "simulation_statuses": {
+        "zero": 49,
+        "taxed": 1,
+        "unknown": 22
+      }
+    },
+    "health_and_runtime": {
+      "health_checks": {
+        "actual": 19,
+        "claimed": 19,
+        "diff": 0
+      },
+      "health_normal": {
+        "actual": 19,
+        "claimed": 19,
+        "diff": 0
+      },
+      "online_recovery_observed": false,
+      "runtime_duration_s": {
+        "actual": 1080.142,
+        "limit": 1080.0,
+        "diff": 0.142
+      },
+      "wrapper_exits": [
+        1,
+        0
+      ]
+    }
+  },
+  "code_audit_locations": {
+    "health_observe_clock_and_transitions": "collector-r2.py:211-230",
+    "health_decode_head_age_and_future": "collector-r2.py:231-240",
+    "health_ensure_pause_and_termination_loop": "collector-r2.py:265-277",
+    "health_restore_on_restart": "collector-r2.py:199-210",
+    "tax_balance_order_direction_split": "collector-r2.py:469-472",
+    "tax_parse_simulation_direction_aware": "collector-r2.py:341-344",
+    "tax_classification_strict_deltas": "collector-r2.py:346-354",
+    "tax_history_filtering_direction_sequence_bound": "collector-r2.py:544-551",
+    "v3_tick_window_completeness_guard": "collector-r2.py:356-357",
+    "v2_storage_and_fee_unknown_guard": "collector-r2.py:367-405",
+    "v4_sentinel_poolkey_unproven_guard": "collector-r2.py:454-457",
+    "incremental_req_id_initialization": "collector-r2.py:119-120",
+    "exclusive_lock_management": "collector-r2.py:102-105",
+    "runtime_budget_17min": "collector-r2.py:15",
+    "refuse_redirect_and_allowlist": "collector-r2.py:84-91",
+    "wrapper_ulimit_and_nice": "run_collector-r2.sh:9-11"
+  },
+  "independent_test_runs": {
+    "r1_mock_tests": {
+      "started_utc": "2026-10-15T23:10:19.825077+00:00",
+      "ended_utc": "2026-10-15T23:10:19.901389+00:00",
+      "exit_code": 0,
+      "test_count": 15,
+      "passed": true
+    },
+    "r2_mock_tests": {
+      "started_utc": "2026-10-15T23:09:58.895046+00:00",
+      "ended_utc": "2026-10-15T23:09:58.979622+00:00",
+      "exit_code": 0,
+      "test_count": 16,
+      "passed": true
+    },
+    "verify_snapshot": {
+      "started_utc": "2026-10-15T23:11:20.392908+00:00",
+      "ended_utc": "2026-10-15T23:11:20.527788+00:00",
+      "exit_code": 0,
+      "passed": true
+    }
+  }
+}

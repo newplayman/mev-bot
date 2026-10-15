@@ -1,0 +1,267 @@
+{
+  "audit_metadata": {
+    "task": "T296",
+    "role": "non_author_independent_audit",
+    "model": "gemini-3.8-flash-high",
+    "timestamp_utc": "2026-10-15T23:12:00Z",
+    "local_pid": 63696,
+    "local_ppid": 63026,
+    "candidate_root": "/data2/liq-g2-crossblock-20261015T224409Z",
+    "independent_review_root_amd": "/data2/liq-crossblock-independent-20261015T230026Z",
+    "independent_review_root_local": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-crossblock-independent-20261015T230026Z/evidence-20261015T230026Z",
+    "specs_sha256": {
+      "01_DEVELOPMENT_SPEC_CN.md": "eb27bfc22300b76ea167d6cc1f1cadb4b4cef9810cc6a3a92e37c0329eca2162",
+      "02_ACCEPTANCE_SPEC_CN.md": "d982e932ce8b82aee837ce818020c5285de7225379599fe91c07ccd36d873ac2",
+      "G004_WORKER_CN.md": "2595f4f0f75e706b5ede5c162ca2e645f8cecaad93332b11283def0aa1b56061",
+      "DECISION_GATE.json": "b519ca0b23bc295906531f00a5ac4a9b0129ed0ddde10539edae389bff7cb55c"
+    }
+  },
+  "artifacts_and_source_hygiene": {
+    "candidate_manifest_sha256": "b308ff6e2de64b834dfebf9f426ea1f973f878ea4506d1832fc6e68ec5e7f0cd",
+    "candidate_result_sha256": "04595b1976fcdc23dd606570382f820e258cb4f1eac47421658325ed05f5bef3",
+    "manifest_100_files_verified": {
+      "total": 100,
+      "matched_sha256": 100,
+      "mismatched": 0,
+      "missing": 0
+    },
+    "sources_pins_verified": {
+      "Cargo.toml": "69ff1285778dfd50dd702dd1108ccd733b0f4763cc65929f35ea1f4f1b3a1d16",
+      "Cargo.lock": "8bb786b517160b43030ea28ff18503d933b0202cdba5f753c70d3abc6584a22b",
+      "src/g2_stage_a_runtime.rs": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+      "src/blockpack.rs": "10ea6cead6f6eb705e2c06fe548ac92a95c51b61bca272df0bcd7de2da2bd089",
+      "src/lib.rs": "97a10966e99b3726722e582d377f0db03a46a5bf1548a4e50596c60f25669914",
+      "src/bin/m4_g1_crossblock.rs": "ee122c02d2aad165ff07d7651e90928ae7a7d911c35a20d8bc8178c4127ac96d"
+    },
+    "release_binary_sha256": "b4d7ed412a0e75f265fd35dc880331b1661e32a8442c777f245e8c208934f31d",
+    "parent_c_manifest_sha256": "bc7e30d257e41e3314522de7d68206333db50dc0cb7fdc5cdb56868a0caeb057",
+    "input_ledger_sha256": "504ba0aa352867ef61b198b9c5c985a3c63ef14e093194ec8a7f692b8a0ffa54",
+    "input_raw_files_count": 1133,
+    "input_raw_total_bytes": 9237444,
+    "banned_api_scan": {
+      "rm_unlink_shutil_remove": 0,
+      "os_replace_path_replace": 0,
+      "ps_environ_broad_proc": 0,
+      "private_key_logging": 0,
+      "signature_body_logging": 0,
+      "proc_sys_boot_id_only": 1
+    }
+  },
+  "crossblock_revm_architecture": {
+    "carried_db_commit": {
+      "source_ref": "m4_g1_crossblock.rs:619",
+      "method": "revm::DatabaseCommit::commit(db, rs.state)",
+      "crossblock_persistence": "carried db retained in memory across blocks 88142047..88142052, discarded only upon Reorg/Gap without naive flag"
+    },
+    "preload_boundary": {
+      "source_ref": "m4_g1_crossblock.rs:660-663",
+      "resident_preloaded_pools": 2,
+      "resident_preloaded_slots": 12,
+      "non_universe_future_overlay_prevented": true,
+      "merge_check": "if !base.accounts.contains_key(k) and if !base.storage.contains_key(k) (m4_g1_crossblock.rs:578-582)"
+    },
+    "cold_start_parent": {
+      "source_ref": "m4_g1_crossblock.rs:667",
+      "block_number": 88142046,
+      "has_full_header": false,
+      "hash_used": "88142047.parentHash",
+      "parent_of_46": "[0u8; 32]"
+    },
+    "empty_accounts_external_fact": {
+      "accounts": [
+        {
+          "address": "0xe914d9a4c6d299c5548c9aea05046eba9c41494b",
+          "first_seen_block": 88142048,
+          "first_seen_tx": 10
+        },
+        {
+          "address": "0xa399de53204e10632c76c6c3c44be2cb909588d3",
+          "first_seen_block": 88142051,
+          "first_seen_tx": 17
+        }
+      ],
+      "handling": "known_empty_accounts insertion on AccountMiss retry (m4_g1_crossblock.rs:599)",
+      "external_adjudication": "verified by Level 1 family node code 0x/balance 0/nonce 0 at 88142047 and 88142050; eth_getProof canceled"
+    },
+    "unmodeled_subsystems": [
+      "disable_nonce_check = true (m4_g1_crossblock.rs:611)",
+      "disable_balance_check = true (m4_g1_crossblock.rs:611)",
+      "disable_fee_charge = true (m4_g1_crossblock.rs:611)",
+      "ArbitrumInternal(0x6a) and Deposit(0x64) system tx skipped (m4_g1_crossblock.rs:608)",
+      "ArbOS state account 0xa4b05fff... not updated in carried replay"
+    ],
+    "scope_boundary": "1 route verified on 6 blocks only, no K1 or profitability extrapolation"
+  },
+  "slot_recalculation_and_state_check": {
+    "O1_pool": {
+      "eq": 21,
+      "ne": 0,
+      "status": "EQUAL_SLOTS_21_MISMATCH_0"
+    },
+    "O2_pool": {
+      "eq": 231,
+      "ne": 0,
+      "status": "EQUAL_SLOTS_231_MISMATCH_0"
+    },
+    "block_end_pool_slots": {
+      "eq": 21,
+      "ne": 0
+    },
+    "end_of_block_full_search": {
+      "eq": 1,
+      "ne": 0,
+      "na": 5,
+      "status": "EQUAL_SLOTS_1_MISMATCH_0_UNTRACKED_NA_5"
+    },
+    "arbos_mismatch_isolation": {
+      "arbos_ne": 275,
+      "other_account_ne": 0,
+      "status": "MISMATCH_LIMITED_TO_ARBOS_275_NON_ARBOS_MISMATCH_0"
+    },
+    "sampled_transactions_details": [
+      {
+        "block": 88142047,
+        "tx": 3,
+        "hash": "0xb0951349bad4816b1c984a3ba8e0ada09af9040b56ff7cb6869a5e64306aa35e",
+        "universe_written": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ],
+        "o1_eq_ne": [
+          5,
+          0
+        ],
+        "o2_eq_ne": [
+          5,
+          0
+        ],
+        "search_result": "candidate_found_profit_3675982442603_wei"
+      },
+      {
+        "block": 88142048,
+        "tx": 9,
+        "hash": "0xf5965e584d734eafaab61788bed58bf0a30505668574f29d1b17601102e403f0",
+        "universe_written": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0x8803c117ccae7b5146297876c2a25df135141c4d"
+        ],
+        "o1_eq_ne": [
+          11,
+          0
+        ],
+        "o2_eq_ne": [
+          11,
+          0
+        ],
+        "search_result": "no_candidate_arbitrage_opportunity_taken_by_competitor"
+      },
+      {
+        "block": 88142050,
+        "tx": 15,
+        "hash": "0xff17e5127218f71a45a7d34490e612f060b18c9e0a4662a9b26944f36b8b6e32",
+        "universe_written": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ],
+        "o1_eq_ne": [
+          5,
+          0
+        ],
+        "o2_eq_ne": [
+          5,
+          0
+        ],
+        "search_result": "no_candidate_sub_threshold"
+      }
+    ]
+  },
+  "opportunity_and_dirty_search": {
+    "searches_count": 3,
+    "candidates_count": 1,
+    "dirty_source": "REVM rs.state storage.values().any(|s| s.is_changed()) write set",
+    "route_hardcoding": false,
+    "candidate_block47_tx3_values": {
+      "amount_in_wei": "17915695738332315",
+      "amount_out_wei": "17919371720774918",
+      "gross_profit_wei": "3675982442603"
+    },
+    "stage_b_comparison": {
+      "stage_b_in_wei": "17915695738332315",
+      "stage_b_out_wei": "17919371720774918",
+      "stage_b_gross_wei": "3675982442603",
+      "delta_in_wei": 0,
+      "delta_out_wei": 0,
+      "delta_gross_wei": 0,
+      "evaluation": "WEI_EQUAL_DELTA_IN_0_OUT_0_GROSS_0"
+    },
+    "shadow_record": {
+      "would_send": 1,
+      "signed_tx_sha256": "181d9346270019e4434f2c2e3e2145596ce5a6b1bd862bdea3511239f7463bdf",
+      "fee_wei": 2006800000000,
+      "submit_attempts": 0,
+      "broadcast_count": 0,
+      "external_network_connections": 0
+    }
+  },
+  "negative_tests_and_degeneracy": {
+    "RUN-XF-tamper_47": {
+      "action": "Reorg(parent_hash_mismatch)",
+      "epoch_transition": "1->2",
+      "candidate_suppression": "1->0",
+      "would_send": 0,
+      "status": "VALID_DIFFERENTIATING_NEGATIVE"
+    },
+    "RUN-XF-drop_47": {
+      "action": "Gap(expected 47, got 48)",
+      "epoch_transition": "1->2",
+      "candidate_suppression": "1->0",
+      "would_send": 0,
+      "status": "VALID_DIFFERENTIATING_NEGATIVE"
+    },
+    "RUN-XF-drop_47_naive": {
+      "action": "Gap(expected 47, got 48) without resync gate",
+      "o1_pool_mismatch": 5,
+      "o2_pool_mismatch": 71,
+      "false_candidate_gross_wei": 4059560410389,
+      "oracle_interception": true,
+      "would_send": 0,
+      "status": "VALID_ORACLE_FAILURE_INJECTION_TEST"
+    },
+    "RUN-XF-drop_49": {
+      "action": "Gap(expected 49, got 50)",
+      "epoch_transition": "1->2",
+      "baseline_candidates_at_block": 0,
+      "test_candidates_at_block": 0,
+      "status": "DEGENERATE",
+      "reason": "Baseline naturally produces 0 candidates at block 49/50; suppression is vacuous (0->0)"
+    },
+    "RUN-XF-tamper_50": {
+      "action": "Reorg(parent_hash_mismatch)",
+      "epoch_transition": "1->2",
+      "baseline_candidates_at_block": 0,
+      "test_candidates_at_block": 0,
+      "status": "DEGENERATE",
+      "reason": "Baseline naturally produces 0 candidates at block 50; suppression is vacuous (0->0)"
+    }
+  },
+  "latency_and_network_simulation_limits": {
+    "local_first_touch_fetch_total_ms": 18.13,
+    "accounts_fetched": 160,
+    "slots_fetched": 529,
+    "nature_of_latency": "Local Linux VFS JSON file read and deserialization, NOT network RTT",
+    "live_production_gap": "Prestate access list is pre-known in simulation; live engine would suffer unknown sync RTT on cache misses inside hot path",
+    "live_clearance_status": "NOT_CLEARED_FOR_LIVE_SUBMISSION"
+  },
+  "independent_reproduction_verification": {
+    "execution_root": "/data2/liq-crossblock-independent-20261015T230026Z",
+    "work_dir_prefix_enforced": "/data2/liq-g2-crossblock- (m4_g1_crossblock.rs:252, 783)",
+    "binary_sha_before": "b4d7ed412a0e75f265fd35dc880331b1661e32a8442c777f245e8c208934f31d",
+    "binary_sha_after": "b4d7ed412a0e75f265fd35dc880331b1661e32a8442c777f245e8c208934f31d",
+    "reproduced_scenarios": [
+      "baseline",
+      "tamper_47",
+      "drop_47",
+      "drop_47_naive"
+    ],
+    "all_exit_codes_zero": true,
+    "exact_metric_match": true
+  }
+}

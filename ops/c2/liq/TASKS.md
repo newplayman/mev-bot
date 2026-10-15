@@ -1156,3 +1156,7 @@
 - 2026-10-15T23:05:02.313053+00:00 T297：档1第1次agy2 gemini-3.8-flash effort high实际64088，specSHA273a21c074ab02e11ed3fa850c41b444c4c490a87d858522f504ebb98b0af3d0，ROOT/data2/liq-k1-intake-independent-20261015T230415Z；只审T292 raw与r2续采安全，0新RPC/不启动采集。
 
 - 2026-10-15T23:05:02.313053+00:00 T298：T292作者exit0真5392raw/4.866MB，root重算SHA/id均0错；50receipt/17状态处理/完整池0，方向重复税证据不注册。两独审63026/64088在跑，续采待T297，0root新RPC。
+
+- 20261015T231614Z T299：T296 e7b24a57/41SHA/四release原exit0及原事件核，跨块六块池/负例离线ACCEPT，网络与全账户限制保留；T297 00158193/原15+16tests0收，r1税不注册、r2仅限时续采安全收。模型PID63026/64088与生成子PID区分。原失败路径四exit1保留。
+
+- 2026-10-15T23:18:10.857668+00:00 T300：T297非作者审后root启动同SHA collector-r2 31ccadb3/wrapperd1de2e1d，wrapper3955508/actual3955511（nice10），23:17:11Z起17min/家庭5rps/两正常恢复。新模型0，旧税不注册，0官方/签发；退出监护在跑。T299原件复算纠正search嵌套误读，正式计数另ROOT-CORRECTED；48/50quoteUnknown不报负利润。
