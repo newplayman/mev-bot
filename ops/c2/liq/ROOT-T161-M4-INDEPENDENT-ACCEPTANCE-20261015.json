@@ -1,0 +1,319 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-actual-independent-20261015T103842Z/evidence-20261015T103842Z",
+  "review": {
+    "schema": "m4_g1_spare_r2_independent_audit_v1",
+    "audit_metadata": {
+      "root_archive": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-spare-r2-actual-20261015T103056Z",
+      "binary_sha256": "75d2acc30f829c88632f3b0eb937881f298717c81fafc93bbd7c31203d4854e9",
+      "source_files_count": 33,
+      "source_files_matched": 33,
+      "source_files_mismatched": 0,
+      "deletion_and_cleanup_calls_found": 0
+    },
+    "prestate_reconstruction_summary": {
+      "original_raw_verified": 171,
+      "original_response_bytes": 2494475,
+      "direct_parent_fields_verified": 47,
+      "code_fields_verified": 39,
+      "other_prestate_fields_not_independently_reconstructed_count": 70,
+      "prestate_unverified_breakdown": {
+        "88133879": 44,
+        "88456450": 26
+      }
+    },
+    "samples": {
+      "88133879": {
+        "block_number": 88133879,
+        "exit_code": 0,
+        "revm_verdict": "UnknownExecutionSemantics { reason: \"registered route identity does not match this block/index/pools\" }",
+        "cache_miss": false,
+        "cache_miss_count": null,
+        "receipt_status_diff_n": null,
+        "parent_n_minus_1_binding_valid": true,
+        "competitor_prestate_comparison_only": true,
+        "same_event_monotonic_total_ns": 707793,
+        "measured_segment_sum_ns": 683873,
+        "calculated_segment_sum_ns": 683873,
+        "total_minus_sum_delta_ns": 23920,
+        "span_ns_below_5ms_threshold": true,
+        "sign_verification": {
+          "status": "NOT_RUN",
+          "chain_id": null,
+          "recover_matches": null,
+          "to": null,
+          "broadcast": null,
+          "valid": false
+        },
+        "quote_detail": {
+          "eval_status": "UNKNOWN",
+          "route": null,
+          "gross_profit_raw": null,
+          "gross_unit": null,
+          "token_contract": "UNKNOWN"
+        },
+        "total_block_tx_count": 6,
+        "receipts_in_packet_count": 4,
+        "swap_ge_5_evaluation": {
+          "packet_receipts_evaluated": 4,
+          "total_block_population": 6,
+          "status": "DEGENERATE_POPULATION_INSUFFICIENT",
+          "reason": "Only 4/6 receipts packaged; full population unavailable in raw"
+        },
+        "unverified_prestate_fields_count": 44,
+        "admission_status": "REJECT_ROUTE_IDENTITY_MISMATCH",
+        "rejection_or_gap_reason": "registered route identity does not match block/index/pools"
+      },
+      "88403609": {
+        "block_number": 88403609,
+        "exit_code": 0,
+        "revm_verdict": "Qualified",
+        "cache_miss": false,
+        "cache_miss_count": 0,
+        "receipt_status_diff_n": 0,
+        "parent_n_minus_1_binding_valid": true,
+        "competitor_prestate_comparison_only": true,
+        "same_event_monotonic_total_ns": 1687182,
+        "measured_segment_sum_ns": 1624652,
+        "calculated_segment_sum_ns": 1624652,
+        "total_minus_sum_delta_ns": 62530,
+        "span_ns_below_5ms_threshold": true,
+        "sign_verification": {
+          "status": "TEST_ONLY_BENCH_SIGNATURE_RECOVERED",
+          "chain_id": 0,
+          "recover_matches": true,
+          "to": "INERT_TO",
+          "broadcast": false,
+          "valid": true
+        },
+        "quote_detail": {
+          "eval_status": "KNOWN_QUOTED",
+          "route": "V2 token1->token0 then V3 token0->token1",
+          "gross_profit_raw": "+20983",
+          "gross_unit": "raw_token1",
+          "token_contract": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        },
+        "total_block_tx_count": 45,
+        "receipts_in_packet_count": 3,
+        "swap_ge_5_evaluation": {
+          "packet_receipts_evaluated": 3,
+          "total_block_population": 45,
+          "status": "DEGENERATE_POPULATION_INSUFFICIENT",
+          "reason": "Only 3/45 receipts packaged; full population unavailable in raw"
+        },
+        "unverified_prestate_fields_count": 0,
+        "admission_status": "REJECT_DUPLICATE_SAMPLE",
+        "rejection_or_gap_reason": "Historical sample 88403609 already accounted in global n5"
+      },
+      "88456450": {
+        "block_number": 88456450,
+        "exit_code": 0,
+        "revm_verdict": "Qualified",
+        "cache_miss": false,
+        "cache_miss_count": 0,
+        "receipt_status_diff_n": 0,
+        "parent_n_minus_1_binding_valid": true,
+        "competitor_prestate_comparison_only": true,
+        "same_event_monotonic_total_ns": 1500000,
+        "measured_segment_sum_ns": 1434645,
+        "calculated_segment_sum_ns": 1434645,
+        "total_minus_sum_delta_ns": 65355,
+        "span_ns_below_5ms_threshold": true,
+        "sign_verification": {
+          "status": "TEST_ONLY_BENCH_SIGNATURE_RECOVERED",
+          "chain_id": 0,
+          "recover_matches": true,
+          "to": "INERT_TO",
+          "broadcast": false,
+          "valid": true
+        },
+        "quote_detail": {
+          "eval_status": "KNOWN_QUOTED",
+          "route": "V2 token1->token0 then V3 token0->token1",
+          "gross_profit_raw": "+12717",
+          "gross_unit": "raw_token1",
+          "token_contract": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        },
+        "total_block_tx_count": 16,
+        "receipts_in_packet_count": 4,
+        "swap_ge_5_evaluation": {
+          "packet_receipts_evaluated": 4,
+          "total_block_population": 16,
+          "status": "DEGENERATE_POPULATION_INSUFFICIENT",
+          "reason": "Only 4/16 receipts packaged; full population unavailable in raw"
+        },
+        "unverified_prestate_fields_count": 26,
+        "admission_status": "CONDITIONAL_ADMITTED_WITH_UNVERIFIED_PRESTATE_GAPS",
+        "rejection_or_gap_reason": "26 prestate fields pending independent parent RPC provenance"
+      },
+      "88770401": {
+        "block_number": 88770401,
+        "exit_code": 0,
+        "revm_verdict": "UnknownExecutionSemantics { reason: \"STATE_RANGE_INCOMPLETE\" }",
+        "cache_miss": false,
+        "cache_miss_count": null,
+        "receipt_status_diff_n": null,
+        "parent_n_minus_1_binding_valid": true,
+        "competitor_prestate_comparison_only": true,
+        "same_event_monotonic_total_ns": 867715,
+        "measured_segment_sum_ns": 835661,
+        "calculated_segment_sum_ns": 835661,
+        "total_minus_sum_delta_ns": 32054,
+        "span_ns_below_5ms_threshold": true,
+        "sign_verification": {
+          "status": "NOT_RUN",
+          "chain_id": null,
+          "recover_matches": null,
+          "to": null,
+          "broadcast": null,
+          "valid": false
+        },
+        "quote_detail": {
+          "eval_status": "UNKNOWN",
+          "route": null,
+          "gross_profit_raw": null,
+          "gross_unit": null,
+          "token_contract": "UNKNOWN"
+        },
+        "total_block_tx_count": 20,
+        "receipts_in_packet_count": 3,
+        "swap_ge_5_evaluation": {
+          "packet_receipts_evaluated": 3,
+          "total_block_population": 20,
+          "status": "DEGENERATE_POPULATION_INSUFFICIENT",
+          "reason": "Only 3/20 receipts packaged; full population unavailable in raw"
+        },
+        "unverified_prestate_fields_count": 0,
+        "admission_status": "REJECT_STATE_RANGE_INCOMPLETE",
+        "rejection_or_gap_reason": "UnknownExecutionSemantics { reason: \"STATE_RANGE_INCOMPLETE\" }"
+      }
+    },
+    "token_quote_identification": {
+      "block": 88456450,
+      "gross_profit_signed_wei_field": "+12717",
+      "actual_unit": "raw_token1",
+      "token_contract_address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "is_weth_revenue": false,
+      "calculation_proof": {
+        "amount_in_raw_token1": 49927002,
+        "v3_out_raw_token1": 49939719,
+        "difference_raw_token1": 12717
+      }
+    },
+    "minimal_readonly_rpc_plan": [
+      {
+        "family_id": 1,
+        "method": "eth_getBlockReceipts",
+        "params": [
+          "0x545bd02"
+        ],
+        "purpose": "Retrieve complete receipt population for block 88456450 (0x545bd02) to determine if full block swap >= 5"
+      },
+      {
+        "family_id": 2,
+        "method": "eth_getBlockByNumber",
+        "params": [
+          "0x545bd02",
+          true
+        ],
+        "purpose": "Verify full canonical transactions list for block 88456450 (0x545bd02)"
+      },
+      {
+        "family_id": 3,
+        "method": "eth_getBalance",
+        "params": [
+          "<ACCOUNT_ADDRESS>",
+          "0x545bd01"
+        ],
+        "purpose": "Verify parent N-1 balance for 13 unverified prestate accounts at block 88456449 (0x545bd01)"
+      },
+      {
+        "family_id": 4,
+        "method": "eth_getTransactionCount",
+        "params": [
+          "<ACCOUNT_ADDRESS>",
+          "0x545bd01"
+        ],
+        "purpose": "Verify parent N-1 nonce for 13 unverified prestate accounts at block 88456449 (0x545bd01)"
+      },
+      {
+        "family_id": 5,
+        "method": "eth_getCode",
+        "params": [
+          "<ACCOUNT_ADDRESS>",
+          "0x545bd01"
+        ],
+        "purpose": "Verify parent N-1 runtime code for unverified accounts at block 88456449 (0x545bd01)"
+      },
+      {
+        "family_id": 6,
+        "method": "eth_getStorageAt",
+        "params": [
+          "<POOL_ADDRESS>",
+          "<STORAGE_SLOT>",
+          "0x545bd01"
+        ],
+        "purpose": "Verify storage slots of route pools at parent block 88456449 (0x545bd01)"
+      }
+    ],
+    "summary": {
+      "qualified_n_in_r2": 2,
+      "required_n": 20,
+      "delta_to_target": -18,
+      "sample_status": "DEGENERATE",
+      "raw_summary_verdict": "NOT_EVALUATED",
+      "global_census": {
+        "prior_proven_n": 5,
+        "historical_blocks": [
+          81714821,
+          81718038,
+          81718214,
+          81718894,
+          88403609
+        ],
+        "r2_duplicate_blocks": [
+          88403609
+        ],
+        "r2_rejected_blocks": [
+          88770401,
+          88133879
+        ],
+        "r2_candidate_with_gap": [
+          88456450
+        ],
+        "new_fully_proven_admitted": 0,
+        "final_proven_n": 5,
+        "gap_status": "UNKNOWN_PENDING_26_FIELDS_AND_FULL_SWAP_POPULATION"
+      },
+      "source_code_hardcode_1500000_matches": 0
+    }
+  },
+  "original_check_exit": "0",
+  "manifest_rows": [
+    {
+      "file": "RESULT.json",
+      "match": true
+    },
+    {
+      "file": "REVIEW.md",
+      "match": true
+    },
+    {
+      "file": "check.exit",
+      "match": true
+    },
+    {
+      "file": "check.stdout",
+      "match": true
+    },
+    {
+      "file": "check_independent.py",
+      "match": true
+    }
+  ],
+  "root_acceptance": "PARTIAL_NEW_SAMPLE_NOT_ADMITTED",
+  "accepted_n": 5,
+  "heavy_count": "UNKNOWN",
+  "root_not_adopting_minimal6_plan": "6 method classes include multiple accounts/slots and placeholders; not six concrete logical calls",
+  "sender_remaining_rpc": 46,
+  "new_rpc": 0
+}

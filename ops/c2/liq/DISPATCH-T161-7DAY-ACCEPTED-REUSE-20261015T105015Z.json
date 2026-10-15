@@ -1,0 +1,20 @@
+{
+  "label": "RH-7DAY-ACCEPTED-NETFLOW-REUSE-FIRSTDAY",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "一级10:45已裁复用已验收代码，首日对账薄接线工程，不重写COL5",
+  "tag": "20261015T105015Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-ACCEPTED-NETFLOW-REUSE-FIRSTDAY-20261015T105015Z.md",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-7day-accepted-netflow-reuse-firstday-20261015T105015Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-7day-accepted-reuse-20261015T105015Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-7day-accepted-reuse-20261015T105015Z/evidence-20261015T105015Z",
+  "launcher_pid": 96278,
+  "deadline_utc": "2026-10-15T11:08:15.645266+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 96279,
+  "actual_executor_pid": 96297,
+  "guards": [
+    96960,
+    96961
+  ],
+  "hard_guard_pid": 96962
+}

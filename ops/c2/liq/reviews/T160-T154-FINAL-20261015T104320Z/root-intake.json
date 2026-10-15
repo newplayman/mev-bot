@@ -1,0 +1,90 @@
+{
+  "worker_pid": 81056,
+  "worker_exit": 0,
+  "root_actual_tests_read": [
+    14,
+    17,
+    23
+  ],
+  "source_unchanged": {
+    "early_smoke.py": "dd4981be78f0d40d1f21b0502371a813463df4a68d0331fc28846c3f9341d0dc",
+    "create_entrypoint.py": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6"
+  },
+  "component_acceptance": "THREE_DIRECTED_ITEMS_ACCEPTED",
+  "qualification_ready": false,
+  "real_sender_preflight_done": false,
+  "sender_remaining_rpc": 46,
+  "reviewer_uuid": "UNKNOWN",
+  "author_identity_in_worker_review_is_description_not_real_uuid": true,
+  "root_does_not_adopt_claim_n114_as_real_samples": true,
+  "worker_plan_contains_placeholders_not_executable": true,
+  "actual_smoke_entry_file": "early_smoke_entry.py",
+  "material_preparation_actual_pid": 93152,
+  "original_files": [
+    {
+      "file": "review.json",
+      "sha256": "ba138ceb6dd87d8efe7c1ea8bb7b640d584398ca3d2f7c8a70a388a72e49c531",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/review.json"
+    },
+    {
+      "file": "REPORT.md",
+      "sha256": "64cc95cc736eaa4bb63f0f1b15abb9193f8886c290e5f6bd58deed4840508a9b",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/REPORT.md"
+    },
+    {
+      "file": "counter-tests-evidence.json",
+      "sha256": "fba9b9e360b42968e180bd72852049f9f3e24706f2fc94186d26d4b932ddac56",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/counter-tests-evidence.json"
+    },
+    {
+      "file": "READONLY-PREFLIGHT-PLAN.json",
+      "sha256": "1f50b133d0c7ca49d0fef86e9480a54b5b21cd239082123614dcdc4410918673",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/READONLY-PREFLIGHT-PLAN.json"
+    },
+    {
+      "file": "test-t154-head-gate-rerun.stderr",
+      "sha256": "bde47d5241491bbbbb6f49847eba6bf382c51465208ea38cecf75fcc68586f99",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-head-gate-rerun.stderr"
+    },
+    {
+      "file": "test-t154-head-gate-rerun.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-head-gate-rerun.exit"
+    },
+    {
+      "file": "test-t154-head-gate-rerun.command",
+      "sha256": "348e4318c2ed7b36ef41f76faef46c51722e5d54589166cba55f1d7df9904e14",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-head-gate-rerun.command"
+    },
+    {
+      "file": "test-t154-early-smoke-rerun.stderr",
+      "sha256": "7ec8b6d3d298ae4d4d51d60787387f3f3f4c09f2579a74309b7e81f5a5dafd7f",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-early-smoke-rerun.stderr"
+    },
+    {
+      "file": "test-t154-early-smoke-rerun.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-early-smoke-rerun.exit"
+    },
+    {
+      "file": "test-t154-early-smoke-rerun.command",
+      "sha256": "e0d58ffff13973506713feb5c40e778376ee63df55dd8ca343fc93f74272661b",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-early-smoke-rerun.command"
+    },
+    {
+      "file": "test-t154-t148-qualification-rerun.stderr",
+      "sha256": "9e53fce929b5e4036f3a1b935a416cd297df46848109f9308e8b5ada952cf1b5",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-t148-qualification-rerun.stderr"
+    },
+    {
+      "file": "test-t154-t148-qualification-rerun.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-t148-qualification-rerun.exit"
+    },
+    {
+      "file": "test-t154-t148-qualification-rerun.command",
+      "sha256": "56ca747932134a1fa126bd89cdb2f2948658098582299ec982161df46815648c",
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z/test-t154-t148-qualification-rerun.command"
+    }
+  ]
+}

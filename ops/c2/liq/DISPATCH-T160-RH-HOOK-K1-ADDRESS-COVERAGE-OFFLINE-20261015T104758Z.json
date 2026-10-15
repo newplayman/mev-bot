@@ -1,0 +1,19 @@
+{
+  "label": "RH-HOOK-K1-ADDRESS-COVERAGE-OFFLINE",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "一级10:45新增HOOK地址离线汇总小单",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HOOK-K1-ADDRESS-COVERAGE-OFFLINE-20261015T104758Z.md",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-hook-k1-address-coverage-offline-20261015T104758Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-k1-address-coverage-offline-20261015T104758Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-k1-address-coverage-offline-20261015T104758Z/evidence-20261015T104758Z",
+  "launcher_pid": 93178,
+  "deadline_utc": "2026-10-15T11:05:58.800942+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 93182,
+  "actual_executor_pid": 93197,
+  "guards": [
+    93859,
+    93860
+  ],
+  "hard_guard_pid": 93861
+}

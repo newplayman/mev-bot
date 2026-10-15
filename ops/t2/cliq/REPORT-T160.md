@@ -1,0 +1,11 @@
+[ESCALATE] T160：T154三项定向非作者high组件ACCEPT；完整真实预飞尚未完成。
+- actual81056自然exit0；根核两源仍dd4981be/7be15403，未漂移；有效R7 53SHA同，沿T157根冻结。
+- 原复跑stdout/stderr/exit核：head_gate14、early_smoke17、qualification23，均exit0；原首次失败保留。
+- 独审原8counter报告覆盖退役PID/篡改dispatch-output-blob/自审；不要求进程存活。
+- 原件保留并提交：ops/c2/liq/reviews/T160-T154-FINAL-20261015T104320Z/（review.json不改）。
+- reviewer UUID无法实证，保持UNKNOWN；作者说明字段ops-author-t148-t154不是候选实际AUTHOR，不冒充真实UUID。
+- 根不采“53+7+54=114真实样本/无退化”表述；54是单元用例，非链上样本。
+- 原预飞计划仍占位：资格git/dispatch/output链、当日bootstrap/cross-sender、已审plan材料未齐；现入口实际early_smoke_entry.py。
+- 已派重要只读材料工程agy high93152/w93146，guards93853/93854，截止11:05:58Z；只复用harness，不改资金源、不再次全审。
+- 新裁离线小单：HOOK medium93197；落点设计medium93270，均0RPC/SSH/新feed/签发，原截止11:05:58Z。
+- 发送机真实预飞0、余46未用，绝不通过fake qualification/ledger绕材料缺口；尚不向t2声称证据就绪。

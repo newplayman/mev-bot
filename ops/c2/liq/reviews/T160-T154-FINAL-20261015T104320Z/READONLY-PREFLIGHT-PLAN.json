@@ -1,0 +1,125 @@
+{
+  "schema": "rh-readonly-preflight-plan/v1",
+  "status": "PLAN_ONLY_NOT_EXECUTED",
+  "title": "RH-T154 Root Sender Readonly Preflight Plan",
+  "target_sender": {
+    "host": "ubuntu@18.188.1.151",
+    "python_interpreter": "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python",
+    "deployment_dir": "/home/ubuntu/ohio_research/rh-t154-closeout-high-20261015T103337Z",
+    "rpc_endpoint": "http://172.31.20.134:8547/"
+  },
+  "dependency_source_shas": {
+    "early_smoke.py": "dd4981be78f0d40d1f21b0502371a813463df4a68d0331fc28846c3f9341d0dc",
+    "create_entrypoint.py": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+    "SOURCE-MANIFEST-T036-ABI-FINAL-R7.json": "9ce3840722694800d44b4e6140773ed88bd7010a2c288d836fa517c17d0f4457",
+    "runtime-config.json": "7db677b11f4bd964c5572fb0478dc5f2802292a16111bb117eb2be2acc68ccf0",
+    "early-smoke-config.json": "8c1e3704412659640ec6028463e39b6a7a7a12e235bf84b14b49d808f981bedc",
+    "head_gate.py": "429f66d844e707e06125cb59cf7ec7dda045531f75f7255dbe7a958f9761117f",
+    "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "native_wei.py": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "ArbExecutorV3.sol": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "initcode.bin": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "storage-layout.json": "8e7720d731f9249075feaabb787f2f169e6313f779237ffe2537cd6b72429731"
+  },
+  "rpc_budget_accounting": {
+    "max_authorized_logical_calls": 46,
+    "rate_limit_max_rps": 2.0,
+    "rate_limit_min_interval_sec": 0.5,
+    "budget_scope": "shared_global_budget_across_all_subclients_and_scopes",
+    "call_46_verdict": "ALLOWED",
+    "call_47_verdict": "BLOCKED_RAISE_RPC_BUDGET_EXHAUSTED",
+    "estimated_logical_calls_breakdown": {
+      "preflight_chain_state": 6,
+      "contract_state_and_storage_slots": 6,
+      "asset_and_allowance_probes": 4,
+      "cross_sender_reconciliation_checks": 3,
+      "latest_pre_sign_trace_and_snapshot": 6,
+      "total_estimated_calls": 25,
+      "remaining_safety_margin": 21
+    }
+  },
+  "safety_hard_guards": {
+    "keys": {
+      "real_key_read": false,
+      "key_file_flag_omitted": true,
+      "key_factory_set_to_none": true,
+      "secrets_reading_forbidden": true
+    },
+    "locks": {
+      "production_flock_acquire": false,
+      "production_flock_release": false,
+      "wallet_lock_path": "/dev/null (or mock readonly lock, no write lock on probe-wallet.lock)"
+    },
+    "ledger": {
+      "production_ledger_initialize": false,
+      "production_ledger_append": false,
+      "production_ledger_path_protected": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl (untouched)"
+    },
+    "signing_and_submission": {
+      "signing_execution": false,
+      "submission_execution": false,
+      "sendRawTransaction_blocked": "HARD_BLOCKED_IN_READRPC_RAISE_READ_ONLY_SEND_METHOD_FORBIDDEN"
+    },
+    "system_state": {
+      "live_stop_file_modified": false,
+      "node_ssh_~/rh_invoked": false,
+      "new_official_or_relay_feed_opened": false
+    }
+  },
+  "harness_interface_reuse_specification": {
+    "forbidden_monkey_patching": [
+      "qualification validation must NOT be bypassed",
+      "canonical block/timestamp rules must NOT be monkey-patched",
+      "ledger proof reconciliation must NOT be forged with fake proof"
+    ],
+    "allowed_protective_guards": [
+      "hard deny on eth_sendRawTransaction",
+      "hard deny on R2FileSigner construction / private key reads",
+      "hard deny on WalletLock.enter writing / flock acquisition",
+      "hard deny on NativeWeiLedger.append"
+    ],
+    "cli_invocation_template": [
+      "PYTHONPATH=\"/home/ubuntu/ohio_research/socket-guard:/home/ubuntu/ohio_research/rh-t154-closeout-high-20261015T103337Z\"",
+      "/home/ubuntu/ohio_research/r033-smoke/run-20261010T032717Z/venv/bin/python",
+      "/home/ubuntu/ohio_research/rh-t154-closeout-high-20261015T103337Z/early_smoke_entry.py",
+      "--mode",
+      "readonly",
+      "--out",
+      "<NEW_UNIQUE_READONLY_DIR>",
+      "--gas-plan",
+      "<REVIEWED_GAS_PLAN_PATH>",
+      "--asset-plan",
+      "<REVIEWED_ASSET_PLAN_PATH>",
+      "--deployment-evidence",
+      "<DEPLOYMENT_EVIDENCE_PATH>",
+      "--cross-sender-ledger",
+      "<CURRENT_CROSS_SENDER_LEDGER_PATH>",
+      "--qualification",
+      "<QUALIFICATION_MANIFEST_PATH>"
+    ],
+    "legacy_harness_parameter_adaptation_note": "Old UTC48 harness parameters referencing obsolete flags are superseded. Only the current early_smoke_entry.py 5-parameter interface is valid; no new capital code allowed."
+  },
+  "material_prerequisite_gaps_summary": {
+    "all_gaps_cleared_for_execution": false,
+    "identified_gaps": [
+      {
+        "gap_id": "GAP-01-QUALIFICATION-NOT-COMMITTED-TO-REMOTE-GIT",
+        "description": "verify_review_provenance requires git cat-file blob <commit>:<path>. The remote sender does not yet have the T154 review commit and dispatch/output files in its local git object store.",
+        "status": "BLOCKING"
+      },
+      {
+        "gap_id": "GAP-02-REMOTE-CROSS-SENDER-RECONCILIATION-MATERIAL",
+        "description": "Valid production cross_sender_ledger reconciliation JSON for the active UTC day is not yet generated and verified on sender.",
+        "status": "BLOCKING"
+      },
+      {
+        "gap_id": "GAP-03-MATCHING-PLAN-MATERIAL-PROVENANCE",
+        "description": "Reviewed gas_plan and asset_plan files matching exact candidate SHAs must be deployed to the sender readonly run directory.",
+        "status": "BLOCKING"
+      }
+    ],
+    "preflight_action_recommendation": "Root must provision GAP-01, GAP-02, and GAP-03 on ubuntu@18.188.1.151 before initiating the readonly dry-run. Prior to material provisioning, execution will cleanly halt at BLOCKED_QUALIFICATION without key read, signing, or sending."
+  }
+}

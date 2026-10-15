@@ -894,3 +894,15 @@
 - 2026-10-15T10:39:49.861037+00:00 T156–T158：col5反例拒准入→唯一R2连接retry76052(10:42)；T154三项最终high81056(10:51)；M4真4回放2Qualified含1重复、88456450 1.500ms待high84664(10:56)，已证n5/重0已证(5待核)。known3，金额冻结/sender46未用，无feed/key/锁/签发。证REPORT-T156/T157/T158。
 
 - 2026-10-15T10:43:14.748306+00:00 T159：76052 exit0/11SHA/原21tests0组件收；root新4counter证明空index/空rootSHA/无关raw被绑定、缺root value当0，数据准入拒/7day金额冻结，2轮满报一级不自派第3轮。证ROOT-T159/REPORT-T159；known81056+84664=2，n5/已证重0(5待核)，sender余46/0RPC。
+
+- 2026-10-15T10:48:30.270266+00:00 T160 RH-T154-ACTUAL-READONLY-MATERIAL-PREP gemini-3.8-flash-high actual93152/w93146/guards[93853, 93854]/hard93855至2026-10-15T11:05:58.800942+00:00；重要关键路径只读预飞物料工程，非再次独审/不改发送代码，0RPC/SSH/签发；不新开feed；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t154-actual-readonly-material-prep-20261015T104758Z。
+
+- 2026-10-15T10:48:30.293973+00:00 T160 RH-HOOK-K1-ADDRESS-COVERAGE-OFFLINE gemini-3.8-flash-medium actual93197/w93182/guards[93859, 93860]/hard93861至2026-10-15T11:05:58.800942+00:00；一级10:45新增HOOK地址离线汇总小单，0RPC/SSH/签发；不新开feed；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-hook-k1-address-coverage-offline-20261015T104758Z。
+
+- 2026-10-15T10:48:30.321147+00:00 T160 RH-LANDING-TIMING-DESIGN-OFFLINE gemini-3.8-flash-medium actual93270/w93264/guards[93865, 93866]/hard93867至2026-10-15T11:05:58.800942+00:00；一级10:45新增落点测时设计，不碰发送代码，0RPC/SSH/签发；不新开feed；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-landing-timing-design-offline-20261015T104758Z。
+
+- 2026-10-15T10:50:52.152987+00:00 T161 7day一级裁后复用已验收T1源码，medium actual96297/w96279/guards[96960, 96961]/hard96962至2026-10-15T11:08:15.645266+00:00，首日同窗差<=5%前金额冻结；不再改COL5算法。M4 high84664核88456450仍26父字段未独立/全块receipt缺，n5维持、重UNKNOWN；根不采六方法类=6logical伪预算。T160真PF物料93152+HOOK93197+落点设计93270并行，known4上限；sender46未用。
+
+- 2026-10-15T10:52:27.351051+00:00 T162 HOOK93197服务端500 INTERNAL/grpc2/exit3/有效0，非质量失败；唯一同档medium retry actual98275/w98269/guards[98835, 98836]/hard98837，原11:05:58Z截止不延长，0RPC/SSH。第5列不重写/旧COL5封存；金额待复用首日同窗差<=5%。
+
+- 2026-10-15T10:53:07.382459+00:00 T160–162：T154三项最终high81056组件收/14+17+23原回归0，预飞物料有缺→只读harness准备93152(11:05)，sender余46/真实PF0；M4新88456450 1.500ms仍26字段+全receipt缺，n5/重UNKNOWN；一级10:45改复用T1已验源，7day薄接线96297(11:08)；HOOK500重试98275/落点设计93270原11:05。known4，旧COL5停写/金额待同窗差<=5%。

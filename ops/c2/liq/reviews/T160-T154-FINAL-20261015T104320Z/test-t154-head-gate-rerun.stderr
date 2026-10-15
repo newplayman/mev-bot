@@ -1,0 +1,19 @@
+test_arb_retains_300ms_and_one_block_limits (test_head_gate.HeadGateTests.test_arb_retains_300ms_and_one_block_limits) ... ok
+test_both_real_coordinator_helpers_enforce_fee_interval_before_factory (test_head_gate.HeadGateTests.test_both_real_coordinator_helpers_enforce_fee_interval_before_factory) ... ok
+test_create_coordinator_uses_shared_latest_pre_sign_function (test_head_gate.HeadGateTests.test_create_coordinator_uses_shared_latest_pre_sign_function) ... ok
+test_create_frozen_bundle_binds_new_policy_and_unchanged_executor (test_head_gate.HeadGateTests.test_create_frozen_bundle_binds_new_policy_and_unchanged_executor) ... ok
+test_early_smoke_coordinator_uses_shared_latest_pre_sign_function (test_head_gate.HeadGateTests.test_early_smoke_coordinator_uses_shared_latest_pre_sign_function) ... ok
+test_fee_interval_is_closed_and_preserves_both_original_bounds (test_head_gate.HeadGateTests.test_fee_interval_is_closed_and_preserves_both_original_bounds) ... ok
+test_head_movement_during_sample_requires_canonical_lookup (test_head_gate.HeadGateTests.test_head_movement_during_sample_requires_canonical_lookup) ... ok
+test_latest_rpc_fee_missing_or_nonhex_type_stops_before_more_reads (test_head_gate.HeadGateTests.test_latest_rpc_fee_missing_or_nonhex_type_stops_before_more_reads) ... ok
+test_latest_sample_checks_prepared_canonical_identity (test_head_gate.HeadGateTests.test_latest_sample_checks_prepared_canonical_identity) ... ok
+test_missing_bool_zero_and_negative_fee_inputs_fail_closed (test_head_gate.HeadGateTests.test_missing_bool_zero_and_negative_fee_inputs_fail_closed) ... ok
+test_nonce_pending_fee_balance_and_unknown_reserve_fail_closed (test_head_gate.HeadGateTests.test_nonce_pending_fee_balance_and_unknown_reserve_fail_closed) ... ok
+test_phase_mapping_and_unknown_rejection (test_head_gate.HeadGateTests.test_phase_mapping_and_unknown_rejection) ... ok
+test_prepare_older_than_300ms_and_multiblock_progress_passes_create_smoke (test_head_gate.HeadGateTests.test_prepare_older_than_300ms_and_multiblock_progress_passes_create_smoke) ... ok
+test_prepared_block_reorg_is_rejected (test_head_gate.HeadGateTests.test_prepared_block_reorg_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.028s
+
+OK

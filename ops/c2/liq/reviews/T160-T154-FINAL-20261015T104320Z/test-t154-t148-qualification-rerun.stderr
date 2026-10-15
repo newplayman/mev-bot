@@ -1,0 +1,28 @@
+test_bad_l1_basefee_estimate_and_wei_caps_stop (test_t148_qualification.T148Tests.test_bad_l1_basefee_estimate_and_wei_caps_stop) ... ok
+test_completed_executor_is_accepted_without_process_liveness (test_t148_qualification.T148Tests.test_completed_executor_is_accepted_without_process_liveness) ... ok
+test_create_qualification_uses_same_no_signature_provenance (test_t148_qualification.T148Tests.test_create_qualification_uses_same_no_signature_provenance) ... ok
+test_dispatch_sha_and_each_identity_binding_fail_closed (test_t148_qualification.T148Tests.test_dispatch_sha_and_each_identity_binding_fail_closed) ... ok
+test_dynamic_gas_over_approved_upper_and_wrong_revert_stop (test_t148_qualification.T148Tests.test_dynamic_gas_over_approved_upper_and_wrong_revert_stop) ... ok
+test_empty_missing_and_changed_original_output_are_rejected (test_t148_qualification.T148Tests.test_empty_missing_and_changed_original_output_are_rejected) ... ok
+test_missing_commit_path_and_arbitrary_repository_cannot_self_assert (test_t148_qualification.T148Tests.test_missing_commit_path_and_arbitrary_repository_cannot_self_assert) ... ok
+test_missing_dispatch_and_author_mismatch_stop (test_t148_qualification.T148Tests.test_missing_dispatch_and_author_mismatch_stop) ... ok
+test_new_dynamic_block_trace_and_l1_do_not_invalidate_static_review (test_t148_qualification.T148Tests.test_new_dynamic_block_trace_and_l1_do_not_invalidate_static_review) ... ok
+test_proof_exists_before_signer_factory_and_no_signature_is_created (test_t148_qualification.T148Tests.test_proof_exists_before_signer_factory_and_no_signature_is_created) ... ok
+test_proof_fsync_has_source_review_and_raw_rpc_hashes (test_t148_qualification.T148Tests.test_proof_fsync_has_source_review_and_raw_rpc_hashes) ... ok
+test_proof_tampering_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_tampering_stops_before_signer_factory) ... ok
+test_proof_write_failure_does_not_return_permission (test_t148_qualification.T148Tests.test_proof_write_failure_does_not_return_permission) ... ok
+test_proof_write_failure_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_write_failure_stops_before_signer_factory) ... ok
+test_real_coordinator_reloads_dynamic_rpc_and_preserves_same_calldata (test_t148_qualification.T148Tests.test_real_coordinator_reloads_dynamic_rpc_and_preserves_same_calldata) ... ok
+test_review_and_plan_bind_exactly_four_static_categories (test_t148_qualification.T148Tests.test_review_and_plan_bind_exactly_four_static_categories) ... ok
+test_review_author_is_rejected (test_t148_qualification.T148Tests.test_review_author_is_rejected) ... ok
+test_sign_boundary_nonce_and_balance_drift_stop (test_t148_qualification.T148Tests.test_sign_boundary_nonce_and_balance_drift_stop) ... ok
+test_smoke_qualification_accepts_no_signature_with_real_provenance (test_t148_qualification.T148Tests.test_smoke_qualification_accepts_no_signature_with_real_provenance) ... ok
+test_static_source_calldata_runtime_and_rule_tampering_stop (test_t148_qualification.T148Tests.test_static_source_calldata_runtime_and_rule_tampering_stop) ... ok
+test_uncommitted_modified_review_is_rejected (test_t148_qualification.T148Tests.test_uncommitted_modified_review_is_rejected) ... ok
+test_unsigned_review_requires_real_committed_bytes_and_executor (test_t148_qualification.T148Tests.test_unsigned_review_requires_real_committed_bytes_and_executor) ... ok
+test_wei_identity_confirmation_constants_unchanged (test_t148_qualification.T148Tests.test_wei_identity_confirmation_constants_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 23 tests in 3.365s
+
+OK

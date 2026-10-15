@@ -1,0 +1,20 @@
+{
+  "label": "RH-HOOK-K1-ADDRESS-COVERAGE-CONNECTION-RETRY",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "首轮500控制面失败同档唯一重试，原窗不延长",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HOOK-K1-ADDRESS-COVERAGE-CONNECTION-RETRY-20261015T105200Z.md",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/hook-coverage-retry-20261015T105200Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-hook-coverage-retry-20261015T105200Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-hook-coverage-retry-20261015T105200Z/evidence-20261015T104758Z",
+  "launcher_pid": 98265,
+  "deadline_utc": "2026-10-15T11:05:58.800942+00:00",
+  "worker_rpc_budget": 0,
+  "prior_failed_executor_pid": 93197,
+  "wrapper_pid": 98269,
+  "actual_executor_pid": 98275,
+  "guards": [
+    98835,
+    98836
+  ],
+  "hard_guard_pid": 98837
+}

@@ -1,0 +1,19 @@
+{
+  "label": "RH-LANDING-TIMING-DESIGN-OFFLINE",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "一级10:45新增落点测时设计，不碰发送代码",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-LANDING-TIMING-DESIGN-OFFLINE-20261015T104758Z.md",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-landing-timing-design-offline-20261015T104758Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-landing-timing-design-offline-20261015T104758Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-landing-timing-design-offline-20261015T104758Z/evidence-20261015T104758Z",
+  "launcher_pid": 93263,
+  "deadline_utc": "2026-10-15T11:05:58.800942+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 93264,
+  "actual_executor_pid": 93270,
+  "guards": [
+    93865,
+    93866
+  ],
+  "hard_guard_pid": 93867
+}

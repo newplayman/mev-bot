@@ -1,0 +1,58 @@
+[
+  {
+    "test_name": "dispatch_sha_mismatch",
+    "expected_exception": "RunBlocked(REVIEW_EXECUTOR_DISPATCH_SHA_MISMATCH)",
+    "actual_exception": "RunBlocked(REVIEW_EXECUTOR_DISPATCH_SHA_MISMATCH)",
+    "passed": true,
+    "details": "REVIEW_EXECUTOR_DISPATCH_SHA_MISMATCH"
+  },
+  {
+    "test_name": "dispatch_metadata_pid_mismatch",
+    "expected_exception": "RunBlocked(REVIEW_EXECUTOR_DISPATCH_METADATA_MISMATCH)",
+    "actual_exception": "RunBlocked(REVIEW_EXECUTOR_DISPATCH_METADATA_MISMATCH)",
+    "passed": true,
+    "details": "REVIEW_EXECUTOR_DISPATCH_METADATA_MISMATCH"
+  },
+  {
+    "test_name": "dispatch_unavailable",
+    "expected_exception": "RunBlocked(REVIEW_EXECUTOR_DISPATCH_UNAVAILABLE)",
+    "actual_exception": "RunBlocked(REVIEW_EXECUTOR_DISPATCH_UNAVAILABLE)",
+    "passed": true,
+    "details": "REVIEW_EXECUTOR_DISPATCH_UNAVAILABLE"
+  },
+  {
+    "test_name": "author_identity_mismatch",
+    "expected_exception": "RunBlocked(REVIEW_AUTHOR_IDENTITY_MISMATCH)",
+    "actual_exception": "RunBlocked(REVIEW_AUTHOR_IDENTITY_MISMATCH)",
+    "passed": true,
+    "details": "REVIEW_AUTHOR_IDENTITY_MISMATCH"
+  },
+  {
+    "test_name": "reviewer_not_independent",
+    "expected_exception": "RunBlocked(REVIEWER_NOT_INDEPENDENT)",
+    "actual_exception": "RunBlocked(REVIEWER_NOT_INDEPENDENT)",
+    "passed": true,
+    "details": "REVIEWER_NOT_INDEPENDENT"
+  },
+  {
+    "test_name": "output_sha_mismatch",
+    "expected_exception": "RunBlocked(REVIEW_EXECUTOR_OUTPUT_SHA_MISMATCH)",
+    "actual_exception": "RunBlocked(REVIEW_EXECUTOR_OUTPUT_SHA_MISMATCH)",
+    "passed": true,
+    "details": "REVIEW_EXECUTOR_OUTPUT_SHA_MISMATCH"
+  },
+  {
+    "test_name": "review_art_committed_sha_mismatch",
+    "expected_exception": "RunBlocked(REVIEW_ART_COMMITTED_SHA_MISMATCH)",
+    "actual_exception": "RunBlocked(REVIEW_ART_COMMITTED_SHA_MISMATCH)",
+    "passed": true,
+    "details": "REVIEW_ART_COMMITTED_SHA_MISMATCH"
+  },
+  {
+    "test_name": "completed_executor_accepted_without_liveness",
+    "expected_exception": "SUCCESS",
+    "actual_exception": "SUCCESS",
+    "passed": true,
+    "details": "Returned PID 999999999"
+  }
+]

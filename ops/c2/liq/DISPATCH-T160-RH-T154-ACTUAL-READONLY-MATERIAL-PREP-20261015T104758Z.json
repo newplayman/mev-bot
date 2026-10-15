@@ -1,0 +1,19 @@
+{
+  "label": "RH-T154-ACTUAL-READONLY-MATERIAL-PREP",
+  "model": "gemini-3.8-flash-high",
+  "reason": "重要关键路径只读预飞物料工程，非再次独审/不改发送代码",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T154-ACTUAL-READONLY-MATERIAL-PREP-20261015T104758Z.md",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t154-actual-readonly-material-prep-20261015T104758Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t154-actual-readonly-material-prep-20261015T104758Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t154-actual-readonly-material-prep-20261015T104758Z/evidence-20261015T104758Z",
+  "launcher_pid": 93144,
+  "deadline_utc": "2026-10-15T11:05:58.800942+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 93146,
+  "actual_executor_pid": 93152,
+  "guards": [
+    93853,
+    93854
+  ],
+  "hard_guard_pid": 93855
+}
