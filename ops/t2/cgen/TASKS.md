@@ -162,3 +162,5 @@
 - T161 2026-10-15T05:00:57.098662+00:00 [DONE] canonical任务exit0/双投递[0,0]自收；60525测试原exit1 ssl继承错，根1行预导入+新OUT机械复跑exit0实际12/12+clock/control/caller过，1980/68fa仅安全scope接受。新费用优化slot0并MC3 high67722/supervisor67721实派，新WT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4/worktree，截止2026-10-15T05:12:13.510978+00:00，0网络/源paid闸不改/R5最后209/24保留。
 
 - T162 2026-10-15T05:12:57.974456+00:00 [DONE] slot0候选55617e09/1a71e88clean，source/tests AST禁删0；缺REPORT/RESULT，root摘canonical tool末9/9含head12/12，仅部分。独立high78518/supervisor78517实派，至2026-10-15T05:20:06.107005+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-independent-g5wczuq6，单槽0网络/源paid闸不改；成本未知/生产停/24未动。
+
+- T163 2026-10-15T05:24:29.693033+00:00 [DONE] slot0独立78518原套件9+12/exit0与metaAST接受有限；自写扩展2次exit1/缺报告不采完整PASS。新实际paid/free重试链high92116/supervisor92115在途，至2026-10-15T05:31:54.092627+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-retry-runtime-trace-0ztuvg3b，0网络不改源码/单槽/R5最后209/24保留。

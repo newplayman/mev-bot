@@ -1,0 +1,12 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-retry-runtime-trace-0ztuvg3b",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4/worktree",
+  "supervisor_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/supervisor-owned-paidtrace-u2wff0cr",
+  "supervisor_pid": 92115,
+  "model": "agy gemini-3.8-flash-high",
+  "utc": "2026-10-15T05:23:54.092627+00:00",
+  "deadline_utc": "2026-10-15T05:31:54.092627+00:00",
+  "status": "RUNNING",
+  "reason": "new actual paid/free retry accounting scope, candidate source untouched",
+  "worker_pid": 92116
+}

@@ -6,8 +6,9 @@
   "model": "agy gemini-3.8-flash-high",
   "utc": "2026-10-15T05:12:06.107005+00:00",
   "deadline_utc": "2026-10-15T05:20:06.107005+00:00",
-  "status": "RUNNING",
+  "status": "ACCEPT_OPTIMIZATION_EVIDENCE_SCOPE_PARTIAL_INDEPENDENT_CUSTOM_PROBE_REJECT",
   "candidate": "55617e09bdaf9907730629118444a3a22e29b781",
   "reason": "independent high mandatory; scope actualMC3 call reduction and offsets/failure semantics",
-  "worker_pid": 78518
+  "worker_pid": 78518,
+  "root_accept": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-independent-g5wczuq6/ROOT-PARTIAL-CLOSE.json"
 }
