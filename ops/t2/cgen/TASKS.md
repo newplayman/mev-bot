@@ -386,3 +386,6 @@
 - T253 [IN-PROGRESS] 2026-10-15T20:42:17.148122+00:00 档1/model=gemini-3.8-flash/effort=high/非作者第1次 PID61557/exec45204，冻结95d456a18，固定回归+差异/3raw；20min硬截止/双通道完成通知。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t253-fix1-independent-a_8utoi8。
 
 - T254 [IN-PROGRESS] 2026-10-15T20:42:44.275204+00:00 档1/model=gemini-3.8-flash/effort=high/第1次 PID62708/exec39237，30批准市场真实ABI采集；600尝试/12000CU/$.0036/serial>=1.05s/429与403停，原账不reset；20min/双wake。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t254-thirty-raw-collector-o7y730im。
+
+- T253 [PARTIAL-REJECT-RUNTIME] / T255 [ESCALATE-RULED] 2026-10-15T20:54:34.649484+00:00 独审61557报告齐92/92，root18SHA+3市场12raw核齐；paid标签实走publicnode真0RPC构造反例已报，整体PASS拒；一级原sonnet fix2 R4/R5/R6在修，冻结后第2轮非作者high。不重复派作者。
+- T256 [DONE-PLAN-NOT-EXECUTED] 2026-10-15T20:54:34.649484+00:00 新机无key窗口方案已写，200free+2API候选上界待实算/一级释放；付费另批、生产不动；T254仍在途。
