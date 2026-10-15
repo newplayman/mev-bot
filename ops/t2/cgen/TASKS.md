@@ -375,3 +375,6 @@
 - T248 [IN-PROGRESS] 2026-10-15T19:41:18.309529+00:00 同任务档位2/model=gpt-6-luna/effort=xhigh/第2次，PID14954/exec48710/双wake83713/20min，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t248-luna-xhigh-attempt2-vtdufnth；同7+5/0真实网络paidkey生产。仍不达标报一级sonnet，不自开第三次。
 
 - T249 [ESCALATE-EVIDENCE-GAP] 2026-10-15T19:46:04.933131+00:00 只读核端点wss://mainnet.flashblocks.base.org/ws；旧日志仅185B末汇总，6次是尝试非已证6次建连断开，逐次HTTP/WS/CF与慢读因果均UNKNOWN。不能排除永久停信号/不重连探测。逐连接审计/慢端取证/有界缓存/原护栏修复点已交晨间新版原文，不改t2保护或生产。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s0-six-disconnects-t249-tbid4r4b。
+
+- T248 [PARTIAL-TIER2-EXHAUSTED] 2026-10-15T20:04:25.431814+00:00 档位2/model=gpt-6-luna/effort=xhigh/第2次，830e73687/exit0/892s/40小测保留；完整raw replay→carrier→S0 quote n0未实现，未判运行PASS。
+- T250 [ESCALATE] 2026-10-15T20:04:25.431814+00:00 同任务两档各2未达标，按v3交一级派档位3/model=sonnet-5.5/effort=high/第1次(尚未派)，0新增执行器；冻结包/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t250-tier3-escalation-_3e3vfw0与Tier3草稿已备，原件SHA/正确路径/局部接受/核心残余齐。不得自开第三codex或换模型。
