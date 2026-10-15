@@ -264,3 +264,5 @@
 - T212：[DONE] 2026-10-15T11:09:07.947107+00:00 实际续派原luna high /root/observer_paid_10usd_code_prep（部署代码例外/单槽）至2026-10-15T11:19:07.947107+00:00，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-bundle-path-fullpath-code-u8oqd_fn；仅一行业务+新RUN_ID/隔离真机演练准备，root审脚本后实际跑，再一次非作者high审；未生产启动/旧批准用尽。
 
 - T213：[ESCALATE] 2026-10-15T12:59:10.692229+00:00 T212候选d1539e4c一行Path+runid验收；12:49真机main隔离全路径PASS/0RPC/原账S0同，真实两stub退出0。非作者high首93938缺REVIEW部分接受→最后97365/97364书面ACCEPT+14/14+5raw齐，两轮收口。新T213包+manifest交一级用户重批；真实observer停/0在跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-fullpath-target-once-ipmx95ee。
+
+- T214：[ESCALATE] 2026-10-15T13:23:51.845741+00:00 用户13:16单次d153已执行：只读24/24+preflight0，13:20唯一apply公共head403/exit2，before gap/cursor/child，0新增CU/$0/seq880原SHA同；S0/S1/U26D后核同，三级0/不重跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t213-authorized-once-7z0q2eym；A/B窄scope报T214-RULINGS。
