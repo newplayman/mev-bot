@@ -393,3 +393,6 @@
 - T254 [PARTIAL-DELIVERY-DATA-RECOVERED] / T257 [DONE] 2026-10-15T21:07:11.681807+00:00 worker超时，但remote已完成275raw/275paid尝试；root取回全275原证/30price精确/原账前缀同/5500CU $.001650；累计付费$.005220纠免费混算。完整身份仍缺49codehash/header/round/dispatch时戳；不重跑。原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t257-t254-audit-39zeukjn。
 - T258 [IN-PROGRESS] 2026-10-15T21:07:11.681807+00:00 档1/model=gemini-3.8-flash/effort=high/B类非作者第2轮 PID79849/exec70938，cf73eb9bc/20min双wake；R4/R5/R6+102指定回归/3raw，0RPC不改码。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t258-fix2-independent-omcr4mdg。
 - T256-R2 [PLAN-NOT-EXECUTED] 2026-10-15T21:07:11.681807+00:00 窗口缩至60free+4paid/80CU/$.000024/API0，EIP-1898/profile/逐次RTT<=.405实证；待独审与一级确认后，不借旧额度/不启生产。
+
+- T256-R2 [AUTHORIZED-CONDITIONAL] 2026-10-15T21:11:20.342020+00:00 一级批准free60/paid4(80CU)/API0/30min，上游条件T258 ACCEPT，429停endpoint、4xx/CF永久停、不WS，不重复请批。
+- T259 [IN-PROGRESS-PREP-0RPC] 2026-10-15T21:11:20.342020+00:00 档1/model=gemini-3.8-flash/effort=high/第1次 PID83681/exec93670/15min双wake；只driver+唯一manifest+0RPCmock，root待T258 ACCEPT后前台开已批窗口。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t259-window-prep-cj7ggq40。
