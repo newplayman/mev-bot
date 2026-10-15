@@ -1,0 +1,8 @@
+CACHE_SHA_METRICS: full_files=3/3 (diff=0), raw_responses=107/107 (diff=0)
+REGISTRY_METRICS: count=9 (diff_target_9=0)
+TRACE_809_PROFIT: 152848534652074 wei (status=OK)
+MIN_PROFIT_CONTRAST: 811_minProfit=152848534652074, 812_minProfit=152848534652075, diff=1
+ESTIMATE_GAS_813: 546354 (diff_546354=0)
+COMPUTED_FLOOR: 134913127190000 wei (expected=134913127190000, diff=0)
+NEGATIVE_MATRIX_METRICS: total=7, passed=7, diff=0
+SOCKET_GUARD_INTERCEPT: Network access blocked to unapproved destination: 8.8.8.8

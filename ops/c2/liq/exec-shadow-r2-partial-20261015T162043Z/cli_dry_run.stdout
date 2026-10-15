@@ -1,0 +1,9 @@
+=== RH SHADOW PIPELINE CLI ===
+Endpoint: http://172.31.20.134:8547
+Readonly-Live Enabled: False
+Output JSONL: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z/evidence-20261015T160224Z/cli_test_output.jsonl
+Max Blocks: 3, Max RPC: 80
+Verifying cache and extracting registry from /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/post-create-prep-20261015T154811Z...
+Registry loaded: 9 EXECUTABLE items.
+DRY-RUN mode active (no live RPC calls to external nodes).
+Completed successfully in safe dry-run mode.

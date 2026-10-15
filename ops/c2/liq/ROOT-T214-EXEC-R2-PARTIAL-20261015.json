@@ -1,0 +1,79 @@
+{
+  "tag": "PARTIAL_ACCEPT_CACHE_REJECT_LIVE_ADMISSION",
+  "utc": "2026-10-15T16:20:43.454246+00:00",
+  "actual_executor": 46626,
+  "original_delivery": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z/evidence-20261015T160224Z",
+  "source_manifest_entries": 17,
+  "source_sha_mismatch": [],
+  "raw_original_tests": {
+    "count": 6,
+    "stderr_sha256": "ae0cd2c0eb7cf51425051d66c1b173330dbd0067839eb7b86de042a8f8b9dcb8",
+    "exit": 0,
+    "negative_tests_limit": "mostly local booleans; do not exercise live RPC admission path"
+  },
+  "accepted_cache_verified_by_actual_function": {
+    "status": "PASS",
+    "full_files_verified": 3,
+    "raw_responses_verified": 107,
+    "golden_files": {
+      "final_rows.json": "0dd7b6a36950e8cac9db7b5c2494e668abcf4f58da5c01dda9fce6015e444dec",
+      "requests.jsonl": "a36c732a09b8199f2357e824a9cb56d250e7e8bdfc7a7c513602a087b584a053",
+      "stageB_runall.json": "b5ec92e14630290aa530e81482d8c81f2569b7d8c3512654f2d667f6e11e9eb1"
+    }
+  },
+  "actual_registry_count": 9,
+  "actual_809_gross_wei": 152848534652074,
+  "counterexamples": {
+    "actual_runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "actual_runtime_rejected": "RUNTIME_MISMATCH: adc63869 not in code",
+    "fake_runtime_0xadc63869_accepted": {
+      "N": 1,
+      "base_fee": 1,
+      "block_time": 1792081243,
+      "block_age_s": 0.0,
+      "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a"
+    },
+    "final_eth_call_null_still_would_send": {
+      "source_tx": "0x70e84845594bc25c600fcd2f324f985eb59416e680189b06b9dc31761887dddc",
+      "hash": "30136413d5bf89a56ac6792f68baf4079a359906010538a02039c23da70573d1",
+      "N_current": 89350000,
+      "route_pools": [
+        "V3:0Bd7D3>ab093d",
+        "V4:ab093d>5fc536",
+        "V4:5fc536>000000"
+      ],
+      "legs_count": 3,
+      "gross": 152848534652074,
+      "gas": 546354,
+      "base_fee": 40000000,
+      "floor": 105231320000000,
+      "min_profit": 105231320000000,
+      "proof_seq": 0,
+      "raw_resp_sha256": "055d9a836a8b75e2d642c8173967af0c89a7f99a9abddd90acb028350e8d969b",
+      "mono_ms": 0.01725007314234972,
+      "block_age_s": 0.0,
+      "evidence_domain": "CURRENT_READONLY",
+      "would_send": true,
+      "status": "OK",
+      "revert_reason": null,
+      "degenerate_flag": null
+    }
+  },
+  "delete_scan": {
+    "shadow_pipeline.py": [],
+    "run_offline_validation.py": [],
+    "test_shadow_pipeline.py": [],
+    "socketguard.py": [],
+    "cache_adapter.py": [],
+    "live_shadow_cli.py": []
+  },
+  "additional_source_gaps": [
+    "rpc_call checks budget only after urlopen; read() no cap; no id validation/raw wire persistence",
+    "verify_onchain_binding does not query PM",
+    "--max-blocks has no actual loop/count; no total wall-clock deadline",
+    "append_record accepts existing output; --registry JSON bypasses cache golden verification"
+  ],
+  "third_round": "requires tier1裁; no new author or production launch",
+  "new_rpc": 0,
+  "real_would_send": "UNKNOWN"
+}

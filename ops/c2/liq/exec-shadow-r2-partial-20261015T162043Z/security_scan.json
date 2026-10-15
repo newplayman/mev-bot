@@ -1,0 +1,16 @@
+{
+  "timestamp_utc": "2026-10-15T16:16:24Z",
+  "delete_api_calls_count": 0,
+  "private_keys_found_count": 0,
+  "send_raw_tx_found_count": 0,
+  "forbidden_endpoints_found_count": 0,
+  "files_scanned": [
+    "shadow_pipeline.py",
+    "run_offline_validation.py",
+    "test_shadow_pipeline.py",
+    "socketguard.py",
+    "cache_adapter.py",
+    "live_shadow_cli.py"
+  ],
+  "verdict": "SAFE"
+}

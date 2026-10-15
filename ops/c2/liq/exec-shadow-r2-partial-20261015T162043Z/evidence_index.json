@@ -1,0 +1,47 @@
+{
+  "generator": "run_offline_validation.py",
+  "created_at_utc": "2026-10-15T16:16:24Z",
+  "source_cache_dir": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/post-create-prep-20261015T154811Z",
+  "verified_source_files": [
+    {
+      "file": "final_rows.json",
+      "sha256": "0dd7b6a36950e8cac9db7b5c2494e668abcf4f58da5c01dda9fce6015e444dec",
+      "rows_count": 150,
+      "executable_rows_count": 9
+    },
+    {
+      "file": "requests.jsonl",
+      "sha256": "a36c732a09b8199f2357e824a9cb56d250e7e8bdfc7a7c513602a087b584a053",
+      "rows_count": 1144
+    },
+    {
+      "file": "stageB_runall.json",
+      "sha256": "b5ec92e14630290aa530e81482d8c81f2569b7d8c3512654f2d667f6e11e9eb1",
+      "items_count": 25
+    }
+  ],
+  "verified_raw_responses_count": 107,
+  "deployed_contract": {
+    "address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "runtime_prefix": "adc63869",
+    "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "pm": "0x8366a39cc670b4001a1121b8f6a443a643e40951"
+  },
+  "registry_file": "exec_registry.json",
+  "registry_executable_routes_count": 9,
+  "sample_811_812_proof": {
+    "trace_seq": 809,
+    "trace_gross_profit_wei": 152848534652074,
+    "call_811_minProfit_wei": 152848534652074,
+    "call_811_status": "SUCCESS (0x)",
+    "call_812_minProfit_wei": 152848534652075,
+    "call_812_status": "REVERT (INSUFFICIENT_PROFIT)",
+    "estimate_gas_813": 546354,
+    "computed_floor_wei": 134913127190000,
+    "numeric_diff_minProfit": 1
+  },
+  "test_results": {
+    "test_run_exit": 0,
+    "cli_dry_run_exit": 0
+  }
+}

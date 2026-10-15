@@ -384,3 +384,5 @@
 - 2026-10-15T16:02:24.931770+00:00 T210 RH-EXEC-SHADOW-ACTUAL-CACHE-QUALITY-R2: medium R1静态毛利+默认gas生成伪实时wouldsend，根反例拒收；唯一high质量R2 actual46626/w46617/guards[46630, 46631]/hard46632至2026-10-15T16:20:24.931770+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z/evidence-20261015T160224Z。
 
 - 2026-10-15T16:04:27.975101+00:00 T210/T211：EXEC R1拒（无RPC硬抄静态毛利+默认gas会wouldsend），真实150行/9EXEC/1144req/107raw已核0新RPC，唯一high46626至16:20Z。SMOKE medium原87tests0组件收，但根证gasplan动态calldataSHA+crosssender当前head均被资格钉文件SHA导致跨块失效，ROLES仅1/CLI无临时锁账参数，旧318proof在真实settle后319报覆盖不足；一次报一级裁/t2修，不耗真预飞、不改钱代码。ROOT-T210/T211/REPORT-T210/T211。
+
+- 2026-10-15T16:20:43.454246+00:00 T214 EXEC high46626 R2核17SHA/原6tests0/缓存3+107/9路线，历史正负例收；根证真runtime被SHA子串闸拒、伪code通过，最终call null仍would_sendTrue；RPC后计预算/无界read/raw缺/maxblock无执行。两轮满不自动第三，请一级裁定向收口/Sonnet，实时影子未起/真机会UNKNOWN，0新RPC。SMOKE候选待正式交付、bootstrap00Z后。REPORT-T214/ROOT-T214。

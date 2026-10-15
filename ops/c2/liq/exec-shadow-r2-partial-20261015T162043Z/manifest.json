@@ -1,0 +1,74 @@
+{
+  "timestamp_utc": "2026-10-15T16:16:24Z",
+  "directory": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-actual-cache-quality-r2-20261015T160224Z/evidence-20261015T160224Z",
+  "files": {
+    "README.md": {
+      "size_bytes": 1715,
+      "sha256": "24bd55e7317d375176605e8cb27749662fffb4fa91b182323662ae3e958a188f"
+    },
+    "cache_adapter.py": {
+      "size_bytes": 7795,
+      "sha256": "1c8894b054b430547e82a4a4316efe3e23a3ae1482508fed9c85a3cb6bcaeb8a"
+    },
+    "cli_dry_run.exit": {
+      "size_bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "cli_dry_run.stderr": {
+      "size_bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "cli_dry_run.stdout": {
+      "size_bytes": 584,
+      "sha256": "c05bb2767c176d9fd2b28b7a19ccee71733d53a0d526a23bc56ce26000dba689"
+    },
+    "evidence_index.json": {
+      "size_bytes": 1567,
+      "sha256": "b57da700321b53823275136ef6eacbcd590fd0513dbb59263b41add73071f280"
+    },
+    "exec_registry.json": {
+      "size_bytes": 33264,
+      "sha256": "ea9bd6acc93b89e4b9a7eabc67578d6c0c8727577c057bafb7c71bf01db3df52"
+    },
+    "live_shadow_cli.py": {
+      "size_bytes": 4893,
+      "sha256": "0550d71373b4c1a9b64b9f2157c0817339237018cd4de5d688634acd609de53c"
+    },
+    "run_offline_validation.py": {
+      "size_bytes": 7138,
+      "sha256": "6cc6cb21e3857c9561cc3f6ab971b36b1493fc766f061c2151e10453168e9101"
+    },
+    "security_scan.json": {
+      "size_bytes": 390,
+      "sha256": "44157ad2c00ec266330fbb17c9bb7b5a7516ce5428fb84d992412df28eaed526"
+    },
+    "shadow_execution.jsonl": {
+      "size_bytes": 4122,
+      "sha256": "2eec88d584f5a8656d1845ae5b4a39b11d760c1bc00092a49de8453d8bb44c67"
+    },
+    "shadow_pipeline.py": {
+      "size_bytes": 17471,
+      "sha256": "6c80ee3c9d9e1b53b3acbb46f54433c7afcaa1a06145a80f974b70dae7232ba6"
+    },
+    "socketguard.py": {
+      "size_bytes": 879,
+      "sha256": "4884009c3afa55369601cb5d6c8fda44206f302e6b3654ed80c4832e0dd5ca8f"
+    },
+    "test_run.exit": {
+      "size_bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "test_run.stderr": {
+      "size_bytes": 104,
+      "sha256": "ae0cd2c0eb7cf51425051d66c1b173330dbd0067839eb7b86de042a8f8b9dcb8"
+    },
+    "test_run.stdout": {
+      "size_bytes": 504,
+      "sha256": "29434db975734643547985a437536ee42d3de1246f170d4cb3de6a5d075f9b6a"
+    },
+    "test_shadow_pipeline.py": {
+      "size_bytes": 13197,
+      "sha256": "d02d3e336725db7167d0c0e32d582d946ffc96f4ba981ec0472cff2b51bacf6e"
+    }
+  }
+}
