@@ -998,3 +998,5 @@
 - 2026-10-15T14:59:49.219008+00:00 T204 RH-T197-ACTUAL-CLI-RECORDED-REPLAY-PREP: 唯一关键入口验证仪器工程，重要任务直接high actual93923/w93914/guards[93940, 93941]/hard93942至2026-10-15T15:17:49.219008+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t197-actual-cli-recorded-replay-prep-20261015T145949Z/evidence-20261015T145949Z。
 
 - T204 新level1入5014294cd，新manifest ada38e60组装静态check ACCEPT/bootstrap60ad PASS，明确不是实盘CLI证据。关键回放仪器high93923至15:17:49，0真实RPC/余31；readonly临时锁账与live强制canonical存在命令参数差异，已报一级明确例外，不改闸。REPORT-T204。
+
+- 2026-10-15T15:02:11.423867+00:00 T205 一级15:01裁准命令仅mode/ledger/lock三值不同，其余参数/解释器/CWD逐字同；readonly日志证明key未读，最终原文并列精确命令标差异。原仪器93923至15:17:49，0RPC/余31；不另派/不改冻结代码。REPORT-T205。
