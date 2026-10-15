@@ -192,3 +192,5 @@
 - T176 2026-10-15T06:32:13.144750+00:00 [DONE] 47103仅plan/WTclean/无代码测试拒收；ROOT明确批准原scope实施，第二最终质量high49922/supervisor49921至06:36:39Z，OUT observer-pending-caller-r2-execute-v2usi4cn，原WT保留/只2文件3精确模块，单槽0真实RPC/生产停。
 
 - T177 2026-10-15T06:42:38.359012+00:00 [DONE] 两作者轮plan+半patch收口；root修明确漏项，cd6e/ba70实际caller cursor进/receipt0/UNKNOWN/容量stop过，AST禁删0。独立high56339/supervisor56338至06:47:50Z，OUT observer-caller-independent-tests-9gmb6aqp，只新增test+固定3class driver；生产停/无CLI无drainer/R5最后209/24未主动动。
+
+- T178 2026-10-15T06:55:07.896458+00:00 [DONE] 首独审31/3err报告VERIFIED拒，root仅test夹具+fsync修，61619固定driver独立32/32(6+17+9含12head)实际过；sourceba70不变。新CLI/0RPC入口medium64968/supervisor64967至06:58:16Z，OUT observer-pending-cli-offline-sxmnanjh，只main+新test/单槽，生产停/R5最后209/24未主动用。

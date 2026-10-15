@@ -334,3 +334,5 @@
 - 2026-10-15T06:32:13.144750+00:00 T176：caller首轮plan-only拒，ROOT已明确批准原scope实施，R2 high49922在跑；组件7512与生产不动。
 
 - 2026-10-15T06:42:38.359012+00:00 T177：actual caller首次证receipt0且cursor进/净利UNKNOWN/容量停，冻结cd6e/ba70，独立测试high56339在跑；尚未生产接入。
+
+- 2026-10-15T06:55:07.896458+00:00 T178：actual caller离线32项独立全过（含真实队列满/fsync停与净利UNKNOWN），main显式CLI+0RPC wiring medium64968在跑；尚无生产开启/付费试跑。
