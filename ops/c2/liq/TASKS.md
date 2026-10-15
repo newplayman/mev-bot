@@ -880,3 +880,5 @@
 - 2026-10-15T10:09:36.113936+00:00 T154 RH-7DAY-NATIVE-COLUMN5-USEROP-ADAPTER-R1 high actual56930/w56920/guards[56937, 56938]/hard56939至2026-10-15T10:27:31.669620+00:00；M4唯一质量R2(4旧hex错拦下)或7day原生第5列新工程，不重派24hAB；worker0RPC，原件只读新路径，0签发feed。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-native-col5-20261015T100931Z。
 
 - 2026-10-15T10:12:10.060647+00:00 T154闭合：10:03明确取消本线AB同题，root只TERM actual50091/ppid50082/comm agy，原件保留0RPC；新native第5列56930不是恢复AB。T148 high41570 REJECT根复现活PID死锁+无关活PID可过、旧pin必拒；纠正旧行号及PID1 false/子目录笼统误报，问题一次报一级、0真PF余46。7day R2 7/9 SHA与原14/19test0组件收(大carry全读/toy proof未闭，金额冻结)；M4 33SHA/4错hex拒→唯一high56860。n5/已证重0(5待核)，known2。REPORT-T154。
+
+- 2026-10-15T10:16:13.178429+00:00 T155一级10:14三项收口已记：t2新候选交付后唯一非作者high审审计链/新pin/有效fixture+原回归输出，再一次同SHA真实readonly(46内)；组件照收、不自动再循环/不指令t2。当前仅T037旧包，无新交付不重审；M4n5/重0已证(5待核)、56860/56930原窗，两active。REPORT-T155。
