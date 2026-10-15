@@ -864,3 +864,9 @@
 - 2026-10-15T09:42:12.278709+00:00 T151 用户09:39恢复M4低优先补样，agy medium 27925/w27916/guards[27939, 27940]/hard27941至2026-10-15T10:00:09.659517+00:00；新唯一raw组包/重块数审计工程，冻结75d2不编译/worker0RPC，现n5/重UNKNOWN、目标n20/重5；只慢速空槽，第4槽留T148定向high；t2自己修授权已本人贴，本线不指令/预飞余46不动。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-real20-20261015T094209Z。
 
 - T151提交前安全PID复核：19988/20072已退出，27925在跑；实际known1，不沿用派单瞬间3。两7day转待验，未称通过；通知到件后下一批立即抽核。
+
+- 2026-10-15T09:46:41.007688+00:00 T152 RH-7DAY-COLLECTOR-CARRY-EXCLUSIVE-QUALITY-R2 唯一质量high R2 actual33926/w33915/guards[33943, 33944]/hard33945至2026-10-15T10:04:38.353970+00:00；原因R1已证预算续跑/无证净利缺口，0workerRPC/SSH，新路径原件不覆盖；第4槽仍留T148。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-collector-r2-20261015T094638Z。
+
+- 2026-10-15T09:46:42.805669+00:00 T152 RH-7DAY-DAILY-TABLE-PROVENANCE-QUALITY-R2 唯一质量high R2 actual33999/w33990/guards[34015, 34016]/hard34017至2026-10-15T10:04:38.353970+00:00；原因R1已证预算续跑/无证净利缺口，0workerRPC/SSH，新路径原件不覆盖；第4槽仍留T148。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-table-r2-20261015T094638Z。
+
+- 2026-10-15T09:47:35.246261+00:00 T152根验：collector4SHA/table5SHA同、AST禁删0、原8/11mock0组件收；collector无CLI carry/帽用new/target可覆盖、table缺flow+gasFX仍接net999/idx0/内存全量，实际拒。两唯一high R2 33926/33999至10:04:38；M4 27925仍n5/重UNKNOWN，模型3<=4留T148槽、sender余46不动/0chainRPC。证REPORT-T152。

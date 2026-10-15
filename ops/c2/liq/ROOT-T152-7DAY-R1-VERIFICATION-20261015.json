@@ -1,0 +1,78 @@
+{
+  "collector_hashes": [
+    {
+      "path": "pkg/abi_codec.py",
+      "sha256": "b5c29fe19bd2062fe805974633efd51f69e74557141520947010b3b37e04a453",
+      "match": true
+    },
+    {
+      "path": "pkg/safe_rpc_client.py",
+      "sha256": "79a71700b1dd8dc10838edc9a5aa3ab5a4cfeaf76fbebd536fb2e50b7b27e7c7",
+      "match": true
+    },
+    {
+      "path": "pkg/single_day_collect.py",
+      "sha256": "510c1ff78a12b873e4b56c2ad788f8855622186f81b44cdf6162493a9950f89c",
+      "match": true
+    },
+    {
+      "path": "pkg/test_collector.py",
+      "sha256": "316bf41c602f1bcd97e135cb2e109650164fa1a7fdf05eb7cb46eb35d2058e96",
+      "match": true
+    }
+  ],
+  "table_hashes": [
+    {
+      "path": "pkg/daily_table.py",
+      "sha256": "6279e00dd67428fcfff675334512be031cd2a59f5a1c4cdcb4831e1a3f5cd522",
+      "match": true
+    },
+    {
+      "path": "pkg/event-input-schema.json",
+      "sha256": "abc5397ec2f31105ce1682174b9def655a4306afd68a368784b1908a1142eb9a",
+      "match": true
+    },
+    {
+      "path": "pkg/result-schema.json",
+      "sha256": "994fa7c7e77a3be7f798470a901d68fda43cb5b6e7be28bf294b888442211561",
+      "match": true
+    },
+    {
+      "path": "pkg/test_daily_table.py",
+      "sha256": "c3f02db6cb99cfba33ad66a4d02656959b7c49f66ac5b739b28ebf0149c81bf2",
+      "match": true
+    },
+    {
+      "path": "test_stdout.txt",
+      "sha256": "f4b9856991b1717a75dca2b601a6a064b83602bb1fcce74ba2611e7cbb572949",
+      "match": true
+    }
+  ],
+  "forbidden_call_scan": [],
+  "counter_exit": 0,
+  "counter": {
+    "test_only": true,
+    "missing_flows_accepted": true,
+    "claimed_net_without_gas_fx_accepted": 999.0,
+    "missing_index_value": 0,
+    "one_positive_flow_but_missing_gas_fx_net": 999.0,
+    "first_reason": null,
+    "second_reason": null
+  },
+  "collector_static_findings": [
+    "CLI has no carry-from/resume source; collector constructor does not pass carry to RPC",
+    "budget max logical checks new_rpcs rather than carried total",
+    "launcher mkdir -p plus cp may overwrite existing target",
+    "RPC raw files wb rather than exclusive creation; existing out-dir accepted",
+    "broad except Exception shrinks step even security/budget/deadline failures",
+    "log INSERT OR REPLACE loses conflicting raw row identity"
+  ],
+  "table_static_findings": [
+    "SQLite :memory: and seen_txs full dictionary contradict bounded streaming",
+    "missing token_flows defaults closed loop; raw net_usd bypasses required gas/FX",
+    "unknown index/legs/stock are default zero/false",
+    "p75 per-block swap counts are read per-event without dedup block",
+    "no executable CLI/main at source tail"
+  ],
+  "new_chain_rpc": 0
+}

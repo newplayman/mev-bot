@@ -1,0 +1,40 @@
+[
+  {
+    "label": "RH-7DAY-COLLECTOR-CARRY-EXCLUSIVE-QUALITY-R2",
+    "model": "gemini-3.8-flash-high",
+    "reason": "R1根验真实缺口，唯一质量R2 medium→high；不是独审通过或真实作业启动",
+    "actual_executor_pid": 33926,
+    "wrapper_pid": 33915,
+    "launcher_pid": 33901,
+    "guards": [
+      33943,
+      33944
+    ],
+    "hard_guard_pid": 33945,
+    "deadline_utc": "2026-10-15T10:04:38.353970+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-collector-r2-20261015T094638Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-collector-r2-20261015T094638Z/evidence-20261015T094638Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-collector-r2-20261015T094638Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-COLLECTOR-CARRY-EXCLUSIVE-QUALITY-R2-20261015T094638Z.md",
+    "worker_rpc_budget": 0
+  },
+  {
+    "label": "RH-7DAY-DAILY-TABLE-PROVENANCE-QUALITY-R2",
+    "model": "gemini-3.8-flash-high",
+    "reason": "R1根验真实缺口，唯一质量R2 medium→high；不是独审通过或真实作业启动",
+    "actual_executor_pid": 33999,
+    "wrapper_pid": 33990,
+    "launcher_pid": 33989,
+    "guards": [
+      34015,
+      34016
+    ],
+    "hard_guard_pid": 34017,
+    "deadline_utc": "2026-10-15T10:04:38.353970+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-table-r2-20261015T094638Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-table-r2-20261015T094638Z/evidence-20261015T094638Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-table-r2-20261015T094638Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-DAILY-TABLE-PROVENANCE-QUALITY-R2-20261015T094638Z.md",
+    "worker_rpc_budget": 0
+  }
+]
