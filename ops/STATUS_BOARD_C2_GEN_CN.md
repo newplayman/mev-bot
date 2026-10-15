@@ -296,3 +296,5 @@
 - T130 2026-10-14T23:04:24.956883+00:00 [ESCALATE] 原子设计两轮PARTIAL/六SHA+1092/2312/864/1766原输出核，实际cursor/gap/证据分型根修正；A/B5行交一级。0RPC预期runtime agymedium20287/guard20286实起单槽，R5209，无新Codex/生产变更。
 
 - 2026-10-15T00:58:22.616317+00:00 [DONE] T141 56d57d RTT单行独立差异通过，仅method例；完整S1资格仍PARTIAL/新机输入与fresh源缺，dry24未动。预算agy网络retry1单槽实跑/no新Codex；报告T141。
+
+- 2026-10-15T01:51:07.404851+00:00 T144：当前56/b158新机0RPC构造缺crashstate拒；恢复plan六SHA接受/阈值权限拒。LIVE未全PASS，R5最后209余91，observer仍停；只读trace下一项。

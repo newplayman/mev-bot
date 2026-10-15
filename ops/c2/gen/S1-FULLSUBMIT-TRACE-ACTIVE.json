@@ -1,0 +1,11 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fullsubmit-call-trace-qv497dtr",
+  "model": "agy gemini-3.8-flash-medium",
+  "guard_pid": 31365,
+  "wake_watch_pid": 31366,
+  "utc": "2026-10-15T01:51:39.959275+00:00",
+  "deadline_utc": "2026-10-15T01:58:39.959275+00:00",
+  "scope": "readonly full_submit physical-call trace; no source edits/network/key/sign/send",
+  "status": "RUNNING",
+  "worker_pid": 31367
+}

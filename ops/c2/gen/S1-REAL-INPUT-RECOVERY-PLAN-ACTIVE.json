@@ -1,0 +1,12 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-real-input-recovery-plan-lqjhr96n",
+  "guard_pid": 26101,
+  "wake_watch_pid": 26102,
+  "model": "agy gemini-3.8-flash-medium",
+  "scope": "actual crash state/observer freshness input recovery plan only; no service approval",
+  "utc": "2026-10-15T01:43:10.315608+00:00",
+  "worker_pid": 26103,
+  "status": "PARTIAL_EVIDENCE_ONLY_PLAN_REJECT_1",
+  "accepted_utc": "2026-10-15T01:51:07.404851+00:00",
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-real-input-recovery-plan-lqjhr96n/ROOT-REVIEW.json"
+}
