@@ -1,0 +1,68 @@
+{
+  "tag": "ESCALATE",
+  "utc": "2026-10-15T16:48:22.653016+00:00",
+  "r3_component_acceptance": {
+    "manifest_sha256": "e2c96cb9ca8e771c65f48f5448ccaf64652bd127f3d51e3727dd1b78c907a61b",
+    "source_items": 32,
+    "sha_mismatch": [],
+    "delete_scan": [],
+    "independent_root_test_count": 66,
+    "exit": 0,
+    "T214_counterexample_A": "real runtime accepted, fake SHA prefix rejected; TestFix1",
+    "T214_counterexample_B": "final null -> UNKNOWN/no would-send; TestFix2",
+    "fixes_3_to_6": "pre-budget/bounded read+raw, actual max-block loop+wall deadline, exclusive output+registry golden, evidence isolation; TestFix3/4/5/6"
+  },
+  "actual_sender_run": {
+    "path": "/home/ubuntu/ohio_research/exec-shadow-r3-20261015T164900Z",
+    "wrapper_pid": 1636825,
+    "cli_pid": 1636834,
+    "start_utc": "2026-10-15T16:46:30.940325+00:00",
+    "end_utc": "2026-10-15T16:46:42.107148+00:00",
+    "exit": 0,
+    "blocks": [
+      89378200,
+      89378265
+    ],
+    "routes_per_block": 9,
+    "rows": 18,
+    "would_send": 0,
+    "rpc_count": 23,
+    "rpc_limit": 80,
+    "methods": {
+      "eth_getBlockByNumber": 2,
+      "eth_getCode": 1,
+      "eth_call": 2,
+      "debug_traceCall": 18
+    },
+    "bytes": 34983,
+    "endpoint": "http://172.31.20.134:8547",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "owner_pm_verified": true,
+    "cache_full_files": 3,
+    "cache_raw_responses": 107,
+    "record_response_sha_mismatch": [],
+    "revert_count": 0,
+    "true_unknown": 18,
+    "unknown_reason": "JSON-RPC -32601: debug_traceCall does not exist/is not available",
+    "economic_result": "UNKNOWN; not evidence of no profit",
+    "raw_signed_bytes": false,
+    "key_access": false,
+    "production_lock_or_ledger": false,
+    "feed_connections": 0
+  },
+  "smoke_budget_tier1_1642": {
+    "create_closed_requests": 34,
+    "smoke_readonly_recording_cap": 46,
+    "smoke_future_live_cap": 46,
+    "smoke_closeout_cap": 12,
+    "scope_total_cap": 104,
+    "all_sender_scopes_daily_cap": 150,
+    "maximum_rps": 2,
+    "route": "rh_official",
+    "explicit_ua_required": true,
+    "http_4xx_stop": true,
+    "recording_after": "2026-10-16T00:00:00Z after new bootstrap+independent review",
+    "funding_caps_unchanged": true
+  },
+  "next_action": "await tier1 debug-method/source or simulation adjudication; no node config edits, no third-party fallback, no automatic rerun"
+}

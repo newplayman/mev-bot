@@ -1,0 +1,31 @@
+{"prestart_manifest_items": 32, "cache": {"status": "PASS", "full_files_verified": 3, "raw_responses_verified": 107, "golden_files": {"final_rows.json": "0dd7b6a36950e8cac9db7b5c2494e668abcf4f58da5c01dda9fce6015e444dec", "requests.jsonl": "a36c732a09b8199f2357e824a9cb56d250e7e8bdfc7a7c513602a087b584a053", "stageB_runall.json": "b5ec92e14630290aa530e81482d8c81f2569b7d8c3512654f2d667f6e11e9eb1"}}, "pid": 1636825}
+=== RH SHADOW PIPELINE CLI ===
+Endpoint: http://172.31.20.134:8547
+Readonly-Live Enabled: True
+Output JSONL: /home/ubuntu/ohio_research/exec-shadow-r3-20261015T164900Z/shadow.jsonl
+Max Blocks: 2, Max RPC: 80, Deadline: 180.0s
+Verifying cache and extracting registry from /home/ubuntu/ohio_research/exec-shadow-r3-20261015T164900Z/cache...
+Registry loaded: 9 EXECUTABLE items.
+Executing read-only live checks on Ohio node...
+Onchain binding verified: N=89378200, baseFee=21380000, age=1.0s, runtime_sha256=adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4
+Block 89378200 route 0x70e84845... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0x82513fad... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0x0a0f05cf... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0x71de0dc4... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0xbd33678b... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0xc51434c9... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0xfc23ee4f... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0xbdb50c59... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378200 route 0x3d18f26d... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0x70e84845... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0x82513fad... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0x0a0f05cf... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0x71de0dc4... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0xbd33678b... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0xc51434c9... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0xfc23ee4f... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0xbdb50c59... status=UNKNOWN gross=0 floor=0 would_send=False
+Block 89378265 route 0x3d18f26d... status=UNKNOWN gross=0 floor=0 would_send=False
+Execution complete. Blocks: 2/2. Processed 18 routes. would_send count: 0. status counts: {'UNKNOWN': 18}. stop: COMPLETED.
+RPC budget spent: 23/80, total bytes: 34983, elapsed 11.1s.
+{"exit": 0, "finished_utc": "2026-10-15T16:46:42.107148+00:00"}

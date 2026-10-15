@@ -1028,3 +1028,5 @@
 - 2026-10-15T16:37:11.779801+00:00 T215/T216：SMOKE一次非作者high CLI actual82579/w82571已空退出（worker0B/OUT0/error UNKNOWN，非完成），按一级CLI裁决保守≥15min唯一同档重试scheduler85213至2026-10-15T16:50:10.270000+00:00，不回退/不自动第三次。CREATE元数据34只读=core25+post9，旧余31→core余6/全计超3，安全新预算0已报一级；0新RPC。EXEC R3一级Sonnet。
 
 - 2026-10-15T16:44:12.283701+00:00 T217：生产套利sender SPEC+R2原文行号对照+依赖SHA+只写码原文交一级；选t2用户原文通道（未派码），先裁R8 native_wei两处拒arb与同SHA复用冲突，不绕stage/不重写账。0RPC；EXEC R3验收并实盘只读接续。
+
+- 2026-10-15T16:48:22.653016+00:00 T218 EXEC R3根32SHA/禁删0/66tests0收组件；实盘同SHA cache3+107/目标runtime ownerPM真PASS，2块18路线/23RPC/34983B/exit0，但18全-32601 debug_traceCall不可用，wouldsend0/revert0/经济UNKNOWN。原raw闭合已报一级裁，不动节点/换端点/重跑。SMOKE新预算16:42裁已记46+46+12/日150；独审唯一重试16:50:10仍排。

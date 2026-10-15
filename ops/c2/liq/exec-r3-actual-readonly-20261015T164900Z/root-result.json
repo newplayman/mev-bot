@@ -1,0 +1,8 @@
+{
+  "source_manifest_sha256": "e2c96cb9ca8e771c65f48f5448ccaf64652bd127f3d51e3727dd1b78c907a61b",
+  "manifest_entries": 32,
+  "mismatch": [],
+  "delete_scan": [],
+  "pytest_exit": 0,
+  "stdout": "..................................................................       [100%]\n66 passed in 0.78s\n"
+}
