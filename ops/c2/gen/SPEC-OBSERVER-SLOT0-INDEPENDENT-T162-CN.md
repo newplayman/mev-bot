@@ -1,0 +1,12 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir 自动清理/覆盖重建，产物只追加到新路径；每case OUT/mkdtemp，所有证据open x；不得写guard/supervisor/ENDED/PROCESS-EXIT或完成通知。
+T162 重要独立审计，用户要求一律agy gemini-3.8-flash-high。CWD /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4/worktree，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-independent-g5wczuq6，作者OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4。允许写仅OUT，不改source/tests/旧证据；无RPC/HTTP/SSH/key/sign/send/生产/feed；TMP/pycache/TEST_OUT_DIR均新OUT。8min，先实际META，不全盘扫/不后台。
+候选HEAD55617e09bdaf9907730629118444a3a22e29b781/parent1980a784e7ce133cdc97e992e6a1d5b1b962f50e，sourceSHA1a71e88a5f1de88f6ffca401144dfc99f6fdf47b8efce14e9681daf47543a16c。先实际gitstatus/hash/允许范围/禁删AST调用扫描。作者没REPORT/RESULT，但ROOT-AUTHOR-LAST-TEST.stdout为父真实工具事件摘取，最后9/9含12/12存在，仅作者证据，不称独立。
+唯一功能是process_block：有清算事件则把UniswapWETH/USDC slot0 append到既有MC3，捕捉index解析共享price，删除独立_get_weth_price_usd外层paid ethcall；新last_weth_price字段/fallback。检查同块blocktag、无/单/双事件外层ethcall计数、slot subcall个数、11项market/position offsets、receipt RPC另列/publicnode->drpc不混paid。2500 fallback是否按旧语义且非“实测价格”明确，不能改生产闸/未知规则。
+前台安全复跑原tests/test_observer_slot0_coalesced.py一次，环境TEST_OUT_DIR新OUT、TMPDIR新OUT/tmp/PYTHONPYCACHEPREFIX新OUT/cache，避免默认写作者OUT。脚本先导入ssl/urllib/http再做保持socket类的connect hook，别用socket.socket函数替换。实际stdout+exitcode保存，解析unittest计数/返回码，不硬编码9PASS/12PASS；同scope失败最多机械修probe到新路径、不改test逻辑/source。
+另外独立检查ABI MC3返回slot短/失败/0与病态数据是否保持旧2500fallback，不隐式额外price请求；当总MC3失败/receipt失败，cursor/gap/HB/fields不能伪前进；头clock3行与前一安全scope逐字保留。可以2个源counterexample，不以作者全部测试替差异审。
+费用只凭实际count与source：paid20*(head+logs+block_MC3+bootstrap_MC3+retry+startupExtra)，清算多次不再增加L外层请求；paid gate方法帽不改。固定方案head21600/logs21610/43200MC3/49boot是保守假设，剩余8541次额外调用容量，不能拿条件方案称完整需求可行。receipt不在paid whitelist，公共共享配额另列；slot payload增加字节/408/重试变量R/初始20块追平要说明。余额按本地ledger估算，绝不新增provider精确余额API门槛。关键未知则BLOCKED_COST，不抬日1.9M/$0.57/月/余额阈值。
+交REPORT<=35行/RESULT/probe或runner/完整stdout+exit/sourceSHA与具体证据，所有判词由实际变量计算，未交不得预写完成。可ACCEPT_OPTIMIZATION_SCOPE，仍非生产试跑/全LIVE四验。生产审批留一级/用户。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。

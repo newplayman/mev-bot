@@ -7,7 +7,10 @@
   "model": "agy gemini-3.8-flash-high",
   "utc": "2026-10-15T05:00:13.510978+00:00",
   "deadline_utc": "2026-10-15T05:12:13.510978+00:00",
-  "status": "RUNNING",
+  "status": "PARTIAL_SOURCE_AND_RAW_TESTS_ACCEPTED_INDEPENDENT_PENDING",
   "reason": "new expense reduction scope after head safety scope closed; important direct high",
-  "worker_pid": 67722
+  "worker_pid": 67722,
+  "head": "55617e09bdaf9907730629118444a3a22e29b781",
+  "source_sha256": "1a71e88a5f1de88f6ffca401144dfc99f6fdf47b8efce14e9681daf47543a16c",
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4/ROOT-PARTIAL-REVIEW.json"
 }
