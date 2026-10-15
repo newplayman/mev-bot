@@ -1,0 +1,10 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-a-residual-deadline-r2-ks0pvh12",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-fresh-code-i8qa1fb3/worktree",
+  "base": "60542d6e3d28cc91f4109c0eac876fb1c750daa1",
+  "executor": "existing /root/s1_live_observer_fresh_gate gpt-6-luna high",
+  "scope": "A writer quality round2: residual freshness deadline only",
+  "utc": "2026-10-15T00:26:59.376728+00:00",
+  "wake_watch_pid": 77292,
+  "status": "DISPATCHED_EXISTING_MANAGED_AGENT"
+}
