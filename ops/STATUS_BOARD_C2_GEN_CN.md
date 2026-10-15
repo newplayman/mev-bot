@@ -400,3 +400,5 @@
 - T209：root24行native pause适配8f129bf1已落，独审high87625三例在跑；旧授权用尽/新源未启动/0CU/$0。
 
 - T210：native pause新8f129bf1独立三例通过，新包T210交一级请用户重批；日月成本闸不变，未部署/observer停/0CU/$0。
+
+- T211：T210单次apply真实失败于manifest dict/Path，未启动observer/0公共head/0新增CU/$0，gaps8/cursor不变；1行部署fix+新runid scope报一级，不自动重跑。

@@ -258,3 +258,5 @@
 - T209：[DONE] 一级10:39裁A root已写_pause_state+19/-5=24行，SHA8f129bf1/其它AST同；唯一非作者high87625/87624至10:46:30Z，OUT DATA/observer-native-pause-root-independent-mix1g_r1，生产副本固定三例待验。通过新包重批/不过报一级不再派。0RPC/observer停/旧批准用尽。
 
 - T210：[ESCALATE] 新8f129bf1非作者87625固定三例3/3过，17坏字段+缺文件拒，生产副本SHA未变/禁钩子0。新T210审阅包+manifest+用户重批草稿已齐，旧批准用尽/未部署未启动；0生产RPC/agy0待新批，不扩LIVE资格。
+
+- T211：[ESCALATE] 用户T210单次执行：0RPC preflight过/唯一apply TypeError(dict当bundlePath)/尚未head-gap-cursor-child；收尾实际0CU/$0/seq880/gap8不变/S0两PID hash同，归档保留、不重跑。新scope1行stage_bundle(args.bundle)+新runid+完整_apply隔离集成测试建议已报T211-RULINGS，未派。
