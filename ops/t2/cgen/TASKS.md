@@ -378,3 +378,6 @@
 
 - T248 [PARTIAL-TIER2-EXHAUSTED] 2026-10-15T20:04:25.431814+00:00 档位2/model=gpt-6-luna/effort=xhigh/第2次，830e73687/exit0/892s/40小测保留；完整raw replay→carrier→S0 quote n0未实现，未判运行PASS。
 - T250 [ESCALATE] 2026-10-15T20:04:25.431814+00:00 同任务两档各2未达标，按v3交一级派档位3/model=sonnet-5.5/effort=high/第1次(尚未派)，0新增执行器；冻结包/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t250-tier3-escalation-_3e3vfw0与Tier3草稿已备，原件SHA/正确路径/局部接受/核心残余齐。不得自开第三codex或换模型。
+
+- T250-TIER3 [IN-PROGRESS-BY-T1] 2026-10-15T20:08:00.228606+00:00 档位3/model=sonnet-5.5/effort=high/第1次，一级子代理已申报派出，WT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-t1-scheme-a-t250-sonnet-20261015T200623Z /baseline830 /SPEC046ff765，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t250-tier3-sonnet-out-20261015T200623Z，75min计划21:21:23Z。gen不另派/不提前独审；一级抽核转交后接。
+- T251 [DONE] 2026-10-15T20:08:00.228606+00:00 已只读核WT/HEAD/branch/specSHA，登记第三档外部归属；未新起本线执行器，10541监视在/continuous停。
