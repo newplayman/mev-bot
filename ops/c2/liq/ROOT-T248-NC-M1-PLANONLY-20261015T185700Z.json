@@ -1,0 +1,13 @@
+{
+  "task": "T247",
+  "result": "REJECT_PLAN_ONLY",
+  "pid": 57036,
+  "worker_log_bytes": 9153,
+  "worker_log_sha256": "debd32674abab8f62200c28187085e349c51138c2e3dd2a3896a6835ab911618",
+  "worktree_diff": "empty",
+  "remote_out_exists": false,
+  "required_deliverables_found": 0,
+  "claimed_population": 218,
+  "population_evidence": "UNKNOWN; no source manifest/sample/cache index delivered",
+  "next": "one quality R2 agy2 high; actual read-only measurement; no third automatic retry"
+}

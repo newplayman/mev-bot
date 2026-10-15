@@ -1,0 +1,17 @@
+{
+  "task": "T248",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-nc-m1-r2-20261015T185727Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-NC-M1-ACTUAL-MEASUREMENT-QUALITY-R2-T248-20261015T185727Z.md",
+  "spec_sha256": "016423d1fcc6698ad5ab4533550133bf1bd656c82b9e15894baced44a975f5e7",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-m1-r2-20261015T185727Z/worker.log",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-m1-r2-20261015T185727Z",
+  "amd_out": "/data2/liq-nc-m1-r2-20261015T185727Z",
+  "local_out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-nc-m1-r2-20261015T185727Z/evidence-nc-m1-r2-20261015T185727Z",
+  "deadline_seconds": 1200,
+  "attempt": "only quality R2 after plan-only R1; no automatic R3",
+  "actual_pid": 66818,
+  "launcher_returncode": 0,
+  "start_utc": "2026-10-15T18:57:59.051885+00:00"
+}

@@ -1078,3 +1078,5 @@
 - 2026-10-15T18:35:37.481746+00:00 T241–244：最新用户18:31令取代18:23架构，RH竞争热路径全Rust含签名/提交/回执首读，Python仅异步记账；300/600行限制及Python sender三性能必修作废，T044保留闸参考、不续投。全Rust增量spec T243 SHA771bd204已交一级审，未派码。G2旧作者22270自然结束：52SHA核/7原tests0/实际n1、24仅预检，阶段A未完；合成signed-envelope曾落原输出已单列偏差，安全新版另路径保全。T04525097结束：309SHA/112tests核但资格类未跑，真实CLI正向仍缺资格，已报一级派二轮独审；F3不动。R5研究pilot1738892已退出0：300.742s/56路线全尝试/552评估=548REVERT+3阈下+1UNKNOWN/STALE标签0/wouldsend0；466batch对/1122原文SHA全核。单轮中位9.752s/18路线，不能称新鲜或日收益；R4保留对照。无新agent，0真签发。REPORT-T241至244。
 
 - 2026-10-15T18:48:14.960604+00:00 T245/246/247：统一新agy2 model gemini-3.8-flash+原生effort high，旧入口停用不删；首次52883/log0B不通过，唯一重试53327父进程保留后精确14B响应/SHA8b0dc3dc，根因未定、未抓包验证thinking预算。用户K1定靶已合入G2新稿2b69248e待一级审，PoolGraph/CycleSearch为核心、R5只召回对照、NC不实现。NC-M1已实际起agy2 PID57036至20min检查点，只读30含Top10，AMD/data2/≤3rps；精确派单见DISPATCH-T247，0签发。
+
+- 2026-10-15T18:58:33.594500+00:00 T248：NC-M1 R1 57036退出9153B但仅实施计划，git diff空/远端OUT不存在/五必需产物0；218人口/缓存齐全主张UNKNOWN，REJECT_PLAN_ONLY。唯一质量R2 agy2 model gemini-3.8-flash/effort high actual66818起20min，新唯一/data2/liq-nc-m1-r2-20261015T185727Z；直接执行30含Top10，0签发；若再失败报一级裁不自动第三轮。首个本地包装未产dispatch/worker，已改保留控制父进程，真PID只登记66818。REPORT-T248。
