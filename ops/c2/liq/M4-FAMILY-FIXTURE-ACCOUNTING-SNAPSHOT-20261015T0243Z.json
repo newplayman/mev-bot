@@ -1,0 +1,23 @@
+{
+  "utc": "2026-10-15T02:45:23.205446+00:00",
+  "scope": "M4/G1 family RH 192.168.3.111 only",
+  "previous_observed_calls_lower_bound": 237,
+  "previous_observed_bytes_lower_bound": 21778865,
+  "new_real_attempts": 20,
+  "new_response_bytes": 347954,
+  "observed_calls_lower_bound": 257,
+  "observed_bytes_lower_bound": 22126819,
+  "unverified_prior_reserved_calls": 32,
+  "unverified_prior_reserved_bytes": 45868750,
+  "charge_calls": 289,
+  "charge_bytes": 67995569,
+  "cap_calls": 480,
+  "cap_bytes": 268435456,
+  "remaining_calls_max": 191,
+  "remaining_bytes_max": 200439887,
+  "captures": [
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-stage1-capture-20261015T024147Z",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-stage1-historygate-20261015T024323Z"
+  ],
+  "no_mock_charge": true
+}

@@ -1,0 +1,18 @@
+{
+  "label": "M4-COMPATIBLE-SEED-POPULATION-EXPAND-R1",
+  "stamp": "20261015T024703Z",
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-compatible-population-20261015T024703Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-compatible-population-20261015T024703Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-COMPATIBLE-SEED-POPULATION-EXPAND-R1-20261015T024703Z.md",
+  "wrapper_pid": 66403,
+  "actual_executor_pid": 66410,
+  "start_utc": "2026-10-15T02:47:03.693248+00:00",
+  "deadline_utc": "2026-10-15T03:05:03.693248+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    66414,
+    66415
+  ],
+  "hard_guard_pid": 66416
+}
