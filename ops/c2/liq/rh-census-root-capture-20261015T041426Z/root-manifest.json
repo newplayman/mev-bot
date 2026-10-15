@@ -1,0 +1,27 @@
+{
+  "origin": "R2 partial accepted; ROOT bounded-read mechanical patch + actual capture-only entrypoint",
+  "research_deadline_utc": "2026-10-15T05:40:01.846663Z",
+  "remote_root": "/data2/liq-rh-census-capture-20261015T041426Z",
+  "files": {
+    "root_capture.py": {
+      "sha256": "6ffce520e7bcff98aceda20812ab4505ddeb9391b6aba8b416991983bd5c6547",
+      "bytes": 6179
+    },
+    "native40_registry_subset.json": {
+      "sha256": "ae378cf41ef018386f88f849a1db34f4062aef04cd1ce43dc9b32656face7761",
+      "bytes": 34308
+    },
+    "abi_codec.py": {
+      "sha256": "07f1e68827961f2ea5bfb446a4e73e361b5ae7cd67106682593d0b3d1f2685a2",
+      "bytes": 4136
+    },
+    "safe_rpc_client.py": {
+      "sha256": "fd0b4e7aa72d5eaa3ae30a8e4e4870aa27d3223db57e31db227c1b8bb5f0ae44",
+      "bytes": 16543
+    },
+    "rh_census_engine.py": {
+      "sha256": "5f292181c92b2675f78148682006eb097f4758bd1a9af9cebc2f626a65a8f1b2",
+      "bytes": 50408
+    }
+  }
+}
