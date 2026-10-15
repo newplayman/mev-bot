@@ -938,3 +938,5 @@
 - 2026-10-15T12:08:46.175635+00:00 T178同SHA真实发送机CREATE PF rc2 FAIL_CLOSED：bootstrap60ad5b4d/两资格ACCEPT/77源SHA unchanged、nonce318余额未变；15RPC原件核，余46→31。估算3204112/limit4165346/cost251670205320000wei均帽内，但baseFee20140000→20040000导致prepared60420000>latest3x60120000，超300000拒。0key/flock/账本写/签发；不自动重试/不改钱源，报一级裁。证REPORT-T178与rh-create-real-readonly-20261015T120555Z。
 
 - 2026-10-15T12:15:07.101789+00:00 T179部署预算0RPC核：准备8+签前5–7+提交1+回执q+1+2c+结算5，顺23/本次25；默认1s最坏83（原函数fakeclock实际62receipt读），31不保证全流程；child独立计数非共享31。另精确AST+分支证bal未定义393行，正常nonce319时NameError必UNKNOWN，报一级纳用户t2修。0新RPC余31/T178不重跑。证REPORT-T179/ROOT-T179。
+
+- 2026-10-15T12:18:30.840984+00:00 T180一级12:16已接：费用min+bal待用户t2窄修；只回放T178 raw/0新RPC余31，轮询帽不改，耗尽待家庭对账不重发。M4 58797原9SHA/7mock组件收但准入拒；唯一实现highR2 actual73493/w73486/guards[73498, 73499]/hard73500至2026-10-15T12:36:28.140142+00:00修rate/txhash membership/资源fail-closed/坏hex/mock，0workerRPC，n5/重UNKNOWN。

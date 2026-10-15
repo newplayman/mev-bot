@@ -1,0 +1,49 @@
+{
+  "source_sha_checks": {
+    "CAPTURE-PLAN.json": true,
+    "INVENTORY-INDEX.json": true,
+    "ROOT-RUN.md": true,
+    "collector.py": true,
+    "manifest.json": true,
+    "mock.exit": true,
+    "mock.stderr": true,
+    "mock.stdout": true,
+    "test_collector_mock.py": true
+  },
+  "review_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-admission-20261015T115616Z/evidence-20261015T115616Z",
+  "mock_exit": 0,
+  "review_original_r1": "rate+status/hash rejects, other component acceptance partial only",
+  "root_additional_rejections": [
+    "resource failure except pass",
+    "receipt lacks header txhash membership",
+    "nonce/balance startswith0x only",
+    "mock headers/tx hashes invalid hex",
+    "inventory old5 hex wrong"
+  ],
+  "real_collection_started": false,
+  "new_RPC": 0,
+  "G1_n": 5,
+  "heavy": "UNKNOWN",
+  "next_dispatch": {
+    "task": "T180",
+    "label": "M4-PARENT26-CAPTURE-STRICT-REPAIR-R2",
+    "model": "gemini-3.8-flash-high",
+    "reason": "原medium作者R1经high非作者拒数据准入；唯一质量R2，不是额外全审",
+    "actual_executor_pid": 73493,
+    "wrapper_pid": 73486,
+    "launcher_pid": 73485,
+    "guards": [
+      73498,
+      73499
+    ],
+    "hard_guard_pid": 73500,
+    "safe_ps": "73493 73486 /Users/bendu/.local/bin/agy\n",
+    "deadline_utc": "2026-10-15T12:36:28.140142+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-strict-r2-20261015T121828Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-strict-r2-20261015T121828Z/evidence-20261015T121828Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-parent26-strict-r2-20261015T121828Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-PARENT26-CAPTURE-STRICT-REPAIR-R2-20261015T121828Z.md",
+    "worker_rpc_budget": 0,
+    "family_aggregate_rps_max": 3
+  }
+}
