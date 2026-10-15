@@ -182,3 +182,5 @@
 - T171 2026-10-15T06:03:01.280500+00:00 [DONE] 25569五反例actualexit0核实，689e组件拒准入，report A期望pending/linecount纠偏。原作者第二最终质量high28800/supervisor28796在跑至06:08:29Z，OUT observer-pending-store-r2-code-x5814guz，只2文件/单槽0网络/不接observer与生产/R5和24未动。
 
 - T172 2026-10-15T06:10:58.594372+00:00 [DONE] R2作者timeout/后16测过，两作者轮PARTIAL收口；root26行delta收紧+实际16过，冻结e827c3fd/1e48/clean。独立high35148/supervisor35147至06:14:23Z，OUT observer-pending-r2-independent-9ffzjjji，单槽组件未接observer/生产/R5与24未动。
+
+- T173 2026-10-15T06:17:30.740896+00:00 [DONE] 35148原16/2case过，另2case property调用错；root机械复跑2/2过有限收口。21行block绑定root反例旧接受→新拒/17测过，冻结7512/496c。窄独审high39954/supervisor39953至06:19:54Z，OUT observer-pending-block-bind-independent-0g0htfew，单槽不接observer/生产/R5和24未动。
