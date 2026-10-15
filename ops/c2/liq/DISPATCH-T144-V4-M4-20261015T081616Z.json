@@ -1,0 +1,36 @@
+[
+  {
+    "label": "RH-V4-ACTUAL-RESUME-ENTRYPOINT-QUALITY-R2",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 51070,
+    "wrapper_pid": 51060,
+    "guards": [
+      51075,
+      51076
+    ],
+    "hard_guard_pid": 51077,
+    "deadline_utc": "2026-10-15T08:34:18.422653+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v4-actual-resume-r2-20261015T081616Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v4-actual-resume-r2-20261015T081616Z/evidence-20261015T081616Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v4-actual-resume-r2-20261015T081616Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-V4-ACTUAL-RESUME-ENTRYPOINT-QUALITY-R2-20261015T081616Z.md",
+    "rpc_budget": 0
+  },
+  {
+    "label": "M4-FIRST2-RAW-PACKET-INDEPENDENT-HIGH-R1",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 51120,
+    "wrapper_pid": 51106,
+    "guards": [
+      51132,
+      51133
+    ],
+    "hard_guard_pid": 51134,
+    "deadline_utc": "2026-10-15T08:34:19.582239+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-first2-independent-20261015T081616Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-first2-independent-20261015T081616Z/evidence-20261015T081616Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-first2-independent-20261015T081616Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FIRST2-RAW-PACKET-INDEPENDENT-HIGH-R1-20261015T081616Z.md",
+    "rpc_budget": 0
+  }
+]

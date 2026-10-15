@@ -1,0 +1,19 @@
+{
+  "label": "RH-HISTORICAL-DAY-REBUILD-NARROW-R1",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "一级07:41准原资金作者历史日重建收紧窄修；非研究模拟例外",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HISTORICAL-DAY-REBUILD-NARROW-R1-20261015T074244Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z",
+  "new_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-historical-rebuild-20261015T074244Z",
+  "worker_rpc_budget": 0,
+  "sender_remaining": 46,
+  "launcher_pid": 16397,
+  "actual_executor_pid": 16398,
+  "start_utc": "2026-10-15T07:42:44.178620+00:00",
+  "deadline_utc": "2026-10-15T08:00:44.178620+00:00",
+  "exit_guard_pid": 16399,
+  "deadline_guard_pid": 16400
+}

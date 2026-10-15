@@ -1,0 +1,40 @@
+[
+  {
+    "label": "RH-V4-LARGE-SPAN-PREP-CONTROLPLANE-RETRY",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 27119,
+    "wrapper_pid": 27112,
+    "guards": [
+      27123,
+      27124
+    ],
+    "hard_guard_pid": 27125,
+    "deadline_utc": "2026-10-15T08:12:41.537194+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v4-resume-controlplane-retry-20261015T075438Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v4-resume-controlplane-retry-20261015T075438Z/evidence-20261015T075438Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v4-resume-controlplane-retry-20261015T075438Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-V4-LARGE-SPAN-PREP-CONTROLPLANE-RETRY-20261015T075438Z.md",
+    "rpc_budget": 0,
+    "project_socket_guard": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z/socket-guard",
+    "reason": "root控制面隔离误伤唯一同档retry"
+  },
+  {
+    "label": "M4-FIRST2-REAL-PACKET-ONLY-QUALITY-R2",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 27172,
+    "wrapper_pid": 27156,
+    "guards": [
+      27176,
+      27177
+    ],
+    "hard_guard_pid": 27178,
+    "deadline_utc": "2026-10-15T08:12:43.050973+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-first2-packet-r2-20261015T075438Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-first2-packet-r2-20261015T075438Z/evidence-20261015T075438Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-first2-packet-r2-20261015T075438Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FIRST2-REAL-PACKET-ONLY-QUALITY-R2-20261015T075438Z.md",
+    "rpc_budget": 0,
+    "project_socket_guard": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z/socket-guard",
+    "reason": "原M4首轮20min无新packet，唯一质量R2先2真block"
+  }
+]

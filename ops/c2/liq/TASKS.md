@@ -810,3 +810,21 @@
 - 2026-10-15T07:29:59.486853+00:00 T142 M4-REAL15-RAW-TO-75D2-REPLAY-BUNDLE-R1 high实际5439/wrapper5423/guards[5443, 5444]/hard5445至2026-10-15T07:48:02.587712+00:00；真实761raw全核后新组包阶段，0RPC/SSH不改引擎，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real15-replay-bundle-20261015T072959Z。
 
 - 2026-10-15T07:38:13.032673+00:00 T142：M4真15raw761pre/post/SHA/id/bytes全同0差，14.010MB/累计1230calls85580015B；新同75d2组包high5439(w5423/guards5443,5444/hard5445)至07:48:02，G1仍n4<20。身份按原07:28SIGALRM退2，470843历史键≠目标全解析：根真实12911V4target仅1643匹配/11268缺，报告COMPLETED拒。UTC R2 86441核19SHA/原test0组件收，CLI语义CASE1因URLError退化；发现两次worker未mock eth_chainId越界网络尝试(status0/noresponse)，事件LIQ-UTC-WORKER-NET-20261015，保守2/48剩46/发送机0。历史日timestamp+latest参数缺口与raw缓存补采预算NEED-T1，不改冻结钱源/不新luna。cash93553原窗；模型2<=4。REPORT-T142证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t142-m4-and-identity-20261015T0734Z。
+
+- 2026-10-15T07:42:44.153726+00:00 T143 RH-HISTORICAL-DAY-REBUILD-NARROW-R1 原luna high唯一UUID续作实际16398/launcher16397/guards16399,16400至2026-10-15T08:00:44.178620+00:00，一级07:41准历史日固定block/noncefee归日/家庭与sender46分账收紧修复；worker0RPC/SSH，Python socket+外部网络CLI已实际拦截；改后high独审再真readonly。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z。
+
+- 2026-10-15T07:46:28.730832+00:00 T143 RH-V4-IDENTITY-LARGE-SPAN-RESUME-PREP-R1 high实际19142/wrapper19135/guards[19146, 19147]/hard19148至2026-10-15T08:04:28.726784+00:00；一级07:41大段Initialize与真实target补齐，原账不reset/新data2，0workerRPC/SSH/Python socket硬拦截，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v4-resume-20261015T074625Z。
+
+- 2026-10-15T07:54:41.540848+00:00 T143 RH-V4-LARGE-SPAN-PREP-CONTROLPLANE-RETRY high实际27119/wrapper27112/guards[27123, 27124]/hard27125至2026-10-15T08:12:41.537194+00:00；root控制面隔离误伤唯一同档retry。项目tests强socket拦截、模型控制面不注入PYTHONPATH；worker0RPC/SSH，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v4-resume-controlplane-retry-20261015T075438Z。
+
+- 2026-10-15T07:54:43.055542+00:00 T143 M4-FIRST2-REAL-PACKET-ONLY-QUALITY-R2 high实际27172/wrapper27156/guards[27176, 27177]/hard27178至2026-10-15T08:12:43.050973+00:00；原M4首轮20min无新packet，唯一质量R2先2真block。项目tests强socket拦截、模型控制面不注入PYTHONPATH；worker0RPC/SSH，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-first2-packet-r2-20261015T075438Z。
+
+- 2026-10-15T08:06:04.315858+00:00 T144 历史日钱账非作者high实际39427/wrapper39414/guards[39434, 39435]/hard39436至2026-10-15T08:24:04.311070+00:00，真SOURCE35/FINAL2 1687全同后，0RPC/SSH/测试socket拦；基线+fee+历史carry/来源分账反例，候选与实际预飞分离，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/historical-independent-20261015T080601Z。
+
+- 2026-10-15T08:13:53.354288+00:00 T144 T036四阻断原luna high 47969 / wrapper 47968，原因=签发/部署代码仅luna，原UUID续作；截止2026-10-15T08:31:53.269478+00:00；剩46真实RPC归root，worker0RPC；修后B第2轮high+同SHA真实readonly，A签名字节保护不降级。旧SHA high39427已仅TERM模型撤回，旧日志保留，不算新版本第2轮。cashflow接收合约口径一级作废，不再重跑，已核自己PID3530381自然退出。
+
+- 2026-10-15T08:16:18.422653+00:00 T144 RH-V4-ACTUAL-RESUME-ENTRYPOINT-QUALITY-R2 agy flash-high actual51070/wrapper51060 deadline2026-10-15T08:34:18.422653+00:00；原因=上一轮实际运行入口空跑，唯一质量R2；worker0RPC/SSH/socketguard项目隔离，禁止删除/宽ps，根后亲起。
+
+- 2026-10-15T08:16:19.582239+00:00 T144 M4-FIRST2-RAW-PACKET-INDEPENDENT-HIGH-R1 agy flash-high actual51120/wrapper51106 deadline2026-10-15T08:34:19.582239+00:00；原因=用户/一级规定非作者high；新2packet首次C核；worker0RPC/SSH/socketguard项目隔离，禁止删除/宽ps，根后亲起。
+
+- 2026-10-15T08:17:39.192418+00:00 T144验收闭合：V4 27119 SHA11同/禁删0但main空跑拒收→R2 51070；M4两包preflight0未实测→C独审51120；T036原luna47969一次四修；安全实际3(1luna2agy)≤4。现金流接收合约口径依一级08:15作废不续，未派C5；官方feed计划结束不自动重启；G1新10/16 12Z n20/5重块/p50≤5/p95≤10；报告T144，T143为作者历史修复报告原留。

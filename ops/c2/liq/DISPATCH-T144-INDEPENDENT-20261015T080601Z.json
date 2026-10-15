@@ -1,0 +1,18 @@
+{
+  "label": "RH-HISTORICAL-DAY-REBUILD-INDEPENDENT-HIGH-R1",
+  "actual_executor_pid": 39427,
+  "wrapper_pid": 39414,
+  "guards": [
+    39434,
+    39435
+  ],
+  "hard_guard_pid": 39436,
+  "model": "gemini-3.8-flash-high",
+  "deadline_utc": "2026-10-15T08:24:04.311070+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-historical-independent-20261015T080601Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-historical-independent-20261015T080601Z/evidence-20261015T080601Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/historical-independent-20261015T080601Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HISTORICAL-DAY-REBUILD-INDEPENDENT-HIGH-R1-20261015T080601Z.md",
+  "rpc_budget": 0,
+  "candidate_review": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z/delivery-final-r2-20261015T075603Z-2f0f1e3b/candidate-review-copy"
+}

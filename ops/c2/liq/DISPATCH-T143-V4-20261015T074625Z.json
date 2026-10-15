@@ -1,0 +1,19 @@
+{
+  "label": "RH-V4-IDENTITY-LARGE-SPAN-RESUME-PREP-R1",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 19142,
+  "wrapper_pid": 19135,
+  "guards": [
+    19146,
+    19147
+  ],
+  "hard_guard_pid": 19148,
+  "deadline_utc": "2026-10-15T08:04:28.726784+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v4-resume-20261015T074625Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v4-resume-20261015T074625Z/evidence-20261015T074625Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v4-resume-20261015T074625Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-V4-IDENTITY-LARGE-SPAN-RESUME-PREP-R1-20261015T074625Z.md",
+  "rpc_budget": 0,
+  "socket_guard": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z/socket-guard",
+  "reason": "一级07:41裁V4真实目标补齐，新有限续跑数据工程准备"
+}

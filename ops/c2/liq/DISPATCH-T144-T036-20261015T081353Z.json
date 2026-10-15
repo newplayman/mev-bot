@@ -1,0 +1,19 @@
+{
+  "label": "RH-T036-FOUR-BLOCKERS-NARROW-R2",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "一级08:15四项真实签发/部署阻断窄修，原UUID单作者",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T036-FOUR-BLOCKERS-NARROW-R2-20261015T081353Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t036-four-fix-20261015T081353Z",
+  "new_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t036-four-fix-20261015T081353Z",
+  "worker_rpc_budget": 0,
+  "sender_remaining": 46,
+  "launcher_pid": 47968,
+  "actual_executor_pid": 47969,
+  "start_utc": "2026-10-15T08:13:53.269478+00:00",
+  "deadline_utc": "2026-10-15T08:31:53.269478+00:00",
+  "exit_guard_pid": 47970,
+  "deadline_guard_pid": 47971
+}
