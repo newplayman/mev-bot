@@ -1,0 +1,23 @@
+{
+  "schema": "m4_family_fixture_verified_accounting_snapshot",
+  "utc": "2026-10-15T00:11:39.193834+00:00",
+  "authority": "一级23:55Z，仅家庭M4/G1",
+  "pre_requests": 18,
+  "post_responses": 18,
+  "unresolved_attempts": [],
+  "new_calls": 18,
+  "new_response_bytes": 465410,
+  "observed_total_calls": 226,
+  "observed_response_lower_bound": 21705524,
+  "conservative_total_call_charge": 258,
+  "conservative_total_byte_charge": 67574274,
+  "global_call_cap": 480,
+  "global_byte_cap": 268435456,
+  "single_response_cap": 16777216,
+  "global_max_rps": 5,
+  "raw_source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-family-collect-20261014T235541Z/evidence-20261014T235541Z",
+  "source_pre_ledger_sha256": "db87bdaa5298e0c35247be0d21607294c51cc299c16b695a8dc85c688dd8c3dc",
+  "source_post_ledger_sha256": "c814573607f7a2aa6b2664581b7d6e9a704490fe6a1f28c5095bbde511c694a2",
+  "new_network_job_may_start": false,
+  "reason": "R1 resume not accepted; R2 safety repair in progress"
+}

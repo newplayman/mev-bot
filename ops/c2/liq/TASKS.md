@@ -678,3 +678,9 @@
 - 2026-10-14T23:59:25.998642+00:00 T100：49928真实独审R2交13SHA与AMD原replay0，RLP-data900B强绑定/改1byte反例/deadline+60核，首历史quote/testsign冻结组件接受，不RH生产资格。新R3计时独审medium58094至00:16，53904/56324继续，快照3≤4；新fixture帽480/256MiB仅collector，新审核RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t100-replay-proof-intake-20261014T235925Z/intake.json。
 
 - T099在跑数补正：intake.json当次safe_ps仅53904/56324，49928采样间已退，故该快照实际2，原3口径已修；T100补核其交付并新派58094后当前快照3。
+
+- 2026-10-15T00:06:55.653153+00:00 M4-FAMILY-COLLECTOR-RESUME-SAFE-R2 agy high唯一qualityR2：56324原18raw/465410B/18pre-post部分接受，原resume无timeout/nice/startticks/单实例且会复取/覆写，预算恢复漏pre/下一body可超全帽→不能root起。新R2 actual63432/wrapper63426/guards[63436, 63437]/hard63438至2026-10-15T00:24:55.653153+00:00，只修+mock0RPC，保留226observed/258charge与新480/256MiB，不动钱/引擎；dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-family-collector-r2-20261015T000655Z/dispatch.json。
+
+- 2026-10-15T00:11:39.193834+00:00 T101/T102：旧CHECK去重。R1采集18pre/post+18SHA/465410B核，226观察/258charge；旧resume不安全不启动→唯一high63432修至00:24。旧包216SHA部分冻结、预算算术/模板不足不三轮。58094新span独审4SHA/exit0组件接受，AMD n1/有效0不判G1；根已备新ef2353c7受限i4i功能包11文件18.2MB，AGENTS§5节点角色准入交一级，未节点执行。当前模型1≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t101-t102-intake-20261015T001139Z/intake.json。
+
+- 2026-10-15T00:12:20.951459+00:00 T101补核：53904旧18min CHECK为已退且两轮部分验收任务，本轮已收口，不重派第三轮；collector63432新R2仍在跑，与旧提醒分开。

@@ -184,3 +184,5 @@
 - 2026-10-14T23:57:14.847371+00:00 T099：一级23:55新家庭M4帽480/256MiB/单16MiB/5rps已写预算JSON，旧观察208不reset/未审余量保守预留，collector medium56324先<=40checkpoint00:13。native40 canonical40行/40不同hash已root核；49941 R3单span1.585734ms/AMD n1/有效0，manifest224核。两旧CHECK去重，49928/53904仍0RPC，模型2≤4（当次快照，49928已退）。
 
 - 2026-10-14T23:59:25.998642+00:00 T100：49928真实独审R2交13SHA与AMD原replay0，RLP-data900B强绑定/改1byte反例/deadline+60核，首历史quote/testsign冻结组件接受，不RH生产资格。新R3计时独审medium58094至00:16，53904/56324继续，快照3≤4；新fixture帽480/256MiB仅collector，新审核RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t100-replay-proof-intake-20261014T235925Z/intake.json。
+
+- 2026-10-15T00:11:39.193834+00:00 T101/T102：旧CHECK去重。R1采集18pre/post+18SHA/465410B核，226观察/258charge；旧resume不安全不启动→唯一high63432修至00:24。旧包216SHA部分冻结、预算算术/模板不足不三轮。58094新span独审4SHA/exit0组件接受，AMD n1/有效0不判G1；根已备新ef2353c7受限i4i功能包11文件18.2MB，AGENTS§5节点角色准入交一级，未节点执行。当前模型1≤4/RPC0，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t101-t102-intake-20261015T001139Z/intake.json。
