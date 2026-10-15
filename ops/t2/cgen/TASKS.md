@@ -128,3 +128,5 @@
 - T144 2026-10-15T01:51:07.404851+00:00 [ESCALATE] root真stage56/b158 constructor exit2缺crashstate/0RPCkeysignsend；prep两轮PARTIAL后29行机械核；plan26103六SHA接受、3/6/30与权限等拒，纠正稿/5行裁决已落。R5最后209/300、dry24未用，新机observer停无重启。
 
 - T145在途 2026-10-15T01:52:08.880002+00:00 agy flash-medium 31367/guard31365/wake31366新scope真实_submit物理调用表/健康H后时序与24预算条件表达式，0RPC/key/sign/send/源码修改，本线1不占RH/不新Codex，截止2026-10-15T01:58:39.959275+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-fullsubmit-call-trace-qv497dtr；不是第三同spec计划轮。
+
+- T146 2026-10-15T01:53:00.749234+00:00 [DONE] 一级T144同意1–4已登记，生产observer设计审与用户付费试跑分开；24预算待上界验收再用。T145 agy31367实际alive=True，截止01:58:39Z，单槽，不重复派活/R5未动。
