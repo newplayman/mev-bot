@@ -1,0 +1,19 @@
+{
+  "label": "RH-CENSUS-DEDUP-POOL-IDENTITY-RECOVERY-R1",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-pool-identity-20261015T051754Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-pool-identity-20261015T051754Z/evidence-20261015T051754Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-census-pool-identity-20261015T051754Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-DEDUP-POOL-IDENTITY-RECOVERY-R1-20261015T051754Z.md",
+  "start_utc": "2026-10-15T05:17:54.714720+00:00",
+  "deadline_utc": "2026-10-15T05:29:54.714720+00:00",
+  "actual_executor_pid": 84399,
+  "wrapper_pid": 84379,
+  "guards": [
+    84403,
+    84404
+  ],
+  "hard_guard_pid": 84405,
+  "rpc_budget": 0,
+  "root_first_a_stage_expected": "2026-10-15T05:22:54.714720+00:00"
+}

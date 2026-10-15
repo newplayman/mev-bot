@@ -1,0 +1,18 @@
+{
+  "label": "RH-POOL-UNIVERSE-TOKEN-HOOK-RISK-PREP-R1",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-pool-token-hook-risk-20261015T051934Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-pool-token-hook-risk-20261015T051934Z/evidence-20261015T051934Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-pool-token-hook-risk-20261015T051934Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-POOL-UNIVERSE-TOKEN-HOOK-RISK-PREP-R1-20261015T051934Z.md",
+  "start_utc": "2026-10-15T05:19:34.599623+00:00",
+  "deadline_utc": "2026-10-15T05:37:34.599623+00:00",
+  "actual_executor_pid": 86681,
+  "wrapper_pid": 86668,
+  "guards": [
+    86686,
+    86687
+  ],
+  "hard_guard_pid": 86688,
+  "rpc_budget": 0
+}
