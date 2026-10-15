@@ -390,3 +390,5 @@
 - T204：S1 trace首轮fixture字段缺/预算UNKNOWN，high61134第二轮只修隔离fixture，不改sender/不花24；observer停待用户批试跑。
 
 - T205：预算trace两轮PARTIAL收口/完整上界UNKNOWN/24封存；controller离线14/14已过，真实输入恢复与付费试跑待用户本人批，observer停，当前agy0。
+
+- T206：授权试跑只读核发现native pause schema不符，未启动/0CU/$0，observer仍停/gaps8；离线diag medium75840单槽在跑，需新scope裁决。

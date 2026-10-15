@@ -248,3 +248,5 @@
 - T204：[BLOCKED] 修后trace57576实因自造fixture缺rpc_endpoints/oracle，未到readonly，sign/send=-1应UNKNOWN，拒real barrier/零请求全预算判词。第二质量high61134/61133至10:20:31Z，OUT DATA/s1-post-routefix-trace-r2-dhvb7r6x，只修fixture不修钱码，2轮封顶/24封存/0生产RPC。
 
 - T205：[BLOCKED] 修后trace第二61134 probe exit1/局部0请求，fixture缺chain_id与cache monitor状态，原gate拒；全预算UNKNOWN/24不动。两轮PARTIAL收口不第三同spec、不改钱码。controller14/14与assembler6fixture保留；试跑用户待批/observer停，本线agy0不凑数。
+
+- T206：[ESCALATE] 用户10:22单次试跑先0RPC只读核，native gate顶层schema不符，遵约未apply/未启动；0新增CU/$/gap/PID，原账880/估算$9.997804有效。仅离线diag medium75840/75831至10:31:11Z，OUT DATA/observer-native-pause-schema-diag-diwl2ede，不改controller/不自重跑。
