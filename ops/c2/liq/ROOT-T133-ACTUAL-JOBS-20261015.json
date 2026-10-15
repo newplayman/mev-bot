@@ -1,0 +1,17 @@
+{
+  "utc": "2026-10-15T06:00:32.084048+00:00",
+  "funding_rpc_budget": 48,
+  "funding_rate_rps": 2,
+  "funding_new_rpc_executed": 0,
+  "model_pids": [
+    17580,
+    19806,
+    21142
+  ],
+  "family_actual_pid": 2877195,
+  "family_startticks": "42635259",
+  "family_root_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-universe-rpc-timeout-adaptive-20261015T054808Z",
+  "stageB_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-census-alllog-snapshot-20261015T055917Z",
+  "m4_four_result_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-four-proofpaths-20261015T054750Z",
+  "g1_qualified_n": 1
+}

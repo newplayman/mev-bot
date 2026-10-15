@@ -1,0 +1,12 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试mkdtemp/Rustkeep。禁宽ps/args/cmdline/environ/pgrep-f，仅已知PID安全字段。0真实key读/签/发/部署，禁取放生产wallet锁/改LIVE/STOP/AGENTS/节点~/rh/nitro/生产服务；不新开任何official或relay feed，不向t2发送批次指令。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+RH-UTC-REBUILD-48CAP-NARROW-R2 原luna high同UUID01a13b70-334d-7e31-b459-41195823c178，一级05:30准完整同SHA readonly48logical含日重建、<=2rps，现独审R1已41/41组件通过，需唯一质量R2窄修旧4call硬码。worker0RPC/SSH/key/生产锁账/签发，原auth5358与资金帽不动。新candidate=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-utc-rebuild-48cap-20261015T054611Z，只新copy，不改原UTC包/审查快照。OUT=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-cap-narrow-20261015T054611Z，最多12min，仅此参数/派生SHA和对应测试，不重写整个ledger。
+基线=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-utc-rebuild-native-20261015T051013Z，root核145source/720delivery，native_rebuild149e76018d551421f4d4715e49cbd49e2f344cf0e8d0d9600772c665c83cf570。非作者high99228原41counter stdout/exit0+snapshot全部在/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc-rebuild-independent-20261015T053025Z/evidence-20261015T053025Z。其明确阻断native_ledger_rebuild.py L49 new_rpc_count>4，虽然05:30授权已48；模板UNIQUE-ID需root另填，不是扩大真钱auth。
+只把重建程序新增预算校验改成48封顶(整数拒bool/负数/计数不等仍拒)，每真实新增record不得标old绕上限；全路径外层运输48/2rps由readonlyharness统一enforce，程序每日日proof的raw新增标记校验不能冒总全路径已执行。native_wei.rebuild程序SHA/nativeconfig派生SHA随之正确重绑，source/runtime/init/R2auth/window/nonce/B/strictARB/wei帽/锁/路由都逐字保留。缺sender史交易>48即停，别扩帽。包内oldPLAN4更新为48预算参数并说明全路径global，其他逻辑不改。
+同SHA回归原33+费用25相关套件，5call旧拒例应调整新边界48/49，额外测负数/bool/newrecords数与reported不等，stdoutstderr退出原件保留；不为了Pass删负例。生成新programSHA/新完整source/config/逐键diff/manifest+完整可review副本。每个历史proof仍programSHA一致+跨日carryfee不reset，程序换SHA不准把已生产账本重置(尚无生产账本)。旧dayproof测试数据用原sourceinputs重建同新programSHA，不手改fee/日期/账。
+报告<=25行+真实newSHA，0真预飞；后非作者high唯一R2复核+root同SHA真正readonly<=48/2rps再一级。首5min落最小code/diff，禁止全仓通读与大段无关输出。

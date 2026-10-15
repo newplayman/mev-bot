@@ -1,0 +1,16 @@
+{
+  "label": "RH-UTC-REBUILD-48CAP-NARROW-R2",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "\u4e00\u7ea705:30\u65b048\u9884\u7b97\u4e0e\u72ec\u5ba141counter\u786e\u8ba4\u4ec5\u65e74\u786c\u7801\u963b\u65ad\uff0c\u539f\u8d44\u91d1\u4f5c\u8005\u552f\u4e00R2\u7a84\u4fee",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC-REBUILD-48CAP-NARROW-R2-20261015T054611Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-cap-narrow-20261015T054611Z",
+  "launcher_pid": 15527,
+  "actual_executor_pid": 15528,
+  "start_utc": "2026-10-15T05:46:11.982133+00:00",
+  "deadline_utc": "2026-10-15T06:04:11.982133+00:00",
+  "exit_guard_pid": 15529,
+  "deadline_guard_pid": 15530
+}

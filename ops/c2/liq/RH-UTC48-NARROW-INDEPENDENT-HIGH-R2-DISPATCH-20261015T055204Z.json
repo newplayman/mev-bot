@@ -1,0 +1,30 @@
+{
+  "label": "RH-UTC48-NARROW-INDEPENDENT-HIGH-R2",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-independent-20261015T055204Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-independent-20261015T055204Z/evidence-20261015T055204Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-independent-20261015T055204Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-NARROW-INDEPENDENT-HIGH-R2-20261015T055204Z.md",
+  "start_utc": "2026-10-15T05:52:04.966721+00:00",
+  "deadline_utc": "2026-10-15T06:10:04.966721+00:00",
+  "actual_executor_pid": 19806,
+  "wrapper_pid": 19794,
+  "guards": [
+    19813,
+    19814
+  ],
+  "hard_guard_pid": 19815,
+  "rpc_budget": 0,
+  "root_source_checks": {
+    "SOURCE-MANIFEST-48CAP-R2.json": {
+      "sha256": "af8f76ec66c65bc7b76d8ef161341d17679fab5962ea89d1aaa9c9b5b0a55e16",
+      "n": 21,
+      "bad": []
+    },
+    "DELIVERY-SHA256-48CAP-R2.json": {
+      "sha256": "544408ee8d9143e307da346da7b102501bef338b4de9427630182b3ad6d59411",
+      "n": 996,
+      "bad": []
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "label": "M4-FOUR-MISSING-PARENT-FIELDS-PREP-R1",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-missing-parent-20261015T055355Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-missing-parent-20261015T055355Z/evidence-20261015T055355Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-missing-parent-20261015T055355Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FOUR-MISSING-PARENT-FIELDS-PREP-R1-20261015T055355Z.md",
+  "start_utc": "2026-10-15T05:53:55.463969+00:00",
+  "deadline_utc": "2026-10-15T06:11:55.463969+00:00",
+  "actual_executor_pid": 21142,
+  "wrapper_pid": 21129,
+  "guards": [
+    21154,
+    21155
+  ],
+  "hard_guard_pid": 21156,
+  "rpc_budget": 0
+}

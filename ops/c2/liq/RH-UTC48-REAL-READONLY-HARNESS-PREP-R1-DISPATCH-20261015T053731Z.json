@@ -1,0 +1,18 @@
+{
+  "label": "RH-UTC48-REAL-READONLY-HARNESS-PREP-R1",
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-preflight-prep-20261015T053731Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-preflight-prep-20261015T053731Z/evidence-20261015T053731Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-preflight-prep-20261015T053731Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-REAL-READONLY-HARNESS-PREP-R1-20261015T053731Z.md",
+  "start_utc": "2026-10-15T05:37:31.489469+00:00",
+  "deadline_utc": "2026-10-15T05:55:31.489469+00:00",
+  "actual_executor_pid": 8239,
+  "wrapper_pid": 8231,
+  "guards": [
+    8245,
+    8246
+  ],
+  "hard_guard_pid": 8247,
+  "rpc_budget": 0
+}

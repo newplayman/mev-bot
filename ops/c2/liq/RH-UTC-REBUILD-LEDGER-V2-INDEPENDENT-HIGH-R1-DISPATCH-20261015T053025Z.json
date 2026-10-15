@@ -1,0 +1,30 @@
+{
+  "label": "RH-UTC-REBUILD-LEDGER-V2-INDEPENDENT-HIGH-R1",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc-rebuild-independent-20261015T053025Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc-rebuild-independent-20261015T053025Z/evidence-20261015T053025Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc-rebuild-independent-20261015T053025Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC-REBUILD-LEDGER-V2-INDEPENDENT-HIGH-R1-20261015T053025Z.md",
+  "start_utc": "2026-10-15T05:30:25.484031+00:00",
+  "deadline_utc": "2026-10-15T05:48:25.484031+00:00",
+  "actual_executor_pid": 99228,
+  "wrapper_pid": 99220,
+  "guards": [
+    99233,
+    99234
+  ],
+  "hard_guard_pid": 99235,
+  "rpc_budget": 0,
+  "root_verified_source_manifest": {
+    "SOURCE-MANIFEST-UTC-R1-R3.json": {
+      "sha256": "f074e1e6440cb6db3cc9197ea564b82d25b84a8d246170b1b1a3c66dba887ebd",
+      "files": 145,
+      "mismatches": []
+    },
+    "DELIVERY-SHA256-UTC-R1-R3.json": {
+      "sha256": "a7f180cc2d3fe83ce8c022740721c6f9d20a496a0f280e06d5cfd0d690644857",
+      "files": 720,
+      "mismatches": []
+    }
+  }
+}

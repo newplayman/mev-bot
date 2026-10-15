@@ -1,0 +1,19 @@
+{
+  "label": "RH-UTC48-REAL-READONLY-HARNESS-PREP-R1-RETRY",
+  "model": "gemini-3.8-flash-medium",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-preflight-retry-20261015T054859Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-utc48-preflight-retry-20261015T054859Z/evidence-20261015T054859Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-preflight-retry-20261015T054859Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-UTC48-REAL-READONLY-HARNESS-PREP-R1-RETRY-20261015T054859Z.md",
+  "start_utc": "2026-10-15T05:48:59.098244+00:00",
+  "deadline_utc": "2026-10-15T06:06:59.098244+00:00",
+  "actual_executor_pid": 17580,
+  "wrapper_pid": 17572,
+  "guards": [
+    17585,
+    17586
+  ],
+  "hard_guard_pid": 17587,
+  "rpc_budget": 0,
+  "reason": "\u9996\u8f6eSSL\u65ad\u8fde0\u4ef6\uff0c\u540c\u6863\u552f\u4e00\u91cd\u6d3e\uff0creadonlyprep\u975e\u7b7e\u53d1\u4ee3\u7801"
+}
