@@ -320,3 +320,10 @@
 - T227：[ESCALATE] 2026-10-15T16:10:00.094086+00:00 按16:06起草validator窄修用户t2原话已交一级，限fresh_gate+两测试/五反例翻转/topic2正确/mkdtemp留存；无sender.py或桥改动，不下t2执行令。
 
 - T229：[ESCALATE] t2T228 d2b8d96f3仅3文件/主sender不变，root5旧反例翻转拒/结构基线仍过/5ABI哈希吻合/禁删调用0。作者8+3通过但全112有1fail1err如实保留；MCP2次429无审查交付，未发第三请求/不退codex，固定capsule已备报一级定路，worker0/0生产RPC。
+
+- T230：[IN-PROGRESS] 2026-10-15T16:36:25.766662+00:00 按T1F16:30裁决，标准agy-task CLI flash-high同账号实际worker84097/独立guard84099已一次提交；cap已加553基线两指定测试固定driver/仅新本地31337 Anvil，0生产RPC。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-t230-cli-review-1q0k1z0c。超时420s；仅CLI429/断连准隔≥15min重试一次，其他不自动多轮。T226不动，observer/sender停。
+
+- T226 [SUPERSEDED] 2026-10-15T16:42:55.682869+00:00 一级16:37令A作废，保留原文件不实施；改优先10/08前100召回。
+
+- T230 [DONE] 2026-10-15T16:44:52.004850+00:00 非作者high89517/141.645s完整交付，553两测试复现1fail1err，原窄修接受；报告熔断3/零前缀字节/全局0签/T226未作废文字纠正。不运行。
+- T231 [IN-PROGRESS] 2026-10-15T16:44:52.004850+00:00 T230退出后单槽medium93025/托管exec50246；10/08 15–18Z前100实际清算日志召回，free<=1rps/450HTTP上限/12min，paid0/key2禁；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-oracle-recall-medium-tkh0h7ls。
