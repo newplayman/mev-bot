@@ -852,3 +852,7 @@
 - 2026-10-15T09:15:07.084726+00:00 T148 7day69279 hard20min仅TERM模型、OUT0/git status0，无新交付，旧bare evidence为HEAD内容；唯一high R2 actual2483/wrapper2474至2026-10-15T09:27:06.826049+00:00缩成spec/schema/first-day-plan三实体，不写collector/不后台/不实际采，0workerRPC。用户慢速首优，7day长采未起不挤slow；第二轮再失败报一级，不自动第三。
 
 - 2026-10-15T09:16:50.836527+00:00 T148：最后B75534 REJECT，动态raw gas绑定与无实现审查验签字段根校261/161，已用两轮升级一级不自动第三/不真预飞(sender余46)。M4当前strict AMD0RPC收尾新增1/总n5(1.676555ms)，另一stateRangeUnknown，不追加。慢速原641美元R1误报10724.89拒采，根4619.041896→去Morpho636/3225.655118；再去明确固定reward优先495(非B502)。7day69279超时0件→唯一spec-only R2 2483，slow86145原窗，safe known2<=4。
+
+- 2026-10-15T09:21:54.647121+00:00 T149一级09:19已裁第3轮(非自动扩审)：原UUID luna high actual7602/wrapper7601至2026-10-15T09:39:54.557066+00:00，仅GasPlan静态规则+动态proof/审查git提交SHA+非作者身份两处，组件照收/wei帽不动；0workerRPC/签发/锁，后一次定向high+真预飞余46，目标11:30。
+
+- 2026-10-15T09:31:36.209517+00:00 T149验收：7602实际原luna自然exit0但明确拒发送路径修订，候选不存在/0测试；非工具审批拒绝，不改派绕过，已ESCALATE。slow86145全16SHA同/8mock0但入口mock_mode=True+按method复用golden/注入回滚，伪真实7RPC拒收，两轮已满报一级Sonnet承接。root纠错：锁未进入值是1(源码30/47)，此前要求0错误；旧spec/T147表述被本条取代。7day2483四件SHA同/仅JSON解析，文档依ERRATA部分收、无采集/第三泛审。known0模型，无下限；sender余46/0新chainRPC/feed/key签发。REPORT-T149与ROOT-T149快照。

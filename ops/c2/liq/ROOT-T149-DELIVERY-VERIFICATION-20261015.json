@@ -1,0 +1,162 @@
+{
+  "utc": "2026-10-15T09:30:15.665926+00:00",
+  "author": {
+    "pid": 7602,
+    "actual_executor": "codex luna",
+    "execution": {
+      "returncode": 0,
+      "ended_utc": "2026-10-15T09:23:27.536465+00:00"
+    },
+    "candidate_exists": false,
+    "test_run": false,
+    "log_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t148-directed-two-fix-20261015T092154Z/luna-high.log",
+    "log_sha256": "e3fbef5fbf43cff1f4617aa71beb7bc52a5dc6936857e255f9b2c507e97c1fc9",
+    "outcome": "MODEL_REFUSAL_NO_CODE_CHANGE",
+    "not_tool_approval_rejection": true
+  },
+  "slow_r2": {
+    "pid": 86145,
+    "manifest_checks": [
+      {
+        "file": "actual_call_runner.py",
+        "expected": "49b798ada84a52497b0752839caa6b3c18c7d07f25af464f6515f1266476534f",
+        "actual": "49b798ada84a52497b0752839caa6b3c18c7d07f25af464f6515f1266476534f",
+        "match": true
+      },
+      {
+        "file": "block_simulations.ndjson",
+        "expected": "96e20718eb27a86cdd8a333f45cf0f8a85115b5cfebabe333294995de6fe2f48",
+        "actual": "96e20718eb27a86cdd8a333f45cf0f8a85115b5cfebabe333294995de6fe2f48",
+        "match": true
+      },
+      {
+        "file": "config/ArbExecutorV3.sol",
+        "expected": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "actual": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "match": true
+      },
+      {
+        "file": "config/runtime.bin",
+        "expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "actual": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "match": true
+      },
+      {
+        "file": "execution.exit",
+        "expected": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "actual": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "match": true
+      },
+      {
+        "file": "execution.stdout",
+        "expected": "b05c961b28ccc271f6da501ed6fef032388d207a3d69534b4b2770c9b7384ec7",
+        "actual": "b05c961b28ccc271f6da501ed6fef032388d207a3d69534b4b2770c9b7384ec7",
+        "match": true
+      },
+      {
+        "file": "extract_top20_routes.py",
+        "expected": "f1cf80bb45fa83b96cd034f4d0a9c322338c99caa6da346247b8148e0b933efb",
+        "actual": "f1cf80bb45fa83b96cd034f4d0a9c322338c99caa6da346247b8148e0b933efb",
+        "match": true
+      },
+      {
+        "file": "generate_manifest_and_report.py",
+        "expected": "81eeab5cbadf1bfd158720cdbf02daaa5eefcdf7cad6bcd54788a12a8cbad240",
+        "actual": "81eeab5cbadf1bfd158720cdbf02daaa5eefcdf7cad6bcd54788a12a8cbad240",
+        "match": true
+      },
+      {
+        "file": "registry.json",
+        "expected": "e4d82f296aba2269e1865b9f1661391f2be47d568110aa57335167ab45a5381f",
+        "actual": "e4d82f296aba2269e1865b9f1661391f2be47d568110aa57335167ab45a5381f",
+        "match": true
+      },
+      {
+        "file": "rpc_ledger.ndjson",
+        "expected": "a869a73119e34169fead5fe94bef3a6e8309176f3096978096a71712455627b7",
+        "actual": "a869a73119e34169fead5fe94bef3a6e8309176f3096978096a71712455627b7",
+        "match": true
+      },
+      {
+        "file": "rpc_raw.ndjson",
+        "expected": "caa23eebdf096730d1b0536c1a5e44d60f0f1f27374876db7c4990301bf0477f",
+        "actual": "caa23eebdf096730d1b0536c1a5e44d60f0f1f27374876db7c4990301bf0477f",
+        "match": true
+      },
+      {
+        "file": "run_actual_simulation.py",
+        "expected": "612a62d55f4ab2be174aadb246c507251e3b750457a5f1068f59ca91c7a90c22",
+        "actual": "612a62d55f4ab2be174aadb246c507251e3b750457a5f1068f59ca91c7a90c22",
+        "match": true
+      },
+      {
+        "file": "test_rejection.exit",
+        "expected": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "actual": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "match": true
+      },
+      {
+        "file": "test_rejection.stdout",
+        "expected": "adfc07cccec272086ee99fbfca834b4993fe92984ac1dd590c5d672703aa3577",
+        "actual": "adfc07cccec272086ee99fbfca834b4993fe92984ac1dd590c5d672703aa3577",
+        "match": true
+      },
+      {
+        "file": "test_runner_rejections.py",
+        "expected": "2905a97881bbe510310c00bf01df0043ed888d5f9044a57063701bae6c3c219b",
+        "actual": "2905a97881bbe510310c00bf01df0043ed888d5f9044a57063701bae6c3c219b",
+        "match": true
+      },
+      {
+        "file": "top20_analysis.json",
+        "expected": "60b95171848e88805a8a96674b18258b6f2885183337846a63870b5ef4834e11",
+        "actual": "60b95171848e88805a8a96674b18258b6f2885183337846a63870b5ef4834e11",
+        "match": true
+      }
+    ],
+    "manifest_sha256": "ac0bf1a2e0a424811c1caec7dc193448ee1ff630a789aa42b64a9ca341af80f9",
+    "verdict": "REJECT_ACTUAL_RPC_AND_SIMULATION_CLAIMS",
+    "reason": "mock_mode=True; old responses keyed only by method; injected revert",
+    "actual_new_rpc_from_mock_entrypoint": 0,
+    "root_rerun": false,
+    "two_quality_rounds_used": true
+  },
+  "seven_day": {
+    "pid": 2483,
+    "files": {
+      "SPEC-7DAY.md": {
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-spec-only-r2-20261015T091504Z/evidence-20261015T091504Z/SPEC-7DAY.md",
+        "sha256": "422a904d24f039bf887d2fc7b5b052c31b2f2fb318a4c0b8240331fdccdbee58",
+        "bytes": 2945
+      },
+      "result-schema.json": {
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-spec-only-r2-20261015T091504Z/evidence-20261015T091504Z/result-schema.json",
+        "sha256": "4c373b5eed4191eebb1b14ec338d89f4cc450653c7fdc83035255f13ed9da9ff",
+        "bytes": 15390
+      },
+      "ROOT-FIRST-DAY-PLAN.json": {
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-spec-only-r2-20261015T091504Z/evidence-20261015T091504Z/ROOT-FIRST-DAY-PLAN.json",
+        "sha256": "bacdbadffd994767482da7ceb7eb43b2639776ce470110e5d87cb95d26548693",
+        "bytes": 3126
+      },
+      "schema-validation.log": {
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-spec-only-r2-20261015T091504Z/evidence-20261015T091504Z/schema-validation.log",
+        "sha256": "b38e0450e460681aeb9d2a66beebfe35f6398612ec0c0ce8c66a90144cd36b11",
+        "bytes": 140
+      }
+    },
+    "verdict": "DOC_PREPARATION_PARTIAL_ONLY_ERRATA_REQUIRED",
+    "json_load_valid": true,
+    "json_schema_validation_performed": false,
+    "collector_started": false
+  },
+  "correction": {
+    "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t036-abi-completion-20261015T083020Z/ArbExecutorV3.sol",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "unlocked_value": 1,
+    "root_previous_zero_instruction": "WRONG_SUPERSEDED"
+  },
+  "sender_remaining_rpc": 46,
+  "new_root_chain_rpc": 0,
+  "known_executors_running": 0
+}

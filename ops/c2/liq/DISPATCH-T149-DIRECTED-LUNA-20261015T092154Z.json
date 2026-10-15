@@ -1,0 +1,20 @@
+{
+  "label": "RH-T148-DIRECTED-TWO-FIX-SAME-AUTHOR",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "一级09:19已裁第3轮，仅GasPlan静态规则绑定与git审计真实性两处，原真实资金路径作者",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T148-DIRECTED-TWO-FIX-SAME-AUTHOR-20261015T092154Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-t148-directed-two-fix-20261015T092154Z",
+  "new_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t148-directed-two-fix-20261015T092154Z",
+  "worker_rpc_budget": 0,
+  "sender_remaining": 46,
+  "launcher_pid": 7601,
+  "actual_executor_pid": 7602,
+  "start_utc": "2026-10-15T09:21:54.557066+00:00",
+  "deadline_utc": "2026-10-15T09:39:54.557066+00:00",
+  "exit_guard_pid": 7603,
+  "deadline_guard_pid": 7604,
+  "hard_guard_pid": 7605
+}
