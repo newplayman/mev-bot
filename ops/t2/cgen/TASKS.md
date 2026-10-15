@@ -138,3 +138,5 @@
 - T149 2026-10-15T02:08:03.475541+00:00 [DONE] observer原源码head/catchup调度局部反例新scope agymedium41672/guard41670/wake41671，3min/12tool硬限，0网络/生产/钱码改，单槽，截止2026-10-15T02:11:34.060353+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-catchup-local-proof-gzbcresz。T148钱码净2行建议待一级/24保留。
 
 - T150 2026-10-15T02:10:12.507266+00:00 [DONE] 一级02:09裁A已落SPEC；仅净+1/-1route前移赋值，原luna high钱码例外QUEUED_NOT_DISPATCHED，等唯一observer41672退出立即续派。OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz；120同SHA/独立agy/golden后四验，24待上界不动。
+
+- T151 2026-10-15T02:12:02.605331+00:00 [ESCALATE] observer41672首质量无产物/exit0拒，第二high后排；原luna /root/s1_live_observer_fresh_gate已实际followup仅route赋值+1/-1，不新会话/单槽，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz，完成双watch44794/截止2026-10-15T02:22:02.605331+00:00。24上界UNKNOWN/R5未动。

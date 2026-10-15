@@ -5,7 +5,8 @@
   "wake_watch_pid": 41671,
   "utc": "2026-10-15T02:07:34.060353+00:00",
   "deadline_utc": "2026-10-15T02:11:34.060353+00:00",
-  "status": "RUNNING",
+  "status": "BLOCKED_NO_DELIVERY_QUALITY1",
   "scope": "offline exact producer head/catchup scheduling counterexample only",
-  "worker_pid": 41672
+  "worker_pid": 41672,
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-catchup-local-proof-gzbcresz/ROOT-REVIEW.json"
 }

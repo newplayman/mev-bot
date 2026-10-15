@@ -3,8 +3,11 @@
   "spec": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-send-block-move-g4hg66rz/SPEC.md",
   "agent": "/root/s1_live_observer_fresh_gate",
   "model": "codex gpt-6-luna high",
-  "status": "QUEUED_NOT_DISPATCHED_SINGLE_SLOT",
+  "status": "DISPATCHED_MANAGED_AGENT",
   "waiting_on_observer_pid": 41672,
   "approval": "primary 02:09Z T148 A; only source +1/-1",
-  "utc": "2026-10-15T02:10:12.507266+00:00"
+  "utc": "2026-10-15T02:10:12.507266+00:00",
+  "dispatched_utc": "2026-10-15T02:12:02.605331+00:00",
+  "deadline_utc": "2026-10-15T02:22:02.605331+00:00",
+  "completion_watch_pid": 44794
 }
