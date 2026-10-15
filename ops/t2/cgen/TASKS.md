@@ -168,3 +168,5 @@
 - T164 2026-10-15T05:36:11.178964+00:00 [ESCALATE] 92116超时无runtime拒PASS；root实际receipt4次MC3=0/getLogs4/游标不动/ABI+192纠正假设。第二质量独立agyhigh6099/supervisor6098实派，OUT observer-receipt-route-independent-wp963iw8，05:39:49Z截止/单槽0网络；R5/24/生产未动。
 
 - T165 2026-10-15T05:41:19.078268+00:00 [DONE] 6099两层runtime计数经root实际replay exit0部分接受；异版probe/硬填exit拒；receipt同spec两轮收口。新catchup正常方法构成与成本high12188/supervisor12187在途至05:44:56Z，OUT observer-catchup-cost-trace-s_t5gbxr，单槽0网络/源与生产未动/R5与24封存。
+
+- T166 2026-10-15T05:46:10.674851+00:00 [ESCALATE] 12188错误cursor导致空追平/3块当2块，$.3888判词拒；root机械实证20+2块/exit0/0网络，正常模型$.5184+bootstrap/历史增量。独立high15102/supervisor15101至05:49:35Z，OUT observer-catchup-cost-independent-ae9qlt_m/单槽；生产与R5/24未动。
