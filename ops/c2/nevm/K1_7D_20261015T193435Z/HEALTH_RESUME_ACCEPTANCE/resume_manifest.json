@@ -1,0 +1,73 @@
+{
+  "absolute_deadline_epoch": 1792136075,
+  "absolute_deadline_utc": "2026-10-16T07:34:35Z",
+  "cache_index_sha256": "268040addfad182de57207feffd2eea7c7357e8966fdd6cb0348ca071dca2e57",
+  "cache_sources": [
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1/run2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/r2",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z/luna1",
+    "/data2/c2-nevm-k1-7d-20261015T193435Z",
+    "/data2/t1-fastline-capacity-20261015T100509Z",
+    "/data2/t1-fastline-3day-20261015T114336Z",
+    "/data2/t1-fastline-3day-20261015T114336Z/d1",
+    "/data2/t1-fastline-3day-20261015T114336Z/d2",
+    "/data2/t1-fastline-3day-20261015T114336Z/d3"
+  ],
+  "eth_syncing_cached": false,
+  "inputs": {
+    "2026-10-08": {
+      "K1_rows": 172,
+      "candidate_count": 1183,
+      "candidate_meta_sha256": "e99ce53369a1eb562c177a5c7363af5c20e0c8511a3f43562cc9677aa93857ed",
+      "candidate_sha256": "03665412f32f41317f18cb05e6cb4cb219b1b49107a939f29f9fb960c124e1e2",
+      "daily_k1_sha256": "2aedf47c2f8c4f278f2cdda6d2bca826112638e119885b25c8a20fb0a93c70e6",
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "stage1_count": 1183,
+      "stage1_sha256": "904442236e3080f86d831b0c85a09804ee3bd4c9be20c7a37f8d740eaee7ddbf",
+      "stage1c_count": 1183,
+      "stage1c_sha256": "ea40c8aeb47c06018e19031a925dd520ffc8ca5625dc65d581e00086bccc9186"
+    },
+    "2026-10-09": {
+      "K1_rows": 138,
+      "candidate_count": 624,
+      "candidate_meta_sha256": "1021f75c16ed2bc78ace2a2fb9b53a01589e901a83829d9cdbe0993dadfab236",
+      "candidate_sha256": "f5949c46b0c3f20fefc44892e7d1ac947c29d17aa69192341e5ef2af7311342b",
+      "daily_k1_sha256": "172b008d1494445e212f131868bc5c4a468d282622a5f485df8b0fbfe184a273",
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "stage1_count": 624,
+      "stage1_sha256": "0517acf6256c85d9e50ba485bbe4176038f538384b2e047295588ba1365470c8",
+      "stage1c_count": 624,
+      "stage1c_sha256": "929bebed076580fe69613e48d74105434c29a63c21c68e1d1033d04ca3a8d5e7"
+    }
+  },
+  "new_code_sha256": {
+    "client.py": "e80a1e083a92d932503114a1fd6e0c5bed40cd76c23e9b43da686618a20b7857",
+    "competition.py": "6a73cf8ceb3333b221691f247751432e0f5c9912feb20eaa7ab8c4348da5d4b2",
+    "guardian.py": "8a8a7eb0b7ac008605e293e966a4b7642fe739365fea88d8163906df830b3486",
+    "queue.py": "4d50e1840c755df882c866363bf240856df3a488a6a893d74b91f0387b4af939"
+  },
+  "old_failed_closed_preserved": true,
+  "prior_failed_closed": {
+    "failure_gaps": [
+      {
+        "error": "FatalRPC('health failure: eth_syncing must be strictly false seq=11532')",
+        "phase": "GETLOGS_CANDIDATE_CENSUS"
+      }
+    ],
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/WORK_STATE.json",
+    "preserved": true,
+    "sha256": "a570cc6ae8bd67e98b9803b87b7d9f1451c33ea662f5bb0dcd054c929cef4678",
+    "status": "FAILED_CLOSED"
+  },
+  "resume_sample_sha256": "a0a7a64e0c5fe63c24c6ef24fc7f8c5c61cd66b820691f8bac4aece0d6c01d1a",
+  "reused_108sim": {
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/r2/all_exec_sim_results.jsonl",
+    "rows": 108,
+    "sha256": "928cf78241729a112d291e764f5ffebfd008994645bfde02dd5a403f966235d6",
+    "source_seq_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/r2"
+  },
+  "status": "PRESTART_VALIDATED",
+  "task": "K1-7D health resume"
+}

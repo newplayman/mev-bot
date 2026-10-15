@@ -1,0 +1,89 @@
+{
+  "absolute_deadline_epoch": 1792136075,
+  "absolute_deadline_utc": "2026-10-16T07:34:35Z",
+  "cache_index": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/cache_index.json",
+  "candidate_processing_complete_days": [
+    "2026-10-08",
+    "2026-10-09"
+  ],
+  "candidate_stage_counts": {
+    "2026-10-08": {
+      "K1": 172,
+      "candidate": 1183,
+      "stage1": 1183,
+      "stage1c": 1183
+    },
+    "2026-10-09": {
+      "K1": 138,
+      "candidate": 624,
+      "stage1": 624,
+      "stage1c": 624
+    }
+  },
+  "equal_speed_prior": "UNKNOWN (not empirical)",
+  "exec_competitor_amount_share": "UNKNOWN",
+  "final_exec_competition_complete_days": "0/7",
+  "guard": {
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/guardian.py",
+    "pid": null,
+    "start_ticks": null,
+    "status": "NOT_STARTED_HEALTH_GATE"
+  },
+  "health_gate": {
+    "checked_utc": "2026-10-15T22:01:01.813483+00:00",
+    "error": "eth_syncing was not strictly false",
+    "method": "eth_syncing",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/health_preflight/01.json",
+    "response_sha256": "b3c6c4f8bdd2223edd92fc96e1287d46a0279a89334a03daf3ac11a3eeccb827",
+    "result": {
+      "blockNum": 89565268,
+      "consensusMaxMessageCount": 89565278,
+      "executionSyncTarget": 89565274,
+      "messageOfLastBlock": 89565268
+    },
+    "status": "BLOCKED",
+    "strict_false": false
+  },
+  "health_retry_count": 0,
+  "launcher_pid": 3536121,
+  "prior_failed_closed_preserved": {
+    "failure_gaps": [
+      {
+        "error": "FatalRPC('health failure: eth_syncing must be strictly false seq=11532')",
+        "phase": "GETLOGS_CANDIDATE_CENSUS"
+      }
+    ],
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/WORK_STATE.json",
+    "preserved": true,
+    "sha256": "a570cc6ae8bd67e98b9803b87b7d9f1451c33ea662f5bb0dcd054c929cef4678",
+    "status": "FAILED_CLOSED"
+  },
+  "reason": "fresh eth_syncing returned an object; strict false gate failed, launcher stopped before worker/guard creation",
+  "required_fields": {
+    "floor_positive_double_proof_count": "UNKNOWN",
+    "gross_positive_double_proof_count": "UNKNOWN",
+    "top1_entity_share_ex_top1": "UNKNOWN",
+    "weighted_exec_count_amount_share_by_tier": "UNKNOWN"
+  },
+  "resume_sample": {
+    "checks": 8,
+    "new_seq": 1,
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/resume_sample.json",
+    "source_seq": 1185,
+    "source_seq_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "status": "PASS"
+  },
+  "resume_window": "2026-10-15T21:47Z..22:01Z",
+  "source_manifest": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/resume_manifest.json",
+  "status": "PARTIAL_BLOCKED_HEALTH",
+  "task": "K1-7D",
+  "technical_capacity_usd": "UNKNOWN",
+  "ten_ten_coverage": "PARTIAL",
+  "worker": {
+    "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/queue.py",
+    "pid": null,
+    "start_ticks": null,
+    "status": "NOT_STARTED_HEALTH_GATE"
+  },
+  "worker_retry_count": 0
+}

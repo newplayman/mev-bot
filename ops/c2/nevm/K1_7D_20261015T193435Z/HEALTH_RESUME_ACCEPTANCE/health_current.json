@@ -1,0 +1,42 @@
+{
+  "absolute_deadline_epoch": 1792136075,
+  "absolute_deadline_utc": "2026-10-16T07:34:35Z",
+  "cache_policy": "eth_syncing/chainId/head health calls are never cached",
+  "calls": [
+    {
+      "method": "eth_syncing",
+      "params": [],
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-health-resume-2/health_preflight/01.json",
+      "request_epoch": 1792101661.8093429,
+      "request_sha256": "add822b365b6c573904704e9d30e265fa3e4eb78a1aedcfadb2bb0843b7f4a31",
+      "response": {
+        "id": 1,
+        "jsonrpc": "2.0",
+        "result": {
+          "blockNum": 89565268,
+          "consensusMaxMessageCount": 89565278,
+          "executionSyncTarget": 89565274,
+          "messageOfLastBlock": 89565268
+        }
+      },
+      "response_bytes": 152,
+      "response_epoch": 1792101661.8128755,
+      "response_sha256": "b3c6c4f8bdd2223edd92fc96e1287d46a0279a89334a03daf3ac11a3eeccb827",
+      "response_utc": "2026-10-15T22:01:01.812876+00:00",
+      "seq": 1
+    }
+  ],
+  "chain_id": null,
+  "checked_utc": "2026-10-15T22:01:01.813483+00:00",
+  "error": "eth_syncing was not strictly false",
+  "eth_syncing": {
+    "blockNum": 89565268,
+    "consensusMaxMessageCount": 89565278,
+    "executionSyncTarget": 89565274,
+    "messageOfLastBlock": 89565268
+  },
+  "head_age_seconds": null,
+  "head_number": null,
+  "health_cache_age_seconds": 0.0006048679351806641,
+  "status": "BLOCKED"
+}
