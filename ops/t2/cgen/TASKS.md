@@ -180,3 +180,5 @@
 - T170 2026-10-15T05:59:44.276121+00:00 [DONE] 21925提交689e5c6f/4f6e/clean/2新文件/原7测通过，AST禁删0；hex/UNKNOWN终结/生命周期锁/恢复信fee/blockNumber5项待证。独立high25569/supervisor25568在跑至06:03:17Z，OUT observer-pending-store-independent-667p7qz7；组件未接observer/生产/R5与24未动。
 
 - T171 2026-10-15T06:03:01.280500+00:00 [DONE] 25569五反例actualexit0核实，689e组件拒准入，report A期望pending/linecount纠偏。原作者第二最终质量high28800/supervisor28796在跑至06:08:29Z，OUT observer-pending-store-r2-code-x5814guz，只2文件/单槽0网络/不接observer与生产/R5和24未动。
+
+- T172 2026-10-15T06:10:58.594372+00:00 [DONE] R2作者timeout/后16测过，两作者轮PARTIAL收口；root26行delta收紧+实际16过，冻结e827c3fd/1e48/clean。独立high35148/supervisor35147至06:14:23Z，OUT observer-pending-r2-independent-9ffzjjji，单槽组件未接observer/生产/R5与24未动。
