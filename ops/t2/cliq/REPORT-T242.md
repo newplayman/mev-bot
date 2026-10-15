@@ -1,0 +1,11 @@
+[DONE] R5研究pilot完成；无would-send，不作生产/日收益结论
+- 一级18:23允许研究pilot；实盘机1738892于18:25:54.965Z启动，18:30:55.871Z退出0，程序elapsed300.742s；达到deadline后正常关账，不常驻、不替换R4。
+- 包SOURCE-MANIFEST-R5 SHA8fed3eb265373c8cd579e2c8c749456783f88a49ee0fdd62f84213bd0eb680cf，根核45文件；库56规范路线，canonical0d54c634d886b2d23d2746d0ea54138757edb0cc37abd25a7980956136eee0d9。
+- Ohio8547接受JSON-RPC batch：根逐对核466对batch ids全部匹配（其中374对模拟batch）；1122条b64原文SHA无差，首模拟16项无JSONRPC错误、调用内回滚。
+- 552次路线评估：REVERT548、OK_BELOW_FLOOR3、deadline UNKNOWN1、STALE0、would_send0；候选0。STALE标签率0/552，仅程序标签，不证明交易新鲜或可成交。
+- 56/56唯一source路线曾尝试，非56条已可执行。31次扫描各12–18条/56（中位18即32.14%）；累计延期1184次。扫描6.571–10.444s、中位9.752s，跨大量块，不代表每块覆盖。
+- 5917扫描logical + 健康等89 = rpc_count6006；raw计11623198B，健康31/31。单轮实际请求最大204，高于配置160（成组请求越帽），仅记录风险、不追加优化。
+- REVERT含transferFrom、K、V4_DELTA与无reason；不能按0利润推翻路线机会。首腿x10虚拟储备启发式、后续腿/V4上界未建模、fast有效性未实证仍在。
+- 完整原件本地：/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/r5-pilot-root-20261015T182700Z，远端/home/ubuntu/ohio_research/exec-shadow-r5-pilot-20261015T182700Z/pilot。
+- 全原件压缩包SHA76782ad66d4d7fdcfbd12c3db2df88cdb99aaf8ecb9bb3924575957a371dafe1；root-final-summary.json与ROOT-T242-R5-PILOT-20261015T183800Z.json可复核。
+- 0feed/key/sign/send/生产锁；5分钟有限样本不外推笔/天或$/天。R5仅研究仪器；不再优化Python生产路径。

@@ -1,0 +1,254 @@
+{
+  "manifest": {
+    "artifact_sha256": {
+      "out/compile-test-003.stderr": "278b755566ad66584fa4e038a78d984f4a8481759ab6a7bed2f496891dc6fd54",
+      "out/compile-test-003.stdout": "b3d470fdbf55a36b484681b9eb63f446c3ca9536bfb075f959b525f6ce52e9fe",
+      "out/final-build-verify.command.txt": "3dd3b7e99c2882426ec158436477784660627a324147ab03f65cd5b80af2c041",
+      "out/final-build-verify.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "out/final-build-verify.pid": "b04149b3dcfcc229150cb7a61bb20e384c94f5012e0dae8a17e060cb98ae1f7c",
+      "out/final-build-verify.stderr": "240ec74dcd64ee72e43956a3bb39e9681caa0fd2f431d9e271a6b6faad34ef3f",
+      "out/final-build-verify.stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "out/g2-ipc-test-003.command.txt": "300a9719f7ae9ed42a61b7c154736eb74382c9a15bd77ed87d52a180e23301c9",
+      "out/g2-ipc-test-003.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "out/g2-ipc-test-003.pid": "2bcbe1bd23e85d5d0e0c3ad2d3b5865911c130a8593a2d5b14fac5493d742545",
+      "out/g2-ipc-test-003.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "out/g2-ipc-test-003.stdout": "9857b36dac751958c6081612884b89de516e54b53871ad4105977d7afb265bc7",
+      "out/g2-ipc-timing-003.jsonl": "88b0f3ce2cc45df6fbda1057712dcab90fe11f900a0c337948a1135d0921f7ca",
+      "out/g2-submit-test-001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "out/g2-submit-test-001.stdout": "896b8b1d9aaca091602ac010dc9cab84bd59016509a7666b21be46e8c1f2c529",
+      "out/g2-tests-final.command.txt": "70ebde8d75b7b3754aa79085b79ba73f5272d6f8c235d26100b67179b8e38432",
+      "out/g2-tests-final.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "out/g2-tests-final.pid": "fe5cdc20ba4102099cca94e07e5c4772e7a110b45934de8e86f6d2c871ee3dd0",
+      "out/g2-tests-final.stderr": "3eabb28e47898834c0a5b7b9195128b849504d6b87071bdf4dd054cb0223dab6",
+      "out/g2-tests-final.stdout": "ab48ddc9a1fd2f3bc7ab5c9be13e0e8479e5b56aba91e88d8d836104cc7f8ef4",
+      "out/m4-prefix-88101572-004.command.txt": "28267dfc639d7a253c950f08eab5692f7133e90a5815c0878162a9adc43dfef3",
+      "out/m4-prefix-88101572-004.exit": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "out/m4-prefix-88101572-004.json": "eb372fe1a37df5f138b2e12a89f4d955db96d204d521713815c274470ada39e2",
+      "out/m4-prefix-88101572-004.pid": "fdcdb4acb9eac317fa610fec260181395dcf1a8ba81c242e6fa53206a4ad81bf",
+      "out/m4-prefix-88101572-004.stderr": "fe04fb5202e04ae220e7e39f5853c9a55275df5400f86818cc69fa9f63ae1351",
+      "out/m4-prefix-88101572-004.stdout": "86654ef8eed5c36dfb7c3f32fbe81d100e5c1efd8bcc8f86ae5483ce83fdbde2",
+      "out/network-guard-check-001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "out/network-guard-check-001.stdout": "7d49ed6dab301f369fd664d24d66e441eb96a18be1d2a2caf2f4959054eead70",
+      "out/preflight-24.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "out/preflight-24.stdout": "43d4894e9a529c67893480092669915743f4989045df666c6d2244bf9f8ed2e7",
+      "out/release-test-001.stderr": "1fd8b971c4b6a6d89e4ac7c1fa087a68ace740720eb09ac019c0b7d8d1afbfa3",
+      "out/release-test-001.stdout": "26014e9aa7be2b844b6ac39c7fb421ef44670128f024db36f809dcb30b1051e6",
+      "out/sanitized-test-001.stderr": "ee1dde72fb393cfd857f53d4418023280d00c65d28e6870ee715297e2b64e9d7",
+      "out/sanitized-test-001.stdout": "55d3c5d4c41bbf3cb909e04e88008152d501c1751d72ed28c9344fed655b3a72",
+      "out/source-final.diff": "28f9ce4b490e071934d44d32d234287110b3e6f26cc5e338469afddf83ec676b",
+      "out/synthetic-sign-cpu-001.json": "2db227cd56918d079b4f29c95fd5d93e47d4f337ca1576908e72347dfaec402e",
+      "out/synthetic-sign-cpu-001.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "out/synthetic-sign-cpu-001.stdout": "2db227cd56918d079b4f29c95fd5d93e47d4f337ca1576908e72347dfaec402e",
+      "out/timing-final-002.jsonl": "825319deeb42e5b5269f5e6d433bfac8db38af3e7b30d5bbc9f706c9c18f7b53"
+    },
+    "deviation": {
+      "artifacts": [
+        "out/m4-prefix-88101572-001.json",
+        "out/m4-prefix-88101572-001.stdout",
+        "cargo-target/release/m4-g1-trigger-prefix"
+      ],
+      "corrective_build": "Final copied M4 source removes signed_envelope_hex and calldata_hex output fields; final release binary has no signed_envelope_hex string. Safe results are -004 files.",
+      "description": "First pre-sanitization M4 CLI run wrote ephemeral process-local synthetic signed envelope hex and calldata hex into output artifacts. No production key/path or network was used. Files retained without deletion or overwrite per explicit prohibition.",
+      "status": "UNSAFE_SYNTHETIC_OUTPUT_RETAINED"
+    },
+    "evidence": {
+      "fake_submit": {
+        "exit": 0,
+        "log": "out/g2-submit-test-001.stdout",
+        "network": 0,
+        "official_url_ua_checked": true,
+        "reject_calls": 1,
+        "retry": false,
+        "success_calls": 1
+      },
+      "ipc_roundtrip": {
+        "exit": 0,
+        "max_ns": 3480317,
+        "n": 3,
+        "network": 0,
+        "p50_ns": 182402,
+        "p90_ns": 3480317,
+        "p99_ns": 3480317,
+        "pid": 2307920,
+        "record_only": true,
+        "single_persistent_unix_connection": true,
+        "stdout": "out/g2-ipc-test-003.stdout"
+      },
+      "m4_prefix_replay": {
+        "block": 88101572,
+        "cache_miss": false,
+        "command": "out/m4-prefix-88101572-004.command.txt",
+        "event_total_ns": 1457504,
+        "exit": 0,
+        "max_rss_kb": 8064,
+        "pid": 2307431,
+        "pool_slots_matched": 3,
+        "raw_source": "typed_rpc_fields_reencoded",
+        "stderr": "out/m4-prefix-88101572-004.stderr",
+        "stdout": "out/m4-prefix-88101572-004.stdout"
+      },
+      "network_guard": {
+        "connect_attempts": "synthetic loopback calls blocked by sitecustomize PermissionError",
+        "log": "out/network-guard-check-001.stdout",
+        "network": 0
+      },
+      "offline_release_build": {
+        "cargo_jobs": 2,
+        "cargo_offline": true,
+        "command": "out/final-build-verify.command.txt",
+        "exit": 0,
+        "log": "out/final-build-verify.stderr",
+        "max_rss_kb": 513336,
+        "nice": 10,
+        "pid": 2303885
+      },
+      "offline_release_tests": {
+        "command": "out/g2-tests-final.command.txt",
+        "exit": 0,
+        "log": "out/g2-tests-final.stdout",
+        "max_rss_kb": 487216,
+        "pid": 2308776,
+        "tests_failed": 0,
+        "tests_passed": 7
+      },
+      "synthetic_sign_cpu": {
+        "exit": 0,
+        "factory": "r2_sender.safe_signer_factory(path,expected=test_address)",
+        "key_file": "out/synthetic-test-key-001.hex",
+        "key_file_mode": "0600",
+        "log": "out/synthetic-sign-cpu-001.stdout",
+        "max_ns": 6940093,
+        "n": 1000,
+        "p50_ns": 4020284,
+        "p90_ns": 4290606,
+        "p99_ns": 5986484,
+        "r2_file_signer_refusal": "SIGNER_ADDRESS_MISMATCH",
+        "raw_signature_or_tx_saved": false
+      }
+    },
+    "final_binary_sha256": {
+      "g2_ipc_probe": "4e2c6b66b4b46786968b1365cd30247c7db0f4f1f2ac88c4aacc54ff194bf1ed",
+      "m4_g1_trigger_prefix": "d2ff89bc45056fc6ff5576ccf05d4f90a9bf83b53ead8bd4521594a2144308ee"
+    },
+    "final_source_sha256": {
+      "worktree/driver.py": "1731af0aafb7c29bce88cf3d1d08295d90ea6f9771ca51d46450aca4988e26a8",
+      "worktree/fixtures-24/fixture-manifest.json": "0ac0ce95cb506224ce4585f4210c07754bbe34f738426f5089974fc79bd818b1",
+      "worktree/g2_ipc_test_003.py": "1f0d5aeb74ec22623c77c17cf52c0d38da98b54c2084fb1811aee956d827fbd4",
+      "worktree/g2_sign_cpu.py": "068cb9aba58e1c50618966895b652a02a14defa34aadf9da29ea6c957f5e28a2",
+      "worktree/g2_submit_test.py": "0f0b6af51dae2a90e0113de05cb7b32a816feead37a07ac5e3fca0b2ae5cfbd6",
+      "worktree/rh_preexec/Cargo.toml": "e767570456a1f7369e50f85080453bf4373b69fcfb094ad1307f72adc9851585",
+      "worktree/rh_preexec/src/bin/g2_ipc_probe.rs": "4042108d663201a650e595ab3e077954dbd169944752d838d96572fef919d4ce",
+      "worktree/rh_preexec/src/bin/m4_g1_trigger_prefix.rs": "e03262ad9d86d7d66ae8ea6525af9bf27f424e7137eece9da690889ddcc64e71",
+      "worktree/rh_preexec/src/blockpack.rs": "915512ef4494b37121c6d8b92290037e6a587205b45dbe1f5641b9739775f921",
+      "worktree/rh_preexec/src/g2_contract.rs": "85bc00febca8a6d1bda2a43a332e73b4531df19d05665451f65712963fe97540",
+      "worktree/rh_preexec/src/lib.rs": "9ab8c9be8e836472f1da8164c0831f24a64cc3953135d66fcd775db9e141deff"
+    },
+    "frozen_r8_sha256": {
+      "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "native_wei.py": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+      "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    "input_provenance": {
+      "fixture_manifest_sha256": "0ac0ce95cb506224ce4585f4210c07754bbe34f738426f5089974fc79bd818b1",
+      "fixture_preflight": {
+        "distinct_blocks": 24,
+        "execution_count": 1,
+        "raw_source": "typed_rpc_fields_reencoded; no feed envelope",
+        "rejected": 0,
+        "valid": 24
+      },
+      "g1_frozen_binary_sha256": "75d2acc30f829c88632f3b0eb937881f298717c81fafc93bbd7c31203d4854e9",
+      "m4_blockpack_sha256": "915512ef4494b37121c6d8b92290037e6a587205b45dbe1f5641b9739775f921",
+      "m4_cli_frozen_sha256": "302d17e57be90effcbddc5911d0d7562810f2948b1ee97dd19f68d9e210f2dd2",
+      "m4_runner_sha256": "1731af0aafb7c29bce88cf3d1d08295d90ea6f9771ca51d46450aca4988e26a8"
+    },
+    "live_switch_scan": {
+      "g2_ipc_probe": false,
+      "m4_binary": false,
+      "pattern": "--live / RH_LIVE_ARMED / LIVE_STOP"
+    },
+    "manifest_path": "out/manifest-final.json",
+    "process_records": [
+      {
+        "command": "out/final-build-verify.command.txt",
+        "exit": 0,
+        "max_rss_kb": 513336,
+        "name": "final-release-build",
+        "pid": 2303885,
+        "stderr": "out/final-build-verify.stderr",
+        "stdout": "out/final-build-verify.stdout"
+      },
+      {
+        "command": "out/g2-tests-final.command.txt",
+        "exit": 0,
+        "max_rss_kb": 487216,
+        "name": "final-release-contract-tests",
+        "pid": 2308776,
+        "stderr": "out/g2-tests-final.stderr",
+        "stdout": "out/g2-tests-final.stdout"
+      },
+      {
+        "command": "out/m4-prefix-88101572-004.command.txt",
+        "exit": 0,
+        "max_rss_kb": 8064,
+        "name": "sanitized-m4-fixture-replay",
+        "pid": 2307431,
+        "stderr": "out/m4-prefix-88101572-004.stderr",
+        "stdout": "out/m4-prefix-88101572-004.stdout"
+      },
+      {
+        "command": "out/g2-ipc-test-003.command.txt",
+        "exit": 0,
+        "name": "sanitized-rust-python-ipc-test",
+        "pid": 2307920,
+        "stderr": "out/g2-ipc-test-003.stderr",
+        "stdout": "out/g2-ipc-test-003.stdout"
+      }
+    ],
+    "resource": {
+      "address_space_cap_bytes": 4294967296,
+      "all_engineering_commands_via": "ssh -o BatchMode=yes d3-111-claude",
+      "copied_registry_bytes": "522M",
+      "cpu_threads": "cargo -j2; build nice 10",
+      "data2_available": "830G at final scan",
+      "release_target_bytes": "633M at final scan",
+      "rss_cap_bytes": 4294967296,
+      "source_copy_bytes": "110M"
+    },
+    "retained_unfiltered_artifacts": [
+      "out/m4-prefix-88101572-001.json",
+      "out/m4-prefix-88101572-001.stdout",
+      "cargo-target/release/m4-g1-trigger-prefix"
+    ],
+    "route": {
+      "direction_scope": "fixture-bound supported V2/V3 direction only",
+      "route_count": 1,
+      "v2": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "v3": "0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca"
+    },
+    "schema": "t236-g2-stage-a-manifest-v1",
+    "scope_sentence": "single verified route only; no profitability claim.",
+    "status": "PARTIAL_ESCALATE",
+    "unresolved": [
+      "No persistent M4+REVM per-event worker; current replay remains one executable per fixture invocation.",
+      "Only one unique fixture was executed; 24/24 manifest entries were input-preflighted but not REVM-executed.",
+      "Fixtures reencode typed RPC fields; feed envelope/decode, ingress, boot/sequence provenance from an actual feed are absent.",
+      "IPC, R2 test-key signing, and fake submit timings were measured in separate domains; no same-event full-span p50/p90/p99 or <=10ms claim.",
+      "No full calibration for queue/gates/ack, official network latency, estimateGas or production read path.",
+      "No at least 5 independently evidenced reorg/reorg-recovery events executed; no profitability or win-rate result."
+    ],
+    "workspace": {
+      "cargo_home": "/data2/liq-g2-stage-a-macctl-20261015T181300Z/cargo-home",
+      "root": "/data2/liq-g2-stage-a-macctl-20261015T181300Z",
+      "target": "/data2/liq-g2-stage-a-macctl-20261015T181300Z/cargo-target-sanitized",
+      "tmp": "/data2/liq-g2-stage-a-macctl-20261015T181300Z/tmp",
+      "worktree": "/data2/liq-g2-stage-a-macctl-20261015T181300Z/worktree"
+    }
+  },
+  "manifest_sha256": "8349198ff217b3554c71a7d9332a019d5917a97268a20f2c395d9bba3f2eec17",
+  "verified_files": 52,
+  "mismatches": [],
+  "test_stdout_tail": "\nrunning 7 tests\ntest g2_contract::sequence_tests::gap_repeat_hash_and_epoch_fail_closed ... ok\ntest g2_contract::tests::bad_pool_and_sha_rejected ... ok\ntest g2_contract::tests::bounded_queue_backpressures ... ok\ntest g2_contract::tests::complete_route_validates ... ok\ntest g2_contract::tests::calldata_length_capped ... ok\ntest g2_contract::tests::low_profit_and_zero_epoch_rejected ... ok\ntest g2_contract::tests::missing_cache_evidence_rejected ... ok\n\ntest result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 20 filtered out; finished in 0.00s\n\n",
+  "build_stderr_tail": "CARGO_TARGET_DIR=/data2/liq-g2-stage-a-macctl-20261015T181300Z/cargo-target-sanitized /home/d3/.cargo/bin/cargo build --offline --release --bin m4-g1-trigger-prefix --bin g2-ipc-probe -j2\"\n\tUser time (seconds): 53.13\n\tSystem time (seconds): 1.94\n\tPercent of CPU this job got: 187%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:29.36\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 513336\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 557\n\tMinor (reclaiming a frame) page faults: 443841\n\tVoluntary context switches: 14951\n\tInvoluntary context switches: 205\n\tSwaps: 0\n\tFile system inputs: 79696\n\tFile system outputs: 75488\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n"
+}

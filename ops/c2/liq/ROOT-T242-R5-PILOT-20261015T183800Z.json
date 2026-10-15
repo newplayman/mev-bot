@@ -1,0 +1,67 @@
+{
+  "rows": 552,
+  "statuses": {
+    "REVERT": 548,
+    "OK_BELOW_FLOOR": 3,
+    "UNKNOWN": 1
+  },
+  "unique_source_routes": 56,
+  "summary_blocks": 31,
+  "stale_record_fraction": 0.0,
+  "would_send": 0,
+  "b64_raw_rows": 1122,
+  "bad_raw_sha_or_batch_ids": [],
+  "batch_response_pairs": 466,
+  "simulate_batch_pairs": 374,
+  "per_pass_evaluated": {
+    "min": 12,
+    "median": 18,
+    "max": 18
+  },
+  "per_pass_elapsed_s": {
+    "min": 6.571,
+    "median": 9.752,
+    "max": 10.444
+  },
+  "per_pass_requests_max": 204,
+  "final": {
+    "type": "final",
+    "stop_reason": "RUN_ABORT: DEADLINE_EXCEEDED: 300.7s >= 300.0s",
+    "totals": {
+      "blocks_processed": 31,
+      "blocks_healthy": 31,
+      "blocks_unhealthy": 0,
+      "routes": 552,
+      "would_send": 0,
+      "below_floor": 3,
+      "no_profit": 0,
+      "stale": 0,
+      "unknown": 1,
+      "degenerate": 0,
+      "revert_total": 548,
+      "revert_by_reason": {
+        "ALL_9_SEARCH_PROBES_REVERT: REVERT_NO_REASON": 146,
+        "ALL_9_SEARCH_PROBES_REVERT: transferFrom reverted": 324,
+        "ALL_8_SEARCH_PROBES_REVERT: transferFrom reverted": 29,
+        "ALL_9_SEARCH_PROBES_REVERT: UniswapV2: K": 10,
+        "ALL_9_SEARCH_PROBES_REVERT: CUSTOM_ERROR_0xa932492f": 20,
+        "ALL_8_SEARCH_PROBES_REVERT: REVERT_NO_REASON": 10,
+        "ALL_9_SEARCH_PROBES_REVERT: V4_DELTA": 9
+      },
+      "candidates": 0,
+      "routes_deferred": 1184,
+      "logical_requests": 5917,
+      "batches": 466
+    },
+    "conclusion": "31 blocks seen (0 NODE_UNHEALTHY), 552 route evaluations (1184 deferred by the per-block request budget): 0 would_send, 548 REVERT, 1 UNKNOWN, 3 below floor, 0 no profit, 0 STALE, 0 degenerate; 0 schema-v1 candidates; 5917 logical requests in 466 batches; stop=RUN_ABORT: DEADLINE_EXCEEDED: 300.7s >= 300.0s.",
+    "rpc_count": 6006,
+    "total_bytes": 11623198,
+    "elapsed_s": 300.742,
+    "routes_in_registry": 56,
+    "block_request_budget": 160
+  },
+  "execution": {
+    "returncode": 0,
+    "end_utc": "2026-10-15T18:30:55.871090+00:00"
+  }
+}
