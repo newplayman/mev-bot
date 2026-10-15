@@ -347,3 +347,6 @@
 
 - T235 [BLOCKED-NETWORK] 2026-10-15T18:17:52.235195+00:00 6057实Remote end closed/grpc2，1072.6秒/0代码0测试/HEAD仍78f6；不验PASS、不算质量失败。
 - T238 [IN-PROGRESS] 2026-10-15T18:17:52.235195+00:00 原范围唯一网络重试同档high27929/exec8963/wake72922，20min，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t238-network1-high-jezi6en5；0RPC0paid，若再断报一级不擅退codex。
+
+- T238 [PARTIAL] 2026-10-15T18:41:47.845573+00:00 27929超20min仍活，root仅停自有树留12文件；无作者报告/测试。冻结17c62214f(待审不合并)，root固定25/25/保护SHA同，规格接线/预算疑点未收。
+- T239 [IN-PROGRESS] 2026-10-15T18:41:47.845573+00:00 非作者high50892/exec33020/双wake79749/600s硬停，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t239-independent-high-q_496kko；固定回归+反例/三raw，只审不修/0RPCpaid。
