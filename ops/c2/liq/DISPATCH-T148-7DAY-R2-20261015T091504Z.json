@@ -1,0 +1,17 @@
+{
+  "label": "RH-7DAY-DAILY-SPEC-ONLY-QUALITY-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 2483,
+  "wrapper_pid": 2474,
+  "guards": [
+    2487,
+    2488
+  ],
+  "hard_guard_pid": 2489,
+  "deadline_utc": "2026-10-15T09:27:06.826049+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-spec-only-r2-20261015T091504Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-seven-day-spec-only-r2-20261015T091504Z/evidence-20261015T091504Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-spec-only-r2-20261015T091504Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-7DAY-DAILY-SPEC-ONLY-QUALITY-R2-20261015T091504Z.md",
+  "rpc_budget": 0
+}

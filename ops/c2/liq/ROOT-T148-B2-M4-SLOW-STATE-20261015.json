@@ -1,0 +1,143 @@
+{
+  "utc": "2026-10-15T09:16:50.836527+00:00",
+  "B_rounds_used": 2,
+  "B2_reported_verdict": "REJECT",
+  "source_sha256": "ac89d1e8d051b566935cd31fb91646ce337fb27eb97a69e44a24818cfcc693cd",
+  "source_files_verified": 52,
+  "review_sha256": "cefdc82b1b27a6f70294c5418c4292de825ae6cb8ce8b1d2684c6f7f23e9dfc3",
+  "raw_counter_metrics": {
+    "m1_bad_data_rejected": 1,
+    "m1_bad_to_rejected": 1,
+    "m1_commit_mismatch": 0,
+    "m1_decode_short_rejected": 1,
+    "m1_decode_upper_nonzero_rejected": 1,
+    "m1_encoded_len_diff": 0,
+    "m1_fee_double_count_diff": 0,
+    "m1_selector_diff_chars": 0,
+    "m1_source_sha_diff_bits": 0,
+    "m2_audit_files_inspected": 4,
+    "m2_http_reject_caught": 1,
+    "m2_rpc_err_caught": 1,
+    "m2_sentinel_leak_b64_count": 0,
+    "m2_sentinel_leak_hex_count": 0,
+    "m2_sentinel_leak_raw_bytes_count": 0,
+    "m2_timeout_caught": 1,
+    "m3_author_reviewer_rejected": 1,
+    "m3_false_signature_rejected": 1,
+    "m3_manifest_closure_mismatch": 0,
+    "m3_manifest_mismatches": 0,
+    "m3_missing_qual_blocked_correctly": 1,
+    "m3_preflight_block_reason": "GAS_BOUND_REVIEW_BINDING_MISMATCH",
+    "m3_preflight_deadlock_detected": 1,
+    "m4_future_blocked": 1,
+    "m4_head_delta_to_receipt": 15,
+    "m4_min_sleep_val": 0.3,
+    "m4_null_blocked": 1,
+    "m4_null_call_count": 50,
+    "m4_null_elapsed_s": 15.000000000000014,
+    "m4_reorg_blocked": 1,
+    "m4_sleeps_ge_300ms": 1,
+    "m4_status_mismatch_blocked": 1,
+    "m5_archive_relabel_rejected": 1,
+    "m5_cfg_mismatch_count": 0,
+    "m5_child_shares_budget": 1,
+    "m5_rpc_46_success": 1,
+    "m5_rpc_47_rejected": 1,
+    "m6_degenerate_count": 0
+  },
+  "root_confirmed_positions": {
+    "qualification_signature_flag": "early_smoke.py:161",
+    "dynamic_gas_review_binding": "early_smoke.py:260-264"
+  },
+  "root_qualification_diagnosis": "dynamic raw inputs pinned in pre-reviewed artifacts and missing implemented review-attestation verification; not claiming that zero signature checks is acceptable",
+  "sender_rpc_this_round": 0,
+  "sender_remaining": 46,
+  "M4": {
+    "raw_fields_verified": 24,
+    "source_sha_verified": 22,
+    "new_benchmark_qualified": 1,
+    "existing_qualified": 4,
+    "total_benchmark_qualified": 5,
+    "events": [
+      {
+        "block": 88403609,
+        "sha256": "3f0124a4c7d87a5e7ffee0465f011a289fa5798f48f9d5e52471e66e1dc62c4e",
+        "prefix_verdict": "Qualified",
+        "cache_miss_count": 0,
+        "receipt_status_diff_n": 0,
+        "slot_match_n": 3,
+        "sign_status": "TEST_ONLY_BENCH_SIGNATURE_RECOVERED",
+        "test_chain_id": 0,
+        "span_ns": 1676555,
+        "quote_units": "raw_token1 USDG for88403609; not WETH wei",
+        "registry_amount_comparison": "UNCOMPARABLE_UNITS_NOT_USED_AS_ECONOMIC_EVIDENCE"
+      },
+      {
+        "block": 88770401,
+        "sha256": "a7386584cd94a928d9f7744ecf4d417db97c4fdcabbf2a236d66d87a296872b7",
+        "prefix_verdict": "UnknownExecutionSemantics { reason: \"STATE_RANGE_INCOMPLETE\" }",
+        "cache_miss_count": null,
+        "receipt_status_diff_n": null,
+        "slot_match_n": 3,
+        "sign_status": "NOT_RUN",
+        "test_chain_id": null,
+        "span_ns": 853630,
+        "quote_units": "raw_token1 USDG for88403609; not WETH wei",
+        "registry_amount_comparison": "UNCOMPARABLE_UNITS_NOT_USED_AS_ECONOMIC_EVIDENCE"
+      }
+    ],
+    "scope": "current-task closeout only; no new M4 executors/collection/compile"
+  },
+  "7day_R1": "hardguard model-only TERM at20min; requestedOUT0; bare evidence trackedHEAD not delivery",
+  "slow_corrected_inputs": {
+    "original_file": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t146-priority-inputs-20261015T0842Z/slack_events.jsonl",
+    "source_sha256": "305c43996fc6d881c8ddd9d4943399d4b16291668a84901c2f5b4f6388cd46b5",
+    "raw_k2": {
+      "n": 641,
+      "usd_sum": 4619.041895645268
+    },
+    "A_morpho_removed": {
+      "n": 636,
+      "usd_sum": 3225.6551176452676
+    },
+    "morpho_excluded": [
+      "0x803c2cafbdb84284ad339125c37c7632c30b7180117c37f5f29d827757a162a6",
+      "0x151f1a22f2600592005b8525aa20659bcb4a9333b42602d9234a3d5bf4ed018a",
+      "0xd3500c993ab017eee528bba179c4c5bdd72bcc03a5bd33553769b1849fea33b7",
+      "0x78469be52af5f43abf2ad2cb164e96237e484f5567b85c8acb460b44006b8dbb",
+      "0x8b041ec7bad882027b39090c94fba0edaf7851f04e393f0ee903ff7060446805"
+    ],
+    "fixed_reward_addresses_from_source": [
+      "0x07964f135f276412b3182a3b2407b8dd45000000"
+    ],
+    "priority_subset": {
+      "n": 495,
+      "top20_hashes": [
+        "0x63e4058e53d2c0d349f21310f444225506045e9135d12c6a743a1afcc289e615",
+        "0x7b254cb6b0144fec5be596762e7f33702cdf966d677c815e5dfbb41417f4f3f1",
+        "0x1945b3c1d35babfd25364cf8cec6354903667c9fdfe2312f0f213cde55f161a5",
+        "0x59883071c6f1d574210284bebc0ac34ba3148e6da782cb5dbc6179a748983b02",
+        "0xe440c31970a50e65785bc660eb2c0bd6307cee0cbff247eee8ee1760545d734d",
+        "0x170ddad039913a7ad3c37374017aae0611a2807dc4b31789fc155743f156aa99",
+        "0xcdf6ae9f07d04d4376e6c51ee4b52bd7568dcecd378dda418cf02340785ca8ce",
+        "0x66a574172d95c27cef4f13e0f0949d824cc1520268cdfbc616e18db06d6c6817",
+        "0xa1d6a79d889ade44ec0edf07f65dbddd823cab7d103386038387c4788eb315a4",
+        "0x8286c1f8ceb746e11d936e5c7eaf302b476c6b8694233157e2fa31ba642b5df8",
+        "0x166300fab0491f07be0196f876226b2bb97568a509b038928d4713f9562b232b",
+        "0x7ba103c896735955b9af76fb9e8d724b2a65f9328d8b02d470221eb2c1d319fa",
+        "0xa1c218fdd28b787711dad2793785d7106d865f75de25a252180bdfc226e5cec1",
+        "0xa33881872747c670940d895e8268eecf3ee813d586f8f243573c7780e978e8e5",
+        "0xc18e770dacf408a5fa54204a744a5a6557c49f14783606a17decaac8a8eeb71e",
+        "0x2adf1905bd7b1ccd31f127d0b6b5d396bbf277553c2a83b11160f14b439e066d",
+        "0xe48ca8283938c7cd35fd2e80b8e5c82f2bd3f0f7c57fa8fa89257fb7722a80d8",
+        "0xa3311b9523fdcaf63a10fb57fb58139736491acabaa0d134b640a2ddd20e25da",
+        "0xaa3ac7fab473da2293f7f9a7cd028fe2e4b28dda0ca49e7d6d28f672c3b9c6b5",
+        "0xa311405db738a741e9b13541cedf02fa8bd788902cce54b273b565e781722c4e"
+      ]
+    },
+    "lower_B_8_addresses": "UNKNOWN_REQUIRE_T1_EXPLICIT_LIST",
+    "t1_report_amounts": "NOT_USED_AS_FUND_GATE",
+    "current_runner_plan": "apply exclusions before any actual sim; do not use original20 unfiltered"
+  },
+  "known_model_safe_ps": " 2483  2474 01:44 /Users/bendu/.local/bin/agy\n86145 86137 18:00 /Users/bendu/.local/bin/agy\n"
+}

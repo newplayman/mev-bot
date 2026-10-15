@@ -848,3 +848,7 @@
 - 2026-10-15T08:58:50.634251+00:00 T147用户08:5x慢速线升首优：69228筛选641/73已根算，simulator无RPC却SUCCESS_WITH_PROOF/全零/owner与lock错误，模拟拒收→唯一high R2 actual86145/wrapper86137 至2026-10-15T09:16:50.376102+00:00。根已真family43req/733323B全SHA/id/Top20绑定；sender0余46。更正slot1=paused非PM，source immutablePM不改。M4当前70548收尾不加码；各worker0RPC/签发/feed。
 
 - 2026-10-15T09:00:52.194294+00:00 T147验收：69228九SHA同/禁删0/原10test仅selector，模拟硬编码SUCCESS+全0拒收；根真Top20 43raw/733323B/20receipt身份全同，研究RPC43/sender0余46。慢速首优，M4仅70548收尾不加码，7day准备后排期。known3<=4；报告T147。
+
+- 2026-10-15T09:15:07.084726+00:00 T148 7day69279 hard20min仅TERM模型、OUT0/git status0，无新交付，旧bare evidence为HEAD内容；唯一high R2 actual2483/wrapper2474至2026-10-15T09:27:06.826049+00:00缩成spec/schema/first-day-plan三实体，不写collector/不后台/不实际采，0workerRPC。用户慢速首优，7day长采未起不挤slow；第二轮再失败报一级，不自动第三。
+
+- 2026-10-15T09:16:50.836527+00:00 T148：最后B75534 REJECT，动态raw gas绑定与无实现审查验签字段根校261/161，已用两轮升级一级不自动第三/不真预飞(sender余46)。M4当前strict AMD0RPC收尾新增1/总n5(1.676555ms)，另一stateRangeUnknown，不追加。慢速原641美元R1误报10724.89拒采，根4619.041896→去Morpho636/3225.655118；再去明确固定reward优先495(非B502)。7day69279超时0件→唯一spec-only R2 2483，slow86145原窗，safe known2<=4。
