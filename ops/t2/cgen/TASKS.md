@@ -406,3 +406,5 @@
 
 - T262 [ACCEPT-BOUNDED-TOOL] / T263 [BLOCKED-PRESTART-0RPC] 2026-10-15T21:48:23.725023+00:00 原工具root10mock复跑/共享API核过；真机remaining0<60正确拒，ledger40e8不变/pipeline3696337同，0physical/0paid/0key/不启生产。原证/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t263-window-run-iz2xtwqe。
 - T264 [RUNNING-READONLY-GATE-WATCH] 2026-10-15T21:48:23.725023+00:00 root PID10725/exec60885每30s读小时余量，在原30min时窗内>=60才执行新唯一路径一次；原0spent/60free4paid不reset，wall收紧900s。未达标则0RPC结案/不动S0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t264-gate-release-window-xgydkony，双wake已写controller。
+
+- T264 [CLOSED-MONITOR-0RPC] / T265 [CONTINUING-ORIGINAL-AUTHORIZED-WINDOW] 2026-10-15T22:01:49.556219+00:00 T264实际22余量样本min0/max30/末29，未发命令。纠正900s保守预留，原绝对22:14:45仍未过期；新stage/manifest仅路径+180s更紧，最迟22:11:40启动，60free4paid/API0与阈值60不变，root新监视PID另据实际记，无第三轮agent。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t265-final-gate-window-mepm053o。
