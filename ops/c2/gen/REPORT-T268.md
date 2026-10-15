@@ -1,0 +1,11 @@
+[DONE] T268 已批最小子窗实证通过；完整准入仍UNKNOWN
+- 冻结业务cf73eb9bc未改。stage追加同提交collateral_policy.py；系统python缺eth_utils，查精确S0 cmdline后改用现存/home/ubuntu/base/c112p/venv/bin/python。真机禁socket导入PASS，0RPC；未安装/改环境。
+- 新manifest/seal/output/physical路径只追加；ROOT_RUN_FINAL将内部启动预留185s改30s，原绝对截止22:14:45.335022Z、180s最多运行、60free/4paid/2400h/共享暂停/≥1.05s/HTTP停规均不变。实际请求22:12:57–22:13:01Z，只发一次阶段，未重试。
+- 启动used2397/余3；56源SHA过。物理3free+3paid，6/6 HTTP200/显式Mozilla/5.0；免费实际间隔1.157611/1.174571s。
+- 两源B52654112 hash=0x981d80034d78000d03cdc6ed6a899074d05398b780e12465b76c3e4744c6f527，parentHash相同；chainId8453。三paid均eth_call使用{blockHash,requireCanonical:true}，结果与旧price rawSHA 0a08fd3f…一致，不回退number。
+- root物理RTT依次0.041770/0.037351/0.041138s，均<0.405。真实profile分类paid；这只证明本次3样本传输支持，不证明所有市场/网络状态6秒可达。
+- 账seq1384→1387，旧1384行prefixSHA40e8a7b2…原样；3新增drpc_paid/eth_call各20CU，合60CU/$0.000018；累计$0.005238；账后SHA cd9e7c90bdc1d7d8197f156248e65ca19d5ed9d9cbb2b06bae5036f673d752c4。
+- 6保护文件前后SHA全同，S0 PID3696337 cmdline9c0a4811…同。未读钱包key/不签发/无生产服务启停/不连WS。
+- 49getCode及当前head双源2次按一级缩窗明确省略，round freshness/完整准入UNKNOWN；工具exit3/overall UNKNOWN正确，非完整PASS。窗口已结束，不再自动请求。
+- 下一步：一级据最小子窗实证评估；低负载另开49code+当前head窗口需另批，不借剩余额度。
+- 全部原件：/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t266-approved-mini-window-p77_g97b

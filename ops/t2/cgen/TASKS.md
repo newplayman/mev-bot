@@ -410,3 +410,5 @@
 - T264 [CLOSED-MONITOR-0RPC] / T265 [CONTINUING-ORIGINAL-AUTHORIZED-WINDOW] 2026-10-15T22:01:49.556219+00:00 T264实际22余量样本min0/max30/末29，未发命令。纠正900s保守预留，原绝对22:14:45仍未过期；新stage/manifest仅路径+180s更紧，最迟22:11:40启动，60free4paid/API0与阈值60不变，root新监视PID另据实际记，无第三轮agent。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t265-final-gate-window-mepm053o。
 
 - T265实际root supervisor PID20569/exec12981，2026-10-15T22:02:39.975396+00:00保持原>=60待自然释放；最小子窗3free+3paid方案已追加REPORT待一级裁，未降低门槛/未执行。
+
+- T266/T267 [BLOCKED-0RPC] / T268 [DONE-MINI-ONLY] 2026-10-15T22:14:24.581672+00:00 root核已批最小子窗：stage依赖+现有venv解决，真3free/3paid/6HTTP200；EIP1898三同/RTTmax.041770s；60CU $.000018，累计$.005238；S0六SHA同。49code/head2/round完整资格UNKNOWN，窗口终止不自动复跑。报告/原件见REPORT-T268。
