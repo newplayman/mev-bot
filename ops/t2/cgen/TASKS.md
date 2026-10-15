@@ -266,3 +266,5 @@
 - T213：[ESCALATE] 2026-10-15T12:59:10.692229+00:00 T212候选d1539e4c一行Path+runid验收；12:49真机main隔离全路径PASS/0RPC/原账S0同，真实两stub退出0。非作者high首93938缺REVIEW部分接受→最后97365/97364书面ACCEPT+14/14+5raw齐，两轮收口。新T213包+manifest交一级用户重批；真实observer停/0在跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-fullpath-target-once-ipmx95ee。
 
 - T214：[ESCALATE] 2026-10-15T13:23:51.845741+00:00 用户13:16单次d153已执行：只读24/24+preflight0，13:20唯一apply公共head403/exit2，before gap/cursor/child，0新增CU/$0/seq880原SHA同；S0/S1/U26D后核同，三级0/不重跑。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-t213-authorized-once-7z0q2eym；A/B窄scope报T214-RULINGS。
+
+- T215：[ESCALATE] 2026-10-15T13:39:59.199107+00:00 原luna high UA统一候选0953b7b7/HEADd9ec3639完成、5/5；13:36唯一真实head演练public_head_GateTrip/HTTP0，小时账2400/2400/首条13:41:06释放，未绕闸/未重跑，0CU/$0/原账880与S0同。报告+T215-RULINGS已交，后置high待真实head门通过，三级0。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-realhead-rehearsal-prep-xbd2ycuo。
