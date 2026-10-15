@@ -1,0 +1,18 @@
+{
+  "task": "T266",
+  "business_task": "SMOKE material closure",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-smoke-material-r2-20261015T200751Z/evidence-20261015T200751Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-r2-20261015T200751Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-SMOKE-MATERIAL-REAL-PROOF-R2-T266-20261015T200751Z.md",
+  "spec_sha256": "51fd4067ce5f22efbb9d7960d596ed6cc74cdafacc3f62785234c56c2a3d17ee",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-material-r2-20261015T200751Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 37565,
+  "start_utc": "2026-10-15T20:08:02.423445+00:00"
+}

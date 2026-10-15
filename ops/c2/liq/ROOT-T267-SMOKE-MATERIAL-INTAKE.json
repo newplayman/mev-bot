@@ -1,0 +1,58 @@
+{
+  "task": "T267",
+  "material_manifest_sha256": "5cf6e0ff66793d96543268f6578b5639f06e9d1a302fac04f8ab55c8c9b96db6",
+  "checks": [
+    {
+      "name": "deployment_evidence",
+      "sha_expected": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+      "sha_actual": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+      "size_expected": 544,
+      "size_actual": 544
+    },
+    {
+      "name": "asset_plan",
+      "sha_expected": "6745b1dc1d64823fed4a24f299c6f3570e621059ac355de74a55b92a0404a5b0",
+      "sha_actual": "6745b1dc1d64823fed4a24f299c6f3570e621059ac355de74a55b92a0404a5b0",
+      "size_expected": 311,
+      "size_actual": 311
+    },
+    {
+      "name": "cross_sender_ledger",
+      "sha_expected": "b90917ba1bf0e5e6efd2faeee053d4e794f5e17cc36cbf6e6b90f202ef478369",
+      "sha_actual": "b90917ba1bf0e5e6efd2faeee053d4e794f5e17cc36cbf6e6b90f202ef478369",
+      "size_expected": 538,
+      "size_actual": 538
+    },
+    {
+      "name": "gas_plan",
+      "sha_expected": "085b84e22cfec7d72ae6ea97c8a726ed4e2ca986714dbf15490b5990b34f5298",
+      "sha_actual": "085b84e22cfec7d72ae6ea97c8a726ed4e2ca986714dbf15490b5990b34f5298",
+      "size_expected": 1360,
+      "size_actual": 1360
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-create-closeout-family-evidence-20261015T155406Z/chain/latest/t2-live-result.json",
+      "expected": "b2551adc5a5b7e4f6a92d421e9c62d2248dac817398bd359c334c351e562c391",
+      "actual": "b2551adc5a5b7e4f6a92d421e9c62d2248dac817398bd359c334c351e562c391"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/asset-probes.template.json",
+      "expected": "f8a49b24a808e8cacaad659be259604d81ab8fb7604446415421866ba4e84fc6",
+      "actual": "f8a49b24a808e8cacaad659be259604d81ab8fb7604446415421866ba4e84fc6"
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/gas-plan.template.json",
+      "expected": "6174cbcd9859880b1329ccaba127b49a24ef5c3ab5cfddc27c87d17f4dffa21c",
+      "actual": "6174cbcd9859880b1329ccaba127b49a24ef5c3ab5cfddc27c87d17f4dffa21c"
+    }
+  ],
+  "scope": "material inputs only; source original hashes checked; no production preflight PASS",
+  "gaps": [
+    "asset-plan.complete=false -> frozen StageAssets rejects",
+    "gas_bound_review_path/SHA PENDING; no actual committed gas-bound acceptance",
+    "relation_evidence_sha256 has no accompanying proof path; upper120000 from template requires evidence",
+    "R1 CLI readonly/live differ in authorization/key/enable-live too -> not T257 identical argv",
+    "VERIFICATION-RUN assertion summary is not standalone raw execution stdout/exit evidence"
+  ],
+  "next": "T266 actual material closure then non-material-author high review; do not modify frozen code or old static roles"
+}

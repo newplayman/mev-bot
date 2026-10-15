@@ -1096,3 +1096,5 @@
 - 2026-10-15T19:49:20.866301+00:00 T261 一级裁NC-M1继续：第二档codex exec gpt-6-luna/xhigh第2次实际PID23557，新ROOT/data2/liq-nc-top10-xhigh2-20261015T194824Z，只原普查Top10逐笔净流+资金分类+可重放入口+原响应SHA，只报③已证笔数/真实美元总额及解析能力，禁日外推/UNKNOWN硬归类。spec SHAe3fe64f468efbda3def065af4ff8d4e60c85047e01670fc5ac79ba1f2856856e，20min检查点、20:40Z截止，未达标升一级sonnet，不第3次luna。原件保留/0签发，现4执行器。
 
 - 2026-10-15T19:54:49.028645+00:00 T262 G2-D agy2 high第2次99471已退出：16SHA/原8+1tests核，但F1旧sim毛利冒本地quote、F2误产固定0、F3预算20ms超800us、F4四腿子集二腿混召回，关键REJECT/组件留存。按v3升T263第二档gpt-6-luna xhigh第1次实际27847 ROOT/data2/liq-g2-d-xhigh-20261015T195401Z specSHA88add657037e02aee83ece656cbf678f51a65d38da97ba3f550e6ede8feba129，20min检查点/45min窗口。T258新时延合同已随spec传入。材料3343/S95041/NC23557/T263共4，不签发。
+
+- 2026-10-15T20:09:03.924835+00:00 T264/T265：S首xhigh95041根5SHA/原24tests/单intent sync追踪已核，但0真实事件/null ingress→quote、崩溃闸缺，组件partial；同作者第二档luna xhigh第2次36293已实际续新OUT。T267/T266：T255材料4SHA/3源核，asset false/gasreview待审/气证无路径/旧CLI额外差异未闭，第一档agy2 high第2次37565实际补证；源与静态审不动。NC23557+D27847+S36293+材料37565共4在跑，0真钱。报告及派单/ROOT落盘。

@@ -1,0 +1,96 @@
+{
+  "source_manifest_sha256": "eabd917cc948f41fee2f9092b64b42ea0b5e264adaf26003132921b81b8aa462",
+  "source_changes_checked": 5,
+  "source_mismatches": [],
+  "delete_scan": [],
+  "cargo_lock_sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+  "build_test_exit": {
+    "pid": 2815564,
+    "exit_status": 0,
+    "elapsed_seconds": 12.929536714975256
+  },
+  "binary_build_exit": {
+    "pid": 2820236,
+    "exit_status": 0,
+    "elapsed_seconds": 3.419772957044188
+  },
+  "test_result_lines": [
+    "test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 27 filtered out; finished in 0.26s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s",
+    "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.00s"
+  ],
+  "timings": [
+    {
+      "source": "BUILD-021.stdout.log",
+      "data": {
+        "event_id": "evt-001",
+        "fixture": "synthetic-local-only",
+        "ingress_decode_apply_quote_ns": null,
+        "token_uds_accept_ns": 261012,
+        "budget_validate_and_admission_ns": 144694,
+        "sign_ns": 1536092,
+        "intent_write_fdatasync_ns": 52618579,
+        "fdatasync_calls": 1,
+        "submit_to_ack_ns": 223094,
+        "submit_to_receipt_first_ns": 258641
+      }
+    },
+    {
+      "source": "SYSCALL-005.stdout.log",
+      "data": {
+        "event_id": "evt-001",
+        "fixture": "synthetic-local-only",
+        "ingress_decode_apply_quote_ns": null,
+        "token_uds_accept_ns": 620890,
+        "budget_validate_and_admission_ns": 165749,
+        "sign_ns": 4118987,
+        "intent_write_fdatasync_ns": 1147160,
+        "fdatasync_calls": 1,
+        "submit_to_ack_ns": 488711,
+        "submit_to_receipt_first_ns": 551467
+      }
+    }
+  ],
+  "trace_sha256": "d23f7c57f9ff75785071fbe9a8cfbdd9aac7b4a3d6e6f19700129a7dca47e79a",
+  "trace_relevant_lines": [
+    "2823022 connect(6, {sa_family=AF_UNIX, sun_path=\"/data2/liq-g2-s-20261015T190010Z/tmp-resume-xhigh-20261015T192148Z/e2e-2823020.sock\"}, 86) = 0",
+    "2823022 sendto(0x6, 0x7f59be7fd85c, 0x4, 0x4000, 0, 0) = 0x4",
+    "2823022 sendto(0x6, 0x7f59b80015f0, 0x275, 0x4000, 0, 0) = 0x275",
+    "2823021 recvfrom(0x5, 0x7f59be9fc98c, 0x4, 0, 0, 0) = 0x4",
+    "2823021 recvfrom(0x5, 0x7f59b8001cd0, 0x275, 0, 0, 0) = 0x275",
+    "2823021 connect(6, {sa_family=AF_INET, sin_port=htons(43039), sin_addr=inet_addr(\"127.0.0.1\")}, 16) = -1 EINPROGRESS (Operation now in progress)",
+    "2823023 recvfrom(0x7, 0x7f59be7fd654, 0x4, 0, 0, 0 <unfinished ...>",
+    "2823021 openat(AT_FDCWD, \"/data2/liq-g2-s-20261015T190010Z/tmp-resume-xhigh-20261015T192148Z/intent-2823020-1792094079444010458/intent-9-2-9eb19f71606879ab.jsonl\", O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC, 0600) = 8",
+    "2823021 fdatasync(8)                    = 0",
+    "2823021 sendto(0x6, 0x7f59be9fc75c, 0x4, 0x4000, 0, 0 <unfinished ...>",
+    "2823023 recvfrom(0x7, 0x7f59b0000cd0, 0x4b, 0, 0, 0 <unfinished ...>",
+    "2823021 sendto(0x6, 0x7f59b8002530, 0x4b, 0x4000, 0, 0 <unfinished ...>",
+    "2823021 recvfrom(0x6, 0x7f59be9fc714, 0x4, 0, 0, 0 <unfinished ...>",
+    "2823023 sendto(0x7, 0x7f59be7fd6ac, 0x4, 0x4000, 0, 0 <unfinished ...>",
+    "2823021 recvfrom(0x6, 0x7f59b80030b0, 0x3, 0, 0, 0 <unfinished ...>",
+    "2823023 sendto(0x7, 0x62ea10f23a12, 0x3, 0x4000, 0, 0) = 0x3",
+    "2823023 sendto(0x7, 0x7f59be7fd6ac, 0x4, 0x4000, 0, 0 <unfinished ...>",
+    "2823021 recvfrom(0x6, 0x7f59be9fc714, 0x4, 0, 0, 0 <unfinished ...>",
+    "2823023 sendto(0x7, 0x62ea10f23a15, 0xd, 0x4000, 0, 0 <unfinished ...>",
+    "2823021 recvfrom(0x6, 0x7f59b80030d0, 0xd, 0, 0, 0 <unfinished ...>"
+  ],
+  "report_sha256": "b69e234df09ed6fb7e9b66410c829cb856fad7abdfbb2acf03d995af90310aaf",
+  "actual_replay_events": 0,
+  "validated_routes": 0,
+  "e2e_ingress_apply_quote": "NOT WIRED",
+  "decision": "PARTIAL_COMPONENT_ONLY; stageA incomplete; tier2 attempt1 unmet; same-author xhigh attempt2",
+  "new_rpc": 0
+}
