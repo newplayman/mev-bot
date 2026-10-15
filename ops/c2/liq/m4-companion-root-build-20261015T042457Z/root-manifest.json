@@ -1,0 +1,50 @@
+{
+  "SOURCE-SHA256SUMS": {
+    "sha256": "bf12fab34e94e7fe265d71eb2c032b4210d468fbe1d6e69fff5a86fd49c4ba3b",
+    "bytes": 21434
+  },
+  "build_run.strict.sh": {
+    "sha256": "98a215baecff66d8a6a36c9e0d4185e28407d77251af4bf1ec46d8a5f355e1e3",
+    "bytes": 8634
+  },
+  "m4-source-companion.tar.gz": {
+    "sha256": "056702c040e8dd92303be2558e4c2aa07f140068a3255ce73ad74b3db2429537",
+    "bytes": 13645500
+  },
+  "fixture-manifest.json": {
+    "sha256": "82b399510ec20d8d757622453ab68d31541322142cc6f432f67948d452ee131b",
+    "bytes": 2571
+  },
+  "driver.py": {
+    "sha256": "e9e92e995b6889e732c3905635f10418c9abf6779895fd2260b2d42657b02c90",
+    "bytes": 28920
+  },
+  "inputs/registry.json": {
+    "sha256": "2786373508828d545b4525e8b73c9c12849831616f437833374bc3c5a2d4d3aa",
+    "bytes": 14322
+  },
+  "inputs/route-meta-r1.json": {
+    "sha256": "e1f92f49cb9b2f923a6d93d2db8a553023961b23e92cac13cc923f9d67167ab1",
+    "bytes": 1822
+  },
+  "inputs/layout-runtime-proof-r3.json": {
+    "sha256": "2eb2501aa37cbe1e2c65712021b52f0d87c4c3452ea0bdb6c38630f427ccfd92",
+    "bytes": 5252
+  },
+  "inputs/parent-state-bundle.json": {
+    "sha256": "7a48392aa43ac5253c4c7addaee0225e058df66f2c915ac2672f05e0dc40f033",
+    "bytes": 4815
+  },
+  "inputs/v2_fee_table.toml": {
+    "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+    "bytes": 6444
+  },
+  "inputs/block_81839154.packet.json": {
+    "sha256": "0ff6683cfcef9e667ffbc6832b7a41b603cf62dcb6dda3ddbf7affd177c804c3",
+    "bytes": 12441629
+  },
+  "inputs/trigger-index1.rpc-fields-reencoded.hex": {
+    "sha256": "f0f4080dcdfa1fcd143ce8dfd34cadd29b9a2d6409cff694119ab58ac3809950",
+    "bytes": 575
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "source_archive_sha256": "056702c040e8dd92303be2558e4c2aa07f140068a3255ce73ad74b3db2429537",
+  "source_files_checked": 200,
+  "source_mismatches": [],
+  "lock_sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631",
+  "remote_pkg_manifest_sha256": "24db8f23c9f1cef1d92397c4598bd96d8ab08eb72d7a9dff07418fe472473e4b",
+  "root_proof": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-companion-build-20261015T042457Z",
+  "remote_stage": "/data2/liq-m4-build-20261015T040303Z",
+  "actual_start_utc": "2026-10-15T04:25:23.961079+00:00",
+  "actual_wrapper_pid": 2475920,
+  "startticks": "42137997",
+  "build_cap_seconds": 720,
+  "outer_job_cap_seconds": 900,
+  "profile": "release",
+  "jobs": 1,
+  "locked": true,
+  "offline": true,
+  "new_valid_g1_samples": 0
+}
