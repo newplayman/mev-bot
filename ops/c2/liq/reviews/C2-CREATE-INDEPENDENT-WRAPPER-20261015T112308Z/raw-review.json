@@ -1,0 +1,117 @@
+{
+  "schema": "rh-t154-closeout-review/v1",
+  "label": "RH-T154-THREE-ITEM-CLOSEOUT-NONAUTHOR-HIGH",
+  "timestamp_utc": "2026-10-15T10:41:43Z",
+  "verdict": "ACCEPT",
+  "verdict_reason": "item1_pass=True(8/8),item2_pass=True(manifest:53/53,inherited:7/7),item3_pass=True(exits:0,0,0)",
+  "author_uuid": "ops-author-t148-t154",
+  "reviewer_uuid": "UNKNOWN",
+  "executor_pid": 81056,
+  "wrapper_pid": 81047,
+  "launcher_pid": 81046,
+  "guards": [
+    81060,
+    81061
+  ],
+  "hard_guard_pid": 81062,
+  "model": "gemini-3.8-flash-high",
+  "dispatch_file_sha256": "95622683ef19c869019f9f517f9f1042b6d1e76ac2659eb5185d6a481965eed7",
+  "root_freeze_sha256": "09228bc677b25b4ba5394cbeafa5e396e474fe5a0780166cc3ef4e18636dec5d",
+  "three_item_review": {
+    "item1_review_provenance": {
+      "verdict": "PASS",
+      "liveness_check_removed": true,
+      "evidence_chain": [
+        "executor_dispatch_sha256",
+        "executor_pid",
+        "author_uuid",
+        "reviewer_uuid",
+        "executor_output_path",
+        "executor_output_sha256",
+        "art_git_commit_blob_binding"
+      ],
+      "counter_tests_total": 8,
+      "counter_tests_passed": 8,
+      "completed_executor_accepted": true,
+      "unrelated_pid_impersonation_blocked": true,
+      "author_equals_reviewer_blocked": true,
+      "tampered_dispatch_or_output_blocked": true
+    },
+    "item2_manifest_and_pins": {
+      "verdict": "PASS",
+      "effective_manifest": "SOURCE-MANIFEST-T036-ABI-FINAL-R7.json",
+      "effective_manifest_sha256": "9ce3840722694800d44b4e6140773ed88bd7010a2c288d836fa517c17d0f4457",
+      "manifest_files_total": 53,
+      "manifest_files_matched": 53,
+      "manifest_files_mismatched": 0,
+      "inherited_unchanged_total": 7,
+      "inherited_unchanged_matched": 7,
+      "root_sources_matched": 3,
+      "smoke_bundle_verify_exit": 0,
+      "historical_manifests_retained_as_history_only": [
+        "SOURCE-MANIFEST-T036-ABI-FINAL-R2.json",
+        "SOURCE-MANIFEST-T036-ABI-FINAL-R3.json",
+        "SOURCE-MANIFEST-T036-ABI-FINAL-R4.json",
+        "SOURCE-MANIFEST-T036-ABI-FINAL-R5.json",
+        "SOURCE-MANIFEST-T036-ABI-FINAL-R6.json"
+      ],
+      "remote_sender_migration_portability": {
+        "relative_references_supported": true,
+        "git_commit_must_be_present_on_remote": true,
+        "remote_absolute_path_must_not_be_hardcoded": true
+      }
+    },
+    "item3_latest_pre_sign_fixture_and_rerun": {
+      "verdict": "PASS",
+      "fixture_contains_deployment_address_and_calldata": true,
+      "author_attempt1_failures_preserved": {
+        "head_gate_attempt1_exit": 1,
+        "head_gate_attempt1_failure_reason": "SMOKE_CAP_EXCEEDED vs CURRENT_COST_EXCEEDS_PREPARED_RESERVE assertion mismatch"
+      },
+      "rerun_results": {
+        "head_gate": {
+          "tests": 14,
+          "exit": 0,
+          "orig_time_sec": 0.023,
+          "rerun_time_sec": 0.028,
+          "time_diff_sec": 0.005
+        },
+        "early_smoke": {
+          "tests": 17,
+          "exit": 0,
+          "orig_time_sec": 1.019,
+          "rerun_time_sec": 1.04,
+          "time_diff_sec": 0.021
+        },
+        "t148_qualification": {
+          "tests": 23,
+          "exit": 0,
+          "orig_time_sec": 3.605,
+          "rerun_time_sec": 3.365,
+          "time_diff_sec": -0.24
+        }
+      },
+      "forbidden_delete_calls_detected": 0,
+      "unit_test_vs_real_sample_distinction": "unit_test_only=True fixtures separated from production qualification"
+    }
+  },
+  "degeneracy_assessment": [
+    {
+      "metric": "worker_rpc_actual_over_cap",
+      "numerator": 0,
+      "denominator": 0,
+      "status": "DEGENERATE_EXCLUDED_FROM_MAIN_JUDGMENT",
+      "explanation": "\u5206\u6bcd\u4e3a0\uff08\u5141\u8bb8worker\u4e0a\u96500\uff09\uff0c\u5b9e\u9645\u6267\u884c0\u6b21RPC\uff0c\u6392\u9664\u51fa\u4e3b\u88c1\u51b3\u5206\u6bcd\u8ba1\u7b97\uff0c\u4f46\u5b9e\u8bc1\u7b26\u54080\u771f\u5b9eRPC\u7ea6\u675f"
+    }
+  ],
+  "safety_invariants": {
+    "worker_real_rpc_calls": 0,
+    "worker_real_ssh_calls": 0,
+    "worker_real_keys_read": 0,
+    "worker_real_signatures": 0,
+    "worker_real_tx_sent": 0,
+    "worker_production_lock_touched": false,
+    "worker_production_ledger_touched": false,
+    "socket_guard_active": true
+  }
+}

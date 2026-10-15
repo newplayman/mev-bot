@@ -1,0 +1,20 @@
+{
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "executor_output_path": "level1-verify-output.json",
+ "executor_output_sha256": "bf0bab79274712f9f9eedeeda232103e604bfba3e5f4df91ff000f110839db91",
+ "executor_pid": 31161,
+ "label": "RH-CREATE-LEVEL1-REVIEW",
+ "request_package": "ops/c2/liq/rh-create-t1-review-request-20261015T111609Z",
+ "request_package_sha256": {
+  "ARTIFACT-REFERENCES.json": "7c8550f8676770c01fb6389ea54096d8f6accb07a78c9057a21a409e8182b83e",
+  "BOOTSTRAP-RPC-BUDGET-PREVIEW.json": "410fe7b8ae28aafe3538edf25993ba82776aa36378ab5a73bdd7ee537808936b",
+  "CHAIN-TRUST-ROOT-SOURCES.json": "8aedfcfc589a4b88e248b08c28bf6b0bb247332758cb8807645fcef1851b006b",
+  "CREATE-BINDING-EXPECTED.json": "ac6c0cdf80bf844bebd4e9a8b76e8c5c6751b1b76c0f615a7c092615221a8a35",
+  "REQUEST-CN.md": "932698aa2302e318e8b034fa0580ee6fef0c2fa55cf1b2fac74a1d8c37280a0c",
+  "ROOT-T165-ACCEPTANCE.json": "73d292186cefe84610627dc1659b08ceb6afbcc53a541395105ba362a1da3e44"
+ },
+ "requested_by": "c2-liq T168",
+ "reviewer_uuid": "d3df4838-b971-4be1-ac4a-61da80fe722b",
+ "schema": "rh-t1-level1-dispatch/v1",
+ "verifier": "tier-1 session read-only script (no network, no key)"
+}

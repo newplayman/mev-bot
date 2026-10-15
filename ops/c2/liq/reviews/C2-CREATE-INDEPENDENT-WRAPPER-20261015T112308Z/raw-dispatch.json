@@ -1,0 +1,21 @@
+{
+  "label": "RH-T154-THREE-ITEM-CLOSEOUT-NONAUTHOR-HIGH",
+  "model": "gemini-3.8-flash-high",
+  "reason": "一级10:14/10:31指定三项diff最终收口非作者high；不自动再循环",
+  "actual_executor_pid": 81056,
+  "wrapper_pid": 81047,
+  "launcher_pid": 81046,
+  "guards": [
+    81060,
+    81061
+  ],
+  "hard_guard_pid": 81062,
+  "deadline_utc": "2026-10-15T10:51:37.898489+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t154-closeout-high-20261015T103337Z/evidence-20261015T103337Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t154-closeout-high-20261015T103337Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T154-THREE-ITEM-CLOSEOUT-NONAUTHOR-HIGH-20261015T103337Z.md",
+  "worker_rpc_budget": 0,
+  "sender_remaining_rpc": 46,
+  "freeze": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t154-closeout-high-20261015T103337Z/root-freeze.json"
+}

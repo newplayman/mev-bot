@@ -1,0 +1,101 @@
+{
+ "all_bindings_match": true,
+ "binding_checks": [
+  {
+   "actual": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+   "expected": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+   "file": "RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+   "key": "r2_sha256",
+   "match": true
+  },
+  {
+   "actual": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+   "expected": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+   "file": "create_entrypoint.py",
+   "key": "sender_sha256",
+   "match": true
+  },
+  {
+   "actual": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+   "expected": "7be15403c297fb1396b63075feab819197b257a4806e89e5606d7bb42c878dd6",
+   "file": "create_entrypoint.py",
+   "key": "entrypoint_sha256",
+   "match": true
+  },
+  {
+   "actual": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+   "expected": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+   "file": "r2_sender.py",
+   "key": "r2_sender_sha256",
+   "match": true
+  },
+  {
+   "actual": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+   "expected": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+   "file": "native_wei.py",
+   "key": "native_wei_sha256",
+   "match": true
+  },
+  {
+   "actual": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+   "expected": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+   "file": "native_ledger_rebuild.py",
+   "key": "ledger_rebuild_sha256",
+   "match": true
+  },
+  {
+   "actual": "7db677b11f4bd964c5572fb0478dc5f2802292a16111bb117eb2be2acc68ccf0",
+   "expected": "7db677b11f4bd964c5572fb0478dc5f2802292a16111bb117eb2be2acc68ccf0",
+   "file": "runtime-config.json",
+   "key": "runtime_config_sha256",
+   "match": true
+  },
+  {
+   "actual": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+   "expected": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+   "file": "ArbExecutorV3.sol",
+   "key": "source_sha256",
+   "match": true
+  },
+  {
+   "actual": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+   "expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+   "file": "runtime.bin",
+   "key": "runtime_sha256",
+   "match": true
+  },
+  {
+   "actual": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "expected": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "file": "initcode.bin",
+   "key": "initcode_sha256",
+   "match": true
+  }
+ ],
+ "executor_pid": 31161,
+ "independent_review": {
+  "consistent": true,
+  "dispatch_actual_executor_pid": 81056,
+  "dispatch_sha256_actual": "95622683ef19c869019f9f517f9f1042b6d1e76ac2659eb5185d6a481965eed7",
+  "raw_author_uuid": "ops-author-t148-t154",
+  "raw_commit": "4da70d36d",
+  "raw_dispatch_sha256_cited": "95622683ef19c869019f9f517f9f1042b6d1e76ac2659eb5185d6a481965eed7",
+  "raw_executor_pid": 81056,
+  "raw_review_committed_sha256": "ba138ceb6dd87d8efe7c1ea8bb7b640d584398ca3d2f7c8a70a388a72e49c531",
+  "raw_review_path": "ops/c2/liq/reviews/T160-T154-FINAL-20261015T104320Z/review.json",
+  "raw_review_sha256": "ba138ceb6dd87d8efe7c1ea8bb7b640d584398ca3d2f7c8a70a388a72e49c531",
+  "raw_reviewer_uuid": "UNKNOWN",
+  "raw_verdict": "ACCEPT"
+ },
+ "network": "none",
+ "request_package_sha256": {
+  "ARTIFACT-REFERENCES.json": "7c8550f8676770c01fb6389ea54096d8f6accb07a78c9057a21a409e8182b83e",
+  "BOOTSTRAP-RPC-BUDGET-PREVIEW.json": "410fe7b8ae28aafe3538edf25993ba82776aa36378ab5a73bdd7ee537808936b",
+  "CHAIN-TRUST-ROOT-SOURCES.json": "8aedfcfc589a4b88e248b08c28bf6b0bb247332758cb8807645fcef1851b006b",
+  "CREATE-BINDING-EXPECTED.json": "ac6c0cdf80bf844bebd4e9a8b76e8c5c6751b1b76c0f615a7c092615221a8a35",
+  "REQUEST-CN.md": "932698aa2302e318e8b034fa0580ee6fef0c2fa55cf1b2fac74a1d8c37280a0c",
+  "ROOT-T165-ACCEPTANCE.json": "73d292186cefe84610627dc1659b08ceb6afbcc53a541395105ba362a1da3e44"
+ },
+ "schema": "rh-t1-level1-verify-output/v1",
+ "utc_ns": 1792063180928951000
+}

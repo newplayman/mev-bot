@@ -1,0 +1,15 @@
+{
+  "schema": "root-normalized-executor-provenance/v1",
+  "executor_pid": 81056,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid81056-dispatch95622683",
+  "executor_output_path": "executor-output.log",
+  "executor_output_sha256": "94f5f25d3fce7defad8e83264d4d0e308652836d56ce7e93685277dfadf55392",
+  "original_dispatch_path": "raw-dispatch.json",
+  "original_dispatch_sha256": "95622683ef19c869019f9f517f9f1042b6d1e76ac2659eb5185d6a481965eed7",
+  "original_author_uuid": "ops-author-t148-t154",
+  "original_reviewer_uuid": "UNKNOWN",
+  "identity_authority": "一级2026-10-15T11:20Z INBOX explicit derived identity ruling",
+  "raw_review_path": "raw-review.json",
+  "raw_review_sha256": "ba138ceb6dd87d8efe7c1ea8bb7b640d584398ca3d2f7c8a70a388a72e49c531"
+}
