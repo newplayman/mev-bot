@@ -1,0 +1,158 @@
+{
+ "all_bindings_match": true,
+ "binding_checks": [
+  {
+   "actual": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+   "expected": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+   "file": "RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+   "group": "stage",
+   "key": "r2_sha256",
+   "match": true
+  },
+  {
+   "actual": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+   "expected": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+   "file": "create_entrypoint.py",
+   "group": "stage",
+   "key": "sender_sha256",
+   "match": true
+  },
+  {
+   "actual": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+   "expected": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+   "file": "create_entrypoint.py",
+   "group": "stage",
+   "key": "entrypoint_sha256",
+   "match": true
+  },
+  {
+   "actual": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+   "expected": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+   "file": "r2_sender.py",
+   "group": "stage",
+   "key": "r2_sender_sha256",
+   "match": true
+  },
+  {
+   "actual": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+   "expected": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+   "file": "native_wei.py",
+   "group": "stage",
+   "key": "native_wei_sha256",
+   "match": true
+  },
+  {
+   "actual": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+   "expected": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+   "file": "native_ledger_rebuild.py",
+   "group": "stage",
+   "key": "ledger_rebuild_sha256",
+   "match": true
+  },
+  {
+   "actual": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+   "expected": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+   "file": "runtime-config.json",
+   "group": "stage",
+   "key": "runtime_config_sha256",
+   "match": true
+  },
+  {
+   "actual": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+   "expected": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+   "file": "ArbExecutorV3.sol",
+   "group": "stage",
+   "key": "source_sha256",
+   "match": true
+  },
+  {
+   "actual": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+   "expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+   "file": "runtime.bin",
+   "group": "stage",
+   "key": "runtime_sha256",
+   "match": true
+  },
+  {
+   "actual": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "expected": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "file": "initcode.bin",
+   "group": "stage",
+   "key": "initcode_sha256",
+   "match": true
+  }
+ ],
+ "diff_scope_vs_t178": {
+  "create_entrypoint.py": {
+   "changed_lines": 3,
+   "lines": [
+    "+TRUSTED_ROOT_SHA256='908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130'",
+    "-  qual=ProductionQualification(a.bundle,current_sender_sha=hash_file(Path(__file__)),package={k:v for k,v in binding_for_current_package(here).items()})",
+    "+  qual=ProductionQualification(a.bundle,current_sender_sha=hash_file(Path(__file__)),package={k:v for k,v in binding_for_current_package(here).items()},trusted_root_sha256=TRUSTED_ROOT_SHA256)"
+   ]
+  },
+  "early_smoke.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "head_gate.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "native_ledger_rebuild.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "native_wei.py": {
+   "changed_lines": 0,
+   "lines": []
+  },
+  "r2_sender.py": {
+   "changed_lines": 0,
+   "lines": []
+  }
+ },
+ "executor_pid": 91479,
+ "independent_review": {
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "commit": "49ef5c2cbadfea9453034342d31ea0e0d116e57f",
+  "committed_sha256": "bbec9a27f4d58e17a10fa36615e4257fe1572f3f93bd28f0ed9c2e8308469ea8",
+  "consistent": true,
+  "dispatch_sha256_actual": "e01d61dd948ca75230506e24055540c8d9c80e8aebd07c6b90691f70dca273ee",
+  "dispatch_sha256_recorded": "e01d61dd948ca75230506e24055540c8d9c80e8aebd07c6b90691f70dca273ee",
+  "output_sha256_actual": "803c26db3be2008808db5a61c8a5560a006f52bf414149989722a79eb8b05ed1",
+  "output_sha256_recorded": "803c26db3be2008808db5a61c8a5560a006f52bf414149989722a79eb8b05ed1",
+  "review_path": "ops/c2/liq/reviews/C2-T197-CLI-INDEPENDENT-20261015T145339Z/review.json",
+  "review_sha256": "bbec9a27f4d58e17a10fa36615e4257fe1572f3f93bd28f0ed9c2e8308469ea8",
+  "reviewer_uuid": "derived:agy-gemini-3.8-flash-high-pid77245-dispatchfe1e9e947ce398d7",
+  "verdict": "ACCEPT"
+ },
+ "network": "none",
+ "request_package_sha256": {
+  "EXPECTED-BINDINGS.json": "9a34287c9b0e5d56248843d252fbe3e13378a9218cb08cbb8a77f4b30ac30818",
+  "INDEPENDENT-COMMITTED.json": "0be2a0147329c2a8f770825a27775677ccafc628438a037fb327969920eb2a7b",
+  "REQUEST.md": "db6167197b835869780f8a90d9948b66324482a71a9061a081e6f959845c7f6f"
+ },
+ "schema": "rh-t1-level1-verify-output/v3",
+ "signer_boundary": {
+  "event": "signer_boundary",
+  "network_used": false,
+  "send_operation_performed": false,
+  "sign_operation_performed": false,
+  "signer": "recording-only-no-key",
+  "transaction_fields": {
+   "chainId": 4663,
+   "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+   "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+   "gas": 4165346,
+   "maxFeePerGas": 60120000,
+   "maxPriorityFeePerGas": 0,
+   "nonce": 318,
+   "to_absent": true,
+   "value": 0
+  }
+ },
+ "source_items_checked": 0,
+ "source_items_mismatch": [],
+ "utc_ns": 1792076159386751000
+}

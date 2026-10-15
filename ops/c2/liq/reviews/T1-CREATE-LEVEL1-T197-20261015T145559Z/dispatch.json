@@ -1,0 +1,17 @@
+{
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "executor_output_path": "level1-verify-output.json",
+ "executor_output_sha256": "0cc7a8fb31ffc55a6a9593925605a69c6a476548f8226f76e8542a667bef437a",
+ "executor_pid": 91479,
+ "label": "RH-CREATE-LEVEL1-REVIEW-T197",
+ "request_package": "ops/c2/liq/rh-create-t197-t1-review-request-20261015T145339Z",
+ "request_package_sha256": {
+  "EXPECTED-BINDINGS.json": "9a34287c9b0e5d56248843d252fbe3e13378a9218cb08cbb8a77f4b30ac30818",
+  "INDEPENDENT-COMMITTED.json": "0be2a0147329c2a8f770825a27775677ccafc628438a037fb327969920eb2a7b",
+  "REQUEST.md": "db6167197b835869780f8a90d9948b66324482a71a9061a081e6f959845c7f6f"
+ },
+ "requested_by": "c2-liq T203",
+ "reviewer_uuid": "d3df4838-b971-4be1-ac4a-61da80fe722b",
+ "schema": "rh-t1-level1-dispatch/v1",
+ "verifier": "tier-1 session read-only script v3 (no network, no key)"
+}
