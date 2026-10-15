@@ -31,3 +31,12 @@
 ## T159/T160 完成监视控制权隔离（2026-10-15T04:50:47.338158+00:00）
 
 worker不得写ENDED/PROCESS-EXIT/guard/wake/完成通知文件；worker OUT只放交付。统一由ops/c2/gen/worker_supervisor.py在另一个唯一supervisor目录写实际OS进程STARTED/PROCESS-EXIT与双投递回执，控制目录不属于worker允许写范围。不要再watch worker OUT/ENDED.json。guard等待真实进程退出/超时终止后直接调用completion_wake.py，不以worker宣称status代替exit_code。碰撞回归supervisor-ended-collision-test-b0tvnw44已实测：worker恶意样式ENDED保留、真实exit0、两个渠道均0且本会话收到回执。无需删除旧伪ENDED。
+
+## 用户分级验收（一级08:01Z转用户原话，2026-10-15起）
+
+- A类：动本金、密钥加载/日志路径、原子交易外持有或移动代币的代码（含sweep/approve/owner）保留全套验收，不按“只亏gas”降类。
+- B类：最坏只损gas的发送代码，须先有该合约一次A类不变量复核证据（回调鉴权、spender、利润校验位置、不得由合约余额补贴）；此后一次非作者high复核+一次真实只读预飞，按有效信封进入运行。缺不变量原证不得自行推定完成。
+- C类：喂闸门的数字须至少一次非作者对原始数据抽核≥3条，留输入SHA/样本ID/原值/复算值/差值；报告措辞或复用作者判词不代替抽核。
+- B/C复核最多2轮。第3轮只能一级裁“带已知问题接受”或“重写”；不得因措辞、计数口径或路径写死机械退回。实质代码缺口/危险调用保原证并明确指出，不掩饰为PASS。
+- t2真钱窗口继续按本人已贴信封；版本规则改变仅用户本人在t2窗口说明，二级不代传、不更新其授权、不下启用指令。分级不等于新增交易、生产服务启停、付费试跑或读取key授权。
+- 依据：docs/onchain-research/ADVISOR_LOG_CN.md#10② + 用户08:01Z转述；本线不改一级共享协议/其他线文件。
