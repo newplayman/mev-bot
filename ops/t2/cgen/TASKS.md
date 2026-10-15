@@ -208,3 +208,5 @@
 - T184：[DONE] 91861冻结包本地5module/help0/outer0；续重要独立high95719新机全新stage0RPC装载至07:25:27Z（非服务部署），生产停，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-target-stage-0rpc-oqs7f9ms。
 
 - T185：[BLOCKED] stage95719 metadata-only超时，无SSH/交付；supervisor prompt首工具改run_command cat，固定target-stage脚本第二轮high468/463至07:29:09Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-target-stage-r2-pinned-ufod3a5i；单槽/生产停。
+
+- T186：[DONE] 新机stage252113d7五SHA/5import/help0/outer0；续high3342/3341已知原paid profile/CU账锚点只读至07:30:51Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-pretrial-readonly-g5i23dlu；生产停/单槽。
