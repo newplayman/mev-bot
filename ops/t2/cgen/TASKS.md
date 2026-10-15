@@ -361,3 +361,6 @@
 
 - T243 [DONE] 2026-10-15T19:16:02.707350+00:00 阶梯v3覆盖旧令：档1/model=gemini-3.8-flash/effort=high/同任务2次→档2/model=gpt-6-luna/effort=xhigh/同任务2次→一级sonnet-5.5 high；sign/send/deploy直接档2。在途不重启/不改agy2。
 - T241-R2 [IN-PROGRESS] 2026-10-15T19:16:02.707350+00:00 档位1/model=gemini-3.8-flash/effort=high/第2次，PID66753原20min；最终若不达标升档位2/model=gpt-6-luna/effort=xhigh/第1次，保原任务/范围，旧直接sonnet口径作废。
+
+- T241-R2 [REJECT] 2026-10-15T19:21:52.810263+00:00 档位1/model=gemini-3.8-flash/effort=high/第2次，实际a67cc9c82+35小测，但非空无关log缺coverage仍出1、future60+伪proof schema过；不是零交付，原证保留。
+- T244 [IN-PROGRESS] 2026-10-15T19:21:52.810263+00:00 同任务升档位2/model=gpt-6-luna/effort=xhigh/第1次，codex exec PID93560/24074双wake7247/20min，CLI头两项实核；同7+5范围/0RPCpaidkey生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t244-luna-xhigh-attempt1-nt2l_pr5。第2次仍不过才报一级sonnet。
