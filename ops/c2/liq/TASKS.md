@@ -1092,3 +1092,5 @@
 - 2026-10-15T19:41:44.190586+00:00 T257裁登记：同CLI仅mode/out/ledger/lock四项不同，五输入qualification/gas/asset/deployment/cross SHA同；readonly/live新唯一out，原件不删不复用。T258用户19:40热路径20ms及格/5ms目标已追加S/D四份spec并留原字节与旧新SHA；两在途不重启，AMD ROOT附录实放，未声称执行器已读。现CPU10ms/发现0.8ms不放宽，真实网络阶段仍UNKNOWN/0外连。证据ops/c2/liq/g2-timing-addendum-20261015T194144Z。
 
 - 2026-10-15T19:45:23.412047+00:00 T259：SMOKE发送机新研究ROOT已309SHA/字节0差，manifest6462c807；首传输Python转义错误解析前停，改正新路径exit0/原件留，不是预飞PASS。T260：NC T253第二档luna xhigh第1次99465自然0，根24SHA/6原tests/3receipt费用核，作者撤销正净流冒零本金及日外推；方法部分收口，完整净流独立复现未做，日金额UNKNOWN，不采信R2金额。材料3343/G2-S95041/G2-D99471在途3个，不凑槽；待材料真实交付再派非作者全18键审。REPORT-T259/260及ROOT-T259-260。
+
+- 2026-10-15T19:49:20.866301+00:00 T261 一级裁NC-M1继续：第二档codex exec gpt-6-luna/xhigh第2次实际PID23557，新ROOT/data2/liq-nc-top10-xhigh2-20261015T194824Z，只原普查Top10逐笔净流+资金分类+可重放入口+原响应SHA，只报③已证笔数/真实美元总额及解析能力，禁日外推/UNKNOWN硬归类。spec SHAe3fe64f468efbda3def065af4ff8d4e60c85047e01670fc5ac79ba1f2856856e，20min检查点、20:40Z截止，未达标升一级sonnet，不第3次luna。原件保留/0签发，现4执行器。
