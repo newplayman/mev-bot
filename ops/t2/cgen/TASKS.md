@@ -218,3 +218,5 @@
 - T189：[ESCALATE] 作者r2 controller737974d6实际apply/monitor已补仍PARTIAL，10测raw保留，停止作者实现轮。首非作者high46670/46669固定10+raw≥3首独审至08:16:45Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-trial-r2-independent-6gkv25v_，B/C独审计数1/2，单槽/生产停。
 
 - T190：[BLOCKED] 46670零token/工具超时无独审；同档high52498/52497最后派发2/2至08:20:27Z，已完成独审0，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-trial-independent-final-cte6rtof；不第三派，生产停。
+
+- T191：[ESCALATE] controller独审两派PARTIAL(10pass/缺≥3samples/review)，root实核_advance_cursor未定义+trialmaxCU未runtime执行；≤5行A接受部件停用/B旧E窄重写建议B交一级，不第三派。独立新scopeS1 B现证盘点high55972至08:26:06Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-tier-b-prerequisite-inventory-hd7z989f，单槽/生产停。
