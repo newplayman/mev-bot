@@ -338,3 +338,6 @@
 - T233 [ESCALATE] 2026-10-15T17:18:29.073030+00:00 裁A根自写有界驱动实际2免费API/0RPC/0CU/$0，116前缀齐→前100raw身份100/100；旧缺5多5已纠。v1 0/100，列映射条件AnswerUpdated100/100；8市场vault缺证→全口径UNKNOWN100/可判0 DEGENERATE。123call原SHA/3反例全核，SAMPLES3完整链交一级抽≥3。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-c-t233-root-bounded-gcdj6248；不agent/不实现/不运行，待裁条件口径是否准进新设计。
 
 - T234 [ESCALATE] 2026-10-15T17:41:49.557258+00:00 17:26令约15min完成(a)新scope+总范围原文+t2本人写码原文+复算cost/SHA清单。T233条件覆盖采信但vault未知剔除，B/H与S0 closed_state引用明确，免费WS未证且不新连，原方法帽1.9M/$0.57/月10不动；拟202免费验证预算未批不使用。所有新agy一律high；本轮agent0/RPC0/paid0/无业务变更，待用户范围批准再派码。
+
+- T235 [IN-PROGRESS] 2026-10-15T18:01:57.816900+00:00 一级17:53放行7文件码/离线，实际agy flash-high6057/exec41473/独立双wake63183，20min deadline；prod源627重核，独立baseline78f6ddf8/0RPC0paid0key0服务。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t235-code-high-o_u1fu5c；t2已本人贴/并行。
+- T236 [BLOCKED] 2026-10-15T18:01:57.816900+00:00 提供商Stats需专用Bearer，现无统计凭据/登录浏览器可用，真实余额与provider月累计UNKNOWN；只读本地ledger seq1109/SHA1ba808fc月11900CU/$0.0035700，非真实账户余额；RPC0/付费0/不读key。不阻写码，报一级可从已登录账页核。
