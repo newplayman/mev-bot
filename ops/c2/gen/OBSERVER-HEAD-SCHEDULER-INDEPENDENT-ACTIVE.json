@@ -5,8 +5,10 @@
   "wake_watch_pid": 98739,
   "utc": "2026-10-15T03:24:48.330187+00:00",
   "deadline_utc": "2026-10-15T03:32:48.330187+00:00",
-  "status": "RUNNING",
+  "status": "ACCEPT_THREE_CALLER_COUNTEREXAMPLES_REJECT_CANDIDATE_ADMISSION",
   "candidate": "598906f1d171c8a8e9f9a0f57569c64b97406521",
   "reason": "all independent reviews must use agy high; user03:1x",
-  "worker_pid": 98740
+  "worker_pid": 98740,
+  "ended_utc": "2026-10-15T03:29:51.680689+00:00",
+  "root_accept": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-independent-60g13rxb/ROOT-ACCEPT-COUNTERS.json"
 }

@@ -1,0 +1,13 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-r2-code-g7pczv6c",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-code-_un250uw/worktree",
+  "model": "agy gemini-3.8-flash-high",
+  "guard_pid": 4245,
+  "wake_watch_pid": 4246,
+  "utc": "2026-10-15T03:32:26.118885+00:00",
+  "deadline_utc": "2026-10-15T03:44:26.118885+00:00",
+  "status": "RUNNING",
+  "base": "598906f1d171c8a8e9f9a0f57569c64b97406521",
+  "reason": "three independently reproduced caller defects; second final quality round",
+  "worker_pid": 4247
+}
