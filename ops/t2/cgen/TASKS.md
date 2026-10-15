@@ -144,3 +144,5 @@
 - T152 2026-10-15T02:16:35.184379+00:00 [DONE] ff7810b5/caebbbf1 parent56clean/+1/-1原件核，作者120和4AST/2raw接受有限覆盖。独立agy medium47313/guard47311/wake47312实际派差异核+strict raw matching，单槽0RPC/截止2026-10-15T02:22:57.796965+00:00/OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-route-move-independent-t7x8bsdf；24上界UNKNOWN，旧新机stage56未换、不启LIVE。
 
 - T153 2026-10-15T02:21:13.541907+00:00 [DONE] route独立47313 diff/4AST/2golden接受有限范围，root严格8tuple响应hash全匹配，缺standalone exit标注。observer第二质量high50309/guard50307/wake50308实际起，截止2026-10-15T02:25:41.033627+00:00，源局部producer/硬帽成本不冒完整需求；单槽0网络/R5最后209/24未动。
+
+- T154 2026-10-15T02:25:27.208420+00:00 [DONE] ff/caeb窄修同SHA120+独立diff/局部golden已收口；observer high50309原HB3例/帽算术接受，手写run/需求未知，两轮PARTIAL不第三。按一级02:25暂停S1代码与observer设计轮，0执行器、不新派；R5最后209/24未用，真输入/full dry未齐不启LIVE。

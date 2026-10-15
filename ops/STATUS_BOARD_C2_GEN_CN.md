@@ -300,3 +300,5 @@
 - 2026-10-15T01:51:07.404851+00:00 T144：当前56/b158新机0RPC构造缺crashstate拒；恢复plan六SHA接受/阈值权限拒。LIVE未全PASS，R5最后209余91，observer仍停；只读trace下一项。
 
 - 2026-10-15T02:16:35.184379+00:00 T152：钱码窄修ff/caeb仅赋值移位，作者120+局部golden证据接受；独立agy47313在途。缺真crashstate/observer全dry，预算上界UNKNOWN，R5最后209/24未用；未部署/放行。
+
+- 2026-10-15T02:25:27.208420+00:00 T154：send_block窄修同SHA回归/独立差异核已完成；observer两轮局部证据PARTIAL。一级02:25节流暂停S1代码/observer设计轮，执行器0、不新派，等用户试跑/额度；真输入与full dry/预算上界仍阻断。
