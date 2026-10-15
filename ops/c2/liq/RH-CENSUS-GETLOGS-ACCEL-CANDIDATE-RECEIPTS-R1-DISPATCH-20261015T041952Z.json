@@ -1,0 +1,17 @@
+{
+  "label": "RH-CENSUS-GETLOGS-ACCEL-CANDIDATE-RECEIPTS-R1",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-accel-20261015T041952Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-census-accel-20261015T041952Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-GETLOGS-ACCEL-CANDIDATE-RECEIPTS-R1-20261015T041952Z.md",
+  "start_utc": "2026-10-15T04:19:52.184063+00:00",
+  "deadline_utc": "2026-10-15T04:31:52.184063+00:00",
+  "actual_executor_pid": 38145,
+  "wrapper_pid": 38139,
+  "guards": [
+    38152,
+    38153
+  ],
+  "hard_guard_pid": 38154,
+  "rpc_budget": 0
+}

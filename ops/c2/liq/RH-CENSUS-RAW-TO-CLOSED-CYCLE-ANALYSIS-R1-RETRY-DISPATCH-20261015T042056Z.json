@@ -1,0 +1,17 @@
+{
+  "label": "RH-CENSUS-RAW-TO-CLOSED-CYCLE-ANALYSIS-R1-RETRY",
+  "model": "gemini-3.8-flash-high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-analysis-retry-20261015T042056Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-census-analysis-retry-20261015T042056Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CENSUS-RAW-TO-CLOSED-CYCLE-ANALYSIS-R1-RETRY-20261015T042056Z.md",
+  "start_utc": "2026-10-15T04:20:56.362566+00:00",
+  "deadline_utc": "2026-10-15T04:38:56.362566+00:00",
+  "actual_executor_pid": 38851,
+  "wrapper_pid": 38842,
+  "guards": [
+    38855,
+    38856
+  ],
+  "hard_guard_pid": 38857,
+  "rpc_budget": 0
+}
