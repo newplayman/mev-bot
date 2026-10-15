@@ -210,3 +210,5 @@
 - T185：[BLOCKED] stage95719 metadata-only超时，无SSH/交付；supervisor prompt首工具改run_command cat，固定target-stage脚本第二轮high468/463至07:29:09Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-target-stage-r2-pinned-ufod3a5i；单槽/生产停。
 
 - T186：[DONE] 新机stage252113d7五SHA/5import/help0/outer0；续high3342/3341已知原paid profile/CU账锚点只读至07:30:51Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-paid-pretrial-readonly-g5i23dlu；生产停/单槽。
+
+- T187：[ESCALATE] 3342 paid原profile/锚点只读通过，07:28Z今日0CU/月$.002196/估余额9.997804；原luna部署代码会话已followup只码450s，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-trial-controller-252113d7-w_90t34l，不新开会话，单槽；试跑待批/生产停。
