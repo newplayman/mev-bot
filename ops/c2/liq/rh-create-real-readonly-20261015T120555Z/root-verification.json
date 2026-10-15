@@ -1,0 +1,263 @@
+{
+  "schema": "c2-create-real-readonly-intake/v1",
+  "verified_utc": "2026-10-15T12:08:46.172141+00:00",
+  "local_raw": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-create-real-preflight-20261015T120555Z",
+  "remote_raw": "/home/ubuntu/ohio_research/rh-create-real-readonly-20261015T120555Z",
+  "summary": {
+    "readonly_gate_pass": false,
+    "raw_source_status": "BLOCKED_FRESH_DATA",
+    "data_gates_pass": false,
+    "qualification": "ACCEPT",
+    "fresh_gate": {
+      "phase": "create",
+      "mode": "latest_pre_sign",
+      "pass": false,
+      "reasons": [
+        "FROZEN_MAX_FEE_EXCEEDS_3X_LATEST_BASE_FEE"
+      ],
+      "prepared_age_ns": 3849420473,
+      "head_gap_from_prepared": 61,
+      "nonce_latest": 318,
+      "nonce_pending": 318,
+      "balance_wei": 1868235102377195,
+      "required_balance_wei": 651670205320000,
+      "base_fee_wei": 20040000,
+      "original_max_fee_per_gas_wei": 60420000,
+      "fee_cap_wei_per_gas": 60120000,
+      "sampled_span_ns": 3837512483,
+      "head_advanced_blocks": 61
+    },
+    "current": {
+      "chain_id": 4663,
+      "syncing": false,
+      "block_number": 89211494,
+      "block_hash": "0xf3071646fc67fbeb8cfbc2d2c8de5b0d47612dc0c4bc99c1ffac75d9dfc4fa68",
+      "base_fee_wei": 20140000,
+      "nonce_latest": 318,
+      "nonce_pending": 318,
+      "balance_wei": 1868235102377195,
+      "estimate_gas_eth_estimateGas": 3204112,
+      "gas_limit_ceil_1_3": 4165346,
+      "max_fee_per_gas_wei": 60420000,
+      "priority_fee_per_gas_wei": 0,
+      "worst_case_cost_wei": 251670205320000,
+      "native_floor_wei": 400000000000000,
+      "pm_code_bytes": 24009,
+      "pm_code_sha256": "6eb21c69298b064e37fcf8089a941ae096fe08c0f179b2d399567aef1b10585b",
+      "quote_snapshot_span_ns": 3877892042,
+      "quote_is_sign_fresh": false
+    },
+    "unsigned_tx": {
+      "chainId": 4663,
+      "nonce": 318,
+      "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+      "to_absent": true,
+      "value": 0,
+      "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "gas": 4165346,
+      "maxFeePerGas": 60420000,
+      "maxPriorityFeePerGas": 0
+    },
+    "rpc_attempts": 15,
+    "sender_global_remaining_before": 46,
+    "sender_global_remaining_after": 31,
+    "transfer_source_n": 77,
+    "source_sha_unchanged": true,
+    "proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "proof_expires_utc": "2026-10-16T00:00:00Z",
+    "key_read": false,
+    "wallet_lock": false,
+    "ledger_write": false,
+    "sign": false,
+    "send": false,
+    "error": null
+  },
+  "data_gates": {
+    "chain_id": true,
+    "sync_clear": true,
+    "nonce_latest_pending": true,
+    "pm_code_binding": true,
+    "estimate_positive": true,
+    "create_cap": true,
+    "native_floor": true,
+    "stop_clear": true,
+    "bootstrap_eligible": true
+  },
+  "fresh_data_checks": {
+    "policy_pass": false,
+    "stop_union_clear": true,
+    "ledger_evidence_available": true,
+    "package_binding": true
+  },
+  "fee_comparisons": {
+    "create_cap_wei": 300000000000000,
+    "daily_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "native_floor_wei": 400000000000000,
+    "proposed_cost_wei": 251670205320000,
+    "create_headroom_wei": 48329794680000,
+    "daily_headroom_wei": 748329794680000,
+    "envelope_headroom_wei": 1748329794680000,
+    "balance_after_worst_cost_wei": 1616564897057195,
+    "balance_floor_headroom_wei": 1216564897057195,
+    "max_fee_prepared_wei_per_gas": 60420000,
+    "latest_3x_basefee_wei_per_gas": 60120000,
+    "excess_latest_maxfee_wei_per_gas": 300000
+  },
+  "raw_attempts": [
+    {
+      "attempt": 1,
+      "method": "eth_chainId",
+      "params": [],
+      "request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+      "response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+    },
+    {
+      "attempt": 2,
+      "method": "eth_syncing",
+      "params": [],
+      "request_sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b",
+      "response_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149"
+    },
+    {
+      "attempt": 3,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "latest",
+        false
+      ],
+      "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "response_sha256": "1ecc0befc3595d7e05cfa690406a714100175ff4e5c083c072496217acd885be"
+    },
+    {
+      "attempt": 4,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "latest"
+      ],
+      "request_sha256": "2ff4052f68f02c80cc3e2e876688d5e2faf7df186cb63c79fe75552f4649860d",
+      "response_sha256": "2f0956c5d0506305f31e2f41633220d89a31934a292f1f8db78a5f3e3f3b0b8b"
+    },
+    {
+      "attempt": 5,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "pending"
+      ],
+      "request_sha256": "9b98298413d2c7c73548c2fd6cb44cd8f0898c7108c179ed349a067a8953e65e",
+      "response_sha256": "96b27dd1304347a95802b354d6862a5bf2629fc9c5fcb4ac75b92e0c0ef202df"
+    },
+    {
+      "attempt": 6,
+      "method": "eth_getBalance",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "latest"
+      ],
+      "request_sha256": "4144aa2711e26090a97d7f32f4a64b289a4ac22c81aec31fd8b31b062fd7174f",
+      "response_sha256": "f7b3b7fe676c80ada81f8c4436989e32474fb5cc9cbe5467ff876528a22f2505"
+    },
+    {
+      "attempt": 7,
+      "method": "eth_getCode",
+      "params": [
+        "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+        "latest"
+      ],
+      "request_sha256": "589f2a42f466681f58f7064ae5f4a09e9cc4a99eecce7c4a82334154e1ec0a82",
+      "response_sha256": "f616d8fb787589951fd666eddfafe779458d8753ff92289ad0f19dd789d1ffba"
+    },
+    {
+      "attempt": 8,
+      "method": "eth_estimateGas",
+      "params": [
+        {
+          "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+          "value": "0x0",
+          "data_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+        }
+      ],
+      "request_sha256": "e286f9bcc003f611fe76094ca340c7b9e1bc0c7c01dbe622516d36fe965c7c8f",
+      "response_sha256": "80644562a88c9f9de19d47260846978d7fe4f987b121fd937c00ccc72a488ab4"
+    },
+    {
+      "attempt": 9,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "latest",
+        false
+      ],
+      "request_sha256": "38a161f3376c012276c3d6c9666dcbd4addcc3e56076a48d5d04e13fe2cd2b7d",
+      "response_sha256": "e5271406de8332c382b4a9746b07e08242ac1f41d7bc37de7708b2ac2e23e582"
+    },
+    {
+      "attempt": 10,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x5514266",
+        false
+      ],
+      "request_sha256": "9ab01883dd3a965346b2b2ed494a37f0c601b7e9827fb235228439d0c229608d",
+      "response_sha256": "19c9bbb8341ac302de60c52fbfd09712a3c5c63a474e4b9f5e229ca3db461683"
+    },
+    {
+      "attempt": 11,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "latest"
+      ],
+      "request_sha256": "86d52a46ddee53f0b8c3f4775962ffdc48041f20d4fb04b6cf148e7c53cea53c",
+      "response_sha256": "a37a8c662293edd23fb2b9e4adbc76c53f8bc9773586c18606d8cfb25b108baa"
+    },
+    {
+      "attempt": 12,
+      "method": "eth_getTransactionCount",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "pending"
+      ],
+      "request_sha256": "501647c8ebbd45a7cf7a1b283ce0ef37322881b867887dc4170ef4ded2cc5fd4",
+      "response_sha256": "2f0956c5d0506305f31e2f41633220d89a31934a292f1f8db78a5f3e3f3b0b8b"
+    },
+    {
+      "attempt": 13,
+      "method": "eth_getBalance",
+      "params": [
+        "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "latest"
+      ],
+      "request_sha256": "1a8f33dd1f3eb6e575c6d0ebcbaf3792ba4d34e53bddfb0de1d1ad661f32fe51",
+      "response_sha256": "cc668ddd9e87ca5912a1ae7195f2ef19e969b65946fa42b58ff960e54db55d23"
+    },
+    {
+      "attempt": 14,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "latest",
+        false
+      ],
+      "request_sha256": "1002a044bd5bed81cb3e8505658eb6965fbe8ea42f6eb0e6ae49d32198c5e07c",
+      "response_sha256": "355b7009dbdc4379614f27a0a534186b0d14e55332115409512e8361e5c724d5"
+    },
+    {
+      "attempt": 15,
+      "method": "eth_getBlockByNumber",
+      "params": [
+        "0x5514288",
+        false
+      ],
+      "request_sha256": "75b3d42b8d76ec5acdcd7f0e7b8a41a83c6d37ff0974dd2cbe6ec8fd621e260a",
+      "response_sha256": "25364d7dcbf1f76b998ee90790f0f87421a445e91a2679432b0dbd64e4575d96"
+    }
+  ],
+  "raw_result_manifest_sha256": "5d7c4be85158095c5c847754b9d9c18137fd281639f370bdf67e3b04ef5e452e",
+  "min_request_start_interval_ns": 550077365,
+  "new_sender_rpc_used": 15,
+  "remaining_sender_rpc": 31,
+  "repeat_run": false,
+  "verdict": "FAIL_CLOSED_LATEST_FEE_CAP",
+  "source_unchanged": true
+}

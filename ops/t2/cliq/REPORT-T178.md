@@ -1,0 +1,13 @@
+[ESCALATE] CREATE同冻结包真实只读预飞FAIL-CLOSED；仅最新baseFee三倍闸失败，未签发。
+- 实际发送机新目录/home/ubuntu/ohio_research/rh-create-real-readonly-20261015T120555Z，原进程rc2。
+- bootstrap真实proof60ad5b4d根load/authorize_genesis PASS；原8文件按SHA拷贝；nonce318、余额1868235102377195wei未变。
+- 两角色资格ACCEPT/reasons=[]；77转运源SHA前后全同；R7=9ce38407、源码7be15403/dd4981be不变。
+- 估算3204112gas；ceil×1.3=4165346；初baseFee20140000wei，maxFee60420000wei/gas。
+- 预备最坏费251670205320000wei；CREATE帽300000000000000（余48329794680000）；日帽1e15/窗帽2e15均满足。
+- 最坏扣费后余额1616564897057195wei，超过底线4e14，余1216564897057195；无USD报价依赖。
+- 最后baseFee20040000，3倍帽60120000；预备maxFee60420000超300000wei/gas → FROZEN_MAX_FEE_EXCEEDS_3X_LATEST_BASE_FEE。
+- 原data_gates各项true，最终fresh gate=false/status=BLOCKED_FRESH_DATA；正确拦截，不记PASS、不改帽、不自动重跑。
+- 实际15logical（全raw响应id/请求参数/双SHA核15/15，最小起始间隔>=0.5s），发送机余46→31；bootstrap archive不占此帽。
+- 0key读取/生产flock/账本写/签名/发送；只到BEFORE_SIGNER_FACTORY。proof10/16 00Z到期。
+- 证据ops/c2/liq/rh-create-real-readonly-20261015T120555Z/（原结果/逐步索引/费帽差/SSH原stdout与rc）。
+- 请一级裁是否用剩31内同SHA再只读预飞；不催t2，当前无真钱动作授权变化。
