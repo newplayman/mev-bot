@@ -1,0 +1,16 @@
+{
+  "label": "RH-HEAD-GATE-B-BASEFEE-BOUND-REPAIR-R2",
+  "kind": "luna",
+  "model": "gpt-6-luna",
+  "reason": "CREATE/早退真实发送路径baseFee上界漏验；原作者窄修且保留k<=3，不动其他风险约束",
+  "resume_session": "01a13b70-334d-7e31-b459-41195823c178",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HEAD-GATE-B-BASEFEE-BOUND-REPAIR-R2-20261015T040200Z.md",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-head-gate-basefee-repair-20261015T040200Z",
+  "launcher_pid": 26475,
+  "actual_executor_pid": 26476,
+  "start_utc": "2026-10-15T04:02:00.400403+00:00",
+  "deadline_utc": "2026-10-15T04:20:00.400403+00:00",
+  "exit_guard_pid": 26477,
+  "deadline_guard_pid": 26478
+}

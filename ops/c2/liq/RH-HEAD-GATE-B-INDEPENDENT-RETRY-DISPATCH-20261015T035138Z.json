@@ -1,0 +1,19 @@
+{
+  "label": "RH-HEAD-GATE-B-INDEPENDENT-HIGH-R1-RETRY",
+  "stamp": "20261015T035138Z",
+  "model": "gemini-3.8-flash-high",
+  "reason": "首次断连同档retry；最新独审一律agy high不fallback luna；先实际counter后最小报告",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-head-gate-b-independent-retry-20261015T035138Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-head-gate-b-independent-retry-20261015T035138Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-HEAD-GATE-B-INDEPENDENT-HIGH-R1-RETRY-20261015T035138Z.md",
+  "wrapper_pid": 20159,
+  "actual_executor_pid": 20166,
+  "start_utc": "2026-10-15T03:51:38.311425+00:00",
+  "deadline_utc": "2026-10-15T04:09:38.311425+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    20174,
+    20175
+  ],
+  "hard_guard_pid": 20176
+}

@@ -1,0 +1,19 @@
+{
+  "label": "RH-COMPETITOR-CENSUS-SAFE-COLLECTOR-R2",
+  "model": "gemini-3.8-flash-high",
+  "start_utc": "2026-10-15T04:00:58.610510+00:00",
+  "deadline_utc": "2026-10-15T04:18:58.610510+00:00",
+  "research_deadline_utc": "2026-10-15T05:40:01.846663Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-census-safe-r2-20261015T040058Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-census-safe-r2-20261015T040058Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-COMPETITOR-CENSUS-SAFE-COLLECTOR-R2-20261015T040058Z.md",
+  "actual_executor_pid": 25843,
+  "wrapper_pid": 25834,
+  "guards": [
+    25847,
+    25848
+  ],
+  "hard_guard_pid": 25849,
+  "rpc_budget": 0,
+  "long_job_started": false
+}
