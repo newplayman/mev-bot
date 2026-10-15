@@ -1,0 +1,18 @@
+{
+  "label": "RH-CASHFLOW-CACHE-CROSSFILE-PROVENANCE-REPAIR-R2",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 93553,
+  "wrapper_pid": 93543,
+  "guards": [
+    93557,
+    93558
+  ],
+  "hard_guard_pid": 93559,
+  "deadline_utc": "2026-10-15T07:38:50.605200+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-crossfile-r2-20261015T072047Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-crossfile-r2-20261015T072047Z/evidence-20261015T072047Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-cash-crossfile-r2-20261015T072047Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CASHFLOW-CACHE-CROSSFILE-PROVENANCE-REPAIR-R2-20261015T072047Z.md",
+  "rpc_budget": 0,
+  "reason": "实际输入缓存接线唯一质量R2，原12tests/n1不证明跨文件/reqSHA"
+}

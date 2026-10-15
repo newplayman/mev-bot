@@ -1,0 +1,35 @@
+{
+  "utc": "2026-10-15T07:24:58.439737+00:00",
+  "m4_actual_pid": 3338407,
+  "m4_startticks": "43202017",
+  "m4_actual_out": "/data2/liq-m4-real15-capture-20261015T072214Z",
+  "m4_actual_pkg": "/data2/liq-m4-real15-pkg-20261015T072214Z",
+  "m4_local_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-real15-actual-20261015T072214Z",
+  "m4_exec_session": 50715,
+  "m4_g1_qualified_n": 4,
+  "transfer_actual_completed": true,
+  "transfer_full_coverage_blocks": 857326,
+  "transfer_erc20_count": 10068051,
+  "transfer_evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t141-batch-20261015T0724Z/transfer-independent-v2.json",
+  "cash_analysis_actual_started": false,
+  "cash_new_dispatch": {
+    "label": "RH-CASHFLOW-CACHE-CROSSFILE-PROVENANCE-REPAIR-R2",
+    "model": "gemini-3.8-flash-high",
+    "actual_executor_pid": 93553,
+    "wrapper_pid": 93543,
+    "guards": [
+      93557,
+      93558
+    ],
+    "hard_guard_pid": 93559,
+    "deadline_utc": "2026-10-15T07:38:50.605200+00:00",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-crossfile-r2-20261015T072047Z",
+    "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-cash-crossfile-r2-20261015T072047Z/evidence-20261015T072047Z",
+    "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-cash-crossfile-r2-20261015T072047Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-CASHFLOW-CACHE-CROSSFILE-PROVENANCE-REPAIR-R2-20261015T072047Z.md",
+    "rpc_budget": 0,
+    "reason": "实际输入缓存接线唯一质量R2，原12tests/n1不证明跨文件/reqSHA"
+  },
+  "utc_repair_actual_pid": 86441,
+  "fund_actual_rpc": 0
+}

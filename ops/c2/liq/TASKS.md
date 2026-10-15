@@ -802,3 +802,7 @@
 - 2026-10-15T07:14:49.928668+00:00 T140 RH-UTC48-ACTUAL-CACHE-NONCE-COVERAGE-REPAIR-R2 agy high实际86441/wrapper86432/guards[86450, 86451]/hard86454至2026-10-15T07:32:52.735573+00:00；独审7SHA/10mock组件接受，正例override未证真实locator/nonce增长；修实际输入唯一R2，不改冻结钱源；0RPC/SSH，实际fund0/48。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-utc48-cache-nonce-r2-20261015T071449Z。
 
 - 2026-10-15T07:15:51.316410+00:00 T140：UTC独审72099七SHA/原10case9counter0组件接受，但正例override跳locator且collector known_txs=[]/nonce增必停，实际入口PASS拒。唯一R2high86441(w86432/guards86450,86451/hard86454)至07:32:52Z查真cache/逐日nonce与公开CLI；若程序语义缺口只报NEED-T1不改钱源。M471984/cash72032仍07:20原窗，实际3<=4；fund0/48/G1n4<20/0feed签发。REPORT-T140证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t140-utc-intake-20261015T0715Z。
+
+- 2026-10-15T07:20:47.874548+00:00 T141 RH-CASHFLOW-CACHE-CROSSFILE-PROVENANCE-REPAIR-R2 high实际93553/wrapper93543/guards[93557, 93558]/hard93559至2026-10-15T07:38:50.605200+00:00，真实raw跨文件合并+requestprovenance唯一R2；0RPC/SSH，原件只读，证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-cash-crossfile-r2-20261015T072047Z。
+
+- 2026-10-15T07:24:58.439737+00:00 T141：Transfer24h真覆盖724成功区间/857326块无洞/无重叠/failed0，真COUNT10068051 ERC20，首中末3raw req/respSHA/id/size同；实际raw9.0018GB、总14462logical携旧不reset，未现金流终判。cash72032核20SHA/原12tests/n1部分收，跨文件REPLACE与reqSHA缺转唯一high93553至07:38:50。M471984核17SHA/8安全mock组件收，root真起3338407/ticks43202017/data2 real15capture072214Z/512MiB/1200s，仍G1n4<20待raw组包重放。UTC86441仍至07:32，模型2<=4/fund0/48。REPORT-T141证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t141-batch-20261015T0724Z。
