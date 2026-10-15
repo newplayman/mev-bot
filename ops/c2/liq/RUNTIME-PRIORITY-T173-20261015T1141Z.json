@@ -1,0 +1,15 @@
+{
+  "issued_utc": "2026-10-15T11:42:21.902992+00:00",
+  "source": "一级2026-10-15T11:41Z/INBOX末节",
+  "seven_day_col5": "STOP_NEW_DISPATCH_NO_DUPLICATE_SONNET",
+  "priority": [
+    "CREATE装配R2→真实只读预飞",
+    "探针标定",
+    "M4空槽"
+  ],
+  "family_rh_rpc_aggregate_max_rps": 3,
+  "sender_readonly_rpc_max_rps": 2,
+  "sender_readonly_remaining_logical": 46,
+  "worker_rpc_budget": 0,
+  "admission_rule": "T172/M4现有脚本即使默认5rps也不得照默认启动；root启动前核节流使全线合计<=3rps，未知在途请求数时不新增实际采集。"
+}

@@ -306,3 +306,5 @@
 - 2026-10-15T10:59:27.047168+00:00 T163：落点设计93270验12SHA/原4mock0，根61费用+3hash核；NTP与权限口径更正，负时差/无效锚/全未知原型不准入，只交设计ROOT-T163。空槽M4新26父字段+完整receipt采集准备medium5842/w5833/guards[6683, 6684]/hard6685至11:16Z，0workerRPC，n5/重UNKNOWN；其余93152/98275/96297，最多4，sender46未用。旧84664截止CHECK已闭不重派。
 
 - 2026-10-15T11:34:31.776192+00:00 T164–T170批验收：7day17014同文件自对账/内联synthetic raw不计首日PASS，金额冻/两轮满；61probe16988缺块锚全部UNKNOWN，原3gzip已家庭/data2保留；HOOK根128/18/$620.17毛利、39家庭RPC取18code未建模；CREATE资格纯静态ACCEPT，30296 mock2接口错不准入，真实bootstrap/PF0新RPC余46。M4n5/重UNKNOWN、5842采集准备待准入。详REPORT-T164/165/166/167/169/170。
+
+- 2026-10-15T11:42:21.902992+00:00 T173一级11:41执行：7day/col5本线停派/一级Sonnet承接，不重复；家庭全线降<=3rps(取代T172/M4旧5)，worker0RPC，root实际采集前强核。known AGY43969+44005=2/4，CREATE装配→真实PF优先，Ohio<=2rps余46；探针其次/M4空槽，n5/重UNKNOWN。证REPORT-T173/RUNTIME-PRIORITY-T173。
