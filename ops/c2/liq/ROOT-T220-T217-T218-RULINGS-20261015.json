@@ -1,0 +1,28 @@
+{
+  "utc": "2026-10-15T16:54:26.259536+00:00",
+  "tag": "DONE",
+  "tier1_ruling_accepted": {
+    "TIER1-RULING-T217-20261015T1653Z.md": "ea7c6039434de6ceaec4a399e7ca4cefad9a046a136643d395ebad293932236f",
+    "USER-CODE-ONLY-AUTH-FINAL-20261015T1653Z.txt": "c3b4b9c19045a0f3ac37bf3e79f5f011196a54db26fd9cd097b738b9ee2a19fe",
+    "SPEC-RH-PRODUCTION-ARB-SENDER-R1-CN.md": "2dd03c4c10be158d26b2c2181b06922f87d1200d3509f4cc053157b9b8bca87a",
+    "R2-CLAUSE-MATRIX-CN.md": "d198c88f8c3677b20e0db8e9f06e3cb4aa53b70681ba3af428ab47af6654a447",
+    "DEPENDENCY-PINS.json": "758f40a4e7551bf97140587770bc6d22c2d911f0551759fb1f1c0282b22e9ecb"
+  },
+  "sender_authorization_status": "一级已交用户；尚无用户本人已在t2贴出的确认，不认已授权写码或运行",
+  "native_wei_exception": "仅reserve parser与evaluate两处支持arb如实入账，保留其余字节/阈值；新SHA独审/重冻；其他组件同SHA",
+  "exec_R4_owner": "一级sonnet，不重复派",
+  "exec_R4_spec_sha256": "9de994e3cf7004ba1c4b4317b83442884594263addf4bb08e31275dcf40d933a",
+  "acceptance_checklist": [
+    "R3原件不变、新R4 manifest逐项SHA及禁删扫描",
+    "真实eth_simulateV1正/回滚响应解析，gross仅本部署地址正确ArbExecutedN事件；null/错topic/错地址不得would-send",
+    "最终calldata对应同N重模拟/eth_call，不仅probe低minProfit成功；gas floor含ceil1.3/L1语义",
+    "follow逐新块去重、sync/age30s暂停、STOP/外部停止、只自家端点且无send/sign",
+    "schema v1原始请求响应SHA/最终calldata/route全hash；未知字段incomplete，slack≥2需真实连续盈利证据",
+    "REVERT reason与真正UNKNOWN分桶，亏损或未测不填零；历史mock不作实时golden",
+    "实际发送机新唯一路径/源cache核SHA后起follow；would_send=True立即报一级，同时标schema是否完整/是否满足sender准入",
+    "常驻进程需PID/精确命令/节点健康/输出增量/滚段及字节限额记录，不能把脚本写完当已经起跑"
+  ],
+  "smoke_independent_status": "actual358/w346仍在跑；唯一延迟重试至17:08:10Z，未收review不提前审",
+  "new_rpc": 0,
+  "production_actions": 0
+}

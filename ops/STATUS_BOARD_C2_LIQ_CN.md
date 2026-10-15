@@ -398,3 +398,5 @@
 - 2026-10-15T16:50:10.345684+00:00 T216 RH-SMOKE-FOUR-DIFF-NONAUTHOR-HIGH-CONNECTION-RETRY: 一级16:30Z指定一次非作者high四项SMOKE定向独审（CLI渠道） actual358/w346/guards[366, 367]/hard368至2026-10-15T17:08:10.345684+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-four-diff-nonauthor-high-connection-retry-20261015T165010Z/evidence-20261015T165010Z。
 
 - 2026-10-15T16:50:28.654933+00:00 T219：用户一级16:49新令已核R8读Ohio8547/签发official；全部自家读次数治理帽作废，历史实际计数保留，health age>30s或sync非false暂停。冻结46/次与资金闸不改；SMOKE重试16:50:10排定、结果即报。EXEC现阻断-32601非预算，待一级裁能力入口。
+
+- 2026-10-15T16:54:26.259536+00:00 T220：T217一级ea7c/c3b4原文及3输入SHA根核；两点arb例外准、新SHA独审，其余同SHA。写码原文已交用户≠已本人t2贴，不向t2令。EXEC R4由一级Sonnet，验收8项准备好，交付后只读follow/有wouldsend即报。SMOKE358仍在途17:08Z；0RPC。
