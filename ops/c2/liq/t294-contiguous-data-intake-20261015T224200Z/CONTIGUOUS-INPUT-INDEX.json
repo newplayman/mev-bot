@@ -1,0 +1,2762 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "collector": "collector.py (R2 foreground execution)",
+    "created_at_utc": "2026-10-15T22:34:10.079046+00:00",
+    "chain_id": 4663,
+    "endpoint": "http://127.0.0.1:8547",
+    "parent_block": 88142046,
+    "target_blocks": [
+      88142047,
+      88142048,
+      88142049,
+      88142050,
+      88142051,
+      88142052
+    ]
+  },
+  "pool_parent": {
+    "v3_pool": {
+      "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "slot0_raw": "0x0001442a392a391c87fcfa4b0000000000000000000347556d79a826cba0a510",
+      "slot0_decoded": {
+        "sqrtPriceX96": "3963641340895004540839184",
+        "tick": -198069,
+        "observationIndex": 7303,
+        "observationCardinality": 10809,
+        "observationCardinalityNext": 10809,
+        "feeProtocol": 68,
+        "unlocked": true
+      },
+      "slot4_raw": "0x0000000000000000000000000000000000000000000000003103e9899969c1fb",
+      "slot4_decoded": {
+        "liquidity": "3531923309982237179"
+      }
+    },
+    "v2_pool": {
+      "address": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "slot8_raw": "0x6acf1d01000000000000000000321ef6e332000000000004add640456602991d",
+      "slot8_decoded": {
+        "reserve0": "86313246375224187165",
+        "reserve1": "215267861298",
+        "blockTimestampLast": 1791958273
+      }
+    }
+  },
+  "blocks": {
+    "88142047": {
+      "number": 88142047,
+      "hash": "0x6acccea9d58d2b3a9f1e11987d491fe04b191bf9d50708d11c9990e8b1cc02d1",
+      "parent_hash": "0x4df7fd92a89a788668615e64a18789b310eeedf11973ef1e0446064120824707",
+      "tx_count": 6,
+      "receipts_count": 6,
+      "receipts_method": "eth_getBlockReceipts"
+    },
+    "88142048": {
+      "number": 88142048,
+      "hash": "0x69b731981a357776c48d39d914871a7cea1b6728f8a28975e1577c637513bcd1",
+      "parent_hash": "0x6acccea9d58d2b3a9f1e11987d491fe04b191bf9d50708d11c9990e8b1cc02d1",
+      "tx_count": 11,
+      "receipts_count": 11,
+      "receipts_method": "eth_getBlockReceipts"
+    },
+    "88142049": {
+      "number": 88142049,
+      "hash": "0x46e5ed04791ec87a133822e8c2dfbf43c62b621fa5439cb02215a22cfa9de792",
+      "parent_hash": "0x69b731981a357776c48d39d914871a7cea1b6728f8a28975e1577c637513bcd1",
+      "tx_count": 3,
+      "receipts_count": 3,
+      "receipts_method": "eth_getBlockReceipts"
+    },
+    "88142050": {
+      "number": 88142050,
+      "hash": "0x25d9f981a784a6d0f7501c62192aa943794931cc8a3f02324f99583256d826f2",
+      "parent_hash": "0x46e5ed04791ec87a133822e8c2dfbf43c62b621fa5439cb02215a22cfa9de792",
+      "tx_count": 16,
+      "receipts_count": 16,
+      "receipts_method": "eth_getBlockReceipts"
+    },
+    "88142051": {
+      "number": 88142051,
+      "hash": "0xd7682e01afe67e7a144ec6790a179e4733b18503c0c1b24ca9cdc1c57a7935a8",
+      "parent_hash": "0x25d9f981a784a6d0f7501c62192aa943794931cc8a3f02324f99583256d826f2",
+      "tx_count": 29,
+      "receipts_count": 29,
+      "receipts_method": "eth_getBlockReceipts"
+    },
+    "88142052": {
+      "number": 88142052,
+      "hash": "0xfa621f93a954be9daf0f5bb860f8b6472a4f99f024764c5f58b2e74a490e4281",
+      "parent_hash": "0xd7682e01afe67e7a144ec6790a179e4733b18503c0c1b24ca9cdc1c57a7935a8",
+      "tx_count": 7,
+      "receipts_count": 7,
+      "receipts_method": "eth_getBlockReceipts"
+    }
+  },
+  "transactions": [
+    {
+      "hash": "0xfff6f0f54812a955a9443b7de04c6cb91e3b4a906dd653bfcaea25df8b144211",
+      "block_number": 88142047,
+      "tx_index": 0,
+      "type": "0x6a",
+      "from": "0x00000000000000000000000000000000000a4b05",
+      "to": "0x00000000000000000000000000000000000a4b05",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x8ab63e4d925c06a9619b2ddba7808f78aaca22b4b05187276f54547faa0d9f75",
+      "block_number": 88142047,
+      "tx_index": 1,
+      "type": "0x0",
+      "from": "0xee2f3ab1c386d7712023cb99a8f0b0292a651aa1",
+      "to": "0x3d8ccb4f787606550aeafb852d602b74e967771e",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe87cd71212ff179693ad7e25817aefa07186d5eb0f2b51523bfaf3cd40ca52f2",
+      "block_number": 88142047,
+      "tx_index": 2,
+      "type": "0x2",
+      "from": "0xef63781a022e0c219cb6521c8222150ded82981d",
+      "to": "0x908c54b3225641f31cd2f60e2dd426a40732698e",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xb0951349bad4816b1c984a3ba8e0ada09af9040b56ff7cb6869a5e64306aa35e",
+      "block_number": 88142047,
+      "tx_index": 3,
+      "type": "0x2",
+      "from": "0x36af22df5fd3cc170a80fbd7d4f33ecfb74b211d",
+      "to": "0xd9eb86c187c2d6299f378c588bd4e16d78552b70",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x74f33ac4ba272e52317b4e6ae5f3ce58340b8132a00f13aba4fcefeb03b80c75",
+      "block_number": 88142047,
+      "tx_index": 4,
+      "type": "0x2",
+      "from": "0xffc95b7b0345b6d57e8a361f598335e272f42f5c",
+      "to": "0xcaf681a66d020601342297493863e78c959e5cb2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xd61b4636ebe3776b8825ca5e712af9c3b569c8a9bd687dd57697d9219b1e5e71",
+      "block_number": 88142047,
+      "tx_index": 5,
+      "type": "0x2",
+      "from": "0xace874cb80eb1eda1f430a62e2047469095aafe6",
+      "to": "0x1cbaf24d53fe930fce8eff149fa797d2611da149",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x97bb57287b6bcb14644d64cf75704a517a0f39ba677b9815da039f216afb5144",
+      "block_number": 88142048,
+      "tx_index": 0,
+      "type": "0x6a",
+      "from": "0x00000000000000000000000000000000000a4b05",
+      "to": "0x00000000000000000000000000000000000a4b05",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x98f4bda92af2bcac558c42b79daa32601219a6572c6d8e88e2c3e08a73c11a00",
+      "block_number": 88142048,
+      "tx_index": 1,
+      "type": "0x2",
+      "from": "0x13c1671735104bd6af8592a000d59ee8fcb4f428",
+      "to": "0x13e8fcc02af6a33c7f05759c21a48cf79c296c3a",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x741d327778cd7455f234a3fec69dff1f1c07897b39ed04a6bb1b55aa10d365e4",
+      "block_number": 88142048,
+      "tx_index": 2,
+      "type": "0x2",
+      "from": "0xef63781a022e0c219cb6521c8222150ded82981d",
+      "to": "0x908c54b3225641f31cd2f60e2dd426a40732698e",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xa8c8fb71dbde3b98b4a7715caf5e1799c5f336314eada9f57f9be96b709f9fba",
+      "block_number": 88142048,
+      "tx_index": 3,
+      "type": "0x2",
+      "from": "0x0ef10b0b7589846ee7d0a3335332c2e0afc0dc2d",
+      "to": "0x20341b2ecf40125a1102324237550a8a68f74c7c",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x29e2de0ad15774d09442d1e76a106787935bec1ea3b0af0ab5bf52a5bd17b88b",
+      "block_number": 88142048,
+      "tx_index": 4,
+      "type": "0x2",
+      "from": "0xbe1c9cb48f0a76f5b2e62ca4ec1b6c69f2960d04",
+      "to": "0x20341b2ecf40125a1102324237550a8a68f74c7c",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x518b9dd521ac885f539e40808642c1e3dfc3a889f4a24828235d9327dfa8c39b",
+      "block_number": 88142048,
+      "tx_index": 5,
+      "type": "0x2",
+      "from": "0x17a75253bfe33aacc419f8aa51bccfe792d7e06d",
+      "to": "0x292045fbbb2146cc312fbca03349db2be7306f67",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x6630f6d24021181568fa555d8639fac849a2bb2985a7f318dfe30643b1a5b7db",
+      "block_number": 88142048,
+      "tx_index": 6,
+      "type": "0x2",
+      "from": "0x38f55b14738eb5ebcd41d52a50ed267ecafdda20",
+      "to": "0x20341b2ecf40125a1102324237550a8a68f74c7c",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xf93dd1ea2a7753b04b63cb5a7f8a5491bcee2463964110cfd7745f138ff0b322",
+      "block_number": 88142048,
+      "tx_index": 7,
+      "type": "0x2",
+      "from": "0x39f7e2936316f99e578489509c2db036f384e574",
+      "to": "0xd540f47f214dc7d6d244e62a6ae7e06b586ef44a",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x3927bace72204b357526a44656039856beb812a56a4ad3e0bfabdce871b631f9",
+      "block_number": 88142048,
+      "tx_index": 8,
+      "type": "0x2",
+      "from": "0x4c889aabed63ee4d9a478622c5a6841f18f4de73",
+      "to": "0x20341b2ecf40125a1102324237550a8a68f74c7c",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xf5965e584d734eafaab61788bed58bf0a30505668574f29d1b17601102e403f0",
+      "block_number": 88142048,
+      "tx_index": 9,
+      "type": "0x2",
+      "from": "0x124ae9d407c6644688f6a667d6a205f26ac36b30",
+      "to": "0x4a00d2e63732932d00f3005c006141fe85000000",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xde7dc58cef20409b91d685649daa287e148f7fb401030ffaaddf4b253e0ead01",
+      "block_number": 88142048,
+      "tx_index": 10,
+      "type": "0x2",
+      "from": "0x698dd6c03b50c3d4af12932a0388338bcdd3aaed",
+      "to": "0xe914d9a4c6d299c5548c9aea05046eba9c41494b",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x4b93a1bfac5b93094b235b5f78af02319350e065b8d287f51d36d64914956a03",
+      "block_number": 88142049,
+      "tx_index": 0,
+      "type": "0x6a",
+      "from": "0x00000000000000000000000000000000000a4b05",
+      "to": "0x00000000000000000000000000000000000a4b05",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x248efcb98feee19440ec7cf919cba5988c76c535508b1c21b01c7dc395c77886",
+      "block_number": 88142049,
+      "tx_index": 1,
+      "type": "0x2",
+      "from": "0xe2bc9e8574f2d3854f7a0c5b2780e2963ad8977f",
+      "to": "0xbf6b1ea876596b8b0f6c58f7d24971201cf76c51",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x048d43cdbd2bb4af7a45e8a48b8415cb63bfbc2bae19a1a5f9581401f8b13f80",
+      "block_number": 88142049,
+      "tx_index": 2,
+      "type": "0x2",
+      "from": "0xdb0370425b3f8abaf88ef97dc295730245816688",
+      "to": "0xd6d35b56237a05afd4cd7e441226fefc3f78c4e6",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x233674927c7738d97dd1990d2d4edaf2841d4d3e2570b7e10418d84879b9d62c",
+      "block_number": 88142050,
+      "tx_index": 0,
+      "type": "0x6a",
+      "from": "0x00000000000000000000000000000000000a4b05",
+      "to": "0x00000000000000000000000000000000000a4b05",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x9bc85917913e76856f1d688addc8e59afbab86907fd3d18cfcc9f2098bf822bf",
+      "block_number": 88142050,
+      "tx_index": 1,
+      "type": "0x2",
+      "from": "0xe2bc9e8574f2d3854f7a0c5b2780e2963ad8977f",
+      "to": "0xcaf681a66d020601342297493863e78c959e5cb2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xdda02e7a6621a44756635c2a91eb963819304bb29e660ea256df4a355cad1f4f",
+      "block_number": 88142050,
+      "tx_index": 2,
+      "type": "0x2",
+      "from": "0xcde660eb33ad09e261876608d01f2680b7392ea8",
+      "to": "0xcaf681a66d020601342297493863e78c959e5cb2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x2835d80d18637669a6d19207a5620fe202d9dee2b45b9e7855bb2096ab90a2ae",
+      "block_number": 88142050,
+      "tx_index": 3,
+      "type": "0x2",
+      "from": "0xc0a9632e16995a52d795a51d0246eb420149a1c0",
+      "to": "0xd1b80f9159c9c10b9cc164bf631c735d3a2ae297",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe72a4ccc905d74832a963038deba4682f2784229444fc3198f1aa08b91fb0092",
+      "block_number": 88142050,
+      "tx_index": 4,
+      "type": "0x2",
+      "from": "0xe150a07ccc8cdcb8df6e84d9f110711a6cd47d7d",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x9bc468c91cc338289911061473975ed93fb8432b0f8dd63607b1b026d2414cf5",
+      "block_number": 88142050,
+      "tx_index": 5,
+      "type": "0x2",
+      "from": "0x39dab8cfd3e74bcefa75ffdd508afa9d8e2dc18c",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xb4d74912bffbd51006e2d805857481d3ab2dbb81b82f2f656ffe9ca0bb9b6fa8",
+      "block_number": 88142050,
+      "tx_index": 6,
+      "type": "0x2",
+      "from": "0x82f4654c7e88f5d41680cafc7c1875440bf80f9d",
+      "to": "0x7dec8663bc55f3419a130fac7a7209b959ed8d90",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xce83a2e4ff53278b57ea77443b9e48315160462040041b19dbe3d54f29b02a4b",
+      "block_number": 88142050,
+      "tx_index": 7,
+      "type": "0x2",
+      "from": "0x1ef9d9240d83a1cf120c6fa7658ca47d005532d0",
+      "to": "0xd703ec4a9839b5a3f4dbba95210509fa74c19f6f",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xafa5d9ea653b3678ceb27d5164a6fe25ee88679601ec83dc0f756319f574b183",
+      "block_number": 88142050,
+      "tx_index": 8,
+      "type": "0x2",
+      "from": "0x8f7a12a8066d140e2ab1fcf02661fe939efb2263",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x5c0931624681a220e246b57975930cf657bf8b28b68b37a588c4483873ec1972",
+      "block_number": 88142050,
+      "tx_index": 9,
+      "type": "0x2",
+      "from": "0x763c77ce949fc6bd21841c3a6d402c693d68612c",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x76ffe38939a77d77ecff9b91a0da218a5c68e43ea5fb29300a6bc5129487ff28",
+      "block_number": 88142050,
+      "tx_index": 10,
+      "type": "0x2",
+      "from": "0x12d76589baf7b42991c7c01da9f44c4165e0e51a",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x92ef9a7e201a9ca85b8dcd01707bcd33c5cd9eece3a7b2320fcaab65db6906e0",
+      "block_number": 88142050,
+      "tx_index": 11,
+      "type": "0x2",
+      "from": "0xb811e21e667b9454b3744e9a84c2955164923110",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x9ecc3526376febae883bef9514f640d6e8e59593ef0a53d1c64d78aef64f6850",
+      "block_number": 88142050,
+      "tx_index": 12,
+      "type": "0x2",
+      "from": "0x6c9406172b366d20cbe688ee7076e5aa3645d51e",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x8066782025486bf768596574f0ba624bd31246edd5695376aacace46701c2723",
+      "block_number": 88142050,
+      "tx_index": 13,
+      "type": "0x2",
+      "from": "0xd60b07fb653c3ebdec76c6b04b7e6c6f206bbeea",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x4525d4266ee56c608590b4585954ce424c7aaea69175428d371cbc7023a32399",
+      "block_number": 88142050,
+      "tx_index": 14,
+      "type": "0x2",
+      "from": "0xbbd5ea8bd24bdec15f53ae994781d985f8ee9ac8",
+      "to": "0x7ee140dcd065403b58f5271d7fea670f761e285f",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xff17e5127218f71a45a7d34490e612f060b18c9e0a4662a9b26944f36b8b6e32",
+      "block_number": 88142050,
+      "tx_index": 15,
+      "type": "0x2",
+      "from": "0x610db3bdb2f872d6c7b4a5ec4b23e6ddfc015979",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x3b3ca855c65b01e3c62afd18a924ec3fe084d6f90c6d1c4c91b0568e63f62923",
+      "block_number": 88142051,
+      "tx_index": 0,
+      "type": "0x6a",
+      "from": "0x00000000000000000000000000000000000a4b05",
+      "to": "0x00000000000000000000000000000000000a4b05",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x0bb7b9832fbc266eac64af647e38793c2f431221bd3ab24906d8e9c395f65405",
+      "block_number": 88142051,
+      "tx_index": 1,
+      "type": "0x2",
+      "from": "0xf68cdcb3b582e4d17942f1cea5bf014a106261bb",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x735eb00af127edee965ade5bc7cc48b95803327da799cc2b52121c0c78790a61",
+      "block_number": 88142051,
+      "tx_index": 2,
+      "type": "0x2",
+      "from": "0x2eacb71193e369d8ed83a34a4d709d9853c5fc38",
+      "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x22be0f015bc49475e0802c6e24faf972e3655b8fbcd99fa4c071301e66476257",
+      "block_number": 88142051,
+      "tx_index": 3,
+      "type": "0x2",
+      "from": "0xfd31c8c66d1d1b67cab90df11ffc02f0886b437e",
+      "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x5dd92e4b814fac9a15076fc3e72f89932eb870687856cc6713379141b8a30158",
+      "block_number": 88142051,
+      "tx_index": 4,
+      "type": "0x2",
+      "from": "0x67337a62e42f0e021323d4feeec22ddf431aa8ae",
+      "to": "0x5399d94d2cab7c252a6034042e1917a0e5e17a18",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x426683c4e9bf88f346043596433800932337cfe6c62100813b84d5d9f3873440",
+      "block_number": 88142051,
+      "tx_index": 5,
+      "type": "0x2",
+      "from": "0x8309fe2e70b06b0e50c95bf69ef8ff856f649899",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x6227111feb6e0666299a2517e794255f7625bcf74617db6c187fc92e7d5580bc",
+      "block_number": 88142051,
+      "tx_index": 6,
+      "type": "0x2",
+      "from": "0x009eb922b3f4b37d993b7079825b2a9090b50cba",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe2407675b0ace4cca493188e315b7f17c2cd763fc9296fc7166d09fab494b735",
+      "block_number": 88142051,
+      "tx_index": 7,
+      "type": "0x2",
+      "from": "0x1beb5475add853ad8d6544176db905312f428c1a",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x4f08db257e896ec2cba8f0ce584b26c2798f1f8c79f7db1191fb503753aed5b0",
+      "block_number": 88142051,
+      "tx_index": 8,
+      "type": "0x2",
+      "from": "0xf7e87c8cb439903ed644db39f1e97fa31dced85b",
+      "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x8d7f6755284057433d3cad713e9854e4fb25f9446ff0914c6d7b4503fa1c5e48",
+      "block_number": 88142051,
+      "tx_index": 9,
+      "type": "0x2",
+      "from": "0xdf57f0dcd02b795c568b310988fbc1f834c951f7",
+      "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe95c535ba0942b4bb6e8f1dcb9b727813fa2e655029a94d8ab3bf67d20bfc73e",
+      "block_number": 88142051,
+      "tx_index": 10,
+      "type": "0x2",
+      "from": "0xec9b0a0b2495434ccaf366c8aa05e8edcae3493e",
+      "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x18d4c0d262ff4a79ec4fece59fb2b30e5d010779523b10ac489db5368455dca1",
+      "block_number": 88142051,
+      "tx_index": 11,
+      "type": "0x2",
+      "from": "0x54cfa6fd713fcaedeb2a328594bbc34b9fbd8974",
+      "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xa83ab0a3480a5845d5187e9af70b06df945d810cce299e544ae893d50c080abe",
+      "block_number": 88142051,
+      "tx_index": 12,
+      "type": "0x2",
+      "from": "0xb2758d690f046ff79620b6b80a224b7b8a56a679",
+      "to": "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x2be5e2c1b70080c75b4178a88818a359d47dbab74763780f69869a7e3e6a5fa8",
+      "block_number": 88142051,
+      "tx_index": 13,
+      "type": "0x2",
+      "from": "0x926a32067b2addbd8b88626d9ab1ca220e080131",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe6d2d5930dddaa47c077c8e52d2f34ea2307e31a88b573f7746c4a1b8ba140f2",
+      "block_number": 88142051,
+      "tx_index": 14,
+      "type": "0x2",
+      "from": "0x97d4e6fee3cbd24879edd529db5664f513f8d05e",
+      "to": "0xbf6b1ea876596b8b0f6c58f7d24971201cf76c51",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x6b896ff5bbd0f1e223e3460f758d02e49d8c211873a468b39f5cf09d01a6d969",
+      "block_number": 88142051,
+      "tx_index": 15,
+      "type": "0x2",
+      "from": "0xeacf7022384bd1a51f596bc29815f367845d8a34",
+      "to": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe7c1a6d946bffcb8f4eb539de6dfb1ad65cfcd05bbac2de138ecfa3bb128245d",
+      "block_number": 88142051,
+      "tx_index": 16,
+      "type": "0x2",
+      "from": "0xcb874d24a3201c59682ae37fe22381b6bc9d68c7",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x65c16251d992973ea036ca04811270c122ad625828987bba054813d0aedb7e3f",
+      "block_number": 88142051,
+      "tx_index": 17,
+      "type": "0x2",
+      "from": "0xfe1aecac74a06c9951d184d2355664fc41cd6699",
+      "to": "0xa399de53204e10632c76c6c3c44be2cb909588d3",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x9ee8fe63bf94fe6846b46ef323455ca7d12b7e3310af613c7062cddf2a54e4c4",
+      "block_number": 88142051,
+      "tx_index": 18,
+      "type": "0x2",
+      "from": "0xc7e8153e517e5b02d9bddaabc5d71663323919c2",
+      "to": "0x9a352a0f2f2787eefaa1b19ec69056511bef3598",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x9c6493f2a903315466acda54cd2d8110f16affa11f792775e389dc19711b1e55",
+      "block_number": 88142051,
+      "tx_index": 19,
+      "type": "0x2",
+      "from": "0x5c0836451b26edf2744061cbf2271257e1bcfdb1",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x6a6f4bb38cf9b3d10d9604e912797db37f266dc0b3c875c30b33a6f447d41cfd",
+      "block_number": 88142051,
+      "tx_index": 20,
+      "type": "0x2",
+      "from": "0x99c18d7a985577e493a56e0d14868c807c959860",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x055f99b7aa55a3b3331ffe64026afd8595234b364cad060f528b33b6b3b8251b",
+      "block_number": 88142051,
+      "tx_index": 21,
+      "type": "0x2",
+      "from": "0x3e82bf073664c83afe1dc9123d143b3f56b994ef",
+      "to": "0x9a352a0f2f2787eefaa1b19ec69056511bef3598",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x2435bc543d2ed1dd8a04751d4711d371913639eacb6e665cb32c2cd8f44d044b",
+      "block_number": 88142051,
+      "tx_index": 22,
+      "type": "0x2",
+      "from": "0xd1feafa2f0ce9009ba2b86653bd2cd7e5bbd806a",
+      "to": "0x30a88bf894d1b806125a23ebf23d715496fd7102",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xe73202456c91be715bfdd1f49dd481bfb08c004ca212ba324c81b7737537a356",
+      "block_number": 88142051,
+      "tx_index": 23,
+      "type": "0x2",
+      "from": "0xd348c59e8ea31226b6ce40eb65d5a58041345d4e",
+      "to": "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xc17ac4b3eafae179fe20e284d165209e37c7a2923b82cebb0c0383629f627306",
+      "block_number": 88142051,
+      "tx_index": 24,
+      "type": "0x2",
+      "from": "0x4b8bb1bdf402c7f141ae68aa75668b0495ffd5c3",
+      "to": "0x9a352a0f2f2787eefaa1b19ec69056511bef3598",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xde8ec38b9c91cdc41a63498ce96801912b727a1ed2b4ade22b8270c147e45ab4",
+      "block_number": 88142051,
+      "tx_index": 25,
+      "type": "0x2",
+      "from": "0xe28ece3652c83563560e9245ba0bf722fb30851f",
+      "to": "0xc33acc93942105c57602e59e8e448c20ba718a85",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xced03e118b5170db55e1b369cbf5102b871d21fa8e0cbcb64d1d6402cb401d49",
+      "block_number": 88142051,
+      "tx_index": 26,
+      "type": "0x2",
+      "from": "0xbf753f0d9bab6f07f2c0afde719ad213c37355dd",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x4ff2a7ff8bb05729f69a69a4705d269e15a46fb8326726c10161ddace525c024",
+      "block_number": 88142051,
+      "tx_index": 27,
+      "type": "0x2",
+      "from": "0x93ce5fe29652b18bf9c6d196ee995c37374653e3",
+      "to": "0xc7602d877cb572ecb9d3f81f7d3994cf5dcc9605",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xef26edb09ee6a18abe8517d0c1bb66b0515398962040f9563d36c26cf0e7f0a1",
+      "block_number": 88142051,
+      "tx_index": 28,
+      "type": "0x2",
+      "from": "0xf981560821ea861cec8f948e1e0d44199777441e",
+      "to": "0xa33e14ac3b5a184dd9f4fa6cb7b6325a46e04b98",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xde33d2aa88372808e1ce8a54aca7f56d39fe994b96545ce730a47e7d26a4c682",
+      "block_number": 88142052,
+      "tx_index": 0,
+      "type": "0x6a",
+      "from": "0x00000000000000000000000000000000000a4b05",
+      "to": "0x00000000000000000000000000000000000a4b05",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x5daf8bf9fa9f77e6eb7c3fb58e0d76a28479a292440ad5983c59e07ada69baa7",
+      "block_number": 88142052,
+      "tx_index": 1,
+      "type": "0x2",
+      "from": "0x66d7fe8e4c6537deebb6208088eaf5a808d70f5f",
+      "to": "0xf49fa6f792f24506a1fb0644fec9aa7e37c795c5",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x75201f56b473dea29b0f310c4124ebc40b25b835a896fc7155ddd9ce7c8f9b1f",
+      "block_number": 88142052,
+      "tx_index": 2,
+      "type": "0x2",
+      "from": "0xbee0094b8e6115059fe393b6d2c5347ed5e7a755",
+      "to": "0xf4e7d991275a5f9e26b94ae4dc24221c42a8298a",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0xd2723ce13f45cab0ac09ee5054d84ab7b3590c940d7e594281cd7564897c188b",
+      "block_number": 88142052,
+      "tx_index": 3,
+      "type": "0x2",
+      "from": "0x420f07a7211c306db2a3874a11a77b3ac8c7c808",
+      "to": "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x224273d6e6f83b2c883949abf837fd950ac7470f8c4760efe14948d5013c9fb3",
+      "block_number": 88142052,
+      "tx_index": 4,
+      "type": "0x0",
+      "from": "0x062de9bc3075650085a3175b045bb3be10a31852",
+      "to": "0x89e5db8b5aa49aa85ac63f691524311aeb649eba",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x3a4535a88e4ddfe750403ae62c78814d45c1a45d99d5cf941826934980541a9c",
+      "block_number": 88142052,
+      "tx_index": 5,
+      "type": "0x2",
+      "from": "0x97d4e6fee3cbd24879edd529db5664f513f8d05e",
+      "to": "0xcaf681a66d020601342297493863e78c959e5cb2",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    },
+    {
+      "hash": "0x5311b57f21ae58c29fa70582fd0859838768ddd1a5f0e4971c2643b60e2a9a31",
+      "block_number": 88142052,
+      "tx_index": 6,
+      "type": "0x2",
+      "from": "0xe361319112f45d15930294bc797920d4bd63611a",
+      "to": "0x30a88bf894d1b806125a23ebf23d715496fd7102",
+      "trace_status": "SUCCESS",
+      "trace_error": null
+    }
+  ],
+  "account_parent_summary": {
+    "unique_accounts": 162,
+    "unique_slots": 541
+  },
+  "account_parent": {
+    "0x0000000000000000000000000000000000000000": {
+      "nonce": "0x0",
+      "balance": "0x45c46134f0dc4d67",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x0000000000000000000000000000000000000001": {
+      "nonce": "0x0",
+      "balance": "0x3ffdc87fc4108233",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x0000000000000000000000000000000000000064": {
+      "nonce": "0x0",
+      "balance": "0x0",
+      "code_len": 2,
+      "code_sha256": "c77234a64b3c15f4ebdf4b07d1b7225a7d6291de18e33b9b9a97a179d540a98a",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x0000000000000000000000000000000000000071": {
+      "nonce": "0x0",
+      "balance": "0x0",
+      "code_len": 2,
+      "code_sha256": "c77234a64b3c15f4ebdf4b07d1b7225a7d6291de18e33b9b9a97a179d540a98a",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x0000000000000000000000000000000000000072": {
+      "nonce": "0x0",
+      "balance": "0x0",
+      "code_len": 2,
+      "code_sha256": "c77234a64b3c15f4ebdf4b07d1b7225a7d6291de18e33b9b9a97a179d540a98a",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x00000000000000000000000000000000000a4b05": {
+      "nonce": "0x0",
+      "balance": "0x0",
+      "code_len": 2,
+      "code_sha256": "c77234a64b3c15f4ebdf4b07d1b7225a7d6291de18e33b9b9a97a179d540a98a",
+      "storage_slots_count": 19,
+      "storage_slots": {
+        "0x04b39445d8221e3db84a6f2596f2dc5804767c9af0ffc2c2823aa7f71e875e6e": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b401": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b402": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3c79da47f96b0f39664f73c0a1f350580be90742947dddfa21ba64d578dfe600": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3f7acd5dfea0f400b20ee8227e84b8c9f0440358ededd3c2043024a948526400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3f7acd5dfea0f400b20ee8227e84b8c9f0440358ededd3c2043024a948526401": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3f7acd5dfea0f400b20ee8227e84b8c9f0440358ededd3c2043024a948526402": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x52232757544c763eb1c1511dc67b97f352c88a089b72a204b89e1c66fc278300": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x8f7aed2cb8940fe010e349f7f79e53dbe1135ed2431e82b0c90a85943c425700": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9cce8a76f74f35b9743b6bc8ba3eea3908832359fb9b21d97b69ddca22358305": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9cce8a76f74f35b9743b6bc8ba3eea3908832359fb9b21d97b69ddca22358306": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9e9ffd355c04cc0ffaba550b5b46d79f750513bcaf322e22daca18080c857a00": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9e9ffd355c04cc0ffaba550b5b46d79f750513bcaf322e22daca18080c857a01": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xb030e80be1d37b800ea9902aab7481a1eea35835f84698282506b483b7472100": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xb030e80be1d37b800ea9902aab7481a1eea35835f84698282506b483b7472101": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xb030e80be1d37b800ea9902aab7481a1eea35835f84698282506b483b7472102": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe54de2a4cdacc0a0059d2b6e16348103df8c4aff409c31e40ec73d11926c8202": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe54de2a4cdacc0a0059d2b6e16348103df8c4aff409c31e40ec73d11926c8203": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x0000000000001ff3684f28c67538d4d072c22734": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 2018,
+      "code_sha256": "7e809291c74556b3d485feb7b9559182b13a468bc732d8e01b0ddeb4c6537710",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x0000f90827f1c53a10cb7a02335b175320002935": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 266,
+      "code_sha256": "3393b96544333048ba16a7ece1baaef44f2bcff83d3c707f80508100b09b288d",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000011ade": "0x90fa2006131e29c78e97b237e27da15d08a976994c91d7353c40c24aca1b2578",
+        "0x0000000000000000000000000000000000000000000000000000000000011adf": "0xe85e49b1e82144d6734763e9ce6201571da28035eface3da7da4e45f4bae336c",
+        "0x0000000000000000000000000000000000000000000000000000000000011ae0": "0x52a4f457f0959848172f1aa26a5796f0ef537a7073716fcbaff817415436085d",
+        "0x0000000000000000000000000000000000000000000000000000000000011ae1": "0x4dea23d0dd175c5dc38318c84c10db77f912c36261a2c63f175e20b3a2b09ac8",
+        "0x0000000000000000000000000000000000000000000000000000000000011ae2": "0x3bfc8581a70822b60491be8cef88cc7fe2c60ac843962d4f5a8122d6fe2c865b",
+        "0x0000000000000000000000000000000000000000000000000000000000011ae3": "0x64fb63f89646095b4fffc84915c924dad3e682fd7a4fdbbbaa0366714389fdd3",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x009eb922b3f4b37d993b7079825b2a9090b50cba": {
+      "nonce": "0x567",
+      "balance": "0xa9c53543556e31",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x030cb027e1b399949ae95c6b2ad57b4ddb0a28d1": {
+      "nonce": "0x40",
+      "balance": "0x0",
+      "code_len": 14358,
+      "code_sha256": "2fd95491a4df9442a16bdc9959a054666089740963e53cc957f2c0acdad16127",
+      "storage_slots_count": 1,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x000000000000000000000000fe1c62442fc9f694b88094bf38fd5ce3ce056161"
+      }
+    },
+    "0x062de9bc3075650085a3175b045bb3be10a31852": {
+      "nonce": "0x27d",
+      "balance": "0x523b37e04b59a",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x06a889870c8f83640d6816319f72e2aa579b6080": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 56378,
+      "code_sha256": "a4348c34279ca99497081d13bb952ceac1a30e41d0ae1a6f73f6ff42942523ac",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x3c517101a01fd23bd0544db3d576ed167cc9dbb71422fd670f1673e3a842846d": "0x00000000000000000000000000000000000000000000000000000000000002bc",
+        "0x7bce5ba6717b9ba10e65c2c8345451807a3cb139a07d147a9d3d82dee34ef6f7": "0x0000000000000000000000000000000000000000000000000000000000000064",
+        "0x872862bf3134e8ffd6115cad062efdd59728aacac920879b447d03adaa6c44d1": "0x0000000000000000000000000000000000000000000000000000000000001770",
+        "0xf3315f4b2f8929884c94e0dcc59ce891ab35b3e2d945445137d3fb92b5412a7e": "0x000000000000000000000000000000000000000000000000006acf38600002bc"
+      }
+    },
+    "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+      "nonce": "0x1",
+      "balance": "0x7ffa7b3439220c368b9",
+      "code_len": 4404,
+      "code_sha256": "e980519ff078267da54a92bba9536e7f89e1fdea4fca384ed43fe11c5d06a079",
+      "storage_slots_count": 34,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000035": "0x0000000000000000000000000000000000000000000007ffa7b3439220c368b9",
+        "0x03962e0676b2963f0574f8f005df75e7cd72c15e74ffe8fbbee637904834437b": "0x0000000000000000000000000000000000000000000000000f43b3642d282e58",
+        "0x0a9014d5e6fd2ef4c2b6b4fde18735b6780982cfd51734f57885b53c6399945f": "0x00000000000000000000000000000000000000000000000225edec450b2b633d",
+        "0x11c90b7bbfa4b4a62e2a5bd64c94304549430792b539d5f33d0a28578a6105d1": "0x000000000000000000000000000000000000000000000004add640456602991d",
+        "0x1366615f112c6f56dcad806434a35c6666437609c52ee4f1bb73ccc39566cb65": "0x00000000000000000000000000000000000000000000003b77f206b9f1e98608",
+        "0x14e96138b38a177e8746102457335b6d0475f9e770d6b852f4cca2ec7ce2861c": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0x19cb70cbeccb83dfe290d25f9fec8aecb7e44d48c07bc19d0d0bca8af82a4ab5": "0x000000000000000000000000000000000000000000000000000319c7ddca3f53",
+        "0x228d4122c494675fcbcab31c0061d3e654fa396603692a7689be77b4fab6251a": "0x0000000000000000000000000000000000000000000000000128567b04d2f190",
+        "0x32f9ba830a9cd287d8f41dc13d3d3c3c92f7ff2efaf843d06309d484b2895a0f": "0x0000000000000000000000000000000000000000000000074e7ca8434a1ef9a3",
+        "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": "0x000000000000000000000000c6b81b429797e0f555440b70cd99e032d7ae947e",
+        "0x3ce4c35c8c4c2b38843f673fe6ca0059f364080c87fe2c54fcbde42c501ee553": "0x00000000000000000000000000000000000000000000000afdab0fcf5b163b35",
+        "0x4266527bdce5a9d1419edce46af91401c35dbd1d5347b0a3b97140054447d4c3": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x4924bfaa317aa364554a934a5e6bd56389763165706983bf856d2e76e806ca03": "0x0000000000000000000000000000000000000000000000226abdde93084ac842",
+        "0x4f947f391a70e4fa9f858eec289d5b2ebf9fd0de2d7b24df4c7381b9118d20f8": "0x00000000000000000000000000000000000000000000002b0dfe07eacb83188f",
+        "0x55727d45ec5f04523104c8d7096112618d4781a27d3d9f71842690337d3a0ec1": "0x00000000000000000000000000000000000000000000000511bc1a0ffdfd3e37",
+        "0x5ae0639ba46bb63438889cbc07ddb1f9d6b8f80e802ae0cba80851c602b95c1a": "0x000000000000000000000000000000000000000000000033861e8181b2894ab0",
+        "0x5b0c070244f165e2d92eb335209e62e9fe388ff140219eb2332b391947f3795a": "0x000000000000000000000000000000000000000000000066924864c8ac08c753",
+        "0x82378c0709d402063c4c58775595ee60ff9a4112a8dfa499fb08da1e207fdb51": "0x000000000000000000000000000000000000000000000000d723de182ffab8fd",
+        "0x8645b476053aab2da1ee04c35d1fa9e041b4ffffe79c7565c8458776fda56546": "0x0000000000000000000000000000000000000000000001305fd9eb11bdef964a",
+        "0x873bfd39e4ab3d20b038fa4bfac7e4f35c0cc673db3654ece05128167a43b15f": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0x8db23b43de317e2c34018de13f7fc30d8466412ee060526a8b85ca8113f8b872": "0x0000000000000000000000000000000000000000000000034a7636df32b4d635",
+        "0x9a199b7038a0dfc3f12f84e34e3f0d00bc62c695fd84382b6757799dae297246": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xac0ddb47b3e35ccf722e414a9aeaf8a0834c9bba360b8c494220c9d460acf4d5": "0x0000000000000000000000000000000000000000000000023b5539283f572c33",
+        "0xad6cb44efa0f00cb11b001e118a0925ee173a0dc4d886f6f53ab839604a55908": "0x000000000000000000000000000000000000000000000000108ddeea11ccecbc",
+        "0xafc7eac2fb7c81f93615c03c11ce2306e581b25e82685dd8d1023ad0159a5304": "0x000000000000000000000000000000000000000000000002f4265318a0081834",
+        "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103": "0x000000000000000000000000a3acd31afb851b4eb9dad00f5204c01d924267df",
+        "0xb752c9ad69130716c6b3b3366afa8904cd1cd334bc358e8cac2d61b10b1fdcab": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+        "0xc88ede4f4c46978f5ef9a3219d35c3ce40ad2fe26e73ea82deaea474477d279d": "0x0000000000000000000000000000000000000000000000116d68503d79ebfa3a",
+        "0xc936b712558ed178fcc7317f2a138e4ad93a2ca6cacb040dd2464b8dae61d37f": "0x00000000000000000000000000000000000000000000000000038d7ea4c68000",
+        "0xd2246a1d4f8b02fb284a235da37394cc7632e44307d36b91792a8eaac569c43d": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe325f89645b9b31110f57034854ddfefa248007cb39cc2e3aa8c6459abc0c1a1": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xed98d8f271af0f42e628b4dd47da931f064aab4c1a8c9285ad8586c3c227eec0": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xf6912c23036f228527ebe5f87736e94641dadb9fcc0872a257919f9078631ca9": "0x0000000000000000000000000000000000000000000000000001cc68bf4cffd3",
+        "0xfe3faf7d2e6d0160febb1f1b246c09486a240cd3ace8566c504c36ce8cbb025b": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x0ef10b0b7589846ee7d0a3335332c2e0afc0dc2d": {
+      "nonce": "0x82",
+      "balance": "0xe30a8a5ceb00",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x0f17d8468c49d6c80e4ee10cc87a767085a4b9a8": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 37494,
+      "code_sha256": "c234eeab6bdf49679579f084bb497af4bf252591d003f3373c5a6060be8ae3c9",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x10cc6bd38112cac182db90b6a71d8bb5939526ba": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "c513e3c5c388ab7366f166e9f53ef88d309092e6e971ed7b110c7c7ac7b58ae5",
+      "storage_slots_count": 5,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0001664e204e204033015d0b00000000000000572528142614bff9fc24f9cb10",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x00000000000000000000000000000000012ef9f54c307e2cca664fa2354e411f",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x00000000000000190fb74742326b24b90000000000000000025858b482981193",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x000000000000000000000000000000000000000000001b467e8c99dd0d664a19",
+        "0x3e5fec24aa4dc4e5aee2e025e51e1392c72a2500577559fae9665c6d52bd6a31": "0x8ffffbcffffffffffffffffffffffffffdffde47d61e46214908020804002000"
+      }
+    },
+    "0x124ae9d407c6644688f6a667d6a205f26ac36b30": {
+      "nonce": "0x3cb8",
+      "balance": "0x162ac17dc01814e7",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x12d76589baf7b42991c7c01da9f44c4165e0e51a": {
+      "nonce": "0x568",
+      "balance": "0xa9bea3c2797e54",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x13c1671735104bd6af8592a000d59ee8fcb4f428": {
+      "nonce": "0x16062d",
+      "balance": "0xbb08b1d9307e07",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x13e8fcc02af6a33c7f05759c21a48cf79c296c3a": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 47816,
+      "code_sha256": "6518bf9d00ed2f9e1c08c1c9bc9389627cd1ac15100e100446f11ae93a81a506",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000011": "0x0000000000000000000000000000000000000000000000000021bb6ee3d70001",
+        "0x0000000000000000000000000000000000000000000000000000000000000012": "0x000000000000000000000000000000000000000000000000000000000540f0d9",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x5a974780e9b6f283fdc2085caffe50399d625e08b3b69522f4d83a269f2b60d1": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x17a75253bfe33aacc419f8aa51bccfe792d7e06d": {
+      "nonce": "0x249",
+      "balance": "0x53b87223176a0",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x1a2d37c436446fbcdecabf9aee776fb7dcd4626e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "5f3a4bd2b82422b588921d30cb288ce3eb8c2a99d0d1ef4be2542bab1a9e8eef",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00014400010001000001e797000000000000020149db08b3ee771b183edf8773",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000002c9eb5f563d45a9b286852c04882",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x00000000000000cd1b3b25c24c3fd6310000000000000000002fa84412dd10b1",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x0000000000000000000000000000000000000000000006b2469e6103d3c76ea4",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x010000000000000000000000125058d2c59349c3ae000000f1d3d59b6acf1d1c",
+        "0x353b6598e9fc192314c7d375c0a687378467cd5a3f9c6937aa3ba24044bf74da": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x1beb5475add853ad8d6544176db905312f428c1a": {
+      "nonce": "0x567",
+      "balance": "0xa9aebab1d50c1d",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x1cbaf24d53fe930fce8eff149fa797d2611da149": {
+      "nonce": "0x8fc7",
+      "balance": "0x0",
+      "code_len": 40886,
+      "code_sha256": "c388b4f6c2837df19e86278a2c4870c3339bdb76d360fe76c9a56497cccc9da8",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x1ef9d9240d83a1cf120c6fa7658ca47d005532d0": {
+      "nonce": "0x19b50d",
+      "balance": "0x1280efbdab5864bb",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x20341b2ecf40125a1102324237550a8a68f74c7c": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 29434,
+      "code_sha256": "c60262bd3dc4dcc7494fdad5c55a6697be93e5122f092ca9fb4e00db72cc9c75",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x1021603e17fa8a1ed62a283c1d62e7cf6be1db2b861c898554800d01e7a07d04": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x1beb10af05f9120318328e3cd9db5b5a803c6ab8a37f920796eb271e2e97a8cd": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x33f29a0d810d57ad7d773da8b629d817513e1654f554aaad65c9a3076f31f2e7": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x65022efe7adc77b8bed1f8c6ecbee1adb3b7a4d0f5a7af10052d23ef543ce84c": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x21bf33120d6930fcdcc80e6ab7217085fbe6dc78": {
+      "nonce": "0xc1",
+      "balance": "0x853b4b22d7f70be6",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x278d858f05b94576c1e6f73285886876ff6ef8d2": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 1218,
+      "code_sha256": "4efd49004e500da46618a483bc5d7581544dc2032a3b569ba053a8f8dbc51d1f",
+      "storage_slots_count": 12,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000007": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x2b1ffc369630770908ae8b04282e29044dfb19c5b4378f67d00e0a2ef5f153e2": "0x0000000000000000000000007e3884d525af9eb3c6fe92cce21cd1fc324940f1",
+        "0x3eaf7f5426407f64e64a164e76d3ef97c9c228be1f88e1790253aecd9db6baa3": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x4fe6f4c432a45f05118b5d572e0b8b3bf35f931ceff91ff8c8d4de83164e12b0": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x5660a2a09411dd0bfbead0d9c213565d05eb35f6edff7d0c74573e48c00356e3": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x733a4372ee84a2e6c92f0de20782c1efc1db1b29728989a7df26adc1b7621556": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x9196dae901b42deb7f83a9d7e5c27593eedd5911cfd1b8b750b36fed24ced41a": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xa582a1c24d4dda25dd4c20490b7b9498b9cc28be4cf9c720d963e312f8189e65": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xa97b67cdfd1578fdd49b264e393ae7ba2dd8f1a21ce31c7c5586f3ffca154eb9": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xa989085a417d4a11ce6c40b3b0956a0527753c959a707664a9a9dbc76b8a7daa": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xdb28c143b119c8b629f7e70de7dc5b179154b9554e5a212918892216d869c297": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xe33638098991c5e37d1b7ae98acb7acf1ee53d92111cd35f98175393761e8f5e": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x292045fbbb2146cc312fbca03349db2be7306f67": {
+      "nonce": "0x1",
+      "balance": "0x1e5c4e84a62c65a8",
+      "code_len": 29434,
+      "code_sha256": "c60262bd3dc4dcc7494fdad5c55a6697be93e5122f092ca9fb4e00db72cc9c75",
+      "storage_slots_count": 1,
+      "storage_slots": {
+        "0xe97d61c00c90265af9d3dc62768c8575547732b7d76f092a44ef099b7ac4008b": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x2b2bb27aac452f3b281cd014564d31ec3910b2ed": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 22586,
+      "code_sha256": "b15a5b4d48ea9e90dbcebef56aa44aa1795dc6a162512be8c34820b18a15ce9e",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000006": "0x0000000000000000000000005ab3d4c385b400f3abb49e80de2faf6a88a7b691",
+        "0x0000000000000000000000000000000000000000000000000000000000000007": "0x0000000000000000000000006b000c1e7c0249abd861cc3a6234e682c11ad30b",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x6acf1d210000000000f3b66549e8029ac840000000007c61affe067f107a40d6",
+        "0x0000000000000000000000000000000000000000000000000000000000000009": "0x00000000000000000000000000000000515ca8f5fae9652d6ab6dc7c6c4b2ee5",
+        "0x000000000000000000000000000000000000000000000000000000000000000a": "0x000000000000000000000000000018fca25107dde4f76b5839be78ebffd9b2fb",
+        "0x000000000000000000000000000000000000000000000000000000000000000c": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x2eacb71193e369d8ed83a34a4d709d9853c5fc38": {
+      "nonce": "0x34fd",
+      "balance": "0xce9127df8010a7",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x302a41d0be3a1def27a633223fd69933e1706eb1": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 46534,
+      "code_sha256": "ba29420092999ec07a7844e5794478a4f4d6b9fe47189e531e93b88dfb7725ca",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x30a88bf894d1b806125a23ebf23d715496fd7102": {
+      "nonce": "0x1",
+      "balance": "0x3b8e8ff6",
+      "code_len": 19658,
+      "code_sha256": "3bb5ccc0fdf1f553072301f4b492a8af48b95fd50589f5cadcddbedd2d1f7e0c",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x35e0b9ecfb24659fea4191dcac1b2ae747d8a0fc0895eb61d93924969441910a": "0x000000000000000000000000000001a13909c118ffff000100000007f6a0bba0",
+        "0x5fd1a918d8ca96006b51ca2a42e04e514e5069889945e2cdfafce7cc9cbefd53": "0x000000000000000000000000000001a13909c118ffff002000000003a8bf2100",
+        "0xad50ed4c6b53a3da47df0c9ca86a85325edff63376b392914c2b25ac9be9e065": "0x000000000000000000000000000001a13909c118ffff0001000000084a57b3c0",
+        "0xd9d16d34ffb15ba3a3d852f0d403e2ce1d691fb54de27ac87cd2f993f3ec330f": "0x000000000000000000000000000001a13909c118ffff03150000003a4554540f",
+        "0xda5a695fed7309b6273de9c88f1a783d033014a10bdbf8a67d4f37142846305d": "0x000000000000000000000000000001a13909c118ffff000100000011de2dfd80",
+        "0xec565ee4f01feaba9fcb4b2d38c1558f3d5632561d4de51598a5008d526da4cf": "0x000000000000000000000000000001a13909c118ffff00010000000552251b40",
+        "0xf7df465f4773a362d74b4596498748d2c41df240cfb9bdfb5c2b245af782a2b4": "0x000000000000000000000000000001a13909c118ffff000100000008bcf65a80"
+      }
+    },
+    "0x36af22df5fd3cc170a80fbd7d4f33ecfb74b211d": {
+      "nonce": "0x10c8a",
+      "balance": "0xbb65c77fabeba",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x38f55b14738eb5ebcd41d52a50ed267ecafdda20": {
+      "nonce": "0x78",
+      "balance": "0xfc7bae3265fc",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x39dab8cfd3e74bcefa75ffdd508afa9d8e2dc18c": {
+      "nonce": "0x59802",
+      "balance": "0x1457bf3b6a382b8",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x39dbed3a2bd333467115de45665cc57f813c4571": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 10548,
+      "code_sha256": "a2dcf7c21e19e2df2a072b0ba69822fa584007c3b95e7983cd5896b4b105959b",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x2283e61abade0e8dbdc6f658ca9be9c5c4c1c89c4ccc60f77a438a80184f9639": "0x0000000000000000000000000000000000000000000425d5ad78a165eb8df3a3",
+        "0x3ee63496dc495ae7720e8c6ad03917a4157f4369b57aae4f9193cc2fcc6dc9b4": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x39f7e2936316f99e578489509c2db036f384e574": {
+      "nonce": "0x30bd",
+      "balance": "0x11ca5da117e10d4",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x3d8ccb4f787606550aeafb852d602b74e967771e": {
+      "nonce": "0x17",
+      "balance": "0x0",
+      "code_len": 36934,
+      "code_sha256": "86731d00400ddccf71f3fd91ffb3934d85742610a5259231c334835f9d232780",
+      "storage_slots_count": 5,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x000000000000000000000000ee2f3ab1c386d7712023cb99a8f0b0292a651aa1",
+        "0x054c3e017b2766162316507be707ba8c5dd7625607dc9d093849ad4e5d1428f2": "0x000000000000000000307a038c19417700000000000000000087bc09eead1db6",
+        "0x054c3e017b2766162316507be707ba8c5dd7625607dc9d093849ad4e5d1428f3": "0x0000000000000000000000000000000000000000000001000000006acf0f1512",
+        "0xd904879443748eaf24f881ac2b6d12e564b35af85437a91f8537a3c1fbf62d2c": "0x0000000000000000000000000000000000000000000000000000000000000112"
+      }
+    },
+    "0x3e82bf073664c83afe1dc9123d143b3f56b994ef": {
+      "nonce": "0x1cb21",
+      "balance": "0x3533b8873b32b3",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3c79da47f96b0f39664f73c0a1f350580be90742947dddfa21ba64d578dfe600": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x420f07a7211c306db2a3874a11a77b3ac8c7c808": {
+      "nonce": "0x824",
+      "balance": "0xc05823054b4bc",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x4a00d2e63732932d00f3005c006141fe85000000": {
+      "nonce": "0x1",
+      "balance": "0x1a1dca371c7c1e",
+      "code_len": 24970,
+      "code_sha256": "02d55149aa918f391d5e8f2add3f9b552c8365fa254f8d6ef0b8cfcf40e1b2a4",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x4a0e65a3eccec6dbe60ae065f2e7bb85fae35eea": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 566,
+      "code_sha256": "dd432f8669cd184fee419f471467af361774d24acb9ea1e25501c8283a558716",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x395525728d1d6f4af44d273368682dd92b28e7464d750ef3212d3cb7f5959d00": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x395525728d1d6f4af44d273368682dd92b28e7464d750ef3212d3cb7f5959d01": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x395525728d1d6f4af44d273368682dd92b28e7464d750ef3212d3cb7f5959d02": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x4fcabac3c531c99dce8b519ec88dc724429b569b41c47efdcb8969c70cb4e7ed": "0x00000000000000000000000000000000000000000000003f52707f782ac0b773",
+        "0x8d25ea8ee309999a79f0af498fbab0e424669497170669bd9e93b81a62babc01": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x989d629095a79b9b85030fa7146d8dbf1cd6ccfee124133ec9b32fc5aa01e375": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0xc2f30471cd4470b93e49c7aa0ade426eb54165e270db15c4aaafd9f7784cce96": "0x0000000000000000000000000000000000000000000000026c5af44196b7b844"
+      }
+    },
+    "0x4b8bb1bdf402c7f141ae68aa75668b0495ffd5c3": {
+      "nonce": "0xf2a4",
+      "balance": "0x11baa4e1904c0d",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x4c889aabed63ee4d9a478622c5a6841f18f4de73": {
+      "nonce": "0x7e",
+      "balance": "0xf8179ff3e1ce",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x4f1d6288745f4e6052a2991d945bb3988fc7b1df": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 42126,
+      "code_sha256": "42d04c28072d577f840ce9b08979f9445c2201d34193ed816850c655a4f8da5a",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000103e8c10bb80078a10000000000000004aee86b18c215e5da12280c8e",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x000000000000000009089ee4600967000000000000014911dfc160f56acf0e44",
+        "0x0000000000000000000000000000000000000000000000000000000000000005": "0x000000000000000000000000ec7337df291ab0e20d76da5b3a62715d3dfb3e68",
+        "0x0000000000000000000000000000000000000000000000000000000000000006": "0x0000000000000000000000003f69fe5dd28049e743f505fcd1b7da648a73833a",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x0000000800600100003c0000000000000003cd18adceb840181c00783c007e54",
+        "0x000000000000000000000000000000000000000000000000000000000000000b": "0x0000000000000000839af7cf56318fb200000000000000000f43b3642d282e58"
+      }
+    },
+    "0x520ed467860d840ec6ca20f1dacb9c0fa5168aa7": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 47012,
+      "code_sha256": "e6e8e34835f463ef36ceef1859cc2113b256158b2922530d80cc177879f8bd47",
+      "storage_slots_count": 31,
+      "storage_slots": {
+        "0x00b80c4ff21059bea8fc1d75692dc11a282117d4df95e89684ca76663735d95b": "0x000000000000000000000000fae65eaa11943f45e83d5b45dc7a7c801c51bfb0",
+        "0x3f956a0a5fcf51f8ade25ad7ef02add60686f5782145bd7e2907426b142434b8": "0x0000000000000000000000000000000000000000000000000000000000000031",
+        "0x4b1901f12b3ac0c857a3d6a286d271d1973af99277bc879a7bcc77f6e5b1abbd": "0x0000000000000000000000000000000000000000000000000000000000000002",
+        "0x5956a83bfe635439e365ffc9141dda8e643fa43052483516e5999c9fd6d57609": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x5e06092239cca4bdc4438cc5a820f43480c86808cb4fc63ed0e6c98f3e561c38": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x5e06092239cca4bdc4438cc5a820f43480c86808cb4fc63ed0e6c98f3e561c39": "0x00000000000000000a8000005fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x5e06092239cca4bdc4438cc5a820f43480c86808cb4fc63ed0e6c98f3e561c3a": "0x00000000000000000000000006a889870c8f83640d6816319f72e2aa579b6080",
+        "0x62c38f8ecc02553b639c842a46a265ac3f98516c8c58bd84197fa5050fc3bca0": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x641101c8aa7fe1cdf5de6f7c74706783c11f4c6480e0c48b974f90ba3ef2ca7b": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x679795a0195a1b76cdebb7c51d74e058aee92919b8c3389af86ef24535e8a28c": "0x00000000000000000000000069bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a",
+        "0x6b8dddeaef2d9dc842bb01f143edc03d6a63a7e891c00cd198705cc63f5e7941": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x6be20f95ef8eee63691114e6f168e1b8f3589571cf4e3dbc7f7fc0c576f26575": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x6de76108811faf2f94afbe5ac6c98e8393206cd093932de1fbfd61bbeec43a02": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+        "0x7c7abbf9301765cda3fa0bc79c2045d016d038c6236b02c7fac819960571c3b2": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x7f46d329ed0dc38dcc0e7ca1af04eed20058e7a38d8796fff222d0af7ea41aca": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x82d4c41c96d625f8456c2a8d9c6c9a2d66111eea2270f169aa1de31bb04e6091": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x94ec004df8ea5ca0a4ecda1cbc7ef76c6d3ae41e768e6daa1aa63712f47834b5": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x9fafca4c9c0d5c2cbf85f49fd8ab8212430ce78c2a0cb75b51e0f9c4f9ace003": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9fafca4c9c0d5c2cbf85f49fd8ab8212430ce78c2a0cb75b51e0f9c4f9ace004": "0x0000000000000000090001cc5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x9fafca4c9c0d5c2cbf85f49fd8ab8212430ce78c2a0cb75b51e0f9c4f9ace005": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xa6d6d2d1724e9d518b7c63fc9392111aeca3422ad0ab083e9a533b1a5dff18f8": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xabcf5a91c535267eac1e5ef1623dd4cd53954e6c7965f409677787eb9637e332": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+        "0xbd16aa1ee66084a34f81fe237443c4692ce288a9c5fece6de55fcc6dd11cf5fd": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xce49dd864e49ada9090fadd7ded9163cfe240971baf5c5a0452d69631226e7a8": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xe7ae023c19fb09a143d9c16968153c9fc4c571061b4ee25d614197003fc79559": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xe90b7bceb6e7df5418fb78d8ee546e97c83a08bbccc01a0644d599ccd2a7c2e0": "0x00000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "0xee693cb3a853e69a072ed6e86876090b6f6d179a98a2e42f2f737a5d1f58cded": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xf3448a101948ea0a13a944e6f73b1359b44126c6953a1fd7b2cdf581c1df8a68": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xf714e1c3fb626708287da2fc4da1a0b7ecbd10ba436b4f42d04b2bcff5008f79": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xfc8e705e12aa39101dbd3dd3a3a116f462358764cfbdd72df2183591d4f94e9f": "0x0000000000000000000000000000000000000000000000000000000000000033",
+        "0xfedfa76c702698ec139404afc66fea249e9f0c5a1db53b30301f556b723a17e0": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "6690811a86cade45f5a56e1050031ab5f73cc0a3f392da17c26d9e900f41a9c6",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0001442a392a391c87fcfa4b0000000000000000000347556d79a826cba0a510",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x000000000000000000000000000000a6ae470b97e17c94d7147dddd70819c165",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x00000000000000000000000000000000000005948bfe8d93e495a12e99a7b337",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x000000000000000000000000184833d600000000000000000241b62e763df5b8",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x0000000000000000000000000000000000000000000000003103e9899969c1fb",
+        "0xd1c9848fcee5b8769bc1e9944e599eafb6052b5c844a5921aba7770c43a8ca66": "0x786ccc21e09b9a06b5d3fd9edfef7ef87b54bff3ff2fd2ff5ffd590abbffd511"
+      }
+    },
+    "0x5399d94d2cab7c252a6034042e1917a0e5e17a18": {
+      "nonce": "0x2",
+      "balance": "0x0",
+      "code_len": 43996,
+      "code_sha256": "0dffe2156fd5d2bfef245d1d8c387633688c1d8f258d31a930dda3ec6330f422",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000000000000000000f9d33da08b05e3a78b878ebbedc50485d6e4937400",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x000000000000000000000000000000000000000000000000000000aab3ebf056",
+        "0x0000000000000000000000000000000000000000000000000000000000000009": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3ad88523e155cfd75965ef1a7a26dccba9b9bd327957016e348e2a79539723a6": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x589776c45eebde2133fad934d5e66bef5642452f21c92685da577e69b662f6ef": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x77cb2385819f9e2d633870774f5867800dcbeec4db021dae5936878bf3baa365": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x9b779b17422d0df92223018b32b4d1fa46e071723d6817e2486d003becc55f00": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x54cfa6fd713fcaedeb2a328594bbc34b9fbd8974": {
+      "nonce": "0x8f51",
+      "balance": "0x9d2e9ab74b23e3",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x56910d4409f3a0c78c64dd8d0545ff0705389870": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 5552,
+      "code_sha256": "b63d0589d7e05de6a8f79b1e7b7e7c2b97407a3c80ca0dba5f985fbff33e4ea0",
+      "storage_slots_count": 13,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000006": "0x00000000000000000000000000000000000000000000021e19e0c9bab2400000",
+        "0x318b87846211b9cd921bf337be8b2f3d263460c3b84b202e770fcc3216f6fdef": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x34a538b6ed3f84b8dbaea0b72b753dbf7030d6da233d6520a81126d7cf39a86c": "0x0000000000000000000000000000000000000000000001330cb0833295230262",
+        "0x558cc2d123bca308a5728950450d7c9b98aa6d0349fb8ce13a424f73a35cd647": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x5f42cb3b6356a7c174615376fd1c772ef16a27488c5a9b72312a915608d8ce7f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x6948978311455e66f8ed17ee2c7caeaf86d37c02015c8ec4a9af8d9a32b2be8d": "0x00000000000000000000000000000000000000000000435043184e0d73d5b6d7",
+        "0x89482ed4fbbcaae9edf372d0317e3c995b4e445c0d97a49c91e7911fac9f9326": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x93ed10e0c521b78f23ed9deb34ff3115857907df5377a86ad821621ab16af8a6": "0x0000000000000000000000000000000000000000000000000000000000000daf",
+        "0xc13f34ad7d6ae50d936250bd20ecb631c2735360143e537916932a6bc0c18741": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xd7424cb6d82b3e8af9361b28681af0cb4eaa7bb13c94df9da53e7182caaf5caa": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe170e9205fe5469dcf2c1ac04bb33314837e7141c7c25b8454196d6e57e24045": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe3d69ad3d94b1c408f9e996d6ef2e48b48c5096c5ea498e35993939a6f94a5bd": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xfa2453c880f698ca8bd0dfbe8486475412e14a4a9899671fa1dfe6b5987c7886": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x57232eb442541a1d95936f4c157288bbc000dd83": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 3528,
+      "code_sha256": "1b9b38a80077f9c65a538b9c57cf846aba67af495f17dff0f4a338e61c3ae2e7",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x5ab6f777606db1745aebd39bb932ca177af5ee76808f454f3181b332c8ac2f26": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x77d7181627c9b6f6b1bb9e464cfef90d8a3c1f48505bc880c49222535db95371": "0x00000000000000000000000000000000000000000002cdb4123003ef84000fc3",
+        "0xb3f7a28503be1f5f936a84c505d5c755835fb492a2cd4c283aee4be1b74de87c": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0xe35d003a40f2387dedc14a4e641fef1c1fc998c64d1e009c7f78d731b21638f4": "0x000000000000000000000000000000000000000000c507da443ba12711dc391d"
+      }
+    },
+    "0x5ab3d4c385b400f3abb49e80de2faf6a88a7b691": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 12908,
+      "code_sha256": "77872dff943f6a948e5d97766598e8201032c06e1e8f70281a39cb8d0df12718",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x241d3c4c22146f92d51a3318357585b9af9cfe91ad81f782ef30d8b1c507e4fa": "0x0000000000000000000000000000000000000000000000004bacddb02b856d2b",
+        "0xb9285c2f079514a261374f1e020a0133b871ceca19668260e00f4083917ac7ad": "0x000000000000000000000000000000000000000000007c61affe067f107a40d6"
+      }
+    },
+    "0x5bb4a7cf2ac10890bac6322dcdaec3226e0b8b16": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 7708,
+      "code_sha256": "54f120b5ba99dc1134bdd6b2999dc3b5a701a1cd659bb00db18beffd6013c75e",
+      "storage_slots_count": 3,
+      "storage_slots": {
+        "0x2d98d2f77887ca12839b47a5902cfbbad04ec218793b9809d49f07e605e66e43": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xd0173001de9aaa1ffd081fd2962cdfba6708781eb154f634703ba418b874bc48": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe35d003a40f2387dedc14a4e641fef1c1fc998c64d1e009c7f78d731b21638f4": "0x00000000000000000000000000000000000000000075018bc0d2575fbdb06fad"
+      }
+    },
+    "0x5c0836451b26edf2744061cbf2271257e1bcfdb1": {
+      "nonce": "0x1d2e9",
+      "balance": "0x9875aadcd26313",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 340,
+      "code_sha256": "faa502a62176c4913e1dc1b97b2c133b4dc7652ffffe82973d3702f67e5a4156",
+      "storage_slots_count": 28,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x00000000000000000000000000000000000000000000000001518000699cea00",
+        "0x1e8498793b77aca860d5920cd7b6a4a6069f4844f41fd1e72ecf9fbdabd9f9e9": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x2f55e639ac68e8ab8e804d5386b2b29720ec10beb5a86919e36cea5c5c0c35a3": "0x0000000000000000000000000000000000000000000000000000000b51b51760",
+        "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f",
+        "0x3caaf036e13a3f54846e6272e34349ae08ec43ddf3616629cf8423e8d99e6210": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x409a4c65f6c638a2d89f0246f015cb65b327fb128d684b4a32d8b21caa026aa7": "0x00000000000000000000000000000000000000000000000000000123def1da2e",
+        "0x4aa1fe1dc1c6c924da7f1e78376aa467d184956fdbdc1b001e59ceac15e1d934": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x542f99156d56219c50a25818a7753b43c0fd58dd16e263310df312bf96a438e9": "0x000000000000000000000000000000000000000000000000000000321ef6e332",
+        "0x5956a83bfe635439e365ffc9141dda8e643fa43052483516e5999c9fd6d57609": "0x00000000000000000000000000000000000000000000000000000245e97312c2",
+        "0x5bb96862696c2d0cea055c97d882c1aea2e43ff2b77ddbff047472588e06de3f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x6ad19c3e2ffd783fdfe4817e987bc15473a697a05d8421c1a05427325177e92c": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x7275fa1b3bfae75d1f61b08bb4467b74e3485e5e698b4ed9d016442757414c4f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x7c7abbf9301765cda3fa0bc79c2045d016d038c6236b02c7fac819960571c3b2": "0x00000000000000000000000000000000000000000000000000000036d9773253",
+        "0x826671d85359e2d799b98aeb29cb95df95723f2be7efd9edd1b7b1d8b5794738": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x8cdc6e6622ca4c0bac30a053584f0d651a11972ca131f978ec1bdab4f670640a": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x8e0613780d247dd70df4a4b42a7b2f7b1255088feae9670b14c44e7a1eff5f84": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xa922ed726bed63824b59920e59c27758e7ec1240d046b5b762b1b82feb48e3da": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xa97549b08f301291f666e79251c1e835d165b8268031912398a3049d516b07e8": "0xfffffffffffffffffffffffffffffffffffffffffffffffffff41382f96429ac",
+        "0xa9dcdc25576f3af4e79d6cc8285e0bf958b6735fea52c33576735d614eae159d": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xabeb780e019d6420e51ad745127b38f864912c2e66588cae92bddb8225d7ee80": "0x000000000000000000000000000000000000000000000000000024f3df3021c5",
+        "0xc851138c58dac8a648da38908fcf7b2f103ae5e9fb82d3e984b90f40e47c5846": "0x000000000000000000000000000000000000000000000000000000aab3ebf056",
+        "0xc986424cc4330ae49cac3723d76630ca73573efe1fcb351a9877d05950c83850": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xd2f1982f30a5085ec950faeea3c7b85b67ca0e79f66911079ff1f35391645f4f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe46990cf897aefefc82d32325139a74ec568f503a3f6d6735bdc0ee772baf730": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe5b8d4d6e7ed86a034c2976864bbc131740856b9b7f9ac18b29fe87ce74d0dfd": "0x000000000000000000000000000000000000000000000000000001ccc3ea218e",
+        "0xf3448a101948ea0a13a944e6f73b1359b44126c6953a1fd7b2cdf581c1df8a68": "0x000000000000000000000000000000000000000000000000000005a80a2f41be",
+        "0xf4ec688063d8d2fd1b1d83bc61ec5d59e623558e2ad5723ab8d700f7b6cd8b24": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xfe7d135c098a010479fffbc652c63e864b8bcbaa36ed22e405acad3d04612a8b": "0x000000000000000000000000000000000000000000000000000001e28bf85049"
+      }
+    },
+    "0x610db3bdb2f872d6c7b4a5ec4b23e6ddfc015979": {
+      "nonce": "0x5c6b6",
+      "balance": "0x280d40e672b98a1",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x65050a9b7e5075a2ba5ced7b1b64ee66262c40dc": {
+      "nonce": "0x2",
+      "balance": "0x0",
+      "code_len": 1504,
+      "code_sha256": "e2b62d4dcce9391f0421e4a79328a115f4e48229032907898f641aeddc38ed2e",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x000000000000000000000000000000000000000000000000000000000000006d": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x000000000000000000000000000000000000000000000000000000000000009f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": "0x000000000000000000000000302a41d0be3a1def27a633223fd69933e1706eb1",
+        "0xea3461531696692ef3b3f7f0abc7c144784a05b441555ca62a484b975ecdb36e": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x6526f7fd6c8fddc28016266adb4db7e07c9cefd3": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 10548,
+      "code_sha256": "4db0acac6a95232550bd16ca8ef5ee44b5b5f28375a521525cb54702879ca9be",
+      "storage_slots_count": 3,
+      "storage_slots": {
+        "0xe35d003a40f2387dedc14a4e641fef1c1fc998c64d1e009c7f78d731b21638f4": "0x0000000000000000000000000000000000000000005949d2e16b53a55ffc88cb",
+        "0xee9353074dfbc2da78717eaedf811f3469a1201ff20952444b70eafa8ac0a872": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xfc05c79fb3b1ca860d246fe7cd21435c2e61ceff525947f4bf14b7d2cc0869d9": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x664519ea8aaf5ebf1616dcba562b9ddbdbdc320b": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "4b15529f653a049a0e39d32e7f43cde487f04506a8bf28ddc1a9c6fb60da783a",
+      "storage_slots_count": 8,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x00014400010001000002058300000000000002f0d6d160323ff398152a207a11",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x00000000000000000000000000000003ffa41898043036c173cc1207cb394e5d",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x00000000000008d7c53924cca67c903c0000000000000000002de25f1ca42425",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x0000000000000000000000000000000000000000000006b2469e6103d3c76ea4",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x010000000000000000000000158fb0bf006fa556d00000012ac1c7ed6acf1d16",
+        "0x4e9422253bf0b756e811f1d90bdc4a1ee01682aaf01d41087eaab13e5f2352f2": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x68ade2bd8fd973efe051146fbd16f61f89aadca6eae5969a09b61bb06fb7795a": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xa68ac145e6fe24835e67428779ed130dccafea5a62df9c9a49da54bc1d49e5ec": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x66d7fe8e4c6537deebb6208088eaf5a808d70f5f": {
+      "nonce": "0xa9",
+      "balance": "0x11e3e3efde15ac0",
+      "code_len": 46,
+      "code_sha256": "a962873e3c55222f03422be161e33bdf682bc60d953a7aa9cf7e0b0151c4cb74",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x67337a62e42f0e021323d4feeec22ddf431aa8ae": {
+      "nonce": "0xb87b",
+      "balance": "0xdba87ada9e64abf",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x68184c449e1a8f34fa18d289737129fd27b66f8f": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 37288,
+      "code_sha256": "abb9f87b1ff89277dab8156788d8e81eb91274aac6fb31f7b343a70c9e484462",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x698dd6c03b50c3d4af12932a0388338bcdd3aaed": {
+      "nonce": "0xc8d36",
+      "balance": "0x8bb318fc3c8eec4",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x69bfaf19c9f377bb306a89aed9f6b07e2c1a8d9a": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "0ad54a5b0d229d2d6a967f695183639eab36eea11a9a7511c64ac4958d43e501",
+      "storage_slots_count": 5,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0001440bb80bb8099dfcfa47000000000000000000034724fcf6d623a0000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000000000000000000000000000000000f9b5782cdc5263acbc5178ecfe7",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x00000000000000000000000007629f9f000000000000000000b18b6295204e17",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x0000000000000000000000000000000000000000000000000e6e33676a3d46c9",
+        "0x6820d18665ea4bf73770dc56cf34b516735a1ccd1f3edb57fbdad5857ffe33b1": "0xfaebbb6bcdaeffbf7fffffffdf7ffdfbcf9fcbeef7967bd797a337b1b2d9be01"
+      }
+    },
+    "0x6aa80dbbed9ae5ab45fbf61f9644fada3b29326e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 39744,
+      "code_sha256": "93ecaf823bc53c287d23cdb38cef9d4a282ecb16b83ad22537ef5c46211e0df9",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x6b000c1e7c0249abd861cc3a6234e682c11ad30b": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 4334,
+      "code_sha256": "d9d2756c7291bd50742fd1b2df5e2912d9832f37ad06367cca9c998cbf63fe27",
+      "storage_slots_count": 3,
+      "storage_slots": {
+        "0x241d3c4c22146f92d51a3318357585b9af9cfe91ad81f782ef30d8b1c507e4fa": "0x00000000000000000000000000000000000000000000000004cb097e34b3c7f9",
+        "0x7715a8883feede2d53255a7fa0956abd40a49d792487ae17c5cadbb6a7e9912f": "0x7ffffffffffffffffffffffffffffffffffffffffffffffe84dccdabb348b17a",
+        "0xb9285c2f079514a261374f1e020a0133b871ceca19668260e00f4083917ac7ad": "0x0000000000000000000000000000000000000000000000f3b66549e8029ac840"
+      }
+    },
+    "0x6c6e3d2609b2f686199ff6df934b5b7c4b442ac3": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 660,
+      "code_sha256": "e1bfe6a76aa4a36bd6cc98f96af0d632fd54da071711b5ac287d95a4baf694a0",
+      "storage_slots_count": 8,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000033": "0x0000000000000000000000006f2469103a6047f9022229bca0cd71d48facfb44",
+        "0x0000000000000000000000000000000000000000000000000000000000000036": "0x00000001f36501f3650000000000000000000000000000000000006a87244b01",
+        "0x0000000000000000000000000000000000000000000000000000000000008ac5": "0x0088f701e06a01e12100000000000670beacb61e00007cf023e7086acdca7f01",
+        "0x0000000000000000000000000000000000000000000000000000000000008ac6": "0x0088f701e06d01e12100000000000670bf6ebbdb00007cf2f95aca6acdcc0101",
+        "0x0000000000000000000000000000000000000000000000000000000000008d2f": "0x008a8f01e0f201db3f00000000000673db25137300007f6c15001a6acf1cff01",
+        "0x0000000000000000000000000000000000000000000000000000000000008d30": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000010036": "0x0000000000000000642134003b0000ea600000016817700b54016acf1cff8cf9",
+        "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50": "0x000000000000000000000000030cb027e1b399949ae95c6b2ad57b4ddb0a28d1"
+      }
+    },
+    "0x6c9406172b366d20cbe688ee7076e5aa3645d51e": {
+      "nonce": "0x5bc73",
+      "balance": "0x28ed7a674435199",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x6f2469103a6047f9022229bca0cd71d48facfb44": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 42126,
+      "code_sha256": "476a92a0fe6ce6250af8a2ac6a6fed629db93f352a883e2f1e8461c96601ea7f",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000000000000000000000000000000000000456749b76027132",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000103e8c10bc901db3900000000000001b626de14571e9df1953e3bacfd",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x000000000000060fb9e68eafce397f000000000000025a7ce1a3a3cd6acf1ac9",
+        "0x0000000000000000000000000000000000000000000000000000000000000005": "0x0000000000000000000000006c6e3d2609b2f686199ff6df934b5b7c4b442ac3",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x0000000800800100003c000000000000025c68ba53bf9aafc58e01da6001dbc8",
+        "0x000000000000000000000000000000000000000000000000000000000000000b": "0x000000000000435043184e0d73d5b6d70000000000000000108ddeea11ccecbc"
+      }
+    },
+    "0x763c77ce949fc6bd21841c3a6d402c693d68612c": {
+      "nonce": "0x1d25f",
+      "balance": "0x960c3e3e3a0ab8",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x7c1a6fc00c5247d482b1a7c737b1df8d1eab8f0b": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 8192,
+      "code_sha256": "b03b9174b9c96e29af7fe936d17c9fd42ed33f620a426ed0013f14700b7e0587",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x7c864076c7f1197c788af241a8f4a2fe5fd95c9c": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 8810,
+      "code_sha256": "b09e5644cee433b40391bb095e80606a829075885d104285ba65c26c2ded65c3",
+      "storage_slots_count": 1,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0x7ca666955a5af3b056b21199cb5d6124a304bf6e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 2306,
+      "code_sha256": "f3785c529f5472a864b620fb24efeff8421bd0fe615524a8a2b69ff31b84b0e0",
+      "storage_slots_count": 1,
+      "storage_slots": {
+        "0xd0173001de9aaa1ffd081fd2962cdfba6708781eb154f634703ba418b874bc48": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x7cbe80c3602ddb521306002300000f000000fa29": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 7806,
+      "code_sha256": "1598b51f1367981345ff3fe75424cabb22533f162fec33005ae4cae6cbbe219d",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x7dec8663bc55f3419a130fac7a7209b959ed8d90": {
+      "nonce": "0x1",
+      "balance": "0xd39f89dcb822b7f",
+      "code_len": 12490,
+      "code_sha256": "7f6b3ef8f45f605ad479fce0d316bdca0a6509be770ea9cef48927a8e1fc8c6b",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x7e3884d525af9eb3c6fe92cce21cd1fc324940f1": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 41278,
+      "code_sha256": "7fd85eb79a7f1d4154774ddb8bb79d0eb27ca410a10a1d09b7e620f89267d3e1",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x7ee140dcd065403b58f5271d7fea670f761e285f": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 45748,
+      "code_sha256": "6cfc5489779e8fb1c253b455392aba31434dd409fb1d94779251aa97e664de4a",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xae45dbab13ebaf9d81e898fd646cd2bd0d4afcce17708b85dcab4ce61894152e": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xf0bfc92bd921b2c0658d79f3e6e28390c277529f5eaa19e998cadc842a70025c": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x82f4654c7e88f5d41680cafc7c1875440bf80f9d": {
+      "nonce": "0x16a70",
+      "balance": "0x16152a4b4844ece3",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x8309fe2e70b06b0e50c95bf69ef8ff856f649899": {
+      "nonce": "0x1d2b6",
+      "balance": "0x97f91fc25b48b6",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x8366a39cc670b4001a1121b8f6a443a643e40951": {
+      "nonce": "0x1",
+      "balance": "0x54cc2a5dc5846281d98",
+      "code_len": 48018,
+      "code_sha256": "dc9622b1fc330db4b042937696cb18f2fd04f9044f19cca3a74a0ea47bf3352f",
+      "storage_slots_count": 52,
+      "storage_slots": {
+        "0x2105cc8c8ae9d25c2496da27603f29a146bce6b17048cbc00de4ee75a7658642": "0x0000000000c8034034fcfa48000000000000000000034736fefebcee40000000",
+        "0x2105cc8c8ae9d25c2496da27603f29a146bce6b17048cbc00de4ee75a7658644": "0x00000000000000000000000000000000000005a41e7726480b4b7b5eed9f6080",
+        "0x2105cc8c8ae9d25c2496da27603f29a146bce6b17048cbc00de4ee75a7658645": "0x000000000000000000000000000000000000000000000000007c8a1452d4a545",
+        "0x26dc3fdf223a96e21b8b92274a22e027441db6f1e75e66313a3ed2f692c10a8f": "0x000000000000000000000000000000000000000000000000002b783859674269",
+        "0x2ccd5fae847f77763aec335b87309dfb6f6f067afc3735ee3d1967cc5e781729": "0x0000000001f407d07dfcfa420000000000000000000346f3f034862e3c44a90b",
+        "0x2ccd5fae847f77763aec335b87309dfb6f6f067afc3735ee3d1967cc5e78172b": "0x0000000000000000000000000000000000000df2e78ac3914e593d332a392876",
+        "0x2ccd5fae847f77763aec335b87309dfb6f6f067afc3735ee3d1967cc5e78172c": "0x00000000000000000000000000000000000000000000000000214f7b0da8e9a5",
+        "0x42347a7933228b2fcf796372f3abe76485c41e4adc23b7289bd846d8e74b563f": "0x4008000000000000000000000000098001000000000000000000048000200000",
+        "0x46491db624859a5a78f7bf1c763983f001068a10b0bb83cb4456aec8fdb53de1": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x54dd5cfa31b70f2d9f1bbd684bb620770e5fb557e0d722d7382a322c627ac469": "0x000000009c403e83e80377a00000000000014f97d621b409b444ebc82c1b056b",
+        "0x54dd5cfa31b70f2d9f1bbd684bb620770e5fb557e0d722d7382a322c627ac46a": "0x000000000000000000000000000000000000fa033224adcccb49a6840edf3e0a",
+        "0x54dd5cfa31b70f2d9f1bbd684bb620770e5fb557e0d722d7382a322c627ac46c": "0x00000000000000000000000000000000000000000000002d22b95171add48a96",
+        "0x5a571def6cc23e1b83c5e8ab418a57f39dc3d7a7aba1d4f6f3c2cba98cfdcb48": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fff",
+        "0x5b532018381746452e8a59c8264f5670579be3e776984c1ba9234f66434b84a0": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x5ea4abe46f5d3ddbf737f711de90001d406be8f11529439e40d3d8048e4ae87a": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x6e754c7bbdecdcfca61dbdac8ad827d8619bd89e1a63a20412a719413504d970": "0x0000000001000009020100201010000000000002002000000000000000008000",
+        "0x72b78268252fda615108a32e87db1663aec94a58646fd4f48d6332c4c06f908d": "0x000000002710000000028a0000000000000010077d1f5232fba2a0164afd52fa",
+        "0x72b78268252fda615108a32e87db1663aec94a58646fd4f48d6332c4c06f908e": "0x0000000000000000000000000000000000004e9f0195c548130fa2739f9e3c4b",
+        "0x72b78268252fda615108a32e87db1663aec94a58646fd4f48d6332c4c06f9090": "0x0000000000000000000000000000000000000000000005729501831e4735ec7b",
+        "0x813ba99d595f682a92a76f0fc89925caaf19f8b9ff4cfe48e53e76d4511ff12a": "0x30c0013381062800889571f3ca9c5ffa11ba4449aa22a9310928c84260a4a5fa",
+        "0x83a28e10052c40e2d07bdb78441c3026b5a7283becb6b3a2f65c101946affbf3": "0x0000000000000000000000010000000000000000000000020000040000000000",
+        "0x86c3ed3899aa3954593530230f1d74e777507925cd1c5350c75dbb5e52adeccf": "0x0000001000a00004000001040004000000000004000180228000000002400010",
+        "0x8acf9ed5375f319a577a0ee2f06947b5cdb77e273c3608bb2b3f4e7e42a8f388": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x8ce1f74083c72f06dfa5f68c0fa94ebfca23123e98ca112b043e92915ace2406": "0x000000000000000000000000000000000000000000000000000000006c5c103d",
+        "0x8d9cf08ddaff623a593644ab5ef035e897b784a4eab054b6cf0784314aa93bf6": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xa6eef7e35abe7026729641147f7915573c7e97b47efa546f5f6e3230263bcb49": "0x00000000000000000000000000000000000000000000000003ce2210bb054806",
+        "0xa6f2c00dadce46849acfb048a0a0364ec22c8a806c18c263776326771cd74053": "0x000000000064019019fcfa4a0000000000000000000347477daba1a57408df8c",
+        "0xa6f2c00dadce46849acfb048a0a0364ec22c8a806c18c263776326771cd74055": "0x00000000000000000000000000000000000007aab1e0e65c527160e5fb4e3370",
+        "0xa6f2c00dadce46849acfb048a0a0364ec22c8a806c18c263776326771cd74056": "0x00000000000000000000000000000000000000000000000000f40ad0e07cd58f",
+        "0xb163320d215e1f7c44f76dfd75486f337a5b92a6df700ce39ad13b39e99815f7": "0x000000000057016016fcfa4700000000000000000003472bfa8763d77fcb8007",
+        "0xb163320d215e1f7c44f76dfd75486f337a5b92a6df700ce39ad13b39e99815f9": "0x000000000000000000000000000000000000018c0f38d8f4a16ec838a9689b91",
+        "0xb163320d215e1f7c44f76dfd75486f337a5b92a6df700ce39ad13b39e99815fa": "0x0000000000000000000000000000000000000000000000000016420e0aeb8512",
+        "0xb6155060b22371fcd5550fdd27c5d1d60faffeb77d1e5346be55caa0dcf2d9ee": "0x000000000bb800000002d5e00000000000002a557acf6f6e6d1047e87bcbe6af",
+        "0xb6155060b22371fcd5550fdd27c5d1d60faffeb77d1e5346be55caa0dcf2d9ef": "0x0000000000000000000000000000000000002ed4f211eff60bf3c88b6efe2584",
+        "0xb6155060b22371fcd5550fdd27c5d1d60faffeb77d1e5346be55caa0dcf2d9f0": "0x000000000000000000000000000003688d7542a0e4be94af12de00b6e0b0f068",
+        "0xb6155060b22371fcd5550fdd27c5d1d60faffeb77d1e5346be55caa0dcf2d9f1": "0x00000000000000000000000000000000000000000000d4ed138215ac92cc518d",
+        "0xbeb46db5363df9ad4aa124f91c0559bef5cc5ac34326fb367975a7844aa8ff30": "0x000000000000000000fcfa4400000000000000000003470e162ba40b77940000",
+        "0xbeb46db5363df9ad4aa124f91c0559bef5cc5ac34326fb367975a7844aa8ff32": "0x00000000000000000000000000000000000003420df7244fc3614bd3a09d0427",
+        "0xbeb46db5363df9ad4aa124f91c0559bef5cc5ac34326fb367975a7844aa8ff33": "0x000000000000000000000000000000000000000000000000c609850425c6b477",
+        "0xc1e12655136ad450858aad75861e167f958d84024439b1ff1ccf954de378445d": "0x0000000001cc075075fcfa45000000000000000000034713f8cd8ddb90f84c3a",
+        "0xc1e12655136ad450858aad75861e167f958d84024439b1ff1ccf954de378445f": "0x000000000000000000000000000000000000074fdfd22397605a6200291e6ce2",
+        "0xc1e12655136ad450858aad75861e167f958d84024439b1ff1ccf954de3784460": "0x00000000000000000000000000000000000000000000000001ad12be170a6f3a",
+        "0xd711c488fa42999108255563e3a2c3052f5a8e362fc9e533cf463954dc9d0382": "0x0000000003e80c10c1037e900000000000016ebf8965a4d1804fdf89c043d5f6",
+        "0xd711c488fa42999108255563e3a2c3052f5a8e362fc9e533cf463954dc9d0383": "0x00000000000000000000000000000000000000a5815a166629bdfc64042a9787",
+        "0xd711c488fa42999108255563e3a2c3052f5a8e362fc9e533cf463954dc9d0385": "0x000000000000000000000000000000000000000000000000006a5114704e9ce6",
+        "0xdac937efb60e4c63e5782e4efb53c60f6351108b97a17c64e4cef4a7a7eb15f4": "0xa000c50c1008000001070443a00008c000008004000000000100004100000201",
+        "0xe0c7c9b2eafb26a4e538c8f1aa39a8c7f1adb2da5ffa933e67e11717cd053ff4": "0x0000000000640190190236940000000000000582b3cc53f944d8093c058100c4",
+        "0xe0c7c9b2eafb26a4e538c8f1aa39a8c7f1adb2da5ffa933e67e11717cd053ff5": "0x0000000000000000000000000000000000000bbdeed35abec5884514301c1ca6",
+        "0xe0c7c9b2eafb26a4e538c8f1aa39a8c7f1adb2da5ffa933e67e11717cd053ff7": "0x00000000000000000000000000000000000000000000152d0400f8e59cae3aad",
+        "0xf15ab289769c33a1717eb8bec4c4b4912e1d705312f166497e1ec77e56385a45": "0x000000000bb8000000023c3300000000000005ebff6d7424121816bbfc1e6ae1",
+        "0xf15ab289769c33a1717eb8bec4c4b4912e1d705312f166497e1ec77e56385a47": "0x00000000000000000000000000000053930f67f94a4ebdc559adde4297b6cbbe",
+        "0xf15ab289769c33a1717eb8bec4c4b4912e1d705312f166497e1ec77e56385a48": "0x000000000000000000000000000000000000000000001840dab546f85a3ad316"
+      }
+    },
+    "0x8803c117ccae7b5146297876c2a25df135141c4d": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 22586,
+      "code_sha256": "b15a5b4d48ea9e90dbcebef56aa44aa1795dc6a162512be8c34820b18a15ce9e",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000006": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x0000000000000000000000000000000000000000000000000000000000000007": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x6acf1d01000000000000000000321ef6e332000000000004add640456602991d",
+        "0x0000000000000000000000000000000000000000000000000000000000000009": "0x000000000000000000000000000000000000055d2964e6241085bde57984beec",
+        "0x000000000000000000000000000000000000000000000000000000000000000a": "0x0000000000000000000000104a768fbe9bb769cd6654e130c2c36e9561590d17",
+        "0x000000000000000000000000000000000000000000000000000000000000000c": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x8876789976decbfcbbbe364623c63652db8c0904": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 49092,
+      "code_sha256": "e7282785353fec6048e073d67524dcfc1ceff3c456c899a901bcdc04cff7a626",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x8971d5a8f950f021e97583855925b021bfae2b35": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 24572,
+      "code_sha256": "860bdc1dadab54b695d8fb90879df07b6e3ed147a64fde452c50e4e814015462",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x89e5db8b5aa49aa85ac63f691524311aeb649eba": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 43804,
+      "code_sha256": "3d3127834a78a51aad88aec64274a0fe4eebd7e21445d2d69574a52f2f3a13fc",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x8a5193cc022f17db37a4587d9084eb33d8a40cef": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 3528,
+      "code_sha256": "1b9b38a80077f9c65a538b9c57cf846aba67af495f17dff0f4a338e61c3ae2e7",
+      "storage_slots_count": 8,
+      "storage_slots": {
+        "0x30d6a472b9f244bba27628064634f7a09cd0e33a1e4097e376dc2cf2459e10af": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0x47e455bbba0f6c5ec0529c445cb6da309186dac83b2c1d92f1c76b945b5e9190": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x6761731db2d2e9edef4eb54d89601860931784f8a9dd4a413f9932444c4629c1": "0x0000000000000000000000000000000000000000000b9b822df4d0af7727c557",
+        "0x82c3c1504a856de6efa8afd8ed07aad8920afb00192c685c1ad7df3216d53ab2": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "0xbd45544627926943a167e858107aa476258d6c620f83d2e9c2eec39769b5bff0": "0x0000000000000000000000000000000000000000005480d27bfd6a20c7feccd4",
+        "0xd01ed5a9bac3f7cd976f0d460b753c9b73dae1cc49aff3cd80e286f52497270d": "0x0000000000000000000000000000000000000000003fc89811197c262ceb2010",
+        "0xe1820d7251f60d929c487861f8a57d616e7b8d7918255b7b18b139d6d9355991": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe35d003a40f2387dedc14a4e641fef1c1fc998c64d1e009c7f78d731b21638f4": "0x00000000000000000000000000000000000000003f1ff9a3c20bd7844d128cb6"
+      }
+    },
+    "0x8f7a12a8066d140e2ab1fcf02661fe939efb2263": {
+      "nonce": "0x1805",
+      "balance": "0x1df8f0320779f20",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x908c54b3225641f31cd2f60e2dd426a40732698e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 47816,
+      "code_sha256": "de2666cdc8535090051de0b40c9c0891c85a541343bbff59f6bc8d224fe62143",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000011": "0x0000000000000000000000000000000000000000000000000015f4b12b3a0001",
+        "0x0000000000000000000000000000000000000000000000000000000000000012": "0x000000000000000000000000000000000000000000000000000000000540f0d9",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xdf940195331f9924bdcdf49e0b13ee667f47f58f73e27630a5656d8d592c2157": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0x926a32067b2addbd8b88626d9ab1ca220e080131": {
+      "nonce": "0x55607",
+      "balance": "0x258518035ae0127",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x93ce5fe29652b18bf9c6d196ee995c37374653e3": {
+      "nonce": "0x1329b",
+      "balance": "0x137c18defd97f8f",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x94e37b0a9e16e6efff842a9e373f0aa2edca0fc8": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 43034,
+      "code_sha256": "4e27895c1015ff1120c30db4a94698abfd75e18bf90f4651c8ca138697199df4",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x97d4e6fee3cbd24879edd529db5664f513f8d05e": {
+      "nonce": "0x8",
+      "balance": "0x71bb3526be94d",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x99c18d7a985577e493a56e0d14868c807c959860": {
+      "nonce": "0x567",
+      "balance": "0xa9e76e4e75b0b9",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x9a352a0f2f2787eefaa1b19ec69056511bef3598": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 12952,
+      "code_sha256": "200631e2c6166211f02d908cda9cfaca3e776b9d0317ec83ea41ddcbbae1b325",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0000000000000000018f9c3e000540f0d5065dc6ce3e9db1fbeeea63deee822f",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x00000000000000000000000001c94cae01aa663e05f2dae00261245905f2dae0",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x00000000000000000000000004c244b701aa64d90429fc200261225b05f2d5e5",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x000000000000000000000000042e3c760eee45a608f55cfd05f8e8a903bb9169",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x000000000000000000000000042e3ff60eee522608f5647d05f8eda903bb9489",
+        "0x0000000000000000000000000000000000000000000000000000000000000005": "0x000000f8f7f7f7f7000000f8f7f7f7f7000000f9f9f8f8f7000000f9f9f8f8f7",
+        "0x0000000000000000000000000000000000000000000000000000000000000006": "0x000000000000000000065dc6ce38f86100000028282828280000002828282828"
+      }
+    },
+    "0x9b050cb1f265094b0977160a2bd7da8c9e529c3c": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "782757cdeecc9606815d093bb027f2b22336f7615d2a8e3e5e4645a72cd41397",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x000144000100010000fcfa460000000000000000000347216038297240000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x00000000000000000000000000000000000004539f8cca7331756392d796ac43",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x0000000000000000000000000063895f0000000000000000001097c099d2421a",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x00000000000000000000000000000000000000000000000005360500e4af0052",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x0100000000000076a5f0b0fbc7763a5dbece1dc171fffef4acf4cc8a6acf1d20",
+        "0x6820d18665ea4bf73770dc56cf34b516735a1ccd1f3edb57fbdad5857ffe33b1": "0x28001000000000800000000000000000000000040000008102ac000000000000"
+      }
+    },
+    "0x9bc1b2db90c726473267261dab94de042f4949de": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 12570,
+      "code_sha256": "6ea44dd94172dbf893f77a7ccc685f5afff114633cdeea89e3f490da13ec1304",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0x9faf478c3f9b407523a3d12307c0d34739062182": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 3846,
+      "code_sha256": "492c4e9125215e4c9dfed706472b5a8f51b26c872ca84b9d08eb081bc6f7bd71",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x1e218263deee90ce894649b7f6a58e25200def2bcdade9b22e776ffcc92112a4": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe15b14d5c67aa83fa0eca3ab4f79ef120087235c457cb5b95f6b159ead96076b": "0x0000000000000000000000000000000000000000000d8b3d950583be550603fe"
+      }
+    },
+    "0xa33e14ac3b5a184dd9f4fa6cb7b6325a46e04b98": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 47816,
+      "code_sha256": "60dbb4e066bc008be062632534e1d47b90335125336156d23b84d300866d087a",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000011": "0x000000000000000000000000000000000000000000000000000e037c36a60001",
+        "0x0000000000000000000000000000000000000000000000000000000000000012": "0x000000000000000000000000000000000000000000000000000000000540f0d8",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xf40b264176b0e201cb9b6e228f77e332f1168483b4cf244f5a4b97e3b1d764e5": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xa4b00000000000000000000000000000000000f6": {
+      "nonce": "0x0",
+      "balance": "0xbcfc0b5c003f",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xa4b000000000000000000073657175656e636572": {
+      "nonce": "0x0",
+      "balance": "0x7768480ad6d151e",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xa4b05fffffffffffffffffffffffffffffffffff": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 28,
+      "storage_slots": {
+        "0x04b39445d8221e3db84a6f2596f2dc5804767c9af0ffc2c2823aa7f71e875e6e": "0x92876f0629836ec661ccbf7d1d96debc6d2cda7e6a9c66bad3d43c7af5fda6a2",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x000000000000000000000000000000000000000000000000000000000000003d",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b401": "0x000000000000000000000000000000000000000000000000000000000000003d",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b402": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b403": "0x000000000000000000000000bc5c3a7adecf54d34169fd90dbd1b7d3142df067",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b406": "0x0000000000000000000000005a2b80a9b7effc06129bd5462d77bc20a8a59be7",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b407": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b40b": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3c79da47f96b0f39664f73c0a1f350580be90742947dddfa21ba64d578dfe600": "0x00000000000000000000000000000000000000000000000000000000018f9c3e",
+        "0x3f7acd5dfea0f400b20ee8227e84b8c9f0440358ededd3c2043024a948526400": "0x0000000000000000000000000000000000000000000000000000000003938700",
+        "0x3f7acd5dfea0f400b20ee8227e84b8c9f0440358ededd3c2043024a948526401": "0x000000000000000000000000000000000000000000000000000000000000000f",
+        "0x3f7acd5dfea0f400b20ee8227e84b8c9f0440358ededd3c2043024a948526402": "0x000000000000000000000000000000000000000000000000000000000032643e",
+        "0x52232757544c763eb1c1511dc67b97f352c88a089b72a204b89e1c66fc278300": "0x0000000000000000000000000000000000000000000000000000000000000002",
+        "0x8f7aed2cb8940fe010e349f7f79e53dbe1135ed2431e82b0c90a85943c425700": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9cce8a76f74f35b9743b6bc8ba3eea3908832359fb9b21d97b69ddca22358305": "0x000000000000000000000000000000000000000000000000000000006ad5b9ed",
+        "0x9cce8a76f74f35b9743b6bc8ba3eea3908832359fb9b21d97b69ddca22358306": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9e9ffd355c04cc0ffaba550b5b46d79f750513bcaf322e22daca18080c857a00": "0x0000000000000000000000000000000000000000000000000000000000006ae2",
+        "0x9e9ffd355c04cc0ffaba550b5b46d79f750513bcaf322e22daca18080c857a01": "0x000000000000000000000000000000000000000000000000000000000000696e",
+        "0xa9f6f085d78d1d37c5819e5c16c9e03198bd14e08cd1f6f8191bc6207b9e9706": "0x000000000000000000000000000000000000000000000000000000000cb78699",
+        "0xa9f6f085d78d1d37c5819e5c16c9e03198bd14e08cd1f6f8191bc6207b9e9707": "0x000000000000000000000000000000000000000000000000000000000002292c",
+        "0xa9f6f085d78d1d37c5819e5c16c9e03198bd14e08cd1f6f8191bc6207b9e970b": "0x0000000000000000000000000000000000000000000000000000bcfc0b5c003f",
+        "0xb030e80be1d37b800ea9902aab7481a1eea35835f84698282506b483b7472100": "0x0000000000000000000000000000000000000000000000000000000000e4e1c0",
+        "0xb030e80be1d37b800ea9902aab7481a1eea35835f84698282506b483b7472101": "0x0000000000000000000000000000000000000000000000000000000000015180",
+        "0xb030e80be1d37b800ea9902aab7481a1eea35835f84698282506b483b7472102": "0x00000000000000000000000000000000000000000000000000000000008bc668",
+        "0xe54de2a4cdacc0a0059d2b6e16348103df8c4aff409c31e40ec73d11926c8202": "0x00000000000000000000000000000000000000000000000000000000013236a0",
+        "0xe54de2a4cdacc0a0059d2b6e16348103df8c4aff409c31e40ec73d11926c8203": "0x0000000000000000000000000000000000000000000000000000000001312d00",
+        "0xe54de2a4cdacc0a0059d2b6e16348103df8c4aff409c31e40ec73d11926c8207": "0x0000000000000000000000000000000000000000000000000000000001e84800",
+        "0xefc8dd7022cc6868c21a903d9f02794bd02dbc621457d359f75e9f68bc7b1100": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xab7bba4ed1ada713eee14983386238910871cd4c": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 6496,
+      "code_sha256": "989b77803ed035812480485773a5f4324a29b978fab44af482bb885fcc3d23b8",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0xcfba10fef09b24e1f807dda849659b2487d596e9094649a7006ea9dba3363432": "0x0000000000000000000000000000000000000000028f37c9c38095c1d5c1a47c",
+        "0xfa746637902fff875ae001725106398b718ee00c1d160e47351b9350a202d0e7": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xace874cb80eb1eda1f430a62e2047469095aafe6": {
+      "nonce": "0x10b30",
+      "balance": "0x2551a818c7d0057",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3c79da47f96b0f39664f73c0a1f350580be90742947dddfa21ba64d578dfe600": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xacea761c27a909d4d3895128ebe6370fde2df481": {
+      "nonce": "0x1",
+      "balance": "0xc742b",
+      "code_len": 366,
+      "code_sha256": "5a130d092a14fbea8b5a86828a5fd81a66affbb3acddd5d5e7fad606b232df21",
+      "storage_slots_count": 3,
+      "storage_slots": {
+        "0x00000000000000000000000000000000000000000000000000000000000000c8": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": "0x000000000000000000000000d8f4a467abec64bc944eee1325b9007879b6555b",
+        "0x7d6a1f63498939bb3e5dd93e62a742c2f8f7dfc952c1ace479f7bfdbd9cfb5ff": "0x000000000000000000000000000000000000000000000000000000007bd1f562"
+      }
+    },
+    "0xad25ac6c84d497db898fa1e8387bf6af3532a1c4": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 566,
+      "code_sha256": "dd432f8669cd184fee419f471467af361774d24acb9ea1e25501c8283a558716",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x2664f55773d9e9ad0b66bf06b38ba43794fdf4a93169b88a6f42daaaa9767973": "0x000000000000000000000000000000000000000000000000839af7cf56318fb2",
+        "0x395525728d1d6f4af44d273368682dd92b28e7464d750ef3212d3cb7f5959d00": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x395525728d1d6f4af44d273368682dd92b28e7464d750ef3212d3cb7f5959d01": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x395525728d1d6f4af44d273368682dd92b28e7464d750ef3212d3cb7f5959d02": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x8d25ea8ee309999a79f0af498fbab0e424669497170669bd9e93b81a62babc01": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xb262fa4741ebaa3516785a634fc0b683de2351e58a922bae8d4efa4bc6f9c3c6": "0x00000000000000000000000000000000000000000000000000112b9e03a49b5c",
+        "0xebe65f5ea9edb61e1a9ff7b9cbd6d8931fc429941de304b427cbd53a5e678763": "0x000000000000000000000000000000000000000000000026c7b2f90cb0e2f87a"
+      }
+    },
+    "0xb2758d690f046ff79620b6b80a224b7b8a56a679": {
+      "nonce": "0xc2ab2",
+      "balance": "0x115311984246e73",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xb35490d6f9163de4f80d88dc75c3516eb64c5ae2": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 23228,
+      "code_sha256": "98fa729f346afe698ec13787a6a21f721b82a2bd3d25cc46a7788f5234f38daa",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xb811e21e667b9454b3744e9a84c2955164923110": {
+      "nonce": "0x17c3",
+      "balance": "0x1df7cc2fef078be",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xbbd5ea8bd24bdec15f53ae994781d985f8ee9ac8": {
+      "nonce": "0x6049",
+      "balance": "0x1a1b99df1e5d7a",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xbd66abc0ff7d1c10468d6b51be19b6543b1d432c": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 7282,
+      "code_sha256": "fd17071b884986f7e53ddc113397ec560d0e0925c5971fd7e043a05581d47103",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0xe35d003a40f2387dedc14a4e641fef1c1fc998c64d1e009c7f78d731b21638f4": "0x0000000000000000000000000000000000000000018f95ce5cc84045002cc45c",
+        "0xe93f373e6848a07bd1a9e026e8002c3e971666e925ed0bc409744177fec2ba7b": "0x00000000000000000000000000000000000000000042fe9c953f8b1ab7be4e3c"
+      }
+    },
+    "0xbe1c9cb48f0a76f5b2e62ca4ec1b6c69f2960d04": {
+      "nonce": "0x62",
+      "balance": "0x150e9581cfcdb",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xbee0094b8e6115059fe393b6d2c5347ed5e7a755": {
+      "nonce": "0x1e513",
+      "balance": "0x66bc48c4130862",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xbf6b1ea876596b8b0f6c58f7d24971201cf76c51": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 3846,
+      "code_sha256": "f308e879950ad190c613df86b0ddb2ee597f98617f5be08ea3c6fd313659cd4f",
+      "storage_slots_count": 5,
+      "storage_slots": {
+        "0x138baf4e341e65205c15adc6d82602ebb63f5833bd92046e96e3c0b48d0aeed9": "0x0000000000000000000000000000000000000000000056a8ff8cd97b2528c025",
+        "0x5013ccd0299f0219af30c276287494861bd604160b7b25094a7d21345c4e6701": "0x000000000000000000000000000000000000000000003ecdea58cc3a68e0658f",
+        "0x53548201719245cd2c71fb6c378d61fce46228ae45a324d2087ec1172df13700": "0x00000000000000000000000000000000000000000013d4ec6a9b2b23da350daa",
+        "0x9b9c3e35baab7fa14b699196116c0850a7fc2f6307190959dccfacf82ddfc9c7": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xa40859a9c3e03d0895794bf86efdb43dfe0416f0b3e4335b75aa534fd51269ab": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xbf753f0d9bab6f07f2c0afde719ad213c37355dd": {
+      "nonce": "0x6d",
+      "balance": "0x116c5e1af25f2",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xc0a9632e16995a52d795a51d0246eb420149a1c0": {
+      "nonce": "0x3f3",
+      "balance": "0x15d6c4d67ca4309",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xc33acc93942105c57602e59e8e448c20ba718a85": {
+      "nonce": "0x1",
+      "balance": "0xfd6f829a671",
+      "code_len": 20692,
+      "code_sha256": "458f756a72ace9ea7b9d1f53b7e97ac25ea0ae356937998c3339ccf731cd0705",
+      "storage_slots_count": 10,
+      "storage_slots": {
+        "0x03075cd5f22368cb3394913f5bc2dc272216a6150d61c002283eac6f49011099": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x366366aec464846eecaf8e71b3843f4115103b6a84c16759cd9887c459c447d7": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x6458fb75a66baddb19382f0ae0d2307d1ab4a757418e0373dc9a8828f0e2d288": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x79484d0bd473fbafa9ab3b97e0f0b2dd3066e4738a666fdaf4cb8d338fdba5d9": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x7a1dbbcd938e901e0d6c684e30434c2049b075837386e139090d741d751901b8": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x92d934d454c63071ad920b312907edc2a3999f3a1e6846ea6e3cb1991778c734": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xc2496f67a8b4654fd12a9b86b52b36f4ec6139c48cd1937c3568609d2186a403": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xd7e408e7c70445e44ece8227439e89aa22031fb355288b74e1be62f93a82c8c2": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xe7445f7232a0cce2b90d8cb82b8aeb5427651b3ea20d7632186e387cd663bf29": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xc3c9f0171490ef0f4536fe493f3b0ebb5ee0cb5e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 44284,
+      "code_sha256": "bfa7bc7542631233765f41ea51e91aecc08f40c1fcb8e75a91c28759291f0045",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x0001441f4e1f4e0063006c160000000000000003fd13efa8f61f646bffecf698",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x000000000000000000000000000000000b9bfeba4905325a4761ff3ce17f4521",
+        "0x0000000000000000000000000000000000000000000000000000000000000003": "0x00000000000000000423be7434e334a30000000000000000000a5d6e2866acc7",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x000000000000000000000000000000000000000000000138f428ef195d3bca3d",
+        "0x000000000000000000000000000000000000000000000000000000000000006b": "0x010025e36200000000013be572db5762c0494e525d000030a731a4c06acf1cb9",
+        "0x000000000000000000000000000000000000000000000000000000000000006c": "0x010025e36200000000013be286b8937edf7e1ded7100002f3c23dbb36acbb9c7",
+        "0x4da38fc8e544afc56a4c2a17752b8ddb67d8e23ac4583c9029d2e2d1dbe6c988": "0xe791c146ff858e06207d53ffe774fc6541017908409780005004100000c40020"
+      }
+    },
+    "0xc6b81b429797e0f555440b70cd99e032d7ae947e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 13922,
+      "code_sha256": "8864076cce6d17be160425ae777ba8063c2e6ef4253187be5e09557bd5ec0dc2",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xc7602d877cb572ecb9d3f81f7d3994cf5dcc9605": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 47816,
+      "code_sha256": "fa5d9a424c504b7d21de93d2d1a8e9753d05515f995c43cb9aa89c973fec7cbf",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000011": "0x000000000000000000000000000000000000000000000000000d1b58002c0001",
+        "0x0000000000000000000000000000000000000000000000000000000000000012": "0x000000000000000000000000000000000000000000000000000000000540f07e",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x355802cc0f6d930e8e379c385ff5b8dc72120b3ef7c571ed83457baa3dc1c456": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xc7e8153e517e5b02d9bddaabc5d71663323919c2": {
+      "nonce": "0xf2f9",
+      "balance": "0x4693d00311c3fd",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 47816,
+      "code_sha256": "52c6964702b00aef24266014b4b0d651b9a7b36e8eb45d3c106c3dd47f674af8",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000011": "0x000000000000000000000000000000000000000000000000003a469fde070001",
+        "0x0000000000000000000000000000000000000000000000000000000000000012": "0x000000000000000000000000000000000000000000000000000000000540f0d4",
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xab66a7d01be33aee065b5edf9a7404220f74dc8e09fcaae70e0e695496600285": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xcaf681a66d020601342297493863e78c959e5cb2": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 48994,
+      "code_sha256": "4eb27623b2dada04890b0d4a43cd488036a6638033b1bfda5804c02430b71d7e",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xcb874d24a3201c59682ae37fe22381b6bc9d68c7": {
+      "nonce": "0x15f7",
+      "balance": "0x1e3d4705e8cac02",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xcde660eb33ad09e261876608d01f2680b7392ea8": {
+      "nonce": "0x1b",
+      "balance": "0x1a928697ecc17f",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x15fed0451499512d95f3ec5a41c878b9de55f21878b5b4e190d4667ec709b400": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x3c79da47f96b0f39664f73c0a1f350580be90742947dddfa21ba64d578dfe600": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xd0d05666431e191fc8667811ecd7994d72c32226": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 7114,
+      "code_sha256": "e33196bac4f36ef10a695bab00c7fdea6b588c61c3724a8b401d79a71f8c072a",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xd1b80f9159c9c10b9cc164bf631c735d3a2ae297": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 17200,
+      "code_sha256": "25946079879fae9212000c97c942a027141630aa1b7d5e47716e866f164d0f0d",
+      "storage_slots_count": 11,
+      "storage_slots": {
+        "0x000000000000000000000000000000000000000000000000000000000000000d": "0x00000000000000000000000000000000000000000000000000000000000002fe",
+        "0x369224d27c46db485fa06e57d9ed23672595d86d51bdef74e1d1852e58cf4c34": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x485bf7806e4984976011c2f01d3c3bf52feaa212b2250aeb4a7e080b87ea7be2": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x485bf7806e4984976011c2f01d3c3bf52feaa212b2250aeb4a7e080b87ea7be3": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x485bf7806e4984976011c2f01d3c3bf52feaa212b2250aeb4a7e080b87ea7be4": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x485bf7806e4984976011c2f01d3c3bf52feaa212b2250aeb4a7e080b87ea7be5": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x97ad550ee9b73fb8fe7b1b7670dbbda10fba816efeffade3a98d3233f5ee6141": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xacd335c11dc96d1242dae8ecbc03271b71b896e383f99d2da314d248ffcdee3c": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xb28e5bbc7519a6927b77abc95e9723ec46f138284506c691d11f0d5ffe684513": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xc64e761d054c7731bbad1c0238db498fd2b67a08bf85dc618d15537dcb944f5f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xd6a90c65f2070de7eb339d273d7ee3cb67d4059a9fd6f96dbe979191648deac0": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xd1feafa2f0ce9009ba2b86653bd2cd7e5bbd806a": {
+      "nonce": "0x1b12",
+      "balance": "0x160f7f2cc49cd9",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xd348c59e8ea31226b6ce40eb65d5a58041345d4e": {
+      "nonce": "0x5bee8",
+      "balance": "0x2aaac891e6e40ee",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xd540f47f214dc7d6d244e62a6ae7e06b586ef44a": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 326,
+      "code_sha256": "52f81663482e289c67200097cde0a4f7eac0db49aeecb381fb5cdc2362f16b3e",
+      "storage_slots_count": 36,
+      "storage_slots": {
+        "0x01ee10bed211d23b5806d5136b558d5ce1653862aca1d918199c2d6fa22583a6": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x110becc608d62c4cd51eaf23664c7ba0c5f9f6042b24f5ca769880c719a89cb9": "0x00000000000000000000000094e37b0a9e16e6efff842a9e373f0aa2edca0fc8",
+        "0x157141d59d5ece1409a44ca301c0f90ed0ac1d3636ad9b84b91ae6ec5fa5fbb5": "0x000000000000000000010101ad221259d4a1f2d7376dc1012c561bc86640f009",
+        "0x3402c485742acd4cf727cd470bfc2cc892d59f9d4f6b93847fec14e6346e9eef": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc": "0x0000000000000000000000000f17d8468c49d6c80e4ee10cc87a767085a4b9a8",
+        "0x406af85cf4361061ccdd28bb6337a405f8fc51dc1404fe6468b64c12cdaa275c": "0x0000000000000000000000000000000000000000000000000000000000000002",
+        "0x41ed32b4a608f191231f80b3702111cd7fd283d0fca61c5e1ae178825fde3d05": "0x0000000000000000000000000000000e10000076d00000640000000000004d4b",
+        "0x4f1997d3c2b2b5397c58961e9e01a43968fb7bd4d26ff742fe3299dfa0d2175a": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x5244e139901f5031ee89e478b6773d8b1860e29fe05e851ae9a673df73069b72": "0x0000000000000000000000015d47e5d242a8f66a6286b0a2353868875f5d6068",
+        "0x52eaeda5523cdfb63747e759d0a8cbf853faf46c84d6aa2b8c1cb9c4ee0903ec": "0x000000000000000000000000905ef30a2900000001000a010000000100000001",
+        "0x52eaeda5523cdfb63747e759d0a8cbf853faf46c84d6aa2b8c1cb9c4ee0903ee": "0x5553440000000000000000000000000000000000000000000000000000000000",
+        "0x52eaeda5523cdfb63747e759d0a8cbf853faf46c84d6aa2b8c1cb9c4ee0903ef": "0x00000000000000000000000000002710000000000000000000000005d21dba00",
+        "0x52eaeda5523cdfb63747e759d0a8cbf853faf46c84d6aa2b8c1cb9c4ee0903f0": "0x000000000000000000000000866229200000000000000000000000003b9aca00",
+        "0x52eaeda5523cdfb63747e759d0a8cbf853faf46c84d6aa2b8c1cb9c4ee0903f3": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x654a8296ab3edb42cea1347c370fe09fea459ed02c188418d33bf41362aee80c": "0x00000000000000000000000637420f80fffffffffffffffffffffffffffb1e00",
+        "0x654a8296ab3edb42cea1347c370fe09fea459ed02c188418d33bf41362aee80d": "0x000000000000000000000000000000000000000000000000000000905ef30a29",
+        "0x6dc73f5f5cedc58a2c377915b9a66de8dd1ac494f8c8ecac3bcfc8f67cca487f": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x6ee756676a91f71e2b7542580bbb27c3b7f445ef8f969e231c2cde29fc773bb2": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x6f156217d0b72430dbf399e7bd849922409d87480337c74168a5ff6c1c739951": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x71c4ff0ba34c73cc68b64255111f7c6314d837fca97f39cd024b8db7fd1cbf4a": "0x00000000000000000000000000000000000000000000000000000000006ebe00",
+        "0x7495fefa89523a88d8d5fe5cf6d26b76915f3d4332a35ee8a185d277425cce75": "0x0000000000000000000000012f46c3fce6bda596c2771bca618c4f69ae3e56b2",
+        "0x74f245c7290efdc0a49bf035dec83779bef93e6d7c1cb1bcedfeb8de6da0e4b2": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x756614c14cb2e68c70e2a7dbed98a3d7b46187ce45fe32f127f9ee75a4cd774e": "0x0000000000000000000000000000000000000000000000000000015cf97b2159",
+        "0x8e98fa34afc2f028f87d10839f3227d773a89df09889af63ddcdf9801e283718": "0x0000000000000000000000005d47e5d242a8f66a6286b0a2353868875f5d6068",
+        "0x927a4f0b4bad707708e86d0ee591c5cf31c09b5048f7ba2a54edaa2662930c71": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x93a45045b838b8323a977168c7db9e470f122294567ec688f6c015680e1d3e53": "0x000000000000000000000000eb9a61e37a28828e84d97e1487d66b444800a280",
+        "0x9cf4a7f8d8b8bc771ffe8087407731b3bb565641ad344f5b67c2fe7910818017": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xbf60cebfba21b30f3a396a8af749893066a0ce5edbda23222e80003e023b1c88": "0x000000000000000000003668c88cb1fe0000000000000000000000002ae59910",
+        "0xbf60cebfba21b30f3a396a8af749893066a0ce5edbda23222e80003e023b1c89": "0x000000000000000000000000000000000000000000000000000000905ef30a29",
+        "0xc17f12b97435bead86dcd316358393ca3805a095f0364df285c662e77c8aa106": "0x0000000000000000000000002f46c3fce6bda596c2771bca618c4f69ae3e56b2",
+        "0xccbc48684bfc5e44260f5d465272bb195675d69700546484d5510ad2195ec51b": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe4f91c6eee6290173caf2fe14944bc67b3881959ff887164f615d66ee6dbd0a7": "0x000000000000000000000000ff68fda91b0e785b4aee674d3b428c4ab6d8eaa7",
+        "0xe4f91c6eee6290173caf2fe14944bc67b3881959ff887164f615d66ee6dbd0a8": "0x7072696d61727900000000000000000000000000000000000000000000000000",
+        "0xecfaecfa5864fc3427b012859a69ee3c17ab22d7a019b13fe092861c6639dcbe": "0x0000000000000000000000000000000000000000000000000001646036d70ccf",
+        "0xef87e162b9f548d489caee520e1dfa4ca9625568e2572f8322eee9ceac772b7a": "0x000000000000000000000000000000000000000000000000000000a8d9e689b7",
+        "0xf7e7965e7b8398e32840e8e38f560905ffe95dffee2a0bfe3efd45040d5ea51a": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xd60b07fb653c3ebdec76c6b04b7e6c6f206bbeea": {
+      "nonce": "0x1d262",
+      "balance": "0x9779f568b94ba0",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xd6d35b56237a05afd4cd7e441226fefc3f78c4e6": {
+      "nonce": "0x1",
+      "balance": "0x28d36f47cdfc43979",
+      "code_len": 41070,
+      "code_sha256": "d9861a08f81d3bf1eeb7ea38f51690630eb5b4b3478f7aef4308c37bee961bb6",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x3617319a054d772f909f7c479a2cebe5066e836a939412e32403c99029b92eff": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xfd281f1109fcc3decc681269a53a65921fe0f808e97bb368fddc7786cb149f3d": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xd703ec4a9839b5a3f4dbba95210509fa74c19f6f": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 10020,
+      "code_sha256": "20d1bc15f0f9374b7e1db009bf0eb07aaf2aee5fab8a0306609ccc72238d5259",
+      "storage_slots_count": 1,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x000000006acf1de900002d79883d20000000000000000000000000009531f7c5"
+      }
+    },
+    "0xd8f4a467abec64bc944eee1325b9007879b6555b": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 14702,
+      "code_sha256": "07182ddf0cdfeb659b84bfeebc80469e340ba1b9820b925cf36217ffddac5e8e",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xd9eb86c187c2d6299f378c588bd4e16d78552b70": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 27974,
+      "code_sha256": "b17c158c327eceebb2868d8c1af7583ee00189db771e57e8fbd1066e5db03c39",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xdb0370425b3f8abaf88ef97dc295730245816688": {
+      "nonce": "0x1dc",
+      "balance": "0x17c8bb289db20",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xdf57f0dcd02b795c568b310988fbc1f834c951f7": {
+      "nonce": "0x1f859",
+      "balance": "0xa2ef2146689372",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xe10b6f6b275de231345c20d14ab812db62151b00": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 4664,
+      "code_sha256": "01a5185775f3669c6dc6c5b3fd4fc431f3e39584da881c3cb8c3e91a1479fe5b",
+      "storage_slots_count": 7,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x000000000000000000000000b35490d6f9163de4f80d88dc75c3516eb64c5ae2",
+        "0xb5f23717d77effcab9a08adcf156fbcb39009e26e02e528c8a41d492ce7fbb47": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xe0a1fc618a054b2e92e70cba90b84657905e2d16532d5ebe6eeb29aabb16ddbe": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xee1071c63fd325dcda16edecbbf920ca548c56161a88896cbc53b5df59136610": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xf30da4b807686673e814baa3f26eb4aae6ad0277a450e773c1f4ec0603bba7a9": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xf6cf03142a753ed7771cfb44d569ddf2acfc53227393480cfb57eff5edc0a344": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xfcb4b8b8150bba2fb24d04d8d2bde195c8d0dd510952be12ed26c91b619606e4": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xe150a07ccc8cdcb8df6e84d9f110711a6cd47d7d": {
+      "nonce": "0x18d2",
+      "balance": "0x1dd2231c6f95d8d",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xe28ece3652c83563560e9245ba0bf722fb30851f": {
+      "nonce": "0x567",
+      "balance": "0xa9edebd2f6d8bd",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xe2bc9e8574f2d3854f7a0c5b2780e2963ad8977f": {
+      "nonce": "0xb",
+      "balance": "0x7184933e2afe0",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xe361319112f45d15930294bc797920d4bd63611a": {
+      "nonce": "0x1ae8",
+      "balance": "0x1274a9cf5f7422",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xe3ed4c49c9807367784ab0d0d087d8a6815e7427": {
+      "nonce": "0x0",
+      "balance": "0x121476e3fb9a489da",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xe844701934d9c6085b292e428f41b911cc0b3872": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 17324,
+      "code_sha256": "c14a9ac6c5a5d9940d75c3a7a746f840ea98588394cc3edbe4b697a51e0c1a15",
+      "storage_slots_count": 2,
+      "storage_slots": {
+        "0x8dfdc825dd0453e7c80b1c1d32ae910e35d6efe9000000000000000000000000": "0x5f48daaf35350000000000000000000000000000000000000001a13909c1d300",
+        "0xb6175399d5fe3bcebc1ab63d3958bd42769fd87febd66effab5100e09f4d149b": "0x0000000000000000000000008dfdc825dd0453e7c80b1c1d32ae910e35d6efe9"
+      }
+    },
+    "0xeacf7022384bd1a51f596bc29815f367845d8a34": {
+      "nonce": "0x2e13",
+      "balance": "0xe2d99bb085e5",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xeb116209d5d21045abcb5e5b4f2ac43a9ac94a80": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 10118,
+      "code_sha256": "b53eaafbf0dbf6d881c0b7ab286418baf5b9b5f6a0582c86046cd1a7cb736375",
+      "storage_slots_count": 6,
+      "storage_slots": {
+        "0x38d4cd31fea8f53b140e20d7cb84ac3f4e5c3130937a27d8ba93450aa3a22540": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x593effa9c0cfd6cca7508936e2ec79c02070f4288d59ca7f220475d31d36a7a3": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x62ae6f8574dd18b51a3b4c97d387374464433ecadfe4ce80e2d664b6a44ac56d": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x672beb6bda81d8552d103c917d7721b9bd09e2803e7b8a7d88d60eb0abe312e4": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x7099a9bc690d428850eaa92f778d898e22a69201ae70597b03052762816c15b2": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x8a5de467b30c91c404e827d2627458d4d8da0f3e0767e254900b404fe42f8e09": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xeb9a61e37a28828e84d97e1487d66b444800a280": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 43254,
+      "code_sha256": "49213d5c5d3342addac293feb0a8bb124148135c51721a430f98946f6242279f",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xec7337df291ab0e20d76da5b3a62715d3dfb3e68": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 660,
+      "code_sha256": "e1bfe6a76aa4a36bd6cc98f96af0d632fd54da071711b5ac287d95a4baf694a0",
+      "storage_slots_count": 8,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000033": "0x0000000000000000000000004f1d6288745f4e6052a2991d945bb3988fc7b1df",
+        "0x0000000000000000000000000000000000000000000000000000000000000036": "0x0000000078fa0078fa0000000000000000000000000000000000006a9c4a4601",
+        "0x00000000000000000000000000000000000000000000000000000000000009a5": "0x000912007a43007aa70000000000000cc8a6b130000017c6e46c906acda65901",
+        "0x00000000000000000000000000000000000000000000000000000000000009a6": "0x000924007a46007abf0000000000000cd9c00894000017eab21ae46acdf10501",
+        "0x00000000000000000000000000000000000000000000000000000000000009eb": "0x00096f0079ec0078930000000000000d227608b7000018786982e76acf1ad701",
+        "0x00000000000000000000000000000000000000000000000000000000000009ec": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000010036": "0x0000000000000000642134003b0000ea60000001682ee00b54016acf1ad709b5",
+        "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50": "0x000000000000000000000000030cb027e1b399949ae95c6b2ad57b4ddb0a28d1"
+      }
+    },
+    "0xec9b0a0b2495434ccaf366c8aa05e8edcae3493e": {
+      "nonce": "0xc320",
+      "balance": "0x974531889e0533",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xee2f3ab1c386d7712023cb99a8f0b0292a651aa1": {
+      "nonce": "0x395",
+      "balance": "0x647809a4681f07",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xef63781a022e0c219cb6521c8222150ded82981d": {
+      "nonce": "0x10c1ff",
+      "balance": "0xe5983c82d22c18",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xf49fa6f792f24506a1fb0644fec9aa7e37c795c5": {
+      "nonce": "0x1",
+      "balance": "0x621e0a04dec4cb5",
+      "code_len": 20458,
+      "code_sha256": "4b70f84014f7face0168507a041154ca4f6400f441b00a6526f027bbe2ad15d1",
+      "storage_slots_count": 13,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000000": "0x000000000000000000000000ab7bba4ed1ada713eee14983386238910871cd4c",
+        "0x0000000000000000000000000000000000000000000000000000000000000001": "0x000000000000000000000000d90a69a057d0a92171c24dbf910b819a35682672",
+        "0x0000000000000000000000000000000000000000000000000000000000000002": "0x0000000000000000000000000000000000000000000000000000db07a8fd9b34",
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x00000000000000000000000000000000000000000000000000029116faf8d19e",
+        "0x0000000000000000000000000000000000000000000000000000000000000005": "0x0000000000000000000000000000000000000000000000000621e0a04dec4cb5",
+        "0x0000000000000000000000000000000000000000000000000000000000000006": "0x0000000000000000000000000000000000000000028f37c9c38095c1d5c1a47c",
+        "0x0000000000000000000000000000000000000000000000000000000000000007": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x0000000000000000000000000000000000000000000000000000000000000008": "0x000000000000000000000000000000000000000000ec565a76cddb7f1db6db6d",
+        "0x000000000000000000000000000000000000000000000000000000000000000a": "0x000000000000000000000000000000000000000000000000000000006acf18f5",
+        "0x000000000000000000000000000000000000000000000000000000000000000b": "0x00000000000000000000000000000000000000000000000000000000000026ac",
+        "0x000000000000000000000000000000000000000000000000000000000000000c": "0x0000000000000000000000000000000000000000000000000000000000000003",
+        "0x9b779b17422d0df92223018b32b4d1fa46e071723d6817e2486d003becc55f00": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xe280e2678849324f51c811010f1533af3d5a7597a3ee67405263aa57e3b8d8f5": "0x0000000000000000000000000000000000000000000000000000000000000000"
+      }
+    },
+    "0xf4e7d991275a5f9e26b94ae4dc24221c42a8298a": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 21996,
+      "code_sha256": "34254b2925725cc3b0fa224adbe1fe8f7bdcd0951f96654f7977ba4f0b4a2ae6",
+      "storage_slots_count": 4,
+      "storage_slots": {
+        "0x0000000000000000000000000000000000000000000000000000000000000004": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0x0000000000000000000000000000000000000000000000000000000000000007": "0x000000000000000000000000000000000000000000000000003c00138dc9adc4",
+        "0x00000000000000000000000000000000000000000000000000000000000003f0": "0x0000000000000000000001a13909c9310000000000000000000001a13909c931",
+        "0xe0ee6a76b6e322caa044247a03fea252045ca28203f970f21943a18ad72816c0": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xf68cdcb3b582e4d17942f1cea5bf014a106261bb": {
+      "nonce": "0x16c7",
+      "balance": "0x1e1c64d53462d9a",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xf7d2a625609fa63b55441fc5daf027a1cf0f0a80": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 10118,
+      "code_sha256": "b53eaafbf0dbf6d881c0b7ab286418baf5b9b5f6a0582c86046cd1a7cb736375",
+      "storage_slots_count": 3,
+      "storage_slots": {
+        "0x1974498e7e0bfe1357dc41dafbe8b360df81e8654ef257c0eebb53baa6abce40": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0x9768f2dd3bdaa88b7878c93b0e91a6859963f7fe8676596f61aab1c92e92a3c0": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "0xaadaf5b5b991ec0d412ba168a06aaaa7b841f6c66b7b6a919a245219654dded7": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    "0xf7e87c8cb439903ed644db39f1e97fa31dced85b": {
+      "nonce": "0x1b4e5",
+      "balance": "0x6f95172f079e3d",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xf8893700e2002c6df8000500b4553900b4ba8700": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 742,
+      "code_sha256": "770435726331d0740367ad208c5ce65a2fc91bf5af98be7dd495e3d9962a24b2",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xf981560821ea861cec8f948e1e0d44199777441e": {
+      "nonce": "0xebfe6",
+      "balance": "0xfdec46a4921544",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xfae65eaa11943f45e83d5b45dc7a7c801c51bfb0": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 43218,
+      "code_sha256": "3cfbdd16b14ba0693ba47ed87cd6c9c908df12af8d6494d2d90be5a82ae8def5",
+      "storage_slots_count": 13,
+      "storage_slots": {
+        "0x7c9fe7c03d3f8f13676863a1a7313ee8f5187e680ea817e137917a5de0d0d0f6": "0x00006a85d53e00000116ba56832de4f24554c60d2b04fcfb60fcfd0800000b90",
+        "0xb7987ef4c0ce2e70cfd26538d513e9ef0c171bc7835711c0fce542eefe10148e": "0x00000000000000000000000000000000000000000000000000fcfb6000000b91",
+        "0xc411c9db3e22d383335a306da1b3be8f607b54f3aa99caa83edf3cd32cbe2146": "0x0004000000000000004000102200200000060000020004008400028000000000",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2800": "0x07a120008000800011fcfa4a000000000000000000034749f627e83a08a106bb",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2801": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2802": "0x000000000000000000000000000000000000000000000000000000000000007d",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2804": "0x00000000000000000000000000000000000002b0e5de6c630d4117fa1ddf543f",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2806": "0x000000000000000000000000000000000000030c8d2bf7ceb30bec3af6d3abd8",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2807": "0x0000000000000000000000000002f6c3000000000000000000000a9ef9f4cc96",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb2808": "0x00000000000000000000000000000000000000000000000001b18c58af47f59c",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb281d": "0x016a85d53e00000116be30bdf31a6be39c20a6d777ffff07da514c1b6acf1d21",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccb281e": "0x016a85d53e00000116be2da24e893196b09821fcbeffff07ec9e09286acf1713",
+        "0xf047b0c59244a0faf8e48cb6b6fde518e6717176152b6dd953628cd9dccc280c": "0x0000000000000000000000000000000000000000000000000000000000000b92"
+      }
+    },
+    "0xfd31c8c66d1d1b67cab90df11ffc02f0886b437e": {
+      "nonce": "0x631f",
+      "balance": "0x6ba663b220f625",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xfe1aecac74a06c9951d184d2355664fc41cd6699": {
+      "nonce": "0x1",
+      "balance": "0x20b2c27f7a1b92",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xfe1c62442fc9f694b88094bf38fd5ce3ce056161": {
+      "nonce": "0x1",
+      "balance": "0x0",
+      "code_len": 32710,
+      "code_sha256": "0770f3c93084b730e6afc8045563f35a5932e1bbc3dafcff829253da70fdcda1",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    },
+    "0xffc95b7b0345b6d57e8a361f598335e272f42f5c": {
+      "nonce": "0x4",
+      "balance": "0x182ba46e6204757",
+      "code_len": 0,
+      "code_sha256": "a54942c8e365f3784f38b8d437f9d708290db60738b00cdcfb934c32d1be97f3",
+      "storage_slots_count": 0,
+      "storage_slots": {}
+    }
+  },
+  "verdicts": {
+    "overall_pass": true,
+    "is_degenerate": false,
+    "degenerate_reasons": [],
+    "continuity_check": {
+      "expected_block_count": 6,
+      "actual_block_count": 6,
+      "block_count_diff": 0,
+      "contiguity_step_diffs": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "is_contiguous": true
+    },
+    "parent_hash_chain_check": {
+      "hash_mismatches_count": 0,
+      "chain_intact": true
+    },
+    "tx_receipt_alignment": {
+      "total_txs": 72,
+      "total_receipts": 72,
+      "numerical_difference": 0,
+      "alignment_match": true
+    },
+    "trace_integrity": {
+      "total_traces": 72,
+      "trace_error_count": 0,
+      "all_traces_successful": true
+    }
+  }
+}

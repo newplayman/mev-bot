@@ -1,0 +1,10 @@
+{
+  "utc_completion": "2026-10-15T22:34:10.083129+00:00",
+  "total_rpc_calls": 1133,
+  "total_resp_bytes": 9237444,
+  "elapsed_seconds": 526.53,
+  "all_blocks_captured": true,
+  "total_transactions_traced": 72,
+  "total_accounts_initial_state_captured": 162,
+  "verdicts_overall_pass": true
+}

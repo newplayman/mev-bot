@@ -1,0 +1,22 @@
+{
+  "phase": "COMPLETED",
+  "last_req_id": 1133,
+  "total_resp_bytes": 9237444,
+  "completed_blocks": [
+    "88142047",
+    "88142048",
+    "88142049",
+    "88142050",
+    "88142051",
+    "88142052"
+  ],
+  "completed_traces": [],
+  "pools_captured": true,
+  "accounts_captured": true,
+  "slots_captured": true,
+  "updated_at": "2026-10-15T22:34:10.083265+00:00",
+  "total_txs_processed": 72,
+  "touched_accounts_count": 162,
+  "touched_slots_count": 541,
+  "success": true
+}

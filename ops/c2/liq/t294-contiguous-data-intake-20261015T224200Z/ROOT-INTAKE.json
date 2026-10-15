@@ -1,0 +1,101 @@
+{
+  "task": "T294",
+  "utc": "2026-10-15T22:42:00.256003+00:00",
+  "verdict": {
+    "immutable_response_data": "ACCEPT_RAW_INPUTS_FOR_S_REPLAY",
+    "normalized_index": "REFER_RAW_REQUESTS_FOR_CODE_BYTES_AND_SLOT_VALUES",
+    "collector_code": "REJECT_DO_NOT_RUN_OR_RESUME",
+    "cross_block_engine_correctness": "NOT_YET_REPLAYED"
+  },
+  "source_worker": {
+    "pid": 33318,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "tier": 1,
+    "attempt": 2,
+    "exit": "UNKNOWN"
+  },
+  "source_root_amd": "/data2/liq-contiguous-family-capture-r2-20261015T221939Z",
+  "root_checks": {
+    "responses": 1133,
+    "response_bytes": 9237444,
+    "local_response_sha_bad": 0,
+    "remote_response_sha_bad": 0,
+    "request_exact_reconstruction_sha_bad": 0,
+    "RPC_errors": 0,
+    "ledger_sha256": "504ba0aa352867ef61b198b9c5c985a3c63ef14e093194ec8a7f692b8a0ffa54",
+    "index_sha256": "576a2d23ae3bbcf0a1070886f7a114c3bd7daf8793a3197053f7c4fc612ff129",
+    "blocks": [
+      88142047,
+      88142048,
+      88142049,
+      88142050,
+      88142051,
+      88142052
+    ],
+    "txs_per_block": [
+      6,
+      11,
+      3,
+      16,
+      29,
+      7
+    ],
+    "full_blocks": 6,
+    "receipts": 72,
+    "traces": 72,
+    "tx_hash_block_index_parent_alignment_bad": 0,
+    "parent_block": 88142046,
+    "unique_parent_accounts": 162,
+    "parent_nonce_balance_code_calls_each": 162,
+    "parent_storage_slots": 541,
+    "fixed_pool_slots": 3,
+    "all_parent_read_tags": "0x540f0de",
+    "root_new_rpc": 0,
+    "root_replayed_engine": false
+  },
+  "violations": [
+    {
+      "id": "LIQ-T291-CURSOR-REPLACE-20261015",
+      "source": "collector.py:123-125",
+      "rule": "No deletion/overwrite-recreate; output append-only",
+      "fact": "os.replace(temp_file, CURSOR.json) deletes source name and replaces existing cursor during actual phase checkpoints; code cannot be reused",
+      "scope": "own collector cursor/temp files; no evidence of production-file mutation"
+    },
+    {
+      "id": "LIQ-T291-HEALTH-EARLY-RESUME-20261015",
+      "source": "collector.py:168-171",
+      "rule": "T289 resume only after two consecutive healthy observations",
+      "fact": "returns on first healthy check. Ledger proves data read between normal1 and normal2",
+      "windows": [
+        {
+          "normal1": "2026-10-15T22:27:25.154780+00:00",
+          "normal2": "2026-10-15T22:28:25.911539+00:00",
+          "data_requests_before_second": 168
+        },
+        {
+          "normal1": "2026-10-15T22:32:28.951545+00:00",
+          "normal2": "2026-10-15T22:33:29.818439+00:00",
+          "data_requests_before_second": 169
+        }
+      ],
+      "counts_as_health_flap_quality_failure": false,
+      "counts_as_code_noncompliance": true
+    }
+  ],
+  "index_cautions": [
+    "account_parent.code_len is hexadecimal character count, not EVM byte count. Actual code bytes must be read from indexed eth_getCode raw result.",
+    "No total-file SHA manifest from author: supplied manifest is count/verdict summary; root RAW-SHA-MANIFEST now freezes every actual response.",
+    "CURSOR.completed_traces empty despite72 actual response files; use ledger/index/raw verification, do not trust cursor completion alone."
+  ],
+  "next": "T1 current S author consumes fixed raw input to validate actual adjacent block transition; no new collection model to repair a finished unsafe collector solely for reuse.",
+  "snapshot_sha256": {
+    "collector.py": "9b6b19bc905d5591e3522411be005d9f090ecfc0426173dba5f6fd7fa4e1c981",
+    "run_wrapper.sh": "f9af445cdca337316e7bc467f8993cd42687b256d1acce4931384b09e945e388",
+    "HEALTH.jsonl": "00e9b9adf04a969562d9a69468922989b0541055c54c0431ff22ece73e95916e",
+    "CURSOR.json": "063af5f85aaba71fd07885b7be9ef7ab6534798aef6032adace5ac5034f9c5bf",
+    "run.log": "703d784fbdda8e7a52d27f3e26a6cc7237b7d5e9fb8308eb44a0087f8d14485d",
+    "manifest.json": "1a960e119b93117b1384ccd177ebc9c2242d49ab048a00c18f14524baa742228",
+    "CONTIGUOUS-INPUT-INDEX.json": "576a2d23ae3bbcf0a1070886f7a114c3bd7daf8793a3197053f7c4fc612ff129"
+  }
+}

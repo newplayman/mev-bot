@@ -1144,3 +1144,5 @@
 - 2026-10-15T22:29:10.067311+00:00 T292：T290第一档agy2 high第2次33311 INTERNAL500退，留下2脚本但根拒collector:470 true冒零税/:405缺ticks冒完整/:115无rawbytes/:507覆盖游标/:92无响应帽和redirect/健康连续异常计时错，未启动，不入M3。原件ops/c2/liq/t290-rejected-collector-intake-t292-20261015T222814Z。按v3第二档gpt-6-luna xhigh第1次实际39496，specSHAfb4b1ba8a45371bc4d9dc2a854a94393051663d512d29beb17f59112989c43f1，ROOT/data2/liq-k1-collector-luna-xhigh-20261015T222814Z；非健康失败/审批拒绝，不再三轮agy。
 
 - 2026-10-15T22:33:39.718770+00:00 T293：T286 agy2 high首轮23416独审review40c342c0已根核49清单、C253产物/9源/2binary、原release49+反例2exit0，离线组件ACCEPT；跨块相邻0/WS无socket未证。21wouldsend均coldfalse/dirtyhit>0/0submit。handoff hardcodedAMD AUTH_PREFIX与cold/resync全池代理语义到一级现C作者，不称当前21违规。所有研究gross非verified利润，88770401及>1%异常隔离。
+
+- 2026-10-15T22:42:00.256003+00:00 T294：T291 agy2 high第2次33318原raw已核：本地AMD1133SHA/9.237MB同、6块72receipt72trace/父46的162账户+541槽可交S增量回放；ledger504ba0aa/index576a2d23。代码拒收DO_NOT_RESUME：LIQ-T291-CURSOR-REPLACE-20261015 os.replace覆盖游标；LIQ-T291-HEALTH-EARLY-RESUME-20261015一次正常即恢复，提前168/169dataRPC。不是健康抖动计质败而是代码不合规。原raw单独接受，原程序不再跑，code_len/空cursor误导记根收据；不因已采齐再消耗修码模型槽。
