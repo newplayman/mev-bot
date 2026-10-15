@@ -174,3 +174,5 @@
 - T167 2026-10-15T05:51:14.398500+00:00 [ESCALATE] 15102实际20+2 raw/exit0有限接受，成本builderSyntaxError缺表两轮PARTIAL收口；root一页OBSERVER-HEAD-COST-DESIGN-T167-CN含方法余量/UNKNOWN，不放生产。新receipt pending设计medium18572/supervisor18571在跑至05:53:17Z，OUT observer-receipt-pending-design-jf6_0t3a，单槽0网络/R5与24未动。
 
 - T168 2026-10-15T05:52:27.985989+00:00 [DONE] receipt设计18572交付25行，切点/UNKNOWN接受方向；inline drain仍卡head/容量与持久化顺序不足。独立high19733/supervisor19732实派至05:55:03Z，OUT observer-receipt-design-independent-irh7erby，单槽0网络/仅设计。生产/S1/R5与24不动。
+
+- T169 2026-10-15T05:55:29.493303+00:00 [DONE] 19733设计方向接受/无测量1-2s与零等待拒；进入新离线组件实现high21925/supervisor21924至06:01:08Z，OUT observer-pending-store-code-a2752vas/独立WT分支，6反例/只两个新文件，不接observer/生产。单槽/R5/24未动。
