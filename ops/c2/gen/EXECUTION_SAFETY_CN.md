@@ -27,3 +27,7 @@
 - 用户自行恢复codex额度；解除02:25暂停S1代码与observer设计轮，恢复已授权前置工作，不等同LIVE或生产试跑放行。三级默认agy flash-medium，重要任务允许直接flash-high；独立复核一律agy flash-high。luna仅签/发/部署代码，继续省codex，不为恢复工作新开会话。
 - AMD续写只用/data2；不用/home，/data已85%不再写。家庭自建节点RPC上限可按需放开；Ohio扩用量须不拖慢追块。新增官方feed连接一律先报一级，既有本线任务不因此新连feed。
 - observer仍先离线head节奏/全成本/真实producer反例设计审，再单独请批含dRPC付费额度的试跑。24只读预算待完整上界，3块/6s/30s与密钥/资金硬线不变。
+
+## T159/T160 完成监视控制权隔离（2026-10-15T04:50:47.338158+00:00）
+
+worker不得写ENDED/PROCESS-EXIT/guard/wake/完成通知文件；worker OUT只放交付。统一由ops/c2/gen/worker_supervisor.py在另一个唯一supervisor目录写实际OS进程STARTED/PROCESS-EXIT与双投递回执，控制目录不属于worker允许写范围。不要再watch worker OUT/ENDED.json。guard等待真实进程退出/超时终止后直接调用completion_wake.py，不以worker宣称status代替exit_code。碰撞回归supervisor-ended-collision-test-b0tvnw44已实测：worker恶意样式ENDED保留、真实exit0、两个渠道均0且本会话收到回执。无需删除旧伪ENDED。

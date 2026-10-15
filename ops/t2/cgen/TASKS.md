@@ -154,3 +154,7 @@
 - T157 2026-10-15T03:33:00.415581+00:00 [ESCALATE] 独立98740三caller反例实stdout/RESULT核接受，p4改非paid/p9复用cursor判词拒；598906拒准入/成本UNKNOWN。第二最终质量high4247/guard4245/wake4246已派，至2026-10-15T03:44:26.118885+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-scheduler-r2-code-g7pczv6c，只source安全+成本真实公式，不改paid闸/单槽0网络/R5最后209/24保留。
 
 - T158 2026-10-15T03:44:32.262146+00:00 [ESCALATE] 6a7afe/21f2两作者轮PARTIAL，12原测与source修订有限接受，hardcoded builder/26-10-15费率漏logs拒。独立high14119/guard14117/wake14118已起，截止2026-10-15T03:51:42.902196+00:00，delta+付费20权重公式/不改码不第三作者轮；余额仅按批准本地估算不新增provider API闸。24/R5未动。
+
+- T159 2026-10-15T04:47:27.954077+00:00 [ESCALATE] 独审14119 probe实际TypeError/报告RESULT冲突/runtimePASS拒；worker写ENDED无exit_code导致watch拒/guardFileExistsError双渠道均未发。根因已定位，修supervisor独立目录并实测，不等一级；预算/生产不动。
+
+- T160 2026-10-15T04:50:47.338158+00:00 [DONE] 25行supervisor独立control修复worker伪ENDED碰撞，实测stand-in真exit0/双投递0且自收。observer root3行时钟收紧1980a784/68fa方法旧拒翻转+正常控制过；独立high第二质量60525/supervisor60524实际续跑，截止2026-10-15T04:58:02.359616+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-final-mechanical-independent-vsht5zmb/canonicalcontrol/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/supervisor-owned-observer-final-wx_6b7fj，单槽0网络/R5未动。

@@ -5,8 +5,9 @@
   "wake_watch_pid": 14118,
   "utc": "2026-10-15T03:43:42.902196+00:00",
   "deadline_utc": "2026-10-15T03:51:42.902196+00:00",
-  "status": "RUNNING",
+  "status": "REJECT_RUNTIME_PASS_PARTIAL_STATIC_COST_MAPPING",
   "candidate": "6a7afe35e3f6027987b43f42bfdf7ddf8189e5e6",
   "reason": "independent high mandatory; safety delta and correct paid-cost mapping, no new author round",
-  "worker_pid": 14119
+  "worker_pid": 14119,
+  "root_review": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-r2-delta-independent-xj5y50z_/ROOT-REJECT-PASS.json"
 }
