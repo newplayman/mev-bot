@@ -1,0 +1,56 @@
+{
+  "two_files": [
+    {
+      "file": "early_smoke.py",
+      "baseline_sha256": "7c5a1093fa58abd297c2e67780f8400a2c1b2d42e62f0d6a3ec577af42b08b35",
+      "candidate_sha256": "0243d98c8fd88050ae66c2d2048c779e9701f3d1cd2eddc814d4d188834d4bf1",
+      "diff_sha256": "e2ae1cdd948ebc4ab62b4cac90c477e70150c14f099fd74f9635499501d0cdfb"
+    },
+    {
+      "file": "create_entrypoint.py",
+      "baseline_sha256": "6060cae9afeac1b128f46ee64490ceb15bc479c332d207396f5ce0c04d6f4cec",
+      "candidate_sha256": "302089dbd5b384903e857011f1355c30a5f0324d8fc79f3dbd6f5760ee8383b6",
+      "diff_sha256": "718f2d9cac65df295746f6b401fbd1b827316427463e35473ba6c8f983842693"
+    }
+  ],
+  "unchanged_components": [
+    {
+      "file": "native_wei.py",
+      "old": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+      "candidate": "bb88b02c0598d79fb2fe638a36c41185e31b67e720a9c9f84bd80b36d4b89838",
+      "same": true
+    },
+    {
+      "file": "native_ledger_rebuild.py",
+      "old": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "candidate": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "same": true
+    },
+    {
+      "file": "r2_sender.py",
+      "old": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "candidate": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "same": true
+    },
+    {
+      "file": "head_gate.py",
+      "old": "429f66d844e707e06125cb59cf7ec7dda045531f75f7255dbe7a958f9761117f",
+      "candidate": "429f66d844e707e06125cb59cf7ec7dda045531f75f7255dbe7a958f9761117f",
+      "same": true
+    },
+    {
+      "file": "runtime-config.json",
+      "old": "627e98b21f53d5b1b91f55a1c9e2b94fb1550a098e72e1cf7e43aee2cf5566de",
+      "candidate": "627e98b21f53d5b1b91f55a1c9e2b94fb1550a098e72e1cf7e43aee2cf5566de",
+      "same": true
+    },
+    {
+      "file": "early-smoke-config.json",
+      "old": "890ea43601cc2fc187df622bfcd58c1b427dbf2238167f2c04307495a9ec18bb",
+      "candidate": "890ea43601cc2fc187df622bfcd58c1b427dbf2238167f2c04307495a9ec18bb",
+      "same": true
+    }
+  ],
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t148-gasplan-qualification-20261015T093941Z",
+  "baseline": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t036-abi-completion-20261015T083020Z"
+}

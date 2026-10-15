@@ -1,0 +1,35 @@
+{
+  "label": "RH-T148-TWO-FILE-DIRECTED-NONAUTHOR-HIGH",
+  "model": "gemini-3.8-flash-high",
+  "reason": "一级09:52定向非作者high仅两文件diff，资金组件照收不改，用户t2亲贴已由一级确认",
+  "actual_executor_pid": 41570,
+  "wrapper_pid": 41561,
+  "launcher_pid": 41560,
+  "guards": [
+    41574,
+    41575
+  ],
+  "hard_guard_pid": 41576,
+  "deadline_utc": "2026-10-15T10:12:01.956391+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t148-directed-high-20261015T095401Z/evidence-20261015T095401Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t148-directed-high-20261015T095401Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T148-TWO-FILE-DIRECTED-NONAUTHOR-HIGH-20261015T095401Z.md",
+  "worker_rpc_budget": 0,
+  "sender_remaining_rpc": 46,
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t148-gasplan-qualification-20261015T093941Z",
+  "freeze": [
+    {
+      "file": "early_smoke.py",
+      "baseline_sha256": "7c5a1093fa58abd297c2e67780f8400a2c1b2d42e62f0d6a3ec577af42b08b35",
+      "candidate_sha256": "0243d98c8fd88050ae66c2d2048c779e9701f3d1cd2eddc814d4d188834d4bf1",
+      "diff_sha256": "e2ae1cdd948ebc4ab62b4cac90c477e70150c14f099fd74f9635499501d0cdfb"
+    },
+    {
+      "file": "create_entrypoint.py",
+      "baseline_sha256": "6060cae9afeac1b128f46ee64490ceb15bc479c332d207396f5ce0c04d6f4cec",
+      "candidate_sha256": "302089dbd5b384903e857011f1355c30a5f0324d8fc79f3dbd6f5760ee8383b6",
+      "diff_sha256": "718f2d9cac65df295746f6b401fbd1b827316427463e35473ba6c8f983842693"
+    }
+  ]
+}

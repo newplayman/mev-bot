@@ -870,3 +870,5 @@
 - 2026-10-15T09:46:42.805669+00:00 T152 RH-7DAY-DAILY-TABLE-PROVENANCE-QUALITY-R2 唯一质量high R2 actual33999/w33990/guards[34015, 34016]/hard34017至2026-10-15T10:04:38.353970+00:00；原因R1已证预算续跑/无证净利缺口，0workerRPC/SSH，新路径原件不覆盖；第4槽仍留T148。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-table-r2-20261015T094638Z。
 
 - 2026-10-15T09:47:35.246261+00:00 T152根验：collector4SHA/table5SHA同、AST禁删0、原8/11mock0组件收；collector无CLI carry/帽用new/target可覆盖、table缺flow+gasFX仍接net999/idx0/内存全量，实际拒。两唯一high R2 33926/33999至10:04:38；M4 27925仍n5/重UNKNOWN，模型3<=4留T148槽、sender余46不动/0chainRPC。证REPORT-T152。
+
+- 2026-10-15T09:54:04.916271+00:00 T153 一级09:52 T148两文件定向非作者agy high actual41570/w41561/guards[41574, 41575]/hard41576至2026-10-15T10:12:01.956391+00:00；源0243d98c/302089db根SHA同，必查os.kill活PID死锁/复用与旧pin，问题一次汇总不修源码/不指令t2；worker0RPC，真PF审后/46内，目前0。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t148-directed-high-20261015T095401Z。
