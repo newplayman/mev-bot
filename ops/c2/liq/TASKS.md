@@ -692,3 +692,7 @@
 - 2026-10-15T00:21:51.585103+00:00 M4 collector63432两轮部分冻结：原mock8但RH门闸误42161/无fullpacket和prefix trace/10笔截断/对V2错slot0/4/只有arb oracle，不能直接跑全222浪费预算。新BlockPacket语义exporter独立模块agy medium73415/wrapper73409/guards[73419, 73420]/hard73421至2026-10-15T00:39:51.585103+00:00，不第三轮旧client审/0RPC，复用原native40与已证transport，dispatch=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-blockpacket-assembler-20261015T002151Z/dispatch.json；原Luna69326多块driver并行。
 
 - 2026-10-15T00:23:04.654786+00:00 T104：63432退，原SHA10/mock8部分核，RH误42161且原调度器非完整BlockPacket，不能只改chain即跑；旧collector两轮部分冻结不第三审、不启动。新输入组装模块agy medium73415至00:39与原M4driver69326至00:34并行，0RPC/模型2≤4；观察226/charge258保留，旧58094 CHECK/T103回显去重，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t104-collector-semantic-intake-20261015T002304Z/intake.json。
+
+- 2026-10-15T00:30:41.900686+00:00 T105：69326实际luna自然exit0/216SHA核/原6policy PASS但新回放0，G1有效0/20。根实核AMD /data85%闸触发，/home60%仅候选路径；不降阈值/不删除/不节点执行。新AMD20准入首次独审agy medium78947/wrapper78937/guards78958,78960/hard78961至00:47:47Z，含实际counter及同机研究路径只读核；当时73415已退（在跑数更正见后条），新RPC0。证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-amd20-driver-review-20261015T002947Z。
+
+- 2026-10-15T00:32:37.119392+00:00 T105快照补正：73415在安全采样间已退，不计在跑；其8SHA核但触发误arb/runtime proof硬码/集合不等闭环/CLI仅mock/UID0与timeout fallback，不能采集。已唯一quality升agy high80322/wrapper80316/guards80327,80328/hard80329至00:49:45Z做真实finite exporter与counter，0RPC；78947新准入独审仍在途，当前实际2≤4。旧73415完成通知去重不另派第二份。

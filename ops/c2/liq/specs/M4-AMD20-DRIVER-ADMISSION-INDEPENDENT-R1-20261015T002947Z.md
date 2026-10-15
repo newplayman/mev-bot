@@ -1,0 +1,12 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+任务：M4-AMD20-DRIVER-ADMISSION-INDEPENDENT-R1，agy gemini-3.8-flash-medium，首次独立验收新AMD20驱动组件，不是旧quote/collector第三轮。CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-amd20-driver-review-20261015T002947Z，唯一输出CWD/evidence-20261015T002947Z；禁止修改作者源码与主树，仅本任务新文件。18分钟交付真实输出与退出码、manifest、<=30行中文报告。模型不要后台长跑或轮询等待。
+作者新源=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-g1-standard-tx20-20261014T170437Z/ops/c2/liq/m4_g1_amd20_driver_20261015T001602Z，source-manifest.json SHA67255dd0d31e8a19928b8b78994e6995a466adcdbfb0733aecb9db9d1be76e01，216项根核全同；作者69326已自然退出。REPORT-R2确认6policy tests exit0，仅1differentblock/0qualified，本轮没有cargo/REVM/quote/sign新回放，不能继承旧R3当本轮PASS。
+必读amd20_driver.py、tests/test_amd20_driver.py、fixture-manifest.json、prepared-fixture-schema-r1.json与新source内rh_preexec/src/blockpack.rs及trigger-prefix CLI。依真实diff/调用链审：旧UNKNOWN能否被TimedTailAssessment model_known/signed改Qualified；receipt-status mismatch/cache miss/三槽独立oracle/parent code-nonce-balance缺件/真实闭环费率/typedhash/不同N/hash/单调span/签名data绑定是否逐项挡住。min_n20和nearest-rank严格查，重复block/造20flags/伪span/partialroute反例须实际执行。不能把JSON单个自报boolean当来自真实REVM的证据，不可只写报告不运行反例。
+实际在外置盘用mkdtemp只建不删跑有限Python测试和你新增counter，记录实际stdout/stderr/exit；不跑cargo、不在Mac执行重型回放、不读真实key。可以读取原源，不允许改作者source。源码问题给最小行号和复现，不自行另起作者；真实模拟数据缺件UNKNOWN。
+另只读核AMD研究路径：ssh d3-111-claude已授权，只能date/df -P/readlink -f/test -d，限定/data、/home、~/mev-research三个已知研究位置；禁宽ps/全盘find/du/任何写/节点SSH/endpoint请求。根00:28:55Z df /data85%/home60%，/data>=85%是停止闸不得下调；如研究目录解析到不同挂载点列真实路径与df原文，提出不删除、不改阈值的同机可行性，实际启用由root/一级处理。不能擅自把构建写入/home或换主机。若无现成安全路径明确阻断，非自造资源PASS。
+最新一级00:15：不在节点机跑M4，i4i包留存不执行。AMD Xeon E5-2686v4 release20不同真实块连续span p50<=5ms才可按一级口径称G1计时PASS(保守上界，非i4i实测)，本次n0不得输出分位数。无网络/RPC/feed/生产wallet-lock/账本/真实签发/部署/LIVE/STOP改动，RPC新增0；家庭采集预算仍480/256MiB不因本单重置。
+只给证据和局部接受范围。原作者准入函数若不安全请报告具体counter，不做写结论常量来通过审查。禁止删除调用，先scan本次新脚本/差异，自动清理机械替换成mkdtemp保留。构建内存单4GiB/总8GiB规则本单无构建。
