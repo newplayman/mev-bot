@@ -1,0 +1,110 @@
+{
+  "chain_id": 4663,
+  "completed_phases": [],
+  "days_complete": [],
+  "days_required": [
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "equal_speed_prior": "UNKNOWN (not empirical; awaiting complete competition rows)",
+  "exec_competitor_amount_share": "UNKNOWN",
+  "failure": "KeyError('status')",
+  "failure_gaps": [
+    {
+      "error": "KeyError('status')",
+      "phase": "ROUTE_EXEC_SIMULATION"
+    }
+  ],
+  "health_gate": {
+    "abnormal_since_monotonic": null,
+    "last_group_monotonic": 487122.070056038,
+    "last_group_utc": "2026-10-15T22:40:58.953483+00:00",
+    "last_health_group": {
+      "abnormal_since_monotonic": null,
+      "chain_id": 4663,
+      "continuous_bad_seconds": null,
+      "deadline_precedence": false,
+      "eth_block_number": 89588899,
+      "group_methods": [
+        "eth_syncing",
+        "eth_chainId",
+        "eth_blockNumber",
+        "eth_getBlockByNumber"
+      ],
+      "group_monotonic": 487122.070056038,
+      "group_utc": "2026-10-15T22:40:58.953483+00:00",
+      "latest_age_seconds": 0.9534764289855957,
+      "latest_block_number": 89588901,
+      "latest_timestamp": 1792104058,
+      "normal_streak": 0,
+      "outcome": "GOOD",
+      "raw_sha256": [
+        {
+          "http_err": null,
+          "method": "eth_syncing",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004052.json",
+          "request_sha256": "4e407b70a02d831997605bd04348d05b9e9de599c4409252bef27f2f825ffe67",
+          "response_bytes": 42,
+          "response_sha256": "d13b08bc0b3d86f4c3833096a404f5f65ec54e05893c3cf59f52b716e87833f6",
+          "seq": 4052
+        },
+        {
+          "http_err": null,
+          "method": "eth_chainId",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004053.json",
+          "request_sha256": "1042887ef219ff2d036b582b3bc2dcb555528c2ca412dcc105f3b0daf59d7639",
+          "response_bytes": 45,
+          "response_sha256": "2c2e8de5278fc0b4188dfa4c612693f44a353afa585791f00a32c845edd82226",
+          "seq": 4053
+        },
+        {
+          "http_err": null,
+          "method": "eth_blockNumber",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004054.json",
+          "request_sha256": "611e10e9c5898398fb640afd717e632dc95c195ba0c7c9dc45b2d9f387e360b9",
+          "response_bytes": 48,
+          "response_sha256": "8769987727cf1a64e4c6c753747bf46157196afadee5db2e7be3322f5c314e68",
+          "seq": 4054
+        },
+        {
+          "http_err": null,
+          "method": "eth_getBlockByNumber",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004055.json",
+          "request_sha256": "95f6c3bd1c65e413e5ece492af41c73f3fa0f7c5c268846614987d7b59d2240d",
+          "response_bytes": 1894,
+          "response_sha256": "796ab978d50750729014e02e1fa541db1602d4c81dcff12ceb410fa7048ddcf5",
+          "seq": 4055
+        }
+      ],
+      "reason": null,
+      "state_since_monotonic": 486641.26707782,
+      "state_since_utc": "2026-10-15T22:32:58.150506+00:00",
+      "status_after": "RUNNING",
+      "status_before": "RUNNING",
+      "syncing_result": false
+    },
+    "normal_streak": 0,
+    "reason": null,
+    "state_since_monotonic": 486641.26707782,
+    "state_since_utc": "2026-10-15T22:32:58.150506+00:00",
+    "status": "RUNNING"
+  },
+  "health_gate_status": "RUNNING",
+  "health_group_history_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_groups.jsonl",
+  "inputs": {},
+  "node": "AMD 127.0.0.1:8547",
+  "status": "FAILED_CLOSED",
+  "task": "K1-7D",
+  "typical_day_our_full_win_technical_capacity_usd": "UNKNOWN",
+  "unknowns": [
+    "10/08..10/10 full-day event pipeline",
+    "10/11 edge completion",
+    "all seven-day route/EXEC and competition recomputation"
+  ],
+  "utc_day_bounds": {}
+}

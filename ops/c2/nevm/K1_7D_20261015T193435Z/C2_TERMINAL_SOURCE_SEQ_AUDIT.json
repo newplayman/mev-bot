@@ -1,0 +1,101 @@
+{
+  "utc": "2026-10-15T22:42:57.295204+00:00",
+  "bug": {
+    "tx": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+    "seq_receipt": 1185,
+    "wrong_current_result_keys": [
+      "baseFeePerGas",
+      "difficulty",
+      "extraData",
+      "gasLimit",
+      "gasUsed",
+      "hash",
+      "l1BlockNumber",
+      "logsBloom",
+      "miner",
+      "mixHash",
+      "nonce",
+      "number"
+    ],
+    "current_raw_sha": "2c5dd2a63ff784250dd79ace559f27577edd432f2469014a6dee31ccd205186c",
+    "current_method": "eth_getBlockByNumber",
+    "correct_source": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "source_receipt_status": "0x1",
+    "source_raw_sha": "47eb7827e79a3868ca9a200f03e54c52ba2c71263300e21ced43bddf852a51ef"
+  },
+  "new_days": {
+    "2026-10-10": {
+      "status": {
+        "candidate_count": 379,
+        "complete": true,
+        "day": "2026-10-10",
+        "incomplete_candidates": [],
+        "incomplete_count": 0,
+        "stage1_count": 379,
+        "stage1c_count": 379
+      },
+      "K1_rows": 134,
+      "files_sha": {
+        "stage1.jsonl": "ab2a89f21ff3fe02189c711dfb9a57045d6e83d1e023997cd888bcb761c202f7",
+        "stage1c.jsonl": "82f2568605759b0d38f8eaf2b1815be8c7446d9742a1c1c3372071e759616e73",
+        "daily_k1_rows.json": "45b046e061af31831bd4ab02b7d9acc224f2535d81b196b49fc5a1cc22b9b892",
+        "candidate_phase_status.json": "ef2bb1a477a6a33415cda65598a1aa97f40269f968a16bb7c75195b54cec0a9a"
+      }
+    },
+    "2026-10-11-edge": {
+      "status": {
+        "candidate_count": 138,
+        "complete": true,
+        "day": "2026-10-11",
+        "incomplete_candidates": [],
+        "incomplete_count": 0,
+        "stage1_count": 138,
+        "stage1c_count": 138
+      },
+      "K1_rows": 47,
+      "files_sha": {
+        "stage1.jsonl": "8a20e58cb89d2b0846be52644655a209f44e11095a167e557b491c41c25ec5b3",
+        "stage1c.jsonl": "736b8b9fa26bc30a15a5fb62feccd373859a6fdc5d22c8accd2958057cdc9828",
+        "daily_k1_rows.json": "f1b4c39751a32c61d69b81e6f439eddf991fc26dfc77ba345e227da7165a497a",
+        "candidate_phase_status.json": "7149c436daa8ee7857b0134a90baa20e208f930ea648247bda5010e1bddac82c"
+      }
+    }
+  },
+  "last_seq": 4059,
+  "pending": [],
+  "health_transition_raw_checks": 16,
+  "health_transitions": [
+    {
+      "group_utc": "2026-10-15T22:25:59.836226+00:00",
+      "group_monotonic": 486222.95280036,
+      "status_before": "RUNNING",
+      "status_after": "PAUSED",
+      "outcome": "BAD",
+      "normal_streak": 0
+    },
+    {
+      "group_utc": "2026-10-15T22:28:01.163534+00:00",
+      "group_monotonic": 486344.280108334,
+      "status_before": "PAUSED",
+      "status_after": "RUNNING",
+      "outcome": "GOOD",
+      "normal_streak": 0
+    },
+    {
+      "group_utc": "2026-10-15T22:30:56.822233+00:00",
+      "group_monotonic": 486519.938807039,
+      "status_before": "RUNNING",
+      "status_after": "PAUSED",
+      "outcome": "BAD",
+      "normal_streak": 0
+    },
+    {
+      "group_utc": "2026-10-15T22:32:58.150506+00:00",
+      "group_monotonic": 486641.26707782,
+      "status_before": "PAUSED",
+      "status_after": "RUNNING",
+      "outcome": "GOOD",
+      "normal_streak": 0
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+[ESCALATE] 待一级派sonnet-5.5 high；二级不自行调用第三档
+任务K1-7D；初spec/SPEC-LUNA-PAUSE-RESUME.md为范围与护栏，原绝对截止10/16 07:34:35Z不延。重活只AMD /data2、现有只读节点、0key/签发/部署/生产修改/删文件。新唯一目录，不覆盖旧原件，nice>=10/AS<=4GiB/最多2CPUworker/单网<=5rps。健康暂停恢复新闸保留，已实际通过2次抖动。
+当前全停：AMD3607107/3607139已退出，末seq4059无PENDING。源OUT=/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume。复用完整分类：10/08 K1 172、10/09 138（来源luna2旧ledger），10/10 134与10/11-edge47（来源luna-pause-resume ledger）；老4日ROOT/MULTI与108sim仍保留。stage原件SHA见C2_TERMINAL_SOURCE_SEQ_AUDIT.json、resume_manifest，不重采已完成数据。
+确定性根因：queue.route_simulate强制stage3.load_resp=新OUT/resp/%seq.json，却把旧source行seq_receipt1185直接传入；新1185是eth_getBlockByNumber，旧luna2 1185才是receipt。首笔tx02fc913245aa...尚未route写行即KeyError(status)。保留来源命名空间，按(source_root, seq, method, params, rawSHA)核验并映射到新seq或source-aware loader；不能仅catch KeyError跳过候选，不能把缺receipt改status=0或造默认。trace及sim refs同样需精确来源。真实复用样本必须选旧源seq与新源seq碰撞的案例，通过stage1c/route→P双证→floor→汇总全链验证，不只receipt cache replay；另验新10/10行。
+无须重跑已完成getLogs/净流K分类；cache读原SHA复用。七日census标签不等于最终研究完成；EXEC/竞争最终仍0/7。完整日/UTC边界仍复核旧4日切片和边缘拼接。后续补全每日Top1/去Top1、加权EXEC笔数和金额占比、我方毛利正/双证净正笔数、可选净正容量、V4(PM,PoolId)真实竞争success+failed+sender/to/S3分开，7日分位只有全证齐才出。UNKNOWN不当0，等速先验非实测。七日样本统计不允许漏行而冒全量。
+先做<=20min修复+真实cache交界样本，交source/code/raw SHA与真实worker/guard/start/path/截止；长计算后台继续。保留原FAILED_CLOSED和真实暂停恢复证据，禁删pid/fixture/缓存，不改钱包/生产服务，不另开线。若不能完成如实PARTIAL，不靠COMPLETE标签自验。

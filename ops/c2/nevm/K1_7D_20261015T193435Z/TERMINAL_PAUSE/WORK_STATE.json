@@ -1,0 +1,208 @@
+{
+  "absolute_deadline_utc": "2026-10-16T07:34:35Z",
+  "as_limit_bytes": 4294967296,
+  "complete_days": [
+    "2026-10-08",
+    "2026-10-09",
+    "2026-10-10",
+    "2026-10-11",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14"
+  ],
+  "current_range": [
+    85401778,
+    85551319
+  ],
+  "current_task": "FAILED_CLOSED",
+  "deadline_ts": 1792136075,
+  "failure_gaps": [
+    {
+      "error": "KeyError('status')",
+      "phase": "ROUTE_EXEC_SIMULATION"
+    }
+  ],
+  "guard_pid": 3607139,
+  "health_gate": {
+    "abnormal_since_monotonic": null,
+    "last_group_monotonic": 487122.070056038,
+    "last_group_utc": "2026-10-15T22:40:58.953483+00:00",
+    "last_health_group": {
+      "abnormal_since_monotonic": null,
+      "chain_id": 4663,
+      "continuous_bad_seconds": null,
+      "deadline_precedence": false,
+      "eth_block_number": 89588899,
+      "group_methods": [
+        "eth_syncing",
+        "eth_chainId",
+        "eth_blockNumber",
+        "eth_getBlockByNumber"
+      ],
+      "group_monotonic": 487122.070056038,
+      "group_utc": "2026-10-15T22:40:58.953483+00:00",
+      "latest_age_seconds": 0.9534764289855957,
+      "latest_block_number": 89588901,
+      "latest_timestamp": 1792104058,
+      "normal_streak": 0,
+      "outcome": "GOOD",
+      "raw_sha256": [
+        {
+          "http_err": null,
+          "method": "eth_syncing",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004052.json",
+          "request_sha256": "4e407b70a02d831997605bd04348d05b9e9de599c4409252bef27f2f825ffe67",
+          "response_bytes": 42,
+          "response_sha256": "d13b08bc0b3d86f4c3833096a404f5f65ec54e05893c3cf59f52b716e87833f6",
+          "seq": 4052
+        },
+        {
+          "http_err": null,
+          "method": "eth_chainId",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004053.json",
+          "request_sha256": "1042887ef219ff2d036b582b3bc2dcb555528c2ca412dcc105f3b0daf59d7639",
+          "response_bytes": 45,
+          "response_sha256": "2c2e8de5278fc0b4188dfa4c612693f44a353afa585791f00a32c845edd82226",
+          "seq": 4053
+        },
+        {
+          "http_err": null,
+          "method": "eth_blockNumber",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004054.json",
+          "request_sha256": "611e10e9c5898398fb640afd717e632dc95c195ba0c7c9dc45b2d9f387e360b9",
+          "response_bytes": 48,
+          "response_sha256": "8769987727cf1a64e4c6c753747bf46157196afadee5db2e7be3322f5c314e68",
+          "seq": 4054
+        },
+        {
+          "http_err": null,
+          "method": "eth_getBlockByNumber",
+          "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/004055.json",
+          "request_sha256": "95f6c3bd1c65e413e5ece492af41c73f3fa0f7c5c268846614987d7b59d2240d",
+          "response_bytes": 1894,
+          "response_sha256": "796ab978d50750729014e02e1fa541db1602d4c81dcff12ceb410fa7048ddcf5",
+          "seq": 4055
+        }
+      ],
+      "reason": null,
+      "state_since_monotonic": 486641.26707782,
+      "state_since_utc": "2026-10-15T22:32:58.150506+00:00",
+      "status_after": "RUNNING",
+      "status_before": "RUNNING",
+      "syncing_result": false
+    },
+    "normal_streak": 0,
+    "reason": null,
+    "state_since_monotonic": 486641.26707782,
+    "state_since_utc": "2026-10-15T22:32:58.150506+00:00",
+    "status": "RUNNING"
+  },
+  "health_gate_status": "RUNNING",
+  "health_group_history_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_groups.jsonl",
+  "health_state_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/health_state.json",
+  "items_completed": 0,
+  "last_heartbeat": 1792104060.1440258,
+  "last_heartbeat_utc": "2026-10-15T22:41:00Z",
+  "log_file": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/logs/queue.log",
+  "max_worker_processes": 2,
+  "nice": 10,
+  "partial_days": [],
+  "phase": "FAILED_CLOSED",
+  "queue": [
+    {
+      "id": "T1",
+      "name": "verify pinned ROOT/MULTI sources, bounds, sample raw proofs",
+      "status": "QUEUED"
+    },
+    {
+      "detail": {
+        "candidate_count": 1183,
+        "candidate_processing_complete": true,
+        "first_block": 82878144,
+        "k1_rows": 172,
+        "last_block": 83719338,
+        "source": "resumed read-only from luna2/days/2026-10-08",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "stage1_count": 1183,
+        "stage1c_count": 1183,
+        "status": "COMPLETE"
+      },
+      "id": "T2",
+      "name": "2026-10-08 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-08",
+      "status": "DONE"
+    },
+    {
+      "detail": {
+        "candidate_count": 624,
+        "candidate_processing_complete": true,
+        "first_block": 83719339,
+        "k1_rows": 138,
+        "last_block": 84562144,
+        "source": "resumed read-only from luna2/days/2026-10-09",
+        "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+        "stage1_count": 624,
+        "stage1c_count": 624,
+        "status": "COMPLETE"
+      },
+      "id": "T3",
+      "name": "2026-10-09 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-09",
+      "status": "DONE"
+    },
+    {
+      "detail": {
+        "candidate_processing_complete": true,
+        "failed_ranges": [],
+        "first_block": 84562145,
+        "k1_rows": 134,
+        "last_block": 85401777,
+        "status": "COMPLETE"
+      },
+      "id": "T4",
+      "name": "2026-10-10 UTC census\u2192candidates\u2192S3/K1/N-1/N-2",
+      "range": "from utc_day_bounds 2026-10-10",
+      "status": "DONE"
+    },
+    {
+      "detail": {
+        "cached_swap_scan_end": 85551319,
+        "candidate_processing_complete": true,
+        "edge_k1_rows": 47,
+        "edge_scanned": [
+          85401778,
+          85549229
+        ],
+        "failed_ranges": [],
+        "first_block": 85401778,
+        "last_block": 86236776,
+        "status": "COMPLETE"
+      },
+      "id": "T5",
+      "name": "2026-10-11 00:00..04:14:50 UTC edge; reuse predecessor Swap logs",
+      "range": [
+        85401778,
+        85551319
+      ],
+      "status": "DONE"
+    },
+    {
+      "id": "T6",
+      "name": "reuse 10/11..10/14 frozen day slices; route/EXEC/P-P+1/integer floor",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T7",
+      "name": "V23 exact-pool + V4 (PoolManager,PoolId) competitor/failed-trace recompute",
+      "status": "QUEUED"
+    },
+    {
+      "id": "T8",
+      "name": "daily rows/summary, seven-day percentiles only at 7/7, report+manifest",
+      "status": "QUEUED"
+    }
+  ],
+  "status": "FAILED_CLOSED",
+  "total_items": 491,
+  "worker_pid": 3607107
+}
