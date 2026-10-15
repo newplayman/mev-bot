@@ -318,3 +318,5 @@
 - T226：[ESCALATE] 2026-10-15T16:10:00.093269+00:00 作者high47528实际52.02s交设计，root纠正假gen拆分路径/旧canonical与timestamp无证断言；新scope A(3业务文件250–410行/测试另计)/字段来源/批准草案已落报一级。实际S0 B0历史流与sender H=B限制已证，不造新鲜；A新增RPC0但可用率UNKNOWN。未实施/不服务，当前worker0。
 
 - T227：[ESCALATE] 2026-10-15T16:10:00.094086+00:00 按16:06起草validator窄修用户t2原话已交一级，限fresh_gate+两测试/五反例翻转/topic2正确/mkdtemp留存；无sender.py或桥改动，不下t2执行令。
+
+- T229：[ESCALATE] t2T228 d2b8d96f3仅3文件/主sender不变，root5旧反例翻转拒/结构基线仍过/5ABI哈希吻合/禁删调用0。作者8+3通过但全112有1fail1err如实保留；MCP2次429无审查交付，未发第三请求/不退codex，固定capsule已备报一级定路，worker0/0生产RPC。
