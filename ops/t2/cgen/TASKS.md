@@ -206,3 +206,5 @@
 - T183：[ESCALATE] 成本两轮PARTIAL收口，正常1728980CU/$.518694、H/G/B余0/10/8541；五SHA核过，拒ADMISSION3错数。新scope冻结包本地0RPC import/help独立high91861至07:21:58Z，单槽/无生产。
 
 - T184：[DONE] 91861冻结包本地5module/help0/outer0；续重要独立high95719新机全新stage0RPC装载至07:25:27Z（非服务部署），生产停，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-target-stage-0rpc-oqs7f9ms。
+
+- T185：[BLOCKED] stage95719 metadata-only超时，无SSH/交付；supervisor prompt首工具改run_command cat，固定target-stage脚本第二轮high468/463至07:29:09Z，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-target-stage-r2-pinned-ufod3a5i；单槽/生产停。
