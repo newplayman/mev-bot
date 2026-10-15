@@ -1,0 +1,44 @@
+{
+  "schema": "create-bootstrap-readonly-budget/v1",
+  "remaining_global_logical_before": 46,
+  "new_calls_so_far": 0,
+  "rate_max_rps": 2,
+  "stage": "CREATE only",
+  "whole_path_remaining_hard_cap": 46,
+  "reserved_for_create_full_preflight": 15,
+  "bootstrap_hard_cap_before_stop": 31,
+  "estimate_cases": [
+    {
+      "condition": "both required UTC boundary adjacent headers already known from registered raw cache and previous-day canonical evidence reusable",
+      "bootstrap_boundary_headers": 4,
+      "bootstrap_parent_nonce_balance": 4,
+      "bootstrap_new_calls": 8,
+      "create_calls_range": [
+        13,
+        15
+      ],
+      "total_range": [
+        21,
+        23
+      ]
+    },
+    {
+      "condition": "only current-day boundary unknown, one <=27-read search replaces its cached two-header verification; prior day is fully cached",
+      "bootstrap_new_calls_upper": 31,
+      "create_calls_upper": 15,
+      "total_upper": 46
+    },
+    {
+      "condition": "both days require independent full binary searches OR uncovered tx raw needs 3*n extra beyond remaining",
+      "result": "WOULD_EXCEED_46_STOP_BEFORE_EXECUTION_NO_AUTO_EXTENSION"
+    }
+  ],
+  "missing_tx_cost_formula": "eth_getTransactionByHash + receipt + canonical header = 3*n unless truly registered raw cache already present",
+  "cache_to_inspect_before_any_new_chain_read": [
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-utc48-canonical-cache-20261015T0637Z/cache.stdout.json",
+    "canonical closed-day inputs/raw cache from prior UTC48 collector artifacts; must have hash/id/method/params, no latest for historical day"
+  ],
+  "historical_queries": "canonical boundary block number pinned nonce/balance; tx timestamps determine UTC day; no live/latest historical baseline",
+  "scope": "all new bootstrap + CREATE calls counted into remaining46 per11:12; no batch discount or fake cached flag",
+  "status": "ESTIMATE_REPORTED_NOT_EXECUTED; inspect cache coverage and stop if plan cannot fit"
+}

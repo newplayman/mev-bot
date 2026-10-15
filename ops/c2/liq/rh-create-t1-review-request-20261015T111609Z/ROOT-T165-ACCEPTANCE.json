@@ -1,0 +1,21 @@
+{
+  "schema": "c2-root-t165-actual-sender/v1",
+  "scope": "previous SMOKE entry attempt, not current CREATE data preflight",
+  "returncode": 2,
+  "status": "BLOCKED_QUALIFICATION",
+  "reason": "QUALIFICATION_MANIFEST_MISSING",
+  "new_rpc": 0,
+  "remaining_sender_budget": 46,
+  "source_effective_manifest_sha256": "9ce3840722694800d44b4e6140773ed88bd7010a2c288d836fa517c17d0f4457",
+  "source_after_all_match": true,
+  "source_before_actual_root_verification": "launch-plan.json contains each of 53 original source expected SHA",
+  "remote_path": "/home/ubuntu/ohio_research/rh-t154-root-readonly-20261015T110850Z",
+  "evidence_local": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t154-actual-sender-20261015T110850Z",
+  "root_accepts_81056_three_diff_items": true,
+  "real_chain_preflight_completed": false,
+  "key_read": false,
+  "lock_acquired": false,
+  "sign": false,
+  "send": false,
+  "latest_t1_1112_stage_order": "CREATE only first; smoke 15-confirmation deployment evidence is design dependency, not blocker for CREATE"
+}

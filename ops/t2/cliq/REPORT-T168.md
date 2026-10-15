@@ -1,0 +1,11 @@
+[ESCALATE] T168：CREATE一级审查请求包已备，bootstrap预算先报，尚未新增链读。
+- 依据一级11:12裁仅CREATE；冒烟部署回执15确认留部署后，不算当前阻塞。
+- 请求包：ops/c2/liq/rh-create-t1-review-request-20261015T111609Z/REQUEST-CN.md。
+- CREATE-BINDING-EXPECTED.json由冻结同SHA模块真实FrozenBundle.verify/binding_for_current_package得到；stage/r2/sender/r2sender/package12项明确。
+- 两源7be15403/dd4981be，有效R7 9ce38407；81056原review/ROOT/派单/反例与SHA路径齐备，不篡改UUID占位。
+- CHAIN-TRUST-ROOT-SOURCES.json列existing_stage_chain/trust来源；待一级亲审真实level1 JSON后提交组manifest，不代填ACCEPT。
+- ROOT-T165-ACCEPTANCE.json钉实际发送机上次rc2/资格缺/0RPC/源后核全同；其不是CREATE链上预飞完成。
+- RPC预算：两日边界及闭日缓存完备时bootstrap8+CREATE13–15=21–23；仅当日边界需二分则bootstrap硬31+CREATE预留15<=46。
+- 若两日均缺/未覆盖tx额外3*n致超46，停并报告，不自动扩帽。<=2rps全局计账；实际新调用仍0，余额预算46。
+- bootstrap先核raw缓存覆盖再只读执行；无latest历史基线、不重置窗口/日费、不改wei帽/源。
+- 装配备注已明示：当前CREATE CLI没传trust-root参数，readonly wrapper可通过现有构造接口传真实上游SHA，不跳资格；独审真实身份需审计包装，原文UUID未知不伪填。

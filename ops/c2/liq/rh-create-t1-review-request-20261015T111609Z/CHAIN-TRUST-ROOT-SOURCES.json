@@ -1,0 +1,27 @@
+{
+  "schema": "create-review-chain-source-description/v1",
+  "upstream_invariant_review": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-t154-review-evidence-20261015T102631Z/REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "scope": "standing R2/invariant review; source of trusted_root_sha256, not self-declared current CREATE ACCEPT"
+  },
+  "existing_stage_chain_sources": [
+    "ops/c2/liq/INBOX.md 09:19 components accepted; 10:14 three directed fixes accepted path; 11:12 CREATE-only decision",
+    "ops/t2/liq/REPORT-T038.md candidate author delivery, not independent review",
+    "ops/t2/cliq/REPORT-T154.md original component rejection and fixes; REPORT-T160.md final directed three-item acceptance",
+    "ops/c2/liq/reviews/T160-T154-FINAL-20261015T104320Z original nonauthor high and root intake"
+  ],
+  "qualification_chain_file": "NOT_ASSEMBLED_PENDING_LEVEL1_REAL_REVIEW",
+  "qualification_chain_sha256": null,
+  "must_not_self_assert_verified_true_for_unreviewed_components": true,
+  "independent_raw_metadata": {
+    "actual_pid": 81056,
+    "model": "gemini-3.8-flash-high",
+    "reviewer_uuid": "UNKNOWN",
+    "author_uuid_in_raw": "ops-author-t148-t154",
+    "source_required_author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "raw_original_not_changed": true
+  },
+  "metadata_bridge_required": "Root attestation must cite raw review SHA/dispatch/raw output SHA and actual source author separately. Do not relabel raw UUID as known; level1 decides acceptable stable executor identity binding.",
+  "create_cli_trust_root_note": "create_entrypoint.main constructs ProductionQualification without trusted_root_sha256. A readonly wrapper may pass actual accepted upstream review SHA via existing constructor; source remains unchanged. Production invocation must retain the same trusted input; not bypass."
+}
