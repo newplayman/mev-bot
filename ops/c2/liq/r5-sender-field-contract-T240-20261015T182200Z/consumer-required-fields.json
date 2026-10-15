@@ -1,0 +1,42 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-slow-arb-sender-T044-20261016T173500Z/production_arb_sender.py",
+  "source_sha256": "ba3b76a2496af731d82c94e1338c71ea660aa86da03290b8caed9379bbf74d90",
+  "required_candidate_literal_keys": [
+    "amount_in_wei",
+    "boot_id",
+    "calldata",
+    "cross_sender",
+    "estimate",
+    "nonce",
+    "prepared_max_fee",
+    "producer_sha256",
+    "quote_N",
+    "quote_base_fee",
+    "quote_hash",
+    "quote_state_hash",
+    "received_mono_ns",
+    "received_utc_ns",
+    "registry_sha256",
+    "route_id",
+    "schema",
+    "sequence",
+    "source_mono_ns",
+    "survival",
+    "trigger"
+  ],
+  "required_integer_fields": [
+    "sequence",
+    "quote_N",
+    "quote_base_fee",
+    "amount_in_wei",
+    "nonce",
+    "prepared_max_fee",
+    "received_utc_ns",
+    "received_mono_ns",
+    "source_mono_ns"
+  ],
+  "method": "AST literal candidate[...] plus explicit integer tuple",
+  "producer_reference": "R4 current, R5 pending",
+  "new_rpc": 0,
+  "code_mutated": false
+}

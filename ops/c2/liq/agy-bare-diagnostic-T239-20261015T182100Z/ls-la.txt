@@ -1,0 +1,8 @@
+-rw-r--r--@ 1 bendu  staff    0 Oct 16 02:18 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-bare-t239-20261015T181751Z/launch.stderr
+-rw-r--r--@ 1 bendu  staff  232 Oct 16 02:18 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-bare-t239-20261015T181751Z/launch.stdout
+-rw-r--r--@ 1 bendu  staff    0 Oct 16 02:18 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-bare-t239-20261015T181751Z/worker.log
+
+/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-bare-t239-20261015T181751Z/tmp:
+total 0
+drwxr-xr-x@ 2 bendu  staff   64 Oct 16 02:17 .
+drwxr-xr-x@ 9 bendu  staff  288 Oct 16 02:18 ..

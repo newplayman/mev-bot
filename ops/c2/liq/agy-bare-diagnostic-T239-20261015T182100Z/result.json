@@ -1,0 +1,48 @@
+{
+  "task": "T239",
+  "kind": "bare agy-task launch; T045 original task comparison; no guards/hard-window/pgrep/wait-loop",
+  "model_requested": "gemini-3.8-flash-high",
+  "reasoning_backend": "suffix stripped; effective thinking tier not attested",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-agy-bare-t045-t239-20261015T181751Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-agy-bare-t045-t239-20261015T181751Z/evidence-20261015T181751Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-bare-t239-20261015T181751Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T239-BARE-AGY-T045-20261015T181751Z.md",
+  "spec_sha256": "e4d58a4b3083e2fd5167f1b9abf61c9ecaa8379438e959d9ff5983af86811e0f",
+  "source_spec_sha256": "8c064139147046d8d2028fc1025e357fe4671de7bf1683a25e7a1b20ec4b511a",
+  "tmpdir": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy-bare-t239-20261015T181751Z/tmp",
+  "tmpdir_exists": true,
+  "launch_utc": "2026-10-15T18:18:02.887661+00:00",
+  "launch_exit": 0,
+  "reported_wrapper_pid": 28594,
+  "exit_guard": null,
+  "deadline_guard": null,
+  "hard_window": null,
+  "checked_utc": "2026-10-15T18:20:30.022611+00:00",
+  "files": {
+    "launch.stdout": {
+      "bytes": 232,
+      "mode": "0o644",
+      "mtime_epoch": 1792088282.887499,
+      "sha256": "cedc88acbec78205ebd505702ccfbf18d2ee27aa3cd832bea3296a7a9cde5006"
+    },
+    "launch.stderr": {
+      "bytes": 0,
+      "mode": "0o644",
+      "mtime_epoch": 1792088282.8875492,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "worker.log": {
+      "bytes": 0,
+      "mode": "0o644",
+      "mtime_epoch": 1792088282.887105,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "TMPDIR_exists": true,
+  "output_file_count": 0,
+  "known_wrapper_safe_ps": "",
+  "model_trace_exists": false,
+  "no_guards": true,
+  "retry_launched": false,
+  "conclusion": "bare task also zero-output; custom guards are not necessary to reproduce; no claim of model failure or guard causality"
+}
