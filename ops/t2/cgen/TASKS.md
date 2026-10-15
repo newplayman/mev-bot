@@ -158,3 +158,5 @@
 - T159 2026-10-15T04:47:27.954077+00:00 [ESCALATE] 独审14119 probe实际TypeError/报告RESULT冲突/runtimePASS拒；worker写ENDED无exit_code导致watch拒/guardFileExistsError双渠道均未发。根因已定位，修supervisor独立目录并实测，不等一级；预算/生产不动。
 
 - T160 2026-10-15T04:50:47.338158+00:00 [DONE] 25行supervisor独立control修复worker伪ENDED碰撞，实测stand-in真exit0/双投递0且自收。observer root3行时钟收紧1980a784/68fa方法旧拒翻转+正常控制过；独立high第二质量60525/supervisor60524实际续跑，截止2026-10-15T04:58:02.359616+00:00，OUT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-head-final-mechanical-independent-vsht5zmb/canonicalcontrol/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/supervisor-owned-observer-final-wx_6b7fj，单槽0网络/R5未动。
+
+- T161 2026-10-15T05:00:57.098662+00:00 [DONE] canonical任务exit0/双投递[0,0]自收；60525测试原exit1 ssl继承错，根1行预导入+新OUT机械复跑exit0实际12/12+clock/control/caller过，1980/68fa仅安全scope接受。新费用优化slot0并MC3 high67722/supervisor67721实派，新WT/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4/worktree，截止2026-10-15T05:12:13.510978+00:00，0网络/源paid闸不改/R5最后209/24保留。

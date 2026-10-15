@@ -5,9 +5,13 @@
   "model": "agy gemini-3.8-flash-high",
   "utc": "2026-10-15T04:50:02.359616+00:00",
   "deadline_utc": "2026-10-15T04:58:02.359616+00:00",
-  "status": "RUNNING",
+  "status": "ACCEPT_SAFETY_SCOPE_AFTER_MECHANICAL_PROBE_IMPORT_REPAIR",
   "head": "1980a784e7ce133cdc97e992e6a1d5b1b962f50e",
   "source_sha256": "68fa9266679252b7a456da24f4ebf9494a6f0ef6a070cc30d9c2cf68fabe53af",
   "reason": "mechanical repair of independent probe interface plus root3line observer clock tightening; second independent quality round",
-  "worker_pid": 60525
+  "worker_pid": 60525,
+  "root_accept": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-final-probe-import-fix-8tmvonyo/ROOT-ACCEPT.json",
+  "canonical_process_exit": 0,
+  "initial_probe_exit": 1,
+  "mechanical_probe_exit": 0
 }

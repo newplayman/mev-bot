@@ -1,0 +1,13 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4",
+  "worktree": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/observer-slot0-coalesced-code-x_y0pao4/worktree",
+  "branch": "codex/observer-slot0-x_y0pao4",
+  "supervisor_dir": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/supervisor-owned-slot0-h6wbvlqj",
+  "supervisor_pid": 67721,
+  "model": "agy gemini-3.8-flash-high",
+  "utc": "2026-10-15T05:00:13.510978+00:00",
+  "deadline_utc": "2026-10-15T05:12:13.510978+00:00",
+  "status": "RUNNING",
+  "reason": "new expense reduction scope after head safety scope closed; important direct high",
+  "worker_pid": 67722
+}
