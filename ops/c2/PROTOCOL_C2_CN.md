@@ -119,3 +119,12 @@
 - **测 1 = LAT-3S**（三路状态更新延迟，见 ops/c2/liq/INBOX.md 12:25Z 节）。
 - **顾问**：LAT-3S 与 M4 出数后，一级带数据咨询一次（赶在 10/15 12Z 前，若 M4 晚于此则以 M4 出数为准）。
 - 引擎若迁节点机需带签名 key = 改钱包，届时另请用户确认；备选为实盘机升配经内网读节点。
+
+## 用户决定（2026-10-15T19:14Z）：三级执行器阶梯 v3（取代此前全部阶梯与"agy 零交付重试一次即 sonnet"）
+> 用户原话（一级会话）："执行器我要求使用agy的gemini-3.8-flash high确保较高的输出质量，如果同任务两次输出不达标就升级到codex cli的gpt-6-luna xhigh模型。如果这个执行器还是两次同任务不达标就升级使用主脑的子代理用模型sonnet-5.5 high。"
+1. **第一档 agy2**：`sh ops/c2/bin/agy2 <wt> <spec> <log> high`（model gemini-3.8-flash，原生 `--effort high`）。同一任务**两次**输出不达标（含零交付 / 只出计划 / 验收不过）→ 升第二档。
+2. **第二档 codex**：`codex exec`，model **gpt-6-luna**，reasoning effort **xhigh**。同一任务**两次**不达标 → `[ESCALATE]` 一级。
+3. **第三档**：一级会话子代理 **sonnet-5.5 high**（由一级派，c2 不自行起）。
+- "不达标"计数按**同一任务**累计，跨档不清零的只有任务号；spec 歧义导致的失败先修 spec、同档重派且不计数（沿用旧规）。TASKS 每条写明 档位 / model / effort / 第几次。
+- **涉签名/发送/部署的代码（sign/send/deploy）**：沿用用户"codex 只做 sign/send/deploy"旧令，**直接从第二档 codex luna xhigh 起**，两次不达标再升 sonnet-5.5 high（注意：Claude 写真实发送代码可能被安全审核拦，届时一级报用户）。
+- 在途任务不重启：G2-S（codex luna high 74774）跑完照常验收，若需重派一律 luna **xhigh**；NC-M1 R2（agy2 66818）、Base T241 R2（agy2 66753）此为 agy 第 2 次，再不达标 → 升 codex luna xhigh（不再直接 sonnet）。

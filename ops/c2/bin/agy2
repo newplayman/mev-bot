@@ -15,6 +15,15 @@ BASE_URL="${AGY2_BASE_URL:-https://gemini2api.1205.date:8443}"
 
 WT="$1"; SPEC="$2"; LOG="$3"; EFFORT="${4:-high}"
 MODEL="${AGY2_MODEL:-gemini-3.8-flash}"
+# Pass an explicit execution mode. T247 NC-M1 run 1 (2026-10-15) emitted only an
+# "Implementation Plan / Task List, please review" and exited without executing.
+# Smoke 2026-10-15T19:18Z: "--mode auto is not available for this account" (falls back
+# to the default mode); accept-edits is accepted and executes. Override via AGY2_MODE.
+MODE="${AGY2_MODE:-accept-edits}"
+case "$MODE" in
+  accept-edits|auto|plan) ;;
+  *) echo "agy2: mode must be accept-edits|auto|plan" >&2; exit 2 ;;
+esac
 
 case "$EFFORT" in
   low|medium|high|xhigh|max) ;;
@@ -42,6 +51,6 @@ export GEMINI_API_KEY GOOGLE_GEMINI_BASE_URL
 unset AGY_CPA_TARGET_MODEL
 
 cd "$WT"
-nohup agy --dangerously-skip-permissions --model "$MODEL" --effort "$EFFORT" \
+nohup agy --dangerously-skip-permissions --mode "$MODE" --model "$MODEL" --effort "$EFFORT" \
   -p "$(cat "$SPEC")" > "$LOG" 2>&1 &
-echo "agy2 started pid=$! model=$MODEL effort=$EFFORT wt=$WT log=$LOG"
+echo "agy2 started pid=$! model=$MODEL effort=$EFFORT mode=$MODE wt=$WT log=$LOG"
