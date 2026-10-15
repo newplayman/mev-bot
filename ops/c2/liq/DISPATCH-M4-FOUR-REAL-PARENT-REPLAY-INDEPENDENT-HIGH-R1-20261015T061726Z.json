@@ -1,0 +1,18 @@
+{
+  "label": "M4-FOUR-REAL-PARENT-REPLAY-INDEPENDENT-HIGH-R1",
+  "model": "gemini-3.8-flash-high",
+  "actual_executor_pid": 40319,
+  "wrapper_pid": 40313,
+  "guards": [
+    40326,
+    40327
+  ],
+  "hard_guard_pid": 40328,
+  "deadline_utc": "2026-10-15T06:35:26.743441+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-independent-20261015T061726Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-four-independent-20261015T061726Z/evidence-20261015T061726Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-four-independent-20261015T061726Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-FOUR-REAL-PARENT-REPLAY-INDEPENDENT-HIGH-R1-20261015T061726Z.md",
+  "rpc_budget": 0,
+  "reason": "用户独审一律high；新四真实M4数据独审，非资金不luna"
+}

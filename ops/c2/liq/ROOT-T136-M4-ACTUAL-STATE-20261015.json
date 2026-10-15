@@ -1,0 +1,13 @@
+{
+  "utc": "2026-10-15T06:18:32.200726+00:00",
+  "m4_charge_calls": 469,
+  "m4_charge_bytes": 71569816,
+  "new_four_component_gates": 4,
+  "same_binary_required_n": 20,
+  "same_binary_full_g1": "UNKNOWN_DEGENERATE",
+  "independent_pid": 40319,
+  "independent_deadline": "2026-10-15T06:35:26Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-parent-wired-replay-20261015T061525Z",
+  "funding_new_rpc": 0,
+  "funding_cap": 48
+}
