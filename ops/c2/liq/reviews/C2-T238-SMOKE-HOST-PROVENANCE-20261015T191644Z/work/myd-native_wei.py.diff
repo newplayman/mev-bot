@@ -1,0 +1,8 @@
+196c196
+<   proof_covers_nonce=daily_proof is not None and daily_proof.daily_rebuilt and daily_proof.covered_through_nonce>=observed_latest and daily_proof.previous_proof_sha256==state['last_proof_sha256']
+---
+>   proof_covers_nonce=daily_proof is not None and daily_proof.daily_rebuilt and daily_proof.covered_through_nonce==observed_latest and daily_proof.previous_proof_sha256==state['last_proof_sha256']
+206c206
+<    if not daily_proof.daily_rebuilt or daily_proof.rebuild_program_sha256!=REBUILD_PROGRAM_SHA or daily_proof.utc_day!=today or daily_proof.covered_through_nonce<observed_latest:raise GateError('DAILY_PROOF_NOT_CURRENT_OR_COVERING_NONCE')
+---
+>    if not daily_proof.daily_rebuilt or daily_proof.rebuild_program_sha256!=REBUILD_PROGRAM_SHA or daily_proof.utc_day!=today or daily_proof.covered_through_nonce!=observed_latest:raise GateError('DAILY_PROOF_NOT_CURRENT_OR_COVERING_NONCE')

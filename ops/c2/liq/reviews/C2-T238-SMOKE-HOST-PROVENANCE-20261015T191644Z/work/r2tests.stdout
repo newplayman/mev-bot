@@ -1,0 +1,8 @@
+cov 321 -> EXTERNAL_EOA_NONCE_UNACCOUNTED_UNKNOWN
+cov 319 -> EXTERNAL_EOA_NONCE_UNACCOUNTED_UNKNOWN
+age6 err= SmokeBlocked('FINAL_SIGN_HEADER_OVER_5S_OLD') signed= 0
+balance err= SmokeBlocked('FINAL_SIGN_BALANCE_DRIFT') signed= 0
+basefee_high err= SmokeBlocked('FINAL_SIGN_MAX_FEE_BOUNDARY') signed= 0
+head31 err= SmokeBlocked('FINAL_SIGN_HEAD_ADVANCED_OVER_30_BLOCKS') signed= 0
+head2 err= None signed= 1
+nonce err= SmokeBlocked('FINAL_SIGN_NONCE_DRIFT') signed= 0

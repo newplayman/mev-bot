@@ -1,0 +1,13 @@
+test_strict_equality_matrix (test_review2_f5_f2.F2.test_strict_equality_matrix) ... ok
+test_age6 (test_review2_f5_f2.F5.test_age6) ... ok
+test_balance_drift (test_review2_f5_f2.F5.test_balance_drift) ... ok
+test_basefee_high (test_review2_f5_f2.F5.test_basefee_high) ... ok
+test_control_no_drift_signs (test_review2_f5_f2.F5.test_control_no_drift_signs) ... ok
+test_head31 (test_review2_f5_f2.F5.test_head31) ... ok
+test_head_plus2_signs (test_review2_f5_f2.F5.test_head_plus2_signs) ... ok
+test_nonce_drift (test_review2_f5_f2.F5.test_nonce_drift) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.096s
+
+OK

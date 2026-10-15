@@ -1,0 +1,200 @@
+{
+  "assets_before": {
+    "allowances": {
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73:0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010": 777
+    },
+    "debts": {},
+    "tokens": {
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73": 777
+    }
+  },
+  "base_fee_wei": 100000000,
+  "block_hash": "0xabababababababababababababababababababababababababababababababab",
+  "block_number": 100,
+  "calldata": "0xac832dd5000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000012309ce54000000000000000000000000000000000000000000000000000000000006ad123db00000000000000000000000000000000000000000000000000000000000000650000000000000000000000000000000000000000000000000000000000000000",
+  "calldata_sha256": "97088bf86354c781d6cf08cfb5117a706ed5811697fe58252d9974bc2050607a",
+  "cross_sender_ledger": {
+    "block_hash": "0xabababababababababababababababababababababababababababababababab",
+    "block_number": 100,
+    "family_archive_source_count": 0,
+    "input_sha256": "f4846f9bb99598f395d97d5c932fd59325c53a3d86c3ee80563c9c3320b78d6b",
+    "nonce_latest": 318,
+    "nonce_pending": 318,
+    "open_intents": 0,
+    "rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+    "sender_rpc_count": 0,
+    "sources": [
+      {
+        "path": "cross-source.json",
+        "sha256": "9e114b203a3d47f1a7a979c05d5970acfcfadfd5aeda9040926c8ef6801a559c"
+      }
+    ],
+    "state": "RECONCILED",
+    "uncovered_nonces": 0,
+    "unknown_unresolved": 0
+  },
+  "data_checks": {
+    "chain_id": true,
+    "contract_code": true,
+    "cross_sender_reconciled": true,
+    "empty_legs": true,
+    "estimate_expected_reason": true,
+    "execution_head_age_le_30s": true,
+    "gas_plan_pass": false,
+    "ledger_budget": true,
+    "locked_one": true,
+    "node_interface_abi_verified": true,
+    "nonce_latest_pending": true,
+    "owner": true,
+    "paused_false": true,
+    "pending_owner_zero": true,
+    "pool_manager": true,
+    "prepare_head_observed": true,
+    "selector": true,
+    "simulation_bad_leg_count": true,
+    "state_probe_complete": true,
+    "stop_clear": true,
+    "sync_clear": true,
+    "value_zero": true
+  },
+  "data_pass": false,
+  "decoded_calldata": {
+    "amount_in": 1,
+    "deadline": 1792091099,
+    "legs": 0,
+    "max_block_number": 101,
+    "min_profit": 20000000000000,
+    "quote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+  },
+  "deployment_address": "0x1111111111111111111111111111111111111111",
+  "estimate_error": {
+    "message": "execution reverted: BAD_LEG_COUNT",
+    "reason": "BAD_LEG_COUNT"
+  },
+  "execution_head_age_seconds": 0.4136319160461426,
+  "fresh_end_ns": 1792091039448978000,
+  "fresh_start_ns": 1792091039394463000,
+  "frozen_binding": {
+    "early_bundle_sha256": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
+    "entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+    "files": {
+      "ArbExecutorV3.sol": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+      "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "early-smoke-config.json": "d9e466275200822c03225767294fe1b17c9aa04fa3e55916fb62541be71c5ea6",
+      "early_smoke.py": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef",
+      "early_smoke_entry.py": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+      "head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "initcode.bin": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "native_wei.py": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+      "node-interface-abi-evidence.json": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+      "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "runtime-config.json": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+      "runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "storage-layout.json": "8e7720d731f9249075feaabb787f2f169e6313f779237ffe2537cd6b72429731"
+    },
+    "runtime_config_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+    "smoke_config_sha256": "d9e466275200822c03225767294fe1b17c9aa04fa3e55916fb62541be71c5ea6"
+  },
+  "gas": null,
+  "gas_blocker": "GAS_PLAN_SCHEMA_INVALID",
+  "head_gate": {
+    "pass": false,
+    "reasons": [
+      "GAS_PLAN_NOT_READY"
+    ]
+  },
+  "key_read": false,
+  "ledger_blocker": null,
+  "ledger_preview": {
+    "available_day_wei": 1000000000000000,
+    "available_envelope_wei": 2000000000000000,
+    "bootstrap_proof_loaded": false,
+    "day_prior_wei": 0,
+    "envelope_prior_wei": 0,
+    "event_count": 1,
+    "new_cost_wei": 0,
+    "next_nonce": 318,
+    "pending_reserve_wei": 0,
+    "rollback_today_wei": 0
+  },
+  "ledger_written": false,
+  "locked": 1,
+  "native_balance_wei": 2000000000000000000,
+  "node_interface": {
+    "abi_source_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+    "abi_verified": true,
+    "base_fee": 100000000,
+    "l1_base_fee_estimate": 1,
+    "l1_gas_units": 1000,
+    "selector": "0x77d488a2"
+  },
+  "nonce_latest": 318,
+  "nonce_pending": 318,
+  "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+  "paused": false,
+  "pending_owner": "0x0000000000000000000000000000000000000000",
+  "pool_manager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+  "prepare_head_gap": 0,
+  "prepare_head_number": 100,
+  "production_lock_touched": false,
+  "rpc_count": 18,
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "send": false,
+  "sign": false,
+  "signer_factory_called": false,
+  "simulation": {
+    "error": {
+      "code": 3,
+      "message": "execution reverted: BAD_LEG_COUNT"
+    },
+    "gas_used": 32767,
+    "logs": [],
+    "reason": "BAD_LEG_COUNT",
+    "status": 0
+  },
+  "smoke_qualification": {
+    "provenance": [],
+    "reasons": [
+      "QUALIFICATION_STAGE_MISMATCH",
+      "QUALIFICATION_BINDING_MISMATCH:stage",
+      "QUALIFICATION_BINDING_MISMATCH:smoke_entry_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:smoke_module_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:create_entry_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:create_native_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:create_sender_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:runtime_config_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:runtime_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:source_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:initcode_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:stage_manifest_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:smoke_config_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:calldata_template_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:cross_sender_rules_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:gas_plan_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:asset_plan_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:deployment_evidence_sha256",
+      "QUALIFICATION_BINDING_MISMATCH:candidate_manifest_sha256",
+      "QUALIFICATION_ARTIFACTS_MISSING",
+      "QUALIFICATION_ROLE_MISSING:independent_review",
+      "QUALIFICATION_ROLE_MISSING:level1_review",
+      "QUALIFICATION_REVIEWERS_NOT_DISTINCT",
+      "TRUST_ROOT_BINDING_MISMATCH"
+    ],
+    "state": "BLOCKED"
+  },
+  "snapshot_span_ns": 54515000,
+  "stage_qualification_pass": false,
+  "status": "BLOCKED_DATA_QUALIFICATION_OR_HEAD",
+  "stop": {
+    "absent": [
+      "/home/ubuntu/ohio_research/control/PROBE_STOP",
+      "/home/ubuntu/ohio_research/control/PROBE_LITE_STOP",
+      "/home/ubuntu/ohio_research/control/RH_V2_LIVE_STOP"
+    ],
+    "found": [],
+    "state": "CLEAR",
+    "unknown": []
+  }
+}

@@ -1,0 +1,35 @@
+test_ce21_cli_with_valid_existing_ledger_and_equal_nonce_but_no_daily_proof_files (test_sonnet_counterexamples.SonnetCliProofLoad.test_ce21_cli_with_valid_existing_ledger_and_equal_nonce_but_no_daily_proof_files) ... FAIL
+test_ce01_dynamic_head_N_to_N3_reaches_fake_signer_with_repriced_fee_and_same_tx_everywhere (test_sonnet_counterexamples.SonnetCounterexamples.test_ce01_dynamic_head_N_to_N3_reaches_fake_signer_with_repriced_fee_and_same_tx_everywhere) ... ok
+test_ce02_simulation_error_variants_are_not_expected_early_revert (test_sonnet_counterexamples.SonnetCounterexamples.test_ce02_simulation_error_variants_are_not_expected_early_revert) ... ok
+test_ce03_nonempty_logs_or_success_status_or_wrong_reason_blocks_before_signer (test_sonnet_counterexamples.SonnetCounterexamples.test_ce03_nonempty_logs_or_success_status_or_wrong_reason_blocks_before_signer) ... ok
+test_ce04_jsonrpc_error_on_simulate_is_not_swallowed_via_real_ReadRpc (test_sonnet_counterexamples.SonnetCounterexamples.test_ce04_jsonrpc_error_on_simulate_is_not_swallowed_via_real_ReadRpc) ... ok
+test_ce05_gap_boundaries (test_sonnet_counterexamples.SonnetCounterexamples.test_ce05_gap_boundaries) ... ok
+test_ce06_head_rollback_and_age_boundaries (test_sonnet_counterexamples.SonnetCounterexamples.test_ce06_head_rollback_and_age_boundaries) ... ok
+test_ce07_nonce_balance_drift_and_prepared_block_reorg_fail_closed (test_sonnet_counterexamples.SonnetCounterexamples.test_ce07_nonce_balance_drift_and_prepared_block_reorg_fail_closed) ... ok
+test_ce08_base_fee_above_frozen_max_fee_rejected (test_sonnet_counterexamples.SonnetCounterexamples.test_ce08_base_fee_above_frozen_max_fee_rejected) ... ok
+test_ce09_more_than_46_logical_reads_through_real_ReadRpc_full_lifecycle_no_sleep (test_sonnet_counterexamples.SonnetCounterexamples.test_ce09_more_than_46_logical_reads_through_real_ReadRpc_full_lifecycle_no_sleep) ... ok
+test_ce10_node_health_checks_still_present (test_sonnet_counterexamples.SonnetCounterexamples.test_ce10_node_health_checks_still_present) ... ok
+test_ce11_second_run_with_complete_ledger_and_equal_nonce_needs_no_bootstrap (test_sonnet_counterexamples.SonnetCounterexamples.test_ce11_second_run_with_complete_ledger_and_equal_nonce_needs_no_bootstrap) ... ok
+test_ce12_next_utc_day_resets_day_spend_but_inherits_envelope_actual_fee (test_sonnet_counterexamples.SonnetCounterexamples.test_ce12_next_utc_day_resets_day_spend_but_inherits_envelope_actual_fee) ... ok
+test_ce13_broken_hash_chain_cannot_be_bypassed_by_bootstrap_and_is_not_rewritten (test_sonnet_counterexamples.SonnetCounterexamples.test_ce13_broken_hash_chain_cannot_be_bypassed_by_bootstrap_and_is_not_rewritten) ... ok
+test_ce14_chain_nonce_mismatch_cannot_be_covered_by_local_ledger (test_sonnet_counterexamples.SonnetCounterexamples.test_ce14_chain_nonce_mismatch_cannot_be_covered_by_local_ledger) ... ok
+test_ce15_open_intent_unknown_reservation_blocks_even_if_nonce_matches (test_sonnet_counterexamples.SonnetCounterexamples.test_ce15_open_intent_unknown_reservation_blocks_even_if_nonce_matches) ... ok
+test_ce16_evaluate_direct_matrix (test_sonnet_counterexamples.SonnetCounterexamples.test_ce16_evaluate_direct_matrix) ... ok
+test_ce17_readonly_path_never_touches_key_or_production_lock (test_sonnet_counterexamples.SonnetCounterexamples.test_ce17_readonly_path_never_touches_key_or_production_lock) ... ok
+test_ce18_valid_next_day_proof_covering_exact_nonce_is_applied_and_inherits_envelope (test_sonnet_counterexamples.SonnetProofCases.test_ce18_valid_next_day_proof_covering_exact_nonce_is_applied_and_inherits_envelope) ... ok
+test_ce19_proof_that_lowers_envelope_or_has_wrong_previous_or_wrong_day_is_rejected (test_sonnet_counterexamples.SonnetProofCases.test_ce19_proof_that_lowers_envelope_or_has_wrong_previous_or_wrong_day_is_rejected) ... ok
+test_ce20_proof_covering_beyond_observed_nonce_is_blocked_live_but_what_does_readonly_say (test_sonnet_counterexamples.SonnetProofCases.test_ce20_proof_covering_beyond_observed_nonce_is_blocked_live_but_what_does_readonly_say) ... ok
+
+======================================================================
+FAIL: test_ce21_cli_with_valid_existing_ledger_and_equal_nonce_but_no_daily_proof_files (test_sonnet_counterexamples.SonnetCliProofLoad.test_ce21_cli_with_valid_existing_ledger_and_equal_nonce_but_no_daily_proof_files)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t045-review2-sonnet-20261015T190153Z/review-input/test_sonnet_counterexamples.py", line 423, in test_ce21_cli_with_valid_existing_ledger_and_equal_nonce_but_no_daily_proof_files
+    self.assertNotEqual(seen['status'], 0)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 == 0
+
+----------------------------------------------------------------------
+Ran 21 tests in 7.661s
+
+FAILED (failures=1)
