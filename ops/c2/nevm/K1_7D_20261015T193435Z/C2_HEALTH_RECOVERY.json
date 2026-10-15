@@ -1,0 +1,28 @@
+{
+  "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/health-c2-20261015T2148Z",
+  "utc": "2026-10-15T21:47:16.232101+00:00",
+  "probes": [
+    {
+      "method": "eth_syncing",
+      "ts": 1792100835.4400403,
+      "sha256": "c0362ec58da2da926271d4711482b186010da2c49fcd36cd7219405f1197d597",
+      "result": false
+    },
+    {
+      "method": "eth_chainId",
+      "ts": 1792100835.7289891,
+      "sha256": "32105525c2fd6d4b0e3cb05db2622f4d9156a5277f1ac34da121c580af7eca4d",
+      "result": "0x1237"
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "ts": 1792100835.9806259,
+      "sha256": "b8e2f71bc5a27751eab9462a80ac35ed68722075daceb033b3ae4eb8c971dd42",
+      "result": {
+        "number": "0x55688af",
+        "timestamp": "0x6ad149e3",
+        "age": 0.9819245338439941
+      }
+    }
+  ]
+}

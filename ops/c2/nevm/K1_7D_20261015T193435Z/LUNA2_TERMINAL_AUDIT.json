@@ -1,0 +1,72 @@
+{
+  "utc": "2026-10-15T21:46:54.739295+00:00",
+  "last_seq": 11532,
+  "last_method": "eth_syncing",
+  "last_response_sha": "defc4276b0a6eb83c717ef68fb49be6d9be28501e527e8ef41937a262eadce14",
+  "last_result": {
+    "batchProcessed": 329916,
+    "batchSeen": 329917,
+    "blockNum": 89554386,
+    "consensusMaxMessageCount": 89554386,
+    "consensusSyncTargetMsgCount": 89554376,
+    "executionSyncTarget": 89554380,
+    "feedPendingMessageCount": 0,
+    "lastL1BlockNum": 26200679,
+    "lastl1BlockHash": "0xc17027ad342a13db6e60c4f4c0aeb456dc603f1d47b3799847d0f7a685e50292",
+    "maxMessageCount": 89554386,
+    "messageOfLastBlock": 89554386,
+    "messageOfProcessedBatch": 89553497,
+    "msgCount": 89554386
+  },
+  "pending_seqs": [],
+  "days": {
+    "2026-10-08": {
+      "candidate_count": 1183,
+      "k1_rows": 172,
+      "candidate_processing_complete": true,
+      "classification_only_not_EXEC_or_final_7D": true,
+      "proof_samples": [
+        {
+          "seq": 1122,
+          "sha": "05546132f703ab90c21ae721fbbf7b6680e55956c9d507c68c543d22b6f17634"
+        },
+        {
+          "seq": 1123,
+          "sha": "6e26199a8a96d53341d4f213ee2fc288f1743b8b446eba50279d330e22a8dfbb"
+        }
+      ],
+      "files": {
+        "candidate_phase_status.json": "d2479cf9be9d9c23729ac5c3855910a0c0463ba9722ec8571c62cc4764dfc5f9",
+        "stage1.jsonl": "904442236e3080f86d831b0c85a09804ee3bd4c9be20c7a37f8d740eaee7ddbf",
+        "stage1c.jsonl": "ea40c8aeb47c06018e19031a925dd520ffc8ca5625dc65d581e00086bccc9186",
+        "daily_k1_rows.json": "2aedf47c2f8c4f278f2cdda6d2bca826112638e119885b25c8a20fb0a93c70e6",
+        "coverage.jsonl": "4cb70d03a4ef80c14efb9089568c08a9d7fe9447cc57f156933c4671d7d83092",
+        "summary.json": "75095e7162da01382163105a71a019d5edf0ec35e430e87aa5c9f7f8860d4bbb"
+      }
+    },
+    "2026-10-09": {
+      "candidate_count": 624,
+      "k1_rows": 138,
+      "candidate_processing_complete": true,
+      "classification_only_not_EXEC_or_final_7D": true,
+      "proof_samples": [
+        {
+          "seq": 8108,
+          "sha": "9bab5c24367e37ada368f2ecac44bcec79dd78082bac6bfcdd6b3ac36c02c80f"
+        },
+        {
+          "seq": 8109,
+          "sha": "db10f855fc8ce150ae98bf288dbb38c7c57074dec29ec762925257465360ea4f"
+        }
+      ],
+      "files": {
+        "candidate_phase_status.json": "5acaede9347a0455dbfd3a9e4b879bda3fc8e77d5891a61c3872b69479ae4cc2",
+        "stage1.jsonl": "0517acf6256c85d9e50ba485bbe4176038f538384b2e047295588ba1365470c8",
+        "stage1c.jsonl": "929bebed076580fe69613e48d74105434c29a63c21c68e1d1033d04ca3a8d5e7",
+        "daily_k1_rows.json": "172b008d1494445e212f131868bc5c4a468d282622a5f485df8b0fbfe184a273",
+        "coverage.jsonl": "9f789a9ccc749564fa2a86e9647ae43321482096741b1c4aa95dd14320002524",
+        "summary.json": "3b045240df5b0f29a4a1b4bb5bb623de05e910a309fec59ed3d7f675b38d9873"
+      }
+    }
+  }
+}

@@ -63,3 +63,4 @@
 | 2026-10-15T20:11Z | K1-7D agy两次未完成7日全管线，四日P实证与真batch保留；按v3升codex luna/xhigh第1次39914/40273至20:31Z，前序退出再串行联网。HOOK测量C057收口 | REPORT-C058-K1-7D-SECOND-ACCEPTANCE.md |
 | 2026-10-15T20:35Z | luna首轮真实七日队列已补采，但阶段返回值解包bug拒完整性；第二次luna/xhigh57149/57483至20:55Z，小修后复用采集原文串行接续，不重复扫；整体07:34Z | REPORT-C059-K1-7D-LUNA1-ACCEPTANCE.md |
 | 2026-10-15T20:51:46Z | K1-7D luna2小修/缓存P双证实核通过，AMD3104410/3104583继续真采集，Mac69305守退出；0/7整日，容量/份额/胜率UNKNOWN，10/16 07:34Z截止不延 | REPORT-C060-K1-7D-LUNA2-ACCEPTANCE.md |
+| 2026-10-15T21:48:06Z | K1-7D因syncing对象正确停；10/08-09分类310K1有效，非EXEC最终完成。一次现核恢复健康，luna/xhigh10869/11160断点接续，整体07:34Z不延；最终指标UNKNOWN | REPORT-C061-K1-7D-HEALTH-STOP-RESUME.md |
