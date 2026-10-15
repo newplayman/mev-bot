@@ -210,3 +210,5 @@
 - 2026-10-15T01:53:09.284145+00:00 T112：21450新release真单块raw26SHA/远端5SHA+driver0核，主N81839154初验qualified1/20，receipt/cachemiss0/三slot3match/gross2811265606741776差0；monotonic1612784ns,sum1550932,residual61852，不p50/G1总通过/不因果抢跑。8provenance测试核机械fix未弱闸。接独立raw/RLP/数学核agy medium30899与20真实同2池人口+预算medium30954（wrappers30893/30948）至02:08:32Z，guards完整/2≤4，新RPC0/不改引擎/不新Codex。证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-first-valid-audit-20261015T015032Z。
 
 - 2026-10-15T02:02:24.373152+00:00 T113：30899独审6SHA+stdout=RESULT/exit0核，真实V3/V2整数结果/gross差0、100bps和储备−1%翻负、实际RLP/ECDSA恢复/改1byte拒绝，首历史单事件1/20限定收，total1612784ns而非p50。独审scope flags/fallback常量、n误用preflight不采；真实summary1为准，G1仍DEGENERATE不评，不另烧第三审。人口30954在途02:08，snapshot1agy<=4、新RPC0；证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real20-inventory-20261015T015032Z/root-t113-intake.json。
+
+- 2026-10-15T02:09:41.496227+00:00 T114：30954首次Remoteendclosed/grpc2且目录0件，拒作完成；同档medium唯一新目录重派实际42792/wrapper42785/guards42796,42797/hard42798，至02:27:07Z。目标真实同两池20块人口+余211calls计划，0RPC；known在跑1<=4/G1仍1/20。证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real20-inventory-retry-20261015T020907Z。

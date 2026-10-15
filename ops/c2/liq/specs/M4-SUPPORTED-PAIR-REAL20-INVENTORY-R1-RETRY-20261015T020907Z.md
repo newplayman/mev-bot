@@ -1,0 +1,17 @@
+unattended，直接执行，不询问Proceed。
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物仅唯一新路径追加，测试mkdtemp/Rustkeep只建不删。禁宽ps/args/cmdline/environ/pgrep-f，仅knownPID安全字段。0真实key/真签发/部署/生产锁账/LIVE/STOP/AGENTS改动/新official及relay feed；禁止节点SSH/agent/~/rh/nitro/生产服务。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。结论为负是可接受、甚至预期的结果，不要粉饰。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+M4-SUPPORTED-PAIR-REAL20-INVENTORY-R1-RETRY CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real20-inventory-retry-20261015T020907Z；唯一OUT=CWD/evidence-20261015T020907Z。
+新的20不同真实块数据人口盘点，agy flash-medium首轮，不是旧assembler第三轮，不写新通用执行器/不改Luna引擎。0RPC/网络SSH/真实key/签名/部署，18min交可追溯候选人口与预算，不只重复“缺19”结论。Mac单process<300MB，gzip/JSON逐行流式；若源大先只处理有上界的既有小文件，不能把大JSON整个加载或全盘find。
+已有首有效主case=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-release-primary-replay-20261015T013439Z/evidence-20261015T013439Z，真实N81839154/idx1 trigger/idx2 arb，1.612784ms release，G1 1/20不是PASS。当前编译模型硬编码唯一标准V3池0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca→V2池0x8803c117ccae7b5146297876c2a25df135141c4d；WETH0x0bd7d308f8e1639fab988df18a8011f41eacad73，另一token0x5fc5360d0400a0fd4f2af552add042d716f1d168。原源码/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-g1-standard-tx20-20261014T170437Z/ops/c2/liq/m4_g1_amd20_admission_r2_20261015T003951Z/source/rh_preexec/src/bin/m4_g1_trigger_prefix.rs；原fixed driver/route-meta仅2池，不把别的地址识别成当前可跑。
+目标先查同真实2池组合/同competitor calldata可解种子的历史竞品套利所在块，至少20不同N/blockhash/arb tx/canonicalreceipt来源，明确arb之前standard0x0/0x2触发tx；不得把arb自身叫trigger、把sameN重复运行当不同块、把相邻无arb块套未来idx2身份。没有20就报实际数+源覆盖窗，别降判据。
+现有已知公开原件根=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census。必读p3_seg1/raw/native40_full.jsonl.gz（SHA1366ff30830c75d9a97d5284706d507079d5fd36cd754a8b12f5e9402ee7f746，40tx/40N/37645B）；p3_seg1/raw/txmeta_cw.jsonl.gz 5658585B、native40_registry_subset.json34308B、logs_81778345_81779344.jsonl.gz447344B、attribution.json11980460B，report_p5/report_cw2/report_final小汇总（只已知dir内rg/文件清单，不全盘扫）。可读/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/ops/census/P3_REPORT_24H_CN.md 与已知目录下source manifest找同窗更多真实receipt缓存；不触secrets、不运行历史脚本（可能有删/联网）。
+旧assembler/source候选plan只提示：40里仅主case加row12/17是V3→V2拓扑，另28未建模Ramses/8其他引擎拓扑/1排除；其“supported10”已拒，因为topic不等layout+token集合不等闭环。你必须从真实receipt全Swap顺序+token流+已证poolmetadata按完整有向环核，不能直接信这些标签。
+分两栏：（A）当前同2池/同calldata可跑人口；（B）标准V3→V2其他池、只需参数化但当前不可跑的人口，附地址/fee/layout证据缺件。两个类别不能合并算20。V4/hook/Ramses未知不建新模型；若只有其他池足够20，交明确参数化接口缺口/数量给root，不自行变更引擎。
+数据计划每候选列N/hash/arbtx/index/source path+row+SHA/既有raw覆盖+缺件+可复用字段。估预算必须逐实际method计（batch按逻辑项算），优先复用既有arb receipt/tx/trace/parent code，prefix<=arb_idx−1全覆盖无10笔截断；预状态只能parent独立/firsttouch，arb prestate仅oracle。识别低prefix优先；target≤同步head−100历史闸，不套实时head≤10s。
+全局家庭M4已observed237calls/21778865B下界、保守charge269calls/67647615B，帽480/256MiB/单16MiB/<=5rps，只余最多211calls/200787841B。你0新RPC。给实际可在余量内拿几块的低/高/保守上界和假设，来源欠字节不精确猜。若不足19新块，则明确所需增量calls/bytes与理由供一级裁，不能私扩预算/新机/付费端点。
+交machine-readable去重candidate表、src coverage/UNKNOWN、真实脚本stdout-exit/manifest、<=30行报告。人口不足是可接受结果，但必须用真实人口/筛选漏斗说明；别写20ready常量。你不启动任何后台采集或sleep模型等待。
+
+同任务首轮30954仅Remote end closed/grpc2/error_id266355b1，交付目录0文件，不能当人口结果。本次首次断线同档medium重派，不是质量升级/旧review第三轮；截止2026-10-15T02:27:07.033599+00:00，不读旧空目录当结果。直接先交最小脚本/候选表再扩来源，避免收尾零产物。源数据与预算未变。

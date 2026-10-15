@@ -1,0 +1,21 @@
+{
+  "label": "M4-SUPPORTED-PAIR-REAL20-INVENTORY-R1-RETRY",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "首轮同任务首次断线，非质量失败，同档重试一次",
+  "stamp": "20261015T020907Z",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-real20-inventory-retry-20261015T020907Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-real20-inventory-retry-20261015T020907Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-SUPPORTED-PAIR-REAL20-INVENTORY-R1-RETRY-20261015T020907Z.md",
+  "wrapper_pid": 42785,
+  "actual_executor_pid": 42792,
+  "start_utc": "2026-10-15T02:09:07.033599+00:00",
+  "deadline_utc": "2026-10-15T02:27:07.033599+00:00",
+  "rpc_budget": 0,
+  "guards": [
+    42796,
+    42797
+  ],
+  "hard_guard_pid": 42798,
+  "prior_log_sha256": "b2582d4295e25728b9ceaf9171d436b95d6d0d0a0a79a849894dd5cf365dd304",
+  "prior_evidence_files": 0
+}
