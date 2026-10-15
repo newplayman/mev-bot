@@ -958,3 +958,9 @@
 - 2026-10-15T13:14:02.565446+00:00 T186停止已拒首轮残留deadline/hard提醒，仅 known PID1505/1506/3105/3106经安全pid/ppid/lstart/comm核（Mac本地21点=UTC13点）后TERM；文件全保留，第二轮7193/7253守护不动。首读把local时区当UTC未停，第二日志记更正。
 
 - 2026-10-15T13:17:33.579442+00:00 T187 一级13:16用户t2已贴费用min+bal改码测试授权已登记；rh-t178-fee-reprice-20261015T131700Z在写非交付，不提前冻结/派独审。交付后一次非作者high+T17815raw离线回放到签前/0RPC+bal单测AST，0key/锁/账本/签发；余31不动，保留一槽。
+
+- 2026-10-15T13:29:10.756782+00:00 T188 RH-T178-T179-NONAUTHOR-HIGH-RECORDED-REPLAY: 用户一级明确指定非作者high首轮定向独审 actual22530/w22521/guards[22534, 22535]/hard22536至2026-10-15T13:47:10.756782+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t178-t179-nonauthor-high-recorded-replay-20261015T132910Z/evidence-20261015T132910Z。
+
+- 2026-10-15T13:30:52.914900+00:00 T189 M4 high7253 R2核13SHA/原10mock0但准入拒：7 trace TX_BLOCK占位符，根离线反例disk99%与receipt错块/hash/idx仍SUCCESS40，adapter CLI0却0packet。两轮满上报一级不自动第3轮；0新RPC/n6重5。T188 t2正式交付后独审22530至13:47Z已起，费用min+bal/15raw/0RPC，余31。
+
+- 2026-10-15T13:34:59.429083+00:00 T190 HOOK四天R2部分收：17SHA/431/862raw全核，额外6原样本；桶620.17/169.62/511.59/294.59，UNKNOWN21。四天地址e5e7/fbf4首两位，完整表已交，硬编码负裁不收；0新RPC。一级13:33已接M4补样本本线停派，n6重5原路径留Sonnet。T188独审22530继续，余31。

@@ -1,0 +1,20 @@
+{
+  "task": "RH-T178-T179-NONAUTHOR-HIGH-RECORDED-REPLAY",
+  "model": "gemini-3.8-flash-high",
+  "reason": "user/tier1 explicitly require one independent high diff review and recorded replay",
+  "actual_pid": 22530,
+  "wrapper_pid": 22521,
+  "launcher_pid": 22520,
+  "guard_pids": [
+    22534,
+    22535
+  ],
+  "hard_guard_pid": 22536,
+  "deadline": "2026-10-15T13:47:10.756782+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-T178-T179-NONAUTHOR-HIGH-RECORDED-REPLAY-20261015T132910Z.md",
+  "spec_sha256": "1f9633e3a8ad5af3bb07aa50b549654d5ef525eb98f1bc9e9d9944d095a20cb6",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t178-t179-nonauthor-high-recorded-replay-20261015T132910Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-t178-t179-nonauthor-high-recorded-replay-20261015T132910Z/evidence-20261015T132910Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t178-review-dispatch-20261015T132910Z/job",
+  "new_rpc": 0
+}

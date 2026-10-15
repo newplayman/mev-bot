@@ -1,0 +1,344 @@
+{
+  "manifest": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-address-final-20261015T1259Z/multiday-k1-cached.jsonl",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-address-final-20261015T1259Z/multiday/SUMMARY.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/ROOT-T183-HOOK-ADDRESS-COVERAGE-20261015.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-address-final-20261015T1259Z/runtime/result.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-address-final-20261015T1259Z/runtime/005-resp.raw",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-address-final-20261015T1259Z/runtime/007-resp.raw",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-address-final-20261015T1259Z/runtime/009-resp.raw",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/REPORT.md",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/audit_sample_1.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/audit_sample_2.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/audit_sample_3.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/daily_hook_address_table.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/daily_hook_address_table.md",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/exit.code",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/result.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/run_offline_hook_classification.py",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-hook-fourday-cached-classification-quality-r2-20261015T131301Z/evidence-20261015T131301Z/stdout.log",
+      "match": true
+    }
+  ],
+  "reconstruction_scope": "same parser arithmetic replay plus independent raw poolkey/receipt checks for 3 samples; full route feasibility NOT established",
+  "input_candidate_n": 431,
+  "raw_requests_verified": 862,
+  "days": {
+    "d1": {
+      "n": 120,
+      "closed_hook_n": 51,
+      "weighted_gross": 169.61788154853434,
+      "unknown_n": 10,
+      "unknown_weighted_gross": 19.99418315783779,
+      "all_k1_gross": 441.31468116754166
+    },
+    "d2": {
+      "n": 139,
+      "closed_hook_n": 74,
+      "weighted_gross": 511.59277987966664,
+      "unknown_n": 7,
+      "unknown_weighted_gross": 22.096984244105283,
+      "all_k1_gross": 754.4436831382047
+    },
+    "d3": {
+      "n": 172,
+      "closed_hook_n": 120,
+      "weighted_gross": 294.59071026290223,
+      "unknown_n": 4,
+      "unknown_weighted_gross": 10.918173942828549,
+      "all_k1_gross": 519.2713314674536
+    }
+  },
+  "fixed_baseline_set_coverage": {
+    "1": {
+      "d1": 0,
+      "d2": 0,
+      "d3": 0,
+      "base": 226.67183589425727,
+      "fourday_mean": 56.66795897356432
+    },
+    "3": {
+      "d1": 0,
+      "d2": 1.1614820234558427,
+      "d3": 21.700277057477262,
+      "base": 481.2671910406251,
+      "fourday_mean": 126.03223753038955
+    },
+    "5": {
+      "d1": 63.800995297541256,
+      "d2": 329.50159437461514,
+      "d3": 33.364559057477265,
+      "base": 542.6963735297353,
+      "fourday_mean": 242.34088056484225
+    }
+  },
+  "sample_audits": [
+    {
+      "sample": 1,
+      "tx": "0x3af8296b74d7f11e84e56754f1545143c56bbfd9a45c35a623ae1fd1bccf79d9",
+      "N": 87299574,
+      "cached_raw_sha_match": true,
+      "independent_v4_poolkeys": [
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x109b383a42305dc48855b9b791c202002c6b391f",
+            "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            0,
+            200,
+            "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          ],
+          "zeroForOne": false,
+          "hook": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        },
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x109b383a42305dc48855b9b791c202002c6b391f",
+            "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            3000,
+            60,
+            "0x1588da8f700f8124a950ec3d3eb155ef11d17fff"
+          ],
+          "zeroForOne": true,
+          "hook": "0x1588da8f700f8124a950ec3d3eb155ef11d17fff"
+        }
+      ],
+      "declared_type": "MULTI_HOOK_CLOSED_RING",
+      "actual_cls": "UNMODELED_HOOK",
+      "type_label_error": false,
+      "note": "raw key and receipt bindings verified"
+    },
+    {
+      "sample": 2,
+      "tx": "0x0b713eaf53ac57986171b5366fb03a4fa06f7d2b795822f89a5efff58fd30139",
+      "N": 87507237,
+      "cached_raw_sha_match": true,
+      "independent_v4_poolkeys": [
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x0000000000000000000000000000000000000000",
+            "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+            0,
+            200,
+            "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          ],
+          "zeroForOne": true,
+          "hook": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        },
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x0000000000000000000000000000000000000000",
+            "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+            0,
+            200,
+            "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+          ],
+          "zeroForOne": true,
+          "hook": "0xe5e702641ea86f4ae6cc3cdaed2b886f976be044"
+        },
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x0000000000000000000000000000000000000000",
+            "0x7dbf38976f6d3b9c529e7d9484a71898b409ee6a",
+            10020,
+            200,
+            "0x0000000000000000000000000000000000000000"
+          ],
+          "zeroForOne": false,
+          "hook": "0x0000000000000000000000000000000000000000"
+        }
+      ],
+      "declared_type": "SINGLE_HOOK_CLOSED_RING",
+      "actual_cls": "NOT_CLOSED_CYCLE",
+      "type_label_error": true,
+      "note": "sample2 is NOT_CLOSED_CYCLE, not the declared single-hook closed ring"
+    },
+    {
+      "sample": 3,
+      "tx": "0x504292ca3d57539b9f89492bb4939793caea3f5beba719255b08cf78f4bc905f",
+      "N": 87416124,
+      "cached_raw_sha_match": true,
+      "independent_v4_poolkeys": [
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "0x100765a16f42636bd84ee1e86bc5107b84bcdba3",
+            8388608,
+            200,
+            "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+          ],
+          "zeroForOne": false,
+          "hook": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+        },
+        {
+          "poolmanager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+          "key": [
+            "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "0x100765a16f42636bd84ee1e86bc5107b84bcdba3",
+            8388608,
+            200,
+            "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+          ],
+          "zeroForOne": true,
+          "hook": "0x4e3468951d49f2eea976ed0d6e75ffcb44a9a544"
+        }
+      ],
+      "declared_type": "UNKNOWN_TOKEN_RESOLUTION_FAILED",
+      "actual_cls": "UNKNOWN",
+      "type_label_error": false,
+      "note": "raw key and receipt bindings verified"
+    }
+  ],
+  "base_top1_top3_hook_absent_in_other_431_sample": [
+    "0x048f2dc8a71a0321b5e119cd577c56d0190920cc",
+    "0xc15b155a3094934171a15625d1a80aba267b6080"
+  ],
+  "static_bytecode": [
+    {
+      "hook": "0x048f2dc8a71a0321b5e119cd577c56d0190920cc",
+      "sha256": "8cc1223398c25d6aa4a3cfa96af643cc5fd8b9311622612bfe0fdf0f720e711c",
+      "static_scan": {
+        "len": 6474,
+        "eip1967_proxy": false,
+        "calls": {
+          "CALL": 3,
+          "DELEGATECALL": 0,
+          "STATICCALL": 5
+        },
+        "num_selectors": 34,
+        "sample_selectors": [
+          "0x0b0d9c09",
+          "0x0d622feb",
+          "0x118cdaa7",
+          "0x15d7892d",
+          "0x1e2eaeaf",
+          "0x3013e93f",
+          "0x4e487b71",
+          "0x570c1085",
+          "0x575e24b4",
+          "0x57a9bec7"
+        ]
+      },
+      "semantic_behavior": "UNKNOWN"
+    },
+    {
+      "hook": "0x06a889870c8f83640d6816319f72e2aa579b6080",
+      "sha256": "6869d9517102e97b90c83bf9e337764665ca3318d866ce19a0c84205ae20259a",
+      "static_scan": {
+        "len": 28189,
+        "eip1967_proxy": false,
+        "calls": {
+          "CALL": 15,
+          "DELEGATECALL": 0,
+          "STATICCALL": 9
+        },
+        "num_selectors": 127,
+        "sample_selectors": [
+          "0x01000000",
+          "0x01ffc9a7",
+          "0x0200e8a9",
+          "0x06b7c759",
+          "0x095bcdb6",
+          "0x09974324",
+          "0x09a90e81",
+          "0x0a7287b5",
+          "0x0ab714fb",
+          "0x0ac6deb1"
+        ]
+      },
+      "semantic_behavior": "UNKNOWN"
+    },
+    {
+      "hook": "0xc15b155a3094934171a15625d1a80aba267b6080",
+      "sha256": "c0d6445e780f5370cdb5046b3adc822cc0357cb865aca0b03b71b2b9dc3e7fda",
+      "static_scan": {
+        "len": 14352,
+        "eip1967_proxy": false,
+        "calls": {
+          "CALL": 0,
+          "DELEGATECALL": 0,
+          "STATICCALL": 0
+        },
+        "num_selectors": 76,
+        "sample_selectors": [
+          "0x01000000",
+          "0x0d9c2443",
+          "0x10e4edcb",
+          "0x118cdaa7",
+          "0x12482ef0",
+          "0x139a0243",
+          "0x15d7892d",
+          "0x19828b14",
+          "0x1f0853c1",
+          "0x21081abf"
+        ]
+      },
+      "semantic_behavior": "UNKNOWN"
+    }
+  ],
+  "worker_prebaked_verdict_rejected": "NEGATIVE_PERSISTENCE hardcoded; no economic abandon verdict adopted",
+  "raw_new_rpc": 0,
+  "output": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-hook-fourday-r2-intake-20261015T133305Z",
+  "unknown_n": 21,
+  "not_admitted": [
+    "my executable coverage",
+    "net revenue",
+    "capture probability",
+    "constant future capacity",
+    "full economic route feasibility"
+  ]
+}
