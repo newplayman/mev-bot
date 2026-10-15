@@ -196,3 +196,5 @@
 - 2026-10-15T00:32:37.119392+00:00 T105快照补正：73415在安全采样间已退，不计在跑；其8SHA核但触发误arb/runtime proof硬码/集合不等闭环/CLI仅mock/UID0与timeout fallback，不能采集。已唯一quality升agy high80322/wrapper80316/guards80327,80328/hard80329至00:49:45Z做真实finite exporter与counter，0RPC；78947新准入独审仍在途，当前实际2≤4。旧73415完成通知去重不另派第二份。
 
 - 2026-10-15T00:40:44.505321+00:00 T106：78947独审10SHA核，7+4缺原stdout-exit仅部分采；源3个构造JSON校验缺口，不认4个生产绕过，真实外层仍挡/有效0。续原M4例外Luna85490/launcher85489/guards85491,85492至00:58:02Z修字段绑定与实证，0RPC/新会话/本轮cargo；root核同机既有/home/d3/mev-research位/60%，未来显式stage需目标磁盘<85，/data85不写。80322high在途至00:49，安全snapshot实际2≤4，旧73415CHECK去重；证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-amd20-admission-repair-20261015T003951Z。
+
+- 2026-10-15T00:48:28.860063+00:00 T107：80322原10SHA/8test部分核，live仍Macpath/假mockcode/无parent比较，不启旧入口，两轮冻结。根窄脚本实际AMD同机/home研究stage11RPC/73341B补两池父账户，11raw SHA无差/父头前后闭合/exit0；observed237/21778865B、charge269/67647615B，预留32不reset。新数据接线agy medium90731/wrapper90725/guards90741,90742/hard90743至01:05:17Z，新模块非旧第三审/0RPC；M4例外luna85490至00:58，安全snapshot2≤4。G1仍有效0/20/不节点执行，证/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-parent-account-capture-20261015T004534Z。
