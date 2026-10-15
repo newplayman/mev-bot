@@ -1030,3 +1030,9 @@
 - 2026-10-15T16:44:12.283701+00:00 T217：生产套利sender SPEC+R2原文行号对照+依赖SHA+只写码原文交一级；选t2用户原文通道（未派码），先裁R8 native_wei两处拒arb与同SHA复用冲突，不绕stage/不重写账。0RPC；EXEC R3验收并实盘只读接续。
 
 - 2026-10-15T16:48:22.653016+00:00 T218 EXEC R3根32SHA/禁删0/66tests0收组件；实盘同SHA cache3+107/目标runtime ownerPM真PASS，2块18路线/23RPC/34983B/exit0，但18全-32601 debug_traceCall不可用，wouldsend0/revert0/经济UNKNOWN。原raw闭合已报一级裁，不动节点/换端点/重跑。SMOKE新预算16:42裁已记46+46+12/日150；独审唯一重试16:50:10仍排。
+
+- 2026-10-15T16:50:10.345684+00:00 T216 RH-SMOKE-FOUR-DIFF-NONAUTHOR-HIGH-CONNECTION-RETRY: 一级16:30Z指定一次非作者high四项SMOKE定向独审（CLI渠道） actual358/w346/guards[366, 367]/hard368至2026-10-15T17:08:10.345684+00:00；0RPC/0SSH，真实执行不得等确认；OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-four-diff-nonauthor-high-connection-retry-20261015T165010Z/evidence-20261015T165010Z。
+
+- 2026-10-15T16:50:28.654933+00:00 T219：用户一级16:49新令已核R8读Ohio8547/签发official；全部自家读次数治理帽作废，历史实际计数保留，health age>30s或sync非false暂停。冻结46/次与资金闸不改；SMOKE重试16:50:10排定、结果即报。EXEC现阻断-32601非预算，待一级裁能力入口。
+
+- 2026-10-15T16:51:02.422902+00:00 T219补：唯一延迟重试已实际起agy-task flash-high actual358/w346/guards366,367/hard368至17:08:10Z；根仅按已知PID核进程存活，log0B/OUT0暂未交付，不能凭派发器退出通过。源规格/派单SHA已记，不重复启动。

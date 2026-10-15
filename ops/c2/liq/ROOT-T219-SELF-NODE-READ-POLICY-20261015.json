@@ -1,0 +1,33 @@
+{
+  "utc": "2026-10-15T16:50:28.654933+00:00",
+  "authority": "一级2026-10-15T16:49Z转用户本人原话；INBOX同节",
+  "policy": "self-owned RPC read-count governance budgets revoked",
+  "reads": {
+    "endpoint": "http://172.31.20.134:8547",
+    "config_sha256": "257d19a27aab5d4f208e0e144258130c0a3074009aa9844daec9e044baa26cf1",
+    "code_rpc_url_confirmed_in": [
+      "r2_sender.py:10",
+      "create_entrypoint.py:12"
+    ],
+    "max_total_read_count": null,
+    "pause_if_execution_head_age_seconds_gt": 30,
+    "pause_if_eth_syncing_not_false": true,
+    "network_source": "self_owned_only",
+    "monitor_and_record_load": true
+  },
+  "revoked": [
+    "CREATE34 scope count limit (historical observed34 retained)",
+    "SMOKE46+46+12 governance allotments",
+    "sender daily150 logical governance allotment",
+    "remaining31/46 calculations as readiness blocker"
+  ],
+  "retained": [
+    "frozen code ReadRpc46 per run unchanged",
+    "all R2 gas/wei caps and nonce/STOP/review gates",
+    "rh_official only for signed transaction submission",
+    "no new official feed",
+    "SMOKE fresh bootstrap after 00Z and independent review before recording"
+  ],
+  "first_stage_chain_state": "CREATE done; SMOKE/arb not executed by c2",
+  "new_rpc": 0
+}

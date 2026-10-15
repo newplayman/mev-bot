@@ -1,0 +1,20 @@
+{
+  "task": "RH-SMOKE-FOUR-DIFF-NONAUTHOR-HIGH-CONNECTION-RETRY",
+  "model": "gemini-3.8-flash-high",
+  "reason": "tier1 16:30Z explicitly ordered one nonauthor flash-high review of four smoke diffs",
+  "actual_pid": 358,
+  "wrapper_pid": 346,
+  "launcher_pid": null,
+  "guard_pids": [
+    366,
+    367
+  ],
+  "hard_guard_pid": 368,
+  "deadline": "2026-10-15T17:08:10.345684+00:00",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-SMOKE-FOUR-DIFF-NONAUTHOR-HIGH-CONNECTION-RETRY-20261015T165010Z.md",
+  "spec_sha256": "7e8882e4370e9674968fb1f25b9fbf9a0d5fca1364173deb15060b49947b95d2",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-four-diff-nonauthor-high-connection-retry-20261015T165010Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-smoke-four-diff-nonauthor-high-connection-retry-20261015T165010Z/evidence-20261015T165010Z",
+  "job": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/smoke-review-budget-20261015T163400Z/AGY-HIGH-RETRY",
+  "new_rpc": 0
+}
