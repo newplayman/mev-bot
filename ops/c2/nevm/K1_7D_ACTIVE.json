@@ -1,14 +1,14 @@
 {
   "dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/K1_7D_20261015T193435Z",
   "task": "K1-7D",
-  "tier": 2,
-  "model": "gpt-6-luna",
-  "effort": "xhigh",
+  "tier": 3,
+  "model": "sonnet-5.5",
+  "effort": "high",
   "mode": "accept-edits",
-  "attempt": 2,
+  "attempt": 1,
   "out": "/data2/c2-nevm-k1-7d-20261015T193435Z",
-  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/K1_7D_20261015T193435Z/SPEC-LUNA-PAUSE-RESUME.md",
-  "spec_sha256": "543cc3ea37408ec671f302391b95b8d3582d9db0bcf0b3f9f01872dd2ca23e8a",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/K1_7D_20261015T193435Z/ESCALATE-SONNET-CONTINUATION.md",
+  "spec_sha256": "786418db6120f3a12465d3d1941ffe8d825d2a462576db7ed3d0cd0658062fbb",
   "dispatch_utc": "2026-10-15T22:07:45Z",
   "short_limit_minutes": 20,
   "whole_limit_hours": 12,
@@ -24,9 +24,9 @@
   "model_attempt_unsatisfactory_count": 2,
   "predecessor_remote_worker": 3032477,
   "predecessor_remote_guard": 3032516,
-  "status": "ESCALATED_LUNA_UNSATISFACTORY_2_SOURCE_SEQ_COLLISION",
+  "status": "TIER3_DISPATCHED_BY_TIER1_DO_NOT_DUPLICATE",
   "acceptance_utc": "2026-10-15T22:42:57Z",
-  "remote_out": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume",
+  "remote_out": null,
   "remote_worker_pid": null,
   "remote_worker_start_ticks": null,
   "remote_guard_pid": null,
@@ -47,5 +47,8 @@
     "terminate_continuous_abnormal_seconds_greater_than": 900
   },
   "last_remote_pid": 3607107,
-  "last_remote_last_seq": 4059
+  "last_remote_last_seq": 4059,
+  "dispatch_owner": "tier1 subagent",
+  "remote_out_template": "/data2/c2-nevm-k1-7d-sonnet-<ts>",
+  "dispatch_ack_utc": "2026-10-15T22:47:50Z"
 }
