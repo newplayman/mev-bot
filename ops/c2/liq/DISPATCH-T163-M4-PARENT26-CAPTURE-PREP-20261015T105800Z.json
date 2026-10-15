@@ -1,0 +1,19 @@
+{
+  "label": "M4-PARENT26-FULLRECEIPT-CAPTURE-PREP",
+  "model": "gemini-3.8-flash-medium",
+  "reason": "M4非作者已给新原件缺口，新增精确采集阶段非第3轮修引擎；仅慢速空槽",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-PARENT26-FULLRECEIPT-CAPTURE-PREP-20261015T105800Z.md",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-capture-20261015T105800Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-parent26-capture-20261015T105800Z/evidence-20261015T105800Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-parent26-capture-20261015T105800Z",
+  "launcher_pid": 5832,
+  "deadline_utc": "2026-10-15T11:16:00.190768+00:00",
+  "worker_rpc_budget": 0,
+  "wrapper_pid": 5833,
+  "actual_executor_pid": 5842,
+  "guards": [
+    6683,
+    6684
+  ],
+  "hard_guard_pid": 6685
+}

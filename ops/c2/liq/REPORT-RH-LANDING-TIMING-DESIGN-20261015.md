@@ -1,0 +1,14 @@
+[ESCALATE] 落点测时设计：仅方案与历史费用参考，无新增实测或发送授权。
+- 当前官方feed已于10/15 07:38Z正常结束；不得自动重启或另开feed。无现成同机锚时，feed→send与相对上一块的落点均UNKNOWN，仍可记录提交ACK与canonical receipt index。
+- 若将来获准使用现成输入，接收线程在socket读返回、解析前取mono_ns+wall_ns；另记parse结束与处理滞后。feed_seq与L2 block_number各自记录，不假定相等。
+- 绑定host_id/boot_id/clock类型/采集进程及schema版本；只在可比单调钟域计算耗时。wall/mono差值用于检测映射变化，不能证明绝对NTP偏差；NTP/chrony偏差与误差上界无原件则UNKNOWN。
+- 每笔关联tx_hash/nonce/route：上一块feed接收、触发、签名开始/结束、transport发出、ACK、receipt block/hash/index与最终确认。热路径只入内存有界队列，异步独占落盘；队列满记gap而非静默补0。
+- send定义为transport真正开始写请求，ACK为JSON-RPC响应返回；不是“排序器收下”或“进feed”。保留HTTP/RPC错误、超时与重组状态；不记录签名字节/私钥。
+- 缺锚、跨boot/host未证时钟映射、非单调/负时差、重组未终结、feed gap均将对应指标置UNKNOWN；不按块内均匀到达推胜率，不引用63ms推断。
+- 对预期早退，最终status=0不等于测量失败：须交易形状/原因与至少15块canonical确认符合已授权冒烟；否则落点未定。采集现成receipt原件即可，不为设计增加RPC。
+- 原型join_timing.py仅保留研究：尚未拒绝available=false的数值锚、倒序/REORG_UNKNOWN，并把5条全未知当VALID；不得用于实测表或喂闸门。
+- 历史参考：probe_joined_61.csv SHA a175edc3891bedff9e65200cace6ed0df453504c5f4c9db3c31508873dd0dcb1，61笔费用由整数fee/gas逐笔复算；前三hash/金额见ROOT-T163。
+- gasUsed min/median/max=21000/21220/21730；实费wei min/median/max=420000000000/425124000000/445200000000。RH gasUsed已含L1，不重复加。
+- N=1/10/30按历史中位参考=425124000000/4251240000000/12753720000000 wei；按历史最大参考=445200000000/4452000000000/13356000000000 wei。历史最大不是未来费用上界；新测须按当时gasLimit×maxFeePerGas定授权上限。
+- 现RH168h信封只有单次CREATE+一次指定早退+闪电贷套利；不因上述数值小于冒烟帽而增加零值自转账笔数。额外N笔/新增feed/发送路径埋点由一级交用户确认，不自行改发送代码或发送。
+- 原件/12SHA/原4mock与根3反例、61笔费用复核：ops/c2/liq/ROOT-T163-LANDING-DESIGN-ACCEPTANCE-20261015.json。设计无实测延迟/胜率结论。
