@@ -396,3 +396,5 @@
 
 - T256-R2 [AUTHORIZED-CONDITIONAL] 2026-10-15T21:11:20.342020+00:00 一级批准free60/paid4(80CU)/API0/30min，上游条件T258 ACCEPT，429停endpoint、4xx/CF永久停、不WS，不重复请批。
 - T259 [IN-PROGRESS-PREP-0RPC] 2026-10-15T21:11:20.342020+00:00 档1/model=gemini-3.8-flash/effort=high/第1次 PID83681/exec93670/15min双wake；只driver+唯一manifest+0RPCmock，root待T258 ACCEPT后前台开已批窗口。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t259-window-prep-cj7ggq40。
+
+- T258 [ACCEPT-OFFLINE] / T260 [DONE] 2026-10-15T21:18:09.264460+00:00 非作者第2轮79849退出/书面齐，cf73/102指定回归+20SHA+3旧市场12raw核齐；R4反例rc2/0请求，R6 .405总6.00143仍拒。实机qualification待已批窗口，T259 driver核过即跑。
