@@ -1,0 +1,8 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-atomic-a-independent-r2-network1-20xfkf_m",
+  "guard_pid": 72335,
+  "wake_watch_pid": 72336,
+  "model": "agy gemini-3.8-flash-high",
+  "reason": "R2 first SSL EOF/grpc2 network failure; same-quality network retry1",
+  "utc": "2026-10-15T00:20:18.168598+00:00"
+}
