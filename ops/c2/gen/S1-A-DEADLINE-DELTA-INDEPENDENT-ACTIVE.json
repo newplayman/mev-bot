@@ -1,0 +1,9 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/s1-a-deadline-delta-independent-ei06kioj",
+  "guard_pid": 83340,
+  "wake_watch_pid": 83341,
+  "model": "agy gemini-3.8-flash-medium",
+  "scope": "new e58dbc deadline diff actual negative and smoke compatibility",
+  "utc": "2026-10-15T00:36:46.563082+00:00",
+  "worker_pid": 83342
+}
