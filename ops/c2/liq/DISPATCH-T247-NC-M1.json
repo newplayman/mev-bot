@@ -1,0 +1,15 @@
+{
+  "task": "T247",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-nc-m1-20261015T184656Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-NC-M1-READONLY-AGY2-HIGH-T247-20261015T184656Z.md",
+  "spec_sha256": "f19708fc43f42d0f948c0c57f5e60708994f6aa3ed8106346c51b29b7581f887",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-m1-20261015T184656Z/worker.log",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/nc-m1-20261015T184656Z",
+  "amd_out": "/data2/liq-nc-m1-20261015T184656Z",
+  "deadline_seconds": 1200,
+  "actual_pid": 57036,
+  "launcher_returncode": 0,
+  "start_utc": "2026-10-15T18:47:40.878003+00:00"
+}

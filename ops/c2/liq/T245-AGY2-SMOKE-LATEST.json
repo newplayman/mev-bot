@@ -1,0 +1,38 @@
+{
+  "task": "T245",
+  "start_utc": "2026-10-15T18:43:38.048504+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-agy2-smoke-20261015T184335Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy2-smoke-20261015T184335Z/SMOKE.txt",
+  "spec_sha256": "712fd7f1aac889a77e3d8c4629e5eae30cc93b1afafa40cacef06f63f9cfdd5b",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy2-smoke-20261015T184335Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/agy2-smoke-20261015T184335Z",
+  "endpoint_budget": "one smoke only; no task tools",
+  "launcher_returncode": 0,
+  "actual_pid": 52883,
+  "launch_stderr_bytes": 0,
+  "entry_sha256": "c31a685bbff88c035a5cc396bf7260cd699664c7716d4dba93b383a5dbdbd43f",
+  "attempt1_result": {
+    "utc": "2026-10-15T18:44:06.011620+00:00",
+    "pid": 52883,
+    "safe_pid_fields": "",
+    "log_bytes": 0,
+    "log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "expected_reply_seen": false,
+    "exact_reply_only": false,
+    "process_present": false
+  },
+  "attempt2_result": {
+    "utc": "2026-10-15T18:44:40.096470+00:00",
+    "pid": 53327,
+    "safe_pid_fields": "",
+    "log_bytes": 14,
+    "log_sha256": "8b0dc3dcff223dc09c12a3b86e2113e53940825b6b851d678d4f22feaa295cbc",
+    "expected_reply_seen": true,
+    "exact_reply_only": true,
+    "process_present": false
+  },
+  "result": "SMOKE_REPLY_VERIFIED",
+  "worker_exit_code": "UNKNOWN (background launcher did not preserve child exit code)"
+}
