@@ -382,3 +382,5 @@
 - T200：裁A最后suffix窄修high44512已派/固定driver就绪；再不过B收口。assembler第二6fixture局部、未独审。0生产RPC/observer停。
 
 - T201：8dfa25ec窄修8行scope过，独立high47898固定driver在跑；runtime未判PASS/失败B收口，observer停。
+
+- T202：controller验收因root driver短hash在suite前退出，0/14；按最后裁决B收口不再修，原raw无损/observer停。assembler独审high51003在跑，0生产RPC。
