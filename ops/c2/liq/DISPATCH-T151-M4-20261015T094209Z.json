@@ -1,0 +1,23 @@
+{
+  "label": "M4-G1-SPARE-SLOT-REAL20-RESUME-R1",
+  "model": "gemini-3.8-flash-medium",
+  "actual_executor_pid": 27925,
+  "wrapper_pid": 27916,
+  "launcher_pid": 27915,
+  "guards": [
+    27939,
+    27940
+  ],
+  "hard_guard_pid": 27941,
+  "deadline_utc": "2026-10-15T10:00:09.659517+00:00",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-real20-20261015T094209Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-real20-20261015T094209Z/evidence-20261015T094209Z",
+  "logs": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-real20-20261015T094209Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/M4-G1-SPARE-SLOT-REAL20-RESUME-R1-20261015T094209Z.md",
+  "worker_rpc_budget": 0,
+  "existing_qualified_n": 5,
+  "existing_heavy_n": null,
+  "target_n": 20,
+  "target_heavy_n": 5,
+  "rule": "user09:39 spare slow-line slots only; reserve fourth for T148 review"
+}

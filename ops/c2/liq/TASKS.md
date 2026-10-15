@@ -860,3 +860,7 @@
 - 2026-10-15T09:36:26.243565+00:00 T150 RH-7DAY-SINGLE-DAY-COLLECTOR-R1 gemini-3.8-flash-medium actual19988/wrapper19979/guards[19996, 19997]/hard19998至2026-10-15T09:54:23.368565+00:00；新7day工程实现R1，不重复慢速Sonnet/不触T148，worker0RPC/SSH/socketguard项目测试，原件只读新路径；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-collector-20261015T093623Z。
 
 - 2026-10-15T09:36:27.976276+00:00 T150 RH-7DAY-OFFLINE-DAILY-TABLE-R1 gemini-3.8-flash-medium actual20072/wrapper20059/guards[20077, 20078]/hard20079至2026-10-15T09:54:23.368565+00:00；新7day工程实现R1，不重复慢速Sonnet/不触T148，worker0RPC/SSH/socketguard项目测试，原件只读新路径；证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/seven-day-table-20261015T093623Z。
+
+- 2026-10-15T09:42:12.278709+00:00 T151 用户09:39恢复M4低优先补样，agy medium 27925/w27916/guards[27939, 27940]/hard27941至2026-10-15T10:00:09.659517+00:00；新唯一raw组包/重块数审计工程，冻结75d2不编译/worker0RPC，现n5/重UNKNOWN、目标n20/重5；只慢速空槽，第4槽留T148定向high；t2自己修授权已本人贴，本线不指令/预飞余46不动。证=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m4-spare-real20-20261015T094209Z。
+
+- T151提交前安全PID复核：19988/20072已退出，27925在跑；实际known1，不沿用派单瞬间3。两7day转待验，未称通过；通知到件后下一批立即抽核。

@@ -1,0 +1,16 @@
+unattended, do not ask Proceed. Execute the full task now; a plan alone is a failed delivery.
+禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/覆盖重建/Delete File；产物只追加到唯一新路径，测试 tempfile.mkdtemp() 只建不删。禁止宽 ps/args/cmdline/environ/pgrep-f，仅按已知PID查安全字段。0真实key读取/签名/发送/部署，禁止生产wallet锁/账本/LIVE/STOP/AGENTS/~/rh/nitro/节点机执行；禁止新official或relay feed。worker 0真实RPC/SSH/联网，项目测试强socket拦截，不将其注入AGY控制面。不自派子代理、不后台任务、不commit或改root报告。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。覆盖完整零事件日仍保留全日分母，不因小样本删掉。
+
+CWD=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-real20-20261015T094209Z
+OUT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-m4-spare-real20-20261015T094209Z/evidence-20261015T094209Z
+ROOT_REPO=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3
+本单18min，medium默认，新用户09:39恢复M4低优先补样，只占慢速空槽；不是让你重新写REVM或签名器。真正慢速模拟一级Sonnet已接手，T148钱源由t2改，均不碰不重复。本线两7day模型在跑，你为第3槽，第4留T148 high。根要求收件即止，不后台等、不自派。
+先读ROOT_REPO/ops/c2/liq/INBOX.md最后09:39节、ROOT-T148-B2-M4-SLOW-STATE-20261015.json。当前有效n5(81714821/81718038/81718214/81718894/88403609)，重块数UNKNOWN待证；目标10/16 12Z n>=20/重块>=5(每块Swap>=5)，p50<=5ms/重块p95<=10ms。同版本冻结release binary 75d2acc30f829c88632f3b0eb937881f298717c81fafc93bbd7c31203d4854e9，AMD Xeon E5-2686v4，不能编译新版本、不节点机执行，不碰真实签名。
+本单只从已取真raw组装更多同75d2可测输入+重块来源审计，不跑真实RPC。真实15块761请求原件在 /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-real15-actual-20261015T072214Z/remote-capture (pre/post/raw/result.json)。已根核的可跑package=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-wire-closeout-20261015T090818Z/pkg，真回放输出在其../remote-results/results；两包N88403609 Qualified/1.676555ms，N88770401 STATE_RANGE_INCOMPLETE未计。旧4包raw父态=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-m4-parent-wired-replay-20261015T061525Z/raw-bundle.json，旧包路径请从小manifest精确查，不递归扫硬盘。
+交付1 INVENTORY.json：明确5个有效块已有连续span/sourceSHA/receipt比对/cacheMiss/slot oracle/是否全链签名(test-only chain0)；每块Swap数只用完整块receipt或同块完整Swap log范围计数，目标tx有5腿≠整块重块证据、packet未包含后续tx不能当完整块；缺原件=>swap_count=null/heavy=null，交至多5条family补取计划，不硬填。
+交付2 在OUT新pkg里沿已有driver/packet adapter对剩余13块以可支持的纯V2或V3/V2混合环路优先先组至少2个额外真实packet(能做更多便做，不能凑数)。读75d2对应解析schema，从已取parent账户/槽字段装prepared_cache；原件absent才UNKNOWN，真实0x0/0x是known值。不默认填0，不借competitor后态倒灌trigger前态，不改tx/receipts/oracle/route金额；prefix套用到trigger为止，Quote在竞品之前，不从块末机会已吃掉推无机会。每行packet/seed/registry逐字段raw请求params/N−1与响应SHA绑定。source_sha256正确重算，注册表真实tx/hash/idx/腿序/方向，USDG raw不得伪WETHwei。未知V3tickRange/实际unsupported则明确reason，不改冻结引擎绕过。缺字段最小补采计划给root，不执行。单响应<=16MiB/0workerRPC与SSH。
+交付3 可根亲起的strict新/data2 runner+源SHA/manifest：复用根严runner nice10/4GiB/oom1000/磁盘85%/900s/0socket；不覆盖原路径/不抹历史账/不吞退出码、不用||true。仅测试key(现有75d2硬编码inert chain0)的离线测速，不真钱构造。测试Python显式PYTHONPATH=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/rh-historical-rebuild-narrow-20261015T074244Z/socket-guard PYTHONDONTWRITEBYTECODE=1；控制面不注入。
+前5min先落inventory和实际raw字段map，最后<=20行REPORT+SOURCE-MANIFEST+原测试stdout/exit。未根实际回放前不得说新有效样本；不报告伪p50。G1结论须同binary且n20/重5；本单只阶段准备。慢速待办或T148需要槽时root可停模型，原件保留。
