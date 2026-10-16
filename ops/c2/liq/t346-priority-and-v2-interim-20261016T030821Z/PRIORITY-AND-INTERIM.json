@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-16T03:08:21.517334+00:00",
+  "instruction_source": "一级本轮裁定",
+  "missing37_priority": "LOW_PAUSED",
+  "collector_reuse": "PROHIBITED",
+  "preserve_collected_data": true,
+  "resume_only_when": "HOOK/V4开工且新写collector",
+  "stagec_v3_owner": "tier1 subagent; no duplicate delegation",
+  "current_worker": 18227,
+  "worker_status": "RUNNING_INTERIM_REVIEW_ONLY",
+  "interim_findings_source_read_rc": 0,
+  "maxblock_rule": "N+8 unchanged; do not adopt reviewer proposed <=64",
+  "deployment": "BLOCKED_PENDING_FINAL_AUDIT_AND_FIXES",
+  "new_chain_rpc": 0,
+  "submit": 0
+}

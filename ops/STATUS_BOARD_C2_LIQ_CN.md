@@ -516,3 +516,5 @@
 - 2026-10-16T03:00:03.302154+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 34890, "routes": 313839, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 313835, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 139482, "transferFrom reverted": 139476, "UniswapV2: K": 34871, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
 
 - 2026-10-16T03:04:52.297316+00:00 T345：历史状态末轮收口，4条新raw同、数据部分收；检查点跳序/冲突根复现，collector禁止复用，quote0/37。不第三审，v2 T341独审继续，旧影子STOP。
+
+- 2026-10-16T03:08:21.517334+00:00 T346：37补采LOW暂缓/collector禁用；主优先v2独审初稿3阻断，根已实核slack与取证覆盖，最终独审/修包待证。v3一级所有不重复，旧影子STOP。
