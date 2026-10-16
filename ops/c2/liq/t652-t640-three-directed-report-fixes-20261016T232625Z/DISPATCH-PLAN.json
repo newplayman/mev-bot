@@ -1,0 +1,21 @@
+{
+  "task": "T652",
+  "parent_task": "T640",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "session_uuid": "01a146d3-3c84-7ee3-9b4c-c95657731837",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t652-t640-exit-output-network-carry-same-author-20261016T232625Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T652-T640-SAME-AUTHOR-OUTPUT-NETWORK-CARRY-INLINE-20261016T232625Z.md",
+  "spec_sha256": "484488119578cf58577ba06a7128e31925d2932540495eeb32cd4fbbe567dbbc",
+  "stage": "WAIT_FOR_T640_NATURAL_EXIT",
+  "zero_rpc_ssh_production": true,
+  "directly_inlined": [
+    "same-trace getOutput",
+    "honest network/attempt failure reporting",
+    "carry_end actual rows/diagnostic_attempts"
+  ],
+  "guard_pid_nonmodel": 14146,
+  "current_author_pid": 1382
+}
