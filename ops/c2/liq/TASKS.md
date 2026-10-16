@@ -2987,3 +2987,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T642 | T595税接口断点仅记录，未派实现 | root按T1K只读设计事实留档 | 2026-10-16T22:52:17.636090+00:00 | ops/c2/liq/t642-t595-tax-breakpoint-design-record-20261016T225217Z；等历史trace后定最小实现，不开泛化研究/不冒资格 |
 
 | T643 | T640同次balanceOf输出addon留档/排队，未冒已消费 | 原sol/high同session01a146d3，未另起模型 | 2026-10-16T22:55:44.230170+00:00 | ops/c2/liq/t643-t640-same-trace-balanceof-exit-output-addon-20261016T225544Z；exit长度32B安全copy+同次关联/UNKNOWN/回滚/61帧新增量，最终验收必核，0RPC |
+
+| T644 | T641真实100MB prefix容量addon已留档/排队待消费 | 原sol/high同session01a146e1；无新模型/远程授权 | 2026-10-16T23:00:09.640400+00:00 | ops/c2/liq/t644-t641-real-prefix-100mb-capacity-addon-20261016T230009Z；100087011B>64MiB，最终需真规模等比例离线证据/明确硬界，不冒实机性能，0RPC/SSH/生产 |

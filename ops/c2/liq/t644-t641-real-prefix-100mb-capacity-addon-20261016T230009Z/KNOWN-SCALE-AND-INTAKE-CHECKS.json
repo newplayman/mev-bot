@@ -1,0 +1,23 @@
+{
+  "stat_source": "T1K actual readonly stat at2026-10-16T22:58:47Z",
+  "source_host": "Ohio live shadow run; no new inspection by this task",
+  "event_bytes": 100087011,
+  "st_dev": 66305,
+  "st_ino": 312382,
+  "producer_journal_bytes": 4799,
+  "old_byte_cap": 67108864,
+  "old_cap_definitely_below_stat": true,
+  "new_cap_policy_values": "author must propose explicit finite byte/line/time bounds and test scale",
+  "source_first10_bytes": 10972066,
+  "source_first10_lines": 6671,
+  "known_wouldsend_intervals_seconds": [
+    7.8,
+    53.9
+  ],
+  "new_source_acquisition_authorized": false,
+  "max_changed_source_test_files": 3,
+  "note_sha256": "acbfe66ae8fdb1803e8a5fe62cecda3e2087fb57393b0b043467723d50fa7ffd",
+  "final_acceptance_requires_evidence": true,
+  "benchmark_synthetic_scale_must_label": true,
+  "rpc_ssh_production_actions": 0
+}

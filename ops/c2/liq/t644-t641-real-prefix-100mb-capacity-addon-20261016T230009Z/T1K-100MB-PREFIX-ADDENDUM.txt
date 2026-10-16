@@ -1,0 +1,5 @@
+T1K22:58:47Z只读stat带来的T641同作者确定容量阻断：实盘run/nodestate-events.jsonl=100087011B，dev66305/ino312382；匹配producer journal4799B。当前max_prefix_bytes64MiB不能启动。此事实不是本作者新远程读取，0生产动作权限不变。
+同作者仅离线把扫描资源策略按实际>=100087011B设计/实测：有限byte/line/time上限须明示且容纳该已知规模，不能只验证11MB/64MiB或把超界自动提帽。资源策略可最小修，资金caps/原300ms/时钟/税接口不可改。扫描内存须有界（分块/逐行限长），prefix审计批量聚合，不对每历史行做fsync；广播前资金intent同步原语不动。真实规模计时需保留命令、dataset字节/行数/SHA、elapsed/peakRSS、固定策略与停止反例，Mac离线不冒Ohio实机性能。
+已有真实first10快照6671行/10972066B，would-send间隔7.8s/53.9s。若无完整100MB本地原件，允许只在新ROOT按既有真实行结构做>=100087011B规模夹具，必须明确SYNTHETIC_SIZE_SCALE、保留源映射/变换说明；不能冒实际生产100MB完整prefix/真实liveclock。若重复生成，注意producer序号/mono有序等schema要求，别造回拨然后mock跳过真实解析。禁止为取100MB新SSH/RPC/改生产日志。
+readiness后同FD追到完整LF/前缀PRE_ADMISSION_UNATTEMPTED/不计20/不reset年龄照旧，后续原mono构造至签前仍300ms。对持续append/半行/byte-line-time超界仍拒，不自动反复recursor跳过延迟候选。readonly有界等候新候选，空转超时NOT_READY不能PASS。
+本条0RPC/SSH/生产，仅离线三源文件原授权内实现评审。最终T641报告须单列承接此实物尺度；缺真实尺度测试不收完整cursor启动可用结论。
