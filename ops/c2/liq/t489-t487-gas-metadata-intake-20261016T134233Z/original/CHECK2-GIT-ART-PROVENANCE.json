@@ -1,0 +1,66 @@
+{
+  "check_id": "CHECK2_GIT_ART_PROVENANCE",
+  "status": "PASS",
+  "art_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+  "art_commit_type": "commit",
+  "art_review_relative_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+  "art_review_blob_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+  "expected_review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+  "exact_byte_match_committed_to_local": true,
+  "commit_files_count": 7,
+  "commit_files": [
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/FINALIZE-INSTRUCTION.original.json",
+      "git_blob_sha256": "e9d4ebe6dcf6e99bdc0b1ec863b53281ad79a4dd17a027b04aab5086a8cd836e",
+      "local_sha256": "e9d4ebe6dcf6e99bdc0b1ec863b53281ad79a4dd17a027b04aab5086a8cd836e",
+      "exact_byte_match": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+      "git_blob_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+      "local_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+      "exact_byte_match": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/README.md",
+      "git_blob_sha256": "7e9ee192b9e7d2572808a9ef4ea86292e6f5d644ae20f1703ac2ea1e9c9df54d",
+      "local_sha256": "7e9ee192b9e7d2572808a9ef4ea86292e6f5d644ae20f1703ac2ea1e9c9df54d",
+      "exact_byte_match": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-dispatch.json",
+      "git_blob_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+      "local_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+      "exact_byte_match": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-output.json",
+      "git_blob_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+      "local_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+      "exact_byte_match": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/original-dispatch.json",
+      "git_blob_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+      "local_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+      "exact_byte_match": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/overall-review-REJECT.original.json",
+      "git_blob_sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "local_sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "exact_byte_match": true
+    }
+  ],
+  "dispatch_consistency": {
+    "executor_pid": 21491,
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "executor_dispatch_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+    "original_dispatch_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+    "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+    "reloaded_and_matched": true,
+    "reviewer_alive_not_required": true,
+    "test_pid_borrowed": false
+  }
+}

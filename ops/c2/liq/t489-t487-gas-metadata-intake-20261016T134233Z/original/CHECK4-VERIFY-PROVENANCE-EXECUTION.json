@@ -1,0 +1,40 @@
+{
+  "check_id": "CHECK4_VERIFY_PROVENANCE_EXECUTION",
+  "status": "PASS",
+  "candidate_create_entrypoint_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "candidate_early_smoke_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+  "function": "verify_review_provenance",
+  "rpc_count": 0,
+  "socket_blocked": true,
+  "native_ledger_loaded": false,
+  "role_provenance_verification": {
+    "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+    "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+    "review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 21491,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-dispatch.json",
+    "executor_dispatch_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-output.json",
+    "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c"
+  },
+  "material_stage_provenance_verification": {
+    "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+    "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+    "review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 21491,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t486-gas-material-final-20261016T132830Z/stage/gas-review/executor-dispatch.json",
+    "executor_dispatch_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t486-gas-material-final-20261016T132830Z/stage/gas-review/executor-output.json",
+    "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c"
+  },
+  "entrypoint_movement_dependency_check": {
+    "early_smoke_sha256_matched": true,
+    "create_entrypoint_sha256_matched": true,
+    "gas_rules_sha256_matched": true,
+    "dependency_mutation_detected": false
+  }
+}

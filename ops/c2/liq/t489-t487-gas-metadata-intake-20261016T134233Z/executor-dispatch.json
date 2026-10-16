@@ -1,0 +1,18 @@
+{
+  "task": "T487",
+  "business_task": "T486 gas component actual ART metadata independent review",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t487-gas-metadata-independent-20261016T132918Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t487-gas-metadata-independent-20261016T132918Z/evidence-t487-20261016T132918Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t487-gas-metadata-independent-20261016T132918Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T487-GAS-METADATA-INDEPENDENT-20261016T132918Z.md",
+  "spec_sha256": "8bec02587e79a5972145aa8fac7ffb948c1bea87f8dd6a67655c184fc3d57b0e",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t487-gas-metadata-independent-20261016T132918Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 50261,
+  "start_utc": "2026-10-16T13:29:22.113652+00:00"
+}

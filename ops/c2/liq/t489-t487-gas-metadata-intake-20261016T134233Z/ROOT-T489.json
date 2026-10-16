@@ -1,0 +1,135 @@
+{
+  "task": "T489",
+  "verdict": "ACCEPT_GAS_METADATA_COMPONENT_ONLY",
+  "review_sha256": "b0f5ea02d67e194bdf0f5e46e45345d020921a7307a6c3031388019b3f5f3b13",
+  "source_delivery_hashes": [
+    {
+      "path": "CHECK1-EXECUTOR-OUTPUT-VERDICT.json",
+      "expected": "d3ddd36e40d209ed8804d0544b27cdc31823efde32b6f06a213ae4b086f06d20",
+      "actual": "d3ddd36e40d209ed8804d0544b27cdc31823efde32b6f06a213ae4b086f06d20",
+      "match": true
+    },
+    {
+      "path": "CHECK2-GIT-ART-PROVENANCE.json",
+      "expected": "9a5e7f9f63c10ada3e15eda2cb88f247132d5ecbec3feac6d0bc75d8694edc9d",
+      "actual": "9a5e7f9f63c10ada3e15eda2cb88f247132d5ecbec3feac6d0bc75d8694edc9d",
+      "match": true
+    },
+    {
+      "path": "CHECK3-GAS-PLAN-DIFF.json",
+      "expected": "da789911f5ecb07d3223b17b82adf38f65354b4e14c55aa6ecae0ea2520f2411",
+      "actual": "da789911f5ecb07d3223b17b82adf38f65354b4e14c55aa6ecae0ea2520f2411",
+      "match": true
+    },
+    {
+      "path": "CHECK4-VERIFY-PROVENANCE-EXECUTION.json",
+      "expected": "b06f75c1fe931e4db490501071146328b30d8ca435d3d0ab21f3b27d7f3341b9",
+      "actual": "b06f75c1fe931e4db490501071146328b30d8ca435d3d0ab21f3b27d7f3341b9",
+      "match": true
+    },
+    {
+      "path": "CHECK5-METADATA-SCOPE-BOUNDARY.json",
+      "expected": "a3d63e27ae8884808d1736297580148d79c6975ebb2e4c07dd97ad8aa2c7ed93",
+      "actual": "a3d63e27ae8884808d1736297580148d79c6975ebb2e4c07dd97ad8aa2c7ed93",
+      "match": true
+    },
+    {
+      "path": "COMMAND-RUN-LOGS.json",
+      "expected": "b36e1e11358e2171004ea7fd9e028ac94a05939f85da34280f414d2b33610403",
+      "actual": "b36e1e11358e2171004ea7fd9e028ac94a05939f85da34280f414d2b33610403",
+      "match": true
+    },
+    {
+      "path": "DELIVERABLES.json",
+      "expected": "1a45229faf43743e2ac8f774f9933587497e6d4bd26a359667b873ec7dd7702e",
+      "actual": "d7855b48f4b50de84b538f50c944db76c288b26e792ab93e14508a09fdb6edd7",
+      "match": false
+    },
+    {
+      "path": "REPORT.md",
+      "expected": "7cd3d803957038cacdff967a8f334f0f05cb7b4d8046fb6526cbb8b1c1c91247",
+      "actual": "7cd3d803957038cacdff967a8f334f0f05cb7b4d8046fb6526cbb8b1c1c91247",
+      "match": true
+    },
+    {
+      "path": "review.json",
+      "expected": "b0f5ea02d67e194bdf0f5e46e45345d020921a7307a6c3031388019b3f5f3b13",
+      "actual": "b0f5ea02d67e194bdf0f5e46e45345d020921a7307a6c3031388019b3f5f3b13",
+      "match": true
+    }
+  ],
+  "git_blob_checks": [
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/FINALIZE-INSTRUCTION.original.json",
+      "sha256": "e9d4ebe6dcf6e99bdc0b1ec863b53281ad79a4dd17a027b04aab5086a8cd836e",
+      "committed_and_local_equal": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+      "sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+      "committed_and_local_equal": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/README.md",
+      "sha256": "7e9ee192b9e7d2572808a9ef4ea86292e6f5d644ae20f1703ac2ea1e9c9df54d",
+      "committed_and_local_equal": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-dispatch.json",
+      "sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+      "committed_and_local_equal": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-output.json",
+      "sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+      "committed_and_local_equal": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/original-dispatch.json",
+      "sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+      "committed_and_local_equal": true
+    },
+    {
+      "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/overall-review-REJECT.original.json",
+      "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "committed_and_local_equal": true
+    }
+  ],
+  "plan_diff_keys": [
+    "gas_bound_review_sha256",
+    "art_git_commit",
+    "candidate_source_sha256",
+    "art_review_path"
+  ],
+  "gas_rules_unchanged": true,
+  "root_provenance_spotcheck": {
+    "result": "PASS",
+    "function": "frozen verify_review_provenance",
+    "create_source_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+    "proof": {
+      "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+      "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+      "review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+      "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+      "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+      "executor_pid": 21491,
+      "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t486-gas-material-final-20261016T132830Z/stage/gas-review/executor-dispatch.json",
+      "executor_dispatch_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+      "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t486-gas-material-final-20261016T132830Z/stage/gas-review/executor-output.json",
+      "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c"
+    },
+    "network_attempts": [],
+    "rpc": 0,
+    "key_reads": 0,
+    "production_ledger_reads": 0,
+    "production_writes": 0
+  },
+  "evidence_limits": [
+    "Worker CHECK4 claims verifier PASS but command log contains git commands only; C2 separate spotcheck supplies captured invocation.",
+    "Original listing DELIVERABLES.json SHA mismatch: rejected as hash index; original preserved. Eight other indexed files including review, checks and raw commands match. New C2 actual hash index is independent and does not rewrite author index."
+  ],
+  "t488_status": "IN_FLIGHT",
+  "production_qualification": "NOT_GRANTED",
+  "final18": "PENDING_T488"
+}

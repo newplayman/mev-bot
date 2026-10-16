@@ -1,0 +1,10 @@
+{
+  "check_id": "CHECK5_METADATA_SCOPE_BOUNDARY",
+  "status": "PASS",
+  "verdict": "ACCEPT",
+  "component_only": true,
+  "production_qualification_granted": false,
+  "final_18_keys_passed": false,
+  "c2_material_modified": false,
+  "all_checks_verified": true
+}

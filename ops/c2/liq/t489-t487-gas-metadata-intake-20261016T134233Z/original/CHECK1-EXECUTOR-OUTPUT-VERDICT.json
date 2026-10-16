@@ -1,0 +1,52 @@
+{
+  "check_id": "CHECK1_EXECUTOR_OUTPUT_VERDICT",
+  "status": "PASS",
+  "executor_output_role_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+  "executor_output_material_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+  "expected_executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+  "exact_match": true,
+  "gas_code_verdict": "ACCEPT",
+  "checks_count": 6,
+  "checks": [
+    {
+      "basis": "Only ABI-verified exact zero tuple is accepted as verified_explicit_zero; positive L1 requires matching latest header base fee.",
+      "id": "G1_ZERO_L1",
+      "source": "early_smoke.py:319-327",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Evidence pins includes_intrinsic; all-in is simulated gas plus L1; upper bound exactly 120000; no second intrinsic addition; calldata intrinsic is independently recomputed.",
+      "id": "G2_INTRINSIC_AND_UPPER",
+      "source": "early_smoke.py:288-294,328-334",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Gas limit is ceil(upper*1.3); final max fee is capped at 3*latest base fee and cannot fall below latest base fee or exceed prepared max fee.",
+      "id": "G3_GAS_LIMIT_AND_MAX_FEE",
+      "source": "early_smoke.py:330-332,403-415",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Final cost is actual signer-bound transaction gas multiplied by actual maxFeePerGas; the fields must equal the validated gas plan, base fee must be <= actual max fee, and final cost is checked against reserve, stage/smoke/day/envelope caps and cumulative budgets.",
+      "id": "G4_ACTUAL_SIGNED_TRANSACTION_COST",
+      "source": "early_smoke.py:467-486",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Fresh latest/pending nonce and balance must match; final balance must cover native floor plus actual final cost; canonical head and freshness are checked.",
+      "id": "G5_BALANCE_NONCE_AND_FLOOR",
+      "source": "early_smoke.py:418-434,487-492",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Final sign gate and final-sign-gate evidence precede signer_factory. T472/T238 offline regressions passed: +0.6%, +1%, base fee above actual signed max fee, and cost above cap.",
+      "id": "G6_SIGNER_ORDER_AND_COUNTEREXAMPLES",
+      "source": "early_smoke.py:589-609; tests/test_t472_cost_terminal.py:276-291",
+      "verdict": "ACCEPT"
+    }
+  ],
+  "overall_review_sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+  "overall_verdict": "REJECT",
+  "overall_verdict_preserved_reject": true,
+  "boundary_rule": "Component packaging finalizes truthful provenance and gas verdict only; source/caps/rules unchanged; terminal append qualification NOT granted"
+}

@@ -1,0 +1,163 @@
+{
+  "schema": "t487-gas-metadata-independent-review/v1",
+  "task_id": "T487",
+  "role": "independent_review_gas_metadata",
+  "verdict": "ACCEPT",
+  "verdict_scope": "GasPlan metadata component independent verification only",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "code_reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "metadata_reviewer": "agy2 gemini-3.8-flash/high\u68631\u7b2c1\u6b21",
+  "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+  "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+  "gas_bound_review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+  "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "candidate_source_sha256": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+  },
+  "frozen_inputs": {
+    "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "cross_sender_ledger_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+  },
+  "overall_entrypoint_review": {
+    "verdict": "REJECT",
+    "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+    "path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/overall-review-REJECT.original.json",
+    "unchanged": true
+  },
+  "production_qualification_status": "NOT_GRANTED",
+  "final_18_keys_status": "PENDING_RECALCULATION_WITH_NEXT_ENTRYPOINT_MANIFEST",
+  "production_actions": {
+    "keys": 0,
+    "ledger_reads": 0,
+    "ledger_writes": 0,
+    "locks": 0,
+    "network": 0,
+    "rpc": 0,
+    "signatures": 0,
+    "submissions": 0
+  },
+  "checks": {
+    "check1_executor_output_and_verdicts": {
+      "status": "PASS",
+      "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+      "checks_count": 6,
+      "all_checks_accept": true,
+      "overall_verdict_preserved": "REJECT"
+    },
+    "check2_git_art_cat_file_provenance": {
+      "status": "PASS",
+      "art_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+      "review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+      "exact_byte_match": true,
+      "commit_files_count": 7,
+      "dispatch_consistency": true
+    },
+    "check3_gas_plan_rules_and_diff": {
+      "status": "PASS",
+      "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+      "gas_rules_canonical_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+      "gas_rules_identical": true,
+      "frozen_inputs_unchanged": true,
+      "diff_keys": [
+        "art_git_commit",
+        "art_review_path",
+        "candidate_source_sha256",
+        "gas_bound_review_sha256"
+      ],
+      "old_19a1_replaced": true
+    },
+    "check4_zero_rpc_verify_review_provenance": {
+      "status": "PASS",
+      "function": "verify_review_provenance",
+      "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "rpc_count": 0,
+      "socket_blocked": true,
+      "role_verified": true,
+      "material_verified": true
+    },
+    "check5_metadata_boundary_and_scope": {
+      "status": "PASS",
+      "verdict": "ACCEPT",
+      "scope_strictly_metadata": true,
+      "production_qualification_granted": false,
+      "final_18_keys_passed": false
+    }
+  },
+  "commands_summary": [
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" log -n 1 4711117525ec946be0349f404ba22f9d17853efa --stat",
+      "exit_code": 0,
+      "stdout_length": 692,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file -t 4711117525ec946be0349f404ba22f9d17853efa",
+      "exit_code": 0,
+      "stdout_length": 7,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+      "exit_code": 0,
+      "stdout_length": 1482,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" diff-tree --no-commit-id --name-only -r 4711117525ec946be0349f404ba22f9d17853efa",
+      "exit_code": 0,
+      "stdout_length": 548,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/FINALIZE-INSTRUCTION.original.json",
+      "exit_code": 0,
+      "stdout_length": 2056,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+      "exit_code": 0,
+      "stdout_length": 1482,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/README.md",
+      "exit_code": 0,
+      "stdout_length": 494,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-dispatch.json",
+      "exit_code": 0,
+      "stdout_length": 574,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/executor-output.json",
+      "exit_code": 0,
+      "stdout_length": 6525,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/original-dispatch.json",
+      "exit_code": 0,
+      "stdout_length": 1229,
+      "stderr_length": 0
+    },
+    {
+      "command": "git -C \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3\" cat-file blob 4711117525ec946be0349f404ba22f9d17853efa:ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/overall-review-REJECT.original.json",
+      "exit_code": 0,
+      "stdout_length": 13631,
+      "stderr_length": 0
+    }
+  ],
+  "scope_limitations": [
+    "Component metadata review only; does not qualify terminal entrypoint or production append.",
+    "Overall entrypoint review REJECT remains unmodified in original state.",
+    "18 main bindings cannot be certified until re-evaluated against the upcoming entrypoint manifest.",
+    "All sockets blocked; 0 RPC, 0 native ledger loads, 0 wallet locks, 0 signatures."
+  ]
+}

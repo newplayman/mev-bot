@@ -1,0 +1,17 @@
+{
+  "task": "T487",
+  "out_directory": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t487-gas-metadata-independent-20261016T132918Z/evidence-t487-20261016T132918Z",
+  "created_files_count": 10,
+  "created_files": [
+    "CHECK1-EXECUTOR-OUTPUT-VERDICT.json",
+    "CHECK2-GIT-ART-PROVENANCE.json",
+    "CHECK3-GAS-PLAN-DIFF.json",
+    "CHECK4-VERIFY-PROVENANCE-EXECUTION.json",
+    "CHECK5-METADATA-SCOPE-BOUNDARY.json",
+    "COMMAND-RUN-LOGS.json",
+    "DELIVERABLES.json",
+    "EVIDENCE-SHA256.txt",
+    "REPORT.md",
+    "review.json"
+  ]
+}

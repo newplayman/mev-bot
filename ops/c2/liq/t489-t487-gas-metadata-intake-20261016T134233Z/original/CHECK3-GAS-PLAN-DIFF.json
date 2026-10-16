@@ -1,0 +1,49 @@
+{
+  "check_id": "CHECK3_GAS_PLAN_DIFF",
+  "status": "PASS",
+  "new_gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+  "old_gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "candidate_source_sha256": {
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+  },
+  "gas_rules_canonical_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "gas_rules_100_percent_identical": true,
+  "frozen_inputs_sha256": {
+    "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "cross_sender_ledger_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+  },
+  "frozen_inputs_unchanged": true,
+  "plan_diff_keys": [
+    "art_git_commit",
+    "art_review_path",
+    "candidate_source_sha256",
+    "gas_bound_review_sha256"
+  ],
+  "plan_diffs": {
+    "art_git_commit": {
+      "old": "3a34f852c3406c428a68a24d7e18fef1c7e52f57",
+      "new": "4711117525ec946be0349f404ba22f9d17853efa"
+    },
+    "art_review_path": {
+      "old": "ops/c2/liq/t404-smoke-gas-root-accepted-20261016T075939Z/GAS-BOUND-REVIEW.json",
+      "new": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json"
+    },
+    "candidate_source_sha256": {
+      "old": {
+        "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+      },
+      "new": {
+        "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+      }
+    },
+    "gas_bound_review_sha256": {
+      "old": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+      "new": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12"
+    }
+  },
+  "old_19a1_opinion_disallowed_and_replaced": true
+}
