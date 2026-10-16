@@ -1,0 +1,16 @@
+{
+  "task": "T665",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "fresh_session": true,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t651-t650-merged-capacity-linux-c4-clock-same-author-20261016T232251Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t665-cursor-batch-window-bounded-headroom-luna-high-20261016T235856Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T665-CURSOR-2GIB-2M-LINES-10S-DIRECT-CONSUMPTION-20261016T235856Z.md",
+  "spec_sha256": "43f1dc1baee300cf2a280fddc200524244f0ae12a88266d3c59420f70ed083d6",
+  "stage": "WAIT_T651_NATURAL_EXIT_THEN_RESOURCE_POLICY_ONLY",
+  "zero_rpc_ssh_production": true,
+  "guard_pid_nonmodel": 35792,
+  "old_actual_pid": 25558,
+  "queue_not_proof_consumed": true
+}
