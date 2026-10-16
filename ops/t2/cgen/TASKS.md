@@ -604,3 +604,6 @@
 - T358 [ESCALATE-INPUT-BLOCKED/PARTIAL] 2026-10-16T13:16:23.411858+00:00 T35715520实1202.61s部分输入审计/无回放；root核15组旧raw仅492storage/两候选块及N−1/4池与2池，非完整图，三档全UNKNOWN。首版缺口矩阵已落，等现成全状态路径或一级另裁有界录制；不盲重派、不RPC、不碰实盘2463797，执行器0。
 
 - T359 [IN-PROGRESS] 2026-10-16T13:22:42.750549+00:00 T1J13:17新批唯一家庭archive8547、≤100截断块/N末态touched+邻接/2M逻辑读/批50rps/AMD8GB；tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID41152 retained83798 1200s双wake先工具compile+mock，root验即按已批直接真实8块首版/同账扩至≤100；16Z目标，不碰实盘/Ohio/feed，Base冻结。
+
+- T359 [PARTIAL-REJECT-CAPTURE-ADMISSION] 2026-10-16T13:48:25.983117+00:00 41152截止1202.56s/源与bin保留；root3CLI均0但101人为panic，File::create/rps/ledger准入缺口；真实RPC0。详T360。
+- T361 [IN-PROGRESS] 2026-10-16T13:48:25.983117+00:00 同任务tier1/agy2/gemini-3.8-flash/effort high/attempt2 PID63602 retained53802/900s双wake；补边界/真实CLI/COMMANDS，worker0RPC，root验后按原批起8块。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t361-bounded-state-quality2-ptusefc4
