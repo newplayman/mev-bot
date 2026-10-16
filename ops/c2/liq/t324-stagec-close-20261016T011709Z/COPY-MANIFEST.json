@@ -1,0 +1,14 @@
+{
+  "raw/summary.json": "362eacb39f5127ccf873cdf02869a62e229eb8d6614ea32d90250b3615389e4e",
+  "raw/rollup.jsonl": "b24f85bda72a8f0d5911e5105fbbb791e6b9ad30d05f59218d63ab227344fadf",
+  "raw/audits.jsonl": "bd88eb572facde099a865aa1418ccb53ee42554d58d95e521ed296cc039cc0fe",
+  "raw/events.jsonl": "9c3eab3ca3effb748320229b666fce9731b87de421710863b7d9b0ab638995c7",
+  "raw/shadow-would-send-journal.jsonl": "45e8bc0bb0ac08d02e435e6cc115b4e0522aeb42ca2e21467b6e8d663f90aacf",
+  "derived/diff-context.jsonl": "25b0fc21eb3e70bfd1d490f519a7520ce7c56da9a3a504c3593526ed2d157a61",
+  "derived/RUN-SUMMARY.json": "c7ec3f22a9a00f2d2cc2933aadea1da9fe1c64506269fd14860ac647a0e9ecd2",
+  "derived/would-send-events.verbatim.jsonl": "9a8f932ff355d406dbab8608b0d9d48db4d9e3a009b09975d8e198d5223d7e5f",
+  "derived/all-diff-events.verbatim.jsonl": "2736baedb915ccc406ac93e3ed089b207c4932f12f1094eb3348edf22daf97c2",
+  "derived/related-blocks.json": "a31f1ab4e9821c56ada012826a95858ae093d46986d85fb1bbbc88eeedd2892b",
+  "derived/all-diff-audits.verbatim.jsonl": "406bce80312084816919125b234c72260ddfa0dbc1533cebc6ca592997788f3f",
+  "derived/three-consecutive.json": "678aa642c2488fa9835e37ef16d81a61032db8883a960a77221f6a1a9e526772"
+}

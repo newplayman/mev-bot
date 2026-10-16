@@ -10,3 +10,5 @@
 - 证据ops/c2/liq/t312-stagec-first-live-20261016T003344Z；本次无真钱，准确度≤1%/无>10%未解释离群与税证齐新增真钱闸仍未过。
 
 - 固定440s数字对应FIXED-003344-SNAPSHOT.json（原监护00:33:44逐行提取）；FIRST-LIVE-SNAPSHOT.json是入收据时另一最新截面，时间不同，不能混为同截面。
+
+2026-10-16T01:30:26.164907+00:00 收口：三连DIFF正确STOP，实际进程结束/0连接，最终29329事件/4dirty would/0提交，dropped0已由summary证；全原件AMD新/data2/liq-g2-stagec-stopped-20261016T011709Z，详REPORT-T324，不重启。

@@ -1216,3 +1216,7 @@
 - 2026-10-16T01:09:55.280954+00:00 T322：新scope真实pool-executor税证据档1第1次 agy2 gemini-3.8-flash effort high actual51308，spec1b736babe72209120e993117ea9b62a63fda8f09aeaf06d83413e8a68b4d3d2a，家庭共享5HTTP/s，真实小样本先验。当前4在跑(27863/45622/48682/51308)，真实套利税闸未过不发。
 
 - 2026-10-16T01:14:01.346702+00:00 T320/T323：T320 R2事件解码收，绑定五变异均假绿/两local=exact写死，业务agy已2不达标；按用户v3第二档gpt-6-luna effort xhigh第1次 actual55737，spec515c25b877dd8e5692d98edb96d1cece39d630cbb9ee84a2d760dd1dfdb46375，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z；0联网/0签发/0实时链改动。模板首段gemini身份遗留不当执行证，真实命令gpt6luna xhigh钉死。当前4在途27863/48682/51308/55737。
+
+- 2026-10-16T01:30:26.164907+00:00 T324：01:14:30三连89679692/693/694命中仅本run STOP，实际exit STOP_file/9642=0，事件29329/候选98/Profit94/would4dirty0control/0submit，audit190/28179；全190DIFF原行+冷ctx/64.9MB完整原件已到AMD新/data2/liq-g2-stagec-stopped-20261016T011709Z，12SHA0差，另9家庭RPC三全块/回执hash全同(含3internal共107tx)。原作者修复由一级派，本线不重启不重复派。
+
+- 2026-10-16T01:30:26.164907+00:00 T325/T321：原R2 7SHA/根13tests0收组件；root在新副本只把recv前两行时标移到recv后，新SHAe4c5596f8b9e05a626ba4b0576a3e0e739c3cb3d456749483e5c09d69f3acdb4，同13tests0，未部署。实际feed停后1h实验BLOCKED，无WS新连；依赖阻断不计质量失败，待一级修复流程，禁止为采样重启旧影子。

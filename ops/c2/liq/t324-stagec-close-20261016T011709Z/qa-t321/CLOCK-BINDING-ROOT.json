@@ -1,0 +1,12 @@
+{
+  "actual_frozen_source": "g2_live_ws.rs recv_monotonic_ns feeds g2_live.rs LiveRaw via metadata",
+  "files": {
+    "g2_live.rs": "4def458b5d544669c5e4d26e6fc30ce22567352b89e2840676e1a85d46cddf3f",
+    "g2_live_ws.rs": "cd132ca4c5e13b6cb763ad4fe4c9c7c78d99c4832e4b11cd5301118c9785f599"
+  },
+  "source_lines": "g2_live_ws.rs:107-119 cfg not macos CLOCK_MONOTONIC; g2_live.rs:363 metadata recv_monotonic_ns -> LiveRaw.recv_mono_ns",
+  "linux_clock_compatible": true,
+  "candidate_clock_proof_qualification": "candidate report references older rust_liq_feed, this root sidecar pins actual G2 source without editing candidate",
+  "remaining_issue": "R2 captures clock BEFORE recv at407-411 contrary to after-recv claim; pre-call timing bias unmeasured. Future start must correct label or minimal timestamp placement and rerun same tests; no live data accepted",
+  "live_status": "BLOCKED_SHADOW_STOP_NO_FEED_INPUT; no WS opened; external dependency stop is not counted as execution quality failure"
+}

@@ -1,0 +1,30 @@
+[
+  {
+    "path": "tools/t317_newheads/t317_collector.py",
+    "match": true
+  },
+  {
+    "path": "tools/t317_newheads/test_t317_collector.py",
+    "match": true
+  },
+  {
+    "path": "tools/t317_newheads/deploy_commands.sh",
+    "match": true
+  },
+  {
+    "path": "evidence-20261016T010205Z/DEPLOY-AND-STOP-CMDS.md",
+    "match": true
+  },
+  {
+    "path": "evidence-20261016T010205Z/LOCAL-TEST-STDOUT.txt",
+    "match": true
+  },
+  {
+    "path": "evidence-20261016T010205Z/REMOTE-PRECHECK-READONLY.json",
+    "match": true
+  },
+  {
+    "path": "evidence-20261016T010205Z/REPORT.md",
+    "match": true
+  }
+]

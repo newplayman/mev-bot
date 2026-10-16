@@ -1,0 +1,7 @@
+{
+  "original_sha256": "bc3521cf23d0302a754a0176a46e707aab91d97e0006c14adc8786a326318988",
+  "root_source_sha256": "e4c5596f8b9e05a626ba4b0576a3e0e739c3cb3d456749483e5c09d69f3acdb4",
+  "change_scope": "only move monotonic/wall capture to immediately after socket.recv, no source overwrite, no network connection, no code deployed",
+  "tests_exit": 0,
+  "remaining_live_status": "BLOCKED_NO_RUNNING_FEED_SOURCE; do not restart shadow or create new feed"
+}

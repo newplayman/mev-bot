@@ -1,0 +1,8 @@
+{
+  "warm_n": 514,
+  "warm_zero_txs": 0,
+  "warm_nonzero_txs": 514,
+  "cold_n": 27650,
+  "cold_zero_txs": 0,
+  "note": "warm steady latency is conditional on no cold reads; not comparable as unbiased full traffic latency; allwarm n_txs included, no filtering on latency"
+}

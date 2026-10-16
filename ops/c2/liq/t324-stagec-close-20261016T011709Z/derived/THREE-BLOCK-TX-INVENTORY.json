@@ -1,0 +1,1107 @@
+[
+  {
+    "N": 89679692,
+    "hash": "0x1337477d1b7d70ef2a07b7f2c3c4e3cf3972a2b91a225d28e3d4ed734afb30d3",
+    "parentHash": "0x85827b2370e71d89055a32c902cc098914ad9c06aa2e7457d2971ba82e40c89a",
+    "timestamp": "0x6ad17a65",
+    "feed_n_txs": 4,
+    "node_transaction_count": 5,
+    "transactions": [
+      {
+        "index": 0,
+        "tx_hash": "0x61f0c5749a51386ddd3c128f0fe451d4621993adb577fc7173bd06f8729bcb52",
+        "type": "0x6a",
+        "from": "0x00000000000000000000000000000000000a4b05",
+        "to": "0x00000000000000000000000000000000000a4b05",
+        "status": "0x1",
+        "gasUsed": "0x0",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 1,
+        "tx_hash": "0x57e55cff28148ef9d0098f19ce1d6b9e0663d6690b0f5e0a31aeb0f07b1122b2",
+        "type": "0x2",
+        "from": "0xb2cff2499cbec96ba65e2459e36323ce0329d077",
+        "to": "0x8876789976decbfcbbbe364623c63652db8c0904",
+        "status": "0x1",
+        "gasUsed": "0x19834",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 2,
+        "tx_hash": "0x0b97a8d4969da8c28ec2fa1c22df2412bf205889f9d43cdb26aae46667a4377a",
+        "type": "0x2",
+        "from": "0x99914a989cd4b0c38656d9312ae965355a009c26",
+        "to": "0x0000000000000068f116a894984e2db1123eb395",
+        "status": "0x1",
+        "gasUsed": "0xe662",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 3,
+        "tx_hash": "0x829aef0b5ef47d00c8a60fde6bafe911c0d9f7153a8bdfb8e132f07c72aee940",
+        "type": "0x0",
+        "from": "0x5803ab82b0fecca8f5c17b9e69e0c4d2c130efef",
+        "to": "0xdfebf31fc725a253a47588672be02f75afc7229d",
+        "status": "0x1",
+        "gasUsed": "0xb74c",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 4,
+        "tx_hash": "0xe306cca86807830157839becaec983a35e7421e325805d764ecc2007b13c5f86",
+        "type": "0x2",
+        "from": "0x43370606d17d51d3c34c2319c5f8f1411e18a4ab",
+        "to": "0x4337084d9e255ff0702461cf8895ce9e3b5ff108",
+        "status": "0x1",
+        "gasUsed": "0x373176",
+        "tracked_pool_log_emitters": []
+      }
+    ],
+    "root_cause_status": "UNDETERMINED_original_author_to_trace; log emitters are context not causation"
+  },
+  {
+    "N": 89679693,
+    "hash": "0x97430bc8da759570888a36abdadcc4274fa83ec0e103233e34f996fa4c78d833",
+    "parentHash": "0x1337477d1b7d70ef2a07b7f2c3c4e3cf3972a2b91a225d28e3d4ed734afb30d3",
+    "timestamp": "0x6ad17a65",
+    "feed_n_txs": 74,
+    "node_transaction_count": 75,
+    "transactions": [
+      {
+        "index": 0,
+        "tx_hash": "0x4f54888596b67117696f2eab6bcb2ea2d3ca25f4cda76c49655e5c21df31fdd1",
+        "type": "0x6a",
+        "from": "0x00000000000000000000000000000000000a4b05",
+        "to": "0x00000000000000000000000000000000000a4b05",
+        "status": "0x1",
+        "gasUsed": "0x0",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 1,
+        "tx_hash": "0x85c8e89aeaa443e820cf04cb451a13cd68ca4e589adddfcaf4aaaedd0890236d",
+        "type": "0x2",
+        "from": "0x69ce7bc19e5e510ef02b22fce330f4af86d0323d",
+        "to": "0x69ce7bc19e5e510ef02b22fce330f4af86d0323d",
+        "status": "0x1",
+        "gasUsed": "0x5208",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 2,
+        "tx_hash": "0x3ef7bf468fedd3e375141b1c58d226000b7327b9f6cef95d75aef6a461409ce3",
+        "type": "0x2",
+        "from": "0xf2bc4732a3a5731866648c07c35321ec8b8871a2",
+        "to": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+        "status": "0x1",
+        "gasUsed": "0x5d65b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 3,
+        "tx_hash": "0x4d262c3151717155e4a07306db0d2dabffe33560679fcc1364c49f75ac2fec2b",
+        "type": "0x2",
+        "from": "0xd83e60d273fd0cb3b05c2611db940fecb7b6ca64",
+        "to": "0x0a09e9e9d3e2b06e2a8957f73c356b2e8b77a4cd",
+        "status": "0x0",
+        "gasUsed": "0x1cb91",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 4,
+        "tx_hash": "0x7e8f1378df3ebfa973e5e6f933d51832c62cc1b2b7db6b4ebed1502061c7b433",
+        "type": "0x0",
+        "from": "0x000000008c4d37546535214ecd4b0c3f381478a1",
+        "to": "0xb055000002f047f2dfb8599cfafbd9c6d05977bd",
+        "status": "0x0",
+        "gasUsed": "0x28935",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 5,
+        "tx_hash": "0xdc0b269c7e90f94c32d037020c5bfaf9cc2dfdbf09804a7b377b5ff96b372fdb",
+        "type": "0x2",
+        "from": "0xdea2ef97dcd19939961012fd5146a678b0b6a379",
+        "to": "0x28b3bb38b551646c31220ee7424648a455878982",
+        "status": "0x1",
+        "gasUsed": "0xc996",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 6,
+        "tx_hash": "0x1bab4015ceb10a7a0c677dac971d5aa9a909e2973d81853a4bfcc5abc47fd491",
+        "type": "0x2",
+        "from": "0x97c013779b7b895689c00d270c81ee0621e91495",
+        "to": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+        "status": "0x0",
+        "gasUsed": "0x1a22a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 7,
+        "tx_hash": "0xf82f44e553f0abe5212e7b3c0dc0124d9ee3c0cfe9da80c90265d7f6e6ee6733",
+        "type": "0x2",
+        "from": "0xbc32dca6288512b7c504779f021d40add971a3d1",
+        "to": "0x7933d7cd4a1ff3bf2acfaadf87554281b1349e4e",
+        "status": "0x1",
+        "gasUsed": "0x92f9f",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 8,
+        "tx_hash": "0xc7ee3e0b05b2a6ac402ca1dbb0459e182e56868ab51d9656a25f7ed111f6eb9a",
+        "type": "0x0",
+        "from": "0x0000000009445b9000a3ac4aa2a984e25c111b20",
+        "to": "0xb055000002f047f2dfb8599cfafbd9c6d05977bd",
+        "status": "0x1",
+        "gasUsed": "0x5f75a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 9,
+        "tx_hash": "0x85ce063f77f69e9712ef72836bd6aeeb508015fdc3dfab57fc1eec8088899727",
+        "type": "0x0",
+        "from": "0x0000000078a58b8c350632fbd500f8ae13eebf4b",
+        "to": "0xb055000002f047f2dfb8599cfafbd9c6d05977bd",
+        "status": "0x0",
+        "gasUsed": "0x3357e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 10,
+        "tx_hash": "0xf3c130422c857464dadd82605135a941d355f7fd86f0e08f21a54dd81bf3626a",
+        "type": "0x2",
+        "from": "0xaaa22221f08497c0d4b03dd15e1e3d2ecc6fa24b",
+        "to": "0x59d1c6dc76ec6eab41b48045b990530daf50b1b3",
+        "status": "0x0",
+        "gasUsed": "0x12282",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 11,
+        "tx_hash": "0xe3b075baac2a4295a2aecf864d54ff340dd9cb8a4fd904965dbed01fc36c9c3a",
+        "type": "0x2",
+        "from": "0x94c7aa50f4059be140bf7767ba4d0cefc1cf18d0",
+        "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+        "status": "0x1",
+        "gasUsed": "0x2ec9a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 12,
+        "tx_hash": "0x605de1ed13be52e330ccb22d4375fe76359a7ec6f8425aedc3532a3d434f95ee",
+        "type": "0x2",
+        "from": "0x46c7ba1a0c7f4374931b29cee61bd8f4d0b7194d",
+        "to": "0x46c7ba1a0c7f4374931b29cee61bd8f4d0b7194d",
+        "status": "0x1",
+        "gasUsed": "0x5208",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 13,
+        "tx_hash": "0x381f26cc72531ec4b5a05b197b0b8b0a7758c18cab544a95b8ad527f1cd36810",
+        "type": "0x2",
+        "from": "0x4317195dcc66a365886562d52ec931dc380f03fb",
+        "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+        "status": "0x0",
+        "gasUsed": "0x2147d",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 14,
+        "tx_hash": "0x40af400a5fbe97cb69c20f9d4512114b3805cbe11044e596231be4ee4cb8a24a",
+        "type": "0x2",
+        "from": "0x1ea501d5bff86c7472a7daea91ab53a3848f35f0",
+        "to": "0xda5b917171443cbc215d0c49eaca9f8646a3df52",
+        "status": "0x1",
+        "gasUsed": "0x1ab90",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 15,
+        "tx_hash": "0x9606201b92b83290492e0eae3630ec83620f7755a1288af192e0c9f6884eafd9",
+        "type": "0x2",
+        "from": "0xb2118325cb9e061a37a7d41afa17851bce917f9a",
+        "to": "0x819f04855e3f827ccf938cc99bc5c1f5d506eda9",
+        "status": "0x1",
+        "gasUsed": "0x16ce1",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 16,
+        "tx_hash": "0x9bba8de61b7658b0ce2eb9e3e17161921c1db9263a3a6e5aaaed06544d00541b",
+        "type": "0x2",
+        "from": "0x3214ab551ce97bab6e321a755e61e45673c36d09",
+        "to": "0x819f04855e3f827ccf938cc99bc5c1f5d506eda9",
+        "status": "0x1",
+        "gasUsed": "0x16ce1",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 17,
+        "tx_hash": "0xf60b6407a4f5f7fd4803656e43bd3ea7338b10cca08b88020380740f3e060920",
+        "type": "0x2",
+        "from": "0xd4b70144c4f011995b496aeadefea1aa29d8fbf9",
+        "to": "0xd4b70144c4f011995b496aeadefea1aa29d8fbf9",
+        "status": "0x0",
+        "gasUsed": "0xa0e7",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 18,
+        "tx_hash": "0x471ff7eb1bf86dc4e50ee64f1893705200ffcf934bed9fb4cde0ebb357b169a3",
+        "type": "0x2",
+        "from": "0xbff81ab5893c1dca591cde392acb8c1ca9053948",
+        "to": "0xe641e3855b5557427c7e425fa88fc379571f5a40",
+        "status": "0x1",
+        "gasUsed": "0x5208",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 19,
+        "tx_hash": "0x58ed9f487efbddc3895f1943116cfc0fa833e3ff6bdd32c649fde988f79bba17",
+        "type": "0x2",
+        "from": "0x8af62cbd2a14b2f40540f35ca1d1db2ed549ca09",
+        "to": "0x8af62cbd2a14b2f40540f35ca1d1db2ed549ca09",
+        "status": "0x0",
+        "gasUsed": "0xa4f7",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 20,
+        "tx_hash": "0xfa6ea4e49c7e0982215ae36c51ff86cb8e652a25410379a7ba28cfea23a0f372",
+        "type": "0x2",
+        "from": "0xbceca570a521435579b56e3dfff9040e951c0feb",
+        "to": "0x103b52a624de94bdf0b9739ae5b5971ff1071809",
+        "status": "0x0",
+        "gasUsed": "0x9e8a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 21,
+        "tx_hash": "0x2cb2923cc285890dae7918581fa8780b8b734f37c798ebed65aa3d847d7b07f4",
+        "type": "0x2",
+        "from": "0x8f9b472a5d50ee79a4ecc5f7066991289a9ec6cb",
+        "to": "0x103b52a624de94bdf0b9739ae5b5971ff1071809",
+        "status": "0x0",
+        "gasUsed": "0x9e8a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 22,
+        "tx_hash": "0xc8591ca9118e3ce6b2b02074aada76d5918a16ea2db3043ef11eb4d5333e259d",
+        "type": "0x2",
+        "from": "0xe45fea745e88a254c25e4a7ab659faa31bf74c1d",
+        "to": "0xe45fea745e88a254c25e4a7ab659faa31bf74c1d",
+        "status": "0x0",
+        "gasUsed": "0x1a6c4",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 23,
+        "tx_hash": "0x1b43a1f1bf3d44a633090673f7dc779a4eae2b5c67a995f5202b3a63021f81bf",
+        "type": "0x2",
+        "from": "0xdd57f81f8f8f217733c08278daac3bc5d23b48b3",
+        "to": "0xdd57f81f8f8f217733c08278daac3bc5d23b48b3",
+        "status": "0x0",
+        "gasUsed": "0xa51b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 24,
+        "tx_hash": "0x05abddf505b907cbde4e99579a8c22bb4d8277fdd5efd80ffa36d16482e04ad5",
+        "type": "0x2",
+        "from": "0xf2e92d8e792d5e63c521c6c17594ebb0299155a0",
+        "to": "0xf2e92d8e792d5e63c521c6c17594ebb0299155a0",
+        "status": "0x0",
+        "gasUsed": "0x1661d",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 25,
+        "tx_hash": "0xa6e147d78df5d3c4f11d027783bdd8adf84d40c81a853fbe902d2ca58237b1c3",
+        "type": "0x2",
+        "from": "0xa7cda616177e5062dc282bec46ba153f9ff5e2fa",
+        "to": "0xa7cda616177e5062dc282bec46ba153f9ff5e2fa",
+        "status": "0x0",
+        "gasUsed": "0x1e2f8",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 26,
+        "tx_hash": "0x0be6b8a181a1c0581607c10043c9fc280863f40e0da7c8f0d918ca9d9d203bd0",
+        "type": "0x2",
+        "from": "0x420737ff3f41004b47bf1e3a9f0fe4b9d40dc48d",
+        "to": "0x420737ff3f41004b47bf1e3a9f0fe4b9d40dc48d",
+        "status": "0x0",
+        "gasUsed": "0xac49",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 27,
+        "tx_hash": "0xa8bd8e566c789a4589240e85cf24f76885791685e3df9f710f202a54906a8fe0",
+        "type": "0x2",
+        "from": "0xd8114fd0ee50bfc96f85e0c14494ee66d6214896",
+        "to": "0xd8114fd0ee50bfc96f85e0c14494ee66d6214896",
+        "status": "0x0",
+        "gasUsed": "0xa66f",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 28,
+        "tx_hash": "0x5b1c2136c4c8405b5e8ce76e30ea4c03d155d5b7002a6409f8664d4f176941c0",
+        "type": "0x2",
+        "from": "0x9f0b3a3579a0681e59d6556d6d8fc467f3eddbf2",
+        "to": "0x103b52a624de94bdf0b9739ae5b5971ff1071809",
+        "status": "0x0",
+        "gasUsed": "0x9e8a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 29,
+        "tx_hash": "0x6dcff3e26f9c3480633fcbfe8fdf2fb46e074cf37239924b1560517934b8bc81",
+        "type": "0x2",
+        "from": "0x721aaa329025aeda94c179b3f4ad7b1f2ee862a1",
+        "to": "0x103b52a624de94bdf0b9739ae5b5971ff1071809",
+        "status": "0x0",
+        "gasUsed": "0x9e8a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 30,
+        "tx_hash": "0x35038ed3c7374a2b0df70ac61040853309680fd68242901f1fb0f376765d81c2",
+        "type": "0x2",
+        "from": "0x0d7bf5b8ab2927eadd5e8ba8d4eefac07053befd",
+        "to": "0x0d7bf5b8ab2927eadd5e8ba8d4eefac07053befd",
+        "status": "0x0",
+        "gasUsed": "0xa51b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 31,
+        "tx_hash": "0xce48305637f516948d45ea3d7bddcb3fcf7afcbee57d75bb0a9e67855e2a3556",
+        "type": "0x2",
+        "from": "0xb2cbce341edeb193601fcee29d2e36e42f434202",
+        "to": "0x103b52a624de94bdf0b9739ae5b5971ff1071809",
+        "status": "0x0",
+        "gasUsed": "0x37f3e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 32,
+        "tx_hash": "0xd50e763d8df491f43e938010ec9ff76674369e00805649b00be2ea97ede47acd",
+        "type": "0x2",
+        "from": "0xa4d2bf42ce3af0f608f941b33e3d67bb821e3b01",
+        "to": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+        "status": "0x1",
+        "gasUsed": "0xd5f9",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 33,
+        "tx_hash": "0x7a124f94cd9c53b309c263637cd9324d183450cf87071fc874789e3eeb70c7d4",
+        "type": "0x2",
+        "from": "0x2ded6c5b0561e83bafb3b968438ea6ac9fbdd2b7",
+        "to": "0x103b52a624de94bdf0b9739ae5b5971ff1071809",
+        "status": "0x0",
+        "gasUsed": "0x9e8a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 34,
+        "tx_hash": "0xa6383d14a39900bf25d494d18198e2f3fe4e5e638ed92d0bded0d69f8d304370",
+        "type": "0x2",
+        "from": "0x0e01273e87c4ab45c222640f7317872ebc691479",
+        "to": "0x399acc46b32145ddda5b1ae6117d7b85f30f710e",
+        "status": "0x0",
+        "gasUsed": "0x4bbd6",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 35,
+        "tx_hash": "0x923463b9131fb84975652e5d84affae20d6ef730f312efb7362646e4daa2adbb",
+        "type": "0x2",
+        "from": "0xf9ef210b3c1863f366af36181a55b37d3857387a",
+        "to": "0xdfbf098236d93028550e46fe0faa0fa723b40bc5",
+        "status": "0x1",
+        "gasUsed": "0x1960b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 36,
+        "tx_hash": "0x1ee150046868871bf9d41d45d9d3454fa49f5a593ab6d6e011e3e8bafda6114d",
+        "type": "0x2",
+        "from": "0x05e2ed378b8d976c6496212e9828f4179cc7f351",
+        "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+        "status": "0x0",
+        "gasUsed": "0x27426",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 37,
+        "tx_hash": "0x17c5dbe5ed8c38158d594bd6888ee81501133c5adf3418a8cfcac65ca1aaa507",
+        "type": "0x2",
+        "from": "0xb3f8d0c709ead428cfc1fe919eabc4e72d559e9d",
+        "to": "0x371215099279d7fe50b46177b7f8e70ce4976f49",
+        "status": "0x1",
+        "gasUsed": "0x2ac28",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 38,
+        "tx_hash": "0x913675475bc07ea1fe1c0e556c7cd9b8a2ba5dc86f1b23535cc057d37017bdfe",
+        "type": "0x2",
+        "from": "0x95306e278fcdb73cd0d746ce1a27262678ea5825",
+        "to": "0xda0757bdca65fe3ce174b7f91789d279ca4c1b0f",
+        "status": "0x0",
+        "gasUsed": "0x10398",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 39,
+        "tx_hash": "0x3aa781d90b1e4ff1873d90be19108b6ce9274eca3536ce53f0e54c53874b38b3",
+        "type": "0x2",
+        "from": "0x62e21cfcb7d11eb3cd1c42ead66038ce0166fa97",
+        "to": "0xda0757bdca65fe3ce174b7f91789d279ca4c1b0f",
+        "status": "0x0",
+        "gasUsed": "0x5566e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 40,
+        "tx_hash": "0x20744fbe72a906652cf72e5b374ad026a82b3d6ea0748b0e58380887e9d1f556",
+        "type": "0x2",
+        "from": "0x59f641078c251acec73c76cccd9c73687e65a4e0",
+        "to": "0xda0757bdca65fe3ce174b7f91789d279ca4c1b0f",
+        "status": "0x0",
+        "gasUsed": "0x52b32",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 41,
+        "tx_hash": "0x9d16ebe32f380768b34b97d2cdf6f69ffd28b123b4b64126d08786e93e27cdab",
+        "type": "0x0",
+        "from": "0x0a45dcd332083d412c047f7a20ce804a3fc32c25",
+        "to": "0xf4e4b26373a9b05dc0f8f7abc797d21a583838f6",
+        "status": "0x0",
+        "gasUsed": "0x9c04",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 42,
+        "tx_hash": "0x45bbc706c38ebfa50da9ee4a5ac5022293b6ffb3d57da7836f5024777540f475",
+        "type": "0x2",
+        "from": "0x788bf8908573449d56c821bd2077948549ce86f3",
+        "to": "0x884e29710d1a644277e1148a2ac685fe6965469d",
+        "status": "0x1",
+        "gasUsed": "0x1d8d3",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 43,
+        "tx_hash": "0x9583e3fbed3ad113964d2a0582889aa57cadb60decb3152888f22272f32bb620",
+        "type": "0x2",
+        "from": "0x2b62cf438931a0e81d6174b30451b621ed959566",
+        "to": "0x636d3380a2742b090670a1a3160f6c30637b3d78",
+        "status": "0x0",
+        "gasUsed": "0x10c0b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 44,
+        "tx_hash": "0x6086bc5594b17ff414a1e507adfb138f17be97ad357c7e6f286ccc81b25e239e",
+        "type": "0x2",
+        "from": "0xc8c2c874c300812f05eed6de875d5b5664d050cd",
+        "to": "0x884e29710d1a644277e1148a2ac685fe6965469d",
+        "status": "0x1",
+        "gasUsed": "0x7563",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 45,
+        "tx_hash": "0xa3dd5e27682cf1a153c7af753cfdfae7131cf5fb7ae8e0183acd3393933878e5",
+        "type": "0x2",
+        "from": "0x248693b220794a1cd6b4d373c38aedcad1e083d2",
+        "to": "0x884e29710d1a644277e1148a2ac685fe6965469d",
+        "status": "0x1",
+        "gasUsed": "0x3167c",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 46,
+        "tx_hash": "0x916f4d16bdf6cdfd7bff377e73ee4cf77562d04708eee3f37bf76b64f95106a4",
+        "type": "0x2",
+        "from": "0x15885162471b43cc12547136c788acb5b42563c7",
+        "to": "0x89ba79c40b8e57e0f2b8d6111efe175a1fee664d",
+        "status": "0x0",
+        "gasUsed": "0x11174",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 47,
+        "tx_hash": "0x8270892af56b949fc853dd5977c24a87b2508024f59cce18ff6a9a721a6f9c53",
+        "type": "0x2",
+        "from": "0x5583cb0066f8ace425f2cebb125da4f543096b5d",
+        "to": "0x5f047a4c821a618a2a585568dfc3a7e926ae9fd5",
+        "status": "0x0",
+        "gasUsed": "0xc2d7",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 48,
+        "tx_hash": "0xa95ea378262fb9bc20324ea31eeac681dd442f053803493c5e5c2431ab91bf93",
+        "type": "0x0",
+        "from": "0x22814f92baab3ecabdbad8a5717f26958c227cc2",
+        "to": "0x4c1c9a9cc55459e944369f7ba5237dc2c12b3d39",
+        "status": "0x0",
+        "gasUsed": "0x2d00f",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 49,
+        "tx_hash": "0x1f3c912c5f26cf3087f05993500a2f34bc41d168551ab455f2696efcd3576f84",
+        "type": "0x2",
+        "from": "0x582d2c54d7ed4d3ef09fd400cf87c760f4649b83",
+        "to": "0xaea09375e616d7faaeebd8b17269bafee3084bbf",
+        "status": "0x0",
+        "gasUsed": "0x7764",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 50,
+        "tx_hash": "0x499d4f4c2fb5f4134110ac9c52716820baeb7c91adba00613e861002ee991972",
+        "type": "0x2",
+        "from": "0x337c2539784f42bdf989ba8bb03d20a95c4b1b6e",
+        "to": "0xa8f012faac1c999fa6ee47e4b00c1eea62d35ecb",
+        "status": "0x0",
+        "gasUsed": "0xa073",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 51,
+        "tx_hash": "0x8c73dc07390b46513e0a3741689386cbc296852f1ef2c8cbc930f334e9ab02a5",
+        "type": "0x2",
+        "from": "0xbb95d6c3a597c6b4c88863b5a408d50920390a21",
+        "to": "0xa8f012faac1c999fa6ee47e4b00c1eea62d35ecb",
+        "status": "0x0",
+        "gasUsed": "0xa320",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 52,
+        "tx_hash": "0x7f7733c23785ce4e1838fa31b8438dba4ccd24f943ef4da33411093c14fc0720",
+        "type": "0x2",
+        "from": "0x23a081b092f6053521fa830baa66cd1432697496",
+        "to": "0xfb6b52319826d148eeb5fe9be3170618ddcd03c6",
+        "status": "0x0",
+        "gasUsed": "0xc814",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 53,
+        "tx_hash": "0xdd1cde8ff50b6c065c83f3e00fe37ca3b78854b0a95555495ca75007c7502d41",
+        "type": "0x2",
+        "from": "0xad88609d8bb153ee84acb8265a4445b4fb60f6a1",
+        "to": "0xa8f012faac1c999fa6ee47e4b00c1eea62d35ecb",
+        "status": "0x1",
+        "gasUsed": "0x4ffcc",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 54,
+        "tx_hash": "0x85d49ec6c3ac03e10dd75c55f1be6c20bf326c73f1883d0bfabcc84e3095658c",
+        "type": "0x2",
+        "from": "0x296872b0b966ca2082a34c3c8095bb0e21aabc81",
+        "to": "0xa8f012faac1c999fa6ee47e4b00c1eea62d35ecb",
+        "status": "0x0",
+        "gasUsed": "0xa071",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 55,
+        "tx_hash": "0xbe3b7b2a63c9964275facb105d45e532a6ba7776ad98e9664fb65bb2d9b239f4",
+        "type": "0x0",
+        "from": "0x1e7029236bb94de32914913261f5830c520501ba",
+        "to": "0x796a62748090397ea33cca1bb93ecb4524e6a06c",
+        "status": "0x0",
+        "gasUsed": "0x1365b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 56,
+        "tx_hash": "0xa3b7f6421f6693ed44ba20e178c7824c9aef359b9a86dfa44b66b2e042f9a67d",
+        "type": "0x2",
+        "from": "0x1abcb084a37eebefd3dc59946f60ee898faf52c5",
+        "to": "0x009845b478fc807c91c9b719eeeacbb39fe90199",
+        "status": "0x1",
+        "gasUsed": "0xfbdd",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 57,
+        "tx_hash": "0xec4c1d19bc4bc3ad6633a6d0995fce79927f7f76df5b3c1a057135aaf9aace45",
+        "type": "0x2",
+        "from": "0x797f12af3d650fa99299121dc7bb54c525862966",
+        "to": "0x37ba896df113f3638fc1d3443245deda20da3ca5",
+        "status": "0x0",
+        "gasUsed": "0x98c5",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 58,
+        "tx_hash": "0x7f72fc86c5c2921af5e51e3dc68ef45f2bff9543a1358c2e748abb330f851356",
+        "type": "0x2",
+        "from": "0xb2758d690f046ff79620b6b80a224b7b8a56a679",
+        "to": "0xc8e74a81948ca918a2ea75206eadebc14f0dee3e",
+        "status": "0x1",
+        "gasUsed": "0x90ab",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 59,
+        "tx_hash": "0xe3a4c2518bb75b87f9b06d9de84ef3136971c34f6aba1d4193770d197bc25561",
+        "type": "0x2",
+        "from": "0x2440ba5f84f72bd1bac770fcdcac0df1633f306f",
+        "to": "0xa8f012faac1c999fa6ee47e4b00c1eea62d35ecb",
+        "status": "0x0",
+        "gasUsed": "0x9750",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 60,
+        "tx_hash": "0x0fe5265235565850cf6d2b602dd3f3338f9bbb18f8873cfb14e620927f2f6da3",
+        "type": "0x2",
+        "from": "0x81f6336f74405e3794ee22c47f92d2828f4250b3",
+        "to": "0xede5c9627f44b62bc381f3eb70b6aca6a6de4a26",
+        "status": "0x0",
+        "gasUsed": "0x1fecb",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 61,
+        "tx_hash": "0x5a3bfaebd273fec5e7226a51dbbc22e46b58cfe03792efa2a70852c2ce6a3963",
+        "type": "0x2",
+        "from": "0xd2a34b1fd092e296305c63ba47081830f179db62",
+        "to": "0x7ddbd3952d9fd58cc7d344ad0931d08db072114a",
+        "status": "0x1",
+        "gasUsed": "0xba21b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 62,
+        "tx_hash": "0xaafa543d8fb2768b5a3ffbfe9ef796da72694a94ff5882441b3618e3b67a083a",
+        "type": "0x2",
+        "from": "0x3378fd0bc2e79b4d18f5fac6df469313f027cfcd",
+        "to": "0xede5c9627f44b62bc381f3eb70b6aca6a6de4a26",
+        "status": "0x0",
+        "gasUsed": "0x1fac5",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 63,
+        "tx_hash": "0xcdadc6c605935c2e953fb15ad5d2885645e6d0e12de4401994e89d3f9634f4ef",
+        "type": "0x2",
+        "from": "0x6eec165f5b1d6b5e60934f046f1015be6b1cbd03",
+        "to": "0xede5c9627f44b62bc381f3eb70b6aca6a6de4a26",
+        "status": "0x0",
+        "gasUsed": "0x286bc",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 64,
+        "tx_hash": "0x8181b30553412803c8bf86e45d69d254e893d0e1de9c55aaa8114c8febd024df",
+        "type": "0x2",
+        "from": "0x8706f046fcdd98f3554f0b7792739b6a2416681f",
+        "to": "0x8706f046fcdd98f3554f0b7792739b6a2416681f",
+        "status": "0x1",
+        "gasUsed": "0x5208",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 65,
+        "tx_hash": "0x08368ec39958d30ca399389a80ae150bcbfa3ec4b48db7dfbcbc83c093e4963b",
+        "type": "0x0",
+        "from": "0xca1fb9b7cd3314086c6623aceb5ddf08436f1060",
+        "to": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+        "status": "0x0",
+        "gasUsed": "0xf0e4",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 66,
+        "tx_hash": "0x4a562bfaabb5159848ba840e70c99d020870de80e233d616da9703f4a78440ac",
+        "type": "0x2",
+        "from": "0x6200de7a63df2107ec7acd34a0f479aa0ce3116d",
+        "to": "0xaa74e0aeec380331ec731d871c8c0087447cb959",
+        "status": "0x0",
+        "gasUsed": "0xab23",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 67,
+        "tx_hash": "0x01d3a499c3ad9a834ee648342290835ddd0762b7a707bbe83749fa8ecc6f7139",
+        "type": "0x2",
+        "from": "0x8b7fc0e1545b734dfdb4bd4c7eab26f323292c19",
+        "to": "0xdfbf098236d93028550e46fe0faa0fa723b40bc5",
+        "status": "0x1",
+        "gasUsed": "0xc91c",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 68,
+        "tx_hash": "0xa1d524d3fd76465dd60e1c01707cf699f96b26e5921fd9e4e419bec9af268ee8",
+        "type": "0x2",
+        "from": "0x0dccd679c48ade9c0a655f130ce74ae2068dd65a",
+        "to": "0x7933d7cd4a1ff3bf2acfaadf87554281b1349e4e",
+        "status": "0x1",
+        "gasUsed": "0xc9bf",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 69,
+        "tx_hash": "0x14631ae02fd5484e28251082ba3c75fca3031dc28cf0ff9637b4cbd4144d7c47",
+        "type": "0x2",
+        "from": "0xb093bfe907d94e8624ce919ac3875c67c464286d",
+        "to": "0x4a00d2e63732932d00f3005c006141fe85000000",
+        "status": "0x0",
+        "gasUsed": "0x1248e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 70,
+        "tx_hash": "0x19a5e28676f3f72844cb3af9858de739ea484490375acbc89de4d29958ac572b",
+        "type": "0x2",
+        "from": "0xb2cd9f1f1caa01cac10737e2fd250210cc1df964",
+        "to": "0x71888767b7cd4f1944d56045640f642884f11fe8",
+        "status": "0x0",
+        "gasUsed": "0xa19b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 71,
+        "tx_hash": "0xbcd0f422f76accbdf04403ea23206d063c1566c72bb78fa1cf3f8268c7612e1c",
+        "type": "0x2",
+        "from": "0xe6b7336a456003551876b16afca5c2abf647224f",
+        "to": "0x8dc29f82ee8de6a232f3174ddf67a2b6b1b177ad",
+        "status": "0x1",
+        "gasUsed": "0x9e1c",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 72,
+        "tx_hash": "0x4b2486b0e308329dffecc23d23759bb882dcce1be9236c81817ee69d66a41142",
+        "type": "0x2",
+        "from": "0xdb2292bda2e97b6e3cf083f18a1e95725214477a",
+        "to": "0x71888767b7cd4f1944d56045640f642884f11fe8",
+        "status": "0x0",
+        "gasUsed": "0xab1e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 73,
+        "tx_hash": "0x6d40e02ff81f2233f45ef14c179b60f701986cf6795377405c1664595e08bdae",
+        "type": "0x2",
+        "from": "0xccbf0ba153638aa409e04492c93d70b6c13ec57b",
+        "to": "0x278d858f05b94576c1e6f73285886876ff6ef8d2",
+        "status": "0x0",
+        "gasUsed": "0x2730c",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 74,
+        "tx_hash": "0xbcd61c2c24d230d78b5d5638a2bea5e99b05f3ef9f914088a5d87578eb211676",
+        "type": "0x2",
+        "from": "0x47965321c37c8bb1ac3ee3be01156d2afd6a97c9",
+        "to": "0x30a88bf894d1b806125a23ebf23d715496fd7102",
+        "status": "0x1",
+        "gasUsed": "0x1da10",
+        "tracked_pool_log_emitters": []
+      }
+    ],
+    "root_cause_status": "UNDETERMINED_original_author_to_trace; log emitters are context not causation"
+  },
+  {
+    "N": 89679694,
+    "hash": "0x0787713d75b80b63f9dda38d2fa372c180489e5dbffdae950f5cd9c1c2e24958",
+    "parentHash": "0x97430bc8da759570888a36abdadcc4274fa83ec0e103233e34f996fa4c78d833",
+    "timestamp": "0x6ad17a65",
+    "feed_n_txs": 26,
+    "node_transaction_count": 27,
+    "transactions": [
+      {
+        "index": 0,
+        "tx_hash": "0x0e64f7ce3e69420565675e1226847a970960cd5b2a26e41ddbef2a163baefdf7",
+        "type": "0x6a",
+        "from": "0x00000000000000000000000000000000000a4b05",
+        "to": "0x00000000000000000000000000000000000a4b05",
+        "status": "0x1",
+        "gasUsed": "0x0",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 1,
+        "tx_hash": "0xbe068a24badd2eb48841af4eec62f298a61f8b484aa8c101a4d8c7892928c00b",
+        "type": "0x2",
+        "from": "0xcb1132751dd3bcc61495bc8cdb7b505b73d81125",
+        "to": "0xe844701934d9c6085b292e428f41b911cc0b3872",
+        "status": "0x1",
+        "gasUsed": "0x7cbe",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 2,
+        "tx_hash": "0x2eba19d522bc3bf07f55917cd18a79c1aab6dd2559af4558ffaaee65b474e73a",
+        "type": "0x2",
+        "from": "0x8c068b91ff273ef761b092e5c7872b67a5e7e7a4",
+        "to": "0x8b35ff398f339a061092964c2d8e361e51ad4878",
+        "status": "0x1",
+        "gasUsed": "0x3a149",
+        "tracked_pool_log_emitters": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+        ]
+      },
+      {
+        "index": 3,
+        "tx_hash": "0x780472ef2832d01d5a88c9aca29505756c81412e2624dfa78b213ccaa31a163c",
+        "type": "0x2",
+        "from": "0xb50d048106ef8d91053ece4fa905f51ed45eb4eb",
+        "to": "0x8e36d9aad5b9fa591761a366276faac29025f7b8",
+        "status": "0x1",
+        "gasUsed": "0xcd50",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 4,
+        "tx_hash": "0x1a30f9c3679b17657d1434e1e384acd613130ef8dd8b3d2cc3172fd22767ad02",
+        "type": "0x2",
+        "from": "0x650502ebbbe52e09534ea7e18b03d1d0b0f4de8e",
+        "to": "0x112b1627f73bddf400bad27430b31b1439eb11e3",
+        "status": "0x0",
+        "gasUsed": "0xcd4e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 5,
+        "tx_hash": "0x69a3328e6cccf9928fe98f59b63572200b34665b54d04369c621f038391e25df",
+        "type": "0x2",
+        "from": "0x2e4c25e0a1c440089cffba835112eccdbd85ba07",
+        "to": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+        "status": "0x0",
+        "gasUsed": "0xf92e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 6,
+        "tx_hash": "0xc76400a7b1108d1fdbaa44acaa3f81bacaf7c25a5e21f99e34a2ab36daf379ff",
+        "type": "0x0",
+        "from": "0x9c2f8bb814ecc6c1ece80e5bce31b0d4abb4b098",
+        "to": "0x0f537eca43fbbe97397c3aa193299b6661271d4c",
+        "status": "0x0",
+        "gasUsed": "0x7c8a",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 7,
+        "tx_hash": "0xc656b549ea59f6078e4ba2d1aba0647e5687d30e58bd373c2e7ed256bc866f3b",
+        "type": "0x0",
+        "from": "0x12ab46ea196bfb4abdec638285d9f2b47633de1a",
+        "to": "0x0f537eca43fbbe97397c3aa193299b6661271d4c",
+        "status": "0x0",
+        "gasUsed": "0x9dc5",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 8,
+        "tx_hash": "0xd2ee058370c98dfa8f032d01730324e3434dca2caf677cc515b039110803ca95",
+        "type": "0x0",
+        "from": "0x26bd98954782c5f8ae5cb6e6f6c8617abacfd80a",
+        "to": "0x0f537eca43fbbe97397c3aa193299b6661271d4c",
+        "status": "0x0",
+        "gasUsed": "0x8c64",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 9,
+        "tx_hash": "0x9f75888d6b3a3a28bf1365a2ddf2eaba0b4fdb0c22108826a97c07328943634f",
+        "type": "0x2",
+        "from": "0xf687bd7675203128bf002f26a51a58f95ac3acb3",
+        "to": "0xbe2d26376c59fd63ef4484f85f59748cd65c3583",
+        "status": "0x0",
+        "gasUsed": "0x8e0b",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 10,
+        "tx_hash": "0x3ce70902869bb7effca3d14092071b88188c00df95432041850bcf09b677923a",
+        "type": "0x2",
+        "from": "0x58f8c0efff8ba497a6cff539f94415076b4540f4",
+        "to": "0x8531b476e804154b29335d23c1f5bde0609d634a",
+        "status": "0x0",
+        "gasUsed": "0xd71e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 11,
+        "tx_hash": "0x7ec48d68af7bcbb14cb6882d3dc5659e4d3178917e55d51b1c69eb47dce77946",
+        "type": "0x2",
+        "from": "0x3285a53c2b68eacae5aa6ee679be9af926600ce1",
+        "to": "0x62fc80823e766e4cc7cce3ca745d6bb39fbcf4ca",
+        "status": "0x0",
+        "gasUsed": "0x1a6c5",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 12,
+        "tx_hash": "0xc64bc71247ad32141910a7b17aa080310618a21cdb70f7c02dac7db3c9a1466c",
+        "type": "0x2",
+        "from": "0xbec849d10c95b29b4ca7996f1d7a7c9c04888da8",
+        "to": "0xc9c73c289dc694ef99c8abf36e175f9a4f08d6cd",
+        "status": "0x0",
+        "gasUsed": "0xbf5f",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 13,
+        "tx_hash": "0x00bae3e8bb238e5266b1aef7118fa4751809be0e6df641d33f0709a31685948a",
+        "type": "0x2",
+        "from": "0xe7bb8bfc27fece8e8249e61f6d9c94760cc0877c",
+        "to": "0x90a0c9f78e789f1bf513246d86af639677e613f5",
+        "status": "0x1",
+        "gasUsed": "0xaaea",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 14,
+        "tx_hash": "0x4aea6b443ad5df2bfda032a8a0726acfabd3fa1630a9cbbb753fa2a2bdab0568",
+        "type": "0x2",
+        "from": "0x848a5a211ea2ad7c69d61ce1922ba66dccebc16e",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0x94f2",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 15,
+        "tx_hash": "0xedb4fad4cd87353d50757fdc23da3cc47f22128d0f13cb2e30638353e837c540",
+        "type": "0x2",
+        "from": "0x15948c335d03edb4616d2c5588fbe07ef054fd28",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0x93c9",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 16,
+        "tx_hash": "0x4b8cba67a0ba566da27466f45fc2e9bb29c1defd7cdf68fba62eea33ef8c676c",
+        "type": "0x2",
+        "from": "0xdc9b6091ce6025d2a82f2bd6f309b700ae70904a",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0x7a95",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 17,
+        "tx_hash": "0x3828d1734afddc23132f478455ddb17e44677be89f8d10b95e1f181d8f8f53e9",
+        "type": "0x2",
+        "from": "0x9d1c18e085059c9dfe5fa960137517eb30895d73",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0x8530",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 18,
+        "tx_hash": "0x95a70cc506540dab53a7fe8af7785e3ed303e8575d40918b522cb2d71a30e9ad",
+        "type": "0x2",
+        "from": "0xeb0bce487b81d6d7319a79c95245ba35601b6767",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0x8530",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 19,
+        "tx_hash": "0x34b7869b969c7d56e66bc7b9e56b2c6cd7cb379910f97bf54345aa1d0a9c1545",
+        "type": "0x2",
+        "from": "0x0e2a5a09ae0028b797c2a7172cd6f50d3ea62f4c",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0xb06e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 20,
+        "tx_hash": "0xe734e449f69772cae3d4598a773c78e570add1ceb21ea69d68ed6146b1e98bc5",
+        "type": "0x2",
+        "from": "0x9052db2917e175ae99467e95d05675af089248cd",
+        "to": "0xfe2d8976f600879ab2d886d6470ae6f9b9b07405",
+        "status": "0x0",
+        "gasUsed": "0x7c1e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 21,
+        "tx_hash": "0x0278a1c7084322aa02ec5ce8dee1ac439c4030111aed1d1ec8de8e02cc1cd6db",
+        "type": "0x2",
+        "from": "0x2731b49e3a975af652c51e7015f4ed018d41540b",
+        "to": "0xfe19256fcabb679a05f6301f768e7270bd94db3d",
+        "status": "0x0",
+        "gasUsed": "0xc7aa",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 22,
+        "tx_hash": "0x95eccc538134c72afab0acb8276039b59c01948ce61dae71657285e8f60e2b44",
+        "type": "0x2",
+        "from": "0xa97dbdbad221455ca9cf0078857587307d915c89",
+        "to": "0xfe19256fcabb679a05f6301f768e7270bd94db3d",
+        "status": "0x0",
+        "gasUsed": "0x33688",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 23,
+        "tx_hash": "0xbf15744198661639c9782d2c26ac6da1c11fc50309aad4322db3c6b72df05305",
+        "type": "0x2",
+        "from": "0xbee0094b8e6115059fe393b6d2c5347ed5e7a755",
+        "to": "0xf4e7d991275a5f9e26b94ae4dc24221c42a8298a",
+        "status": "0x1",
+        "gasUsed": "0x923e",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 24,
+        "tx_hash": "0x81a65898d21ca0cf8408bcf3533398fc83fe8ce941b4cbcf8ce57747292494ae",
+        "type": "0x2",
+        "from": "0x464764ff2b56f67af0e7255964dc264f9d0fb013",
+        "to": "0x289d3f072e85c5b05eddb217048fdfc1f868b552",
+        "status": "0x1",
+        "gasUsed": "0xc4e7",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 25,
+        "tx_hash": "0xc4be4a91a8869edf13cc646f9b3e6fb1261803fb39136109ea352d8af90fa895",
+        "type": "0x2",
+        "from": "0xb909fc8062a47152eff099d2f707093298c94c06",
+        "to": "0x58c713033d984787d4d9f03af97a490c851bde74",
+        "status": "0x0",
+        "gasUsed": "0x2507c",
+        "tracked_pool_log_emitters": []
+      },
+      {
+        "index": 26,
+        "tx_hash": "0x2f14b5098f63dd2cae4bb20f11d24c374f475bde09afdf73b5b28347b0f1f101",
+        "type": "0x2",
+        "from": "0xb50d048106ef8d91053ece4fa905f51ed45eb4eb",
+        "to": "0x8e36d9aad5b9fa591761a366276faac29025f7b8",
+        "status": "0x1",
+        "gasUsed": "0x10aaa",
+        "tracked_pool_log_emitters": []
+      }
+    ],
+    "root_cause_status": "UNDETERMINED_original_author_to_trace; log emitters are context not causation"
+  }
+]

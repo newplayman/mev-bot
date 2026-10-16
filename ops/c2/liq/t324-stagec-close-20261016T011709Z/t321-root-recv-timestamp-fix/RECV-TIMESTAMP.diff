@@ -1,0 +1,18 @@
+--- original-frozen-bc3521cf
++++ root-unique-after-recv
+@@ -403,12 +403,11 @@
+             if not r:
+                 return None  # select 超时，保留已有 partial_buf 与 fragment 状态
+ 
+-            # 关键时刻：刚接收到新字节的最初瞬间捕获时间戳 (parse 前)
+-            t_mono = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+-            t_wall = time.clock_gettime_ns(time.CLOCK_REALTIME)
+-
++            # Capture immediately after recv returns and before parsing any bytes.
+             try:
+                 chunk = self.sock.recv(65536)
++                t_mono = time.clock_gettime_ns(time.CLOCK_MONOTONIC)
++                t_wall = time.clock_gettime_ns(time.CLOCK_REALTIME)
+             except Exception as e:
+                 self.close()
+                 raise WsHandshakeError(f"Socket 读取发生异常: {e}")

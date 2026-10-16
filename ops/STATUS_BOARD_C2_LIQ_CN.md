@@ -490,3 +490,5 @@
 - 2026-10-16T01:00:02.587342+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 27690, "routes": 249057, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 249053, "unhealthy": 17} REVERT={"REVERT_NO_REASON": 110690, "transferFrom reverted": 110684, "UniswapV2: K": 27673, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
 
 - 2026-10-16T01:09:55.280954+00:00 T321/322：newHeads R2 48682，实测1h尚未开始；accuracy15历史数字组件收，tax仅helper范围；真实池上下文税51308已起。4三级在途，保持0交易。
+
+- 2026-10-16T01:30:26.164907+00:00 T324/325：影子三连DIFF正确停不重启，190条全ctx+原日志已交AMD新目录，运行汇总REPORT-T324；4would固定100k gas未校验不计收益。8548 1h测量待实时feed输入，代码13tests复核+时标小修已备，0新连接。

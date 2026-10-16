@@ -1,0 +1,806 @@
+{
+  "n": 131,
+  "first": {
+    "utc": "2026-10-16T00:29:44.582024+00:00",
+    "load1": 1.3125,
+    "rss_kb": 38532,
+    "source": "monitor-snapshots.jsonl"
+  },
+  "last": {
+    "utc": "2026-10-16T01:14:30.035437+00:00",
+    "load1": 0.0869140625,
+    "rss_kb": 98000,
+    "source": "monitor-v3-snapshots.jsonl"
+  },
+  "max_rss_kb_sampled": 100392,
+  "max_load1_sampled": 1.89501953125,
+  "samples": [
+    {
+      "utc": "2026-10-16T00:29:44.582024+00:00",
+      "load1": 1.3125,
+      "rss_kb": 38532,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:30:08.972244+00:00",
+      "load1": 1.01708984375,
+      "rss_kb": 40320,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:30:33.289320+00:00",
+      "load1": 0.96728515625,
+      "rss_kb": 41492,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:30:57.177272+00:00",
+      "load1": 0.9345703125,
+      "rss_kb": 44268,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:31:21.066510+00:00",
+      "load1": 0.68310546875,
+      "rss_kb": 45644,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:31:44.773816+00:00",
+      "load1": 0.48828125,
+      "rss_kb": 45056,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:32:08.812354+00:00",
+      "load1": 0.39453125,
+      "rss_kb": 47980,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:32:32.655985+00:00",
+      "load1": 0.2587890625,
+      "rss_kb": 47900,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:32:56.715043+00:00",
+      "load1": 0.41552734375,
+      "rss_kb": 49492,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:33:20.463439+00:00",
+      "load1": 0.37060546875,
+      "rss_kb": 49736,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:33:44.363518+00:00",
+      "load1": 0.47216796875,
+      "rss_kb": 51816,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:34:08.209580+00:00",
+      "load1": 0.70947265625,
+      "rss_kb": 54292,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:34:31.966813+00:00",
+      "load1": 0.54052734375,
+      "rss_kb": 53620,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:34:55.634672+00:00",
+      "load1": 0.64111328125,
+      "rss_kb": 53108,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:35:19.443457+00:00",
+      "load1": 1.08984375,
+      "rss_kb": 56496,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:35:43.445094+00:00",
+      "load1": 1.89501953125,
+      "rss_kb": 54452,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:36:07.244209+00:00",
+      "load1": 1.46923828125,
+      "rss_kb": 55320,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:36:30.992481+00:00",
+      "load1": 1.5771484375,
+      "rss_kb": 56168,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:36:54.645076+00:00",
+      "load1": 1.71533203125,
+      "rss_kb": 55692,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:37:18.667328+00:00",
+      "load1": 1.447265625,
+      "rss_kb": 58232,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:37:42.401248+00:00",
+      "load1": 1.19677734375,
+      "rss_kb": 57160,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:38:06.057755+00:00",
+      "load1": 1.06103515625,
+      "rss_kb": 57012,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:38:29.872084+00:00",
+      "load1": 0.8271484375,
+      "rss_kb": 56000,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:38:53.604763+00:00",
+      "load1": 0.5439453125,
+      "rss_kb": 57220,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:39:17.391978+00:00",
+      "load1": 0.552734375,
+      "rss_kb": 57424,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:39:41.117611+00:00",
+      "load1": 0.36328125,
+      "rss_kb": 57232,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:40:04.870956+00:00",
+      "load1": 0.25927734375,
+      "rss_kb": 57312,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:40:28.759377+00:00",
+      "load1": 0.169921875,
+      "rss_kb": 56924,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:40:52.574276+00:00",
+      "load1": 0.111328125,
+      "rss_kb": 56840,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:41:16.297944+00:00",
+      "load1": 0.14599609375,
+      "rss_kb": 57624,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:41:40.032232+00:00",
+      "load1": 0.16650390625,
+      "rss_kb": 59260,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:42:03.837860+00:00",
+      "load1": 0.1083984375,
+      "rss_kb": 57388,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:42:27.678570+00:00",
+      "load1": 0.2138671875,
+      "rss_kb": 59004,
+      "source": "monitor-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:42:38.747328+00:00",
+      "load1": 0.4208984375,
+      "rss_kb": 58048,
+      "source": "monitor-v2-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:03.554119+00:00",
+      "load1": 0.27587890625,
+      "rss_kb": 59304,
+      "source": "monitor-v2-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:18.944341+00:00",
+      "load1": 0.29443359375,
+      "rss_kb": 58924,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:23.882253+00:00",
+      "load1": 0.43115234375,
+      "rss_kb": 58272,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:28.818509+00:00",
+      "load1": 0.47705078125,
+      "rss_kb": 58916,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:33.822754+00:00",
+      "load1": 0.51904296875,
+      "rss_kb": 58744,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:38.433731+00:00",
+      "load1": 0.5576171875,
+      "rss_kb": 59376,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:43.155860+00:00",
+      "load1": 0.67333984375,
+      "rss_kb": 59732,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:47.731673+00:00",
+      "load1": 0.85986328125,
+      "rss_kb": 58384,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:52.395923+00:00",
+      "load1": 0.951171875,
+      "rss_kb": 58236,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:43:56.956892+00:00",
+      "load1": 1.11572265625,
+      "rss_kb": 58748,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:44:00.358510+00:00",
+      "load1": 1.18701171875,
+      "rss_kb": 59220,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:44:24.232785+00:00",
+      "load1": 0.99072265625,
+      "rss_kb": 59952,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:44:48.103845+00:00",
+      "load1": 1.05078125,
+      "rss_kb": 59952,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:45:11.881949+00:00",
+      "load1": 1.533203125,
+      "rss_kb": 63336,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:45:35.770457+00:00",
+      "load1": 1.6474609375,
+      "rss_kb": 62884,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:45:59.775446+00:00",
+      "load1": 1.3984375,
+      "rss_kb": 65448,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:46:23.782071+00:00",
+      "load1": 0.919921875,
+      "rss_kb": 66260,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:46:47.699787+00:00",
+      "load1": 0.67333984375,
+      "rss_kb": 68924,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:47:11.732261+00:00",
+      "load1": 0.63720703125,
+      "rss_kb": 67920,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:47:35.768133+00:00",
+      "load1": 0.59228515625,
+      "rss_kb": 67620,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:47:59.790108+00:00",
+      "load1": 0.509765625,
+      "rss_kb": 67344,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:48:23.786628+00:00",
+      "load1": 0.58447265625,
+      "rss_kb": 67416,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:48:47.859759+00:00",
+      "load1": 0.3837890625,
+      "rss_kb": 67564,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:49:11.769494+00:00",
+      "load1": 0.388671875,
+      "rss_kb": 70060,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:49:15.307011+00:00",
+      "load1": 0.388671875,
+      "rss_kb": 70456,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:49:39.073682+00:00",
+      "load1": 0.38134765625,
+      "rss_kb": 69120,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:49:42.330418+00:00",
+      "load1": 0.3505859375,
+      "rss_kb": 69360,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:50:06.373897+00:00",
+      "load1": 0.29833984375,
+      "rss_kb": 69176,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:50:30.193257+00:00",
+      "load1": 0.28662109375,
+      "rss_kb": 71168,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:50:54.196528+00:00",
+      "load1": 0.1875,
+      "rss_kb": 72852,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:51:17.940081+00:00",
+      "load1": 0.36376953125,
+      "rss_kb": 72996,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:51:41.747986+00:00",
+      "load1": 1.0078125,
+      "rss_kb": 73720,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:52:05.559677+00:00",
+      "load1": 1.43798828125,
+      "rss_kb": 73320,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:52:29.340053+00:00",
+      "load1": 0.94677734375,
+      "rss_kb": 76480,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:52:32.697372+00:00",
+      "load1": 0.87060546875,
+      "rss_kb": 76876,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:52:56.504965+00:00",
+      "load1": 0.779296875,
+      "rss_kb": 73656,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:53:20.376688+00:00",
+      "load1": 0.63134765625,
+      "rss_kb": 73288,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:53:44.242696+00:00",
+      "load1": 0.68603515625,
+      "rss_kb": 74936,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:54:08.115288+00:00",
+      "load1": 0.72509765625,
+      "rss_kb": 73564,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:54:11.391744+00:00",
+      "load1": 0.74755859375,
+      "rss_kb": 73688,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:54:35.192727+00:00",
+      "load1": 0.53466796875,
+      "rss_kb": 74792,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:54:59.028223+00:00",
+      "load1": 0.4091796875,
+      "rss_kb": 74736,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:55:22.875275+00:00",
+      "load1": 0.326171875,
+      "rss_kb": 75172,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:55:46.695939+00:00",
+      "load1": 0.33984375,
+      "rss_kb": 76496,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:56:10.758112+00:00",
+      "load1": 0.2421875,
+      "rss_kb": 77976,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:56:13.992620+00:00",
+      "load1": 0.30322265625,
+      "rss_kb": 77228,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:56:37.750359+00:00",
+      "load1": 0.26171875,
+      "rss_kb": 78220,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:57:01.493646+00:00",
+      "load1": 0.2294921875,
+      "rss_kb": 80432,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:57:25.268123+00:00",
+      "load1": 0.244140625,
+      "rss_kb": 83400,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:57:28.579722+00:00",
+      "load1": 0.22412109375,
+      "rss_kb": 83872,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:57:52.365648+00:00",
+      "load1": 0.146484375,
+      "rss_kb": 79880,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:58:16.310003+00:00",
+      "load1": 0.15771484375,
+      "rss_kb": 82736,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:58:40.148481+00:00",
+      "load1": 0.31103515625,
+      "rss_kb": 85992,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:59:04.116769+00:00",
+      "load1": 0.2841796875,
+      "rss_kb": 84908,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:59:27.944760+00:00",
+      "load1": 0.3349609375,
+      "rss_kb": 86104,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T00:59:51.707910+00:00",
+      "load1": 0.44140625,
+      "rss_kb": 87064,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:00:15.684495+00:00",
+      "load1": 0.50244140625,
+      "rss_kb": 89236,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:00:19.423499+00:00",
+      "load1": 0.62255859375,
+      "rss_kb": 89816,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:00:43.461820+00:00",
+      "load1": 0.4091796875,
+      "rss_kb": 89564,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:01:07.314975+00:00",
+      "load1": 0.48486328125,
+      "rss_kb": 90840,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:01:10.553643+00:00",
+      "load1": 0.5263671875,
+      "rss_kb": 90956,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:01:13.867589+00:00",
+      "load1": 0.5263671875,
+      "rss_kb": 91540,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:01:37.636909+00:00",
+      "load1": 0.345703125,
+      "rss_kb": 91568,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:02:01.597326+00:00",
+      "load1": 0.36962890625,
+      "rss_kb": 93240,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:02:04.933014+00:00",
+      "load1": 0.36962890625,
+      "rss_kb": 91800,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:02:28.868609+00:00",
+      "load1": 0.39013671875,
+      "rss_kb": 92080,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:02:52.863607+00:00",
+      "load1": 0.25634765625,
+      "rss_kb": 94140,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:03:16.734977+00:00",
+      "load1": 0.40234375,
+      "rss_kb": 93120,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:03:40.506026+00:00",
+      "load1": 0.28759765625,
+      "rss_kb": 92736,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:04:04.302003+00:00",
+      "load1": 0.26904296875,
+      "rss_kb": 93916,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:04:28.191448+00:00",
+      "load1": 0.61083984375,
+      "rss_kb": 93616,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:04:52.361244+00:00",
+      "load1": 0.4013671875,
+      "rss_kb": 92680,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:05:16.323795+00:00",
+      "load1": 0.34375,
+      "rss_kb": 93564,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:05:40.372499+00:00",
+      "load1": 0.24560546875,
+      "rss_kb": 92744,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:06:04.131367+00:00",
+      "load1": 0.16064453125,
+      "rss_kb": 92884,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:06:27.945693+00:00",
+      "load1": 0.22509765625,
+      "rss_kb": 92948,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:06:51.864292+00:00",
+      "load1": 0.35986328125,
+      "rss_kb": 94744,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:07:15.753697+00:00",
+      "load1": 0.4052734375,
+      "rss_kb": 93624,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:07:39.630043+00:00",
+      "load1": 0.34619140625,
+      "rss_kb": 93520,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:08:03.462621+00:00",
+      "load1": 0.28466796875,
+      "rss_kb": 94048,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:08:27.388220+00:00",
+      "load1": 0.1865234375,
+      "rss_kb": 95056,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:08:51.355019+00:00",
+      "load1": 0.24169921875,
+      "rss_kb": 94716,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:09:15.307457+00:00",
+      "load1": 0.17236328125,
+      "rss_kb": 94980,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:09:39.575134+00:00",
+      "load1": 0.1806640625,
+      "rss_kb": 97516,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:10:03.517576+00:00",
+      "load1": 0.19873046875,
+      "rss_kb": 94536,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:10:27.404997+00:00",
+      "load1": 0.2041015625,
+      "rss_kb": 96656,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:10:51.324884+00:00",
+      "load1": 0.20166015625,
+      "rss_kb": 96124,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:11:15.135859+00:00",
+      "load1": 0.22412109375,
+      "rss_kb": 96112,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:11:38.962358+00:00",
+      "load1": 0.357421875,
+      "rss_kb": 95624,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:12:02.739541+00:00",
+      "load1": 0.3779296875,
+      "rss_kb": 96088,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:12:26.659948+00:00",
+      "load1": 0.328125,
+      "rss_kb": 98088,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:12:50.753026+00:00",
+      "load1": 0.37744140625,
+      "rss_kb": 97404,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:13:14.652306+00:00",
+      "load1": 0.310546875,
+      "rss_kb": 96752,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:13:38.462163+00:00",
+      "load1": 0.20361328125,
+      "rss_kb": 97616,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:14:02.455392+00:00",
+      "load1": 0.13330078125,
+      "rss_kb": 99348,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:14:06.213534+00:00",
+      "load1": 0.12255859375,
+      "rss_kb": 100392,
+      "source": "monitor-v3-snapshots.jsonl"
+    },
+    {
+      "utc": "2026-10-16T01:14:30.035437+00:00",
+      "load1": 0.0869140625,
+      "rss_kb": 98000,
+      "source": "monitor-v3-snapshots.jsonl"
+    }
+  ],
+  "note": "all available monitor samples; finite sampling, not continuous CPU/RSS maximum guarantee"
+}
