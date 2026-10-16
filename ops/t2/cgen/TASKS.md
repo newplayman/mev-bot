@@ -638,3 +638,7 @@
 - T375 [PARTIAL-C-RAW-MATH/NO-FULL-REVIEW] 2026-10-16T15:59:30.992422+00:00 54951截止901s但driver实0/54checks，root10SHA与math差0；无REVIEW/关键词不足，T376原证部分接受。
 - T377 [IN-PROGRESS] 2026-10-16T15:59:30.992422+00:00 非作者tier1/agy2/gemini-3.8-flash/high/attempt2 PID68517 retained34929/600s双wake，仅Mac0RPC补语义差异/书面；不足不第三派。
 - T378 [DONE-0RPC-STAGE/NOT-COLLECTED] 2026-10-16T15:59:30.992422+00:00 AMD新根100states+300headers/482候选9组精确覆盖，未改算法/未请求节点；候T377过闸后原帽root起。
+
+- T377 [DONE-BOUNDED-CODE-REVIEW] 2026-10-16T16:09:43.926488+00:00 high68517实524s/完整REVIEW+driver0/3raw；root按T379纠正叙述与预算外推，不扩大模型。
+- T379 [DONE-ROOT-0RPC-ADMISSION] 2026-10-16T16:09:43.926488+00:00 同bin5cdc/SafeRPC/四库pin齐，root真实n1 cache-only0/账不变；首路径工具错保留后纠正，不计业务修复轮。
+- T380 [IN-PROGRESS-ROOT-COLLECT] 2026-10-16T16:09:43.926488+00:00 AMD961680 retained94079/1800s双wake，原100块482候选(1条复用80原证+481新采)，同2M账/50批rps/nice10/7GiB，无生产Ohiofeed/key。OUT=/data2/cgen-t380-approved-full100-revm-k_e1w5q0
