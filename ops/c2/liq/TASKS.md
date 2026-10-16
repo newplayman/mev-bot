@@ -2923,3 +2923,9 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T607 | 等首审6311结束，同session必核补充 | codex luna/xhigh，guard21949非模型、当前无第二审者并发 | 2026-10-16T21:00Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t607-t598-mandatory-production-supplement-20261016T210003Z；原件不改，四ID+V2层次，已有覆盖只核坐标，0RPC/改码 |
 
 | T608/T609 | 检查点，不是完成验收 | root核已有原件/同作者在途反馈 | 2026-10-16T21:02Z | T5986311仍审，T607guard21949非模型；T60517921collector硬帽待最后收口，0RPC |
+
+| T610 | 归档完成，非生产执行 | root按用户授权小件取证 | 20261016T210850Z | ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z；批准34182429不改，host_scope另附/原误核保留，0启停0RPC |
+
+| T611 | 同一作者实际resume收口，仅离线 | gpt-6-luna/high UUID01a1467f…，supervisor27802非模型 | 20261016T210958Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t611-t605-chain-hardcaps-same-author-20261016T210958Z；chain4663/0x1237正0x1233反；16MiB单响应/256MiB累计须真正硬帽；最终非作者必核，0RPC |
+
+T611 actual27803已核21:09:58.971843Z，27802仅supervisor。T1K21:08旧影子/旧监护退出是原切换预期，本级不误触重启/不另派诊断。

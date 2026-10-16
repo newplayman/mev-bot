@@ -1,0 +1,37 @@
+{
+  "task": "T597-R2",
+  "status": "review_draft_only",
+  "original_r1_preserved": "ops/t2/liq/t597-prep-20261016T202426Z/",
+  "monitor_script": "monitor_first10_r2.py",
+  "tests": "test_monitor_first10_r2.py",
+  "fixture": "fixtures/t570-real-nodestate-samples.jsonl",
+  "fixed_inputs_only": [
+    "nodestate-events.jsonl",
+    "rollup.jsonl",
+    "summary.json",
+    "PERMANENT_STOP.flag",
+    "STOP",
+    "logs/<run-id>.out",
+    "logs/<run-id>.err"
+  ],
+  "no_rglob": true,
+  "no_install_run_rpc_or_service_lifecycle": true,
+  "source_basis": {
+    "T570_manifest": "ops/c2/liq/t593-final-evidence-intake-20261016T194254Z/source/source-manifest-t570.sha256",
+    "frozen_source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/source/worktree/rh_preexec/src/bin/g2_live_shadow.rs",
+    "g2_live_shadow_sha256": "1c8eeffff64e865a33f05612f9885ad1fa99548eb2111176b921329f0e4b948a",
+    "g2_nodestate_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/source/worktree/rh_preexec/src/g2_nodestate.rs",
+    "g2_nodestate_sha256": "f1731fbabc71259fa3d007a3124d28cab779eb1e76b0217d80051dfa2b82d47b",
+    "raw_events": "ops/c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z/cli/nodestate-events.jsonl",
+    "raw_summary": "ops/c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z/cli/summary.json"
+  },
+  "test_result": {
+    "command_exit": 0,
+    "tests": 13,
+    "status": "PASS"
+  },
+  "final_r2_fixes": [
+    "evaluate each connection port independently so an unknown sample cannot mask a known >1 connection",
+    "order nodestate events and rollup snapshots by source timestamps; stale or unordered snapshots cannot overwrite state or invent pause continuity"
+  ]
+}

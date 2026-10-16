@@ -1,0 +1,72 @@
+[
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/CUTOVER-EXPECTED-EXIT-UPDATE.md",
+    "sha256": "100da4026d71542e16069f7af73b903c6cb6cf2065d8aa8d731c119c09e5d922",
+    "bytes": 592
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/HOST-SCOPE-ADDENDUM.md",
+    "sha256": "6fb04a9a785b9e638fd86a0f4bd08b97b95aba0780fb804c61989c9180a45c24",
+    "bytes": 887
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/REFERENCE-INDEX.json",
+    "sha256": "febd64807701bceeb73e71526e5d1ff4afa875af37b5d7ff3bc6450e6e95cec0",
+    "bytes": 3722
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/T611-DISPATCH-REFERENCE.json",
+    "sha256": "9209fcfeb64805e63db463fedd6b314da80d199d66e2c7ab9224f6bc3fc605a6",
+    "bytes": 1053
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/HOST_SCOPE_MISMATCH-original-report.md",
+    "sha256": "cf7d54b906f0d79a7b9503e886fcdd59d7d51c0275e803df16b2c28c5466c49c",
+    "bytes": 2194
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/R2-EVIDENCE.json",
+    "sha256": "9d015907cdca153e132e734287d30fa497c7bcb6c2cecdc7a9b3a7996d21e9f5",
+    "bytes": 1853
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/R2-MANIFEST.sha256",
+    "sha256": "f46caf3152c64c5578e8ddc50ad83be9e24c546e391f5fd8fa010a6d076b282e",
+    "bytes": 1683
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/mac-relay-ps-original.txt",
+    "sha256": "d126718bca49144a26870a1d804a2a005c2b48399bc48c9ec1be479593da74ac",
+    "bytes": 129
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/monitor_first10_r2.py",
+    "sha256": "01ff3d12277aab84a2a2aaae06f7dc107750d4ba1f55562ab2b91cc4023d018f",
+    "bytes": 28984
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/test_monitor_first10_r2.py",
+    "sha256": "6f20792510240669d81f4ca826dc46835febcc6c5e3042f5f16e9b296546c655",
+    "bytes": 11454
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/verification-final-r3/ast.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/verification-final-r3/ast.stdout",
+    "sha256": "4f065f9ecdf57b2d936487e35d475536929cd43e9d339de25a420663e9a46af4",
+    "bytes": 27
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/verification-final-r3/tests.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "path": "ops/c2/liq/t610-cutover-approval-host-scope-intake-20261016T210850Z/original-references/verification-final-r3/tests.stderr",
+    "sha256": "a6b6cd0f3a7118a69ca7b6ccc34cc7c2bf4274c5266e96f18bafd9a6b522269e",
+    "bytes": 2872
+  }
+]

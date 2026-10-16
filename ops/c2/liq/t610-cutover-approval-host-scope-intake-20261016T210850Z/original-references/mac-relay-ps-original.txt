@@ -1,0 +1,1 @@
+89640 Wed Oct 14 19:20:32 2026     /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python

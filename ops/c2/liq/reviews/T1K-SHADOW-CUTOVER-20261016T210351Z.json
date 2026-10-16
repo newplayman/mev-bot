@@ -1,0 +1,112 @@
+{
+  "schema": "t1k-shadow-cutover-approval/v1",
+  "decision": "APPROVE_ONE_SHADOW_CUTOVER_ONLY",
+  "reviewer": "T1K",
+  "created_utc": "2026-10-16T21:03:51.247896+00:00",
+  "target": "ubuntu@18.188.1.151",
+  "new_base": "/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+  "user_scope": "T1K may approve shadow restart after producer independent review and real preflight; this is not the unique first-batch financial ACCEPT",
+  "funds_actions_authorized": false,
+  "sender_live_authorized": false,
+  "rollback_authorized": false,
+  "auto_restart": false,
+  "producer": {
+    "binary_sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+    "config_sha256": "4d03fb9cdd9f324b91caa2231d45e88a6ad9c561523627fc2a37efe9150af270",
+    "payload_sha256": "44307815edde6cca9bacb5537eabfa1f8e939d53254eb4607c45c7c9d61b9e7f",
+    "source_manifest_sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+    "non_author_commit": "e101108d92a2cfeed425487d789a4094cccbb65e",
+    "non_author_review_sha256": "507e7273582114989089c77a6eb5492fcef67ed53e291db4a6bbcf65cbe8b7db",
+    "fullexec": 0,
+    "nodestate": 1,
+    "source_and_evidence_root_verified": true
+  },
+  "preflight": {
+    "request_commit": "edf9772c11ea8637f87de76341fdeab796b7bd9c",
+    "result_sha256": "7136f88f05439210f0063ac8c6bc9c370e13003ce85a4fddf84e5ed6d7af85d3",
+    "lstat_supplement_sha256": "872568e43b46c17bfda2eff9647c57181b3db8f8816201d7c24c76fef186833c",
+    "root_refresh_utc": "2026-10-16T21:01:28.547736+00:00",
+    "ledger_rows": 11,
+    "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "latest_nonce": 320,
+    "pending_nonce": 320,
+    "balance_wei": 1797424455911195,
+    "old_pid": 2463797,
+    "old_start_ticks": "40567736",
+    "base_pid": 3696337,
+    "base_start_ticks": "20533147",
+    "relay_pid": 89640,
+    "ports_before": {
+      "9642": 1,
+      "8548": 1
+    },
+    "new_run_absent": true,
+    "mem_available_kib": 2860376,
+    "must_recheck_immediately_before_mutation": true,
+    "mismatch_rule": "STOP and report T1K/user before any lifecycle action"
+  },
+  "monitor": {
+    "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t597-prep-r2-20261016T202600Z/monitor_first10_r2.py",
+    "sha256": "01ff3d12277aab84a2a2aaae06f7dc107750d4ba1f55562ab2b91cc4023d018f",
+    "remote_path": "/home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/monitor_first10_r2.py",
+    "manifest_sha256": "f46caf3152c64c5578e8ddc50ad83be9e24c546e391f5fd8fa010a6d076b282e",
+    "test_sha256": "6f20792510240669d81f4ca826dc46835febcc6c5e3042f5f16e9b296546c655",
+    "independent_review": "T1K candidate_review ACCEPT;13tests all-memory/no-network, before-after exactSHA",
+    "stage_permission": "Only this new monitor path, exclusive creation, mode0600, verify exactSHA; if already exists do not overwrite; no other staged file changes",
+    "argv": [
+      "python3",
+      "/home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/monitor_first10_r2.py"
+    ],
+    "background_tmux_session": "c2liq-g31e-watch-20261016T200108Z",
+    "lifetime": "20-second sampling, report first600 seconds once, continue until this run exits;800MiB latch remains;only verified unique newPID SIGTERM,noKILL,noauto-restart",
+    "unknown_rule": "Keep UNKNOWN visible and report promptly; do not claim observedPASS for missing telemetry"
+  },
+  "exact_cutover_steps": [
+    {
+      "argv": [
+        "python3",
+        "/home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/old-pid-identity-check.py"
+      ],
+      "require": "exit0 immediately before stop; baseline/STOP/shared host-ledger checks still clear"
+    },
+    {
+      "argv": [
+        "/bin/kill",
+        "-TERM",
+        "2463797"
+      ],
+      "require": "known old PID only, no pkill/tmux kill/KILL escalation; no automatic retry"
+    },
+    {
+      "argv": [
+        "python3",
+        "/home/ubuntu/ohio_research/g31e-20261016T200108Z/materials/post-stop-zero-check.py"
+      ],
+      "require": "wait old exits; both port ESTABLISHED=0; Base3696337 alive; nonzero=no start"
+    },
+    {
+      "argv": [
+        "tmux",
+        "new-session",
+        "-d",
+        "-s",
+        "c2liq-g31e-20261016T200108Z",
+        "env",
+        "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31e-20261016T200108Z",
+        "bash",
+        "/home/ubuntu/ohio_research/g31e-20261016T200108Z/bin/start-live-shadow.sh"
+      ],
+      "shell": "tmux new-session -d -s c2liq-g31e-20261016T200108Z env G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31e-20261016T200108Z bash /home/ubuntu/ohio_research/g31e-20261016T200108Z/bin/start-live-shadow.sh",
+      "require": "new run not present, original four inputs/config/package SHA exact, both connections0, shared ledger/STOP clear; one start only"
+    }
+  ],
+  "execution_constraints": [
+    "Verify old pid/exe/start_ticks immediately before single TERM; no pkill,kill-server,orKILL",
+    "Wait old process exits and require post-stop-zero-check rc0 before one new launcher start; if notzero stop without retry or fallback",
+    "Preserve BaseS0, relay, stopped c2-gen and LC-B; do not alter wallet/key/nativeledger/STOP/shared connector ledgers",
+    "Install reviewed monitor only as described before cutting old; after newrun identity exists promptly start exactlyone monitor session; if guard fails tostart, report and safelyTERM only the verified newPID",
+    "Capture exact argv/stdout/stderr/exit/PIDs/startticks/new run and first10min RSS/load/connections; retain original droppedUNKNOWN facts",
+    "C1 acceptance still needs actual NODESTATE_WOULD_SEND completecalldata and per-record SHA equality; sixhourreport is not admissiongate"
+  ],
+  "not_final_batch_accept": true
+}

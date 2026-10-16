@@ -1,0 +1,20 @@
+{
+  "task": "T611",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "resume_uuid": "01a1467f-348e-7c33-8cc4-594068166833",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T611-T605-SAME-AUTHOR-CHAIN-AND-HARD-CAPS-PREP-ONLY-20261016T210958Z.md",
+  "spec_sha256": "7bb6189a6fb20700b4863536052d107c8ddd5d83557f223c177efba27640a182",
+  "previous_execution": {
+    "actual_pid": 17921,
+    "rc": 0,
+    "end_utc": "2026-10-16T21:06:38.810011+00:00",
+    "log_bytes": 426841
+  },
+  "prior_v9_sha256": "ee84edafe53eb1a495197fc3339f6d400bf07e620d5b3326592f4b99df7b42d1",
+  "rpc_authorized": false,
+  "actual_pid": 27803,
+  "start_utc": "2026-10-16T21:09:58.971843+00:00"
+}

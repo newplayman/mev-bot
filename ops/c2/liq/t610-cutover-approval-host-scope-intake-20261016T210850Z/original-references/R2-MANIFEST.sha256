@@ -1,0 +1,15 @@
+2c4d073dc851c0cf19351ff5b97327b8aa210cfdba2c88c724c37e70237e83d4  fixtures/t570-real-nodestate-samples.jsonl
+04078e6cff651dc3e8ed7937831c9ade045afbba47f646dd719977e0a2808561  MONITOR-COMMAND-R2-DRAFT.txt
+019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306  ../../../c2/liq/t593-final-evidence-intake-20261016T194254Z/source/source-manifest-t570.sha256
+a0cc87692f74e4a56974db6b2c30b76de507101a94b178bdc9dcbd5ff034fc93  ../../../c2/liq/t593-final-evidence-intake-20261016T194254Z/T570-EVIDENCE-MANIFEST.sha256
+7ad173b1987d0edee93c166c1777a6296665d2fd152c62e18c48b0e94509835c  ../../../c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z/cli/nodestate-events.jsonl
+12865e794de7abf2a1c301c41d410f12d24b836c642256cd3a8caf705bdf5f7a  ../../../c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z/cli/summary.json
+01ff3d12277aab84a2a2aaae06f7dc107750d4ba1f55562ab2b91cc4023d018f  monitor_first10_r2.py
+6f20792510240669d81f4ca826dc46835febcc6c5e3042f5f16e9b296546c655  test_monitor_first10_r2.py
+9d015907cdca153e132e734287d30fa497c7bcb6c2cecdc7a9b3a7996d21e9f5  R2-EVIDENCE.json
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  verification-final-r3/ast.exit
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  verification-final-r3/ast.stderr
+4f065f9ecdf57b2d936487e35d475536929cd43e9d339de25a420663e9a46af4  verification-final-r3/ast.stdout
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  verification-final-r3/tests.exit
+a6b6cd0f3a7118a69ca7b6ccc34cc7c2bf4274c5266e96f18bafd9a6b522269e  verification-final-r3/tests.stderr
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  verification-final-r3/tests.stdout

@@ -1,0 +1,18 @@
+test_600s_main_loop_report_is_one_shot_and_monitor_continues_until_run_end (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_600s_main_loop_report_is_one_shot_and_monitor_continues_until_run_end) ... ok
+test_finalization_short_window_captures_delayed_permanent_stop_flag (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_finalization_short_window_captures_delayed_permanent_stop_flag) ... ok
+test_identity_mismatch_never_sends_term_even_when_threshold_hit (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_identity_mismatch_never_sends_term_even_when_threshold_hit) ... ok
+test_monitor_uses_fixed_incremental_inputs_not_rglob (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_monitor_uses_fixed_incremental_inputs_not_rglob) ... ok
+test_old_paused_rollup_is_ordered_before_healthy_event_and_bad_time_is_unknown (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_old_paused_rollup_is_ordered_before_healthy_event_and_bad_time_is_unknown) ... ok
+test_pause_over_60s_stops_even_when_new_heads_arrive (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_pause_over_60s_stops_even_when_new_heads_arrive) ... ok
+test_ports_are_checked_independently_when_one_sample_is_unknown (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_ports_are_checked_independently_when_one_sample_is_unknown) ... ok
+test_real_event_schema_and_monotonic_pause_accumulation (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_real_event_schema_and_monotonic_pause_accumulation) ... ok
+test_rollup_paused_state_drives_monotonic_timer_and_recovery (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_rollup_paused_state_drives_monotonic_timer_and_recovery) ... ok
+test_slope_latch_survives_first_report_and_800mib_requires_guard (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_slope_latch_survives_first_report_and_800mib_requires_guard) ... ok
+test_submit_stop_is_latched_across_failed_host_sample_iteration (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_submit_stop_is_latched_across_failed_host_sample_iteration) ... ok
+test_unknown_continuity_event_does_not_clear_pause_timer (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_unknown_continuity_event_does_not_clear_pause_timer) ... ok
+test_unknown_required_fields_are_alerts_not_pass (ops.t2.liq.t597-prep-r2-20261016T202600Z.test_monitor_first10_r2.MonitorR2Tests.test_unknown_required_fields_are_alerts_not_pass) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.002s
+
+OK
