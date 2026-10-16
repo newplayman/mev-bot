@@ -13,7 +13,7 @@
       "threshold_mib_per_min": 1,
       "rule": "During first10min sampling, as soon as a valid post-warmup OLS exceeds1MiB/min, latch the800MiB early-stop threshold immediately; no30–60min waiting",
       "record": "report raw samples, warmup boundary/source, included n/range, OLS and latch time; cannot identify warmup => report UNKNOWN and use available full-window slope conservatively, do not postpone guard",
-      "threshold_latched": true,
+      "latch_on_threshold": true,
       "early_stop_mib": 800,
       "latched_until_run_end": true,
       "first_report_deadline_seconds": 600
