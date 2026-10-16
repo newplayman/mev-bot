@@ -1,0 +1,8 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t624-t622-final-lock-observer-stage-argv-20261016T214329Z/evidence/bootstrap_first_init.py",
+  "sha256": "7e47823dc8d45975466b743b8e6ca0886ff25e90474327b963111a4e96973f84",
+  "execution_finished": false,
+  "model_actual_pid": 48040,
+  "same_author_uuid": "01a146a6-123c-7d21-8014-03e936f8586a",
+  "final_gate_requires_explicit_user_manager": true
+}

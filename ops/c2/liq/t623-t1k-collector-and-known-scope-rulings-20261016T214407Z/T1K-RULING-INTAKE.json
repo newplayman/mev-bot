@@ -1,0 +1,37 @@
+{
+  "schema": "t1k-ruling-intake/v1",
+  "source": "用户本会话T1K最新裁；非C2或脚本伪造native原件",
+  "collector": {
+    "path": "collector_t618.py",
+    "sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+    "decision": "ACCEPT_CODE_DIAGNOSTIC_SCOPE",
+    "native_directed_tests": {
+      "passed": 3,
+      "normal_45_of_45": "ACCEPT",
+      "declared62_actual45": "partial45 retained UNKNOWN reject",
+      "integrated_attempts": 1,
+      "logical": 6283,
+      "raw_seq": 5660,
+      "retry": 0
+    },
+    "only_framing_changed": true,
+    "endpoint_caps_carry_methods_27_bodies_unchanged": true
+  },
+  "known_scope": {
+    "T620_stdout_sha256": "febba1e0a9efb92145440ee087324b5b2b643d3a3d1337280ae2ba4a93e7d0fa",
+    "T578_closed_record_sha256": "b1382b36550eac0a6f9df90213bb68e56b46280f6b829ebdc34fd1adfa5ea425",
+    "legacy_accounting_sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+    "decision": "ACCEPT_AS_KNOWN_SCOPE_STOPPED_EVIDENCE",
+    "does_not_claim_no_unknown_process_on_host": true
+  },
+  "current_execution_permissions": {
+    "RPC": false,
+    "research_initialization": false,
+    "stage": false,
+    "collector_run": false,
+    "funds": false
+  },
+  "requested_next": "最终独占研究carry初始化+proof+新stage脚本/精确argv/只含a319代码包SHA供末审",
+  "T622_first_delivery": "originals retained; 20 offline tests; no remote actions",
+  "T624_delivery": "same-author narrow completion pending; not a moving final package issued for review"
+}

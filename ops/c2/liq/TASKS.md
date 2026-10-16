@@ -2951,3 +2951,11 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T620/T621 | 两已知scope证据完成/EOF定向材料收齐 | root按明确只读批准一次SSH；作者40461已退，无新审 | 20261016T213631Z | T620两个scope inactive/dead/PIDs rc1；T621 a319ffb0/diff8ea3770f/3目标PASS，待现native复核，0collector RPC/远程写 |
 
 | T622 | 已起准备实现，未执行远程动作 | codex gpt-6-luna/high新任务，不是重复collector审；supervisor44496非模型 | 20261016T213730Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t622-research-carry-first-init-stage-prepare-20261016T213730Z；仅新research首次carry/proof/stage脚本备审，无SSH/RPC/远程写 |
+
+| T624 | 同作者末次收口，仅离线prepare | luna/high同UUID01a146a6…；supervisor48039非模型 | 20261016T214329Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t624-t622-final-lock-observer-stage-argv-20261016T214329Z；锁内fresh scope/PID+专用研究目录exclusive输送闭合argv；0远程执行 |
+
+| T627 | user-manager纠错送同作者/交付必核，不冒已消费 | T624 luna/high实际48040，无新模型 | 20261016T214859Z | ops/c2/liq/t627-user-manager-identity-boundary-20261016T214859Z；最终systemctl --user +独立错manager反例，SSH三选项，0远程动作 |
+
+| T626 | 并行三文件组件授权已派，非最终sender | codex gpt-6-luna/high新会话；supervisor52328非模型 | 20261016T215004Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z；新ROOT隔离F001+正式decoder pureV3；游标/bootstrap仅方案，0生产动作 |
+
+| T628 | 同作者落实manager纠错，新ROOT准备 | luna/high同UUID01a146a6；supervisor53407非模型 | 20261016T215128Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t628-t624-user-manager-only-final-20261016T215128Z；T624终稿7e478仍无--user不收，独立错manager反例/SSH三参数/同步hash，0远程动作 |

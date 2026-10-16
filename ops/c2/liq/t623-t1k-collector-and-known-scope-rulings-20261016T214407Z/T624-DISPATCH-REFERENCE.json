@@ -1,0 +1,14 @@
+{
+  "task": "T624",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "resume_uuid": "01a146a6-123c-7d21-8014-03e936f8586a",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t624-t622-final-lock-observer-stage-argv-20261016T214329Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T624-T622-SAME-AUTHOR-LOCK-FACTS-EXCLUSIVE-TRANSPORT-PREP-20261016T214329Z.md",
+  "spec_sha256": "5591c0cb631945fd0df2933ebda4bd44c19a0ef510c437b5bded5cde187de07f",
+  "old_T622_retained": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t622-research-carry-first-init-stage-prepare-20261016T213730Z/evidence",
+  "remote_actions_authorized": false,
+  "actual_pid": 48040,
+  "start_utc": "2026-10-16T21:43:29.273194+00:00"
+}

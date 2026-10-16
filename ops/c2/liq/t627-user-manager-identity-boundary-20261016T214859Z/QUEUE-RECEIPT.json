@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a146b0-9304-7d93-b0fd-201c6fdf1ec1 for thread 01a146a6-123c-7d21-8014-03e936f8586a.\n",
+  "stderr": "",
+  "queue_not_consumption_proof": true,
+  "facts_sha256": "c87765611860c939299775b83c34d9cb5097922e87ef70799e6257e06e76e29b"
+}
