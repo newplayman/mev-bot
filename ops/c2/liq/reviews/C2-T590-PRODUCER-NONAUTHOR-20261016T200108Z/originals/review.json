@@ -1,0 +1,164 @@
+{
+  "task": "T590",
+  "audit_type": "INDEPENDENT_NON_AUTHOR_FINAL_AUDIT",
+  "target_author_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z",
+  "audit_work_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t570-nodestate-final-audit-20261016T193258Z/evidence-t590-20261016T193258Z",
+  "timestamp_utc": "2026-10-16T19:50:18.604303+00:00",
+  "decision": "ACCEPT",
+  "component_scope": {
+    "crate": "rh_preexec",
+    "binary": "g2-live-shadow",
+    "target": "aarch64-unknown-linux-musl",
+    "description": "Production NODESTATE receipt consumer event output wiring and bounded async event writer channel",
+    "runtime_mode": "NODESTATE=1, read_mode=receipts, FULLEXEC=0",
+    "production_restart_approved": false,
+    "statement": "本判定仅对 T570 修复后的 NODESTATE 真实消费通道、源码窄改动、ARM 二进制包及本地 CLI 产物做独立终审 ACCEPT。不能批准生产重启。总源 A 类审、生产实机预检、生产机部署与一级重启仍属下游独立流程。"
+  },
+  "three_pins": {
+    "arm_binary": {
+      "path": "mac-arm/package-final/g2-live-shadow",
+      "expected_sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+      "actual_sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+      "match": true,
+      "format": "ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped"
+    },
+    "source_manifest": {
+      "path": "mac-arm/package-final/SOURCE-MANIFEST.sha256",
+      "expected_sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+      "actual_sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+      "match": true
+    },
+    "package_sha256sums": {
+      "path": "mac-arm/package-final/SHA256SUMS",
+      "expected_sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd",
+      "actual_sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd",
+      "match": true
+    }
+  },
+  "source_verification": {
+    "baseline_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+    "output_manifest_sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+    "total_source_entries": 258,
+    "unchanged_entries": 256,
+    "added_entries": 0,
+    "removed_entries": 0,
+    "modified_entries": [
+      {
+        "file": "rh_preexec/src/bin/g2_live_shadow.rs",
+        "old_sha256": "6e3f5468b716977673d9585b44489501cd2f2e2507cf5a2d1c506dd58bdbaec3",
+        "new_sha256": "1c8eeffff64e865a33f05612f9885ad1fa99548eb2111176b921329f0e4b948a",
+        "diff_summary": "NsCtx events replaced BufWriter with BoundedEventWriter; ns_write accepts final_calldata; po.final_calldata wired on WOULD_SEND; nodestate_record_writers join stats in summary"
+      },
+      {
+        "file": "rh_preexec/src/g2_contract.rs",
+        "old_sha256": "a1912501299178c5c2e90218dd7983e39a3c7ab3a22b1848f8cd5c2e8766017d",
+        "new_sha256": "95b0b447eacb30e0d1a51da179fc6d7de291b5eb7e5d71bc9062460140356b0c",
+        "diff_summary": "BoundedEventWriter consumer handles NODESTATE_WOULD_SEND (path=nodestate); appends final calldata; unit tests updated"
+      }
+    ],
+    "worktree_manifest_match": true,
+    "cargo_dependencies_untouched": true,
+    "pricing_search_tax_gate_untouched": true,
+    "network_boundary_untouched": true
+  },
+  "cli_artifacts_verification": {
+    "snapshot_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z/SNAPSHOT-MANIFEST.json",
+    "snapshot_manifest_file_count": 16,
+    "all_16_matched_byte_for_byte": true,
+    "verification_v2_rc_literal": "0\\n (3 bytes, octal 060 0134 0156)",
+    "verification_v2_status": "PASS"
+  },
+  "runtime_events_and_journal": {
+    "total_persisted_events": 181,
+    "event_outcomes": {
+      "NODESTATE_FAIL_CLOSED_PRE_SIGN": 99,
+      "NODESTATE_UNKNOWN": 46,
+      "NODESTATE_WOULD_SEND": 36
+    },
+    "writer_summary": {
+      "written": 181,
+      "dropped": 3,
+      "invalid": 0,
+      "failed": 0
+    },
+    "drop_accounting": {
+      "summary_outcomes": {
+        "NODESTATE_FAIL_CLOSED_PRE_SIGN": 99,
+        "NODESTATE_UNKNOWN": 49,
+        "NODESTATE_WOULD_SEND": 36
+      },
+      "lost_events": {
+        "NODESTATE_FAIL_CLOSED_PRE_SIGN": 0,
+        "NODESTATE_UNKNOWN": 3,
+        "NODESTATE_WOULD_SEND": 0
+      },
+      "candidate_drop": 0,
+      "explanation": "3 dropped events in writer are exclusively NODESTATE_UNKNOWN due to queue capacity limits. All 36 positive NODESTATE_WOULD_SEND candidate events were persisted without loss."
+    },
+    "would_send_36_validation": {
+      "count": 36,
+      "nine_required_fields_present": true,
+      "hex_length_and_sha_match": true,
+      "journal_one_to_one_multiset_match": true,
+      "live_clock_basis": "linux:CLOCK_MONOTONIC",
+      "producer_boot_id": "00916f63-efcb-478c-8752-09755915e936",
+      "boot_id_is_not_lab": true,
+      "constructed_monotonic_timing_ordered": true,
+      "max_block_number_equals_block_plus_8": true,
+      "min_profit_wei_positive": true,
+      "submit_attempts": 0,
+      "broadcast_count": 0
+    }
+  },
+  "execution_and_strace": {
+    "fullexec_enabled": false,
+    "read_mode": "receipts",
+    "engine_rc": 0,
+    "mock_rc": 0,
+    "strace_file": "cli/strace-network.txt",
+    "pids_traced": [
+      1914193,
+      1914194,
+      1914202,
+      1914204,
+      1914206,
+      1914207
+    ],
+    "ipv4_endpoints": [
+      "127.0.0.1"
+    ],
+    "ipv6_endpoints": [],
+    "production_ports_observed": [],
+    "external_network_connections": 0
+  },
+  "offline_negative_tests": {
+    "harness": "evidence-t590-20261016T193258Z/harness/verify_offline.py",
+    "test1_tampered_hex": {
+      "path": "negative-tests/neg1_tampered_hex",
+      "tampering": "Corrupted last character of calldata_hex in first WOULD_SEND event",
+      "expected_returncode": 1,
+      "actual_returncode": 1,
+      "detected_mismatch": "hex_len_sha256_match: false, status: FAIL"
+    },
+    "test2_broken_journal_timing": {
+      "path": "negative-tests/neg2_broken_journal_timing",
+      "tampering": "Deleted 1 journal entry (35 vs 36) and zeroed calldata_constructed_mono_ns",
+      "expected_returncode": 1,
+      "actual_returncode": 1,
+      "detected_mismatch": "journal_sha_match_one_to_one: false, construction_time_is_original_and_ordered: false, status: FAIL"
+    }
+  },
+  "build_evidence": {
+    "script": "mac-arm/build-t570.sh",
+    "command": "cargo -Z build-std=std,panic_abort build --release --locked --offline -j2 --target aarch64-unknown-linux-musl --bin g2-live-shadow",
+    "toolchain": "cargo 1.93.0 / rustc 1.93.0 / zig 0.17.0 musl cross-linker",
+    "actual_rc": 0,
+    "stdout_sha256": "886911cf00eca822be6afb22d4c120a1bc7f8e818e05a5500f5ab78159e6950b",
+    "offline": true,
+    "cargo_dependencies_downloaded": false
+  },
+  "golden_control_policy": {
+    "golden130_or131_used_as_live_control": false,
+    "policy": "Old golden 130/131 preserved strictly as regression test fixtures. Second golden line contains V2 leg and cannot be treated as pure V3 live admission."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "task": "T570",
+  "case": "production_binary_local_nodestate_receipts_fullexec0",
+  "fullexec_enabled": false,
+  "nodestate_enabled": true,
+  "nodestate_read_mode": "receipts",
+  "test_fake_exec_sim": true,
+  "synthetic_signer_only": true,
+  "production_key_or_endpoint": false,
+  "endpoints": {
+    "relay": "ws://127.0.0.1:19820",
+    "rpc": "http://127.0.0.1:19821",
+    "node_ws": "ws://127.0.0.1:19822"
+  },
+  "fixture_root_read_only": "/data2/t551-lb-20261016T173029Z/universe-fixtures/r2real-chain-v31c",
+  "manifest_read_only": "/data2/t551-lb-20261016T173029Z/manifests/stagec-shadow-main.json",
+  "allowed_root": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z",
+  "work_dir": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/w1",
+  "ledger_dir": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/l1",
+  "mock_stdout": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/out/nodestate-cli-002/mock.log",
+  "mock_stats": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/out/nodestate-cli-002/mock-stats.json",
+  "engine_stdout": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/out/nodestate-cli-002/engine.out",
+  "engine_stderr": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/out/nodestate-cli-002/engine.err",
+  "strace_network": "/data2/t570-nodestate-real-output-narrow-20261016T184234Z/out/nodestate-cli-002/strace-network.txt",
+  "engine_rc": 0,
+  "mock_rc": 0
+}

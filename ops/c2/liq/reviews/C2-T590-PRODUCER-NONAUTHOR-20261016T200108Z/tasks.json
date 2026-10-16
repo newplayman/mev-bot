@@ -1,0 +1,14 @@
+[
+  {
+    "task": "T590",
+    "business_task": "T570 real NODESTATE frozen source and final ARM package nonauthor audit",
+    "kind": "agy",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t570-nodestate-final-audit-20261016T193258Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t570-nodestate-final-audit-20261016T193258Z/evidence-t590-20261016T193258Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t590-t570-nodestate-final-audit-20261016T193258Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T590-T570-NODESTATE-FROZEN-SOURCE-ARM-NONAUTHOR-HIGH-20261016T193258Z.md",
+    "spec_sha256": "0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2"
+  }
+]
