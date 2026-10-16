@@ -1,0 +1,12 @@
+[DONE] T357 v3.1d搜索deadline离线三档已派；16Z前首版，当前输入资格待核
+- 2026-10-16T12:51:58.088013+00:00，T1J12:47用户任务：同095907Z已录块/同算法/其余v3.1d帽不变，deadline3200/6400/12800µs；各报截断/非税正估净/head→候选p50p99/新增候选腿数gas分布。
+- 本线先只读AMD核原包SHA256SUMS=e0c3ac32366c35dc871096fe1bbe1816014b7ccb9ae34f4ce40fd3513fc33c09，6/6实际SHA匹配；bin50e1cc7f…11961632B。HANDOFF-V3.1d/source清单/包路径原件在AMD-INVENTORY/AMD-INPUTS.json，未改原包。
+- 原根/data2/liq-g2-stagec-v31-universe-20261016T0324Z；发现已有history-calldata-replay及r2输入/raw缓存，仅元数据库存不等于完整搜索状态。095907Z原事件摘要本身没有全池/tick证明，输入资格UNKNOWN，三级必须先交INPUT-GATE逐块核真实来源，不能用旧88456450/v31c/合成场景冒替。
+- 已实际派tier1/agy2/gemini-3.8-flash/native effort high/attempt1 PID15520 retained87363/1200s（本轮截止约13:11:58Z）独立supervisor/双wake。只离线AMD，源模块字节冻结，必要新harness仅IO/参数胶水。
+- AMD新唯一ROOT=/data2/cgen-t357-deadline-sweep-20261016T1255Z；复制只读源+原数据，本次新target/tmp，nice10/-j2/≤2线程/≤4GiB；不写/home或/data、不装包、不联网cargo/不改原Cargo.lock。Mac只轻量统筹/日志。
+- 严禁访问实盘机/PID2463797/Ohio或家庭节点/所有链RPC与外部feed；不运行live start脚本、不读key/不签发/不生产写。只允许已有原req/resp的隔离本地stub，缺数据拒、无外网回退。
+- 首版固定共同块集与SHA/样本覆盖，三档输入顺序/税清单/其它帽完全同；有界或仅WS选样要显式偏差，不能称全run截断率。可用时轮转三档重复运行，硬件AMD结果不冒aarch64实盘性能。
+- 非税按真实TRANSFER_SCREEN三向0，估净gross−既有gas估算−safety；新增route缺REVM状态则gas/净UNKNOWN，不偷用其它路线gas。增/失候选按block+route+amount配对，不把互斥机会当全可收收益。
+- head→候选必须真实离线入口/出口单调计时；若只有search函数，仅报search与head→candidate UNKNOWN；禁止加历史网络p50与新search p99造全链数字。不把离线估净当真实收益或节点判决。
+- 交脚本/参数source/binary/inputSHA/逐块原件/三档矩阵/≥3真实块抽核/实际stdout-stderr-exit，缺项明示UNKNOWN。若原始输入不足，先交最小缺口和能做的部分，不通过RPC补录。
+- OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t357-deadline-sweep-npk2e0bd；WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-cgen-t357-npk2e0bd，SPEC首段防删及反造假三条齐。本轮只读AMD元数据/本地派活，未碰实盘；Base冻结维持。

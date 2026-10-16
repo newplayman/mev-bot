@@ -598,3 +598,5 @@
 - T354 [PARTIAL-NUMBERS/REJECT-2] 2026-10-16T11:27:48.295438+00:00 3077实741.49s交v2/root全快照exit0数字保留；open(w)+allowflag违反保全、foreign-run真CLI误收/坏腿真函数误零税，拒续算。T355同任务tier2/codex/gpt-6-luna/effort xhigh/attempt1 PID20785 retained92147 900s双wake，只窄修三点+真实CLI回归；0生产/RPC，Base冻结。
 
 - T356 [DONE-REUSABLE-FIRST-EVIDENCE] 2026-10-16T11:36:37.454628+00:00 T35520785实412.7s/exit0，145SHA全同；root仅1句动态文案/最终SHA5ab8dd0b3784，同SHA整快照+11真CLI符合预期/≥3raw齐，6观察零税正估净/64.66%截断/未知实收与20次落位。脚本与首表见rh-node-decision-T356-20261016，执行器0，生产/Base不动。
+
+- T357 [IN-PROGRESS] 2026-10-16T12:51:58.088013+00:00 T1J12:47离线deadline3200/6400/12800扫档；AMD e0c3ac32包6/6已核，记录块全状态资格待INPUT-GATE。tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID15520 retained87363 1200s双wake，16Z首版；只AMD/data2新根，不碰实盘/PID2463797/链RPC/key，算法不改。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t357-deadline-sweep-npk2e0bd
