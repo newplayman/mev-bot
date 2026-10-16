@@ -1,0 +1,9 @@
+{
+  "T635_old_component": "REJECT_BY_T1K_CONFIRMED_GAPS",
+  "T638_original": "preserve rc0 originals; no production pass",
+  "T641_actual_resume_pid": 99366,
+  "T640_handoff": "only after old writer completes; no forced termination/no parallel writer",
+  "new_tests_on_replaced_R1": "stop repetitive tests; preserve current actual results",
+  "rpc_production_authorized": false,
+  "cooperative_note_sha256": "c907c499a8ed2acb7a6b74a0992d889c1c1b20372c15862e3863e524106c5a0c"
+}

@@ -2991,3 +2991,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T644 | T641真实100MB prefix容量addon已留档/排队待消费 | 原sol/high同session01a146e1；无新模型/远程授权 | 2026-10-16T23:00:09.640400+00:00 | ops/c2/liq/t644-t641-real-prefix-100mb-capacity-addon-20261016T230009Z；100087011B>64MiB，最终需真规模等比例离线证据/明确硬界，不冒实机性能，0RPC/SSH/生产 |
 
 | T645 | T641 Linux ART镜像具体绑定addon归档/排队；实物stage未批 | 原sol/high同session01a146e1，无新作者 | 2026-10-16T23:05:36.137859+00:00 | ops/c2/liq/t645-t641-linux-art-readonly-mirror-addon-20261016T230535Z；完整commit+path+SHA/经审literal镜像/拒自造源，三文件内离线实现/小对象方案，0SSH/生产写 |
+
+| T646 | T635旧组件REJECT/协作封当前实物转T640，已补送未冒消费 | 原同session01a146d3；未kill/signal/并写 | 2026-10-16T23:08:15.694998+00:00 | ops/c2/liq/t646-t635-cooperative-seal-transfer-to-t640-20261016T230815Z；停止重复旧稿测试包装，保留失败/缺口/作者身份；T640守护既定，0RPC/生产 |

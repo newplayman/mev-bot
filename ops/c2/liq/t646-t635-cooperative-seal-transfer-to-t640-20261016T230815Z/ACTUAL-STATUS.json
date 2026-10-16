@@ -1,0 +1,22 @@
+[
+  {
+    "task": "t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z",
+    "actual_pid": 74750,
+    "execution": {
+      "actual_pid": 74750,
+      "rc": 0,
+      "log_bytes": 107430,
+      "end_utc": "2026-10-16T23:07:06.561723+00:00"
+    }
+  },
+  {
+    "task": "t640-same-author-directed-closeout-20261016T225217Z",
+    "actual_pid": 1382,
+    "execution": null
+  },
+  {
+    "task": "t641-same-author-directed-closeout-20261016T225217Z",
+    "actual_pid": 99366,
+    "execution": null
+  }
+]
