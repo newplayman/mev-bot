@@ -1,0 +1,24 @@
+{
+  "status": "NEEDS_TIER1_DECISION_NOT_APPROVED",
+  "reservation_id": "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb",
+  "intended_outcome": "cancel proven never submitted reservation without consuming nonce; preserve original unknown and hash chain",
+  "evidence": {
+    "nonce_latest_pending": 319,
+    "balance_before_after_wei": 1798090000727195,
+    "balance_delta_wei": 0,
+    "submit_audit_exists": false,
+    "signer_error": "SIGN_FAILED_REDACTED/address checksum public reproduction",
+    "source_report": "ops/t2/liq/REPORT-T273-LIVE-001.md",
+    "root_evidence": "ops/c2/liq/t425-smoke-sign-failure-readonly-20261016T090750Z"
+  },
+  "expected_after_terminal": {
+    "next_nonce": 319,
+    "unresolved_unknown_for_this_reservation": false,
+    "reservation_cost_charge_wei": 0,
+    "actual_fee_wei": 0,
+    "window_spent_wei": 70145101650000,
+    "history_seq3_seq4_unchanged": true
+  },
+  "blocked_reason": "frozen parser accepts only settle/unknown; settle always consumes nonce and unknown flag is sticky, new unknown terminal=true is ignored; native_wei change outside authorized checksum scope",
+  "requested_decision": "Authorize narrowly specified reconcile_unsubmitted event/parser semantics or choose other approved mechanism. No source/prodledger writes until decision; writer only t2 with real wallet flock after tier1 audit."
+}

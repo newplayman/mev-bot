@@ -1,0 +1,56 @@
+{
+  "before": {
+    "day_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 9360000000000
+    },
+    "envelope_spent_wei": 79505101650000,
+    "next_nonce": 319,
+    "rollback_by_day": {},
+    "events": 5,
+    "pending_reservations": {
+      "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb": {
+        "created_utc": "2026-10-16T09:03:53Z",
+        "envelope_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+        "event": "reserve",
+        "event_sha256": "6a6b63f0306ad1be8d97fb2176ac2f755a3536219f2b139dcc9d9c395826eb9c",
+        "max_cost_wei": 9360000000000,
+        "nonce": 319,
+        "previous_event_sha256": "c1b99165a4953350ae4409e811fc4b732e9f5f5b93e70f684c35ff18efcb067d",
+        "reservation_id": "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb",
+        "schema": "rh-native-wei-ledger/v2",
+        "seq": 3,
+        "stage": "smoke",
+        "utc_day": "2026-10-16",
+        "window_start_utc": "2026-10-14T19:38:20Z"
+      }
+    },
+    "unknown": true,
+    "consecutive_reverts": 0,
+    "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "last_proof_day": "2026-10-15",
+    "covered_through_nonce": 318
+  },
+  "after_existing_settle_fee_zero": {
+    "day_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 0
+    },
+    "envelope_spent_wei": 70145101650000,
+    "next_nonce": 320,
+    "rollback_by_day": {},
+    "events": 6,
+    "pending_reservations": {},
+    "unknown": true,
+    "consecutive_reverts": 0,
+    "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "last_proof_day": "2026-10-15",
+    "covered_through_nonce": 318
+  },
+  "chain_nonce_observed": 319,
+  "frozen_settle_increments_to": 320,
+  "unknown_remains_sticky": true,
+  "valid_terminal_append_with_current_schema": false,
+  "production_append_performed": false,
+  "production_ledger_sha256": "caece7c1b68b6c6aa73c36eb3b694822207d99c5154d7671960765a0b2fea234"
+}
