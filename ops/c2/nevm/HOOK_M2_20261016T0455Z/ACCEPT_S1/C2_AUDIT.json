@@ -1,0 +1,52 @@
+{
+  "utc": "2026-10-16T05:04:01.907033+00:00",
+  "sample_ts_min_utc": "2026-10-14T04:15:45+00:00",
+  "sample_ts_max_utc": "2026-10-15T04:13:11+00:00",
+  "rows": 1148,
+  "unknown_rows": 15,
+  "daily": {
+    "2026-10-08": {
+      "known_hook_txs": 71,
+      "known_hook_gross": 418.0933431033954,
+      "unknown_rows": 2,
+      "unknown_gross": 3.158533467585767
+    },
+    "2026-10-09": {
+      "known_hook_txs": 85,
+      "known_hook_gross": 214.3547686016375,
+      "unknown_rows": 0,
+      "unknown_gross": 0
+    },
+    "2026-10-10": {
+      "known_hook_txs": 95,
+      "known_hook_gross": 222.75815955424275,
+      "unknown_rows": 0,
+      "unknown_gross": 0
+    },
+    "2026-10-11": {
+      "known_hook_txs": 141,
+      "known_hook_gross": 273.05367282286085,
+      "unknown_rows": 3,
+      "unknown_gross": 6.505740629183004
+    },
+    "2026-10-12": {
+      "known_hook_txs": 105,
+      "known_hook_gross": 649.8426806436177,
+      "unknown_rows": 2,
+      "unknown_gross": 10.420017695979887
+    },
+    "2026-10-13": {
+      "known_hook_txs": 71,
+      "known_hook_gross": 320.9176881104494,
+      "unknown_rows": 1,
+      "unknown_gross": 0.9783478294874305
+    },
+    "2026-10-14": {
+      "known_hook_txs": 154,
+      "known_hook_gross": 978.630970645148,
+      "unknown_rows": 7,
+      "unknown_gross": 80.20652741924356
+    }
+  },
+  "known_hook_gross_median": 320.9176881104494
+}

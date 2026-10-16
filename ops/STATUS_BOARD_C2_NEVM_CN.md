@@ -71,3 +71,4 @@
 | 2026-10-15T22:47:50Z | 一级已派sonnet-5.5/high接K1-7D，spec SHA786418db实核，本线不重复派；实际OUT/PID待交，原截止不延；HOOK维持C057测量结论 | REPORT-C066-TIER3-ACK.md |
 | 2026-10-16T00:07:32Z | K1第三档已入账：EXEC金额中位14.82%/四分位10.62–18.82；全赢保守$28.09–88.31/day、仿真84.20–246.91，非收益；UNKNOWN保留，RESULT SHA核符/修复报告单文件SHA差异已记 | REPORT-C067-K1-7D-SONNET-FINAL.md |
 | 2026-10-16T04:55:06Z | HOOK-M2三单agy2/high已派：七日分布33987、Top5建模33995、slot6注册34008，各20min守护；仅S3节点只读RPC，生产eligible=false，第4项设计后置 | REPORT-C068-HOOK-M2-DISPATCH.md |
+| 2026-10-16T05:04:51Z | HOOK-M2 S1机会分布部分验收，中位竞品320.92/day非自己容量稳定；S2证据过度归因/字节当opcode质量1，agy2/high第2次45802/46151零RPC；S3原单继续 | REPORT-C069-HOOK-M2-S1-ACCEPTANCE.md；C070 |

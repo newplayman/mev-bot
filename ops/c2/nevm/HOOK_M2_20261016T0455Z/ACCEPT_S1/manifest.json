@@ -1,0 +1,25 @@
+{
+  "task": "HOOK-M2-S1-7D-HOOK-DISTRIBUTION",
+  "utc_start": "2026-10-16T05:02:05.767305Z",
+  "utc_end": "2026-10-16T05:02:14.477886Z",
+  "inputs": {
+    "k1_dir": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z",
+    "k1_result_json_sha256": "049cfe0ba0a1b35d0a9c19e692aef9d166b5f57d7a71cb71ab8d48bbfe2fc14f",
+    "m1_r2_dir": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2",
+    "m1_hook_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+    "old_out_dir": "/data2/c2-nevm-k1-7d-20261015T193435Z",
+    "root_dir": "/data2/t1-fastline-capacity-20261015T100509Z",
+    "multi_dir": "/data2/t1-fastline-3day-20261015T114336Z"
+  },
+  "code": {
+    "script": "extract_hook_s1.py",
+    "script_sha256": "6fa4a093078f17895f57c6b5123c9eb754a5b60c6dd8f682af2a9d51ce7edcf2"
+  },
+  "outputs": {
+    "RESULT_json_sha256": "e96917afe60e41c6db4425e789d8630ebee240fc391f4b78870bd16bac2b0772",
+    "REPORT_md_sha256": "ff68a55278a90df0c130537e4865c23c7fb93cde235eb0e47743eb0906b2872d",
+    "rows_jsonl_sha256": "51c6b3aa39d4cd78e1b8df9f2a96861deb36e5f5bf08c675dd068da05178ff88",
+    "hook_events_jsonl_sha256": "29cef462e022d287402954f14ce9d59b4e671bd04eef2c6113a96e770184cbe0",
+    "evidence_jsonl_sha256": "2c6cc576ce1156db8e7ce007ddbcb5d22dd3b5b7b29982235551f966e3236c6b"
+  }
+}

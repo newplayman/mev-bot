@@ -1,0 +1,949 @@
+{
+  "metadata": {
+    "task": "HOOK-M2-S2-TOP5-MODELING",
+    "timestamp_utc": "2026-10-16T05:01:57Z",
+    "mode": "OFFLINE_0RPC",
+    "days_normalized": 0.998900462962963,
+    "current_tag_dependency_status": "DEPENDENCY_PENDING"
+  },
+  "metrics_comparison": {
+    "competitor_gross_usd_per_day": 555.2234,
+    "parent_c057_gross_minus_floor_usd_per_day": 254.663354858,
+    "parent_c057_upper_bound": "UNKNOWN",
+    "our_union_positive_gross_usd_per_day": 228.8102,
+    "our_union_positive_net_usd_per_day": 222.1469,
+    "union_positive_samples_count": 29,
+    "net_distribution": {
+      "min_net_usd": 0.0138,
+      "max_net_usd": 96.5632,
+      "median_net_usd": 1.8441,
+      "q1_net_usd": 0.2559,
+      "q3_net_usd": 3.4674,
+      "iqr_net_usd": 3.2115
+    }
+  },
+  "hooks": [
+    {
+      "hook_address": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "low14_hex": "0x20cc",
+      "low14_bin": "10000011001100",
+      "bits_detail": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "beforeSwap",
+        "afterSwap",
+        "beforeSwapReturnsDelta",
+        "afterSwapReturnsDelta"
+      ],
+      "return_delta": {
+        "swap_return_delta": true,
+        "any_return_delta": true,
+        "evidence": "low14_bits_3_2_1_0"
+      },
+      "dynamic_fee": {
+        "has_dynamic_fee": false,
+        "observed_fees": [
+          0
+        ],
+        "evidence": "Static fee or 0-fee observed"
+      },
+      "access_control": {
+        "whitelist_detected": false,
+        "revert_count": 0,
+        "exec_count": 31,
+        "revert_reasons": {},
+        "interpretation": "\u6211\u65b9\u8eab\u4efd\u5df2\u6d4b\u901a\u8fc7\u65e0\u5168\u5c40\u767d\u540d\u5355\u62e6\u622a"
+      },
+      "proxy_upgrade": {
+        "erc1967_slot_value": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "is_erc1967_proxy": false,
+        "implementation_address": null,
+        "has_delegatecall": true,
+        "proxy_status_summary": "Contains DELEGATECALL (custom proxy or internal library)",
+        "current_tag_status": "DEPENDENCY_PENDING"
+      },
+      "bytecode_meta": {
+        "runtime_sha256": "8cc1223398c25d6aa4a3cfa96af643cc5fd8b9311622612bfe0fdf0f720e711c",
+        "runtime_length_bytes": 6474,
+        "code_seq": 4,
+        "storage_seq": 5,
+        "extracted_selectors_count": 14,
+        "selectors_sample": [
+          "0xdc98354e",
+          "0xde494399",
+          "0xe30c3978",
+          "0xf2fde38b",
+          "0xb47b2fb1",
+          "0xb5217bb4",
+          "0xdc4c90d3",
+          "0x7f0e5c3f",
+          "0x89b71c14",
+          "0x8da5cb5b"
+        ]
+      },
+      "proof_metrics": {
+        "sample_count": 31,
+        "executable_count": 31,
+        "revert_count": 0,
+        "positive_count": 1,
+        "positive_gross_usd": 5.4849,
+        "positive_net_usd": 5.2556,
+        "positive_gross_usd_per_day": 5.491,
+        "positive_net_usd_per_day": 5.2614,
+        "is_degenerate": false,
+        "low_sample_warn": true
+      },
+      "source_code_reference": "UNKNOWN (\u65e0\u672c\u5730\u72ec\u7acb\u6e90\u7801\u6587\u4ef6\uff0c\u4f9d\u636e\u5b57\u8282\u7801/fixtures)",
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "\u6743\u9650\u4f4d\u58f0\u660e\u4e86Swap ReturnDelta(low14=0x20cc)\uff0c\u7ed3\u7b97\u91d1\u989d\u53d7Hook\u56de\u8c03\u52a8\u6001\u5e72\u9884\uff0c\u6807\u51c6V4\u6570\u5b66\u516c\u5f0f\u65e0\u6cd5\u76f4\u63a5\u5f97\u51fa\u786e\u5207\u8f93\u51fa\u3002",
+        "recheck_conditions": [
+          "\u79bb\u7ebf\u5206\u6790Hook\u5b57\u8282\u7801\u4e2ddelta\u8ba1\u7b97\u89c4\u5219\u6216\u6784\u5efa\u5c40\u90e8\u6a21\u62df\u5668"
+        ]
+      }
+    },
+    {
+      "hook_address": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+      "low14_hex": "0x2080",
+      "low14_bin": "10000010000000",
+      "bits_detail": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "beforeSwap"
+      ],
+      "return_delta": {
+        "swap_return_delta": false,
+        "any_return_delta": false,
+        "evidence": "low14_bits_3_2_1_0"
+      },
+      "dynamic_fee": {
+        "has_dynamic_fee": true,
+        "observed_fees": [
+          8388608
+        ],
+        "evidence": "PoolKey.fee contains 0x800000"
+      },
+      "access_control": {
+        "whitelist_detected": false,
+        "revert_count": 2,
+        "exec_count": 17,
+        "revert_reasons": {
+          "execution reverted": 1,
+          "transfer reverted": 1
+        },
+        "interpretation": "\u6211\u65b9\u8eab\u4efd\u5df2\u6d4b\u901a\u8fc7\u65e0\u5168\u5c40\u767d\u540d\u5355\u62e6\u622a"
+      },
+      "proxy_upgrade": {
+        "erc1967_slot_value": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "is_erc1967_proxy": false,
+        "implementation_address": null,
+        "has_delegatecall": true,
+        "proxy_status_summary": "Contains DELEGATECALL (custom proxy or internal library)",
+        "current_tag_status": "DEPENDENCY_PENDING"
+      },
+      "bytecode_meta": {
+        "runtime_sha256": "6869d9517102e97b90c83bf9e337764665ca3318d866ce19a0c84205ae20259a",
+        "runtime_length_bytes": 28189,
+        "code_seq": 10,
+        "storage_seq": 11,
+        "extracted_selectors_count": 68,
+        "selectors_sample": [
+          "0xe74c37f7",
+          "0xf4314f1d",
+          "0xf69ec158",
+          "0xf8c543ce",
+          "0xfe99049a",
+          "0xdaf58566",
+          "0xdc4c90d3",
+          "0xdc98354e",
+          "0xdf848a9f",
+          "0xd0ba2baa"
+        ]
+      },
+      "proof_metrics": {
+        "sample_count": 19,
+        "executable_count": 17,
+        "revert_count": 2,
+        "positive_count": 14,
+        "positive_gross_usd": 199.2493,
+        "positive_net_usd": 195.7232,
+        "positive_gross_usd_per_day": 199.4687,
+        "positive_net_usd_per_day": 195.9386,
+        "is_degenerate": false,
+        "low_sample_warn": false
+      },
+      "source_code_reference": "UNKNOWN (\u65e0\u672c\u5730\u72ec\u7acb\u6e90\u7801\u6587\u4ef6\uff0c\u4f9d\u636e\u5b57\u8282\u7801/fixtures)",
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "PoolKey\u914d\u7f6e\u4e86\u52a8\u6001\u8d39\u7387(0x800000=8388608)\uff0c\u4e14\u6743\u9650\u4f4d\u5305\u542bbeforeSwap\uff0c\u8d39\u7387\u7531Hook\u5728\u4ea4\u6613\u524d\u52a8\u6001\u6307\u5b9a\uff0c\u56fa\u5b9a\u8d39\u7387\u6807\u51c6V4\u65e0\u6cd5\u76f4\u63a5\u62a5\u4ef7\u3002",
+        "recheck_conditions": [
+          "\u63d0\u53d6Hook\u4e2dbeforeSwap\u8fd4\u56de\u7684feeOverride\u903b\u8f91"
+        ]
+      }
+    },
+    {
+      "hook_address": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+      "low14_hex": "0x2080",
+      "low14_bin": "10000010000000",
+      "bits_detail": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "beforeSwap"
+      ],
+      "return_delta": {
+        "swap_return_delta": false,
+        "any_return_delta": false,
+        "evidence": "low14_bits_3_2_1_0"
+      },
+      "dynamic_fee": {
+        "has_dynamic_fee": true,
+        "observed_fees": [
+          8388608
+        ],
+        "evidence": "PoolKey.fee contains 0x800000"
+      },
+      "access_control": {
+        "whitelist_detected": false,
+        "revert_count": 37,
+        "exec_count": 4,
+        "revert_reasons": {
+          "transferFrom reverted": 37
+        },
+        "interpretation": "transferFrom revert\u4e0d\u89c6\u4e3aaccess blacklist"
+      },
+      "proxy_upgrade": {
+        "erc1967_slot_value": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "is_erc1967_proxy": false,
+        "implementation_address": null,
+        "has_delegatecall": true,
+        "proxy_status_summary": "Contains DELEGATECALL (custom proxy or internal library)",
+        "current_tag_status": "DEPENDENCY_PENDING"
+      },
+      "bytecode_meta": {
+        "runtime_sha256": "c0d6445e780f5370cdb5046b3adc822cc0357cb865aca0b03b71b2b9dc3e7fda",
+        "runtime_length_bytes": 14352,
+        "code_seq": 8,
+        "storage_seq": 9,
+        "extracted_selectors_count": 54,
+        "selectors_sample": [
+          "0xf2fde38b",
+          "0xf43d504e",
+          "0xfc3ab60d",
+          "0xff8f9c15",
+          "0xdec7f16c",
+          "0xe30c3978",
+          "0xecd8e907",
+          "0xc5817691",
+          "0xd4166763",
+          "0xdc4c90d3"
+        ]
+      },
+      "proof_metrics": {
+        "sample_count": 41,
+        "executable_count": 4,
+        "revert_count": 37,
+        "positive_count": 0,
+        "positive_gross_usd": 0,
+        "positive_net_usd": 0,
+        "positive_gross_usd_per_day": 0.0,
+        "positive_net_usd_per_day": 0.0,
+        "is_degenerate": true,
+        "low_sample_warn": false
+      },
+      "source_code_reference": "UNKNOWN (\u65e0\u672c\u5730\u72ec\u7acb\u6e90\u7801\u6587\u4ef6\uff0c\u4f9d\u636e\u5b57\u8282\u7801/fixtures)",
+      "classification": {
+        "verdict": "\u5f53\u524d\u4e0d\u53ef\u505a(\u5177\u4f53\u53ef\u590d\u6838\u6761\u4ef6)",
+        "rationale": "\u6b63\u4f8b\u6837\u672c\u4e3a0\uff0c\u4e14\u4e3b\u8981\u56de\u6eda\u539f\u56e0\u4e3atransferFrom reverted(37\u7b14)\uff0c\u53d7\u5916\u90e8\u4ee3\u5e01\u6388\u6743/\u4f59\u989d\u9650\u5236\uff0c\u4e0d\u80fd\u76f4\u63a5\u8bc1\u660eHook\u767d\u540d\u5355\u62e6\u622a\u4f46\u5f53\u524d\u65e0\u6cd5\u76f4\u63a5\u6267\u884c\u3002",
+        "recheck_conditions": [
+          "\u9700\u5728\u6d4b\u8bd5\u6869\u4e2d\u63d0\u4f9b\u4ee3\u5e01\u9884\u6388\u6743\u4e0e\u4f59\u989d\u540e\u518d\u884c\u9a8c\u8bc1\u662f\u5426\u53ef\u901a",
+          "\u9700\u5bf9\u52a8\u6001\u8d39\u7387(0x800000)\u83b7\u53d6\u9014\u5f84\u5efa\u7acb\u9759\u6001\u53ea\u8bfb\u67e5\u8be2"
+        ]
+      }
+    },
+    {
+      "hook_address": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+      "low14_hex": "0x2044",
+      "low14_bin": "10000001000100",
+      "bits_detail": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "afterSwap",
+        "afterSwapReturnsDelta"
+      ],
+      "return_delta": {
+        "swap_return_delta": true,
+        "any_return_delta": true,
+        "evidence": "low14_bits_3_2_1_0"
+      },
+      "dynamic_fee": {
+        "has_dynamic_fee": false,
+        "observed_fees": [
+          0
+        ],
+        "evidence": "Static fee or 0-fee observed"
+      },
+      "access_control": {
+        "whitelist_detected": false,
+        "revert_count": 2,
+        "exec_count": 11,
+        "revert_reasons": {
+          "execution reverted": 2
+        },
+        "interpretation": "\u6211\u65b9\u8eab\u4efd\u5df2\u6d4b\u901a\u8fc7\u65e0\u5168\u5c40\u767d\u540d\u5355\u62e6\u622a"
+      },
+      "proxy_upgrade": {
+        "erc1967_slot_value": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "is_erc1967_proxy": false,
+        "implementation_address": null,
+        "has_delegatecall": true,
+        "proxy_status_summary": "Contains DELEGATECALL (custom proxy or internal library)",
+        "current_tag_status": "DEPENDENCY_PENDING"
+      },
+      "bytecode_meta": {
+        "runtime_sha256": "dc18643fcd12fa11efe76c23b212f54417779d65b4351fdb354e56a744a3a1b6",
+        "runtime_length_bytes": 15167,
+        "code_seq": 6,
+        "storage_seq": 7,
+        "extracted_selectors_count": 44,
+        "selectors_sample": [
+          "0x21d0ee70",
+          "0x259982e5",
+          "0x2ce8b029",
+          "0x359b4f30",
+          "0x3d61055e",
+          "0x41541148",
+          "0x48332680",
+          "0x49127e2a",
+          "0x54faf9c3",
+          "0x575e24b4"
+        ]
+      },
+      "proof_metrics": {
+        "sample_count": 13,
+        "executable_count": 11,
+        "revert_count": 2,
+        "positive_count": 10,
+        "positive_gross_usd": 21.3858,
+        "positive_net_usd": 19.615,
+        "positive_gross_usd_per_day": 21.4094,
+        "positive_net_usd_per_day": 19.6365,
+        "is_degenerate": false,
+        "low_sample_warn": false
+      },
+      "source_code_reference": "\u672c\u5730fixture: tools/fixtures/v4exec/PROVENANCE.md#L44, tools/fixtures/v4key/resolved_v4_pools.json (53 pools)",
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "\u6743\u9650\u4f4d\u58f0\u660e\u4e86Swap ReturnDelta(low14=0x2044)\uff0c\u7ed3\u7b97\u91d1\u989d\u53d7Hook\u56de\u8c03\u52a8\u6001\u5e72\u9884\uff0c\u6807\u51c6V4\u6570\u5b66\u516c\u5f0f\u65e0\u6cd5\u76f4\u63a5\u5f97\u51fa\u786e\u5207\u8f93\u51fa\u3002",
+        "recheck_conditions": [
+          "\u79bb\u7ebf\u5206\u6790Hook\u5b57\u8282\u7801\u4e2ddelta\u8ba1\u7b97\u89c4\u5219\u6216\u6784\u5efa\u5c40\u90e8\u6a21\u62df\u5668"
+        ]
+      }
+    },
+    {
+      "hook_address": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+      "low14_hex": "0x14c0",
+      "low14_bin": "01010011000000",
+      "bits_detail": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "afterInitialize",
+        "afterAddLiquidity",
+        "beforeSwap",
+        "afterSwap"
+      ],
+      "return_delta": {
+        "swap_return_delta": false,
+        "any_return_delta": false,
+        "evidence": "low14_bits_3_2_1_0"
+      },
+      "dynamic_fee": {
+        "has_dynamic_fee": false,
+        "observed_fees": [
+          3000,
+          30000,
+          40000
+        ],
+        "evidence": "Static fee or 0-fee observed"
+      },
+      "access_control": {
+        "whitelist_detected": false,
+        "revert_count": 0,
+        "exec_count": 12,
+        "revert_reasons": {},
+        "interpretation": "\u6211\u65b9\u8eab\u4efd\u5df2\u6d4b\u901a\u8fc7\u65e0\u5168\u5c40\u767d\u540d\u5355\u62e6\u622a"
+      },
+      "proxy_upgrade": {
+        "erc1967_slot_value": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "is_erc1967_proxy": false,
+        "implementation_address": null,
+        "has_delegatecall": true,
+        "proxy_status_summary": "Contains DELEGATECALL (custom proxy or internal library)",
+        "current_tag_status": "DEPENDENCY_PENDING"
+      },
+      "bytecode_meta": {
+        "runtime_sha256": "f220cf7ac7aedc47dbf42a9e8e612f67b71740024455a40a0204941cc8756e55",
+        "runtime_length_bytes": 11951,
+        "code_seq": 2,
+        "storage_seq": 3,
+        "extracted_selectors_count": 24,
+        "selectors_sample": [
+          "0x1d731441",
+          "0x21d0ee70",
+          "0x259982e5",
+          "0x3c827575",
+          "0x575e24b4",
+          "0x57ae3a9f",
+          "0x5dd8eb75",
+          "0x6c2bbe7e",
+          "0x6fe7e6eb",
+          "0x8da5cb5b"
+        ]
+      },
+      "proof_metrics": {
+        "sample_count": 12,
+        "executable_count": 12,
+        "revert_count": 0,
+        "positive_count": 6,
+        "positive_gross_usd": 3.4644,
+        "positive_net_usd": 1.8897,
+        "positive_gross_usd_per_day": 3.4682,
+        "positive_net_usd_per_day": 1.8918,
+        "is_degenerate": false,
+        "low_sample_warn": false
+      },
+      "source_code_reference": "UNKNOWN (\u65e0\u672c\u5730\u72ec\u7acb\u6e90\u7801\u6587\u4ef6\uff0c\u4f9d\u636e\u5b57\u8282\u7801/fixtures)",
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "\u672a\u58f0\u660eReturnDelta\u4e14\u4e3a\u9759\u6001\u8d39\u7387\uff0c\u6211\u65b9\u8eab\u4efd\u5df2\u5b9e\u6d4b\u6b63\u4f8b(6\u7b14)\uff1b\u4f46\u5b57\u8282\u7801\u5305\u542bbeforeSwap\u4e0e\u72b6\u6001\u5199\u5165(SSTORE)\uff0c\u5c1a\u9700call\u8def\u5f84\u8bc1\u5b9e\u65e0\u9690\u85cf\u6263\u8d39\uff0c\u6682\u5f52\u4e3a\u9700\u9010hook\u5efa\u6a21\u3002",
+        "recheck_conditions": [
+          "\u53cd\u7f16\u8bd1beforeSwap\u8c03\u7528\u94fe\u786e\u8ba4\u65e0\u989d\u5916\u4ee3\u5e01\u6263\u51cf\u5373\u53ef\u964d\u7ea7\u4e3a\u6807\u51c6V4\u6570\u5b66\u53ef\u62a5\u4ef7"
+        ]
+      }
+    }
+  ],
+  "counter_example_designs": [
+    {
+      "design_id": "DESIGN-01-DYNAMIC-FEE-DISCREPANCY",
+      "target_hooks": [
+        "0x06a889870C8f83640D6816319f72e2aA579b6080",
+        "0xC15b155a3094934171A15625d1a80Aba267B6080"
+      ],
+      "objective": "\u8bc1\u660e\u52a8\u6001\u624b\u7eed\u8d39(0x800000)\u4e0b\u4f7f\u7528\u9759\u6001V4\u62a5\u4ef7\u5c06\u4ea7\u751f\u786e\u5b9a\u6027\u4ef7\u5dee\u53cd\u4f8b",
+      "method": "\u63d0\u53d6M1\u5df2\u5b58raw_req/raw_resp\u4e2d\u7684\u5b9e\u9645\u6210\u4ea4\u8f93\u51fa\u91cf\uff0c\u5bf9\u6bd4\u6807\u51c6\u5e38\u6570\u4e58\u79ef\u9759\u6001fee=0\u6216\u9759\u6001fee=3000\u65f6\u7684\u7406\u8bba\u8f93\u51fa\u91cf\uff0c\u91cf\u5316\u5dee\u503c\u4ee5\u8bc1\u660e\u65e0\u6cd5\u4f7f\u7528\u9759\u6001\u6807\u51c6\u516c\u5f0f\u76f4\u63a5\u62a5\u4ef7",
+      "offline_0rpc": true
+    },
+    {
+      "design_id": "DESIGN-02-RETURNDELTA-SETTLEMENT-DEVIATION",
+      "target_hooks": [
+        "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+        "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044"
+      ],
+      "objective": "\u8bc1\u660ebeforeSwap/afterSwap\u8fd4\u56deDelta\u5bfc\u81f4PoolManager\u7ed3\u7b97\u91cf\u504f\u79bb\u65e0Hook\u6807\u51c6\u6570\u5b66",
+      "method": "\u5229\u7528\u5df2\u5b58N-1\u5757\u72b6\u6001\u5bf9\u6bd4\u65e0Hook\u8ba1\u7b97\u5dee\u989d\u4e0e\u5b9e\u9645P\u5bf9\u8bc1\u6210\u529f\u5355\u7684\u8f93\u5165\u8f93\u51fa\u5dee\uff0c\u9a8c\u8bc1Hook\u5b9e\u9645\u4ecb\u5165Delta\u7ed3\u7b97",
+      "offline_0rpc": true
+    },
+    {
+      "design_id": "DESIGN-03-TRANSFERFROM-REVERT-ISOLATION",
+      "target_hooks": [
+        "0xC15b155a3094934171A15625d1a80Aba267B6080"
+      ],
+      "objective": "\u5206\u79bb\u4ee3\u5e01\u6388\u6743\u5931\u8d25\u4e0eHook\u8bbf\u95ee\u63a7\u5236\uff0c\u786e\u8ba4Hook\u672c\u8eab\u662f\u5426\u5b58\u5728msg.sender\u767d\u540d\u5355\u9650\u5236",
+      "method": "\u5728\u79bb\u7ebf\u6d4b\u8bd5\u811a\u672c\u4e2d\u901a\u8fc7stateDiff\u5bf9\u4ee3\u5e010xad25...\u8d4b\u4e88\u6ee1\u989dallowance\u53cabalance\uff0c\u6267\u884c\u5355\u6b65eth_call\uff0c\u9a8c\u8bc1Hook\u662f\u5426\u901a\u8fc7",
+      "offline_0rpc": true
+    }
+  ]
+}
