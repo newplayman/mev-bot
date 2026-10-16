@@ -133,3 +133,8 @@
 > 用户原话："本轮对话起，所有二级主脑使用codex cli 调用模型为gpt-6.1 sol 根据任务复杂难易程度调用思考深度medium/high。三级执行器 我要求使用agy的gemini-3.8-flash high确保较高的输出质量，如果同任务两次输出不达标就升级到codex cli的gpt-6-luna xhigh模型。如果这个执行器还是两次同任务不达标就升级使用主脑的子代理用模型sonnet-5.5 high。"
 - 二级：c2-liq / c2-gen / c2-nevm 均为 codex CLI **gpt-6.1-sol**；思考深度按任务难度 medium/high（现启动值 liq=high、gen=high、nevm=medium，见 `ops/c2/bin/c2`）。
 - 三级：阶梯 v3 原样有效（agy2 flash high ×2 → codex luna xhigh ×2 → 一级 sonnet-5.5 high 子代理）；sign/send/deploy 代码仍从 codex luna xhigh 起。启动 BOOT 文案里旧的"三级用 codex gpt-6-luna high"以本节与上节为准。
+
+## 用户决定（2026-10-16T07:39Z，一级 T1I 会话）：签名/发送代码的阶梯例外
+> 用户原话："同意：T386 剩余 21 项由 c2-liq 拆成 3–4 个窄单，继续用 codex luna xhigh 执行（各自重新计次），一级只读做 A 类独审。"
+- 背景：sign/send 代码按阶梯 v3 在 codex luna xhigh 两次不达标后本应升一级 sonnet 子代理，但 Claude 写真实签名/发送代码会被安全审核拦（10/16 POSTHOC 派单亦被拦）。
+- 本次适用：T386 阶段 D 剩余缺口拆窄单续用 codex luna xhigh，各单重新计次；一级只读做 A 类独审，不写码。同类情形（签名/发送/资金路径代码）先报一级，由一级报用户定，不自动升 Claude 子代理。
