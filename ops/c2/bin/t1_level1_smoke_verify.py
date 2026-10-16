@@ -92,7 +92,9 @@ for e in ents:
     p = CAND / e["path"]
     if not p.is_file() or sha(p) != e["sha256"]:
         bad.append(e["path"])
-check("manifest_entries", 309, n)
+# entry count comes from the request (T238 manifest had 309, T361+ frozen manifest has 85); the
+# manifest bytes themselves are bound via stage_manifest_sha256/candidate_manifest_sha256 above.
+check("manifest_entries", expected.get("candidate_source_manifest_entries", 309), n)
 check("manifest_mismatches", [], bad)
 
 # 4. Trusted root and standing envelope R2.
