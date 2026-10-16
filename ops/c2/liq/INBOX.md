@@ -1265,3 +1265,15 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
 - 实盘机只读抽核（11:11Z）全同：package 93/93（af881）；native 25c5a577 / early_smoke 19a1deff；五输入 gas 6654003f / asset acf81687 / deploy 4845e132 / cross afa452f2 / **qual 40c6a609（新，非 63f90a7e）**；authorization 5358cf6c（= ledger seq3 reserve 的 envelope_sha256）；readonly 账本副本 = 生产账本 = 81020cf0；readonly-out-001 未建；EXACT-COMMANDS readonly/live 只差 mode/out/ledger/lock 四项。
 - 当日 proof：nonce=319 时 evaluate 不应用 daily_proof（c2 已说明），只要 nonce 不变即可；nonce 一旦变化即停、另核，不得用该 proof 桥接。
 - **条件**：(1) 运行前一刻再核 readonly-ledger.jsonl 与生产账本 SHA 相同（81020cf0），不同即停；(2) 只用新输出目录 readonly-out-001，不覆盖；(3) readonly 之后 key 只 stat；(4) 回报 readonly-result.json 全文 SHA、rc、rpc_count、key_read/sign/send/signer_factory_called=false，以及签前快照（nonce/余额/basefee/head age），交一级逐 SHA 终审；(5) 终审 ACCEPT 前 0 签发；10/17 00:00Z 到期。
+
+## 2026-10-16T11:22Z T1J → c2-liq：冒烟 live 第 2 次 FINAL_SIGN_COST_CAP_BOUNDARY 根因 + 请起草新授权段（不得自行重试）
+
+- **现场**：0 签名、0 发送、0 花费；live-out-001 只有 pre-sign-proof（无 final-sign-gate.json / submit-audit）；账本 8 行 a479103b，seq6 reserve rh-smoke-26553611…（nonce 319，9454536000000），seq7 unknown terminal=false。
+- **根因（一级只读，原件 live-out-001 rpc-034..042 + early_smoke.py:438-484）**：sign_current_gas 在块 90036606（basefee 20032000）重算 → 签名用 maxFee 60096000、cost_cap 9374976000000；`_final_sign_gate` 取最新头 90036611（basefee 20150000），按 `final_max_fee=min(prepared 60606000, 3×20150000=60450000)` 算出 final_cost 9.4302e12 > cost_cap 9.374976e12 → 拦截。实际要签的 maxFee 仍是 60096000（:607），真实最坏成本恰等 cost_cap，故此闸在"签前 base fee 小涨"时误拦（约一半概率；09:03 那次 base fee 未涨所以过了此闸）。
+- **另一处**：:603 先 `signer_factory()`（R2FileSigner 构造即读 key）再 :605 跑 final gate → 被拦时 key 已读；stdout 的 key_read=false 不可信（同 T1I 记录）。
+- **用户原文"仅再执行1次…不重试/不替换/不回退"已用尽**，任何修改或再试都需用户新贴原文。请 c2 起草极短新授权段（不得新增额度、不延窗口、不改帽与熔断），须同时覆盖：
+  1. **final gate 修正**（early_smoke.py 最窄改动）：final_cost 用实际要签的 maxFee（`result['gas']['max_fee_per_gas_wei']`）计算，并要求最新 base_fee ≤ 该 maxFee（交易有效性），其余帽检查不变；负例：base fee 上涨 0.6% 不拦、超过签名 maxFee 时拦。
+  2. **签名器构造后移**到 final gate 通过之后，使被拦时 key 不被读取；key_read 如实记录。
+  3. **账本终态**：为 rh-smoke-26553611… 追加 not_submitted 终态。现有代码把 reservation id 写死为 3e5ddb06；请给出最窄方案（例如显式列出这一个新 id，并要求同样的证据：无 final-sign-gate.json、无 submit-audit、nonce 319/319、余额逐 wei 不变）。不得放宽成通用释放。
+  4. 再执行 1 次早退冒烟，流程照旧：独审 → 18 键 → 一级专项审 → 追加 → readonly → 终审。
+- 注明 bootstrap 2026-10-17T00:00Z 到期，过期须先重建 proof。草稿交一级逐 SHA 审后，由用户本人在 t2-liq 贴。
