@@ -1,0 +1,19 @@
+{
+  "decision": "T1J16:52 user ART53418d1a8 supersedes proof refill",
+  "T527_actual94302": "already exited0 before new directive; no scheduled midnight job",
+  "T534_actual13515": "already exited0 before new directive; no production writes; no resume",
+  "historical_60ad_source_found_from_user_10_15_12_03_message": {
+    "daily-bootstrap-proof.json": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t1-bootstrap-collector-20261015T115756Z/bootstrap-dir/daily-bootstrap-proof.json",
+      "sha256": "7d296b73f4b8a7c3917b6569cbf61367acf6ed438faf51bba7fe1ae056ce3905",
+      "bytes": 1623
+    },
+    "daily-rebuild-input.json": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t1-bootstrap-collector-20261015T115756Z/bootstrap-dir/daily-rebuild-input.json",
+      "sha256": "59205615e85cacafeca16e98d5b1d801f5810a7a66427832493a02400694484b",
+      "bytes": 48945
+    }
+  },
+  "no_new_proof_collection_or_remedy": "no followup dispatched; raw retained",
+  "old_T537_A_request": "SUPERSEDED_PENDING_T538_SOURCE; not edited in place"
+}

@@ -1,0 +1,11 @@
+--- T533-R3
++++ T539-R4
+@@ -18,7 +18,7 @@
+ 1. 最小v3.1e只增加完整公开未签calldata_hex与真实maxBlock/deadline/minProfit，搜索/报价/税闸/上限不变；冻结包、同字节预检与一级批准起跑齐，实盘机实时最新完整记录通道通过，非Mac滞后监护副本。任何重启必须一级批准。
+ 2. 最近20条样本固定人口/源SHA，至少14/20精确BOUND且真实合约eth_call成功；UNKNOWN/回滚保留20分母，真实gas/模拟净额另报，不当已赚。截断率<50%不再是本轮放行前置。
+ 3. 最终sender源、依赖、配置、桥/decoder、source/binary/qualification清单完整SHA钉FINAL-BINDINGS；非作者独审ACCEPT、一级完整资金A审ACCEPT、实盘机同正式CLI readonly到签名前全路径PASS、key仅stat及既有安全引用、所有停令与跨sender钱包锁/账本依赖核齐。除经审路径外不读取key，不绕过审计或资金闸。
+-4. 我另显式授权在2026-10-17T00:00:00Z之后，先用既有冻结native_ledger_rebuild.py（SHA256=8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8）生成并经冻结NativeWeiLedger.apply_daily_proof在持生产钱包锁下仅追加一次2026-10-16补缺daily_proof：承接真实账本10/15 genesis proof 60ad所对应的完整SHA（原证据包f16c9599须在FINAL-BINDINGS填实），前驱严格等于该账本last_proof_sha256，覆盖实际已对账nonce（当前320），累计必须包含CREATE与历次冒烟实费且不退减；经一级审定输入/入口及只读核原件后，再依次生成、追加2026-10-17 proof，严禁跳日、硬填前驱或以新genesis替换旧账本。两次必须先在真实11行账本副本b1a09072所对应完整SHA上用冻结程序离线演练rebuild→load→apply与R4 require_current通过；未来边界模拟夹具须明确LAB_ONLY，不能替代00Z后的真实canonical输入。任一步不兼容即停止不追加并报一级，不改冻结程序，不重置累计。我显式授权自2026-10-17起每个UTC日按既有审定程序native_ledger_rebuild.py（SHA256=8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8）生成当日canonical proof（覆盖实际已对账nonce，当前基准320），经冻结NativeWeiLedger.apply_daily_proof在持生产钱包锁下仅追加一次当日daily_proof事件，经一级只读核原件后使用。旧10/16 proof过期不复用；不手补proof字段、不查旧前驱求放宽、不清UNKNOWN、不重置累计，不绕过冻结程序对前驱、日界、nonce与累计的校验；任一不符即停止不追加并报一级。
++4. 按用户已批的冻结NativeWeiLedger.evaluate()规则记账：每笔签前现取链上latest nonce、pending nonce，并与经冻结NativeWeiLedger._load()核验的既有生产账本next_nonce作三相等检查；仅latest=pending=next_nonce才可继续，任一不等、未知或读取失败即拒绝不签不发。原nonce连续性、真实累计与UTC日gas、预留、余额底线、UNKNOWN/STOP及熔断规则全部保留，不以旧proof的日期或覆盖nonce取代这次现核；本轮不要求当前日daily_proof，不追加10/16补缺或10/17及以后daily_proof，不改冻结native_wei.py/native_ledger_rebuild.py，不重置或替换既有账本。新sender须经非作者独审、一级最终源A审与实盘同CLI readonly验证后才可按本原文运行。
+ 5. 附件FINAL-BINDINGS与两条精确readonly/live命令全部填实、逐SHA一级审定，最终原文由用户本人在t2-liq贴；此草稿/一级裁决/其它会话转述均不替代用户在t2窗口的真钱授权。前置任何一项未齐=0发送，不催t2执行。
+ 
+ 收尾：每笔记录txhash、submit开始/响应/接受时刻、回执status/gasUsed/effectiveGasPrice/gasUsedForL1、block/hash/index和确认；至少15 canonical确认且owner/目标/nonce/value/calldata/ArbExecutedN逐项核，fee≤reserve；余额差严格=实费，利润留合约则用链上事件核同币净额。reserve→settle/UNKNOWN账本闭环，nonce恰好+1、跨sender不双发。停轮时恢复LIVE默认关闭及原停止配置，核0未决/0UNKNOWN/所有预留终态/已花费累计逐wei一致；若有不明交易或pending则只读对账上报，不通过重发/新账本清场。

@@ -2429,3 +2429,21 @@ R4 exact require_current在LAB10/17时实际拒NATIVE_LEDGER_CURRENT_DAY_PROOF_N
 结论只覆盖T518权威native loader与旧变换/熔断继承，不等于生产A审。审者原件有新加“实时通道连续6h”条件，不在T1J16:11第一轮裁中，不采为新增闸，原review保留不改；其current16 proof条件以最新16补缺→17实际current为准，金额帽按固定wei原文，均不擅加FX。
 
 一级请求ops/c2/liq/t537-native-loader-audit-intake-20261016T165015Z/T1-FULL-A-REQUEST.json；完整A审留一级在最终源一次做。T536合法补缺链尚未产出，若后续改冻结native/sender须重绑最终SHA，不能复用旧A结论。v31e实时通道/最近20>=14/真实readonly/最终材料与用户亲贴仍未齐，0真实签发/生产写。
+
+
+## T538/T539 2026-10-16T16:54:37.258995+00:00
+[ESCALATE] T538 用户16:52 nonce一致记账窄修已实际起，PID30639。
+
+原作者UUID01a14430-dcf5-75a1-83bc-ce2dc26a0623，codex gpt-6-luna/xhigh，新授权窄单第1次。以T518 source0f62/48为唯一基线，删除R4强制require_current调用，改签前latest=pending=frozen _load next_nonce；320/320/320真11行副本PASS、321或不相等/未知拒；冻结native62241/evaluate不改，其余资金/帽/floor/UNKNOWN/熔断/签名提交原语不改。
+
+ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t538-20261016T165304Z；specSHA0604e800f339d03df0ba4738de367ce56170c8e32833df7610a138551c62246a。交后新delta非作者独审，再一级最终源完整A审、实机readonly，不能借旧T537请求或旧T531组件审冒新源。
+
+T527/T534均此前自然结束，0生产写/0到点job，本轮不再续proof采集或演练。补充已定位60ad真实源件在10/15用户12:03旧消息给的t1-bootstrap-collector目录，仅保存路径/SHA事实，不继续补链。T534失败原件保留，不改冻结程序、不清账。
+
+[ESCALATE] T539 批量授权R4按用户新裁仅替换第4条，交T1J审。
+
+原R3取消proof补缺与日追加，本轮只按冻结evaluate既有记账、签前latest=pending=账本next_nonce才继续；不追加daily_proof，不改冻结native/rebuild，不重置账本。R2五项/固定wei帽/20套利0探针/截止10-18T00Z/熔断全保留。
+
+ops/c2/liq/t539-batch-auth-r4-nonce-equality-20261016T165333Z/USER-AUTH-DRAFT-R4.txt
+SHA256 682aafddc3ee077c4c00896f8d543afa211060e7acc3836d9bfae0a4ef6e0c02
+DIFF-R3-R4.patch可核仅第4条，FINAL-BINDINGS仍待全前置，不提前交用户执行。

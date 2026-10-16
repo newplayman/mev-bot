@@ -1,0 +1,8 @@
+{
+  "status": "NOT_READY_T1_REVIEW_ONLY",
+  "authorization_source": "T1J16:52 user original ART53418d1a8",
+  "source_r3_sha256": "ce3e804cbea676ca47e7c3b47afff945e438f5094cbcadbeedde8cc00f7e5ac4",
+  "r4_sha256": "682aafddc3ee077c4c00896f8d543afa211060e7acc3836d9bfae0a4ef6e0c02",
+  "only_paragraph4_changed": true,
+  "production_actions": false
+}

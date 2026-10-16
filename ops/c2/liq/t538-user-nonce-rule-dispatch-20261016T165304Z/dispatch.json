@@ -1,0 +1,18 @@
+{
+  "task": "T538",
+  "business_task": "user16:52 R4 remove current-proof gate use latest pending frozen nextnonce equality",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "1 explicit newly authorized narrow money-code scope",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t538-20261016T165304Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t538-r4-nonce-authority-narrow-20261016T165304Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T538-R4-NONCE-AUTHORITY-NARROW-20261016T165304Z.md",
+  "spec_sha256": "0604e800f339d03df0ba4738de367ce56170c8e32833df7610a138551c62246a",
+  "resume_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t538-r4-nonce-authority-narrow-20261016T165304Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 30639,
+  "start_utc": "2026-10-16T16:53:04.738449+00:00"
+}
