@@ -586,3 +586,5 @@
 - T347 [IN-FLIGHT-DESIGN-ONLY-THEN-HOLD] 2026-10-16T08:51:10.864309+00:00 收一级暂停令前已启动tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID65678 retained43271 600s双wake；只读字段/范围设计，不码不RPC。按新令在途只收尾，不派后续/不扩码。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t347-reader-scope-source-45s8vo1q
 
 - T348 [DONE-READONLY/OBSERVER-ALREADY-STOPPED] 2026-10-16T08:59:10.200322+00:00 S03696337旧6275/1299行、聚合器(a)未部署/模块缺，超≤35不派；observer2348048/WATCH2348045实08:01:42 PAID_DISABLED先行退出，未发信号/不重启。day81280CU/$0.024384/run$0.024378/total$0.029634，S0原样；影子/A-B冻结。
+
+- T349 [DONE-ACCEPTANCE/T347-FAILED-NO-RETRY] 2026-10-16T09:01:51.563235+00:00 65678实602.844s超时/log19B/零产物，WT998 clean，双wake0/0；冻结不续派。09Zreporter18235读STOP并告警后结束，0新RPC/累计$0.029634。Base执行器0/observer保持停/S0不动。

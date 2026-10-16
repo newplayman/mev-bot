@@ -7,3 +7,5 @@
 - 每整点一行改为独立直接通知：本地小时reporter PID18235/retained62581已真实ARMED，首次后续09:00Z，每小时1新paid head上限，经原冻结router/原账/精确PID与argv，不改guard/生产；每slot独立stdout/stderr/exit+summary，直接t2-notify不依赖唤醒schema。08:00槽用07:59:31实采补报并说明时点，不伪造整点精确观测。
 - 小时脚本不启停服务/不重启/不动S0/不读钱包key；只用RPC冻结profile路径，SHA源逻辑不改；错误/停止则ESCALATE，已知observer停即结束reporter。页数继续UNKNOWN直到经批版本提供真实计数。源码/计划/原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t342-hourly-reconcile-bjqft8sc。
 - 新机≤24只读全路径尚未执行，T343仅0RPC真CLI trace与资格出处汇总；源新鲜不等所有资格通过。T341保持现状。
+
+[ESCALATE] Base小时报20261016T0900Z 实采2026-10-16T09:00:02.226660+00:00:lag=UNKNOWN,推进2088/7639s=0.2733块/s,HBage=3499.6s；起跑paid81260CU/$0.024378,日81280CU/$0.024384=4.278%日帽；预付累计$0.029634；GraphQL页UNKNOWN/错0,WATCH判词1,gaps11,停止=True。
