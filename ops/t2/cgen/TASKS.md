@@ -545,3 +545,7 @@
 - T329 [DONE-HELPER-CORE-PARTIAL] 2026-10-16T05:53:00.576323+00:00 T323首非作者46/46+动态单例6340byte/6ad6同，scope77/80与loop+34/-2；5负例拒。真实factory单参/预封fingerprint/reader未齐仍BLOCKED，不生产/不冒完整资格。
 
 - T330 [IN-PROGRESS] 2026-10-16T05:58:02.536363+00:00 T328裁A落实，tier1/agy2/gemini-3.8-flash/effort high/attempt1；PID89657 retained84583 900s；共享读取≤4行+3writer副本反例，后独审/target0RPC/一级新包，不生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t330-shared-read-compat-bc6u2785
+
+- T327 [PARTIAL-RAW-ACCEPTED-SOURCE-REJECT] 2026-10-16T06:03:15.765778+00:00 80850实901.63s超时无REVIEW，6raw接受；3组真反例拒033完整资格，详T331。
+- T331 [ESCALATE] 2026-10-16T06:03:15.765778+00:00 GraphQL验证弱化/启动吞错/坏pause清空/两实例模拟120>60；不热换，不把fakeHTTP当外部请求。
+- T332 [IN-PROGRESS] 2026-10-16T06:03:15.765778+00:00 原作者T317/T324两次不达，tier2/codex/gpt-6-luna/effort xhigh/attempt1，PID93705 retained31097 1200s；仅原GraphQL2文件，0RPC/生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t332-graphql-tier2-b9we8j4z
