@@ -1,0 +1,137 @@
+{
+  "utc": "2026-10-16T06:24:57.085760+00:00",
+  "compiler_path": "/Users/bendu/Library/Application Support/svm/0.8.26/solc-0.8.26",
+  "compiler_sha256": "0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9",
+  "compiler_version": "solc, the solidity compiler commandline interface\nVersion: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
+  "network": false,
+  "resource_guard": "nice19; <=30s per compile; exact-PID RSS watchdog 1GiB; Darwin finite RLIMIT_AS/DATA unavailable",
+  "runs": {
+    "base": {
+      "exit_code": 0,
+      "seconds": 1.447440707939677,
+      "peak_rss_kib": 110368,
+      "errors": 0,
+      "warnings": [],
+      "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "input_sha256": "2933ed436379fdd0410cf3b744e2cd39f9a8d229b94e40e5f0476f5a257ff140",
+      "output_sha256": "a25595c1f673c4f3b7958cb242b9032a5d76c7e57ac7c59ce2eda1461e7f3ad4",
+      "runtime_bytes": 14231,
+      "runtime_sha256": "f7c6037082aed3a2585d777273214dfe131396c734d64288845ac6a248d26215"
+    },
+    "prototype": {
+      "exit_code": 0,
+      "seconds": 1.444680416956544,
+      "peak_rss_kib": 111520,
+      "errors": 0,
+      "warnings": [],
+      "source_sha256": "8d80b72eb08a7caeabfc947f698de69388ebd1207a39c98712741bf9077939e2",
+      "input_sha256": "98bdc77100242cde1984c3fe910ac89ff7ef7f295153339c68ffee3be44a5a7e",
+      "output_sha256": "f2d3061248e3fe737289b88b9141d72adabc63aa15fa49f7c8a55c01ded29da8",
+      "runtime_bytes": 14563,
+      "runtime_sha256": "922eff3e93f1a732f1e82d80ac750b68d6b898dd34d1367b68ebe1904f8afbda"
+    }
+  },
+  "abi_equal": true,
+  "storage_layout_equal": true,
+  "storage_entries": [
+    [
+      "owner",
+      "0",
+      0,
+      "address",
+      "20"
+    ],
+    [
+      "pendingOwner",
+      "1",
+      0,
+      "address",
+      "20"
+    ],
+    [
+      "paused",
+      "1",
+      20,
+      "bool",
+      "1"
+    ],
+    [
+      "locked",
+      "2",
+      0,
+      "uint256",
+      "32"
+    ],
+    [
+      "inFlash",
+      "3",
+      0,
+      "bool",
+      "1"
+    ],
+    [
+      "inUnlock",
+      "3",
+      1,
+      "bool",
+      "1"
+    ],
+    [
+      "expectedV3",
+      "3",
+      2,
+      "address",
+      "20"
+    ],
+    [
+      "expectedV3Token",
+      "4",
+      0,
+      "address",
+      "20"
+    ],
+    [
+      "expectedV3Amount",
+      "5",
+      0,
+      "uint256",
+      "32"
+    ],
+    [
+      "expectedV3ZeroForOne",
+      "6",
+      0,
+      "bool",
+      "1"
+    ],
+    [
+      "v3Paid",
+      "6",
+      1,
+      "bool",
+      "1"
+    ]
+  ],
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "viaIR": true,
+    "evmVersion": "cancun",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode",
+          "evm.deployedBytecode",
+          "metadata"
+        ]
+      }
+    }
+  },
+  "frozen_runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "frozen_deployment_reproduced": false,
+  "base_core_sha256": "795fcdbe36248bee8e658fc110565373d38d547a0efb466c8c47a353ab3f5ec5",
+  "frozen_core_sha256": "070f169e940186ebb8739fa4347cc64673b3bc5387a22668d5234a76744d65ed"
+}

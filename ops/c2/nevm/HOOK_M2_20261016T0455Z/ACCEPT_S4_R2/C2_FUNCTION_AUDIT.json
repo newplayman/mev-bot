@@ -1,0 +1,16 @@
+{
+  "utc": "2026-10-16T06:23:02.736779+00:00",
+  "base_sha": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "prototype_sha": "8d80b72eb08a7caeabfc947f698de69388ebd1207a39c98712741bf9077939e2",
+  "baseline_functions": 22,
+  "unchanged_baseline_functions": 21,
+  "changed_baseline_functions": [
+    "_validate"
+  ],
+  "new_functions": [
+    "_getApprovedHookCodeHash",
+    "_validateV4HookGate"
+  ],
+  "c018_disabled": true,
+  "compile_exit": "127"
+}

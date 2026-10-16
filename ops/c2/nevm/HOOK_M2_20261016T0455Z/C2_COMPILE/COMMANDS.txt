@@ -1,0 +1,5 @@
+Existing compiler: /Users/bendu/.local/bin/solc --version
+Child invocation for each exact input: nice -n 19 /Users/bendu/.local/bin/solc --standard-json
+Inputs: base_exact_input.json / prototype_exact_input.json; outputs: base_output.json / prototype_output.json
+Parent enforced exact-PID RSS<=1GiB and <=30s per compiler process; Darwin RLIMIT_AS/DATA finite limit was unavailable. No network calls.
+AMD mirror: /data2/c2-nevm-hook-m2-20261016T0455Z/S4/c2-compile/

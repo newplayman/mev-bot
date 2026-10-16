@@ -1,0 +1,11 @@
+[DONE] C077 HOOK-M2-S4第二次设计核收，二级有界离线编译补齐
+UTC 2026-10-16T06:26:03Z。三级第一档agy2 gemini-3.8-flash/high 第2次99943已退出；首轮质量1保留。本次源码设计部分接受，不因诚实compiler环境缺失记第2次失败。
+父级独立解析基准与prototype：22个基准函数中仅_validate准入函数改变；其余21函数逐字一致，包括onMorphoFlashLoan借额一致性、原生币unwrap、ONLY_MORPHO与override。新增仅2个private gate/helper及常量/研究注释，未改冻结基准。14项manifest SHA全部通过。
+C018未找到本任务可用的精确代码hash绑定，明确disabled placeholder；Top5也disabled，所有nonzero目前拒绝。零hook兼容。这个研究原型有意收缩C018准入，不是现有合约直接替代版；不宣称当前实现会回收M1容量。
+
+真实编译补齐：AMD无solc命令exit127成立，未安装/下载。父级发现本机已存在solc0.8.26+commit8a97fa7a Darwin，SHA0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9；以同输入settings/依赖执行基准与prototype两次有界离线核实，约1.45s/次、nice19、峰值RSS约110MiB，exact-PID 1GiB RSS/30s watchdog。Darwin finite RLIMIT_AS/DATA不可用，未假称同AMD AS硬限；实际轻量验证未触发RSS/时限闸。输出落外置盘并原样回存AMD S4/c2-compile，4个input/output SHA复核一致。
+结果：两次exit0、0error/0warning；ABI相同；storageLayout相同，准确为11变量/slot0–6(7槽)，纠正worker文档0–7/16slots的混淆。prototype runtime14563B，SHA922eff3e93f1a732f1e82d80ac750b68d6b898dd34d1367b68ebe1904f8afbda；源SHA8d80b72eb08a7caeabfc947f698de69388ebd1207a39c98712741bf9077939e2。
+本次对照base runtime SHA f7c6037082aed3a2585d777273214dfe131396c734d64288845ac6a248d26215，与冻结部署adc638...不一致，去metadata后的core也不同。因此只证明此次明确source/dependency/settings的两份源码可编译及ABI/layout对照，不是冻结部署可复现或同部署身份闭环。新runtime不授权部署，不替代冻结信封。
+门控Python测试只是模型镜像，不是compiled EVM执行；当前全nonzero禁用，不能用假approved样本宣称真实hash漂移路径已链上验证。池级PoolKey/PM/模型registry与逐hook数学证据仍须生产前补齐，最小prototype未实现完整生产注册。
+经济边界：M1已测部分gross-floor254.66/day、Top5并集250.10/day为全赢容量参考，非实得；本设计可回收区间/整体收益UNKNOWN，不写容量上限或保证下限。当前新增hook准入0个是配置事实，不是路线利润0的证据。
+交付：AMD S4/r2/设计与原型；S4/c2-compile/真实input/output与C2_COMPILE_RESULT；本地ACCEPT_S4_R2及C2_COMPILE/摘要。前三单各自范围与UNKNOWN维持，不自动新派/扩线。

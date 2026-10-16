@@ -1,0 +1,78 @@
+--- /data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2/ArbExecutorV3.base.sol	2026-10-16 06:13:51.024652143 +0000
++++ /data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2/ArbExecutorV3HookGatePrototype.sol	2026-10-16 06:14:06.611355958 +0000
+@@ -7,12 +7,29 @@
+ interface IMorphoFlashLoanCallbackV3 { function onMorphoFlashLoan(uint256 assets, bytes calldata data) external; }
+ interface IArbSysV3 { function arbBlockNumber() external view returns (uint256); }
+ 
++// ============================================================================
++// WARNING: UNDEPLOYED_RESEARCH_ONLY
++// Minimal Hook Gate Prototype for HOOK-M2 Research Audit.
++// Not authorized, audited, or approved for production deployment.
++// 0 RPC / 0 Deployment / 0 Signatures / 0 Keys / 0 Production Settings.
++// ============================================================================
++
+ /// @notice Experimental 2-4 leg executor. Not audited or approved for deployment.
++/// @dev UNDEPLOYED_RESEARCH_ONLY: strictly offline research prototype with minimal fail-closed gate.
+ contract ArbExecutorV3 is IMorphoFlashLoanCallbackV3 {
+     address public constant MORPHO_BLUE = 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010;
+     address public constant WETH_ADDR = 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73;
+     address public constant ARBSYS = 0x0000000000000000000000000000000000000064;
+     address private constant MODELED_C018_HOOK = 0x08E52564Bad99E05a694b4809F397edcA417A080;
++    // C018 historical reference has no verified runtime codehash in S3 snapshot; explicitly disabled placeholder
++    bytes32 private constant MODELED_C018_CODEHASH_PLACEHOLDER = bytes32(0);
++
++    // Top5 candidate hooks (audited in S2/S3, currently DISABLED pending dynamic fee/return delta modeling)
++    address private constant TOP5_HOOK0_ADDR = 0x048F2DC8a71A0321B5e119Cd577c56d0190920cc;
++    address private constant TOP5_HOOK1_ADDR = 0x06a889870C8f83640D6816319f72e2aA579b6080;
++    address private constant TOP5_HOOK2_ADDR = 0xC15b155a3094934171A15625d1a80Aba267B6080;
++    address private constant TOP5_HOOK3_ADDR = 0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044;
++    address private constant TOP5_HOOK4_ADDR = 0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0;
+     uint160 private constant MIN_SQRT = 4295128740;
+     uint160 private constant MAX_SQRT = 1461446703485210103287273052203988822378723970341;
+     uint8 private constant V2 = 2;
+@@ -144,12 +161,44 @@
+             require(l.tokenIn != l.tokenOut, "SAME_TOKEN");
+             if (l.venue == V4) {
+                 PoolKey memory key = abi.decode(l.poolKey, (PoolKey));
+-                require(key.hooks == address(0) || key.hooks == MODELED_C018_HOOK, "UNMODELED_HOOK");
++                _validateV4HookGate(key.hooks);
+             }
+             if (i + 1 < n) require(l.tokenOut == p.legs[i+1].tokenIn, "BROKEN_CHAIN");
+         }
+     }
+ 
++    /// @notice Minimal hook admission gate: fail-closed on unknown or modified hooks.
++    /// @dev Zero-hook (address(0)) is explicitly compatible.
++    /// Nonzero hooks require code and verified codehash binding.
++    /// All Top5 hooks and C018 currently disabled pending offline full modeling.
++    function _validateV4HookGate(address hook) private view {
++        if (hook == address(0)) {
++            return; // zero-hook explicit compatible branch
++        }
++        require(hook.code.length > 0, "HOOK_NO_CODE");
++        bytes32 expectedHash = _getApprovedHookCodeHash(hook);
++        require(expectedHash != bytes32(0), "UNMODELED_HOOK");
++        require(hook.codehash == expectedHash, "HOOK_CODEHASH_MISMATCH");
++    }
++
++    /// @notice Research registry: returns approved runtime codehash for hook address.
++    /// @dev Returns bytes32(0) for unapproved or disabled hooks to trigger fail-closed revert.
++    function _getApprovedHookCodeHash(address hook) private pure returns (bytes32) {
++        // C018 lacks verified runtime codehash in snapshot; explicitly disabled (fail-closed)
++        if (hook == MODELED_C018_HOOK) {
++            return MODELED_C018_CODEHASH_PLACEHOLDER;
++        }
++        // Top5 candidates remain disabled (production_eligible=false) until full math/delta proof
++        if (hook == TOP5_HOOK0_ADDR ||
++            hook == TOP5_HOOK1_ADDR ||
++            hook == TOP5_HOOK2_ADDR ||
++            hook == TOP5_HOOK3_ADDR ||
++            hook == TOP5_HOOK4_ADDR) {
++            return bytes32(0); // Explicitly reject unverified Top5 hooks
++        }
++        return bytes32(0); // Fail-closed default rejection for all unknown hooks
++    }
++
+     function _execute(ArbPlanN calldata p) private {
+         uint256 beforeBal = _balance(p.tokenQuote);
+         address borrowedToken = p.tokenQuote == address(0) ? WETH_ADDR : p.tokenQuote;

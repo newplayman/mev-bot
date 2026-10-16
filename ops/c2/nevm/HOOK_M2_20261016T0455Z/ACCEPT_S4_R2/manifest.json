@@ -1,0 +1,63 @@
+{
+  "manifest_version": "1.0.0",
+  "directory": "/data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2",
+  "generated_at_utc": "2026-10-16T06:18:27.304052+00:00",
+  "files": {
+    "DESIGN.md": {
+      "sha256": "33180f6ffe2c152428f52906b94d5c7b591dddac1067609dd4c5c95e945b04e2",
+      "size_bytes": 2878
+    },
+    "REPORT.md": {
+      "sha256": "8c7039022a5c8155cc3ce97f022657dbafb61c0f872662335b7da01a3212b05f",
+      "size_bytes": 2170
+    },
+    "RESULT.json": {
+      "sha256": "9a84fc59f3ea93a47ab22674168b80b5c4785f7cc8d1dde361c9aeef1bedf06f",
+      "size_bytes": 3563
+    },
+    "ArbExecutorV3.base.sol": {
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "size_bytes": 16633
+    },
+    "ArbExecutorV3HookGatePrototype.sol": {
+      "sha256": "8d80b72eb08a7caeabfc947f698de69388ebd1207a39c98712741bf9077939e2",
+      "size_bytes": 19494
+    },
+    "ExecSimArbV4.sol": {
+      "sha256": "0dbd5295164e1fc475fd92d6e9745d8f3cce1632b019407d45df0630347430bb",
+      "size_bytes": 21429
+    },
+    "minimal_hook_gate.patch": {
+      "sha256": "d14a809534f9ac21a19dd37895f6dc893592701921c1c4668fb56d4cc357e60b",
+      "size_bytes": 4738
+    },
+    "variant_vs_prototype.patch": {
+      "sha256": "ab2461fed3e830bfe2805677eafdcf6f4cf2aba00a3e58c9d5e17953a339935e",
+      "size_bytes": 4760
+    },
+    "solc_prototype_input.json": {
+      "sha256": "2509c42188b70b346ec727f8559d7f87038a40d089bccfc74bf842b7cb5ec2e6",
+      "size_bytes": 42471
+    },
+    "compile_attempt.stdout": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "compile_attempt.stderr": {
+      "sha256": "6ec815a18356a024e9484eb85838360a2aa46e58017fa90918534ba95b0f120d",
+      "size_bytes": 38
+    },
+    "compile_status.json": {
+      "sha256": "a3a6eb7422e0be4575f14bffd850fdc24b4fd72ef974238e12793851f9f2d906",
+      "size_bytes": 718
+    },
+    "verify_protection_integrity_offline.py": {
+      "sha256": "5a8d3d8a7409ea99c58afdba5112986b9b65ec17307b4586ab1d41552ba8d397",
+      "size_bytes": 8943
+    },
+    "offline_verification.json": {
+      "sha256": "3d0b6aff9f118f6a896f202e108b6b88045d51c058a8080d2bd2e27aadde426c",
+      "size_bytes": 8625
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "task": "HOOK-M2-IV-MINIMAL-CONTRACT-DESIGN-AND-ISOLATED-COMPILE",
+  "round": "r2_quality_repair",
+  "timestamp_utc": "2026-10-16T06:18:27.303200+00:00",
+  "status": "PARTIAL_ENV_BLOCKED",
+  "status_explanation": "Contract minimal patch design, strict baseline protection preservation (21/21 functions verbatim match), and offline gate verification complete. Compiler environment on AMD host lacks solc binary (exit code 127). Standard JSON input prepared. 0 RPC / 0 deployment maintained.",
+  "economic_boundary": {
+    "m1_tested_gross_floor_usd_per_day": 254.66,
+    "top5_union_gross_floor_usd_per_day": 250.1,
+    "gross_is_profit": false,
+    "theoretical_upper_bound": "UNKNOWN",
+    "design_recoverable_usd_per_day_range": "UNKNOWN",
+    "production_model_ready": false
+  },
+  "contract_artifacts": {
+    "baseline_sol": {
+      "path": "/data2/t1-slow-capture-sim-20261015T093612Z/ArbExecutorV3.sol",
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+    },
+    "prototype_sol": {
+      "path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2/ArbExecutorV3HookGatePrototype.sol",
+      "sha256": "8d80b72eb08a7caeabfc947f698de69388ebd1207a39c98712741bf9077939e2",
+      "size_bytes": 19494,
+      "header_warning": "UNDEPLOYED_RESEARCH_ONLY"
+    },
+    "minimal_patch": {
+      "path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2/minimal_hook_gate.patch",
+      "sha256": "d14a809534f9ac21a19dd37895f6dc893592701921c1c4668fb56d4cc357e60b",
+      "size_bytes": 4738
+    },
+    "variant_vs_prototype_patch": {
+      "path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2/variant_vs_prototype.patch",
+      "sha256": "ab2461fed3e830bfe2805677eafdcf6f4cf2aba00a3e58c9d5e17953a339935e",
+      "size_bytes": 4760
+    }
+  },
+  "contract_protection_integrity": {
+    "all_protected_functions_verbatim_equal": true,
+    "total_protected_functions_verified": 21,
+    "onMorphoFlashLoan_checks": {
+      "AMOUNT_MISMATCH_present": true,
+      "ETH_UNWRAP_present": true,
+      "ONLY_MORPHO_present": true,
+      "override_present": true
+    },
+    "storage_layout_identical": true,
+    "storage_slots_count": 16,
+    "prohibited_methods_found": [],
+    "storage_impact": "ZERO_NEW_STORAGE_SLOTS_FULLY_BACKWARD_COMPATIBLE"
+  },
+  "gate_design_matrix": {
+    "zero_hook_compatible": true,
+    "unknown_nonzero_hook_default": "REVERT_UNMODELED_HOOK",
+    "top5_candidates_status": "DISABLED_FAIL_CLOSED",
+    "c018_status": "DISABLED_PLACEHOLDER_NO_TRACKABLE_RUNTIME_HASH",
+    "low14_flag_only_admission_allowed": false,
+    "no_return_delta_only_admission_allowed": false,
+    "offline_simulation_all_passed": true,
+    "offline_simulation_cases_count": 9
+  },
+  "compiler_evidence": {
+    "solc_prototype_input_sha256": "2509c42188b70b346ec727f8559d7f87038a40d089bccfc74bf842b7cb5ec2e6",
+    "command_executed": "nice -n 19 bash -c 'ulimit -v 4194304; solc --standard-json < solc_prototype_input.json'",
+    "exit_code": 127,
+    "compiler_status": "PARTIAL_ENV_BLOCKED",
+    "compiler_reason": "AMD host environment lacks solc compiler (exit code 127). External downloading/installing prohibited by constraint. Standard JSON input generated and validated; awaiting compiler-ready environment.",
+    "stdout_bytes": 0,
+    "stderr_bytes": 38,
+    "runtime_bytecode_hash": "UNKNOWN_COMPILATION_BLOCKED"
+  },
+  "constraints_compliance": {
+    "zero_rpc": true,
+    "zero_deployment": true,
+    "zero_signatures": true,
+    "zero_keys_or_secrets": true,
+    "no_external_dependency_downloaded": true,
+    "no_files_deleted": true
+  }
+}

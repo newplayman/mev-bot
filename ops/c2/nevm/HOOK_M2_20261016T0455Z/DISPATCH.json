@@ -2,7 +2,7 @@
   "task": "HOOK-M2",
   "dispatch_utc": "2026-10-16T04:55:06Z",
   "whole_deadline_utc": "2026-10-16T10:55:06Z",
-  "stage4": "RUNNING_RESEARCH_ONLY_DESIGN_COMPILE",
+  "stage4": "ACCEPTED_MINIMAL_DISABLED_PROTOTYPE_AND_BOUNDED_OFFLINE_COMPILE",
   "rpc_owner": "S3-LAYOUT only; S1/S2 zero RPC",
   "jobs": [
     {
@@ -67,15 +67,19 @@
       "effort": "high",
       "mode": "accept-edits",
       "attempt": 2,
-      "worker_pid": 99943,
-      "guard_pid": 454,
+      "worker_pid": null,
+      "guard_pid": null,
       "worktree": "wt-c2nevm-t108-audit-20261013",
       "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S4-DESIGN/SPEC-R2.md",
       "spec_sha256": "303ac10edd5b59732f23e053d13ac3a5303a8038c83cc9c4bd5adc48cf995d41",
-      "status": "RUNNING_ATTEMPT2_QUALITY_REPAIR",
+      "status": "PARTIAL_ACCEPTED_DESIGN_COMPILED_BY_C2",
       "short_deadline_utc": "2026-10-16T06:29:54Z",
       "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S4/r2",
-      "unsatisfactory_count": 1
+      "unsatisfactory_count": 1,
+      "completed_worker_pid": 99943
     }
-  ]
+  ],
+  "status": "HOOK_M2_READINESS_DELIVERED_WITH_UNKNOWN_GAPS",
+  "completed_utc": "2026-10-16T06:26:03Z",
+  "no_active_workers": true
 }

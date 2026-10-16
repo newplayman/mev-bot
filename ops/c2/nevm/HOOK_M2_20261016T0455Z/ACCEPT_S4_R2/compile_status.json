@@ -1,0 +1,15 @@
+{
+  "compiler_executable": "solc",
+  "compiler_resolution": "NOT_FOUND_ON_PATH_EXIT_127",
+  "compiler_version": "UNKNOWN_SOLC_NOT_FOUND",
+  "compiler_path": null,
+  "compiler_sha256": null,
+  "command": "nice -n 19 bash -c 'ulimit -v 4194304; solc --standard-json < solc_prototype_input.json'",
+  "exit_code": 127,
+  "compilation_status": "PARTIAL_ENV_BLOCKED",
+  "compilation_reason": "AMD host environment lacks solc compiler (exit code 127). External downloading/installing prohibited by constraint. Standard JSON input generated and validated; awaiting compiler-ready environment.",
+  "runtime_bytecode_hash": "UNKNOWN_COMPILATION_BLOCKED",
+  "runtime_bytecode_size": 0,
+  "stdout_bytes": 0,
+  "stderr_bytes": 38
+}
