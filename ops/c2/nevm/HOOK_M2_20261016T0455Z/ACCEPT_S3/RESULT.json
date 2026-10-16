@@ -1,0 +1,32 @@
+{
+  "anchor_block": "0x559c385",
+  "anchor_block_num": 89768837,
+  "competitor_gross_usd_day": "UNKNOWN",
+  "dual_read_comparisons": 20,
+  "dual_read_mismatches": 0,
+  "end_utc": "2026-10-16T05:07:32.663237+00:00",
+  "full_recoverable_capacity_usd_day": "254.663354858 (M1 gross-floor bound)",
+  "manifest": {
+    "evidence_jsonl_sha256": "0a81e4d25b078545c97dd03d1e14f208979557656deee52607f83c99f0923719",
+    "hook_code_current_sha256": "1eb47a2fca47770dbc5e3e540340a66b4a862cffee83714ec5ff5ad7fbaf4de7",
+    "layout_verification_sha256": "327fec375ffcfb4e335788a317cc048f7bbe9dba72e896e0886bc2d21606f78b",
+    "requests_jsonl_sha256": "9117665292e0a0406971e0236a2212d22de879a2e0e183d80315301129fe9bf1",
+    "rows_jsonl_sha256": "19dd90683ccedac4914047b97804ce1350b92197783c7dffe27fc3efba9cb2ff",
+    "universe_json_sha256": "917c95faac512bd14355c8e631d70c266150eb5b761c5fe1b5871cf4d334b1c1",
+    "v4_layout_abi_sha256": "e16eee444126ca0bc1121c54fa10ea1a8b7ed7ec1c4bfc3b6c74bc0dd802cdc9"
+  },
+  "our_realized_profit_usd_day": 0.0,
+  "pool_manager": {
+    "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+    "code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626"
+  },
+  "production_eligible": false,
+  "schema": "rh-pool-universe.v1",
+  "start_utc": "2026-10-16T05:06:06.544352+00:00",
+  "state_view_gap": true,
+  "state_view_verification": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+  "status": "COMPLETED",
+  "task": "HOOK-M2-S3-V4-LAYOUT-UNIVERSE",
+  "top5_hooks_covered": 5,
+  "top5_hooks_total": 5
+}

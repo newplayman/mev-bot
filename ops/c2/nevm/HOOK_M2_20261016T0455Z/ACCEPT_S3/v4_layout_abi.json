@@ -1,0 +1,44 @@
+{
+  "source": "https://github.com/Uniswap/v4-core/blob/main/src/PoolManager.sol",
+  "pool_manager_address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+  "storage_layout": {
+    "_pools_slot": 6,
+    "_pools_type": "mapping(PoolId => Pool.State)",
+    "pool_state_offsets": {
+      "slot0": 0,
+      "feeGrowthGlobal0X128": 1,
+      "feeGrowthGlobal1X128": 2,
+      "liquidity": 3,
+      "ticks": 4,
+      "tickBitmap": 5
+    },
+    "slot0_packed_layout": {
+      "sqrtPriceX96": {"offset_bits": 0, "size_bits": 160, "type": "uint160"},
+      "tick": {"offset_bits": 160, "size_bits": 24, "type": "int24"},
+      "protocolFee": {"offset_bits": 184, "size_bits": 24, "type": "uint24"},
+      "lpFee": {"offset_bits": 208, "size_bits": 24, "type": "uint24"}
+    },
+    "ticks_mapping": {
+      "key_type": "int24",
+      "slot_derivation": "keccak256(abi.encode(int24(tick), base_slot + 4))",
+      "value_struct": {
+        "liquidityGross": {"offset_bits": 0, "size_bits": 128, "type": "uint128"},
+        "liquidityNet": {"offset_bits": 128, "size_bits": 128, "type": "int128"}
+      }
+    },
+    "tick_bitmap_mapping": {
+      "key_type": "int16",
+      "slot_derivation": "keccak256(abi.encode(int16(wordPosition), base_slot + 5))",
+      "word_position_calculation": "tickSpacing > 0 ? (tick // tickSpacing) >> 8 : 0"
+    }
+  },
+  "extsload_interface": {
+    "selector": "0x1e2eaeaf",
+    "signature": "extsload(bytes32)",
+    "return_type": "bytes32"
+  },
+  "state_view_reference": {
+    "status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "note": "No verified deployed StateView contract found on chain 4663 at anchor block. Treated as an explicit gap per anti-fabrication rules."
+  }
+}

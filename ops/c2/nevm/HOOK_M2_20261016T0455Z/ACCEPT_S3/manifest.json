@@ -1,0 +1,20 @@
+{
+  "job": "HOOK-M2-S3-V4-LAYOUT-UNIVERSE",
+  "output_files": {
+    "evidence_jsonl_sha256": "0a81e4d25b078545c97dd03d1e14f208979557656deee52607f83c99f0923719",
+    "hook_code_current_sha256": "1eb47a2fca47770dbc5e3e540340a66b4a862cffee83714ec5ff5ad7fbaf4de7",
+    "layout_verification_sha256": "327fec375ffcfb4e335788a317cc048f7bbe9dba72e896e0886bc2d21606f78b",
+    "requests_jsonl_sha256": "9117665292e0a0406971e0236a2212d22de879a2e0e183d80315301129fe9bf1",
+    "rows_jsonl_sha256": "19dd90683ccedac4914047b97804ce1350b92197783c7dffe27fc3efba9cb2ff",
+    "universe_json_sha256": "917c95faac512bd14355c8e631d70c266150eb5b761c5fe1b5871cf4d334b1c1",
+    "v4_layout_abi_sha256": "e16eee444126ca0bc1121c54fa10ea1a8b7ed7ec1c4bfc3b6c74bc0dd802cdc9"
+  },
+  "source_files": {
+    "health_gate.py": "3e583e52970c8a84bf4d59271f637c7227856be30f1f85c5a5216bb380b824d9",
+    "rpc_client.py": "2f9fab29ef8c5e6b4178133c59181ef44cb13563553aa0e21d54574f4863d5f2",
+    "run_collector.py": "06955649a505255a60eeb6d43fe2a2f05fa18a9b07b71db628d97f14e15e8303",
+    "v4_layout.py": "be766c443cab0668cf7f43c52448c81b4436f4061f45cdc02f7bb0de67fe65ec",
+    "v4_layout_abi.json": "e16eee444126ca0bc1121c54fa10ea1a8b7ed7ec1c4bfc3b6c74bc0dd802cdc9"
+  },
+  "timestamp_utc": "2026-10-16T05:07:32.663237+00:00"
+}

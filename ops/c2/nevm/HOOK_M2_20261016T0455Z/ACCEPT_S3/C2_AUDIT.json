@@ -1,0 +1,53 @@
+{
+  "utc": "2026-10-16T05:12:01.358571+00:00",
+  "ledger_raw_sha_verified": 166,
+  "pending": [],
+  "dual_raw_equal_pairs": 20,
+  "nontrivial_samples": [
+    {
+      "hook": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "bitmap_nonzero": false,
+      "tick_liqGross": 0,
+      "reported_wordPos": -4
+    },
+    {
+      "hook": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+      "bitmap_nonzero": true,
+      "tick_liqGross": 350837371457998,
+      "reported_wordPos": -78
+    },
+    {
+      "hook": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+      "bitmap_nonzero": true,
+      "tick_liqGross": 1109369973955122,
+      "reported_wordPos": -15
+    },
+    {
+      "hook": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+      "bitmap_nonzero": false,
+      "tick_liqGross": 0,
+      "reported_wordPos": 3
+    },
+    {
+      "hook": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+      "bitmap_nonzero": true,
+      "tick_liqGross": 40182678928414232885,
+      "reported_wordPos": 0
+    }
+  ],
+  "evidence_fields": [
+    "block_number",
+    "error",
+    "evidence_id",
+    "field",
+    "raw_result",
+    "record_sha256",
+    "req_id",
+    "req_sha256",
+    "resp_file",
+    "resp_sha256",
+    "seq",
+    "target"
+  ],
+  "production_eligible_false_count": 5
+}
