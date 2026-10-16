@@ -1,0 +1,42 @@
+[
+  {
+    "path": "FIRST-LIVE-SNAPSHOT.json",
+    "bytes": 2690,
+    "sha256": "5ca4ca14843356fbcb82fd9fea36dc6dca21b06a6f48dd1ef9db32a376f26a5b"
+  },
+  {
+    "path": "approved-start.py",
+    "bytes": 1091,
+    "sha256": "d572c673c8c5973452273dff4f9a28a1cc7fc6d720bb92dd6a415eab25912624"
+  },
+  {
+    "path": "approved-start.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "approved-start.stdout.json",
+    "bytes": 715,
+    "sha256": "394836d03062d8b60dda78ca0490180add803d2870a42c567d62a51af96647de"
+  },
+  {
+    "path": "audit-diff-firstcheck.json",
+    "bytes": 2412,
+    "sha256": "36f2025a1130cc31e8ed535782ea1b9b0fd0cd90eca0f41356bc917e38942f3a"
+  },
+  {
+    "path": "first-snapshot.json",
+    "bytes": 4534,
+    "sha256": "bbd817a9291693a7371dde5771a66ea766f229b9f833d3acb20d334b223eaff5"
+  },
+  {
+    "path": "shadow-monitor.py",
+    "bytes": 5018,
+    "sha256": "bc7b117f80dd907e655dd0c790cdc571959f0adf67227a2a5f8c653a7f2916f3"
+  },
+  {
+    "path": "shadow-read-snapshot.py",
+    "bytes": 1179,
+    "sha256": "c266772eba15397d3cab53d730e900515a4eba75cabfbee6062bdc02dbadef7c"
+  }
+]

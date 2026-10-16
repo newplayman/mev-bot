@@ -1,0 +1,20 @@
+{
+  "task": "T315",
+  "business_task": "补37缺状态（精确缺项、复用缓存）",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z",
+  "remote_root": "/data2/liq-missing-state37-20261016T003232Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T315",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T315-missing-state37-20261016T003232Z.md",
+  "spec_sha256": "ff12e1a91152c76101e8f676a6e74f00e36159525e68114703cab033ae069399",
+  "shared_rpc_pacer": "/data2/liq-m3-four-gates-20261016T003232Z",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T315/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 27863,
+  "start_utc": "2026-10-16T00:33:33.035610+00:00"
+}

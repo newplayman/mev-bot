@@ -1,0 +1,20 @@
+{
+  "task": "T316",
+  "business_task": "影子事后eth_simulateV1验证器（异步/0发送）",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-validator-20261016T003232Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-validator-20261016T003232Z/evidence-20261016T003232Z",
+  "remote_root": "/data2/liq-posthoc-validator-20261016T003232Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T316",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T316-posthoc-validator-20261016T003232Z.md",
+  "spec_sha256": "dbdbfbf35d20597ab536d66deb30e0efc1c08f298fe045e96079bbff36ab2893",
+  "shared_rpc_pacer": "/data2/liq-m3-four-gates-20261016T003232Z",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T316/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 27870,
+  "start_utc": "2026-10-16T00:33:33.059371+00:00"
+}

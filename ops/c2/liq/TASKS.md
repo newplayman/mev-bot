@@ -1182,3 +1182,13 @@
 - 2026-10-16T00:09:11.060436+00:00 T310：一级已收T307全部50raw并交现S sonnet于新/data2/liq-g2-m3-recall-<ts>做窗口/fee/布局/PoolKey推导及M3复跑90min；本线登记所有权，不另派/重采。最终ARM包独审T308 actual9133在途，结果到后报一级，过审即部署预检，起跑前交只读原件。
 
 - 2026-10-16T00:24:21.174275+00:00 T311：T308 de70e6ed定向源码审+根包7SHA/ABI单行/原14/13/62tests及T9原件收；命令摘要2假rc/键口径不采原证另纠。ARM已部署唯一0700根，目标help0/strace网0/key0、自家batch5PASS/headage.559、9642=0、R4CPU1.7/load.154。起跑cmd准备但未执行，报一级核预检原件。
+
+- 2026-10-16T00:35:39.751287+00:00 T312：一级核预检后原argv 00:26:24Z起actual2031668，shadow1连接/0提交；首440s p50recv-end22.47ms/p99508ms、DIFF20/max2连续，已报一级，不冒20ms合格。资源/连接/永久停/submit/持续DIFF/节点健康守护实际在跑，FIRST+每小时通知。
+
+- 2026-10-16T00:35:39.751287+00:00 T313：档1第1次agy2 gemini-3.8-flash high actual27849，specSHAddaa79d5ff306981cdcfa4dc5d5f3a185703ab39c381e40a0e6304ff6b3954cb，ROOT/data2/liq-quote-accuracy16-20261016T003232Z；报价准确度16笔（最高优先），共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。
+
+- 2026-10-16T00:35:39.751287+00:00 T314：档1第1次agy2 gemini-3.8-flash high actual27856，specSHA71512ab0cac2b7d2181b74924d72260d4ca9c5d51f9f89886141ceaa9efc5201，ROOT/data2/liq-token-tax-proof-20261016T003232Z；全宇宙代币税stateOverride实证，共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。
+
+- 2026-10-16T00:35:39.751287+00:00 T315：档1第1次agy2 gemini-3.8-flash high actual27863，specSHAff12e1a91152c76101e8f676a6e74f00e36159525e68114703cab033ae069399，ROOT/data2/liq-missing-state37-20261016T003232Z；补37缺状态（精确缺项、复用缓存），共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。
+
+- 2026-10-16T00:35:39.751287+00:00 T316：档1第1次agy2 gemini-3.8-flash high actual27870，specSHAdbdbfbf35d20597ab536d66deb30e0efc1c08f298fe045e96079bbff36ab2893，ROOT/data2/liq-posthoc-validator-20261016T003232Z；影子事后eth_simulateV1验证器（异步/0发送），共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。

@@ -1,0 +1,20 @@
+{
+  "task": "T313",
+  "business_task": "报价准确度16笔（最高优先）",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy16-20261016T003232Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy16-20261016T003232Z/evidence-20261016T003232Z",
+  "remote_root": "/data2/liq-quote-accuracy16-20261016T003232Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T313",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T313-quote-accuracy16-20261016T003232Z.md",
+  "spec_sha256": "ddaa79d5ff306981cdcfa4dc5d5f3a185703ab39c381e40a0e6304ff6b3954cb",
+  "shared_rpc_pacer": "/data2/liq-m3-four-gates-20261016T003232Z",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T313/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 27849,
+  "start_utc": "2026-10-16T00:33:32.987696+00:00"
+}

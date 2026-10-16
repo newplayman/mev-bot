@@ -1,0 +1,21 @@
+# T316 影子事后eth_simulateV1验证器（异步/0发送），只读家庭节点0签发
+禁止rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir自动清理/Delete File/os.replace覆盖目标/Path.replace覆盖/覆盖重建；所有产物新唯一OUT追加，临时目录mkdtemp或Rust keep/into_path只建不删。禁宽ps/args/cmdline/environ/凭据搜索转写，仅已知PID安全字段；禁secrets/生产key/真实签发/部署/LIVE/STOP/生产锁/账本/服务/节点~/rh/AGENTS。AMD仅/data2 nice10/≤4GiB/-j2，仅自家RPC按本spec额度/0外部或9642/官方feed连接；测试仅loopback/UDS，socket默认拒。单一模型前台交付，不派后台Task/Agent/子模型，不只计划，不请求再确认；modelgemini-3.8-flash原生efforthigh，档1第1次。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+
+
+一级00:23新派，按v3第一档agy2 gemini-3.8-flash effort high第1次，**纯只读测量/模拟代码，不是签名/发送/部署代码**。0生产key/0签发/0真实feed连接。不得在节点机或实盘机跑代码agent/编译/研究job；Mac只控制，小数据；重活AMD d3-111-claude新/data2ROOT nice10/≤4GiB/-j2，合计研究重job≤8GiB，编译共享互斥；原候选冻结不改。
+只读RPC唯一http://127.0.0.1:8547(AMD家庭归档)。四单合计≤5物理HTTP请求/s：每次HTTP请求前import /data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py并claim(任务号)，共享追加账/锁不得另起路径绕限，batch≤16子调用且记logical数；无外部fallback/DNS代理/redirect，socket拒非127.0.0.1:8547，响应≤16MiB。优先原缓存0新RPC，固定块/请求响应raw字节Base64/SHA/id/UTC/mono全留。endpoint以eth_chainId0x1237核，未知不0。
+健康：syncing非false或最新头age>30s/未知则暂停数据读；每60s健康复核，连续2次正常才恢复；连续>15min异常才止报。不放宽阈值，健康失败不计质量档次。wall年龄取头响应后实际时刻，避免RPC前采样制造未来头。无官方feed/新9642、无第三方RPC/凭据/宽ps。保护原S/影子PID2031668，不停改任何既有程序。
+当前M3冻结ROOT /data2/liq-g2-m3-recall-20261016T001027Z，REPORT f84583064279ae6322f7c662851a5479daf13cd6505ed8de9ec837c0dfb46118、RESULT8d80a36285f6ec6f8844116307c35e6b9296064eca83eea9b958483e70f87184。读out/M3-DERIVED-FROM-RAW.json、out/M3/m3_iters24.jsonl、m3_summary_iters24.json、unknown_blockers.json。16/53可评估，24次诊断15FOUND/1NOT_FOUND，生产15税未证UNSUPPORTED，2.5–126倍高估未核一律模型误差不计钱。默认48→24只登记待下次集成，不改原引擎/私钥/发送器。
+**注意unknown_blockers与某些stage键tx是缩写0x+40，不是完整txhash。发RPC前必须用原stage1c/raw/receipt唯一映射补全64hex；不许把缩写发链或用首个模糊命中。** K1全人口源/data2/t1-fastline-capacity-20261015T100509Z、D输入/data2/liq-g2-d-xhigh-20261015T195401Z/inputs。原K1 raw/data2/liq-k1-collector-luna-xhigh-20261015T222814Z，固定清单/data2/liq-k1-capture-final-20261016T000529Z/HANDOFF-MANIFEST.json SHA15309aa48fde3bfc31b057ec902000c53a7170bd9664f792a7c78a9f31f52e4e；原raw15806记录SHA40c65004a9e010ba22128245eda1cf558d7be2af059384a0c225503830d10e5f。只读复用，不运行旧collector。
+冻结ArbExecutorV3 runtime SHA adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4，真实部署前缀0xfa63e26d…9abe，仅使用公开代码/ABI/布局，禁止读EOAkey。优先从已有accepted2to4 artifact读取runtime/ABI/storageLayout，找不到完整地址就从ops/c2/liq既有部署原件提取，不猜地址，不读secrets。测试地址上注入runtime，所需owner/locked/PM布局必须按storageLayout正确（此前locked应slot2非3）；不能重写真实合约/更改税flag伪造通过。
+单一模型前台做代码与实际小样本，不用后台Task/Agent/子模型、不只出计划/再请确认。先交可运行源码+mock+真实小样本（如原响应失败真实记UNKNOWN）。超过20min的全量计算只交已审脚本与恢复命令由root起，不自行后台谎报完成。20min检查点/≤25min交可验部分。所有输出新唯一目录append-only，原candidate/source/raw不改。结论从真实数字判据变量生成，负结论可接受。
+
+## 本单
+写独立异步只读验证器，消费实盘影子would-send日志，读取fulltx/block/dirtyroute/amount等，按**事件实际状态前缀**重放：eth_simulateV1 blockStateCalls包含同块前缀交易，再执行我方模拟call，给出本地quote与exact模拟输出/gross误差。现在shadow是整块commit后每feed搜一次，不是逐tx；若候选来自N块末，prefix=全N用户交易（0x6a/0x64系统处理依节点simulate语义）；若日志明确txindex才截到该index。缺prefix/offset/hash/amount字段UNKNOWN，不默认空前缀/N−1/错块，核canonicalhash。
+代码只HTTP只读请求，可在AMD运行；不得接入/阻塞实时Rust热路径、不得改生产sender/nonce/预算/签名/原语/实时feed消费者，不读synthetic或production私钥。已签txhash不能伪装成rawtx；可按冻结ABI重建我方call，供simulate，value0；missing state override限制记录。rawprefix事务需正确type/from/nonce/accessList等，unsupported/reorg单列。
+真实日志输入：实盘机/home/ubuntu/ohio_research/g2-live-shadow-20261016T001948Z/runs/20261016T002624Z/events.jsonl与shadow-would-send-journal.jsonl；Mac可用现有SSH文件引用~/.ssh/aws-rh.pem只读指定两文件，禁止把key拷AMD/宽ps/进secrets/在实盘机跑代码agent或研究job。也可先交本地CLI读冻JSONL，root后续镜像真实文件。暂无真would-send可用原w/e2e-final-main或w/smoke-cchar候选作golden字段/拒例，但必须明确回环/非实盘样本，不伪造实盘阳性。
+至少给3种拒例(缺prefix/错canonical/缺calldata参数)与1真实历史回放正例或真实RPC REVERT，不拿mock pass当exact模拟成功。输出逐候选exact/local/gross误差、latency_ms/模拟status/原request/responseSHA、分母/中位/p99/outliers，零毛利DEGENERATE单列。纯工具不新增真钱放行，原root部署前独审另走，不能自行起常驻生产进程。
+交本地/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-validator-20261016T003232Z/evidence-20261016T003232Z和远端新ROOT/data2/liq-posthoc-validator-20261016T003232Z：源码/真实命令stdout-stderr-exit、raw与manifest、逐笔机器表、REPORT-CN≤60行。独立模型身份如实PID/派单SHA，不用生成报告子PID冒模型。

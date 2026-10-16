@@ -1,0 +1,20 @@
+{
+  "task": "T314",
+  "business_task": "全宇宙代币税stateOverride实证",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-token-tax-proof-20261016T003232Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-token-tax-proof-20261016T003232Z/evidence-20261016T003232Z",
+  "remote_root": "/data2/liq-token-tax-proof-20261016T003232Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T314",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T314-token-tax-proof-20261016T003232Z.md",
+  "spec_sha256": "71512ab0cac2b7d2181b74924d72260d4ca9c5d51f9f89886141ceaa9efc5201",
+  "shared_rpc_pacer": "/data2/liq-m3-four-gates-20261016T003232Z",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/m3-four-gates-20261016T003232Z/T314/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 27856,
+  "start_utc": "2026-10-16T00:33:33.012043+00:00"
+}
