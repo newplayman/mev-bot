@@ -634,3 +634,7 @@
 - T375 [DISPATCH-READY] 2026-10-16T15:41:07.342040+00:00 tier1/agy2/gemini-3.8-flash/effort high/非作者attempt1，仅Mac0RPC/0SSH，900s；OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t375-revm-dispatch-independent-qa6uirnf
 
 - T375 [IN-PROGRESS] 2026-10-16T15:41:52.300333+00:00 非作者tier1/agy2/gemini-3.8-flash/high/attempt1 PID54951 retained11413/900s双wake；只Mac0RPC/0SSH审r4b+80raw，T373执行器不复用；PASS后root原帽续采。
+
+- T375 [PARTIAL-C-RAW-MATH/NO-FULL-REVIEW] 2026-10-16T15:59:30.992422+00:00 54951截止901s但driver实0/54checks，root10SHA与math差0；无REVIEW/关键词不足，T376原证部分接受。
+- T377 [IN-PROGRESS] 2026-10-16T15:59:30.992422+00:00 非作者tier1/agy2/gemini-3.8-flash/high/attempt2 PID68517 retained34929/600s双wake，仅Mac0RPC补语义差异/书面；不足不第三派。
+- T378 [DONE-0RPC-STAGE/NOT-COLLECTED] 2026-10-16T15:59:30.992422+00:00 AMD新根100states+300headers/482候选9组精确覆盖，未改算法/未请求节点；候T377过闸后原帽root起。
