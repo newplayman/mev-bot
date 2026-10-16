@@ -2975,3 +2975,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T636 | T633正文pointer独立勘误完成 | root按T1K指出实核两正确JSON指针/原Sol与trace贷款方 | 2026-10-16T22:27:42.653953+00:00 | ops/c2/liq/t636-t633-body-pointer-erratum-20261016T222742Z；原正文/矩阵不改，calls5/10，0RPC不阻T635 |
 
 | T637 | 原生只读/扩展一次genesis与cursor生成器设计纠正完成，未实现/执行 | root按T1K明确设计授权核现函数/行号 | 2026-10-16T22:34:07.527689+00:00 | ops/c2/liq/t637-native-readonly-extension-genesis-cursor-policy-design-20261016T223407Z；现正式bootstrap/cursor入口缺，候选NOT_RUNNABLE，禁Native initialize/daily_proof，0RPC/SSH/生产写 |
+
+| T638 | T626基线cursor+仅扩展一次bootstrap并行离线实现中 | gpt-6.1-sol/high实际84458；supervisor84457非模型，T1K明确授权 | 2026-10-16T22:42:05Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t638-t626-cursor-extension-bootstrap-sol-high-20261016T224205Z；spec4de6b0a5，3文件；genesis-only专项角色去终审循环/同FD策略/20次后结束；0生产/RPC/SSH，后非作者审 |

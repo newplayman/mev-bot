@@ -1,0 +1,32 @@
+{
+  "source": "T1K current explicit offline implementation authorization",
+  "supersedes_t637_design_only_errors": [
+    "bootstrap must not require final financial ACCEPT which in turn waits for readonly",
+    "no future cursor offset human preapproval/finalART prebinding"
+  ],
+  "genesis_only_role": "专项代码/配置审准+R7权限自核；不等最终资金ACCEPT、不授权key/sign/send/LIVE",
+  "production_decision": "T2依已贴R7自核，当前未授权执行",
+  "allowed_changed_files": [
+    "src/r7_batch.py",
+    "src/r7_extension_bootstrap_once.py",
+    "src/test_t638_startup_bootstrap.py"
+  ],
+  "no_changes": [
+    "native",
+    "9frozenpins",
+    "caps",
+    "taxinterface",
+    "signsubmitreceiptfuses"
+  ],
+  "readonly_live_argv_allowed_differences": [
+    "mode",
+    "output",
+    "extension-ledger",
+    "wallet-lock"
+  ],
+  "old_prefix_status": "PRE_ADMISSION_UNATTEMPTED",
+  "producer_fd": "same O_RDONLY/NOFOLLOW FD for bounded startup LF prefix and subsequent consumer",
+  "timing": "original mono construction through signing<=300ms; no reset/rebuild cursor to skip late candidates",
+  "stop_after20": "after20submit_started and authoritative closeout, no21candidate needed",
+  "new_rpc_ssh_production_actions_authorized": false
+}

@@ -1,0 +1,13 @@
+{
+  "task": "T638",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t638-t626-cursor-extension-bootstrap-sol-high-20261016T224205Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T638-T626-CURSOR-EXTENSION-ONLY-BOOTSTRAP-SOL-HIGH-20261016T224205Z.md",
+  "spec_sha256": "4de6b0a5a5b9d9fbff24fb6fcd5d781a3a022499f6da4f6e6013ff8662127aca",
+  "baseline_manifest_sha256": "be0837d850d4455b1bd6753ab4371083ad3f913601457582311a8547088a0f80",
+  "max_changed_code_test_files": 3,
+  "production_actions_authorized": false,
+  "rpc_ssh_authorized": false
+}
