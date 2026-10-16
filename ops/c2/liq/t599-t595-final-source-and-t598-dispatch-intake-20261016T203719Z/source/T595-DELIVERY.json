@@ -1,0 +1,6 @@
+{
+  "authoritative_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+  "candidate_digest": "9057e27d24bc7757341ee465eab2c5f52246bdab3c75560fe8a02acd342f8601",
+  "old_T579_delivery_metadata": "historical provenance only; not current release authorization",
+  "state": "NOT_READY"
+}

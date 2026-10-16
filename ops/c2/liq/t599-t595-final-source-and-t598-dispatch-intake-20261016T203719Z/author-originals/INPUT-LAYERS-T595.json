@@ -1,0 +1,67 @@
+{
+  "candidate_production_tax_scope": {
+    "approved_scope_proofs": null,
+    "candidate_state_and_proxy_proofs": null,
+    "compiled_static_reviews": null,
+    "status": "NOT_READY"
+  },
+  "producer_contract": "封闭九字段，无sender路径要求",
+  "scope_consumer_schema_is_not_proof": true,
+  "sender_gas_asset_deploy_cross_materials": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/gas-plan.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/asset-plan.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/deployment-evidence.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/cross-sender-ledger.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+    }
+  ],
+  "shadow_classification": {
+    "all_pools_production_false": true,
+    "all_tokens_production_false": true,
+    "pools": 299,
+    "proofscope_counts": {
+      "NONE": 1,
+      "TRANSFER_SCREEN": 137
+    },
+    "tax": 16,
+    "tokens": 138,
+    "unknown": 1,
+    "zero_tax_observed": 121
+  },
+  "shadow_filter_materials": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/shadow-screen-t440/universe.json",
+      "role": "SHADOW_FILTER_ONLY_NO_PRODUCTION_TAX",
+      "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/shadow-screen-t440/layouts.json",
+      "role": "SHADOW_FILTER_ONLY_NO_PRODUCTION_TAX",
+      "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/shadow-screen-t440/observation_allowlist.json",
+      "role": "SHADOW_FILTER_ONLY_NO_PRODUCTION_TAX",
+      "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/shadow-screen-t440/evidence.jsonl",
+      "role": "SHADOW_FILTER_ONLY_NO_PRODUCTION_TAX",
+      "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+    }
+  ]
+}

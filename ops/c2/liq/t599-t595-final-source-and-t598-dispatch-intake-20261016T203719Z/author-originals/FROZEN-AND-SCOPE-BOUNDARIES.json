@@ -1,0 +1,39 @@
+{
+  "frozen_pins": {
+    "src/base/early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "src/base/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "src/base/r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "src/create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "src/frozen_bridge.py": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+    "src/head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+    "src/native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "src/runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "src/sender_primitive.py": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+  },
+  "new_capture_methods_authorized": false,
+  "producer_nine_fields_unchanged": true,
+  "read_methods_unchanged": [
+    "eth_blockNumber",
+    "eth_call",
+    "eth_chainId",
+    "eth_estimateGas",
+    "eth_getBalance",
+    "eth_getBlockByNumber",
+    "eth_getCode",
+    "eth_getTransactionByHash",
+    "eth_getTransactionCount",
+    "eth_getTransactionReceipt"
+  ],
+  "unchanged_files": [
+    "src/arb_candidate.py",
+    "src/r7_batch.py"
+  ],
+  "unchanged_functions": [
+    "budget_ceiling",
+    "require_native_nonce_match",
+    "validate_producer_freshness",
+    "WalletLock",
+    "R2FileSigner",
+    "verify_native_ledger"
+  ]
+}

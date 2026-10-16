@@ -1,0 +1,19 @@
+{
+  "task": "T598",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "kind": "codex",
+  "new_session": true,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z",
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z/evidence-t598-20261016T201627Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T598-T579-T595-FINAL-FULLCHAIN-NONAUTHOR-LUNA-XHIGH-20261016T201627Z.md",
+  "spec_sha256": "23bb4440a6267eb43bbec5136ac467aa52004775f0eae8d34edb0fd6f3520c0f",
+  "author_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t595-sender-candidate-scope-sol-high-20261016T195445Z",
+  "author_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z",
+  "actual_pid": 6311,
+  "start_utc": "2026-10-16T20:37:19.923699+00:00",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z/audit.log",
+  "authoritative_freeze": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z/AUTHORITATIVE-FREEZE.json",
+  "authoritative_freeze_sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+  "not_resume_author": true
+}

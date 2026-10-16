@@ -1,0 +1,931 @@
+--- T579/src/arb_runtime_adapter.py
++++ T595/src/arb_runtime_adapter.py
+@@ -185,7 +185,7 @@
+ def candidate_digest() -> str:
+     source_files = (
+         Path(__file__).with_name("arb_candidate.py"), Path(__file__),
+-        Path(__file__).with_name("r7_batch.py"), Path(__file__).with_name("record_inputs.py"), Path(__file__).with_name("sender_primitive.py"),
++        Path(__file__).with_name("r7_batch.py"), Path(__file__).with_name("record_inputs.py"), Path(__file__).with_name("tax_scope.py"), Path(__file__).with_name("sender_primitive.py"),
+         Path(__file__).with_name("frozen_bridge_binding.py"), Path(__file__).with_name("frozen_bridge.py"),
+         Path(__file__).with_name("create_entrypoint.py"), Path(__file__).with_name("native_ledger_rebuild.py"),
+         Path(__file__).with_name("head_gate.py"), Path(__file__).with_name("initcode.bin"),
+@@ -1283,6 +1283,7 @@
+     inputs_path: Path | None = None
+     inputs_sha256: str | None = None
+     derivation_dir: Path | None = None
++    tax_scope_context: dict[str, Any] | None = None
+ 
+     @classmethod
+     def load(cls, path_value: str | Path, *, expected_sha256: str | None = None) -> "RuntimeIntent":
+@@ -1389,7 +1390,9 @@
+         inputs = record_inputs.load_inputs(intent.inputs_path, config)
+         if inputs["sha256"] != intent.inputs_sha256:
+             raise GateFailure("INTENT_INPUT_MANIFEST_CHANGED")
+-        record_inputs.qualify_route(inputs, plan, config)
++        import tax_scope
++        record_inputs.qualify_route(inputs, plan, config, scope_context=intent.tax_scope_context,
++                                   expected_context=tax_scope.from_intent(intent, config))
+     elif not allow_fixture:
+         raise GateFailure("PRODUCTION_INTENT_MUST_BE_RECORD_DERIVED")
+     else:
+@@ -1498,6 +1501,9 @@
+     observed_owner = to_checksum_address("0x" + owner_value.to_bytes(32, "big")[-20:].hex())
+     if observed_owner != config.owner:
+         raise GateFailure("CONTRACT_OWNER_IDENTITY_MISMATCH")
++    if getattr(intent, "inputs_path", None) is not None:
++        import tax_scope
++        tax_scope.refresh(rpc, config, intent)
+     final_head = rpc.call("eth_getBlockByNumber", ["latest", False])
+     if (not isinstance(final_head, dict) or _rpc_int(final_head.get("number"), "FINAL_HEAD_NUMBER_INVALID") != block_num
+             or str(final_head.get("hash", "")).lower() != block_hash.lower()
+@@ -1788,6 +1794,10 @@
+         "l1_included": True, "l1_basis": "reviewed_rh_estimateGas_policy", "exchange": exchange,
+         "begin_mono_ns": begin, "end_mono_ns": time.clock_gettime_ns(time.CLOCK_MONOTONIC)}
+     digest = record_inputs.exclusive(folder / "estimate.json", evidence)
++    import tax_scope
++    tax_scope.refresh(rpc, config, intent)
++    tax_scope.verify_transaction(config, intent, nonce=snapshot.latest_nonce,
++                                 gas_limit=ac.gas_limit_with_margin(measured), fee=fee)
+     final = rpc.call("eth_getBlockByNumber", ["latest", False])
+     if (not isinstance(final, dict) or final.get("hash", "").lower() != snapshot.block_hash.lower()
+             or _rpc_int(final.get("number"), "ESTIMATE_FINAL_HEAD_INVALID") != snapshot.block_number
+@@ -1822,6 +1832,8 @@
+     path, _, digest = record_inputs.reference(path.parent,
+         {"path": gas["gas_bound_review_path"], "sha256": gas["gas_bound_review_sha256"]})
+     required[str(path)] = digest
++    import tax_scope
++    required.update(tax_scope.closure(inputs))
+     hosts = {item["path"]: item["sha256"] for item in reviewed["host_files"]}
+     if any(hosts.get(path) != digest for path, digest in required.items()):
+         raise GateFailure("FINAL_LEVEL1_INPUT_CLOSURE_NOT_PINNED")
+@@ -1832,6 +1844,13 @@
+         if config.test_only_fixture:
+             return
+         raise GateFailure("FINAL_SHAPE_ESTIMATE_REQUIRED")
++    import record_inputs, tax_scope
++    inputs = record_inputs.load_inputs(intent.inputs_path, config)
++    if inputs["sha256"] != intent.inputs_sha256:
++        raise GateFailure("INTENT_INPUT_MANIFEST_CHANGED")
++    record_inputs.qualify_route(inputs, ac.decode_arb_calldata(intent.calldata), config,
++        scope_context=intent.tax_scope_context, expected_context=tax_scope.from_intent(intent, config))
++    tax_scope.verify_transaction(config, intent, nonce=nonce, gas_limit=gas_limit, fee=fee)
+     _, raw = read_regular(intent.gas_evidence_path, expected_sha256=intent.gas_evidence_sha256)
+     doc = _json_bytes(raw, "FINAL_ESTIMATE_EVIDENCE_INVALID")
+     shape = {"from": config.owner, "to": config.contract, "value": "0x0", "data": intent.calldata,
+@@ -1943,7 +1962,8 @@
+         verify_estimated_signing_shape(intent, self.config, nonce=snapshot.latest_nonce,
+                                        gas_limit=gas_limit, fee=fee)
+         age = validate_producer_freshness(intent, test_fixture=self.config.test_only_fixture)
+-        return {"unsigned_transaction_shape": unsigned, "unsigned_transaction_shape_sha256": sha256(canonical_json(unsigned)),
++        return {"tax_scope_context_sha256": sha256(canonical_json(intent.tax_scope_context)) if intent.tax_scope_context else None,
++                "unsigned_transaction_shape": unsigned, "unsigned_transaction_shape_sha256": sha256(canonical_json(unsigned)),
+                 "gas_evidence_path": str(intent.gas_evidence_path), "gas_evidence_sha256": intent.gas_evidence_sha256,
+                 "producer_to_final_gate_ns": age, "measured_gas": intent.measured_gas,
+                 "final_calldata_sha256": intent.bridge_final_sha256,
+--- T579/src/record_inputs.py
++++ T595/src/record_inputs.py
+@@ -6,6 +6,9 @@
+ from dataclasses import replace
+ from pathlib import Path
+ import arb_runtime_adapter as rt
++
++SENDER_MATERIAL_LAYER = "SENDER_GAS_ASSET_DEPLOY_CROSS"
++SHADOW_FILTER_SCHEMAS = frozenset({"rh-observation-allowlist.v1", "rh-pool-universe.v1"})
+ 
+ 
+ def exclusive(path, doc):
+@@ -40,6 +43,8 @@
+ def load_inputs(path, config):
+     path, raw = rt.read_regular(path)
+     manifest = rt._json_bytes(raw, "FOUR_INPUT_MANIFEST_INVALID")
++    if manifest.get("schema") in SHADOW_FILTER_SCHEMAS:
++        raise rt.GateFailure("SHADOW_SCREEN_IS_NOT_SENDER_MATERIALS")
+     if (manifest.get("schema") != "t579-four-inputs/v1"
+             or set(manifest.get("inputs", {})) != {"gas", "asset", "deploy", "cross"}):
+         raise rt.GateFailure("FOUR_INPUT_MANIFEST_SCHEMA_INVALID")
+@@ -116,12 +121,12 @@
+     if policy != {"method": "eth_estimateGas", "rh_l1_included": True,
+                   "margin_numerator": 13, "margin_denominator": 10}:
+         raise rt.GateFailure("ARB_GAS_POLICY_NOT_REVIEWED")
+-    return {"path": path, "sha256": rt.sha256(raw), "loaded": loaded,
++    return {"material_layer": SENDER_MATERIAL_LAYER, "path": path, "sha256": rt.sha256(raw), "loaded": loaded,
+             "qualification": qualification, "qualification_path": qpath,
+             "qualification_sha256": qsha}
+ 
+ 
+-def qualify_route(inputs, plan, config):
++def _qualify_sender_asset_registry(inputs, plan, config):
+     q = inputs["qualification"]
+     tokens = sorted({leg.token_in.lower() for leg in plan.legs} | {leg.token_out.lower() for leg in plan.legs})
+     admitted = {}
+@@ -148,6 +153,16 @@
+     return tokens
+ 
+ 
++def qualify_route(inputs, plan, config, *, scope_context=None, expected_context=None):
++    tokens = _qualify_sender_asset_registry(inputs, plan, config)
++    import tax_scope
++    if expected_context is None:
++        raise rt.GateFailure("TAX_SCOPE_SENDER_CONTEXT_REQUIRED_OR_CHANGED")
++    tax_scope.assert_sender_plan(expected_context, plan, config)
++    tax_scope.validate(inputs, expected_context, scope_context, config)
++    return tokens
++
++
+ def derive_intent(record, proof, config, rpc, inputs, workdir):
+     # Public original bytes -> frozen tightening; source gas_used is never used.
+     event = record.get("event", record)
+@@ -159,7 +174,13 @@
+     tight = rt.bind_sender_record_tightened(proof["bridge_binding"], observed_head=n,
+             now_epoch=int(time.time()), provided_original_calldata=proof["calldata"])
+     plan = rt.ac.decode_arb_calldata(tight["transformed_calldata"])
+-    tokens = qualify_route(inputs, plan, config)
++    import tax_scope
++    expected_context = tax_scope.context(config, tight, block_hash=header["hash"],
++        source_record_sha256=proof["source_record_sha256"], producer_mono_ns=proof["producer_constructed_mono_ns"],
++        boot_id=proof["producer_boot_id"], clock_basis=proof["producer_clock_basis"])
++    _qualify_sender_asset_registry(inputs, plan, config)
++    scope_context = tax_scope.prepare(inputs, expected_context, config, rpc)
++    tokens = qualify_route(inputs, plan, config, scope_context=scope_context, expected_context=expected_context)
+     taxpath = workdir / "derived-tax.json"
+     taxsha = exclusive(taxpath, {"state": "known_zero_tax", "covered_tokens": tokens,
+         "input_manifest_sha256": inputs["sha256"], "qualification_sha256": inputs["qualification_sha256"]})
+@@ -174,8 +195,9 @@
+         producer_constructed_mono_ns=proof["producer_constructed_mono_ns"], producer_boot_id=proof["producer_boot_id"],
+         producer_clock_basis=proof["producer_clock_basis"], source_record_sha256=proof["source_record_sha256"],
+         test_only_producer=config.test_only_fixture, inputs_path=inputs["path"], inputs_sha256=inputs["sha256"],
+-        derivation_dir=workdir)
++        derivation_dir=workdir, tax_scope_context=scope_context)
+     exclusive(workdir / "derived-intent.json", {"source_record_sha256": intent.source_record_sha256,
++        "tax_scope_context": scope_context,
+         "inputs_sha256": inputs["sha256"], "qualification_sha256": inputs["qualification_sha256"],
+         "original_calldata_sha256": tight["original_sha256"], "final_calldata_sha256": tight["transformed_sha256"],
+         "observed_head": n, "min_profit_wei": plan.min_profit, "deadline": plan.deadline,
+--- T579/src/tax_scope.py
++++ T595/src/tax_scope.py
+@@ -0,0 +1,362 @@
++"""Consume reviewed exact-point tax evidence; never collect or mint tax facts.
++
++All RPC reads here use the existing eth_getCode whitelist. Proxy/state slots and
++execution balance attribution must already exist in reviewed archived sources.
++The input contract is a consumer schema, not a production-proof certificate.
++"""
++from __future__ import annotations
++import json
++import re
++from dataclasses import replace
++import time
++from pathlib import Path
++import arb_runtime_adapter as rt
++
++EIP1967_IMPLEMENTATION = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc'
++KIND = 'FULL_SWAP_BALANCE_ATTRIBUTION'
++
++def fail(code, **details):
++    raise rt.GateFailure('TAX_SCOPE_' + code, **details)
++
++def addr(value):
++    return rt.rpc_address(value, 'TAX_SCOPE_ADDRESS_INVALID').lower()
++
++def integer(value):
++    if type(value) is int and value >= 0:
++        return value
++    if isinstance(value, str) and value.isascii() and value.isdecimal():
++        return int(value)
++    fail('INTEGER_INVALID')
++
++def blob(base, ref):
++    import record_inputs as ri
++    if not isinstance(ref, dict) or not isinstance(ref.get('path'), str):
++        fail('SOURCE_REFERENCE_REQUIRED')
++    path=Path(ref['path'])
++    if not path.is_absolute():path=base/path
++    path,raw=rt.read_regular(path,expected_sha256=ref.get('sha256'))
++    if ref.get('sha256')!=rt.sha256(raw):fail('SOURCE_SHA_REQUIRED')
++    return path,raw
++
++def document(base, ref):
++    p,raw=blob(base,ref)
++    return p,rt._json_bytes(raw,'TAX_SCOPE_SOURCE_JSON_INVALID')
++
++def exchange(base, ref, method, params=None):
++    path,doc=document(base,ref)
++    rp,request=document(path.parent,doc.get('request'))
++    sp,response=document(path.parent,doc.get('response'))
++    if (request.get('jsonrpc')!='2.0' or type(request.get('id')) not in (int,str) or request.get('method')!=method
++            or response.get('jsonrpc')!='2.0' or response.get('id')!=request.get('id') or response.get('error') is not None
++            or 'result' not in response or (params is not None and request.get('params')!=params)):
++        fail('ARCHIVE_RPC_BINDING_INVALID',path=str(path))
++    return path,request,response
++
++def context(config, proof, *, block_hash, source_record_sha256, producer_mono_ns, boot_id, clock_basis):
++    plan=rt.ac.decode_arb_calldata(proof['transformed_calldata'])
++    legs=[{'index':i,'venue':l.venue,'pool':addr(l.pool),'token_in':addr(l.token_in),
++           'token_out':addr(l.token_out),'zero_for_one':l.zero_for_one,
++           'min_out_wei':str(l.min_out),'sqrt_price_limit_x96':str(l.sqrt_price_limit_x96)}
++          for i,l in enumerate(plan.legs)]
++    return {'chain_id':config.chain_id,'owner':addr(config.owner),'executor':addr(config.contract),
++        'executor_runtime_sha256':config.runtime_sha256,'block_number':proof['observed_head'],
++        'block_hash':block_hash.lower(),'source_head_ts_s':plan.deadline-60,
++        'source_record_sha256':source_record_sha256,'producer_constructed_mono_ns':producer_mono_ns,
++        'producer_boot_id':boot_id,'clock_basis':clock_basis,
++        'value_wei':0,'original_final_sha256':proof['original_sha256'],
++        'tightened_final_sha256':proof['transformed_sha256'],
++        'original_final_calldata':proof['calldata'], 'tightened_final_calldata':proof['transformed_calldata'],
++        'transformation':'frozen_bridge:maxBlock=N_obs+1;other_fields_identical',
++        'amount_in_wei':str(plan.amount_in),'min_profit_wei':str(plan.min_profit),
++        'deadline':plan.deadline,'tightened_max_block':plan.max_block_number,'legs':legs}
++
++def assert_sender_plan(expected, plan, config):
++    if not isinstance(expected,dict):fail('SENDER_CONTEXT_REQUIRED_OR_CHANGED')
++    try:
++        original=rt.ac.decode_arb_calldata(expected['original_final_calldata'])
++        final=rt.ac.decode_arb_calldata(expected['tightened_final_calldata'])
++        original_sha=rt.sha256(bytes.fromhex(expected['original_final_calldata'][2:]))
++        final_sha=rt.sha256(bytes.fromhex(expected['tightened_final_calldata'][2:]))
++    except (KeyError,ValueError,TypeError):fail('PUBLIC_BYTES_INVALID')
++    if (final!=plan or replace(original,max_block_number=expected['block_number']+1)!=final
++            or expected.get('original_final_sha256')!=original_sha
++            or expected.get('tightened_final_sha256')!=final_sha
++            or expected.get('chain_id')!=config.chain_id or expected.get('owner')!=addr(config.owner)
++            or expected.get('executor')!=addr(config.contract)
++            or expected.get('executor_runtime_sha256')!=config.runtime_sha256
++            or expected.get('amount_in_wei')!=str(plan.amount_in)
++            or expected.get('min_profit_wei')!=str(plan.min_profit)
++            or expected.get('deadline')!=plan.deadline or expected.get('tightened_max_block')!=plan.max_block_number
++            or expected.get('source_head_ts_s')!=plan.deadline-60):fail('ACTUAL_PLAN_CONTEXT_MISMATCH')
++    actual_legs=[{'index':i,'venue':l.venue,'pool':addr(l.pool),'token_in':addr(l.token_in),
++        'token_out':addr(l.token_out),'zero_for_one':l.zero_for_one,'min_out_wei':str(l.min_out),
++        'sqrt_price_limit_x96':str(l.sqrt_price_limit_x96)} for i,l in enumerate(plan.legs)]
++    if expected.get('legs')!=actual_legs:fail('ACTUAL_LEG_CONTEXT_MISMATCH')
++
++
++def from_intent(intent, config):
++    try:
++        proof=rt.bind_sender_record_tightened(intent.bridge_binding,observed_head=intent.prepared_block,
++                now_epoch=int(time.time()),provided_transformed_calldata=intent.calldata)
++    except rt.BridgeBindingError as exc:
++        raise rt.GateFailure(exc.code) from None
++    return context(config,proof,block_hash=intent.prepared_block_hash,
++            source_record_sha256=intent.source_record_sha256,producer_mono_ns=intent.producer_constructed_mono_ns,
++            boot_id=intent.producer_boot_id,clock_basis=intent.producer_clock_basis)
++
++def subject(doc):
++    return rt.sha256(rt.canonical_json({k:v for k,v in doc.items() if k!='review'}))
++
++def load_point(inputs, expected, config):
++    import record_inputs as ri
++    refs=inputs['qualification'].get('candidate_tax_scope_proofs')
++    if not isinstance(refs,list) or not refs:fail('EXACT_POINT_PROOF_REQUIRED')
++    found=[]
++    for ref in refs:
++        path,doc=document(inputs['qualification_path'].parent,ref)
++        c=doc.get('context')
++        if isinstance(c,dict) and c.get('source_record_sha256')==expected['source_record_sha256']:
++            found.append((path,doc))
++    if len(found)!=1:fail('POINT_MISSING_OR_AMBIGUOUS')
++    path,doc=found[0]
++    fixture=config.test_only_fixture
++    origin='synthetic-test-fixture' if fixture else 'primary'
++    if (doc.get('schema')!='t595-exact-candidate-tax-scope/v1' or doc.get('context')!=expected
++            or doc.get('evidence_kind')!=KIND or doc.get('scope_kind')!='EXACT_CANDIDATE_POINT'
++            or doc.get('origin')!=origin or doc.get('test_only_fixture') is not fixture):
++        fail('CANDIDATE_BINDING_INVALID')
++    if not fixture and doc.get('production_eligible') is not True:fail('NOT_PRODUCTION_ELIGIBLE')
++    if fixture and doc.get('synthetic_eligible') is not True:fail('SYNTHETIC_POINT_NOT_ELIGIBLE')
++    rp,review=document(path.parent,doc.get('review'))
++    if (review.get('schema')!='t595-tax-scope-review/v1' or review.get('subject_sha256')!=subject(doc)
++            or review.get('origin')!=origin or review.get('verdict')!=('MOCK_ACCEPT' if fixture else 'ACCEPT')
++            or not review.get('author_id') or not review.get('reviewer_id')
++            or review['author_id']==review['reviewer_id']
++            or review.get('scope_kind')!='EXACT_CANDIDATE_POINT'):
++        fail('REVIEW_SUBJECT_BINDING_INVALID')
++    # This origin/eligibility check is on the original fact document, not the overlay.
++    fp,facts=document(path.parent,doc.get('execution_facts'))
++    if (facts.get('schema')!='t595-reviewed-execution-balance-facts/v1'
++            or facts.get('evidence_kind')!=KIND or facts.get('origin')!=origin
++            or facts.get('test_only_fixture') is not fixture):fail('RAW_FACT_KIND_INVALID')
++    if not fixture and facts.get('production_eligible') is not True:fail('ORIGINAL_NOT_PRODUCTION_ELIGIBLE')
++    if fixture and facts.get('synthetic_eligible') is not True:fail('ORIGINAL_NOT_SYNTHETIC_ELIGIBLE')
++    if facts.get('context')!=expected:fail('ORIGINAL_CONTEXT_MISMATCH')
++    # Exact state anchor, not "latest", simulated default N+1, mtime, or a historical range.
++    if (facts.get('execution_state_block')!=expected['block_number']
++            or facts.get('execution_state_hash')!=expected['block_hash']
++            or facts.get('execution_timestamp_s')!=expected['source_head_ts_s']
++            or type(facts.get('expires_at_epoch')) is not int
++            or not expected['source_head_ts_s'] < facts['expires_at_epoch'] <= expected['deadline']
++            or int(time.time())>=facts['expires_at_epoch']):fail('ANCHOR_OR_EXPIRY_INVALID')
++    return path,doc,fp,facts
++
++def pointer(value,path):
++    if not isinstance(path,str) or not path.startswith('/'):fail('RAW_FACT_POINTER_INVALID')
++    for part in path[1:].split('/'):
++        part=part.replace('~1','/').replace('~0','~')
++        try:value=value[int(part)] if isinstance(value,list) else value[part]
++        except (KeyError,IndexError,TypeError,ValueError):fail('RAW_FACT_POINTER_MISSING')
++    return value
++
++def verify_execution(path, facts, expected):
++    # A reviewed adapter records pointers to original RPC fields. Hashing an
++    # overlay or calling its state "PROVEN" cannot supply missing balance data.
++    ep,request,response=exchange(path.parent,facts.get('raw_execution'),'eth_simulateV1')
++    params=request.get('params')
++    try:
++        spec,anchor=params
++        blocks=spec['blockStateCalls']
++        calls=blocks[0]['calls']
++    except (ValueError,TypeError,KeyError,IndexError):fail('EXECUTION_REQUEST_INVALID')
++    if (anchor!=hex(expected['block_number']) or len(blocks)!=1
++            or 'stateOverrides' in blocks[0] or 'blockOverrides' in blocks[0]
++            or 'stateOverrides' in spec or 'blockOverrides' in spec):fail('EXECUTION_STATE_OVERRIDE_OR_ANCHOR')
++    executions=[c for c in calls if isinstance(c,dict) and c.get('to','').lower()==expected['executor']]
++    if len(executions)!=1:fail('EXECUTION_CALL_NOT_UNIQUE')
++    call=executions[0]
++    if (call.get('from','').lower()!=expected['owner'] or call.get('value')!='0x0'
++            or call.get('data')!=expected['tightened_final_calldata']):fail('EXECUTION_OWNER_OR_SHAPE_MISMATCH')
++    bindings=facts.get('raw_bindings')
++    required={'execution_state_block','execution_state_hash','execution_timestamp_s','expires_at_epoch',
++              'evidence_kind','production_eligible','execution_status','transaction_scope','transfers','loan','leg_amounts'}
++    if not isinstance(bindings,dict) or set(bindings)!=required:fail('RAW_BALANCE_BINDINGS_REQUIRED')
++    for field in required:
++        if pointer(response,bindings[field])!=facts.get(field):fail('RAW_FACT_METADATA_MISMATCH',field=field)
++    if type(facts.get('execution_status')) is not int or facts['execution_status']!=1:fail('EXECUTION_NOT_SUCCESSFUL')
++    if facts.get('transaction_scope')!=call:fail('RAW_EXECUTION_TRANSACTION_SCOPE_MISMATCH')
++    amounts=facts.get('leg_amounts')
++    transfers=facts.get('transfers')
++    if not isinstance(amounts,list) or len(amounts)!=len(expected['legs']):fail('PER_LEG_AMOUNT_MISSING')
++    if not isinstance(transfers,list) or len(transfers)!=2*len(expected['legs']):fail('PER_TRANSFER_BALANCE_MISSING')
++    previous=None
++    for i,(amount,leg) in enumerate(zip(amounts,expected['legs'])):
++        if (not isinstance(amount,dict) or amount.get('domain_kind')!='EXACT_POINT'
++                or amount.get('leg_index')!=i or amount.get('pool')!=leg['pool']
++                or amount.get('zero_for_one') is not leg['zero_for_one']):fail('LEG_DIRECTION_OR_DOMAIN_INVALID')
++        incoming=integer(amount.get('amount_in_wei'));outgoing=integer(amount.get('amount_out_wei'))
++        if incoming<=0 or outgoing<integer(leg['min_out_wei']):fail('LEG_AMOUNT_INVALID')
++        if incoming!=(integer(expected['amount_in_wei']) if i==0 else previous):fail('LEG_EXACT_AMOUNT_CHAIN_MISMATCH')
++        previous=outgoing
++        for transfer,token,sender,recipient,nominal in (
++            (transfers[2*i],leg['token_in'],expected['executor'],leg['pool'],incoming),
++            (transfers[2*i+1],leg['token_out'],leg['pool'],expected['executor'],outgoing)):
++            if (not isinstance(transfer,dict) or transfer.get('leg_index')!=i or transfer.get('token')!=token
++                    or transfer.get('sender')!=sender or transfer.get('recipient')!=recipient
++                    or integer(transfer.get('nominal_wei'))!=nominal):fail('TRANSFER_IDENTITY_OR_AMOUNT_INVALID')
++            sb=integer(transfer.get('sender_before_wei'));sa=integer(transfer.get('sender_after_wei'))
++            rb=integer(transfer.get('recipient_before_wei'));ra=integer(transfer.get('recipient_after_wei'))
++            if sb-sa!=nominal or ra-rb!=nominal:fail('TRANSFER_ACTUAL_BALANCE_DELTA_INVALID')
++    loan=facts.get('loan')
++    if (not isinstance(loan,dict) or integer(loan.get('borrowed_wei'))!=integer(expected['amount_in_wei'])
++            or integer(loan.get('repaid_wei'))!=integer(loan.get('borrowed_wei'))
++            or integer(loan.get('lender_before_wei'))!=integer(loan.get('lender_after_wei'))):fail('LOAN_ATTRIBUTION_INVALID')
++    if previous<integer(expected['amount_in_wei'])+integer(expected['min_profit_wei']):fail('EXECUTION_PROFIT_OR_REPAYMENT_INVALID')
++
++def verify_transaction(config, intent, *, nonce, gas_limit, fee):
++    import record_inputs as ri
++    inputs=ri.load_inputs(intent.inputs_path,config)
++    if inputs['sha256']!=intent.inputs_sha256:fail('INPUT_MANIFEST_CHANGED')
++    expected=from_intent(intent,config)
++    path,doc,fp,facts=load_point(inputs,expected,config)
++    verify_execution(fp,facts,expected)
++    signing={'from':config.owner,'to':config.contract,'value':'0x0','data':intent.calldata,
++        'nonce':hex(nonce),'chainId':hex(config.chain_id),'type':'0x2','gas':hex(gas_limit),
++        'maxFeePerGas':hex(fee),'maxPriorityFeePerGas':'0x0'}
++    actual=facts.get('transaction_scope')
++    if not isinstance(actual,dict):fail('EXACT_TRANSACTION_SCOPE_REQUIRED')
++    actual=dict(actual)
++    for key in ('from','to'):
++        actual[key]=rt.rpc_address(actual.get(key),'TAX_SCOPE_TRANSACTION_ADDRESS_INVALID')
++    if actual!=signing:fail('FINAL_TRANSACTION_SCOPE_MISMATCH')
++
++
++def contract_nodes(path, doc, expected, config):
++    nodes=doc.get('contracts')
++    if not isinstance(nodes,list) or not nodes:fail('CONTRACT_CODE_AND_PROXY_SCOPE_REQUIRED')
++    by_address={}
++    roots={l[k] for l in expected['legs'] for k in ('pool','token_in','token_out')}
++    for node in nodes:
++        if not isinstance(node,dict):fail('CONTRACT_NODE_INVALID')
++        address=addr(node.get('address'))
++        if address in by_address:fail('DUPLICATE_CONTRACT')
++        by_address[address]=node
++    required=set()
++    def visit(address,parents):
++        if address in parents:fail('PROXY_RESOLUTION_CYCLE')
++        if address not in by_address:fail('IMPLEMENTATION_OR_CONTRACT_MISSING',address=address)
++        if address in required:return
++        required.add(address);node=by_address[address]
++        rp,review=document(path.parent,node.get('static_review'))
++        origin='synthetic-test-fixture' if config.test_only_fixture else 'primary'
++        kind=node.get('proxy_kind');slots=node.get('state_slots')
++        if (review.get('schema')!='t595-static-contract-resolution/v1' or review.get('chain_id')!=config.chain_id
++                or review.get('origin')!=origin
++                or review.get('verdict')!=('MOCK_ACCEPT' if config.test_only_fixture else 'ACCEPT')
++                or not review.get('reviewer_id') or not review.get('author_id')
++                or review['reviewer_id']==review['author_id']
++                or review.get('address')!=address or review.get('runtime_keccak256')!=node.get('runtime_keccak256')
++                or review.get('proxy_kind')!=kind or review.get('proxy_resolution_complete') is not True
++                or kind not in ('DIRECT_COMPILED','EIP1967_COMPILED')
++                or not isinstance(slots,list) or any(not isinstance(s,dict) for s in slots) or review.get('required_state_slots')!=[s.get('slot') for s in slots]):
++            fail('STATIC_PROXY_RESOLUTION_NOT_REVIEWED',address=address)
++        cp,compiled=document(rp.parent,review.get('compiler_output'))
++        sources=review.get('source_files')
++        if not isinstance(sources,list) or not sources:fail('COMPILED_SOURCE_CLOSURE_REQUIRED')
++        digests=[]
++        for ref in sources:
++            sp,raw=blob(rp.parent,ref);digests.append(rt.sha256(raw))
++        code=compiled.get('deployed_runtime_hex')
++        if (not isinstance(code,str) or not code.startswith('0x') or len(code)%2
++                or compiled.get('source_sha256')!=digests):fail('COMPILER_OUTPUT_BINDING_INVALID')
++        try:actual='0x'+rt.keccak(bytes.fromhex(code[2:])).hex()
++        except ValueError:fail('COMPILED_CODE_HEX_INVALID')
++        if actual!=node.get('runtime_keccak256'):fail('COMPILED_RUNTIME_MISMATCH')
++        observed=[]
++        seen_slots=set()
++        for slot in slots:
++            slotid=slot.get('slot')
++            if not isinstance(slotid,str) or not re.fullmatch(r'0x[0-9a-f]{64}',slotid) or slotid in seen_slots:fail('STATE_SLOT_INVALID')
++            seen_slots.add(slotid)
++            ep,req,resp=exchange(path.parent,slot.get('raw'), 'eth_getStorageAt',
++                          [address,slotid,hex(expected['block_number'])])
++            ap,areq,aresp=exchange(path.parent,slot.get('state_anchor'),'eth_getBlockByNumber',
++                             [hex(expected['block_number']),False])
++            header=aresp.get('result')
++            if (not isinstance(header,dict) or header.get('number')!=hex(expected['block_number'])
++                    or header.get('hash')!=expected['block_hash']):fail('ARCHIVED_STATE_BLOCK_HASH_MISMATCH')
++            value=resp.get('result')
++            if (not isinstance(value,str) or len(value)!=66 or value[:2]!='0x'
++                    or any(c not in '0123456789abcdefABCDEF' for c in value[2:])
++                    or value.lower()!=slot.get('value')):fail('STATE_SCOPE_VALUE_MISMATCH')
++            observed.append((slotid,value.lower()))
++        if kind=='DIRECT_COMPILED':
++            if node.get('implementation') is not None:fail('DIRECT_IMPLEMENTATION_UNEXPECTED')
++        else:
++            matches=[v for slot,v in observed if slot==EIP1967_IMPLEMENTATION]
++            if len(matches)!=1 or int(matches[0],16)==0 or int(matches[0],16)>>160:fail('IMPLEMENTATION_SLOT_UNKNOWN')
++            impl='0x'+matches[0][-40:]
++            if impl!=node.get('implementation'):fail('PROXY_IMPLEMENTATION_MISMATCH')
++            visit(impl,parents|{address})
++    for address in sorted(roots):visit(address,set())
++    if required!=set(by_address):fail('CONTRACT_SCOPE_NOT_EXACT_CLOSURE')
++    return by_address
++
++def prepare(inputs, expected, config, rpc):
++    path,doc,fp,facts=load_point(inputs,expected,config)
++    verify_execution(fp,facts,expected)
++    nodes=contract_nodes(path,doc,expected,config)
++    observed={}
++    for address,node in sorted(nodes.items()):
++        code=rpc.call('eth_getCode',[address,hex(expected['block_number'])])
++        try:raw=bytes.fromhex(code[2:]) if isinstance(code,str) and re.fullmatch(r'0x(?:[0-9a-fA-F]{2})+',code) else b''
++        except ValueError:fail('CURRENT_CODE_INVALID')
++        if not raw or '0x'+rt.keccak(raw).hex()!=node.get('runtime_keccak256'):fail('CURRENT_CODEHASH_MISMATCH',address=address)
++        observed[address]={'runtime_keccak256':'0x'+rt.keccak(raw).hex(),'runtime_sha256':rt.sha256(raw),
++                          'implementation':node.get('implementation'),'state_slots':node.get('state_slots')}
++    return {'context':expected,'contracts':observed,'scope_proof_path':str(path),
++            'scope_proof_sha256':rt.sha256(path.read_bytes()),'facts_sha256':rt.sha256(fp.read_bytes())}
++
++def validate(inputs, expected, scope_context, config):
++    if not isinstance(scope_context,dict) or scope_context.get('context')!=expected:fail('SENDER_CONTEXT_REQUIRED_OR_CHANGED')
++    path,doc,fp,facts=load_point(inputs,expected,config)
++    verify_execution(fp,facts,expected)
++    nodes=contract_nodes(path,doc,expected,config)
++    if (scope_context.get('scope_proof_path')!=str(path)
++            or scope_context.get('scope_proof_sha256')!=rt.sha256(path.read_bytes())
++            or scope_context.get('facts_sha256')!=rt.sha256(fp.read_bytes())):fail('PROOF_SOURCE_CHANGED')
++    if set(scope_context.get('contracts',{}))!=set(nodes):fail('CODE_CONTEXT_MISSING')
++    for address,node in nodes.items():
++        obs=scope_context['contracts'][address]
++        if (obs.get('runtime_keccak256')!=node.get('runtime_keccak256') or obs.get('implementation')!=node.get('implementation')
++                or obs.get('state_slots')!=node.get('state_slots')):fail('CODE_OR_IMPLEMENTATION_CONTEXT_MISMATCH')
++    return rt.sha256(rt.canonical_json(scope_context))
++
++def refresh(rpc,config,intent):
++    if intent.inputs_path is None:return
++    import record_inputs as ri
++    inputs=ri.load_inputs(intent.inputs_path,config)
++    expected=from_intent(intent,config)
++    observed=prepare(inputs,expected,config,rpc)
++    if observed!=intent.tax_scope_context:fail('CURRENT_SCOPE_CHANGED')
++    ri.qualify_route(inputs,rt.ac.decode_arb_calldata(intent.calldata),config,scope_context=observed,expected_context=expected)
++
++def closure(inputs):
++    """All reviewed normalized documents, raw RPC pairs and static source files."""
++    result={};seen=set()
++    def visit(base,ref):
++        path,raw=blob(base,ref);key=str(path)
++        if key in seen:return
++        seen.add(key);result[key]=rt.sha256(raw)
++        try:doc=json.loads(raw)
++        except (ValueError,UnicodeDecodeError):return
++        def walk(v):
++            if isinstance(v,dict):
++                if 'path' in v and 'sha256' in v:visit(path.parent,v)
++                else:
++                    for item in v.values():walk(item)
++            elif isinstance(v,list):
++                for item in v:walk(item)
++        walk(doc)
++    for ref in inputs['qualification'].get('candidate_tax_scope_proofs',[]):visit(inputs['qualification_path'].parent,ref)
++    return result
+--- T579/src/tests/offline_cli_entry.py
++++ T595/src/tests/offline_cli_entry.py
+@@ -4,7 +4,12 @@
+ sys.dont_write_bytecode=True
+ candidate=Path(__file__).resolve().parents[2]
+ if sys.argv[1]!='--guard-output':raise SystemExit(2)
+-guard=Path(sys.argv[2]);sys.argv=[str(candidate/'src/arb_candidate.py'),*sys.argv[3:]]
++guard=Path(sys.argv[2]);pending=sys.argv[3:]
++waiting=None
++if pending and pending[0]=='--await-argv':
++    waiting=(Path(pending[1]),Path(pending[3]))
++    pending=[]
++sys.argv=[str(candidate/'src/arb_candidate.py'),*pending]
+ allowed=[];denied=[]
+ def audit(event,args):
+     if event in ('os.remove','os.rmdir','os.rename'):raise RuntimeError('No deletion or rename')
+@@ -23,6 +28,16 @@
+ for row in nf.MAP_DOC['mappings']:
+     path=candidate/row['offline_fixture_path']
+     if rt.sha256(path.read_bytes())!=row['source_sha256']:raise SystemExit(2)
++if waiting:
++    import time
++    import r7_batch, tax_scope, record_inputs
++    argv_path,ready_path=waiting
++    with ready_path.open('x') as f:f.write('sender imports ready before producer construction\n')
++    began=time.monotonic()
++    while not argv_path.exists():
++        if time.monotonic()-began>8:raise SystemExit(2)
++        time.sleep(.001)
++    sys.argv=json.loads(argv_path.read_bytes())
+ try:
+     with nf.offline_mapping():runpy.run_path(str(candidate/'src/arb_candidate.py'),run_name='__main__')
+ finally:
+--- T579/src/tests/synthetic_scope_support.py
++++ T595/src/tests/synthetic_scope_support.py
+@@ -0,0 +1,92 @@
++"""Synthetic-only exact-point facts. This is not a collector or production proof."""
++from pathlib import Path
++import copy,tempfile,time
++import arb_runtime_adapter as rt
++import tax_scope as ts
++import r7_batch as batch
++
++
++def code(address):
++    return bytes.fromhex('60006000')+rt.keccak(text='T595-SYNTHETIC-ONLY:'+address)[:8]
++
++def attach(env,record):
++    from test_t579_complete_cli import write
++    folder=Path(tempfile.mkdtemp(prefix='SYNTHETIC-tax-scope-',dir=env.folder))
++    proof=batch.bind_t551_record(record,rt.canonical_json(record),env.config)
++    tight=rt.bind_sender_record_tightened(proof['bridge_binding'],observed_head=record['block'],
++              now_epoch=int(time.time()),provided_original_calldata=proof['calldata'])
++    context=ts.context(env.config,tight,block_hash=record['block_hash'],source_record_sha256=proof['source_record_sha256'],
++          producer_mono_ns=record['would_send']['calldata_constructed_mono_ns'],boot_id=record['would_send']['producer_boot_id'],
++          clock_basis=record['would_send']['clock_basis'])
++    roots={l[k] for l in context['legs'] for k in ('pool','token_in','token_out')}
++    proxy=env.config.required_weth.lower();implementation='0x'+'e'*40
++    if proxy in roots:roots.add(implementation)
++    env.chain.scope_codes={address:code(address) for address in roots}
++    anchor_request=write(folder/'anchor-request.json',{'jsonrpc':'2.0','id':3000,'method':'eth_getBlockByNumber',
++                       'params':[hex(record['block']),False]})
++    anchor_response=write(folder/'anchor-response.json',{'jsonrpc':'2.0','id':3000,
++                       'result':{'number':hex(record['block']),'hash':record['block_hash']}})
++    anchor=write(folder/'anchor-exchange.json',{'request':anchor_request,'response':anchor_response})
++    contracts=[]
++    for index,address in enumerate(sorted(roots)):
++        raw=code(address);digest='0x'+rt.keccak(raw).hex()
++        source=write(folder/f'synthetic-source-{index}.txt',b'SYNTHETIC COMPILED SOURCE ONLY\n'+address.encode())
++        compiled=write(folder/f'synthetic-compiler-output-{index}.json',{'deployed_runtime_hex':'0x'+raw.hex(),'source_sha256':[source['sha256']]})
++        slots=[];proxy_kind='EIP1967_COMPILED' if address==proxy else 'DIRECT_COMPILED'
++        if address==proxy:
++            value='0x'+'0'*24+implementation[2:]
++            request=write(folder/f'implementation-request-{index}.json',{'jsonrpc':'2.0','id':index+1000,'method':'eth_getStorageAt',
++                       'params':[address,ts.EIP1967_IMPLEMENTATION,hex(record['block'])]})
++            response=write(folder/f'implementation-response-{index}.json',{'jsonrpc':'2.0','id':index+1000,'result':value})
++            archive=write(folder/f'implementation-exchange-{index}.json',{'request':request,'response':response})
++            slots=[{'slot':ts.EIP1967_IMPLEMENTATION,'value':value,'raw':archive,'state_anchor':anchor}]
++        review=write(folder/f'static-review-{index}.json',{'schema':'t595-static-contract-resolution/v1','chain_id':rt.CHAIN_ID,
++             'origin':'synthetic-test-fixture','verdict':'MOCK_ACCEPT','reviewer_id':'SYNTHETIC-SCOPE-REVIEWER',
++             'author_id':'SYNTHETIC-AUTHOR','address':address,'runtime_keccak256':digest,'proxy_kind':proxy_kind,
++             'proxy_resolution_complete':True,'required_state_slots':[s['slot'] for s in slots],
++             'compiler_output':compiled,'source_files':[source]})
++        contracts.append({'address':address,'runtime_keccak256':digest,'proxy_kind':proxy_kind,
++             'implementation':implementation if address==proxy else None,'state_slots':slots,'static_review':review})
++    amounts=[];transfers=[];incoming=int(context['amount_in_wei'])
++    for index,leg in enumerate(context['legs']):
++        outgoing=max(int(leg['min_out_wei'])+1,incoming+int(context['min_profit_wei'])+1)
++        amounts.append({'leg_index':index,'pool':leg['pool'],'zero_for_one':leg['zero_for_one'],
++             'domain_kind':'EXACT_POINT','amount_in_wei':str(incoming),'amount_out_wei':str(outgoing)})
++        for token,sender,recipient,n in [(leg['token_in'],context['executor'],leg['pool'],incoming),
++                                        (leg['token_out'],leg['pool'],context['executor'],outgoing)]:
++            transfers.append({'leg_index':index,'token':token,'sender':sender,'recipient':recipient,'nominal_wei':str(n),
++                'sender_before_wei':str(4*n),'sender_after_wei':str(3*n),'recipient_before_wei':str(n),'recipient_after_wei':str(2*n)})
++        incoming=outgoing
++    transaction={'from':env.config.owner,'to':env.config.contract,'value':'0x0',
++        'data':context['tightened_final_calldata'],'nonce':hex(env.chain.nonce),'chainId':hex(rt.CHAIN_ID),
++        'type':'0x2','gas':hex(rt.ac.gas_limit_with_margin(max(1,env.chain.estimate_gas))),
++        'maxFeePerGas':'0x3','maxPriorityFeePerGas':'0x0'}
++    rawfacts={'transaction_scope':transaction,'execution_state_block' :record['block'],'execution_state_hash':record['block_hash'],
++       'execution_timestamp_s':context['source_head_ts_s'],'expires_at_epoch':context['deadline'],
++       'evidence_kind':ts.KIND,'production_eligible':False,'execution_status':1,'transfers':transfers,'leg_amounts':amounts,
++       'loan':{'borrowed_wei':context['amount_in_wei'],'repaid_wei':context['amount_in_wei'],
++               'lender_before_wei':str(10**24),'lender_after_wei':str(10**24)}}
++    request=write(folder/'execution-request.json',{'jsonrpc':'2.0','id':2000,'method':'eth_simulateV1',
++        'params':[{'blockStateCalls':[{'calls':[transaction]}]},hex(record['block'])]})
++    response=write(folder/'execution-response.json',{'jsonrpc':'2.0','id':2000,
++         'result':{'SYNTHETIC_REVIEWED_BALANCE_FACTS_NOT_NATIVE_RPC_SCHEMA':rawfacts}})
++    exchange=write(folder/'execution-exchange.json',{'request':request,'response':response})
++    facts=dict(rawfacts,schema='t595-reviewed-execution-balance-facts/v1',origin='synthetic-test-fixture',
++        test_only_fixture=True,synthetic_eligible=True,context=context,raw_execution=exchange,
++        raw_bindings={k:'/result/SYNTHETIC_REVIEWED_BALANCE_FACTS_NOT_NATIVE_RPC_SCHEMA/'+k for k in rawfacts})
++    facts_ref=write(folder/'execution-facts.json',facts)
++    scope={'schema':'t595-exact-candidate-tax-scope/v1','scope_kind':'EXACT_CANDIDATE_POINT',
++       'evidence_kind':ts.KIND,'origin':'synthetic-test-fixture','test_only_fixture':True,'production_eligible':False,
++       'synthetic_eligible':True,'context':context,'contracts':contracts,'execution_facts':facts_ref}
++    review=write(folder/'scope-review.json',{'schema':'t595-tax-scope-review/v1','origin':'synthetic-test-fixture',
++          'verdict':'MOCK_ACCEPT','author_id':'SYNTHETIC-AUTHOR','reviewer_id':'SYNTHETIC-SCOPE-REVIEWER',
++          'scope_kind':'EXACT_CANDIDATE_POINT','subject_sha256':ts.subject(scope)})
++    scope['review']=review;scope_ref=write(folder/'scope.json',scope)
++    if not hasattr(env,'scope_refs'):env.scope_refs=[]
++    env.scope_refs.append(scope_ref)
++    q=copy.deepcopy(env.qualification);q['candidate_tax_scope_proofs']=list(env.scope_refs)
++    qref=write(folder/'qualification.json',q)
++    inputs=dict(env.inputdoc,arb_qualification=qref)
++    env.inputref=write(folder/'sender-inputs.json',inputs)
++    env.inputs=__import__('record_inputs').load_inputs(env.inputref['path'],env.config)
++    return {'folder':folder,'scope':scope,'facts':facts,'rawfacts':rawfacts,'context':context,'q':q,'inputs':inputs}
+--- T579/src/tests/test_t579_complete_cli.py
++++ T595/src/tests/test_t579_complete_cli.py
+@@ -27,6 +27,10 @@
+         super().__init__(90000000,90000020)
+         self.estimate_gas=50000;self.estimate_delay=0;self.corrupt_result=False;self.estimate_revert=False
+     def handle(self,request):
++        if request.get('method')=='eth_getCode' and request['params'][0].lower()!=self.contract.lower():
++            address=request['params'][0].lower()
++            self.requests.append(copy.deepcopy(request))
++            return '0x'+getattr(self,'scope_codes',{}).get(address,b'').hex()
+         if request.get('method')=='eth_estimateGas':
+             self.requests.append(copy.deepcopy(request))
+             shape=request['params'][0]
+@@ -82,7 +86,23 @@
+         write(self.config.readonly_wallet_lock_path,b'SYNTHETIC READONLY LOCK ONLY\n')
+         self.thread.start()
+ 
++    def start_cli_process_before_producer(self):
++        import subprocess
++        self.child_folder=Path(tempfile.mkdtemp(prefix='ready-before-producer-',dir=self.folder))
++        self.child_command=[sys.executable,str(CANDIDATE/'src/tests/offline_cli_entry.py'),
++            '--guard-output',str(self.child_folder/'egress.json'),'--await-argv',str(self.child_folder/'argv.json'),
++            '--ready-output',str(self.child_folder/'ready.txt')]
++        self.ready_child=subprocess.Popen(self.child_command,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
++        start=time.monotonic()
++        while not (self.child_folder/'ready.txt').exists():
++            if self.ready_child.poll() is not None or time.monotonic()-start>8:
++                raise AssertionError('offline sender child could not become ready')
++            time.sleep(.001)
++
+     def close(self):
++        child=getattr(self,'ready_child',None)
++        if child is not None and child.poll() is None:
++            child.terminate();child.communicate(timeout=5)
+         self.server.shutdown();self.server.server_close();self.thread.join(2)
+ 
+     def make_inputs(self):
+@@ -164,6 +184,8 @@
+             leg.pop('min_out_wei',None);leg.pop('sqrt_price_limit_x96',None)
+         event['exec_sim']['gas_cost_wei']=str(event['exec_sim']['gas_cost_wei'])
+         event['exec_sim']['safety_margin_wei']=str(event['exec_sim']['safety_margin_wei'])
++        import synthetic_scope_support
++        self.last_scope=synthetic_scope_support.attach(self,event)
+         return event
+ 
+     def cli(self,record,*,inputs=None,subprocess_cli=False):
+@@ -186,10 +208,17 @@
+         out=io.StringIO();err=io.StringIO()
+         if subprocess_cli:
+             import subprocess
+-            command=[sys.executable,str(CANDIDATE/'src/tests/offline_cli_entry.py'),'--guard-output',str(run/'child-egress.json'),*argv[1:]]
+-            write(run/'process-command.json',command)
+-            result=subprocess.run(command,capture_output=True,timeout=10)
+-            rc=result.returncode;out.write(result.stdout.decode());err.write(result.stderr.decode())
++            if hasattr(self,'ready_child'):
++                write(run/'process-command.json',self.child_command)
++                write(self.child_folder/'argv.json',[str(CANDIDATE/'src/arb_candidate.py'),*argv[1:]])
++                stdout,stderr=self.ready_child.communicate(timeout=10)
++                rc=self.ready_child.returncode;out.write(stdout.decode());err.write(stderr.decode())
++                write(run/'child-egress.json',(self.child_folder/'egress.json').read_bytes())
++            else:
++                command=[sys.executable,str(CANDIDATE/'src/tests/offline_cli_entry.py'),'--guard-output',str(run/'child-egress.json'),*argv[1:]]
++                write(run/'process-command.json',command)
++                result=subprocess.run(command,capture_output=True,timeout=10)
++                rc=result.returncode;out.write(result.stdout.decode());err.write(result.stderr.decode())
+         else:
+             with nf.offline_mapping(),mock.patch.object(sys,'argv',argv),contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
+                 rc=rt.ac.main()
+@@ -218,6 +247,7 @@
+         self.assertEqual(len([r for r in e.chain.requests if r['method']=='eth_estimateGas']),1)
+         self.assertFalse(e.chain.submissions)
+     def test_formal_cli_separate_process_to_pre_sign(self):
++        self.e.start_cli_process_before_producer()
+         rc,run,out=self.e.cli(self.e.record(),subprocess_cli=True)
+         self.assertEqual(rc,0,out+(run/'stderr.raw').read_text())
+         guard=json.loads((run/'child-egress.json').read_bytes())
+@@ -415,6 +445,7 @@
+                   clock_basis=batch.TEST_CLOCK_BASIS,producer_boot_id='T566-TEST-BOOT',sequence=1,signed_tx_sha256='b'*64)
+             record['stage_a']=copy.deepcopy(w)
+             with mock.patch.object(rt.time,'time',return_value=w['deadline']-1):
++                __import__('synthetic_scope_support').attach(e,record)
+                 rc,run,out=e.cli(record)
+             self.assertEqual(rc,2,out);self.assertIn('MIN_PROFIT_BELOW_SIGN_TIME_FEE_FLOOR',out)
+             archive=[json.loads(p.read_bytes()) for p in run.glob('record-*/estimate-*/estimate.json')]
+--- T579/src/tests/test_t595_scope.py
++++ T595/src/tests/test_t595_scope.py
+@@ -0,0 +1,188 @@
++from pathlib import Path
++import copy,json,tempfile,time,unittest
++from dataclasses import replace
++from unittest import mock
++import arb_runtime_adapter as rt
++import r7_batch as batch
++import record_inputs as ri
++import tax_scope as ts
++from test_t579_complete_cli import Environment,write
++
++class CandidateScopeTests(unittest.TestCase):
++    def setUp(self):self.e=Environment()
++    def tearDown(self):self.e.close()
++
++    def install(self,record,change,*,reseal=False):
++        e=self.e;original=e.last_scope
++        folder=Path(tempfile.mkdtemp(prefix='scope-negative-',dir=e.folder))
++        scope=copy.deepcopy(original['scope']);facts=copy.deepcopy(original['facts'])
++        rawfacts=copy.deepcopy(original['rawfacts'])
++        change(scope,facts,rawfacts)
++        # Rewriting an overlay/manifest cannot rewrite already pinned original facts.
++        if facts!=original['facts']:
++            scope['execution_facts']=write(folder/'facts.json',facts)
++        if reseal:
++            review={'schema':'t595-tax-scope-review/v1','origin':'synthetic-test-fixture','verdict':'MOCK_ACCEPT',
++              'author_id':'SYNTHETIC-AUTHOR','reviewer_id':'SYNTHETIC-REVIEWER','scope_kind':'EXACT_CANDIDATE_POINT',
++              'subject_sha256':ts.subject(scope)}
++            scope['review']=write(folder/'review.json',review)
++        q=copy.deepcopy(original['q']);q['candidate_tax_scope_proofs']=[write(folder/'scope.json',scope)]
++        doc=dict(original['inputs'],arb_qualification=write(folder/'q.json',q))
++        return write(folder/'inputs.json',doc)['path']
++
++    def rejects(self,change,*,reseal=False):
++        record=self.e.record();path=self.install(record,change,reseal=reseal)
++        before=self.e.config.extension_ledger_path.read_bytes()
++        rc,run,out=self.e.cli(record,inputs=path)
++        self.assertEqual(rc,2,out);self.assertIn('TAX_SCOPE_',out)
++        self.assertEqual(before,self.e.config.extension_ledger_path.read_bytes())
++        self.assertFalse(self.e.chain.submissions);self.assertFalse(self.e.config.signer_path.exists())
++        return out
++
++    def test_same_candidate_exact_scope_complete_cli_positive(self):
++        record=self.e.record();rc,run,out=self.e.cli(record)
++        self.assertEqual(rc,0,out)
++        result=json.loads((run/'result.jsonl').read_bytes())
++        self.assertEqual(result['stage'],'pre_sign_readonly');self.assertFalse(result['signer_read'])
++        self.assertTrue(result['tax_scope_context_sha256'])
++        self.assertLessEqual(result['producer_to_final_gate_ns'],300000000)
++
++    def test_wrong_token_scope_full_cli(self):
++        self.rejects(lambda s,f,r:s['context']['legs'][0].update(token_in='0x'+'1'*40))
++    def test_wrong_pool_scope_full_cli(self):
++        self.rejects(lambda s,f,r:s['context']['legs'][0].update(pool='0x'+'1'*40))
++    def test_wrong_codehash_scope_full_cli(self):
++        self.rejects(lambda s,f,r:s['contracts'][0].update(runtime_keccak256='0x'+'0'*64),reseal=True)
++    def test_current_token_code_changed_full_cli(self):
++        record=self.e.record();self.e.chain.scope_codes[self.e.config.required_weth.lower()]=b'CURRENT-CODE-CHANGED'
++        rc,_,out=self.e.cli(record);self.assertEqual(rc,2);self.assertIn('CURRENT_CODEHASH_MISMATCH',out)
++    def test_proxy_implementation_metadata_cannot_wash_raw_slot(self):
++        def change(s,f,r):
++            n=next(n for n in s['contracts'] if n['proxy_kind']=='EIP1967_COMPILED')
++            n['implementation']='0x'+'d'*40
++        self.assertIn('PROXY_IMPLEMENTATION_MISMATCH',self.rejects(change,reseal=True))
++    def test_missing_proxy_implementation_code_scope(self):
++        def change(s,f,r):
++            impl=next(n for n in s['contracts'] if n['proxy_kind']=='EIP1967_COMPILED')['implementation']
++            s['contracts']=[n for n in s['contracts'] if n['address']!=impl]
++        self.assertIn('IMPLEMENTATION_OR_CONTRACT_MISSING',self.rejects(change,reseal=True))
++    def test_zero_slot_does_not_prove_nonproxy(self):
++        def change(s,f,r):
++            n=next(n for n in s['contracts'] if n['proxy_kind']=='EIP1967_COMPILED')
++            n['proxy_kind']='DIRECT_COMPILED';n['implementation']=None;n['state_slots']=[]
++        self.assertIn('STATIC_PROXY_RESOLUTION_NOT_REVIEWED',self.rejects(change,reseal=True))
++    def test_wrong_direction_scope_full_cli(self):
++        self.rejects(lambda s,f,r:s['context']['legs'][0].update(zero_for_one=not s['context']['legs'][0]['zero_for_one']))
++    def test_exact_amount_metadata_cannot_wash_raw_facts(self):
++        self.assertIn('RAW_FACT_METADATA_MISMATCH',self.rejects(
++          lambda s,f,r:f['leg_amounts'][0].update(amount_in_wei=str(int(f['leg_amounts'][0]['amount_in_wei'])+1)),reseal=True))
++    def test_range_string_is_not_range_proof(self):
++        self.assertIn('RAW_FACT_METADATA_MISMATCH',self.rejects(
++          lambda s,f,r:f['leg_amounts'][0].update(domain_kind='INDEPENDENTLY_APPROVED_RANGE',min_wei='0',max_wei=str(10**40)),reseal=True))
++    def test_wrong_block_hash_scope_full_cli(self):
++        self.rejects(lambda s,f,r:s['context'].update(block_hash='0x'+'0'*64))
++    def test_old_block_cannot_cover_current_candidate(self):
++        self.assertIn('ANCHOR_OR_EXPIRY_INVALID',self.rejects(
++           lambda s,f,r:f.update(execution_state_block=f['execution_state_block']-1),reseal=True))
++    def test_expired_scope_full_cli(self):
++        self.assertIn('ANCHOR_OR_EXPIRY_INVALID',self.rejects(
++           lambda s,f,r:f.update(expires_at_epoch=f['execution_timestamp_s']),reseal=True))
++    def test_owner_executor_or_original_final_mapping_changed(self):
++        for field,value in [('owner','0x'+'1'*40),('executor','0x'+'2'*40),('original_final_sha256','3'*64),
++                            ('tightened_final_sha256','4'*64),('tightened_max_block',90000008)]:
++            with self.subTest(field=field):self.rejects(lambda s,f,r:s['context'].update({field:value}))
++    def test_only_primary_accept_and_token_hashes_is_insufficient(self):
++        record=self.e.record();folder=Path(tempfile.mkdtemp(prefix='scope-absent-',dir=self.e.folder))
++        q=copy.deepcopy(self.e.qualification)
++        # T579's entire old qualification remains; the exact candidate scope is absent.
++        doc=dict(self.e.inputdoc,arb_qualification=write(folder/'q.json',q))
++        ref=write(folder/'inputs.json',doc)
++        rc,_,out=self.e.cli(record,inputs=ref['path']);self.assertEqual(rc,2)
++        self.assertIn('EXACT_POINT_PROOF_REQUIRED',out)
++    def test_transfer_screen_and_unknown_evidence_kind_rejected(self):
++        for kind in ['TRANSFER_SCREEN','TOKEN_TRANSFER_CONTEXT_ONLY','ZERO_TAX_OBSERVED','unknown_kind']:
++            with self.subTest(kind=kind):
++                self.rejects(lambda s,f,r:s.update(evidence_kind=kind),reseal=True)
++    def test_original_eligible_false_cannot_become_production_by_metadata(self):
++        record=self.e.record();expected=self.e.last_scope['context'];inputs=self.e.inputs
++        # Production consumption cannot accept the fixture, even if wrapper flags are rewritten.
++        with self.assertRaises(rt.GateFailure):
++            ts.load_point(inputs,expected,replace(self.e.config,test_only_fixture=False))
++        self.assertFalse(self.e.chain.submissions)
++    def test_300ms_includes_tax_preparation_and_disk(self):
++        record=self.e.record();original=self.e.chain.handle;delayed=False
++        def slow(request):
++            nonlocal delayed
++            if request['method']=='eth_getCode' and not delayed:
++                delayed=True;time.sleep(.301)
++            return original(request)
++        self.e.chain.handle=slow
++        rc,_,out=self.e.cli(record);self.assertEqual(rc,2,out)
++        self.assertIn('STALE_OR_FUTURE',out);self.assertFalse(self.e.chain.submissions)
++    def test_current_header_change_during_scope_reads_rejected(self):
++        record=self.e.record();original=self.e.chain.handle;count=0
++        def drift(request):
++            nonlocal count
++            result=original(request)
++            if request['method']=='eth_getCode':
++                count+=1
++                if count==2:self.e.chain.head_number+=1
++            return result
++        self.e.chain.handle=drift
++        rc,_,out=self.e.cli(record);self.assertEqual(rc,2,out)
++        self.assertTrue('BLOCK_GAP' in out or 'HEAD' in out,out)
++        self.assertFalse(self.e.chain.submissions)
++
++    def test_changed_actual_plan_cannot_reuse_unmodified_context(self):
++        record=self.e.record();proof=batch.bind_t551_record(record,rt.canonical_json(record),self.e.config)
++        rpc=rt.JsonRpcReadOnlyAdapter(self.e.config.rpc_url)
++        intent=ri.derive_intent(record,proof,self.e.config,rpc,self.e.inputs,Path(tempfile.mkdtemp(dir=self.e.folder)))
++        plan=rt.ac.decode_arb_calldata(intent.calldata)
++        expected=ts.from_intent(intent,self.e.config)
++        with self.assertRaises(rt.GateFailure) as caught:
++            ri.qualify_route(self.e.inputs,replace(plan,amount_in=plan.amount_in+1),self.e.config,
++                             scope_context=intent.tax_scope_context,expected_context=expected)
++        self.assertIn('ACTUAL_PLAN_CONTEXT_MISMATCH',caught.exception.code)
++
++    def test_real_t440_false_observation_cannot_be_upgraded_by_scope_overlay(self):
++        record=self.e.record();folder=Path(tempfile.mkdtemp(prefix='real-screen-reject-',dir=self.e.folder))
++        observation=Path(__file__).resolve().parents[3]/'references/shadow-screen-t440/observation_allowlist.json'
++        scope=copy.deepcopy(self.e.last_scope['scope'])
++        scope['execution_facts']={'path':str(observation),'sha256':rt.sha256(observation.read_bytes())}
++        # Wrapper names/flags may be changed; the pinned original remains TRANSFER_SCREEN/all false.
++        scope['review']=write(folder/'review.json',{'schema':'t595-tax-scope-review/v1',
++             'origin':'synthetic-test-fixture','verdict':'MOCK_ACCEPT','author_id':'A','reviewer_id':'B',
++             'scope_kind':'EXACT_CANDIDATE_POINT','subject_sha256':ts.subject(scope)})
++        q=dict(self.e.last_scope['q'],candidate_tax_scope_proofs=[write(folder/'scope.json',scope)])
++        doc=dict(self.e.inputdoc,arb_qualification=write(folder/'q.json',q))
++        ref=write(folder/'inputs.json',doc)
++        rc,_,out=self.e.cli(record,inputs=ref['path']);self.assertEqual(rc,2,out)
++        self.assertIn('RAW_FACT_KIND_INVALID',out)
++
++    def test_archived_proxy_slot_wrong_fork_cannot_be_relabelled(self):
++        record=self.e.record();scope=copy.deepcopy(self.e.last_scope['scope'])
++        folder=Path(tempfile.mkdtemp(prefix='wrong-fork-',dir=self.e.folder))
++        node=next(n for n in scope['contracts'] if n['proxy_kind']=='EIP1967_COMPILED')
++        slot=node['state_slots'][0]
++        request=write(folder/'req.json',{'jsonrpc':'2.0','id':9000,'method':'eth_getBlockByNumber',
++                         'params':[hex(record['block']),False]})
++        response=write(folder/'resp.json',{'jsonrpc':'2.0','id':9000,
++                         'result':{'number':hex(record['block']),'hash':'0x'+'0'*64}})
++        slot['state_anchor']=write(folder/'pair.json',{'request':request,'response':response})
++        scope['review']=write(folder/'review.json',{'schema':'t595-tax-scope-review/v1','origin':'synthetic-test-fixture',
++            'verdict':'MOCK_ACCEPT','author_id':'A','reviewer_id':'B','scope_kind':'EXACT_CANDIDATE_POINT','subject_sha256':ts.subject(scope)})
++        q=dict(self.e.last_scope['q'],candidate_tax_scope_proofs=[write(folder/'scope.json',scope)])
++        inputs=dict(self.e.inputdoc,arb_qualification=write(folder/'q.json',q))
++        ref=write(folder/'inputs.json',inputs)
++        rc,_,out=self.e.cli(record,inputs=ref['path']);self.assertEqual(rc,2,out)
++        self.assertIn('ARCHIVED_STATE_BLOCK_HASH_MISMATCH',out)
++
++    def test_final_signing_nonce_gas_and_fee_must_match_tax_execution(self):
++        record=self.e.record();proof=batch.bind_t551_record(record,rt.canonical_json(record),self.e.config)
++        rpc=rt.JsonRpcReadOnlyAdapter(self.e.config.rpc_url)
++        intent=ri.derive_intent(record,proof,self.e.config,rpc,self.e.inputs,Path(tempfile.mkdtemp(dir=self.e.folder)))
++        ts.verify_transaction(self.e.config,intent,nonce=320,gas_limit=65000,fee=3)
++        for overrides in [{'nonce':321},{'gas_limit':65001},{'fee':4}]:
++            kwargs={'nonce':320,'gas_limit':65000,'fee':3};kwargs.update(overrides)
++            with self.assertRaises(rt.GateFailure) as caught:ts.verify_transaction(self.e.config,intent,**kwargs)
++            self.assertIn('FINAL_TRANSACTION_SCOPE_MISMATCH',caught.exception.code)

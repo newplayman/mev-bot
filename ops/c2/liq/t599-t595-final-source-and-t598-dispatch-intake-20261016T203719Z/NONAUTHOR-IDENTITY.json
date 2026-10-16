@@ -1,0 +1,11 @@
+{
+  "actual_pid": 6311,
+  "reviewer_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+  "author_uuid": "01a1461a-1d22-7ca1-ad45-218870ea4215",
+  "different_sessions": true,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "dispatch_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z",
+  "first_log_header": "Reading additional input from stdin...\nOpenAI Codex v0.162.1\n--------\nworkdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t598-fullchain-nonauthor-20261016T201627Z\nmodel: gpt-6-luna\nprovider: openai\napproval: never\nsandbox: danger-full-access\nreasoning effort: xhigh\nreasoning summaries: none\nsession id: 01a1466e-f8e0-7452-bbc0-5328cbbea13a\n--------\nuser\n无人值守只读A类非作者审；不修改候选，不替作者修。原作者UUID01a1461a-1d22-7ca1-ad45-218870ea4215及t2-liq UUID不得resume为审者；本次全新codex gpt-6-luna xhigh会话。禁止再委派。0生产RPC/SSH/feed/真钱key/钱包锁/账本生产写/签发/启停。只127/UDS+合成内存key，禁止真实签名正文/私钥落盘或日志。禁rm/unlink/rmtree/os.remove/os.replace/TemporaryDirectory/TempDir Drop/",
+  "not_test_or_guard_pid": true
+}

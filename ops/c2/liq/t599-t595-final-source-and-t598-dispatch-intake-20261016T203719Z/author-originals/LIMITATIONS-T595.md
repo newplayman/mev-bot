@@ -1,0 +1,15 @@
+NOT_READY；本次只完成税scope消费和实际sender接线，不生成生产税原件或终审记录。
+
+- 已定位真实原件：T416 collector-run-1792140483在N89948057。10组原请求响应逐个SHA/id核过，复制在references/t416-raw，来源与完整SHA见TAX-SOURCE-INVENTORY-T595.json。RH WETH 0x0bd7d308f8e1639fab988df18a8011f41eacad73代理runtime2202B，实现0xc6b81b429797e0f555440b70cd99e032d7ae947e代码6961B；5fc token代理runtime170B，实现0x68184c449e1a8f34fa18d289737129fd27b66f8f代码18644B。aa07 token代码3248B，其EIP1967槽为零；零槽不证明没有其它代理方式。本代码未使用Base420替代RH WETH。
+- 当前历史source143为N90211074/hash 0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895，原final SHA670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9。三池52e65b17…/40521592…/34f73f48…现定位的T440代码证据均在N89768837；不当作候选N或未来代码/状态证明。
+- 仍缺的确切材料类别：上述三个token、两个impl及三池在候选同N/hash的完整代码/代理状态scope；编译匹配源码/编译输出及生产静态解析审定；同N、同owner/EXEC、同最终data/nonce/gas/fee逐腿精确金额和逐转移实际余额归因原件；其非作者与一级生产税适用审定。现有所核目录没有找到这些整套生产资格；不声称穷举全盘资产库。
+- T440四件不是SMOKE发送四输入。四件SHA按T581清单核同：universe8d837802/layoutsa8a59124/evidence9e8b2dfa/observationc6e5d317。原138token=121ZERO_TAX_OBSERVED/16TAX/1UNKNOWN，全部production_eligible=false；逐行实际proofscope为137 TRANSFER_SCREEN、1 NONE（UNKNOWN），299支持池也全部false。没有翻true或更名为production proof。
+- T335/T339仅transfer context；T383/T390两历史完整swap仅三币、两状态/金额/方向点，数据审件已定位复制，但生产tax_gate仍BLOCKED。不能外推区间、任意未来N或其它路线。当前实现仅精确点，范围证明/RANGE字符串一概不接收。
+- C3已由T1K DATA_ONLY ACCEPT；DATA-RULING.json原SHA da4a1343c5c97f47c155132e5d3674fcdac03459400766b5c78db003d2068de0已核，用户给出的ART引用961421003作为来源记录，不冒本次重审。14/20原final在原N eth_call返回0x是已完成的历史可执行性数据项，不再说C3完全未做；仍不是税资格、未来收益或资金放行。
+- 消费格式中的reviewed execution-balance facts/raw_bindings需要实际采集原件与映射语义审查：字段必须确为每腿实际转移的前后余额/状态、执行状态确为N，而不能把eth_simulateV1默认N+1、全局净额或Transfer事件金额当作逐腿到账。现有来源不能提供时不生成PROVEN替代件；合成raw扩展字段清楚标记非原生RPC schema。
+- 当前reader白名单未改，仅新增使用已有eth_getCode。生产若缺EIP1967/其它状态原证，需要同N eth_getStorageAt及canonical header等输入；若缺完整swap逐转移归因，需要经另审的eth_simulateV1/trace输入与字段适配。任何新方法、endpoint、scope、读数/速率预算均须一级先审，本次不添加白名单/不调用新方法。T581拟64读/5rps提案SHA5b8648c89ad5214766b21273c3960f35a43d0f93adbc4bba4178e40dea8ab993仍待批，不挪POSTHOC预算。
+- T583 e5dca215方案已REJECT_PROPOSAL_AS_WRITTEN，没有据其排除异步/锁前时间或采用错误WETH。T591独立0RPC研究不受本交付阻断。
+- 冷启动原143测试前的v4子进程正例因总age>300ms真实拒绝，stdout/rc保留在candidate-v4/test-artifacts/offline-run-idsqjqe4。最终独立进程先完成sender模块启动，才构造producer记录；记录构造后的所有税准备/文件生成与读盘/锁/快照/estimate/末闸仍计入同一原mono。不是重置/更新已有记录时间。实机可行性未知；8s仅transport上限，未调整。
+- rpc-045真实指定SHA f63e365785e025b92f8f5f36526712bd74f1cb54ee38f27b1aa0cc45bdd70a17在本地113份公开response中仍未命中；远端所属rh-smoke-newrid-ready-20261016T140535Z/execution/live-out-001，具体原UUID/本地路径缺。未SSH取件；原格式合成status0/status1小写及错身份回归保留，不冒原件找到。
+- 生产配置中的scope路径、静态源码/编译/审查原件、sameN proxy-state、余额归因、nonce/gas/fee exact执行proof及raw映射审定均null待一级指定。原未定signer安全引用/完整历史/STOP/readonly/live state/最终ART路径继续待审；fixture=false读取URL仅T574批准literal http://172.31.20.134:8547，没有新造URL。
+- 源改变后必须基于candidate-final-r3做整包非作者独审和一级完整A审，再另批实机readonly/最终ART。本作者仅自检，不出终审、不启停、不催t2。Mac依赖989文件/26分发SHA核同，但Linux生产解释器/依赖仍需实际装配逐SHA审定。

@@ -1,0 +1,76 @@
+{
+  "children": [
+    {
+      "allowed": 80,
+      "denied": 0,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/test-artifacts/t579-cli-19wscnru/invocation-zhugs1pl/child-egress.json",
+      "sha256": "00a35034e0e2afe03feac27af6a50cbad2c5f69a4cc433cf5f61105aa076e560"
+    }
+  ],
+  "cold_start_failure_preserved": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-v4/test-artifacts/offline-run-idsqjqe4",
+  "exit_code": 0,
+  "independent_review": "PENDING",
+  "parent_egress_allowed": 1358,
+  "parent_egress_denied": 0,
+  "positive_clis": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/test-artifacts/t579-cli-19wscnru/invocation-zhugs1pl/result.jsonl",
+      "producer_to_last_gate_ns": [
+        71249000
+      ],
+      "rows": 1,
+      "scope_context_sha256": [
+        "61b30572728231909f754f42771c1be7f044e58d728190202278612d53206f58"
+      ],
+      "sha256": "cdd9d7fb8a4bde97df5099cb6544b8bb3d4b858c0700587fec66bed1db848814",
+      "subprocess": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/test-artifacts/t579-cli-_pedzgrw/invocation-ped2f6jz/result.jsonl",
+      "producer_to_last_gate_ns": [
+        74204000
+      ],
+      "rows": 1,
+      "scope_context_sha256": [
+        "3925bee9e7e138fa1f87cf4f2cf910926e7b9d33ac9ae471ae22e9b8e7ff5927"
+      ],
+      "sha256": "c078eb2e05a12f4795591ad1b5191f96f91b5a6f4fa729ee632a94dc7199cdb2",
+      "subprocess": false
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/test-artifacts/t579-cli-myb4ud2p/invocation-82t5r327/result.jsonl",
+      "producer_to_last_gate_ns": [
+        69976000
+      ],
+      "rows": 1,
+      "scope_context_sha256": [
+        "5a54a53a8395bddd0cc8e5baf9be8d6652ad9d582b45770830b9bed788f4fad4"
+      ],
+      "sha256": "4918ebc00106dfb987e29526b989bb82f0ba03007fac08b84a5c54ca6cbb81bd",
+      "subprocess": false
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/test-artifacts/t579-cli-roapnr35/invocation-xakh2x07/result.jsonl",
+      "producer_to_last_gate_ns": [
+        76099000,
+        108746000
+      ],
+      "rows": 2,
+      "scope_context_sha256": [
+        "54e1d215948fe27169cca22eda95e13db7bc89dd202629f50bf7b8b2e17f8bbe",
+        "a1e67c6274ff09877895f8cb585a5e665dc59a9b4438cf5176a2fd6f5b7c34c0"
+      ],
+      "sha256": "b78fe42a664e7434b5c32480e6bcc9c1049d327cb7d383ed22f5a808efab51e6",
+      "subprocess": false
+    }
+  ],
+  "production_lock_ledger_writes": 0,
+  "production_rpc": 0,
+  "production_signatures": 0,
+  "ready_process_positive": "sender imports before producer record is constructed; no producer timestamp rewrite; all tax preparation after construction counts",
+  "real_key_reads": 0,
+  "run": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/test-artifacts/offline-run-f1b7kynk",
+  "ssh": 0,
+  "state": "NOT_READY",
+  "stdout": "...............................................................................................................................................\n143 passed in 27.36s\n"
+}

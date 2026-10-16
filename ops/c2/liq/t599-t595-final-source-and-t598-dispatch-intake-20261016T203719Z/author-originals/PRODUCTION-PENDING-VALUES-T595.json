@@ -1,0 +1,53 @@
+{
+  "approved_v3_pools": null,
+  "attempt_history_path": null,
+  "candidate_tax_scope": {
+    "approved_scope_manifest_path": null,
+    "point_only": true,
+    "range_support": false,
+    "raw_balance_attribution_adapter_review": null,
+    "same_final_transaction_proof": null,
+    "same_n_state_proofs": null,
+    "token_pool_proxy_compiler_reviews": null
+  },
+  "caps": {
+    "arb_single_wei": 100000000000000,
+    "day_wei": 500000000000000,
+    "envelope_wei": 2000000000000000,
+    "floor_wei": 400000000000000,
+    "max_submit_started": 20,
+    "probe_single_wei": 0,
+    "rollback_day_wei": 390000000000000,
+    "stop_at_utc": "2026-10-18T00:00:00Z"
+  },
+  "chain_id": 4663,
+  "contract_address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "extension_ledger_path": null,
+  "final_level1_record_path": null,
+  "material_layers_manifest": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/INPUT-LAYERS-T595.json",
+    "sha256": "3c16a97fbc5a9b61f012b0a6e6a4d25024caed2cf9b8e91d2f1d5c199bf2119e"
+  },
+  "native_ledger_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+  "owner_address": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "pending_values_rule": "null必须由一级审定实际路径/源SHA填写；不读取真实key；本提案不加载、不部署、不启动",
+  "pool_registry_path": null,
+  "pool_registry_sha256": null,
+  "proposal_status": "T595_DRAFT_PENDING_SCOPE_REVIEW_NOT_READY",
+  "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "readonly_state": {
+    "extension_ledger_path": null,
+    "wallet_lock_path": null
+  },
+  "required_weth": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "rpc_url": "http://172.31.20.134:8547",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "schema": "t434-arb-runtime-config/v1",
+  "signer_path": null,
+  "signer_sha256": null,
+  "stop_sentinels": null,
+  "test_only_fixture": false,
+  "wallet_lock_path": "/home/ubuntu/ohio_research/probe-wallet.lock",
+  "window_end_utc": "2026-10-21T19:38:20Z",
+  "window_start_utc": "2026-10-14T19:38:20Z"
+}

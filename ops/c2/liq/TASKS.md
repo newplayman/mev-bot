@@ -2911,3 +2911,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T597 | 补正材料就绪，未安装 | 二级按T1K明令小修WATCH草案 | 2026-10-16T20:14Z | ops/c2/liq/t597-watch-c1-and-preflight-addendum-20261016T201400Z；800阈值首10min预热后OLS>1即挂，共享账本缺失FAIL，无6h等待/新截断闸/生产动作 |
 
 | T598 | 等T595最终冻结自动起非作者；未冒实际模型 | codex gpt-6-luna/xhigh新会话，A类资金签发全链审；guard95935非模型 | 2026-10-16T20:16:27Z | spec 23bb4440a6267eb43bbec5136ac467aa52004775f0eae8d34edb0fd6f3520c0f；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z；完整source/pins核后才起；scope不匹配拒，一级最终A另行 |
+
+| T599/T598 | 最终源已收/全链独审实际进行中 | nonauthor codex luna/xhigh actual6311，UUID01a1466e-f8e0-7452-bbc0-5328cbbea13a，author81604已退 | 2026-10-16T20:37:19Z | manifestc7f20567；62源码/材料非生成文件封档，143原tests0非最终A；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z |

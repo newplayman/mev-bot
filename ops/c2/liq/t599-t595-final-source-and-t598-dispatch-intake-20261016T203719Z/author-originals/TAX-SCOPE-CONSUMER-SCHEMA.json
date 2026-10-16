@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "消费契约/待审适配格式，不是已存在生产证据、采集器、range证明或资格批准；runtime逐项校验比本结构摘要更严格。",
+  "properties": {
+    "context": {
+      "required": [
+        "chain_id",
+        "owner",
+        "executor",
+        "executor_runtime_sha256",
+        "block_number",
+        "block_hash",
+        "source_record_sha256",
+        "producer_constructed_mono_ns",
+        "producer_boot_id",
+        "clock_basis",
+        "original_final_sha256",
+        "tightened_final_sha256",
+        "original_final_calldata",
+        "tightened_final_calldata",
+        "legs",
+        "amount_in_wei",
+        "min_profit_wei",
+        "deadline"
+      ],
+      "type": "object"
+    },
+    "contracts": {
+      "items": {
+        "required": [
+          "address",
+          "runtime_keccak256",
+          "proxy_kind",
+          "implementation",
+          "state_slots",
+          "static_review"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "evidence_kind": {
+      "const": "FULL_SWAP_BALANCE_ATTRIBUTION"
+    },
+    "execution_facts": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "review": {
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "type": "object"
+    },
+    "schema": {
+      "const": "t595-exact-candidate-tax-scope/v1"
+    },
+    "scope_kind": {
+      "const": "EXACT_CANDIDATE_POINT"
+    }
+  },
+  "required": [
+    "schema",
+    "scope_kind",
+    "evidence_kind",
+    "origin",
+    "test_only_fixture",
+    "context",
+    "contracts",
+    "execution_facts",
+    "review"
+  ],
+  "type": "object"
+}

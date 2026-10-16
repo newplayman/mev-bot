@@ -1,0 +1,232 @@
+{
+  "baseline_t471_candidate_manifest_sha256": "a1a5468b6c5e257e4d51c2a28ac21c92752f2d95877e0cfdcaf208ccfeb9dfa0",
+  "baseline_t471_root_manifest_sha256": "816c0eddb912ce6dbe2f527ad09810ad6bbf04149fb38257de93db63c03037e8",
+  "candidate": "candidate-r3-native62241-20261016T145619Z",
+  "files": [
+    {
+      "bytes": 14433,
+      "path": "fixtures/bridge/bridge_verified_output.json",
+      "sha256": "3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645"
+    },
+    {
+      "bytes": 12252,
+      "path": "fixtures/bridge/nodestate-events-would-send-selected.jsonl",
+      "sha256": "ef6aff0fa918153f99f9db71f25813ccd61d3ff50b1244df8c185c131d024efd"
+    },
+    {
+      "bytes": 597,
+      "path": "fixtures/bridge/nodestate-would-send-journal.jsonl",
+      "sha256": "707e5201992d7e64901f3f24b4375f9d93557bfc3d5d6ca577caec83e185211f"
+    },
+    {
+      "bytes": 368,
+      "path": "fixtures/synthetic/SYNTHETIC-ONLY.json",
+      "sha256": "8faaeeceef08bc1d55c4fd83b8507ee31b13705139252678598ebceac5c47d2f"
+    },
+    {
+      "bytes": 90,
+      "path": "fixtures/synthetic/attempt-history-empty.json",
+      "sha256": "ba9fa1ca7d5f294ed545bdf56b61ba9026f97bcabf248b8479304191cd8b704c"
+    },
+    {
+      "bytes": 731,
+      "path": "fixtures/synthetic/cross-sender/ledger-missing-archive.json",
+      "sha256": "a4fbdb311cb85f118f55ae9efa3cc507bea28c3aa0740d383f461252ace76d9f"
+    },
+    {
+      "bytes": 431,
+      "path": "fixtures/synthetic/cross-sender/ledger-unmodeled-hook.json",
+      "sha256": "14ed8e1eb3492a4c4ceebc7b5a5a66cfbc565ee66e883b0f4722982258bfc5e7"
+    },
+    {
+      "bytes": 730,
+      "path": "fixtures/synthetic/cross-sender/ledger-valid.json",
+      "sha256": "f7977375fc0d85604c9098a0570a0daa333f3e197a94ac850a108bf3909c17e2"
+    },
+    {
+      "bytes": 730,
+      "path": "fixtures/synthetic/cross-sender/ledger-wrong-archive-sha.json",
+      "sha256": "77787b49031d9141b325f57739e11bd628fd870f4aff07ba0c38f4eb120bd8c7"
+    },
+    {
+      "bytes": 113,
+      "path": "fixtures/synthetic/cross-sender/source-family-archive.json",
+      "sha256": "11d783378ce5b94ca643ee7ba5ce34d010c37f8bcff97c0e8a9f268e55706cdc"
+    },
+    {
+      "bytes": 71,
+      "path": "fixtures/synthetic/cross-sender/source-sender-fresh-rpc.json",
+      "sha256": "8baf13e533e3e31a2931f892878577c21657ea10e2745d1595feccd9bc524cae"
+    },
+    {
+      "bytes": 5282,
+      "path": "fixtures/synthetic/legacy-ledger-11-no-current-proof.jsonl",
+      "sha256": "c1d421f77e96795a0530b91c47f1c9f6d016b3f9ad32376d5e59f0c77c9b376c"
+    },
+    {
+      "bytes": 5917,
+      "path": "fixtures/synthetic/legacy-ledger-12-stale-proof-319.jsonl",
+      "sha256": "498b07a51aaafc4cfff5e437f8ca6e39203f2559963f010b71f2c3d85485bb0d"
+    },
+    {
+      "bytes": 55200,
+      "path": "src/arb_candidate.py",
+      "sha256": "131575e8283003be42609d98b6840ec110c2de8ede3883478c1cd75918f2d130"
+    },
+    {
+      "bytes": 93098,
+      "path": "src/arb_runtime_adapter.py",
+      "sha256": "5116afffcd4d3270137f3789f3e47df7659cbfad27fa4499563b59d26da715c9"
+    },
+    {
+      "bytes": 45076,
+      "path": "src/base/create_entrypoint-audited-reference.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    {
+      "bytes": 70090,
+      "path": "src/base/early_smoke.py",
+      "sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+    },
+    {
+      "bytes": 10652,
+      "path": "src/base/head_gate.py",
+      "sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac"
+    },
+    {
+      "bytes": 39928,
+      "path": "src/base/native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    {
+      "bytes": 25026,
+      "path": "src/base/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    {
+      "bytes": 14231,
+      "path": "src/base/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "bytes": 45076,
+      "path": "src/create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    {
+      "bytes": 30699,
+      "path": "src/frozen_bridge.py",
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    {
+      "bytes": 10220,
+      "path": "src/frozen_bridge_binding.py",
+      "sha256": "d0d9860446aeb3ad71bf905726b3ee2a6777144e0cfb0f9f152e0e820889c1a2"
+    },
+    {
+      "bytes": 10652,
+      "path": "src/head_gate.py",
+      "sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac"
+    },
+    {
+      "bytes": 14533,
+      "path": "src/initcode.bin",
+      "sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+    },
+    {
+      "bytes": 19312,
+      "path": "src/native_ledger_rebuild.py",
+      "sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8"
+    },
+    {
+      "bytes": 39928,
+      "path": "src/native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    {
+      "bytes": 25026,
+      "path": "src/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    {
+      "bytes": 14231,
+      "path": "src/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "bytes": 4424,
+      "path": "src/sender_primitive.py",
+      "sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+    },
+    {
+      "bytes": 13327,
+      "path": "src/tests/test_bridge_integration.py",
+      "sha256": "9853cc9d3215b3091cb1da107b4ef76ecb8807ce4f1fc63de8ca11c996836c6a"
+    },
+    {
+      "bytes": 5418,
+      "path": "src/tests/test_runtime_bridge_adapter.py",
+      "sha256": "2c221875f3c9ffbe76c3d252045330382c97231e6ebb3ff250eeea67161c1761"
+    },
+    {
+      "bytes": 13772,
+      "path": "src/tests/test_t500_native_rebase.py",
+      "sha256": "acdcae8bfee2b4e8bb7c3a90b867bc7736258076ac376914f0581d964f59cabc"
+    },
+    {
+      "bytes": 5948,
+      "path": "tools/build_t500_synthetic_fixtures.py",
+      "sha256": "05eaae0dfeb2579af87ccca8f9daace11ec86c0c6ec6327834d157e7dc0de5e4"
+    }
+  ],
+  "files_excluding_this_manifest": 35,
+  "frozen_sources": {
+    "create_entrypoint": {
+      "bytes": 45076,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    "early_smoke_9769": {
+      "bytes": 70090,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/early_smoke.py",
+      "sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+    },
+    "frozen_bridge": {
+      "bytes": 30699,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t449-calldata-bridge-agy-r2-20261016T101323Z/evidence-20261016T101323Z/bridge.py",
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    "native_ledger_rebuild": {
+      "bytes": 19312,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/native_ledger_rebuild.py",
+      "sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8"
+    },
+    "native_wei_t62241": {
+      "bytes": 39928,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    "r2_sender": {
+      "bytes": 25026,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    "runtime_bin": {
+      "bytes": 14231,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    "t471_root_manifest": {
+      "bytes": 21259,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t471-20261016T113221Z/MANIFEST-T471.json",
+      "sha256": "816c0eddb912ce6dbe2f527ad09810ad6bbf04149fb38257de93db63c03037e8"
+    },
+    "t471_source_manifest": {
+      "bytes": 3478,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t471-20261016T113221Z/candidate-r3-bridge-t471-final-20261016T113221Z/SOURCE-MANIFEST.json",
+      "sha256": "abea9a1a87de8110ae01ca10aa14aed8c6f82838fc7bfc95ded279b34968d08c"
+    }
+  },
+  "production_status": "NOT_READY: current-day native proof/raw production ledger and final review are not present in this offline candidate",
+  "schema": "t500-native-rebase-candidate-manifest.v1"
+}

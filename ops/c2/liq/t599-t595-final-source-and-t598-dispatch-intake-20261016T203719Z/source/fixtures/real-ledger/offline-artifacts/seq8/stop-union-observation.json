@@ -1,0 +1,10 @@
+{
+  "clear": [
+    "/home/ubuntu/ohio_research/control/PROBE_STOP",
+    "/home/ubuntu/ohio_research/control/PROBE_LITE_STOP",
+    "/home/ubuntu/ohio_research/control/RH_V2_LIVE_STOP"
+  ],
+  "found": [],
+  "state": "CLEAR",
+  "unknown": []
+}

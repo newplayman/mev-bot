@@ -1,0 +1,5439 @@
+{
+  "policy": "127-or-candidate-uds-only",
+  "allowed": [
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55403)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55403)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55405)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55405)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55412)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55450)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55490)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55532)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55597)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55652)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55694)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55743)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55743)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55747)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55758)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55758)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55761)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55803)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55825)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55854)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55870)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 55968)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56054)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56067)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56067)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56069)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56082)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56099)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56099)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56099)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56099)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56102)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56102)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56107)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56107)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56109)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56122)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56122)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56125)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56125)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56127)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56127)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56132)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56140)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56140)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56143)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56143)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56149)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56149)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56151)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56192)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56199)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56199)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56203)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56203)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56207)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56207)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56210)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56210)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56212)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56212)"
+    },
+    {
+      "event": "socket.bind",
+      "address": "('127.0.0.1', 0)"
+    },
+    {
+      "event": "socket.getaddrinfo",
+      "address": "('127.0.0.1', 56217)"
+    },
+    {
+      "event": "socket.connect",
+      "address": "('127.0.0.1', 56217)"
+    }
+  ],
+  "denied": [],
+  "delete_rename_prohibited": true
+}

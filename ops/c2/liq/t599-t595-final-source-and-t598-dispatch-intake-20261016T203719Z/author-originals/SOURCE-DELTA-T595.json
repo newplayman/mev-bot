@@ -1,0 +1,37 @@
+[
+  {
+    "after_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+    "before_sha256": "73fb9852ede131e828ca7e00074f221d9c304dcbc94b34e8b89b6e3f00b4bfe0",
+    "path": "src/arb_runtime_adapter.py"
+  },
+  {
+    "after_sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+    "before_sha256": "48aff3ced1640e9dba874f5bd6c30f0b5275e086e2b05f03a6728b8bb397656f",
+    "path": "src/record_inputs.py"
+  },
+  {
+    "after_sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044",
+    "before_sha256": null,
+    "path": "src/tax_scope.py"
+  },
+  {
+    "after_sha256": "221fa392a5d51c261e831c25ca1589c7cad9aae498f28833e8fcd29e5302be80",
+    "before_sha256": "441080797b5ccf592053535a8221e90e4236042ce0deee7129b7cc2f8ad50921",
+    "path": "src/tests/offline_cli_entry.py"
+  },
+  {
+    "after_sha256": "41093f8efb37a330b7a62116ea91aee79ec158619fd36bed41ad0ec274874e13",
+    "before_sha256": null,
+    "path": "src/tests/synthetic_scope_support.py"
+  },
+  {
+    "after_sha256": "ec17b7ddaf9885aed597dd0922368ad20b7b32987e4c860e487f88915acfd5a7",
+    "before_sha256": "5933b25a6a68a9b48269666e13b039f5df1bbe16a2d823a77020e7c58b689606",
+    "path": "src/tests/test_t579_complete_cli.py"
+  },
+  {
+    "after_sha256": "fb106c27cc0dab559c919fe411c30ac53c131fc80e7de0c6d78b872a49f5b5c2",
+    "before_sha256": null,
+    "path": "src/tests/test_t595_scope.py"
+  }
+]

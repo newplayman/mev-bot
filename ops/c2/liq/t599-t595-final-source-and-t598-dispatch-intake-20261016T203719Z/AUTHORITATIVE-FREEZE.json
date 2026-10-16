@@ -1,0 +1,33 @@
+{
+  "author_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z",
+  "author_actual_pid": 81604,
+  "author_execution": {
+    "pid": 81604,
+    "returncode": 0,
+    "end_utc": "2026-10-16T20:37:10.945260+00:00",
+    "log_bytes": 266281,
+    "exit_observed": true
+  },
+  "author_final_metadata": null,
+  "source_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+  "source_manifest_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3",
+  "source_files_verified": 5947,
+  "frozen_pin_count": 9,
+  "frozen_pins": {
+    "src/base/early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "src/base/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "src/base/r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "src/create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "src/frozen_bridge.py": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+    "src/head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+    "src/native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "src/runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "src/sender_primitive.py": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+  },
+  "parent_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/SOURCE-MANIFEST-T579-final.json",
+  "parent_manifest_sha256": "6764763cd8910aa2c4031533fb026e2562de69438a0701c55c1da074719768f3",
+  "frozen_at_utc": "2026-10-16T20:37:19.886466+00:00",
+  "selection": "explicit author FINAL metadata or unique author root SOURCE-MANIFEST-T595*final*.json after exit; never choose candidate-v* by newest timestamp",
+  "production_actions": 0
+}

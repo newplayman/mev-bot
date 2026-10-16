@@ -1,0 +1,712 @@
+[
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 48,
+    "name": "test_both_history_records_rebuild_exact_hash_and_length"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 62,
+    "name": "test_sender_keeps_final_protected_profit_and_rejects_cd0"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 79,
+    "name": "test_historical_n_plus_8_is_bound_but_not_sender_eligible"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 88,
+    "name": "test_expired_sender_record_is_rejected"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 95,
+    "name": "test_wrong_authoritative_hash_rejected_despite_claimed_bound"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 104,
+    "name": "test_bad_route_hash_rejected_even_if_input_claims_bound"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 113,
+    "name": "test_missing_min_out_field_rejected_even_if_input_claims_bound"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 121,
+    "name": "test_route_identity_and_zero_value_are_rechecked"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 132,
+    "name": "test_posthoc_and_sender_call_the_same_frozen_builder"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 142,
+    "name": "test_posthoc_requires_all_records_and_rejects_duplicates"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 213,
+    "name": "test_official_submit_post_callback_branch_one_loopback_request"
+  },
+  {
+    "file": "src/tests/test_bridge_integration.py",
+    "line": 240,
+    "name": "test_post_none_direct_branch_mocked_to_loopback_once"
+  },
+  {
+    "file": "src/tests/test_runtime_bridge_adapter.py",
+    "line": 33,
+    "name": "test_runtime_intent_loader_requires_and_checks_bridge_before_use"
+  },
+  {
+    "file": "src/tests/test_runtime_bridge_adapter.py",
+    "line": 49,
+    "name": "test_direct_runtime_intent_rejects_untransformed_legacy_bytes"
+  },
+  {
+    "file": "src/tests/test_runtime_bridge_adapter.py",
+    "line": 68,
+    "name": "test_posthoc_gate_rebuilds_every_would_record_with_frozen_bridge"
+  },
+  {
+    "file": "src/tests/test_runtime_bridge_adapter.py",
+    "line": 81,
+    "name": "test_posthoc_gate_rejects_missing_or_incomplete_bridge_records"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 60,
+    "name": "test_native_and_smoke_are_exact_pinned_copies"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 70,
+    "name": "test_every_coordinator_digest_source_is_present_and_pinned"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 78,
+    "name": "test_legacy_nine_row_prefix_plus_terminal_pair_reaches_nonce_320"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 93,
+    "name": "test_missing_new_day_proof_does_not_block_matching_nonce"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 99,
+    "name": "test_stale_nonce_319_proof_does_not_cover_or_block_nonce_320_match"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 110,
+    "name": "test_missing_rebuilt_daily_proof_input_fails_closed"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 115,
+    "name": "test_existing_wei_limits_are_unchanged_and_enforced"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 134,
+    "name": "test_native_smoke_stage_cap_overflow_is_rejected"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 141,
+    "name": "test_cross_sender_sources_exist_and_match_sha"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 151,
+    "name": "test_missing_archived_source_file_is_rejected"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 159,
+    "name": "test_existing_source_with_wrong_sha_is_rejected"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 167,
+    "name": "test_unmodeled_hook_source_class_is_rejected"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 175,
+    "name": "test_default_post_none_coordinator_selects_official_submit_callback"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 184,
+    "name": "test_official_route_transport_failure_is_single_attempt_without_auth_header"
+  },
+  {
+    "file": "src/tests/test_t500_native_rebase.py",
+    "line": 208,
+    "name": "test_default_submit_and_wallet_lock_state_machine_remain_nested"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 81,
+    "name": "test_01_real_t499_t459_bound_bytes_transform_and_unsigned_proof"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 108,
+    "name": "test_02_repeat_same_observed_block_is_identical"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 113,
+    "name": "test_03_expired_source_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 117,
+    "name": "test_04_source_max_cannot_be_widened_or_unbounded"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 121,
+    "name": "test_05_min_profit_decrease_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 125,
+    "name": "test_06_token_change_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 129,
+    "name": "test_07_leg_min_out_change_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 137,
+    "name": "test_08_deadline_and_max_block_amplification_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 142,
+    "name": "test_09_wrong_journal_hash_and_selected_length_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 149,
+    "name": "test_10_unbound_claim_and_cd0_minprofit1_rejected"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 163,
+    "name": "test_11_nine_reverts_restart_tenth_stops"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 168,
+    "name": "test_12_utc_daily_rollback_fee_below_then_at_cap"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 174,
+    "name": "test_13_success_resets_count_without_clearing_day_fee"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 177,
+    "name": "test_14_status1_nonpositive_net_stops_after_one"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 180,
+    "name": "test_15_unknown_stops_once"
+  },
+  {
+    "file": "src/tests/test_t506_r4_policy_and_tightening.py",
+    "line": 183,
+    "name": "test_16_missing_or_reached_approved_wei_cap_fails_closed"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 82,
+    "name": "test_01_exact_real_ledger_and_offline_artifact_pins"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 92,
+    "name": "test_02_frozen_loader_is_authoritative_for_real_state"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 103,
+    "name": "test_03_adapter_maps_frozen_native_state_without_parallel_replay"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 118,
+    "name": "test_04_missing_permanent_seq8_artifact_fails_closed"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 126,
+    "name": "test_05_tampered_permanent_artifact_fails_frozen_sha_check"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 135,
+    "name": "test_06_attempt_counts_remain_bound_to_attempt_history_source"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 143,
+    "name": "test_07_extension_import_does_not_double_count_native_and_applies_arb_only"
+  },
+  {
+    "file": "src/tests/test_t518_native_loader_authority.py",
+    "line": 186,
+    "name": "test_08_native_unknown_and_pending_states_block_extension_import"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 98,
+    "name": "test_real_ledger_nonce_320_passes_even_with_stale_daily_proof"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 106,
+    "name": "test_external_latest_pending_321_rejected_when_extension_is_still_320"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 113,
+    "name": "test_one_fully_closed_extension_attempt_advances_exactly_one_nonce"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 120,
+    "name": "test_native_raw_sha_change_with_identical_frozen_values_rejects_old_extension"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 141,
+    "name": "test_pending_unknown_and_nonce_jump_do_not_advance_extension"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 176,
+    "name": "test_submitted_and_settled_events_must_bind_signer_hash_and_receipt"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 189,
+    "name": "test_latest_and_pending_must_be_equal"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 196,
+    "name": "test_missing_negative_or_ambiguous_nonce_values_rejected"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 205,
+    "name": "test_extension_nonce_or_attempt_use_cannot_override_native_authority"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 219,
+    "name": "test_pending_or_unknown_native_accounting_blocks_nonce_gate"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 229,
+    "name": "test_read_snapshot_uses_one_existing_latest_pending_pair"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 243,
+    "name": "test_read_snapshot_rejects_nonce_mismatch"
+  },
+  {
+    "file": "src/tests/test_t538_nonce_authority.py",
+    "line": 255,
+    "name": "test_callsite_order_preserves_prelock_local_gate_and_locked_fresh_nonce"
+  },
+  {
+    "file": "src/tests/test_t545_two_attempt_serial_sender.py",
+    "line": 230,
+    "name": "test_two_closed_serial_sends_share_native_sha_anchor_and_advance_extension_nonce"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 94,
+    "name": "test_01_real_11_rows_ledger_and_six_permanent_artifacts"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 121,
+    "name": "test_02_frozen_pins_and_security_invariants"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 136,
+    "name": "test_03_genesis_extension_nonce_320_gate_pass"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 144,
+    "name": "test_04_first_settled_attempt_advances_extension_321_pass"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 153,
+    "name": "test_05_external_chain_321_but_extension_320_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 162,
+    "name": "test_06_latest_pending_mismatch_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 173,
+    "name": "test_07_invalid_or_ambiguous_nonce_types_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 185,
+    "name": "test_08_native_raw_sha_change_with_same_parsed_values_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 208,
+    "name": "test_09_extension_nonce_jump_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 224,
+    "name": "test_10_extension_pending_unknown_and_stopped_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 241,
+    "name": "test_11_mismatched_signer_or_submitted_hash_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 250,
+    "name": "test_12_invalid_settlement_receipt_binding_rejected"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 275,
+    "name": "test_13_two_serial_sends_shared_coordinator_and_no_double_counting"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 409,
+    "name": "test_14_real_t544_source130_pure_v3_decodes_pass"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 426,
+    "name": "test_15_real_t544_source131_v2_key32b_rejected_by_decoder"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 443,
+    "name": "test_16_submit_post_fallback_official_route_boundaries"
+  },
+  {
+    "file": "src/tests/test_t566_counterexamples.py",
+    "line": 459,
+    "name": "test_17_readonly_preflight_and_send_once_pipeline_order"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 59,
+    "name": "test_fixed_wei_caps_and_probe_zero"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 82,
+    "name": "test_utc_day_cap_and_rollback_cap_are_independent"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 97,
+    "name": "test_probe_zero_user_authorization_fixture_and_probe_intent_reject"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 115,
+    "name": "test_t551_public_golden_130_rebuilds_bound_then_lab_clock_rejects"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 128,
+    "name": "test_v2_with_empty_or_nonempty_key_rejected_before_calldata_access"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 138,
+    "name": "test_t551_bad_hash_or_length_fails_frozen_binding"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 151,
+    "name": "test_producer_clock_same_boot_exact_300ms_and_rejection_edges"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 165,
+    "name": "test_final_review_missing_blocks_before_sender_side_effects"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 171,
+    "name": "test_batch_adapter_lists_missing_source_bound_intent_material"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 177,
+    "name": "test_complete_jsonl_reader_is_finite_in_readonly_mode_and_hashes_raw_line"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 185,
+    "name": "test_arb_candidate_cli_delegates_to_r7_batch_entry"
+  },
+  {
+    "file": "src/tests/test_t566_r7_contract.py",
+    "line": 190,
+    "name": "test_submit_started_count_survives_reload_and_stops_at_twenty"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 233,
+    "name": "test_full_formal_argv_positive_to_pre_sign"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 249,
+    "name": "test_formal_cli_separate_process_to_pre_sign"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 260,
+    "name": "test_missing_original_projection_fields_rejects"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 263,
+    "name": "test_future_301ms_boot_lab_rejects_complete_cli"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 273,
+    "name": "test_estimate_latency_cannot_reset_300ms"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 277,
+    "name": "test_v2_hook_over_cap_complete_cli"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 285,
+    "name": "test_tax_proof_and_cross_file_missing_complete_cli"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 299,
+    "name": "test_estimate_missing_or_revert_fail_with_raw_receipts"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 314,
+    "name": "test_observation_tax_document_cannot_be_production_proof"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 326,
+    "name": "test_estimate_wrong_request_shape_rejected"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 343,
+    "name": "test_production_config_false_exact_url_and_near_misses"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 361,
+    "name": "test_rpc_address_lowercase_and_strict_negative_identity"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 385,
+    "name": "test_historical_golden130_exact_bytes_and_profit_floor_reject"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 401,
+    "name": "test_two_record_derived_shared_coordinator_nonce_320_then_321"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 431,
+    "name": "test_real_golden130_original_bytes_complete_cli_floor_reject"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 458,
+    "name": "test_real_old_nodestate_record_missing_projection"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 467,
+    "name": "test_final_estimate_shape_recheck_rejects_every_signed_identity_change"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 484,
+    "name": "test_exact_read_transport_target_and_redirect_rejection_no_network"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 501,
+    "name": "test_synthetic_key_in_memory_frozen_primitive_roundtrip"
+  },
+  {
+    "file": "src/tests/test_t579_complete_cli.py",
+    "line": 525,
+    "name": "test_two_records_same_formal_cli_snapshot_and_final_shape_for_each"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 42,
+    "name": "test_same_candidate_exact_scope_complete_cli_positive"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 50,
+    "name": "test_wrong_token_scope_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 52,
+    "name": "test_wrong_pool_scope_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 54,
+    "name": "test_wrong_codehash_scope_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 56,
+    "name": "test_current_token_code_changed_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 59,
+    "name": "test_proxy_implementation_metadata_cannot_wash_raw_slot"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 64,
+    "name": "test_missing_proxy_implementation_code_scope"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 69,
+    "name": "test_zero_slot_does_not_prove_nonproxy"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 74,
+    "name": "test_wrong_direction_scope_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 76,
+    "name": "test_exact_amount_metadata_cannot_wash_raw_facts"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 79,
+    "name": "test_range_string_is_not_range_proof"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 82,
+    "name": "test_wrong_block_hash_scope_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 84,
+    "name": "test_old_block_cannot_cover_current_candidate"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 87,
+    "name": "test_expired_scope_full_cli"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 90,
+    "name": "test_owner_executor_or_original_final_mapping_changed"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 94,
+    "name": "test_only_primary_accept_and_token_hashes_is_insufficient"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 102,
+    "name": "test_transfer_screen_and_unknown_evidence_kind_rejected"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 106,
+    "name": "test_original_eligible_false_cannot_become_production_by_metadata"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 112,
+    "name": "test_300ms_includes_tax_preparation_and_disk"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 122,
+    "name": "test_current_header_change_during_scope_reads_rejected"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 136,
+    "name": "test_changed_actual_plan_cannot_reuse_unmodified_context"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 147,
+    "name": "test_real_t440_false_observation_cannot_be_upgraded_by_scope_overlay"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 162,
+    "name": "test_archived_proxy_slot_wrong_fork_cannot_be_relabelled"
+  },
+  {
+    "file": "src/tests/test_t595_scope.py",
+    "line": 180,
+    "name": "test_final_signing_nonce_gas_and_fee_must_match_tax_execution"
+  }
+]

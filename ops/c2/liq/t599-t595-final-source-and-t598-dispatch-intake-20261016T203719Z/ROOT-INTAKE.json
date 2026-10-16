@@ -1,0 +1,15 @@
+{
+  "manifest_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3",
+  "total_candidate_files_including_generated_tests": 5947,
+  "non_generated_files_copied_and_verified": 62,
+  "python_files_including_tests": 32,
+  "root_artifacts_sha_rechecked": 118,
+  "frozen_pins_rechecked": 9,
+  "author_tests_stdout": "...............................................................................................................................................\n143 passed in 27.36s\n",
+  "author_tests_rc": "0\n",
+  "not_final_audit": true,
+  "production_scope_evidence": "NOT_READY: exact candidateN/code/impl/state and per-leg balance raw/static provenance review missing; schema/fixtures not proof",
+  "independent_review": "ACTUALLY_RUNNING_6311",
+  "production_actions": 0
+}
