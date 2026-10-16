@@ -1,0 +1,7 @@
+{
+  "commit": "677b4e188801335d04df5135c7a972386677b84f",
+  "review_path": "ops/c2/liq/t557-t556-final-delta-intake-20261016T180147Z/review.json",
+  "review_sha256": "c0cd37c364d2ab7ef5151cdedaf7aeb9c9c28b7d27a39ca3fc3d958955090ceb",
+  "actual_dispatch_pid": 77990,
+  "spec_sha256": "50c42126746c0484ec4f2ab68b28961e446137ccca02145021ffaf1c2012a6fc"
+}
