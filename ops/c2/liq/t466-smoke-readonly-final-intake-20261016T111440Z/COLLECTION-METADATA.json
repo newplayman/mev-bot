@@ -1,0 +1,28 @@
+{
+  "authorization_sha256": "5358cf6c87faa28f7efbd95b9a94798e3a2f609b34583438cbabed2ac53e933b",
+  "base": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z",
+  "five_input_sha256": {
+    "asset-plan.json": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "cross-sender-ledger.json": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+    "deployment-evidence.json": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "gas-plan.json": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+    "qualification-manifest.json": "40c6a6091df8114e043978e208614df9749ab590a86c9e6b90c8eb2779279eb9"
+  },
+  "key_stat": {
+    "mode": "0o600",
+    "nlink": 1,
+    "operation": "lstat only; contents never opened",
+    "owner": "ubuntu",
+    "path": "/home/ubuntu/rh/secrets/probe_key",
+    "regular": true,
+    "size_bytes": 65,
+    "symlink": false,
+    "uid": 1000
+  },
+  "observed_utc": "2026-10-16T11:14:44.583187+00:00",
+  "production_ledger_lines": 6,
+  "production_ledger_sha256": "81020cf021ec534c9f397c85b19e746465c2639f83aef631322b39c75f81967c",
+  "readonly_result_sha256": "e99169d0f7b1ba32b0392ee70eb8dc6171672e19dc15e9bdb5b71d0ba9d19173",
+  "readonly_snapshot_sha256": "81020cf021ec534c9f397c85b19e746465c2639f83aef631322b39c75f81967c",
+  "source_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315"
+}
