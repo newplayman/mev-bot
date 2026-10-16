@@ -2853,3 +2853,23 @@ SHA256 da4a1343c5c97f47c155132e5d3674fcdac03459400766b5c78db003d2068de0
 C3数据门：固定20=130..143原final成功14+144..149 UNKNOWN6，旧CD0不计，原N/minProfit/byte exact及runtime身份由T1K逐42组实核；carry6128→6282/上限25000，不重置。spec人口字面笔误保留不改原件，实际原人口709eb800同。无需再采或凑20成功，T586已起0RPC离线独审自然收档、不新增轮次。
 
 本审定仅数据，不是首批终审/生产税许可/资金动作许可。producer最终源ARM/非作者、sender全接口/税scope/整包独审A审/实机readonly仍各按其闸，0生产启停/签发。
+
+
+[ESCALATE] T589 T570检查点：ARM release日志已Finished20.76s，待最终冻源/打包；不称构建卡住或已完成交付。
+
+证据 ops/c2/liq/t589-t570-freeze-arm-checkpoint-20261016T193102Z/CHECKPOINT.json，构建脚本/完整stdout逐字快照+SHA。作者实际PID28205在跑，未有可核cargoPID且日志已完成，不宽ps找/编造。新package-final当次为空，最终source/ARM包manifest未交，不绕过非作者审。
+
+已向同原作者排队优先收既定物(原build rc/二进制/源码/全部SHA/CLI原件)，不刷旧diff/重复CLI、不为drop0扩队列。排队不冒已读。rc3误报再澄清实际原字节305c6e，旧件保持；0重启/生产启停/签发。
+
+T589
+[UPDATE] 收件期间package已有3文件，前述package空的观察已过时；新PACKAGE-ARRIVED-AFTER-CHECK.json记实值。[{"name": "g2-live-shadow", "bytes": 7492864, "sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1"}, {"name": "SOURCE-MANIFEST.sha256", "bytes": 26830, "sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306"}, {"name": "SHA256SUMS", "bytes": 170, "sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd"}]。当前仅包文件到达，不等于最终源清单/完整交付已验收，不重启。
+
+
+[ESCALATE] T590 T570最终包非作者审已备spec并实起前置守护68127（非模型，未冒实际审者PID）。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T590-T570-NODESTATE-FROZEN-SOURCE-ARM-NONAUTHOR-HIGH-20261016T193258Z.md
+SHA256 0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t570-nodestate-final-audit-20261016T193258Z/evidence-t590-20261016T193258Z
+controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t590-t570-nodestate-final-audit-20261016T193258Z
+
+仅待原作者T570执行结束rc0且已取三包pin保持同(二进制8b4ee027/源清单019c5ba2/sums947ab63e)才自动派同一agy2 high第1次，释放作者一槽后用原槽，最多4。若源包变或未正常交付只报前置不齐，不审旧版本/不凭守护退出收。重点实际NODESTATE/FULLEXEC0全36字段与journal、drop3UNKNOWN候选0、原verifier误计口径、原字面0\n、ARM/source+构建原件；不重跑旧CLI/扩队列、不改搜索。完成后仍需一级/实机预检/重启许可。0生产启停/签发。

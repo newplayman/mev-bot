@@ -1,0 +1,32 @@
+{
+  "task": "T589",
+  "known_model_pid": 28205,
+  "observation_utc": "2026-10-16T19:31:02.107740+00:00",
+  "stage": "ARM release日志已Finished，待冻结最终源码/包/manifest；不称最终验收",
+  "build_log_final_line": "    Finished `release` profile [optimized] target(s) in 20.76s",
+  "build_pipeline": "既有缓存musl+zig/build-std --release --locked --offline -j2,nice10",
+  "actual_cargo_pid": "未有可核PID，不编造；日志已Finished无需宽ps找进程",
+  "package_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/mac-arm/package-final",
+  "package_files_at_snapshot": [
+    "g2-live-shadow",
+    "SOURCE-MANIFEST.sha256",
+    "SHA256SUMS"
+  ],
+  "production_actions": false,
+  "source_package_frozen": false,
+  "repeat_cli_or_total_drop_zero_required": false,
+  "evidence": [
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/mac-arm/build-t570.sh",
+      "copy": "mac-arm/build-t570.sh",
+      "sha256": "4362100d7e5508779210a8b2dba331358ce8fc0b682e7b331c6c6dd474d41c52",
+      "bytes": 915
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/logs/mac-arm-build.stdout",
+      "copy": "logs/mac-arm-build.stdout",
+      "sha256": "886911cf00eca822be6afb22d4c120a1bc7f8e818e05a5500f5ab78159e6950b",
+      "bytes": 11937
+    }
+  ]
+}

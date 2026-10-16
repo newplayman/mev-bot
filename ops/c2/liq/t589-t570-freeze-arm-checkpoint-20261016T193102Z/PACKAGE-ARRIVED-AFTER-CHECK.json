@@ -1,0 +1,22 @@
+{
+  "observed_utc": "2026-10-16T19:31:26.012159+00:00",
+  "update": "收件期间作者新增package文件；替代此前空目录观察，不伪称当时未有变化",
+  "files": [
+    {
+      "name": "g2-live-shadow",
+      "bytes": 7492864,
+      "sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1"
+    },
+    {
+      "name": "SOURCE-MANIFEST.sha256",
+      "bytes": 26830,
+      "sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306"
+    },
+    {
+      "name": "SHA256SUMS",
+      "bytes": 170,
+      "sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd"
+    }
+  ],
+  "scope": "本级只取包实值，最终源全清单与作者交付仍待；不批准重启"
+}

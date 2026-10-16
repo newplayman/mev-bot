@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14632-46f6-7240-a690-0ca0a789836c for thread 01a14581-5449-7893-a54c-5565e43091a4.\n",
+  "stderr": "",
+  "message": "T1K执行检查点19:30：T570约45+min，CLI002原件本级已收，优先完成既有范围最终源冻结+ARM包+完整manifest，勿刷旧diff/历史输出，不为totaldrop0改实现。C2刚核mac-arm/logs构建stdout已Finished release20.76s，package-final尚空；请现在直接finalize二进制/源码与全部freeze SHA/build rc/已有CLI真实36/36/drop3UNKNOWN证据，出非作者交付，不重新跑旧CLI。若确实卡住给当前实际已知PID/阶段/错误原件(禁宽ps)。必要测试照跑，不跳独审；0重启/生产动作。verification-v2.rc原字节305c6e=字面0\\n，不是rc3，旧误报已T584撤回，请勿据错误修实现。当前检查点 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t589-t570-freeze-arm-checkpoint-20261016T193102Z/CHECKPOINT.json。",
+  "delivered_confirmed": false
+}
