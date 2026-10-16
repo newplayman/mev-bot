@@ -1,0 +1,6 @@
+bin/g2-live-shadow: OK
+bin/start-live-shadow.sh: OK
+bin/stop-live-shadow.sh: OK
+config/live-shadow.conf.example: OK
+config/v2_fee_table.toml: OK
+DEPLOY-CHECKLIST.md: OK

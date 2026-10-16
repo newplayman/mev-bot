@@ -1,0 +1,79 @@
+{
+  "task": "T384",
+  "reviewer_role": "independent_agy2_flash_high_r1",
+  "author_info": {
+    "model": "codex luna xhigh",
+    "actual_pid": 91894,
+    "author_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z"
+  },
+  "manifest_checks": {
+    "local_manifest": {
+      "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z/MANIFEST.json",
+      "manifest_sha256": "8b9da51324c5edeb9b6aa56a02d7afc24c0a99ab589d1ac5faf33e870dc2701d",
+      "files_count": 184,
+      "total_bytes_recomputed": 1393303,
+      "total_bytes_expected": 1393303,
+      "mismatches_count": 0,
+      "mismatches": []
+    },
+    "amd_manifest": {
+      "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z/analysis/amd_manifest.json",
+      "manifest_sha256": "e7ca576bd79258dd58ef50ed4ec07de5b2b416588cb6d3e6e4ba7d86098eb8ae",
+      "files_count": 120,
+      "total_bytes_declared": 919817
+    },
+    "scope_explanation": {
+      "local_scope": "Full evidence audit repository, containing commands logs (44), synched online captures (33), raw req/resp (54), analysis reports (10), tests and src",
+      "amd_scope": "Remote execution environment on /data2/liq-t377-luna-20261016T055950Z, containing 13 test runs, 33 online runs, inputs replica (64), and runner scripts",
+      "distinct_scopes_no_mix": true
+    }
+  },
+  "reqresp_coverage": {
+    "input_27_pairs_ok": true,
+    "online_15_pairs_ok": true,
+    "budget_15_logic_131061_bytes_exact": true,
+    "online_total_bytes": 131061
+  },
+  "historical_sample_verification": {
+    "case1_N88367970": {
+      "passed": true,
+      "borrowed": 211025053499111183,
+      "repaid": 211025053499111183,
+      "loan_net": 0,
+      "profit": 263253297857423,
+      "simulate_gas_used": 450360,
+      "trace_gas_used": 450383,
+      "gas_diff_sim_minus_trace": -23
+    },
+    "case2_N88414793": {
+      "passed": true,
+      "borrowed": 449735970480069620,
+      "repaid": 449735970480069620,
+      "loan_net": 0,
+      "profit": 955229201089825,
+      "simulate_gas_used": 357907,
+      "trace_gas_used": 344470,
+      "gas_diff_sim_minus_trace": 13437
+    },
+    "case3_N88416710_revert_excluded": true
+  },
+  "scope_and_production_verdict": {
+    "tax_scope": "DEFINED_FOR_TWO_HISTORICAL_SAMPLES_ONLY",
+    "tested_tokens_count": 3,
+    "untested_tokens_count": 136,
+    "total_universe_tokens": 139,
+    "global_tax_status": "UNKNOWN",
+    "effective_gas_price_status": "UNKNOWN",
+    "net_revenue_status": "UNKNOWN",
+    "production_eligible_recommendation_all_false": true,
+    "production_release_authorized": false
+  },
+  "collector_security_verdict": {
+    "write_failure_stops_immediately": true,
+    "preflight_caps_enforced": true,
+    "shared_pacer_required": true,
+    "no_proxy_no_redirect": true,
+    "socket_blocked_by_default": true,
+    "isolated_directories_and_ledger": true
+  }
+}

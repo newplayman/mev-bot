@@ -1322,3 +1322,11 @@
 - 2026-10-16T06:49:10.474353+00:00 T386：gpt-6-luna effort xhigh，第2档第2次 actual50295，specSHAba31ec33f3342c2a21b8cbd096079a8a24a023c7f88f0ead5329a4cfd78fe681，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t386-staged-luna-r2-20261016T064719Z/evidence-20261016T064719Z；20min守护。T384首轮非作者审历史2case；T386第二次D作者闭环，不作生产放行。
 
 - 2026-10-16T06:49:10.474353+00:00 T383/385：TAX184pin+15新raw/20余额根同，T384核贷款全账；D540pin同但只64B签名blob送假ACK/任意Vec未绑typedtx，完整路径拒。T386闭环签名/失败矩阵，生产配置缺口报一级，v31b不启，0签发。
+
+- 2026-10-16T07:05:24.018672+00:00 T387：D-PROD提案SHA00ff8fa1…未应用，host账本/schema缺值保留UNKNOWN；原作者T386澄清queue-only未确认已读，0外连。
+
+- 2026-10-16T07:05:24.018672+00:00 T388：agy2 gemini-3.8-flash effort high档1次1 actual67563，spec4a074ee0…，20min/退出守护，Ohio新块10V3(5布局各2含T375三池)+5V2布局独核，未交未验。
+
+- 2026-10-16T07:05:24.018672+00:00 T389：v31c新BASE g31c-20261016T070248Z六包/layout/R2三处SHA同，BASE48/UDS96/0700/WS0、avail3021M/load.22；PREPARED未执行，等T388真布局PASS交一级准起。R4自停不重启，现场保留，唯一would待T382。
+
+- 2026-10-16T07:05:24.018672+00:00 T390：T384独审45pin根0差/原AMD4+15tests0/根4负例PASS；2历史swap数据收，3token历史点/136未测/生产taxBLOCKED/fee净利UNKNOWN，不扩大结论。

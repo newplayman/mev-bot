@@ -1,0 +1,164 @@
+{
+  "base": "/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+  "base_bytes": 48,
+  "checked_utc": "2026-10-16T07:02:59Z",
+  "mode": "PRECHECK_ONLY_NOT_STARTED",
+  "package_checks": [
+    {
+      "path": "bin/g2-live-shadow",
+      "sha256": "96197ca4c26a32134871b75dbd188e3a89f39045a5773c9b14cde0e9dc444f46",
+      "match": true
+    },
+    {
+      "path": "bin/start-live-shadow.sh",
+      "sha256": "a4b904985d4ed47dc5a6e2a0e65e65dd643ebae0cbba4078a53388a4b637062f",
+      "match": true
+    },
+    {
+      "path": "bin/stop-live-shadow.sh",
+      "sha256": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3",
+      "match": true
+    },
+    {
+      "path": "config/live-shadow.conf.example",
+      "sha256": "8be522e14bd59c71b331041dbfec0e0c292b3c2918796292d8e7fd5061f040a5",
+      "match": true
+    },
+    {
+      "path": "config/v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "match": true
+    },
+    {
+      "path": "DEPLOY-CHECKLIST.md",
+      "sha256": "53c391f4b494d256136d9fc2d2cb6e228ac683981ae3f3f6d54bbb2501a7616f",
+      "match": true
+    }
+  ],
+  "sums_sha256": "7692965d1b692a5aab90915ec7334d222ece06f2c563b44df2061f3d8f0a13d0",
+  "universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+  "evidence_sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+  "layout_sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+  "active_conf_sha256": "8ae503718d288860b46c2b5f3417ae5611f3019a4521163448381e9610430208",
+  "modes": {
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z": "0o700",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/bin": "0o700",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/config": "0o700",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/runs": "0o700",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/logs": "0o700",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/preflight": "0o700"
+  },
+  "ordinary_nonsymlink": true,
+  "uds_bytes": 96,
+  "run_directory_exists": false,
+  "arch": {
+    "returncode": 0,
+    "stdout": "aarch64\n",
+    "stderr": ""
+  },
+  "file": {
+    "returncode": 0,
+    "stdout": "/home/ubuntu/ohio_research/g31c-20261016T070248Z/bin/g2-live-shadow: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped\n",
+    "stderr": ""
+  },
+  "memory": {
+    "returncode": 0,
+    "stdout": "               total        used        free      shared  buff/cache   available\nMem:            3823         801         160           4        3056        3021\nSwap:              0           0           0\n",
+    "stderr": ""
+  },
+  "disk": {
+    "returncode": 0,
+    "stdout": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/root        48G   38G  9.7G  80% /\n",
+    "stderr": ""
+  },
+  "uptime": {
+    "returncode": 0,
+    "stdout": " 07:02:59 up 4 days, 13:45,  5 users,  load average: 0.22, 0.21, 0.24\n",
+    "stderr": ""
+  },
+  "relay_connections": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "newhead_connections": {
+    "returncode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "r4_safe_pid": {
+    "returncode": 1,
+    "stdout": "",
+    "stderr": ""
+  },
+  "shared_ledger_exists": true,
+  "shared_ledger_mode": "0o700",
+  "shared_ledger_summary": {
+    "host-connect.jsonl": {
+      "rows": 5,
+      "parse_errors": 0,
+      "permanent_rows": [],
+      "last_public_rows": [
+        {
+          "host": "172.31.20.134:9642",
+          "at_ms": 384502992,
+          "kind": "connect_start",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:9642",
+          "at_ms": 384887602,
+          "kind": "connect_start",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:9642",
+          "at_ms": 384887602,
+          "kind": "success",
+          "status": null
+        }
+      ]
+    },
+    "host-connect-nodews-8548.jsonl": {
+      "rows": 2,
+      "parse_errors": 0,
+      "permanent_rows": [],
+      "last_public_rows": [
+        {
+          "host": "172.31.20.134:8548",
+          "at_ms": 384887606,
+          "kind": "connect_start",
+          "status": null
+        },
+        {
+          "host": "172.31.20.134:8548",
+          "at_ms": 384887606,
+          "kind": "success",
+          "status": null
+        }
+      ]
+    }
+  },
+  "health_batch_rtt_ms": 12.445098021999002,
+  "health_batch_ids": [
+    1,
+    2,
+    3
+  ],
+  "chain_id": "0x1237",
+  "syncing": false,
+  "head_number": "0x55b8c86",
+  "head_hash": "0x7fae9047f360fd64a547c25e3719cbadf888c67567627e39dec6b6e6afc6d462",
+  "head_age_seconds": 0.5526077747344971,
+  "help_returncode": 0,
+  "help_output_sha256": "e8bc91b393b01bf7f5fd11e9d592826e15af75905e1b5fb5a443545252259bad",
+  "strace_scope": "actual ARM --help only; no runtime/feed started",
+  "network_connect_lines": [],
+  "key_file_open_hits": [],
+  "key_content_read": false,
+  "submit_observed": 0,
+  "runtime_submit_count": "NOT_RUNNING",
+  "layout_check": "PENDING_T388_INDEPENDENT_OHIO",
+  "ws_probe_performed": false,
+  "installed_only_not_started": true
+}

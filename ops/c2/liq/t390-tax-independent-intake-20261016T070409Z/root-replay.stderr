@@ -1,0 +1,13 @@
+test_negative_loan_missing_leg (independent_tests.SafetyAndNegativeContractTests.test_negative_loan_missing_leg)
+负例1: 贷款缺还款腿(borrowed存在但repaid不存在)，审计器必须判定未闭环 ... ok
+test_negative_loan_repayment_mismatch (independent_tests.SafetyAndNegativeContractTests.test_negative_loan_repayment_mismatch)
+负例2: 归还金额与借款金额不相等，loan_net!=0，审计器必须判定未闭环 ... ok
+test_negative_holder_balance_mismatch (independent_tests.SafetyAndNegativeContractTests.test_negative_holder_balance_mismatch)
+负例3: holder余额变动与Transfer流水不平，all_holder_balance_deltas_match必须为False ... ok
+test_negative_trace_call_reverted (independent_tests.SafetyAndNegativeContractTests.test_negative_trace_call_reverted)
+负例4: trace中包含回滚或error，trace_status必须为UNKNOWN，闭环判定必须为False ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.018s
+
+OK

@@ -1,0 +1,21 @@
+{
+  "status": "PREPARED_NOT_APPROVED_NOT_EXECUTED",
+  "argv": [
+    "tmux",
+    "new-session",
+    "-d",
+    "-s",
+    "c2liq-g31c-20261016T070248Z",
+    "env",
+    "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+    "bash",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/bin/start-live-shadow.sh"
+  ],
+  "shell_command": "tmux new-session -d -s c2liq-g31c-20261016T070248Z env G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31c-20261016T070248Z bash /home/ubuntu/ohio_research/g31c-20261016T070248Z/bin/start-live-shadow.sh",
+  "base": "/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+  "package_sums_sha256": "7692965d1b692a5aab90915ec7334d222ece06f2c563b44df2061f3d8f0a13d0",
+  "layout_sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+  "gate": "T388 Ohio independent layout PASS then T1 approval required",
+  "mode": "shadow",
+  "submit": 0
+}

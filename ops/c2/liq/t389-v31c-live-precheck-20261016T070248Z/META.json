@@ -1,0 +1,11 @@
+{
+  "task": "T389",
+  "base": "/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+  "local_evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t389-v31c-live-precheck-20261016T070248Z",
+  "package": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-v31-universe-20261016T0355Z/deliver/g2-live-shadow-pkg-aarch64-v31c-20261016T0648Z",
+  "stage_rc": 0,
+  "preflight_rc": 0,
+  "prepared_not_started": true,
+  "layout_audit": "T388_IN_FLIGHT",
+  "scope": "No runtime started; actual help strace only"
+}

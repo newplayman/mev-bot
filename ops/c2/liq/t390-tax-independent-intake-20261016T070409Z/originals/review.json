@@ -1,0 +1,73 @@
+{
+  "task": "T384",
+  "business_task": "T377两历史swap闭环非作者high复核",
+  "author": {
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "tier": 2,
+    "attempt_in_tier": 1,
+    "actual_pid": 91894,
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z",
+    "amd_root": "/data2/liq-t377-luna-20261016T055950Z",
+    "conclusion_file": "analysis/final_audit_v8.json"
+  },
+  "reviewer": {
+    "role": "independent_quality_auditor",
+    "kind": "agy2",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "review_round": 1,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 43694,
+    "dispatch_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t384-tax-independent-20261016T064206Z/dispatch.json",
+    "output_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t384-tax-independent-20261016T064206Z/evidence-20261016T064206Z",
+    "output_amd_root": "/data2/liq-t384-tax-independent-20261016T064206Z"
+  },
+  "audit_verdicts": {
+    "local_manifest_184_sha_frozen": "VERIFIED_EXACT_MATCH",
+    "amd_manifest_120_sha_frozen": "VERIFIED_EXACT_MATCH",
+    "scope_separation_explained": "VERIFIED_NO_MIXING",
+    "historical_input_27_pairs": "VERIFIED_ALL_IDS_MATCH",
+    "online_collection_15_pairs": "VERIFIED_131061_BYTES_BUDGET_EXACT",
+    "case1_N88367970": {
+      "borrowed": 211025053499111183,
+      "repaid": 211025053499111183,
+      "loan_net": 0,
+      "intermediate_transfer": 525459917,
+      "profit": 263253297857423,
+      "simulate_gas_used": 450360,
+      "trace_gas_used": 450383,
+      "gas_diff_sim_minus_trace": -23,
+      "status": "CLOSED"
+    },
+    "case2_N88414793": {
+      "borrowed": 449735970480069620,
+      "repaid": 449735970480069620,
+      "loan_net": 0,
+      "intermediate_transfer": 1614945379391996562241,
+      "profit": 955229201089825,
+      "simulate_gas_used": 357907,
+      "trace_gas_used": 344470,
+      "gas_diff_sim_minus_trace": 13437,
+      "status": "CLOSED"
+    },
+    "case3_N88416710_revert": "EXCLUDED",
+    "test_suite": {
+      "closure_tests": "4_PASSED",
+      "safety_and_negative_tests": "15_PASSED_INCLUDING_6_DEEP_NEGATIVES"
+    }
+  },
+  "scopes": {
+    "data_components": "VERIFIED_CLOSED_FOR_TWO_HISTORICAL_SAMPLES",
+    "collector_reusability": "PARTIAL_VALIDATED_OFFLINE_AND_SOCKET_BLOCKED",
+    "production_eligible": "FALSE_UNAUTHORIZED"
+  },
+  "limitations": [
+    "Tax freedom verified only for 2 historical swaps (3 tokens observed: WETH, token 0x5fc5..., token 0xc691...).",
+    "136 of 139 tokens remain untested; universal zero tax claim is rejected.",
+    "Effective gas price and net profits are UNKNOWN (not proved by gasUsed alone).",
+    "Production release recommendation is 100% FALSE (all 139 tokens false); strictly unauthorized."
+  ]
+}

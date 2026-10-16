@@ -1,0 +1,8 @@
+{
+  "thread": "01a14377-9a16-74f3-a30e-e3d5404cdb40",
+  "actual_pid": 50295,
+  "notice_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t386-staged-luna-r2-20261016T064719Z/T1I-D-OFFLINE-CLARIFICATION-20261016T065616Z.md",
+  "delivery_status": "QUEUED_ONLY_NOT_YET_ACKNOWLEDGED",
+  "returncode": 0,
+  "proposal_sha256": "00ff8fa1a52555fcb5031166b7034485665028518dac65640d955c2cb8313129"
+}

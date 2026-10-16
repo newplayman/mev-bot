@@ -1,0 +1,14 @@
+{
+  "task": "T390",
+  "worker_task": "T384",
+  "manifest_pins": 45,
+  "mismatches": [],
+  "review_sha256": "469c396c562069ae7b4600f44fdfa0d749332d4d86d569748aa5789ab03dd574",
+  "root_four_negative_returncode": 0,
+  "verdict": "ACCEPT_HISTORICAL_TWO_SAMPLES_ONLY",
+  "collector_reuse": "PARTIAL",
+  "production_tax_gate": "BLOCKED_136_OF_139_UNTESTED",
+  "net_fee": "UNKNOWN",
+  "new_rpc": 0,
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t390-tax-independent-intake-20261016T070409Z"
+}

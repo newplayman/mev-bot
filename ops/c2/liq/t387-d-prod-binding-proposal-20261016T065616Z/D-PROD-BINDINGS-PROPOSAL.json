@@ -1,0 +1,102 @@
+{
+  "schema": "g2-staged-production-bindings-proposal/v1",
+  "status": "DRAFT_FOR_INTEGRATION_T1_REVIEW_NOT_APPLIED",
+  "utc": "2026-10-16T06:56:16.861612+00:00",
+  "scope": "offline schema and fixtures now; production binding requires integration acceptance and user t2 authorization",
+  "sources": {
+    "r2_sender.py": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    "create_entrypoint.py": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    "SharedHostLedger": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z/evidence-20261016T052954Z/candidate-v6/worktree/rh_preexec/src/g2_stage_a_runtime.rs",
+      "sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+      "lines": "398,426-451"
+    }
+  },
+  "required_fields": [
+    "host",
+    "port",
+    "sni",
+    "path",
+    "authentication_mode",
+    "auth_ref",
+    "timeout_ms",
+    "host_ledger_path",
+    "host_active_lock_path",
+    "ledger_schema_version"
+  ],
+  "route": {
+    "name": "rh_official",
+    "scheme": "https",
+    "host": "rpc.mainnet.chain.robinhood.com",
+    "port": 443,
+    "sni": "rpc.mainnet.chain.robinhood.com",
+    "path": "/",
+    "user_agent": "rh-c2-create-bootstrap-r2/1.0",
+    "authentication_mode": "none_as_in_audited_smoke",
+    "auth_ref": null,
+    "auth_ref_semantics_proposed": "required key; explicit null only when pinned reviewed mode is none, not a missing field; any authenticated mode requires a path reference, never value",
+    "source_lines": {
+      "r2_sender.py": "10,80-93,132",
+      "create_entrypoint.py": "12,259-282"
+    },
+    "no_authorization_header_in_audited_submit": true,
+    "fallback": false,
+    "retry_same_transaction": false
+  },
+  "timeout": {
+    "timeout_ms": 15000,
+    "source": "INBOX T1I 2026-10-16T06:51Z",
+    "audited_smoke_existing_timeout_ms": 8000,
+    "existing_source": "create_entrypoint.py:270 / r2_sender.py:88",
+    "tightening_requires": "smoke actual submit RTT evidence and T1 reviewed next config; not automatic"
+  },
+  "host_ledger": {
+    "host_ledger_path": null,
+    "host_active_lock_path": null,
+    "ledger_schema_version": null,
+    "candidate_existing_group_dir": "/home/ubuntu/ohio_research/g2_live_shadow/host-ledger",
+    "prior_readonly_observed_feed_paths": [
+      "host-connect.jsonl",
+      "host-connect-nodews-8548.jsonl"
+    ],
+    "candidate_source": "ops/c2/liq/t371-v31b-live-precheck-20261016T053534Z/live-preflight-v2.py:15-16",
+    "integration_rule": "resolve and reuse already-existing reviewed production submit-key ledger and schema; must not create empty replacement",
+    "feed_and_submit_separate_keys": true,
+    "compatibility_caveat": "frozen SharedHostLedger acquire rejects any row whose host differs (:437), so distinct keys require matching existing per-host ledger/active lock; do not silently point official submit at feed-only rows",
+    "record_fields_observed_in_source": {
+      "host": "string",
+      "at_ms": "u64",
+      "kind": "string",
+      "status": "u16|null"
+    },
+    "schema_version_literal_in_frozen_record": false,
+    "production_status": "BLOCKED_MISSING_VERIFIED_SUBMIT_KEY_LEDGER_BINDING"
+  },
+  "immutable_risk": {
+    "chain_id": 4663,
+    "value_wei": 0,
+    "production_wallet_lock": "/home/ubuntu/ohio_research/probe-wallet.lock",
+    "day_gas_cap_wei": 1000000000000000,
+    "envelope_gas_cap_wei": 2000000000000000,
+    "native_floor_wei": 400000000000000,
+    "window_end_utc": "2026-10-21T19:38:20Z"
+  },
+  "schema_checks": [
+    "missing required field -> reject before key/connect",
+    "null ledger path/schema -> reject",
+    "fixture values are test-only; never accepted in production",
+    "none auth explicit-null semantic requires T1 acceptance; no fabricated bearer ref",
+    "source/config/route path and SHA must be pinned at integration; no credential values read here"
+  ],
+  "facts": [
+    "AuditedOfficialSubmit is in create_entrypoint.py:259, not r2_sender.py. Both approved files share the same official endpoint; provenance records actual location.",
+    "No new network/key/lock/production calls made for proposal.",
+    "v31b layout gate remains failed; integration waits approved v31c."
+  ]
+}
