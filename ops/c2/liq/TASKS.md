@@ -2961,3 +2961,8 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T628 | 同作者落实manager纠错，新ROOT准备 | luna/high同UUID01a146a6；supervisor53407非模型 | 20261016T215128Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t628-t624-user-manager-only-final-20261016T215128Z；T624终稿7e478仍无--user不收，独立错manager反例/SSH三参数/同步hash，0远程动作 |
 
 | T629 | 已批0RPC组一次完成，27RPC未批 | root按T1K逐SHA执行四步+指定原件只读取证 | 2026-10-16T21:57:23Z | ops/c2/liq/t629-approved-zero-rpc-transport-init-stage-preflight-20261016T215723Z；allrc0，实际proof78926496/genaf9c53b4，carry6282不增，0RPC/生产动作 |
+
+
+| T630 | 最终helper/运输包原件归档完成 | 原作者luna/high53408已退，root验收37SHA | 2026-10-16T22Z | t630-t628-final-approved-helper-source-intake-20261016T2209Z；不重建/不重复审/0远程操作；已批实执行另见T629/T632 |
+| T631 | T626三文件组件采纳+游标来源纠偏完成 | luna/high52329已退；根63文件/9pin核同、抽1测试PASS | 2026-10-16T22Z | t631-t626-three-file-component-intake-20261016T220128Z；正确T2事件41edcf12/calldata749f755a；旧计划不改，前缀仅未尝试/排除，非settled；非全链ACCEPT |
+| T632 | 已批冻结27历史诊断一次完成，数据收件 | root按T1K逐SHA明确批准执行，无新模型 | 2026-10-16T22:03:46Z | t632-t600-approved-frozen27-once-20261016T220346Z；27req/resp原SHA/id同、carry6309/5686/3854582、trace914329a6；旧legacy5319不变，0资金，余5未用，生产税资格未授 |

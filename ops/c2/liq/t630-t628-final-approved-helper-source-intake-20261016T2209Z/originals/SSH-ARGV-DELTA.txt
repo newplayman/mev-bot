@@ -1,0 +1,3 @@
+T624: /usr/bin/ssh -T d3-111-claude <remote-command>
+T628: /usr/bin/ssh -T -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 d3-111-claude <remote-command>
+stdin archive; candidate only, not executed.

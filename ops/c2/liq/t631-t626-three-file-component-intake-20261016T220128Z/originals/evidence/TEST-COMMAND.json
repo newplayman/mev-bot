@@ -1,0 +1,14 @@
+{
+  "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/candidate/src",
+  "command": "TMPDIR=\"/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/test-tmp\" PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -s test_t626_component.py",
+  "exit_code": 0,
+  "stdout_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/evidence/focused.stdout",
+  "stdout_sha256": "d21e461b6e7096f4a148360bf472d9dfe3e100941992ad460a04d789444b8f54",
+  "stderr_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/evidence/focused.stderr",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "temp_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/test-tmp",
+  "network_calls": 0,
+  "rpc_calls": 0,
+  "ssh_calls": 0,
+  "production_actions": 0
+}

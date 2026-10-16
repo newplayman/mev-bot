@@ -1,0 +1,28 @@
+{
+  "steps": [
+    {
+      "step": "01-create-approval",
+      "rc": 0,
+      "timeout": false,
+      "stdout_sha256": "1e309a6c5e67066542e7075b4fe3ab60130ac796b4f56de6e7b84dd6dddfea23",
+      "stdout_bytes": 665,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_bytes": 0
+    },
+    {
+      "step": "02-frozen-collector-run",
+      "rc": 0,
+      "timeout": false,
+      "stdout_sha256": "8c50d3dd59d4a1b112709e6d5dbd8e82c1be943d8b8047f6f543ea8bf3fedddf",
+      "stdout_bytes": 18622,
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_bytes": 0
+    }
+  ],
+  "approval_sha256": "a10e86c2d2c8e0108c120b8d72966be9f48ab6f3b98c98768f7b59eb47589ba2",
+  "retry": false,
+  "spare5_spent": false,
+  "is_historical_diagnostic_only": true,
+  "funds_or_sender_or_deploy": false,
+  "out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z"
+}

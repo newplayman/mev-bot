@@ -1,0 +1,22 @@
+{
+  "r7_user_auth_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e",
+  "pure_v3_venue": 3,
+  "legs_min": 2,
+  "legs_max": 4,
+  "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "probe_cap_wei": 0,
+  "arb_single_cap_wei": 100000000000000,
+  "daily_cap_wei": 500000000000000,
+  "cumulative_cap_wei": 2000000000000000,
+  "native_floor_wei": 400000000000000,
+  "rollback_cap_wei": 390000000000000,
+  "freshness_ns": 300000000,
+  "frozen_pin_count": 9,
+  "all_frozen_pins_match": true,
+  "runtime_adapter_changed": false,
+  "native_wei_changed": false,
+  "native_ledger_rebuild_changed": false,
+  "tax_scope_changed": false,
+  "rpc_interface_changed": false,
+  "authority_file_is_data_only": true
+}

@@ -1,0 +1,25 @@
+test_actual_cli_user_manager_active_counterexample_refuses (__main__.T624.test_actual_cli_user_manager_active_counterexample_refuses) ... ok
+test_all_python_sources_parse_and_stage_default_is_offline (__main__.T624.test_all_python_sources_parse_and_stage_default_is_offline) ... ok
+test_fixed_systemctl_ps_argv_mocked (__main__.T624.test_fixed_systemctl_ps_argv_mocked) ... ok
+test_lock_fresh_probe_then_proof_genesis_collector (__main__.T624.test_lock_fresh_probe_then_proof_genesis_collector) ... ok
+test_lock_in_active_scope_preserves_observation_no_proof_genesis (__main__.T624.test_lock_in_active_scope_preserves_observation_no_proof_genesis) ... ok
+test_lock_in_legacy_advance_preserves_observation_no_proof_genesis (__main__.T624.test_lock_in_legacy_advance_preserves_observation_no_proof_genesis) ... ok
+test_lock_in_legacy_read_failure_preserves_failure (__main__.T624.test_lock_in_legacy_read_failure_preserves_failure) ... ok
+test_lock_in_live_pid_preserves_observation_no_proof_genesis (__main__.T624.test_lock_in_live_pid_preserves_observation_no_proof_genesis) ... ok
+test_lock_in_user_manager_active_counterexample_refuses (__main__.T624.test_lock_in_user_manager_active_counterexample_refuses) ... ok
+test_network_api_guard_count_zero (__main__.T624.test_network_api_guard_count_zero) ... ok
+test_no_provider_or_fake_values_in_production_signature (__main__.T624.test_no_provider_or_fake_values_in_production_signature) ... ok
+test_production_cli_uses_fixed_paths_and_rejects_fixture_options (__main__.T624.test_production_cli_uses_fixed_paths_and_rejects_fixture_options) ... ok
+test_proposal_has_exact_stdin_only_argv_no_run (__main__.T624.test_proposal_has_exact_stdin_only_argv_no_run) ... ok
+test_stage_path_and_members_remain_29 (__main__.T624.test_stage_path_and_members_remain_29) ... ok
+test_transport_bad_member_sha_refused_before_destination (__main__.T624.test_transport_bad_member_sha_refused_before_destination) ... ok
+test_transport_duplicate_name_rejected_before_destination (__main__.T624.test_transport_duplicate_name_rejected_before_destination) ... ok
+test_transport_existing_preserved (__main__.T624.test_transport_existing_preserved) ... ok
+test_transport_partial_write_is_preserved (__main__.T624.test_transport_partial_write_is_preserved) ... ok
+test_transport_symlink_preserved (__main__.T624.test_transport_symlink_preserved) ... ok
+test_transport_valid_stdin_package_exclusive_modes (__main__.T624.test_transport_valid_stdin_package_exclusive_modes) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.018s
+
+OK

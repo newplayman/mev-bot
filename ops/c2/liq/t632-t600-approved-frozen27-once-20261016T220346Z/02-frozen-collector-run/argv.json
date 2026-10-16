@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/nice -n 10 /usr/bin/python3 -B /data2/liq-t600-source143-trace-20261016T204000Z/collector_t618.py --run --index /data2/liq-t600-source143-trace-20261016T204000Z/request-package/REQUEST-INDEX.json --request-dir /data2/liq-t600-source143-trace-20261016T204000Z/request-package --out-root /data2/liq-t600-source143-trace-20261016T204000Z --approval-record /data2/liq-t600-source143-trace-20261016T204000Z/approval/T1K-execution-approval.json --shared-carry /data2/liq-research-scope/carry.jsonl --shared-lock /data2/liq-research-scope/carry.lock"
+  ],
+  "frozen_future_argv_sha256": "a6dcfca0cc49b8bcda9eed94289a6c8981391cee09a1d3e5bbe554725e6578ee",
+  "request_population": 27,
+  "spare5_authorized": false,
+  "start_utc": "2026-10-16T22:03:46.572747+00:00"
+}

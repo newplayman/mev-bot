@@ -1,0 +1,1 @@
+{"rc": 0, "argv": ["python3", "-m", "pytest", "-q", "-s", "test_t626_component.py::test_formal_sender_rejects_v2_before_key_reserve_or_submit"], "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/candidate/src", "purpose": "root one permitted sample; no C3 or chain simulation"}

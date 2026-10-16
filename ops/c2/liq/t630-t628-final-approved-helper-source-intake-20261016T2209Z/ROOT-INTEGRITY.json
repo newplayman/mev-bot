@@ -1,0 +1,192 @@
+{
+  "checked": 37,
+  "files": [
+    {
+      "path": "ARCHIVE-CHECKS.json",
+      "sha256": "e14f7d826f497c29e0c4948482ba16f67e0410cabeff75bda91e03a4b597ad9e",
+      "bytes": 811
+    },
+    {
+      "path": "BOOTSTRAP-MINIMAL-DIFF.patch",
+      "sha256": "2d577115a8dfc1b1bd4ec80d0f523989db42ed7b2be6b6c310ec2f2cbd9ab677",
+      "bytes": 647
+    },
+    {
+      "path": "FUTURE-ARGV.json",
+      "sha256": "a6dcfca0cc49b8bcda9eed94289a6c8981391cee09a1d3e5bbe554725e6578ee",
+      "bytes": 4724
+    },
+    {
+      "path": "INPUT-SOURCES.json",
+      "sha256": "9386272227fc3590c2421c06d6aef471f0aae0d9f19ad24444583eb58bf020a7",
+      "bytes": 2420
+    },
+    {
+      "path": "INVARIANTS.json",
+      "sha256": "a4fa97faa9c823aabaf279422636add721de4c8274adacf1b95c80bfe37d2504",
+      "bytes": 560
+    },
+    {
+      "path": "NETWORK-COUNTS.json",
+      "sha256": "801b6bffdad8643056e6c9001adcd7432ba2fadda71af462063bce4e7f466601",
+      "bytes": 194
+    },
+    {
+      "path": "REPORT-T628.md",
+      "sha256": "bf417aac2212e8c24d9400ffca2b9c80dca40c0539435056e345b48c4029c652",
+      "bytes": 1755
+    },
+    {
+      "path": "SSH-ARGV-DELTA.txt",
+      "sha256": "47dc4621144401bdcc68cd9f7667cde22093ab9499e65895452cc498801a0bcd",
+      "bytes": 213
+    },
+    {
+      "path": "T1K-CORRECTION.md",
+      "sha256": "c87765611860c939299775b83c34d9cb5097922e87ef70799e6257e06e76e29b",
+      "bytes": 634
+    },
+    {
+      "path": "TEST-RUN-MANIFEST.json",
+      "sha256": "0dff598da6de7bbe46c17e724b8df10eedf09ad42b0b779fb9a72afae3f83682",
+      "bytes": 874
+    },
+    {
+      "path": "bootstrap-help.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "bootstrap-help.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "bootstrap-help.stdout",
+      "sha256": "97d5006c29e0c9f85cb49dad51411a5b97da496688e09dd307630905cd49ca43",
+      "bytes": 148
+    },
+    {
+      "path": "bootstrap_first_init.py",
+      "sha256": "cd7c71c869a0a9b11d7c282baa984e472a27d25c8f4d8fc1eca4e23c68ff9472",
+      "bytes": 6703
+    },
+    {
+      "path": "payload-manifest.json",
+      "sha256": "9b3b776dadaa1807369aba140e54e47a4c891111144a514760e592a2b0b58655",
+      "bytes": 4231
+    },
+    {
+      "path": "pycompile.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "pycompile.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "pycompile.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "research-payload.tar",
+      "sha256": "ba10bf7ee3be188ceadae293400ee5c5594ff5c85411ca95188a1bb90a58c10b",
+      "bytes": 102400
+    },
+    {
+      "path": "source-manifest.json",
+      "sha256": "d5d64d8b1a5d883734134d4f11bea5bb4ab12df630302c7a5d775d85403d67c5",
+      "bytes": 12012
+    },
+    {
+      "path": "stage-help.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "stage-help.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "stage-help.stdout",
+      "sha256": "ef4035b64a496a629244082d31cbc6a03cb9d0757592386e845ca8eec6b36690",
+      "bytes": 149
+    },
+    {
+      "path": "stage_payload.py",
+      "sha256": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3",
+      "bytes": 7170
+    },
+    {
+      "path": "test1.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "test1.stderr",
+      "sha256": "9d46ae11765639ed28adddb4d1ede2e9bfe42ce2a094716db28230bd8b4c7c6e",
+      "bytes": 2599
+    },
+    {
+      "path": "test1.stdout",
+      "sha256": "dd578a18c194e390eeb1eb32e6100922f4d1f42668fb8b0f97eebe8fe9ec0baf",
+      "bytes": 404
+    },
+    {
+      "path": "test2.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "test2.stderr",
+      "sha256": "9d46ae11765639ed28adddb4d1ede2e9bfe42ce2a094716db28230bd8b4c7c6e",
+      "bytes": 2599
+    },
+    {
+      "path": "test2.stdout",
+      "sha256": "758d9ba508f265753c3e248f626f88a08d9f8273f4ad0c2edbedb41696eca3ce",
+      "bytes": 404
+    },
+    {
+      "path": "test_t628.py",
+      "sha256": "dfb2527d5c7165be44a1e8f37f90fa12cbad9fa82ad5ce94dded958ccddeee6e",
+      "bytes": 15641
+    },
+    {
+      "path": "transport-members.json",
+      "sha256": "5c3bb7999fd68bd4f181373d211947e4812ff0f9874405b3b24ab3e195db48f7",
+      "bytes": 764
+    },
+    {
+      "path": "transport-package.tar",
+      "sha256": "878786725564985ffff0b10ce98f1a944e975d51c6e27b0235aabc9cc781f01a",
+      "bytes": 122880
+    },
+    {
+      "path": "transport-proposal.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "path": "transport-proposal.stderr",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "transport-proposal.stdout",
+      "sha256": "c576b1b3ee3dcda399f7552d29d055feafbc87cb33e68050025c40e2b23dbb08",
+      "bytes": 2965
+    },
+    {
+      "path": "transport_stdin.py",
+      "sha256": "06ef7a1f72045c23f16ac108a14c172fc4239d9469f8e5218dfc6fcc8bfd8e27",
+      "bytes": 5626
+    }
+  ],
+  "ruling": "T1K explicitly approved these frozen bytes, already used once by T629; not a new authorization",
+  "remote_actions_in_this_intake": 0
+}

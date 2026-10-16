@@ -1,0 +1,12 @@
+[
+  "/usr/bin/ssh",
+  "-T",
+  "-o",
+  "BatchMode=yes",
+  "-o",
+  "ConnectionAttempts=1",
+  "-o",
+  "ConnectTimeout=10",
+  "d3-111-claude",
+  "/usr/bin/python3 -B -"
+]

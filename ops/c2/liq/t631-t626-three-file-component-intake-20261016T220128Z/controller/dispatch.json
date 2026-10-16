@@ -1,0 +1,14 @@
+{
+  "task": "T626",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T626-T595-F001-FORMAL-DECODER-PUREV3-COMPONENT-LUNA-HIGH-20261016T215004Z.md",
+  "spec_sha256": "e2996441a0f609291c0b023949430a547c3baccc366355e3f89a565e6f3f5c8f",
+  "allowed_changed_source_test_files": 3,
+  "production_actions_authorized": false,
+  "cursor_bootstrap_implementation_authorized": false,
+  "actual_pid": 52329,
+  "start_utc": "2026-10-16T21:50:04.238144+00:00"
+}

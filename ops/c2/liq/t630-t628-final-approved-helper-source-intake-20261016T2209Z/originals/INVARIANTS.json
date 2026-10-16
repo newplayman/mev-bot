@@ -1,0 +1,10 @@
+{
+  "T1K_correction_sha256": "c87765611860c939299775b83c34d9cb5097922e87ef70799e6257e06e76e29b",
+  "T624_bootstrap_sha256": "7e47823dc8d45975466b743b8e6ca0886ff25e90474327b963111a4e96973f84",
+  "change": "one argv token --user only in known_facts systemctl show",
+  "legacy_lf_check_unchanged": true,
+  "stage_helper_identical_to_T624": true,
+  "research_tar_sha256": "ba10bf7ee3be188ceadae293400ee5c5594ff5c85411ca95188a1bb90a58c10b",
+  "collector_sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+  "scope_names_unchanged": true
+}

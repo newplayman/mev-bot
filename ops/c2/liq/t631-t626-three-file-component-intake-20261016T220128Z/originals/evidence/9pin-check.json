@@ -1,0 +1,60 @@
+{
+  "freeze_sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+  "pins": [
+    {
+      "path": "src/base/early_smoke.py",
+      "expected": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "candidate_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "match": true
+    },
+    {
+      "path": "src/base/native_wei.py",
+      "expected": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "candidate_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "match": true
+    },
+    {
+      "path": "src/base/r2_sender.py",
+      "expected": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "candidate_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "match": true
+    },
+    {
+      "path": "src/create_entrypoint.py",
+      "expected": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "match": true
+    },
+    {
+      "path": "src/frozen_bridge.py",
+      "expected": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "candidate_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "match": true
+    },
+    {
+      "path": "src/head_gate.py",
+      "expected": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "candidate_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "match": true
+    },
+    {
+      "path": "src/native_ledger_rebuild.py",
+      "expected": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "candidate_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "match": true
+    },
+    {
+      "path": "src/runtime.bin",
+      "expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "candidate_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "match": true
+    },
+    {
+      "path": "src/sender_primitive.py",
+      "expected": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+      "candidate_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+      "match": true
+    }
+  ],
+  "all_match": true
+}

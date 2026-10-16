@@ -1,0 +1,5 @@
+usage: bootstrap_first_init.py [-h] [--prepare-first-init]
+
+options:
+  -h, --help            show this help message and exit
+  --prepare-first-init

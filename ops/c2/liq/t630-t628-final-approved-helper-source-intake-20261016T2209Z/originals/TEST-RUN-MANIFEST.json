@@ -1,0 +1,31 @@
+{
+  "artifacts": {
+    "test1.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "test1.stderr": {
+      "bytes": 2599,
+      "sha256": "9d46ae11765639ed28adddb4d1ede2e9bfe42ce2a094716db28230bd8b4c7c6e"
+    },
+    "test1.stdout": {
+      "bytes": 404,
+      "sha256": "dd578a18c194e390eeb1eb32e6100922f4d1f42668fb8b0f97eebe8fe9ec0baf"
+    },
+    "test2.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "test2.stderr": {
+      "bytes": 2599,
+      "sha256": "9d46ae11765639ed28adddb4d1ede2e9bfe42ce2a094716db28230bd8b4c7c6e"
+    },
+    "test2.stdout": {
+      "bytes": 404,
+      "sha256": "758d9ba508f265753c3e248f626f88a08d9f8273f4ad0c2edbedb41696eca3ce"
+    }
+  },
+  "final_run": "test2",
+  "result": "20 passed",
+  "returncode": 0
+}

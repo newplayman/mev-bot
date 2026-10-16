@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/python3 -B -"
+  ],
+  "stdin_sha256": "b2178527ea7189888334130ccc027c37323287ff5b4cafea1389a5eaee4e5ab5",
+  "authority": "T1K本会话22:01核后批历史诊断27一次，余5禁支出，非资金/首轮终审"
+}

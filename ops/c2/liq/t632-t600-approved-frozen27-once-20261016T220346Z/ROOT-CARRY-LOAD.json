@@ -1,0 +1,16 @@
+{
+  "frozen_collector_sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+  "result": {
+    "counters": {
+      "logical": 6309,
+      "raw_seq": 5686,
+      "payload_bytes": 3854582
+    },
+    "last_sha256": "783ab2076d65728dd902881b5827f321a7117dfdc5bcf2ddb583605bea982ec4",
+    "rows": 55,
+    "diagnostic_attempts": 27
+  },
+  "file_sha256": "aa312fc2745e9bf351207cda1d74fee0f8ea8fd86470537ef5171f003de0ff6f",
+  "rows": 55,
+  "rpc_count": 0
+}

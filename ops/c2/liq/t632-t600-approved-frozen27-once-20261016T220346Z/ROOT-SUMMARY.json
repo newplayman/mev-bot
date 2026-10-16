@@ -1,0 +1,39 @@
+{
+  "all27_raw_sha_id_http200_result": true,
+  "raw_pair_count": 27,
+  "manifest_entries": 57,
+  "legacy_sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+  "carry_end": {
+    "logical": 6309,
+    "payload_bytes": 3854582,
+    "raw_seq": 5686
+  },
+  "added_logical": 27,
+  "payload_added": 283421,
+  "trace_response_bytes": 30592,
+  "trace_response_sha256": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631",
+  "trace_request_sha256": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434",
+  "trace_params_count": 3,
+  "trace_block_tag": "0x5608302",
+  "trace_top": {
+    "type": "CALL",
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "value": "0x0",
+    "gas": "0x2faf080",
+    "gasUsed": "0x79612",
+    "output": null,
+    "error": null,
+    "revertReason": null
+  },
+  "trace_direct_children": 4,
+  "deployed_runtime_bytes": 14231,
+  "deployed_runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "N_before_hash": "0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895",
+  "N_after_hash": "0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895",
+  "N_unchanged": true,
+  "production_tax_qualification": "NOT_GRANTED",
+  "spare5_spent": false,
+  "new_rpc_during_readback": 0,
+  "archive_sha256": "277128fedd1349c726a1d180ecb8f1d0bdd58466906b786bf43a77a53ea1b6a1"
+}

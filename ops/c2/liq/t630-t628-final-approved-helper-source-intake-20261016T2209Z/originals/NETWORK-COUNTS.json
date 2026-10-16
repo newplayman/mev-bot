@@ -1,0 +1,8 @@
+{
+  "ssh": 0,
+  "rpc": 0,
+  "remote_writes": 0,
+  "socket_api_attempts": 0,
+  "listeners": 0,
+  "test_guard": "socket constructor/connect/server patched to raise and count; test asserts zero"
+}

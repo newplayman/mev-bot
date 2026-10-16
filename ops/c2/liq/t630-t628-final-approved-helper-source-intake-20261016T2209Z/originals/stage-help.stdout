@@ -1,0 +1,5 @@
+usage: stage_payload.py [-h] [--stage-reviewed-tar TAR]
+
+options:
+  -h, --help            show this help message and exit
+  --stage-reviewed-tar TAR

@@ -1,0 +1,34 @@
+{
+  "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t624-t622-final-lock-observer-stage-argv-20261016T214329Z/evidence/bootstrap_first_init.py": {
+    "bytes": 6694,
+    "sha256": "7e47823dc8d45975466b743b8e6ca0886ff25e90474327b963111a4e96973f84"
+  },
+  "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t624-t622-final-lock-observer-stage-argv-20261016T214329Z/evidence/research-payload.tar": {
+    "bytes": 102400,
+    "sha256": "ba10bf7ee3be188ceadae293400ee5c5594ff5c85411ca95188a1bb90a58c10b"
+  },
+  "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t624-t622-final-lock-observer-stage-argv-20261016T214329Z/evidence/stage_payload.py": {
+    "bytes": 7170,
+    "sha256": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3"
+  },
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t600-source143-exact-trace-diagnostic-request-20261016T204000Z/REQUEST-INDEX.json": {
+    "bytes": 10348,
+    "sha256": "ae2810ae581161032f6fa99f3b4af4c4964cf55db1db2e1688b19cf81f293d50"
+  },
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/DELIVERY-MANIFEST-v2.json": {
+    "bytes": 5160,
+    "sha256": "d6d64b5df4d6062af212c202d3e69de8854a50ced9fa2174f16b5c4f04e8c8a5"
+  },
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/EXACT-COMMANDS.json": {
+    "bytes": 5060,
+    "sha256": "3e6a317dadaa4c195ed232720a8bf2c042c859418a1c59ed29f5fd758c0118f3"
+  },
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/scripts/collector_t618.py": {
+    "bytes": 23346,
+    "sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32"
+  },
+  "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t627-user-manager-identity-boundary-20261016T214859Z/T1K-CORRECTION.md": {
+    "bytes": 634,
+    "sha256": "c87765611860c939299775b83c34d9cb5097922e87ef70799e6257e06e76e29b"
+  }
+}

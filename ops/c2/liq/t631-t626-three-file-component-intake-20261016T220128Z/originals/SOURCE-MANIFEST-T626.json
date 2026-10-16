@@ -1,0 +1,589 @@
+{
+  "schema": "t626-isolated-component-source-manifest/v1",
+  "baseline_manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+  "baseline_manifest_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+  "T599_source_closure": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source",
+  "candidate": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/candidate",
+  "source_files_copied": 62,
+  "new_or_changed_allowed_files": [
+    "src/arb_candidate.py",
+    "src/r7_batch.py",
+    "src/test_t626_component.py"
+  ],
+  "changed_source_test_file_count": 3,
+  "files": [
+    {
+      "path": "PROVENANCE-SOURCE-MANIFEST-T506.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/PROVENANCE-SOURCE-MANIFEST-T506.json",
+      "source_sha256": "c1f1c8a51efea75cc78cd9585a1868e041e850f56a6827b44a09ff933f964d89",
+      "candidate_sha256": "c1f1c8a51efea75cc78cd9585a1868e041e850f56a6827b44a09ff933f964d89",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "SOURCE-MANIFEST-T500.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/SOURCE-MANIFEST-T500.json",
+      "source_sha256": "0e042112788e1c828e215f01bdd33bf06f03f89b5398cbe413311f05fa97e7f7",
+      "candidate_sha256": "0e042112788e1c828e215f01bdd33bf06f03f89b5398cbe413311f05fa97e7f7",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "SOURCE-MANIFEST.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/SOURCE-MANIFEST.json",
+      "source_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+      "candidate_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "T579-DELIVERY.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/T579-DELIVERY.json",
+      "source_sha256": "881ce0afe3574ff150b119af0597733026831ebb74ef28593298bcd6ca180c73",
+      "candidate_sha256": "881ce0afe3574ff150b119af0597733026831ebb74ef28593298bcd6ca180c73",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "T595-DELIVERY.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/T595-DELIVERY.json",
+      "source_sha256": "e407a2c0e1b6ebfbe69a9dce06abf215c4ff6fe4d14d9444bf01e4fea7a054cb",
+      "candidate_sha256": "e407a2c0e1b6ebfbe69a9dce06abf215c4ff6fe4d14d9444bf01e4fea7a054cb",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/bridge/bridge_verified_output.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/bridge/bridge_verified_output.json",
+      "source_sha256": "3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645",
+      "candidate_sha256": "3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/bridge/five_samples_output_1792163373.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/bridge/five_samples_output_1792163373.json",
+      "source_sha256": "bd744c6672f31a0241d16547318507309403e96efb7a84dfd4b892b2dd0e3175",
+      "candidate_sha256": "bd744c6672f31a0241d16547318507309403e96efb7a84dfd4b892b2dd0e3175",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/bridge/nodestate-events-would-send-selected.jsonl",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/bridge/nodestate-events-would-send-selected.jsonl",
+      "source_sha256": "ef6aff0fa918153f99f9db71f25813ccd61d3ff50b1244df8c185c131d024efd",
+      "candidate_sha256": "ef6aff0fa918153f99f9db71f25813ccd61d3ff50b1244df8c185c131d024efd",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/bridge/nodestate-would-send-journal.jsonl",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/bridge/nodestate-would-send-journal.jsonl",
+      "source_sha256": "707e5201992d7e64901f3f24b4375f9d93557bfc3d5d6ca577caec83e185211f",
+      "candidate_sha256": "707e5201992d7e64901f3f24b4375f9d93557bfc3d5d6ca577caec83e185211f",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifact-map.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifact-map.json",
+      "source_sha256": "e3662cef19dedfefbeda57cd6373756317f72bf96936953d7b9c12e2e94d2e21",
+      "candidate_sha256": "e3662cef19dedfefbeda57cd6373756317f72bf96936953d7b9c12e2e94d2e21",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifacts/seq5/original-failure-report.md",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifacts/seq5/original-failure-report.md",
+      "source_sha256": "b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f",
+      "candidate_sha256": "b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifacts/seq5/readonly-reconciliation.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifacts/seq5/readonly-reconciliation.json",
+      "source_sha256": "af34059c171be887343f37ea000b5c0625891b7835ad653ae528ecb4375b535a",
+      "candidate_sha256": "af34059c171be887343f37ea000b5c0625891b7835ad653ae528ecb4375b535a",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifacts/seq8/live-out-absence-observation.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifacts/seq8/live-out-absence-observation.json",
+      "source_sha256": "3f8f16aba5d6f76faaef17ded45dba0d184d1402686f708360fdda1da863648a",
+      "candidate_sha256": "3f8f16aba5d6f76faaef17ded45dba0d184d1402686f708360fdda1da863648a",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifacts/seq8/original-failure-report.md",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifacts/seq8/original-failure-report.md",
+      "source_sha256": "89c1e146a7ceba7018bce1789c7e10e5dd43c5eb122b235a435c44de8a399eea",
+      "candidate_sha256": "89c1e146a7ceba7018bce1789c7e10e5dd43c5eb122b235a435c44de8a399eea",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifacts/seq8/readonly-reconciliation.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifacts/seq8/readonly-reconciliation.json",
+      "source_sha256": "d6f5be1bcf19a9ddc9eb48a34f3a75f22057ca5b04f586b1ca6d1b914470077c",
+      "candidate_sha256": "d6f5be1bcf19a9ddc9eb48a34f3a75f22057ca5b04f586b1ca6d1b914470077c",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/offline-artifacts/seq8/stop-union-observation.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/offline-artifacts/seq8/stop-union-observation.json",
+      "source_sha256": "6961ca50689cccafcdb5c9132fa3a8b92965f9ec6871e7d299a50fbc8b8424f3",
+      "candidate_sha256": "6961ca50689cccafcdb5c9132fa3a8b92965f9ec6871e7d299a50fbc8b8424f3",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/real-ledger/rh-native-wei-ledger.jsonl",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/real-ledger/rh-native-wei-ledger.jsonl",
+      "source_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+      "candidate_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/SYNTHETIC-ONLY.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/SYNTHETIC-ONLY.json",
+      "source_sha256": "8faaeeceef08bc1d55c4fd83b8507ee31b13705139252678598ebceac5c47d2f",
+      "candidate_sha256": "8faaeeceef08bc1d55c4fd83b8507ee31b13705139252678598ebceac5c47d2f",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/attempt-history-empty.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/attempt-history-empty.json",
+      "source_sha256": "ba9fa1ca7d5f294ed545bdf56b61ba9026f97bcabf248b8479304191cd8b704c",
+      "candidate_sha256": "ba9fa1ca7d5f294ed545bdf56b61ba9026f97bcabf248b8479304191cd8b704c",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/cross-sender/ledger-missing-archive.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/cross-sender/ledger-missing-archive.json",
+      "source_sha256": "a4fbdb311cb85f118f55ae9efa3cc507bea28c3aa0740d383f461252ace76d9f",
+      "candidate_sha256": "a4fbdb311cb85f118f55ae9efa3cc507bea28c3aa0740d383f461252ace76d9f",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/cross-sender/ledger-unmodeled-hook.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/cross-sender/ledger-unmodeled-hook.json",
+      "source_sha256": "14ed8e1eb3492a4c4ceebc7b5a5a66cfbc565ee66e883b0f4722982258bfc5e7",
+      "candidate_sha256": "14ed8e1eb3492a4c4ceebc7b5a5a66cfbc565ee66e883b0f4722982258bfc5e7",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/cross-sender/ledger-valid.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/cross-sender/ledger-valid.json",
+      "source_sha256": "f7977375fc0d85604c9098a0570a0daa333f3e197a94ac850a108bf3909c17e2",
+      "candidate_sha256": "f7977375fc0d85604c9098a0570a0daa333f3e197a94ac850a108bf3909c17e2",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/cross-sender/ledger-wrong-archive-sha.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/cross-sender/ledger-wrong-archive-sha.json",
+      "source_sha256": "77787b49031d9141b325f57739e11bd628fd870f4aff07ba0c38f4eb120bd8c7",
+      "candidate_sha256": "77787b49031d9141b325f57739e11bd628fd870f4aff07ba0c38f4eb120bd8c7",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/cross-sender/source-family-archive.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/cross-sender/source-family-archive.json",
+      "source_sha256": "11d783378ce5b94ca643ee7ba5ce34d010c37f8bcff97c0e8a9f268e55706cdc",
+      "candidate_sha256": "11d783378ce5b94ca643ee7ba5ce34d010c37f8bcff97c0e8a9f268e55706cdc",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/cross-sender/source-sender-fresh-rpc.json",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/cross-sender/source-sender-fresh-rpc.json",
+      "source_sha256": "8baf13e533e3e31a2931f892878577c21657ea10e2745d1595feccd9bc524cae",
+      "candidate_sha256": "8baf13e533e3e31a2931f892878577c21657ea10e2745d1595feccd9bc524cae",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/legacy-ledger-11-no-current-proof.jsonl",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/legacy-ledger-11-no-current-proof.jsonl",
+      "source_sha256": "c1d421f77e96795a0530b91c47f1c9f6d016b3f9ad32376d5e59f0c77c9b376c",
+      "candidate_sha256": "c1d421f77e96795a0530b91c47f1c9f6d016b3f9ad32376d5e59f0c77c9b376c",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "fixtures/synthetic/legacy-ledger-12-stale-proof-319.jsonl",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/fixtures/synthetic/legacy-ledger-12-stale-proof-319.jsonl",
+      "source_sha256": "498b07a51aaafc4cfff5e437f8ca6e39203f2559963f010b71f2c3d85485bb0d",
+      "candidate_sha256": "498b07a51aaafc4cfff5e437f8ca6e39203f2559963f010b71f2c3d85485bb0d",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/arb_candidate.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/arb_candidate.py",
+      "source_sha256": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+      "candidate_sha256": "853612ccf980ac6c40857d7c963342c98167a7fa7cd7b310468f222650226509",
+      "unchanged": false,
+      "authorized_change": true,
+      "canonical_t595_sha256": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+      "baseline_t599_sha256": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625"
+    },
+    {
+      "path": "src/arb_runtime_adapter.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/arb_runtime_adapter.py",
+      "source_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+      "candidate_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/base/create_entrypoint-audited-reference.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/base/create_entrypoint-audited-reference.py",
+      "source_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/base/early_smoke.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/base/early_smoke.py",
+      "source_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "candidate_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/base/head_gate.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/base/head_gate.py",
+      "source_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "candidate_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/base/native_wei.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/base/native_wei.py",
+      "source_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "candidate_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/base/r2_sender.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/base/r2_sender.py",
+      "source_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "candidate_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/base/runtime.bin",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/base/runtime.bin",
+      "source_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "candidate_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/create_entrypoint.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/create_entrypoint.py",
+      "source_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/frozen_bridge.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/frozen_bridge.py",
+      "source_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "candidate_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/frozen_bridge_binding.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/frozen_bridge_binding.py",
+      "source_sha256": "dbe0452de71e0df3e2f1a8a4a460bd9752cbc721ddc8ecc64e1f7805aad02b7c",
+      "candidate_sha256": "dbe0452de71e0df3e2f1a8a4a460bd9752cbc721ddc8ecc64e1f7805aad02b7c",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/head_gate.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/head_gate.py",
+      "source_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "candidate_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/initcode.bin",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/initcode.bin",
+      "source_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "candidate_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/native_ledger_rebuild.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/native_ledger_rebuild.py",
+      "source_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "candidate_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/native_wei.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/native_wei.py",
+      "source_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "candidate_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/r2_sender.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/r2_sender.py",
+      "source_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "candidate_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/r7_batch.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/r7_batch.py",
+      "source_sha256": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc",
+      "candidate_sha256": "97c049bcaebaa2e7c09ab793bb033524ebe234687000dab622fa4cf7946580c0",
+      "unchanged": false,
+      "authorized_change": true,
+      "canonical_t595_sha256": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc",
+      "baseline_t599_sha256": "e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc"
+    },
+    {
+      "path": "src/record_inputs.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/record_inputs.py",
+      "source_sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+      "candidate_sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/runtime.bin",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/runtime.bin",
+      "source_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "candidate_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/sender_primitive.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/sender_primitive.py",
+      "source_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+      "candidate_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tax_scope.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tax_scope.py",
+      "source_sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044",
+      "candidate_sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/offline_cli_entry.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/offline_cli_entry.py",
+      "source_sha256": "221fa392a5d51c261e831c25ca1589c7cad9aae498f28833e8fcd29e5302be80",
+      "candidate_sha256": "221fa392a5d51c261e831c25ca1589c7cad9aae498f28833e8fcd29e5302be80",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/synthetic_scope_support.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/synthetic_scope_support.py",
+      "source_sha256": "41093f8efb37a330b7a62116ea91aee79ec158619fd36bed41ad0ec274874e13",
+      "candidate_sha256": "41093f8efb37a330b7a62116ea91aee79ec158619fd36bed41ad0ec274874e13",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_bridge_integration.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_bridge_integration.py",
+      "source_sha256": "9853cc9d3215b3091cb1da107b4ef76ecb8807ce4f1fc63de8ca11c996836c6a",
+      "candidate_sha256": "9853cc9d3215b3091cb1da107b4ef76ecb8807ce4f1fc63de8ca11c996836c6a",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_runtime_bridge_adapter.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_runtime_bridge_adapter.py",
+      "source_sha256": "34e5385b8afdb767363f317292cd52a1a90ab33df52aa2fde4af0f6c8d663595",
+      "candidate_sha256": "34e5385b8afdb767363f317292cd52a1a90ab33df52aa2fde4af0f6c8d663595",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t500_native_rebase.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t500_native_rebase.py",
+      "source_sha256": "07f6494a730c4a18c090fed7dd121ace0497d78ce417fae7bb20b7890a3fce88",
+      "candidate_sha256": "07f6494a730c4a18c090fed7dd121ace0497d78ce417fae7bb20b7890a3fce88",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t506_r4_policy_and_tightening.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t506_r4_policy_and_tightening.py",
+      "source_sha256": "2984ee9064bd7cabe30ece19f7cf422deccdf32b84293553464a3fe0699f17f8",
+      "candidate_sha256": "2984ee9064bd7cabe30ece19f7cf422deccdf32b84293553464a3fe0699f17f8",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t518_native_loader_authority.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t518_native_loader_authority.py",
+      "source_sha256": "7ab01ee27ff960349363d3aeb5b51818dab5c9f46156a4ba52aa2566744522c8",
+      "candidate_sha256": "7ab01ee27ff960349363d3aeb5b51818dab5c9f46156a4ba52aa2566744522c8",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t538_nonce_authority.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t538_nonce_authority.py",
+      "source_sha256": "a13632aa784d889d518f29e8a7e85d1cf3f0a1f537e8ea528269d6686f3a271f",
+      "candidate_sha256": "a13632aa784d889d518f29e8a7e85d1cf3f0a1f537e8ea528269d6686f3a271f",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t545_two_attempt_serial_sender.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t545_two_attempt_serial_sender.py",
+      "source_sha256": "8d7a250dde722b3c78f87c366ea5414c53ac5174390155727f8ce7a8dd03d097",
+      "candidate_sha256": "8d7a250dde722b3c78f87c366ea5414c53ac5174390155727f8ce7a8dd03d097",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t566_counterexamples.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t566_counterexamples.py",
+      "source_sha256": "daa844b7cf46471fad3b198ac797ad8907da5fd467808244ba672e6f7959cfd4",
+      "candidate_sha256": "daa844b7cf46471fad3b198ac797ad8907da5fd467808244ba672e6f7959cfd4",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t566_r7_contract.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t566_r7_contract.py",
+      "source_sha256": "049df101e7781f12f659926d9ce3712f7542eb1fdb1788d72d719b611b6f7d4e",
+      "candidate_sha256": "049df101e7781f12f659926d9ce3712f7542eb1fdb1788d72d719b611b6f7d4e",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t579_complete_cli.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t579_complete_cli.py",
+      "source_sha256": "ec17b7ddaf9885aed597dd0922368ad20b7b32987e4c860e487f88915acfd5a7",
+      "candidate_sha256": "ec17b7ddaf9885aed597dd0922368ad20b7b32987e4c860e487f88915acfd5a7",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/tests/test_t595_scope.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/src/tests/test_t595_scope.py",
+      "source_sha256": "fb106c27cc0dab559c919fe411c30ac53c131fc80e7de0c6d78b872a49f5b5c2",
+      "candidate_sha256": "fb106c27cc0dab559c919fe411c30ac53c131fc80e7de0c6d78b872a49f5b5c2",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "tools/build_t500_synthetic_fixtures.py",
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t599-t595-final-source-and-t598-dispatch-intake-20261016T203719Z/source/tools/build_t500_synthetic_fixtures.py",
+      "source_sha256": "05eaae0dfeb2579af87ccca8f9daace11ec86c0c6ec6327834d157e7dc0de5e4",
+      "candidate_sha256": "05eaae0dfeb2579af87ccca8f9daace11ec86c0c6ec6327834d157e7dc0de5e4",
+      "unchanged": true,
+      "authorized_change": false
+    },
+    {
+      "path": "src/test_t626_component.py",
+      "source_path": "NEW:T626",
+      "source_sha256": null,
+      "candidate_sha256": "3c5348595649c421700f4d4dc1142f0550fd95b4c3d452140cc1e521ad2ed014",
+      "unchanged": false,
+      "authorized_change": true
+    }
+  ],
+  "frozen_pin_authority": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z/AUTHORITATIVE-FREEZE.json",
+  "frozen_pins": [
+    {
+      "path": "src/base/early_smoke.py",
+      "expected": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "candidate_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "match": true
+    },
+    {
+      "path": "src/base/native_wei.py",
+      "expected": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "candidate_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "match": true
+    },
+    {
+      "path": "src/base/r2_sender.py",
+      "expected": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "candidate_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "match": true
+    },
+    {
+      "path": "src/create_entrypoint.py",
+      "expected": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "match": true
+    },
+    {
+      "path": "src/frozen_bridge.py",
+      "expected": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "candidate_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "match": true
+    },
+    {
+      "path": "src/head_gate.py",
+      "expected": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "candidate_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "match": true
+    },
+    {
+      "path": "src/native_ledger_rebuild.py",
+      "expected": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "candidate_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "match": true
+    },
+    {
+      "path": "src/runtime.bin",
+      "expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "candidate_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "match": true
+    },
+    {
+      "path": "src/sender_primitive.py",
+      "expected": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+      "candidate_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+      "match": true
+    }
+  ],
+  "all_frozen_pins_match": true,
+  "old_codec_reference": {
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/references/arb_candidate-T595-original.py",
+    "sha256": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+    "matches_original_candidate": true,
+    "formal_new_path": "candidate/src/arb_candidate.py",
+    "reference_only": true
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "authoritative_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/SOURCE-MANIFEST-T579-final.json",
+  "candidate_digest": "5159656dc5eea1b381218af1eb2e5da60841924ae98f1b77037056faacbf22ad",
+  "final_source_directory": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/candidate-final-r2",
+  "inherited_SOURCE_MANIFEST_files": "historical provenance only, not T579 source acceptance",
+  "state": "NOT_READY"
+}

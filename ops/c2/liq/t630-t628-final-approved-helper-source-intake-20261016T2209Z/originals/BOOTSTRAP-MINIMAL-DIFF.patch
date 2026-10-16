@@ -1,0 +1,11 @@
+--- T624/bootstrap_first_init.py
++++ T628/bootstrap_first_init.py
+@@ -15,7 +15,7 @@
+     """No provider/command CLI input. Production argv are fixed literals here."""
+     scopes=[]
+     for unit in SCOPES:
+-        r=subprocess.run(['systemctl','show',unit,'--no-pager','--property=LoadState,ActiveState,SubState'],capture_output=True,text=True,check=False)
++        r=subprocess.run(['systemctl','--user','show',unit,'--no-pager','--property=LoadState,ActiveState,SubState'],capture_output=True,text=True,check=False)
+         scopes.append({'unit':unit,'rc':r.returncode,'stdout':r.stdout,'stderr':r.stderr})
+     pids=[]
+     for pid in PIDS:

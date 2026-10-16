@@ -1,0 +1,67 @@
+{
+  "schema": "t626-cursor-bootstrap-design-only/v1",
+  "status": "NOT_READY",
+  "run": "run20261016T210926Z",
+  "producer": {
+    "host": "Ohio",
+    "remote_path": "/home/ubuntu/ohio_research/g31e-20261016T200108Z/runs/20261016T210926Z/nodestate-events.jsonl",
+    "authority": "T615 snapshot-manifest metadata only; not a fresh producer filesystem read",
+    "live_inode": "NOT_READ",
+    "live_size_bytes": "NOT_READ",
+    "live_line_count": "NOT_READ",
+    "live_prefix_sha256": "NOT_READ",
+    "live_line_boundary_offset_bytes": "NOT_READ",
+    "live_boot_id": "NOT_READ",
+    "live_original_mono_ns": "NOT_READ",
+    "live_start_offset_bytes": "NOT_READ"
+  },
+  "archived_snapshot_reference_only": {
+    "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t615-g31e-c1-real-event-first10-intake-20261016T212158Z/originals/nodestate-events.jsonl.raw",
+    "bytes": 10972066,
+    "lines": 6671,
+    "sha256": "dfea1b7cfe4157d85647b93487404a9ae95bcea21d88f17349de5b9cef4b98ba",
+    "may_substitute_for_live_inode_or_prefix": false,
+    "T615_event_line_3032_sha256": "41edcf124a6a0ca074645ec4d1f4166de56aefdeed86080e959e9beba9af0011",
+    "event_monotonic_and_boot_rebinding": "NOT_READ against current producer inode; archived event metadata must not be presented as current binding"
+  },
+  "cursor_preapproval": {
+    "required_fields": [
+      "producer path",
+      "inode/device identity",
+      "run id",
+      "boot id",
+      "original producer monotonic ns",
+      "start offset",
+      "preceding LF boundary proof",
+      "prefix byte length",
+      "prefix SHA-256",
+      "prefix line count",
+      "explicit disposition for every would-send row in prefix",
+      "cursor issuer/review identity and timestamp"
+    ],
+    "startup_check": "open pinned file without following symlinks; fstat identity must match; hash exactly prefix bytes; require offset at beginning or immediately after LF; verify prefix rows and their disposition; any mismatch, torn line, malformed row, missing row disposition, inode replacement, truncation, or hash mismatch exits closed",
+    "stale_prefix_rule": "Never silently skip. A reviewed cursor may advance only across a byte-exact, line-complete prefix whose eligible would-send rows are proven already consumed/terminal by bound journal/ledger evidence or classified as non-action; otherwise the run stays NOT_READY. Current CLI has no cursor support; adding it requires separate review/implementation.",
+    "freshness_rule": "Use each new record original same-boot monotonic value and producer boot id; keep 300 ms from original construction through pre-sign. Do not reset/replace mono, restart age at cursor, or drop lock-wait duration."
+  },
+  "bootstrap": {
+    "policy": "One independently reviewed genesis action while holding the approved wallet lock; use the existing NativeWeiLedger.initialize/BootstrapProof path only after the reviewed proof, current latest/pending nonce observation, and lock identity are bound. Then readonly sender CLI consumes the established ledger. No automatic genesis on each missing-file run; never extend or recreate an existing ledger.",
+    "this_task": "plan only; no ledger, proof, lock, or RPC created/read",
+    "argv_draft_not_executable": "<T1K-reviewed-bootstrap-cli> --mode initialize-genesis-once --proof-dir <reviewed-proof-dir> --ledger <approved-native-ledger-path> --lock <approved-wallet-lock-path> --expected-owner <reviewed-owner> --expected-chain-id <reviewed-chain-id> --expected-ledger-sha256 <NOT_APPLICABLE_ONLY_IF_ABSENT> --output <OUT-bootstrap-audit.json>",
+    "execution_condition": "The bootstrap CLI and exact config binding must be separately reviewed; run once under wallet lock; fail if ledger exists, lock identity differs, proof stale, latest/pending mismatch, or signer/key/submit path is reachable."
+  },
+  "formal_readonly_cli_argv_draft_not_currently_runnable": [
+    "python3 src/arb_candidate.py",
+    "--mode readonly",
+    "--config <reviewed-runtime-config.json>",
+    "--evidence-manifest <reviewed-evidence-manifest.json>",
+    "--journal <run-bound-nodestate-events.jsonl>",
+    "--inputs <reviewed-inputs.json>",
+    "--producer-journal <run-bound-nodestate-would-send-journal.jsonl>",
+    "--output <new-OUT-readonly-result.jsonl>",
+    "--extension-ledger <existing-reviewed-extension-ledger.jsonl>",
+    "--wallet-lock <existing-reviewed-wallet-lock>",
+    "--final-level1-record <reviewed-level1-record.json>",
+    "--cursor <reviewed-run-cursor.json> (future flag; parser currently does not accept it)"
+  ],
+  "deployment_trace_tax_rpc": "等真实trace另定接口；本组件不改变税scope或RPC接口。四项REJECT维持，不因本组件消除。"
+}

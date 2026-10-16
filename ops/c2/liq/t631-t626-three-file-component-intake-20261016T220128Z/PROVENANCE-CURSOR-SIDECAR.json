@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "role": "provenance correction and cursor semantics sidecar only",
+  "old_plan_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t626-t595-f001-purev3-component-20261016T215004Z/evidence/CURSOR-BOOTSTRAP-PLAN-T626.json",
+  "old_plan_sha256": "3a81926e801ce674e208b7c545e1c8d53412e6293e767b33828a05248ab2ba92",
+  "old_plan_unchanged": true,
+  "incorrect_archive_reference": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t615-g31e-c1-real-event-first10-intake-20261016T212158Z/originals/nodestate-events.jsonl.raw",
+  "incorrect_archive_reference_exists_now": false,
+  "correct_event_original_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/t598-r2-cutover-20261016T2107Z/would-send-captures-002/event-line-3032-sha256-41edcf124a6a0ca074645ec4d1f4166de56aefdeed86080e959e9beba9af0011.jsonl",
+  "correct_event_sha256": "41edcf124a6a0ca074645ec4d1f4166de56aefdeed86080e959e9beba9af0011",
+  "event_calldata_sha256": "749f755ad4969860df6b57e6d8aad7fc43a7bf9e4e270aadac9376fab5469d12",
+  "event_calldata_bytes": 1540,
+  "fixture_byte_equal": true,
+  "prefix_disposition": "启动前未尝试/排除；不标记settled/已消费/已上链",
+  "live_cursor_identity": "inode/device/prefix/line boundary/current boot/original mono必须运行时只读核验；本任务未读取",
+  "future_cursor_art_binding": "不把尚未存在的未来cursor/recordSHA/mono逐件预塞唯一ART；只冻结经审规则，实现另审",
+  "existing_native_ledger": "既有原生账本不创建、不重建；一次性扩展genesis衔接仍仅方案，未获执行许可",
+  "scope": "COMPONENT_ACCEPT_ONLY; NOT_FULLCHAIN_ACCEPT; NO_FINANCIAL_PERMISSION",
+  "unchanged_blockers": [
+    "production tax scope reachability",
+    "real RPC fact versus adjudication metadata",
+    "eth_simulate parent-state semantics",
+    "formal cursor and bootstrap implementation/review"
+  ]
+}
