@@ -1,0 +1,1 @@
+Gas-code component and truthful provenance only. Overall T483 entrypoint REJECT is unchanged. This is not the final independent_review role, terminal append approval, live readiness, or a consumed production qualification. A separate metadata-only independent check is pending.
