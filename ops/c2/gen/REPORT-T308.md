@@ -10,3 +10,5 @@
 - 已逐项写资金20/30/50日gas、350累计、40余额、10净亏/10回滚或日回滚>$1/UNKNOWN一次停、P7频率/深度/净利40%/minProfit、3/6/30、公共1rps/2400h、paid日1.9M/.57/月10/50-80/累计7报8停、各方法帽、publicnode ban与4xx/429停，全部继承不reset；本阶段真实gas=0。
 - 技术未齐明确前置：provider/生产CLI注入/精确argv、当前fresh source/epoch/同B全证、19多feed round、真实S0引用、物理source-audit、最终资格/真实全路径/完整预算。历史30/30与11单feed均不冒准入PASS。原件副本 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t308-morning-draft-r2zeobar。
 - 0新RPC/paid/key/生产；不交用户、不派钱码实施。一级逐SHA审后再按其裁定推进，登记 2026-10-16T03:33:47.604713+00:00。
+
+T309终审更新：一级03:35Z审可交用户/确认gen<=35行接线，原文06355eef…未改；用户本人贴前不执行任何部分，当前没有本人贴出证据。实时源停→影子大概率BLOCKED，observer恢复另需用户决定。

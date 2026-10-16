@@ -77,3 +77,5 @@ T305：T304超时只脚本，root机械运行后原件事实收：30市场12prox
 T307一级T305裁定：scale语义项已接受并收敛，不再列未决；映射表SCHEME-A-FIELD-MAPPING-CN.md明确官方单常量重复绑定/禁独立乘数，未来t2运算前须改约定。19多feed UNKNOWN/11单feed补当前全证再判，30当前资格未过。unsigned provider草案T306交一级审后并入晨间用户在t2-c112本人原文；不代批不执行，其余运行前置保留。
 
 T308晨间草稿已由c2-gen统一起草交一级逐SHA审，路径base-morning-merged-t308-20261016/USER-PASTE.txt。provider/CLI及当前资格尚未齐，显式硬前置；只申请窄写码+自闸后隔离record-only，不开LIVE/不重启旧S0/continuous/observer。新24RPC/30min小窗为待审申请，不沿用旧消费窗口/不reset账；没有当前全路径trace不启动。所有技术阻断未被文稿消除。
+
+T309：T308原文06355eef…一级03:35Z终审可交用户/确认gen接线，原文保持字节。尚无本人在t2-c112贴出依据，不执行其任何部分。晨报必须提示observer/continuous已停，实时源不新鲜即BLOCKED，影子大概率无法启动；恢复付费observer由用户另定。24新小窗仍先trace/一级审上界，不因草稿终审自动发RPC。
