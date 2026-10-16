@@ -1,5 +1,5 @@
 {
-  "status": "DRAFT_NOT_RUNNABLE_TOOLS_BINDING_PENDING",
+  "status": "APPROVED_T1I_0650_AND_STARTED_T340_065243",
   "utc": "2026-10-16T06:38:37.981532+00:00",
   "source_commit": "586e587e6f94e081037711d6e1a21a79102ac11a",
   "package": "/home/ubuntu/base/c112/staging/observer-t335-20261016T063356Z/package",
@@ -47,7 +47,7 @@
     "total_usd": "0.005256"
   },
   "evidence": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t335-target-0rpc-4pmr3dn2",
-  "next": "T337 START/ENTRY binding proposal + nonauthor and target0RPC + primary review before run",
+  "next": "15min observation pending T340; resident WATCH continues",
   "protected_s0": 3696337,
   "budget": {
     "daily_cu": 1900000,

@@ -1,0 +1,11 @@
+[DONE] T340 四项真机0RPC全过，按一级06:50放行已起跑；15min观察进行中，未冒称最终PASS
+- 一级实时消息/INBOX06:50明确T337逐行high审ACCEPT且四项全过即可按T313/05:30/瞬时规则起跑。实际核验UTC06:52:27、START UTC06:52:43在放行之后，原始消息/时间戳保存，不用估时替代。
+- PRECHECK.exit0；manifest1db6aea99c8537ab5b4e690e2b318cda081a44d5638b7232ebe2ef44671054a0+20源全实hash同；cursor52669902/SHA3afefdbb与gaps10前缀3158B/SHA9b6e051b同START常量；三工具同目录各SHA22c80d09/3bbe25f2/d356；load_selfcheck --instantiate exit0，拒offline参数64、旧停机HB_STALE为预期。0RPC/key/生产写，审计空。
+- 工具目录/home/ubuntu/base/c112/staging/observer-t340-tools-20261016T065146Z；源包observer-t335-20261016T063356Z/package；运行证据/home/ubuntu/base/c112/staging/observer-t340-run-20261016T065146Z。START-INTENT与stdout/exit0/START_OK、READY、STARTED原件齐。
+- observer PID2348048/starttime39449342；watch PID2348045；child argvSHAe0e375ddfc95f00709010be879038499663ce9958821d33412cfbe8b620d6b64。实际new package/GENe2b，不跑旧d6bd；WATCH原字节d356由ENTRY先SHA+旧argv全结构验证才仅重绑定路径。
+- 旧cursor52669902→fresh paid head52672108−21=52672087；新增[52669903,52672087]2185块 UNOBSERVED_STOPPED_20261016_RESTART/UNBACKFILLED_GAP，先备份、gaps10→11，不删/回滚旧缺口。
+- 06:53:31实查两进程活/S03696337原样，stderr空、cursor52672129、HB06:53:21/自报lag6；旧publicnode active_endpoint是legacy标签，不用其作实际RPC出处。monitor001实际物理尾12条全drpc_paid/200/429False（三批准方法），不声称覆盖此前所有外联。
+- 06:55:50独立付费链头抽样head52672201/cursor52672198/真实lag3；HB06:55:45；账seq1586；day3940CU/累计$0.006432。本轮新费需扣启动前$0.005256再结，不把历史$0.005256当本轮花费。
+- 根已前台保活15min只读监视 retained40307，按启动时间06:52:43计算截止约07:07:43，不顺延；每30s本地独立原件，最多3次额外paid head(加START最多4)，均经冻结router记原账/先核精确pid/argv。常驻WATCH不随monitor退出。monitor只读，不自动重启或人工停机。
+- 终止条件仍HB>30/GraphQL首错4xx429CF/预算$8/paused物理发包/进程异常；lag真实抽样报告，持续>150>5min报一级不停；S1独立3/6/30仍闭。瞬时网络错>=10min同argv手动<=3/day权限只用于符合原因时，当前不触发。
+- 本地全原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t340-approved-restart-nlt5new3；15min结果未收前只能称启动与初步跟链成功，不称持续稳定PASS。

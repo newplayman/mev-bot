@@ -564,3 +564,9 @@
 
 - T336 [DONE-AUTHOR-REVIEW-PENDING] 2026-10-16T06:43:01.157904+00:00 luna tier2-attempt2实389s/exit0，0a3f829c1/gen503b；_verify_samples与0e2源45行逐字同/2415，13exit0/stderr244预期。WT两未跟踪报告保留，不称clean。
 - T338 [IN-PROGRESS] 2026-10-16T06:43:01.157904+00:00 GraphQL非作者review2/tier1/agy2/gemini-3.8-flash/effort high/attempt2 PID41618 retained87382 600s；最终delta/3raw/0RPC/无业务修改，不混T330。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t338-graphql-final-independent-46o4ippd
+
+- T337 [DONE-ACCEPTED-T1I] 2026-10-16T06:58:02.960195+00:00 luna34896实671.47s，START22c/ENTRY3bb/WATCHd356；一级06:50逐行high ACCEPT，target四核通过后T340已启。
+- T339 [SUPERSEDED-NOT-QUALITY-FAILURE] 2026-10-16T06:58:02.960195+00:00 54168已因一级非作者high审覆盖TERM，27.19s回执/原件保留。
+- T340 [RUNNING-FIRST15-PENDING] 2026-10-16T06:58:02.960195+00:00 06:52:27四核0RPC PASS，06:52:43 observer2348048/watch2348045 start；cursor52672087/gaps11；15min monitor retained40307截止07:07:43，不自动重启；06:55:50真lag3。
+- T338 [DONE-FINAL-REVIEW2] 2026-10-16T06:58:02.960195+00:00 41618实554.81s/书面ACCEPT，3raw/源45行逐字/13exit核齐，GraphQL独立离线收口详T341，不热换。
+- T341 [DONE-OFFLINE-SCOPE-ONLY] 2026-10-16T06:58:02.960195+00:00 0a3f829c1/gen503b GraphQL原范围两审收口，组合e2b未实现，不称生产资格。
