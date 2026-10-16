@@ -561,3 +561,6 @@
 - T334 [REJECT-SCOPE-ACCEPT-RAW] 2026-10-16T06:38:37.981532+00:00 16924实521.67s，4ef新增采样数量检查需恢复0e2；13绿/预期stderr244误判工具项另列。
 - T336 [IN-PROGRESS] 2026-10-16T06:38:37.981532+00:00 tier2/codex/gpt-6-luna/effort xhigh/attempt2 PID30744 retained30577 1200s，GraphQL仅恢复5行/指定13，不生产。
 - T337 [IN-PROGRESS] 2026-10-16T06:38:37.981532+00:00 新prestart绑定工具deployment例外tier2/codex/gpt-6-luna/effort xhigh/attempt1 PID34896 retained37839 1200s，ENTRY仅路径提案，待一级核准，不起跑。
+
+- T336 [DONE-AUTHOR-REVIEW-PENDING] 2026-10-16T06:43:01.157904+00:00 luna tier2-attempt2实389s/exit0，0a3f829c1/gen503b；_verify_samples与0e2源45行逐字同/2415，13exit0/stderr244预期。WT两未跟踪报告保留，不称clean。
+- T338 [IN-PROGRESS] 2026-10-16T06:43:01.157904+00:00 GraphQL非作者review2/tier1/agy2/gemini-3.8-flash/effort high/attempt2 PID41618 retained87382 600s；最终delta/3raw/0RPC/无业务修改，不混T330。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t338-graphql-final-independent-46o4ippd
