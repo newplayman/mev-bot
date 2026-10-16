@@ -138,3 +138,10 @@
 > 用户原话："同意：T386 剩余 21 项由 c2-liq 拆成 3–4 个窄单，继续用 codex luna xhigh 执行（各自重新计次），一级只读做 A 类独审。"
 - 背景：sign/send 代码按阶梯 v3 在 codex luna xhigh 两次不达标后本应升一级 sonnet 子代理，但 Claude 写真实签名/发送代码会被安全审核拦（10/16 POSTHOC 派单亦被拦）。
 - 本次适用：T386 阶段 D 剩余缺口拆窄单续用 codex luna xhigh，各单重新计次；一级只读做 A 类独审，不写码。同类情形（签名/发送/资金路径代码）先报一级，由一级报用户定，不自动升 Claude 子代理。
+
+## 用户决定（2026-10-16T08:55Z，一级 T1I 会话）：主线改为"RH 普通池第一单"（采纳 Fable 评审）
+> 用户原话："采纳 Fable 计划：普通池第一单为主线，按 C 表冻结，v3.1d 缩为税闸+内存+放宽截断+跳池，加 POSTHOC-lite，小额批量授权原文由 c2 起草一级审后给我贴；节点裁决推到 10/19。改派完、v3.1d 交回后写交接并干净关闭。"
+- 依据：`docs/onchain-research/ADVISOR_REPLY_20261016_FABLE_FIRST_PROFIT_CN.md`（B 计划步 0–4 + C 冻结表），一级自审 `REVIEW_20261016_T1I_FIRST_PROFIT_CN.md` 中"转 hook 主线"的建议作废（口径错位：hook $254.66 为仿真口径，保守口径 $35–73/天）。
+- 主线：已部署 ArbExecutorV3 0xfa63…9abe + v3.1d 影子（284 池）→ POSTHOC-lite → 最小 sender（复用 smoke 已审 Python rh_official 发送路径）→ 用户贴小额批量授权（≤20 笔真实套利尝试 + 探针落位，日 gas ≤$2，R2 窗口内）。
+- 冻结（C 表）：阶段 D 的 D2–D4（D1 保留）、v3.1e、POSTHOC 完整版（保留 lite）、v3.1 尾延迟/搜索优化、HOOK-M2 后续（S4 合约原型/逐 hook 建模）至步 3 出结果、Base record-only 影子门闸。
+- **节点裁决推迟到 2026-10-19**（原 10/17），判据改为影子 would-send/天 + 20 笔真实尝试结果与落位分布。
