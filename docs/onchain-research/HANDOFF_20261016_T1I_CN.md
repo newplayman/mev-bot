@@ -118,6 +118,28 @@
 
 ---
 
-## 7. 干净关闭记录（本会话交出时填）
+## 7. 干净关闭记录（2026-10-16T09:50Z 实核）
 
-见交出时追加（监控/cron/子代理/临时进程停止清单、未动的生产进程清单）。
+**已停（本会话起的全部监控/定时/子代理，`pgrep` 实核残留为 NONE）**：
+- 告警巡检 `patrol-wrap.sh`/`t2-patrol`：会话中途自然退出，未再重挂（交出前刻意不挂，避免 T1J 重挂时重复）。
+- 一级监控 `t1-watch.sh`：最后一次（起点 6749）已自然退出。
+- 新鲜度看门狗 `fresh_watch_noc112.sh`（PID 28135）、额度监控 `quota-watch.sh 85`（PID 28140）：一级主动 TaskStop 停止。
+- Monitor（alerts.jsonl 事件流，30 min 到期）：已过期，未重挂。
+- cron health_tick（job 35d85374，:17/:47）：**已删除**，`CronList` 返回 No scheduled jobs。
+- 一级子代理：v3.1 系列（af0b1c65，v3.1b/c/d 全部交付结束）、Base WATCH v2（a85ec1dd，已交付）、POSTHOC 第三档（a4db69aa，因安全分类器中断派单被一级 TaskStop）。`ListAgents` 的 Subagents 列表为空。
+
+**未动（T1J 不要误以为已停）**：
+- 转发器 `t2-relay` **PID 89640**（保持运行）。
+- 5 个 tmux 会话：c2-liq / c2-gen / c2-nevm / t2-liq / t2-c112，**含正在执行用户新授权段的 t2-liq**。各 c2 线自派的执行器（T426 已停；POSTHOC-lite R2 93998、最小 sender R2 1941、税证相关、c2-nevm V4 占比 74883 等）继续在跑。
+- 实盘机 18.188.1.151：S0 管线 **3696337** 在跑（只读观察，无 key/sign/live 参数）。
+- 生产账本 `/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl` **5 行原样**（含 seq3 reserve 9360000000000 wei / seq4 unknown terminal=false）；生产钱包锁 `probe-wallet.lock` 未动；**一级全程未向生产账本写入任何事件**。
+- 节点 / AMD / U26D 上的生产进程、各线 INBOX/TASKS 文件。
+
+**已自停、按决定不重启（非本会话停的）**：
+- R4 Python 影子 1665321（06:55Z RESPONSE_TOO_LARGE 自停）。
+- v3.1c 影子 2370921（07:41Z load 三连超限自停，等 v3.1d）。
+- Base 付费 observer 2348048 / WATCH 2348045（08:01:42Z PAID_DISABLED 自停；方案 (a) 未部署且超已批范围 → 按二选一决定不重启，省 $0.57/天）。
+
+**本会话一级本人新增/修改（均已提交 ART）**：本交接；`REVIEW_20261016_T1I_FIRST_PROFIT_CN.md`（自审，其"转 hook 主线"建议已被用户决定作废）；`ADVISOR_REPLY_20261016_FABLE_FIRST_PROFIT_CN.md`（Fable 评审，从其工作树复制进 ART）；`ops/c2/PROTOCOL_C2_CN.md` 三节（二级模型 / 签名发送阶梯例外 / 主线改普通池第一单）；`ops/c2/bin/c2`（BOOT 文案指向阶梯 v3）；`ops/c2/bin/t1_level1_smoke_verify.py`（清单条数改读请求值）；`reviews/T1-SMOKE-LEVEL1-T413-*`（18 键 level1）、`reviews/T1-SMOKE-FINAL-GATE5-*`（gate5 终审）、`reviews/T1-NEWSCOPE-DRAFT-REVIEW-*`（新授权草稿审）；三线 INBOX 末节裁决；记忆文件若干。
+
+**交出时关键 SHA / 提交**：ART tip 见 `git log -1`（本交接最后一次提交）；18 键 level1 `685dfe777`、gate5 终审 `01b2e7353`、新授权草稿审 `deca2242c`、用户贴 A 记录 `4e516e92d`、v3.1d 接收 `cddc3ffcb`。
