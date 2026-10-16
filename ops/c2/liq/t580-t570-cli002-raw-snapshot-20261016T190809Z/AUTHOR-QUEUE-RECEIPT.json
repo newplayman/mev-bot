@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a1461d-b352-76c0-867e-c1e749986d58 for thread 01a14581-5449-7893-a54c-5565e43091a4.\n",
+  "stderr": "",
+  "message": "T1K最新T570验收口径：CLI002当前36NODESTATE候选/36journal应逐SHA匹配，不把writer全部written181与候选36对比。drop3保留，需核全为非候选，附录C1没有总drop=0门；不要为此扩队列/改搜索或额外生产动作。C2已保全16份CLI原件 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z manifest80c457f539427a2d495909f5f6e0ab627e8b9e4f0f53ffb5844e7780ab167590。见v2.json自报checks全true/PASS但verification-v2.rc仍3，请最终报告如实解释，用修正候选口径另出校验版本不改旧rc。完整raw/events/journal/summary/strace/原stdout+最终新源与ARM包SHA都须齐，再非作者审，不据摘要重启。LC-B DOWN不重启。仅修验收口径不扩大功能；正式NODESTATE字段9项/原SHA/真实mono boot/0提交仍须实物证。",
+  "delivered_confirmed": false
+}
