@@ -1,0 +1,32 @@
+{
+  "task": "T398",
+  "shadow_pid": 2370921,
+  "start_utc": "2026-10-16T07:28:31.215Z",
+  "actual_start_argv": [
+    "tmux",
+    "new-session",
+    "-d",
+    "-s",
+    "c2liq-g31c-20261016T070248Z",
+    "env",
+    "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+    "bash",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/bin/start-live-shadow.sh"
+  ],
+  "expected_prepared_sha256": "d2b345a76269421ce0c39df583fb3156cd819137c868c89658b092bf2d4834bf",
+  "six_hour_expected_utc": "2026-10-16T13:28:28.207963+00:00",
+  "monitor_pid": 89566,
+  "guard_pid": 92369,
+  "first5min_snapshot": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t398-v31c-live-20261016T072825Z/FIRST5MIN-20261016T073029Z.json",
+  "last_snapshot_utc": "2026-10-16T07:33:37.149432+00:00",
+  "connections": {
+    "9642": 1,
+    "8548": 1
+  },
+  "submit": "0 observed through event streams, no real sender in binary",
+  "would_send_profit": "UNVERIFIED_NOT_COUNTED",
+  "mode": "shadow",
+  "config_fullexec": 0,
+  "config_require_eligible": 0,
+  "no_automatic_restart": true
+}

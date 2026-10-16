@@ -1,0 +1,126 @@
+{
+  "utc": "2026-10-16T07:30:27.174476+00:00",
+  "pid": 2370921,
+  "alive": true,
+  "elapsed_s": 120.79485893249512,
+  "connections": {
+    "9642": 1,
+    "8548": 1
+  },
+  "rss_kb": 128720,
+  "load1": 1.3095703125,
+  "counts": {
+    "parse_errors": 0,
+    "headlag_PAIRED": 1148,
+    "headlag_number_check:OFFSET_UNKNOWN": 1148,
+    "headlag_UNKNOWN": 1090,
+    "headlag_number_check:NA": 1090,
+    "headlag_unknown_or_unpaired": 1090,
+    "node_events": 1148,
+    "node_outcome:NODESTATE_FAIL_CLOSED_PRE_SIGN": 1137,
+    "node_reason:discovery_truncated": 240,
+    "node_discovery_rows": 336,
+    "node_truncated": 307,
+    "node_deadline_hit": 306,
+    "node_quote_point_cap_hit": 0,
+    "node_touched_pool_cap_hit": 0,
+    "node_candidates_found": 67,
+    "node_reason:exec_sim_revert:MIN_OUT": 67,
+    "node_truncated_with_candidates": 67,
+    "node_reason:no_dirty_universe_pool_in_receipts": 801,
+    "node_reason:discovery_success": 28,
+    "node_outcome:NODESTATE_UNKNOWN": 11,
+    "node_reason:batch_invalid:all_pools_unreadable:Some((78, \"too_many_ticks:579>512\"))": 6,
+    "node_reason:discovery_unknown:state_range_incomplete": 1,
+    "node_reason:batch_invalid:all_pools_unreadable:Some((78, \"too_many_ticks:578>512\"))": 5
+  },
+  "metrics": {
+    "feed_to_newheads": {
+      "n": 1148,
+      "p50_ms": -0.23,
+      "p90_ms": -0.17,
+      "p99_ms": 2.4,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_search": {
+      "n": 336,
+      "p50_ms": 0.8,
+      "p90_ms": 0.8,
+      "p99_ms": 1.03,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_build": {
+      "n": 336,
+      "p50_ms": 0.45,
+      "p90_ms": 0.48,
+      "p99_ms": 0.67,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "nodestate_batch_rtt": {
+      "n": 297,
+      "p50_ms": 6.44,
+      "p90_ms": 14.77,
+      "p99_ms": 332.0,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "head_to_batch_done": {
+      "n": 1137,
+      "p50_ms": 1.96,
+      "p90_ms": 13.95,
+      "p99_ms": 247.0,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "nodestate_head_to_end": {
+      "n": 1148,
+      "p50_ms": 2.03,
+      "p90_ms": 24.86,
+      "p99_ms": 247.0,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_exec_sim": {
+      "n": 67,
+      "p50_ms": 32.52,
+      "p90_ms": 51.11,
+      "p99_ms": 68.46,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    }
+  },
+  "audit_rolling_hour": {
+    "valid_MATCH_or_DIFF_n": 0,
+    "diff": 0,
+    "fraction": null,
+    "unknown_cumulative": 0,
+    "time_source": "monitor receipt time; ingestion caught-up guard for rate stop"
+  },
+  "fullexec_unreliable_reasons": [],
+  "sample_caught_up": true,
+  "offsets": {
+    "events.jsonl": 0,
+    "audits.jsonl": 0,
+    "headlag.jsonl": 821018,
+    "nodestate-events.jsonl": 1567737,
+    "compare.jsonl": 0,
+    "rollup.jsonl": 0
+  },
+  "file_sizes": {
+    "events.jsonl": 0,
+    "audits.jsonl": 0,
+    "headlag.jsonl": 821018,
+    "nodestate-events.jsonl": 1567737,
+    "compare.jsonl": 0,
+    "rollup.jsonl": 0
+  },
+  "nodews_permanent_stop": false,
+  "summary": null,
+  "universe_loaded": 284,
+  "universe_v2": 33,
+  "universe_v3": 251,
+  "would_send_per_day": "research count only; POSTHOC required; no realized profit",
+  "max_rss_kb": 128720,
+  "max_load1": 1.3095703125,
+  "cpu_percent": 8.0,
+  "slot0_tick_counter_scope": "per-path diagnostic occurrences; do not sum duplicated reason paths",
+  "quantile_scope": "all-window histogram10us/1ms; sample n retained; no stub network zeros",
+  "headlag_scope": "same-process monotonic hash-paired; number_check breakdown separate; not official-sequencer latency",
+  "lead_scope": "all completion lead includes NEITHER/fail-closed; both_candidate/both_would separate, null when n=0"
+}

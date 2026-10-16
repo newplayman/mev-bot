@@ -1342,3 +1342,5 @@
 - 2026-10-16T07:25:12.102554+00:00 T396：T382最终778清单本地249+AMD529根0差，strict binder组件收/自然execution UNKNOWN，来源路径元数据缺口留原，新spec不升Sonnet。
 
 - 2026-10-16T07:25:12.102554+00:00 T397：T392实际Ohio N89894864五布局10V3+5V2 getter/布局逐字段全同，根39pin/55RPC id0差；fresh资源07:23:46 load.31/avail3010M/WS0/健康age.476s，六包+三数据SHA同，BASE48/UDS96/0700，PREPARED未执行→交一级批起；6h首报加slot0_tick_inconsistent_with_sqrt。
+
+- 2026-10-16T07:34:47.232915+00:00 T398：一级07:27准PREPAREDd2b345a7原argv，v31c实盘07:28:31/PID2370921/run20261016T072831Z，9642/8548各1/284池/submit0，1148head首报5min内已交，RSS128720K/load1.31/would0/67MIN_OUT；监护89566+退出92369至6h首报约13:28Z，不自动重启，不计利润。已知PID仅目标三端口，0真实key/无官方feed。REPORT-T398。

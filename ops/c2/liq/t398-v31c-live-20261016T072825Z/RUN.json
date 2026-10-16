@@ -1,0 +1,26 @@
+{
+  "task": "T398",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31c-approved-live-20261016T072825Z",
+  "evidence": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t398-v31c-live-20261016T072825Z",
+  "base": "/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+  "prepared_argv": [
+    "tmux",
+    "new-session",
+    "-d",
+    "-s",
+    "c2liq-g31c-20261016T070248Z",
+    "env",
+    "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31c-20261016T070248Z",
+    "bash",
+    "/home/ubuntu/ohio_research/g31c-20261016T070248Z/bin/start-live-shadow.sh"
+  ],
+  "prepared_sha256": "d2b345a76269421ce0c39df583fb3156cd819137c868c89658b092bf2d4834bf",
+  "authority": "T1I 2026-10-16T07:27Z explicit approval in current user message",
+  "state": "START_COMMAND_EXECUTED",
+  "returncode": 0,
+  "start_utc": "2026-10-16T07:28:28.207963+00:00",
+  "start_epoch": 1792135708.207963,
+  "pid": 2370921,
+  "workdir": "/home/ubuntu/ohio_research/g31c-20261016T070248Z/runs/20261016T072831Z",
+  "stamp": "20261016T072825Z"
+}
