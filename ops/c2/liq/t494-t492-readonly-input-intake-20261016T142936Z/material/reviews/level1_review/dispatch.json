@@ -1,0 +1,18 @@
+{
+ "schema": "rh-t1-level1-dispatch/v1",
+ "label": "RH-SMOKE-LEVEL1-REVIEW-T491-NEWRID",
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "reviewer_uuid": "67dbd492-8304-42be-a0a9-613acd43382b",
+ "executor_pid": 73503,
+ "executor_output_path": "level1-verify.json",
+ "executor_output_sha256": "dbb88f2a6ddd47a0f4569b511baf7c882c173622ff197c03e146d5b24aee3128",
+ "request_package": "ops/c2/liq/rh-smoke-t488-t1-newrid-review-request-20261016T135825Z",
+ "request_package_sha256": {
+  "EXPECTED-BINDINGS.json": "f388125677d0d7ff0e39c7118ac7b256d5f4ad0f886d86b374be2f8d9ba3a8b4",
+  "INDEPENDENT-COMMITTED.json": "623a719d677a95f3a1047d250963b775dbc876540cb388aaec1d70ec70c258b9",
+  "REQUEST.md": "9b596f0032164b2c5d1dba84334cd4c309df7e0fba0ebbc9094b0f5e9fd7ef9f",
+  "LOCKED-RECONCILIATION-PLAN.md": "624ef36c4afc9e8bc83b22f38388493a20188647befaa3074a8f43adf7bb2061"
+ },
+ "requested_by": "c2-liq T491",
+ "verifier": "ops/c2/bin/t1_level1_smoke_verify.py sha256=add6b25d5aec9b6241c05837dc0e93e2f4646b0a39a00cd312215758b630b586 (read-only, no network, no key; entries 410)"
+}

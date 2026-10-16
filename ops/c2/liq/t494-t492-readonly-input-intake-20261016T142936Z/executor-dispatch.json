@@ -1,0 +1,18 @@
+{
+  "task": "T492",
+  "business_task": "SMOKE dual-role qualification and post-append readonly inputs assembly",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t492-readonly-assembly-20261016T140535Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t492-readonly-assembly-20261016T140535Z/evidence-t492-20261016T140535Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t492-smoke-dualrole-readonly-assembly-20261016T140535Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T492-SMOKE-DUALROLE-READONLY-ASSEMBLY-20261016T140535Z.md",
+  "spec_sha256": "1c00f136006ce635b7afcef5f344613be1d21a0ee8899b7a8ec82ea0a508dd6b",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t492-smoke-dualrole-readonly-assembly-20261016T140535Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 79198,
+  "start_utc": "2026-10-16T14:05:38.815813+00:00"
+}

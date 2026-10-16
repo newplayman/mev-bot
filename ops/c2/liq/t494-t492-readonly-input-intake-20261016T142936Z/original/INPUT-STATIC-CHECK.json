@@ -1,0 +1,100 @@
+{
+  "status": "READY_FOR_T1J_READONLY_ARGV_REVIEW",
+  "base": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z",
+  "utc": "2026-10-16T14:20:44.455914+00:00",
+  "inventory_files": 476,
+  "git_objects": 24,
+  "qualification": {
+    "state": "ACCEPT",
+    "reasons": [],
+    "provenance": [
+      {
+        "art_git_commit": "935ea7dfe6550e514d96cd380af78b0b2166a09e",
+        "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-T488-FINAL62C-20261016T135645Z/review.json",
+        "review_sha256": "13d810e4926ab00de5ccdcce920770ed772df3350caf29936b38409792a29a24",
+        "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 56327,
+        "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/reviews/independent_review/dispatch.json",
+        "executor_dispatch_sha256": "c59f66f7ba5ece7fd983fef324a0ee5de989dda1fd2d2ecebcb4de0edd41c8f0",
+        "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/reviews/independent_review/executor-output.json",
+        "executor_output_sha256": "665bb40c5bd60b3cb3f399b162742b2bf9825c25e8cb0a208a461d3cf6692411"
+      },
+      {
+        "art_git_commit": "9865cd13722162b1a3ff3edeb05aa12c3a9f73aa",
+        "art_review_path": "ops/c2/liq/reviews/T1J-SMOKE-LEVEL1-NEWRID-20261016T135954Z/review.json",
+        "review_sha256": "fb20b3377966b880227a18c5338c839735d6f8def700bba992af24690d930f39",
+        "reviewer_uuid": "67dbd492-8304-42be-a0a9-613acd43382b",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 73503,
+        "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/reviews/level1_review/dispatch.json",
+        "executor_dispatch_sha256": "c25ad9d04b0b0f09917582ea49225d17d2920f99bb15ef82cc231caa970bc9cc",
+        "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/reviews/level1_review/level1-verify.json",
+        "executor_output_sha256": "dbb88f2a6ddd47a0f4569b511baf7c882c173622ff197c03e146d5b24aee3128"
+      }
+    ]
+  },
+  "gas_review_provenance": {
+    "art_git_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+    "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-GAS-T483-20261016T132735Z/GAS-BOUND-REVIEW.json",
+    "review_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 21491,
+    "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/gas-review/executor-dispatch.json",
+    "executor_dispatch_sha256": "a5919d7de2959fc459ab9752e26eca5b330d97a2b29b0dbadbbe005201ba5adf",
+    "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z/gas-review/executor-output.json",
+    "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c"
+  },
+  "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+  "daily_bootstrap": {
+    "utc_day": "2026-10-16",
+    "proof_sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+    "baseline_nonce": 319,
+    "covered_through_nonce": 319,
+    "envelope_spent_wei": 70145101650000,
+    "proof_file_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7"
+  },
+  "ledger_sha256": "1094b19c3dc96e9707f36b4008859c69ad7abf5b835d79563466618cc58546a2",
+  "ledger_lines": 9,
+  "seq8_event_sha256": "d77a1299856a370393220ee251b8bbc213c853d9c716e0d5c087252d26204d8e",
+  "seq8_evidence_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence-t472-final-sign-boundary/readonly-reconciliation.json",
+  "ledger_state": {
+    "day_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 0
+    },
+    "envelope_spent_wei": 70145101650000,
+    "next_nonce": 319,
+    "rollback_by_day": {},
+    "events": 9,
+    "pending_reservations": {},
+    "unknown": false,
+    "unknown_reservations": [],
+    "consecutive_reverts": 0,
+    "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "last_proof_day": "2026-10-15",
+    "covered_through_nonce": 318
+  },
+  "preview_at_max_smoke_cap": {
+    "day_prior_wei": 0,
+    "envelope_prior_wei": 70145101650000,
+    "pending_reserve_wei": 0,
+    "new_cost_wei": 30000000000000,
+    "available_day_wei": 1000000000000000,
+    "available_envelope_wei": 1929854898350000,
+    "next_nonce": 319,
+    "rollback_today_wei": 0,
+    "event_count": 9
+  },
+  "production_ledger_unchanged": true,
+  "network_events": [],
+  "production_lock": false,
+  "key_read": false,
+  "sign": false,
+  "send": false,
+  "cli_executed": false,
+  "readonly_output_not_created": true,
+  "future_live_output_not_created": true,
+  "exact_commands_sha256": "702222ddb12d1d29a03c7c04cf572139dd0baef6a10a9a22f523a523a5098839"
+}

@@ -1,0 +1,184 @@
+{
+  "candidate": {
+    "closure_sha256": "ea9868ac7a92edf82b80c14d09f4de99cf8594ca97f8edbc1883c9cef63baca5",
+    "entry_count": 410,
+    "final_source_mismatches": 0,
+    "final_source_recheck": "CANDIDATE-FINAL-RECHECK.json",
+    "initial_manifest_check": "SNAPSHOT-INITIAL-VERIFICATION.json",
+    "manifest_sha256": "62c066c2a78dcda4c50ab4f72bc737306765cb78ad15e7edd29a2e12e445d4db",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+    "snapshot": "t488-final-snapshot",
+    "source_diff": "DIFF-T483-TO-T488.patch",
+    "source_diff_sha256": "89b4759b8316eaa6bfb10ffe3ce48e1110ec2dbd1bb41dad164573433eedf698"
+  },
+  "component_reviews": {
+    "entrypoint": {
+      "evidence": "ENTRYPOINT-REVIEW.json",
+      "sha256": "f1e0bc61dce1d0fc7eb8440e5383568fb7cef6da655c92ab25cfc8c572e02ec3",
+      "verdict": "ACCEPT"
+    },
+    "gas_code": {
+      "evidence": "GAS-CODE-REVIEW.json",
+      "sha256": "7ac10d21c8384a78f036c5088d5ed66e4cc945738fe1ea57b7c645713e0ee494",
+      "verdict": "ACCEPT"
+    },
+    "gas_metadata": {
+      "independent_review_path": "gas-materials/t487-metadata-review/review.json",
+      "sha256": "b0f5ea02d67e194bdf0f5e46e45345d020921a7307a6c3031388019b3f5f3b13",
+      "verdict": "ACCEPT"
+    },
+    "terminal_evidence": {
+      "evidence": "TERMINAL-EVIDENCE-REVIEW.json",
+      "sha256": "b1ea07fcac0c2234042690852b060ca6b50cd62bc0f15204556afc9b6713f097",
+      "verdict": "ACCEPT"
+    }
+  },
+  "decisions": {
+    "GAS_CODE_VERDICT": "ACCEPT",
+    "GAS_METADATA_VERDICT": "ACCEPT",
+    "NEW_ENTRYPOINT_VERDICT": "ACCEPT",
+    "TERMINAL_EVIDENCE_VERDICT": "ACCEPT",
+    "overall_T488_verdict": "ACCEPT",
+    "production_qualification": "NOT_GRANTED"
+  },
+  "downstream_conditions": [
+    "T1J performs the separately assigned final terminal evidence and level-1 review.",
+    "Only the authorized downstream role may execute the fixed CLI under the production wallet flock after its fresh locked reconciliation; it must stop on any mismatch or UNKNOWN.",
+    "After any approved append, perform read-only/stat and final terminal gate; only a separate final authorization can permit one smoke."
+  ],
+  "entrypoint_order_check": {
+    "negative_tests": "T488-LOCALFLOCK-V3-INDEX.json; T488-PATH-MISMATCH-INDEX.json",
+    "no_evidence_argument": "CLI has no --evidence argument; main binds nw.WalletLock(LOCK)",
+    "order": "fixed production path + exact _rpc and STOP identity; STOP CLEAR; fixed ledger SHA; both live-out targets absent; exact 8-row state; fixed failure artifact SHA; then evidence mkdir/write; then four readonly RPC reads",
+    "source": "append_t472_final_sign_boundary_once.py:43-81"
+  },
+  "evidence_index": [
+    "REPORT.md",
+    "SOURCE-PINS.json",
+    "SOURCE-DIFF.json",
+    "MANIFEST-CHECK.json",
+    "EXPECTED-BINDINGS.json",
+    "ENTRYPOINT-REVIEW.json",
+    "TERMINAL-EVIDENCE-REVIEW.json",
+    "GAS-CODE-REVIEW.json",
+    "GAS-ART-PROVENANCE-SOCKET-BLOCKED.json",
+    "TEST-INDEX.json",
+    "NEGATIVE-EXAMPLES.json",
+    "TEST-HARNESS-ATTEMPTS.json",
+    "TEST-HARNESS-ATTEMPTS-ERRATA.json",
+    "SAFETY-SCAN-FINAL-ADDENDUM.json",
+    "EVIDENCE-SHA256.txt"
+  ],
+  "expected_bindings": {
+    "binding_key_count": 18,
+    "candidate_source_manifest_entries": 410,
+    "canonical_sha256": "68faf421f546579f345288af34acbbe549b2329a4cd68580698ddd5c78a96460",
+    "path": "EXPECTED-BINDINGS.json",
+    "sha256": "2e9ddea96f0d2a381d09d15404f25e11cb1fa9fdfe04ba82f3f5a152883ef1be",
+    "status": "RECOMPUTED_STATIC_NOT_QUALIFICATION",
+    "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "gas_material": {
+    "art_commit": "4711117525ec946be0349f404ba22f9d17853efa",
+    "gas_bound_artifact_sha256": "87c9624af15082e649faf8c34469b9be4aa1226f336a135d1e67fb74eba50d12",
+    "gas_plan_sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+    "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+    "old_overall_reject_original": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3 retained",
+    "six_static_gas_checks": "ACCEPT per original formal executor output e2fe6e67… and code pins unchanged",
+    "verify_review_provenance": "PASS_OFFLINE_SOCKET_BLOCKED",
+    "wei_caps_unchanged": true
+  },
+  "known_baseline_limitation": "Generic settle(0)/held=True was ruled pre-existing and non-blocking by T1J 10:20; not reopened.",
+  "prior_reviews_unchanged": [
+    {
+      "expected_sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+      "sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+      "task": "T475",
+      "unchanged_by_this_review": true,
+      "verdict": "REJECT"
+    },
+    {
+      "expected_sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/review.json",
+      "sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75",
+      "task": "T477",
+      "unchanged_by_this_review": true,
+      "verdict": "REJECT"
+    },
+    {
+      "expected_sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/review.json",
+      "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "task": "T483",
+      "unchanged_by_this_review": true,
+      "verdict": "REJECT"
+    }
+  ],
+  "reviewer": {
+    "actual_pid": 56327,
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "dispatch_path": "dispatch.json",
+    "dispatch_sha256": "b45f8f2d76c5165a70d73ac7ad2cc447f2dab40bf8279ae83e94b1a94d57b815",
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "non_author": true,
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+  },
+  "role": "independent_review",
+  "safety": {
+    "ast_forbidden_hits": 0,
+    "authoritative_ast_addendum": "SAFETY-SCAN-FINAL-ADDENDUM.json",
+    "authoritative_ast_addendum_sha256": "a854735c22d37c9c0d193347af0ff29d6c69679544f96942a9886f2d4ddc26eb",
+    "live_rpc": 0,
+    "no_production_entrypoint_invocation": true,
+    "production_ledger_reads_writes": 0,
+    "production_locks": 0,
+    "real_keys": 0,
+    "scan": "SAFETY-SCAN-FINAL.json",
+    "scan_sha256": "c892c43625a5380c2bce6ae766f83d37ba2833ad8ee1a84eb469255a66b32d82",
+    "signatures_or_submissions": 0
+  },
+  "schema": "t488-independent-review/v1",
+  "scope_limitations": [
+    "T1J terminal-evidence/final gate and level-1 reviews remain downstream conditions.",
+    "No production append, production readonly/stat, final gate, or real smoke was performed or approved by this review.",
+    "append_once has a callable lock_factory parameter and does not identify the concrete WalletLock type; the ACCEPT is scoped to the shipped main() CLI, which constructs nw.WalletLock(LOCK). Direct imported callable use is outside this verdict."
+  ],
+  "source_pins": {
+    "append_t472_final_sign_boundary_once.py": "d42acd0b3154da38c7f2c8a45a81cd56c49150f8a82afc9c69ac6ac063224021",
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+  },
+  "task_id": "T488",
+  "terminal_contract": {
+    "balance_wei": 1798090000727195,
+    "cumulative_envelope_after_wei": 70145101650000,
+    "failure_fixture_has_long_hex_payloads": false,
+    "failure_stdout_sha256": "89c1e146a7ceba7018bce1789c7e10e5dd43c5eb122b235a435c44de8a399eea",
+    "historical_signer_constructed_and_key_read": true,
+    "historical_signing_invoked_and_signed_returned": false,
+    "ledger_fixture_sha256": "a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de",
+    "next_nonce_after": 319,
+    "nonce": 319,
+    "reserve_wei": 9454536000000,
+    "rid": "rh-smoke-26553611c0af462da7698afc7af0ae60",
+    "rows_before": 8,
+    "sequence_0_to_7_byte_identical": true,
+    "terminal_fee_wei": 0,
+    "test_evidence": "T488-NONTEST-LOCAL-FLOCK-V2-INDEX.json"
+  },
+  "tests": {
+    "42_frame_recorded_rpc_replay_to_ephemeral_synthetic_signer": true,
+    "all_successful_groups_exit_0": true,
+    "harness_failures": "preserved with corrective reruns in TEST-HARNESS-ATTEMPTS.json and TEST-HARNESS-ATTEMPTS-ERRATA.json",
+    "index": "TEST-INDEX.json",
+    "live_network_attempts": 0,
+    "raw_signature_bytes_persisted": false,
+    "submit_called": false,
+    "successful_tests": 42
+  },
+  "verdict": "ACCEPT",
+  "verdict_scope": "T488 final62c two-file entrypoint delta and its bound terminal/gas materials only; does not rewrite or supersede T483 REJECT for the older source state."
+}

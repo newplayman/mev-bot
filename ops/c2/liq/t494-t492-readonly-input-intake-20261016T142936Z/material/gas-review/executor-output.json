@@ -1,0 +1,124 @@
+{
+  "GAS_CODE_VERDICT": "ACCEPT",
+  "artifacts": {
+    "candidate_calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+    "candidate_runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "new_gas_bound_review_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/GAS-BOUND-REVIEW.json",
+    "new_gas_bound_review_sha256": "37832282f1d59aaf8c04953d4208b645c6052b3bcbdb6da44e67b6eb9b6c8980",
+    "new_gas_plan_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/gas-plan.json",
+    "new_gas_plan_sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10",
+    "source_gas_plan_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/gas-plan.json",
+    "source_gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd"
+  },
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "candidate_source_sha256": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+    "native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+  },
+  "checks": [
+    {
+      "basis": "Only ABI-verified exact zero tuple is accepted as verified_explicit_zero; positive L1 requires matching latest header base fee.",
+      "id": "G1_ZERO_L1",
+      "source": "early_smoke.py:319-327",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Evidence pins includes_intrinsic; all-in is simulated gas plus L1; upper bound exactly 120000; no second intrinsic addition; calldata intrinsic is independently recomputed.",
+      "id": "G2_INTRINSIC_AND_UPPER",
+      "source": "early_smoke.py:288-294,328-334",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Gas limit is ceil(upper*1.3); final max fee is capped at 3*latest base fee and cannot fall below latest base fee or exceed prepared max fee.",
+      "id": "G3_GAS_LIMIT_AND_MAX_FEE",
+      "source": "early_smoke.py:330-332,403-415",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Final cost is actual signer-bound transaction gas multiplied by actual maxFeePerGas; the fields must equal the validated gas plan, base fee must be <= actual max fee, and final cost is checked against reserve, stage/smoke/day/envelope caps and cumulative budgets.",
+      "id": "G4_ACTUAL_SIGNED_TRANSACTION_COST",
+      "source": "early_smoke.py:467-486",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Fresh latest/pending nonce and balance must match; final balance must cover native floor plus actual final cost; canonical head and freshness are checked.",
+      "id": "G5_BALANCE_NONCE_AND_FLOOR",
+      "source": "early_smoke.py:418-434,487-492",
+      "verdict": "ACCEPT"
+    },
+    {
+      "basis": "Final sign gate and final-sign-gate evidence precede signer_factory. T472/T238 offline regressions passed: +0.6%, +1%, base fee above actual signed max fee, and cost above cap.",
+      "id": "G6_SIGNER_ORDER_AND_COUNTEREXAMPLES",
+      "source": "early_smoke.py:589-609; tests/test_t472_cost_terminal.py:276-291",
+      "verdict": "ACCEPT"
+    }
+  ],
+  "gas_bound_review_status": "PENDING_ART_COMMIT",
+  "gas_plan_status": "PENDING_ART_COMMIT_NOT_CONSUMABLE",
+  "gas_rules": {
+    "all_in_upper_gas_units": 120000,
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+    "max_fee_formula": "3*base_fee_wei",
+    "native_floor_wei": 400000000000000,
+    "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+    "smoke_cap_wei": 30000000000000,
+    "trace_gas_relation_to_intrinsic": "includes_intrinsic"
+  },
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "old_t482_opinion": {
+    "not_reused_as_verdict": true,
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t482-20261016T125011Z/GAS-REVIEW-OPINION.json",
+    "reason": "T482 REJECT was caused by expected native SHA mismatch (expected 2c8113..., copied 62241a...); T483 now pins native 62241a... and this gas role was independently re-evaluated.",
+    "sha256": "e1408e54b7a8ab1ce346127908dabf0c3704a92dd679d4287f0b4368107f71dc"
+  },
+  "pending_real_art_fields": [
+    "art_git_commit",
+    "art_review_path",
+    "GAS-BOUND-REVIEW.verdict=ACCEPT",
+    "executor_pid",
+    "executor author/reviewer identity as supplied by the actual executor dispatch",
+    "executor_dispatch_path",
+    "executor_dispatch_sha256",
+    "executor_output_path",
+    "executor_output_sha256",
+    "gas_bound_review_sha256 rebind in gas-plan.json",
+    "gas-plan.json sha256 and main.binding 18-key recomputation"
+  ],
+  "production_actions": {
+    "keys": 0,
+    "ledger_reads": 0,
+    "ledger_writes": 0,
+    "locks": 0,
+    "network": 0,
+    "rpc": 0,
+    "signatures": 0,
+    "submissions": 0
+  },
+  "reviewer": {
+    "actual_pid": 21491,
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z/dispatch.json",
+    "dispatch_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "role": "independent_review",
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+  },
+  "schema": "t483-independent-gas-code-opinion/v1",
+  "scope": "Gas-code logic and offline regression only; does not certify production readiness or a consumable qualification artifact.",
+  "test_evidence": {
+    "fee_compat_suite": "TEST-T238-GAS-INDEX.json",
+    "fee_exit_status": 0,
+    "fee_network_attempt_count": 0,
+    "fee_tests": 8,
+    "network_attempt_count": 0,
+    "rpc42_offline_replay": "included in 26 test suite; synthetic signer boundary reached; no raw signature stored",
+    "targeted_exit_status": 0,
+    "targeted_suite": "TEST-COMPLETE-INDEX.json",
+    "targeted_tests": 26
+  }
+}

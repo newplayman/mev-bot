@@ -1,0 +1,40 @@
+{
+  "argv_diff_flags": [
+    "--mode",
+    "--out",
+    "--ledger",
+    "--lock"
+  ],
+  "base": "/home/ubuntu/ohio_research/rh-smoke-newrid-ready-20261016T140535Z",
+  "base_mode": "0o700",
+  "cli": false,
+  "exact_commands_sha256": "702222ddb12d1d29a03c7c04cf572139dd0baef6a10a9a22f523a523a5098839",
+  "five_sha": {
+    "asset-plan.json": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "cross-sender-ledger.json": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+    "deployment-evidence.json": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "gas-plan.json": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923",
+    "qualification-manifest.json": "4fffadb8d80726778a2ebdaf77e99b30d9d3640fd281cf77f84eb50f6e17171b"
+  },
+  "inventory_bad": [],
+  "inventory_count": 476,
+  "key_read": false,
+  "outputs_exist": [
+    false,
+    false
+  ],
+  "prod_rows": 9,
+  "prod_sha256": "1094b19c3dc96e9707f36b4008859c69ad7abf5b835d79563466618cc58546a2",
+  "production_lock": false,
+  "proof_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+  "readonly_copy_sha256": "1094b19c3dc96e9707f36b4008859c69ad7abf5b835d79563466618cc58546a2",
+  "readonly_rows": 9,
+  "rpc": 0,
+  "static_check_sha256": "43bbcb5fd2295724385149c5fd99beace8c236acfba005936af51188078d1e3b",
+  "static_events": 9,
+  "static_next_nonce": 319,
+  "static_qualification": "ACCEPT",
+  "static_status": "READY_FOR_T1J_READONLY_ARGV_REVIEW",
+  "static_unknown": false,
+  "write": false
+}

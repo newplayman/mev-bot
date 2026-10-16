@@ -1,0 +1,18 @@
+{
+  "task": "T488",
+  "business_task": "T485 final62c same nonauthor entry delta plus real gas binding",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "same reviewer authorized entry-only delta per T1J13:32",
+  "resume_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t488-20261016T133705Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t488-smoke-final62c-same-reviewer-20261016T133705Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T488-SMOKE-FINAL62C-SAME-REVIEWER-20261016T133705Z.md",
+  "spec_sha256": "f5d80a72b260c62e97a64af27143b1839417830c8df5a407c4b733c8c5bd236e",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t488-smoke-final62c-same-reviewer-20261016T133705Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 56327,
+  "start_utc": "2026-10-16T13:37:05.181287+00:00"
+}
