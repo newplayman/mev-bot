@@ -1,0 +1,10 @@
+PASS ipv4_exact_allow
+PASS ipv4_other_ip_deny
+PASS ipv4_other_port_deny
+PASS ipv4_mapped_ipv6_exact_allow
+PASS native_ipv6_deny
+PASS unix_deny
+PASS ipv6_stream_socket_allowed
+PASS external_connect_blocked_before_network
+PASS loopback_connect_blocked
+SOCKET_GUARD_TESTS 8 FAILURES 0

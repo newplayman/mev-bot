@@ -1,0 +1,18 @@
+{
+  "task": "T540",
+  "business_task": "T526 recent20 bounded collector and three real evidence nonauthor audit",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": "1 directed independent collector/evidence audit",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t540-20261016T165620Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t540-recent20-collector-evidence-audit-20261016T165620Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T540-RECENT20-COLLECTOR-EVIDENCE-AUDIT-20261016T165620Z.md",
+  "spec_sha256": "b79a6a16845ec576eea1c59b71a12fbcae95c2441d53acdcfb67b08239ca9d71",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t540-recent20-collector-evidence-audit-20261016T165620Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 35130,
+  "start_utc": "2026-10-16T16:56:24.083598+00:00"
+}

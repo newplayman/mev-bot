@@ -1,0 +1,27 @@
+{
+  "status": "BATCH_RUNNING_NOT_GATE_PASS",
+  "pins": {
+    "official/POPULATION.jsonl": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+    "official/TARGETS.jsonl": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+    "official/SOURCE-MANIFEST.json": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57",
+    "amd/RUNTIME-MANIFEST-v5.json": "f2f1f91b022350d36016f5e5de1421a94de92131342e412630ef90bd66fd331b",
+    "logs/security-tests-v4.stdout": "cbf37b119a286d2687161582cc1e3e0c79139d8feda52bd0c04b61a99e391c27",
+    "amd/socket-guard-v5-test.stdout": "092f9f7cfcf5896d3aebc5d4c511214d249bb93989dd31d3a806412f18476432",
+    "reports/REPORT-T526.md": "c97e8aaddeeda71ce3ada298e5e29b455137d4a66f631f0349bdca16d752be26"
+  },
+  "population_rows": 20,
+  "root_remote_safe_ps_utc": "2026-10-16T16:55:30.114437+00:00",
+  "known_wrapper_pid": 1170393,
+  "known_replay_pid": 1170396,
+  "remote_processes_observed_alive": true,
+  "root_observed_logical": 1775,
+  "root_observed_raw_seq": 1152,
+  "root_observed_cumulative_bytes": 964620,
+  "root_observed_replay_rows": 4,
+  "root_observed_cd0_exists": false,
+  "root_observed_final_results_exists": false,
+  "root_observed_first14_milestone_exists": false,
+  "gate_ge14_of20": false,
+  "new_model_running": false,
+  "production_actions": false
+}

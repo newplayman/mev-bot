@@ -1,0 +1,69 @@
+{
+  "binary": {
+    "bytes": 6360696,
+    "path": "/data2/liq-t526-first-round-20261016T161741Z/target-v4/release/t511_replay",
+    "sha256": "e2528c0bd26a6f5c73425991ec433a9d926cab3e32a4687f692a4f5454f0f19a"
+  },
+  "budgets": {
+    "configured_min_interval_seconds": 0.35,
+    "logical_rpc_cap": 25000,
+    "max_rps": 10,
+    "memory_max_bytes": 4294967296,
+    "memory_swap_max_bytes": 0,
+    "nice": 10,
+    "payload_bytes_cap": 268435456,
+    "single_response_cap": 16777216
+  },
+  "build": {
+    "cargo_jobs": 2,
+    "host": "amd-mi50",
+    "network": "offline",
+    "result": "success",
+    "scope_unit": "t526-cargo-build-v4-20261017T000201Z.scope",
+    "source_manifest_sha256": "80bd541b7bb490d1ca17a492128ee5aa4ca1b9757a6e0cda109eb20fc5af71f2"
+  },
+  "carry_before_resume": {
+    "logical_rpc": 706,
+    "new_failed_attempts": 2,
+    "next_logical_id": 707,
+    "next_raw_seq": 84,
+    "payload_bytes": 521232,
+    "raw_seq": 83,
+    "t511_carry_bytes": 521110,
+    "t511_carry_logical": 704,
+    "t511_carry_raw_seq": 81
+  },
+  "endpoint": {
+    "host": "192.168.3.111",
+    "port": 8547,
+    "proof": "AMD enp5s0 assigns 192.168.3.111/24; route lookup returns local dev lo src 192.168.3.111; read-only ss sport 8547 shows existing nitro listener; no service change"
+  },
+  "root": "/data2/liq-t526-first-round-20261016T161741Z",
+  "runtime_revision": "T526 resume v5; IPv4-mapped IPv6 socket fix",
+  "socket_guard": {
+    "allowlist": "AF_INET 192.168.3.111:8547 or IPv4-mapped AF_INET6 ::ffff:192.168.3.111:8547; all other connects blocked",
+    "binary_bytes": 16008,
+    "binary_path": "scripts/socket_guard_v5.so",
+    "binary_sha256": "4156d234c3e00330e9120a081b0dff6176ccaef1b99c3ce2df5d83ba68fc8a72",
+    "source_bytes": 2035,
+    "source_path": "scripts/socket_guard_t526_v2.c",
+    "source_sha256": "30df403cae44f6e6172a492c14c81ed5028c9e03d7fe674822c49a2412d13570"
+  },
+  "source_population": {
+    "bytes": 35651,
+    "denominator": 20,
+    "path": "inputs/POPULATION.jsonl",
+    "sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561"
+  },
+  "targets": {
+    "bytes": 32392,
+    "path": "inputs/TARGETS.jsonl",
+    "sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33"
+  },
+  "tests": {
+    "minimum_security_stdout_sha256": "cbf37b119a286d2687161582cc1e3e0c79139d8feda52bd0c04b61a99e391c27",
+    "socket_guard_test_count": 8,
+    "socket_guard_test_rc": 0,
+    "socket_guard_test_stdout_sha256": "092f9f7cfcf5896d3aebc5d4c511214d249bb93989dd31d3a806412f18476432"
+  }
+}

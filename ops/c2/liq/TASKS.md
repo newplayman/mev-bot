@@ -2447,3 +2447,19 @@ T527/T534均此前自然结束，0生产写/0到点job，本轮不再续proof采
 ops/c2/liq/t539-batch-auth-r4-nonce-equality-20261016T165333Z/USER-AUTH-DRAFT-R4.txt
 SHA256 682aafddc3ee077c4c00896f8d543afa211060e7acc3836d9bfae0a4ef6e0c02
 DIFF-R3-R4.patch可核仅第4条，FINAL-BINDINGS仍待全前置，不提前交用户执行。
+
+
+## T540/T541 2026-10-16T16:57:43.214297+00:00
+[ESCALATE] T540 最近20 collector/原证非作者审已起PID35130。
+
+agy2 gemini-3.8-flash/high档1第1次，新WT唯一ROOT；specSHAb79a6a16845ec576eea1c59b71a12fbcae95c2441d53acdcfb67b08239ca9d71。ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t540-20261016T165620Z；controller/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t540-recent20-collector-evidence-audit-20261016T165620Z。只读已跑AMD固定源/raw/结果，0新逻辑RPC/重放/采集/模型委派，不碰生产或停批次。至少3条实际BOUND原证抽核，若cd0已产则核真实同N合约模拟；数据未齐明确pending，不冒14/20。
+
+现模型在跑3：T53514888(v31e)、T53830639(nonce窄修)、T54035130；后台非模型T526原1170393/1170396另记，不占模型槽。新源交后独审与一级完整A审顺序不变。
+
+[ESCALATE] T541 T526只交工具/后台作业，20条真模拟门未过。
+
+固定分母20，人口709eb800/targets a0926021/source d42b134d根SHA同；原9安全+2response边界测试0，socketguard原记8项0(原stdout保全)，全链数据须独立审。冻结原snapshot行130–149/20READY含UNKNOWN分母不变。
+
+根16:55:30Z SSH只读安全字段实核AMD wrapper1170393/Rust1170396活，逻辑1775/rawseq1152/累计964620B；replay4行，cd0/results/14门milestone尚不存在。不把模型94303退出0当后台完成，更不把4行当4/20成功；作者交付时2BOUND、0eth_call，仅数据进度。
+
+后续作业/data2/liq-t526-first-round-20261016T161741Z，继续≤25k逻辑/10rps/256MiB/单16MiB、原704+失败705706全部carry，0新feed/key/生产账本。T540独审已起核collector真调用链与至少3条原证，未过不放第一批量门。真实收益0声明，当前成功率UNKNOWN。
