@@ -1,0 +1,18 @@
+{
+  "task": "T382",
+  "business_task": "POSTHOC\u81ea\u7136\u5165\u53e3\u4e0e\u5065\u5eb7\u95f8\u7b2c\u4e8c\u6b21\u7a84\u4fee",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t382-posthoc-luna-r2-20261016T063512Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t382-posthoc-luna-r2-20261016T063512Z/evidence-20261016T063512Z",
+  "amd_root": "/data2/liq-t382-posthoc-luna-r2-20261016T063512Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t382-posthoc-luna-r2-20261016T063512Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T382-POSTHOC-NATURAL-ENTRY-LUNA-XHIGH-R2-20261016T063512Z.md",
+  "spec_sha256": "e559262d6f2c109dd7b93e657104619a50df2b88bee047da4896ac8fc6e6558f",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t382-posthoc-luna-r2-20261016T063512Z/luna-high.log",
+  "actual_pid": 32238,
+  "start_utc": "2026-10-16T06:35:36.230355+00:00"
+}

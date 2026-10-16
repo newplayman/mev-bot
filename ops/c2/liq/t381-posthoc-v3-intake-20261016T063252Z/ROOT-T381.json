@@ -1,0 +1,36 @@
+{
+  "manifest_sha256": "aa0415a4c4dc84f420d19234d8c7af812e368273697e2849e6c47a0959e0a2e2",
+  "file_count": 211,
+  "mismatch": 0,
+  "root_replay": {
+    "root": "/data2/liq-t381-root-replay-20261016T063252Z",
+    "original_pins": 211,
+    "mismatch": 0,
+    "run_returncode": 0,
+    "stdout": "{\"commands_path\": \"out/t378-1792132413032333212-e9b4f898-command-records.jsonl\", \"failed\": [], \"run_id\": \"t378-1792132413032333212-e9b4f898\", \"summary_path\": \"out/t378-1792132413032333212-e9b4f898-test-summary.json\", \"test_n\": 7}\n",
+    "stderr": "",
+    "probes": {
+      "unlisted_source": {
+        "status": "UNKNOWN",
+        "reasons": [
+          "SOURCE_CASE_NOT_PINNED"
+        ]
+      },
+      "natural_rpc_reject": "RPC_REQUIRES_EXPLICIT_DIAGNOSTIC_OR_NATURAL_CANDIDATE",
+      "fresh_advancing_head": {
+        "chain_id": "0x1237",
+        "syncing": false,
+        "head": "0x1234",
+        "header": {
+          "number": "0x1235",
+          "timestamp": "0x6ad1c53d"
+        },
+        "head_number_matches": false,
+        "head_age_seconds": 0.914142,
+        "healthy": false
+      }
+    }
+  },
+  "scope": "component partial; natural candidate acceptance blocked",
+  "known_limit": "T373 fixed cases only; no fully BOUND natural input; all test baseline rows UNKNOWN; quote negative degenerate"
+}

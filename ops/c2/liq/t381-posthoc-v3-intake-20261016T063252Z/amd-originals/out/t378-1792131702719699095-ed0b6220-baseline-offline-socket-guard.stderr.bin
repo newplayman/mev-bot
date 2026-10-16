@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "/data2/liq-t378-luna-20261016T055950Z/tests/offline_socket_guard.py", line 13, in <module>
+    runpy.run_path(cli_path, run_name="__main__")
+  File "<frozen runpy>", line 286, in run_path
+  File "<frozen runpy>", line 98, in _run_module_code
+  File "<frozen runpy>", line 88, in _run_code
+  File "/data2/liq-t378-luna-20261016T055950Z/scripts/liq_posthoc_candidate_cli_v7.py", line 15, in <module>
+    import liq_posthoc_binding_v3_t378_final as binding
+ModuleNotFoundError: No module named 'liq_posthoc_binding_v3_t378_final'

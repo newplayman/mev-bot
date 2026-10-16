@@ -550,3 +550,5 @@
 - 2026-10-16T06:00:10.726516+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 45695, "routes": 411084, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 411080, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 182702, "transferFrom reverted": 182696, "UniswapV2: K": 45676, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
 
 - 2026-10-16T06:01:01.232286+00:00 T376–378：布局阻断一级采信转v31c；TAX部分数据留存/POST入口拒，按v3升luna91894/91895。D69406仍途，0签发。
+
+- 2026-10-16T06:36:38.881778+00:00 T381：POSTHOC历史组件收/自然入口阻断，T382 luna第2次续；SMOKE独审24138/D69406/TAX91894同途。v31b未启等v31c。

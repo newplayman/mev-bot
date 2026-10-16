@@ -1,0 +1,66 @@
+{
+  "candidate_n": 2,
+  "commands_path": "out/t378-1792131702719699095-ed0b6220-command-records.jsonl",
+  "failed": [
+    "baseline-offline-socket-guard",
+    "tamper-calldata",
+    "tamper-quote",
+    "tamper-id",
+    "tamper-parent",
+    "tamper-prefix",
+    "manifest-selfwash"
+  ],
+  "results": [
+    {
+      "assertion": "DEFAULT_NETWORK_ACCESS_NOT_ZERO",
+      "first_case_reasons": [],
+      "name": "baseline-offline-socket-guard",
+      "returncode": 1,
+      "statuses": []
+    },
+    {
+      "assertion": "TAMPER_NOT_UNKNOWN",
+      "first_case_reasons": [],
+      "name": "tamper-calldata",
+      "returncode": 1,
+      "statuses": []
+    },
+    {
+      "assertion": "TAMPER_NOT_UNKNOWN",
+      "first_case_reasons": [],
+      "name": "tamper-quote",
+      "returncode": 1,
+      "statuses": []
+    },
+    {
+      "assertion": "TAMPER_NOT_UNKNOWN",
+      "first_case_reasons": [],
+      "name": "tamper-id",
+      "returncode": 1,
+      "statuses": []
+    },
+    {
+      "assertion": "TAMPER_NOT_UNKNOWN",
+      "first_case_reasons": [],
+      "name": "tamper-parent",
+      "returncode": 1,
+      "statuses": []
+    },
+    {
+      "assertion": "TAMPER_NOT_UNKNOWN",
+      "first_case_reasons": [],
+      "name": "tamper-prefix",
+      "returncode": 1,
+      "statuses": []
+    },
+    {
+      "assertion": "PINNED_SOURCE_MANIFEST_SELFWASH_ACCEPTED",
+      "first_case_reasons": [],
+      "name": "manifest-selfwash",
+      "returncode": 1,
+      "statuses": []
+    }
+  ],
+  "run_id": "t378-1792131702719699095-ed0b6220",
+  "test_n": 7
+}

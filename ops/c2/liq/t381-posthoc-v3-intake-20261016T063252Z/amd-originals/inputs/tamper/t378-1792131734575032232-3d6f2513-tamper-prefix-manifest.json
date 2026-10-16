@@ -1,0 +1,77 @@
+{
+  "artifacts": [
+    {
+      "bytes": 14231,
+      "path": "inputs/deployed-runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "bytes": 3353,
+      "path": "inputs/t373/independent_verification_samples.json",
+      "sha256": "59d42727cae068a28d842a08243d5ea7d5de1ffd2b30329a8ac489f467867b4a"
+    },
+    {
+      "bytes": 85,
+      "path": "inputs/t373/raw_requests/req_1860077_00007_831659ff80.json",
+      "sha256": "831659ff80f64845240bb2b5e4f39815052613d0685f9ca4c1a980635349cd30"
+    },
+    {
+      "bytes": 33265,
+      "path": "inputs/t373/raw_requests/req_1860077_00012_e0508d2270.json",
+      "sha256": "e0508d22700163a5ed6bb3b12fc9eddd85c8ede23f660b35a8ee61376be60fc1"
+    },
+    {
+      "bytes": 86,
+      "path": "inputs/t373/raw_requests/req_1860077_00014_8e8ff6cf20.json",
+      "sha256": "8e8ff6cf20058264ee2298901d0745106df92c1031c66b5a96e500608e847ff8"
+    },
+    {
+      "bytes": 33329,
+      "path": "inputs/t373/raw_requests/req_1860077_00019_5a1d0fc916.json",
+      "sha256": "5a1d0fc9168b36056e8ed6143f4d3a74b6e6a6ff2c68c4b346251f376eda5641"
+    },
+    {
+      "bytes": 9343,
+      "path": "inputs/t373/raw_responses/resp_1860077_00007_1f2843c90c.json",
+      "sha256": "1f2843c90c271892f9efd1943b24d6716fd51da6252cf66c0c7c879502f69f73"
+    },
+    {
+      "bytes": 12719,
+      "path": "inputs/t373/raw_responses/resp_1860077_00012_171fc974ba.json",
+      "sha256": "171fc974bad4b186ea8bf3ef906b537e8e26656a4930a4c5357ecedae49dd96d"
+    },
+    {
+      "bytes": 2927,
+      "path": "inputs/t373/raw_responses/resp_1860077_00014_d660e8c5ce.json",
+      "sha256": "d660e8c5cee1861190a1f68d2f799e80f6f45f60a9b61520fbe0d466a5f6f053"
+    },
+    {
+      "bytes": 13214,
+      "path": "inputs/t373/raw_responses/resp_1860077_00019_246584a601.json",
+      "sha256": "246584a601af99aa69155f21202097e8c3bc6632e15f8c59f6aa06849eb75388"
+    },
+    {
+      "bytes": 28879,
+      "path": "inputs/t373/safe_tax_collector.py",
+      "sha256": "a96a9507b059ff68becbb32e26a76864f9e240f20f1d9d73bfeab2b07194328a"
+    },
+    {
+      "bytes": 7995,
+      "path": "inputs/t373/tax_proof_summary.json",
+      "sha256": "eadf5f6cc851ca1666c09cf0d31557a3b5df20487e0128fdf8c1699e8ea4a8c2"
+    },
+    {
+      "bytes": 11690,
+      "path": "inputs/t373-candidates.jsonl",
+      "sha256": "5dd27da893e4fce76400ff138285d0530c1be41981ff1dd86679c7841a47742c"
+    },
+    {
+      "bytes": 11694,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-prefix.jsonl",
+      "sha256": "596d48fd66633efe5c101e99de1578c5576aabf23b87ea1e4d4b8d44c3ff0e55"
+    }
+  ],
+  "candidates_path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-prefix.jsonl",
+  "schema": "t378.artifact-manifest.v1",
+  "source_task": "T373"
+}

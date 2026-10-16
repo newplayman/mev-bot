@@ -1,0 +1,195 @@
+{
+  "cases_succeeded": 2,
+  "cases_tested": 3,
+  "detailed_results": [
+    {
+      "amount_in": 211025053499111184,
+      "balances": {
+        "exec_tin": {
+          "after": 263253297857423,
+          "before": 0,
+          "diff": 263253297857423
+        },
+        "exec_tmid": {
+          "after": 0,
+          "before": 0,
+          "diff": 0
+        },
+        "pool0_tin": {
+          "after": 5220070125005190630,
+          "before": 5009045071506079447,
+          "diff": 211025053499111183
+        },
+        "pool0_tmid": {
+          "after": 9795617226,
+          "before": 10321077143,
+          "diff": -525459917
+        },
+        "pool1_tin": {
+          "after": 5902751153837889984517,
+          "before": 5902962442144686953123,
+          "diff": -211288306796968606
+        },
+        "pool1_tmid": {
+          "after": 5749018835367,
+          "before": 5748493375450,
+          "diff": 525459917
+        }
+      },
+      "calldata_sha256": "776b1905ea74a4187dee401a36ba43a33cc798b916ee649bbe969375d6f3fed2",
+      "case_id": "CASE_1_V3_V3",
+      "min_profit_diagnostic": 0,
+      "revert_reason": null,
+      "sim_resp_sha256": "171fc974bad4b186ea8bf3ef906b537e8e26656a4930a4c5357ecedae49dd96d",
+      "simulation_success": true,
+      "state_block": 88367969,
+      "state_block_hash": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4",
+      "state_block_hex": "0x5446361",
+      "state_block_timestamp": 1791981024,
+      "target_block": 88367970,
+      "tax_evidence": {
+        "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73": {
+          "direction": "IN_LEG0",
+          "expected_amount": 211025053499111183,
+          "is_degenerate": false,
+          "loss": 0,
+          "observed_balance_change": 211025053499111183,
+          "pool": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "tax_bps": 0,
+          "verdict": "ZERO_TAX_PROVEN"
+        },
+        "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168": {
+          "dest_in_amount": 525459917,
+          "dest_pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "direction": "INTERMEDIATE_LEG0_TO_LEG1",
+          "is_degenerate": false,
+          "loss": 0,
+          "source_out_amount": 525459917,
+          "source_pool": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "tax_bps": 0,
+          "verdict": "ZERO_TAX_PROVEN"
+        }
+      },
+      "token_in": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "token_in_codesha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+      "token_in_implementation": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "token_intermediate": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "token_intermediate_codesha256": "0d8203b94e33c2458a137c0c70d2491f3625837405a74fd332f4cba5a979c372",
+      "token_intermediate_implementation": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "trace_resp_sha256": "808377bd5d28cad8919786b2bc06910867a92afa788130cd8fdcd9c77a613a00",
+      "verdict": "ZERO_TAX_PROVEN"
+    },
+    {
+      "amount_in": 449735970480069620,
+      "balances": {
+        "exec_tin": {
+          "after": 955229201089825,
+          "before": 0,
+          "diff": 955229201089825
+        },
+        "exec_tmid": {
+          "after": 0,
+          "before": 0,
+          "diff": 0
+        },
+        "pool0_tin": {
+          "after": 388290358784967405513,
+          "before": 387840622814487335893,
+          "diff": 449735970480069620
+        },
+        "pool0_tmid": {
+          "after": 1396877593278422445698282,
+          "before": 1398492538657814442260523,
+          "diff": -1614945379391996562241
+        },
+        "pool1_tin": {
+          "after": 18548928615811706612,
+          "before": 18999619815492866057,
+          "diff": -450691199681159445
+        },
+        "pool1_tmid": {
+          "after": 188827550579603394301238,
+          "before": 187212605200211397738997,
+          "diff": 1614945379391996562241
+        }
+      },
+      "calldata_sha256": "2c7bb4e6fcfe76502926cce4a7299db5eb232098e2562df89c96405027217b0a",
+      "case_id": "CASE_2_V2_V3",
+      "min_profit_diagnostic": 0,
+      "revert_reason": null,
+      "sim_resp_sha256": "246584a601af99aa69155f21202097e8c3bc6632e15f8c59f6aa06849eb75388",
+      "simulation_success": true,
+      "state_block": 88414792,
+      "state_block_hash": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36",
+      "state_block_hex": "0x5451a48",
+      "state_block_timestamp": 1791985749,
+      "target_block": 88414793,
+      "tax_evidence": {
+        "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73": {
+          "direction": "IN_LEG0",
+          "expected_amount": 449735970480069620,
+          "is_degenerate": false,
+          "loss": 0,
+          "observed_balance_change": 449735970480069620,
+          "pool": "0xd95e8e2Cd04c207625C6F23c974d365a5F3A91D3",
+          "tax_bps": 0,
+          "verdict": "ZERO_TAX_PROVEN"
+        },
+        "0xc6911796042b15d7Fa4F6CDe69e245DdCd3d9c31": {
+          "dest_in_amount": 1614945379391996562241,
+          "dest_pool": "0x9cc8c4F6118419A27f113723F1DeA646685Be55F",
+          "direction": "INTERMEDIATE_LEG0_TO_LEG1",
+          "is_degenerate": false,
+          "loss": 0,
+          "source_out_amount": 1614945379391996562241,
+          "source_pool": "0xd95e8e2Cd04c207625C6F23c974d365a5F3A91D3",
+          "tax_bps": 0,
+          "verdict": "ZERO_TAX_PROVEN"
+        }
+      },
+      "token_in": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "token_in_codesha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+      "token_in_implementation": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "token_intermediate": "0xc6911796042b15d7Fa4F6CDe69e245DdCd3d9c31",
+      "token_intermediate_codesha256": "5f7fd94b56f7d02779e9fb1dd8e95edb999c59b119bf6f546b39bfe4381da2d1",
+      "token_intermediate_implementation": "0xc6911796042b15d7Fa4F6CDe69e245DdCd3d9c31",
+      "trace_resp_sha256": "607b7972375c9c74af5bb3d0ab316fce5ffdbb8bf6d097338489a69950751819",
+      "verdict": "ZERO_TAX_PROVEN"
+    },
+    {
+      "amount_in": 3198145178370206352,
+      "balances": {},
+      "calldata_sha256": "a9744febe4183e1e81904a5cf3e43f64903b46d679c1cb6f8b8cba48430113eb",
+      "case_id": "CASE_3_REV_V3_V3",
+      "min_profit_diagnostic": 0,
+      "revert_reason": "EMPTY_REVERT_DATA(0x)",
+      "sim_resp_sha256": "558eb2a8c15a3cf3c5f0d21af72f5b8b68edaf1fbc992a6b576579abc07ddb6a",
+      "simulation_success": false,
+      "state_block": 88416709,
+      "state_block_hash": "0x5a804af1a06e16217195d9ca8e3e62ec8ec7fc796c5ba720955bd12b898ae481",
+      "state_block_hex": "0x54521c5",
+      "state_block_timestamp": 1791985941,
+      "target_block": 88416710,
+      "tax_evidence": {},
+      "token_in": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "token_in_codesha256": "0d8203b94e33c2458a137c0c70d2491f3625837405a74fd332f4cba5a979c372",
+      "token_in_implementation": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "token_intermediate": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "token_intermediate_codesha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+      "token_intermediate_implementation": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "trace_resp_sha256": "6b33c97139a81e1930d9fde79fe42158cd4f8c9341108909ec099edf1c5aa145",
+      "verdict": "REVERT_EMPTY_REVERT_DATA(0x)"
+    }
+  ],
+  "executor": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "is_global_degenerate": false,
+  "production_acceptance_verdict": "REJECT_PRODUCTION_RELEASE",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "task": "T373",
+  "tested_tokens_count": 3,
+  "timestamp_utc": "2026-10-16T05:49:50.941177+00:00",
+  "total_universe_pools": 299,
+  "total_universe_tokens": 139,
+  "untested_tokens_count": 136,
+  "verdict_reason": "Only 3 tokens tested across 2 successful swaps. 136 tokens untested. Production requires full coverage under budget."
+}

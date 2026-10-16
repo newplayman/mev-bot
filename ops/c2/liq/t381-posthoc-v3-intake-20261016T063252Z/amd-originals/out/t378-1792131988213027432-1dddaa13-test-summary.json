@@ -1,0 +1,180 @@
+{
+  "candidate_n": 2,
+  "commands_path": "out/t378-1792131988213027432-1dddaa13-command-records.jsonl",
+  "failed": [],
+  "results": [
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_UNKNOWN",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:local_quote_ref,parent_hash,prefix_index,system_semantics_manifest_path,trigger_id,trigger_index"
+      ],
+      "name": "baseline-offline-socket-guard",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_UNKNOWN",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "ABI_POOL_KEY_OUT_OF_RANGE",
+        "CALLDATA_NOT_BOUND",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:local_quote_ref,parent_hash,prefix_index,system_semantics_manifest_path,trigger_id,trigger_index",
+        "CALLDATA_DECODE_MISMATCH",
+        "CANDIDATE_CALL_UNIQUE_MISMATCH",
+        "CANDIDATE_CALL_INDEX_MISMATCH",
+        "CANDIDATE_CALL_OBJECT_MISMATCH"
+      ],
+      "name": "tamper-calldata",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_UNKNOWN",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:parent_hash,prefix_index,system_semantics_manifest_path,trigger_id,trigger_index"
+      ],
+      "name": "tamper-quote",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_UNKNOWN",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:local_quote_ref,parent_hash,prefix_index,system_semantics_manifest_path,trigger_id,trigger_index",
+        "CANDIDATE_EXPECTED_RPC_ID_MISMATCH"
+      ],
+      "name": "tamper-id",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_MISMATCH",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:local_quote_ref,prefix_index,system_semantics_manifest_path,trigger_id,trigger_index"
+      ],
+      "name": "tamper-parent",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_UNKNOWN",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "DIAGNOSTIC_PREFIX_FIELDS_FORBIDDEN",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:local_quote_ref,parent_hash,system_semantics_manifest_path,trigger_id"
+      ],
+      "name": "tamper-prefix",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "assertion": null,
+      "first_case_reasons": [
+        "PARENT_HASH_UNKNOWN",
+        "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+        "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+        "DIAGNOSTIC_NOT_NATURAL_CANDIDATE",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+        "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+        "UNSUPPORTED_SYSTEM_SEMANTICS",
+        "DIAGNOSTIC_HAS_NO_NATURAL_PREFIX_RECEIPTS",
+        "UNBOUND_LOCAL_QUOTE",
+        "NATURAL_CANDIDATE_REQUIRED_FIELDS_UNKNOWN:local_quote_ref,parent_hash,prefix_index,system_semantics_manifest_path,trigger_id,trigger_index",
+        "SUMMARY_SHA256_MISMATCH",
+        "SOURCE_AMOUNT_MISMATCH"
+      ],
+      "name": "manifest-selfwash",
+      "returncode": 0,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    }
+  ],
+  "run_id": "t378-1792131988213027432-1dddaa13",
+  "test_n": 7
+}

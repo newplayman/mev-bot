@@ -1,0 +1,347 @@
+{
+  "artifacts": [
+    {
+      "bytes": 14231,
+      "path": "inputs/deployed-runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "bytes": 3353,
+      "path": "inputs/t373/independent_verification_samples.json",
+      "sha256": "59d42727cae068a28d842a08243d5ea7d5de1ffd2b30329a8ac489f467867b4a"
+    },
+    {
+      "bytes": 85,
+      "path": "inputs/t373/raw_requests/req_1860077_00007_831659ff80.json",
+      "sha256": "831659ff80f64845240bb2b5e4f39815052613d0685f9ca4c1a980635349cd30"
+    },
+    {
+      "bytes": 33265,
+      "path": "inputs/t373/raw_requests/req_1860077_00012_e0508d2270.json",
+      "sha256": "e0508d22700163a5ed6bb3b12fc9eddd85c8ede23f660b35a8ee61376be60fc1"
+    },
+    {
+      "bytes": 86,
+      "path": "inputs/t373/raw_requests/req_1860077_00014_8e8ff6cf20.json",
+      "sha256": "8e8ff6cf20058264ee2298901d0745106df92c1031c66b5a96e500608e847ff8"
+    },
+    {
+      "bytes": 33329,
+      "path": "inputs/t373/raw_requests/req_1860077_00019_5a1d0fc916.json",
+      "sha256": "5a1d0fc9168b36056e8ed6143f4d3a74b6e6a6ff2c68c4b346251f376eda5641"
+    },
+    {
+      "bytes": 9343,
+      "path": "inputs/t373/raw_responses/resp_1860077_00007_1f2843c90c.json",
+      "sha256": "1f2843c90c271892f9efd1943b24d6716fd51da6252cf66c0c7c879502f69f73"
+    },
+    {
+      "bytes": 12719,
+      "path": "inputs/t373/raw_responses/resp_1860077_00012_171fc974ba.json",
+      "sha256": "171fc974bad4b186ea8bf3ef906b537e8e26656a4930a4c5357ecedae49dd96d"
+    },
+    {
+      "bytes": 2927,
+      "path": "inputs/t373/raw_responses/resp_1860077_00014_d660e8c5ce.json",
+      "sha256": "d660e8c5cee1861190a1f68d2f799e80f6f45f60a9b61520fbe0d466a5f6f053"
+    },
+    {
+      "bytes": 13214,
+      "path": "inputs/t373/raw_responses/resp_1860077_00019_246584a601.json",
+      "sha256": "246584a601af99aa69155f21202097e8c3bc6632e15f8c59f6aa06849eb75388"
+    },
+    {
+      "bytes": 28879,
+      "path": "inputs/t373/safe_tax_collector.py",
+      "sha256": "a96a9507b059ff68becbb32e26a76864f9e240f20f1d9d73bfeab2b07194328a"
+    },
+    {
+      "bytes": 7995,
+      "path": "inputs/t373/tax_proof_summary.json",
+      "sha256": "eadf5f6cc851ca1666c09cf0d31557a3b5df20487e0128fdf8c1699e8ea4a8c2"
+    },
+    {
+      "bytes": 11690,
+      "path": "inputs/t373-candidates.jsonl",
+      "sha256": "5dd27da893e4fce76400ff138285d0530c1be41981ff1dd86679c7841a47742c"
+    },
+    {
+      "bytes": 12066,
+      "path": "inputs/t373-diagnostic-candidates-v2.jsonl",
+      "sha256": "c1172fb331390c4928b734dcafd97f6123d1d02c83ceb2f976656438411bd851"
+    },
+    {
+      "bytes": 12066,
+      "path": "inputs/t373-diagnostic-candidates-v3.jsonl",
+      "sha256": "c1172fb331390c4928b734dcafd97f6123d1d02c83ceb2f976656438411bd851"
+    },
+    {
+      "bytes": 2997,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-manifest-selfwash.json",
+      "sha256": "80acf9b3d4efbda9eecf9183df2bea5934b7c61685a8bf061cd3a93bd5b06aed"
+    },
+    {
+      "bytes": 11758,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-manifest-selfwash.jsonl",
+      "sha256": "c7c58cf5232763ff225a1de43079c439ed6646b2a064216a9cea733aca9ceb5e"
+    },
+    {
+      "bytes": 7996,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-mutated-summary.json",
+      "sha256": "744204351b3be68152ce0469b65b913cf03dbf6d676798c15e239070cde645b0"
+    },
+    {
+      "bytes": 2790,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-calldata-manifest.json",
+      "sha256": "a78bacac0a1c684b660f9d61027c6880ab5cc98444940e56600f1bf3b61be077"
+    },
+    {
+      "bytes": 11690,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-calldata.jsonl",
+      "sha256": "a03f243d0baf69c727c2a2342dc7e4cde9e87c987ed0ecfbd1d3e3c07b386209"
+    },
+    {
+      "bytes": 2778,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-id-manifest.json",
+      "sha256": "ae492bc6e899cf28b16b0b5dc1a72f296c0ffcda65a5279a7660909501f10f5b"
+    },
+    {
+      "bytes": 11692,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-id.jsonl",
+      "sha256": "6977ebceaac2eb4167d0c9a007f678eed31b0261e8c9bf83154ef0cc699de069"
+    },
+    {
+      "bytes": 2786,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-parent-manifest.json",
+      "sha256": "1a15b20c47cff941bccef203410192d7b1a5bdc41d843122a200e936c7541ef0"
+    },
+    {
+      "bytes": 11754,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-parent.jsonl",
+      "sha256": "d1c4daabfd3002af0e9e12829a11b7318692a109f750b08c701979f578ef1da6"
+    },
+    {
+      "bytes": 2786,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-prefix-manifest.json",
+      "sha256": "e9d1a1d1f27eeca04a505d322db3b0f98362741dd0ff15df3f311f82fdb152ff"
+    },
+    {
+      "bytes": 11694,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-prefix.jsonl",
+      "sha256": "596d48fd66633efe5c101e99de1578c5576aabf23b87ea1e4d4b8d44c3ff0e55"
+    },
+    {
+      "bytes": 2784,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-quote-manifest.json",
+      "sha256": "57add5623b121bfa2ab187aebbd6244500d89e64bec2caa95c9310ccb6a61b1b"
+    },
+    {
+      "bytes": 11776,
+      "path": "inputs/tamper/t378-1792131702719699095-ed0b6220-tamper-quote.jsonl",
+      "sha256": "e69d2bffad876ae4f3490e1aea2bf33a4100086c12dc2e9d97142356a0d2397c"
+    },
+    {
+      "bytes": 2997,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-manifest-selfwash.json",
+      "sha256": "3e3a970aa6a096773adf97de9003cf71128b137f4c4208cd1ed38ed2c9dfe1d2"
+    },
+    {
+      "bytes": 11758,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-manifest-selfwash.jsonl",
+      "sha256": "2a2bfe271796c83ac5cbcf5d8e4bc9b307a66edf28aeb331c5b203c7d04e61f7"
+    },
+    {
+      "bytes": 7996,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-mutated-summary.json",
+      "sha256": "744204351b3be68152ce0469b65b913cf03dbf6d676798c15e239070cde645b0"
+    },
+    {
+      "bytes": 2790,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-calldata-manifest.json",
+      "sha256": "dc61eb59325a93a7c8632f26ae5666848f4a8f4615559417b969c0418e2fa2bb"
+    },
+    {
+      "bytes": 11690,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-calldata.jsonl",
+      "sha256": "a03f243d0baf69c727c2a2342dc7e4cde9e87c987ed0ecfbd1d3e3c07b386209"
+    },
+    {
+      "bytes": 2778,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-id-manifest.json",
+      "sha256": "2985a1b3241c14993b23888e9b874c7a0e287df6411a155d781573a0be5f8039"
+    },
+    {
+      "bytes": 11692,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-id.jsonl",
+      "sha256": "6977ebceaac2eb4167d0c9a007f678eed31b0261e8c9bf83154ef0cc699de069"
+    },
+    {
+      "bytes": 2786,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-parent-manifest.json",
+      "sha256": "545ba0cfe1a12073c76ea54719d2590bac76673c479423efeeb9200ae6e09b04"
+    },
+    {
+      "bytes": 11754,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-parent.jsonl",
+      "sha256": "d1c4daabfd3002af0e9e12829a11b7318692a109f750b08c701979f578ef1da6"
+    },
+    {
+      "bytes": 2786,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-prefix-manifest.json",
+      "sha256": "f2be90afd3feecf73c62cf5416e5adc66518647f7221cf2251d2bf1d34f4066c"
+    },
+    {
+      "bytes": 11694,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-prefix.jsonl",
+      "sha256": "596d48fd66633efe5c101e99de1578c5576aabf23b87ea1e4d4b8d44c3ff0e55"
+    },
+    {
+      "bytes": 2784,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-quote-manifest.json",
+      "sha256": "43e1a6a373226e31c3c852caff6e2a58eb90035d5463586fc9c85b9aecfd4bc1"
+    },
+    {
+      "bytes": 11776,
+      "path": "inputs/tamper/t378-1792131734575032232-3d6f2513-tamper-quote.jsonl",
+      "sha256": "e69d2bffad876ae4f3490e1aea2bf33a4100086c12dc2e9d97142356a0d2397c"
+    },
+    {
+      "bytes": 2997,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-manifest-selfwash.json",
+      "sha256": "c073bf78590f9e25c8877a002ee15829181506f71a38d57f7c9506486382bb8b"
+    },
+    {
+      "bytes": 11758,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-manifest-selfwash.jsonl",
+      "sha256": "41d226dc4bcc6b4f10e3b447e1719a531f298e255449c82fc681e398c6366501"
+    },
+    {
+      "bytes": 7996,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-mutated-summary.json",
+      "sha256": "744204351b3be68152ce0469b65b913cf03dbf6d676798c15e239070cde645b0"
+    },
+    {
+      "bytes": 2790,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-calldata-manifest.json",
+      "sha256": "5bffcd63e7a7d40f97f0cd17c6e706b66b6eb9ee38c5757522d97d65a0988aab"
+    },
+    {
+      "bytes": 11690,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-calldata.jsonl",
+      "sha256": "a03f243d0baf69c727c2a2342dc7e4cde9e87c987ed0ecfbd1d3e3c07b386209"
+    },
+    {
+      "bytes": 2778,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-id-manifest.json",
+      "sha256": "0a61c1c3439ed0a793fc6c84b838f79f4e5c684b3d415fad97520e5702446133"
+    },
+    {
+      "bytes": 11692,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-id.jsonl",
+      "sha256": "6977ebceaac2eb4167d0c9a007f678eed31b0261e8c9bf83154ef0cc699de069"
+    },
+    {
+      "bytes": 2786,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-parent-manifest.json",
+      "sha256": "8d3e1f5ef312492d21881c93c370e1ba65941a4515b90570305e926f20d7b2d9"
+    },
+    {
+      "bytes": 11754,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-parent.jsonl",
+      "sha256": "d1c4daabfd3002af0e9e12829a11b7318692a109f750b08c701979f578ef1da6"
+    },
+    {
+      "bytes": 2786,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-prefix-manifest.json",
+      "sha256": "33dcc485a19e72cca3a8610352a6c5679a0f6eaa058e871377e2855ead86e8c8"
+    },
+    {
+      "bytes": 11694,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-prefix.jsonl",
+      "sha256": "596d48fd66633efe5c101e99de1578c5576aabf23b87ea1e4d4b8d44c3ff0e55"
+    },
+    {
+      "bytes": 2784,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-quote-manifest.json",
+      "sha256": "eed5ad55c2a1752210e9f1bd90b4d8d3bffd40e001743ceb9c8647191230a643"
+    },
+    {
+      "bytes": 11776,
+      "path": "inputs/tamper/t378-1792131793337974500-ec1519a7-tamper-quote.jsonl",
+      "sha256": "e69d2bffad876ae4f3490e1aea2bf33a4100086c12dc2e9d97142356a0d2397c"
+    },
+    {
+      "bytes": 11197,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-manifest-selfwash.json",
+      "sha256": "f451112f276102c4717f45197a2c07fbce4e4a929fa894ed7dbda47e963c23ce"
+    },
+    {
+      "bytes": 12134,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-manifest-selfwash.jsonl",
+      "sha256": "ba54481a09da567bcf529aea330808e40667523359df5b3b4b5e4128a51f8966"
+    },
+    {
+      "bytes": 7996,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-mutated-summary.json",
+      "sha256": "744204351b3be68152ce0469b65b913cf03dbf6d676798c15e239070cde645b0"
+    },
+    {
+      "bytes": 10990,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-calldata-manifest.json",
+      "sha256": "916a23e93be277231dc6739bea529f828fe2124a844da8d1106dd407218df3c7"
+    },
+    {
+      "bytes": 12066,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-calldata.jsonl",
+      "sha256": "137fbe579a501fec7ee286fff8d9cb7235d6c80027fab369252992707b862dc2"
+    },
+    {
+      "bytes": 10978,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-id-manifest.json",
+      "sha256": "b16b7c7062bf092dbc775c76c1c0bc40b6940dc9a0742865e92431b09c70c02b"
+    },
+    {
+      "bytes": 12068,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-id.jsonl",
+      "sha256": "541d5ba824b2aa536615c646392c02345073658dfb6b9ed9b4b225b991d91704"
+    },
+    {
+      "bytes": 10986,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-parent-manifest.json",
+      "sha256": "1e1cb6d4aa8a11c4c578a359790ef564881ded9bd2d9985cc7e4f3adf17a878f"
+    },
+    {
+      "bytes": 12130,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-parent.jsonl",
+      "sha256": "ea732a02ef84ad2309239b36206bda115f11704a9902233caf7c9005d752619b"
+    },
+    {
+      "bytes": 10986,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-prefix-manifest.json",
+      "sha256": "6ce779c21bfc1d91c794bd806c88034c443b74626e68fca8c58ddacb5460df22"
+    },
+    {
+      "bytes": 12070,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-prefix.jsonl",
+      "sha256": "330f88105ac1ef3c9faa123759d75c9f787002abd80240f7dacb1e64c43fde9c"
+    },
+    {
+      "bytes": 10984,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-quote-manifest.json",
+      "sha256": "040fd845bb4af40dac68019043aa5706dcb4ef6189ccdfdfdf9e3d1a4de37307"
+    },
+    {
+      "bytes": 12152,
+      "path": "inputs/tamper/t378-1792131939730216642-54bf3ff2-tamper-quote.jsonl",
+      "sha256": "41f8e595c1e82bdd8f55d162ce61f6c8c826a063b1c0eee4147fc5af70e4cd89"
+    },
+    {
+      "bytes": 12152,
+      "path": "inputs/tamper/t378-1792131988213027432-1dddaa13-tamper-quote.jsonl",
+      "sha256": "41f8e595c1e82bdd8f55d162ce61f6c8c826a063b1c0eee4147fc5af70e4cd89"
+    }
+  ],
+  "candidates_path": "inputs/tamper/t378-1792131988213027432-1dddaa13-tamper-quote.jsonl",
+  "schema": "t378.artifact-manifest.v1",
+  "source_task": "T373"
+}

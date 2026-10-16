@@ -1,0 +1,68 @@
+{
+  "commands": [
+    {
+      "name": "baseline-offline-socket-guard",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "tamper-calldata",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "tamper-quote",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "tamper-id",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "tamper-parent",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "tamper-prefix",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    },
+    {
+      "name": "manifest-selfwash",
+      "rc": 0,
+      "stdout_stderr_sha_match": true,
+      "statuses": [
+        "UNKNOWN",
+        "UNKNOWN"
+      ]
+    }
+  ],
+  "delete_scan": []
+}

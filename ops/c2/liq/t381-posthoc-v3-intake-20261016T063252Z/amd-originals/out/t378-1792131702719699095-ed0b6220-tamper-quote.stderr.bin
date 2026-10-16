@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/data2/liq-t378-luna-20261016T055950Z/scripts/liq_posthoc_candidate_cli_v7.py", line 557, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/data2/liq-t378-luna-20261016T055950Z/scripts/liq_posthoc_candidate_cli_v7.py", line 541, in main
+    report = validate_rows(root, manifest, args.candidates, out_dir, args.rpc)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data2/liq-t378-luna-20261016T055950Z/scripts/liq_posthoc_candidate_cli_v7.py", line 469, in validate_rows
+    result = binding.validate_cached_entry(entry, candidate, reader)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/data2/liq-t378-luna-20261016T055950Z/scripts/liq_posthoc_binding_v3_t378_final.py", line 369, in validate_cached_entry
+    if field not in last_call or field not in candidate_call:
+                    ^^^^^^^^^
+NameError: name 'last_call' is not defined

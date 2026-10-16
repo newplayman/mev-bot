@@ -1314,3 +1314,5 @@
 - 2026-10-16T06:24:10.927546+00:00 T379投递纠偏：T367 queue=入队非pane送达，一级直送后根t2-peek rc0实见T361消息/窄修已开工；不重复发送。以后时效信息一律t2-send --tmux并看pane确认，不能只凭Delivered。新候选交后新首轮独审luna xhigh/全套，当前无新SHA不空派。
 
 - 2026-10-16T06:29:33.532947+00:00 T380：用户指定新候选rh-smoke-t361-negative-ni…/early19a1deff，第二档codex gpt-6-luna xhigh第1次(新候选独审第1轮，旧发现不计档) actual24138，specSHAc724f114a2cf0be6ad3cc5a34a856a529cb423e827e3f278556b6db72d4df7e3，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z；新会话非作者，112/7/11全套，20min守护，0RPC/0key/0签发。四角色≤4；过后最终材料/18键，不提前资格。
+
+- 2026-10-16T06:36:38.881778+00:00 T381/382：T378最终211pin根同/AMD7CLI重跑0，诊断gross/gas组件收；自然来源只限2case+diagnostic强制+健康头须不动，根3探针证未闭环。第二档codex gpt-6-luna xhigh第2次actual32238 specSHAe559262d6f2c109dd7b93e657104619a50df2b88bee047da4896ac8fc6e6558f ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t382-posthoc-luna-r2-20261016T063512Z/evidence-20261016T063512Z；20min守护，0签发/128logical64MiB。再失败报一级sonnet，4槽不超。
