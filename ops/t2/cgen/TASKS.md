@@ -431,3 +431,9 @@
 - T276 [PARTIAL-HTTP500-NO-REVIEW] / T277 [IN-PROGRESS-FINAL-NONAUTHOR] 2026-10-15T23:49:06.594349+00:00 112/3真raw/2SHA白名单接受；root纠路径夹具+错error期望，14拒实过。timestamp共同篡改收identity但未证IRM影响→5行裁题建议A。档1/model=gemini-3.8-flash/effort=high/同源第2且最后次/95690/retained92990/480s双wake，补书面，不改业务/不派作者/不第三次。
 
 - T278 [DONE-RULING-A-PACKAGE-COMPONENT] 2026-10-15T23:52:22.043810+00:00 一级裁A已登记；fix3 code identity现scope收，validator无独立header锚边界保留。双源B三字段+T272四raw SHA封存manifest0760c946…，离线原包过/5改包拒，组件未安装生产/完整资格仍闭。95690末轮独审继续，0新外连/paid/业务改。
+
+- T279 [DONE-FIX3-NONAUTHOR-CLOSED-PRIMARY-A] 2026-10-15T23:58:32.102834+00:00 95690截止前已交31行书面/完整RESULT/脚本；root新路径实复跑一致/14拒/3真helper identity/112沿同SHA原输出，header条件由一级A+T278封存包解决。code identity接受，不第三轮；完整资格/LIVE仍闭。
+
+- T280 [IN-PROGRESS-OFFLINE-MATERIAL-ASSEMBLY] 2026-10-15T23:59:38.422474+00:00 档1/model=gemini-3.8-flash/effort=high/数据首轮，既有T234材料30历史B装配，不是第3B审；限定已有275raw+T272probe+T278pins，源码0改/RPC0/paid0/生产0；1200s双wake，OUT scheme-a-t280-thirty-registry-offline-_cqszmkf。
+
+- T280实际派工回执 2026-10-16T00:00:13.499704+00:00 PID4642/retained14114，agy2 model=gemini-3.8-flash effort=high；1200s自有树硬截止/双wake，未并发重复fix3复核或作者。

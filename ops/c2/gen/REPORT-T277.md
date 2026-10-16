@@ -5,3 +5,5 @@
 - HEADER_VERIFICATION实值与T268双源三字段差0。三级对IRM影响仅硬编码判词，无消费者调用证据，不采信。root合成同改proof.timestamp与response word1 +3600后重算新rawSHA，parser仍过49；identity未导出timestamp。此界限是“validator无独立header文件绑定”，不是已证IRM绕过；5行裁题FIX3-HEADER-RULING-NEEDED-T277-CN.md，建议A包级钉真实header、仍不放LIVE，若要求通用validator强制header则B扩大scope。未改业务源码。
 - 已实际派T277非作者第2次/最后一次agy交付，档1 model gemini-3.8-flash effort high，PID95690/retained92990，480s硬截止双wake；同冻结1ed源，不改业务/不再全跑112，补短REVIEW/事实判据与时间戳影响源线，不自行第三轮。
 - OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t277-fix3-final-review-8yfnnand；T276所有原件/root-counter-rerun/root-time-binding保留。BLOCKERS继续“fix3待独审”，无RPC/paid/生产动作/钱包/签发/ban变动。
+
+收口更新：末轮书面/RESULT及独立脚本已交，root新路径复跑实14拒/3真样本，与原输出一致；一级已裁A，code identity现scope按包级硬钉条件接受。见REPORT-T279；原中间疑点/工具误判记录留证，不再第三轮。
