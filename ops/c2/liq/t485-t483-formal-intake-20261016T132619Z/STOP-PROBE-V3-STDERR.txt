@@ -1,0 +1,8 @@
+test_present_stop_is_rejected_after_evidence_write (test_t483_stop_contract_v3.StopOrderingProbe.test_present_stop_is_rejected_after_evidence_write) ... ok
+test_stop_paths_injection_in_non_test_branch_reaches_rpc_before_late_reject (test_t483_stop_contract_v3.StopOrderingProbe.test_stop_paths_injection_in_non_test_branch_reaches_rpc_before_late_reject) ... ok
+test_unknown_stop_is_rejected_after_evidence_write (test_t483_stop_contract_v3.StopOrderingProbe.test_unknown_stop_is_rejected_after_evidence_write) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.006s
+
+OK

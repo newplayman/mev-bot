@@ -1,0 +1,27 @@
+{
+  "assertions": [
+    "real local OS flock held during STOP lstat",
+    "STOP rejected",
+    "no RPC callback invoked",
+    "evidence directory and STOP observation were written",
+    "ledger SHA unchanged",
+    "local lock fd closed on context exit"
+  ],
+  "command": "in-process probe on retained candidate copy; native_wei.WalletLock(test_only=True) uses real local OS flock; synthetic STOP path; external network denied",
+  "event_order": [
+    "ledger_read",
+    "ledger_read",
+    "evidence_dir_mkdir",
+    "stop_lstat_while_flock_held=True",
+    "evidence_write:stop-union-observation.json"
+  ],
+  "exit_status": 0,
+  "network_attempt_count": 0,
+  "probe_result_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/test-artifacts/t483-stop-real-local-flock-v2-eqkln8bp/T483-STOP-REAL-LOCAL-FLOCK-V2.json",
+  "probe_result_sha256": "b4c04b4e7d79137de77b9f755715c967acb93e0fddacfed035447b2a464580c9",
+  "stderr_path": "STOP-REAL-LOCAL-FLOCK-V2-STDERR.txt",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "stdout_path": "STOP-REAL-LOCAL-FLOCK-V2-STDOUT.txt",
+  "stdout_sha256": "b4c04b4e7d79137de77b9f755715c967acb93e0fddacfed035447b2a464580c9",
+  "successful": true
+}

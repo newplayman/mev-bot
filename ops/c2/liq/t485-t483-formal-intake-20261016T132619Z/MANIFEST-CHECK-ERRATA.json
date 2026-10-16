@@ -1,0 +1,11 @@
+{
+  "authoritative_check": "MANIFEST-CHECK-FINAL.json",
+  "corrected_paths": [
+    "T473-SOURCE-SHA256.txt",
+    "early-smoke-config.json",
+    "runtime-config.json"
+  ],
+  "corrected_value": 3,
+  "reason": "The earlier draft incorrectly computed observed T482 snapshot delta as len(candidate_manifest_entries)-match_count, which describes initial candidate copy match and is zero; the actual retained T482 snapshot comparison is counted from SOURCE-DIFF.json observed_t482_snapshot_differences_vs_current_manifest. No source or snapshot changed.",
+  "supersedes": "MANIFEST-CHECK.json"
+}

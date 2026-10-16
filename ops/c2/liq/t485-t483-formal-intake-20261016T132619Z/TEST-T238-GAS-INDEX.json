@@ -1,0 +1,15 @@
+{
+  "command": "in-process unittest TextTestRunner, test_t238_authorized_fixes",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0",
+  "errors": [],
+  "exit_status": 0,
+  "failures": [],
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "raw_signed_tx_hex_detected_in_logs": false,
+  "socket_guard": "all socket connect and HTTP APIs patched; audit hook denies socket.connect",
+  "stderr_sha256": "fbd015a3956d792798eb94d2eda1ca2fc44d3747b624aeaf2053284cad7f9345",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": true,
+  "test_count": 8
+}

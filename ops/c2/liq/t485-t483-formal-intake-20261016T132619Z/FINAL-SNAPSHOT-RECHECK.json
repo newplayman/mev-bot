@@ -1,0 +1,11 @@
+{
+  "candidate_manifest_declared_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "candidate_manifest_entries": 410,
+  "manifest_file_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "mismatch_count": 0,
+  "mismatches": [],
+  "schema": "t483-final-retained-snapshot-recheck/v1",
+  "snapshot_mutated_by_review": false,
+  "source_closure_sha256": "7797eee555019c28ad581865b13c028ca0425f8800a26eab7820106b8b579e71",
+  "test_replica_separate": true
+}

@@ -1,0 +1,26 @@
+{
+  "actual_reviewer_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z/dispatch.json",
+  "actual_reviewer_dispatch_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+  "art_executor_provenance": "PENDING_ART_COMMIT; no executor PID/UUID/dispatch/output is asserted here",
+  "binding_status": "PRELIMINARY_PENDING_C2_ART_FINALIZATION",
+  "gas_bound_review_path": "GAS-BOUND-REVIEW.json",
+  "gas_bound_review_sha256": "37832282f1d59aaf8c04953d4208b645c6052b3bcbdb6da44e67b6eb9b6c8980",
+  "gas_plan_path": "gas-plan.json",
+  "gas_plan_sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10",
+  "gas_review_opinion_path": "GAS-REVIEW-OPINION.json",
+  "gas_review_opinion_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "interpretation": "This additive linkage preserves the earlier immutable GAS-BOUND-REVIEW.json and links it to the independent code opinion and actual reviewer dispatch. It does not convert the pending ART qualification to ACCEPT.",
+  "reviewer_identity": {
+    "actual_pid": 21491,
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z/dispatch.json",
+    "dispatch_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "role": "independent_review",
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+  },
+  "schema": "t483-gas-bound-review-linkage/v1",
+  "static_GAS_CODE_VERDICT": "ACCEPT",
+  "status": "PENDING_ART_COMMIT"
+}

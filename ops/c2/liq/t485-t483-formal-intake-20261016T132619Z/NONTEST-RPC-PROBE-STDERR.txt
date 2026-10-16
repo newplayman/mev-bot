@@ -1,0 +1,21 @@
+test_non_test_branch_accepts_fake_rpc_and_appends_local_copy (test_t483_non_test_rpc_injection_v2.NonTestInjectedRpcProbe.test_non_test_branch_accepts_fake_rpc_and_appends_local_copy) ... ERROR
+
+======================================================================
+ERROR: test_non_test_branch_accepts_fake_rpc_and_appends_local_copy (test_t483_non_test_rpc_injection_v2.NonTestInjectedRpcProbe.test_non_test_branch_accepts_fake_rpc_and_appends_local_copy)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/tests/test_t483_non_test_rpc_injection_v2.py", line 47, in test_non_test_branch_accepts_fake_rpc_and_appends_local_copy
+    rows,state=nw.NativeWeiLedger(ledger)._load()
+               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/native_wei.py", line 284, in _load
+    _validate_not_submitted_evidence(proof);expected_reserve=NOT_SUBMITTED_RESERVE_WEI;validator_nonce=NOT_SUBMITTED_NONCE
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/native_wei.py", line 49, in _validate_not_submitted_evidence
+    except OSError:raise GateError('NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING') from None
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+native_wei.GateError: NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING
+
+----------------------------------------------------------------------
+Ran 1 test in 0.031s
+
+FAILED (errors=1)

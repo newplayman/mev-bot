@@ -1,0 +1,111 @@
+{
+  "files": {
+    "DIFF-T477-C56-TO-T483.patch": {
+      "sha256": "de801fc0d8259453e8dc3d71e837545690bf47af262757ac4b61d45346702a99",
+      "size_bytes": 51560
+    },
+    "DIFF-T482-OBSERVED-SNAPSHOT-TO-T483.patch": {
+      "sha256": "cee235e7e1e18ee465ba68c1e40ad633e39b49bd29d4fc92d84fbd3d1126ef4f",
+      "size_bytes": 2610
+    },
+    "EXPECTED-BINDINGS.json": {
+      "sha256": "35b0ff1883bd5d7312fecb2d2b0125ed32e7df52bc5cc8b632b6991d6eb07491",
+      "size_bytes": 6488
+    },
+    "FINAL-SNAPSHOT-RECHECK.json": {
+      "sha256": "610742640455e764ffb14b82d8e539324ba71717cc6cc907a965552b9970a6b2",
+      "size_bytes": 507
+    },
+    "FINALIZE-GAS-C2.json": {
+      "sha256": "e9d4ebe6dcf6e99bdc0b1ec863b53281ad79a4dd17a027b04aab5086a8cd836e",
+      "size_bytes": 2060
+    },
+    "GAS-BOUND-REVIEW.json": {
+      "sha256": "37832282f1d59aaf8c04953d4208b645c6052b3bcbdb6da44e67b6eb9b6c8980",
+      "size_bytes": 1171
+    },
+    "GAS-REVIEW-OPINION.json": {
+      "sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+      "size_bytes": 6525
+    },
+    "MANIFEST-CHECK-FINAL.json": {
+      "sha256": "e0c5745af20ce49bce330dd1eb58ef7883415e94fcbf87563f53a7d300f3850d",
+      "size_bytes": 1995
+    },
+    "NEGATIVE-EXAMPLES.json": {
+      "sha256": "74ed628ec957025e78ad34a68545218abbf7f30c8d65295a94c60a1f5099737c",
+      "size_bytes": 3035
+    },
+    "NONTEST-RPC-PROBE-INDEX.json": {
+      "sha256": "e80a910f7f3056c13be70770adbf02eb95bd0ccab2994c61481bd0f6842b5dc6",
+      "size_bytes": 2548
+    },
+    "NONTEST-RPC-PROBE-OBSERVED-RESULT.json": {
+      "sha256": "b14cb1710705a4de52920fd5f789a7cf4ba632a935fee9cfb8fad95dfbf2359f",
+      "size_bytes": 1825
+    },
+    "REPORT.md": {
+      "sha256": "9dde2b8f4bce92948ffd023b2331fed8980da07f5e8977344c92df5998971773",
+      "size_bytes": 5996
+    },
+    "RUN-HISTORY.json": {
+      "sha256": "45bc62fd7c2d5b0473122dc7188a6dbd6f74a3a5d8f2a20d9d219279d004f299",
+      "size_bytes": 2708
+    },
+    "SOURCE-DIFF.json": {
+      "sha256": "b0c2429c1e530aa7e13b9379b4b1586a39385670938fb55d11462d15131331bd",
+      "size_bytes": 4340
+    },
+    "SOURCE-MANIFEST-T045-FINAL.json": {
+      "sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+      "size_bytes": 90514
+    },
+    "SOURCE-PINS-AND-SAFETY-SCAN-FINAL.json": {
+      "sha256": "19a04651f82d632301b782accb7332d7768dfa33fdd3e43a546ae01c040d5f44",
+      "size_bytes": 4564
+    },
+    "STOP-PROBE-V3-INDEX.json": {
+      "sha256": "751ff18e995608374ac0302ce1dddbb7cddedc91ffb5e81c1eb8653727448c8b",
+      "size_bytes": 1088
+    },
+    "STOP-REAL-LOCAL-FLOCK-V2-INDEX.json": {
+      "sha256": "e8b6d816c09537d1780dc9d1128c0247dfcbfdfcacc177e44ad998764007605f",
+      "size_bytes": 1348
+    },
+    "TEST-COMPLETE-INDEX.json": {
+      "sha256": "1226d6c4b72e67f466d49074d677475f7f0eef27704346a48ff84ab39fe6c386",
+      "size_bytes": 4257
+    },
+    "TEST-COMPLETE-STDERR.txt": {
+      "sha256": "a2371b760bf617e4a0827e176041ffe4689498ea363155559d9596e0450e227c",
+      "size_bytes": 4989
+    },
+    "TEST-COMPLETE-STDOUT.txt": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "TEST-T238-GAS-INDEX.json": {
+      "sha256": "30f17bdad26056ef83202e50d8ef5e1010972cf2f4c4eb7717bb8af947cc80b6",
+      "size_bytes": 738
+    },
+    "TEST-T238-GAS-STDERR.txt": {
+      "sha256": "fbd015a3956d792798eb94d2eda1ca2fc44d3747b624aeaf2053284cad7f9345",
+      "size_bytes": 1446
+    },
+    "TEST-T238-GAS-STDOUT.txt": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0
+    },
+    "gas-plan.json": {
+      "sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10",
+      "size_bytes": 1301
+    },
+    "review.json": {
+      "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+      "size_bytes": 13649
+    }
+  },
+  "review_verdict": "REJECT",
+  "reviewer_session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "schema": "t483-deliverables-index/v1"
+}

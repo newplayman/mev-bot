@@ -1,0 +1,22 @@
+{
+  "event_order": [
+    "ledger_read",
+    "ledger_read",
+    "evidence_dir_mkdir",
+    "stop_lstat_while_flock_held=True",
+    "evidence_write:stop-union-observation.json"
+  ],
+  "evidence_directory_created_before_stop": true,
+  "finding": "STOP rejects before RPC/ledger append but candidate creates evidence directory and writes stop observation before rejection.",
+  "ledger_sha256_after": "a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de",
+  "ledger_sha256_before": "a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de",
+  "ledger_unchanged": true,
+  "local_flock_fd_closed_by_context_exit": true,
+  "network_attempt_count": 0,
+  "outcome": "STOP:T472_STOP_UNION_NOT_CLEAR",
+  "probe": "local retained copy only; native_wei.WalletLock(test_only=True) acquired OS flock on a new local lock file; synthetic STOP sentinel was lstat-ed while held",
+  "production_paths_touched": false,
+  "retained_run_directory": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/test-artifacts/t483-stop-real-local-flock-v2-eqkln8bp",
+  "rpc_calls": [],
+  "stop_observation_written": true
+}

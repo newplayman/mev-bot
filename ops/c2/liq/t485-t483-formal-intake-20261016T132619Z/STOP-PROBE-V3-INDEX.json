@@ -1,0 +1,16 @@
+{
+  "command": "in-process unittest TextTestRunner, test_t483_stop_contract_v3",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0",
+  "errors": [],
+  "exit_status": 0,
+  "failures": [],
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "network_guard": "socket connect/connect_ex/create_connection/getaddrinfo, urlopen and HTTP client connect patched; audit hook denies socket.connect",
+  "probe_result_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/test-artifacts/T483-STOP-PROBE-V3-RESULT.json",
+  "probe_result_sha256": "e23e72938e4bd5a80fadd9ca5bc947e2e3609164f89fab2fa7ce58994fdf03cd",
+  "stderr_sha256": "fe9531e91d1175746587d4eb21a1c2ddc2e0ac6a7d8e1bc54a4c19d6e232690b",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": true,
+  "tests_run": 3
+}

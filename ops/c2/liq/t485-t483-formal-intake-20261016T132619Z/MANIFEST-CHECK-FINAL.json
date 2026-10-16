@@ -1,0 +1,38 @@
+{
+  "T477_c56_to_T483_content_diff_file_count": 6,
+  "T482_observed_content_delta_paths": [
+    "T473-SOURCE-SHA256.txt",
+    "early-smoke-config.json",
+    "runtime-config.json"
+  ],
+  "T482_observed_snapshot_to_T483_content_diff_count": 3,
+  "T482_prior_manifest_delta_count": 6,
+  "T482_prior_manifest_sha256": "1ffa90285bce8e9c1f2968d193d1418de70b7d61e3485ee5af805a1efc4c40df",
+  "T482_snapshot_vs_its_manifest_divergence_paths": [
+    "append_t472_final_sign_boundary_once.py",
+    "native_wei.py",
+    "tests/test_t472_cost_terminal.py"
+  ],
+  "expected_entries": 410,
+  "expected_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "expected_source_closure_sha256": "7797eee555019c28ad581865b13c028ca0425f8800a26eab7820106b8b579e71",
+  "files_changed_in_candidate_manifest_delta": [
+    "T473-SOURCE-SHA256.txt",
+    "append_t472_final_sign_boundary_once.py",
+    "early-smoke-config.json",
+    "native_wei.py",
+    "runtime-config.json",
+    "tests/test_t472_cost_terminal.py"
+  ],
+  "initial_member_match_count": 410,
+  "initial_member_mismatch_count": 0,
+  "manifest_file": "SOURCE-MANIFEST-T045-FINAL.json",
+  "observed_entries": 410,
+  "observed_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "observed_source_closure_sha256": "7797eee555019c28ad581865b13c028ca0425f8800a26eab7820106b8b579e71",
+  "post_test_snapshot_rehash_mismatches": 0,
+  "result": "PASS; candidate 410 files copied exclusively and reviewed from the retained copy; no post-copy source chase",
+  "reviewed_snapshot": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-final-snapshot",
+  "schema": "t483-manifest-check/v1",
+  "source_root_initial_copy_only": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z"
+}

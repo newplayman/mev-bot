@@ -1,0 +1,21 @@
+{
+  "command": "in-process unittest TextTestRunner; test_t483_non_test_rpc_injection_v2",
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0",
+  "errors": [
+    {
+      "test": "test_t483_non_test_rpc_injection_v2.NonTestInjectedRpcProbe.test_non_test_branch_accepts_fake_rpc_and_appends_local_copy",
+      "traceback": "Traceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/tests/test_t483_non_test_rpc_injection_v2.py\", line 47, in test_non_test_branch_accepts_fake_rpc_and_appends_local_copy\n    rows,state=nw.NativeWeiLedger(ledger)._load()\n               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/native_wei.py\", line 284, in _load\n    _validate_not_submitted_evidence(proof);expected_reserve=NOT_SUBMITTED_RESERVE_WEI;validator_nonce=NOT_SUBMITTED_NONCE\n    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/native_wei.py\", line 49, in _validate_not_submitted_evidence\n    except OSError:raise GateError('NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING') from None\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nnative_wei.GateError: NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING\n"
+    }
+  ],
+  "exit_status": 1,
+  "failures": [],
+  "network_attempt_count": 0,
+  "network_attempts": [],
+  "network_guard": "socket connect/connect_ex/create_connection/getaddrinfo, urllib and HTTP client connect patched to deny; audit hook denies socket.connect",
+  "probe_result_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0/test-artifacts/T483-NON-TEST-RPC-INJECTION-PROBE-V2.json",
+  "probe_result_sha256": null,
+  "stderr_sha256": "ac172f8ed9e581fd968ce87f961ef66ebb900e3af172d32e3fac4304b38656c9",
+  "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "successful": false,
+  "tests_run": 1
+}

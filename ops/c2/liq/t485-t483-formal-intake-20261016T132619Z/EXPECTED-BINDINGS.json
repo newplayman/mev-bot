@@ -1,0 +1,113 @@
+{
+  "algorithm_source": "early_smoke.py:687-688; SmokeBundle.verify executed read-only on retained clone; calldata_template_sha and cross_sender_rules_sha from candidate module",
+  "binding_canonical_sha256": "782b929ed7f8b400ce09edb1d760426d83c217a78aaea65736a2dd3d429d9d68",
+  "binding_key_count": 18,
+  "bindings": {
+    "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+    "candidate_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+    "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "create_native_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+    "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "gas_plan_sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10",
+    "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "runtime_config_sha256": "b8ddb6de2cfbac12286c4ca2d2206c8d76e3ee3817e3b0373e9be97fc1eef458",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "smoke_config_sha256": "d442c8c31b0d15d3a6b34219fc4804673edc5c75de569db04f467840ec50e4b7",
+    "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+    "smoke_module_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "stage": "smoke",
+    "stage_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5"
+  },
+  "candidate_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "candidate_source_manifest_entries": 410,
+  "field_sha_sources": {
+    "asset_plan_sha256": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/asset-plan.json",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+    },
+    "calldata_template_sha256": {
+      "path": "early_smoke.py calldata_template_sha()",
+      "sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a"
+    },
+    "candidate_manifest_sha256": {
+      "path": "SOURCE-MANIFEST-T045-FINAL.json",
+      "sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5"
+    },
+    "create_entry_sha256": {
+      "path": "create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    "create_native_sha256": {
+      "path": "native_wei.py",
+      "sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59"
+    },
+    "create_sender_sha256": {
+      "path": "r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    "cross_sender_rules_sha256": {
+      "path": "early_smoke.py cross_sender_rules_sha()",
+      "sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a"
+    },
+    "deployment_evidence_sha256": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t464-smoke-readonly-complete-inputs-20261016T110531Z/stage/inputs/deployment-evidence.json",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf"
+    },
+    "gas_plan_sha256": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/gas-plan.json",
+      "sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10"
+    },
+    "initcode_sha256": {
+      "path": "native_wei.py INITCODE_SHA",
+      "sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+    },
+    "runtime_config_sha256": {
+      "path": "runtime-config.json",
+      "sha256": "b8ddb6de2cfbac12286c4ca2d2206c8d76e3ee3817e3b0373e9be97fc1eef458"
+    },
+    "runtime_sha256": {
+      "path": "native_wei.py RUNTIME_SHA",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    "smoke_config_sha256": {
+      "path": "early-smoke-config.json",
+      "sha256": "d442c8c31b0d15d3a6b34219fc4804673edc5c75de569db04f467840ec50e4b7"
+    },
+    "smoke_entry_sha256": {
+      "path": "early_smoke_entry.py",
+      "sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753"
+    },
+    "smoke_module_sha256": {
+      "path": "SmokeBundle bundle members",
+      "sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd"
+    },
+    "source_sha256": {
+      "path": "native_wei.py SOURCE_SHA",
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+    },
+    "stage_manifest_sha256": {
+      "path": "SOURCE-MANIFEST-T045-FINAL.json",
+      "sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5"
+    }
+  },
+  "gas_binding_final": false,
+  "gas_pending_fields": [
+    "gas-plan.json art_git_commit",
+    "gas-plan.json art_review_path",
+    "GAS-BOUND-REVIEW executor provenance + ACCEPT verdict",
+    "gas_bound_review_sha256 and gas-plan.json SHA after ART",
+    "recalculate the full 18-key object and canonical SHA after C2 freezes final material"
+  ],
+  "manifest_file_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "manifest_listed_files_unchanged_after_tests": true,
+  "schema": "t483-main-binding-static-recalculation/v1",
+  "source_closure_sha256": "7797eee555019c28ad581865b13c028ca0425f8800a26eab7820106b8b579e71",
+  "status": "PRELIMINARY_PENDING_C2_ART_FINALIZATION",
+  "test_replica_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-tests-complete-_xgmi_e0",
+  "trusted_root_file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+  "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+}

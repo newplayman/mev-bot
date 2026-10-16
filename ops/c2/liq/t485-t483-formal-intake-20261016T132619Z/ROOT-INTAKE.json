@@ -1,0 +1,145 @@
+{
+  "captured_utc": "2026-10-16T13:26:19.973361+00:00",
+  "review_sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3",
+  "actual_reviewer_pid": 21491,
+  "verdict_preserved": "REJECT",
+  "candidate_manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+  "candidate_count": 410,
+  "test_index_checks": [
+    {
+      "scope": "actual_local_flock_stop_probe",
+      "file": "STOP-REAL-LOCAL-FLOCK-V2-INDEX.json",
+      "index_sha_matches": true,
+      "exit_status": 0,
+      "tests": 1
+    },
+    {
+      "scope": "fee_regression",
+      "file": "TEST-T238-GAS-INDEX.json",
+      "index_sha_matches": true,
+      "exit_status": 0,
+      "tests": 8
+    },
+    {
+      "scope": "non_test_injection_probe",
+      "file": "NONTEST-RPC-PROBE-INDEX.json",
+      "index_sha_matches": true,
+      "exit_status": 1,
+      "tests": 1
+    },
+    {
+      "scope": "stop_contract_probe",
+      "file": "STOP-PROBE-V3-INDEX.json",
+      "index_sha_matches": true,
+      "exit_status": 0,
+      "tests": 3
+    },
+    {
+      "scope": "targeted_regression",
+      "file": "TEST-COMPLETE-INDEX.json",
+      "index_sha_matches": true,
+      "exit_status": 0,
+      "tests": 26
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "review.json",
+      "sha256": "e7f2bf6d8f7b999b35e2937b21d4e0801bbe985fc423b63db554377a97de5df3"
+    },
+    {
+      "name": "REPORT.md",
+      "sha256": "9dde2b8f4bce92948ffd023b2331fed8980da07f5e8977344c92df5998971773"
+    },
+    {
+      "name": "GAS-REVIEW-OPINION.json",
+      "sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c"
+    },
+    {
+      "name": "GAS-BOUND-REVIEW.json",
+      "sha256": "37832282f1d59aaf8c04953d4208b645c6052b3bcbdb6da44e67b6eb9b6c8980"
+    },
+    {
+      "name": "gas-plan.json",
+      "sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10"
+    },
+    {
+      "name": "EXPECTED-BINDINGS.json",
+      "sha256": "35b0ff1883bd5d7312fecb2d2b0125ed32e7df52bc5cc8b632b6991d6eb07491"
+    },
+    {
+      "name": "FINALIZE-GAS-C2.json",
+      "sha256": "e9d4ebe6dcf6e99bdc0b1ec863b53281ad79a4dd17a027b04aab5086a8cd836e"
+    },
+    {
+      "name": "FINAL-SNAPSHOT-RECHECK.json",
+      "sha256": "610742640455e764ffb14b82d8e539324ba71717cc6cc907a965552b9970a6b2"
+    },
+    {
+      "name": "MANIFEST-CHECK-FINAL.json",
+      "sha256": "e0c5745af20ce49bce330dd1eb58ef7883415e94fcbf87563f53a7d300f3850d"
+    },
+    {
+      "name": "MANIFEST-CHECK-ERRATA.json",
+      "sha256": "e9aa3903a4c36bbe69e7bcd569bcbe6d1ca2543fa54243dd5ce92f85d6806e0c"
+    },
+    {
+      "name": "TEST-COMPLETE-INDEX.json",
+      "sha256": "1226d6c4b72e67f466d49074d677475f7f0eef27704346a48ff84ab39fe6c386"
+    },
+    {
+      "name": "TEST-COMPLETE-STDERR.txt",
+      "sha256": "a2371b760bf617e4a0827e176041ffe4689498ea363155559d9596e0450e227c"
+    },
+    {
+      "name": "TEST-T238-GAS-INDEX.json",
+      "sha256": "30f17bdad26056ef83202e50d8ef5e1010972cf2f4c4eb7717bb8af947cc80b6"
+    },
+    {
+      "name": "TEST-T238-GAS-STDERR.txt",
+      "sha256": "fbd015a3956d792798eb94d2eda1ca2fc44d3747b624aeaf2053284cad7f9345"
+    },
+    {
+      "name": "STOP-PROBE-V3-INDEX.json",
+      "sha256": "751ff18e995608374ac0302ce1dddbb7cddedc91ffb5e81c1eb8653727448c8b"
+    },
+    {
+      "name": "STOP-PROBE-V3-STDERR.txt",
+      "sha256": "fe9531e91d1175746587d4eb21a1c2ddc2e0ac6a7d8e1bc54a4c19d6e232690b"
+    },
+    {
+      "name": "STOP-REAL-LOCAL-FLOCK-V2-INDEX.json",
+      "sha256": "e8b6d816c09537d1780dc9d1128c0247dfcbfdfcacc177e44ad998764007605f"
+    },
+    {
+      "name": "STOP-REAL-LOCAL-FLOCK-V2-STDOUT.txt",
+      "sha256": "b4c04b4e7d79137de77b9f755715c967acb93e0fddacfed035447b2a464580c9"
+    },
+    {
+      "name": "NONTEST-RPC-PROBE-INDEX.json",
+      "sha256": "e80a910f7f3056c13be70770adbf02eb95bd0ccab2994c61481bd0f6842b5dc6"
+    },
+    {
+      "name": "NONTEST-RPC-PROBE-OBSERVED-RESULT.json",
+      "sha256": "b14cb1710705a4de52920fd5f789a7cf4ba632a935fee9cfb8fad95dfbf2359f"
+    },
+    {
+      "name": "NONTEST-RPC-PROBE-STDERR.txt",
+      "sha256": "ac172f8ed9e581fd968ce87f961ef66ebb900e3af172d32e3fac4304b38656c9"
+    },
+    {
+      "name": "GAS-BOUND-REVIEW-LINKAGE.json",
+      "sha256": "205e4ad3b2c121b599e1f929838b0ae4f3737a333239ec5af5630c009d89be98"
+    },
+    {
+      "name": "DELIVERABLES.json",
+      "sha256": "adbd8e3693a818b9a3faffc66a429b84b43844ddd4eb50862dc1796c8294e389"
+    },
+    {
+      "name": "FINAL-ADDENDUM.md",
+      "sha256": "6a3e6cccdf8b1df47b9b83499d3990cc3c016275adc42a0f27905d2b56625017"
+    }
+  ],
+  "callback_probe_limit": "patches app LEDGER/LOCK/EVIDENCE_DIR/LIVE_OUT/FAILURE and nw.T472_LIVE_OUT_DIR/STOP_SENTINELS; confirms callable behavior on local copied ledger, not a production CLI bypass; exit1 after append context ended",
+  "production_actions_by_c2": false
+}

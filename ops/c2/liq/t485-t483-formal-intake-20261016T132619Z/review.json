@@ -1,0 +1,249 @@
+{
+  "authorization": {
+    "authorized_terminal_window_end_utc": "2026-10-21T19:38:20Z",
+    "bootstrap_hard_expiry_utc": "2026-10-17T00:00:00Z",
+    "expected_sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z/USER-AUTH-DRAFT.txt",
+    "scope_expanded": false,
+    "sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4"
+  },
+  "binding": {
+    "binding_key_count": 18,
+    "candidate_source_manifest_entries": 410,
+    "path": "EXPECTED-BINDINGS.json",
+    "sha256": "35b0ff1883bd5d7312fecb2d2b0125ed32e7df52bc5cc8b632b6991d6eb07491",
+    "status": "PRELIMINARY_PENDING_C2_ART_FINALIZATION",
+    "trusted_root_file": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "trusted_root_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+  },
+  "candidate": {
+    "append_entrypoint_sha256": "ca5bad5649c5a6b013b946b7480e21228bef934b982394aa6276630fe3686d02",
+    "closure_sha256": "7797eee555019c28ad581865b13c028ca0425f8800a26eab7820106b8b579e71",
+    "early_smoke_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "entries": 410,
+    "manifest_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+    "native_wei_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z/t483-final-snapshot",
+    "snapshot_recheck": "FINAL-SNAPSHOT-RECHECK.json",
+    "source_manifest_copy_sha256": "732d68fe7fea04688b9c8b451441d36282900db527b8901f6cf6c1bc8f417cc5",
+    "source_path_at_initial_copy_only": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z"
+  },
+  "decisions": {
+    "GAS_BOUND_ARTIFACT_VERDICT": "PENDING_ART_COMMIT",
+    "GAS_CODE_VERDICT": "ACCEPT",
+    "NEW_ENTRYPOINT_VERDICT": "REJECT",
+    "TERMINAL_EVIDENCE_VERDICT": "REJECT",
+    "overall_source_verdict": "REJECT",
+    "production_readiness": "NOT_READY",
+    "reason": "append_once creates the evidence directory and writes stop-union-observation.json before it evaluates STOP/UNKNOWN; its production-mode callable API also accepts injected rpc_call and stop_paths. A synthetic non-test-mode call with a local OS flock and fake RPC callback appended the copied local ledger once; test process later exited 1 on a post-call historical evidence reload assertion. STOP/UNKNOWN itself did not append but did write partial evidence. This violates the frozen STOP-before-evidence/RPC requirement."
+  },
+  "downstream_conditions": [
+    "No production append or smoke is authorized by this review.",
+    "C2 must receive and pin actual ART commit, executor identity, dispatch and output provenance; finalize-only fields are listed in FINALIZE-GAS-C2.json.",
+    "C2 must recompute all 18 bindings after the final gas-plan metadata is frozen; current EXPECTED-BINDINGS.json remains preliminary.",
+    "T1J must perform the separate final gate/level-1 and terminal-evidence review.",
+    "Production STOP, failure evidence, fixed 8-row ledger and latest/pending nonce/balance may only be checked under the production wallet lock by the authorized downstream role; no such check was performed here.",
+    "Any candidate change fixing the blocking findings requires a new immutable snapshot and another independent review."
+  ],
+  "evidence_index": [
+    "SOURCE-MANIFEST-T045-FINAL.json",
+    "MANIFEST-CHECK-FINAL.json",
+    "SOURCE-DIFF.json",
+    "DIFF-T477-C56-TO-T483.patch",
+    "DIFF-T482-OBSERVED-SNAPSHOT-TO-T483.patch",
+    "SOURCE-PINS-AND-SAFETY-SCAN-FINAL.json",
+    "TEST-COMPLETE-INDEX.json",
+    "TEST-T238-GAS-INDEX.json",
+    "STOP-PROBE-V3-INDEX.json",
+    "STOP-REAL-LOCAL-FLOCK-V2-INDEX.json",
+    "NEGATIVE-EXAMPLES.json",
+    "GAS-REVIEW-OPINION.json",
+    "GAS-BOUND-REVIEW.json",
+    "gas-plan.json",
+    "EXPECTED-BINDINGS.json"
+  ],
+  "findings": [
+    {
+      "detail": "Under a real OS flock on the isolated retained test copy, STOP was lstat-ed while held, but the evidence directory had already been created; stop-union-observation.json was then written before T472_STOP_UNION_NOT_CLEAR. The same ordering occurs for UNKNOWN. A failed attempt leaves the evidence path occupied, so a clean retry is blocked by the existing-directory check.",
+      "evidence": [
+        "STOP-REAL-LOCAL-FLOCK-V2-INDEX.json",
+        "STOP-PROBE-V3-INDEX.json",
+        "negative-examples.json"
+      ],
+      "id": "F-STOP-WRITE-BEFORE-DECISION",
+      "severity": "blocking",
+      "source": "append_t472_final_sign_boundary_once.py:56-64"
+    },
+    {
+      "detail": "The production path binding validates only ledger/lock/evidence/live-out/failure paths. It does not disallow rpc_call or stop_paths overrides when lock.test_only is false. In a retained copy, a local real flock plus in-memory fake callback passed all four asserted held-lock RPC reads and appended seq 8 once with next_nonce=319, cumulative envelope unchanged at 70145101650000 wei, and actual_fee=0. The test command exited 1 only in a subsequent _load assertion after the seq5 path mapping context ended; this behavior evidence is not labelled a passing test.",
+      "evidence": [
+        "NONTEST-RPC-PROBE-OBSERVED-RESULT.json",
+        "NONTEST-RPC-PROBE-INDEX.json",
+        "NONTEST-RPC-PROBE-STDERR.txt"
+      ],
+      "id": "F-PRODUCTION-MODE-CALLBACK-OVERRIDE",
+      "severity": "blocking",
+      "source": "append_t472_final_sign_boundary_once.py:33-45,77-94,140-143"
+    },
+    {
+      "detail": "Non-test mode allows stop_paths=() at the callable seam. The probe observed four in-memory callbacks and evidence writes before the native validator eventually rejects the empty CLEAR list. This does not append the local ledger but violates early STOP gating and permits fabricated reconciliation data to be written.",
+      "evidence": [
+        "STOP-PROBE-V3-INDEX.json",
+        "negative-examples.json"
+      ],
+      "id": "F-STOP-PATH-OVERRIDE-LATE-REJECTION",
+      "severity": "blocking",
+      "source": "append_t472_final_sign_boundary_once.py:33-45,59-62; native_wei.py:82-87"
+    }
+  ],
+  "gas_review": {
+    "GAS_CODE_VERDICT": "ACCEPT",
+    "gas_bound_review_path": "GAS-BOUND-REVIEW.json",
+    "gas_bound_review_sha256": "37832282f1d59aaf8c04953d4208b645c6052b3bcbdb6da44e67b6eb9b6c8980",
+    "gas_plan_path": "gas-plan.json",
+    "gas_plan_sha256": "92e08f409aa0f599827e5dea1e0d019e4710eeecc99c0a5949791a1d257e6d10",
+    "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+    "notes": "Static fee logic independently accepted on candidate source pins and passing 26+8 offline suites. The final gas-bound artifact is pending actual ART commit/executor provenance; do not use it as final or imply overall ACCEPT.",
+    "opinion_path": "GAS-REVIEW-OPINION.json",
+    "opinion_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+    "qualification": "PENDING_ART_COMMIT_NOT_CONSUMABLE"
+  },
+  "known_baseline_limitation": "Generic settle/held behavior was adjudicated by T1J 10:20 as pre-existing and non-blocking for this delta; this review does not expand scope to alter it.",
+  "prior_reviews_unchanged_references": {
+    "T475": {
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+      "review_sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c"
+    },
+    "T477": {
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z/review.json",
+      "review_sha256": "877159a6e74afbbb20bb2ff11b87b1c0e7560133e1caad2c8769ed87cbe97b75"
+    },
+    "T482": {
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t482-20261016T125011Z/review.json",
+      "review_sha256": "72f8757e2abc7cc5eb75beb4127515a2482aff08e626346620aeee98bf983307"
+    }
+  },
+  "production_actions": {
+    "external_network": 0,
+    "production_entrypoint_invoked": false,
+    "production_ledger_reads": 0,
+    "production_ledger_writes": 0,
+    "production_locks": 0,
+    "real_keys_read": 0,
+    "rpc": 0,
+    "signatures_created_or_saved": 0,
+    "submissions": 0
+  },
+  "reviewer": {
+    "actual_pid": 21491,
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z/dispatch.json",
+    "dispatch_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+  },
+  "role": "independent_review",
+  "schema": "t483-independent-review/v1",
+  "scope": "Offline independent review of the frozen 410-entry T483 candidate snapshot, authorized source delta, native terminal evidence and entrypoint, static gas logic/material, and retained-copy regressions. No production operation was performed.",
+  "scope_delta": {
+    "baseline": "T477 candidate copy c56f8bc… and T482 reported manifest 1ffa9028…",
+    "changed_paths": [
+      "T473-SOURCE-SHA256.txt",
+      "append_t472_final_sign_boundary_once.py",
+      "early-smoke-config.json",
+      "native_wei.py",
+      "runtime-config.json",
+      "tests/test_t472_cost_terminal.py"
+    ],
+    "delta_manifest_count": 6,
+    "t482_snapshot_manifest_divergence": "T482 observed snapshot differs from its stated manifest on append/native/test files; actual T482 snapshot to T483 content changes were 3 paths; see MANIFEST-CHECK-FINAL.json and MANIFEST-CHECK-ERRATA.json.",
+    "unchanged_protected_components": [
+      "r2_sender.py (98ab1262…)",
+      "create_entrypoint.py (ca5f26c…)",
+      "native_ledger_rebuild.py (8a1a4523…)",
+      "ArbExecutorV3.sol (1244a476…)",
+      "early_smoke.py (9769d9e2…)",
+      "runtime.bin (adc63869…)",
+      "initcode.bin (789a9f87…)",
+      "wei caps listed in SOURCE-PINS-AND-SAFETY-SCAN-FINAL.json"
+    ]
+  },
+  "stop_union": {
+    "finding": "Sentinel list is pinned and inspection uses lstat; defect is evidence written before outcome is gated and callable can override the list in non-test mode.",
+    "inspection": "native_wei.py:414-423 lstat-only; symlink counts present; OSError counts UNKNOWN",
+    "paths": [
+      "/home/ubuntu/ohio_research/control/PROBE_STOP",
+      "/home/ubuntu/ohio_research/control/PROBE_LITE_STOP",
+      "/home/ubuntu/ohio_research/control/RH_V2_LIVE_STOP"
+    ]
+  },
+  "task_id": "T483",
+  "terminal_contract_review": {
+    "expected_actual_fee_wei": 0,
+    "expected_cumulative_envelope_wei": 70145101650000,
+    "expected_next_nonce": 319,
+    "historical_key_read_fact": {
+      "key_read_state": true,
+      "signed_transaction_returned": false,
+      "signer_constructed": true,
+      "signing_invoked": false
+    },
+    "required_reserve_wei": 9454536000000,
+    "required_rid": "rh-smoke-26553611c0af462da7698afc7af0ae60",
+    "required_rows_before": 8,
+    "required_terminal_seq": 8,
+    "review": "The fixed RID, sequence-preserving append and terminal totals are validated in the passing suite; do not rewrite historical signer/key facts. Entry remains rejected because STOP preflight/order and production-mode injection are unsafe.",
+    "sequence_0_to_7_preserved_by_source_test": "yes; TEST-COMPLETE-INDEX.json test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative"
+  },
+  "test_runs": {
+    "actual_local_flock_stop_probe": {
+      "exit_status": 0,
+      "network_attempt_count": 0,
+      "path": "STOP-REAL-LOCAL-FLOCK-V2-INDEX.json",
+      "sha256": "e8b6d816c09537d1780dc9d1128c0247dfcbfdfcacc177e44ad998764007605f",
+      "tests": 1
+    },
+    "fee_regression": {
+      "exit_status": 0,
+      "logs": [
+        "TEST-T238-GAS-STDOUT.txt",
+        "TEST-T238-GAS-STDERR.txt"
+      ],
+      "network_attempt_count": 0,
+      "path": "TEST-T238-GAS-INDEX.json",
+      "sha256": "30f17bdad26056ef83202e50d8ef5e1010972cf2f4c4eb7717bb8af947cc80b6",
+      "tests": 8
+    },
+    "non_test_injection_probe": {
+      "classification": "behavior reproduced in local copy; follow-up assertion failed after append due exited path remapping scope; not counted as pass",
+      "exit_status": 1,
+      "observed_result": "NONTEST-RPC-PROBE-OBSERVED-RESULT.json",
+      "path": "NONTEST-RPC-PROBE-INDEX.json",
+      "sha256": "e80a910f7f3056c13be70770adbf02eb95bd0ccab2994c61481bd0f6842b5dc6",
+      "tests": 1
+    },
+    "stop_contract_probe": {
+      "exit_status": 0,
+      "network_attempt_count": 0,
+      "path": "STOP-PROBE-V3-INDEX.json",
+      "sha256": "751ff18e995608374ac0302ce1dddbb7cddedc91ffb5e81c1eb8653727448c8b",
+      "tests": 3
+    },
+    "targeted_regression": {
+      "exit_status": 0,
+      "logs": [
+        "TEST-COMPLETE-STDOUT.txt",
+        "TEST-COMPLETE-STDERR.txt"
+      ],
+      "network_attempt_count": 0,
+      "path": "TEST-COMPLETE-INDEX.json",
+      "sha256": "1226d6c4b72e67f466d49074d677475f7f0eef27704346a48ff84ab39fe6c386",
+      "tests": 26
+    }
+  },
+  "verdict": "REJECT"
+}
