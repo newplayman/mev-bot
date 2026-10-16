@@ -42,20 +42,21 @@
     },
     {
       "job": "S3-LAYOUT",
-      "tier": 1,
-      "model": "gemini-3.8-flash",
-      "effort": "high",
-      "mode": "accept-edits",
-      "attempt": 2,
-      "worker_pid": 53534,
-      "guard_pid": 53879,
+      "tier": 2,
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "mode": "codex exec",
+      "attempt": 1,
+      "worker_pid": 66810,
+      "guard_pid": 67204,
       "worktree": "wt-c2nevm-hookm2-layout-20261016",
-      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S3-LAYOUT/SPEC-R2.md",
-      "spec_sha256": "bff99a9893d78fb5ca52307761e3b98634f506cc2ed269e3aaee36010b794478",
-      "status": "RUNNING_ATTEMPT2_QUALITY_REPAIR",
-      "short_deadline_utc": "2026-10-16T05:32:42Z",
-      "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/r2",
-      "unsatisfactory_count": 1
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S3-LAYOUT/SPEC-LUNA1.md",
+      "spec_sha256": "c412847d1fcd8050c5ebe53a959077e9e977f754dc7a66e8e4d0652506d87ecc",
+      "status": "RUNNING_LUNA_TIER2_ATTEMPT1",
+      "short_deadline_utc": "2026-10-16T05:47:23Z",
+      "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/luna1",
+      "unsatisfactory_count": 0,
+      "agy_unsatisfactory_count": 2
     }
   ]
 }

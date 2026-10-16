@@ -74,3 +74,4 @@
 | 2026-10-16T05:04:51Z | HOOK-M2 S1机会分布部分验收，中位竞品320.92/day非自己容量稳定；S2证据过度归因/字节当opcode质量1，agy2/high第2次45802/46151零RPC；S3原单继续 | REPORT-C069-HOOK-M2-S1-ACCEPTANCE.md；C070 |
 | 2026-10-16T05:12:42Z | HOOK-M2 S3原始166raw/20相等保留；报告硬写数值错/健康客户端弱化质量1，agy2/high第2次53534/53879修正，S2r2在途；候选布局未知/生产false | REPORT-C071-HOOK-M2-S3-FIRST-RETRY.md |
 | 2026-10-16T05:20:58Z | HOOK-M2 S2r2分类部分验收：Top5已测并集250.10/day全赢容量非收益，5hook均需补模型/证据；13SHA/37trace通过，错误锚时间置UNKNOWN，S3r2在途 | REPORT-C072-HOOK-M2-S2-R2-ACCEPTANCE.md |
+| 2026-10-16T05:27:23Z | HOOK-M2 S3r2当前代码20引用全缺/健康seq33未决，agy质量2→luna/xhigh66810/67204离线修包；32fresh原文保留，productionfalse，S1/S2已部分验收 | REPORT-C073-HOOK-M2-S3-R2-UPGRADE.md |

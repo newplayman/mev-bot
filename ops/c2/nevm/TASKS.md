@@ -162,3 +162,4 @@
 | 2026-10-16T05:04:51Z | HOOK-M2 S2首轮核收→同档第2次 | 第一档agy2 gemini-3.8-flash/high accept-edits 第2次，质量1 | worker45802/guard46151至05:24Z | RUNNING修原始字节当opcode/硬编码根因/不当V4模型，0RPC；current-tag依赖不计失败；S3继续原单 | REPORT-C070-HOOK-M2-S2-FIRST-RETRY.md |
 | 2026-10-16T05:12:42Z | HOOK-M2 S3首轮核收→同档第2次 | 第一档agy2 gemini-3.8-flash/high accept-edits 第2次，质量1 | worker53534/guard53879至05:32Z | RUNNING修硬写报告/健康30s与滚动deadline/请求上下文；166raw与20双读相等仅部分接受，语义未知，5eligible=false | REPORT-C071-HOOK-M2-S3-FIRST-RETRY.md |
 | 2026-10-16T05:20:58Z | HOOK-M2 S2第2次核收 | 第一档agy2 gemini-3.8-flash/high 第2次 | 45802退出，S2无worker | PARTIAL_ACCEPTED；13SHA/5opcode/37失败trace与29并集250.10/day容量通过；错锚时间父级置UNKNOWN，不采实得表述，未生产就绪，S2不续派 | REPORT-C072-HOOK-M2-S2-R2-ACCEPTANCE.md |
+| 2026-10-16T05:27:23Z | HOOK-M2 S3 agy第2次核收→升档 | 第二档codex CLI gpt-6-luna/xhigh 第1次；agy质量2 | 66810/67204至05:47Z | RUNNING离线修20引用缺失/新旧seq命名空间/seq33UNKNOWN与语义标签；32fresh SHA通过，原读不重复；④后置 | REPORT-C073-HOOK-M2-S3-R2-UPGRADE.md |

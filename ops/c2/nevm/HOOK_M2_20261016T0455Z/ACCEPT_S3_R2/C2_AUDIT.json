@@ -1,0 +1,23 @@
+{
+  "utc": "2026-10-16T05:26:29.003276+00:00",
+  "old_evidence_records": 71,
+  "cross_root_raw_hash_mismatches": 0,
+  "first_mismatches": [],
+  "current_code_evidence_refs_missing": 20,
+  "first_missing": [
+    {
+      "hook": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "field": "code",
+      "record_sha": "86503abf23a5bca6e8c5c5246430b586827382e2810ad9995bb5ffeca9a9f594"
+    },
+    {
+      "hook": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "field": "eip1967_admin",
+      "record_sha": "c93002f7a3a678644be9b12c91614d1dd16cfe140da16978a9e1bea15e75d4a3"
+    }
+  ],
+  "current_ledger_completed_raw_sha_verified": 32,
+  "pending": [
+    33
+  ]
+}

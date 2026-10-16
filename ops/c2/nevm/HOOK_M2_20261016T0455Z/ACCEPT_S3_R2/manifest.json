@@ -1,0 +1,26 @@
+{
+  "code_files": {
+    "health_gate.py": "3e583e52970c8a84bf4d59271f637c7227856be30f1f85c5a5216bb380b824d9",
+    "rpc_client.py": "fdd7a4b0babe58c6da077c4c0ce44b64fd4302045b88b1e923941e9a60161621",
+    "run_collector_r2.py": "53a9e86c48f3418ee699634f66e094913e5c228797c3670da3c25442e0fd82e3",
+    "test_fixtures.py": "8096f0646b133dec77bb2b4f7d91b523481e825c5ad1e763b7d5ad30437d3021",
+    "v4_layout.py": "5cc89de1e6cde11e9b1bdf837ac16ce599fdbe6af37865ae0f18ffcab9c6ea90",
+    "v4_layout_abi.json": "bcf0e083e965374dccbeb403b8e3338a69b9d08ccc881b125455deedb4ccce52"
+  },
+  "inputs": {
+    "parent_layout_verification_sha256": "327fec375ffcfb4e335788a317cc048f7bbe9dba72e896e0886bc2d21606f78b",
+    "parent_s3_dir": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3",
+    "v4_core_local_sha256": "3b6ab111dadf613e3cfd617e4b1c6ab75b5445cd15cbe52d7c6207fc02449717",
+    "v4_core_local_source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/RH_HOOKS_V4_PLAN_20261003_files/v4src/PoolManager.sol"
+  },
+  "output_files": {
+    "evidence_jsonl_sha256": "0a81e4d25b078545c97dd03d1e14f208979557656deee52607f83c99f0923719",
+    "hook_code_current_sha256": "15c3c7a79d3762195f42d3fdcd75773c9738ea610dc893ba06b9c5f3fe69aee3",
+    "layout_verification_sha256": "327fec375ffcfb4e335788a317cc048f7bbe9dba72e896e0886bc2d21606f78b",
+    "rows_jsonl_sha256": "77ac345536e2e7585d0e454e5a0e32b84f26c623e95fe7a9b038c74f44c22e99",
+    "universe_json_sha256": "30ca79152ce9b560f0520b8b14ed35096b0b8cdee69dc244eafd5f3c0d253b23"
+  },
+  "schema": "rh-pool-universe.v1",
+  "task": "HOOK-M2-S3-V4-LAYOUT-UNIVERSE-R2",
+  "utc": "2026-10-16T05:23:22.545550+00:00"
+}

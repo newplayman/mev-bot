@@ -1,0 +1,302 @@
+[
+  {
+    "base_slot": "0x3b30cd9bc7afea5fa4d7368f198bc0d8cecaa2cc34fcf0160fd5b8119af43c22",
+    "evidence_refs": {
+      "bitmap_extsload": "66f29abc0d6e1cef261c1ad482a2ec39f597f5edf06e2b9429c6155af0d90087",
+      "bitmap_storage": "89c531793d5dcd9e3255538dec2f2cd9072e7d896b330da21abc1ab6e920ba50",
+      "liq_extsload": "f45cedd7b23b3365c91924d64e93a4985340d16cb523d01904e4601dde571414",
+      "liq_storage": "413e9bd53c5bd4a78ed1e2e55049221e89f7a2b2dd8911f40e6caca8b9c2aecc",
+      "slot0_extsload": "1867fd9e552cbc2669fc2ae18bad949ca19c45ce2eeeaeaad1134a8b5d7346e5",
+      "slot0_storage": "40066d0c6340ad98c3152f77dbb42909c609f84174dd625f2ac1d0645014b484",
+      "tick_extsload": "53c007ef6b73167ef8ea037c66fa6a6330c5c30688910c8a6f27d5bae0588c5f",
+      "tick_storage": "7460cbf1132d7dd25337ada117454f6af8504ddcefb4ae3559ac02e87fb57e7b"
+    },
+    "hook": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+    "liquidity": {
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000000000000000000000000000001b06631deb58ae93881c",
+      "is_match": true,
+      "slot": "0x3b30cd9bc7afea5fa4d7368f198bc0d8cecaa2cc34fcf0160fd5b8119af43c25",
+      "storage_raw": "0x000000000000000000000000000000000000000000001b06631deb58ae93881c",
+      "value_uint128": 127621717625272876107804
+    },
+    "pool_id": "0xed54576287773ee379d48ed326769f47320d3178910f18d9e801280dc3932d54",
+    "slot0": {
+      "decoded": {
+        "lp_fee": 0,
+        "protocol_fee": 0,
+        "sqrt_price_x96": 18352322593875349967845424,
+        "tick": -167415
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000fd72090000000000000000000f2e4166bd053bf579b830",
+      "is_match": true,
+      "storage_raw": "0x000000000000000000fd72090000000000000000000f2e4166bd053bf579b830"
+    },
+    "state_view_status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "tickBitmap": {
+      "bit_position": 186,
+      "diff_bytes": 0,
+      "extsload_raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "is_match": true,
+      "is_nontrivial_nonzero": false,
+      "slot": "0xad0a853fb2fc386cc25c7ad98b80d1f20fba0fb53e53ff06065ea83d6330d76d",
+      "storage_raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "word_position": -4,
+      "word_uint256": "0x0"
+    },
+    "ticks": {
+      "decoded": {
+        "liquidityGross": 0,
+        "liquidityNet": 0
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "is_match": true,
+      "is_nontrivial_sample": false,
+      "probed_tick": -167600,
+      "slot": "0xee3e9a9565dd3e5bdc44ae24e92b6c34348e5582f93e4be079c2d0f782a4ef7b",
+      "storage_raw": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "base_slot": "0xbeb46db5363df9ad4aa124f91c0559bef5cc5ac34326fb367975a7844aa8ff30",
+    "evidence_refs": {
+      "bitmap_extsload": "2c0b30a88637db212785abd2e491d9a768b3683e40e8e1d0e1e02411c6bb474e",
+      "bitmap_storage": "921d2a922c691af89b591aa6aea6b500b022e7dc8f83577a32cb93ae1fb7c71c",
+      "liq_extsload": "22a030cdd574aec52bd723aa5aab33bdbe2360983b42f01ff6db0213d3e9f71f",
+      "liq_storage": "f312e90fcf7e712ec9eaca04312ab3bf70903a96d5924d1b32c60f06c17e9b3c",
+      "slot0_extsload": "6f38d9b6d47c6a72c1190853d6eb96663d273007a8edf462fff732a20e443141",
+      "slot0_storage": "54348fe0a2ba98724f4c38834817740f7904a1648126b504ca0142ae4e774faf",
+      "tick_extsload": "91c907c104c15af67a0fa25ebab1529298fe757441a648d296066ba421213db1",
+      "tick_storage": "c114f077ca60232596663cca5a358cf2af58816c80be2613b991275c51d7415c"
+    },
+    "hook": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+    "liquidity": {
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000000000000000000000000000000000a4c2de46a069d123",
+      "is_match": true,
+      "slot": "0xbeb46db5363df9ad4aa124f91c0559bef5cc5ac34326fb367975a7844aa8ff33",
+      "storage_raw": "0x000000000000000000000000000000000000000000000000a4c2de46a069d123",
+      "value_uint128": 11872295962622415139
+    },
+    "pool_id": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+    "slot0": {
+      "decoded": {
+        "lp_fee": 0,
+        "protocol_fee": 0,
+        "sqrt_price_x96": 3901128356333169533082745,
+        "tick": -198387
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000fcf90d000000000000000000033a18978a4d2655d55c79",
+      "is_match": true,
+      "storage_raw": "0x000000000000000000fcf90d000000000000000000033a18978a4d2655d55c79"
+    },
+    "state_view_status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "tickBitmap": {
+      "bit_position": 129,
+      "diff_bytes": 0,
+      "extsload_raw": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fff",
+      "is_match": true,
+      "is_nontrivial_nonzero": true,
+      "slot": "0x5a571def6cc23e1b83c5e8ab418a57f39dc3d7a7aba1d4f6f3c2cba98cfdcb48",
+      "storage_raw": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fff",
+      "word_position": -78,
+      "word_uint256": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7fff"
+    },
+    "ticks": {
+      "decoded": {
+        "liquidityGross": 350837371457998,
+        "liquidityNet": 350837371457998
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000013f15b0e651ce000000000000000000013f15b0e651ce",
+      "is_match": true,
+      "is_nontrivial_sample": true,
+      "probed_tick": -199680,
+      "slot": "0xc2ffcb9d7fcbdc4df38b8b5887f8ee1c55746303396d9828addb143f51b2112b",
+      "storage_raw": "0x000000000000000000013f15b0e651ce000000000000000000013f15b0e651ce"
+    }
+  },
+  {
+    "base_slot": "0x4a5492af359f42cbead55bb20feeaf10d74a9182e9534f10eae41092e8ed36d7",
+    "evidence_refs": {
+      "bitmap_extsload": "a865ab661aa0de31a3e4384ff62821c08dbcf68c8b91b5e04a244c89576c552d",
+      "bitmap_storage": "b7513ab061b849b5a554ce94c5c29e743c1f789912c8af4c09af174c19e4aad2",
+      "liq_extsload": "421d93aba4bd5f6a93bffe8867dd93dd44770a3fda1e300664ee0ccf531c39f1",
+      "liq_storage": "88d9bdfc061de321d8cdd7d0ada941ebc6ada7624493f8539a7950566611ef00",
+      "slot0_extsload": "18f6254b6df6924f5e21bc161412ebc33f8ed2a40e8905dc63ce3f6715af9eb8",
+      "slot0_storage": "3b4840455f40e31a9f9574598be3763916cd5868b9ee664472e429e74b10956e",
+      "tick_extsload": "dfaeb8ab8410cbad10c70f278f3ed99d862bccabdc0f7cad604b307eb9f01946",
+      "tick_storage": "d7d078698e4a3e90064fd075158cfb7f50b9460e310a8c553335f0e79f9816a6"
+    },
+    "hook": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+    "liquidity": {
+      "diff_bytes": 0,
+      "extsload_raw": "0x00000000000000000000000000000000000000000000000008dd1ad4ac23ad16",
+      "is_match": true,
+      "slot": "0x4a5492af359f42cbead55bb20feeaf10d74a9182e9534f10eae41092e8ed36da",
+      "storage_raw": "0x00000000000000000000000000000000000000000000000008dd1ad4ac23ad16",
+      "value_uint128": 638696222879886614
+    },
+    "pool_id": "0x1f5bf0b4df6d26da68a30535727acaf41634443b6421bcecd8ac1d455b2f91d6",
+    "slot0": {
+      "decoded": {
+        "lp_fee": 0,
+        "protocol_fee": 0,
+        "sqrt_price_x96": 975646607604912522415435,
+        "tick": -226107
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000fc8cc500000000000000000000ce99e898836628664d4b",
+      "is_match": true,
+      "storage_raw": "0x000000000000000000fc8cc500000000000000000000ce99e898836628664d4b"
+    },
+    "state_view_status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "tickBitmap": {
+      "bit_position": 71,
+      "diff_bytes": 0,
+      "extsload_raw": "0x000000000000000000000002000000040000020004c1067b8608000040000000",
+      "is_match": true,
+      "is_nontrivial_nonzero": true,
+      "slot": "0x0a3957ea09e9e6c135c4e5f57693e4f0ea499c2ca027855f6259a9a44f981f9e",
+      "storage_raw": "0x000000000000000000000002000000040000020004c1067b8608000040000000",
+      "word_position": -15,
+      "word_uint256": "0x2000000040000020004c1067b8608000040000000"
+    },
+    "ticks": {
+      "decoded": {
+        "liquidityGross": 1109369973955122,
+        "liquidityNet": 1109369973955122
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x00000000000000000003f0f75338da3200000000000000000003f0f75338da32",
+      "is_match": true,
+      "is_nontrivial_sample": true,
+      "probed_tick": -228600,
+      "slot": "0xd8b1e6b3347d73f49eaad3fa8de759e9829d823f5e23ad836344b9bbbdb3ec79",
+      "storage_raw": "0x00000000000000000003f0f75338da3200000000000000000003f0f75338da32"
+    }
+  },
+  {
+    "base_slot": "0xba590eeeadbd291c313ea751ce6189687cf96cb70c7fbb51dfbc584dc0de91f1",
+    "evidence_refs": {
+      "bitmap_extsload": "f48046c9056e9d9e5aac24ed2c3ea3bc48b769acbbd9742635e51a986596ebf1",
+      "bitmap_storage": "637b534197aaece610181f916d43c6e8a6f29d4057edae77c12291210c566799",
+      "liq_extsload": "5b283e0fc1462382dae4c8eb0d186fe40407c9710719cb40f2cd5c4d2ae2a98b",
+      "liq_storage": "e92433f0c25adcfd0ce2812fbd73963d285d3b376872cbcef9d1e502805d2c78",
+      "slot0_extsload": "810776bd6d367d7b6bd4c594acc2468e8fcaffb1fe34868bdb4ec9d138514faa",
+      "slot0_storage": "13e0f7ceb230b4d67e1c5f6a505c3a36b8d18ebd22d02e29bfb68426f7f8e541",
+      "tick_extsload": "3e03ab95a4d3e613477319c5d7b4ff6ec32b515786429360f0ba44ce9e5e19f3",
+      "tick_storage": "8a78bd924377e0db04cde872935a799afc7da6018f7effcd5d39a492eaa52e02"
+    },
+    "hook": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+    "liquidity": {
+      "diff_bytes": 0,
+      "extsload_raw": "0x0000000000000000000000000000000000000000000006331c062631f58cbe45",
+      "is_match": true,
+      "slot": "0xba590eeeadbd291c313ea751ce6189687cf96cb70c7fbb51dfbc584dc0de91f4",
+      "storage_raw": "0x0000000000000000000000000000000000000000000006331c062631f58cbe45",
+      "value_uint128": 29277002188455995555397
+    },
+    "pool_id": "0x11e05b8696ccb7a35f2b8f8f225ab9816a13871dc0b444fdc14fb2847190d473",
+    "slot0": {
+      "decoded": {
+        "lp_fee": 0,
+        "protocol_fee": 0,
+        "sqrt_price_x96": 754856463816620881982334493919420,
+        "tick": 183248
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x00000000000000000002cbd00000000000002537a0c821234be7f97014de08bc",
+      "is_match": true,
+      "storage_raw": "0x00000000000000000002cbd00000000000002537a0c821234be7f97014de08bc"
+    },
+    "state_view_status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "tickBitmap": {
+      "bit_position": 148,
+      "diff_bytes": 0,
+      "extsload_raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "is_match": true,
+      "is_nontrivial_nonzero": false,
+      "slot": "0x0730d13bf9797e577292d0c0fc2d1749d29aaac142fc0b8c61609ec0e4849c49",
+      "storage_raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "word_position": 3,
+      "word_uint256": "0x0"
+    },
+    "ticks": {
+      "decoded": {
+        "liquidityGross": 0,
+        "liquidityNet": 0
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "is_match": true,
+      "is_nontrivial_sample": false,
+      "probed_tick": 183200,
+      "slot": "0x80d7fec157a0adb9a6aa2c42f85c14093685b409fbf4c17243f7867b7cbf364f",
+      "storage_raw": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  {
+    "base_slot": "0x1d6ec7d43849eed44a0d5f024a4810e008af5d6a75bece1f4ffeac78bd6e58d7",
+    "evidence_refs": {
+      "bitmap_extsload": "ad23aa23001528f8a6b7326b826d66bd6488dd9fdde7fd0f26a884becfdbf69d",
+      "bitmap_storage": "0d92f3bac8dc695e16e732c3705a30e5c7fc0bcae1c4b3179cba9cdc22e93dff",
+      "liq_extsload": "75ff9ce60e48e6dec46941e49b211e19d44ae5ed22fe05f8c367c5709b39e799",
+      "liq_storage": "687f44b799ffd0c81dc55cac2ef4d2b57945941e332a4199bf9abd7f8202947e",
+      "slot0_extsload": "aa04c9c0fc4df3a51294ca7b900d2eb2e9fdc30c1cc2eb84794607adac4b1b5f",
+      "slot0_storage": "4c177b7cd08622b625f19d83a9cdcf7e63ad3457a436bc58ae099693b856de7a",
+      "tick_extsload": "3c1bdbecf9b37b2b7cea07533da106fcf2d475c39635a58cd6fbf02e5e095048",
+      "tick_storage": "8262a066cc49ecfe1fd953b4401503b361943cde084d094ff85760490a527813"
+    },
+    "hook": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+    "liquidity": {
+      "diff_bytes": 0,
+      "extsload_raw": "0x00000000000000000000000000000000000000000000011fa579373508aed6ce",
+      "is_match": true,
+      "slot": "0x1d6ec7d43849eed44a0d5f024a4810e008af5d6a75bece1f4ffeac78bd6e58da",
+      "storage_raw": "0x00000000000000000000000000000000000000000000011fa579373508aed6ce",
+      "value_uint128": 5306139171343999882958
+    },
+    "pool_id": "0x6f41545a08bbd4366554d0c33cb88b7674e3316580217a1aba74615b3547631c",
+    "slot0": {
+      "decoded": {
+        "lp_fee": 30000,
+        "protocol_fee": 0,
+        "sqrt_price_x96": 116071766571258557620169353492978,
+        "tick": 145799
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x00000000753000000002398700000000000005b9081af8f771a4580e499079f2",
+      "is_match": true,
+      "storage_raw": "0x00000000753000000002398700000000000005b9081af8f771a4580e499079f2"
+    },
+    "state_view_status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "tickBitmap": {
+      "bit_position": 242,
+      "diff_bytes": 0,
+      "extsload_raw": "0x000fffff7ffc0000000000000000000000000000000000000000000000000000",
+      "is_match": true,
+      "is_nontrivial_nonzero": true,
+      "slot": "0x2f057af8aa1ac423f09144f8acfb6644da999ec853524e79e4a6ce9739aac665",
+      "storage_raw": "0x000fffff7ffc0000000000000000000000000000000000000000000000000000",
+      "word_position": 0,
+      "word_uint256": "0xfffff7ffc0000000000000000000000000000000000000000000000000000"
+    },
+    "ticks": {
+      "decoded": {
+        "liquidityGross": 40182678928414232885,
+        "liquidityNet": 40182678928414232885
+      },
+      "diff_bytes": 0,
+      "extsload_raw": "0x00000000000000022da58d96a3b4513500000000000000022da58d96a3b45135",
+      "is_match": true,
+      "is_nontrivial_sample": true,
+      "probed_tick": 126000,
+      "slot": "0xb9830eecfd28ff6cdae2fe472075b6eeebcae006c9fd8f0ad97d37f9937efc37",
+      "storage_raw": "0x00000000000000022da58d96a3b4513500000000000000022da58d96a3b45135"
+    }
+  }
+]

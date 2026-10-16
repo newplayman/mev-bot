@@ -1,0 +1,54 @@
+{
+  "source_reference": {
+    "local_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot-artifacts/analysis/RH_HOOKS_V4_PLAN_20261003_files/v4src/PoolManager.sol",
+    "local_file_sha256": "3b6ab111dadf613e3cfd617e4b1c6ab75b5445cd15cbe52d7c6207fc02449717",
+    "compiler_pragma": "0.8.26",
+    "pools_mapping_line": 93,
+    "pools_mapping_code": "mapping(PoolId id => Pool.State) internal _pools;",
+    "contract_definition_line": 80,
+    "contract_definition_code": "contract PoolManager is IPoolManager, ProtocolFees, NoDelegateCall, ERC6909Claims, Extsload, Exttload",
+    "chain_pm_runtime_keccak": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+    "compiler_rebuild_status": "UNKNOWN_EXACT_SETTINGS_GAP"
+  },
+  "pool_manager_address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+  "storage_layout": {
+    "_pools_slot": 6,
+    "_pools_type": "mapping(PoolId => Pool.State)",
+    "pool_state_offsets": {
+      "slot0": 0,
+      "feeGrowthGlobal0X128": 1,
+      "feeGrowthGlobal1X128": 2,
+      "liquidity": 3,
+      "ticks": 4,
+      "tickBitmap": 5
+    },
+    "slot0_packed_layout": {
+      "sqrtPriceX96": {"offset_bits": 0, "size_bits": 160, "type": "uint160"},
+      "tick": {"offset_bits": 160, "size_bits": 24, "type": "int24"},
+      "protocolFee": {"offset_bits": 184, "size_bits": 24, "type": "uint24"},
+      "lpFee": {"offset_bits": 208, "size_bits": 24, "type": "uint24"}
+    },
+    "ticks_mapping": {
+      "key_type": "int24",
+      "slot_derivation": "keccak256(abi.encode(int24(tick), base_slot + 4))",
+      "value_struct": {
+        "liquidityGross": {"offset_bits": 0, "size_bits": 128, "type": "uint128"},
+        "liquidityNet": {"offset_bits": 128, "size_bits": 128, "type": "int128"}
+      }
+    },
+    "tick_bitmap_mapping": {
+      "key_type": "int16",
+      "slot_derivation": "keccak256(abi.encode(int16(wordPosition), base_slot + 5))",
+      "word_position_calculation": "tickSpacing > 0 ? (tick // tickSpacing) >> 8 : 0"
+    }
+  },
+  "extsload_interface": {
+    "selector": "0x1e2eaeaf",
+    "signature": "extsload(bytes32)",
+    "return_type": "bytes32"
+  },
+  "state_view_reference": {
+    "status": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "gap_note": "No verified deployed StateView contract found on chain 4663. Treated as explicit UNKNOWN gap per anti-fabrication rules."
+  }
+}
