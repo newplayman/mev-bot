@@ -1,0 +1,15 @@
+{
+  "task": "T364",
+  "business_task": "TAX-PROOF完整swap代币税实证",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z",
+  "amd_root": "/data2/liq-t364-20261016T051623Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/next-money-gates-20261016T051623Z/T364",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T364-20261016T051623Z.md",
+  "spec_sha256": "d6c922416ed6800a118158533185b0fad5a46afc6e4e2a6ea6c6d134fca97d43"
+}

@@ -1,0 +1,16 @@
+{
+  "checked_utc": "2026-10-16T05:22:20.067676+00:00",
+  "referenced_pins": 2341,
+  "sha_diff": [],
+  "original_review_sha256": "d4c00d6efc17f0cd4160515e81910ab1e5744333fe8b81e4c8ef0d4d58c7d2c8",
+  "gas_review_sha256": "a2508fc2a41c1a45d8baf69c0c609160e80d46cd26ac70ee2f24292fedb1547f",
+  "root_negative_returncode": 1,
+  "root_failure_reproduced": true,
+  "frozen_candidate_sha256": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa",
+  "accepted_review_result": "REJECT_CONFIRMED",
+  "level1_status": "NOT_REQUESTED",
+  "material_finalize": "BLOCKED",
+  "forwarded_to_t2_facts_only": true,
+  "unreachable_from_unsigned_decode": true,
+  "production_funds_risk": "not demonstrated; malformed internal-input validation gap"
+}

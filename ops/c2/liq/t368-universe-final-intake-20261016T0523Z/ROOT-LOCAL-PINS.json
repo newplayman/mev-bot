@@ -1,0 +1,97 @@
+{
+  "total_pins": 189,
+  "local_checked": 180,
+  "diff": [],
+  "remote_references": [
+    {
+      "actual_read_path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/route_exec_rows.jsonl",
+      "actual_sha256": "cdf34c067b58325346c37a68440a61e9fd673811ba4a54d4a51e1a62800d3250",
+      "command": "ssh sha256sum",
+      "command_returncode": 0,
+      "expected_sha256": "cdf34c067b58325346c37a68440a61e9fd673811ba4a54d4a51e1a62800d3250",
+      "manifest_or_source_path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/route_exec_rows.jsonl",
+      "matches_expected": true,
+      "role": "candidate_manifest_remote_input:k1_route_exec_rows"
+    },
+    {
+      "actual_read_path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/competition_rows.jsonl",
+      "actual_sha256": "62a7ddd245a5e4338e4588b1585e72618ede89ca0972e9668c67beb626559cae",
+      "command": "ssh sha256sum",
+      "command_returncode": 0,
+      "expected_sha256": "62a7ddd245a5e4338e4588b1585e72618ede89ca0972e9668c67beb626559cae",
+      "manifest_or_source_path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/competition_rows.jsonl",
+      "matches_expected": true,
+      "role": "candidate_manifest_remote_input:k1_competition_rows"
+    },
+    {
+      "actual_read_path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/exec_events.jsonl",
+      "actual_sha256": "28937d92f2fe5b6666c766f8402360af47aa419fa8e5eefa3a9789f5f7757fee",
+      "command": "ssh sha256sum",
+      "command_returncode": 0,
+      "expected_sha256": "28937d92f2fe5b6666c766f8402360af47aa419fa8e5eefa3a9789f5f7757fee",
+      "manifest_or_source_path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/exec_events.jsonl",
+      "matches_expected": true,
+      "role": "candidate_manifest_remote_input:k1_exec_events"
+    },
+    {
+      "actual_read_path": "/data2/t1-fastline-capacity-20261015T100509Z/stage1c.jsonl",
+      "actual_sha256": "c65064304fcbfd7af7b0081f657f944b10439b7c5bbfdd03727373a7f7e59794",
+      "command": "ssh sha256sum",
+      "command_returncode": 0,
+      "expected_sha256": "c65064304fcbfd7af7b0081f657f944b10439b7c5bbfdd03727373a7f7e59794",
+      "manifest_or_source_path": "/data2/t1-fastline-capacity-20261015T100509Z/stage1c.jsonl",
+      "matches_expected": true,
+      "role": "candidate_manifest_remote_input:fastline_stage1c"
+    },
+    {
+      "actual_read_path": "/data2/t1-fastline-capacity-20261015T100509Z/stage3.jsonl",
+      "actual_sha256": "a14984e7e9ae91af0d3e49c872831250e4ae3267d44f86649dd55de5b26c1560",
+      "command": "ssh sha256sum",
+      "command_returncode": 0,
+      "expected_sha256": "a14984e7e9ae91af0d3e49c872831250e4ae3267d44f86649dd55de5b26c1560",
+      "manifest_or_source_path": "/data2/t1-fastline-capacity-20261015T100509Z/stage3.jsonl",
+      "matches_expected": true,
+      "role": "candidate_manifest_remote_input:fastline_stage3"
+    },
+    {
+      "actual_read_path": "/data2/t1-fastline-capacity-20261015T100509Z/cand.json",
+      "actual_sha256": "30312533f27db29b27e0a1606719a528770e77090f170047541a980dc43dd4ff",
+      "command": "ssh sha256sum",
+      "command_returncode": 0,
+      "expected_sha256": "30312533f27db29b27e0a1606719a528770e77090f170047541a980dc43dd4ff",
+      "manifest_or_source_path": "/data2/t1-fastline-capacity-20261015T100509Z/cand.json",
+      "matches_expected": true,
+      "role": "candidate_manifest_remote_input:fastline_cand"
+    },
+    {
+      "actual_read_path": "/data2/t362-universe-independent-luna-20261016T045436Z/remote_extract.py",
+      "actual_sha256": "0950d9f8135b83263cade0e0c19b13baae00f75b52e14172a16c8c5ae3193796",
+      "command": null,
+      "command_returncode": null,
+      "expected_sha256": "0950d9f8135b83263cade0e0c19b13baae00f75b52e14172a16c8c5ae3193796",
+      "manifest_or_source_path": "/data2/t362-universe-independent-luna-20261016T045436Z/remote_extract.py",
+      "matches_expected": true,
+      "role": "remote_amd2_artifact"
+    },
+    {
+      "actual_read_path": "/data2/t362-universe-independent-luna-20261016T045436Z/supported_keys.json",
+      "actual_sha256": "a6bbcd457e92f784a1bd304c6a88adf270816ec3d29e8beb51b9a3ea48f744b8",
+      "command": null,
+      "command_returncode": null,
+      "expected_sha256": "a6bbcd457e92f784a1bd304c6a88adf270816ec3d29e8beb51b9a3ea48f744b8",
+      "manifest_or_source_path": "/data2/t362-universe-independent-luna-20261016T045436Z/supported_keys.json",
+      "matches_expected": true,
+      "role": "remote_amd2_artifact"
+    },
+    {
+      "actual_read_path": "/data2/t362-universe-independent-luna-20261016T045436Z/coverage_public.json",
+      "actual_sha256": "4d010c4851a6c546ec002f8e642094eb9c70bdba5509dc4020931e7cdf943986",
+      "command": null,
+      "command_returncode": null,
+      "expected_sha256": "4d010c4851a6c546ec002f8e642094eb9c70bdba5509dc4020931e7cdf943986",
+      "manifest_or_source_path": "/data2/t362-universe-independent-luna-20261016T045436Z/coverage_public.json",
+      "matches_expected": true,
+      "role": "remote_amd2_artifact"
+    }
+  ]
+}

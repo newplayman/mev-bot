@@ -1,0 +1,11 @@
+{
+  "files_scanned": 21,
+  "hits": [
+    {
+      "path": "create_entrypoint.py",
+      "line": 121,
+      "token": "environ",
+      "text": "env={k:v for k,v in os.environ.items() if not k.startswith('GIT_')}"
+    }
+  ]
+}

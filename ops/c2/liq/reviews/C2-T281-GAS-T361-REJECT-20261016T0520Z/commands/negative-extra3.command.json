@@ -1,0 +1,154 @@
+{
+  "name": "negative-extra3",
+  "argv": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_t361_review_negative.py",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra3",
+  "pid_test_child_not_model_pid": 49423,
+  "nice": 10,
+  "returncode": 1,
+  "stdout_path": "negative-extra3.stdout",
+  "stderr_path": "negative-extra3.stderr",
+  "exit_path": "negative-extra3.exit",
+  "environment_keys_only": [
+    "LC_ALL",
+    "PATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONPATH",
+    "TMPDIR"
+  ],
+  "environment_values_recorded": false,
+  "ps_safe_field_samples": [
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo    928 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  15872 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  19712 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  29184 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  32368 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 UN   /Library/Framewo  36208 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  37424 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 UN   /Library/Framewo  38592 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  42400 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    },
+    {
+      "command": [
+        "/bin/ps",
+        "-p",
+        "49423",
+        "-o",
+        "pid=,stat=,comm=,rss=,lstart="
+      ],
+      "stdout": "49423 RN   /Library/Framewo  42496 Fri Oct 16 13:08:58 2026    \n",
+      "stderr": "",
+      "returncode": 0
+    }
+  ],
+  "peak_rss_kib_from_known_pid_samples": 42496,
+  "socket_guard_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra3/network-guard",
+  "safety_scan_path": "negative-extra3-safety-scan.json"
+}

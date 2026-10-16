@@ -1280,3 +1280,13 @@
 - 2026-10-16T04:55:38.889551+00:00 T362：第二档codex gpt-6-luna xhigh第1次actual33537，specSHA246628ba472c5b145da3ef53da1cf3c5235cbada0a7b74e6f55458d1db999560，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-luna-20261016T045436Z/evidence-20261016T045436Z，20min检查+退出守护；T359只计划+T360硬编码actualSHA/coverage/命令证两次不达标，依用户阶梯升第二档；末次质量独审第2轮，只收窄真源SHA+逐legs覆盖+raw样本，collector保持不复用；仍不过报一级不自起第三质量审。
 
 - 2026-10-16T04:55:38.889551+00:00 T363：T360原11pin/3raw/5pool字段根同，但6sourceSHA/coverage79-114-10与commands rc均预写不收，LIQ-T360-HARDCODED-AUDIT-20261016登记；原件留存，collector禁复用、生产false，T362末轮重证。
+
+- 2026-10-16T05:24:42.213874+00:00 T364：agy2 gemini-3.8-flash effort high第一档第1次actual58054，specSHAd6c922416ed6800a118158533185b0fad5a46afc6e4e2a6ea6c6d134fca97d43，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z，AMD/data2/liq-t364-20261016T051623Z；05:36Z检查+退出守护。家庭shared5HTTP/s/512logical首单健康护栏，0key/签发，不碰v3.1在改ROOT。
+
+- 2026-10-16T05:24:42.213874+00:00 T365：agy2 gemini-3.8-flash effort high第一档第1次actual58061，specSHA29d022d8cecaa94ad8fa735707bad874ffbccb80d1ade93f4ee9bc75780ca536，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t365-20261016T051623Z/evidence-20261016T051623Z，AMD/data2/liq-t365-20261016T051623Z；05:36Z检查+退出守护。家庭shared5HTTP/s/512logical首单健康护栏，0key/签发，不碰v3.1在改ROOT。
+
+- 2026-10-16T05:24:42.213874+00:00 T366：本线自写D-SPEC，SHAe66fe5bd587def792328096999559cebc1d456952fbfc21c853be1cfb4ba2a19，原语6562f431/runtimeadc63869/单次同步+TLS/单路由连接硬帽/UDS令牌/UNKNOWN无重发；只规格未派码交一级审。
+
+- 2026-10-16T05:24:42.213874+00:00 T367：T361独审REJECT根2341pin同/新隔离1负例exit1同；一级05:40裁低危无符号不可达但不豁免，按明确用户令转t2仅事实/原件(Delivered rc0)，不下执行指令。新候选交后luna xhigh新首轮不计档；18键资格/材料不动。
+
+- 2026-10-16T05:24:42.213874+00:00 T368：T362原189pin根180local+9remote同/4原source行SHA同，299metadata组件收；coverage36完整52部分7已知不支持108缺routeUNKNOWN，203文件人口非全七日。原missing115口径收窄、79/114/10不认，collector不复用/生产false，末轮收口不再第三审。

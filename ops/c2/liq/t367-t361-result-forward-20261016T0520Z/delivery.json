@@ -1,0 +1,7 @@
+{
+  "argv_tool": "t2-send liq",
+  "purpose": "一级明确要求转交审查结果，非下达指令",
+  "returncode": 0,
+  "stdout": "Queued message 01a14325-f8c2-7c50-b787-9abe069880ee for thread 01a120c0-193f-7983-a7d7-aa4a27d0c7a7.\nDelivered via codex queue\n",
+  "stderr": ""
+}

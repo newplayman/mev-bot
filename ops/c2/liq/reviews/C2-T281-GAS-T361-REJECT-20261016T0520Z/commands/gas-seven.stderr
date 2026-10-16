@@ -1,0 +1,12 @@
+test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok
+test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok
+test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok
+test_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok
+test_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok
+test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok
+test_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.024s
+
+OK

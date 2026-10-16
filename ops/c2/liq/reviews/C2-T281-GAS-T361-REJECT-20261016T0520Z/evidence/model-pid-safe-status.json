@@ -1,0 +1,17 @@
+{
+  "source_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t281-gas-independent-luna-20261016T045308Z/dispatch.json",
+  "source_dispatch_sha256": "1aa132aea0912302eef6f8109a09d3cd7df3f525b30fb4b36094014c4d194756",
+  "actual_pid_from_dispatch": 32021,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "ps_command": [
+    "/bin/ps",
+    "-p",
+    "32021",
+    "-o",
+    "pid=,stat=,comm=,rss=,lstart="
+  ],
+  "ps_stdout": "32021 Ss   codex  85968 Fri Oct 16 12:53:12 2026    \n",
+  "ps_stderr": "",
+  "ps_returncode": 0
+}

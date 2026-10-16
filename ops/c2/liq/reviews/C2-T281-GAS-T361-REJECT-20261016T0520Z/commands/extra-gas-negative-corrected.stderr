@@ -1,0 +1,25 @@
+test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok
+test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok
+test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok
+test_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok
+test_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok
+test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok
+test_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok
+test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) ... ok
+test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) ... ok
+test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails) ... FAIL
+test_zero_l1_with_positive_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_zero_l1_with_positive_l1_base_fee_estimate_fails) ... ok
+
+======================================================================
+FAIL: test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra2/tests/test_t361_review_negative.py", line 32, in test_positive_l1_with_negative_l1_base_fee_estimate_fails
+    with self.assertRaises(es.SmokeBlocked):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: SmokeBlocked not raised
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.039s
+
+FAILED (failures=1)

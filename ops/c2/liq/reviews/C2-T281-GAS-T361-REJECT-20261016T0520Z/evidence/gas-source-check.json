@@ -1,0 +1,123 @@
+{
+  "t266_pairs": [
+    {
+      "request_path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-request.json",
+      "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "request_id": 3,
+      "method": "eth_getBlockByNumber",
+      "params_sha256": "521bef1a9a63bc6c6aaeac048c0cbb3b9e0791073108f59300f557179f08e340",
+      "params_summary": {
+        "params": [
+          "latest",
+          false
+        ]
+      },
+      "response_path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-response.json",
+      "response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+      "response_id": 3,
+      "ids_match": true,
+      "result_summary": {
+        "number": "0x555b482",
+        "hash": "0x34a9f5a65a43227e68848dec9befa7d2efb62ce9c603d3a4b797d47430c54251",
+        "baseFeePerGas": "0x14b3510",
+        "timestamp": "0x6ad13467"
+      }
+    },
+    {
+      "request_path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-request.json",
+      "request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+      "request_id": 10,
+      "method": "eth_estimateGas",
+      "params_sha256": "6915240478678cc9c6b9b5096e672b4a7fbc687af8a015ba18a01487ae44311f",
+      "params_summary": {
+        "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "value": "0x0",
+        "data_bytes": 260,
+        "data_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54",
+        "block_tag": "0x555b482"
+      },
+      "response_path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-response.json",
+      "response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+      "response_id": 10,
+      "ids_match": true,
+      "result_summary": {
+        "error": {
+          "code": 3,
+          "message": "execution reverted: BAD_LEG_COUNT",
+          "data": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000d4241445f4c45475f434f554e5400000000000000000000000000000000000000"
+        }
+      }
+    },
+    {
+      "request_path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-request.json",
+      "request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+      "request_id": 11,
+      "method": "eth_simulateV1",
+      "params_sha256": "b1a93d82f0d296559e0c10af4c45b4168ab1ac5fa1f2d8a27c039ca4f42cac8a",
+      "params_summary": {
+        "validation": false,
+        "block_tag": "0x555b482",
+        "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+        "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "value": "0x0",
+        "data_bytes": 260,
+        "zero_bytes": 220,
+        "nonzero_bytes": 40,
+        "data_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54"
+      },
+      "response_path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-response.json",
+      "response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+      "response_id": 11,
+      "ids_match": true,
+      "result_summary": {
+        "status": "0x0",
+        "gasUsed": "0x800b",
+        "error": {
+          "message": "execution reverted: BAD_LEG_COUNT",
+          "code": 3,
+          "data": "0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000000d4241445f4c45475f434f554e5400000000000000000000000000000000000000"
+        },
+        "reason": "execution reverted: BAD_LEG_COUNT"
+      }
+    },
+    {
+      "request_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-request.json",
+      "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+      "request_id": 12,
+      "method": "eth_call",
+      "params_sha256": "2b18d4bf5ec3767a6f381a8bb7274ce2eb6954c4c04b462a302f2ff3321c4dd9",
+      "params_summary": {
+        "to": "0x00000000000000000000000000000000000000C8",
+        "selector": "0x77d488a2",
+        "input_data_bytes": 420,
+        "block_tag": "0x555b482"
+      },
+      "response_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-response.json",
+      "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+      "response_id": 12,
+      "ids_match": true,
+      "result_summary": {
+        "return_bytes": 96,
+        "decoded_words": [
+          0,
+          21722000,
+          0
+        ]
+      }
+    }
+  ],
+  "t269": {
+    "stdout_path": "gas-evidence/t269-root-probes/stdout.json",
+    "stdout_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+    "summary_path": "gas-evidence/t269-root-probes/summary.json",
+    "summary_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+    "call": "EOA self-transfer, value=0, data=0x",
+    "stdout_signed": false,
+    "stdout_sent_transaction": false,
+    "summary_gasUsed": "0x5208",
+    "summary_gasUsed_decimal": 21000
+  },
+  "interpretation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+  "request_document_sha256": "f9879c2d10dd34a9d9bc404059fd5894fc014161b0f4e13c7f4b79e2d6503e86"
+}

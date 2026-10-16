@@ -1,0 +1,37 @@
+{
+  "name": "gas-seven",
+  "argv": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_early_smoke.py",
+    "-k",
+    "T281ZeroL1AndIntrinsicTests",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate",
+  "pid_test_child_not_model_pid": 42526,
+  "nice": 10,
+  "returncode": 0,
+  "stdout_path": "gas-seven.stdout",
+  "stderr_path": "gas-seven.stderr",
+  "exit_path": "gas-seven.exit",
+  "environment_keys_only": [
+    "PATH",
+    "TMPDIR",
+    "PYTHONPATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "LC_ALL"
+  ],
+  "environment_values_recorded": false,
+  "ps_safe_field_samples": [
+    "42526 RN   /Library/Framewo    912 Fri Oct 16 13:00:50 2026",
+    "42526 RN   /Library/Framewo  32848 Fri Oct 16 13:00:50 2026",
+    "42526 RN   /Library/Framewo  42608 Fri Oct 16 13:00:50 2026"
+  ],
+  "peak_rss_kib_from_known_pid_samples": 42608
+}

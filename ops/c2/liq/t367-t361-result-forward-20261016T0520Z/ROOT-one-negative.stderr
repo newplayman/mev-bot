@@ -1,0 +1,15 @@
+test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails) ... FAIL
+
+======================================================================
+FAIL: test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t367-root-one-negative-20261016T0520Z/candidate/tests/test_t361_review_negative.py", line 32, in test_positive_l1_with_negative_l1_base_fee_estimate_fails
+    with self.assertRaises(es.SmokeBlocked):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: SmokeBlocked not raised
+
+----------------------------------------------------------------------
+Ran 1 test in 0.018s
+
+FAILED (failures=1)

@@ -1,0 +1,21 @@
+{
+  "argv": [
+    "python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_t361_review_negative.py",
+    "-k",
+    "test_positive_l1_with_negative_l1_base_fee_estimate_fails",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t367-root-one-negative-20261016T0520Z/candidate",
+  "returncode": 1,
+  "network": "sitecustomize socket deny",
+  "expected_test_failure": "SmokeBlocked not raised",
+  "actual_contains_expected_failure": true,
+  "source_sha256": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa"
+}

@@ -1,0 +1,35 @@
+{
+  "argv": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_t361_review_negative.py",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra2",
+  "pid_test_child_not_model_pid": 43925,
+  "nice": 10,
+  "returncode": 1,
+  "stdout_path": "extra-gas-negative-corrected.stdout",
+  "stderr_path": "extra-gas-negative-corrected.stderr",
+  "exit_path": "extra-gas-negative-corrected.exit",
+  "environment_keys_only": [
+    "PATH",
+    "TMPDIR",
+    "PYTHONPATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "LC_ALL"
+  ],
+  "environment_values_recorded": false,
+  "ps_safe_field_samples": [
+    "43925 RN   /Library/Framewo   4432 Fri Oct 16 13:02:16 2026",
+    "43925 RN   /Library/Framewo  28864 Fri Oct 16 13:02:16 2026",
+    "43925 RN   /Library/Framewo  36672 Fri Oct 16 13:02:16 2026",
+    "43925 RN   /Library/Framewo  42704 Fri Oct 16 13:02:16 2026"
+  ],
+  "peak_rss_kib_from_known_pid_samples": 42704
+}

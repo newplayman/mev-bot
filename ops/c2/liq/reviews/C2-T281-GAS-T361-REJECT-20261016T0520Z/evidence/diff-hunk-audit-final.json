@@ -1,0 +1,80 @@
+{
+  "patch_sha256": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475",
+  "files": [
+    {
+      "path": "early_smoke.py",
+      "nonblank_change_lines_equal": true,
+      "blank_add_delete_counts_patch": {
+        "add": 0,
+        "delete": 0
+      },
+      "blank_add_delete_counts_actual": {
+        "add": 0,
+        "delete": 0
+      },
+      "sequence_change_lines_equal": true,
+      "unprefixed_empty_context_lines": 4
+    },
+    {
+      "path": "early-smoke-config.json",
+      "nonblank_change_lines_equal": true,
+      "blank_add_delete_counts_patch": {
+        "add": 0,
+        "delete": 0
+      },
+      "blank_add_delete_counts_actual": {
+        "add": 0,
+        "delete": 0
+      },
+      "sequence_change_lines_equal": true,
+      "unprefixed_empty_context_lines": 0
+    },
+    {
+      "path": "tests/test_early_smoke.py",
+      "nonblank_change_lines_equal": true,
+      "blank_add_delete_counts_patch": {
+        "add": 10,
+        "delete": 0
+      },
+      "blank_add_delete_counts_actual": {
+        "add": 10,
+        "delete": 0
+      },
+      "sequence_change_lines_equal": false,
+      "unprefixed_empty_context_lines": 4
+    },
+    {
+      "path": "tests/test_t148_qualification.py",
+      "nonblank_change_lines_equal": true,
+      "blank_add_delete_counts_patch": {
+        "add": 0,
+        "delete": 0
+      },
+      "blank_add_delete_counts_actual": {
+        "add": 0,
+        "delete": 0
+      },
+      "sequence_change_lines_equal": true,
+      "unprefixed_empty_context_lines": 8
+    },
+    {
+      "path": "tests/test_head_gate.py",
+      "nonblank_change_lines_equal": true,
+      "blank_add_delete_counts_patch": {
+        "add": 0,
+        "delete": 0
+      },
+      "blank_add_delete_counts_actual": {
+        "add": 0,
+        "delete": 0
+      },
+      "sequence_change_lines_equal": true,
+      "unprefixed_empty_context_lines": 1
+    }
+  ],
+  "all_nonblank_change_lines_equal": true,
+  "files_with_blank_line_sequence_difference": [
+    "tests/test_early_smoke.py"
+  ],
+  "unprefixed_empty_context_line_count": 17
+}

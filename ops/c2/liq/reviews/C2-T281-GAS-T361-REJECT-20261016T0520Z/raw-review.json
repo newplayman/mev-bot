@@ -1,0 +1,842 @@
+{
+  "attempt_in_tier": 1,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "boundaries": {
+    "actual_keys_read": false,
+    "http_rpc_feed_ws_connections": 0,
+    "native_ledger_rebuild_cap_48_unchanged": true,
+    "production_locks_or_stop_files_touched": false,
+    "qualification_18_key_accept_created": false,
+    "real_sends": 0,
+    "real_signatures": 0
+  },
+  "business_task": "T281 exact narrow gas bound independent review",
+  "criterion_results": [
+    {
+      "evidence": "source-pin-before.json; source-pin-after-and-test-outputs.json; candidate-extra-pin-checks.json",
+      "id": "full_candidate_source_and_85_manifest_hashes",
+      "pass": true
+    },
+    {
+      "evidence": "direct byte reads from original T266 RPC req/resp pairs; gas-source-check.json",
+      "id": "request_response_raw_bytes_ids_and_values",
+      "pass": true
+    },
+    {
+      "evidence": "gas-evidence/t269-root-probes/stdout.json; gas-evidence/t269-root-probes/summary.json",
+      "id": "T269_zero_data_21000_control",
+      "pass": true
+    },
+    {
+      "evidence": "early_smoke.py:287-294,327-333,394,403; native_wei.py:19",
+      "id": "fixed_gas_rules_latest_header_caps",
+      "pass": true
+    },
+    {
+      "evidence": "early_smoke.py:97-98,327-328,404-410; T266 eth_simulateV1",
+      "id": "simulator_intrinsic_accounting_and_dynamic_calldata",
+      "pass": true
+    },
+    {
+      "evidence": "negative-extra3.stderr; tests/test_early_smoke.py",
+      "id": "negative_header_and_zero_l1_boundaries",
+      "pass": true
+    },
+    {
+      "evidence": "negative-extra3.stderr; test_t361_review_negative.py:24-32",
+      "id": "positive_l1_negative_estimate_rejected",
+      "pass": false
+    },
+    {
+      "evidence": "full-unittest.*; gas-seven.*",
+      "id": "full_112_and_gas_7_suites",
+      "pass": true
+    },
+    {
+      "evidence": "execution-safety.json; negative-extra3-safety-scan.json; socket guard",
+      "id": "script_execution_safety",
+      "pass": true
+    }
+  ],
+  "degeneracy": {
+    "no_degenerate_cell_mixed_into_total_verdict": true,
+    "positive_l1_negative_estimate_case_n": 1,
+    "positive_l1_negative_estimate_case_status": "DEGENERATE_FOR_AGGREGATION_EXCLUDED; deterministic counterexample retained",
+    "raw_rpc_pair_n": 4,
+    "statistical_denominators_used": false
+  },
+  "execution_safety": {
+    "TemporaryDirectory_name_occurrences": 0,
+    "broad_process_query_hits": [],
+    "conclusion_inputs": {
+      "delete_calls": 0,
+      "process_queries": 0,
+      "socket_guard_complete": true
+    },
+    "destructive_or_auto_cleanup_calls": [],
+    "external_child_uses": [
+      "git in temporary local test repositories",
+      "Python socket-negative test"
+    ],
+    "live_code_present_but_test_modes_mocked": true,
+    "mkdtemp_calls_create_only": 16,
+    "network_api_call_sites_in_source_and_tests": [
+      {
+        "call": "urllib.request.urlopen",
+        "line": 50,
+        "path": "create_entrypoint.py"
+      },
+      {
+        "call": "urllib.request.urlopen",
+        "line": 270,
+        "path": "create_entrypoint.py"
+      },
+      {
+        "call": "urllib.request.urlopen",
+        "line": 146,
+        "path": "early_smoke.py"
+      },
+      {
+        "call": "urllib.request.urlopen",
+        "line": 67,
+        "path": "r2_sender.py"
+      },
+      {
+        "call": "urllib.request.urlopen",
+        "line": 88,
+        "path": "r2_sender.py"
+      }
+    ],
+    "python_scripts_scanned": 20,
+    "socket_guard_blocks": [
+      "socket.create_connection",
+      "socket.socket.connect",
+      "socket.socket.connect_ex",
+      "socket.socket.sendto"
+    ],
+    "socket_guard_file_sha256": "7b34ac9164b3bf86ae3fd57f4fa2bfaea74ffa259e825f5ae09027acb650e2bf",
+    "test_network_attempts": [
+      {
+        "control": "child Python gets candidate/network-guard via PYTHONPATH; asserts WORKER_SOCKET_BLOCKED_NO_NETWORK",
+        "file": "tests/test_early_smoke.py",
+        "line": 178,
+        "target": "172.31.20.134:8547"
+      }
+    ]
+  },
+  "executor": {
+    "dispatch_actual_pid": 32021,
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "pid_source_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t281-gas-independent-luna-20261016T045308Z/dispatch.json",
+    "pid_source_sha256": "1aa132aea0912302eef6f8109a09d3cd7df3f525b30fb4b36094014c4d194756",
+    "safe_status_record": "model-pid-safe-status.json",
+    "shell_or_test_pid_used_as_model_pid": false
+  },
+  "failed_criteria": [
+    "positive_l1_negative_estimate_rejected"
+  ],
+  "gas_evidence": {
+    "all_in_gas_units": 32779,
+    "calldata_intrinsic_gas": 22520,
+    "cap_margins_wei": {
+      "create_cap_wei": 289841592000000,
+      "day_cap_wei": 989841592000000,
+      "envelope_cap_wei": 1989841592000000,
+      "smoke_cap_wei": 19841592000000
+    },
+    "chain_id": 4663,
+    "cost_at_upper_bound_wei": 10158408000000,
+    "gas_limit_units": 156000,
+    "gas_rules": {
+      "all_in_upper_gas_units": 120000,
+      "create_cap_wei": 300000000000000,
+      "day_cap_wei": 1000000000000000,
+      "envelope_cap_wei": 2000000000000000,
+      "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+      "max_fee_formula": "3*base_fee_wei",
+      "native_floor_wei": 400000000000000,
+      "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+      "smoke_cap_wei": 30000000000000,
+      "trace_gas_relation_to_intrinsic": "includes_intrinsic"
+    },
+    "header_base_fee_wei": 21706000,
+    "header_block_hash": "0x34a9f5a65a43227e68848dec9befa7d2efb62ce9c603d3a4b797d47430c54251",
+    "header_block_number": 89502850,
+    "max_fee_at_three_times_header_wei": 65118000,
+    "node_interface_base_fee_minus_header_wei": 16000,
+    "node_interface_tuple": [
+      0,
+      21722000,
+      0
+    ],
+    "request_sha256": "f9879c2d10dd34a9d9bc404059fd5894fc014161b0f4e13c7f4b79e2d6503e86",
+    "required_review": [
+      {
+        "data": {
+          "rpc_pair_ids_match": true,
+          "t266_raw_pairs_independently_checked": 4,
+          "t269_gas_used": 21000,
+          "t269_sent": false,
+          "t269_signed": false
+        },
+        "evidence": [
+          {
+            "derived_parameters_and_result": {
+              "block_hash": "0x34a9f5a65a43227e68848dec9befa7d2efb62ce9c603d3a4b797d47430c54251",
+              "block_number": 89502850,
+              "header_base_fee_wei": 21706000,
+              "params": [
+                "latest",
+                false
+              ]
+            },
+            "ids_match": true,
+            "method": "eth_getBlockByNumber",
+            "request_id": 3,
+            "request_path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-request.json",
+            "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+            "response_id": 3,
+            "response_path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-response.json",
+            "response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+          },
+          {
+            "derived_parameters_and_result": {
+              "block_tag": "0x555b482",
+              "data_bytes": 260,
+              "data_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54",
+              "error_message": "execution reverted: BAD_LEG_COUNT",
+              "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+              "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+              "value": "0x0"
+            },
+            "ids_match": true,
+            "method": "eth_estimateGas",
+            "request_id": 10,
+            "request_path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-request.json",
+            "request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+            "response_id": 10,
+            "response_path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-response.json",
+            "response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c"
+          },
+          {
+            "derived_parameters_and_result": {
+              "block_tag": "0x555b482",
+              "data_bytes": 260,
+              "data_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54",
+              "gas_used": 32779,
+              "nonzero_bytes": 40,
+              "reason": "execution reverted: BAD_LEG_COUNT",
+              "status": "0x0",
+              "validation": false,
+              "zero_bytes": 220
+            },
+            "ids_match": true,
+            "method": "eth_simulateV1",
+            "request_id": 11,
+            "request_path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-request.json",
+            "request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+            "response_id": 11,
+            "response_path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-response.json",
+            "response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+          },
+          {
+            "derived_parameters_and_result": {
+              "block_tag": "0x555b482",
+              "decoded_words": [
+                0,
+                21722000,
+                0
+              ],
+              "input_data_bytes": 420,
+              "return_bytes": 96,
+              "selector": "0x77d488a2",
+              "to": "0x00000000000000000000000000000000000000C8"
+            },
+            "ids_match": true,
+            "method": "eth_call",
+            "request_id": 12,
+            "request_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-request.json",
+            "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+            "response_id": 12,
+            "response_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-response.json",
+            "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+          },
+          {
+            "path": "gas-evidence/t269-root-probes/stdout.json",
+            "sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+            "summary_path": "gas-evidence/t269-root-probes/summary.json",
+            "summary_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb"
+          }
+        ],
+        "files": [
+          "early_smoke.py:316-318",
+          "GAS-REVIEW-REQUEST-T281.json:21-26"
+        ],
+        "item": "verify T266 raw smoke request/response bindings and T269 discriminator originals",
+        "status": "PASS"
+      },
+      {
+        "data": {
+          "NI_minus_header_base_fee_wei": 16000,
+          "canonical_header_enforced_in_current_pre_sign_path": true,
+          "chain_id": 4663,
+          "header_base_fee_wei": 21706000,
+          "node_interface_selector": "0x77d488a2",
+          "return_bytes": 96,
+          "return_types": [
+            "uint64",
+            "uint256",
+            "uint256"
+          ],
+          "tuple": [
+            0,
+            21722000,
+            0
+          ],
+          "zero_l1_with_positive_estimate_rejected": false
+        },
+        "evidence": [
+          "rpc-12 eth_call raw pair SHA/id in raw_pairs",
+          "early_smoke.py:391-394,422-423"
+        ],
+        "files": [
+          "early_smoke.py:319-326",
+          "early_smoke.py:391-394,422-423",
+          "node-interface-abi-evidence.json"
+        ],
+        "item": "verify zero L1 is accepted only for ABI-verified [0, positive NI base fee, 0] with positive latest header baseFee",
+        "status": "PASS"
+      },
+      {
+        "data": {
+          "aggregate_state": "DEGENERATE: n=1 excluded from cohort totals; retained as deterministic counterexample",
+          "counterexample_NI_base_fee_wei": 21706000,
+          "counterexample_header_base_fee_wei": 21706000,
+          "counterexample_l1_base_fee_estimate": -1,
+          "counterexample_l1_gas_units": 1,
+          "counterexample_tests_n": 1,
+          "counterexample_was_rejected": false,
+          "positive_l1_requires_NI_base_fee_equal_header": true
+        },
+        "evidence": [
+          "negative-extra3.stderr shows AssertionError: SmokeBlocked not raised",
+          "early_smoke.py:324-326 has no negative-estimate check in positive-L1 branch"
+        ],
+        "files": [
+          "early_smoke.py:324-326",
+          "tests/test_early_smoke.py:428-436",
+          "candidate-extra3/tests/test_t361_review_negative.py:24-32"
+        ],
+        "item": "verify positive L1 still requires NI baseFee equal latest header baseFee",
+        "status": "PARTIAL"
+      },
+      {
+        "data": {
+          "NI_base_fee_wei": 21722000,
+          "NI_header_delta_wei": 16000,
+          "all_in_gas_units": 32779,
+          "all_in_upper_gas_units": 120000,
+          "balance_observed": false,
+          "cap_margins_after_calculated_cost_wei": {
+            "create_cap_wei": 289841592000000,
+            "day_cap_wei": 989841592000000,
+            "envelope_cap_wei": 1989841592000000,
+            "smoke_cap_wei": 19841592000000
+          },
+          "caps_wei": {
+            "create_cap_wei": 300000000000000,
+            "day_cap_wei": 1000000000000000,
+            "envelope_cap_wei": 2000000000000000,
+            "native_floor_wei": 400000000000000,
+            "smoke_cap_wei": 30000000000000
+          },
+          "cost_at_cap_wei": 10158408000000,
+          "gas_limit_units": 156000,
+          "latest_header_base_fee_wei": 21706000,
+          "max_fee_3x_latest_header_wei": 65118000,
+          "sign_fee_formula": "min(prepared_max_fee,3*latest_header_base_fee)"
+        },
+        "evidence": [
+          "gas-plan.template.json",
+          "early_smoke.py"
+        ],
+        "files": [
+          "early_smoke.py:287-294,327-333,394,402-403,467-483",
+          "native_wei.py:19"
+        ],
+        "item": "verify latest header prices transaction and all gas/fee caps remain fixed",
+        "status": "PASS"
+      },
+      {
+        "data": {
+          "L1_gas_units": 0,
+          "all_in_gas_units": 32779,
+          "calldata_bytes": 260,
+          "intrinsic_double_added": false,
+          "intrinsic_gas_recomputed": 22520,
+          "nonzero_bytes": 40,
+          "simulation_gas_used": 32779,
+          "simulator_includes_intrinsic": true,
+          "zero_bytes": 220
+        },
+        "evidence": [
+          "rpc-11 request and response raw SHA/id in raw_pairs",
+          "gas-interpretation-evidence.json"
+        ],
+        "files": [
+          "early_smoke.py:97-98,327-328,404-410",
+          "gas-interpretation-evidence.json"
+        ],
+        "item": "verify simulator intrinsic is not counted twice and actual calldata intrinsic is recomputed per run",
+        "status": "PASS"
+      },
+      {
+        "data": {
+          "F3_remaining_hard_cap": 46,
+          "F3_sender_global_cap": 48,
+          "network_used": false,
+          "nonce_balance_canonical_STOP_source_and_signer_gate_source_pins_unchanged": true,
+          "send_operation_performed": false,
+          "sign_operation_performed": false
+        },
+        "evidence": [
+          "source-pin-after-and-test-outputs.json",
+          "112-test suite rc"
+        ],
+        "files": [
+          "early_smoke.py:417-423,588-606",
+          "head_gate.py:34-74",
+          "native_ledger_rebuild.py:13-15,58",
+          "tests/test_native_ledger_rebuild.py:119-127"
+        ],
+        "item": "verify existing nonce, balance, canonical, STOP, source, and signer boundary gates remain unchanged",
+        "status": "PASS"
+      }
+    ],
+    "simulation_gas_used": 32779,
+    "t266_raw_pairs": [
+      {
+        "derived_parameters_and_result": {
+          "block_hash": "0x34a9f5a65a43227e68848dec9befa7d2efb62ce9c603d3a4b797d47430c54251",
+          "block_number": 89502850,
+          "header_base_fee_wei": 21706000,
+          "params": [
+            "latest",
+            false
+          ]
+        },
+        "ids_match": true,
+        "method": "eth_getBlockByNumber",
+        "request_id": 3,
+        "request_path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-request.json",
+        "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "response_id": 3,
+        "response_path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-response.json",
+        "response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+      },
+      {
+        "derived_parameters_and_result": {
+          "block_tag": "0x555b482",
+          "data_bytes": 260,
+          "data_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54",
+          "error_message": "execution reverted: BAD_LEG_COUNT",
+          "from": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "value": "0x0"
+        },
+        "ids_match": true,
+        "method": "eth_estimateGas",
+        "request_id": 10,
+        "request_path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-request.json",
+        "request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "response_id": 10,
+        "response_path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-response.json",
+        "response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c"
+      },
+      {
+        "derived_parameters_and_result": {
+          "block_tag": "0x555b482",
+          "data_bytes": 260,
+          "data_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54",
+          "gas_used": 32779,
+          "nonzero_bytes": 40,
+          "reason": "execution reverted: BAD_LEG_COUNT",
+          "status": "0x0",
+          "validation": false,
+          "zero_bytes": 220
+        },
+        "ids_match": true,
+        "method": "eth_simulateV1",
+        "request_id": 11,
+        "request_path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-request.json",
+        "request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "response_id": 11,
+        "response_path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-response.json",
+        "response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+      },
+      {
+        "derived_parameters_and_result": {
+          "block_tag": "0x555b482",
+          "decoded_words": [
+            0,
+            21722000,
+            0
+          ],
+          "input_data_bytes": 420,
+          "return_bytes": 96,
+          "selector": "0x77d488a2",
+          "to": "0x00000000000000000000000000000000000000C8"
+        },
+        "ids_match": true,
+        "method": "eth_call",
+        "request_id": 12,
+        "request_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-request.json",
+        "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "response_id": 12,
+        "response_path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-response.json",
+        "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+      }
+    ],
+    "t269": {
+      "sent_transaction": false,
+      "signed": false,
+      "stdout_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+      "summary_gasUsed": 21000,
+      "summary_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb"
+    }
+  },
+  "required_deliverables": {
+    "executor_output_path": "executor-output.txt",
+    "executor_output_sha256": "72c28d80e66d7647e4bbdc3be942eba05a7d035c0af88f48d7f99d6dcc04cfb4",
+    "report_line_count": 22,
+    "report_path": "REPORT.md",
+    "report_sha256": "72c28d80e66d7647e4bbdc3be942eba05a7d035c0af88f48d7f99d6dcc04cfb4"
+  },
+  "review_round": 1,
+  "review_verdict": "REJECT",
+  "reviewer_identity_derivation": {
+    "dispatch_has_actual_reviewer_uuid": false,
+    "formula": "sha256(absolute ROOT path | controller dispatch SHA256 | dispatch start_utc | dispatch actual_pid | T361-reviewer)",
+    "seed_sha256": "8e728642788dceb68f72ba879441d1f18d93ce0216d08bbfed579c1b2ac5a48a",
+    "source_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t281-gas-independent-luna-20261016T045308Z/dispatch.json",
+    "source_dispatch_sha256": "1aa132aea0912302eef6f8109a09d3cd7df3f525b30fb4b36094014c4d194756"
+  },
+  "reviewer_identity_type": "derived-not-model-uuid",
+  "reviewer_uuid": "derived:sha256:8e728642788dceb68f72ba879441d1f18d93ce0216d08bbfed579c1b2ac5a48a",
+  "scope": {
+    "authorized_gate": 1,
+    "no_deploy": true,
+    "no_live_preflight": true,
+    "no_production_logic_change": true,
+    "no_qualification_accept_created": true,
+    "no_send": true,
+    "no_wallet_stat": true,
+    "other_gates": "NOT_RUN"
+  },
+  "source_binding": {
+    "after_test_all_pinned_items_unchanged": true,
+    "baseline_changed_file_hashes": [
+      {
+        "bytes": 67888,
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/early_smoke.py",
+        "sha256": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef"
+      },
+      {
+        "bytes": 2001,
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/early-smoke-config.json",
+        "sha256": "d9e466275200822c03225767294fe1b17c9aa04fa3e55916fb62541be71c5ea6"
+      },
+      {
+        "bytes": 31596,
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/tests/test_early_smoke.py",
+        "sha256": "f4ee04c14d243da112454e2a1c9d15605ece899e112dceb834601ca7e3881372"
+      },
+      {
+        "bytes": 31757,
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/tests/test_t148_qualification.py",
+        "sha256": "b7ce631065baf2242087ffbc0fa5f1258453ab936be3eb69d7c8f7272b1b077f"
+      },
+      {
+        "bytes": 18234,
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t045-f1f2f5-luna-20261015T181400Z/evidence-20261015T181400Z/candidate/tests/test_head_gate.py",
+        "sha256": "464c8279e901fdd6ae6cd59facaf50d2d24db548f629e040dde87474a52c0655"
+      }
+    ],
+    "baseline_is_reference_only": true,
+    "baseline_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+    "candidate_source_hashes": {
+      "create_entrypoint.py": {
+        "actual_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "sha_equal": true
+      },
+      "early_smoke.py": {
+        "actual_sha256": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa",
+        "expected_sha256": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa",
+        "sha_equal": true
+      }
+    },
+    "copy_pin_mismatches": [],
+    "diff_hunk_audit": {
+      "all_nonblank_change_lines_equal": true,
+      "files": [
+        {
+          "blank_add_delete_counts_actual": {
+            "add": 0,
+            "delete": 0
+          },
+          "blank_add_delete_counts_patch": {
+            "add": 0,
+            "delete": 0
+          },
+          "nonblank_change_lines_equal": true,
+          "path": "early_smoke.py",
+          "sequence_change_lines_equal": true,
+          "unprefixed_empty_context_lines": 4
+        },
+        {
+          "blank_add_delete_counts_actual": {
+            "add": 0,
+            "delete": 0
+          },
+          "blank_add_delete_counts_patch": {
+            "add": 0,
+            "delete": 0
+          },
+          "nonblank_change_lines_equal": true,
+          "path": "early-smoke-config.json",
+          "sequence_change_lines_equal": true,
+          "unprefixed_empty_context_lines": 0
+        },
+        {
+          "blank_add_delete_counts_actual": {
+            "add": 10,
+            "delete": 0
+          },
+          "blank_add_delete_counts_patch": {
+            "add": 10,
+            "delete": 0
+          },
+          "nonblank_change_lines_equal": true,
+          "path": "tests/test_early_smoke.py",
+          "sequence_change_lines_equal": false,
+          "unprefixed_empty_context_lines": 4
+        },
+        {
+          "blank_add_delete_counts_actual": {
+            "add": 0,
+            "delete": 0
+          },
+          "blank_add_delete_counts_patch": {
+            "add": 0,
+            "delete": 0
+          },
+          "nonblank_change_lines_equal": true,
+          "path": "tests/test_t148_qualification.py",
+          "sequence_change_lines_equal": true,
+          "unprefixed_empty_context_lines": 8
+        },
+        {
+          "blank_add_delete_counts_actual": {
+            "add": 0,
+            "delete": 0
+          },
+          "blank_add_delete_counts_patch": {
+            "add": 0,
+            "delete": 0
+          },
+          "nonblank_change_lines_equal": true,
+          "path": "tests/test_head_gate.py",
+          "sequence_change_lines_equal": true,
+          "unprefixed_empty_context_lines": 1
+        }
+      ],
+      "files_with_blank_line_sequence_difference": [
+        "tests/test_early_smoke.py"
+      ],
+      "patch_sha256": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475",
+      "unprefixed_empty_context_line_count": 17
+    },
+    "manifest_expected_items": 85,
+    "patch_sha256": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475",
+    "source_pin_records": 126,
+    "support_items": 40,
+    "task_manifest_sha256": "5702cda1f8305717359721952337e70d225935a1c52ee3864b18461d08c25265",
+    "unchanged_file_hashes": {
+      "ArbExecutorV3.sol": {
+        "actual_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "expected_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "sha_equal": true
+      },
+      "create_entrypoint.py": {
+        "actual_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "sha_equal": true
+      },
+      "native_ledger_rebuild.py": {
+        "actual_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "sha_equal": true
+      },
+      "native_wei.py": {
+        "actual_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "expected_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "sha_equal": true
+      },
+      "r2_sender.py": {
+        "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "sha_equal": true
+      },
+      "runtime.bin": {
+        "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "expected_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "sha_equal": true
+      }
+    }
+  },
+  "status": "REJECT",
+  "supplemental_safety_scan": {
+    "approved_to_execute": true,
+    "ast_parse_ok": true,
+    "destructive_or_cleanup_calls": [],
+    "network_calls": [],
+    "scanner_scope": "new supplemental test source only; no key/signature payload scanning",
+    "script": "tests/test_t361_review_negative.py",
+    "sha256": "7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+    "subprocess_or_shell_calls": []
+  },
+  "task_id": "T361",
+  "test_runs": [
+    {
+      "argv": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate",
+      "exit_file_returncode": 0,
+      "name": "full-unittest",
+      "nice": 10,
+      "peak_rss_kib_from_known_pid_samples": 43600,
+      "pid_test_child_not_model_pid": 41755,
+      "returncode": 0,
+      "returncode_matches_exit_file": true,
+      "stderr_bytes": 212,
+      "stderr_sha256": "0e0aac716c71b6e084a99419a1ffa60b279c570a264d7bc540202ce51daacf84",
+      "stderr_text": "................................................................................................................\n----------------------------------------------------------------------\nRan 112 tests in 6.401s\n\nOK\n",
+      "stdout_bytes": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_early_smoke.py",
+        "-k",
+        "T281ZeroL1AndIntrinsicTests",
+        "-v"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate",
+      "exit_file_returncode": 0,
+      "name": "gas-seven",
+      "nice": 10,
+      "peak_rss_kib_from_known_pid_samples": 42608,
+      "pid_test_child_not_model_pid": 42526,
+      "returncode": 0,
+      "returncode_matches_exit_file": true,
+      "stderr_bytes": 1350,
+      "stderr_sha256": "b8ec8d91e0f468640d425153002e3f1d351ec46348ce7a119045b23005febae8",
+      "stderr_text": "test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok\ntest_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok\ntest_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok\ntest_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok\ntest_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok\ntest_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok\ntest_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok\n\n----------------------------------------------------------------------\nRan 7 tests in 0.024s\n\nOK\n",
+      "stdout_bytes": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_t361_review_negative.py",
+        "-v"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra",
+      "exit_file_returncode": 1,
+      "name": "extra-gas-negative",
+      "nice": 10,
+      "peak_rss_kib_from_known_pid_samples": 39584,
+      "pid_test_child_not_model_pid": 43480,
+      "returncode": 1,
+      "returncode_matches_exit_file": true,
+      "stderr_bytes": 16685,
+      "stderr_sha256": "26ad6342ec1c052f3414d460c039b5502fb28cd4957387dda6f36e08500a0982",
+      "stderr_text": "test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok\ntest_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok\ntest_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok\ntest_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok\ntest_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok\ntest_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok\ntest_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok\ntest_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) ... \n  test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=0) ... ERROR\n  test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=-1) ... ERROR\n  test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=True) ... ERROR\n  test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=False) ... ERROR\n  test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=None) ... ERROR\ntest_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) ... \n  test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={}) ... ERROR\n  test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': 0, 'base_fee': -1, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']}) ... ERROR\n  test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': 0, 'base_fee': True, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']}) ... ERROR\n  test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': -1, 'base_fee': 21722000, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']}) ... ERROR\n  test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': True, 'base_fee': 21722000, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']}) ... ERROR\ntest_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails) ... ERROR\ntest_zero_l1_with_positive_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_zero_l1_with_positive_l1_base_fee_estimate_fails) ... ERROR\n\n======================================================================\nERROR: test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=0)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 11, in test_header_base_fee_zero_negative_bool_and_missing_values_fail\n    with self.subTest(base_fee=value), self.assertRaises(self.case.es.SmokeBlocked):\n                                                         ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=-1)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 11, in test_header_base_fee_zero_negative_bool_and_missing_values_fail\n    with self.subTest(base_fee=value), self.assertRaises(self.case.es.SmokeBlocked):\n                                                         ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=True)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 11, in test_header_base_fee_zero_negative_bool_and_missing_values_fail\n    with self.subTest(base_fee=value), self.assertRaises(self.case.es.SmokeBlocked):\n                                                         ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=False)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 11, in test_header_base_fee_zero_negative_bool_and_missing_values_fail\n    with self.subTest(base_fee=value), self.assertRaises(self.case.es.SmokeBlocked):\n                                                         ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) (base_fee=None)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 11, in test_header_base_fee_zero_negative_bool_and_missing_values_fail\n    with self.subTest(base_fee=value), self.assertRaises(self.case.es.SmokeBlocked):\n                                                         ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 25, in test_node_interface_missing_and_invalid_fields_fail\n    with self.subTest(ni=ni), self.assertRaises(self.case.es.SmokeBlocked):\n                                                ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': 0, 'base_fee': -1, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 25, in test_node_interface_missing_and_invalid_fields_fail\n    with self.subTest(ni=ni), self.assertRaises(self.case.es.SmokeBlocked):\n                                                ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': 0, 'base_fee': True, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 25, in test_node_interface_missing_and_invalid_fields_fail\n    with self.subTest(ni=ni), self.assertRaises(self.case.es.SmokeBlocked):\n                                                ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': -1, 'base_fee': 21722000, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 25, in test_node_interface_missing_and_invalid_fields_fail\n    with self.subTest(ni=ni), self.assertRaises(self.case.es.SmokeBlocked):\n                                                ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) (ni={'l1_gas_units': True, 'base_fee': 21722000, 'l1_base_fee_estimate': 0, 'abi_verified': True, 'selector': '0x77d488a2', 'abi_source_sha256': 'f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752', 'return_bytes': 96, 'return_types': ['uint64', 'uint256', 'uint256']})\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 25, in test_node_interface_missing_and_invalid_fields_fail\n    with self.subTest(ni=ni), self.assertRaises(self.case.es.SmokeBlocked):\n                                                ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 31, in test_positive_l1_with_negative_l1_base_fee_estimate_fails\n    with self.assertRaises(self.case.es.SmokeBlocked):\n                           ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n======================================================================\nERROR: test_zero_l1_with_positive_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_zero_l1_with_positive_l1_base_fee_estimate_fails)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra/tests/test_t361_review_negative.py\", line 16, in test_zero_l1_with_positive_l1_base_fee_estimate_fails\n    with self.assertRaises(self.case.es.SmokeBlocked):\n                           ^^^^^^^^^^^^\nAttributeError: 'T281ZeroL1AndIntrinsicTests' object has no attribute 'es'\n\n----------------------------------------------------------------------\nRan 11 tests in 0.033s\n\nFAILED (errors=12)\n",
+      "stdout_bytes": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_t361_review_negative.py",
+        "-v"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra2",
+      "exit_file_returncode": 1,
+      "name": "extra-gas-negative-corrected",
+      "nice": 10,
+      "peak_rss_kib_from_known_pid_samples": 42704,
+      "pid_test_child_not_model_pid": 43925,
+      "returncode": 1,
+      "returncode_matches_exit_file": true,
+      "stderr_bytes": 2862,
+      "stderr_sha256": "f035ebc4a3ff1dacb1afdf358f042d8cf8bf47c55a2afaf6f497d6a980d30dfa",
+      "stderr_text": "test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok\ntest_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok\ntest_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok\ntest_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok\ntest_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok\ntest_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok\ntest_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok\ntest_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) ... ok\ntest_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) ... ok\ntest_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails) ... FAIL\ntest_zero_l1_with_positive_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_zero_l1_with_positive_l1_base_fee_estimate_fails) ... ok\n\n======================================================================\nFAIL: test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra2/tests/test_t361_review_negative.py\", line 32, in test_positive_l1_with_negative_l1_base_fee_estimate_fails\n    with self.assertRaises(es.SmokeBlocked):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nAssertionError: SmokeBlocked not raised\n\n----------------------------------------------------------------------\nRan 11 tests in 0.039s\n\nFAILED (failures=1)\n",
+      "stdout_bytes": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "argv": [
+        "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_t361_review_negative.py",
+        "-v"
+      ],
+      "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra3",
+      "exit_file_returncode": 1,
+      "name": "negative-extra3",
+      "nice": 10,
+      "peak_rss_kib_from_known_pid_samples": 42496,
+      "pid_test_child_not_model_pid": 49423,
+      "returncode": 1,
+      "returncode_matches_exit_file": true,
+      "stderr_bytes": 2862,
+      "stderr_sha256": "151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804",
+      "stderr_text": "test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_exact_abi_verified_zero_l1_and_basefee_metadata_are_accepted) ... ok\ntest_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_intrinsic_is_not_double_counted_and_actual_calldata_is_recomputed) ... ok\ntest_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_error_negative_bool_and_bad_abi_zero_quotes_fail_closed) ... ok\ntest_missing_gas_upper_and_excludes_intrinsic_are_rejected (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_missing_gas_upper_and_excludes_intrinsic_are_rejected) ... ok\ntest_positive_l1_keeps_basefee_equality_requirement (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_positive_l1_keeps_basefee_equality_requirement) ... ok\ntest_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_real_t266_smoke_capture_and_t269_intrinsic_control_are_hash_bound) ... ok\ntest_zero_l1_does_not_bypass_fee_range_or_budget (test_early_smoke.T281ZeroL1AndIntrinsicTests.test_zero_l1_does_not_bypass_fee_range_or_budget) ... ok\ntest_header_base_fee_zero_negative_bool_and_missing_values_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_header_base_fee_zero_negative_bool_and_missing_values_fail) ... ok\ntest_node_interface_missing_and_invalid_fields_fail (test_t361_review_negative.T361GasBoundaryNegativeTests.test_node_interface_missing_and_invalid_fields_fail) ... ok\ntest_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails) ... FAIL\ntest_zero_l1_with_positive_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_zero_l1_with_positive_l1_base_fee_estimate_fails) ... ok\n\n======================================================================\nFAIL: test_positive_l1_with_negative_l1_base_fee_estimate_fails (test_t361_review_negative.T361GasBoundaryNegativeTests.test_positive_l1_with_negative_l1_base_fee_estimate_fails)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t281-gas-independent-luna-20261016T045308Z/evidence-20261016T045308Z/review-run-20261016T0453Z/candidate-extra3/tests/test_t361_review_negative.py\", line 32, in test_positive_l1_with_negative_l1_base_fee_estimate_fails\n    with self.assertRaises(es.SmokeBlocked):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^\nAssertionError: SmokeBlocked not raised\n\n----------------------------------------------------------------------\nRan 11 tests in 0.032s\n\nFAILED (failures=1)\n",
+      "stdout_bytes": 0,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

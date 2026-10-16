@@ -536,3 +536,7 @@
 - 2026-10-16T04:34:48.665821+00:00 T360：宇宙独审T359仅计划0产物，不通过；唯一同档重试high7748已起。299元数据根证保留/生产false；v3不重启，等一级v3.1。
 
 - 2026-10-16T04:55:38.889551+00:00 T361–363：T281气费独审luna xhigh32021已起；宇宙T360硬编码审查结论不收，第二档末轮33537已起；299字段原证仍保留，coverage未独证/生产false。已知2执行器，v3STOP等v3.1。
+
+- 2026-10-16T05:00:08.368748+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 42093, "routes": 378666, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 378662, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 168294, "transferFrom reverted": 168288, "UniswapV2: K": 42074, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 2026-10-16T05:24:42.213874+00:00 T364–368：TAX58054/POSTHOC58061实际起(agy2 high)；D规格e66fe5bd待一级审。T361 REJECT根复现已仅事实转t2，待新候选；宇宙299metadata收，coverage108缺route独列UNKNOWN。v3仍停，不碰v3.1源。已知2执行器，0签发。

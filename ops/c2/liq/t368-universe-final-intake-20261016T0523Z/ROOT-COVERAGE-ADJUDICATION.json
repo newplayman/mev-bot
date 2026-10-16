@@ -1,0 +1,38 @@
+{
+  "population": 203,
+  "known_complete": 36,
+  "known_partial": 52,
+  "known_no_supported_leg": 7,
+  "route_unknown": 108,
+  "complete_lower_bound_pct": 17.733990147783253,
+  "known_route_population": 95,
+  "coverage_not_entire_k1": true,
+  "production_eligible": false,
+  "original_aggregate_115_missing_not_adopted": true,
+  "remote_source_case_sha_checks": [
+    {
+      "tx": "0x11ae8a367117b4a2ffdedbabd0f2f7ae4dd78e0e6506e8114568f2f41f5ea3ce",
+      "class": "complete",
+      "exec_line_match": true,
+      "route_lines": 1
+    },
+    {
+      "tx": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+      "class": "partial",
+      "exec_line_match": true,
+      "route_lines": 1
+    },
+    {
+      "tx": "0x1147cd23f9a98ef4dfd51118818ae65b5dde2a26e7376dce4414f0efc5fd640c",
+      "class": "missing",
+      "exec_line_match": true,
+      "route_lines": 1
+    },
+    {
+      "tx": "0x188df640464c00f542bc3c3fe1f8452c5d528f212a18cd72670446dbf2f7161c",
+      "class": "ROUTE_UNKNOWN",
+      "exec_line_match": true,
+      "route_lines": 0
+    }
+  ]
+}

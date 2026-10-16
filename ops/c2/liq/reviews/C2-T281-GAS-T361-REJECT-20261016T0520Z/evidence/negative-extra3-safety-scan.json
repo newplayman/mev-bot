@@ -1,0 +1,10 @@
+{
+  "script": "tests/test_t361_review_negative.py",
+  "sha256": "7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+  "ast_parse_ok": true,
+  "destructive_or_cleanup_calls": [],
+  "network_calls": [],
+  "subprocess_or_shell_calls": [],
+  "approved_to_execute": true,
+  "scanner_scope": "new supplemental test source only; no key/signature payload scanning"
+}

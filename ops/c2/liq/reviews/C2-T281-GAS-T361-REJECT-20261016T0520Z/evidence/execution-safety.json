@@ -1,0 +1,59 @@
+{
+  "python_scripts_scanned": 20,
+  "destructive_or_auto_cleanup_calls": [],
+  "mkdtemp_calls_create_only": 16,
+  "TemporaryDirectory_name_occurrences": 0,
+  "broad_process_query_hits": [],
+  "network_api_call_sites_in_source_and_tests": [
+    {
+      "path": "create_entrypoint.py",
+      "line": 50,
+      "call": "urllib.request.urlopen"
+    },
+    {
+      "path": "create_entrypoint.py",
+      "line": 270,
+      "call": "urllib.request.urlopen"
+    },
+    {
+      "path": "early_smoke.py",
+      "line": 146,
+      "call": "urllib.request.urlopen"
+    },
+    {
+      "path": "r2_sender.py",
+      "line": 67,
+      "call": "urllib.request.urlopen"
+    },
+    {
+      "path": "r2_sender.py",
+      "line": 88,
+      "call": "urllib.request.urlopen"
+    }
+  ],
+  "socket_guard_file_sha256": "7b34ac9164b3bf86ae3fd57f4fa2bfaea74ffa259e825f5ae09027acb650e2bf",
+  "socket_guard_blocks": [
+    "socket.create_connection",
+    "socket.socket.connect",
+    "socket.socket.connect_ex",
+    "socket.socket.sendto"
+  ],
+  "test_network_attempts": [
+    {
+      "file": "tests/test_early_smoke.py",
+      "line": 178,
+      "target": "172.31.20.134:8547",
+      "control": "child Python gets candidate/network-guard via PYTHONPATH; asserts WORKER_SOCKET_BLOCKED_NO_NETWORK"
+    }
+  ],
+  "external_child_uses": [
+    "git in temporary local test repositories",
+    "Python socket-negative test"
+  ],
+  "live_code_present_but_test_modes_mocked": true,
+  "conclusion_inputs": {
+    "delete_calls": 0,
+    "process_queries": 0,
+    "socket_guard_complete": true
+  }
+}
