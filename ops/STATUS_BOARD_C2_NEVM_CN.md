@@ -79,3 +79,4 @@
 | 2026-10-16T06:09:54Z | HOOK-M2 S4首轮diff删原保护被拒，agy2/high第2次99943/454修最小补丁与真实compile证据，0RPC；前三项部分准备已证，未生产准入 | REPORT-C076-HOOK-M2-S4-FIRST-RETRY.md |
 | 2026-10-16T06:26:03Z | HOOK-M2四项离线准备有据交付PARTIAL：七日分布/Top5分类/引用修包/默认拒绝设计已编译；21保护函数保持，ABI/layout同，未部署，模型与生产资格缺口仍UNKNOWN | REPORT-C077-HOOK-M2-S4-R2-ACCEPTANCE.md；C078 |
 | 2026-10-16T09:00Z | HOOK-M2后续遵用户冻结；唯一EXEC-V4统计agy2/high第1次74883/75035，203EXEC逐日笔数金额/零hook与C018分列，整体10:00Z截止，结果待验 | REPORT-C079-EXEC-V4-SHARE-DISPATCH.md |
+| 2026-10-16T09:13:28Z | EXEC-V4统计收口交T1J：零hook114/203/金额50.76%，合C018119/203/金额52.31%；20manifest/406raw/159腿核符，拒全网/收益推论，HOOK-M2冻结，无新单待命 | REPORT-C080-EXEC-V4-SHARE-ACCEPTANCE.md |

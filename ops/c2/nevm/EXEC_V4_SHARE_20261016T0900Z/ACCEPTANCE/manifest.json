@@ -1,0 +1,119 @@
+{
+  "manifest_version": "1.0",
+  "generated_at_utc": "2026-10-16T09:10:09.537191+00:00",
+  "audit_target": "EXEC-V4-SHARE",
+  "sources": [
+    {
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/RESULT.json",
+      "size_bytes": 24190,
+      "sha256": "049cfe0ba0a1b35d0a9c19e692aef9d166b5f57d7a71cb71ab8d48bbfe2fc14f"
+    },
+    {
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/stage1c.jsonl",
+      "size_bytes": 1807235,
+      "sha256": "c65064304fcbfd7af7b0081f657f944b10439b7c5bbfdd03727373a7f7e59794"
+    },
+    {
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/exec_events.jsonl",
+      "size_bytes": 77031,
+      "sha256": "28937d92f2fe5b6666c766f8402360af47aa419fa8e5eefa3a9789f5f7757fee"
+    },
+    {
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/competition_rows.jsonl",
+      "size_bytes": 703493,
+      "sha256": "62a7ddd245a5e4338e4588b1585e72618ede89ca0972e9668c67beb626559cae"
+    },
+    {
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/route_exec_rows.jsonl",
+      "size_bytes": 1368803,
+      "sha256": "cdf34c067b58325346c37a68440a61e9fd673811ba4a54d4a51e1a62800d3250"
+    },
+    {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/daily_k1_rows.json",
+      "size_bytes": 305963,
+      "sha256": "7a3d2879835d9ded3b66967f2c29d62608099781be8d76a97bf27cf8e2478f57"
+    },
+    {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/classified_k1.json",
+      "size_bytes": 490469,
+      "sha256": "3e12946ab45c14f1cc765bf759bcffd70178afd2bfd844f3d536678e94a625f7"
+    },
+    {
+      "path": "/data2/c2-nevm-k1-7d-20261015T193435Z/r2/all_exec_sim_results.jsonl",
+      "size_bytes": 138842,
+      "sha256": "928cf78241729a112d291e764f5ffebfd008994645bfde02dd5a403f966235d6"
+    },
+    {
+      "path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S1/rows.jsonl",
+      "size_bytes": 589300,
+      "sha256": "51c6b3aa39d4cd78e1b8df9f2a96861deb36e5f5bf08c675dd068da05178ff88"
+    },
+    {
+      "path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S1/hook_events.jsonl",
+      "size_bytes": 648032,
+      "sha256": "29cef462e022d287402954f14ce9d59b4e671bd04eef2c6113a96e770184cbe0"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/REPORT-EXEC-V4-SHARE.md",
+      "filename": "REPORT-EXEC-V4-SHARE.md",
+      "size_bytes": 9739,
+      "sha256": "58c3aad0c5a2cacca45983956536a48e3a516d845b4169001439e0a68108e146"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/RESULT.json",
+      "filename": "RESULT.json",
+      "size_bytes": 20992,
+      "sha256": "4c07f812245c14115a8b75f2328624029cceb88748a52b54be5426e876e76f3b"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/rows.jsonl",
+      "filename": "rows.jsonl",
+      "size_bytes": 443711,
+      "sha256": "91ac6e753ea6f90a971f63cf87627a0e79c00e220164f02cf86b9da788f38549"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/daily_rows.jsonl",
+      "filename": "daily_rows.jsonl",
+      "size_bytes": 7550,
+      "sha256": "139c23e78ddc78a89cee0439d19909424597fa4ff3c5374cbef2403a7420b7f3"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/generate_all.py",
+      "filename": "generate_all.py",
+      "size_bytes": 16227,
+      "sha256": "d6f967460c6b4053ffda26d292f70262c3b43df17bb9b882829d9988ecc7aae9"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/check_offline.py",
+      "filename": "check_offline.py",
+      "size_bytes": 5235,
+      "sha256": "b4f197acdc7db53e31c825f7eeb0ff63b7c6aafffae14db5cdf402efab0f1c37"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/print_tables.py",
+      "filename": "print_tables.py",
+      "size_bytes": 1896,
+      "sha256": "d7ab9f9222fc991d7f947ceeced7fd15698fb1fb301ecec948dded56566167f3"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/write_report.py",
+      "filename": "write_report.py",
+      "size_bytes": 13845,
+      "sha256": "306dd1885b7602b0584807b0cd8d7236040a0c55b730a5e4e24a363cbc66c435"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/extract_exec_v4.py",
+      "filename": "extract_exec_v4.py",
+      "size_bytes": 6249,
+      "sha256": "b5f50a640e3a58c9d05bc74cea732d46448b64cb2f936c0f0029ffc88e59510a"
+    },
+    {
+      "path": "/data2/c2-nevm-exec-v4-share-20261016T0900Z/build_manifest.py",
+      "filename": "build_manifest.py",
+      "size_bytes": 2294,
+      "sha256": "25add8b528d7b736de9fa34d136461adf8227ebf886b18b7dabbc9031386efda"
+    }
+  ]
+}

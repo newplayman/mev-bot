@@ -1,0 +1,825 @@
+{
+  "as_of_utc": "2026-10-16T09:07:10.721334Z",
+  "universe_definition": "K1-7D all 203 EXEC events across 7 continuous UTC days (2026-10-08 to 2026-10-14)",
+  "denominator_exec_all": {
+    "total_raw_count": 203,
+    "total_weighted_count": 654.43,
+    "total_weighted_gross_usd": 797.998
+  },
+  "constants": {
+    "POOL_MANAGER": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+    "C018_HOOK": "0x08E52564Bad99E05a694b4809F397edcA417A080",
+    "ZERO_HOOK": "0x0000000000000000000000000000000000000000"
+  },
+  "provenance_audit": {
+    "k1_sonnet_result_sha256": "049cfe0ba0a1b35d0a9c19e692aef9d166b5f57d7a71cb71ab8d48bbfe2fc14f",
+    "stage1c_sha256": "c65064304fcbfd7af7b0081f657f944b10439b7c5bbfdd03727373a7f7e59794",
+    "exec_events_count": 203,
+    "missing_route_count": 0,
+    "offline_0rpc_confirmed": true
+  },
+  "global_summary": {
+    "V4_ZERO_HOOK_ONLY": {
+      "total_raw": 114,
+      "total_raw_pct": 56.1576,
+      "total_weighted": 373.29,
+      "total_weighted_pct": 57.0405,
+      "total_weighted_usd": 405.0313,
+      "total_weighted_usd_pct": 50.7559,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 33.3333,
+        "p25": 50.5762,
+        "median": 64.7059,
+        "p75": 66.6923,
+        "max": 73.6842
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 36.8254,
+        "p25": 52.55015,
+        "median": 58.353,
+        "p75": 67.2855,
+        "max": 71.9824
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 18.3358,
+        "p25": 47.32445,
+        "median": 56.7008,
+        "p75": 61.429100000000005,
+        "max": 83.8257
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 50.7559,
+        "upper_bound_pct": 50.7559,
+        "exact": true
+      }
+    },
+    "V4_C018": {
+      "total_raw": 5,
+      "total_raw_pct": 2.4631,
+      "total_weighted": 27.05,
+      "total_weighted_pct": 4.1334,
+      "total_weighted_usd": 12.3744,
+      "total_weighted_usd_pct": 1.5507,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 2.0833,
+        "p75": 4.05075,
+        "max": 5.8824
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 2.0536,
+        "p75": 5.19455,
+        "max": 7.8667
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 1.392,
+        "p75": 2.5987999999999998,
+        "max": 5.6196
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 1.5507,
+        "upper_bound_pct": 1.5507,
+        "exact": true
+      }
+    },
+    "V4_C018_ONLY": {
+      "total_raw": 3,
+      "total_raw_pct": 1.4778,
+      "total_weighted": 20.72,
+      "total_weighted_pct": 3.1661,
+      "total_weighted_usd": 7.2919,
+      "total_weighted_usd_pct": 0.9138,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 2.98695,
+        "max": 5.8824
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 4.37955,
+        "max": 7.8667
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 2.1744,
+        "max": 5.6196
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 0.9138,
+        "upper_bound_pct": 0.9138,
+        "exact": true
+      }
+    },
+    "V4_C018_MIXED_ZERO": {
+      "total_raw": 2,
+      "total_raw_pct": 0.9852,
+      "total_weighted": 6.33,
+      "total_weighted_pct": 0.9673,
+      "total_weighted_usd": 5.0825,
+      "total_weighted_usd_pct": 0.6369,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 1.04165,
+        "max": 2.1277
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.27905,
+        "max": 3.1255
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.2066,
+        "max": 1.8276
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 0.6369,
+        "upper_bound_pct": 0.6369,
+        "exact": true
+      }
+    },
+    "V4_SUPPORTED": {
+      "total_raw": 119,
+      "total_raw_pct": 58.6207,
+      "total_weighted": 400.34,
+      "total_weighted_pct": 61.1738,
+      "total_weighted_usd": 417.4056,
+      "total_weighted_usd_pct": 52.3066,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 33.3333,
+        "p25": 53.745599999999996,
+        "median": 68.0,
+        "p75": 69.90950000000001,
+        "max": 73.6842
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 36.8254,
+        "p25": 55.5449,
+        "median": 64.8063,
+        "p75": 71.1005,
+        "max": 72.2191
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 18.3358,
+        "p25": 49.37715,
+        "median": 57.7931,
+        "p75": 64.9349,
+        "max": 83.8257
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 52.3066,
+        "upper_bound_pct": 52.3066,
+        "exact": true
+      }
+    },
+    "NO_V4": {
+      "total_raw": 84,
+      "total_raw_pct": 41.3793,
+      "total_weighted": 254.09,
+      "total_weighted_pct": 38.8262,
+      "total_weighted_usd": 380.5923,
+      "total_weighted_usd_pct": 47.6934,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 26.3158,
+        "p25": 30.0905,
+        "median": 32.0,
+        "p75": 46.254400000000004,
+        "max": 66.6667
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 27.7809,
+        "p25": 28.899500000000003,
+        "median": 35.1937,
+        "p75": 44.4551,
+        "max": 63.1746
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 16.1743,
+        "p25": 35.0651,
+        "median": 42.2069,
+        "p75": 50.62285,
+        "max": 81.6642
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 47.6934,
+        "upper_bound_pct": 47.6934,
+        "exact": true
+      }
+    },
+    "V4_OTHER_HOOK": {
+      "total_raw": 0,
+      "total_raw_pct": 0.0,
+      "total_weighted": 0,
+      "total_weighted_pct": 0.0,
+      "total_weighted_usd": 0,
+      "total_weighted_usd_pct": 0.0,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 0.0
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 0.0
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 0.0
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 0.0,
+        "upper_bound_pct": 0.0,
+        "exact": true
+      }
+    },
+    "UNKNOWN": {
+      "total_raw": 0,
+      "total_raw_pct": 0.0,
+      "total_weighted": 0,
+      "total_weighted_pct": 0.0,
+      "total_weighted_usd": 0,
+      "total_weighted_usd_pct": 0.0,
+      "daily_raw_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 0.0
+      },
+      "daily_weighted_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 0.0
+      },
+      "daily_weighted_usd_pct_dist": {
+        "n": 7,
+        "min": 0.0,
+        "p25": 0.0,
+        "median": 0.0,
+        "p75": 0.0,
+        "max": 0.0
+      },
+      "unknown_bounds": {
+        "lower_bound_pct": 0.0,
+        "upper_bound_pct": 0.0,
+        "exact": true
+      }
+    }
+  },
+  "daily_breakdown": {
+    "2026-10-08": {
+      "day": "2026-10-08",
+      "all_exec_raw": 47,
+      "all_exec_weighted": 179.18,
+      "all_exec_weighted_usd": 257.3905,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 26,
+          "raw_pct": 55.3191,
+          "weighted": 103.105,
+          "weighted_pct": 57.5427,
+          "weighted_usd": 150.8695,
+          "weighted_usd_pct": 58.615
+        },
+        "V4_C018": {
+          "raw": 2,
+          "raw_pct": 4.2553,
+          "weighted": 13.015,
+          "weighted_pct": 7.2636,
+          "weighted_usd": 3.5828,
+          "weighted_usd_pct": 1.392
+        },
+        "V4_C018_ONLY": {
+          "raw": 1,
+          "raw_pct": 2.1277,
+          "weighted": 12.015,
+          "weighted_pct": 6.7055,
+          "weighted_usd": 2.5194,
+          "weighted_usd_pct": 0.9788
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 1,
+          "raw_pct": 2.1277,
+          "weighted": 1.0,
+          "weighted_pct": 0.5581,
+          "weighted_usd": 1.0635,
+          "weighted_usd_pct": 0.4132
+        },
+        "V4_SUPPORTED": {
+          "raw": 28,
+          "raw_pct": 59.5745,
+          "weighted": 116.12,
+          "weighted_pct": 64.8063,
+          "weighted_usd": 154.4523,
+          "weighted_usd_pct": 60.007
+        },
+        "NO_V4": {
+          "raw": 19,
+          "raw_pct": 40.4255,
+          "weighted": 63.06,
+          "weighted_pct": 35.1937,
+          "weighted_usd": 102.9382,
+          "weighted_usd_pct": 39.993
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    },
+    "2026-10-09": {
+      "day": "2026-10-09",
+      "all_exec_raw": 19,
+      "all_exec_weighted": 77.38,
+      "all_exec_weighted_usd": 53.1471,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 14,
+          "raw_pct": 73.6842,
+          "weighted": 55.7,
+          "weighted_pct": 71.9824,
+          "weighted_usd": 44.551,
+          "weighted_usd_pct": 83.8257
+        },
+        "V4_C018": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_ONLY": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_SUPPORTED": {
+          "raw": 14,
+          "raw_pct": 73.6842,
+          "weighted": 55.7,
+          "weighted_pct": 71.9824,
+          "weighted_usd": 44.551,
+          "weighted_usd_pct": 83.8257
+        },
+        "NO_V4": {
+          "raw": 5,
+          "raw_pct": 26.3158,
+          "weighted": 21.68,
+          "weighted_pct": 28.0176,
+          "weighted_usd": 8.5962,
+          "weighted_usd_pct": 16.1743
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    },
+    "2026-10-10": {
+      "day": "2026-10-10",
+      "all_exec_raw": 21,
+      "all_exec_weighted": 44.1,
+      "all_exec_weighted_usd": 80.7882,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 7,
+          "raw_pct": 33.3333,
+          "weighted": 16.24,
+          "weighted_pct": 36.8254,
+          "weighted_usd": 14.8132,
+          "weighted_usd_pct": 18.3358
+        },
+        "V4_C018": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_ONLY": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_SUPPORTED": {
+          "raw": 7,
+          "raw_pct": 33.3333,
+          "weighted": 16.24,
+          "weighted_pct": 36.8254,
+          "weighted_usd": 14.8132,
+          "weighted_usd_pct": 18.3358
+        },
+        "NO_V4": {
+          "raw": 14,
+          "raw_pct": 66.6667,
+          "weighted": 27.86,
+          "weighted_pct": 63.1746,
+          "weighted_usd": 65.975,
+          "weighted_usd_pct": 81.6642
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    },
+    "2026-10-11": {
+      "day": "2026-10-11",
+      "all_exec_raw": 25,
+      "all_exec_weighted": 36.6,
+      "all_exec_weighted_usd": 66.7302,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 17,
+          "raw_pct": 68.0,
+          "weighted": 25.7,
+          "weighted_pct": 70.2186,
+          "weighted_usd": 37.8365,
+          "weighted_usd_pct": 56.7008
+        },
+        "V4_C018": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_ONLY": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_SUPPORTED": {
+          "raw": 17,
+          "raw_pct": 68.0,
+          "weighted": 25.7,
+          "weighted_pct": 70.2186,
+          "weighted_usd": 37.8365,
+          "weighted_usd_pct": 56.7008
+        },
+        "NO_V4": {
+          "raw": 8,
+          "raw_pct": 32.0,
+          "weighted": 10.9,
+          "weighted_pct": 29.7814,
+          "weighted_usd": 28.8937,
+          "weighted_usd_pct": 43.2992
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    },
+    "2026-10-12": {
+      "day": "2026-10-12",
+      "all_exec_raw": 26,
+      "all_exec_weighted": 97.945,
+      "all_exec_weighted_usd": 87.7073,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 17,
+          "raw_pct": 65.3846,
+          "weighted": 63.03,
+          "weighted_pct": 64.3524,
+          "weighted_usd": 47.7331,
+          "weighted_usd_pct": 54.4231
+        },
+        "V4_C018": {
+          "raw": 1,
+          "raw_pct": 3.8462,
+          "weighted": 7.705,
+          "weighted_pct": 7.8667,
+          "weighted_usd": 2.9557,
+          "weighted_usd_pct": 3.37
+        },
+        "V4_C018_ONLY": {
+          "raw": 1,
+          "raw_pct": 3.8462,
+          "weighted": 7.705,
+          "weighted_pct": 7.8667,
+          "weighted_usd": 2.9557,
+          "weighted_usd_pct": 3.37
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_SUPPORTED": {
+          "raw": 18,
+          "raw_pct": 69.2308,
+          "weighted": 70.735,
+          "weighted_pct": 72.2191,
+          "weighted_usd": 50.6888,
+          "weighted_usd_pct": 57.7931
+        },
+        "NO_V4": {
+          "raw": 8,
+          "raw_pct": 30.7692,
+          "weighted": 27.21,
+          "weighted_pct": 27.7809,
+          "weighted_usd": 37.0185,
+          "weighted_usd_pct": 42.2069
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    },
+    "2026-10-13": {
+      "day": "2026-10-13",
+      "all_exec_raw": 17,
+      "all_exec_weighted": 48.695,
+      "all_exec_weighted_usd": 32.3289,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 11,
+          "raw_pct": 64.7059,
+          "weighted": 28.415,
+          "weighted_pct": 58.353,
+          "weighted_usd": 20.7691,
+          "weighted_usd_pct": 64.2432
+        },
+        "V4_C018": {
+          "raw": 1,
+          "raw_pct": 5.8824,
+          "weighted": 1.0,
+          "weighted_pct": 2.0536,
+          "weighted_usd": 1.8168,
+          "weighted_usd_pct": 5.6196
+        },
+        "V4_C018_ONLY": {
+          "raw": 1,
+          "raw_pct": 5.8824,
+          "weighted": 1.0,
+          "weighted_pct": 2.0536,
+          "weighted_usd": 1.8168,
+          "weighted_usd_pct": 5.6196
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_SUPPORTED": {
+          "raw": 12,
+          "raw_pct": 70.5882,
+          "weighted": 29.415,
+          "weighted_pct": 60.4066,
+          "weighted_usd": 22.5859,
+          "weighted_usd_pct": 69.8628
+        },
+        "NO_V4": {
+          "raw": 5,
+          "raw_pct": 29.4118,
+          "weighted": 19.28,
+          "weighted_pct": 39.5934,
+          "weighted_usd": 9.743,
+          "weighted_usd_pct": 30.1372
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    },
+    "2026-10-14": {
+      "day": "2026-10-14",
+      "all_exec_raw": 48,
+      "all_exec_weighted": 170.53,
+      "all_exec_weighted_usd": 219.9057,
+      "slices": {
+        "V4_ZERO_HOOK_ONLY": {
+          "raw": 22,
+          "raw_pct": 45.8333,
+          "weighted": 81.1,
+          "weighted_pct": 47.5576,
+          "weighted_usd": 88.4589,
+          "weighted_usd_pct": 40.2258
+        },
+        "V4_C018": {
+          "raw": 1,
+          "raw_pct": 2.0833,
+          "weighted": 5.33,
+          "weighted_pct": 3.1255,
+          "weighted_usd": 4.019,
+          "weighted_usd_pct": 1.8276
+        },
+        "V4_C018_ONLY": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "V4_C018_MIXED_ZERO": {
+          "raw": 1,
+          "raw_pct": 2.0833,
+          "weighted": 5.33,
+          "weighted_pct": 3.1255,
+          "weighted_usd": 4.019,
+          "weighted_usd_pct": 1.8276
+        },
+        "V4_SUPPORTED": {
+          "raw": 23,
+          "raw_pct": 47.9167,
+          "weighted": 86.43,
+          "weighted_pct": 50.6832,
+          "weighted_usd": 92.478,
+          "weighted_usd_pct": 42.0535
+        },
+        "NO_V4": {
+          "raw": 25,
+          "raw_pct": 52.0833,
+          "weighted": 84.1,
+          "weighted_pct": 49.3168,
+          "weighted_usd": 127.4277,
+          "weighted_usd_pct": 57.9465
+        },
+        "V4_OTHER_HOOK": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        },
+        "UNKNOWN": {
+          "raw": 0,
+          "raw_pct": 0.0,
+          "weighted": 0,
+          "weighted_pct": 0.0,
+          "weighted_usd": 0,
+          "weighted_usd_pct": 0.0
+        }
+      }
+    }
+  }
+}
