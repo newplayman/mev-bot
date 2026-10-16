@@ -1,0 +1,31 @@
+同意在 t2-c112 按以下窄范围补齐 Base Scheme A unsigned-tx provider、做离线验证和修后自闸；全部前置通过后只允许无钱包 key、无签名、无广播的隔离 record-only 影子运行，LIVE 必须保持 off。本段不批准真实交易、S0 影子签名、continuous 重连、observer 重启、新 feed、换币、充值、提款、桥或清除 STOP/ban；不延长、不重置我已贴的 S1 常设信封、gas/RPC/净亏/未决账。
+
+一、基线与允许的窄写码
+仅chainId8453、EOA 0xA66a5FF884Cd651145dd0297CF61D77024C38Fa3、既有合约0x67d8300Eb619e2199D1b1FF3B90E3bbc19f78DaF、清算入口0x2bef3c6d、runtime keccak 0x2cccd106c808763a1e068791fe28c2f7de9a07cfd89c2197014d35b116b897dc；本次固定value=0，不新增账户/合约/入口/币种或本金。中间币仍仅{USDC,WETH,EURC,cbBTC}∪已审抵押品白名单，P7-v5代理风险约定保留，不静默扩豁免。
+基线 gen commit=0e2fcae2ca8e8950ae45a667fb2a683fa812492d；t2 候选 commit=bc548cf03d03c37e4b5f14e11ad8fe35677fe248。sender.py SHA256=aced7f97e704b85ec943da202fc462b20e9c616340f51234ad36b4aac0dc8521；observer_fresh_gate.py=32aa1a785916fb32fb1fd08cf4d54d8a1e8c8e6eb17348408c5850a1a0379839；s0_continuous.py=1a3c2d7e9063d9fdb5fb2ca5049a9aa5afd3d0f080e8a1916ea72b6ee725cd3b。这些是待补码基线，不是已正式部署版本；若属主现有版本不同，先交一级重核基线，不能默默重基准。
+1. t2 仅拟建 tools/base_liq/sender/scheme_a_unsigned_provider.py 及对应 test_scheme_a_unsigned_provider.py；业务约80–150行，提供只读上下文工厂和接收(carrier, quote_row, live_position)的纯组装 callable。上下文须有真实来源、块/hash/获取时间、链/EOA/合约、latest=pending nonce、gas/费用/L1上界、新鲜USD与单位等证据。已有 Sender.cache 只在确实同进程、实际实例及已审预取路径中可用，不假设独立S0进程能直接读取它；无可核来源就UNKNOWN，不造nonce、gas、calldata、费帽或空账。
+2. 复用既有 calldata_for、calculate_min_profit 与受审费用规则；不得新写另一套ABI/利润或费率算法。若必须提取共享只读构造 helper，sender.py 仅限该提取及只读上下文导出，业务增改≤40行；不移动/删减原提交校验、签名/广播原语、账户加载、nonce预留/推进、账本或熔断。发现超范围依赖即报一级，不顺修。
+3. gen 接线单列：tools/base_liq/research/s0_candidate_loop.py 仅新增显式provider工厂配置与main→candidate_loop/s0_pipeline_loop注入（业务≤35行）及对应 test_s0_candidate_loop.py 指定用例；由c2-gen派非签名执行器实施，须一级确认此新接线范围后才写。t2不得越界改gen文件。s0_pipeline.py、两消费者、s0_continuous.py与全部paid模块保持原字节；需要多改文件先交回。
+4. 输出六个可变字段 nonce/to/data/gas/max_fee_per_gas/max_priority_fee_per_gas；chainId8453/value0/type2严格固定，形成原九键紧凑JSON哈希。与真实S0消费函数和sender实际待签tx的哈希逐字一致；无nonce、漂移、缺gas/费用/L1、假to/calldata、未知路由/币种/身份或缺证时返回UNKNOWN。只构造未签交易，不调用账户key/sign/send、eth_sendRawTransaction，不写intent/nonce预留或生产钱包账。
+
+二、修后自闸：同一最终SHA全部齐才准影子
+(1) 指定局部回归和真实录制golden通过，非作者high独审ACCEPT：缺nonce、错误入口/chain/value/type、空或不匹配calldata、负数/布尔费用、哈希篡改、nonce漂移、STOP、坏账、超预算、3/6/30越界、读源缺证均翻转为拒；禁止discovery、Anvil大套、伪造ACCEPT或用旧120个合成测试冒新预飞。
+(2) 最终资格包绑定全部业务/依赖/配置/白名单/registry/CLI/输入/输出路径、codehash、审查原件、RPC预算及账本前缀SHA；独立复核身份和来源可验。既有合约不变量复核、F-R1逐跳factory独立推导、F-R2中间币白名单和逐资产核验、B.0-2及本次真实输入未全证即拒；不能用历史30/30、K1健康早退、合成闭环或SKIP替代资格。
+(3) 新机 ubuntu@18.188.1.151 在新唯一暂存路径，用修后实际CLI完成真实只读全路径，经过相同provider、候选/资格/费用/停止闸到签名器之前；钱包key读取=签名=发送=0，intent/生产锁/生产账本写入=0。readonly与future record-only仅允许模式值和新唯一输出路径不同；解释器/CWD及其余argv、代码和输入SHA相同。精确两条argv目前尚未形成，须修后落COMMANDS.json，机械差异核对并由一级逐SHA终审，不能把占位命令视为已许可CLI。仅stat钱包key元数据也不是本次预飞必要步骤，不读取其内容。
+(4) 一级对最终完整清单、非作者报告、资格与新机同CLI原件逐SHA终审ACCEPT，追加版本记录后，才可在该唯一包内启一个record-only影子。版本或实质参数漂移、任何未知/缺失都不启动；本段没有从影子转LIVE的分支。新版本运行仍须t2核本人原文，不由c2下达开批指令。
+
+三、新鲜度、证据和准入边界
+B=触发已封块，H∈{B,B+1}为真实报价/健康块，S≤B−1为真实快照，C为observer游标，N为签前/对应只读末头：保留0<N−B≤3、0<N−H≤3、0≤N−C≤3；N==B/H拒。状态/头/原获取年龄及单调RTT≤6秒，heartbeat≤30秒，祖先/hash、canonical、已记账gaps、身份/owner/codehash/GPO/L1 fee/nonce及所有STOP仍核；不能用缓存head自证新鲜，不放宽deadline，也不把运维lag<150替代LIVE闸。
+官方唯一SCALE_FACTOR为四feed/两vault的重复绑定标记，禁作独立乘数；price.scale=10^36另行保留，未来算术使用须先改约定。19个多distinct聚合器市场缺其它round时UNKNOWN；11个单distinct聚合器也要当前同B日志/round、epoch、仓位重放/HF、H报价和unsigned全证后再判。监控241不等执行241，只允许既有逐市场/币种白名单；任何新资产/代理/路由未经核验不准入。
+
+四、全部额度与停止条件（本阶段真实gas=0）
+保持S1既有窗口2026-10-14T18:48:53Z至2026-10-21T18:48:53Z，不重算168h；本影子至该窗口结束或任一停止条件先到即止。普通/崩盘/合计UTC日gas帽$20/$30/$50，信封累计$350、余额底线$40、既有累计净亏$10全部承接；本段不允许支出交易gas，不会把这些帽变成发送许可。普通minProfit=max($0.50,20×实测失败成本$0.001157423…)，当前$0.50；崩盘更严floor=max(5×费用上界,$10)，repay=min(可清算量,实测出场深度/3)，无名义上限；出价≤扣全部gas/L1/滑点/路由成本后净利40%，等价优先费B≤(2/7)(G−C0)，取消$1.50死帽。
+若日后另获真实发送许可，单笔最坏总费C=L2 gasLimit×maxFee+L1上界须≤min(所在档日剩余、全局日剩余、信封累计剩余、ETH余额USD−40、10+既有S1已实现累计净利−未决费用预留)；gasLimit不超审定配置，任何未知/非正余量拒。并发≤1、canonical确认≥15后逐资产收尾再下一笔，不加速/替换/并行nonce；P7滚动10分钟≤10次。连续10回滚或UTC日回滚实费>$1停，UNKNOWN或任何成交净亏一次即停；冷却≥30分钟不自动放行。以上是保留约束，本段仍不允许任何交易。
+RPC始终服从公共全机≤1rps且物理间隔≥1.05秒、共享≤2400/h；S0每触发批次≤4物理请求，报价公共≤2/真实paid对象≤12，热路径≤6秒；冷预热移出触发、paid每市场每日≤60且记账。付费稳态≤1.4rps，不因label=paid放大公网上限；receipt公共≤80/h、独立head抽核≤120/h、合计≤200/h均包含在共享小时帽内。冻结paid仅eth_call/eth_blockNumber/eth_getLogs，其物理日方法帽分别51790/21600/21610；nonce等其它method不得转paid绕方法白名单。日1.9M CU且$0.57、现代码月$10帽仍保留；50/80%告警、自$10预付累计≥$7报一级、预计累计≥$8停，坏账/缺账disabled，所有发出即记失败也不退。provider余额UNKNOWN不写成已充值；不查后台、不用key2。
+本段请求一次新的真实只读验证小窗：总物理RPC≤24（free+paid合计，不是各24）、≤30分钟；若全部走当前冻结20CU/次paid费表，≤480CU/≤$0.000144，仍受全部日/累计/方法帽；精确请求构成及计数ledger目前未齐，须先0RPC完整trace算出包含失败/重试/预热/收尾的上界、一级审清，并在最终包钉独立新计数账引用和旧paid账前缀。R5计数/额度绝不reset或移作新无限预算；本小窗是待一级审后本人贴出的新增上限，不冒充已获执行许可。trace>24、余量不足、未有当前合法输入或冷预热在该窗内不可达就不启动，不靠拆窗口/换端点/重打时间绕过。
+任意429暂停该端点并遵同族公共/keyed共享pause，不清暂停；现publicnode共享ban至2100保持，不删除不改。仅403且精确archive-token文案可标ARCHIVE_UNSUPPORTED，本次驱动仍停该host不重试，其余4xx/CF挑战永久停。显式User-Agent: Mozilla/5.0，不绕IP/key/URL，不新增官方feed；旧continuous六次连接原因/状态码UNKNOWN，保持停，不探测或重连。
+
+五、影子运行、停机与收尾
+只允许同机新唯一隔离路径的无key record-only影子，保留原S0 pipeline3696337及其offset/cache/账本/STOP，continuous保持停，U26D与新机observer保持现状；本段不授权替换/停止/重启这些生产服务。不能一面保留旧S0一面绕共享小时帽；资源/余量不足即不启动影子。影子总运行≤30分钟，RPC与上一节小窗合并仍≤24，启动前冻结准确PID身份/argv/源SHA/输入输出路径，结束或任何STOP/到期/未知/超限即只停本次自有影子，保全部现场、未观测区间/gap如实记，不自动重启/重跑。
+影子收尾报告实际sign/send/key读取为0的可核证据、RPC端点类别/物理次数/CU/$/暂停/错误、各B/H/S/C/N与年龄、候选/UNKNOWN原因、账前缀和版本SHA；不得以mock计数0或“未见tx”代替实际拦截证明。S0真实签名引用仍未获此段授权，record-only通过不解除其LIVE前置；观察源不新鲜、当前配置epoch未证、unsigned实际接线/资格或同CLI证明未齐时，明确BLOCKED而不是运行。所有原件只追加新唯一路径，禁删除/覆盖重建、清账、释放未决预留或消除旧UNKNOWN。
+本段由我本人在t2-c112贴出后才生效；一级审稿与二级整理均不等本人授权。超出上述文件、行为、预算或任何资金闸变动先交回，不用本段解释成常设LIVE开批。

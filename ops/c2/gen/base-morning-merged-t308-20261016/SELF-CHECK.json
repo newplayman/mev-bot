@@ -1,0 +1,9 @@
+{
+  "utc": "2026-10-16T03:32:52.229976+00:00",
+  "active_user_text_sha256": "06355eef6744a38e3e9f2a0bd58dd6b6bf782541d9a0ad2df189ee64ff36c593",
+  "manifest_sha256": "12a9f97cf946ab6023ec72394770997914408e2c073c6c08dcce0c6e0398550c",
+  "request_t1_sha256": "c3e027849a4e7baffc20fb4b1ef7cf6700b51571dfde1b3f4b9eee3d85ce52d7",
+  "source_count_git_show_checked": 23,
+  "user_text_manifest_match": true,
+  "source_only_scope_document_no_execution": true
+}

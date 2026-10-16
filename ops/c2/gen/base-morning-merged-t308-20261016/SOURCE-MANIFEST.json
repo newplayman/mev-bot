@@ -1,0 +1,162 @@
+{
+  "schema": "base-morning-t308-draft-v1",
+  "status": "DRAFT_NOT_APPROVED_NOT_RUNNABLE",
+  "utc": "2026-10-16T03:31:32.665271+00:00",
+  "user_text_sha256": "83bdce4a1a6b0814b117659a22d35cb5e06a9099f413688b613b983139ac86be",
+  "baseline_sources": [
+    {
+      "owner": "gen",
+      "path": "ops/c2/gen/scheme_a_t234/drpc_free_keyed_transport.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "9c25d4f9a839da57af91c26b568f6b8411eda3016e54dd69c0b70b199a63736c"
+    },
+    {
+      "owner": "gen",
+      "path": "ops/c2/gen/scheme_a_t234/gen_c112_base_shadow.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "d6bd5c4c52160e3f6f499675d7ecb9e684443e697f0671c96543a701beb0bab8"
+    },
+    {
+      "owner": "gen",
+      "path": "ops/c2/gen/scheme_a_t234/observer_paid_daily_close.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "c7a104c3fe8db90153c574c18c0097085abbb20270289f1a2b0dac76d56542e2"
+    },
+    {
+      "owner": "gen",
+      "path": "ops/c2/gen/scheme_a_t234/observer_paid_min.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "8451481e26eb13eaf3c02eba9959477364ac5ef95b664668a816c2732f77ce4b"
+    },
+    {
+      "owner": "gen",
+      "path": "ops/c2/gen/scheme_a_t234/observer_receipt_pending.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "496cf417ca5f019062a3317948b189e9c3fc0533c893f41f315626db84f848ef"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/collateral_policy.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "ebfbc40b6acb4e0dea884db93c6e29786a87be6df04769c1ca50e5c13d340d84"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/host_rpc_guard.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "2b9ac37d2977e5275ce2cb90de2e0ae351f476758f2f8194ccbdea39eb34b14e"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/multicall_batch.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "54beba2bb3f547c22078bf7551453cc43906eb0d1d0d8c1ce18da2217c85083b"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/opportunity_generator.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "219f2a2a9cd12d79d230e4063a71363c7422e4b877a5dda21049f36d214f6187"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/position_pricer_a.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "58ec18510a6a760415a0172fa2f389425a7a9a9a5b1709bb5587763b92214e25"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/position_pricer_b.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "f45ef97547d56e9d4038a2b7d68da3c483a8bd77c5fca98b2c18c29f2cf1546f"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/route_quote_producer.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "55fe6dc490ce0d4f67f1c3df710013c45e227f12e98904a4d1cc2f4d6b7ece88"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/runtime_market_registry.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "f0ffb8af1793a682f923054ae4ac45dada1be47e360e41c534634f88647a921b"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/s0_candidate_loop.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "fdfd5983315a8fe48a08264f6fe8c6516bb09d170d341dfede89c5f026c5f2a7"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/s0_pipeline.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "6cf0bb5bf1bdfc96e390a35e165299929befddf742b1017adf7ba65ae518737c"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/schema_validation.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "c3fa968e4cb47f99e8f702f158bbd6152766e8c436fb156fa7097395aec9b6b0"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/scheme_a_candidates.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "affb1b438023f2820c27065d5a7a5629e2300e27edc8bea7a7bc12984f046941"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/scheme_a_head_source.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "035da36a4daa6403827ea326e080a9dc9f4fd8cbbdd5b1cc72df878939e6981b"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/scheme_a_registry.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "c305232b2350302e9f3690b46f83f7ce3e8334919959ce9f5bebf5b1f759ff2d"
+    },
+    {
+      "owner": "gen",
+      "path": "tools/base_liq/research/watchlist_precompute.py",
+      "commit": "0e2fcae2ca8e8950ae45a667fb2a683fa812492d",
+      "sha256": "cbec2f7ac49265f7d9fbcfda44661ce33fe5f9a45b8617aa7de694d05f679ce7"
+    },
+    {
+      "owner": "t2",
+      "path": "tools/base_liq/sender/sender.py",
+      "commit": "bc548cf03d03c37e4b5f14e11ad8fe35677fe248",
+      "sha256": "aced7f97e704b85ec943da202fc462b20e9c616340f51234ad36b4aac0dc8521"
+    },
+    {
+      "owner": "t2",
+      "path": "tools/base_liq/sender/observer_fresh_gate.py",
+      "commit": "bc548cf03d03c37e4b5f14e11ad8fe35677fe248",
+      "sha256": "32aa1a785916fb32fb1fd08cf4d54d8a1e8c8e6eb17348408c5850a1a0379839"
+    },
+    {
+      "owner": "t2",
+      "path": "tools/base_liq/research/s0_continuous.py",
+      "commit": "bc548cf03d03c37e4b5f14e11ad8fe35677fe248",
+      "sha256": "1a3c2d7e9063d9fdb5fb2ca5049a9aa5afd3d0f080e8a1916ea72b6ee725cd3b"
+    }
+  ],
+  "gen_package_manifest_sha256": "7e3d5d258d847260b28f2672f231dc995628b8aca0fad402b1c23530903e4594",
+  "mapping_path": "ops/c2/gen/SCHEME-A-FIELD-MAPPING-CN.md",
+  "mapping_sha256": "f3d5a55e5de4a17a82d6858d6c9bb953aeccb2875131754a529aedac9dcf6cc6",
+  "t306_delivery": "scheme-a-t306-unsigned-provider-scope-zzugxapz",
+  "t306_review_status": "PARTIAL_RAW_FACTS_PENDING_CORRECTION",
+  "requested_rpc_window": {
+    "combined_physical_max": 24,
+    "seconds_max": 1800,
+    "paid_cu_upper": 480,
+    "paid_usd_upper": "0.000144",
+    "status": "PROPOSAL_PENDING_PRIMARY_REVIEW_AND_PERSONAL_PASTE"
+  },
+  "final_source_sha": "UNKNOWN_NOT_IMPLEMENTED",
+  "final_cli_argv": "UNKNOWN_NOT_IMPLEMENTED",
+  "current_epoch_and_source_freshness": "NOT_PASS",
+  "signing_and_sending_authorized_by_draft": false
+}
