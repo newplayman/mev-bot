@@ -1,0 +1,102 @@
+{
+  "utc": "2026-10-16T00:33:44.363518+00:00",
+  "elapsed_s": 440.3635940551758,
+  "events": 5082,
+  "data_frame_reader_seq_max": 4357,
+  "outcomes": {
+    "events": 5082,
+    "UNKNOWN": 822,
+    "FAIL_CLOSED_PRE_SIGN": 4260,
+    "audit_MATCH": 4240,
+    "audit_DIFF": 20
+  },
+  "stages": {
+    "ws_recv_to_decoded_ns": {
+      "n": 5082,
+      "p50_ms": 0.001099,
+      "p99_ms": 0.012381
+    },
+    "queue_wait_ns": {
+      "n": 5082,
+      "p50_ms": 0.064048,
+      "p99_ms": 440.732971
+    },
+    "frame_parse_ns": {
+      "n": 5082,
+      "p50_ms": 0.021415,
+      "p99_ms": 0.197586
+    },
+    "pop_to_end_ns": {
+      "n": 5082,
+      "p50_ms": 14.892605,
+      "p99_ms": 196.152292
+    },
+    "recv_to_end_ns": {
+      "n": 5082,
+      "p50_ms": 22.472312,
+      "p99_ms": 508.009834
+    },
+    "recv_to_end_hot_ns": {
+      "n": 5082,
+      "p50_ms": 6.26828,
+      "p99_ms": 449.839734
+    },
+    "inter_arrival_ns": {
+      "n": 4946,
+      "p50_ms": 98.682291,
+      "p99_ms": 184.8899
+    },
+    "tx_decode_ns": {
+      "n": 4314,
+      "p50_ms": 3.059117,
+      "p99_ms": 25.815914
+    },
+    "apply_total_ns": {
+      "n": 4269,
+      "p50_ms": 15.316862,
+      "p99_ms": 188.972801
+    },
+    "apply_cold_ns": {
+      "n": 4269,
+      "p50_ms": 13.737531,
+      "p99_ms": 179.528586
+    },
+    "apply_hot_ns": {
+      "n": 4269,
+      "p50_ms": 1.382574,
+      "p99_ms": 12.404771
+    },
+    "discovery.build_ns": {
+      "n": 609,
+      "p50_ms": 0.005013,
+      "p99_ms": 0.008763
+    },
+    "discovery.search_ns": {
+      "n": 609,
+      "p50_ms": 0.081197,
+      "p99_ms": 0.109792
+    }
+  },
+  "cold": {
+    "accounts": 46973,
+    "slots": 472728,
+    "codes": 26327,
+    "block_hashes": 2,
+    "reads": 546030,
+    "ns": 113048799672,
+    "retries": 0,
+    "errors": 0,
+    "batches": 106938,
+    "batch_items": 613647,
+    "deferred_misses": 22462,
+    "probe_runs": 113509,
+    "verified_empty_accounts": 447,
+    "serial_reads": 0,
+    "arbos_refresh_slots": 0
+  },
+  "connections": 1,
+  "rss_kb": 51816,
+  "load1": 0.47216796875,
+  "summary": null,
+  "metric_window_note": "first report cumulative; thereafter hourly metric samples max40000/window; outcomes counters cumulative"
+}

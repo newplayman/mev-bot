@@ -8,3 +8,5 @@
 - 事后对账MATCH4240/DIFF20，node/feed hash都相同；DIFF主要V3 slot0/4，最大连续2条，原件举例已保存。程序逐次重置缓存后恢复MATCH，不当正确性PASS。监护“持续DIFF”实现为连续3条，目前未触发；20个散差已本报交一级裁，不隐瞒/不外推利润。
 - 资源守护每20s核：连接>1/非零提交/永久停/RSS>1200/三次load>1.8/连续3DIFF/hash mismatch/节点暂停>60s只对本run STOP，不重启、不删flag。FIRST9min与之后每小时快照通知已挂；精确字节/命令见证据目录。
 - 证据ops/c2/liq/t312-stagec-first-live-20261016T003344Z；本次无真钱，准确度≤1%/无>10%未解释离群与税证齐新增真钱闸仍未过。
+
+- 固定440s数字对应FIXED-003344-SNAPSHOT.json（原监护00:33:44逐行提取）；FIRST-LIVE-SNAPSHOT.json是入收据时另一最新截面，时间不同，不能混为同截面。
