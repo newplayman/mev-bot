@@ -1,0 +1,42 @@
+[
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/review.json",
+    "copy": "review.json",
+    "sha256": "62c8f1172df733bf84d85bbed8e267425ddfcc3e4a9df8244a8dce1ab6666a6c"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/reports/accounting_audit_summary.json",
+    "copy": "reports/accounting_audit_summary.json",
+    "sha256": "e0bdfd980887e80c120d888ceff77fc90b4ff4428afc8d9ce53a13fd136f9aed"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/reports/verified_14_success_manifest.json",
+    "copy": "reports/verified_14_success_manifest.json",
+    "sha256": "71e9a7c8d9f171c9a3167c0ee327c4635644bcc3d1bf57f7cc85de37a38707a9"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/reports/population_20_audit_summary.jsonl",
+    "copy": "reports/population_20_audit_summary.jsonl",
+    "sha256": "4311e2d9955dc83707c3652298a0b26c5e988cad39058ba3ff8652c815ff2c2d"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/reports/SHA256SUMS-T576.txt",
+    "copy": "reports/SHA256SUMS-T576.txt",
+    "sha256": "ad5ca2afa44e3c5f7bc7d1c83fca5b724525d349660e18258e889db001c9eb6c"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/scripts/audit_all_entries.py",
+    "copy": "scripts/audit_all_entries.py",
+    "sha256": "77f549418250f83b9ca6548a7c5bd62c4ce7da58eb234f44fd0f00a65b919455"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/logs/test_negative_cases.stdout",
+    "copy": "logs/test_negative_cases.stdout",
+    "sha256": "8f7a7e7fb8d342e1aeb1dc89fdee40bc784399ffe6e183ac2bbd54eb87332673"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/logs/test_negative_cases.rc",
+    "copy": "logs/test_negative_cases.rc",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  }
+]

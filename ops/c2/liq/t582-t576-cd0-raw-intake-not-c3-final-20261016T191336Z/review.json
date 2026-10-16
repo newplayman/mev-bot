@@ -1,0 +1,81 @@
+{
+  "verdict": "ACCEPT",
+  "review_timestamp": "2026-10-17T03:09:30+08:00",
+  "review_task": "T576 C3固定20原始14成功非作者实物审",
+  "role_and_scope": {
+    "role": "C3 Independent Data Integrity Reviewer (Non-Author)",
+    "scope": "C3 数据真实性独立实物审查；仅核验研究数据、原始 RPC、BOUND、原块及目标证据，不属于生产启停或资金路径审，producer/sender 等下游门禁不作为本审拒收理由"
+  },
+  "c3_ruling_compliance": {
+    "rule_statement": "原固定 20 中 >= 14 条逐项原始 RPC / BOUND / 原块 / 目标证据成立即门过，其余 6 可 UNKNOWN。没有全 20 成功 / 整体 rc0 要求；checkpoint 失败记录不否定已有真实 call，也不可只凭 stream / report 计数。",
+    "threshold": 14,
+    "achieved_verified_success": 14,
+    "threshold_satisfied": true
+  },
+  "denominator_verification": {
+    "frozen_population_sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+    "frozen_targets_sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+    "source_lines_range": "130..149",
+    "exact_count": 20,
+    "duplicates_detected": false
+  },
+  "success_items_audit_summary": {
+    "verified_source_lines": [130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143],
+    "count": 14,
+    "verified_points": {
+      "rpc_integrity": "逐条原始 JSON 格式校验通过，id 匹配，无 error，method 符合标准",
+      "chain_id": "严格验证 eth_chainId 返回 0x1237 (4663)",
+      "block_tag": "严格验证 block tag 为原块高十六进制 hex(block) 即 N 末态，无 latest/prefix/N-1 偏离",
+      "to_address": "严格验证为真实部署合约 0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+      "from_address": "严格验证为 owner 0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "value": "严格验证为 0x0 / 0",
+      "min_profit_isolation": "minProfit=1 研究 cd0 与最终 calldata 严格物理隔离，cd0 diff 严格限定于 minProfit 槽位",
+      "calldata_exactness": "calldata 字节长度及 SHA256 与 POPULATION/TARGETS 100% 精确吻合",
+      "no_sample_crossbinding": "14 条成功项与 POPULATION 唯一对应，无串样绑定或篡改",
+      "eth_call_success": "全部 14 条 eth_call 真实返回 0x 成功，绝无 revert，非仅凭模拟状态或报告数字",
+      "simulation_success": "全部 14 条 eth_simulateV1 返回 status 0x1 且成功捕获对应 profit 事件"
+    }
+  },
+  "unknown_items_audit_summary": {
+    "unknown_source_lines": [144, 145, 146, 147, 148, 149],
+    "count": 6,
+    "status": "UNKNOWN",
+    "cause": "原批处理在完成第 14 条（line 143）后，因缺失 checkpoint/ 父目录写入 first14-milestone.json 时抛出 FileNotFoundError，导致进程 rc=1 退出，后续 6 条未执行",
+    "ruling": "根据 C3 规定，其余 6 条保留为 UNKNOWN，严禁伪造 RPC"
+  },
+  "accounting_and_budget_audit": {
+    "total_accounting_rows": 5425,
+    "active_t569_rpc_count": 196,
+    "seq_monotonic": true,
+    "rpc_monotonic": true,
+    "bytes_monotonic": true,
+    "budget_enforced": "cumulative_rpc=6128 <= 25000，预算未重置",
+    "rate_limit_enforced": "<= 10 rps",
+    "ohio_route_constraint": "Ohio 路由仅限 eth_blockNumber 头部探针，无其他方法调用",
+    "failed_requests_preserved": 2841
+  },
+  "offline_negative_test_verdict": {
+    "test_suite": "test_negative_cases.py",
+    "tests_count": 7,
+    "all_passed": true,
+    "exit_code": 0,
+    "network_isolation": "完全离线 0 外连，socket 连接全面阻断"
+  },
+  "known_exceptions_preserved": {
+    "controller_exit_code": 1,
+    "exception_type": "FileNotFoundError",
+    "exception_target": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/checkpoint/first14-milestone.json",
+    "assessment": "已知里程碑落盘路径异常，不破坏已落盘的 14 条真实 RPC 响应原件的有效性"
+  },
+  "artifacts_manifest": {
+    "raw_rpc_dir": "evidence-t576-20261016T185907Z/raw (308 files)",
+    "official_dir": "evidence-t576-20261016T185907Z/official",
+    "out_dir": "evidence-t576-20261016T185907Z/out",
+    "carry_dir": "evidence-t576-20261016T185907Z/carry",
+    "verified_14_manifest": "evidence-t576-20261016T185907Z/reports/verified_14_success_manifest.json",
+    "population_20_summary_csv": "evidence-t576-20261016T185907Z/reports/population_20_audit_summary.csv",
+    "population_20_summary_jsonl": "evidence-t576-20261016T185907Z/reports/population_20_audit_summary.jsonl",
+    "accounting_audit_summary": "evidence-t576-20261016T185907Z/reports/accounting_audit_summary.json",
+    "dispatch_provenance": "evidence-t576-20261016T185907Z/reports/dispatch_provenance.json"
+  }
+}

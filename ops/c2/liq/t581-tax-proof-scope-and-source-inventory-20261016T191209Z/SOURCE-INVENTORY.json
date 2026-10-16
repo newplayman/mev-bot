@@ -1,0 +1,69 @@
+{
+  "schema": "c2-liq-tax-proof-source-inventory-v1",
+  "task": "T581",
+  "shadow_four_inputs": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/universe.json",
+      "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+      "expected": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+      "match": true,
+      "scope": "SHADOW_UNIVERSE_ONLY_NOT_PRODUCTION_TAX"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/layouts.json",
+      "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+      "expected": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832",
+      "match": true,
+      "scope": "SHADOW_UNIVERSE_ONLY_NOT_PRODUCTION_TAX"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json",
+      "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+      "expected": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+      "match": true,
+      "scope": "SHADOW_UNIVERSE_ONLY_NOT_PRODUCTION_TAX"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/evidence.jsonl",
+      "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+      "expected": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+      "match": true,
+      "scope": "SHADOW_UNIVERSE_ONLY_NOT_PRODUCTION_TAX"
+    }
+  ],
+  "allowlist_root_facts": {
+    "schema": "rh-observation-allowlist.v1",
+    "task": "T423",
+    "anchor_block": 89948057,
+    "total_tokens": 138,
+    "zero_tax_count": 121,
+    "tax_count": 16,
+    "unknown_count": 1,
+    "production_eligible_all_false": true
+  },
+  "money_four_inputs": "SMOKE gas/asset/deployment/cross_sender为不同四输入；各有自身来源及闸，不得与shadow四文件混名",
+  "prior_evidence": [
+    {
+      "report": "ops/t2/cliq/REPORT-T335.md",
+      "scope": "96转账上下文点，非完整swap/EOA，生产税未解封"
+    },
+    {
+      "report": "ops/t2/cliq/REPORT-T339.md",
+      "scope": "末轮仅TOKEN_TRANSFER_CONTEXT_ONLY，生产BLOCKED"
+    },
+    {
+      "report": "ops/t2/cliq/REPORT-T383.md",
+      "scope": "两个历史完整swap、3token两金额方向点，139全部生产false"
+    },
+    {
+      "report": "ops/t2/cliq/REPORT-T390.md",
+      "scope": "独审469c396c...接受两历史数据，生产tax_gate BLOCKED；136/139未测"
+    },
+    {
+      "report": "ops/t2/cliq/REPORT-T429.md",
+      "scope": "TRANSFER_SCREEN138币、生产eligible全false；与T440 c6e5d317原件相同"
+    }
+  ],
+  "current_conclusion": "已定位的既有审定均未授予生产税资格；未穷举全部资产档案，不声称全库必无其它证据。T579继续具体token/route/codehash来源查找，不以UNKNOWN全局免闸。",
+  "no_rpc": true
+}

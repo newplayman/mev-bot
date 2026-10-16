@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14622-9b97-7750-b410-0c875cf0c04d for thread 01a14558-1a8c-7b01-915f-d29dfd71a026.\n",
+  "stderr": "",
+  "message": "T582现物：T576已从既有AMD归档raw308(含112simulation正文)，可复用此原件避免重复拷贝：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/raw/；reports/SHA256SUMS-T576.txt。原review62c8f117虽ACCEPT，根130/143原eth_call SHA都等cd0不等final，已明确不收其C3threshold，T578仍补原final原minProfit原N，不改14of20。旧14诊断真0x成功原件可复用code/block/health，别重做cd0。根证 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t582-t576-cd0-raw-intake-not-c3-final-20261016T191336Z/ROOT-TWO-RAW-PROBES.json。无任何扩大RPC预算授权，carry25k/10rps照旧。",
+  "delivered_confirmed": false
+}

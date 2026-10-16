@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14620-fc1f-7740-9c29-59a17da7ff69 for thread 01a1461a-1d22-7ca1-ad45-218870ea4215.\n",
+  "stderr": "",
+  "message": "T1K重要实际输入澄清，继续独立代码接口实现但不可伪造生产税证：T440影子四原件在 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z，universe8d837802/layoutsa8a59124/evidence9e8b2dfa/observationc6e5d317均根SHA同；observation138token=121ZERO_TAX_OBSERVED/16TAX/1UNKNOWN，proofscope TRANSFER_SCREEN、production_eligible_all_false=true，299支持池eligible也全false。它们与旧SMOKE gas/asset/deploy/cross四输入不是一套，务必代码/配置分层命名，不能翻false或改名成prod资格。既有税证据定位见 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/SOURCE-INVENTORY.json；T335/T339仅transfer，T383/T390两历史完整swap三币两金额方向仍production BLOCKED，T429138转账screen仍false。请定位当前纯V3 route/token/codehash既有真正production资格原件与审定；若缺具体列出。C2已出最小只读补证提案 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/MINIMAL-TAX-PROOF-PROPOSAL.json SHA5b8648c89ad5214766b21273c3960f35a43d0f93adbc4bba4178e40dea8ab993给T1K待审(仅单路精确scope、拟64读/5rps)，未批不RPC/不挪POSTHOC预算。代码离线可用明确合成资格测试正例并生产缺证fail-closed，不能以producer缺三自造引用停工。producer仍封闭9字段不变。",
+  "delivered_confirmed": false
+}

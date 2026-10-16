@@ -1,0 +1,19 @@
+{
+  "task": "T582",
+  "original_review_sha256": "62c8f1172df733bf84d85bbed8e267425ddfcc3e4a9df8244a8dce1ab6666a6c",
+  "original_verdict": "ACCEPT (原件不改)",
+  "root_component": "RAW_ARCHIVE_AND_CD0_DIAGNOSTIC_COMPONENT_ONLY",
+  "root_C3_original_final_gate": "NOT_PASSED",
+  "why": "审脚本:186-189仅验data长度及请求文件自身SHA，未比较eth_call.data SHA与原final，review把两者并列即宣称14原始成功；根130与143两原req均实为CD0 hash",
+  "raw_archive": {
+    "author_count": 308,
+    "author_sha_manifest_entries": 339,
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/raw",
+    "scope": "含112 simulation.rpc_refs正文与健康读，作者全量核声明；根仅两原件抽样不冒全339重算"
+  },
+  "fixed_population": 20,
+  "cd0_diagnostic_rows": 14,
+  "original_final_calls_not_in_this_component": true,
+  "next": "T578原final原minProfit原N补证；最终数据须重新独立审，不复用当前14成功表作原call门",
+  "money_actions": false
+}

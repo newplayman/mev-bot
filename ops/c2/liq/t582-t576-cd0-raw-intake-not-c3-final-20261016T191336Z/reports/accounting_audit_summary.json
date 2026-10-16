@@ -1,0 +1,41 @@
+{
+  "total_accounting_records": 5425,
+  "carry_headers_count": 1,
+  "total_rpc_records": 5425,
+  "t569_active_rpc_count": 196,
+  "t569_seq_range": [
+    5310,
+    5505
+  ],
+  "t569_cumulative_rpc_range": [
+    5933,
+    6128
+  ],
+  "t569_cumulative_bytes_range": [
+    2652290,
+    3448722
+  ],
+  "monotonicity": {
+    "seq": true,
+    "cumulative_rpc": true,
+    "cumulative_bytes": true
+  },
+  "budget_limit": 25000,
+  "max_rpc_used": 6128,
+  "budget_reset_detected": false,
+  "failed_requests_count": 2841,
+  "ohio_records_count": 48,
+  "ohio_methods_used": [
+    "eth_blockNumber"
+  ],
+  "methods_breakdown": {
+    "eth_chainId": 92,
+    "eth_syncing": 90,
+    "eth_getBlockByNumber": 86,
+    "eth_getStorageAt": 5018,
+    "eth_blockNumber": 96,
+    "eth_getCode": 14,
+    "eth_call": 14,
+    "eth_simulateV1": 14
+  }
+}

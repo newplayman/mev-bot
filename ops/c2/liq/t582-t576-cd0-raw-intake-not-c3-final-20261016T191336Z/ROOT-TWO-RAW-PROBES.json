@@ -1,0 +1,34 @@
+[
+  {
+    "source_line": 130,
+    "req_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/raw/req_05322_eth_call.json",
+    "resp_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/raw/resp_05322_eth_call.json",
+    "req_sha256": "287cd032e2bbc1aed7004b90338e49c2828897b89d7aa3f6b60d3341215de1e8",
+    "resp_sha256": "9f3f519f79369b586ca8eb2f3950d64056f3a436b04da870865b40dc18923504",
+    "actual_call_data_sha256": "219f0504424dc63b63567c44d0a0aa66a8c793276ad0ab32ea1c5e737c9a0e8b",
+    "matches_cd0": true,
+    "matches_original_final": false,
+    "original_final_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+    "rpc_result": "0x",
+    "tag": "0x5605703",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "root_probe": "PASS: authentic CD0 evidence; REJECT original final-call C3 claim"
+  },
+  {
+    "source_line": 143,
+    "req_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/raw/req_05504_eth_call.json",
+    "resp_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z/raw/resp_05504_eth_call.json",
+    "req_sha256": "a6654d212e7595e2009a489b9b27fec81aae6e3f04b965cc8177ec9ce3119be4",
+    "resp_sha256": "5fc839e180305c89ecb4d3393ac494998c3f05edb66d26cd32c3e78b1c8e5661",
+    "actual_call_data_sha256": "5cdc61eccf430cc16dff1605c3a0d6daf3d7a94125d649e2b85917510ef88532",
+    "matches_cd0": true,
+    "matches_original_final": false,
+    "original_final_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "rpc_result": "0x",
+    "tag": "0x5608302",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "root_probe": "PASS: authentic CD0 evidence; REJECT original final-call C3 claim"
+  }
+]

@@ -2782,3 +2782,18 @@ controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t579-interface-f
 证据 ops/c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z；16原件快照manifest SHA80c457f539427a2d495909f5f6e0ab627e8b9e4f0f53ffb5844e7780ab167590。原verifier与v2及各rc均保留，没有改写旧失败。当前v2.json自报36正候选/36journal逐SHA及clock/boot/FULLEXEC0/零submit通过；writer written181是全部事件，不与positive36直接比。当前summary written181/dropped3/failed0/invalid0；v2依summary-vs-file归因为NODESTATE_UNKNOWN3，正候选drop0，此归属仍须非作者按原events/summary/原源码独立复核。v2.rc3原值不抹，原因需作者最终说明，不能以汇总status=PASS替代脚本真实rc。附录C1不新增总drop必须0，不扩队列不改搜索。
 
 T570实际28205仍在途，尚无冻结最终新源/ARM包SHA，待完整源包交件即组织非作者审；旧T551/T565不能用于重启。并行T57640687旧CD0原件核验/T57844267原final调用补证/T57944268 sol-high接口收口，4槽不凑数；无生产重启许可。LC-B保持DOWN，仅记fresh过期告警，不重启。
+
+
+[ESCALATE] T581 两套四输入分层与生产税来源已定位，缺证不翻false；最窄补证提案待审。
+
+证据 ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/SOURCE-INVENTORY.json（根核T440四SHA全同、root production_all_false真）；原T335/339/383/390/429报告副本留存。已定位旧数据仅transfer screen或三币两历史完整swap点，均未审定生产资格；没有以此宣称所有档案穷尽无证。T579 sol/high已queue具体token/route/codehash再定位和分层实现，排队不冒已读。
+
+MINIMAL-TAX-PROOF-PROPOSAL.json SHA5b8648c89ad5214766b21273c3960f35a43d0f93adbc4bba4178e40dea8ab993：不改既有生产闸，先零RPC复用原final/旧完整swap原件；若确缺，提单路精确scope家庭归档64logical/5rps完整swap同态余额/trace只读证据，经非作者实核与一级审定，仅匹配scope，不能外推全局资格。当前只是待审提案，0新RPC、不挪POSTHOC25k预算、不改生产registry。代码接线独立继续；SMOKE四发送材料不等于shadow universe四文件，producer9字段不扩。
+
+
+[ESCALATE] T582 T576已归档旧112正文，组件收；原独审ACCEPT不覆盖原final C3门。
+
+原ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z
+原reviewSHA62c8f1172df733bf84d85bbed8e267425ddfcc3e4a9df8244a8dce1ab6666a6c，原verdict保留，不改写。作者归档raw308及339清单、14CD0+6UNKNOWN表与全carry已存在；根只抽130与143两eth_call原req/resp，SHA/id同引用，实际data SHA均=各cd0而非原final；都是原N/owner/真实合约的真CD0成功，不能计原would完整字节成功。脚本calldata exact分支只验长度与request自身SHA，未核call.data==原final，拒采其threshold_satisfied=true。
+
+证据 ops/c2/liq/t582-t576-cd0-raw-intake-not-c3-final-20261016T191336Z/ROOT-TWO-RAW-PROBES.json +2组原件。T578保持固定20/同carry补原final，未重报价重做CD0；后续独审须对新原件而非本表冒C3绿。当前门不要求整批rc0/全20成功，>=14原final实call成功不变。0新RPC/资金动作。

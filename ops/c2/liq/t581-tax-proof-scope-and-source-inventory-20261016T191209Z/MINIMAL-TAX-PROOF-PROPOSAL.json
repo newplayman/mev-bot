@@ -1,0 +1,41 @@
+{
+  "schema": "c2-liq-tax-proof-minimal-proposal-v1",
+  "status": "PROPOSED_PENDING_T1K_REVIEW_NO_RPC_AUTHORIZATION",
+  "scope": "首轮一条纯V3闭合WETH普通池路线及其真实部署合约/EOA/精确token池codehash/区块/方向/金额；不测全138币，不建全局zero registry",
+  "phase0_no_new_rpc": [
+    "从T578原final成功候选及原raw中挑一条纯V3真实闭环；固定原字节/SHA/minProfit/原N/目标owner，不伪高margin整条send通过",
+    "交叉定位T390两历史全swap的token/池/代码/方向/金额，只有实际完全匹配者复用原证；不能由观察名单全false反转",
+    "只读审既有代码/审定引用，若已有可支持更广scope的真实生产资格，列路径/SHA/签批，不另采"
+  ],
+  "proposed_read_only_capture_if_no_existing_proof": {
+    "host": "家庭归档节点192.168.3.111:8547，健康按现行历史读护栏；非Ohio新负载",
+    "request_cap_proposed": 64,
+    "rate_rps_proposed": 5,
+    "budget_status": "待一级批准；不得挪用POSTHOC25k预算或另开采集",
+    "methods_proposed": [
+      "eth_getCode",
+      "eth_getBlockByNumber",
+      "eth_call",
+      "eth_simulateV1"
+    ],
+    "plan": [
+      "先复用已收原块/runtime/codehash/原final eth_call，不重复请求",
+      "同一stateful simulation中先读所涉token在EXEC/owner/相关池/贷款方余额，再以真实EOA调用真实部署EXEC完整最终calldata，再读余额；traceTransfers与成功事件一并原件留存；不注入假runtime/不impersonate合约origin",
+      "必须独立证明simulation起点/执行块时间和区块语义与所声称原N一致；不能把API默认N+1冒N。若方法无法观测所需每腿实际收支，只列缺证而非推零税",
+      "对名义transfer/实际借贷方余额差/完整借还/每腿pool与EXEC收支/Transfer及WETH原生流逐项归因，排除DELEGATE重复；所有req/resp/id/源SHA/codehash固定",
+      "现有未知或有税token直接拒，疑似正常币亦不靠Transfer事件金额自证真实到账"
+    ]
+  },
+  "acceptance_proposed_for_T1K_review": [
+    "真实部署runtime adc63869、真实owner origin、原final精确calldata、完整swap与还款成功，balanceOf原件无error/未知归零",
+    "各实际转移名义额与接收余额差逐wei相等、贷款净0、原生与WETH变换平账；若净额无法分离每腿不许声称每腿零税",
+    "证据只覆盖实测token/pool/代码/方向/金额/状态scope；不外推任意金额/未来升级/全池。live候选超scope仍fail-closed；扩大scope必须另外列依据审定",
+    "非作者实核原件并由一级判其是否满足既有生产tax_gate；不得由脚本自行将production_eligible从false改true"
+  ],
+  "limits_unchanged": [
+    "producer封闭9字段",
+    "全部资金帽/六pin/300ms/nonce/唯一rh_official",
+    "不改生产配置/不取锁/不签发/不启停"
+  ],
+  "code_work_independent": "T579内部intent/配置分层和证据消费可继续离线；真实缺证明单独返回，不伪造引用且不以自造producer字段永拒算接口完成"
+}
