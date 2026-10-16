@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RH Pool Universe Schema v1",
+  "version": "rh-pool-universe.v1",
+  "chain_id": 4663,
+  "description": "Registry of verified on-chain liquidity pools across Uniswap V2, V3, and V4 (pending Initialize verification), with cryptographic provenance links to raw node RPC responses.",
+  "type": "object",
+  "required": [
+    "schema",
+    "chain_id",
+    "anchor_block",
+    "metrics",
+    "supported_pools",
+    "excluded_pools"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "const": "rh-pool-universe.v1"
+    },
+    "chain_id": {
+      "type": "integer",
+      "const": 4663
+    },
+    "anchor_block": {
+      "type": "string",
+      "description": "Hex encoded block number at which all metadata and bytecode were sampled."
+    },
+    "pool_manager": {
+      "type": "object",
+      "properties": {
+        "address": { "type": "string" },
+        "code_hash": { "type": "string" }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "total_candidates",
+        "total_supported_pools",
+        "v4_supported_count",
+        "v3_supported_count",
+        "v2_supported_count",
+        "excluded_count",
+        "excluded_by_reason",
+        "k1_exec_events_7d"
+      ]
+    },
+    "supported_pools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "address",
+          "kind",
+          "token0",
+          "token1",
+          "factory",
+          "code_hash",
+          "production_eligible",
+          "evidence_ref"
+        ],
+        "properties": {
+          "address": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+          "kind": { "type": "string", "enum": ["V2", "V3", "V4"] },
+          "token0": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+          "token1": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+          "factory": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+          "fee_pips": { "type": "integer", "description": "V3 fee in parts-per-million (pips)" },
+          "tick_spacing": { "type": "integer", "description": "V3 tick spacing (signed 32-bit normalized int24)" },
+          "fee_bps": { "type": "integer", "description": "V2 verified fee in basis points (1/10000)" },
+          "fee_numerator": { "type": "integer" },
+          "fee_denominator": { "type": "integer" },
+          "code_hash": { "type": "string", "pattern": "^0x[0-9a-fA-F]{64}$" },
+          "production_eligible": { "type": "boolean", "const": false },
+          "evidence_ref": {
+            "type": "object",
+            "description": "Pointers to SHA256 hashes of record entries in evidence.jsonl"
+          }
+        }
+      }
+    },
+    "excluded_pools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["address", "kind", "reason"],
+        "properties": {
+          "address": { "type": "string" },
+          "kind": { "type": "string" },
+          "pool_id": { "type": "string" },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "hook_nonzero",
+              "missing_pool_key",
+              "missing_initialize_evidence",
+              "fee_unverified",
+              "code_empty",
+              "identical_tokens",
+              "unsupported_kind"
+            ]
+          },
+          "details": { "type": "string" }
+        }
+      }
+    }
+  },
+  "v3_1_mapping": {
+    "engine_version": "v3.1",
+    "description": "Field mapping between rh-pool-universe.v1 and MEV Rust v3.1 engine types",
+    "pool_mappings": {
+      "address": "pool_address: Address",
+      "kind": "venue_type: VenueType (VenueType::UniswapV2 | VenueType::UniswapV3 | VenueType::UniswapV4)",
+      "token0": "token0: Address",
+      "token1": "token1: Address",
+      "factory": "factory: Address",
+      "fee_pips": "fee_pips: Option<u32>",
+      "tick_spacing": "tick_spacing: Option<i32>",
+      "fee_bps": "fee_bps: Option<u16>",
+      "code_hash": "code_hash: B256",
+      "production_eligible": "eligible: bool"
+    },
+    "notes": [
+      "V4 pools must be mapped with tuple (manager_address, pool_id) where currency0 0x0 is native ETH (not WETH).",
+      "V2 pools must have factory verified against v2_fee_table.toml; no hardcoded 30bps fallback.",
+      "All pools strictly flagged production_eligible=false until tax evaluation and runtime engine dry-run pass."
+    ]
+  }
+}

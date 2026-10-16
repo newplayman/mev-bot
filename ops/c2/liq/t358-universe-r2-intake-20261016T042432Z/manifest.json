@@ -1,0 +1,119 @@
+{
+  "task": "T352",
+  "business_task": "T349 K1\u5b87\u5b99\u5b9a\u5411\u8d28\u91cfR2",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z",
+  "inputs": [
+    {
+      "name": "k1_route_exec_rows",
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/route_exec_rows.jsonl",
+      "sha256": "cdf34c067b58325346c37a68440a61e9fd673811ba4a54d4a51e1a62800d3250"
+    },
+    {
+      "name": "k1_competition_rows",
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/competition_rows.jsonl",
+      "sha256": "62a7ddd245a5e4338e4588b1585e72618ede89ca0972e9668c67beb626559cae"
+    },
+    {
+      "name": "k1_exec_events",
+      "path": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z/exec_events.jsonl",
+      "sha256": "28937d92f2fe5b6666c766f8402360af47aa419fa8e5eefa3a9789f5f7757fee"
+    },
+    {
+      "name": "fastline_stage1c",
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/stage1c.jsonl",
+      "sha256": "c65064304fcbfd7af7b0081f657f944b10439b7c5bbfdd03727373a7f7e59794"
+    },
+    {
+      "name": "fastline_stage3",
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/stage3.jsonl",
+      "sha256": "a14984e7e9ae91af0d3e49c872831250e4ae3267d44f86649dd55de5b26c1560"
+    },
+    {
+      "name": "fastline_cand",
+      "path": "/data2/t1-fastline-capacity-20261015T100509Z/cand.json",
+      "sha256": "30312533f27db29b27e0a1606719a528770e77090f170047541a980dc43dd4ff"
+    },
+    {
+      "name": "r5_exec_registry",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-rh-exec-shadow-r5-high-r1-20261015T175431Z/evidence-20261015T175431Z-sonnet-20261015T180345Z/exec_registry_r5.json",
+      "sha256": "3992987c1c017297702ed00689a9bc5b6a6325424a15e66d7c92f16de2db7b92"
+    },
+    {
+      "name": "v2_fee_table",
+      "path": "/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-x86-replay-v3-nodestate-20261016T0325Z/config/v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65"
+    }
+  ],
+  "deliverables": [
+    {
+      "file": "pool_extractor_v2.py",
+      "sha256": "ef6a5f96cc56c0abbbced4c99440524911ebda7534280fb553e3de0ca8459d18",
+      "size_bytes": 19730
+    },
+    {
+      "file": "universe_builder_v2.py",
+      "sha256": "fec0d2d510b81125a6ccecc0d75193c8bab7c3c03a4f8525abeb21465b793327",
+      "size_bytes": 17491
+    },
+    {
+      "file": "collector_v2.py",
+      "sha256": "cf725a3e07cdc659b41aaec0804278ec4074244833fcf916567bfb791fdba0eb",
+      "size_bytes": 10918
+    },
+    {
+      "file": "test_collector_safety.py",
+      "sha256": "0de21bb0d63df6d228222383e8cba9457e718f74045df1db3570c4007359fb0a",
+      "size_bytes": 4785
+    },
+    {
+      "file": "verify_decoding_v2.py",
+      "sha256": "1cecc06dbe7683790b571f25012f5bca4b465a4a853c7cd91d22077a2eb9d5ae",
+      "size_bytes": 13666
+    },
+    {
+      "file": "scan_forbidden_calls.py",
+      "sha256": "6f93d9cade18cc5405bb7711e25cf86541e0bfff6374df7728b9845bf536ab20",
+      "size_bytes": 2595
+    },
+    {
+      "file": "universe.json",
+      "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+      "size_bytes": 602924
+    },
+    {
+      "file": "evidence.jsonl",
+      "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a",
+      "size_bytes": 11813379
+    },
+    {
+      "file": "SCHEMA.json",
+      "sha256": "87ccc3608e7020fdb6ade9f03a044982ab47566eaba8202935ed3c51b201a033",
+      "size_bytes": 4473
+    },
+    {
+      "file": "decode_verification.json",
+      "sha256": "6a8766fdb62b656d9f6d2ad66f14d43b91a01627116c15d601206691d42a358e",
+      "size_bytes": 6423
+    },
+    {
+      "file": "forbidden_scan.json",
+      "sha256": "7ad10a1ba10099a83fb49bb8067def57b62170bbce1c5ff270fb700fecf7958d",
+      "size_bytes": 304
+    },
+    {
+      "file": "review.json",
+      "sha256": "418d6f7d330d849b0278d02866777504cc5f610f6035bad005dbb92fce1e888e",
+      "size_bytes": 7004
+    },
+    {
+      "file": "exec_registry_r5.json",
+      "sha256": "3992987c1c017297702ed00689a9bc5b6a6325424a15e66d7c92f16de2db7b92",
+      "size_bytes": 270790
+    },
+    {
+      "file": "v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "size_bytes": 6444
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "task": "T352",
+  "business_task": "T349 K1\u5b87\u5b99\u5b9a\u5411\u8d28\u91cfR2",
+  "review_kind": "universe_registry_quality_r2",
+  "author": {
+    "role": "author",
+    "kind": "agy2",
+    "tier": 1,
+    "attempt_in_tier": 2,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 73255,
+    "pid_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-quality-r2-20261016T035544Z/dispatch.json"
+  },
+  "reviewer": {
+    "role": "author_offline_verifier",
+    "kind": "AUTHOR_SELF_CHECK",
+    "method": "verify_decoding_v2.py (socket blocked) + test_collector_safety.py",
+    "verdict": "PASS"
+  },
+  "commands_execution": [
+    {
+      "command": "python3 test_collector_safety.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "......\n----------------------------------------------------------------------\nRan 6 tests in 0.005s\n\nOK"
+    },
+    {
+      "command": "python3 scan_forbidden_calls.py .",
+      "returncode": 0,
+      "stdout": "{\n  \"target_directory\": \".\",\n  \"total_forbidden_hits\": 0,\n  \"details\": {\n    \"pool_extractor_v2.py\": [],\n    \"test_collector_safety.py\": [],\n    \"universe_builder_v2.py\": [],\n    \"verify_decoding_v2.py\": [],\n    \"generate_review_and_manifest.py\": [],\n    \"collector_v2.py\": []\n  },\n  \"verdict\": \"CLEAN\"\n}",
+      "stderr": ""
+    },
+    {
+      "command": "python3 verify_decoding_v2.py '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z' '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z/decode_verification.json'",
+      "returncode": 0,
+      "stdout": "Audit completed: verdict=PASS\nConditions: {\n  \"all_req_sha_match\": true,\n  \"all_resp_sha_match\": true,\n  \"no_duplicate_call_ids\": true,\n  \"no_missing_response_ids\": true,\n  \"checkpoint_continuity_ok\": true,\n  \"independent_audits_count\": 3,\n  \"independent_audits_passed\": true,\n  \"spot_check_pools_count\": 5,\n  \"spot_check_pools_passed\": true\n}",
+      "stderr": ""
+    }
+  ],
+  "forbidden_deletion_scan": {
+    "total_hits": 0,
+    "verdict": "CLEAN"
+  },
+  "independent_req_resp_spot_check": {
+    "count": 3,
+    "audits": [
+      {
+        "seq": 1,
+        "recorded_req_sha": "90b112f06cbe5d460e6808fab10d102d7d8b9b446a5dda7c28012de616f6934e",
+        "reconstructed_req_sha": "90b112f06cbe5d460e6808fab10d102d7d8b9b446a5dda7c28012de616f6934e",
+        "req_sha_matches": true,
+        "recorded_resp_sha": "18ef642d3b6ed8b65ab9048fa98f8980ed45208f9d8f075e48419bed30ce0f6a",
+        "verified_resp_sha": "18ef642d3b6ed8b65ab9048fa98f8980ed45208f9d8f075e48419bed30ce0f6a",
+        "resp_sha_matches": true,
+        "call_count": 16,
+        "first_call_id": 1,
+        "first_call_method": "eth_getCode",
+        "first_call_target": "0x8366a39CC670B4001A1121B8F6A443A643e40951"
+      },
+      {
+        "seq": 61,
+        "recorded_req_sha": "356da78658d8fbdaffb7ebd90792b56cdb070fbeb5fe05d9c4d337e2c8fd1834",
+        "reconstructed_req_sha": "356da78658d8fbdaffb7ebd90792b56cdb070fbeb5fe05d9c4d337e2c8fd1834",
+        "req_sha_matches": true,
+        "recorded_resp_sha": "996df7d7d860051d9e9ac59f8f4d401e6248d4029d3db1a81673afed26c1bee6",
+        "verified_resp_sha": "996df7d7d860051d9e9ac59f8f4d401e6248d4029d3db1a81673afed26c1bee6",
+        "resp_sha_matches": true,
+        "call_count": 16,
+        "first_call_id": 961,
+        "first_call_method": "eth_call",
+        "first_call_target": "0x87cf0A33af7978591dcF449E67DB794239AFa657"
+      },
+      {
+        "seq": 119,
+        "recorded_req_sha": "45ed3c556694f62416f573dc31327da88adb9e47adcc1f29f3e444e14ce07dbb",
+        "reconstructed_req_sha": "45ed3c556694f62416f573dc31327da88adb9e47adcc1f29f3e444e14ce07dbb",
+        "req_sha_matches": true,
+        "recorded_resp_sha": "3dd13453630f3d5b035cdce1184ecbc78a4efcd43eea44f8f563702a4b640578",
+        "verified_resp_sha": "3dd13453630f3d5b035cdce1184ecbc78a4efcd43eea44f8f563702a4b640578",
+        "resp_sha_matches": true,
+        "call_count": 3,
+        "first_call_id": 1889,
+        "first_call_method": "eth_call",
+        "first_call_target": "0xfEe4638485d736Bf7bF7222D2dcb11a298d44D41"
+      }
+    ],
+    "all_sha_and_params_match": true
+  },
+  "byte_level_decoding_spot_check": {
+    "count": 5,
+    "pools": [
+      "0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca",
+      "0x8803c117ccae7B5146297876c2A25DF135141C4d",
+      "0x4f1D6288745f4e6052a2991d945Bb3988fC7b1dF",
+      "0x7B1fB27B472730D6BDe5B857393aCDb00Af72d37",
+      "0x8366a39CC670B4001A1121B8F6A443A643e40951"
+    ],
+    "all_byte_decodings_match": true
+  },
+  "universe_metrics": {
+    "total_candidates": 850,
+    "total_supported_pools": 299,
+    "v4_supported_count": 0,
+    "v3_supported_count": 266,
+    "v2_supported_count": 33,
+    "excluded_count": 551,
+    "excluded_by_reason": {
+      "hook_nonzero": 368,
+      "missing_pool_key": 45,
+      "missing_initialize_evidence": 121,
+      "fee_unverified": 16,
+      "code_empty": 1
+    },
+    "k1_exec_events_7d": {
+      "total_events": 203,
+      "complete_events": 79,
+      "complete_pct": 38.916,
+      "partial_events": 114,
+      "partial_pct": 56.158,
+      "missing_events": 10,
+      "missing_pct": 4.926,
+      "by_day": {
+        "2026-10-11": {
+          "total": 25,
+          "complete": 8,
+          "partial": 16,
+          "missing": 1
+        },
+        "2026-10-12": {
+          "total": 26,
+          "complete": 7,
+          "partial": 15,
+          "missing": 4
+        },
+        "2026-10-13": {
+          "total": 17,
+          "complete": 5,
+          "partial": 9,
+          "missing": 3
+        },
+        "2026-10-14": {
+          "total": 48,
+          "complete": 21,
+          "partial": 26,
+          "missing": 1
+        },
+        "2026-10-08": {
+          "total": 47,
+          "complete": 19,
+          "partial": 28,
+          "missing": 0
+        },
+        "2026-10-09": {
+          "total": 19,
+          "complete": 5,
+          "partial": 14,
+          "missing": 0
+        },
+        "2026-10-10": {
+          "total": 21,
+          "complete": 14,
+          "partial": 6,
+          "missing": 1
+        }
+      }
+    }
+  },
+  "capital_safety_notice": "universe.json provides pool metadata registry only; all pools production_eligible=false until explicit tax/engine evidence. Capital release strictly BLOCKED.",
+  "conclusion": {
+    "registry_metadata_status": "ACCEPT",
+    "capital_release_status": "REJECT",
+    "verdict": "ACCEPT_REGISTRY_METADATA_ONLY_NO_CAPITAL_RELEASE",
+    "decision_reasons": {
+      "audit_passed": true,
+      "forbidden_calls_clean": true,
+      "all_commands_succeeded": true,
+      "production_eligible_all_false": true,
+      "v4_initialize_status": "excluded_pending_initialize_proof (121 pools)",
+      "v2_fee_table_verified": "33 pools verified via router / bytecode invariant"
+    }
+  }
+}
