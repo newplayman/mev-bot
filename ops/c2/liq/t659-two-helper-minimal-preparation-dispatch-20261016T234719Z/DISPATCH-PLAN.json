@@ -1,0 +1,15 @@
+{
+  "task": "T659",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "fresh_session": true,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "old_controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T659-T628-TWO-HELPERS-MINIMAL-ADAPTATION-ONLY-20261016T234719Z.md",
+  "spec_sha256": "f9d11b6650af119140eebec46446ce5f8bf644461e2cccc1eecdc2f42ddd02dc",
+  "zero_rpc_ssh_production": true,
+  "stage": "WAIT_T657_NATURAL_EXIT_NO_CONCURRENT_WRITER",
+  "guard_pid_nonmodel": 27898,
+  "cooperative_note_not_claimed_consumed": true
+}
