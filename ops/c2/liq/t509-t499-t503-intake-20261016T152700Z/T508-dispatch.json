@@ -1,0 +1,17 @@
+{
+  "task": "T508",
+  "business_task": "T503 tax-screen-is-not-posthoc and same-event positive gate semantic repair",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z/evidence-t508-20261016T152436Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t508-sixhour-semantic-luna-r3-20261016T152436Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T508-SIXHOUR-SEMANTIC-R3-LUNA-20261016T152436Z.md",
+  "spec_sha256": "1ed355dfd27e2d2cbef8f60ebada26d9eb25aae40650f12c9ca10f13ab657b26",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t508-sixhour-semantic-luna-r3-20261016T152436Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 41566,
+  "start_utc": "2026-10-16T15:24:39.209775+00:00"
+}

@@ -1,0 +1,18 @@
+{
+  "task": "T506",
+  "business_task": "minimal sender R4 N+1 strict transform and R2 revert circuit offline",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "new authorized R4 narrow task attempt1",
+  "resume_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t506-minimal-sender-r4-tighten-revert-20261016T152311Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T506-R4-NPLUS1-AND-R2-REVERT-20261016T152311Z.md",
+  "spec_sha256": "08d0fb9b8f02f972c0d40f852e49fb3dceb041acbbe9d28987f4fc232497c758",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t506-minimal-sender-r4-tighten-revert-20261016T152311Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 40453,
+  "start_utc": "2026-10-16T15:23:14.891986+00:00"
+}

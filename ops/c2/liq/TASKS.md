@@ -2158,3 +2158,31 @@ UTC 2026-10-16T15:15:20.279069+00:00。agy2 gemini-3.8-flash/native effort high�
 - 若R3新增current-day/covered_nonce==320闸只能通过生产写入或与既有native真实语义不兼容，必须NOT_READY列授权/语义缺口报一级，不改gate或伪events求过。
 - 真实N+8桥字节与senderN+1合同冲突仍拒，已写T504风险，不能把BOUND历史样本当可发意图。6h/POSTHOC>=70%/A审/实盘readonly/新批量用户原文缺项保持；不交用户授权稿。
 
+
+
+## T506 2026-10-16T15:27:25.455073+00:00
+[DONE] T1J15:17/15:18已落实同一R4窄单：原N+8字节精确BOUND不变；签前另收紧max_block到N_obs+1，deadline仅减，所有其它字段逐一相等/minProfit不下调，真实2条+负例。回滚拟按R2连续10或日回滚wei帽熔断，成功净亏一次停/UNKNOWN一次停；不改冻结native/wei帽。规则须入批量用户原文由用户拍板，生产仍NOT_READY，完整非作者与一级A审只对最终R4做一次。
+
+执行器gpt-6-luna/xhigh档2第new authorized R4 narrow task attempt1次，actual PID40453。controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t506-minimal-sender-r4-tighten-revert-20261016T152311Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T506-R4-NPLUS1-AND-R2-REVERT-20261016T152311Z.md` SHA08d0fb9b8f02f972c0d40f852e49fb3dceb041acbbe9d28987f4fc232497c758。检查/退出守护齐，不凭退出通过。
+
+
+## T507 2026-10-16T15:27:25.455073+00:00
+[ESCALATE] T499 raw与工具有实产物非零交付，根51SHA0差/12RPC id同/10原tests0/根抽hash负例0；当前99人口仅2旧BOUND+97缺状态，3新minOut缺口未实际历史重放，不认五真样本完成。唯一同档R2必须同冻结算法N末态重放，按journal hash逐字绑定后真实合约call/simulate，当前5与最终6h>=70%不混。坏行/unknown保分母，collector不复用旧违规写路径。
+
+执行器gemini-3.8-flash/high档1第2次，actual PID40459。controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t507-posthoc-frozen-replay-r2-20261016T152311Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t507-posthoc-frozen-replay-r2-20261016T152311Z/evidence-t507-20261016T152311Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T507-POSTHOC-FROZEN-NEND-REPLAY-R2-20261016T152311Z.md` SHA31fd373d2c6276116daa483c56ebee65c713144cfc5d31fac5c3add124bb8b3a。检查/退出守护齐，不凭退出通过。
+
+
+## T508 2026-10-16T15:27:25.455073+00:00
+[ESCALATE] T503第二次agy交工具+7原testsPASS，根抽postcutoff负例0，修了O_EXCL/21600/未知分母。但:608误把tax_screen数当BOUND核验coverage(部分106/106=100%)，以及零税计数与全人口净正分离有交叉假绿，不能喂POSTHOC闸；转账证据亦不等swap准入。故按同任务两次不达标升luna xhigh第1次，要求15:45交修后工具与15:59:40独立本地timer。旧timer37363只产旧路径对照原件，不被接受为POSTHOC结果；不动影子与原监护。partial截断72.29% discovery vs28.20%全节点，不可稀释，未满6h不判最终。
+
+执行器gpt-6-luna/xhigh档2第1次，actual PID41566。controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t508-sixhour-semantic-luna-r3-20261016T152436Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t508-sixhour-semantic-r3-20261016T152436Z/evidence-t508-20261016T152436Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T508-SIXHOUR-SEMANTIC-R3-LUNA-20261016T152436Z.md` SHA1ed355dfd27e2d2cbef8f60ebada26d9eb25aae40650f12c9ca10f13ab657b26。检查/退出守护齐，不凭退出通过。
+
+
+## T510 2026-10-16T15:27:25.455073+00:00
+[ESCALATE] T505 actual34450退出UNKNOWN，6347B仅计划+请确认，ROOT不存在，所有nonce/proof语义推测都不是实证，0产物不收。唯一同档R2现在实际执行冻结rebuild/load/R3闸兼容性，真11行b1a/nonce320/累计70810646466000；不写daily_proof或生产账本、不改钱码求过。真实阻断也可交带原stdout/rc/SHA的NOT_READY，不能再只计划。
+
+执行器gemini-3.8-flash/high档1第2次，actual PID43031。controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t510-proof320-real-execution-r2-20261016T152632Z`；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T510-NATIVE320-REAL-EXECUTION-R2-20261016T152632Z.md` SHA6cef241a90ba7e449339f1f826dbbac682f2429a9ec4275115ccd0d601ec0381。检查/退出守护齐，不凭退出通过。
+
+
+## T509 2026-10-16T15:27:25.455073+00:00
+[ESCALATE] 汇总验收：51产物同/12RPC id同/两根抽测0；T499三新缺minOut→T507，T503税即BOUND假coverage→T508，T505只计划无ROOT→T510；R4 T506合并两裁。原件ops/c2/liq/t509-t499-t503-intake-20261016T152700Z。当前4模型在途上限4，无生产动作，草稿NOT_READY。

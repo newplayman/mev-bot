@@ -1,0 +1,18 @@
+{
+  "task": "T510",
+  "business_task": "T505 canonical native320 proof real execution unique same-tier retry",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t510-proof320-r2-20261016T152632Z/evidence-t510-20261016T152632Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t510-proof320-real-execution-r2-20261016T152632Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T510-NATIVE320-REAL-EXECUTION-R2-20261016T152632Z.md",
+  "spec_sha256": "6cef241a90ba7e449339f1f826dbbac682f2429a9ec4275115ccd0d601ec0381",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t510-proof320-real-execution-r2-20261016T152632Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 43031,
+  "start_utc": "2026-10-16T15:26:35.129890+00:00"
+}
