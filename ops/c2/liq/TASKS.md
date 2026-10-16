@@ -1366,3 +1366,7 @@
 - 2026-10-16T08:27:40.988864+00:00 T411：T409 agy高次2仅计划/本地0产物AMDROOT无，不收；依v3升luna xhigh次1，actual见dispatch，原raw3件/0新RPC离线纠偏。
 - 2026-10-16T08:27:40.988864+00:00 T412：T405原11pin同，gas review绝对Mac路径不适合生产(C2首spec允许所致)，本线小修新final材料包相对路径，gas6654003f/18AST值7cc8d750；未改源/帽。等非作者luna18键独审；旧一级工具309与实际85口径报一级。
 - 2026-10-16T08:27:40.988864+00:00 T414：D1候选226pin0差，原3+1+1+11测试及1000 release原件已核，一级A类只读审请求就绪；两腿子集/minProfit0历史golden局限明示，不代表生产可签发；D2暂未派。
+
+- 2026-10-16T08:29:58.523162+00:00 T411：档2codex gpt-6-luna effort xhigh次1，actual37044，specdb5bd2e6，同题agy2 high两次未达标(T399误报逐腿输出，T409只有计划/ROOT0件)，升第二档luna xhigh第1次。只用已取3原raw，0新RPC，父级回滚/中间余额/末腿UNKNOWN纠偏，报告允许PARTIAL不造数据。
+
+- 2026-10-16T08:29:58.523162+00:00 T413：档2codex gpt-6-luna effort xhigh次1，actual45457，specf0234496，18键资格材料独审，非作者新luna会话；新包gas-plan6654003f/EXPECTED7cc8d750，源码85条SHA冻结。0网络/0key/0锁；真实独审通过后由C2提交ART，交一级18键level1，再readonly/stat/终审。

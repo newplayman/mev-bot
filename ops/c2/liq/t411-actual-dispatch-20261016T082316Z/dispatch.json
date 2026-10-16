@@ -1,0 +1,18 @@
+{
+  "task": "T411",
+  "business_task": "MIN_OUT\u53ccagy\u5931\u8d25\u540e\u771f\u5b9e\u9010\u817f\u7ea0\u504f",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t411-minout-luna-20261016T082312Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t411-minout-luna-20261016T082312Z/evidence-20261016T082312Z",
+  "amd_root": "/data2/liq-t411-minout-luna-20261016T082312Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t411-minout-luna-20261016T082312Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T411-MINOUT-CORRECTED-RAW-LUNA-XHIGH-20261016T082312Z.md",
+  "spec_sha256": "db5bd2e64f51279f4d1d759a0c94a3f69adf7926b3b3f50ce374fbdfe2915af4",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t411-minout-luna-20261016T082312Z/luna-high.log",
+  "actual_pid": 37044,
+  "start_utc": "2026-10-16T08:23:16.218789+00:00"
+}

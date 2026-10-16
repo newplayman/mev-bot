@@ -1,0 +1,17 @@
+{
+  "task": "T413",
+  "business_task": "SMOKE\u516818\u952e\u6750\u6599\u975e\u4f5c\u8005\u72ec\u5ba1",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t413-smoke-18key-independent-20261016T082844Z/evidence-20261016T082844Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T413-SMOKE-FULL18-MATERIAL-NONAUTHOR-LUNA-XHIGH-20261016T082844Z.md",
+  "spec_sha256": "f023449664948d75b766a8f8ea235835c6c3ca85f24ef6b58eede99afc024595",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t413-smoke-18key-independent-20261016T082844Z/luna-high.log",
+  "actual_pid": 45457,
+  "start_utc": "2026-10-16T08:28:48.274652+00:00"
+}
