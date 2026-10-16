@@ -1,0 +1,68 @@
+{
+  "author_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z",
+  "files": {
+    "pool_code_context_tax_sim.py": {
+      "bytes": 18665,
+      "sha256": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5"
+    },
+    "CODEHASH_REGISTRY.json": {
+      "bytes": 7794,
+      "sha256": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8"
+    },
+    "CONTEXT_TAX_MATRIX.json": {
+      "bytes": 66342,
+      "sha256": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e"
+    },
+    "SCOPE_AND_DEFICIT.json": {
+      "bytes": 3250,
+      "sha256": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562"
+    },
+    "REPORT.md": {
+      "bytes": 3441,
+      "sha256": "ef3147821ebc34f6b45a7f86b1413911730b6eec58eef4598347c65f71bd20fe"
+    },
+    "NODE_HEALTH.json": {
+      "bytes": 177,
+      "sha256": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7"
+    },
+    "RPC-SIMULATE-LEDGER.jsonl": {
+      "bytes": 1640342,
+      "sha256": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919"
+    },
+    "tax_evaluator.py": {
+      "bytes": 8269,
+      "sha256": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437"
+    },
+    "review.json": {
+      "bytes": 4429,
+      "sha256": "b3feb3a4688c8c0ea65383ad933f1352e6a41a7df784f0946051179649d06849"
+    },
+    "build_review.py": {
+      "bytes": 13123,
+      "sha256": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22"
+    },
+    "test_mock_simulator.py": {
+      "bytes": 9936,
+      "sha256": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d"
+    }
+  },
+  "dispatch": {
+    "task": "T336",
+    "business_task": "T332税R2第二轮非作者独审（最后一轮）",
+    "kind": "agy2",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "review_round": 2,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-r2-final-review-20261016T020940Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T336-tax-r2-final-independent-20261016T020940Z.md",
+    "spec_sha256": "c90fa890c45a339be35ae97324f48a5c80c94351ed2b0b9a91a45a2e3a296d5f",
+    "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-r2-final-review-20261016T020940Z/worker.log",
+    "launcher_returncode": 0,
+    "actual_pid": 94452,
+    "start_utc": "2026-10-16T02:09:43.296991+00:00"
+  }
+}

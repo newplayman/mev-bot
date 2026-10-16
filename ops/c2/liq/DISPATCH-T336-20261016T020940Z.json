@@ -1,0 +1,19 @@
+{
+  "task": "T336",
+  "business_task": "T332税R2第二轮非作者独审（最后一轮）",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "review_round": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-r2-final-review-20261016T020940Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T336-tax-r2-final-independent-20261016T020940Z.md",
+  "spec_sha256": "c90fa890c45a339be35ae97324f48a5c80c94351ed2b0b9a91a45a2e3a296d5f",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-r2-final-review-20261016T020940Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 94452,
+  "start_utc": "2026-10-16T02:09:43.296991+00:00"
+}

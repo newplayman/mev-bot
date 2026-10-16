@@ -1,0 +1,58 @@
+{
+  "task": "T332",
+  "business_task": "T322真实代码上下文测税R2",
+  "scope_classification": "TOKEN_TRANSFER_CONTEXT_ONLY",
+  "production_tax_proven": false,
+  "verdict": "STRICT_BLOCK",
+  "reason_for_verdict": "尽管四would N-1状态块下真实池/代币/执行器代码同块全量确证且局域5-call零损耗平账成立，但存在顶级from导致tx.origin==contract的语义差，且未包含pool.swap内部重入锁及Swap事件核验，资金放行严格依赖T326完整executeArbN模拟。",
+  "code_context_evidence": {
+    "executor": {
+      "address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "expected_runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "status_in_four_would_blocks": "PROVEN_PRESENT_EXACT_MATCH"
+    },
+    "v3_pool": {
+      "address": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "status_in_four_would_blocks": "PROVEN_PRESENT"
+    },
+    "v2_pool": {
+      "address": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "status_in_four_would_blocks": "PROVEN_PRESENT"
+    },
+    "weth": {
+      "address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "balance_slot": 51,
+      "slot_proof": "REVERIFIED_AGAINST_NATIVE_BALANCE"
+    },
+    "usdg": {
+      "address": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "balance_slot": 1,
+      "eip1967_impl_address": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "status_in_four_would_blocks": "PROVEN_PRESENT_IMPLEMENTATION_VERIFIED"
+    }
+  },
+  "semantic_divergence_from_production": {
+    "tx_origin_divergence": {
+      "simulation_tx_origin": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe (CONTRACT)",
+      "production_tx_origin": "EOA_CALLER_WALLET",
+      "impact": "反MEV或针对合约转账征税的特异性逻辑可能因tx.origin不同而呈现不同行为，故仅标定为TOKEN_TRANSFER_CONTEXT_ONLY"
+    },
+    "reentrancy_and_pool_internal_logic": {
+      "simulation": "直接调用 token.transfer(recipient, amount)",
+      "production": "调用 pool.swap(...) -> 触发 pool 重入锁 -> pool 内部扣减并转出代币 -> 触发 Flash/Swap callback",
+      "impact": "5-call转账序列无法覆盖池自身在swap期间的重入防护、price impact计算及tick更新"
+    }
+  },
+  "exact_dependency_on_t326_arbitrage_simulation": [
+    "V3池 Swap(sender, recipient, amount0, amount1, sqrtPriceX96, liquidity, tick) 事件日志比对",
+    "V2池 Swap(sender, amount0In, amount1In, amount0Out, amount1Out, to) 事件日志比对",
+    "各跳 Transfer(from, to, value) 事件序列与执行器原子归集平账验证",
+    "真实生产calldata (executeArbN 900字节) 在 EOA origin 环境下的执行真实 returncode 与 gasUsed"
+  ],
+  "production_tax_deficit_list": [
+    "DEFICIT_1: 仅覆盖基准2池与WETH/USDG，未覆盖其他候选的长尾代币在4 would块的代码与状态",
+    "DEFICIT_2: 模拟环境 tx.origin 为合约地址，与生产真实 EOA origin 存在不可忽略的语义范围差",
+    "DEFICIT_3: 模拟仅测 transfer 借贷，未测 pool.swap 内部状态流转与回调机制",
+    "DEFICIT_4: 资金放行不可由局部 transfer 测税孤证授权，必须等待 T326 完整全链路模拟结果联合裁决"
+  ]
+}

@@ -1,0 +1,203 @@
+{
+  "scope": "TOKEN_TRANSFER_CONTEXT_ONLY; not production tax gate approval",
+  "pins": [
+    {
+      "path": "CODEHASH_REGISTRY.json",
+      "actual_sha256": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+      "expected_sha256": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+      "match": true
+    },
+    {
+      "path": "CONTEXT_TAX_MATRIX.json",
+      "actual_sha256": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+      "expected_sha256": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+      "match": true
+    },
+    {
+      "path": "NODE_HEALTH.json",
+      "actual_sha256": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+      "expected_sha256": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+      "match": true
+    },
+    {
+      "path": "RPC-SIMULATE-LEDGER.jsonl",
+      "actual_sha256": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+      "expected_sha256": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+      "match": true
+    },
+    {
+      "path": "SCOPE_AND_DEFICIT.json",
+      "actual_sha256": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+      "expected_sha256": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+      "match": true
+    },
+    {
+      "path": "build_review.py",
+      "actual_sha256": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+      "expected_sha256": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+      "match": true
+    },
+    {
+      "path": "pool_code_context_tax_sim.py",
+      "actual_sha256": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+      "expected_sha256": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+      "match": true
+    },
+    {
+      "path": "tax_evaluator.py",
+      "actual_sha256": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+      "expected_sha256": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+      "match": true
+    },
+    {
+      "path": "test_mock_simulator.py",
+      "actual_sha256": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d",
+      "expected_sha256": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d",
+      "match": true
+    }
+  ],
+  "pin_mismatch_n": 0,
+  "raw_n": 223,
+  "raw_sha_mismatch_n": 0,
+  "raw_id_mismatch_n": 0,
+  "methods": {
+    "eth_chainId": 1,
+    "eth_syncing": 1,
+    "eth_getBlockByNumber": 1,
+    "eth_getCode": 24,
+    "eth_getStorageAt": 4,
+    "eth_call": 96,
+    "eth_simulateV1": 96
+  },
+  "same_state_executor_code": [
+    {
+      "state_block": "0x5586696",
+      "bytes": 14231,
+      "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "matches_frozen": true,
+      "req_sha": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6",
+      "resp_sha": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527"
+    },
+    {
+      "state_block": "0x558669d",
+      "bytes": 14231,
+      "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "matches_frozen": true,
+      "req_sha": "b3c050dbee10cfddcfa2ac3b56899ff754c4418be6be90a592582d0ca0919a18",
+      "resp_sha": "b79a602bdb488ca04c0605e0e367a9c8ebab258ed3d7b9f65f7118c83ec1542b"
+    },
+    {
+      "state_block": "0x558669e",
+      "bytes": 14231,
+      "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "matches_frozen": true,
+      "req_sha": "33667bc8eeac30a09314dec0ca059df5ba5c8636a4ff0cb36293420352d0067b",
+      "resp_sha": "9ad9e38704abe2fbd1643e111eed01c2326ffa42fef3959e9e0fccce5dbaf2a6"
+    },
+    {
+      "state_block": "0x55866a1",
+      "bytes": 14231,
+      "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "matches_frozen": true,
+      "req_sha": "ca0d5dd1716f95041c87db89ce72a04f4577e09ac28bad884c1ff62b8a7dc635",
+      "resp_sha": "750f76dda7da4555851c29e7a341145736ad48ca7a4d6cb98d67c2cf91dd0c0f"
+    }
+  ],
+  "simulate_n": 96,
+  "all_status_distribution": {
+    "('0x1', '0x1', '0x1', '0x1', '0x1')": 96
+  },
+  "debit_credit_amount_match_n": 96,
+  "matrix_rows_n": 96,
+  "matrix_raw_difference": [],
+  "raw_samples": [
+    {
+      "id": 33,
+      "state": "0x5586696",
+      "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "recipient": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "amount": 1000000,
+      "debit": 1000000,
+      "credit": 1000000,
+      "loss": 0,
+      "status": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "req_sha": "814c34e58ddaa2fe95e5359cddaae33beb45e57c9627ef95455a72f2b99bda2c",
+      "resp_sha": "682e2fa872c0f9c32393032b9c48b05c65a6efec833f67f3c8a6ebe55403e9b6",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    },
+    {
+      "id": 35,
+      "state": "0x5586696",
+      "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "recipient": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "amount": 17005012252089493,
+      "debit": 17005012252089493,
+      "credit": 17005012252089493,
+      "loss": 0,
+      "status": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "req_sha": "3034b7d04634aadffe042f765a87d9dce8312dc492440a78e249e7906f98e312",
+      "resp_sha": "2facfc393a2ace073335b82225a140036682f36dbd9ef2f8861924fb1c2ce8da",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    },
+    {
+      "id": 37,
+      "state": "0x5586696",
+      "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "recipient": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "amount": 25507518378134239,
+      "debit": 25507518378134239,
+      "credit": 25507518378134239,
+      "loss": 0,
+      "status": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "req_sha": "eecf130f06840c6c15f6f61c23ac36c77be947d8071982791330b81b770c97fd",
+      "resp_sha": "0740b84cda4f709686ee640844fab19ec5f86de9749b14b9303ad42c612f6bfc",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+    },
+    {
+      "id": 223,
+      "state": "0x55866a1",
+      "sender": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "amount": 62271000,
+      "debit": 62271000,
+      "credit": 62271000,
+      "loss": 0,
+      "status": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "req_sha": "bc8594868a6cc09a15cb236254f0a51f1c204c97e60e58762436dfe8e6846092",
+      "resp_sha": "7bd47c3bb983589b6b17075b42c81834d34c5c84fb240e79611cf2e3e8a78dc5",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    }
+  ],
+  "mock_exit": 0,
+  "mock_test_scope": "actual shared evaluator imported, not generator or actual RPC run",
+  "remaining_limits": [
+    "full pool.swap+EOA origin not covered",
+    "real loop has optional expected_block/actual_block/code_length checks unset; mock those args does not prove wired checks",
+    "all four blocks use same Tier2 amount, not each true would quantity; USDG 41514000 is rounded quote, first actual41513352, latter roughly48.8M",
+    "T326 all four calls revert and all earlier would-send invalidated, cannot jointly bless this data as production tax"
+  ]
+}

@@ -500,3 +500,5 @@
 - 2026-10-16T02:00:03.709170+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 31290, "routes": 281439, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 281435, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 125082, "transferFrom reverted": 125076, "UniswapV2: K": 31271, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
 
 - 2026-10-16T02:04:01.054869+00:00 T334：旧G2 A/B/C would-send全作废，4/4真实合约回滚；编码+实测gas利润+事后验证列部署前硬闸(BLOCKED)。旧影子STOP，一级S影子v2在修，本线无重复派/签发。
+
+- 2026-10-16T02:10:52.177799+00:00 T335：新四N−1真实runtime/96点平账组件核，资金税未过；终轮非作者high94452与缺状态84013在途。旧would作废、影子STOP。

@@ -1236,3 +1236,5 @@
 - 2026-10-16T01:57:49.790560+00:00 T330/331：T328/329全14/15源SHA和962raw核，税实际上下文/37完整仍不收，review静态误断已根剔除；T327离线组件222哈希引用0差、3raw事件同、15tests原0，准确度n0不放行。退出码长度误读已追加更正。T32673089+R2税84006/状态84013实际3在途，0签发，影子保持STOP。
 
 - 2026-10-16T02:04:01.054869+00:00 T334一级T326裁登记：G2 A/B/C此前would-send可成交性/收益/准入全部INVALIDATED（签名到桩ACK未验真实calldata）；4条V2 poolKey空，8次前缀模拟全回滚。18pin/23raw SHA根同，302507–302532模拟gas已约3倍100k，报价扣basefee执行成本均负。新增部署前硬闸=冻结runtime/实际二进制calldata/同状态前缀eth_simulateV1成功+真实gas利润+税/准确度+非作者核，缺项BLOCKED。作者exactgross0/error100%撤用；第4trigger MIN_OUT单列。影子v2编码/gas修复由一级现S负责，本线不重启不重复派。
+
+- 2026-10-16T02:10:52.177799+00:00 T335/T336：T332 R2 actual84006已exit，根9源/223rawSHA与id0差/96simulate五status与平账同/18同路径tests0；四历史真实runtime同。只收transfer-only组件，金额范围有限/optional闸未接入，资金税仍BLOCKED。第二轮末次非作者agy2 gemini-3.8-flash effort high actual94452，specSHAc90fa890c45a339be35ae97324f48a5c80c94351ed2b0b9a91a45a2e3a296d5f，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z，0RPC/SSH，不第三轮。T33384013仍途，已知三级2，无凑数；影子STOP，0签发。

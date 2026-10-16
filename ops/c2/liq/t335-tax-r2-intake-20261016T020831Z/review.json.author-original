@@ -1,0 +1,116 @@
+{
+  "task": "T332",
+  "business_task": "T322真实代码上下文测税R2",
+  "author": {
+    "role": "Executor & Auditor",
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 84006,
+    "dispatch_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-state-r2-20261016T015538Z/T332/dispatch.json"
+  },
+  "audit_disciplines": {
+    "forbidden_calls_scan": {
+      "total_hits": 0,
+      "is_clean": true,
+      "details": {
+        "build_review.py": {
+          "hits_count": 0,
+          "matched_patterns": []
+        },
+        "pool_code_context_tax_sim.py": {
+          "hits_count": 0,
+          "matched_patterns": []
+        },
+        "tax_evaluator.py": {
+          "hits_count": 0,
+          "matched_patterns": []
+        },
+        "test_mock_simulator.py": {
+          "hits_count": 0,
+          "matched_patterns": []
+        }
+      }
+    },
+    "pacer_collaborative_ratelimit": "Shared /data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py claim(T332) <= 5 HTTP/s",
+    "socket_isolation": "127.0.0.1:8547 only, no redirect, no proxy",
+    "same_path_pure_function": "tax_evaluator.py shared by simulator and tests"
+  },
+  "verification_metrics": {
+    "code_registry_audit": {
+      "blocks_verified": 4,
+      "executor_exact_match": 4,
+      "contracts_per_block": 5
+    },
+    "simulation_matrix_audit": {
+      "total_simulations": 96,
+      "zero_loss_count": 96,
+      "imbalanced_count": 0,
+      "degenerate_count": 0
+    },
+    "ledger_total_entries": 223,
+    "independent_raw_samples": [
+      {
+        "seq": 3,
+        "line_number": 3,
+        "method": "eth_getBlockByNumber",
+        "req_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "resp_sha256": "b1c3098f61d0f89d2794ca22e670b5be815b88016e0b98b9308d0880f31be4d2",
+        "req_sha_recomputed_match": true,
+        "resp_sha_recomputed_match": true,
+        "resp_bytes": 1750,
+        "http_err": null
+      },
+      {
+        "seq": 10,
+        "line_number": 10,
+        "method": "eth_getCode",
+        "req_sha256": "037f07b47009dbbd803eb8a22d5a5816891f07e0959b170c720a9b299f5071c6",
+        "resp_sha256": "647fca9d80b722db69cfbebc68984c82ce8f3225252272a1cb35c041452a18e2",
+        "req_sha_recomputed_match": true,
+        "resp_sha_recomputed_match": true,
+        "resp_bytes": 37327,
+        "http_err": null
+      },
+      {
+        "seq": 25,
+        "line_number": 25,
+        "method": "eth_getCode",
+        "req_sha256": "ca0d5dd1716f95041c87db89ce72a04f4577e09ac28bad884c1ff62b8a7dc635",
+        "resp_sha256": "750f76dda7da4555851c29e7a341145736ad48ca7a4d6cb98d67c2cf91dd0c0f",
+        "req_sha_recomputed_match": true,
+        "resp_sha_recomputed_match": true,
+        "resp_bytes": 28501,
+        "http_err": null
+      },
+      {
+        "seq": 50,
+        "line_number": 50,
+        "method": "eth_call",
+        "req_sha256": "4b7bdbf3940350247ebd16a1811cc6c712fccae371d0b44feec973e413d7c542",
+        "resp_sha256": "538b5e0ad2055bca6de4c4596c7f151265992039b8a12103688973a4638543a3",
+        "req_sha_recomputed_match": true,
+        "resp_sha_recomputed_match": true,
+        "resp_bytes": 103,
+        "http_err": null
+      }
+    ]
+  },
+  "semantic_scope": {
+    "classification": "TOKEN_TRANSFER_CONTEXT_ONLY",
+    "production_tax_proven": false,
+    "verdict": "STRICT_BLOCK",
+    "capital_release_authorized": false,
+    "deficit_summary": "tx.origin==contract semantic gap, lack of pool.swap reentrancy & log checks, relies on T326"
+  },
+  "files_sha256": {
+    "CODEHASH_REGISTRY.json": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+    "CONTEXT_TAX_MATRIX.json": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+    "NODE_HEALTH.json": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+    "RPC-SIMULATE-LEDGER.jsonl": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+    "SCOPE_AND_DEFICIT.json": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+    "build_review.py": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+    "pool_code_context_tax_sim.py": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+    "tax_evaluator.py": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+    "test_mock_simulator.py": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d"
+  }
+}

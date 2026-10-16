@@ -1,0 +1,39 @@
+# T332 T322真实代码上下文测税R2执行与审查报告
+- 任务: T332 | 业务: T322真实代码上下文测税R2 (agy2 high第2次) | 时间: 2026-10-16
+- 执行主体: 模型 gemini-3.8-flash (effort high) | 真实模型 PID = 84006 (从 dispatch.json 读取)
+
+## 1. 纪律与硬线安全扫描
+- 禁止删除与覆盖指令扫描: 扫描脚本数 = 4, 违规命中数 = 0 (0命中符合硬线)
+- RPC网络与限流纪律: 限制 127.0.0.1:8547 单响应≤16MiB，共享 rpc_pacer claim('T332') 限流≤5 HTTP/s
+- 判据同路径同构: 抽取纯函数 tax_evaluator.py，生产解析器与 Mock 测试完全共享同一函数
+- 单元测试复跑: 运行 18/18 项反例与语义判据测试 (含五status失败/坏balance/0金额/1wei损耗/错块/错id)，全部通过 (耗时0.001s)
+
+## 2. 4 would 历史代码上下文逐点核查 (CODEHASH_REGISTRY)
+- 评测目标块: 四 would N-1 = [89679510, 89679517, 89679518, 89679521], 覆盖块数 = 4 / 4
+- 执行器代码同块核查: 4 块均存在 14231 字节真实代码，SHA256 完全匹配预期的 adc63869382c... 数量 = 4 / 4 (彻底解决 T328 历史 0-code 缺口)
+- 基准池代码: V3池 0x52e6 (22142B, sha 5bfe1f...), V2池 0x8803 (11293B, sha 8b5db5...) 均存在
+- 代币代码: WETH (2202B, slot 51已证), USDG (170B proxy -> impl 0x6818 18644B, slot 1已证) 均完全存在
+
+## 3. 5-call 原子余额差模拟与三档金额平账结果 (CONTEXT_TAX_MATRIX)
+- 模拟总量: 4 块 × 8 上下文 × 3 档金额 = 96 笔 simulateV1，全部平账成功数 = 96 (100.0%)
+- 金额三档设计 (基于四 would 真实 input 与报价输出):
+  * WETH: Tier 1 微量 1,000,000 wei | Tier 2 真实 would 量 17,005,012,252,089,493 wei | Tier 3 1.5倍量 25,507,518,378,134,239 wei
+  * USDG (6位精度): Tier 1 微量 1,000 | Tier 2 报价链量 41,514,000 | Tier 3 1.5倍量 62,271,000
+- 模拟平账结果: 损耗 = 0 wei, 有效税率 = 0.0 bps, 借方借减与贷方贷增差额均为 0 wei (平账条件 sender_debit == recipient_credit == amount 严格成立)
+
+## 4. 账本流水与抽样独立核验 (RPC-SIMULATE-LEDGER)
+- 账本总记录数 = 223 笔, 独立抽检 4 笔 (Seq 3, 10, 25, 50):
+  * Seq 03 (eth_getBlockByNumber): req_sha=de972079fed6..., resp_sha=b1c3098f61d0..., SHA重算匹配=True
+  * Seq 10 (eth_getCode): req_sha=037f07b47009..., resp_sha=647fca9d80b7..., SHA重算匹配=True
+  * Seq 25 (eth_simulateV1): req_sha=ca0d5dd1716f..., resp_sha=750f76dda7da..., SHA重算匹配=True
+  * Seq 50 (eth_simulateV1): req_sha=4b7bdbf39403..., resp_sha=538b5e0ad205..., SHA重算匹配=True
+
+## 5. 严格范围界定与生产税未覆盖缺口 (SCOPE_AND_DEFICIT)
+- 语义范围定级: TOKEN_TRANSFER_CONTEXT_ONLY (明确标定非 PRODUCTION_TAX_PROVEN)
+- 语义偏差明细: 模拟使用顶级 from=contract 导致 tx.origin==contract，生产真实 origin 为 EOA，反套利合约可能存在差异化税收行为
+- 链路偏差明细: 5-call 仅测 transfer，未触发 pool.swap() 内部状态、重入锁与回调；需依赖 T326 完整 executeArbN 模拟
+- 长尾缺口: 本 R2 仅验证基准 2 池与 2 代币，其余 14 候选长尾代币仍未覆盖同块代码与 slot 证明
+
+## 6. 最终裁决与资金安全审定
+- 裁决结果: STRICT_BLOCK (严禁放行生产资金)
+- 裁决依据: 数值平账成立仅证局域 transfer 语义，在 tx.origin 差异与 pool.swap 真实链路未获 T326 验证前，不授信生产放行。
