@@ -1,0 +1,27 @@
+{
+  "utc": "2026-10-15T17:37:53.540878+00:00",
+  "authority": "一级17:34Z T227同冻结包原命令再起一次；再退出停止",
+  "scheduler_pid": 75889,
+  "pid_guard": 75890,
+  "one_hour_watcher": 75891,
+  "source_files": 15,
+  "sha_mismatch": [],
+  "automatic_restart": false,
+  "command": [
+    "/usr/bin/nice",
+    "-n",
+    "10",
+    "python3",
+    "-B",
+    "-m",
+    "tools.lc_assets_monitor",
+    "--run-dir",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/lc-b-20261011/live",
+    "--state",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/lc-b-20261011/live/state.json",
+    "--journal",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/lc-b-20261011/live/events.jsonl",
+    "--start-scheduler"
+  ],
+  "base": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/lcb-t227-second-recovery-20261015T173900Z"
+}

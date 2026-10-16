@@ -1,0 +1,19 @@
+{
+  "task": "T561",
+  "status": "DOWN_NO_RESTART",
+  "pid": 75889,
+  "pid_query_returncode": 1,
+  "pid_query_output": "",
+  "latest_successful_fetch_utc": "2026-10-16T18:01:25.681717Z",
+  "last_fetch_attempt_utc": "2026-10-16T18:11:27.163068Z",
+  "scheduler_stop_utc": "2026-10-16T18:11:32.234627Z",
+  "error": "urllib.error.URLError wrapping ssl.SSLEOFError UNEXPECTED_EOF_WHILE_READING",
+  "actual_log_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/lcb-t227-second-recovery-20261015T173900Z/scheduler.stdout",
+  "actual_log_sha256": "59b550414eb998fd8c391a37005c33616c4fbf8af372550a70ff45c85661de37",
+  "start_utc": "2026-10-15T17:37:53.682437Z",
+  "not_restart_authorized": true,
+  "changes_to_service_or_production_state": false,
+  "new_network_requests": 0,
+  "gap_upper_bound_unknown": true,
+  "older_shared_log_not_used_as_current_error": true
+}
