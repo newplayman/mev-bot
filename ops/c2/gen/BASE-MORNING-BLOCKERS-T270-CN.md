@@ -79,3 +79,5 @@ T307一级T305裁定：scale语义项已接受并收敛，不再列未决；映�
 T308晨间草稿已由c2-gen统一起草交一级逐SHA审，路径base-morning-merged-t308-20261016/USER-PASTE.txt。provider/CLI及当前资格尚未齐，显式硬前置；只申请窄写码+自闸后隔离record-only，不开LIVE/不重启旧S0/continuous/observer。新24RPC/30min小窗为待审申请，不沿用旧消费窗口/不reset账；没有当前全路径trace不启动。所有技术阻断未被文稿消除。
 
 T309：T308原文06355eef…一级03:35Z终审可交用户/确认gen接线，原文保持字节。尚无本人在t2-c112贴出依据，不执行其任何部分。晨报必须提示observer/continuous已停，实时源不新鲜即BLOCKED，影子大概率无法启动；恢复付费observer由用户另定。24新小窗仍先trace/一级审上界，不因草稿终审自动发RPC。
+
+T310/T311：用户04:35两原文已贴且明确paid observer可重启恢复；一级04:36已落INBOX。gen<=35行接线非签名high12672在途，provider由t2自身写。observer候选0e2新closure/现账/配置argv/成本由high15957只读取证，起跑前ESCALATE一级核；目前仍未启动。真实source暂缺不是永久停线理由；不能绕原publicnode ban/重启continuous/S0或拿旧controller批准。

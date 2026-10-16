@@ -498,3 +498,6 @@
 - T308 [ESCALATE-ONE-MORNING-DRAFT-PRIMARY-SHA-REVIEW] 2026-10-16T03:33:47.604713+00:00 T306实383.45s部分事实接受/6变量9hash与cache跨进程误述纠；本线合并一份原文，sha06355eef6744a38e3e9f2a0bd58dd6b6bf782541d9a0ad2df189ee64ff36c593，23基线git核/manifest自核。provider窄写+gen新接线/24RPC小窗均待审，过四自闸仅record-only不LIVE，不改生产/key/资金。T307不起草口径撤回。
 
 - T309 [DONE-LEVEL1-ACCEPT-AWAITING-PERSONAL-PASTE] 2026-10-16T03:36:23.513335+00:00 INBOX03:35Z已核，USER-PASTE06355eef…原字节同；一级确认gen<=35业务行接线，用户本人贴前不派实现/trace/预飞/影子。本线执行器0；当前source停/影子大概率BLOCKED，observer重启另批。
+
+- T310 [IN-PROGRESS-GEN-WIRING] 2026-10-16T04:41:01.539623+00:00 用户T308已贴/一级04:36确认，v3档1/model=gemini-3.8-flash/effort=high/作者1，12672/retained90391/900s双wake，loop业务<=35行+专测，0RPC/生产；OUT scheme-a-t310-gen-provider-wiring-legyiizp。
+- T311 [IN-PROGRESS-OBSERVER-PRESTART-READONLY] 2026-10-16T04:41:01.539623+00:00 用户paid恢复已准但一级核前不启动；v3档1/model=gemini-3.8-flash/effort=high/作者1，15957/retained12448/900s双wake，固定SSH<=3/0RPC现账+配置argv+全日成本，OUT scheme-a-t311-observer-restart-prep-543zouku；本线执行器2，起跑后15min首报。
