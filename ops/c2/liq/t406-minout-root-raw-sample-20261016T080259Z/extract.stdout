@@ -1,0 +1,62 @@
+{
+  "trace_sample": [
+    {
+      "block": 89901027,
+      "response_sha256": "fee128ce2f4fc6e95139649b187d0373e7952a157b4c1ea8edc73f746a28d5a8",
+      "source": "/data2/liq-minout-root-sample-20261016T080259Z/004-debug_traceCall-response.json",
+      "top_error": "execution reverted",
+      "top_revertReason": "UniswapV2: K",
+      "pool": "0xc2ab809642fc8bcb6e1efc9f9721a3c3f84b37f3",
+      "token": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+      "gross_transfer_argument": 1980962114233216927396,
+      "recipient_balance_before": 0,
+      "recipient_balance_after": 1921533250806220419575,
+      "net_within_reverted_trace": 1921533250806220419575,
+      "withheld": 59428863426996507821,
+      "withheld_bps": 300.0,
+      "exact_floor_3_percent": true,
+      "final_WETH_realized": "UNKNOWN_REVERTED_CALL"
+    },
+    {
+      "block": 89901083,
+      "response_sha256": "c789abdd720349d1f87a4ef2de9d7e0bf66f7fac038d74204be5728bdc47c88d",
+      "source": "/data2/liq-minout-root-sample-20261016T080259Z/005-debug_traceCall-response.json",
+      "top_error": "execution reverted",
+      "top_revertReason": "UniswapV2: K",
+      "pool": "0xc2ab809642fc8bcb6e1efc9f9721a3c3f84b37f3",
+      "token": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+      "gross_transfer_argument": 1974095721254453476472,
+      "recipient_balance_before": 0,
+      "recipient_balance_after": 1914872849616819872178,
+      "net_within_reverted_trace": 1914872849616819872178,
+      "withheld": 59222871637633604294,
+      "withheld_bps": 300.0,
+      "exact_floor_3_percent": true,
+      "final_WETH_realized": "UNKNOWN_REVERTED_CALL"
+    },
+    {
+      "block": 89901213,
+      "response_sha256": "b7e6c5280706bc17bb6ce844ae4c0ca51b483d01eb2951eb6bcc73cf1e25ee76",
+      "source": "/data2/liq-minout-root-sample-20261016T080259Z/006-debug_traceCall-response.json",
+      "top_error": "execution reverted",
+      "top_revertReason": "UniswapV2: K",
+      "pool": "0xc2ab809642fc8bcb6e1efc9f9721a3c3f84b37f3",
+      "token": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+      "gross_transfer_argument": 500313403854531055168,
+      "recipient_balance_before": 0,
+      "recipient_balance_after": 485304001738895123513,
+      "net_within_reverted_trace": 485304001738895123513,
+      "withheld": 15009402115635931655,
+      "withheld_bps": 300.0,
+      "exact_floor_3_percent": true,
+      "final_WETH_realized": "UNKNOWN_REVERTED_CALL"
+    }
+  ],
+  "population": {
+    "candidates": 322,
+    "MIN_OUT": 320,
+    "MIN_OUT_routes_containing_token": 320
+  },
+  "scope": "3 diagnostic rebuilt calls, not original calldata exact reproduction; minOut=0 changed; reverted trace only, not profit",
+  "new_rpc": 6
+}

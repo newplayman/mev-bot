@@ -1,0 +1,18 @@
+{
+  "task": "T405",
+  "business_task": "SMOKE\u6700\u7ec8\u56db\u6750\u6599\u53ca18\u952e\u671f\u671b\u503c\u79bb\u7ebf\u88c5\u914d",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t405-smoke-materials-20261016T080052Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t405-smoke-materials-20261016T080052Z/evidence-20261016T080052Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t405-smoke-materials-20261016T080052Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T405-SMOKE-FINAL-MATERIALS-18KEY-PREP-AGY-HIGH-20261016T080052Z.md",
+  "spec_sha256": "59965ef941cd14375fafaa13b69406a24323386d68981e0474f0474664f1242e",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t405-smoke-materials-20261016T080052Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 15604,
+  "start_utc": "2026-10-16T08:00:56.436288+00:00"
+}
