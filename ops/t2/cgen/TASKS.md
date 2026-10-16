@@ -445,3 +445,7 @@
 - T283 [PARTIAL-DATA-ACCEPT-CHECKER-REJECT] 2026-10-16T00:35:08.614880+00:00 T282两包20源/287证据/30历史接受；root原raw篡改+canary误放实证，工具第1次拒；0RPC/生产。T284档1/model=gemini-3.8-flash/effort=high/同任务第2次 SPEC/OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t284-portable-checker-r2-dlipty9_，随后实际PID补记。
 
 - T284 [IN-PROGRESS-TIER1-QUALITY2] 2026-10-16T00:35:36.834236+00:00 PID29188/retained31328/1200s双wake，model=gemini-3.8-flash effort=high，纯pack/check工具首反例修正/0业务改；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t284-portable-checker-r2-dlipty9_。
+
+- T284 [PARTIAL-ACCEPT-OLD-DEFECTS-REJECT-FLAGS] / T285 [ESCALATE-TIER2] 2026-10-16T00:48:58.220940+00:00 29188实615s，20源287证/7import/30registry/六原件4proof硬钉接受；实际hook低层flags误放实证(0实际写)；工具档1第2质量次不达标，转T286档2/model=gpt-6-luna/effort=xhigh/第1次，业务不动，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t286-portable-tier2-attempt1-_r7i1dut。
+
+- T286 [IN-PROGRESS-TIER2-ATTEMPT1] 2026-10-16T00:49:24.105016+00:00 实际39040/retained20538/1200s双wake，model=gpt-6-luna effort=xhigh头实核；固定1ed/≤10行工具-only/0RPC付费key生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t286-portable-tier2-attempt1-_r7i1dut。
