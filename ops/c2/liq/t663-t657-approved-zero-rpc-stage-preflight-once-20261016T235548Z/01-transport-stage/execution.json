@@ -1,0 +1,25 @@
+{
+  "name": "01-transport-stage",
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/env",
+    "-u",
+    "T653_FIXTURE_ROOT",
+    "/usr/bin/python3",
+    "-B",
+    "-"
+  ],
+  "stdin_sha256": "eb29bcc1214832e5f48a5532f233d1e9ce94460754f6a12050a2ab04693f0760",
+  "stdin_bytes": 97166,
+  "start_utc": "2026-10-16T23:55:56.525421+00:00",
+  "rc": 0,
+  "end_utc": "2026-10-16T23:55:56.758838+00:00"
+}

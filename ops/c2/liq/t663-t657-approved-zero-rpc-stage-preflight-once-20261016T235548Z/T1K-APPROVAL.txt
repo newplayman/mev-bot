@@ -1,0 +1,1 @@
+T1K本轮亲批：仅c009981a清单step1+2一次；stdin eb29bcc1同一次读取bytes；包225dae43；任一步非0/目标已存在/摘要不符即停、不重试/删除/换路；后核29成员与共享carry未变。严禁step3/4、approved=true、--run、RPC、生产钱包动作。

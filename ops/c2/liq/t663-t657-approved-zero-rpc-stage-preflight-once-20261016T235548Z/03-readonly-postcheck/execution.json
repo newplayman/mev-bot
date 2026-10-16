@@ -1,0 +1,22 @@
+{
+  "name": "03-readonly-postcheck",
+  "argv": [
+    "/usr/bin/ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "-o",
+    "ConnectTimeout=10",
+    "d3-111-claude",
+    "/usr/bin/python3",
+    "-B",
+    "-"
+  ],
+  "stdin_sha256": "7a5560ebd882da78d34e49b85cea030063c78f161d1ffcc3e3f94ee8064be4f4",
+  "stdin_bytes": 5429,
+  "start_utc": "2026-10-16T23:55:57.022551+00:00",
+  "rc": 0,
+  "end_utc": "2026-10-16T23:55:57.236255+00:00"
+}

@@ -1,0 +1,79 @@
+{
+  "status": "APPROVED_TWO_STEPS_AND_READONLY_POSTCHECK_RC0",
+  "records": [
+    {
+      "name": "01-transport-stage",
+      "argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "-"
+      ],
+      "stdin_sha256": "eb29bcc1214832e5f48a5532f233d1e9ce94460754f6a12050a2ab04693f0760",
+      "stdin_bytes": 97166,
+      "start_utc": "2026-10-16T23:55:56.525421+00:00",
+      "rc": 0,
+      "end_utc": "2026-10-16T23:55:56.758838+00:00"
+    },
+    {
+      "name": "02-default-preflight",
+      "argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+        "--preflight"
+      ],
+      "stdin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stdin_bytes": 0,
+      "start_utc": "2026-10-16T23:55:56.759804+00:00",
+      "rc": 0,
+      "end_utc": "2026-10-16T23:55:57.020983+00:00"
+    },
+    {
+      "name": "03-readonly-postcheck",
+      "argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "/usr/bin/python3",
+        "-B",
+        "-"
+      ],
+      "stdin_sha256": "7a5560ebd882da78d34e49b85cea030063c78f161d1ffcc3e3f94ee8064be4f4",
+      "stdin_bytes": 5429,
+      "start_utc": "2026-10-16T23:55:57.022551+00:00",
+      "rc": 0,
+      "end_utc": "2026-10-16T23:55:57.236255+00:00"
+    }
+  ],
+  "no_approval_true_no_run_no_rpc": true
+}
