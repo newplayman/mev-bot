@@ -1,0 +1,5 @@
+T1K新增执行依赖澄清（非新用户粘贴门，0生产边界不变）：
+T641只做组件修复。一次arb扩展genesis绑定candidate_digest/config/原账本；tax接口与整包后续改源会改变digest。故必须等待“最终sender（含tax修复）整包冻结→非作者独审→T1完整A审”齐，才审定实际一次初始化；初始化完成再提供真实逐字副本readonly，最后资金终审记录再约束sender启动。
+不能因bootstrap组件测试/当前组件专项review通过，提前建生产genesis；不能日后删除/重建扩展绕旧digest绑定。当前T641产物保持COMPONENT_ONLY/NOT_PRODUCTION_INIT_READY，任何候选组件record不授权当前生产初始化。已有一次性绑定依赖顺序不是新增授权来源/人类粘贴条件。
+请区分T1完整代码A审（最终sender冻结后、实际readonly前）与最后资金终审ACCEPT（实际readonly后）。前者是实际genesis审定的依赖，后者不能又成为bootstrap硬前置导致循环。实际初始化审准时必须绑定届时最终sender digest/config/nativeSHA与对应非作者/A审真原件，不绑定本组件临时digest自称未来最终；后续digest变化保留旧产物并拒，不自动重建。
+本条仅执行顺序与报告/批准输入语义收口，不准现在初始化/取生产锁/RPC/布包，也不授权tax接口实现。T641原三文件修复与已有负例/跨主机路径/100MB扫描继续。未来tax最小实现等T1在T635事实后定，不开泛化研究。

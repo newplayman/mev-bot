@@ -1,0 +1,23 @@
+{
+  "current": "T641_COMPONENT_ONLY",
+  "required_before_actual_genesis": [
+    "final_sender_including_tax_fixes_frozen",
+    "non_author_independent_review_ACCEPT",
+    "T1_complete_A_code_review_ACCEPT",
+    "specific_once_initialization_bindings_reviewed",
+    "T2_selfcheck_existing_R7"
+  ],
+  "then": [
+    "one_approved_wallet_lock_and_O_EXCL_arb_extension_genesis",
+    "real_byte_equal_readonly_copy",
+    "actual_readonly_full_path",
+    "final_funds_ACCEPT_RECORD",
+    "sender_start_only_after_T2_selfchecks_all"
+  ],
+  "not_required_before_bootstrap": "final_funds_ACCEPT_RECORD (would reintroduce readonly cycle)",
+  "new_user_authorization": false,
+  "new_human_paste_gate": false,
+  "no_rebuild_to_bypass_digest": true,
+  "current_prod_initialization_authorized": false,
+  "note_sha256": "5638b01fc0c5d7bfe547abfb1e9ce30d2d2510afb02217659b79a832905a22e3"
+}

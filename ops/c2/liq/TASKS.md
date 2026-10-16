@@ -2995,3 +2995,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T646 | T635旧组件REJECT/协作封当前实物转T640，已补送未冒消费 | 原同session01a146d3；未kill/signal/并写 | 2026-10-16T23:08:15.694998+00:00 | ops/c2/liq/t646-t635-cooperative-seal-transfer-to-t640-20261016T230815Z；停止重复旧稿测试包装，保留失败/缺口/作者身份；T640守护既定，0RPC/生产 |
 
 | T647/T640 | T635旧R1 REJECT实物94件封存；T640同作者实际接续中 | 74750自然退；同session sol/high实际1382，未并写/kill | 2026-10-16T23:09:38.421171+00:00 | ops/c2/liq/t647-t635-rejected-r1-sealed-artifacts-20261016T230938Z；原失败/硬拒/已知缺口保留，旧测试不再重跑，0RPC/生产 |
+
+| T648 | 实际单次genesis须待含tax最终整包冻结/独审/A审，顺序旁证完成 | root按T1K依赖约束；T641同session已排队，未冒消费 | 2026-10-16T23:10:32.416576+00:00 | ops/c2/liq/t648-final-sender-freeze-before-single-genesis-order-20261016T231032Z；组件不准先初始化/重建，后真实副本readonly和最后资金终审；0生产，无新粘贴门 |
