@@ -1,0 +1,144 @@
+..........EE....................................................................E......E.E....E........E........
+======================================================================
+ERROR: test_full_mock_early_revert_lifecycle_completes_with_verified_node_interface_abi (test_early_smoke.EarlySmokeTests.test_full_mock_early_revert_lifecycle_completes_with_verified_node_interface_abi)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_early_smoke.py", line 301, in test_full_mock_early_revert_lifecycle_completes_with_verified_node_interface_abi
+    result=c.run(mode='mock-live',out=d/'out')
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 567, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+======================================================================
+ERROR: test_lock_busy_prevents_factory_and_submit (test_early_smoke.EarlySmokeTests.test_lock_busy_prevents_factory_and_submit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_early_smoke.py", line 342, in test_lock_busy_prevents_factory_and_submit
+    with self.assertRaises(nw.GateError): c.run(mode='mock-live',out=d)
+                                          ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 567, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+======================================================================
+ERROR: test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof (test_t148_qualification.T148Tests.test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_t148_qualification.py", line 423, in test_latest_base_fee_reprices_mock_signer_tx_and_persisted_proof
+    with self.assertRaises(ReachedAfterCapture):c.run(mode='live',out=self.d)
+                                                ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 567, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+======================================================================
+ERROR: test_proof_exists_before_signer_factory_and_no_signature_is_created (test_t148_qualification.T148Tests.test_proof_exists_before_signer_factory_and_no_signature_is_created)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_t148_qualification.py", line 412, in test_proof_exists_before_signer_factory_and_no_signature_is_created
+    with self.assertRaises(ReachedBoundary):c.run(mode='live',out=self.d)
+                                            ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 567, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+======================================================================
+ERROR: test_proof_tampering_stops_before_signer_factory (test_t148_qualification.T148Tests.test_proof_tampering_stops_before_signer_factory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_t148_qualification.py", line 472, in test_proof_tampering_stops_before_signer_factory
+    c.run(mode='live',out=self.d)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 567, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+======================================================================
+ERROR: test_repriced_fee_is_in_signer_transaction_and_proof (test_t148_qualification.T148Tests.test_repriced_fee_is_in_signer_transaction_and_proof)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_t148_qualification.py", line 446, in test_repriced_fee_is_in_signer_transaction_and_proof
+    with self.assertRaises(ReachedAfterCapture):c.run(mode='live',out=self.d)
+                                                ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 567, in run
+    if self.auth_path is None or hash_file(self.auth_path)!=nw.R2_SHA:raise SmokeBlocked('R2_AUTH_BINDING_BLOCKED')
+                                 ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/early_smoke.py", line 50, in hash_file
+    def hash_file(p:Path)->str:return sha(p.read_bytes())
+                                          ~~~~~~~~~~~~^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md'
+
+======================================================================
+ERROR: test_full_create_coordinator_stops_at_non_signing_signer_boundary (test_t178_recorded_replay.T178RecordedReplayTests.test_full_create_coordinator_stops_at_non_signing_signer_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/tests/test_t178_recorded_replay.py", line 92, in test_full_create_coordinator_stops_at_non_signing_signer_boundary
+    try: run_result=coordinator.run(mode='live',out=out,rpc=rpc,stage='create')
+                    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/create_entrypoint.py", line 361, in run
+    auth=verify_standing_auth(self.authorization_path,stage,self.now());result['authorization']=auth
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/create_entrypoint.py", line 449, in verify_standing_auth
+    if path is None or not path.is_file() or hash_file(path)!=nw.R2_SHA:raise RunBlocked('R2_AUTH_FILE_SHA_MISMATCH')
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+create_entrypoint.RunBlocked: R2_AUTH_FILE_SHA_MISMATCH
+
+----------------------------------------------------------------------
+Ran 112 tests in 5.817s
+
+FAILED (errors=7)

@@ -1,0 +1,2096 @@
+{
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "blockers": [
+    "最新副本 full-unittest-r2 为 n=112、rc=1、errors=7；stderr 有 6 个 FileNotFoundError 与 1 个 R2_AUTH_FILE_SHA_MISMATCH。缺少的 RH-LIVE-STANDING-USER-AUTH-DRAFT 输入按指示未复制、未读取，故全套证据没有全通过。",
+    "candidate-author-report-status.json 标记 candidate_path_present=false；没有把其他目录的 cliq 报告当成作者报告。其 SHA256=6b3e7058f0f66bf87117a96163067f178bebc935628d7cdb8426c37e9470ddba。",
+    "candidate/GAS-REVIEW-REQUEST-T281.json:32,41 仍为 PENDING_NONAUTHOR_HIGH_REVIEW / NOT_ISSUED_BY_AUTHOR；gas-plan.template.json:7-8 的 gas_bound_review_sha256=null。",
+    "可见源码只有两个 smoke qualification reviewer role；ROOT 内受审安全材料没有可核的 18-key gate 证据。此项未确认，不能给 ACCEPT。",
+    "没有实际余额观察；只能核出 floor 加估算成本所需余额为 410158408000000 wei，不能判断账户是否达到该值。"
+  ],
+  "candidate_author_report_present": false,
+  "candidate_gas_plan_verification": {
+    "command_returncode": 0,
+    "git_commit": "1f06cfcd3a5a98bee9f4ad5b751f7272beb197d5",
+    "git_status_returncode": 0,
+    "result": {
+      "executor_pid": 49570,
+      "gas_plan_stop": "GAS_BOUND_REVIEW_NOT_TRUSTED_ACCEPT",
+      "provenance_verified": true,
+      "review_verdict": "REJECT",
+      "reviewer_uuid": "01a14377-3f9a-74e3-b3d6-47268306c798"
+    },
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_sha256": "c7fef4a455f904b2142c88849bb4170ba082b1fd82dcaac817b050fc25c5211c"
+  },
+  "decision_predicates": {
+    "all_review_cited_hashes_rehashed": true,
+    "all_six_required_review_statuses_pass": false,
+    "author_reviewer_pid_dispatch_identity_valid": true,
+    "candidate_author_report_present": false,
+    "focused_7_test_command_rc_zero": true,
+    "full_112_test_suite_rc_zero": false,
+    "model_reviewer_verdict_accept": false,
+    "nine_explicit_frozen_pins_verified": true,
+    "old_11_negative_test_command_rc_zero": true,
+    "scope_diff_has_no_unexplained_paths": true,
+    "source_manifest_85_original_and_copy_verified": true
+  },
+  "decision_reasons": [
+    "model_reviewer_verdict_accept",
+    "all_six_required_review_statuses_pass",
+    "full_112_test_suite_rc_zero",
+    "candidate_author_report_present"
+  ],
+  "degenerate": [
+    {
+      "aggregation": "排除；5 对跨不同 method，不构成同一统计总体。",
+      "case": "五种 raw RPC method 各一对 req/resp",
+      "n": 1,
+      "status": "DEGENERATE"
+    },
+    {
+      "aggregation": "排除；只描述该控制调用。",
+      "case": "T269 eth_simulateV1 no-op control",
+      "n": 1,
+      "status": "DEGENERATE"
+    },
+    {
+      "aggregation": "排除统计汇总；保留为确定性行为断言。",
+      "case": "positive L1 + negative l1_base_fee_estimate 反例",
+      "n": 1,
+      "status": "DEGENERATE"
+    },
+    {
+      "aggregation": "排除统计汇总；断言结果单独报告。",
+      "case": "zero L1 + positive estimate 反例",
+      "n": 1,
+      "status": "DEGENERATE"
+    },
+    {
+      "aggregation": "测试函数不是独立总体样本；仅报告 rc/errors。",
+      "case": "全套 112 test functions",
+      "n": 112,
+      "status": "DEGENERATE_FOR_STATISTICAL_INFERENCE"
+    },
+    {
+      "aggregation": "未计算；只报告每项 cap 的绝对差值。",
+      "case": "不存在的小分母费用百分比聚合",
+      "n": 0,
+      "status": "DEGENERATE"
+    }
+  ],
+  "executor_dispatch_sha256": "4c30c949de43c3636ff6b7ee53d2080a0bd3ff1341a3d8f4ffcefcf8396eeafd",
+  "executor_model": "gpt-6-luna",
+  "executor_output_sha256": "87c2864dad5ee3b04eb2ffd0d9daf837635a7a3e0ebefea4f50a223839ac0cfb",
+  "executor_pid": 49570,
+  "executor_reasoning_effort": "xhigh",
+  "executor_returncode": 0,
+  "explicit_pins": [
+    {
+      "copy_match": true,
+      "copy_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+      "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+      "original_match": true,
+      "original_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+      "path": "early_smoke.py"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+      "expected_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+      "original_match": true,
+      "original_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+      "path": "tests/test_early_smoke.py"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+      "expected_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+      "original_match": true,
+      "original_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+      "path": "SOURCE-MANIFEST-T045-FINAL.json"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+      "expected_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+      "original_match": true,
+      "original_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+      "path": "GAS-REVIEW-REQUEST-T281.json"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+      "expected_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+      "original_match": true,
+      "original_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+      "path": "native_wei.py"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "original_match": true,
+      "original_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "path": "native_ledger_rebuild.py"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "original_match": true,
+      "original_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "path": "r2_sender.py"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "original_match": true,
+      "original_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "path": "create_entrypoint.py"
+    },
+    {
+      "copy_match": true,
+      "copy_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "expected_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "original_match": true,
+      "original_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "path": "runtime.bin"
+    }
+  ],
+  "fee_math": {
+    "NI_base_fee_wei": 21722000,
+    "NI_minus_header_base_fee_wei": 16000,
+    "all_in_gas": 32779,
+    "balance_observed": false,
+    "caps": {
+      "create": {
+        "cap_minus_cost_wei": 289841592000000,
+        "cap_wei": 300000000000000,
+        "cost_wei": 10158408000000
+      },
+      "day": {
+        "cap_minus_cost_wei": 989841592000000,
+        "cap_wei": 1000000000000000,
+        "cost_wei": 10158408000000
+      },
+      "envelope": {
+        "cap_minus_cost_wei": 1989841592000000,
+        "cap_wei": 2000000000000000,
+        "cost_wei": 10158408000000
+      },
+      "smoke": {
+        "cap_minus_cost_wei": 19841592000000,
+        "cap_wei": 30000000000000,
+        "cost_wei": 10158408000000
+      }
+    },
+    "estimated_cost_cap_wei": 10158408000000,
+    "floor_plus_estimated_cost_wei": 410158408000000,
+    "gas_limit": 156000,
+    "gas_limit_minus_upper": 36000,
+    "header_base_fee_wei": 21706000,
+    "max_fee_per_gas_wei": 65118000,
+    "native_floor_wei": 400000000000000,
+    "observed_simulation_gas": 32779,
+    "upper_gas_units": 120000,
+    "upper_minus_observed_gas": 87221
+  },
+  "fix_regression_evidence": {
+    "current_negative_command_returncode": 0,
+    "current_negative_test_count": 11,
+    "previous_command_returncode": 1,
+    "previous_stderr_contains_assertion_failure": true,
+    "previous_stderr_sha256": "151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804"
+  },
+  "model_verdict": "REJECT",
+  "raw_reqresp_checks": [
+    {
+      "copied_input_hashes_match": true,
+      "hashes_match_recorded": true,
+      "ids_match": true,
+      "input_request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+      "input_response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+      "method": "eth_chainId",
+      "n": 1,
+      "params_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "recorded_params_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "recorded_request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+      "recorded_response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+      "request_id": 1,
+      "request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+      "response_id": 1,
+      "response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+      "result": {
+        "chain_id": 4663
+      }
+    },
+    {
+      "copied_input_hashes_match": true,
+      "hashes_match_recorded": true,
+      "ids_match": true,
+      "input_request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "input_response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+      "method": "eth_getBlockByNumber",
+      "n": 1,
+      "params_sha256": "521bef1a9a63bc6c6aaeac048c0cbb3b9e0791073108f59300f557179f08e340",
+      "recorded_params_sha256": "521bef1a9a63bc6c6aaeac048c0cbb3b9e0791073108f59300f557179f08e340",
+      "recorded_request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "recorded_response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+      "request_id": 3,
+      "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "response_id": 3,
+      "response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+      "result": {
+        "base_fee_wei": 21706000,
+        "hash": "0x34a9f5a65a43227e68848dec9befa7d2efb62ce9c603d3a4b797d47430c54251",
+        "number": 89502850
+      }
+    },
+    {
+      "copied_input_hashes_match": true,
+      "hashes_match_recorded": false,
+      "ids_match": true,
+      "input_request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+      "input_response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+      "method": "eth_estimateGas",
+      "n": 1,
+      "params_sha256": "6915240478678cc9c6b9b5096e672b4a7fbc687af8a015ba18a01487ae44311f",
+      "recorded_params_sha256": "acef5e663e0431caacc0b3fc710900342bbc6a440b8044b7a8c8444d43add350",
+      "recorded_request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+      "recorded_response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+      "request_id": 10,
+      "request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+      "response_id": 10,
+      "response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+      "result": {
+        "error_code": 3,
+        "error_message": "execution reverted: BAD_LEG_COUNT"
+      }
+    },
+    {
+      "copied_input_hashes_match": true,
+      "hashes_match_recorded": false,
+      "ids_match": true,
+      "input_request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+      "input_response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+      "method": "eth_simulateV1",
+      "n": 1,
+      "params_sha256": "b1a93d82f0d296559e0c10af4c45b4168ab1ac5fa1f2d8a27c039ca4f42cac8a",
+      "recorded_params_sha256": "d237b858a3373e8c2295372177b9368e13baedc66153507326f003a000a3cbb7",
+      "recorded_request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+      "recorded_response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+      "request_id": 11,
+      "request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+      "response_id": 11,
+      "response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+      "result": {
+        "calldata_bytes": 260,
+        "calldata_nonzero_bytes": 40,
+        "calldata_zero_bytes": 220,
+        "gas_used": 32779,
+        "logs_count": 0,
+        "status": 0
+      }
+    },
+    {
+      "copied_input_hashes_match": true,
+      "hashes_match_recorded": false,
+      "ids_match": true,
+      "input_request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+      "input_response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+      "method": "eth_call",
+      "n": 1,
+      "params_sha256": "2b18d4bf5ec3767a6f381a8bb7274ce2eb6954c4c04b462a302f2ff3321c4dd9",
+      "recorded_params_sha256": "1b0f0b001a1f739e5526856823d8fa1593e42e13310138e4d8a7c9f77b9987df",
+      "recorded_request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+      "recorded_response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+      "request_id": 12,
+      "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+      "response_id": 12,
+      "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+      "result": {
+        "return_bytes": 96,
+        "words": [
+          0,
+          21722000,
+          0
+        ]
+      }
+    }
+  ],
+  "required_review": [
+    {
+      "SHA256": [
+        "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "candidate/node-interface-abi-evidence.json=c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+        "inputs/rpc-12-eth_call-request.json=74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "inputs/rpc-12-eth_call-response.json=85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+      ],
+      "evidence": "候选把三个字段限定为 type(x) is int（排除 bool），拒绝负值；selector 为 0x77d488a2，返回长度限定为 96 bytes，tuple 类型为 uint64,uint256,uint256。ABI evidence 标记 VERIFIED；候选编码函数还绑定来源 SHA 与 selector。",
+      "file_line": [
+        "candidate/early_smoke.py:100-116",
+        "candidate/early_smoke.py:319-322",
+        "candidate/early_smoke.py:666-670",
+        "candidate/node-interface-abi-evidence.json:1-18",
+        "candidate/tests/test_early_smoke.py:417-426"
+      ],
+      "item": "NodeInterface 字段类型、非负值、selector、96 bytes 与 ABI tuple",
+      "numeric_facts": {
+        "raw_words": [
+          0,
+          21722000,
+          0
+        ],
+        "return_bytes": 96,
+        "selector": "0x77d488a2",
+        "source_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+        "tuple_types": [
+          "uint64",
+          "uint256",
+          "uint256"
+        ]
+      },
+      "status": "PASS"
+    },
+    {
+      "SHA256": [
+        "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "candidate/gas-interpretation-evidence.json=9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+        "inputs/rpc-12-eth_call-request.json=74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "inputs/rpc-12-eth_call-response.json=85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "inputs/rpc-03-eth_getBlockByNumber-response.json=56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+      ],
+      "evidence": "候选只在 l1_gas_units=0 且 l1_base_fee_estimate=0 时进入 verified_explicit_zero；同时要求 ABI 标记、正 NI baseFee、正 header baseFee。原始 eth_call 解码为 [0,21722000,0]；捕获 header baseFee 为 21706000 wei，差值 +16000 wei。",
+      "file_line": [
+        "candidate/early_smoke.py:319-327",
+        "candidate/tests/test_early_smoke.py:345-374",
+        "candidate/tests/test_early_smoke.py:417-426",
+        "candidate/gas-interpretation-evidence.json:33-43"
+      ],
+      "item": "零 L1 报价条件",
+      "numeric_facts": {
+        "NI_base_fee_wei": 21722000,
+        "NI_minus_header_wei": 16000,
+        "header_base_fee_positive": true,
+        "header_base_fee_wei": 21706000,
+        "l1_base_fee_estimate": 0,
+        "l1_gas_units": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "SHA256": [
+        "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "candidate/tests/test_t361_review_negative.py=7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+        "commands/t361-negative-extra3/stderr.bin=52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+        "inputs/previous-negative-extra3.stderr=151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804"
+      ],
+      "evidence": "正 L1 分支要求 l1_gas_units>0 且 NI base_fee 等于传入的 latest header base fee；任一 NI 数值为负都会在分支前拒绝。零 L1 加正估算由 l1_gas_units<=0 分支拒绝。当前副本的正 L1/负估算确定性断言通过；旧 stderr 曾记录 SmokeBlocked not raised。该反例 n=1，标 DEGENERATE，不纳入统计聚合。",
+      "file_line": [
+        "candidate/early_smoke.py:321-327",
+        "candidate/tests/test_early_smoke.py:428-436",
+        "candidate/tests/test_t361_review_negative.py:15-18",
+        "candidate/tests/test_t361_review_negative.py:29-33",
+        "diff-full.txt:3-20"
+      ],
+      "item": "正 L1 的 NI baseFee、零 gas 正估算拒绝与负估算拒绝",
+      "numeric_facts": {
+        "current_assertion_result": "passed",
+        "negative_estimate": -1,
+        "old_assertion_result": "failed: AssertionError: SmokeBlocked not raised",
+        "positive_L1_base_fee_difference_wei": 0,
+        "positive_L1_test_NI_base_fee_wei": 21706000,
+        "positive_L1_test_header_base_fee_wei": 21706000,
+        "positive_L1_test_units": 1,
+        "zero_gas_positive_estimate": {
+          "l1_base_fee_estimate": 1,
+          "l1_gas_units": 0,
+          "result": "SmokeBlocked"
+        }
+      },
+      "status": "PASS"
+    },
+    {
+      "SHA256": [
+        "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "candidate/gas-interpretation-evidence.json=9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+        "inputs/rpc-11-eth_simulateV1-request.json=1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "inputs/rpc-11-eth_simulateV1-response.json=799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+      ],
+      "evidence": "候选每次 evaluate 都从传入 calldata 调用 intrinsic_gas，但 all-in 按 simulation gasUsed 加 L1 gas 计算。原始 simulate calldata 260 bytes（220 zero、40 nonzero），重算 intrinsic 为 22520 gas；simulation gasUsed 为 32779。额外加 intrinsic 会得到 55299 gas，多计 22520。T269 no-op 控制为 21000 对 21000，n=1 标 DEGENERATE；这些样本仅支持记录实例，不外推总体。",
+      "file_line": [
+        "candidate/early_smoke.py:97-98",
+        "candidate/early_smoke.py:328-334",
+        "candidate/tests/test_early_smoke.py:376-409",
+        "candidate/tests/test_early_smoke.py:438-444",
+        "candidate/gas-interpretation-evidence.json:6-31"
+      ],
+      "item": "eth_simulateV1 intrinsic 计数与每次 calldata 重算",
+      "numeric_facts": {
+        "all_in_gas": 32779,
+        "calldata_bytes": 260,
+        "double_count_alternative": 55299,
+        "double_count_difference": 22520,
+        "fresh_calldata_test_cases": 2,
+        "intrinsic_gas_recomputed": 22520,
+        "nonzero_bytes": 40,
+        "simulation_gasUsed": 32779,
+        "zero_bytes": 220
+      },
+      "status": "PASS_CAPTURE_ONLY"
+    },
+    {
+      "SHA256": [
+        "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "candidate/early-smoke-config.json=aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+        "candidate/gas-plan.template.json=b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+        "candidate/native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "candidate/runtime-config.json=f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+        "candidate/GAS-REVIEW-REQUEST-T281.json=642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7"
+      ],
+      "evidence": "代码在 pre-sign 与 final-sign 路径重取 header，检查 canonical block、时间窗口与 fee 边界，并把 max fee 约束到 min(prepared,3*latest)。捕获值可计算费用，但没有余额观察，故只能核费用边界和 floor 所需余额，不能核实实际余额满足条件。",
+      "file_line": [
+        "candidate/early_smoke.py:287-295",
+        "candidate/early_smoke.py:328-334",
+        "candidate/early_smoke.py:391-415",
+        "candidate/early_smoke.py:465-490",
+        "candidate/early-smoke-config.json:1-30",
+        "candidate/gas-plan.template.json:1-23",
+        "candidate/native_wei.py:19"
+      ],
+      "item": "latest header 计费及 120000/156000 与费用上限",
+      "numeric_facts": {
+        "NI_base_fee_wei": 21722000,
+        "NI_minus_header_wei": 16000,
+        "balance_observed": false,
+        "calculated_cost_ETH": 1.0158408e-05,
+        "calculated_cost_wei": 10158408000000,
+        "create_cap_minus_cost_wei": 289841592000000,
+        "create_cap_wei": 300000000000000,
+        "day_cap_minus_cost_wei": 989841592000000,
+        "day_cap_wei": 1000000000000000,
+        "envelope_cap_minus_cost_wei": 1989841592000000,
+        "envelope_cap_wei": 2000000000000000,
+        "gas_limit": 156000,
+        "gas_limit_difference": 36000,
+        "header_base_fee_gwei": 0.021706,
+        "header_base_fee_wei": 21706000,
+        "max_fee_3x_header_gwei": 0.065118,
+        "max_fee_3x_header_wei": 65118000,
+        "native_floor_wei": 400000000000000,
+        "observed_all_in_gas": 32779,
+        "required_balance_floor_plus_cost_wei": 410158408000000,
+        "smoke_cap_minus_cost_wei": 19841592000000,
+        "smoke_cap_wei": 30000000000000,
+        "upper_gas": 120000,
+        "upper_minus_observed_gas": 87221
+      },
+      "status": "PARTIAL"
+    },
+    {
+      "SHA256": [
+        "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "candidate/native_ledger_rebuild.py=8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "candidate/native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "candidate/head_gate.py=5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "candidate/r2_sender.py=98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "candidate/tests/test_native_ledger_rebuild.py=a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88"
+      ],
+      "evidence": "静态路径检查覆盖 source bundle/config SHA、canonical header、nonce/balance、cross-sender 证明、STOP、signer identity 与 sign 前 final gate；readonly 分支返回 signer_factory_called/key_read/sign/send=false。F3 cap 源码为 48 总量、已用 2、剩余 46。可见 SmokeQualification 只定义 2 个 distinct reviewer role，没有 18-key gate 证据；也未读取或验证 18 个 key/资格材料，故该边界未能独立确认。",
+      "file_line": [
+        "candidate/early_smoke.py:225-247",
+        "candidate/early_smoke.py:391-434",
+        "candidate/early_smoke.py:438-498",
+        "candidate/early_smoke.py:553-562",
+        "candidate/early_smoke.py:565-607",
+        "candidate/early_smoke.py:170-209",
+        "candidate/native_ledger_rebuild.py:13-15",
+        "candidate/native_ledger_rebuild.py:57-62",
+        "candidate/tests/test_native_ledger_rebuild.py:119-130"
+      ],
+      "item": "签前边界、只读无 key 与 F3 48-call 上限",
+      "numeric_facts": {
+        "18_key_gate_evidence": "not present in the reviewed safe source/evidence",
+        "F3_calls_already_used": 2,
+        "F3_remaining": 46,
+        "F3_sender_global_cap": 48,
+        "key_files_read": false,
+        "sign_or_send_performed_by_this_review": false,
+        "visible_review_roles": 2
+      },
+      "status": "PARTIAL"
+    }
+  ],
+  "required_review_evidence_rehash": [
+    {
+      "all_match": true,
+      "cited_hashes": [
+        {
+          "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "citation": "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "exists": true,
+          "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "match": true,
+          "resolved_path": "candidate/early_smoke.py"
+        },
+        {
+          "actual_sha256": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+          "citation": "candidate/node-interface-abi-evidence.json=c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+          "exists": true,
+          "expected_sha256": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+          "match": true,
+          "resolved_path": "candidate/node-interface-abi-evidence.json"
+        },
+        {
+          "actual_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "citation": "inputs/rpc-12-eth_call-request.json=74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "exists": true,
+          "expected_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "match": true,
+          "resolved_path": "inputs/rpc-12-eth_call-request.json"
+        },
+        {
+          "actual_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "citation": "inputs/rpc-12-eth_call-response.json=85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "exists": true,
+          "expected_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "match": true,
+          "resolved_path": "inputs/rpc-12-eth_call-response.json"
+        }
+      ],
+      "item": "NodeInterface 字段类型、非负值、selector、96 bytes 与 ABI tuple"
+    },
+    {
+      "all_match": true,
+      "cited_hashes": [
+        {
+          "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "citation": "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "exists": true,
+          "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "match": true,
+          "resolved_path": "candidate/early_smoke.py"
+        },
+        {
+          "actual_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "citation": "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "exists": true,
+          "expected_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "match": true,
+          "resolved_path": "candidate/tests/test_early_smoke.py"
+        },
+        {
+          "actual_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "citation": "candidate/gas-interpretation-evidence.json=9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "exists": true,
+          "expected_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "match": true,
+          "resolved_path": "candidate/gas-interpretation-evidence.json"
+        },
+        {
+          "actual_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "citation": "inputs/rpc-12-eth_call-request.json=74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "exists": true,
+          "expected_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "match": true,
+          "resolved_path": "inputs/rpc-12-eth_call-request.json"
+        },
+        {
+          "actual_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "citation": "inputs/rpc-12-eth_call-response.json=85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "exists": true,
+          "expected_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "match": true,
+          "resolved_path": "inputs/rpc-12-eth_call-response.json"
+        },
+        {
+          "actual_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+          "citation": "inputs/rpc-03-eth_getBlockByNumber-response.json=56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+          "exists": true,
+          "expected_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+          "match": true,
+          "resolved_path": "inputs/rpc-03-eth_getBlockByNumber-response.json"
+        }
+      ],
+      "item": "零 L1 报价条件"
+    },
+    {
+      "all_match": true,
+      "cited_hashes": [
+        {
+          "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "citation": "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "exists": true,
+          "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "match": true,
+          "resolved_path": "candidate/early_smoke.py"
+        },
+        {
+          "actual_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "citation": "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "exists": true,
+          "expected_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "match": true,
+          "resolved_path": "candidate/tests/test_early_smoke.py"
+        },
+        {
+          "actual_sha256": "7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+          "citation": "candidate/tests/test_t361_review_negative.py=7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+          "exists": true,
+          "expected_sha256": "7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+          "match": true,
+          "resolved_path": "candidate/tests/test_t361_review_negative.py"
+        },
+        {
+          "actual_sha256": "52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+          "citation": "commands/t361-negative-extra3/stderr.bin=52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+          "exists": true,
+          "expected_sha256": "52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+          "match": true,
+          "resolved_path": "commands/t361-negative-extra3/stderr.bin"
+        },
+        {
+          "actual_sha256": "151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804",
+          "citation": "inputs/previous-negative-extra3.stderr=151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804",
+          "exists": true,
+          "expected_sha256": "151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804",
+          "match": true,
+          "resolved_path": "inputs/previous-negative-extra3.stderr"
+        }
+      ],
+      "item": "正 L1 的 NI baseFee、零 gas 正估算拒绝与负估算拒绝"
+    },
+    {
+      "all_match": true,
+      "cited_hashes": [
+        {
+          "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "citation": "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "exists": true,
+          "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "match": true,
+          "resolved_path": "candidate/early_smoke.py"
+        },
+        {
+          "actual_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "citation": "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "exists": true,
+          "expected_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "match": true,
+          "resolved_path": "candidate/tests/test_early_smoke.py"
+        },
+        {
+          "actual_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "citation": "candidate/gas-interpretation-evidence.json=9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "exists": true,
+          "expected_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "match": true,
+          "resolved_path": "candidate/gas-interpretation-evidence.json"
+        },
+        {
+          "actual_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+          "citation": "inputs/rpc-11-eth_simulateV1-request.json=1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+          "exists": true,
+          "expected_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+          "match": true,
+          "resolved_path": "inputs/rpc-11-eth_simulateV1-request.json"
+        },
+        {
+          "actual_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+          "citation": "inputs/rpc-11-eth_simulateV1-response.json=799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+          "exists": true,
+          "expected_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+          "match": true,
+          "resolved_path": "inputs/rpc-11-eth_simulateV1-response.json"
+        }
+      ],
+      "item": "eth_simulateV1 intrinsic 计数与每次 calldata 重算"
+    },
+    {
+      "all_match": true,
+      "cited_hashes": [
+        {
+          "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "citation": "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "exists": true,
+          "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "match": true,
+          "resolved_path": "candidate/early_smoke.py"
+        },
+        {
+          "actual_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+          "citation": "candidate/early-smoke-config.json=aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+          "exists": true,
+          "expected_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+          "match": true,
+          "resolved_path": "candidate/early-smoke-config.json"
+        },
+        {
+          "actual_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+          "citation": "candidate/gas-plan.template.json=b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+          "exists": true,
+          "expected_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+          "match": true,
+          "resolved_path": "candidate/gas-plan.template.json"
+        },
+        {
+          "actual_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "citation": "candidate/native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "exists": true,
+          "expected_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "match": true,
+          "resolved_path": "candidate/native_wei.py"
+        },
+        {
+          "actual_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+          "citation": "candidate/runtime-config.json=f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+          "exists": true,
+          "expected_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+          "match": true,
+          "resolved_path": "candidate/runtime-config.json"
+        },
+        {
+          "actual_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+          "citation": "candidate/GAS-REVIEW-REQUEST-T281.json=642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+          "exists": true,
+          "expected_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+          "match": true,
+          "resolved_path": "candidate/GAS-REVIEW-REQUEST-T281.json"
+        }
+      ],
+      "item": "latest header 计费及 120000/156000 与费用上限"
+    },
+    {
+      "all_match": true,
+      "cited_hashes": [
+        {
+          "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "citation": "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "exists": true,
+          "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "match": true,
+          "resolved_path": "candidate/early_smoke.py"
+        },
+        {
+          "actual_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+          "citation": "candidate/native_ledger_rebuild.py=8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+          "exists": true,
+          "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+          "match": true,
+          "resolved_path": "candidate/native_ledger_rebuild.py"
+        },
+        {
+          "actual_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "citation": "candidate/native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "exists": true,
+          "expected_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "match": true,
+          "resolved_path": "candidate/native_wei.py"
+        },
+        {
+          "actual_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+          "citation": "candidate/head_gate.py=5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+          "exists": true,
+          "expected_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+          "match": true,
+          "resolved_path": "candidate/head_gate.py"
+        },
+        {
+          "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+          "citation": "candidate/r2_sender.py=98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+          "exists": true,
+          "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+          "match": true,
+          "resolved_path": "candidate/r2_sender.py"
+        },
+        {
+          "actual_sha256": "a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88",
+          "citation": "candidate/tests/test_native_ledger_rebuild.py=a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88",
+          "exists": true,
+          "expected_sha256": "a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88",
+          "match": true,
+          "resolved_path": "candidate/tests/test_native_ledger_rebuild.py"
+        }
+      ],
+      "item": "签前边界、只读无 key 与 F3 48-call 上限"
+    }
+  ],
+  "reviewer_uuid": "01a14377-3f9a-74e3-b3d6-47268306c798",
+  "schema": "rh-t380-independent-gas-review/v1",
+  "scope_diff": {
+    "added_paths": [
+      "T361-focused.exit",
+      "T361-focused.stderr",
+      "T361-focused.stdout",
+      "T361-freeze.exit",
+      "T361-freeze.stderr",
+      "T361-freeze.stdout",
+      "T361-full-regression.exit",
+      "T361-full-regression.stderr",
+      "T361-full-regression.stdout"
+    ],
+    "candidate_copy_matches": 85,
+    "candidate_manifest_entries": 85,
+    "candidate_manifest_matches": 85,
+    "candidate_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "changed_manifest_paths": [
+      "GAS-REVIEW-REQUEST-T281.json",
+      "early-smoke-config.json",
+      "early_smoke.py",
+      "gas-plan.template.json",
+      "tests/test_early_smoke.py"
+    ],
+    "changed_paths_outside_manifest": [
+      "GAS-REVIEW-REQUEST-T281.json",
+      "SOURCE-MANIFEST-T045-FINAL.json",
+      "early-smoke-config.json",
+      "early_smoke.py",
+      "gas-plan.template.json",
+      "tests/test_early_smoke.py"
+    ],
+    "copy_entries": [
+      {
+        "copy_match": true,
+        "copy_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "path": "ArbExecutorV3.sol",
+        "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+        "path": "GAS-REVIEW-REQUEST-T281.json",
+        "source_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+        "path": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+        "source_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "path": "create_entrypoint.py",
+        "source_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+        "path": "early-smoke-config.json",
+        "source_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "path": "early_smoke.py",
+        "source_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+        "path": "early_smoke_entry.py",
+        "source_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+        "path": "evidence/NodeInterface.sol",
+        "source_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "529655da2f595dd8e75f1ea6be6bf485c145e6f289946ee2bd0c258d7838dd06",
+        "path": "evidence/manifest.json",
+        "source_sha256": "529655da2f595dd8e75f1ea6be6bf485c145e6f289946ee2bd0c258d7838dd06"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "29ca71ef0ecf5c367841ea3eeddd27d458ea8642ec66ce68de4fe7b39b58eb49",
+        "path": "freeze_manifest.py",
+        "source_sha256": "29ca71ef0ecf5c367841ea3eeddd27d458ea8642ec66ce68de4fe7b39b58eb49"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e",
+        "path": "gas-evidence/t266-chain-proofs/MATERIAL-INDEX.json",
+        "source_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "cb48ee3398e2bf37bc214532bcf3dbaaf573d64497dc2abafcb524f2a11db6bd",
+        "path": "gas-evidence/t266-chain-proofs/SOURCE-MANIFEST.json",
+        "source_sha256": "cb48ee3398e2bf37bc214532bcf3dbaaf573d64497dc2abafcb524f2a11db6bd"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "d341b751901b01c991da7a6462f6061e70cfdafca5d8a6242771d80420f5fabb",
+        "path": "gas-evidence/t266-chain-proofs/chain-proof-summary.json",
+        "source_sha256": "d341b751901b01c991da7a6462f6061e70cfdafca5d8a6242771d80420f5fabb"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "c785c57aeafffe204568046975f38cdd798b61dfea5aa5ca17b5d23895870619",
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.command",
+        "source_sha256": "c785c57aeafffe204568046975f38cdd798b61dfea5aa5ca17b5d23895870619"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.exit",
+        "source_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "0c10847b86a5e4bbb57d5fc45afdc6fd3092700ded4aaaafcb03ec6585404a3d",
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.py",
+        "source_sha256": "0c10847b86a5e4bbb57d5fc45afdc6fd3092700ded4aaaafcb03ec6585404a3d"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.stderr",
+        "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "9280439d8a320983a032fa7ad84aad3fb9470be0a598f8513ca4d906f5c5fda9",
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.stdout",
+        "source_sha256": "9280439d8a320983a032fa7ad84aad3fb9470be0a598f8513ca4d906f5c5fda9"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "path": "gas-evidence/t266-chain-proofs/rpc-01-eth_chainId-request.json",
+        "source_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+        "path": "gas-evidence/t266-chain-proofs/rpc-01-eth_chainId-response.json",
+        "source_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b",
+        "path": "gas-evidence/t266-chain-proofs/rpc-02-eth_syncing-request.json",
+        "source_sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149",
+        "path": "gas-evidence/t266-chain-proofs/rpc-02-eth_syncing-response.json",
+        "source_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-request.json",
+        "source_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-response.json",
+        "source_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "b6392e8ed7767eaf698b34ac5f59d6bd0e8a7ff11e3fa27c1e78f8fbd211744e",
+        "path": "gas-evidence/t266-chain-proofs/rpc-04-eth_getCode-request.json",
+        "source_sha256": "b6392e8ed7767eaf698b34ac5f59d6bd0e8a7ff11e3fa27c1e78f8fbd211744e"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+        "path": "gas-evidence/t266-chain-proofs/rpc-04-eth_getCode-response.json",
+        "source_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "5f51c2c925cf53f7013ff7112ebdae9f943d2972453d525708b6972e9d07aaa8",
+        "path": "gas-evidence/t266-chain-proofs/rpc-05-eth_call-request.json",
+        "source_sha256": "5f51c2c925cf53f7013ff7112ebdae9f943d2972453d525708b6972e9d07aaa8"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb",
+        "path": "gas-evidence/t266-chain-proofs/rpc-05-eth_call-response.json",
+        "source_sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "9cf22d4742df3f0da756fca13e8fd339cd31e70e0090988ccbc307dc903080e8",
+        "path": "gas-evidence/t266-chain-proofs/rpc-06-eth_call-request.json",
+        "source_sha256": "9cf22d4742df3f0da756fca13e8fd339cd31e70e0090988ccbc307dc903080e8"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8",
+        "path": "gas-evidence/t266-chain-proofs/rpc-06-eth_call-response.json",
+        "source_sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "0f7dbb61096c939439a4b9a204bc82e7fdde03cbd7b3cc5a18476ef6ee194138",
+        "path": "gas-evidence/t266-chain-proofs/rpc-07-eth_call-request.json",
+        "source_sha256": "0f7dbb61096c939439a4b9a204bc82e7fdde03cbd7b3cc5a18476ef6ee194138"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee",
+        "path": "gas-evidence/t266-chain-proofs/rpc-07-eth_call-response.json",
+        "source_sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "17f68efca97cf7be824d86a7928801e7a4d1055c340c04e336590126356897e1",
+        "path": "gas-evidence/t266-chain-proofs/rpc-08-eth_getStorageAt-request.json",
+        "source_sha256": "17f68efca97cf7be824d86a7928801e7a4d1055c340c04e336590126356897e1"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37",
+        "path": "gas-evidence/t266-chain-proofs/rpc-08-eth_getStorageAt-response.json",
+        "source_sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "7b6f5561955276902e0c0becb8488049ca13fcda944a7808c59f048a3e7bc9f1",
+        "path": "gas-evidence/t266-chain-proofs/rpc-09-eth_getStorageAt-request.json",
+        "source_sha256": "7b6f5561955276902e0c0becb8488049ca13fcda944a7808c59f048a3e7bc9f1"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63",
+        "path": "gas-evidence/t266-chain-proofs/rpc-09-eth_getStorageAt-response.json",
+        "source_sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-request.json",
+        "source_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-response.json",
+        "source_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-request.json",
+        "source_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-response.json",
+        "source_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-request.json",
+        "source_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-response.json",
+        "source_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "08c4db60d9b3fd7c5c637729eed0d226739593ed80d02d941329158558febd79",
+        "path": "gas-evidence/t266-chain-proofs/rpc-13-eth_call-request.json",
+        "source_sha256": "08c4db60d9b3fd7c5c637729eed0d226739593ed80d02d941329158558febd79"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "34e37190d668f651f351ddd1f74dfa8b1205cc407bcb69a3301689721923a7e2",
+        "path": "gas-evidence/t266-chain-proofs/rpc-13-eth_call-response.json",
+        "source_sha256": "34e37190d668f651f351ddd1f74dfa8b1205cc407bcb69a3301689721923a7e2"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "21a2f175e5c27e078b49b21f325c96911418d8d550e1ebc34c275dccdb16b19e",
+        "path": "gas-evidence/t266-chain-proofs/rpc-14-eth_call-request.json",
+        "source_sha256": "21a2f175e5c27e078b49b21f325c96911418d8d550e1ebc34c275dccdb16b19e"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "1d85f72d25e22b0a7b243234afcbf6efa2518d384f063ffbf81cc100e301068d",
+        "path": "gas-evidence/t266-chain-proofs/rpc-14-eth_call-response.json",
+        "source_sha256": "1d85f72d25e22b0a7b243234afcbf6efa2518d384f063ffbf81cc100e301068d"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "11554c875b128536aafc6dbfa3facb3c1144f053794af6ee8e9d796052973c86",
+        "path": "gas-evidence/t266-chain-proofs/rpc-15-eth_getTransactionCount-request.json",
+        "source_sha256": "11554c875b128536aafc6dbfa3facb3c1144f053794af6ee8e9d796052973c86"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "6b36bcd0b0d2d145c2ca23dc0c54c2d72169b4b93e0970f1329a75b79746f4d5",
+        "path": "gas-evidence/t266-chain-proofs/rpc-15-eth_getTransactionCount-response.json",
+        "source_sha256": "6b36bcd0b0d2d145c2ca23dc0c54c2d72169b4b93e0970f1329a75b79746f4d5"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "15ed7947e89492101645f21e199488e1c744189e912c7723ff8108f5b540daf0",
+        "path": "gas-evidence/t266-chain-proofs/rpc-16-eth_getBalance-request.json",
+        "source_sha256": "15ed7947e89492101645f21e199488e1c744189e912c7723ff8108f5b540daf0"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "6eb5104d140efc3900033af7790357c80ef75ee21abf21e39c81f4190b7ffe59",
+        "path": "gas-evidence/t266-chain-proofs/rpc-16-eth_getBalance-response.json",
+        "source_sha256": "6eb5104d140efc3900033af7790357c80ef75ee21abf21e39c81f4190b7ffe59"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "b9aff5c5430e8666d3ad75d8c006ef158abeb0ffa33a33caeb36b0901473cd0a",
+        "path": "gas-evidence/t266-materials/GAS-REVIEW-REQUEST.json",
+        "source_sha256": "b9aff5c5430e8666d3ad75d8c006ef158abeb0ffa33a33caeb36b0901473cd0a"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e",
+        "path": "gas-evidence/t266-materials/MATERIAL-INDEX.json",
+        "source_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "801cfc8c40db5714bb5d3b9debe0ccb7b72f258e180b8282aeec25c5c0ca333a",
+        "path": "gas-evidence/t266-materials/REPORT-CN.md",
+        "source_sha256": "801cfc8c40db5714bb5d3b9debe0ccb7b72f258e180b8282aeec25c5c0ca333a"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "path": "gas-evidence/t266-materials/asset-plan.json",
+        "source_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+        "path": "gas-evidence/t266-materials/create-closeout-archive.json",
+        "source_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+        "path": "gas-evidence/t266-materials/cross-sender-ledger.json",
+        "source_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+        "path": "gas-evidence/t266-materials/deployment-evidence.json",
+        "source_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "5669227b0765f389a8c0bd8c9bb0255817af4a06aa631375080e21b459bf05f9",
+        "path": "gas-evidence/t266-materials/gas-plan.json",
+        "source_sha256": "5669227b0765f389a8c0bd8c9bb0255817af4a06aa631375080e21b459bf05f9"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+        "path": "gas-evidence/t266-materials/gas-relation-evidence.json",
+        "source_sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "5ac66081dbe9c54e3a9922c9033a4fd04875a96b53dbaf09fe428c75b7ef4d94",
+        "path": "gas-evidence/t266-materials/gas-review-template.json",
+        "source_sha256": "5ac66081dbe9c54e3a9922c9033a4fd04875a96b53dbaf09fe428c75b7ef4d94"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "path": "gas-evidence/t269-root-probes/exit.code",
+        "source_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "30fb8479087efe86afd412f5c1a2b3eb358c8ccbb3563e5f5d04ceea913fa5b2",
+        "path": "gas-evidence/t269-root-probes/root-probe.py",
+        "source_sha256": "30fb8479087efe86afd412f5c1a2b3eb358c8ccbb3563e5f5d04ceea913fa5b2"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "path": "gas-evidence/t269-root-probes/stderr.log",
+        "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+        "path": "gas-evidence/t269-root-probes/stdout.json",
+        "source_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+        "path": "gas-evidence/t269-root-probes/summary.json",
+        "source_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+        "path": "gas-interpretation-evidence.json",
+        "source_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+        "path": "gas-plan.template.json",
+        "source_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "path": "head_gate.py",
+        "source_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "path": "initcode.bin",
+        "source_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "path": "native_ledger_rebuild.py",
+        "source_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "path": "native_wei.py",
+        "source_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+        "path": "node-interface-abi-evidence.json",
+        "source_sha256": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "path": "r2_sender.py",
+        "source_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+        "path": "runtime-config.json",
+        "source_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "path": "runtime.bin",
+        "source_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "8e7720d731f9249075feaabb787f2f169e6313f779237ffe2537cd6b72429731",
+        "path": "storage-layout.json",
+        "source_sha256": "8e7720d731f9249075feaabb787f2f169e6313f779237ffe2537cd6b72429731"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "path": "tests/test_early_smoke.py",
+        "source_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "c3383e11e46aa73b95e7de7e79e97221793a45c3f653546e6ba60726bef1304c",
+        "path": "tests/test_head_gate.py",
+        "source_sha256": "c3383e11e46aa73b95e7de7e79e97221793a45c3f653546e6ba60726bef1304c"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "a8fa5c1c2748c9713b72c3e3be2b11417e4929c48963beabab6ac476050da0d7",
+        "path": "tests/test_historical_rebuild.py",
+        "source_sha256": "a8fa5c1c2748c9713b72c3e3be2b11417e4929c48963beabab6ac476050da0d7"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88",
+        "path": "tests/test_native_ledger_rebuild.py",
+        "source_sha256": "a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "ba1ddeaa235db1f6b58965d14ff4a159ece854acf91a3a0f9af279a96841a4f3",
+        "path": "tests/test_t036_four_fix.py",
+        "source_sha256": "ba1ddeaa235db1f6b58965d14ff4a159ece854acf91a3a0f9af279a96841a4f3"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "ae44cc4e318f213c8a51ed28481066be5aaf7c9d77e468862046ccc5855185c0",
+        "path": "tests/test_t148_qualification.py",
+        "source_sha256": "ae44cc4e318f213c8a51ed28481066be5aaf7c9d77e468862046ccc5855185c0"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "d1c5cce3dff053a7ff7570d568df5128d4258f8def48cbae938eb2cd14867148",
+        "path": "tests/test_t178_recorded_replay.py",
+        "source_sha256": "d1c5cce3dff053a7ff7570d568df5128d4258f8def48cbae938eb2cd14867148"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "086cdb7ee703f66a6a7e1eb942b5fa8707638c3d68669dce96119b647f423c89",
+        "path": "tests/test_t197_cli_trust_root.py",
+        "source_sha256": "086cdb7ee703f66a6a7e1eb942b5fa8707638c3d68669dce96119b647f423c89"
+      },
+      {
+        "copy_match": true,
+        "copy_sha256": "71e6e286215398cbdba9f3d186102e8e2e5aee0e7220af574e0af6026abdf81c",
+        "path": "tests/test_t238_authorized_fixes.py",
+        "source_sha256": "71e6e286215398cbdba9f3d186102e8e2e5aee0e7220af574e0af6026abdf81c"
+      }
+    ],
+    "deleted_paths": [],
+    "explicit_pins": [
+      {
+        "baseline_sha256": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa",
+        "candidate_matches": true,
+        "candidate_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "expected_candidate_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "path": "early_smoke.py",
+        "unchanged_from_baseline": false
+      },
+      {
+        "baseline_sha256": "3beadd17850311782fbbee4e7d6ebe6f23e477cce2a28d93641f44054be4535e",
+        "candidate_matches": true,
+        "candidate_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "expected_candidate_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "path": "tests/test_early_smoke.py",
+        "unchanged_from_baseline": false
+      },
+      {
+        "baseline_sha256": "5702cda1f8305717359721952337e70d225935a1c52ee3864b18461d08c25265",
+        "candidate_matches": true,
+        "candidate_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+        "expected_candidate_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+        "path": "SOURCE-MANIFEST-T045-FINAL.json",
+        "unchanged_from_baseline": false
+      },
+      {
+        "baseline_sha256": "f9879c2d10dd34a9d9bc404059fd5894fc014161b0f4e13c7f4b79e2d6503e86",
+        "candidate_matches": true,
+        "candidate_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+        "expected_candidate_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+        "path": "GAS-REVIEW-REQUEST-T281.json",
+        "unchanged_from_baseline": false
+      },
+      {
+        "baseline_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "candidate_matches": true,
+        "candidate_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "expected_candidate_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "path": "native_wei.py",
+        "unchanged_from_baseline": true
+      },
+      {
+        "baseline_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "candidate_matches": true,
+        "candidate_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "expected_candidate_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "path": "native_ledger_rebuild.py",
+        "unchanged_from_baseline": true
+      },
+      {
+        "baseline_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "candidate_matches": true,
+        "candidate_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "expected_candidate_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "path": "r2_sender.py",
+        "unchanged_from_baseline": true
+      },
+      {
+        "baseline_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "candidate_matches": true,
+        "candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "expected_candidate_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "path": "create_entrypoint.py",
+        "unchanged_from_baseline": true
+      },
+      {
+        "baseline_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "candidate_matches": true,
+        "candidate_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "expected_candidate_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "path": "runtime.bin",
+        "unchanged_from_baseline": true
+      }
+    ],
+    "source_entries": [
+      {
+        "actual_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "actual_size_bytes": 16633,
+        "expected_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+        "manifest_match": true,
+        "path": "ArbExecutorV3.sol"
+      },
+      {
+        "actual_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+        "actual_size_bytes": 2453,
+        "expected_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+        "manifest_match": true,
+        "path": "GAS-REVIEW-REQUEST-T281.json"
+      },
+      {
+        "actual_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+        "actual_size_bytes": 2104,
+        "expected_sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+        "manifest_match": true,
+        "path": "REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md"
+      },
+      {
+        "actual_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "actual_size_bytes": 45076,
+        "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+        "manifest_match": true,
+        "path": "create_entrypoint.py"
+      },
+      {
+        "actual_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+        "actual_size_bytes": 2264,
+        "expected_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+        "manifest_match": true,
+        "path": "early-smoke-config.json"
+      },
+      {
+        "actual_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "actual_size_bytes": 69590,
+        "expected_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+        "manifest_match": true,
+        "path": "early_smoke.py"
+      },
+      {
+        "actual_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+        "actual_size_bytes": 108,
+        "expected_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+        "manifest_match": true,
+        "path": "early_smoke_entry.py"
+      },
+      {
+        "actual_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+        "actual_size_bytes": 7855,
+        "expected_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+        "manifest_match": true,
+        "path": "evidence/NodeInterface.sol"
+      },
+      {
+        "actual_sha256": "529655da2f595dd8e75f1ea6be6bf485c145e6f289946ee2bd0c258d7838dd06",
+        "actual_size_bytes": 1055,
+        "expected_sha256": "529655da2f595dd8e75f1ea6be6bf485c145e6f289946ee2bd0c258d7838dd06",
+        "manifest_match": true,
+        "path": "evidence/manifest.json"
+      },
+      {
+        "actual_sha256": "29ca71ef0ecf5c367841ea3eeddd27d458ea8642ec66ce68de4fe7b39b58eb49",
+        "actual_size_bytes": 4009,
+        "expected_sha256": "29ca71ef0ecf5c367841ea3eeddd27d458ea8642ec66ce68de4fe7b39b58eb49",
+        "manifest_match": true,
+        "path": "freeze_manifest.py"
+      },
+      {
+        "actual_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e",
+        "actual_size_bytes": 4406,
+        "expected_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/MATERIAL-INDEX.json"
+      },
+      {
+        "actual_sha256": "cb48ee3398e2bf37bc214532bcf3dbaaf573d64497dc2abafcb524f2a11db6bd",
+        "actual_size_bytes": 8477,
+        "expected_sha256": "cb48ee3398e2bf37bc214532bcf3dbaaf573d64497dc2abafcb524f2a11db6bd",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/SOURCE-MANIFEST.json"
+      },
+      {
+        "actual_sha256": "d341b751901b01c991da7a6462f6061e70cfdafca5d8a6242771d80420f5fabb",
+        "actual_size_bytes": 9158,
+        "expected_sha256": "d341b751901b01c991da7a6462f6061e70cfdafca5d8a6242771d80420f5fabb",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/chain-proof-summary.json"
+      },
+      {
+        "actual_sha256": "c785c57aeafffe204568046975f38cdd798b61dfea5aa5ca17b5d23895870619",
+        "actual_size_bytes": 162,
+        "expected_sha256": "c785c57aeafffe204568046975f38cdd798b61dfea5aa5ca17b5d23895870619",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.command"
+      },
+      {
+        "actual_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "actual_size_bytes": 2,
+        "expected_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.exit"
+      },
+      {
+        "actual_sha256": "0c10847b86a5e4bbb57d5fc45afdc6fd3092700ded4aaaafcb03ec6585404a3d",
+        "actual_size_bytes": 7059,
+        "expected_sha256": "0c10847b86a5e4bbb57d5fc45afdc6fd3092700ded4aaaafcb03ec6585404a3d",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.py"
+      },
+      {
+        "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "actual_size_bytes": 0,
+        "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.stderr"
+      },
+      {
+        "actual_sha256": "9280439d8a320983a032fa7ad84aad3fb9470be0a598f8513ca4d906f5c5fda9",
+        "actual_size_bytes": 2945,
+        "expected_sha256": "9280439d8a320983a032fa7ad84aad3fb9470be0a598f8513ca4d906f5c5fda9",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/offline-verification.stdout"
+      },
+      {
+        "actual_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "actual_size_bytes": 59,
+        "expected_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-01-eth_chainId-request.json"
+      },
+      {
+        "actual_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+        "actual_size_bytes": 42,
+        "expected_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-01-eth_chainId-response.json"
+      },
+      {
+        "actual_sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b",
+        "actual_size_bytes": 59,
+        "expected_sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-02-eth_syncing-request.json"
+      },
+      {
+        "actual_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149",
+        "actual_size_bytes": 39,
+        "expected_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-02-eth_syncing-response.json"
+      },
+      {
+        "actual_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "actual_size_bytes": 82,
+        "expected_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-request.json"
+      },
+      {
+        "actual_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "actual_size_bytes": 1889,
+        "expected_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-03-eth_getBlockByNumber-response.json"
+      },
+      {
+        "actual_sha256": "b6392e8ed7767eaf698b34ac5f59d6bd0e8a7ff11e3fa27c1e78f8fbd211744e",
+        "actual_size_bytes": 115,
+        "expected_sha256": "b6392e8ed7767eaf698b34ac5f59d6bd0e8a7ff11e3fa27c1e78f8fbd211744e",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-04-eth_getCode-request.json"
+      },
+      {
+        "actual_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+        "actual_size_bytes": 28500,
+        "expected_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-04-eth_getCode-response.json"
+      },
+      {
+        "actual_sha256": "5f51c2c925cf53f7013ff7112ebdae9f943d2972453d525708b6972e9d07aaa8",
+        "actual_size_bytes": 139,
+        "expected_sha256": "5f51c2c925cf53f7013ff7112ebdae9f943d2972453d525708b6972e9d07aaa8",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-05-eth_call-request.json"
+      },
+      {
+        "actual_sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb",
+        "actual_size_bytes": 102,
+        "expected_sha256": "4f3df7e548dbeb9543a031d0a22eff9c5ad41c7edea22fe7724efe81e2bbdedb",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-05-eth_call-response.json"
+      },
+      {
+        "actual_sha256": "9cf22d4742df3f0da756fca13e8fd339cd31e70e0090988ccbc307dc903080e8",
+        "actual_size_bytes": 139,
+        "expected_sha256": "9cf22d4742df3f0da756fca13e8fd339cd31e70e0090988ccbc307dc903080e8",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-06-eth_call-request.json"
+      },
+      {
+        "actual_sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8",
+        "actual_size_bytes": 102,
+        "expected_sha256": "81c54e2eaf85cc2c516692c5443de9d0476e6e399fedfe050fe1fa3a79e82ff8",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-06-eth_call-response.json"
+      },
+      {
+        "actual_sha256": "0f7dbb61096c939439a4b9a204bc82e7fdde03cbd7b3cc5a18476ef6ee194138",
+        "actual_size_bytes": 139,
+        "expected_sha256": "0f7dbb61096c939439a4b9a204bc82e7fdde03cbd7b3cc5a18476ef6ee194138",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-07-eth_call-request.json"
+      },
+      {
+        "actual_sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee",
+        "actual_size_bytes": 102,
+        "expected_sha256": "b0371eaa0ff40225ffb3b00e15536543d484fe217147d0180528e7cacc5768ee",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-07-eth_call-response.json"
+      },
+      {
+        "actual_sha256": "17f68efca97cf7be824d86a7928801e7a4d1055c340c04e336590126356897e1",
+        "actual_size_bytes": 126,
+        "expected_sha256": "17f68efca97cf7be824d86a7928801e7a4d1055c340c04e336590126356897e1",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-08-eth_getStorageAt-request.json"
+      },
+      {
+        "actual_sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37",
+        "actual_size_bytes": 102,
+        "expected_sha256": "fdc2e9196de6f87c718dcb675994093ef8f7324cde640d95b51463a8e0473e37",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-08-eth_getStorageAt-response.json"
+      },
+      {
+        "actual_sha256": "7b6f5561955276902e0c0becb8488049ca13fcda944a7808c59f048a3e7bc9f1",
+        "actual_size_bytes": 126,
+        "expected_sha256": "7b6f5561955276902e0c0becb8488049ca13fcda944a7808c59f048a3e7bc9f1",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-09-eth_getStorageAt-request.json"
+      },
+      {
+        "actual_sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63",
+        "actual_size_bytes": 102,
+        "expected_sha256": "f1979908572ccf24f73487672eb8378000a37e073f4ca24edf23d38de0a18b63",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-09-eth_getStorageAt-response.json"
+      },
+      {
+        "actual_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "actual_size_bytes": 725,
+        "expected_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-request.json"
+      },
+      {
+        "actual_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "actual_size_bytes": 302,
+        "expected_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-10-eth_estimateGas-response.json"
+      },
+      {
+        "actual_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "actual_size_bytes": 777,
+        "expected_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-request.json"
+      },
+      {
+        "actual_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "actual_size_bytes": 2268,
+        "expected_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-11-eth_simulateV1-response.json"
+      },
+      {
+        "actual_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "actual_size_bytes": 972,
+        "expected_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-request.json"
+      },
+      {
+        "actual_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "actual_size_bytes": 231,
+        "expected_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-12-eth_call-response.json"
+      },
+      {
+        "actual_sha256": "08c4db60d9b3fd7c5c637729eed0d226739593ed80d02d941329158558febd79",
+        "actual_size_bytes": 204,
+        "expected_sha256": "08c4db60d9b3fd7c5c637729eed0d226739593ed80d02d941329158558febd79",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-13-eth_call-request.json"
+      },
+      {
+        "actual_sha256": "34e37190d668f651f351ddd1f74dfa8b1205cc407bcb69a3301689721923a7e2",
+        "actual_size_bytes": 103,
+        "expected_sha256": "34e37190d668f651f351ddd1f74dfa8b1205cc407bcb69a3301689721923a7e2",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-13-eth_call-response.json"
+      },
+      {
+        "actual_sha256": "21a2f175e5c27e078b49b21f325c96911418d8d550e1ebc34c275dccdb16b19e",
+        "actual_size_bytes": 268,
+        "expected_sha256": "21a2f175e5c27e078b49b21f325c96911418d8d550e1ebc34c275dccdb16b19e",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-14-eth_call-request.json"
+      },
+      {
+        "actual_sha256": "1d85f72d25e22b0a7b243234afcbf6efa2518d384f063ffbf81cc100e301068d",
+        "actual_size_bytes": 103,
+        "expected_sha256": "1d85f72d25e22b0a7b243234afcbf6efa2518d384f063ffbf81cc100e301068d",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-14-eth_call-response.json"
+      },
+      {
+        "actual_sha256": "11554c875b128536aafc6dbfa3facb3c1144f053794af6ee8e9d796052973c86",
+        "actual_size_bytes": 128,
+        "expected_sha256": "11554c875b128536aafc6dbfa3facb3c1144f053794af6ee8e9d796052973c86",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-15-eth_getTransactionCount-request.json"
+      },
+      {
+        "actual_sha256": "6b36bcd0b0d2d145c2ca23dc0c54c2d72169b4b93e0970f1329a75b79746f4d5",
+        "actual_size_bytes": 42,
+        "expected_sha256": "6b36bcd0b0d2d145c2ca23dc0c54c2d72169b4b93e0970f1329a75b79746f4d5",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-15-eth_getTransactionCount-response.json"
+      },
+      {
+        "actual_sha256": "15ed7947e89492101645f21e199488e1c744189e912c7723ff8108f5b540daf0",
+        "actual_size_bytes": 119,
+        "expected_sha256": "15ed7947e89492101645f21e199488e1c744189e912c7723ff8108f5b540daf0",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-16-eth_getBalance-request.json"
+      },
+      {
+        "actual_sha256": "6eb5104d140efc3900033af7790357c80ef75ee21abf21e39c81f4190b7ffe59",
+        "actual_size_bytes": 52,
+        "expected_sha256": "6eb5104d140efc3900033af7790357c80ef75ee21abf21e39c81f4190b7ffe59",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-chain-proofs/rpc-16-eth_getBalance-response.json"
+      },
+      {
+        "actual_sha256": "b9aff5c5430e8666d3ad75d8c006ef158abeb0ffa33a33caeb36b0901473cd0a",
+        "actual_size_bytes": 2195,
+        "expected_sha256": "b9aff5c5430e8666d3ad75d8c006ef158abeb0ffa33a33caeb36b0901473cd0a",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/GAS-REVIEW-REQUEST.json"
+      },
+      {
+        "actual_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e",
+        "actual_size_bytes": 4406,
+        "expected_sha256": "2390ae84642edb61a3e4f431a85931b4dd4ad04df4a0a9aeba135b6aab0b435e",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/MATERIAL-INDEX.json"
+      },
+      {
+        "actual_sha256": "801cfc8c40db5714bb5d3b9debe0ccb7b72f258e180b8282aeec25c5c0ca333a",
+        "actual_size_bytes": 23081,
+        "expected_sha256": "801cfc8c40db5714bb5d3b9debe0ccb7b72f258e180b8282aeec25c5c0ca333a",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/REPORT-CN.md"
+      },
+      {
+        "actual_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "actual_size_bytes": 310,
+        "expected_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/asset-plan.json"
+      },
+      {
+        "actual_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+        "actual_size_bytes": 1581,
+        "expected_sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/create-closeout-archive.json"
+      },
+      {
+        "actual_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+        "actual_size_bytes": 538,
+        "expected_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/cross-sender-ledger.json"
+      },
+      {
+        "actual_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+        "actual_size_bytes": 544,
+        "expected_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/deployment-evidence.json"
+      },
+      {
+        "actual_sha256": "5669227b0765f389a8c0bd8c9bb0255817af4a06aa631375080e21b459bf05f9",
+        "actual_size_bytes": 1151,
+        "expected_sha256": "5669227b0765f389a8c0bd8c9bb0255817af4a06aa631375080e21b459bf05f9",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/gas-plan.json"
+      },
+      {
+        "actual_sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+        "actual_size_bytes": 1490,
+        "expected_sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/gas-relation-evidence.json"
+      },
+      {
+        "actual_sha256": "5ac66081dbe9c54e3a9922c9033a4fd04875a96b53dbaf09fe428c75b7ef4d94",
+        "actual_size_bytes": 1271,
+        "expected_sha256": "5ac66081dbe9c54e3a9922c9033a4fd04875a96b53dbaf09fe428c75b7ef4d94",
+        "manifest_match": true,
+        "path": "gas-evidence/t266-materials/gas-review-template.json"
+      },
+      {
+        "actual_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "actual_size_bytes": 2,
+        "expected_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+        "manifest_match": true,
+        "path": "gas-evidence/t269-root-probes/exit.code"
+      },
+      {
+        "actual_sha256": "30fb8479087efe86afd412f5c1a2b3eb358c8ccbb3563e5f5d04ceea913fa5b2",
+        "actual_size_bytes": 2612,
+        "expected_sha256": "30fb8479087efe86afd412f5c1a2b3eb358c8ccbb3563e5f5d04ceea913fa5b2",
+        "manifest_match": true,
+        "path": "gas-evidence/t269-root-probes/root-probe.py"
+      },
+      {
+        "actual_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "actual_size_bytes": 0,
+        "expected_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "manifest_match": true,
+        "path": "gas-evidence/t269-root-probes/stderr.log"
+      },
+      {
+        "actual_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+        "actual_size_bytes": 12468,
+        "expected_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+        "manifest_match": true,
+        "path": "gas-evidence/t269-root-probes/stdout.json"
+      },
+      {
+        "actual_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+        "actual_size_bytes": 362,
+        "expected_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+        "manifest_match": true,
+        "path": "gas-evidence/t269-root-probes/summary.json"
+      },
+      {
+        "actual_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+        "actual_size_bytes": 2516,
+        "expected_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+        "manifest_match": true,
+        "path": "gas-interpretation-evidence.json"
+      },
+      {
+        "actual_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+        "actual_size_bytes": 1149,
+        "expected_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+        "manifest_match": true,
+        "path": "gas-plan.template.json"
+      },
+      {
+        "actual_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "actual_size_bytes": 10652,
+        "expected_sha256": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+        "manifest_match": true,
+        "path": "head_gate.py"
+      },
+      {
+        "actual_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "actual_size_bytes": 14533,
+        "expected_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+        "manifest_match": true,
+        "path": "initcode.bin"
+      },
+      {
+        "actual_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "actual_size_bytes": 19312,
+        "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+        "manifest_match": true,
+        "path": "native_ledger_rebuild.py"
+      },
+      {
+        "actual_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "actual_size_bytes": 24170,
+        "expected_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+        "manifest_match": true,
+        "path": "native_wei.py"
+      },
+      {
+        "actual_sha256": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+        "actual_size_bytes": 759,
+        "expected_sha256": "c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+        "manifest_match": true,
+        "path": "node-interface-abi-evidence.json"
+      },
+      {
+        "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "actual_size_bytes": 25026,
+        "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+        "manifest_match": true,
+        "path": "r2_sender.py"
+      },
+      {
+        "actual_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+        "actual_size_bytes": 1501,
+        "expected_sha256": "f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+        "manifest_match": true,
+        "path": "runtime-config.json"
+      },
+      {
+        "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "actual_size_bytes": 14231,
+        "expected_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "manifest_match": true,
+        "path": "runtime.bin"
+      },
+      {
+        "actual_sha256": "8e7720d731f9249075feaabb787f2f169e6313f779237ffe2537cd6b72429731",
+        "actual_size_bytes": 30508,
+        "expected_sha256": "8e7720d731f9249075feaabb787f2f169e6313f779237ffe2537cd6b72429731",
+        "manifest_match": true,
+        "path": "storage-layout.json"
+      },
+      {
+        "actual_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "actual_size_bytes": 40426,
+        "expected_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+        "manifest_match": true,
+        "path": "tests/test_early_smoke.py"
+      },
+      {
+        "actual_sha256": "c3383e11e46aa73b95e7de7e79e97221793a45c3f653546e6ba60726bef1304c",
+        "actual_size_bytes": 18450,
+        "expected_sha256": "c3383e11e46aa73b95e7de7e79e97221793a45c3f653546e6ba60726bef1304c",
+        "manifest_match": true,
+        "path": "tests/test_head_gate.py"
+      },
+      {
+        "actual_sha256": "a8fa5c1c2748c9713b72c3e3be2b11417e4929c48963beabab6ac476050da0d7",
+        "actual_size_bytes": 10545,
+        "expected_sha256": "a8fa5c1c2748c9713b72c3e3be2b11417e4929c48963beabab6ac476050da0d7",
+        "manifest_match": true,
+        "path": "tests/test_historical_rebuild.py"
+      },
+      {
+        "actual_sha256": "a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88",
+        "actual_size_bytes": 22580,
+        "expected_sha256": "a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88",
+        "manifest_match": true,
+        "path": "tests/test_native_ledger_rebuild.py"
+      },
+      {
+        "actual_sha256": "ba1ddeaa235db1f6b58965d14ff4a159ece854acf91a3a0f9af279a96841a4f3",
+        "actual_size_bytes": 4752,
+        "expected_sha256": "ba1ddeaa235db1f6b58965d14ff4a159ece854acf91a3a0f9af279a96841a4f3",
+        "manifest_match": true,
+        "path": "tests/test_t036_four_fix.py"
+      },
+      {
+        "actual_sha256": "ae44cc4e318f213c8a51ed28481066be5aaf7c9d77e468862046ccc5855185c0",
+        "actual_size_bytes": 33198,
+        "expected_sha256": "ae44cc4e318f213c8a51ed28481066be5aaf7c9d77e468862046ccc5855185c0",
+        "manifest_match": true,
+        "path": "tests/test_t148_qualification.py"
+      },
+      {
+        "actual_sha256": "d1c5cce3dff053a7ff7570d568df5128d4258f8def48cbae938eb2cd14867148",
+        "actual_size_bytes": 8895,
+        "expected_sha256": "d1c5cce3dff053a7ff7570d568df5128d4258f8def48cbae938eb2cd14867148",
+        "manifest_match": true,
+        "path": "tests/test_t178_recorded_replay.py"
+      },
+      {
+        "actual_sha256": "086cdb7ee703f66a6a7e1eb942b5fa8707638c3d68669dce96119b647f423c89",
+        "actual_size_bytes": 5696,
+        "expected_sha256": "086cdb7ee703f66a6a7e1eb942b5fa8707638c3d68669dce96119b647f423c89",
+        "manifest_match": true,
+        "path": "tests/test_t197_cli_trust_root.py"
+      },
+      {
+        "actual_sha256": "71e6e286215398cbdba9f3d186102e8e2e5aee0e7220af574e0af6026abdf81c",
+        "actual_size_bytes": 5248,
+        "expected_sha256": "71e6e286215398cbdba9f3d186102e8e2e5aee0e7220af574e0af6026abdf81c",
+        "manifest_match": true,
+        "path": "tests/test_t238_authorized_fixes.py"
+      }
+    ],
+    "t281_narrow_diff_identical": true,
+    "t281_narrow_diff_sha256_baseline": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475",
+    "t281_narrow_diff_sha256_candidate": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475"
+  },
+  "scope_unexplained_paths": [],
+  "source_manifest": {
+    "copy_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "copy_matches": 85,
+    "entries": 85,
+    "expected_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "original_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "original_matches": 85
+  },
+  "test_commands": {
+    "full-unittest": {
+      "errors": 8,
+      "n": 112,
+      "peak_child_rss_kib": 44512,
+      "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+      "returncode": 1,
+      "stderr_sha256": "e91a1d0b5330652972cc10ac05bad158e4562cd893fcd5e51206354a48718ba3",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_process_pid": 39524
+    },
+    "full-unittest-r2": {
+      "errors": 7,
+      "n": 112,
+      "peak_child_rss_kib": 44336,
+      "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+      "returncode": 1,
+      "stderr_sha256": "9804ca760a4d519e74f9704ae774dc82604446c13531d429d30d699d34bddda0",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_process_pid": 42524
+    },
+    "t281-gas-focused": {
+      "errors": 0,
+      "n": 7,
+      "peak_child_rss_kib": 42544,
+      "requested_command": "PYTHONPATH=.:tests python3 -m unittest test_early_smoke.T281ZeroL1AndIntrinsicTests -v",
+      "returncode": 0,
+      "stderr_sha256": "53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_process_pid": 43494
+    },
+    "t361-negative-extra3": {
+      "errors": 0,
+      "n": 11,
+      "peak_child_rss_kib": 42416,
+      "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests -p test_t361_review_negative.py -v",
+      "returncode": 0,
+      "stderr_sha256": "52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "test_process_pid": 43658
+    }
+  },
+  "verdict": "REJECT"
+}

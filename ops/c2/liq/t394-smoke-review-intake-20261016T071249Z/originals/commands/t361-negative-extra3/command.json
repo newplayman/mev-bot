@@ -1,0 +1,70 @@
+{
+  "argv": [
+    "/usr/bin/sandbox-exec",
+    "-f",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/network-deny.sb",
+    "/usr/bin/nice",
+    "-n",
+    "10",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests",
+    "-p",
+    "test_t361_review_negative.py",
+    "-v"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate",
+  "environment_keys": [
+    "CARGO_TARGET_DIR",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_TERMINAL_PROMPT",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "PATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONPATH",
+    "TMPDIR"
+  ],
+  "environment_values": {
+    "CARGO_TARGET_DIR": "/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target-liq",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_TERMINAL_PROMPT": "0",
+    "HOME": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/empty-home",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": ".:tests:/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/extra-tests",
+    "TMPDIR": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/tmp"
+  },
+  "finished_utc": "2026-10-16T06:43:05.314834+00:00",
+  "name": "t361-negative-extra3",
+  "peak_child_rss_bytes": 43433984,
+  "peak_child_rss_kib": 42416,
+  "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests -p test_t361_review_negative.py -v",
+  "returncode": 0,
+  "sampled_safe_ps": [
+    {
+      "pid": 43658,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "43658 R    /usr/bin/sandbox   3968 Fri Oct 16 14:43:05 2026    \n",
+      "utc": "2026-10-16T06:43:05.101496+00:00"
+    },
+    {
+      "pid": 43658,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "43658 RN   /Library/Framewo  39360 Fri Oct 16 14:43:05 2026    \n",
+      "utc": "2026-10-16T06:43:05.209580+00:00"
+    }
+  ],
+  "socket_policy": "sandbox-exec deny network-inbound and network-outbound",
+  "started_utc": "2026-10-16T06:43:05.096255+00:00",
+  "stderr_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/commands/t361-negative-extra3/stderr.bin",
+  "stdout_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/commands/t361-negative-extra3/stdout.bin",
+  "test_process_pid": 43658
+}

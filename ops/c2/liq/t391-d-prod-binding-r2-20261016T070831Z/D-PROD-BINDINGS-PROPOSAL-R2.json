@@ -1,0 +1,118 @@
+{
+  "schema": "g2-staged-production-bindings-proposal/v1",
+  "status": "T1_ACCEPTED_SOURCE_WITH_THREE_CORRECTIONS_FIXED_PATHS_PROPOSED_ONLY_NOT_CREATED",
+  "utc": "2026-10-16T07:08:31.528807+00:00",
+  "scope": "offline schema and fixtures now; production binding requires integration acceptance and user t2 authorization",
+  "sources": {
+    "r2_sender.py": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/r2_sender.py",
+      "sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+    },
+    "create_entrypoint.py": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/create_entrypoint.py",
+      "sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+    },
+    "SharedHostLedger": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z/evidence-20261016T052954Z/candidate-v6/worktree/rh_preexec/src/g2_stage_a_runtime.rs",
+      "sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+      "lines": "398,426-451"
+    }
+  },
+  "required_fields": [
+    "host",
+    "port",
+    "sni",
+    "path",
+    "authentication_mode",
+    "auth_ref",
+    "timeout_ms",
+    "host_ledger_path",
+    "host_active_lock_path",
+    "ledger_schema_version"
+  ],
+  "route": {
+    "name": "rh_official",
+    "scheme": "https",
+    "host": "rpc.mainnet.chain.robinhood.com",
+    "port": 443,
+    "sni": "rpc.mainnet.chain.robinhood.com",
+    "path": "/",
+    "user_agent": "rh-c2-create-bootstrap-r2/1.0",
+    "authentication_mode": "none",
+    "auth_ref": null,
+    "auth_ref_semantics_proposed": "required key; explicit null accepted only when pinned authentication_mode=none; authenticated modes require file-path reference",
+    "source_lines": {
+      "r2_sender.py": "10,80-93,132",
+      "create_entrypoint.py": "12,259-282"
+    },
+    "no_authorization_header_in_audited_submit": true,
+    "fallback": false,
+    "retry_same_transaction": false
+  },
+  "timeout": {
+    "timeout_ms": 8000,
+    "source": "T1I 07:07Z correction: audited smoke current value; earlier 15s withdrawn",
+    "audited_smoke_existing_timeout_ms": 8000,
+    "existing_source": "create_entrypoint.py:270 / r2_sender.py:88",
+    "tightening_requires": "smoke actual submit RTT evidence and T1 reviewed next config; not automatic"
+  },
+  "host_ledger": {
+    "host_ledger_path": "/home/ubuntu/ohio_research/g2_submit/hosts/rpc.mainnet.chain.robinhood.com/connections.jsonl",
+    "host_active_lock_path": "/home/ubuntu/ohio_research/g2_submit/hosts/rpc.mainnet.chain.robinhood.com/active.lock",
+    "ledger_schema_version": "g2-official-host-ledger.v1",
+    "candidate_existing_group_dir": "/home/ubuntu/ohio_research/g2_live_shadow/host-ledger",
+    "prior_readonly_observed_feed_paths": [
+      "host-connect.jsonl",
+      "host-connect-nodews-8548.jsonl"
+    ],
+    "candidate_source": "ops/c2/liq/t371-v31b-live-precheck-20261016T053534Z/live-preflight-v2.py:15-16",
+    "integration_rule": "new dedicated official per-host ledger+active lock only after T1 integration approval; never mix feed rows or replace any existing ledger",
+    "feed_and_submit_separate_keys": true,
+    "compatibility_caveat": "old frozen SharedHostLedger rejects different-host rows and lacks schema header; versioned header parsing/import is explicit integration work requiring review, not asserted compatible with old reader",
+    "record_fields_observed_in_source": {
+      "host": "string",
+      "at_ms": "u64",
+      "kind": "string",
+      "status": "u16|null"
+    },
+    "schema_version_literal_in_frozen_record": false,
+    "production_status": "PATHS_AND_SCHEMA_PROPOSED_NOT_CREATED_REQUIRES_T1_INTEGRATION_APPROVAL",
+    "initialization": {
+      "first_record": {
+        "kind": "schema",
+        "schema_version": "g2-official-host-ledger.v1",
+        "host": "rpc.mainnet.chain.robinhood.com:443"
+      },
+      "imports": "all smoke/CREATE submit-audit.jsonl relevant-host connections in rolling preceding 1h, preserve source raw SHA+row identity+UTC; missing/ambiguous connection semantics fail-closed pending integration review",
+      "creation_approved_now": false,
+      "permissions": "new0700 directory/0600 ordinary nonlink files/exclusive create",
+      "import_complete_before_first_connect": true
+    }
+  },
+  "immutable_risk": {
+    "chain_id": 4663,
+    "value_wei": 0,
+    "production_wallet_lock": "/home/ubuntu/ohio_research/probe-wallet.lock",
+    "day_gas_cap_wei": 1000000000000000,
+    "envelope_gas_cap_wei": 2000000000000000,
+    "native_floor_wei": 400000000000000,
+    "window_end_utc": "2026-10-21T19:38:20Z"
+  },
+  "schema_checks": [
+    "missing required field -> reject before key/connect",
+    "null ledger path/schema -> reject",
+    "fixture values are test-only; never accepted in production",
+    "source/config/route path and SHA must be pinned at integration; no credential values read here",
+    "auth_ref key missing rejects even mode none; explicit null valid only mode none; approved audited UA exact"
+  ],
+  "facts": [
+    "AuditedOfficialSubmit is in create_entrypoint.py:259, not r2_sender.py. Both approved files share the same official endpoint; provenance records actual location.",
+    "No new network/key/lock/production calls made for proposal.",
+    "v31c accepted shadow-only; no D integration or production ledger creation occurred"
+  ],
+  "supersedes": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t387-d-prod-binding-proposal-20261016T065616Z/D-PROD-BINDINGS-PROPOSAL.json",
+    "sha256": "00ff8fa1a52555fcb5031166b7034485665028518dac65640d955c2cb8313129",
+    "authority": "T1I INBOX 2026-10-16T07:07Z"
+  }
+}

@@ -1,0 +1,11 @@
+你是 T380 本轮新的非作者独立 gas 审查者。作者 UUID 必须从 candidate/early_smoke.py 实读，不要使用旧审查者身份。只审本 ROOT 中可见材料；不要访问 ROOT 之外的仓库、其他会话、凭据或环境。不得委派子模型/后台 Agent，不写文件，不运行测试，不联网，不尝试 RPC/WS/feed、签名、发送、部署或读取 key、signed raw transaction、wallet/lock/LIVE/STOP 文件。
+
+先看 inputs/T281-NARROW-DIFF.patch 全文和 inputs/previous-T361-REPORT.md、inputs/previous-T361-review.json，只作背景，不能继承其 verdict。候选作者报告路径缺失状态见 inputs/candidate-author-report-status.json；不要把别的目录报告冒充作者报告。核查 candidate/ 的当前源和 source-pin-recalculation.json、diff-full.txt、raw-reqresp-spotchecks.json、execution-safety.json、test-run-summary.json、commands/ 中命令原输出。只读，不修候选。
+
+审查范围：T361 对 T281 的全量代码/配置/manifest/request diff；早期 smoke 的 NodeInterface 三字段类型、非负、ABI selector/96 bytes/uint64,uint256,uint256；零 L1 必须 [0, positive NI baseFee, 0] 且 ABI verified、header baseFee 正；正 L1 的 NI baseFee 必须等于 latest header；0 gas + positive estimate 必须拒；eth_simulateV1 intrinsic 不重复计数、每次动态 calldata 重算；latest header 计费、120000/156000 与 smoke/create/day/envelope/floor 费用约束；签前 min(prepared,3*latest)、nonce/balance/canonical/STOP/source-pin/signer boundary/readonly no-key 与 18-key gate 边界；F3 48-call hard cap。每项必须附候选或基线 file:line 与对应原件 SHA256。
+
+从原 req/resp 字节独立复核至少 3 对 SHA、ID、参数与结果，不要复制大 calldata 或钱包值。输出换算后的实际数字和差值；使用“一致/印证/接近/优于/充裕/稳健”等词时同句给出数字及差值，否则说明无法折算及原因。检出 n<5 或分母接近0时显式标 DEGENERATE 并排除在聚合判断外；不能把单个统计样本扩写成总体结论。单条确定性测试可报告断言结果，但也要把 n=1 标 DEGENERATE。
+
+核对实际测试输出：全套命令实跑112项，最新副本复跑 rc=1，7项因未复制被禁止触碰的 RH-LIVE-STANDING-USER-AUTH-DRAFT... 输入而 FileNotFoundError；不得用占位符或读取原件补齐。7项 gas 专项与旧 T361 复核命令11项各自独立复跑 rc=0。原旧测试中的 positive-L1 / negative-estimate 断言在当前副本通过，旧 stderr 同一断言曾失败。请把“候选行为反例已被该确定性断言拒绝”与“112 项全套证据因缺输入未全通过”分开写。
+
+结论可为负，负结论可接受且甚至预期，不要粉饰。任何必需数值或输入不满足时，不得给 ACCEPT；这只是 smoke gas 审查，不是资金/发送授权。只返回一个严格 JSON 对象，不要 Markdown fence，包含：verdict (ACCEPT/REJECT)、author_uuid、required_review (6项逐项 status/evidence/file_line/SHA/numeric facts)、diff (每个变更文件和 hunk)、raw_reqresp_checks (至少3对)、gas_math、tests (原始命令名/实测 n/rc/errors/RSS)、degenerate (n 与分母)、blockers、scope_limits。不要编造 reviewer UUID 或 PID；控制器从 dispatch 原始输出绑定。

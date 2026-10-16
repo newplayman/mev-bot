@@ -1,0 +1,14 @@
+{
+  "task": "T394",
+  "review_task": "T380",
+  "manifest_entries": 1680,
+  "manifest_mismatches": [],
+  "original_verdict_preserved": "REJECT",
+  "candidate_new_code_blocker_proved": false,
+  "gas_gate": "PENDING_NEW_VALID_REVIEW",
+  "reviewer_process_issue": "T380 actual24138 re-delegated to codex49570 contrary to explicit no-submodel instruction; original dispatch preserved; not fabricated PID",
+  "harness_issue": "candidate public auth text omitted, 112 tests7errors; actual source AUTH exists and SHA is pinned. 7gas and11old negatives passed",
+  "scope_issue": "future final material/18key/balance artificially promoted to prerequisites of current gas-only review; no send authorization inferred",
+  "raw_metadata_correction": "original params digest mismatch corrected by author final review; all5 actual raw pairs match; old report preserved",
+  "next": "T393 new direct non-author luna xhigh second review; no sender/source changes"
+}

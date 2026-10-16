@@ -1330,3 +1330,9 @@
 - 2026-10-16T07:05:24.018672+00:00 T389：v31c新BASE g31c-20261016T070248Z六包/layout/R2三处SHA同，BASE48/UDS96/0700/WS0、avail3021M/load.22；PREPARED未执行，等T388真布局PASS交一级准起。R4自停不重启，现场保留，唯一would待T382。
 
 - 2026-10-16T07:05:24.018672+00:00 T390：T384独审45pin根0差/原AMD4+15tests0/根4负例PASS；2历史swap数据收，3token历史点/136未测/生产taxBLOCKED/fee净利UNKNOWN，不扩大结论。
+
+- 2026-10-16T07:13:39.727981+00:00 T391：一级07:07三改已落D-PROD-R2 SHA883e2257，8000ms/auth none显式null/未来专用host账本含schema首行+1h历史导入；生产目录未建/集成再批，D50295只queue未确认已读。
+
+- 2026-10-16T07:13:39.727981+00:00 T392：T388首轮仅计划+upstream3件不收；同档agy2 gemini-3.8-flash effort high第2次actual73828/spec646d43e3，Ohio真实布局独核20min守护，旧影子未启。
+
+- 2026-10-16T07:13:39.727981+00:00 T393/394：T3801680pin根0差/7+11PASS，但112漏公开AUTH7错+误置后续闸+违反禁转派；原REJECT保留不采资金准入，新直接非作者codex luna xhigh第2次actual74750/spec46e8f903，112/7/11全套，0RPC。当前四模型32238/50295/73828/74750，上限4。

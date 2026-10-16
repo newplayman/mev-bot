@@ -1,0 +1,59 @@
+[
+  {
+    "command": "full-unittest",
+    "error_count": 8,
+    "missing_paths": [
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/test-fixtures/T178-recorded-rpc/root-verification.json"
+    ],
+    "peak_child_rss_kib": 44512,
+    "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+    "returncode": 1,
+    "status_line": "FAILED (errors=8)",
+    "stderr_sha256": "e91a1d0b5330652972cc10ac05bad158e4562cd893fcd5e51206354a48718ba3",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "summary": "Ran 112 tests in 5.638s",
+    "test_process_pid": 39524
+  },
+  {
+    "command": "full-unittest-r2",
+    "error_count": 7,
+    "missing_paths": [
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md"
+    ],
+    "peak_child_rss_kib": 44336,
+    "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+    "returncode": 1,
+    "status_line": "FAILED (errors=7)",
+    "stderr_sha256": "9804ca760a4d519e74f9704ae774dc82604446c13531d429d30d699d34bddda0",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "summary": "Ran 112 tests in 5.817s",
+    "test_process_pid": 42524
+  },
+  {
+    "command": "t281-gas-focused",
+    "error_count": 0,
+    "missing_paths": [],
+    "peak_child_rss_kib": 42544,
+    "requested_command": "PYTHONPATH=.:tests python3 -m unittest test_early_smoke.T281ZeroL1AndIntrinsicTests -v",
+    "returncode": 0,
+    "status_line": "OK",
+    "stderr_sha256": "53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "summary": "Ran 7 tests in 0.027s",
+    "test_process_pid": 43494
+  },
+  {
+    "command": "t361-negative-extra3",
+    "error_count": 0,
+    "missing_paths": [],
+    "peak_child_rss_kib": 42416,
+    "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests -p test_t361_review_negative.py -v",
+    "returncode": 0,
+    "status_line": "OK",
+    "stderr_sha256": "52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "summary": "Ran 11 tests in 0.030s",
+    "test_process_pid": 43658
+  }
+]

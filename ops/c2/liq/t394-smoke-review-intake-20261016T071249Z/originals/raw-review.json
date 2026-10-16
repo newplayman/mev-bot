@@ -1,0 +1,749 @@
+{
+  "controller_recalculation": {
+    "predicates": {
+      "all_review_cited_hashes_rehashed": true,
+      "all_six_required_review_statuses_pass": false,
+      "author_reviewer_pid_dispatch_identity_valid": true,
+      "candidate_author_report_present": false,
+      "focused_7_test_command_rc_zero": true,
+      "full_112_test_suite_rc_zero": false,
+      "model_reviewer_verdict_accept": false,
+      "nine_explicit_frozen_pins_verified": true,
+      "old_11_negative_test_command_rc_zero": true,
+      "scope_diff_has_no_unexplained_paths": true,
+      "source_manifest_85_original_and_copy_verified": true
+    },
+    "rejection_predicates": [
+      "model_reviewer_verdict_accept",
+      "all_six_required_review_statuses_pass",
+      "full_112_test_suite_rc_zero",
+      "candidate_author_report_present"
+    ],
+    "verdict": "REJECT"
+  },
+  "dispatch": {
+    "argv": [
+      "/opt/homebrew/bin/codex",
+      "exec",
+      "--json",
+      "--model",
+      "gpt-6-luna",
+      "-c",
+      "model_reasoning_effort=\"xhigh\"",
+      "-c",
+      "agents.max_threads=1",
+      "-c",
+      "agents.max_depth=1",
+      "--disable",
+      "multi_agent",
+      "--sandbox",
+      "read-only",
+      "--cd",
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z",
+      "--output-last-message",
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/executor-output.txt",
+      "-"
+    ],
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z",
+    "dispatch_start_path": "dispatch-start.json",
+    "dispatch_start_sha256": "fcca51180083a01f0fc1729440fcbbde2f218b4f5fbc9966a7db94ea3e8a1e4b",
+    "executor_output_path": "executor-output.txt",
+    "executor_output_sha256": "87c2864dad5ee3b04eb2ffd0d9daf837635a7a3e0ebefea4f50a223839ac0cfb",
+    "executor_pid": 49570,
+    "finished_utc": "2026-10-16T06:54:35.464961+00:00",
+    "model": "gpt-6-luna",
+    "prompt_path": "codex-review-prompt.txt",
+    "prompt_sha256": "58017865cd41f8f0218db357662c2a3f9f7c995f273e0a36f7562e88a18bf8ce",
+    "raw_startup_output_path": "commands/codex-exec/stdout.bin",
+    "raw_startup_output_sha256": "e63fc0ff3ade6068dec3a4a8a5fba2892c924db583c12548e2ea76bb1a2de501",
+    "reasoning_effort": "xhigh",
+    "reviewer_identity_basis": "thread.started event from raw codex stdout",
+    "reviewer_uuid": "01a14377-3f9a-74e3-b3d6-47268306c798",
+    "started_utc": "2026-10-16T06:47:30.616107+00:00",
+    "thread_uuid": "01a14377-3f9a-74e3-b3d6-47268306c798"
+  },
+  "dispatch_path": "dispatch.json",
+  "dispatch_sha256": "4c30c949de43c3636ff6b7ee53d2080a0bd3ff1341a3d8f4ffcefcf8396eeafd",
+  "model_output_path": "executor-output.txt",
+  "model_output_sha256": "87c2864dad5ee3b04eb2ffd0d9daf837635a7a3e0ebefea4f50a223839ac0cfb",
+  "model_review": {
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "blockers": [
+      "最新副本 full-unittest-r2 为 n=112、rc=1、errors=7；stderr 有 6 个 FileNotFoundError 与 1 个 R2_AUTH_FILE_SHA_MISMATCH。缺少的 RH-LIVE-STANDING-USER-AUTH-DRAFT 输入按指示未复制、未读取，故全套证据没有全通过。",
+      "candidate-author-report-status.json 标记 candidate_path_present=false；没有把其他目录的 cliq 报告当成作者报告。其 SHA256=6b3e7058f0f66bf87117a96163067f178bebc935628d7cdb8426c37e9470ddba。",
+      "candidate/GAS-REVIEW-REQUEST-T281.json:32,41 仍为 PENDING_NONAUTHOR_HIGH_REVIEW / NOT_ISSUED_BY_AUTHOR；gas-plan.template.json:7-8 的 gas_bound_review_sha256=null。",
+      "可见源码只有两个 smoke qualification reviewer role；ROOT 内受审安全材料没有可核的 18-key gate 证据。此项未确认，不能给 ACCEPT。",
+      "没有实际余额观察；只能核出 floor 加估算成本所需余额为 410158408000000 wei，不能判断账户是否达到该值。"
+    ],
+    "degenerate": [
+      {
+        "aggregation": "排除；5 对跨不同 method，不构成同一统计总体。",
+        "case": "五种 raw RPC method 各一对 req/resp",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "aggregation": "排除；只描述该控制调用。",
+        "case": "T269 eth_simulateV1 no-op control",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "aggregation": "排除统计汇总；保留为确定性行为断言。",
+        "case": "positive L1 + negative l1_base_fee_estimate 反例",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "aggregation": "排除统计汇总；断言结果单独报告。",
+        "case": "zero L1 + positive estimate 反例",
+        "n": 1,
+        "status": "DEGENERATE"
+      },
+      {
+        "aggregation": "测试函数不是独立总体样本；仅报告 rc/errors。",
+        "case": "全套 112 test functions",
+        "n": 112,
+        "status": "DEGENERATE_FOR_STATISTICAL_INFERENCE"
+      },
+      {
+        "aggregation": "未计算；只报告每项 cap 的绝对差值。",
+        "case": "不存在的小分母费用百分比聚合",
+        "n": 0,
+        "status": "DEGENERATE"
+      }
+    ],
+    "diff": {
+      "T281_NARROW_DIFF_PATCH_SHA256": "4c1a0c6d3cf6102a885415188e8794d0d5cf850f10e508f6b663451d2a80d475",
+      "T281_patch_files": [
+        "early_smoke.py",
+        "early-smoke-config.json",
+        "tests/test_early_smoke.py",
+        "tests/test_t148_qualification.py",
+        "tests/test_head_gate.py"
+      ],
+      "T361_vs_T281_diff_full_SHA256": "90d9e9664c3d342c26c3127903c6323b31e0c7919b1f343fa787d8c09d2ae0c2",
+      "changed_files_and_hunks": [
+        {
+          "T281_baseline_sha256": "a2cb745d8fbd07eeff97b18720888fcf1b283177bc8bac4cef673e895b6919aa",
+          "candidate_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "file": "candidate/early_smoke.py",
+          "hunks": [
+            {
+              "change": "新增三个 NodeInterface 字段非负检查；负值统一拒绝 NODE_INTERFACE_VALUE_UNKNOWN。",
+              "location": "T281:318-320 -> T361:318-321"
+            }
+          ]
+        },
+        {
+          "T281_baseline_sha256": "3beadd17850311782fbbee4e7d6ebe6f23e477cce2a28d93641f44054be4535e",
+          "candidate_sha256": "277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "file": "candidate/tests/test_early_smoke.py",
+          "hunks": [
+            {
+              "change": "在正 L1 测试增加 l1_base_fee_estimate=-1 必须抛 SmokeBlocked 的断言。",
+              "location": "T281:430-434 -> T361:430-436"
+            }
+          ]
+        },
+        {
+          "T281_baseline_sha256": "5702cda1f8305717359721952337e70d225935a1c52ee3864b18461d08c25265",
+          "candidate_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+          "file": "candidate/SOURCE-MANIFEST-T045-FINAL.json",
+          "hunks": [
+            {
+              "change": "更新 request、early-smoke config、early_smoke.py、gas-plan template、test_early_smoke.py 的 SHA/大小与 source_closure_sha256。",
+              "location": "T281 manifest lines 15, 30-46, 340, 390, 436 -> T361 manifest corresponding entries"
+            }
+          ]
+        },
+        {
+          "T281_baseline_sha256": "f9879c2d10dd34a9d9bc404059fd5894fc014161b0f4e13c7f4b79e2d6503e86",
+          "candidate_sha256": "642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7",
+          "file": "candidate/GAS-REVIEW-REQUEST-T281.json",
+          "hunks": [
+            {
+              "change": "更新 candidate_source_sha256.early_smoke.py。",
+              "location": "T281:2-5 -> T361:2-5"
+            }
+          ]
+        },
+        {
+          "T281_baseline_sha256": "804980669da4a8d5b3ab3df2f8abc401216a586149cf2a893b664a5191cd20dd",
+          "candidate_sha256": "aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+          "file": "candidate/early-smoke-config.json",
+          "hunks": [
+            {
+              "change": "更新 early_smoke.py SHA 引用；其余本 hunk 字段沿用。",
+              "location": "T281:6-7 -> T361:6-7"
+            }
+          ]
+        },
+        {
+          "T281_baseline_sha256": "b9027d0115b56872d4451f9b54cbc458a4e6bdb3132c09ec602f5829600be838",
+          "candidate_sha256": "b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+          "file": "candidate/gas-plan.template.json",
+          "hunks": [
+            {
+              "change": "更新 early_smoke.py SHA 引用。",
+              "location": "T281:2-5 -> T361:2-5"
+            }
+          ]
+        },
+        {
+          "file": "T361-focused.exit",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "size_bytes": 2
+        },
+        {
+          "file": "T361-focused.stderr",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "22eeff084027cbd58d975b8074f4b081da3445dc5b737982cf20d9d559e86a12",
+          "size_bytes": 1350
+        },
+        {
+          "file": "T361-focused.stdout",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0
+        },
+        {
+          "file": "T361-freeze.exit",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "size_bytes": 2
+        },
+        {
+          "file": "T361-freeze.stderr",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size_bytes": 0
+        },
+        {
+          "file": "T361-freeze.stdout",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "1ccf4254e165ecf8c93a243e928ad08845ea47283b99128f4976011b18fa23d3",
+          "size_bytes": 156
+        },
+        {
+          "file": "T361-full-regression.exit",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "size_bytes": 2
+        },
+        {
+          "file": "T361-full-regression.stderr",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "8a6afaf61e18ca2bf4a3cd09714e53a97577369f7eb71ba832a62d8fb397aed2",
+          "size_bytes": 212
+        },
+        {
+          "file": "T361-full-regression.stdout",
+          "hunks": [
+            {
+              "location": "新增命令输出文件；无代码 hunk"
+            }
+          ],
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852e855",
+          "size_bytes": 0
+        }
+      ],
+      "source_pin_recalculation_SHA256": "1b90e0ef565dcf02d28e93ab2e81adab831b1928a279a741d7a607f70b178a3c",
+      "source_pin_result": {
+        "candidate_copy_matches": 85,
+        "candidate_manifest_entries": 85,
+        "candidate_manifest_matches": 85,
+        "candidate_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+        "t281_narrow_diff_identical": true
+      }
+    },
+    "gas_math": {
+      "block_context": {
+        "captured_block_number": 89502850,
+        "captured_header_request_params": [
+          "latest",
+          false
+        ],
+        "current_latest_verified": false,
+        "header_base_fee_at_capture_wei": 21706000
+      },
+      "cost": {
+        "balance_observed": false,
+        "cost_ETH": 1.0158408e-05,
+        "cost_below_native_floor_wei": 389841592000000,
+        "cost_wei": 10158408000000,
+        "create_cap_minus_cost_wei": 289841592000000,
+        "create_cap_wei": 300000000000000,
+        "day_cap_minus_cost_wei": 989841592000000,
+        "day_cap_wei": 1000000000000000,
+        "envelope_cap_minus_cost_wei": 1989841592000000,
+        "envelope_cap_wei": 2000000000000000,
+        "native_floor_wei": 400000000000000,
+        "required_balance_for_floor_plus_cost_ETH": 0.000410158408,
+        "required_balance_for_floor_plus_cost_wei": 410158408000000,
+        "smoke_cap_minus_cost_wei": 19841592000000,
+        "smoke_cap_wei": 30000000000000
+      },
+      "fee": {
+        "NI_base_fee_gwei": 0.021722,
+        "NI_base_fee_wei": 21722000,
+        "NI_minus_header_wei": 16000,
+        "header_base_fee_gwei": 0.021706,
+        "header_base_fee_wei": 21706000,
+        "max_fee_3x_header_wei": 65118000,
+        "max_fee_formula_pre_sign": "min(prepared_max_fee,3*latest_header_base_fee)",
+        "max_fee_gwei": 0.065118
+      },
+      "limit": {
+        "formula": "ceil(120000*13/10)",
+        "gas_limit": 156000,
+        "limit_minus_upper": 36000
+      },
+      "simulation": {
+        "L1_gas_units": 0,
+        "all_in_gas": 32779,
+        "all_in_upper": 120000,
+        "double_count_difference": 22520,
+        "double_count_if_intrinsic_added": 55299,
+        "gasUsed": 32779,
+        "intrinsic_gas_recomputed": 22520,
+        "upper_minus_observed": 87221
+      },
+      "units": {
+        "1_ETH_wei": 1000000000000000000,
+        "1_gwei_wei": 1000000000
+      }
+    },
+    "raw_reqresp_checks": [
+      {
+        "degenerate": "DEGENERATE；单个 chainId 对仅作本次原始记录，不用于统计聚合。",
+        "id_match": true,
+        "method": "eth_chainId",
+        "n": 1,
+        "params_result": {
+          "params": [],
+          "result_chain_id": 4663
+        },
+        "request_id": 1,
+        "request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "response_id": 1,
+        "response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+      },
+      {
+        "degenerate": "DEGENERATE；该 header pair 仅作本次原始记录，不能代表当前链 tip。",
+        "id_match": true,
+        "method": "eth_getBlockByNumber",
+        "n": 1,
+        "params_result": {
+          "block_number": 89502850,
+          "header_base_fee_gwei": 0.021706,
+          "header_base_fee_wei": 21706000,
+          "params": [
+            "latest",
+            false
+          ]
+        },
+        "request_id": 3,
+        "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "response_id": 3,
+        "response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+      },
+      {
+        "degenerate": "DEGENERATE；单个 estimateGas pair 不用于总体推断。",
+        "id_match": true,
+        "method": "eth_estimateGas",
+        "n": 1,
+        "params_result": {
+          "block_tag": "0x555b482",
+          "error": "execution reverted: BAD_LEG_COUNT",
+          "error_code": 3,
+          "large_calldata_emitted": false,
+          "tx_keys": [
+            "data",
+            "from",
+            "to",
+            "value"
+          ],
+          "wallet_value_emitted": false
+        },
+        "request_id": 10,
+        "request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "response_id": 10,
+        "response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c"
+      },
+      {
+        "degenerate": "DEGENERATE；单条 simulation capture 不用于总体推断。",
+        "id_match": true,
+        "method": "eth_simulateV1",
+        "n": 1,
+        "params_result": {
+          "block_tag": "0x555b482",
+          "calldata_bytes": 260,
+          "calldata_sha256": "48a2ee599b31e41251ed52788c826a8bd2776676fb17eb8441e639c542235b54",
+          "calls": 1,
+          "gasUsed": 32779,
+          "logs": 0,
+          "nonzero_bytes": 40,
+          "status": "0x0",
+          "tx_matches_estimateGas_params": true,
+          "validation": false,
+          "zero_bytes": 220
+        },
+        "request_id": 11,
+        "request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "response_id": 11,
+        "response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+      },
+      {
+        "degenerate": "DEGENERATE；单条 NodeInterface capture 不用于总体推断。",
+        "id_match": true,
+        "method": "eth_call",
+        "n": 1,
+        "params_result": {
+          "NI_minus_header_wei": 16000,
+          "block_tag": "0x555b482",
+          "header_base_fee_wei": 21706000,
+          "return_bytes": 96,
+          "selector": "0x77d488a2",
+          "words": [
+            0,
+            21722000,
+            0
+          ]
+        },
+        "request_id": 12,
+        "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "response_id": 12,
+        "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+      }
+    ],
+    "required_review": [
+      {
+        "SHA256": [
+          "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "candidate/node-interface-abi-evidence.json=c78959870ec2bdadb68c775bc96a9a3e8fa8be3e61bdd2340f5a28f8f6a314aa",
+          "inputs/rpc-12-eth_call-request.json=74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "inputs/rpc-12-eth_call-response.json=85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71"
+        ],
+        "evidence": "候选把三个字段限定为 type(x) is int（排除 bool），拒绝负值；selector 为 0x77d488a2，返回长度限定为 96 bytes，tuple 类型为 uint64,uint256,uint256。ABI evidence 标记 VERIFIED；候选编码函数还绑定来源 SHA 与 selector。",
+        "file_line": [
+          "candidate/early_smoke.py:100-116",
+          "candidate/early_smoke.py:319-322",
+          "candidate/early_smoke.py:666-670",
+          "candidate/node-interface-abi-evidence.json:1-18",
+          "candidate/tests/test_early_smoke.py:417-426"
+        ],
+        "item": "NodeInterface 字段类型、非负值、selector、96 bytes 与 ABI tuple",
+        "numeric_facts": {
+          "raw_words": [
+            0,
+            21722000,
+            0
+          ],
+          "return_bytes": 96,
+          "selector": "0x77d488a2",
+          "source_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+          "tuple_types": [
+            "uint64",
+            "uint256",
+            "uint256"
+          ]
+        },
+        "status": "PASS"
+      },
+      {
+        "SHA256": [
+          "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "candidate/gas-interpretation-evidence.json=9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "inputs/rpc-12-eth_call-request.json=74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+          "inputs/rpc-12-eth_call-response.json=85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+          "inputs/rpc-03-eth_getBlockByNumber-response.json=56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4"
+        ],
+        "evidence": "候选只在 l1_gas_units=0 且 l1_base_fee_estimate=0 时进入 verified_explicit_zero；同时要求 ABI 标记、正 NI baseFee、正 header baseFee。原始 eth_call 解码为 [0,21722000,0]；捕获 header baseFee 为 21706000 wei，差值 +16000 wei。",
+        "file_line": [
+          "candidate/early_smoke.py:319-327",
+          "candidate/tests/test_early_smoke.py:345-374",
+          "candidate/tests/test_early_smoke.py:417-426",
+          "candidate/gas-interpretation-evidence.json:33-43"
+        ],
+        "item": "零 L1 报价条件",
+        "numeric_facts": {
+          "NI_base_fee_wei": 21722000,
+          "NI_minus_header_wei": 16000,
+          "header_base_fee_positive": true,
+          "header_base_fee_wei": 21706000,
+          "l1_base_fee_estimate": 0,
+          "l1_gas_units": 0
+        },
+        "status": "PASS"
+      },
+      {
+        "SHA256": [
+          "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "candidate/tests/test_t361_review_negative.py=7f5eb4d6e4e9fc88201f2e779a73010a45aeedbcfe782754d6d1dbdc09038a9c",
+          "commands/t361-negative-extra3/stderr.bin=52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19",
+          "inputs/previous-negative-extra3.stderr=151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804"
+        ],
+        "evidence": "正 L1 分支要求 l1_gas_units>0 且 NI base_fee 等于传入的 latest header base fee；任一 NI 数值为负都会在分支前拒绝。零 L1 加正估算由 l1_gas_units<=0 分支拒绝。当前副本的正 L1/负估算确定性断言通过；旧 stderr 曾记录 SmokeBlocked not raised。该反例 n=1，标 DEGENERATE，不纳入统计聚合。",
+        "file_line": [
+          "candidate/early_smoke.py:321-327",
+          "candidate/tests/test_early_smoke.py:428-436",
+          "candidate/tests/test_t361_review_negative.py:15-18",
+          "candidate/tests/test_t361_review_negative.py:29-33",
+          "diff-full.txt:3-20"
+        ],
+        "item": "正 L1 的 NI baseFee、零 gas 正估算拒绝与负估算拒绝",
+        "numeric_facts": {
+          "current_assertion_result": "passed",
+          "negative_estimate": -1,
+          "old_assertion_result": "failed: AssertionError: SmokeBlocked not raised",
+          "positive_L1_base_fee_difference_wei": 0,
+          "positive_L1_test_NI_base_fee_wei": 21706000,
+          "positive_L1_test_header_base_fee_wei": 21706000,
+          "positive_L1_test_units": 1,
+          "zero_gas_positive_estimate": {
+            "l1_base_fee_estimate": 1,
+            "l1_gas_units": 0,
+            "result": "SmokeBlocked"
+          }
+        },
+        "status": "PASS"
+      },
+      {
+        "SHA256": [
+          "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "candidate/tests/test_early_smoke.py=277b43eed874e5bb101f7468b60930b01873b34a1e57c97ea9729236cb91bb52",
+          "candidate/gas-interpretation-evidence.json=9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+          "inputs/rpc-11-eth_simulateV1-request.json=1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+          "inputs/rpc-11-eth_simulateV1-response.json=799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15"
+        ],
+        "evidence": "候选每次 evaluate 都从传入 calldata 调用 intrinsic_gas，但 all-in 按 simulation gasUsed 加 L1 gas 计算。原始 simulate calldata 260 bytes（220 zero、40 nonzero），重算 intrinsic 为 22520 gas；simulation gasUsed 为 32779。额外加 intrinsic 会得到 55299 gas，多计 22520。T269 no-op 控制为 21000 对 21000，n=1 标 DEGENERATE；这些样本仅支持记录实例，不外推总体。",
+        "file_line": [
+          "candidate/early_smoke.py:97-98",
+          "candidate/early_smoke.py:328-334",
+          "candidate/tests/test_early_smoke.py:376-409",
+          "candidate/tests/test_early_smoke.py:438-444",
+          "candidate/gas-interpretation-evidence.json:6-31"
+        ],
+        "item": "eth_simulateV1 intrinsic 计数与每次 calldata 重算",
+        "numeric_facts": {
+          "all_in_gas": 32779,
+          "calldata_bytes": 260,
+          "double_count_alternative": 55299,
+          "double_count_difference": 22520,
+          "fresh_calldata_test_cases": 2,
+          "intrinsic_gas_recomputed": 22520,
+          "nonzero_bytes": 40,
+          "simulation_gasUsed": 32779,
+          "zero_bytes": 220
+        },
+        "status": "PASS_CAPTURE_ONLY"
+      },
+      {
+        "SHA256": [
+          "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "candidate/early-smoke-config.json=aca60ff3dd14c9fffde26caf15b5380b0f7b6f39c0977d203787191cda3a0772",
+          "candidate/gas-plan.template.json=b7fba0c1d8de1910916f64e8cad82e0d8f6bf360819f828cab399e8c48c8d029",
+          "candidate/native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "candidate/runtime-config.json=f4da182c0835243233f61fa5b67dd9487137778f06395863a1bc7902f8a8e49e",
+          "candidate/GAS-REVIEW-REQUEST-T281.json=642e8e29e25988aac24555496e14688c30d18c04226cccec604bdfb8e7d9f0c7"
+        ],
+        "evidence": "代码在 pre-sign 与 final-sign 路径重取 header，检查 canonical block、时间窗口与 fee 边界，并把 max fee 约束到 min(prepared,3*latest)。捕获值可计算费用，但没有余额观察，故只能核费用边界和 floor 所需余额，不能核实实际余额满足条件。",
+        "file_line": [
+          "candidate/early_smoke.py:287-295",
+          "candidate/early_smoke.py:328-334",
+          "candidate/early_smoke.py:391-415",
+          "candidate/early_smoke.py:465-490",
+          "candidate/early-smoke-config.json:1-30",
+          "candidate/gas-plan.template.json:1-23",
+          "candidate/native_wei.py:19"
+        ],
+        "item": "latest header 计费及 120000/156000 与费用上限",
+        "numeric_facts": {
+          "NI_base_fee_wei": 21722000,
+          "NI_minus_header_wei": 16000,
+          "balance_observed": false,
+          "calculated_cost_ETH": 1.0158408e-05,
+          "calculated_cost_wei": 10158408000000,
+          "create_cap_minus_cost_wei": 289841592000000,
+          "create_cap_wei": 300000000000000,
+          "day_cap_minus_cost_wei": 989841592000000,
+          "day_cap_wei": 1000000000000000,
+          "envelope_cap_minus_cost_wei": 1989841592000000,
+          "envelope_cap_wei": 2000000000000000,
+          "gas_limit": 156000,
+          "gas_limit_difference": 36000,
+          "header_base_fee_gwei": 0.021706,
+          "header_base_fee_wei": 21706000,
+          "max_fee_3x_header_gwei": 0.065118,
+          "max_fee_3x_header_wei": 65118000,
+          "native_floor_wei": 400000000000000,
+          "observed_all_in_gas": 32779,
+          "required_balance_floor_plus_cost_wei": 410158408000000,
+          "smoke_cap_minus_cost_wei": 19841592000000,
+          "smoke_cap_wei": 30000000000000,
+          "upper_gas": 120000,
+          "upper_minus_observed_gas": 87221
+        },
+        "status": "PARTIAL"
+      },
+      {
+        "SHA256": [
+          "candidate/early_smoke.py=19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+          "candidate/native_ledger_rebuild.py=8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+          "candidate/native_wei.py=ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+          "candidate/head_gate.py=5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+          "candidate/r2_sender.py=98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+          "candidate/tests/test_native_ledger_rebuild.py=a1cd62e3a9b84fe0ed3d22abe483cba6bcb42f08daf4e10b0e563610994bbb88"
+        ],
+        "evidence": "静态路径检查覆盖 source bundle/config SHA、canonical header、nonce/balance、cross-sender 证明、STOP、signer identity 与 sign 前 final gate；readonly 分支返回 signer_factory_called/key_read/sign/send=false。F3 cap 源码为 48 总量、已用 2、剩余 46。可见 SmokeQualification 只定义 2 个 distinct reviewer role，没有 18-key gate 证据；也未读取或验证 18 个 key/资格材料，故该边界未能独立确认。",
+        "file_line": [
+          "candidate/early_smoke.py:225-247",
+          "candidate/early_smoke.py:391-434",
+          "candidate/early_smoke.py:438-498",
+          "candidate/early_smoke.py:553-562",
+          "candidate/early_smoke.py:565-607",
+          "candidate/early_smoke.py:170-209",
+          "candidate/native_ledger_rebuild.py:13-15",
+          "candidate/native_ledger_rebuild.py:57-62",
+          "candidate/tests/test_native_ledger_rebuild.py:119-130"
+        ],
+        "item": "签前边界、只读无 key 与 F3 48-call 上限",
+        "numeric_facts": {
+          "18_key_gate_evidence": "not present in the reviewed safe source/evidence",
+          "F3_calls_already_used": 2,
+          "F3_remaining": 46,
+          "F3_sender_global_cap": 48,
+          "key_files_read": false,
+          "sign_or_send_performed_by_this_review": false,
+          "visible_review_roles": 2
+        },
+        "status": "PARTIAL"
+      }
+    ],
+    "scope_limits": [
+      "只读当前 ROOT 可见文件；未访问 ROOT 外仓库、其他会话、凭据或环境，也未联网或尝试 RPC/WS/feed。",
+      "没有运行测试或写文件；tests 字段来自 ROOT 内已有 commands/ 原输出与输入副本。",
+      "未读取 key、signed raw transaction、wallet/lock/LIVE/STOP 文件；未签名、发送或部署。",
+      "raw header 的请求参数写 latest，但捕获高度为 89502850；没有验证审查时刻的当前链 tip。",
+      "费用换算仅基于记录中的 baseFee；没有观察 nonce、余额或运行 pre-sign/final-sign 闸门。",
+      "该结论只针对 smoke gas 审查，不构成资金、签名或发送授权。"
+    ],
+    "tests": {
+      "existing_command_outputs_only": true,
+      "interpretation": "候选行为反例已被当前确定性断言拒绝；112 项全套证据因缺输入未全通过。",
+      "records": [
+        {
+          "RSS_kib": 44512,
+          "command_name": "full-unittest",
+          "errors": 8,
+          "exit_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+          "missing_inputs": [
+            "candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+            "candidate/test-fixtures/T178-recorded-rpc/root-verification.json"
+          ],
+          "n": 112,
+          "rc": 1,
+          "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+          "result": "FAILED (errors=8)",
+          "stderr_sha256": "e91a1d0b5330652972cc10ac05bad158e4562cd893fcd5e51206354a48718ba3"
+        },
+        {
+          "RSS_kib": 44336,
+          "command_name": "full-unittest-r2",
+          "errors": 7,
+          "exit_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+          "latest_missing_path": "candidate/RH-LIVE-STANDING-USER-AUTH-DRAFT-R2-20261014.md",
+          "n": 112,
+          "note": "最新 stderr 的第七个 ERROR 为 R2_AUTH_FILE_SHA_MISMATCH，并非 FileNotFoundError；没有补入占位文件或读取被禁止的原件。",
+          "rc": 1,
+          "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+          "result": "FAILED (errors=7)",
+          "stderr_observed_error_types": {
+            "FileNotFoundError": 6,
+            "RunBlocked_R2_AUTH_FILE_SHA_MISMATCH": 1
+          },
+          "stderr_sha256": "9804ca760a4d519e74f9704ae774dc82604446c13531d429d30d699d34bddda0"
+        },
+        {
+          "RSS_kib": 42544,
+          "command_name": "t281-gas-focused",
+          "errors": 0,
+          "exit_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+          "n": 7,
+          "positive_L1_negative_estimate_assertion": "passed",
+          "rc": 0,
+          "requested_command": "PYTHONPATH=.:tests python3 -m unittest test_early_smoke.T281ZeroL1AndIntrinsicTests -v",
+          "result": "OK",
+          "stderr_sha256": "53e9a1e1fac4f788526154668c5194936d737475fe0feb8f2e67211dd6dd8a93"
+        },
+        {
+          "RSS_kib": 42416,
+          "assertions": [
+            "positive L1 + negative l1_base_fee_estimate => SmokeBlocked",
+            "zero L1 + positive l1_base_fee_estimate => SmokeBlocked"
+          ],
+          "command_name": "t361-negative-extra3",
+          "errors": 0,
+          "exit_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206f7b2f4b774c92e7d3c6e67f0098b41a",
+          "n": 11,
+          "rc": 0,
+          "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests -p test_t361_review_negative.py -v",
+          "result": "OK",
+          "stderr_sha256": "52f4d6aa9e342f24b1171451f119ff9ebcc6fa6a04f237d184f7b2637ae27a19"
+        },
+        {
+          "RSS_kib": 42496,
+          "command_name": "previous-negative-extra3",
+          "errors": 0,
+          "exit_sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+          "failed_assertion": "test_positive_l1_with_negative_l1_base_fee_estimate_fails: AssertionError: SmokeBlocked not raised",
+          "failures": 1,
+          "n": 11,
+          "rc": 1,
+          "requested_command": "unittest discover -s tests -p test_t361_review_negative.py -v (root metadata has no requested_command field)",
+          "stderr_sha256": "151851a177770c11a8696c62e405bb49eaf88ab3e3c3eb5b2ea3a06eb5082804"
+        }
+      ],
+      "reviewer_ran_tests": false
+    },
+    "verdict": "REJECT"
+  },
+  "schema": "rh-t380-raw-review/v1"
+}

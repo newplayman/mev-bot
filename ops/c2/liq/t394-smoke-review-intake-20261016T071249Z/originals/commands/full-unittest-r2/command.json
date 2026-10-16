@@ -1,0 +1,445 @@
+{
+  "argv": [
+    "/usr/bin/sandbox-exec",
+    "-f",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/network-deny.sb",
+    "/usr/bin/nice",
+    "-n",
+    "10",
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "tests"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/candidate",
+  "environment_keys": [
+    "CARGO_TARGET_DIR",
+    "GIT_CONFIG_GLOBAL",
+    "GIT_CONFIG_NOSYSTEM",
+    "GIT_TERMINAL_PROMPT",
+    "HOME",
+    "LANG",
+    "LC_ALL",
+    "PATH",
+    "PYTHONDONTWRITEBYTECODE",
+    "PYTHONPATH",
+    "TMPDIR"
+  ],
+  "environment_values": {
+    "CARGO_TARGET_DIR": "/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target-liq",
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_TERMINAL_PROMPT": "0",
+    "HOME": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/empty-home",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONPATH": ".:tests",
+    "TMPDIR": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/tmp"
+  },
+  "finished_utc": "2026-10-16T06:42:44.079209+00:00",
+  "name": "full-unittest-r2",
+  "peak_child_rss_bytes": 45400064,
+  "peak_child_rss_kib": 44336,
+  "requested_command": "PYTHONPATH=.:tests python3 -m unittest discover -s tests",
+  "returncode": 1,
+  "sampled_safe_ps": [
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 R    /usr/bin/sandbox   3808 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.125267+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 RN   /Library/Framewo  39360 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.234795+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  42752 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.339618+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  42816 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.442215+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 RN   /Library/Framewo  42816 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.550107+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43056 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.656563+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 UN   /Library/Framewo  43456 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.764221+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43776 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.870388+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43776 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:38.977825+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.084894+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.191054+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.298368+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.402732+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.510102+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.613045+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.719225+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43792 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.826668+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43808 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:39.934267+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43808 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.037751+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43808 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.144974+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43824 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.251626+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43872 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.359585+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43872 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.463528+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43872 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.575098+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43872 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.679055+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43888 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.782791+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 RN   /Library/Framewo  43888 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.890124+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 RN   /Library/Framewo  43888 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:40.995611+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43888 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.103446+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43904 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.210734+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43920 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.318011+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.425226+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.530271+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.633346+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.740872+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.847958+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:41.955276+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.062424+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43936 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.168141+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 RN   /Library/Framewo  43952 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.275678+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  43984 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.383295+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44032 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.489075+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.596428+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.703257+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.809189+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:42.912668+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.015565+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.122331+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.229033+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.336609+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.441529+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.547235+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.654635+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44080 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.760671+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44320 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.868020+00:00"
+    },
+    {
+      "pid": 42524,
+      "returncode": 0,
+      "stderr": "",
+      "stdout": "42524 SN   /Library/Framewo  44320 Fri Oct 16 14:42:38 2026    \n",
+      "utc": "2026-10-16T06:42:43.973902+00:00"
+    }
+  ],
+  "socket_policy": "sandbox-exec deny network-inbound and network-outbound",
+  "started_utc": "2026-10-16T06:42:38.120241+00:00",
+  "stderr_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/commands/full-unittest-r2/stderr.bin",
+  "stdout_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z/commands/full-unittest-r2/stdout.bin",
+  "test_process_pid": 42524
+}

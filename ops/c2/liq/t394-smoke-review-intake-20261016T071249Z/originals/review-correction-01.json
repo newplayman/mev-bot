@@ -1,0 +1,170 @@
+{
+  "corrected_recheck": {
+    "all_five_pairs_match": true,
+    "checks": [
+      {
+        "all_checks_match": true,
+        "expected_request_params_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "expected_request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "expected_response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+        "ids_match": true,
+        "input_copy_sha_match": true,
+        "input_request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "input_response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+        "method": "eth_chainId",
+        "n": 1,
+        "params_sha_match": true,
+        "raw_sha_match": true,
+        "request_id": 1,
+        "request_params_raw_span_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "request_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+        "response_id": 1,
+        "response_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+        "result": {
+          "chain_id": 4663
+        },
+        "result_matches_summary": true
+      },
+      {
+        "all_checks_match": true,
+        "expected_request_params_sha256": "521bef1a9a63bc6c6aaeac048c0cbb3b9e0791073108f59300f557179f08e340",
+        "expected_request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "expected_response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "ids_match": true,
+        "input_copy_sha_match": true,
+        "input_request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "input_response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "method": "eth_getBlockByNumber",
+        "n": 1,
+        "params_sha_match": true,
+        "raw_sha_match": true,
+        "request_id": 3,
+        "request_params_raw_span_sha256": "521bef1a9a63bc6c6aaeac048c0cbb3b9e0791073108f59300f557179f08e340",
+        "request_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+        "response_id": 3,
+        "response_sha256": "56cb5021a9fe6f47b7f90373268992729c0de01d15f2f7cf1cc302dad6849ef4",
+        "result": {
+          "base_fee_wei": 21706000,
+          "hash": "0x34a9f5a65a43227e68848dec9befa7d2efb62ce9c603d3a4b797d47430c54251",
+          "number": 89502850
+        },
+        "result_matches_summary": true
+      },
+      {
+        "all_checks_match": true,
+        "expected_request_params_sha256": "acef5e663e0431caacc0b3fc710900342bbc6a440b8044b7a8c8444d43add350",
+        "expected_request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "expected_response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "ids_match": true,
+        "input_copy_sha_match": true,
+        "input_request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "input_response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "method": "eth_estimateGas",
+        "n": 1,
+        "params_sha_match": true,
+        "raw_sha_match": true,
+        "request_id": 10,
+        "request_params_raw_span_sha256": "acef5e663e0431caacc0b3fc710900342bbc6a440b8044b7a8c8444d43add350",
+        "request_sha256": "21a2d187d806bb665ae6aee3a78de66957e16f7f43c00ede8201cb1381dc25ba",
+        "response_id": 10,
+        "response_sha256": "3e4c7c3be2f6f3713f812e60e3e40884edcc520e776e377bd61d5891df37e78c",
+        "result": {
+          "error_code": 3,
+          "error_message": "execution reverted: BAD_LEG_COUNT"
+        },
+        "result_matches_summary": true
+      },
+      {
+        "all_checks_match": true,
+        "expected_request_params_sha256": "d237b858a3373e8c2295372177b9368e13baedc66153507326f003a000a3cbb7",
+        "expected_request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "expected_response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "ids_match": true,
+        "input_copy_sha_match": true,
+        "input_request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "input_response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "method": "eth_simulateV1",
+        "n": 1,
+        "params_sha_match": true,
+        "raw_sha_match": true,
+        "request_id": 11,
+        "request_params_raw_span_sha256": "d237b858a3373e8c2295372177b9368e13baedc66153507326f003a000a3cbb7",
+        "request_sha256": "1730cee935893878efee84d3b243ba01988b6253768560db892358b901abba5c",
+        "response_id": 11,
+        "response_sha256": "799e8a2d747bfe94ee00dcd2d3f4f24f8d731841b21b4937a10f95ce9cc5cc15",
+        "result": {
+          "calldata_bytes": 260,
+          "calldata_nonzero_bytes": 40,
+          "calldata_zero_bytes": 220,
+          "gas_used": 32779,
+          "logs_count": 0,
+          "status": 0
+        },
+        "result_matches_summary": true
+      },
+      {
+        "all_checks_match": true,
+        "expected_request_params_sha256": "1b0f0b001a1f739e5526856823d8fa1593e42e13310138e4d8a7c9f77b9987df",
+        "expected_request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "expected_response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "ids_match": true,
+        "input_copy_sha_match": true,
+        "input_request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "input_response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "method": "eth_call",
+        "n": 1,
+        "params_sha_match": true,
+        "raw_sha_match": true,
+        "request_id": 12,
+        "request_params_raw_span_sha256": "1b0f0b001a1f739e5526856823d8fa1593e42e13310138e4d8a7c9f77b9987df",
+        "request_sha256": "74394be2ee63a83ffc64042e6f436ccb6798b48d77ae2bbbee5485c18bc7b3df",
+        "response_id": 12,
+        "response_sha256": "85b6d39a183152695225f53f7f12ef4035a129d8042227da908c6488054fee71",
+        "result": {
+          "return_bytes": 96,
+          "words": [
+            0,
+            21722000,
+            0
+          ]
+        },
+        "result_matches_summary": true
+      }
+    ],
+    "generated_utc": "2026-10-16T07:07:31.423374+00:00",
+    "schema": "rh-t380-raw-reqresp-independent-recheck/v1",
+    "source": "candidate/gas-evidence/t266-chain-proofs/*.json raw file bytes; params digest uses the exact byte span in each raw request",
+    "t269_control": {
+      "expected_summary_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+      "reported_eoa_simulated_gasUsed": "0x5208",
+      "reported_header_base_fee_wei": 21706000,
+      "reported_ni_words": [
+        0,
+        21722000,
+        0
+      ],
+      "stdout_sha256": "195e25dd880a351148f636bbe402f3e292a4fa4c0e4f75978d83e1024a4573f1",
+      "summary_sha256": "2c6b0a45992bd1472a422b880729143918e5bda670a5078ac6357f15d9202ceb",
+      "summary_sha_match": true
+    }
+  },
+  "decision_predicates_unchanged": {
+    "all_review_cited_hashes_rehashed": true,
+    "all_six_required_review_statuses_pass": false,
+    "author_reviewer_pid_dispatch_identity_valid": true,
+    "candidate_author_report_present": false,
+    "focused_7_test_command_rc_zero": true,
+    "full_112_test_suite_rc_zero": false,
+    "model_reviewer_verdict_accept": false,
+    "nine_explicit_frozen_pins_verified": true,
+    "old_11_negative_test_command_rc_zero": true,
+    "scope_diff_has_no_unexplained_paths": true,
+    "source_manifest_85_original_and_copy_verified": true
+  },
+  "gas_verdict_unchanged": "REJECT",
+  "prior_report_sha256": "12db08caed53773fbb7e9a21e4cbec39157e416e1620b747933fee2aaf1150ab",
+  "prior_review_sha256": "80ff37a31c39eab2a66ed3edff74cefb5bad338d91bf8e7b37f769ff52313049",
+  "reason": "Initial aggregator hashed params after sorted-key JSON re-serialization; the correction hashes the exact raw params byte span. Original request/response SHA checks were retained.",
+  "schema": "rh-t380-review-correction/v1",
+  "supersedes": "REPORT.md raw RPC aggregate line and review.json raw_reqresp_checks only"
+}
