@@ -2973,3 +2973,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 
 | T635 | CustomJS+余5 reader仅离线准备进行中 | gpt-6.1-sol/high实际74750；supervisor74749非模型，按T1K明确指定 | 2026-10-16T22:26:50Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z；spec68056e80，3代码文件、32累计attempt/128KiB/tracer5s/真实时钟；作者后独审再交T1，0RPC/SSH，余5未准 |
 | T636 | T633正文pointer独立勘误完成 | root按T1K指出实核两正确JSON指针/原Sol与trace贷款方 | 2026-10-16T22:27:42.653953+00:00 | ops/c2/liq/t636-t633-body-pointer-erratum-20261016T222742Z；原正文/矩阵不改，calls5/10，0RPC不阻T635 |
+
+| T637 | 原生只读/扩展一次genesis与cursor生成器设计纠正完成，未实现/执行 | root按T1K明确设计授权核现函数/行号 | 2026-10-16T22:34:07.527689+00:00 | ops/c2/liq/t637-native-readonly-extension-genesis-cursor-policy-design-20261016T223407Z；现正式bootstrap/cursor入口缺，候选NOT_RUNNABLE，禁Native initialize/daily_proof，0RPC/SSH/生产写 |

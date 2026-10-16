@@ -1,0 +1,29 @@
+{
+  "status": "DESIGN_ONLY_GENERATOR_NOT_IMPLEMENTED",
+  "freeze_in_final_art": [
+    "cursor/startup generator source SHA",
+    "policy/schema/version/finite byte-line-time limits",
+    "producer source/run/path binding rules",
+    "original mono/boot validation rules",
+    "prefix exclusion reason and audit schema"
+  ],
+  "do_not_prebind_future_values": [
+    "future offset",
+    "future inode/device",
+    "future prefix SHA",
+    "future mono",
+    "future record SHA"
+  ],
+  "runtime_steps": [
+    "只在批准启动时O_RDONLY|O_NOFOLLOW打开实际NODESTATE事件文件一次，fstat普通文件、dev/inode与path核同；同FD贯穿前缀扫描和后续消费，不重开切换身份。",
+    "在代码/最终材料/实例与readiness闸就绪后，有界扫描并追到当次完整LF行边界；每轮只读已观察size，不无界追随不断增长尾巴，完整前缀持续SHA256/逐行计数/候选数，尾部半行不得消费或填补。具体byte/line/time上限须实现审时固定，超过即NOT_READY，不临时加码。",
+    "交接点留device/inode/run/完整边界offset/prefix长度与SHA/总行数/候选数/解析结果/真实Linux boot+mono审计；path身份变化、回退/截断、破行/不合法记录、采样时钟异常拒。",
+    "此前所有记录仅明确启动前未尝试/排除（STARTUP_PREFIX_EXCLUDED_UNATTEMPTED），不追加settled/consumed/submitted、不消耗发送20额度、不伪造税证；prefix exclusion属于游标审计，不写原生/扩展交易终态。",
+    "此前runtime动态结果作为当次append审计留SHA，不逐件预塞未来offset到最终ART；最终ART冻结审过的策略/生成器，禁止等人工offset审批后再假称实时。",
+    "从同FD完整边界继续处理新行，原producer boot和原构造mono不改；构造→签前全部准备/锁等待仍计入300ms。交接后到达的延迟写出旧record亦不得改时钟或冒新鲜；超时按原闸拒，不自动重造cursor跳过。",
+    "当前r7_batch没有cursor入口：不能用现offset0重读/遇陈旧就退出的链冒实现完成；需要经审最窄启动生成器与同FD消费者衔接，当前只给方案不写代码。"
+  ],
+  "native_genesis_prohibited": true,
+  "daily_proof_prohibited": true,
+  "current_rpc_ssh_production_writes": 0
+}

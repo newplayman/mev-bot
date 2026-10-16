@@ -1,0 +1,26 @@
+{
+  "old_plan_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t631-t626-three-file-component-intake-20261016T220128Z/originals/CURSOR-BOOTSTRAP-PLAN-T626.json",
+  "old_plan_sha256": "3a81926e801ce674e208b7c545e1c8d53412e6293e767b33828a05248ab2ba92",
+  "old_plan_unchanged": true,
+  "design_correction_only": true,
+  "implementation_authorized_or_done": false,
+  "production_execution": false,
+  "files": [
+    {
+      "path": "CURSOR-GENERATOR-POLICY-CANDIDATE.json",
+      "sha256": "68ac45532bb5960f010d4ae49686516e28f571e5d45884571bf6b2509fa6a5ec"
+    },
+    {
+      "path": "DESIGN-CORRECTION.md",
+      "sha256": "132f66d13e3387589650a5bbb6217b4b7bcce7aff80c7b6dd92295131db4f6a4"
+    },
+    {
+      "path": "EXACT-BOOTSTRAP-CANDIDATE.json",
+      "sha256": "8c926e970ab339098666fb84956992981b230e2620311e43742eea4139b28f89"
+    },
+    {
+      "path": "EXISTING-CALL-CHAIN.json",
+      "sha256": "d68f4e542ebd9ecfa8c6c211798420da27c8775012b6e0f4dd8e46295c4f59ff"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "status": "EXISTING_FUNCTIONS_READ_ONLY_VERIFIED; NO_ENTRYPOINT_IMPLEMENTED",
+  "inspected_runtime_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t631-t626-three-file-component-intake-20261016T220128Z/candidate/src/arb_runtime_adapter.py",
+  "runtime_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+  "frozen_native_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t631-t626-three-file-component-intake-20261016T220128Z/candidate/src/base/native_wei.py",
+  "frozen_native_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+  "chain": [
+    {
+      "symbol": "load_config",
+      "line": 249,
+      "purpose": "读取已冻正式配置，不用fixture生产绕行"
+    },
+    {
+      "symbol": "load_evidence_bundle",
+      "line": 444,
+      "purpose": "核配置/候选/逐材料SHA与既有资格；当前材料未齐仍拒"
+    },
+    {
+      "symbol": "WalletLock.__enter__",
+      "line": 1079,
+      "purpose": "既有批准wallet lock，lstat/fstat同inode+LOCK_EX|LOCK_NB，不创建新钱包锁"
+    },
+    {
+      "symbol": "verify_native_ledger",
+      "line": 625,
+      "purpose": "read_regular已存native→冻结nw.NativeWeiLedger(path)._load(allow_pending=True)→原件前后不变核→verify_attempt_history"
+    },
+    {
+      "symbol": "nw.NativeWeiLedger._load",
+      "line": 234,
+      "purpose": "冻结62241a8a为财务状态唯一解析；不initialize/不BootstrapProof/不daily_proof"
+    },
+    {
+      "symbol": "verify_attempt_history",
+      "line": 540,
+      "purpose": "完整已审历史原件及其SHA/hashchain/终态，不以缺失或空history冒完整"
+    },
+    {
+      "symbol": "_validate_approval_matches_ledger",
+      "line": 1634,
+      "purpose": "绑定扩展schema许可到nativeSHA/attempt_historySHA"
+    },
+    {
+      "symbol": "ArbExtensionLedger.initialize",
+      "line": 806,
+      "purpose": "持同钱包锁/test_only_fixture=False/bundle齐；仅新扩展genesis O_CREAT|O_EXCL|O_NOFOLLOW/0600+fsync；原生状态只读"
+    },
+    {
+      "symbol": "_verify_extension",
+      "line": 1643,
+      "purpose": "后续sender核native/attempts→extension.load→schema approval/hash/progress绑定；不自动建缺失扩展"
+    }
+  ],
+  "wrapper_required_checks_not_implemented": [
+    "在批准锁内核nativeSHA=b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a/11行/next_nonce320",
+    "核完整attempt history原件/已审来源而非仅history_complete字符串",
+    "锁内同轮chain latest=pending=native next_nonce=320；链读未获本轮执行许可",
+    "扩展路径未存在（含symlink拒）且批准父目录既存",
+    "仅一次initialize；失败留部分原件不重试/覆盖/自动删除",
+    "load后pending/unknown/stopped均拒；initialize已有此类闸但wrapper不能跳过",
+    "现代码initialize本身没有chain nonce查询，必须由单独经审wrapper在同锁内补齐；不能把现函数说成完整上线入口"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "status": "DESIGN_CANDIDATE_NOT_RUNNABLE",
+  "argv_template": [
+    "/usr/bin/python3",
+    "-B",
+    "src/r7_extension_bootstrap_once.py",
+    "--mode",
+    "initialize-arb-extension-once",
+    "--final-level1-record",
+    "${FINAL_LEVEL1_RECORD}",
+    "--expected-final-record-sha256",
+    "${FINAL_LEVEL1_RECORD_SHA256}",
+    "--config",
+    "${FINAL_CONFIG}",
+    "--evidence-manifest",
+    "${FINAL_EVIDENCE_MANIFEST}",
+    "--expected-native-sha256",
+    "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "--expected-native-lines",
+    "11",
+    "--expected-next-nonce",
+    "320",
+    "--output",
+    "${NEW_UNIQUE_BOOTSTRAP_AUDIT_OUT}"
+  ],
+  "working_directory": "一级最终ART绑定的sender source root，当前不得猜测生产布包目录",
+  "interpreter": "/usr/bin/python3 -B（候选；最终实机解释器/依赖须纳绑定和readonly核）",
+  "entrypoint": "src/r7_extension_bootstrap_once.py",
+  "entrypoint_exists_now": false,
+  "template_variables": [
+    "FINAL_LEVEL1_RECORD",
+    "FINAL_LEVEL1_RECORD_SHA256",
+    "FINAL_CONFIG",
+    "FINAL_EVIDENCE_MANIFEST",
+    "NEW_UNIQUE_BOOTSTRAP_AUDIT_OUT"
+  ],
+  "binding_resolution": "由已审启动生成器从唯一最终ART实值解析；禁止硬填不存在的正式文件/借fixture；参数解析后argv全字节落审计",
+  "critical_paths_from_config": [
+    "native_ledger_path",
+    "attempt_history_path",
+    "extension_ledger_path",
+    "wallet_lock_path"
+  ],
+  "production_wallet_lock_literal": "/home/ubuntu/ohio_research/probe-wallet.lock",
+  "native_ledger_literal": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+  "extension_creation_authority": "已有ArbExtensionLedger.initialize; not native initialize",
+  "required_before_candidate_becomes_executable": [
+    "单独批准并实现最窄入口",
+    "非作者核含锁内nonce一致/已有扩展拒/缺native拒/历史完整性/O_EXCL/0key签提交",
+    "正式参数实值/解释器/路径绑定",
+    "T1专项审与允许的执行时点"
+  ],
+  "current_rpc_ssh_production_writes": 0,
+  "not_automatic_on_batch_missing_file": true
+}
