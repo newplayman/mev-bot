@@ -580,3 +580,7 @@
 
 - T344 [FAILED-DEADLINE-NO-DELIVERY] 2026-10-16T08:23:21.020329+00:00 25402实602.91s/19B interrupted/WT998 clean，0报告/0trace/0raw，第二agy不达标。
 - T345 [IN-PROGRESS] 2026-10-16T08:23:21.020329+00:00 T343同任务tier2/codex/gpt-6-luna/effort xhigh/attempt1，PID35309 retained6705 1200s，真实main早拒/3原证/资格draft，不写业务/0RPC/24封存。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t345-recordonly-trace-tier2-g1_uhinx
+
+- T346 [ESCALATE-PARTIAL-TRACE] 2026-10-16T08:49:30.610242+00:00 T34535309实983.743s/exit0有交付；root机械驱动main导入冲突exit2/flat双参拒已证、0RPC，≤24上界UNKNOWN。新reader/adapter范围方案交一级；旧29/46+6340B单样例等价保留，非真实生产golden。hourly18235不变。
+
+- T347 [IN-FLIGHT-DESIGN-ONLY-THEN-HOLD] 2026-10-16T08:51:10.864309+00:00 收一级暂停令前已启动tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID65678 retained43271 600s双wake；只读字段/范围设计，不码不RPC。按新令在途只收尾，不派后续/不扩码。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t347-reader-scope-source-45s8vo1q

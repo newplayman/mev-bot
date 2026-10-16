@@ -1,0 +1,14 @@
+[ESCALATE] T346 T345部分接受；实际CLI导入冲突、factory双参及真实reader未接，≤24窗口仍封存
+- 2026-10-16T08:49:30.610242+00:00：PID35309已退出；control/OBSERVATION实exit0/983.743s，报告有交付，不当零交付或完整trace通过。tier2/luna/xhigh/attempt1本次收部分证据。
+- T345原CLI先加载旧t2 research，exit1/import scheme_a_candidate_issues失败，factory hook=False；其“已动态factory早拒”判词拒。test config/trigger均fixture，不是生产输入。
+- root只在新OUT改驱动PYTHONPATH次序，HOME继承不改：真实main exit2，failed to init unsigned provider: cannot import name BASE_WETH from sender (unknown location)。原因是namespace sender与provider平铺import冲突；未改业务或做模块别名补丁。
+- 独立flat实际API原SHA68f594e8：调用make_scheme_a_unsigned_provider(cfg)实TypeError缺config；此case exit0表示捕获预期异常，非main通过。gen:2069仍fac(cfg)，provider:324要求context_factory,config。
+- 两case审计hook已安装/socket事件0/trigger读取0/签发符号命中0；仅本次早拒路径事实，不外推未执行路径。主CLI.exit=2、flat/exit=0；原件均保留。
+- 源核provider:60–90要求真实且SHA绑定reader，:217–220要求carrier/position/quote指纹一致；gen:1015为预态，最终指纹:1049才加。nonce/owner/codehash/STOP/账本/祖先头/route的真实reader实现未找到，UNKNOWN。
+- ≤80 helper已77、≤35 loop新增34(删2)，完整适配是否可装下NOT_PROVEN；不自扩s0_pipeline/消费者/continuous/paid/provider范围。具体设计选项见S1-RECORDONLY-SCOPE-T346-CN.md。
+- STOP契约源核要求LIVE_STOP等全false，与LIVE off影子如何兼容须澄清；不声称实盘STOP文件已存在、不清除/伪造STOP。ctx.gaps=0须真实定义候选区间，不能把全局历史gap11抹零或断言永久阻断所有候选。
+- C三原件已实际读内容：T325 stderr 29tests/OK+exit0；T323固定46/0fail/0err；old/new6340B逐字相等/SHA6ad6cb5c。只证明历史指定测试和单fixture等价，不能冒真实捕获golden或全量资格。
+- 纠正worker自加n<2拒单fixture门槛：单样例字节等价证据保留，其生产覆盖资格原本未获。metadata/SHA清单本身不算C三raw。
+- 当前同CLIreadonly/record-only机械模式对尚未核实，不能凭没有flag断言必须新增flag；不得造COMMANDS或用0请求早拒推导≤24上界。
+- 本轮0RPC/0SSH/未生产启停/不动密钥钱包；24小窗/record-only均未运行，LIVE off。observer2348048/WATCH2348045不动；hourly18235本机PID核存活(next09Z)，不重复启动。
+- OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t346-cli-loader-mechanical-pbrhzwhc；T345 OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t345-recordonly-trace-tier2-g1_uhinx。ROOT-RAW-FACTS.json与COMMANDS/CLI.stderr/CLI.exit/flat-api-argument-case包含直接证据。

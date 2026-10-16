@@ -516,3 +516,7 @@ T343上游500/grpc2零交付(无源码或trace)，同任务第二agy2 high25402�
 
 ### 2026-10-16T08:23:21.020329+00:00 T345
 T344第二agy603s零交付，按v3升luna xhigh35309；真实CLI早拒/资格出处待落证。parser未见dry/record flag、factory单双参冲突待动态，24窗不使用。原observer与每整点reporter不动，GraphQL不热换。
+
+- T346 [ESCALATE-PARTIAL-TRACE] 2026-10-16T08:49:30.610242+00:00 T34535309实983.743s/exit0有交付；root机械驱动main导入冲突exit2/flat双参拒已证、0RPC，≤24上界UNKNOWN。新reader/adapter范围方案交一级；旧29/46+6340B单样例等价保留，非真实生产golden。hourly18235不变。
+
+- 2026-10-16T08:51:10.864309+00:00 T347：一级暂停record-only新派单/扩码已接；收到前65678在途纯本地设计只收尾。≤24封存，observer/WATCH/reporter/S0不动。
