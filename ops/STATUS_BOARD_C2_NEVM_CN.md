@@ -73,3 +73,4 @@
 | 2026-10-16T04:55:06Z | HOOK-M2三单agy2/high已派：七日分布33987、Top5建模33995、slot6注册34008，各20min守护；仅S3节点只读RPC，生产eligible=false，第4项设计后置 | REPORT-C068-HOOK-M2-DISPATCH.md |
 | 2026-10-16T05:04:51Z | HOOK-M2 S1机会分布部分验收，中位竞品320.92/day非自己容量稳定；S2证据过度归因/字节当opcode质量1，agy2/high第2次45802/46151零RPC；S3原单继续 | REPORT-C069-HOOK-M2-S1-ACCEPTANCE.md；C070 |
 | 2026-10-16T05:12:42Z | HOOK-M2 S3原始166raw/20相等保留；报告硬写数值错/健康客户端弱化质量1，agy2/high第2次53534/53879修正，S2r2在途；候选布局未知/生产false | REPORT-C071-HOOK-M2-S3-FIRST-RETRY.md |
+| 2026-10-16T05:20:58Z | HOOK-M2 S2r2分类部分验收：Top5已测并集250.10/day全赢容量非收益，5hook均需补模型/证据；13SHA/37trace通过，错误锚时间置UNKNOWN，S3r2在途 | REPORT-C072-HOOK-M2-S2-R2-ACCEPTANCE.md |

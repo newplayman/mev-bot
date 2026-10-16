@@ -161,3 +161,4 @@
 | 2026-10-16T05:04:51Z | HOOK-M2 S1七日分布核收 | 第一档agy2 gemini-3.8-flash/high 第1次 | 33987退出 | PARTIAL_ACCEPTED；1148唯一/每日分母/6SHA通过，已解码hook竞品320.92/day中位；M1跨日非10/15单日，自己容量稳定UNKNOWN，S1不续派 | REPORT-C069-HOOK-M2-S1-ACCEPTANCE.md |
 | 2026-10-16T05:04:51Z | HOOK-M2 S2首轮核收→同档第2次 | 第一档agy2 gemini-3.8-flash/high accept-edits 第2次，质量1 | worker45802/guard46151至05:24Z | RUNNING修原始字节当opcode/硬编码根因/不当V4模型，0RPC；current-tag依赖不计失败；S3继续原单 | REPORT-C070-HOOK-M2-S2-FIRST-RETRY.md |
 | 2026-10-16T05:12:42Z | HOOK-M2 S3首轮核收→同档第2次 | 第一档agy2 gemini-3.8-flash/high accept-edits 第2次，质量1 | worker53534/guard53879至05:32Z | RUNNING修硬写报告/健康30s与滚动deadline/请求上下文；166raw与20双读相等仅部分接受，语义未知，5eligible=false | REPORT-C071-HOOK-M2-S3-FIRST-RETRY.md |
+| 2026-10-16T05:20:58Z | HOOK-M2 S2第2次核收 | 第一档agy2 gemini-3.8-flash/high 第2次 | 45802退出，S2无worker | PARTIAL_ACCEPTED；13SHA/5opcode/37失败trace与29并集250.10/day容量通过；错锚时间父级置UNKNOWN，不采实得表述，未生产就绪，S2不续派 | REPORT-C072-HOOK-M2-S2-R2-ACCEPTANCE.md |

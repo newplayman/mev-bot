@@ -29,15 +29,16 @@
       "effort": "high",
       "mode": "accept-edits",
       "attempt": 2,
-      "worker_pid": 45802,
-      "guard_pid": 46151,
+      "worker_pid": null,
+      "guard_pid": null,
       "worktree": "wt-c2nevm-nrf-audit-20261013",
       "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S2-TOP5/SPEC-R2.md",
       "spec_sha256": "ed9942b53979d683e89e5843ab7a18fbd61e1da5a1320c81c27b3ffe905f6b21",
-      "status": "RUNNING_ATTEMPT2_QUALITY_REPAIR",
+      "status": "PARTIAL_ACCEPTED_MODEL_CLASSIFICATION",
       "short_deadline_utc": "2026-10-16T05:24:51Z",
       "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2",
-      "unsatisfactory_count": 1
+      "unsatisfactory_count": 1,
+      "completed_worker_pid": 45802
     },
     {
       "job": "S3-LAYOUT",

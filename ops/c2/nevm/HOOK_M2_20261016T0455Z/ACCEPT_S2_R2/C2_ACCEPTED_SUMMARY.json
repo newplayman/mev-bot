@@ -1,0 +1,29 @@
+{
+  "status": "PARTIAL_ACCEPTED_MODEL_CLASSIFICATION",
+  "utc": "2026-10-16T05:20:58Z",
+  "top5_measured_positive_full_win_gross_minus_floor_usd_day": 250.09974335957278,
+  "positive_tx_union": 29,
+  "not_realized_income": true,
+  "current_head_identity": "UNKNOWN",
+  "historical_anchor_block": "0x559c385",
+  "historical_anchor_utc": "UNKNOWN",
+  "rejected_timestamp": "2026-10-16 05:02:30 UTC belongs to latest block 0x55a7845, not anchor",
+  "deployed_runtime_production_ready": false,
+  "opcode_delegatecall_counts": [
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "sstore_counts": [
+    8,
+    71,
+    37,
+    44,
+    20
+  ],
+  "hook3_failed_transferFrom_traces_verified": 37,
+  "hook3_failure_cause": "UNKNOWN",
+  "all_hooks_require_modeling_or_evidence": true
+}

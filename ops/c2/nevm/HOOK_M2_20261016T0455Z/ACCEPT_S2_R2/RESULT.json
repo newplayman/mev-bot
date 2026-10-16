@@ -1,0 +1,2026 @@
+{
+  "metadata": {
+    "task": "HOOK-M2-S2-R2-TOP5-MODELING",
+    "timestamp_utc": "2026-10-16T05:17:07Z",
+    "mode": "OFFLINE_0RPC",
+    "days_normalized": 0.998900462962963,
+    "s3_dependency_audit": {
+      "hook_code_current_file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/hook_code_current.json",
+      "hook_code_current_sha256": "1eb47a2fca47770dbc5e3e540340a66b4a862cffee83714ec5ff5ad7fbaf4de7",
+      "anchor_block": "0x559c385",
+      "anchor_block_num": 89768837,
+      "anchor_block_timestamp_utc": "2026-10-16 05:02:30 UTC",
+      "chain_tip_block": "0x55a783f",
+      "chain_tip_num": 89815103,
+      "snapshot_lag_blocks": 46266,
+      "tip_code_identity_status": "UNKNOWN (DEPENDENCY_PENDING_REALTIME)"
+    }
+  },
+  "metrics_comparison": {
+    "parent_c057_gross_minus_floor_usd_per_day": 254.6634,
+    "competitor_gross_usd_per_day": 555.2234,
+    "full_win_capacity_interval_usd_per_day": [
+      254.6634,
+      "UNKNOWN"
+    ],
+    "our_actual_verified_net_usd_per_day": 250.0997,
+    "our_actual_verified_gross_usd_per_day": 265.5035,
+    "top5_union_positive_samples_count": 29,
+    "net_distribution_usd": {
+      "min": 0.0138,
+      "max": 96.5632,
+      "median": 1.8441,
+      "q1": 0.2559,
+      "q3": 3.4674,
+      "iqr": 3.2115
+    }
+  },
+  "hooks": [
+    {
+      "hook_address": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "low14_hex": "0x20cc",
+      "low14_bits": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "beforeSwap",
+        "afterSwap",
+        "beforeSwapReturnsDelta",
+        "afterSwapReturnsDelta"
+      ],
+      "bytecode_audit": {
+        "sha256": "8cc1223398c25d6aa4a3cfa96af643cc5fd8b9311622612bfe0fdf0f720e711c",
+        "keccak": "0x22da73ec4428e412ae329b2920cf84c5337bfa89a1b5954c5af7c8225cef0de4",
+        "total_size_bytes": 6474,
+        "executable_size_bytes": 6421,
+        "cbor_metadata_size_bytes": 51,
+        "solidity_cbor_separated": true,
+        "delegatecall_opcodes_count": 0,
+        "delegatecall_opcodes_pcs": [],
+        "sstore_opcodes_count": 8,
+        "sstore_opcodes_pcs": [
+          1296,
+          1494,
+          2633,
+          2651,
+          2711,
+          2771,
+          3658,
+          4741
+        ],
+        "sload_opcodes_count": 28,
+        "sload_opcodes_pcs": [
+          365,
+          389,
+          525,
+          530,
+          536,
+          731,
+          740,
+          908,
+          926,
+          938,
+          1176,
+          1283,
+          1367,
+          1423,
+          1485,
+          1670,
+          1689,
+          1704,
+          1933,
+          2503,
+          2615,
+          2641,
+          2660,
+          2744,
+          2776,
+          3600,
+          3646,
+          4715
+        ],
+        "raw_f4_count": 1,
+        "f4_occurrences_breakdown": [
+          {
+            "pc": 2818,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 19,
+            "immediate_hex": "38d16b8cac22d99fc7c124b9cd0de2d3fa1faef420bfe791d8c362d765e22700"
+          }
+        ],
+        "sstore_disasm_snippets": [
+          {
+            "pc": 1296,
+            "snippet": [
+              "   PC 0x050e: OP_0x90",
+              "   PC 0x050f: OP_0x91",
+              "-> PC 0x0510: SSTORE",
+              "   PC 0x0511: OP_0x82",
+              "   PC 0x0512: OP_0x51"
+            ]
+          },
+          {
+            "pc": 1494,
+            "snippet": [
+              "   PC 0x05d4: OP_0x17",
+              "   PC 0x05d5: OP_0x90",
+              "-> PC 0x05d6: SSTORE",
+              "   PC 0x05d7: OP_0x81",
+              "   PC 0x05d8: OP_0x51"
+            ]
+          }
+        ],
+        "parsing_limitations_disclosed": "Opcode traversal tracks PC skipping PUSH0..32 and strips CBOR metadata; does not evaluate jumpdest tables or dynamic jump execution flows"
+      },
+      "proxy_upgrade_audit": {
+        "has_delegatecall_opcode": false,
+        "eip1967_implementation_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_admin_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_beacon_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_all_zero": true,
+        "upgradeability_assessment": "UNKNOWN_NOT_STANDARD_EIP1967 (lack of delegatecall and zero EIP1967 slots do not prove non-upgradeability; custom proxy or governance mechanisms possible)"
+      },
+      "pricing_and_fees": {
+        "swap_return_delta_permission": true,
+        "has_dynamic_fee_flag": false,
+        "pool_key_fees": [
+          0
+        ],
+        "math_model_readiness": "EVIDENCE_INSUFFICIENT_FOR_STANDARD_V4_QUOTE (requires per-hook delta/fee modeling)",
+        "capability_vs_intervention_disclosure": "Low14 ReturnDelta bits indicate permission capability, not guaranteed intervention; dynamic fee flag does not prove every swap overrides fee"
+      },
+      "proof_metrics": {
+        "all_audit_txs_count": 31,
+        "positive_txs_count": 1,
+        "weighted_pos_net_usd_day": 28.0434,
+        "weighted_pos_gross_usd_day": 29.2668,
+        "is_degenerate": false,
+        "low_sample_warning": true
+      },
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "\u4f4e14\u4f4d(0x20cc)\u58f0\u660e\u4e86ReturnDelta\u6743\u9650(beforeSwapReturnsDelta, afterSwapReturnsDelta)\uff0c\u7ed3\u7b97\u91d1\u989d\u53d7Hook\u56de\u8c03\u5e72\u9884\uff1b\u5b9e\u6d4b\u51c0\u6b631\u7b14($28.04/\u5929)\uff0c\u5355\u6b21\u8eab\u4efd\u6210\u529f\u4ec5\u9650\u8be5block/route/identity\uff0c\u4e14\u6743\u9650\u4f4d\u4ec5\u4ee3\u8868\u80fd\u529b\uff0c\u5b9e\u9645\u4ecb\u5165\u91cf\u7f3a\u8bc1\uff0c\u6807\u51c6V4\u65e0\u6cd5\u76f4\u63a5\u7cbe\u786e\u62a5\u4ef7\u3002 [\u6ce8: \u6b63\u4f8b\u6837\u672cn=1\u8fc7\u5c0f\u6807\u6ce8LOW_SAMPLE_WARNING]",
+        "minimum_admission_conditions": [
+          "\u5efa\u6a21Hook\u5728beforeSwap/afterSwap\u4e2d\u5b9e\u9645\u8fd4\u56de\u7684Delta\u903b\u8f91\uff0c\u8bc1\u5b9e\u4ecb\u5165\u504f\u5dee\u5e45\u5ea6",
+          "\u9a8c\u8bc1PoolKey\u6d41\u52a8\u6027\u5206\u5e03(tick/liquidity)\u4e0e\u4ea4\u6613\u8f93\u5165\u8f93\u51fa\u5339\u914d",
+          "\u6392\u67e5\u591a\u533a\u5757\u95f4\u662f\u5426\u5b58\u5728\u52a8\u6001\u624b\u7eed\u8d39\u6216\u8bbf\u95ee\u63a7\u5236\u62e6\u622a"
+        ],
+        "proven_facts": [
+          "\u4f4e14\u4f4d\u58f0\u660eReturnDelta\u6743\u9650\u4f4d: ['beforeSwapReturnsDelta', 'afterSwapReturnsDelta']",
+          "\u9010opcode\u89e3\u6790DELEGATECALL\u6570=0(\u65e7\u6cd51\u5904\u5047\u9633\u6027\u5df2\u7ea0\u6b63)\uff0cSSTORE=8",
+          "\u6211\u65b9\u5b9e\u6838P\u5bf9\u8bc1\u6b63\u4f8b1\u7b14\uff0c\u5b9e\u6d4b\u65e5\u6536\u76ca\u8d21\u732e$28.04/\u5929"
+        ],
+        "unknown_items": [
+          "ReturnDelta\u662f\u5426\u5728\u6bcf\u7b14\u4ea4\u6613\u4e2d\u5747\u5b9e\u9645\u4ecb\u5165(\u80fd\u529b!=\u5b9e\u9645\u4ecb\u5165)",
+          "\u662f\u5426\u5b58\u5728\u975e\u6807\u51c6EIP1967\u7684\u53ef\u5347\u7ea7\u6216\u6cbb\u7406\u5e72\u6d89\u673a\u5236",
+          "\u771f\u5b9e\u94fe\u5934tip\u8eab\u4efd\u6700\u65b0\u4ee3\u7801(DEPENDENCY_PENDING_REALTIME)"
+        ]
+      }
+    },
+    {
+      "hook_address": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+      "low14_hex": "0x2080",
+      "low14_bits": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "beforeSwap"
+      ],
+      "bytecode_audit": {
+        "sha256": "6869d9517102e97b90c83bf9e337764665ca3318d866ce19a0c84205ae20259a",
+        "keccak": "0x0430617b26dfc5c3f6be1e1733304c6050c6b6ba9d0fb950b57070b5b2a96db4",
+        "total_size_bytes": 28189,
+        "executable_size_bytes": 28177,
+        "cbor_metadata_size_bytes": 10,
+        "solidity_cbor_separated": true,
+        "delegatecall_opcodes_count": 0,
+        "delegatecall_opcodes_pcs": [],
+        "sstore_opcodes_count": 71,
+        "sstore_opcodes_pcs": [
+          4354,
+          4399,
+          4623,
+          4849,
+          5331,
+          5408,
+          5431,
+          5511,
+          5648,
+          5723,
+          5980,
+          6171,
+          6638,
+          6651,
+          7100,
+          7206,
+          7899,
+          7988,
+          8119,
+          9010,
+          9847,
+          9936,
+          10110,
+          10222,
+          10766,
+          10961,
+          10976,
+          11230,
+          11319,
+          12399,
+          12549,
+          12604,
+          12770,
+          12874,
+          13308,
+          13359,
+          14106,
+          14565,
+          14583,
+          14692,
+          15141,
+          15367,
+          16273,
+          16329,
+          16384,
+          16926,
+          17014,
+          17030,
+          17038,
+          17170,
+          17193,
+          17281,
+          17294,
+          17517,
+          19105,
+          19926,
+          20424,
+          21048,
+          21125,
+          21329,
+          21387,
+          21512,
+          21591,
+          21970,
+          22028,
+          22094,
+          22136,
+          23082,
+          23115,
+          23210,
+          23264
+        ],
+        "sload_opcodes_count": 221,
+        "sload_opcodes_pcs": [
+          1117,
+          1420,
+          1545,
+          1555,
+          1573,
+          1624,
+          1838,
+          1989,
+          2025,
+          2037,
+          2047,
+          2057,
+          2067,
+          2091,
+          2469,
+          2487,
+          2565,
+          2688,
+          2706,
+          2726,
+          2783,
+          3069,
+          3220,
+          3271,
+          3435,
+          3494,
+          3545,
+          3574,
+          3605,
+          3692,
+          3749,
+          3911,
+          4136,
+          4301,
+          4304,
+          4340,
+          4358,
+          4474,
+          4477,
+          4587,
+          4756,
+          4823,
+          4925,
+          5205,
+          5305,
+          5340,
+          5419,
+          5442,
+          5545,
+          5579,
+          5621,
+          5665,
+          5696,
+          6156,
+          6280,
+          6442,
+          6452,
+          6482,
+          6568,
+          6573,
+          6626,
+          6640,
+          6919,
+          6954,
+          6969,
+          6979,
+          6989,
+          6999,
+          7009,
+          7018,
+          7193,
+          7427,
+          7512,
+          7756,
+          7772,
+          7838,
+          7872,
+          7927,
+          7961,
+          8106,
+          8162,
+          8296,
+          8388,
+          8450,
+          8468,
+          8512,
+          8714,
+          8809,
+          8971,
+          9067,
+          9186,
+          9197,
+          9306,
+          9347,
+          9365,
+          9413,
+          9465,
+          9701,
+          9718,
+          9783,
+          9820,
+          9875,
+          9909,
+          10055,
+          10080,
+          10124,
+          10153,
+          10195,
+          10352,
+          10740,
+          10825,
+          10896,
+          10899,
+          10934,
+          10965,
+          11168,
+          11203,
+          11258,
+          11292,
+          11590,
+          11796,
+          11833,
+          11881,
+          12085,
+          12102,
+          12184,
+          12207,
+          12253,
+          12270,
+          12335,
+          12355,
+          12371,
+          12490,
+          12530,
+          12587,
+          12688,
+          12753,
+          12865,
+          13239,
+          13302,
+          13322,
+          13478,
+          13518,
+          13544,
+          13570,
+          13693,
+          13709,
+          13767,
+          13862,
+          13961,
+          14089,
+          14546,
+          14575,
+          14599,
+          14666,
+          15124,
+          15238,
+          15307,
+          15322,
+          16159,
+          16212,
+          16312,
+          16367,
+          16794,
+          16832,
+          16837,
+          16859,
+          16899,
+          16936,
+          16941,
+          16957,
+          16987,
+          17021,
+          17033,
+          17040,
+          17074,
+          17079,
+          17110,
+          17115,
+          17154,
+          17180,
+          17274,
+          17287,
+          17456,
+          17490,
+          19055,
+          19210,
+          19213,
+          19216,
+          19502,
+          19520,
+          19568,
+          19592,
+          19629,
+          19634,
+          19636,
+          19641,
+          19836,
+          19878,
+          19897,
+          20327,
+          20956,
+          21032,
+          21109,
+          21312,
+          21370,
+          21403,
+          21495,
+          21571,
+          21953,
+          22011,
+          22081,
+          22120,
+          22865,
+          22943,
+          22969,
+          23059,
+          23093,
+          23129,
+          23197,
+          23251
+        ],
+        "raw_f4_count": 11,
+        "f4_occurrences_breakdown": [
+          {
+            "pc": 75,
+            "location_type": "PUSH4_IMMEDIATE",
+            "offset_in_immediate": 0,
+            "immediate_hex": "f4314f1d"
+          },
+          {
+            "pc": 1792,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 27,
+            "immediate_hex": "0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 2622,
+            "location_type": "PUSH3_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "03f480"
+          },
+          {
+            "pc": 8127,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 3,
+            "immediate_hex": "b8fae5f44b3e1ea6cb10a6d677d5a9441301da4f60509c3ecccf8c67d34a50cb"
+          },
+          {
+            "pc": 8868,
+            "location_type": "PUSH3_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "03f480"
+          },
+          {
+            "pc": 10300,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 23,
+            "immediate_hex": "07b03e311473c1939a1fefecdf08517eedbe848e20a7d5f4ac265ec4bae8c7a0"
+          },
+          {
+            "pc": 15446,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 27,
+            "immediate_hex": "0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 15568,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 27,
+            "immediate_hex": "0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 15690,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 27,
+            "immediate_hex": "0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 17134,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "42f4"
+          },
+          {
+            "pc": 22511,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "57f4"
+          }
+        ],
+        "sstore_disasm_snippets": [
+          {
+            "pc": 4354,
+            "snippet": [
+              "   PC 0x1100: OP_0x17",
+              "   PC 0x1101: OP_0x90",
+              "-> PC 0x1102: SSTORE",
+              "   PC 0x1103: PUSH1 0x07",
+              "   PC 0x1105: OP_0x80"
+            ]
+          },
+          {
+            "pc": 4399,
+            "snippet": [
+              "   PC 0x112d: OP_0x90",
+              "   PC 0x112e: OP_0x91",
+              "-> PC 0x112f: SSTORE",
+              "   PC 0x1130: PUSH1 0x40",
+              "   PC 0x1132: OP_0x80"
+            ]
+          }
+        ],
+        "parsing_limitations_disclosed": "Opcode traversal tracks PC skipping PUSH0..32 and strips CBOR metadata; does not evaluate jumpdest tables or dynamic jump execution flows"
+      },
+      "proxy_upgrade_audit": {
+        "has_delegatecall_opcode": false,
+        "eip1967_implementation_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_admin_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_beacon_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_all_zero": true,
+        "upgradeability_assessment": "UNKNOWN_NOT_STANDARD_EIP1967 (lack of delegatecall and zero EIP1967 slots do not prove non-upgradeability; custom proxy or governance mechanisms possible)"
+      },
+      "pricing_and_fees": {
+        "swap_return_delta_permission": false,
+        "has_dynamic_fee_flag": true,
+        "pool_key_fees": [
+          8388608
+        ],
+        "math_model_readiness": "EVIDENCE_INSUFFICIENT_FOR_STANDARD_V4_QUOTE (requires per-hook delta/fee modeling)",
+        "capability_vs_intervention_disclosure": "Low14 ReturnDelta bits indicate permission capability, not guaranteed intervention; dynamic fee flag does not prove every swap overrides fee"
+      },
+      "proof_metrics": {
+        "all_audit_txs_count": 17,
+        "positive_txs_count": 14,
+        "weighted_pos_net_usd_day": 197.0477,
+        "weighted_pos_gross_usd_day": 201.8575,
+        "is_degenerate": false,
+        "low_sample_warning": false
+      },
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "PoolKey\u914d\u7f6e\u52a8\u6001\u8d39\u7387(0x800000=8388608)\u4e14\u6743\u9650\u4f4d\u542bbeforeSwap\uff0c\u8d39\u7387\u53ef\u7531Hook\u52a8\u6001\u8986\u76d6\uff1b\u5df2\u6d4b\u6b63\u4f8b14\u7b14($197.05/\u5929)\u4ec5\u9650\u6240\u6d4bblock/route/identity\uff0c\u52a8\u6001fee\u6807\u5fd7\u4e0d\u5355\u72ec\u8bc1\u660e\u6bcf\u7b14beforeSwap\u5747\u8986\u76d6\u8d39\u7387\uff0c\u6807\u51c6V4\u9759\u6001\u62a5\u4ef7\u7f3a\u8bc1\uff0c\u9700\u9010hook\u5efa\u6a21\u3002",
+        "minimum_admission_conditions": [
+          "\u6784\u5efabeforeSwap\u8d39\u7387\u89e3\u6790\u903b\u8f91\u6216\u53ea\u8bfb\u6a21\u62df\u67e5\u8be2",
+          "\u9a8c\u8bc1\u6d41\u52a8\u6027\u5bc6\u96c6\u533a\u95f4\u5185\u6ed1\u70b9\u4e0eHook\u624b\u7eed\u8d39\u53e0\u52a0\u6a21\u578b",
+          "\u6838\u5b9e\u8de8\u4ea4\u6613\u5bf9\u624b\u53ca\u4e0d\u540c\u8eab\u4efd\u4e0b\u7684\u8bbf\u95ee\u63a7\u5236\u4e00\u81f4\u6027"
+        ],
+        "proven_facts": [
+          "PoolKey fee\u58f0\u660e0x800000\u52a8\u6001\u8d39\u7387\u6807\u5fd7",
+          "\u9010opcode\u89e3\u6790DELEGATECALL\u6570=0(\u65e7\u6cd511\u5904\u5047\u9633\u6027\u5df2\u7ea0\u6b63)\uff0cSSTORE=71",
+          "\u5b9e\u6838P\u5bf9\u8bc1\u6b63\u4f8b14\u7b14\uff0c\u5b9e\u6d4b\u65e5\u6536\u76ca\u8d21\u732e$197.05/\u5929"
+        ],
+        "unknown_items": [
+          "beforeSwap\u662f\u5426\u5728\u6bcf\u7b14swap\u4e2d\u5747\u52a8\u6001\u8986\u76d6fee\u53ca\u8986\u76d6\u8ba1\u7b97\u516c\u5f0f",
+          "\u65e0\u5168\u5c40\u8bbf\u95ee\u63a7\u5236\u7684\u666e\u904d\u6027(\u5f53\u524d\u4ec5\u9650\u6240\u6d4b\u6837\u672c\u6709\u6548)",
+          "\u5b9e\u65f6\u94fe\u5934\u6700\u65b0\u4ee3\u7801\u8eab\u4efd(DEPENDENCY_PENDING_REALTIME)"
+        ]
+      }
+    },
+    {
+      "hook_address": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+      "low14_hex": "0x2080",
+      "low14_bits": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "beforeSwap"
+      ],
+      "bytecode_audit": {
+        "sha256": "c0d6445e780f5370cdb5046b3adc822cc0357cb865aca0b03b71b2b9dc3e7fda",
+        "keccak": "0x97144f036268c4c71c666361a5870046cbf85eada2e586ddb2ce95c545d7d763",
+        "total_size_bytes": 14352,
+        "executable_size_bytes": 14299,
+        "cbor_metadata_size_bytes": 51,
+        "solidity_cbor_separated": true,
+        "delegatecall_opcodes_count": 0,
+        "delegatecall_opcodes_pcs": [],
+        "sstore_opcodes_count": 37,
+        "sstore_opcodes_pcs": [
+          2671,
+          2987,
+          3031,
+          3089,
+          3095,
+          3236,
+          3566,
+          4038,
+          4154,
+          4450,
+          4537,
+          5009,
+          5208,
+          5226,
+          5414,
+          5437,
+          5546,
+          5706,
+          5813,
+          6018,
+          6305,
+          6882,
+          6991,
+          7186,
+          8310,
+          9262,
+          11365,
+          11418,
+          11471,
+          13465,
+          13503,
+          13542,
+          13588,
+          13876,
+          13913,
+          13957,
+          14004
+        ],
+        "sload_opcodes_count": 125,
+        "sload_opcodes_pcs": [
+          912,
+          980,
+          1072,
+          1159,
+          1255,
+          1310,
+          1337,
+          1469,
+          1586,
+          1641,
+          1689,
+          1740,
+          2202,
+          2276,
+          2538,
+          2609,
+          2648,
+          2739,
+          2761,
+          2810,
+          2846,
+          2875,
+          2904,
+          2931,
+          2956,
+          2960,
+          2989,
+          3036,
+          3068,
+          3223,
+          3425,
+          3447,
+          3540,
+          3632,
+          3693,
+          3840,
+          3866,
+          3953,
+          3975,
+          4022,
+          4130,
+          4223,
+          4245,
+          4374,
+          4443,
+          4494,
+          4538,
+          4621,
+          4745,
+          4999,
+          5089,
+          5111,
+          5157,
+          5179,
+          5213,
+          5276,
+          5298,
+          5353,
+          5381,
+          5417,
+          5533,
+          5648,
+          5683,
+          5759,
+          5787,
+          5863,
+          5885,
+          5992,
+          6161,
+          6232,
+          6274,
+          6479,
+          6621,
+          6677,
+          6728,
+          6750,
+          6869,
+          6964,
+          6996,
+          7066,
+          7088,
+          7146,
+          7266,
+          7303,
+          7306,
+          7365,
+          7388,
+          7435,
+          7510,
+          7530,
+          7563,
+          7601,
+          7603,
+          7642,
+          7663,
+          7733,
+          7838,
+          8010,
+          8298,
+          8334,
+          8414,
+          8486,
+          8535,
+          9071,
+          9143,
+          9192,
+          9236,
+          9669,
+          9684,
+          9728,
+          9781,
+          10374,
+          10448,
+          10533,
+          11155,
+          11172,
+          11198,
+          11222,
+          11346,
+          11408,
+          13456,
+          13563,
+          13866,
+          13932,
+          13974
+        ],
+        "raw_f4_count": 14,
+        "f4_occurrences_breakdown": [
+          {
+            "pc": 87,
+            "location_type": "PUSH4_IMMEDIATE",
+            "offset_in_immediate": 0,
+            "immediate_hex": "f43d504e"
+          },
+          {
+            "pc": 659,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "02f4"
+          },
+          {
+            "pc": 1185,
+            "location_type": "PUSH3_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "03f480"
+          },
+          {
+            "pc": 2001,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "30f4"
+          },
+          {
+            "pc": 2627,
+            "location_type": "PUSH4_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "59f4180f"
+          },
+          {
+            "pc": 2778,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "0af4"
+          },
+          {
+            "pc": 4056,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 13,
+            "immediate_hex": "0fad902d552a02bee0da5ce35bf405dd0fd478d1397c40f26c351e009383ebf2"
+          },
+          {
+            "pc": 5068,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 26,
+            "immediate_hex": "1068c6ca22b4b0249866e2f2ddd02325f56b5f7a521beb7f18f3f4aa25555015"
+          },
+          {
+            "pc": 6903,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 10,
+            "immediate_hex": "d0a026980a24d2246ff9f4831bf943c49319dee5504198f46525fd0af658ef4c"
+          },
+          {
+            "pc": 6916,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 23,
+            "immediate_hex": "d0a026980a24d2246ff9f4831bf943c49319dee5504198f46525fd0af658ef4c"
+          },
+          {
+            "pc": 7038,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 19,
+            "immediate_hex": "38d16b8cac22d99fc7c124b9cd0de2d3fa1faef420bfe791d8c362d765e22700"
+          },
+          {
+            "pc": 8242,
+            "location_type": "PUSH3_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "03f480"
+          },
+          {
+            "pc": 9954,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 0,
+            "immediate_hex": "f4ff"
+          },
+          {
+            "pc": 10061,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 0,
+            "immediate_hex": "f4ff"
+          }
+        ],
+        "sstore_disasm_snippets": [
+          {
+            "pc": 2671,
+            "snippet": [
+              "   PC 0x0a6d: OP_0x17",
+              "   PC 0x0a6e: OP_0x81",
+              "-> PC 0x0a6f: SSTORE",
+              "   PC 0x0a70: PUSH1 0x40",
+              "   PC 0x0a72: OP_0x51"
+            ]
+          },
+          {
+            "pc": 2987,
+            "snippet": [
+              "   PC 0x0ba9: OP_0x17",
+              "   PC 0x0baa: OP_0x83",
+              "-> PC 0x0bab: SSTORE",
+              "   PC 0x0bac: OP_0x93",
+              "   PC 0x0bad: SLOAD"
+            ]
+          }
+        ],
+        "parsing_limitations_disclosed": "Opcode traversal tracks PC skipping PUSH0..32 and strips CBOR metadata; does not evaluate jumpdest tables or dynamic jump execution flows"
+      },
+      "proxy_upgrade_audit": {
+        "has_delegatecall_opcode": false,
+        "eip1967_implementation_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_admin_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_beacon_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_all_zero": true,
+        "upgradeability_assessment": "UNKNOWN_NOT_STANDARD_EIP1967 (lack of delegatecall and zero EIP1967 slots do not prove non-upgradeability; custom proxy or governance mechanisms possible)"
+      },
+      "pricing_and_fees": {
+        "swap_return_delta_permission": false,
+        "has_dynamic_fee_flag": true,
+        "pool_key_fees": [
+          8388608
+        ],
+        "math_model_readiness": "EVIDENCE_INSUFFICIENT_FOR_STANDARD_V4_QUOTE (requires per-hook delta/fee modeling)",
+        "capability_vs_intervention_disclosure": "Low14 ReturnDelta bits indicate permission capability, not guaranteed intervention; dynamic fee flag does not prove every swap overrides fee"
+      },
+      "proof_metrics": {
+        "all_audit_txs_count": 4,
+        "positive_txs_count": 0,
+        "weighted_pos_net_usd_day": 0.0,
+        "weighted_pos_gross_usd_day": 0.0,
+        "is_degenerate": true,
+        "low_sample_warning": false
+      },
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21(\u5f53\u524d\u6d4b\u91cf\u672a\u8bc1/\u963b\u585e\u6761\u4ef6)",
+        "rationale": "\u91c7\u6837\u6267\u884c\u4e2d37\u7b14\u56de\u6eda\u5747\u53d1\u751f\u5728\u5916\u90e8\u4ee3\u5e01(0x5fc5)transferFrom\u8c03\u7528\u5904(returndata: 0x356680b7)\uff1b\u6839\u56e0\u672a\u8bc1(UNKNOWN\uff0c\u65e0\u6cd5\u533a\u5206\u6388\u6743/\u4f59\u989d/\u9ed1\u540d\u5355)\uff0c\u4e0d\u80fd\u8bc1\u660eHook\u767d\u540d\u5355\u62e6\u622a\uff1b\u6b63\u4f8b\u6570n=0\u6807\u5b9a\u4e3aDEGENERATE\u963b\u585e\u6761\u4ef6\uff0c\u4e0d\u6784\u6210\u6c38\u4e45\u5426\u51b3\u3002",
+        "minimum_admission_conditions": [
+          "\u8131\u673a\u5b9a\u4f4d\u4ee3\u5e010x5fc5 transferFrom\u56de\u6eda\u6839\u56e0(0x356680b7)\uff0c\u4e0d\u53ef\u63d0\u8bae\u6ce8\u5165\u4f59\u989d/\u6388\u6743\u5192\u5145\u751f\u4ea7\u53ef\u8fbe",
+          "\u5efa\u7acbPoolKey\u52a8\u6001\u8d39\u7387(0x800000)\u524d\u7f6e\u89e3\u6790\u6216\u67e5\u8be2\u63a5\u53e3",
+          "\u5728\u771f\u5b9e\u8eab\u4efd\u65e0\u963b\u585e\u94fe\u8def\u4e0a\u590d\u6838\u6b63\u6536\u76ca\u95ed\u73af"
+        ],
+        "proven_facts": [
+          "\u4f4e14\u4f4d\u6743\u9650\u4f4d0x2080\u58f0\u660ebeforeInitialize\u4e0ebeforeSwap",
+          "\u5b57\u8282\u7801\u7ecf\u9010opcode\u89e3\u6790DELEGATECALL\u6570\u4e25\u683c\u4e3a0(\u6d88\u9664\u65e7\u6cd514\u5904\u7acb\u5373\u6570\u5047\u9633\u6027)\uff0cSSTORE\u6570=37",
+          "EIP1967\u5b9e\u73b0/\u7ba1\u7406\u5458/Beacon\u69fd\u5747\u4e3a\u5168\u96f6(0x0)",
+          "\u56de\u6eda\u53d1\u751f\u4e8e\u4ee3\u5e010x5fc5 transferFrom(selector 0x23b872dd)"
+        ],
+        "unknown_items": [
+          "\u56de\u6eda0x356680b7\u786e\u5207\u539f\u56e0(\u6388\u6743\u4e0d\u8db3 vs \u4f59\u989d\u4e0d\u8db3 vs \u6743\u9650\u767d\u540d\u5355)",
+          "Hook\u5185\u90e8beforeSwap\u662f\u5426\u5305\u542b\u9690\u85cf\u8bbf\u95ee\u63a7\u5236",
+          "\u5b9e\u65f6\u94fe\u5934(block 0x55a783f)\u4ee3\u7801\u8eab\u4efd\u4e0e\u52a8\u6001\u8d39\u7387\u8986\u76d6\u903b\u8f91"
+        ]
+      }
+    },
+    {
+      "hook_address": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+      "low14_hex": "0x2044",
+      "low14_bits": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "beforeInitialize",
+        "afterSwap",
+        "afterSwapReturnsDelta"
+      ],
+      "bytecode_audit": {
+        "sha256": "dc18643fcd12fa11efe76c23b212f54417779d65b4351fdb354e56a744a3a1b6",
+        "keccak": "0xc21b1e6c1b45403e81a581f22ed6d9c747997af1cfdac1b1dc9f4b1d346a10db",
+        "total_size_bytes": 15167,
+        "executable_size_bytes": 15114,
+        "cbor_metadata_size_bytes": 51,
+        "solidity_cbor_separated": true,
+        "delegatecall_opcodes_count": 0,
+        "delegatecall_opcodes_pcs": [],
+        "sstore_opcodes_count": 44,
+        "sstore_opcodes_pcs": [
+          602,
+          691,
+          934,
+          1114,
+          2145,
+          2235,
+          4265,
+          4276,
+          4427,
+          5041,
+          5202,
+          5500,
+          5615,
+          6478,
+          6525,
+          6569,
+          6613,
+          6657,
+          6763,
+          6797,
+          6846,
+          6933,
+          6972,
+          7270,
+          7448,
+          8704,
+          8728,
+          8751,
+          9927,
+          10265,
+          10289,
+          10314,
+          10593,
+          10647,
+          10745,
+          10865,
+          10910,
+          10955,
+          11341,
+          11362,
+          11381,
+          13282,
+          13330,
+          13429
+        ],
+        "sload_opcodes_count": 99,
+        "sload_opcodes_pcs": [
+          686,
+          700,
+          758,
+          810,
+          842,
+          869,
+          921,
+          1002,
+          1109,
+          1183,
+          1210,
+          1428,
+          1592,
+          2047,
+          2467,
+          2480,
+          2494,
+          2509,
+          2513,
+          2917,
+          2971,
+          2989,
+          3007,
+          3015,
+          3150,
+          3158,
+          3216,
+          3947,
+          3976,
+          4002,
+          4042,
+          4108,
+          4116,
+          4122,
+          4128,
+          4135,
+          4234,
+          4268,
+          4392,
+          4658,
+          4746,
+          4805,
+          4826,
+          4844,
+          4852,
+          5156,
+          5495,
+          5530,
+          5746,
+          6035,
+          6424,
+          6521,
+          6565,
+          6609,
+          6653,
+          6661,
+          6773,
+          6831,
+          6869,
+          6948,
+          7332,
+          7377,
+          7409,
+          7423,
+          8219,
+          8275,
+          8296,
+          8319,
+          8330,
+          8439,
+          8547,
+          8600,
+          8643,
+          9159,
+          9186,
+          9905,
+          9982,
+          10035,
+          10083,
+          10146,
+          10168,
+          10193,
+          10580,
+          10634,
+          10732,
+          10806,
+          10897,
+          10942,
+          11213,
+          11266,
+          11285,
+          12766,
+          12820,
+          12838,
+          12856,
+          12864,
+          13275,
+          13323,
+          13422
+        ],
+        "raw_f4_count": 6,
+        "f4_occurrences_breakdown": [
+          {
+            "pc": 722,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 19,
+            "immediate_hex": "38d16b8cac22d99fc7c124b9cd0de2d3fa1faef420bfe791d8c362d765e22700"
+          },
+          {
+            "pc": 3908,
+            "location_type": "PUSH2_IMMEDIATE",
+            "offset_in_immediate": 1,
+            "immediate_hex": "0cf4"
+          },
+          {
+            "pc": 8854,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 11,
+            "immediate_hex": "2f3c43579b9064b6f28edcf41608f3815792d274a56afe024359703cb4ea9b30"
+          },
+          {
+            "pc": 9326,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 11,
+            "immediate_hex": "2f3c43579b9064b6f28edcf41608f3815792d274a56afe024359703cb4ea9b30"
+          },
+          {
+            "pc": 9493,
+            "location_type": "PUSH32_IMMEDIATE",
+            "offset_in_immediate": 11,
+            "immediate_hex": "2f3c43579b9064b6f28edcf41608f3815792d274a56afe024359703cb4ea9b30"
+          },
+          {
+            "pc": 15133,
+            "location_type": "CBOR_METADATA",
+            "details": "inside solidity metadata"
+          }
+        ],
+        "sstore_disasm_snippets": [
+          {
+            "pc": 602,
+            "snippet": [
+              "   PC 0x0257: OP_0x92",
+              "   PC 0x0258: PUSH1 0x05",
+              "-> PC 0x025a: SSTORE",
+              "   PC 0x025b: PUSH1 0x40",
+              "   PC 0x025d: OP_0x51"
+            ]
+          },
+          {
+            "pc": 691,
+            "snippet": [
+              "   PC 0x02b0: OP_0x17",
+              "   PC 0x02b1: PUSH1 0x01",
+              "-> PC 0x02b3: SSTORE",
+              "   PC 0x02b4: PUSH1 0x01",
+              "   PC 0x02b6: OP_0x80"
+            ]
+          }
+        ],
+        "parsing_limitations_disclosed": "Opcode traversal tracks PC skipping PUSH0..32 and strips CBOR metadata; does not evaluate jumpdest tables or dynamic jump execution flows"
+      },
+      "proxy_upgrade_audit": {
+        "has_delegatecall_opcode": false,
+        "eip1967_implementation_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_admin_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_beacon_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_all_zero": true,
+        "upgradeability_assessment": "UNKNOWN_NOT_STANDARD_EIP1967 (lack of delegatecall and zero EIP1967 slots do not prove non-upgradeability; custom proxy or governance mechanisms possible)"
+      },
+      "pricing_and_fees": {
+        "swap_return_delta_permission": true,
+        "has_dynamic_fee_flag": false,
+        "pool_key_fees": [
+          0
+        ],
+        "math_model_readiness": "EVIDENCE_INSUFFICIENT_FOR_STANDARD_V4_QUOTE (requires per-hook delta/fee modeling)",
+        "capability_vs_intervention_disclosure": "Low14 ReturnDelta bits indicate permission capability, not guaranteed intervention; dynamic fee flag does not prove every swap overrides fee"
+      },
+      "proof_metrics": {
+        "all_audit_txs_count": 11,
+        "positive_txs_count": 10,
+        "weighted_pos_net_usd_day": 22.8704,
+        "weighted_pos_gross_usd_day": 27.158,
+        "is_degenerate": false,
+        "low_sample_warning": false
+      },
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21",
+        "rationale": "\u4f4e14\u4f4d(0x2044)\u58f0\u660e\u4e86ReturnDelta\u6743\u9650(afterSwapReturnsDelta)\uff0c\u7ed3\u7b97\u91d1\u989d\u53d7Hook\u56de\u8c03\u5e72\u9884\uff1b\u5b9e\u6d4b\u51c0\u6b6310\u7b14($22.87/\u5929)\uff0c\u5355\u6b21\u8eab\u4efd\u6210\u529f\u4ec5\u9650\u8be5block/route/identity\uff0c\u4e14\u6743\u9650\u4f4d\u4ec5\u4ee3\u8868\u80fd\u529b\uff0c\u5b9e\u9645\u4ecb\u5165\u91cf\u7f3a\u8bc1\uff0c\u6807\u51c6V4\u65e0\u6cd5\u76f4\u63a5\u7cbe\u786e\u62a5\u4ef7\u3002",
+        "minimum_admission_conditions": [
+          "\u5efa\u6a21Hook\u5728beforeSwap/afterSwap\u4e2d\u5b9e\u9645\u8fd4\u56de\u7684Delta\u903b\u8f91\uff0c\u8bc1\u5b9e\u4ecb\u5165\u504f\u5dee\u5e45\u5ea6",
+          "\u9a8c\u8bc1PoolKey\u6d41\u52a8\u6027\u5206\u5e03(tick/liquidity)\u4e0e\u4ea4\u6613\u8f93\u5165\u8f93\u51fa\u5339\u914d",
+          "\u6392\u67e5\u591a\u533a\u5757\u95f4\u662f\u5426\u5b58\u5728\u52a8\u6001\u624b\u7eed\u8d39\u6216\u8bbf\u95ee\u63a7\u5236\u62e6\u622a"
+        ],
+        "proven_facts": [
+          "\u4f4e14\u4f4d\u58f0\u660eReturnDelta\u6743\u9650\u4f4d: ['afterSwapReturnsDelta']",
+          "\u9010opcode\u89e3\u6790DELEGATECALL\u6570=0(\u65e7\u6cd56\u5904\u5047\u9633\u6027\u5df2\u7ea0\u6b63)\uff0cSSTORE=44",
+          "\u6211\u65b9\u5b9e\u6838P\u5bf9\u8bc1\u6b63\u4f8b10\u7b14\uff0c\u5b9e\u6d4b\u65e5\u6536\u76ca\u8d21\u732e$22.87/\u5929"
+        ],
+        "unknown_items": [
+          "ReturnDelta\u662f\u5426\u5728\u6bcf\u7b14\u4ea4\u6613\u4e2d\u5747\u5b9e\u9645\u4ecb\u5165(\u80fd\u529b!=\u5b9e\u9645\u4ecb\u5165)",
+          "\u662f\u5426\u5b58\u5728\u975e\u6807\u51c6EIP1967\u7684\u53ef\u5347\u7ea7\u6216\u6cbb\u7406\u5e72\u6d89\u673a\u5236",
+          "\u771f\u5b9e\u94fe\u5934tip\u8eab\u4efd\u6700\u65b0\u4ee3\u7801(DEPENDENCY_PENDING_REALTIME)"
+        ]
+      }
+    },
+    {
+      "hook_address": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+      "low14_hex": "0x14c0",
+      "low14_bits": [
+        {
+          "bit": 13,
+          "name": "beforeInitialize",
+          "mask_hex": "0x2000",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 12,
+          "name": "afterInitialize",
+          "mask_hex": "0x1000",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 11,
+          "name": "beforeAddLiquidity",
+          "mask_hex": "0x800",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 10,
+          "name": "afterAddLiquidity",
+          "mask_hex": "0x400",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 9,
+          "name": "beforeRemoveLiquidity",
+          "mask_hex": "0x200",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 8,
+          "name": "afterRemoveLiquidity",
+          "mask_hex": "0x100",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 7,
+          "name": "beforeSwap",
+          "mask_hex": "0x80",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 6,
+          "name": "afterSwap",
+          "mask_hex": "0x40",
+          "value": 1,
+          "is_active": true
+        },
+        {
+          "bit": 5,
+          "name": "beforeDonate",
+          "mask_hex": "0x20",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 4,
+          "name": "afterDonate",
+          "mask_hex": "0x10",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 3,
+          "name": "beforeSwapReturnsDelta",
+          "mask_hex": "0x8",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 2,
+          "name": "afterSwapReturnsDelta",
+          "mask_hex": "0x4",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 1,
+          "name": "afterAddLiquidityReturnsDelta",
+          "mask_hex": "0x2",
+          "value": 0,
+          "is_active": false
+        },
+        {
+          "bit": 0,
+          "name": "afterRemoveLiquidityReturnsDelta",
+          "mask_hex": "0x1",
+          "value": 0,
+          "is_active": false
+        }
+      ],
+      "active_flags": [
+        "afterInitialize",
+        "afterAddLiquidity",
+        "beforeSwap",
+        "afterSwap"
+      ],
+      "bytecode_audit": {
+        "sha256": "f220cf7ac7aedc47dbf42a9e8e612f67b71740024455a40a0204941cc8756e55",
+        "keccak": "0x49881c5b157cb7306496bd6997299d350315fe5b9c8377e052cdc85743e5df0a",
+        "total_size_bytes": 11951,
+        "executable_size_bytes": 11898,
+        "cbor_metadata_size_bytes": 51,
+        "solidity_cbor_separated": true,
+        "delegatecall_opcodes_count": 0,
+        "delegatecall_opcodes_pcs": [],
+        "sstore_opcodes_count": 20,
+        "sstore_opcodes_pcs": [
+          2311,
+          2382,
+          2453,
+          2578,
+          2817,
+          2899,
+          2973,
+          3112,
+          3214,
+          3357,
+          3428,
+          3499,
+          3831,
+          3837,
+          3839,
+          5048,
+          5443,
+          6420,
+          6487,
+          8347
+        ],
+        "sload_opcodes_count": 41,
+        "sload_opcodes_pcs": [
+          423,
+          1528,
+          1600,
+          1841,
+          2042,
+          2307,
+          2372,
+          2443,
+          2574,
+          2758,
+          2790,
+          2895,
+          2969,
+          2993,
+          3210,
+          3353,
+          3418,
+          3489,
+          4385,
+          4653,
+          4989,
+          5355,
+          5394,
+          5438,
+          5740,
+          6348,
+          6416,
+          6483,
+          6816,
+          7163,
+          8260,
+          8299,
+          8342,
+          10107,
+          10218,
+          10226,
+          10260,
+          10494,
+          10777,
+          11110,
+          11176
+        ],
+        "raw_f4_count": 15,
+        "f4_occurrences_breakdown": [
+          {
+            "pc": 2506,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 4042,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 4092,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 4216,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 4903,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 6540,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 6609,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 7496,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 7596,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 7885,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 7945,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 10326,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 10628,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 10657,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "pc": 10686,
+            "location_type": "PUSH20_IMMEDIATE",
+            "offset_in_immediate": 15,
+            "immediate_hex": "0bd7d308f8e1639fab988df18a8011f41eacad73"
+          }
+        ],
+        "sstore_disasm_snippets": [
+          {
+            "pc": 2311,
+            "snippet": [
+              "   PC 0x0905: OP_0x17",
+              "   PC 0x0906: OP_0x85",
+              "-> PC 0x0907: SSTORE",
+              "   PC 0x0908: OP_0x51",
+              "   PC 0x0909: OP_0x16"
+            ]
+          },
+          {
+            "pc": 2382,
+            "snippet": [
+              "   PC 0x094c: OP_0x17",
+              "   PC 0x094d: OP_0x90",
+              "-> PC 0x094e: SSTORE",
+              "   PC 0x094f: JUMP",
+              "   PC 0x0950: JUMPDEST"
+            ]
+          }
+        ],
+        "parsing_limitations_disclosed": "Opcode traversal tracks PC skipping PUSH0..32 and strips CBOR metadata; does not evaluate jumpdest tables or dynamic jump execution flows"
+      },
+      "proxy_upgrade_audit": {
+        "has_delegatecall_opcode": false,
+        "eip1967_implementation_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_admin_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_beacon_slot": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "eip1967_all_zero": true,
+        "upgradeability_assessment": "UNKNOWN_NOT_STANDARD_EIP1967 (lack of delegatecall and zero EIP1967 slots do not prove non-upgradeability; custom proxy or governance mechanisms possible)"
+      },
+      "pricing_and_fees": {
+        "swap_return_delta_permission": false,
+        "has_dynamic_fee_flag": false,
+        "pool_key_fees": [
+          3000,
+          30000,
+          40000
+        ],
+        "math_model_readiness": "EVIDENCE_INSUFFICIENT_FOR_STANDARD_V4_QUOTE (requires per-hook delta/fee modeling)",
+        "capability_vs_intervention_disclosure": "Low14 ReturnDelta bits indicate permission capability, not guaranteed intervention; dynamic fee flag does not prove every swap overrides fee"
+      },
+      "proof_metrics": {
+        "all_audit_txs_count": 12,
+        "positive_txs_count": 6,
+        "weighted_pos_net_usd_day": 5.2372,
+        "weighted_pos_gross_usd_day": 12.6952,
+        "is_degenerate": false,
+        "low_sample_warning": false
+      },
+      "classification": {
+        "verdict": "\u9700\u9010hook\u5efa\u6a21(\u53ef\u6761\u4ef6\u964d\u7ea7\u4e3a\u6807\u51c6V4\u62a5\u4ef7)",
+        "rationale": "\u672a\u58f0\u660eReturnDelta\u4e14\u4e3a\u9759\u6001\u8d39\u7387([3000, 30000, 40000])\uff1b\u5df2\u6d4b\u6b63\u4f8b6\u7b14($5.24/\u5929)\uff1b\u5b57\u8282\u7801\u5305\u542bbeforeSwap/afterSwap\u53ca20\u5904SSTORE\u72b6\u6001\u5199\u5165\uff0c\u9700\u8fdb\u4e00\u6b65\u8bc1\u5b9eHook\u672a\u9690\u5f0f\u6263\u51cf\u4ee3\u5e01\u6216\u6539\u53d8\u6c60\u72b6\u6001\u540e\u65b9\u53ef\u5b8c\u5168\u964d\u7ea7\u4e3a\u6807\u51c6V4\u6570\u5b66\u53ef\u62a5\u4ef7\u3002",
+        "minimum_admission_conditions": [
+          "\u8bc1\u5b9ebeforeSwap/afterSwap\u4e2dSSTORE\u72b6\u6001\u64cd\u4f5c\u4e0d\u6539\u53d8\u4ee3\u5e01\u8f6c\u8d26\u6570\u989d\u6216\u6536\u53d6\u9690\u5f0f\u62bd\u6210",
+          "\u5728\u96c6\u4e2d\u6d41\u52a8\u6027V4\u516c\u5f0f\u4e0b\u5bf9\u9f50tick\u4e0eliquidity\u6807\u51c6\u62a5\u4ef7"
+        ],
+        "proven_facts": [
+          "\u9759\u6001\u8d39\u7387: [3000, 30000, 40000]\uff0c\u672a\u58f0\u660eReturnDelta\u6743\u9650",
+          "\u9010opcode\u89e3\u6790DELEGATECALL\u6570=0(\u65e7\u6cd515\u5904\u5047\u9633\u6027\u5df2\u7ea0\u6b63)\uff0cSSTORE=20",
+          "\u5b9e\u6838P\u5bf9\u8bc1\u6b63\u4f8b6\u7b14\uff0c\u5b9e\u6d4b\u65e5\u6536\u76ca\u8d21\u732e$5.24/\u5929"
+        ],
+        "unknown_items": [
+          "Hook\u518520\u5904SSTORE\u5177\u4f53\u72b6\u6001\u8bed\u4e49\u4e0e\u6263\u8d39\u903b\u8f91",
+          "\u975e\u91c7\u6837\u533a\u5757\u4e0b\u662f\u5426\u5b58\u5728\u6761\u4ef6\u5f0f\u9ed1\u540d\u5355"
+        ]
+      }
+    }
+  ],
+  "counter_example_designs": [
+    {
+      "design_id": "DESIGN-V4-01-DYNAMIC-FEE-CONCENTRATED-LIQUIDITY",
+      "target_hooks": [
+        "0x06a889870C8f83640D6816319f72e2aA579b6080",
+        "0xC15b155a3094934171A15625d1a80Aba267B6080"
+      ],
+      "premise": "Uniswap V4\u96c6\u4e2d\u6d41\u52a8\u6027\u6a21\u578b(tick, active liquidity, dynamic fee flag 0x800000)",
+      "objective": "\u9a8c\u8bc1\u52a8\u6001\u624b\u7eed\u8d39(0x800000)\u4e0b\uff0c\u56fa\u5b9a\u8d39\u7387V4\u62a5\u4ef7\u4e0eHook\u5b9e\u9645\u8d39\u7387\u4e4b\u504f\u5dee",
+      "method": "\u63d0\u53d6M1\u5df2\u5b58raw_resp\u4e2d\u7684\u5b9e\u9645\u6210\u4ea4\u8f93\u51fa\u91cf\uff0c\u5bf9\u6bd4\u6807\u51c6\u96c6\u4e2d\u6d41\u52a8\u6027\u516c\u5f0f\u5728\u9759\u6001\u8d39\u7387(0\u4e0e3000)\u4e0b\u7684\u7406\u8bba\u8f93\u51fa\u91cf\uff1b\u7531\u4e8e\u76ee\u524d\u5c1a\u672a\u63d0\u53d6beforeSwap\u8fd4\u56de\u7684feeOverride\uff0c\u5224\u5b9a\u4e3a\u3010\u7f3a\u8bc1(EVIDENCE_INSUFFICIENT)\u3011\uff0c\u7edd\u4e0d\u7f16\u9020\u5df2\u9a8c\u8bc1\u504f\u5dee",
+      "offline_0rpc": true
+    },
+    {
+      "design_id": "DESIGN-V4-02-RETURNDELTA-SETTLEMENT-DEVIATION",
+      "target_hooks": [
+        "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+        "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044"
+      ],
+      "premise": "Uniswap V4\u96c6\u4e2d\u6d41\u52a8\u6027\u6a21\u578b(tick, liquidity, ReturnDelta\u6743\u9650\u4f4d)",
+      "objective": "\u9a8c\u8bc1Hook\u5728beforeSwap/afterSwap\u4e2d\u5b9e\u9645\u8fd4\u56de\u7684Delta\u662f\u5426\u504f\u79bb\u65e0Hook\u7ed3\u7b97",
+      "method": "\u6743\u9650\u4f4d\u4ec5\u8bc1\u660e\u8fd4\u56deDelta\u80fd\u529b\uff0c\u4e0d\u8bc1\u660e\u6bcf\u7b14\u5747\u5b9e\u9645\u4ecb\u5165\uff1b\u901a\u8fc7\u5bf9\u5df2\u5b58trace\u505aPoolManager Delta\u501f\u8d37\u7ed3\u7b97\u6bd4\u5bf9\uff0c\u5224\u5b9a\u5b9e\u9645\u4ecb\u5165\u5e45\u5ea6\u5f53\u524d\u3010\u7f3a\u8bc1(EVIDENCE_INSUFFICIENT)\u3011",
+      "offline_0rpc": true
+    },
+    {
+      "design_id": "DESIGN-V4-03-TRANSFERFROM-REVERT-TRACE-DIAGNOSTIC",
+      "target_hooks": [
+        "0xC15b155a3094934171A15625d1a80Aba267B6080"
+      ],
+      "premise": "\u5916\u90e8\u4ee3\u5e010x5fc5 transferFrom\u8c03\u7528\u94fe(selector 0x23b872dd)",
+      "objective": "\u9694\u79bb\u8bca\u65ad\u5916\u90e8\u4ee3\u5e01\u8f6c\u8d26\u5931\u8d25\u6839\u56e0(0x356680b7)\uff0c\u660e\u786e\u4e0d\u5145\u5f53\u751f\u4ea7\u53ef\u8fbe\u8def\u5f84",
+      "method": "\u5bf9trace\u8282\u70b9(to=0x5fc5, delegatecall to 0x6818)\u505a\u79bb\u7ebf\u53cd\u7f16\u8bd1\u6392\u67e50x356680b7\u9519\u8bef\u7b7e\u540d\uff1b\u786e\u8ba4\u6839\u56e0\u4e3aUNKNOWN\uff0c\u8131\u673a\u72b6\u6001\u6ce8\u5165\u4ec5\u7528\u4e8e\u6545\u969c\u9694\u79bb\uff0c\u7edd\u4e0d\u89c6\u4e3a\u6211\u65b9\u771f\u5b9e\u8eab\u4efd\u8def\u5f84\u901a\u8fc7",
+      "offline_0rpc": true
+    }
+  ]
+}

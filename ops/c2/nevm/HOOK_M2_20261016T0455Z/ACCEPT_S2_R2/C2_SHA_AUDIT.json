@@ -1,0 +1,83 @@
+{
+  "utc": "2026-10-16T05:20:28.174981+00:00",
+  "checks": [
+    {
+      "file": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/hook_summary.json",
+      "match": true,
+      "actual": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+      "manifest": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/C2_PROOF_AUDIT.json",
+      "match": true,
+      "actual": "d9a81a4c539c618c5148f38a2527b51b50f6795fec61142718b7eac4f19df783",
+      "manifest": "d9a81a4c539c618c5148f38a2527b51b50f6795fec61142718b7eac4f19df783"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/C2-RESULT.json",
+      "match": true,
+      "actual": "84a8e2610500a56ca291a301967ef29ea72ba4cc5ee8b05045494a0215dea3a7",
+      "manifest": "84a8e2610500a56ca291a301967ef29ea72ba4cc5ee8b05045494a0215dea3a7"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/rows.jsonl",
+      "match": true,
+      "actual": "b1eead09424a6324b169d423c92f7f31dfbc243faf3b17e155201f8176408f80",
+      "manifest": "b1eead09424a6324b169d423c92f7f31dfbc243faf3b17e155201f8176408f80"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/hook_code_current.json",
+      "match": true,
+      "actual": "1eb47a2fca47770dbc5e3e540340a66b4a862cffee83714ec5ff5ad7fbaf4de7",
+      "manifest": "1eb47a2fca47770dbc5e3e540340a66b4a862cffee83714ec5ff5ad7fbaf4de7"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/requests.jsonl",
+      "match": true,
+      "actual": "9117665292e0a0406971e0236a2212d22de879a2e0e183d80315301129fe9bf1",
+      "manifest": "9117665292e0a0406971e0236a2212d22de879a2e0e183d80315301129fe9bf1"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/analyze_top5_hooks_r2.py",
+      "match": true,
+      "actual": "3d6eec6e3ec9c950d706252158f9916f06e6b9d78b659ae48871a9e399b85df3",
+      "manifest": "3d6eec6e3ec9c950d706252158f9916f06e6b9d78b659ae48871a9e399b85df3"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/run_fixture.py",
+      "match": true,
+      "actual": "d9adac561c693407a052209d4601eea33e6adb0ac5c46842f90414eafeb546df",
+      "manifest": "d9adac561c693407a052209d4601eea33e6adb0ac5c46842f90414eafeb546df"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/fixture_opcode_validation.json",
+      "match": true,
+      "actual": "abc3af2088ab2624cfce3a6412479d6ea5a05f1aba0125430a5cee52400f8808",
+      "manifest": "abc3af2088ab2624cfce3a6412479d6ea5a05f1aba0125430a5cee52400f8808"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/RESULT.json",
+      "match": true,
+      "actual": "dacced167885242382b745cd9acc92c38692314e1f502d906704a2d4ac17c26f",
+      "manifest": "dacced167885242382b745cd9acc92c38692314e1f502d906704a2d4ac17c26f"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/evidence.jsonl",
+      "match": true,
+      "actual": "d1aed292da949809f3f5e746552dc1f1565de4d399cd35be6beae2869baa8d07",
+      "manifest": "d1aed292da949809f3f5e746552dc1f1565de4d399cd35be6beae2869baa8d07"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/rows.jsonl",
+      "match": true,
+      "actual": "0eb2d95256a745742d289e275664bcdc6d851520054fa02c8dea67eb06da9e75",
+      "manifest": "0eb2d95256a745742d289e275664bcdc6d851520054fa02c8dea67eb06da9e75"
+    },
+    {
+      "file": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/REPORT-HOOK-M2-S2.md",
+      "match": true,
+      "actual": "8f7b3f6514f36a482cd75d431c7a2f16e6f167eb8c01fdf1667ccec600bfd2f1",
+      "manifest": "8f7b3f6514f36a482cd75d431c7a2f16e6f167eb8c01fdf1667ccec600bfd2f1"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "task": "HOOK-M2-S2-R2",
+  "timestamp_utc": "2026-10-16T05:17:07Z",
+  "inputs": {
+    "M1_hook_summary": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/hook_summary.json",
+    "M1_hook_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+    "M1_c2_proof_audit": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/C2_PROOF_AUDIT.json",
+    "M1_c2_proof_audit_sha256": "d9a81a4c539c618c5148f38a2527b51b50f6795fec61142718b7eac4f19df783",
+    "M1_c2_result": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/C2-RESULT.json",
+    "M1_c2_result_sha256": "84a8e2610500a56ca291a301967ef29ea72ba4cc5ee8b05045494a0215dea3a7",
+    "M1_rows": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/rows.jsonl",
+    "M1_rows_sha256": "b1eead09424a6324b169d423c92f7f31dfbc243faf3b17e155201f8176408f80",
+    "S3_hook_code_current": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/hook_code_current.json",
+    "S3_hook_code_current_sha256": "1eb47a2fca47770dbc5e3e540340a66b4a862cffee83714ec5ff5ad7fbaf4de7",
+    "S3_requests": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/requests.jsonl",
+    "S3_requests_sha256": "9117665292e0a0406971e0236a2212d22de879a2e0e183d80315301129fe9bf1"
+  },
+  "code": {
+    "script": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/analyze_top5_hooks_r2.py",
+    "script_sha256": "3d6eec6e3ec9c950d706252158f9916f06e6b9d78b659ae48871a9e399b85df3",
+    "fixture_script": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/run_fixture.py",
+    "fixture_script_sha256": "d9adac561c693407a052209d4601eea33e6adb0ac5c46842f90414eafeb546df",
+    "fixture_data": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/fixture_opcode_validation.json",
+    "fixture_data_sha256": "abc3af2088ab2624cfce3a6412479d6ea5a05f1aba0125430a5cee52400f8808"
+  },
+  "outputs": {
+    "result_json": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/RESULT.json",
+    "result_sha256": "dacced167885242382b745cd9acc92c38692314e1f502d906704a2d4ac17c26f",
+    "evidence_jsonl": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/evidence.jsonl",
+    "evidence_sha256": "d1aed292da949809f3f5e746552dc1f1565de4d399cd35be6beae2869baa8d07",
+    "rows_jsonl": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/rows.jsonl",
+    "rows_sha256": "0eb2d95256a745742d289e275664bcdc6d851520054fa02c8dea67eb06da9e75",
+    "report_md": "/data2/c2-nevm-hook-m2-20261016T0455Z/S2/r2/REPORT-HOOK-M2-S2.md",
+    "report_sha256": "8f7b3f6514f36a482cd75d431c7a2f16e6f167eb8c01fdf1667ccec600bfd2f1"
+  }
+}

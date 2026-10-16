@@ -1,0 +1,27 @@
+{
+  "utc": "2026-10-16T05:20:58.789854+00:00",
+  "hook3_reverts": 37,
+  "with_failed_transferFrom_nodes": 37,
+  "distinct_targets": [
+    "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "0x68184c449e1a8f34fa18d289737129fd27b66f8f"
+  ],
+  "distinct_outputs": [
+    "0x356680b7"
+  ],
+  "first_sample": {
+    "tx": "0x0935feff919fe4e5def5da2a8412ef3e9eba9a2d3c4d70efca224c675b03fdf6",
+    "seq": 70,
+    "raw_sha": "2391e986f53f6106473a33ce7e2a308cfbf2305ed1a2d06616c18b124815e9f7",
+    "nodes": [
+      {
+        "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "output": "0x356680b7"
+      },
+      {
+        "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+        "output": "0x356680b7"
+      }
+    ]
+  }
+}

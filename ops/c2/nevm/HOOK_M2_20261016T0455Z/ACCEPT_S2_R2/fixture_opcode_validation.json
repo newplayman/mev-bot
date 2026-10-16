@@ -1,0 +1,26 @@
+{
+  "description": "Fixture validating that EVM opcode parser correctly ignores PUSH32 immediates and Solidity CBOR metadata containing 0xf4, 0x55, 0x54",
+  "bytecode_hex": "0x7f0000f400550054000000000000000000000000000000000000000000000000005f5455f400a264697066735822f45554000b",
+  "bytecode_sha256": "1a93c3ed16ac3113cbcbefc19137d6cd55fb7e0b0d49b45bbc93ac05f099da88",
+  "old_method_raw_counts": {
+    "f4_delegatecall_count": 3,
+    "55_sstore_count": 3,
+    "54_sload_count": 3,
+    "notes": "Old raw byte search yielded 2 false positives for each opcode"
+  },
+  "new_method_opcode_results": {
+    "total_size_bytes": 51,
+    "executable_size_bytes": 38,
+    "cbor_metadata_size_bytes": 11,
+    "delegatecall_pcs": [
+      36
+    ],
+    "sstore_pcs": [
+      35
+    ],
+    "sload_pcs": [
+      34
+    ],
+    "validation_passed": true
+  }
+}
