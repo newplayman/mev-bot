@@ -1,0 +1,13 @@
+{
+  "previous_sha256": "030e234eaf45445e0e15936d4c01605ba10d5239b1dac2bb4163d23dda557552",
+  "v3_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f",
+  "only_two_sentences_appended": true,
+  "old_bytes_prefix_unchanged": true,
+  "additions": [
+    "除本段明列外，native_ledger_rebuild.py、提交原语、冻结合约与其它资金闸仍不改。",
+    "追加终态前的同轮只读若nonce≠319、latest≠pending、余额≠1798090000727195 wei、或出现submit-audit及任何上链痕迹，即停止不追加、保全现场并报一级。"
+  ],
+  "code_changed": false,
+  "ledger_written": false,
+  "live_retried": false
+}

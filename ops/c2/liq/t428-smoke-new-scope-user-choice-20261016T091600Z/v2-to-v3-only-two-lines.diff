@@ -1,0 +1,8 @@
+--- v2
++++ v3
+@@ -3,3 +3,5 @@
+ 两方案共通：另授权native_wei.py最窄支持“已证未提交、不消耗nonce”的终态，并为本次reservation rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb追加唯一终态；依据须为同轮只读nonce latest=pending=319、余额1798090000727195 wei逐wei未变、无submit-audit及原失败证据。保留原seq3/4与hash链，仅撤销该笔9360000000000 wei预留，next_nonce仍319、实费0、既有累计70145101650000 wei不重置；不得用settle fee=0冒充(它会消耗nonce)，不得全局清除其他UNKNOWN。
+ 先写码/离线测试，含真实账本副本的未提交终态、重复/篡改/余额或nonce变化拒绝及合成key签名负例；非作者独审ACCEPT、18键双角色资格及一级“终态追加专项审”ACCEPT后，才准t2在生产钱包锁持有下复核同轮对账并仅追加该终态一次，禁止手改旧行或另建空账本；此步不签发。之后重跑实盘机同CLI readonly全路径PASS、key仅stat并经一级逐SHA最终终审ACCEPT，才准下面1次smoke，任一不过0发送。
+ 上述全齐后，允许t2在新唯一输出目录仅再执行1次原早退SMOKE(value=0，单笔≤30000000000000 wei)，不重试/不替换/不回退，签发与回执收尾沿原文；readonly/live仅mode/out/ledger/lock四项不同，命令及全部新SHA由本轮五项自闸冻结。其它额度/帽/底线/熔断/停令全沿R2，窗口不延(至2026-10-21T19:38:20Z)。bootstrap于2026-10-17T00:00Z到期，过期先重建当日proof并重做readonly/终审；旧T420与旧gate5不复用。
++除本段明列外，native_ledger_rebuild.py、提交原语、冻结合约与其它资金闸仍不改。
++追加终态前的同轮只读若nonce≠319、latest≠pending、余额≠1798090000727195 wei、或出现submit-audit及任何上链痕迹，即停止不追加、保全现场并报一级。
