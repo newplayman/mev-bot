@@ -1315,3 +1315,11 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
 - 已读：arb_runtime_adapter.py budget_ceiling(:1254) / send_once(:1491-1622) / verify_receipt(:1372)。锁内顺序（proof → pending/unknown/stopped → STOP → snapshot → minProfit 地板 → 预算 → 去重 nonce → 次数帽 → reserve → STOP → 签前时效 300 ms → signer → 签 → signed 事件 → STOP → 再验时效 → submit_started → 单次提交且 hash = keccak(raw) → 回执 ≥15 确认 + 身份逐字段 + fee ≤ 预留 → ArbExecutedN 事件 legs/amount_in/minProfit 绑定 → nonce+1 且余额差 = 实费 → settled）符合预期；利润留在合约，所以"余额差 = 实费"的核对对成功交易成立。
 - **P1（需改，并写进批量授权原文）**：:1615 `if settlement["reverted"] or net_profit <= 0 → PERMANENT_STOP`。批量授权的目的就是 ≤20 笔真实尝试、测我方 vs 赢家的落位，抢输回滚是常态；现在第一笔回滚就会永久停，20 笔额度形同 1 笔。建议与 R2 熔断一致：回滚只计数；连续回滚 ≥10 或当日回滚实费 ≥ 批准的 usd_rollback_cap 才停；**成交（status 1）但净亏 → 一次停**；UNKNOWN → 一次停（现状保留）。**该规则必须在 c2 起草的用户批量授权原文里逐字写明，由用户拍板**，代码按原文实现。
 - 其余待最终 A 审时核：frozen_bridge / frozen_bridge_binding 全文、N+1 替换变换、arb_candidate 的 minProfit 地板与 gas margin 公式、ArbExtensionLedger 与 native 62241 的跨账本一致性、R2FileSigner 构造时机（应在全部签前闸之后，现状 :1545 符合）。
+
+## 2026-10-16T16:05Z T1J 裁 v3.1d 6 h 首报（T520，a133a47fd）+ POSTHOC 预算
+
+- **判据（Fable B 步 1）**：非税 would-send = **132**（132 个不同块，全部零税且模型净利 > 0）≥3 → 满足；截断率 discovery **72.05%** ≥50% → 未满足。
+- **裁定：普通池第一单路线继续，不作废、不转 B′。** 截断未达标说明可见机会被低估，"放宽搜索时限"列为下一个提升项，与第一单前置并行推进（等离线三档扫档结果，再决定是否改 v3.1，改前报用户）。
+- 一级复算：6 h 模型净利合计 0.01606 ETH；中位 3.37e-5、p90 2.98e-4、最大 1.94e-3 ETH；前 5 条占 37%；逐小时 6/14/25/30/16/41。均为 REVM 估算，非已实现收益。
+- **POSTHOC 预算（T521）**：批准只用家庭归档节点 192.168.3.111:8547，逻辑读 ≤25,000、≤10 rps、nice10，到帽即停不自动加；不碰 Ohio 节点、实盘机、官方 feed。分母保守 = 132（UNKNOWN 计入分母），目标 ≥93/132 BOUND 且 eth_call 成功；通过率另报。
+- 影子继续跑，不重启（RSS 152 MiB / HWM 243 MiB，load 0.16，提交 0）。
