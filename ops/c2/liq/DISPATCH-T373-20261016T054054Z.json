@@ -1,0 +1,15 @@
+{
+  "task": "T373",
+  "business_task": "TAX完整swap证据绑定及安全R2",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z",
+  "amd_root": "/data2/liq-t373-r2-20261016T054054Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/evidence-directed-r2-20261016T054054Z/T373",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T373-DIRECTED-R2-20261016T054054Z.md",
+  "spec_sha256": "8c0b12487f286b599825bd0fcffdb4e8334f249027a78370ab112a28f072c5b8"
+}

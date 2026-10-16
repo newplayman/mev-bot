@@ -1,0 +1,167 @@
+{
+  "T364": {
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z",
+    "pinned_files": 20,
+    "pin_diff": [],
+    "review_is_author_self_report_only": true,
+    "ledger_count": 42,
+    "unique_seq": 21,
+    "unique_pid_seq": 42,
+    "rpc_methods": {
+      "eth_chainId": 2,
+      "eth_syncing": 2,
+      "eth_getBlockByNumber": 2,
+      "eth_getStorageAt": 12,
+      "eth_getCode": 12,
+      "eth_simulateV1": 6,
+      "debug_traceCall": 6
+    },
+    "raw_response_sha_id_diff": [],
+    "case_raw_checks": [
+      {
+        "case": "CASE_1_V3_V3",
+        "N": 88367970,
+        "rpc_pid": 1727729,
+        "rpc_seq": 8,
+        "call_count": 13,
+        "arb_status": "0x1",
+        "source_sim_sha256": "639ecfcc0fa4287ffa42895326c7f9bb954c58bd97ecb68b8594519c3ba57238",
+        "balances_match": true,
+        "observations_all_success_32B": true,
+        "raw_balance_diffs": {
+          "pool0_tin": {
+            "before": 5009045071506079447,
+            "after": 5220070125005190630,
+            "diff": 211025053499111183
+          },
+          "pool0_tmid": {
+            "before": 10321077143,
+            "after": 9795617226,
+            "diff": -525459917
+          },
+          "pool1_tin": {
+            "before": 5902962442144686953123,
+            "after": 5902751153837889984517,
+            "diff": -211288306796968606
+          },
+          "pool1_tmid": {
+            "before": 5748493375450,
+            "after": 5749018835367,
+            "diff": 525459917
+          },
+          "exec_tin": {
+            "before": 0,
+            "after": 263253297857423,
+            "diff": 263253297857423
+          },
+          "exec_tmid": {
+            "before": 0,
+            "after": 0,
+            "diff": 0
+          }
+        }
+      },
+      {
+        "case": "CASE_2_V2_V3",
+        "N": 88414793,
+        "rpc_pid": 1727729,
+        "rpc_seq": 14,
+        "call_count": 13,
+        "arb_status": "0x1",
+        "source_sim_sha256": "00cc8de52bc28fc10dc79191e50a51c18c50d604eb9fe0093725f318b44bcf5c",
+        "balances_match": true,
+        "observations_all_success_32B": true,
+        "raw_balance_diffs": {
+          "pool0_tin": {
+            "before": 387840622814487335893,
+            "after": 388290358784967405513,
+            "diff": 449735970480069620
+          },
+          "pool0_tmid": {
+            "before": 1398492538657814442260523,
+            "after": 1396877593278422445698282,
+            "diff": -1614945379391996562241
+          },
+          "pool1_tin": {
+            "before": 18999619815492866057,
+            "after": 18548928615811706612,
+            "diff": -450691199681159445
+          },
+          "pool1_tmid": {
+            "before": 187212605200211397738997,
+            "after": 188827550579603394301238,
+            "diff": 1614945379391996562241
+          },
+          "exec_tin": {
+            "before": 0,
+            "after": 955229201089825,
+            "diff": 955229201089825
+          },
+          "exec_tmid": {
+            "before": 0,
+            "after": 0,
+            "diff": 0
+          }
+        }
+      },
+      {
+        "case": "CASE_3_REV_V3_V3",
+        "N": 88416710,
+        "rpc_pid": 1727729,
+        "rpc_seq": 20,
+        "call_count": 13,
+        "arb_status": "0x0",
+        "source_sim_sha256": "0afe5ff3389fd70389e54358ad5b5730713b52a1413d61e065e5317a1dd072f4",
+        "balances_match": null
+      }
+    ],
+    "full_request_bytes_captured": false,
+    "tax_gate": "BLOCKED",
+    "incident": "LIQ-T364-RPC-FILE-OVERWRITE-20261016; 2 runs reused seq filenames, resp_b64 retained originals",
+    "collector_reuse": "BLOCKED"
+  },
+  "T365": {
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t365-20261016T051623Z/evidence-20261016T051623Z",
+    "pinned_files": 22,
+    "pin_diff": [],
+    "review_is_author_self_report_only": true,
+    "retest_exit_original_text": "0",
+    "base_row_count": 2,
+    "actual_process_mutation_probes": [
+      {
+        "mutation": "call_sha",
+        "before": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+        "after": "0000000000000000000000000000000000000000000000000000000000000000",
+        "rows": 2,
+        "reused_status": [
+          "REVERT",
+          "REVERT"
+        ],
+        "reused_gas": [
+          302531,
+          302531
+        ],
+        "all_unknown": false
+      },
+      {
+        "mutation": "local_quote",
+        "before": "3285612578590",
+        "after": "3285736035379",
+        "rows": 2,
+        "reused_status": [
+          "REVERT",
+          "REVERT"
+        ],
+        "reused_gas": [
+          302531,
+          302531
+        ],
+        "all_unknown": false
+      }
+    ],
+    "actual_online_cli": "NOT_IMPLEMENTED_rpc_flag_unused",
+    "successful_event_decoding_path": "NOT_WIRED",
+    "readiness": "NOT_READY",
+    "capital_release": false
+  }
+}

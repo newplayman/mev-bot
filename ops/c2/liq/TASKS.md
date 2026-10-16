@@ -1292,3 +1292,13 @@
 - 2026-10-16T05:24:42.213874+00:00 T368：T362原189pin根180local+9remote同/4原source行SHA同，299metadata组件收；coverage36完整52部分7已知不支持108缺routeUNKNOWN，203文件人口非全七日。原missing115口径收窄、79/114/10不认，collector不复用/生产false，末轮收口不再第三审。
 
 - 2026-10-16T05:30:41.868842+00:00 T369：D规格一级ACCEPT+A1–A5，直接第二档codex gpt-6-luna xhigh第1次actual69406/supervisor69405，specSHA625fc43d26ede7100c64aea02e919138bb499cb93995faef17fa67ee548982b9，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z/evidence-20261016T052954Z，AMD/data2/liq-g2-staged-luna-20261016T052954Z；20min检查/退出守护。S根manifest37526912+原4318178e→已审6562f431单行ABI overlay显式冻结；四模块离线合同/不触v3.1，集成WAIT_V31B_ACCEPT。已知1执行器在跑，0真实key/签发/外连。
+
+- 2026-10-16T05:44:36.886117+00:00 T370：agy2 gemini-3.8-flash effort high第一档第1次actual72783，specSHAd1d5d26139b28f5fed795ab3601e4be330f32f17b51df16c03a589755dd1ecb0，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v31b-layout-20261016T053408Z/evidence-20261016T053408Z/AMD/data2/liq-v31b-layout-20261016T053408Z；20min检查+退出守护，只读self/sharedpacer。
+
+- 2026-10-16T05:44:36.886117+00:00 T372：agy2 gemini-3.8-flash effort high第一档第2次actual77701，specSHA3c25d1c16c8d945b231068bdeb9253cf9c1d0791739aa9f4f0a9490d9f218bf9，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t372-20261016T054054Z/evidence-20261016T054054Z/AMD/data2/liq-t372-r2-20261016T054054Z；20min检查+退出守护，只读self/sharedpacer。
+
+- 2026-10-16T05:44:36.886117+00:00 T373：agy2 gemini-3.8-flash effort high第一档第2次actual77708，specSHA8c0b12487f286b599825bd0fcffdb4e8334f249027a78370ab112a28f072c5b8，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z/AMD/data2/liq-t373-r2-20261016T054054Z；20min检查+退出守护，只读self/sharedpacer。
+
+- 2026-10-16T05:44:36.886117+00:00 T371：v31b已安装短BASE48B/UDS96/700，AMD-Mac-live6SHA同，配置5db8a691/证据9e8b2dfa实值。ARM help strace0net/key/rc0(限help非真运行)，load.09/mem3032MiB/健康0.6s，两WS0连。布局T370待验，PREPARED不执行/不申请起跑直到布局真核。首版root封装SyntaxError已新v2修、失败原件保留。
+
+- 2026-10-16T05:44:36.886117+00:00 T374：TAX原20pin/42resp根同2完整swap成功数据留存，但2PID重复21seq覆盖固定raw名LIQ-T364-RPC-FILE-OVERWRITE-20261016，ledgerbase64保全、request绑定缺；POST22pin/10tests0但真实函数2变异仍复用旧gas，不认新验证器。两同档R2已实际起，数据非资金闸。已知4执行器≤4，v31b未起。

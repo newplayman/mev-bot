@@ -1,0 +1,22 @@
+首段硬线：禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/os.replace/apply_patch Delete File/覆盖重建；只能在本任务新唯一目录追加产物。禁宽 ps/args/cmdline/environ/pgrep-f 查询，只按已知 PID 查 pid/stat/comm/rss/lstart 安全字段。禁读取/搜索/转写密钥、签名交易原文；不签名不发送不部署不触钱包/锁/LIVE/停机文件，不改 AGENTS、agy2 或任何生产源/配置。不启停任何服务，不新开任何 feed 或 WS，不重启已停影子。临时目录 mkdtemp 只建不删。允许现有 SSH 安全引用，不复制 credential。
+执行器：agy2 gemini-3.8-flash effort high；独立单模型，禁止转派子模型/后台 Agent。必须真正执行而非只出计划。新源码/测试/报告写本任务 ROOT，新 AMD 产物只在 /data2，nice10/单进程≤4GiB；Mac 单进程<300MB，流式读大 raw；不在 Ohio/live 编译或跑代码 agent。原件一律只读。20min 交实际材料或明确缺口，不先写结论。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+交付要求：REPORT≤60行；review.json(审查类)如实记录作者和复核者，实际模型 PID 从本任务 dispatch.json 读取，不用 shell/test 子进程代替，不要求模型仍活；全源/输入/原输出 SHA 清单；每条实际命令 stdout/stderr/exit 用 subprocess.returncode 原值，禁止finally覆盖真实rc；测试实际复跑到新目录。先扫描交付脚本中的禁止删除调用(命中写明，机械替换只可在新副本，不抹掉原件)；≥3条原始 req/resp 独立抽核SHA/id/参数/结果与报告数字。数值或缺输入不满足不得用worker自判ACCEPT放行资金。
+
+
+ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v31b-layout-20261016T053408Z/evidence-20261016T053408Z
+AMD_ROOT=/data2/liq-v31b-layout-20261016T053408Z
+CONTROLLER=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31b-layout-20261016T053408Z
+网络合同：仅在AMD通过ssh d3-111-claude向家庭RH http://127.0.0.1:8547做read JSON-RPC，主机/端口/方法硬白名单，禁redirect/proxy/socket其他地址。可只读SSH取现有public源码/数据，不接Ohio/live/官方/第三方/feed/8548。每HTTP先 /data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py claim(T370) 所有任务共享≤5物理HTTP/s，batch≤16；响应≤16MiB，总≤256MiB/512logical首单预算，先复用缓存不重复请求。前置chainId=0x1237、eth_syncing=false、headage≤30s；异常暂停每60s复查，连续2次正常才恢复，连续15min异常停止报，不扩端点。方法只准eth_chainId/eth_syncing/eth_blockNumber/eth_getBlockByNumber/eth_getBlockByHash/eth_getBlockReceipts/eth_getTransactionReceipt/eth_getTransactionByHash/eth_getCode/eth_getStorageAt/eth_getBalance/eth_getTransactionCount/eth_call/eth_simulateV1/debug_traceCall/debug_traceTransaction，严禁eth_send*/personal*/wallet*/sign及任何提交。不在节点上执行脚本/代码agent，重活只在AMD/data2新目录nice10≤4GiB，-j2，如依赖不足不安装下载。每req/resp保存原字节SHA/id/params/health/UTC/mono与任务账，不写任何secret/真实签名字节。
+重要：/data2/liq-g2-stagec-v31-universe-20261016T0324Z/是一级在改ROOT，整目录禁止写/改/编译/运行；仅用下述冻结v2/v3和你自己的新副本，不改生产宇宙/tax登记或任何LIVE/STOP/服务。
+# T370 v3.1b preflight real-chain layout crosscheck
+新业务第一档agy2 gemini-3.8-flash effort high第1次。一级06:05Z裁已ACCEPT影子v3.1b；本单只做真链布局交叉核验，不审改引擎、不部署、不运行影子、不接8548/9642/Ohio。用AMD家庭RPC逐字段对账≥10V3 +全部33V2。20min务必交真实原件，不只计划，负结果也交。
+冻结只读ROOT /data2/liq-g2-stagec-v31-universe-20261016T0324Z/，HANDOFF-V3.1b-CN.md SHAb1c8a80d69e34bed8db137ce384f62f0d390bf3c450f903f60df366274f47be8，out/SHA-v31b-final-src.txt SHA99d6214c前缀(先取完整SHA并冻结)，aarch64pkg deliver/g2-live-shadow-pkg-aarch64-v31b-20261016T0522Z sum0511ff88cb5d5aa97ac7272dff4e63da16db19423bdb0eb3de26e83323df3d39。源原语6562f431不变。本单可读此已接收冻结源，不得写它/旧target/cargo-home；所有测试/新工具在你新AMD_ROOT。
+宇宙R2 /data2/liq-universe-quality-r2-20261016T035544Z/universe.json SHA8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e，evidence.jsonl必须读取完整SHA，不用前缀/占位。不改productionfalse/REQUIRE_ELIGIBLE。
+先健康检查chain4663/syncingfalse/head age≤30s，选近期已同步固定块N(例如latest−100，明确N与hash/time，可选canonical一致的最新固定N，不能所有请求latest导致跨态)。同块前后canonical hash相同；若节点暂停按统一两正常恢复。全部原请求/响应字节/id/selector/地址/N/SHA保存。getter或storage读失败一项=UNKNOWN，不算一致。
+V3选≥10个不同池，按factory/fee/tick_spacing分层并含0x52e6 fixture/非fixture，不只一factory。直接eth_call slot0()(selector0x3850c7bd)、liquidity()(0x1a686502)与同N eth_getStorageAt slots0/4对照引擎实际decoder，sqrtPriceX96/tick signed24/liquidity及getter各字段逐一核，ABI返回字段与变体不同需原样报告。必须先定位v31b实际加载/解码函数源文件/行/SHA，实际使用该已冻结函数作隔离小harness或明确基于其逐位公式交叉；如果只做自写等价解码未执行实际函数，报告证据层级，不写“实际引擎调用已证”。若引擎只读取getter部分字段，明确用到字段和未用字段；槽布局错误不能以未用为由冒放行。
+V2必须全33池(不抽样) eth_call getReserves()(0x0902f1ac) 与同Nslot8按实际引擎解码：reserve0 uint112低112，reserve1下112，blockTimestampLast高32。原factory fee0/25/30分桶全覆盖。若实际代码不是上述位序，先以代码实际语义为被测，不按本spec改源。任一字段不等/空getter/错误id/type/短响应不能填0，列池地址/原字节/差值，PRECHECK_BLOCKED。
+写只读采集脚本先socket白名单/禁proxy&redirect/限响应≤16MiB/原reqresp完整/base64/SHA/id匹配；首单512logical/256MiB与shared5HTTP/s足够200call左右。禁止旧collector复用/覆盖同名raw，每轮新唯一目录create_new，reqid单调且logical与physical账分列，不网络并发出错重试风暴。用read-only链调用、0钱包/0key/0签发。
+离线反例至少3：同N篡slot0一位/错id或空storage/换N给getter后storage不匹配，必须真被同一判据拒不认0。REPORT≤60行+layout-matrix.json/csv+manifest+实际commands stdoutstderrrc；首轮先43池raw+结果，失败池不能跳过算≥10。逐池结果是门槛证C类，本线会抽≥3原响应后报一级起跑；不自行起跑或发送任何窗口指令。

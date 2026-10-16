@@ -1,0 +1,45 @@
+{
+  "mac_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-v31-universe-20261016T0355Z/deliver/g2-live-shadow-pkg-aarch64-v31b-20261016T0522Z",
+  "amd_root": "/data2/liq-g2-stagec-v31-universe-20261016T0324Z/deliver/g2-live-shadow-pkg-aarch64-v31b-20261016T0522Z",
+  "sums_sha256": "0511ff88cb5d5aa97ac7272dff4e63da16db19423bdb0eb3de26e83323df3d39",
+  "checks": [
+    {
+      "path": "bin/g2-live-shadow",
+      "sha256": "d5c11a7c05f3227a8eb6370c9e97e2fe310b7d39b55d016d08615268d5a3ed9e",
+      "expected": "d5c11a7c05f3227a8eb6370c9e97e2fe310b7d39b55d016d08615268d5a3ed9e",
+      "match": true
+    },
+    {
+      "path": "bin/start-live-shadow.sh",
+      "sha256": "0907162a898d49b05499c86f53f2a0b6d148c76416bbe29464ae86573af4a885",
+      "expected": "0907162a898d49b05499c86f53f2a0b6d148c76416bbe29464ae86573af4a885",
+      "match": true
+    },
+    {
+      "path": "bin/stop-live-shadow.sh",
+      "sha256": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3",
+      "expected": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3",
+      "match": true
+    },
+    {
+      "path": "config/live-shadow.conf.example",
+      "sha256": "cbf1bb4174e45883bd28af6b8afd13bbaea292449bdb27f1b328acd6d804803f",
+      "expected": "cbf1bb4174e45883bd28af6b8afd13bbaea292449bdb27f1b328acd6d804803f",
+      "match": true
+    },
+    {
+      "path": "config/v2_fee_table.toml",
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "expected": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "match": true
+    },
+    {
+      "path": "DEPLOY-CHECKLIST.md",
+      "sha256": "cfa9924ba8bd69775770a0df73a275fb60d6685e277d2c2c0aad9c3ed31f4b99",
+      "expected": "cfa9924ba8bd69775770a0df73a275fb60d6685e277d2c2c0aad9c3ed31f4b99",
+      "match": true
+    }
+  ],
+  "universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+  "evidence_sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+}

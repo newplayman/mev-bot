@@ -1,0 +1,16 @@
+{
+  "task": "T370",
+  "business_task": "v31b预检真链布局10V3及33V2",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v31b-layout-20261016T053408Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v31b-layout-20261016T053408Z/evidence-20261016T053408Z",
+  "amd_root": "/data2/liq-v31b-layout-20261016T053408Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31b-layout-20261016T053408Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T370-V31B-REAL-LAYOUT-READONLY-20261016T053408Z.md",
+  "spec_sha256": "d1d5d26139b28f5fed795ab3601e4be330f32f17b51df16c03a589755dd1ecb0",
+  "supervisor_pid": 72775
+}

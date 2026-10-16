@@ -1,0 +1,76 @@
+{
+  "task": "T364",
+  "author": "agy2-gemini-3.8-flash-actual-executor",
+  "reviewer": "audit-review-gatekeeper",
+  "actual_model_pid": 58054,
+  "review_timestamp_utc": "2026-10-16T05:29:31.230920+00:00",
+  "verdict": "ACCEPT_TAX_PROOF_EVIDENCE",
+  "provenance": {
+    "dispatch_file": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/next-money-gates-20261016T051623Z/T364/dispatch.json",
+    "dispatch_sha256": "3125b20a9304415e928435eb05c2440bf93bb23791a9502a09a373785752d270",
+    "universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "executor_address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "eoa_owner": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A"
+  },
+  "metrics": {
+    "total_universe_pools": 299,
+    "total_universe_tokens": 139,
+    "tested_tokens_count": 3,
+    "untested_tokens_count": 136,
+    "cases_tested": 3,
+    "cases_succeeded": 2,
+    "is_degenerate": false,
+    "forbidden_hits": 0,
+    "offline_counterexamples_passed": 5
+  },
+  "sampled_rpc_audits": [
+    {
+      "seq": 1,
+      "method": "eth_chainId",
+      "params_summary": "[]",
+      "resp_bytes": 42,
+      "resp_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+      "duration_sec": 0.03716309298761189,
+      "http_err": null
+    },
+    {
+      "seq": 2,
+      "method": "eth_syncing",
+      "params_summary": "[]",
+      "resp_bytes": 39,
+      "resp_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149",
+      "duration_sec": 0.002267190022394061,
+      "http_err": null
+    },
+    {
+      "seq": 3,
+      "method": "eth_getBlockByNumber",
+      "params_summary": "['latest', False]",
+      "resp_bytes": 1890,
+      "resp_sha256": "d99a756536e7f0dcb08b36a10c1ee612bf3786062e5ded46335f64f767570662",
+      "duration_sec": 0.0011409150320105255,
+      "http_err": null
+    }
+  ],
+  "command_executions": [
+    {
+      "command": "python3 offline_counterexamples.py",
+      "returncode": 0,
+      "stdout": "Counterexample 1 PASSED: RPC error/id mismatch yields UNKNOWN, never 0 balance.\nCounterexample 2 PASSED: Mismatched state block is strictly rejected.\nCounterexample 3 PASSED: Empty runtime is strictly rejected.\nCounterexample 4 PASSED: Different token or amount does not inherit tax proof.\nCounterexample 5 PASSED: Failed swap or helper-only swap strictly rejected for productionzero.\nALL 5 OFFLINE COUNTEREXAMPLES PASSED.",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scan_forbidden_calls.py /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z",
+      "returncode": 0,
+      "stdout": "{\n  \"target\": \"/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z\",\n  \"total_forbidden_hits\": 0,\n  \"details\": {\n    \"run_tax_proof.py\": [],\n    \"generate_review_and_manifest.py\": [],\n    \"offline_counterexamples.py\": [],\n    \"scripts/run_tax_proof.py\": [],\n    \"scripts/offline_counterexamples.py\": []\n  },\n  \"verdict\": \"CLEAN\"\n}",
+      "stderr": ""
+    },
+    {
+      "command": "ssh d3-111-claude 'nice -n 10 python3 /data2/liq-t364-20261016T051623Z/scripts/run_tax_proof.py'",
+      "returncode": 0,
+      "stdout": "=== T364 Starting Tax-Proof Actual Full-Swap Execution ===\nHealth check PASSED: chainId=0x1237, syncing=False\nExecuted CASE_1_V3_V3: success=True\nExecuted CASE_2_V2_V3: success=True\nExecuted CASE_3_REV_V3_V3: success=False, revert=EMPTY_REVERT_DATA(0x)\nTotal tokens: 139, Tested: 3, Succeeded: 2/3, Degenerate: False",
+      "stderr": ""
+    }
+  ]
+}

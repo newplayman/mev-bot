@@ -1,0 +1,4 @@
+  File "<stdin>", line 26
+    (b/'preflight/precheck.json').open('x').write(json.dumps(out,indent=2)+'
+                                                                           ^
+SyntaxError: unterminated string literal (detected at line 26)

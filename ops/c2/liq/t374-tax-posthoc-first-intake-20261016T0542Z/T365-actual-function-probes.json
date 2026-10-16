@@ -1,0 +1,32 @@
+[
+  {
+    "mutation": "call_sha",
+    "before": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+    "after": "0000000000000000000000000000000000000000000000000000000000000000",
+    "rows": 2,
+    "reused_status": [
+      "REVERT",
+      "REVERT"
+    ],
+    "reused_gas": [
+      302531,
+      302531
+    ],
+    "all_unknown": false
+  },
+  {
+    "mutation": "local_quote",
+    "before": "3285612578590",
+    "after": "3285736035379",
+    "rows": 2,
+    "reused_status": [
+      "REVERT",
+      "REVERT"
+    ],
+    "reused_gas": [
+      302531,
+      302531
+    ],
+    "all_unknown": false
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v31b-live-preflight-20261016T053534Z",
+  "base": "/home/ubuntu/ohio_research/g31b-20261016T053534Z",
+  "stamp": "20261016T053534Z",
+  "status": "INSTALL_PRECHECK_NOT_STARTED",
+  "universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+  "evidence_sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+}

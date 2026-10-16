@@ -1,0 +1,52 @@
+{
+  "task": "T365",
+  "business_task": "POSTHOC同块前缀真实事后验证器",
+  "dispatch_info": {
+    "actual_pid": 58061,
+    "model": "gemini-3.8-flash",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "kind": "agy2",
+    "effort": "high",
+    "spec_sha256": "29d022d8cecaa94ad8fa735707bad874ffbccb80d1ade93f4ee9bc75780ca536"
+  },
+  "roles": {
+    "author": "agy2 gemini-3.8-flash (actual PID 58061 from dispatch.json)",
+    "reviewer": "c2 independent auditor (distinct entity)",
+    "audit_type": "independent-review"
+  },
+  "checks": {
+    "destructive_calls_scan": {
+      "delivered_code_violations": 0,
+      "status": "PASS"
+    },
+    "test_suite": {
+      "tests_run": 10,
+      "failures": 0,
+      "errors": 0,
+      "exit_code": 0,
+      "status": "PASS"
+    },
+    "revert_gross_accounting": {
+      "rule": "REVERT yields gross UNKNOWN, not 0 nor 100% error",
+      "status": "PASS"
+    },
+    "accuracy_aggregation": {
+      "eligible_n": 0,
+      "used_n": 0,
+      "minimum_n": 5,
+      "status": "DEGENERATE",
+      "capital_release_allowed": false
+    },
+    "rpc_raw_sample_audits": {
+      "samples_checked": [506, 510, 518],
+      "hash_and_id_matches": 3,
+      "status": "PASS"
+    }
+  },
+  "verdict": {
+    "code_delivery": "PASS",
+    "replayed_historical_would_sends": "NEGATIVE_CONTROL_CONFIRMED_ALL_REVERT",
+    "capital_gate": "BLOCKED_BY_DEGENERATE_ELIGIBLE_N_ZERO"
+  }
+}

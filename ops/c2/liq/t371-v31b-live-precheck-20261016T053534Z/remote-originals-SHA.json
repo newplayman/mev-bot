@@ -1,0 +1,9 @@
+{
+  "preflight/precheck.json": "e77493358ec64a70a09d866a6bf5133d5812556b3a3bdef443fbfb0af89a5fc6",
+  "preflight/help-strace.txt": "e0f8480444268a08ad16b8c45ed5627eef8d186b6b9e334a601fc6e40448ec12",
+  "preflight/help.stdout": "7f7ef954fdf3dc006e77a5383bb0bf9fc4459d5e5e3b10b4157e3e8b0733e6cd",
+  "preflight/help.stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "preflight/health-request.json": "1d8b30b574645588ac9b300f8689980047e5175acb8cd4a26c147646d3ee555f",
+  "preflight/health-response.json": "8732edfd6c87da74d1c6fedfc0eb6936780085b56d035aafe79625556ee28d8e",
+  "config/live-shadow.conf": "5db8a69192b801132a6cada3f57da2980745a148cc51e8f3d4aed803933bf1ba"
+}
