@@ -1,0 +1,38 @@
+{
+  "all_calls_are_historical_eth_call_or_read_only_identity_health": true,
+  "carry_end": {
+    "logical": 6282,
+    "payload_bytes": 3571161,
+    "raw_seq": 5659
+  },
+  "carry_start": {
+    "logical": 6128,
+    "payload_bytes": 3448722,
+    "raw_seq": 5505
+  },
+  "cd0_diagnostic_rows_not_counted": 14,
+  "completed_utc": "2026-10-16T19:16:52.658480+00:00",
+  "denominator": 20,
+  "family_endpoint": "192.168.3.111:8547",
+  "final_bound_eth_call_success_count": 14,
+  "logical_cap": 25000,
+  "maximum_single_response_bytes": 16777216,
+  "met_minimum": true,
+  "new_logical": 154,
+  "new_raw_seq": 154,
+  "ohio_reference_only": "172.31.20.134:8547 via approved Mac SSH",
+  "payload_bytes_cap": 268435456,
+  "population_hash_literal_in_T578_request": "709eb8005a51452dc3c9ec106f13e9b448bb835df81a419f6bc7748e6b593d33",
+  "population_hash_literal_matches_frozen_file": false,
+  "population_sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+  "realized_profit": false,
+  "replay_sha256": "9d72ada20604869c88bf6845817bf1ca68a099993d534ed41ea86794205f921a",
+  "schema": "t578-final-calldata-ethcall-summary-v1",
+  "status_counts": {
+    "FINAL_BOUND_ETH_CALL_SUCCESS": 14,
+    "UNKNOWN_NOT_ATTEMPTED": 6
+  },
+  "stop_reason": null,
+  "target_minimum": 14,
+  "targets_sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33"
+}

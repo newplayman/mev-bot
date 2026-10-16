@@ -1,0 +1,313 @@
+{
+  "phase": "PREPARED_NOT_EXECUTED",
+  "endpoint": "http://192.168.3.111:8547",
+  "http_target": "/",
+  "endpoint_scope": "family_archive_only; noOhio/official/feed/SSH/proxy service",
+  "requests": [
+    {
+      "order": 1,
+      "id": 6283,
+      "method": "eth_chainId",
+      "path": "requests/01-health-chain.json",
+      "sha256": "3d50ecee762ecf8661eb835d5740e9fde4af3c718599faf00563b4126f550b18",
+      "body_bytes": 63,
+      "attempts": 1
+    },
+    {
+      "order": 2,
+      "id": 6284,
+      "method": "eth_getBlockByNumber",
+      "path": "requests/02-health-latest.json",
+      "sha256": "a33377648bf8c9c0d1ef82225699d77d80581f620680ec1fdf1e12b7568c6950",
+      "body_bytes": 86,
+      "attempts": 1
+    },
+    {
+      "order": 3,
+      "id": 6285,
+      "method": "eth_syncing",
+      "path": "requests/03-health-sync.json",
+      "sha256": "761026e9c953d02225a0758e7e3e526931740a5ef77d30d79b7561a573e9d2e0",
+      "body_bytes": 63,
+      "attempts": 1
+    },
+    {
+      "order": 4,
+      "id": 6286,
+      "method": "eth_getBlockByNumber",
+      "path": "requests/04-N-header-before.json",
+      "sha256": "c7c4024bc6652db97993ff21a3f1a6dcd962886dd9d5ce7f1323bed8b46e0842",
+      "body_bytes": 89,
+      "attempts": 1
+    },
+    {
+      "order": 5,
+      "id": 6287,
+      "method": "eth_getCode",
+      "path": "requests/05-N-executor-code.json",
+      "sha256": "446afa2f27306884d12ef5756eb526312445ff6ac3ba5f030dd4515b74c73797",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 6,
+      "id": 6288,
+      "method": "eth_getCode",
+      "path": "requests/06-N-token1-code.json",
+      "sha256": "2425e90e0b25fb8b11452bce6b5b3d316cb777ac2aba003a7d699c0de3550431",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 7,
+      "id": 6289,
+      "method": "eth_getCode",
+      "path": "requests/07-N-token2-code.json",
+      "sha256": "94fe8dde3f0336dd9618f9044c1fde2589bac85d727e5017ab589c250ac36630",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 8,
+      "id": 6290,
+      "method": "eth_getCode",
+      "path": "requests/08-N-token3-code.json",
+      "sha256": "dc765cc0143a63b84a0fc9a03f09bca4d1e98f44fd42df4d9bbd294ffbecd3ec",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 9,
+      "id": 6291,
+      "method": "eth_getCode",
+      "path": "requests/09-N-pool1-code.json",
+      "sha256": "6540543b6d739d6a5a1a7b80fe3c8e790df063daf7cf63b5d1c8d285d979f45d",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 10,
+      "id": 6292,
+      "method": "eth_getCode",
+      "path": "requests/10-N-pool2-code.json",
+      "sha256": "cbd151421bd7db03de718e6115a2bab5972e985c9ff66e502ce12688d81bdc0b",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 11,
+      "id": 6293,
+      "method": "eth_getCode",
+      "path": "requests/11-N-pool3-code.json",
+      "sha256": "7769ff4cd75de664d2b36ec38b0ebbcf27f9309f6504b6fcdc68c2cfed5b59d4",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 12,
+      "id": 6294,
+      "method": "eth_getStorageAt",
+      "path": "requests/12-N-address1-implementation-slot.json",
+      "sha256": "a68f9e9ae879568f39a92916fb1df8a4ab4d4882825806089acc4b1e14d67925",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 13,
+      "id": 6295,
+      "method": "eth_getStorageAt",
+      "path": "requests/13-N-address2-implementation-slot.json",
+      "sha256": "6ee6c9a0b0545527b6bb25373c8f7875dcafa4783210a836b27ce6b4913e7b36",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 14,
+      "id": 6296,
+      "method": "eth_getStorageAt",
+      "path": "requests/14-N-address3-implementation-slot.json",
+      "sha256": "6b0d5e552149def3844fd7da7ba7950beed971b0f9fa1529dfe06be8247c22b7",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 15,
+      "id": 6297,
+      "method": "eth_getStorageAt",
+      "path": "requests/15-N-address4-implementation-slot.json",
+      "sha256": "fd9e6b4d0acb1394baaa7cf032dfb31748927c8b55113ebd7c3230456d85c9af",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 16,
+      "id": 6298,
+      "method": "eth_getStorageAt",
+      "path": "requests/16-N-address5-implementation-slot.json",
+      "sha256": "e31f89ca64145da9d6b064e8d589ead9af827292a325c8aa1e64a1daab513879",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 17,
+      "id": 6299,
+      "method": "eth_getStorageAt",
+      "path": "requests/17-N-address6-implementation-slot.json",
+      "sha256": "fd7799ed8a85c2359fa4a50fb967a884112c7d98e79b97dab547dfa24c217d68",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 18,
+      "id": 6300,
+      "method": "eth_getStorageAt",
+      "path": "requests/18-N-address1-beacon-slot.json",
+      "sha256": "ca22a94312f3c1534425fdcae69c69ff42b2cb5ecbc71ae3075616375fc91a78",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 19,
+      "id": 6301,
+      "method": "eth_getStorageAt",
+      "path": "requests/19-N-address2-beacon-slot.json",
+      "sha256": "9764e21176dd5b2bfffb2dc86b57dfc868ea957e7148057a4250df4abb73d235",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 20,
+      "id": 6302,
+      "method": "eth_getStorageAt",
+      "path": "requests/20-N-address3-beacon-slot.json",
+      "sha256": "6cad9a98698a177109ae81447ce48e6d653c9617e85849496a85b0a622af6159",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 21,
+      "id": 6303,
+      "method": "eth_getStorageAt",
+      "path": "requests/21-N-address4-beacon-slot.json",
+      "sha256": "2174661e0310a45481b5e41ea8a11e9bdfd5016b6ad8abdd591061f5595095f9",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 22,
+      "id": 6304,
+      "method": "eth_getStorageAt",
+      "path": "requests/22-N-address5-beacon-slot.json",
+      "sha256": "19388c137c7e81b10b48640da7ec8c9713ec7f53bb678e548898a4c159fab51b",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 23,
+      "id": 6305,
+      "method": "eth_getStorageAt",
+      "path": "requests/23-N-address6-beacon-slot.json",
+      "sha256": "e3aae3e80667176750601b22ee70b2e5a84d985f657e13aa62d192943bab4226",
+      "body_bytes": 193,
+      "attempts": 1
+    },
+    {
+      "order": 24,
+      "id": 6306,
+      "method": "eth_getCode",
+      "path": "requests/24-N-known-historical-implementation1-code.json",
+      "sha256": "391c500539c50037ec31c6c84d47ead84737fe429ffd61865de5b54dfd7fb5a4",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 25,
+      "id": 6307,
+      "method": "eth_getCode",
+      "path": "requests/25-N-known-historical-implementation2-code.json",
+      "sha256": "f5dfb1198fd60b51d4ec7ea686a969273523bb20bbb43c25c56ceb7f76486810",
+      "body_bytes": 119,
+      "attempts": 1
+    },
+    {
+      "order": 26,
+      "id": 6308,
+      "method": "debug_traceCall",
+      "path": "requests/26-source143-original-final-callTracer.json",
+      "sha256": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434",
+      "body_bytes": 2740,
+      "attempts": 1
+    },
+    {
+      "order": 27,
+      "id": 6309,
+      "method": "eth_getBlockByNumber",
+      "path": "requests/27-N-header-after.json",
+      "sha256": "0799b847a16e0a0b848f385de4fb2b3fb71831d0a61d9194a6f7f270c5963a93",
+      "body_bytes": 89,
+      "attempts": 1
+    }
+  ],
+  "trace_request": {
+    "order": 26,
+    "id": 6308,
+    "method": "debug_traceCall",
+    "path": "requests/26-source143-original-final-callTracer.json",
+    "sha256": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434",
+    "body_bytes": 2740,
+    "attempts": 1
+  },
+  "source_line": 143,
+  "N": 90211074,
+  "N_hash": "0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895",
+  "final_data_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+  "calldata_bytes": 1220,
+  "minProfit": "36598387595494",
+  "maxBlockNumber": 90211082,
+  "deadline": 1792167181,
+  "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+  "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "value": "0x0",
+  "tokenQuote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "amountIn": "39423525578521739",
+  "tokens": [
+    "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+    "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3"
+  ],
+  "pools": [
+    "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+    "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+    "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d"
+  ],
+  "originals_carry": {
+    "logical": 6282,
+    "payload_bytes": 3571161,
+    "raw_seq": 5659
+  },
+  "carry_source_sha256": "4a5c8037f5a0ab6635c5cdc18a7a86ed15a67adb0afd20dc3790a2aa73b89890",
+  "max_new_logical": 32,
+  "planned_new_logical": 27,
+  "reserved_unused_reads": 5,
+  "planned_total_logical_end": 6309,
+  "maximum_total_logical_end": 6314,
+  "shared_total_cap": 25000,
+  "rps": 5,
+  "retries": 0,
+  "redirects": 0,
+  "max_single_response_bytes": 16777216,
+  "shared_payload_byte_cap": 268435456,
+  "planned_artifact_root": "/data2/liq-t600-source143-trace-20261016T204000Z",
+  "planned_raw_request_dir": "/data2/liq-t600-source143-trace-20261016T204000Z/raw/requests",
+  "planned_raw_response_dir": "/data2/liq-t600-source143-trace-20261016T204000Z/raw/responses",
+  "planned_accounting": "/data2/liq-t600-source143-trace-20261016T204000Z/accounting/carry-append.jsonl",
+  "raw_name_rule": "exclusive create seq5659+nextattempt / globally unique requestid; never overwrite or truncate, journal response SHA/http/id/cumulative logical/bytes even on error",
+  "headers": {
+    "Content-Type": "application/json",
+    "User-Agent": "c2liq-t600-source143-trace-diagnostic/1.0",
+    "Accept-Encoding": "identity"
+  },
+  "network_execute_authorized": false,
+  "production_actions": 0,
+  "guard": "before any future call verify explicit T1K execution approval, family chain4663, historicalN<=head-10, healthy archive not falling behind; no new Ohio endpoint access. If needed comparison health evidence is absent request Tier1 decision, do not invent reference. Any budget/canonical/runtime/permission/method error stops and preserves raw. No automatic retries/fallback tracer/stateOverride."
+}

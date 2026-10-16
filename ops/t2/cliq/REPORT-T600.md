@@ -1,0 +1,3 @@
+[ESCALATE] T600→T1K source143无override debug_traceCall诊断请求包就绪，0新RPC
+
+ops/c2/liq/t600-source143-exact-trace-diagnostic-request-20261016T204000Z/REQUEST-T1K.md SHA fe06008a36e6cbb5549abafa5321046ca1cedcbc32e241c73877ba2ca0b5f4cc；主请求SHA f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434；indexSHA ae2810ae581161032f6fa99f3b4af4c4964cf55db1db2e1688b19cf81f293d50。固定原N90211074/原final670c96f4/1220bytes/原minProfit36598387595494/owner→EXEC/value0；27条精确正文，cap32/5rps、carry6282承接、total≤25k；白名单/未来raw目录/离线校验rc0+10反例齐。源与runtime冻结关联+同N真实getCode字节等已核；不冒本次重编译证明。仅可观察性诊断，未发任何RPC，待一级另批。

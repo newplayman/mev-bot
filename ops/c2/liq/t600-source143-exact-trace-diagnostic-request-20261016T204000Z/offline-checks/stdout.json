@@ -1,0 +1,55 @@
+{
+  "status": "PASS_OFFLINE_ARGUMENTS_ONLY",
+  "request_bodies": 27,
+  "trace_request_sha256": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434",
+  "original_final_data_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+  "minProfit_unchanged": 36598387595494,
+  "calldata_bytes": 1220,
+  "request_original_tx_exact": true,
+  "original_N": 90211074,
+  "no_override": true,
+  "negative_rejected": [
+    {
+      "name": "state_override_4th_param",
+      "rejected": true
+    },
+    {
+      "name": "override_inside_trace_options",
+      "rejected": true
+    },
+    {
+      "name": "Nminus1",
+      "rejected": true
+    },
+    {
+      "name": "latest_state",
+      "rejected": true
+    },
+    {
+      "name": "wrong_owner",
+      "rejected": true
+    },
+    {
+      "name": "wrong_executor",
+      "rejected": true
+    },
+    {
+      "name": "nonzero_value",
+      "rejected": true
+    },
+    {
+      "name": "alter_final_bytes",
+      "rejected": true
+    },
+    {
+      "name": "only_top_call_hides_statics",
+      "rejected": true
+    },
+    {
+      "name": "wrong_method_eth_sendTransaction",
+      "rejected": true
+    }
+  ],
+  "new_rpc": 0,
+  "production_actions": 0
+}

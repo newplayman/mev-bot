@@ -1,0 +1,33 @@
+{
+  "scope": "frozen source/runtime association plus existing originalN deployed byte equality; no newRPC or new compile",
+  "source": {
+    "path": "originals/ArbExecutorV3.sol",
+    "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+  },
+  "runtime": {
+    "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "bytes": 14231,
+    "path": "originals/runtime.bin"
+  },
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "same_frozen_manifest": {
+    "path": "originals/T420-source-runtime-frozen-manifest.json",
+    "sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde"
+  },
+  "existing_N_code_response": {
+    "path": "originals/source143-N-runtime-response.json",
+    "sha256": "c951651116ec305a2cba8488945c8956746c5018078bd446931f68a6acc11921",
+    "method": "eth_getCode",
+    "block_N": 90211074,
+    "runtime_equals_frozen": true
+  },
+  "existing_N_header": {
+    "sha256": "fa642ab70693a9a7b328d75848dfb05f1c70e0aa746df72355ff7346fb2f4d1c",
+    "hash": "0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895",
+    "number": 90211074
+  },
+  "deployment_evidence_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+  "compile_reproduced_this_task": false,
+  "immutable_note": "poolManager is immutable; initcode does not contain deployed patched runtime as literal bytes, so do not claim simple substring equality or a new compiler/source-map proof",
+  "permission": "DIAGNOSTIC_PREPARATION_ONLY_NOT_PRODUCTION_TAX"
+}

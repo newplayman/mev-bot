@@ -2913,3 +2913,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T598 | 等T595最终冻结自动起非作者；未冒实际模型 | codex gpt-6-luna/xhigh新会话，A类资金签发全链审；guard95935非模型 | 2026-10-16T20:16:27Z | spec 23bb4440a6267eb43bbec5136ac467aa52004775f0eae8d34edb0fd6f3520c0f；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z；完整source/pins核后才起；scope不匹配拒，一级最终A另行 |
 
 | T599/T598 | 最终源已收/全链独审实际进行中 | nonauthor codex luna/xhigh actual6311，UUID01a1466e-f8e0-7452-bbc0-5328cbbea13a，author81604已退 | 2026-10-16T20:37:19Z | manifestc7f20567；62源码/材料非生成文件封档，143原tests0非最终A；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z |
+
+| T600 | 精确诊断请求就绪，待一级批准执行 | 二级准备JSON与本地验参，不另派模型/不联网 | 2026-10-16T20:40Z | ops/c2/liq/t600-source143-exact-trace-diagnostic-request-20261016T204000Z；source143原final minProfit不改；27计划/最多32/5rps/6282carry/25k总；0新RPC/0生产操作 |

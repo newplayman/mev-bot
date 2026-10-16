@@ -1,0 +1,29 @@
+{
+  "endpoint": "http://192.168.3.111:8547",
+  "path": "/",
+  "methods": [
+    "eth_chainId",
+    "eth_syncing",
+    "eth_getBlockByNumber",
+    "eth_getCode",
+    "eth_getStorageAt",
+    "debug_traceCall"
+  ],
+  "all_requests": "only exact27 bodies REQUEST-INDEX.json; no batched hidden calls, redirects, auto retry, fallback tracer, dynamic implementation requests or reserve5 spending without Tier1 review",
+  "debug_traceCall": "exact original-final tx, original N quantity, callTracer onlyTopCall=false/withLog=false/timeout5s; no fourth parameter or overrides at any level",
+  "forbidden": [
+    "eth_send*",
+    "official feed",
+    "Ohio endpoint",
+    "new service or proxy",
+    "key/wallet/production ledger/lock/STOP",
+    "stateOverride",
+    "storage override",
+    "changing minProfit/gas/maxBlock/deadline or calldata"
+  ],
+  "shared_carry_start": 6282,
+  "per_diagnostic_cap": 32,
+  "historical_total_cap": 25000,
+  "max_rps": 5,
+  "execute_authorized": false
+}
