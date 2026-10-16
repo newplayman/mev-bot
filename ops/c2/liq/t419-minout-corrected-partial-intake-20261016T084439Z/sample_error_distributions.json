@@ -1,0 +1,15 @@
+{
+  "V2|0xc2ab809642fc8bcb6e1efc9f9721a3c3f84b37f3|0x5fc5360d0400a0fd4f2af552add042d716f1d168|0x378a50eac56f45fb74e4ce7f1962dbca33515c14": {
+    "denominator_definition": "individually evaluable trace legs only",
+    "n": 3,
+    "p50": 3.0,
+    "p90": 3.0,
+    "quantile_method": "linear interpolation at (n-1)*q",
+    "sample_values": [
+      3.0,
+      3.0,
+      3.0
+    ],
+    "status": "SAMPLE_ONLY"
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "analysis_status": "PARTIAL",
+  "integrity": {
+    "frozen_source_hashes": {
+      "config/v2_fee_table.toml": {
+        "actual": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+        "expected": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+        "valid": true
+      },
+      "rh_core/src/v2_math.rs": {
+        "actual": "126221765d641e086724c9c8d1f9f935131745d6400e90c601a7cf13b4f54fed",
+        "expected": "126221765d641e086724c9c8d1f9f935131745d6400e90c601a7cf13b4f54fed",
+        "valid": true
+      },
+      "rh_discovery/src/graph.rs": {
+        "actual": "bca7e388fa5c562a618fd599a23a380417159fd273e1e9668885558809e7d8d9",
+        "expected": "bca7e388fa5c562a618fd599a23a380417159fd273e1e9668885558809e7d8d9",
+        "valid": true
+      },
+      "rh_quote/src/leg_quote.rs": {
+        "actual": "dd615cd71be3e33218ce6e97f8ad78f7ad1ab84ce722513280c2196240a91ba4",
+        "expected": "dd615cd71be3e33218ce6e97f8ad78f7ad1ab84ce722513280c2196240a91ba4",
+        "valid": true
+      }
+    },
+    "population_source_hash_valid": true,
+    "raw_summary_sha256": "8cf0d437ad18a82ac90b2e6ea4d6c850028a042f4e0527d5b89a6c76c0cfc3fd",
+    "trace_candidate_blocks_unique": true,
+    "trace_response_hashes_valid": true,
+    "trace_rpc_ids_valid": true
+  },
+  "limitations": [
+    "only three of the previous eight samples have preserved raw request/response bodies; five are absent",
+    "population rows do not record original per-leg localquote or exact min_out_leg",
+    "all debug_traceCall traces are top-level reverted; no settled per-leg output exists"
+  ],
+  "local_quote_rule": "V2 uses trace getReserves, pair balance after swap minus reserve as actual input, per-leg recorded fee_pips as fee numerator and 10000 denominator; V3 records only signed swap deltas, no fabricated localquote",
+  "new_rpc": 0,
+  "original_prefix_fields": {
+    "final_discovery_amount_out_wei_is_per_route_only": true,
+    "min_out_leg": "UNKNOWN_NOT_RECORDED",
+    "per_leg_localquote": "UNKNOWN_NOT_RECORDED"
+  },
+  "population": {
+    "candidate_scope": "cycle_found == true",
+    "first_batch_prefix": {
+      "boundary_reference": "ops/t2/cliq/REPORT-T398.md records node_events=3029 and MIN_OUT=151",
+      "candidate_n": 153,
+      "layout_groups": {
+        "V2>V2>V2": {
+          "candidate_n": 1,
+          "min_out_n": 1,
+          "min_out_rate": {
+            "denominator": 1,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 1,
+            "rate": 1.0
+          }
+        },
+        "V2>V2>V2>V2": {
+          "candidate_n": 2,
+          "min_out_n": 2,
+          "min_out_rate": {
+            "denominator": 2,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 2,
+            "rate": 1.0
+          }
+        },
+        "V2>V3>V2>V2": {
+          "candidate_n": 1,
+          "min_out_n": 1,
+          "min_out_rate": {
+            "denominator": 1,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 1,
+            "rate": 1.0
+          }
+        },
+        "V3>V2>V2": {
+          "candidate_n": 108,
+          "min_out_n": 108,
+          "min_out_rate": {
+            "denominator": 108,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 108,
+            "rate": 1.0
+          }
+        },
+        "V3>V3>V2>V2": {
+          "candidate_n": 39,
+          "min_out_n": 39,
+          "min_out_rate": {
+            "denominator": 39,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 39,
+            "rate": 1.0
+          }
+        },
+        "V3>V3>V3>V3": {
+          "candidate_n": 2,
+          "min_out_n": 0,
+          "min_out_rate": {
+            "denominator": 2,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "min_out_n": 151,
+      "min_out_rate": {
+        "denominator": 153,
+        "denominator_definition": "candidate cycle_found records in this named scope",
+        "numerator": 151,
+        "rate": 0.9869281045751634
+      },
+      "source_line_boundary_inclusive": 3029
+    },
+    "full_window": {
+      "candidate_n": 322,
+      "layout_groups": {
+        "V2>V2>V2": {
+          "candidate_n": 1,
+          "min_out_n": 1,
+          "min_out_rate": {
+            "denominator": 1,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 1,
+            "rate": 1.0
+          }
+        },
+        "V2>V2>V2>V2": {
+          "candidate_n": 2,
+          "min_out_n": 2,
+          "min_out_rate": {
+            "denominator": 2,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 2,
+            "rate": 1.0
+          }
+        },
+        "V2>V3>V2>V2": {
+          "candidate_n": 1,
+          "min_out_n": 1,
+          "min_out_rate": {
+            "denominator": 1,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 1,
+            "rate": 1.0
+          }
+        },
+        "V3>V2>V2": {
+          "candidate_n": 249,
+          "min_out_n": 249,
+          "min_out_rate": {
+            "denominator": 249,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 249,
+            "rate": 1.0
+          }
+        },
+        "V3>V3>V2>V2": {
+          "candidate_n": 67,
+          "min_out_n": 67,
+          "min_out_rate": {
+            "denominator": 67,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 67,
+            "rate": 1.0
+          }
+        },
+        "V3>V3>V3>V3": {
+          "candidate_n": 2,
+          "min_out_n": 0,
+          "min_out_rate": {
+            "denominator": 2,
+            "denominator_definition": "candidate cycle_found records in this named scope",
+            "numerator": 0,
+            "rate": 0.0
+          }
+        }
+      },
+      "min_out_n": 320,
+      "min_out_rate": {
+        "denominator": 322,
+        "denominator_definition": "candidate cycle_found records in this named scope",
+        "numerator": 320,
+        "rate": 0.9937888198757764
+      }
+    },
+    "historical_count_check": {
+      "observed_first_batch_candidate_n": 153,
+      "observed_first_batch_min_out_n": 151,
+      "observed_full_candidate_n": 322,
+      "observed_full_min_out_n": 320,
+      "reference_first_batch_candidate_n": 153,
+      "reference_first_batch_min_out_n": 151,
+      "user_supplied_full_candidate_n": 322,
+      "user_supplied_full_min_out_n": 320
+    },
+    "population_and_trace_samples_separate": true,
+    "source_file": "/data2/liq-v31c-stop-evidence-20261016T074419Z/run/nodestate-events.jsonl",
+    "source_file_sha256": "af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025",
+    "source_line_count": 7105
+  },
+  "sample_error_distributions": {
+    "V2|0xc2ab809642fc8bcb6e1efc9f9721a3c3f84b37f3|0x5fc5360d0400a0fd4f2af552add042d716f1d168|0x378a50eac56f45fb74e4ce7f1962dbca33515c14": {
+      "denominator_definition": "individually evaluable trace legs only",
+      "n": 3,
+      "p50": 3.0,
+      "p90": 3.0,
+      "quantile_method": "linear interpolation at (n-1)*q",
+      "sample_values": [
+        3.0,
+        3.0,
+        3.0
+      ],
+      "status": "SAMPLE_ONLY"
+    }
+  },
+  "scope": "offline reconstruction from preserved source lines and three existing debug_traceCall raw response bodies",
+  "tax_check_definition": "withheld = gross transfer argument decoded from calldata - EXEC balanceOf(after)-balanceOf(before); bps computed from byte-derived integer delta; floor 3% checked as withheld == gross*3//100",
+  "trace_raw_sha": [
+    {
+      "block": 89901027,
+      "request_id": 4,
+      "request_path": "/data2/liq-minout-root-sample-20261016T080259Z/004-debug_traceCall-request.json",
+      "request_sha256": "9c88d382360158d5f5fb9a7605612d3d185faf3ac99d93bb0a1d246c7d3233cb",
+      "response_bytes": 33796,
+      "response_id": 4,
+      "response_path": "/data2/liq-minout-root-sample-20261016T080259Z/004-debug_traceCall-response.json",
+      "response_sha256": "fee128ce2f4fc6e95139649b187d0373e7952a157b4c1ea8edc73f746a28d5a8",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K"
+    },
+    {
+      "block": 89901083,
+      "request_id": 5,
+      "request_path": "/data2/liq-minout-root-sample-20261016T080259Z/005-debug_traceCall-request.json",
+      "request_sha256": "834b59d41ba3337fe56fc6d443e797dfb876a7ae6ed64b46dab68f9a16225b28",
+      "response_bytes": 27651,
+      "response_id": 5,
+      "response_path": "/data2/liq-minout-root-sample-20261016T080259Z/005-debug_traceCall-response.json",
+      "response_sha256": "c789abdd720349d1f87a4ef2de9d7e0bf66f7fac038d74204be5728bdc47c88d",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K"
+    },
+    {
+      "block": 89901213,
+      "request_id": 6,
+      "request_path": "/data2/liq-minout-root-sample-20261016T080259Z/006-debug_traceCall-request.json",
+      "request_sha256": "f87c09aad61b87c682c16f5c6a932c235eeed131972361caff4d519daa0cbf2f",
+      "response_bytes": 33416,
+      "response_id": 6,
+      "response_path": "/data2/liq-minout-root-sample-20261016T080259Z/006-debug_traceCall-response.json",
+      "response_sha256": "b7e6c5280706bc17bb6ce844ae4c0ca51b483d01eb2951eb6bcc73cf1e25ee76",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K"
+    }
+  ],
+  "trace_settlement_rule": "a top-level revert sets settled=false and actual_out=null for every leg; a successful nested call is only interim_received_unsettled",
+  "trace_summaries": [
+    {
+      "block": 89901027,
+      "call_frame_n": 14,
+      "candidate_match_count_at_block": 1,
+      "delegatecall_frame_n": 19,
+      "leg_call_frame_n": 3,
+      "request_sha256": "9c88d382360158d5f5fb9a7605612d3d185faf3ac99d93bb0a1d246c7d3233cb",
+      "response_sha256": "fee128ce2f4fc6e95139649b187d0373e7952a157b4c1ea8edc73f746a28d5a8",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K",
+      "top_level_reverted": true,
+      "trace_stem": "004"
+    },
+    {
+      "block": 89901083,
+      "call_frame_n": 15,
+      "candidate_match_count_at_block": 1,
+      "delegatecall_frame_n": 14,
+      "leg_call_frame_n": 3,
+      "request_sha256": "834b59d41ba3337fe56fc6d443e797dfb876a7ae6ed64b46dab68f9a16225b28",
+      "response_sha256": "c789abdd720349d1f87a4ef2de9d7e0bf66f7fac038d74204be5728bdc47c88d",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K",
+      "top_level_reverted": true,
+      "trace_stem": "005"
+    },
+    {
+      "block": 89901213,
+      "call_frame_n": 18,
+      "candidate_match_count_at_block": 1,
+      "delegatecall_frame_n": 14,
+      "leg_call_frame_n": 4,
+      "request_sha256": "f87c09aad61b87c682c16f5c6a932c235eeed131972361caff4d519daa0cbf2f",
+      "response_sha256": "b7e6c5280706bc17bb6ce844ae4c0ca51b483d01eb2951eb6bcc73cf1e25ee76",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K",
+      "top_level_reverted": true,
+      "trace_stem": "006"
+    }
+  ]
+}

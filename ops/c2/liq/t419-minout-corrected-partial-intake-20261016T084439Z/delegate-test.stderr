@@ -1,0 +1,6 @@
+test_trace_leg_builder_counts_one_call_and_keeps_delegate_as_child (test_t411_delegation_path.DelegatePathTests.test_trace_leg_builder_counts_one_call_and_keeps_delegate_as_child) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+OK

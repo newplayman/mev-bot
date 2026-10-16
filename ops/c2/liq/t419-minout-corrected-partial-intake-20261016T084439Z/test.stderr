@@ -1,0 +1,11 @@
+test_byte_derived_gross_net_difference_flips_tax_predicate (test_t411.AnalysisDisciplineTests.test_byte_derived_gross_net_difference_flips_tax_predicate) ... ok
+test_critical_write_failure_cannot_return_pass (test_t411.AnalysisDisciplineTests.test_critical_write_failure_cannot_return_pass) ... ok
+test_delegatecall_duplicate_does_not_count_as_leg_call (test_t411.AnalysisDisciplineTests.test_delegatecall_duplicate_does_not_count_as_leg_call) ... ok
+test_n1_distribution_is_degenerate_with_no_p90 (test_t411.AnalysisDisciplineTests.test_n1_distribution_is_degenerate_with_no_p90) ... ok
+test_parent_revert_never_sets_settled_actual_output (test_t411.AnalysisDisciplineTests.test_parent_revert_never_sets_settled_actual_output) ... ok
+test_tampered_source_hash_line_and_rpc_id_are_rejected (test_t411.AnalysisDisciplineTests.test_tampered_source_hash_line_and_rpc_id_are_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.000s
+
+OK

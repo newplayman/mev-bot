@@ -1,0 +1,13 @@
+scope,layout,candidate_n,min_out_n,min_out_rate_numerator,min_out_rate_denominator,min_out_rate,denominator_definition,source_file_sha256,prefix_line_boundary
+first_batch_prefix,V2>V2>V2,1,1,1,1,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,3029
+first_batch_prefix,V2>V2>V2>V2,2,2,2,2,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,3029
+first_batch_prefix,V2>V3>V2>V2,1,1,1,1,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,3029
+first_batch_prefix,V3>V2>V2,108,108,108,108,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,3029
+first_batch_prefix,V3>V3>V2>V2,39,39,39,39,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,3029
+first_batch_prefix,V3>V3>V3>V3,2,0,0,2,0.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,3029
+full_window,V2>V2>V2,1,1,1,1,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,
+full_window,V2>V2>V2>V2,2,2,2,2,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,
+full_window,V2>V3>V2>V2,1,1,1,1,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,
+full_window,V3>V2>V2,249,249,249,249,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,
+full_window,V3>V3>V2>V2,67,67,67,67,1.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,
+full_window,V3>V3>V3>V3,2,0,0,2,0.0,candidate cycle_found records in this named scope,af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025,

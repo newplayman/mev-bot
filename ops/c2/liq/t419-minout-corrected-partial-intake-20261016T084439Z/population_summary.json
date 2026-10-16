@@ -1,0 +1,163 @@
+{
+  "candidate_scope": "cycle_found == true",
+  "first_batch_prefix": {
+    "boundary_reference": "ops/t2/cliq/REPORT-T398.md records node_events=3029 and MIN_OUT=151",
+    "candidate_n": 153,
+    "layout_groups": {
+      "V2>V2>V2": {
+        "candidate_n": 1,
+        "min_out_n": 1,
+        "min_out_rate": {
+          "denominator": 1,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 1,
+          "rate": 1.0
+        }
+      },
+      "V2>V2>V2>V2": {
+        "candidate_n": 2,
+        "min_out_n": 2,
+        "min_out_rate": {
+          "denominator": 2,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 2,
+          "rate": 1.0
+        }
+      },
+      "V2>V3>V2>V2": {
+        "candidate_n": 1,
+        "min_out_n": 1,
+        "min_out_rate": {
+          "denominator": 1,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 1,
+          "rate": 1.0
+        }
+      },
+      "V3>V2>V2": {
+        "candidate_n": 108,
+        "min_out_n": 108,
+        "min_out_rate": {
+          "denominator": 108,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 108,
+          "rate": 1.0
+        }
+      },
+      "V3>V3>V2>V2": {
+        "candidate_n": 39,
+        "min_out_n": 39,
+        "min_out_rate": {
+          "denominator": 39,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 39,
+          "rate": 1.0
+        }
+      },
+      "V3>V3>V3>V3": {
+        "candidate_n": 2,
+        "min_out_n": 0,
+        "min_out_rate": {
+          "denominator": 2,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 0,
+          "rate": 0.0
+        }
+      }
+    },
+    "min_out_n": 151,
+    "min_out_rate": {
+      "denominator": 153,
+      "denominator_definition": "candidate cycle_found records in this named scope",
+      "numerator": 151,
+      "rate": 0.9869281045751634
+    },
+    "source_line_boundary_inclusive": 3029
+  },
+  "full_window": {
+    "candidate_n": 322,
+    "layout_groups": {
+      "V2>V2>V2": {
+        "candidate_n": 1,
+        "min_out_n": 1,
+        "min_out_rate": {
+          "denominator": 1,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 1,
+          "rate": 1.0
+        }
+      },
+      "V2>V2>V2>V2": {
+        "candidate_n": 2,
+        "min_out_n": 2,
+        "min_out_rate": {
+          "denominator": 2,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 2,
+          "rate": 1.0
+        }
+      },
+      "V2>V3>V2>V2": {
+        "candidate_n": 1,
+        "min_out_n": 1,
+        "min_out_rate": {
+          "denominator": 1,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 1,
+          "rate": 1.0
+        }
+      },
+      "V3>V2>V2": {
+        "candidate_n": 249,
+        "min_out_n": 249,
+        "min_out_rate": {
+          "denominator": 249,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 249,
+          "rate": 1.0
+        }
+      },
+      "V3>V3>V2>V2": {
+        "candidate_n": 67,
+        "min_out_n": 67,
+        "min_out_rate": {
+          "denominator": 67,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 67,
+          "rate": 1.0
+        }
+      },
+      "V3>V3>V3>V3": {
+        "candidate_n": 2,
+        "min_out_n": 0,
+        "min_out_rate": {
+          "denominator": 2,
+          "denominator_definition": "candidate cycle_found records in this named scope",
+          "numerator": 0,
+          "rate": 0.0
+        }
+      }
+    },
+    "min_out_n": 320,
+    "min_out_rate": {
+      "denominator": 322,
+      "denominator_definition": "candidate cycle_found records in this named scope",
+      "numerator": 320,
+      "rate": 0.9937888198757764
+    }
+  },
+  "historical_count_check": {
+    "observed_first_batch_candidate_n": 153,
+    "observed_first_batch_min_out_n": 151,
+    "observed_full_candidate_n": 322,
+    "observed_full_min_out_n": 320,
+    "reference_first_batch_candidate_n": 153,
+    "reference_first_batch_min_out_n": 151,
+    "user_supplied_full_candidate_n": 322,
+    "user_supplied_full_min_out_n": 320
+  },
+  "population_and_trace_samples_separate": true,
+  "source_file": "/data2/liq-v31c-stop-evidence-20261016T074419Z/run/nodestate-events.jsonl",
+  "source_file_sha256": "af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025",
+  "source_line_count": 7105
+}

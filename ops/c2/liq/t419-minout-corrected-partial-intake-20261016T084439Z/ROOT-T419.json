@@ -1,0 +1,105 @@
+{
+  "task": "T419",
+  "utc": "2026-10-16T08:44:39.957706+00:00",
+  "verdict": "ACCEPT_PARTIAL_DATA_COMPONENT_CLOSE_CURRENT_DIAGNOSTIC",
+  "generated7_sha_same": [
+    {
+      "path": "analysis.json",
+      "actual": "e1964b7f622605ea324177a8a7f904f4c385cc227784cdb9c5d6e1ce701626be",
+      "expected": "e1964b7f622605ea324177a8a7f904f4c385cc227784cdb9c5d6e1ce701626be",
+      "match": true
+    },
+    {
+      "path": "population_candidates.csv",
+      "actual": "411a4418a81f67e1c7b7e9fd18968fb5b160e7bd3ef79b0df0804abd0a9aae6c",
+      "expected": "411a4418a81f67e1c7b7e9fd18968fb5b160e7bd3ef79b0df0804abd0a9aae6c",
+      "match": true
+    },
+    {
+      "path": "population_layouts.csv",
+      "actual": "3f2277934f030c0defba88333ede7db1cd74a9f3e84d5c474093b5ed94e34129",
+      "expected": "3f2277934f030c0defba88333ede7db1cd74a9f3e84d5c474093b5ed94e34129",
+      "match": true
+    },
+    {
+      "path": "population_summary.json",
+      "actual": "8110d2de4faf9d5ff3021af699593d9f8de721f7b0470479833d4fcea7203f24",
+      "expected": "8110d2de4faf9d5ff3021af699593d9f8de721f7b0470479833d4fcea7203f24",
+      "match": true
+    },
+    {
+      "path": "sample_error_distributions.json",
+      "actual": "5ab34949d2dc11293a9972786ec68fe3b247715712dfc973d2f08825eff73338",
+      "expected": "5ab34949d2dc11293a9972786ec68fe3b247715712dfc973d2f08825eff73338",
+      "match": true
+    },
+    {
+      "path": "trace_legs.csv",
+      "actual": "fe36b36a345a329decd89d89017683ef71ffe034a9d0304ade041eb1744e217d",
+      "expected": "fe36b36a345a329decd89d89017683ef71ffe034a9d0304ade041eb1744e217d",
+      "match": true
+    },
+    {
+      "path": "trace_legs.json",
+      "actual": "bfaefc56c51b6868532fd961ba0afb4faa42efbdac241a1493f231ed6b20e72e",
+      "expected": "bfaefc56c51b6868532fd961ba0afb4faa42efbdac241a1493f231ed6b20e72e",
+      "match": true
+    }
+  ],
+  "final_analysis_script_sha_same": true,
+  "original_tests_main6_rc": 0,
+  "original_delegate_parser_test1_rc": 0,
+  "population": {
+    "all": 322,
+    "min_out": 320,
+    "first_candidates": 153,
+    "first_min_out": 151
+  },
+  "trace_blocks": [
+    89901027,
+    89901083,
+    89901213
+  ],
+  "trace_legs_total": 10,
+  "all_actual_out_null_all_settled_false": true,
+  "independent_root_comparison_3": [
+    {
+      "block": 89901027,
+      "gross": 1980962114233216927396,
+      "net_interim_unsettled": 1921533250806220419575,
+      "withheld": 59428863426996507821,
+      "bps": 300.0,
+      "matches_independent_root_T406": true
+    },
+    {
+      "block": 89901083,
+      "gross": 1974095721254453476472,
+      "net_interim_unsettled": 1914872849616819872178,
+      "withheld": 59222871637633604294,
+      "bps": 300.0,
+      "matches_independent_root_T406": true
+    },
+    {
+      "block": 89901213,
+      "gross": 500313403854531055168,
+      "net_interim_unsettled": 485304001738895123513,
+      "withheld": 15009402115635931655,
+      "bps": 300.0,
+      "matches_independent_root_T406": true
+    }
+  ],
+  "missing": [
+    "original prefix local quotes/minOut per leg",
+    "exact original MIN_OUT leg",
+    "other5 old8 samples raw bodies"
+  ],
+  "scope_notes": [
+    "root T406 independently extracted same 3 complete raw responses; root checked all 3 amounts and SHA against current rows",
+    "interim transfer/swap fields inside parent revert are not realized proceeds",
+    "outgoing pool balance minus reserves is diagnostic proxy, not measured balance-before and cannot alone certify outward tax",
+    "n3 same-token sample does not prove full population or global tax rate",
+    "No further same-topic model retry for missing inputs; v31e records to close future posthoc gap"
+  ],
+  "new_rpc": 0,
+  "profit_admission": false
+}

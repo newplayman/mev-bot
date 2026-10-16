@@ -1,0 +1,107 @@
+{
+  "analysis_script_sha256": "33fa90b66eab4731c12695e44eacc89b2c7423ccc85e55c61754d0b3a2d38985",
+  "analysis_status": "PARTIAL",
+  "command": "nice -n 10 python3 analyze_t411.py <new-run-directory>",
+  "frozen_source_sha256": {
+    "config/v2_fee_table.toml": {
+      "actual": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "expected": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+      "valid": true
+    },
+    "rh_core/src/v2_math.rs": {
+      "actual": "126221765d641e086724c9c8d1f9f935131745d6400e90c601a7cf13b4f54fed",
+      "expected": "126221765d641e086724c9c8d1f9f935131745d6400e90c601a7cf13b4f54fed",
+      "valid": true
+    },
+    "rh_discovery/src/graph.rs": {
+      "actual": "bca7e388fa5c562a618fd599a23a380417159fd273e1e9668885558809e7d8d9",
+      "expected": "bca7e388fa5c562a618fd599a23a380417159fd273e1e9668885558809e7d8d9",
+      "valid": true
+    },
+    "rh_quote/src/leg_quote.rs": {
+      "actual": "dd615cd71be3e33218ce6e97f8ad78f7ad1ab84ce722513280c2196240a91ba4",
+      "expected": "dd615cd71be3e33218ce6e97f8ad78f7ad1ab84ce722513280c2196240a91ba4",
+      "valid": true
+    }
+  },
+  "generated_files": {
+    "analysis.json": {
+      "bytes": 11608,
+      "sha256": "e1964b7f622605ea324177a8a7f904f4c385cc227784cdb9c5d6e1ce701626be"
+    },
+    "population_candidates.csv": {
+      "bytes": 160046,
+      "sha256": "411a4418a81f67e1c7b7e9fd18968fb5b160e7bd3ef79b0df0804abd0a9aae6c"
+    },
+    "population_layouts.csv": {
+      "bytes": 2074,
+      "sha256": "3f2277934f030c0defba88333ede7db1cd74a9f3e84d5c474093b5ed94e34129"
+    },
+    "population_summary.json": {
+      "bytes": 4827,
+      "sha256": "8110d2de4faf9d5ff3021af699593d9f8de721f7b0470479833d4fcea7203f24"
+    },
+    "sample_error_distributions.json": {
+      "bytes": 411,
+      "sha256": "5ab34949d2dc11293a9972786ec68fe3b247715712dfc973d2f08825eff73338"
+    },
+    "trace_legs.csv": {
+      "bytes": 11442,
+      "sha256": "fe36b36a345a329decd89d89017683ef71ffe034a9d0304ade041eb1744e217d"
+    },
+    "trace_legs.json": {
+      "bytes": 26881,
+      "sha256": "bfaefc56c51b6868532fd961ba0afb4faa42efbdac241a1493f231ed6b20e72e"
+    }
+  },
+  "input_population_sha256": "af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025",
+  "input_trace_request_response_sha256": [
+    {
+      "block": 89901027,
+      "request_id": 4,
+      "request_path": "/data2/liq-minout-root-sample-20261016T080259Z/004-debug_traceCall-request.json",
+      "request_sha256": "9c88d382360158d5f5fb9a7605612d3d185faf3ac99d93bb0a1d246c7d3233cb",
+      "response_bytes": 33796,
+      "response_id": 4,
+      "response_path": "/data2/liq-minout-root-sample-20261016T080259Z/004-debug_traceCall-response.json",
+      "response_sha256": "fee128ce2f4fc6e95139649b187d0373e7952a157b4c1ea8edc73f746a28d5a8",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K"
+    },
+    {
+      "block": 89901083,
+      "request_id": 5,
+      "request_path": "/data2/liq-minout-root-sample-20261016T080259Z/005-debug_traceCall-request.json",
+      "request_sha256": "834b59d41ba3337fe56fc6d443e797dfb876a7ae6ed64b46dab68f9a16225b28",
+      "response_bytes": 27651,
+      "response_id": 5,
+      "response_path": "/data2/liq-minout-root-sample-20261016T080259Z/005-debug_traceCall-response.json",
+      "response_sha256": "c789abdd720349d1f87a4ef2de9d7e0bf66f7fac038d74204be5728bdc47c88d",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K"
+    },
+    {
+      "block": 89901213,
+      "request_id": 6,
+      "request_path": "/data2/liq-minout-root-sample-20261016T080259Z/006-debug_traceCall-request.json",
+      "request_sha256": "f87c09aad61b87c682c16f5c6a932c235eeed131972361caff4d519daa0cbf2f",
+      "response_bytes": 33416,
+      "response_id": 6,
+      "response_path": "/data2/liq-minout-root-sample-20261016T080259Z/006-debug_traceCall-response.json",
+      "response_sha256": "b7e6c5280706bc17bb6ce844ae4c0ca51b483d01eb2951eb6bcc73cf1e25ee76",
+      "top_level_error": "execution reverted",
+      "top_level_revert_reason": "UniswapV2: K"
+    }
+  ],
+  "resource_limits": {
+    "nice": 10,
+    "parallel_processes": 1,
+    "virtual_memory_cap_kib": 4194304
+  },
+  "test_command": {
+    "rc": "0",
+    "stderr_sha256": "607360578db01a3b0400be3591ded942f440d4d25dc8260d6f43b4e8e5447126",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "test_script_sha256": "5ea918400f6dc8c590f910a09adf29a1e12eb64e7a2714fe9c4ab637caf03b26"
+}
