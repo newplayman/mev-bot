@@ -5,3 +5,5 @@
 - 包含非作者独审、18键、真实同CLI readonly、key stat、一级终审；只读对账终态追加本身也须一级审与t2持锁执行，追加后重飞，不以旧T420假绿。新唯一输出目录允许且只再1次smoke，仍3e13帽/原窗，proof10/17 00Z过期重建。
 - T426已按撤销裁仅SIGTERM实际模型84723，libproc仅查此已知PID子代(0个)，退出已核；候选85源SHA全同(0改动)，仅副本/调查原件保留，不应用不续派、不计质量失败。
 - seq4生产UNKNOWN保持原样。POSTHOC-lite/最小sender/TAX独审不受本窄修撤销影响。
+
+补正：首版授权顺序把readonly放终态前会循环，首版保留作废；采用USER-CHOICE-DRAFT-v2.txt SHA 030e234eaf45445e0e15936d4c01605ba10d5239b1dac2bb4163d23dda557552，独审/18键/一级终态专项审→t2持锁对账追加一次→新readonly/key stat→一级最终审→最多1次smoke，账本阶段不签发。

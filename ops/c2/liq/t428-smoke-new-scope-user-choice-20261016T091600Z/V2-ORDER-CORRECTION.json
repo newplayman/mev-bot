@@ -1,0 +1,14 @@
+{
+  "v1_sha256": "9a2c082615d364598d02a62d86d889294e0c0df3302219fe2ff2f9f23da13aab",
+  "v1_status": "SUPERSEDED_CIRCULAR_GATE_ORDER",
+  "v2_sha256": "030e234eaf45445e0e15936d4c01605ba10d5239b1dac2bb4163d23dda557552",
+  "fix": "v1 placed readonly before terminal update, creating circular gate; v2 makes terminal append separately audited/authorized before full readonly, no sign at ledger phase",
+  "steps": [
+    "code+offline tests",
+    "nonauthor+18key+level1 terminal-specific review",
+    "t2 wallet-lock readonly reconciliation then single terminal append",
+    "same CLI full readonly+key stat",
+    "level1 final per-SHA review",
+    "at most one live smoke by t2 if user explicitly pasted"
+  ]
+}
