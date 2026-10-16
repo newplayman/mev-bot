@@ -1,0 +1,29 @@
+{
+  "schema": "rh-smoke-a-review-preparation/v1",
+  "registered_utc": "2026-10-16T09:37:59.462710+00:00",
+  "user_choice": "A",
+  "auth_template_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f",
+  "source_of_confirmation": "User message: \u4e00\u7ea7T1I confirmed user personally pasted v3 and selected A in t2-liq via read-only pane confirmation; not a new C2 authorization",
+  "candidate_seen": "ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T103000Z",
+  "candidate_delivery_received": false,
+  "candidate_not_frozen_by_c2": true,
+  "reuse_old_independent_review": false,
+  "reuse_old_level1_review": false,
+  "reuse_old_qualification": false,
+  "independent_executor_required": "new codex gpt-6-luna xhigh nonauthor, after author delivery",
+  "choice_B_signing_primitive_changes_allowed": false,
+  "production_ledger_written_by_c2": false,
+  "required_order": [
+    "author code/material/manifest/offline evidence delivery",
+    "nonauthor xhigh covers whole new native_wei diff and A-only address material byte diff",
+    "18 keys all recomputed and independent_review committed with real provenance",
+    "tier1 terminal append special review with same-round nonce/balance/no-submit evidence",
+    "only t2 under production wallet flock may append one authorized terminal",
+    "new same-CLI readonly + key stat",
+    "tier1 final per-SHA review then at most one smoke via t2 user scope"
+  ],
+  "bootstrap_expiry_utc": "2026-10-17T00:00:00Z",
+  "on_expiry": "rebuild current-day bootstrap and repeat readonly/final review",
+  "v31d_policy": "T1J acceptance before C2 precheck, no self-start",
+  "batch_consent_status": "NOT_READY"
+}

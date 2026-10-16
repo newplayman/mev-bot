@@ -1,0 +1,84 @@
+{
+  "minprofit_patch_only_32byte_word": true,
+  "source_minprofit_wei": 20000000000000,
+  "replay_minprofit_wei": 1,
+  "three_success": {
+    "threshold_verified_success_rate": 0.7,
+    "tiers": {
+      "ALL": {
+        "name": "tier=ALL",
+        "would_send_n": 3,
+        "verified_success_n": 3,
+        "verified_success_rate": 1.0,
+        "verified_success_delta_pp_vs_70": 30.0,
+        "execution_outcome_n": 3,
+        "execution_success_numerator": 3,
+        "execution_success_rate": 1.0,
+        "coverage_rate": 1.0,
+        "unknown_n": 0,
+        "stale_n": 0,
+        "not_run_n": 0,
+        "decision": "PASS",
+        "conclusion": "tier=ALL PASS: verified_success=3/3 (100.00%, \u0394+30.00pp vs 70%)",
+        "uncertainty_note": "Descriptive sample only, n=3; statistical confidence is not claimed."
+      }
+    },
+    "total": {
+      "name": "total",
+      "would_send_n": 3,
+      "verified_success_n": 3,
+      "verified_success_rate": 1.0,
+      "verified_success_delta_pp_vs_70": 30.0,
+      "execution_outcome_n": 3,
+      "execution_success_numerator": 3,
+      "execution_success_rate": 1.0,
+      "coverage_rate": 1.0,
+      "unknown_n": 0,
+      "stale_n": 0,
+      "not_run_n": 0,
+      "decision": "PASS",
+      "conclusion": "total PASS: verified_success=3/3 (100.00%, \u0394+30.00pp vs 70%)",
+      "uncertainty_note": "Descriptive sample only, n=3; statistical confidence is not claimed."
+    }
+  },
+  "three_success_three_unknown": {
+    "threshold_verified_success_rate": 0.7,
+    "tiers": {
+      "ALL": {
+        "name": "tier=ALL",
+        "would_send_n": 6,
+        "verified_success_n": 3,
+        "verified_success_rate": 0.5,
+        "verified_success_delta_pp_vs_70": -20.0,
+        "execution_outcome_n": 3,
+        "execution_success_numerator": 3,
+        "execution_success_rate": 1.0,
+        "coverage_rate": 0.5,
+        "unknown_n": 3,
+        "stale_n": 0,
+        "not_run_n": 0,
+        "decision": "FAIL",
+        "conclusion": "tier=ALL FAIL: verified_success=3/6 (50.00%, \u0394-20.00pp vs 70%)",
+        "uncertainty_note": "Descriptive sample only, n=6; statistical confidence is not claimed."
+      }
+    },
+    "total": {
+      "name": "total",
+      "would_send_n": 6,
+      "verified_success_n": 3,
+      "verified_success_rate": 0.5,
+      "verified_success_delta_pp_vs_70": -20.0,
+      "execution_outcome_n": 3,
+      "execution_success_numerator": 3,
+      "execution_success_rate": 1.0,
+      "coverage_rate": 0.5,
+      "unknown_n": 3,
+      "stale_n": 0,
+      "not_run_n": 0,
+      "decision": "FAIL",
+      "conclusion": "total FAIL: verified_success=3/6 (50.00%, \u0394-20.00pp vs 70%)",
+      "uncertainty_note": "Descriptive sample only, n=6; statistical confidence is not claimed."
+    }
+  },
+  "source_input_unchanged": true
+}

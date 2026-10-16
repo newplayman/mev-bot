@@ -1,0 +1,22 @@
+{
+  "scenario": "JSON-RPC eth_call returns empty 0x, which occurs for both void-return contract execution and empty/no-code historical address. Current client does not read historical getCode or bind deployment block. Needs nonauthor scope check before using numeric pass gate.",
+  "actual_mock_result": {
+    "row": "sample-1",
+    "tier": "ALL",
+    "call_block": 99,
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "value_wei": "0",
+    "min_profit_wei": "1",
+    "eth_call_event_observability": "NOT_OBSERVABLE_FROM_ETH_CALL",
+    "gross_profit_weth_wei": null,
+    "net_profit_wei": null,
+    "net_profit_status": "UNKNOWN",
+    "status": "SUCCESS",
+    "return_bytes": 0,
+    "eth_simulateV1_event_status": "NOT_RUN",
+    "eth_simulateV1_event_profit_weth_wei": null
+  },
+  "actual_rpc_calls": 0,
+  "not_a_natural_sample": true
+}

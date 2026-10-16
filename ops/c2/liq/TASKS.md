@@ -1460,3 +1460,23 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - SMOKE冻结候选、seq4 UNKNOWN与用户A/B等待均不碰。r2_sender/合约/runtime不改，新增arb历史/schema仅独立候选提案实现，生产创建/迁移仍待未来用户授权和一级审；不扩D2–D4/尾延迟矩阵。
 - gpt-6-luna/xhigh档2第2次 actual1941；spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T434-MINIMAL-SENDER-PRODUCTION-ADAPTER-AND-CAP-R2-20261016T092930Z.md SHAc30639bded85d70389710f22407d07369f9c71791c334275a9ed7a19a0cc79cc；ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t434-minimal-sender-r2-20261016T092930Z/evidence-20261016T092930Z；20min+退出守护齐，同题再不达标停报一级，不第三轮。
 - 金额草稿NOT_READY，$2/$1批准wei终值仍待定。T428v3审定190ef2ae等用户本人t2选A/B并贴，不据旧T420再发。
+
+## T435/T436 2026-10-16T09:37:59.462710+00:00 POSTHOC-lite R2组件验收/非作者审
+[ESCALATE] T435 T432三修根复现通过，先收离线组件；T436非作者high已实际起8123。自然样本0，不填通过率。
+
+- R2源码 f304305802cebd02181b0f72c140d993accc62475b2b93077c2917ede7e14db2，80清单SHA全核0差，20新tests+原14tests根复跑exit0。
+- 根反例全部翻转：minProfit2e13→只读副本1，仅该32字节word变、原输入不变；3成功3UNK主分母6/主通过率50%；3成功保持n3/100%，不加n5硬门槛；0分母UNKNOWN。
+- 真实旧日志7105行/0would/0RPC/n0；真实利润事件/通过率UNKNOWN，不构成70%前置。候选469行含ABI/RPC/报表，约50行是原规格核心建议而非验收行数硬线。
+- 输入依赖仍在：显式unsigned calldata可重放；只有重建字段的分支即使字段齐也缺frozen_encoder_module，尚未桥接冻结Rust编码器。不能用模型编造缺失腿minOut等。待v31d真实would输入后按实际字段对接；若需生产者补字段交T1J定，不自行改v31d/v31e。
+- 独审额外核实：eth_call空0x与历史无code的歧义、是否绑定历史runtime/部署块、事件与RPC错误上下文；该问题根mock已交审，未说成实际链上观测。
+- gemini-3.8-flash/high/档1第1次actual8123，spec SHA 18600d0dd7cfeb761d4b9251c1a6a4da120260f199b28ffb173303d61ae1b985，ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t436-posthoc-lite-independent-20261016T093507Z/evidence-20261016T093507Z；20min+退出守护齐，只审不写实现，0RPC/外连/key/签发。
+- 原件/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t435-posthoc-lite-r2-intake-20261016T093412Z。
+
+## T437 用户已亲贴新范围A登记
+[DONE] T437 已登记用户t2亲贴v3并选A，后续独审/18键/专项审顺序已备，未抢跑。
+
+- 依据本轮一级T1I只读pane确认，v3 SHA190ef2ae；只做A地址材料字符串转换+共通最窄不耗nonce终态，不恢复B签名原语/key_read改码。
+- 新候选目录已见 ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T103000Z，尚无作者交付报告；目录内旧清单副本不当新冻结，作者交付后再取最终SHA并开新非作者luna xhigh。
+- 旧eb31cef8/a8fb8083/qual63f90a7e全部不复用，18键全算，提交原件和追加前同轮nonce319/余额1798090000727195/无submit及上链痕迹给T1J专项审。
+- 专项审后仅t2可持锁按用户原文追加一次，再readonly+key stat→T1J最终审。C2未写生产账本、不代下live指令。
+- bootstrap10/17 00Z到期重建；批量NOT_READY、v31d待T1J不变。

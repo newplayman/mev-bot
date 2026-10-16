@@ -1,0 +1,322 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/COMMANDS_CN.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/COMMANDS_T432_CN.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/LIMITATIONS.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/LIMITATIONS_T432.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/OFFLINE-SUMMARY-T432.json",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/README_CN.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/README_CN_FINAL.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/README_T432_CN.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/REPORT-T421.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS-FINAL.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS-FINAL.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS-FINAL.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SHA256SUMS.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/SOURCE-PINS.md",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/T432-SOURCE-COPY-MANIFEST.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/input-copy.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/input-copy.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/input-copy.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/input-nodestate-events.jsonl",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/locator-check.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/locator-check.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/locator-check.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/manifest-check.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/manifest-check.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/manifest-check.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-run.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-run.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-run.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-t432-run01.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-t432-run01.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-t432-run01.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-v3.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-v3.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/offline-v3.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/posthoc_lite.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/posthoc_lite_t432.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/posthoc_lite_v2.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/posthoc_lite_v3.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/schema-check-t432.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/schema-check-t432.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/schema-check-t432.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/schema-check.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/schema-check.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/schema-check.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/source-inspection.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/source-inspection.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/source-inspection.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/source-values.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/source-values.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/source-values.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/t421-posthoc-input.schema.json",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/t421-posthoc-result.schema.json",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/t432-posthoc-result.schema.json",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/test_posthoc_lite.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/test_posthoc_lite_t432.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/test_posthoc_lite_v2.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/test_posthoc_lite_v3.py",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-original14-t432.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-original14-t432.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-original14-t432.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run01.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run01.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run01.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run02.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run02.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run02.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run03.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run03.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-t432-run03.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-v2.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-v2.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-v2.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-v3.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-v3.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests-v3.stdout.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests.exitcode.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests.stderr.txt",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z/T432-posthoc-lite-r2/unit-tests.stdout.txt",
+    "match": true
+  }
+]

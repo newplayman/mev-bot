@@ -1,0 +1,14 @@
+{
+  "source_manifest_entries": 80,
+  "source_sha_mismatches": 0,
+  "r2_tests": 20,
+  "old_tests": 14,
+  "root_three_counterexamples_fixed": true,
+  "real_input_rows": 7105,
+  "real_would_send": 0,
+  "actual_rpc": 0,
+  "natural_success_rate": null,
+  "scope": "offline component pending nonauthor review and producer input",
+  "missing_frozen_encoder_module_for_field_only_input": true,
+  "main_source_sha256": "f304305802cebd02181b0f72c140d993accc62475b2b93077c2917ede7e14db2"
+}
