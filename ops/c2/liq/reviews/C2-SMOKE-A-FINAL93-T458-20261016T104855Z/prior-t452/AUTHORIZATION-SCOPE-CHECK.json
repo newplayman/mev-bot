@@ -1,0 +1,36 @@
+{
+  "original_input_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+  "converted_input_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+  "same_fields_except_contract_address": true,
+  "old_contract_address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "new_contract_address": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+  "numeric_equal": true,
+  "target_exact": true,
+  "byte_difference_count": 7,
+  "byte_difference_positions": [
+    87,
+    88,
+    89,
+    94,
+    106,
+    113,
+    119
+  ],
+  "frozen_source_changes": [
+    "freeze_manifest.py",
+    "tests/test_t273_non_submitted_terminal.py",
+    "append_not_submitted_once.py",
+    "tests/test_t436_append_entrypoint.py"
+  ],
+  "unchanged_critical_source_paths": {
+    "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "native_wei.py": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+    "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+  },
+  "source_sha_sha_unchanged_from_frozen91": [
+    "freeze_manifest.py",
+    "tests/test_t273_non_submitted_terminal.py"
+  ]
+}

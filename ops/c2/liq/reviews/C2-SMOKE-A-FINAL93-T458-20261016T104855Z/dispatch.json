@@ -1,0 +1,16 @@
+{
+  "schema": "c2-independent-executor-provenance.v1",
+  "executor_pid": 74462,
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "executor_output_path": "executor.stdout",
+  "executor_output_sha256": "475ca24d00b8b15bfc1d134170d687fe60e193b839cc4495d2fca4242b8d1fa1",
+  "source_ctrl_dispatch": {
+    "path": "source-ctrl-dispatch.json",
+    "sha256": "6d274c15ea5bfc86de43e3aba74c0a11d2fc5f76e61a5fcd60af470d0d6a9065"
+  },
+  "same_session_resume": true,
+  "raw_review": "raw-review.json",
+  "raw_review_sha256": "d724580fc5476b2355b4c8315b4bb8d64faa49f62f8bc83df48656acb534ad37",
+  "identity_note": "PID from actual dispatch, not launcher or test; raw reviewer PID UNKNOWN retained unchanged"
+}

@@ -1,0 +1,17 @@
+{
+  "schema": "t452-production-gate-status/v1",
+  "verdict": "BLOCKED",
+  "user_v3_choice_A": "CONFIRMED_FOR_REVIEW_SCOPE_ONLY",
+  "independent_review": "ACCEPT",
+  "independent_18_key_binding": "COMPLETE",
+  "level1_or_second_role_review": "UNKNOWN_NO_EVIDENCE_SUPPLIED",
+  "dual_role_qualification": "PENDING_NOT_CLAIMED",
+  "T1J_append_entrypoint_special_review": "PENDING",
+  "production_append": "NOT_RUN_NOT_AUTHORIZED_IN_THIS_REVIEW",
+  "production_lock_or_ledger_access": "NOT_DONE",
+  "post_append_readonly_stat": "NOT_DONE",
+  "final_production_review": "NOT_DONE",
+  "one_smoke": "NOT_AUTHORIZED",
+  "bootstrap_expiry_utc": "2026-10-17T00:00:00Z",
+  "identity_policy": "No level1 reviewer identity/PID, commit, or production evidence was invented."
+}

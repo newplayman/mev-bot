@@ -1,0 +1,648 @@
+OpenAI Codex v0.162.1
+--------
+workdir: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+model: gpt-6-luna
+provider: openai
+approval: never
+sandbox: danger-full-access
+reasoning effort: xhigh
+reasoning summaries: none
+session id: 01a14428-863f-78d0-ae17-d25a66eea116
+--------
+user
+# T458 同一非作者角色范围终稿（T1J 2026-10-16T10:40Z 裁决）
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir或TemporaryDirectory自动清理/覆盖重建，产物只追加到新路径；禁宽ps/cmdline/environ；禁读取密钥；禁任何联网（包括节点）、生产锁、账本写、签名或发送。
+你仍是同一独审session 01a14428-863f-78d0-ae17-d25a66eea116，非作者。上一轮PID60913已真实退出0（10:39:14Z），原件全部保留，不改原review.json。
+一级T1J 10:40Z明确裁：上一轮PARTIAL唯一理由“生产追加还需T1J专项审/终审”属于下游其它角色闸，不在independent_review范围。请你自行按角色范围出终稿，对 af881 候选代码+材料+测试给ACCEPT或REJECT；下游专项审/level1/持锁追加/readonly/key stat/最终审/真实smoke列为conditions，不代表生产放行。若你坚持PARTIAL须如实说明，不为满足流程强改结论。
+上一轮证据目录：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z，请读review.json、PRODUCTION-GATE-STATUS.json、FINAL-CLARIFICATIONS.json、REPORT.md及修订证据清单。全量122+6+4已跑，不为角色文案重跑重活，引用原始stdout及SHA即可。不得改候选源码或材料。
+冻结候选绝对目录：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z
+SOURCE-MANIFEST-T045-FINAL.json SHA af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315，93项；closure f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255；native25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302；入口aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef。T1J10:20 generic settle/held归旧基线限制的裁决仍有效，不扩大源码修复范围。
+新唯一OUT：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z（仅新建、不删旧）
+交付新review.json（保留18键，role independent_review，verdict你自行判断，明确scope，conditions，真实reviewer_uuid，引用真实派单/原测试原件；PID不猜，字段可引用dispatch），REPORT.md、EVIDENCE-SHA256.txt。须明列新入口结论，并引用原PARTIAL总状态保留位置，不能伪称用户或level1授权。此单只终稿角色边界，不启动生产动作。
+
+codex
+我会把这轮限于角色范围终稿：先只读核对 T452 原件、修订 SHA 清单和测试原始输出的哈希，不重跑测试；随后在唯一的 T458 OUT 写新终稿，保留旧 `review.json` 的 PARTIAL 原件不动。判定针对 independent_review 范围，生产闸另列为 conditions。
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import hashlib,json
+from pathlib import Path
+p=Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z')
+for name in ['review.json','PRODUCTION-GATE-STATUS.json','FINAL-CLARIFICATIONS.json','REPORT.md','EVIDENCE-SHA256-REVISED.txt']:
+ f=p/name;b=f.read_bytes();print('\\n###',name,'sha256='+hashlib.sha256(b).hexdigest(),'bytes='+str(len(b)))
+ if name in ['review.json','PRODUCTION-GATE-STATUS.json','FINAL-CLARIFICATIONS.json']:
+  d=json.loads(b)
+  if name=='review.json':
+   print('verdict='+d['verdict'],'new_entrypoint='+d['new_entrypoint_verdict'],'code_delta='+d['code_delta_verdict'],'role='+d['role'])
+   print('reviewer='+json.dumps(d['reviewer'],ensure_ascii=False))
+   print('binding_count='+str(sum(1 for k in ('stage','smoke_entry_sha256','smoke_module_sha256','create_entry_sha256','create_native_sha256','create_sender_sha256','runtime_config_sha256','runtime_sha256','source_sha256','initcode_sha256','stage_manifest_sha256','smoke_config_sha256','calldata_template_sha256','cross_sender_rules_sha256','gas_plan_sha256','asset_plan_sha256','deployment_evidence_sha256','candidate_manifest_sha256') if k in d)))
+  else: print(json.dumps(d,ensure_ascii=False)[:1600])
+ elif name=='REPORT.md': print('\\n'.join(b.decode().splitlines()[:18]))
+ else:
+  lines=b.decode().splitlines();print('index_header='+lines[0]);print('index_rows='+str(len(lines)-1))
+  for l in lines:
+   if 'T452-full122.stdout' in l or 'T452-new6.stdout' in l or 'T452-entry4.stdout' in l or 'T452-full122.exit' in l or 'T452-new6.exit' in l or 'T452-entry4.exit' in l: print(l)
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+
+### review.json sha256=e1a95631690feb08b616695eec14b4b68c791b45107338cf13f47cce5725d3fa bytes=8870
+verdict=PARTIAL new_entrypoint=ACCEPT code_delta=ACCEPT role=independent_review
+reviewer={"model": "gpt-6-luna", "effort": "xhigh", "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116", "dispatch_os_pid": "UNKNOWN_NOT_PROVIDED", "identity": "non-author independent reviewer", "author_uuid": "01a13b70-334d-7e31-b459-41195823c178", "reviewer_is_author": false}
+binding_count=18
+
+### PRODUCTION-GATE-STATUS.json sha256=24706122a1c090f11dbc2651b8d5889ca44029bfac57c7d1449c27de0574f250 bytes=762
+{"schema": "t452-production-gate-status/v1", "verdict": "BLOCKED", "user_v3_choice_A": "CONFIRMED_FOR_REVIEW_SCOPE_ONLY", "independent_review": "ACCEPT", "independent_18_key_binding": "COMPLETE", "level1_or_second_role_review": "UNKNOWN_NO_EVIDENCE_SUPPLIED", "dual_role_qualification": "PENDING_NOT_CLAIMED", "T1J_append_entrypoint_special_review": "PENDING", "production_append": "NOT_RUN_NOT_AUTHORIZED_IN_THIS_REVIEW", "production_lock_or_ledger_access": "NOT_DONE", "post_append_readonly_stat": "NOT_DONE", "final_production_review": "NOT_DONE", "one_smoke": "NOT_AUTHORIZED", "bootstrap_expiry_utc": "2026-10-17T00:00:00Z", "identity_policy": "No level1 reviewer identity/PID, commit, or production evidence was invented."}
+
+### FINAL-CLARIFICATIONS.json sha256=9f29746b9769749f773e1efcdbbb7929823f48e870bef576f1e427b822a569e9 bytes=1250
+{"schema": "t452-final-clarifications/v1", "review_json_trace_limit_correction": "See REVIEW-ADDENDUM.json: script writes onchain_trace_present=false without transaction-hash/receipt lookup; T1J must verify and retain the no-trace basis.", "authorization_scope_check_field_correction": {"field": "source_sha_sha_unchanged_from_frozen91", "meaning": "Mislabeled redundant field; do not treat its values as the unchanged file list.", "authoritative_sources": ["SOURCE-DIFF.json added/changed/removed lists (full delta)", "AUTHORIZATION-SCOPE-CHECK.json unchanged_critical_source_paths (unchanged sources)"], "actual_changed_paths": ["freeze_manifest.py", "tests/test_t273_non_submitted_terminal.py"], "actual_added_paths": ["append_not_submitted_once.py", "tests/test_t436_append_entrypoint.py"], "unchanged_critical_paths": ["early_smoke.py", "create_entrypoint.py", "native_ledger_rebuild.py", "native_wei.py", "r2_sender.py"]}, "production_gate": "PRODUCTION-GATE-STATUS.json is authoritative: second role/level1 evidence UNKNOWN, dual-role qualification pending, T1J special review pending, production append blocked."}
+
+### REPORT.md sha256=5fde5266513e1981924d1e85c4d1e528be936655e85a175513a4303e566e8766 bytes=8600
+[PARTIAL] T452 续审：代码增量通过，生产追加资格仍阻断
+
+时间：2026-10-16 10:35:52 UTC。审查人：非作者独审；model gpt-6-luna / effort xhigh；session UUID `01a14428-863f-78d0-ae17-d25a66eea116`；dispatch OS PID `UNKNOWN_NOT_PROVIDED`（未以脚本 PID 代替）。作者 UUID `01a13b70-334d-7e31-b459-41195823c178`。
+
+## 裁决
+
+- 新增代码增量：`ACCEPT`。A材料转换、冻结91→93项增量、native未提交终态、冻结追加脚本主入口以及6+4+122回归均已离线核验。
+- 总状态：`PARTIAL`，因为生产追加和后续smoke仍须T1J专项入口审与终审。本报告不构成生产放行。
+- 原T443整体`REJECT`原样保留；其原件没有改写。generic `settle(0)` / `held=True`限制按T1J 10:20裁定为旧基线已知限制，本次不扩大范围修复。
+
+## 冻结清单与A材料
+
+候选`rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z`的`SOURCE-MANIFEST-T045-FINAL.json` SHA256=`af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315`，93项逐文件SHA/尺寸均匹配，closure=`f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255`。
+
+与上一轮冻结91项对照：新增`append_not_submitted_once.py`和`tests/test_t436_append_entrypoint.py`；变更`freeze_manifest.py`及`tests/test_t273_non_submitted_terminal.py`；无删除。两处测试改动把`TemporaryDirectory`替为保留式`mkdtemp`。`SOURCE-DIFF.json`含四个路径的完整unified diff。`freeze_manifest.py`将追加入口纳入FIXED冻结清单；早退SMOKE、create、native ledger rebuild、native_wei、sender和合约相对冻结91项未变。
+
+授权v3 SHA256=`190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f`，按用户已选A。T412与T436材料的gas-plan、asset-plan、cross-sender-ledger逐字节一致；deployment JSON仅`contract_address`字段改为`0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE`。旧新地址数值相同，candidate输入副本有7个大小写字节位置不同。材料转换审查`ACCEPT`；它不等于生产追加许可。
+
+
+### EVIDENCE-SHA256-REVISED.txt sha256=3744ed38ba51a00d3f2115860e16a1fd71d0f4873bab5a7b1075e3b2a8c40e2a bytes=3392
+index_header=# Revised final inventory; supersedes earlier EVIDENCE-SHA256.txt and EVIDENCE-SHA256-FINAL.txt snapshots; self excluded.
+index_rows=34
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/T452-entry4.exit
+ccb4917601ec0ea85f4506fffaad1aaaeabc4e299ecd7a921e24f3cbb189e947  t452-122-iu2pahqo/T452-entry4.stdout
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/T452-full122.exit
+3b8f5483cc9d4d05cdd23db8373a0e47c61d97e637325855b08cec2078196798  t452-122-iu2pahqo/T452-full122.stdout
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/T452-new6.exit
+eac117563f28f6094db50eed271aa73922c515a02e6ede58e449dd4f0f92cc02  t452-122-iu2pahqo/T452-new6.stdout
+
+context compacted
+codex
+我继续核对 T452 已有原件和修订哈希清单；这轮只引用既有测试输出，不重跑测试。核验完成后，我会在指定的 T458 唯一目录以独占新建方式写入终稿和证据索引。
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import json, pathlib, hashlib
+p=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z')
+for name in ['review.json','PRODUCTION-GATE-STATUS.json','FINAL-CLARIFICATIONS.json','REPORT.md','EVIDENCE-SHA256-REVISED.txt','REVIEW-ADDENDUM.json']:
+ f=p/name
+ print('\\nFILE',name,'exists',f.is_file())
+ if f.is_file(): print('sha256',hashlib.sha256(f.read_bytes()).hexdigest(),'bytes',f.stat().st_size)
+ if name in ('review.json','PRODUCTION-GATE-STATUS.json','FINAL-CLARIFICATIONS.json','REVIEW-ADDENDUM.json') and f.is_file():
+  try:
+   d=json.loads(f.read_text())
+   print('keys',list(d)[:60])
+   for k in ['verdict','role','new_entrypoint_verdict','code_delta_verdict','reviewer_uuid','session_uuid','dispatch_pid','test_runs','conditions','production_readiness','bindings','binding_values','independent_review']:
+    if k in d: print(k,repr(d[k])[:1600])
+  except Exception as e: print('JSON_ERROR',repr(e))
+ elif name=='REPORT.md' and f.is_file():
+  lines=f.read_text(errors='replace').splitlines()
+  print('\\n'.join(lines[:18]))
+ elif name=='EVIDENCE-SHA256-REVISED.txt' and f.is_file():
+  print('\\n'.join(f.read_text(errors='replace').splitlines()[:45]))
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+
+FILE review.json exists True
+sha256 e1a95631690feb08b616695eec14b4b68c791b45107338cf13f47cce5725d3fa bytes 8870
+keys ['stage', 'smoke_entry_sha256', 'smoke_module_sha256', 'create_entry_sha256', 'create_native_sha256', 'create_sender_sha256', 'runtime_config_sha256', 'runtime_sha256', 'source_sha256', 'initcode_sha256', 'stage_manifest_sha256', 'smoke_config_sha256', 'calldata_template_sha256', 'cross_sender_rules_sha256', 'gas_plan_sha256', 'asset_plan_sha256', 'deployment_evidence_sha256', 'candidate_manifest_sha256', 'schema', 'task_id', 'reviewed_at_utc', 'role', 'verdict', 'new_entrypoint_verdict', 'code_delta_verdict', 'production_readiness', 'reviewer', 'scope_verdicts', 'reviewed_sources', 'authorization', 'native_terminal', 'entrypoint', 'tests', 'known_baseline_limitations', 'production_append_qualification', 'provenance', 'preservation', 'actions_boundary']
+verdict 'PARTIAL'
+role 'independent_review'
+new_entrypoint_verdict 'ACCEPT'
+code_delta_verdict 'ACCEPT'
+production_readiness 'BLOCKED'
+
+FILE PRODUCTION-GATE-STATUS.json exists True
+sha256 24706122a1c090f11dbc2651b8d5889ca44029bfac57c7d1449c27de0574f250 bytes 762
+keys ['schema', 'verdict', 'user_v3_choice_A', 'independent_review', 'independent_18_key_binding', 'level1_or_second_role_review', 'dual_role_qualification', 'T1J_append_entrypoint_special_review', 'production_append', 'production_lock_or_ledger_access', 'post_append_readonly_stat', 'final_production_review', 'one_smoke', 'bootstrap_expiry_utc', 'identity_policy']
+verdict 'BLOCKED'
+independent_review 'ACCEPT'
+
+FILE FINAL-CLARIFICATIONS.json exists True
+sha256 9f29746b9769749f773e1efcdbbb7929823f48e870bef576f1e427b822a569e9 bytes 1250
+keys ['schema', 'review_json_trace_limit_correction', 'authorization_scope_check_field_correction', 'production_gate']
+
+FILE REPORT.md exists True
+sha256 5fde5266513e1981924d1e85c4d1e528be936655e85a175513a4303e566e8766 bytes 8600
+[PARTIAL] T452 续审：代码增量通过，生产追加资格仍阻断
+
+时间：2026-10-16 10:35:52 UTC。审查人：非作者独审；model gpt-6-luna / effort xhigh；session UUID `01a14428-863f-78d0-ae17-d25a66eea116`；dispatch OS PID `UNKNOWN_NOT_PROVIDED`（未以脚本 PID 代替）。作者 UUID `01a13b70-334d-7e31-b459-41195823c178`。
+
+## 裁决
+
+- 新增代码增量：`ACCEPT`。A材料转换、冻结91→93项增量、native未提交终态、冻结追加脚本主入口以及6+4+122回归均已离线核验。
+- 总状态：`PARTIAL`，因为生产追加和后续smoke仍须T1J专项入口审与终审。本报告不构成生产放行。
+- 原T443整体`REJECT`原样保留；其原件没有改写。generic `settle(0)` / `held=True`限制按T1J 10:20裁定为旧基线已知限制，本次不扩大范围修复。
+
+## 冻结清单与A材料
+
+候选`rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z`的`SOURCE-MANIFEST-T045-FINAL.json` SHA256=`af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315`，93项逐文件SHA/尺寸均匹配，closure=`f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255`。
+
+与上一轮冻结91项对照：新增`append_not_submitted_once.py`和`tests/test_t436_append_entrypoint.py`；变更`freeze_manifest.py`及`tests/test_t273_non_submitted_terminal.py`；无删除。两处测试改动把`TemporaryDirectory`替为保留式`mkdtemp`。`SOURCE-DIFF.json`含四个路径的完整unified diff。`freeze_manifest.py`将追加入口纳入FIXED冻结清单；早退SMOKE、create、native ledger rebuild、native_wei、sender和合约相对冻结91项未变。
+
+授权v3 SHA256=`190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f`，按用户已选A。T412与T436材料的gas-plan、asset-plan、cross-sender-ledger逐字节一致；deployment JSON仅`contract_address`字段改为`0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE`。旧新地址数值相同，candidate输入副本有7个大小写字节位置不同。材料转换审查`ACCEPT`；它不等于生产追加许可。
+
+
+FILE EVIDENCE-SHA256-REVISED.txt exists True
+sha256 3744ed38ba51a00d3f2115860e16a1fd71d0f4873bab5a7b1075e3b2a8c40e2a bytes 3392
+# Revised final inventory; supersedes earlier EVIDENCE-SHA256.txt and EVIDENCE-SHA256-FINAL.txt snapshots; self excluded.
+0c4a8e0a0dc064b391fa1a8aced4c957fd51db9074578fa64dbca82c8ecfe869  AUTHORIZATION-SCOPE-CHECK.json
+d56651adbd57e19b20e98d0ed4dac8cf9291461257f66773941c91049b9b09c0  BASELINE-PROVENANCE.json
+a46dd43101b655bfc297f55036b6aba46aada79c9334e279d7bfdade3ff9c816  EVIDENCE-SHA256-FINAL.txt
+f17cd2580cec245479d15c16a76184b30af7f8df53ec0a99261aa2a1de0f0ec2  EVIDENCE-SHA256.txt
+4819b9932a5705ce89aeed8d50be9b4d1df9c0aa64663baa9f2ddfa9cb5f9a51  EXPECTED-BINDINGS.json
+9f29746b9769749f773e1efcdbbb7929823f48e870bef576f1e427b822a569e9  FINAL-CLARIFICATIONS.json
+22bbdec5a8459a804d9a647475a4c96b10d5fcc81497140f74797fb8a399a01f  FINAL-RECHECK.json
+ead6cc6024953c22470337d4c3653be3fb23287a7b245a76c443fd97c6be0c28  MANIFEST-CHECK.json
+7dc833d08dfa6a8a066554a19ef9cad841aa5239443bc1df2dd8662bf829cc4d  MANIFEST-CLOSURE-CHECK.json
+24706122a1c090f11dbc2651b8d5889ca44029bfac57c7d1449c27de0574f250  PRODUCTION-GATE-STATUS.json
+ecdb4cc31416b3a1457bed372d4dcaba1d4552aafedc70eafb9afaae345f2bd4  REPORT-ADDENDUM.md
+5fde5266513e1981924d1e85c4d1e528be936655e85a175513a4303e566e8766  REPORT.md
+3a831106a196054125c700103ac8293f201ddfecb2997d1b237107024f1cc57e  REVIEW-ADDENDUM.json
+7b771856500d3a91ceddda3c67e62f7fde1edc65a0757a97ecaef07084a084f2  SOURCE-DIFF.json
+17a849a146a516706674947f02da904f9fe0ce7aa2dac72263dd3739727d5d0b  TEST-RUN-METADATA.json
+03201c4843f2fc760b6be7e6030fc6a22e51e6830d1e4a61922102b9afa0affb  negative-examples.json
+e1a95631690feb08b616695eec14b4b68c791b45107338cf13f47cce5725d3fa  review.json
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/T452-entry4.exit
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  t452-122-iu2pahqo/T452-entry4.stderr
+ccb4917601ec0ea85f4506fffaad1aaaeabc4e299ecd7a921e24f3cbb189e947  t452-122-iu2pahqo/T452-entry4.stdout
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/T452-full122.exit
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  t452-122-iu2pahqo/T452-full122.stderr
+3b8f5483cc9d4d05cdd23db8373a0e47c61d97e637325855b08cec2078196798  t452-122-iu2pahqo/T452-full122.stdout
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/T452-new6.exit
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  t452-122-iu2pahqo/T452-new6.stderr
+eac117563f28f6094db50eed271aa73922c515a02e6ede58e449dd4f0f92cc02  t452-122-iu2pahqo/T452-new6.stdout
+88715245447dd2c5adfdd6513f6dc4085ae87c0c00a7fbc4b40f3432cbdfa57c  t452-122-iu2pahqo/TEST-EXECUTION-METADATA.json
+ff4e5a807a333132c7ac38a588424eeb6edeea419eb42de0db4ab15c15568e59  t452-122-iu2pahqo/capture_manual_negatives.py
+9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa  t452-122-iu2pahqo/manual-negative.exit
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  t452-122-iu2pahqo/manual-negative.stderr
+4112dec61d508e30b7d0dd9bfcfac791d894e833c9bc51c173ceae6ccc2bdb34  t452-122-iu2pahqo/manual-negative.stdout
+e37f4dc8c825a5b12a279f66c060684a673d8ea7612421e16767ffaec4e43122  t452-122-iu2pahqo/manual_negative_examples.py
+cad40e2c3d87cabee33cfc6b8790770d735e1142ba5d66f5c4744e485040c8e4  t452-122-iu2pahqo/review_test_runner.py
+15c5bb73cbc2a0763ea38bb775eb794f272ac48f88c535b457184678092f29ad  t452-122-iu2pahqo/run_tests.py
+
+FILE REVIEW-ADDENDUM.json exists True
+sha256 3a831106a196054125c700103ac8293f201ddfecb2997d1b237107024f1cc57e bytes 587
+keys ['schema', 'review_file', 'correction_scope', 'corrected_trace_limit', 'reason']
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import json, pathlib, hashlib, re
+base=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z')
+idx=base/'EVIDENCE-SHA256-REVISED.txt'
+rows=[]; bad=[]
+for line in idx.read_text().splitlines():
+ m=re.fullmatch(r'([0-9a-f]{64})  (.+)',line)
+ if not m: continue
+ want,rel=m.groups(); f=base/rel
+ got=hashlib.sha256(f.read_bytes()).hexdigest() if f.is_file() else 'MISSING'
+ rows.append((rel,want,got))
+ if got"'!=want: bad.append((rel,want,got))
+print('"'index_sha256',hashlib.sha256(idx.read_bytes()).hexdigest(),'rows',len(rows),'mismatches',len(bad))
+for rel,w,g in rows:
+ if 'T452-' in rel and (rel.endswith('.stdout') or rel.endswith('.stderr') or rel.endswith('.exit')):
+  print('TEST',rel,w,'match',g==w)
+r=json.loads((base/'review.json').read_text())
+keys=['smoke_entry_sha256','smoke_module_sha256','create_entry_sha256','create_native_sha256','create_sender_sha256','runtime_config_sha256','runtime_sha256','source_sha256','initcode_sha256','stage_manifest_sha256','smoke_config_sha256','calldata_template_sha256','cross_sender_rules_sha256','gas_plan_sha256','asset_plan_sha256','deployment_evidence_sha256','candidate_manifest_sha256']
+print('top_level_binding_count',sum(k in r for k in keys),'binding_values',{k:r.get(k) for k in keys})
+for k in ['reviewer','scope_verdicts','authorization','native_terminal','entrypoint','tests','known_baseline_limitations','production_append_qualification','provenance','preservation','actions_boundary']:
+ v=r.get(k); print('\\nREVIEW',k,repr(v)[:5000])
+for n in ['FINAL-CLARIFICATIONS.json','PRODUCTION-GATE-STATUS.json','REVIEW-ADDENDUM.json']:
+ d=json.loads((base/n).read_text()); print('\\n',n,json.dumps(d,ensure_ascii=False,sort_keys=True))
+lines=(base/'REPORT.md').read_text().splitlines()
+print('\\nREPORT_MATCHING_LINES')
+for i,l in enumerate(lines):
+ if any(s in l.lower() for s in ['## 新增入口','## 测试','## 生产','## 终态','## 结论','snapshot_utc','onchain_trace','production append','entrypoint','全122','122']):
+  print(f'{i+1}: {l[:500]}')
+print('\\nBAD',bad)
+out=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z')
+print('OUT exists',out.exists(),'dir',out.is_dir())
+if out.exists(): print('OUT children',sorted(x.name for x in out.iterdir()))
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+index_sha256 3744ed38ba51a00d3f2115860e16a1fd71d0f4873bab5a7b1075e3b2a8c40e2a rows 34 mismatches 0
+TEST t452-122-iu2pahqo/T452-entry4.exit 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa match True
+TEST t452-122-iu2pahqo/T452-entry4.stderr e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 match True
+TEST t452-122-iu2pahqo/T452-entry4.stdout ccb4917601ec0ea85f4506fffaad1aaaeabc4e299ecd7a921e24f3cbb189e947 match True
+TEST t452-122-iu2pahqo/T452-full122.exit 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa match True
+TEST t452-122-iu2pahqo/T452-full122.stderr e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 match True
+TEST t452-122-iu2pahqo/T452-full122.stdout 3b8f5483cc9d4d05cdd23db8373a0e47c61d97e637325855b08cec2078196798 match True
+TEST t452-122-iu2pahqo/T452-new6.exit 9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa match True
+TEST t452-122-iu2pahqo/T452-new6.stderr e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 match True
+TEST t452-122-iu2pahqo/T452-new6.stdout eac117563f28f6094db50eed271aa73922c515a02e6ede58e449dd4f0f92cc02 match True
+top_level_binding_count 17 binding_values {'smoke_entry_sha256': '433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753', 'smoke_module_sha256': '19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653', 'create_entry_sha256': 'ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b', 'create_native_sha256': '25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302', 'create_sender_sha256': '98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262', 'runtime_config_sha256': 'cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd', 'runtime_sha256': 'adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4', 'source_sha256': '1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e', 'initcode_sha256': '789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d', 'stage_manifest_sha256': 'af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315', 'smoke_config_sha256': 'd42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545', 'calldata_template_sha256': '50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a', 'cross_sender_rules_sha256': 'b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a', 'gas_plan_sha256': '6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd', 'asset_plan_sha256': 'acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a', 'deployment_evidence_sha256': '4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf', 'candidate_manifest_sha256': 'af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315'}
+
+REVIEW reviewer {'model': 'gpt-6-luna', 'effort': 'xhigh', 'session_uuid': '01a14428-863f-78d0-ae17-d25a66eea116', 'dispatch_os_pid': 'UNKNOWN_NOT_PROVIDED', 'identity': 'non-author independent reviewer', 'author_uuid': '01a13b70-334d-7e31-b459-41195823c178', 'reviewer_is_author': False}
+
+REVIEW scope_verdicts {'authorization_A_material_conversion': 'ACCEPT', 'frozen_91_to_final_93_increment': 'ACCEPT', 'native_non_submitted_terminal_behavior': 'ACCEPT', 'new_append_entrypoint_main_path': 'ACCEPT', 'candidate_regression_tests': 'ACCEPT', 'production_append_qualification': 'BLOCKED', 'T361_historical_manifest_provenance': 'UNKNOWN_NONBLOCKING_PER_T1J', 'original_T443_aggregate': 'REJECT_PRESERVED'}
+
+REVIEW authorization {'draft_v3_sha256': '190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f', 'choice': 'A', 'basis': 'T1I只读pane确认ART4e516e92d（按用户提供）；此授权限定代码审查和A材料转换，不等于生产追加许可。', 'conversion': 'deployment仅contract_address字段变化，lowercase值相同，目标checksum匹配；candidate input副本7个字节位置差异。'}
+
+REVIEW native_terminal {'reservation_id': 'rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb', 'nonce': 319, 'released_reserve_wei': 9360000000000, 'actual_fee_wei': 0, 'next_nonce_after': 319, 'envelope_spent_wei_after': 70145101650000, 'historical_seq_0_4_byte_identical': True, 'new_terminal_seq': 5, 'settle_used': False, 'other_unknown_cleared': False, 'verdict_basis': '_load重算完整hash chain；仅固定RID可not_submitted，要求该nonce/reserve挂起且unknown；仅扣本笔reserve，不推进nonce、不清其他UNKNOWN。'}
+
+REVIEW entrypoint {'script': 'append_not_submitted_once.py', 'manifest_member': True, 'production_main_command': 'python3 append_not_submitted_once.py --i-have-current-t273-terminal-append-approval', 'production_command_executed': False, 'main_lock_binding': 'main绑定nw.WalletLock(LOCK)；WalletLock校验canonical路径/inode并使用flock(LOCK_EX|LOCK_NB)。', 'reconciliation': '先进入锁scope，再核旧账本SHA和T273路径/submit-audit，做4项fresh RPC，要求chain4663/latest=pending319/balance1798090000727195，复核账本SHA后单次追加并重载断言终态。', 'artifacts': '账本旁固定EVIDENCE_DIR；目录exclusive mkdir；文件O_EXCL/0400，目录最终0500；proof记录resolved绝对路径与SHA；_load重读并校SHA。', 'freshness_limit': '不读取09:09:39旧夹具；4项RPC在锁scope内产生。仅记录RPC后captured_utc，无lock_acquired_utc/snapshot_utc配对，也不校验freshness字段；生产runbook须记录两字段并强制snapshot_utc>lock_acquired_utc。', 'trace_limit': 'submit-audit前后均检查；no-trace标志由脚本置false/true? evidence记录onchain_trace_present=false，脚本未按交易hash查receipt，需T1J核实no-trace来源。', 'injection_seam': 'reconcile_and_append_once接受lock_factory，测试FakeLock；生产只认可冻结script main，不得直接调用helper。旧held=True限制按T1J作非阻断基线项。'}
+
+REVIEW tests {'T273_targeted': {'count': 6, 'exit': 0, 'stdout': 't452-122-iu2pahqo/T452-new6.stdout', 'stderr': 't452-122-iu2pahqo/T452-new6.stderr', 'exit_file': 't452-122-iu2pahqo/T452-new6.exit'}, 'T436_targeted': {'count': 4, 'exit': 0, 'stdout': 't452-122-iu2pahqo/T452-entry4.stdout', 'stderr': 't452-122-iu2pahqo/T452-entry4.stderr', 'exit_file': 't452-122-iu2pahqo/T452-entry4.exit'}, 'full': {'count': 122, 'exit': 0, 'duration_seconds': 5.89, 'stdout': 't452-122-iu2pahqo/T452-full122.stdout', 'stderr': 't452-122-iu2pahqo/T452-full122.stderr', 'exit_file': 't452-122-iu2pahqo/T452-full122.exit'}, 'boundary': 'fresh full source copy with historical fixtures/evidence, retained mkdtemp, deletion guard, candidate socket guard, GIT_ALLOW_PROTOCOL=none; fake RPC only; synthetic key in-memory for checksum test; no real key/signature/raw transaction output.'}
+
+REVIEW known_baseline_limitations {'generic_settle_zero_and_held_true': 'T1J 10:20裁为旧基线限制，非本次新增缺陷；ROOT-SETTLE-COMPARISON记录旧ec086与新25c5均nonce320/unknown=true，默认_load仍拒绝；本入口main只调append_not_submitted，不调用普通append/settle。'}
+
+REVIEW production_append_qualification {'verdict': 'BLOCKED', 'requirements': ['T1J专项入口审查未做/未批。', '本审未运行生产main、RPC、flock、生产账本、真实key、签名或广播。', 'runbook记录lock_acquired_utc、snapshot_utc且后者大于前者；chain_id、nonce_latest/pending、balance_before/after、submit_audit_exists、onchain_trace_present、来源path/SHA、账本SHA、proof path/SHA和权限。', '追加后readonly/stat和最终终审通过，才可能另准1次SMOKE。'], 'bootstrap_expiry_utc': '2026-10-17T00:00:00Z'}
+
+REVIEW provenance {'T361_declared_manifest_sha256': '6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788', 'T361_current_manifest_sha256': '4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde', 'git_commit': 'UNKNOWN', 'reason': '只读git log按SOURCE-MANIFEST-T045-FINAL.json查询未返回匹配提交行；不造commit/path。T1J裁定此历史差异不阻本次增量审查。'}
+
+REVIEW preservation {'prior_T443_verdict': 'REJECT', 'prior_T443_review_sha256': '20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033', 'prior_T443_files_modified': False, 'this_delta_reclassifies_T443': False}
+
+REVIEW actions_boundary {'production_RPC': 0, 'external_network': 0, 'production_key_access': False, 'signing': False, 'broadcast': False, 'production_lock': False, 'production_ledger_read_or_write': False, 'candidate_modified': False, 'AGENTS_modified': False}
+
+ FINAL-CLARIFICATIONS.json {"authorization_scope_check_field_correction": {"actual_added_paths": ["append_not_submitted_once.py", "tests/test_t436_append_entrypoint.py"], "actual_changed_paths": ["freeze_manifest.py", "tests/test_t273_non_submitted_terminal.py"], "authoritative_sources": ["SOURCE-DIFF.json added/changed/removed lists (full delta)", "AUTHORIZATION-SCOPE-CHECK.json unchanged_critical_source_paths (unchanged sources)"], "field": "source_sha_sha_unchanged_from_frozen91", "meaning": "Mislabeled redundant field; do not treat its values as the unchanged file list.", "unchanged_critical_paths": ["early_smoke.py", "create_entrypoint.py", "native_ledger_rebuild.py", "native_wei.py", "r2_sender.py"]}, "production_gate": "PRODUCTION-GATE-STATUS.json is authoritative: second role/level1 evidence UNKNOWN, dual-role qualification pending, T1J special review pending, production append blocked.", "review_json_trace_limit_correction": "See REVIEW-ADDENDUM.json: script writes onchain_trace_present=false without transaction-hash/receipt lookup; T1J must verify and retain the no-trace basis.", "schema": "t452-final-clarifications/v1"}
+
+ PRODUCTION-GATE-STATUS.json {"T1J_append_entrypoint_special_review": "PENDING", "bootstrap_expiry_utc": "2026-10-17T00:00:00Z", "dual_role_qualification": "PENDING_NOT_CLAIMED", "final_production_review": "NOT_DONE", "identity_policy": "No level1 reviewer identity/PID, commit, or production evidence was invented.", "independent_18_key_binding": "COMPLETE", "independent_review": "ACCEPT", "level1_or_second_role_review": "UNKNOWN_NO_EVIDENCE_SUPPLIED", "one_smoke": "NOT_AUTHORIZED", "post_append_readonly_stat": "NOT_DONE", "production_append": "NOT_RUN_NOT_AUTHORIZED_IN_THIS_REVIEW", "production_lock_or_ledger_access": "NOT_DONE", "schema": "t452-production-gate-status/v1", "user_v3_choice_A": "CONFIRMED_FOR_REVIEW_SCOPE_ONLY", "verdict": "BLOCKED"}
+
+ REVIEW-ADDENDUM.json {"corrected_trace_limit": "submit-audit前后均检查；脚本在proof中将onchain_trace_present固定写为false，未按交易hash查receipt。此字段来源依赖latest=pending=319及SIGN_FAILED_REDACTED/无submit-audit事实；生产追加前须由T1J审阅并记录no-trace证据来源。", "correction_scope": "entrypoint.trace_limit wording only; verdicts and facts unchanged", "reason": "review.json已按用户禁止覆盖规则保持原字节；本addendum消除该字段中的录入歧义。", "review_file": "review.json", "schema": "t452-review-addendum/v1"}
+
+REPORT_MATCHING_LINES
+7: - 新增代码增量：`ACCEPT`。A材料转换、冻结91→93项增量、native未提交终态、冻结追加脚本主入口以及6+4+122回归均已离线核验。
+15: 与上一轮冻结91项对照：新增`append_not_submitted_once.py`和`tests/test_t436_append_entrypoint.py`；变更`freeze_manifest.py`及`tests/test_t273_non_submitted_terminal.py`；无删除。两处测试改动把`TemporaryDirectory`替为保留式`mkdtemp`。`SOURCE-DIFF.json`含四个路径的完整unified diff。`freeze_manifest.py`将追加入口纳入FIXED冻结清单；早退SMOKE、create、native ledger rebuild、native_wei、sender和合约相对冻结91项未变。
+29: Freshness/runbook边界：脚本不读09:09:39旧夹具，而是在持锁代码块内生成新的四项RPC读取；但只写RPC之后的`captured_utc`，未写`lock_acquired_utc`/`snapshot_utc`配对，`_load()`也不验证新鲜度。生产runbook必须记录这两个时间并强制` snapshot_utc > lock_acquired_utc`，同时保留`chain_id=4663`、`nonce_latest=nonce_pending=319`、`balance_before_wei=balance_after_wei=1798090000727195`、`submit_audit_exists=false`、`onchain_trace_present=false`及各自来源路径/SHA。脚本未按交易hash查询receipt；它将`onchain_trace_present=false`写入proof，依据是nonce未消费和无submit-audit。T1J追加审必须核验并记录该no-trace依据。`_load()`会沿永久绝对路径重
+35: 测试在OUT内以`mkdtemp`建立410文件的全新候选副本；保留`test-fixtures`、bootstrap、历史evidence，排除.git/cache及manifest明确排除的runtime test-artifacts。临时目录保留。测试网络由候选`network-guard/sitecustomize.py`阻断，Git协议设为`none`且仅allowlist本地git fixture子进程；追加入口只用FakeRpc。结果：T273定向6/6、T436入口4/4、全套122/122，均exit0，全套耗时5.890秒。stdout/stderr/exit原件在`t452-122-iu2pahqo/`。
+41: ## 生产准入、历史基线与原T443
+54: - `t452-122-iu2pahqo/`：独立完整副本、运行器、6/4/122测试原始stdout/stderr/exit及保留夹具。
+
+BAD []
+OUT exists False dir False
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import json,pathlib
+p=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z')
+r=json.loads((p/'review.json').read_text())
+print('stage:',repr(r.get('stage')),type(r.get('stage')).__name__)
+print('top keys/types:')
+for k,v in r.items():
+ if k.endswith('_sha256') or k=='stage': print(k,repr(v),type(v).__name__)
+print('\\nEXPECTED bindings file compact:')
+d=json.loads((p/'EXPECTED-BINDINGS.json').read_text())
+print('keys',list(d))
+for k,v in d.items(): print(k,repr(v)[:900])
+print('\\nREPORT remainder headings:')
+for i,l in enumerate((p/'REPORT.md').read_text().splitlines()):
+ if l.startswith('#'): print(i+1,l)
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+stage: 'smoke' str
+top keys/types:
+stage 'smoke' str
+smoke_entry_sha256 '433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753' str
+smoke_module_sha256 '19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653' str
+create_entry_sha256 'ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b' str
+create_native_sha256 '25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302' str
+create_sender_sha256 '98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262' str
+runtime_config_sha256 'cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd' str
+runtime_sha256 'adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4' str
+source_sha256 '1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e' str
+initcode_sha256 '789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d' str
+stage_manifest_sha256 'af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315' str
+smoke_config_sha256 'd42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545' str
+calldata_template_sha256 '50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a' str
+cross_sender_rules_sha256 'b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a' str
+gas_plan_sha256 '6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd' str
+asset_plan_sha256 'acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a' str
+deployment_evidence_sha256 '4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf' str
+candidate_manifest_sha256 'af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315' str
+
+EXPECTED bindings file compact:
+keys ['schema', 'algorithm', 'candidate_manifest_sha256', 'materials_directory', 'binding_count', 'binding', 'sources', 'material_conversion_from_T412']
+schema 't452-expected-bindings/v1'
+algorithm 'Exact static binding construction from early_smoke.main lines 683-684; SmokeBundle.verify(), calldata_template_sha(), cross_sender_rules_sha(), hash_file() evaluated over candidate and T436 materials; main/RPC/signer/key path not invoked.'
+candidate_manifest_sha256 'af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315'
+materials_directory '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t436-terminal-t1-review-request-20261016T101513Z/materials'
+binding_count 18
+binding {'stage': 'smoke', 'smoke_entry_sha256': '433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753', 'smoke_module_sha256': '19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653', 'create_entry_sha256': 'ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b', 'create_native_sha256': '25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302', 'create_sender_sha256': '98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262', 'runtime_config_sha256': 'cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd', 'runtime_sha256': 'adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4', 'source_sha256': '1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e', 'initcode_sha256': '789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d', 'stage_manifest_sha256': 'af881af30606fd96d751eb4e76fb84b09b8bca8375419eee
+sources {'stage': {'source': 'early_smoke.py:683 literal', 'input_sha256': '19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653'}, 'smoke_entry_sha256': {'source': 'SmokeBundle.verify() entry_sha256 -> early_smoke_entry.py', 'input_sha256': '433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753'}, 'smoke_module_sha256': {'source': 'SmokeBundle.verify() early_bundle_sha256 -> early_smoke.py', 'input_sha256': '19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653'}, 'create_entry_sha256': {'source': 'SmokeBundle.verify() files.create_entrypoint.py', 'input_sha256': 'ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b'}, 'create_native_sha256': {'source': 'SmokeBundle.verify() files.native_wei.py', 'input_sha256': '25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302'}, 'create_sender_sha256': {'source': 'SmokeBundle.verify() files.r2_send
+material_conversion_from_T412 {'gas-plan.json': {'old_sha256': '6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd', 'new_sha256': '6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd', 'byte_equal': True}, 'asset-plan.json': {'old_sha256': 'acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a', 'new_sha256': 'acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a', 'byte_equal': True}, 'cross-sender-ledger.json': {'old_sha256': 'afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f', 'new_sha256': 'afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f', 'byte_equal': True}, 'deployment-evidence.json': {'old_sha256': '6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f', 'new_sha256': '4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf', 'byte_equal': False, 'same_keys': True, 'changed_fields': {'contract_address': {'old
+
+REPORT remainder headings:
+5 ## 裁决
+11 ## 冻结清单与A材料
+21 ## Native终态与追加入口
+33 ## 回归及离线反例
+41 ## 生产准入、历史基线与原T443
+47 ## 证据索引
+
+codex
+原件核验通过：T452 修订清单的 34 个条目全部匹配，且 6、4、122 项测试的原始 stdout/stderr/exit 文件哈希一致。已有记录将代码增量与新追加入口判为 ACCEPT，PARTIAL 仅因下游生产闸；T1J 的 10:40 裁决允许将本角色终态按独审范围定稿。我正在核对报告中的精确边界后写入新目录。
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import pathlib
+p=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/REPORT.md')
+ls=p.read_text().splitlines()
+for lo,hi in [(21,40),(41,70)]:
+ print(f'--- lines {lo}-{hi} ---')
+ for i in range(lo-1,min(hi,len(ls))): print(f'{i+1}: {ls[i]}')
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+--- lines 21-40 ---
+21: ## Native终态与追加入口
+22: 
+23: 候选`native_wei.py` SHA=`25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302`。完整检查了`_validate_not_submitted_evidence()`、`_load()`和`append_not_submitted()`：`_load()`验证从seq0开始的完整事件hash chain；`not_submitted`只允许固定RID `rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb`，并要求对应reservation仍pending且unknown、nonce319、reserve `9360000000000`。终态仅释放该reserve，实费0，next_nonce仍319；envelope从79505101650000降至70145101650000。seq0..4原字节不变，新事件seq5。其他UNKNOWN不会被清理，默认`_load()`仍fail-closed。该路径不调用`settle()`。
+24: 
+25: SOURCE清单现在包含确切脚本`append_not_submitted_once.py`（SHA=`aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef`）。`main()`固定生产lock、账本、T273 LIVE_OUT、EVIDENCE_DIR和失败fixture；调用时先进入锁scope，核账本SHA与目标RID、检查submit-audit，再在锁内读取chain/latest/pending/balance四项，要求4663/319/319/1798090000727195，复核账本SHA后仅调用一次`append_not_submitted()`，随后`_load()`断言nonce319和envelope70145101650000。main绑定`nw.WalletLock(LOCK)`；该类验证canonical lock路径与inode，并使用`flock(LOCK_EX|LOCK_NB)`。
+26: 
+27: 失败材料复制到账本旁永久`EVIDENCE_DIR/original-failure-report.md`，SHA=`b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f`。proof两个artifact均记永久目录内resolve后的绝对路径与SHA；文件0400，最终目录0500。目录独占创建，文件`O_EXCL`，避免覆盖；`_load()`重读并校验路径内容SHA。代码细节见`append_not_submitted_once.py:61-145`、`native_wei.py:31-53,163-231,278-310`。
+28: 
+29: Freshness/runbook边界：脚本不读09:09:39旧夹具，而是在持锁代码块内生成新的四项RPC读取；但只写RPC之后的`captured_utc`，未写`lock_acquired_utc`/`snapshot_utc`配对，`_load()`也不验证新鲜度。生产runbook必须记录这两个时间并强制` snapshot_utc > lock_acquired_utc`，同时保留`chain_id=4663`、`nonce_latest=nonce_pending=319`、`balance_before_wei=balance_after_wei=1798090000727195`、`submit_audit_exists=false`、`onchain_trace_present=false`及各自来源路径/SHA。脚本未按交易hash查询receipt；它将`onchain_trace_present=false`写入proof，依据是nonce未消费和无submit-audit。T1J追加审必须核验并记录该no-trace依据。`_load()`会沿永久绝对路径重读artifact，但本身不检查文件权限；runbook须保持证据目录固定不移动、不覆盖，目录0500、文件0400。
+30: 
+31: 测试中的`FakeLock`/`FakeRpc`仅用于本地fixture。本审未获取真实锁。`reconcile_and_append_once`保留可注入`lock_factory`的测试helper；生产操作只走冻结脚本main命令，不得直接调用helper。T1J已把旧`held=True`限制定为不阻本scope的基线问题；此认定不表示生产追加获批。旧读者遇到新`not_submitted`会报`LEDGER_EVENT_UNKNOWN`；minimal sender、POSTHOC、跨sender读者须pin本次native SHA，或经后审更新SHA。没有证据称生产已迁移。
+32: 
+33: ## 回归及离线反例
+34: 
+35: 测试在OUT内以`mkdtemp`建立410文件的全新候选副本；保留`test-fixtures`、bootstrap、历史evidence，排除.git/cache及manifest明确排除的runtime test-artifacts。临时目录保留。测试网络由候选`network-guard/sitecustomize.py`阻断，Git协议设为`none`且仅allowlist本地git fixture子进程；追加入口只用FakeRpc。结果：T273定向6/6、T436入口4/4、全套122/122，均exit0，全套耗时5.890秒。stdout/stderr/exit原件在`t452-122-iu2pahqo/`。
+36: 
+37: T273覆盖真实保存账本副本的seq0..4保留、单终态、重复native追加拒绝、篡改facts/evidence SHA、其他UNKNOWN保留、普通append不能创建not_submitted、A地址材料和合成key地址校验；合成key仅内存，测试验证小写to拒绝和checksum地址通过，未输出签名或raw交易。T436覆盖正向一次追加、四种chain/nonce/balance差异拒绝、submit-audit/账本漂移/live目录缺失在RPC前拒绝、重复入口在RPC前拒绝。
+38: 
+39: 额外离线反例均在保留fixture副本：missing/moved reference拒绝为`NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING`；改字节副本拒绝为`...SOURCE_MISMATCH`；已存在EVIDENCE_DIR拒绝且RPC数0、账本和哨兵未变；O_EXCL文件冲突拒绝且RPC数0、账本和哨兵未变。具体值见`negative-examples.json`及`manual-negative.stdout/stderr/exit`。生产账本/锁未读写，外连/RPC均为0。
+40: 
+--- lines 41-70 ---
+41: ## 生产准入、历史基线与原T443
+42: 
+43: 生产追加资格单列`BLOCKED`。候选中已有且冻结了确切追加脚本，但本审没有执行production main、生产RPC、生产lock或生产ledger，也没有签名/广播。生产追加还须T1J专项审该入口；之后按同轮freshness字段持锁对账、追加后readonly/stat及最终终审，才可能另批1次SMOKE。v3的A选择仅限定当前审查/材料转换，不取代上述门槛。bootstrap于`2026-10-17T00:00Z`到期。
+44: 
+45: T361声明baseline manifest SHA=`6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788`；本地T361清单SHA=`4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde`。只读`git log`未找到该manifest匹配提交行，provenance为`UNKNOWN`；按T1J裁定不阻增量审查，不编造commit/path。原T443 `review.json` SHA=`20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033`，其`REJECT`保持不变。
+46: 
+47: ## 证据索引
+48: 
+49: - `review.json`：总状态及各scope判定；含18个同名绑定字段和`role=independent_review`。
+50: - `REVIEW-ADDENDUM.json`：修正review.json中no-trace字段的一句录入歧义；不改变判定。
+51: - `MANIFEST-CHECK.json`、`MANIFEST-CLOSURE-CHECK.json`：93项SHA/size与closure。
+52: - `SOURCE-DIFF.json`：相对冻结91项完整增量diff。
+53: - `AUTHORIZATION-SCOPE-CHECK.json`、`EXPECTED-BINDINGS.json`、`negative-examples.json`、`BASELINE-PROVENANCE.json`。
+54: - `t452-122-iu2pahqo/`：独立完整副本、运行器、6/4/122测试原始stdout/stderr/exit及保留夹具。
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import json, pathlib, hashlib, re, datetime, os
+root=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z')
+src=root/'evidence-t452-20261016T102623Z'
+out=root/'evidence-t458-20261016T104329Z'
+candidate=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z')
+if out.exists(): raise SystemExit('STOP: T458 output path already exists; will not overwrite or reuse it')
+expected_candidate={
+ 'SOURCE-MANIFEST-T045-FINAL.json':'af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315',
+ 'native_wei.py':'25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302',
+ 'append_not_submitted_once.py':'aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef',
+}
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+for name,want in expected_candidate.items():
+ f=candidate/name
+ got=sha(f) if f.is_file() else 'MISSING'
+ if got"'!=want: raise SystemExit(f'"'STOP: candidate {name} SHA mismatch {got}')
+index=src/'EVIDENCE-SHA256-REVISED.txt'
+idx_sha='3744ed38ba51a00d3f2115860e16a1fd71d0f4873bab5a7b1075e3b2a8c40e2a'
+if sha(index)"'!=idx_sha: raise SystemExit('"'STOP: revised T452 evidence index SHA mismatch')
+prior_rows=[]
+for line in index.read_text().splitlines():
+ m=re.fullmatch(r'([0-9a-f]{64})  (.+)',line)
+ if not m: continue
+ want,rel=m.groups(); f=src/rel
+ if not f.is_file() or sha(f)"'!=want: raise SystemExit(f'"'STOP: T452 evidence mismatch {rel}')
+ prior_rows.append((want,rel))
+if len(prior_rows)"'!=34: raise SystemExit(f'"'STOP: expected 34 T452 index rows, found {len(prior_rows)}')
+old_review=json.loads((src/'review.json').read_text())
+expected=json.loads((src/'EXPECTED-BINDINGS.json').read_text())
+binding=expected['binding']; binding_keys=list(binding)
+if len(binding_keys)"'!=18: raise SystemExit('"'STOP: expected binding is not 18 keys')
+for k in binding_keys:
+ if old_review.get(k)"'!=binding[k]: raise SystemExit(f'"'STOP: 18-key binding mismatch at {k}')
+
+# T458 final is a new, exclusive artifact derived from the preserved T452 review.
+r=old_review.copy()
+r.update({
+ 'schema':'t458-independent-review/v1',
+ 'task_id':'T458',
+ 'reviewed_at_utc':datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0).isoformat().replace('+00:00','Z'),
+ 'role':'independent_review',
+ 'verdict':'ACCEPT',
+ 'independent_review_verdict':'ACCEPT',
+ 'verdict_scope':'冻结 af881 候选代码、A材料转换、18键绑定及已完成离线测试原件；不包含生产追加资格或生产放行。',
+ 'verdict_reason':'T1J于2026-10-16T10:40Z裁定：T452 PARTIAL的唯一理由是下游生产追加专项审/终审，超出independent_review角色范围。T452记录的候选代码增量、材料与测试均为ACCEPT；本终稿按该角色范围给出ACCEPT。未发现新的阻断性代码/材料/测试缺陷。',
+ 'production_readiness':'BLOCKED_DOWNSTREAM_GATES_PENDING; independent_review ACCEPT does not authorize production actions',
+ 'reviewer_uuid':'01a14428-863f-78d0-ae17-d25a66eea116',
+ 'scope_ruling':{
+   'source':'T1J 2026-10-16T10:40Z裁决（由本单用户提供）',
+   'prior_T452_verdict':'PARTIAL',
+   'prior_T452_only_reason':'生产追加还需T1J专项审/终审',
+   'current_effect':'将角色终态裁为independent_review ACCEPT；T452原review.json及T443原REJECT均不改。',
+ },
+ 'reviewer':{
+   **old_review.get('reviewer',{}),
+   'reviewer_uuid':'01a14428-863f-78d0-ae17-d25a66eea116',
+   'dispatch_os_pid':'UNKNOWN_NOT_PROVIDED_FOR_T458_TERMINAL',
+   'prior_review_dispatch_pid':60913,
+   'prior_review_dispatch_exit_code':0,
+   'prior_review_dispatch_exited_at_utc':'2026-10-16T10:39:14Z',
+   'prior_pid_source':'当前T458用户提供的上一轮dispatch状态；不是本次脚本/测试PID。',
+ },
+ 'scope_verdicts':{
+   'authorization_A_material_conversion':'ACCEPT',
+   'frozen_91_to_final_93_increment':'ACCEPT',
+   'native_non_submitted_terminal_behavior':'ACCEPT',
+   'new_append_entrypoint_main_path':'ACCEPT',
+   'candidate_regression_tests':'ACCEPT',
+   'candidate_code_materials_tests_overall':'ACCEPT',
+   'independent_review':'ACCEPT',
+   'production_append_qualification':'DOWNSTREAM_CONDITIONS_PENDING_OUT_OF_SCOPE',
+   'T361_historical_manifest_provenance':'UNKNOWN_NONBLOCKING_PER_T1J',
+   'original_T443_aggregate':'REJECT_PRESERVED',
+ },
+ 'binding_count':18,
+ 'binding_provenance':{
+   'source_file':'T452 EXPECTED-BINDINGS.json',
+   'source_sha256':sha(src/'EXPECTED-BINDINGS.json'),
+   'algorithm':expected['algorithm'],
+   'sources':expected['sources'],
+   'material_conversion_from_T412':expected['material_conversion_from_T412'],
+   'binding':binding,
+ },
+ 'conditions':[
+   {'id':'t1j_append_review','status':'pending_downstream','condition':'T1J须单独专项审阅冻结append_not_submitted_once.py生产主入口；本ACCEPT不等于生产追加许可。'},
+   {'id':'same_round_locked_reconcile','status':'runbook_precondition','condition':'生产时须先获取真实生产wallet锁，再在锁内新做本轮对账；记录lock_acquired_utc与snapshot_utc并强制snapshot_utc>lock_acquired_utc，禁止复用09:09:39旧夹具。代码仅保证锁内重新读取，不校验该时间关系。'},
+   {'id':'reconcile_evidence','status':'runbook_precondition','condition':'逐项保留chain_id=4663、nonce_latest=nonce_pending=319、balance_before_wei=balance_after_wei=1798090000727195、submit_audit_exists=false、onchain_trace_present=false及每项来源路径/SHA、账本SHA、proof路径/SHA和权限；脚本未按交易hash查询receipt，T1J须核no-trace依据。'},
+   {'id':'permanent_evidence_paths','status':'runbook_precondition','condition':'证据须放账本旁专用EVIDENCE_DIR，目录独占创建且0500、文件0400，proof绝对路径不移动/不覆盖；_load按固定绝对路径重读并核SHA，但自身不校验权限。'},
+   {'id':'reader_compatibility','status':'downstream_migration_condition','condition':'旧native读者遇新not_submitted会LEDGER_EVENT_UNKNOWN；minimal sender/POSTHOC/跨sender需pin native SHA 25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302或经审后更新；没有生产迁移证据。'},
+   {'id':'post_append_and_smoke','status':'separate_authorization_required','condition':'生产追加后须readonly/stat和最终生产审查通过，随后另行授权才可执行一次SMOKE；本审未执行。'},
+   {'id':'level1_dual_role','status':'pending_downstream','condition':'T452 gate status记录level1/第二角色证据UNKNOWN、dual-role qualification pending；由下游角色处理，不改变本独审代码范围结论。'},
+ ],
+ 'preserved_prior_status':{
+   'T452_review_path':str(src/'review.json'),
+   'T452_review_sha256':sha(src/'review.json'),
+   'T452_verdict_preserved':'PARTIAL',
+   'T452_revised_inventory_path':str(index),
+   'T452_revised_inventory_sha256':idx_sha,
+   'T443_verdict':'REJECT',
+   'T443_review_sha256':old_review['preservation']['prior_T443_review_sha256'],
+   'preservation':'只新增T458原件；T452、T443原件和候选均未写入。',
+ },
+ 'test_originals':{
+   'rerun_in_T458':False,
+   'source_review':'T452已实际运行并留存原始stdout/stderr/exit；T458核验修订SHA清单全部34项匹配。',
+   'runs':[
+     {'suite':'T273 target','count':6,'exit':0,'files':['t452-122-iu2pahqo/T452-new6.stdout','t452-122-iu2pahqo/T452-new6.stderr','t452-122-iu2pahqo/T452-new6.exit']},
+     {'suite':'T436 entrypoint','count':4,'exit':0,'files':['t452-122-iu2pahqo/T452-entry4.stdout','t452-122-iu2pahqo/T452-entry4.stderr','t452-122-iu2pahqo/T452-entry4.exit']},
+     {'suite':'full regression','count':122,'exit':0,'duration_seconds':5.89,'files':['t452-122-iu2pahqo/T452-full122.stdout','t452-122-iu2pahqo/T452-full122.stderr','t452-122-iu2pahqo/T452-full122.exit']},
+   ],
+   'boundary':'T452使用全新保留式副本、FakeRpc/FakeLock与合成key；外连由guard阻断，未读取真实key、签名或打印raw交易；本T458未重跑测试。',
+ },
+ 'evidence_references':{
+   'T452_report_path':str(src/'REPORT.md'),'T452_report_sha256':sha(src/'REPORT.md'),
+   'T452_final_clarifications_path':str(src/'FINAL-CLARIFICATIONS.json'),'T452_final_clarifications_sha256':sha(src/'FINAL-CLARIFICATIONS.json'),
+   'T452_production_gate_status_path':str(src/'PRODUCTION-GATE-STATUS.json'),'T452_production_gate_status_sha256':sha(src/'PRODUCTION-GATE-STATUS.json'),
+   'T452_review_addendum_path':str(src/'REVIEW-ADDENDUM.json'),'T452_review_addendum_sha256':sha(src/'REVIEW-ADDENDUM.json'),
+   'candidate_manifest_path':str(candidate/'SOURCE-MANIFEST-T045-FINAL.json'),'candidate_manifest_sha256':expected_candidate['SOURCE-MANIFEST-T045-FINAL.json'],
+   'candidate_native_path':str(candidate/'native_wei.py'),'candidate_native_sha256':expected_candidate['native_wei.py'],
+   'candidate_append_entrypoint_path':str(candidate/'append_not_submitted_once.py'),'candidate_append_entrypoint_sha256':expected_candidate['append_not_submitted_once.py'],
+ },
+})
+# Preserve exactly the 18 independently computed binding fields at top level.
+if any(r.get(k)"'!=binding[k] for k in binding_keys) or len(binding_keys)!=18: raise SystemExit('"'STOP: final binding field check failed')
+report=f'''[DONE] T458 | independent_review 角色范围终稿：ACCEPT
+
+审查时间：{r['reviewed_at_utc']}。角色：非作者独立审查；model gpt-6-luna / effort xhigh；reviewer/session UUID "'`01a14428-863f-78d0-ae17-d25a66eea116`；作者UUID `01a13b70-334d-7e31-b459-41195823c178`。T458当前dispatch OS PID未提供，记为UNKNOWN；上轮PID 60913于2026-10-16T10:39:14Z以exit 0退出，来自本单用户提供的dispatch状态，不是本次脚本PID。
+
+## 裁决
+
+**independent_review终态：ACCEPT**，范围为冻结候选代码、A授权材料转换、18键绑定和已完成离线测试原件。新增入口`append_not_submitted_once.py`在本角色范围内单列**ACCEPT**。没有据现有证据发现新的阻断性代码、材料或测试缺陷。
+
+T1J于2026-10-16T10:40Z裁定：T452的`PARTIAL`唯一理由“生产追加还需T1J专项审/终审”属于下游其他角色闸，不属于`independent_review`范围。本终稿据此完成角色范围裁定；原T452 `review.json`仍为`PARTIAL`并保持原字节，不回写。T443原`REJECT`也保持不变，其review SHA=`{old_review['"'preservation']['prior_T443_review_sha256']}"'`。
+
+**此ACCEPT不是生产追加资格或生产放行。** T452 `PRODUCTION-GATE-STATUS.json`记录T1J专项入口审待办、level1/第二角色证据UNKNOWN、dual-role待处理、production append未执行、追加后readonly/stat和最终生产审未完成、one smoke未授权。以上仍是独立的下游conditions，不反向改写本角色结论，也不表示用户或level1已批准生产动作。
+
+## 冻结对象、A材料与18键
+
+候选：`{candidate}`。冻结`SOURCE-MANIFEST-T045-FINAL.json` SHA=`{expected_candidate['"'SOURCE-MANIFEST-T045-FINAL.json']}"'`（93项；closure=`f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255`）。native SHA=`{expected_candidate['"'native_wei.py']}"'`；追加入口SHA=`{expected_candidate['"'append_not_submitted_once.py']}"'`。
+
+A材料只将deployment `contract_address`按用户所选A改为checksum地址`0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE`；数值地址相同，T452记录7个字节大小写位置不同。材料其他字段/字节、授权及保留闸由T452的`SOURCE-DIFF.json`、`MANIFEST-CHECK.json`、`EXPECTED-BINDINGS.json`及最终澄清原件支撑。本终稿从候选`early_smoke.main`实际算法结果保留18个同名顶层绑定字段，并逐项与T452 `EXPECTED-BINDINGS.json`核对；candidate manifest、gas、asset、deployment及cross-sender哈希均在新`review.json`内列明。T361历史manifest provenance仍为`UNKNOWN`，按T1J裁决不阻当前增量审查。
+
+## Native终态及入口结论
+
+Native终态结论为**ACCEPT**：只处理RID `rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb`、nonce 319、reserve `9360000000000 wei`；seq0..4历史事件字节和hash chain保留，追加seq5；释放仅本笔reserve，实际fee为0，`next_nonce=319`，envelope仍为`70145101650000 wei`；不使用`settle()`、不清其他UNKNOWN。旧`generic settle(0)`/`held=True`按T1J 10:20裁决属已知旧基线限制，不在本轮扩大修复范围。
+
+新增生产main代码审查为**ACCEPT**：SOURCE冻结清单包含确切脚本；main绑定固定生产WalletLock和路径，代码顺序是在锁内核原账本/rid/submit-audit，做当轮chain/latest/pending/balance读取，复核账本，再单次追加并`_load()`核终态。证据由账本旁固定绝对路径引用并验SHA，创建使用独占语义。离线测试覆盖一次追加、chain/nonce/balance/submit-audit漂移、重复入口、缺失/移动/篡改artifact及目录冲突拒绝；没有执行生产入口。
+
+代码保证与runbook条件分开：代码在锁内重读四项，但没有强制记录/校验`lock_acquired_utc`和`snapshot_utc`的先后；runbook须保证` snapshot_utc > lock_acquired_utc`，不得复用09:09:39旧夹具。脚本把`onchain_trace_present=false`写入proof，未按交易hash查询receipt；T1J须在生产前审阅并记录no-trace证据来源。`_load()`依赖永久artifact绝对路径并按SHA重读，但不自身强制权限；runbook须保证账本旁专用目录0500、文件0400、不移动、不覆盖。旧native读者会把新事件视为`LEDGER_EVENT_UNKNOWN`；minimal sender/POSTHOC/跨sender须pin `{expected_candidate['"'native_wei.py']}"'`或经审后更新。没有证据声称生产已经迁移。
+
+## 测试证据（引用T452原件，本轮未重跑）
+
+T452在完整隔离副本实际完成T273定向6项、T436入口4项、全套122项，全部exit 0；全套耗时5.890秒。副本保留历史bootstrap/evidence并以mkdtemp保留，使用FakeRpc/FakeLock及合成key，外连guard开启；没有真实key、签名或raw交易输出。本轮逐项重算T452修订SHA清单34个条目，均匹配。原始stdout/stderr/exit路径与哈希见`EVIDENCE-SHA256.txt`和新`review.json`的`test_originals`，不复制或改写原测试文件。
+
+T452原始总审查：`{src/'"'review.json'}"'`，SHA=`{sha(src/'"'review.json')}"'`，状态仍为`PARTIAL`。修订证据清单：`{index}`，SHA=`{idx_sha}`；清单内34项实际文件SHA全部匹配。T452 `REVIEW-ADDENDUM.json`和`FINAL-CLARIFICATIONS.json`保留了no-trace字段与授权scope字段更正。本终稿为新增原件。
+
+## 下游conditions与动作边界
+
+- T1J专项入口审、level1/第二角色与dual-role事项按各自流程完成；本报告不替代它们。
+- 生产时先真实持锁，再新做同轮对账，记录锁/快照时间与各字段来源路径/SHA；任何不符不得追加或重试。
+- 追加后先readonly/stat和最终生产审；之后另行授权才可能执行一次SMOKE。
+- 本独审没有联网/RPC、读取真实key、生产锁或账本、签名、广播、启动/停止生产服务，也未修改候选、材料、AGENTS或先前审查原件。T458只在此新目录以独占新建方式写入终稿。
+
+## 原件
+
+- `review.json`：18键、各scope verdict、角色/dispatch区分、条件及测试原件引用。
+- `REPORT.md`：本报告。
+- `EVIDENCE-SHA256.txt`：本目录产物及所有引用T452原件的SHA256清单；索引自身SHA不自列。
+'"'''
+# New unique directory and exclusive artifact creation only.
+out.mkdir(mode=0o700)
+review_path=out/'review.json'; report_path=out/'REPORT.md'; index_path=out/'EVIDENCE-SHA256.txt'
+with review_path.open('x',encoding='utf-8') as f: f.write(json.dumps(r,ensure_ascii=False,indent=2)+'\\n')
+with report_path.open('x',encoding='utf-8') as f: f.write(report)
+# Hash all prior indexed originals, the prior inventory itself, candidate freeze anchors, and new direct deliverables.
+entries=[]
+entries.append((sha(review_path),'new:review.json',str(review_path)))
+entries.append((sha(report_path),'new:REPORT.md',str(report_path)))
+for name in ['SOURCE-MANIFEST-T045-FINAL.json','native_wei.py','append_not_submitted_once.py']:
+ entries.append((sha(candidate/name),f'candidate:{name}',str(candidate/name)))
+entries.append((sha(index),'prior-t452:EVIDENCE-SHA256-REVISED.txt',str(index)))
+for digest,rel in prior_rows:
+ entries.append((digest,'prior-t452:'+rel,str(src/rel)))
+with index_path.open('x',encoding='utf-8') as f:
+ f.write('# T458 evidence inventory; immutable source paths; self excluded.\\n')
+ for digest,label,path in entries: f.write(f'{digest}  {label}  [{path}]\\n')
+print('created',out)
+print('review_sha256',sha(review_path),'report_sha256',sha(report_path),'index_sha256',sha(index_path))
+print('candidate_checks',json.dumps({k:sha(candidate/k) for k in expected_candidate},sort_keys=True))
+print('T452_index_rows_verified',len(prior_rows),'binding_count',len(binding_keys))
+print('new_files',','.join(sorted(p.name for p in out.iterdir())))
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+created /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z
+review_sha256 d724580fc5476b2355b4c8315b4bb8d64faa49f62f8bc83df48656acb534ad37 report_sha256 c47018b6530304aa4a88cdafdf4d3a613c125cc4ed3c985e685d91dce5bd1831 index_sha256 d8cf5d662479cf0fc0ce14f869db634454418f7284a8f97e57549e1717eb8fe9
+candidate_checks {"SOURCE-MANIFEST-T045-FINAL.json": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315", "append_not_submitted_once.py": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef", "native_wei.py": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302"}
+T452_index_rows_verified 34 binding_count 18
+new_files EVIDENCE-SHA256.txt,REPORT.md,review.json
+
+codex
+T458 新目录已独占创建，写入三份新原件；候选冻结清单、native 与追加脚本的现场 SHA 仍与指定值一致。终稿把总 verdict 定为 independent_review `ACCEPT`，同时保留 production gate 未放行的状态，并逐条列出下游条件。现在做最后的 JSON、18键和新索引闭环校验。
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import json,pathlib,hashlib,re
+out=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z')
+base=pathlib.Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z')
+def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+rp=out/'review.json'; mp=out/'REPORT.md'; ip=out/'EVIDENCE-SHA256.txt'
+r=json.loads(rp.read_text())
+expected=json.loads((base/'EXPECTED-BINDINGS.json').read_text())['binding']
+keys=list(expected)
+assert len(keys)==18 and all(r.get(k)==expected[k] for k in keys)
+assert r['role']=='independent_review' and r['verdict']=='ACCEPT' and r['new_entrypoint_verdict']=='ACCEPT'
+assert r['reviewer_uuid']=='01a14428-863f-78d0-ae17-d25a66eea116'
+assert r['production_readiness'].startswith('BLOCKED_DOWNSTREAM')
+assert (out/'REPORT.md').read_text().startswith('[DONE] T458')
+lines=ip.read_text().splitlines(); entries=0; missing=[]; mismatched=[]
+for line in lines:
+ m=re.fullmatch(r'([0-9a-f]{64})  (.+?)  \\[(.+)\\]',line)
+ if not m: continue
+ want,label,path=m.groups(); p=pathlib.Path(path); entries+=1
+ if not p.is_file(): missing.append((label,path))
+ elif sha(p)"'!=want: mismatched.append((label,want,sha(p)))
+print('"'verdict',r['verdict'],'role',r['role'],'new_entrypoint',r['new_entrypoint_verdict'])
+print('binding_count',len(keys),'binding_matches',all(r.get(k)==expected[k] for k in keys))
+print('conditions',len(r['conditions']),'production_readiness',r['production_readiness'])
+print('evidence_entries',entries,'missing',len(missing),'mismatched',len(mismatched))
+print('review_sha256',sha(rp),'report_sha256',sha(mp),'index_sha256',sha(ip))
+print('prior_T452',r['preserved_prior_status']['T452_verdict_preserved'],r['preserved_prior_status']['T452_review_sha256'])
+print('T443',r['preserved_prior_status']['T443_verdict'],r['preserved_prior_status']['T443_review_sha256'])
+print('new_files',sorted(p.name for p in out.iterdir()))
+if missing or mismatched: print('errors',missing,mismatched); raise SystemExit(2)
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z
+ succeeded in 0ms:
+verdict ACCEPT role independent_review new_entrypoint ACCEPT
+binding_count 18 binding_matches True
+conditions 7 production_readiness BLOCKED_DOWNSTREAM_GATES_PENDING; independent_review ACCEPT does not authorize production actions
+evidence_entries 40 missing 0 mismatched 0
+review_sha256 d724580fc5476b2355b4c8315b4bb8d64faa49f62f8bc83df48656acb534ad37 report_sha256 c47018b6530304aa4a88cdafdf4d3a613c125cc4ed3c985e685d91dce5bd1831 index_sha256 d8cf5d662479cf0fc0ce14f869db634454418f7284a8f97e57549e1717eb8fe9
+prior_T452 PARTIAL e1a95631690feb08b616695eec14b4b68c791b45107338cf13f47cce5725d3fa
+T443 REJECT 20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033
+new_files ['EVIDENCE-SHA256.txt', 'REPORT.md', 'review.json']
+
+codex
+[DONE] T458 | `independent_review` 范围终态：**ACCEPT**。新增追加入口单列 **ACCEPT**；这不构成生产追加或 smoke 放行。
+
+- 新终稿：[review.json](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z/review.json)、[REPORT.md](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z/REPORT.md)、[EVIDENCE-SHA256.txt](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z/EVIDENCE-SHA256.txt)。
+- T452 的 `PARTIAL` 原件和 T443 的 `REJECT` 原件均未改。终稿记录 T1J 10:40Z 裁决，并把下游生产闸列为条件；18 键绑定全部匹配。
+- SHA 索引中的 40 项均通过复核。引用了 T452 已完成的 6、4、122 项测试原始输出；本轮未重跑测试。
+- 审查者 UUID 为 `01a14428-863f-78d0-ae17-d25a66eea116`。记录的 PID 60913 是用户提供的上一轮 dispatch 状态（exit 0），不是本轮进程 PID；本轮 PID 未知。
+tokens used
+767,515
+[DONE] T458 | `independent_review` 范围终态：**ACCEPT**。新增追加入口单列 **ACCEPT**；这不构成生产追加或 smoke 放行。
+
+- 新终稿：[review.json](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z/review.json)、[REPORT.md](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z/REPORT.md)、[EVIDENCE-SHA256.txt](/Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z/EVIDENCE-SHA256.txt)。
+- T452 的 `PARTIAL` 原件和 T443 的 `REJECT` 原件均未改。终稿记录 T1J 10:40Z 裁决，并把下游生产闸列为条件；18 键绑定全部匹配。
+- SHA 索引中的 40 项均通过复核。引用了 T452 已完成的 6、4、122 项测试原始输出；本轮未重跑测试。
+- 审查者 UUID 为 `01a14428-863f-78d0-ae17-d25a66eea116`。记录的 PID 60913 是用户提供的上一轮 dispatch 状态（exit 0），不是本轮进程 PID；本轮 PID 未知。
