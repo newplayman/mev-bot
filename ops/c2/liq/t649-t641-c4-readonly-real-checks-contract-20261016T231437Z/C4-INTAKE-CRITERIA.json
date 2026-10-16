@@ -1,0 +1,22 @@
+{
+  "required_return_code": 0,
+  "required_status": "READY_FOR_REVIEW",
+  "required_data_checks": "complete nonempty defined set, each based on actual successful checks/results",
+  "required_false_flags": [
+    "key_read",
+    "sign",
+    "send",
+    "signer_factory_called"
+  ],
+  "key_access": "stat only; no read/signer construction",
+  "funds_final_review": "separate pending field, not readonly data failure",
+  "prereadonly_sources": [
+    "all cross-sender source_files present",
+    "actual production ledger byte-identical copy immediately before run"
+  ],
+  "fixture_or_timeout_or_no_real_candidate": "cannot claim production C4 PASS",
+  "runtime_changes_currently_authorized": false,
+  "if_cli_cannot_prove": "submit exact minimal runtime delta proposal first",
+  "new_production_actions": 0,
+  "note_sha256": "5c00685d5a137d2430c26fd667e82d15ad5e75785e2b6d56b85d992d16c5193c"
+}

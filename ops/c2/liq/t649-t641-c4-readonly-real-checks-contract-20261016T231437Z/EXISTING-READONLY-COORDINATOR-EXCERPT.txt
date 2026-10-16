@@ -1,0 +1,61 @@
+1918:     def readonly_preflight(self, intent: RuntimeIntent, *, now_utc: str, now_epoch: int,
+1919:                            now_unix_ns: int) -> dict[str, Any]:
+1920:         if not self.config.test_only_fixture:
+1921:             now_utc, now_epoch = _parse_utc_now()
+1922:         self._refresh_authority(now_utc, allow_fixture=self.config.test_only_fixture)
+1923:         _check_window(now_utc)
+1924:         _, readonly_native_state, _ = verify_native_ledger(
+1925:             self.config.native_ledger_path, expected_owner=self.config.owner,
+1926:             attempt_history_path=self.config.attempt_history_path)
+1927:         require_native_accounting_ready(readonly_native_state)
+1928:         _validate_approval_matches_ledger(self.bundle, readonly_native_state, self.config)
+1929:         plan = validate_intent(intent, self.config, now_epoch=int(time.time()),
+1930:                                allow_fixture=self.config.test_only_fixture)
+1931:         native, state = self._ledger_state()
+1932:         require_native_accounting_ready(native)
+1933:         if state["pending"] or state["unknown"] or state["stopped"]:
+1934:             raise GateFailure("LEDGER_PENDING_UNKNOWN_OR_STOPPED")
+1935:         if state["submit_started_counts"].get("arb", 0) >= MAX_SUBMIT_STARTED_PER_BATCH:
+1936:             raise GateFailure("SUBMIT_STARTED_BATCH_CAP_REACHED")
+1937:         if intent.source_record_sha256 in state["processed_record_sha256"]:
+1938:             raise GateFailure("SOURCE_RECORD_ALREADY_RESERVED")
+1939:         _validate_stop_after_placeholder(self.config)
+1940:         snapshot = read_snapshot(self.rpc, self.config, intent, state, native, now_unix_ns=now_unix_ns)
+1941:         fee = ac.effective_fee_cap(intent.prepared_max_fee_per_gas_wei, snapshot.base_fee_wei)
+1942:         intent = estimate_final_shape(self.rpc, self.config, intent, snapshot, fee)
+1943:         required_profit = ac.required_min_profit(intent.measured_gas, fee)
+1944:         if plan.min_profit < required_profit:
+1945:             raise GateFailure("MIN_PROFIT_BELOW_SIGN_TIME_FEE_FLOOR")
+1946:         gas_limit = ac.gas_limit_with_margin(intent.measured_gas)
+1947:         worst_case = gas_limit * fee
+1948:         day = now_utc[:10]
+1949:         pending_today, pending_total = _state_pending_costs(state, day)
+1950:         paid_today = state["daily_spent_wei"].get(day, 0) - pending_today
+1951:         paid_cumulative = state["cumulative_spent_wei"] - pending_total
+1952:         budget = budget_ceiling(kind=intent.kind, day_cap_wei=self.bundle.day_cap_wei,
+1953:                                 day_spent_wei=paid_today, cumulative_spent_wei=paid_cumulative,
+1954:                                 balance_wei=snapshot.balance_wei,
+1955:                                 worst_case_cost_wei=worst_case, pending_cost_today_wei=pending_today,
+1956:                                 pending_cost_cumulative_wei=pending_total,
+1957:                                 rollback_today_wei=state["rollback_by_day"].get(day, 0),
+1958:                                 rollback_cap_wei=self.bundle.rollback_cap_wei)
+1959:         unsigned = build_signing_dict(chain_id=self.config.chain_id, from_address=self.config.owner,
+1960:             nonce=snapshot.latest_nonce, to_address=self.config.contract, value_wei=0, calldata=intent.calldata,
+1961:             gas_limit=gas_limit, max_fee_per_gas_wei=fee, priority_fee_per_gas_wei=0)
+1962:         verify_estimated_signing_shape(intent, self.config, nonce=snapshot.latest_nonce,
+1963:                                        gas_limit=gas_limit, fee=fee)
+1964:         age = validate_producer_freshness(intent, test_fixture=self.config.test_only_fixture)
+1965:         return {"tax_scope_context_sha256": sha256(canonical_json(intent.tax_scope_context)) if intent.tax_scope_context else None,
+1966:                 "unsigned_transaction_shape": unsigned, "unsigned_transaction_shape_sha256": sha256(canonical_json(unsigned)),
+1967:                 "gas_evidence_path": str(intent.gas_evidence_path), "gas_evidence_sha256": intent.gas_evidence_sha256,
+1968:                 "producer_to_final_gate_ns": age, "measured_gas": intent.measured_gas,
+1969:                 "final_calldata_sha256": intent.bridge_final_sha256,
+1970:                 "original_calldata_sha256": intent.bridge_original_sha256, "stage": "pre_sign_readonly", "readiness": "NOT_READY_PENDING_FINAL_LEVEL1_BINDING",
+1971:                 "signer_read": False, "production_lock_acquired": False,
+1972:                 "final_level1_review_verified": False,
+1973:                 "rpc_calls": len(self.rpc.calls), "nonce": snapshot.latest_nonce,
+1974:                 "fee_cap_wei": fee, "required_min_profit_wei": required_profit,
+1975:                 "worst_case_cost_wei": worst_case, "budget": budget,
+1976:                 "candidate_sha256": self.bundle.candidate_sha256, "native_ledger_sha256": native.source_sha256}
+1977: 
+1978:     def send_once(self, intent: RuntimeIntent, *, now_utc: str, now_epoch: int, now_unix_ns: int,

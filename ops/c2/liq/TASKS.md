@@ -2997,3 +2997,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T647/T640 | T635旧R1 REJECT实物94件封存；T640同作者实际接续中 | 74750自然退；同session sol/high实际1382，未并写/kill | 2026-10-16T23:09:38.421171+00:00 | ops/c2/liq/t647-t635-rejected-r1-sealed-artifacts-20261016T230938Z；原失败/硬拒/已知缺口保留，旧测试不再重跑，0RPC/生产 |
 
 | T648 | 实际单次genesis须待含tax最终整包冻结/独审/A审，顺序旁证完成 | root按T1K依赖约束；T641同session已排队，未冒消费 | 2026-10-16T23:10:32.416576+00:00 | ops/c2/liq/t648-final-sender-freeze-before-single-genesis-order-20261016T231032Z；组件不准先初始化/重建，后真实副本readonly和最后资金终审；0生产，无新粘贴门 |
+
+| T649 | T641 C4真实readonly报告/flags/static-key要求归档补送，非C4通过 | root核runtime1918–1978/交接C4；同作者session已排队未冒消费 | 2026-10-16T23:14:38.289446+00:00 | ops/c2/liq/t649-t641-c4-readonly-real-checks-contract-20261016T231437Z；实际checks vs资金pending分字段，runtime改动须先提最小diff，0生产 |
