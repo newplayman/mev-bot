@@ -1,0 +1,22 @@
+{
+  "original_output_manifest_sha256": "8f3d5998c250da4a1682f0c27d206699bc649d6436d90113a5b6a86f845076d0",
+  "file_count": 94,
+  "all_manifest_files_bytes_sha_same": true,
+  "old_model_actual_pid": 74750,
+  "old_end_utc": "2026-10-16T23:07:06.561723+00:00",
+  "new_same_session_model_pid": 1382,
+  "new_start_utc": "2026-10-16T23:07:08.930911+00:00",
+  "no_concurrent_writer_by_controller_sequence": true,
+  "root_new_tests_run": 0,
+  "no_kill_or_signal": true,
+  "component_verdict": "REJECT_BY_T1K",
+  "blocking_gaps": [
+    "formal_phase_gate unconditionally STOP / no approved real five-read execution path",
+    "exit lacks same-trace balanceOf output binding",
+    "real61frame capacity already proven fail beforestorage events",
+    "role/storage VM semantics and new framing need final frozen review"
+  ],
+  "known_original_attempt": "old first test main(--run) in-process reached unconditional refusal only; source report records no HTTP instantiation/node connection, preserved not hidden",
+  "scope": "seal rejected R1 only; no model output or component acceptance implied",
+  "node_rpc_production_actions": 0
+}

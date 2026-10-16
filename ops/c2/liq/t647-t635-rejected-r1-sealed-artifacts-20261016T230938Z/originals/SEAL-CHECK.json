@@ -1,0 +1,26 @@
+{
+  "phase": "AUTHOR_SEALED_PENDING_NON_AUTHOR_INDEPENDENT_REVIEW",
+  "utc": "2026-10-16T23:06:41.024749+00:00",
+  "checks": [
+    "source:token_storage_tracer.js",
+    "source:remaining5_reader.py",
+    "source:test_remaining5.py",
+    "request:6310",
+    "request:6311",
+    "request:6312",
+    "request:6313",
+    "request:6314"
+  ],
+  "input_manifest_all_hashes_reverified": true,
+  "only_3_executable_source_files": [
+    "token_storage_tracer.js",
+    "remaining5_reader.py",
+    "test_remaining5.py"
+  ],
+  "final_full_suite_rc": 0,
+  "historical_first_suite_rc": 1,
+  "root_sampling_not_independent_review": true,
+  "formal_run_enabled": false,
+  "remote_rpc_attempts": 0,
+  "approved": false
+}

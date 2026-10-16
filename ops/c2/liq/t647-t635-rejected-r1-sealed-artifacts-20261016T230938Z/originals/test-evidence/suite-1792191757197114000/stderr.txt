@@ -1,0 +1,22 @@
+test_HTTP_status_failure_stop_and_five_rps_spacing (test_remaining5.TestReader.test_HTTP_status_failure_stop_and_five_rps_spacing) ... ok
+test_O_EXCL_hashchain_and_changed_diag_cannot_reset (test_remaining5.TestReader.test_O_EXCL_hashchain_and_changed_diag_cannot_reset) ... ok
+test_attempt_failure_partial_retained_counted_and_not_retried (test_remaining5.TestReader.test_attempt_failure_partial_retained_counted_and_not_retried) ... ok
+test_cumulative_cap_before_raw_write_no_cap_plus_one (test_remaining5.TestReader.test_cumulative_cap_before_raw_write_no_cap_plus_one) ... ok
+test_default_preflight_and_formal_phase_gate_no_socket (test_remaining5.TestReader.test_default_preflight_and_formal_phase_gate_no_socket) ... ok
+test_fixed_five_requests_inner_tx_bytes_and_hash_state_anchor (test_remaining5.TestReader.test_fixed_five_requests_inner_tx_bytes_and_hash_state_anchor) ... ok
+test_frozen27_plus5_32_then_plus1_refused_no_resume (test_remaining5.TestReader.test_frozen27_plus5_32_then_plus1_refused_no_resume) ... ok
+test_health_ID_header_hash_RPC_error_stop_no_fallback (test_remaining5.TestReader.test_health_ID_header_hash_RPC_error_stop_no_fallback) ... ok
+test_mechanical_baseline_reuse_and_read_loop_identity (test_remaining5.TestReader.test_mechanical_baseline_reuse_and_read_loop_identity) ... ok
+test_new_approval_binding_source_request_fingerprints_and_formal_paths (test_remaining5.TestReader.test_new_approval_binding_source_request_fingerprints_and_formal_paths) ... ok
+test_role_order_ID_body_pins (test_remaining5.TestReader.test_role_order_ID_body_pins) ... ok
+test_actual_js_body_node_official_api_shim (test_remaining5.TestTracer.test_actual_js_body_node_official_api_shim) ... ok
+test_UTC_rollback_missing_mono_never_green (test_remaining5.TestTransport.test_UTC_rollback_missing_mono_never_green) ... ok
+test_connection_close_error_sampled_preserves_received_partial (test_remaining5.TestTransport.test_connection_close_error_sampled_preserves_received_partial) ... ok
+test_read_cap_no_plus_one_unknown_eof_and_exact_content_length (test_remaining5.TestTransport.test_read_cap_no_plus_one_unknown_eof_and_exact_content_length) ... ok
+test_real_HTTPResponse_62_declared_45_actual_EOF (test_remaining5.TestTransport.test_real_HTTPResponse_62_declared_45_actual_EOF) ... ok
+test_shared_transport_function_samples_call_boundaries_and_error (test_remaining5.TestTransport.test_shared_transport_function_samples_call_boundaries_and_error) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.106s
+
+OK

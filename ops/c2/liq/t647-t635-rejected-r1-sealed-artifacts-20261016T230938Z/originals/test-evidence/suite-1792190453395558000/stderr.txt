@@ -1,0 +1,36 @@
+test_O_EXCL_hashchain_and_changed_diag_cannot_reset (test_remaining5.TestReader.test_O_EXCL_hashchain_and_changed_diag_cannot_reset) ... ok
+test_attempt_failure_partial_retained_counted_and_not_retried (test_remaining5.TestReader.test_attempt_failure_partial_retained_counted_and_not_retried) ... ok
+test_cumulative_cap_before_raw_write_no_cap_plus_one (test_remaining5.TestReader.test_cumulative_cap_before_raw_write_no_cap_plus_one) ... ok
+test_default_preflight_and_run_permanently_blocked_no_socket (test_remaining5.TestReader.test_default_preflight_and_run_permanently_blocked_no_socket) ... ok
+test_fixed_five_requests_inner_tx_bytes_and_hash_state_anchor (test_remaining5.TestReader.test_fixed_five_requests_inner_tx_bytes_and_hash_state_anchor) ... ok
+test_frozen27_plus5_32_then_plus1_refused_no_resume (test_remaining5.TestReader.test_frozen27_plus5_32_then_plus1_refused_no_resume) ... ok
+test_health_ID_header_hash_RPC_error_stop_no_fallback (test_remaining5.TestReader.test_health_ID_header_hash_RPC_error_stop_no_fallback) ... ok
+test_mechanical_baseline_reuse_and_read_loop_identity (test_remaining5.TestReader.test_mechanical_baseline_reuse_and_read_loop_identity) ... ERROR
+test_role_order_ID_body_pins (test_remaining5.TestReader.test_role_order_ID_body_pins) ... ok
+test_actual_js_body_node_official_api_shim (test_remaining5.TestTracer.test_actual_js_body_node_official_api_shim) ... ok
+test_UTC_rollback_missing_mono_never_green (test_remaining5.TestTransport.test_UTC_rollback_missing_mono_never_green) ... ok
+test_read_cap_no_plus_one_unknown_eof_and_exact_content_length (test_remaining5.TestTransport.test_read_cap_no_plus_one_unknown_eof_and_exact_content_length) ... ok
+test_real_HTTPResponse_62_declared_45_actual_EOF (test_remaining5.TestTransport.test_real_HTTPResponse_62_declared_45_actual_EOF) ... ok
+test_shared_transport_function_samples_call_boundaries_and_error (test_remaining5.TestTransport.test_shared_transport_function_samples_call_boundaries_and_error) ... ok
+
+======================================================================
+ERROR: test_mechanical_baseline_reuse_and_read_loop_identity (test_remaining5.TestReader.test_mechanical_baseline_reuse_and_read_loop_identity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z/evidence/test_remaining5.py", line 362, in test_mechanical_baseline_reuse_and_read_loop_identity
+    baseline=Path(pin["path"]).read_text();current=(ROOT/"remaining5_reader.py").read_text()
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_abc.py", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/pathlib/_local.py", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/scripts/collector_t618.py'
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.207s
+
+FAILED (errors=1)

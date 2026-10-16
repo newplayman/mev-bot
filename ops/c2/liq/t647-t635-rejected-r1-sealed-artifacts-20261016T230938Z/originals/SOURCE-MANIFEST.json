@@ -1,0 +1,27 @@
+{
+  "phase": "AUTHOR_COMPLETE_PENDING_NON_AUTHOR_REVIEW",
+  "sources": [
+    {
+      "path": "token_storage_tracer.js",
+      "sha256": "06fa49a8a89236c89686cc194d3d853dc40c304c4f1cc11d69be1215d0168dec",
+      "bytes": 11802
+    },
+    {
+      "path": "remaining5_reader.py",
+      "sha256": "8d6e0eafbf19ff561457182bd20243dc948c9e9ea77d6b1a009e5eb766c04ddc",
+      "bytes": 28174
+    },
+    {
+      "path": "test_remaining5.py",
+      "sha256": "abf3708f897295e02ac615cbd169e2722fce375f50b52a31cd8ab880c8ed332c",
+      "bytes": 28352
+    }
+  ],
+  "index_sha256": "80874f910f4860cf0dd6b4e81c5785e024587ac7fcd91fc0cfe0f4a2012a322d",
+  "approval_contract_sha256": "199796f959deea0e90e29ea9c7f42b8a738063657ac6580ea588f435964320b9",
+  "approved": false,
+  "independent_review": "PENDING_NON_AUTHOR",
+  "remote_rpc_attempts": 0,
+  "formal_run": "BLOCKED",
+  "baseline_unmodified_sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32"
+}

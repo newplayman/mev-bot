@@ -1,0 +1,89 @@
+{
+  "baseline_original_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/scripts/collector_t618.py",
+  "inputs": [
+    {
+      "bytes": 9968,
+      "original_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/responses/5663-6286-eth_getBlockByNumber.json",
+      "role": "N_header_frozen_original",
+      "saved_path": "inputs/5663-6286-eth_getBlockByNumber.json",
+      "sha256": "e43ef6f3a865da2146dfcd97afac2fe680cbb27cab7e465d14cc8a298a8888b9"
+    },
+    {
+      "bytes": 9968,
+      "original_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/responses/5686-6309-eth_getBlockByNumber.json",
+      "role": "N_header_frozen_original",
+      "saved_path": "inputs/5686-6309-eth_getBlockByNumber.json",
+      "sha256": "2c4abdc34ce9a919211e21e9d73a9f8df2f48598db486eced69af5da60d9792e"
+    },
+    {
+      "bytes": 30324,
+      "original_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t634-t633-offline-trace-matrix-intake-20261016T221948Z/originals/BALANCE-MATRIX.json",
+      "role": "read_only_balance_matrix",
+      "saved_path": "inputs/BALANCE-MATRIX.json",
+      "sha256": "c9a37e47904ed5730837b27d7a5b04d237a22a5f0ed129ffdb2bdf62bb7046f3"
+    },
+    {
+      "bytes": 2740,
+      "saved_path": "inputs/original-request.json",
+      "sha256": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434"
+    },
+    {
+      "bytes": 30592,
+      "saved_path": "inputs/original-response.json",
+      "sha256": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631"
+    },
+    {
+      "bytes": 27772,
+      "saved_path": "inputs/carry.jsonl",
+      "sha256": "aa312fc2745e9bf351207cda1d74fee0f8ea8fd86470537ef5171f003de0ff6f"
+    },
+    {
+      "bytes": 705,
+      "saved_path": "inputs/baseline-source-pin.json",
+      "sha256": "ea0e6712bfc37c5949a9b4acc61b5aa61590674e41620d6fb1a27d6093c723c7"
+    },
+    {
+      "bytes": 846491,
+      "role": "official_reference_text_only",
+      "saved_path": "official/02.html",
+      "sha256": "725be9fd3bfcd2d03ea50438e215da944ebf076f7eb81e446f8dfa4469c0af56"
+    },
+    {
+      "bytes": 371496,
+      "role": "official_reference_text_only",
+      "saved_path": "official/03.html",
+      "sha256": "a99173826d1b267cc892334c61473ba6c2adb84d3ce35e01d3df5a88a94823d1"
+    },
+    {
+      "bytes": 40123,
+      "role": "official_reference_text_only",
+      "saved_path": "official/04.go.txt",
+      "sha256": "6da4640567b81a13f58b5a0c99060611e7a64a0831688ae1ccd890c37986cf38"
+    },
+    {
+      "bytes": 7207,
+      "role": "official_reference_text_only",
+      "saved_path": "official/05.go.txt",
+      "sha256": "12f471483ee8985f4ff3e7d3241f46a95452b942e9a3c60770235b21ad41e8f4"
+    },
+    {
+      "bytes": 27146,
+      "role": "official_reference_text_only",
+      "saved_path": "official/06.go.txt",
+      "sha256": "268146c440a48241a3d0e5220c55b427ef92c09376d298a3c7e688c821ea8457"
+    },
+    {
+      "bytes": 29760,
+      "role": "official_reference_text_only",
+      "saved_path": "official/web-docs.json",
+      "sha256": "13d03fbb3a06fa23936badf133a9e76c6b48662625757751e2d7a2858f31033f"
+    },
+    {
+      "original_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/scripts/collector_t618.py",
+      "sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+      "bytes": 23346,
+      "role": "read_only_frozen_baseline_not_copied_as_executable"
+    }
+  ],
+  "read_only_worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3"
+}

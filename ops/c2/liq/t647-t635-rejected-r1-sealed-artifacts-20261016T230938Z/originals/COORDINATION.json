@@ -1,0 +1,20 @@
+{
+  "task": "T635",
+  "author_agent": "/root/t635_author",
+  "requested_model": "gpt-6.1-sol",
+  "requested_reasoning": "high",
+  "role": "root coordinates and samples acceptance only",
+  "permissions": {
+    "node_rpc": 0,
+    "ssh": 0,
+    "remote_writes": 0,
+    "production_operations": 0,
+    "approved_record": false,
+    "run_reader": false,
+    "commit": false
+  },
+  "output_scope": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z/evidence",
+  "role_card_lookup": "missing at worktree and artifacts ops/t2/cliq/ROLE_CN.md; no broader scan",
+  "independent_review": "pending separate non-author review after author delivery",
+  "started_utc": "2026-10-16T22:29:02.335454+00:00"
+}

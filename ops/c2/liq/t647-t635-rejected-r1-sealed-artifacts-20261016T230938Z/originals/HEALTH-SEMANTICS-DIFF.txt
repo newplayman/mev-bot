@@ -1,0 +1,22 @@
+--- T621.check_health
++++ T635.check_health
+@@ -1,7 +1,8 @@
+-def check_health(responses: dict[int,dict], now_s: int) -> None:
+-    chain=responses[6283].get("result")
+-    latest=responses[6284].get("result")
+-    syncing=responses[6285].get("result")
++def check_health(responses, now_s):
++    # Same T621 predicates, with only the fixed request IDs changed.
++    chain = responses[6310].get("result")
++    latest = responses[6311].get("result")
++    syncing = responses[6312].get("result")
+     if not isinstance(chain,str) or not chain.startswith("0x") or len(chain)<=2 or any(c not in "0123456789abcdefABCDEF" for c in chain[2:]):
+         raise Stop("health_chain_quantity_invalid")
+     chain_value=int(chain[2:],16)
+@@ -11,5 +12,4 @@
+     if head<N+10: raise Stop("health_head_below_N_plus_10")
+     if age<0 or age>30: raise Stop("health_latest_age_outside_0_to_30s")
+     if syncing is not False: raise Stop("health_syncing_not_false")
+-    # Values are retained in outcome; no Ohio comparison or new health method.
+-    responses["_health"]={"chain_id":chain,"head":head,"N":N,"head_minus_N":head-N,"age_seconds":age,"syncing":syncing}
++    return {"chain_id":chain,"head":head,"N":N,"head_minus_N":head-N,"age_seconds":age,"syncing":syncing}

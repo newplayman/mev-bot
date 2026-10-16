@@ -2993,3 +2993,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T645 | T641 Linux ART镜像具体绑定addon归档/排队；实物stage未批 | 原sol/high同session01a146e1，无新作者 | 2026-10-16T23:05:36.137859+00:00 | ops/c2/liq/t645-t641-linux-art-readonly-mirror-addon-20261016T230535Z；完整commit+path+SHA/经审literal镜像/拒自造源，三文件内离线实现/小对象方案，0SSH/生产写 |
 
 | T646 | T635旧组件REJECT/协作封当前实物转T640，已补送未冒消费 | 原同session01a146d3；未kill/signal/并写 | 2026-10-16T23:08:15.694998+00:00 | ops/c2/liq/t646-t635-cooperative-seal-transfer-to-t640-20261016T230815Z；停止重复旧稿测试包装，保留失败/缺口/作者身份；T640守护既定，0RPC/生产 |
+
+| T647/T640 | T635旧R1 REJECT实物94件封存；T640同作者实际接续中 | 74750自然退；同session sol/high实际1382，未并写/kill | 2026-10-16T23:09:38.421171+00:00 | ops/c2/liq/t647-t635-rejected-r1-sealed-artifacts-20261016T230938Z；原失败/硬拒/已知缺口保留，旧测试不再重跑，0RPC/生产 |

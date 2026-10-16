@@ -1,0 +1,162 @@
+{
+  "baseline_sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+  "unchanged_symbols": [
+    {
+      "symbol": "Stop",
+      "baseline_lines": [
+        34,
+        34
+      ],
+      "reader_lines": [
+        34,
+        34
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "8264eb4def02fe1af7f3d7efad16434e54c11e1f8a21afe4d7e23b004af3fa33"
+    },
+    {
+      "symbol": "sha",
+      "baseline_lines": [
+        36,
+        36
+      ],
+      "reader_lines": [
+        37,
+        37
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "52a45435116e2c591e1d82041a9f80030a30d6938d3e3f8289cf50b08b105fe2"
+    },
+    {
+      "symbol": "file_sha",
+      "baseline_lines": [
+        37,
+        41
+      ],
+      "reader_lines": [
+        40,
+        44
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "91ce1f8f2da8906a9c8bba25a420c3994eba15d0620c309a28b7b837e3fee1a1"
+    },
+    {
+      "symbol": "canonical",
+      "baseline_lines": [
+        42,
+        42
+      ],
+      "reader_lines": [
+        47,
+        47
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "ee7c624d5ae80b74f0e52ccab430c2e5ade46b2cb6b11052f79c1d607f9f18fb"
+    },
+    {
+      "symbol": "write_exclusive",
+      "baseline_lines": [
+        43,
+        47
+      ],
+      "reader_lines": [
+        50,
+        54
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "c752f8b4cd443b42903e2e56eff30cdc5c0380e8b4b5c3d132f9c4c200560fb9"
+    },
+    {
+      "symbol": "append_durable",
+      "baseline_lines": [
+        48,
+        52
+      ],
+      "reader_lines": [
+        57,
+        61
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "0b686055cc57d1f9c3bb9de9d892728408fba47d4d120eff17c2ba64a745e058"
+    },
+    {
+      "symbol": "endpoint_is_pinned",
+      "baseline_lines": [
+        81,
+        84
+      ],
+      "reader_lines": [
+        64,
+        67
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "0502fa244fdd5c3dad8a522435471eab451e205de581cbb60f30d0d0e2d3aa97"
+    },
+    {
+      "symbol": "append_journal",
+      "baseline_lines": [
+        86,
+        93
+      ],
+      "reader_lines": [
+        70,
+        77
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "7d5a86f8c5848c2c139169964e24a480616dae44feff68c20af0a29a99a3bd0b"
+    },
+    {
+      "symbol": "read_carry",
+      "baseline_lines": [
+        95,
+        136
+      ],
+      "reader_lines": [
+        80,
+        121
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "6670421bca93555b680778e81258bc4648704630df1620e8a1d34d7aa0b64687"
+    },
+    {
+      "symbol": "TransportReadError",
+      "baseline_lines": [
+        193,
+        195
+      ],
+      "reader_lines": [
+        124,
+        126
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "37ba3a794b297d661d00ac146f24222a0b329f0e61933a8a6fc5ffb87b3d4ba1"
+    },
+    {
+      "symbol": "response_valid",
+      "baseline_lines": [
+        197,
+        205
+      ],
+      "reader_lines": [
+        129,
+        137
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "5140228efc17d29460f8384db4dc59e0217792493d9513defadbc64158a6df4b"
+    },
+    {
+      "symbol": "block_num",
+      "baseline_lines": [
+        207,
+        209
+      ],
+      "reader_lines": [
+        140,
+        142
+      ],
+      "exact_source_bytes_equal": true,
+      "sha256": "67472d553b62ab097775f71a3db0cc93d131433925955bec2b34f075b75f79dc"
+    }
+  ],
+  "read_loop_identity": "read_bounded_response body is original HTTPTransport declared=r.length through pre-finally, whitespace indentation only; asserted by test_mechanical_baseline_reuse_and_read_loop_identity"
+}

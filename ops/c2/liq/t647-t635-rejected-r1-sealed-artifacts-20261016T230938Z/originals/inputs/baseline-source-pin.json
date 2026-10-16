@@ -1,0 +1,20 @@
+{
+  "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/scripts/collector_t618.py",
+  "sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+  "bytes": 23346,
+  "copied_ast_symbols": [
+    "Stop",
+    "sha",
+    "file_sha",
+    "canonical",
+    "write_exclusive",
+    "append_durable",
+    "endpoint_is_pinned",
+    "append_journal",
+    "read_carry",
+    "TransportReadError",
+    "response_valid",
+    "block_num"
+  ],
+  "transport_read_body": "exact lines declared=r.length through pre-finally, dedent/reindent only"
+}

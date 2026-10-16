@@ -1,0 +1,100 @@
+--- T621.HTTPTransport
++++ T635.shared_read_loop_and_timing_call_sites
+@@ -1,31 +1,69 @@
+ class HTTPTransport:
+-    def __init__(self, timeout=TIMEOUT_S): self.timeout=timeout
+-    def __call__(self, body: bytes, max_response_bytes: int) -> tuple[int,bytes,bool]:
+-        if not isinstance(max_response_bytes,int) or max_response_bytes<1 or max_response_bytes>RESPONSE_CAP:
+-            raise Stop("invalid_transport_response_budget")
+-        c=http.client.HTTPConnection("192.168.3.111",8547,timeout=self.timeout)
++    """Pinned transport retained for review; CLI --run cannot reach it."""
++    def __init__(self, timeout=TIMEOUT_S):
++        if timeout != TIMEOUT_S: raise Stop("timeout_must_remain_15s")
++        self.timeout = timeout
++        self.timing = []
++
++    def __call__(self, body, max_response_bytes):
++        self.timing = []
++        connection = http.client.HTTPConnection("192.168.3.111", 8547, timeout=self.timeout)
++        return perform_http_exchange(connection, body, max_response_bytes, self.timing)
++
++
++def perform_http_exchange(connection, body, max_response_bytes, timing):
++    """Shared exact call sites; tests supply an in-memory connection, never HTTPTransport."""
++    if not isinstance(max_response_bytes, int) or not 1 <= max_response_bytes <= RESPONSE_CAP:
++        raise Stop("invalid_transport_response_budget")
++    timing.append(stamp("send_attempt"))
++    try:
++        connection.request("POST", HTTP_PATH, body=body, headers={
++            "Content-Type": "application/json", "User-Agent": "t600-source143-trace-diagnostic/1.0",
++            "Accept-Encoding": "identity"})
++        timing.append(stamp("request_complete"))
++        response = connection.getresponse()
++        timing.append(stamp("headers_complete"))
++        result = read_bounded_response(response, max_response_bytes)
++        timing.append(stamp("body_complete"))
++        return result
++    except Exception as exc:
++        item = stamp("error")
++        item["error_type"] = type(exc).__name__
++        item["reason"] = str(getattr(exc, "reason", type(exc).__name__))[:160]
++        timing.append(item)
++        raise
++    finally:
++        primary_error = sys.exc_info()[1]
+         try:
+-            c.request("POST","/",body=body,headers={"Content-Type":"application/json","User-Agent":"t600-source143-trace-diagnostic/1.0","Accept-Encoding":"identity"})
+-            r=c.getresponse()
+-            declared=r.length
+-            if declared is not None and declared>max_response_bytes:
+-                raise TransportReadError(r.status,b"","declared_response_exceeds_remaining_budget")
+-            data=bytearray()
+-            try:
+-                while len(data)<max_response_bytes:
+-                    chunk=r.read1(min(65536,max_response_bytes-len(data)))
+-                    if not chunk:
+-                        if declared is not None and len(data)!=declared:
+-                            raise TransportReadError(r.status,bytes(data),"content_length_eof_mismatch")
+-                        return r.status,bytes(data),True
+-                    data.extend(chunk)
+-            except (OSError,TimeoutError,socket.timeout,http.client.HTTPException,EOFError) as e:
+-                raise TransportReadError(r.status,bytes(data),type(e).__name__) from e
+-            # At the hard cap no additional byte is read to prove EOF.
+-            if not r.chunked and declared is not None and len(data)==declared:
++            connection.close()
++        except Exception as exc:
++            item = stamp("error")
++            item["error_type"] = type(exc).__name__
++            item["reason"] = "connection_close_error"
++            timing.append(item)
++            if primary_error is None:
++                # Preserve a completely received body even if closing fails.
++                raise TransportReadError(result[0], result[1], "connection_close_error") from exc
++
++
++def read_bounded_response(r, max_response_bytes):
++    declared=r.length
++    if declared is not None and declared>max_response_bytes:
++        raise TransportReadError(r.status,b"","declared_response_exceeds_remaining_budget")
++    data=bytearray()
++    try:
++        while len(data)<max_response_bytes:
++            chunk=r.read1(min(65536,max_response_bytes-len(data)))
++            if not chunk:
++                if declared is not None and len(data)!=declared:
++                    raise TransportReadError(r.status,bytes(data),"content_length_eof_mismatch")
+                 return r.status,bytes(data),True
+-            if declared is not None and len(data)!=declared:
+-                raise TransportReadError(r.status,bytes(data),"content_length_eof_mismatch")
+-            raise TransportReadError(r.status,bytes(data),"hard_cap_reached_completion_unknown")
+-        finally:
+-            c.close()
++            data.extend(chunk)
++    except (OSError,TimeoutError,socket.timeout,http.client.HTTPException,EOFError) as e:
++        raise TransportReadError(r.status,bytes(data),type(e).__name__) from e
++    # At the hard cap no additional byte is read to prove EOF.
++    if not r.chunked and declared is not None and len(data)==declared:
++        return r.status,bytes(data),True
++    if declared is not None and len(data)!=declared:
++        raise TransportReadError(r.status,bytes(data),"content_length_eof_mismatch")
++    raise TransportReadError(r.status,bytes(data),"hard_cap_reached_completion_unknown")

@@ -1,0 +1,19 @@
+{
+  "argv": [
+    "python3",
+    "-B",
+    "-m",
+    "unittest",
+    "-v",
+    "test_remaining5.TestTracer.test_actual_js_body_node_official_api_shim"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z/evidence",
+  "TMPDIR": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z/tmp",
+  "kind": "SECOND_TIER_SAMPLE_AFTER_TEST_ONLY_EVENT_CAP_ADDITION_NOT_INDEPENDENT_REVIEW",
+  "source_sha256": {
+    "token_storage_tracer.js": "06fa49a8a89236c89686cc194d3d853dc40c304c4f1cc11d69be1215d0168dec",
+    "remaining5_reader.py": "8d6e0eafbf19ff561457182bd20243dc948c9e9ea77d6b1a009e5eb766c04ddc",
+    "test_remaining5.py": "abf3708f897295e02ac615cbd169e2722fce375f50b52a31cd8ab880c8ed332c"
+  },
+  "utc": "2026-10-16T23:04:21.631444+00:00"
+}

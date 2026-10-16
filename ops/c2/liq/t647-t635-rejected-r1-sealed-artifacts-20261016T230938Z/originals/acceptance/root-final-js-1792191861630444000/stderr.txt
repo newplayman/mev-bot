@@ -1,0 +1,6 @@
+test_actual_js_body_node_official_api_shim (test_remaining5.TestTracer.test_actual_js_body_node_official_api_shim) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.056s
+
+OK

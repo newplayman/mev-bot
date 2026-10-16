@@ -1,0 +1,55 @@
+[
+  {
+    "url": "https://geth.ethereum.org/docs/developers/evm-tracing/custom-tracer",
+    "error": "URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)'))"
+  },
+  {
+    "url": "https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-debug",
+    "error": "URLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1028)'))"
+  },
+  {
+    "url": "https://github.com/ethereum/go-ethereum/blob/master/eth/tracers/api.go",
+    "path": "official/02.html",
+    "sha256": "725be9fd3bfcd2d03ea50438e215da944ebf076f7eb81e446f8dfa4469c0af56",
+    "bytes": 846491,
+    "status": 200
+  },
+  {
+    "url": "https://github.com/ethereum/go-ethereum/blob/master/rpc/types.go",
+    "path": "official/03.html",
+    "sha256": "a99173826d1b267cc892334c61473ba6c2adb84d3ce35e01d3df5a88a94823d1",
+    "bytes": 371496,
+    "status": 200
+  },
+  {
+    "url": "https://raw.githubusercontent.com/ethereum/go-ethereum/master/eth/tracers/api.go",
+    "path": "official/04.go.txt",
+    "sha256": "6da4640567b81a13f58b5a0c99060611e7a64a0831688ae1ccd890c37986cf38",
+    "bytes": 40123,
+    "status": 200
+  },
+  {
+    "url": "https://raw.githubusercontent.com/ethereum/go-ethereum/master/rpc/types.go",
+    "path": "official/05.go.txt",
+    "sha256": "12f471483ee8985f4ff3e7d3241f46a95452b942e9a3c60770235b21ad41e8f4",
+    "bytes": 7207,
+    "status": 200
+  },
+  {
+    "url": "https://raw.githubusercontent.com/ethereum/go-ethereum/master/eth/tracers/js/goja.go",
+    "path": "official/06.go.txt",
+    "sha256": "268146c440a48241a3d0e5220c55b427ef92c09376d298a3c7e688c821ea8457",
+    "bytes": 27146,
+    "status": 200
+  },
+  {
+    "urls": [
+      "https://geth.ethereum.org/docs/developers/evm-tracing/custom-tracer",
+      "https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-debug"
+    ],
+    "method": "web.open successful after direct HTTPS TLS EOF; serialized original tool return",
+    "path": "official/web-docs.json",
+    "sha256": "13d03fbb3a06fa23936badf133a9e76c6b48662625757751e2d7a2858f31033f",
+    "bytes": 29760
+  }
+]
