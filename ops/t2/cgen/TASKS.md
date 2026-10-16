@@ -437,3 +437,7 @@
 - T280 [IN-PROGRESS-OFFLINE-MATERIAL-ASSEMBLY] 2026-10-15T23:59:38.422474+00:00 档1/model=gemini-3.8-flash/effort=high/数据首轮，既有T234材料30历史B装配，不是第3B审；限定已有275raw+T272probe+T278pins，源码0改/RPC0/paid0/生产0；1200s双wake，OUT scheme-a-t280-thirty-registry-offline-_cqszmkf。
 
 - T280实际派工回执 2026-10-16T00:00:13.499704+00:00 PID4642/retained14114，agy2 model=gemini-3.8-flash effort=high；1200s自有树硬截止/双wake，未并发重复fix3复核或作者。
+
+- T281 [DONE-ACCEPT-HISTORICAL-REGISTRY-30] 2026-10-16T00:15:57.137033+00:00 4642实706s交完整，root30 SHA/275raw映射/5params derive/实际helper30VERIFIED/价格30Δ0，非作者0/14/29链抽核。金额decimal string根工具比较错误已严格转换重核，不算业务失败。0RPC/paid/生产；只是历史B点，不启LIVE。
+
+- T282 [IN-PROGRESS-PORTABLE-STAGE-OFFLINE] 2026-10-16T00:17:33.263622+00:00 档1/model=gemini-3.8-flash/effort=high/第1次，16970/retained10268/1200s双wake；1ed源0改，只新包+跨路径manifest重绑定/原raw SHA不变，先组件0RPC检查再备真机审包。0外连/paid/key/生产，不是3B审，不重派作者。
