@@ -1,0 +1,17 @@
+Running as unit: t569-fixed20-sim-start-path-only-20261016T184234Z-v3.scope; invocation ID: ba5ce9a92ee34eff8d129eb8dcf931cf
+Traceback (most recent call last):
+  File "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/t569_sim_only_v3.py", line 108, in <module>
+    if __name__=='__main__':raise SystemExit(main())
+                                             ^^^^^^
+  File "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/t569_sim_only_v3.py", line 107, in main
+    rc=sim.main();print('T569_SIM_RC='+str(rc),flush=True);return rc
+       ^^^^^^^^^^
+  File "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/posthoc_batch_t555.py", line 600, in main
+    write_new(ROOT / "checkpoint" / "first14-milestone.json", milestone)
+  File "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/posthoc_batch_t555.py", line 86, in write_new
+    with path.open("xb") as stream:
+         ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/checkpoint/first14-milestone.json'

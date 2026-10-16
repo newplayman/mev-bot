@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14612-0495-7c30-a2bf-e0ad85639ea6 for thread 01a14558-1a8c-7b01-915f-d29dfd71a026.\n",
+  "stderr": "",
+  "message": "T1K 18:55后要求固定20原批自然收尾，不新起批/重采/重置carry/降14of20。根核刚见controller-v3.stdout source143=14/20 logical6128 raw5505后T569_AMD_SSH_RC=1；stderr已明FileNotFoundError: checkpoint/first14-milestone.json父目录不存在，失败在posthoc_batch_t555.py:600(write_new)，原controller35435已退。不要把流式或20replay作最终PASS。请立即先只读保全当前完整results/cd0_results/replay_results/req-resp/所有carry和错误raw，确认原批真实collector PID已退/无并发写者，列现结果行数和剩余原固定20。路径错误沿T569最窄启动/输出路径范围处理，禁止覆盖旧原件/重置预算/重采或新选样；若需续写原逻辑批次，先交具体唯一路径/原carry前后/已完成不重做方案，不自行新起批。审者必须核全部20分母与原N末态/from owner/真实0xfa63合约/原calldata SHA/eth_call请求响应/同trace调用/全部失败与Ohio head引用计账，14计数不代原件。T1K等最终物，producer/sender并行。",
+  "delivery_confirmed": false
+}

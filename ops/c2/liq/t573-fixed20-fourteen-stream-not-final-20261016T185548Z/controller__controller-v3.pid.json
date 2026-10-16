@@ -1,0 +1,11 @@
+{
+  "argv": [
+    "/Library/Frameworks/Python.framework/Versions/3.13/bin/python3",
+    "-B",
+    "-u",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/controller/controller_t569_v3.py"
+  ],
+  "pid": 35435,
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z",
+  "started_utc": "2026-10-16T18:52:40.564232+00:00"
+}

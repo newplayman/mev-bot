@@ -1,0 +1,23 @@
+[
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/logs/controller-v3.stdout",
+    "copy": "logs__controller-v3.stdout",
+    "sha256": "c46f123d75ce88720d6d59059e4c4f5a87a5be66a0b49f7c731619cbf94988e3",
+    "bytes": 81119,
+    "snapshot": true
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/logs/controller-v3.stderr",
+    "copy": "logs__controller-v3.stderr",
+    "sha256": "9f19394322942c9043b0065521444750bb892fdec3c890ab311f9b322c8fc4a6",
+    "bytes": 1297,
+    "snapshot": true
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/controller/controller-v3.pid.json",
+    "copy": "controller__controller-v3.pid.json",
+    "sha256": "55be99813c4ea7d1d88397a95fbdc31f401a6ba7d443eca1746cc90a7e3206d8",
+    "bytes": 511,
+    "snapshot": true
+  }
+]
