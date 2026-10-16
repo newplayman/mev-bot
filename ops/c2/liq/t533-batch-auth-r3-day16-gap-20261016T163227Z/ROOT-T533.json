@@ -1,0 +1,8 @@
+{
+  "status": "NOT_READY_T1_REVIEW_ONLY",
+  "r2_sha256": "183a3b49c491663e9536cad3c66c959a1ed54edd84ab1a2da057091903c8f9cb",
+  "r3_sha256": "ce3e804cbea676ca47e7c3b47afff945e438f5094cbcadbeedde8cc00f7e5ac4",
+  "reason": "T1J16:31 explicit day16 gap authorization",
+  "production_actions": false,
+  "compatibility_drill": "T532 in progress; 16:31 delta followup pending"
+}

@@ -1,0 +1,7 @@
+{
+  "utc": "2026-10-16T16:32:47.635001+00:00",
+  "reason": "T1J16:31 scopes drill to day16 gap then day17 plus R4 current check; supersedes initial single-hop drill; not quality failure",
+  "known_pid": 10280,
+  "safe_ps": "10280 10279 Ss   codex\n",
+  "action": "SIGTERM exact local model only; no production process touched"
+}

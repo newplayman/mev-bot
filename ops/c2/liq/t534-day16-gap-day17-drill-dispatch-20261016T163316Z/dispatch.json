@@ -1,0 +1,18 @@
+{
+  "task": "T534",
+  "business_task": "T1J16:31 day16 gap then day17 frozen rebuild apply plus R4 current offline",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "scope correction; same author; prior local model stopped not quality fail",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t534-20261016T163316Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t534-day16-gap-day17-current-drill-20261016T163316Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T534-DAY16-GAP-DAY17-CURRENT-DRILL-20261016T163316Z.md",
+  "spec_sha256": "3a73a069aa7825b912dadbeacb6f3ced12e4c23d7c9e84d9ec5ed387b9d2c753",
+  "resume_uuid": "01a1456b-61a6-7820-998e-5ed74e205bd6",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t534-day16-gap-day17-current-drill-20261016T163316Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 13515,
+  "start_utc": "2026-10-16T16:33:16.297761+00:00"
+}
