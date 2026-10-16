@@ -1,0 +1,7 @@
+
+running 1 test
+DEPLOYED_GAS_V2_THEN_V3=259429 (recompiled 259429) profit=62551409428958568000 gas_limit_model=337258
+test g2_calldata::tests::deployed_runtime_v2_then_v3_succeeds_profit_exact_and_gas_in_model ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 81 filtered out; finished in 0.07s
+

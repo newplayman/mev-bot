@@ -1,0 +1,19 @@
+{
+  "task": "T409",
+  "business_task": "T399\u9010\u817f\u8bef\u5deeR2\u53ea\u8bfb\u539f\u8bc1\u7ea0\u504f",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t409-minout-r2-20261016T080911Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t409-minout-r2-20261016T080911Z/evidence-20261016T080911Z",
+  "amd_root": "/data2/liq-t409-minout-r2-20261016T080911Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t409-minout-r2-20261016T080911Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T409-T409-MINOUT-R2-AGY-HIGH-20261016T080911Z.md",
+  "spec_sha256": "fd570cb11d17fe6b3ada0d25745350a34cf703461c3dc99c16bf66a9399deb8c",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t409-minout-r2-20261016T080911Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 24787,
+  "start_utc": "2026-10-16T08:09:16.843075+00:00"
+}

@@ -1,0 +1,9 @@
+{
+  "status": "MATERIALS_FINALIZED_WAIT_18KEY_REVIEW",
+  "bindings_count": 18,
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "expected_bindings_sha256": "7cc8d750ebd731af10ac8654a4da5b1d769294fd36b535998cba1df9dae3eaf2",
+  "source_manifest_entries": 85,
+  "provenance_ok": true,
+  "network_attempts": []
+}

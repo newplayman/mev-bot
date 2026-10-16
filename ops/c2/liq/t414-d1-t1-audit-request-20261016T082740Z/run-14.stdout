@@ -1,0 +1,21 @@
+
+running 11 tests
+test g2_stage_d::tests::production_constructor_rejects_missing_shared_submit_ledger_rule ... ok
+test g2_stage_d::tests::receipt_identity_and_fee_overflow_fail_closed ... ok
+test g2_stage_d::tests::wallet_lock_ledger_child_probe ... ok
+D1_GOLDEN block=88367970 calldata_bytes=900 selector=ac832dd5 calldata_sha256=776b1905ea74a4187dee401a36ba43a33cc798b916ee649bbe969375d6f3fed2 legs=2 venues=[3, 3] amount_in=211025053499111183 min_profit=0 max_block=88367977 deadline=1099511627776 semantic_sha256=47c6fd779e9a11c4d4b5918b9e8796e678c8a1a5da230eb83e917299a0b71c62
+D1_GOLDEN block=88414793 calldata_bytes=932 selector=ac832dd5 calldata_sha256=2c7bb4e6fcfe76502926cce4a7299db5eb232098e2562df89c96405027217b0a legs=2 venues=[2, 3] amount_in=449735970480069620 min_profit=0 max_block=88414800 deadline=1099511627776 semantic_sha256=214e4a78f4add8025bd162618ad321f70f28ab6a6e10647150faf8ff8945f60d
+test g2_stage_d::tests::d1_real_golden_semantics_decode_and_frozen_encoder_roundtrip ... ok
+test g2_stage_d::tests::stage_d_token_binds_runtime_executor_target_and_block ... ok
+test g2_stage_d::tests::wallet_and_host_locks_share_test_only_paths ... ok
+test g2_stage_d::tests::typed_transaction_fields_reject_before_intent ... ok
+D1_MUTATIONS validly_resigned_semantic_rejects=10 wrong_selector=1 noncanonical_offsets=2 leg_count=1 abi_bounds=1 trailing=1 wrong_access_list=1 baseline=BOUND
+test g2_stage_d::tests::d1_validly_resigned_semantic_mutations_reject_at_binding_layer ... ok
+test g2_stage_d::tests::independent_eth_account_decodes_and_recovers_type2 ... ok
+D1_GOLDEN_TYPE2 block=88367970 type=2 calldata_bytes=900 calldata_sha256=776b1905ea74a4187dee401a36ba43a33cc798b916ee649bbe969375d6f3fed2 sender=synthetic-eoa raw_signed_bytes=not-persisted
+test g2_stage_d::tests::receipt_null_then_canonical_gas_audit_and_reorg ... ok
+D1_GOLDEN_TYPE2 block=88414793 type=2 calldata_bytes=932 calldata_sha256=2c7bb4e6fcfe76502926cce4a7299db5eb232098e2562df89c96405027217b0a sender=synthetic-eoa raw_signed_bytes=not-persisted
+test g2_stage_d::tests::d1_golden_type2_is_bound_and_eth_account_recovers_synthetic_signer ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 1.01s
+

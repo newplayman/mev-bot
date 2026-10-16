@@ -1,0 +1,7 @@
+
+running 1 test
+STAGE_D_METRICS {"n":1000,"sample_status":"SAMPLED","gate_to_submit_begin_ns_p50":924886,"gate_to_submit_begin_ns_p99":1095815,"gate_to_submit_begin_ns_max":1624496,"submit_to_ack_ns_p50":115672,"submit_to_ack_ns_p99":190081,"fdatasync_ns_p50":198735,"fdatasync_ns_p99":313072,"key_read_ns_p50":12276,"key_read_ns_p99":26596,"key_cache_cold":"UNKNOWN","tls_handshake_ns":1813437,"profile":"release","endpoint":"127.0.0.1","tls_sni":"localhost","application_write_all_calls_per_submit":1}
+test g2_stage_d::tests::release_resident_tls_intent_and_ack_contract_1000_events ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 81 filtered out; finished in 1.18s
+
