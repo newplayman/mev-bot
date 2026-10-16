@@ -1,0 +1,98 @@
+[
+  {
+    "path": "REPORT-T434.md",
+    "match": true
+  },
+  {
+    "path": "diff-r1-modified.patch",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/arb_runtime_adapter.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/sender_primitive.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test_arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test_t434_runtime_adapter.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/README.md",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/LIMITATIONS.md",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/base/r2_sender.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/base/native_wei.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/base/early_smoke.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/base/head_gate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/base/runtime.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/base/create_entrypoint-audited-reference.py",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/cli-evidence/default-readonly.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/cli-evidence/default-readonly.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/cli-evidence/default-readonly.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/cli-evidence/fixture-readonly.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/cli-evidence/fixture-readonly.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-20261016T093200Z/test-run-t434-final-20261016T095841Z-evidence-sources/cli-evidence/fixture-readonly.exit-code.txt",
+    "match": true
+  }
+]
