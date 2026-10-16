@@ -1,0 +1,13 @@
+{
+  "schema": "rh-early-smoke-deployment-evidence/v1",
+  "contract_address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "chain_id": 4663,
+  "deployer": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "owner": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+  "pool_manager": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+  "pending_owner": "0x0000000000000000000000000000000000000000",
+  "paused": false,
+  "locked": 1,
+  "receipt_canonical_15": true
+}

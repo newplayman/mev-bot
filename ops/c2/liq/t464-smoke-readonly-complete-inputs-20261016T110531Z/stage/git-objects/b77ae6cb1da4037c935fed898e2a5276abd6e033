@@ -1,0 +1,8 @@
+tree 4077237d6ca86dcafd8051cd2138646bc5b37db8
+parent 40126b5d768983b69cf14c3d89d4aa6c620047c2
+author Ben <bendu@Mac-mini.local> 1792148086 +0800
+committer Ben <bendu@Mac-mini.local> 1792148086 +0800
+
+tier1 T1J: level1_review role review.json + dispatch for smoke af881 (verifier PID 81804)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

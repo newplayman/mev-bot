@@ -1,0 +1,28 @@
+{
+  "schema": "t452-final-clarifications/v1",
+  "review_json_trace_limit_correction": "See REVIEW-ADDENDUM.json: script writes onchain_trace_present=false without transaction-hash/receipt lookup; T1J must verify and retain the no-trace basis.",
+  "authorization_scope_check_field_correction": {
+    "field": "source_sha_sha_unchanged_from_frozen91",
+    "meaning": "Mislabeled redundant field; do not treat its values as the unchanged file list.",
+    "authoritative_sources": [
+      "SOURCE-DIFF.json added/changed/removed lists (full delta)",
+      "AUTHORIZATION-SCOPE-CHECK.json unchanged_critical_source_paths (unchanged sources)"
+    ],
+    "actual_changed_paths": [
+      "freeze_manifest.py",
+      "tests/test_t273_non_submitted_terminal.py"
+    ],
+    "actual_added_paths": [
+      "append_not_submitted_once.py",
+      "tests/test_t436_append_entrypoint.py"
+    ],
+    "unchanged_critical_paths": [
+      "early_smoke.py",
+      "create_entrypoint.py",
+      "native_ledger_rebuild.py",
+      "native_wei.py",
+      "r2_sender.py"
+    ]
+  },
+  "production_gate": "PRODUCTION-GATE-STATUS.json is authoritative: second role/level1 evidence UNKNOWN, dual-role qualification pending, T1J special review pending, production append blocked."
+}

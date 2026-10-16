@@ -1,0 +1,10 @@
+{
+  "declared_baseline_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+  "current_T361_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+  "baseline_manifest_provenance": "UNKNOWN",
+  "local_git_log_query": "git -C T361 log --all -1 --format=%H%s -- SOURCE-MANIFEST-T045-FINAL.json returned no matching commit line",
+  "why_nonblocking": "T1J 10:20 adjudication says historical provenance gap does not block incremental review; keep as UNKNOWN, do not infer commit.",
+  "original_T443_review_sha256": "20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033",
+  "T443_report_verdict_preserved": "REJECT",
+  "authorization_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f"
+}

@@ -1,0 +1,104 @@
+{
+  "schema": "rh-early-smoke-material-index/v2",
+  "stage": "smoke_material_r2",
+  "generated_utc": "2026-10-15T20:25:00Z",
+  "candidate_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "materials": {
+    "gas_plan": {
+      "path": "gas-plan.json",
+      "bytes": 1151,
+      "sha256": "5669227b0765f389a8c0bd8c9bb0255817af4a06aa631375080e21b459bf05f9",
+      "description": "Frozen GasPlan specification candidate with real relation evidence binding, awaiting non-author review"
+    },
+    "asset_plan": {
+      "path": "asset-plan.json",
+      "bytes": 310,
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "description": "Complete asset probe candidate with verified zero debts and WETH balance/allowance monitoring"
+    },
+    "deployment_evidence": {
+      "path": "deployment-evidence.json",
+      "bytes": 544,
+      "sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+      "description": "Production deployment evidence backed by on-chain read & CREATE closeout receipts"
+    },
+    "cross_sender_ledger": {
+      "path": "cross-sender-ledger.json",
+      "bytes": 538,
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+      "description": "Cross sender reconciliation specification bound to full trace-backed create archive"
+    }
+  },
+  "proofs_and_requests": {
+    "gas_relation_evidence": {
+      "path": "gas-relation-evidence.json",
+      "bytes": 1490,
+      "sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+      "description": "Empirical proof of excludes_intrinsic relation linking historical trace (32767) and current simulation (32779)"
+    },
+    "create_closeout_archive": {
+      "path": "create-closeout-archive.json",
+      "bytes": 1581,
+      "sha256": "bc60e8e4396d4e5ec2c0f7c1ff7acd2c87efd5c4c667c57c9b2fe51c36f451ee",
+      "description": "Trace-backed archive referencing raw CREATE tx 0xa4e4315c... block 89340107, nonce 319, fee 70145101650000 wei"
+    },
+    "gas_review_request": {
+      "path": "GAS-REVIEW-REQUEST.json",
+      "bytes": 2195,
+      "sha256": "b9aff5c5430e8666d3ad75d8c006ef158abeb0ffa33a33caeb36b0901473cd0a",
+      "description": "Formal review request for non-author review without fake ACCEPT"
+    },
+    "gas_review_template": {
+      "path": "gas-review-template.json",
+      "bytes": 1271,
+      "sha256": "5ac66081dbe9c54e3a9922c9033a4fd04875a96b53dbaf09fe428c75b7ef4d94",
+      "description": "Schema-compliant review template for non-author reviewer"
+    },
+    "key_diff": {
+      "path": "KEY-DIFF.json",
+      "bytes": 2912,
+      "sha256": "941e4fae9c0e9f7e3737e2a9d6507b01f78bcc793623892da0884d6672086c3a",
+      "description": "Key-by-key delta analysis between R1 and R2 materials"
+    },
+    "input_request": {
+      "path": "INPUT-REQUEST.json",
+      "bytes": 1969,
+      "sha256": "d6845b697752fe314a285dd90244c071f6ae94c4326f517085b9da8e148dbe6a",
+      "description": "Structured pending action requests for reviewers and Tier 1"
+    },
+    "verification_run": {
+      "path": "VERIFICATION-RUN.json",
+      "bytes": 5209,
+      "sha256": "8ed8d187629f9bed25a3f370ec0b79a0efa3a4c8885cb900d7595f87d873f84a",
+      "description": "Structured results of offline schema and gate execution"
+    }
+  },
+  "execution_records": {
+    "offline_verification_py": {
+      "path": "offline-verification.py",
+      "bytes": 7059,
+      "sha256": "0c10847b86a5e4bbb57d5fc45afdc6fd3092700ded4aaaafcb03ec6585404a3d"
+    },
+    "offline_verification_cmd": {
+      "path": "offline-verification.command",
+      "bytes": 162,
+      "sha256": "c785c57aeafffe204568046975f38cdd798b61dfea5aa5ca17b5d23895870619"
+    },
+    "offline_verification_stdout": {
+      "path": "offline-verification.stdout",
+      "bytes": 2945,
+      "sha256": "9280439d8a320983a032fa7ad84aad3fb9470be0a598f8513ca4d906f5c5fda9"
+    },
+    "offline_verification_stderr": {
+      "path": "offline-verification.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "offline_verification_exit": {
+      "path": "offline-verification.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  }
+}

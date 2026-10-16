@@ -1,0 +1,36 @@
+{
+  "runs": [
+    {
+      "label": "T452-new6",
+      "pattern": "test_t273_non_submitted_terminal.py",
+      "exit": 0,
+      "stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/T452-new6.stdout",
+      "stderr": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/T452-new6.stderr",
+      "test_count_line": [
+        "Ran 6 tests in 0.206s"
+      ]
+    },
+    {
+      "label": "T452-entry4",
+      "pattern": "test_t436_append_entrypoint.py",
+      "exit": 0,
+      "stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/T452-entry4.stdout",
+      "stderr": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/T452-entry4.stderr",
+      "test_count_line": [
+        "Ran 4 tests in 0.012s"
+      ]
+    },
+    {
+      "label": "T452-full122",
+      "pattern": "test*.py",
+      "exit": 0,
+      "stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/T452-full122.stdout",
+      "stderr": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/T452-full122.stderr",
+      "test_count_line": [
+        "Ran 122 tests in 5.890s"
+      ]
+    }
+  ],
+  "egress_policy": "candidate sitecustomize socket guard; minimal subprocess environment; GIT_ALLOW_PROTOCOL=none; all test subprocesses allowlisted local git or known socket-guard negative test",
+  "deletion_policy": "TemporaryDirectory replaced with retained mkdtemp shim; deletion APIs blocked in Python test process; source copy only"
+}

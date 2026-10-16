@@ -1,0 +1,30 @@
+{
+  "exclusive_file_collision": {
+    "ledger_unchanged": true,
+    "result": "FAILURE_EVIDENCE_COPY_FAILED",
+    "rpc_calls": [],
+    "sentinel_unchanged": true
+  },
+  "existing_evidence_directory": {
+    "ledger_unchanged": true,
+    "result": "EVIDENCE_DIRECTORY_EXISTS_OR_UNAVAILABLE",
+    "rpc_calls": [],
+    "sentinel_unchanged": true
+  },
+  "limitations": [
+    "These are retained temporary fixture copies; they do not establish production lock acquisition or live chain state."
+  ],
+  "network_calls": 0,
+  "permanent_artifact_changed_copy": "GateError:NOT_SUBMITTED_EVIDENCE_SOURCE_MISMATCH",
+  "permanent_artifact_missing_path": "GateError:NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING",
+  "production_touched": false,
+  "real_key_used": false,
+  "schema": "t452-offline-negative-examples/v1",
+  "valid_fixture": {
+    "envelope_spent_wei": 70145101650000,
+    "historical_seq_0_4_byte_identical": true,
+    "loaded": true,
+    "next_nonce": 319,
+    "terminal_events": 6
+  }
+}

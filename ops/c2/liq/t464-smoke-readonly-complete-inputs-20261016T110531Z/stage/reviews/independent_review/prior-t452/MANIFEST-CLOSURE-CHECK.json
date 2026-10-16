@@ -1,0 +1,10 @@
+{
+  "manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "expected_item_count": 93,
+  "observed_item_count": 93,
+  "source_closure_expected": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+  "source_closure_recomputed": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+  "closure_match": true,
+  "all_93_file_hashes_and_sizes_match": true,
+  "early_smoke_SmokeBundle_verify_completed": true
+}

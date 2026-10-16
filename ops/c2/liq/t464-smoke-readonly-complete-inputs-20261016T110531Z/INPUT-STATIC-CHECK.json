@@ -1,0 +1,96 @@
+{
+  "base": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z",
+  "cli_executed": false,
+  "daily_bootstrap": {
+    "baseline_nonce": 319,
+    "covered_through_nonce": 319,
+    "envelope_spent_wei": 70145101650000,
+    "proof_file_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+    "proof_sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+    "utc_day": "2026-10-16"
+  },
+  "exact_commands_sha256": "046b9b73b0ac75d40512c456857f5e90c7231bee8f8ee507c7d7ee088753e0f3",
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "gas_review_provenance": {
+    "art_git_commit": "3a34f852c3406c428a68a24d7e18fef1c7e52f57",
+    "art_review_path": "ops/c2/liq/t404-smoke-gas-root-accepted-20261016T075939Z/GAS-BOUND-REVIEW.json",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/gas-review/executor-dispatch.json",
+    "executor_dispatch_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+    "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/gas-review/executor-output.txt",
+    "executor_output_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+    "executor_pid": 74750,
+    "review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+    "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4"
+  },
+  "git_objects": 23,
+  "inventory_files": 200,
+  "key_read": false,
+  "ledger_sha256": "81020cf021ec534c9f397c85b19e746465c2639f83aef631322b39c75f81967c",
+  "ledger_state": {
+    "consecutive_reverts": 0,
+    "covered_through_nonce": 318,
+    "day_spent_wei": {
+      "2026-10-15": 70145101650000,
+      "2026-10-16": 0
+    },
+    "envelope_spent_wei": 70145101650000,
+    "events": 6,
+    "last_proof_day": "2026-10-15",
+    "last_proof_sha256": "60ad5b4dc7c5e77b0db0683c345f3f21557004be2e81e4648c22b8d4c642cc5b",
+    "next_nonce": 319,
+    "pending_reservations": {},
+    "rollback_by_day": {},
+    "unknown": false,
+    "unknown_reservations": []
+  },
+  "network_events": [],
+  "preview_at_max_smoke_cap": {
+    "available_day_wei": 1000000000000000,
+    "available_envelope_wei": 1929854898350000,
+    "day_prior_wei": 0,
+    "envelope_prior_wei": 70145101650000,
+    "event_count": 6,
+    "new_cost_wei": 30000000000000,
+    "next_nonce": 319,
+    "pending_reserve_wei": 0,
+    "rollback_today_wei": 0
+  },
+  "production_ledger_unchanged": true,
+  "production_lock": false,
+  "qualification": {
+    "provenance": [
+      {
+        "art_git_commit": "1c6de080bda0ab05c94ed28400dd9c334d57d342",
+        "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-A-FINAL93-T458-20261016T104855Z/review.json",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/reviews/independent_review/dispatch.json",
+        "executor_dispatch_sha256": "0ab98ea20a65e9bba4108aed04cfdc5747d5344aca4d0cba0dd5aafed0da8ec3",
+        "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/reviews/independent_review/executor.stdout",
+        "executor_output_sha256": "475ca24d00b8b15bfc1d134170d687fe60e193b839cc4495d2fca4242b8d1fa1",
+        "executor_pid": 74462,
+        "review_sha256": "072c6de90ab7c7d6b1d77fcfe3115aaa647aa0610dae738b1edf260a405c1b4e",
+        "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116"
+      },
+      {
+        "art_git_commit": "b77ae6cb1da4037c935fed898e2a5276abd6e033",
+        "art_review_path": "ops/c2/liq/reviews/T1J-SMOKE-LEVEL1-T460-20261016T105114Z/review.json",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/reviews/level1_review/dispatch.json",
+        "executor_dispatch_sha256": "50c2f28de53f306d2626e9101ad2d901efdc06ac24b27dc5bce10438b2fc01e1",
+        "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z/reviews/level1_review/level1-verify.json",
+        "executor_output_sha256": "9db4a0fa3806ba475e6498ff3510b451a0f42ca76478546fd6a799839e5f7fb4",
+        "executor_pid": 81804,
+        "review_sha256": "ccdc02c3ade1be52bedc3ab114440ea96374de0d8c5985f9195fd1edf3376e84",
+        "reviewer_uuid": "67dbd492-8304-42be-a0a9-613acd43382b"
+      }
+    ],
+    "reasons": [],
+    "state": "ACCEPT"
+  },
+  "readonly_output_not_created": true,
+  "send": false,
+  "sign": false,
+  "status": "INPUTS_ASSEMBLED_STATIC_CHECKS_PASS_WAIT_T1J_CLI_APPROVAL",
+  "utc": "2026-10-16T11:09:12.309196+00:00"
+}

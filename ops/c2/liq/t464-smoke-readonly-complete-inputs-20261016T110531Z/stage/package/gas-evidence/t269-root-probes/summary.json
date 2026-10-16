@@ -1,0 +1,20 @@
+{
+  "ni_words": [
+    0,
+    21722000,
+    0
+  ],
+  "pinned_header_base_fee_wei": 21706000,
+  "eoa_simulated_calls": [
+    [
+      {
+        "returnData": "0x",
+        "logs": [],
+        "gasUsed": "0x5208",
+        "maxUsedGas": "0x5208",
+        "status": "0x1"
+      }
+    ]
+  ],
+  "scope": "3 household-node readonly requests, no signature or broadcast"
+}

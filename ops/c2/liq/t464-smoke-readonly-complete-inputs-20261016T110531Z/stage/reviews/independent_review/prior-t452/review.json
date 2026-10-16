@@ -1,0 +1,149 @@
+{
+  "stage": "smoke",
+  "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+  "smoke_module_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+  "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "create_native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+  "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "runtime_config_sha256": "cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "stage_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "smoke_config_sha256": "d42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+  "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+  "candidate_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "schema": "t452-independent-review/v1",
+  "task_id": "T452",
+  "reviewed_at_utc": "2026-10-16T10:35:52Z",
+  "role": "independent_review",
+  "verdict": "PARTIAL",
+  "new_entrypoint_verdict": "ACCEPT",
+  "code_delta_verdict": "ACCEPT",
+  "production_readiness": "BLOCKED",
+  "reviewer": {
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "dispatch_os_pid": "UNKNOWN_NOT_PROVIDED",
+    "identity": "non-author independent reviewer",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "reviewer_is_author": false
+  },
+  "scope_verdicts": {
+    "authorization_A_material_conversion": "ACCEPT",
+    "frozen_91_to_final_93_increment": "ACCEPT",
+    "native_non_submitted_terminal_behavior": "ACCEPT",
+    "new_append_entrypoint_main_path": "ACCEPT",
+    "candidate_regression_tests": "ACCEPT",
+    "production_append_qualification": "BLOCKED",
+    "T361_historical_manifest_provenance": "UNKNOWN_NONBLOCKING_PER_T1J",
+    "original_T443_aggregate": "REJECT_PRESERVED"
+  },
+  "reviewed_sources": {
+    "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+    "source_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+    "source_manifest_items": 93,
+    "source_closure_sha256": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+    "native_wei_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+    "append_not_submitted_once_sha256": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef",
+    "test_t273_sha256": "07319aa381ad919bece977445cd544117458dd974ac69e0dccc534001c3e833b",
+    "test_t436_sha256": "8ed35f2734c5325e337b8eab77ba89acab5c15002cc687f4a703f7bc80bed048"
+  },
+  "authorization": {
+    "draft_v3_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f",
+    "choice": "A",
+    "basis": "T1I只读pane确认ART4e516e92d（按用户提供）；此授权限定代码审查和A材料转换，不等于生产追加许可。",
+    "conversion": "deployment仅contract_address字段变化，lowercase值相同，目标checksum匹配；candidate input副本7个字节位置差异。"
+  },
+  "native_terminal": {
+    "reservation_id": "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb",
+    "nonce": 319,
+    "released_reserve_wei": 9360000000000,
+    "actual_fee_wei": 0,
+    "next_nonce_after": 319,
+    "envelope_spent_wei_after": 70145101650000,
+    "historical_seq_0_4_byte_identical": true,
+    "new_terminal_seq": 5,
+    "settle_used": false,
+    "other_unknown_cleared": false,
+    "verdict_basis": "_load重算完整hash chain；仅固定RID可not_submitted，要求该nonce/reserve挂起且unknown；仅扣本笔reserve，不推进nonce、不清其他UNKNOWN。"
+  },
+  "entrypoint": {
+    "script": "append_not_submitted_once.py",
+    "manifest_member": true,
+    "production_main_command": "python3 append_not_submitted_once.py --i-have-current-t273-terminal-append-approval",
+    "production_command_executed": false,
+    "main_lock_binding": "main绑定nw.WalletLock(LOCK)；WalletLock校验canonical路径/inode并使用flock(LOCK_EX|LOCK_NB)。",
+    "reconciliation": "先进入锁scope，再核旧账本SHA和T273路径/submit-audit，做4项fresh RPC，要求chain4663/latest=pending319/balance1798090000727195，复核账本SHA后单次追加并重载断言终态。",
+    "artifacts": "账本旁固定EVIDENCE_DIR；目录exclusive mkdir；文件O_EXCL/0400，目录最终0500；proof记录resolved绝对路径与SHA；_load重读并校SHA。",
+    "freshness_limit": "不读取09:09:39旧夹具；4项RPC在锁scope内产生。仅记录RPC后captured_utc，无lock_acquired_utc/snapshot_utc配对，也不校验freshness字段；生产runbook须记录两字段并强制snapshot_utc>lock_acquired_utc。",
+    "trace_limit": "submit-audit前后均检查；no-trace标志由脚本置false/true? evidence记录onchain_trace_present=false，脚本未按交易hash查receipt，需T1J核实no-trace来源。",
+    "injection_seam": "reconcile_and_append_once接受lock_factory，测试FakeLock；生产只认可冻结script main，不得直接调用helper。旧held=True限制按T1J作非阻断基线项。"
+  },
+  "tests": {
+    "T273_targeted": {
+      "count": 6,
+      "exit": 0,
+      "stdout": "t452-122-iu2pahqo/T452-new6.stdout",
+      "stderr": "t452-122-iu2pahqo/T452-new6.stderr",
+      "exit_file": "t452-122-iu2pahqo/T452-new6.exit"
+    },
+    "T436_targeted": {
+      "count": 4,
+      "exit": 0,
+      "stdout": "t452-122-iu2pahqo/T452-entry4.stdout",
+      "stderr": "t452-122-iu2pahqo/T452-entry4.stderr",
+      "exit_file": "t452-122-iu2pahqo/T452-entry4.exit"
+    },
+    "full": {
+      "count": 122,
+      "exit": 0,
+      "duration_seconds": 5.89,
+      "stdout": "t452-122-iu2pahqo/T452-full122.stdout",
+      "stderr": "t452-122-iu2pahqo/T452-full122.stderr",
+      "exit_file": "t452-122-iu2pahqo/T452-full122.exit"
+    },
+    "boundary": "fresh full source copy with historical fixtures/evidence, retained mkdtemp, deletion guard, candidate socket guard, GIT_ALLOW_PROTOCOL=none; fake RPC only; synthetic key in-memory for checksum test; no real key/signature/raw transaction output."
+  },
+  "known_baseline_limitations": {
+    "generic_settle_zero_and_held_true": "T1J 10:20裁为旧基线限制，非本次新增缺陷；ROOT-SETTLE-COMPARISON记录旧ec086与新25c5均nonce320/unknown=true，默认_load仍拒绝；本入口main只调append_not_submitted，不调用普通append/settle。"
+  },
+  "production_append_qualification": {
+    "verdict": "BLOCKED",
+    "requirements": [
+      "T1J专项入口审查未做/未批。",
+      "本审未运行生产main、RPC、flock、生产账本、真实key、签名或广播。",
+      "runbook记录lock_acquired_utc、snapshot_utc且后者大于前者；chain_id、nonce_latest/pending、balance_before/after、submit_audit_exists、onchain_trace_present、来源path/SHA、账本SHA、proof path/SHA和权限。",
+      "追加后readonly/stat和最终终审通过，才可能另准1次SMOKE。"
+    ],
+    "bootstrap_expiry_utc": "2026-10-17T00:00:00Z"
+  },
+  "provenance": {
+    "T361_declared_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+    "T361_current_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "git_commit": "UNKNOWN",
+    "reason": "只读git log按SOURCE-MANIFEST-T045-FINAL.json查询未返回匹配提交行；不造commit/path。T1J裁定此历史差异不阻本次增量审查。"
+  },
+  "preservation": {
+    "prior_T443_verdict": "REJECT",
+    "prior_T443_review_sha256": "20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033",
+    "prior_T443_files_modified": false,
+    "this_delta_reclassifies_T443": false
+  },
+  "actions_boundary": {
+    "production_RPC": 0,
+    "external_network": 0,
+    "production_key_access": false,
+    "signing": false,
+    "broadcast": false,
+    "production_lock": false,
+    "production_ledger_read_or_write": false,
+    "candidate_modified": false,
+    "AGENTS_modified": false
+  }
+}

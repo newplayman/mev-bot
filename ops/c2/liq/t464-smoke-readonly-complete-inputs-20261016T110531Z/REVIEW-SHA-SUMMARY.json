@@ -1,0 +1,20 @@
+{
+  "qualification_sha256": "40c6a6091df8114e043978e208614df9749ab590a86c9e6b90c8eb2779279eb9",
+  "five_input_sha256": {
+    "gas-plan.json": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+    "asset-plan.json": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+    "deployment-evidence.json": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "cross-sender-ledger.json": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+    "qualification-manifest.json": "40c6a6091df8114e043978e208614df9749ab590a86c9e6b90c8eb2779279eb9"
+  },
+  "exact_commands_sha256": "046b9b73b0ac75d40512c456857f5e90c7231bee8f8ee507c7d7ee088753e0f3",
+  "static_check_sha256": "aee6154974be647d609c54da093acbf086a4f042dc042c636aeac13c6424babc",
+  "static_check_raw_stdout_sha256": "18359cb33b1e135c2fe48649b7c3cdf06f9b0a20895cbced4107f3da349ab737",
+  "files_manifest_sha256": "bcb499093174286453b3609981d369f2c544fffa92423ea029c19ee8a70e54d4",
+  "archive_sha256": "909ff5f7d49beef1a8e16f2851ee893a422253797f9242870da33d438fe3fa14",
+  "proof_logical_sha256": "7d36f1a2251328b81296af2ebe3726d565eb7ab715d4395037448513125fc461",
+  "proof_file_sha256": "dc3ffa651f09afc31ec198ce2ebccf0f782dc83b63eeb48374c17294922829b7",
+  "bootstrap_expiry_utc": "2026-10-17T00:00:00Z",
+  "remote_base": "/home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z",
+  "CLI_executed": false
+}

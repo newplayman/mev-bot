@@ -1,0 +1,9 @@
+test_prepare_real_path_blocked_before_signer (test_sender_r2e.Tests.test_prepare_real_path_blocked_before_signer) ... ok
+test_submit_uses_official_once_and_user_agent (test_sender_r2e.Tests.test_submit_uses_official_once_and_user_agent) ... ok
+test_day_and_envelope_caps_are_computed (test_sender_r2e.Tests.test_day_and_envelope_caps_are_computed) ... ok
+test_canonical_wait_progression_and_null_timeout (test_sender_r2e.Tests.test_canonical_wait_progression_and_null_timeout) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.141s
+
+OK

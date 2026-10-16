@@ -1,0 +1,18 @@
+{
+  "task": "T458",
+  "business_task": "T452 same nonauthor independent-role scope final per T1J10:40",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "same session role-scope clarification; no new code review round",
+  "resume_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t458-20261016T104329Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t458-smoke-role-scope-final-20261016T104329Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T458-SMOKE-INDEPENDENT-ROLE-SCOPE-FINAL-20261016T104329Z.md",
+  "spec_sha256": "5adbe307c278d685a1db30a8780a0fc0c89e7db1aba2f74ab709bf72b020bd08",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t458-smoke-role-scope-final-20261016T104329Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 74462,
+  "start_utc": "2026-10-16T10:43:29.280332+00:00"
+}

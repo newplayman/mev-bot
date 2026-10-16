@@ -1,0 +1,406 @@
+{
+  "stage": "smoke",
+  "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+  "smoke_module_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+  "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "create_native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+  "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "runtime_config_sha256": "cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "stage_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "smoke_config_sha256": "d42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+  "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+  "candidate_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "schema": "t458-independent-review/v1",
+  "task_id": "T458",
+  "reviewed_at_utc": "2026-10-16T10:45:59Z",
+  "role": "independent_review",
+  "verdict": "ACCEPT",
+  "new_entrypoint_verdict": "ACCEPT",
+  "code_delta_verdict": "ACCEPT",
+  "production_readiness": "BLOCKED_DOWNSTREAM_GATES_PENDING; independent_review ACCEPT does not authorize production actions",
+  "reviewer": {
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "session_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "dispatch_os_pid": "UNKNOWN_NOT_PROVIDED_FOR_T458_TERMINAL",
+    "identity": "non-author independent reviewer",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "reviewer_is_author": false,
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "prior_review_dispatch_pid": 60913,
+    "prior_review_dispatch_exit_code": 0,
+    "prior_review_dispatch_exited_at_utc": "2026-10-16T10:39:14Z",
+    "prior_pid_source": "当前T458用户提供的上一轮dispatch状态；不是本次脚本/测试PID。"
+  },
+  "scope_verdicts": {
+    "authorization_A_material_conversion": "ACCEPT",
+    "frozen_91_to_final_93_increment": "ACCEPT",
+    "native_non_submitted_terminal_behavior": "ACCEPT",
+    "new_append_entrypoint_main_path": "ACCEPT",
+    "candidate_regression_tests": "ACCEPT",
+    "candidate_code_materials_tests_overall": "ACCEPT",
+    "independent_review": "ACCEPT",
+    "production_append_qualification": "DOWNSTREAM_CONDITIONS_PENDING_OUT_OF_SCOPE",
+    "T361_historical_manifest_provenance": "UNKNOWN_NONBLOCKING_PER_T1J",
+    "original_T443_aggregate": "REJECT_PRESERVED"
+  },
+  "reviewed_sources": {
+    "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+    "source_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+    "source_manifest_items": 93,
+    "source_closure_sha256": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+    "native_wei_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+    "append_not_submitted_once_sha256": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef",
+    "test_t273_sha256": "07319aa381ad919bece977445cd544117458dd974ac69e0dccc534001c3e833b",
+    "test_t436_sha256": "8ed35f2734c5325e337b8eab77ba89acab5c15002cc687f4a703f7bc80bed048"
+  },
+  "authorization": {
+    "draft_v3_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f",
+    "choice": "A",
+    "basis": "T1I只读pane确认ART4e516e92d（按用户提供）；此授权限定代码审查和A材料转换，不等于生产追加许可。",
+    "conversion": "deployment仅contract_address字段变化，lowercase值相同，目标checksum匹配；candidate input副本7个字节位置差异。"
+  },
+  "native_terminal": {
+    "reservation_id": "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb",
+    "nonce": 319,
+    "released_reserve_wei": 9360000000000,
+    "actual_fee_wei": 0,
+    "next_nonce_after": 319,
+    "envelope_spent_wei_after": 70145101650000,
+    "historical_seq_0_4_byte_identical": true,
+    "new_terminal_seq": 5,
+    "settle_used": false,
+    "other_unknown_cleared": false,
+    "verdict_basis": "_load重算完整hash chain；仅固定RID可not_submitted，要求该nonce/reserve挂起且unknown；仅扣本笔reserve，不推进nonce、不清其他UNKNOWN。"
+  },
+  "entrypoint": {
+    "script": "append_not_submitted_once.py",
+    "manifest_member": true,
+    "production_main_command": "python3 append_not_submitted_once.py --i-have-current-t273-terminal-append-approval",
+    "production_command_executed": false,
+    "main_lock_binding": "main绑定nw.WalletLock(LOCK)；WalletLock校验canonical路径/inode并使用flock(LOCK_EX|LOCK_NB)。",
+    "reconciliation": "先进入锁scope，再核旧账本SHA和T273路径/submit-audit，做4项fresh RPC，要求chain4663/latest=pending319/balance1798090000727195，复核账本SHA后单次追加并重载断言终态。",
+    "artifacts": "账本旁固定EVIDENCE_DIR；目录exclusive mkdir；文件O_EXCL/0400，目录最终0500；proof记录resolved绝对路径与SHA；_load重读并校SHA。",
+    "freshness_limit": "不读取09:09:39旧夹具；4项RPC在锁scope内产生。仅记录RPC后captured_utc，无lock_acquired_utc/snapshot_utc配对，也不校验freshness字段；生产runbook须记录两字段并强制snapshot_utc>lock_acquired_utc。",
+    "trace_limit": "submit-audit前后均检查；no-trace标志由脚本置false/true? evidence记录onchain_trace_present=false，脚本未按交易hash查receipt，需T1J核实no-trace来源。",
+    "injection_seam": "reconcile_and_append_once接受lock_factory，测试FakeLock；生产只认可冻结script main，不得直接调用helper。旧held=True限制按T1J作非阻断基线项。"
+  },
+  "tests": {
+    "T273_targeted": {
+      "count": 6,
+      "exit": 0,
+      "stdout": "t452-122-iu2pahqo/T452-new6.stdout",
+      "stderr": "t452-122-iu2pahqo/T452-new6.stderr",
+      "exit_file": "t452-122-iu2pahqo/T452-new6.exit"
+    },
+    "T436_targeted": {
+      "count": 4,
+      "exit": 0,
+      "stdout": "t452-122-iu2pahqo/T452-entry4.stdout",
+      "stderr": "t452-122-iu2pahqo/T452-entry4.stderr",
+      "exit_file": "t452-122-iu2pahqo/T452-entry4.exit"
+    },
+    "full": {
+      "count": 122,
+      "exit": 0,
+      "duration_seconds": 5.89,
+      "stdout": "t452-122-iu2pahqo/T452-full122.stdout",
+      "stderr": "t452-122-iu2pahqo/T452-full122.stderr",
+      "exit_file": "t452-122-iu2pahqo/T452-full122.exit"
+    },
+    "boundary": "fresh full source copy with historical fixtures/evidence, retained mkdtemp, deletion guard, candidate socket guard, GIT_ALLOW_PROTOCOL=none; fake RPC only; synthetic key in-memory for checksum test; no real key/signature/raw transaction output."
+  },
+  "known_baseline_limitations": {
+    "generic_settle_zero_and_held_true": "T1J 10:20裁为旧基线限制，非本次新增缺陷；ROOT-SETTLE-COMPARISON记录旧ec086与新25c5均nonce320/unknown=true，默认_load仍拒绝；本入口main只调append_not_submitted，不调用普通append/settle。"
+  },
+  "production_append_qualification": {
+    "verdict": "BLOCKED",
+    "requirements": [
+      "T1J专项入口审查未做/未批。",
+      "本审未运行生产main、RPC、flock、生产账本、真实key、签名或广播。",
+      "runbook记录lock_acquired_utc、snapshot_utc且后者大于前者；chain_id、nonce_latest/pending、balance_before/after、submit_audit_exists、onchain_trace_present、来源path/SHA、账本SHA、proof path/SHA和权限。",
+      "追加后readonly/stat和最终终审通过，才可能另准1次SMOKE。"
+    ],
+    "bootstrap_expiry_utc": "2026-10-17T00:00:00Z"
+  },
+  "provenance": {
+    "T361_declared_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+    "T361_current_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+    "git_commit": "UNKNOWN",
+    "reason": "只读git log按SOURCE-MANIFEST-T045-FINAL.json查询未返回匹配提交行；不造commit/path。T1J裁定此历史差异不阻本次增量审查。"
+  },
+  "preservation": {
+    "prior_T443_verdict": "REJECT",
+    "prior_T443_review_sha256": "20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033",
+    "prior_T443_files_modified": false,
+    "this_delta_reclassifies_T443": false
+  },
+  "actions_boundary": {
+    "production_RPC": 0,
+    "external_network": 0,
+    "production_key_access": false,
+    "signing": false,
+    "broadcast": false,
+    "production_lock": false,
+    "production_ledger_read_or_write": false,
+    "candidate_modified": false,
+    "AGENTS_modified": false
+  },
+  "independent_review_verdict": "ACCEPT",
+  "verdict_scope": "冻结 af881 候选代码、A材料转换、18键绑定及已完成离线测试原件；不包含生产追加资格或生产放行。",
+  "verdict_reason": "T1J于2026-10-16T10:40Z裁定：T452 PARTIAL的唯一理由是下游生产追加专项审/终审，超出independent_review角色范围。T452记录的候选代码增量、材料与测试均为ACCEPT；本终稿按该角色范围给出ACCEPT。未发现新的阻断性代码/材料/测试缺陷。",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "scope_ruling": {
+    "source": "T1J 2026-10-16T10:40Z裁决（由本单用户提供）",
+    "prior_T452_verdict": "PARTIAL",
+    "prior_T452_only_reason": "生产追加还需T1J专项审/终审",
+    "current_effect": "将角色终态裁为independent_review ACCEPT；T452原review.json及T443原REJECT均不改。"
+  },
+  "binding_count": 18,
+  "binding_provenance": {
+    "source_file": "T452 EXPECTED-BINDINGS.json",
+    "source_sha256": "4819b9932a5705ce89aeed8d50be9b4d1df9c0aa64663baa9f2ddfa9cb5f9a51",
+    "algorithm": "Exact static binding construction from early_smoke.main lines 683-684; SmokeBundle.verify(), calldata_template_sha(), cross_sender_rules_sha(), hash_file() evaluated over candidate and T436 materials; main/RPC/signer/key path not invoked.",
+    "sources": {
+      "stage": {
+        "source": "early_smoke.py:683 literal",
+        "input_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+      },
+      "smoke_entry_sha256": {
+        "source": "SmokeBundle.verify() entry_sha256 -> early_smoke_entry.py",
+        "input_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753"
+      },
+      "smoke_module_sha256": {
+        "source": "SmokeBundle.verify() early_bundle_sha256 -> early_smoke.py",
+        "input_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+      },
+      "create_entry_sha256": {
+        "source": "SmokeBundle.verify() files.create_entrypoint.py",
+        "input_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b"
+      },
+      "create_native_sha256": {
+        "source": "SmokeBundle.verify() files.native_wei.py",
+        "input_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302"
+      },
+      "create_sender_sha256": {
+        "source": "SmokeBundle.verify() files.r2_sender.py",
+        "input_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262"
+      },
+      "runtime_config_sha256": {
+        "source": "SmokeBundle.verify() -> runtime-config.json",
+        "input_sha256": "cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd"
+      },
+      "runtime_sha256": {
+        "source": "native_wei.RUNTIME_SHA",
+        "input_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302"
+      },
+      "source_sha256": {
+        "source": "native_wei.SOURCE_SHA",
+        "input_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302"
+      },
+      "initcode_sha256": {
+        "source": "native_wei.INITCODE_SHA",
+        "input_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302"
+      },
+      "stage_manifest_sha256": {
+        "source": "early_smoke.main hash_file(root/SOURCE_MANIFEST)",
+        "input_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315"
+      },
+      "smoke_config_sha256": {
+        "source": "SmokeBundle.verify() -> early-smoke-config.json",
+        "input_sha256": "d42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545"
+      },
+      "calldata_template_sha256": {
+        "source": "early_smoke.calldata_template_sha()",
+        "input_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+      },
+      "cross_sender_rules_sha256": {
+        "source": "early_smoke.cross_sender_rules_sha()",
+        "input_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+      },
+      "gas_plan_sha256": {
+        "source": "early_smoke.main args.gas_plan",
+        "input_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd"
+      },
+      "asset_plan_sha256": {
+        "source": "early_smoke.main args.asset_plan",
+        "input_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+      },
+      "deployment_evidence_sha256": {
+        "source": "early_smoke.main args.deployment_evidence (T436 materials)",
+        "input_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf"
+      },
+      "candidate_manifest_sha256": {
+        "source": "early_smoke.main hash_file(root/SOURCE_MANIFEST)",
+        "input_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315"
+      }
+    },
+    "material_conversion_from_T412": {
+      "gas-plan.json": {
+        "old_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+        "new_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+        "byte_equal": true
+      },
+      "asset-plan.json": {
+        "old_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "new_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+        "byte_equal": true
+      },
+      "cross-sender-ledger.json": {
+        "old_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+        "new_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+        "byte_equal": true
+      },
+      "deployment-evidence.json": {
+        "old_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+        "new_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+        "byte_equal": false,
+        "same_keys": true,
+        "changed_fields": {
+          "contract_address": {
+            "old": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "new": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE"
+          }
+        },
+        "byte_difference_count": 7,
+        "byte_difference_positions": [
+          87,
+          88,
+          89,
+          94,
+          106,
+          113,
+          119
+        ]
+      }
+    },
+    "binding": {
+      "stage": "smoke",
+      "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+      "smoke_module_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+      "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "create_native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+      "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "runtime_config_sha256": "cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd",
+      "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+      "stage_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+      "smoke_config_sha256": "d42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545",
+      "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+      "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+      "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+      "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+      "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+      "candidate_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315"
+    }
+  },
+  "conditions": [
+    {
+      "id": "t1j_append_review",
+      "status": "pending_downstream",
+      "condition": "T1J须单独专项审阅冻结append_not_submitted_once.py生产主入口；本ACCEPT不等于生产追加许可。"
+    },
+    {
+      "id": "same_round_locked_reconcile",
+      "status": "runbook_precondition",
+      "condition": "生产时须先获取真实生产wallet锁，再在锁内新做本轮对账；记录lock_acquired_utc与snapshot_utc并强制snapshot_utc>lock_acquired_utc，禁止复用09:09:39旧夹具。代码仅保证锁内重新读取，不校验该时间关系。"
+    },
+    {
+      "id": "reconcile_evidence",
+      "status": "runbook_precondition",
+      "condition": "逐项保留chain_id=4663、nonce_latest=nonce_pending=319、balance_before_wei=balance_after_wei=1798090000727195、submit_audit_exists=false、onchain_trace_present=false及每项来源路径/SHA、账本SHA、proof路径/SHA和权限；脚本未按交易hash查询receipt，T1J须核no-trace依据。"
+    },
+    {
+      "id": "permanent_evidence_paths",
+      "status": "runbook_precondition",
+      "condition": "证据须放账本旁专用EVIDENCE_DIR，目录独占创建且0500、文件0400，proof绝对路径不移动/不覆盖；_load按固定绝对路径重读并核SHA，但自身不校验权限。"
+    },
+    {
+      "id": "reader_compatibility",
+      "status": "downstream_migration_condition",
+      "condition": "旧native读者遇新not_submitted会LEDGER_EVENT_UNKNOWN；minimal sender/POSTHOC/跨sender需pin native SHA 25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302或经审后更新；没有生产迁移证据。"
+    },
+    {
+      "id": "post_append_and_smoke",
+      "status": "separate_authorization_required",
+      "condition": "生产追加后须readonly/stat和最终生产审查通过，随后另行授权才可执行一次SMOKE；本审未执行。"
+    },
+    {
+      "id": "level1_dual_role",
+      "status": "pending_downstream",
+      "condition": "T452 gate status记录level1/第二角色证据UNKNOWN、dual-role qualification pending；由下游角色处理，不改变本独审代码范围结论。"
+    }
+  ],
+  "preserved_prior_status": {
+    "T452_review_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/review.json",
+    "T452_review_sha256": "e1a95631690feb08b616695eec14b4b68c791b45107338cf13f47cce5725d3fa",
+    "T452_verdict_preserved": "PARTIAL",
+    "T452_revised_inventory_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/EVIDENCE-SHA256-REVISED.txt",
+    "T452_revised_inventory_sha256": "3744ed38ba51a00d3f2115860e16a1fd71d0f4873bab5a7b1075e3b2a8c40e2a",
+    "T443_verdict": "REJECT",
+    "T443_review_sha256": "20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033",
+    "preservation": "只新增T458原件；T452、T443原件和候选均未写入。"
+  },
+  "test_originals": {
+    "rerun_in_T458": false,
+    "source_review": "T452已实际运行并留存原始stdout/stderr/exit；T458核验修订SHA清单全部34项匹配。",
+    "runs": [
+      {
+        "suite": "T273 target",
+        "count": 6,
+        "exit": 0,
+        "files": [
+          "t452-122-iu2pahqo/T452-new6.stdout",
+          "t452-122-iu2pahqo/T452-new6.stderr",
+          "t452-122-iu2pahqo/T452-new6.exit"
+        ]
+      },
+      {
+        "suite": "T436 entrypoint",
+        "count": 4,
+        "exit": 0,
+        "files": [
+          "t452-122-iu2pahqo/T452-entry4.stdout",
+          "t452-122-iu2pahqo/T452-entry4.stderr",
+          "t452-122-iu2pahqo/T452-entry4.exit"
+        ]
+      },
+      {
+        "suite": "full regression",
+        "count": 122,
+        "exit": 0,
+        "duration_seconds": 5.89,
+        "files": [
+          "t452-122-iu2pahqo/T452-full122.stdout",
+          "t452-122-iu2pahqo/T452-full122.stderr",
+          "t452-122-iu2pahqo/T452-full122.exit"
+        ]
+      }
+    ],
+    "boundary": "T452使用全新保留式副本、FakeRpc/FakeLock与合成key；外连由guard阻断，未读取真实key、签名或打印raw交易；本T458未重跑测试。"
+  },
+  "evidence_references": {
+    "T452_report_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/REPORT.md",
+    "T452_report_sha256": "5fde5266513e1981924d1e85c4d1e528be936655e85a175513a4303e566e8766",
+    "T452_final_clarifications_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/FINAL-CLARIFICATIONS.json",
+    "T452_final_clarifications_sha256": "9f29746b9769749f773e1efcdbbb7929823f48e870bef576f1e427b822a569e9",
+    "T452_production_gate_status_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/PRODUCTION-GATE-STATUS.json",
+    "T452_production_gate_status_sha256": "24706122a1c090f11dbc2651b8d5889ca44029bfac57c7d1449c27de0574f250",
+    "T452_review_addendum_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/REVIEW-ADDENDUM.json",
+    "T452_review_addendum_sha256": "3a831106a196054125c700103ac8293f201ddfecb2997d1b237107024f1cc57e",
+    "candidate_manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z/SOURCE-MANIFEST-T045-FINAL.json",
+    "candidate_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+    "candidate_native_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z/native_wei.py",
+    "candidate_native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+    "candidate_append_entrypoint_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z/append_not_submitted_once.py",
+    "candidate_append_entrypoint_sha256": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef"
+  }
+}

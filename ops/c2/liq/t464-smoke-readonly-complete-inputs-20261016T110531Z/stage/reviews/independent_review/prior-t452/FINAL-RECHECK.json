@@ -1,0 +1,19 @@
+{
+  "candidate_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "candidate_manifest_items": 93,
+  "candidate_files_all_match": true,
+  "test_copy_files_all_match": true,
+  "closure_recomputed": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+  "closure_matches": true,
+  "test_exit_codes": {
+    "T452-new6": 0,
+    "T452-entry4": 0,
+    "T452-full122": 0
+  },
+  "full_test_count_line": [
+    "Ran 122 tests in 5.890s"
+  ],
+  "review_top_level_18_bindings_match": true,
+  "prior_T443_review_sha256": "20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033",
+  "prior_T443_REJECT_preserved": true
+}

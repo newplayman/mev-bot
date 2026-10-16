@@ -1,0 +1,20 @@
+{
+  "source_kind": "OffchainLabs official primary Solidity interface",
+  "commit": "67487333202561b74492d07de62a4f56be28560e",
+  "commit_api_url": "https://api.github.com/repos/OffchainLabs/nitro-contracts/commits/main",
+  "commit_response_sha256": "e9f09c51b84c4bc4334b74649f0f7599127851cfc2d56e03e85af44c17da59ec",
+  "source_url": "https://raw.githubusercontent.com/OffchainLabs/nitro-contracts/67487333202561b74492d07de62a4f56be28560e/src/node-interface/NodeInterface.sol",
+  "source_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/root-t145-official-abi-20261015T082918Z/NodeInterface.sol",
+  "source_sha256": "f42de11ff893d17ed7e490094f4d21730f9720a93dbb6e190de35a7e9481d752",
+  "source_bytes": 7855,
+  "retrieved_utc": "2026-10-15T08:29:19.908829+00:00",
+  "new_chain_rpc": 0,
+  "external_public_https_requests": 2,
+  "signature": "gasEstimateL1Component(address,bool,bytes)",
+  "return_types": [
+    "uint64",
+    "uint256",
+    "uint256"
+  ],
+  "rh_runtime_support": "REQUIRES_SAME_SHA_READONLY_NODE_CALL_NOT_ASSERTED_FROM_DOCUMENT"
+}
