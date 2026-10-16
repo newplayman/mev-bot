@@ -1,0 +1,17 @@
+{
+  "sequence": 11,
+  "uuid": "eacbd01ebab4",
+  "method": "eth_getBalance",
+  "params": [
+    "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+    "0x55fbd86"
+  ],
+  "http_status": 200,
+  "started_utc": "2026-10-16T14:53:43.362734+00:00",
+  "ended_utc": "2026-10-16T14:53:43.860633+00:00",
+  "duration_ms": 497.835636138916,
+  "request_sha256": "b35073dffe1b6c1c31ac50459dfeefc58be10b6eb6a15304ca27971f6c3e07c7",
+  "raw_response_sha256": "1776f726c3a6e6ca85c8858d5c48fa75286b4ff8887688c076dc8128806ad796",
+  "saved_response_sha256": "af2f0e77819671bfce5b806a0f653a9c8be76abd4ed0c722d292c3a850a50beb",
+  "sanitized_whitelist": false
+}

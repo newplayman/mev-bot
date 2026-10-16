@@ -1,0 +1,16 @@
+{
+  "sequence": 6,
+  "uuid": "4c25fff9758f",
+  "method": "eth_getTransactionByHash",
+  "params": [
+    "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf"
+  ],
+  "http_status": 200,
+  "started_utc": "2026-10-16T14:53:37.754208+00:00",
+  "ended_utc": "2026-10-16T14:53:38.290588+00:00",
+  "duration_ms": 536.3409519195557,
+  "request_sha256": "b798f6e82abe187334b15e92be2325e5dba1c8f598dade3de28ed5d8e0e61edf",
+  "raw_response_sha256": "07f43b49d3a74e5989be1c0794f089999f83a5bfb811281f24e245250183ef2c",
+  "saved_response_sha256": "9155eaeada6e6b04bb947c452dff589010b3ccc2328292b6ca5a7c0c487a62fb",
+  "sanitized_whitelist": true
+}

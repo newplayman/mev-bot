@@ -1,0 +1,358 @@
+{
+  "task": "T502",
+  "verdict": "ACCEPT_RAW_RECEIPT_LEDGER_FEE_AND_RTT_COMPONENTS_WITH_ERRATA",
+  "tx_hash": "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf",
+  "block": 90160518,
+  "receipt_status": 0,
+  "confirmations": 3912,
+  "gas_used": 32779,
+  "effective_gas_price_wei": 20304000,
+  "gas_used_for_l1_units": 0,
+  "fee_wei": 665544816000,
+  "fee_eth": "6.65544816E-7",
+  "balance_before_wei": 1798090000727195,
+  "balance_after_wei": 1797424455911195,
+  "nonce_latest": 320,
+  "nonce_pending": 320,
+  "ledger_rows": 11,
+  "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "old_nine_row_prefix_preserved": true,
+  "cumulative_actual_fee_wei": 70810646466000,
+  "ledger_hash_chain_valid": true,
+  "submit_requests": 1,
+  "http_rtt_ms": 107.588921,
+  "accepted_rtt_ms": 113.385312,
+  "runner_result_sha256": "9cc712228b6d2f7ed4ec8fe11d17e361306c812287c971a0663947c741bb8417",
+  "runner_material_hashes": {
+    "readonly-result.json": "9cc712228b6d2f7ed4ec8fe11d17e361306c812287c971a0663947c741bb8417",
+    "EXACT-COMMANDS.json": "702222ddb12d1d29a03c7c04cf572139dd0baef6a10a9a22f523a523a5098839",
+    "INPUT-STATIC-CHECK.json": "43bbcb5fd2295724385149c5fd99beace8c236acfba005936af51188078d1e3b",
+    "pre-sign-proof-6242062164074bc1b7d4cc28cd6b5ae9.json": "9f1ee69d52712c7b82bdcd286be9540fe4e0cf01cc83ed09a817c8dff9a48e62",
+    "submit-audit.jsonl": "c97e96bf398efd859a577702b0de3eb992e0aa336e3eea4a27ec3f5eb4f1d57b",
+    "rh-native-wei-ledger.jsonl": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "final-sign-gate.json": "4c172742b4cbe4f4f3c8edc93842aacf5d08bcfcf09c048af84b2446ee9af76b"
+  },
+  "rpc_saved_hashes_verified": 12,
+  "rpc_requests": [
+    {
+      "seq": 1,
+      "method": "eth_syncing",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": false
+      },
+      "saved_response_sha256": "1c9efe5f84d878e251c919dacfb64832255a194a62dfca77ed979f200cc2fb0f",
+      "http": 200,
+      "raw_transport_sha256": "c0362ec58da2da926271d4711482b186010da2c49fcd36cd7219405f1197d597",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 2,
+      "method": "eth_blockNumber",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": "0x55fccce"
+      },
+      "saved_response_sha256": "0499953f0993a4a7cafb1b92ab6e170759fee263b27ea8b8d227165b7360ff33",
+      "http": 200,
+      "raw_transport_sha256": "aa9f02ba8d8b1b02999c012ae4204ce37097f4e424fa30720f1be8416d922109",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 3,
+      "method": "eth_getBlockByNumber",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "baseFeePerGas": "0x13ce500",
+          "difficulty": "0x1",
+          "extraData": "0xd59b492a2885165c1b7720b01eddc7ce30c98217f074916c09bd313aaa9d24c7",
+          "gasLimit": "0x4000000000000",
+          "gasUsed": "0x1b4b8e",
+          "hash": "0x79f5e51df0227ec733c73b512bd31a8c50286df80d2e68f42d1a453da587f24c",
+          "l1BlockNumber": "0x18fde7c",
+          "logsBloom": "0x010000000080000000000004400a0e401004802030040004031000000000020000001000b0020000038080000820000000000041050022002000000400a084000100300000004008000084088c000400005284000a8100200001020000000100000000004a4000480000088001012a0098500210400250000040021401080c000080000000000000410004004030000840080140110490006200140000000004024800042810a0000000003000020004201081860040100000000100002005004010140200100020008000010804000000910000000202010000000010102000011002108020000000704000010802400000081201003100100040000a000000",
+          "miner": "0xa4b000000000000000000073657175656e636572",
+          "mixHash": "0x0000000000000cbb00000000018fde7c000000000000003d0000000000000000",
+          "nonce": "0x000000000005cded",
+          "number": "0x55fccd9",
+          "parentHash": "0x8c31498425d7b4cc0ce7cc5fef237698c3ea15bbb407129715385528097ab78c",
+          "receiptsRoot": "0x5979f936850a08c378991e605f8f1660ef558f98a6605a02714de4e5c05b4229",
+          "sendCount": "0xcbb",
+          "sendRoot": "0xd59b492a2885165c1b7720b01eddc7ce30c98217f074916c09bd313aaa9d24c7",
+          "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+          "size": "0x227f",
+          "stateRoot": "0xd66580ce38f77b5b4f12516471880ca1389f438ddcb1915630a70bd59f70c2dd",
+          "timestamp": "0x6ad23a6e",
+          "transactions": [
+            "0xeffdbd63b15225ee6722d026d6c785383002292297a68f462c79f649d82be010",
+            "0xd0d3f0e95dbc13b54934042aa1682ea7447dbada2c5a8cb6f1a524f0b9827b40",
+            "0x8dd48d46467f99c31c50b2f8813963d405ff1a3b1cba8fe3b5b7c7076ef1fd73",
+            "0xc97db6c6842d2f4c6dcb736a079fedbdff72d4e8217775f535a20ee823cefd43",
+            "0x9c129b47a351b98a0b6dc667859be9e91932d7ee4acdaa1e23c66a41b711d41f",
+            "0x52599857f8af9b472d8bc9de3c9762daae28f6bd04e4432e3e129bab1e9a46ce",
+            "0xd994115edea68489b4c43e258bfaac58d815b22b9d224bfb95b5bce76ebed46a",
+            "0xb3fbdb2d7418b369a6ae368851a34085eb082d8bcfd0eaac318d180be6197f34",
+            "0x8eb2f7e20d6ca4f4d53fed292bb3126f5cd501b040b4c53487ab3ade968a6abc",
+            "0xa47eca7f274a2b50aa68cd8994122e0d9e6687df6879d86c27343fd78aa5c9e3",
+            "0x3e006670390aee2cf4b8d04fdf05f993b8d7e8957b2ef9ba582b9278fab83d68"
+          ],
+          "transactionsRoot": "0x8a1538da9040f0be525744c89fed6e97521200405aa44360e1285aee00708726",
+          "uncles": []
+        }
+      },
+      "saved_response_sha256": "0c521a635c73740f284f33291bb77943fdd4b90adf1e5d759fd45e45033d4511",
+      "http": 200,
+      "raw_transport_sha256": "18a1e3e5ebb2a1fc6f50e56621d45e841a0ebe0c66df6559940dacd03b908536",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 4,
+      "method": "eth_getBlockByNumber",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "baseFeePerGas": "0x1393b80",
+          "difficulty": "0x1",
+          "extraData": "0xd59b492a2885165c1b7720b01eddc7ce30c98217f074916c09bd313aaa9d24c7",
+          "gasLimit": "0x4000000000000",
+          "gasUsed": "0xdb117",
+          "hash": "0x331cda7ca8cf45c481441e507be4564a014a1acacc1c75b88ca39d083ad794d9",
+          "l1BlockNumber": "0x18fde7c",
+          "logsBloom": "0x050040000000000100000000000a08000004000010000800020000001080000010000000800000000300000000020000000040000000280000000000000000000400200004400008000804080020044001029000000103000000000000000000000000004a4000000200000001000a000000020000025400804002d20108cc02001002001000000040300000403000000000000011000000020014000000000000000000280020000400110002000000000000860000100000410500080001000010000200101020000000008000000000810000000008010000200010002800000000000000000001244000000000000000080000800000c008000000000000",
+          "miner": "0xa4b000000000000000000073657175656e636572",
+          "mixHash": "0x0000000000000cbb00000000018fde7c000000000000003d0000000000000000",
+          "nonce": "0x000000000005cded",
+          "number": "0x55fcce4",
+          "parentHash": "0x14f258800cdf07c85caa321bf739f0566dbf32daa72e359ec854f67a533b7b89",
+          "receiptsRoot": "0x0df4f268aa53e5b5b2bc0012bd29d563a1b07fd42cbeb572664fe6daff5ca4a6",
+          "sendCount": "0xcbb",
+          "sendRoot": "0xd59b492a2885165c1b7720b01eddc7ce30c98217f074916c09bd313aaa9d24c7",
+          "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+          "size": "0x10df",
+          "stateRoot": "0xde9ac391c7c200558c2814d08eae5f1533fddbb875e760864f641d90d9a54fad",
+          "timestamp": "0x6ad23a6f",
+          "transactions": [
+            "0x01dd51debe614e26d254ff0cba32a1d5846b49e123e938d4b7b7048012fca1cc",
+            "0x9004cee1345ec9abc86e23d842e02f903bd4d2cff156709e472c4ec171297c3f",
+            "0xffdd49c453c9e2700e90f9fb9cbd3c6f6c5225af8f5c031b9ba2501d4519b0d6",
+            "0x0237a08534c5193bb3c6514f26268aba55bb73b312e56bf7f6a894c6851d3bf1",
+            "0x02aa937c1b10fd0df8e596d3a962bd7ec5653fbbda6df4c0c8668cc3b12a1326",
+            "0x43533e9c3595dc7aa8371cce88f1304a33bb1a6c273aa9aeb8dde3aa2fd59431",
+            "0x49e95d6703da76e5cb6790c7edd5b492ecc54db991d6e803a09ec2f9bd564d77",
+            "0x9173a314f4bebf943d5781f7406a0427cc82ed32d53311c029ed02a3f8e703b3"
+          ],
+          "transactionsRoot": "0x0ae34f0ee801d609b861877de0e40dd9c299f62f6e4f4ffad81507186fac4c8c",
+          "uncles": []
+        }
+      },
+      "saved_response_sha256": "880915fbf04c26a3ff37f7e20da0a09e2f82b8d98f0f04d6195e4f933761302b",
+      "http": 200,
+      "raw_transport_sha256": "5d623bc42efd387e2b48023a842b05ad0eb86afedc4f2afdaf5db3fff5114e49",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 5,
+      "method": "eth_getTransactionReceipt",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "result": {
+          "blockHash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+          "blockNumber": "0x55fbd86",
+          "contractAddress": null,
+          "cumulativeGasUsed": "0x43b2b",
+          "effectiveGasPrice": "0x135d080",
+          "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "gasUsed": "0x800b",
+          "gasUsedForL1": "0x0",
+          "l1BlockNumber": "0x18fde5b",
+          "logs": [],
+          "logsBloom": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+          "status": "0x0",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "transactionHash": "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf",
+          "transactionIndex": "0x4",
+          "type": "0x2"
+        }
+      },
+      "saved_response_sha256": "7cb7ea9e9af2921739811e0391d5133a3190992bd600058955fe1fd88c2e0165",
+      "http": 200,
+      "raw_transport_sha256": "f4ed2c0ba3552cde3912ecd6f80abfacafce468b66c013092aa88f8cc564d5b8",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 6,
+      "method": "eth_getTransactionByHash",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "result": {
+          "hash": "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf",
+          "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "nonce": "0x13f",
+          "value": "0x0",
+          "chainId": "0x1237",
+          "input": "0xac832dd5000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000012309ce54000000000000000000000000000000000000000000000000000000000006ad2391f00000000000000000000000000000000000000000000000000000000055fbd7f0000000000000000000000000000000000000000000000000000000000000000",
+          "blockHash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+          "blockNumber": "0x55fbd86",
+          "gas": "0x26160",
+          "maxFeePerGas": "0x3a27350",
+          "maxPriorityFeePerGas": "0x0",
+          "type": "0x2"
+        },
+        "_comment": "Sanitized by strict whitelist: r/s/v signature bytes omitted per safety policy"
+      },
+      "saved_response_sha256": "9155eaeada6e6b04bb947c452dff589010b3ccc2328292b6ca5a7c0c487a62fb",
+      "http": 200,
+      "raw_transport_sha256": "07f43b49d3a74e5989be1c0794f089999f83a5bfb811281f24e245250183ef2c",
+      "raw_transport_saved": false,
+      "sanitized": true
+    },
+    {
+      "seq": 7,
+      "method": "eth_getBlockByNumber",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "baseFeePerGas": "0x135d080",
+          "difficulty": "0x1",
+          "extraData": "0x605147501578874f6dd23ee17a589d893b77ecfdaef9b68db3e1b3ab8967bd2f",
+          "gasLimit": "0x4000000000000",
+          "gasUsed": "0x947da",
+          "hash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+          "l1BlockNumber": "0x18fde5b",
+          "logsBloom": "0x00011080800000440000000010000400000000000000080000000000000000000000000000000004000000000000000000010000840020800000400000380000000000000000400800004009002005000000010000000860000088000000000000000000020000400002800001000800000200000000400000000050000800012210004000000000400000000000000000080008010000000000000000104000020200010018004604000020000000000409010000800000000000000040000000000402000001000080020000000000008008000000021100000000000024000010000400000008004000044100000001000000020000000500000022000400",
+          "miner": "0xa4b000000000000000000073657175656e636572",
+          "mixHash": "0x0000000000000cba00000000018fde5b000000000000003d0000000000000000",
+          "nonce": "0x000000000005cddf",
+          "number": "0x55fbd86",
+          "parentHash": "0x31f298a069e0fa360529d6ca08fde3906676568f3a955622763ab71af73f4ddc",
+          "receiptsRoot": "0xcf2cd53a863749de568de9ac4692c7feb8169dda3a6996af7f9de2f9545ea011",
+          "sendCount": "0xcba",
+          "sendRoot": "0x605147501578874f6dd23ee17a589d893b77ecfdaef9b68db3e1b3ab8967bd2f",
+          "sha3Uncles": "0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347",
+          "size": "0x15a4",
+          "stateRoot": "0xd8bca6263f6c8d5171e855ca44cb814ac2c774cb3a2de349041488e83c1abc9b",
+          "timestamp": "0x6ad238e4",
+          "transactions": [
+            "0x3c01efbf968e02dc58644120ddf45c0c01c49844ef6e0fdb444572213b358320",
+            "0x569663c042ae14001dac2ee5ad4cf5a1da6455d29f8380aca91cd847714709aa",
+            "0x49771e8135079babd22f3b5d03c06883ef4141c1f0a9886fecdfb338c0bac971",
+            "0x62c0b4e407d3b4b2e852d74d2fc7522a48d4ed257ac91a18eef699b1fdfb8616",
+            "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf",
+            "0x17ca063a8a97036d9cf10ef2d1eeb7a9bc99e21f22e842ec2b473ad1415a05e0",
+            "0x9a6041f78e5eedf770bbc718fed3421e13db6f80ed627507b2cb06f4d868e133",
+            "0x6037fe32fb2e25b517077ec715008e6fb23c57b6bc1b28880fff1dbc0bee7863"
+          ],
+          "transactionsRoot": "0xf1b8d3dc219ff62638d69273e1cd56afc641ef3dd713be4502c76bbdecdf3673",
+          "uncles": []
+        }
+      },
+      "saved_response_sha256": "9c59feb3c3417bfa1d54eb99b9dafde75a6f83b0169e39af32592e77a67878b2",
+      "http": 200,
+      "raw_transport_sha256": "f006882650aa9ce845642b665319ef99a735f677ea598ed7a556b33ffa620fa6",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 8,
+      "method": "eth_getTransactionCount",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": "0x140"
+      },
+      "saved_response_sha256": "9f93caea60671e75c0b697ceaf57e738db98f55f432e4e869e6ceaa43b36fe50",
+      "http": 200,
+      "raw_transport_sha256": "03020c06241223336465ef17429186c7f324bf8a9e28fef9c0b12a5deaca5b1a",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 9,
+      "method": "eth_getTransactionCount",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "result": "0x140"
+      },
+      "saved_response_sha256": "633bed287ee12d25184889a79b8f7fc0230de803a6fba82a0b4fd95b2d9a3a41",
+      "http": 200,
+      "raw_transport_sha256": "b4f379f34f222c131720d916f88b8c1043fb945ee0913d834034501452f003a5",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 10,
+      "method": "eth_getBalance",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 10,
+        "result": "0x662bf7e34871b"
+      },
+      "saved_response_sha256": "66c53b8c04a1329a9683152143db7c4508ea2e7011f88fbcafd5910de317a38d",
+      "http": 200,
+      "raw_transport_sha256": "6b3b02ddac834b4e3ef55a9d23384c0d8c32508cee2be3e78395c6cbf900f13b",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 11,
+      "method": "eth_getBalance",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 11,
+        "error": {
+          "code": -32000,
+          "message": "historical state d8bca6263f6c8d5171e855ca44cb814ac2c774cb3a2de349041488e83c1abc9b is not available"
+        }
+      },
+      "saved_response_sha256": "af2f0e77819671bfce5b806a0f653a9c8be76abd4ed0c722d292c3a850a50beb",
+      "http": 200,
+      "raw_transport_sha256": "1776f726c3a6e6ca85c8858d5c48fa75286b4ff8887688c076dc8128806ad796",
+      "raw_transport_saved": false,
+      "sanitized": false
+    },
+    {
+      "seq": 12,
+      "method": "eth_getBalance",
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 12,
+        "error": {
+          "code": -32000,
+          "message": "historical state 6c43faba3bd02b3651c64e3236e6eaa683e1bc0c694f5be7dbfcc8bfbdfd7f03 is not available"
+        }
+      },
+      "saved_response_sha256": "7b2fe89d4b4372010473caf02bbf524eb9ea9f5032de9544fba0984cf383e4f7",
+      "http": 200,
+      "raw_transport_sha256": "8e336cee5727af3770e831dd14945fbd5658c68d2c5574071d89f9ad9d277b73",
+      "raw_transport_saved": false,
+      "sanitized": false
+    }
+  ],
+  "errata": {
+    "original_narrative_eth_wrong": "原叙述0.0006655 ETH错误；665544816000 wei = 6.65544816E-7 ETH",
+    "original_narrative_latest_balance_wrong": "报告写1798023446245595，原RPC/JSON实值1797424455911195",
+    "original_narrative_hashes_wrong": "原报告submit-audit/final-sign/result SHA有误，实际SHA另列",
+    "gas_l1_unit": "gasUsedForL1=0来自回执0x0，单位gas units，不是wei；费用仍只gasUsed*effectiveGasPrice",
+    "command_rc": "本次t2原外层退出码未交，UNKNOWN；源码成功状态返回2是代码语义，不代替真实rc原件",
+    "contract_invariants": "owner/PM/code/asset无变化来自本次runner收尾结果，非本次独立node RPC重复查询；不扩大独立证据范围",
+    "native_load": "独立作者称_load通过但无单列命令原件；根只复核11行hash链/费用，T1J14:52已独立_load PASS事实另引用",
+    "raw_rpc_bytes": "保存的响应为JSON序列化（tx白名单），saved SHA逐项核；raw transport SHA未有原字节不能冒称原传输字节可复算"
+  },
+  "new_rpc_by_c2": 0,
+  "new_production_actions": 0
+}

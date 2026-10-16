@@ -1,0 +1,130 @@
+{
+  "task": "T497",
+  "timestamp_utc": "2026-10-16T14:55:58.922580+00:00",
+  "verdict": "PASS",
+  "categories": {
+    "expected_early_revert": {
+      "status": "PASS",
+      "receipt_status": 0,
+      "logs_count": 0,
+      "revert_reason": "BAD_LEG_COUNT",
+      "runner_status": "EXPECTED_REVERT_SETTLED",
+      "early_smoke_exit_code_fact": 2,
+      "t2_command_rc": "UNKNOWN (no original t2 wrapper recorded, code fact is 2 for EXPECTED_REVERT_SETTLED)",
+      "details": "Receipt status 0x0 with empty logs ([]), matching BAD_LEG_COUNT simulation."
+    },
+    "gas_and_caps": {
+      "status": "PASS",
+      "gas_used": 32779,
+      "effective_gas_price_wei": 20304000,
+      "gas_used_for_l1": 0,
+      "actual_fee_wei": 665544816000,
+      "smoke_cost_cap_wei": 30000000000000,
+      "smoke_cost_cap_usage_pct": 2.2185,
+      "envelope_cost_cap_wei": 2000000000000000,
+      "native_floor_wei": 400000000000000,
+      "balance_after_wei": 1797424455911195,
+      "details": "Actual fee 665,544,816,000 wei is well within 3e13 cap (2.22%). L1 gas is 0 and already included in gasUsed."
+    },
+    "confirmations_and_block_binding": {
+      "status": "PASS",
+      "receipt_block_number": 90160518,
+      "receipt_block_hash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+      "tx_block_hash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+      "header_block_hash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+      "block_hash_strictly_bound": true,
+      "current_head": 90164430,
+      "confirmations": 3912,
+      "required_confirmations": 15,
+      "details": "Confirmed across 3,900+ blocks (>= 15 required). Header, tx, and receipt bind to identical blockHash."
+    },
+    "tx_parameters_and_safety": {
+      "status": "PASS",
+      "tx_hash": "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf",
+      "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "expected_from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "expected_to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "nonce": 319,
+      "expected_nonce": 319,
+      "value_wei": 0,
+      "chain_id": 4663,
+      "expected_chain_id": 4663,
+      "calldata_sha256": "486998bee1f232ceb4490da85c9c7012c38426f7b1f51659db42b5357b775edb",
+      "expected_calldata_sha256": "486998bee1f232ceb4490da85c9c7012c38426f7b1f51659db42b5357b775edb",
+      "whitelist_sanitized": true,
+      "signed_bytes_recorded": false,
+      "details": "All tx parameters strictly verified. R/S/V stripped on disk per safety whitelist."
+    },
+    "balance_delta_and_accounting": {
+      "status": "PASS",
+      "baseline_balance_wei": 1798090000727195,
+      "latest_balance_wei": 1797424455911195,
+      "delta_balance_wei": 665544816000,
+      "receipt_fee_wei": 665544816000,
+      "strictly_equal": true,
+      "nonce_latest": 320,
+      "nonce_pending": 320,
+      "expected_nonce_after": 320,
+      "historical_blocks_query": "HISTORICAL_PRUNED (Nitro full node state pruning past ~128-256 blocks; baseline snapshot used)",
+      "details": "Delta baseline - latest exactly equals actual fee (665,544,816,000 wei) with 0 wei error."
+    },
+    "ledger_closeout": {
+      "status": "PASS",
+      "ledger_file": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+      "total_events": 11,
+      "prefix_9_sha256": "1094b19c3dc96e9707f36b4008859c69ad7abf5b835d79563466618cc58546a2",
+      "expected_prefix_9_sha256": "1094b19c3dc96e9707f36b4008859c69ad7abf5b835d79563466618cc58546a2",
+      "reserve_event": {
+        "seq": 9,
+        "reservation_id": "rh-smoke-0eb094be53b348dcb86799d776324f35",
+        "nonce": 319,
+        "max_cost_wei": 9587448000000,
+        "stage": "smoke"
+      },
+      "settle_event": {
+        "seq": 10,
+        "reservation_id": "rh-smoke-0eb094be53b348dcb86799d776324f35",
+        "tx_hash": "0x9c9d30546c070583f5819cf2c942d00a60305076f00f0fa496a2fce0c65798bf",
+        "reverted": true,
+        "gas_used": 32779,
+        "effective_gas_price_wei": 20304000,
+        "actual_fee_wei": 665544816000,
+        "receipt_block_number": 90160518,
+        "receipt_block_hash": "0x460a3036795191ada207806c25abe6fed790a285b7dac1431111a15047b711d8",
+        "nonce_after": 320
+      },
+      "native_wei_load_verified": true,
+      "cumulative_spent_wei": 70810646466000,
+      "pending_reservations": 0,
+      "unknown": false,
+      "details": "NativeWeiLedger._load() executed cleanly with zero pending reservations and valid cryptographic event chain."
+    },
+    "contract_invariants": {
+      "status": "PASS",
+      "contract_address": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+      "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "expected_runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "pending_owner": "0x0000000000000000000000000000000000000000",
+      "pool_manager": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+      "paused": false,
+      "locked": 1,
+      "details": "Contract runtime code, owner, PM, and reentrancy/pause states completely unchanged."
+    },
+    "submit_rtt": {
+      "status": "PASS",
+      "rtt_http_ms": 107.59,
+      "rtt_accepted_ms": 113.39,
+      "endpoint": "https://rpc.mainnet.chain.robinhood.com",
+      "details": "RTT strictly extracted from submit-audit.jsonl without synthetic probing."
+    }
+  },
+  "file_hashes": {
+    "rh-native-wei-ledger.jsonl": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "submit-audit.jsonl": "c97e96bf398efd859a577702b0de3eb992e0aa336e3eea4a27ec3f5eb4f1d57b",
+    "final-sign-gate.json": "4c172742b4cbe4f4f3c8edc93842aacf5d08bcfcf09c048af84b2446ee9af76b",
+    "readonly-result.json": "9cc712228b6d2f7ed4ec8fe11d17e361306c812287c971a0663947c741bb8417",
+    "pre-sign-proof": "9f1ee69d52712c7b82bdcd286be9540fe4e0cf01cc83ed09a817c8dff9a48e62"
+  }
+}

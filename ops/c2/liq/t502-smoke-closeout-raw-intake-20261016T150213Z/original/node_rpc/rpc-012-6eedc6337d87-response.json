@@ -1,0 +1,8 @@
+{
+  "jsonrpc": "2.0",
+  "id": 12,
+  "error": {
+    "code": -32000,
+    "message": "historical state 6c43faba3bd02b3651c64e3236e6eaa683e1bc0c694f5be7dbfcc8bfbdfd7f03 is not available"
+  }
+}

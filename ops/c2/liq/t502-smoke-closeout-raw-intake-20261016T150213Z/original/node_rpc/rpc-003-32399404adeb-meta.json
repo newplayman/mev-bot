@@ -1,0 +1,17 @@
+{
+  "sequence": 3,
+  "uuid": "32399404adeb",
+  "method": "eth_getBlockByNumber",
+  "params": [
+    "latest",
+    false
+  ],
+  "http_status": 200,
+  "started_utc": "2026-10-16T14:53:34.436621+00:00",
+  "ended_utc": "2026-10-16T14:53:34.914252+00:00",
+  "duration_ms": 477.611780166626,
+  "request_sha256": "3076210180c24571480916cd84876e54395c3cfe807c592866b2d95c40fe2285",
+  "raw_response_sha256": "18a1e3e5ebb2a1fc6f50e56621d45e841a0ebe0c66df6559940dacd03b908536",
+  "saved_response_sha256": "0c521a635c73740f284f33291bb77943fdd4b90adf1e5d759fd45e45033d4511",
+  "sanitized_whitelist": false
+}

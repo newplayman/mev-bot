@@ -1,0 +1,10 @@
+{
+  "original_narrative_eth_wrong": "原叙述0.0006655 ETH错误；665544816000 wei = 6.65544816E-7 ETH",
+  "original_narrative_latest_balance_wrong": "报告写1798023446245595，原RPC/JSON实值1797424455911195",
+  "original_narrative_hashes_wrong": "原报告submit-audit/final-sign/result SHA有误，实际SHA另列",
+  "gas_l1_unit": "gasUsedForL1=0来自回执0x0，单位gas units，不是wei；费用仍只gasUsed*effectiveGasPrice",
+  "command_rc": "本次t2原外层退出码未交，UNKNOWN；源码成功状态返回2是代码语义，不代替真实rc原件",
+  "contract_invariants": "owner/PM/code/asset无变化来自本次runner收尾结果，非本次独立node RPC重复查询；不扩大独立证据范围",
+  "native_load": "独立作者称_load通过但无单列命令原件；根只复核11行hash链/费用，T1J14:52已独立_load PASS事实另引用",
+  "raw_rpc_bytes": "保存的响应为JSON序列化（tx白名单），saved SHA逐项核；raw transport SHA未有原字节不能冒称原传输字节可复算"
+}

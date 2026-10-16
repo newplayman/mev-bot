@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "method": "eth_getBalance",
+  "params": [
+    "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+    "0x55fbd85"
+  ],
+  "id": 12
+}
