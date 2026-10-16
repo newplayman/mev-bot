@@ -57,3 +57,5 @@ T287：T286最终portable组件已根验收，checker2d926809…/两stage20源28
 T290（01:56Z实核）：新机HB age42041.5s/cursor52642151/gaps9；U26D599177活/cursor写入新但HB age7590.9s、cursor52658007距自报head1421。均不满足30s/3块；真实链头UNKNOWN_NO_RPC。实时源仍BLOCKED，不能将历史data_fresh=true/包验证PASS当LIVE资格；不重启不换源。
 
 T292：T289部分保留23局部测试/23源清单；首轮书面角色/未来时间戳与“schema值不同”概括已拒。T293末轮非作者补真实gen→S0→sender合同trace及实际audit driver，当前不可按别名映射直接写钱码或部署，正式发布/实时输入/全路径仍闭。T288只计划未落五产物，T291同任务第二质量轮已派，缺证仍UNKNOWN。
+
+T294：T291矩阵268/268字段核同，独立计30市场/25oracle/12proxy/12aggregator/59非零feed出现；四抽样2条伪错数字拒。两轮agy未全过，T295按v3升luna xhigh作者材料首轮修正确raw样本与补证上界；不第三轮B独审。原请求草案不可执行，当前epoch/round/新鲜源仍UNKNOWN，不因此开LIVE或抓RPC。

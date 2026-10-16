@@ -465,3 +465,7 @@
 - T289 [PARTIAL-23-TESTS-SOURCE-ACCEPT-REJECT-REPORT] / T292 [ESCALATE] 2026-10-16T02:03:38.750914+00:00 82853实404s；根23源SHA/4exit保留，角色/未来时戳/泛化schema判词不采。T293同B档1/model=gemini-3.8-flash/effort=high/第2且最后次，只真实合同trace+可复跑driver/修书面，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t293-t2-final-review-r2-p9689rix，实际PID另记。
 
 - T293 [IN-PROGRESS-FINAL-B-REVIEW] 2026-10-16T02:04:14.195857+00:00 实89986/retained19864/1200s双wake，model=gemini-3.8-flash effort=high/同任务第2且最后质量轮；不改业务/0RPC；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t293-t2-final-review-r2-p9689rix。T291另原任务仍在跑，不空等。
+
+- T291 [PARTIAL-MATRIX-ACCEPT-SAMPLES-WINDOW-REJECT] / T294 [ESCALATE-TIER2] 2026-10-16T02:13:47.143751+00:00 87516实458s，30/25/12/12/59矩阵实核；两原raw解码数字错/请求上界拒；T295同材料作者任务档2/model=gpt-6-luna/effort=xhigh/第1次，非第三B/C审，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t295-epoch-round-tier2-07xi5h2o，实际PID后记。
+
+- T295 [IN-PROGRESS-TIER2-ATTEMPT1] 2026-10-16T02:14:44.995316+00:00 实际97629/retained15926/1200s，model=gpt-6-luna effort=xhigh头实核；exit_code/status兼容双wake；0业务改/网络/生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t295-epoch-round-tier2-07xi5h2o。
