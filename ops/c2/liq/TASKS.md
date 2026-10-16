@@ -3005,3 +3005,6 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T651(T650续作) | 全部当前5缺项直接内嵌，待9233自然退后同作者实际resume | sol/high原session01a146e1；guard11888非模型 | 2026-10-16T23:22:51.936078+00:00 | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t651-t650-merged-capacity-linux-c4-clock-same-author-20261016T232251Z；speca4dc852b，纠正100MB已解错误、修64M资源门/真规模+Linux+C4+顺序+wall/mono；0生产 |
 
 | T652 | 排队：T640自然退出后同作者三项定向修复 | gpt-6.1-sol high 同session；守护14146非模型 | 20261016T232625Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t652-t640-exit-output-network-carry-same-author-20261016T232625Z；spec 484488119578cf58577ba06a7128e31925d2932540495eeb32cd4fbbe567dbbc；0RPC/生产 |
+
+| T652 | SUPERSEDED_BEFORE_MODEL_START：无dispatch，守护14146已正常停止 | 原sol续作未启动，改T653 | 20261016T232749Z | 原件保留 |
+| T653 | 排队：T640自然退出冻结后三项定向小补丁 | 新gpt-6-luna high；非模型守护15056 | 20261016T232749Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z；spec d62b8e82b780ff62605e3482d4019c65116021d71ad3801cd6633b5e8f9ee262；后续根级逐SHA审 |
