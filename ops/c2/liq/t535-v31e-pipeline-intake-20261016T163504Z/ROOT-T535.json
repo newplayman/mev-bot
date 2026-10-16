@@ -1,0 +1,14 @@
+{
+  "baseline_json_parse_and_hash": {
+    "BASELINE-RECEIPT.json": "1f75f04a2a22b97a7549d5d6b4d861d35e60c64c44655364322abf89c6b6ab4a",
+    "BASELINE-RECEIPT-ADDENDUM-001.json": "b2b007dd73533fd5bf5fbc47e43b4189f1b6fbcb90ac1e8e998e86e737e3f6e1",
+    "BASELINE-RECEIPT-ADDENDUM-002.json": "541bda0ab1ad67e0581b38fdbceb051d84a3c157fa7927bcc4e6105af14101dd",
+    "BASELINE-RECEIPT-ADDENDUM-003.json": "a9b0eff0d4be67ecce87d3ee0bbbd5c0c9abf17bf2d850ac9c3294b010853644"
+  },
+  "author_report_sha256": "b643ffe5bc83d0be7955297f8056cd817dae7f09fe8df3e55081d55c8214abc0",
+  "root_verification_scope": "four receipts and source/build script fragments; full 255 and 587 checks are author command outputs, not root rerun",
+  "implementation_not_delivered": true,
+  "cache_path_exists": true,
+  "prior_spec_authorizes_controlled_mac_pipeline": true,
+  "production_actions": false
+}

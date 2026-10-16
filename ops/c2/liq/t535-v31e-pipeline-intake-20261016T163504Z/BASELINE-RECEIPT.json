@@ -1,0 +1,121 @@
+{
+  "task": "T525",
+  "title": "v3.1e minimal real-time unsigned calldata channel unfreeze",
+  "captured_utc": "2026-10-16T16:26:19Z",
+  "authorization": "T1J16:11 ARTcd632019; user narrowed scope to final would-send unsigned calldata fields only; no signing, submission, money primitives, production changes, feed, or child delegation.",
+  "status": "PRE_CHANGE_BASELINE_VERIFIED_SOURCE_PIN_MATCH_BUILD_CHAIN_UNAVAILABLE",
+  "evidence_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z",
+  "unique_run_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z/prechange-baseline-lcw1m6kf",
+  "frozen_v31d": {
+    "amd_root_read_only": "/data2/liq-g2-stagec-v31-universe-20261016T0324Z",
+    "handoff_path": "/data2/liq-g2-stagec-v31-universe-20261016T0324Z/HANDOFF-V3.1d-CN.md",
+    "handoff_sha256": "0c2e799514355491f30db31b7770c740f08953cdb71070c0d223b8a72e41d4df",
+    "amd_source_manifest": "out/SHA-v31d-final-src.txt",
+    "amd_source_manifest_sha256": "4e3584d6105809f04724eae098657f152895113974f2e8a4366f049d3c5f5446",
+    "amd_source_manifest_entries_verified": 587,
+    "amd_source_manifest_sha256_check_rc": 0,
+    "package_source_pin": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-v31-universe-20261016T0355Z/SRC-SHA256-Mac-v31d.txt",
+    "package_source_pin_sha256": "25b75ebce129ed642ed06510d20d52d72302afc0904ceecf4929485d80d74f4b",
+    "package_source_pin_entries_verified": 255,
+    "amd_vs_package_source_pin": {
+      "common_entries": 255,
+      "hash_mismatches": 0,
+      "package_pin_entries_missing_from_amd": 0,
+      "amd_entries_outside_package_pin": 332,
+      "extra_entries_under_active_cargo_crate_roots": 0,
+      "extra_entries_scope": "outside rh_preexec, rh_core, rh_hotpath, rh_quote, rh_discovery, and rust_fastpath crate roots; includes auxiliary manifests, fixtures, scripts, and support files"
+    },
+    "encoder": {
+      "path": "src-copy/worktree/rh_preexec/src/g2_calldata.rs",
+      "sha256": "fa94e00f53e306afc537c51bb71c899b8c138cf071b18a78f2764fbb560d4224"
+    },
+    "unchanged_money_primitive": {
+      "path": "src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs",
+      "sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14"
+    },
+    "crate_manifest": {
+      "path": "src-copy/worktree/rh_preexec/Cargo.toml",
+      "sha256": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf"
+    },
+    "crate_lock": {
+      "path": "src-copy/worktree/rh_preexec/Cargo.lock",
+      "sha256": "8ae6f7c6f3c88a889e44eae0c2935ce7374b4a653bdae332d4f6b860e0b65e7"
+    },
+    "accepted_aarch64_package": {
+      "path": "deliver/g2-live-shadow-pkg-aarch64-v31d-20261016T0945Z",
+      "sha256sums_file_sha256": "12661501e82bc97a9b1940f395cca4fa053ebdf0edec3f74efb2d30f1ec1f263",
+      "internal_sha256sum_check": "6/6 OK",
+      "binary_sha256": "4b8eee4d4e14ca524ac8cc3312e198bb5e3fe3cc2d4c2db3dbcb5a2db3ee1ef2"
+    },
+    "artifact_manifest": {
+      "path": "out/SHA-v31d-artifacts.txt",
+      "sha256": "86fa4cff8f5c2c10226bb55bb5569d3acccaa14a55ae1535d6bdd60b45ad6f5b",
+      "sha256_check_rc": 0
+    }
+  },
+  "accepted_package_build_record": {
+    "profile": "release (optimized)",
+    "command": "cargo -Z build-std=std,panic_abort build --release --locked --offline -j2 --target aarch64-unknown-linux-musl --bin g2-live-shadow",
+    "environment": "RUSTC_BOOTSTRAP=1; CARGO_NET_OFFLINE=true; CARGO_PROFILE_RELEASE_PANIC=abort; Zig static musl cross-link",
+    "recorded_toolchain_versions": {
+      "rustc": "1.93.0 (254b59607 2026-01-19) Homebrew; LLVM 21.1.8",
+      "cargo": "1.93.0 Homebrew",
+      "zig": "0.17.0"
+    },
+    "record_files": {
+      "build_log": {
+        "path": "build.log.v31d",
+        "sha256": "16cbb4a7ea0fc5196dbeefd417b6a31701a412894f737f18f5819e4b94c96505"
+      },
+      "build_script": {
+        "path": "build.sh",
+        "sha256": "d1e48b7a67869878060a64c8ad2032f9c6f3bf93d9fc8c219efc253730ff544f"
+      },
+      "zig_cc_wrapper": {
+        "path": "zig-cc.sh",
+        "sha256": "c0ef2dc0e1c005f96b8272cab96e342edfa76684676f68caf308d1fd0015628e"
+      },
+      "zig_ar_wrapper": {
+        "path": "zig-ar.sh",
+        "sha256": "1ab1be907d8c66536a0b973be6648593b4f884fe04f22b71d48b424cf6cfdc2e"
+      },
+      "linker_wrapper": {
+        "path": "r040-zig-linker.sh",
+        "sha256": "786306d1eaaf49154ec8f102e5ce2596d3e047f73a53f15bcdcd171050f2532c"
+      }
+    },
+    "historical_compiler_binary_sha256": "not present in accepted original build record; not inferred from current binaries",
+    "current_mac_tool_binary_sha256_remeasurement_only": {
+      "rustc": "71703972d3f93e4325cd4b69f873b770f2ec3c62033f7d4b4988870c05e1fa7c",
+      "cargo": "4d380ffb3c87456f132fb52a50f11880553e7aa8968fd5c4daf396a9a4a5c984",
+      "zig": "9fb480d3398506f5e2bef77f175766a8de0ee191dbdfbfb0c117a1150f141c91"
+    }
+  },
+  "amd_build_preflight": {
+    "host": "d3-111-claude",
+    "architecture": "x86_64",
+    "active_rustup_toolchain": "stable-x86_64-unknown-linux-gnu",
+    "rustc_path": "/home/d3/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/rustc",
+    "rustc_sha256": "bff349e72704ff70bc08a234a3847338e797065bbedde5e556808bc87b7bf7c6",
+    "cargo_path": "/home/d3/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/bin/cargo",
+    "cargo_sha256": "841072d1d92f9e841d9ba5b0814182a0adf064acf4527cd120967b7bc49dcb66",
+    "installed_rust_targets": [
+      "x86_64-unknown-linux-gnu"
+    ],
+    "zig": "not found in PATH or checked standard locations",
+    "cargo_zigbuild": "not found",
+    "aarch64_linux_musl_gcc": "not found",
+    "data2_toolchain_cache_roots_matching_rust_zig_musl_cross": [],
+    "result": "No usable cached aarch64 musl plus zig cross toolchain located; no download or alternate-host build attempted."
+  },
+  "actions_taken": {
+    "source_modified": false,
+    "old_v31d_root_modified": false,
+    "build_started": false,
+    "tests_run": false,
+    "network_feed_rpc_or_production_connection": false,
+    "signing_sending_or_production_write": false,
+    "delegated_child_model": false
+  },
+  "decision": "Stop before source edits and release build under the explicit cache-first constraint. Continue after the existing AMD R044A Zig/musl cache path is identified, or a separate ruling authorizes the documented controlled Mac pipeline with its shared external target."
+}

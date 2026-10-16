@@ -1,0 +1,18 @@
+{
+  "type": "append_only_final_correction",
+  "correction_id": "T525-BASELINE-003",
+  "created_utc": "2026-10-16T16:29:20Z",
+  "base_receipt_sha256": "1f75f04a2a22b97a7549d5d6b4d861d35e60c64c44655364322abf89c6b6ab4a",
+  "prior_addendum_sha256": {
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z/prechange-baseline-lcw1m6kf/BASELINE-RECEIPT-ADDENDUM-001.json": "b2b007dd73533fd5bf5fbc47e43b4189f1b6fbcb90ac1e8e998e86e737e3f6e1",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z/prechange-baseline-lcw1m6kf/BASELINE-RECEIPT-ADDENDUM-002.json": "541bda0ab1ad67e0581b38fdbceb051d84a3c157fa7927bcc4e6105af14101dd"
+  },
+  "authoritative_cargo_lock_sha256": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140",
+  "verification_output": "Direct remote sha256sum and matching out/SHA-v31d-final-src.txt:387 both report 8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140.",
+  "timestamp_correction": {
+    "addendum_002_created_utc_placeholder": "__UTC__",
+    "report_timestamp_placeholder": "__TIMESTAMP__",
+    "actual_utc": "2026-10-16T16:29:20Z"
+  },
+  "preservation": "BASELINE-RECEIPT.json and addenda 001-002 are retained unchanged. This record is authoritative for the Cargo.lock SHA and the timestamp metadata."
+}

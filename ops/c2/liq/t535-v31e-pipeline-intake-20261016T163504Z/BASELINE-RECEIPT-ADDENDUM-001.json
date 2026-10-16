@@ -1,0 +1,33 @@
+{
+  "type": "append_only_correction",
+  "correction_id": "T525-BASELINE-001",
+  "created_utc": "2026-10-16T16:26:19Z",
+  "applies_to": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z/prechange-baseline-lcw1m6kf/BASELINE-RECEIPT.json",
+  "applies_to_sha256": "1f75f04a2a22b97a7549d5d6b4d861d35e60c64c44655364322abf89c6b6ab4a",
+  "corrections": [
+    {
+      "json_pointer": "/frozen_v31d/crate_lock/sha256",
+      "value_in_immutable_receipt": "8ae6f7c6f3c88a889e44eae0c2935ce7374b4a653bdae332d4f6b860e0b65e7",
+      "verified_value": "8ae6f7c6f3c88a889e44e0c2935ce7374b4a653bdae332d4f6b860e0b65e7",
+      "verification": "sha256sum of /data2/liq-g2-stagec-v31-universe-20261016T0324Z/src-copy/worktree/rh_preexec/Cargo.lock"
+    },
+    {
+      "json_pointer": "/amd_build_preflight/data2_toolchain_cache_roots_matching_rust_zig_musl_cross",
+      "value_in_immutable_receipt": [],
+      "verified_value": {
+        "data2_top_level_names_matching_rust_zig_musl_cross": [
+          "cgen-t371-real-revm-cache-tier2-c6hb7i31",
+          "liq-crossblock-independent-20261015T230026Z",
+          "liq-exec-cache-subset-20261015T155953Z.tar",
+          "liq-g2-crossblock-20261015T224409Z",
+          "liq-g2-crossblock-CURRENT-ROOT.txt",
+          "liq-g2-crossblock-independent-20261015T230026Z-w"
+        ],
+        "candidate_directory_and_archive_filename_search_for_zig_cargo_zigbuild_aarch64_musl_gcc_or_wrappers": "no matches in the four listed candidate directories or the listed archive"
+      },
+      "verification": "Targeted filename-only checks of the exact candidate paths; no archive extraction or installation."
+    }
+  ],
+  "no_overwrite": true,
+  "note": "The original receipt is retained unchanged. Use this addendum for the corrected Cargo.lock SHA and the qualified cache search result."
+}

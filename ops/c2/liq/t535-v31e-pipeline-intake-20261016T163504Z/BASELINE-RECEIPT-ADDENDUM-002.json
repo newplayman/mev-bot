@@ -1,0 +1,15 @@
+{
+  "type": "append_only_correction_to_addendum",
+  "correction_id": "T525-BASELINE-002",
+  "created_utc": "__UTC__",
+  "applies_to": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z/prechange-baseline-lcw1m6kf/BASELINE-RECEIPT.json",
+  "base_receipt_sha256": "1f75f04a2a22b97a7549d5d6b4d861d35e60c64c44655364322abf89c6b6ab4a",
+  "prior_addendum": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/evidence-t525-20261016T161741Z/prechange-baseline-lcw1m6kf/BASELINE-RECEIPT-ADDENDUM-001.json",
+  "prior_addendum_sha256": "b2b007dd73533fd5bf5fbc47e43b4189f1b6fbcb90ac1e8e998e86e737e3f6e1",
+  "correction": {
+    "json_pointer": "/frozen_v31d/crate_lock/sha256",
+    "verified_value": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140",
+    "verification": "Direct remote sha256sum of the frozen rh_preexec/Cargo.lock and matching line 387 in out/SHA-v31d-final-src.txt; both outputs identical."
+  },
+  "reason": "The value entered in the immutable base receipt and first correction addendum was mis-transcribed. Both originals remain unchanged; this addendum is authoritative for the Cargo.lock SHA."
+}

@@ -1,0 +1,18 @@
+{
+  "task": "T535",
+  "business_task": "v31e minimal unsigned record via already authorized cached Mac cross pipeline",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "same author scope/site clarification, not quality fail",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t535-20261016T163504Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t535-v31e-existing-mac-pipeline-20261016T163504Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T535-V31E-EXISTING-MAC-PIPELINE-20261016T163504Z.md",
+  "spec_sha256": "83373e1f07b2cb832ed8048521969eef43d052008d48f62e0d3694132e5866fa",
+  "resume_uuid": "01a14581-5449-7893-a54c-5565e43091a4",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t535-v31e-existing-mac-pipeline-20261016T163504Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 14888,
+  "start_utc": "2026-10-16T16:35:04.945819+00:00"
+}
