@@ -1,0 +1,37 @@
+{
+  "target_dir": ".",
+  "total_files_scanned": 6,
+  "all_passed": true,
+  "details": [
+    {
+      "file": "generate_delivery_artifacts.py",
+      "forbidden_calls": [],
+      "forbidden_patterns": [],
+      "passed": true
+    },
+    {
+      "file": "recover_t364_ledger.py",
+      "forbidden_calls": [],
+      "forbidden_patterns": [],
+      "passed": true
+    },
+    {
+      "file": "safe_tax_collector.py",
+      "forbidden_calls": [],
+      "forbidden_patterns": [],
+      "passed": true
+    },
+    {
+      "file": "test_safe_tax_collector.py",
+      "forbidden_calls": [],
+      "forbidden_patterns": [],
+      "passed": true
+    },
+    {
+      "file": "verify_sample_hashes.py",
+      "forbidden_calls": [],
+      "forbidden_patterns": [],
+      "passed": true
+    }
+  ]
+}

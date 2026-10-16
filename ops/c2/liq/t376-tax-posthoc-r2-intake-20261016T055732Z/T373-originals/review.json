@@ -1,0 +1,60 @@
+{
+  "task": "T373",
+  "title": "TAX-PROOF Directed R2 Tax Verification & Safety Hardening",
+  "author": "R2",
+  "reviewer": "author selfcheck (non-independent review)",
+  "model_pid_from_dispatch": 77708,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "production_acceptance": false,
+  "production_verdict": "REJECT_PRODUCTION_RELEASE",
+  "root_cause_fixes": [
+    {
+      "issue": "g_seq restart & static filename overwrite",
+      "fix": "Exclusive file creation os.O_EXCL with pid+seq+sha unique names"
+    },
+    {
+      "issue": "Truncated params_summary without raw req bytes",
+      "fix": "Full raw request bytes saved and hashed per call"
+    },
+    {
+      "issue": "urlopen default proxy and redirect",
+      "fix": "Custom opener forbidding redirect and clearing proxy"
+    },
+    {
+      "issue": "Fallback 0 on error / empty data",
+      "fix": "Strict status==0x1 and 32B checks, throwing on UNKNOWN/DEGENERATE"
+    },
+    {
+      "issue": "Single health check without recovery",
+      "fix": "Continuous 2-consecutive pass health guard with 60s retry and 15min abort"
+    },
+    {
+      "issue": "Mock helpers instead of runner",
+      "fix": "Full test suite covering bad id, empty, error, oversize, redirect, overwrite"
+    },
+    {
+      "issue": "Selfcheck mislabeled as independent review",
+      "fix": "Formally categorized as author selfcheck; production release rejected"
+    }
+  ],
+  "metrics": {
+    "recovered_t364_ledger_records": 42,
+    "recovered_t364_sha_mismatches": 0,
+    "recovered_t364_overwritten_seqs": 21,
+    "safety_counterexample_tests_passed": "10/10",
+    "independent_sample_checks_passed": "5/5",
+    "historical_cases_tested": 3,
+    "historical_cases_succeeded": 2,
+    "case_1_tin_loss": 0,
+    "case_1_mid_loss": 0,
+    "case_1_profit_wei": 263253297857423,
+    "case_2_tin_loss": 0,
+    "case_2_mid_loss": 0,
+    "case_2_profit_wei": 955229201089825,
+    "case_3_revert_reason": "EMPTY_REVERT_DATA(0x)",
+    "tokens_covered_count": 3,
+    "tokens_untested_count": 136,
+    "total_universe_tokens": 139
+  }
+}

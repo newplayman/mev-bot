@@ -546,3 +546,7 @@
 - 2026-10-16T05:44:36.886117+00:00 T370–374：v31b新短根包与资源预检已就绪，布局high72783仍待验、不起跑；TAX/POST定向R2 high77708/77701，D luna69406并行。已知4在跑，原税2成功仅数据组件，验证器未ready，0真实签发。
 
 - 2026-10-16T05:55:05.442444+00:00 T375 v31b真链预检BLOCKED：33V2过，12V3中3槽偏1回滚；根同N4池19RPC复现，未起跑，报一级转现作者。D与TAX/POSTHOC继续。
+
+- 2026-10-16T06:00:10.726516+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 45695, "routes": 411084, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 411080, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 182702, "transferFrom reverted": 182696, "UniswapV2: K": 45676, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 2026-10-16T06:01:01.232286+00:00 T376–378：布局阻断一级采信转v31c；TAX部分数据留存/POST入口拒，按v3升luna91894/91895。D69406仍途，0签发。

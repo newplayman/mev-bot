@@ -1,0 +1,859 @@
+{
+  "pins": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/evidence-directed-r2-20261016T054054Z/T373/dispatch.json",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T373-DIRECTED-R2-20261016T054054Z.md",
+      "match": true
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z/requests.jsonl",
+      "match": true
+    },
+    {
+      "path": "command_records.json",
+      "match": true
+    },
+    {
+      "path": "forbidden_scan.json",
+      "match": false
+    },
+    {
+      "path": "generate_delivery_artifacts.py",
+      "match": true
+    },
+    {
+      "path": "independent_verification_samples.json",
+      "match": true
+    },
+    {
+      "path": "recover_t364_ledger.py",
+      "match": true
+    },
+    {
+      "path": "requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "review.json",
+      "match": true
+    },
+    {
+      "path": "safe_tax_collector.py",
+      "match": true
+    },
+    {
+      "path": "scan_forbidden_calls.py",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_audit.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_manifest.json",
+      "match": true
+    },
+    {
+      "path": "tax_proof_summary.json",
+      "match": true
+    },
+    {
+      "path": "test_safe_tax_collector.py",
+      "match": true
+    },
+    {
+      "path": "test_suite_report.json",
+      "match": true
+    },
+    {
+      "path": "token_matrix.json",
+      "match": true
+    },
+    {
+      "path": "verify_sample_hashes.py",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t5/requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t5/raw_requests/req_83410_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t5/raw_requests/req_83923_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t5/raw_responses/resp_83410_00001_c083f9dfc7.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t5/raw_responses/resp_83923_00001_c083f9dfc7.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t3/requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t3/raw_requests/req_83410_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t3/raw_requests/req_83923_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t3/raw_responses/resp_83410_00001_6a4b7259aa.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t3/raw_responses/resp_83923_00001_6a4b7259aa.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t4/requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t4/raw_requests/req_83410_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t4/raw_requests/req_83923_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t4/raw_responses/resp_83410_00001_e3b0c44298.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t4/raw_responses/resp_83923_00001_e3b0c44298.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t6/requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t6/raw_requests/req_83410_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t6/raw_requests/req_83923_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t6/raw_responses/resp_83410_00001_6628baec71.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t6/raw_responses/resp_83923_00001_6628baec71.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t8/raw_requests/req_83410_00001_dummy.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t8/raw_requests/req_83923_00001_dummy.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83410_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00002_6e32966af6.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00003_3bd0fa832e.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00004_b52d2e5893.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00005_fa397a3623.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00006_62de2a9d24.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_requests/req_83923_00007_fbca9f5cfd.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83410_00001_cdc5cb521d.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00001_cdc5cb521d.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00002_d59f8b3549.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00003_7e717cbc72.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00004_7f6dba28a8.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00005_45e48b6550.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00006_8c9b3f5040.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t9/raw_responses/resp_83923_00007_ec4216fb0e.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t7/requests_ledger.jsonl",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t7/raw_requests/req_83410_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t7/raw_requests/req_83923_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t7/raw_responses/resp_83410_00001_e3b0c44298.json",
+      "match": true
+    },
+    {
+      "path": "test_run_artifacts/t7/raw_responses/resp_83923_00001_e3b0c44298.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00001_09fabe0af5.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00002_69f9bc993c.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00003_de972079fe.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00004_b7eb856907.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00005_93f3bda9eb.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00006_1002a044bd.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00007_831659ff80.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00008_bccc32c385.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00009_e2e9757979.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00010_a3641a80b0.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00011_bddaa79761.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00012_e0508d2270.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00013_6248362fe8.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00014_8e8ff6cf20.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00015_b90c854213.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00016_23076c0096.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00017_54209453b0.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00018_5ed9d9737b.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00019_5a1d0fc916.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00020_78ab4c02f3.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00021_7714615b10.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00022_aab3b86bc8.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00023_b75a81f06c.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00024_c8d2a900da.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00025_b509b97f83.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00026_95ec4ebe7f.json",
+      "match": true
+    },
+    {
+      "path": "raw_requests/req_1860077_00027_56c6d5b359.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line01_pid1727729_seq00001_1fb0f19b45.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line02_pid1727729_seq00002_a429b07415.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line03_pid1727729_seq00003_d99a756536.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line04_pid1727729_seq00004_5fc40d6a7c.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line05_pid1727729_seq00005_464b687fe4.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line06_pid1727729_seq00006_93a292db57.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line07_pid1727729_seq00007_27d0637812.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line08_pid1727729_seq00008_639ecfcc0f.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line09_pid1727729_seq00009_5a234fb78d.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line10_pid1727729_seq00010_7699fc94bd.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line11_pid1727729_seq00011_e2606f9aa3.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line12_pid1727729_seq00012_363de98c1e.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line13_pid1727729_seq00013_db5c7a450a.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line14_pid1727729_seq00014_00cc8de52b.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line15_pid1727729_seq00015_2b214e5bb6.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line16_pid1727729_seq00016_7461f09af8.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line17_pid1727729_seq00017_06ca892bca.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line18_pid1727729_seq00018_12871af223.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line19_pid1727729_seq00019_947b6f1ec9.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line20_pid1727729_seq00020_0afe5ff338.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line21_pid1727729_seq00021_2051382fce.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line22_pid1730183_seq00001_1fb0f19b45.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line23_pid1730183_seq00002_a429b07415.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line24_pid1730183_seq00003_c0e05fccf1.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line25_pid1730183_seq00004_5fc40d6a7c.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line26_pid1730183_seq00005_464b687fe4.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line27_pid1730183_seq00006_93a292db57.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line28_pid1730183_seq00007_27d0637812.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line29_pid1730183_seq00008_639ecfcc0f.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line30_pid1730183_seq00009_5a234fb78d.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line31_pid1730183_seq00010_7699fc94bd.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line32_pid1730183_seq00011_e2606f9aa3.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line33_pid1730183_seq00012_363de98c1e.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line34_pid1730183_seq00013_db5c7a450a.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line35_pid1730183_seq00014_00cc8de52b.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line36_pid1730183_seq00015_2b214e5bb6.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line37_pid1730183_seq00016_7461f09af8.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line38_pid1730183_seq00017_06ca892bca.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line39_pid1730183_seq00018_12871af223.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line40_pid1730183_seq00019_947b6f1ec9.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line41_pid1730183_seq00020_0afe5ff338.json",
+      "match": true
+    },
+    {
+      "path": "t364_recovered_raw/resp_line42_pid1730183_seq00021_2051382fce.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00001_1fb0f19b45.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00002_a429b07415.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00003_496ac4ec26.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00004_ac6b1334f4.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00005_1051b9c335.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00006_96e5e1ed03.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00007_1f2843c90c.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00008_fb6483c1a0.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00009_0357b6f775.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00010_b357edd0f7.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00011_83beb46fc0.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00012_171fc974ba.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00013_808377bd5d.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00014_d660e8c5ce.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00015_d6583e8c8d.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00016_3889ebb6ef.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00017_bb6dfbedea.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00018_8a18a1bda1.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00019_246584a601.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00020_607b797237.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00021_28806725cf.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00022_1457154c4b.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00023_5298438b17.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00024_5d412aee5f.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00025_e223d1ff60.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00026_558eb2a8c1.json",
+      "match": true
+    },
+    {
+      "path": "raw_responses/resp_1860077_00027_6b33c97139.json",
+      "match": true
+    }
+  ],
+  "ledger_checks": [
+    {
+      "seq": 1,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 2,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 3,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 4,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 5,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 6,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 7,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 8,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 9,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 10,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 11,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 12,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 13,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 14,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 15,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 16,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 17,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 18,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 19,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 20,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 21,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 22,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 23,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 24,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 25,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 26,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    },
+    {
+      "seq": 27,
+      "request_sha_match": true,
+      "response_sha_match": true,
+      "id_match": true
+    }
+  ],
+  "case_redecode": [
+    {
+      "case": "CASE_1_V3_V3",
+      "state_block": "0x5446361",
+      "status": "0x1",
+      "gas": 450360,
+      "balance_diffs": [
+        211025053499111183,
+        -525459917,
+        -211288306796968606,
+        525459917,
+        263253297857423,
+        0
+      ],
+      "summary_matches": true,
+      "runtime_match": true,
+      "holder_scope": "pool0/pool1/executor six positions; lender/owner balances absent; trace is captured but not consumed by tax decision"
+    },
+    {
+      "case": "CASE_2_V2_V3",
+      "state_block": "0x5451a48",
+      "status": "0x1",
+      "gas": 357907,
+      "balance_diffs": [
+        449735970480069620,
+        -1614945379391996562241,
+        -450691199681159445,
+        1614945379391996562241,
+        955229201089825,
+        0
+      ],
+      "summary_matches": true,
+      "runtime_match": true,
+      "holder_scope": "pool0/pool1/executor six positions; lender/owner balances absent; trace is captured but not consumed by tax decision"
+    },
+    {
+      "case": "CASE_3_REV_V3_V3",
+      "state_block": "0x54521c5",
+      "status": "0x0",
+      "gas": 97378,
+      "balance_diffs": null,
+      "summary_matches": true,
+      "runtime_match": true,
+      "holder_scope": "pool0/pool1/executor six positions; lender/owner balances absent; trace is captured but not consumed by tax decision"
+    }
+  ],
+  "production_release": false,
+  "findings": [
+    "One forbidden_scan.json differs from manifest; frozen manifest not amended.",
+    "command_records returncodes are preset by generate_delivery_artifacts.py, not subprocess originals.",
+    "Test suite is author selfcheck, not independent. Root did not rerun writing into frozen test paths.",
+    "Collector ignores failures when writing raw request/response (except pass); per-run counters and outcome files reusable, first128/64MiB constants unused, canonical end header absent.",
+    "All 139 token entries remain false; only three tokens historical LAB context, no token/pool override.",
+    "Loan lender and owner/other trace-recipient balances missing; transfer calls not reconciled by the decision."
+  ]
+}

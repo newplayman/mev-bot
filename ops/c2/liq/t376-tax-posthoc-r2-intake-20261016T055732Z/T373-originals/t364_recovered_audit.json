@@ -1,0 +1,274 @@
+{
+  "source_ledger": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t364-20261016T051623Z/evidence-20261016T051623Z/requests.jsonl",
+  "total_records_processed": 42,
+  "distinct_pids": [
+    1727729,
+    1730183
+  ],
+  "sha_mismatches": 0,
+  "id_mismatches": 0,
+  "duplicated_sequences_count": 21,
+  "duplicated_sequences_detail": {
+    "1": [
+      {
+        "pid": 1727729,
+        "line_no": 1,
+        "sha": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 22,
+        "sha": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3"
+      }
+    ],
+    "2": [
+      {
+        "pid": 1727729,
+        "line_no": 2,
+        "sha": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 23,
+        "sha": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149"
+      }
+    ],
+    "3": [
+      {
+        "pid": 1727729,
+        "line_no": 3,
+        "sha": "d99a756536e7f0dcb08b36a10c1ee612bf3786062e5ded46335f64f767570662"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 24,
+        "sha": "c0e05fccf19b24e8354fb5ac704fe8546fd09a13a0e37903b744788d3fd5b946"
+      }
+    ],
+    "4": [
+      {
+        "pid": 1727729,
+        "line_no": 4,
+        "sha": "5fc40d6a7cf1790622b80646710016d005ebd4a8ef8362d4d28a420b64ff0f2f"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 25,
+        "sha": "5fc40d6a7cf1790622b80646710016d005ebd4a8ef8362d4d28a420b64ff0f2f"
+      }
+    ],
+    "5": [
+      {
+        "pid": 1727729,
+        "line_no": 5,
+        "sha": "464b687fe4886b475df15ee7807f753e39ec936e49ccaef9b2d1c61c2193e29a"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 26,
+        "sha": "464b687fe4886b475df15ee7807f753e39ec936e49ccaef9b2d1c61c2193e29a"
+      }
+    ],
+    "6": [
+      {
+        "pid": 1727729,
+        "line_no": 6,
+        "sha": "93a292db579485943dd1bda3b4f51e8f63ff383cf39f1ff632d0de718edf8604"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 27,
+        "sha": "93a292db579485943dd1bda3b4f51e8f63ff383cf39f1ff632d0de718edf8604"
+      }
+    ],
+    "7": [
+      {
+        "pid": 1727729,
+        "line_no": 7,
+        "sha": "27d06378129896723dfafc8c3c22f2d9ec7b4b1709122021d34c6f5360c0f9b0"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 28,
+        "sha": "27d06378129896723dfafc8c3c22f2d9ec7b4b1709122021d34c6f5360c0f9b0"
+      }
+    ],
+    "8": [
+      {
+        "pid": 1727729,
+        "line_no": 8,
+        "sha": "639ecfcc0fa4287ffa42895326c7f9bb954c58bd97ecb68b8594519c3ba57238"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 29,
+        "sha": "639ecfcc0fa4287ffa42895326c7f9bb954c58bd97ecb68b8594519c3ba57238"
+      }
+    ],
+    "9": [
+      {
+        "pid": 1727729,
+        "line_no": 9,
+        "sha": "5a234fb78d179ff14e3c174060487ab2f5a643c086f031ae02d5fe06b0d45c0d"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 30,
+        "sha": "5a234fb78d179ff14e3c174060487ab2f5a643c086f031ae02d5fe06b0d45c0d"
+      }
+    ],
+    "10": [
+      {
+        "pid": 1727729,
+        "line_no": 10,
+        "sha": "7699fc94bd7a815e24b92cc559df18038b355694ffd4e3fd903e19918cdd04df"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 31,
+        "sha": "7699fc94bd7a815e24b92cc559df18038b355694ffd4e3fd903e19918cdd04df"
+      }
+    ],
+    "11": [
+      {
+        "pid": 1727729,
+        "line_no": 11,
+        "sha": "e2606f9aa380f1db107718c396e4d13fb9fc8c6f2d2822212d54781242a6de5f"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 32,
+        "sha": "e2606f9aa380f1db107718c396e4d13fb9fc8c6f2d2822212d54781242a6de5f"
+      }
+    ],
+    "12": [
+      {
+        "pid": 1727729,
+        "line_no": 12,
+        "sha": "363de98c1e2ce98bfb3493ed976884a09e971d7ee4a4297df6d86ed9cba498bf"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 33,
+        "sha": "363de98c1e2ce98bfb3493ed976884a09e971d7ee4a4297df6d86ed9cba498bf"
+      }
+    ],
+    "13": [
+      {
+        "pid": 1727729,
+        "line_no": 13,
+        "sha": "db5c7a450a5cc67abd8d3caadba538c2c4c49a9db028cf7332abe251d8a291b9"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 34,
+        "sha": "db5c7a450a5cc67abd8d3caadba538c2c4c49a9db028cf7332abe251d8a291b9"
+      }
+    ],
+    "14": [
+      {
+        "pid": 1727729,
+        "line_no": 14,
+        "sha": "00cc8de52bc28fc10dc79191e50a51c18c50d604eb9fe0093725f318b44bcf5c"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 35,
+        "sha": "00cc8de52bc28fc10dc79191e50a51c18c50d604eb9fe0093725f318b44bcf5c"
+      }
+    ],
+    "15": [
+      {
+        "pid": 1727729,
+        "line_no": 15,
+        "sha": "2b214e5bb6d551cde1ed758945cf1e97748301f1eaadb8de73f2f2f395ee326b"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 36,
+        "sha": "2b214e5bb6d551cde1ed758945cf1e97748301f1eaadb8de73f2f2f395ee326b"
+      }
+    ],
+    "16": [
+      {
+        "pid": 1727729,
+        "line_no": 16,
+        "sha": "7461f09af8818b47ecc23740ccd0586760b34c0f098b9424f5d1b363f851a9d1"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 37,
+        "sha": "7461f09af8818b47ecc23740ccd0586760b34c0f098b9424f5d1b363f851a9d1"
+      }
+    ],
+    "17": [
+      {
+        "pid": 1727729,
+        "line_no": 17,
+        "sha": "06ca892bcad9894617374587a7b7c646e203c498f663f58404cded9ce107002a"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 38,
+        "sha": "06ca892bcad9894617374587a7b7c646e203c498f663f58404cded9ce107002a"
+      }
+    ],
+    "18": [
+      {
+        "pid": 1727729,
+        "line_no": 18,
+        "sha": "12871af2239d03772511665772c430df6ee2c0c53748c16cdfa972e848c0c880"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 39,
+        "sha": "12871af2239d03772511665772c430df6ee2c0c53748c16cdfa972e848c0c880"
+      }
+    ],
+    "19": [
+      {
+        "pid": 1727729,
+        "line_no": 19,
+        "sha": "947b6f1ec9176d2f9988d463a76a369e3fe773eccb221d1d0d7cb3b44416ad26"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 40,
+        "sha": "947b6f1ec9176d2f9988d463a76a369e3fe773eccb221d1d0d7cb3b44416ad26"
+      }
+    ],
+    "20": [
+      {
+        "pid": 1727729,
+        "line_no": 20,
+        "sha": "0afe5ff3389fd70389e54358ad5b5730713b52a1413d61e065e5317a1dd072f4"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 41,
+        "sha": "0afe5ff3389fd70389e54358ad5b5730713b52a1413d61e065e5317a1dd072f4"
+      }
+    ],
+    "21": [
+      {
+        "pid": 1727729,
+        "line_no": 21,
+        "sha": "2051382fce701fe7613b270a309cb675490b22284cf340b66b7270bb8cac5543"
+      },
+      {
+        "pid": 1730183,
+        "line_no": 42,
+        "sha": "2051382fce701fe7613b270a309cb675490b22284cf340b66b7270bb8cac5543"
+      }
+    ]
+  },
+  "original_disk_surviving_files": [
+    "00003.json",
+    "00002.json",
+    "00011.json",
+    "00010.json",
+    "00001.json"
+  ],
+  "verdict": "OLD_42_LEDGER_RESTORED_WITH_EXPLICIT_OVERWRITE_FACTS",
+  "data_scope_classification": "unbound-partial (original request bytes truncated in summary, unbindable calldata/override)"
+}

@@ -1,0 +1,26 @@
+{
+  "runtime.bin": {
+    "bytes": 14231,
+    "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+  },
+  "runtime.hex": {
+    "bytes": 28465,
+    "sha256": "efc21fa4ba831159cdc1d6ffddc584b72bf28cf478eaa2884c42061778bd19c8"
+  },
+  "eth_getCode.request.json": {
+    "bytes": 115,
+    "sha256": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6"
+  },
+  "eth_getCode.response.json": {
+    "bytes": 28500,
+    "sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527"
+  },
+  "source-record.json": {
+    "bytes": 38752,
+    "sha256": "2f5799ee2983a90e07ca32d31f9cd3b0509576b5f5319a8f8f00ba54b23e9397"
+  },
+  "PROVENANCE.json": {
+    "bytes": 1035,
+    "sha256": "0221064f2bb60639019a732a3132bc6cb23e6c3d3461ffe909b4979c65a6a9bc"
+  }
+}

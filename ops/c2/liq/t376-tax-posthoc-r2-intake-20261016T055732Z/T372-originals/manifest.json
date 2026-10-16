@@ -1,0 +1,138 @@
+{
+  "task": "T372",
+  "timestamp_utc": "2026-10-16T05:54:30Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t372-20261016T054054Z/evidence-20261016T054054Z",
+  "amd_root": "/data2/liq-t372-r2-20261016T054054Z",
+  "artifacts": [
+    {
+      "path": "README.md",
+      "bytes": 3878,
+      "sha256": "55c076dd22ed0787ee064cf14ae60094c22ecd8acdfa671842c5482a61080e82"
+    },
+    {
+      "path": "REPORT.md",
+      "bytes": 3682,
+      "sha256": "257f8d37b7f4d9dc56d5479133578634fe0125e75e3d0e8eb32d2ce1def9f6e7"
+    },
+    {
+      "path": "retest.exit",
+      "bytes": 1,
+      "sha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+    },
+    {
+      "path": "retest.stderr",
+      "bytes": 2976,
+      "sha256": "2aa0249f61c042037803e5864d6fae61a4186f011344375fb5e04b51beb8d1f3"
+    },
+    {
+      "path": "retest.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "review.json",
+      "bytes": 2027,
+      "sha256": "10c0896c15be01ef0df73431ffbecf942ce9a32280c1a401daab82311f1b192b"
+    },
+    {
+      "path": "out/destructive_scan.json",
+      "bytes": 1044,
+      "sha256": "b18dd68434b75935645bcc0c379bcc955ec22bc269fb209d163679cbfe5c1d3d"
+    },
+    {
+      "path": "out/replayed_four_would.jsonl",
+      "bytes": 3486,
+      "sha256": "45656c480c8831c52d5d2baf293cc1dc9136cf4d7b741a3fad568de45fd34325"
+    },
+    {
+      "path": "out/rpc_live_audit_trail.json",
+      "bytes": 33759,
+      "sha256": "8cacd931473ca744c390ad93800cb7e81754671cc3e1138c33ba51a5b4bb48fa"
+    },
+    {
+      "path": "out/three_sample_audit.json",
+      "bytes": 2012,
+      "sha256": "0159bb2eb4164835612f22a1342529f689bb9a80d6d32dee55d7158c85bbae69"
+    },
+    {
+      "path": "tests/test_liq_posthoc_prefix_simulator.py",
+      "bytes": 13176,
+      "sha256": "3f0438651d52083b491deed0c24770efe1854994ddf38554b5adb0dffb2981de"
+    },
+    {
+      "path": "scripts/liq_posthoc_binding_v3.py",
+      "bytes": 38626,
+      "sha256": "f96add8500f732928c8462a691273d2b8045e5173633957e3145877d78f32dc6"
+    },
+    {
+      "path": "scripts/liq_posthoc_prefix_simulator.py",
+      "bytes": 31322,
+      "sha256": "aee8b66cb957fa3b4f746890acf2e84ccc54ee62360cb480c2eac4b3a3ddb2c9"
+    },
+    {
+      "path": "raw/ROOT-T326-RAW-CHECK-v2.json",
+      "bytes": 15642,
+      "sha256": "d29f59c85be83cb3f26402664975f5d6e9f71dc3a073bcf4ac7e3d141aa6ece4"
+    },
+    {
+      "path": "raw/fetched_blocks_and_receipts.json",
+      "bytes": 202653,
+      "sha256": "f1d90678b7460a140cb88ff9579d7c4dd27816577d4bfd828633639a0f521d00"
+    },
+    {
+      "path": "raw/frozen_four_would_send.json",
+      "bytes": 35372,
+      "sha256": "00ff80d3141e6466c306814b1f19e9103773b4d02be5523370bea709540413cd"
+    },
+    {
+      "path": "raw/reconstructed_calldata.json",
+      "bytes": 8670,
+      "sha256": "656aa323849a043745259218d3d7be99107fe99f4b86eeba0f91417efa473165"
+    },
+    {
+      "path": "raw/rpc_audit_records_phase1.json",
+      "bytes": 15531,
+      "sha256": "470e0dd515264f057b24171159892a65c72dae08cf83f3f9d7048fdb08f00c9f"
+    },
+    {
+      "path": "raw/rpc_audit_trail_full.json",
+      "bytes": 25941801,
+      "sha256": "27e7b58008012345247f38ff996684a1b7da10c3f39c655a91422a5d338ca126"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/MANIFEST.json",
+      "bytes": 788,
+      "sha256": "d6723550e36b9097f0584bf5648a118409f268f90f4304c1d394cab75c7448cf"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/PROVENANCE.json",
+      "bytes": 1035,
+      "sha256": "0221064f2bb60639019a732a3132bc6cb23e6c3d3461ffe909b4979c65a6a9bc"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.request.json",
+      "bytes": 115,
+      "sha256": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.response.json",
+      "bytes": 28500,
+      "sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin",
+      "bytes": 14231,
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.hex",
+      "bytes": 28465,
+      "sha256": "efc21fa4ba831159cdc1d6ffddc584b72bf28cf478eaa2884c42061778bd19c8"
+    },
+    {
+      "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/source-record.json",
+      "bytes": 38752,
+      "sha256": "2f5799ee2983a90e07ca32d31f9cd3b0509576b5f5319a8f8f00ba54b23e9397"
+    }
+  ]
+}

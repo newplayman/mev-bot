@@ -1,0 +1,32 @@
+[
+  {
+    "command": "python3 recover_t364_ledger.py",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z",
+    "exit_code": 0,
+    "purpose": "Restore 42 T364 response ledger records to immutable files and quantify sequence overwrites"
+  },
+  {
+    "command": "python3 scan_forbidden_calls.py .",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z",
+    "exit_code": 0,
+    "purpose": "Static AST scan of scripts ensuring zero forbidden deletion or broad query invocations"
+  },
+  {
+    "command": "python3 test_safe_tax_collector.py",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z",
+    "exit_code": 0,
+    "purpose": "Run 10 security counterexamples (bad id, empty, error, 16MiB oversize, redirect, overwrite, health recovery)"
+  },
+  {
+    "command": "ssh d3-111-claude 'ulimit -v 4194304 && nice -n 10 python3 /data2/liq-t373-r2-20261016T054054Z/safe_tax_collector.py ...'",
+    "cwd": "AMD /data2/liq-t373-r2-20261016T054054Z",
+    "exit_code": 0,
+    "purpose": "Execute real node simulation and trace for 3 historical cases under pacer and safety bounds"
+  },
+  {
+    "command": "python3 verify_sample_hashes.py",
+    "cwd": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z",
+    "exit_code": 0,
+    "purpose": "Independently verify raw bytes SHA256, ID, and summary crosscheck for >= 3 samples"
+  }
+]

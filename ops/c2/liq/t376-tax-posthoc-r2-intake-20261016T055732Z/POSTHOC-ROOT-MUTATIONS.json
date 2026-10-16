@@ -1,0 +1,54 @@
+[
+  {
+    "case": "baseline",
+    "sim_status": "REVERT",
+    "exec_gas": 302531,
+    "unknown_reasons": [
+      "SYS_CONTEXT_UNPROVEN_0x6a_SKIPPED",
+      "REVERT: execution reverted",
+      "gross UNKNOWN on revert (revert yields no realized gross event, not 0 nor 100% error)",
+      "total_net UNKNOWN (successful path gas and L1 fee unproven)"
+    ],
+    "call_sha": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+    "prefixlen": 0
+  },
+  {
+    "case": "calldata_sha256",
+    "sim_status": "REVERT",
+    "exec_gas": 302531,
+    "unknown_reasons": [
+      "SYS_CONTEXT_UNPROVEN_0x6a_SKIPPED",
+      "REVERT: execution reverted",
+      "gross UNKNOWN on revert (revert yields no realized gross event, not 0 nor 100% error)",
+      "total_net UNKNOWN (successful path gas and L1 fee unproven)"
+    ],
+    "call_sha": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+    "prefixlen": 0
+  },
+  {
+    "case": "gross_profit_wei",
+    "sim_status": "REVERT",
+    "exec_gas": 302531,
+    "unknown_reasons": [
+      "SYS_CONTEXT_UNPROVEN_0x6a_SKIPPED",
+      "REVERT: execution reverted",
+      "gross UNKNOWN on revert (revert yields no realized gross event, not 0 nor 100% error)",
+      "total_net UNKNOWN (successful path gas and L1 fee unproven)"
+    ],
+    "call_sha": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+    "prefixlen": 0
+  },
+  {
+    "case": "prefix_index",
+    "sim_status": "REVERT",
+    "exec_gas": 302531,
+    "unknown_reasons": [
+      "SYS_CONTEXT_UNPROVEN_0x6a_SKIPPED",
+      "REVERT: execution reverted",
+      "gross UNKNOWN on revert (revert yields no realized gross event, not 0 nor 100% error)",
+      "total_net UNKNOWN (successful path gas and L1 fee unproven)"
+    ],
+    "call_sha": "38dcc0c333c5462d2a732eb8000a6dc23789c26047c22045c28bf81c1a436b6c",
+    "prefixlen": 999999
+  }
+]

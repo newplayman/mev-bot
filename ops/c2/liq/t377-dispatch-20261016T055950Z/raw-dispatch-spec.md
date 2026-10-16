@@ -1,0 +1,15 @@
+禁止 rm/unlink/shutil.rmtree/os.remove/TempDir自动清理/TemporaryDirectory/os.replace/Delete File/覆盖重建；新产物只追加到新唯一路径，临时目录mkdtemp只建不删。禁止宽ps/args/cmdline/environ/pgrep，仅已知PID安全字段。不读/打印/复制/搜索任何key/token值。不得签名、发送、部署、操作钱包/生产锁、删除STOP、改AGENTS/agy2；0官方feed/8548探测/第三方RPC。仅SSH d3-111-claude使用家庭本机127.0.0.1:8547只读；不得接触Ohio节点进程目录或管理接口。
+执行器gpt-6-luna effort xhigh，阶梯v3第二档第1次：同题两次agy输出仍未满足入口绑定/证据安全，本次不是以资金模拟名义越级。不是非作者独审，是修复作者；不得编造reviewer/PID/命令返回码。
+先读当前仓库ops/c2/PROTOCOL_C2_CN.md末节及旧任务spec；上级指令优先。AMD所有新产物/data2新唯一ROOT，nice10，RSS<=4GiB，-j2，新增磁盘<=8GiB；Mac仅轻量会话/文件核，单进程<300MiB。脚本禁止任何未核外连：默认socket阻断，在线仅显式开启、白名单127.0.0.1:8547、禁proxy/redirect；方法只读白名单，响应先限长、错误/空/id不符UNKNOWN不填0。共享pacer必须成功导入/data2/liq-m3-four-gates-20261016T003232Z/rpc_pacer.py claim(task)，缺则拒。健康chain0x1237/syncing=false/headage<=30s，异常暂停每60秒查、连续2正常恢复、>15min终止。首轮真实采集<=128logical/64MiB，call前计数拒超额，单响应<=16MiB，累计包括健康/失败；不自动扩帽。输出保全request/response原字节与SHA、JSONRPC id、方法完整params、UTC/mono、节点与固定块前后canonical哈希。
+只可写本任务新WT与AMDROOT，不得写v31b/v31c/D作者ROOT或旧候选。新目录必须独占；所有证据关键写失败立即停止，不能except pass。代码与测试必须真执行；命令stdout/stderr/returncode由真实subprocess记录，不硬编码日志。先20min可验收组件并自然退出，后台采集/编译须真实PID与产物可续核。代码/输入/输出完整manifest，README+REPORT<=60行，数据组件与production准入分开；全局税/收益UNKNOWN不作0。
+
+TAX完整swap证据闭环与采集合同窄修。先读旧spec ops/c2/liq/specs/T373-DIRECTED-R2-20261016T054054Z.md，旧ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t373-20261016T054054Z/evidence-20261016T054054Z 与AMD /data2/liq-t373-r2-20261016T054054Z，仅只读。根验收 ops/c2/liq/t376-tax-posthoc-r2-intake-20261016T055732Z/TAX-ROOT-CHECK.json。
+已收原27reqresp/id全同、2完整swap成功，runtime adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4、执行器0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe、owner引用0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a，只有执行器LAB_OVERRIDE(code+owner/paused/locked)，无token/pool override。历史三案 N88367970、88414793、88416710；前二余额差263253297857423/955229201089825 WETH，第三回滚。保持这些历史实验上下文，不当当前生产可执行/当前代码税率普遍证。139token，136未测，eligible全false。
+本次只闭合前两成功历史样本的证据：由原callTracer枚举借贷方0x9d53…1010、owner、executor、两池及所有transfer实际收发地址(分清代理DELEGATECALL不是多次转账)，把贷款发出/全额还款、每腿实际transfer(amount)、各币各持有者前后余额差连成完整账；缺任何腿UNKNOWN。不能只拿pool0 gain==amount/中间池差==差宣称完整税证。优先离线解析已有27raw；缺余额只做同原N-1有限真实eth_simulateV1(追加balance观测到贷款方/owner/实际收款方前后)，必须与旧相同calldata/状态runtime/EOA/金额/覆盖字节逐一比较、解ArbExecutedN、标gas/还款。不得换mock token/池余额使其成功。
+修collector安全：除已有proxy/id/独占raw外，消除:132/:177 except pass；首128/64MiB常量须实际约束，启动全目录独占或明确immutable新子run+累计账防重用，summary/token_matrix用x，新header结束canonical再验；代码hash/空code/RPC错误不回退有效资产。真实样本至少3个token的各转移段限定结论，不为补全139而浪费本单时间；136仍UNTESTED，不修改生产注册表。旧159manifest里forbidden_scan一项漂移必须新manifest如实记录，旧原件不改。commands preset不采信，本次真输出。
+合同测试至少包含原写盘失败注入即0后续RPC、旧路径不可复用、128/64帽在发起前、错id/空/redirect/健康中断、贷款净额不等拒、delegate重复不重复记、金额0退化。测试必须实际runner同路径，不重写旧测试目录。若只能部分补证明确列缺项，不伪称全税闸通过。
+
+本单WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z
+交付ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z
+AMDROOT=/data2/liq-t377-luna-20261016T055950Z
+任务controller=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/evidence-v3-luna-20261016T055950Z/T377。真实身份从dispatch.json读取。

@@ -1,0 +1,59 @@
+{
+  "total_tests": 10,
+  "all_passed": true,
+  "tests": [
+    {
+      "test": "URL_Host_Port_Whitelist",
+      "passed": true,
+      "detail": "Endpoint http://evil-node.org:8547 violates host/port/scheme whitelist"
+    },
+    {
+      "test": "Forbidden_Method_Rejection",
+      "passed": true,
+      "detail": "Method eth_sendTransaction not in strict whitelist"
+    },
+    {
+      "test": "Bad_ID_Mismatch_Rejection",
+      "passed": true,
+      "detail": "RPC id mismatch: expected 1, got 10000"
+    },
+    {
+      "test": "Empty_Response_Rejection",
+      "passed": true,
+      "detail": "JSON decode failed for seq=1: Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "test": "RPC_Error_Handling",
+      "passed": true,
+      "detail": {
+        "code": -32000,
+        "message": "execution reverted: custom revert"
+      }
+    },
+    {
+      "test": "Oversize_16MiB_Interception",
+      "passed": true,
+      "detail": "HTTP call failed for seq=1, method=eth_chainId: SecurityException('Response exceeded MAX_SINGLE_RESP_BYTES (16777216)')"
+    },
+    {
+      "test": "Redirect_Rejection",
+      "passed": true,
+      "detail": "HTTP call failed for seq=1, method=eth_chainId: SecurityException('HTTP Redirect to http://127.0.0.1:8547/redirected strictly forbidden by network contract')"
+    },
+    {
+      "test": "Exclusive_Write_Protection",
+      "passed": true,
+      "detail": "File req_83923_00001_dummy.json created exclusively"
+    },
+    {
+      "test": "Consecutive_Two_Health_Pass",
+      "passed": true,
+      "detail": "Health passed after 7 calls: OK: block=256, headage=0.65s"
+    },
+    {
+      "test": "Revert_Reason_Decoding",
+      "passed": true,
+      "detail": "Decoded: r1=ERROR, r2=EMPTY_REVERT_DATA(0x)"
+    }
+  ]
+}

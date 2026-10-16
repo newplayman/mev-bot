@@ -1,0 +1,31 @@
+test_01_no_destructive_calls_in_delivered_scripts (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_01_no_destructive_calls_in_delivered_scripts)
+Hard line: scan delivered scripts for any forbidden destructive calls. ... ok
+test_02_revert_yields_gross_unknown_not_zero (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_02_revert_yields_gross_unknown_not_zero)
+Reverts must yield simulated_gross = None (UNKNOWN), never 0 or 100% error. ... ok
+test_03_decode_arb_executed_n_positive (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_03_decode_arb_executed_n_positive)
+Verify standard successful ArbExecutedN event decoding from verified executor. ... ok
+test_04_wrong_emitter_rejected (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_04_wrong_emitter_rejected)
+Events from non-executor emitters must be rejected. ... ok
+test_05_ambiguous_events_rejected (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_05_ambiguous_events_rejected)
+Multiple ArbExecutedN events in the same call must be flagged as ambiguous. ... ok
+test_06_invalid_data_length_and_topics (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_06_invalid_data_length_and_topics)
+Events with truncated data or unexpected topics must fail decoding. ... ok
+test_07_calldata_decoding_and_route_disconnection (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_07_calldata_decoding_and_route_disconnection)
+ExecuteArbN decoder validates legs, poolKeys, and detects disconnected routes. ... ok
+test_08_sys_context_unproven_for_system_txs (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_08_sys_context_unproven_for_system_txs)
+Block state call builder flags ArbOS 0x6a/0x64 transactions. ... ok
+test_09_degenerate_when_local_gross_near_zero (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_09_degenerate_when_local_gross_near_zero)
+When local_gross is <= NEAR_ZERO_WEI (1000 Wei), quote_error is DEGENERATE. ... ok
+test_10_degenerate_when_n_below_minimum (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_10_degenerate_when_n_below_minimum)
+Aggregate must return DEGENERATE when eligible n < 5. ... ok
+test_11_gas_separation_exec_and_l1 (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_11_gas_separation_exec_and_l1)
+Ensure execution gas and L1 gas are tracked in distinct fields. ... ok
+test_12_socket_blocked_in_default_offline_mode (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_12_socket_blocked_in_default_offline_mode)
+Default offline mode makes 0 network socket calls. ... ok
+test_13_mutation_tamper_rejected (test_liq_posthoc_prefix_simulator.TestPosthocPrefixSimulatorR2.test_13_mutation_tamper_rejected)
+Tampered calldata or missing simulation raw returns UNKNOWN/revert. ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 0.002s
+
+OK

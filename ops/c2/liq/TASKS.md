@@ -1304,3 +1304,9 @@
 - 2026-10-16T05:44:36.886117+00:00 T374：TAX原20pin/42resp根同2完整swap成功数据留存，但2PID重复21seq覆盖固定raw名LIQ-T364-RPC-FILE-OVERWRITE-20261016，ledgerbase64保全、request绑定缺；POST22pin/10tests0但真实函数2变异仍复用旧gas，不认新验证器。两同档R2已实际起，数据非资金闸。已知4执行器≤4，v31b未起。
 
 - 2026-10-16T05:55:05.442444+00:00 T375：T370 5pin/45行重解码与根19logical同N4池实读核，V2 33/33，V3 8/12+3布局不等1UNKNOWN；2结构差独立复现。v31b起跑FAIL/未起，原包不改报一级转现作者。commands日志预写不作原命令、collector不复用，数字原件保留；0签发。
+
+- 2026-10-16T06:01:01.232286+00:00 T377：第二档codex gpt-6-luna xhigh第1次actual91894，specSHAc3049ee8747818ff806dd5286f6ed82abad59438ae6f61a82f9d475dfa2d289e；ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z，AMD/data2/liq-t377-luna-20261016T055950Z；同题agy两次未闭环依v3升档，20min守护/0签发/128logical64MiB。不碰v31c/D，3已知工作者≤4。
+
+- 2026-10-16T06:01:01.232286+00:00 T378：第二档codex gpt-6-luna xhigh第1次actual91895，specSHA8518aa014128f3c9ed6d105984bd8565bbf48755add6ceb8c39d9f221e35c766；ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t378-luna-20261016T055950Z/evidence-20261016T055950Z，AMD/data2/liq-t378-luna-20261016T055950Z；同题agy两次未闭环依v3升档，20min守护/0签发/128logical64MiB。不碰v31c/D，3已知工作者≤4。
+
+- 2026-10-16T06:01:01.232286+00:00 T376：TAX158/159pin+27raw同/两全swap六余额同，贷款方/trace收款全账与安全尚缺；POST26pin同但根三变异仍旧302531，入口未绑。T377/378升luna。一级接T375转原作者v31c，旧PREPARED不执行。

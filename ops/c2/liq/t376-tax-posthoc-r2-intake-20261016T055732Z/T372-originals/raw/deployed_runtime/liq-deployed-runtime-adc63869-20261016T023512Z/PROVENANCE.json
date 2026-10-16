@@ -1,0 +1,16 @@
+{
+  "source": "canonical own-family-node eth_getCode actual deployed runtime; decoded from previously recorded raw, zero new RPC",
+  "source_ledger": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/RPC-SIMULATE-LEDGER.jsonl",
+  "source_ledger_sha256": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+  "source_sequence": 4,
+  "historical_state": 89679510,
+  "address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+  "runtime_bytes": 14231,
+  "runtime_binary_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "request_sha256": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6",
+  "response_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+  "rpc_id": 4,
+  "source_utc": "2026-10-16T02:02:52.074932+00:00",
+  "extracted_utc": "2026-10-16T02:35:12.049032+00:00",
+  "notice": "runtime includes actual immutable values; compiler recreation is not substituted"
+}

@@ -1,0 +1,59 @@
+{
+  "task": "T372",
+  "business_task": "POSTHOC真实绑定与在线前缀R2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "kind": "agy2",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "author": {
+    "role": "author",
+    "description": "T372 author (agy2 gemini-3.8-flash high)",
+    "actual_pid": 77701,
+    "pid_source": "dispatch.json"
+  },
+  "reviewer": {
+    "role": "self-test",
+    "description": "Self-testing automated test suite and regression runner",
+    "actual_pid": 77701,
+    "pid_source": "dispatch.json",
+    "note": "Removed unaccredited third-party independent auditor attribution per specification; strictly reported as self-test"
+  },
+  "governance": {
+    "fund_release_policy": "NO_WORKER_SELF_ACCEPT",
+    "worker_accept_funds": false,
+    "status": "DEGENERATE",
+    "reason": "ELIGIBLE_N_BELOW_MINIMUM",
+    "explanation": "Four historical candidate blocks experienced genuine on-chain reverts with unproven system transaction contexts (SYS_CONTEXT_UNPROVEN_0x6a). Under KISS and first-principles criteria, unproven execution yields simulated_gross = None (UNKNOWN). With eligible_n = 0 < 5, accuracy metric is honestly marked DEGENERATE rather than falsified PASS."
+  },
+  "destructive_scan": {
+    "scanned_files": 3,
+    "forbidden_tokens": [
+      "shutil.rmtree",
+      "os.remove",
+      "os.unlink",
+      "Path.unlink",
+      "TemporaryDirectory",
+      "TempDir",
+      "os.replace",
+      "apply_patch Delete File",
+      "rm -rf"
+    ],
+    "violations_count": 0,
+    "violations": [],
+    "legacy_originals_untouched": true
+  },
+  "rpc_network_audit": {
+    "network_contract": "http://127.0.0.1:8547 read-only whitelist via paced client (rpc_pacer T372 claim)",
+    "live_rpc_sample_verified_count": 4,
+    "all_req_resp_sha_matched": true,
+    "unauthorized_writes": 0
+  },
+  "retest": {
+    "command": "python3 -m unittest discover -s tests -v",
+    "stdout_file": "retest.stdout",
+    "stderr_file": "retest.stderr",
+    "exit_code_file": "retest.exit",
+    "returncode": 0
+  }
+}

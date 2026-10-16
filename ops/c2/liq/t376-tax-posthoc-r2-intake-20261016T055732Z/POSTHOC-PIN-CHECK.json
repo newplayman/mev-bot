@@ -1,0 +1,106 @@
+[
+  {
+    "path": "README.md",
+    "match": true
+  },
+  {
+    "path": "REPORT.md",
+    "match": true
+  },
+  {
+    "path": "retest.exit",
+    "match": true
+  },
+  {
+    "path": "retest.stderr",
+    "match": true
+  },
+  {
+    "path": "retest.stdout",
+    "match": true
+  },
+  {
+    "path": "review.json",
+    "match": true
+  },
+  {
+    "path": "out/destructive_scan.json",
+    "match": true
+  },
+  {
+    "path": "out/replayed_four_would.jsonl",
+    "match": true
+  },
+  {
+    "path": "out/rpc_live_audit_trail.json",
+    "match": true
+  },
+  {
+    "path": "out/three_sample_audit.json",
+    "match": true
+  },
+  {
+    "path": "tests/test_liq_posthoc_prefix_simulator.py",
+    "match": true
+  },
+  {
+    "path": "scripts/liq_posthoc_binding_v3.py",
+    "match": true
+  },
+  {
+    "path": "scripts/liq_posthoc_prefix_simulator.py",
+    "match": true
+  },
+  {
+    "path": "raw/ROOT-T326-RAW-CHECK-v2.json",
+    "match": true
+  },
+  {
+    "path": "raw/fetched_blocks_and_receipts.json",
+    "match": true
+  },
+  {
+    "path": "raw/frozen_four_would_send.json",
+    "match": true
+  },
+  {
+    "path": "raw/reconstructed_calldata.json",
+    "match": true
+  },
+  {
+    "path": "raw/rpc_audit_records_phase1.json",
+    "match": true
+  },
+  {
+    "path": "raw/rpc_audit_trail_full.json",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/MANIFEST.json",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/PROVENANCE.json",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.request.json",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.response.json",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.hex",
+    "match": true
+  },
+  {
+    "path": "raw/deployed_runtime/liq-deployed-runtime-adc63869-20261016T023512Z/source-record.json",
+    "match": true
+  }
+]

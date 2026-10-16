@@ -1,0 +1,18 @@
+{
+  "task": "T377",
+  "business_task": "TAX\u8bc1\u636e\u95ed\u73af\u53ca\u5b89\u5168v3",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z",
+  "amd_root": "/data2/liq-t377-luna-20261016T055950Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/evidence-v3-luna-20261016T055950Z/T377",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T377-EVIDENCE-CLOSURE-LUNA-XHIGH-20261016T055950Z.md",
+  "spec_sha256": "c3049ee8747818ff806dd5286f6ed82abad59438ae6f61a82f9d475dfa2d289e",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/evidence-v3-luna-20261016T055950Z/T377/luna-high.log",
+  "actual_pid": 91894,
+  "start_utc": "2026-10-16T06:00:06.410971+00:00"
+}
