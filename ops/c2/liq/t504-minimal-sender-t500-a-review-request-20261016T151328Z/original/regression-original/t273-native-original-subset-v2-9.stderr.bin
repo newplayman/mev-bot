@@ -1,0 +1,14 @@
+test_daily_fee_and_carry_rebuilt_from_raw_records (t273_native_compat_original.RebuildTests.test_daily_fee_and_carry_rebuilt_from_raw_records) ... ok
+test_raw_request_binding_sha_id_hash_and_program_mutations_fail (t273_native_compat_original.RebuildTests.test_raw_request_binding_sha_id_hash_and_program_mutations_fail) ... ok
+test_canonical_nonce_coverage_and_unknown_balance_fail_closed (t273_native_compat_original.RebuildTests.test_canonical_nonce_coverage_and_unknown_balance_fail_closed) ... ok
+test_call_cap_and_previous_proof_replay_fail_closed (t273_native_compat_original.RebuildTests.test_call_cap_and_previous_proof_replay_fail_closed) ... ok
+test_sender_remaining_cap_counts_records_and_rejects_invalid_counts (t273_native_compat_original.RebuildTests.test_sender_remaining_cap_counts_records_and_rejects_invalid_counts) ... ok
+test_t045_local_nonce_match_needs_no_daily_proof_and_keeps_cumulative_spend (t273_native_compat_original.LedgerCarryTests.test_t045_local_nonce_match_needs_no_daily_proof_and_keeps_cumulative_spend) ... ok
+test_t045_nonce_mismatch_requires_same_day_rebuilt_proof (t273_native_compat_original.LedgerCarryTests.test_t045_nonce_mismatch_requires_same_day_rebuilt_proof) ... ok
+test_production_ledger_reader_carries_daily_and_window_spend (t273_native_compat_original.LedgerCarryTests.test_production_ledger_reader_carries_daily_and_window_spend) ... ok
+test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory (t273_native_compat_original.LedgerCarryTests.test_create_production_coordinator_and_ledger_reader_block_old_torn_ledger_pre_factory) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.051s
+
+OK

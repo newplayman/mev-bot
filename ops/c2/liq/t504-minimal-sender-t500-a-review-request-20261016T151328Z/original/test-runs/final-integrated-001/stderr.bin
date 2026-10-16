@@ -1,0 +1,21 @@
+test_bad_route_hash_rejected_even_if_input_claims_bound (test_bridge_integration.BridgeBindingTests.test_bad_route_hash_rejected_even_if_input_claims_bound) ... ok
+test_both_history_records_rebuild_exact_hash_and_length (test_bridge_integration.BridgeBindingTests.test_both_history_records_rebuild_exact_hash_and_length) ... ok
+test_expired_sender_record_is_rejected (test_bridge_integration.BridgeBindingTests.test_expired_sender_record_is_rejected) ... ok
+test_historical_n_plus_8_is_bound_but_not_sender_eligible (test_bridge_integration.BridgeBindingTests.test_historical_n_plus_8_is_bound_but_not_sender_eligible) ... ok
+test_missing_min_out_field_rejected_even_if_input_claims_bound (test_bridge_integration.BridgeBindingTests.test_missing_min_out_field_rejected_even_if_input_claims_bound) ... ok
+test_posthoc_and_sender_call_the_same_frozen_builder (test_bridge_integration.BridgeBindingTests.test_posthoc_and_sender_call_the_same_frozen_builder) ... ok
+test_posthoc_requires_all_records_and_rejects_duplicates (test_bridge_integration.BridgeBindingTests.test_posthoc_requires_all_records_and_rejects_duplicates) ... ok
+test_route_identity_and_zero_value_are_rechecked (test_bridge_integration.BridgeBindingTests.test_route_identity_and_zero_value_are_rechecked) ... ok
+test_sender_keeps_final_protected_profit_and_rejects_cd0 (test_bridge_integration.BridgeBindingTests.test_sender_keeps_final_protected_profit_and_rejects_cd0) ... ok
+test_wrong_authoritative_hash_rejected_despite_claimed_bound (test_bridge_integration.BridgeBindingTests.test_wrong_authoritative_hash_rejected_despite_claimed_bound) ... ok
+test_official_submit_post_callback_branch_one_loopback_request (test_bridge_integration.SubmitTransportBranchTests.test_official_submit_post_callback_branch_one_loopback_request) ... ok
+test_post_none_direct_branch_mocked_to_loopback_once (test_bridge_integration.SubmitTransportBranchTests.test_post_none_direct_branch_mocked_to_loopback_once) ... ok
+test_direct_runtime_intent_validation_enforces_n_plus_one (test_runtime_bridge_adapter.RuntimeBridgeAdmissionTests.test_direct_runtime_intent_validation_enforces_n_plus_one) ... ok
+test_posthoc_gate_rebuilds_every_would_record_with_frozen_bridge (test_runtime_bridge_adapter.RuntimeBridgeAdmissionTests.test_posthoc_gate_rebuilds_every_would_record_with_frozen_bridge) ... ok
+test_posthoc_gate_rejects_missing_or_incomplete_bridge_records (test_runtime_bridge_adapter.RuntimeBridgeAdmissionTests.test_posthoc_gate_rejects_missing_or_incomplete_bridge_records) ... ok
+test_runtime_intent_loader_requires_and_checks_bridge_before_use (test_runtime_bridge_adapter.RuntimeBridgeAdmissionTests.test_runtime_intent_loader_requires_and_checks_bridge_before_use) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 1.023s
+
+OK

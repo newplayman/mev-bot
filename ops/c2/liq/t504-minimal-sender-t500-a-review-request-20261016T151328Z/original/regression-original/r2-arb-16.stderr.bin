@@ -1,0 +1,21 @@
+test_abi_actual_route_fields_for_two_three_four_legs (__main__.ArbCandidateTests.test_abi_actual_route_fields_for_two_three_four_legs) ... ok
+test_busy_wallet_lock_is_rejected (__main__.ArbCandidateTests.test_busy_wallet_lock_is_rejected) ... ok
+test_corrupt_host_ledger_and_attempt_journal_fail_closed (__main__.ArbCandidateTests.test_corrupt_host_ledger_and_attempt_journal_fail_closed) ... ok
+test_current_base_fee_above_prepared_fee_rejects_before_reservation (__main__.ArbCandidateTests.test_current_base_fee_above_prepared_fee_rejects_before_reservation) ... ok
+test_daily_cumulative_floor_single_attempt_and_usd_proposal_caps (__main__.ArbCandidateTests.test_daily_cumulative_floor_single_attempt_and_usd_proposal_caps) ... ok
+test_duplicate_nonce_and_attempt_caps_persist_across_journal_reload (__main__.ArbCandidateTests.test_duplicate_nonce_and_attempt_caps_persist_across_journal_reload) ... ok
+test_gas_evidence_file_bytes_sha_is_enforced (__main__.ArbCandidateTests.test_gas_evidence_file_bytes_sha_is_enforced) ... ok
+test_happy_signed_single_loopback_submit (__main__.ArbCandidateTests.test_happy_signed_single_loopback_submit) ... ok
+test_live_scope_boolean_dict_is_refused_and_sparse_sample_stays_degenerate (__main__.ArbCandidateTests.test_live_scope_boolean_dict_is_refused_and_sparse_sample_stays_degenerate) ... ok
+test_max_profit_exact_floor_and_fee_cap_use_sign_time_base_fee (__main__.ArbCandidateTests.test_max_profit_exact_floor_and_fee_cap_use_sign_time_base_fee) ... ok
+test_rpc_reject_timeout_have_one_call_no_fallback_or_retry (__main__.ArbCandidateTests.test_rpc_reject_timeout_have_one_call_no_fallback_or_retry) ... ok
+test_runtime_owner_canonical_and_freshness_checks (__main__.ArbCandidateTests.test_runtime_owner_canonical_and_freshness_checks) ... ok
+test_stop_is_checked_before_reserve_sign_and_broadcast (__main__.ArbCandidateTests.test_stop_is_checked_before_reserve_sign_and_broadcast) ... ok
+test_unknown_submit_is_persisted_and_restart_does_not_resend (__main__.ArbCandidateTests.test_unknown_submit_is_persisted_and_restart_does_not_resend) ... ok
+test_unknown_tax_venue_four_and_nonempty_hook_key_reject (__main__.ArbCandidateTests.test_unknown_tax_venue_four_and_nonempty_hook_key_reject) ... ok
+test_wrong_chain_to_calldata_minprofit_and_maxblock_reject (__main__.ArbCandidateTests.test_wrong_chain_to_calldata_minprofit_and_maxblock_reject) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 8.700s
+
+OK

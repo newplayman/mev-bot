@@ -1,0 +1,12 @@
+{
+  "classification": "synthetic test fixture; not a production ledger or proof",
+  "no_production_sha_claimed": true,
+  "scenario": {
+    "cumulative_spent_wei": 70810646466000,
+    "legacy_rows_before_terminal_pair": 9,
+    "new_terminal_fee_wei": 665544816000,
+    "nonce_after": 320,
+    "rows_after_terminal_pair": 11
+  },
+  "schema": "rh-native-wei-ledger/v2"
+}

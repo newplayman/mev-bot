@@ -1,0 +1,11 @@
+test_bridge_without_reviewed_bundle_fails_closed (__main__.R3IncrementalTests.test_bridge_without_reviewed_bundle_fails_closed) ... ok
+test_coordinator_default_branch_uses_official_post_once_via_loopback_mock (__main__.R3IncrementalTests.test_coordinator_default_branch_uses_official_post_once_via_loopback_mock) ... ok
+test_copy_only_sixth_terminal_row_preserves_nonce_and_paid_cumulative (__main__.R3IncrementalTests.test_copy_only_sixth_terminal_row_preserves_nonce_and_paid_cumulative) ... ok
+test_frozen_submit_transport_post_none_uses_one_loopback_only_request (__main__.R3IncrementalTests.test_frozen_submit_transport_post_none_uses_one_loopback_only_request) ... ok
+test_original_five_row_unknown_copy_still_rejects_without_mutation (__main__.R3IncrementalTests.test_original_five_row_unknown_copy_still_rejects_without_mutation) ... ok
+test_t273_native_bytes_and_pin_are_exact (__main__.R3IncrementalTests.test_t273_native_bytes_and_pin_are_exact) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 1.061s
+
+OK

@@ -1,0 +1,19 @@
+test_arb_attempt_cap_survives_extension_reload_and_blocks_before_key_read (__main__.T434RuntimeAdapterTests.test_arb_attempt_cap_survives_extension_reload_and_blocks_before_key_read) ... ok
+test_evidence_requires_hash_bound_source_artifact_fields (__main__.T434RuntimeAdapterTests.test_evidence_requires_hash_bound_source_artifact_fields) ... ok
+test_full_file_fixture_cli_readonly_reaches_pre_sign_without_key_or_lock (__main__.T434RuntimeAdapterTests.test_full_file_fixture_cli_readonly_reaches_pre_sign_without_key_or_lock) ... ok
+test_injected_json_rpc_transport_is_readonly_and_same_r2_sign_dict (__main__.T434RuntimeAdapterTests.test_injected_json_rpc_transport_is_readonly_and_same_r2_sign_dict) ... ok
+test_live_cli_rejects_synthetic_fixture_before_any_submit (__main__.T434RuntimeAdapterTests.test_live_cli_rejects_synthetic_fixture_before_any_submit) ... ok
+test_missing_manifest_file_and_boolean_claims_reject (__main__.T434RuntimeAdapterTests.test_missing_manifest_file_and_boolean_claims_reject) ... ok
+test_missing_usd_approval_never_uses_a_default_cap (__main__.T434RuntimeAdapterTests.test_missing_usd_approval_never_uses_a_default_cap) ... ok
+test_pending_reserve_counts_once_against_approved_cap (__main__.T434RuntimeAdapterTests.test_pending_reserve_counts_once_against_approved_cap) ... ok
+test_root_usd_daily_cap_counterexample_rejects (__main__.T434RuntimeAdapterTests.test_root_usd_daily_cap_counterexample_rejects) ... ok
+test_signer_error_is_redacted_and_happens_after_reserve (__main__.T434RuntimeAdapterTests.test_signer_error_is_redacted_and_happens_after_reserve) ... ok
+test_signing_dictionary_rejects_non_checksum_runtime_from_or_to (__main__.T434RuntimeAdapterTests.test_signing_dictionary_rejects_non_checksum_runtime_from_or_to) ... ok
+test_synthetic_file_signer_shared_r2_path_single_loopback_submit_and_15_confirmations (__main__.T434RuntimeAdapterTests.test_synthetic_file_signer_shared_r2_path_single_loopback_submit_and_15_confirmations) ... ok
+test_unknown_submit_keeps_reservation_and_stops_without_retry_or_secret_echo (__main__.T434RuntimeAdapterTests.test_unknown_submit_keeps_reservation_and_stops_without_retry_or_secret_echo) ... ok
+test_utc_day_turnover_preserves_cumulative_envelope (__main__.T434RuntimeAdapterTests.test_utc_day_turnover_preserves_cumulative_envelope) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 5.225s
+
+OK
