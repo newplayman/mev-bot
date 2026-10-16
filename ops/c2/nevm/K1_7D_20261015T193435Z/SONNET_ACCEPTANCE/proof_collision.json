@@ -1,0 +1,468 @@
+{
+ "utc": "2026-10-15T22:51:38Z",
+ "bug_repro": {
+  "old_behaviour": "KeyError(\"'status'\") reading /data2/c2-nevm-k1-7d-20261015T193435Z/luna-pause-resume/resp/001185.json",
+  "lpr_ledger_seq1185": {
+   "method": "eth_getBlockByNumber",
+   "params": [
+    "0x50e7da7",
+    false
+   ],
+   "sha": "2c5dd2a63ff784250dd79ace559f27577edd432f2469014a6dee31ccd205186c",
+   "status": "COMPLETED",
+   "source_root_of_cachehit": null
+  },
+  "luna2_ledger_seq1185": {
+   "method": "eth_getTransactionReceipt",
+   "params": [
+    "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617"
+   ],
+   "sha": "47eb7827e79a3868ca9a200f03e54c52ba2c71263300e21ced43bddf852a51ef",
+   "status": "COMPLETED",
+   "source_root_of_cachehit": null
+  },
+  "new_behaviour": {
+   "status": "0x1",
+   "meta": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1185,
+    "method": "eth_getTransactionReceipt",
+    "params0": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+    "raw_sha256": "47eb7827e79a3868ca9a200f03e54c52ba2c71263300e21ced43bddf852a51ef",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001185.json"
+   }
+  }
+ },
+ "collision_census": {
+  "rows": 491,
+  "by_day": {
+   "2026-10-08": {
+    "rows": 172,
+    "rows_with_seq_collision_in_current_namespace": 85
+   },
+   "2026-10-09": {
+    "rows": 138,
+    "rows_with_seq_collision_in_current_namespace": 0
+   },
+   "2026-10-10": {
+    "rows": 134,
+    "rows_with_seq_collision_in_current_namespace": 0
+   },
+   "2026-10-11-edge": {
+    "rows": 47,
+    "rows_with_seq_collision_in_current_namespace": 0
+   }
+  }
+ },
+ "samples": [
+  {
+   "tx": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+   "day": "2026-10-08",
+   "seq_receipt": 1185,
+   "seq_trace": 1186,
+   "collision": {
+    "receipt": {
+     "lpr_method": "eth_getBlockByNumber",
+     "lpr_params0": "0x50e7da7",
+     "collides": true
+    },
+    "trace": {
+     "lpr_method": "debug_traceCall",
+     "lpr_params0": null,
+     "collides": true
+    }
+   },
+   "resolved_source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+   "receipt_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1185,
+    "method": "eth_getTransactionReceipt",
+    "params0": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+    "raw_sha256": "47eb7827e79a3868ca9a200f03e54c52ba2c71263300e21ced43bddf852a51ef",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001185.json"
+   },
+   "trace_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1186,
+    "method": "debug_traceTransaction",
+    "params0": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+    "raw_sha256": "6484bd04f24de4f15b1046c7ab37a83ab9e27311d4eefe4190e617c962d92ec3",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001186.json"
+   },
+   "stage1c_check": {
+    "S3_equal": true,
+    "cls3_equal": true,
+    "usd3_stored": 4.617739437031788,
+    "usd3_recomputed": 4.617739437031788,
+    "usd3_equal": true,
+    "K3_stored": "K1"
+   },
+   "route": {
+    "classification": "NON_WETH_QUOTE",
+    "reason": "closed cycle base token 0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168 has no WETH/ETH boundary",
+    "legs": 3,
+    "receipt_status": "0x1",
+    "refs": {
+     "receipt": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1185,
+      "method": "eth_getTransactionReceipt",
+      "params0": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+      "raw_sha256": "47eb7827e79a3868ca9a200f03e54c52ba2c71263300e21ced43bddf852a51ef",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001185.json"
+     },
+     "trace": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1186,
+      "method": "debug_traceTransaction",
+      "params0": "0x02fc913245aab34d545415a02f3f43b6f8edf8ecd928600490d0b98441002617",
+      "raw_sha256": "6484bd04f24de4f15b1046c7ab37a83ab9e27311d4eefe4190e617c962d92ec3",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001186.json"
+     }
+    }
+   }
+  },
+  {
+   "tx": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+   "day": "2026-10-08",
+   "seq_receipt": 1195,
+   "seq_trace": 1196,
+   "collision": {
+    "receipt": {
+     "lpr_method": "eth_getBlockByNumber",
+     "lpr_params0": "0x50b4f80",
+     "collides": true
+    },
+    "trace": {
+     "lpr_method": "debug_traceCall",
+     "lpr_params0": null,
+     "collides": true
+    }
+   },
+   "resolved_source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+   "receipt_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1195,
+    "method": "eth_getTransactionReceipt",
+    "params0": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+    "raw_sha256": "a839ece7d9906d09c4b04668a036cc5b2ff6910c7c14242ad46a5719519541f8",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001195.json"
+   },
+   "trace_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1196,
+    "method": "debug_traceTransaction",
+    "params0": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+    "raw_sha256": "9409224d7b7f936053f8ec5dc1e7e34eb5861af1cfdccaf263d5eae54f22cadd",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001196.json"
+   },
+   "stage1c_check": {
+    "S3_equal": true,
+    "cls3_equal": true,
+    "usd3_stored": 1.119114,
+    "usd3_recomputed": 1.119114,
+    "usd3_equal": true,
+    "K3_stored": "K1"
+   },
+   "route": {
+    "classification": "EXECUTABLE",
+    "reason": "closed cycle, ETH-based, hooks ok",
+    "legs": 2,
+    "receipt_status": "0x1",
+    "refs": {
+     "receipt": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1195,
+      "method": "eth_getTransactionReceipt",
+      "params0": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+      "raw_sha256": "a839ece7d9906d09c4b04668a036cc5b2ff6910c7c14242ad46a5719519541f8",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001195.json"
+     },
+     "trace": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1196,
+      "method": "debug_traceTransaction",
+      "params0": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+      "raw_sha256": "9409224d7b7f936053f8ec5dc1e7e34eb5861af1cfdccaf263d5eae54f22cadd",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001196.json"
+     }
+    }
+   },
+   "sim": {
+    "tx": "0x0306e37eb88a0e0cb9a56c2ac018287b668e18ea06726e26f5fea71aa8af98d0",
+    "N": 82957589,
+    "cls": "EXECUTABLE",
+    "usd_competitor": 1.119114,
+    "path": [
+     "V4:5fc536>000000",
+     "V3:0Bd7D3>5fc536"
+    ],
+    "tries": [
+     {
+      "mult": "1/2",
+      "amountIn": 405519808353409855,
+      "seq": 13,
+      "status": "OK",
+      "profit": 587628951899200
+     },
+     {
+      "mult": "1/1",
+      "amountIn": 811039616706819710,
+      "seq": 14,
+      "status": "OK",
+      "profit": 957664214419081
+     },
+     {
+      "mult": "2/1",
+      "amountIn": 1622079233413639420,
+      "seq": 15,
+      "status": "OK",
+      "profit": 1045654113660748
+     }
+    ],
+    "seq_hdr": 11,
+    "baseFee": 24724000,
+    "morpho_bal": 26608465458450124028,
+    "morpho_seq": 12,
+    "quote_token": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+    "confirm_eq": {
+     "seq": 16,
+     "status": "OK"
+    },
+    "confirm_plus1": {
+     "seq": 17,
+     "status": "REVERT",
+     "reason": "INSUFFICIENT_PROFIT"
+    },
+    "estimateGas": {
+     "seq": 18,
+     "gas": 424927
+    },
+    "floor_wei": 60972991077200,
+    "best_profit": 1045654113660748,
+    "best_amountIn": 1622079233413639420,
+    "eth_usd": 2577.702599749192,
+    "net_wei": 984681122583548,
+    "gross_usd": 2.695385327221747,
+    "net_usd": 2.538215089607564,
+    "status": "SIMULATION_SUCCESS",
+    "utc_day": "2026-10-08",
+    "weight": 1.0
+   },
+   "P_P1_double_proof": true,
+   "summary_line": {
+    "gross_wei": 1045654113660748,
+    "floor_wei": 60972991077200,
+    "net_wei": 984681122583548,
+    "net_gt0": true,
+    "net_usd": 2.538215089607564
+   }
+  },
+  {
+   "tx": "0x03a9770d47c5c7253047be3c0835754dbde13eb569cb65cdd1eb013270524448",
+   "day": "2026-10-08",
+   "seq_receipt": 1209,
+   "seq_trace": 1210,
+   "collision": {
+    "receipt": {
+     "lpr_method": "debug_traceTransaction",
+     "lpr_params0": "0x1783d24e3c0e67a876c21b303b8a64713ba53767df4cbef4804dbbcfa254c332",
+     "collides": true
+    },
+    "trace": {
+     "lpr_method": "eth_call",
+     "lpr_params0": null,
+     "collides": true
+    }
+   },
+   "resolved_source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+   "receipt_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1209,
+    "method": "eth_getTransactionReceipt",
+    "params0": "0x03a9770d47c5c7253047be3c0835754dbde13eb569cb65cdd1eb013270524448",
+    "raw_sha256": "b9da5e90063f97c66e28781fd21fda8ceb0f067c99deca2eb17406ebce24c861",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001209.json"
+   },
+   "trace_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1210,
+    "method": "debug_traceTransaction",
+    "params0": "0x03a9770d47c5c7253047be3c0835754dbde13eb569cb65cdd1eb013270524448",
+    "raw_sha256": "413b985488df7a90371de8cca462c4d697a8ef2560e74308312de62713ab6f2d",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001210.json"
+   },
+   "stage1c_check": {
+    "S3_equal": true,
+    "cls3_equal": true,
+    "usd3_stored": 1.25891,
+    "usd3_recomputed": 1.25891,
+    "usd3_equal": true,
+    "K3_stored": "K1"
+   },
+   "route": {
+    "classification": "UNMODELED_HOOK",
+    "reason": "closed cycle but hook(s) 0x78814A734A3769E7Cf460B65727ecD4745a4A880",
+    "legs": 3,
+    "receipt_status": "0x1",
+    "refs": {
+     "receipt": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1209,
+      "method": "eth_getTransactionReceipt",
+      "params0": "0x03a9770d47c5c7253047be3c0835754dbde13eb569cb65cdd1eb013270524448",
+      "raw_sha256": "b9da5e90063f97c66e28781fd21fda8ceb0f067c99deca2eb17406ebce24c861",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001209.json"
+     },
+     "trace": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1210,
+      "method": "debug_traceTransaction",
+      "params0": "0x03a9770d47c5c7253047be3c0835754dbde13eb569cb65cdd1eb013270524448",
+      "raw_sha256": "413b985488df7a90371de8cca462c4d697a8ef2560e74308312de62713ab6f2d",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001210.json"
+     }
+    }
+   }
+  },
+  {
+   "tx": "0x041ec4f5735a488b1c07aaab86ad5656aea78266845e40de1d6024cc86e56003",
+   "day": "2026-10-08",
+   "seq_receipt": 1221,
+   "seq_trace": 1222,
+   "collision": {
+    "receipt": {
+     "lpr_method": "debug_traceCall",
+     "lpr_params0": null,
+     "collides": true
+    },
+    "trace": {
+     "lpr_method": "debug_traceCall",
+     "lpr_params0": null,
+     "collides": true
+    }
+   },
+   "resolved_source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+   "receipt_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1221,
+    "method": "eth_getTransactionReceipt",
+    "params0": "0x041ec4f5735a488b1c07aaab86ad5656aea78266845e40de1d6024cc86e56003",
+    "raw_sha256": "29201e7faea41257d5e08244a37a3fdb3717c3323c871fcf6638197dc9c489de",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001221.json"
+   },
+   "trace_ref": {
+    "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+    "seq": 1222,
+    "method": "debug_traceTransaction",
+    "params0": "0x041ec4f5735a488b1c07aaab86ad5656aea78266845e40de1d6024cc86e56003",
+    "raw_sha256": "356607fdccef11dd1a3521fb46bcb89e378ce53a5565afec05914e5b2740d40f",
+    "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001222.json"
+   },
+   "stage1c_check": {
+    "S3_equal": true,
+    "cls3_equal": true,
+    "usd3_stored": 1.143459990068762,
+    "usd3_recomputed": 1.143459990068762,
+    "usd3_equal": true,
+    "K3_stored": "K1"
+   },
+   "route": {
+    "classification": "EXECUTABLE",
+    "reason": "closed cycle, ETH-based, hooks ok",
+    "legs": 4,
+    "receipt_status": "0x1",
+    "refs": {
+     "receipt": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1221,
+      "method": "eth_getTransactionReceipt",
+      "params0": "0x041ec4f5735a488b1c07aaab86ad5656aea78266845e40de1d6024cc86e56003",
+      "raw_sha256": "29201e7faea41257d5e08244a37a3fdb3717c3323c871fcf6638197dc9c489de",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001221.json"
+     },
+     "trace": {
+      "source_root": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2",
+      "seq": 1222,
+      "method": "debug_traceTransaction",
+      "params0": "0x041ec4f5735a488b1c07aaab86ad5656aea78266845e40de1d6024cc86e56003",
+      "raw_sha256": "356607fdccef11dd1a3521fb46bcb89e378ce53a5565afec05914e5b2740d40f",
+      "raw_path": "/data2/c2-nevm-k1-7d-20261015T193435Z/luna2/resp/001222.json"
+     }
+    }
+   },
+   "sim": {
+    "tx": "0x041ec4f5735a488b1c07aaab86ad5656aea78266845e40de1d6024cc86e56003",
+    "N": 83363117,
+    "cls": "EXECUTABLE",
+    "usd_competitor": 1.143459990068762,
+    "path": [
+     "V3:0Bd7D3>5fc536",
+     "V4:5fc536>Bc2283",
+     "V3:Bc2283>6572EA",
+     "V3:6572EA>0Bd7D3"
+    ],
+    "tries": [
+     {
+      "mult": "1/2",
+      "amountIn": 6621081855066112,
+      "seq": 31,
+      "status": "OK",
+      "profit": 314194408744853
+     },
+     {
+      "mult": "1/1",
+      "amountIn": 13242163710132224,
+      "seq": 32,
+      "status": "OK",
+      "profit": 536396639331213
+     },
+     {
+      "mult": "2/1",
+      "amountIn": 26484327420264448,
+      "seq": 33,
+      "status": "OK",
+      "profit": 712047953151482
+     }
+    ],
+    "seq_hdr": 29,
+    "baseFee": 21508000,
+    "morpho_bal": 27679515399974048794,
+    "morpho_seq": 30,
+    "quote_token": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+    "confirm_eq": {
+     "seq": 34,
+     "status": "OK"
+    },
+    "confirm_plus1": {
+     "seq": 35,
+     "status": "REVERT",
+     "reason": "INSUFFICIENT_PROFIT"
+    },
+    "estimateGas": {
+     "seq": 36,
+     "gas": 723397
+    },
+    "floor_wei": 80679408436400,
+    "best_profit": 712047953151482,
+    "best_amountIn": 26484327420264448,
+    "eth_usd": 2518.907553588171,
+    "net_wei": 631368544715082,
+    "gross_usd": 1.7935829677102644,
+    "net_usd": 1.590358996380791,
+    "status": "SIMULATION_SUCCESS",
+    "utc_day": "2026-10-08",
+    "weight": 1.0
+   },
+   "P_P1_double_proof": true,
+   "summary_line": {
+    "gross_wei": 712047953151482,
+    "floor_wei": 80679408436400,
+    "net_wei": 631368544715082,
+    "net_gt0": true,
+    "net_usd": 1.590358996380791
+   }
+  }
+ ],
+ "samples_exec": 2
+}

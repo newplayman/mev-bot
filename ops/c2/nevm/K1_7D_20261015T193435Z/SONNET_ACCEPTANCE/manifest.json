@@ -1,0 +1,132 @@
+{
+ "files": {
+  "requests.jsonl": {
+   "sha256": "ded297ad08c3a408b1163e7265a1554bbb9252745b0429fe0b81da108805e785",
+   "bytes": 29736180
+  },
+  "route_exec_rows.jsonl": {
+   "sha256": "cdf34c067b58325346c37a68440a61e9fd673811ba4a54d4a51e1a62800d3250",
+   "bytes": 1368803
+  },
+  "all_exec_sim_results.jsonl": {
+   "sha256": "e63c81d7de35340f30450f743a9d90481037f71ac5ab3f6c75ce2dd4c0c2b7c8",
+   "bytes": 94574
+  },
+  "competition_rows.jsonl": {
+   "sha256": "62a7ddd245a5e4338e4588b1585e72618ede89ca0972e9668c67beb626559cae",
+   "bytes": 703493
+  },
+  "daily_rows.jsonl": {
+   "sha256": "8127ef7665392e4be510444f4dbad3bbf8634e7651709ec5779437dab1558a8d",
+   "bytes": 12353
+  },
+  "exec_events.jsonl": {
+   "sha256": "28937d92f2fe5b6666c766f8402360af47aa419fa8e5eefa3a9789f5f7757fee",
+   "bytes": 77031
+  },
+  "aggregate_out.json": {
+   "sha256": "0c398624283d6fb001a44fca192b0b80f72f1122699cc1af0624d52953579f3c",
+   "bytes": 20814
+  },
+  "RESULT.json": {
+   "sha256": "049cfe0ba0a1b35d0a9c19e692aef9d166b5f57d7a71cb71ab8d48bbfe2fc14f",
+   "bytes": 24190
+  },
+  "REPORT-K1-7D-SONNET.md": {
+   "sha256": "b383339359d9bcc350ad31801f6cab48b8710ce31d64d6f5d0e3a6e36f5eec98",
+   "bytes": 6528
+  },
+  "REPORT-FIX-PROOF.md": {
+   "sha256": "a4884c2d79fa299dbd3da0ebe890c3a58c78b1af2769612f743b5ec5353a096b",
+   "bytes": 3520
+  },
+  "proof_collision.json": {
+   "sha256": "b1da4f3af495afa2acd82ec3785a8c5b8c1800d2f152df34bb8c5811c1fe0d0e",
+   "bytes": 15021
+  },
+  "boundary_check.json": {
+   "sha256": "81e917a3297e954e0cf0f290d257fa2ff005aaecdb7ac507eca6c19f182f2a71",
+   "bytes": 2734
+  },
+  "verify_out.json": {
+   "sha256": "05941143d50d00a17d3efd56558265558247350d664fe11ecf4115e0c371b739",
+   "bytes": 1217
+  },
+  "spot_old_reroute.json": {
+   "sha256": "8e7530f5c93e6eb20abeea3dca9f31f9ad3ad171feda7703d8e1cebf9ab49d98",
+   "bytes": 73
+  },
+  "spot_old_reroute_live.json": {
+   "sha256": "36c0d600eb14a0d5ee002aa0dbe172c306122bf27fad63be3b28d4250bbafebc",
+   "bytes": 52
+  },
+  "health_groups.jsonl": {
+   "sha256": "5b9546c2b4162d41cc4f8664714290db0bbba287654fa13cb9daaced412ddfe1",
+   "bytes": 757679
+  },
+  "srcstore.py": {
+   "sha256": "3e8c5405c09980df843ba378fda720d9a80e34e2dbf3f15e36d98d6b09c183b7",
+   "bytes": 4657
+  },
+  "route_src.py": {
+   "sha256": "440a06e2268dc3d507c75889f77c273cc1e3c768dc4d7f1c45c83d4f3845090c",
+   "bytes": 966
+  },
+  "pipeline_lib.py": {
+   "sha256": "7a22755486f270cd2708350bc68ff61e77039d9c9693208920707b6adc5bd1ba",
+   "bytes": 2979
+  },
+  "run_new.py": {
+   "sha256": "3e1f9d73f83f8944492f4cb257505843555ed3b0bdea4dbcd64c6d487ce501c6",
+   "bytes": 3880
+  },
+  "run_comp.py": {
+   "sha256": "b2392b1e116b31451d9c831fd79d7a68fd24812de0f77d14bec553f8732ed1f0",
+   "bytes": 9010
+  },
+  "aggregate.py": {
+   "sha256": "2afb0b71806d47eee94c81c561cc19778c8f5e058143c9110497dacc7863c3a3",
+   "bytes": 16558
+  },
+  "verify.py": {
+   "sha256": "a4a1165eb84cb2ce61d6e9208bc1f0868178658b9899fe3076693c0b4bee15f6",
+   "bytes": 4257
+  },
+  "finalize.py": {
+   "sha256": "268265a018e5ad595164f0b8b2c848efdf60b42f7abd446ae41044ea1c9fa58a",
+   "bytes": 11110
+  },
+  "client.py": {
+   "sha256": "db747936106067ce6889c756759f12f57d67351a45cc982e66c38d1c4bfded3e",
+   "bytes": 20633
+  },
+  "health_gate.py": {
+   "sha256": "e26dc06d3b5da956e23ec9b80ce14defb707da93a92f9cece213bdd63b22f212",
+   "bytes": 3681
+  },
+  "launch.sh": {
+   "sha256": "741246d28ae1bb55835453f81e3936abde7a88984e594d8fce76a511ad999888",
+   "bytes": 1363
+  },
+  "guardian2.py": {
+   "sha256": "b0be54dcb2e87ad9066f194f11eeb5571349ae64c20d264db721c3fb95dc81a6",
+   "bytes": 1385
+  },
+  "pkg/stage3.py": {
+   "sha256": "5d89dafb1edc54b1f4502cbd6e3392dc2e269b6f64a080602e140b924c099bb6",
+   "bytes": 14930
+  },
+  "pkg/classify.py": {
+   "sha256": "9b89255be45e59b775f803b9368a8e80ae11d3cfed05c40cd9e5b1a1da79a954",
+   "bytes": 4172
+  },
+  "pkg/stage1.py": {
+   "sha256": "f71137242d633950066173464b7f3f7cbab59fecbf87edd4d3a0d144aed52190",
+   "bytes": 10104
+  },
+  "pkg/stage1c.py": {
+   "sha256": "e3aaa419fa0386b03240beea99af02482deb17ab20d34ff6472dc898a7b4edc2",
+   "bytes": 5876
+  }
+ }
+}

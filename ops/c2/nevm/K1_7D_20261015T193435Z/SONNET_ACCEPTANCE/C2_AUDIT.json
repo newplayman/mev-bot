@@ -1,0 +1,21 @@
+{
+  "utc": "2026-10-16T00:07:32.709822+00:00",
+  "manifest_matched_files": 31,
+  "manifest_doc_drift": [
+    {
+      "file": "REPORT-FIX-PROOF.md",
+      "manifest_sha": "a4884c2d79fa299dbd3da0ebe890c3a58c78b1af2769612f743b5ec5353a096b",
+      "actual_sha": "25b5d3648af755523e5676a1654df1d256f90cbb79bbcddba5570dddc8f26a27"
+    }
+  ],
+  "independent_raw_sha_samples": 30,
+  "result_sha": "049cfe0ba0a1b35d0a9c19e692aef9d166b5f57d7a71cb71ab8d48bbfe2fc14f",
+  "percentiles_recomputed": true,
+  "verify_checks": 11,
+  "old_reroute_agree": 657,
+  "unknown_class_rows": 15,
+  "strict_full_evidence_days": [
+    "2026-10-09",
+    "2026-10-10"
+  ]
+}

@@ -69,3 +69,4 @@
 | 2026-10-15T22:21:02Z | K1暂停恢复闸实核通过，AMD3607107/3607139后台续10/10，Mac34232守退出；7code/12复用/164health SHA及5fixture通过；0/7最终UNKNOWN，原截止不延 | REPORT-C064-K1-7D-PAUSE-RESUME-ACCEPTANCE.md |
 | 2026-10-15T22:42:57Z | K1-7D源seq串账KeyError实证，luna质量累计2→报一级sonnet；已采分类保留/真实健康恢复通过，最终EXEC竞争0/7UNKNOWN，无活跃worker，不自派第三次luna | REPORT-C065-K1-7D-LUNA2-FINAL-ESCALATE.md |
 | 2026-10-15T22:47:50Z | 一级已派sonnet-5.5/high接K1-7D，spec SHA786418db实核，本线不重复派；实际OUT/PID待交，原截止不延；HOOK维持C057测量结论 | REPORT-C066-TIER3-ACK.md |
+| 2026-10-16T00:07:32Z | K1第三档已入账：EXEC金额中位14.82%/四分位10.62–18.82；全赢保守$28.09–88.31/day、仿真84.20–246.91，非收益；UNKNOWN保留，RESULT SHA核符/修复报告单文件SHA差异已记 | REPORT-C067-K1-7D-SONNET-FINAL.md |

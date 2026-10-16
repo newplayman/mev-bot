@@ -1,0 +1,868 @@
+{
+ "task": "K1-7D",
+ "executor": "sonnet-5.5-high",
+ "status": "COMPLETE_7_OF_7_WITH_UNKNOWN_BOUNDS",
+ "utc": "2026-10-16T00:05:21.452068+00:00",
+ "out_dir": "/data2/c2-nevm-k1-7d-sonnet-20261015T2255Z",
+ "days": {
+  "2026-10-08": {
+   "day": "2026-10-08",
+   "k1_raw": 172,
+   "k1_weighted": 546.51,
+   "k1_gross_usd": 1160.3769322190144,
+   "top1_entity": "0x596be3ca5226bd51cfdd0e951b1a147b109946e5",
+   "top1_entity_gross_usd": 784.5981696731347,
+   "top1_entity_share": 0.6761580206293228,
+   "gross_ex_top1_entity_usd": 375.77876254587966,
+   "top1_frozen_bot_entity_share": null,
+   "exec_raw": 47,
+   "exec_weighted": 179.18,
+   "exec_count_share": 0.3278622532067117,
+   "exec_gross_usd": 257.3904846098933,
+   "exec_amount_share": 0.2218162714745456,
+   "unknown_class_raw": 2,
+   "unknown_class_weighted": 2.0,
+   "unknown_class_gross_usd": 3.158533467585767,
+   "exec_count_share_upper_with_unknown": 0.3315218385756894,
+   "exec_amount_share_upper_with_unknown": 0.22453826066606256,
+   "class_counts_raw": {
+    "NON_WETH_QUOTE": 28,
+    "EXECUTABLE": 47,
+    "UNMODELED_HOOK": 44,
+    "NOT_CLOSED_CYCLE": 51,
+    "UNKNOWN": 2
+   },
+   "sim_kinds_raw": {
+    "SUCCESS": 39,
+    "SIM_REVERT_ALL_TRIES": 8
+   },
+   "our_gross_pos_raw": 39,
+   "our_gross_pos_weighted": 149.15,
+   "our_net_pos_after_floor_raw": 37,
+   "our_net_pos_after_floor_weighted": 136.135,
+   "our_all_win_gross_usd_day": 671.9565245080144,
+   "our_all_win_net_after_floor_usd_day": 644.8266687766504,
+   "sim_complete": true,
+   "competition_done_exec": 47,
+   "competition_complete": true,
+   "full_evidence": false,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 170.91665681246064,
+   "our_all_win_conservative_gross_usd_day": 194.44065710118625,
+   "our_conservative_net_pos_raw": 35,
+   "our_conservative_net_pos_weighted": 123.12,
+   "top1_address_share": 0.4863529839535134,
+   "top1_address": "0xb0550000024e2810b8e9e7b81b86df4ac5a3d5e0",
+   "gross_ex_top1_address_usd": 596.024148723473,
+   "sim_proven_amount_share": 0.1976381190115156,
+   "sim_proven_net_pos_amount_share": 0.19547634178910955,
+   "sim_proven_count_share": 0.27291357889151163
+  },
+  "2026-10-09": {
+   "day": "2026-10-09",
+   "k1_raw": 138,
+   "k1_weighted": 371.52,
+   "k1_gross_usd": 514.9903542092326,
+   "top1_entity": "0x596be3ca5226bd51cfdd0e951b1a147b109946e5",
+   "top1_entity_gross_usd": 124.95966361821749,
+   "top1_entity_share": 0.24264466819013142,
+   "gross_ex_top1_entity_usd": 390.03069059101506,
+   "top1_frozen_bot_entity_share": null,
+   "exec_raw": 19,
+   "exec_weighted": 77.38,
+   "exec_count_share": 0.2082795004306632,
+   "exec_gross_usd": 53.14714885093925,
+   "exec_amount_share": 0.10320028019271676,
+   "unknown_class_raw": 0,
+   "unknown_class_weighted": 0,
+   "unknown_class_gross_usd": 0,
+   "exec_count_share_upper_with_unknown": 0.2082795004306632,
+   "exec_amount_share_upper_with_unknown": 0.10320028019271676,
+   "class_counts_raw": {
+    "EXECUTABLE": 19,
+    "UNMODELED_HOOK": 78,
+    "NOT_CLOSED_CYCLE": 28,
+    "NON_WETH_QUOTE": 13
+   },
+   "sim_kinds_raw": {
+    "SIM_REVERT_ALL_TRIES": 6,
+    "SUCCESS": 13
+   },
+   "our_gross_pos_raw": 13,
+   "our_gross_pos_weighted": 50.53,
+   "our_net_pos_after_floor_raw": 13,
+   "our_net_pos_after_floor_weighted": 50.53,
+   "our_all_win_gross_usd_day": 83.08877777768569,
+   "our_all_win_net_after_floor_usd_day": 74.61652714785998,
+   "sim_complete": true,
+   "competition_done_exec": 19,
+   "competition_complete": true,
+   "full_evidence": true,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 31.30692238223535,
+   "our_all_win_conservative_gross_usd_day": 39.77917301206106,
+   "our_conservative_net_pos_raw": 13,
+   "our_conservative_net_pos_weighted": 50.53,
+   "top1_address_share": 0.2030790323646759,
+   "top1_address": "0xb5e643d7e30846c45ac605aa92eecbce88f19cf5",
+   "gross_ex_top1_address_usd": 410.40661139927994,
+   "sim_proven_amount_share": 0.07724388278977169,
+   "sim_proven_net_pos_amount_share": 0.07724388278977169,
+   "sim_proven_count_share": 0.1360088285960379
+  },
+  "2026-10-10": {
+   "day": "2026-10-10",
+   "k1_raw": 134,
+   "k1_weighted": 367.31,
+   "k1_gross_usd": 338.085877559093,
+   "top1_entity": "0x9151e60a73944c8713c621f6e980efae08fdb7ad",
+   "top1_entity_gross_usd": 130.13666092668697,
+   "top1_entity_share": 0.38492190761189304,
+   "gross_ex_top1_entity_usd": 207.949216632406,
+   "top1_frozen_bot_entity_share": null,
+   "exec_raw": 21,
+   "exec_weighted": 44.1,
+   "exec_count_share": 0.12006207290844247,
+   "exec_gross_usd": 80.78818729042612,
+   "exec_amount_share": 0.23895759229489083,
+   "unknown_class_raw": 0,
+   "unknown_class_weighted": 0,
+   "unknown_class_gross_usd": 0,
+   "exec_count_share_upper_with_unknown": 0.12006207290844247,
+   "exec_amount_share_upper_with_unknown": 0.23895759229489083,
+   "class_counts_raw": {
+    "NON_WETH_QUOTE": 12,
+    "NOT_CLOSED_CYCLE": 14,
+    "EXECUTABLE": 21,
+    "UNMODELED_HOOK": 87
+   },
+   "sim_kinds_raw": {
+    "SIM_REVERT_ALL_TRIES": 4,
+    "SUCCESS": 17
+   },
+   "our_gross_pos_raw": 17,
+   "our_gross_pos_weighted": 35.480000000000004,
+   "our_net_pos_after_floor_raw": 16,
+   "our_net_pos_after_floor_weighted": 34.480000000000004,
+   "our_all_win_gross_usd_day": 267.379769418522,
+   "our_all_win_net_after_floor_usd_day": 261.3023305238624,
+   "sim_complete": true,
+   "competition_done_exec": 21,
+   "competition_complete": true,
+   "full_evidence": true,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 51.134177516093196,
+   "our_all_win_conservative_gross_usd_day": 57.12703848381681,
+   "our_conservative_net_pos_raw": 16,
+   "our_conservative_net_pos_weighted": 34.480000000000004,
+   "top1_address_share": 0.38492190761189304,
+   "top1_address": "0x9151e60a73944c8713c621f6e980efae08fdb7ad",
+   "gross_ex_top1_address_usd": 207.949216632406,
+   "sim_proven_amount_share": 0.17983351707398862,
+   "sim_proven_net_pos_amount_share": 0.176625666430152,
+   "sim_proven_count_share": 0.09659415752361766
+  },
+  "2026-10-11": {
+   "day": "2026-10-11",
+   "k1_raw": 188,
+   "k1_weighted": 440.3,
+   "k1_gross_usd": 450.2250195956053,
+   "top1_entity": "0x9151e60a73944c8713c621f6e980efae08fdb7ad",
+   "top1_entity_gross_usd": 210.4994502585325,
+   "top1_entity_share": 0.46754276438835923,
+   "gross_ex_top1_entity_usd": 239.7255693370728,
+   "top1_frozen_bot_entity_share": 0.43395742657802977,
+   "exec_raw": 25,
+   "exec_weighted": 36.6,
+   "exec_count_share": 0.08312514194867136,
+   "exec_gross_usd": 66.73020220014905,
+   "exec_amount_share": 0.14821522415632632,
+   "unknown_class_raw": 3,
+   "unknown_class_weighted": 5.9,
+   "unknown_class_gross_usd": 6.505740629183004,
+   "exec_count_share_upper_with_unknown": 0.09652509652509653,
+   "exec_amount_share_upper_with_unknown": 0.16266519993738465,
+   "class_counts_raw": {
+    "NOT_CLOSED_CYCLE": 19,
+    "UNMODELED_HOOK": 134,
+    "UNKNOWN": 3,
+    "EXECUTABLE": 25,
+    "NON_WETH_QUOTE": 7
+   },
+   "sim_kinds_raw": {
+    "SUCCESS": 18,
+    "SIM_REVERT_ALL_TRIES": 7
+   },
+   "our_gross_pos_raw": 18,
+   "our_gross_pos_weighted": 26.7,
+   "our_net_pos_after_floor_raw": 17,
+   "our_net_pos_after_floor_weighted": 22.8,
+   "our_all_win_gross_usd_day": 97.79988898710631,
+   "our_all_win_net_after_floor_usd_day": 93.78093982331848,
+   "sim_complete": true,
+   "competition_done_exec": 25,
+   "competition_complete": true,
+   "full_evidence": false,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 25.454520672326478,
+   "our_all_win_conservative_gross_usd_day": 29.0997980669753,
+   "our_conservative_net_pos_raw": 17,
+   "our_conservative_net_pos_weighted": 22.8,
+   "top1_address_share": 0.46754276438835923,
+   "top1_address": "0x9151e60a73944c8713c621f6e980efae08fdb7ad",
+   "gross_ex_top1_address_usd": 239.7255693370728,
+   "sim_proven_amount_share": 0.10601016658312123,
+   "sim_proven_net_pos_amount_share": 0.10182006733297794,
+   "sim_proven_count_share": 0.06064047240517829
+  },
+  "2026-10-12": {
+   "day": "2026-10-12",
+   "k1_raw": 153,
+   "k1_weighted": 556.76,
+   "k1_gross_usd": 803.8930959170723,
+   "top1_entity": "0x596be3ca5226bd51cfdd0e951b1a147b109946e5",
+   "top1_entity_gross_usd": 466.33936195210714,
+   "top1_entity_share": 0.5801012153489294,
+   "gross_ex_top1_entity_usd": 337.55373396496515,
+   "top1_frozen_bot_entity_share": 0.4259875539592273,
+   "exec_raw": 26,
+   "exec_weighted": 97.945,
+   "exec_count_share": 0.17591960629355557,
+   "exec_gross_usd": 87.7073164759113,
+   "exec_amount_share": 0.10910320902290592,
+   "unknown_class_raw": 2,
+   "unknown_class_weighted": 2.0,
+   "unknown_class_gross_usd": 10.420017695979887,
+   "exec_count_share_upper_with_unknown": 0.179511818377757,
+   "exec_amount_share_upper_with_unknown": 0.1220651535263512,
+   "class_counts_raw": {
+    "UNMODELED_HOOK": 86,
+    "UNKNOWN": 2,
+    "NOT_CLOSED_CYCLE": 29,
+    "EXECUTABLE": 26,
+    "NON_WETH_QUOTE": 10
+   },
+   "sim_kinds_raw": {
+    "SUCCESS": 16,
+    "SIM_REVERT_ALL_TRIES": 10
+   },
+   "our_gross_pos_raw": 16,
+   "our_gross_pos_weighted": 51.52,
+   "our_net_pos_after_floor_raw": 13,
+   "our_net_pos_after_floor_weighted": 41.815,
+   "our_all_win_gross_usd_day": 107.5569835,
+   "our_all_win_net_after_floor_usd_day": 99.56563,
+   "sim_complete": true,
+   "competition_done_exec": 26,
+   "competition_complete": true,
+   "full_evidence": false,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 30.733222366710716,
+   "our_all_win_conservative_gross_usd_day": 37.25397076148103,
+   "our_conservative_net_pos_raw": 13,
+   "our_conservative_net_pos_weighted": 41.815,
+   "top1_address_share": 0.4259875539592273,
+   "top1_address": "0xb055000002f047f2dfb8599cfafbd9c6d05977bd",
+   "gross_ex_top1_address_usd": 461.44464234264814,
+   "sim_proven_amount_share": 0.08275368093612061,
+   "sim_proven_net_pos_amount_share": 0.07404699527102865,
+   "sim_proven_count_share": 0.0925353832890294
+  },
+  "2026-10-13": {
+   "day": "2026-10-13",
+   "k1_raw": 106,
+   "k1_weighted": 338.14,
+   "k1_gross_usd": 387.4993079061038,
+   "top1_entity": "0x596be3ca5226bd51cfdd0e951b1a147b109946e5",
+   "top1_entity_gross_usd": 184.11454923375805,
+   "top1_entity_share": 0.4751351692178285,
+   "gross_ex_top1_entity_usd": 203.38475867234575,
+   "top1_frozen_bot_entity_share": 0.2351064488071211,
+   "exec_raw": 17,
+   "exec_weighted": 48.695,
+   "exec_count_share": 0.14400839888803454,
+   "exec_gross_usd": 32.3289055246028,
+   "exec_amount_share": 0.08342958262118115,
+   "unknown_class_raw": 1,
+   "unknown_class_weighted": 4.57,
+   "unknown_class_gross_usd": 0.9783478294874305,
+   "exec_count_share_upper_with_unknown": 0.15752351097178685,
+   "exec_amount_share_upper_with_unknown": 0.08595435572277467,
+   "class_counts_raw": {
+    "NOT_CLOSED_CYCLE": 29,
+    "UNMODELED_HOOK": 49,
+    "EXECUTABLE": 17,
+    "NON_WETH_QUOTE": 10,
+    "UNKNOWN": 1
+   },
+   "sim_kinds_raw": {
+    "SUCCESS": 12,
+    "SIM_REVERT_ALL_TRIES": 5
+   },
+   "our_gross_pos_raw": 12,
+   "our_gross_pos_weighted": 36.555,
+   "our_net_pos_after_floor_raw": 10,
+   "our_net_pos_after_floor_weighted": 30.985,
+   "our_all_win_gross_usd_day": 48.235198000000004,
+   "our_all_win_net_after_floor_usd_day": 42.1982165,
+   "sim_complete": true,
+   "competition_done_exec": 17,
+   "competition_complete": true,
+   "full_evidence": false,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 11.2097877031957,
+   "our_all_win_conservative_gross_usd_day": 16.73354000354367,
+   "our_conservative_net_pos_raw": 10,
+   "our_conservative_net_pos_weighted": 30.985,
+   "top1_address_share": 0.2351064488071211,
+   "top1_address": "0xb055000002f047f2dfb8599cfafbd9c6d05977bd",
+   "gross_ex_top1_address_usd": 296.3957217090826,
+   "sim_proven_amount_share": 0.05598016463838721,
+   "sim_proven_net_pos_amount_share": 0.04623724646208961,
+   "sim_proven_count_share": 0.10810610989530964
+  },
+  "2026-10-14": {
+   "day": "2026-10-14",
+   "k1_raw": 257,
+   "k1_weighted": 743.32,
+   "k1_gross_usd": 1422.284299717598,
+   "top1_entity": "0x596be3ca5226bd51cfdd0e951b1a147b109946e5",
+   "top1_entity_gross_usd": 765.8610772273439,
+   "top1_entity_share": 0.538472566546231,
+   "gross_ex_top1_entity_usd": 656.4232224902541,
+   "top1_frozen_bot_entity_share": 0.42654256070876145,
+   "exec_raw": 48,
+   "exec_weighted": 170.53,
+   "exec_count_share": 0.22941667115105202,
+   "exec_gross_usd": 219.90570647300652,
+   "exec_amount_share": 0.15461445121532308,
+   "unknown_class_raw": 7,
+   "unknown_class_weighted": 19.23,
+   "unknown_class_gross_usd": 80.20652741924356,
+   "exec_count_share_upper_with_unknown": 0.2552870903513964,
+   "exec_amount_share_upper_with_unknown": 0.21100720436261505,
+   "class_counts_raw": {
+    "NOT_CLOSED_CYCLE": 80,
+    "EXECUTABLE": 48,
+    "UNMODELED_HOOK": 100,
+    "NON_WETH_QUOTE": 22,
+    "UNKNOWN": 7
+   },
+   "sim_kinds_raw": {
+    "SUCCESS": 41,
+    "SIM_REVERT_ALL_TRIES": 7
+   },
+   "our_gross_pos_raw": 41,
+   "our_gross_pos_weighted": 142.64000000000001,
+   "our_net_pos_after_floor_raw": 38,
+   "our_net_pos_after_floor_weighted": 130.98,
+   "our_all_win_gross_usd_day": 257.585054,
+   "our_all_win_net_after_floor_usd_day": 232.524594,
+   "sim_complete": true,
+   "competition_done_exec": 48,
+   "competition_complete": true,
+   "full_evidence": false,
+   "entity_errors": 0,
+   "our_all_win_conservative_net_usd_day": 125.48086217475856,
+   "our_all_win_conservative_gross_usd_day": 146.60954770552698,
+   "our_conservative_net_pos_raw": 37,
+   "our_conservative_net_pos_weighted": 125.65,
+   "top1_address_share": 0.42654256070876145,
+   "top1_address": "0xb055000002f047f2dfb8599cfafbd9c6d05977bd",
+   "gross_ex_top1_address_usd": 815.6195124601862,
+   "sim_proven_amount_share": 0.12931551395610857,
+   "sim_proven_net_pos_amount_share": 0.12601617671087542,
+   "sim_proven_count_share": 0.19189581875908088
+  }
+ },
+ "weekly": {
+  "days_with_full_evidence": [
+   "2026-10-09",
+   "2026-10-10"
+  ],
+  "days_unknown": [
+   "2026-10-08",
+   "2026-10-11",
+   "2026-10-12",
+   "2026-10-13",
+   "2026-10-14"
+  ],
+  "k1_weighted": {
+   "n": 2,
+   "min": 367.31,
+   "p25": 368.3625,
+   "median": 369.41499999999996,
+   "p75": 370.4675,
+   "max": 371.52
+  },
+  "k1_gross_usd": {
+   "n": 2,
+   "min": 338.085877559093,
+   "p25": 382.3119967216279,
+   "median": 426.5381158841628,
+   "p75": 470.76423504669765,
+   "max": 514.9903542092326
+  },
+  "exec_count_share": {
+   "n": 2,
+   "min": 0.12006207290844247,
+   "p25": 0.14211642978899766,
+   "median": 0.16417078666955284,
+   "p75": 0.18622514355010802,
+   "max": 0.2082795004306632
+  },
+  "exec_amount_share": {
+   "n": 2,
+   "min": 0.10320028019271676,
+   "p25": 0.13713960821826027,
+   "median": 0.1710789362438038,
+   "p75": 0.20501826426934733,
+   "max": 0.23895759229489083
+  },
+  "our_all_win_gross_usd_day": {
+   "n": 2,
+   "min": 83.08877777768569,
+   "p25": 129.16152568789477,
+   "median": 175.23427359810387,
+   "p75": 221.30702150831294,
+   "max": 267.379769418522
+  },
+  "our_all_win_net_after_floor_usd_day": {
+   "n": 2,
+   "min": 74.61652714785998,
+   "p25": 121.28797799186059,
+   "median": 167.9594288358612,
+   "p75": 214.63087967986178,
+   "max": 261.3023305238624
+  },
+  "our_all_win_conservative_net_usd_day": {
+   "n": 2,
+   "min": 31.30692238223535,
+   "p25": 36.26373616569981,
+   "median": 41.22054994916427,
+   "p75": 46.177363732628734,
+   "max": 51.134177516093196
+  },
+  "top1_entity_share": {
+   "n": 2,
+   "min": 0.24264466819013142,
+   "p25": 0.2782139780455718,
+   "median": 0.31378328790101223,
+   "p75": 0.34935259775645267,
+   "max": 0.38492190761189304
+  },
+  "top1_address_share": {
+   "n": 2,
+   "min": 0.2030790323646759,
+   "p25": 0.2485397511764802,
+   "median": 0.29400046998828444,
+   "p75": 0.33946118880008874,
+   "max": 0.38492190761189304
+  },
+  "sim_proven_amount_share": {
+   "n": 2,
+   "min": 0.07724388278977169,
+   "p25": 0.10289129136082592,
+   "median": 0.12853869993188016,
+   "p75": 0.1541861085029344,
+   "max": 0.17983351707398862
+  },
+  "sim_proven_count_share": {
+   "n": 2,
+   "min": 0.09659415752361766,
+   "p25": 0.10644782529172273,
+   "median": 0.11630149305982779,
+   "p75": 0.12615516082793285,
+   "max": 0.1360088285960379
+  },
+  "our_all_win_net_after_floor_usd_day_all7_known_only": {
+   "n": 7,
+   "min": 42.1982165,
+   "p25": 84.19873348558923,
+   "median": 99.56563,
+   "p75": 246.91346226193122,
+   "max": 644.8266687766504
+  },
+  "our_all_win_conservative_net_usd_day_all7_known_only": {
+   "n": 7,
+   "min": 11.2097877031957,
+   "p25": 28.093871519518597,
+   "median": 31.30692238223535,
+   "p75": 88.30751984542587,
+   "max": 170.91665681246064
+  },
+  "sim_proven_amount_share_all7_known_only": {
+   "n": 7,
+   "min": 0.05598016463838721,
+   "p25": 0.07999878186294615,
+   "median": 0.10601016658312123,
+   "p75": 0.15457451551504858,
+   "max": 0.1976381190115156
+  },
+  "exec_count_share_bounds_all_days": {
+   "lo": {
+    "n": 7,
+    "min": 0.08312514194867136,
+    "p25": 0.1320352358982385,
+    "median": 0.17591960629355557,
+    "p75": 0.21884808579085763,
+    "max": 0.3278622532067117
+   },
+   "hi_with_unknown": {
+    "n": 7,
+    "min": 0.09652509652509653,
+    "p25": 0.13879279194011465,
+    "median": 0.179511818377757,
+    "p75": 0.23178329539102982,
+    "max": 0.3315218385756894
+   }
+  },
+  "exec_amount_share_bounds_all_days": {
+   "lo": {
+    "n": 7,
+    "min": 0.08342958262118115,
+    "p25": 0.10615174460781135,
+    "median": 0.14821522415632632,
+    "p75": 0.18821536134493433,
+    "max": 0.23895759229489083
+   },
+   "hi_with_unknown": {
+    "n": 7,
+    "min": 0.08595435572277467,
+    "p25": 0.11263271685953398,
+    "median": 0.16266519993738465,
+    "p75": 0.21777273251433882,
+    "max": 0.23895759229489083
+   }
+  }
+ },
+ "competition": {
+  "k_entity_all": {
+   "k": {
+    "n": 203,
+    "min": 1,
+    "p25": 3.0,
+    "median": 6.0,
+    "p75": 8.0,
+    "max": 20
+   },
+   "prior_1_over_k_plus_1": {
+    "n": 203,
+    "min": 0.047619047619047616,
+    "p25": 0.1111111111111111,
+    "median": 0.14285714285714285,
+    "p75": 0.25,
+    "max": 0.5
+   },
+   "weighted_mean_prior": 0.19110996113261666,
+   "histogram": {
+    "1": 13,
+    "2": 16,
+    "3": 27,
+    "4": 20,
+    "5": 20,
+    "6": 28,
+    "7": 11,
+    "8": 20,
+    "9": 15,
+    "10": 18,
+    "11": 2,
+    "12": 4,
+    "13": 2,
+    "14": 2,
+    "15": 1,
+    "16": 2,
+    "17": 1,
+    "20": 1
+   }
+  },
+  "k_to_all": {
+   "k": {
+    "n": 203,
+    "min": 1,
+    "p25": 4.0,
+    "median": 7.0,
+    "p75": 10.0,
+    "max": 24
+   },
+   "prior_1_over_k_plus_1": {
+    "n": 203,
+    "min": 0.04,
+    "p25": 0.09090909090909091,
+    "median": 0.125,
+    "p75": 0.2,
+    "max": 0.5
+   },
+   "weighted_mean_prior": 0.16611813772356654,
+   "histogram": {
+    "1": 7,
+    "2": 12,
+    "3": 19,
+    "4": 24,
+    "5": 15,
+    "6": 9,
+    "7": 20,
+    "8": 15,
+    "9": 17,
+    "10": 18,
+    "11": 17,
+    "12": 6,
+    "13": 5,
+    "14": 5,
+    "15": 3,
+    "16": 5,
+    "17": 1,
+    "18": 1,
+    "20": 3,
+    "24": 1
+   }
+  },
+  "k_from_all": {
+   "k": {
+    "n": 203,
+    "min": 1,
+    "p25": 5.0,
+    "median": 10.0,
+    "p75": 15.0,
+    "max": 56
+   },
+   "prior_1_over_k_plus_1": {
+    "n": 203,
+    "min": 0.017543859649122806,
+    "p25": 0.0625,
+    "median": 0.09090909090909091,
+    "p75": 0.16666666666666666,
+    "max": 0.5
+   },
+   "weighted_mean_prior": 0.1360902795052007,
+   "histogram": {
+    "1": 4,
+    "2": 11,
+    "3": 13,
+    "4": 16,
+    "5": 16,
+    "6": 11,
+    "7": 13,
+    "8": 8,
+    "9": 8,
+    "10": 6,
+    "11": 10,
+    "12": 12,
+    "13": 5,
+    "14": 7,
+    "15": 16,
+    "16": 10,
+    "17": 6,
+    "18": 2,
+    "19": 4,
+    "20": 4,
+    "21": 2,
+    "22": 4,
+    "24": 1,
+    "25": 4,
+    "29": 1,
+    "30": 1,
+    "31": 1,
+    "33": 1,
+    "34": 2,
+    "39": 1,
+    "41": 1,
+    "43": 1,
+    "56": 1
+   }
+  },
+  "k_entity_success_only": {
+   "k": {
+    "n": 203,
+    "min": 1,
+    "p25": 2.0,
+    "median": 4.0,
+    "p75": 5.0,
+    "max": 12
+   },
+   "prior_1_over_k_plus_1": {
+    "n": 203,
+    "min": 0.07692307692307693,
+    "p25": 0.16666666666666666,
+    "median": 0.2,
+    "p75": 0.3333333333333333,
+    "max": 0.5
+   },
+   "weighted_mean_prior": 0.27173496798131974,
+   "histogram": {
+    "1": 36,
+    "2": 32,
+    "3": 31,
+    "4": 36,
+    "5": 22,
+    "6": 23,
+    "7": 5,
+    "8": 9,
+    "9": 1,
+    "10": 4,
+    "11": 2,
+    "12": 2
+   }
+  },
+  "k_entity_arb_like_ge2pools": {
+   "k": {
+    "n": 203,
+    "min": 1,
+    "p25": 1.0,
+    "median": 2.0,
+    "p75": 3.0,
+    "max": 10
+   },
+   "prior_1_over_k_plus_1": {
+    "n": 203,
+    "min": 0.09090909090909091,
+    "p25": 0.25,
+    "median": 0.3333333333333333,
+    "p75": 0.5,
+    "max": 0.5
+   },
+   "weighted_mean_prior": 0.3855006203805922,
+   "histogram": {
+    "1": 101,
+    "2": 38,
+    "3": 30,
+    "4": 16,
+    "5": 11,
+    "6": 4,
+    "9": 2,
+    "10": 1
+   }
+  },
+  "events": 203,
+  "lower_bound_events": 0,
+  "note": "k = distinct entities touching >=1 of the winner's pools in block N (winner included); prior=1/(k+1) assumes equal speed; NOT measured"
+ },
+ "verify": [
+  {
+   "check": "new rows routed exactly once",
+   "ok": true,
+   "detail": "route=491 new=491"
+  },
+  {
+   "check": "no route-level SourceError rows; non-EXEC/UNKNOWN reasons recorded",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "every new EXEC has a sim row",
+   "ok": true,
+   "detail": "exec=95 sims=95"
+  },
+  {
+   "check": "new sims: floor/net recomputed, P OK + P+1 INSUFFICIENT_PROFIT",
+   "ok": true,
+   "detail": "success=73 bad=0"
+  },
+  {
+   "check": "old r2 sims: floor/net recomputed",
+   "ok": true,
+   "detail": "n=108 bad=0"
+  },
+  {
+   "check": "all 491 new rows resolve receipt+trace via ledger-verified source",
+   "ok": true,
+   "detail": "bad=0"
+  },
+  {
+   "check": "no duplicate tx across 7 days (edge splice)",
+   "ok": true,
+   "detail": "n=1148"
+  },
+  {
+   "check": "competition rows cover every EXEC event",
+   "ok": true,
+   "detail": "exec=203 comp=203 gaps=0"
+  },
+  {
+   "check": "300 random own-ledger raw SHA match",
+   "ok": true,
+   "detail": "bad=0 of 300"
+  },
+  {
+   "check": "no PENDING-only requests left in own ledger",
+   "ok": true,
+   "detail": "Counter({'COMPLETED': 17954, 'CACHE_HIT': 1104})"
+  },
+  {
+   "check": "health groups recorded; none BAD unhandled",
+   "ok": true,
+   "detail": "groups=397 bad=0"
+  }
+ ],
+ "spot_old_reroute": {
+  "summary": {
+   "AGREE": 657
+  },
+  "disagree": []
+ },
+ "headline": {
+  "our_full_win_usd_per_day_conservative": {
+   "n": 7,
+   "min": 11.2097877031957,
+   "p25": 28.093871519518597,
+   "median": 31.30692238223535,
+   "p75": 88.30751984542587,
+   "max": 170.91665681246064
+  },
+  "our_full_win_usd_per_day_sim_based": {
+   "n": 7,
+   "min": 42.1982165,
+   "p25": 84.19873348558923,
+   "median": 99.56563,
+   "p75": 246.91346226193122,
+   "max": 644.8266687766504
+  },
+  "exec_amount_share_lower": {
+   "n": 7,
+   "min": 0.08342958262118115,
+   "p25": 0.10615174460781135,
+   "median": 0.14821522415632632,
+   "p75": 0.18821536134493433,
+   "max": 0.23895759229489083
+  },
+  "exec_amount_share_upper_with_unknown": {
+   "n": 7,
+   "min": 0.08595435572277467,
+   "p25": 0.11263271685953398,
+   "median": 0.16266519993738465,
+   "p75": 0.21777273251433882,
+   "max": 0.23895759229489083
+  },
+  "exec_count_share_lower": {
+   "n": 7,
+   "min": 0.08312514194867136,
+   "p25": 0.1320352358982385,
+   "median": 0.17591960629355557,
+   "p75": 0.21884808579085763,
+   "max": 0.3278622532067117
+  },
+  "win_rate_prior_all_touchers": {
+   "n": 203,
+   "min": 0.047619047619047616,
+   "p25": 0.1111111111111111,
+   "median": 0.14285714285714285,
+   "p75": 0.25,
+   "max": 0.5
+  },
+  "win_rate_prior_arb_like": {
+   "n": 203,
+   "min": 0.09090909090909091,
+   "p25": 0.25,
+   "median": 0.3333333333333333,
+   "p75": 0.5,
+   "max": 0.5
+  },
+  "prior_is_measured": false
+ },
+ "unknowns": [
+  "UNKNOWN-class K1 rows (route decode / swap-count mismatch) kept as bounds, not zero",
+  "sim modeled with 0.5x/1x/2x seed only; revert-all-tries rows counted as not proven (modeling failures: UniswapV2: K, transferFrom reverted)",
+  "historical sim uses 0x..DeaDbeef stateOverride of ArbExecutorV3 runtime.bin; not a live-eligibility claim",
+  "win-rate prior is equal-speed assumption, not measured"
+ ]
+}

@@ -1,0 +1,57 @@
+[
+ {
+  "check": "new rows routed exactly once",
+  "ok": true,
+  "detail": "route=491 new=491"
+ },
+ {
+  "check": "no route-level SourceError rows; non-EXEC/UNKNOWN reasons recorded",
+  "ok": true,
+  "detail": ""
+ },
+ {
+  "check": "every new EXEC has a sim row",
+  "ok": true,
+  "detail": "exec=95 sims=95"
+ },
+ {
+  "check": "new sims: floor/net recomputed, P OK + P+1 INSUFFICIENT_PROFIT",
+  "ok": true,
+  "detail": "success=73 bad=0"
+ },
+ {
+  "check": "old r2 sims: floor/net recomputed",
+  "ok": true,
+  "detail": "n=108 bad=0"
+ },
+ {
+  "check": "all 491 new rows resolve receipt+trace via ledger-verified source",
+  "ok": true,
+  "detail": "bad=0"
+ },
+ {
+  "check": "no duplicate tx across 7 days (edge splice)",
+  "ok": true,
+  "detail": "n=1148"
+ },
+ {
+  "check": "competition rows cover every EXEC event",
+  "ok": true,
+  "detail": "exec=203 comp=203 gaps=0"
+ },
+ {
+  "check": "300 random own-ledger raw SHA match",
+  "ok": true,
+  "detail": "bad=0 of 300"
+ },
+ {
+  "check": "no PENDING-only requests left in own ledger",
+  "ok": true,
+  "detail": "Counter({'COMPLETED': 17954, 'CACHE_HIT': 1104})"
+ },
+ {
+  "check": "health groups recorded; none BAD unhandled",
+  "ok": true,
+  "detail": "groups=397 bad=0"
+ }
+]
