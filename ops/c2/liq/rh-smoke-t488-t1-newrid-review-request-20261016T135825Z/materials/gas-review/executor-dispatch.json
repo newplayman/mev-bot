@@ -1,0 +1,12 @@
+{
+  "actual_dispatch_path": "original-dispatch.json",
+  "actual_dispatch_sha256": "63344e20cf1e4f052935018d58a9aded9370591b362b0471e3f0af96c3e28f72",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "effort": "xhigh",
+  "executor_output_path": "executor-output.json",
+  "executor_output_sha256": "e2fe6e67efb728f62a6be77a08c1a579650d4e1dca0239e0f49fbe089f28425c",
+  "executor_pid": 21491,
+  "model": "gpt-6-luna",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "scope": "gas-code component ACCEPT only; overall independent review REJECT preserved"
+}

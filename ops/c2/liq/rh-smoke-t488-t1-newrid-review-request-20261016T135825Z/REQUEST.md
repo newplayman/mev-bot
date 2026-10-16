@@ -1,0 +1,9 @@
+[ESCALATE] T491 请T1J出本轮18键level1角色与新RID终态追加专项审
+
+最终候选62c066c2/410；同一非作者T488正式ACCEPT（raw665bb40c），42原tests0、根2入口负例ok、18键同算法重算canonical68faf421。wrapper review13d810e4926ab00de5ccdcce920770ed772df3350caf29936b38409792a29a24，真ART935ea7dfe6550e514d96cd380af78b0b2166a09e；冻结verify_review_provenance实际PASS（见provenance.stdout），actual PID56327非模型外借身份。
+
+入口d42acd、native62241、early9769；gas组件真ART4711/review87c/plan4cad，wei帽与规则45e5完全不变。T487元数据独审ACCEPT与T489根核边界已附路径：交付列表一处SHA错不采旧索引、CHECK4原命令日志缺口由根实际函数抽查补证；本轮T488又独立阻网实调provenance通过。旧T483 REJECT原件不改。
+
+EXPECTED-BINDINGS含所有18键、count410、trusted_root_file/sha908a、independent_committed_file、independent_review_sha256，均已实填。candidate/四材料/独审/git/raw/tests/diff/锁内同轮对账计划路径齐。请求level1输出也需机器可读角色review+dispatch/output+真ART，除书面专项审不能漏实际Qualification角色。
+
+尚未执行生产追加/readonly/key stat/签发。请先审LOCKED-RECONCILIATION-PLAN，专项审后由t2按用户原文自核，不由C2催执行。bootstrap10/17 00Z到期。

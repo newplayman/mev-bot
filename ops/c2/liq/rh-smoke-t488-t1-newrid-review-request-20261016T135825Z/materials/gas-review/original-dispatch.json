@@ -1,0 +1,18 @@
+{
+  "task": "T483",
+  "business_task": "T479 authoritative732 final same nonauthor STOP and locked reconciliation supplement",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "same reviewer final author STOP delta per T1J12:54",
+  "resume_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t483-20261016T125612Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T483-SMOKE-FINAL-STOP-DELTA-20261016T125612Z.md",
+  "spec_sha256": "4fb1ec5114c7f7d1d2290522577bac41bf746be7dd505437287aef0e8f73282d",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t483-smoke-final-stop-delta-20261016T125612Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 21491,
+  "start_utc": "2026-10-16T12:59:12.698202+00:00"
+}
