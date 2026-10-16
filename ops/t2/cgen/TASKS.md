@@ -642,3 +642,6 @@
 - T377 [DONE-BOUNDED-CODE-REVIEW] 2026-10-16T16:09:43.926488+00:00 high68517实524s/完整REVIEW+driver0/3raw；root按T379纠正叙述与预算外推，不扩大模型。
 - T379 [DONE-ROOT-0RPC-ADMISSION] 2026-10-16T16:09:43.926488+00:00 同bin5cdc/SafeRPC/四库pin齐，root真实n1 cache-only0/账不变；首路径工具错保留后纠正，不计业务修复轮。
 - T380 [IN-PROGRESS-ROOT-COLLECT] 2026-10-16T16:09:43.926488+00:00 AMD961680 retained94079/1800s双wake，原100块482候选(1条复用80原证+481新采)，同2M账/50批rps/nice10/7GiB，无生产Ohiofeed/key。OUT=/data2/cgen-t380-approved-full100-revm-k_e1w5q0
+
+- T357–T380 [USER-PAUSED/NO-RESUME] 2026-10-16T16:12:58.590475+00:00 T1J16:11用户令研究/三档/家庭录制/节点去留包全暂停；T380根961680及子975475精确身份停/复核不存在；48完整行+中断raw保全/账1439051 SHA b54e3253复核不增，不自动重试不派优化。
+- T381 [DONE-STANDBY] 2026-10-16T16:12:58.590475+00:00 root止采取证完成，owned执行器0；生产/Base/S0不动，待c2-liq明确并行需求再派。
