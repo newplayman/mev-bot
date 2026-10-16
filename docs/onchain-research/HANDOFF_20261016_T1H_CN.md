@@ -50,4 +50,5 @@
 3. 部署前先核**目标机架构**（aarch64）——应在派实盘交付前做。
 4. 巡检重挂只用 run_in_background；勿与其他命令串联丢输出；勿重复挂同一行号。
 5. 403 先看响应体：publicnode archive-token 403 ≠ IP 封。
+7. **calldata 必须对真实部署合约验证**：G2 阶段 A/B/C 的"签名→桩 ACK"从未对真实合约跑过 calldata；首跑 4 条 would-send 用真实 ArbExecutorV3 模拟 4/4 回滚（V2 腿 poolKey 空 → `abi.decode(l.poolKey,(uint24))` 下溢），且实测 gas 27.6–30.3 万 vs 假设 10 万，按真实 gas 4 条全负利润（T326，`wt-liq-four-would-real-simulation-20261016T014008Z/evidence-*/`）。已并入影子 v2 必修；此前 would-send 一律作废。
 6. 子代理交付一律抽核（重跑测试、核 SHA、核关键源码），本会话靠此发现 FIXED-DRIVER 批准根依赖等问题。
