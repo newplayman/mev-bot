@@ -2915,3 +2915,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T599/T598 | 最终源已收/全链独审实际进行中 | nonauthor codex luna/xhigh actual6311，UUID01a1466e-f8e0-7452-bbc0-5328cbbea13a，author81604已退 | 2026-10-16T20:37:19Z | manifestc7f20567；62源码/材料非生成文件封档，143原tests0非最终A；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z |
 
 | T600 | 精确诊断请求就绪，待一级批准执行 | 二级准备JSON与本地验参，不另派模型/不联网 | 2026-10-16T20:40Z | ops/c2/liq/t600-source143-exact-trace-diagnostic-request-20261016T204000Z；source143原final minProfit不改；27计划/最多32/5rps/6282carry/25k总；0新RPC/0生产操作 |
+
+| T602 | 进行中，仅离线采集器执行边界备包 | agy2 gemini-3.8-flash/high 第1次 actual15384，exit-watcher16632非模型 | 2026-10-16T20:51:21.545008+00:00 | spec bb356d2c78d7d0b754f9f2b897955549d580a9e8ddf802b559403a99683aa67a；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t602-t600-bounded-collector-prep-20261016T205121Z；0RPC/0SSH/0资金动作，候选27正文不变 |
