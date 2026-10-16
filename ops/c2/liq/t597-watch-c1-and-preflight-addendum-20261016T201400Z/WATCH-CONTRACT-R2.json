@@ -1,0 +1,63 @@
+{
+  "scope": "DRAFT upgrade watcher for T1K separate cutover approval; no monitoring installed now",
+  "rss": {
+    "sample_seconds": 20,
+    "first_window_seconds": 600,
+    "report": [
+      "first/last/min/max RSS MiB",
+      "OLS RSS MiB/min slope plus endpoint slope",
+      "sample_n",
+      "aarch64 mimalloc empirical only"
+    ],
+    "post_warmup_ols": {
+      "threshold_mib_per_min": 1,
+      "rule": "During first10min sampling, as soon as a valid post-warmup OLS exceeds1MiB/min, latch the800MiB early-stop threshold immediately; no30–60min waiting",
+      "record": "report raw samples, warmup boundary/source, included n/range, OLS and latch time; cannot identify warmup => report UNKNOWN and use available full-window slope conservatively, do not postpone guard",
+      "threshold_latched": true,
+      "early_stop_mib": 800,
+      "latched_until_run_end": true,
+      "first_report_deadline_seconds": 600
+    }
+  },
+  "six_hour_report": [
+    "non-tax would_send n",
+    "POSTHOC verified success/all would_send ratio; UNKNOWN retained",
+    "estimated net after real executor gas, no realized profit claim",
+    "tax blocked counts by token/pool",
+    "truncation and deadline rates",
+    "stage p50/p99",
+    "touched_pools_without_state",
+    "slot0_tick_inconsistent_with_sqrt",
+    "RSS/load/drop"
+  ],
+  "stop": [
+    "submit nonzero",
+    "connections per port >1",
+    "RSS>1200MiB",
+    "load>1.8 at three consecutive 20s samples",
+    "PERMANENT_STOP",
+    "node pause>60s",
+    "Post-warmup OLS>1MiB/min observed in first10min or later => immediately latch RSS>=800MiB early-stop; do not wait30–60min"
+  ],
+  "no_restart": true,
+  "fullexec_DIFF": "record only; FULLEXEC=0",
+  "gate": "No additional truncation threshold: T1J16:11 removed truncation<50% as first-batch gate. Report would-send as estimates; no money/production-tax qualification.",
+  "data_limit": "TRANSFER_SCREEN is shadow-only, never production tax clearance",
+  "production_tax_eligibility": "original observation-only all-false values remain unchanged",
+  "supersedes": {
+    "path": "ops/c2/liq/t596-shadow-upgrade-precheck-request-20261016T200108Z/WATCH-CONTRACT.json",
+    "sha256": "9c70a6e66e05a43d628558e179ddfdbba45612ed4e29f1a849085726c5db1d38",
+    "only_changed_terms": "RSS800 timing plus explicit no6h admission waiting; other stop conditions unchanged"
+  },
+  "six_hour_report_is_admission_gate": false,
+  "c1_pass": "actual NODESTATE_WOULD_SEND has final calldata hex and sha256==same-record calldata_sha256; no6h waiting gate",
+  "drop_facts": {
+    "persisted": 181,
+    "writer_dropped": 3,
+    "dropped_outcome": "NODESTATE_UNKNOWN",
+    "candidate_dropped": 0,
+    "prohibition": "preserve original3UNKNOWN loss; no added totaldrop0 requirement/no queue expansion"
+  },
+  "monitor_installed": false,
+  "start_stop_performed": false
+}
