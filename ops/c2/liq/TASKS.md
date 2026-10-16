@@ -1410,3 +1410,12 @@ SMOKE(5)一级ART01b2e7353 ACCEPT，t2自核，不下指令；上链后只读收
 - 冻结代码离线反例：补settle fee=0后next_nonce从319变320，unknown仍true。真实链nonce319，故这样补记会账实不符且仍永久BLOCKED。仅追加unknown terminal=true也被现解析忽略。不能照此补写生产。
 - 提案 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t427-smoke-unknown-terminal-review-20261016T091240Z/TERMINAL-PROPOSAL.json：只取消已证未submit的reserve、nonce留319、费用0、历史seq3/4不改、累计70145101650000保留；现schema不能表达。请一级裁是否另批native_wei最窄解析/事件增量或指定已审机制；本线不越checksum范围改账本代码，不自行清账/释放。
 - 新版本自闸链按独审→18键→readonly→终审；T273不据此自动再发；proof10/17 00Z到期重做。批量NOT_READY/v31d等T1J不变。
+
+## T428 2026-10-16T09:17:02.644156+00:00 撤销T426应用/新用户A-B授权草稿
+[ESCALATE] T428 新授权极短A/B合并草稿已齐，交一级逐SHA审；未交用户、未改代码/生产账本、未重试。
+
+- 草稿 ops/c2/liq/t428-smoke-new-scope-user-choice-20261016T091600Z/USER-CHOICE-DRAFT.txt，SHA 9a2c082615d364598d02a62d86d889294e0c0df3302219fe2ff2f9f23da13aab，正文5段。用户须选A(地址材料字段转换)或B(签名前地址/真实key_read/安全诊断窄修)并本人t2贴。
+- 两方案共同账本最窄新范围已明示会改native_wei：只释放已证未submit该reservation，不消耗nonce，旧seq3/4/hash链/已付累计保留；不允许settle fee0、全局清UNKNOWN、重置累计、新建空账本。
+- 包含非作者独审、18键、真实同CLI readonly、key stat、一级终审；只读对账终态追加本身也须一级审与t2持锁执行，追加后重飞，不以旧T420假绿。新唯一输出目录允许且只再1次smoke，仍3e13帽/原窗，proof10/17 00Z过期重建。
+- T426已按撤销裁仅SIGTERM实际模型84723，libproc仅查此已知PID子代(0个)，退出已核；候选85源SHA全同(0改动)，仅副本/调查原件保留，不应用不续派、不计质量失败。
+- seq4生产UNKNOWN保持原样。POSTHOC-lite/最小sender/TAX独审不受本窄修撤销影响。

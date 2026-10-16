@@ -1,0 +1,15 @@
+{
+  "task": "T426",
+  "status": "REVOKED_DRAFT_ONLY_NO_APPLICATION",
+  "actual_pid": 84723,
+  "source_entries": 85,
+  "source_changed": [],
+  "source_missing": [],
+  "pid_exited": true,
+  "production_ledger_written": false,
+  "candidate_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t426-smoke-checksum-20261016T091209Z/evidence-20261016T091209Z",
+  "instruction_revoked_by": "T1I 09:13Z correction and T427 new-scope ruling",
+  "stopped_before_source_edits": true,
+  "not_quality_failure": true,
+  "new_user_authorization_required": true
+}

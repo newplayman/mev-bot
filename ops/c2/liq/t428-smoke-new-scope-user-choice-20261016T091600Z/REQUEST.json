@@ -1,0 +1,13 @@
+{
+  "status": "DRAFT_PENDING_TIER1_REVIEW_THEN_USER_CHOICE_AND_PASTE",
+  "draft_sha256": "9a2c082615d364598d02a62d86d889294e0c0df3302219fe2ff2f9f23da13aab",
+  "choice_required": [
+    "A",
+    "B"
+  ],
+  "common_ledger_parser_change_explicit": true,
+  "old_readonly_no_longer_reusable": true,
+  "new_allowed_smoke_executions_if_user_pastes": 1,
+  "production_mutations_done": false,
+  "open_detail": "New terminal event schema proof binding and parser tests must be explicitly reviewed; no source/prod changes before paste."
+}
