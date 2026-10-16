@@ -1,0 +1,23 @@
+--- collector_t611_v2.py (preserved)
++++ collector_t618.py
+@@ -174,13 +174,18 @@
+             try:
+                 while len(data)<max_response_bytes:
+                     chunk=r.read1(min(65536,max_response_bytes-len(data)))
+-                    if not chunk: return r.status,bytes(data),True
++                    if not chunk:
++                        if declared is not None and len(data)!=declared:
++                            raise TransportReadError(r.status,bytes(data),"content_length_eof_mismatch")
++                        return r.status,bytes(data),True
+                     data.extend(chunk)
+             except (OSError,TimeoutError,socket.timeout,http.client.HTTPException,EOFError) as e:
+                 raise TransportReadError(r.status,bytes(data),type(e).__name__) from e
+             # At the hard cap no additional byte is read to prove EOF.
+-            if not r.chunked and r.length==0:
++            if not r.chunked and declared is not None and len(data)==declared:
+                 return r.status,bytes(data),True
++            if declared is not None and len(data)!=declared:
++                raise TransportReadError(r.status,bytes(data),"content_length_eof_mismatch")
+             raise TransportReadError(r.status,bytes(data),"hard_cap_reached_completion_unknown")
+         finally:
+             c.close()

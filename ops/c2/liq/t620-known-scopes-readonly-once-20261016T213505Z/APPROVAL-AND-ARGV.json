@@ -1,0 +1,23 @@
+{
+  "source": "T1K本会话批准追加一次0RPC，两个已证scope/仅两PID且保存每项rc",
+  "argv": [
+    "ssh",
+    "-T",
+    "-o",
+    "BatchMode=yes",
+    "-o",
+    "ConnectionAttempts=1",
+    "d3-111-claude",
+    "/usr/bin/python3 -B -"
+  ],
+  "stdin_sha256": "32fad0469afdc1901e0d8a234633c50151338548577e1fd4848c596d917ab56d",
+  "units": [
+    "t578-fixed20-final-calldata-ethcall-20261016T190438Z.scope",
+    "t569-fixed20-sim-start-path-only-20261016T184234Z-v3.scope"
+  ],
+  "pids": [
+    1985455,
+    1856303
+  ],
+  "stage_bootstrap_run_authorized": false
+}

@@ -1,0 +1,61 @@
+{
+  "originals": [
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/scripts/collector_t618.py",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/scripts/collector_t618.py",
+      "sha256": "a319ffb04fa48fd67db838d7efbd8d0414625b29e0dc6b4885de7af21bef6c32",
+      "bytes": 23346
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/collector_t618.diff",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/collector_t618.diff",
+      "sha256": "8ea3770fe5c7e22901b6e6e0d9deeb5ddb28f369ca949c432b4950587a3ff3a4",
+      "bytes": 1340
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/DELIVERY-MANIFEST-v2.json",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/DELIVERY-MANIFEST-v2.json",
+      "sha256": "d6d64b5df4d6062af212c202d3e69de8854a50ced9fa2174f16b5c4f04e8c8a5",
+      "bytes": 5160
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/EXACT-COMMANDS.json",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/EXACT-COMMANDS.json",
+      "sha256": "3e6a317dadaa4c195ed232720a8bf2c042c859418a1c59ed29f5fd758c0118f3",
+      "bytes": 5060
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/REPORT-T618-v2.md",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/REPORT-T618-v2.md",
+      "sha256": "ffa46b619f34b9d69dc4c026ba3c5297900b38c704801c14e155bb29d7d12715",
+      "bytes": 1953
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/results-v3/framing.stdout.txt",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/results-v3/framing.stdout.txt",
+      "sha256": "61d5ed1c32605b4500b1530e1613b989eb6af485f98ea0f9aead4a8a171c65d3",
+      "bytes": 930
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/results-v3/framing.stderr.txt",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/results-v3/framing.stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t605-t600-collector-luna-high-20261016T205503Z/evidence-t605-20261016T205503Z/evidence-t618-20261016T213028Z/x/results-v3/framing.rc.txt",
+      "copy": "ops/c2/liq/t621-collector-eof-only-native-review-intake-20261016T213631Z/originals/results-v3/framing.rc.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    }
+  ],
+  "root_checks": "最终脚本SHA+原diff只有HTTP declared EOF边界、3个实际stdlib/attempt原输出rc0；未重跑整套",
+  "native_directed_review_pending": true,
+  "no_C2_duplicate_review": true,
+  "rpc": 0,
+  "ssh": 0,
+  "stage": 0,
+  "bootstrap": 0,
+  "run": 0,
+  "old_bdd6316c_rejected_preserved": true
+}

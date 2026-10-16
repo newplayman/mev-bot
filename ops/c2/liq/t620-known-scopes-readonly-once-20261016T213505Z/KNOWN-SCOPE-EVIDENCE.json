@@ -1,0 +1,45 @@
+{
+  "schema": "T620-known-scope-closed-evidence-intake/v1",
+  "scope": "only two expressly identified historical T569/T578 research scopes",
+  "captured_utc": "2026-10-16T21:35:05.693525+00:00",
+  "scope_results": [
+    {
+      "unit": "t578-fixed20-final-calldata-ethcall-20261016T190438Z.scope",
+      "rc": 0,
+      "raw_properties": "LoadState=not-found\nActiveState=inactive\nSubState=dead\n",
+      "MainPID": "PROPERTY_NOT_RETURNED; do not infer value0"
+    },
+    {
+      "unit": "t569-fixed20-sim-start-path-only-20261016T184234Z-v3.scope",
+      "rc": 0,
+      "raw_properties": "LoadState=not-found\nActiveState=inactive\nSubState=dead\n",
+      "MainPID": "PROPERTY_NOT_RETURNED; do not infer value0"
+    }
+  ],
+  "known_pid_results": [
+    {
+      "pid": "1985455",
+      "rc": 1,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "pid": "1856303",
+      "rc": 1,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "T578_closed_exit_sha256": "b1382b36550eac0a6f9df90213bb68e56b46280f6b829ebdc34fd1adfa5ea425",
+  "T569_prior_closed_sha256": "ef333bf282b9a4f6064f671c52e678a8def94872e02c9842614a6991c9cb6780",
+  "T617_legacy_same_sha256": "531942dcb1663a501eb3b742da52712892a658a7bb856382ea07ae932f71af57",
+  "known_closed_carry": {
+    "logical": 6282,
+    "raw_seq": 5659,
+    "payload_bytes": 3571161
+  },
+  "T1K_authority_statement": "本级此后未授权任何该历史scope写者",
+  "does_not_claim_global_unknown_process_absence": true,
+  "no_remote_proof_or_genesis_written": true,
+  "not_collector_run_approval": true
+}

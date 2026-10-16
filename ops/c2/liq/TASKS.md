@@ -2947,3 +2947,7 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T617 | 一次只读完成，shared三件缺失/不准run | root按T1K逐SHA明确批准仅一次SSH | 2026-10-16T21:28:44Z | ops/c2/liq/t617-amd-readonly-scope-carry-once-20261016T212844Z；legacy531942dc/carry6282同，无sharedlock/carry/proof，0RPC/写 |
 
 | T619 | 全链补审与角色分级原件收齐，生产REJECT/NOT_READY | 同nonauthor luna/xhigh28371+36935均已退出，root收件 | 20261016T213316Z | ops/c2/liq/t619-fullchain-required-supplement-intake-20261016T213316Z；四ID均REJECT，F002/F003范围交一级，原件全部保留，不动源码/资金pin |
+
+| T620/T621 | 两已知scope证据完成/EOF定向材料收齐 | root按明确只读批准一次SSH；作者40461已退，无新审 | 20261016T213631Z | T620两个scope inactive/dead/PIDs rc1；T621 a319ffb0/diff8ea3770f/3目标PASS，待现native复核，0collector RPC/远程写 |
+
+| T622 | 已起准备实现，未执行远程动作 | codex gpt-6-luna/high新任务，不是重复collector审；supervisor44496非模型 | 20261016T213730Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t622-research-carry-first-init-stage-prepare-20261016T213730Z；仅新research首次carry/proof/stage脚本备审，无SSH/RPC/远程写 |

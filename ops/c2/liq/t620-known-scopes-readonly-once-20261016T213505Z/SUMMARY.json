@@ -1,0 +1,77 @@
+{
+  "path": "ops/c2/liq/t620-known-scopes-readonly-once-20261016T213505Z",
+  "ssh_rc": 0,
+  "timeout": false,
+  "stdout_sha256": "febba1e0a9efb92145440ee087324b5b2b643d3a3d1337280ae2ba4a93e7d0fa",
+  "stderr_bytes": 0,
+  "rpc_count": 0,
+  "writes": 0,
+  "result": {
+    "captured_utc": "2026-10-16T21:35:05.693525+00:00",
+    "checks": [
+      {
+        "argv": [
+          "systemctl",
+          "--user",
+          "show",
+          "t578-fixed20-final-calldata-ethcall-20261016T190438Z.scope",
+          "--property=LoadState",
+          "--property=ActiveState",
+          "--property=SubState",
+          "--property=MainPID",
+          "--no-pager"
+        ],
+        "kind": "systemctl_user_show",
+        "rc": 0,
+        "stderr": "",
+        "stdout": "LoadState=not-found\nActiveState=inactive\nSubState=dead\n"
+      },
+      {
+        "argv": [
+          "systemctl",
+          "--user",
+          "show",
+          "t569-fixed20-sim-start-path-only-20261016T184234Z-v3.scope",
+          "--property=LoadState",
+          "--property=ActiveState",
+          "--property=SubState",
+          "--property=MainPID",
+          "--no-pager"
+        ],
+        "kind": "systemctl_user_show",
+        "rc": 0,
+        "stderr": "",
+        "stdout": "LoadState=not-found\nActiveState=inactive\nSubState=dead\n"
+      },
+      {
+        "argv": [
+          "/bin/ps",
+          "-p",
+          "1985455",
+          "-o",
+          "pid=,ppid=,stat=,comm=,lstart="
+        ],
+        "kind": "known_pid_ps",
+        "rc": 1,
+        "stderr": "",
+        "stdout": ""
+      },
+      {
+        "argv": [
+          "/bin/ps",
+          "-p",
+          "1856303",
+          "-o",
+          "pid=,ppid=,stat=,comm=,lstart="
+        ],
+        "kind": "known_pid_ps",
+        "rc": 1,
+        "stderr": "",
+        "stdout": ""
+      }
+    ],
+    "no_service_lifecycle_action": true,
+    "rpc_count": 0,
+    "writes": 0
+  }
+}
