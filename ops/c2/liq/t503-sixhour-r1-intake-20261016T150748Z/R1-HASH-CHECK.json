@@ -1,0 +1,65 @@
+[
+  {
+    "path": "PARTIAL-POPULATION-MANIFEST.json",
+    "expected": "f32367e41e8787973eedcb9a4af59d506ac0525239dc6f7715748fec4f1254b8",
+    "actual": "f32367e41e8787973eedcb9a4af59d506ac0525239dc6f7715748fec4f1254b8",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "PARTIAL-POPULATION.jsonl",
+    "expected": "c1b1161435f167c16c0177d6899052d4055a45eb8f14d439440b7c6515260bdf",
+    "actual": "c1b1161435f167c16c0177d6899052d4055a45eb8f14d439440b7c6515260bdf",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "PARTIAL-REPORT-V31D.json",
+    "expected": "fc83bf4e4470ec7dd918ded01ec0b553aea552e791ae6ea6019a1aca6a76360c",
+    "actual": "fc83bf4e4470ec7dd918ded01ec0b553aea552e791ae6ea6019a1aca6a76360c",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "PARTIAL-REPORT-V31D.md",
+    "expected": "c33135a0d375f6b52f4525e37d995af38cb4bc4b8eb92650b48a8f4411efce80",
+    "actual": "c33135a0d375f6b52f4525e37d995af38cb4bc4b8eb92650b48a8f4411efce80",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "scheduled_cutoff_runner.py",
+    "expected": "9a67dae710064a2aeb17ec4ea1c885dccac14b15871c8fd3fdea8c96b419ad3c",
+    "actual": "9a67dae710064a2aeb17ec4ea1c885dccac14b15871c8fd3fdea8c96b419ad3c",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "sixhour_aggregator.py",
+    "expected": "ceedc05da339dd1635a1acfe6633b459776eebb487048b15596f341953327a45",
+    "actual": "ceedc05da339dd1635a1acfe6633b459776eebb487048b15596f341953327a45",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "timer.log",
+    "expected": "94f972b556a63203d7dc956a203960ea98b85f5e93af9ddbc01267bdc3ebdcc3",
+    "actual": "e0a6b6ec042db46907de46340ec464a20691727bf72a7f9844f83e50007d1b32",
+    "match": false,
+    "dynamic_log": true
+  },
+  {
+    "path": "timer.pid",
+    "expected": "14a40f2f50e91c895709e4e2b9240d3a99b1824d7dfe7c976d3dca07d1328fc0",
+    "actual": "14a40f2f50e91c895709e4e2b9240d3a99b1824d7dfe7c976d3dca07d1328fc0",
+    "match": true,
+    "dynamic_log": false
+  },
+  {
+    "path": "timer_stdout.log",
+    "expected": "94f972b556a63203d7dc956a203960ea98b85f5e93af9ddbc01267bdc3ebdcc3",
+    "actual": "e0a6b6ec042db46907de46340ec464a20691727bf72a7f9844f83e50007d1b32",
+    "match": false,
+    "dynamic_log": false
+  }
+]

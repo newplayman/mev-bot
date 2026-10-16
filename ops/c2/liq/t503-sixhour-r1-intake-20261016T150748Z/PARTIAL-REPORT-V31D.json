@@ -1,0 +1,232 @@
+{
+  "report_metadata": {
+    "mode": "partial",
+    "report_status": "PARTIAL_UNTIL_CUTOFF",
+    "generated_utc": "2026-10-16T15:03:03.249348+00:00",
+    "start_utc": "2026-10-16T09:59:07.235804+00:00",
+    "cutoff_utc": "2026-10-16T15:59:07.235804+00:00",
+    "observed_latest_utc": "2026-10-16T15:02:57.629625+00:00",
+    "observed_elapsed_seconds": 18230.49998855591,
+    "observed_elapsed_hours": 5.0640277745988636,
+    "run_pid": 2463797,
+    "run_workdir": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/runs/20261016T095907Z",
+    "is_6h_completed": false
+  },
+  "operational_invariants": {
+    "connections": {
+      "9642": 1,
+      "8548": 1
+    },
+    "connections_expected_both_1": true,
+    "submit_attempts_total": 0,
+    "broadcast_count_total": 0,
+    "is_submit_zero": true,
+    "alive": true,
+    "nodews_permanent_stop": false,
+    "fullexec_unreliable_reasons": []
+  },
+  "data_ingestion_guard": {
+    "sample_caught_up": true,
+    "offsets": {
+      "events.jsonl": 0,
+      "audits.jsonl": 0,
+      "headlag.jsonl": 67105292,
+      "nodestate-events.jsonl": 297495622,
+      "compare.jsonl": 0,
+      "rollup.jsonl": 20006
+    },
+    "file_sizes": {
+      "events.jsonl": 0,
+      "audits.jsonl": 0,
+      "headlag.jsonl": 67105292,
+      "nodestate-events.jsonl": 297495622,
+      "compare.jsonl": 0,
+      "rollup.jsonl": 20006
+    },
+    "lag_bytes": {
+      "events.jsonl": 0,
+      "audits.jsonl": 0,
+      "headlag.jsonl": 0,
+      "nodestate-events.jsonl": 0,
+      "compare.jsonl": 0,
+      "rollup.jsonl": 0
+    },
+    "ssh_sampling_errors": {
+      "ssh_timeouts": 11,
+      "ssh_errors": 0,
+      "other_errors": 0,
+      "gap_count": 1,
+      "error_ranges": [
+        {
+          "start": "2026-10-16T12:14:05.275335+00:00",
+          "end": "2026-10-16T12:21:41.194765+00:00",
+          "duration_s": 480.91943
+        }
+      ]
+    }
+  },
+  "events_and_discovery_denominators": {
+    "denominator_1_all_node_events": 180172,
+    "denominator_2_true_discovery_rows": 69134,
+    "node_candidates_found": 39981,
+    "node_cycles_tax_blocked": 400179,
+    "node_would_send_research_only_counter": 92,
+    "node_truncated_count": 49499,
+    "node_deadline_hit_count": 49416,
+    "node_quote_point_cap_hit": 0,
+    "node_touched_pool_cap_hit": 0,
+    "truncation_rate": {
+      "basis_discovery_rows": {
+        "numerator": 49499,
+        "denominator": 69134,
+        "rate_fraction": 0.7159863453582896,
+        "rate_percent": 71.59863453582896,
+        "comment": "Strict discovery rows denominator (no dilution)"
+      },
+      "basis_all_node_events": {
+        "numerator": 49499,
+        "denominator": 180172,
+        "rate_fraction": 0.2747319228292964,
+        "rate_percent": 27.47319228292964,
+        "comment": "All node events base (for comprehensive reference)"
+      }
+    },
+    "deadline_hit_rate": {
+      "basis_discovery_rows": {
+        "rate_fraction": 0.7147857783435068,
+        "rate_percent": 71.47857783435067
+      },
+      "basis_all_node_events": {
+        "rate_fraction": 0.2742712519148369,
+        "rate_percent": 27.427125191483693
+      }
+    }
+  },
+  "memory_and_load_metrics": {
+    "current_rss_mib": 171.6796875,
+    "max_rss_mib": 242.7578125,
+    "current_load1": 0.3642578125,
+    "max_load1": 0.78955078125,
+    "cpu_percent": 9.1,
+    "ols_slopes_mib_per_min": {
+      "whole_window": 0.2573210814102447,
+      "warmup_first_10min": 2.417940877441886,
+      "specified_30_60_window": 0.42166219003820643,
+      "post_warmup_all": 0.25242741407982716,
+      "after_60min_to_now": 0.22422771149954787
+    },
+    "total_rss_samples": 1704
+  },
+  "latencies_and_quantiles": {
+    "histogram_method": "10us lower-bound bins within +/-100ms, 1ms beyond",
+    "feed_to_newheads_headlag": {
+      "n": 180172,
+      "p50_ms": -0.22,
+      "p90_ms": -0.12,
+      "p99_ms": -0.04,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "nodestate_batch_rtt": {
+      "n": 69136,
+      "p50_ms": 10.21,
+      "p90_ms": 14.93,
+      "p99_ms": 20.6,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "head_to_batch_done": {
+      "n": 180097,
+      "p50_ms": 2.53,
+      "p90_ms": 18.45,
+      "p99_ms": 57.66,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "nodestate_head_to_end": {
+      "n": 180172,
+      "p50_ms": 2.56,
+      "p90_ms": 63.37,
+      "p99_ms": 108.0,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_search": {
+      "n": 69134,
+      "p50_ms": 3.2,
+      "p90_ms": 3.21,
+      "p99_ms": 3.24,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_build": {
+      "n": 69134,
+      "p50_ms": 0.17,
+      "p90_ms": 0.19,
+      "p99_ms": 0.23,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_exec_sim": {
+      "n": 23111,
+      "p50_ms": 58.88,
+      "p90_ms": 79.51,
+      "p99_ms": 98.59,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    },
+    "node_candidate_to_shadow_end": {
+      "n": 92,
+      "p50_ms": 40.46,
+      "p90_ms": 68.89,
+      "p99_ms": 106.0,
+      "method": "all rows since startup; histogram lower bound bins10us within +/-100ms, 1ms beyond"
+    }
+  },
+  "slot0_tick_and_poolstate_diagnostics": {
+    "slot0_tick_inconsistent_counters": {},
+    "state_range_incomplete_count": 4456,
+    "no_dirty_universe_pool_count": 110963,
+    "all_quotes_ok_none_profitable_count": 8085,
+    "notes": "Diagnostic occurrences per-path; not summed across duplicate paths"
+  },
+  "population_and_financial_recount": {
+    "raw_would_send_intake_count": 92,
+    "population_unique_count": 92,
+    "rejected_unknown_count": 0,
+    "outside_window_count": 0,
+    "model_gross_profit_wei_total": "13125117799838361",
+    "model_gas_cost_wei_total": "1520339655544000",
+    "model_safety_margin_wei_total": "1312511779983791",
+    "model_estimated_net_profit_wei_total": "10292266364310570",
+    "model_net_eth_total": 0.01029226636431057,
+    "positive_net_count": 92,
+    "non_tax_verified_count": 92,
+    "tax_violations_count": 0,
+    "tax_proofscope_used": "TRANSFER_SCREEN_ZERO_TAX",
+    "research_signal_disclaimer": "All figures are research model simulations only; WOULD-SEND submit=0; pending posthoc verification; not realized profit."
+  },
+  "fable_b_gate_evaluation": {
+    "criterion_1_duration_gte_6h": {
+      "required": ">= 6 hours (21600s)",
+      "observed_seconds": 18230.49998855591,
+      "passed": false,
+      "status": "PARTIAL_PROGRESS_ONLY"
+    },
+    "criterion_2_non_tax_would_gte_3": {
+      "required": ">= 3 non-tax would-send opportunities",
+      "observed": 92,
+      "passed": true,
+      "status": "PASS"
+    },
+    "criterion_3_model_net_positive": {
+      "required": "Gross - Real Gas Estimate > 0",
+      "observed_net_wei": "10292266364310570",
+      "passed": true,
+      "status": "PASS"
+    },
+    "criterion_4_truncation_under_50pct": {
+      "required": "< 50% search truncation",
+      "basis_discovery_rows_pct": 71.59863453582896,
+      "basis_all_node_events_pct": 27.47319228292964,
+      "passed_strict_discovery": false,
+      "passed_all_events": true,
+      "status": "FAIL (Truncation on discovery rows > 50%)"
+    },
+    "overall_fable_b_qualified": false,
+    "verdict_summary": "PARTIAL_WINDOW_NOT_FINAL"
+  }
+}

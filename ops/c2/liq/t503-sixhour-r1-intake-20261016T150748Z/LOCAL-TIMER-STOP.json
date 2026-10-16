@@ -1,0 +1,9 @@
+{
+  "pid": 26212,
+  "utc": "2026-10-16T15:07:48.908074+00:00",
+  "signal": "SIGTERM",
+  "scope": "own T498 local one-shot timer only, not any shadow/feed/monitor",
+  "reason": "prevent future overwrite of existing SHA256SUMS; summary strict-cutoff/data-UNKNOWN defects require R2",
+  "files_deleted": false,
+  "production_actions": false
+}

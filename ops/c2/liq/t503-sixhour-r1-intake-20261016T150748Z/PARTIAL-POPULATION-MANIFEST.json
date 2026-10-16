@@ -1,0 +1,12 @@
+{
+  "mode": "partial",
+  "population_file": "PARTIAL-POPULATION.jsonl",
+  "population_sha256": "c1b1161435f167c16c0177d6899052d4055a45eb8f14d439440b7c6515260bdf",
+  "population_count": 92,
+  "report_file": "PARTIAL-REPORT-V31D.json",
+  "report_sha256": "fc83bf4e4470ec7dd918ded01ec0b553aea552e791ae6ea6019a1aca6a76360c",
+  "generated_utc": "2026-10-16T15:03:03.249348+00:00",
+  "dedup_key_schema": "block:calldata_sha256",
+  "tax_scope": "TRANSFER_SCREEN_ZERO_TAX",
+  "rejected_unknown_count": 0
+}
