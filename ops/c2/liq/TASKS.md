@@ -2909,3 +2909,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T596 | 预检请求就绪，待一级下发 | 二级按用户明令自行拟精确argv，未另派模型 | 2026-10-16T20:01Z | ops/c2/liq/t596-shadow-upgrade-precheck-request-20261016T200108Z；old2463797/Base3696337在，9642/8548各1；只读账本11/b1a/nonce320/余额相符；0启停 |
 
 | T597 | 补正材料就绪，未安装 | 二级按T1K明令小修WATCH草案 | 2026-10-16T20:14Z | ops/c2/liq/t597-watch-c1-and-preflight-addendum-20261016T201400Z；800阈值首10min预热后OLS>1即挂，共享账本缺失FAIL，无6h等待/新截断闸/生产动作 |
+
+| T598 | 等T595最终冻结自动起非作者；未冒实际模型 | codex gpt-6-luna/xhigh新会话，A类资金签发全链审；guard95935非模型 | 2026-10-16T20:16:27Z | spec 23bb4440a6267eb43bbec5136ac467aa52004775f0eae8d34edb0fd6f3520c0f；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z；完整source/pins核后才起；scope不匹配拒，一级最终A另行 |

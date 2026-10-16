@@ -1,0 +1,8 @@
+{
+  "uuid": "01a1461a-1d22-7ca1-ad45-218870ea4215",
+  "message": "T1K现要求收完整最终源做非作者全链审。已见candidate-v3原139tests0；请优先完成本次既定最终源冻结/完整source+dependencies清单/diff/调用图/原stdout+rc/manifest/生产材料scope缺口边界，并在ROOT新增FINAL-T595.json明确authoritative_candidate绝对路径+source_manifest绝对路径与SHA、tests原件路径。勿再刷旧119历史输出或扩大研究，不跳必要测试，不改六pin/producer/闸。交付后独审才起；真实税原件未知必须NOT_READY，不用合成fixture冒生产。",
+  "rc": 0,
+  "stdout": "Queued message 01a1465a-8de9-70e1-9e05-bf06e696ee52 for thread 01a1461a-1d22-7ca1-ad45-218870ea4215.\n",
+  "stderr": "",
+  "queued_not_confirmed_consumed": true
+}
