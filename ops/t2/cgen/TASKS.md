@@ -513,3 +513,5 @@
 - T317 [IN-PROGRESS] T317 GraphQL退避非钱码作者第1轮，agy2 gemini-3.8-flash effort high PID48978/retained16224/900s。只gen+新专测：失败≥1800s/403CF永久停刷新并stale/429共享pause/每小时物理页帽60。0RPC/生产，不热替换，不阻塞旧冻结observer起跑。 2026-10-16T05:09:00.941185+00:00
 
 - T313 [PRIMARY-CONDITIONAL-ACCEPT] 2026-10-16T05:09:00.941185+00:00 V2 launcher0fb2c054目标help0；A/C准、B常驻GraphQL首错停护栏由T315准备。尚0paid/未改cursor/gap/未启动服务；起跑重读账。
+
+- T318 [ESCALATE-SCOPE-STOP] 2026-10-16T05:11:32.244567+00:00 T314作者2轮仍未接；root机械driver导入修后1真实capture/双API拒，closed-state构造/tx先验循环。只请求新非签名helper范围A，不第三派/不改生产/0RPC。
