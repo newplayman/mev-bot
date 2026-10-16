@@ -1,0 +1,9 @@
+{
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t613-same-reviewer-classification-guard-20261016T211355Z",
+  "guard_pid_not_model": 30472,
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T613-T598-T607-SAME-REVIEWER-CLASSIFICATION-COVERAGE-20261016T211355Z.md",
+  "spec_sha256": "edbb9fd6f489e89e8f968d35c82551da640b78e1b22b3faa59ff06cf32faf221",
+  "same_uuid": "01a1466e-f8e0-7452-bbc0-5328cbbea13a",
+  "serialized_after_T607": true,
+  "skip_if_current_review_exact_hash_ack": true
+}
