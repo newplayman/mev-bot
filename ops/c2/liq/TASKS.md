@@ -1360,3 +1360,5 @@
 - 2026-10-16T08:10:25.687325+00:00 T409：档1gemini-3.8-flash effort high次2actual24787/specfd570cb1，T399首轮人口收，逐腿误差不收：仅存SHA无body、末腿transfer属回滚、硬设min_out_leg、误写EXEC为池；同档第2次0新RPC，使用根3raw重算。n1不能装全量p90，数据不足写UNKNOWN。
 
 - 2026-10-16T08:10:25.687325+00:00 T407：T395本地28pin同，仅离线冻结codec/反例组件收；历史calls6适配非自然，v31c最终would0无finalcd，缺字段交一级v31d异步日志，不改源/不空换执行器。
+
+- 2026-10-16T08:14:28.581372+00:00 T410：一级08:11裁v31e spec已成SHA24760c190676ad2bc40bed2734a1bf42a38c07734b61d6b933e692e0f1ce4aaf；计划档2luna xhigh次1但当前未派/PIDnull，WAIT_V31D_ACCEPT_AND_FROZEN_SHA，非签名记录/无意图改动/有界异步证据；一级只读审。

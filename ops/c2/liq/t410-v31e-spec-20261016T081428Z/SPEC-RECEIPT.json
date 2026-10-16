@@ -1,0 +1,18 @@
+{
+  "task": "T410",
+  "utc": "2026-10-16T08:14:28.581372+00:00",
+  "status": "SPEC_READY_WAIT_V31D_ACCEPT_AND_FROZEN_SHA",
+  "spec": "ops/c2/liq/specs/T410-V31E-UNSIGNED-POSTHOC-RECORDING-LUNA-XHIGH-20261016T081428Z.md",
+  "spec_sha256": "24760c190676ad2bc40bed2734a1bf42a38c07734b61d6b933e692e0f1ce4aaf",
+  "authority": "\u4e00\u7ea7T1I 2026-10-16T08:11Z; not direct new user funds authorization",
+  "executor_planned": {
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "tier": 2,
+    "attempt": 1
+  },
+  "dispatched": false,
+  "actual_pid": null,
+  "blocking_dependency": "v3.1d not yet accepted/frozen; do not copy in-flight root",
+  "no_implementation_or_production_mutation": true
+}
