@@ -3026,3 +3026,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 
 | T661 | T657旧方向已封存不作最终暂存ACCEPT，T65929951实际起 | 根验收 | 20261016T235114Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t661-t657-superseded-seal-t659-actual-dispatch-20261016T235114Z |
 | T659 | 进行中actual29951，新luna/high | T628两helper最小适配，max3代码测试 | 2026-10-16T23:50:09.342498+00:00 | 0远程/RPC，交件后根核 |
+
+| T662 | T657等效方案获准待既有独审，T659已起仅自然收增量 | T1K裁决归档；不重复审/派 | 20261016T235147Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t662-t657-equivalent-scheme-review-t659-inflight-20261016T235147Z；0远程/RPC |

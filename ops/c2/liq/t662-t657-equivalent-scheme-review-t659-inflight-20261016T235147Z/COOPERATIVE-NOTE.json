@@ -1,0 +1,7 @@
+{
+  "note": "T1K最新等效方案裁：Root已亲读T657 receiver843-972并允许作为等效方案，独立只读审已启动。无需仅为两helper形式重写。你已实际启动，不强停写入；请保留目前增量/失败原件、自然收尾，不再为形式新增实现或测试。报告清楚已改与未完成，不宣称远程批准。0SSH/RPC/远程写；collector/225dae包/5请求不改。主控等T657实物审结后再选唯一方案。",
+  "rc": 0,
+  "stdout": "Queued message 01a14720-cd6d-7943-b236-a92eb5a5952d for thread 01a1471f-81ee-7802-8e3b-ad277b5f2820.\n",
+  "stderr": "",
+  "queued_not_proof_consumed": true
+}

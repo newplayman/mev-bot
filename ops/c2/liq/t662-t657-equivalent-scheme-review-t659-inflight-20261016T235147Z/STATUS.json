@@ -1,0 +1,9 @@
+{
+  "T657": "Await T1K existing independent readonly review; equivalent scheme permitted for review only",
+  "T659_actual_pid": 29951,
+  "T659_already_running_no_force_stop": true,
+  "T659_collect_delta_only_no_further_formal_rewrite_required": true,
+  "cooperative_note_only_queued_not_proof_consumed": true,
+  "no_duplicate_review_or_remote_execution": true,
+  "no_collector_package_requests_change": true
+}
