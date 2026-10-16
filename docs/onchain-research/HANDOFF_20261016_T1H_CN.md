@@ -40,6 +40,8 @@
 - **报价准确度（T313/T318 非作者审收）**：15 个历史同输入事件本地报价 vs 链上模拟输出误差中位 0、最大 0.003% → 前置 (a) 在该样本上满足；126× 赢家差的根因仍 UNKNOWN（疑为赢家金额/路线次优）。
 - **影子 v2（02:45Z 交付，待非作者审后部署）** AMD `/data2/liq-g2-stagec-live-v2-20261016T0200Z/`，aarch64 包 `deliver/g2-live-shadow-pkg-aarch64-v3-20261016T0245Z/`（SHA256SUMS 1a254cd6…，bin 78a2b46d…；Mac 构建目录 `g2-live-aarch64-build-v2-20261016T0225Z/` 同）：calldata 修（V2 poolKey=abi.encode(uint24 feeBps)、maxBlockNumber=事件块+8、minProfit=gas+边际、minOut 10 bp）、gas=真实执行器 REVM gasUsed×1.3 入利润闸、EIP-7623/gasprice/BlockEnv 修、DIFF 取证包；旧 4 条 would-send 新闸 0/4（毛利 ~3.1e12 vs gas ~7.3e12 wei）。冷读无法靠缓存降到 <20%（每事件新账户/槽），批量化后批次 −80%。字节码测试用的是重编版合约（真实部署 runtime 14231 B 在 c2-liq T335 原件中，待转用）。
 - **架构转向候选（一级判断，03:00Z）**：K1 只需"块 N−1 末"池状态 → "节点状态直读快路径"（newHeads(N−1) 后一次 batch 读宇宙池 → 搜索 → 发送），绕开全量执行与冷读；关键未知 = 节点导入时差。已派新 sonnet 做 v3（同程序内 8548 newHeads 测量 + nodestate 路径与 fullexec 并列，影子 only）。
+- **影子 v3（03:25Z 交付）** AMD `/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/`，aarch64 包 `deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z/`（SHA256SUMS 89d56725…，bin ce33e21a…）：nodestate 快路径 + 8548 newHeads 测量 + slack 有界 + 取证 create_new + **真实部署 runtime adc63869 calldata 测试通过（逐 wei，gas≈259.4k）**；lib 94/0，回环 52/0。c2-liq 审后部署（测节点导入时差/RTT）。
+- **重大缺口（03:30Z 发现）**：影子宇宙池只有夹具 2 个（V3 0x52e6…/V2 0x8803…）→ 首跑候选/would-send 全来自一对池，**would-send/天无代表性**。已派：c2-liq 建 `universe.json`（K1-7D/stage1c/R5，自家节点原证）；v3.1 作者做全量宇宙加载 + V3 多 tick + 启动预热 + 规模测试。
 - 阶段 C aarch64 最终包：`deliver/g2-live-shadow-pkg-aarch64-20261016T001000Z/`（SHA256SUMS 6cd005f3…，bin b2916fca…）；原语因 c_char ABI 一行修由 4318178e→6562f431（一级批准，两侧 0 差）；等非作者审后由 c2-liq 部署，起跑前报一级。
 
 ## 4. Base 进度
