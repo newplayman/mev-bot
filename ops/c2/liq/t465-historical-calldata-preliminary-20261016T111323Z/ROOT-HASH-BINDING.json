@@ -1,0 +1,26 @@
+{
+  "status": "PRELIMINARY_EXACT_BYTES_BOUND_NOT_FULL_AUDIT_OR_PROFIT",
+  "observed_utc": "2026-10-16T11:13:23.723372+00:00",
+  "actual_agy_pid": 75805,
+  "executor_exit_yet": false,
+  "bindings": [
+    {
+      "path": "target1_N_89990566_bound_calldata.hex",
+      "bytes": 1572,
+      "calldata_sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+      "state_anchor": "N block-end",
+      "bound_to_original_journal": true
+    },
+    {
+      "path": "target2_N_89991226_bound_calldata.hex",
+      "bytes": 932,
+      "calldata_sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+      "state_anchor": "N block-end",
+      "bound_to_original_journal": true
+    }
+  ],
+  "parent_state_matches": 0,
+  "N_state_matches": 2,
+  "N_minus_1_posthoc_ruling_pending": true,
+  "no_new_rpc_by_root": true
+}

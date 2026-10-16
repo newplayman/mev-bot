@@ -1703,3 +1703,11 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 5. 新base /home/ubuntu/ohio_research/rh-smoke-ready-20261016T110531Z，readonly out verification/readonly-out-001 尚未创建；生产账本6行81020cf0只读复制到verification/readonly-ledger.jsonl，副本仍引用永久证据路径，_load已可重载。EXACT-COMMANDS.json两命令完整，唯一四差mode/out/ledger/lock，其余解释器/cwd/argv逐字一致；五输入SHA固定。
 
 本轮仅布置新输入+静态库函数检查（200文件/23Git对象/0RPC），CLI未跑，key未读，生产锁未取，生产账本SHA前后81020cf0不变；未运行追加入口或任何签发。T1J审过新命令后t2再决定依原文执行readonly，本线不向t2下指令。
+
+## T465 2026-10-16T11:13:23.723586+00:00
+[ESCALATE] T465 在途R2已有真实calldata，两条N末态根核逐字BOUND；N−1父态不匹配，未混锚。
+
+- T459实际75805仍活，worker.log暂0但真实OUT已有wrapper/raw/原stdout/两状态hex，不能误判零交付；本次只抓取时间点快照，不提前声称整单验收完成。
+- 根独立解hex：N89990566 1572B/a91f03e0…；N89991226 932B/f8032e38…，均100%等原journal hash/长度；N−1两份不同，保留原对照。2/2 unsigned calldata绑定不等于实际可成交或收益。
+- 作者源码/原槽证指原nodestate按newHeads N之blockHash读N块末，N−1尚未发生触发交易。原POSTHOC-lite规范按N−1调用会测触发前状态；请T1J裁是否以已证明的原候选N末态做主验证并保留N−1负对照，C2不擅改已冻工具口径。
+- 原件快照ops/c2/liq/t465-historical-calldata-preliminary-20261016T111323Z；待执行器正式退出再验source pin/raw账单/请求id/网络/安全与原测试后定稿。未改影子，无RPC/key/签发。

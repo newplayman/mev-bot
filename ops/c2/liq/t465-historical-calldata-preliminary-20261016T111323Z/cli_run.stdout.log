@@ -1,0 +1,22 @@
+=== G2 History Calldata Replay Wrapper (R2) ===
+[1/4] Checking Node Health on 127.0.0.1:8547...
+      Chain ID: 4663, Syncing: false, Head Age: 1s (<= 30s OK)
+[2/4] Loading Universe, Evidence, Layouts and Fee Table...
+      Universe loaded: declared=299, loaded=284
+      Fee table constructed: factories=7
+      PoolGraph built: nodes=284
+[3/4] Replaying Target 1 under N-1 (parent) vs N (head) states...
+   --- Replaying 89990566:nodestate under State N-1 (parent_state) (0x1c8d8c105e93ea39c040179a3de67f397a6dbe1b6569419f2261e498dcefab84) ---
+      State refresh: pools=4, rounds=3, items=227, ticks_total=205
+      Result: sha256 = 7315e701be84423430c1e467b4b46fdc853b92c4d76ce3af02c524a20bebaef3 (expected a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5) | bytes = 1572 (expected 1572) | MATCH: false
+   --- Replaying 89990566:nodestate under State N (head_state) (0x99d764aa84bfbd8421022f8c0057c19f855aff45a04ee7ad046599a302140923) ---
+      State refresh: pools=4, rounds=3, items=227, ticks_total=205
+      Result: sha256 = a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5 (expected a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5) | bytes = 1572 (expected 1572) | MATCH: true
+[4/4] Replaying Target 2 under N-1 (parent) vs N (head) states...
+   --- Replaying 89991226:nodestate under State N-1 (parent_state) (0x1264484a51826e7d036083adbe1194036f12d29d16afc65b41a9abe52860b298) ---
+      State refresh: pools=2, rounds=3, items=19, ticks_total=11
+      Result: sha256 = 0ea0c8d32c79ece2b1112eac72bbb8566ebae5f6e8f79c9eb82fe2ce53443dea (expected f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269) | bytes = 932 (expected 932) | MATCH: false
+   --- Replaying 89991226:nodestate under State N (head_state) (0xfa20481fb0d58677bbcfb6a5cab36b03764f5d62fba658812b53f6560a84cb1d) ---
+      State refresh: pools=2, rounds=3, items=19, ticks_total=11
+      Result: sha256 = f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269 (expected f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269) | bytes = 932 (expected 932) | MATCH: true
+Summary written to /data2/liq-history-calldata-replay-r2-20261016T104428Z/out/replay_summary.json
