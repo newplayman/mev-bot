@@ -1,0 +1,51 @@
+{
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t545-20261016T170942Z/candidate-r4-two-attempt-native-anchor-t545-20261016T170942Z/src/arb_runtime_adapter.py",
+  "sha256": "0de4e060397b561a312079141021c953614efaa9a897c8b4b1d416bd50f1d0b7",
+  "scope": "T545原件；T566在途，非最终配置",
+  "config_lines": {
+    "start": 233,
+    "lines": [
+      "    rpc_url = doc.get(\"rpc_url\")",
+      "    parsed = urllib.parse.urlsplit(rpc_url) if isinstance(rpc_url, str) else None",
+      "    if (parsed is None or parsed.scheme not in (\"http\", \"https\") or not parsed.hostname",
+      "            or parsed.username is not None or parsed.password is not None or parsed.fragment):",
+      "        raise GateFailure(\"RPC_URL_SCHEMA_INVALID\")",
+      "    fixture = doc.get(\"test_only_fixture\") is True",
+      "    if parsed.scheme == \"http\" and not (fixture and parsed.hostname == \"127.0.0.1\"):",
+      "        raise GateFailure(\"INSECURE_RPC_URL_REJECTED\")",
+      "    paths = (\"native_ledger_path\", \"extension_ledger_path\", \"attempt_history_path\", \"wallet_lock_path\", \"signer_path\")"
+    ]
+  },
+  "transport_lines": {
+    "start": 1012,
+    "lines": [
+      "def _single_http_post(url: str, body: bytes, headers: dict[str, str]) -> bytes:",
+      "    parsed = urllib.parse.urlsplit(url)",
+      "    if (parsed.scheme not in (\"http\", \"https\") or not parsed.hostname or parsed.username is not None",
+      "            or parsed.password is not None or parsed.fragment):",
+      "        raise GateFailure(\"RPC_URL_INVALID_NO_RETRY\")",
+      "    connection_type = http.client.HTTPSConnection if parsed.scheme == \"https\" else http.client.HTTPConnection",
+      "    connection = connection_type(parsed.hostname, port=parsed.port, timeout=8.0)",
+      "    try:",
+      "        target = parsed.path or \"/\"",
+      "        if parsed.query:",
+      "            target += \"?\" + parsed.query",
+      "        connection.request(\"POST\", target, body=body, headers=headers)",
+      "        response = connection.getresponse()",
+      "        if response.status != 200:",
+      "            raise GateFailure(\"RPC_HTTP_STATUS_UNKNOWN_NO_RETRY\")",
+      "        raw = response.read(2 * 1024 * 1024 + 1)",
+      "        if len(raw) > 2 * 1024 * 1024:",
+      "            raise GateFailure(\"RPC_RESPONSE_SIZE_LIMIT_EXCEEDED\")",
+      "        return raw",
+      "    except GateFailure:",
+      "        raise",
+      "    except Exception:",
+      "        raise GateFailure(\"RPC_TRANSPORT_UNKNOWN_NO_RETRY\") from None",
+      "    finally:",
+      "        connection.close()",
+      ""
+    ]
+  },
+  "network_calls": 0
+}

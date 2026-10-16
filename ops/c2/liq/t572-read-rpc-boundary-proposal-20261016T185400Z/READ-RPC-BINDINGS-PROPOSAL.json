@@ -1,0 +1,61 @@
+{
+  "schema": "c2-liq-read-rpc-boundary-proposal-v1",
+  "task": "T572",
+  "status": "PROPOSED_PENDING_T1K_BOUNDARY_REVIEW",
+  "created_utc": "2026-10-16T18:54:00.103160+00:00",
+  "parent_task": "T566",
+  "scope": "正式只读RPC配置兼容性；不建立代理/服务/隧道，不改生产网络",
+  "read_binding": {
+    "url": "http://172.31.20.134:8547",
+    "scheme": "http",
+    "host": "172.31.20.134",
+    "port": 8547,
+    "request_target": "/",
+    "accepted_config_spelling": "http://172.31.20.134:8547 (exact literal only)",
+    "test_only_fixture": false,
+    "auth_mode": "none",
+    "auth_ref": null,
+    "chain_id": 4663,
+    "redirects": false,
+    "dns_aliases": false,
+    "userinfo_query_fragment": false,
+    "other_http_hosts": false,
+    "production_read_url_policy": "本轮正式配置仅此精确地址，不泛化RFC1918/CIDR/HTTP白名单",
+    "method_policy": "复用最终受审READ_METHODS；禁止eth_send*或官方提交走读取器",
+    "health": "节点执行层落后>30s暂停读；异常/未知按既有闸拒绝",
+    "configuration_sha256": null,
+    "code_sha256": null,
+    "sha_status": "待作者最终代码与真实配置落地冻结，禁止填假值"
+  },
+  "boundary_changes": [
+    {
+      "id": "R1",
+      "before": "load_config仅允许HTTPS；HTTP仅test_only_fixture且127.0.0.1",
+      "after_proposed": "保留fixture隔离，为正式只读增加上述精确HTTP literal；其余HTTP拒绝",
+      "reason": "现有自家节点真实入口，非传输层不支持",
+      "approval": "交T1K先审该边界；未审不称正式配置已通过"
+    }
+  ],
+  "unchanged": [
+    "唯一提交rh_official及其已审固定URL/UA/8s/单次提交/无鉴权",
+    "六冻结pin、资金帽、锁、300ms、nonce、回执与利润闸",
+    "生产fixture=false且无注入假传输；正式只读不用占位HTTPS",
+    "不读真实key、不签名、不广播、不取生产钱包锁、不改账本、不启停服务"
+  ],
+  "300ms": {
+    "status": "UNKNOWN_NOT_MEASURED",
+    "unit": "producer CLOCK_MONOTONIC construct -> final pre-sign gate; same Linux boot",
+    "limit_ms": 300,
+    "observed_code": "JsonRpcReadOnlyAdapter每次_single_http_post新建连接，timeout=8.0s且close；这不是300ms可行性证据",
+    "fail_closed": "RPC失败/读后已过300ms/错boot/未来时钟均不得签名；不以最新mtime/接收时间刷新年龄",
+    "qualification_plan": [
+      "最终源码+精确真实config与producer包都冻结并独审后，正式CLI在实盘机readonly运行，非test_only_fixture，真实只读节点；由一级批准运行边界",
+      "记录同boot producer构造mono、候选读取mono、逐方法逻辑请求数/耗时、estimateGas与最终calldata shape绑定、最后校验mono、总age；不把准备耗时藏在新计时起点之前",
+      "真实Gas证据必须来自本节点estimateGas对最终N+1交易shape的原响应，不把REVM gas×1.3标为含L1实证",
+      "只读阶段必须实证key_read/sign/submit=false；本级不取生产钱包锁；运行前明确临时ledger/lock与正式live差异",
+      "按每候选给总age与分段值；足量样本才报分位数，否则注明n；总age>300ms正确拒，不能以单RPC RTT代替",
+      "若全路径无法满足，提交具体阻断分段与所需边界变更再裁；不自行放宽300ms/改8s提交timeout/建代理或加服务"
+    ]
+  },
+  "next_gate": "T1K审读取边界→同T566作者新ROOT窄实现+正反例→最终整链独审/A审→实机正式CLI readonly实测；本提案不授予生产启停/签发"
+}

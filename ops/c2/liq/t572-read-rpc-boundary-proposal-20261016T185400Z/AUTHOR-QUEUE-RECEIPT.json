@@ -1,0 +1,9 @@
+{
+  "created_utc": "2026-10-16T18:54:19.202434+00:00",
+  "thread": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+  "returncode": 0,
+  "stdout": "Queued message 01a14610-a836-7280-ae0f-86040bd19165 for thread 01a14430-dcf5-75a1-83bc-ce2dc26a0623.\n",
+  "stderr": "",
+  "meaning": "queue receipt only; not author delivery acknowledgement",
+  "message": "T572 2026-10-16T18:54Z 配置边界事实/提案，继续T566其余已授权收口勿停：现load_config拒真实自家只读http://172.31.20.134:8547，不能用test_only_fixture或假HTTPS生产输入。已给T1K提案 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t572-read-rpc-boundary-proposal-20261016T185400Z/READ-RPC-BINDINGS-PROPOSAL.json SHA74058a96112705e242b0878f11f86ed961ea8e4252e8c41c0d0132bfff5636eb：仅精确此HTTP read literal、target /，无其他HTTP/DNS/query/userinfo/redirect；提交rh_official/六pin不动。该新边界待T1K审，不据此自行改生产配置或声称许可；先在最终交付列为显式待审项，可准备离线正反例/最窄diff方案。300ms保持：真实同boot producer构造mono到最终签前gate；每RPC新建连接/8s timeout不证明整链PASS，真实estimateGas最终shape亦必需。无实机测量前标UNKNOWN。本消息不授权RPC/生产启停/真实key/签发/生产锁或账本写。"
+}

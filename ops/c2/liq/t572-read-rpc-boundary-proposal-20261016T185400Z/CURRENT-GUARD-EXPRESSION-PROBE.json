@@ -1,0 +1,7 @@
+{
+  "kind": "stdlib URL parse + current guard expression; not real CLI evidence",
+  "url": "http://172.31.20.134:8547",
+  "test_only_fixture": false,
+  "current_insecure_guard_rejects": true,
+  "network_calls": 0
+}
