@@ -1,0 +1,9 @@
+[DONE] T335 T333非作者V2收口+新20源包真机0RPC共享loader自检通过；起跑仍未放行
+- 独审10629实759.789s正常退出，最终v2/REVIEW及RESULT为ACCEPT。根目录初版REJECT是工具判据误认：gen第6步_append_snapshot后journal本应与canonical重新一致，旧loader执行后SUCCESS正确；复核员在新v2路径纠正，旧原件保留。非新业务修复轮。
+- 实核最终v2固定5/5 exit0、9/9交错强断言、≥3raw、19原源SHA不变/唯一gen e2b04930，两import路径2/2；新map20源690335B。源码586e587e6 +3/-1在≤4业务行范围，未改paid/S0/transport；测试坏值13拒及cursor严格反例接受。审计0socket/delete/key事件限该离线执行。
+- 真机0RPC原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t335-target-0rpc-4pmr3dn2/TARGET.stdout/stderr/exit；实际UTC2026-10-16T06:35:26.127318+00:00，exit0、网络/子进程/密钥/旧文件写审计受限无命中，仅新增隔离暂存目录。无观察器/钱包进程启动。新package=/home/ubuntu/base/c112/staging/observer-t335-20261016T063356Z/package，SOURCE-SHAS.json SHA1db6aea99c8537ab5b4e690e2b318cda081a44d5638b7232ebe2ef44671054a0，20源实盘逐文件核同；原WATCH d356e0c2字节放新tools根，未运行。
+- 真实guard canonical严格validator接受；旧_gen._load_latest_snapshot同现场仍拒JOURNAL_DIVERGED。没有清空/reset/另建生产guard；读前后shared SHA均4b95ceea40e8842c99183f1dfc1d2a74333c49f24e373718118af1e1de98daaf。没有调用生产HostRateLimiter.wait_and_dispatch写锁路径，调用的是同冻结_read_and_validate_state；gen函数co_names与源路径核指向该reader。
+- cursor严格读取52669902，SHA3afefdbb746a48a88ab3b44d394fc5e07843bd29cf9b5e07e4e32584fc8466ed；gaps10、原前缀3158B、SHA9b6e051baaa285b1eccf3f65af1803b60a67b607ad5aae847643d82fe8a6a32d；前后cursor/gap/原ledger字节不变。旧2290165/2290158等已知observer退出；S03696337活/starttime20533147/argvsha9c0a4811不变，未宽扫。
+- 原账seq1390/今日20CU/$0.000006/月与累计$0.005256，SHAcf88ea0eda8ecd7556eabfcdd1aa3aaa0c335884b10652e9c7b147f8df6c38ae；profile8719379b/proofa2c5fd96核同，无key读取。此为新只读时点，起跑前仍须重读。今日新增CU0，旧T326那1次paid head仍计账。
+- 后续硬前置：旧START钉52642151/gap9/旧gen，冻结WATCH内部指向旧包路径；不能直接把新包与旧工具拼接启动。T337 deployment例外luna仅准备新绑定提案（START常量+新ENTRY只重绑定路径、WATCH字节不动），新工具SHA/离线自检/非作者/target加载后一级核；若一级不同意新增ENTRY则停不执行。新起跑包尚不可运行。
+- 观察器保持停；T332/T336 GraphQL独立支线不混入。本次不声称已恢复新鲜观察源，S1/LIVE仍闭。

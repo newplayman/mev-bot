@@ -1,0 +1,60 @@
+{
+  "status": "DRAFT_NOT_RUNNABLE_TOOLS_BINDING_PENDING",
+  "utc": "2026-10-16T06:38:37.981532+00:00",
+  "source_commit": "586e587e6f94e081037711d6e1a21a79102ac11a",
+  "package": "/home/ubuntu/base/c112/staging/observer-t335-20261016T063356Z/package",
+  "manifest_sha256": "1db6aea99c8537ab5b4e690e2b318cda081a44d5638b7232ebe2ef44671054a0",
+  "sources": {
+    "ops/c2/gen/scheme_a_t234/drpc_free_keyed_transport.py": "9c25d4f9a839da57af91c26b568f6b8411eda3016e54dd69c0b70b199a63736c",
+    "ops/c2/gen/scheme_a_t234/gen_c112_base_shadow.py": "e2b049300be8ca4fabab70e302218e217871de3e33baa09e1d5dd03b1ac68d65",
+    "ops/c2/gen/scheme_a_t234/observer_paid_daily_close.py": "c7a104c3fe8db90153c574c18c0097085abbb20270289f1a2b0dac76d56542e2",
+    "ops/c2/gen/scheme_a_t234/observer_paid_min.py": "8451481e26eb13eaf3c02eba9959477364ac5ef95b664668a816c2732f77ce4b",
+    "ops/c2/gen/scheme_a_t234/observer_receipt_pending.py": "496cf417ca5f019062a3317948b189e9c3fc0533c893f41f315626db84f848ef",
+    "tools/base_liq/collateral_policy.py": "ebfbc40b6acb4e0dea884db93c6e29786a87be6df04769c1ca50e5c13d340d84",
+    "tools/base_liq/research/host_rpc_guard.py": "2b9ac37d2977e5275ce2cb90de2e0ae351f476758f2f8194ccbdea39eb34b14e",
+    "tools/base_liq/research/multicall_batch.py": "54beba2bb3f547c22078bf7551453cc43906eb0d1d0d8c1ce18da2217c85083b",
+    "tools/base_liq/research/opportunity_generator.py": "219f2a2a9cd12d79d230e4063a71363c7422e4b877a5dda21049f36d214f6187",
+    "tools/base_liq/research/position_pricer_a.py": "58ec18510a6a760415a0172fa2f389425a7a9a9a5b1709bb5587763b92214e25",
+    "tools/base_liq/research/position_pricer_b.py": "f45ef97547d56e9d4038a2b7d68da3c483a8bd77c5fca98b2c18c29f2cf1546f",
+    "tools/base_liq/research/route_quote_producer.py": "55fe6dc490ce0d4f67f1c3df710013c45e227f12e98904a4d1cc2f4d6b7ece88",
+    "tools/base_liq/research/runtime_market_registry.py": "f0ffb8af1793a682f923054ae4ac45dada1be47e360e41c534634f88647a921b",
+    "tools/base_liq/research/s0_candidate_loop.py": "fdfd5983315a8fe48a08264f6fe8c6516bb09d170d341dfede89c5f026c5f2a7",
+    "tools/base_liq/research/s0_pipeline.py": "6cf0bb5bf1bdfc96e390a35e165299929befddf742b1017adf7ba65ae518737c",
+    "tools/base_liq/research/schema_validation.py": "c3fa968e4cb47f99e8f702f158bbd6152766e8c436fb156fa7097395aec9b6b0",
+    "tools/base_liq/research/scheme_a_candidates.py": "affb1b438023f2820c27065d5a7a5629e2300e27edc8bea7a7bc12984f046941",
+    "tools/base_liq/research/scheme_a_head_source.py": "035da36a4daa6403827ea326e080a9dc9f4fd8cbbdd5b1cc72df878939e6981b",
+    "tools/base_liq/research/scheme_a_registry.py": "c305232b2350302e9f3690b46f83f7ce3e8334919959ce9f5bebf5b1f759ff2d",
+    "tools/base_liq/research/watchlist_precompute.py": "cbec2f7ac49265f7d9fbcfda44661ce33fe5f9a45b8617aa7de694d05f679ce7"
+  },
+  "watch_sha256": "d356e0c2084d9bdca03712d2b6d6ded3f8c4714895b9ba461a964c06a520096d",
+  "cursor": 52669902,
+  "cursor_sha256": "3afefdbb746a48a88ab3b44d394fc5e07843bd29cf9b5e07e4e32584fc8466ed",
+  "gaps": 10,
+  "gap_prefix_bytes": 3158,
+  "gaps_sha256": "9b6e051baaa285b1eccf3f65af1803b60a67b607ad5aae847643d82fe8a6a32d",
+  "profile_sha256": "8719379bd8330ba31206e068928139b0a5f83256506c1b20dded5d051db9db2e",
+  "ledger": {
+    "alerts": "set()",
+    "day_cu": 20,
+    "day_usd": "0.000006",
+    "methods": {
+      "eth_blockNumber": 1,
+      "eth_call": 0,
+      "eth_getLogs": 0
+    },
+    "month_usd": "0.005256",
+    "seq": 1390,
+    "total_usd": "0.005256"
+  },
+  "evidence": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t335-target-0rpc-4pmr3dn2",
+  "next": "T337 START/ENTRY binding proposal + nonauthor and target0RPC + primary review before run",
+  "protected_s0": 3696337,
+  "budget": {
+    "daily_cu": 1900000,
+    "daily_usd": 0.57,
+    "month_usd": 10,
+    "prepaid_alert_usd": 7,
+    "prepaid_stop_usd": 8
+  },
+  "must_not_run_old_start": true
+}

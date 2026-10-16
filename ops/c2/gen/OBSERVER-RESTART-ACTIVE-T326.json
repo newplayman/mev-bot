@@ -1,6 +1,6 @@
 {
   "status": "STOPPED_BOOTSTRAP_STATE_CONTRACT",
-  "updated_utc": "2026-10-16T06:20:14.007965+00:00",
+  "updated_utc": "2026-10-16T06:38:37.981532+00:00",
   "task": "T326",
   "observer_pid": 2290165,
   "watch_pid": 2290158,
@@ -12,5 +12,5 @@
   "paid_usd_this_run": 6e-06,
   "cumulative_usd_last_verified": 0.005256,
   "evidence": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t326-watch-v2-target-3wh1higa",
-  "next": "T330 candidate gen e2b04930; T333 nonauthor high10629 running; target 0RPC and new primary package approval pending; observer stays stopped"
+  "next": "T335 independent/target0RPC passed; new isolated20-source package; T337 startup binding proposal pending independent/primary review; no restart"
 }
