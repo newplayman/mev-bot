@@ -1,0 +1,19 @@
+{
+  "task": "T343",
+  "business_task": "T338状态与append-only第二轮末次非作者独审",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "review_round": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-final-review-20261016T024819Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-final-review-20261016T024819Z/evidence-20261016T024819Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-final-review-20261016T024819Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T343-state-data-final-independent-20261016T024819Z.md",
+  "spec_sha256": "2acc81fb160999d1865ebec06837cc3d94de97d0a9b2a0c989b352a05567a5e7",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-final-review-20261016T024819Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 25242,
+  "start_utc": "2026-10-16T02:48:22.081863+00:00"
+}

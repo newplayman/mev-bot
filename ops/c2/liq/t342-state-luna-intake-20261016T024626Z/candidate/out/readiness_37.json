@@ -1,0 +1,1432 @@
+{
+  "schema": "readiness-37.v1",
+  "cohort_denominator": 37,
+  "required_cohort_denominator": 37,
+  "denominator_preserved": true,
+  "counts": {
+    "state_data_complete": 4,
+    "quote_executable": 0,
+    "adapter_verified": 0,
+    "tax_complete": 0,
+    "amount_window_verified": 0
+  },
+  "tier_min_n": 5,
+  "tiers": [
+    {
+      "tier": "v3_window",
+      "n": 4,
+      "state_data_complete_n": 4,
+      "status": "DEGENERATE",
+      "excluded_from_tier_rate_aggregate": true,
+      "complete_rate": null
+    },
+    {
+      "tier": "v4_candidate",
+      "n": 13,
+      "state_data_complete_n": 0,
+      "status": "EVALUABLE",
+      "excluded_from_tier_rate_aggregate": false,
+      "complete_rate": 0.0
+    },
+    {
+      "tier": "other",
+      "n": 20,
+      "state_data_complete_n": 0,
+      "status": "EVALUABLE",
+      "excluded_from_tier_rate_aggregate": false,
+      "complete_rate": 0.0
+    }
+  ],
+  "overall_verdict_code": "NOT_READY",
+  "negative_result_policy": "NEGATIVE_RESULT_ACCEPTABLE_AND_MAY_BE_EXPECTED",
+  "rows": [
+    {
+      "tx_idx": 0,
+      "full_tx": "0x0326c8a14490fe37e70d55bf98c9ec5b78c17ad8967d7b8e1d4c2ea783f224cf",
+      "N": 88456637,
+      "state_block_N_minus_1": 88456636,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 1,
+      "full_tx": "0x0f7df8b81b8897223bde89629e30839aedd380344ab4bd280a57851dd9838faa",
+      "N": 88887769,
+      "state_block_N_minus_1": 88887768,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 2,
+      "full_tx": "0x0fb657568c79c7d974297952d3576d70383c92097919458a7ff132fbbad8882b",
+      "N": 88788702,
+      "state_block_N_minus_1": 88788701,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 5,
+        "request_id": 5,
+        "request_sha256": "c4de7aad2b35501f439509fa0b18ddca594196f4ff5c14f7c170c53d0619f121",
+        "response_sha256": "45505a3ca1e760a71e99648b68fe42d2a3ffb19a690f0834d0136ee01bb2a149",
+        "N": 88788702
+      },
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x778a632fdd85577efe9cfce4a2c9ac91b9decdb24c351f9b56e25d38fbe587b4",
+        "state_block_N_minus_1": 88788701,
+        "base_req_sha256": "5e2ec40ff86ad7fb7e9b64cc22a7fcd88a615970fde1fd587165c428fc244d88",
+        "base_resp_sha256": "75e1cd3a5fbaca689ced53e925d6f52656dfae60da301afe0752ba318e0a4461",
+        "plus1_req_sha256": "308b3b850eecd1716a977c200798a99ab0aee01648c85feff6ce244dc9631dbf",
+        "plus1_resp_sha256": "611a93a952e14936060afe9d5169d6fad49a0775f94dcf7fb9cf5b5a2aab29bb",
+        "plus3_req_sha256": "27023f1101d81ddd3c828c7dc7c12f6d912b9edaab93fcb4515905ab6ae7d3c0",
+        "plus3_resp_sha256": "bcc3635dee77d1991989d671ea05266e649fa0e8cedcbb39a27e3053bfba20a6",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 3,
+      "full_tx": "0x13dd772328d6e449d2f3a0bc8ee3d2e15bcdfb21ce14f98c1e4afe9f447c168d",
+      "N": 88675913,
+      "state_block_N_minus_1": 88675912,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 4,
+      "full_tx": "0x1c96963ff77c42cd34d11eb118f61ce4b41c007b94bd91e017ad1f60e11ee0da",
+      "N": 88620355,
+      "state_block_N_minus_1": 88620354,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0xefcec38281d4cccaf9c9d7da02aff071d3b94d54fa50bb14b8e6b8e74529a16b",
+        "state_block_N_minus_1": 88620354,
+        "base_req_sha256": "e24398eb5f7ff4fbea527617b2e900dc1cef95169d7712342985c3b8b2c4c14c",
+        "base_resp_sha256": "df7735f09c3a6f141f81751c85a7269d6c25a09bebd8bfd1857e3c2ce27589d8",
+        "plus1_req_sha256": "274a0db6df998143af4f100b68543f70ddeb377e7ba40f8f28891b8c68ce99a3",
+        "plus1_resp_sha256": "a5d28784e3c09cdb8ede5323350ef335c887567eed35147ea2682c57ef06945e",
+        "plus3_req_sha256": "3fb84423e58fc0ff62c7331a28ce6893c39662b491bc69738e602681fea0f32a",
+        "plus3_resp_sha256": "ca26392ccce219a482f27e9db68388e5f2321b25581140750e15359853549b96",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 5,
+      "full_tx": "0x1e4175cbe2a1e611a78f7fcd8872f334a80b8db58d16581c81c170b7ebaa1700",
+      "N": 88512906,
+      "state_block_N_minus_1": 88512905,
+      "source_reasons": [
+        "V2_EXACT_N_MINUS_1_RESERVES_AND_FEE_COMPLETE(token tax unknown)"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": true,
+        "adapter_complete": true,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 6,
+      "full_tx": "0x30be221fe76fa636bfdf8cd25a0a06c591935ac3e98258c5267a6fc2993d799f",
+      "N": 88863516,
+      "state_block_N_minus_1": 88863515,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x54f7883914619af9105355bf83ed678bcf9f63560218ac61c9963b9503d0ba32",
+        "state_block_N_minus_1": 88863515,
+        "base_req_sha256": "0a676c34aa2bfffa81b292cd7906db26454bd87a0bb27e5bde89449032ac53c8",
+        "base_resp_sha256": "5fd90f1a5d4d9326f0708f8557fc9b806e7a21641f92add5535786cf78411d15",
+        "plus1_req_sha256": "34c244d25d36d56c189f4cfed4fe259c23c4fc136548a65a0010fd6f6a84bb41",
+        "plus1_resp_sha256": "d9c3b4843d905e294f3a5bfc59d4a7af525ba27fa02d0e543a6c0b08e291ab0c",
+        "plus3_req_sha256": "8b34c8df6feb35b5ca4871f2f25a68599810410ccea5f2644cb299072ded12f1",
+        "plus3_resp_sha256": "06c9552526d73d2311208ce2dddebd291622786c53c5324f3262114c2beab832",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 7,
+      "full_tx": "0x4b8e33884c88c9efcd2690660bd7c93b4bd534e5ad708ed4b9245556599a8e10",
+      "N": 88367825,
+      "state_block_N_minus_1": 88367824,
+      "source_reasons": [
+        "NON_V3_REVERT_PAIR_UNSUPPORTED_INTERFACE"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 8,
+      "full_tx": "0x509c953d4016249aab241c3f33957241b4d94aa7bf1ed2c1a39f6af9f913caf5",
+      "N": 88368085,
+      "state_block_N_minus_1": 88368084,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 6,
+        "request_id": 6,
+        "request_sha256": "f08d1fc35d7e01620c4e8a6e08e96e07504f0ac94ff941267db51e4ed153a5a5",
+        "response_sha256": "64f49432fa3d8225c0d0175e2eef359ae9cc70abcc2618ef0962a1310fdd23ad",
+        "N": 88368085
+      },
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0xa5d2fa75a050327b6a0e3a6020994fea5a9df413e0e031045399411e1616b2e3",
+        "state_block_N_minus_1": 88368084,
+        "base_req_sha256": "9be81b8450ea8a8c50fd02ab3166a9b9922678183e891ac39bef88078766db27",
+        "base_resp_sha256": "01f0103861baae1a3c88284b07fb1da52e6e4476018e8df9289e641803078ed8",
+        "plus1_req_sha256": "42fa15b73ca75015b7e53fb5d11b4cf9591f06689096da30363c80b816a049dc",
+        "plus1_resp_sha256": "077bd705748de89c5aaf43d0f630de6df4c47370e329fc82b7109902f0ae4424",
+        "plus3_req_sha256": "e30a4247285880d2eddbd4d2221ad0de7ad4f4bbabe194e1b0f0c7dd78f9cd70",
+        "plus3_resp_sha256": "2870e6c826693854a9158c01fb793b1bea6edb8d6390fa29378367a3cbfbce1a",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 9,
+      "full_tx": "0x56ebbfb7c119cf95f00d830828b3b0e1f0553e347c86feb1c8a92513066fccde",
+      "N": 88192717,
+      "state_block_N_minus_1": 88192716,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0xe5923c8a8be481ec89a2ca784a2bbfa4235de6d88f92260fd66b660c4babf907",
+        "state_block_N_minus_1": 88192716,
+        "base_req_sha256": "ec8f837acc90bc1b03777a4303c8b32a434cd71a59cb470c58fd5da827b17284",
+        "base_resp_sha256": "d11b38e51a5fd31189a663c356fdf40b9d417b25c911acb88fd80d817ed97696",
+        "plus1_req_sha256": "54a01d09b7aea7003022546ee30abeda4a286cd4b27a06b481efd8eade72227d",
+        "plus1_resp_sha256": "e9a00fe04d07a2143a0cbf88f4a18fcb15fe88084e9d354f381fe2b95adc99d9",
+        "plus3_req_sha256": "aa226591c5f0eab5276457d12c35d6052d983083db68a3dba08ae4ca84e46268",
+        "plus3_resp_sha256": "2d990182bd11f3de300900affb941d48956247fecff3427252c1048135001289",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 10,
+      "full_tx": "0x58977fac256406ace7547154ebd1e58fd5ad45d6f06cf744bf47c313ee31f9b4",
+      "N": 88295689,
+      "state_block_N_minus_1": 88295688,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 11,
+      "full_tx": "0x6e7972662834ffaa8362f123e3a44d697eea05f27dc47e1bab8682504bba21c9",
+      "N": 88715606,
+      "state_block_N_minus_1": 88715605,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x647836c4965c512f0d82a2128abe7826eacf5a79d2dbed252a89ba5c591d1e87",
+        "state_block_N_minus_1": 88715605,
+        "base_req_sha256": "51f31a5134c7019a0c4bbd26203594f3cd2f9737866c0b05acd1b4916bf74cca",
+        "base_resp_sha256": "5a73ff10ca0cbcd765eba4f5f03dcc19875b3c157b8c1da627351fac1cde68e6",
+        "plus1_req_sha256": "e6a55753ac951161c393cc5b1fa205a0821b96fd578e96fa5f82fff2d54bebf0",
+        "plus1_resp_sha256": "21663976d0b4646cd071ce2fc52a0e5d5647fc6ab38f64a6ad63b9e0f3ba9a98",
+        "plus3_req_sha256": "a189efd3c69acee8248e014885b805ff1e071cfc19b1bc881bbb85776a40a1bf",
+        "plus3_resp_sha256": "2d62851023f6c9181f7301b11c1ff8d8cdcb4c9445bce84bdcd9d2ec775e84c8",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 12,
+      "full_tx": "0x727eead4a8b0a7ae944761693232619b08dc77c50d31a464fd2692e00b8b8e03",
+      "N": 88416722,
+      "state_block_N_minus_1": 88416721,
+      "source_reasons": [
+        "V3_WINDOW_LOCAL_COMPLETE(5 words contiguous ticks proven, token tax unknown)"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": true,
+        "adapter_complete": true,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": {
+        "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+        "state_block_N_minus_1": 88416721,
+        "sqrtPriceX96": "3935725390602537966896748",
+        "tick": -198210,
+        "liquidity": "97704901927428964",
+        "fee_pips": 100,
+        "word_positions": [
+          -80,
+          -79,
+          -78,
+          -77,
+          -76
+        ],
+        "word_count": 5,
+        "initialized_tick_count": 109,
+        "declared_initialized_tick_count": 109,
+        "current_tick_inside": true,
+        "data_complete": true
+      },
+      "v4_candidate": null,
+      "state_source_status": "V3_FIVE_WORD_WINDOW",
+      "state_data_complete": true,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "real_Rust_adapter_verification",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 13,
+      "full_tx": "0x752963c08b678f1d885fa132cd24cfb98d2a60b48a483fecd9576204cf9f5ce4",
+      "N": 88397325,
+      "state_block_N_minus_1": 88397324,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 14,
+      "full_tx": "0x798db9c00a713a8c03eb917c6d1adefef7472c4fb2c79de7ce4410d1210c303b",
+      "N": 88517990,
+      "state_block_N_minus_1": 88517989,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 15,
+      "full_tx": "0x7c0f87dc0ab0d5fcf3a5e1601126426392633e9f6247ddabae7479dd059fd512",
+      "N": 88359121,
+      "state_block_N_minus_1": 88359120,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 16,
+      "full_tx": "0x8c611f1eab6daa15fd8974edd26d63688009a25e2c5f6e55112c07c7ff6a7254",
+      "N": 88811462,
+      "state_block_N_minus_1": 88811461,
+      "source_reasons": [
+        "V3_WINDOW_LOCAL_COMPLETE(5 words contiguous ticks proven, token tax unknown)"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": true,
+        "adapter_complete": true,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": {
+        "pool": "0x0e40080f39c897b93a60eadfd2b45ffb3e143b39",
+        "state_block_N_minus_1": 88811461,
+        "sqrtPriceX96": "226227330866071274329730874133899",
+        "tick": 159147,
+        "liquidity": "17173453653638972152068",
+        "fee_pips": 3000,
+        "word_positions": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "word_count": 5,
+        "initialized_tick_count": 11,
+        "declared_initialized_tick_count": 11,
+        "current_tick_inside": true,
+        "data_complete": true
+      },
+      "v4_candidate": null,
+      "state_source_status": "V3_FIVE_WORD_WINDOW",
+      "state_data_complete": true,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "real_Rust_adapter_verification",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 17,
+      "full_tx": "0x8d4a4562de4c394c812feed69d86500d5137c99ebdb6e90c7f46e25c04ae683c",
+      "N": 88707845,
+      "state_block_N_minus_1": 88707844,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 18,
+      "full_tx": "0x98718873a2f57bc6281d4cb2ba35a53dd3ae71465d8fb9ad49706783632fc216",
+      "N": 88367820,
+      "state_block_N_minus_1": 88367819,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x84bd4e2d8be11aeb0afc1195b38f587b61e90068548f1063fdbe448fb8cad0b6",
+        "state_block_N_minus_1": 88367819,
+        "base_req_sha256": "52fb659b767ba153f539bd1755ad6c54a5acbad7c8eb3072842e25b43a0a6b48",
+        "base_resp_sha256": "785b68170409090f7342f23dc5be1c71482784134adc2c06eaa6ae81616e67ed",
+        "plus1_req_sha256": "98adfc44454c614a685c755d1bbc56169b7f273c608526761fdddb8c1e3b8893",
+        "plus1_resp_sha256": "2f1f3d7434d6142bab30d284ef2664ebe8bb75d827afd47599c6ed5eb152cb73",
+        "plus3_req_sha256": "8a7682b8f16eb98f9937da478b8b9735802541f4bee79840ccc8ba1d33696e55",
+        "plus3_resp_sha256": "90c53a9c825e484e42bcba8a41a14b401e1edb96ebebe02db827229a0e0bc157",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 19,
+      "full_tx": "0x9915fbacb6697f22547c3b68a194db8bde318250703859b1fca0d4bbf67bde84",
+      "N": 88626222,
+      "state_block_N_minus_1": 88626221,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x387bf619da4d3fb62bb276482693dba1b9b3520f573cabdfe033384a24125982",
+        "state_block_N_minus_1": 88626221,
+        "base_req_sha256": "ecefb95614526402b3b10ca9f1a6cced4c917d9989b2a3f6cc7e0428007f7925",
+        "base_resp_sha256": "7f90faccf564383e266d21b839026ef6e8f038988268421646ce56a1140ddbc0",
+        "plus1_req_sha256": "2c6f4b9ba49fae5a59aa4a3f25d94dcdd16117998aad0d52d07e5e8c56f0d1aa",
+        "plus1_resp_sha256": "a4674a2848034b36afbe2ef00caa47181c5378c1adabb4c07e66ef2aa5958c25",
+        "plus3_req_sha256": "5b6124f4ebd946dd2a732c0fef9bb0b9982608b739eca441c3269293b4d1d698",
+        "plus3_resp_sha256": "c2a84f86e320c01c74812d523c6654213676bf8fd6847812f403871a1b1e8872",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 20,
+      "full_tx": "0x9a96b30dd91d6d1be217dc355b4e8436ae85800500fc37269003021c081e43f4",
+      "N": 88512958,
+      "state_block_N_minus_1": 88512957,
+      "source_reasons": [
+        "V2_EXACT_N_MINUS_1_RESERVES_AND_FEE_COMPLETE(token tax unknown)"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": true,
+        "adapter_complete": true,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 21,
+      "full_tx": "0x9d6a1c5669b3ad0aba78994e3a210d74bf50342db3fef153b859cd421a83063c",
+      "N": 88367922,
+      "state_block_N_minus_1": 88367921,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x9bb7d07f0450e8683fc0d91327e60b5833791c0f7fb7324af49d22d2a832c46e",
+        "state_block_N_minus_1": 88367921,
+        "base_req_sha256": "90361108ee8c19b72612289429edc4839cb1419087b75a4b52da2ae21333ecab",
+        "base_resp_sha256": "323bf12683818df2d9f31d3a688c851a9e5f65b5ecd283f10639417d6061640c",
+        "plus1_req_sha256": "3a9603947de4ee31b1563a8c217940e115f7578d0626a4cfce5a4fc534a6a97b",
+        "plus1_resp_sha256": "05ad3cfc010731efdedf5272e19cc052357d021fd7f84fe0206fc7f6163cb343",
+        "plus3_req_sha256": "a65d372e64c8fc0893c603271bd0f99ab2395cbb026ca3944223b1c5b46ea95a",
+        "plus3_resp_sha256": "59e57ba418a763fab9e0c1537616dd47ae7ec79dcbda4190a09efc94f91667e6",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 22,
+      "full_tx": "0x9ea150baae1eb4050848989f3882281243ad811105688392589a770e52307ced",
+      "N": 88516526,
+      "state_block_N_minus_1": 88516525,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 7,
+        "request_id": 7,
+        "request_sha256": "5be35e0f8e61cf0619ad93706a42fd9fe7c119bc790712f881d63b0083abc33c",
+        "response_sha256": "0bcfbf0626a04d94c913ce58ee1b9b79230bdd548ba3ba6a87be0e83cefb14a8",
+        "N": 88516526
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 23,
+      "full_tx": "0xa216994159baab075fa00171d3829f411290f83a5ca187065803a24aabf7c52e",
+      "N": 88754317,
+      "state_block_N_minus_1": 88754316,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 24,
+      "full_tx": "0xa4ce4e8714dc883e7d0362f168913d060513dcb8db55cbba1898cb28a1c034df",
+      "N": 88512906,
+      "state_block_N_minus_1": 88512905,
+      "source_reasons": [
+        "V2_EXACT_N_MINUS_1_RESERVES_AND_FEE_COMPLETE(token tax unknown)"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": true,
+        "adapter_complete": true,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 25,
+      "full_tx": "0xae9d609d843576da175ada6ef5a2d09bc7a5265ed60dafb956f4eceffd11f16a",
+      "N": 88438950,
+      "state_block_N_minus_1": 88438949,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0xc7c8c9c265baaf542537ede0589a9662955c5a63dc035d5709e0908bffb27048",
+        "state_block_N_minus_1": 88438949,
+        "base_req_sha256": "34dd68a889085ccfa01eeec7418d3a03b1786c244d4e08d0034525d8e38a8a39",
+        "base_resp_sha256": "33387d5fcf88acd55589465dc93d1f8be1dd01fdd00d1cc60c2e0b7f7b706e8b",
+        "plus1_req_sha256": "71671e0ff49f8bd4c3d5fe982c382241221b49b99c79a3482f3a7cf7fde693d1",
+        "plus1_resp_sha256": "9e8e4eaab95767c297713a64a43441eb8dc0c82d24922cf99507435ee240538f",
+        "plus3_req_sha256": "3be056dc4ff126fd024bba1278b1f4c36eacc62d11db5447f161fae59ce68e5c",
+        "plus3_resp_sha256": "0aad27aaea87f7720e428c6f01b53a49c02a3884834703779f401974644cc5f9",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 26,
+      "full_tx": "0xaf1acc38eb419f8fb7a0251196b4c1d48caeeb5ebf2ccf33d770a711f8943b9f",
+      "N": 88866873,
+      "state_block_N_minus_1": 88866872,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 8,
+        "request_id": 8,
+        "request_sha256": "39cf8e31379d3fe7c65f9d9bc5b542d7d25c058180d57ecf61928711a440c65e",
+        "response_sha256": "494360bcbb3f105262813707a1822d7a86753023e4e46208ab459e632ced4b9a",
+        "N": 88866873
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 27,
+      "full_tx": "0xc29c4cb1503daaea351eddb8bee81e17100e3b445ea54918a0d0fa4987b73fca",
+      "N": 88512964,
+      "state_block_N_minus_1": 88512963,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 9,
+        "request_id": 9,
+        "request_sha256": "a002efcc3bb5e36755379db9ee47a15d706afd4fd9ecf9f9ef42b83ba5ebb95d",
+        "response_sha256": "eba11da91759b24f552ad83d457fd551cd7f92a362d9cddd1470937eb9bc69af",
+        "N": 88512964
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 28,
+      "full_tx": "0xd6ed603031c543f35d390ddb904fff90d792c83c80c73b49a97512d36dae1c92",
+      "N": 88412614,
+      "state_block_N_minus_1": 88412613,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+        "state_block_N_minus_1": 88412613,
+        "base_req_sha256": "4383e5d0ac69c3fea95661ea55fd4419c41bdb2e4708ecfeed9ac007976a6165",
+        "base_resp_sha256": "5aca559804442247f2349c390967a544ac9957eacc2eedf557857e339720ce65",
+        "plus1_req_sha256": "6e3c6438722bfb38ebe5faa74255187b5ed16e466c77e04d88d38030fa36c769",
+        "plus1_resp_sha256": "da04df8e499089e6e09fb2b99c5726852721e3c1d4da431a3368ecc4e31d19bf",
+        "plus3_req_sha256": "d5f53d72f85065744e832c0c0b0ee5ea1b8227e48bf302509fe8cbe902a44064",
+        "plus3_resp_sha256": "49429b02478130ef51072e3631c09bcbf586962e91bd3e76d773d9a30b31121f",
+        "pool_id_receipt_event_match": true,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_SLOT_CANDIDATE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 29,
+      "full_tx": "0xd81a074efc6907e028b4bbc21270336005b9b8150762eca4dd4ac6652148f626",
+      "N": 88663323,
+      "state_block_N_minus_1": 88663322,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 10,
+        "request_id": 10,
+        "request_sha256": "dbd3665877f3600fcf1dd5c60cdeed0830e4f4ec418465d39bd4235b202fd9d7",
+        "response_sha256": "1743612e6c5bb0875ec72ad8008df947b58b2b75f9993b76ed83781c8e6d12a5",
+        "N": 88663323
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 30,
+      "full_tx": "0xdbc84181583d4b8aef9c5e31dcf717bab5baefbc6ea8abdc335db8da864c466f",
+      "N": 88412620,
+      "state_block_N_minus_1": 88412619,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 11,
+        "request_id": 11,
+        "request_sha256": "be682c2626df69a098d85511db9bf4d31cb07ccc417d910202572fdf57fb5f88",
+        "response_sha256": "97394ff56a66caf4cc26e40ff0efa2901f385920906f3e6386682d78a0dd3605",
+        "N": 88412620
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 31,
+      "full_tx": "0xddf2ea5a2126202e2e2d3c67d486d688aff366b67f5af906b5b3e263d39ed869",
+      "N": 88368070,
+      "state_block_N_minus_1": 88368069,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": {
+        "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+        "state_block_N_minus_1": 88368069,
+        "sqrtPriceX96": "3955205822170016778289152",
+        "tick": -198111,
+        "liquidity": "97637310811558137",
+        "fee_pips": 100,
+        "word_positions": [
+          -80,
+          -79,
+          -78,
+          -77,
+          -76
+        ],
+        "word_count": 5,
+        "initialized_tick_count": 104,
+        "declared_initialized_tick_count": 104,
+        "current_tick_inside": true,
+        "data_complete": true
+      },
+      "v4_candidate": null,
+      "state_source_status": "V3_FIVE_WORD_WINDOW",
+      "state_data_complete": true,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "real_Rust_adapter_verification",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 32,
+      "full_tx": "0xe0539468bbda5ebf17cf22700adf35544bfa735e632bb354c698f6286a0cf69e",
+      "N": 88367804,
+      "state_block_N_minus_1": 88367803,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 12,
+        "request_id": 12,
+        "request_sha256": "c368174c622013593fe951a118334953dbad89791f2ba9281934e403fe680f24",
+        "response_sha256": "d75b8eb574d155eded3a8dfc6dd342c3f8e2585ab9675a5be4963b93e2fb0637",
+        "N": 88367804
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 33,
+      "full_tx": "0xe9b98f76b6bde88de3d9f90b4d6ff3176e753ccaa74296cf7bc9f746e96ede00",
+      "N": 88864570,
+      "state_block_N_minus_1": 88864569,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0xa6923170fc38b54acafac42be84dd7047063c3a889fdb646b87381a2fb5090c3",
+        "state_block_N_minus_1": 88864569,
+        "base_req_sha256": "38d8cb5c5b35ddd12a17e22420fca6f277187ce65ac00a160fab8d2e00cef1f4",
+        "base_resp_sha256": "3ef67f9aafa00275a85c77a756639e3f6e27f9ec9d1d8bd551a9d18bf96874d1",
+        "plus1_req_sha256": "50beef5d5cfb8e4e8e305838f8d65d5c48673abdfea25a4b414a39bce5bd5003",
+        "plus1_resp_sha256": "21dfc04305a065ccacc17f3dfc96e882e62bc57baf0b19d07cacfd12721b5ae0",
+        "plus3_req_sha256": "1ae24ddcab9e952737e144cd169153bcd42077f0b6e0048f733edfdecfb2e379",
+        "plus3_resp_sha256": "dfdb9a4527b5c66a2385b23e0a626cab04ac6e56194de4719eb0c9087027c941",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 34,
+      "full_tx": "0xea817bbf4f21ca71a2672420c130c96d30021df454618640d25743846c791f03",
+      "N": 88863430,
+      "state_block_N_minus_1": 88863429,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": {
+        "line": 13,
+        "request_id": 13,
+        "request_sha256": "22a5fba3cd00e1872f8c65d962caea98578234036f50ae1a7c43a345faeafd37",
+        "response_sha256": "095ad2e0bcbdb12b6b4ecd8a0cac550b3b255bf9b045be01adad3a8a3c9bcda0",
+        "N": 88863430
+      },
+      "v3_window": null,
+      "v4_candidate": null,
+      "state_source_status": "UNKNOWN_NO_LINKED_STATE_SOURCE",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "state_fields_and_source_reference",
+        "real_Rust_adapter_verification",
+        "tax_diff_recalculation",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 35,
+      "full_tx": "0xee1eb2ab02d6a95a81691139626c7efe9d9a71143b2194c2940e897318bd937e",
+      "N": 88128624,
+      "state_block_N_minus_1": 88128623,
+      "source_reasons": [
+        "UNKNOWN_SWAP_OR_UNRESOLVED_TICKS_TAX_RETAINED_IN_DENOMINATOR"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": null,
+      "v4_candidate": {
+        "pool_id": "0x46525dc119850396470f132c4a989d7192cb692139db891b5a4cdcd684c11b17",
+        "state_block_N_minus_1": 88128623,
+        "base_req_sha256": "641291242bf88d43b53eeb520e6001a147ad8f8f9bd1297019913d6edfba8e5f",
+        "base_resp_sha256": "42d8d70574b04992b90875294a145c54e6b5167403733a4d9d23bb2299b42751",
+        "plus1_req_sha256": "d37c8796153ba5e35a1c1e86191cfe002cd3b8531296995595697a90312dd258",
+        "plus1_resp_sha256": "8c88497da8932c629ab768ea9efe8740f4c1670727f63cc918b016d12c68fa3c",
+        "plus3_req_sha256": "00267204ba10497529d2ab0bc6c6b77e81a636cca4a584cd5859df7330aae5a9",
+        "plus3_resp_sha256": "ee3a6de04a9fc47e7026cb8b818033c1efcdd87599485be4f3e46721b69830d8",
+        "pool_id_receipt_event_match": false,
+        "independent_layout_boundary_pass": false
+      },
+      "state_source_status": "V4_POOL_ASSOCIATION_UNKNOWN",
+      "state_data_complete": false,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "tick_bitmap",
+        "initialized_tick_range",
+        "real_Rust_adapter_verification",
+        "amount_window_simulation",
+        "independent_slot3_liquidity_amount_boundary"
+      ],
+      "quote_executable": false
+    },
+    {
+      "tx_idx": 36,
+      "full_tx": "0xf423e71764bf48fdca32667130611e52ba4797286dcd4e8ff688f9e955b2c867",
+      "N": 88456106,
+      "state_block_N_minus_1": 88456105,
+      "source_reasons": [
+        "V4_POOLKEY_INITIALIZE_UNRESOLVED_REQUIRES_LONG_SCAN"
+      ],
+      "legacy_flags_preserved_for_audit": {
+        "state_complete": false,
+        "adapter_complete": false,
+        "tax_complete": false,
+        "quote_executable": false
+      },
+      "receipt_ref": null,
+      "v3_window": {
+        "pool": "0x88e97c5b9c8b1183f60d7ce7fca5bab7392fa445",
+        "state_block_N_minus_1": 88456105,
+        "sqrtPriceX96": "64470773603887704886195569143995",
+        "tick": 134039,
+        "liquidity": "6608220088315202797006",
+        "fee_pips": 7000,
+        "word_positions": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "word_count": 5,
+        "initialized_tick_count": 21,
+        "declared_initialized_tick_count": 21,
+        "current_tick_inside": true,
+        "data_complete": true
+      },
+      "v4_candidate": null,
+      "state_source_status": "V3_FIVE_WORD_WINDOW",
+      "state_data_complete": true,
+      "adapter_support_status": "UNKNOWN_NOT_VERIFIED_AGAINST_PRODUCTION_RUST_ADAPTER",
+      "tax_status": "INCOMPLETE_OR_UNVERIFIED",
+      "amount_window_status": "NOT_RUN",
+      "missing_fields": [
+        "real_Rust_adapter_verification",
+        "amount_window_simulation"
+      ],
+      "quote_executable": false
+    }
+  ]
+}

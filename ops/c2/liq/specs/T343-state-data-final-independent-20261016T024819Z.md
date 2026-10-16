@@ -1,0 +1,21 @@
+首段硬线：禁止 rm/unlink/shutil.rmtree/os.remove/TemporaryDirectory/TempDir 自动清理/os.replace/apply_patch Delete File/覆盖重建；只能在本任务新唯一目录追加产物。禁宽 ps/args/cmdline/environ/pgrep-f 查询，只按已知 PID 查 pid/stat/comm/rss/lstart 安全字段。禁读取/搜索/转写密钥、签名交易原文；不签名不发送不部署不触钱包/锁/LIVE/停机文件，不改 AGENTS、agy2 或任何生产源/配置。不启停任何服务，不新开任何 feed 或 WS，不重启已停影子。临时目录 mkdtemp 只建不删。允许现有 SSH 安全引用，不复制 credential。
+执行器：agy2 gemini-3.8-flash effort high；独立单模型，禁止转派子模型/后台 Agent。必须真正执行而非只出计划。新源码/测试/报告写本任务 ROOT，新 AMD 产物只在 /data2，nice10/单进程≤4GiB；Mac 单进程<300MB，流式读大 raw；不在 Ohio/live 编译或跑代码 agent。原件一律只读。20min 交实际材料或明确缺口，不先写结论。
+1. **脚本里禁止预先写死任何结论性句子。** 所有结论句必须由判据变量拼装、能随数据翻转。明确告知「结论为负是可接受、甚至预期的结果，不要粉饰」。
+2. **禁止用形容词替代计算。** 任何「一致 / 印证 / 接近 / 优于 / 充裕 / 稳健」必须紧跟数值与差值；做不出换算就写「无法折算，原因是 X」。
+3. **判据退化要自己发现并报告。** 分母接近 0、某档 n 过小时显式标 DEGENERATE 并排除出总判，不得混入总裁决。
+交付要求：REPORT≤60行；review.json(审查类)如实记录作者和复核者，实际模型 PID 从本任务 dispatch.json 读取，不用 shell/test 子进程代替，不要求模型仍活；全源/输入/原输出 SHA 清单；每条实际命令 stdout/stderr/exit 用 subprocess.returncode 原值，禁止finally覆盖真实rc；测试实际复跑到新目录。先扫描交付脚本中的禁止删除调用(命中写明，机械替换只可在新副本，不抹掉原件)；≥3条原始 req/resp 独立抽核SHA/id/参数/结果与报告数字。数值或缺输入不满足不得用worker自判ACCEPT放行资金。
+
+# T343 T338历史状态与append-only第二轮末次非作者high
+ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-final-review-20261016T024819Z/evidence-20261016T024819Z
+CONTROLLER=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-final-review-20261016T024819Z
+
+非作者审研究数据T338，不是写码。model agy2 gemini-3.8-flash effort high。本业务原独审T329一次，这是第二次末轮。最多20min交实际产物，不转派，不第三轮。只本地cache+允许ssh d3-111-claude读取AMD原件，0新增链RPC/HTTP/feed/WS，0生产变更，不运行采集器，不重启旧影子；一级的v2影子生产审T341/原作者另有在途，你不重复其工作。
+作者codex gpt-6-luna xhigh actual99692已自然exit0。候选ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-state-layout-luna-20261016T021614Z/evidence-20261016T021614Z；MANIFEST.json SHA7da8feceeabcff020b5b0d2b407b1ca41c6eb264288cb3fb9ed9fb9870d5e407，53个核心pin全核0差，root hash ad9f1685e53c97da3290cf8167f767f1c7b6df94dd40439937bafdf0d52493c9。报告REPORT-T338 f11dee25…，机器readiness cd399933…，layout bcc1b73d…；对应AMD /data2/liq-state-layout-luna-20261016T021614Z，新raw RPC记录/slot3_samples与receipt-boundaries子目录在该处(本地主要引用其原件/command stdout)。旧源T333 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z，旧69raw原件保留并可从parsedjson序列化重构SHA。
+根初核主树 ops/c2/liq/t342-state-luna-intake-20261016T024626Z/ROOT-T338-INTAKE-v2.json，53SHA同/旧3raw重构SHA与id同、根新输出目录8tests exit0。root首次测试harness把socket类改函数致ssl导入TypeError，非候选缺陷，失败原件保留，新connect-only阻网版本8tests0；不要误记为作者两轮测试失败。
+必须审(有用数据可部分收，未知就是未知，不因缺源码逼作者造PASS)：
+1) 追加checkpoint只新文件/append-journal，旧内容与commitSHA不变。原T333覆盖游标违例不抹；新模块 tests/test_append_only_collector.py 与 tools/append_only_collector.py 实际同路径，依T338_TEST_DIR用你全新唯一目录复跑8离线测试，socket禁止真实connect(不要用函数替代socket类破坏ssl)。错id/截断/error不0/失败不advance/连续2正常恢复与pacer不可fallback逐项独核；续采读最后合法commit对半写/坏SHA/跳序/重复commit能否failclosed，记录自然反例但别改作者代码。新采具socket只127.0.0.1:8547+无redirect/proxy+16MiB/64MiB+256logical+预算计failed/health有无漏记；不用重跑HTTP来验证。
+2) 真实13组base/+1/+3数据保留且新+3没有直接宣告liquidity。部署StateLibrary源码UNKNOWN；研究window.rs不是部署源码，不得据它认证实际PM布局。核至少3条新原始slot3/receipt请求响应的base64/sha/id/endpoint/准确N−1/PM/poolid计算与line provenance；不能只核旧69raw。13条receipt完成commit与失败rc=3原件(末尾pool_rows未定义)必须原样保留，之后只读summarize rc0不等于原采集rc0。作者13slot rawSHA b242f45c980f25c2531971fc02906849fb866bd05a93d17d5b1ad44960c2e7e4，sample/request/response大小要实际看。
+3) 原13收据与targetPoolId只有1匹配/金额边界0pass只是布局验证证据不足，不推出12pool不存在或12路线错误。看命中样本选择是任意同高度tx还是正确该pool的Swap；当前N−1槽与N某个postSwap liquidity不一定相等，未执行过前缀不能作“liquidity界限不符=错槽”判断。精确列必须哪条tx/logIndex/块内prefix，而不是无意义n=1=DEGENERATE替代原因。
+4) readiness37母体不减，state_data4只是局部V3窗口字段，不等于完整quote state；adapter/tax/金额窗口/quote0需缺字段证，而非预写0。V3 n4/min5之类统计退化不能删4个已证组件或把37减小。9receipt原高度来源回指/fee getter6原值保留，单位与模拟diff未证不抄旧4.039e18；机械表每pool具line/request/response/历史块号，refs不只整个rawSHA。11未知PoolKey需精确id/目前证据边界，未运行续采计划不能当补齐。
+5) source-data-sha256引用旧数据/新AMD raw/依赖是否可实际定位与SHA一致；报告的3次8tests rc、原commands真rc/stdout/stderr/补汇总原件能复现，ROOT-SHA算法是否真的同manifest。先禁删AST扫描与'w'/truncate等原件追加安全，发现测试cleanup必须新副本机械修复且留old/newSHA再跑，禁止任何删除/清理或cover原件。
+交review.json(真实模型PID来自CONTROLLER/dispatch，不用test子PID；作者99692与复核身份分清)、≤60行报告/输入源输出SHA清单/真正raw3+抽核和实际counterexamples stdout/stderr/returncode。你可以判组件ACCEPT+完整状态NOT_READY，不给生产准入，不做更多修码。若仍有两轮后争议，汇总一次报一级，不能自行第三轮。原G2 would已作废，影子STOP；本题低于T341且不影响其部署预检。

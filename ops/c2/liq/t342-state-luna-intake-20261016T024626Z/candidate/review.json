@@ -1,0 +1,25 @@
+{
+  "schema": "review.v1",
+  "task": "T338",
+  "author": {
+    "model": "gpt-6-luna",
+    "actual_pid": 99692,
+    "dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/state-layout-luna-20261016T021614Z/dispatch.json"
+  },
+  "reviewer": {
+    "kind": "AUTHOR_SELF_REVIEW",
+    "actual_pid": 99692,
+    "independent": false
+  },
+  "checks": {
+    "input_manifest_entries": 24,
+    "input_manifest_mismatches": 0,
+    "raw_request_response_sample_checks": 3,
+    "raw_sample_count": 3,
+    "new_offline_tests_rc": 0,
+    "v4_sample_count": 13,
+    "layout_boundary_pass_count": 0,
+    "cohort_denominator": 37,
+    "unknown_v4_key_count": 11
+  }
+}
