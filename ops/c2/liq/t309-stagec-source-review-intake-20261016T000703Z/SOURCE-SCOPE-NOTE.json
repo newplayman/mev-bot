@@ -1,0 +1,9 @@
+{
+  "reviewer_pid": 90313,
+  "review_sha256": "3a6583e566b466576989b8eae7bad2b765f5ead5d6f24b0e004197442f9847a2",
+  "scope": "STATIC_AND_ORIGINAL_LOOPBACK_PARTIAL_ACCEPT;FINAL_PACKAGE_PENDING_T308",
+  "final_pkg": "g2-live-shadow-pkg-aarch64-20261016T001000Z",
+  "amd_cchar_retest": "not covered in T303;T308 must audit actual new evidence",
+  "first_target_run": "UNKNOWN expected before controlled launch;not a prerequisite for offline source review",
+  "root_new_rpc": 0
+}

@@ -1,0 +1,77 @@
+{
+ "first_sentence": "只覆盖 1 条已验证路线，不代表快线可营利。",
+ "root": "/data2/liq-g2-stagec-live-20261015T220500Z",
+ "profile": "release",
+ "items": {
+  "1_real_9642_ingest": "DONE_loopback_only_not_contacted_real_relay",
+  "2_on_demand_state": "DONE_loopback_only_batch_probe_arbos_refresh_known_empty_verified",
+  "3_shadow_record_only": "DONE",
+  "4_e2e_loopback_replay": "DONE",
+  "5_delivery_pkg": "DONE_not_deployed_musl_NOT_DONE"
+ },
+ "integration": "direct (a); ws.rs ported from rust_liq_feed (sha 55368aaef635d5dbc390cca2157237ffdc49987779e598712fc3ce4764140bad); no new third-party package; Cargo.lock +8 dependency edges on rh_preexec only",
+ "binary_sha256": "895c76bbb3e80ebce5a0ad4b64bafa56685f9ed95a962ad2283b46281e9a0f01",
+ "glibc_max_symbol": "GLIBC_2.34",
+ "musl": "NOT_DONE",
+ "g2_stage_a_runtime_sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+ "primitives_modified": false,
+ "cargo_toml_sha256": "3518704dc0fe68b8698037dd666a8b4811045e8c5368bd02029a225a9089b3c5",
+ "cargo_lock_sha256": "e8dd414c099499b9fb5d31c1394a4e4c4c0214515c94241391b239700adaf686",
+ "unit_tests": "62 passed / 0 failed (49 prior + 13 new)",
+ "main_replay_final": {
+  "dir": "w/e2e-final-main",
+  "duration_s": 660,
+  "events": 5180,
+  "would_send_dirty_hit_only": 28,
+  "control_would_send": 0,
+  "review_needed": 0,
+  "submit_attempts": 0,
+  "broadcast_count": 0,
+  "reconnect_backoff_s": [
+   30.331,
+   30.333
+  ],
+  "rss_kb_range": [
+   7336,
+   12924
+  ],
+  "strace_non_loopback": 0,
+  "upstream_latency": "UNKNOWN"
+ },
+ "short_tests": "w/shorttests-final: T2 slow consumer (no disconnect), T3 403 permanent stop + second start no relay connect, T4 concurrency, T5/T5b audit MATCH/DIFF+reset, T6b stop switch, T7 refusals; w/t8-startscript start/stop script loopback",
+ "independent_review_items_addressed": [
+  "no hard-coded /data2 prefix: --allowed-root validated, fail-closed",
+  "dirty_hit vs cold_resync_expansion separated, control not counted, tested",
+  "gross wording = estimated gross (local quote)",
+  "88770401 and >1% quarantined/listed separately"
+ ],
+ "crossblock_items_addressed": [
+  "ArbOS account refreshed every block (unit-tested only, no e2e hit)",
+  "miss -> batched JSON-RPC fetch with probe discovery, cold counts/batches/ns per event",
+  "known-empty only after node answers all-zero"
+ ],
+ "unknown_or_not_done": [
+  "real 9642 frame format / sequencer timestamp: UNKNOWN",
+  "real node RTT and batch support: UNKNOWN",
+  "would-send/day, verified gross, gas: UNKNOWN",
+  "musl static: NOT_DONE",
+  "hour-scale RSS not measured",
+  "permanent-stop exit code is 0 (known gap)",
+  "ArbOS refresh no e2e",
+  "no non-author review; no login to live box"
+ ],
+ "aarch64_followup": {
+  "blocking_finding": "live host is aarch64 (glibc 2.43, 2 vCPU, 3.8GB): x86 package is replay-test only",
+  "exit_code_permanent_stop": 4,
+  "x86_binary_sha256": "34a541ee96bb9e6d1f464ff52da3a2ff25f29a6545b0caa9d27c7ee61ce7db70",
+  "aarch64_binary_sha256": "b2916fcad7dfc1682adf6da9b9f496cd4a330b038596953728538ce43e87e74f",
+  "aarch64_file": "ELF 64-bit LSB executable, ARM aarch64, statically linked, stripped",
+  "mac_build_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-20261015T234700Z",
+  "source_zero_diff_files": 181,
+  "toolchain": "Homebrew rustc 1.93.0 + rust-src build-std + zig 0.17.0, offline --locked, panic=abort, no install/download",
+  "primitive_deviation": "BUILD-ONLY one-line c_char patch in Mac copy of g2_stage_a_runtime.rs (sha 6562f431...); AMD primitive sha 4318178e... unchanged; needs tier-1 approval",
+  "executed_on_aarch64": false,
+  "aarch64_performance": "UNKNOWN",
+  "aarch64_pkg": "deliver/g2-live-shadow-pkg-aarch64-20261015T235500Z (identical copy in Mac build dir)"
+ }
+}

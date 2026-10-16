@@ -1,0 +1,328 @@
+{
+  "meta": {
+    "task": "T303 Stage C WS client & shadow source review",
+    "dispatch_pid": 90313,
+    "dispatch_comm": "agy",
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "local_timestamp": "2026-10-16T08:02:00+08:00",
+    "spec_sha256": {
+      "01_DEVELOPMENT_SPEC_CN.md": "eb27bfc22300b76ea167d6cc1f1cadb4b4cef9810cc6a3a92e37c0329eca2162",
+      "02_ACCEPTANCE_SPEC_CN.md": "d982e932ce8b82aee837ce818020c5285de7225379599fe91c07ccd36d873ac2",
+      "03_AGENT_TASK_CN.md": "79bd02bca7edb2c855d828a5cf285bb7da21febf3ac67443b42e904de20f2ccb",
+      "RH_ATOMIC_TURNOVER_SHADOW_开发与验收规格_v1.1_CN.md": "64985ca9c62b30d4605a8b1da7932746125d936e5c4590f2ddb8d13d7ce60e2d",
+      "INBOX_spec_ref": "spec3c9861c7"
+    }
+  },
+  "verdicts": {
+    "SOURCE_SHADOW_SAFETY": "PASS",
+    "LOOPBACK_EVIDENCE": "PASS_LOOPBACK_ONLY",
+    "ARM_DEPLOY_READY": "NOT_READY",
+    "PRODUCTION_CLEARED": "NOT_CLEARED"
+  },
+  "first_sentence_boundary": "仅一条已验证路线，不代表可营利/快线打通。",
+  "hardlines_audit": {
+    "file_deletions_found": 0,
+    "file_overwrite_found": 0,
+    "auto_cleanup_tempdirs_found": 0,
+    "broad_process_kills_found": 0,
+    "leaked_secrets_or_payload_prints_found": 0,
+    "scanned_targets": [
+      "src/g2_live.rs",
+      "src/g2_live_ws.rs",
+      "src/bin/g2_live_shadow.rs",
+      "deliver/g2-live-shadow-pkg-20261015/bin/start-live-shadow.sh",
+      "deliver/g2-live-shadow-pkg-20261015/bin/stop-live-shadow.sh",
+      "deliver/g2-live-shadow-pkg-aarch64-20261015T235500Z/bin/start-live-shadow.sh",
+      "deliver/g2-live-shadow-pkg-aarch64-20261015T235500Z/bin/stop-live-shadow.sh"
+    ]
+  },
+  "manifest_and_source_pins": {
+    "frozen_manifest_sha256": "a8c71e598942dfaf995c401f07ff50757679fc49c74ff1c68fc4caf78057dc16",
+    "frozen_manifest_file_count": 1362,
+    "updated_manifest_sha256": "75b55021775d0f05101377c4c45a79a766389745cd8d4358dea69bda50c8fde5",
+    "updated_manifest_file_count": 1465,
+    "manifest_delta_files": 103,
+    "source_files_matched_frozen": 1351,
+    "source_files_differing_frozen": 11,
+    "source_files_missing_frozen": 0,
+    "differing_files_detail": [
+      {
+        "path": "src/bin/g2_live_shadow.rs",
+        "frozen_sha": "0f5426d73198c42437943f934dfe0b2c7b2e39a9b4d4e25c430b41d84f70ddf8",
+        "current_sha": "c10ed548630fdf4165f95334e199c7515771df66ad4caccb7ae9bf08d7ec90e3",
+        "delta_bytes": 245,
+        "reason": "lines 779-780 added exit(4) on permanent stop"
+      },
+      {
+        "path": "target/release/g2-live-shadow",
+        "frozen_sha": "895c76bbb3e80ebce5a0ad4b64bafa56685f9ed95a962ad2283b46281e9a0f01",
+        "current_sha": "34a541ee96bb9e6d1f464ff52da3a2ff25f29a6545b0caa9d27c7ee61ce7db70",
+        "delta_bytes": 128,
+        "reason": "recompiled binary after exit(4) fix"
+      },
+      {
+        "path": "deliver/g2-live-shadow-pkg-20261015/bin/g2-live-shadow",
+        "frozen_sha": "895c76bb...",
+        "current_sha": "34a541ee...",
+        "delta_bytes": 128,
+        "reason": "updated delivery package binary"
+      }
+    ],
+    "base_source_pins_fixed": {
+      "src/g2_live.rs": "4def458b5d544669c5e4d26e6fc30ce22567352b89e2840676e1a85d46cddf3f",
+      "src/g2_live_ws.rs": "cd132ca4c5e13b6cb763ad4fe4c9c7c78d99c4832e4b11cd5301118c9785f599",
+      "src/g2_stage_a_runtime.rs": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+      "src/lib.rs": "95c807e2a8d3780a9b552270d34aa1f5806198020314d2d0a53957f326cf1c1e",
+      "Cargo.toml": "3518704dc0fe68b8698037dd666a8b4811045e8c5368bd02029a225a9089b3c5",
+      "Cargo.lock": "e8dd414c099499b9fb5d31c1394a4e4c4c0214515c94241391b239700adaf686"
+    },
+    "cargo_lock_edge_additions": [
+      "fastrand",
+      "http",
+      "httparse",
+      "libc",
+      "rustls-pki-types",
+      "sha1",
+      "url",
+      "ws-pmd"
+    ],
+    "cargo_lock_new_third_party_packages": 0
+  },
+  "ws_client_review": {
+    "max_ws_message_bytes": 16777216,
+    "max_ws_message_mb": 16.0,
+    "decompression_inflation_cap": 16777216,
+    "recv_monotonic_timestamp_immediate": true,
+    "reader_thread_model": "single_thread_dedicated_blocking_read_push_bounded_queue",
+    "slow_consumer_behavior": "frame_drop_on_queue_full_without_ws_disconnect_continuity_lost_overlay_reset",
+    "slow_consumer_test_t2_dropped_frames": 70,
+    "slow_consumer_test_t2_disconnects": 1,
+    "slow_consumer_test_t2_ws_alive_during_drops": true
+  },
+  "host_ledger_and_lock": {
+    "concurrency_limit": 1,
+    "rolling_hour_max_attempts": 6,
+    "backoff_initial_target_s": 30.0,
+    "backoff_initial_measured_s": [
+      30.331,
+      30.333
+    ],
+    "backoff_initial_deltas_s": [
+      0.331,
+      0.333
+    ],
+    "backoff_subsequent_target_s": 600.0,
+    "permanent_stop_on_4xx": true,
+    "permanent_stop_tested_status": 403,
+    "ledger_file": "host-connect.jsonl",
+    "ledger_write_mode": "append_only_fdatasync_no_delete_no_overwrite",
+    "attempt_budget_accounting": "counts_all_connect_start_including_failures",
+    "relay_allowlist": [
+      "127.0.0.1:*",
+      "172.31.20.134:9642"
+    ],
+    "rpc_allowlist": [
+      "127.0.0.1:*",
+      "172.31.20.134:8547"
+    ],
+    "rpc_method_whitelist_count": 9,
+    "rpc_methods_whitelisted": [
+      "eth_getProof",
+      "eth_getStorageAt",
+      "eth_getCode",
+      "eth_getBalance",
+      "eth_getTransactionCount",
+      "eth_syncing",
+      "eth_blockNumber",
+      "eth_getBlockByNumber",
+      "eth_chainId"
+    ],
+    "eth_send_or_call_allowed": false
+  },
+  "revm_state_and_audit": {
+    "missing_node_policy": "strict_probe_deferred_batch_fetch_fail_closed_if_unanswered",
+    "known_empty_criterion": "node_answers_code_0x_balance_0_nonce_0_strictly",
+    "verified_empty_accounts_main_e2e": 40103,
+    "arbos_state_refresh_per_block": true,
+    "arbos_refresh_account": "0xa4b05ffffffffffffffffffffffffffffffffff",
+    "cycle_search_execution_timing": "once_per_feed_message_after_whole_block_revm_commit_NOT_per_tx",
+    "dirty_hit_separation": {
+      "dirty_hit_pool_writes": 28,
+      "cold_resync_expansion_controls": 0,
+      "control_candidates_excluded_from_would_send": true
+    },
+    "quarantine_policy": {
+      "blocks": [
+        88770401
+      ],
+      "gross_rate_threshold_pct": 1.0,
+      "quarantined_in_main_e2e": 0,
+      "file": "review-needed.jsonl"
+    },
+    "post_hoc_audit_oracle": {
+      "oracle_type": "none_live_posthoc_audit_only",
+      "gates_pre_sign_execution": false,
+      "diff_triggers_overlay_reset": true
+    }
+  },
+  "loopback_e2e_evidence": {
+    "run_dir": "w/e2e-final-main",
+    "binary_tested": "895c76bbb3e80ebce5a0ad4b64bafa56685f9ed95a962ad2283b46281e9a0f01",
+    "duration_s": 660.027,
+    "events_total": 5179,
+    "chain_actions": {
+      "ColdStart": 1,
+      "Extend": 3674,
+      "Gap": 1226
+    },
+    "would_send_dirty_hit_only": 28,
+    "control_would_send": 0,
+    "review_needed": 0,
+    "submit_attempts": 0,
+    "broadcast_count": 0,
+    "strace_non_loopback_calls": 0,
+    "vm_rss_kb_range": [
+      7336,
+      12924
+    ],
+    "vm_rss_mb_max": 12.62,
+    "vm_rss_watchdog_cap_mb": 3500.0,
+    "vm_rss_margin_mb": 3487.38,
+    "unit_tests": {
+      "passed": 62,
+      "failed": 0,
+      "ignored": 0
+    },
+    "short_tests_verified": [
+      "T2 slow consumer (70 dropped, no disconnect)",
+      "T3 403 permanent stop + refusal on 2nd run",
+      "T4 concurrency (host lock lease blocked 2nd process)",
+      "T5/T5b audit MATCH (126/126) and DIFF (108 DIFF -> 108 resets)",
+      "T6/T6b stop switch file verification",
+      "T7 11 / 11 CLI parameter and allowlist refusals",
+      "T8 start/stop script verification"
+    ]
+  },
+  "latency_metrics_breakdown": {
+    "empty_blocks": {
+      "count": 3673,
+      "classification": "DEGENERATE",
+      "reason": "合成空块无交易负载，apply 耗时 ~0，排除出交易链条裁决"
+    },
+    "extend_blocks_with_txs": {
+      "count": 1094,
+      "ws_recv_to_decoded_ms": {
+        "p50": 0.01,
+        "p90": 0.03,
+        "p99": 0.09
+      },
+      "queue_wait_ms": {
+        "p50": 0.12,
+        "p90": 52.32,
+        "p99": 162.18
+      },
+      "tx_decode_ms": {
+        "p50": 6.09,
+        "p90": 26.17,
+        "p99": 48.3
+      },
+      "apply_hot_ms": {
+        "p50": 0.65,
+        "p90": 1.82,
+        "p99": 5.52
+      },
+      "apply_cold_ms": {
+        "p50": 0.0,
+        "p90": 0.0,
+        "p99": 2.6
+      },
+      "recv_to_end_ms": {
+        "p50": 9.44,
+        "p90": 70.31,
+        "p99": 193.67
+      }
+    },
+    "would_send_candidates": {
+      "count": 28,
+      "recv_to_end_ms_with_cold": {
+        "p50": 163.44,
+        "p90": 174.53,
+        "p99": 181.49
+      },
+      "recv_to_end_hot_ms_minus_cold": {
+        "p50": 8.65,
+        "p90": 9.67,
+        "p99": 11.9
+      },
+      "cold_reads_ms": {
+        "p50": 154.71,
+        "p90": 165.62,
+        "p99": 170.5
+      },
+      "queue_wait_ms": {
+        "p50": 0.11,
+        "p90": 0.13,
+        "p99": 0.55
+      },
+      "stage_a_candidate_to_shadow_end_ms": {
+        "p50": 1.3,
+        "p90": 1.48,
+        "p99": 1.92
+      }
+    },
+    "unmeasured_or_unconvertible": {
+      "upstream_to_us_ingress_latency": "无法折算，原因是 L2 header timestamp 为秒级出块时间，非 sequencer 入队单调时间戳且跨时钟域",
+      "live_node_batch_rpc_rtt": "无法折算，原因是 仅有本地回环 mock 数据，未连实盘节点",
+      "would_send_per_day": "无法折算，原因是 回环仅重放 46 个固定 fixture 块，并非实盘连续独立数据",
+      "verified_net_profit_and_gas": "无法折算，原因是 gas 采用 100,000 固定假设未精确模拟，毛利为本地报价"
+    }
+  },
+  "t303_tier1_followup_evaluation": {
+    "primitive_c_char_patch": {
+      "file": "src/g2_stage_a_runtime.rs",
+      "line": 354,
+      "patch_sha256": "3091f5e32aba1ea4837acab8248377955e61c9bb901268478be00443e447fecc",
+      "patched_source_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+      "diff_description": "单行修改：statfs 外部声明参数从 *const i8 改为 *const std::ffi::c_char，适配 aarch64 Linux c_char 为 u8 的 ABI 差异",
+      "other_primitives_modified": false,
+      "tier1_approved": true
+    },
+    "aarch64_package": {
+      "dir": "deliver/g2-live-shadow-pkg-aarch64-20261015T235500Z",
+      "binary_sha256": "b2916fcad7dfc1682adf6da9b9f496cd4a330b038596953728538ce43e87e74f",
+      "start_script_sha256": "95aca4297e1479f48b1fdb7d31e0610eaee050661741a2a2f9dbc945fc6d0e9b",
+      "deploy_checklist_sha256": "70d3db7fc05062765b397cc507d30418ef41dbb3fccdcc47005c103bbab6d8cd",
+      "file_type": "ELF 64-bit LSB executable, ARM aarch64, statically linked, stripped",
+      "target_execution_verified": false,
+      "target_performance": "UNKNOWN"
+    },
+    "blocking_deployment_findings": [
+      {
+        "file": "bin/start-live-shadow.sh",
+        "lines": "33-34",
+        "issue": "含有两次 pgrep -af 宽命令行扫描",
+        "severity": "BLOCKING_FOR_PRODUCTION_WRAPPER",
+        "rule_violated": "V006仅允许已知PID安全字段查询",
+        "verdict": "生产禁止直接执行该封装脚本；架构无关二进制内核独立合规"
+      },
+      {
+        "file": "DEPLOY-CHECKLIST.md",
+        "lines": "§2",
+        "issue": "包含 pgrep -af 和 ps cmd，且要求内存余量 > 4 GiB 与 3.8GB 目标机及 §3a 1200MB 上限矛盾",
+        "severity": "DOCUMENTATION_DISCREPANCY",
+        "verdict": "列入待统一文档口径，不作为新增资源阻断门槛"
+      }
+    ],
+    "amd_sync_retest_status": {
+      "status": "PENDING",
+      "notes": "作者在 AMD 上针对 6562 源码的 30min 同步重测仍在执行中；未提交前新增项保持 PENDING，不以旧 4318 结果替代"
+    }
+  },
+  "field_reality_and_discrepancies": {
+    "relay_9642_state": "当前 0 连接，无 r040",
+    "r4_process_state": "R4 PID 1665321 运行中，但不占 9642 连接",
+    "doc_discrepancy": "旧交付文档 (DEPLOY-CHECKLIST.md §0/§2) 将 R4 在跑视为占用 9642 属文档误口径，已记入审查事实，不擅改现场服务",
+    "arm_deployment_state": "实盘机 aarch64 (2 vCPU / 3.8GB RAM) 无法运行 x86 二进制；原作者交付静态 aarch64 二进制 (b2916fca...) 但未在实盘机启动验证"
+  }
+}

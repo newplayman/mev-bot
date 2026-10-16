@@ -1,0 +1,1288 @@
+{
+ "schema": "stagec-prep-manifest-v1",
+ "root": "/data2/liq-g2-stagec-prep-20261015T214200Z",
+ "stage_b_root": "/data2/liq-g2-stageb-20261015T211921Z",
+ "sources_sha256": {
+  "Cargo.toml": "69ff1285778dfd50dd702dd1108ccd733b0f4763cc65929f35ea1f4f1b3a1d16",
+  "Cargo.lock": "8bb786b517160b43030ea28ff18503d933b0202cdba5f753c70d3abc6584a22b",
+  "src/g2_stage_a_runtime.rs": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633",
+  "src/blockpack.rs": "10ea6cead6f6eb705e2c06fe548ac92a95c51b61bca272df0bcd7de2da2bd089",
+  "src/lib.rs": "97a10966e99b3726722e582d377f0db03a46a5bf1548a4e50596c60f25669914",
+  "src/g2_stage_c.rs": "b8e7a8606af16930a11759353441f31d351e008dd71fc5a95659e1566bdd576d",
+  "src/g2_relay.rs": "2bd5b338ae3bb70b6b6e42db13bfff27ee63c61153092364490787ab147b4234",
+  "src/bin/m4_g1_stagec.rs": "b37f2aa527960378ec2c8de8fabaf315d3fed9534829305f6183317498d52730",
+  "src/bin/m4_g1_relay_replay.rs": "c64dc56a1f191165120fc6e743fa51aaee9e1e85bb1dc7ff372653fb886b1c62"
+ },
+ "binaries_release_sha256": {
+  "m4_g1_stagec": "d00c45c01d52a4aaafcb1dcc830a035087939590aebf4320103274ade738d23e",
+  "m4_g1_relay_replay": "395aeb1d97722ba22f7d967c520320e329f91e06afd805ee306bfa599456a176"
+ },
+ "file_count": 253,
+ "files": [
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/BIN-stagec-FINAL.sha256",
+   "bytes": 137,
+   "sha256": "b057c59dcdf3c9f99301bbf0f61776f6eaa7fcba04ba2273d2814b5bfc308399"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STATS-C.json",
+   "bytes": 5274,
+   "sha256": "2ef92ad48246569e22a770ba1dd1a92728c198a86e71c176a86525649f6a8e22"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/blockpack.rs.stageB-frozen",
+   "bytes": 66524,
+   "sha256": "ceb3d82271f64d0f87798bb6fe42a158cdb791554b46b136e867375ee9714e65"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/MERGE-DIFF-blockpack-stagec.patch",
+   "bytes": 4759,
+   "sha256": "e0e60d48512bfdb889fea907e04158162938878d0d4e57f1b259a9517cf4b111"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/BIN-stagec-final.sha256",
+   "bytes": 137,
+   "sha256": "48a24472ff6937f7036bd315078b13c9ba520d20495014c6cc48fd6cd1f92beb"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/lib.rs.stageB-frozen",
+   "bytes": 304,
+   "sha256": "f29add4724a56f465c6363717adc5165d501370e35a91b148a588749b558869c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/MERGE-DIFF-lib-stagec.patch",
+   "bytes": 261,
+   "sha256": "9bd82a0a638a7bec37c4f6cff11a0940451507f40b8acb20aa4402a0edf3c37c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-shadow/strace-network.txt",
+   "bytes": 14577,
+   "sha256": "93e52af5b804bdd9d97986266828a9a0139af893fe7cb3875499699921881723"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-shadow/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-shadow/stdout.log",
+   "bytes": 1001,
+   "sha256": "ea506e69ad45f01816bc226d79f10ab3f34b27ba1d9f70e2ff88705e31a54d49"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-shadow/events.jsonl",
+   "bytes": 106381,
+   "sha256": "758e619b9a804ba5fbacd31c1e98f4ad91b3b152e4e72b473799af753d9b8694"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/restart.stdout",
+   "bytes": 250,
+   "sha256": "5bbf44c88b6e866161e47fbd33166aa14221f295e3651b79bfe38590f15ad24f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/stub.port",
+   "bytes": 5,
+   "sha256": "5507eb823c49216fcf93136216f1678615fb86b48f94665aec9032cc2b66d180"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/command.json",
+   "bytes": 600,
+   "sha256": "d1ea89fe97725d9dd78898ad4c25454fafcd4a2d4dffef0f2e13cf568411c98e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/run.stderr",
+   "bytes": 71,
+   "sha256": "b637d8a9a932b946e0102e64d1abe535b93807a8c1a309a80adac9643dc49c54"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r1/RESULT.json",
+   "bytes": 743,
+   "sha256": "99558b7851b1f4777cc75b7eb92aca2d5dbf3dbcc4f0eaf18b17985440c1644b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-1/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-1/stdout.log",
+   "bytes": 999,
+   "sha256": "521f2118b1995d2d2f02674736a83741a3bee58a10f01d2011f3f7f9b56ffd9e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-1/events.jsonl",
+   "bytes": 106205,
+   "sha256": "87078939a20e1f8da640afb91277de6294e139289ba06cde6d770f490932e855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-1/time.txt",
+   "bytes": 1148,
+   "sha256": "4c933a9eaf962f2d9ad283421cdfb6e0af3bad7597b5f4e14a441e8699741803"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-1/command.txt",
+   "bytes": 428,
+   "sha256": "84083025eb8848de4bd25ffb6b9756fa06c4aee5998f5941b7260a8eb07da7e9"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/restart.stdout",
+   "bytes": 516,
+   "sha256": "2393706c62b9d3093b33482cde5691db5bdc8021285b9d7bf4c29e61d2597f4f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/stub.port",
+   "bytes": 5,
+   "sha256": "0b9cb3e223692e1dc5eb3bfe2eb78e53d1ac95355b7473955dceafe2f3a3732c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/command.json",
+   "bytes": 615,
+   "sha256": "6c5b9fccd742085cd6da3c17f3192eb3ee77cd33b9bde862db90f56a6d7a678c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/run.stderr",
+   "bytes": 73,
+   "sha256": "be773b8000bcbd890a0bfad983a445f5f91fd6245b427e1a5a9c0049a6d13eb1"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r3/RESULT.json",
+   "bytes": 1032,
+   "sha256": "1c51171841a6ffe595edd68faf2b453f85edfb3ae27696c6da2de10809f0bd96"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/restart.stdout",
+   "bytes": 516,
+   "sha256": "304ea447b179c3446f81e4d819db39fc62a253f0516a5a4297055082fad1ee11"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/stub.port",
+   "bytes": 5,
+   "sha256": "7e8af41df33dec2200f6b37bc386d1d30687c0d6a1126adc92860ec6d9f06ca2"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/command.json",
+   "bytes": 606,
+   "sha256": "a569b9d374a8b8371edc9347658d2c74acee05ed0bd225d63e62855cd6d18d7d"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/stub-frames.log",
+   "bytes": 86,
+   "sha256": "e4d98dddc94f6d7a640e8a2a2defce8783c184835dd931ab3e502e8cf9cf1e8b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/run.stderr",
+   "bytes": 78,
+   "sha256": "af0da237f14dd1129e9275e8808bf0166e1b4c067f12c43cb6f95963d56340c4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r3/RESULT.json",
+   "bytes": 1034,
+   "sha256": "a06d6eae02c74bc0f36da91198ca6ab4cc5ce9153c0ff725f31151edf314bbef"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/KEYREFUSE/arg.stderr",
+   "bytes": 83,
+   "sha256": "276d1c21e7aecafe484ae9931292a9b301a943aec7a6452ac54b4751df74e539"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/KEYREFUSE/arg.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/KEYREFUSE/env.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/KEYREFUSE/env.stderr",
+   "bytes": 96,
+   "sha256": "c8dc00264e6802ae1b6d26c702481ad1b670f76a24dd3d77ce7d1465588dd0b8"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-stub/strace-network.txt",
+   "bytes": 74533,
+   "sha256": "b7d78bcc51376cdc99ac768028ca4558040501e8c4474b5db498d43d332f1993"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-stub/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-stub/stdout.log",
+   "bytes": 999,
+   "sha256": "baeb10db21ca1f8d5a3b533c97648fb53fcba388e78c4b4115263530fd2ff712"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/STRACE-F-stub/events.jsonl",
+   "bytes": 163430,
+   "sha256": "3ef8b161935280d8e755582c6cf486e0da0e2bd2b1f10bdfec01592afd54b83d"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-DIRTY-ALL/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-DIRTY-ALL/stdout.log",
+   "bytes": 997,
+   "sha256": "e304dee851376b8d306a84e63189df8abe72fbeb10ce06a2b6441e713b303201"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-DIRTY-ALL/events.jsonl",
+   "bytes": 96445,
+   "sha256": "84e7826c444459877812cc4a2c94a1be6c9b36d4916041d5bb483116a0efb297"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SMOKE/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SMOKE/stdout.log",
+   "bytes": 969,
+   "sha256": "5956a92cf10eb784d14759d03cc5f275959d80d624e552f38d4043d5418fa26e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SMOKE/events.jsonl",
+   "bytes": 5163,
+   "sha256": "f3de437514e0f27e0655f1ff3614c1803cc8bd53e67639bb0535a1ba171a4fb6"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/restart.stdout",
+   "bytes": 516,
+   "sha256": "b5ce9359bcbe2521d7beec185aa1145f2bc4bbc27180fc22352e7757a65198b1"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/stub.port",
+   "bytes": 5,
+   "sha256": "c9e9185c5f86c372496d75e4b868b598e6d8785c8025f940f5e6b68b1d431187"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/command.json",
+   "bytes": 606,
+   "sha256": "6be62080d49afeb7ae077f5869dafea492e9e3bae9723114e69c60dae00f56c8"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/stub-frames.log",
+   "bytes": 86,
+   "sha256": "463f52599772713bcf06f8d2752f60867ea8378d0557f20cb640932ad69fe22a"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/run.stderr",
+   "bytes": 78,
+   "sha256": "af0da237f14dd1129e9275e8808bf0166e1b4c067f12c43cb6f95963d56340c4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r1/RESULT.json",
+   "bytes": 1034,
+   "sha256": "53f61f821b4b5cb060a929cc77a319082b083aabb3cfef901924072aa8ad94d6"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RELAY/replay-keepup.json",
+   "bytes": 344,
+   "sha256": "deb17df465fc511e8cc13e189152f875a94e3f392de96d14c8943ac02dae0e9b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RELAY/replay2-slow.json",
+   "bytes": 340,
+   "sha256": "0cc09eadac3d41762930dcf77004a2c908fb27e2a78d461759ab3cfb5e2a8c53"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RELAY/replay2-keepup.json",
+   "bytes": 340,
+   "sha256": "c2508c1fe6376e97b3b988dfa2038aaa8303ee10d6a365aaf83d71b204ac00da"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RELAY/replay-slow.json",
+   "bytes": 343,
+   "sha256": "375009628e27fc56302591a059529cf4778cdb2bd9ac443d1df8ecca3e84b5c9"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RELAY/replay-3frames.json",
+   "bytes": 325,
+   "sha256": "3fb83554c8fbb15fb2c2e55f1fe8fedb23d15639d4f4a76516588dd406045856"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RELAY/replay2-3frames.json",
+   "bytes": 325,
+   "sha256": "8ae9b45b03ffa3826f3af4088dbd9dddd2a90b55b7a34cf0055d77bba4e8b553"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/events.jsonl",
+   "bytes": 3375,
+   "sha256": "0caf04412057f3462b7251925cf0d944814da3c5275ab59acaa8dc874f1f3b20"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/restart.stdout",
+   "bytes": 516,
+   "sha256": "1378303e9c5cfe7ea7620d0a1a5f595eb3a161e2a2e43e3b9659922b1455c7a6"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/stub.port",
+   "bytes": 5,
+   "sha256": "739d2a45ef88120409eebd8166958624643d33e179702ef0ff08154a0406dca8"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/command.json",
+   "bytes": 531,
+   "sha256": "9d962314d1feb02f86f9904d03372caddfa2d325f0010e9571cde8601b31fdb9"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/run.stdout",
+   "bytes": 954,
+   "sha256": "55aac0d0d9329d9e6326243da78d386e7486254266d7457bc192c0662f2feb49"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/stub-frames.log",
+   "bytes": 86,
+   "sha256": "ae5503ecfe150b3c22e68e6abf2dcdfc7ce226e1cce464e09397e22b5d3dc758"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/run.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-control-ctl/RESULT.json",
+   "bytes": 951,
+   "sha256": "7e54ebc4331a5d1e40ffcf5ad2bb88d2fe86569f0a0c39d2dc0785dc143b6c13"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-CARRY2/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-CARRY2/stdout.log",
+   "bytes": 994,
+   "sha256": "c27ac5270fc58524ea1250b6dfe6f7a13006be771587bd1ea9db8034bb07ecd4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-CARRY2/events.jsonl",
+   "bytes": 44015,
+   "sha256": "ef3cb36bbabf0ed1481d3172626370907f1fa87db8b603b956d4f1dd9db2fae7"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/restart.stdout",
+   "bytes": 250,
+   "sha256": "5bbf44c88b6e866161e47fbd33166aa14221f295e3651b79bfe38590f15ad24f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/stub.port",
+   "bytes": 5,
+   "sha256": "69af234b76e15f3b49c141fd368bf3b24d47d7b05ad146932314a523e33ad74c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/command.json",
+   "bytes": 600,
+   "sha256": "318abc2239ccb3458bef26e907688bc3f2862217bc461a52183bbca71b16ca04"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/run.stderr",
+   "bytes": 71,
+   "sha256": "b637d8a9a932b946e0102e64d1abe535b93807a8c1a309a80adac9643dc49c54"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r3/RESULT.json",
+   "bytes": 743,
+   "sha256": "99558b7851b1f4777cc75b7eb92aca2d5dbf3dbcc4f0eaf18b17985440c1644b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/restart.stdout",
+   "bytes": 250,
+   "sha256": "5bbf44c88b6e866161e47fbd33166aa14221f295e3651b79bfe38590f15ad24f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/stub.port",
+   "bytes": 5,
+   "sha256": "cac86f22dbeff17033af994ba658c809943188b74179c4a48de538a25dd44a33"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/command.json",
+   "bytes": 600,
+   "sha256": "68aaee3fcdd43eb7fdaea14b1cc402e03c82b0734e9b30d6c2a8f0cd5f139b3b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/run.stderr",
+   "bytes": 71,
+   "sha256": "b637d8a9a932b946e0102e64d1abe535b93807a8c1a309a80adac9643dc49c54"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-mid_write-r2/RESULT.json",
+   "bytes": 743,
+   "sha256": "99558b7851b1f4777cc75b7eb92aca2d5dbf3dbcc4f0eaf18b17985440c1644b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/TEST-C1/stderr.log",
+   "bytes": 3992,
+   "sha256": "6954540e5eeda8dca298413de0c9a9ca2eb289d2d187f6923b8314ca0ddd821c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/TEST-C1/stdout.log",
+   "bytes": 4087,
+   "sha256": "26941953bb1423c695b0d62aae126f97708ead1c14440cf751a3ad28cf003b16"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/TEST-C1/exit.txt",
+   "bytes": 2,
+   "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-CARRY/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-CARRY/stdout.log",
+   "bytes": 984,
+   "sha256": "394d8a481dbdb7f9558d9392664b51994e334bf871ff4654d67450e9940a3c94"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-CARRY/events.jsonl",
+   "bytes": 34544,
+   "sha256": "02474a0b316f43bd65fb4037a77f7663b97f53f068379fc3d4fb94f48d6f3ecd"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/TEST-C2/stderr.log",
+   "bytes": 3870,
+   "sha256": "97e63100bb9821d9aa1df96f23c3604fbc49b699205f5cce904771a7c5d0b582"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/TEST-C2/stdout.log",
+   "bytes": 4087,
+   "sha256": "d993bf4786ddff3541660dbd32d2ffe153968a9794cc8be2b2387a0140f1bd7c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-3/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-3/stdout.log",
+   "bytes": 1000,
+   "sha256": "28186e6856b5212d3df8bc53e0dbcf8942ea92c9522c71a003845d2c683b9c12"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-3/events.jsonl",
+   "bytes": 102456,
+   "sha256": "761b95c0055250560c27730d2d0101c868e1dccaf5b5c238b3ff262e19212a27"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-3/time.txt",
+   "bytes": 1141,
+   "sha256": "355fe3db0837b1e7f7a17bd7a1190fa9222800cd6d8b0d2ea0d20c58832157aa"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-3/command.txt",
+   "bytes": 422,
+   "sha256": "02d9cdab20d7530546fe1ac8a2f7de9e76021b51ce3261d6f8a9b0d91393f15d"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-CARRY/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-CARRY/stdout.log",
+   "bytes": 994,
+   "sha256": "8604c1d8aaabcc87912c782e02c8b4d6aa9ebe89f26ff71d8ea0b67c1321f237"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-CARRY/events.jsonl",
+   "bytes": 44025,
+   "sha256": "beb815b847989a4c82df13d677fa8411fcbcd36ae691411d98e979af15ecc1c4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-CARRY/time.txt",
+   "bytes": 1135,
+   "sha256": "10a950a4ea9aa7541d4e1e4b2a7580954497388cf960121b282584fee1bb30e0"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-CARRY/command.txt",
+   "bytes": 417,
+   "sha256": "18c84a6bddb2711c063d1ccce09176e12185aa119eb14f25bdab366010329562"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/restart.stdout",
+   "bytes": 516,
+   "sha256": "e111d4032af3d12c4ddda692dd1f8a6b64fa3a2645962ef7369c9872ae365705"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/stub.port",
+   "bytes": 5,
+   "sha256": "32331ff6ab32de68c8d1588731a3d4879f953ac443a61d451b9fa4c37cbe98ff"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/command.json",
+   "bytes": 612,
+   "sha256": "8c35eec1dc1656d0244d4c96a78af303be3962e5f9775c91a9634c5dd4146378"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/run.stderr",
+   "bytes": 71,
+   "sha256": "e14a62c14d605144d656a1b51fede0a62f2ee752946a99127a85bf55f63dbfbb"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r1/RESULT.json",
+   "bytes": 1029,
+   "sha256": "2a1fc3780e9bc462c4f8b2040a323fad437c936f628e1029e43fc05f3bc11173"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-DIRTY-TESTS/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-DIRTY-TESTS/stdout.log",
+   "bytes": 976,
+   "sha256": "e5586c194858c49cd8f9b946761190a13f3c96a8952015ef4f2d92d679679174"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-DIRTY-TESTS/events.jsonl",
+   "bytes": 8576,
+   "sha256": "d7f425cc3e6e8e7207b9d2875ef2fb19661bf4b4e3dc9f51c46369985c069952"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/restart.stdout",
+   "bytes": 516,
+   "sha256": "a85cf9e6a1119fea20a02c650a54d813a989470c8d0124f7ab314dba5cabb4d9"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/stub.port",
+   "bytes": 5,
+   "sha256": "5891a92ca06cb211f936e11bf3359c7c8d6be99d91a32cd130d2948323406a7c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/command.json",
+   "bytes": 612,
+   "sha256": "d8049b0a50a2ad8e3504b7a428e9a599760321577dded806846eb2634123d93e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/run.stderr",
+   "bytes": 71,
+   "sha256": "e14a62c14d605144d656a1b51fede0a62f2ee752946a99127a85bf55f63dbfbb"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r3/RESULT.json",
+   "bytes": 1029,
+   "sha256": "f280f535d96ce1ea488cb5cbbd9253aa7ec7da3536a6f354de624cb99f75cf08"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-3/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-3/stdout.log",
+   "bytes": 1000,
+   "sha256": "641a73d811e3788e0093339f1ae2862f9e14409d15aedabaa543f236ebe97e01"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-3/events.jsonl",
+   "bytes": 106216,
+   "sha256": "46543ce3e29913caedbdc22e27d8d2b9480c5da10cb3d292f4659a3c4f324de2"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-3/time.txt",
+   "bytes": 1147,
+   "sha256": "251a1ba593775f7447cab72af54d61196bf8f8f45ae77507fb77c96d41d905d6"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-3/command.txt",
+   "bytes": 428,
+   "sha256": "5854d3ce06e52812d0b1837be6f45910bdb1964a5990d4ae0f66f6744661ec4d"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-2/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-2/stdout.log",
+   "bytes": 1000,
+   "sha256": "8e0b2c34a19c3efb8d11d7c952a22674cb2489dbadde0e6b3547a397fa417cb1"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-2/events.jsonl",
+   "bytes": 106291,
+   "sha256": "40ab38af936cf2d6f0031f0446152fb56a74a06b042661f9aca5eb653b95d609"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-2/time.txt",
+   "bytes": 1147,
+   "sha256": "276965f0a5c04366936a16b4838f4ba8448a6bcc6ca164df877d50b625c99753"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-SHADOW-2/command.txt",
+   "bytes": 428,
+   "sha256": "11bc544af4e4c289cabadeb4d49d81f770230db761e51b3092af88bfd361f165"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-ALL/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-ALL/stdout.log",
+   "bytes": 996,
+   "sha256": "2d120cfca52a114f5ceeb4359b91727c9752129ef3fce5d0ea4d204b7e586e9f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-ALL/events.jsonl",
+   "bytes": 100190,
+   "sha256": "509681d25a2a581d02c7049138aba004da66009dc8e5baa7fe428ddeedc50b96"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-ALL/time.txt",
+   "bytes": 1148,
+   "sha256": "ed6c111eff72cfc1a4bee54ae02c547b4361c509153a63f7dc05704a388b8584"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-ALL/command.txt",
+   "bytes": 428,
+   "sha256": "4a4440fb6b507249c8d3d1b79567e57b5eb6ddf62624747c95edb7faa931734b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/restart.stdout",
+   "bytes": 516,
+   "sha256": "4f1bf47d290e75bec5de6a1348658b08e3c43386507acda5640b68d7a317d255"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/stub.port",
+   "bytes": 5,
+   "sha256": "679eee14681d2da0a16fe65c38a49b7bdaf1cd2c935a6a67ce26e11fd15f7512"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/command.json",
+   "bytes": 615,
+   "sha256": "6862f315e829d9edbdf820b1902f1e3ee56c9114d29b71bbd6ff77c729251ae4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/run.stderr",
+   "bytes": 73,
+   "sha256": "be773b8000bcbd890a0bfad983a445f5f91fd6245b427e1a5a9c0049a6d13eb1"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r1/RESULT.json",
+   "bytes": 1032,
+   "sha256": "0ff58a088ae1175535daf0ae9ffaa8398000727b40bc9c46235b21dd237f68f7"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-1/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-1/stdout.log",
+   "bytes": 1000,
+   "sha256": "0643aa5e077d803380a959e0ed692b1e26c6ca382d5a84ca4fb4a3c9c357c315"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-1/events.jsonl",
+   "bytes": 102452,
+   "sha256": "906ddb273a6006161c67faf965bd4c0e1575c20cf060caf8a71833d1832c08f6"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-1/time.txt",
+   "bytes": 1141,
+   "sha256": "e8aafe7f6b73a0d84b89ed0a79b4c92390b83120e3db41b4d2aadc44305c3e4f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-1/command.txt",
+   "bytes": 422,
+   "sha256": "1fb86be79ede1d9a0452d7b3eb2524344cf1611443715141c25bfcd6e5d81122"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-TESTS/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-TESTS/stdout.log",
+   "bytes": 976,
+   "sha256": "6b0c1d3e3f017d9e2acdfa4754a94de41d8a0e89e78868ec1e794a9078d59b50"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-TESTS/events.jsonl",
+   "bytes": 8918,
+   "sha256": "f84bd27b12205cc5c5c555d19364a751779c68cb5608c147246872a4c65e8d5e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-TESTS/time.txt",
+   "bytes": 1149,
+   "sha256": "6fc3bff81ffa39c89355a36bb3445670f6639a77d2e96e0970a9c06bf1f3b0f4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-DIRTY-TESTS/command.txt",
+   "bytes": 434,
+   "sha256": "6c5446eca92db08685120299a8ca61fc753f8aa5d7ff9991671fe3e418dc5b7b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/restart.stdout",
+   "bytes": 516,
+   "sha256": "0cfe99d2f674e1d4c84bd164a4d4e14a17a074d8410026b4e1d2d5f774898469"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/stub.port",
+   "bytes": 5,
+   "sha256": "b71b599b41069cfda37e579c040ca8f6b1e87974e5fcae1c4cbb7c671611af4b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/command.json",
+   "bytes": 606,
+   "sha256": "cf7cdaa15ddf07d19ffbf1f90ea8d54b9cef7d8a8fa8e869ece7f61532b41483"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/stub-frames.log",
+   "bytes": 86,
+   "sha256": "c5a68fc07696056447ed72f94d265966992e972181542d851e48cf79611c32a7"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/run.stderr",
+   "bytes": 78,
+   "sha256": "af0da237f14dd1129e9275e8808bf0166e1b4c067f12c43cb6f95963d56340c4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_submit-r2/RESULT.json",
+   "bytes": 1034,
+   "sha256": "5e59f6acdd7c93b1ed0125d33a341cf261749103466323d4a35ab300204a25b5"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-STUB-1/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-STUB-1/stdout.log",
+   "bytes": 999,
+   "sha256": "03eb51ab33023bf12dcab1da71c3954c55338ddf41f42f62039c3e0dcc4036c0"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-STUB-1/events.jsonl",
+   "bytes": 155202,
+   "sha256": "262d8d592a53ae0e2999859c464937c57beaf62470515ec9ab7f20d00eccca7f"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-STUB-1/time.txt",
+   "bytes": 1138,
+   "sha256": "f0bce31ff8949bb43f43aaf5f0308174b470b8ea8e729c19ab0f9380b5090bf4"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-2/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-2/stdout.log",
+   "bytes": 1000,
+   "sha256": "38fe3fa4e4b5184229a8f2dc1230c859065fcbef8efebe829bc3edeafc04700e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-2/events.jsonl",
+   "bytes": 102471,
+   "sha256": "85297b168ad87fef8e2b5a95ce627c80cffb0f2116494fc676b8dc4bbdf1a8f6"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-2/time.txt",
+   "bytes": 1141,
+   "sha256": "e4736b4c0b424337db900b592aac8c3873902d13c922a1af6be6c748a3c2ef30"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-C-SHADOW-2/command.txt",
+   "bytes": 422,
+   "sha256": "5ae35984778638a06643cc203df996bb56f050da97580864776b46509c47d296"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/restart.stdout",
+   "bytes": 516,
+   "sha256": "3db822679cbdc0e0b1bc882a72ca33ea4843091a750197ed295263a0384b2dbd"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/stub.port",
+   "bytes": 5,
+   "sha256": "7d56d23ea76d6e09d704e18a64ae9b2fd807e7fe5c6e74e2ee914789f773e813"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/command.json",
+   "bytes": 615,
+   "sha256": "41a8b34377196ef5fcab6ff713d1bb1e48d72ed07272e9c78ad2222ccdfd763b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/run.stderr",
+   "bytes": 73,
+   "sha256": "be773b8000bcbd890a0bfad983a445f5f91fd6245b427e1a5a9c0049a6d13eb1"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-post_fdatasync-r2/RESULT.json",
+   "bytes": 1032,
+   "sha256": "4c92248a941b93992bdc8981bacc7e18f60ca586ff4a12de630121e24e51b140"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-STUB-1/stderr.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-STUB-1/stdout.log",
+   "bytes": 999,
+   "sha256": "bb3ab302e5b9837a9e63d4fb5db0effa02e09d3cdf94a465e4ed6377190647eb"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-STUB-1/events.jsonl",
+   "bytes": 163203,
+   "sha256": "6d4a63cdeffe19a177aecade2efca7ff36f1ed9b6d4cf61c808ccacd1e3cf232"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-STUB-1/time.txt",
+   "bytes": 1144,
+   "sha256": "3d9578c6af62ea7d9604c442faf7b4fea33f40b02e800904dcc84d944076dda7"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/RUN-F-STUB-1/command.txt",
+   "bytes": 420,
+   "sha256": "e78abb20879b7cb6ffd07eec473de00507e36113a62380f73f4fefffd6473c54"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/restart.stderr",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/events.jsonl",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/restart.stdout",
+   "bytes": 516,
+   "sha256": "940fcd79a83d57d7ba6bb03c53bea0ead580b0350e1b069bbac6ea8a6c8771af"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/stub.port",
+   "bytes": 5,
+   "sha256": "201a69fb3e56385f2faf35f428696f6972104bfda3f27dcb5a117d8917559c6b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/command.json",
+   "bytes": 612,
+   "sha256": "4d849fcb3bc6de4ee4a10214103f9cdc64487faf0b695283cbdb096ee6cdaa53"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/run.stdout",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/stub-frames.log",
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/run.stderr",
+   "bytes": 71,
+   "sha256": "e14a62c14d605144d656a1b51fede0a62f2ee752946a99127a85bf55f63dbfbb"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/out/CRASH-pre_fdatasync-r2/RESULT.json",
+   "bytes": 1029,
+   "sha256": "9e8c2c2cabcb31cdc1c02f203117ed859875a55fc5fa773c8186b02fb56a1c99"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats2.py",
+   "bytes": 1393,
+   "sha256": "2a827218a2cbac365cbcbf2938e8e34813f8bd90decf77b2f1fa620632a93227"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/crash_harness2.py",
+   "bytes": 2365,
+   "sha256": "e461d787591d872f6d1194ebcc2888aeca11c1e144c2c0f03133b81b94e9abb3"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/make_manifests.py",
+   "bytes": 2493,
+   "sha256": "6ff69fbb88853748f357748652a7d42f1924c3fe794f19cd98b0bc52e88ed758"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stub.py",
+   "bytes": 860,
+   "sha256": "5c97f0e5409c120c9e853a823404fa86c5c82ab02e5ad441ad9835f9cdc541f3"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats2_v2.py",
+   "bytes": 1389,
+   "sha256": "af3c4ac489422449f20b3bf4161b5abd92f3f2c7479ef0e257fa8850f9204635"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/crash_shim.so",
+   "bytes": 16456,
+   "sha256": "18ab0710e6248a2452e1767892163b6852c7700e57b6289ec6a18387e9550a62"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/crash_shim.c",
+   "bytes": 1972,
+   "sha256": "8e1b24c65e0d8bb16373de95aeaafec58212d325aa7a85abb82bd0e8069bae72"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats_fix.py",
+   "bytes": 2297,
+   "sha256": "6b35b8e87da660410655a4841c9460735616980cf927b4f504013439c66fa77e"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats_c.py",
+   "bytes": 2789,
+   "sha256": "bb0ec5f3ecab0eec4c3605dbe255a2b23d0a898614649256f7b5c8ec84827697"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/crash_harness.py",
+   "bytes": 2332,
+   "sha256": "846b828199d14c40e37e751dae613507b08809ab59fdcaa0836506ee768ce389"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/crash_harness_b.py",
+   "bytes": 2363,
+   "sha256": "7999a1041521bcf18cf1ef5b2a2cf60e6e39e62d9411e9f006899e7771b22d0b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats.py",
+   "bytes": 3191,
+   "sha256": "4c81a4efd6f669e13620861411078be345f7fabebca19e554a80751ec5ba395a"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats_v2.py",
+   "bytes": 3195,
+   "sha256": "d61d138fcf6189ca89d0184faff0c878a17dd7155b60bb66568c2b4dcd190feb"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/nodelay_shim.c",
+   "bytes": 1031,
+   "sha256": "31665f03e2a1887ad11e999706fe38d87dac6c5f7249c049c4c9b9bbfd1a93f9"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/crash_harness_c.py",
+   "bytes": 2363,
+   "sha256": "87ee99040c0b7e6f324154b5ac24338082b299d97f193bdde0f3035424c6b566"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/stats_b.py",
+   "bytes": 3849,
+   "sha256": "fef7f90bc63581d7e6a3eec03f87339ce72bb56daa78c241fb9ca0f56b5af4a1"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/tools/nodelay_shim.so",
+   "bytes": 15904,
+   "sha256": "99c1ac8b430746e05f3b353565d270500a4ae01916abfd7f6c9c2b6531d912a8"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/crash-one.json",
+   "bytes": 533,
+   "sha256": "134b7f46361281a55d3ce3f9f23bfbcaaf0401fac01e4c3901ff1d6dc5de5921"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/main-run-b.json",
+   "bytes": 29688,
+   "sha256": "a49632074a44a71cc4ca39844ddb2465c17e72574301f3a48bc66b61941de629"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/supported-only-v2.json",
+   "bytes": 5763,
+   "sha256": "dd5df366572a3d274c8fa2e4f1968eb4065d07a450176411e4c496fc315555a9"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-dirty-tests.json",
+   "bytes": 2398,
+   "sha256": "10f4706c59083fb0014faf452074f42d4a0ffbe61489047a800ba46d3d2d3a03"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/main-run.json",
+   "bytes": 27575,
+   "sha256": "5017f30b095dbdffc4e2516fe25c36c5cf066d0563b30b8328516f0208fcfce2"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-carry2.json",
+   "bytes": 7928,
+   "sha256": "4e4af81e86062573a5ade48eba0e4fd73c602ad56f55a79d7d8e8b94c3a98126"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/supported-only.json",
+   "bytes": 4749,
+   "sha256": "548802c23c8fbdcc52deed0f92974c348a018263c5f25465dc10feff71d18107"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/main-run-v2.json",
+   "bytes": 29106,
+   "sha256": "23929da92b0d14e23bd649cfc082947bb9803bd606ecc09520a3ccfd25cb0966"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/extra-candidates.json",
+   "bytes": 1522,
+   "sha256": "422afacdc7771d7a90614db113f2389e4716300443fceac4fa63814c6a3d9f0c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/m1-one.json",
+   "bytes": 533,
+   "sha256": "134b7f46361281a55d3ce3f9f23bfbcaaf0401fac01e4c3901ff1d6dc5de5921"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-main.json",
+   "bytes": 29688,
+   "sha256": "a49632074a44a71cc4ca39844ddb2465c17e72574301f3a48bc66b61941de629"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-dirty-only.json",
+   "bytes": 1616,
+   "sha256": "9007c725ea054572c0310a730785e372e2f6b3b3e583849546600d74826aab5c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/all-events-raw.json",
+   "bytes": 27461,
+   "sha256": "2870b12ee0a34a1c7a15cc51ff5df8d386a5f07a05b3772131b69e5682e36dcd"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-shadow-main.json",
+   "bytes": 31723,
+   "sha256": "dcd703d2112b139573c866e5430544cd6c15cb2b1f675c319755b323698e26cf"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-carry.json",
+   "bytes": 7791,
+   "sha256": "2af348989f42d9b7acea8aa5a08acde504cbc482964c30e3711147f01a9cd96c"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-dirty-all.json",
+   "bytes": 27474,
+   "sha256": "3e9d9ab0689f6e7d578ba011cb91faafee8b5de6455b85f0c26f0e0ce22e5016"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/manifests/stagec-stub-cold.json",
+   "bytes": 29688,
+   "sha256": "a49632074a44a71cc4ca39844ddb2465c17e72574301f3a48bc66b61941de629"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/REPORT-CN.md",
+   "bytes": 16784,
+   "sha256": "b311a615109a7e07db73490a731ae8ea0a29f55c300c4bdc116e7f88d6364131"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/RESULT.json",
+   "bytes": 3003,
+   "sha256": "ebb1e850b5481f680f325295078055757fe9b6c29b3859dd1502448692da160b"
+  },
+  {
+   "path": "/data2/liq-g2-stagec-prep-20261015T214200Z/STARTED.txt",
+   "bytes": 21,
+   "sha256": "8c261d51378c2826da529e67fce38eceb495cd2b9ff0aa3baf9611523774df5f"
+  }
+ ]
+}

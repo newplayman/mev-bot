@@ -1,0 +1,32 @@
+[
+  {
+    "path": "freeze-handoff.json",
+    "bytes": 5657,
+    "sha256": "00b90486a98d876d6d6f498df6b3e7f0c25e06c0c9ab29e06ada977efb725359"
+  },
+  {
+    "path": "freeze-handoff.py",
+    "bytes": 2209,
+    "sha256": "da50a23a489f9c4ef59b444f74b8f18579d9298f4d7c0b3d93726e11e3b1fac9"
+  },
+  {
+    "path": "freeze-handoff.stderr",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "readonly-intake.py",
+    "bytes": 3193,
+    "sha256": "357beea3603e9df9421371d6fe02fd0752f21668c4b70680461e759c46fc116f"
+  },
+  {
+    "path": "stderr.txt",
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "path": "stdout.json",
+    "bytes": 19507,
+    "sha256": "39e5ed1373830a5f2779e63ddb7cf3098e90fbead4ab793fe419e57c29e1da49"
+  }
+]

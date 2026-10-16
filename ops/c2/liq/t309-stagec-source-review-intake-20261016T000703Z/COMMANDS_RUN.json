@@ -1,0 +1,66 @@
+{
+  "cmd1_manifest_verify": {
+    "command": "python3 verify_manifest.py",
+    "description": "Verify frozen MANIFEST.json (1362 items) and updated MANIFEST.json (1465 items)",
+    "exit_code": 0,
+    "matched": 1351,
+    "differing": 11,
+    "missing": 0,
+    "notes": "11 differing files correspond exactly to 23:42Z post-manifest exit(4) edit in g2_live_shadow.rs + deliver package update"
+  },
+  "cmd2_hardlines_check": {
+    "command": "python3 scan_forbidden_apis.py",
+    "description": "Grep rm/unlink/shutil.rmtree/os.remove/TempDir/os.replace across sources and deliver scripts",
+    "exit_code": 0,
+    "violations": 0
+  },
+  "cmd3_cargo_lock_diff": {
+    "command": "diff -u out/Cargo.lock.prep-orig src-copy/worktree/rh_preexec/Cargo.lock",
+    "description": "Check Cargo.lock diff",
+    "exit_code": 1,
+    "edges_added": [
+      "fastrand",
+      "http",
+      "httparse",
+      "libc",
+      "rustls-pki-types",
+      "sha1",
+      "url",
+      "ws-pmd"
+    ],
+    "new_packages": 0
+  },
+  "cmd4_unit_tests": {
+    "command": "cargo test --bin g2-live-shadow --lib",
+    "description": "Original unit test suite execution",
+    "exit_code": 0,
+    "passed": 62,
+    "failed": 0
+  },
+  "cmd5_e2e_main_660s": {
+    "command": "tools/live_e2e_v2.sh e2e-final-main 660 ...",
+    "description": "Main loopback 660s replay run",
+    "exit_code": 0,
+    "events": 5179,
+    "would_send": 28,
+    "control_would_send": 0,
+    "submit_attempts": 0,
+    "broadcast_count": 0,
+    "strace_non_loopback": 0,
+    "reconnect_backoff_s": [
+      30.331,
+      30.333
+    ],
+    "vm_rss_kb_range": [
+      7336,
+      12924
+    ]
+  },
+  "cmd6_t7_refusals": {
+    "command": "g2-live-shadow bad argument invocations",
+    "description": "CLI parameters, allowed-root, keys, endpoints allowlist refusal checks",
+    "exit_code": 1,
+    "tested_refusals": 11,
+    "passed_refusals": 11
+  }
+}

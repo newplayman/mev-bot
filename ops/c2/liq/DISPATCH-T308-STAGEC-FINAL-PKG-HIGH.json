@@ -1,0 +1,21 @@
+{
+  "task": "T308",
+  "business_task": "stageC final ARM package ABI startup directed nonauthor high review",
+  "kind": "agy2",
+  "tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "attempt_in_tier": 2,
+  "attempt_note": "T303 new approved package/ABI scope supplemental review; not quality failure retry",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-final-package-review-20261016T000457Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-final-package-review-20261016T000457Z/evidence-20261016T000457Z",
+  "remote_root": "/data2/liq-stagec-final-package-review-20261016T000457Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-final-package-review-t308-20261016T000457Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/RH-STAGEC-FINAL-PKG-ABI-DIRECTED-NONAUTHOR-HIGH-T308-20261016T000457Z.md",
+  "spec_sha256": "f78d80995a63ed484c0be626cc6e3907c5cfa62677a180bec5233d1b21b9830a",
+  "candidate_manifest_sha256": "44d48ff5eac3ae8b3f44650bf0c016eab156f4e13af09945535766a0ceb1afa5",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/stagec-final-package-review-t308-20261016T000457Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 9133,
+  "start_utc": "2026-10-16T00:05:37.299822+00:00"
+}
