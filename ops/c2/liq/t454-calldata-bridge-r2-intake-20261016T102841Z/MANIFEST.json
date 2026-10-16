@@ -1,0 +1,48 @@
+{
+  "schema": "calldata_bridge_manifest.v1",
+  "created_at": "2026-10-16T10:13:23Z",
+  "generator": "gemini-3.8-flash (level 3)",
+  "evidence_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t449-calldata-bridge-agy-r2-20261016T101323Z/evidence-20261016T101323Z",
+  "files": {
+    "BRIDGE-INTERFACE.json": {
+      "sha256": "712f7eb9ef0b72d614542be716f46cf05998fca217c2e8cbe53afa8fd2f5ab83",
+      "bytes": 5356
+    },
+    "FIELD_PROVENANCE_AND_VERIFICATION_REPORT.md": {
+      "sha256": "fca72c2b7b58277e0c3053ca558e07b76f9174c94b6c69f1196e39cedcb428f6",
+      "bytes": 14676
+    },
+    "bridge-output.json": {
+      "sha256": "2cc14a75615f8dc9fb57683b436454c127414d66e44908a800bc14c8552bce95",
+      "bytes": 4870
+    },
+    "bridge.py": {
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "bytes": 30699
+    },
+    "cli-run-exit.log": {
+      "sha256": "a70bea5afd15e22419ed76b73492b96c8decdd200f2eda8776c8d8ea1eb3b687",
+      "bytes": 5515
+    },
+    "sitecustomize.py": {
+      "sha256": "bb2e11393cafa2280f4b5c3a87002326ae3ea0fcefe1ba87f96b7bec6c762907",
+      "bytes": 736
+    },
+    "test-run.log": {
+      "sha256": "06e23d160bdc411358bf18910df7fcbf789ba8e2c7e7283f3b236b5b77d88252",
+      "bytes": 1388
+    },
+    "test_bridge.py": {
+      "sha256": "59636e4dbde0feb8edb16a94d095d0f00a38c5dcba9e0ef559e19601097fce91",
+      "bytes": 13045
+    }
+  },
+  "external_inputs": {
+    "g2_calldata.rs": "fa94e00f53e306afc537c51bb71c899b8c138cf071b18a78f2764fbb560d4224",
+    "g2_universe.rs": "c04ea7fdc0f2f2940bffdbd0d2e4f87698a73ec1f97ed47cf4056e4e2f37b90c",
+    "bin/g2_live_shadow.rs": "f3cd5b0b505ae831195b7c0da7becdd46ec158881c2f964519021333e1a623f0",
+    "nodestate-would-send-journal.jsonl": "707e5201992d7e64901f3f24b4375f9d93557bfc3d5d6ca577caec83e185211f",
+    "nodestate-events-would-send-selected.jsonl": "ef6aff0fa918153f99f9db71f25813ccd61d3ff50b1244df8c185c131d024efd",
+    "INPUTS.json": "2e3128b2f3341d24255f7943fdfbdaae34f67db3326b9240e749c990b580cbf0"
+  }
+}

@@ -1,0 +1,134 @@
+[
+  {
+    "schema": "calldata_bridge.v1",
+    "event_id": "89990566:nodestate",
+    "block": 89990566,
+    "hash": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+    "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "target": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "value0": 0,
+    "route": [
+      {
+        "leg_index": 0,
+        "venue": 3,
+        "venue_str": "V3",
+        "pool": "0xd78480cafef722d75519e13b9f516e5704d0d659",
+        "pool_key": "0x",
+        "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "token_out": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "zero_for_one": true,
+        "sqrt_price_limit_x96": 4295128740,
+        "min_out_wei": null,
+        "fee_pips": 3000
+      },
+      {
+        "leg_index": 1,
+        "venue": 3,
+        "venue_str": "V3",
+        "pool": "0x153cd4cdaaa208c30cffa65a8ca168c72ea3f4df",
+        "pool_key": "0x",
+        "token_in": "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18",
+        "token_out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "zero_for_one": true,
+        "sqrt_price_limit_x96": 4295128740,
+        "min_out_wei": null,
+        "fee_pips": 2540
+      },
+      {
+        "leg_index": 2,
+        "venue": 2,
+        "venue_str": "V2",
+        "pool": "0xee8d21c0e5aaa31269867db4e3c66a90c3d5951d",
+        "pool_key": "0x000000000000000000000000000000000000000000000000000000000000001e",
+        "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "token_out": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+        "zero_for_one": true,
+        "sqrt_price_limit_x96": 0,
+        "min_out_wei": null,
+        "fee_pips": 30
+      },
+      {
+        "leg_index": 3,
+        "venue": 3,
+        "venue_str": "V3",
+        "pool": "0x851d1b0342d2257a4172826b68221d2366c1c6b5",
+        "pool_key": "0x",
+        "token_in": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+        "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "zero_for_one": false,
+        "sqrt_price_limit_x96": 1461446703485210103287273052203988822378723970341,
+        "min_out_wei": 6407074428918295,
+        "fee_pips": 500
+      }
+    ],
+    "amount": "6372425715466391",
+    "final_calldata_hex": null,
+    "final_calldata_sha256": null,
+    "bytes": 0,
+    "minProfit": "21711660504873",
+    "maxBlock": 89990574,
+    "deadline": 1792144879,
+    "bound_status": "UNKNOWN",
+    "missing_fields": [
+      "route[0].min_out_wei (prefix quote / pool reserve required)",
+      "route[1].min_out_wei (prefix quote / pool reserve required)",
+      "route[2].min_out_wei (prefix quote / pool reserve required)"
+    ],
+    "reason": "missing_unrecoverable_fields: route[0].min_out_wei (prefix quote / pool reserve required), route[1].min_out_wei (prefix quote / pool reserve required), route[2].min_out_wei (prefix quote / pool reserve required)",
+    "cd0_available": false,
+    "cd0_hex": null,
+    "source": "nodestate_journal_and_selected_events"
+  },
+  {
+    "schema": "calldata_bridge.v1",
+    "event_id": "89991226:nodestate",
+    "block": 89991226,
+    "hash": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+    "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "target": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "value0": 0,
+    "route": [
+      {
+        "leg_index": 0,
+        "venue": 2,
+        "venue_str": "V2",
+        "pool": "0xc619dec28a6c68dd2be8aeb62499059d1a138f09",
+        "pool_key": "0x0000000000000000000000000000000000000000000000000000000000000000",
+        "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "token_out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "zero_for_one": true,
+        "sqrt_price_limit_x96": 0,
+        "min_out_wei": null,
+        "fee_pips": 0
+      },
+      {
+        "leg_index": 1,
+        "venue": 3,
+        "venue_str": "V3",
+        "pool": "0x18ab375abb1891f998fb6e342613b339e8752486",
+        "pool_key": "0x",
+        "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "zero_for_one": false,
+        "sqrt_price_limit_x96": 1461446703485210103287273052203988822378723970341,
+        "min_out_wei": 5796893977975707,
+        "fee_pips": 100
+      }
+    ],
+    "amount": "5785646257353647",
+    "final_calldata_hex": null,
+    "final_calldata_sha256": null,
+    "bytes": 0,
+    "minProfit": "11082699999671",
+    "maxBlock": 89991234,
+    "deadline": 1792144946,
+    "bound_status": "UNKNOWN",
+    "missing_fields": [
+      "route[0].min_out_wei (prefix quote / pool reserve required)"
+    ],
+    "reason": "missing_unrecoverable_fields: route[0].min_out_wei (prefix quote / pool reserve required)",
+    "cd0_available": false,
+    "cd0_hex": null,
+    "source": "nodestate_journal_and_selected_events"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "task": "T453",
+  "source_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "closure_sha256": "UNKNOWN; see manifest",
+  "native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+  "append_entry_sha256": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef",
+  "n": 93,
+  "mismatch_n": 0,
+  "new_test_automatic_cleanup_hits": 0,
+  "independent": "T45260913 pending",
+  "level1": "PENDING_NEW_18_KEYS",
+  "production_append_performed": false
+}

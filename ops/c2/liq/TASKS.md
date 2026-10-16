@@ -1592,3 +1592,50 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - C2未向t2下执行指令，未追加账本、未放行SMOKE。仍待独审新入口ACCEPT→新18键双角色→T1J专项审→t2一次追加→新readonly/stat→T1J最终审；bootstrap10/17 00Z边界保持。
 
 - 2026-10-16T10:23:24.789485+00:00 T1J10:22更正接收：manifest1ef84a3b/closure42a2931d仍非终值，test_t273尚有3处TemporaryDirectory由作者机械替换；未对此版派补审/重算18键。原非作者UUID01a14428-863f-78d0-ae17-d25a66eea116待新终值后resume，单列追加入口；终态追加/资格/发送仍未执行。
+
+## 2026-10-16T10:27:35.065547+00:00 T452/T453 最终93补审
+[DONE] T452/T453 同一非作者补审af881终版已实际起；93SHA与18键根计算完成，双角色尚待新原件。
+
+- T452 codex exec resume gpt-6-luna/xhigh，原非作者UUID01a14428-863f-78d0-ae17-d25a66eea116，实际60913(启动器60912非模型)，日志已证同session；20min+退出守护齐。spec08d8e8a2415389df68e843b0e42af43f15d9ea5860b2c20a8681c0da3ce947f5。
+- 冻结93项SHA全同：af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315；入口aee69098/native25c5a577；两新测试TemporaryDirectory=0根核。独审单列新增入口结论、回归122、永久证据及持锁后同轮对账，旧generic settle/held按T1J已裁限制不扩钱闸；原REJECT不改写。
+- 新请求 ops/c2/liq/rh-smoke-final93-terminal-t1-request-20261016T102734Z，main AST阻网全18键已重算，stage与candidate manifest均af881；不复用旧independent/level1/qual。T452未交ACCEPT前不生成假双角色PASS。附件同轮只读计划已备，生产当前未追加、未跑新readonly/live。
+- 追加专项审与逐SHA终审由T1J；bootstrap10/17 00Z边界不变，过期重建proof与readonly。0真实key/0生产锁/0资金账本写/0签发。
+
+## T454 2026-10-16T10:29:29.367225+00:00 calldata桥组件收口
+[ESCALATE] T454 calldata桥R2仅收离线组件：真实0/2 BOUND，缺4个中间腿minOut，暂不能喂POSTHOC70%或live sender。
+
+- agy2 high第二次actual49143实际交代码(非计划)，原8产物SHA根核全同，禁删扫描0，根阻网6tests全PASS。bridge.py d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9；接口712f7eb9。合成正例不算真实覆盖。
+- 两条真实输出都是UNKNOWN且final_calldata_hex=null：N89990566四腿缺leg0/1/2 minOut；N89991226两腿缺leg0 minOut。最终腿out来自完整event，其他固定编码字段已按源码提取；journal实际无legs，已联合nodestate完整event，未猜字段/未碰hash。
+- 原Rust leg_specs用每腿prefix quote outs按10bps折让；这些中间输出不在当前影子公开记录，所以只靠legs/amount_in/final_out无法唯一还原。最小补证是对应4个prefix_out或minOut，或者用同冻结报价器在该N池状态重算(这会引入新只读采集任务)；是否允许影子后续补记unsigned calldata/4中间字段、或离线历史重算交T1J裁，C2不改/重启v31d，不开feed。
+- R2此次缺真实绑定是数据/规格依赖，不因0/2自动升档重写；桥有实现/根6测过但真实性准入未过。任一未来记录只有SHA/bytes100%才BOUND；原门槛100%不放宽。真实POSTHOC成功率仍UNKNOWN。
+- 集成提醒：sitecustomize.py是审计阻网测试夹具，不能随桥作为生产全局启动hook；bridge.py会尝试import sitecustomize，生产打包须隔离测试hook或审其影响，避免把网络永久拦到提交器。当前0生产部署。
+- T447作者收到透明控制通知：真实R2在新ROOT，pending4minOut，不把接口存在当实证通过。R3可收rebase/接口组件，不据此生用户批量授权。
+- 原件ops/c2/liq/t454-calldata-bridge-r2-intake-20261016T102841Z；0新RPC/0生产key/0签发/0写钱账。SMOKE T45260913仍同UUID补审af881，18双角色待审。
+
+## T456 2026-10-16T10:34:03.735829+00:00 RSS30min
+[DONE] T456 v3.1d T+30min RSS窗口实测已出，继续影子，0提交。
+
+- 0–30min OLS 0.5027 MiB/min(n=84)；10–30min去预热 OLS 0.2877 MiB/min(n=58)。窗口末t1784.59s RSS106.50MiB；报告时t1804.54s108.797MiB，内核VmHWM289.156MiB，load0.0186。
+- 首段采样约24s、后段固定20s请求调度，按实际时间OLS；严格窗口≤1800s，报告时点另列，不将内核HWM与采样峰混用。数据尚非6h稳定性证明。
+- 30–60min窗T+60计算：若OLS>1MiB/min则锁定RSS>=800停线，尚未到窗末不伪判；1200MiB/持续load/端口/提交等原停线继续有效。仅STOP本run，不重启。
+- 实盘PID2463797，监护33856/guard33857，RSS窗47585/guard56352；后续T+60约10:59:07Z，6h15:59:07Z。2条非税would按T1J允许计影子判据，POSTHOC实际收益尚未验证。
+- 原件ops/c2/liq/t442-v31d-live-20261016T095818Z/RSS-TPLUS30MIN.json；生产钱账/真实key未触。
+
+## T455 2026-10-16T10:36:27.839944+00:00 历史状态重算
+[DONE] T455 历史同冻结报价重算已实际派，0/2结果未知，不修改影子。
+
+- agy2 gemini-3.8-flash/high/档1第1次 actual67342；spec18d8c04dc26019834b13238c6b8c9a8ba3effc772390030d01a0cd9da99063d8，OUT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t455-frozen-history-calldata-replay-20261016T103325Z/evidence-20261016T103325Z，AMD新ROOT/data2/liq-history-calldata-replay-20261016T103325Z，20min+退出守护齐。先复核冻结x86包e0c3ac32/源代码SHA，保留原算法；AMD/data2/nice10/≤4GiB/-j2离线编译，不上生产机。
+- 两真实目标N89990566四腿/N89991226两腿都要尝试，父态N-1为一级指定实验，原nodestate按head N块末读状态的源码/事件锚须同时核清。若不能由指定父态正确重放到原候选状态，报告状态锚差异与不确定性，不擅换状态碰hash、不猜minOut。
+- 自家家庭节点只读≤3rps/≤2000逻辑RPC/128MiB/单16MiB，复用缓存，健康异常按暂停两次正常恢复；0第三方RPC/0feed/0key/0签发。离线重建最终calldata sha/bytes100%才BOUND，再喂POSTHOC与同桥sender。
+- T452同非作者60913在审af881，新18键已根算；T1J10:31要求93/trusted root908a字段已加EXPECTED-BINDINGS-93-PREPARED.json，INDEPENDENT-COMMITTED.json待独审ACCEPT且真实git提交后才产，不编commit。
+
+## T457 2026-10-16T10:37:13.321641+00:00 R3组件初验
+[DONE] T457 最小sender R3只收rebase/离线接口与调用图组件；桥尚未绑定，不交完整A审、不交用户批量原文。
+
+- T447 actual44990自然exit0，原log1387795B；684清单根核全同/禁删扫描0；根新副本仅准127假服务跑R2的30与R3最终v3六测，共36/36 PASS(exit0)。作者原T273 subset9另有原件，根未把它冒称36之外新跑。
+- native已换25c5a577原字节与SHA pin，五行UNKNOWN副本继续拒，授权第六行副本nonce319/累计70145101650000不变；r2_sender与提交调用原语未改。R3不构成native/账本生产迁移批准。
+- 生产调用图不是死码：ArbCoordinator.send_once:1511默认lambda调official_submit_post，再传R2Submitter:1512；显式post=None分支另走冻结SubmitTransport direct branch。两分支均用127/mockedHTTPS覆盖单次固定URL/UA/8s，无回退/重试，原语源码98ab1262保持。
+- 桥对接尚PENDING：R3仅有bridge_binding_pending readiness check，未取得T446原路径代码；C2已给的新工作树控制通知被作者按不可信外部文件规则忽略(正确保留不改)，所以不能说T449模块已接入。未来应在作者明确续作指令中给实际T449冻结路径/真实BOUND原件，不能依赖旁放通知送达。
+- T449当前已实交桥但原2条缺4中间minOut，真实0/2；T1J已裁T455用同冻结x86/家庭历史补证。待2/2逐字绑定与同桥接入后，再同一R3作者作最窄收尾，一级完整A审只做那时的一次。0/2不是拟造授权flag能替代，所有生产前置仍NOT_READY。
+- 真实smoke/6h/POSTHOC70%/资金schema/金额批准/独审+发送机readonly/用户批次原文尚未齐，默认readonly/live disabled。0真实key/0生产锁/0资金账本写/0外部网络/0真实签发。
+- 原件ops/c2/liq/t457-minimal-sender-r3-intake-20261016T103544Z；正式主任务仍优先T452同非作者补审af881→18键→T1J专项审。

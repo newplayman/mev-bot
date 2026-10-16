@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BRIDGE-INTERFACE",
+  "interface_name": "calldata_bridge",
+  "interface_version": "v1",
+  "description": "Minimal offline fail-closed calldata reconstruction bridge for ArbExecutorV3.executeArbN, feeding POSTHOC-lite and T447 minimal sender without signing or network calls.",
+  "module_path": "evidence-20261016T101323Z/bridge.py",
+  "contract_abi": {
+    "target_contract": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "function_signature": "executeArbN(((uint8,address,bytes,address,address,bool,uint160,uint256)[],address,uint256,uint256,uint256,uint256))",
+    "function_selector": "0xac832dd5",
+    "weth_address": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+  },
+  "exported_functions": [
+    {
+      "name": "build",
+      "signature": "build(record: Dict[str, Any]) -> Dict[str, Any]",
+      "doc": "Universal entrypoint for sender and posthoc. Accepts route-based record, nodestate event, or pre-encoded calldata. Returns calldata_bridge.v1 dictionary with fail-closed BOUND / UNKNOWN bound_status."
+    },
+    {
+      "name": "reconstruct_from_nodestate_records",
+      "signature": "reconstruct_from_nodestate_records(journal_record: Dict[str, Any], event_record: Dict[str, Any]) -> Dict[str, Any]",
+      "doc": "Paired reconstruction from nodestate journal + selected event record. Tracks provenance per field and detects missing prefix quotes fail-closed."
+    },
+    {
+      "name": "encode_exec_arb_n",
+      "signature": "encode_exec_arb_n(legs: List[Dict[str, Any]], token_quote: str, amount_in: int, min_profit: int, deadline: int, max_block: int) -> bytes",
+      "doc": "Pure canonical ABI encoder strictly matching frozen g2_calldata.rs."
+    },
+    {
+      "name": "decode_plan",
+      "signature": "decode_plan(data_hex: str) -> Dict[str, Any]",
+      "doc": "Strict ABI validator and decoder. Enforces canonical 32-byte alignment and offset checks."
+    },
+    {
+      "name": "make_cd0",
+      "signature": "make_cd0(final_calldata_hex: str) -> Tuple[str, int]",
+      "doc": "Safe cd0 replay calldata generator. Replaces only minProfit word at byte offset 132 with 1, leaving all other words byte-for-byte identical, verified via roundtrip ABI decode."
+    }
+  ],
+  "output_schema": {
+    "type": "object",
+    "name": "calldata_bridge.v1",
+    "required": [
+      "schema",
+      "event_id",
+      "block",
+      "hash",
+      "owner",
+      "target",
+      "value0",
+      "route",
+      "amount",
+      "final_calldata_hex",
+      "final_calldata_sha256",
+      "bytes",
+      "minProfit",
+      "maxBlock",
+      "deadline",
+      "bound_status",
+      "missing_fields",
+      "reason",
+      "cd0_available",
+      "cd0_hex",
+      "source"
+    ],
+    "properties": {
+      "schema": { "type": "string", "enum": ["calldata_bridge.v1"] },
+      "event_id": { "type": "string" },
+      "block": { "type": "integer" },
+      "hash": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+      "owner": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+      "target": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+      "value0": { "type": "integer", "enum": [0] },
+      "route": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "venue": { "type": "integer", "enum": [2, 3, 4] },
+            "pool": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+            "pool_key": { "type": "string", "pattern": "^0x([0-9a-fA-F]{2})*$" },
+            "token_in": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+            "token_out": { "type": "string", "pattern": "^0x[0-9a-fA-F]{40}$" },
+            "zero_for_one": { "type": "boolean" },
+            "sqrt_price_limit_x96": { "type": "integer" },
+            "min_out_wei": { "type": ["integer", "null"] }
+          }
+        }
+      },
+      "amount": { "type": ["string", "null"] },
+      "final_calldata_hex": { "type": ["string", "null"] },
+      "final_calldata_sha256": { "type": ["string", "null"] },
+      "bytes": { "type": "integer" },
+      "minProfit": { "type": ["string", "null"] },
+      "maxBlock": { "type": ["integer", "null"] },
+      "deadline": { "type": ["integer", "null"] },
+      "bound_status": { "type": "string", "enum": ["BOUND", "UNKNOWN"] },
+      "missing_fields": { "type": "array", "items": { "type": "string" } },
+      "reason": { "type": ["string", "null"] },
+      "cd0_available": { "type": "boolean" },
+      "cd0_hex": { "type": ["string", "null"] },
+      "source": { "type": "string" }
+    }
+  },
+  "provenance_and_integrity": {
+    "frozen_source_hashes": {
+      "g2_calldata.rs": "fa94e00f53e306afc537c51bb71c899b8c138cf071b18a78f2764fbb560d4224",
+      "g2_universe.rs": "c04ea7fdc0f2f2940bffdbd0d2e4f87698a73ec1f97ed47cf4056e4e2f37b90c",
+      "bin/g2_live_shadow.rs": "f3cd5b0b505ae831195b7c0da7becdd46ec158881c2f964519021333e1a623f0"
+    },
+    "input_hashes": {
+      "INPUTS.json": "2e3128b2f3341d24255f7943fdfbdaae34f67db3326b9240e749c990b580cbf0",
+      "nodestate-would-send-journal.jsonl": "707e5201992d7e64901f3f24b4375f9d93557bfc3d5d6ca577caec83e185211f",
+      "nodestate-events-would-send-selected.jsonl": "ef6aff0fa918153f99f9db71f25813ccd61d3ff50b1244df8c185c131d024efd"
+    }
+  }
+}

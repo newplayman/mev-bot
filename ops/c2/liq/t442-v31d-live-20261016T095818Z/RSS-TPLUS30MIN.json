@@ -1,0 +1,50 @@
+{
+  "observed": {
+    "elapsed_s": 1804.5377078056335,
+    "utc": "2026-10-16T10:29:11.773507+00:00",
+    "rss_mib": 108.796875,
+    "kernel_hwm_mib": 289.15625,
+    "load1": 0.0185546875,
+    "source": "scheduled20s_v2"
+  },
+  "minute": 30,
+  "whole_window": {
+    "n": 84,
+    "first": {
+      "elapsed_s": 5.209868431091309,
+      "utc": "2026-10-16T09:59:11.835818+00:00",
+      "rss_mib": 62.97265625,
+      "load1": 0.0908203125
+    },
+    "last": {
+      "elapsed_s": 1784.5926802158356,
+      "utc": "2026-10-16T10:28:51.828480+00:00",
+      "rss_mib": 106.5,
+      "kernel_hwm_mib": 289.15625,
+      "load1": 0.02734375,
+      "source": "scheduled20s_v2"
+    },
+    "ols_mib_per_min": 0.502654909393682
+  },
+  "post_warmup_window": {
+    "n": 58,
+    "first": {
+      "elapsed_s": 621.7970094680786,
+      "utc": "2026-10-16T10:09:29.916128+00:00",
+      "rss_mib": 101.19140625,
+      "load1": 0.0771484375
+    },
+    "last": {
+      "elapsed_s": 1784.5926802158356,
+      "utc": "2026-10-16T10:28:51.828480+00:00",
+      "rss_mib": 106.5,
+      "kernel_hwm_mib": 289.15625,
+      "load1": 0.02734375,
+      "source": "scheduled20s_v2"
+    },
+    "ols_mib_per_min": 0.2876710061903548
+  },
+  "specified_30_60_window": null,
+  "no_restart": true,
+  "source_note": "startup samples actual cadence~24s retained; v2 schedules requests at absolute20s boundaries; actual timestamps used"
+}

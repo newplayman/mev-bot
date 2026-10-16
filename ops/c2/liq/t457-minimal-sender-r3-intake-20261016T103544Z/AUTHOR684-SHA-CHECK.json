@@ -1,0 +1,2738 @@
+[
+  {
+    "path": "BRIDGE-BINDING-COVERAGE-CHECKPOINT.json",
+    "match": true
+  },
+  {
+    "path": "BRIDGE-BINDING-COVERAGE.json",
+    "match": true
+  },
+  {
+    "path": "CALL-GRAPH-FINAL.md",
+    "match": true
+  },
+  {
+    "path": "MANIFEST-R3.json",
+    "match": true
+  },
+  {
+    "path": "NATIVE-COMPATIBILITY.md",
+    "match": true
+  },
+  {
+    "path": "R2-NARROW-DIFF.patch",
+    "match": true
+  },
+  {
+    "path": "REPORT-T447-CHECKPOINT-ADDENDUM.md",
+    "match": true
+  },
+  {
+    "path": "REPORT-T447-FINAL-ADDENDUM.md",
+    "match": true
+  },
+  {
+    "path": "REPORT-T447.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/arb_runtime_adapter.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/base/create_entrypoint-audited-reference.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/base/early_smoke.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/base/head_gate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/base/native_wei.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/base/r2_sender.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/base/runtime.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/sender_primitive.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/test_arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/baseline-r2/test_t434_runtime_adapter.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/fixtures/native/failure-source.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/fixtures/native/production-ledger-five-rows.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/fixtures/native/reconcile-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/CALL-GRAPH.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/LIMITATIONS-R3.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/arb_runtime_adapter.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/base/create_entrypoint-audited-reference.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/base/early_smoke.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/base/head_gate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/base/native_wei.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/base/r2_sender.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/base/runtime.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/bootstrap-evidence/bootstrap-readonly.stdout",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/bootstrap-evidence/bootstrap-root-reconciled.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/bootstrap-evidence/prod-raw-rpc-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/bootstrap-evidence/root-sample.stdout",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/bootstrap-evidence/sender-r2-root-audit.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/bridge_binding_pending.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/create_entrypoint.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/head_gate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/initcode.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/native_ledger_rebuild.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/native_wei.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/r2_sender.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/root-preflight-evidence/remote-evidence/harness-audit/rpc-07-resp.raw",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/run_native_compat_subset.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/runtime.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/sender_primitive.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-225lfsve/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-225lfsve/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-39sepogx/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-39sepogx/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-70ra6o8r/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-70ra6o8r/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-8v6ibr8q/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-8v6ibr8q/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-8yh5x94i/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-8yh5x94i/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-b6myb063/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-b6myb063/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-bdp3dcxb/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-bdp3dcxb/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-gphmrnmt/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-gphmrnmt/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-ji_r15go/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-ji_r15go/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-lvdhb8lc/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-lvdhb8lc/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-ly3hj0o3/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-ly3hj0o3/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-m15d24dd/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-m15d24dd/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-p96uv1o2/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-p96uv1o2/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-q_rwzffv/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-q_rwzffv/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-qb8lyks5/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-qb8lyks5/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-rnpe_n4g/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-rnpe_n4g/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-s2mpnua5/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-s2mpnua5/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-ts_xpbru/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-ts_xpbru/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-urx_f8q6/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-urx_f8q6/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-v41r9urb/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-v41r9urb/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-wh9y_53m/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-wh9y_53m/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-xjcuydyo/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-xjcuydyo/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-z69hnuod/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-evidence-z69hnuod/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-stop-b8igj804/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-stop-b8igj804/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-stop-v5oojyz0/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-stop-x9o68xda/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-stop-x9o68xda/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-4_ql7i0z/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-8gavnzx0/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-c9sve7d3/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-c9sve7d3/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-dpjdq5e8/arb-cap.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-dpjdq5e8/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-dpjdq5e8/probe-cap.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-dpjdq5e8/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-dzcijw7c/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-il3nrr1m/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-j9q5osf_/corrupt-attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-j9q5osf_/synthetic-host-ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-j9q5osf_/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-lafo0ybz/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-lhqub7za/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-lhqub7za/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-q5fq00__/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-qff6a4oz/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-s_9gtvf4/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-ul8g5zsb/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-w_zf6to7/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-zfthqxus/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t422-test-znx3m1_q/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/intent-fresh-1792146201855929000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/intent-fresh-1792146201875928000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-1ghljxrn/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/intent-fresh-1792146203181118000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-96yz3o4s/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/intent-fresh-1792146263371117000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-9miovzp7/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-_olcgb67/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/intent-fresh-1792146197694600000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-asme6afh/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/intent-fresh-1792146200768523000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-b29bgywj/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-cn7p7sjk/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-fbubgv7o/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/intent-fresh-1792146277340280000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-glb5z6zc/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/intent-fresh-1792146201310101000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-jbx_ji54/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/forged-smoke-document.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/forged-smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/manifest-variant-1792146198218997000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-neliadx9/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-u9h857_3/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-un3n7hxx/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/forged-boolean.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200268947000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200271838000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200273439000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200274635000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200275833000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200276890000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200278462000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200279963000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200281191000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200282452000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200283517000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/manifest-variant-1792146200284641000.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-wxip0hiy/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/cli-readonly.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/cli-readonly.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/cli-readonly.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/intent-cli-readonly.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-xu93ly16/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/arb-extension.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/arb_ledger_extension_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/arb_ledger_extension_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/attempt-history.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/evidence-manifest.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/host_config_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/independent_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/independent_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/intent.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/level1_final_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/level1_final_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/native-v2.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/onchain_smoke-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/onchain_smoke.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/posthoc_lite-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/posthoc_lite.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/price-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/readonly_review-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/readonly_review.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/runtime-config.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/signer_reference.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/six_hour_would-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/six_hour_would.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/synthetic-signer.hex",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/usd_wei_approval-source.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/usd_wei_approval.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/user_batch_authorization.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/t434-test-zqjxprul/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-531paw66/failure-copy.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-531paw66/native-ledger-copy.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-531paw66/reconcile-copy.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-531paw66/wallet-copy.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-dflho_xm/failure-copy.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-dflho_xm/native-ledger-copy.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-dflho_xm/reconcile-copy.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-dflho_xm/wallet-copy.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-j6t81fgy/failure-copy.md",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-j6t81fgy/native-ledger-copy.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-j6t81fgy/reconcile-copy.json",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/r3-native-terminal-j6t81fgy/wallet-copy.lock",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/rh-native-carry-a7wp3bal/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/rh-native-carry-zvu28uw0/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/rh-native-coordinator-0cztjv1r/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/rh-native-tamper-tp2aiy4g/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/rh-native-tamper-umspajph/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/t045-ledger-match-6eiuks6k/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/t045-ledger-match-bv9tywf3/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/t045-ledger-proof-265ywc5z/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/t045-ledger-proof-zo59ohf5/ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-arb-16.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-arb-16.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-arb-16.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-arb-16.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-runtime-14.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-runtime-14.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-runtime-14.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r2-runtime-14.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r3-incremental-6.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r3-incremental-6.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r3-incremental-6.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/r3-incremental-6.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/t273-native-original-subset-9.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/t273-native-original-subset-9.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/t273-native-original-subset-9.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-20261016T102300Z/t273-native-original-subset-9.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/r3-incremental-v2-6.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/r3-incremental-v2-6.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/r3-incremental-v2-6.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/r3-incremental-v2-6.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/t273-native-original-subset-v2-9.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/t273-native-original-subset-v2-9.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/t273-native-original-subset-v2-9.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-fix-20261016T102700Z/t273-native-original-subset-v2-9.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-v3-20261016T102800Z/r3-incremental-v3-6.command.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-v3-20261016T102800Z/r3-incremental-v3-6.exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-v3-20261016T102800Z/r3-incremental-v3-6.stderr.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test-artifacts/test-run-r3-v3-20261016T102800Z/r3-incremental-v3-6.stdout.bin",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test_arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test_r3_incremental.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test_r3_incremental_v2.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test_r3_incremental_v3.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/test_t434_runtime_adapter.py",
+    "match": true
+  },
+  {
+    "path": "candidate-r3-20261016T101500Z/src/tests/test_native_ledger_rebuild.py",
+    "match": true
+  }
+]

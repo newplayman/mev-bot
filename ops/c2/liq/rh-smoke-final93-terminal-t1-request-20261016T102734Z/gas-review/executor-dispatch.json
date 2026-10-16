@@ -1,0 +1,14 @@
+{
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "controller_dispatch_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t393-smoke-independent-r2-20261016T071147Z/dispatch.json",
+  "controller_dispatch_sha256": "9cf46a62bc6144eb1c79706624b9f05bd11390550f40f3bcf4540baafc62dd47",
+  "effort": "xhigh",
+  "executor_output_path": "executor-output.txt",
+  "executor_output_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec",
+  "executor_pid": 74750,
+  "model": "gpt-6-luna",
+  "review_round": 2,
+  "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4",
+  "source": "derived normalization of controller dispatch.json; not the original controller file",
+  "task": "T393"
+}

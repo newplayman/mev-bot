@@ -1,0 +1,17 @@
+test_01_real_events_field_provenance_and_fail_closed (test_bridge.TestCalldataBridge.test_01_real_events_field_provenance_and_fail_closed)
+Test pair-wise reconstruction on real 2 events N89990566 and N89991226. ... ok
+test_02_synthetic_positive_2_legs_bound_and_cd0 (test_bridge.TestCalldataBridge.test_02_synthetic_positive_2_legs_bound_and_cd0)
+Synthetic Positive: Complete 2-leg arbitrage (V2->V3) with known intermediate min_out. ... ok
+test_03_synthetic_positive_4_legs_bound (test_bridge.TestCalldataBridge.test_03_synthetic_positive_4_legs_bound)
+Synthetic Positive: Complete 4-leg arbitrage (V3->V3->V2->V3) with explicit min_out. ... ok
+test_04_synthetic_negative_sha_and_bytes_mismatch (test_bridge.TestCalldataBridge.test_04_synthetic_negative_sha_and_bytes_mismatch)
+Synthetic Negative: Expectation mismatch causes immediate fail-closed UNKNOWN. ... ok
+test_05_synthetic_negative_missing_fields_fail_closed (test_bridge.TestCalldataBridge.test_05_synthetic_negative_missing_fields_fail_closed)
+Synthetic Negative: Missing route or intermediate min_out causes fail-closed UNKNOWN. ... ok
+test_06_security_isolation_audit_hook (test_bridge.TestCalldataBridge.test_06_security_isolation_audit_hook)
+Verify that socket connects are strictly blocked by the offline audit hook. ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.004s
+
+OK
