@@ -1,0 +1,38 @@
+{
+  "generated_utc": "2026-10-16T14:30:58.401960+00:00",
+  "completed": {
+    "source_block_binding": 100,
+    "n_end_neighbor_state": 100,
+    "offline_three_deadlines": 300,
+    "logical_reads": 1433528,
+    "logical_budget_remaining": 566472
+  },
+  "unknown": {
+    "positive_net_count": "requires same-route real REVM fee cache",
+    "net_sum": "same",
+    "new_candidate_gas_distribution": "same",
+    "head_to_candidate_p50_p99": "current harness only search timing; cannot infer live latency"
+  },
+  "c_review": {
+    "task": "T366/T369",
+    "status": "accepted_measurements_only",
+    "sample_blocks": [
+      89989852,
+      90007900,
+      90022578
+    ],
+    "review_out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t366-full100-c-raw-review-ndgii15_"
+  },
+  "fee_tool": {
+    "task": "T368",
+    "status": "quality2_0rpc_in_flight_T364_tool_rejected_manifest_retained",
+    "pid": 6519
+  },
+  "cannot_conclude": [
+    "real would-send",
+    "realized profit",
+    "node keep/kill",
+    "optimal production deadline"
+  ],
+  "updated_utc": "2026-10-16T14:42:05.170452+00:00"
+}

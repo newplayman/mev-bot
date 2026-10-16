@@ -619,3 +619,7 @@
 - T363 [DONE-100-CAPTURE/300-OFFLINE] 2026-10-16T14:30:58.401960+00:00 剩92 exit0/750.17s，100齐/1433528逻辑/1849批/0池失败/前缀同；三档纯离线300run rawd753b932，数表与缺口见T365，净利UNKNOWN。
 - T365 [DONE-FIRST100-PARTIAL-NET] 2026-10-16T14:30:58.401960+00:00 首版表94/62/34截断%、107/273/464候选；gas/net/head候选UNKNOWN，不外推。T364在途。
 - T366 [IN-PROGRESS] 2026-10-16T14:30:58.401960+00:00 非作者C tier1/agy2/gemini-3.8-flash/high/attempt1 PID98712 retained86409/600s双wake，≥3raw/从原数组算，不RPC/不改源。
+
+- T364 [PARTIAL-MANIFEST/REJECT-TOOL-1] 2026-10-16T14:42:05.170452+00:00 88215截止1202s，root59/59缺extra0清单接受；真实collect分支空/仅合成replay/写死59判词，未运行。账32ddd6b6/1433528不变，详T367。
+- T368 [IN-PROGRESS] 2026-10-16T14:42:05.170452+00:00 同任务tier1/agy2/gemini-3.8-flash/high/attempt2 PID6519 retained45267/1200s双wake，真实59 REVM/cache路径，worker0RPC，后根原帽；OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t368-real-revm-cache-quality2-bcwe6ujw
+- T366 [DONE-C-MEASUREMENT-ONLY] 2026-10-16T14:42:05.170452+00:00 98712外层截止但实际review exit0/完整书面/3raw核齐；所有统计差0、账/源同。T369接受离线测量，净/gas/head全链仍UNKNOWN，不再派C轮。
