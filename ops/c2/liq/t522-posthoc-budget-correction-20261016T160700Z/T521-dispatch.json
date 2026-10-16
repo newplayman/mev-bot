@@ -1,0 +1,18 @@
+{
+  "task": "T521",
+  "business_task": "frozen six-hour132 exact POSTHOC samples and safe resumable bounded batch",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "formal frozen132 continuation attempt1",
+  "resume_uuid": "01a14558-1a8c-7b01-915f-d29dfd71a026",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t521-20261016T160220Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t521-posthoc-frozen132-batch-20261016T160220Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T521-FROZEN132-POSTHOC-BATCH-20261016T160220Z.md",
+  "spec_sha256": "4e7ad835bc248b83e768e637437aaa64746ef69dfd646a5dc2e0a19be753ae7e",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t521-posthoc-frozen132-batch-20261016T160220Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 75620,
+  "start_utc": "2026-10-16T16:02:20.322243+00:00"
+}

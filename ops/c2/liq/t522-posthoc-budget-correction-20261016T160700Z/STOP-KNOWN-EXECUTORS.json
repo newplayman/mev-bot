@@ -1,0 +1,18 @@
+{
+  "utc": "2026-10-16T16:07:08.024347+00:00",
+  "reason": "raw agy-cpa medium child violates agy2 high and max4; no production changes; retain source/log/data; resume scope update no quality penalty",
+  "items": [
+    {
+      "pid": 79819,
+      "safe_ps": "79819     1 Sat Oct 17 00:06:02 2026     79819 Ss   /bin/sh\n",
+      "action": "SIGTERM isolated known worker process group (Popen start_new_session=True verified by pgid)",
+      "pgid": 79819
+    },
+    {
+      "pid": 75620,
+      "safe_ps": "75620 75619 Sat Oct 17 00:02:20 2026     75620 Ss   codex\n",
+      "action": "SIGTERM exact known local model PID",
+      "pgid": 75620
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+ands
+  install         Configure environment paths and shell settings
+  mcp             Manage MCP servers (add, remove, list, enable, disable)
+  mic-serve       Serve this machine's microphone to a CLI on another host
+  models          List available models
+  plugin          Manage plugins (install, uninstall, list, enable, disable)
+  plugins         Alias for plugin
+  remote-control  Manage the remote-control background daemon (start, status, stop)
+  update          Update CLI
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+import subprocess
+from pathlib import Path
+wt=Path('/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z')
+spec=wt/'evidence-t521-20261016T160220Z/specs/T521-security-batch-spec.md'
+log=wt/'evidence-t521-20261016T160220Z/logs/agy-task-foreground.log'
+with log.open('xb') as out:
+ p=subprocess.Popen(['/Users/bendu/.local/bin/agy-cpa','--dangerously-skip-permissions','--model','gemini-3.8-flash-medium','--print-timeout','0','-p',spec.read_text()],cwd=wt,stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.STDOUT,start_new_session=True,close_fds=True)
+print('agy_pid',p.pid,'log',log)
+PY" in /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z
+ succeeded in 0ms:
+agy_pid 79819 log /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t521-20261016T160220Z/logs/agy-task-foreground.log
+
+exec
+/bin/zsh -lc "python3 - <<'PY'
+from pathlib import Path
+i

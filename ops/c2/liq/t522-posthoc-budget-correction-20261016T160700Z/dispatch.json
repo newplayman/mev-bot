@@ -1,0 +1,18 @@
+{
+  "task": "T522",
+  "business_task": "T1J16:05 home archive25000 read10rps POSTHOC132 sole author resume; no subdelegation",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "approved budget scope update and execution-entry correction no quality failure",
+  "resume_uuid": "01a14558-1a8c-7b01-915f-d29dfd71a026",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t522-20261016T160748Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t522-posthoc-home25k-author-resume-20261016T160748Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T522-POSTHOC-HOME25K-BUDGET-RESUME-20261016T160748Z.md",
+  "spec_sha256": "8791479ffba7bed5a76ee6f000a8e4d363f6d24d1f92e5149262ffc1c9b571f8",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t522-posthoc-home25k-author-resume-20261016T160748Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 81780,
+  "start_utc": "2026-10-16T16:07:48.283337+00:00"
+}
