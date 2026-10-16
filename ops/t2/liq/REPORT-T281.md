@@ -1,0 +1,15 @@
+[BLOCKED] T281 RH smoke 零 L1 窄修离线交付；未满足 live 自闸，未发送
+
+- UTC：2026-10-16 04:44；基线来自 T238/T045 原件副本，未从 R8/T046 分叉。基线清单/early_smoke/native_wei SHA 分别为 `6462c807…40788` / `639e8a69…5cbef` / `ec0864d7…fb0b2`，副本核对一致。
+- 新候选：`ops/c2/liq/rh-smoke-t281-zero-l1-20261016T043346Z/`。候选提交 `dd5fea58dafac38b4561d1ef4740285efa2fc4c2`；完整清单 SHA `5702cda1f8305717359721952337e70d225935a1c52ee3864b18461d08c25265`，closure SHA `176c5d1c9a2a7ecdc6de19af012211d61346c6d4161be8c2aa9c810c00d8c318`。
+- 实际文件 SHA：`early_smoke.py` `a2cb745d…6919aa`；`early-smoke-config.json` `80498066…cd20dd`；`GAS-REVIEW-REQUEST-T281.json` `f9879c2d…6503e86`；未审 gas 模板 `gas-plan.template.json` `b9027d01…00be838`；gas 证据 `gas-interpretation-evidence.json` `9401bf92…2514cee`。
+- `native_wei.py` SHA 仍为 `ec0864d7…fb0b2`；`native_ledger_rebuild.py` `8a1a4523…c20d8`；`create_entrypoint.py` `ca5f26c7…167a4b`；`r2_sender.py` `98ab1262…dc2262`；合约/运行时 SHA 未变。无账本、签名器、广播、合约、其他资金闸改动。配置只新增 intrinsic/L1 证据 pin。
+- 代码窄修：零 L1 仅接受已验证 selector/ABI/96-byte 返回及整数类型的 `[l1_gas_units=0, NI baseFee>0, l1_base_fee_estimate=0]`，同时要求 canonical header baseFee 为正整数；该分支把 NI baseFee/estimate 完整写入 gas proof，但不要求 NI baseFee 等于 header。缺失、RPC 错误、负数、bool、ABI/长度/类型异常均拒；正 L1 仍要求原 baseFee 相等。
+- 价格仍取签前同版本 canonical latest header；maxFee 仍受 `min(prepared, 3×latest)`、不低于 latest、priority=0、费用帽/预算/余额限制。`all_in_upper_gas_units=120000`、gasLimit=156000 未变；每次重新计算当前 calldata intrinsic 并记录，不把它再加到 `eth_simulateV1.gasUsed`。
+- 原始 smoke 录制 T266 真实响应 SHA：simulate request/response `1730cee9…abba5c` / `799e8a2d…cc5cc15`；estimate response `3e4c7c3b…37e78c`；NI request/response `74394be2…1691b` / `85b6d39a…4fee71`。实际 calldata 260B、220 零/40 非零、intrinsic 22520；模拟 gasUsed=32779、BAD_LEG_COUNT、无 logs；NI=`[0,21722000,0]`，对应 header baseFee=21706000。旧报告误报 203/57 与 22724，修正值已写新证据文件，原件未改。
+- 判别对照 T269 原始输出证明同方法对零值空 data 自转账报告 21000 gasUsed；原脚本/输出/摘要/stderr/exit 保存在候选 `gas-evidence/t269-root-probes/`。未重跑其 RPC。
+- 离线全套：`PYTHONPATH=.:tests python3 -m unittest discover -s tests` → **112 tests OK，exit 0**。原 stdout/stderr/exit 在候选 `T281-full-regression.*`。新增 gas 专项 7 tests 全 PASS（含真实 T266 request/response 解析到 GasPlan、零 L1 负例、正 L1 失配、费用范围与上界、intrinsic 动态重算）；输出在 `T281-zero-l1-tests.*`。`SmokeBundle.verify()` PASS，`native_wei.py` 与基线 `cmp` PASS。
+- 真实 smoke 原件仍不足以驱动完整 `EarlySmokeCoordinator` 到 signer 边界：T266 录制只有 16 次调用；实现还需同一执行序列的 tag/pending nonce 两读、准备末尾 header，以及 latest pre-sign 新头、nonce/pending、余额、estimate、simulate、NI 与 canonical 重读。缺项没有真实请求/响应，且 T266 头已过期；未用重复旧响应或伪造响应补齐。T266 原采集脚本未随材料交付（T270 已记录）；候选保留现存 raw、索引、离线验证脚本/命令/输出/退出码。
+- 资格与 live 自闸未齐：新源码/材料的非作者 high ACCEPT 缺；两角色新 18 键 independent_review + level1_review 缺；发送机同 future-live CLI readonly 全路径 PASS 缺；私钥元数据 stat 证明缺；一级最终 ACCEPT 缺。旧 T270 REJECT 不复用。故未运行 SSH/RPC、key stat、readonly/live CLI、生产锁/账本、签名、发送、部署或服务/feed 操作；本轮发送数为 0。
+- 材料审查请求为 `PENDING_NONAUTHOR_HIGH_REVIEW`，不是 ACCEPT；`gas-plan.template.json` 留有空 review SHA，实际闸仍 fail-closed。五项自闸齐并绑定同一最终版本前不能下唯一 live 命令；如补 E2E 录制，需提供同轮 pre-sign 与签前 canonical/余额/nonce 全部真实响应及缺失的采集 provenance。
+- diff 见候选 `T281-NARROW-DIFF.patch`；没有暂存或提交其他路径。工作区其余既有改动未动。
