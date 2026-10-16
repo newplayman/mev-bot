@@ -1,0 +1,16 @@
+{
+  "status": "STOPPED_BOOTSTRAP_STATE_CONTRACT",
+  "updated_utc": "2026-10-16T05:58:02.536363+00:00",
+  "task": "T326",
+  "observer_pid": 2290165,
+  "watch_pid": 2290158,
+  "both_exited": true,
+  "watch_sha256": "d356e0c2084d9bdca03712d2b6d6ded3f8c4714895b9ba461a964c06a520096d",
+  "cursor": 52669902,
+  "gaps": 10,
+  "paid_cu_this_run": 20,
+  "paid_usd_this_run": 6e-06,
+  "cumulative_usd_last_verified": 0.005256,
+  "evidence": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t326-watch-v2-target-3wh1higa",
+  "next": "T330 authorized read compatibility implementation; review and new primary prestart approval pending; no automatic restart"
+}

@@ -81,3 +81,5 @@ T308晨间草稿已由c2-gen统一起草交一级逐SHA审，路径base-morning-
 T309：T308原文06355eef…一级03:35Z终审可交用户/确认gen接线，原文保持字节。尚无本人在t2-c112贴出依据，不执行其任何部分。晨报必须提示observer/continuous已停，实时源不新鲜即BLOCKED，影子大概率无法启动；恢复付费observer由用户另定。24新小窗仍先trace/一级审上界，不因草稿终审自动发RPC。
 
 T310/T311：用户04:35两原文已贴且明确paid observer可重启恢复；一级04:36已落INBOX。gen<=35行接线非签名high12672在途，provider由t2自身写。observer候选0e2新closure/现账/配置argv/成本由high15957只读取证，起跑前ESCALATE一级核；目前仍未启动。真实source暂缺不是永久停线理由；不能绕原publicnode ban/重启continuous/S0或拿旧controller批准。
+
+T326/T328/T329/T330：observer付费首启2.51s在GraphQL共享限速读时DIVERGED停，旧guard/journal不改，cursor52669902/gaps10留证；20CU/$0.000006。一级已准gen读取复用冻结严格canonical validator≤4行，T330 high89657在途，后独审/target0RPC/一级新包。helper998子集46测试与单fixture字节golden接受，真实CLI单参与provider前态fingerprint/quote-position绑定及reader来源仍未闭，不称整包可运行。

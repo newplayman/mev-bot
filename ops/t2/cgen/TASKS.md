@@ -535,3 +535,13 @@
 - T321 [PARTIAL-HELPER-AWAITING-INDEPENDENT] 2026-10-16T05:30:21.449653+00:00 998e972ba/worker报告commit34699873d；46固定+单例6340byte逐字golden同/fixtureTx限制，真实provider与reader未闭环。T323首非作者核中，不合生产/不称LIVE资格。
 
 - T317 [PARTIAL-DRAFT-NO-RAW] 2026-10-16T05:30:21.449653+00:00 900.5s超时，独立WT gen+130/-14与test草稿保留，非零代码；T324新WT复制续第二轮，不部署。
+
+- T326 [ESCALATE-STOPPED-STATE-CONTRACT] 2026-10-16T05:51:51.226856+00:00 WATCHd356e0c2实际target核同；0RPC load0/新账1389后实head1390=20CU/$0.000006，cursor52669902/gap10，child2290165/watch2290158实2.51s后BOOTSTRAP_TRACEBACK语义错误停，S03696337不变，不重启。
+
+- T327 [IN-PROGRESS-GRAPHQL-NONAUTHOR-FIRST] 2026-10-16T05:51:51.226856+00:00 agy2 gemini-3.8-flash efforthigh PID80850/retained41225/900s；审0338036c0原6与3边界raw，暂不收_verify_samples空解码return/吞bootstrap等越范围，0RPC/生产。
+
+- T328 [ESCALATE-CANONICAL-JOURNAL-COMPAT-SCOPE] 2026-10-16T05:51:51.226856+00:00 已0RPC源核S0host_guard canonical writer/paid canonical writer/gen strict journal reader冲突；本地副本真实两loader反例+3坏值拒。建议gen2–4行复用既有严格canonical validator，待一级裁不手改guard/不新建空state。
+
+- T329 [DONE-HELPER-CORE-PARTIAL] 2026-10-16T05:53:00.576323+00:00 T323首非作者46/46+动态单例6340byte/6ad6同，scope77/80与loop+34/-2；5负例拒。真实factory单参/预封fingerprint/reader未齐仍BLOCKED，不生产/不冒完整资格。
+
+- T330 [IN-PROGRESS] 2026-10-16T05:58:02.536363+00:00 T328裁A落实，tier1/agy2/gemini-3.8-flash/effort high/attempt1；PID89657 retained84583 900s；共享读取≤4行+3writer副本反例，后独审/target0RPC/一级新包，不生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t330-shared-read-compat-bc6u2785
