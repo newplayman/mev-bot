@@ -1,0 +1,14 @@
+{
+  "source": "本会话T1K21:21实核/最新裁，非C2新测",
+  "C1_channel": "PASS",
+  "first10_observation": "PASS",
+  "report_sha256": "93524a0fa7a1572805b5185030e72d522dc914651fcd04c1013917dd97fceef6",
+  "warmup": "UNKNOWN",
+  "full_window_OLS_mib_per_min": 0.743734238320235,
+  "stop800_latched": true,
+  "ledger_rows": 11,
+  "ledger_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+  "nonce": 320,
+  "balance_wei": 1797424455911195,
+  "sender300ms_tax_financial_permission": false
+}

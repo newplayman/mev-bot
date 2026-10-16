@@ -1,0 +1,14 @@
+{
+  "endpoint_mib_min": 4.354675298423976,
+  "first_window_report_utc": "2026-10-16T21:19:46.277611+00:00",
+  "line_in_monitor_raw": 32,
+  "monitor_continues_until_run_end": true,
+  "ols_mib_min": 0.743734238320235,
+  "rss_first_mib": 86.88671875,
+  "rss_last_mib": 129.0234375,
+  "rss_max_mib": 142.02734375,
+  "rss_min_mib": 84.00390625,
+  "sample_n": 30,
+  "slope_latched": true,
+  "warmup": "UNKNOWN; full-window OLS used conservatively"
+}
