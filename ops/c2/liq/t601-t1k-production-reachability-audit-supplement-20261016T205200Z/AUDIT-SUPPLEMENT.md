@@ -1,0 +1,17 @@
+[ESCALATE] T601 T1K新增完整A审阻断及最小方案评估请求（不改源码/接口、不新RPC）
+
+给T598正在运行的非作者审者：本件是T1K在本会话下发的必要补核，不是作者伪造的独审结论，不修改冻结候选c7f20567。请最终报告明确逐项答四ID并给代码file:line/可复现原件；不能只拿预塞合成fixture的143PASS说生产可用。
+
+F-PRODUCTION-REACHABILITY：T595 tax_scope.context含未来recordSHA/mono/block，load_point要求提前已有的精确单点独审；verify_live_input_bindings又把scope全raw/review列入唯一最终ART host_files。若未来候选出现后才补证，改变已冻输入；提前补不能知道未来recordSHA/mono，300ms包括审证全耗时。请审真实生产可达性，不以合成提前预制metadata作为可达证明。若接口循环，代码生产消费不可ACCEPT，明确REJECT/NOT_READY及最窄方案。
+
+F-REAL-RPC-METADATA：根已读最终src/tax_scope.py:165硬编码exchange(...eth_simulateV1)，181-185 required要求pointer(response,...)直接给execution_state_block/hash/timestamp、expires_at_epoch、evidence_kind、production_eligible、execution_status、transaction_scope、transfers/loan/leg_amounts，必须等facts。真实geth RPC不原生带这些审定元数据。应分清原始RPC可观察事实与程序/人工资格审定metadata；合成fixture预塞字段不能证明真实接口可用。此接口不能获生产ACCEPT。
+
+F-STATE-ANCHOR：geth官方eth_simulateV1第二参数N是parent，模拟块在其上构建；最终verify_execution:172以anchor==N且禁止blockOverride却把事实绑同N执行，语义冲突。不要把N为parent的结果贴成N执行状态。本任务不改接口/白名单，不用状态override绕过；最小修复只提案，待许可。
+
+F-JOURNAL-START：r7_batch从journal起点读，首条历史候选age拒即整个进程退出。请解释正式启动怎样避免陈旧积压、如何仍仅接本boot/原mono实时新候选；提出启动offset/新run尾随或等效最小方案，不能通过重写时间戳/放宽300ms/悄悄丢错candidate解决。不得未经批准改代码。
+
+T1K仅供评估方向：最终ART冻结可预审的资格政策/实现、代码hash、真实被证明的金额/方向/状态范围与解析验真程序；未来候选只能在已审范围机器核同。动态RPC原证像nonce/estimate当次append并留SHA，不把未来recordSHA/mono逐件预填最终ART。但前提为范围真的由证据证明，不能把历史精确点外推/翻PROVEN；若只能单点而300ms不能取真实原证，就明确NOT_READY。请与实际callTracer诊断返回结合给最小可实现选择；目前trace只准备没有真实返回，不得冒已有证据。本方向不是接口修补授权，不扩大代码，不删原拒稿。
+
+trace源绑定与准备包：ops/c2/liq/t600-source143-exact-trace-diagnostic-request-20261016T204000Z/，ART2294138838e5da0aa92d0b212b116c8746ce7439，原final670c96f4，原N90211074，callTracer无override。T420 ArbExecutorV3.sol1244a476中_runLeg:202/:269真实读tokenOut前后余额，_handleV3Callback:285读付款前余额；不能一概称trace只有名义日志。是否能形成完整每腿双边余额归因要等原trace，缺则UNKNOWN；不因此宣布生产税许可。当前T602只补采集脚本/精确argv/最新carry互斥，仍0新RPC。
+
+请审者最终review明确CODE_VERDICT与PRODUCTION_REACHABILITY/FACTS/下游一级A三层，四项机器/语义缺陷成立时不得藏在“下游材料待提供”conditions中假绿。只诊断+最小方案，0新RPC/0修改资金pins/0资金动作。
