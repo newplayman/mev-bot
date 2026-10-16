@@ -449,3 +449,11 @@
 - T284 [PARTIAL-ACCEPT-OLD-DEFECTS-REJECT-FLAGS] / T285 [ESCALATE-TIER2] 2026-10-16T00:48:58.220940+00:00 29188实615s，20源287证/7import/30registry/六原件4proof硬钉接受；实际hook低层flags误放实证(0实际写)；工具档1第2质量次不达标，转T286档2/model=gpt-6-luna/effort=xhigh/第1次，业务不动，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t286-portable-tier2-attempt1-_r7i1dut。
 
 - T286 [IN-PROGRESS-TIER2-ATTEMPT1] 2026-10-16T00:49:24.105016+00:00 实际39040/retained20538/1200s双wake，model=gpt-6-luna effort=xhigh头实核；固定1ed/≤10行工具-only/0RPC付费key生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t286-portable-tier2-attempt1-_r7i1dut。
+
+- T288 [IN-PROGRESS-TIER1-ATTEMPT1] 2026-10-16T01:55:31.190347+00:00 实际PID82828/retained63567/1200s双wake，model=gemini-3.8-flash effort=high；30批准市场代理/配置epoch/round原件盘点+至少3raw抽核+最小请求manifest草案；0RPC，不自行补造证明；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t288-epoch-round-gap-_wtap28k。
+
+- T289 [IN-PROGRESS-TIER1-ATTEMPT1] 2026-10-16T01:55:31.190347+00:00 实际PID82853/retained81713/1200s双wake，model=gemini-3.8-flash effort=high；bc548cf03三业务+四测试第一次非作者high审；指定局部回归+与gen1ed接口兼容/一体SHA部署manifest草案，不改钱码不生产；OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t289-t2-integration-review-k3j6hy61。
+
+- T287 [DONE-PORTABLE-COMPONENT-ACCEPTED] 2026-10-16T01:55:31.190347+00:00 T286实际511.8s/exit0/非超时；root两包20源287证/7导入30历史/两pins拒/实际hook13x4全核。通知worker_exit字段漏兼容已normalize且双delivery[0,0]，未来codex用兼容producer。
+
+- T290 [ESCALATE-CURRENT-SOURCE-NOT-QUALIFIED] 2026-10-16T01:57:54.533945+00:00 两机SSH固定文件+精确PID/0RPC；newHB42041s/U26DHB7590s且自报cursor lag1421，真实head未知。S03696337/备599177活、不重启；原件 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t290-current-source-readonly-vmsnpm1e。T288/T289原任务在途，不空等。

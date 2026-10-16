@@ -87,3 +87,7 @@ worker不得写ENDED/PROCESS-EXIT/guard/wake/完成通知文件；worker OUT只�
 - 一级已实测一句话创建文件+回SHA，本线登记为一级实测事实。此前本线ACK14B仅证响应，不补记为文件写入证明；复杂任务零计划问题是否根除UNKNOWN。
 - 下一份本线agy2交付必须核真实diff/文件SHA/实际测试stdout与退出，不以计划、宣称执行、wrapper exit0替代；只出计划仍按v3计同任务该档一次不达标。作者与非作者均遵守。
 - 在途T244档2/gpt-6-luna/xhigh/第1次 PID93560不重启。之后新agy2使用已批准默认accept-edits、model gemini-3.8-flash、effort high；验收/资金边界不变。
+
+## T287 退出证据字段合同（2026-10-16）
+- codex supervisor必须产exit_code及status（ARTIFACT_READY_NOT_ACCEPTED / DEADLINE_REVIEW_NEEDED），worker_exit仅历史兼容；completion_wake同时兼容真实整数worker_exit，字符串/bool/无完成证据拒绝。
+- 保存并核DUAL-NOTICE.json两项delivery退出值；无回执不能声称双通知完成。T286曾因worker_exit字段在发出前被拒，511秒exit0静默，现已修复并6边界验证。实际退出不等于业务PASS，收到通知仍根验收。

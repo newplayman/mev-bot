@@ -15,6 +15,8 @@ root = Path("/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/
 if not proof.is_relative_to(root) or not args.receipt.resolve().is_relative_to(root):
     raise SystemExit("completion evidence must remain under c112 external storage")
 state = json.loads(proof.read_text())
+if "exit_code" not in state and type(state.get("worker_exit")) is int:
+    state = {**state, "exit_code": state["worker_exit"]}
 if "exit_code" not in state and state.get("status") not in {
         "ARTIFACT_READY_NOT_ACCEPTED", "DEADLINE_REVIEW_NEEDED"}:
     raise SystemExit("missing completion/deadline evidence")

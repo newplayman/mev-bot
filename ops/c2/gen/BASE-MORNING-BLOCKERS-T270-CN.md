@@ -51,3 +51,7 @@ T281：30批准市场历史B RAW_LOCAL manifest经全部原raw/hash映射及冻�
 T283：T282原材料两包20源/287原证SHA与历史30/30接受；其CHECK漏T272原raw硬钉且包外canary误放，不能作为可移植预飞闸。T284同任务第2质量轮仅修pack/check工具，0RPC/业务不改，整体暂存组件仍待过闸。
 
 T285：T284已修T272原件SHA与包外读取，root两包7imports/30历史/20源287证均实过；残余os.open写flags误归读，严格工具资格未通过。按v3升T286 luna xhigh首轮≤10行工具修复，业务与原实时前置不变，仍未新机预飞/运行。
+
+T287：T286最终portable组件已根验收，checker2d926809…/两stage20源287原证/7imports/30历史registry通过、两pins篡改拒/实际hook13项通过。只收敛本地组件缺口。T288补代理epoch-round证据矩阵/请求草案，T289审t2bc548+整合SHA及不可执行manifest草案；当前源与新机fullpath不自动PASS，生产仍停旧态。
+
+T290（01:56Z实核）：新机HB age42041.5s/cursor52642151/gaps9；U26D599177活/cursor写入新但HB age7590.9s、cursor52658007距自报head1421。均不满足30s/3块；真实链头UNKNOWN_NO_RPC。实时源仍BLOCKED，不能将历史data_fresh=true/包验证PASS当LIVE资格；不重启不换源。
