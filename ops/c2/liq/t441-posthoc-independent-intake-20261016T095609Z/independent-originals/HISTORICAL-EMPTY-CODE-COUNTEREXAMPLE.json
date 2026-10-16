@@ -1,0 +1,48 @@
+{
+  "title": "Minimal Reproducible Counterexample: Historical Empty Code Returns 0x Misclassified as SUCCESS",
+  "scenario": "Target contract does not exist at historical call_block (or EOA address). eth_call returns 0x with no error field.",
+  "prepared_input": {
+    "row": "counterexample-hist-empty-code",
+    "tier": "ALL",
+    "call_block": 99,
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "value_wei": "0",
+    "min_profit_wei": "1",
+    "deadline": 1879048192,
+    "max_block_number": 200,
+    "calldata": "0xac832dd5"
+  },
+  "actual_result": {
+    "row": "counterexample-hist-empty-code",
+    "tier": "ALL",
+    "call_block": 99,
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "value_wei": "0",
+    "min_profit_wei": "1",
+    "eth_call_event_observability": "NOT_OBSERVABLE_FROM_ETH_CALL",
+    "gross_profit_weth_wei": null,
+    "net_profit_wei": null,
+    "net_profit_status": "UNKNOWN",
+    "status": "SUCCESS",
+    "return_bytes": 0,
+    "eth_simulateV1_event_status": "NOT_RUN",
+    "eth_simulateV1_event_profit_weth_wei": null
+  },
+  "vulnerability_detail": {
+    "code_location": "posthoc_lite_t432.py lines 374-376",
+    "behavior": "Empty return bytes 0x is unconditionally treated as successful void execution.",
+    "status": "SUCCESS",
+    "return_bytes": 0
+  },
+  "scope_distinction": {
+    "tool_intrinsic_guarantee": "NONE. Tool lacks getCode check and MIN_DEPLOYMENT_BLOCK bound; cannot distinguish empty address from void return.",
+    "producer_window_guarantee": "VALID. Current production logs were recorded after contract deployment, so TARGET had code in recent windows.",
+    "audit_verdict": "Requires level-1 tier mitigation before unbounded historical replay or generic address testing. Do not assert tool is completely safe or completely broken."
+  },
+  "proposed_mitigations_for_level_1": [
+    "Option A: Bind MIN_DEPLOYMENT_BLOCK in config, return UNKNOWN if call_block < MIN_DEPLOYMENT_BLOCK.",
+    "Option B: Add eth_getCode call when returned == \"0x\"; if code length == 0, return UNKNOWN (empty_code_at_block)."
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "audit_metadata": {
+    "task": "T438",
+    "business_task": "T436 POSTHOC-lite nonauthor audit unique same-tier retry",
+    "reviewer_model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_model_pid": 15152,
+    "process_pid_note": "actual_model_pid is read from dispatch.json (15152), not os.getpid()",
+    "native_uuid": "UNKNOWN",
+    "derived_id": "agy2-gemini-3.8-flash-high-retry2",
+    "original_author": "luna93998 (exited)",
+    "audit_round": "Tier 1 Retry 2 (nonauthor independent review)",
+    "source_r2_sha256": "f304305802cebd02181b0f72c140d993accc62475b2b93077c2917ede7e14db2"
+  },
+  "verdicts": {
+    "component_verdict": "ACCEPT",
+    "component_verdict_reason": "T432 R2 source code strictly implements all required specifications, correctly resolves root three counterexamples, passes all 20 R2 tests and 14 regression tests, maintains complete fail-closed error handling and zero-RPC offline isolation.",
+    "transaction_precondition_verdict": "BLOCKED",
+    "transaction_precondition_reason": "Real log (7105 rows) yielded 0 would_send events resulting in UNKNOWN rate (denominator=0); missing frozen_encoder_module prevents calldata reconstruction from structured fields; historical empty-code 0x behavior is guarded only by producer time window rather than tool-intrinsic bounds. Live transaction execution must remain BLOCKED."
+  },
+  "checks": {
+    "manifest_80_sha_check": {
+      "total_files": 80,
+      "matched_files": 80,
+      "mismatches": 0,
+      "result": "PASS"
+    },
+    "unit_tests_reproduction": {
+      "r2_20_tests": {
+        "ran": 20,
+        "passed": 20,
+        "failed": 0,
+        "exitcode": 0,
+        "result": "PASS"
+      },
+      "legacy_14_tests": {
+        "ran": 14,
+        "passed": 14,
+        "failed": 0,
+        "exitcode": 0,
+        "result": "PASS"
+      }
+    },
+    "real_input_inspection": {
+      "input_file": "input-nodestate-events.jsonl",
+      "total_rows": 7105,
+      "would_send_rows": 0,
+      "actual_rpc_calls": 0,
+      "claimed_success_rate": null,
+      "rate_decision": "UNKNOWN",
+      "uncertainty_note": "No selected would-send rows; rate is UNKNOWN."
+    },
+    "root_three_counterexamples_verification": {
+      "minprofit_patch_isolated_word": {
+        "verified": true,
+        "source_minprofit_wei": 20000000000000,
+        "replay_minprofit_wei": 1,
+        "prefix_and_suffix_untouched": true,
+        "legs_untouched": true
+      },
+      "three_success_three_unknown_denominator": {
+        "verified": true,
+        "would_send_n": 6,
+        "verified_success_n": 3,
+        "verified_success_rate": 0.5,
+        "delta_pp_vs_70": -20.0,
+        "decision": "FAIL"
+      },
+      "three_success_n3_retained": {
+        "verified": true,
+        "would_send_n": 3,
+        "verified_success_n": 3,
+        "verified_success_rate": 1.0,
+        "delta_pp_vs_70": 30.0,
+        "decision": "PASS",
+        "statistical_note": "Descriptive sample only, n=3; statistical confidence is not claimed."
+      },
+      "zero_denominator_handling": {
+        "verified": true,
+        "would_send_n": 0,
+        "decision": "UNKNOWN",
+        "rate": null
+      },
+      "tier_denominator_integrity": {
+        "verified": true,
+        "loss_of_denominator": false
+      }
+    },
+    "solidity_abi_and_contract_audit": {
+      "contract_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/ArbExecutorV3.sol",
+      "function_selector": "0xac832dd5",
+      "computed_selector": "0xac832dd5",
+      "selector_match": true,
+      "leg_poolkey_offset": 256,
+      "minprofit_word_index": 3,
+      "minprofit_calldata_offset": 132,
+      "address_bindings": {
+        "owner": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "target": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "weth": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+      },
+      "n_minus_one_binding": true,
+      "fail_closed_error_handling": true,
+      "eth_call_observability": "NOT_OBSERVABLE_FROM_ETH_CALL",
+      "simulate_event_context_separation": true
+    },
+    "historical_code_0x_audit": {
+      "question_file": "HISTORICAL-CODE-CONTEXT-AUDIT-QUESTION.json",
+      "can_produce_false_success": true,
+      "reproduced_in_test": true,
+      "counterexample_artifact": "HISTORICAL-EMPTY-CODE-COUNTEREXAMPLE.json",
+      "tool_intrinsic_guarantee": "NONE (lacks getCode and deployment block bound)",
+      "producer_window_guarantee": "VALID for contemporary window",
+      "proposed_mitigation_level_1": "Enforce MIN_DEPLOYMENT_BLOCK bound or add eth_getCode check on empty 0x return; do not patch locally"
+    },
+    "frozen_encoder_status": {
+      "module_present_locally": false,
+      "source_location": "AMD /data2 (rh_preexec/src/g2_calldata.rs)",
+      "local_action": "fail-closed UNKNOWN when calldata is absent, no guessing"
+    }
+  }
+}

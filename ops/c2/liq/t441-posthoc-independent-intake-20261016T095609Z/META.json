@@ -1,0 +1,11 @@
+{
+  "task": "T441",
+  "audit_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t438-posthoc-independent-retry-20261016T094037Z/evidence-20261016T093507Z",
+  "audit_pid": 15152,
+  "review_sha256": "7654f250fa86871142ce19e72296cbd218e692505b11a7c3cc41b279f1484a16",
+  "actual_output_differs_from_dispatch": true,
+  "counterexample_artifact_is": "curated mock JSON, not on-chain raw output",
+  "root_tests_exit": 1,
+  "audit_manifest_mismatch_n": 0,
+  "forbidden_scan_hits": []
+}

@@ -1,0 +1,21 @@
+Traceback (most recent call last):
+  File "<string>", line 6, in <module>
+    s=unittest.defaultTestLoader.loadTestsFromNames(['test_posthoc_lite_t432','test_posthoc_lite_v3'])
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/loader.py", line 207, in loadTestsFromNames
+    suites = [self.loadTestsFromName(name, module) for name in names]
+              ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/unittest/loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t441-posthoc-independent-intake-20261016T095609Z/root-test-copy/test_posthoc_lite_t432.py", line 3, in <module>
+    import posthoc_lite_t432 as p
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t441-posthoc-independent-intake-20261016T095609Z/root-test-copy/posthoc_lite_t432.py", line 9, in <module>
+    import urllib.request
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/urllib/request.py", line 88, in <module>
+    import http.client
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/http/client.py", line 1450, in <module>
+    import ssl
+  File "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/ssl.py", line 978, in <module>
+    class SSLSocket(socket):
+    ...<461 lines>...
+                return None
+TypeError: function() argument 'code' must be code, not str
