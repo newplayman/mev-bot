@@ -1,5 +1,5 @@
 {
-  "status": "RUNNING_FIRST_15MIN_PENDING",
+  "status": "RUNNING_FIRST15_ACCEPTED_HOURLY_MONITORING",
   "utc": "2026-10-16T06:58:02.960195+00:00",
   "task": "T340",
   "observer_pid": 2348048,
@@ -18,13 +18,18 @@
   "gaps_count": 11,
   "latest_verified_head_sample": {
     "status": "KNOWN",
-    "head": 52672201,
-    "cursor": 52672198,
-    "lag": 3,
-    "utc": "2026-10-16T06:55:50.016065+00:00"
+    "head": 52674112,
+    "cursor": 52674108,
+    "lag": 4,
+    "utc": "2026-10-16T07:59:31.501358+00:00"
   },
   "first_report_due_utc": "2026-10-16T07:07:43Z",
   "monitor_retained": 40307,
   "protected_s0": 3696337,
-  "s1_live": "OFF"
+  "s1_live": "OFF",
+  "updated_utc": "2026-10-16T08:07:06.876412+00:00",
+  "first15_evidence": "23samples/902.724s/lag2/HBage0.351691\u201311.291411/gaps11/STOP0",
+  "hourly_reporter_pid": 18235,
+  "hourly_reporter_retained": 62581,
+  "hourly_next_utc": "2026-10-16T09:00:00Z"
 }

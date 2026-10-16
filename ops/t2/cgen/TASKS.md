@@ -570,3 +570,7 @@
 - T340 [RUNNING-FIRST15-PENDING] 2026-10-16T06:58:02.960195+00:00 06:52:27四核0RPC PASS，06:52:43 observer2348048/watch2348045 start；cursor52672087/gaps11；15min monitor retained40307截止07:07:43，不自动重启；06:55:50真lag3。
 - T338 [DONE-FINAL-REVIEW2] 2026-10-16T06:58:02.960195+00:00 41618实554.81s/书面ACCEPT，3raw/源45行逐字/13exit核齐，GraphQL独立离线收口详T341，不热换。
 - T341 [DONE-OFFLINE-SCOPE-ONLY] 2026-10-16T06:58:02.960195+00:00 0a3f829c1/gen503b GraphQL原范围两审收口，组合e2b未实现，不称生产资格。
+
+- T340 [DONE-FIRST15-RECONCILED] 2026-10-16T08:07:06.876412+00:00 23样本/902.7s/lag2/HBage0.35–11.29/gap11/STOP0已核；旧helper缺exit_code漏醒，T342新兼容proof补双通知，不改旧证。
+- T342 [DONE-HOURLY-REPORTER-RUNNING] 2026-10-16T08:07:06.876412+00:00 07:59:31付费真lag4/2021块4008s/run78760CU/$0.023628/日4.1463%/总$0.028884；小时reporter18235 retained62581 next09:00，直接notify；GraphQL页UNKNOWN不编造。
+- T343 [IN-PROGRESS] 2026-10-16T08:07:06.876412+00:00 tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID16746 retained94295 900s，T308资格出处+真实CLI 0RPC trace/≤24上界待审，不生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t343-recordonly-gate-trace-t7biau94

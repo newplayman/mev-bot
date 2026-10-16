@@ -507,3 +507,6 @@ T336恢复0e2采样方法45行字节同/13exit0，GraphQL最终候选0a3f829c1�
 
 ## 2026-10-16T06:58:02.960195+00:00 T340 观察器已恢复起跑/首15min待验
 一级06:50终审后四项target0RPC全过，06:52:43 observer2348048/watch2348045用GENe2b/WATCHd356原件经ENTRY运行，新gap2185块/总11。06:55:50 paid真实head52672201/cursor52672198/lag3；S03696337不动/LIVE仍off。首15min07:07:43待根验，常驻WATCH及预算闸不变。GraphQL0a3f独审收口未合生产。
+
+## 2026-10-16T08:07:06.876412+00:00 T342/T343
+Observer2348048/WATCH2348045已稳跑约67min，实采07:59:31 lag4/0.504块s/run78760CU/$0.023628/日帽4.146%/总$0.028884，gap11/错误0。整点reporter18235(next09Z)直接送一级，GraphQL页UNKNOWN。T343 high16746汇总record-only资格+真CLI0RPC上界；24窗封存/影子未开/LIVE off。T341不热换。
