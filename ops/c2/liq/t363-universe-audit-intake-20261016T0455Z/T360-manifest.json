@@ -1,0 +1,66 @@
+{
+  "task": "T360",
+  "business_task": "T352\u5b87\u5b99R2\u6570\u636e\u9996\u8f6e\u975e\u4f5c\u8005\u72ec\u5ba1\u91cd\u8bd5",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z",
+  "author_pid": 73255,
+  "reviewer_pid": 7748,
+  "candidate_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z",
+  "candidate_universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+  "deliverables": [
+    {
+      "file": "scan_forbidden_calls.py",
+      "sha256": "c8477ce9d8b738bbc5bd4050c920f67601fb70298396a8dbb5d03b39de684fbc",
+      "size_bytes": 2568
+    },
+    {
+      "file": "forbidden_scan.json",
+      "sha256": "94df59fecad7b83f727125b75561cb7656d2601037d77b62476c397d73acde16",
+      "size_bytes": 346
+    },
+    {
+      "file": "verify_universe_independent.py",
+      "sha256": "17062cc7c2f08443c2e69f78bdac302e9f3e04b2d8bf8c20e7cfa52e723a2bf2",
+      "size_bytes": 22293
+    },
+    {
+      "file": "independent_audit.json",
+      "sha256": "95a7ff91612ce04dfe52361cfaaa3c7cc7b7ae76e8afaa9179a28331f059a783",
+      "size_bytes": 11860
+    },
+    {
+      "file": "collector_test_run/collector_v2.py",
+      "sha256": "cf725a3e07cdc659b41aaec0804278ec4074244833fcf916567bfb791fdba0eb",
+      "size_bytes": 10918
+    },
+    {
+      "file": "collector_test_run/test_collector_safety.py",
+      "sha256": "0de21bb0d63df6d228222383e8cba9457e718f74045df1db3570c4007359fb0a",
+      "size_bytes": 4785
+    },
+    {
+      "file": "collector_test_run/test_collector_safety_extended.py",
+      "sha256": "2c6e0146014be1faf41fec1a6731f84e9c8a2972e96ad1b3a5144fd5859e431a",
+      "size_bytes": 7225
+    },
+    {
+      "file": "first_sha_check.stdout",
+      "sha256": "9a41dbb982b06d54ce7d4ba29fc3ca3ec36252bc6363188294544c00d67d178a",
+      "size_bytes": 210
+    },
+    {
+      "file": "build_review_and_manifest.py",
+      "sha256": "f4ba9f3a4010b9397dc63d4ed70c975760c9f67534513953696f041358d411a8",
+      "size_bytes": 9947
+    },
+    {
+      "file": "review.json",
+      "sha256": "0da7f4ff73d944bccd0b9d1ad6a297deee6b9f6e05527b6af73a477be7976f65",
+      "size_bytes": 17496
+    },
+    {
+      "file": "REPORT.md",
+      "sha256": "f6fc35ed3c11c6b33ed9e34876c4af3ba67c04f42f398f6262eaae2fb95532a8",
+      "size_bytes": 4508
+    }
+  ]
+}

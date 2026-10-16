@@ -1,0 +1,13 @@
+{
+  "T360-manifest.json": "aceca6a41c947d0a15f643ec6ed7751ff13adcebca70b083c00e3056de3e15ab",
+  "T360-review.json": "0da7f4ff73d944bccd0b9d1ad6a297deee6b9f6e05527b6af73a477be7976f65",
+  "T360-execution.json": "f07d043f8b6e924c786bef9cdf87994d88820adf8c3a28043ca2d40832d62d2d",
+  "T360-build_review_and_manifest.py": "f4ba9f3a4010b9397dc63d4ed70c975760c9f67534513953696f041358d411a8",
+  "T360-independent_audit.json": "95a7ff91612ce04dfe52361cfaaa3c7cc7b7ae76e8afaa9179a28331f059a783",
+  "SHA256.json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "T360-worker.log": "532ff6892b9aac74fd656b9b3ed546d70fc333e98e8e2d50fc8e842ef58d4e5f",
+  "T360-verify_universe_independent.py": "17062cc7c2f08443c2e69f78bdac302e9f3e04b2d8bf8c20e7cfa52e723a2bf2",
+  "T360-REPORT.md": "f6fc35ed3c11c6b33ed9e34876c4af3ba67c04f42f398f6262eaae2fb95532a8",
+  "T360-dispatch.json": "4a08341a9ea239e818dad59c81ed6c61397eb9f1d33eeb7fc72ff2283d3971b0",
+  "ROOT-INTAKE.json": "66c34f073409eb2424c4f61c1f665c460815b17dac19d6d850d1d3ee9b5ce5fa"
+}

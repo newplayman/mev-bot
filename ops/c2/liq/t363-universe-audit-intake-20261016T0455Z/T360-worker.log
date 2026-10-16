@@ -1,0 +1,97 @@
+已完成 **T360 K1宇宙R2数据首轮非作者独审** 全部审查任务，全过程完全在离线安全模式下进行（禁用网络套接字、零外部RPC、无文件删除/覆盖，仅在本任务唯一目录追加产物）。
+
+---
+
+### 一、 执行与任务元数据
+- **任务编号**: T360 (业务T352/T349) K1宇宙R2数据首轮非作者独审 (第1档第2次/独审第1轮)
+- **作者与复核者 PID**:
+  - 作者 author `actual_pid`: **`73255`**（来源：`wt-liq-universe-quality-r2-20261016T035544Z` 盘位）
+  - 独立复核 reviewer `actual_pid`: **`7748`**（读取自 [dispatch.json](file:///Volumes/My%20Passport/Local-Migrations/codex-t2/c2liq/universe-independent-retry-20261016T043415Z/dispatch.json)）
+- **候选原件**: Mac ROOT `wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z`
+  - `universe.json` SHA256: `8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e`（首次核验 stdout 保存在 [first_sha_check.stdout](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/first_sha_check.stdout)，差值=0）
+- **禁删调用扫描**: [forbidden_scan.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/forbidden_scan.json) 扫描交付全部脚本命中=0，判定为 **`CLEAN`**。
+
+---
+
+### 二、 核心定向审查结果
+
+#### 1. 来源 Manifest 8 输入逐 SHA 与全量人口覆盖
+- **8 项输入 SHA256 计算差值全为 0**:
+  1. `k1_route_exec_rows`: `cdf34c06...`（491行 / 491 tx / 357池，差值=0）
+  2. `k1_competition_rows`: `62a7ddd2...`（203行 / 203 tx / 230池，差值=0）
+  3. `k1_exec_events`: `28937d92...`（203行 / 203 tx，差值=0）
+  4. `fastline_stage1c`: `c6506430...`（1616行 / 1616 tx / 223池，差值=0）
+  5. `fastline_stage3`: `a14984e7...`（353行 / 353 tx / 113池，差值=0）
+  6. `fastline_cand`: `30312533...`（1616项 / 1616 tx / 223池，差值=0）
+  7. `r5_exec_registry`: `3992987c...`（真实解析 56 项 / 56 tx / 62池，非硬编码，差值=0）
+  8. `v2_fee_table`: `5595032f...`（83行，静态表 SHA 差值=0）
+- **203 笔 K1 机会逐事件全 Legs 支持覆盖判定**:
+  - 全量分布: **COMPLETE = 79 笔 (38.916%)**，**PARTIAL = 114 笔 (56.158%)**，**MISSING = 10 笔 (4.926%)**，合计 203 笔（差值=0）。
+  - 逐日 COMPLETE 分布: 10-08: 19/47 (40.426%), 10-09: 5/19 (26.316%), 10-10: 14/21 (66.667%), 10-11: 8/25 (32.000%), 10-12: 7/26 (26.923%), 10-13: 5/17 (29.412%), 10-14: 21/48 (43.750%)。
+  - **3 个对照案例回指**:
+    - **COMPLETE** 对照: `0x5308678248cfa0f22f518e9526e0be0e2cf2d365e6837968a3bb3298ecda4766`（2026-10-08，2 legs 均支持：V2 fixture 0x8803... + V3 fixture 0x52e6...）。
+    - **PARTIAL** 对照: `0x12b2e88b8e0571d87179ea7f9d8544a83c7499dc878cf66ba022a46059d43501`（2026-10-09，2 legs 中 1 leg V3 0x52e6... 支持，1 leg V4 0x8366... 缺少 Initialize 证据排除）。
+    - **MISSING** 对照: `0x188df640464c00f542bc3c3fe1f8452c5d528f212a18cd72670446dbf2f7161c`（2026-10-08，2 legs 均不支持：V4 0x8366... 缺 Initialize + V2 0x002e... 工厂未验证排除）。
+
+#### 2. 请求抽核与 5 池字节级重解码
+- **独立抽核 3 批原始请求与响应**:
+  - 选取批次: **seq 20, seq 50, seq 90**（与原作者 seq 1, 61, 119 完全独立不同），每批 16 calls。
+  - 从 `requests.jsonl` 重建 JSON-RPC payload 并计算 SHA256，与磁盘 `resp/` 字节校验：
+    - seq 20: req_sha 差值=0, resp_sha 差值=0, first_call_id=305
+    - seq 50: req_sha 差值=0, resp_sha 差值=0, first_call_id=785
+    - seq 90: req_sha 差值=0, resp_sha 差值=0, first_call_id=1425
+- **5 个 Pool 独立重解码覆盖**:
+  1. **V3 fixture** (`0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca`): token0/1 match, factory match, fee_pips=100 (差值=0), tick_spacing=1 (差值=0), code 非空。
+  2. **V2 fixture 30bps** (`0x8803c117ccae7B5146297876c2A25DF135141C4d`): token0/1 match, factory `0x8bce...` match, fee_bps=30 (差值=0), code 非空。
+  3. **V3 非 fixture** (`0x0275eD9A062AfA8F68d5394FDcB6DfE76181ECC4`): token0/1 match, factory `0x1f7d...` match, fee_pips=10000 (差值=0), tick_spacing=200 (差值=0), code 非空。
+  4. **V2 0bps** (`0x4c84F2CF264D561B8441C14Ec2306e1bCeA6cfba`): token0/1 match, factory `0xc802...` match, fee_bps=0 (差值=0), code 非空。
+  5. **V2 25bps** (`0x2283688c7f3562b8e2Ba5395A41dff31c5c94fa9`): token0/1 match, factory `0xa95d...` match, fee_bps=25 (差值=0), code 非空。
+  - **安全约束**: 所有 5 池 token0 != token1 校验成立，code 长度>2 字节成立，`engine_compatible` 状态保持 UNKNOWN。
+
+#### 3. V2 费率表确权与证明层级
+- 匹配静态 `v2_fee_table.toml` (SHA `5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65`)，33 个 V2 池逐一绑定工厂原 getter：
+  - 工厂 `0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f`: 28 池 (fee_bps=30)
+  - 工厂 `0xa95da9b9fcef09a07f99444fe9304457d6ecdcca`: 1 池 (fee_bps=25)
+  - 工厂 `0xc802a440559cee8a66e2023403d34be9084a720e`: 4 池 (fee_bps=0)
+- 证明层级明确定性为 **“静态表匹配 metadata”**，0bps 工厂定性为历史字节码 K 检查与日志回放证明，非本次新链动态 RPC 证明。16 个未验证工厂池已如实排除入 `fee_unverified`。
+
+#### 4. V4 排除分类与分母核实
+- 551 个排除池中，V4 分类完全闭合（差值=0）：
+  - `missing_initialize_evidence`: **121 个**（具备 KEYT 自洽但缺链上 Initialize 证据，标为 calldata 推得）
+  - `hook_nonzero`: **368 个**
+  - `missing_pool_key`: **45 个**
+- 抽样验证原生 ETH (`currency0 = 0x0000000000000000000000000000000000000000`) 未被伪称为 WETH。
+
+#### 5. Schema 兼容性与 evidence_ref 追溯
+- **顶层 Wrapper 差异**: R2 为 `supported_pools` / `excluded_pools`，R1 为 `pools` / `excluded`，两者 key 不兼容。`SCHEMA.json` 声明了 Rust 类型映射但**未与一级 v3.1 实际 loader 实调**，建议一级显式增加版本映射适配，不改动候选与引擎。
+- **追溯性**: 抽样索引 [evidence.jsonl](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z/evidence.jsonl#L3) 第 3 行精准定位原始请求与响应，差值=0。
+
+#### 6. Collector 离线单测与安全缺口记录
+- 新建目录 [collector_test_run](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/collector_test_run) 运行测试：
+  - [test_collector_safety_extended.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/collector_test_run/test_collector_safety_extended.py): 10/10 PASS
+  - [test_collector_safety.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/collector_test_run/test_collector_safety.py): 6/6 PASS
+- **发现的安全缺口记录**:
+  1. `execute_batch` 未在本地校验批次内部是否存在重复 call id；
+  2. 若 `safe_rpc_request` 抛出网络/体积异常，`self.seq += 1` 已自增，后续重试可能导致 seq 出现 gap。
+
+---
+
+### 三、 裁决结果
+
+判据退化检测：`degeneracy_detected = False`（总候选 850 > 0，支持池 299 > 0，事件 203 > 0）。动态组装裁决如下：
+1. **注册表元数据裁决**: **`ACCEPT_REGISTRY_METADATA_ONLY_NO_CAPITAL_RELEASE`**
+2. **采集器安全性裁决**: **`ACCEPT_OFFLINE_SAFETY_AUDIT_NO_LIVE_NETWORK`**
+3. **资金放行裁决**: **`STRICT_REJECT_NO_CAPITAL_RELEASE`**（依据规则全量池 `production_eligible = false`，严格禁止放行资金）。
+
+---
+
+### 四、 本次任务交付清单
+所有产物均保存在本任务 ROOT：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z`
+- [REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/REPORT.md)（严格 40 行，<= 60 行）
+- [review.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/review.json)（如实记录 author 73255 与 reviewer PID 7748，真实命令执行历史与全源 SHA）
+- [manifest.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/manifest.json)（交付产物 SHA256 清单）
+- [independent_audit.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/independent_audit.json)（完整独立复算数据）
+- [forbidden_scan.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/forbidden_scan.json)（0 hits 禁删扫描证据）
+- [first_sha_check.stdout](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/first_sha_check.stdout)（首条真实运行的 SHA 输出）
+- [verify_universe_independent.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/verify_universe_independent.py)（独立复算脚本）
+- [test_collector_safety_extended.py](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-independent-retry-20261016T043415Z/evidence-20261016T043415Z/collector_test_run/test_collector_safety_extended.py)（扩展安全离线单测）

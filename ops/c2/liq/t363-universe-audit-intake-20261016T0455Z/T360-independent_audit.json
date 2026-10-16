@@ -1,0 +1,294 @@
+{
+  "candidate_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z",
+  "universe_sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+  "manifest_sha256": "0c1190163d87e500a9dbdc1a3031f2ecde4b06f94dcfc2ae9781dcf365b1b4eb",
+  "total_candidates": 850,
+  "supported_pools_count": 299,
+  "v3_supported_count": 266,
+  "v2_supported_count": 33,
+  "excluded_pools_count": 551,
+  "all_production_eligible_false": true,
+  "degeneracy_detected": false,
+  "conditions": {
+    "all_input_shas_match": true,
+    "r5_actual_56_not_hardcoded": true,
+    "no_duplicate_call_ids": true,
+    "batch_audits_ok": true,
+    "five_pools_redecoded_ok": true,
+    "v2_factories_bound_and_verified": true,
+    "v4_exclusions_exact": true,
+    "native_eth_not_weth": true,
+    "evidence_ref_resolved": true,
+    "all_production_eligible_false": true
+  },
+  "input_shas_diff": {
+    "k1_route_exec_rows": 0,
+    "k1_competition_rows": 0,
+    "k1_exec_events": 0,
+    "fastline_stage1c": 0,
+    "fastline_stage3": 0,
+    "fastline_cand": 0,
+    "r5_exec_registry": 0,
+    "v2_fee_table": 0
+  },
+  "r5_actual_count": 56,
+  "independent_req_resp_audits": [
+    {
+      "seq": 20,
+      "call_count": 16,
+      "first_call_id": 305,
+      "first_call_method": "eth_call",
+      "first_call_target": "0x36A1E5DF159e7B60D89852270BBF6F3d695ab8FD",
+      "recorded_req_sha256": "22b5e82aee7d15e9cc786fa40a8e2957e6f3f9ffd06d322175061e44a1b1a8ac",
+      "calculated_req_sha256": "22b5e82aee7d15e9cc786fa40a8e2957e6f3f9ffd06d322175061e44a1b1a8ac",
+      "req_sha_diff": 0,
+      "recorded_resp_sha256": "e3786d143fb71baf8f454b36c750d856ea85042391cca2827e5adf578019562d",
+      "calculated_resp_sha256": "e3786d143fb71baf8f454b36c750d856ea85042391cca2827e5adf578019562d",
+      "resp_sha_diff": 0
+    },
+    {
+      "seq": 50,
+      "call_count": 16,
+      "first_call_id": 785,
+      "first_call_method": "eth_call",
+      "first_call_target": "0x6cA02248DBaCA0649f2279947639043f7eEe10C5",
+      "recorded_req_sha256": "5f6af2c541e7eb0ee9c7a5ac815876ac3c0f90874d25ab2e670d4616942355f0",
+      "calculated_req_sha256": "5f6af2c541e7eb0ee9c7a5ac815876ac3c0f90874d25ab2e670d4616942355f0",
+      "req_sha_diff": 0,
+      "recorded_resp_sha256": "ee13df7d09bd12bd51c0356fe32231717e4fb1332e03c92646434a151a095d55",
+      "calculated_resp_sha256": "ee13df7d09bd12bd51c0356fe32231717e4fb1332e03c92646434a151a095d55",
+      "resp_sha_diff": 0
+    },
+    {
+      "seq": 90,
+      "call_count": 16,
+      "first_call_id": 1425,
+      "first_call_method": "eth_call",
+      "first_call_target": "0xE386c0143821DbAB26f3801249AA259796fF54b2",
+      "recorded_req_sha256": "8aa62740b68447d6818ce3fae06c6bbc3c133555fd6e5bd43751ef9994741502",
+      "calculated_req_sha256": "8aa62740b68447d6818ce3fae06c6bbc3c133555fd6e5bd43751ef9994741502",
+      "req_sha_diff": 0,
+      "recorded_resp_sha256": "4b7e98202ccfe5f2c81b0567a0cfa65e6914e4e7375876afd1a0798862dfe3e1",
+      "calculated_resp_sha256": "4b7e98202ccfe5f2c81b0567a0cfa65e6914e4e7375876afd1a0798862dfe3e1",
+      "resp_sha_diff": 0
+    }
+  ],
+  "five_pool_redecoding": [
+    {
+      "address": "0x52e65B17fB6E5BA00Ed806f37Afcd2DaA50271Ca",
+      "kind": "V3",
+      "description": "V3 fixture (fee=500, ts=10)",
+      "raw_token0": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+      "decoded_token0": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "token0_match": true,
+      "raw_token1": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+      "decoded_token1": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "token1_match": true,
+      "raw_factory": "0x0000000000000000000000001f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "decoded_factory": "0x1f7d7550B1b028f7571E69A784071F0205FD2EfA",
+      "factory_match": true,
+      "tokens_not_identical": true,
+      "has_bytecode": true,
+      "byte_decoding_diff": 0,
+      "raw_fee": "0x0000000000000000000000000000000000000000000000000000000000000064",
+      "decoded_fee_pips": 100,
+      "fee_pips_match": true,
+      "raw_tick_spacing": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "decoded_tick_spacing": 1,
+      "tick_spacing_match": true
+    },
+    {
+      "address": "0x8803c117ccae7B5146297876c2A25DF135141C4d",
+      "kind": "V2",
+      "description": "V2 fixture 30bps (factory 0x8bce...)",
+      "raw_token0": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+      "decoded_token0": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "token0_match": true,
+      "raw_token1": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+      "decoded_token1": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "token1_match": true,
+      "raw_factory": "0x0000000000000000000000008bceaa40b9acdfaedf85adf4ff01f5ad6517937f",
+      "decoded_factory": "0x8bcEaA40B9AcdfAedF85AdF4FF01F5Ad6517937f",
+      "factory_match": true,
+      "tokens_not_identical": true,
+      "has_bytecode": true,
+      "byte_decoding_diff": 0,
+      "assigned_fee_bps": 30,
+      "fee_proof_level": "static_table_matched_metadata"
+    },
+    {
+      "address": "0x0275eD9A062AfA8F68d5394FDcB6DfE76181ECC4",
+      "kind": "V3",
+      "description": "V3 non-fixture (fee=10000, ts=200)",
+      "raw_token0": "0x0000000000000000000000001c252b71e231269d39f78765b3ad457204561e18",
+      "decoded_token0": "0x1c252b71E231269D39F78765b3Ad457204561E18",
+      "token0_match": true,
+      "raw_token1": "0x000000000000000000000000ee5576fa1bcaa380e591d01245f406f3f384eb01",
+      "decoded_token1": "0xeE5576Fa1Bcaa380e591D01245f406f3f384eb01",
+      "token1_match": true,
+      "raw_factory": "0x0000000000000000000000001f7d7550b1b028f7571e69a784071f0205fd2efa",
+      "decoded_factory": "0x1f7d7550B1b028f7571E69A784071F0205FD2EfA",
+      "factory_match": true,
+      "tokens_not_identical": true,
+      "has_bytecode": true,
+      "byte_decoding_diff": 0,
+      "raw_fee": "0x0000000000000000000000000000000000000000000000000000000000002710",
+      "decoded_fee_pips": 10000,
+      "fee_pips_match": true,
+      "raw_tick_spacing": "0x00000000000000000000000000000000000000000000000000000000000000c8",
+      "decoded_tick_spacing": 200,
+      "tick_spacing_match": true
+    },
+    {
+      "address": "0x4c84F2CF264D561B8441C14Ec2306e1bCeA6cfba",
+      "kind": "V2",
+      "description": "V2 0bps (factory 0xc802...)",
+      "raw_token0": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+      "decoded_token0": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+      "token0_match": true,
+      "raw_token1": "0x0000000000000000000000002e8c31162b855a2ffa90f6f8634643ad6f111e18",
+      "decoded_token1": "0x2E8c31162b855A2ffa90F6F8634643Ad6F111e18",
+      "token1_match": true,
+      "raw_factory": "0x000000000000000000000000c802a440559cee8a66e2023403d34be9084a720e",
+      "decoded_factory": "0xc802A440559cEE8A66E2023403d34Be9084A720e",
+      "factory_match": true,
+      "tokens_not_identical": true,
+      "has_bytecode": true,
+      "byte_decoding_diff": 0,
+      "assigned_fee_bps": 0,
+      "fee_proof_level": "static_table_matched_metadata"
+    },
+    {
+      "address": "0x2283688c7f3562b8e2Ba5395A41dff31c5c94fa9",
+      "kind": "V2",
+      "description": "V2 25bps (factory 0xa95d...)",
+      "raw_token0": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+      "decoded_token0": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+      "token0_match": true,
+      "raw_token1": "0x000000000000000000000000ca9c78dd337a67f6e0077f65f5e9218719d30edf",
+      "decoded_token1": "0xCA9c78Dd337A67F6e0077F65F5E9218719d30eDf",
+      "token1_match": true,
+      "raw_factory": "0x000000000000000000000000a95da9b9fcef09a07f99444fe9304457d6ecdcca",
+      "decoded_factory": "0xa95DA9b9fCef09A07F99444fE9304457d6ECdccA",
+      "factory_match": true,
+      "tokens_not_identical": true,
+      "has_bytecode": true,
+      "byte_decoding_diff": 0,
+      "assigned_fee_bps": 25,
+      "fee_proof_level": "static_table_matched_metadata"
+    }
+  ],
+  "v2_fee_table_audit": {
+    "v2_fee_table_sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65",
+    "sha256_match": true,
+    "verified_factories": {
+      "0x8bceaa40b9acdfaedf85adf4ff01f5ad6517937f": 28,
+      "0xa95da9b9fcef09a07f99444fe9304457d6ecdcca": 1,
+      "0xc802a440559cee8a66e2023403d34be9084a720e": 4
+    },
+    "zero_bps_factory_bound": "0xc802a440559cee8a66e2023403d34be9084a720e",
+    "zero_bps_proof_level": "static_table_matched_metadata"
+  },
+  "v4_breakdown": {
+    "missing_initialize_evidence": 121,
+    "hook_nonzero": 368,
+    "missing_pool_key": 45,
+    "native_eth_sample": {
+      "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+      "pool_id": "0x24107d152f14a76d292123265ae3f3c71f863fc2f4ef7ba49d64e78d28ea379e",
+      "currency0": "0x0000000000000000000000000000000000000000",
+      "is_native_currency0": true,
+      "calldata_derived_only": true
+    }
+  },
+  "schema_audit": {
+    "schema_top_level_wrapper_break": true,
+    "supported_pools_key_present": true,
+    "excluded_pools_key_present": true,
+    "legacy_pools_key_present": false,
+    "v3_1_rust_mapping_declared": false,
+    "evidence_ref_sample_line": 3
+  },
+  "k1_exec_events_audit": {
+    "total_events": 203,
+    "complete_events": 79,
+    "partial_events": 114,
+    "missing_events": 10,
+    "complete_pct": 38.916,
+    "partial_pct": 56.158,
+    "missing_pct": 4.926,
+    "comparisons": [
+      {
+        "case_type": "COMPLETE",
+        "tx": "0x5308678248cfa0f22f518e9526e0be0e2cf2d365e6837968a3bb3298ecda4766",
+        "day": "2026-10-08",
+        "total_legs": 2,
+        "supported_legs": 2,
+        "legs_details": [
+          {
+            "proto": "V23",
+            "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+            "supported": true,
+            "reason": "V2 fixture 30bps supported"
+          },
+          {
+            "proto": "V23",
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "supported": true,
+            "reason": "V3 fixture 500pips supported"
+          }
+        ],
+        "status": "COMPLETE"
+      },
+      {
+        "case_type": "PARTIAL",
+        "tx": "0x12b2e88b8e0571d87179ea7f9d8544a83c7499dc878cf66ba022a46059d43501",
+        "day": "2026-10-09",
+        "total_legs": 2,
+        "supported_legs": 1,
+        "legs_details": [
+          {
+            "proto": "V23",
+            "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "supported": true,
+            "reason": "V3 supported"
+          },
+          {
+            "proto": "V4",
+            "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "supported": false,
+            "reason": "V4 pending on-chain Initialize proof"
+          }
+        ],
+        "status": "PARTIAL"
+      },
+      {
+        "case_type": "MISSING",
+        "tx": "0x188df640464c00f542bc3c3fe1f8452c5d528f212a18cd72670446dbf2f7161c",
+        "day": "2026-10-08",
+        "total_legs": 2,
+        "supported_legs": 0,
+        "legs_details": [
+          {
+            "proto": "V4",
+            "pool": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "supported": false,
+            "reason": "V4 missing initialize evidence"
+          },
+          {
+            "proto": "V23",
+            "pool": "0x002ec9782d70f4e79396c58964d4691ca648fb49",
+            "supported": false,
+            "reason": "V2 factory 0x002e... unverified fee"
+          }
+        ],
+        "status": "MISSING"
+      }
+    ]
+  },
+  "verdicts": {
+    "registry_metadata": "ACCEPT_REGISTRY_METADATA_ONLY_NO_CAPITAL_RELEASE",
+    "collector_safety": "ACCEPT_OFFLINE_SAFETY_AUDIT_NO_LIVE_NETWORK",
+    "capital_release": "STRICT_REJECT_NO_CAPITAL_RELEASE"
+  }
+}
