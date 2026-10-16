@@ -9,3 +9,5 @@
 - 问题2建议A：当前仅持单触发者round时，19个多distinct聚合器市场保持UNKNOWN；11个单distinct只是结构可覆盖，缺真实同B日志/仓位/epoch/unsigned，当前30/30均UNKNOWN。跨市场29为缺证出现次数，非29个唯一RPC；冷配置10+4K+3V无推导不采、K-1不冒称普适物理请求下界。
 - root原件 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t305-root-semantic-6d39d_ci（ROOT-FACT-ACCEPTANCE/ROOT-RAW-BINDINGS/ROOT.stdout/ROOT.exit；worker生成原报告内模型判词不作裁据）。
 - 0RPC/SSH/paid/key/生产；不给t2启用/不开批指令。下一准备unsigned provider精确缺口及用户t2写码原文草案交一级，不实施钱码。
+
+T307一级裁定更新：问题1全局单常量重复绑定语义接受/不改码，已落映射表；问题2按19多feed UNKNOWN、11单feed补当前全证执行。旧“待属主确认”由此收敛，不重复升级。unsigned provider草案待一级审/晨间本人原文。

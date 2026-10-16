@@ -490,3 +490,5 @@
 - T305 [ESCALATE-RAW-FACTS-ACCEPT-OWNER-SEMANTICS] 2026-10-16T03:20:20.871970+00:00 T304实600.7s只脚本未运行；root机械syntax新路径/禁网络护栏/418raw绑定实exit0，三scale10^16/10^24/10^6，30市场distinctfeed1/2/3=11/9/10。冷成本公式/29RPC误解拒，不再泛化单feed为当前准入。两属主确认建议A，0RPC/key/生产。
 
 - T306 [IN-PROGRESS-UNSIGNED-PROVIDER-SCOPE-DRAFT] 2026-10-16T03:21:57.306946+00:00 v3档1/model=gemini-3.8-flash/effort=high/文稿第1次；50193/retained19024/600s双wake。只来源事实+gen/t2范围+用户t2只写码草案，不实施钱码，0RPC/生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t306-unsigned-provider-scope-zzugxapz。
+
+- T307 [DONE-PRIMARY-SCALE-SEMANTIC-ACCEPT] 2026-10-16T03:23:45.019856+00:00 一级裁定已落六槽SCHEME-A-FIELD-MAPPING：官方单常量重复绑定/禁独立乘数；未来运算先改约定，不改码。19多feed UNKNOWN/11单feed补当前全证，当前30UNKNOWN；T30650193继续仅scope草案待一级审/晨间本人原文。

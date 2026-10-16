@@ -73,3 +73,5 @@ T301：fix4=0e2fcae2ca8e8950ae45a667fb2a683fa812492d新B首审离线收口：固
 T303：0e2 fix4两可移植历史组件已收口，各346库存/20源287原证/7本包导入/30历史通过，checker5f6a09b5仅metadata变更、AST同行为。两seal及固定命令在rootT303新原件；旧包DEPLOY-DRAFT/READINESS文案不用于生产。隔离pins篡改只使pins失败/registry30仍过，0RPC。新机当前完整全路径、freshness/epoch、scale多槽/多feed证据/unsigned provider仍阻断。
 
 T305：T304超时只脚本，root机械运行后原件事实收：30市场12proxy/12aggregator/59非零槽；distinct聚合器1/2/3=11/9/10，19市场缺其它round、29为跨市场缺证出现非唯一RPC。三scale原raw10^16/10^24/10^6，t2源码对六槽scale仅正整数/一致性，不参与乘除；待属主确认重复全局标记语义。当前30/30仍UNKNOWN，11结构可表达不等可发送；无来源冷成本公式不采。0RPC，下一unsigned provider用户写码scope草案，不动生产。
+
+T307一级T305裁定：scale语义项已接受并收敛，不再列未决；映射表SCHEME-A-FIELD-MAPPING-CN.md明确官方单常量重复绑定/禁独立乘数，未来t2运算前须改约定。19多feed UNKNOWN/11单feed补当前全证再判，30当前资格未过。unsigned provider草案T306交一级审后并入晨间用户在t2-c112本人原文；不代批不执行，其余运行前置保留。

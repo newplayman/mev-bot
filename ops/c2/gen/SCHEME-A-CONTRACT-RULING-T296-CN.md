@@ -5,3 +5,5 @@ B：t2消费平坦形状，但全部原证要求不减；需用户在t2写码授
 请一级裁A/B及bridge范围；原B独审两轮已部分收口不第三派，0RPC/生产；实际负例/字段来源与原件见REPORT-T296。
 
 一级已裁A：同分支sonnet原作者fix4负责，75min，gen三文件+三测试、不改t2/sender/continuous；完整真实consumer接受+负例。c2不另派；新SHA待交。
+
+T307约定补充：一级本轮采纳单SCALE_FACTOR向四feed/两vault重复绑定的标记语义，禁作独立乘数；详细字段见SCHEME-A-FIELD-MAPPING-CN.md。此为文档约定、不扩gen或t2业务改动，当前准入仍未PASS。
