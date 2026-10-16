@@ -1,0 +1,13 @@
+test_no_network_api_used_by_suite (__main__.T659) ... ok
+test_proposal_is_draft_and_no_ssh_is_invoked (__main__.T659) ... ok
+test_real_staged_formal_preflight_without_fixture_env_and_with_socket_block (__main__.T659) ... ok
+test_real_transport_then_real_stage_all_29_byte_identical (__main__.T659) ... ok
+test_stage_rejects_link_traversal_absolute_duplicate_missing_sha_and_byte (__main__.T659) ... ok
+test_transport_and_stage_destination_reuse_refused_unchanged (__main__.T659) ... ok
+test_transport_rejects_invalid_member_classes_and_keeps_destination_absent (__main__.T659) ... ok
+test_transport_rejects_member_sha_and_byte_mismatches (__main__.T659) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.087s
+
+OK

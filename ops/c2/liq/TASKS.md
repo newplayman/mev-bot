@@ -3030,3 +3030,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T662 | T657等效方案获准待既有独审，T659已起仅自然收增量 | T1K裁决归档；不重复审/派 | 20261016T235147Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t662-t657-equivalent-scheme-review-t659-inflight-20261016T235147Z；0远程/RPC |
 
 | T663 | 已批T657 step1+2各一次rc0；29SHA全同/carry未变；0RPC | 精确argv执行与只读收尾 | 20261016T235557Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t663-t657-approved-zero-rpc-stage-preflight-once-20261016T235548Z；不含step3/4/余5许可 |
+
+| T664 | T659备选增量收档：5现存SHA0差/3original缺，非stageACCEPT | 根保全不重复派审 | 20261016T2359Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t664-t659-unselected-two-helper-increment-archive-20261016T235645Z；实际采用T657/T663 |

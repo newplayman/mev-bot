@@ -1,0 +1,42 @@
+[
+  {
+    "bytes": 5286,
+    "path": "transport_stdin.py",
+    "sha256": "c52ddf14dbf903af0ecda025229a846636f0af586c761f29ae49aa37cd53e281"
+  },
+  {
+    "bytes": 6587,
+    "path": "stage_payload.py",
+    "sha256": "22ce2b184da9b885525e8909b7e3f0c7dbaaabd86e7fe473c2b2195da5524670"
+  },
+  {
+    "bytes": 11032,
+    "path": "test_t659.py",
+    "sha256": "4eb4d10c51e9ab8db13b0e4c8c749a522fba42b6f458af75b5ff3b82c5051d2a"
+  },
+  {
+    "bytes": 71680,
+    "path": "transport-package.tar",
+    "sha256": "1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55"
+  },
+  {
+    "bytes": 62310,
+    "path": "package.tar.gz",
+    "sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6"
+  },
+  {
+    "bytes": 5626,
+    "path": "originals/transport_stdin.py",
+    "sha256": "06ef7a1f72045c23f16ac108a14c172fc4239d9469f8e5218dfc6fcc8bfd8e27"
+  },
+  {
+    "bytes": 7170,
+    "path": "originals/stage_payload.py",
+    "sha256": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3"
+  },
+  {
+    "bytes": 15641,
+    "path": "originals/test_t628.py",
+    "sha256": "dfb2527d5c7165be44a1e8f37f90fa12cbad9fa82ad5ce94dded958ccddeee6e"
+  }
+]

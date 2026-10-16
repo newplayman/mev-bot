@@ -1,0 +1,63 @@
+{
+  "all_commands_executable_form_but_prohibited_this_turn": true,
+  "preflight": {
+    "argv": [
+      "env",
+      "-u",
+      "T653_FIXTURE_ROOT",
+      "/usr/bin/python3",
+      "-B",
+      "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+      "--preflight"
+    ],
+    "cwd": "/",
+    "shell": "cd / && env -u T653_FIXTURE_ROOT /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py --preflight"
+  },
+  "run": {
+    "argv": [
+      "env",
+      "-u",
+      "T653_FIXTURE_ROOT",
+      "/usr/bin/python3",
+      "-B",
+      "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+      "--run",
+      "--approval-sha256",
+      "<T1_EXTERNAL_APPROVAL_FILE_SHA256_NOT_ISSUED>"
+    ],
+    "cwd": "/",
+    "executable_now": false,
+    "shell": "cd / && env -u T653_FIXTURE_ROOT /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py --run --approval-sha256 <T1_EXTERNAL_APPROVAL_FILE_SHA256_NOT_ISSUED>"
+  },
+  "stage": {
+    "argv": [
+      "/usr/bin/python3",
+      "-B",
+      "/data2/liq-t659-helpers-20261016T234719Z/stage_payload.py",
+      "--stage-reviewed-tar",
+      "/data2/liq-t659-helpers-20261016T234719Z/package.tar.gz"
+    ],
+    "cwd": "/",
+    "shell": "cd / && /usr/bin/python3 -B /data2/liq-t659-helpers-20261016T234719Z/stage_payload.py --stage-reviewed-tar /data2/liq-t659-helpers-20261016T234719Z/package.tar.gz"
+  },
+  "status": "DRAFT_NOT_APPROVED_NOT_EXECUTED",
+  "transport": {
+    "argv": [
+      "/usr/bin/ssh",
+      "-T",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ConnectionAttempts=1",
+      "-o",
+      "ConnectTimeout=10",
+      "d3-111-claude",
+      "exec /usr/bin/python3 -c 'import hashlib,io,json,os,stat,sys,tarfile\nD='\"'\"'/data2/liq-t659-helpers-20261016T234719Z'\"'\"'\nA=json.loads('\"'\"'{\"package.tar.gz\":{\"bytes\":62310,\"sha256\":\"225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6\"},\"stage_payload.py\":{\"bytes\":6587,\"sha256\":\"22ce2b184da9b885525e8909b7e3f0c7dbaaabd86e7fe473c2b2195da5524670\"}}'\"'\"')\nH='\"'\"'1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55'\"'\"'; N=71680\ndef stop(s): raise SystemExit(\"STOP:\"+s)\ndef sha(b): return hashlib.sha256(b).hexdigest()\nb=sys.stdin.buffer.read(N+1)\nif len(b)!=N or sha(b)!=H: stop(\"transport_archive_size_or_sha\")\ntry: t=tarfile.open(fileobj=io.BytesIO(b),mode=\"r:\")\nexcept Exception: stop(\"transport_tar_invalid\")\nwith t:\n ms=t.getmembers(); names=set(); contents={}\n for m in ms:\n  if not m.isfile() or m.name not in A or m.name in names or \"/\" in m.name or \"\\\\\" in m.name or m.name in (\".\",\"..\") or m.name.startswith(\"/\"): stop(\"transport_member_type_path_or_allowlist\")\n  names.add(m.name); z=t.extractfile(m).read(A[m.name][\"bytes\"]+1)\n  if len(z)!=A[m.name][\"bytes\"] or m.size!=len(z) or sha(z)!=A[m.name][\"sha256\"]: stop(\"transport_member_sha_or_size:\"+m.name)\n  contents[m.name]=z\n if names!=set(A): stop(\"transport_member_set\")\nif os.path.islink(\"/data2\") or not os.path.isdir(\"/data2\"): stop(\"data2_parent_invalid\")\nif os.path.lexists(D): stop(\"transport_destination_exists\")\nos.mkdir(D,0o700)\ndfd=os.open(D,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW); os.fchmod(dfd,0o700)\nif stat.S_IMODE(os.fstat(dfd).st_mode)!=0o700: stop(\"transport_directory_mode\")\nfor n,z in contents.items():\n p=os.path.join(D,n); fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600); os.fchmod(fd,0o600)\n with os.fdopen(fd,\"wb\") as f: f.write(z); f.flush(); os.fsync(f.fileno())\nos.fsync(dfd); os.close(dfd)\nprint(json.dumps({\"status\":\"transported_only\",\"members\":len(A),\"destination\":D},sort_keys=True))\n'"
+    ],
+    "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/evidence",
+    "shell": "cd '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/evidence' && /usr/bin/ssh -T -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 d3-111-claude 'exec /usr/bin/python3 -c '\"'\"'import hashlib,io,json,os,stat,sys,tarfile\nD='\"'\"'\"'\"'\"'\"'\"'\"'/data2/liq-t659-helpers-20261016T234719Z'\"'\"'\"'\"'\"'\"'\"'\"'\nA=json.loads('\"'\"'\"'\"'\"'\"'\"'\"'{\"package.tar.gz\":{\"bytes\":62310,\"sha256\":\"225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6\"},\"stage_payload.py\":{\"bytes\":6587,\"sha256\":\"22ce2b184da9b885525e8909b7e3f0c7dbaaabd86e7fe473c2b2195da5524670\"}}'\"'\"'\"'\"'\"'\"'\"'\"')\nH='\"'\"'\"'\"'\"'\"'\"'\"'1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55'\"'\"'\"'\"'\"'\"'\"'\"'; N=71680\ndef stop(s): raise SystemExit(\"STOP:\"+s)\ndef sha(b): return hashlib.sha256(b).hexdigest()\nb=sys.stdin.buffer.read(N+1)\nif len(b)!=N or sha(b)!=H: stop(\"transport_archive_size_or_sha\")\ntry: t=tarfile.open(fileobj=io.BytesIO(b),mode=\"r:\")\nexcept Exception: stop(\"transport_tar_invalid\")\nwith t:\n ms=t.getmembers(); names=set(); contents={}\n for m in ms:\n  if not m.isfile() or m.name not in A or m.name in names or \"/\" in m.name or \"\\\\\" in m.name or m.name in (\".\",\"..\") or m.name.startswith(\"/\"): stop(\"transport_member_type_path_or_allowlist\")\n  names.add(m.name); z=t.extractfile(m).read(A[m.name][\"bytes\"]+1)\n  if len(z)!=A[m.name][\"bytes\"] or m.size!=len(z) or sha(z)!=A[m.name][\"sha256\"]: stop(\"transport_member_sha_or_size:\"+m.name)\n  contents[m.name]=z\n if names!=set(A): stop(\"transport_member_set\")\nif os.path.islink(\"/data2\") or not os.path.isdir(\"/data2\"): stop(\"data2_parent_invalid\")\nif os.path.lexists(D): stop(\"transport_destination_exists\")\nos.mkdir(D,0o700)\ndfd=os.open(D,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW); os.fchmod(dfd,0o700)\nif stat.S_IMODE(os.fstat(dfd).st_mode)!=0o700: stop(\"transport_directory_mode\")\nfor n,z in contents.items():\n p=os.path.join(D,n); fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600); os.fchmod(fd,0o600)\n with os.fdopen(fd,\"wb\") as f: f.write(z); f.flush(); os.fsync(f.fileno())\nos.fsync(dfd); os.close(dfd)\nprint(json.dumps({\"status\":\"transported_only\",\"members\":len(A),\"destination\":D},sort_keys=True))\n'\"'\"'' < '/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/evidence/transport-package.tar'",
+    "stdin_bytes": 71680,
+    "stdin_file": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/evidence/transport-package.tar",
+    "stdin_sha256": "1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55"
+  }
+}

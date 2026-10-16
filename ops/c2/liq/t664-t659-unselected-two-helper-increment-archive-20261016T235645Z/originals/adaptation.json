@@ -1,0 +1,14 @@
+{
+  "new_stage_sha256": "22ce2b184da9b885525e8909b7e3f0c7dbaaabd86e7fe473c2b2195da5524670",
+  "new_transport_sha256": "c52ddf14dbf903af0ecda025229a846636f0af586c761f29ae49aa37cd53e281",
+  "original_stage_sha256": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3",
+  "original_transport_sha256": "06ef7a1f72045c23f16ac108a14c172fc4239d9469f8e5218dfc6fcc8bfd8e27",
+  "package_bytes": 62310,
+  "package_members": 29,
+  "package_sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6",
+  "stage_destination": "/data2/liq-t640-prepared-20261016T225217Z",
+  "tar_mode_delta": "stage r: -> r:gz only; transport outer archive remains uncompressed tar",
+  "transport_destination": "/data2/liq-t659-helpers-20261016T234719Z",
+  "transport_package_bytes": 71680,
+  "transport_package_sha256": "1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55"
+}

@@ -1,0 +1,21 @@
+{
+  "task": "T664",
+  "status": "UNSELECTED_ALTERNATIVE_INCREMENT_ARCHIVED_NOT_REVIEWED_FOR_STAGE",
+  "existing_checks": 5,
+  "sha_errors": [],
+  "manifest_missing_original_paths": [
+    "originals/transport_stdin.py",
+    "originals/stage_payload.py",
+    "originals/test_t628.py"
+  ],
+  "author_rc": {
+    "test_t659.rc": "0\n",
+    "preflight-no-fixture.rc": "0\n",
+    "transport-proposal.rc": "0\n"
+  },
+  "no_independent_review_or_stage_acceptance": true,
+  "no_duplicate_review_spawned": true,
+  "chosen_authorized_path": "T657/T663",
+  "author_reported_discipline_issue": "Author reports 8KB /tmp/t659_make.py outside external TMPDIR; retained no deletion",
+  "no_remote_actions_for_T659": true
+}

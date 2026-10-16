@@ -1,0 +1,13 @@
+[DONE] T659 — 两 helper 本地适配与离线验收完成；远程 transport/stage/run 均未执行，稿件未批准。
+
+- OUT：`/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/evidence`；TMPDIR 在同批次外置盘路径。
+- 修改物仅三份代码：`transport_stdin.py`、`stage_payload.py`、`test_t659.py`。原 T628 helpers/test SHA：transport `06ef7a1f72045c23f16ac108a14c172fc4239d9469f8e5218dfc6fcc8bfd8e27`、stage `e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3`、test `dfb2527d5c7165be44a1e8f37f90fa12cbad9fa82ad5ce94dded958ccddeee6e`。
+- 新 SHA：transport `c52ddf14dbf903af0ecda025229a846636f0af586c761f29ae49aa37cd53e281`；stage `22ce2b184da9b885525e8909b7e3f0c7dbaaabd86e7fe473c2b2195da5524670`；test `4eb4d10c51e9ab8db13b0e4c8c749a522fba42b6f458af75b5ff3b82c5051d2a`。逐文件字节/哈希见 `checksums.json`；最小 diff 见 `helper-adaptation.diff`。
+- 适配限于固定包/路径/SHA/bytes/成员 allowlist；stage 另显式要求 `package/` 前缀、校验后去前缀映射到根，避免额外 package 层。唯一格式变更：stage tar 打开从 `r:` 改 `r:gz`；transport 外层仍为未压缩 tar。拒覆盖、链接/路径/类型/集合/哈希/大小拒绝与失败留部分沿用 T628 框架。
+- 原 T655 `package.tar.gz` 62310 B，SHA `225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6`；OUT 副本逐字节相同。29 项均为 regular；完整 29 成员 SHA/bytes 在 `package-members-manifest.json`，包内自排除 28 项 manifest 与重算值逐项一致。T653 三源/旧 INDEX/6313 与用户给定基线相符，包内 approval `approved=false`；未改包或重打包。
+- 新 transport stdin tar：71680 B，SHA `1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55`；仅 `stage_payload.py` 与完整 `package.tar.gz` 两成员，SHA 在 `transport-members.json`。helper 固定落 `/data2/liq-t659-helpers-20261016T234719Z`；stage 固定写 `/data2/liq-t640-prepared-20261016T225217Z`，直接映射 29 项到根。两处已存在均拒绝，不覆盖。
+- 专项命令：`/usr/bin/python3 -B "$OUT/test_t659.py"`（cwd 任意；`OUT` 为本报告目录）。8 tests，rc=0；stdout `test_t659.stdout`（空），stderr `test_t659.stderr`（8 项全 ok），rc 文件 `test_t659.rc`。
+- 真实新 stage 中 `remaining5_reader.py` 原 `--preflight` 入口已本地隔离运行；`T653_FIXTURE_ROOT` 未设置，未改正式源码路径，socket 拦截 0 次。原始 stdout/stderr/rc：`preflight-no-fixture.stdout`、`.stderr`、`.rc`。结果 `PREPARED_OFFLINE_ONLY_APPROVAL_REQUIRED`、5 requests、55 carry rows、27 attempts、网络 false，carry SHA/tail 为 `aa312fc2…` / `783ab207…`；原 reader SHA 前缀 `1d8b05be`。
+- 待审完整 transport/stage/preflight/run argv、cwd、stdin 文件与 SHA 在 `DRAFT-NOT-APPROVED-COMMANDS.txt` 和 `.json`。run SHA 仍是未签发 T1 外部整文件 SHA 占位。仅运行了离线 `--proposal` 打印草案；未运行 SSH、正式 stage、正式 preflight 命令或 `--run`，未创建 `approved=true`、approval、正式 stage/output 路径。
+- 远端现状按用户指明的 T1K 23:43Z 只读核验记录引用：stage/output/approval 不存在，carry 55 行 / 27 attempt / `aa312fc2`；本轮未重核、未 SSH。helper 目录未来如已存在须拒绝；需另批次待根核验 helper/transport/argv 后再议。
+- 未修改仓库、git、TASKS、collector、三源、request、carry/lock/proof。执行中误将一次性生成脚本写入 `/tmp/t659_make.py`（约 8 KB）；未含密钥，依“不删除文件”硬线保留。后续交付文件均在指定 OUT/TMPDIR。

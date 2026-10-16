@@ -1,0 +1,7 @@
+{
+  "T653_FIXTURE_ROOT_present": false,
+  "entry": "runpy.run_path(staged remaining5_reader.py, run_name=__main__), argv=[staged_path,--preflight]",
+  "socket_attempts": 0,
+  "source_bytes_sha256": "1d8b05be4fb1f71f637808c062b8d49ab30d3354d7e48b8346796643513809ee",
+  "stage_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z/tmp/t659-dkn9vq3n/data2/stage-new"
+}

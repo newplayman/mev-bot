@@ -1,0 +1,16 @@
+{
+  "members": [
+    {
+      "bytes": 6587,
+      "path": "stage_payload.py",
+      "sha256": "22ce2b184da9b885525e8909b7e3f0c7dbaaabd86e7fe473c2b2195da5524670"
+    },
+    {
+      "bytes": 62310,
+      "path": "package.tar.gz",
+      "sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6"
+    }
+  ],
+  "transport_archive_bytes": 71680,
+  "transport_archive_sha256": "1d4efcbde619e584c352d142b0ff9533fd74203edf8d1d650405a1adb1f53b55"
+}
