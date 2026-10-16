@@ -552,3 +552,6 @@
 
 - T330 [PARTIAL-SOURCE-RAW-ACCEPTED] 2026-10-16T06:20:14.007965+00:00 89657实际901.52s超时但commit586e587e6/5raw齐；gen e2b04930 +3/-1/19源不变；报告diff0错/重复覆盖产物不采，后独审不覆盖原证。
 - T333 [IN-PROGRESS] 2026-10-16T06:20:14.007965+00:00 shared-read非作者tier1/agy2/gemini-3.8-flash/effort high/attempt1，PID10629 retained99233 900s；≥3raw/20SHA/正确diff/新OUT固定5项/0RPC，不生产。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t333-shared-read-independent-pxs78o78
+
+- T332 [PARTIAL-DELIVERED-REVIEW-PENDING] 2026-10-16T06:24:43.801034+00:00 93705实1201.42s截止TERM，但4ef778e2f源码2文件+子目录13/13原证齐。scope_verify_samples收紧变化交独审，不当零交付，不混T330。
+- T334 [IN-PROGRESS] 2026-10-16T06:24:43.801034+00:00 非作者tier1/agy2/gemini-3.8-flash/effort high/attempt1，PID16924 retained17471 900s，审4ef/≥3raw/0RPC/无源变更。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t334-graphql-independent-tc51v9r6
