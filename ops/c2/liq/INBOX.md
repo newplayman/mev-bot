@@ -1344,3 +1344,14 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
   然后 R4 sender 的 require_current_native_daily_proof(10/17) 才能通过。
 - **授权原文 R2 → R3（必改，不改交用户会卡）**：第 4 条改为显式授权"一次性 10/16 补缺 daily_proof（前驱 genesis 60ad5b4d…，冻结 8a1a4523 生成，经 apply_daily_proof 持锁追加一次）+ 自 2026-10-17 起每个 UTC 日一次当日 daily_proof"；其余不变。
 - **现在就做（只离线，不写生产）**：在真实 11 行副本 b1a09072 上用冻结 rebuild + apply_daily_proof 演练 (a)(b)，并用 R4 sender 的 require_current_native_daily_proof 以 10/17 做检查，三步都要 PASS；任一不过立即报一级，**不改冻结程序**。60ad 的 proof 源文件（proof_source_sha256 f16c9599…）须找到原件并核 SHA。
+
+## 2026-10-16T16:52Z 用户本人决定（T1J 转录原话）+ T1J 裁 T534
+
+**用户原话**："同意：最小 sender R4 按冻结 evaluate() 的规则记账——每笔签前要求链上 nonce latest=pending=账本 next_nonce，账本完整 hash 链即记账源，不需要每日 daily_proof；删除 require_current_native_daily_proof，授权原文第4条同步改为 nonce 一致记账、不追加 daily_proof。其余资金闸不变。"
+
+- 背景：冻结 rebuild 8a1a4523 只产出已结束日链（10/15 closed = ab33），genesis 绑的是 current-day 60ad，apply_daily_proof 要求 previous = 60ad → 冻结程序产不出可追加的 daily_proof。冻结 evaluate()（native 62241a8a）：链上 latest = pending = 账本 next_nonce 时，hash 链即记账源，不用 daily_proof；今日冒烟即按此通过。
+- **执行**：
+  1. **R4 窄修**：删 require_current_native_daily_proof（锁前、锁内两处），改为与冻结 evaluate() 等价：链上 latest == pending == native _load().next_nonce，不等即 GateFailure，不做 proof 桥接。day / envelope / rollback 累计取 native _load()，加上扩展账本 arb 事件。测试：真实 11 行副本 + nonce 320 → PASS；nonce 321 或 latest ≠ pending → 拒。**其余资金闸一律不变**（单笔 / 日 / 累计 / 底线、minProfit 地板、300 ms 时效、STOP、单次提交、回执与熔断）。
+  2. **授权原文 R4**：第 4 条整条改为"以生产账本完整 hash 链为记账源；每笔签前链上 nonce latest = pending = 账本 next_nonce，不一致即停；本轮不追加任何 daily_proof"。其余文字不变。
+  3. T527 / T534 proof 备料停在安全点，保全原件；00Z 无 proof 动作。
+- 关键路径更新：实时 calldata 通道（v3.1e 最小项）+ R4（含本修）非作者独审 + T1J 完整 A 审 + 实盘 readonly + POSTHOC 20 条 ≥14 + 授权 R4 终审 → 用户贴。
