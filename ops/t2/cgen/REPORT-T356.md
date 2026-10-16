@@ -1,0 +1,14 @@
+[DONE] T356 可续算统计包与首版表收口；仅研究证据，不是节点或真钱放行
+- 2026-10-16T11:36:37.454628+00:00，T355 luna20785实际exit0/412.719s/无超时，双通知0/0。author v3交件完整，145项SHA逐项根核全同；只在OUT写交件，业务WT未改(下列原件复核)，无生产操作。
+- 根审diff：只收三项校验/输出窄修及报告动态描述；费用/UTC桶/去重/分位数/税清单/6h阈值不改。新增run绑定/非dict及缺pool/token转UNKNOWN；移除allow flag，所有写产物x/xb。
+- root在独立新路径机械改1句报告：固定“覆盖不足6h”→动态all_exposure/is_6h_reached；纯文案，不改任何数字计算。原author脚本/表/145项均保留未覆盖。最终script SHA5ab8dd0b3784ada2ebd59752e1f3df84d3152701a896666576762fcac28f407a，SOURCE-PINS与1行patch可查。
+- 同最终SHA实跑driver exit0/stderr0，11真实CLI边界全部符合预期：11Z/跨日、零WS、缺gas/safety、重复、负时差、SHA篡改拒、manifest漏文件拒、缺run/foreign拒、非空out拒且sentinel SHA不变、坏腿3/3 UNKNOWN。
+- 另外核跨日(>6h)输出无“覆盖不足6h”伪事实、实际is_6h_reached=True。没有使用allow/覆盖/删除任何旧原件，output每次mkdtemp+排他写。
+- 原60.5MB快照真实CLI也在该driver完整重跑exit0：09:59:07.702–10:54:36.264/3328.562s；6条TRANSFER_SCREEN观察零税would-send均正估净，总gross709730618614032−gas81892645394000−safety70973061861401=net556864911358631wei=0.000556864911358631ETH，差0。
+- 搜索截断5358/8287=64.6555%；deadline5352，WS所在搜索截断5/6。零源fullexec明确EMPTY且无证率UNKNOWN。单位gas是REVM×1.3估算，不称上链gas/实收；USD/额外未证费用UNKNOWN。
+- Headlag32828同hashPAIRED，差分0错，node较早32710/32828=99.64055%，head−feed p50=-221766ns；760UNKNOWN。只代表本机两流到达差，非官方排序器/块高优势或可盈利证明。
+- ≥3真正原字段出处在root新driver raw-spot-checks（净与税join行715、搜索分母行1、head差分行5），与T352根独立raw重算一致，不拿SHA元数据替代事实。
+- §5.5：当前<6h，计数≥3仅观察进度且截断仍>50%；20笔真实尝试/上链落位UNKNOWN。10/19最终节点留关延期，绝不从6条估净外推真实日收益；日化率仅诊断，不是24h实测。
+- 可续算脚本/README+首版小时表/headlag表入口：ops/c2/gen/rh-node-decision-T356-20261016/README.md；实际最终全输出=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t356-hourly-accepted-o7jzocdi/engine/run-f74r_xni/raw-positive-fivvvj6y/cli-output-5h36ce7p。
+- root验收OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t356-hourly-accepted-o7jzocdi，ROOT-ACCEPTANCE/ROOT-DRIVER.stdout/stderr/exit与SOURCE-PINS齐。仅同run095907Z+原tax c6e可续算，新run必须另包不能混。
+- 本任务原始取证仅只读SSH；本轮纯本地，0 RPC/API/key/生产写/启停，不碰~/rh或节点；Base仍冻结。没有派新执行器，当前本线执行器0。
