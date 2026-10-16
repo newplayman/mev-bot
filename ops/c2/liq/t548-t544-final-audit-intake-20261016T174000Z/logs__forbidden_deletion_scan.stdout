@@ -1,0 +1,6 @@
+=== 开始执行 AST 禁删扫描 ===
+  [PASS] 扫描清洁: scan_forbidden_calls.py
+  [PASS] 扫描清洁: test_collector_and_safety_counterexamples.py
+  [PASS] 扫描清洁: verify_population.py
+  [PASS] 扫描清洁: verify_replays_and_raw.py
+=== 禁删扫描结束，违规数量: 0 ===

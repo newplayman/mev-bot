@@ -1,0 +1,6 @@
+--- [TEST 4] 受审 BudgetGate: carry 继承与 25000 逻辑 RPC 硬顶 ---
+  [PASS] 受审 BudgetGate 成功拦截超限 RPC: logical RPC cap reached
+  [PASS] 受审 BudgetGate 成功拒绝超限初始 carry: carry already exceeds cap
+  [PASS] 受审 BudgetGate 成功拒绝负数预算: negative carry
+--- [TEST 5] 受审 BudgetGate: 256 MiB 全局总字节硬顶 ---
+  [PASS] 受审 BudgetGate 成功拦截超过 256 MiB 总流量: total byte cap reached

@@ -1,0 +1,82 @@
+{
+  "bridge_expected_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+  "bridge_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+  "native_fixture": {
+    "expected_sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a",
+    "match": true,
+    "sha256": "b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a"
+  },
+  "no_frozen_pin_edits": true,
+  "results": [
+    {
+      "actual_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "expected_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "match": true,
+      "path": "src/base/early_smoke.py"
+    },
+    {
+      "actual_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "expected_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "match": true,
+      "path": "src/base/native_wei.py"
+    },
+    {
+      "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "match": true,
+      "path": "src/base/r2_sender.py"
+    },
+    {
+      "actual_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "match": true,
+      "path": "src/create_entrypoint.py"
+    },
+    {
+      "actual_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "expected_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "match": true,
+      "path": "src/frozen_bridge.py"
+    },
+    {
+      "actual_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "match": true,
+      "path": "src/native_ledger_rebuild.py"
+    },
+    {
+      "actual_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "expected_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "match": true,
+      "path": "src/native_wei.py"
+    },
+    {
+      "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "match": true,
+      "path": "src/r2_sender.py"
+    },
+    {
+      "actual_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "expected_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "match": true,
+      "path": "src/runtime.bin"
+    }
+  ],
+  "schema": "t545-frozen-pin-proof/v1",
+  "source_manifest_sha256": "e379510e5bfc6dcd8f38527feaa4ffe5e1f607cbeccf56c877ac24f0bbb365a0",
+  "two_authoritative_bridge_fixture_hashes_retested": [
+    {
+      "block": 89990566,
+      "bytes": 1572,
+      "sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5"
+    },
+    {
+      "block": 89991226,
+      "bytes": 932,
+      "sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269"
+    }
+  ],
+  "unchanged_t518_source_manifest_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+  "unchanged_t538_source_manifest_sha256": "3bc01b6318cc2b11dac41726221645b146bae8df257eab99174372e4e6856d09"
+}

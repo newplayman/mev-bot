@@ -1,0 +1,15 @@
+{
+  "verdict": "NOT_DELIVERED",
+  "actual_pid": 69765,
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t552-20261016T173500Z",
+  "root_exists": false,
+  "recursive_files": 0,
+  "log_bytes": 7881,
+  "plan_only": true,
+  "copied_sha256": {
+    "dispatch.json": "f9f7b97a25a660847d62fdded8a426468ec187e5c39d0d3b4df8edd306bf94af",
+    "execution.json": "a654217c5d857a70222128381bff78637abf1b875372c7215460bd60fc5e656e",
+    "worker.log": "5ff686436b2f53d863de8e96e68325fa67e2efd8a1a46b04b88eccefaadbd0e0"
+  },
+  "next": "T556 only same-tier retry"
+}

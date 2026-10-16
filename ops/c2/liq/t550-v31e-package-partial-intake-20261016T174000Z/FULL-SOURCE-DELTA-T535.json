@@ -1,0 +1,32 @@
+{
+  "baseline_entries": 587,
+  "t535_entries": 589,
+  "changed": [
+    {
+      "path": "worktree/rh_preexec/src/g2_contract.rs",
+      "baseline_sha256": "85bc00febca8a6d1bda2a43a332e73b4531df19d05665451f65712963fe97540",
+      "t535_sha256": "5b786f90420ef0d818527b093cff295e38ee07d61bacccb0dfe486056d0105bf"
+    },
+    {
+      "path": "worktree/rh_preexec/src/bin/g2_live_shadow.rs",
+      "baseline_sha256": "f3cd5b0b505ae831195b7c0da7becdd46ec158881c2f964519021333e1a623f0",
+      "t535_sha256": "82e41a15b46b7af120417fb601abeeed251dd81d77b960a2c6c58ab949da4a95"
+    },
+    {
+      "path": "worktree/rh_preexec/src/g2_calldata.rs",
+      "baseline_sha256": "fa94e00f53e306afc537c51bb71c899b8c138cf071b18a78f2764fbb560d4224",
+      "t535_sha256": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca"
+    }
+  ],
+  "added": [
+    {
+      "path": "worktree/rh_preexec/tests/fixtures/t535_unsigned_calldata/route_b-original-v31d-minprofit1.hex",
+      "t535_sha256": "c2893875ed82237264fd75643711e145dd1448c76433af3165eae6c08eec5647"
+    },
+    {
+      "path": "worktree/rh_preexec/tests/fixtures/t535_unsigned_calldata/route_a-original-v31d-minprofit1.hex",
+      "t535_sha256": "c1f3aa55952e2122279acb3e3681295d70efaf8d2c24ab1fa32a0e257839fb97"
+    }
+  ],
+  "missing": []
+}

@@ -1,0 +1,6 @@
+{
+  "status": "NOT_READY",
+  "previous_sha256": "6b40286ae752544c84a8082303518d5971c6ba2721092fa900cf1cf9164aca6d",
+  "sha256": "8899f645b532ca8199f99005f858c7a6813c2a3808506ddd2376f6b5b52d0bbf",
+  "change": "only pureV3 first-batch route constraint; no caps/window/gates change"
+}

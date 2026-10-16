@@ -1,0 +1,34 @@
+{
+  "status": "SOURCE_HASH_INTAKE_DELTA_AUDIT_PENDING",
+  "verified": [
+    {
+      "manifest": "SOURCE-MANIFEST-T545.json",
+      "sha256": "e379510e5bfc6dcd8f38527feaa4ffe5e1f607cbeccf56c877ac24f0bbb365a0",
+      "files": 51,
+      "mismatches": []
+    },
+    {
+      "manifest": "OUT-MANIFEST-T545-r1.json",
+      "sha256": "473a605501258fcda4832b82629f41ff1fd5540d5468ab4256cd62b144ff6ea0",
+      "files": 369,
+      "mismatches": []
+    }
+  ],
+  "original_tests": 70,
+  "root_direct_decode_samples": [
+    {
+      "line": 130,
+      "sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+      "result": "PASS",
+      "route": "pureV3"
+    },
+    {
+      "line": 131,
+      "sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+      "result": "HOOK_OR_NONEMPTY_POOL_KEY_REJECTED",
+      "route": "V3,V3,V2(key32)"
+    }
+  ],
+  "tier1_1735_route_scope": "FIRST_BATCH_PURE_V3_ONLY; V2 preflight refusal not send count; no decoder edit",
+  "new_live_permission": false
+}

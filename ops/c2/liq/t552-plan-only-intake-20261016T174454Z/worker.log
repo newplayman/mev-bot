@@ -1,0 +1,84 @@
+# 实施计划 (Implementation Plan)：T552 沿 T542 独立审查链补审 T545 第二笔 Nonce Delta
+
+## 一、方案背景与审查目标
+
+在上一阶段 [T542 独立审查](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t542-20261016T170417Z/review.json) 中，已核验了 T538 候选基准（50 项源文件，119 项产物，75 项测试全通，`review.json` SHA256 为 `d62d62a809eb96e5d3c64089c00233ab8264c791b385d97bbd4dbb36310df5b4`）。该审查仅覆盖 T538，未覆盖 T545 增量。
+
+本次 T552 作为同一审查任务链的第二阶段（新增量首轮审查），针对候选作者 Luna (`01a14430-dcf5-75a1-83bc-ce2dc26a0623`) 提交的 `candidate-r4-two-attempt-native-anchor-t545-20261016T170942Z` 进行独立复核与执行：
+1. **核验增量范围与冻结引脚**：审查 [`DIFF-T538-to-T545.patch`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t545-20261016T170942Z/DIFF-T538-to-T545.patch)，确保仅涉及 `src/arb_runtime_adapter.py` 及相关测试，严格冻结原生 `native_wei` (62241)、`frozen_bridge` (d856)、`r2_sender` (98ab)、`early_smoke` (9769) 等核心原件。
+2. **核验用户 17:08 裁决落地**：
+   - 原生账本字节 SHA 锚定 genesis，自扩展启动后原生字节与状态严格保持不变（320 基线，SHA `b1a09072...`，累计 70810646466000 wei，日费用 665544816000 wei，consecutive reverts=1）。
+   - 运行态最新 Nonce 观测与重放推进绑定：`latest == pending == extension.next_nonce`，仅随实际签名、发送、回执结算闭环推进（从 320 到 321，再到 322），不允许锁死在 320，也不允许裸跳号或未闭环推进。
+3. **真实环境与安全纪律**：
+   - 纯外置盘操作，禁止任何 `rm / unlink / rmtree / os.remove / os.replace / TemporaryDirectory / TempDir` 自动清理或重建。
+   - 所有新产物以全新唯一目录 `O_EXCL` 模式写入新 ROOT：`/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t552-20261016T173500Z`。
+   - 0 真实生产外网请求、0 真实密钥接触、0 生产账本修改，网络强制仅允许 127.0.0.1 本地回环假服务，单次运行内存严格 $\le 4\text{ GiB}$。
+   - 真实记录控制器派单元数据（PID `69765`，当前实际会话 ID `56dd9cf2-ac9c-461c-be78-c140288f99c9`，不伪造旧会话）。
+
+---
+
+## 二、具体方案与核验策略
+
+### 1. 代码差异与状态机逻辑核对
+- **原生锚定与扩展校验**：`require_native_nonce_match` 必须校验 `source_ledger_sha256` 严格匹配原生状态 SHA，且 `_verified_progress_sha256` 匹配哈希链计算结果，禁止在 `pending`、`unknown` 或 `stopped` 状态下通过。
+- **两笔串行发送与回执闭环**：核验 `ArbCoordinator.send_once` 流程：
+  - 锁前仅执行本地原生只读准备；
+  - 持锁后重新从磁盘加载原生与扩展账本，并在签名和预留前调用 `read_snapshot` 校验严格相等；
+  - 签名后追加 `signed` 事件（绑定 `expected_tx_hash` 与 `nonce`）；
+  - 提交后追加 `submitted` 事件（校验 `tx_hash == expected_tx_hash`）；
+  - 回执结算后追加 `settled` 事件（校验 `receipt_binding`、15+ 确认数、费用计算无误）；
+  - 检查两笔连续调用（320 推进至 321，321 推进至 322），原生状态未改，两笔各 21000 wei 合成费用累计准确，不出现双重记账。
+
+### 2. 既有解码限制独立抽测与路线分报
+- 独立测试真实 T544 样本：
+  - Line 130（纯 V3，calldata SHA `98caa9b4...`）：断言 `arb_candidate.decode_arb_calldata` 解码 **PASS**。
+  - Line 131（V3/V3/V2 包含 32B pool key，calldata SHA `168a9747...`）：断言其被冻结解码器抛出 `HOOK_OR_NONEMPTY_POOL_KEY_REJECTED`。
+- 明确汇报结论：保留既有解码限制，不擅自清空 pool key 或篡改冻结代码；在审查报告中分列“组件 Nonce Delta 判定”与“集成路线限制 (Integration Limitations)”，说明测试中使用的 keyless 合成样本仅用于证明 Nonce 状态机推进，不代表历史混合路线可直接下发。
+
+### 3. 独立回归与补充反例测试套件
+编写专属测试运行器与反例模块：
+- 运行原候选 70 个测试用例。
+- 运行专属反例测试（共 12+ 组重点反例）：
+  1. 真实 11 行 `b1a09072...` 账本及 6 永久 artifact 映射完整性；
+  2. 共享 `ArbCoordinator.send_once` 连续两笔（320 $\to$ 321 $\to$ 322），原生 SHA 保持 `b1a`，两笔各 21000 wei 合成费用仅各记一次；
+  3. 外部链 `latest=pending=321` 但扩展仍为 320 时，严格拒绝 (`NONCE_CHAIN_LEDGER_OR_ATTEMPT_MISMATCH`)；
+  4. 原生账本 raw SHA 篡改但解析金额数值相同时，严格拒绝 (`ARB_EXTENSION_IMPORT_BINDING_STALE`)；
+  5. 扩展账本处于 `pending`、`unknown`、`aborted` 或尝试裸跳号时，严格拒绝推进；
+  6. `submitted` 事件哈希与签名期望哈希不匹配时，拒绝状态转换；
+  7. `settled` 回执绑定字段篡改（tx_hash、block_number、confirmations < 15、gas_used/price 计算不符等），拒绝结算；
+  8. `latest != pending` 观察不一致拒绝；
+  9. `latest` 或 `pending` 为负数、None、布尔值或非整数类型拒绝；
+  10. 官方 `submit_post(post=None)` 回退路径通过 127 本地假端点验证，无任何外网泄漏；
+  11. 真实 T544 line 130 纯 V3 decodePASS 与 line 131 带 key32B 被拒的边界断言；
+  12. 冻结引脚（native62241、bridge d856、r2 98ab、early9769、runtime.bin）及安全哨兵不倒退。
+
+### 4. 产物生成与审查绑定
+- 生成 `evidence-t552-20261016T173500Z` 目录结构；
+- 采集原始测试输出 `stdout.raw`, `stderr.raw`, `exit.json`, `egress.json`；
+- 生成 `review.json`，严格关联上级审查 SHA (`d62d62a8...`)、派单 SHA、spec SHA、真实 PID `69765`、作者 UUID、当前审查员信息，单列“两笔生产共享路径/anchor/extension闭环/计费不双算/异常拒”；
+- 撰写详细审查报告 `REPORT-T552.md`；
+- 生成最终清单 `OUT-MANIFEST-T552.json`。
+
+---
+
+## 三、任务清单 (Task List)
+
+- [ ] **Task 1: 创建新证据根目录与复制候选源码**
+  - 在外置盘工作区创建唯一新目录 `evidence-t552-20261016T173500Z`（严禁覆盖、无删除操作）。
+  - 以字节完全一致方式完整拷贝候选 `candidate-r4-two-attempt-native-anchor-t545-20261016T170942Z`。
+- [ ] **Task 2: 独立编写反例套件与测试运行器**
+  - 编写 `test_t552_counterexamples.py`，完整覆盖两笔串行发送、原生 SHA 锚定不变、Nonce 连续闭环推进至 322、计费无双算、各类异常拒绝及真实路线限制断言。
+  - 编写严格网络隔离测试启动脚本 `run_t552_tests.py`（Socket 级别断言 0 外网出口，仅允许 127.0.0.1 回环）。
+- [ ] **Task 3: 执行独立测试回归与产物收集**
+  - 运行包含 70 项原候选测试及新增反例的完整测试套件，确保 exit_code 为 0、外部请求拦截为 0。
+  - 安全写入原始日志 `stdout.raw`, `stderr.raw`, `exit.json`, `egress.json`。
+- [ ] **Task 4: 生成审查报告与签名绑定 (review.json & REPORT-T552.md)**
+  - 构建规范的 `review.json`，填入各项审查项详细裁决、派单与前审哈希绑定、免责声明。
+  - 编写详细的 `REPORT-T552.md`，单列两笔闭环与真实路线解码限制分析。
+- [ ] **Task 5: 生成输出清单与最终核验**
+  - 扫描全量产物并生成 `OUT-MANIFEST-T552.json`。
+  - 核验所有产物哈希无漏项、无删除操作，完成交付总结。
+
+---
+
+请您审阅以上实施计划与任务分解。如无异议，我将立即进入任务执行。

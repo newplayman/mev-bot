@@ -1,0 +1,25 @@
+{
+  "proof": "The money primitive, Cargo manifest and authoritative lock match the frozen receipt; encoder change is expected.",
+  "files": {
+    "rh_preexec/src/g2_calldata.rs": {
+      "baseline_sha256": "fa94e00f53e306afc537c51bb71c899b8c138cf071b18a78f2764fbb560d4224",
+      "t535_sha256": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca",
+      "unchanged": false
+    },
+    "rh_preexec/src/g2_stage_a_runtime.rs": {
+      "baseline_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+      "t535_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+      "unchanged": true
+    },
+    "rh_preexec/Cargo.toml": {
+      "baseline_sha256": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf",
+      "t535_sha256": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf",
+      "unchanged": true
+    },
+    "rh_preexec/Cargo.lock": {
+      "baseline_sha256": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140",
+      "t535_sha256": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140",
+      "unchanged": true
+    }
+  }
+}

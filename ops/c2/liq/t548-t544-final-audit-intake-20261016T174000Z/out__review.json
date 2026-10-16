@@ -1,0 +1,126 @@
+{
+  "task": "T544",
+  "business_task": "T540 partial22-artifact collector and evidence audit unique same-tier closure retry",
+  "auditor": "Independent Non-Author Auditor (非作者独立审查)",
+  "audit_subject": {
+    "target_task": "T540 / T526",
+    "source_t526_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t526-20261016T161741Z",
+    "source_t540_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t540-20261016T165620Z",
+    "original_author_uuid": "01a14558-1a8c-7b01-915f-d29dfd71a026"
+  },
+  "audit_timestamp_utc": "2026-10-16T17:18:00+00:00",
+  "population_audit": {
+    "status": "PASS",
+    "source_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/WOULD-SEND-RESEARCH-ONLY.jsonl",
+    "snapshot_bytes": 920071,
+    "snapshot_sha256": "2a95b18eda671519db9a40196ee731f67c92c126ff6e85ae3caaa58800e921ce",
+    "population_file": "official/POPULATION.jsonl",
+    "population_bytes": 35651,
+    "population_sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+    "targets_file": "official/TARGETS.jsonl",
+    "targets_bytes": 32392,
+    "targets_sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+    "manifest_file": "official/SOURCE-MANIFEST.json",
+    "manifest_bytes": 9109,
+    "manifest_sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57",
+    "source_line_range": "130-149",
+    "denominator": 20,
+    "unknown_count": 0,
+    "sample_picking": false,
+    "identities_strictly_unique": true,
+    "all_entries_ready": true
+  },
+  "runtime_and_binary_integrity": {
+    "status": "PASS",
+    "binary_sha256": "e2528c0bd26a6f5c73425991ec433a9d926cab3e32a4687f692a4f5454f0f19a",
+    "socket_guard_sha256": "4156d234c3e00330e9120a081b0dff6176ccaef1b99c3ce2df5d83ba68fc8a72",
+    "bridge_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+    "amd_wrapper_pid": 1170393,
+    "amd_rust_pid": 1170396,
+    "cgroup_unit": "t526-posthoc-batch-v7-20261017T000700Z.scope",
+    "active_state": "active",
+    "process_nice": 19,
+    "memory_max_bytes": 4294967296,
+    "memory_swap_max": 0
+  },
+  "collector_safety_code_audit": {
+    "status": "PASS",
+    "endpoint_locked": "192.168.3.111:8547",
+    "endpoint_guard_method": "C LD_PRELOAD socket guard v5 filtering AF_INET and IPv4-mapped AF_INET6 only",
+    "budget_logical_cap": 25000,
+    "budget_total_bytes_cap": 268435456,
+    "response_single_cap": 16777216,
+    "rate_limit_ms": 350,
+    "carry_logical_verified": 704,
+    "prior_transport_error_attempts": [705, 706],
+    "resume_next_logical": 707,
+    "budget_reset_override_exists": false,
+    "raw_files_o_excl": true,
+    "existing_raw_overwrite_refused": true,
+    "accounting_append_only": true,
+    "health_pause_seconds": 60,
+    "health_consecutive_resumes_required": 2,
+    "health_timeout_seconds": 900,
+    "fast_blocker_raised": false
+  },
+  "replay_and_raw_verification": {
+    "status": "PASS",
+    "denominator": 20,
+    "replay_rows_examined": 9,
+    "replay_exact_bound_count": 9,
+    "replay_success_rate": 1.0,
+    "source_fields_unaltered": true,
+    "amount_in_discovery_exact": true,
+    "expected_amount_out_discovery_exact": true,
+    "min_profit_exact_sum": true,
+    "block_hash_exact": true,
+    "raw_pairs_verified_sample": [
+      {
+        "source_line": 130,
+        "req_file": "req_0096_eth_getStorageAt.json",
+        "resp_file": "resp_0096_eth_getStorageAt.json",
+        "rpc_id": 719,
+        "method": "eth_getStorageAt",
+        "block_hash": "0xd9ad318ef0ae118d7a0b4d5586e2bfa483e77de6328bf3a2cb6c6e9cd695c6cc"
+      },
+      {
+        "source_line": 131,
+        "req_file": "req_0260_eth_getStorageAt.json",
+        "resp_file": "resp_0260_eth_getStorageAt.json",
+        "rpc_id": 883,
+        "method": "eth_getStorageAt",
+        "block_hash": "0x94d143c9990b3c8412fec8582252c8881afc0c640fb5bcafddbaa592eb0d94e5"
+      },
+      {
+        "source_line": 132,
+        "req_file": "req_0401_eth_getStorageAt.json",
+        "resp_file": "resp_0401_eth_getStorageAt.json",
+        "rpc_id": 1024,
+        "method": "eth_getStorageAt",
+        "block_hash": "0x5f4e46b5bad7beac07ce352ea605e046c34997008482cc9ffed51b5b573a609e"
+      }
+    ]
+  },
+  "cd0_simulation_data_status": {
+    "status": "PENDING",
+    "simulated_count": 0,
+    "claimed_14_reached": false,
+    "gate_14_status": "PENDING",
+    "note": "cd0 simulation stage has not produced rows yet. Rust replay batch is currently running on AMD. Auditor strictly preserves 0 new RPC policy and reports data pending rather than false success."
+  },
+  "test_and_scan_results": {
+    "offline_counterexamples_tests_run": 9,
+    "offline_counterexamples_tests_passed": 9,
+    "offline_counterexamples_rc": 0,
+    "forbidden_deletion_scan_files_scanned": 4,
+    "forbidden_deletion_violations_count": 0,
+    "forbidden_deletion_scan_rc": 0
+  },
+  "overall_verdict": {
+    "code_safety_audit": "PASS",
+    "population_and_targets_audit": "PASS",
+    "replay_exact_bound_audit": "PASS",
+    "simulation_data_completion": "PENDING",
+    "decision_gate_status": "DATA_PENDING_NO_BLOCKER"
+  }
+}

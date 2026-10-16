@@ -1,0 +1,29 @@
+{
+  "status": "PACKAGE_HASH_PASS_SEAM_INCOMPLETE",
+  "checks": [
+    {
+      "manifest": "mac-arm/source-manifest-t535.sha256",
+      "count": 257,
+      "mismatches": [],
+      "sha256": "fa813d67d47e4eb1bf4af466e1c5b76fac4200ae6e30a3e60e9ed2bd718da493"
+    },
+    {
+      "manifest": "mac-arm/package-final/SHA256SUMS",
+      "count": 7,
+      "mismatches": [],
+      "sha256": "27b78367cab172d4a7c690148996751b1876f6418e9de4cc7c652b89a2399460"
+    },
+    {
+      "manifest": "T535-EVIDENCE-SHA256SUMS",
+      "count": 47,
+      "mismatches": [],
+      "sha256": "7da60150aca851ca5dd994ef325424f32a711981940993f7a2dd5c86f623a066"
+    }
+  ],
+  "full_589_source_manifest_verification": "author AMD stdout rc0; root verified active Mac257 source pins, package7, selected47 evidence; not rerun589",
+  "missing_contract": "actual construct monotonic/boot and2true cached goldens; T551 author attempt2",
+  "synthetic_932B_fixture_not_real_golden": true,
+  "shared_target_author_observation_gib": 45,
+  "cleanup_performed": false,
+  "deployment_or_restart": false
+}

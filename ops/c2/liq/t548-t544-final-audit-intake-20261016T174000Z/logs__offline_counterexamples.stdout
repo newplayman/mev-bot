@@ -1,0 +1,29 @@
+=== 开始执行受审模块离线反例测试套件 ===
+--- [TEST 1] 受审 exact_bound(): 篡改 calldata 字节拒绝 ---
+  [PASS] 受审 exact_bound() 成功拦截篡改字节数据
+--- [TEST 2] 受审 exact_bound(): 截断 calldata 长度拒绝 ---
+  [PASS] 受审 exact_bound() 成功拦截长度不符数据
+--- [TEST 3] 受审 exclusive_raw(): O_EXCL 已有文件拒覆盖 ---
+  初始文件写入成功 (SHA: c1bafc26d50884d1...)
+  [PASS] 受审 exclusive_raw 原生捕获 FileExistsError: [Errno 17] File exists: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t544-20261016T170859Z/logs/counterexamples-run-81_akt2j/exclusive_collision_fixture.raw'
+--- [TEST 4] 受审 BudgetGate: carry 继承与 25000 逻辑 RPC 硬顶 ---
+  [PASS] 受审 BudgetGate 成功拦截超限 RPC: logical RPC cap reached
+  [PASS] 受审 BudgetGate 成功拒绝超限初始 carry: carry already exceeds cap
+  [PASS] 受审 BudgetGate 成功拒绝负数预算: negative carry
+--- [TEST 5] 受审 BudgetGate: 256 MiB 全局总字节硬顶 ---
+  [PASS] 受审 BudgetGate 成功拦截超过 256 MiB 总流量: total byte cap reached
+--- [TEST 6] 受审 response_size_ok(): 16 MiB 单响应上限 ---
+  [PASS] 受审 response_size_ok() 严格锁定 16 MiB 上限
+--- [TEST 7] 受审 HealthGate: 异常暂停 60s 与连续 2 次恢复 ---
+  [PASS] 同步异常触发 HealthGate 暂停 60 秒
+  [PASS] HealthGate 严格要求连续 2 次正常检查方可恢复
+--- [TEST 8] 受审 ALLOWED_METHODS: 拒绝生产/写/签名方法 ---
+  [PASS] 违规方法 eth_sendRawTransaction 被严格拒绝
+  [PASS] 违规方法 eth_sendTransaction 被严格拒绝
+  [PASS] 违规方法 personal_unlockAccount 被严格拒绝
+  [PASS] 违规方法 personal_sign 被严格拒绝
+  [PASS] 违规方法 wallet_watchAsset 被严格拒绝
+--- [TEST 9] 受审 identity() 与 keep_denominator(): 严格区分与保留分母 ---
+  [PASS] 跨 tx block_hash 错位严格区分 identity
+  [PASS] 受审 keep_denominator() 严格保留 3 条分母，不剔除 UNKNOWN
+=== 全部 9 项受审模块原生反例测试均成功通过 (rc=0) ===

@@ -1,0 +1,30 @@
+{
+  "available_full_record_columns": [
+    "block",
+    "epoch",
+    "block_hash",
+    "feed_seq",
+    "discovery.amount_in_wei",
+    "discovery.legs[].venue",
+    "discovery.legs[].pool",
+    "discovery.legs[].token_in",
+    "discovery.legs[].token_out",
+    "discovery.legs[].zero_for_one",
+    "discovery.legs[].fee_pips",
+    "would_send.calldata_sha256",
+    "would_send.calldata_bytes",
+    "would_send.calldata_hex",
+    "would_send.max_block_number",
+    "would_send.deadline",
+    "would_send.min_profit_wei"
+  ],
+  "missing_or_not_independent": [
+    "per_leg_pool_key_bytes",
+    "per_leg_min_out",
+    "final_calldata_constructed_mono_ns",
+    "producer_boot_id"
+  ],
+  "requirement": "sender exact BOUND must bind the raw producer record before any signer path; R4 owns N_obs+1 tightening; producer TTL remains unchanged.",
+  "freshness_rule": "Do not substitute t_wall, file mtime/read time, or a Mac 20-second monitor copy for final calldata construction time.",
+  "disposition": "C2 to close the listed column gaps or provide an independently trusted exact-plan source before sender acceptance."
+}

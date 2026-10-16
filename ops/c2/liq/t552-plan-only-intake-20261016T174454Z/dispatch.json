@@ -1,0 +1,18 @@
+{
+  "task": "T552",
+  "business_task": "T545 two-attempt native SHA anchor delta supplement along T542 independent chain",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": "1 T545 new delta; T542 completed prior scope accepted and retained",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t552-20261016T173500Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t552-t545-two-attempt-review-supplement-20261016T173500Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T552-T545-TWO-ATTEMPT-REVIEW-SUPPLEMENT-20261016T173500Z.md",
+  "spec_sha256": "06c14bac345dd1e052d05d61cf46c5052fdbbcf66d8f746f9082cd0a11083f02",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t552-t545-two-attempt-review-supplement-20261016T173500Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 69765,
+  "start_utc": "2026-10-16T17:35:00.703327+00:00"
+}
