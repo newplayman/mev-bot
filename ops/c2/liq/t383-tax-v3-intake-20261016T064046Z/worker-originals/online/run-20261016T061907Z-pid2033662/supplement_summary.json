@@ -1,0 +1,645 @@
+{
+  "all_historical_samples_closed": true,
+  "captured_request_response_bytes": 131061,
+  "cases": [
+    {
+      "case_evidence": {
+        "all_holder_balance_deltas_match_transfer_net": true,
+        "arb_executed_n": [
+          {
+            "amount_in": 211025053499111183,
+            "data_bytes": 96,
+            "emitter": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "leg_count": 2,
+            "profit": 263253297857423,
+            "topic0": "0x29ecd370c31bea9e45d7c195e68872be4fbd1af1cffa443f665ef0c3c1ea4fbb"
+          }
+        ],
+        "balance_rows": [
+          {
+            "after": 5902751153837889984517,
+            "before": 5902962442144686953123,
+            "diff": -211288306796968606,
+            "holder": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": -211288306796968606
+          },
+          {
+            "after": 5220070125005190630,
+            "before": 5009045071506079447,
+            "diff": 211025053499111183,
+            "holder": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 211025053499111183
+          },
+          {
+            "after": 27316964763519852953,
+            "before": 27316964763519852953,
+            "diff": 0,
+            "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 0
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 0
+          },
+          {
+            "after": 263253297857423,
+            "before": 0,
+            "diff": 263253297857423,
+            "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 263253297857423
+          },
+          {
+            "after": 5749018835367,
+            "before": 5748493375450,
+            "diff": 525459917,
+            "holder": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "matches": true,
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "transfer_net": 525459917
+          },
+          {
+            "after": 9795617226,
+            "before": 10321077143,
+            "diff": -525459917,
+            "holder": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "matches": true,
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "transfer_net": -525459917
+          },
+          {
+            "after": 54684867065882,
+            "before": 54684867065882,
+            "diff": 0,
+            "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "matches": true,
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "transfer_net": 0
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+            "matches": true,
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "transfer_net": 0
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "matches": true,
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "transfer_net": 0
+          }
+        ],
+        "case_ids": {
+          "simulate": 12,
+          "trace": 13
+        },
+        "delegatecall_transfer_frames_excluded": 0,
+        "historical_sample_closed": true,
+        "holders": [
+          "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+        ],
+        "loan_borrowed": 211025053499111183,
+        "loan_net": 0,
+        "loan_repaid": 211025053499111183,
+        "override_audit": {
+          "override_account_keys": [
+            "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+          ],
+          "owner_slot_matches": true,
+          "runtime_nonempty": true,
+          "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+          "status": "OK",
+          "storage_slots": [
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "trace_override_equal": true
+        },
+        "parent_block_tag": "0x5446361",
+        "request_id_matches": true,
+        "simulate_gas_used": 450360,
+        "simulate_status": "0x1",
+        "source_sha256": {
+          "request": "e0508d22700163a5ed6bb3b12fc9eddd85c8ede23f660b35a8ee61376be60fc1",
+          "response": "171fc974bad4b186ea8bf3ef906b537e8e26656a4930a4c5357ecedae49dd96d",
+          "trace_request": "6248362fe80302250b9c46cd3dbcbb255cb8bdaf9ce6b423a0433e8ee2da79fb",
+          "trace_response": "808377bd5d28cad8919786b2bc06910867a92afa788130cd8fdcd9c77a613a00"
+        },
+        "supplemented_balance_keys": 10,
+        "target_block": "0x5446362",
+        "target_block_hash": "0x80549ac33e35344f4768067b45f3b023ec2944f24685b0538659f581c9ae0487",
+        "target_parent_hash": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ],
+        "trace_gas_used": 450383,
+        "trace_status": "OK",
+        "trace_transfer_calls": [
+          {
+            "amount": 211025053499111183,
+            "frame_type": "CALL",
+            "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 525459917,
+            "frame_type": "CALL",
+            "from": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+          },
+          {
+            "amount": 211025053499111183,
+            "frame_type": "CALL",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 211288306796968606,
+            "frame_type": "CALL",
+            "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 525459917,
+            "frame_type": "CALL",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+          },
+          {
+            "amount": 211025053499111183,
+            "frame_type": "CALL",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          }
+        ],
+        "transaction": {
+          "data_sha256": "d3ccff6e7ed840e3a9f63db45734da9921d2c8ce658fd2e53b7873e5a286cf09",
+          "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "gas_limit": "0x500000",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "value": "0x0"
+        },
+        "transfer_events": [
+          {
+            "amount": 211025053499111183,
+            "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "log_index": 1,
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 525459917,
+            "from": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "log_index": 2,
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+          },
+          {
+            "amount": 211025053499111183,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "log_index": 3,
+            "to": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 211288306796968606,
+            "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "log_index": 5,
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 525459917,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "log_index": 6,
+            "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+          },
+          {
+            "amount": 211025053499111183,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "log_index": 10,
+            "to": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          }
+        ]
+      },
+      "historical_sample_closed": true,
+      "insertion": {
+        "amended_call_count": 21,
+        "amended_swap_index": 10,
+        "extra_holders": [
+          "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a"
+        ],
+        "original_call_count": 13,
+        "original_swap_index": 6,
+        "parent_tag_preserved": true,
+        "preserved_prefix": true,
+        "preserved_suffix": true,
+        "preserved_transaction": true,
+        "state_overrides_preserved": true,
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        ]
+      },
+      "label": "case1",
+      "loan_repayment": {
+        "net": 0,
+        "status": "BALANCED"
+      },
+      "new_arb_event_matches_old": true,
+      "new_gas_used_matches_old": true,
+      "new_request_file": "raw_requests/req_005_T377-case1-supplement.json",
+      "new_request_sha256": "40a8e1106dc8d0cf9e06c0995d0af64bb588d0055d078fe54f19de6fc4e2f247",
+      "new_response_file": "raw_responses/resp_005_T377-case1-supplement.json",
+      "new_response_sha256": "4b45f6a4e600a55adf015a47a572fbab74f2d8dc253f499de35e2cb38865c65b",
+      "new_rpc_id": "T377-case1-supplement",
+      "new_target_header_matches_old": true,
+      "new_transfer_events_match_old": true,
+      "parent_block_number": 88367969,
+      "parent_hash_after": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4",
+      "parent_hash_before": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4",
+      "shared_original_balance_values_match": true,
+      "source_rpc_ids": [
+        12,
+        13
+      ],
+      "source_sim_request_sha256": "e0508d22700163a5ed6bb3b12fc9eddd85c8ede23f660b35a8ee61376be60fc1",
+      "source_trace_request_sha256": "6248362fe80302250b9c46cd3dbcbb255cb8bdaf9ce6b423a0433e8ee2da79fb",
+      "target_block_hash": "0x76615d06a60f453b32142a0d6b3364962e7b68e7dae65fe3d1b1a4d7e74241c5",
+      "target_block_number": "0x5446362",
+      "target_parent_hash": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4"
+    },
+    {
+      "case_evidence": {
+        "all_holder_balance_deltas_match_transfer_net": true,
+        "arb_executed_n": [
+          {
+            "amount_in": 449735970480069620,
+            "data_bytes": 96,
+            "emitter": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "leg_count": 2,
+            "profit": 955229201089825,
+            "topic0": "0x29ecd370c31bea9e45d7c195e68872be4fbd1af1cffa443f665ef0c3c1ea4fbb"
+          }
+        ],
+        "balance_rows": [
+          {
+            "after": 18548928615811706612,
+            "before": 18999619815492866057,
+            "diff": -450691199681159445,
+            "holder": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": -450691199681159445
+          },
+          {
+            "after": 27316964763519852953,
+            "before": 27316964763519852953,
+            "diff": 0,
+            "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 0
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 0
+          },
+          {
+            "after": 388290358784967405513,
+            "before": 387840622814487335893,
+            "diff": 449735970480069620,
+            "holder": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 449735970480069620
+          },
+          {
+            "after": 955229201089825,
+            "before": 0,
+            "diff": 955229201089825,
+            "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "matches": true,
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "transfer_net": 955229201089825
+          },
+          {
+            "after": 188827550579603394301238,
+            "before": 187212605200211397738997,
+            "diff": 1614945379391996562241,
+            "holder": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+            "matches": true,
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+            "transfer_net": 1614945379391996562241
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "matches": true,
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+            "transfer_net": 0
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+            "matches": true,
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+            "transfer_net": 0
+          },
+          {
+            "after": 1396877593278422445698282,
+            "before": 1398492538657814442260523,
+            "diff": -1614945379391996562241,
+            "holder": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+            "matches": true,
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+            "transfer_net": -1614945379391996562241
+          },
+          {
+            "after": 0,
+            "before": 0,
+            "diff": 0,
+            "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "matches": true,
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+            "transfer_net": 0
+          }
+        ],
+        "case_ids": {
+          "simulate": 19,
+          "trace": 20
+        },
+        "delegatecall_transfer_frames_excluded": 0,
+        "historical_sample_closed": true,
+        "holders": [
+          "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+        ],
+        "loan_borrowed": 449735970480069620,
+        "loan_net": 0,
+        "loan_repaid": 449735970480069620,
+        "override_audit": {
+          "override_account_keys": [
+            "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+          ],
+          "owner_slot_matches": true,
+          "runtime_nonempty": true,
+          "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+          "status": "OK",
+          "storage_slots": [
+            "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+            "0x0000000000000000000000000000000000000000000000000000000000000002"
+          ],
+          "trace_override_equal": true
+        },
+        "parent_block_tag": "0x5451a48",
+        "request_id_matches": true,
+        "simulate_gas_used": 357907,
+        "simulate_status": "0x1",
+        "source_sha256": {
+          "request": "5a1d0fc9168b36056e8ed6143f4d3a74b6e6a6ff2c68c4b346251f376eda5641",
+          "response": "246584a601af99aa69155f21202097e8c3bc6632e15f8c59f6aa06849eb75388",
+          "trace_request": "78ab4c02f35c62d0d968c023a76499b5060b33fba2e5babe376bb3387f6921d6",
+          "trace_response": "607b7972375c9c74af5bb3d0ab316fce5ffdbb8bf6d097338489a69950751819"
+        },
+        "supplemented_balance_keys": 10,
+        "target_block": "0x5451a49",
+        "target_block_hash": "0x2b845cdfb2316387e590fb7dfa9658a9fc1b0cde70f11876c20c03ba582f9255",
+        "target_parent_hash": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36",
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+        ],
+        "trace_gas_used": 344470,
+        "trace_status": "OK",
+        "trace_transfer_calls": [
+          {
+            "amount": 449735970480069620,
+            "frame_type": "CALL",
+            "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 449735970480069620,
+            "frame_type": "CALL",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 1614945379391996562241,
+            "frame_type": "CALL",
+            "from": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+          },
+          {
+            "amount": 450691199681159445,
+            "frame_type": "CALL",
+            "from": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 1614945379391996562241,
+            "frame_type": "CALL",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+          },
+          {
+            "amount": 449735970480069620,
+            "frame_type": "CALL",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          }
+        ],
+        "transaction": {
+          "data_sha256": "25b68426a32040539ae48528670226578614bfb67c6c6e78de5db901f8066ea5",
+          "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "gas_limit": "0x500000",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "value": "0x0"
+        },
+        "transfer_events": [
+          {
+            "amount": 449735970480069620,
+            "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "log_index": 1,
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 449735970480069620,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "log_index": 2,
+            "to": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 1614945379391996562241,
+            "from": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+            "log_index": 3,
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+          },
+          {
+            "amount": 450691199681159445,
+            "from": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+            "log_index": 6,
+            "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          },
+          {
+            "amount": 1614945379391996562241,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "log_index": 7,
+            "to": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+            "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+          },
+          {
+            "amount": 449735970480069620,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "log_index": 11,
+            "to": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+          }
+        ]
+      },
+      "historical_sample_closed": true,
+      "insertion": {
+        "amended_call_count": 21,
+        "amended_swap_index": 10,
+        "extra_holders": [
+          "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a"
+        ],
+        "original_call_count": 13,
+        "original_swap_index": 6,
+        "parent_tag_preserved": true,
+        "preserved_prefix": true,
+        "preserved_suffix": true,
+        "preserved_transaction": true,
+        "state_overrides_preserved": true,
+        "tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+        ]
+      },
+      "label": "case2",
+      "loan_repayment": {
+        "net": 0,
+        "status": "BALANCED"
+      },
+      "new_arb_event_matches_old": true,
+      "new_gas_used_matches_old": true,
+      "new_request_file": "raw_requests/req_008_T377-case2-supplement.json",
+      "new_request_sha256": "38ed16743c6c580117bf071c74aeeabe4d304ca92fc40d989f7a14559248e8db",
+      "new_response_file": "raw_responses/resp_008_T377-case2-supplement.json",
+      "new_response_sha256": "7048fb76af25006f974f9bf512145b8d87ebd8c6a0241e809a4f05d0f62c2a6f",
+      "new_rpc_id": "T377-case2-supplement",
+      "new_target_header_matches_old": true,
+      "new_transfer_events_match_old": true,
+      "parent_block_number": 88414792,
+      "parent_hash_after": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36",
+      "parent_hash_before": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36",
+      "shared_original_balance_values_match": true,
+      "source_rpc_ids": [
+        19,
+        20
+      ],
+      "source_sim_request_sha256": "5a1d0fc9168b36056e8ed6143f4d3a74b6e6a6ff2c68c4b346251f376eda5641",
+      "source_trace_request_sha256": "78ab4c02f35c62d0d968c023a76499b5060b33fba2e5babe376bb3387f6921d6",
+      "target_block_hash": "0x1e9f54cd3b86f3f158afefb3a8722f16a2bd9122b83c3a43e0c23f07fef1b2ca",
+      "target_block_number": "0x5451a49",
+      "target_parent_hash": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36"
+    }
+  ],
+  "chain_id_required": "0x1237",
+  "current_run_logical_calls": 12,
+  "final_health": [
+    {
+      "chain_id": "0x1237",
+      "head_age_seconds": 0.4819169044494629,
+      "head_hash": "0x822e3a08131ed6b1f6bab08be1c4bb1eab65f01be3e48e945c9af8c0fafe3d10",
+      "head_number": 89860064,
+      "head_timestamp": 1792131549,
+      "healthy": true,
+      "reason": null,
+      "syncing": false
+    }
+  ],
+  "initial_health": [
+    {
+      "chain_id": "0x1237",
+      "head_age_seconds": 0.6357479095458984,
+      "head_hash": "0x5e4a442703cb06b8c5f4cc21adec335fa627117a7550294d9413f6005a43ac1b",
+      "head_number": 89860046,
+      "head_timestamp": 1792131547,
+      "healthy": true,
+      "reason": null,
+      "syncing": false
+    }
+  ],
+  "limits": {
+    "cumulative_bytes": 67108864,
+    "logical": 128,
+    "single_response": 16777216
+  },
+  "logical_calls": 15,
+  "node": "http://127.0.0.1:8547",
+  "pid": 2033662,
+  "prior_captured_bytes_in_task": 2286,
+  "prior_logical_calls_in_task": 3,
+  "production_eligible": false,
+  "task": "T377",
+  "untested_tokens": 136
+}

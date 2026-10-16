@@ -1,0 +1,281 @@
+{
+  "root_utc": "2026-10-16T06:40:46.613445+00:00",
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t377-luna-20261016T055950Z/evidence-20261016T055950Z",
+  "source_manifest_sha256": "8b9da51324c5edeb9b6aa56a02d7afc24c0a99ab589d1ac5faf33e870dc2701d",
+  "pin_n": 184,
+  "pin_bad": [],
+  "new_original_reqresp_checks": [
+    {
+      "method": "eth_chainId",
+      "id": "T377-health-chain-1",
+      "request_sha256": "750d5366209802744ee6e51774df8032082c9a87eff0dbb2663cedd9f8407715",
+      "response_sha256": "f7cb2a433005bdde315aef2d79160eb585f09b6d507f9f4cf1a73ac5a29d9ce2",
+      "id_match": true
+    },
+    {
+      "method": "eth_syncing",
+      "id": "T377-health-sync-2",
+      "request_sha256": "f26d8793a8212d6ccbb7e92c307cc076e0e3d30591ba10132f38eb612438e8c9",
+      "response_sha256": "e9e98af1e8455a11d50a00f31714e65026522a8a0d7e435e1692e13d7ce6fcfe",
+      "id_match": true
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-health-head-3",
+      "request_sha256": "ace58031e5cea10dedb7a93434c71c7782518524625de6d555a9e2d5ea4f6c2e",
+      "response_sha256": "efa20348846d81472f5433146d915baa504870fd93ccaca09de2c316ff51bee2",
+      "id_match": true
+    },
+    {
+      "method": "eth_chainId",
+      "id": "T377-health-chain-1",
+      "request_sha256": "750d5366209802744ee6e51774df8032082c9a87eff0dbb2663cedd9f8407715",
+      "response_sha256": "f7cb2a433005bdde315aef2d79160eb585f09b6d507f9f4cf1a73ac5a29d9ce2",
+      "id_match": true
+    },
+    {
+      "method": "eth_syncing",
+      "id": "T377-health-sync-2",
+      "request_sha256": "f26d8793a8212d6ccbb7e92c307cc076e0e3d30591ba10132f38eb612438e8c9",
+      "response_sha256": "e9e98af1e8455a11d50a00f31714e65026522a8a0d7e435e1692e13d7ce6fcfe",
+      "id_match": true
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-health-head-3",
+      "request_sha256": "ace58031e5cea10dedb7a93434c71c7782518524625de6d555a9e2d5ea4f6c2e",
+      "response_sha256": "246d7e70f5bff9ee391fcd1206a058fe48c412c70265f32433fab2235048bf6d",
+      "id_match": true
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-case1-parent-before",
+      "request_sha256": "b9e0cc8a2949bec3249f7913540841d0680d49f925043ffe268d780bffe46eaa",
+      "response_sha256": "27019de0d9270f178c3b3b1df25c5713739856601260930bbb171d9f48d54fba",
+      "id_match": true
+    },
+    {
+      "method": "eth_simulateV1",
+      "id": "T377-case1-supplement",
+      "request_sha256": "40a8e1106dc8d0cf9e06c0995d0af64bb588d0055d078fe54f19de6fc4e2f247",
+      "response_sha256": "4b45f6a4e600a55adf015a47a572fbab74f2d8dc253f499de35e2cb38865c65b",
+      "id_match": true,
+      "state_tag": "0x5446361",
+      "status": "0x1",
+      "holders": [
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "before": 5009045071506079447,
+          "after": 5220070125005190630,
+          "delta": 211025053499111183
+        },
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "holder": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "before": 10321077143,
+          "after": 9795617226,
+          "delta": -525459917
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "before": 5902962442144686953123,
+          "after": 5902751153837889984517,
+          "delta": -211288306796968606
+        },
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "holder": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "before": 5748493375450,
+          "after": 5749018835367,
+          "delta": 525459917
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "before": 0,
+          "after": 263253297857423,
+          "delta": 263253297857423
+        },
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "before": 27316964763519852953,
+          "after": 27316964763519852953,
+          "delta": 0
+        },
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "before": 54684867065882,
+          "after": 54684867065882,
+          "delta": 0
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        },
+        {
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        }
+      ],
+      "event_leg_amount_profit": [
+        2,
+        211025053499111183,
+        263253297857423
+      ],
+      "gas": 450360,
+      "override_keys": [
+        "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+      ]
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-case1-parent-after",
+      "request_sha256": "ac750099dba3a684ba61893cbc8d9c5dd2e9ab8a48502427709ebdab159b350b",
+      "response_sha256": "c1ce3a639ea7cbf87821881e84edd2a86f9f604e1f641e77bf09ed00f15d9fc7",
+      "id_match": true
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-case2-parent-before",
+      "request_sha256": "8a57571f95377d6b8f6a4e8488719db33b46914abb45656ac230282369ad0994",
+      "response_sha256": "eac6076e6abd416f3171b391bdc85b97af1e9883b9577d5fcf79751a6f13ce25",
+      "id_match": true
+    },
+    {
+      "method": "eth_simulateV1",
+      "id": "T377-case2-supplement",
+      "request_sha256": "38ed16743c6c580117bf071c74aeeabe4d304ca92fc40d989f7a14559248e8db",
+      "response_sha256": "7048fb76af25006f974f9bf512145b8d87ebd8c6a0241e809a4f05d0f62c2a6f",
+      "id_match": true,
+      "state_tag": "0x5451a48",
+      "status": "0x1",
+      "holders": [
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "before": 387840622814487335893,
+          "after": 388290358784967405513,
+          "delta": 449735970480069620
+        },
+        {
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "holder": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "before": 1398492538657814442260523,
+          "after": 1396877593278422445698282,
+          "delta": -1614945379391996562241
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "before": 18999619815492866057,
+          "after": 18548928615811706612,
+          "delta": -450691199681159445
+        },
+        {
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "holder": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "before": 187212605200211397738997,
+          "after": 188827550579603394301238,
+          "delta": 1614945379391996562241
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "before": 0,
+          "after": 955229201089825,
+          "delta": 955229201089825
+        },
+        {
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "before": 27316964763519852953,
+          "after": 27316964763519852953,
+          "delta": 0
+        },
+        {
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        },
+        {
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        },
+        {
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "before": 0,
+          "after": 0,
+          "delta": 0
+        }
+      ],
+      "event_leg_amount_profit": [
+        2,
+        449735970480069620,
+        955229201089825
+      ],
+      "gas": 357907,
+      "override_keys": [
+        "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+      ]
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-case2-parent-after",
+      "request_sha256": "16c3bae183e26d2b501021965c157552e5960eaa1ef1d9d783080e527745223c",
+      "response_sha256": "1c597a66e0ab68bbd1d503dc2dd5b2eb2c1e69c4cfffd6062d32bd09404fb542",
+      "id_match": true
+    },
+    {
+      "method": "eth_chainId",
+      "id": "T377-health-chain-10",
+      "request_sha256": "477ace81b54479d439ec85be76a21dbd9e969d9005ab0b6b18aa529046ee4930",
+      "response_sha256": "aadaab4c662c54425874354b3bd33f53e880c7a4d49558794cf2269236a77cbd",
+      "id_match": true
+    },
+    {
+      "method": "eth_syncing",
+      "id": "T377-health-sync-11",
+      "request_sha256": "403bd5e09bdf5e057e497f5876af6a5e75b487f0cfd6a0c56644317894a1fc43",
+      "response_sha256": "42826b9e2e6d71c39b019548d46a02c90b131ac47fc00f5d4a33fabac64e2cea",
+      "id_match": true
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "id": "T377-health-head-12",
+      "request_sha256": "d9f9f1866a15f29e3c9c184e00d7fc90186199b019fdb08761321bf324089bab",
+      "response_sha256": "64691e76dfa9acd5b1e29557a799b0f03a5a20d62f987eb4cb554c9068d4a5c6",
+      "id_match": true
+    }
+  ],
+  "preliminary": "two historical complete swap balance observations match; no universal/production zero-tax claim; transfer/loan linkage independent review pending"
+}

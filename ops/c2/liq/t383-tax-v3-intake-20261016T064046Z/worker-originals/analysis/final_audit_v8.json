@@ -1,0 +1,860 @@
+{
+  "author": {
+    "dispatch_pid": 91894,
+    "effort": "xhigh",
+    "independent_reviewer": null,
+    "model": "gpt-6-luna",
+    "review_mode": "author_self_check"
+  },
+  "conclusion_status": "TWO_HISTORICAL_SAMPLES_CLOSED",
+  "coverage": {
+    "eligible_all_false": true,
+    "global_strategy_net_status": "UNKNOWN",
+    "global_tax_status": "UNKNOWN",
+    "production_eligible": false,
+    "tested_token_addresses": [
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+    ],
+    "tokens_tested_in_successful_samples": 3,
+    "tokens_total": 139,
+    "tokens_untested": 136
+  },
+  "historical_input": {
+    "old_159_manifest_forbidden_scan_drift": {
+      "actual": {
+        "sha256": "285e47db17bf07304726fb607db4bedd21e33304cb5e1bc41a165cfa0fa6086c",
+        "size_bytes": 779
+      },
+      "drift": true,
+      "expected": {
+        "category": "TASK_OUTPUT",
+        "sha256": "c72a5f419a09b462981a8960e3cb6c0080ebc1fbe9f3d479b8646035c8a07f4f",
+        "size_bytes": 500
+      },
+      "manifest_entry_count": 159
+    },
+    "old_ledger": {
+      "hash_rows_match": true,
+      "ledger_rows": 27,
+      "pairs": 27
+    },
+    "raw_ids_match": true,
+    "raw_pairs": 27,
+    "requested_root_check_present": false
+  },
+  "online_collection": {
+    "cumulative_raw_bytes": 131061,
+    "current_run_logical_calls": 12,
+    "current_run_pid": 2033662,
+    "final_health": [
+      {
+        "chain_id": "0x1237",
+        "head_age_seconds": 0.4819169044494629,
+        "head_hash": "0x822e3a08131ed6b1f6bab08be1c4bb1eab65f01be3e48e945c9af8c0fafe3d10",
+        "head_number": 89860064,
+        "head_timestamp": 1792131549,
+        "healthy": true,
+        "reason": null,
+        "syncing": false
+      }
+    ],
+    "initial_health": [
+      {
+        "chain_id": "0x1237",
+        "head_age_seconds": 0.6357479095458984,
+        "head_hash": "0x5e4a442703cb06b8c5f4cc21adec335fa627117a7550294d9413f6005a43ac1b",
+        "head_number": 89860046,
+        "head_timestamp": 1792131547,
+        "healthy": true,
+        "reason": null,
+        "syncing": false
+      }
+    ],
+    "limits": {
+      "bytes": 67108864,
+      "logical": 128,
+      "response": 16777216
+    },
+    "node": "http://127.0.0.1:8547 via SSH d3-111-claude",
+    "raw_ids_match": true,
+    "response_count": 15,
+    "rpc_calls_including_failed_health": 15,
+    "run_ledgers": [
+      {
+        "all_ids_match": true,
+        "methods": {
+          "eth_chainId": 1,
+          "eth_getBlockByNumber": 1,
+          "eth_syncing": 1
+        },
+        "request_count": 3,
+        "request_sha_rows_match": true,
+        "response_count": 3,
+        "response_sha_rows_match": true,
+        "run": "run-20261016T061803Z-pid2027811"
+      },
+      {
+        "all_ids_match": true,
+        "methods": {
+          "eth_chainId": 2,
+          "eth_getBlockByNumber": 6,
+          "eth_simulateV1": 2,
+          "eth_syncing": 2
+        },
+        "request_count": 12,
+        "request_sha_rows_match": true,
+        "response_count": 12,
+        "response_sha_rows_match": true,
+        "run": "run-20261016T061907Z-pid2033662"
+      }
+    ]
+  },
+  "runtime_sha256_expected": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "scope_status": "GLOBAL_UNKNOWN_WITH_UNTESTED_TOKENS",
+  "successful_historical_samples": [
+    {
+      "actual_call_transfer_count": 6,
+      "all_holder_balance_deltas_match_transfer_net": true,
+      "all_holder_balance_rows_match": true,
+      "arb_executed_n": {
+        "amount_in": 211025053499111183,
+        "data_bytes": 96,
+        "emitter": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "leg_count": 2,
+        "profit": 263253297857423,
+        "topic0": "0x29ecd370c31bea9e45d7c195e68872be4fbd1af1cffa443f665ef0c3c1ea4fbb"
+      },
+      "balance_rows": [
+        {
+          "after": 5902751153837889984517,
+          "before": 5902962442144686953123,
+          "diff": -211288306796968606,
+          "holder": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": -211288306796968606
+        },
+        {
+          "after": 5220070125005190630,
+          "before": 5009045071506079447,
+          "diff": 211025053499111183,
+          "holder": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 211025053499111183
+        },
+        {
+          "after": 27316964763519852953,
+          "before": 27316964763519852953,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 263253297857423,
+          "before": 0,
+          "diff": 263253297857423,
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 263253297857423
+        },
+        {
+          "after": 5749018835367,
+          "before": 5748493375450,
+          "diff": 525459917,
+          "holder": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": 525459917
+        },
+        {
+          "after": 9795617226,
+          "before": 10321077143,
+          "diff": -525459917,
+          "holder": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": -525459917
+        },
+        {
+          "after": 54684867065882,
+          "before": 54684867065882,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": 0
+        }
+      ],
+      "borrowed": 211025053499111183,
+      "calldata_bound_to_old_trace": true,
+      "common_old_balance_values_match": true,
+      "complete_leg_amount_linkage": true,
+      "delegatecall_duplicate_frames_excluded": 6,
+      "gas_fee_status": "UNKNOWN",
+      "historical_sample_closed": true,
+      "holders": [
+        "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+        "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+        "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+      ],
+      "intermediate_token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "lender_balance_rows": [
+        {
+          "after": 27316964763519852953,
+          "before": 27316964763519852953,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 54684867065882,
+          "before": 54684867065882,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": 0
+        }
+      ],
+      "loan_net_status": {
+        "net": 0,
+        "status": "BALANCED"
+      },
+      "native_value": "0x0",
+      "new_supplement_request_sha256": "40a8e1106dc8d0cf9e06c0995d0af64bb588d0055d078fe54f19de6fc4e2f247",
+      "new_supplement_response_sha256": "4b45f6a4e600a55adf015a47a572fbab74f2d8dc253f499de35e2cb38865c65b",
+      "override_audit": {
+        "override_account_keys": [
+          "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+        ],
+        "owner_slot_matches": true,
+        "runtime_nonempty": true,
+        "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "status": "OK",
+        "storage_slots": [
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "0x0000000000000000000000000000000000000000000000000000000000000002"
+        ],
+        "trace_override_equal": true
+      },
+      "owner_balance_rows": [
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "transfer_net": 0
+        }
+      ],
+      "pool0": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+      "pool1": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "profit_amount_linkage": true,
+      "repaid": 211025053499111183,
+      "runtime_owner_control_override_bound": true,
+      "segment_classification_complete": true,
+      "simulate_gas_used": 450360,
+      "simulate_minus_trace_gas": -23,
+      "source_rpc_ids": [
+        12,
+        13
+      ],
+      "state_block_hash_after": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4",
+      "state_block_hash_before": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4",
+      "state_block_number": 88367969,
+      "supplemented_response_matches_original_events": true,
+      "target_simulation_header": {
+        "hash": "0x80549ac33e35344f4768067b45f3b023ec2944f24685b0538659f581c9ae0487",
+        "number": "0x5446362",
+        "parentHash": "0x6655a71a97f7ba85efd0957af21989f8808e48f17ae0a282901b5191b06655b4"
+      },
+      "token_code_ok": true,
+      "trace_gas_used": 450383,
+      "transfer_calls_match_transfer_logs": true,
+      "transfer_ledger": [
+        {
+          "actual_transfer_amount": 211025053499111183,
+          "call_amount": 211025053499111183,
+          "call_matches_event": true,
+          "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "sample_transfer_rate": {
+            "bps_denominator": 211025053499111183,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "loan_disbursement",
+          "sender": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        },
+        {
+          "actual_transfer_amount": 525459917,
+          "call_amount": 525459917,
+          "call_matches_event": true,
+          "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "sample_transfer_rate": {
+            "bps_denominator": 525459917,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg0_output",
+          "sender": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        },
+        {
+          "actual_transfer_amount": 211025053499111183,
+          "call_amount": 211025053499111183,
+          "call_matches_event": true,
+          "recipient": "0x8132252bd65e7c03f7b57739e1db1c58d6ee792f",
+          "sample_transfer_rate": {
+            "bps_denominator": 211025053499111183,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg0_input",
+          "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        },
+        {
+          "actual_transfer_amount": 211288306796968606,
+          "call_amount": 211288306796968606,
+          "call_matches_event": true,
+          "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "sample_transfer_rate": {
+            "bps_denominator": 211288306796968606,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg1_output",
+          "sender": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        },
+        {
+          "actual_transfer_amount": 525459917,
+          "call_amount": 525459917,
+          "call_matches_event": true,
+          "recipient": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "sample_transfer_rate": {
+            "bps_denominator": 525459917,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg1_input",
+          "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+        },
+        {
+          "actual_transfer_amount": 211025053499111183,
+          "call_amount": 211025053499111183,
+          "call_matches_event": true,
+          "recipient": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "sample_transfer_rate": {
+            "bps_denominator": 211025053499111183,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "loan_repayment",
+          "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        }
+      ]
+    },
+    {
+      "actual_call_transfer_count": 6,
+      "all_holder_balance_deltas_match_transfer_net": true,
+      "all_holder_balance_rows_match": true,
+      "arb_executed_n": {
+        "amount_in": 449735970480069620,
+        "data_bytes": 96,
+        "emitter": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "leg_count": 2,
+        "profit": 955229201089825,
+        "topic0": "0x29ecd370c31bea9e45d7c195e68872be4fbd1af1cffa443f665ef0c3c1ea4fbb"
+      },
+      "balance_rows": [
+        {
+          "after": 18548928615811706612,
+          "before": 18999619815492866057,
+          "diff": -450691199681159445,
+          "holder": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": -450691199681159445
+        },
+        {
+          "after": 27316964763519852953,
+          "before": 27316964763519852953,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 388290358784967405513,
+          "before": 387840622814487335893,
+          "diff": 449735970480069620,
+          "holder": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 449735970480069620
+        },
+        {
+          "after": 955229201089825,
+          "before": 0,
+          "diff": 955229201089825,
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 955229201089825
+        },
+        {
+          "after": 188827550579603394301238,
+          "before": 187212605200211397738997,
+          "diff": 1614945379391996562241,
+          "holder": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": 1614945379391996562241
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": 0
+        },
+        {
+          "after": 1396877593278422445698282,
+          "before": 1398492538657814442260523,
+          "diff": -1614945379391996562241,
+          "holder": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": -1614945379391996562241
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": 0
+        }
+      ],
+      "borrowed": 449735970480069620,
+      "calldata_bound_to_old_trace": true,
+      "common_old_balance_values_match": true,
+      "complete_leg_amount_linkage": true,
+      "delegatecall_duplicate_frames_excluded": 4,
+      "gas_fee_status": "UNKNOWN",
+      "historical_sample_closed": true,
+      "holders": [
+        "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+        "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+        "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+        "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+        "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+      ],
+      "intermediate_token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+      "lender_balance_rows": [
+        {
+          "after": 27316964763519852953,
+          "before": 27316964763519852953,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": 0
+        }
+      ],
+      "loan_net_status": {
+        "net": 0,
+        "status": "BALANCED"
+      },
+      "native_value": "0x0",
+      "new_supplement_request_sha256": "38ed16743c6c580117bf071c74aeeabe4d304ca92fc40d989f7a14559248e8db",
+      "new_supplement_response_sha256": "7048fb76af25006f974f9bf512145b8d87ebd8c6a0241e809a4f05d0f62c2a6f",
+      "override_audit": {
+        "override_account_keys": [
+          "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+        ],
+        "owner_slot_matches": true,
+        "runtime_nonempty": true,
+        "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+        "status": "OK",
+        "storage_slots": [
+          "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "0x0000000000000000000000000000000000000000000000000000000000000002"
+        ],
+        "trace_override_equal": true
+      },
+      "owner_balance_rows": [
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "transfer_net": 0
+        },
+        {
+          "after": 0,
+          "before": 0,
+          "diff": 0,
+          "holder": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "matches": true,
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+          "transfer_net": 0
+        }
+      ],
+      "pool0": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+      "pool1": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+      "profit_amount_linkage": true,
+      "repaid": 449735970480069620,
+      "runtime_owner_control_override_bound": true,
+      "segment_classification_complete": true,
+      "simulate_gas_used": 357907,
+      "simulate_minus_trace_gas": 13437,
+      "source_rpc_ids": [
+        19,
+        20
+      ],
+      "state_block_hash_after": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36",
+      "state_block_hash_before": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36",
+      "state_block_number": 88414792,
+      "supplemented_response_matches_original_events": true,
+      "target_simulation_header": {
+        "hash": "0x2b845cdfb2316387e590fb7dfa9658a9fc1b0cde70f11876c20c03ba582f9255",
+        "number": "0x5451a49",
+        "parentHash": "0xa910838eb1e35e3aa4338df2f8cda3f7b10c35f328161d3c458f91f0e0e75c36"
+      },
+      "token_code_ok": true,
+      "trace_gas_used": 344470,
+      "transfer_calls_match_transfer_logs": true,
+      "transfer_ledger": [
+        {
+          "actual_transfer_amount": 449735970480069620,
+          "call_amount": 449735970480069620,
+          "call_matches_event": true,
+          "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "sample_transfer_rate": {
+            "bps_denominator": 449735970480069620,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "loan_disbursement",
+          "sender": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        },
+        {
+          "actual_transfer_amount": 449735970480069620,
+          "call_amount": 449735970480069620,
+          "call_matches_event": true,
+          "recipient": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "sample_transfer_rate": {
+            "bps_denominator": 449735970480069620,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg0_input",
+          "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        },
+        {
+          "actual_transfer_amount": 1614945379391996562241,
+          "call_amount": 1614945379391996562241,
+          "call_matches_event": true,
+          "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "sample_transfer_rate": {
+            "bps_denominator": 1614945379391996562241,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg0_output",
+          "sender": "0xd95e8e2cd04c207625c6f23c974d365a5f3a91d3",
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+        },
+        {
+          "actual_transfer_amount": 450691199681159445,
+          "call_amount": 450691199681159445,
+          "call_matches_event": true,
+          "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "sample_transfer_rate": {
+            "bps_denominator": 450691199681159445,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg1_output",
+          "sender": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        },
+        {
+          "actual_transfer_amount": 1614945379391996562241,
+          "call_amount": 1614945379391996562241,
+          "call_matches_event": true,
+          "recipient": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "sample_transfer_rate": {
+            "bps_denominator": 1614945379391996562241,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "leg1_input",
+          "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "token": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+        },
+        {
+          "actual_transfer_amount": 449735970480069620,
+          "call_amount": 449735970480069620,
+          "call_matches_event": true,
+          "recipient": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+          "sample_transfer_rate": {
+            "bps_denominator": 449735970480069620,
+            "bps_numerator": 0,
+            "loss": 0,
+            "status": "DEFINED_SAMPLE_ONLY"
+          },
+          "segment": "loan_repayment",
+          "sender": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        }
+      ]
+    }
+  ],
+  "task": "T377",
+  "task_ledger_hashes_match": true,
+  "tests": {
+    "initial_fixture_run": "cmd-007.jsonl",
+    "initial_fixture_run_failed": true,
+    "passed": true,
+    "passed_run": "cmd-010.jsonl",
+    "test_stdout_sha256": "4125cb03c88e025aa06e5bf543116888f1685f7a0bcfd4b35d16b63ea2f8b770"
+  },
+  "third_historical_sample": {
+    "sequence": [
+      26,
+      27
+    ],
+    "swap_status": "0x0",
+    "tax_evidence_used": false,
+    "trace_error": "execution reverted"
+  },
+  "token_code_audit": {
+    "by_case": {
+      "12": {
+        "state_block": "0x5446361",
+        "tokens": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "observations": [
+              {
+                "address": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+                "code_bytes": 6961,
+                "code_sha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+                "request_id": 9,
+                "status": "OK"
+              }
+            ],
+            "observed_implementation_or_token_code": [
+              "0xc6b81b429797e0f555440b70cd99e032d7ae947e"
+            ],
+            "verified": true
+          },
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+            "observations": [
+              {
+                "address": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+                "code_bytes": 18644,
+                "code_sha256": "0d8203b94e33c2458a137c0c70d2491f3625837405a74fd332f4cba5a979c372",
+                "request_id": 11,
+                "status": "OK"
+              }
+            ],
+            "observed_implementation_or_token_code": [
+              "0x68184c449e1a8f34fa18d289737129fd27b66f8f"
+            ],
+            "verified": true
+          }
+        }
+      },
+      "19": {
+        "state_block": "0x5451a48",
+        "tokens": {
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+            "observations": [
+              {
+                "address": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+                "code_bytes": 6961,
+                "code_sha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+                "request_id": 16,
+                "status": "OK"
+              }
+            ],
+            "observed_implementation_or_token_code": [
+              "0xc6b81b429797e0f555440b70cd99e032d7ae947e"
+            ],
+            "verified": true
+          },
+          "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31": {
+            "observations": [
+              {
+                "address": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+                "code_bytes": 9593,
+                "code_sha256": "5f7fd94b56f7d02779e9fb1dd8e95edb999c59b119bf6f546b39bfe4381da2d1",
+                "request_id": 18,
+                "status": "OK"
+              }
+            ],
+            "observed_implementation_or_token_code": [
+              "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+            ],
+            "verified": true
+          }
+        }
+      }
+    },
+    "per_token": {
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+        "all_nonempty": true,
+        "observations": [
+          {
+            "address": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+            "code_bytes": 6961,
+            "code_sha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+            "request_id": 9,
+            "status": "OK"
+          },
+          {
+            "address": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+            "code_bytes": 6961,
+            "code_sha256": "55b626d0ffe56312da49df2fda047bf9d89ad7c565cad341efe76a496fcad043",
+            "request_id": 16,
+            "status": "OK"
+          }
+        ]
+      },
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168": {
+        "all_nonempty": true,
+        "observations": [
+          {
+            "address": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+            "code_bytes": 18644,
+            "code_sha256": "0d8203b94e33c2458a137c0c70d2491f3625837405a74fd332f4cba5a979c372",
+            "request_id": 11,
+            "status": "OK"
+          }
+        ]
+      },
+      "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31": {
+        "all_nonempty": true,
+        "observations": [
+          {
+            "address": "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31",
+            "code_bytes": 9593,
+            "code_sha256": "5f7fd94b56f7d02779e9fb1dd8e95edb999c59b119bf6f546b39bfe4381da2d1",
+            "request_id": 18,
+            "status": "OK"
+          }
+        ]
+      }
+    }
+  },
+  "token_matrix_audit": {
+    "production_eligible_recommendation_all_false": true,
+    "rows": 139,
+    "status_counts": {
+      "PARTIAL_ZERO_TAX_TESTED": 3,
+      "UNTESTED": 136
+    }
+  },
+  "within_caps": true
+}

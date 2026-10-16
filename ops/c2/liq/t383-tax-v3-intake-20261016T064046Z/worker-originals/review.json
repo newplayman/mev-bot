@@ -1,0 +1,29 @@
+{
+  "author": {
+    "actual_pid": 91894,
+    "attempt_in_tier": 1,
+    "effort": "xhigh",
+    "model": "gpt-6-luna",
+    "tier": 2
+  },
+  "review_mode": "author_self_check",
+  "independent_reviewer": null,
+  "independent_review_claimed": false,
+  "scope": "two historical successful T373 samples only",
+  "audit_source": "analysis/final_audit_v8.json",
+  "checks": {
+    "old_raw_pair_sha_and_ids": true,
+    "all_transfer_segments_and_holder_deltas": true,
+    "loan_repayment_net": true,
+    "runtime_and_executor_override_binding": true,
+    "fixed_state_block_hash_before_after": true,
+    "production_eligibility_all_false": true,
+    "global_tax_and_strategy_net": "UNKNOWN"
+  },
+  "limitations": [
+    "No independent reviewer was assigned.",
+    "No general token tax or production execution claim is made.",
+    "136 of 139 registered tokens remain untested."
+  ],
+  "online_runner_pid": 2033662
+}

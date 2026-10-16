@@ -1,0 +1,6 @@
+
+running 1 test
+test g2_stage_a_runtime::tests::shared_flock_ledger_caps_storm_and_permanent_stops ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 62 filtered out; finished in 0.01s
+

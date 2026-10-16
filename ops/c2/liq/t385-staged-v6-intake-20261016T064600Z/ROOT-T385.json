@@ -1,0 +1,28 @@
+{
+  "root_utc": "2026-10-16T06:46:00.670381+00:00",
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stage-d-luna-20261016T052954Z/evidence-20261016T052954Z/candidate-v6/worktree",
+  "source_pins_checked": 540,
+  "mismatch": [],
+  "secret_paths_skipped": [],
+  "major_source_sha256": {
+    "rh_preexec/src/g2_stage_d.rs": "1379855d9eadcde56be1b928fa8c5e7520f6ab139cc8537a3fa54a056062ccff",
+    "rh_preexec/src/g2_stage_a_runtime.rs": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+    "rh_preexec/Cargo.lock": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631"
+  },
+  "scope": "OFFLINE_COMPONENT_PARTIAL_NOT_REAL_TRANSACTION_PATH",
+  "root_findings": [
+    {
+      "location": "g2_stage_d.rs:1444-1451",
+      "finding": "resident test signs ASCII core_candidate_sha256 into 64-byte ECDSA signature; only signature bytes passed to prepare_after_sign; not an RLP/EIP1559 signed transaction. Dummy ACK is not transaction acceptance."
+    },
+    {
+      "location": "g2_stage_d.rs:505-531",
+      "finding": "public prepare_after_sign accepts arbitrary Vec<u8>; hashes/persists without transaction field parse or sender recovery. Candidate token binding not demonstrated against bytes being broadcast."
+    },
+    {
+      "location": "AUTHOR-REPORT-v6.md",
+      "finding": "missing idle-close, I/O deadlines, expired cert, partial writes, slow ACK, torn intent/sync failure, SIGKILL 4x3, cross-process lock/ledger; production host ledger/route config missing -> constructor failclosed correct."
+    }
+  ],
+  "production_admission": false
+}

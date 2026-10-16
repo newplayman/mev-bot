@@ -1,0 +1,15 @@
+
+running 8 tests
+test g2_stage_d::tests::production_constructor_rejects_missing_shared_submit_ledger_rule ... ok
+test g2_stage_d::tests::real_tls_runner_records_single_submit_and_stops_on_rpc_failures ... STAGE_D_FAILURE_RESULTS {"cases":[{"case":"http-403","submit_count":1,"permanent_stop":true,"matched":true},{"case":"http-500","submit_count":1,"permanent_stop":false,"matched":true},{"case":"wrong-id","submit_count":1,"permanent_stop":false,"matched":true},{"case":"wrong-hash","submit_count":1,"permanent_stop":false,"matched":true},{"case":"rpc-error","submit_count":1,"permanent_stop":false,"matched":true},{"case":"cloudflare","submit_count":1,"permanent_stop":true,"matched":true}]}
+ok
+test g2_stage_d::tests::receipt_identity_and_fee_overflow_fail_closed ... ok
+test g2_stage_d::tests::receipt_null_then_canonical_gas_audit_and_reorg ... ok
+test g2_stage_d::tests::release_resident_tls_intent_and_ack_contract_1000_events ... STAGE_D_METRICS {"n":1000,"sample_status":"SAMPLED","candidate_to_submit_begin_ns_p50":854256,"candidate_to_submit_begin_ns_p99":1313925,"submit_to_ack_ns_p50":191256,"submit_to_ack_ns_p99":279393,"fdatasync_ns_p50":291010,"fdatasync_ns_p99":447409,"key_read_ns_p50":96363,"key_read_ns_p99":153834,"key_cache_cold":"UNKNOWN","tls_handshake_ns":2377808,"profile":"release","endpoint":"127.0.0.1","tls_sni":"localhost","application_write_all_calls_per_submit":1}
+ok
+test g2_stage_d::tests::stage_d_token_binds_runtime_executor_target_and_block ... ok
+test g2_stage_d::tests::tls_rejects_untrusted_root_and_wrong_sni_before_http_request ... ok
+test g2_stage_d::tests::wallet_and_host_locks_share_test_only_paths ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 55 filtered out; finished in 2.38s
+

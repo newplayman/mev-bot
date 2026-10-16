@@ -1,0 +1,20 @@
+{
+  "task": "T384",
+  "business_task": "T377\u4e24\u5386\u53f2swap\u95ed\u73af\u975e\u4f5c\u8005high\u590d\u6838",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "review_round": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t384-tax-independent-20261016T064206Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t384-tax-independent-20261016T064206Z/evidence-20261016T064206Z",
+  "amd_root": "/data2/liq-t384-tax-independent-20261016T064206Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t384-tax-independent-20261016T064206Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T384-TAX-HISTORICAL-CLOSURE-NONAUTHOR-HIGH-20261016T064206Z.md",
+  "spec_sha256": "95e89652752b853897c1aecdaa267c068ee423489e3de9f54f5619d3abfa7cd0",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t384-tax-independent-20261016T064206Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 43694,
+  "start_utc": "2026-10-16T06:43:05.637168+00:00"
+}

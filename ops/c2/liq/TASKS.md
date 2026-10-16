@@ -1316,3 +1316,9 @@
 - 2026-10-16T06:29:33.532947+00:00 T380：用户指定新候选rh-smoke-t361-negative-ni…/early19a1deff，第二档codex gpt-6-luna xhigh第1次(新候选独审第1轮，旧发现不计档) actual24138，specSHAc724f114a2cf0be6ad3cc5a34a856a529cb423e827e3f278556b6db72d4df7e3，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t380-smoke-independent-20261016T062851Z/evidence-20261016T062851Z；新会话非作者，112/7/11全套，20min守护，0RPC/0key/0签发。四角色≤4；过后最终材料/18键，不提前资格。
 
 - 2026-10-16T06:36:38.881778+00:00 T381/382：T378最终211pin根同/AMD7CLI重跑0，诊断gross/gas组件收；自然来源只限2case+diagnostic强制+健康头须不动，根3探针证未闭环。第二档codex gpt-6-luna xhigh第2次actual32238 specSHAe559262d6f2c109dd7b93e657104619a50df2b88bee047da4896ac8fc6e6558f ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t382-posthoc-luna-r2-20261016T063512Z/evidence-20261016T063512Z；20min守护，0签发/128logical64MiB。再失败报一级sonnet，4槽不超。
+
+- 2026-10-16T06:49:10.474353+00:00 T384：gemini-3.8-flash effort high，第1档第1次 actual43694，specSHA95e89652752b853897c1aecdaa267c068ee423489e3de9f54f5619d3abfa7cd0，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t384-tax-independent-20261016T064206Z/evidence-20261016T064206Z；20min守护。T384首轮非作者审历史2case；T386第二次D作者闭环，不作生产放行。
+
+- 2026-10-16T06:49:10.474353+00:00 T386：gpt-6-luna effort xhigh，第2档第2次 actual50295，specSHAba31ec33f3342c2a21b8cbd096079a8a24a023c7f88f0ead5329a4cfd78fe681，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t386-staged-luna-r2-20261016T064719Z/evidence-20261016T064719Z；20min守护。T384首轮非作者审历史2case；T386第二次D作者闭环，不作生产放行。
+
+- 2026-10-16T06:49:10.474353+00:00 T383/385：TAX184pin+15新raw/20余额根同，T384核贷款全账；D540pin同但只64B签名blob送假ACK/任意Vec未绑typedtx，完整路径拒。T386闭环签名/失败矩阵，生产配置缺口报一级，v31b不启，0签发。

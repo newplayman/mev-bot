@@ -1,0 +1,6 @@
+{"bytes": 116322, "path": "input/Cargo.lock", "sha256": "ba1c1886ff26cbe40c5ffc26a900f516f043e49ff86f3e4427f992610d9df631"}
+{"bytes": 14497, "path": "input/MANIFEST.json", "sha256": "375269127eabe1d84d7c1aeeec705853d8ce0b8900dc721809cb892fb7852482"}
+{"bytes": 304, "path": "input/S-lib.rs", "sha256": "f29add4724a56f465c6363717adc5165d501370e35a91b148a588749b558869c"}
+{"bytes": 1078, "path": "input/abi-overlay.diff", "sha256": "2df1614c5bf736577ad067295380fbbdab0cdc8465e675ec3d1f653cce3e34ea"}
+{"bytes": 53451, "path": "input/g2_stage_a_runtime.rs", "sha256": "4318178eede9d83577fba0e12b5c1c15a291527609e4044b4f3d67a1e910c633"}
+{"bytes": 59139, "path": "input/source.sha256", "sha256": "bd0854e7243383755e8b2eff8d2529f4e6a03e099b003938116e6febff4856fd"}

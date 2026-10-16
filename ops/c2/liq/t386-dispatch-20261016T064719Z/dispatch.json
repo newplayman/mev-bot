@@ -1,0 +1,18 @@
+{
+  "task": "T386",
+  "business_task": "G2 StageD\u5b8c\u6574\u4ea4\u6613\u7ed1\u5b9a\u53ca\u9057\u6f0f\u5408\u540cR2",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 2,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t386-staged-luna-r2-20261016T064719Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t386-staged-luna-r2-20261016T064719Z/evidence-20261016T064719Z",
+  "amd_root": "/data2/liq-g2-staged-luna-r2-20261016T064719Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t386-staged-luna-r2-20261016T064719Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T386-STAGED-REAL-TX-FAULT-CLOSURE-LUNA-XHIGH-R2-20261016T064719Z.md",
+  "spec_sha256": "ba31ec33f3342c2a21b8cbd096079a8a24a023c7f88f0ead5329a4cfd78fe681",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t386-staged-luna-r2-20261016T064719Z/luna-high.log",
+  "actual_pid": 50295,
+  "start_utc": "2026-10-16T06:47:53.930721+00:00"
+}
