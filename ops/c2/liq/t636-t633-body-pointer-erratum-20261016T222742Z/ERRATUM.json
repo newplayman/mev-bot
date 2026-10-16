@@ -1,0 +1,26 @@
+{
+  "status": "ERRATUM_ONLY",
+  "original_report_sha256": "abcb7755f19bf43bfe60e694d09e1aab42c338034a40823f925f9737bba3b2be",
+  "original_matrix_sha256": "c9a37e47904ed5730837b27d7a5b04d237a22a5f0ed129ffdb2bdf62bb7046f3",
+  "originals_unchanged": true,
+  "corrections": [
+    {
+      "leg": 2,
+      "field": "recipient before",
+      "body_transcription_wrong_suffix": "calls/4",
+      "correct_pointer": "/result/calls/2/calls/1/calls/5"
+    },
+    {
+      "leg": 3,
+      "field": "recipient before",
+      "body_transcription_wrong_suffix": "calls/9",
+      "correct_pointer": "/result/calls/2/calls/1/calls/10"
+    }
+  ],
+  "MORPHO_BLUE_source": "ops/c2/liq/t420-smoke-qualified-readonly-20261016T085140Z/stage/package/ArbExecutorV3.sol:12",
+  "MORPHO_BLUE_address": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+  "actual_call_pointer": "/result/calls/2",
+  "new_rpc": 0,
+  "new_tests_or_matrix_recomputation": false,
+  "T635_spec_already_includes_corrections": true
+}

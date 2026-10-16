@@ -1,0 +1,15 @@
+{
+  "task": "T635",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T635-SOURCE143-CUSTOM-JS-TRACER-REMAINING5-PREP-SOL-HIGH-20261016T222650Z.md",
+  "spec_sha256": "68056e80b2e330a7701eeaa2d7373c0bfe384683ea5b09b3eae6bbb97fdce0ef",
+  "rpc_authorized": 0,
+  "ssh_authorized": false,
+  "max_code_test_files": 3,
+  "remaining5_authorized_to_spend": false,
+  "actual_pid": 74750,
+  "start_utc": "2026-10-16T22:26:50.776023+00:00"
+}

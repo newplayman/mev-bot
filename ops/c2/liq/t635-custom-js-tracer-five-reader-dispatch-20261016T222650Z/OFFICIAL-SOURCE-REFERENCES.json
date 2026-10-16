@@ -1,0 +1,8 @@
+{
+  "custom_tracer": "https://geth.ethereum.org/docs/developers/evm-tracing/custom-tracer",
+  "debug_namespace": "https://geth.ethereum.org/docs/interacting-with-geth/rpc/ns-debug",
+  "official_TraceCall_implementation": "https://github.com/ethereum/go-ethereum/blob/master/eth/tracers/api.go",
+  "official_RPC_parameter_type": "https://github.com/ethereum/go-ethereum/blob/master/rpc/types.go",
+  "reviewed_for_spec_utc": "2026-10-16T22:27:42.651909+00:00",
+  "notes": "Implementation must distinguish typed requireCanonical parsing from per-method enforcement. RH support unproven; no live capability probe authorized. Copy reused step values; fault log fields may be invalid; enter/exit paired; only completed operations may report observed after state. Reports cite these primary sources, not synthetic runtime as proof of actual node support."
+}

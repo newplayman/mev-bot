@@ -2970,3 +2970,6 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T633 | 历史trace逐腿双边余额矩阵进行中 | gpt-6-luna/high实际65613；supervisor65612非模型；按T1K本轮直接指派 | 2026-10-16T22:11:24Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t633-source143-trace-bilateral-matrix-luna-high-20261016T221124Z；speca5b10e60，DELEGATECALL去重/JSON pointer/缺口+最小预算；0新RPC，原27和carry已ARTd2d752ce1，余5未准 |
 
 | T634/T633 | 历史余额矩阵组件验收/最小提案交一级，非生产税通过 | luna/high65613已退；25产物+4源SHA同、原4/根抽2tests PASS、38pointer核同 | 2026-10-16T22:20:35.717414+00:00 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t634-t633-offline-trace-matrix-intake-20261016T221948Z；3腿recipient/pool输入差可见，pool输出/付款后/贷款净额缺；1读custom tracer或另1读prestate仅提案不执行，0新RPC，mtime非latency |
+
+| T635 | CustomJS+余5 reader仅离线准备进行中 | gpt-6.1-sol/high实际74750；supervisor74749非模型，按T1K明确指定 | 2026-10-16T22:26:50Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t635-source143-custom-js-tracer-five-reader-sol-high-20261016T222650Z；spec68056e80，3代码文件、32累计attempt/128KiB/tracer5s/真实时钟；作者后独审再交T1，0RPC/SSH，余5未准 |
+| T636 | T633正文pointer独立勘误完成 | root按T1K指出实核两正确JSON指针/原Sol与trace贷款方 | 2026-10-16T22:27:42.653953+00:00 | ops/c2/liq/t636-t633-body-pointer-erratum-20261016T222742Z；原正文/矩阵不改，calls5/10，0RPC不阻T635 |
