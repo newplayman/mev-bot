@@ -1,0 +1,16 @@
+=== Running 13 Strict Tax Proof Counterexample Tests ===
+[PASS] Test 1: reverse fail with 0 bps correctly rejected.
+[PASS] Test 2: transferFrom returning False correctly rejected.
+[PASS] Test 3: approve/allowance failure correctly rejected.
+[PASS] Test 4: debit=0 flagged as DEGENERATE.
+[PASS] Test 5: over-debit correctly rejected.
+[PASS] Test 6: 1-wei loss with taxBps=0 correctly rejected.
+[PASS] Test 7: int 1 masquerading as bool True correctly rejected.
+[PASS] Test 8: truncated/missing field correctly rejected.
+[PASS] Test 9: empty token set correctly rejected.
+[PASS] Test 10: symbol collision prevented by strict address binding.
+[PASS] Test 11: request SHA mismatch marks evidence UNKNOWN.
+[PASS] Test 12: NOT_FOUND event strictly isolated from winner route fallback.
+[PASS] Test 13: helper-level zero-tax correctly barred from escalating to pool-swap scope.
+=== All 13 Counterexample Tests PASSED Strictly ===
+

@@ -1202,3 +1202,17 @@
 - 2026-10-16T00:57:11.782506+00:00 T319：档1第2次 agy2 gemini-3.8-flash effort high actual42595，specSHAa7d7c5dbc06e2639a65fabd7123d7fccfbf097819d70827b7223f79261a96003，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-proof-r2-20261016T005346Z/evidence-20261016T005346Z；0新RPC/0签发/0feed，T313独审或T314分类定向修复。
 
 - 2026-10-16T00:57:11.782506+00:00 T316/T320：47源SHA/22raw组件核；空return利润0+未自然校prefix/hash导致金额不收，唯一agy high R2首空排队，不占第5槽；实际315/317/318/319在跑。
+
+- 2026-10-16T00:58:06.719800+00:00 T320：档1第1次 agy2 gemini-3.8-flash effort high actual45622，specSHA 1f4d76d053f0ce62f2891da3d85c8aece6b591f41f2d1614e336a9e2931d7ab2；既有4单首空槽自动起，已知其他在跑[27863, 42588, 42595]。T316 R2仅离线cache重放/修判据，0新RPC/feed/签发。
+
+- 2026-10-16T01:02:28.870514+00:00 T321：档1第1次 agy2 gemini-3.8-flash effort high actual48682，specSHA f0a33fff6f3c1e1c23f3e0bccc5e317910bea4a55570805b73550804e9e3bdc6；既有4单首空槽自动起，已知其他在跑[27863, 42588, 45622]。T317 R2先修接收/配对/原件边界，仅离线；8548未起。
+
+- 2026-10-16T01:06:29.687275+00:00 T322：档1第1次 agy2 gemini-3.8-flash effort high actual51308，specSHA 1b736babe72209120e993117ea9b62a63fda8f09aeaf06d83413e8a68b4d3d2a；既有4单首空槽自动起，已知其他在跑[27863, 45622, 48682]。新scope池执行器税证据先实际小样本，仅家庭RPC，不改生产registry。
+
+- 2026-10-16T01:09:55.280954+00:00 T321：T317首次组件7SHA/13tests收但新增反例未验证入分母，Close/无界tail/raw缺等不准开8548；档1第2次 agy2 gemini-3.8-flash effort high actual48682，specf0a33fff6f3c1e1c23f3e0bccc5e317910bea4a55570805b73550804e9e3bdc6。
+
+- 2026-10-16T01:09:55.280954+00:00 T318/T319收口：15同输入历史数字audit exit0，复核模型真实42588(旧原件42836未证不当模型PID)；税156raw/13tests0，仅helper16zero/1tax/13UNK，production0，旧占位report SHA不采已追加根current清单。禁止复用会覆盖占位的旧generator，登记append-only违规，不删原件。
+
+- 2026-10-16T01:09:55.280954+00:00 T322：新scope真实pool-executor税证据档1第1次 agy2 gemini-3.8-flash effort high actual51308，spec1b736babe72209120e993117ea9b62a63fda8f09aeaf06d83413e8a68b4d3d2a，家庭共享5HTTP/s，真实小样本先验。当前4在跑(27863/45622/48682/51308)，真实套利税闸未过不发。
+
+- 2026-10-16T01:14:01.346702+00:00 T320/T323：T320 R2事件解码收，绑定五变异均假绿/两local=exact写死，业务agy已2不达标；按用户v3第二档gpt-6-luna effort xhigh第1次 actual55737，spec515c25b877dd8e5692d98edb96d1cece39d630cbb9ee84a2d760dd1dfdb46375，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z；0联网/0签发/0实时链改动。模板首段gemini身份遗留不当执行证，真实命令gpt6luna xhigh钉死。当前4在途27863/48682/51308/55737。

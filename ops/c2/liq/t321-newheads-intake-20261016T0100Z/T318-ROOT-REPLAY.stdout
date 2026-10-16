@@ -1,0 +1,18 @@
+======================================================================
+T318: T313 报价准确度 16 笔独立非作者离线 Raw 审计开始
+审计进程 PID: 42836, 原作者 PID: 27849
+派单文件 SHA256: 939c9eb2367ef6b1eb262ad8f0772da72f45dc65898352b85c09d0c4917f8c3a
+规范文件 SHA256: ddaa79d5ff306981cdcfa4dc5d5f3a185703ab39c381e40a0e6304ff6b3954cb
+======================================================================
+[核验项 1] 原 MANIFEST 14 文件完整性核对: 总计 14 个文件, 不匹配数 = 0
+[核验项 2] 60 raw response SHA 核验: 记录数 = 60, 不匹配数 = 0
+           eth_call 错误数 = 0, 非 0x 异常返回数 = 0, traceCall 错误数 = 0
+[核验项 3] ArbExecutorV3 runtime SHA256 核验: 实际 adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4 == 期望 adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4 -> True
+已保存: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T318-root-replay/MACHINE_TABLE_16_REVIEWED.json
+已保存: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T318-root-replay/reproduce_abi_samples.json
+已保存: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T318-root-replay/review.json
+已保存: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T318-root-replay/REPORT-CN.md, 行数: 24 (上限 <= 60 行)
+已保存: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T318-root-replay/MANIFEST.json
+======================================================================
+离线审计完成，所有判据与数据装配成功。
+======================================================================

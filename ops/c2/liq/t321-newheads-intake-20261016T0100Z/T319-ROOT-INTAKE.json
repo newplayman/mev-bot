@@ -1,0 +1,88 @@
+{
+  "raw_requests": 156,
+  "raw_request_response_id_mismatches": [],
+  "counterexample_tests_exit": 0,
+  "raw_abi_examples": [
+    {
+      "seq": 1,
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "block": 89663345,
+      "raw_sha": "96fc279940b4da21bda1c681d31b8703f170c30c68f064c39f45ff06c76290d8",
+      "request_sha": "d0f8c37b92c1e80f68862873bec71e1ea4ff08c10f0c043b67c052e839e54c88",
+      "forward_four_balances": [
+        100000000000000000000000,
+        99999000000000000000000,
+        0,
+        1000000000000000000
+      ],
+      "forward_success": [
+        1,
+        1
+      ],
+      "forward_debit_credit_tax_bps": [
+        1000000000000000000,
+        1000000000000000000,
+        0,
+        0
+      ]
+    },
+    {
+      "seq": 28,
+      "token": "0x8a5193cc022f17db37a4587d9084eb33d8a40cef",
+      "block": 89663345,
+      "raw_sha": "96fc279940b4da21bda1c681d31b8703f170c30c68f064c39f45ff06c76290d8",
+      "request_sha": "b9c4749e7cbb0fe6c11607e7eaa1664e982120ec53d0b9a393d5448e1efb60a5",
+      "forward_four_balances": [
+        100000000000000000000000,
+        99999000000000000000000,
+        0,
+        1000000000000000000
+      ],
+      "forward_success": [
+        1,
+        1
+      ],
+      "forward_debit_credit_tax_bps": [
+        1000000000000000000,
+        1000000000000000000,
+        0,
+        0
+      ]
+    },
+    {
+      "seq": 52,
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "block": 88367969,
+      "raw_sha": "96fc279940b4da21bda1c681d31b8703f170c30c68f064c39f45ff06c76290d8",
+      "request_sha": "bba23609057f3d2c894872acd762f549d092d385e0188ec49517831384a7cd97",
+      "forward_four_balances": [
+        100000000000000000000000,
+        99999000000000000000000,
+        0,
+        1000000000000000000
+      ],
+      "forward_success": [
+        1,
+        1
+      ],
+      "forward_debit_credit_tax_bps": [
+        1000000000000000000,
+        1000000000000000000,
+        0,
+        0
+      ]
+    }
+  ],
+  "original_manifest_mismatches": [
+    "REPORT-CN.md"
+  ],
+  "source_components_pins_match": true,
+  "population": 30,
+  "zero_helper_only": 16,
+  "taxable_helper_only": 1,
+  "unknown_helper_only": 13,
+  "historical_helper_nonWETH_claim": 12,
+  "production_safe_count": 0,
+  "scope_note": "historical candidate involved_tokens excludes WETH; 12/16 is non-WETH-helper evidence, not full route/pool context proof",
+  "verdict": "PARTIAL_ACCEPT_DATA_AND_STRICT_CLASSIFIER; NO_PRODUCTION_RELEASE"
+}

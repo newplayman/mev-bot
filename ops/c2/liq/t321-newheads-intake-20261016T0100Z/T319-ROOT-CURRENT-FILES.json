@@ -1,0 +1,20 @@
+{
+  "original_manifest_status": "source/data pins match; report placeholder pin superseded by this append-only root snapshot; original unchanged",
+  "root_snapshot_only_not_original_author_manifest": true,
+  "candidate_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-proof-r2-20261016T005346Z/evidence-20261016T005346Z",
+  "files": {
+    "EVALUABLE-16-TAX-ANALYSIS-R2.jsonl": "528f1a5827d99ecf7a04f70afa214a3e067802e4e8782adccfb44d0c9cb86b83",
+    "test_strict_tax_counterexamples.py": "e85750bc661b48d958f445687632cb1e953d63112a6c2f67b9fb1f93b6257bcf",
+    "TaxProofHelper.abi": "8f60e21b5e2df23ecae8119f7e6433aa81f9b8afe8d9a3dd58686dc63b262052",
+    "tax_verifier.py": "39c8a2927212ab4caf0d9ab32e7586952dbb6d7e4201f5d899eb0fce5876590d",
+    "COMMAND-EXECUTION.log": "e2599fa1b2d185481386558e0d269341ac52e0640401d3ce34e57c31e79aeb4f",
+    "TaxProofHelper.bin-runtime": "19da6219ffd96ae69249543bb26e7b9f151289265829947f6d636cacd5cab559",
+    "REPORT-CN.md": "e617d9ccd45ab186bd05ef3557752e2c869c47a0ce5fc89177080780093d0cb6",
+    "EVIDENCE-TOKEN-TAX-PROOF-R2.jsonl": "42eb7ec15891fcb786077d71f0569b473be3d76778c416024e613e95d772b70e",
+    "token_population_census_r2.json": "3b536572f1deaae91fa5bbfbfd6f6c1ffb7a5b9c6c87e6dfc8d488b2ebfab336",
+    "TaxProofHelper.sol": "358312dae57b1f195ca2933f2966672718c2c810db69d4251ff14ed3e5cd47ed",
+    "MANIFEST.json": "f51e65bdbf774102d1723fa2839751827c182cbd322c1a8b04543c657e0b4600",
+    "RPC-RAW-LEDGER-RECONSTRUCTED.jsonl": "abe0f4e769d3ec67cb3b01dc11ef387647a8a61cc0dec2f9d14cf85a8a7ff21e",
+    "run_tax_proof_r2.py": "6982dcb4fb23eeed19d5c378d22715482ed62cd04b049e31f2a8a4628a70d881"
+  }
+}

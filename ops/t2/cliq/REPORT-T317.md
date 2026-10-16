@@ -11,3 +11,5 @@
 - 原件目录：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t317-newheads-and-monitor-20261016T004412Z；新spec：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T317-newheads-feed-onehour-20261016T004412Z.md。
 
 2026-10-16T00:57:11.782506+00:00 实际派发续记：首空后00:50:06Z已起agy2 high模型PID39963，非守护PID；dispatch原件已存t318-intake/T317-ACTUAL-DISPATCH.json。真实1h采集仍待代码验收。
+
+2026-10-16T01:09:55.280954+00:00 验收续记：原7SHA/旧13tests核，但Close/追读/统计验证/raw等不放行起跑；T321唯一R2 actual48682，8548尚未连；详REPORT-T321。

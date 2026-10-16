@@ -1,0 +1,16 @@
+{
+  "actual_model_executor_pid": 42588,
+  "actual_model": "gemini-3.8-flash",
+  "effort": "high",
+  "author_pid": 27849,
+  "reviewer_uuid": "derived:agy2-gemini-3.8-flash-pid42588-spec03eafb75af1a8f76",
+  "actual_dispatch_sha256": "dfef9617b3ad40c73098c2dc2d0c6b7687178fbfdf3e9b28e77aa9ec9c69e7e0",
+  "actual_spec_sha256": "03eafb75af1a8f76a11e97778eadd3841fa6de1eb144a1bdca6ae0940a9aba77",
+  "original_review_sha256": "542974cfbe2eb3bab99af48ab34f41871206566a0cf85a6dff5e511d9783da15",
+  "original_declared_reviewer_pid": 42836,
+  "declared_pid_status": "UNVERIFIED_DO_NOT_USE_AS_MODEL_PID",
+  "original_declared_dispatch_is_author_source_not_review_dispatch": true,
+  "original_review_unchanged": true,
+  "scope": "C historical same-input numeric evidence only; not production B/A qualification",
+  "counts_correction": "60 raw requests=30eth_call+30debug_traceCall; evaluated distinct candidates15+NOT_FOUND1; 15 distinct N-1 historical blocks, not all same block"
+}

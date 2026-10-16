@@ -1,0 +1,78 @@
+[
+  {
+    "mutation": "unbound_sha",
+    "changes": {
+      "evidence_source_sha": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "result": {
+      "status": "SIMULATION_SUCCESS",
+      "is_degenerate": false,
+      "local_profit": "10598026718256",
+      "exact_profit": "10598026718256",
+      "gross_error": "0",
+      "rel_error": "0.000000",
+      "reason": null
+    }
+  },
+  {
+    "mutation": "wrong_parent",
+    "changes": {
+      "parent_hash": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "result": {
+      "status": "SIMULATION_SUCCESS",
+      "is_degenerate": false,
+      "local_profit": "10598026718256",
+      "exact_profit": "10598026718256",
+      "gross_error": "0",
+      "rel_error": "0.000000",
+      "reason": null
+    }
+  },
+  {
+    "mutation": "wrong_N",
+    "changes": {
+      "height": 84204108
+    },
+    "result": {
+      "status": "SIMULATION_SUCCESS",
+      "is_degenerate": false,
+      "local_profit": "10598026718256",
+      "exact_profit": "10598026718256",
+      "gross_error": "0",
+      "rel_error": "0.000000",
+      "reason": null
+    }
+  },
+  {
+    "mutation": "wrong_calldata",
+    "changes": {
+      "calldata": "0x0101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101"
+    },
+    "result": {
+      "status": "SIMULATION_SUCCESS",
+      "is_degenerate": false,
+      "local_profit": "10598026718256",
+      "exact_profit": "10598026718256",
+      "gross_error": "0",
+      "rel_error": "0.000000",
+      "reason": null
+    }
+  },
+  {
+    "mutation": "arbitrary_local",
+    "changes": {
+      "local_profit": 999999999999999999,
+      "evidence_source_sha": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "result": {
+      "status": "SIMULATION_SUCCESS",
+      "is_degenerate": false,
+      "local_profit": "999999999999999999",
+      "exact_profit": "10598026718256",
+      "gross_error": "999989401973281743",
+      "rel_error": "94356.188049",
+      "reason": null
+    }
+  }
+]

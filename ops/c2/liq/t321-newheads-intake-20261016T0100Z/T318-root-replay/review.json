@@ -1,0 +1,53 @@
+{
+  "task": "T318",
+  "title": "T313报价准确度16笔非作者high复核",
+  "author_pid": 27849,
+  "reviewer_pid": 42836,
+  "dispatch_sha256": "939c9eb2367ef6b1eb262ad8f0772da72f45dc65898352b85c09d0c4917f8c3a",
+  "spec_sha256": "ddaa79d5ff306981cdcfa4dc5d5f3a185703ab39c381e40a0e6304ff6b3954cb",
+  "source_evidence_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy16-20261016T003232Z/evidence-20261016T003232Z",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "runtime_sha_matched": true,
+  "overall_verdict": "PARTIAL_ACCEPT",
+  "scope_verdicts": {
+    "scope_c_numeric_accuracy_offline": {
+      "verdict": "PARTIAL_ACCEPT",
+      "reason": "15笔FOUND同输入同状态下，输出误差中位数=0.000000%(<=1.0%)，最大值=0.003046%(<=10.0%)，毛利误差中位数=0.000000%，最大值=0.024769%；离线单块复现数字精度成立"
+    },
+    "scope_winner_126x_rootcause_inference": {
+      "verdict": "REJECT",
+      "reason": "原作者关于'赢家仅借贷小额并净收9.27e13wei'的解释缺乏winner实际借贷amount/raw证据支持(仅根据本地毛利/赢家净收益比值125.80反推)；按规范根因必须更正为UNKNOWN；禁止把不同金额赢家净额作为accuracy基准"
+    },
+    "scope_production_admission_gate": {
+      "verdict": "REJECT",
+      "reason": "总样本16笔中1笔为NOT_FOUND(无法折算同输入误差原因系未产生报价点)，且样本仅覆盖单块历史状态，原generate_final_evidence.py存在写死叙述防造句违规，不可将单块数字证据泛化为全状态生产准入"
+    },
+    "scope_logic_risk_trace_override_ethcall": {
+      "verdict": "PASS_WITH_RESERVATION",
+      "reason": "原程序第304行存在'trace成功无条件覆盖eth_call错误分支(revert=False)'的代码逻辑缺陷，但经逐笔核实，现15条原件的30次eth_call均成功返回'0x'，30次traceCall均无error且成功抛出ArbExecutedN事件，故该逻辑缺陷未污染现15条原始证据"
+    },
+    "scope_network_guard_compliance": {
+      "verdict": "FLAGGED_INADEQUATE",
+      "reason": "原运行脚本run_eval16.py仅使用urllib直连127.0.0.1:8547，缺少Spec规定的默认socket拦截层、缺少<=16MiB响应体上限防护、缺少syncing/head_age>30s健康轮询暂停恢复机制；只列入collector瑕疵，不得重跑"
+    }
+  },
+  "statistics": {
+    "total_cases": 16,
+    "found_and_simulated": 15,
+    "not_found": 1,
+    "revert": 0,
+    "degenerate": 0,
+    "median_output_error_pct": 0.0,
+    "max_output_error_pct": 0.0030456180005164002,
+    "median_gross_error_pct": 0.0,
+    "max_gross_error_pct": 0.024768561161622227
+  },
+  "raw_integrity": {
+    "manifest_files_count": 14,
+    "manifest_mismatches": 0,
+    "raw_responses_count": 60,
+    "raw_sha_mismatches": 0,
+    "eth_call_errors": 0,
+    "trace_call_errors": 0
+  }
+}

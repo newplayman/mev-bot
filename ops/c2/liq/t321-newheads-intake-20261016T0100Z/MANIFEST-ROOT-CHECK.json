@@ -1,0 +1,44 @@
+[
+  {
+    "path": "tools/t317_newheads/t317_collector.py",
+    "sha256": "811017a8af7686420acb7e18dbe9585b5ff604335170302813cb85eccb1fe048",
+    "match": true,
+    "bytes": 42206
+  },
+  {
+    "path": "tools/t317_newheads/test_t317_collector.py",
+    "sha256": "9aedebb4e6d4093b047386e9072edba2207c1a1eb3fdc1f6d41a3dfa5afa64cb",
+    "match": true,
+    "bytes": 17260
+  },
+  {
+    "path": "tools/t317_newheads/deploy_commands.sh",
+    "sha256": "76b1387e81bfc82a5f10df3d42d744e875fb87a2dad9372ba84cb6b4edc4bef6",
+    "match": true,
+    "bytes": 4655
+  },
+  {
+    "path": "evidence-20261016T004412Z/LOCAL-TEST-STDOUT.txt",
+    "sha256": "28211942072b57d79c8d9da208617194d43c07a16cc085ca9190c56c15a8aba9",
+    "match": true,
+    "bytes": 1989
+  },
+  {
+    "path": "evidence-20261016T004412Z/REMOTE-PRECHECK-READONLY.json",
+    "sha256": "0d629dc020a5fa064b152a809b99e3e1ef84297baabed14b8577af360eb2a51f",
+    "match": true,
+    "bytes": 388
+  },
+  {
+    "path": "evidence-20261016T004412Z/DEPLOY-AND-STOP-CMDS.md",
+    "sha256": "dee5be8d647ad7415ea84eb56b37b2afa3acc698df6af2211749feb47fe2fe5e",
+    "match": true,
+    "bytes": 3355
+  },
+  {
+    "path": "evidence-20261016T004412Z/REPORT.md",
+    "sha256": "02d44330c0bae75234487f1f0173fedf04460c3636d63a1b90c67ec88f894265",
+    "match": true,
+    "bytes": 2805
+  }
+]

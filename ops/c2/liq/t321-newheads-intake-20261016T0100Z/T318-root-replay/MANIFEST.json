@@ -1,0 +1,27 @@
+{
+  "task": "T318-review-T313",
+  "output_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T318-root-replay",
+  "author_pid": 27849,
+  "reviewer_pid": 42836,
+  "source_evidence_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy16-20261016T003232Z/evidence-20261016T003232Z",
+  "source_manifest_files": 14,
+  "source_raw_responses": 60,
+  "files": {
+    "REPORT-CN.md": {
+      "size": 3651,
+      "sha256": "d9c367050705984287bc9cb1a3376141868fb3896ed026aa73bf1ba7bf89fc30"
+    },
+    "MACHINE_TABLE_16_REVIEWED.json": {
+      "size": 15248,
+      "sha256": "445c6995c7c921ddf14afe955e4c510b708a827beccbff2cc615a0553f3b233d"
+    },
+    "review.json": {
+      "size": 2917,
+      "sha256": "542974cfbe2eb3bab99af48ab34f41871206566a0cf85a6dff5e511d9783da15"
+    },
+    "reproduce_abi_samples.json": {
+      "size": 5747,
+      "sha256": "21951c9e1d401df00383acdca697518d180ab895357c2bc15ba4b1de47dd4de6"
+    }
+  }
+}

@@ -486,3 +486,7 @@
 - 2026-10-16T00:46:21.536950+00:00 T317：影子PID2031668运行/1连接/0提交，监护小时2%及连3闸已落；8548一小时实验待首空槽agy2 high实现后根验启动，当前4在途。详REPORT-T317。
 
 - 2026-10-16T00:57:11.782506+00:00 T318–320：15历史同输入准确度raw初核通过(独审42588)，税证据R2 42595，newHeads实验代码39963，缺状态27863；4在跑，事后验证器R2待首空。真实套利税/准确度总闸未放行。
+
+- 2026-10-16T01:00:02.587342+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 27690, "routes": 249057, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 249053, "unhealthy": 17} REVERT={"REVERT_NO_REASON": 110690, "transferFrom reverted": 110684, "UniswapV2: K": 27673, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 2026-10-16T01:09:55.280954+00:00 T321/322：newHeads R2 48682，实测1h尚未开始；accuracy15历史数字组件收，tax仅helper范围；真实池上下文税51308已起。4三级在途，保持0交易。

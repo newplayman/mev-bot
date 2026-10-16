@@ -1,0 +1,17 @@
+{
+  "task": "T323",
+  "business_task": "T316/T320事后验证器严格绑定v3回退",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/posthoc-binding-luna-t323-20261016T011309Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T323-posthoc-binding-luna-xhigh-20261016T011309Z.md",
+  "spec_sha256": "515c25b877dd8e5692d98edb96d1cece39d630cbb9ee84a2d760dd1dfdb46375",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/posthoc-binding-luna-t323-20261016T011309Z/luna-high.log",
+  "actual_pid": 55737,
+  "start_utc": "2026-10-16T01:13:12.738162+00:00"
+}

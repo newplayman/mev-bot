@@ -1,0 +1,29 @@
+{
+  "task": "T322",
+  "business_task": "真实pool-executor转账上下文税证据",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-pool-context-tax-20261016T010626Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-pool-context-tax-20261016T010626Z/evidence-20261016T010626Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/pool-context-tax-t322-20261016T010626Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T322-pool-context-tax-20261016T010626Z.md",
+  "spec_sha256": "1b736babe72209120e993117ea9b62a63fda8f09aeaf06d83413e8a68b4d3d2a",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/pool-context-tax-t322-20261016T010626Z/worker.log",
+  "status": "RUNNING",
+  "known_active_pids": [
+    27863,
+    42588,
+    45622,
+    48682
+  ],
+  "actual_pid": 51308,
+  "start_utc": "2026-10-16T01:06:29.687275+00:00",
+  "other_known_running": [
+    27863,
+    45622,
+    48682
+  ]
+}

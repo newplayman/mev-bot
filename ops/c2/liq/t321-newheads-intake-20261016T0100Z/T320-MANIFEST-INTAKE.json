@@ -1,0 +1,7 @@
+{
+  "count": 53,
+  "mismatch": [],
+  "data_components_preserved": true,
+  "numeric_verdict": "REJECT_UNBOUND_BASELINE",
+  "root_five_counterexamples": "T320-ROOT-COUNTEREXAMPLES.json"
+}

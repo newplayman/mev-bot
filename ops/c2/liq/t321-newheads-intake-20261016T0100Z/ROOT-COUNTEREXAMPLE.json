@@ -1,0 +1,16 @@
+{
+  "source_sha": "811017a8af7686420acb7e18dbe9585b5ff604335170302813cb85eccb1fe048",
+  "unverified_mapping_test": {
+    "counted_unverified": 1,
+    "paired": true,
+    "valid_n": 1
+  },
+  "source_findings": [
+    "WS Close branch returnsNone; runner does not check ws_client.is_closed, may spin until1h",
+    "FeedTailReader read_new_lines loops to EOF without per-round total bound; handler may delay WS read",
+    "raw WS payload SHA recorded but original payload not persisted for replay",
+    "per-out lock and reused deploy runs/stdout can overwrite and bypass cross-out singleton; do not run supplied deploy shell",
+    "subscription errors and subscription id not validated; error-frame swallowed",
+    "boot_id/source provenance asserted without explicit original clock source SHA pin"
+  ]
+}
