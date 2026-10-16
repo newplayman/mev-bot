@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14615-0f4b-7063-bf56-3cc6af2c4127 for thread 01a14558-1a8c-7b01-915f-d29dfd71a026.\n",
+  "stderr": "",
+  "message": "C3判据澄清：不新增“全20成功/整批rc0”门；若14条原始RPC/BOUND/原块/目标逐项可核，完整固定20表中其余6条明确UNKNOWN，仍满足原≥14/20。checkpoint写错必须如实记录，但不能单因该异常否定此前真实call；也不能据stream数字直接PASS。优先保全并交14条全req/resp+manifest、20分母表、carry与失败原件，供本级实核。若继续原批收尾只准剩余样本并防重复计数，不重跑已成功14/不新起批/不重置。 当前本地out/AMD-joined-results-partial-T569.jsonl已14行且copied-outputs-manifest齐，优先将这14条所有eth_call/simulation req-resp和其RPC raw refs原字节取回到新唯一交付路径并冻结；完整20表须按709eb800原POPULATION补未执行6条UNKNOWN，不伪造RPC结果。原budget末6128不倒退，全carry/原checkpoint失败保全。C2将开只读0RPC非作者核验，允许其仅从AMD读现有产物，不启动collector。没有全20成功/整批rc0新门。",
+  "delivery_confirmed": false
+}

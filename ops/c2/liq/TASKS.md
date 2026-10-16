@@ -2731,3 +2731,8 @@ SHA256 014a11a6e1f46302bdcfbfbd4bfc87c4a3f99a12e6a205bdf23c01ac9cc52b2f
 仅新ROOT实现正式read literal http://172.31.20.134:8547（HTTP request target /、fixture=false），其它HTTP/别名/userinfo/query/fragment/redirect拒；只读方法白名单含最终shape estimateGas，eth_send*拒。官方提交/资金帽/nonce/300ms/六pin不动。实机配置/启停/生产锁/签发均未授权。
 
 原作者UUID01a14430-dcf5-75a1-83bc-ce2dc26a0623已queue（rc 0）；排队不算已消费，验交付时必须核落实。需生产配置分支正反例+非作者独审/A审+实机readonly才能称可用。本独立审定证据供最终绑定，不作为最终放行记录。
+
+
+[DONE] T575 C3澄清原文保全并queue原作者；不新增全20成功/rc0门，优先14原件+20含UNKNOWN分母/carry/失败原件。证据ops/c2/liq/t575-c3-fourteen-of-fixed20-clarification-20261016T185907Z；原件核验T576并行，不新起链批、不重跑成功14、不重置carry。
+
+T576：非作者agy2 flash/high第1次启动中，supervisor=39980（非模型），specSHA=17d63e975daded2d68c7c69531a958617600fdcf8874e377545d7ece7851746b，controller=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t576-fixed20-c3-raw-audit-20261016T185907Z，ROOT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t576-fixed20-c3-raw-audit-20261016T185907Z/evidence-t576-20261016T185907Z；0RPC只读现物，正式模型PID待dispatch。
