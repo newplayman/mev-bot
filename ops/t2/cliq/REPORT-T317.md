@@ -9,3 +9,5 @@
 - 新实验T317：specSHA 08ddca2d3393dfa2cab8fbb3764b83df95a1243bcddb63ce7d35a4bed9322c4a；档1第1次agy2 gemini-3.8-flash effort high。当前四实际agy27849/27856/27863/27870仍在跑，上限4；排队守护PID36206，首个已知任务退出即实际起派并追加TASKS/通知PID，不抢杀已有任务。
 - 实验先交轻量代码+真实离线测试，根验后实盘机新增恰1条自家8548 newHeads WS运行≤3600s；现有9642仅追读文件，0新增feed、0交易。匹配N+hash及同主机时钟，不用tail落盘时刻；原始时标/负差/未配对/时钟跳变/丢弃分母齐全。真实1h尚未开始，不能报已完成。
 - 原件目录：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t317-newheads-and-monitor-20261016T004412Z；新spec：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T317-newheads-feed-onehour-20261016T004412Z.md。
+
+2026-10-16T00:57:11.782506+00:00 实际派发续记：首空后00:50:06Z已起agy2 high模型PID39963，非守护PID；dispatch原件已存t318-intake/T317-ACTUAL-DISPATCH.json。真实1h采集仍待代码验收。

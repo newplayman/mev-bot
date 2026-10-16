@@ -1,0 +1,22 @@
+{
+  "task": "T320",
+  "business_task": "T316\u4e8b\u540e\u9a8c\u8bc1\u5668R2",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-r2-20261016T005543Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-r2-20261016T005543Z/evidence-20261016T005543Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/posthoc-r2-t320-20261016T005543Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T320-posthoc-r2-20261016T005543Z.md",
+  "spec_sha256": "1f4d76d053f0ce62f2891da3d85c8aece6b591f41f2d1614e336a9e2931d7ab2",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/posthoc-r2-t320-20261016T005543Z/worker.log",
+  "status": "QUEUED_FOUR_RUNNING",
+  "known_active_pids": [
+    27863,
+    39963,
+    42588,
+    42595
+  ]
+}

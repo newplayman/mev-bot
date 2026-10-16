@@ -1,0 +1,23 @@
+{
+  "source_sha256": "cdcb8f5e9585d4374d78f9eb671a75489c07cc1375f5d837b133d61279732177",
+  "status": "REJECT_NUMERIC_VERDICT",
+  "findings": [
+    {
+      "range": "validate_sample missing input branch",
+      "problem": "force_missing_prefix_or_offset flag only; absent canonical hash/tx_index not rejected naturally, absent index defaults full block"
+    },
+    {
+      "range": "sim_status=0x1",
+      "problem": "exact_profit initialized0, empty returnData retains0; ArbExecutedN log never parsed; report100pct discrepancy invalid"
+    },
+    {
+      "range": "sim_status!=0x1",
+      "problem": "REVERT exact_profit0 coerced into numeric error instead of unpriced UNKNOWN/revert exclusion"
+    },
+    {
+      "range": "sim_params blockStateCalls",
+      "problem": "missing blockOverrides actual N header timestamp/basefee; prefix tx fields dropped nonce/accessList/type; status may not represent input actual prefix"
+    }
+  ],
+  "samples_rpc_raw_n": 22
+}

@@ -1,0 +1,8 @@
+{
+  "population": 30,
+  "invalid_addresses": [],
+  "claimed_zero": 16,
+  "claimed_zero_raw_direction_counterexamples": [],
+  "historical_empty_tokens_claimed_pass": [],
+  "hist_remediated": 11
+}

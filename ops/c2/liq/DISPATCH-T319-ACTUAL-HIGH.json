@@ -1,0 +1,18 @@
+{
+  "task": "T319",
+  "business_task": "T314税证据定向R2",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-proof-r2-20261016T005346Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-proof-r2-20261016T005346Z/evidence-20261016T005346Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t318-t319-intake-20261016T005346Z/T319",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T319-tax-proof-r2-20261016T005346Z.md",
+  "spec_sha256": "a7d7c5dbc06e2639a65fabd7123d7fccfbf097819d70827b7223f79261a96003",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t318-t319-intake-20261016T005346Z/T319/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 42595,
+  "start_utc": "2026-10-16T00:53:50.344014+00:00"
+}

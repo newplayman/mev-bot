@@ -1194,3 +1194,11 @@
 - 2026-10-16T00:35:39.751287+00:00 T316：档1第1次agy2 gemini-3.8-flash high actual27870，specSHAdbdbfbf35d20597ab536d66deb30e0efc1c08f298fe045e96079bbff36ab2893，ROOT/data2/liq-posthoc-validator-20261016T003232Z；影子事后eth_simulateV1验证器（异步/0发送），共享家庭5HTTP/s，0key/签发/官方feed，先实际代码+原件非计划。
 
 - 2026-10-16T00:46:21.536950+00:00 T317：一级新裁已落本地监护v3 PID34957，小时DIFF>2%/连续≥3停；暖/冷/校准分报，逐条55DIFF保全且机制UNKNOWN。8548实验spec08ddca2d3393dfa2cab8fbb3764b83df95a1243bcddb63ce7d35a4bed9322c4a，agy2 high档1第1次待四槽首空，排队实际PID36206；真实实验尚未启动，不谎报模型PID。
+
+- 2026-10-16T00:50:06.313965+00:00 T317：档1第1次 agy2 gemini-3.8-flash effort high actual39963，specSHA 08ddca2d3393dfa2cab8fbb3764b83df95a1243bcddb63ce7d35a4bed9322c4a；既有4单首空槽自动起，已知其他在跑[27856, 27863, 27870]。8548一小时测量器先离线交付，root验收后仅新增一条自家8548 WS，不新增feed。
+
+- 2026-10-16T00:57:11.782506+00:00 T318：档1第1次 agy2 gemini-3.8-flash effort high actual42588，specSHA03eafb75af1a8f76a11e97778eadd3841fa6de1eb144a1bdca6ae0940a9aba77，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy-review-20261016T005346Z/evidence-20261016T005346Z；0新RPC/0签发/0feed，T313独审或T314分类定向修复。
+
+- 2026-10-16T00:57:11.782506+00:00 T319：档1第2次 agy2 gemini-3.8-flash effort high actual42595，specSHAa7d7c5dbc06e2639a65fabd7123d7fccfbf097819d70827b7223f79261a96003，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-proof-r2-20261016T005346Z/evidence-20261016T005346Z；0新RPC/0签发/0feed，T313独审或T314分类定向修复。
+
+- 2026-10-16T00:57:11.782506+00:00 T316/T320：47源SHA/22raw组件核；空return利润0+未自然校prefix/hash导致金额不收，唯一agy high R2首空排队，不占第5槽；实际315/317/318/319在跑。

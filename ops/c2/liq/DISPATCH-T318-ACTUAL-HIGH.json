@@ -1,0 +1,18 @@
+{
+  "task": "T318",
+  "business_task": "T313报价准确度非作者high复核",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy-review-20261016T005346Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-quote-accuracy-review-20261016T005346Z/evidence-20261016T005346Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t318-t319-intake-20261016T005346Z/T318",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T318-quote-accuracy-review-20261016T005346Z.md",
+  "spec_sha256": "03eafb75af1a8f76a11e97778eadd3841fa6de1eb144a1bdca6ae0940a9aba77",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t318-t319-intake-20261016T005346Z/T318/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 42588,
+  "start_utc": "2026-10-16T00:53:50.322117+00:00"
+}
