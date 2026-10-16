@@ -457,3 +457,7 @@
 - T287 [DONE-PORTABLE-COMPONENT-ACCEPTED] 2026-10-16T01:55:31.190347+00:00 T286实际511.8s/exit0/非超时；root两包20源287证/7导入30历史/两pins拒/实际hook13x4全核。通知worker_exit字段漏兼容已normalize且双delivery[0,0]，未来codex用兼容producer。
 
 - T290 [ESCALATE-CURRENT-SOURCE-NOT-QUALIFIED] 2026-10-16T01:57:54.533945+00:00 两机SSH固定文件+精确PID/0RPC；newHB42041s/U26DHB7590s且自报cursor lag1421，真实head未知。S03696337/备599177活、不重启；原件 /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t290-current-source-readonly-vmsnpm1e。T288/T289原任务在途，不空等。
+
+- T288 [REJECT-PLAN-ONLY-NO-ARTIFACTS] / T291 [PREPARED-TIER1-QUALITY2] 2026-10-16T02:00:06.549226+00:00 82828实265s，5交付全缺/无3raw，不采规划数字；同任务档1/model=gemini-3.8-flash/effort=high/第2次，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t291-epoch-round-r2-xo09gz73，随后实际PID另记。T289四指定测试exit0/最终书面未交仍在跑。
+
+- T291 [IN-PROGRESS-TIER1-QUALITY2] 2026-10-16T02:00:44.590785+00:00 实际87516/retained90117/1200s双wake，model=gemini-3.8-flash effort=high；OUT scheme-a-t291-epoch-round-r2-xo09gz73。初次root路径误填exit2未派进程，已纠，不算质量次。
