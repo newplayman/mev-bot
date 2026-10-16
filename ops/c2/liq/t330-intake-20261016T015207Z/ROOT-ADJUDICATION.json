@@ -1,0 +1,27 @@
+{
+  "time": "2026-10-16T01:57:49.790560+00:00",
+  "scope": "root adjudication; original worker reviews preserved, no production release",
+  "T328": {
+    "accepted": "14 source pins and 962 RPC hashes/id, observed transfer-only balance data; root mock7 exit0",
+    "rejected_scope": "12 historical local zero-tax rows do not prove deployed-executor production tax; all four would-block contexts absent",
+    "identity_correction": "author pid51308 ps absence is not author exit status rc1; actual exit rc UNKNOWN, preserved review original not edited",
+    "mock_limit": "test_mock_simulator defines separate evaluator; test7 validates that function not actual suite parsing",
+    "literal_claims": "worker log manifest SHA differs from actual review; root authoritative actual SHA is 05ebfcbdaa45ea6890baaac8f9845c5f85c9e6e33827e1148f60e781c7b88122"
+  },
+  "T329": {
+    "accepted": "15 input pins, 6-word slot0/Initialize key data and explicitly partial original report",
+    "not_accepted": [
+      "Review assertion of silent interval skip is false: curr_from advances only in try, not except. Actual risks: unbounded read/min-span unbounded retry/no durable resume or health two-normal gate/overwrite output log.",
+      "Original T315 says not 37 complete; reject review accusation it claimed 37 quote-ready.",
+      "N=None nine records remain UNKNOWN within denominator37, not mathematical DEGENERATE removals.",
+      "state_complete2 is not established quote completeness; bitmap range and code adapter/actual amount proof absent.",
+      "Six return words alone do not prove all seven-word ABI decoders reject; require actual decoder implementation proof.",
+      "V2 fee counterexample hardcodes input numbers without root transaction provenance; arithmetic only, not accepted chain root cause."
+    ]
+  },
+  "T327": {
+    "accepted": "frozen offline strict binder component, root source and input/output 222 hash references0diff (187 output entries plus workspace/input refs); unit15 root rc0, three raw sha/id/status/event match",
+    "excluded": "accuracy eligible0/used0; current 4 would not evaluated by old bundle",
+    "exit_correction": "Prior root read file size2 as rc2; actual final tests file contains0. Initial unit_tests.exit contains1, final versions0; T327 first replay2 retained, unique retry0. All originals retained."
+  }
+}

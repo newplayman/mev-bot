@@ -1,0 +1,12 @@
+test_counterexample_1wei_tax (test_mock_simulator.TestMockSimulator.test_counterexample_1wei_tax) ... ok
+test_counterexample_taxable_token (test_mock_simulator.TestMockSimulator.test_counterexample_taxable_token) ... ok
+test_degenerate_zero_amount (test_mock_simulator.TestMockSimulator.test_degenerate_zero_amount) ... ok
+test_ideal_zero_tax (test_mock_simulator.TestMockSimulator.test_ideal_zero_tax) ... ok
+test_revert_execution (test_mock_simulator.TestMockSimulator.test_revert_execution) ... ok
+test_unsupported_call_count (test_mock_simulator.TestMockSimulator.test_unsupported_call_count) ... ok
+test_zero_tax_no_return_erc20 (test_mock_simulator.TestMockSimulator.test_zero_tax_no_return_erc20) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.000s
+
+OK

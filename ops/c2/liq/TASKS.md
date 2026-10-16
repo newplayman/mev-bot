@@ -1228,3 +1228,9 @@
 - 2026-10-16T01:41:06.213559+00:00 T328：档1第1次 agy2 gemini-3.8-flash effort high actual73103，specSHA846a0c64d73e197f2f43f0d95b9ac780f8eba8dfb457e19be1a0abb807e2915b，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-pool-context-tax-independent-20261016T014008Z/evidence-20261016T014008Z；T322真实池执行器税证据非作者独审，20min检查点/退出守护supervisor73083，原件只读。T326仅家庭共享5HTTP/s/256logical/128MiB，其他三审0新RPC；影子不重启/不重复原S修复/0签发。
 
 - 2026-10-16T01:41:06.213559+00:00 T329：档1第1次 agy2 gemini-3.8-flash effort high actual73111，specSHA2e9c713bd2019f490ea341b900dacb310bf360239b33bb50923ef753233cfa4b，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z；T315缺状态补齐真实性独审，20min检查点/退出守护supervisor73083，原件只读。T326仅家庭共享5HTTP/s/256logical/128MiB，其他三审0新RPC；影子不重启/不重复原S修复/0签发。
+
+- 2026-10-16T01:57:49.790560+00:00 T332：同任务第一档第2次agy2 gemini-3.8-flash effort high actual84006，specSHA8c077ae06ad5b90b65042c234e29cca39a90768abcbf02ffbaf7ffadf5531a98，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z；T322真实代码上下文测税R2。前轮真实组件留存，独审准入不齐定向修；禁止删/宽ps/socket越界/官方feed/签发。共享家庭5HTTP/s与health两正常恢复，20min检查点/守护84000。
+
+- 2026-10-16T01:57:49.790560+00:00 T333：同任务第一档第2次agy2 gemini-3.8-flash effort high actual84013，specSHAca2643eb3540ba0c3c5a33af69b6fe4b59763655cb18cdd3109a4b6316b7e9ae，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z；T315缺状态精确数据补齐R2。前轮真实组件留存，独审准入不齐定向修；禁止删/宽ps/socket越界/官方feed/签发。共享家庭5HTTP/s与health两正常恢复，20min检查点/守护84000。
+
+- 2026-10-16T01:57:49.790560+00:00 T330/331：T328/329全14/15源SHA和962raw核，税实际上下文/37完整仍不收，review静态误断已根剔除；T327离线组件222哈希引用0差、3raw事件同、15tests原0，准确度n0不放行。退出码长度误读已追加更正。T32673089+R2税84006/状态84013实际3在途，0签发，影子保持STOP。

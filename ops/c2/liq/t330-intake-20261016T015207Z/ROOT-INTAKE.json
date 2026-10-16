@@ -1,0 +1,359 @@
+{
+  "T322": {
+    "manifest_sha": "05ebfcbdaa45ea6890baaac8f9845c5f85c9e6e33827e1148f60e781c7b88122",
+    "files": [
+      {
+        "path": "CODEHASH_REGISTRY.json",
+        "actual_sha256": "e5642c155e05cae8052ee4f8600e475c4e96cf68b9d76cb7054afe2ad1524552",
+        "expected_sha256": "e5642c155e05cae8052ee4f8600e475c4e96cf68b9d76cb7054afe2ad1524552",
+        "match": true
+      },
+      {
+        "path": "CONTEXT_TAX_MATRIX.json",
+        "actual_sha256": "d2db3dac90a3b59840d4463b174d28f170161a0bf251a55195eb234c25beec64",
+        "expected_sha256": "d2db3dac90a3b59840d4463b174d28f170161a0bf251a55195eb234c25beec64",
+        "match": true
+      },
+      {
+        "path": "EVIDENCE-POOL-CONTEXT-TAX.jsonl",
+        "actual_sha256": "c072e5c8d72a62c70139eae238b8ac283a0bb8876ead801de81a1962bf4841a3",
+        "expected_sha256": "c072e5c8d72a62c70139eae238b8ac283a0bb8876ead801de81a1962bf4841a3",
+        "match": true
+      },
+      {
+        "path": "NODE_HEALTH.json",
+        "actual_sha256": "2e156b442f689d6faded23d6f140fe9840aa87424374895e0063a07bc346b936",
+        "expected_sha256": "2e156b442f689d6faded23d6f140fe9840aa87424374895e0063a07bc346b936",
+        "match": true
+      },
+      {
+        "path": "REPORT-CN.md",
+        "actual_sha256": "ffff37e983bc14ebd531451f3813b1df097c9beb50386abf60204ae8bf03b516",
+        "expected_sha256": "ffff37e983bc14ebd531451f3813b1df097c9beb50386abf60204ae8bf03b516",
+        "match": true
+      },
+      {
+        "path": "RPC-SIMULATE-LEDGER.jsonl",
+        "actual_sha256": "a13430114ac1ef4f004af985bcda1e3344d374d20e78769ac512c43b4a46dcec",
+        "expected_sha256": "a13430114ac1ef4f004af985bcda1e3344d374d20e78769ac512c43b4a46dcec",
+        "match": true
+      },
+      {
+        "path": "SLOT_PROOFS_REFERENCE.json",
+        "actual_sha256": "d31cbc163ff17638465eba7c31e9877333ab93b19cca41800574b9082a605937",
+        "expected_sha256": "d31cbc163ff17638465eba7c31e9877333ab93b19cca41800574b9082a605937",
+        "match": true
+      },
+      {
+        "path": "UNKNOWN_SLOTS_DEFICIT.json",
+        "actual_sha256": "a420a39a24de74b6105cba08a11c7f694a2cdb2a1fac6f563ab103673ac2799f",
+        "expected_sha256": "a420a39a24de74b6105cba08a11c7f694a2cdb2a1fac6f563ab103673ac2799f",
+        "match": true
+      },
+      {
+        "path": "build_manifest.py",
+        "actual_sha256": "aa1bacdbe4f1c88e9c50c8690b1e9b267a7516ef8510af2bd0ce33023a3b4915",
+        "expected_sha256": "aa1bacdbe4f1c88e9c50c8690b1e9b267a7516ef8510af2bd0ce33023a3b4915",
+        "match": true
+      },
+      {
+        "path": "generate_report.py",
+        "actual_sha256": "d1e50df22f17cca69eaff52d11281131015fcf77828de2a15d28483261ff1bf5",
+        "expected_sha256": "d1e50df22f17cca69eaff52d11281131015fcf77828de2a15d28483261ff1bf5",
+        "match": true
+      },
+      {
+        "path": "match_trace_transfers.py",
+        "actual_sha256": "27cd3c42e3dbafdbb59d16140d2c46f93e8a3de156e31030d7690711da83f05c",
+        "expected_sha256": "27cd3c42e3dbafdbb59d16140d2c46f93e8a3de156e31030d7690711da83f05c",
+        "match": true
+      },
+      {
+        "path": "pool_context_tax_sim.py",
+        "actual_sha256": "fb9189c09ba820bc5f502ef1eb616ce828907c21be75568d0fbb8897521931f3",
+        "expected_sha256": "fb9189c09ba820bc5f502ef1eb616ce828907c21be75568d0fbb8897521931f3",
+        "match": true
+      },
+      {
+        "path": "rust_tax_context_schema.json",
+        "actual_sha256": "135416ba4617c1488b1a0b466c7ff31e7c0541e0cf2894c0da4e0ab15ca3b737",
+        "expected_sha256": "135416ba4617c1488b1a0b466c7ff31e7c0541e0cf2894c0da4e0ab15ca3b737",
+        "match": true
+      },
+      {
+        "path": "test_mock_simulator.py",
+        "actual_sha256": "b8c2dc2f088613cd970328a1892adbaebfbd71e6eb86c09ae2d886c944c05d12",
+        "expected_sha256": "b8c2dc2f088613cd970328a1892adbaebfbd71e6eb86c09ae2d886c944c05d12",
+        "match": true
+      }
+    ],
+    "raw": {
+      "n": 962,
+      "sha_mismatch": 0,
+      "id_mismatch": 0,
+      "methods": {
+        "eth_chainId": 2,
+        "eth_call": 492,
+        "eth_simulateV1": 468
+      },
+      "simulate_n": 468,
+      "executor_code_override_n": 0,
+      "three_samples": [
+        {
+          "line": 3,
+          "id": 3,
+          "state": "0x543ef5e",
+          "req_sha": "cc2256c1dfd224a5131d853f77da8327a7f6a9c7d485e3b6067247c92b3c5403",
+          "resp_sha": "c603a5f023183df99f3e57752e005071ccf8096d0e74580a1d7982fc68c9ce68",
+          "status": [
+            "0x1",
+            "0x1",
+            "0x1",
+            "0x1",
+            "0x1"
+          ],
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "debit": 1000000,
+          "credit": 1000000
+        },
+        {
+          "line": 5,
+          "id": 5,
+          "state": "0x543ef5e",
+          "req_sha": "bc92661b476253c2dccdbe144ba6ba61d962b935a675e6a0b625ae80175555e6",
+          "resp_sha": "0f19eda2c46ac71cb8ff4e90af8015f3396ee2013c647850e6663b2eea101e0c",
+          "status": [
+            "0x1",
+            "0x1",
+            "0x1",
+            "0x1",
+            "0x1"
+          ],
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "debit": 211025053499111183,
+          "credit": 211025053499111183
+        },
+        {
+          "line": 7,
+          "id": 7,
+          "state": "0x543ef5e",
+          "req_sha": "1fb2b94bcec1da7ab96335893be51ff97b836c1b6a038262de7820f3b448eb0a",
+          "resp_sha": "9fbfce382182ed98fdd68724b188400271f7923a3760551934159d02cbdb8f42",
+          "status": [
+            "0x1",
+            "0x1",
+            "0x1",
+            "0x1",
+            "0x1"
+          ],
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "debit": 422050106998222366,
+          "credit": 422050106998222366
+        }
+      ],
+      "state_blocks": [
+        88077956,
+        88280894,
+        88280920,
+        88338270,
+        88367804,
+        88367814,
+        88367969,
+        88414792,
+        88416709,
+        88512875,
+        88512905,
+        88752191,
+        88788692,
+        88795865,
+        88864606
+      ]
+    }
+  },
+  "T315": {
+    "manifest_sha": "a1fc598f728eaadc1cabf93cf5faae92fa1045db6e071021802b64f7dc11b912",
+    "files": [
+      {
+        "path": "REPORT-CN.md",
+        "actual_sha256": "ddd1cdaa4e65f3a6eafa1058042e0f488095e19dbf129730fd0ae78438de5bda",
+        "expected_sha256": "ddd1cdaa4e65f3a6eafa1058042e0f488095e19dbf129730fd0ae78438de5bda",
+        "match": true
+      },
+      {
+        "path": "out/pool_state_matrix.json",
+        "actual_sha256": "76f531c61de082f316045c75892ff2368cd6a6acabd7c99fb8305f1a755929c0",
+        "expected_sha256": "76f531c61de082f316045c75892ff2368cd6a6acabd7c99fb8305f1a755929c0",
+        "match": true
+      },
+      {
+        "path": "out/remaining_unknown.json",
+        "actual_sha256": "6f92ca2e96273993ab885c05bf8939267f81e1cc21a7f0b563a42b985b4e5dbd",
+        "expected_sha256": "6f92ca2e96273993ab885c05bf8939267f81e1cc21a7f0b563a42b985b4e5dbd",
+        "match": true
+      },
+      {
+        "path": "out/tx_elimination_matrix.json",
+        "actual_sha256": "19be35f3472b3d9e671ea4cfa1c0e76c42b29effe3d361f35cf61326dc81dd64",
+        "expected_sha256": "19be35f3472b3d9e671ea4cfa1c0e76c42b29effe3d361f35cf61326dc81dd64",
+        "match": true
+      },
+      {
+        "path": "out/v3_window_states.json",
+        "actual_sha256": "3b7e3eea5618259615fb5b8eb9b3d777202248000091d9fb514af0749af16cb2",
+        "expected_sha256": "3b7e3eea5618259615fb5b8eb9b3d777202248000091d9fb514af0749af16cb2",
+        "match": true
+      },
+      {
+        "path": "out/v4_pool_keys.json",
+        "actual_sha256": "6c1ef5bea39b9cc1ce31d3813524e8554990bb7da6ddc37b03c9b74f0a5faa7b",
+        "expected_sha256": "6c1ef5bea39b9cc1ce31d3813524e8554990bb7da6ddc37b03c9b74f0a5faa7b",
+        "match": true
+      },
+      {
+        "path": "raw_cache/v3_window_rpc.jsonl",
+        "actual_sha256": "2aeaf7118607d3f1d0015262597fce492606663482d31fb94edecb639250f8f9",
+        "expected_sha256": "2aeaf7118607d3f1d0015262597fce492606663482d31fb94edecb639250f8f9",
+        "match": true
+      },
+      {
+        "path": "raw_cache/v4_initialize_rpc.jsonl",
+        "actual_sha256": "734862254a328a59692e1c2c34275547af7838daad68f971133f717eec97a5f7",
+        "expected_sha256": "734862254a328a59692e1c2c34275547af7838daad68f971133f717eec97a5f7",
+        "match": true
+      },
+      {
+        "path": "tools/build_deliverables.py",
+        "actual_sha256": "8001fe96a2243f5e899156124d691cabad0e5451e20b2d50a23817073889de87",
+        "expected_sha256": "8001fe96a2243f5e899156124d691cabad0e5451e20b2d50a23817073889de87",
+        "match": true
+      },
+      {
+        "path": "tools/build_manifest.py",
+        "actual_sha256": "664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a",
+        "expected_sha256": "664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a",
+        "match": true
+      },
+      {
+        "path": "tools/collect_v3_windows.py",
+        "actual_sha256": "4c1bb96523d327348f248dc79d7e368183d2d2424fff181971adc93256a4a863",
+        "expected_sha256": "4c1bb96523d327348f248dc79d7e368183d2d2424fff181971adc93256a4a863",
+        "match": true
+      },
+      {
+        "path": "tools/generate_report.py",
+        "actual_sha256": "57b6171981a6d6f86fd6196fcb7420e29e3c89bd6e0a9679f12595f6075b8ad6",
+        "expected_sha256": "57b6171981a6d6f86fd6196fcb7420e29e3c89bd6e0a9679f12595f6075b8ad6",
+        "match": true
+      },
+      {
+        "path": "tools/long_v4_collector.py",
+        "actual_sha256": "8640e780cd75fae32323ffe6345044a8e99d1a1ebc99e13f6d675e608ae61d7c",
+        "expected_sha256": "8640e780cd75fae32323ffe6345044a8e99d1a1ebc99e13f6d675e608ae61d7c",
+        "match": true
+      },
+      {
+        "path": "tools/resume_v4_scan.sh",
+        "actual_sha256": "f479586e5adb28659b1de60eeabb8fb95cb360276776ad7549232f38a1774664",
+        "expected_sha256": "f479586e5adb28659b1de60eeabb8fb95cb360276776ad7549232f38a1774664",
+        "match": true
+      },
+      {
+        "path": "tools/scan_v4_universe.py",
+        "actual_sha256": "d8cf7ac025d9e899a6d97bf9ef22a38bfc2ed7f2a5c2966da4b187630f35a892",
+        "expected_sha256": "d8cf7ac025d9e899a6d97bf9ef22a38bfc2ed7f2a5c2966da4b187630f35a892",
+        "match": true
+      }
+    ],
+    "three_raw_samples": [
+      {
+        "file": "raw_cache/v3_window_rpc.jsonl",
+        "line": 1,
+        "id": 99212,
+        "id_match": true,
+        "req_sha": "5eb14d86d933ddf9b0d3593c71bdf3e655958d753b156080f2ef7cd984ed5832",
+        "resp_sha": "eccdcef51b4c1925d17f8a444a5925652dab817306beb46ade8fb8a2f6528808",
+        "sha_match": true,
+        "method": "eth_call",
+        "params": [
+          {
+            "to": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "data": "0x3850c7bd"
+          },
+          "0x54521d1"
+        ],
+        "result_hex_bytes": 192,
+        "logs": null
+      },
+      {
+        "file": "raw_cache/v3_window_rpc.jsonl",
+        "line": 2,
+        "id": 99417,
+        "id_match": true,
+        "req_sha": "222f527e7738d8648ac81c5e9eeb296eaf570846a8ded558eda9d16699bf4aa2",
+        "resp_sha": "8c32859f2319a3ea9b09561bee8be8d7210d394015a7c322b94b7c0ea019e814",
+        "sha_match": true,
+        "method": "eth_call",
+        "params": [
+          {
+            "to": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+            "data": "0x1a686502"
+          },
+          "0x54521d1"
+        ],
+        "result_hex_bytes": 32,
+        "logs": null
+      },
+      {
+        "file": "raw_cache/v4_initialize_rpc.jsonl",
+        "line": 1,
+        "id": 54596,
+        "id_match": true,
+        "req_sha": "7f1a96a6911ba940a8b24cbfadfe10a083d71fa4d60204641600d9f797c16ae5",
+        "resp_sha": "018d13631c0f72d12522d285d657885787b9159301e8c789641d2430bc2e7797",
+        "sha_match": true,
+        "method": "eth_getLogs",
+        "params": [
+          {
+            "address": "0x8366a39cc670b4001a1121b8f6a443a643e40951",
+            "fromBlock": "0x4b72203",
+            "toBlock": "0x4ba2f42",
+            "topics": [
+              [
+                "0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438",
+                "0x3fd553db44f207b1f41348cfc4d251860814af9eadc470e8e7895e4d120511f4"
+              ]
+            ]
+          }
+        ],
+        "result_hex_bytes": null,
+        "logs": 1320
+      }
+    ],
+    "unsafe_collector_original": "#!/usr/bin/env python3\n# Long-running V4 Initialize scanner for root recovery\n# Scans historical blocks 47,000,000 to 79,110,659 for the remaining 11 V4 PoolIds.\nimport sys, os, json, time, hashlib, base64, urllib.request\nsys.path.insert(0, '/data2/liq-m3-four-gates-20261016T003232Z')\nsys.path.insert(0, '/data2/liq-rh-universe-rpc-timeout-adaptive-20261015T054808Z/pkg')\nimport rpc_pacer\nfrom abi_codec_v3 import decode_v4_initialize_log\n\nPM = '0x8366a39cc670b4001a1121b8f6a443a643e40951'\nTOPIC_INIT = '0xdd466e674ea557f56295e2d0218a125ea4b4f0f6f3307b95f85e6110838d6438'\nOUT_FILE = '/data2/liq-missing-state37-20261016T003232Z/out/v4_pool_keys_extended.json'\nRAW_CACHE = '/data2/liq-missing-state37-20261016T003232Z/raw_cache/v4_long_rpc.jsonl'\n\nREMAINING_PIDS = {\n    '0x08683360c101b897136892e5e8e560bee6af7d74685ae86cc31c131b10f604c9',\n    '0x09f9f97c04966c8ac9e99649599162e521aa1acaabfbd1cdf8910622534db11e',\n    '0x11375efc9bb84d5e93d2b0ee9eadd05a5cc3fe59813fdebfec079f703c8462b4',\n    '0x4aaa4f57bec2b6e67dac42909c8c4f9a6ddaf02bb63f8dcbbafb35316731d2a7',\n    '0x501122bfd256e408a63bddad901cc19a2512d74b2006f0474a3cf480e94afe1b',\n    '0x5569e6f446618b910ce58d543be36d8805fe279969329892586d8fcf99c29ffa',\n    '0x680eb556f5d466e1fee8468b93cbdd6c426e2136c369a6ab70ca36a5204cd471',\n    '0x79f69b3c575ad787ead9d364116878838c001b4d64900c2827f39e94226f1550',\n    '0x873a93b801033f73b0e4a0c94c3db193d81c68043c78ada4ba671c663a30201d',\n    '0x95e3bd72b3547de29e2a37c5e34831b4c9d1e11209ccd90b770bd12d3c19bab5',\n    '0xba49ed3a286db95c3a39b81e5c6c8e85dbcfb9733b17304ddb83e686c55541d7',\n}\n\ndef rpc_call(method, params, log_id):\n    rpc_pacer.claim('T315_LONG')\n    req_body = {'jsonrpc': '2.0', 'id': int(time.time()*1000)%100000, 'method': method, 'params': params}\n    req_bytes = json.dumps(req_body).encode()\n    req = urllib.request.Request('http://127.0.0.1:8547', data=req_bytes, headers={'Content-Type': 'application/json'})\n    t0 = time.monotonic()\n    utc_str = time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())\n    with urllib.request.urlopen(req, timeout=30) as resp:\n        resp_bytes = resp.read()\n    dur_ms = (time.monotonic() - t0) * 1000.0\n    rec = {\n        'endpoint': 'http://127.0.0.1:8547', 'method': method, 'params': params, 'logical_id': log_id,\n        'request_b64': base64.b64encode(req_bytes).decode(), 'request_sha256': hashlib.sha256(req_bytes).hexdigest(),\n        'response_b64': base64.b64encode(resp_bytes).decode(), 'response_sha256': hashlib.sha256(resp_bytes).hexdigest(),\n        'elapsed_ms': dur_ms, 'time_utc': utc_str, 'mono': time.monotonic()\n    }\n    with open(RAW_CACHE, 'a') as f:\n        f.write(json.dumps(rec) + '\\n')\n    return json.loads(resp_bytes.decode())\n\ndef main():\n    print(f'Starting long scan for {len(REMAINING_PIDS)} pools across blocks 47,000,000 -> 79,110,659...')\n    curr_from = 47000000\n    end_b = 79110659\n    span = 200000\n    found = {}\n    while curr_from <= end_b and len(found) < len(REMAINING_PIDS):\n        curr_to = min(end_b, curr_from + span - 1)\n        params = [{'address': PM, 'fromBlock': hex(curr_from), 'toBlock': hex(curr_to), 'topics': [TOPIC_INIT]}]\n        try:\n            res = rpc_call('eth_getLogs', params, f'long_init:{curr_from}-{curr_to}')\n            logs = res.get('result', [])\n            for l in logs:\n                parsed = decode_v4_initialize_log(l)\n                if parsed and parsed.get('status') == 'VALID_VERIFIED_KEY':\n                    pid = parsed['pool_id'].lower()\n                    if pid in REMAINING_PIDS:\n                        found[pid] = parsed\n                        print(f'>>> FOUND REMAINING: {pid[:14]}... ({len(found)}/{len(REMAINING_PIDS)})')\n            curr_from = curr_to + 1\n        except Exception as e:\n            span = max(20000, span // 2)\n    with open(OUT_FILE, 'w') as f:\n        json.dump(found, f, indent=2)\n    print('Long scan completed.')\n\nif __name__ == '__main__':\n    main()\n",
+    "unsafe_resume_original": "#!/bin/bash\n# Resume V4 historical scan by root under nice 10\nset -euo pipefail\necho Starting long V4 collection in background...\nnohup nice -n 10 python3 /data2/liq-missing-state37-20261016T003232Z/tools/long_v4_collector.py > /data2/liq-missing-state37-20261016T003232Z/out/long_scan.log 2>&1 &\necho Started with PID 0\n"
+  },
+  "T328": {
+    "review_sha": "07c9a50f2675bc8c207634e7a04e1317cf6c652d522d9fe1e167da912650b904",
+    "files": {
+      "run_isolated_test.py": "b68fd9198e1f2fc9041478a550dfb7c714aaab767c6ca8a43d93643fa0f7b890",
+      "REPORT.md": "89852e7370c406d2c05073d864d246ff744cd3f011ed481d295fd3f66f7f94fa",
+      "review.json": "07c9a50f2675bc8c207634e7a04e1317cf6c652d522d9fe1e167da912650b904",
+      "build_review.py": "b31b8a0871e4938970b6d3f119a2f0a9908090ff8d536fde80c41ff0fe4ea0d9",
+      "test_mock_simulator.py": "b8c2dc2f088613cd970328a1892adbaebfbd71e6eb86c09ae2d886c944c05d12"
+    }
+  },
+  "T329": {
+    "review_sha": "a45c697e52c6401112395d5b8c2410a4f6db93aefc4dea8c3479dd7f135e02e0",
+    "files": {
+      "REPORT-CN.md": "26854e984f035ef3bf7997cdacefae0a80d0ef3b4b0f6f211eb83a40a650b280",
+      "t329_37_audit_context.json": "ae3d5560afb21e69ab955850dd4d353d5451850bc0c1f94ba7575e2adc0b4672",
+      "review.json": "a45c697e52c6401112395d5b8c2410a4f6db93aefc4dea8c3479dd7f135e02e0",
+      "tools/audit_runner.py": "19603fd9e50443a1cf38f1378489eadd08e44bb2442051a77c185849fc536e03",
+      "out/t329_37_readiness_matrix.json": "24dcb315baca985f9bf346bd0ce2436556146c4cc08189ad9daa224a3f47080c",
+      "out/t329_m3_schema_spec.json": "e48c845387940f7aa71a35fbde70ca62f6d3feb71ed5e3fea78378c2f005f678"
+    }
+  }
+}

@@ -1,0 +1,311 @@
+{
+  "task": "T327",
+  "business_task": "T323离线绑定器非作者独审",
+  "author": {
+    "model": "gpt-6-luna",
+    "tier": "xhigh",
+    "role": "作者（第二档）",
+    "pid": 55737,
+    "status": "exited",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z",
+    "output_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z",
+    "manifest_v2_sha256": "7189fa023ca64ff1eaecc310edaa2a5dc0514cdb493f0b1e12b156e2ba976916",
+    "manifest_v2_entries": 187
+  },
+  "reviewer": {
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "kind": "agy2",
+    "role": "非作者独立复核者（第一档）",
+    "actual_pid": 73096,
+    "status": "active",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z"
+  },
+  "code_audit_verdict": "VERIFIED_PASS",
+  "fund_release_verdict": "HOLD_FUNDS_DEGENERATE",
+  "accuracy_assessment": {
+    "status": "DEGENERATE",
+    "eligible_n": 0,
+    "used_n": 0,
+    "minimum_n": 5,
+    "relative_error_diff": "无法折算，原因是缺少受信任的同状态冻结报价记录 (eligible_n=0, used_n=0)",
+    "is_degenerate": true
+  },
+  "command_executions": {
+    "unit_tests": {
+      "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/tests/test_liq_posthoc_binding_v3.py",
+      "exit": 0,
+      "stdout_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z/tests.stdout",
+      "stderr_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z/tests.stderr",
+      "exit_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z/tests.exit"
+    },
+    "offline_replay_v1": {
+      "command": "python3 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/scripts/liq_posthoc_binding_v3.py --root ... --manifest ... --out .../REPLAY-RESULTS-T327-v1.json",
+      "exit": 0,
+      "stdout_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z/replay_v1.stdout",
+      "stderr_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z/replay_v1.stderr",
+      "exit_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-v3-independent-20261016T014008Z/evidence-20261016T014008Z/replay_v1.exit"
+    }
+  },
+  "deletion_scan": {
+    "scanned_files_n": 6,
+    "total_hits": 0,
+    "details": {
+      "liq_posthoc_binding_v3.py": [],
+      "test_liq_posthoc_binding_v3.py": [],
+      "capture.py": [],
+      "write_manifest.py": [],
+      "write_manifest_v2.py": [],
+      "write_report.py": []
+    }
+  },
+  "capture_and_exit_investigation": {
+    "capture_code_records_real_rc": true,
+    "finding": "capture.py 与 write_new 均使用 open(\"xb\") 独占写入。历史 .exit 文件内容为真实数字加换行符，其文件大小为 2 字节（即 0\\n 占用 2 字节），此前将文件大小误认为退出码 2；若重复向已有文件写入，open(\"xb\") 触发 FileExistsError 导致退出码为 2。复跑前台测试 15 项真实退出码为 0。"
+  },
+  "root_counterexamples_audit": {
+    "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T320-ROOT-COUNTEREXAMPLES.json",
+    "source_sha256": "d0fb3ade4d7e819de1503ab0ecc3267c8009dc4a95db87c94a994455ff9c9623",
+    "all_five_mutations_prevented": true,
+    "details": [
+      {
+        "mutation": "unbound_sha",
+        "t320_status": "SIMULATION_SUCCESS",
+        "t323_status": "SOURCE_SHA_MISMATCH",
+        "reasons": [
+          "SOURCE_SHA_MISMATCH",
+          "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+          "STATE_CONTEXT_UNPROVEN_STATE_SEMANTICS",
+          "PREFIX_INDEX_INVALID",
+          "PREFIX_TRANSACTION_SEMANTICS_MISSING",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+          "UNSUPPORTED_SYSTEM_SEMANTICS",
+          "PREFIX_RECEIPTS_UNKNOWN",
+          "UNBOUND_LOCAL_QUOTE"
+        ],
+        "accuracy_eligible": false,
+        "prevented_leak": true
+      },
+      {
+        "mutation": "wrong_parent",
+        "t320_status": "SIMULATION_SUCCESS",
+        "t323_status": "PARENT_HASH_MISMATCH",
+        "reasons": [
+          "PARENT_HASH_MISMATCH",
+          "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+          "STATE_CONTEXT_UNPROVEN_STATE_SEMANTICS",
+          "PREFIX_INDEX_INVALID",
+          "PREFIX_TRANSACTION_SEMANTICS_MISSING",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+          "UNSUPPORTED_SYSTEM_SEMANTICS",
+          "PREFIX_RECEIPTS_UNKNOWN",
+          "UNBOUND_LOCAL_QUOTE"
+        ],
+        "accuracy_eligible": false,
+        "prevented_leak": true
+      },
+      {
+        "mutation": "wrong_N",
+        "t320_status": "SIMULATION_SUCCESS",
+        "t323_status": "BLOCK_NUMBER_MISMATCH",
+        "reasons": [
+          "BLOCK_NUMBER_MISMATCH",
+          "STATE_CONTEXT_UNPROVEN_N_MINUS_1_PARAMETER",
+          "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+          "STATE_CONTEXT_UNPROVEN_STATE_SEMANTICS",
+          "PREFIX_INDEX_INVALID",
+          "PREFIX_TRANSACTION_SEMANTICS_MISSING",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+          "UNSUPPORTED_SYSTEM_SEMANTICS",
+          "PREFIX_RECEIPTS_UNKNOWN",
+          "UNBOUND_LOCAL_QUOTE"
+        ],
+        "accuracy_eligible": false,
+        "prevented_leak": true
+      },
+      {
+        "mutation": "wrong_calldata",
+        "t320_status": "SIMULATION_SUCCESS",
+        "t323_status": "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+        "reasons": [
+          "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+          "CALLDATA_SELECTOR_MISMATCH",
+          "CALLDATA_NOT_BOUND",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+          "STATE_CONTEXT_UNPROVEN_STATE_SEMANTICS",
+          "PREFIX_INDEX_INVALID",
+          "PREFIX_TRANSACTION_SEMANTICS_MISSING",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+          "UNSUPPORTED_SYSTEM_SEMANTICS",
+          "PREFIX_RECEIPTS_UNKNOWN",
+          "UNBOUND_LOCAL_QUOTE"
+        ],
+        "accuracy_eligible": false,
+        "prevented_leak": true
+      },
+      {
+        "mutation": "arbitrary_local",
+        "t320_status": "SIMULATION_SUCCESS",
+        "t323_status": "SOURCE_SHA_MISMATCH",
+        "reasons": [
+          "SOURCE_SHA_MISMATCH",
+          "STATE_CONTEXT_UNPROVEN_BLOCK_OVERRIDES_MISSING",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_TYPE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_NONCE",
+          "CANDIDATE_CALL_SEMANTICS_INCOMPLETE_ACCESSLIST",
+          "STATE_CONTEXT_UNPROVEN_STATE_SEMANTICS",
+          "PREFIX_INDEX_INVALID",
+          "PREFIX_TRANSACTION_SEMANTICS_MISSING",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_BEFORE_PATH",
+          "CANONICAL_PROTECTION_UNKNOWN_BLOCK_AFTER_PATH",
+          "UNSUPPORTED_SYSTEM_SEMANTICS",
+          "PREFIX_RECEIPTS_UNKNOWN",
+          "UNBOUND_LOCAL_QUOTE"
+        ],
+        "accuracy_eligible": false,
+        "prevented_leak": true
+      }
+    ]
+  },
+  "raw_req_resp_audit_3_samples": [
+    {
+      "label": "HIST_01",
+      "req_path": "raw/sim_HIST_01_ROUTE01_GOLDEN_83350115_998006.req.json",
+      "req_sha256": "2c5a4fb10fb451c2d31f2917a13a9400fb40f85a120a5cce1c5e31d30eeaa3d8",
+      "req_bytes": 71065,
+      "req_id": 998006,
+      "resp_path": "raw/sim_HIST_01_ROUTE01_GOLDEN_83350115_998006.resp.json",
+      "resp_sha256": "76d4a1f840d5681c7c5cf0d64f0ee77c15c37187b27b414df3aadea68b1f0eba",
+      "resp_bytes": 45184,
+      "resp_id": 998006,
+      "id_match": true,
+      "method": "eth_simulateV1",
+      "call_count": 31,
+      "resp_call_count": 31,
+      "call_count_match": true,
+      "status": "0x0",
+      "decoded_event": null,
+      "revert_error": {
+        "message": "execution reverted: transferFrom reverted",
+        "code": 3,
+        "data": "0x08c379a0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000157472616e7366657246726f6d2072657665727465640000000000000000000000"
+      }
+    },
+    {
+      "label": "HIST_02",
+      "req_path": "raw/sim_HIST_02_ROUTE02_GOLDEN_84204008_998008.req.json",
+      "req_sha256": "eb8f55ad824e3d749d507f55462c182e0ba4b45d871c59ac57e299370af13392",
+      "req_bytes": 59235,
+      "req_id": 998008,
+      "resp_path": "raw/sim_HIST_02_ROUTE02_GOLDEN_84204008_998008.resp.json",
+      "resp_sha256": "6ee784965abb297ae37374dcbfdc8fbaf19d65436ff1e736df35e36c0775a9ef",
+      "resp_bytes": 76907,
+      "resp_id": 998008,
+      "id_match": true,
+      "method": "eth_simulateV1",
+      "call_count": 46,
+      "resp_call_count": 46,
+      "call_count_match": true,
+      "status": "0x1",
+      "decoded_event": {
+        "leg_count": 3,
+        "amount_in": 15619964996976246,
+        "exact_profit": 10598026718256
+      },
+      "revert_error": null
+    },
+    {
+      "label": "HIST_03",
+      "req_path": "raw/sim_HIST_03_ROUTE04_GOLDEN_83423284_998010.req.json",
+      "req_sha256": "8e9ddc53e14a5f6e22964952bb4c11992b481557c37b5083520e1ff4eceea8a2",
+      "req_bytes": 58550,
+      "req_id": 998010,
+      "resp_path": "raw/sim_HIST_03_ROUTE04_GOLDEN_83423284_998010.resp.json",
+      "resp_sha256": "7695fafa0a76322f89ed0ad90ab687f0cfed82a0114032710ff49b0da89c6b1d",
+      "resp_bytes": 163572,
+      "resp_id": 998010,
+      "id_match": true,
+      "method": "eth_simulateV1",
+      "call_count": 62,
+      "resp_call_count": 62,
+      "call_count_match": true,
+      "status": "0x1",
+      "decoded_event": {
+        "leg_count": 3,
+        "amount_in": 186891988173227847,
+        "exact_profit": 13992857631259
+      },
+      "revert_error": null
+    }
+  ],
+  "input_deficiencies_preventing_4would": [
+    "缺少 blockOverrides (number, timestamp, baseFeePerGas) 证明",
+    "缺少 prefix 完整交易语义 (type, nonce, accessList, gas) 证明",
+    "缺少 prefix receipts 原件以证明前置交易执行状态与哈希对齐",
+    "缺少 canonical 块前后原件 (block_before_path, block_after_path)",
+    "缺少在源码白名单 FREEZE_MANIFEST_SHA256_ALLOWLIST 中登记的 frozen local quote manifest"
+  ],
+  "sha_inventory": {
+    "spec": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T327-posthoc-v3-independent-20261016T014008Z.md",
+      "sha256": "f30b881452905cdbd7aa4dc55f3ed6bdc2eac5ae56ab9303910a6e0f7a2129dd",
+      "bytes": 4630
+    },
+    "dispatch": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/four-would-posthoc-20261016T014008Z/T327/dispatch.json",
+      "sha256": "3460ab7b3f418c6901bee8040687687d6c09ac5f81b4decc735e4172dd86c8e0",
+      "bytes": 1170
+    },
+    "root_counterexamples": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t321-newheads-intake-20261016T0100Z/T320-ROOT-COUNTEREXAMPLES.json",
+      "sha256": "d0fb3ade4d7e819de1503ab0ecc3267c8009dc4a95db87c94a994455ff9c9623",
+      "bytes": 2219
+    },
+    "candidate_scripts_binding_v3": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/scripts/liq_posthoc_binding_v3.py",
+      "sha256": "f96add8500f732928c8462a691273d2b8045e5173633957e3145877d78f32dc6",
+      "bytes": 38626
+    },
+    "candidate_tests_binding_v3": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/tests/test_liq_posthoc_binding_v3.py",
+      "sha256": "0cfdab6f95d39de0689f67d01e7cf6e0a6eb532b913b33610a81ecc9ae9eb853",
+      "bytes": 14203
+    },
+    "candidate_manifest_v2": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/MANIFEST-v2.json",
+      "sha256": "7189fa023ca64ff1eaecc310edaa2a5dc0514cdb493f0b1e12b156e2ba976916",
+      "bytes": 46292
+    },
+    "candidate_bundle_v3": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/BUNDLE-INDEX-v3.json",
+      "sha256": "e7bb64286a82ee9e4999db54864c7e5eaada8bf343fb8e2f01721d60c2be7601",
+      "bytes": 15917
+    },
+    "candidate_report": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPORT-T323.md",
+      "sha256": "4159473eff733be8b9e6cb64052e7881dbefa44fa642de73892a0507bc8a81da",
+      "bytes": 2714
+    },
+    "candidate_replay_results": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPLAY-RESULTS-final1.json",
+      "sha256": "4e5db5061ccd5a9fbdd19f73a6aff9c65b0b82e58e3a0d280ba0b04697d32cb4",
+      "bytes": 27165
+    }
+  }
+}

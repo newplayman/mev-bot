@@ -1,0 +1,1591 @@
+{
+  "manifest_files_n": 222,
+  "mismatch_n": 0,
+  "checks": [
+    {
+      "group": "workspace",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/scripts/liq_posthoc_binding_v3.py",
+      "match": true,
+      "sha256": "f96add8500f732928c8462a691273d2b8045e5173633957e3145877d78f32dc6",
+      "bytes": 38626
+    },
+    {
+      "group": "workspace",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/tests/test_liq_posthoc_binding_v3.py",
+      "match": true,
+      "sha256": "0cfdab6f95d39de0689f67d01e7cf6e0a6eb532b913b33610a81ecc9ae9eb853",
+      "bytes": 14203
+    },
+    {
+      "group": "workspace",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/ops/t2/cliq/REPORT-T323.md",
+      "match": true,
+      "sha256": "4159473eff733be8b9e6cb64052e7881dbefa44fa642de73892a0507bc8a81da",
+      "bytes": 2714
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/events.jsonl",
+      "match": true,
+      "sha256": "d783daf9775624d695a58103c9c42f4cc64d774ffe507ed333ee8d99d0a3d8d6",
+      "bytes": 16936675
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/shadow-would-send-journal.jsonl",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_01_ROUTE01_GOLDEN_83350115_998006.req.json",
+      "match": true,
+      "sha256": "2c5a4fb10fb451c2d31f2917a13a9400fb40f85a120a5cce1c5e31d30eeaa3d8",
+      "bytes": 71065
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_01_ROUTE01_GOLDEN_83350115_998006.resp.json",
+      "match": true,
+      "sha256": "76d4a1f840d5681c7c5cf0d64f0ee77c15c37187b27b414df3aadea68b1f0eba",
+      "bytes": 45184
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_01_ROUTE01_GOLDEN_83350115_998005.req.json",
+      "match": true,
+      "sha256": "8ac458e02d128a18ec3787cd10d7d5e03b5a81fb03fd9d11cb25cad00e1a34f0",
+      "bytes": 89
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_01_ROUTE01_GOLDEN_83350115_998005.resp.json",
+      "match": true,
+      "sha256": "a12de770cab9a97914c344a2db6589976d106b245d7e8d8c92abfb2dcb2a44cb",
+      "bytes": 57468
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_02_ROUTE02_GOLDEN_84204008_998008.req.json",
+      "match": true,
+      "sha256": "eb8f55ad824e3d749d507f55462c182e0ba4b45d871c59ac57e299370af13392",
+      "bytes": 59235
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_02_ROUTE02_GOLDEN_84204008_998008.resp.json",
+      "match": true,
+      "sha256": "6ee784965abb297ae37374dcbfdc8fbaf19d65436ff1e736df35e36c0775a9ef",
+      "bytes": 76907
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_02_ROUTE02_GOLDEN_84204008_998007.req.json",
+      "match": true,
+      "sha256": "d0fd1bc6a8584cdf4b8ff5353d2c1338875d14fb8f3dac244fb41a1f120ffbd8",
+      "bytes": 89
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_02_ROUTE02_GOLDEN_84204008_998007.resp.json",
+      "match": true,
+      "sha256": "6ed292e7777db810aa5748ed9ddc7d617cbf5458da24d25a75e738c47316a3b7",
+      "bytes": 54259
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_03_ROUTE04_GOLDEN_83423284_998010.req.json",
+      "match": true,
+      "sha256": "8e9ddc53e14a5f6e22964952bb4c11992b481557c37b5083520e1ff4eceea8a2",
+      "bytes": 58550
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_03_ROUTE04_GOLDEN_83423284_998010.resp.json",
+      "match": true,
+      "sha256": "7695fafa0a76322f89ed0ad90ab687f0cfed82a0114032710ff49b0da89c6b1d",
+      "bytes": 163572
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_03_ROUTE04_GOLDEN_83423284_998009.req.json",
+      "match": true,
+      "sha256": "6be23452490e58d6813329d89fabffab18530d0e77bef39d6eafab13f7715fd4",
+      "bytes": 89
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_03_ROUTE04_GOLDEN_83423284_998009.resp.json",
+      "match": true,
+      "sha256": "401ff0bb6f4b44bc62a1a3110eaa9a3eb1a7520c7de410a08f8de37de8d95b6a",
+      "bytes": 62624
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998012.req.json",
+      "match": true,
+      "sha256": "726689973fda0615ca1b316039acf154842effe2ea97fb01d9cebed7d6777aa9",
+      "bytes": 58550
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998012.resp.json",
+      "match": true,
+      "sha256": "01baf9a94f39da64d083698a2980e4624c6001690728fdcf2882a79f4c9f159a",
+      "bytes": 163572
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998011.req.json",
+      "match": true,
+      "sha256": "05405dc8b1eff1a7a45088b1e83bc3fb46f6ceef2ebe23e1afbf5d854affe89c",
+      "bytes": 89
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998011.resp.json",
+      "match": true,
+      "sha256": "77da7c3ed2f3de977da7b5cc01cbbd4680a34ffeaeae311d5bfc0ca3f8f02293",
+      "bytes": 62624
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/route01-golden.json",
+      "match": true,
+      "sha256": "7f3862a88f12849108b4fb9d50d14b0529ca0ef1ebc4a5b6ed710482a2600a82",
+      "bytes": 5345
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/route02-golden.json",
+      "match": true,
+      "sha256": "85d51c1245bf52b47e24277f21272cc3010307e864645372f341fc98e5d7a284",
+      "bytes": 4686
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/route04-golden.json",
+      "match": true,
+      "sha256": "2fdfc9d7fcc676f15c326ec798ce112219569c5ed1ec31ab4313c72ec0c1488b",
+      "bytes": 4688
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/ArbExecutorV3.sol",
+      "match": true,
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "bytes": 16633
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/ArbExecutorV3.runtime.hex",
+      "match": true,
+      "sha256": "efc21fa4ba831159cdc1d6ffddc584b72bf28cf478eaa2884c42061778bd19c8",
+      "bytes": 28465
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/EVAL_RESULTS_16.json",
+      "match": true,
+      "sha256": "bf6170193c1307524efbd68c8641da5738538f793f9037afbc795d4048546ce2",
+      "bytes": 16968
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/r2_rpc_requests_ledger.jsonl",
+      "match": true,
+      "sha256": "8fc00683b2be0e9da2fc8d5f39e14dca79965c7ee87951ae4c87bceca44da0fb",
+      "bytes": 2282637
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R1-samples.json",
+      "match": true,
+      "sha256": "096f97872c9b10d700ce8522acb5c7316d2f4aa83704b828dad06180443c3a5b",
+      "bytes": 13500
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R1-REPORT-CN.md",
+      "match": true,
+      "sha256": "af09e0a184cb4442535e745ff175f550b2256d1bf50f0ab5639b5d4ac9596b9d",
+      "bytes": 3355
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R1-MANIFEST.json",
+      "match": true,
+      "sha256": "1b019715cffbbb5410c9e1625b21cb3ccc29a8021c3de35ffd371489d8bf1492",
+      "bytes": 7855
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-REPORT-CN.md",
+      "match": true,
+      "sha256": "123584a5ae97985e45f6b17bd02707558d1e48d0a2c7998da8572a78ec2a1239",
+      "bytes": 4748
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-MANIFEST.json",
+      "match": true,
+      "sha256": "378c2c1d50d8ffcf288196274d227ef0733f6b98b193f592f8751ce0bd0c7ce4",
+      "bytes": 8769
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-build_validation_dataset.py",
+      "match": true,
+      "sha256": "dd9db4795c8d4066697ded3a68c53c92e00a98d5a1006371965391c8913b81d9",
+      "bytes": 17669
+    },
+    {
+      "group": "input",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-shadow_posthoc_validator.py",
+      "match": true,
+      "sha256": "55ab98f5856e6b6514cc841912daadf08393dc3ef078c7bb1c336c4bea25c733",
+      "bytes": 45774
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/BUNDLE-INDEX-v2.json",
+      "match": true,
+      "sha256": "be38a1a299320663f25e15d6fe8c60885b272d93eca69c0d21a82c937244cea5",
+      "bytes": 13657
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/BUNDLE-INDEX-v3.json",
+      "match": true,
+      "sha256": "e7bb64286a82ee9e4999db54864c7e5eaada8bf343fb8e2f01721d60c2be7601",
+      "bytes": 15917
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/BUNDLE-INDEX.json",
+      "match": true,
+      "sha256": "db7b041c67b3a3d805eb01e75cd64e59914a073c9dfb3d6d2dd6f24987e43fa2",
+      "bytes": 13658
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/MANIFEST.json",
+      "match": true,
+      "sha256": "2fcd8fe06134b79d6574de2cc2c882b9038c423ffbc9e18762b54353417130b8",
+      "bytes": 44764
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/MANIFEST.sha256",
+      "match": true,
+      "sha256": "7ab8c90d29436e4f9dd6c2e5880e7247591ae259d09cd4cba388767219eed142",
+      "bytes": 80
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPLAY-RESULTS-final1.json",
+      "match": true,
+      "sha256": "4e5db5061ccd5a9fbdd19f73a6aff9c65b0b82e58e3a0d280ba0b04697d32cb4",
+      "bytes": 27165
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPLAY-RESULTS-v2.json",
+      "match": true,
+      "sha256": "4e5db5061ccd5a9fbdd19f73a6aff9c65b0b82e58e3a0d280ba0b04697d32cb4",
+      "bytes": 27165
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPLAY-RESULTS-v3.json",
+      "match": true,
+      "sha256": "4e5db5061ccd5a9fbdd19f73a6aff9c65b0b82e58e3a0d280ba0b04697d32cb4",
+      "bytes": 27165
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPLAY-RESULTS.json",
+      "match": true,
+      "sha256": "227253cebf217353b9c09568ab07494705d67bbd72d5af0ed0cc02d28bf8484d",
+      "bytes": 25774
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/REPORT-T323.md",
+      "match": true,
+      "sha256": "4159473eff733be8b9e6cb64052e7881dbefa44fa642de73892a0507bc8a81da",
+      "bytes": 2714
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/append_legacy_sources.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/append_legacy_sources.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/append_legacy_sources.stdout",
+      "match": true,
+      "sha256": "5f3b64b0aeec7e9a3105677af260fa4db8c8adf1a9d0b2602fb711607b1690e8",
+      "bytes": 124
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/bundle_index_v2.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/bundle_index_v2.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/bundle_index_v2.stdout",
+      "match": true,
+      "sha256": "39873265f7d48f1b9b353c410b8f8d865ff8f3ac76d4d86d2bb0c072f8390cc1",
+      "bytes": 184
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/capture.py",
+      "match": true,
+      "sha256": "92618323c294863eaccd5db4708f13bdda0d1b67e61ec1a58f489b6e77aa0df9",
+      "bytes": 584
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/concise_legacy.exit",
+      "match": true,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/concise_legacy.stderr",
+      "match": true,
+      "sha256": "8f219e7593232a73b2439565541015451ccd75bed7a773fbf8bdd8e77cb6fd58",
+      "bytes": 1189
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/concise_legacy.stdout",
+      "match": true,
+      "sha256": "1c1b1f106c0163bdc5e060791c542507be0123feb1d7aaed85c4d8aa7605e455",
+      "bytes": 4882
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/context_summary.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/context_summary.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/context_summary.stdout",
+      "match": true,
+      "sha256": "3dee05e8198b9cd1f0930bca3746e03a755fc845b82f0a467fb582ddddf4cfda",
+      "bytes": 1101
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/copy_inputs.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/copy_inputs.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/copy_inputs.stdout",
+      "match": true,
+      "sha256": "59714336c2564205f8f03698574aea3a0841c83138f1a1f5d764298b29ad9d87",
+      "bytes": 146
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/current_source_hits.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/current_source_hits.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/current_source_hits.stdout",
+      "match": true,
+      "sha256": "79abdba62defea22914f8e4535d01685493dad952025d9e80baec0bde36b229a",
+      "bytes": 130662
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/diff_check.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/diff_check.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/diff_check.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/diff_check_final1.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/diff_check_final1.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/diff_check_final1.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/find_t320.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/find_t320.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/find_t320.stdout",
+      "match": true,
+      "sha256": "6aa585e1ca1acc3fa139c1faf42dac1d373985cac098638101e499dd119da96e",
+      "bytes": 198
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/git_status.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/git_status.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/git_status.stdout",
+      "match": true,
+      "sha256": "55a869ef4474730bad6813beefe7187804c5b355e98c094fd5e9efa1340b58af",
+      "bytes": 139
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/git_status_final1.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/git_status_final1.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/git_status_final1.stdout",
+      "match": true,
+      "sha256": "55a869ef4474730bad6813beefe7187804c5b355e98c094fd5e9efa1340b58af",
+      "bytes": 139
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/input_inspection.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/input_inspection.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/input_inspection.stdout",
+      "match": true,
+      "sha256": "6280036bb88296c3604dd7f298de31f2df80ac9d35f9839d88dd7469ce832b1c",
+      "bytes": 17925
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r1_files.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r1_files.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r1_files.stdout",
+      "match": true,
+      "sha256": "e09014ff65d22bc46a5e0e229b5ba5fee9cf47153cf36db5bdd59325de612286",
+      "bytes": 8333
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r2_files.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r2_files.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r2_files.stdout",
+      "match": true,
+      "sha256": "280acd0cd19db43c44136e3d1bd74c953947ef98fc7c0c7cf27cf2693ec2ab64",
+      "bytes": 8885
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r2_ls.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r2_ls.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_r2_ls.stdout",
+      "match": true,
+      "sha256": "735199897cf4800a90be790561adae5cdae14535917daab6a1c7e90b52ca8e09",
+      "bytes": 447
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_summary.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_summary.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/legacy_summary.stdout",
+      "match": true,
+      "sha256": "6fd964b217a1d483843d4ebdc2fe527e3c4862f984bd8ef9710107299989d60e",
+      "bytes": 27807
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/main_ops_files.exit",
+      "match": true,
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/main_ops_files.stderr",
+      "match": true,
+      "sha256": "326085b779af90c6603421ad7e6aa5a4fd9e0d43871be36ddadca6f0ef38faa0",
+      "bytes": 249
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/main_ops_files.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/main_t320_probe.exit",
+      "match": true,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/main_t320_probe.stderr",
+      "match": true,
+      "sha256": "cb36e54f3952e1eb3e60a407f66c33b85bea827417a7de3dbf27a0324ad91d61",
+      "bytes": 187
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/main_t320_probe.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/manifest_final_build.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/manifest_final_build.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/manifest_final_build.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay.stdout",
+      "match": true,
+      "sha256": "f0f34c5703d313e5ef6952e7079c596f1fd2ab65630bc407d1ce227564123561",
+      "bytes": 380
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_final1.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_final1.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_final1.stdout",
+      "match": true,
+      "sha256": "57e5668f34f48badb017b68b86c0644b46df758a10ff1e349aedcba0a8610e8b",
+      "bytes": 387
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_v2.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_v2.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_v2.stdout",
+      "match": true,
+      "sha256": "60f5ad40d91c8fe968b02e0193d968bad139c20fc06120df5f89dcaca0baa7ed",
+      "bytes": 383
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_v3.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_v3.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/offline_replay_v3.stdout",
+      "match": true,
+      "sha256": "0649b668b9b2379c7fcac298a061c45beb2821b628380a51e3ba5da418c9310b",
+      "bytes": 383
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/path_quote_audit.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/path_quote_audit.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/path_quote_audit.stdout",
+      "match": true,
+      "sha256": "d1ffd122ebb9795a2418482c11a1915be1d31d59380ca9aa4ba61678b19c3eff",
+      "bytes": 1484
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r1_manifest.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r1_manifest.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r1_manifest.stdout",
+      "match": true,
+      "sha256": "1b019715cffbbb5410c9e1625b21cb3ccc29a8021c3de35ffd371489d8bf1492",
+      "bytes": 7855
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r1_report.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r1_report.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r1_report.stdout",
+      "match": true,
+      "sha256": "af09e0a184cb4442535e745ff175f550b2256d1bf50f0ab5639b5d4ac9596b9d",
+      "bytes": 3355
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r2_manifest.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r2_manifest.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r2_manifest.stdout",
+      "match": true,
+      "sha256": "378c2c1d50d8ffcf288196274d227ef0733f6b98b193f592f8751ce0bd0c7ce4",
+      "bytes": 8769
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r2_report.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r2_report.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/r2_report.stdout",
+      "match": true,
+      "sha256": "123584a5ae97985e45f6b17bd02707558d1e48d0a2c7998da8572a78ec2a1239",
+      "bytes": 4748
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_01_ROUTE01_GOLDEN_83350115_998005.req.json",
+      "match": true,
+      "sha256": "8ac458e02d128a18ec3787cd10d7d5e03b5a81fb03fd9d11cb25cad00e1a34f0",
+      "bytes": 89
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_01_ROUTE01_GOLDEN_83350115_998005.resp.json",
+      "match": true,
+      "sha256": "a12de770cab9a97914c344a2db6589976d106b245d7e8d8c92abfb2dcb2a44cb",
+      "bytes": 57468
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_02_ROUTE02_GOLDEN_84204008_998007.req.json",
+      "match": true,
+      "sha256": "d0fd1bc6a8584cdf4b8ff5353d2c1338875d14fb8f3dac244fb41a1f120ffbd8",
+      "bytes": 89
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_02_ROUTE02_GOLDEN_84204008_998007.resp.json",
+      "match": true,
+      "sha256": "6ed292e7777db810aa5748ed9ddc7d617cbf5458da24d25a75e738c47316a3b7",
+      "bytes": 54259
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_03_ROUTE04_GOLDEN_83423284_998009.req.json",
+      "match": true,
+      "sha256": "6be23452490e58d6813329d89fabffab18530d0e77bef39d6eafab13f7715fd4",
+      "bytes": 89
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_03_ROUTE04_GOLDEN_83423284_998009.resp.json",
+      "match": true,
+      "sha256": "401ff0bb6f4b44bc62a1a3110eaa9a3eb1a7520c7de410a08f8de37de8d95b6a",
+      "bytes": 62624
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998011.req.json",
+      "match": true,
+      "sha256": "05405dc8b1eff1a7a45088b1e83bc3fb46f6ceef2ebe23e1afbf5d854affe89c",
+      "bytes": 89
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/block_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998011.resp.json",
+      "match": true,
+      "sha256": "77da7c3ed2f3de977da7b5cc01cbbd4680a34ffeaeae311d5bfc0ca3f8f02293",
+      "bytes": 62624
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/events.jsonl",
+      "match": true,
+      "sha256": "d783daf9775624d695a58103c9c42f4cc64d774ffe507ed333ee8d99d0a3d8d6",
+      "bytes": 16936675
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/r2_rpc_requests_ledger.jsonl",
+      "match": true,
+      "sha256": "8fc00683b2be0e9da2fc8d5f39e14dca79965c7ee87951ae4c87bceca44da0fb",
+      "bytes": 2282637
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/shadow-would-send-journal.jsonl",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_01_ROUTE01_GOLDEN_83350115_998006.req.json",
+      "match": true,
+      "sha256": "2c5a4fb10fb451c2d31f2917a13a9400fb40f85a120a5cce1c5e31d30eeaa3d8",
+      "bytes": 71065
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_01_ROUTE01_GOLDEN_83350115_998006.resp.json",
+      "match": true,
+      "sha256": "76d4a1f840d5681c7c5cf0d64f0ee77c15c37187b27b414df3aadea68b1f0eba",
+      "bytes": 45184
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_02_ROUTE02_GOLDEN_84204008_998008.req.json",
+      "match": true,
+      "sha256": "eb8f55ad824e3d749d507f55462c182e0ba4b45d871c59ac57e299370af13392",
+      "bytes": 59235
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_02_ROUTE02_GOLDEN_84204008_998008.resp.json",
+      "match": true,
+      "sha256": "6ee784965abb297ae37374dcbfdc8fbaf19d65436ff1e736df35e36c0775a9ef",
+      "bytes": 76907
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_03_ROUTE04_GOLDEN_83423284_998010.req.json",
+      "match": true,
+      "sha256": "8e9ddc53e14a5f6e22964952bb4c11992b481557c37b5083520e1ff4eceea8a2",
+      "bytes": 58550
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_03_ROUTE04_GOLDEN_83423284_998010.resp.json",
+      "match": true,
+      "sha256": "7695fafa0a76322f89ed0ad90ab687f0cfed82a0114032710ff49b0da89c6b1d",
+      "bytes": 163572
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998012.req.json",
+      "match": true,
+      "sha256": "726689973fda0615ca1b316039acf154842effe2ea97fb01d9cebed7d6777aa9",
+      "bytes": 58550
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/raw/sim_HIST_04_ROUTE04_LOCAL_QUOTE_83423284_998012.resp.json",
+      "match": true,
+      "sha256": "01baf9a94f39da64d083698a2980e4624c6001690728fdcf2882a79f4c9f159a",
+      "bytes": 163572
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/report_write.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/report_write.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/report_write.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/request_semantics.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/request_semantics.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/request_semantics.stdout",
+      "match": true,
+      "sha256": "7e341cb54de323d1c2adf2e8f2c5eb78f5622f6e52ea6fda34b4da1c4a2751b7",
+      "bytes": 5772
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/root_counterexample_probe.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/root_counterexample_probe.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/root_counterexample_probe.stdout",
+      "match": true,
+      "sha256": "6e1b9ca997c35aa1cad3988d4ae39d07d3bd12664e09c111edbaa95b98db5d7a",
+      "bytes": 114
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/smoke_parse.exit",
+      "match": true,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/smoke_parse.stderr",
+      "match": true,
+      "sha256": "6b3d6dd143a25f3f0d135ab2d3babab7480a86d7bd6cf0a76e40b07ec8e093cc",
+      "bytes": 987
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/smoke_parse.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/smoke_parse_v2.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/smoke_parse_v2.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/smoke_parse_v2.stdout",
+      "match": true,
+      "sha256": "1ce89d23cff148aa4f1db027383805b9322665b4bfc9e884dc5cece422a49b44",
+      "bytes": 2102
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/ArbExecutorV3.runtime.hex",
+      "match": true,
+      "sha256": "efc21fa4ba831159cdc1d6ffddc584b72bf28cf478eaa2884c42061778bd19c8",
+      "bytes": 28465
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/ArbExecutorV3.sol",
+      "match": true,
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "bytes": 16633
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/EVAL_RESULTS_16.json",
+      "match": true,
+      "sha256": "bf6170193c1307524efbd68c8641da5738538f793f9037afbc795d4048546ce2",
+      "bytes": 16968
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R1-MANIFEST.json",
+      "match": true,
+      "sha256": "1b019715cffbbb5410c9e1625b21cb3ccc29a8021c3de35ffd371489d8bf1492",
+      "bytes": 7855
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R1-REPORT-CN.md",
+      "match": true,
+      "sha256": "af09e0a184cb4442535e745ff175f550b2256d1bf50f0ab5639b5d4ac9596b9d",
+      "bytes": 3355
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R1-samples.json",
+      "match": true,
+      "sha256": "096f97872c9b10d700ce8522acb5c7316d2f4aa83704b828dad06180443c3a5b",
+      "bytes": 13500
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-MANIFEST.json",
+      "match": true,
+      "sha256": "378c2c1d50d8ffcf288196274d227ef0733f6b98b193f592f8751ce0bd0c7ce4",
+      "bytes": 8769
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-REPORT-CN.md",
+      "match": true,
+      "sha256": "123584a5ae97985e45f6b17bd02707558d1e48d0a2c7998da8572a78ec2a1239",
+      "bytes": 4748
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-build_validation_dataset.py",
+      "match": true,
+      "sha256": "dd9db4795c8d4066697ded3a68c53c92e00a98d5a1006371965391c8913b81d9",
+      "bytes": 17669
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/R2-shadow_posthoc_validator.py",
+      "match": true,
+      "sha256": "55ab98f5856e6b6514cc841912daadf08393dc3ef078c7bb1c336c4bea25c733",
+      "bytes": 45774
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/route01-golden.json",
+      "match": true,
+      "sha256": "7f3862a88f12849108b4fb9d50d14b0529ca0ef1ebc4a5b6ed710482a2600a82",
+      "bytes": 5345
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/route02-golden.json",
+      "match": true,
+      "sha256": "85d51c1245bf52b47e24277f21272cc3010307e864645372f341fc98e5d7a284",
+      "bytes": 4686
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source/route04-golden.json",
+      "match": true,
+      "sha256": "2fdfc9d7fcc676f15c326ec798ce112219569c5ed1ec31ab4313c72ec0c1488b",
+      "bytes": 4688
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source_search.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source_search.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/source_search.stdout",
+      "match": true,
+      "sha256": "df0709db6296d45774f918191cfd44faa4515c89cf85621ade9026f1813b20be",
+      "bytes": 130654
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t2_report_paths.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t2_report_paths.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t2_report_paths.stdout",
+      "match": true,
+      "sha256": "37b34f1de13b0812208437235d6459599fed3bb0869129198cdabde247b70d96",
+      "bytes": 71
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t313_files.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t313_files.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t313_files.stdout",
+      "match": true,
+      "sha256": "356e6b6cd2e679ff4e07a68f50a79828f3ccae211169cb058fd001a2195e6022",
+      "bytes": 152442
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t313_matching.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t313_matching.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t313_matching.stdout",
+      "match": true,
+      "sha256": "c1f31eccd07fc87e3e8a2bf9950fcacde9d8b073c933dec0d9618ef08809a32d",
+      "bytes": 943
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t320_paths.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t320_paths.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/t320_paths.stdout",
+      "match": true,
+      "sha256": "aed0d3af123cb43ac334031701179e70318b972b3d7b7777527642692e08236a",
+      "bytes": 152442
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/trace_summary.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/trace_summary.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/trace_summary.stdout",
+      "match": true,
+      "sha256": "9b1c95db948c5da4eef3910ba5ed8f7e4958ed849ec78dfc9c6963612d08557e",
+      "bytes": 5649
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests.exit",
+      "match": true,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests.stderr",
+      "match": true,
+      "sha256": "31bde3d2e45ee33c10f3f1d14b1ea0f0cb556726896e7a90ac61f8fcf7a166b0",
+      "bytes": 3439
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_final1.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_final1.stderr",
+      "match": true,
+      "sha256": "e9c3d675dc28b98596e5701073f98bda1c8ea2e40868529ab485599903316a3f",
+      "bytes": 2553
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_final1.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_final2.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_final2.stderr",
+      "match": true,
+      "sha256": "9121872d322a5cd2445162e35006e7a1a139339852ae1bb687b155bcf5d2ce8d",
+      "bytes": 2553
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_final2.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v2.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v2.stderr",
+      "match": true,
+      "sha256": "3adf5d1edf44ef244a285b40a5d1dc316ba9facfd66b15f153c59874f05448d4",
+      "bytes": 2213
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v2.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v3.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v3.stderr",
+      "match": true,
+      "sha256": "e9c3d675dc28b98596e5701073f98bda1c8ea2e40868529ab485599903316a3f",
+      "bytes": 2553
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v3.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v4.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v4.stderr",
+      "match": true,
+      "sha256": "48b1bfb9ad27fac0fcce94c7221734641dd58fdcd8e50fa4fdb72b6b1e41dc83",
+      "bytes": 2553
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v4.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v5.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v5.stderr",
+      "match": true,
+      "sha256": "48b1bfb9ad27fac0fcce94c7221734641dd58fdcd8e50fa4fdb72b6b1e41dc83",
+      "bytes": 2553
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/unit_tests_v5.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/write_manifest.py",
+      "match": true,
+      "sha256": "f4f78dbdb5d996aff01afd5807169cb4f6e74c1f4cc4a00960d63d598228cb9f",
+      "bytes": 3121
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/write_manifest_v2.py",
+      "match": true,
+      "sha256": "a10fe6107935b668763b07b6bddf41b5f57f4feb4dd685f9b95de89462100f67",
+      "bytes": 3180
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/write_report.py",
+      "match": true,
+      "sha256": "ba496d0b767b8f5e2c285912c219574d678eab45bbd91a154d3827e6a04be891",
+      "bytes": 3044
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/manifest_v2_build.stdout",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/manifest_v2_build.stderr",
+      "match": true,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "group": "output",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-posthoc-binding-luna-20261016T011309Z/evidence-20261016T011309Z/OUT-T323-LUNA-20261016T011309Z/manifest_v2_build.exit",
+      "match": true,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    }
+  ],
+  "three_samples": [
+    {
+      "label": "HIST_01",
+      "id_match": true,
+      "req_sha_match": true,
+      "resp_sha_match": true,
+      "call_status": "0x0",
+      "event_data": []
+    },
+    {
+      "label": "HIST_02",
+      "id_match": true,
+      "req_sha_match": true,
+      "resp_sha_match": true,
+      "call_status": "0x1",
+      "event_data": [
+        "0x000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000377e46810c7e76000000000000000000000000000000000000000000000000000009a38b9e2c30"
+      ]
+    },
+    {
+      "label": "HIST_03",
+      "id_match": true,
+      "req_sha_match": true,
+      "resp_sha_match": true,
+      "call_status": "0x1",
+      "event_data": [
+        "0x00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000297f945e66e874700000000000000000000000000000000000000000000000000000cb9f74efa1b"
+      ]
+    }
+  ],
+  "note": "0 accuracy sample is honest negative; no true would-send validation or production release"
+}

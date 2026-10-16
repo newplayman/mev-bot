@@ -1,0 +1,464 @@
+{
+  "schema": "t329-missing37-audit-review-v1",
+  "task": "T329",
+  "business_task": "T315\u7f3a\u72b6\u6001\u8865\u9f50\u771f\u5b9e\u6027\u72ec\u5ba1",
+  "author_pid": 27863,
+  "author_state": "EXITED",
+  "reviewer_pid": 73111,
+  "reviewer_state": "RUNNING",
+  "reviewer_model": "gemini-3.8-flash",
+  "timestamp_utc": "2026-10-16T01:48:07Z",
+  "manifest_audit": {
+    "candidate_manifest_sha256": "a1fc598f728eaadc1cabf93cf5faae92fa1045db6e071021802b64f7dc11b912",
+    "pinned_files_count": 15,
+    "mismatch_count": 0,
+    "amd_path_anomalies": [
+      {
+        "manifest_path": "tools/build_manifest.py",
+        "amd_actual_path": "/data2/liq-missing-state37-20261016T003232Z/build_manifest.py",
+        "reason": "\u6587\u4ef6\u672a\u7f6e\u5165 tools/ \u5b50\u76ee\u5f55\uff0c\u76f4\u63a5\u7f6e\u4e8e\u6839\u76ee\u5f55\uff1b\u6587\u4ef6 sha256 \u543b\u5408 664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a"
+      },
+      {
+        "manifest_path": "scratch/",
+        "amd_actual_path": "/data2/liq-missing-state37-20261016T003232Z/scratch/",
+        "reason": "AMD \u7559\u6709 39 \u4e2a\u672a\u5728 MANIFEST.json \u4e2d\u58f0\u660e\u7684\u4e34\u65f6\u6d4b\u8bd5\u6587\u4ef6"
+      }
+    ],
+    "details": [
+      {
+        "path": "REPORT-CN.md",
+        "status": "MATCH",
+        "expected_sha": "ddd1cdaa4e65f3a6eafa1058042e0f488095e19dbf129730fd0ae78438de5bda",
+        "actual_sha": "ddd1cdaa4e65f3a6eafa1058042e0f488095e19dbf129730fd0ae78438de5bda",
+        "expected_bytes": 4287,
+        "actual_bytes": 4287,
+        "diff_bytes": 0
+      },
+      {
+        "path": "out/pool_state_matrix.json",
+        "status": "MATCH",
+        "expected_sha": "76f531c61de082f316045c75892ff2368cd6a6acabd7c99fb8305f1a755929c0",
+        "actual_sha": "76f531c61de082f316045c75892ff2368cd6a6acabd7c99fb8305f1a755929c0",
+        "expected_bytes": 11352,
+        "actual_bytes": 11352,
+        "diff_bytes": 0
+      },
+      {
+        "path": "out/remaining_unknown.json",
+        "status": "MATCH",
+        "expected_sha": "6f92ca2e96273993ab885c05bf8939267f81e1cc21a7f0b563a42b985b4e5dbd",
+        "actual_sha": "6f92ca2e96273993ab885c05bf8939267f81e1cc21a7f0b563a42b985b4e5dbd",
+        "expected_bytes": 6316,
+        "actual_bytes": 6316,
+        "diff_bytes": 0
+      },
+      {
+        "path": "out/tx_elimination_matrix.json",
+        "status": "MATCH",
+        "expected_sha": "19be35f3472b3d9e671ea4cfa1c0e76c42b29effe3d361f35cf61326dc81dd64",
+        "actual_sha": "19be35f3472b3d9e671ea4cfa1c0e76c42b29effe3d361f35cf61326dc81dd64",
+        "expected_bytes": 23818,
+        "actual_bytes": 23818,
+        "diff_bytes": 0
+      },
+      {
+        "path": "out/v3_window_states.json",
+        "status": "MATCH",
+        "expected_sha": "3b7e3eea5618259615fb5b8eb9b3d777202248000091d9fb514af0749af16cb2",
+        "actual_sha": "3b7e3eea5618259615fb5b8eb9b3d777202248000091d9fb514af0749af16cb2",
+        "expected_bytes": 20430,
+        "actual_bytes": 20430,
+        "diff_bytes": 0
+      },
+      {
+        "path": "out/v4_pool_keys.json",
+        "status": "MATCH",
+        "expected_sha": "6c1ef5bea39b9cc1ce31d3813524e8554990bb7da6ddc37b03c9b74f0a5faa7b",
+        "actual_sha": "6c1ef5bea39b9cc1ce31d3813524e8554990bb7da6ddc37b03c9b74f0a5faa7b",
+        "expected_bytes": 5516,
+        "actual_bytes": 5516,
+        "diff_bytes": 0
+      },
+      {
+        "path": "raw_cache/v3_window_rpc.jsonl",
+        "status": "MATCH",
+        "expected_sha": "2aeaf7118607d3f1d0015262597fce492606663482d31fb94edecb639250f8f9",
+        "actual_sha": "2aeaf7118607d3f1d0015262597fce492606663482d31fb94edecb639250f8f9",
+        "expected_bytes": 493020,
+        "actual_bytes": 493020,
+        "diff_bytes": 0
+      },
+      {
+        "path": "raw_cache/v4_initialize_rpc.jsonl",
+        "status": "MATCH",
+        "expected_sha": "734862254a328a59692e1c2c34275547af7838daad68f971133f717eec97a5f7",
+        "actual_sha": "734862254a328a59692e1c2c34275547af7838daad68f971133f717eec97a5f7",
+        "expected_bytes": 82143423,
+        "actual_bytes": 82143423,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/build_deliverables.py",
+        "status": "MATCH",
+        "expected_sha": "8001fe96a2243f5e899156124d691cabad0e5451e20b2d50a23817073889de87",
+        "actual_sha": "8001fe96a2243f5e899156124d691cabad0e5451e20b2d50a23817073889de87",
+        "expected_bytes": 9819,
+        "actual_bytes": 9819,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/build_manifest.py",
+        "status": "MATCH",
+        "expected_sha": "664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a",
+        "actual_sha": "664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a",
+        "expected_bytes": 1551,
+        "actual_bytes": 1551,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/collect_v3_windows.py",
+        "status": "MATCH",
+        "expected_sha": "4c1bb96523d327348f248dc79d7e368183d2d2424fff181971adc93256a4a863",
+        "actual_sha": "4c1bb96523d327348f248dc79d7e368183d2d2424fff181971adc93256a4a863",
+        "expected_bytes": 6433,
+        "actual_bytes": 6433,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/generate_report.py",
+        "status": "MATCH",
+        "expected_sha": "57b6171981a6d6f86fd6196fcb7420e29e3c89bd6e0a9679f12595f6075b8ad6",
+        "actual_sha": "57b6171981a6d6f86fd6196fcb7420e29e3c89bd6e0a9679f12595f6075b8ad6",
+        "expected_bytes": 5686,
+        "actual_bytes": 5686,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/long_v4_collector.py",
+        "status": "MATCH",
+        "expected_sha": "8640e780cd75fae32323ffe6345044a8e99d1a1ebc99e13f6d675e608ae61d7c",
+        "actual_sha": "8640e780cd75fae32323ffe6345044a8e99d1a1ebc99e13f6d675e608ae61d7c",
+        "expected_bytes": 3939,
+        "actual_bytes": 3939,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/resume_v4_scan.sh",
+        "status": "MATCH",
+        "expected_sha": "f479586e5adb28659b1de60eeabb8fb95cb360276776ad7549232f38a1774664",
+        "actual_sha": "f479586e5adb28659b1de60eeabb8fb95cb360276776ad7549232f38a1774664",
+        "expected_bytes": 321,
+        "actual_bytes": 321,
+        "diff_bytes": 0
+      },
+      {
+        "path": "tools/scan_v4_universe.py",
+        "status": "MATCH",
+        "expected_sha": "d8cf7ac025d9e899a6d97bf9ef22a38bfc2ed7f2a5c2966da4b187630f35a892",
+        "actual_sha": "d8cf7ac025d9e899a6d97bf9ef22a38bfc2ed7f2a5c2966da4b187630f35a892",
+        "expected_bytes": 6256,
+        "actual_bytes": 6256,
+        "diff_bytes": 0
+      }
+    ]
+  },
+  "security_scan": {
+    "forbidden_delete_calls_detected": 0,
+    "forbidden_calls_details": {},
+    "script_vulnerabilities": {
+      "tools/resume_v4_scan.sh": {
+        "destructive_overwrite": true,
+        "overwrite_detail": "\u7b2c5\u884c\u4f7f\u7528\u7834\u574f\u6027\u8986\u76d6\u8f93\u51fa\u91cd\u5b9a\u5411: > out/long_scan.log \u800c\u975e\u8ffd\u52a0 >>\uff0c\u91cd\u590d\u542f\u52a8\u76f4\u63a5\u6e05\u7a7a\u622a\u65ad\u5df2\u6709\u8fd0\u884c\u65e5\u5fd7",
+        "fake_pid_echo": true,
+        "fake_pid_detail": "\u7b2c6\u884c\u786c\u7f16\u7801\u56de\u663e \"echo Started with PID 0\"\uff0c\u672a\u6355\u83b7\u771f\u5b9e\u540e\u53f0\u8fdb\u7a0b $!\uff0c\u5b58\u5728\u8bef\u5bfc\u6027\u56de\u663e",
+        "unbounded_run": true
+      },
+      "tools/long_v4_collector.py": {
+        "destructive_overwrite": true,
+        "overwrite_detail": "\u7b2c71\u884c\u4f7f\u7528 with open(OUT_FILE, \"w\") \u7834\u574f\u6027\u8986\u76d6\u6a21\u5f0f\uff0c\u975e\u589e\u91cf\u6301\u4e45\u5316",
+        "checkpoint_cursor_missing": true,
+        "checkpoint_detail": "\u7b2c51\u884c\u786c\u7f16\u7801 curr_from = 47000000\uff0c\u672a\u5b9e\u73b0\u533a\u5757\u9ad8\u5ea6\u6e38\u6807\u6301\u4e45\u5316\uff0c\u670d\u52a1\u91cd\u542f\u65e0\u6cd5\u65ad\u70b9\u7eed\u4f20",
+        "unbounded_read_no_cap": true,
+        "unbounded_detail": "\u7b2c17\u884c resp.read() \u672a\u8bbe\u7f6e bytes \u4e0a\u9650\uff0c\u9762\u5bf9\u8d85\u5927 getLogs \u54cd\u5e94\u5b58\u5728\u5185\u5b58\u6491\u7206 OOM \u98ce\u9669",
+        "silent_error_skip": true,
+        "silent_error_detail": "\u7b2c69-70\u884c\u6355\u83b7 Exception \u4ec5\u7f29\u5c0f span\uff0c\u672a\u91cd\u8bd5\u5f53\u524d\u6545\u969c\u533a\u5757\u533a\u95f4\uff0c\u4e0b\u4e00\u8f6e\u76f4\u63a5 curr_from = curr_to + 1\uff0c\u9759\u9ed8\u4e22\u5f03\u6545\u969c\u6bb5\u4e8b\u4ef6",
+        "no_health_ramp_up": true,
+        "health_detail": "span \u7f29\u5c0f\u540e\u65e0\u6b63\u5e38\u6062\u590d\u6269\u5bb9\u673a\u5236\uff08\u5355\u5411\u6536\u7f29\u4e0d\u91cd\u8bd5\uff09"
+      }
+    }
+  },
+  "rpc_samples_audit": [
+    {
+      "sample_name": "V3_SLOT0_6WORD_PROXY_CALL",
+      "logical_id": "v3:s0:0x16679e2ac1a798865ecf1c1639e67693ddb1c220:88416721",
+      "target_pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+      "selector": "0x3850c7bd",
+      "block_hex": "0x54521d1",
+      "block_int": 88416721,
+      "rpc_id": 99212,
+      "request_sha256_match": true,
+      "response_sha256_match": true,
+      "recorded_request_sha256": "5eb14d86d933ddf9b0d3593c71bdf3e655958d753b156080f2ef7cd984ed5832",
+      "computed_request_sha256": "5eb14d86d933ddf9b0d3593c71bdf3e655958d753b156080f2ef7cd984ed5832",
+      "recorded_response_sha256": "eccdcef51b4c1925d17f8a444a5925652dab817306beb46ade8fb8a2f6528808",
+      "computed_response_sha256": "eccdcef51b4c1925d17f8a444a5925652dab817306beb46ade8fb8a2f6528808",
+      "words_count": 6,
+      "is_standard_v3_7words": false,
+      "sqrtPriceX96": "3935725390602537966896748",
+      "tick": -198210,
+      "finding": "\u8fd4\u56de 6 \u4e2a 32-byte words (192 \u5b57\u8282)\uff0c\u6807\u51c6 Uniswap V3 \u4e3a 7 \u4e2a words (224 \u5b57\u8282)\uff1b\u7f3a\u5c11 unlocked \u5e03\u5c14\u5b57\uff0c\u666e\u901a V3 \u89e3\u7801\u5e93\u62a5\u9519 revert"
+    },
+    {
+      "sample_name": "V3_TICK_BITMAP_WORD_CALL",
+      "logical_id": "v3:bm:0x16679e2ac1a798865ecf1c1639e67693ddb1c220:88416721:-80",
+      "target_pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+      "selector_and_arg": "0x5339c296ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffb0",
+      "block_int": 88416721,
+      "rpc_id": 648,
+      "request_sha256_match": true,
+      "response_sha256_match": true,
+      "bitmap_hex": "0x0000000200000000000000000000000000000000000000000000000000000000",
+      "set_bits_count": 1,
+      "finding": "\u5b57\u4f4d\u7f6e -80 \u5305\u542b 1 \u4e2a\u7f6e\u4f4d tick\uff1b\u7a97\u53e3 \u00b12 \u4ec5\u8986\u76d6\u5c40\u90e8 5 \u4e2a\u5b57 (1280*ts)\uff0c\u8d85\u51fa\u533a\u95f4\u4e0d\u53ef\u62a5\u4ef7"
+    },
+    {
+      "sample_name": "V4_POOLKEY_INITIALIZE_LOG",
+      "logical_id": "init:pm:0x8366a39cc670b4001a1121b8f6a443a643e40951:79110659-79310658",
+      "block_hex": "0x4b72203",
+      "block_int": 79110659,
+      "tx_hash": "0x64cc429fb669bf0e4a06e2dd457f1c84074ab8ac2d79d7ffc81761df70d56197",
+      "request_sha256_match": true,
+      "response_sha256_match": true,
+      "recorded_request_sha256": "7f1a96a6911ba940a8b24cbfadfe10a083d71fa4d60204641600d9f797c16ae5",
+      "computed_request_sha256": "7f1a96a6911ba940a8b24cbfadfe10a083d71fa4d60204641600d9f797c16ae5",
+      "recorded_response_sha256": "018d13631c0f72d12522d285d657885787b9159301e8c789641d2430bc2e7797",
+      "computed_response_sha256": "018d13631c0f72d12522d285d657885787b9159301e8c789641d2430bc2e7797",
+      "extracted_pool_id": "0xcbbebc64458ce0afc970d73ea33788096cf3fc7396f30d987b10e198a7f7bf99",
+      "computed_pool_id": "0xcbbebc64458ce0afc970d73ea33788096cf3fc7396f30d987b10e198a7f7bf99",
+      "keccak_exact_match": true,
+      "currency0": "0x18e674231a58c239dc7daedcffe15ec3a24cff5c",
+      "currency1": "0x44d6b2eff8242875d2b640fe3805abf866614cb3",
+      "fee": 2500,
+      "tickSpacing": 25,
+      "hooks": "0x0000000000000000000000000000000000000000",
+      "initial_sqrtPriceX96": "12648326117785060388133",
+      "finding": "PoolKey \u5143\u6570\u636e\u54c8\u5e0c\u5339\u914d topic1\uff1b\u4f46\u8be5\u4e8b\u4ef6\u4f4d\u4e8e\u521d\u59cb\u5316\u9ad8\u5ea6 (49750019)\uff0c\u7f3a\u5c11\u4ea4\u6613 N-1 \u9ad8\u5ea6 (88000000+) \u7684\u771f\u5b9e\u52a8\u6001\u50a8\u5907/\u4ef7\u683c\u72b6\u6001"
+    },
+    {
+      "sample_name": "V2_FEE_SWAP_SIMULATION_CHECK",
+      "pool": "0xa61e9c7b9e6df4cc050fe8b0259727cc25224fb8",
+      "factory": "0x43b2bf9f33036a02fc7a00935571c2a6b0108e66",
+      "tx": "0xa216994159ba",
+      "claimed_fee_bps": 200,
+      "simulated_diffs_wei": {
+        "30": "4577907070698791870",
+        "50": "4039517126028996007",
+        "100": "2693323730994140360",
+        "200": "1942",
+        "300": "-2694573710288338116"
+      },
+      "zero_diff_found": false,
+      "min_abs_diff_wei": "2693323730994140360",
+      "min_abs_diff_bps": 100,
+      "getter_block_used_by_candidate": "latest",
+      "is_n_minus_1_getter": false,
+      "finding": "\u4f5c\u8005\u5728 latest \u5757\u8c03\u7528 fee() \u5f97\u5230 20000 (200bps)\uff0c\u4f46\u5728\u5386\u53f2 N-1 \u6a21\u62df swap \u65f6 200bps \u5dee\u503c\u9ad8\u8fbe 1942 wei\uff1b\u672a\u8fbe\u5230 0 diff\uff1b\u5b58\u5728 token \u8f6c\u8d26\u7a0e\u6216 protocol fee \u6df7\u6dc6\u672a\u89e3"
+    }
+  ],
+  "readiness_summary": {
+    "total_tx": 37,
+    "candidate_claimed_resolved": 27,
+    "candidate_claimed_unknown": 10,
+    "degenerate_n_none": 9,
+    "state_complete": 2,
+    "tax_complete": 0,
+    "quote_executable": 0,
+    "capital_release_decision": "REJECT_CAPITAL_RELEASE"
+  },
+  "complete_sha_manifest": [
+    {
+      "category": "CONTROLLER_DISPATCH",
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/four-would-posthoc-20261016T014008Z/T329/dispatch.json",
+      "name": "dispatch.json",
+      "bytes": 1166,
+      "sha256": "96709e43be267e0b623a9b736410421532d4bec25a1813f342c75a621b9d8d3a"
+    },
+    {
+      "category": "TASK_SPECIFICATION",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T329-missing37-independent-20261016T014008Z.md",
+      "name": "T329-spec.md",
+      "bytes": 4662,
+      "sha256": "2e9c713bd2019f490ea341b900dacb310bf360239b33bb50923ef753233cfa4b"
+    },
+    {
+      "category": "INPUT_EXTRACTED_CONTEXT",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z/t329_37_audit_context.json",
+      "name": "t329_37_audit_context.json",
+      "bytes": 1132225,
+      "sha256": "ae3d5560afb21e69ab955850dd4d353d5451850bc0c1f94ba7575e2adc0b4672"
+    },
+    {
+      "category": "CANDIDATE_MANIFEST",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/MANIFEST.json",
+      "name": "MANIFEST.json",
+      "bytes": 3113,
+      "sha256": "a1fc598f728eaadc1cabf93cf5faae92fa1045db6e071021802b64f7dc11b912"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/REPORT-CN.md",
+      "name": "REPORT-CN.md",
+      "bytes": 4287,
+      "sha256": "ddd1cdaa4e65f3a6eafa1058042e0f488095e19dbf129730fd0ae78438de5bda"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/out/pool_state_matrix.json",
+      "name": "out/pool_state_matrix.json",
+      "bytes": 11352,
+      "sha256": "76f531c61de082f316045c75892ff2368cd6a6acabd7c99fb8305f1a755929c0"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/out/remaining_unknown.json",
+      "name": "out/remaining_unknown.json",
+      "bytes": 6316,
+      "sha256": "6f92ca2e96273993ab885c05bf8939267f81e1cc21a7f0b563a42b985b4e5dbd"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/out/tx_elimination_matrix.json",
+      "name": "out/tx_elimination_matrix.json",
+      "bytes": 23818,
+      "sha256": "19be35f3472b3d9e671ea4cfa1c0e76c42b29effe3d361f35cf61326dc81dd64"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/out/v3_window_states.json",
+      "name": "out/v3_window_states.json",
+      "bytes": 20430,
+      "sha256": "3b7e3eea5618259615fb5b8eb9b3d777202248000091d9fb514af0749af16cb2"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/out/v4_pool_keys.json",
+      "name": "out/v4_pool_keys.json",
+      "bytes": 5516,
+      "sha256": "6c1ef5bea39b9cc1ce31d3813524e8554990bb7da6ddc37b03c9b74f0a5faa7b"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/raw_cache/v3_window_rpc.jsonl",
+      "name": "raw_cache/v3_window_rpc.jsonl",
+      "bytes": 493020,
+      "sha256": "2aeaf7118607d3f1d0015262597fce492606663482d31fb94edecb639250f8f9"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/raw_cache/v4_initialize_rpc.jsonl",
+      "name": "raw_cache/v4_initialize_rpc.jsonl",
+      "bytes": 82143423,
+      "sha256": "734862254a328a59692e1c2c34275547af7838daad68f971133f717eec97a5f7"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/build_deliverables.py",
+      "name": "tools/build_deliverables.py",
+      "bytes": 9819,
+      "sha256": "8001fe96a2243f5e899156124d691cabad0e5451e20b2d50a23817073889de87"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/build_manifest.py",
+      "name": "tools/build_manifest.py",
+      "bytes": 1551,
+      "sha256": "664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/collect_v3_windows.py",
+      "name": "tools/collect_v3_windows.py",
+      "bytes": 6433,
+      "sha256": "4c1bb96523d327348f248dc79d7e368183d2d2424fff181971adc93256a4a863"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/generate_report.py",
+      "name": "tools/generate_report.py",
+      "bytes": 5686,
+      "sha256": "57b6171981a6d6f86fd6196fcb7420e29e3c89bd6e0a9679f12595f6075b8ad6"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/long_v4_collector.py",
+      "name": "tools/long_v4_collector.py",
+      "bytes": 3939,
+      "sha256": "8640e780cd75fae32323ffe6345044a8e99d1a1ebc99e13f6d675e608ae61d7c"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/resume_v4_scan.sh",
+      "name": "tools/resume_v4_scan.sh",
+      "bytes": 321,
+      "sha256": "f479586e5adb28659b1de60eeabb8fb95cb360276776ad7549232f38a1774664"
+    },
+    {
+      "category": "CANDIDATE_OUTPUT_ORIGINAL",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing-state37-20261016T003232Z/evidence-20261016T003232Z/tools/scan_v4_universe.py",
+      "name": "tools/scan_v4_universe.py",
+      "bytes": 6256,
+      "sha256": "d8cf7ac025d9e899a6d97bf9ef22a38bfc2ed7f2a5c2966da4b187630f35a892"
+    },
+    {
+      "category": "AUDIT_REPORT",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z/REPORT-CN.md",
+      "name": "REPORT-CN.md",
+      "bytes": 3100,
+      "sha256": "26854e984f035ef3bf7997cdacefae0a80d0ef3b4b0f6f211eb83a40a650b280"
+    },
+    {
+      "category": "AUDIT_RUNNER_SCRIPT",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z/tools/audit_runner.py",
+      "name": "tools/audit_runner.py",
+      "bytes": 27029,
+      "sha256": "19603fd9e50443a1cf38f1378489eadd08e44bb2442051a77c185849fc536e03"
+    },
+    {
+      "category": "READINESS_MATRIX",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z/out/t329_37_readiness_matrix.json",
+      "name": "out/t329_37_readiness_matrix.json",
+      "bytes": 75681,
+      "sha256": "24dcb315baca985f9bf346bd0ce2436556146c4cc08189ad9daa224a3f47080c"
+    },
+    {
+      "category": "M3_SCHEMA_SPEC",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-independent-20261016T014008Z/evidence-20261016T014008Z/out/t329_m3_schema_spec.json",
+      "name": "out/t329_m3_schema_spec.json",
+      "bytes": 1126,
+      "sha256": "e48c845387940f7aa71a35fbde70ca62f6d3feb71ed5e3fea78378c2f005f678"
+    }
+  ],
+  "commands_executed": [
+    {
+      "cmd": "ps -p 27863,73111 -o pid,stat,comm,rss,lstart",
+      "returncode": 0,
+      "stdout": "  PID STAT COMM    RSS STARTED\n73111 S    agy  106176 Fri Oct 16 09:40:15 2026\n",
+      "stderr": "",
+      "comment": "\u5b9e\u9645\u6a21\u578b PID \u4ece dispatch.json \u8bfb\u53d6\uff0c\u786e\u8bc1\u4f5c\u8005 27863 EXITED\uff0c\u590d\u6838\u8005 73111 RUNNING"
+    },
+    {
+      "cmd": "ssh d3-111-claude \"sha256sum /data2/liq-missing-state37-20261016T003232Z/build_manifest.py\"",
+      "returncode": 0,
+      "stdout": "664c2178cf48a0beb956b18fcfce75d2712104a0e801b908948b4dbdabad057a  /data2/liq-missing-state37-20261016T003232Z/build_manifest.py\n",
+      "stderr": "",
+      "comment": "AMD \u7aef\u539f\u4ef6\u54c8\u5e0c\u9a8c\u8bc1\uff0c\u63ed\u9732\u6587\u4ef6\u7f6e\u4e8e\u6839\u76ee\u5f55\u800c\u975e tools/ \u76ee\u5f55\u7684\u8def\u5f84\u5dee\u5f02"
+    },
+    {
+      "cmd": "python3 tools/audit_runner.py",
+      "returncode": 0,
+      "stdout": "37 Tx Readiness \u7edf\u8ba1:\n  \u603b\u4ea4\u6613\u6570: 37\n  \u9000\u5316\u6837\u672c (DEGENERATE, N=None): 9\n  \u5019\u9009\u58f0\u79f0 RESOLVED: 27\n  \u72ec\u5ba1\u786e\u8bc1 state_complete: 2\n  \u72ec\u5ba1\u786e\u8bc1 tax_complete: 0\n  \u72ec\u5ba1\u786e\u8bc1 quote_executable: 0\n",
+      "stderr": "",
+      "comment": "\u6d41\u5f0f\u6267\u884c\u72ec\u5ba1\u5168\u5957\u6d4b\u8bd5\uff0creturncode \u539f\u503c\u6355\u83b7"
+    }
+  ]
+}

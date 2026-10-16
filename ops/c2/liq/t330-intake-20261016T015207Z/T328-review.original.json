@@ -1,0 +1,916 @@
+{
+  "task": "T328",
+  "business_task": "T322真实池执行器税证据非作者独审",
+  "generated_at_utc": "2026-10-16T01:49:24.576998+00:00",
+  "author": {
+    "agent": "agy2 high",
+    "pid": 51308,
+    "exit_status": "exited (rc=1)"
+  },
+  "reviewer": {
+    "agent": "agy2 high",
+    "model": "gemini-3.8-flash",
+    "actual_pid": 73103,
+    "process_status": "PID STAT COMM    RSS STARTED\n73103 R    agy  189744 Fri Oct 16 09:40:14 2026",
+    "ps_returncode": 0
+  },
+  "files_sha_audit": [
+    {
+      "file": "CODEHASH_REGISTRY.json",
+      "size_bytes": 8544,
+      "actual_sha256": "e5642c155e05cae8052ee4f8600e475c4e96cf68b9d76cb7054afe2ad1524552",
+      "manifest_sha256": "e5642c155e05cae8052ee4f8600e475c4e96cf68b9d76cb7054afe2ad1524552",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "CONTEXT_TAX_MATRIX.json",
+      "size_bytes": 119237,
+      "actual_sha256": "d2db3dac90a3b59840d4463b174d28f170161a0bf251a55195eb234c25beec64",
+      "manifest_sha256": "d2db3dac90a3b59840d4463b174d28f170161a0bf251a55195eb234c25beec64",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "EVIDENCE-POOL-CONTEXT-TAX.jsonl",
+      "size_bytes": 93829,
+      "actual_sha256": "c072e5c8d72a62c70139eae238b8ac283a0bb8876ead801de81a1962bf4841a3",
+      "manifest_sha256": "c072e5c8d72a62c70139eae238b8ac283a0bb8876ead801de81a1962bf4841a3",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "MANIFEST.json",
+      "size_bytes": 2783,
+      "actual_sha256": "05ebfcbdaa45ea6890baaac8f9845c5f85c9e6e33827e1148f60e781c7b88122",
+      "manifest_sha256": "05ebfcbdaa45ea6890baaac8f9845c5f85c9e6e33827e1148f60e781c7b88122",
+      "match": true,
+      "note": "MANIFEST self"
+    },
+    {
+      "file": "NODE_HEALTH.json",
+      "size_bytes": 376,
+      "actual_sha256": "2e156b442f689d6faded23d6f140fe9840aa87424374895e0063a07bc346b936",
+      "manifest_sha256": "2e156b442f689d6faded23d6f140fe9840aa87424374895e0063a07bc346b936",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "REPORT-CN.md",
+      "size_bytes": 2698,
+      "actual_sha256": "ffff37e983bc14ebd531451f3813b1df097c9beb50386abf60204ae8bf03b516",
+      "manifest_sha256": "ffff37e983bc14ebd531451f3813b1df097c9beb50386abf60204ae8bf03b516",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "RPC-SIMULATE-LEDGER.jsonl",
+      "size_bytes": 3645017,
+      "actual_sha256": "a13430114ac1ef4f004af985bcda1e3344d374d20e78769ac512c43b4a46dcec",
+      "manifest_sha256": "a13430114ac1ef4f004af985bcda1e3344d374d20e78769ac512c43b4a46dcec",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "SLOT_PROOFS_REFERENCE.json",
+      "size_bytes": 3774,
+      "actual_sha256": "d31cbc163ff17638465eba7c31e9877333ab93b19cca41800574b9082a605937",
+      "manifest_sha256": "d31cbc163ff17638465eba7c31e9877333ab93b19cca41800574b9082a605937",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "UNKNOWN_SLOTS_DEFICIT.json",
+      "size_bytes": 3220,
+      "actual_sha256": "a420a39a24de74b6105cba08a11c7f694a2cdb2a1fac6f563ab103673ac2799f",
+      "manifest_sha256": "a420a39a24de74b6105cba08a11c7f694a2cdb2a1fac6f563ab103673ac2799f",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "build_manifest.py",
+      "size_bytes": 1856,
+      "actual_sha256": "aa1bacdbe4f1c88e9c50c8690b1e9b267a7516ef8510af2bd0ce33023a3b4915",
+      "manifest_sha256": "aa1bacdbe4f1c88e9c50c8690b1e9b267a7516ef8510af2bd0ce33023a3b4915",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "generate_report.py",
+      "size_bytes": 6759,
+      "actual_sha256": "d1e50df22f17cca69eaff52d11281131015fcf77828de2a15d28483261ff1bf5",
+      "manifest_sha256": "d1e50df22f17cca69eaff52d11281131015fcf77828de2a15d28483261ff1bf5",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "match_trace_transfers.py",
+      "size_bytes": 2185,
+      "actual_sha256": "27cd3c42e3dbafdbb59d16140d2c46f93e8a3de156e31030d7690711da83f05c",
+      "manifest_sha256": "27cd3c42e3dbafdbb59d16140d2c46f93e8a3de156e31030d7690711da83f05c",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "pool_context_tax_sim.py",
+      "size_bytes": 21753,
+      "actual_sha256": "fb9189c09ba820bc5f502ef1eb616ce828907c21be75568d0fbb8897521931f3",
+      "manifest_sha256": "fb9189c09ba820bc5f502ef1eb616ce828907c21be75568d0fbb8897521931f3",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "rust_tax_context_schema.json",
+      "size_bytes": 3004,
+      "actual_sha256": "135416ba4617c1488b1a0b466c7ff31e7c0541e0cf2894c0da4e0ab15ca3b737",
+      "manifest_sha256": "135416ba4617c1488b1a0b466c7ff31e7c0541e0cf2894c0da4e0ab15ca3b737",
+      "match": true,
+      "note": "MANIFEST file entry"
+    },
+    {
+      "file": "test_mock_simulator.py",
+      "size_bytes": 8282,
+      "actual_sha256": "b8c2dc2f088613cd970328a1892adbaebfbd71e6eb86c09ae2d886c944c05d12",
+      "manifest_sha256": "b8c2dc2f088613cd970328a1892adbaebfbd71e6eb86c09ae2d886c944c05d12",
+      "match": true,
+      "note": "MANIFEST file entry"
+    }
+  ],
+  "deletion_safety_scan": {
+    "scanned_files_count": 5,
+    "scanned_files": [
+      "build_manifest.py",
+      "generate_report.py",
+      "match_trace_transfers.py",
+      "pool_context_tax_sim.py",
+      "test_mock_simulator.py"
+    ],
+    "hits_count": 0,
+    "hits": []
+  },
+  "ledger_integrity": {
+    "total_entries": 962,
+    "method_counts": {
+      "eth_chainId": 2,
+      "eth_call": 492,
+      "eth_simulateV1": 468
+    },
+    "sha_match_count": 962,
+    "sha_mismatch_count": 0,
+    "pids_recorded": [
+      397918,
+      379215
+    ],
+    "status_distributions": {
+      "('0x1', '0x1', '0x1', '0x1', '0x1')": 452,
+      "('0x1', '0x1', '0x0', '0x1', '0x1')": 16
+    }
+  },
+  "rpc_samples_audit": [
+    {
+      "seq": 3,
+      "pid": 397918,
+      "method": "eth_simulateV1",
+      "block_param_hex": "0x543ef5e",
+      "block_int": 88338270,
+      "req_sha256": "15d6fb0b23153ea642316fd7c42943838c5e6293d43212e26364a2e25fc6f6ba",
+      "resp_sha256": "cc9089ce31d14511c0e13f36e12a999085221d8e57fc6f4d0ea2c12b2bc4cf2f",
+      "transfer_from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "transfer_to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "result_5_statuses": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "sender_debit": 1000000,
+      "recipient_credit": 1000000,
+      "loss_wei": 0,
+      "pass_predicate": true
+    },
+    {
+      "seq": 5,
+      "pid": 397918,
+      "method": "eth_simulateV1",
+      "block_param_hex": "0x543ef5e",
+      "block_int": 88338270,
+      "req_sha256": "ff404e93335a3ce5a6a9aca5ed068ded6b4b45e50c3399a3cd9336d9e9bcb4d7",
+      "resp_sha256": "a83f1f9414e2aaf8002640a1b75d9d0285563e57f22fc11200c39298be7007b7",
+      "transfer_from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "transfer_to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "result_5_statuses": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "sender_debit": 401030161782985382,
+      "recipient_credit": 401030161782985382,
+      "loss_wei": 0,
+      "pass_predicate": true
+    },
+    {
+      "seq": 7,
+      "pid": 397918,
+      "method": "eth_simulateV1",
+      "block_param_hex": "0x543ef5e",
+      "block_int": 88338270,
+      "req_sha256": "1c302b0c4f9ffe165554599827f5ac2fd99eb482bac7ca6f77ebf1c43686c0fa",
+      "resp_sha256": "9484821041c5c9614d3daf1511373190b77e875065bf5e14710807c65bb5302e",
+      "transfer_from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "transfer_to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "result_5_statuses": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "sender_debit": 601545242674478080,
+      "recipient_credit": 601545242674478080,
+      "loss_wei": 0,
+      "pass_predicate": true
+    },
+    {
+      "seq": 17,
+      "pid": 397918,
+      "method": "eth_simulateV1",
+      "block_param_hex": "0x543ef5e",
+      "block_int": 88338270,
+      "req_sha256": "b033fd024adb9a772afcede80b12e98732bb23c9cd01314e0b1bad8b5d08cabb",
+      "resp_sha256": "f07b7632fa9ab9bb0289cb546d496ff75fd55b44c52aff80270fefd5a16395ae",
+      "transfer_from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "transfer_to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "result_5_statuses": [
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1",
+        "0x1"
+      ],
+      "sender_debit": 1002521906,
+      "recipient_credit": 1002521906,
+      "loss_wei": 0,
+      "pass_predicate": true
+    }
+  ],
+  "shadow_8_audit": [
+    {
+      "context_id": "BASE_V3_0x52e6_WETH_EXEC_TO_POOL",
+      "state_block": 88338270,
+      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "direction": "EXECUTOR_TO_POOL",
+      "amounts_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "debits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "credits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "cc9089ce31d14511c0e13f36e12a999085221d8e57fc6f4d0ea2c12b2bc4cf2f",
+        "a83f1f9414e2aaf8002640a1b75d9d0285563e57f22fc11200c39298be7007b7",
+        "9484821041c5c9614d3daf1511373190b77e875065bf5e14710807c65bb5302e"
+      ]
+    },
+    {
+      "context_id": "BASE_V3_0x52e6_WETH_POOL_TO_EXEC",
+      "state_block": 88338270,
+      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "direction": "POOL_TO_EXECUTOR",
+      "amounts_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "debits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "credits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "4eab67aa161e3ac1e9b8f81a23b664223b2fbf95efdd4f71493d15e36c58bd49",
+        "6882a80f90f4ae674a0aba6c41a9143c1de6ad8d3ae7bcf9d4b6fd0166bcf4df",
+        "4a9dbc344679b54bfaaa08b8e2a1d9bf76c889d8261502f9b99a8ba3e2e83773"
+      ]
+    },
+    {
+      "context_id": "BASE_V3_0x52e6_USDG_EXEC_TO_POOL",
+      "state_block": 88338270,
+      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "direction": "EXECUTOR_TO_POOL",
+      "amounts_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "debits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "credits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "872c84f341150907ef9ef3ed63b96ccc9386fd0f2048c87a524402e61d215c9f",
+        "f07b7632fa9ab9bb0289cb546d496ff75fd55b44c52aff80270fefd5a16395ae",
+        "e4c4761e241ee5b979775b438e82078f198274b4d7e135f224fd800736ac0805"
+      ]
+    },
+    {
+      "context_id": "BASE_V3_0x52e6_USDG_POOL_TO_EXEC",
+      "state_block": 88338270,
+      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "direction": "POOL_TO_EXECUTOR",
+      "amounts_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "debits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "credits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "be1ea77933c4aabc5985c00f0e7d0b183e8c428708c03d797d708c055ec86e3c",
+        "758d912fa84bd62359fa9e8f3355be1e34fbb51b454104877d0a4745e2157e78",
+        "a6e1454a6f597d2548b8847808fb32678d6d9281c15970487894eade8b31efb3"
+      ]
+    },
+    {
+      "context_id": "BASE_V2_0x8803_WETH_EXEC_TO_POOL",
+      "state_block": 88338270,
+      "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "direction": "EXECUTOR_TO_POOL",
+      "amounts_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "debits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "credits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "f8887e2ac25a5469f6098874156ce0f7ca83bb86fa929919fd664d60b021f6c1",
+        "20aa5864616c058a35e15cbf1bac0819fecf47c796e4a3168ccc007285c5b17f",
+        "097b5a15998d5ff3853e9a3919e0d4f8f10b7fee6c9901c33471eddd725aed78"
+      ]
+    },
+    {
+      "context_id": "BASE_V2_0x8803_WETH_POOL_TO_EXEC",
+      "state_block": 88338270,
+      "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "direction": "POOL_TO_EXECUTOR",
+      "amounts_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "debits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "credits_wei": [
+        1000000,
+        401030161782985382,
+        601545242674478080
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "0cb7510ef64e205adb0d97e87ee3cd81bc40d13ec939a0f04e38080ec6a384bf",
+        "e7054dfa728c02c747894b1195d78ab2fb15a10ff89aadeb85b7ebe5df8bd1e5",
+        "e1643dd54670a564dee309a9bb78ac2aac0f2ede554ec83930651e8c9df347b2"
+      ]
+    },
+    {
+      "context_id": "BASE_V2_0x8803_USDG_EXEC_TO_POOL",
+      "state_block": 88338270,
+      "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "direction": "EXECUTOR_TO_POOL",
+      "amounts_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "debits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "credits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "9e5b0e005e2aac6c1e8114176ee83dbd4a38d8ae598ce80aac33c19099b6d684",
+        "104a1ecfb54dda95d4ade952fdef3474c1a78f53d1767e182e9c8f529785a3c1",
+        "c0e983132a1617a7da18d380ed52b4ae422ad16314586eec6a16db257ac73eac"
+      ]
+    },
+    {
+      "context_id": "BASE_V2_0x8803_USDG_POOL_TO_EXEC",
+      "state_block": 88338270,
+      "pool": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "direction": "POOL_TO_EXECUTOR",
+      "amounts_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "debits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "credits_wei": [
+        1000,
+        1002521906,
+        1503782859
+      ],
+      "losses_wei": [
+        0,
+        0,
+        0
+      ],
+      "tier_verdicts": [
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN",
+        "ZERO_TAX_PROVEN"
+      ],
+      "overall_verdict": "ZERO_TAX_PROVEN",
+      "proof_shas": [
+        "306bc9d99f5335a60c1f11da39f98e08aea99fdfb1b1f2d6e58e19f508a374fc",
+        "ef1102304e4321f095b6d7798efc991bb4b9bc09f2026937d8a5409009a9f52d",
+        "eb475a6a3c6b46b20ed2f5962ce62199b1d96135c0d50501a803794a1af22b0b"
+      ]
+    }
+  ],
+  "scoped_16_table": [
+    {
+      "row": "Row 01",
+      "status": "PROCESSED",
+      "state_block": 88367969,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 02",
+      "status": "PROCESSED",
+      "state_block": 88414792,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0xc6911796042b15d7fa4f6cde69e245ddcd3d9c31"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 03",
+      "status": "PROCESSED",
+      "state_block": 88416709,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 04",
+      "status": "PROCESSED",
+      "state_block": 88367814,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 05",
+      "status": "PROCESSED",
+      "state_block": 88367804,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 06",
+      "status": "PROCESSED",
+      "state_block": 88864606,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 07",
+      "status": "PROCESSED",
+      "state_block": 88280920,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 08",
+      "status": "PROCESSED",
+      "state_block": 88077956,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x2e8c31162b855a2ffa90f6f8634643ad6f111e18"
+      ],
+      "verdicts": [
+        "UNKNOWN_SLOT_FAIL_CLOSED",
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": false,
+      "reason": "Deficit/unsupported: ['UNKNOWN_SLOT_FAIL_CLOSED', 'ZERO_TAX_PROVEN']"
+    },
+    {
+      "row": "Row 09",
+      "status": "PROCESSED",
+      "state_block": 88280894,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 10",
+      "status": "PROCESSED",
+      "state_block": 88512875,
+      "contexts_count": 8,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571",
+        "0x4e5195469a0360f5dfe811730c9ccacff0a0feee",
+        "0x5173d45a1191ee33cbb7d8c7e65f21b04ed54802"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 11",
+      "status": "PROCESSED",
+      "state_block": 88512905,
+      "contexts_count": 8,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x39dbed3a2bd333467115de45665cc57f813c4571",
+        "0x4e5195469a0360f5dfe811730c9ccacff0a0feee",
+        "0x5173d45a1191ee33cbb7d8c7e65f21b04ed54802"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 12",
+      "status": "PROCESSED",
+      "state_block": 88338270,
+      "contexts_count": 4,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 13",
+      "status": "PROCESSED",
+      "state_block": 88752191,
+      "contexts_count": 6,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x117cc2133c37b721f49de2a7a74833232b3b4c0c",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+      ],
+      "verdicts": [
+        "UNKNOWN_SLOT_FAIL_CLOSED",
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": false,
+      "reason": "Deficit/unsupported: ['UNKNOWN_SLOT_FAIL_CLOSED', 'ZERO_TAX_PROVEN']"
+    },
+    {
+      "row": "Row 14",
+      "status": "NOT_FOUND_ISOLATED",
+      "state_block": null,
+      "contexts_count": 0,
+      "directions": [],
+      "tokens": [],
+      "verdicts": [
+        "NOT_FOUND"
+      ],
+      "proven_zero_tax": false,
+      "reason": "No route candidate isolated in predecessor stage"
+    },
+    {
+      "row": "Row 15",
+      "status": "PROCESSED",
+      "state_block": 88788692,
+      "contexts_count": 6,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3"
+      ],
+      "verdicts": [
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": true,
+      "reason": "All legs zero tax"
+    },
+    {
+      "row": "Row 16",
+      "status": "PROCESSED",
+      "state_block": 88795865,
+      "contexts_count": 6,
+      "directions": [
+        "EXECUTOR_TO_POOL",
+        "POOL_TO_EXECUTOR"
+      ],
+      "tokens": [
+        "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "0x15f3385625d7e364c5a6216fbbceadf10fa90e7d",
+        "0x813d909bec3d16c10a6e1e5e0a6725c332f735ba"
+      ],
+      "verdicts": [
+        "UNKNOWN_SLOT_FAIL_CLOSED",
+        "ZERO_TAX_PROVEN"
+      ],
+      "proven_zero_tax": false,
+      "reason": "Deficit/unsupported: ['UNKNOWN_SLOT_FAIL_CLOSED', 'ZERO_TAX_PROVEN']"
+    }
+  ],
+  "would_blocks_coverage": {
+    "89679511": false,
+    "89679518": false,
+    "89679519": false,
+    "89679522": false
+  },
+  "technical_gaps": {
+    "executor_historical_code_gap": {
+      "baseline_block": 88338270,
+      "sim_has_executor_code_override": false,
+      "codehash_registry_block_source": "latest (rpc_call eth_getCode at latest)",
+      "verdict": "UNPROVEN",
+      "rationale": "StateOverrides only modify token mapping slots; executor runtime code was never injected into historical simulate calls. EVM evaluated calls as 0-code EOA interactions, leaving contract-specific tax unproven."
+    },
+    "would_blocks_coverage_gap": {
+      "target_blocks": [
+        89679511,
+        89679518,
+        89679519,
+        89679522
+      ],
+      "covered_blocks_count": 0,
+      "total_target_count": 4,
+      "max_historical_block_in_matrix": 88864606,
+      "distance_blocks": 814905,
+      "verdict": "DEFICIT_UNCOVERED",
+      "rationale": "Earliest 4 would blocks (89679511-89679522) are ~814k blocks ahead of audited historical blocks (max 88864606); zero coverage exists for would blocks."
+    },
+    "caller_semantics_gap": {
+      "simulated_pool_to_exec": "Top-level token.transfer(executor) called directly with from: pool via validation: false",
+      "production_reality": "External call to pool.swap() where pool internally performs transfer under reentrancy lock and swap state",
+      "verdict": "SCOPE_DISCREPANCY",
+      "rationale": "Simulated calls bypass pool execution logic and lock dynamics, testing token transfer book only rather than complete swap context."
+    },
+    "live_authorization_verdict": {
+      "claimed_passed_candidates": 12,
+      "total_candidates": 16,
+      "authorization": "REJECTED_STRICT_BLOCK",
+      "rationale": "Historical isolated point zero-tax on 0-code EOA mock state cannot be accepted as live production authorization."
+    }
+  }
+}

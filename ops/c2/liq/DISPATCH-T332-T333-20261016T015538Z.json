@@ -1,0 +1,44 @@
+{
+  "time": "2026-10-16T01:57:49.790560+00:00",
+  "supervisor_pid": 84000,
+  "tasks": [
+    {
+      "task": "T332",
+      "business_task": "T322真实代码上下文测税R2",
+      "kind": "agy2",
+      "tier": 1,
+      "attempt_in_tier": 2,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z",
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z",
+      "remote_root": "/data2/liq-tax-code-context-r2-20261016T015538Z",
+      "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-state-r2-20261016T015538Z/T332",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T332-tax-code-context-r2-20261016T015538Z.md",
+      "spec_sha256": "8c077ae06ad5b90b65042c234e29cca39a90768abcbf02ffbaf7ffadf5531a98",
+      "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-state-r2-20261016T015538Z/T332/worker.log",
+      "launcher_returncode": 0,
+      "actual_pid": 84006,
+      "start_utc": "2026-10-16T01:55:42.545760+00:00"
+    },
+    {
+      "task": "T333",
+      "business_task": "T315缺状态精确数据补齐R2",
+      "kind": "agy2",
+      "tier": 1,
+      "attempt_in_tier": 2,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z",
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-missing37-state-repair-r2-20261016T015538Z/evidence-20261016T015538Z",
+      "remote_root": "/data2/liq-missing37-state-repair-r2-20261016T015538Z",
+      "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-state-r2-20261016T015538Z/T333",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T333-missing37-state-repair-r2-20261016T015538Z.md",
+      "spec_sha256": "ca2643eb3540ba0c3c5a33af69b6fe4b59763655cb18cdd3109a4b6316b7e9ae",
+      "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-state-r2-20261016T015538Z/T333/worker.log",
+      "launcher_returncode": 0,
+      "actual_pid": 84013,
+      "start_utc": "2026-10-16T01:55:42.568567+00:00"
+    }
+  ]
+}

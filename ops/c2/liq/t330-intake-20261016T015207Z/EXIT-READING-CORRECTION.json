@@ -1,0 +1,9 @@
+{
+  "correction": "Earlier .exit file length of 2 bytes was mistaken for return code 2; actual file content must be read. Preserve original candidate and review records.",
+  "t327_exits": {
+    "tests.exit": "0",
+    "replay.exit": "2",
+    "replay_v1.exit": "0"
+  },
+  "tax_root_test_rc": 0
+}
