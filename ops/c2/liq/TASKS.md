@@ -1354,3 +1354,9 @@
 - 2026-10-16T08:02:26.510653+00:00 T405：材料准备(非独审)agy2 flash high档1次1 actual15604/spec59965ef9；ROOT wt-liq-t405-smoke-materials-20261016T080052Z/evidence-20261016T080052Z，0网络不改冻结源。18键独审下一轮按一级指定luna xhigh，当前不是独审。
 
 - 2026-10-16T08:04:41.226348+00:00 T406：MIN_OUT根3块/6家庭RPC小抽核：0x378a…5c14池→执行器净收均扣300bps，三顶层K回滚；不认临时转账参数作末腿成交输出。全stop-file322/320且320含该token(非早先320/318快照)。T399在途尚未验；原raw/data2/liq-minout-root-sample-20261016T080259Z。
+
+- 2026-10-16T08:10:25.687325+00:00 T408：档1gemini-3.8-flash effort high次1actual24742/specc2d59921，一级08:06新范围：299去15排除=284池，全部去重代币实测零税/有税/UNKNOWN，真实余额差/代码上下文/两方向，transfer筛查与fullswap分级，未知不填0，不自行生产解封。先20min可验收组件及实际后台作业，不碰v31d。
+
+- 2026-10-16T08:10:25.687325+00:00 T409：档1gemini-3.8-flash effort high次2actual24787/specfd570cb1，T399首轮人口收，逐腿误差不收：仅存SHA无body、末腿transfer属回滚、硬设min_out_leg、误写EXEC为池；同档第2次0新RPC，使用根3raw重算。n1不能装全量p90，数据不足写UNKNOWN。
+
+- 2026-10-16T08:10:25.687325+00:00 T407：T395本地28pin同，仅离线冻结codec/反例组件收；历史calls6适配非自然，v31c最终would0无finalcd，缺字段交一级v31d异步日志，不改源/不空换执行器。

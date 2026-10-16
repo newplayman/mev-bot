@@ -1,0 +1,48 @@
+{
+  "task": "T395 POSTHOC v31c offline rebuild, spec-corrected first run",
+  "workspace": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t395-posthoc-spec-reset-20261016T072041Z",
+  "amd_root": "/data2/liq-t395-posthoc-spec-reset-20261016T072041Z",
+  "frozen_v31c_source_root": "/data2/liq-g2-stagec-v31-universe-20261016T0324Z",
+  "natural_candidate_status": "NOT_SUPPLIED; loopback aggregate is not a natural would-send record",
+  "frozen_files": [
+    {"path": "worktree/rh_preexec/src/bin/g2_live_shadow.rs", "sha256": "ee406d02336bae0ecd0c7c93200fea5f4613431babee1988e7d850ba380b564e"},
+    {"path": "worktree/rh_preexec/src/g2_calldata.rs", "sha256": "fa94e00f53e306afc537c51bb71c899b8c138cf071b18a78f2764fbb560d4224"},
+    {"path": "worktree/rh_preexec/src/g2_universe.rs", "sha256": "fde99987d3f0a8cf8dd41ab9805a2c857257aeeddf3d60afb130a13c2897938d"},
+    {"path": "worktree/rh_preexec/src/blockpack.rs", "sha256": "10ea6cead6f6eb705e2c06fe548ac92a95c51b61bca272df0bcd7de2da2bd089"},
+    {"path": "worktree/rh_preexec/Cargo.toml", "sha256": "f27e6324e271d6294385c547ee4da4176a08a3f05f237284c9a9e863e66a580d"},
+    {"path": "worktree/rh_preexec/Cargo.lock", "sha256": "e8dd414c099499b9fb5d31c1394a4e4c4c0214515c94241391b239700adaf686"},
+    {"path": "worktree/rh_discovery/src/engine.rs", "sha256": "1553adf350862de4fec41ded3a7b11d894d7fcd663bd820f26fb17ee88b8c17f"},
+    {"path": "worktree/rh_discovery/src/graph.rs", "sha256": "bca7e388fa5c562a618fd599a23a380417159fd273e1e9668885558809e7d8d9"},
+    {"path": "worktree/rh_discovery/src/lib.rs", "sha256": "80591e3920759175d045f40413f7682a3c2d012a727d8b319bf656f80f14a9c9"},
+    {"path": "worktree/rh_discovery/src/quoter.rs", "sha256": "3521fb3afa7e559bcddf719657cbb2a1670d2be12913055a0bf2f277b7fb5a9d"},
+    {"path": "worktree/rh_discovery/src/search.rs", "sha256": "4f36a9662f9dd122685792ac3d7e66a1624a3616f9aef076b15cbc6d60391c31"},
+    {"path": "worktree/rh_discovery/src/traits.rs", "sha256": "e888ec05eaddd46eb03b1a2e8a5876fe1092e90974a93823963fe440eb69d8bf"},
+    {"path": "worktree/rh_discovery/src/types.rs", "sha256": "32ba8c317642d3354fe80e1e732c4e54a6e439b9a3629c6f1667071453a5bf45"}
+  ],
+  "v31c_artifact_pins": [
+    {"path": "deliver/g2-live-shadow-pkg-aarch64-v31c-20261016T0648Z/SHA256SUMS", "sha256": "7692965d1b692a5aab90915ec7334d222ece06f2c563b44df2061f3d8f0a13d0"},
+    {"path": "layout-v31c/layouts.json", "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832"},
+    {"path": "out/R2-E2E-V31C-v31c.txt", "sha256": "55c426e180b0669eea6d8c2d2d022747231cece6d2d89f4922c44bc4ad54ff14", "classification": "executed loopback/harness aggregate, not a natural record"},
+    {"path": "out/SHA-v31c-final-src.txt", "sha256": "ff0ae2f144195392dda984464696320bb7798ec75e5069b3d1180e9774182ceb"},
+    {"path": "out/SHA-v31c-artifacts.txt", "sha256": "b64553c0bca2c755f2284f393d247bff29c9fbd8e6945688d02f6a2c89c2e09a"},
+    {"path": "manifests/stagec-shadow-main.json", "sha256": "dcd703d2112b139573c866e5430544cd6c15cb2b1f675c319755b323698e26cf", "classification": "pinned candidate freeze config; no claim it uniquely identifies a natural run"},
+    {"name": "fixture chainstate sha256", "sha256": "5fa948025599820729c3f58625cd568a1f794ee0e24390df9a3567ae6ef4fdb9"},
+    {"name": "fixture evidence sha256", "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"},
+    {"name": "fixture universe sha256", "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e"}
+  ],
+  "historical_diagnostic_anchor": {
+    "path": "/data2/liq-t378-luna-20261016T055950Z/MANIFEST.json",
+    "sha256": "aa0415a4c4dc84f420d19234d8c7af812e368273697e2849e6c47a0959e0a2e2",
+    "request_path": "inputs/t373/raw_requests/req_1860077_00012_e0508d2270.json",
+    "request_sha256": "e0508d22700163a5ed6bb3b12fc9eddd85c8ede23f660b35a8ee61376be60fc1",
+    "request_bytes": 33265,
+    "classification": "T373 historical diagnostic only"
+  },
+  "outputs": {
+    "t373_unsigned_calldata_sha256": "776b1905ea74a4187dee401a36ba43a33cc798b916ee649bbe969375d6f3fed2",
+    "t373_unsigned_calldata_bytes": 900,
+    "rpc_calls": 0,
+    "economic_status": "UNKNOWN",
+    "production_admission": "NOT_GRANTED"
+  }
+}

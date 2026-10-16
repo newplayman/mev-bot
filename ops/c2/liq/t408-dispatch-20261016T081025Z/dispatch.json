@@ -1,0 +1,19 @@
+{
+  "task": "T408",
+  "business_task": "284\u6c60\u5168\u90e8\u4ee3\u5e01\u7a0e\u5b9e\u8bc1",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t408-alltoken-tax-20261016T080911Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t408-alltoken-tax-20261016T080911Z/evidence-20261016T080911Z",
+  "amd_root": "/data2/liq-t408-alltoken-tax-20261016T080911Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t408-alltoken-tax-20261016T080911Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T408-T408-ALLTOKEN-TAX-AGY-HIGH-20261016T080911Z.md",
+  "spec_sha256": "c2d59921928691d5fce300f3fa7d3fdb431d54378de29efba80dadf6a05672f1",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t408-alltoken-tax-20261016T080911Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 24742,
+  "start_utc": "2026-10-16T08:09:15.158654+00:00"
+}

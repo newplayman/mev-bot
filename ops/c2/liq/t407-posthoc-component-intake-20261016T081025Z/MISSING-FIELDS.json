@@ -1,0 +1,135 @@
+{
+  "task": "T395",
+  "status": "MISSING_REBUILD_INPUT_FOR_V31C_NATURAL_EVENT",
+  "scope": "field inventory only; no v31c natural would-send row was available in the supplied read-only inputs",
+  "natural_v31c_record": {
+    "status": "ABSENT",
+    "basis": "the supplied instruction says the live v31c BASE has not started and that no live run will be fetched in this task",
+    "not_inferred_from": [
+      "T373 historical request",
+      "R2-E2E-V31C-v31c loopback summary",
+      "aggregate would_send counts"
+    ]
+  },
+  "observed_v31c_loopback": {
+    "path": "/data2/liq-g2-stagec-v31-universe-20261016T0324Z/out/R2-E2E-V31C-v31c.txt",
+    "sha256": "55c426e180b0669eea6d8c2d2d022747231cece6d2d89f4922c44bc4ad54ff14",
+    "classification": "executed loopback/harness summary over frozen fixture inputs; not a natural v31c event row",
+    "observed_rows": [
+      {"line": 22, "shape": "nodestate aggregate event/discovery/candidate/would_send counts"},
+      {"line": 30, "shape": "fullexec aggregate event/discovery/candidate/would_send counts"},
+      {"line": 35, "shape": "aggregate completion summary"}
+    ],
+    "row_level_calldata_or_raw_would_send": "MISSING"
+  },
+  "cd_distinction": {
+    "cd0": {
+      "purpose": "first local REVM simulation",
+      "min_profit": "1 wei",
+      "is_final_candidate": false,
+      "gas_or_profit_reuse_for_final": "PROHIBITED"
+    },
+    "final_cd": {
+      "min_profit": "gas_cost_wei + safety_margin_wei",
+      "deadline": "head_ts_s + 60 (checked)",
+      "max_block_number": "block + checked max_block_slack",
+      "natural_v31c_raw_calldata": "MISSING"
+    }
+  },
+  "field_matrix": [
+    {
+      "field": "source_file_sha256 + line_number + raw_line_sha256",
+      "frozen_source": "v31c runtime record/journal; source row format is not present in loopback summary",
+      "current_status": "MISSING_FOR_NATURAL_EVENT",
+      "next_source": "read-only v31c would-send record plus separately pinned run manifest"
+    },
+    {
+      "field": "run source/package/layout/universe/config anchors",
+      "frozen_source": "g2_live_shadow.rs source pin, package SHA256SUMS, layout-v31c, stagec-shadow-main manifest, r2real-chain-v31c fixture",
+      "current_status": "PINNED_AS_INPUTS_BUT_NOT_BOUND_TO_A_NATURAL_EVENT_ROW",
+      "next_source": "the run record's source/package/layout/universe/config manifest references"
+    },
+    {
+      "field": "state N block/hash/parent/timestamp/basefee",
+      "frozen_source": "src/bin/g2_live_shadow.rs:362 nodestate record producer",
+      "current_status": "MISSING_PER_EVENT_ROW",
+      "next_source": "same would-send row's nodestate block N"
+    },
+    {
+      "field": "discovery legs, amount_in, amount_out, gross",
+      "frozen_source": "src/bin/g2_live_shadow.rs:780 discovery serialization",
+      "current_status": "MISSING_PER_EVENT_ROW; loopback output has aggregate counts only",
+      "next_source": "the candidate's source row, joined only to its pinned frozen universe"
+    },
+    {
+      "field": "per-leg prefix outputs outs[]",
+      "frozen_source": "src/bin/g2_live_shadow.rs:789 prefix quote loop",
+      "current_status": "MISSING; local vector is computed but not serialized in the shown candidate journal",
+      "next_source": "a source-recorded per-leg quote/prefix artifact; never split final amount_out across legs"
+    },
+    {
+      "field": "per-leg venue/pool/poolKey/fee/tokenIn/tokenOut/zeroForOne/sqrtLimit/minOut",
+      "frozen_source": "src/bin/g2_live_shadow.rs:756 leg_specs; g2_calldata.rs LegSpec encoder",
+      "current_status": "MISSING_PER_EVENT; venue/poolKey/sqrtLimit partly derive from exact pinned universe, minOut requires the missing outs[]",
+      "next_source": "bound candidate legs plus exact frozen universe and prefix evidence"
+    },
+    {
+      "field": "token_quote and amount_in",
+      "frozen_source": "WETH constant and discovery result in frozen source",
+      "current_status": "MISSING_PER_EVENT_ROW",
+      "next_source": "bound discovery record; no synthetic signer or guessed amount"
+    },
+    {
+      "field": "final min_profit",
+      "frozen_source": "final encode at src/bin/g2_live_shadow.rs:818",
+      "current_status": "DERIVABLE_ONLY_FROM_BOUND_FINAL gas_cost + safety_margin; not a cd0 substitute",
+      "next_source": "the same final would-send row"
+    },
+    {
+      "field": "deadline and max_block_number",
+      "frozen_source": "src/bin/g2_live_shadow.rs:818; g2_calldata checked helpers",
+      "current_status": "DERIVABLE_ONLY_AFTER_BOUND timestamp/block and max_block_slack config",
+      "next_source": "same row plus pinned run config"
+    },
+    {
+      "field": "recorded final calldata SHA-256 and byte count",
+      "frozen_source": "src/bin/g2_live_shadow.rs:904 would-send summary producer",
+      "current_status": "MISSING_PER_EVENT_ROW; loopback summary is aggregate",
+      "next_source": "the exact v31c would-send row"
+    },
+    {
+      "field": "raw unsigned final calldata bytes",
+      "frozen_source": "not emitted by the current v31c row; line 904 records digest/size only",
+      "current_status": "MISSING",
+      "next_source": "a future explicitly supplied unsigned calldata field; no signed transaction is accepted"
+    },
+    {
+      "field": "executor owner/caller/from at state N",
+      "frozen_source": "src/bin/g2_live_shadow.rs:655 reads owner from executor storage slot 0 for local REVM caller",
+      "current_status": "MISSING_PER_EVENT_STORAGE_PROOF",
+      "next_source": "same-N storage proof and bound deployed runtime; synthetic EOA is rejected"
+    },
+    {
+      "field": "execution block N+1 canonical header and POST_BLOCK semantics",
+      "frozen_source": "task contract: state N end, execution N+1; N_PREFIX only with actual prefix proof",
+      "current_status": "MISSING",
+      "next_source": "canonical N+1 header; no current node state substitution"
+    },
+    {
+      "field": "receipt/effectiveGasPrice/real fee/tax/net economics",
+      "frozen_source": "no natural send or receipt in supplied inputs",
+      "current_status": "UNKNOWN",
+      "next_source": "real receipt for realized fee; global tax remains UNKNOWN"
+    }
+  ],
+  "diagnostic_vector": {
+    "source": "T373 historical eth_simulateV1 request id 12, blockStateCalls[0].calls[6].data",
+    "classification": "HISTORICAL_DIAGNOSTIC_NOT_V31C_NATURAL",
+    "unsigned_calldata_sha256": "776b1905ea74a4187dee401a36ba43a33cc798b916ee649bbe969375d6f3fed2",
+    "unsigned_calldata_bytes": 900,
+    "use": "offline encode roundtrip and field tampering only"
+  },
+  "rpc_calls_this_task": 0,
+  "economic_status": "UNKNOWN",
+  "production_admission": "NOT_GRANTED"
+}
