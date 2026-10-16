@@ -1,0 +1,20 @@
+{
+  "OUT214": {
+    "entries": 214,
+    "diff": []
+  },
+  "SOURCE48": {
+    "entries": 48,
+    "diff": []
+  },
+  "T514": {
+    "manifest_rows": 12,
+    "diff": [],
+    "review_sha256": "463c850c5a7dbb282429e32a487e5f0e72608ad30576a819e39f0bc9145fccce",
+    "scope": "only old T506 c1f1 component; no T518 approval"
+  },
+  "source_manifest_sha256": "0f62f367b6a67f5070127bd030797f78024204f36fe6ddfba77dec255213853e",
+  "out_manifest_sha256": "072a4b436a5c29ebf0b38f0e5e5a826f2515eacfd43ca24561401fe79056449e",
+  "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t518-20261016T155753Z/candidate-r4-native-authority-t518-20261016T155753Z-v3",
+  "utc": "2026-10-16T16:11:14.215895+00:00"
+}

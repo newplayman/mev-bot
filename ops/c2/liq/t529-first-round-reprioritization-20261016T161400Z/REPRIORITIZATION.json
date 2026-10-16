@@ -1,0 +1,37 @@
+{
+  "utc": "2026-10-16T16:20:48.353882+00:00",
+  "authority_commit": "cd632019369f32b442f96356ed80cc8b73316075",
+  "old_scopes": "T522 full132 and T51510/16predecessor stopped as scope change; all artifacts retained; notifications not acceptance",
+  "tasks": [
+    {
+      "task": "T524",
+      "actual_pid": 94311,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t524-20261016T161741Z"
+    },
+    {
+      "task": "T525",
+      "actual_pid": 94301,
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t525-20261016T161741Z"
+    },
+    {
+      "task": "T526",
+      "actual_pid": 94303,
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t526-20261016T161741Z"
+    },
+    {
+      "task": "T527",
+      "actual_pid": 94302,
+      "model": "gpt-6-luna",
+      "effort": "xhigh",
+      "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t527-20261016T161741Z"
+    }
+  ],
+  "draft_sha256": "26e2bb1f34815d2d8812b42d91a9e7843678416e8d2a5240dcfabddca05d65f7",
+  "production_armed": false
+}

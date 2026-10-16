@@ -1,0 +1,442 @@
+--- T506/src/arb_runtime_adapter.py
++++ T518/src/arb_runtime_adapter.py
+@@ -511,153 +511,107 @@
+ 
+ def verify_native_ledger(path_value: str | Path, *, expected_owner: str,
+                          attempt_history_path: str | Path,
+                          attempt_history_sha256: str | None = None) -> tuple[list[dict[str, Any]], LedgerState, dict[str, Any]]:
+-    _, raw = read_regular(path_value)
++    """Use the frozen native parser as the only native financial-state authority.
++
++    This adapter retains source-byte, owner, sender/runtime, and reservation identity
++    binding. It does not replay native fees, nonce progression, fuses, or rollback
++    totals. Native events are inspected only for reservation identity/deduplication.
++    """
++    path, raw = read_regular(path_value)
+     if not raw.endswith(b"\n") or not raw:
+         raise GateFailure("NATIVE_LEDGER_TORN_OR_EMPTY")
++    nw = ac.NATIVE_WEI
+     try:
+-        events = [json.loads(line) for line in raw.splitlines()]
++        events, native = nw.NativeWeiLedger(path)._load(allow_pending=True)
++    except nw.GateError as exc:
++        raise GateFailure("NATIVE_LEDGER_FROZEN_LOAD_REJECTED", native_error=str(exc)) from None
+     except Exception:
+-        raise GateFailure("NATIVE_LEDGER_JSON_INVALID") from None
+-    if any(not isinstance(x, dict) for x in events) or not events:
+-        raise GateFailure("NATIVE_LEDGER_EMPTY_OR_INVALID")
+-    nw = ac.NATIVE_WEI
++        raise GateFailure("NATIVE_LEDGER_FROZEN_LOAD_UNKNOWN") from None
++    if not isinstance(events, list) or not events or not isinstance(native, dict):
++        raise GateFailure("NATIVE_LEDGER_FROZEN_STATE_SHAPE_INVALID")
+     if events[0].get("schema") != nw.LEDGER_SCHEMA or events[0].get("event") != "bootstrap":
+         raise GateFailure("NATIVE_LEDGER_GENESIS_SCHEMA_INVALID")
+-    g = events[0]
+-    if (g.get("chain_id") != CHAIN_ID or g.get("sender_sha256") != ac.R2_SENDER_SHA256
+-            or g.get("runtime_sha256") != ac.RUNTIME_SHA256 or g.get("window_start_utc") != AUTH_START_UTC
+-            or g.get("window_end_utc") != AUTH_END_UTC or not isinstance(g.get("deployer"), str)):
++    genesis = events[0]
++    if (genesis.get("chain_id") != CHAIN_ID or genesis.get("sender_sha256") != ac.R2_SENDER_SHA256
++            or genesis.get("runtime_sha256") != ac.RUNTIME_SHA256
++            or genesis.get("window_start_utc") != AUTH_START_UTC
++            or genesis.get("window_end_utc") != AUTH_END_UTC
++            or not isinstance(genesis.get("deployer"), str)):
+         raise GateFailure("NATIVE_LEDGER_GENESIS_BINDING_INVALID")
+     try:
+-        owner = to_checksum_address(g["deployer"])
++        owner = to_checksum_address(genesis["deployer"])
+     except Exception:
+         raise GateFailure("NATIVE_LEDGER_OWNER_INVALID") from None
+-    if owner != g["deployer"] or owner != _strict_checksum(expected_owner, "RUNTIME_OWNER_NOT_EIP55"):
++    if owner != genesis["deployer"] or owner != _strict_checksum(expected_owner, "RUNTIME_OWNER_NOT_EIP55"):
+         raise GateFailure("NATIVE_LEDGER_OWNER_NOT_EIP55")
+-    if g.get("proof_sha256") != g.get("daily_proof_sha256"):
+-        raise GateFailure("NATIVE_LEDGER_GENESIS_PROOF_BINDING_INVALID")
+-    previous: str | None = None
+-    for index, event in enumerate(events):
+-        if event.get("schema") != nw.LEDGER_SCHEMA or event.get("seq") != index:
+-            raise GateFailure("NATIVE_LEDGER_SEQUENCE_OR_SCHEMA_DRIFT")
+-        body = {key: value for key, value in event.items() if key != "event_sha256"}
+-        claimed = event.get("event_sha256")
+-        if event.get("previous_event_sha256") != previous or claimed != sha256(canonical_json(body)):
+-            raise GateFailure("NATIVE_LEDGER_HASH_CHAIN_INVALID")
+-        previous = claimed
+-    genesis_day = g.get("utc_day")
+-    if not isinstance(genesis_day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", genesis_day):
+-        raise GateFailure("NATIVE_LEDGER_GENESIS_DAY_INVALID")
+-    daily: dict[str, int] = {genesis_day: int(g.get("snapshot_day_spent_wei", -1))}
+-    cumulative = g.get("snapshot_envelope_spent_wei")
+-    nonce = g.get("baseline_nonce")
+-    if (not isinstance(next(iter(daily)), str) or type(next(iter(daily.values()))) is not int
+-            or next(iter(daily.values())) < 0 or type(cumulative) is not int or cumulative < next(iter(daily.values()))
+-            or type(nonce) is not int or nonce < 0):
+-        raise GateFailure("NATIVE_LEDGER_GENESIS_COUNTER_INVALID")
+-    used: set[int] = set()
+-    seen_reservation_ids: set[str] = set()
+-    pending: dict[str, dict[str, Any]] = {}
+-    unknown = False
+-    stopped = False
+-    rollbacks: dict[str, int] = {}
+-    consecutive_reverts = 0
+-    max_consecutive_reverts = 0
+-    last_proof = g.get("daily_proof_sha256")
+-    last_day = genesis_day
+-    proof_covered_nonce = g.get("covered_through_nonce")
+-    if type(proof_covered_nonce) is not int or proof_covered_nonce < nonce:
+-        raise GateFailure("NATIVE_LEDGER_GENESIS_PROOF_COVERAGE_INVALID")
+-    for event in events[1:]:
+-        typ = event.get("event")
+-        if typ == "daily_proof":
+-            day = event.get("utc_day")
+-            try:
+-                before = datetime.strptime(last_day, "%Y-%m-%d").date()
+-                after = datetime.strptime(day, "%Y-%m-%d").date()
+-            except Exception:
+-                raise GateFailure("NATIVE_LEDGER_DAILY_PROOF_DAY_INVALID") from None
+-            if (after.toordinal() != before.toordinal() + 1 or event.get("previous_proof_sha256") != last_proof
+-                    or event.get("rebuild_program_sha256") != nw.REBUILD_PROGRAM_SHA
+-                    or type(event.get("daily_gas_spent_wei")) is not int
+-                    or type(event.get("envelope_spent_through_day_wei")) is not int
+-                    or type(event.get("covered_through_nonce")) is not int):
+-                raise GateFailure("NATIVE_LEDGER_DAILY_PROOF_BINDING_INVALID")
+-            if pending or unknown:
+-                raise GateFailure("NATIVE_LEDGER_DAILY_PROOF_WITH_PENDING_UNKNOWN")
+-            day_value = int(event["daily_gas_spent_wei"])
+-            envelope_value = int(event["envelope_spent_through_day_wei"])
+-            if day_value < daily.get(day, 0) or envelope_value < int(cumulative) or event["covered_through_nonce"] < nonce:
+-                raise GateFailure("NATIVE_LEDGER_DAILY_PROOF_COUNTER_REGRESSION")
+-            daily[day] = day_value
+-            cumulative = envelope_value
+-            nonce = event["covered_through_nonce"]
+-            last_proof = event.get("daily_proof_sha256")
+-            last_day = day
+-            proof_covered_nonce = event["covered_through_nonce"]
+-        elif typ == "reserve":
+-            rid, amount, event_nonce, stage = (event.get("reservation_id"), event.get("max_cost_wei"),
+-                                               event.get("nonce"), event.get("stage"))
+-            caps = {"create": ac.NATIVE_WEI.CREATE_CAP, "smoke": ac.NATIVE_WEI.SMOKE_CAP}
+-            if (not isinstance(rid, str) or not rid or rid in seen_reservation_ids or rid in pending
+-                    or type(amount) is not int or amount <= 0 or amount > caps.get(stage, 0)
+-                    or type(event_nonce) is not int or event_nonce != nonce or event_nonce in used
+-                    or pending or stage not in ("create", "smoke")):
+-                if stage == "arb":
+-                    raise GateFailure("LEGACY_ARB_EVENTS_REQUIRE_APPROVED_EXTENSION")
+-                raise GateFailure("NATIVE_LEDGER_RESERVATION_INVALID")
+-            day = event.get("utc_day")
+-            if (not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day)
+-                    or event.get("window_start_utc") != AUTH_START_UTC):
+-                raise GateFailure("NATIVE_LEDGER_RESERVATION_DAY_INVALID")
+-            daily[day] = daily.get(day, 0) + amount
+-            cumulative = int(cumulative) + amount
+-            used.add(event_nonce)
+-            seen_reservation_ids.add(rid)
+-            pending[rid] = event
+-        elif typ == "unknown":
+-            rid = event.get("reservation_id")
+-            if rid not in pending:
+-                raise GateFailure("NATIVE_LEDGER_UNKNOWN_WITHOUT_RESERVATION")
+-            unknown = True
+-        elif typ == "settle":
+-            rid = event.get("reservation_id")
+-            if rid not in pending:
+-                raise GateFailure("NATIVE_LEDGER_SETTLE_WITHOUT_RESERVATION")
+-            reserve = pending.pop(rid)
+-            fee = event.get("actual_fee_wei")
+-            if type(fee) is not int or fee < 0 or fee > int(reserve["max_cost_wei"]):
+-                raise GateFailure("NATIVE_LEDGER_SETTLEMENT_FEE_INVALID")
+-            if type(event.get("reverted")) is not bool or type(event.get("net_loss")) is not bool:
+-                raise GateFailure("NATIVE_LEDGER_SETTLEMENT_FLAGS_INVALID")
+-            delta = fee - int(reserve["max_cost_wei"])
+-            day = str(reserve["utc_day"])
+-            daily[day] = daily.get(day, 0) + delta
+-            cumulative = int(cumulative) + delta
+-            nonce = max(nonce, int(reserve["nonce"]) + 1)
+-            if event.get("reverted") is True:
+-                rollbacks[day] = rollbacks.get(day, 0) + fee
+-                consecutive_reverts += 1
+-                max_consecutive_reverts = max(max_consecutive_reverts, consecutive_reverts)
+-            if event.get("net_loss") is True:
+-                stopped = True
+-            if event.get("reverted") is not True:
+-                consecutive_reverts = 0
+-        elif typ == "stop":
+-            stopped = True
+-        else:
+-            raise GateFailure("NATIVE_LEDGER_EVENT_UNKNOWN")
++
++    # These event fields are provenance/deduplication inputs only. All financial
++    # counters and fuses below come directly from the frozen _load() result.
++    reservation_ids: set[str] = set()
++    source_nonces: set[int] = set()
++    for event in events:
++        if event.get("event") != "reserve":
++            continue
++        reservation_id, nonce = event.get("reservation_id"), event.get("nonce")
++        if (not isinstance(reservation_id, str) or not reservation_id
++                or reservation_id in reservation_ids or type(nonce) is not int or nonce < 0):
++            raise GateFailure("NATIVE_LEDGER_RESERVATION_PROVENANCE_INVALID")
++        reservation_ids.add(reservation_id)
++        source_nonces.add(nonce)
++
++    # Bind the parser result to the exact raw bytes read by this adapter.
++    try:
++        _, raw_after = read_regular(path)
++    except GateFailure:
++        raise GateFailure("NATIVE_LEDGER_CHANGED_DURING_LOAD") from None
++    if raw_after != raw or sha256(raw_after) != sha256(raw):
++        raise GateFailure("NATIVE_LEDGER_CHANGED_DURING_LOAD")
++
+     imported_attempts = verify_attempt_history(attempt_history_path, attempt_history_sha256)
+-    if max_consecutive_reverts >= 10:
+-        stopped = True
+-    state = LedgerState(sha256(raw), previous or "", len(events), daily, int(cumulative), nonce,
+-                        tuple(sorted(used | set(imported_attempts["nonces"]))), tuple(pending.values()),
+-                        unknown, stopped, rollbacks, dict(imported_attempts["counts"]),
+-                        str(last_day), int(proof_covered_nonce), consecutive_reverts)
++    daily = native.get("day_spent_wei")
++    cumulative = native.get("envelope_spent_wei")
++    next_nonce = native.get("next_nonce")
++    rollback = native.get("rollback_by_day")
++    pending_by_id = native.get("pending_reservations")
++    unknown = native.get("unknown")
++    consecutive = native.get("consecutive_reverts")
++    proof_day = native.get("last_proof_day")
++    covered_nonce = native.get("covered_through_nonce")
++    if (not isinstance(daily, dict) or any(type(day_value) is not int for day_value in daily.values())
++            or type(cumulative) is not int or type(next_nonce) is not int
++            or not isinstance(rollback, dict) or any(type(value) is not int for value in rollback.values())
++            or not isinstance(pending_by_id, dict) or type(unknown) is not bool
++            or type(consecutive) is not int or not isinstance(proof_day, str)
++            or type(covered_nonce) is not int):
++        raise GateFailure("NATIVE_LEDGER_FROZEN_STATE_SHAPE_INVALID")
++    imported_nonces = imported_attempts.get("nonces")
++    if not isinstance(imported_nonces, (list, tuple)) or any(type(nonce) is not int for nonce in imported_nonces):
++        raise GateFailure("ATTEMPT_HISTORY_NONCE_SOURCE_INVALID")
++    attempt_counts = imported_attempts.get("counts")
++    if not isinstance(attempt_counts, dict):
++        raise GateFailure("ATTEMPT_HISTORY_COUNT_SOURCE_INVALID")
++
++    state = LedgerState(
++        source_sha256=sha256(raw),
++        source_last_event_sha256=str(events[-1].get("event_sha256", "")),
++        source_events=len(events),
++        daily_spent_wei=dict(daily),
++        cumulative_spent_wei=cumulative,
++        next_nonce=next_nonce,
++        used_nonces=tuple(sorted(source_nonces | set(imported_nonces))),
++        pending=tuple(pending_by_id.values()),
++        unknown=unknown,
++        # A successful frozen _load() has already rejected native stop/fuse state.
++        stopped=False,
++        rollback_by_day=dict(rollback),
++        attempts=dict(attempt_counts),
++        last_proof_day=proof_day,
++        proof_covered_through_nonce=covered_nonce,
++        consecutive_reverts=consecutive,
++    )
+     return events, state, imported_attempts
+-
+ 
+ def require_current_native_daily_proof(state: LedgerState, current_day: str) -> None:
+     if state.last_proof_day != current_day:
+         raise GateFailure("NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY")
+--- T506/src/tests/test_t506_r4_policy_and_tightening.py
++++ T518/src/tests/test_t506_r4_policy_and_tightening.py
+@@ -7,9 +7,9 @@
+ from frozen_bridge import build as frozen_build, decode_plan
+ CANDIDATE=Path(__file__).resolve().parents[2]
+ FIXTURES=CANDIDATE/"fixtures"/"bridge"
+ TEST_ARTIFACTS=CANDIDATE/"test-artifacts"
+-T506_EVIDENCE=CANDIDATE.parent/"evidence"
++T506_EVIDENCE=TEST_ARTIFACTS
+ EXPECTED_T499_SHA="bd744c6672f31a0241d16547318507309403e96efb7a84dfd4b892b2dd0e3175"
+ EXPECTED_T459_SHA="3957c0b70b0078221487382b31ecb8ac08903b94131c19732a4bbd98be668645"
+ EXPECTED_BOUND={89990566:("a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",1572),89991226:("f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",932)}
+ def write_exclusive(path,data):
+@@ -90,9 +90,10 @@
+     "deadline_before":result["deadline_before"],"deadline_after":result["deadline_after"],"max_block_before":source["max_block"],
+     "max_block_after":result["transformed_max_block"],"decoded_before":before,"decoded_after":after,
+     "t499_row_sha256":sample["final_calldata_sha256"],"t459_output_sha256":hashlib.sha256(raw459).hexdigest(),
+     "bridge_sha256":binding.FROZEN_BRIDGE_SHA256})
+-  write_exclusive(T506_EVIDENCE/"bridge-tightening-unsigned-proof.json",json.dumps({"schema":"t506-bridge-tightening-proof/v1",
++  proof_dir=Path(tempfile.mkdtemp(prefix="t518-bridge-proof-",dir=str(TEST_ARTIFACTS)))
++  write_exclusive(proof_dir/"bridge-tightening-unsigned-proof.json",json.dumps({"schema":"t506-bridge-tightening-proof/v1",
+    "fixture_only":True,"signed_transaction_bytes_written":False,"samples":saved},sort_keys=True,separators=(",",":" )).encode()+b"\n")
+  def test_02_repeat_same_observed_block_is_identical(self):
+   item=self.items[0]; p=binding.bind_posthoc_record(item); a=binding.bind_sender_record_tightened(item,observed_head=p["block"],now_epoch=p["deadline"]-1)
+   b=binding.bind_sender_record_tightened(item,observed_head=p["block"],now_epoch=p["deadline"]-1)
+--- /dev/null
++++ T518/src/tests/test_t518_native_loader_authority.py
+@@ -0,0 +1,172 @@
++from __future__ import annotations
++import hashlib, json, os, tempfile, unittest
++from contextlib import contextmanager
++from pathlib import Path
++from types import SimpleNamespace
++from unittest import mock
++import arb_runtime_adapter as runtime
++import native_wei as nw
++
++CANDIDATE=Path(__file__).resolve().parents[2]
++FIXTURE=CANDIDATE/'fixtures'/'real-ledger'
++LEDGER=FIXTURE/'rh-native-wei-ledger.jsonl'
++MAP_DOC=json.loads((FIXTURE/'offline-artifact-map.json').read_bytes())
++TEST_ARTIFACTS=CANDIDATE/'test-artifacts'
++LEDGER_SHA='b1a090720174fb1b90ad14b037f78b94d66cb78bfe28be4843be5278f3b5d41a'
++EXPECTED_CUMULATIVE=70810646466000
++EXPECTED_DAY_FEE=665544816000
++EXPECTED_NONCE=320
++
++def sha(raw): return hashlib.sha256(raw).hexdigest()
++def write_exclusive(path,data):
++    path.parent.mkdir(parents=True,exist_ok=True)
++    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
++    with os.fdopen(fd,'wb') as f: f.write(data); f.flush(); os.fsync(f.fileno())
++def unique_dir(prefix): return Path(tempfile.mkdtemp(prefix=prefix,dir=str(TEST_ARTIFACTS)))
++
++@contextmanager
++def offline_mapping(overrides=None):
++    overrides=overrides or {}
++    map_by_source={row['source_path']:CANDIDATE/row['offline_fixture_path'] for row in MAP_DOC['mappings']}
++    original_read_bytes=Path.read_bytes
++    original_read_text=Path.read_text
++    def mapped_path(path):
++        key=str(path)
++        if key in map_by_source:
++            return overrides.get(key,map_by_source[key])
++        return None
++    def read_bytes(path,*args,**kwargs):
++        target=mapped_path(path)
++        return original_read_bytes(target,*args,**kwargs) if target is not None else original_read_bytes(path,*args,**kwargs)
++    def read_text(path,*args,**kwargs):
++        target=mapped_path(path)
++        return original_read_text(target,*args,**kwargs) if target is not None else original_read_text(path,*args,**kwargs)
++    with mock.patch.object(Path,'read_bytes',read_bytes),mock.patch.object(Path,'read_text',read_text):
++        yield map_by_source
++
++def load_adapter_state(attempt_path=None):
++    if attempt_path is None: attempt_path=CANDIDATE/'fixtures'/'synthetic'/'attempt-history-empty.json'
++    return runtime.verify_native_ledger(LEDGER,expected_owner=runtime.ac.EOA,
++                                        attempt_history_path=attempt_path)
++
++def write_synthetic_attempt_history(path):
++    rows=[]
++    def add(doc):
++        row={'schema':runtime.ac.JOURNAL_SCHEMA,'seq':len(rows),**doc,
++             'previous_event_sha256':rows[-1]['event_sha256'] if rows else None}
++        row['event_sha256']=sha(runtime.canonical_json(row)); rows.append(row)
++    add({'event':'attempt','attempt_id':'t518-attempt-count-source','kind':'arb','nonce':999,
++         'max_cost_wei':100,'registered_unix_ns':1})
++    add({'event':'aborted','attempt_id':'t518-attempt-count-source','aborted_unix_ns':2})
++    doc={'schema':runtime.ATTEMPT_IMPORT_SCHEMA,'history_complete':True,'events':rows}
++    payload=json.dumps(doc,sort_keys=True,separators=(',',':')).encode()+b'\n'
++    write_exclusive(path,payload)
++
++class NativeLoaderAuthorityT518Tests(unittest.TestCase):
++    def test_01_exact_real_ledger_and_offline_artifact_pins(self):
++        raw=LEDGER.read_bytes(); self.assertEqual(sha(raw),LEDGER_SHA); self.assertEqual(len(raw.splitlines()),11)
++        self.assertEqual(MAP_DOC['ledger_sha256'],LEDGER_SHA); self.assertEqual(len(MAP_DOC['mappings']),6)
++        events=[json.loads(line) for line in raw.splitlines()]
++        self.assertEqual([events[i]['event'] for i in (5,8)],['not_submitted','not_submitted'])
++        self.assertTrue(all(row['mapping_scope'].startswith('test-process-only') for row in MAP_DOC['mappings']))
++        for row in MAP_DOC['mappings']:
++            fixture=CANDIDATE/row['offline_fixture_path']; self.assertEqual(sha(fixture.read_bytes()),row['source_sha256'])
++            self.assertEqual(events[row['ledger_seq']]['artifacts'][row['artifact_name']]['sha256'],row['source_sha256'])
++
++    def test_02_frozen_loader_is_authoritative_for_real_state(self):
++        with offline_mapping(): events,state=nw.NativeWeiLedger(LEDGER)._load(allow_pending=True)
++        self.assertEqual(len(events),11); self.assertEqual(state['next_nonce'],EXPECTED_NONCE)
++        self.assertEqual(state['envelope_spent_wei'],EXPECTED_CUMULATIVE)
++        self.assertEqual(state['day_spent_wei']['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(len(state['pending_reservations']),0); self.assertFalse(state['unknown'])
++        self.assertEqual(state['rollback_by_day']['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(state['consecutive_reverts'],1)
++        self.assertEqual(state['last_proof_day'],'2026-10-15'); self.assertEqual(state['covered_through_nonce'],318)
++        self.assertTrue(all('net_loss' not in events[i] for i in (2,10)))
++
++    def test_03_adapter_maps_frozen_native_state_without_parallel_replay(self):
++        with offline_mapping(): events,state,attempts=load_adapter_state()
++        self.assertEqual(state.source_sha256,LEDGER_SHA); self.assertEqual(state.source_events,11)
++        self.assertEqual(state.next_nonce,EXPECTED_NONCE); self.assertEqual(state.cumulative_spent_wei,EXPECTED_CUMULATIVE)
++        self.assertEqual(state.daily_spent_wei['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(state.rollback_by_day['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(state.consecutive_reverts,1); self.assertEqual(state.pending,()); self.assertFalse(state.unknown)
++        self.assertFalse(state.stopped); self.assertEqual(state.attempts,{'arb':0,'probe':0})
++        self.assertEqual(state.last_proof_day,'2026-10-15'); self.assertEqual(state.proof_covered_through_nonce,318)
++        self.assertEqual(attempts['counts'],state.attempts)
++        reserve_nonces={row['nonce'] for row in events if row.get('event')=='reserve'}
++        self.assertTrue(reserve_nonces.issubset(set(state.used_nonces)))
++        with self.assertRaises(runtime.GateFailure) as caught:
++            runtime.require_current_native_daily_proof(state,'2026-10-16')
++        self.assertEqual(caught.exception.code,'NATIVE_LEDGER_CURRENT_DAY_PROOF_NOT_READY')
++
++    def test_04_missing_permanent_seq8_artifact_fails_closed(self):
++        target=next(row['source_path'] for row in MAP_DOC['mappings'] if row['ledger_seq']==8 and row['artifact_name']=='failure')
++        missing=TEST_ARTIFACTS/'t518-intentionally-missing-seq8-artifact.json'
++        with offline_mapping({target:missing}):
++            with self.assertRaises(runtime.GateFailure) as caught: load_adapter_state()
++        self.assertEqual(caught.exception.code,'NATIVE_LEDGER_FROZEN_LOAD_REJECTED')
++        self.assertEqual(caught.exception.details['native_error'],'T472_EVIDENCE_SOURCE_MISSING')
++
++    def test_05_tampered_permanent_artifact_fails_frozen_sha_check(self):
++        row=next(row for row in MAP_DOC['mappings'] if row['ledger_seq']==5 and row['artifact_name']=='failure')
++        original=(CANDIDATE/row['offline_fixture_path']).read_bytes(); tampered=bytes([original[0]^1])+original[1:]
++        target=unique_dir('t518-tampered-')/'seq5-failure.bin'; write_exclusive(target,tampered)
++        with offline_mapping({row['source_path']:target}):
++            with self.assertRaises(runtime.GateFailure) as caught: load_adapter_state()
++        self.assertEqual(caught.exception.code,'NATIVE_LEDGER_FROZEN_LOAD_REJECTED')
++        self.assertEqual(caught.exception.details['native_error'],'NOT_SUBMITTED_EVIDENCE_SOURCE_MISMATCH')
++
++    def test_06_attempt_counts_remain_bound_to_attempt_history_source(self):
++        path=unique_dir('t518-attempt-source-')/'attempt-history.json'
++        write_synthetic_attempt_history(path)
++        with offline_mapping(): _,state,attempts=load_adapter_state(path)
++        self.assertEqual(attempts['counts'],{'arb':1,'probe':0})
++        self.assertEqual(state.attempts,{'arb':1,'probe':0})
++        self.assertIn(999,state.used_nonces)
++
++    def test_07_extension_import_does_not_double_count_native_and_applies_arb_only(self):
++        with offline_mapping(): _,native,attempts=load_adapter_state()
++        path=unique_dir('t518-extension-')/'extension.jsonl'
++        summary=runtime._state_summary(native,attempts['sha256'])
++        genesis=runtime._chain_event({'event':'import','created_utc':'2026-10-17T00:00:00Z',
++            'source_native_schema':runtime.ac.NATIVE_WEI.LEDGER_SCHEMA,'source_ledger_sha256':native.source_sha256,
++            'source_native_ledger_sha256':native.source_sha256,'source_last_event_sha256':native.source_last_event_sha256,
++            'source_summary_sha256':sha(runtime.canonical_json(summary)),'attempt_history_sha256':attempts['sha256'],
++            'attempt_counts':attempts['counts'],'daily_spent_wei':native.daily_spent_wei,
++            'cumulative_spent_wei':native.cumulative_spent_wei,'next_nonce':native.next_nonce,
++            'used_nonces':list(native.used_nonces),'schema_approval_sha256':'4'*64},None,0)
++        write_exclusive(path,runtime.canonical_json(genesis)+b'\n')
++        ledger=runtime.ArbExtensionLedger(path); config=SimpleNamespace()
++        _,before=ledger.load(config=config,native_state=native,attempts=attempts,rollback_cap_wei=runtime.ac.NATIVE_WEI.REVERT_DAY_CAP)
++        self.assertEqual(before['next_nonce'],EXPECTED_NONCE); self.assertEqual(before['cumulative_spent_wei'],EXPECTED_CUMULATIVE)
++        self.assertEqual(before['daily_spent_wei']['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(before['rollback_by_day']['2026-10-16'],EXPECTED_DAY_FEE)
++        events=[{'event':'reserve','attempt_id':'t518-synthetic-arb','kind':'arb','nonce':EXPECTED_NONCE,
++                 'max_cost_wei':100,'utc_day':'2026-10-17','registered_unix_ns':1,'state':'reserved'},
++                {'event':'signed','attempt_id':'t518-synthetic-arb','signed_tx_sha256':'5'*64,'signed_tx_bytes':1},
++                {'event':'submit_started','attempt_id':'t518-synthetic-arb','started_unix_ns':2},
++                {'event':'submitted','attempt_id':'t518-synthetic-arb','tx_hash':'0x'+'6'*64,'accepted_unix_ns':3},
++                {'event':'settled','attempt_id':'t518-synthetic-arb','actual_fee_wei':90,'net_profit_wei':20,
++                 'status':1,'reverted':False,'confirmations':15}]
++        class TestLock: held=True
++        for event in events: ledger.append(event,lock=TestLock())
++        _,after=ledger.load(config=config,native_state=native,attempts=attempts,rollback_cap_wei=runtime.ac.NATIVE_WEI.REVERT_DAY_CAP)
++        self.assertEqual(after['next_nonce'],EXPECTED_NONCE+1)
++        self.assertEqual(after['cumulative_spent_wei'],EXPECTED_CUMULATIVE+90)
++        self.assertEqual(after['daily_spent_wei']['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(after['daily_spent_wei']['2026-10-17'],90)
++        self.assertEqual(after['rollback_by_day']['2026-10-16'],EXPECTED_DAY_FEE)
++        self.assertEqual(after['consecutive_reverts'],0); self.assertIn(EXPECTED_NONCE,after['used_nonces'])
++
++    def test_08_native_unknown_and_pending_states_block_extension_import(self):
++        with offline_mapping(): _,native,attempts=load_adapter_state()
++        class TestLock: held=True
++        for bad in (SimpleNamespace(**{**native.__dict__,'unknown':True}),
++                    SimpleNamespace(**{**native.__dict__,'pending':({'reservation_id':'synthetic-pending'},)})):
++            path=unique_dir('t518-blocked-import-')/'extension.jsonl'
++            with self.assertRaises(runtime.GateFailure) as caught:
++                runtime.ArbExtensionLedger(path).initialize(config=SimpleNamespace(test_only_fixture=True),
++                    native_state=bad,attempts=attempts,lock=TestLock(),test_only_fixture=True)
++            self.assertEqual(caught.exception.code,'ARB_EXTENSION_IMPORT_SOURCE_NOT_TERMINAL')
++            self.assertFalse(path.exists())

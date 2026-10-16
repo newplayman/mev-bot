@@ -1,0 +1,205 @@
+{
+  "schema": "t514-directed-component-review/v1",
+  "task": "T514",
+  "business_task": "T512 R4 directed component audit unique same-tier real execution retry",
+  "actual_pid": 65662,
+  "spec_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T514-REAL-EXECUTION-20261016T155342Z.md",
+  "spec_sha256": "8b12e478ef861bd22ed50518d83cbcd14516e5b720f4490531e126e04353af32",
+  "reviewer": {
+    "role": "independent_directed_component_reviewer",
+    "reviewer_id": "reviewer-t514-r4-directed-audit",
+    "is_author": false,
+    "author_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+    "authority_limitations": "仅做定向组件审查，不修改候选代码、不修改授权配置，不越权给出生产资金授权；最终资金A审与修复由一级完成。"
+  },
+  "candidate": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z/candidate-r4-tighten-revert-t506-20261016T152311Z-v4",
+    "source_manifest_sha256": "c1f1c8a51efea75cc78cd9585a1868e041e850f56a6827b44a09ff933f964d89",
+    "source_manifest_entries": 38,
+    "external_manifest_t506_sha256": "9bc76f5818c79e9cf50bb24c8136154d07dc0b3c56016a361522ef0b542e56be",
+    "external_manifest_entries": 227,
+    "complete_candidate_file_count": 44,
+    "baseline_t500_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t500-20261016T145619Z/candidate-r3-native62241-20261016T145619Z",
+    "baseline_t500_source_manifest_sha256": "0e042112788e1c828e215f01bdd33bf06f03f89b5398cbe413311f05fa97e7f7",
+    "file_diff_vs_t500_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t506-20261016T152311Z/FILE-DIFF-vs-T500.patch",
+    "file_diff_vs_t500_sha256": "42159c778102b51a6b0c15eab2f93491a8dc6c937e245bbe5e539d3106ac7f71"
+  },
+  "overall_verdict": {
+    "component_audit_scope": "本次变换机制与回滚熔断代码、测试及证明材料定向独审",
+    "verdict": "ACCEPT",
+    "verdict_notes": "R4 变换收紧机制与回滚熔断状态机在受控测试沙箱内 48 项全回归与 10 项独立反例均 100% 验证通过。但发现重大 Schema 兼容性事实（见 findings），候选保持只读不改，由一级接管代码修复与完整资金 A 审。"
+  },
+  "evaluation_items": [
+    {
+      "item": "1. 交付 Diff / 脚本静态安全性与底层原语未动验证",
+      "verdict": "ACCEPT",
+      "facts": {
+        "dangerous_operations_detected": 0,
+        "rm_unlink_rmtree_count": 0,
+        "os_remove_os_replace_count": 0,
+        "tempdir_auto_cleanup_count": 0,
+        "benign_matches_classified": [
+          "datetime.replace(tzinfo=timezone.utc): 内存时区设置",
+          "pending.remove(rid): 内存 pending 集合元素移除",
+          "text.removeprefix('0x'): 字符串前缀剥离"
+        ],
+        "frozen_primitives_verified": {
+          "src/frozen_bridge.py": {
+            "expected_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+            "actual_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+            "tampered": false
+          },
+          "src/native_wei.py": {
+            "expected_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+            "actual_sha256": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+            "tampered": false
+          },
+          "src/r2_sender.py": {
+            "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+            "actual_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+            "tampered": false
+          },
+          "src/sender_primitive.py": {
+            "expected_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+            "actual_sha256": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e",
+            "tampered": false
+          },
+          "src/native_ledger_rebuild.py": {
+            "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+            "actual_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+            "tampered": false
+          },
+          "src/create_entrypoint.py": {
+            "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+            "actual_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+            "tampered": false
+          }
+        }
+      }
+    },
+    {
+      "item": "2. T1J15:17 变换机制与边界防绕过",
+      "verdict": "ACCEPT",
+      "facts": {
+        "bound_verification": "原 N+8 字节由 bind_posthoc_record 先做权威 journalSHA 与 event 长度比对，由 frozen_bridge 重新构建并验证 BOUND 标志后，方可进入变换流程。",
+        "inplace_tightening": "maxBlock 原位收紧在偏移 4 + 32 * 6 处，仅允许由 observed_head + 1 且不得大于原 maxBlock；同块重派幂等；deadline 严格不变或减小；解码比对验证 selector、quote_token、amounts、route、pools、minOut 逐字段一致，且 minProfit 不降低。",
+        "real_samples_verified": {
+          "89990566": {
+            "source_block": 89990566,
+            "original_max_block": 89990574,
+            "transformed_max_block": 89990567,
+            "original_sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+            "calldata_bytes": 1572,
+            "raw_chain_verified": true
+          },
+          "89991226": {
+            "source_block": 89991226,
+            "original_max_block": 89991234,
+            "transformed_max_block": 89991227,
+            "original_sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+            "calldata_bytes": 932,
+            "raw_chain_verified": true
+          }
+        },
+        "anti_bypass_and_snapshot_analysis": {
+          "max_pre_sign_age_ns": 300000000,
+          "max_pre_sign_block_gap": 1,
+          "snapshot_restrictions": "read_snapshot 严格限制链上 latest 块高与 intent.prepared_block 的差距 gap 必须在 [0, 1] 范围内（超过 1 块或倒退均抛出 SIGNING_BLOCK_GAP_EXCEEDED）；通过 RPC eth_getBlockByNumber 强校验 prepared_block_hash 与当前 canonical 块哈希吻合；预检结尾再次查询 latest 确认块高、哈希及 baseFee 未漂移；签名及提交前重复检查不超过 300ms 窗口。这足以防止过去的 N_obs 被当作当前块重放。",
+          "hash_binding_distinction": "GAS 证据显式绑定至 bridge_original_sha256（未变换字节），因 gas 仿真基于原 BOUND 字节；签名交易与广播收据校验阶段（verify_receipt 第 1433 行）则与 intent.calldata（transformed_calldata）强绑定，receipt tx.input 不匹配则直接拒绝，未发生 SHA 混淆。"
+        }
+      }
+    },
+    {
+      "item": "3. T1J15:18 回滚结算与熔断规则",
+      "verdict": "ACCEPT",
+      "facts": {
+        "revert_counting": "status 0 时累加当天 UTC 实际费用，并在内存与扩展账本中递增 consecutive_reverts；达到连续 10 次时置 stopped = True 熔断；当单日回滚费达到已批准上限时置 stopped = True 熔断。",
+        "status1_and_unknown": "status 1 且 net_profit_wei <= 0 立即置 stopped = True；UNKNOWN 事件一次即停；正净收益成功结算重置 consecutive_reverts = 0，但保留当天 rollback_by_day 已消耗费用；跨 UTC 日连续 revert 计数器不重置；重启时从只追加账本顺序重放，不丢失累计与状态。",
+        "ledger_orthogonality": "原生 native ledger 与 extension ledger 职责分明：原生账本由 verify_native_ledger 验证预算与 nonce，扩展账本记录逐笔执行明细，不重算不漏算。",
+        "usd_rollback_cap_wei_semantic": "usd_rollback_cap_wei 在代码中直接解释为已批准的 wei cap（不进行价格换算）；缺值（None）或负值时立即抛出 USD_APPROVED_ROLLBACK_CAP_REQUIRED 拒绝放行。该规则待用户批量授权确认，独审不代为授权。"
+      }
+    },
+    {
+      "item": "4. 独立测试与反例验证",
+      "verdict": "ACCEPT",
+      "facts": {
+        "regression_48": {
+          "tests_run": 48,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "successful": true,
+          "exit_code": 0,
+          "external_socket_attempts": 0,
+          "allowed_loopback_ops": 2,
+          "proof_sha256": "0344b2eebff7e1bebee79f4fd1703ab0b18e179b4cf48642c91efbcc42be32e8"
+        },
+        "audit_fixtures_10": {
+          "tests_run": 10,
+          "failures": 0,
+          "errors": 0,
+          "skipped": 0,
+          "successful": true,
+          "exit_code": 0,
+          "external_socket_attempts": 0,
+          "allowed_loopback_ops": 0
+        }
+      }
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "FINDING-T514-SCHEMA-INCOMPATIBILITY",
+      "severity": "HIGH",
+      "title": "T510 真实生产账本无 net_loss / net_profit_wei 字段导致 R4 解析器潜在不兼容",
+      "description": "经对 T510 及历史生产账本（如 production-ledger-snapshot-9lines.jsonl）的只读核实，真实生产账本中的结算事件为 settle，仅包含 actual_fee_wei 与 reverted: true，完全不存在 net_loss 与 net_profit_wei 字段。而 R4 ArbExtensionLedger 在处理 settled 事件时，强制要求 type(net_profit) is int，并在缺少 net_profit_wei 时抛出 ARB_EXTENSION_SETTLEMENT_POLICY_FIELDS_INVALID；且如果将原生 settle 行直接提供给扩展账本，会因事件名不匹配抛出 ARB_EXTENSION_EVENT_UNKNOWN。这确证了如果下游尝试直接把真实生产历史或缺少 net_profit_wei 的账本喂入 R4 扩展解析器，将发生 schema 不兼容拒绝。",
+      "counterexample_proof": "test_r4_audit_counterexamples_v2.py::test_a1_real_t510_production_row_missing_net_profit_raises_gate_failure 经实测确定性抛出 ARB_EXTENSION_SETTLEMENT_POLICY_FIELDS_INVALID；test_a3_raw_native_production_settle_event_raises_unknown_in_extension 抛出 ARB_EXTENSION_EVENT_UNKNOWN。",
+      "action_taken": "遵循非作者独审不改候选代码原则，未修改候选源码，保留该事实作为独立审计发现交一级处理。代码修复与最终 A 审仍由一级完成。"
+    }
+  ],
+  "downstream_conditions": [
+    {
+      "name": "6h_continuous_run",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "6小时连续运行且无异常证明"
+    },
+    {
+      "name": "posthoc_ratio_ge_70",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "POSTHOC >= 70% 证明"
+    },
+    {
+      "name": "proof320_real_intake",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "真实 proof320 生产账本接入与验证"
+    },
+    {
+      "name": "level1_fund_audit_a",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "一级完整资金 A 审放行"
+    },
+    {
+      "name": "production_readonly_recheck",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "实盘只读重核"
+    },
+    {
+      "name": "user_batch_authorization",
+      "status": "PENDING_DOWNSTREAM",
+      "description": "新用户批次授权确认（含 usd_rollback_cap_wei 规则已批状态确认）"
+    }
+  ],
+  "evidence_artifacts": {
+    "test_results_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t514-real-execution-20261016T155342Z/evidence-t514-20261016T155342Z/test-results",
+    "regression_stdout_sha256": "7abea8881830c88591a970a362a22ec4d976138cb5ba0a49a1fef8a8afc9591b",
+    "regression_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "regression_exit_sha256": "29c23e3386a6115e00ce3b3aa6112b96e0954945f8d08ffc3f63ea3c4a182956",
+    "regression_egress_guard_sha256": "1bd0cefa1517ce70542e2ad627083a832266bb6ab3aba1c5598baeed7c862899",
+    "bridge_tightening_proof_sha256": "0344b2eebff7e1bebee79f4fd1703ab0b18e179b4cf48642c91efbcc42be32e8",
+    "audit_fixtures_v2_stdout_sha256": "2541148018a771d757238779cbf0effbb73df9b23355eaabaa5ae63846e76a03",
+    "audit_fixtures_v2_stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "audit_fixtures_v2_exit_sha256": "56d0c4f0cb8c723540d4e1dc607550bd4e58a0c93b48cb75d31207452efbcd6d",
+    "audit_fixtures_v2_egress_guard_sha256": "796a95018876263c7a6a0ca1af21d6be58e298d118dfae1806921113e68e1644",
+    "audit_fixture_source_sha256": "4eb8f9dbc3c2f8e6386da8fcd8e1c47b1684c051d5f4eb9c72fb35e0f20d7cf9"
+  }
+}

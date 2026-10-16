@@ -2304,3 +2304,47 @@ POSTHOC新授权：仅家庭归档192.168.3.111:8547，总逻辑读<=25000、<=1
 
 新spec禁止三级再委派任何模型子任务；原作者独立完成代码测试，C2统一<=4。停止/退出不当交付PASS，T521的退出通知属本轮主动中断。旧source/raw/log保全。批量用户原文NOT_READY，0真钱动作。
 
+
+
+## T524 2026-10-16T16:20:48.353882+00:00
+[DONE] T524 首轮关键路径已实际派发，交付待验
+
+UTC 2026-10-16T16:20:48.353882+00:00。T518 native权威loader新delta非作者agy2 high独审。旧T514 review463c850c实际产物12SHA同/原48回归+10反例0，组件只覆盖旧T506 c1f1变换和熔断，未冒新源。新source0f62f367/48、OUT072a4b43/214根全同，原56回归0、真账本映射与缺永久证据拒根两tests0；本轮核新delta，一级完整A审仍留最终源一次。
+
+执行器gemini-3.8-flash/high档1，第T1J16:11 new minimal scope attempt1次，actual94311，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t524-first-round-20261016T161741Z/evidence-t524-20261016T161741Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t524-first-round-20261016T161741Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T524-FIRST-ROUND-20261016T161741Z.md` SHA94f956ef08001f6902218578dd89cc90f597805112df43ee7f8989161e374111。20min/退出守护齐，退出不当通过，禁止再委派模型子任务，C2统一≤4。
+
+来源T1J16:11/user“尽快第一轮真实套利”ARTcd632019。0真实签发/生产锁/账本写/新feed/服务启停。v3.1e须一级审包+预检+批起才重启，现run不动。截断<50不再是闸，近期20>=14替代132>=93，旧优化/全量补样/前驱调查均后置。
+
+
+## T525 2026-10-16T16:20:48.353882+00:00
+[DONE] T525 首轮关键路径已实际派发，交付待验
+
+UTC 2026-10-16T16:20:48.353882+00:00。最高优先：按T1J16:11解冻最小v3.1e公开unsigned calldata hex/maxBlock/deadline/minProfit，沿T407/T410已指定luna xhigh新单，只改记录不做广泛研究框架。先冻结baseline/source/encoder/包SHA再改新ROOT，编aarch64包+原测试/预检材料；不部署不起停影子、不改搜索/报价/税闸/帽。原package12661501基线，0签发/key。
+
+执行器gpt-6-luna/xhigh档2，第T1J16:11 new minimal scope attempt1次，actual94301，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t525-20261016T161741Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t525-first-round-20261016T161741Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T525-FIRST-ROUND-20261016T161741Z.md` SHA239ca19d46f7f2b2a2fa51732313e32b7a8e93ce1d5b99c1957458ccd6d3393d。20min/退出守护齐，退出不当通过，禁止再委派模型子任务，C2统一≤4。
+
+来源T1J16:11/user“尽快第一轮真实套利”ARTcd632019。0真实签发/生产锁/账本写/新feed/服务启停。v3.1e须一级审包+预检+批起才重启，现run不动。截断<50不再是闸，近期20>=14替代132>=93，旧优化/全量补样/前驱调查均后置。
+
+
+## T526 2026-10-16T16:20:48.353882+00:00
+[DONE] T526 首轮关键路径已实际派发，交付待验
+
+UTC 2026-10-16T16:20:48.353882+00:00。POSTHOC缩为启动时最近20完整would事件，固定source/人口/identity，UNKNOWN留20分母，>=14精确BOUND且eth_call成功。25k家庭归档<=10rps及旧704等全部carry继续，旧132扩样不再推进。复用原同作者/已通5真样和hardened工具，但不能把五旧例计入新的20除非identity确在该批；先最小安全tests再起真batch，不动影子。
+
+执行器gpt-6-luna/xhigh档2，第T1J16:11 new minimal scope attempt1次，actual94303，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t526-20261016T161741Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t526-first-round-20261016T161741Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T526-FIRST-ROUND-20261016T161741Z.md` SHAbda6241233664f29e8b3e2dd103d7d18b8aa596f2edd8af2c9f46311d4251622。20min/退出守护齐，退出不当通过，禁止再委派模型子任务，C2统一≤4。
+
+来源T1J16:11/user“尽快第一轮真实套利”ARTcd632019。0真实签发/生产锁/账本写/新feed/服务启停。v3.1e须一级审包+预检+批起才重启，现run不动。截断<50不再是闸，近期20>=14替代132>=93，旧优化/全量补样/前驱调查均后置。
+
+
+## T527 2026-10-16T16:20:48.353882+00:00
+[DONE] T527 首轮关键路径已实际派发，交付待验
+
+UTC 2026-10-16T16:20:48.353882+00:00。10/17 00Z当日proof只读命令/输入准备，同作者续作收窄，不再查10/16 ab33vs60ad。沿冻结rebuild8a/native62241，不写daily_proof/账本/锁/key。现在只做可运行CLI/回放测试/预算表，到点真实新日数据才能填；nonce当前320若届时变化先核实，不伪造future proof。预计F3<=48硬帽，缺必要历史缓存只列缺项不扩题。
+
+执行器gpt-6-luna/xhigh档2，第T1J16:11 new minimal scope attempt1次，actual94302，ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t527-20261016T161741Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t527-first-round-20261016T161741Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T527-FIRST-ROUND-20261016T161741Z.md` SHAe79e1482172eb98665c7c9c78a4e8579a2d25766ebf588cfde983cafcf5c3814。20min/退出守护齐，退出不当通过，禁止再委派模型子任务，C2统一≤4。
+
+来源T1J16:11/user“尽快第一轮真实套利”ARTcd632019。0真实签发/生产锁/账本写/新feed/服务启停。v3.1e须一级审包+预检+批起才重启，现run不动。截断<50不再是闸，近期20>=14替代132>=93，旧优化/全量补样/前驱调查均后置。
+
+
+## T528/T529 2026-10-16T16:20:48.353882+00:00
+[ESCALATE] T1J16:11主线重排完成：T522132全量/T51510-16前驱SUPERSEDED_SCOPE已停本地模型、原件留存，不计质量失败。T524/525/526/527均实际起；草稿SHA26e2bb1f34815d2d8812b42d91a9e7843678416e8d2a5240dcfabddca05d65f7已写待一级审，NOT_READY。截断<50与优化不再是闸，生产影子原run不变，0资金动作。

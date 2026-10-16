@@ -1,0 +1,17 @@
+{
+  "task": "T525",
+  "business_task": "v3.1e minimal real-time unsigned calldata channel unfreeze",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "T1J16:11 new minimal scope attempt1",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t525-20261016T161741Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t525-first-round-20261016T161741Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T525-FIRST-ROUND-20261016T161741Z.md",
+  "spec_sha256": "239ca19d46f7f2b2a2fa51732313e32b7a8e93ce1d5b99c1957458ccd6d3393d",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t525-first-round-20261016T161741Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 94301,
+  "start_utc": "2026-10-16T16:17:45.838173+00:00"
+}

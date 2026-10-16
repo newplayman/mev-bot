@@ -1,0 +1,22 @@
+test_a1_real_t510_production_row_missing_net_profit_raises_gate_failure (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_a1_real_t510_production_row_missing_net_profit_raises_gate_failure)
+Confirm finding: even with full state transitions, a settled row lacking net_profit_wei ... ok
+test_a2_legacy_net_loss_without_net_profit_raises_gate_failure (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_a2_legacy_net_loss_without_net_profit_raises_gate_failure)
+Legacy event with net_loss: true but no net_profit_wei also raises ARB_EXTENSION_SETTLEMENT_POLICY_FIELDS_INVALID. ... ok
+test_a3_raw_native_production_settle_event_raises_unknown_in_extension (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_a3_raw_native_production_settle_event_raises_unknown_in_extension)
+Native ledger event 'settle' (as seen in T510 raw snapshot) is not accepted in ArbExtensionLedger. ... ok
+test_b1_observed_head_before_source_block_rejected (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_b1_observed_head_before_source_block_rejected) ... ok
+test_b2_observed_head_exceeding_source_max_block_rejected (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_b2_observed_head_exceeding_source_max_block_rejected) ... ok
+test_b3_tampering_selector_rejected (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_b3_tampering_selector_rejected) ... ok
+test_b4_gas_evidence_sha_mismatch_fails_intent_validation (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_b4_gas_evidence_sha_mismatch_fails_intent_validation)
+Intent validation requires gas.calldata_sha256 to bind to bridge_original_sha256. ... ok
+test_c1_consecutive_reverts_cross_utc_day_accumulates_to_ten_and_stops (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_c1_consecutive_reverts_cross_utc_day_accumulates_to_ten_and_stops)
+Consecutive reverts do not reset across UTC days; 9 on day 1 + 1 on day 2 triggers stop. ... ok
+test_c2_success_resets_consecutive_reverts_without_clearing_daily_fee (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_c2_success_resets_consecutive_reverts_without_clearing_daily_fee)
+Positive net profit resets consecutive reverts to 0, but leaves rollback_by_day fee intact. ... ok
+test_c3_approved_rollback_cap_wei_validation (test_r4_audit_counterexamples_v2.T514AuditCounterexampleTests.test_c3_approved_rollback_cap_wei_validation)
+None or negative raises USD_APPROVED_ROLLBACK_CAP_REQUIRED. ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.006s
+
+OK

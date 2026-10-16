@@ -1,0 +1,18 @@
+{
+  "task": "T527",
+  "business_task": "10/17 day-proof nonce320 preparation only no10/16 predecessor research",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "T1J16:11 new minimal scope attempt1",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t515-real-execution-20261016T155342Z/evidence-t527-20261016T161741Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t527-first-round-20261016T161741Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T527-FIRST-ROUND-20261016T161741Z.md",
+  "spec_sha256": "e79e1482172eb98665c7c9c78a4e8579a2d25766ebf588cfde983cafcf5c3814",
+  "resume_uuid": "01a1456b-61a6-7820-998e-5ed74e205bd6",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t527-first-round-20261016T161741Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 94302,
+  "start_utc": "2026-10-16T16:17:45.838610+00:00"
+}

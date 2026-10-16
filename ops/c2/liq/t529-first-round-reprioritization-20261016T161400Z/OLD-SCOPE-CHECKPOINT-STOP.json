@@ -1,0 +1,19 @@
+{
+  "utc": "2026-10-16T16:15:04.332676+00:00",
+  "authority": "T1J16:11/user first-round reprioritization",
+  "rows": [
+    {
+      "pid": 81780,
+      "task": "T522 old full132 scope",
+      "safe_ps": "81780 81779 Sat Oct 17 00:07:48 2026     Ss   codex\n",
+      "action": "SIGTERM exact known local model for new user scope; retain all artifacts"
+    },
+    {
+      "pid": 65656,
+      "task": "T515 old10/16 predecessor scope",
+      "safe_ps": "65656 65653 Fri Oct 16 23:53:47 2026     Ss   codex\n",
+      "action": "SIGTERM exact known local model for new user scope; retain all artifacts"
+    }
+  ],
+  "no_production_service_changes": true
+}

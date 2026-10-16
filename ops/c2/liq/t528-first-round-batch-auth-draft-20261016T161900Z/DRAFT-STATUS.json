@@ -1,0 +1,19 @@
+{
+  "status": "NOT_READY_T1_REVIEW_ONLY",
+  "utc": "2026-10-16T16:19:22.791686+00:00",
+  "draft_sha256": "26e2bb1f34815d2d8812b42d91a9e7843678416e8d2a5240dcfabddca05d65f7",
+  "source_authority": "T1J16:11/user first-round reprioritization ARTcd632019369f32b442f96356ed80cc8b73316075",
+  "fixed_pins": {
+    "chain": 4663,
+    "runtime": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "native": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+    "bridge": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+  },
+  "review_items": [
+    "proposed tighter arb cap1e14/probe3e13/day5e14 with fixed USD2 conversion material pending",
+    "rollback min3.9e14/daycap rule exact user decision",
+    "v3.1e final source/package not yet pinned",
+    "final sender/qualification/argv not yet pinned",
+    "10/17 proof and any production daily-proof event authorization scope must be explicit; no implied ledger write"
+  ]
+}
