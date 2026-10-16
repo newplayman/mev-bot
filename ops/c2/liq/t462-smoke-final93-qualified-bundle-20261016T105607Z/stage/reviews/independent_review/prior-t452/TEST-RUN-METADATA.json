@@ -1,0 +1,8 @@
+{
+  "run_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo",
+  "candidate_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/candidate",
+  "retained_tempdir_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/retained-tempdirs",
+  "source_candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+  "copy_mode": "complete directory copy with symlinks preserved; only .git, __pycache__, .pytest_cache, and excluded runtime test-artifacts omitted; test-fixtures/bootstrap/evidence copied",
+  "network_guard": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t452-20261016T102623Z/t452-122-iu2pahqo/candidate/network-guard/sitecustomize.py"
+}

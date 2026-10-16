@@ -1,0 +1,37 @@
+{
+  "bounds_derivation": {
+    "execution_gas_upper": 35000,
+    "intrinsic_gas": 22724,
+    "l1_gas_component": 0,
+    "margin_ratio": 2.16,
+    "observed_all_in_units": 55503,
+    "reviewed_all_in_upper_units": 120000
+  },
+  "calldata_metrics": {
+    "intrinsic_gas": 22724,
+    "length_bytes": 260,
+    "nonzero_bytes": 57,
+    "zero_bytes": 203
+  },
+  "current_estimate_gas": {
+    "block_number": 89502850,
+    "expected_error": "execution reverted: BAD_LEG_COUNT",
+    "source_path": "chain_proofs/rpc-10-eth_estimateGas-response.json"
+  },
+  "current_simulate_v1": {
+    "block_number": 89502850,
+    "gas_used": 32779,
+    "revert_reason": "BAD_LEG_COUNT",
+    "source_path": "chain_proofs/rpc-11-eth_simulateV1-response.json"
+  },
+  "historical_trace": {
+    "block_number": 88659621,
+    "gas_used": 32767,
+    "revert_reason": "BAD_LEG_COUNT",
+    "sha256": "f1c36d906d7af285d27c50c99d868752c1ff0fb818bb808d8280903c28882502",
+    "source_path": "ops/c2/liq/rh-early-smoke-sender-20261014T215320Z-5366d389/historical-smoke-r2/raw/rpc-16-debug_traceCall-response.json"
+  },
+  "rationale": "Trace and simulation gasUsed measures EVM execution steps prior to revert (32767-32779 units) and excludes transaction intrinsic gas (22724 units). In order to guarantee the transaction is mined without out-of-gas, all-in gas units formula must explicitly add intrinsic gas to simulation gasUsed.",
+  "relation": "excludes_intrinsic",
+  "schema": "rh-early-smoke-gas-relation-evidence/v1"
+}

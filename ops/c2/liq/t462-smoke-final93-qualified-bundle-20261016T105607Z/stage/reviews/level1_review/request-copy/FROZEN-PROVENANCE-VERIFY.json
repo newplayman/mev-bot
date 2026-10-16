@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "frozen_source_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "result": {
+    "art_git_commit": "1c6de080bda0ab05c94ed28400dd9c334d57d342",
+    "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-A-FINAL93-T458-20261016T104855Z/review.json",
+    "review_sha256": "072c6de90ab7c7d6b1d77fcfe3115aaa647aa0610dae738b1edf260a405c1b4e",
+    "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 74462,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-A-FINAL93-T458-20261016T104855Z/dispatch.json",
+    "executor_dispatch_sha256": "0ab98ea20a65e9bba4108aed04cfdc5747d5344aca4d0cba0dd5aafed0da8ec3",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-A-FINAL93-T458-20261016T104855Z/executor.stdout",
+    "executor_output_sha256": "475ca24d00b8b15bfc1d134170d687fe60e193b839cc4495d2fca4242b8d1fa1"
+  },
+  "network_events": [],
+  "production_key": false,
+  "production_lock": false,
+  "production_ledger_access": false
+}

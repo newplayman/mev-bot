@@ -1,0 +1,45 @@
+{
+  "schema": "rh-early-smoke-gas-review-request/v1",
+  "request_id": "REQ-T266-GAS-BOUND-REVIEW",
+  "status": "PENDING_NON_AUTHOR_REVIEW",
+  "purpose": "Request independent non-author review (verdict=ACCEPT with provenance) for gas-plan static rules and intrinsic relation",
+  "author": {
+    "role": "material_author",
+    "self_accept_allowed": false
+  },
+  "static_bindings": {
+    "candidate_source_sha256": {
+      "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "early_smoke.py": "639e8a69a88d790d60d3bbf64c33fb50f9e24afb8e0b5c235b24c3c98ac5cbef"
+    },
+    "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "gas_rules": {
+      "all_in_upper_gas_units": 120000,
+      "create_cap_wei": 300000000000000,
+      "day_cap_wei": 1000000000000000,
+      "envelope_cap_wei": 2000000000000000,
+      "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+      "max_fee_formula": "3*base_fee_wei",
+      "native_floor_wei": 400000000000000,
+      "relation_evidence_sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+      "smoke_cap_wei": 30000000000000,
+      "trace_gas_relation_to_intrinsic": "excludes_intrinsic"
+    },
+    "gas_rules_sha256": "6b469126932b7fe8a56e0090a1924c82d88a25d5184d9eb43229a63dc5bf8d32"
+  },
+  "relation_evidence": {
+    "path": "gas-relation-evidence.json",
+    "sha256": "07c25652b9d3a9ee990207f7bf0813033cdae4bad4e1552627c8a981bbaf8fa9",
+    "relation": "excludes_intrinsic",
+    "calldata_intrinsic_gas": 22724,
+    "observed_execution_gas": 32779,
+    "upper_bound_limit": 120000
+  },
+  "instructions_for_reviewer": [
+    "1. Verify static bindings match candidate and runtime environment.",
+    "2. Review gas-relation-evidence.json ensuring trace relation excludes_intrinsic is supported by historical trace and current simulation.",
+    "3. Fill reviewer_uuid, executor_pid, provenance paths, and issue verdict=ACCEPT.",
+    "4. Save review as gas-review.json, compute its SHA256, and rebind gas-plan.json gas_bound_review_sha256."
+  ]
+}

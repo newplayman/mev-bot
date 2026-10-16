@@ -1,0 +1,9 @@
+test_nonce_balance_or_chain_mismatch_stops_without_ledger_append (test_t436_append_entrypoint.AppendEntrypointTests.test_nonce_balance_or_chain_mismatch_stops_without_ledger_append) ... ok
+test_second_run_fails_closed_after_single_append (test_t436_append_entrypoint.AppendEntrypointTests.test_second_run_fails_closed_after_single_append) ... ok
+test_submit_audit_and_ledger_drift_stop_before_rpc (test_t436_append_entrypoint.AppendEntrypointTests.test_submit_audit_and_ledger_drift_stop_before_rpc) ... ok
+test_success_records_raws_readonly_0400_and_appends_once (test_t436_append_entrypoint.AppendEntrypointTests.test_success_records_raws_readonly_0400_and_appends_once) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.012s
+
+OK

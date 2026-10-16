@@ -1672,3 +1672,13 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - 原请求漏independent_review_sha256属本线装配遗漏。新EXPECTED-BINDINGS-T461-CORRECTED.json已从真实INDEPENDENT-COMMITTED取072c6de9并复算一致；原请求/一级已审副本不改。新SMOKE-18-KEY-REQUEST-CHECKLIST.md固定该键、93条数与信任根字段，后续照用。
 - 后续冻结ProductionQualification还需level1_review机器角色review.json+真实UUID/PID/dispatch/output与commit溯源；e628提交目前仅书面审与验证器原件，未见该角色。已报T1J请指路径或补具，不借测试PID81804充审者、不伪造一级原件。此项不改变一级书面专项审结论，未齐不报双角色资格完成。
 - 影子T+60约10:59:07Z，监护仍活；10:52:32Z RSS107MiB/HWM289MiB/load0.145，未命中停线。历史T459实际75805仍途，不凭存活称重建完成。
+
+## T462 2026-10-16T10:58:00.004657+00:00
+[DONE] T462 新双角色资格manifest离线ACCEPT，等待t2实际终态追加结果后再实盘readonly。
+
+- 新level1来自T1J b77ae6cb1da4037c935fed898e2a5276abd6e033，review ccdc02c3，UUID67dbd492-8304-42be-a0a9-613acd43382b，PID81804明确为一级校验器实际进程（按其亲自出具口径），独审UUID01a14428/PID74462，两角色/作者三者不同；未借身份，原件已保留。
+- 本地新包ops/c2/liq/t462-smoke-final93-qualified-bundle-20261016T105607Z，stage/package逐项复制af881的93文件，stage/inputs四材料保持经审字节，stage/reviews两角色原件；qualification-manifest SHA40c6a6091df8114e043978e208614df9749ab590a86c9e6b90c8eb2779279eb9。
+- 真调冻结SmokeBundle.verify与SmokeQualification.check：ACCEPT/reasons=[]、双角色provenance PASS、0网络0key0生产锁0生产账本访问。此为资格组件验证，不冒称同CLI实盘readonly已过。
+- 追加前后仍按六条件。10:56:32Z已只读核生产账本5行/SHAcaece7c1/seq4 unknown终态false，永久evidence目录不存在，说明此刻尚未追加；未为此催t2或下执行指令。需其实际追加证据才能拷新只读账本副本，不伪造第六行。
+- 已导出两已提交review的最小Git对象闭包16对象/101554B，校验每对象OID，供后续实盘资格溯源迁移；不搬主仓库全历史，不触其它分支。旧BUNDLE清单保留，新PORTABLE清单含对象增量。
+- 待追加后：只读验event/6行/证据路径权限与持锁时间，再组发送机新唯一目录/同CLI readonly+key stat，交T1J最终终审。bootstrap10/17 00Z过期规则不变。当前不放行签发。

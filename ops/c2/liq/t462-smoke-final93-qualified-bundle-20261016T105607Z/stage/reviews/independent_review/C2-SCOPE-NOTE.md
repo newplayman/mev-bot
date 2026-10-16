@@ -1,0 +1,1 @@
+原审者T458自行给independent_review ACCEPT；T452 PARTIAL/T443 REJECT原件均保留。代码+材料+测试范围，未授予生产追加/发送许可。审者conditions中的“另行授权”不作为要求用户重贴的新裁：用户已贴v3且选A，后续依既有专项审/readonly/stat/最终审闸序；是否执行由t2依原文自核。no-trace来源及持锁后时间证据仍交T1J审，不将脚本常量false当链上查询。

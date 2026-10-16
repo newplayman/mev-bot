@@ -1,0 +1,46 @@
+{
+  "status": "ACCEPT",
+  "scope": "frozen SmokeQualification.check only; not full readonly coordinator",
+  "result": {
+    "state": "ACCEPT",
+    "reasons": [],
+    "provenance": [
+      {
+        "art_git_commit": "1c6de080bda0ab05c94ed28400dd9c334d57d342",
+        "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-A-FINAL93-T458-20261016T104855Z/review.json",
+        "review_sha256": "072c6de90ab7c7d6b1d77fcfe3115aaa647aa0610dae738b1edf260a405c1b4e",
+        "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 74462,
+        "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t462-smoke-final93-qualified-bundle-20261016T105607Z/stage/reviews/independent_review/dispatch.json",
+        "executor_dispatch_sha256": "0ab98ea20a65e9bba4108aed04cfdc5747d5344aca4d0cba0dd5aafed0da8ec3",
+        "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t462-smoke-final93-qualified-bundle-20261016T105607Z/stage/reviews/independent_review/executor.stdout",
+        "executor_output_sha256": "475ca24d00b8b15bfc1d134170d687fe60e193b839cc4495d2fca4242b8d1fa1"
+      },
+      {
+        "art_git_commit": "b77ae6cb1da4037c935fed898e2a5276abd6e033",
+        "art_review_path": "ops/c2/liq/reviews/T1J-SMOKE-LEVEL1-T460-20261016T105114Z/review.json",
+        "review_sha256": "ccdc02c3ade1be52bedc3ab114440ea96374de0d8c5985f9195fd1edf3376e84",
+        "reviewer_uuid": "67dbd492-8304-42be-a0a9-613acd43382b",
+        "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+        "executor_pid": 81804,
+        "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t462-smoke-final93-qualified-bundle-20261016T105607Z/stage/reviews/level1_review/dispatch.json",
+        "executor_dispatch_sha256": "50c2f28de53f306d2626e9101ad2d901efdc06ac24b27dc5bce10438b2fc01e1",
+        "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t462-smoke-final93-qualified-bundle-20261016T105607Z/stage/reviews/level1_review/level1-verify.json",
+        "executor_output_sha256": "9db4a0fa3806ba475e6498ff3510b451a0f42ca76478546fd6a799839e5f7fb4"
+      }
+    ]
+  },
+  "source_entries": 93,
+  "source_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "native_wei_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+  "qualification_sha256": "40c6a6091df8114e043978e208614df9749ab590a86c9e6b90c8eb2779279eb9",
+  "network_events": [],
+  "production_lock": false,
+  "production_ledger_access": false,
+  "key_access": false,
+  "sign": false,
+  "send": false,
+  "bootstrap_not_loaded_here": true,
+  "observed_utc": "2026-10-16T10:56:07.947278+00:00"
+}

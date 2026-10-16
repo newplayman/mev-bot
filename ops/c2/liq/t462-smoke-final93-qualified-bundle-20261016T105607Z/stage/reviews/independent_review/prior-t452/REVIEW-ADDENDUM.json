@@ -1,0 +1,7 @@
+{
+  "schema": "t452-review-addendum/v1",
+  "review_file": "review.json",
+  "correction_scope": "entrypoint.trace_limit wording only; verdicts and facts unchanged",
+  "corrected_trace_limit": "submit-audit前后均检查；脚本在proof中将onchain_trace_present固定写为false，未按交易hash查receipt。此字段来源依赖latest=pending=319及SIGN_FAILED_REDACTED/无submit-audit事实；生产追加前须由T1J审阅并记录no-trace证据来源。",
+  "reason": "review.json已按用户禁止覆盖规则保持原字节；本addendum消除该字段中的录入歧义。"
+}

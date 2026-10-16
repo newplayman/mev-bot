@@ -1,0 +1,73 @@
+{
+  "stage": "smoke",
+  "smoke_entry_sha256": "433b0f9f162f81af8aab152ee8346495f953c2ea6abdfb508636494396dd5753",
+  "smoke_module_sha256": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653",
+  "create_entry_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+  "create_native_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+  "create_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "runtime_config_sha256": "cc2d49bb2fe8e49e81e8c149bb59f1c5c77b10cbd9eb48677932e1c0bef286dd",
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "source_sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+  "initcode_sha256": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+  "stage_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "smoke_config_sha256": "d42b2480720faaf469f8191aa5c670f03b032ffe938f33ac0659b67927d4f545",
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "cross_sender_rules_sha256": "b71099f3477a6805d12ab7c9d4c963e3fa38d353b8b9d78679179c44dbc1480a",
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+  "deployment_evidence_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+  "candidate_manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+  "schema": "c2-smoke-independent-role-wrapper.v1",
+  "role": "independent_review",
+  "verdict": "ACCEPT",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+  "executor_pid": 74462,
+  "executor_dispatch_path": "dispatch.json",
+  "executor_dispatch_sha256": "0ab98ea20a65e9bba4108aed04cfdc5747d5344aca4d0cba0dd5aafed0da8ec3",
+  "executor_output_path": "executor.stdout",
+  "executor_output_sha256": "475ca24d00b8b15bfc1d134170d687fe60e193b839cc4495d2fca4242b8d1fa1",
+  "raw_review_path": "raw-review.json",
+  "raw_review_sha256": "d724580fc5476b2355b4c8315b4bb8d64faa49f62f8bc83df48656acb534ad37",
+  "verdict_scope": "冻结 af881 候选代码、A材料转换、18键绑定及已完成离线测试原件；不包含生产追加资格或生产放行。",
+  "new_entrypoint_verdict": "ACCEPT",
+  "production_readiness": "BLOCKED_DOWNSTREAM_GATES_PENDING; independent_review ACCEPT does not authorize production actions",
+  "conditions": [
+    {
+      "id": "t1j_append_review",
+      "status": "pending_downstream",
+      "condition": "T1J须单独专项审阅冻结append_not_submitted_once.py生产主入口；本ACCEPT不等于生产追加许可。"
+    },
+    {
+      "id": "same_round_locked_reconcile",
+      "status": "runbook_precondition",
+      "condition": "生产时须先获取真实生产wallet锁，再在锁内新做本轮对账；记录lock_acquired_utc与snapshot_utc并强制snapshot_utc>lock_acquired_utc，禁止复用09:09:39旧夹具。代码仅保证锁内重新读取，不校验该时间关系。"
+    },
+    {
+      "id": "reconcile_evidence",
+      "status": "runbook_precondition",
+      "condition": "逐项保留chain_id=4663、nonce_latest=nonce_pending=319、balance_before_wei=balance_after_wei=1798090000727195、submit_audit_exists=false、onchain_trace_present=false及每项来源路径/SHA、账本SHA、proof路径/SHA和权限；脚本未按交易hash查询receipt，T1J须核no-trace依据。"
+    },
+    {
+      "id": "permanent_evidence_paths",
+      "status": "runbook_precondition",
+      "condition": "证据须放账本旁专用EVIDENCE_DIR，目录独占创建且0500、文件0400，proof绝对路径不移动/不覆盖；_load按固定绝对路径重读并核SHA，但自身不校验权限。"
+    },
+    {
+      "id": "reader_compatibility",
+      "status": "downstream_migration_condition",
+      "condition": "旧native读者遇新not_submitted会LEDGER_EVENT_UNKNOWN；minimal sender/POSTHOC/跨sender需pin native SHA 25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302或经审后更新；没有生产迁移证据。"
+    },
+    {
+      "id": "post_append_and_smoke",
+      "status": "separate_authorization_required",
+      "condition": "生产追加后须readonly/stat和最终生产审查通过，随后另行授权才可执行一次SMOKE；本审未执行。"
+    },
+    {
+      "id": "level1_dual_role",
+      "status": "pending_downstream",
+      "condition": "T452 gate status记录level1/第二角色证据UNKNOWN、dual-role qualification pending；由下游角色处理，不改变本独审代码范围结论。"
+    }
+  ],
+  "normalization_note": "Only executor provenance and original 18 bindings packaged. Original verdict unchanged; no downstream role granted."
+}

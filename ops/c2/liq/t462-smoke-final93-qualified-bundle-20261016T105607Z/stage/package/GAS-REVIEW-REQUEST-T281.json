@@ -1,0 +1,42 @@
+{
+  "calldata_template_sha256": "50286ff9b96b35855e12db33a057a03ac9910d6376d8731eeb5dd17495167e6a",
+  "candidate_source_sha256": {
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "19a1deffaf370478bc1a0bafcf014ad6bd5faee75c7cb7825c9e569a0416b653"
+  },
+  "gas_rules": {
+    "all_in_upper_gas_units": 120000,
+    "create_cap_wei": 300000000000000,
+    "day_cap_wei": 1000000000000000,
+    "envelope_cap_wei": 2000000000000000,
+    "gas_limit_formula": "ceil(all_in_upper_gas_units*13/10)",
+    "max_fee_formula": "3*base_fee_wei",
+    "native_floor_wei": 400000000000000,
+    "relation_evidence_sha256": "9401bf9244b9ca1479a5383ecf86b9e0e85280a0cd73dfbf059b439ae2514cee",
+    "smoke_cap_wei": 30000000000000,
+    "trace_gas_relation_to_intrinsic": "includes_intrinsic"
+  },
+  "gas_rules_sha256": "45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f",
+  "required_review": [
+    "verify T266 raw smoke request/response bindings and T269 discriminator originals",
+    "verify zero L1 is accepted only for ABI-verified [0, positive NI base fee, 0] with positive latest header baseFee",
+    "verify positive L1 still requires NI baseFee equal latest header baseFee",
+    "verify latest header prices transaction and all gas/fee caps remain fixed",
+    "verify simulator intrinsic is not counted twice and actual calldata intrinsic is recomputed per run",
+    "verify existing nonce, balance, canonical, STOP, source, and signer boundary gates remain unchanged"
+  ],
+  "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+  "schema": "rh-early-smoke-gas-review-request/v1",
+  "scope": "T281 exact narrow L1-zero and eth_simulateV1 intrinsic accounting changes",
+  "stage": "smoke",
+  "status": "PENDING_NONAUTHOR_HIGH_REVIEW",
+  "unchanged_files": {
+    "ArbExecutorV3.sol": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "native_wei.py": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+    "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+  },
+  "verdict": "NOT_ISSUED_BY_AUTHOR"
+}
