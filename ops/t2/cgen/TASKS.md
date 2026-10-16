@@ -607,3 +607,6 @@
 
 - T359 [PARTIAL-REJECT-CAPTURE-ADMISSION] 2026-10-16T13:48:25.983117+00:00 41152截止1202.56s/源与bin保留；root3CLI均0但101人为panic，File::create/rps/ledger准入缺口；真实RPC0。详T360。
 - T361 [IN-PROGRESS] 2026-10-16T13:48:25.983117+00:00 同任务tier1/agy2/gemini-3.8-flash/effort high/attempt2 PID63602 retained53802/900s双wake；补边界/真实CLI/COMMANDS，worker0RPC，root验后按原批起8块。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t361-bounded-state-quality2-ptusefc4
+
+- T361 [PARTIAL-ROOT-13CLI-PASS] 2026-10-16T14:07:09.855557+00:00 63602截止901.3s/修订源与bin保留；根13真CLI与离线符合预期/100样本与4算法SHA齐，缺完整交付。详T362。
+- T362 [ROOT-FOREGROUND-BUILD-IN-PROGRESS] 2026-10-16T14:07:09.855557+00:00 仅1行FATAL包装匹配修在新源路径；session44878/900s/nice10/8GiB/-j2，之后根起已批首8块；0真实RPC/生产不动。

@@ -542,3 +542,5 @@ T344第二agy603s零交付，按v3升luna xhigh35309；真实CLI早拒/资格出
 - T359 [IN-PROGRESS] 2026-10-16T13:22:42.750549+00:00 T1J13:17新批唯一家庭archive8547、≤100截断块/N末态touched+邻接/2M逻辑读/批50rps/AMD8GB；tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID41152 retained83798 1200s双wake先工具compile+mock，root验即按已批直接真实8块首版/同账扩至≤100；16Z目标，不碰实盘/Ohio/feed，Base冻结。
 
 - 2026-10-16T13:48:25.983117+00:00 T360/T361：T359部分源/bin已核、采集准入拒；agy2 high质量2 PID63602/900s，真实家庭RPC0/不碰生产，16Z首版目标。
+
+- 2026-10-16T14:07:09.855557+00:00 T362：T361部分验收/13CLI符合预期；100raw/4算法SHA同，根1行错误包装修后AMD前台离线编译session44878，尚0真实RPC，16Z首版。
