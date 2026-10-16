@@ -566,3 +566,5 @@
 - 2026-10-16T08:29:58.523162+00:00：T409计划零交付拒收→T411 luna xhigh实际37044；T405四材料相对review路径重冻(T412)→T413非作者18键luna实际45457；T408全token税agy24742仍途；D1(T414)已冻结交一级A类审，v31c停止/v31d一级作者所有/v31e spec已备未派。
 
 - 2026-10-16T08:58:09.434640+00:00 T420 SMOKE自闸(3)(4)PASS，34真RPC、key0/sign0/send0，交一级(5)；原件ops/c2/liq/t420-smoke-qualified-readonly-20261016T085140Z。
+
+- 2026-10-16T09:02:56.081664+00:00 T421 lite75489 / T422最小sender75490(luna xhigh)，T423税独审75496(agy high)，在跑3；T424草稿NOT_READY。SMOKE(5)一级ACCEPT等t2按用户原文自核，C2只收回执。

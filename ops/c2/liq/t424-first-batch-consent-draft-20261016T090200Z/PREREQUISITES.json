@@ -1,0 +1,15 @@
+{
+  "status": "NOT_READY",
+  "smoke_chain_closed": false,
+  "v31d_6h_three_net_positive": false,
+  "posthoc_lite_pass_rate_ge_0_70": false,
+  "sender_review_and_actual_readonly": false,
+  "frozen_sender_sha": null,
+  "daily_cap_wei_approved": null,
+  "daily_rollback_cap_wei_approved": null,
+  "user_authored_live_authorization": false,
+  "max_arb_attempts": 20,
+  "max_probe_attempts": 20,
+  "utc_daily_gas_usd": 2,
+  "r2_window_end": "2026-10-21T19:38:20Z"
+}
