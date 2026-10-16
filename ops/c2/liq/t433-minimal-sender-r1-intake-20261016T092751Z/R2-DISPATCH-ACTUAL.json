@@ -1,0 +1,17 @@
+{
+  "task": "T434",
+  "business_task": "minimal sender production adapters and daily budget R2",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t434-minimal-sender-r2-20261016T092930Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t434-minimal-sender-r2-20261016T092930Z/evidence-20261016T092930Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t434-minimal-sender-r2-20261016T092930Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T434-MINIMAL-SENDER-PRODUCTION-ADAPTER-AND-CAP-R2-20261016T092930Z.md",
+  "spec_sha256": "c30639bded85d70389710f22407d07369f9c71791c334275a9ed7a19a0cc79cc",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t434-minimal-sender-r2-20261016T092930Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 1941,
+  "start_utc": "2026-10-16T09:29:33.026157+00:00"
+}

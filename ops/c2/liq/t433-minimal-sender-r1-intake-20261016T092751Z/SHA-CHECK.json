@@ -1,0 +1,710 @@
+[
+  {
+    "path": "LIMITATIONS.md",
+    "match": true
+  },
+  {
+    "path": "REPORT-T422.md",
+    "match": true
+  },
+  {
+    "path": "SHA256SUMS.txt",
+    "match": true
+  },
+  {
+    "path": "USD_CAP_PROPOSAL.md",
+    "match": true
+  },
+  {
+    "path": "arb_candidate.py",
+    "match": true
+  },
+  {
+    "path": "base/early_smoke.py",
+    "match": true
+  },
+  {
+    "path": "base/head_gate.py",
+    "match": true
+  },
+  {
+    "path": "base/native_wei.py",
+    "match": true
+  },
+  {
+    "path": "base/r2_sender.py",
+    "match": true
+  },
+  {
+    "path": "base/runtime.bin",
+    "match": true
+  },
+  {
+    "path": "build_manifest.py",
+    "match": true
+  },
+  {
+    "path": "capture_cli.py",
+    "match": true
+  },
+  {
+    "path": "capture_cli_v2.py",
+    "match": true
+  },
+  {
+    "path": "capture_run.py",
+    "match": true
+  },
+  {
+    "path": "cli-run-cypgpsr4/command.json",
+    "match": true
+  },
+  {
+    "path": "cli-run-cypgpsr4/exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "cli-run-cypgpsr4/stderr.bin",
+    "match": true
+  },
+  {
+    "path": "cli-run-cypgpsr4/stdout.bin",
+    "match": true
+  },
+  {
+    "path": "cli-run-jywv89cj/command.json",
+    "match": true
+  },
+  {
+    "path": "cli-run-jywv89cj/exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "cli-run-jywv89cj/stderr.bin",
+    "match": true
+  },
+  {
+    "path": "cli-run-jywv89cj/stdout.bin",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-0thua8qj/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-0thua8qj/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-2545raql/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-2545raql/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-2azsa99c/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-2azsa99c/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-3u7q17pd/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-3u7q17pd/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-76y4v1bk/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-76y4v1bk/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-78t9xxfp/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-78t9xxfp/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-7_32t1a8/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-7_32t1a8/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-86hf7yr7/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-86hf7yr7/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-8pf06uh7/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-8pf06uh7/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-8y7rv7qp/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-8y7rv7qp/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-9etnmxm1/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-9etnmxm1/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-_dp9za29/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-_dp9za29/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-_lp62m1b/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-_lp62m1b/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-bewiptrr/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-bewiptrr/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-bo9u29uf/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-bo9u29uf/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-c47hegzw/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-c47hegzw/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-eq8rxb7d/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-eq8rxb7d/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-f2fzo1xn/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-f2fzo1xn/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-f84sesol/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-f84sesol/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-fjqkmx9b/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-fjqkmx9b/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-flvu2o32/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-flvu2o32/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-fwj9yg2x/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-fwj9yg2x/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-g1suon6h/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-g1suon6h/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-kcfgzlr4/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-kcfgzlr4/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-lxj9abka/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-lxj9abka/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-mf0scomi/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-mf0scomi/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-mi_u24qx/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-mi_u24qx/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-mmb_r02i/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-mmb_r02i/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-ns439bij/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-ns439bij/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-nw2bmw4_/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-nw2bmw4_/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-oy2o05ic/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-oy2o05ic/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-pl180mdq/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-pl180mdq/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-q0qjw719/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-q0qjw719/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-q4tewure/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-q4tewure/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-qnncw79r/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-qnncw79r/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-rt7bpxqd/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-rt7bpxqd/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-sdtkrrgd/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-sdtkrrgd/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-sw9ll8lw/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-sw9ll8lw/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-umygb537/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-umygb537/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-w9hdejdq/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-w9hdejdq/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xc0uf2h0/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xc0uf2h0/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xdaroim0/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xdaroim0/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xgwtbs43/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xgwtbs43/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xo5614de/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-xo5614de/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-zy5lrvz0/gas-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-evidence-zy5lrvz0/tax-evidence.json",
+    "match": true
+  },
+  {
+    "path": "t422-stop-3w_bbxjc/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-stop-3w_bbxjc/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-stop-41082gm1/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-stop-41082gm1/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-stop-4dpa1djn/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-stop-rdqu341d/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-stop-ss2qi_tp/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-stop-ss2qi_tp/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-stop-wqr5iilf/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-stop-wqr5iilf/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-0cgi_hyo/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-0r70yx4x/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-4yf1e2bu/corrupt-attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-4yf1e2bu/synthetic-host-ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-4yf1e2bu/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-5r9yogft/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-7ku3h5hq/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-82psmwic/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-82psmwic/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-_4tzdir0/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-_xzz__wv/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-a35s1br3/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-apib_kg0/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-b89wz69r/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-b89wz69r/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-bafi059_/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-ds0e0ofm/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-e_fhb06u/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-ed52qvb7/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-efh1bu2f/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-j50pqo2n/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-jcvvjxoe/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-kfmfel4p/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-l2zyawll/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-l2zyawll/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-lbx732ni/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-n5hc5664/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-n5hc5664/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-n7v0y_x7/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-pr6eoiik/corrupt-attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-pr6eoiik/synthetic-host-ledger.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-pr6eoiik/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-qis53_1x/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-r09g09__/arb-cap.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-r09g09__/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-r09g09__/probe-cap.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-r09g09__/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-riugml3y/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-skhv0p5e/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-tfhg5m8o/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-vxig0ueo/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-zwwg9cmh/arb-cap.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-zwwg9cmh/attempts.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-zwwg9cmh/probe-cap.jsonl",
+    "match": true
+  },
+  {
+    "path": "t422-test-zwwg9cmh/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "t422-test-zxs8wfbv/wallet.lock",
+    "match": true
+  },
+  {
+    "path": "test-run-v2lc31o0/command.json",
+    "match": true
+  },
+  {
+    "path": "test-run-v2lc31o0/exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "test-run-v2lc31o0/stderr.bin",
+    "match": true
+  },
+  {
+    "path": "test-run-v2lc31o0/stdout.bin",
+    "match": true
+  },
+  {
+    "path": "test-run-v4fjo31z/command.json",
+    "match": true
+  },
+  {
+    "path": "test-run-v4fjo31z/exit-code.txt",
+    "match": true
+  },
+  {
+    "path": "test-run-v4fjo31z/stderr.bin",
+    "match": true
+  },
+  {
+    "path": "test-run-v4fjo31z/stdout.bin",
+    "match": true
+  },
+  {
+    "path": "test_arb_candidate.py",
+    "match": true
+  }
+]

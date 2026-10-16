@@ -1,0 +1,16 @@
+{
+  "prior_spent_wei": 300000000000000,
+  "new_reserve_wei": 200000000000000,
+  "approved_daily_cap_wei": 400000000000000,
+  "after_total_wei": 500000000000000,
+  "actual_returned_budget": {
+    "cost_wei": 200000000000000,
+    "effective_cap_wei": 400000000000000,
+    "single_cap_wei": 1000000000000000,
+    "day_remaining_wei": 700000000000000,
+    "envelope_remaining_wei": 1700000000000000,
+    "balance_above_floor_wei": 1600000000000000
+  },
+  "bug": "daily USD-derived cap compared to single new cost, not prior+new",
+  "expected": "reject 5e14 > 4e14"
+}

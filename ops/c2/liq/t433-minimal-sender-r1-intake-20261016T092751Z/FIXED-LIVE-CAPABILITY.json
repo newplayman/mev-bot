@@ -1,0 +1,18 @@
+{
+  "checks": {
+    "onchain_smoke": true,
+    "six_hour_three_non_tax_net_positive": true,
+    "posthoc_lite_70_percent": true,
+    "independent_review": true,
+    "true_readonly_review": true,
+    "level1_final_review": true,
+    "historic_host_ledger_arb_extension": true,
+    "usd_native_wei_approval": true
+  },
+  "prerequisites_complete": true,
+  "missing_evidence": [],
+  "live_signer_constructible": false,
+  "live_enabled": false,
+  "evidence_conclusion": "PREREQUISITES_COMPLETE",
+  "live_conclusion": "LIVE_SIGNER_DISABLED"
+}
