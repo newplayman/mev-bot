@@ -1,0 +1,180 @@
+{
+  "task": "T563",
+  "status": "SOURCE_AND_STARTUP_COMPONENT_INTAKE_DATA_PENDING",
+  "checked_pins": [
+    {
+      "key": "t526_original_rust",
+      "path": "scripts/t526_original_main.rs",
+      "sha256": "1d8da10f1689f07a68a17e290d5abfb33c30476ab8089aeab3ed02b40ed0af81"
+    },
+    {
+      "key": "t555_controller",
+      "path": "controller/controller_t555_v7.py",
+      "sha256": "d63b4ed3f0c34b1b3036656b89be0e8ed94bb847f6330ea955f37939bb9ea403"
+    },
+    {
+      "key": "t555_posthoc",
+      "path": "scripts/posthoc_batch_t555_v2.py",
+      "sha256": "663fa7bfe81cc69b54cf844f6fc3cc3fab642c96d2c7d1315d0aba8ea142b255"
+    },
+    {
+      "key": "t555_runner",
+      "path": "scripts/run_batch_t555_v5.py",
+      "sha256": "377f099d67fbb789703d421348a1ce00fe49bff5f78fd823a52094beb6337560"
+    },
+    {
+      "key": "t555_rust",
+      "path": "scripts/main_t555_v4.rs",
+      "sha256": "1845584cae4487346ce747c675b3cbf307561af7393a1cc1c3e7a322e0d8bf1f"
+    },
+    {
+      "key": "population",
+      "path": "official/POPULATION.jsonl",
+      "sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561"
+    },
+    {
+      "key": "targets",
+      "path": "official/TARGETS.jsonl",
+      "sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33"
+    },
+    {
+      "key": "source_manifest",
+      "path": "official/SOURCE-MANIFEST.json",
+      "sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57"
+    },
+    {
+      "key": "carry",
+      "path": "carry/t526-accounting-readonly-copy.jsonl",
+      "sha256": "bee042b44d4db7c1a539fe5404ee3190dea135e7d698885511032f9bc0a9c55c"
+    },
+    {
+      "key": "prior_replay",
+      "path": "carry/t526-replay-results.jsonl",
+      "sha256": "8cb0cf8c172576fccabdbb1a5a23d991a01c47d45f64f594b4ddb8709af63a5c"
+    }
+  ],
+  "pin_mismatches": 0,
+  "raw_pairs_root_checked": [
+    {
+      "seq": 2926,
+      "id": 3549,
+      "request_sha256": "a8dba0201c903560caaba75029d10352d15095f14875c1d07b8c534ce9572d3d",
+      "response_sha256": "612d77d1fd9e81c026cf8261cc17dd40e466b39d04c3de52f681204f851595ae",
+      "requested_at_utc": "2026-10-16T18:08:52.342843815+00:00",
+      "received_at_utc": "2026-10-16T18:08:52.780543+00:00",
+      "http_status": 200,
+      "ssh_rc": 0,
+      "curl_rc": 0
+    },
+    {
+      "seq": 2931,
+      "id": 3554,
+      "request_sha256": "3a0f9ed7966b85968e3789e902db50bf84a3e5d0426f166e585c5a88811939f0",
+      "response_sha256": "cda1d5421f35f08d973a8e34b52eb19f90d28fcc24509d383cf8d209c16380af",
+      "requested_at_utc": "2026-10-16T18:08:54.624096110+00:00",
+      "received_at_utc": "2026-10-16T18:08:55.056618+00:00",
+      "http_status": 200,
+      "ssh_rc": 0,
+      "curl_rc": 0
+    },
+    {
+      "seq": 2936,
+      "id": 3559,
+      "request_sha256": "1771fd7793061f4e56881b0562751b2403ddd3d8d1a016a7b8c510b9a52e3692",
+      "response_sha256": "1ce4ef47eb01d0b0e3da3a13fe524f2465b5a72abe65b28985ca2d4cbb26fe60",
+      "requested_at_utc": "2026-10-16T18:08:57.118366644+00:00",
+      "received_at_utc": "2026-10-16T18:08:57.551755+00:00",
+      "http_status": 200,
+      "ssh_rc": 0,
+      "curl_rc": 0
+    }
+  ],
+  "global_budget_cross_machine_binding": "T562 independent review pending; root only local pair SHA/id/method/time provenance, not yet global accounting match",
+  "old_population": 20,
+  "old_carry_logical": 3544,
+  "old_carry_raw_seq": 2921,
+  "old_carry_payload_bytes": 1695425,
+  "original_tests": {
+    "T549": 9,
+    "T555": 11,
+    "rc": 0
+  },
+  "root_selected_tests": 0,
+  "root_remote_status": {
+    "safe_ps": "1628681 1628680       07:39 SNs  python3",
+    "ps_rc": 0,
+    "root": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z",
+    "accounting_bytes": 2657233,
+    "last_accounting_rows": [
+      {
+        "seq": 4190,
+        "method": "eth_getStorageAt",
+        "id": 4813,
+        "params": [
+          "0x51b6ca77deae9f17c1d89edfb301ae50053c57a5",
+          "0x3504670aaf6bbbaf64dcc5013135e58b9af1ac321064b8dc1c9197ffc27ef18a",
+          {
+            "blockHash": "0x71aaa2022fc26d6c0f93edba2e7700e6b3755f181e58a456ce0035ff6c0675ae",
+            "requireCanonical": true
+          }
+        ],
+        "attempt_count": 1,
+        "target_block": "0x71aaa2022fc26d6c0f93edba2e7700e6b3755f181e58a456ce0035ff6c0675ae",
+        "req_sha": "361c4d31f14761047a7c925a59e2aad3361ce6674eb522e103067cb5adf94971",
+        "resp_sha": "18e57584718dbd3c881e1a706b0f1f52caf825ccb9cd1b84a5fd1aec6321783e",
+        "req_bytes": 287,
+        "resp_bytes": 105,
+        "http_status": 200,
+        "elapsed_ms": 1,
+        "cumulative_bytes": 2206343,
+        "cumulative_rpc": 4813,
+        "status": "OK"
+      },
+      {
+        "seq": 4191,
+        "method": "eth_getStorageAt",
+        "id": 4814,
+        "params": [
+          "0x51b6ca77deae9f17c1d89edfb301ae50053c57a5",
+          "0x2ad50a1d6d19e640c4ce3b671eb7c3fc4c505274467f691845b994bb69f9eb68",
+          {
+            "blockHash": "0x71aaa2022fc26d6c0f93edba2e7700e6b3755f181e58a456ce0035ff6c0675ae",
+            "requireCanonical": true
+          }
+        ],
+        "attempt_count": 1,
+        "target_block": "0x71aaa2022fc26d6c0f93edba2e7700e6b3755f181e58a456ce0035ff6c0675ae",
+        "req_sha": "99b51b19681232e35f4aaa07dfd8e6849ce6a893e9efa1b4ec94b9a05f418153",
+        "resp_sha": "c610a1bb2efb3b306eafb81bf2bfcf7c0bbcefdf34601aa0b93c60477bce64ff",
+        "req_bytes": 287,
+        "resp_bytes": 105,
+        "http_status": 200,
+        "elapsed_ms": 2,
+        "cumulative_bytes": 2206735,
+        "cumulative_rpc": 4814,
+        "status": "OK"
+      }
+    ],
+    "out/replay_results.jsonl": {
+      "exists": true,
+      "rows": 14,
+      "bytes": 55147
+    },
+    "out/cd0_results.jsonl": {
+      "exists": false
+    },
+    "out/results.jsonl": {
+      "exists": false
+    },
+    "out/milestone.json": {
+      "exists": false
+    }
+  },
+  "at_181134_bound": 13,
+  "at_181134_eth_call_success": 0,
+  "root_later_replay_rows": 14,
+  "root_later_eth_call_file_exists": false,
+  "no_threshold_pass": true,
+  "new_rpc_from_root": 0,
+  "production_actions": false
+}

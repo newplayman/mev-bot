@@ -2622,3 +2622,16 @@ SHA256 7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e
 证据：ops/c2/liq/t561-lcb-75889-exit-readonly-20261016T181338Z/ROOT-T561.json。按一级T227“再退出则停、只报原因”保持停止，不重启、不删pid/lock/日志、不新发HTTP、不修冻结包。本线主线优先，重启/修复待一级新裁。断档自最后成功18:01:25.681717Z起，恢复前数据UNKNOWN。无资金动作。
 
 T1J18:12交接已登记：R7可贴终版7d241507/一级审ARTa78956749已交用户；真实用户贴出仍按t2原窗自核。C2继续四项前置、不催t2、不自行出首轮终审；新一级T1K接做。T55166402/T55573609本次安全PID仍在途；POSTHOC作者报告有AMD1628681新采集/13BOUND但0eth_call，仅在途未验收，不作14of20PASS。
+
+
+## T562/T563 2026-10-16T18:17:07.468941+00:00
+[ESCALATE] T562 新健康/Ohio head跨机预算delta非作者审实际PID3593。
+
+agy2 gemini-3.8-flash/high第1次；spec SHAe461d64fb623f1a1bbf4283a2e4a288855387e519196bd07178d998af9ccff74，ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z。
+只审T549/T555新增代码、20原tests+必要反例、>=3组raw与同全局accounting、原11BOUND复用与新141/142绑定；0新RPC/签发/生产状态，不改受审ROOT或重启。旧T544只覆盖旧护栏不冒覆盖此delta，未完成eth_call记DATA_PENDING不当代码FAIL。作者UUID01a14558…不同执行器。0交付才按阶梯重试，不凭退出验收。
+
+[ESCALATE] T563 T555已实际续采，代码/启动组件初收，POSTHOC门未过。
+
+源/人口/target/carry/旧replay等10pin根全同；原T5499+T55511tests日志rc0保全，根未重跑全套。固定20与旧逻辑3544/rawseq2921/1695425B无重置。根抽3对Ohio head req/resp，方法/id/SHA/UTC/HTTP200/SSH及curl rc0一致；同AMD全局预算逐行绑定交T562独审，不冒已核。
+18:11:34作者快照13BOUND/0eth_call。根18:16:29只读安全字段实核AMD1628681存活，唯一controller97870本地存活；全局逻辑4814/seq4191/payload2206735B，replay14行但尚未逐条重验第14条BOUND，cd0/results/milestone均无，真实成功0/20，不把14行冒14成功。
+证据：ops/c2/liq/t563-t555-live-intake-20261016T181629Z/ROOT-T563.json。唯一原作业继续，无重启/重复采/新RPC/生产动作。C2仅文件读取与已知PID安全ps；不改fixed20、不把未知从分母剔除。

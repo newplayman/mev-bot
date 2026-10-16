@@ -1,0 +1,146 @@
+{
+  "artifacts": {
+    "binary": {
+      "build_rc": 0,
+      "bytes": 6428712,
+      "remote_path": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/target-v2/release/t511_replay",
+      "sha256": "915ad82953125fc30230ab721bea185e3bee83992a92af0d5500785939544681"
+    },
+    "bridge": {
+      "bytes": 30699,
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    "budget": {
+      "carry_bytes": 1695425,
+      "carry_logical": 3544,
+      "collector_interval_ms": 350,
+      "consecutive_good_to_resume": 2,
+      "global_logical_cap": 25000,
+      "health_pause_seconds": 60,
+      "health_timeout_seconds": 900,
+      "max_rps": 10,
+      "remaining_bytes": 266740031,
+      "remaining_logical": 21456,
+      "single_response_cap": 16777216,
+      "total_bytes_cap": 268435456
+    },
+    "build": {
+      "argv": [
+        "systemd-run",
+        "--user",
+        "--scope",
+        "-p",
+        "MemoryMax=4294967296",
+        "-p",
+        "MemorySwapMax=0",
+        "env -i",
+        "nice -n 10",
+        "cargo build --offline --locked --jobs 2 --release --manifest-path /data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/project-v2/Cargo.toml --bin t511_replay"
+      ],
+      "cargo_rc": "0",
+      "cargo_stderr_sha256": "b5d5cd675742a39da17a501a54dec526b86eff0784cddb9bc62f8ce0b6ac9bbe",
+      "target": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/target-v2",
+      "tmp": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/tmp-v2"
+    },
+    "carry": {
+      "bytes": 1816146,
+      "cumulative_payload_bytes": 1695425,
+      "logical": 3544,
+      "raw_seq": 2921,
+      "rows": 2841,
+      "sha256": "bee042b44d4db7c1a539fe5404ee3190dea135e7d698885511032f9bc0a9c55c",
+      "source_path": "/data2/liq-t526-first-round-20261016T161741Z/accounting.jsonl"
+    },
+    "paths": {
+      "controller_root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t555-posthoc-ohio-head-route-20261016T173851Z",
+      "evidence_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z"
+    },
+    "population": {
+      "bytes": 35651,
+      "rows": 20,
+      "sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561"
+    },
+    "prior_raw": {
+      "bytes": 1174315,
+      "files": 5678,
+      "inventory_sha256": "4e18591f63fa090b42ffc264890c3dd1a92f75a9702cb72dadb5787239abc380",
+      "max_seq": 2921,
+      "requests": 2840,
+      "responses": 2838
+    },
+    "prior_replay": {
+      "bytes": 43049,
+      "rows": 11,
+      "sha256": "8cb0cf8c172576fccabdbb1a5a23d991a01c47d45f64f594b4ddb8709af63a5c",
+      "source_lines": [
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140
+      ],
+      "source_path": "/data2/liq-t526-first-round-20261016T161741Z/out/replay_results.jsonl"
+    },
+    "quote_function": {
+      "byte_identical_to_t526": true,
+      "sha256": "7595f6ee2698d4ab9c38c3cf28c4ee79e296d214d84717d69e292482e4abe3aa"
+    },
+    "route": {
+      "history_and_simulation": "family-only 192.168.3.111:8547",
+      "node_or_production_service_changed": false,
+      "ohio_reference": "eth_blockNumber only via approved SSH ControlPath on Mac to ubuntu@18.188.1.151 then http://172.31.20.134:8547",
+      "public_rpc_or_feed": false
+    },
+    "source_manifest": {
+      "bytes": 9109,
+      "sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57"
+    },
+    "t526_original_rust": {
+      "bytes": 66698,
+      "path": "scripts/t526_original_main.rs",
+      "sha256": "1d8da10f1689f07a68a17e290d5abfb33c30476ab8089aeab3ed02b40ed0af81"
+    },
+    "t555_controller": {
+      "path": "controller/controller_t555_v7.py",
+      "sha256": "d63b4ed3f0c34b1b3036656b89be0e8ed94bb847f6330ea955f37939bb9ea403",
+      "stdout_check_rc": 0
+    },
+    "t555_posthoc": {
+      "bytes": 37333,
+      "path": "scripts/posthoc_batch_t555_v2.py",
+      "sha256": "663fa7bfe81cc69b54cf844f6fc3cc3fab642c96d2c7d1315d0aba8ea142b255"
+    },
+    "t555_runner": {
+      "path": "scripts/run_batch_t555_v5.py",
+      "remote_path": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/run_batch_t555_v3.py",
+      "sha256": "377f099d67fbb789703d421348a1ce00fe49bff5f78fd823a52094beb6337560"
+    },
+    "t555_rust": {
+      "bytes": 80127,
+      "path": "scripts/main_t555_v4.rs",
+      "sha256": "1845584cae4487346ce747c675b3cbf307561af7393a1cc1c3e7a322e0d8bf1f"
+    },
+    "targets": {
+      "bytes": 32392,
+      "rows": 20,
+      "sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33"
+    },
+    "tests": {
+      "t549_count": 9,
+      "t549_rc": "0",
+      "t549_stderr_sha256": "51454a1e1f496be2d9828a90963772afc5805daa4fcddcec3939e4a9f76c5a08",
+      "t555_count": 11,
+      "t555_rc": "0",
+      "t555_stderr_sha256": "eb3ce5971a38fa9a4b704794b01aa5d1508da063c3a68083a297e041ad2dfc44"
+    }
+  },
+  "created_utc": "2026-10-17",
+  "status": "PREPARED_FOR_SINGLE_BACKGROUND_BATCH",
+  "task": "T555"
+}
