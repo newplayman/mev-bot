@@ -492,3 +492,5 @@
 - T306 [IN-PROGRESS-UNSIGNED-PROVIDER-SCOPE-DRAFT] 2026-10-16T03:21:57.306946+00:00 v3档1/model=gemini-3.8-flash/effort=high/文稿第1次；50193/retained19024/600s双wake。只来源事实+gen/t2范围+用户t2只写码草案，不实施钱码，0RPC/生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t306-unsigned-provider-scope-zzugxapz。
 
 - T307 [DONE-PRIMARY-SCALE-SEMANTIC-ACCEPT] 2026-10-16T03:23:45.019856+00:00 一级裁定已落六槽SCHEME-A-FIELD-MAPPING：官方单常量重复绑定/禁独立乘数；未来运算先改约定，不改码。19多feed UNKNOWN/11单feed补当前全证，当前30UNKNOWN；T30650193继续仅scope草案待一级审/晨间本人原文。
+
+一级本轮最新边界：T306仅接收FACTS/SCOPE；原spec中的AUTH-DRAFT交付项停止采用、不转发为用户原文。unsigned provider授权由一级审scope后并入晨间本人原文；二级不代写授权。执行器已在途，不声称这条文件更新已经被其读到；验收依本条最新边界执行，若已生成旧文稿只留证不采用。
