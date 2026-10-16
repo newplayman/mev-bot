@@ -1,0 +1,12 @@
+[DONE] T351 RH节点10/19裁决只读原证快照完成；首版小时统计已派，待验收
+- 2026-10-16T10:57:19.321415+00:00，T1J10:53新任务独立于冻结Base：只读v3.1d run20261016T095907Z，按HANDOFF_T1I§5.5备would-send/天+20真实结果与落位证据；本任务不采钱包/真实发送结果，缺项UNKNOWN，不先验决定节点去留。
+- 实盘只读路径/home/ubuntu/ohio_research/g31d-20261016T095343Z/runs/20261016T095907Z；白名单11日志/元数据，当前取到60505611B，所有存在文件均完整至各自取得的size（未超单64MiB/总192MiB上界），不同文件时间10:54:36–49Z，非原子/非全run封存。
+- events/compare/audits日志实际0B，summary/rollup尚缺；nodestate-events48048807B、headlag12450293B、nodestate would-send journal1794B。原始JSONL保留，manifest有字节数/每文件SHA，任何末行/解析/覆盖问题由脚本单列，不当负收益。
+- 另外只读复制两真实config：tax c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff与universe8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e；没有读取任何key/环境/钱包文件，不进节点机，不新连feed或RPC。
+- 已实际派tier1/agy2/gemini-3.8-flash/native effort high/attempt1，PID87339/retained36010/900s（截止约11:12:19Z），独立监督/双通道回执。只本地轻量流式统计，不SSH、不业务写码、不跑全库测试。
+- 交付：可续算continue_stats.py+README、小时表/各段延迟分位数/截断率有证分母、route→税清单逐条join、估gross/gas/safety/net逐wei复算、同hashPAIRED head-feed差、≥3raw出处、边界验证/实际stdout/exit。未完成不先计PASS。
+- 非税不由all_legs_eligible判断（该run观察名单不等生产准入）；cycles_tax_blocked是其它搜索路线计数也不反推选中路线有税。必须真实route证据join。
+- 估净使用原REVM×1.3 gas费并重新扣gas+safety，不称真实gas/利润；无美元原证则USD UNKNOWN，未证L1费用不填0。6h门槛与10/19判据区分，当前不足1h只为进度；不能因当前少样本裁路线失败。
+- HEADLAG正差=relay先/负差=node先；OFFSET_UNKNOWN不能把feed_seq直接当高度减法，无法可靠重建块差则UNKNOWN，仅报告同hash到达差。非排序器延迟/收益证明。
+- OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t351-node-decision-hourly-s_mgo505；WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-cgen-t351-s_mgo505。原证READ-PREFIXES.py/READ-CONFIG.py与manifest/config-capture新路径保留。
+- 本轮只读SSH+本地写快照/派统计，0生产写/0RPC/API/0key/无进程启停；Base仍冻结，observer停，S0不动。未占用/修改c2-liq的影子与监控。

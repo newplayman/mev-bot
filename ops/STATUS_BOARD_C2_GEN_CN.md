@@ -526,3 +526,5 @@ T344第二agy603s零交付，按v3升luna xhigh35309；真实CLI早拒/资格出
 - T349 [DONE-ACCEPTANCE/T347-FAILED-NO-RETRY] 2026-10-16T09:01:51.563235+00:00 65678实602.844s超时/log19B/零产物，WT998 clean，双wake0/0；冻结不续派。09Zreporter18235读STOP并告警后结束，0新RPC/累计$0.029634。Base执行器0/observer保持停/S0不动。
 
 - T350 [DONE-FORENSICS-CLOSEOUT/ROOT-EXCEPTION-UNKNOWN] 2026-10-16T09:08:46.293327+00:00 取证交T1J：seq5453已记账但无物理metric，宽catch还包含共享pause/凭据校验，直接PAID_DISABLED已证、底层异常UNKNOWN；0RPC/不读key/不修不启。累计$0.029634/原账SHA4584不变，S03696337活，Base冻结/执行器0。
+
+- T351 [IN-PROGRESS] 2026-10-16T10:57:19.321415+00:00 T1J10:53 RH节点10/19只读小时证据包：snapshot60505611B/税SHAc6e已取，tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID87339 retained36010 900s双wake；本地分析/0RPC/不生产，待首版表与≥3raw。Base冻结不变。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t351-node-decision-hourly-s_mgo505
