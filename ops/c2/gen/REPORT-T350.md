@@ -1,0 +1,12 @@
+[DONE] T350 Base停机取证收口交T1J：确认本地付费准入失败；底层异常被吞，精确根因UNKNOWN
+- 2026-10-16T09:08:46.293327+00:00；已读HANDOFF_20261016_T1I_CN.md，承接主线RH普通池第一单。Base observer不重启，S03696337不动，T346 A/B与record-only冻结，GraphQL不热换，不新派执行器。
+- T348已核08:01:42.770568Z STOP PAID_DISABLED，准确PID2348048/starttime39449342/argvSHAe0e375dd…；EXIT同秒returncode0，WATCH2348045亦退，未发TERM/KILL。本轮09:07:38只读再次核两PID不存在、S0存在，未发信号。
+- 已证直接原因：stderr [drpc_paid] disabled: ledger_or_key_failure → blockNumber UNAVAILABLE → 常驻WATCH PAID_DISABLED。不是已证provider429/403/余额耗尽；最后物理metric08:01:40.579970为eth_call HTTP200。
+- 已把链路缩小：付费账最后一行seq5453/eth_blockNumber/20CU/attempt时间08:01:42.505071；该请求无后续物理metric。冻结core:99–101顺序为写attempt+flush/fsync后调用key_reader，transport:233–237的key_reader前后都读共享pause，期间才按路径加载RPC凭据。
+- 因此“ledger_or_key_failure”并不唯一指账损坏或凭据坏：core:104把整个锁内ledger读写、fsync、以及bounded_key_reader的pause解析/文件校验异常一并吞成同标签。未留异常类/发生阶段，不能从现存日志唯一反推出触发点。
+- 现只读复核：账本SHA4584d6978e24163462ed33621aa6dad5d38aed0b7325eabec22b88f6a9781813，与T348/09Z一致；seq5453当前冻结parser接受。profileSHA8719379b…未变。RPC凭据仅stat/权限元数据（600/71B/当前可读），没有读取内容；其mtime早于本次运行，但不能据此断言事故时读取/格式校验必过。
+- 明确结论：精确底层根因UNKNOWN；共享pause瞬时不可解析/暂停命中、fsync或凭据校验均不能凭现证唯一排除。无异常trace，**不为补根因重启或发RPC、不读key、不修guard**。
+- 本地支出已对平：run81260CU/$0.024378，日81280CU/$0.024384，自预付累计$0.029634；seq5453若未发包仍按attempt保守计账，永不退款/减计。最后cursor52674175/gap11保留，当前真实head/lag UNKNOWN。
+- 若以后一级重新开启此线：最小取证增强建议仅给宽catch增加安全阶段码+异常类（不打印异常消息/URL/key），记录ledger读/append/fsync/pause前后/凭据校验阶段；不得借此放宽坏账/暂停/权限/预算闸。当前仅建议，未实现、未派。
+- 原件：OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t350-stop-cause-closeout-4rmmvfky，READ.py/stdout.json/FROZEN-SOURCE-EVIDENCE.json；T348真实STOP/EXIT/尾metric/保存SHA仍在原OUT；T349记录09Zreporter自然结束，0新RPC。
+- 本轮只读SSH/本地取证，0 RPC/API/付费/生产写/业务改码/服务启停。相关手工说明至此收口；无待执行重试，执行器0。
