@@ -1239,3 +1239,11 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
   3. **其余读账本的程序**：追加后，凡是带旧 native_wei 副本的程序读这本账本都会报 LEDGER_EVENT_UNKNOWN。最小 sender / POSTHOC / 跨 sender 账本 spec 必须改为 pin `25c5a577…` 或之后经审的版本，请写进这几条线的 spec。
   4. **追加入口**：目前候选里没有调用 `append_not_submitted()` 的入口脚本。追加用的确切命令或脚本要进 manifest 冻结、经非作者审，并写明：持生产钱包锁 → 同轮只读对账 → 任一不符就停（按用户原文最后一条）→ 只追加一次 → 追加后 `_load()` 能过且 next_nonce=319、envelope=70145101650000。
 - 18 键全部重算，旧 eb31cef8 / a8fb8083 / qual 63f90a7e 不复用。bootstrap 2026-10-17T00:00Z 到期，请倒排：独审 + 18 键 → T1J 专项审 → t2 持锁追加 → readonly + key 仅 stat → T1J 终审 → smoke，必须在到期前全部做完，否则先重建 proof。
+
+## 2026-10-16T10:20Z T1J 裁 T451（T443 独审 REJECT 归因）
+
+- **裁定：generic settle(0) 与 held=True 鸭子类型锁两条 finding 归因旧基线（ec0864d7 同样复现，ROOT-SETTLE-COMPARISON.json），不是本次新终态的缺陷，不阻断。** 依据：(1) settle 后 unknown 仍为 true，默认 `_load()` 仍抛 LEDGER_PENDING_OR_UNKNOWN_NOT_TERMINAL，打不开冒烟闸门（fail-closed）；(2) 冻结入口 aee69098 只调 `append_not_submitted()`，不调普通 append；(3) 用户 v3 原文对 settle 的要求是"不得用 settle fee=0 冒充"，是操作禁令，本流程遵守；收紧普通 settle / 锁对象校验属于范围外改码，按 T273 第 4 条与 v3 末条不顺便修，记为已知限制，留到下次资金代码改版再议。
+- **仍须补审**：同一非作者（luna xhigh）对最终 93 项（manifest e184cc5a、入口 aee69098、tests/test_t436_append_entrypoint.py、全量 122）补审，结论须单列"新入口 ACCEPT/REJECT"。补审时把上面归因写入 review，整体结论按"新增改动"判定。
+- **测试 TemporaryDirectory**：同意作者机械替换为保留式 mkdtemp 后重跑（产物不删），改后 manifest 终值再出，18 键以那一版为准。
+- **授权材料 PARTIAL**：用户已在 t2-liq 亲贴 v3 并选 A（T1I pane 只读核，ART 4e516e92d），草稿文件里的 [A/B] 占位不影响；独审已注明。
+- **T361 基线 provenance**：6462c807 与 4c2b5755 的差异请用 git log 查出来源后补一行说明；逐文件比对一级也已独立做过（只有声明变动的文件有差异），不阻断。
