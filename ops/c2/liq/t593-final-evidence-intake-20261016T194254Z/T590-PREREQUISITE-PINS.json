@@ -1,0 +1,21 @@
+{
+  "utc": "2026-10-16T19:37:14.350359+00:00",
+  "author_execution": {
+    "pid": 28205,
+    "returncode": 0,
+    "end_utc": "2026-10-16T19:37:10.305523+00:00",
+    "log_bytes": 5045973,
+    "exit_observed": true
+  },
+  "expected": {
+    "g2-live-shadow": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+    "SOURCE-MANIFEST.sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+    "SHA256SUMS": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd"
+  },
+  "actual": {
+    "g2-live-shadow": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1",
+    "SOURCE-MANIFEST.sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+    "SHA256SUMS": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd"
+  },
+  "pins_equal": true
+}

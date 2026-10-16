@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a1463d-261d-7ae0-99da-ec86aee7a6ee for thread 01a1461a-1d22-7ca1-ad45-218870ea4215.\n",
+  "stderr": "",
+  "message": "T1K正式REJECT T583方案e5dca215，不能据此改代码闸或新读：RH WETH是0x0bd7d308f8e1639fab988df18a8011f41eacad73而非Base420；300ms从真实构造mono算起含锁前RPC/异步准备，不能隐藏耗时，8s上限不代表实际RTT更不准删除锁内nonce快照。该旧方案不作实施依据。phase0 R2 T59171584当前只读审v4具体scope；T579其它代码接线继续，prod真假/金额状态scope超出仍拒，新64读未批。已选具体税研究锚source143原N90211074三纯V3/原final670c96f4/原minProfit36598387595494，原final0x有证，元数据 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t592-t583-rejected-proposal-and-route-anchor-20261016T194201Z/SELECTED-PURE-V3-ROUTE-143.json；token/pool/implementation现存代码原件需零RPC定位，不冒该历史点为当前实时资格。原e5错误原文/根拒 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t592-t583-rejected-proposal-and-route-anchor-20261016T194201Z。",
+  "delivered_confirmed": false
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/SOURCE-PROVENANCE.json",
+    "sha256": "5f1611339dcbb109c1d992792be8a876871a9ce40a1f8e037611319a383bc65c",
+    "expected": "5f1611339dcbb109c1d992792be8a876871a9ce40a1f8e037611319a383bc65c",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/counterexamples/counterexamples_output.json",
+    "sha256": "a1a58c8f5e20f5fda63e1597dfe7cce36ed574b4a8b1c396b4e6ef2430d289c3",
+    "expected": "a1a58c8f5e20f5fda63e1597dfe7cce36ed574b4a8b1c396b4e6ef2430d289c3",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/counterexamples/test_tax_gate_counterexamples.py",
+    "sha256": "deb23219f5981594aeddec2de21aafc9d0245fcf2466941f0194574594505f26",
+    "expected": "deb23219f5981594aeddec2de21aafc9d0245fcf2466941f0194574594505f26",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/reports/CANDIDATE-TAX-QUALIFICATION-PROPOSAL.md",
+    "sha256": "e5dca21566fe8f8174cfd4b4396e700b1cba1cbdc439ed06f7415a4eea694ba9",
+    "expected": "e5dca21566fe8f8174cfd4b4396e700b1cba1cbdc439ed06f7415a4eea694ba9",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/reports/GAPS-AND-DISCREPANCIES.md",
+    "sha256": "8a67109c5822b97038100bcdbee465fd4d08255f197b8f0b1f33d7a0f0f86fa6",
+    "expected": "8a67109c5822b97038100bcdbee465fd4d08255f197b8f0b1f33d7a0f0f86fa6",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/reports/PREDICATE-AUDIT-MATRIX.md",
+    "sha256": "a3b8d72ad512e0a86ae1a26dc4d8f775008383afe89d3d025fd28d8d0e6a6a4b",
+    "expected": "a3b8d72ad512e0a86ae1a26dc4d8f775008383afe89d3d025fd28d8d0e6a6a4b",
+    "match": true
+  },
+  {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z/reports/T579-INTERFACE-CONSTRAINTS.md",
+    "sha256": "4f40c58a9c2d6d6d1e657e12d761914f9391d0504fa61aa8a87e1e3e82245296",
+    "expected": "4f40c58a9c2d6d6d1e657e12d761914f9391d0504fa61aa8a87e1e3e82245296",
+    "match": true
+  }
+]

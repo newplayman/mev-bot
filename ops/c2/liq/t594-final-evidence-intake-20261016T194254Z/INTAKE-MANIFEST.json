@@ -1,0 +1,62 @@
+[
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/review.json",
+    "copy": "review.json",
+    "sha256": "973252a3b2a830020b98c95c8f4fe1614591a1f75699c27fa5fb6b18d5a7ef83",
+    "bytes": 6302
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/reports/REPORT-T586.md",
+    "copy": "reports/REPORT-T586.md",
+    "sha256": "1eea384acd3847cf1c3b29d89e7fe630aa79659a54d73864bb9c9a1a2e0f24a8",
+    "bytes": 19184
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/scripts/independent_audit_t586.py",
+    "copy": "scripts/independent_audit_t586.py",
+    "sha256": "c6ae78c2cd3df5a27d1db5476fcab1ddf8bf958f127e37c9f7f336ec7308ee8e",
+    "bytes": 19899
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/scripts/test_negative_cases.py",
+    "copy": "scripts/test_negative_cases.py",
+    "sha256": "7f12dff8538c3d7ce39a5484d5342abf291926759cb07a7df297b13dec6954b0",
+    "bytes": 14117
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/reports/calldata_14_sha_verification.json",
+    "copy": "reports/calldata_14_sha_verification.json",
+    "sha256": "6e6aebc3e55e08c6310dfceeaa5df2342afa6e7229f59a753f189264556873ac",
+    "bytes": 13059
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/reports/accounting_carry_summary.json",
+    "copy": "reports/accounting_carry_summary.json",
+    "sha256": "9e49c4b2a14949f319343752540bc5c16df34e75a1ec7c8f86f269c5f185e4b8",
+    "bytes": 893
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/logs/audit_independent.stdout",
+    "copy": "logs/audit_independent.stdout",
+    "sha256": "ee9252cf52ae643d229d11d7902031ab3539d50d45359d7457c8b7636ae2bb54",
+    "bytes": 1892
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/logs/audit_independent.rc",
+    "copy": "logs/audit_independent.rc",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/logs/negative_tests.stdout",
+    "copy": "logs/negative_tests.stdout",
+    "sha256": "37f642f549ae5b4eeca86075f2a37bebe5fec63fc1267194d5ead0bb0faaeb79",
+    "bytes": 2347
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t586-final20-call-independent-20261016T192434Z/evidence-t586-20261016T192434Z/logs/negative_tests.rc",
+    "copy": "logs/negative_tests.rc",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  }
+]

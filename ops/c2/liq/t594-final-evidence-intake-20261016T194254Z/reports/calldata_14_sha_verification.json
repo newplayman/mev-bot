@@ -1,0 +1,310 @@
+[
+  {
+    "source_line": 130,
+    "block_num": 90199811,
+    "raw_calldata_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+    "population_would_send_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+    "target_expected_calldata_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+    "replay_calldata_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 14373384492287,
+      "is_min_profit_1": false,
+      "amount_in_wei": 30564933383054974,
+      "deadline": 1792166046,
+      "max_block": 90199819
+    },
+    "rpc_ref": {
+      "id": 6139,
+      "req_sha256": "154047285f16db5cb433c0f48a03f4add51d56674ddc0b503a2feaadb6a822b2",
+      "resp_sha256": "ad63be8caeed0f59a7d4529f4acfcbd201938883f0baf53cce78bd338a2f14bc",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 131,
+    "block_num": 90199860,
+    "raw_calldata_sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+    "population_would_send_sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+    "target_expected_calldata_sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+    "replay_calldata_sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 23965914524855,
+      "is_min_profit_1": false,
+      "amount_in_wei": 8407771452681110,
+      "deadline": 1792166051,
+      "max_block": 90199868
+    },
+    "rpc_ref": {
+      "id": 6150,
+      "req_sha256": "f5254bf7dfb9615cad74757a6a86dad2585e80e5e44cf72100e6a6c2f0765081",
+      "resp_sha256": "e56d1ba44039ff3fae07d7c2ddc2d80e2c2318b6836a968fabf5804ec0b05968",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 132,
+    "block_num": 90200664,
+    "raw_calldata_sha256": "80fe1773b46a11a4732983f6f109c4502fce26eb571c766f8abb99615e7ac9ba",
+    "population_would_send_sha256": "80fe1773b46a11a4732983f6f109c4502fce26eb571c766f8abb99615e7ac9ba",
+    "target_expected_calldata_sha256": "80fe1773b46a11a4732983f6f109c4502fce26eb571c766f8abb99615e7ac9ba",
+    "replay_calldata_sha256": "80fe1773b46a11a4732983f6f109c4502fce26eb571c766f8abb99615e7ac9ba",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 24094827897232,
+      "is_min_profit_1": false,
+      "amount_in_wei": 20000000000000000,
+      "deadline": 1792166132,
+      "max_block": 90200672
+    },
+    "rpc_ref": {
+      "id": 6161,
+      "req_sha256": "0ae3fc11de0f0eabcfd052ad6e1debbca759e42c2eb6b24d2365c45d37208adf",
+      "resp_sha256": "0b70347eabcab5e27b8ab86f76bdef48cfa5b5e589070f665efa2afc92130be9",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 133,
+    "block_num": 90204499,
+    "raw_calldata_sha256": "71c21f88fa78fe92bef4faad31b716ba04e191fc95de59d847307b7e8c86c54b",
+    "population_would_send_sha256": "71c21f88fa78fe92bef4faad31b716ba04e191fc95de59d847307b7e8c86c54b",
+    "target_expected_calldata_sha256": "71c21f88fa78fe92bef4faad31b716ba04e191fc95de59d847307b7e8c86c54b",
+    "replay_calldata_sha256": "71c21f88fa78fe92bef4faad31b716ba04e191fc95de59d847307b7e8c86c54b",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 15341208789898,
+      "is_min_profit_1": false,
+      "amount_in_wei": 36127195178776123,
+      "deadline": 1792166517,
+      "max_block": 90204507
+    },
+    "rpc_ref": {
+      "id": 6172,
+      "req_sha256": "e0c8b7f58a200faafb1abc1872acdf6b26038037f58b7e6714970cf9de3cfe26",
+      "resp_sha256": "08f714616eb46bf9065d4081aa4d6b5b6a2e012ffd1f12f1aab90ec2443cb799",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 134,
+    "block_num": 90204537,
+    "raw_calldata_sha256": "83bf94610580b7372da1a058b6f600fb017184bbf2cf0f7c0f92b8d6112b5d69",
+    "population_would_send_sha256": "83bf94610580b7372da1a058b6f600fb017184bbf2cf0f7c0f92b8d6112b5d69",
+    "target_expected_calldata_sha256": "83bf94610580b7372da1a058b6f600fb017184bbf2cf0f7c0f92b8d6112b5d69",
+    "replay_calldata_sha256": "83bf94610580b7372da1a058b6f600fb017184bbf2cf0f7c0f92b8d6112b5d69",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 15659069074160,
+      "is_min_profit_1": false,
+      "amount_in_wei": 32139951477105306,
+      "deadline": 1792166521,
+      "max_block": 90204545
+    },
+    "rpc_ref": {
+      "id": 6183,
+      "req_sha256": "15b4706b84bb5d7910b5ba72c48896e2763570cb8ac95369d4b8e58ba118d18b",
+      "resp_sha256": "d13959c7115fee35b47548d04a6a94062a5928a74621bbe1edbd5af50a3e2755",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 135,
+    "block_num": 90206005,
+    "raw_calldata_sha256": "81a2c71f20a2ecac2bb779454351934383104a89af3ca4e6c2f6b90f22720155",
+    "population_would_send_sha256": "81a2c71f20a2ecac2bb779454351934383104a89af3ca4e6c2f6b90f22720155",
+    "target_expected_calldata_sha256": "81a2c71f20a2ecac2bb779454351934383104a89af3ca4e6c2f6b90f22720155",
+    "replay_calldata_sha256": "81a2c71f20a2ecac2bb779454351934383104a89af3ca4e6c2f6b90f22720155",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 36410040811826,
+      "is_min_profit_1": false,
+      "amount_in_wei": 12072401799379465,
+      "deadline": 1792166670,
+      "max_block": 90206013
+    },
+    "rpc_ref": {
+      "id": 6194,
+      "req_sha256": "b1aed95aca0af57f57a803597601a891387449b15858e7bdd0907cdbc4e250d9",
+      "resp_sha256": "dc6317b0ac2fed36fcf5368349f7bdaf48434a086afb96a60ded13b1daa64e43",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 136,
+    "block_num": 90206007,
+    "raw_calldata_sha256": "35a369d11ab31bf2b72dff23552ec55f44e3993d648b5b5226466e09e4acb9d3",
+    "population_would_send_sha256": "35a369d11ab31bf2b72dff23552ec55f44e3993d648b5b5226466e09e4acb9d3",
+    "target_expected_calldata_sha256": "35a369d11ab31bf2b72dff23552ec55f44e3993d648b5b5226466e09e4acb9d3",
+    "replay_calldata_sha256": "35a369d11ab31bf2b72dff23552ec55f44e3993d648b5b5226466e09e4acb9d3",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 29052919815374,
+      "is_min_profit_1": false,
+      "amount_in_wei": 9438266163000652,
+      "deadline": 1792166670,
+      "max_block": 90206015
+    },
+    "rpc_ref": {
+      "id": 6205,
+      "req_sha256": "29a492eb5a0225dc43b442bae42c0c947a2114cf8a6385ddc696868d4a20c85f",
+      "resp_sha256": "9948e66ec1c74dbc8e05a03d43946d9718ca6b35e28cd1035a4548aabb221cf8",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 137,
+    "block_num": 90206458,
+    "raw_calldata_sha256": "1691e178078f733cf74aa97e56e31ddae3ea6103bb34626461fc9297d048518c",
+    "population_would_send_sha256": "1691e178078f733cf74aa97e56e31ddae3ea6103bb34626461fc9297d048518c",
+    "target_expected_calldata_sha256": "1691e178078f733cf74aa97e56e31ddae3ea6103bb34626461fc9297d048518c",
+    "replay_calldata_sha256": "1691e178078f733cf74aa97e56e31ddae3ea6103bb34626461fc9297d048518c",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 39648729801451,
+      "is_min_profit_1": false,
+      "amount_in_wei": 30187611429912067,
+      "deadline": 1792166716,
+      "max_block": 90206466
+    },
+    "rpc_ref": {
+      "id": 6216,
+      "req_sha256": "3371639818372167c04946a6591fdd87ef8d0e848eaa54e42a0e6f9c1e4e7d58",
+      "resp_sha256": "2737f5584206035eb647836009821027a3eff20f17b8b982c55516bc6882f0a8",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 138,
+    "block_num": 90206599,
+    "raw_calldata_sha256": "06855666f7462889c4c41298543b50eb1325b50310bfded861d42be540f33e3c",
+    "population_would_send_sha256": "06855666f7462889c4c41298543b50eb1325b50310bfded861d42be540f33e3c",
+    "target_expected_calldata_sha256": "06855666f7462889c4c41298543b50eb1325b50310bfded861d42be540f33e3c",
+    "replay_calldata_sha256": "06855666f7462889c4c41298543b50eb1325b50310bfded861d42be540f33e3c",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 34578111921729,
+      "is_min_profit_1": false,
+      "amount_in_wei": 8615756092604342,
+      "deadline": 1792166730,
+      "max_block": 90206607
+    },
+    "rpc_ref": {
+      "id": 6227,
+      "req_sha256": "b5836c1c4483e3ffb2335def834bea4034e0bb2d1f120cb1c91af27a5c35da80",
+      "resp_sha256": "f177a43159ee41105f3e56cb74dc912390f0a82b51d1dd0043cc7c1dfb1aeae3",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 139,
+    "block_num": 90208617,
+    "raw_calldata_sha256": "1aa418ba49e79c56eb67cba69adb85c4f1e3ae8c1f8d8e18f4b09240de07dee5",
+    "population_would_send_sha256": "1aa418ba49e79c56eb67cba69adb85c4f1e3ae8c1f8d8e18f4b09240de07dee5",
+    "target_expected_calldata_sha256": "1aa418ba49e79c56eb67cba69adb85c4f1e3ae8c1f8d8e18f4b09240de07dee5",
+    "replay_calldata_sha256": "1aa418ba49e79c56eb67cba69adb85c4f1e3ae8c1f8d8e18f4b09240de07dee5",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 11878108187015,
+      "is_min_profit_1": false,
+      "amount_in_wei": 9753693084886911,
+      "deadline": 1792166934,
+      "max_block": 90208625
+    },
+    "rpc_ref": {
+      "id": 6238,
+      "req_sha256": "54cb7907622d908824966ffa3661a03ec281b6a917c5a5dba1c42de1e8878c20",
+      "resp_sha256": "b8b457f7d3e2c3d36e0073967fae17b3e98099d86b462ca939af188e97bbfcc9",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 140,
+    "block_num": 90210245,
+    "raw_calldata_sha256": "41b28573d7299ff85f32bce67f56cbdb27c4bc752199727856d7ce1933ac7868",
+    "population_would_send_sha256": "41b28573d7299ff85f32bce67f56cbdb27c4bc752199727856d7ce1933ac7868",
+    "target_expected_calldata_sha256": "41b28573d7299ff85f32bce67f56cbdb27c4bc752199727856d7ce1933ac7868",
+    "replay_calldata_sha256": "41b28573d7299ff85f32bce67f56cbdb27c4bc752199727856d7ce1933ac7868",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 22768483030652,
+      "is_min_profit_1": false,
+      "amount_in_wei": 11470323467388808,
+      "deadline": 1792167096,
+      "max_block": 90210253
+    },
+    "rpc_ref": {
+      "id": 6249,
+      "req_sha256": "d95f56440002e5ae8f39b90bbeec7a445540bfa5226b32cd64e8822ef9a4a56d",
+      "resp_sha256": "492016a6edc2dcbc4f8e8b78523b4ced18bb63a451788e2c81172da17fef7038",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 141,
+    "block_num": 90210248,
+    "raw_calldata_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "population_would_send_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "target_expected_calldata_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "replay_calldata_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 18157001637099,
+      "is_min_profit_1": false,
+      "amount_in_wei": 6044211930226276,
+      "deadline": 1792167097,
+      "max_block": 90210256
+    },
+    "rpc_ref": {
+      "id": 6260,
+      "req_sha256": "b5b7262807e4b8ed7acf43ca487f2da2eb2e6cfe468e96fcca36438807c9efc5",
+      "resp_sha256": "790f0d9ef1cb946efd81c567d3112a4f57ba7bcaa84e9d4b033535a7881f0e81",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 142,
+    "block_num": 90210253,
+    "raw_calldata_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "population_would_send_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "target_expected_calldata_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "replay_calldata_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 54164712871675,
+      "is_min_profit_1": false,
+      "amount_in_wei": 20000000000000000,
+      "deadline": 1792167097,
+      "max_block": 90210261
+    },
+    "rpc_ref": {
+      "id": 6271,
+      "req_sha256": "c7e2eb0be05449f5660f34d3d80a5991219e6642ede754ca474c78ced8a29a86",
+      "resp_sha256": "01b4aaf047b2aa3dd3db84a68b80ed248fa93adeb78e9489830908976236dc5e",
+      "result": "0x"
+    }
+  },
+  {
+    "source_line": 143,
+    "block_num": 90211074,
+    "raw_calldata_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "population_would_send_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "target_expected_calldata_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "replay_calldata_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "sha_all_match": true,
+    "decoded_params": {
+      "min_profit_wei": 36598387595494,
+      "is_min_profit_1": false,
+      "amount_in_wei": 39423525578521739,
+      "deadline": 1792167181,
+      "max_block": 90211082
+    },
+    "rpc_ref": {
+      "id": 6282,
+      "req_sha256": "437feb1b8b28f38cde426f0c2bbf3de5e8b4b19f1d47b4aba33b5220760faeb0",
+      "resp_sha256": "a1c9c626eb8ceafde7636ff2c1acd8521e593050dd5b604ecce9ab711e752374",
+      "result": "0x"
+    }
+  }
+]

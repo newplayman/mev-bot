@@ -1,0 +1,40 @@
+{
+  "schema": "tax-phase0-route-anchor-v1",
+  "source_line": 143,
+  "state_N": 90211074,
+  "block_hash": "0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895",
+  "original_final_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+  "original_min_profit_wei": "36598387595494",
+  "legs": [
+    {
+      "fee_pips": 100,
+      "pool_addr": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "token_out": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "venue": "V3",
+      "zero_for_one": true
+    },
+    {
+      "fee_pips": 2500,
+      "pool_addr": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "token_in": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "token_out": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "venue": "V3",
+      "zero_for_one": true
+    },
+    {
+      "fee_pips": 3000,
+      "pool_addr": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "token_in": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "venue": "V3",
+      "zero_for_one": false
+    }
+  ],
+  "quote_token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+  "raw_final_call_proof": "ops/c2/liq/t585-t578-original-final-two-raw-probes-20261016T191913Z/ROOT-TWO-FINAL-RAW-PROBES.json",
+  "original_final_call_result": "0x",
+  "selection_scope": "已BOUND+原final历史call成功+纯V3闭WETH，作为税谓词研究的具体路线锚；不是实时资金候选通过/生产税许可",
+  "existing_code_and_proxy_raw_status": "待T591仅零RPC定位原件；本级未取得所有token/pool/implementation同N代码，不猜hash或证明scope",
+  "machine_scope_not_granted": true
+}

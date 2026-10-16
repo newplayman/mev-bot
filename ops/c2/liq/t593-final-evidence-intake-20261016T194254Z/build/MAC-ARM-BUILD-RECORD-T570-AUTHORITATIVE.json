@@ -1,0 +1,63 @@
+{
+  "baseline_source_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+  "binary": {
+    "format": "ELF aarch64 statically linked stripped",
+    "path": "mac-arm/package-final/g2-live-shadow",
+    "sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1"
+  },
+  "build_script": {
+    "path": "mac-arm/build-t570.sh",
+    "sha256": "4362100d7e5508779210a8b2dba331358ce8fc0b682e7b331c6c6dd474d41c52"
+  },
+  "command": "cargo -Z build-std=std,panic_abort build --release --locked --offline -j2 --target aarch64-unknown-linux-musl --bin g2-live-shadow",
+  "controls": {
+    "CARGO_HOME": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-v31-universe-20261016T0355Z/cargo-home (existing, not copied)",
+    "CARGO_TARGET_DIR": "/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target (shared, reused)",
+    "RUSTC_BOOTSTRAP": "1",
+    "TMPDIR": "mac-arm/tmp",
+    "jobs": 2,
+    "linker": "existing R044A r040-zig-linker.sh + zig-cc.sh + zig-ar.sh",
+    "nice": 10,
+    "offline": true,
+    "panic": "abort"
+  },
+  "external_volume_available_after_build": "336GiB",
+  "host": "Mac mini Darwin arm64; external volume only",
+  "output_source_manifest_sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+  "package_check_rc": 0,
+  "package_sha256s_sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd",
+  "primitive_pins": {
+    "rh_preexec/Cargo.lock": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140",
+    "rh_preexec/Cargo.toml": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf",
+    "rh_preexec/src/g2_calldata.rs": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca",
+    "rh_preexec/src/g2_stage_a_runtime.rs": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14"
+  },
+  "record_note": "Authoritative corrected record. The earlier MAC-ARM-BUILD-RECORD-T570.json contains a transcription typo in zig_cc_sha256; the observed wrapper hash is the value recorded here.",
+  "release_stdout": {
+    "path": "logs/mac-arm-build.stdout",
+    "rc": 0,
+    "rc_path": "logs/mac-arm-build.rc",
+    "sha256": "886911cf00eca822be6afb22d4c120a1bc7f8e818e05a5500f5ab78159e6950b"
+  },
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z",
+  "shared_target_size_observed": "45G",
+  "source_delta": {
+    "added": 0,
+    "modified": 2,
+    "removed": 0,
+    "unchanged": 256
+  },
+  "source_entries": 258,
+  "task": "T570",
+  "toolchain": {
+    "cargo": "1.93.0 (Homebrew)",
+    "cargo_sha256": "4d380ffb3c87456f132fb52a50f11880553e7aa8968fd5c4daf396a9a4a5c984",
+    "r040_linker_sha256": "786306d1eaaf49154ec8f102e5ce2596d3e047f73a53f15bcdcd171050f2532c",
+    "rustc": "1.93.0 (Homebrew)",
+    "rustc_sha256": "71703972d3f93e4325cd4b69f873b770f2ec3c62033f7d4b4988870c05e1fa7c",
+    "zig": "0.17.0",
+    "zig_ar_sha256": "1ab1be907d8c66536a0b973be6648593b4f884fe04f22b71d48b424cf6cfdc2e",
+    "zig_cc_sha256": "c0ef2dc0e1c005f96b8272cab96e342edfa76684676f68caf308d1fd0015628e",
+    "zig_sha256": "9fb480d3398506f5e2bef77f175766a8de0ee191dbdfbfb0c117a1150f141c91"
+  }
+}

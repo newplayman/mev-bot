@@ -1,0 +1,1 @@
+T583方案e5dca215明确REJECT_PROPOSAL_AS_WRITTEN，不准据此新读或改闸：§2用了Base WETH0x420…0006，RH冻结WETH是0x0bd7d308f8e1639fab988df18a8011f41eacad73；§4“异步完成不计300ms锁内预算”违背构造mono→签前全耗时，锁前RPC/准备也计；8s上限不等实际RTT，不能据此断言唯一架构或删锁内nonce快照。保留原案另出纠偏。下一步先0RPC从已BOUND原final成功且纯V3的候选挑一条可用路线，定位真实token/池code及代理实现原证，评估精确可复用scope；或给不隐藏任何时间、可观测逐腿真实余额的同候选方案。不能泛化历史点/只Transfer日志/只净额猜零税，T579其它接线继续。

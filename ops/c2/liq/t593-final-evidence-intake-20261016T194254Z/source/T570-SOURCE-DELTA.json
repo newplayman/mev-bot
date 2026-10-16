@@ -1,0 +1,19 @@
+{
+  "added": [],
+  "baseline_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+  "entries": 258,
+  "modified": [
+    {
+      "new_sha256": "1c8eeffff64e865a33f05612f9885ad1fa99548eb2111176b921329f0e4b948a",
+      "old_sha256": "6e3f5468b716977673d9585b44489501cd2f2e2507cf5a2d1c506dd58bdbaec3",
+      "path": "./rh_preexec/src/bin/g2_live_shadow.rs"
+    },
+    {
+      "new_sha256": "95b0b447eacb30e0d1a51da179fc6d7de291b5eb7e5d71bc9062460140356b0c",
+      "old_sha256": "a1912501299178c5c2e90218dd7983e39a3c7ab3a22b1848f8cd5c2e8766017d",
+      "path": "./rh_preexec/src/g2_contract.rs"
+    }
+  ],
+  "removed": [],
+  "unchanged_count": 256
+}

@@ -1,0 +1,102 @@
+{
+  "verdict": "ACCEPT",
+  "review_timestamp": "2026-10-17T03:35:00+08:00",
+  "review_task": "T586 T578原final固定20补证非作者独立实物审",
+  "role_and_scope": {
+    "role": "C3 Independent Data Integrity Reviewer (Non-Author)",
+    "scope": "C3 独立离线数据真实性实物审查；核验 T578 新 final 证据原件、固定 20 条分母、14 条成功项原 final calldata 全字节与只读 eth_call 无 error 且 result 0x、原 N 身份 runtime/blockhash、会计 carry 从 6128/5505 续至 6282/5659、76 全 Ohio head refs、8 组对抗性负例拦截；不包含生产启停、资金放行或实现收益审核，下游角色不构成本审拒收理由"
+  },
+  "c3_ruling_compliance": {
+    "rule_statement": "固定 20 中 >= 14 条原 final 完整字节实 eth_call 无 error 且 result 0x，其余 6 明确 UNKNOWN 仍留分母；无全 20 成功或整批 rc0 要求；原 CD0 诊断 14 条不得计入 final 成功",
+    "threshold": 14,
+    "achieved_verified_success": 14,
+    "unknown_count": 6,
+    "fixed_denominator": 20,
+    "threshold_satisfied": true
+  },
+  "t576_defect_correction_recorded": {
+    "historical_defect": "旧 T576 审查中误将 T569 的 minProfit=1 CD0 诊断（诊断用例）冒充为 C3 成功项并予以 ACCEPT",
+    "correction_status": "T582 已纠偏。本审 T586 绝不重复该缺陷：严格要求必须是原 final calldata（未改动 minProfit，解 hex 逐字节与 would_send 及 expected_sha 一致，decode minProfit 绝对非 1）的真实 eth_call 响应"
+  },
+  "denominator_and_provenance": {
+    "frozen_population_sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+    "prompt_typo_string": "709eb8005a51452dc3c9ec106f13e9b448bb835df81a419f6bc7748e6b593d33",
+    "prompt_typo_reconciliation": "核实原物理文件 SHA 与既有冻结源一致，source 130..149，不按错拼字面值重选人口",
+    "frozen_targets_sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+    "frozen_replay_results_sha256": "9d72ada20604869c88bf6845817bf1ca68a099993d534ed41ea86794205f921a",
+    "t578_archive_tar_sha256": "bdde1d703aa47d7a709c8923ac75a3c5457e507d92dc8f3012cff2742c7c7c28",
+    "source_lines_range": "130..149",
+    "exact_count": 20,
+    "duplicates_detected": false
+  },
+  "success_items_audit_summary": {
+    "verified_source_lines": [130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143],
+    "count": 14,
+    "verified_points": {
+      "calldata_full_byte_exactness": "逐 14 份真实 request.params[0].data 解 hex 算 SHA256，100% 严格等于 would_send.calldata_sha256 与 expected_calldata_sha256，且逐字节等于 replay.calldata_hex",
+      "decoded_min_profit_verification": "全部 14 条 decode min_profit 严格等于 TARGETS min_profit，且均 > 1，无 CD0 minProfit=1 混入",
+      "rpc_method_and_params": "method 为 eth_call，params 长度正好为 2（无 stateOverride 或第三参数）",
+      "owner_and_target_binding": "from 为真实 owner 0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a，to 为真实部署合约 0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe，value 为 0x0",
+      "block_tag_n": "tag 为原块高 hex(block_N)，绝无 latest/pending/N-1 偏离",
+      "eth_call_result_zero_x": "全部 14 条 eth_call 真实返回 0x，无 error 字段",
+      "no_sample_duplication": "14 条成功项唯一对应 source 130..143，无重复计数"
+    }
+  },
+  "unknown_items_audit_summary": {
+    "unknown_source_lines": [144, 145, 146, 147, 148, 149],
+    "count": 6,
+    "status": "UNKNOWN_NOT_ATTEMPTED",
+    "cause": "达到 C3 门槛 >= 14/20 后主动按授权停在安全点，保留在分母 20 中，未伪造任何 RPC 请求"
+  },
+  "n_identity_audit_summary": {
+    "runtime_code_bytes": 14231,
+    "runtime_code_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "runtime_type": "真实部署合约，非 override，非空 EOA",
+    "block_hashes_verified": "14 组 getBlockByNumber 原始响应的 blockhash 与原件 100% 吻合",
+    "state_semantics": "N 末态语义成立"
+  },
+  "accounting_and_budget_audit": {
+    "total_accounting_rows": 5579,
+    "carry_start": {"cumulative_rpc": 6128, "seq": 5505, "cumulative_bytes": 3448722},
+    "carry_end": {"cumulative_rpc": 6282, "seq": 5659, "cumulative_bytes": 3571161},
+    "new_rpc_count": 154,
+    "new_failures": 0,
+    "old_transport_errors_preserved": [82, 83],
+    "seq_81_carry_anchor_preserved": true,
+    "ohio_head_refs_total": 76,
+    "ohio_head_refs_new": 28,
+    "limits_compliance": {
+      "budget_25k": "6282 <= 25000 (PASSED)",
+      "payload_256mb": "3571161 <= 268435456 (PASSED)",
+      "rate_10rps": "<= 10 rps (PASSED)",
+      "routes": "历史与 final 仅限家庭 192.168.3.111:8547，Ohio 仅限 MacSSH eth_blockNumber"
+    }
+  },
+  "process_and_concurrency_audit": {
+    "controller_pid": 53555,
+    "runner_pid": 1985455,
+    "old_scope_status": "inactive / dead",
+    "concurrent_writer_detected": false
+  },
+  "negative_tests_audit": {
+    "test_suite": "evidence-t586-20261016T192434Z/scripts/test_negative_cases.py",
+    "cases_count": 8,
+    "all_passed": true,
+    "exit_code": 0,
+    "network_blocked": true
+  },
+  "artifacts_manifest": {
+    "audit_script": "evidence-t586-20261016T192434Z/scripts/independent_audit_t586.py",
+    "negative_tests_script": "evidence-t586-20261016T192434Z/scripts/test_negative_cases.py",
+    "report_md": "evidence-t586-20261016T192434Z/reports/REPORT-T586.md",
+    "table_csv": "evidence-t586-20261016T192434Z/reports/population_20_final_call_table.csv",
+    "calldata_json": "evidence-t586-20261016T192434Z/reports/calldata_14_sha_verification.json",
+    "identity_json": "evidence-t586-20261016T192434Z/reports/n_identity_manifest.json",
+    "accounting_json": "evidence-t586-20261016T192434Z/reports/accounting_carry_summary.json",
+    "raw_manifest": "evidence-t586-20261016T192434Z/reports/raw_rpc_manifest.json",
+    "audit_stdout": "evidence-t586-20261016T192434Z/logs/audit_independent.stdout",
+    "audit_rc": "evidence-t586-20261016T192434Z/logs/audit_independent.rc",
+    "negative_stdout": "evidence-t586-20261016T192434Z/logs/negative_tests.stdout",
+    "negative_rc": "evidence-t586-20261016T192434Z/logs/negative_tests.rc"
+  }
+}

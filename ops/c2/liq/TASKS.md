@@ -2873,3 +2873,34 @@ ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t57
 controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t590-t570-nodestate-final-audit-20261016T193258Z
 
 仅待原作者T570执行结束rc0且已取三包pin保持同(二进制8b4ee027/源清单019c5ba2/sums947ab63e)才自动派同一agy2 high第1次，释放作者一槽后用原槽，最多4。若源包变或未正常交付只报前置不齐，不审旧版本/不凭守护退出收。重点实际NODESTATE/FULLEXEC0全36字段与journal、drop3UNKNOWN候选0、原verifier误计口径、原字面0\n、ARM/source+构建原件；不重跑旧CLI/扩队列、不改搜索。完成后仍需一级/实机预检/重启许可。0生产启停/签发。
+
+
+[ESCALATE] T591 phase0定向同档R2实际agy2 high PID71584，第2次。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T591-T583-TAX-PHASE0-DIRECTED-R2-ZERO-RPC-20261016T193812Z.md
+SHA256 8545631dd6fc1745217613c3522f93737c4d143a8b7fcfb7bc969fddb228be54
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t591-tax-phase0-directed-r2-20261016T193812Z/evidence-t591-20261016T193812Z
+前次T583不达标根因与T592原件同：旧谓词/helper/错WETH/错误异步时间。R2限定当前v4真实调用/候选scope/精准JSON与可观测余额/构造mono起全300ms，0RPC/0代码修改/0资金操作。
+
+
+[ESCALATE] T592 T583七原件SHA核同，原方案按T1K REJECT_PROPOSAL_AS_WRITTEN，不据其采税/改闸。
+
+证据 ops/c2/liq/t592-t583-rejected-proposal-and-route-anchor-20261016T194201Z。原e5dca215保留；Base WETH误用/异步剔除300ms/把8s超时当实际RTT并断言唯一架构均拒采；复制helper不称实际生产路径绕过、旧T566表不概括当前v4。
+
+选具体历史税scope研究锚：source143，N90211074，纯V3三腿WETH→5fc5360d…→aa07a0e9…→WETH，原final670c96f4/原minProfit36598387595494，原owner/EXEC/N的实际eth_call0x已根核、C3一级DATA_ONLY已收。不改原字节，也不称该记录当下可发送/实时税资格齐。token/pool代码/代理原证待T591仅本地定位，缺失就列，不猜codehash。R2工作树新增事实文件供其消费，不冒已读。
+
+T591同档R2 actual71584/spec8545631d已实际在途；只当前v4(scope表)+可观察同候选归因+完整300ms，不新64读/全138线。再不达标按v3升档，不第三次agy。
+
+
+[ESCALATE] T593 T570最终交付已收物，T590非作者已实际agy2 high PID70983。
+
+证据 ops/c2/liq/t593-final-evidence-intake-20261016T194254Z；原作者28205 exit0。源258清单019c5ba2、ARM8b4ee027/sums947ab63e与守护预置三pin全同；原最终326证据manifest a0cc8769已保全，root此处不冒全326重算。作者报告仅2源变化/256不变、原16tests/105矩阵/36ND真实CLI已附原件引用，source/ARM/实际分支由T590实审。
+
+T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t590-t570-nodestate-final-audit-20261016T193258Z/evidence-t590-20261016T193258Z，actual 70983，19:37:14Z已起(非守护68127)。已清楚保留3UNKNOWN drop和原字面rc，C1无总drop0新闸。T570报告45GiB共享target超过40GiB通知线再次登记，既有已告警，不清理缓存。尚非非作者审通过/实机预检/重启许可，0生产动作。
+
+
+[DONE] T594 T586已起独审自然收档，C3数据仍以T588一级DATA_ONLY审定为准，不新增复核轮次。
+
+证据 ops/c2/liq/t594-final-evidence-intake-20261016T194254Z，非作者review SHA973252a3b2a830020b98c95c8f4fe1614591a1f75699c27fa5fb6b18d5a7ef83/verdict ACCEPT。根抽脚本:132–133直接req_data_bytes==冻结calldata且sha同，不是旧T576只长度/ref自校验。原8负例/审计stdout与rc均保全(未据文件大小推rc)，原全14byte/originalminProfit/N/identity/carry核验由review声明，本级之前T585仅两原件抽核，不冒全14再重算。
+
+作为T588数据审定附加角色证据归档，固定14原final成功+6UNKNOWN、旧CD0不计，6282carry不增；0新RPC、不再收尾采集/为20成功续跑，不当资金/生产税许可。不能替代T579整包A审/readonly/一级首批终审。

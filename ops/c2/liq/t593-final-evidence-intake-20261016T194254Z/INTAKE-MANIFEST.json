@@ -1,0 +1,43 @@
+[
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/T570-EVIDENCE-MANIFEST.sha256",
+    "copy": "T570-EVIDENCE-MANIFEST.sha256",
+    "sha256": "a0cc87692f74e4a56974db6b2c30b76de507101a94b178bdc9dcbd5ff034fc93",
+    "bytes": 37580
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/source/source-manifest-t570.sha256",
+    "copy": "source/source-manifest-t570.sha256",
+    "sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306",
+    "bytes": 26830
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/source/T570-SOURCE-DELTA.json",
+    "copy": "source/T570-SOURCE-DELTA.json",
+    "sha256": "52e0f40f25356f4fc353406bdcdf67046874a54854e1210d0432e08943df6a4f",
+    "bytes": 678
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/baseline/BASELINE-RECEIPT-T570.json",
+    "copy": "baseline/BASELINE-RECEIPT-T570.json",
+    "sha256": "f217ee139128cc1f41460613b7bc3b3d316e0ae3d74b1530303aaa02a82534e6",
+    "bytes": 4123
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/build/MAC-ARM-BUILD-RECORD-T570-AUTHORITATIVE.json",
+    "copy": "build/MAC-ARM-BUILD-RECORD-T570-AUTHORITATIVE.json",
+    "sha256": "039e74b88a68ab2872f40ae5b8d57fa12faaf3a94b42f0a5e9cf593fa89506a9",
+    "bytes": 3242
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/mac-arm/package-final/SHA256SUMS",
+    "copy": "mac-arm/package-final/SHA256SUMS",
+    "sha256": "947ab63e945cb8aaf776efa9590eff0c39a157f67e5bfaca41ea779c585c40fd",
+    "bytes": 170
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/ops/t2/cliq/REPORT-T570.md",
+    "copy": "REPORT-T570.original.md",
+    "sha256": "5fbf9a2458ceb14c7b256de3e15ac100006c880641c882bdaac8cae31f4b4de8"
+  }
+]

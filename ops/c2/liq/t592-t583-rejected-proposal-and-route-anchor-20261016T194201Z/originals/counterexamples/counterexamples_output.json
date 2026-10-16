@@ -1,0 +1,36 @@
+{
+  "counterexample_1_synthetic_bypass": {
+    "candidate_predicate_result": "PASS",
+    "candidate_checks": {
+      "intent_tax_state_equals_known_zero_tax": true,
+      "payload_state_equals_known_zero_tax": true,
+      "payload_covered_tokens_equals_expected": true
+    },
+    "safety_checks_missing_in_candidate": {
+      "has_token_codehash_verification": false,
+      "has_proxy_implementation_freeze": false,
+      "has_block_number_binding": false,
+      "has_amount_direction_binding": false,
+      "has_production_eligible_flag": false,
+      "has_proof_scope_verification": false,
+      "has_audited_source_signature": false
+    },
+    "vulnerability_summary": "Candidate tax predicate is a tautological string check on a local JSON file. Any token (including unverified proxies, honeypots, or fee-on-transfer tokens) will PASS the candidate tax gate as long as a synthetic JSON with matching tokens is supplied."
+  },
+  "counterexample_2_historical_scope_inadequacy": {
+    "observation_allowlist_source": {
+      "total_tokens": 138,
+      "zero_tax_observed_count": 121,
+      "production_eligible_true_count": 0,
+      "proofscope": "TRANSFER_SCREEN",
+      "allowlist_production_all_false": true
+    },
+    "t390_historical_source": {
+      "verdict": "ACCEPT_HISTORICAL_TWO_SAMPLES_ONLY",
+      "production_tax_gate": "BLOCKED_136_OF_139_UNTESTED",
+      "tokens_covered": 3,
+      "untested_tokens": 136
+    },
+    "conclusion": "Neither observation_allowlist.json (c6e5d317) nor T390 provides production zero-tax eligibility. observation_allowlist is strictly TRANSFER_SCREEN with production_eligible=false for all 138 tokens. T390 only accepted 2 historical swap samples covering 3 tokens at 2 discrete amounts/directions, with production_tax_gate='BLOCKED_136_OF_139_UNTESTED'."
+  }
+}

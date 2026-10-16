@@ -1,0 +1,65 @@
+{
+  "task": "T570",
+  "status": "PRE_CHANGE_BASELINE_VERIFIED_T551_SOURCE_AND_PACKAGE",
+  "authority": {
+    "t1k_review_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/T1K-T551-NODESTATE-BLOCKER.md",
+    "t1k_review_sha256": "e2c6a3f8d27ce0ccbcaded014d80137a25472ab094317f7cdcefa68785b41eac",
+    "user_scope": "Same-author, minimum NODESTATE_WOULD_SEND full unsigned event hookup; FULLEXEC=0; no production actions."
+  },
+  "frozen_t551_input": {
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z",
+    "source_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree",
+    "source_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source-manifest-t551.sha256",
+    "source_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+    "source_entries_verified": 258,
+    "source_verification": "shasum -a 256 -c; 258 OK, 0 failed",
+    "arm_package_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/package-final",
+    "arm_package_sha256s_sha256": "5258c79ffdbe3d7d5069b2f4b8cbcc8494fe6cb392f51d39537687ca13ec6936",
+    "arm_binary_sha256": "e1ca6f389b0829adde1213297de73f8293bd4e52c1ebc9ebfcb62a09a20b8de6",
+    "arm_package_verification": "SHA256SUMS entries g2-live-shadow and SOURCE-MANIFEST.sha256 both OK",
+    "source_delta_from_t535": {
+      "rh_preexec/src/g2_contract.rs": {
+        "before": "5b786f90420ef0d818527b093cff295e38ee07d61bacccb0dfe486056d0105bf",
+        "t551": "a1912501299178c5c2e90218dd7983e39a3c7ab3a22b1848f8cd5c2e8766017d"
+      },
+      "rh_preexec/src/bin/g2_live_shadow.rs": {
+        "before": "82e41a15b46b7af120417fb601abeeed251dd81d77b960a2c6c58ab949da4a95",
+        "t551": "6e3f5468b716977673d9585b44489501cd2f2e2507cf5a2d1c506dd58bdbaec3"
+      },
+      "rh_preexec/tests/fixtures/t551_public_golden.json": "a1d50dfd0bedad3d754e78c728ee7b444fc9b7b7183289087787c600038bdc29"
+    },
+    "unchanged_pins": {
+      "rh_preexec/src/g2_calldata.rs": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca",
+      "rh_preexec/src/g2_stage_a_runtime.rs": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+      "rh_preexec/Cargo.toml": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf",
+      "rh_preexec/Cargo.lock": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140"
+    }
+  },
+  "corrected_t544_provenance_reference": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t567-t551-final-material-intake-20261016T183540Z/T544-GOLDEN-PROVENANCE-CORRECTED.json",
+    "sha256": "890be073f3985f54d4b1887a9e8381c0bbf803bc875ee4b1e434e9f58bf54fd3",
+    "source_manifest_sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57",
+    "evidence_manifest_sha256": "1e1a49b45b26782920734a624272d067a9e11dbd80fbbba887f6aa67d7552fd8"
+  },
+  "prior_attempts_preserved": [
+    "T525 build-path clarification",
+    "T535 missing true producer records/clock projection",
+    "T551 nodestate branch still drops po.final_calldata; T1K rejected restart"
+  ],
+  "actions_before_receipt": {
+    "t1k_sha_verified": true,
+    "t551_source_manifest_verified": true,
+    "t551_arm_package_verified": true,
+    "t551_or_t535_files_modified": false,
+    "source_copy_or_code_change_started": false,
+    "build_or_test_started": false,
+    "child_model_delegated_by_this_agent": false,
+    "real_feed_rpc_key_signing_or_sending": false,
+    "production_ledger_or_service_operation": false
+  },
+  "author": {
+    "uuid": "01a14581-5449-7893-a54c-5565e43091a4",
+    "model": "codex gpt-6-luna",
+    "reasoning": "xhigh"
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "schema": "c2-liq-tax-source-provenance-v1",
+  "task": "T583",
+  "timestamp": "2026-10-17T03:30:00+08:00",
+  "auditor": "agy2-gemini-3.8-flash-high",
+  "source_inventory_reference": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/SOURCE-INVENTORY.json",
+    "sha256": "cf8976af594de4da0f19b128c19b4371de809f1e61f034d8c7dbd744e4d8bf98",
+    "status": "VERIFIED_ACCURATE"
+  },
+  "audited_five_reports": [
+    {
+      "task": "T335",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/REPORT-T335.md",
+      "sha256": "6eb5203949437f3ebca1897cdbfcd147c3547407639cb12bbe7f876566e26503",
+      "scope": "TOKEN_TRANSFER_CONTEXT_ONLY",
+      "dataset": "96 transfer simulation points across 4 blocks (89679510, 517, 518, 521), 2 pools (WETH/USDG)",
+      "limitations": "tx.origin != EOA, no pool.swap / callback, 3 discrete points, no continuous curve",
+      "verdict": "PRODUCTION_TAX_UNRELEASED_BLOCKED"
+    },
+    {
+      "task": "T339",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/REPORT-T339.md",
+      "sha256": "a4914ff6b0a1229ae0df2ae53cf85eb20bcd92fc64a47c0b33ef2e8ef7d49b50",
+      "scope": "TOKEN_TRANSFER_CONTEXT_ONLY",
+      "dataset": "Second-round non-author review (agy2 PID94452), 96 zero loss points",
+      "limitations": "Cannot extrapolate to continuous amount intervals, other tokens, or real swap",
+      "verdict": "PRODUCTION_TAX_GATE_BLOCKED"
+    },
+    {
+      "task": "T383",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/REPORT-T383.md",
+      "sha256": "788f85101a484e14ff278141145941dc170b753492ca1f0d68a9ffd41729b553",
+      "scope": "HISTORICAL_SWAP_DATA_COMPONENT_PRECHECK",
+      "dataset": "2 full swap simulations on blocks 88367970 and 88414793",
+      "limitations": "Only 3 tokens, 2 discrete amounts/directions; 136 tokens untested; gasPrice/fees UNKNOWN",
+      "verdict": "PRODUCTION_ELIGIBLE_FALSE_ALL_139"
+    },
+    {
+      "task": "T390",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/REPORT-T390.md",
+      "sha256": "9889dc7326e24d13f20880836aad69cfc2401d12bb5acf87d9421932322106c3",
+      "review_sha256": "469c396c562069ae7b4600f44fdfa0d749332d4d86d569748aa5789ab03dd574",
+      "scope": "ACCEPT_HISTORICAL_TWO_SAMPLES_ONLY",
+      "dataset": "Case 1 (block 88367970, loan net 0, 211025053499111183 wei) and Case 2 (block 88414793, 449735970480069620 wei)",
+      "limitations": "Only 3 tokens covered; 136 of 139 untested; discrepancy between simulate and trace gas (-23 / +13437)",
+      "verdict": "PRODUCTION_TAX_GATE_BLOCKED_136_OF_139_UNTESTED"
+    },
+    {
+      "task": "T429",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t581-tax-proof-scope-and-source-inventory-20261016T191209Z/REPORT-T429.md",
+      "sha256": "b955617aff95f1815cf3326214642239c25cf5c693fdec803115759af952a280",
+      "scope": "TRANSFER_SCREEN_COMPONENT_ONLY",
+      "dataset": "138 tokens on anchor block 89948057 (121 zero, 16 tax, 1 unknown)",
+      "limitations": "Impersonation transfer screen only; no pool.swap; cannot extrapolate to general routes",
+      "verdict": "PRODUCTION_ELIGIBLE_ALL_FALSE"
+    }
+  ],
+  "t440_shadow_four_inputs": {
+    "universe_json": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/universe.json",
+      "sha256": "8d837802f2539193a0dd3d8d74201d2cc145759752f65677f768ccea161e389e",
+      "scope": "SHADOW_UNIVERSE_ONLY_NOT_PRODUCTION_TAX",
+      "production_eligible": false
+    },
+    "layouts_json": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/layouts.json",
+      "sha256": "a8a59124ed757b9914b0599d6bf6c6c354f9690322bc7cc9b6dc9caf9a25d832"
+    },
+    "observation_allowlist_json": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json",
+      "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+      "scope": "TRANSFER_SCREEN",
+      "anchor_block": 89948057,
+      "total_tokens": 138,
+      "zero_tax_count": 121,
+      "tax_count": 16,
+      "unknown_count": 1,
+      "production_eligible_all_false": true
+    },
+    "evidence_jsonl": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/evidence.jsonl",
+      "sha256": "9e8b2dfa350048573cf1d484d633a6be98b31ef13af9989e850447cd91e3944a"
+    }
+  },
+  "smoke_four_inputs_distinction": {
+    "definition": "SMOKE gas-plan / asset-plan / deployment-evidence / cross-sender-ledger are pre-execution sender setup inputs",
+    "is_tax_proof": false,
+    "warning": "DO NOT confuse SMOKE materials with tax proof evidence. SMOKE materials prove sender parameter validity, not token taxlessness."
+  },
+  "candidate_codebase_fingerprints": {
+    "t566_candidate": {
+      "source_manifest_final": "c8ba30c1ddbb0da222fe799215267aae5a46ec2075a4a6d88306c20246711a6c",
+      "arb_candidate_py": "8d58ec817502833bcdf1a6121792c0f090824f97d45215c6d08d1b7fe62d6625",
+      "arb_runtime_adapter_py": "b24b7cb7a6fcc5c61fee8cef4224ce526f1f3502b3e2ab4142e14d2cc28d40b6",
+      "r7_batch_py": "e66ef348e9fe8cc886705ecc27552f2f66a05f69aada411e2d2a1ce28c7d298e"
+    },
+    "t545_baseline": {
+      "arb_candidate_py": "131575e8283003be42609d98b6840ec110c2de8ede3883478c1cd75918f2d130",
+      "arb_runtime_adapter_py": "0de4e060397b561a312079141021c953614efaa9a897c8b4b1d416bd50f1d0b7"
+    },
+    "t560_r7_authorization": {
+      "user_auth_final_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e"
+    },
+    "t558_blockers": {
+      "blockers_md_sha256": "5c067ac8ae73da537430ec7132a5e3e1312f90d2026d68021cf68dc5891b4086"
+    }
+  },
+  "provenance_audit_verdict": {
+    "audited_production_zero_tax_scope_found": "NONE",
+    "status": "ZERO_PRODUCTION_TAX_CREDENTIALS_GRANTED",
+    "rationale": "All located historical evidence folders (T335, T339, T383, T390, T429) explicitly terminate in production_eligible=false or BLOCKED. The observation allowlist c6e5d317 and shadow universe 8d837802 are shadow test datasets with production_eligible=false for all 138 tokens. No existing document in the entire audited repository grants production taxlessness to any token or route."
+  }
+}

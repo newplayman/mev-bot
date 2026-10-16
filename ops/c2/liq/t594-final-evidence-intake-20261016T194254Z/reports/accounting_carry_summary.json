@@ -1,0 +1,40 @@
+{
+  "total_accounting_rows": 5579,
+  "old_prefix_rows": 5425,
+  "new_suffix_rows": 154,
+  "carry_start": {
+    "cumulative_rpc": 6128,
+    "seq": 5505,
+    "cumulative_bytes": 3448722
+  },
+  "carry_end": {
+    "cumulative_rpc": 6282,
+    "seq": 5659,
+    "cumulative_bytes": 3571161
+  },
+  "new_logical_rpc": 154,
+  "new_raw_seq": 154,
+  "new_payload_bytes": 122439,
+  "new_failures": 0,
+  "old_transport_errors": [
+    82,
+    83
+  ],
+  "seq_81_carry_anchor_preserved": true,
+  "ohio_head_refs_total": 76,
+  "ohio_head_refs_new": 28,
+  "method_distribution_new": {
+    "eth_blockNumber": 56,
+    "eth_chainId": 28,
+    "eth_getBlockByNumber": 28,
+    "eth_syncing": 28,
+    "eth_call": 14
+  },
+  "budget_compliance": {
+    "rpc_limit_25k": true,
+    "payload_limit_256mb": true,
+    "rate_limit_10rps": true,
+    "family_rpc_historical_only": true,
+    "ohio_ssh_blocknumber_only": true
+  }
+}
