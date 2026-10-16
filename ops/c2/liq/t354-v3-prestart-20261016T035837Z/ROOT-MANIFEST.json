@@ -1,0 +1,109 @@
+{
+  "files": [
+    {
+      "path": "AMD-SOURCE-PACKAGE-CHECK.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "AMD-SOURCE-PACKAGE-CHECK.stdout",
+      "bytes": 2036,
+      "sha256": "bdac2f71e2eb6aff8323ca97ef583672e6a32fe31aae04b416452d741aacbcbe"
+    },
+    {
+      "path": "CREATE-NEW-INSTALL.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "CREATE-NEW-INSTALL.stdout",
+      "bytes": 191,
+      "sha256": "4d72b75680ea7949e01f08111c419827f26d96076009273ab648eca193fe1bb7"
+    },
+    {
+      "path": "FINAL-METADATA-LEDGER-CHECK.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "FINAL-METADATA-LEDGER-CHECK.stdout.json",
+      "bytes": 1084,
+      "sha256": "56606f3f691ebf3fd82ca9005b2328ffc3c47e9c368726ebe469764396160132"
+    },
+    {
+      "path": "INSTALL-COPY.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "PACKAGE-COPY.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "POSTINSTALL-HELP.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "POSTINSTALL-HELP.stdout.json",
+      "bytes": 1667,
+      "sha256": "06bda254ddeb109d370d1081ce87e1e0e4c1c60f0a35a089c18c7fa475ff7fe3"
+    },
+    {
+      "path": "PREPARED-START-COMMAND.json",
+      "bytes": 966,
+      "sha256": "2853f3c6977088b1dd57015f1caa4b552e9cc068e24b6e1fe4b6d8f2454296b4"
+    },
+    {
+      "path": "STATE.json",
+      "bytes": 605,
+      "sha256": "3eb51140e204f4204bf17b9678633d1a5bbc5279352aa3187d459b25204adea4"
+    },
+    {
+      "path": "TARGET-INITIAL-READONLY.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TARGET-INITIAL-READONLY.stdout.json",
+      "bytes": 3628,
+      "sha256": "5887598ca53c6d1727a717ccbb4d83be5b69a0122c507306c4d6d5e814026b0b"
+    },
+    {
+      "path": "create-new-install.py",
+      "bytes": 538,
+      "sha256": "27b25f334bfa1518d816a614c7283569aa8dddc18d3791aea3d0a144bb7cb7a9"
+    },
+    {
+      "path": "live-shadow.conf",
+      "bytes": 1994,
+      "sha256": "b74c686e0e14817e25632d02d150a9a99a8cbd217c4f0ab6b2a7bc9ab92995b7"
+    },
+    {
+      "path": "postinstall-help-strace.py",
+      "bytes": 3741,
+      "sha256": "c509847dba65b67292c657db912355a94a7486ca82de9f9d3225738b6f0c482f"
+    },
+    {
+      "path": "target-help/help.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "target-help/help.stdout",
+      "bytes": 3762,
+      "sha256": "209a874f17df1bf25885e475a5e1289d11109a444c7b61b39b30548bf051cdcf"
+    },
+    {
+      "path": "target-help/help.strace",
+      "bytes": 30,
+      "sha256": "044ec9b83970e69afaaf20c949f5cdd6c4e91dc063b59a9157772a4f7a729260"
+    },
+    {
+      "path": "target-initial-readonly.py",
+      "bytes": 2830,
+      "sha256": "3ff4b075a3c8bb2ff3901dfc7006e50519cf3e5b5f69e662193dd2bc8da67a49"
+    }
+  ]
+}

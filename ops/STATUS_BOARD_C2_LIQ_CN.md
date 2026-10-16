@@ -522,3 +522,7 @@
 - 2026-10-16T03:12:28.720278+00:00 T347：v2独审终稿三阻断，850/6SHA根同，部署runtime mock补测1PASS但生产税/gas未知。v2不部署，两源码修+实际runtime回归进一级v3；独审3组rawSHA错误已根更正报。旧影子STOP/37补采LOW。
 
 - 2026-10-16T03:38:14.650701+00:00 T348–350：v3首审54495遇500零交付，唯一同档重试61450已起；宇宙构建54502并行。审过新包部署预检，起跑前报一级；当前2池仅测时无日收益代表性，v3.1一级所有，8548禁探测。
+
+- 2026-10-16T04:00:01.421353+00:00 T223 R4 hourly：PID1665321 alive=True totals={"blocks": 38486, "routes": 346203, "would_send": 1, "unknown": 0, "below_floor": 3, "revert_total": 346199, "unhealthy": 19} REVERT={"REVERT_NO_REASON": 153866, "transferFrom reverted": 153860, "UniswapV2: K": 38467, "INSUFFICIENT_PROFIT": 6}；0key/签发，候选incomplete不放行。
+
+- 2026-10-16T04:02:47.234319+00:00 T351–354：v3非作者审收/584源6包同，新ARM部署预检PASS待一级起跑核；help无key/网络，9642连接0，8548未探测。宇宙首轮全量不收，R2 high73255在途，2池would/天不代表全网。

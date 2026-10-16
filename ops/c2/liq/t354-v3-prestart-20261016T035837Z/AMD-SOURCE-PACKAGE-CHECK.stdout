@@ -1,0 +1,10 @@
+{"source_count": 584, "mismatches": []}
+{"package_path": "bin/g2-live-shadow", "expected": "ce33e21a90a3da2af573412d874e2c1c127537bf5a3f529c90920d10107426a9", "actual": "ce33e21a90a3da2af573412d874e2c1c127537bf5a3f529c90920d10107426a9", "bytes": 7059528, "symlink": false}
+{"package_path": "bin/start-live-shadow.sh", "expected": "d13b9090d5acc0328d69f649829b3819e0c13e0c190f39f563c0780a2e20e968", "actual": "d13b9090d5acc0328d69f649829b3819e0c13e0c190f39f563c0780a2e20e968", "bytes": 5742, "symlink": false}
+{"package_path": "bin/stop-live-shadow.sh", "expected": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3", "actual": "70c53c85fab2f4b53f2d3c7e02731f3877591f36634d994196ed8b686846b7a3", "bytes": 973, "symlink": false}
+{"package_path": "config/live-shadow.conf.example", "expected": "ce84ba2d03bcf3c11dd9004ada38e8a51da51e3e1623aa9d771c91916f13d618", "actual": "ce84ba2d03bcf3c11dd9004ada38e8a51da51e3e1623aa9d771c91916f13d618", "bytes": 1881, "symlink": false}
+{"package_path": "config/v2_fee_table.toml", "expected": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65", "actual": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65", "bytes": 6444, "symlink": false}
+{"package_path": "DEPLOY-CHECKLIST.md", "expected": "50abad68588ba7f2daf657c22eb212fe619345560147085d87408c4b2c0e9558", "actual": "50abad68588ba7f2daf657c22eb212fe619345560147085d87408c4b2c0e9558", "bytes": 22299, "symlink": false}
+{"source": "/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs", "sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14"}
+{"source": "/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec/src/bin/g2_live_shadow.rs", "sha256": "95997e20fd59acd09addec279308344bdccc53d6bf5fa1e0a3ff954b722dfcf6"}
+{"source": "/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec/src/g2_nodestate.rs", "sha256": "7f0dd483980717c48b8ac60d656870ba40359787425a86dc4871925d3503cb5b"}

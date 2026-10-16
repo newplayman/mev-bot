@@ -1,0 +1,21 @@
+{
+  "task": "T350",
+  "created_at": "2026-10-16T03:48:00Z",
+  "files": [
+    {
+      "file": "review.json",
+      "bytes": 18004,
+      "sha256": "e16c00c5f3d260f2335ebb0235a215b5893aeb34b91655193ceb32743c72b828"
+    },
+    {
+      "file": "REPORT.md",
+      "bytes": 2831,
+      "sha256": "b5dc7fccb17600425cd58390fb758adab296725223f5055f824168ae34b7dd6c"
+    },
+    {
+      "file": "generate_review_t350.py",
+      "bytes": 16351,
+      "sha256": "bf684d1c55e3b65c5379d7b11369d995de9a8ff1b4bfe73bfee97992f35ef5ed"
+    }
+  ]
+}

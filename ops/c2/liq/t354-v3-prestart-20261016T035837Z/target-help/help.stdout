@@ -1,0 +1,65 @@
+Usage: g2-live-shadow [OPTIONS] --work-dir <WORK_DIR> --allowed-root <ALLOWED_ROOT> --ledger-dir <LEDGER_DIR> --v2-fees <V2_FEES>
+
+Options:
+      --work-dir <WORK_DIR>
+          
+      --allowed-root <ALLOWED_ROOT>
+          Explicit authorized root for work dirs (no hard-coded path in the binary). Must exist, be a real directory owned by us and not group/world writable; work_dir must be strictly inside and not exist yet. Missing/invalid => exit before creating anything
+      --quarantine-blocks <QUARANTINE_BLOCKS>
+          Blocks whose candidates are quarantined (listed separately, excluded from would-send counts), e.g. 88770401 [default: 88770401]
+      --ledger-dir <LEDGER_DIR>
+          Host-shared connection ledger directory (0700). MUST be the same directory for every process on the host that connects to the relay
+      --v2-fees <V2_FEES>
+          
+      --relay-url <RELAY_URL>
+          [default: ws://172.31.20.134:9642]
+      --rpc-url <RPC_URL>
+          [default: http://172.31.20.134:8547]
+      --l2-block-offset <L2_BLOCK_OFFSET>
+          L2 block number = feed sequenceNumber + offset. Verified against the node (block hash == feed blockHash) before use; if absent it is calibrated
+      --min-profit-wei <MIN_PROFIT_WEI>
+          [default: 1000000000000]
+      --duration-secs <DURATION_SECS>
+          
+      --rollup-secs <ROLLUP_SECS>
+          [default: 3600]
+      --queue-cap <QUEUE_CAP>
+          [default: 256]
+      --cold-wait-ms <COLD_WAIT_MS>
+          [default: 3000]
+      --max-cache-entries <MAX_CACHE_ENTRIES>
+          [default: 1500000]
+      --max-rss-mb <MAX_RSS_MB>
+          [default: 3584]
+      --events-max-mb <EVENTS_MAX_MB>
+          [default: 2048]
+      --audit-every <AUDIT_EVERY>
+          [default: 1]
+      --node-lag-pause-secs <NODE_LAG_PAUSE_SECS>
+          [default: 30]
+      --idle-reconnect-secs <IDLE_RECONNECT_SECS>
+          [default: 120]
+      --test-engine-delay-ms <TEST_ENGINE_DELAY_MS>
+          TEST ONLY: sleep per event to emulate a slow consumer (default 0) [default: 0]
+      --executor <EXECUTOR>
+          deployed ArbExecutorV3 (calldata target of the would-send; used for the REVM execution estimate) [default: 0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe]
+      --max-block-slack <MAX_BLOCK_SLACK>
+          executeArbN.maxBlockNumber = event block + this slack (a tx lands in a LATER block; the old encoder used the event block itself => BLOCK_TOO_HIGH) [default: 8]
+      --safety-margin-bps <SAFETY_MARGIN_BPS>
+          safety margin deducted from the profit, bps of the (min of local quote / REVM) gross [default: 1000]
+      --forensics-max <FORENSICS_MAX>
+          max DIFF forensic single-block replays per run [default: 40]
+      --node-ws-url <NODE_WS_URL>
+          v3 nodestate fast path: the own node's newHeads WebSocket (live: ws://172.31.20.134:8548, loopback in tests). ABSENT => the nodestate path and the head-lag measurement are disabled
+      --nodestate-read-mode <NODESTATE_READ_MODE>
+          nodestate read mode: `all` = read every universe pool on every head; `receipts` = eth_getBlockReceipts first (timed separately), read only pools that emitted a log [default: all]
+      --pair-wait-ms <PAIR_WAIT_MS>
+          feed/node-head entries without a counterpart for this long become UNKNOWN pairing rows [default: 10000]
+      --test-fake-exec-sim
+          TEST ONLY (loopback mocks have no deployed executor): replace the REVM execution estimate by a fixed gasUsed=260000 / profit=local quote, labelled TEST_FAKE_NOT_REAL in every record. Never set live
+      --key-file <KEY_FILE>
+          Always refused: this build cannot load any externally supplied key
+      --mode <MODE>
+          [default: shadow]
+  -h, --help
+          Print help

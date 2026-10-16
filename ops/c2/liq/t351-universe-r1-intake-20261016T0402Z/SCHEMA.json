@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RHPoolUniverse",
+  "description": "Schema for Robinhood (Arbitrum) Pool Universe Registry v1 (chain_id 4663)",
+  "type": "object",
+  "required": [
+    "schema",
+    "chain_id",
+    "anchor_block",
+    "pools",
+    "excluded",
+    "metrics"
+  ],
+  "properties": {
+    "schema": {
+      "type": "string",
+      "enum": ["rh-pool-universe.v1"]
+    },
+    "chain_id": {
+      "type": "integer",
+      "enum": [4663]
+    },
+    "anchor_block": {
+      "type": "integer",
+      "description": "Block number anchor at which all on-chain metadata was queried"
+    },
+    "anchor_block_hash": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{64}$"
+    },
+    "pool_manager": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{40}$",
+      "description": "Uniswap V4 PoolManager address"
+    },
+    "pool_manager_code_hash": {
+      "type": "string",
+      "pattern": "^0x[0-9a-fA-F]{64}$"
+    },
+    "pools": {
+      "type": "array",
+      "description": "List of validated and supported pool venues",
+      "items": {
+        "type": "object",
+        "required": [
+          "address",
+          "kind",
+          "token0",
+          "token1",
+          "factory",
+          "production_eligible"
+        ],
+        "properties": {
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$",
+            "description": "Pool contract address (or PoolManager address for V4)"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["V2", "V3", "V4"]
+          },
+          "token0": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "token1": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "factory": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{40}$"
+          },
+          "fee_pips": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Fee in pips for V3 or V4 (e.g., 500 = 0.05%, 3000 = 0.3%)"
+          },
+          "tick_spacing": {
+            "type": "integer",
+            "description": "Tick spacing for V3 or V4"
+          },
+          "fee_bps": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Fee in bps for V2 (e.g., 30 = 0.3%)"
+          },
+          "pool_id": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$",
+            "description": "V4 poolId: keccak256(abi.encode(PoolKey))"
+          },
+          "pool_key": {
+            "type": "object",
+            "properties": {
+              "currency0": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "currency1": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              },
+              "fee": {
+                "type": "integer"
+              },
+              "tick_spacing": {
+                "type": "integer"
+              },
+              "hooks": {
+                "type": "string",
+                "pattern": "^0x[0-9a-fA-F]{40}$"
+              }
+            },
+            "required": [
+              "currency0",
+              "currency1",
+              "fee",
+              "tick_spacing",
+              "hooks"
+            ]
+          },
+          "code_hash": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{64}$"
+          },
+          "production_eligible": {
+            "type": "boolean",
+            "description": "Always false in universe registry until explicit tax/engine evidence is verified"
+          },
+          "evidence": {
+            "type": "object",
+            "description": "Verifiable raw RPC request/response links and decoding provenance"
+          }
+        }
+      }
+    },
+    "excluded": {
+      "type": "array",
+      "description": "List of discovered pool candidates excluded from supported universe",
+      "items": {
+        "type": "object",
+        "required": [
+          "address",
+          "kind",
+          "reason"
+        ],
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "pool_id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "hook_nonzero",
+              "missing_pool_key",
+              "identical_tokens",
+              "fee_unverified",
+              "code_empty",
+              "unsupported_kind"
+            ]
+          },
+          "details": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "total_candidates",
+        "total_supported_pools",
+        "v4_supported_count",
+        "v3_supported_count",
+        "v2_supported_count",
+        "excluded_count",
+        "excluded_by_reason",
+        "k1_exec_events_total",
+        "k1_exec_covered_count",
+        "k1_exec_coverage_pct"
+      ]
+    }
+  }
+}

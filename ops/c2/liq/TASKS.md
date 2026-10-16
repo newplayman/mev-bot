@@ -1262,3 +1262,7 @@
 - 2026-10-16T03:38:14.650701+00:00 T349：第一档agy2 gemini-3.8-flash effort high第1次 actual54502，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-pool-universe-20261016T032725Z/evidence-20261016T032725Z，specSHA00778de6be83bf16b88590005596e40b3a80a7c6dbc853157d8890d51ce3fd9e；K1-7D/stage1c/R5宇宙真实原证并行；schema未落实则显式映射，家庭5HTTP/s护栏。v3.1一级作者不重复派；仅2池测时/RTT，不称would/天代表性；0签发/8548不探测/旧影子STOP。
 
 - 2026-10-16T03:38:14.650701+00:00 T350：第一档agy2 gemini-3.8-flash effort high第2次 actual61450，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-v3-independent-retry-20261016T033736Z/evidence-20261016T033736Z，specSHAda64aab8f45e9feb22f7087f2c41fc5fe697ef2b5729fdb333ab9ea51c4d8abd；前T348纯500零交付不收，唯一重试，仍v3首轮独审。v3.1一级作者不重复派；仅2池测时/RTT，不称would/天代表性；0签发/8548不探测/旧影子STOP。
+
+- 2026-10-16T04:02:47.234319+00:00 T351：T34916pin同/真实registry保留，来源未纳stage1c/R5、coverage错义/V4缺Initialize/collector不安全，未收387全量；T352第一档agy2 gemini-3.8-flash high第2次actual73255 specSHA5b39724ae870fda7d90f4e99eff802ef7e63f2ea619789ec973e96e0d383276a，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z，定向补证，旧collector不复用/LOW37不动。
+
+- 2026-10-16T04:02:47.234319+00:00 T353/354：T350 high61450非作者组件ACCEPT，根3审原件+584源+6包SHA0差/原37tests0，v3二池仅测量。新实盘目录/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z全0700安装，help strace rc0/网络0/key0；load.219/available约3GB/自家RPC3logical RTT3.922ms age1.085s/9642连接0。PREPARED未启动，8548未探测；起跑前报一级核原件，旧影子STOP，0签发。

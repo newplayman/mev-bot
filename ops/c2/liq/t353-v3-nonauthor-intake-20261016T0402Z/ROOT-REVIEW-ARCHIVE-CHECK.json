@@ -1,0 +1,17 @@
+[
+  {
+    "path": "review.json",
+    "sha_match": true,
+    "bytes_match": true
+  },
+  {
+    "path": "REPORT.md",
+    "sha_match": true,
+    "bytes_match": true
+  },
+  {
+    "path": "generate_review_t350.py",
+    "sha_match": true,
+    "bytes_match": true
+  }
+]

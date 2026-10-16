@@ -1,0 +1,18 @@
+{
+  "task": "T352",
+  "business_task": "T349宇宙来源覆盖与raw安全定向R2",
+  "kind": "agy2",
+  "tier": 1,
+  "attempt_in_tier": 2,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-universe-quality-r2-20261016T035544Z/evidence-20261016T035544Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-quality-r2-20261016T035544Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T352-universe-quality-r2-20261016T035544Z.md",
+  "spec_sha256": "5b39724ae870fda7d90f4e99eff802ef7e63f2ea619789ec973e96e0d383276a",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/universe-quality-r2-20261016T035544Z/worker.log",
+  "launcher_returncode": 0,
+  "actual_pid": 73255,
+  "start_utc": "2026-10-16T03:55:47.607198+00:00"
+}

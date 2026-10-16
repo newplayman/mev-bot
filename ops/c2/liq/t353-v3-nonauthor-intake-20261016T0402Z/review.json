@@ -1,0 +1,204 @@
+{
+  "task": "T350",
+  "business_task": "T348 v3\u975e\u4f5c\u8005\u72ec\u5ba1\u552f\u4e00\u8fde\u63a5\u91cd\u8bd5",
+  "attempt_in_tier": 2,
+  "review_round": 1,
+  "author": {
+    "description": "\u4e00\u7ea7\u6d3eSonnet",
+    "model": "UNKNOWN",
+    "pid": "UNKNOWN"
+  },
+  "reviewer": {
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 61450
+  },
+  "verdict": "COMPONENT_VERIFIED_STAGE_C_V3_ACCEPT",
+  "fund_release_policy": "FUNDS_BLOCKED_OFFLINE_REVIEW_ONLY",
+  "next_step": "PROCEED_TO_ROOT_STAGE_C_FINAL_REVIEW_AND_LIVE_PREFLIGHT",
+  "verdict_criteria": {
+    "src_manifest_ok": true,
+    "arm_pkg_ok": true,
+    "bin_sha_ok": true,
+    "primitive_sha_ok": true,
+    "out_tests_ok": true,
+    "runtime_bin_ok": true,
+    "prohib_scan_ok": true,
+    "rerun_all_ok": true,
+    "raw_sampling_ok": true,
+    "v2_blocker_1_ok": true,
+    "v2_blocker_2_ok": true,
+    "v2_blocker_3_ok": true
+  },
+  "degenerate_metrics": [
+    {
+      "metric": "universe_pool_count",
+      "n": 2,
+      "status": "DEGENERATE",
+      "reason": "\u73b0\u5b87\u5b99\u4e25\u683c\u4ec52fixture\u6c60(V3/V2)\uff0cn=2\u8fc7\u5c0f\uff0c\u4e0d\u5177\u5907\u5168\u7f51\u4ee3\u5e01\u4e0e\u7a0e\u7387\u4ee3\u8868\u6027\uff0c\u6392\u9664\u51fa\u603b\u76c8\u5229\u88c1\u51b3"
+    },
+    {
+      "metric": "live_real_history_replay",
+      "n": 0,
+      "status": "DEGENERATE",
+      "reason": "\u65e0\u751f\u4ea7\u771f\u5b9e\u94fe\u4e0a\u72b6\u6001\u8f93\u5165\u4e0eRH L1 gas\u5b9e\u9645\u9a8c\u8bc1\uff0c\u5c5e\u4e8e\u6a21\u62df\u73af\u5883ABI\u6d4b\u8bd5"
+    }
+  ],
+  "re_run_tests_summary": {
+    "review_tmp_dir": "/data2/liq-v3-independent-retry-20261016T033736Z/test-tmp",
+    "tests_passed": 37,
+    "tests_failed": 0,
+    "calldata_passed": 13,
+    "nodestate_passed": 14,
+    "relay_passed": 10
+  },
+  "raw_req_resp_samples": [
+    {
+      "method": "eth_getCode",
+      "req_file": "/data2/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.request.json",
+      "req_bytes": 115,
+      "req_sha256": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6",
+      "req_id": 4,
+      "req_params": [
+        "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "0x5586696"
+      ],
+      "resp_file": "/data2/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.response.json",
+      "resp_bytes": 28500,
+      "resp_sha256": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+      "resp_id": 4,
+      "resp_result_summary": "0x60806040526004361015610030575b361561002e573461002a57610022..."
+    },
+    {
+      "method": "eth_chainId",
+      "req_file": "/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/001.request.json",
+      "req_bytes": 59,
+      "req_sha256": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+      "req_id": 1,
+      "req_params": [],
+      "resp_file": "/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/001.response.json",
+      "resp_bytes": 42,
+      "resp_sha256": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+      "resp_id": 1,
+      "resp_result_summary": "0x1237"
+    },
+    {
+      "method": "eth_syncing",
+      "req_file": "/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/002.request.json",
+      "req_bytes": 59,
+      "req_sha256": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b",
+      "req_id": 2,
+      "req_params": [],
+      "resp_file": "/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/002.response.json",
+      "resp_bytes": 39,
+      "resp_sha256": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149",
+      "resp_id": 2,
+      "resp_result_summary": "False"
+    },
+    {
+      "method": "eth_getBlockByNumber",
+      "req_file": "/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/003.request.json",
+      "req_bytes": 82,
+      "req_sha256": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "req_id": 3,
+      "req_params": [
+        "latest",
+        false
+      ],
+      "resp_file": "/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/003.response.json",
+      "resp_bytes": 2236,
+      "resp_sha256": "f6a0850c836ac15abafef7378c72cdec26bdde97c1f65ae37c8e43e5bf8cb84f",
+      "resp_id": 3,
+      "resp_result_summary": "{'baseFeePerGas': '0x1367c60', 'difficulty': '0x1', 'extraDa..."
+    }
+  ],
+  "sha_manifest": {
+    "final_src_txt_sha256": "1ad391b0579a73847218c94290d1f4a3f5c5adadda75620598fc32fc8375bc8a",
+    "arm_pkg_sha256sums_sha256": "89d56725258336eefd2ca806cab80432017aa7c9df9fd7407471b2c4c47cbef9",
+    "arm_binary_sha256": "ce33e21a90a3da2af573412d874e2c1c127537bf5a3f529c90920d10107426a9",
+    "primitive_runtime_sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+    "test_lib_final2_sha256": "9c61c209a9029ab2d4aabc0e24e1e88cf48ace42c91f4aa9bd95c72160744ce5",
+    "loopback_tests_final2_sha256": "4d1ee269692b588e2ab2a48a3446462e1e44d1388bfb17cdd2c50dd9bbcaaab0",
+    "deployed_runtime_bin_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "deployed_runtime_bin_bytes": 14231
+  },
+  "commands": [
+    {
+      "name": "candidate_src_verify",
+      "command": "ssh d3-111-claude 'cd /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy && sha256sum -c ../out/SHA-v3-final-src.txt | grep -v \": OK$\" || echo \"ALL_SRC_OK\"'",
+      "returncode": 0,
+      "stdout": "ALL_SRC_OK",
+      "stderr": ""
+    },
+    {
+      "name": "arm_pkg_verify",
+      "command": "ssh d3-111-claude 'cd /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z && sha256sum -c SHA256SUMS'",
+      "returncode": 0,
+      "stdout": "bin/g2-live-shadow: OK\nbin/start-live-shadow.sh: OK\nbin/stop-live-shadow.sh: OK\nconfig/live-shadow.conf.example: OK\nconfig/v2_fee_table.toml: OK\nDEPLOY-CHECKLIST.md: OK",
+      "stderr": ""
+    },
+    {
+      "name": "bin_sha_verify",
+      "command": "ssh d3-111-claude 'sha256sum /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z/bin/g2-live-shadow && file /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z/bin/g2-live-shadow'",
+      "returncode": 0,
+      "stdout": "ce33e21a90a3da2af573412d874e2c1c127537bf5a3f529c90920d10107426a9  /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z/bin/g2-live-shadow\n/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z/bin/g2-live-shadow: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped",
+      "stderr": ""
+    },
+    {
+      "name": "primitive_sha_verify",
+      "command": "ssh d3-111-claude 'sha256sum /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs'",
+      "returncode": 0,
+      "stdout": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14  /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec/src/g2_stage_a_runtime.rs",
+      "stderr": ""
+    },
+    {
+      "name": "out_tests_sha_verify",
+      "command": "ssh d3-111-claude 'sha256sum /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/out/TEST-lib-final2.txt /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/out/V3-LOOPBACK-TESTS-final2.txt'",
+      "returncode": 0,
+      "stdout": "9c61c209a9029ab2d4aabc0e24e1e88cf48ace42c91f4aa9bd95c72160744ce5  /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/out/TEST-lib-final2.txt\n4d1ee269692b588e2ab2a48a3446462e1e44d1388bfb17cdd2c50dd9bbcaaab0  /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/out/V3-LOOPBACK-TESTS-final2.txt",
+      "stderr": ""
+    },
+    {
+      "name": "deployed_runtime_bin_verify",
+      "command": "ssh d3-111-claude 'sha256sum /data2/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin && wc -c /data2/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin'",
+      "returncode": 0,
+      "stdout": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4  /data2/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin\n14231 /data2/liq-deployed-runtime-adc63869-20261016T023512Z/runtime.bin",
+      "stderr": ""
+    },
+    {
+      "name": "prohibition_scan_scripts",
+      "command": "ssh d3-111-claude python3 << 'EOF'\n\nimport glob, re\nfiles = glob.glob('/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/deliver/g2-live-shadow-pkg-aarch64-v3nodestate-20261016T0325Z/bin/*.sh') + glob.glob('/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/tools/*.sh') + glob.glob('/data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/tools/*.py')\npats = [r'\\brm\\s', r'\\bunlink\\b', r'\\brmtree\\b', r'\\bTemporaryDirectory\\b', r'\\bTempDir\\b', r'\\bos\\.remove\\b', r'\\bos\\.replace\\b']\nhits = 0\nfor f in files:\n    t = open(f, errors='ignore').read()\n    for p in pats:\n        m = re.findall(p, t)\n        if m:\n            print(f, p, len(m))\n            hits += len(m)\nprint('TOTAL_PROHIBITED_COMMAND_HITS=' + str(hits))\n\nEOF",
+      "returncode": 0,
+      "stdout": "TOTAL_PROHIBITED_COMMAND_HITS=0",
+      "stderr": ""
+    },
+    {
+      "name": "rerun_negative_calldata_tests",
+      "command": "ssh d3-111-claude 'cd /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec && T249_TMP_ROOT=/data2/liq-v3-independent-retry-20261016T033736Z/test-tmp nice -n 10 /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/target/release/deps/rh_preexec-75775bc97c05b6e7 g2_calldata::'",
+      "returncode": 0,
+      "stdout": "running 13 tests\ntest g2_calldata::tests::gas_limit_headroom_is_30_percent_of_measured_use ... ok\ntest g2_calldata::tests::max_block_slack_is_bounded_and_addition_is_checked ... ok\ntest g2_calldata::tests::pool_key_is_one_abi_word ... ok\ntest g2_calldata::tests::deployed_runtime_fixture_is_the_recorded_bytes ... ok\ntest g2_calldata::tests::selector_matches_contract_abi ... ok\ntest g2_calldata::tests::old_encoding_with_empty_v2_pool_key_reproduces_the_t326_rollback ... ok\ntest g2_calldata::tests::real_executor_bytecode_v2_then_v3_succeeds ... ok\ntest g2_calldata::tests::real_executor_bytecode_v3_then_v2_succeeds_and_out_matches_local_quote ... ok\ntest g2_calldata::tests::wrong_fee_bps_is_rejected_by_the_pool_math_and_guards_trip ... ok\ntest g2_calldata::tests::deployed_runtime_old_empty_pool_key_encoding_reverts_like_recompiled ... ok\ntest g2_calldata::tests::deployed_runtime_guards_behave_like_recompiled ... ok\ntest g2_calldata::tests::deployed_runtime_v3_then_v2_succeeds_profit_exact_and_gas_in_model ... ok\ntest g2_calldata::tests::deployed_runtime_v2_then_v3_succeeds_profit_exact_and_gas_in_model ... ok\n\ntest result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 101 filtered out; finished in 0.00s",
+      "stderr": ""
+    },
+    {
+      "name": "rerun_negative_nodestate_tests",
+      "command": "ssh d3-111-claude 'cd /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec && T249_TMP_ROOT=/data2/liq-v3-independent-retry-20261016T033736Z/test-tmp nice -n 10 /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/target/release/deps/rh_preexec-75775bc97c05b6e7 g2_nodestate::'",
+      "returncode": 0,
+      "stdout": "running 14 tests\ntest g2_nodestate::tests::node_ws_source_refuses_relay_and_rpc_ports_before_any_socket ... ok\ntest g2_nodestate::tests::compare_classes_and_lead_sign ... ok\ntest g2_nodestate::tests::book_is_bounded ... ok\ntest g2_nodestate::tests::offset_learned_late_rechecks_held_entries_and_peek_feed ... ok\ntest g2_nodestate::tests::pairing_feed_first_head_first_and_signed_delta ... ok\ntest g2_nodestate::tests::on_head_reports_the_feed_check_atomically ... ok\ntest g2_nodestate::tests::pairing_hash_mismatch_number_mismatch_and_missing_are_unknown ... ok\ntest g2_nodestate::tests::pairing_without_offset_pairs_by_hash_only ... ok\ntest g2_nodestate::tests::pool_batch_is_one_batch_pinned_to_the_block_hash_and_strictly_parsed ... ok\ntest g2_nodestate::tests::parse_ack_error_head_and_garbage ... ok\ntest g2_nodestate::tests::receipts_mode_picks_only_universe_pools_with_logs ... ok\ntest g2_nodestate::tests::source_has_no_generic_send_and_only_constant_subscribe ... ok\ntest g2_nodestate::tests::scanner_matches_real_fixture_frames_and_multi_message ... ok\ntest g2_nodestate::tests::hub_flush_writes_rows_and_stats ... ok\n\ntest result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 100 filtered out; finished in 0.00s",
+      "stderr": ""
+    },
+    {
+      "name": "rerun_negative_relay_tests",
+      "command": "ssh d3-111-claude 'cd /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/src-copy/worktree/rh_preexec && T249_TMP_ROOT=/data2/liq-v3-independent-retry-20261016T033736Z/test-tmp nice -n 10 /data2/liq-g2-stagec-v3-nodestate-20261016T0234Z/target/release/deps/rh_preexec-75775bc97c05b6e7 g2_relay:: forensic_files_are_never_overwritten'",
+      "returncode": 0,
+      "stdout": "running 10 tests\ntest g2_relay::tests::endpoint_other_than_own_relay_or_loopback_refused ... ok\ntest g2_relay::tests::node_ws_8548_allowlist_is_separate_from_relay ... ok\ntest g2_relay::tests::seq_gap_and_regress_detected ... ok\ntest g2_relay::tests::concurrency_is_one ... ok\ntest g2_relay::tests::recorded_frames_replay_matches_expected_hashes ... ok\ntest g2_live::tests::forensic_files_are_never_overwritten ... ok\ntest g2_relay::tests::node_ws_ledger_is_independent_of_relay_ledger ... ok\ntest g2_relay::tests::rolling_hour_cap_is_six ... ok\ntest g2_relay::tests::backoff_30_to_600_and_4xx_permanent_stop ... ok\ntest g2_relay::tests::slow_consumer_never_disconnects_bounded_with_drop_counts ... ok\n\ntest result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 104 filtered out; finished in 0.11s",
+      "stderr": ""
+    },
+    {
+      "name": "raw_req_resp_sampling",
+      "command": "ssh d3-111-claude python3 << 'EOF'\n\nimport json, hashlib\npairs = [\n    ('eth_getCode', '/data2/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.request.json', '/data2/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.response.json'),\n    ('eth_chainId', '/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/001.request.json', '/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/001.response.json'),\n    ('eth_syncing', '/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/002.request.json', '/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/002.response.json'),\n    ('eth_getBlockByNumber', '/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/003.request.json', '/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/003.response.json')\n]\nout = []\nfor name, req_p, resp_p in pairs:\n    req_b = open(req_p, 'rb').read()\n    resp_b = open(resp_p, 'rb').read()\n    req_sha = hashlib.sha256(req_b).hexdigest()\n    resp_sha = hashlib.sha256(resp_b).hexdigest()\n    req_j = json.loads(req_b)\n    resp_j = json.loads(resp_b)\n    res_str = str(resp_j.get('result'))\n    res_abbr = res_str[:60] + ('...' if len(res_str) > 60 else '')\n    out.append({\n        'method': name,\n        'req_file': req_p,\n        'req_bytes': len(req_b),\n        'req_sha256': req_sha,\n        'req_id': req_j.get('id'),\n        'req_params': req_j.get('params'),\n        'resp_file': resp_p,\n        'resp_bytes': len(resp_b),\n        'resp_sha256': resp_sha,\n        'resp_id': resp_j.get('id'),\n        'resp_result_summary': res_abbr\n    })\nprint(json.dumps(out))\n\nEOF",
+      "returncode": 0,
+      "stdout": "[{\"method\": \"eth_getCode\", \"req_file\": \"/data2/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.request.json\", \"req_bytes\": 115, \"req_sha256\": \"2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6\", \"req_id\": 4, \"req_params\": [\"0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe\", \"0x5586696\"], \"resp_file\": \"/data2/liq-deployed-runtime-adc63869-20261016T023512Z/eth_getCode.response.json\", \"resp_bytes\": 28500, \"resp_sha256\": \"f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527\", \"resp_id\": 4, \"resp_result_summary\": \"0x60806040526004361015610030575b361561002e573461002a57610022...\"}, {\"method\": \"eth_chainId\", \"req_file\": \"/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/001.request.json\", \"req_bytes\": 59, \"req_sha256\": \"09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471\", \"req_id\": 1, \"req_params\": [], \"resp_file\": \"/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/001.response.json\", \"resp_bytes\": 42, \"resp_sha256\": \"1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3\", \"resp_id\": 1, \"resp_result_summary\": \"0x1237\"}, {\"method\": \"eth_syncing\", \"req_file\": \"/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/002.request.json\", \"req_bytes\": 59, \"req_sha256\": \"69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b\", \"req_id\": 2, \"req_params\": [], \"resp_file\": \"/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/002.response.json\", \"resp_bytes\": 39, \"resp_sha256\": \"a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149\", \"resp_id\": 2, \"resp_result_summary\": \"False\"}, {\"method\": \"eth_getBlockByNumber\", \"req_file\": \"/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/003.request.json\", \"req_bytes\": 82, \"req_sha256\": \"de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9\", \"req_id\": 3, \"req_params\": [\"latest\", false], \"resp_file\": \"/data2/liq-g2-stagec-stopped-20261016T011709Z/triple-block-raw/003.response.json\", \"resp_bytes\": 2236, \"resp_sha256\": \"f6a0850c836ac15abafef7378c72cdec26bdde97c1f65ae37c8e43e5bf8cb84f\", \"resp_id\": 3, \"resp_result_summary\": \"{'baseFeePerGas': '0x1367c60', 'difficulty': '0x1', 'extraDa...\"}]",
+      "stderr": ""
+    }
+  ]
+}

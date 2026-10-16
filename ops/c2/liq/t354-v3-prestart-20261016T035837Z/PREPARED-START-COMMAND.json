@@ -1,0 +1,27 @@
+{
+  "status": "PREPARED_NOT_STARTED_PENDING_TIER1_PRESTART_REVIEW",
+  "host": "ubuntu@18.188.1.151",
+  "mode": "shadow",
+  "tmux_session": "c2liq-g2-v3-20261016T035837Z",
+  "start_argv": [
+    "tmux",
+    "new-session",
+    "-d",
+    "-s",
+    "c2liq-g2-v3-20261016T035837Z",
+    "env",
+    "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z",
+    "bash",
+    "/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z/bin/start-live-shadow.sh"
+  ],
+  "shared_ledger": "/home/ubuntu/ohio_research/g2_live_shadow/host-ledger",
+  "binary_sha256": "ce33e21a90a3da2af573412d874e2c1c127537bf5a3f529c90920d10107426a9",
+  "package_sums_sha256": "89d56725258336eefd2ca806cab80432017aa7c9df9fd7407471b2c4c47cbef9",
+  "relay": "ws://172.31.20.134:9642",
+  "node_rpc": "http://172.31.20.134:8547",
+  "newheads": "ws://172.31.20.134:8548",
+  "max_rss_mb": 1200,
+  "submit": false,
+  "nodews_probe_performed": false,
+  "new_chain_rpc_logical": 3
+}

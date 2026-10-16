@@ -1,0 +1,118 @@
+{
+  "checks": [
+    {
+      "path": "REPORT.md",
+      "actual_sha256": "cea1fcc24fa450398d96c9bd70c4f3aa095786064a6a0525c5236b5cfd427d9a",
+      "expected_sha256": "cea1fcc24fa450398d96c9bd70c4f3aa095786064a6a0525c5236b5cfd427d9a",
+      "bytes": 3254
+    },
+    {
+      "path": "SCHEMA.json",
+      "actual_sha256": "ee3ee35b19d969339754751cb64629535808d61cbe5711f9afee726b18dfdb61",
+      "expected_sha256": "ee3ee35b19d969339754751cb64629535808d61cbe5711f9afee726b18dfdb61",
+      "bytes": 5211
+    },
+    {
+      "path": "checkpoints.jsonl",
+      "actual_sha256": "078ddebc4bca44bfc7ff4a89e1297b0edc902412d1cd204a70bd8db418393cb4",
+      "expected_sha256": "078ddebc4bca44bfc7ff4a89e1297b0edc902412d1cd204a70bd8db418393cb4",
+      "bytes": 39041
+    },
+    {
+      "path": "collector.py",
+      "actual_sha256": "589c0903170059f608c3a8ec98e4540643d8f38282dc1a45050b8cdeb3ffe356",
+      "expected_sha256": "589c0903170059f608c3a8ec98e4540643d8f38282dc1a45050b8cdeb3ffe356",
+      "bytes": 11528
+    },
+    {
+      "path": "decode_verification.json",
+      "actual_sha256": "4aa95402a6e5dcc41bb55b4d9a21acf13bd37c4f55b200c84b8f12e5a4db10f3",
+      "expected_sha256": "4aa95402a6e5dcc41bb55b4d9a21acf13bd37c4f55b200c84b8f12e5a4db10f3",
+      "bytes": 5570
+    },
+    {
+      "path": "forbidden_scan.json",
+      "actual_sha256": "6d70e4146b312065c8b27b3bedca3f9289530ee0fb31770089a973b7b580cdcf",
+      "expected_sha256": "6d70e4146b312065c8b27b3bedca3f9289530ee0fb31770089a973b7b580cdcf",
+      "bytes": 373
+    },
+    {
+      "path": "generate_manifest.py",
+      "actual_sha256": "52709dda3585371558e0a4c28c298dd57655c9fbc117cfe529fb3cb3fc2ce009",
+      "expected_sha256": "52709dda3585371558e0a4c28c298dd57655c9fbc117cfe529fb3cb3fc2ce009",
+      "bytes": 2202
+    },
+    {
+      "path": "pool_extractor.py",
+      "actual_sha256": "2b515d2187fdbc13a38e02eba9e984a30c34a563a29a0b873c9b1d8b66c0a762",
+      "expected_sha256": "2b515d2187fdbc13a38e02eba9e984a30c34a563a29a0b873c9b1d8b66c0a762",
+      "bytes": 13306
+    },
+    {
+      "path": "review.json",
+      "actual_sha256": "69071f6286b5e15b01deb41588ece08a52972c7a934e7ff9e779ddef767e3698",
+      "expected_sha256": "69071f6286b5e15b01deb41588ece08a52972c7a934e7ff9e779ddef767e3698",
+      "bytes": 2928
+    },
+    {
+      "path": "scan_forbidden_calls.py",
+      "actual_sha256": "ffc0806735c56b2540dead2baedbdb2e43f94b6bdbfdda6d604d7ec8d6f400c2",
+      "expected_sha256": "ffc0806735c56b2540dead2baedbdb2e43f94b6bdbfdda6d604d7ec8d6f400c2",
+      "bytes": 1993
+    },
+    {
+      "path": "universe.json",
+      "actual_sha256": "f3dc9fca5826dd0b1ec108f919b43b78e81e22c070e6f458daf2b7ab8f35b864",
+      "expected_sha256": "f3dc9fca5826dd0b1ec108f919b43b78e81e22c070e6f458daf2b7ab8f35b864",
+      "bytes": 16653796
+    },
+    {
+      "path": "universe_builder.py",
+      "actual_sha256": "d092317a7d41962377bc2aa0fbf128a64985ae49666cbe6691d5e4fbf2346f4f",
+      "expected_sha256": "d092317a7d41962377bc2aa0fbf128a64985ae49666cbe6691d5e4fbf2346f4f",
+      "bytes": 10543
+    },
+    {
+      "path": "verify_decoding.py",
+      "actual_sha256": "b1d8c8af40b528d33075f89323f15e6cb9195632b999db8c3b6c9779a7645f52",
+      "expected_sha256": "b1d8c8af40b528d33075f89323f15e6cb9195632b999db8c3b6c9779a7645f52",
+      "bytes": 9228
+    },
+    {
+      "path": "resp_samples/000001.json",
+      "actual_sha256": "18ef642d3b6ed8b65ab9048fa98f8980ed45208f9d8f075e48419bed30ce0f6a",
+      "expected_sha256": "18ef642d3b6ed8b65ab9048fa98f8980ed45208f9d8f075e48419bed30ce0f6a",
+      "bytes": 162026
+    },
+    {
+      "path": "resp_samples/000050.json",
+      "actual_sha256": "ee13df7d09bd12bd51c0356fe32231717e4fb1332e03c92646434a151a095d55",
+      "expected_sha256": "ee13df7d09bd12bd51c0356fe32231717e4fb1332e03c92646434a151a095d55",
+      "bytes": 87989
+    },
+    {
+      "path": "resp_samples/000119.json",
+      "actual_sha256": "3dd13453630f3d5b035cdce1184ecbc78a4efcd43eea44f8f563702a4b640578",
+      "expected_sha256": "3dd13453630f3d5b035cdce1184ecbc78a4efcd43eea44f8f563702a4b640578",
+      "bytes": 319
+    }
+  ],
+  "author_metrics_not_independent_acceptance": {
+    "total_candidates": 849,
+    "total_supported_pools": 387,
+    "v4_supported_count": 121,
+    "v3_supported_count": 266,
+    "v2_supported_count": 0,
+    "excluded_count": 462,
+    "excluded_by_reason": {
+      "hook_nonzero": 368,
+      "missing_pool_key": 45,
+      "fee_unverified": 49
+    },
+    "k1_exec_events_total": 203,
+    "k1_exec_covered_count": 95,
+    "k1_exec_coverage_pct": 46.798
+  },
+  "universe_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-k1-pool-universe-20261016T032725Z/evidence-20261016T032725Z/universe.json",
+  "full_registry_acceptance": false
+}

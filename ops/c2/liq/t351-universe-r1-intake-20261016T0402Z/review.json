@@ -1,0 +1,77 @@
+{
+  "task": "T349",
+  "business_task": "K1全量池宇宙原证注册表真实构建",
+  "review_kind": "universe_registry_audit",
+  "author": {
+    "role": "author",
+    "kind": "agy2",
+    "tier": 1,
+    "attempt_in_tier": 1,
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 54502,
+    "pid_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/v3-universe-dispatch-20261016T032725Z/T349/dispatch.json"
+  },
+  "reviewer": {
+    "role": "independent_offline_verifier",
+    "method": "verify_decoding.py",
+    "network_mode": "socket_blocked_strictly_offline",
+    "verdict": "PASS"
+  },
+  "spec": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T349-k1-pool-universe-20261016T032725Z.md",
+    "sha256": "00778de6be83bf16b88590005596e40b3a80a7c6dbc853157d8890d51ce3fd9e"
+  },
+  "commands_execution": [
+    {
+      "command": "python3 pool_extractor.py",
+      "exit_code": 0,
+      "purpose": "Candidate pools extraction across K1-7D, fastline, and R5"
+    },
+    {
+      "command": "python3 collector.py",
+      "exit_code": 0,
+      "purpose": "Batch RPC query to local node 127.0.0.1:8547 with pacer, append-only requests.jsonl and resp/ logging"
+    },
+    {
+      "command": "python3 universe_builder.py",
+      "exit_code": 0,
+      "purpose": "Assembly of rh-pool-universe.v1 registry with full provenance and exclusion classification"
+    },
+    {
+      "command": "python3 verify_decoding.py",
+      "exit_code": 0,
+      "purpose": "Offline verification of raw SHA256 integrity, checkpoint continuity, and byte-level decoding audit"
+    },
+    {
+      "command": "python3 scan_forbidden_calls.py",
+      "exit_code": 0,
+      "purpose": "Scan all delivery scripts for forbidden destructive deletion patterns"
+    }
+  ],
+  "forbidden_deletion_scan": {
+    "total_hits": 0,
+    "verdict": "CLEAN"
+  },
+  "independent_req_resp_spot_check": {
+    "count": 3,
+    "seqs_checked": [1, 50, 119],
+    "all_sha_and_params_match": true
+  },
+  "byte_level_decoding_spot_check": {
+    "count": 5,
+    "pools_checked": [
+      "0x4f1D6288745f4e6052a2991d945Bb3988fC7b1dF",
+      "0xfBacA9633c69Da47Df2d56c5df8244A6BDA96f1C",
+      "0xF896fD1E9076355F2F2d0A1F2dC1cD7b2acD18f6",
+      "0x8366a39CC670B4001A1121B8F6A443A643e40951#0xec34ac92...",
+      "0x8366a39CC670B4001A1121B8F6A443A643e40951#0xaeab9464..."
+    ],
+    "all_byte_decodings_match": true
+  },
+  "capital_safety_notice": "universe.json provides pool metadata registry only; all pools production_eligible=false until explicit tax/engine evidence. No fund release authorized.",
+  "conclusion": {
+    "verdict": "ACCEPT",
+    "reason": "Full registry built with 387 validated pools (121 V4 + 266 V3), 462 excluded pools with explicit reasons, 100% on-chain provenance, clean forbidden call scan, and PASS offline verification."
+  }
+}
