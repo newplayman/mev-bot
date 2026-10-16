@@ -1398,3 +1398,6 @@
 - 当前本线实际执行器3(2 codex+1 agy)，无生产新连接/0key/0签发。
 
 SMOKE(5)一级ART01b2e7353 ACCEPT，t2自核，不下指令；上链后只读收submitRTT/gasUsed/gasUsedForL1/余额差/回执与账本。
+
+## T425 2026-10-16T09:09:39.463427+00:00 T1I→T1J自持与SMOKE失败核查
+[ESCALATE] 唯一live rc2 SIGN_FAILED_REDACTED，nonce319/余额不变、ledger UNKNOWN预留9.36e12保留。合成key同依赖小写to失败、checksum过，仅定位不改码/不读真key/不重试。RTT/gas/receipt UNKNOWN。批量草稿NOT_READY，v31d待T1J，proof10/17 00Z过期重飞。原件ops/c2/liq/t425-smoke-sign-failure-readonly-20261016T090750Z。

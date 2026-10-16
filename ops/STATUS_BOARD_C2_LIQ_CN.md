@@ -568,3 +568,5 @@
 - 2026-10-16T08:58:09.434640+00:00 T420 SMOKE自闸(3)(4)PASS，34真RPC、key0/sign0/send0，交一级(5)；原件ops/c2/liq/t420-smoke-qualified-readonly-20261016T085140Z。
 
 - 2026-10-16T09:02:56.081664+00:00 T421 lite75489 / T422最小sender75490(luna xhigh)，T423税独审75496(agy high)，在跑3；T424草稿NOT_READY。SMOKE(5)一级ACCEPT等t2按用户原文自核，C2只收回执。
+
+- 2026-10-16T09:09:39.463427+00:00 T425 SMOKE在签名调用失败未见提交；链nonce319/余额不变，预留+UNKNOWN保留，to校验合成复现已报T1J，不重试。
