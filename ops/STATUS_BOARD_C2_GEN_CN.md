@@ -520,3 +520,5 @@ T344第二agy603s零交付，按v3升luna xhigh35309；真实CLI早拒/资格出
 - T346 [ESCALATE-PARTIAL-TRACE] 2026-10-16T08:49:30.610242+00:00 T34535309实983.743s/exit0有交付；root机械驱动main导入冲突exit2/flat双参拒已证、0RPC，≤24上界UNKNOWN。新reader/adapter范围方案交一级；旧29/46+6340B单样例等价保留，非真实生产golden。hourly18235不变。
 
 - 2026-10-16T08:51:10.864309+00:00 T347：一级暂停record-only新派单/扩码已接；收到前65678在途纯本地设计只收尾。≤24封存，observer/WATCH/reporter/S0不动。
+
+- T348 [DONE-READONLY/OBSERVER-ALREADY-STOPPED] 2026-10-16T08:59:10.200322+00:00 S03696337旧6275/1299行、聚合器(a)未部署/模块缺，超≤35不派；observer2348048/WATCH2348045实08:01:42 PAID_DISABLED先行退出，未发信号/不重启。day81280CU/$0.024384/run$0.024378/total$0.029634，S0原样；影子/A-B冻结。

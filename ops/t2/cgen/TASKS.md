@@ -584,3 +584,5 @@
 - T346 [ESCALATE-PARTIAL-TRACE] 2026-10-16T08:49:30.610242+00:00 T34535309实983.743s/exit0有交付；root机械驱动main导入冲突exit2/flat双参拒已证、0RPC，≤24上界UNKNOWN。新reader/adapter范围方案交一级；旧29/46+6340B单样例等价保留，非真实生产golden。hourly18235不变。
 
 - T347 [IN-FLIGHT-DESIGN-ONLY-THEN-HOLD] 2026-10-16T08:51:10.864309+00:00 收一级暂停令前已启动tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID65678 retained43271 600s双wake；只读字段/范围设计，不码不RPC。按新令在途只收尾，不派后续/不扩码。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t347-reader-scope-source-45s8vo1q
+
+- T348 [DONE-READONLY/OBSERVER-ALREADY-STOPPED] 2026-10-16T08:59:10.200322+00:00 S03696337旧6275/1299行、聚合器(a)未部署/模块缺，超≤35不派；observer2348048/WATCH2348045实08:01:42 PAID_DISABLED先行退出，未发信号/不重启。day81280CU/$0.024384/run$0.024378/total$0.029634，S0原样；影子/A-B冻结。

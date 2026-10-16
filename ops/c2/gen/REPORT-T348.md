@@ -1,0 +1,13 @@
+[ESCALATE] T348 方案(a)未部署且超≤35接线；付费observer已先行语义停机，无新增启停
+- 2026-10-16T08:59:10.200322+00:00，按一级08:56新裁只读SSH核。S0 PID3696337存活/starttime20533147/argvSHA9c0a481100367a6b3c407a294007210e160412dbd8faf3439b9e08a498510ef0，未改其任何文件/进程/参数。
+- 实际脚本/home/ubuntu/base/c112/repo/tools/base_liq/research/s0_pipeline.py SHA6cf0bb5bf1bdfc96e390a35e165299929befddf742b1017adf7ba65ae518737c，:17导入research.s0_candidate_loop.main_pipeline；不是暂存的新方案(a)包。
+- 该目录candidate实SHA62757919038f31c5525fbafadc84616021e149a58933613b4f3ba3fa0673a258，共1299行；scheme_a/scheme-a/AnswerUpdated出现0次，scheme_a_candidates.py不存在；argv无scheme-a参数。旧入口只读positions_liq，聚合器触发未部署。
+- 与已交付998e gen loop源作实际diff：2155行版本相对生产+897/-41，新增process_scheme_a_triggers/read_new_triggers/LiveQuoteProducer等。此数包含其它已交付接口，不能说全897均为最小(a)；但缺触发模块/读取/报价链不是≤35行配置接线可以补齐。需替换业务源及依赖，超本次窄授权，因此不派新实现、不替换生产。
+- 出乎旧状态：精确/proc核2348048与2348045均不存在；已有STOP-REASON时间08:01:42.770568Z/code=PAID_DISABLED/准确argvSHAe0e375dd…/starttime39449342；EXIT08:01:42.773918Z/returncode0，WATCH未发SIGTERM或SIGKILL。早于本轮，未再kill或重启。
+- stderr真实为“[drpc_paid] disabled: ledger_or_key_failure”与blockNumber UNAVAILABLE；最终metric08:01:40.579970Z HTTP200，故不是已证429/CF。冻结源把账/凭据异常合并成此判词；当前离线ledger校验能过，具体当时触发点UNKNOWN，不查key内容，不称provider余额耗尽。
+- 最终HB08:01:42.603316/cursor52674175、HB所见head同块/lag0（历史自报，非本轮真实链头）；相对起跑52672087推进2088块。gaps11/旧前缀保留；现场cursorSHA1bee8132…/gapsSHA c1b424c7…/ledgerSHA4584d697…完整见SUMMARY。
+- 0RPC账本重读seq5453：日81280CU/$0.024384，占1.9M帽4.277895%；本次起跑后81260CU/$0.024378；自预付累计$0.029634(非provider余额)。没有为取lag额外RPC，停止后当前真lag UNKNOWN。
+- 本轮只SSH文件读取，0 RPC/付费/API/生产写/进程信号；S0原样；付费observer保持停、保全部状态不删、不自动再启，符合本次超范围分支目的。
+- 纠正此前回报：T348首次简讯将文件行数误写1419，实1299；T346/T347“原样运行”只核了本机reporter、没核远端observer，实际08:01已停，本报告取代该运行状态推断。小时reporter18235按既有脚本下一整点读到STOP即报并结束，不重复启动。
+- record-only/T346 A/B继续冻结；T347新令前在途纯本地设计仅收尾、不续派。主线服从RH普通池第一单，不占其执行器。
+- 原件OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t348-production-trigger-readonly-0nxr9hcn：READ.py/READ-SOURCES.py/READ-STOP-0RPC.py、stdout.json/sources.json/stop-ledger.json、真实源码副本、diff、SUMMARY.json。均新路径追加，未动生产现场。

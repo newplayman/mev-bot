@@ -1,5 +1,5 @@
 {
-  "status": "RUNNING_FIRST15_ACCEPTED_HOURLY_MONITORING",
+  "status": "STOPPED_PAID_DISABLED_CONFIRMED_T348",
   "utc": "2026-10-16T06:58:02.960195+00:00",
   "task": "T340",
   "observer_pid": 2348048,
@@ -28,8 +28,13 @@
   "protected_s0": 3696337,
   "s1_live": "OFF",
   "updated_utc": "2026-10-16T08:07:06.876412+00:00",
-  "first15_evidence": "23samples/902.724s/lag2/HBage0.351691\u201311.291411/gaps11/STOP0",
+  "first15_evidence": "23samples/902.724s/lag2/HBage0.351691–11.291411/gaps11/STOP0",
   "hourly_reporter_pid": 18235,
   "hourly_reporter_retained": 62581,
-  "hourly_next_utc": "2026-10-16T09:00:00Z"
+  "hourly_next_utc": "2026-10-16T09:00:00Z",
+  "confirmed_utc": "2026-10-16T08:59:10.200322+00:00",
+  "stop_utc": "2026-10-16T08:01:42.770568Z",
+  "report": "ops/c2/gen/REPORT-T348.md",
+  "restart_authorized": false,
+  "historical_fields_only": true
 }
