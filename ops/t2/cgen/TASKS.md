@@ -501,3 +501,15 @@
 
 - T310 [IN-PROGRESS-GEN-WIRING] 2026-10-16T04:41:01.539623+00:00 用户T308已贴/一级04:36确认，v3档1/model=gemini-3.8-flash/effort=high/作者1，12672/retained90391/900s双wake，loop业务<=35行+专测，0RPC/生产；OUT scheme-a-t310-gen-provider-wiring-legyiizp。
 - T311 [IN-PROGRESS-OBSERVER-PRESTART-READONLY] 2026-10-16T04:41:01.539623+00:00 用户paid恢复已准但一级核前不启动；v3档1/model=gemini-3.8-flash/effort=high/作者1，15957/retained12448/900s双wake，固定SSH<=3/0RPC现账+配置argv+全日成本，OUT scheme-a-t311-observer-restart-prep-543zouku；本线执行器2，起跑后15min首报。
+
+- T312 [BLOCKED] T312 首轮非作者high到900.65s实际仅19字节error interrupted；无REVIEW/RESULT/driver/raw测试，不验PASS。PID29016已退，双通知exit0/0。按v3续第2质量轮T316，补一级304行逐段归类；不以行数估算拒收。原OUT scheme-a-t312-provider-independent-nhs7hyap。 2026-10-16T05:09:00.941185+00:00
+
+- T314 [IN-PROGRESS] T314 gen同任务作者第2质量轮已实际派agy2 gemini-3.8-flash effort high PID40243/retained18890/600s。T310 d5b10f3f5c2d0578356bf749c7ee7e024170fbdc仅25行业务接线，实际双参工厂/包装返回/closed-state先验尚不兼容，原54测试无raw不验全过。T314从0e2基线累计≤35业务行适配，不能则STOP-SCOPE，不改provider/s0_pipeline/consumer/continuous/paid；0RPC/生产。 2026-10-16T05:09:00.941185+00:00
+
+- T315 [IN-PROGRESS] T315 启动工具/常驻GraphQL看门狗，部署代码例外直接codex gpt-6-luna effort xhigh第1次，实际PID48742/retained79709/600s。仅读冻结T313原件写离线工具+stub反例，不执行真实部署/RPC/key读取。root验收后按一级05:15条件只observer恢复。 2026-10-16T05:09:00.941185+00:00
+
+- T316 [IN-PROGRESS] T316 T235非作者high第2轮，agy2 gemini-3.8-flash effort high PID48940/retained72635/900s。首轮T312零交付保留；29固定类与304逐段归类/真实接口反例优先，0RPC/SSH/key/生产。第二轮不全则按证据部分接受/升级，不自动第三派。 2026-10-16T05:09:00.941185+00:00
+
+- T317 [IN-PROGRESS] T317 GraphQL退避非钱码作者第1轮，agy2 gemini-3.8-flash effort high PID48978/retained16224/900s。只gen+新专测：失败≥1800s/403CF永久停刷新并stale/429共享pause/每小时物理页帽60。0RPC/生产，不热替换，不阻塞旧冻结observer起跑。 2026-10-16T05:09:00.941185+00:00
+
+- T313 [PRIMARY-CONDITIONAL-ACCEPT] 2026-10-16T05:09:00.941185+00:00 V2 launcher0fb2c054目标help0；A/C准、B常驻GraphQL首错停护栏由T315准备。尚0paid/未改cursor/gap/未启动服务；起跑重读账。

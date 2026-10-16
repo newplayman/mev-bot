@@ -1,0 +1,9 @@
+{
+  "out": "/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t313-observer-prestart-root-rlhgjo5f",
+  "packet": "APPROVAL-PACKET-T313-V2.md",
+  "packet_sha256": "4b6bb717ef7bbd0b96921060aef595cb2cfa7afb606b82db58afc042c7b68931",
+  "argv_file_sha256": "b4d48f950b3ae8a943efe879d86b9c3e5737e2b3f83930d95372895114e99e37",
+  "launcher_sha256": "0fb2c05448e0713f7e2a1821898d953467b327e9077489dfa5d2345c25a4b8f0",
+  "status": "PRIMARY_CONDITIONAL_ACCEPT_START_NOT_YET",
+  "conditions": "fresh ledger/recheck and permanent GraphQL first-error watchdog before child start"
+}
