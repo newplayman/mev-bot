@@ -166,6 +166,30 @@ tx hash → 回执（status / gasUsed / effectiveGasPrice / 块号 / canonical �
 
 ---
 
-## 6. 干净关闭记录（T1J 交出时）
+## 6. 干净关闭记录（2026-10-16T18:13Z 实核）
 
-见本文件末尾"关闭清单"一节（由 T1J 在交出前实核后补写）。
+### 已停（本会话起的全部监控/定时，`pgrep` 实核残留为 NONE）
+- 告警巡检 `patrol-wrap.sh` / `t2-patrol`
+- 一级监控 `t1-watch.sh`
+- 新鲜度看门狗 `fresh_watch_noc112.sh`
+- 额度监控 `quota-watch.sh`
+- cron health_tick（job `6645846f`，:17/:47）→ 已 CronDelete，`CronList` 返回空
+- 一级子代理：本会话未起任何子代理，`ListAgents` 的 Subagents 为空
+
+### 未动（下一任不要误以为已停）
+- 转发器 `t2-relay` **PID 89640**
+- 5 个 tmux：c2-liq / c2-gen / c2-nevm / t2-liq / t2-c112；各 c2 线自派的执行器继续在跑
+- 实盘机：v3.1d 影子 **2463797**（8h14m，RSS 191 MiB）、Base S0 **3696337**
+- 生产账本 **11 行** `b1a09072…`、链上 nonce **320**（`0x140`）、生产钱包锁未动
+- **一级全程未向生产账本写入任何事件**；本会话唯一一次真实发送是已审定的冒烟（§2.3）
+
+### 交出时关键提交（ART）
+- 本交接：`08b791f50`；附录手册：`82a611be6`
+- 可贴终版授权审定：`a78956749`（文件 `ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt`，SHA `7d241507a03179e2…`）
+- 冒烟上链与复核：`4c670ff8a`；冒烟 gate5 终审：`8b6d205b6`
+- 用户 nonce 记账决定：`53418d1a8`；A 审 nonce 缺陷：`f9418e30e`
+- 自闸版要求（用户原话）：`69534e36f`
+- 6h 判据裁定：`61bdd7fd5`；首单优先级重排：`cd6320193`
+
+### 交出时告警行号
+`/Volumes/My Passport/Local-Migrations/codex-t2/logs/alerts.jsonl` = **7115 行**（下一任重挂监控用实测值，不要用这个数）。
