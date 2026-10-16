@@ -1,0 +1,31 @@
+=== [AUDIT TASK 1] 人口与快照冻结验证 ===
+POPULATION.jsonl 字节数: 35651
+POPULATION.jsonl SHA256: 709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561
+[PASS] POPULATION.jsonl SHA256 校验通过
+原始快照 (前 920071 B) SHA256: 2a95b18eda671519db9a40196ee731f67c92c126ff6e85ae3caaa58800e921ce
+[PASS] 原始快照 SHA256 校验通过
+快照总行数: 149
+SOURCE-MANIFEST.json 包含目标数: 20
+POPULATION.jsonl 行数: 20
+  行 130: identity=(0xd9ad318e..., 98caa9b444..., 2026-10-16T15:53:06.624Z), status=READY
+  行 131: identity=(0x94d143c9..., 168a9747c0..., 2026-10-16T15:53:11.879Z), status=READY
+  行 132: identity=(0x5f4e46b5..., 80fe1773b4..., 2026-10-16T15:54:32.508Z), status=READY
+  行 133: identity=(0xe8955f9a..., 71c21f88fa..., 2026-10-16T16:00:57.877Z), status=READY
+  行 134: identity=(0x0fb11ba1..., 83bf946105..., 2026-10-16T16:01:01.714Z), status=READY
+  行 135: identity=(0xd8ab1e73..., 81a2c71f20..., 2026-10-16T16:03:30.698Z), status=READY
+  行 136: identity=(0x59c98e88..., 35a369d11a..., 2026-10-16T16:03:30.966Z), status=READY
+  行 137: identity=(0x64914ea6..., 1691e17807..., 2026-10-16T16:04:16.566Z), status=READY
+  行 138: identity=(0x504fe0b4..., 06855666f7..., 2026-10-16T16:04:30.937Z), status=READY
+  行 139: identity=(0xb27b1a6d..., 1aa418ba49..., 2026-10-16T16:07:54.487Z), status=READY
+  行 140: identity=(0xb15193ce..., 41b28573d7..., 2026-10-16T16:10:37.036Z), status=READY
+  行 141: identity=(0x173319d2..., 77160a4eba..., 2026-10-16T16:10:37.366Z), status=READY
+  行 142: identity=(0x8a8e4ec8..., 15072169c9..., 2026-10-16T16:10:37.836Z), status=READY
+  行 143: identity=(0x1e72fa08..., 670c96f499..., 2026-10-16T16:12:02.054Z), status=READY
+  行 144: identity=(0x71aaa202..., 351b3b654a..., 2026-10-16T16:12:47.492Z), status=READY
+  行 145: identity=(0xf316f24e..., 1031b9ec39..., 2026-10-16T16:12:47.871Z), status=READY
+  行 146: identity=(0x53c50930..., 6fa751d765..., 2026-10-16T16:13:01.058Z), status=READY
+  行 147: identity=(0x50a98ae1..., ee1797c6f8..., 2026-10-16T16:13:06.320Z), status=READY
+  行 148: identity=(0xc7d98317..., 9a704271c3..., 2026-10-16T16:13:16.469Z), status=READY
+  行 149: identity=(0xa5c445e1..., 0a9b020085..., 2026-10-16T16:16:04.203Z), status=READY
+[PASS] 20 条目标 identity 严格唯一，三元组无重复，行 130-149 完整一致，无挑样，无去除 UNKNOWN
+全部 20 条状态: {'READY'}

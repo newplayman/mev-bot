@@ -1,0 +1,117 @@
+{
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t540-20261016T165620Z",
+  "files": [
+    {
+      "path": "logs/BUILD-MANIFEST-v4.json",
+      "bytes": 1642,
+      "sha256": "f3b8850d11b5c77af16f5bacb33f82fea3e68042daaf8b444172b05cfa581d75"
+    },
+    {
+      "path": "logs/RUNTIME-MANIFEST-v5.json",
+      "bytes": 2538,
+      "sha256": "f2f1f91b022350d36016f5e5de1421a94de92131342e412630ef90bd66fd331b"
+    },
+    {
+      "path": "logs/accounting.jsonl",
+      "bytes": 1637406,
+      "sha256": "9b2b1801264fb15cb46f71abd5bd5be00b936a5ab86858b028a1d159b83bb284"
+    },
+    {
+      "path": "logs/batch-v7.argv.json",
+      "bytes": 1445,
+      "sha256": "00fb5b01731a35a3d59ee5bccdd86aaf45e575f38ec2c97ff89d64e1e1e1b1cb"
+    },
+    {
+      "path": "logs/batch-v7.stdout",
+      "bytes": 44268,
+      "sha256": "9cc4058cd99de3ebcfe7da623f276653b7339c2f80d5f30c6126d3b79aaa12c3"
+    },
+    {
+      "path": "logs/forbidden_deletion_scan.json",
+      "bytes": 216,
+      "sha256": "d0acba130d97834e9376b9b09d2185c6cd4a317c0908829b1c4e386cb1eb4a67"
+    },
+    {
+      "path": "logs/forbidden_deletion_scan.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "logs/forbidden_deletion_scan.stdout",
+      "bytes": 270,
+      "sha256": "909cf8c9fba549c295992225712bf5e070d4922962b067b6680a071a12fe676a"
+    },
+    {
+      "path": "logs/offline_counterexamples.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "logs/offline_counterexamples.stdout",
+      "bytes": 1869,
+      "sha256": "f043efcb56d942e5d438faac1f1a8638edef9e1e1dbd71949640586e350286fe"
+    },
+    {
+      "path": "logs/task1_verify_population.stdout",
+      "bytes": 2423,
+      "sha256": "f5c1f9407258b5b936d0dbd31fd7e82a6789e73c743f00b202958922de53282c"
+    },
+    {
+      "path": "logs/task3_verify_replays.stdout",
+      "bytes": 2694,
+      "sha256": "84a60b4769d7c6748cc9822e5106a9454a72608ed7531e5fef3342c0ae5615fd"
+    },
+    {
+      "path": "official/POPULATION.jsonl",
+      "bytes": 35651,
+      "sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561"
+    },
+    {
+      "path": "official/SOURCE-MANIFEST.json",
+      "bytes": 9109,
+      "sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57"
+    },
+    {
+      "path": "official/TARGETS.jsonl",
+      "bytes": 32392,
+      "sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33"
+    },
+    {
+      "path": "out/checkpoint.jsonl",
+      "bytes": 2466,
+      "sha256": "228da7edf09b2a3bdbe2aebb66d10eb7347ef3f233c296ae3402c5075dce4111"
+    },
+    {
+      "path": "out/replay_results.jsonl",
+      "bytes": 36374,
+      "sha256": "1f0d46f80403bde573981458f16d9699431a7ac85deb448a44b89299110944a8"
+    },
+    {
+      "path": "scripts/scan_forbidden_calls.py",
+      "bytes": 2986,
+      "sha256": "7cafef6821de83d150fbdb26bbfd011d589ca9196df60b684654b1e3051af3ba"
+    },
+    {
+      "path": "scripts/test_offline_counterexamples.py",
+      "bytes": 5160,
+      "sha256": "69595ff94864609f0054ad50071d7fe7b2f58398f6524e81f7aae1b848e3e967"
+    },
+    {
+      "path": "scripts/verify_population.py",
+      "bytes": 4395,
+      "sha256": "c3e4ee2975fb7e0b6c4cdca60ce744aa937fdb1db510eb4d07e532dbb9535fda"
+    },
+    {
+      "path": "scripts/verify_replays.py",
+      "bytes": 6809,
+      "sha256": "2a72d2feb81758d09d9dc41e229b75528ae2152a10b56ef2fe136e3353dcf0e6"
+    },
+    {
+      "path": "tmp_test_counterexamples/existing_raw_test.json",
+      "bytes": 18,
+      "sha256": "d8363f8e971c911abf7697ba9306ecb4efc9e20d9eb223a1b84456e29bc8761d"
+    }
+  ],
+  "review_json_present": false,
+  "formal_manifest_present": false
+}

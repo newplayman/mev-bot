@@ -1,0 +1,18 @@
+{
+  "task": "T544",
+  "business_task": "T540 partial22-artifact collector and evidence audit unique same-tier closure retry",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": "2; T540 partial22files no review/manifest, final log56B warning",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t544-20261016T170859Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t544-t540-partial-audit-closure-retry-20261016T170859Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T544-T540-PARTIAL-AUDIT-CLOSURE-RETRY-20261016T170859Z.md",
+  "spec_sha256": "1090be9539fff2267aa3def8ff7772c2a43f13e3fdc25a0f384d1d16c7b0d8f4",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t544-t540-partial-audit-closure-retry-20261016T170859Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 47356,
+  "start_utc": "2026-10-16T17:08:59.156730+00:00"
+}

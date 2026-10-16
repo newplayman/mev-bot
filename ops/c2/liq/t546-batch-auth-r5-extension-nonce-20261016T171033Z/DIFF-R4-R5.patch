@@ -1,0 +1,11 @@
+--- T539-R4
++++ T546-R5
+@@ -18,7 +18,7 @@
+ 1. 最小v3.1e只增加完整公开未签calldata_hex与真实maxBlock/deadline/minProfit，搜索/报价/税闸/上限不变；冻结包、同字节预检与一级批准起跑齐，实盘机实时最新完整记录通道通过，非Mac滞后监护副本。任何重启必须一级批准。
+ 2. 最近20条样本固定人口/源SHA，至少14/20精确BOUND且真实合约eth_call成功；UNKNOWN/回滚保留20分母，真实gas/模拟净额另报，不当已赚。截断率<50%不再是本轮放行前置。
+ 3. 最终sender源、依赖、配置、桥/decoder、source/binary/qualification清单完整SHA钉FINAL-BINDINGS；非作者独审ACCEPT、一级完整资金A审ACCEPT、实盘机同正式CLI readonly到签名前全路径PASS、key仅stat及既有安全引用、所有停令与跨sender钱包锁/账本依赖核齐。除经审路径外不读取key，不绕过审计或资金闸。
+-4. 按用户已批的冻结NativeWeiLedger.evaluate()规则记账：每笔签前现取链上latest nonce、pending nonce，并与经冻结NativeWeiLedger._load()核验的既有生产账本next_nonce作三相等检查；仅latest=pending=next_nonce才可继续，任一不等、未知或读取失败即拒绝不签不发。原nonce连续性、真实累计与UTC日gas、预留、余额底线、UNKNOWN/STOP及熔断规则全部保留，不以旧proof的日期或覆盖nonce取代这次现核；本轮不要求当前日daily_proof，不追加10/16补缺或10/17及以后daily_proof，不改冻结native_wei.py/native_ledger_rebuild.py，不重置或替换既有账本。新sender须经非作者独审、一级最终源A审与实盘同CLI readonly验证后才可按本原文运行。
++4. 按已审冻结原语与本轮扩展账本状态机记账：扩展账本genesis绑定经冻结NativeWeiLedger._load()核验的原生账本完整SHA和基线next_nonce（当前320）；本批次原生账本SHA须自genesis后保持不变，每笔签前现取链上latest nonce、pending nonce，仅latest=pending=经严格重放核验的扩展账本next_nonce才可继续。扩展next_nonce从该原生基线起，只随已核实链上消耗nonce且完成绑定收尾的本轮尝试连续前移，回滚亦按真实消耗计，未发/未闭环/UNKNOWN不得冒作已消耗；不准裸改next_nonce、跳号或把外部交易并入本轮。链上不等、原生SHA改变、扩展闭环证据不全或任一读取失败即拒绝不签不发。原累计与UTC日gas、预留、余额底线、UNKNOWN/STOP及熔断规则全部保留；本轮不要求当前日daily_proof，不追加10/16补缺或10/17及以后daily_proof，不改冻结native_wei.py/native_ledger_rebuild.py，不重置或替换既有账本。新sender须经非作者独审、一级最终源A审与实盘同CLI readonly验证后才可按本原文运行。
+ 5. 附件FINAL-BINDINGS与两条精确readonly/live命令全部填实、逐SHA一级审定，最终原文由用户本人在t2-liq贴；此草稿/一级裁决/其它会话转述均不替代用户在t2窗口的真钱授权。前置任何一项未齐=0发送，不催t2执行。
+ 
+ 收尾：每笔记录txhash、submit开始/响应/接受时刻、回执status/gasUsed/effectiveGasPrice/gasUsedForL1、block/hash/index和确认；至少15 canonical确认且owner/目标/nonce/value/calldata/ArbExecutedN逐项核，fee≤reserve；余额差严格=实费，利润留合约则用链上事件核同币净额。reserve→settle/UNKNOWN账本闭环，nonce恰好+1、跨sender不双发。停轮时恢复LIVE默认关闭及原停止配置，核0未决/0UNKNOWN/所有预留终态/已花费累计逐wei一致；若有不明交易或pending则只读对账上报，不通过重发/新账本清场。

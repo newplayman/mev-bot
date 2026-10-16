@@ -1,0 +1,17 @@
+=== 开始运行离线反例测试套件 ===
+--- [TEST 1] 篡改 calldata 字节与 SHA256 拒绝测试 ---
+  [PASS] 篡改数据成功触发拦截: calldata SHA/长度不匹配: 81a9d5983cb8194e34f3ddc4040acd30bc9b1a4ed370db73b9f65f5c2179b8d2 != 0cfb5b8373d46b99fa19059dfe2e3ab9fb2ba7010d87be5eeeaed09f7f2b2c2a
+--- [TEST 2] 篡改 calldata 字节长度拒绝测试 ---
+  [PASS] 长度篡改成功触发拦截: calldata 长度被篡改: 期望 36, 实际 32
+--- [TEST 3] 跨 tx 字段篡改 (block_hash 不一致) 拒绝测试 ---
+  [PASS] 跨 tx 字段篡改成功触发拦截: 跨 tx block_hash 错位: 0x94d143c9990b3c8412fec8582252c8881afc0c640fb5bcafddbaa592eb0d94e5 != 0xd9ad318ef0ae118d7a0b4d5586e2bfa483e77de6328bf3a2cb6c6e9cd695c6cc
+--- [TEST 4] RPC 响应 raw ID 错配拒绝测试 ---
+  [PASS] raw ID 错配成功触发拦截: ID_MISMATCH: 请求 id=1001, 响应 id=999
+--- [TEST 5] O_EXCL 已有 raw 文件拒覆盖测试 ---
+  已创建初始文件: /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t540-20261016T165620Z/tmp_test_counterexamples/existing_raw_test.json
+  [PASS] O_EXCL 成功拦截覆盖已有文件: [Errno 17] File exists: '/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t540-20261016T165620Z/tmp_test_counterexamples/existing_raw_test.json'
+--- [TEST 6] 生产/违规 RPC 方法拒绝测试 ---
+  [PASS] 违规方法 eth_sendRawTransaction 成功被拒绝: RPC method outside allowlist: eth_sendRawTransaction
+  [PASS] 违规方法 personal_unlockAccount 成功被拒绝: RPC method outside allowlist: personal_unlockAccount
+  [PASS] 违规方法 wallet_requestPermissions 成功被拒绝: RPC method outside allowlist: wallet_requestPermissions
+=== 全部 6 项离线反例测试均成功通过 (rc=0) ===

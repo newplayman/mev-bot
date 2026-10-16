@@ -1,0 +1,51 @@
+=== [AUDIT TASK 3] Replay 抽样端到端核验 (至少抽 3 条，实核全部已产出的前 4 条) ===
+POPULATION 总条数: 20
+TARGETS 总条数: 20
+已产出 REPLAY 总条数: 7
+
+--- 审核 Target source_line 130 ---
+  [PASS] 目标: 90199811:2026-10-16T15:53:06.624Z
+    Block Hash: 0xd9ad318ef0ae118d7a0b4d5586e2bfa483e77de6328bf3a2cb6c6e9cd695c6cc
+    Calldata 字节数: 900 (预期: 900)
+    Calldata SHA256: 98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b
+    预期 SHA256:     98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b
+    min_profit:     14373384492287 wei (= 11847432660000 + 2525951832287)
+    bound_status:   BOUND, sha_exact_match: True
+    legs 数量:      2
+
+--- 审核 Target source_line 131 ---
+  [PASS] 目标: 90199860:2026-10-16T15:53:11.879Z
+    Block Hash: 0x94d143c9990b3c8412fec8582252c8881afc0c640fb5bcafddbaa592eb0d94e5
+    Calldata 字节数: 1252 (预期: 1252)
+    Calldata SHA256: 168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44
+    预期 SHA256:     168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44
+    min_profit:     23965914524855 wei (= 15255970170000 + 8709944354855)
+    bound_status:   BOUND, sha_exact_match: True
+    legs 数量:      3
+
+--- 审核 Target source_line 132 ---
+  [PASS] 目标: 90200664:2026-10-16T15:54:32.508Z
+    Block Hash: 0x5f4e46b5bad7beac07ce352ea605e046c34997008482cc9ffed51b5b573a609e
+    Calldata 字节数: 1540 (预期: 1540)
+    Calldata SHA256: 80fe1773b46a11a4732983f6f109c4502fce26eb571c766f8abb99615e7ac9ba
+    预期 SHA256:     80fe1773b46a11a4732983f6f109c4502fce26eb571c766f8abb99615e7ac9ba
+    min_profit:     24094827897232 wei (= 19077856490000 + 5016971407232)
+    bound_status:   BOUND, sha_exact_match: True
+    legs 数量:      4
+
+--- 审核 Target source_line 133 ---
+  [PASS] 目标: 90204499:2026-10-16T16:00:57.877Z
+    Block Hash: 0xe8955f9a0d94e68d8f32733232d808a65e92f08cdab1d83959f931f5a3b4a970
+    Calldata 字节数: 900 (预期: 900)
+    Calldata SHA256: 71c21f88fa78fe92bef4faad31b716ba04e191fc95de59d847307b7e8c86c54b
+    预期 SHA256:     71c21f88fa78fe92bef4faad31b716ba04e191fc95de59d847307b7e8c86c54b
+    min_profit:     15341208789898 wei (= 11798885822000 + 3542322967898)
+    bound_status:   BOUND, sha_exact_match: True
+    legs 数量:      2
+
+[PASS] 全部 4 条抽检目标 100% 达成 exact BOUND，源字段无猜测！
+
+--- 检查 cd0 阶段与 14/20 门槛 ---
+[STATUS] cd0_results.jsonl 目前不存在或为空；当前批次仍在 REPLAY 阶段。
+[STATUS] cd0 仿真条数: 0 / 20。
+[STATUS] 14/20 门槛状态: PENDING (尚未开始/尚未达到)。明确报告 pending，严禁冒充达成！

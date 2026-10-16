@@ -2481,3 +2481,31 @@ agy2 gemini-3.8-flash/high档1第1次，新WT唯一ROOT；specSHAb79a6a16845ec57
 新非作者agy2 gemini-3.8-flash/high第1次，specSHA2a9c58cda394b77deaf6886c65e7a0907d41ba5a01830222e5fc3d87f4036b3d；ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t542-20261016T170417Z，controller/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t542-t538-nonce-delta-independent-20261016T170417Z。只审不改，独立复制新candidate、重跑65及nonce/账本反例，0外网生产动作。核完整delta、冻结原语、锁后freshnonce顺序，拒321/不相等/未知/extension偷改；不擅加proof或新通道6h闸。下游完整A留一级一次，0放行。
 
 模型在途3：T53514888/T54035130/T54242091；T53830639自然exit0已初验，不当作独审通过。
+
+
+## T544/T545/T546 2026-10-16T17:11:53.167546+00:00
+[ESCALATE] T544 T540部分22件未收口，唯一同档重试实际PID47356。
+
+35130退出UNKNOWN/最终log56B warning，但递归ROOT有22件，不是零产物。根先前仅看顶层判断不足已纠正；派发前断言发现22件，原“空产物”派发并未执行。现保留22件SHA清单，人口/四条source130–133 calldata exact BOUND stdout、6反例rc0/禁删rc0均有；无review.json/正式manifest/collector实际代码审结论。反例helper测试不冒受审生产collector测试，三条RPC原raw来源链未交齐，故不验收完整审查。
+
+本单档1 agy2 gemini-3.8-flash/high第2次，ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t544-20261016T170859Z，specSHA1090be9539fff2267aa3def8ff7772c2a43f13e3fdc25a0f384d1d16c7b0d8f4，沿既有WT审查继续，禁止覆盖旧ROOT/新RPC/模型子委派。真实20人口不改，17:06根查询仅replay10行、cd0/results仍无，不代表10/20 eth_call成功。原batch1170393/1170396继续逻辑<=25k读取，不重派采集；审查再次不达标按v3升luna xhigh，不第三轮agy。
+
+[ESCALATE] T545 T1J17:08第二笔nonce finding已交原作者，实际PID47983。
+
+原T538 latest==native.next320使第二笔321必拒属实，不再拿原65tests当连续20笔证明。新单codex gpt-6-luna/xhigh原UUID01a14430…第1次定向修：native原字节SHA钉扩展genesis且保持不变；latest=pending=严格闭环重放的extension.next_nonce，基线native320+已核消耗nonce的本轮尝试。外部交易/原生SHA变/extension跳号/未闭环UNKNOWN拒。真11行copy上须两笔生产共享协调器合成服务链(320闭环后321可继续)，不是仅nonce helperPASS；既有caps/fuse/费用/锁/原语不改。
+
+ROOT/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t545-20261016T170942Z；specSHAbbf663c479079b07558b09857c6f9742ebefb9c7fb911f6bafed935a639e4ea0。T542旧源3bc非作者还在途，先跑完保留原件；新作者源交后沿其审查链补delta，实际进程/身份如实记录，不冒旧审已覆盖。一级完整A审留最终源。0生产写/真实签发。
+
+[ESCALATE] T546 授权R5仅第4条与新nonce规则同步，交T1J审，NOT_READY。
+
+R4的“latest=pending=原生next”随17:08发现一起废止，改原生SHA固定锚+扩展闭环next_nonce；回滚真实消耗nonce可前移，未发/UNKNOWN/未闭环不冒计，外部交易/跳号/原生SHA改即拒。本轮不需/不追加daily_proof，冻结原语仍不改；其余日5e14/单1e14/累计2e15/floor4e14/20arb0probe/熔断/截止10-18T00Z原样。
+
+文件ops/c2/liq/t546-batch-auth-r5-extension-nonce-20261016T171033Z/USER-AUTH-DRAFT-R5.txt
+SHA256 6b40286ae752544c84a8082303518d5971c6ba2721092fa900cf1cf9164aca6d
+DIFF-R4-R5.patch仅第4条，待最终源和全部前置齐填FINAL-BINDINGS再终审，不提前交用户执行。
+
+已知模型安全ps：
+14888 14887 36:49 Ss   codex
+42091     1 07:32 S    agy
+47356     1 02:54 R    agy
+47983 47982 02:11 Ss   codex

@@ -1,0 +1,8 @@
+{
+  "status": "NOT_READY_T1_REVIEW_ONLY",
+  "source": "T1J17:08 audit clarification; sender author T545 in progress",
+  "source_r4_sha256": "682aafddc3ee077c4c00896f8d543afa211060e7acc3836d9bfae0a4ef6e0c02",
+  "r5_sha256": "6b40286ae752544c84a8082303518d5971c6ba2721092fa900cf1cf9164aca6d",
+  "only_paragraph4_changed": true,
+  "production_actions": false
+}

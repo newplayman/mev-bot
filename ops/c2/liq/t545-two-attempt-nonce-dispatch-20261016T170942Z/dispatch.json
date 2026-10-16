@@ -1,0 +1,18 @@
+{
+  "task": "T545",
+  "business_task": "T1J17:08 R4 stable native SHA anchor plus extension closed attempt nonce two-send fix",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": "1 directed author fix after tier1 full-audit finding",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t545-20261016T170942Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t545-r4-two-attempt-native-anchor-20261016T170942Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T545-R4-TWO-ATTEMPT-NATIVE-ANCHOR-20261016T170942Z.md",
+  "spec_sha256": "bbf663c479079b07558b09857c6f9742ebefb9c7fb911f6bafed935a639e4ea0",
+  "resume_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t545-r4-two-attempt-native-anchor-20261016T170942Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 47983,
+  "start_utc": "2026-10-16T17:09:42.598271+00:00"
+}
