@@ -521,3 +521,17 @@
 - T320 [DONE] T320 起跑前只读新账重核  05:12:41Z SSH exit0，精确PID仅S03696337活，旧observer/continuous已知PID全gone。账本SHA201aa18a…/seq1389/anchor821实同，冻结_read_ledger重算今日0CU/$0、累计/月$0.005250，估余$9.994750，原cursor c6cfa260…/52642151、gaps4202749f…/9不变。未读钱包或RPC凭据/0RPC/未改生产。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t320-prestart-ledger-fresh-yl3muvz1。一级最新运维口径：HB>30/GraphQL首错4xx429CF/预算或8线/paused仍发包/进程异常停；不用HB外推head_age>6；lag仅实paid抽样，>150持续5min报不停，S1独立3/6/30仍off。  2026-10-16T05:15:44.233944+00:00
 
 - T321 [IN-PROGRESS] T321 T318裁A无tx证据helper  一级05:25裁A已核；T310/T314同任务agy作者2次未达，v3档2 codex gpt-6-luna effort xhigh第1次，实际PID56452/retained14210/1200s/双wake。隔离WT d5b10f3f；仅candidates≤80业务行抽无tx组装/预封，loop累计≤35；最终附tx/hash后seal必须同输入对旧builder逐字golden相等。provider/paid/s0_pipeline/两consumer/continuous不动；context reader全部真实来源未齐仍UNKNOWN。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t321-no-tx-evidence-tier2-48a789jd。0RPC/生产，未派第三次agy。  2026-10-16T05:15:44.233944+00:00
+
+- T322 [PRIMARY-SONNET-TAKEOVER] 2026-10-16T05:29:33.993457+00:00 root草案仅提议未实施；一级按v3派WATCHv2补HB30+paused物理发包/三raw，待其抽核转入target0RPC；未启动/0paid。
+
+- T323 2026-10-16T05:29:33.993457+00:00 [IN-PROGRESS] T323 helper首轮非作者agy2high PID66570/retained45791/900s。源998e972ba，candidates≤80/loop≤35/46固定/old-new sealed字节golden及预态不可seal、真provider调用反例；0RPC/生产，不改业务。
+
+- T324 2026-10-16T05:29:33.993457+00:00 [IN-PROGRESS] T324 GraphQL退避作者第2质量轮agy2high PID66590/retained73662/900s。T317虽OUT中断无报告但WT已有gen+测试草稿(+130/-14)，不是零代码；原稿复制到新WT保留，完成后交指定raw，不热换、不生产、不发API/RPC。
+
+- T325 [DONE-PARTIAL-REVIEW-2OF2] 2026-10-16T05:29:33.993457+00:00 T316接口三raw/304分类/根补29实际raw接受；scope预置False自动证明/临时自动清理/历史gap与profile永久阻断判词拒，context仍UNKNOWN，不第三同spec。
+
+- T319 [PARTIAL-TOOLS-ONLY] 2026-10-16T05:30:21.449653+00:00 工具START/WATCH/3stub原证接受；52913实601s超时，0生产；缺HB/paused监控交T322一级Sonnet收尾，不自动第3luna。
+
+- T321 [PARTIAL-HELPER-AWAITING-INDEPENDENT] 2026-10-16T05:30:21.449653+00:00 998e972ba/worker报告commit34699873d；46固定+单例6340byte逐字golden同/fixtureTx限制，真实provider与reader未闭环。T323首非作者核中，不合生产/不称LIVE资格。
+
+- T317 [PARTIAL-DRAFT-NO-RAW] 2026-10-16T05:30:21.449653+00:00 900.5s超时，独立WT gen+130/-14与test草稿保留，非零代码；T324新WT复制续第二轮，不部署。
