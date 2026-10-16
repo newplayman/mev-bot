@@ -69,3 +69,5 @@ T299 fix4：一级已抽核0e2fcae2ca8e8950ae45a667fb2a683fa812492d/120-0-0/5文
 T300：T298只读元数据12路径及已知PID实核，生产watchlist仍cbec/candidate仍627；启动script及offset路径可作为部署前重核基线。原manifest假1ed完整SHA/旧fix4未交状态/自造>=63/120秒阈值不采，root更正清单只草案。配置/cwd/保护语义仍UNKNOWN；新0e2 gen portable组件也尚未重封，旧T287只1ed。T299 fix4独审实际15458在途，三项t2残余不自动消失。
 
 T301：fix4=0e2fcae2ca8e8950ae45a667fb2a683fa812492d新B首审离线收口：固定120/120、root选五5/5、20UNKNOWN/30真实consumer拒、3历史raw已核。只synthetic传输实函数链，非真实新机全路径。三残余及当前freshness/epoch、unsigned provider继续阻断；多非零feed不统称代码必拒，同聚合器多槽未获准入证明；source_audit复制alias不等物理dispatch独立证据。旧1ed portable包须重封到0e2，不重开业务第三审。
+
+T303：0e2 fix4两可移植历史组件已收口，各346库存/20源287原证/7本包导入/30历史通过，checker5f6a09b5仅metadata变更、AST同行为。两seal及固定命令在rootT303新原件；旧包DEPLOY-DRAFT/READINESS文案不用于生产。隔离pins篡改只使pins失败/registry30仍过，0RPC。新机当前完整全路径、freshness/epoch、scale多槽/多feed证据/unsigned provider仍阻断。

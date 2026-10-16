@@ -482,3 +482,7 @@
 - T301 [DONE-OFFLINE-BRIDGE-B-ACCEPTED] 2026-10-16T02:48:37.289135+00:00 T299首非作者high15458实际455.82s，固定120/120+root选五5/5、20UNKNOWN/30拒、3raw齐；5白名单+574/-5/t2 SHA不变。限定synthetic传输实函数，三t2残余及物理source审计未知保留；0RPC/key/生产。下一0e2 portable工程封装。
 
 - T302 [IN-PROGRESS-OFFLINE-FIX4-PORTABLE] 2026-10-16T02:50:34.970078+00:00 v3档1/model=gemini-3.8-flash/effort=high/作者工程第1次；实际26395/retained23181/1200s双wake；WT0e2，20源287原证30manifest重封，checker只版本元数据改+AST同。不是业务第三审；0RPC/key/生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t302-fix4-portable-48dmqa5g。
+
+- T303 [DONE-FIX4-PORTABLE-COMPONENT-ACCEPT] 2026-10-16T03:06:57.760729+00:00 T302实826.94s，root两346/20git/287原证+两checker7imports/30历史，AST同行为。隔离pins反例路径修正后inventory+30registry过而pins单独拒exit2。包内运维草案不采；三残余/实时source仍闭，0RPC/生产。
+
+- T304 [IN-PROGRESS-SCALE-FEED-FACT-AUDIT] 2026-10-16T03:08:12.652082+00:00 v3档1/model=gemini-3.8-flash/effort=high/只读新事实第1次，实际38943/retained98300/600s双wake；>=3真scale raw/30manifest distinctfeed/实际t2 scale使用语义，不是第3B审/不作者修。0RPC/生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t304-scale-feed-audit-lw8_8t70。
