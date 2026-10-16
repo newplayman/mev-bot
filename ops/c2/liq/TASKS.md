@@ -3008,3 +3008,6 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 
 | T652 | SUPERSEDED_BEFORE_MODEL_START：无dispatch，守护14146已正常停止 | 原sol续作未启动，改T653 | 20261016T232749Z | 原件保留 |
 | T653 | 排队：T640自然退出冻结后三项定向小补丁 | 新gpt-6-luna high；非模型守护15056 | 20261016T232749Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z；spec d62b8e82b780ff62605e3482d4019c65116021d71ad3801cd6633b5e8f9ee262；后续根级逐SHA审 |
+
+| T654 | T640完整性收档166SHA0差，三缺口待T653；非组件ACCEPT | 根验收 | 20261016T233113Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t654-t640-sealed-intake-t653-live-dispatch-20261016T233113Z |
+| T653 | 进行中actual16040，新gpt-6-luna high，旧作者已退出 | 原三源冻结0差；首次完整提示核同 | 2026-10-16T23:29:19.662569+00:00 | 三项补丁待实际交付逐SHA审 |

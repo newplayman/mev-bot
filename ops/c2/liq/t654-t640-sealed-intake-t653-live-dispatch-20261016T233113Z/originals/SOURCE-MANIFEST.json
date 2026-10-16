@@ -1,0 +1,30 @@
+{
+  "phase": "AUTHOR_COMPLETE_PENDING_CONTROL_FREEZE_AND_NON_AUTHOR_REVIEW",
+  "sources": [
+    {
+      "path": "token_storage_tracer.js",
+      "bytes": 15660,
+      "sha256": "66f4017cf8152efb460a6dcc17c24874949b8a4e5675cc8fa2a61435d9c0c105"
+    },
+    {
+      "path": "remaining5_reader.py",
+      "bytes": 35793,
+      "sha256": "84e23e1a0cfdc143df81ef2681dc3298f65d24cc6eaf6025b91eff6ebb18cefb"
+    },
+    {
+      "path": "test_remaining5.py",
+      "bytes": 44716,
+      "sha256": "476bf579618464e15aa566d4a8e55d61f88d48f2514c88d74336b15c544d67a0"
+    }
+  ],
+  "index_sha256": "0aea1a2dffc279716312d82670de7dca649da30c58f49e312aa49d1b63e685e2",
+  "trace_request_sha256": "c87565616029c7816f83d1cc9a776d06953075ee21624c988438b0d9bb879e02",
+  "approval_contract_artifact_sha256": "af60c3e3426c459c9a6e3444b48f691cc7d7539fcbd606e22aafa332f9ee13e7",
+  "approval_contract_canonical_sha256": "9eab48f50ae567add496f18102145fa026de2f654426f7f86c637112b204c078",
+  "approved": false,
+  "real_RPC_attempts": 0,
+  "real_HTTPTransport_calls": 0,
+  "future_formal_entry_implemented": true,
+  "independent_review": "PENDING",
+  "R1_source_unchanged": true
+}

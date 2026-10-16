@@ -1,0 +1,41 @@
+{
+  "task": "T654",
+  "scope": "T640_INTEGRITY_INTAKE_ONLY_NOT_ACCEPTANCE",
+  "manifest_files": 166,
+  "manifest_bytes": 1571390,
+  "sha_mismatches": [],
+  "old_execution": {
+    "actual_pid": 1382,
+    "rc": 0,
+    "log_bytes": 78811,
+    "end_utc": "2026-10-16T23:29:17.588139+00:00"
+  },
+  "next_actual_pid": 16040,
+  "next_start_utc": "2026-10-16T23:29:19.662569+00:00",
+  "old_exit_before_new_start": true,
+  "baseline_three_files": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/token_storage_tracer.js",
+      "bytes": 15660,
+      "sha256": "66f4017cf8152efb460a6dcc17c24874949b8a4e5675cc8fa2a61435d9c0c105"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/remaining5_reader.py",
+      "bytes": 35793,
+      "sha256": "84e23e1a0cfdc143df81ef2681dc3298f65d24cc6eaf6025b91eff6ebb18cefb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/test_remaining5.py",
+      "bytes": 44716,
+      "sha256": "476bf579618464e15aa566d4a8e55d61f88d48f2514c88d74336b15c544d67a0"
+    }
+  ],
+  "known_blockers": [
+    "same-trace balanceOf getOutput absent",
+    "exception network_used fixed false",
+    "carry_end rows/diag remain startup values"
+  ],
+  "no_new_tests_run_by_root": true,
+  "author_report_root_two_samples_label": "Author-recorded local samples; not adopted as independent/root review",
+  "no_new_rpc_ssh_production": true
+}
