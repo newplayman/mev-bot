@@ -1,0 +1,31 @@
+{
+  "status": "PROPOSAL_ONLY_UNAPPROVED",
+  "scope": "source143 exact historical simulation; cannot establish future production qualification",
+  "current_direct_evidence": "3 legs recipient output delta and pool input delta visible with frame pointers",
+  "missing": [
+    "pool output-side actual token debit",
+    "EXEC intermediate-token balance after callback payment",
+    "loan-provider before/after token net amount"
+  ],
+  "primary": {
+    "logical_reads_proposed": 1,
+    "method": "debug_traceCall with separately reviewed custom tracer",
+    "same_final_calldata": true,
+    "same_N": 90211074,
+    "state_override": false,
+    "response_cap_proposed_bytes": 131072,
+    "capability_and_proxy_storage_mapping": "UNKNOWN; must be resolved before an executable proposal can claim coverage",
+    "does_not_change_27_frozen_originals": true
+  },
+  "alternative_not_automatic_fallback": {
+    "logical_reads_proposed": 1,
+    "method": "debug_traceCall with prestateTracer diffMode",
+    "response_cap_proposed_bytes": 131072,
+    "limitation": "final storage diff alone cannot supply intermediate balance observations and requires verified token/proxy storage interpretation"
+  },
+  "maximum_if_both_separately_approved": 2,
+  "existing_cap_constraints": "<=5rps, per response<=16MiB, total<=256MiB, historical logical total<=25000 remain binding",
+  "no_execution_in_this_task": true,
+  "no_time_claim": "no latency or300ms inference from mtime; no rerun to add timestamps",
+  "not_a_production_tax_solution": "Exact historical point does not prove candidate codehash/direction/amount/block range. No eligibility-label or tax-gate change."
+}

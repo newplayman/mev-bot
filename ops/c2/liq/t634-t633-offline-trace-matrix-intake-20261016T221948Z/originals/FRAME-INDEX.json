@@ -1,0 +1,1698 @@
+{
+  "inputSha256": {
+    "request": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434",
+    "response": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631"
+  },
+  "rpcId": 6308,
+  "requestContext": {
+    "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+    "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "blockTag": "0x5608302",
+    "stateOverridesPresent": false,
+    "traceOptions": {
+      "tracer": "callTracer",
+      "timeout": "5s",
+      "tracerConfig": {
+        "onlyTopCall": false,
+        "withLog": false
+      }
+    }
+  },
+  "counts": {
+    "frames": 61,
+    "externalBalanceOfStaticcalls": 17,
+    "delegatecalls": 19
+  },
+  "frames": [
+    {
+      "order": 0,
+      "pointer": "/result",
+      "type": "CALL",
+      "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "input": "0xac832dd5000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b0000000000000000000000000000000000000000000000000000214939e458e6000000000000000000000000000000000000000000000000000000006ad24d0d000000000000000000000000000000000000000000000000000000000560830a00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000018000000000000000000000000000000000000000000000000000000000000002a0000000000000000000000000000000000000000000000000000000000000000300000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca00000000000000000000000000000000000000000000000000000000000001000000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000001000276a40000000000000000000000000000000000000000000000000000000005b4feef0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f9800000000000000000000000000000000000000000000000000000000000001000000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000009bc9adcebccd89494c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d0000000000000000000000000000000000000000000000000000000000000100000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a30000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fffd8963efd1fc6a506488495d951d5263988d25000000000000000000000000000000000000000000000000008cbfee06719ebe0000000000000000000000000000000000000000000000000000000000000000",
+      "output": null,
+      "error": null,
+      "parentPointer": null,
+      "callFields": [
+        "beforeEVMTransfers",
+        "afterEVMTransfers",
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 1,
+      "pointer": "/result/calls/0",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0000000000000000000000000000000000000064",
+      "input": "0xa3b1b31d",
+      "output": "0x0000000000000000000000000000000000000000000000000000000005608302",
+      "error": null,
+      "parentPointer": "/result",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 2,
+      "pointer": "/result/calls/1",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 3,
+      "pointer": "/result/calls/1/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 4,
+      "pointer": "/result/calls/2",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+      "input": "0xe0232b420000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b000000000000000000000000000000000000000000000000000000000000006000000000000000000000000000000000000000000000000000000000000004c0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b0000000000000000000000000000000000000000000000000000214939e458e6000000000000000000000000000000000000000000000000000000006ad24d0d000000000000000000000000000000000000000000000000000000000560830a00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000018000000000000000000000000000000000000000000000000000000000000002a0000000000000000000000000000000000000000000000000000000000000000300000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca00000000000000000000000000000000000000000000000000000000000001000000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000001000276a40000000000000000000000000000000000000000000000000000000005b4feef0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f9800000000000000000000000000000000000000000000000000000000000001000000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000009bc9adcebccd89494c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d0000000000000000000000000000000000000000000000000000000000000100000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a30000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fffd8963efd1fc6a506488495d951d5263988d25000000000000000000000000000000000000000000000000008cbfee06719ebe0000000000000000000000000000000000000000000000000000000000000000",
+      "output": null,
+      "error": null,
+      "parentPointer": "/result",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 5,
+      "pointer": "/result/calls/2/calls/0",
+      "type": "CALL",
+      "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 6,
+      "pointer": "/result/calls/2/calls/0/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/0",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 7,
+      "pointer": "/result/calls/2/calls/1",
+      "type": "CALL",
+      "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "input": "0x31f57072000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000004c0000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000c00000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b0000000000000000000000000000000000000000000000000000214939e458e6000000000000000000000000000000000000000000000000000000006ad24d0d000000000000000000000000000000000000000000000000000000000560830a00000000000000000000000000000000000000000000000000000000000000030000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000018000000000000000000000000000000000000000000000000000000000000002a0000000000000000000000000000000000000000000000000000000000000000300000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca00000000000000000000000000000000000000000000000000000000000001000000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000001000276a40000000000000000000000000000000000000000000000000000000005b4feef0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f9800000000000000000000000000000000000000000000000000000000000001000000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000009bc9adcebccd89494c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000300000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d0000000000000000000000000000000000000000000000000000000000000100000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a30000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad730000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fffd8963efd1fc6a506488495d951d5263988d25000000000000000000000000000000000000000000000000008cbfee06719ebe0000000000000000000000000000000000000000000000000000000000000000",
+      "output": null,
+      "error": null,
+      "parentPointer": "/result/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 8,
+      "pointer": "/result/calls/2/calls/1/calls/0",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 9,
+      "pointer": "/result/calls/2/calls/1/calls/0/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/0",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 10,
+      "pointer": "/result/calls/2/calls/1/calls/1",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "input": "0x0dfe1681",
+      "output": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 11,
+      "pointer": "/result/calls/2/calls/1/calls/2",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "input": "0xd21220a7",
+      "output": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 12,
+      "pointer": "/result/calls/2/calls/1/calls/3",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "input": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b00000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+      "output": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8bfffffffffffffffffffffffffffffffffffffffffffffffffffffffffa498aae",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 13,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/0",
+      "type": "CALL",
+      "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000000000000000000000000000000000000005b67552",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 14,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/0/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000000000000000000000000000000000000005b67552",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/0",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 15,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/1",
+      "type": "STATICCALL",
+      "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "output": "0x00000000000000000000000000000000000000000000013d534d4a4e543ed152",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 16,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/1/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "output": "0x00000000000000000000000000000000000000000000013d534d4a4e543ed152",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 17,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/2",
+      "type": "CALL",
+      "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "input": "0xfa461e33000000000000000000000000000000000000000000000000008c0f7cd5e6bc8bfffffffffffffffffffffffffffffffffffffffffffffffffffffffffa498aae00000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000",
+      "output": null,
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 18,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 19,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 20,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/1",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0xa9059cbb00000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 21,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/1/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0xa9059cbb00000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 22,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/3",
+      "type": "STATICCALL",
+      "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "output": "0x00000000000000000000000000000000000000000000013d53d959cb2a258ddd",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 23,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/3/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "output": "0x00000000000000000000000000000000000000000000013d53d959cb2a258ddd",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/3/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 24,
+      "pointer": "/result/calls/2/calls/1/calls/4",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 25,
+      "pointer": "/result/calls/2/calls/1/calls/4/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/4",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 26,
+      "pointer": "/result/calls/2/calls/1/calls/5",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 27,
+      "pointer": "/result/calls/2/calls/1/calls/6",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "input": "0x0dfe1681",
+      "output": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 28,
+      "pointer": "/result/calls/2/calls/1/calls/7",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "input": "0xd21220a7",
+      "output": "0x000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 29,
+      "pointer": "/result/calls/2/calls/1/calls/8",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "input": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000005b6755200000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+      "output": "0x0000000000000000000000000000000000000000000000000000000005b67552ffffffffffffffffffffffffffffffffffffffffffffff640e66433feedcd290",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 30,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/0",
+      "type": "CALL",
+      "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe00000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 31,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/1",
+      "type": "STATICCALL",
+      "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "output": "0x00000000000000000000000000000000000000000000000000000009e9671873",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 32,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/1/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "output": "0x00000000000000000000000000000000000000000000000000000009e9671873",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 33,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/2",
+      "type": "CALL",
+      "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "input": "0xfa461e330000000000000000000000000000000000000000000000000000000005b67552ffffffffffffffffffffffffffffffffffffffffffffff640e66433feedcd29000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000",
+      "output": null,
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 34,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 35,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 36,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/1",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0xa9059cbb00000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f980000000000000000000000000000000000000000000000000000000005b67552",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 37,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/1/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0xa9059cbb00000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f980000000000000000000000000000000000000000000000000000000005b67552",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 38,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/3",
+      "type": "STATICCALL",
+      "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "input": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "output": "0x00000000000000000000000000000000000000000000000000000009ef1d8dc5",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 39,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/3/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "to": "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+      "input": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "output": "0x00000000000000000000000000000000000000000000000000000009ef1d8dc5",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/8/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 40,
+      "pointer": "/result/calls/2/calls/1/calls/9",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 41,
+      "pointer": "/result/calls/2/calls/1/calls/10",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 42,
+      "pointer": "/result/calls/2/calls/1/calls/10/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/10",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 43,
+      "pointer": "/result/calls/2/calls/1/calls/11",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "input": "0x0dfe1681",
+      "output": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 44,
+      "pointer": "/result/calls/2/calls/1/calls/12",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "input": "0xd21220a7",
+      "output": "0x000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 45,
+      "pointer": "/result/calls/2/calls/1/calls/13",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "input": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009bf199bcc011232d70000000000000000000000000fffd8963efd1fc6a506488495d951d5263988d2500000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+      "output": "0xffffffffffffffffffffffffffffffffffffffffffffffffff731c009140e07600000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 46,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/0",
+      "type": "CALL",
+      "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 47,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/0/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13/calls/0",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 48,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/1",
+      "type": "STATICCALL",
+      "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "output": "0x0000000000000000000000000000000000000000000066f6c968ba3310ec17b8",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 49,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/2",
+      "type": "CALL",
+      "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "input": "0xfa461e33ffffffffffffffffffffffffffffffffffffffffffffffffff731c009140e07600000000000000000000000000000000000000000000009bf199bcc011232d7000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000000",
+      "output": null,
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 50,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/0",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 51,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/1",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0xa9059cbb00000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d00000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 52,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/3",
+      "type": "STATICCALL",
+      "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "to": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "input": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "output": "0x000000000000000000000000000000000000000000006792bb0276f3220f4528",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/13",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "type"
+      ]
+    },
+    {
+      "order": 53,
+      "pointer": "/result/calls/2/calls/1/calls/14",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 54,
+      "pointer": "/result/calls/2/calls/1/calls/14/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/14",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 55,
+      "pointer": "/result/calls/2/calls/1/calls/15",
+      "type": "CALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x095ea7b30000000000000000000000009d53d5e3bd5e8d4cbfa6db1ca238aea02e651010000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 56,
+      "pointer": "/result/calls/2/calls/1/calls/15/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x095ea7b30000000000000000000000009d53d5e3bd5e8d4cbfa6db1ca238aea02e651010000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/1/calls/15",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 57,
+      "pointer": "/result/calls/2/calls/2",
+      "type": "CALL",
+      "from": "0x9d53d5e3bd5e8d4cbfa6db1ca238aea02e651010",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x23b872dd000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000009d53d5e3bd5e8d4cbfa6db1ca238aea02e651010000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 58,
+      "pointer": "/result/calls/2/calls/2/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x23b872dd000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000009d53d5e3bd5e8d4cbfa6db1ca238aea02e651010000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "output": "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "error": null,
+      "parentPointer": "/result/calls/2/calls/2",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    },
+    {
+      "order": 59,
+      "pointer": "/result/calls/3",
+      "type": "STATICCALL",
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000d48298d862ff",
+      "error": null,
+      "parentPointer": "/result",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "calls",
+        "type"
+      ]
+    },
+    {
+      "order": 60,
+      "pointer": "/result/calls/3/calls/0",
+      "type": "DELEGATECALL",
+      "from": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "to": "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+      "input": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "output": "0x0000000000000000000000000000000000000000000000000000d48298d862ff",
+      "error": null,
+      "parentPointer": "/result/calls/3",
+      "callFields": [
+        "from",
+        "gas",
+        "gasUsed",
+        "to",
+        "input",
+        "output",
+        "value",
+        "type"
+      ]
+    }
+  ],
+  "balanceObservations": [
+    {
+      "order": 2,
+      "pointer": "/result/calls/1",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "value": 0,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/1/calls/0"
+      ]
+    },
+    {
+      "order": 8,
+      "pointer": "/result/calls/2/calls/1/calls/0",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "value": 0,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/0/calls/0"
+      ]
+    },
+    {
+      "order": 15,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/1",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "rawInput": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "rawOutput": "0x00000000000000000000000000000000000000000000013d534d4a4e543ed152",
+      "value": 5853620406944563908946,
+      "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/3/calls/1/calls/0"
+      ]
+    },
+    {
+      "order": 18,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+      "value": 39423525578521739,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/3/calls/2/calls/0/calls/0"
+      ],
+      "relativeToObservedTransfer": [
+        "before"
+      ]
+    },
+    {
+      "order": 22,
+      "pointer": "/result/calls/2/calls/1/calls/3/calls/3",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "rawInput": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "rawOutput": "0x00000000000000000000000000000000000000000000013d53d959cb2a258ddd",
+      "value": 5853659830470142430685,
+      "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/3/calls/3/calls/0"
+      ]
+    },
+    {
+      "order": 24,
+      "pointer": "/result/calls/2/calls/1/calls/4",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+      "value": 95843666,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/4/calls/0"
+      ]
+    },
+    {
+      "order": 26,
+      "pointer": "/result/calls/2/calls/1/calls/5",
+      "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "value": 0,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": []
+    },
+    {
+      "order": 31,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/1",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "account": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "rawInput": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "rawOutput": "0x00000000000000000000000000000000000000000000000000000009e9671873",
+      "value": 42570553459,
+      "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/8/calls/1/calls/0"
+      ]
+    },
+    {
+      "order": 34,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+      "value": 95843666,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/8/calls/2/calls/0/calls/0"
+      ],
+      "relativeToObservedTransfer": [
+        "before"
+      ]
+    },
+    {
+      "order": 38,
+      "pointer": "/result/calls/2/calls/1/calls/8/calls/3",
+      "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "account": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "rawInput": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "rawOutput": "0x00000000000000000000000000000000000000000000000000000009ef1d8dc5",
+      "value": 42666397125,
+      "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/8/calls/3/calls/0"
+      ]
+    },
+    {
+      "order": 40,
+      "pointer": "/result/calls/2/calls/1/calls/9",
+      "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "value": 2876654484792665124208,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": []
+    },
+    {
+      "order": 41,
+      "pointer": "/result/calls/2/calls/1/calls/10",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "value": 0,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/10/calls/0"
+      ]
+    },
+    {
+      "order": 48,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/1",
+      "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "account": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "rawInput": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "rawOutput": "0x0000000000000000000000000000000000000000000066f6c968ba3310ec17b8",
+      "value": 486233793349364052924344,
+      "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "delegateChildren": []
+    },
+    {
+      "order": 50,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/0",
+      "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "value": 2876654484792665124208,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [],
+      "relativeToObservedTransfer": [
+        "before"
+      ]
+    },
+    {
+      "order": 52,
+      "pointer": "/result/calls/2/calls/1/calls/13/calls/3",
+      "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "account": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "rawInput": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "rawOutput": "0x000000000000000000000000000000000000000000006792bb0276f3220f4528",
+      "value": 489110447834156718048552,
+      "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "delegateChildren": []
+    },
+    {
+      "order": 53,
+      "pointer": "/result/calls/2/calls/1/calls/14",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+      "value": 39657182953676682,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/2/calls/1/calls/14/calls/0"
+      ]
+    },
+    {
+      "order": 59,
+      "pointer": "/result/calls/3",
+      "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000d48298d862ff",
+      "value": 233657375154943,
+      "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "delegateChildren": [
+        "/result/calls/3/calls/0"
+      ]
+    }
+  ],
+  "swaps": [
+    {
+      "order": 12,
+      "pointer": "/result/calls/2/calls/1/calls/3",
+      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "zeroForOne": true,
+      "amountSpecified": 39423525578521739,
+      "limit": 4295128740,
+      "delta0": 39423525578521739,
+      "delta1": -95843666,
+      "rawInput": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b00000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+      "rawOutput": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8bfffffffffffffffffffffffffffffffffffffffffffffffffffffffffa498aae",
+      "nearbyPoolTokenReads": [
+        {
+          "order": 10,
+          "pointer": "/result/calls/2/calls/1/calls/1",
+          "type": "STATICCALL",
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "input": "0x0dfe1681",
+          "output": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+          "error": null,
+          "parentPointer": "/result/calls/2/calls/1",
+          "callFields": [
+            "from",
+            "gas",
+            "gasUsed",
+            "to",
+            "input",
+            "output",
+            "type"
+          ]
+        },
+        {
+          "order": 11,
+          "pointer": "/result/calls/2/calls/1/calls/2",
+          "type": "STATICCALL",
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "input": "0xd21220a7",
+          "output": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+          "error": null,
+          "parentPointer": "/result/calls/2/calls/1",
+          "callFields": [
+            "from",
+            "gas",
+            "gasUsed",
+            "to",
+            "input",
+            "output",
+            "type"
+          ]
+        }
+      ]
+    },
+    {
+      "order": 29,
+      "pointer": "/result/calls/2/calls/1/calls/8",
+      "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "zeroForOne": true,
+      "amountSpecified": 95843666,
+      "limit": 4295128740,
+      "delta0": 95843666,
+      "delta1": -2876654484792665124208,
+      "rawInput": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000005b6755200000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+      "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552ffffffffffffffffffffffffffffffffffffffffffffff640e66433feedcd290",
+      "nearbyPoolTokenReads": [
+        {
+          "order": 27,
+          "pointer": "/result/calls/2/calls/1/calls/6",
+          "type": "STATICCALL",
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "input": "0x0dfe1681",
+          "output": "0x0000000000000000000000005fc5360d0400a0fd4f2af552add042d716f1d168",
+          "error": null,
+          "parentPointer": "/result/calls/2/calls/1",
+          "callFields": [
+            "from",
+            "gas",
+            "gasUsed",
+            "to",
+            "input",
+            "output",
+            "type"
+          ]
+        },
+        {
+          "order": 28,
+          "pointer": "/result/calls/2/calls/1/calls/7",
+          "type": "STATICCALL",
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "input": "0xd21220a7",
+          "output": "0x000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "error": null,
+          "parentPointer": "/result/calls/2/calls/1",
+          "callFields": [
+            "from",
+            "gas",
+            "gasUsed",
+            "to",
+            "input",
+            "output",
+            "type"
+          ]
+        }
+      ]
+    },
+    {
+      "order": 45,
+      "pointer": "/result/calls/2/calls/1/calls/13",
+      "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "zeroForOne": false,
+      "amountSpecified": 2876654484792665124208,
+      "limit": 1461446703485210103287273052203988822378723970341,
+      "delta0": -39657182953676682,
+      "delta1": 2876654484792665124208,
+      "rawInput": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009bf199bcc011232d70000000000000000000000000fffd8963efd1fc6a506488495d951d5263988d2500000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+      "rawOutput": "0xffffffffffffffffffffffffffffffffffffffffffffffffff731c009140e07600000000000000000000000000000000000000000000009bf199bcc011232d70",
+      "nearbyPoolTokenReads": [
+        {
+          "order": 43,
+          "pointer": "/result/calls/2/calls/1/calls/11",
+          "type": "STATICCALL",
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "input": "0x0dfe1681",
+          "output": "0x0000000000000000000000000bd7d308f8e1639fab988df18a8011f41eacad73",
+          "error": null,
+          "parentPointer": "/result/calls/2/calls/1",
+          "callFields": [
+            "from",
+            "gas",
+            "gasUsed",
+            "to",
+            "input",
+            "output",
+            "type"
+          ]
+        },
+        {
+          "order": 44,
+          "pointer": "/result/calls/2/calls/1/calls/12",
+          "type": "STATICCALL",
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "input": "0xd21220a7",
+          "output": "0x000000000000000000000000aa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "error": null,
+          "parentPointer": "/result/calls/2/calls/1",
+          "callFields": [
+            "from",
+            "gas",
+            "gasUsed",
+            "to",
+            "input",
+            "output",
+            "type"
+          ]
+        }
+      ]
+    }
+  ]
+}

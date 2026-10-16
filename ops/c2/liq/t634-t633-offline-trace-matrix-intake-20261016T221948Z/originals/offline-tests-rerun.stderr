@@ -1,0 +1,18 @@
+test_delegatecall_is_not_a_second_transfer (test_analyze_trace.OfflineAnalysisTests.test_delegatecall_is_not_a_second_transfer) ... ERROR
+test_missing_pool_pair_stays_unknown_and_recipients_match_nominal (test_analyze_trace.OfflineAnalysisTests.test_missing_pool_pair_stays_unknown_and_recipients_match_nominal) ... ok
+test_network_socket_is_forbidden_but_analysis_is_local (test_analyze_trace.OfflineAnalysisTests.test_network_socket_is_forbidden_but_analysis_is_local) ... ok
+test_sha_mismatch_is_rejected (test_analyze_trace.OfflineAnalysisTests.test_sha_mismatch_is_rejected) ... ok
+
+======================================================================
+ERROR: test_delegatecall_is_not_a_second_transfer (test_analyze_trace.OfflineAnalysisTests.test_delegatecall_is_not_a_second_transfer)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t633-source143-trace-bilateral-matrix-luna-high-20261016T221124Z/evidence/test_analyze_trace.py", line 25, in test_delegatecall_is_not_a_second_transfer
+    self.assertEqual(byptr[t['delegateChildren'][0]]['type'],'DELEGATECALL')
+                           ~~~~~~~~~~~~~~~~~~~~~^^^
+IndexError: list index out of range
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+FAILED (errors=1)

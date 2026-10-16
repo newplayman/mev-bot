@@ -1,0 +1,24 @@
+{
+  "source": "T1K user message; independently rechecked AMD 2026-10-16T22:11:58Z",
+  "historical_rpc_population": 27,
+  "carry_rows": 55,
+  "carry_end": {
+    "logical": 6309,
+    "raw_seq": 5686,
+    "payload_bytes": 3854582
+  },
+  "carry_tail_row_sha256": "783ab2076d65728dd902881b5827f321a7117dfdc5bcf2ddb583605bea982ec4",
+  "input_calldata_sha256_prefix": "670c96f4",
+  "current_implementation_addresses": [
+    "0xc6b81b429797e0f555440b70cd99e032d7ae947e",
+    "0x68184c449e1a8f34fa18d289737129fd27b66f8f"
+  ],
+  "third_token_standard_implementation_slot": "0x0; does not establish no proxy",
+  "three_standard_beacon_slots": "0x0; does not establish no proxy",
+  "per_rpc_send_receive_timestamps": "NOT_RECORDED",
+  "mtime_first_ns": 1792188227037183497,
+  "mtime_last_ns": 1792188232241977294,
+  "mtime_semantics": "file write timestamps only; not network latency and not evidence of sender300ms",
+  "new_rpc_permitted": 0,
+  "spare5_authorized": false
+}

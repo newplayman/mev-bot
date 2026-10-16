@@ -1,0 +1,645 @@
+{
+  "status": "OK",
+  "sha256": {
+    "request": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434",
+    "response": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631"
+  },
+  "counts": {
+    "frames": 61,
+    "externalBalanceOfStaticcalls": 17,
+    "delegatecalls": 19
+  },
+  "plan": {
+    "selector": "0xac832dd5",
+    "tokenQuote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "amountIn": 39423525578521739,
+    "minProfit": 36598387595494,
+    "deadline": 1792167181,
+    "maxBlockNumber": 90211082,
+    "legs": [
+      {
+        "index": 0,
+        "venue": 3,
+        "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "tokenIn": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "tokenOut": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "zeroForOne": true,
+        "sqrtPriceLimitX96": 4295128740,
+        "minOut": 95747823,
+        "poolKeyBytes": "0x"
+      },
+      {
+        "index": 1,
+        "venue": 3,
+        "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+        "tokenIn": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "tokenOut": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+        "zeroForOne": true,
+        "sqrtPriceLimitX96": 4295128740,
+        "minOut": 2873777830307872459084,
+        "poolKeyBytes": "0x"
+      },
+      {
+        "index": 2,
+        "venue": 3,
+        "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+        "tokenIn": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+        "tokenOut": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "zeroForOne": false,
+        "sqrtPriceLimitX96": 1461446703485210103287273052203988822378723970341,
+        "minOut": 39617525770723006,
+        "poolKeyBytes": "0x"
+      }
+    ]
+  },
+  "legs": [
+    {
+      "leg": 1,
+      "pool": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "tokenIn": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "tokenOut": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "direction": {
+        "zeroForOne": true,
+        "token0ToToken1": true
+      },
+      "minOut": 95747823,
+      "swap": {
+        "pointer": "/result/calls/2/calls/1/calls/3",
+        "rawInput": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b00000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+        "rawOutput": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8bfffffffffffffffffffffffffffffffffffffffffffffffffffffffffa498aae",
+        "amountSpecified": 39423525578521739,
+        "nominalInputFromSignedDelta": 39423525578521739,
+        "nominalOutputFromSignedDelta": 95843666,
+        "deltaConsistentWithPlan": true
+      },
+      "recipientBalance": {
+        "before": {
+          "order": 8,
+          "pointer": "/result/calls/2/calls/1/calls/0",
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": 0,
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/0/calls/0"
+          ]
+        },
+        "after": {
+          "order": 24,
+          "pointer": "/result/calls/2/calls/1/calls/4",
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+          "value": 95843666,
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/4/calls/0"
+          ]
+        },
+        "increment": 95843666,
+        "equalsNominalOutput": true
+      },
+      "poolInputBalance": {
+        "before": {
+          "order": 15,
+          "pointer": "/result/calls/2/calls/1/calls/3/calls/1",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "account": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "rawInput": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "rawOutput": "0x00000000000000000000000000000000000000000000013d534d4a4e543ed152",
+          "value": 5853620406944563908946,
+          "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/3/calls/1/calls/0"
+          ]
+        },
+        "after": {
+          "order": 22,
+          "pointer": "/result/calls/2/calls/1/calls/3/calls/3",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "account": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "rawInput": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "rawOutput": "0x00000000000000000000000000000000000000000000013d53d959cb2a258ddd",
+          "value": 5853659830470142430685,
+          "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/3/calls/3/calls/0"
+          ]
+        },
+        "delta": 39423525578521739,
+        "observationsDuringSwap": [
+          {
+            "order": 15,
+            "pointer": "/result/calls/2/calls/1/calls/3/calls/1",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "rawInput": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "rawOutput": "0x00000000000000000000000000000000000000000000013d534d4a4e543ed152",
+            "value": 5853620406944563908946,
+            "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/3/calls/1/calls/0"
+            ]
+          },
+          {
+            "order": 22,
+            "pointer": "/result/calls/2/calls/1/calls/3/calls/3",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "rawInput": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "rawOutput": "0x00000000000000000000000000000000000000000000013d53d959cb2a258ddd",
+            "value": 5853659830470142430685,
+            "from": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/3/calls/3/calls/0"
+            ]
+          }
+        ],
+        "evidenceQuality": "direct pair brackets the executor-to-pool token CALL"
+      },
+      "paymentAccount": {
+        "executorBalanceReadsForInputToken": [
+          {
+            "order": 2,
+            "pointer": "/result/calls/1",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "value": 0,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/1/calls/0"
+            ]
+          },
+          {
+            "order": 18,
+            "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+            "value": 39423525578521739,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/3/calls/2/calls/0/calls/0"
+            ],
+            "relativeToObservedTransfer": [
+              "before"
+            ]
+          },
+          {
+            "order": 41,
+            "pointer": "/result/calls/2/calls/1/calls/10",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "value": 0,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/10/calls/0"
+            ]
+          },
+          {
+            "order": 53,
+            "pointer": "/result/calls/2/calls/1/calls/14",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+            "value": 39657182953676682,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/14/calls/0"
+            ]
+          },
+          {
+            "order": 59,
+            "pointer": "/result/calls/3",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000d48298d862ff",
+            "value": 233657375154943,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/3/calls/0"
+            ]
+          }
+        ],
+        "readsInsideSwap": [
+          {
+            "order": 18,
+            "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+            "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x000000000000000000000000000000000000000000000000008c0f7cd5e6bc8b",
+            "value": 39423525578521739,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/3/calls/2/calls/0/calls/0"
+            ],
+            "relativeToObservedTransfer": [
+              "before"
+            ]
+          }
+        ],
+        "transferFrames": [
+          {
+            "order": 20,
+            "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/1",
+            "selector": "0xa9059cbb",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+            "amount": 39423525578521739,
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/3/calls/2/calls/1/calls/0"
+            ]
+          }
+        ],
+        "postPaymentBalanceRead": "UNKNOWN: no direct executor balanceOf after the callback payment is paired to this transfer"
+      },
+      "poolOutputBalance": {
+        "before": null,
+        "after": null,
+        "delta": null,
+        "observationsDuringSwap": [],
+        "directDebitVisible": false,
+        "evidenceQuality": "UNKNOWN: isolated in-swap balanceOf snapshot(s) do not form a before/after pair or prove debit"
+      }
+    },
+    {
+      "leg": 2,
+      "pool": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "tokenIn": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "tokenOut": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "direction": {
+        "zeroForOne": true,
+        "token0ToToken1": true
+      },
+      "minOut": 2873777830307872459084,
+      "swap": {
+        "pointer": "/result/calls/2/calls/1/calls/8",
+        "rawInput": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000005b6755200000000000000000000000000000000000000000000000000000001000276a400000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+        "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552ffffffffffffffffffffffffffffffffffffffffffffff640e66433feedcd290",
+        "amountSpecified": 95843666,
+        "nominalInputFromSignedDelta": 95843666,
+        "nominalOutputFromSignedDelta": 2876654484792665124208,
+        "deltaConsistentWithPlan": true
+      },
+      "recipientBalance": {
+        "before": {
+          "order": 26,
+          "pointer": "/result/calls/2/calls/1/calls/5",
+          "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": 0,
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "delegateChildren": []
+        },
+        "after": {
+          "order": 40,
+          "pointer": "/result/calls/2/calls/1/calls/9",
+          "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawOutput": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+          "value": 2876654484792665124208,
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "delegateChildren": []
+        },
+        "increment": 2876654484792665124208,
+        "equalsNominalOutput": true
+      },
+      "poolInputBalance": {
+        "before": {
+          "order": 31,
+          "pointer": "/result/calls/2/calls/1/calls/8/calls/1",
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "account": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "rawInput": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "rawOutput": "0x00000000000000000000000000000000000000000000000000000009e9671873",
+          "value": 42570553459,
+          "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/8/calls/1/calls/0"
+          ]
+        },
+        "after": {
+          "order": 38,
+          "pointer": "/result/calls/2/calls/1/calls/8/calls/3",
+          "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "account": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "rawInput": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "rawOutput": "0x00000000000000000000000000000000000000000000000000000009ef1d8dc5",
+          "value": 42666397125,
+          "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/8/calls/3/calls/0"
+          ]
+        },
+        "delta": 95843666,
+        "observationsDuringSwap": [
+          {
+            "order": 31,
+            "pointer": "/result/calls/2/calls/1/calls/8/calls/1",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "account": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "rawInput": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "rawOutput": "0x00000000000000000000000000000000000000000000000000000009e9671873",
+            "value": 42570553459,
+            "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/8/calls/1/calls/0"
+            ]
+          },
+          {
+            "order": 38,
+            "pointer": "/result/calls/2/calls/1/calls/8/calls/3",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "account": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "rawInput": "0x70a0823100000000000000000000000040521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "rawOutput": "0x00000000000000000000000000000000000000000000000000000009ef1d8dc5",
+            "value": 42666397125,
+            "from": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/8/calls/3/calls/0"
+            ]
+          }
+        ],
+        "evidenceQuality": "direct pair brackets the executor-to-pool token CALL"
+      },
+      "paymentAccount": {
+        "executorBalanceReadsForInputToken": [
+          {
+            "order": 8,
+            "pointer": "/result/calls/2/calls/1/calls/0",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "value": 0,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/0/calls/0"
+            ]
+          },
+          {
+            "order": 24,
+            "pointer": "/result/calls/2/calls/1/calls/4",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+            "value": 95843666,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/4/calls/0"
+            ]
+          },
+          {
+            "order": 34,
+            "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+            "value": 95843666,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/8/calls/2/calls/0/calls/0"
+            ],
+            "relativeToObservedTransfer": [
+              "before"
+            ]
+          }
+        ],
+        "readsInsideSwap": [
+          {
+            "order": 34,
+            "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+            "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000005b67552",
+            "value": 95843666,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/8/calls/2/calls/0/calls/0"
+            ],
+            "relativeToObservedTransfer": [
+              "before"
+            ]
+          }
+        ],
+        "transferFrames": [
+          {
+            "order": 36,
+            "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/1",
+            "selector": "0xa9059cbb",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+            "amount": 95843666,
+            "delegateChildren": [
+              "/result/calls/2/calls/1/calls/8/calls/2/calls/1/calls/0"
+            ]
+          }
+        ],
+        "postPaymentBalanceRead": "UNKNOWN: no direct executor balanceOf after the callback payment is paired to this transfer"
+      },
+      "poolOutputBalance": {
+        "before": null,
+        "after": null,
+        "delta": null,
+        "observationsDuringSwap": [],
+        "directDebitVisible": false,
+        "evidenceQuality": "UNKNOWN: isolated in-swap balanceOf snapshot(s) do not form a before/after pair or prove debit"
+      }
+    },
+    {
+      "leg": 3,
+      "pool": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "tokenIn": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+      "tokenOut": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "direction": {
+        "zeroForOne": false,
+        "token0ToToken1": false
+      },
+      "minOut": 39617525770723006,
+      "swap": {
+        "pointer": "/result/calls/2/calls/1/calls/13",
+        "rawInput": "0x128acb08000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009bf199bcc011232d70000000000000000000000000fffd8963efd1fc6a506488495d951d5263988d2500000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000000",
+        "rawOutput": "0xffffffffffffffffffffffffffffffffffffffffffffffffff731c009140e07600000000000000000000000000000000000000000000009bf199bcc011232d70",
+        "amountSpecified": 2876654484792665124208,
+        "nominalInputFromSignedDelta": 2876654484792665124208,
+        "nominalOutputFromSignedDelta": 39657182953676682,
+        "deltaConsistentWithPlan": true
+      },
+      "recipientBalance": {
+        "before": {
+          "order": 41,
+          "pointer": "/result/calls/2/calls/1/calls/10",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+          "value": 0,
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/10/calls/0"
+          ]
+        },
+        "after": {
+          "order": 53,
+          "pointer": "/result/calls/2/calls/1/calls/14",
+          "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "rawOutput": "0x000000000000000000000000000000000000000000000000008ce3ff6ebf1f8a",
+          "value": 39657182953676682,
+          "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "delegateChildren": [
+            "/result/calls/2/calls/1/calls/14/calls/0"
+          ]
+        },
+        "increment": 39657182953676682,
+        "equalsNominalOutput": true
+      },
+      "poolInputBalance": {
+        "before": {
+          "order": 48,
+          "pointer": "/result/calls/2/calls/1/calls/13/calls/1",
+          "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "account": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "rawInput": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "rawOutput": "0x0000000000000000000000000000000000000000000066f6c968ba3310ec17b8",
+          "value": 486233793349364052924344,
+          "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "delegateChildren": []
+        },
+        "after": {
+          "order": 52,
+          "pointer": "/result/calls/2/calls/1/calls/13/calls/3",
+          "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+          "account": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "rawInput": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "rawOutput": "0x000000000000000000000000000000000000000000006792bb0276f3220f4528",
+          "value": 489110447834156718048552,
+          "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+          "delegateChildren": []
+        },
+        "delta": 2876654484792665124208,
+        "observationsDuringSwap": [
+          {
+            "order": 48,
+            "pointer": "/result/calls/2/calls/1/calls/13/calls/1",
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "account": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "rawInput": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "rawOutput": "0x0000000000000000000000000000000000000000000066f6c968ba3310ec17b8",
+            "value": 486233793349364052924344,
+            "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "delegateChildren": []
+          },
+          {
+            "order": 52,
+            "pointer": "/result/calls/2/calls/1/calls/13/calls/3",
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "account": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "rawInput": "0x70a0823100000000000000000000000034f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "rawOutput": "0x000000000000000000000000000000000000000000006792bb0276f3220f4528",
+            "value": 489110447834156718048552,
+            "from": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "delegateChildren": []
+          }
+        ],
+        "evidenceQuality": "direct pair brackets the executor-to-pool token CALL"
+      },
+      "paymentAccount": {
+        "executorBalanceReadsForInputToken": [
+          {
+            "order": 26,
+            "pointer": "/result/calls/2/calls/1/calls/5",
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            "value": 0,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": []
+          },
+          {
+            "order": 40,
+            "pointer": "/result/calls/2/calls/1/calls/9",
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+            "value": 2876654484792665124208,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": []
+          },
+          {
+            "order": 50,
+            "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/0",
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+            "value": 2876654484792665124208,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [],
+            "relativeToObservedTransfer": [
+              "before"
+            ]
+          }
+        ],
+        "readsInsideSwap": [
+          {
+            "order": 50,
+            "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/0",
+            "token": "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3",
+            "account": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawInput": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "rawOutput": "0x00000000000000000000000000000000000000000000009bf199bcc011232d70",
+            "value": 2876654484792665124208,
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "delegateChildren": [],
+            "relativeToObservedTransfer": [
+              "before"
+            ]
+          }
+        ],
+        "transferFrames": [
+          {
+            "order": 51,
+            "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/1",
+            "selector": "0xa9059cbb",
+            "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+            "to": "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+            "amount": 2876654484792665124208,
+            "delegateChildren": []
+          }
+        ],
+        "postPaymentBalanceRead": "UNKNOWN: no direct executor balanceOf after the callback payment is paired to this transfer"
+      },
+      "poolOutputBalance": {
+        "before": null,
+        "after": null,
+        "delta": null,
+        "observationsDuringSwap": [],
+        "directDebitVisible": false,
+        "evidenceQuality": "UNKNOWN: isolated in-swap balanceOf snapshot(s) do not form a before/after pair or prove debit"
+      }
+    }
+  ],
+  "rootError": null,
+  "rootHasOutputKey": false
+}

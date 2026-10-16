@@ -1,0 +1,186 @@
+[
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/4",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/10",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/14",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/3/calls/2/calls/1"
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/5",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/9",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/4",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/8/calls/2/calls/1"
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/10",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/14",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/1",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/3",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/5",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/9",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/0",
+    "rawInput_same": true,
+    "rawOutput_same": true
+  },
+  {
+    "pointer": "/result/calls/2/calls/1/calls/13/calls/2/calls/1"
+  }
+]

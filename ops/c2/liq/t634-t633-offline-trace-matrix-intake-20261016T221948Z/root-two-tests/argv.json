@@ -1,0 +1,9 @@
+[
+  "python3",
+  "-B",
+  "-m",
+  "unittest",
+  "-v",
+  "test_analyze_trace.OfflineAnalysisTests.test_network_socket_is_forbidden_but_analysis_is_local",
+  "test_analyze_trace.OfflineAnalysisTests.test_delegatecall_is_not_a_second_transfer"
+]

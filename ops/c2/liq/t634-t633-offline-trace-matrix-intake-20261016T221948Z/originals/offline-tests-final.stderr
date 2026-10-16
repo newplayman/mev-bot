@@ -1,0 +1,9 @@
+test_delegatecall_is_not_a_second_transfer (test_analyze_trace.OfflineAnalysisTests.test_delegatecall_is_not_a_second_transfer) ... ok
+test_network_socket_is_forbidden_but_analysis_is_local (test_analyze_trace.OfflineAnalysisTests.test_network_socket_is_forbidden_but_analysis_is_local) ... ok
+test_pool_input_pair_and_recipient_deltas_match_nominal (test_analyze_trace.OfflineAnalysisTests.test_pool_input_pair_and_recipient_deltas_match_nominal) ... ok
+test_sha_mismatch_is_rejected (test_analyze_trace.OfflineAnalysisTests.test_sha_mismatch_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK

@@ -1,0 +1,152 @@
+[
+  {
+    "worker_relative_path": "BALANCE-MATRIX.json",
+    "archived_path": "originals/BALANCE-MATRIX.json",
+    "sha256": "c9a37e47904ed5730837b27d7a5b04d237a22a5f0ed129ffdb2bdf62bb7046f3",
+    "bytes": 30324
+  },
+  {
+    "worker_relative_path": "COMMANDS.md",
+    "archived_path": "originals/COMMANDS.md",
+    "sha256": "81c9bdf94c1325cfd7fb27615ba75720dd0df235d8a2dabdce788ca202cede85",
+    "bytes": 1981
+  },
+  {
+    "worker_relative_path": "FRAME-INDEX.json",
+    "archived_path": "originals/FRAME-INDEX.json",
+    "sha256": "29d7efb49c0dbef4a7c978c3552fac589b6ae81af9ef34efafe464eb54baa400",
+    "bytes": 66525
+  },
+  {
+    "worker_relative_path": "REPORT-T633.md",
+    "archived_path": "originals/REPORT-T633.md",
+    "sha256": "abcb7755f19bf43bfe60e694d09e1aab42c338034a40823f925f9737bba3b2be",
+    "bytes": 6521
+  },
+  {
+    "worker_relative_path": "__pycache__/analyze_trace.cpython-313.pyc",
+    "archived_path": "bytecode-originals/analyze_trace.cpython-313.pyc.raw",
+    "sha256": "3758067d9ba7733f84c6e104f017a3d84f6aa6385bb6fbbc4adee907f86f455f",
+    "bytes": 22189
+  },
+  {
+    "worker_relative_path": "analysis-final.exit",
+    "archived_path": "originals/analysis-final.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "worker_relative_path": "analysis-final.stderr",
+    "archived_path": "originals/analysis-final.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "worker_relative_path": "analysis-final.stdout",
+    "archived_path": "originals/analysis-final.stdout",
+    "sha256": "f26f2f89f5eddb97e6c49f180265c18202152d5647a42420c5b610d7812d1723",
+    "bytes": 30021
+  },
+  {
+    "worker_relative_path": "analysis-rerun.exit",
+    "archived_path": "originals/analysis-rerun.exit",
+    "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3",
+    "bytes": 2
+  },
+  {
+    "worker_relative_path": "analysis-rerun.stderr",
+    "archived_path": "originals/analysis-rerun.stderr",
+    "sha256": "43bf3d2330bbb49c2797118051972b393754616c56e6e902ba602a4daae6928b",
+    "bytes": 24
+  },
+  {
+    "worker_relative_path": "analysis-rerun.stdout",
+    "archived_path": "originals/analysis-rerun.stdout",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "worker_relative_path": "analysis.exit",
+    "archived_path": "originals/analysis.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "worker_relative_path": "analysis.stderr",
+    "archived_path": "originals/analysis.stderr",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "worker_relative_path": "analysis.stdout",
+    "archived_path": "originals/analysis.stdout",
+    "sha256": "2103d09bd622e98a62a41a788b4b8ec9211ddea7d4367ceab9a1b2ccc948f618",
+    "bytes": 21744
+  },
+  {
+    "worker_relative_path": "analyze_trace.py",
+    "archived_path": "originals/analyze_trace.py",
+    "sha256": "6fa3554f32c13774ad5be54f5c9053a78d3a2dc7490c0c8c558276a311233171",
+    "bytes": 12291
+  },
+  {
+    "worker_relative_path": "offline-tests-final.exit",
+    "archived_path": "originals/offline-tests-final.exit",
+    "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "bytes": 2
+  },
+  {
+    "worker_relative_path": "offline-tests-final.stderr",
+    "archived_path": "originals/offline-tests-final.stderr",
+    "sha256": "dfa2e36499ab68dd95f9f80dcf24d41098395db7c930095c21513652baf16ba1",
+    "bytes": 662
+  },
+  {
+    "worker_relative_path": "offline-tests-final.stdout",
+    "archived_path": "originals/offline-tests-final.stdout",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "worker_relative_path": "offline-tests-rerun.exit",
+    "archived_path": "originals/offline-tests-rerun.exit",
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "bytes": 2
+  },
+  {
+    "worker_relative_path": "offline-tests-rerun.stderr",
+    "archived_path": "originals/offline-tests-rerun.stderr",
+    "sha256": "a5dc019b6e39f237cdb42453fa64ef448de9e6322fc61f7f9907d4e2fdbda754",
+    "bytes": 1392
+  },
+  {
+    "worker_relative_path": "offline-tests-rerun.stdout",
+    "archived_path": "originals/offline-tests-rerun.stdout",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "worker_relative_path": "offline-tests.exit",
+    "archived_path": "originals/offline-tests.exit",
+    "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
+    "bytes": 2
+  },
+  {
+    "worker_relative_path": "offline-tests.stderr",
+    "archived_path": "originals/offline-tests.stderr",
+    "sha256": "7707ec173daaef21942b759fa06079883c21dae2ef20dcc25b687de407a3b2cd",
+    "bytes": 1489
+  },
+  {
+    "worker_relative_path": "offline-tests.stdout",
+    "archived_path": "originals/offline-tests.stdout",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "bytes": 0
+  },
+  {
+    "worker_relative_path": "test_analyze_trace.py",
+    "archived_path": "originals/test_analyze_trace.py",
+    "sha256": "1c5bcf103e641f6fd8cb9e37e87e09fdeb5692b18f1162e5c8b0ee7782010a4b",
+    "bytes": 2601
+  }
+]

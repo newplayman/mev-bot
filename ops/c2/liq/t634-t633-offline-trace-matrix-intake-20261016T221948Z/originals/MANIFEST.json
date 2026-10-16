@@ -1,0 +1,179 @@
+{
+  "task": "T633",
+  "created_scope": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t633-source143-trace-bilateral-matrix-luna-high-20261016T221124Z/evidence",
+  "network_rpc_count": 0,
+  "source_inputs": [
+    {
+      "label": "request",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/requests/5685-6308-debug_traceCall.json",
+      "bytes": 2740,
+      "sha256": "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434"
+    },
+    {
+      "label": "response",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/responses/5685-6308-debug_traceCall.json",
+      "bytes": 30592,
+      "sha256": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631"
+    },
+    {
+      "label": "carry",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/shared/carry.jsonl",
+      "bytes": 27772,
+      "sha256": "aa312fc2745e9bf351207cda1d74fee0f8ea8fd86470537ef5171f003de0ff6f"
+    },
+    {
+      "label": "frozen_sol",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t420-smoke-qualified-readonly-20261016T085140Z/stage/package/ArbExecutorV3.sol",
+      "bytes": 16633,
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+    }
+  ],
+  "generated_files": [
+    {
+      "path": "BALANCE-MATRIX.json",
+      "bytes": 30324,
+      "sha256": "c9a37e47904ed5730837b27d7a5b04d237a22a5f0ed129ffdb2bdf62bb7046f3"
+    },
+    {
+      "path": "COMMANDS.md",
+      "bytes": 1981,
+      "sha256": "81c9bdf94c1325cfd7fb27615ba75720dd0df235d8a2dabdce788ca202cede85"
+    },
+    {
+      "path": "FRAME-INDEX.json",
+      "bytes": 66525,
+      "sha256": "29d7efb49c0dbef4a7c978c3552fac589b6ae81af9ef34efafe464eb54baa400"
+    },
+    {
+      "path": "REPORT-T633.md",
+      "bytes": 6521,
+      "sha256": "abcb7755f19bf43bfe60e694d09e1aab42c338034a40823f925f9737bba3b2be"
+    },
+    {
+      "path": "__pycache__/analyze_trace.cpython-313.pyc",
+      "bytes": 22189,
+      "sha256": "3758067d9ba7733f84c6e104f017a3d84f6aa6385bb6fbbc4adee907f86f455f"
+    },
+    {
+      "path": "analysis-final.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "analysis-final.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "analysis-final.stdout",
+      "bytes": 30021,
+      "sha256": "f26f2f89f5eddb97e6c49f180265c18202152d5647a42420c5b610d7812d1723"
+    },
+    {
+      "path": "analysis-rerun.exit",
+      "bytes": 2,
+      "sha256": "53c234e5e8472b6ac51c1ae1cab3fe06fad053beb8ebfd8977b010655bfdd3c3"
+    },
+    {
+      "path": "analysis-rerun.stderr",
+      "bytes": 24,
+      "sha256": "43bf3d2330bbb49c2797118051972b393754616c56e6e902ba602a4daae6928b"
+    },
+    {
+      "path": "analysis-rerun.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "analysis.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "analysis.stderr",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "analysis.stdout",
+      "bytes": 21744,
+      "sha256": "2103d09bd622e98a62a41a788b4b8ec9211ddea7d4367ceab9a1b2ccc948f618"
+    },
+    {
+      "path": "analyze_trace.py",
+      "bytes": 12291,
+      "sha256": "6fa3554f32c13774ad5be54f5c9053a78d3a2dc7490c0c8c558276a311233171"
+    },
+    {
+      "path": "offline-tests-final.exit",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "offline-tests-final.stderr",
+      "bytes": 662,
+      "sha256": "dfa2e36499ab68dd95f9f80dcf24d41098395db7c930095c21513652baf16ba1"
+    },
+    {
+      "path": "offline-tests-final.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "offline-tests-rerun.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "offline-tests-rerun.stderr",
+      "bytes": 1392,
+      "sha256": "a5dc019b6e39f237cdb42453fa64ef448de9e6322fc61f7f9907d4e2fdbda754"
+    },
+    {
+      "path": "offline-tests-rerun.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "offline-tests.exit",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "offline-tests.stderr",
+      "bytes": 1489,
+      "sha256": "7707ec173daaef21942b759fa06079883c21dae2ef20dcc25b687de407a3b2cd"
+    },
+    {
+      "path": "offline-tests.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "test_analyze_trace.py",
+      "bytes": 2601,
+      "sha256": "1c5bcf103e641f6fd8cb9e37e87e09fdeb5692b18f1162e5c8b0ee7782010a4b"
+    }
+  ],
+  "command_records": {
+    "analysis_final": {
+      "stdout": "analysis-final.stdout",
+      "stderr": "analysis-final.stderr",
+      "exit": "analysis-final.exit",
+      "expectedExit": 0
+    },
+    "offline_tests_final": {
+      "stdout": "offline-tests-final.stdout",
+      "stderr": "offline-tests-final.stderr",
+      "exit": "offline-tests-final.exit",
+      "expectedExit": 0
+    },
+    "failed_attempts_preserved": [
+      "analysis.stdout/.stderr/.exit",
+      "analysis-rerun.stdout/.stderr/.exit",
+      "offline-tests.stdout/.stderr/.exit",
+      "offline-tests-rerun.stdout/.stderr/.exit"
+    ]
+  },
+  "manifest_excludes_itself": true
+}

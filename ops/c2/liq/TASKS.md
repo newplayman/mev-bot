@@ -2968,3 +2968,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T632 | 已批冻结27历史诊断一次完成，数据收件 | root按T1K逐SHA明确批准执行，无新模型 | 2026-10-16T22:03:46Z | t632-t600-approved-frozen27-once-20261016T220346Z；27req/resp原SHA/id同、carry6309/5686/3854582、trace914329a6；旧legacy5319不变，0资金，余5未用，生产税资格未授 |
 
 | T633 | 历史trace逐腿双边余额矩阵进行中 | gpt-6-luna/high实际65613；supervisor65612非模型；按T1K本轮直接指派 | 2026-10-16T22:11:24Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t633-source143-trace-bilateral-matrix-luna-high-20261016T221124Z；speca5b10e60，DELEGATECALL去重/JSON pointer/缺口+最小预算；0新RPC，原27和carry已ARTd2d752ce1，余5未准 |
+
+| T634/T633 | 历史余额矩阵组件验收/最小提案交一级，非生产税通过 | luna/high65613已退；25产物+4源SHA同、原4/根抽2tests PASS、38pointer核同 | 2026-10-16T22:20:35.717414+00:00 | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t634-t633-offline-trace-matrix-intake-20261016T221948Z；3腿recipient/pool输入差可见，pool输出/付款后/贷款净额缺；1读custom tracer或另1读prestate仅提案不执行，0新RPC，mtime非latency |

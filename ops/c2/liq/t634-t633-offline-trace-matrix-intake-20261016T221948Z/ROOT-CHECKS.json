@@ -1,0 +1,25 @@
+{
+  "intake": "ops/c2/liq/t634-t633-offline-trace-matrix-intake-20261016T221948Z",
+  "input_files": 4,
+  "generated_files": 25,
+  "all_sha_bytes_equal": true,
+  "matrix_reference_occurrences_checked": 38,
+  "all_existing_raw_hex_equal": true,
+  "root_two_tests_rc": 0,
+  "root_numeric_samples": [
+    {
+      "leg": 1,
+      "side": "recipient",
+      "delta": 95843666
+    },
+    {
+      "leg": 1,
+      "side": "pool_input",
+      "delta": 39423525578521739
+    }
+  ],
+  "manifest_sha256": "dc97d1960ebb8d7c1edf92e635a767c00f87eb92ac095eb0fd47be766a8f69c9",
+  "matrix_sha256": "c9a37e47904ed5730837b27d7a5b04d237a22a5f0ed129ffdb2bdf62bb7046f3",
+  "frame_index_sha256": "29d7efb49c0dbef4a7c978c3552fac589b6ae81af9ef34efafe464eb54baa400",
+  "review_scope": "component historical data and offline reproduction only, not production tax approval"
+}
