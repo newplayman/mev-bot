@@ -1,0 +1,158 @@
+{
+  "events_and_discovery_denominators": {
+    "denominator_1_all_node_events": 213504,
+    "denominator_2_true_discovery_rows": 83894,
+    "node_truncated_count": 60447,
+    "truncation_rate": {
+      "basis_all_node_events": {
+        "denominator": 213504,
+        "is_gate_basis": false,
+        "numerator": 60447,
+        "rate_percent": 28.311881744604317
+      },
+      "basis_discovery_rows": {
+        "denominator": 83894,
+        "is_gate_basis": true,
+        "numerator": 60447,
+        "rate_percent": 72.05163658902902
+      }
+    }
+  },
+  "fable_b_gate_evaluation": {
+    "criterion_1_exact_21600s_boundary": {
+      "count_snapshot_gap_seconds": 4.899428000000626,
+      "monitoring_duration_seconds": 21620.184563,
+      "monitoring_duration_status": "PASS",
+      "observed_window_seconds": 21595.100572,
+      "passed": false,
+      "status": "UNKNOWN_OR_LOWER_BOUND"
+    },
+    "criterion_2_same_event_tax_positive_and_net_positive_gte_3": {
+      "observed": 132,
+      "passed": true,
+      "status": "PASS"
+    },
+    "criterion_3_complete_model_financial_total_positive": {
+      "complete_net_total_wei": "16061555250181652",
+      "passed": true,
+      "status": "PASS"
+    },
+    "criterion_4_discovery_truncation_under_50pct": {
+      "all_node_events_reference_percent": 28.311881744604317,
+      "discovery_percent": 72.05163658902902,
+      "passed": false,
+      "status": "UNKNOWN_OR_FAIL"
+    },
+    "criterion_5_submit_broadcast_zero_observed": {
+      "passed": true,
+      "status": "PASS"
+    },
+    "criterion_6_independent_posthoc_bound_coverage_gte_70pct": {
+      "coverage_percent": null,
+      "passed": false,
+      "status": "UNKNOWN_PENDING"
+    },
+    "overall_fable_b_qualified": false,
+    "production_admission": "NEVER_FROM_THIS_REPORT",
+    "verdict_summary": "UNKNOWN_OR_FAIL_RESEARCH_ONLY"
+  },
+  "input_sources": {
+    "errors": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/errors.jsonl",
+      "sha256": "cb4f3f23ebe3a0d96f890809dc9cba8e8e35d584930f85e708fca8aad1f90a41"
+    },
+    "posthoc": {
+      "path": null,
+      "row_count": 0,
+      "source_status": "UNKNOWN_PENDING_NO_POSTHOC_SOURCE"
+    },
+    "snapshots": {
+      "bytes": 2139996951,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/snapshots.jsonl",
+      "sha256": "94724a0de09953f9e6fd1b8c13b9dfa2d71076ddabdbab536a33e3d9d8f366c4"
+    },
+    "tax_allowlist": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/observation_allowlist.json",
+      "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff"
+    },
+    "would": {
+      "bytes": 814522,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/WOULD-SEND-RESEARCH-ONLY.jsonl",
+      "sha256": "6dbe6e88b9a722033cf5e1ec6978b16c48064f51f04db96c953764240eb3d92f"
+    }
+  },
+  "operational_invariants": {
+    "broadcast_count_known_sum": 0,
+    "connections": {
+      "8548": 1,
+      "9642": 1
+    },
+    "is_submit_zero": "PASS",
+    "submit_attempts_known_sum": 0
+  },
+  "population_and_financial_recount": {
+    "all_model_financial_complete": true,
+    "complete_net_total_wei": "16061555250181652",
+    "conservative_population_denominator": 132,
+    "dedup_events_count": 0,
+    "financial_numbers_are_model_estimates_not_realized_profit": true,
+    "known_net_sum_wei": "16061555250181652",
+    "missing_financial_population_rows": 0,
+    "missing_submit_population_rows": 0,
+    "model_estimated_net_profit_wei_complete_total": "16061555250181652",
+    "model_estimated_net_profit_wei_known_sum": "16061555250181652",
+    "model_gas_cost_wei_complete_total": "2122591008400000",
+    "model_gas_cost_wei_known_sum": "2122591008400000",
+    "model_gross_profit_wei_complete_total": "20204606953979542",
+    "model_gross_profit_wei_known_sum": "20204606953979542",
+    "model_safety_margin_wei_complete_total": "2020460695397890",
+    "model_safety_margin_wei_known_sum": "2020460695397890",
+    "outside_window_count": 0,
+    "population_unique_count": 132,
+    "positive_net_count": 132,
+    "posthoc_bound_count": null,
+    "posthoc_coverage_percent": null,
+    "posthoc_coverage_status": "UNKNOWN_PENDING",
+    "raw_would_send_in_window_count": 132,
+    "same_event_tax_positive_and_net_positive_count": 132,
+    "tax_screen_positive_count": 132,
+    "tax_screen_proofscope": "TRANSFER_SCREEN_ZERO_TAX_IS_SHADOW_OBSERVATION_ONLY_NOT_BOUND",
+    "unknown_rows_count": 0
+  },
+  "report_metadata": {
+    "boundary_gap_seconds": 4.899428000000626,
+    "collector_receipt_elapsed_seconds": 21595.210394382477,
+    "count_snapshot_boundary_gap_seconds": 4.899428000000626,
+    "count_snapshot_boundary_status": "LOWER_BOUND",
+    "cutoff_utc": "2026-10-16T15:59:07.235804+00:00",
+    "exact_window_seconds": 21600.0,
+    "generated_utc": "2026-10-16T15:59:46.267124+00:00",
+    "is_6h_completed": false,
+    "latest_snapshot_source_line": 2167,
+    "mode": "cutoff",
+    "monitoring_duration_latest_remote_utc": "2026-10-16T15:59:27.420367+00:00",
+    "monitoring_duration_seconds": 21620.184563,
+    "monitoring_duration_status": "PASS",
+    "observed_latest_in_window_utc": "2026-10-16T15:59:02.336376+00:00",
+    "observed_window_seconds": 21595.100572,
+    "post_cutoff_dropped_snapshots": 4,
+    "pre_start_dropped_snapshots": 0,
+    "receipt_elapsed_is_diagnostic_only": true,
+    "remote_utc_is_window_clock": true,
+    "snapshot_bad_or_conflicting": 0,
+    "snapshot_counter_semantics": "LOWER_BOUND; per-snapshot counters are collected after the remote UTC timestamp",
+    "snapshot_rows_read": 2171,
+    "snapshot_sampling_interval": "UNKNOWN",
+    "start_utc": "2026-10-16T09:59:07.235804+00:00",
+    "task": "T513",
+    "window_boundary_status": "LOWER_BOUND"
+  },
+  "snapshot_time_domain_diagnostics": {
+    "counter_boundary_semantics": "LOWER_BOUND; counters are collected after remote UTC stamping",
+    "latest_post_cutoff_utc": "2026-10-16T15:59:27.420367+00:00",
+    "latest_remote_utc": "2026-10-16T15:59:27.420367+00:00",
+    "latest_window_collector_receipt_elapsed_s": 21595.210394382477,
+    "sampling_interval": "UNKNOWN"
+  },
+  "unknown_snapshot_rows": []
+}

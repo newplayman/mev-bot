@@ -1,0 +1,84 @@
+{
+  "immutable_index_count": 11,
+  "index_checks": [
+    {
+      "path": "AGGREGATOR.rc",
+      "expected": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "actual": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "match": true
+    },
+    {
+      "path": "AGGREGATOR.stderr",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "actual": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "match": true
+    },
+    {
+      "path": "AGGREGATOR.stdout",
+      "expected": "f5e934f482d56d8ac70a49f1092fbf847c19c8ded8478b2c29367f066f76cee0",
+      "actual": "f5e934f482d56d8ac70a49f1092fbf847c19c8ded8478b2c29367f066f76cee0",
+      "match": true
+    },
+    {
+      "path": "DEDUP-EVIDENCE.jsonl",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "actual": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "match": true
+    },
+    {
+      "path": "INPUT-MANIFEST.json",
+      "expected": "2fc630af17ddc332a4955a150602254774c87ab4a5957d31a750b66a769654f1",
+      "actual": "2fc630af17ddc332a4955a150602254774c87ab4a5957d31a750b66a769654f1",
+      "match": true
+    },
+    {
+      "path": "POPULATION.jsonl",
+      "expected": "26be32d51832c9249378508e1e2088e75e1a8c04a6207ca3487e970e91f8456e",
+      "actual": "26be32d51832c9249378508e1e2088e75e1a8c04a6207ca3487e970e91f8456e",
+      "match": true
+    },
+    {
+      "path": "REPORT.json",
+      "expected": "f21eaa8c81e9e780da39a0dc827b322965bb8d624a7be61d616f243a05d735cd",
+      "actual": "f21eaa8c81e9e780da39a0dc827b322965bb8d624a7be61d616f243a05d735cd",
+      "match": true
+    },
+    {
+      "path": "REPORT.md",
+      "expected": "785716337242d0bd90d4a20bf95526acb7adf1b8fe47ea9eded3d0333c9945b7",
+      "actual": "785716337242d0bd90d4a20bf95526acb7adf1b8fe47ea9eded3d0333c9945b7",
+      "match": true
+    },
+    {
+      "path": "RUN-MANIFEST.json",
+      "expected": "c8854562b3b2ac9ed530fbeffafc2f8d7322e89b4d971b20cfdf287f7373226c",
+      "actual": "c8854562b3b2ac9ed530fbeffafc2f8d7322e89b4d971b20cfdf287f7373226c",
+      "match": true
+    },
+    {
+      "path": "SHA256SUMS",
+      "expected": "06ade36a34783ae317ccaa792891c40c8a90e876f7797692c5ce540448fd9375",
+      "actual": "06ade36a34783ae317ccaa792891c40c8a90e876f7797692c5ce540448fd9375",
+      "match": true
+    },
+    {
+      "path": "UNKNOWN-ROWS.jsonl",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "actual": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "match": true
+    }
+  ],
+  "snapshots": {
+    "bytes": 2139996951,
+    "actual_sha256": "94724a0de09953f9e6fd1b8c13b9dfa2d71076ddabdbab536a33e3d9d8f366c4",
+    "expected": "94724a0de09953f9e6fd1b8c13b9dfa2d71076ddabdbab536a33e3d9d8f366c4",
+    "match": true
+  },
+  "would_source": {
+    "actual_sha256": "6dbe6e88b9a722033cf5e1ec6978b16c48064f51f04db96c953764240eb3d92f",
+    "expected": "6dbe6e88b9a722033cf5e1ec6978b16c48064f51f04db96c953764240eb3d92f",
+    "match": true
+  },
+  "production_actions": false,
+  "final_verdict": "RESEARCH_ONLY_NOT_READY"
+}

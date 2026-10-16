@@ -1,0 +1,66 @@
+{
+  "aggregator": {
+    "command_scope": "local_python_aggregator_only",
+    "completed_utc": "2026-10-16T15:59:51.695964+00:00",
+    "rc_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+    "returncode": 0,
+    "started_utc": "2026-10-16T15:59:46.225250+00:00",
+    "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stdout_sha256": "f5e934f482d56d8ac70a49f1092fbf847c19c8ded8478b2c29367f066f76cee0"
+  },
+  "input_manifest": {
+    "captured_utc": "2026-10-16T15:59:45.011776+00:00",
+    "files": {
+      "allowlist": {
+        "bytes": 105725,
+        "sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/observation_allowlist.json",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792163270499202876,
+        "source_mtime_ns_before": 1792163270499202876,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t503-sixhour-r2-20261016T150748Z/ops/c2/liq/t440-v31d-live-precheck-20261016T095343Z/observation_allowlist.json",
+        "source_size_after": 105725,
+        "source_size_before": 105725,
+        "status": "CAPTURED"
+      },
+      "errors": {
+        "bytes": 2783,
+        "sha256": "cb4f3f23ebe3a0d96f890809dc9cba8e8e35d584930f85e708fca8aad1f90a41",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/errors.jsonl",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792153301195318335,
+        "source_mtime_ns_before": 1792153301195318335,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/errors.jsonl",
+        "source_size_after": 2783,
+        "source_size_before": 2783,
+        "status": "CAPTURED"
+      },
+      "snapshots": {
+        "bytes": 2139996951,
+        "sha256": "94724a0de09953f9e6fd1b8c13b9dfa2d71076ddabdbab536a33e3d9d8f366c4",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/snapshots.jsonl",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792166367804953515,
+        "source_mtime_ns_before": 1792166367804953515,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/snapshots.jsonl",
+        "source_size_after": 2139996951,
+        "source_size_before": 2139996951,
+        "status": "CAPTURED"
+      },
+      "would": {
+        "bytes": 814522,
+        "sha256": "6dbe6e88b9a722033cf5e1ec6978b16c48064f51f04db96c953764240eb3d92f",
+        "snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t517-sixhour-detached-timer-20261016T155753Z/sources/cutoff/WOULD-SEND-RESEARCH-ONLY.jsonl",
+        "source_changed_during_capture": false,
+        "source_mtime_ns_after": 1792166092138478494,
+        "source_mtime_ns_before": 1792166092138478494,
+        "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t442-v31d-live-20261016T095818Z/WOULD-SEND-RESEARCH-ONLY.jsonl",
+        "source_size_after": 814522,
+        "source_size_before": 814522,
+        "status": "CAPTURED"
+      }
+    },
+    "mode": "read_only_local_input_snapshot"
+  },
+  "timer_meta_sha256": "f573dc42179507107806a5380af994259798e0288912d1c6e6bffc907d3e56f5"
+}

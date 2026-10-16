@@ -2249,3 +2249,43 @@ T513 timer65005消失原因UNKNOWN，原件不改不重启旧目录。T517实际
 
 一级15:56 native权威parser裁已T518原作者起69670；T515proof只读继续，当前T511/T514/T515/T518≤4模型，0生产发送/锁/账本写/newfeed。新批量原文NOT_READY。
 
+
+
+## T520 2026-10-16T16:03:45.600685+00:00
+[ESCALATE] T520 v3.1d六小时首报：132研究信号，截断72.05%未达闸，POSTHOC待扩
+
+UTC 2026-10-16T16:03:45.600685+00:00。正式工具T513原SHA，T517 actual69669在15:59:45捕获，15:59:51.700972退出0；11个不可变索引全同，2,139,996,951B源快照SHA94724a0d与would814522B/6dbe6e88全同；原件保全，本ROOT仅小型报告索引，不复制大源进git。
+
+起点2026-10-16T09:59:07.235804Z，严格右界15:59:07.235804Z。实际监护覆盖21620.184563s，跨度≥6h已证；最后窗内计数快照15:59:02.336376，21595.100572s，差4.899428s，计数LOWER_BOUND。后续4快照明确排除，未用其累计倒灌。remote采集UTC与Mac收齐elapsed分域；原T508将其强等致全拒的输出不采数。
+
+正式人口132（去重0/UNKNOWN0），POPULATION SHA26be32d5；源would含hash与event.t_wall关联，税筛+模型净正交集132，税仅TRANSFER_SCREEN。真实POSTHOC coverage UNKNOWN，至少93/132才>=70%。模型gross20204606953979542、gas estimate2122591008400000、margin2020460695397890、net16061555250181652 wei，均非已实现收益/非放行。
+
+发现行83894，truncated60447，严格截断率72.051636589%——未满足<50%。全节点213504为参考分母，对应28.3118817%，不得稀释成通过。本线不修搜索/改影子/放宽闸，交一级裁后续；历史POSTHOC验证仍继续。
+
+最后窗内两路连接各1，submit/broadcast观察值0；alive真、RSS155848KiB≈152.2MiB，HWM248584KiB≈242.8MiB，load0.1567。摘要量化是原全窗直方图下界，非重新测精确分位：
+
+|段|n|p50 ms|p99 ms|
+|---|---:|---:|---:|
+|feed→newHeads|213504|-0.22|-0.04|
+|search|83894|3.20|3.24|
+|build|83894|0.17|0.23|
+|nodestate batch RTT|83897|10.27|20.77|
+|head→end|213504|2.74|110.0|
+|exec simulate|27968|58.47|98.95|
+|candidate→shadow end|132|40.89|92.29|
+
+fullexec=0影子，本表不证明热路径送达排序器≤20ms或≤5ms。原快照counts/metrics在LATEST-IN-WINDOW-SNAPSHOT-METADATA.json，可查税拦/各拒因/tick。若非作者C类复核尚未完成，此表根核只限原件SHA与窗口反例，未冒独审PASS。
+
+T511真实5样本里程碑交付（2旧+3新N末态精确BOUND、5cd0模拟成功原命令rc0），仍未等于>=70%或全套安全测试完成。已T521原作者luna xhigh actual75620实际续正式132人口，先补测试/carry，再按余1296逻辑预算真实扩样；到帽不自动加。若需≥93，按前5均耗费估算可能需约13k–19k逻辑请求，待执行器实测清单后交一级裁总预算；自家节点≤3rps/健康pause-resume不变。无未批扩帽。
+
+R4 native加载窄修T518与proof只读T515、独审T514并行。真交易还缺该修后非作者/最终A审/实盘readonly/proof320与用户批量授权，草稿NOT_READY。生产影子未停未重启，0新feed/key/签发/生产锁/账本写。
+
+
+## T521 2026-10-16T16:03:45.600685+00:00
+[DONE] T521 冻结132人口POSTHOC批次已实际派，未称覆盖达标
+
+UTC 2026-10-16T16:03:45.600685+00:00。gpt-6-luna/xhigh档2正式冻结批次第1次，actual75620，同作者01a14558-1a8c-7b01-915f-d29dfd71a026；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t521-20261016T160220Z`；controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t521-posthoc-frozen132-batch-20261016T160220Z`；spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T521-FROZEN132-POSTHOC-BATCH-20261016T160220Z.md` SHA4e7ad835bc248b83e768e637437aaa64746ef69dfd646a5dc2e0a19be753ae7e，20min/退出守护齐。
+
+人口132源SHA6dbe6e88/814522B，POP26be32d5，≥70%目标至少93；坏行/缺失/失败不得删分母。先继承安全carry测试、冻结code/源pin，再在全局2000logical(已用704/余1296)与256MiB范围起真实后台批次；自家≤3rps/健康暂停两次正常恢复，超帽停保全，不自动加预算。模型不要长等，交实际jobPID/断点/可运行命令/原件。
+
+T511只五真样本milestone，未冒全覆盖；sender变换与POSTHOC原BOUND字节分开。6h截断72.05%未达<50%，历史模拟继续不放宽闸，0真钱操作，批量原文NOT_READY。
