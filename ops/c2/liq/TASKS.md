@@ -1773,6 +1773,9 @@ T468授权来源：T1J 11:31确认用户本人在t2-liq 11:29:12Z逐字贴入，
 ## T472 2026-10-16T11:39:40.331390+00:00
 [DONE] T472 冒烟作者缺失输入原件补齐；未完成版不送独审
 
+- T472 后续代码/离线回归候选目录 `ops/c2/liq/t472-smoke-fee-and-terminal-rid-20261016T113816Z`。两个 AGY 标准入口本轮均未输出日志或改动；本轮候选由本地继续收尾，未触发 AGY 重派。
+- socket guard 测试曾尝试连接 `172.31.20.134:8547` 并以 TimeoutError 结束，没有连接建立证据；按父级指示停止其余可能触网测试。窄测试、缺失 T464 全回放及 review 原件见候选 `REPORT-T472.md`。
+
 UTC 2026-10-16T11:39:40.331390+00:00。作者候选 `ops/c2/liq/t470-smoke-cost-cap-boundary-20261016T113136Z/REPORT-T470.md` 明示代码交付不完整：真实八行副本缺失，manifest/config未重冻，全量122例2失败13错误。该版不算冻结交付、不派独审。
 
 - 仅SSH cat生产账本既有文件到新本地目录，8行 SHA a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de，11:38:41Z；seq5两永久证据本地副本SHA与账本引用完全同。CAPTURE.json/SEQ5-ARTIFACTS.json保存来源与核对，0RPC/0锁/0生产写入/0key。
@@ -1780,3 +1783,22 @@ UTC 2026-10-16T11:39:40.331390+00:00。作者候选 `ops/c2/liq/t470-smoke-cost-
 - pane可见作者正在自行派离线执行器；本线不接手作者代码、不修改agy2，不对其下生产执行指令。
 - 后续严格按T468：作者真正冻结→同非作者01a14428 luna xhigh→重算gas绑定/18键→T1J新rid专项审→t2追加→readonly/stat→一级终审。00Z到期仍为硬边界。
 - 新消息来源：用户11:29亲贴由一级11:31核实，strip-SHA765ec6af；不是一级代授权。当前旧UNKNOWN保留。
+
+## T473/T474 2026-10-16T11:52:54.955718+00:00
+[DONE] T473 POSTHOC同任务唯一agy R2已实际起跑
+
+实际PID 50453；model gemini-3.8-flash/effort high/档1第2次。spec `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T473-POSTHOC-N-TIGHTEN-R2-20261016T115202Z.md` SHA563a22e27fe54bddd76faa3f6a72c6a3fe8ea403c47015adb17f6c83e8aa3ad9；ROOT `/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t473-posthoc-N-tighten-r2-20261016T115202Z/evidence-t473-20261016T115202Z`，controller `/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t473-posthoc-N-tighten-r2-20261016T115202Z`。20min+退出守护齐。不凭存活认通过。
+
+范围=minProfit=1与final分开/严格原hash与长度绑定/未知入分母/有界读与独占写/真实raw反例。旧43件不改，最多新增12logical自家RPC(总30)、≤3rps、0key/锁/签发。再不达标升luna xhigh，不第三轮agy。
+
+[ESCALATE] T474 T470历史模拟数据组件收，工具R2在途；T471离线桥接组件收，生产NOT_READY
+
+UTC 2026-10-16T11:52:54.955718+00:00。原件 `ops/c2/liq/t474-bridge-components-intake-20261016T115254Z/ROOT-CHECK.json`。
+
+- T470原43清单全SHA同，18组request/response SHA与id全同，102407B；N末态getCode两条均14231B/adc63869，from固定owner，2 eth_call均0x无error；2 simulate status=1、真实合约emitter/ArbExecutedN：4腿毛利44511882644931 wei/gas684087，2腿17050417296710/gas378301。仅历史模拟成功，未扣本方完整发送费用，不计实收/日收益。
+- 两条调用实际使用final保护minProfit(21711660504873/11082699999671)，不是所要求的minProfit=1；原报告表内源码/账本/output SHA也与当前MANIFEST值不符，清单自身43/43一致。数据事实保留，不把错误报告当通过。
+- 工具准入未收：缺hash/长度仍可RPC；缺result/非空返回及非EVM错误分类不严；resp.read无界、最终output用w可覆盖。已派唯一agy同档R2 T473修新路径并补反例，旧raw/旧代码不改，新增自家RPC≤12使原18+新增≤30，0签发。
+- 根抽跑原负例2项PASS(错hash/缺code均拒)，不冒称全套重跑。
+- T471新92项清单0差；原16测试exit0日志已核，根抽跑真实两条重建测试1项PASS。frozen_bridge d8566d32与T470同字节，2/2最终hash/长度一致；final/cd0分开，sender拒过期/N+8，未静默改为N+1。
+- T471暂以native25c5/early19a1为基线；SMOKE_FINAL_NATIVE_REBASE_PENDING。待T468最终版再窄rebase后完整A审一次。此轮不启动生产、不交用户批量原文。
+- SMOKE作者已消费本线补充的真实T464 33组RPC位置事实，正在续做回放并修其父级发现的nonce重载判断；当前仍移动候选，不派独审。

@@ -1,0 +1,226 @@
+{
+  "T470": {
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t470-posthoc-N-bridge-20261016T113221Z/evidence-t470-20261016T113221Z",
+    "manifest_sha256": "a3be6e282d4ee63b34a3a04c4f94d84c5d196ee10cd02fc6b3881f2d0c7708f6",
+    "file_count_checked": 43,
+    "bad": [],
+    "actual_output": {
+      "schema_version": "posthoc_n_bridge.v1",
+      "semantics": "Block N Head State (shadow receives head N, reads state at N, targets N+1)",
+      "health_gate": {
+        "chain_id": 4663,
+        "syncing": false,
+        "latest_block": 90052904,
+        "latest_timestamp": 1792151148,
+        "head_age_seconds": -1
+      },
+      "statistics": {
+        "total_records": 2,
+        "denominator": 2,
+        "success_count": 2,
+        "revert_count": 0,
+        "unknown_count": 0,
+        "stale_count": 0,
+        "success_rate": 1.0,
+        "success_rate_percent": 100.0,
+        "statistical_notice": "Sample size n <= 2 is a descriptive historical candidate replay and bridge validation only. It does NOT constitute a daily yield estimate or a 70% production gating justification."
+      },
+      "results": [
+        {
+          "row": "89990566:nodestate",
+          "block": 89990566,
+          "target_tag": "0x55d25a6",
+          "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "value": "0x0",
+          "final_calldata_bytes": 1572,
+          "final_calldata_sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+          "cd0_proof": {
+            "orig_min_profit_wei": 21711660504873,
+            "cd0_min_profit_wei": 1,
+            "cd0_sha256": "a4883b60a5a25b342f3d3c264decc9d2e44cdda65273ac22f2acc6aa52aabd16",
+            "final_sha256": "a91f03e03c7952c9c47293c9b66433863366acaffa5623b0379c72c8d1ace5b5",
+            "shas_distinct": true,
+            "diff_byte_indices": [
+              158,
+              163
+            ],
+            "diff_strictly_in_minprofit_word": true
+          },
+          "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+          "eth_call_observability_note": "executeArbN returns no data (success is 0x, no logs provided by eth_call)",
+          "status": "SUCCESS",
+          "return_data": "0x",
+          "eth_simulateV1_status": "FOUND",
+          "simulated_gas_used": 684087,
+          "simulated_profit_wei": "44511882644931"
+        },
+        {
+          "row": "89991226:nodestate",
+          "block": 89991226,
+          "target_tag": "0x55d283a",
+          "from": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+          "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "value": "0x0",
+          "final_calldata_bytes": 932,
+          "final_calldata_sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+          "cd0_proof": {
+            "orig_min_profit_wei": 11082699999671,
+            "cd0_min_profit_wei": 1,
+            "cd0_sha256": "427e9d6d247c86d47f3dcde36890efcb86abcad17345e30b88ca3d533ef83f74",
+            "final_sha256": "f8032e38f599d8b9a55e4d0f50e7514d9bdb4d58376a3721370d632510533269",
+            "shas_distinct": true,
+            "diff_byte_indices": [
+              158,
+              163
+            ],
+            "diff_strictly_in_minprofit_word": true
+          },
+          "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+          "eth_call_observability_note": "executeArbN returns no data (success is 0x, no logs provided by eth_call)",
+          "status": "SUCCESS",
+          "return_data": "0x",
+          "eth_simulateV1_status": "FOUND",
+          "simulated_gas_used": 378301,
+          "simulated_profit_wei": "17050417296710"
+        }
+      ]
+    },
+    "rpc_count": 18,
+    "bytes": 102407,
+    "raw_checks": [
+      {
+        "seq": 1,
+        "method": "eth_chainId",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 2,
+        "method": "eth_syncing",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 3,
+        "method": "eth_getBlockByNumber",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 4,
+        "method": "eth_chainId",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 5,
+        "method": "eth_syncing",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 6,
+        "method": "eth_getBlockByNumber",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 7,
+        "method": "eth_chainId",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 8,
+        "method": "eth_syncing",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 9,
+        "method": "eth_getBlockByNumber",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 10,
+        "method": "eth_chainId",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 11,
+        "method": "eth_syncing",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 12,
+        "method": "eth_getBlockByNumber",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 13,
+        "method": "eth_getCode",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 14,
+        "method": "eth_call",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 15,
+        "method": "eth_simulateV1",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 16,
+        "method": "eth_getCode",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 17,
+        "method": "eth_call",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      },
+      {
+        "seq": 18,
+        "method": "eth_simulateV1",
+        "req_sha_ok": true,
+        "resp_sha_ok": true,
+        "id_ok": true
+      }
+    ]
+  },
+  "T471": {
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t471-20261016T113221Z",
+    "manifest_sha256": "816c0eddb912ce6dbe2f527ad09810ad6bbf04149fb38257de93db63c03037e8",
+    "file_count_checked": 92,
+    "bad": []
+  }
+}
