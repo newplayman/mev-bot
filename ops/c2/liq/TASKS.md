@@ -3021,3 +3021,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T658 | T655包29regular/28SHA0差/三pin同；stage草案未齐 | 根完整性验收 | 20261016T234539Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t658-t655-selfcontained-package-integrity-20261016T234539Z；T65726482补命令实物 |
 
 | T659 | T657退出后新ROOT按T628两helper最小适配 | 新gpt-6-luna high；守护27898非模型 | 20261016T234719Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t659-t628-two-helper-package-only-adaptation-luna-high-20261016T234719Z specf9d11b6650af119140eebec46446ce5f8bf644461e2cccc1eecdc2f42ddd02dc；0远程/RPC |
+
+| T660 | T1K本地包完整性接受，待helper/argv | 原文归档 | 20261016T234738Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t660-t1k-package-integrity-accepted-readonly-baseline-20261016T234738Z；非远程/RPC许可 |

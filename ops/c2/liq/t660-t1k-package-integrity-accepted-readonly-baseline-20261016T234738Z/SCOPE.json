@@ -1,0 +1,8 @@
+{
+  "source": "T1K current message; no new remote verification by C2",
+  "verdict": "LOCAL_PACKAGE_INTEGRITY_ACCEPTED",
+  "not_stage_or_RPC_authorization": true,
+  "remaining_item": "T659 minimal two helpers and exact argv",
+  "package_sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6",
+  "approved_false_unchanged": true
+}
