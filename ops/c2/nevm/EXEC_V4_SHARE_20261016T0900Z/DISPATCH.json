@@ -1,0 +1,17 @@
+{
+  "task": "EXEC-V4-SHARE",
+  "tier": 1,
+  "attempt": 1,
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "mode": "accept-edits",
+  "worker_pid": 74883,
+  "launcher_pid": 74878,
+  "guard_pid": 75035,
+  "dispatch_utc": "2026-10-16T08:59:58Z",
+  "deadline_utc": "2026-10-16T10:00:00Z",
+  "cli_minutes": 20,
+  "out": "/data2/c2-nevm-exec-v4-share-20261016T0900Z",
+  "spec_sha256": "d3faa0f541db35a63c71a4526e50f35d86d08752fadf5a406540617355e1adba",
+  "status": "RUNNING"
+}
