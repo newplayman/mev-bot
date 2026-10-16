@@ -1,0 +1,16 @@
+[
+  {
+    "name": "failure",
+    "source_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence/original-failure-report.md",
+    "local_path": "ops/c2/liq/t472-smoke-author-missing-inputs-20261016T113839Z/failure-seq5-original.raw",
+    "sha256": "b31e3a361b0421f377b49e5561c8684f36301d0c592aeeb4d6e3b9c39d6ed59f",
+    "matches_ledger_artifact": true
+  },
+  {
+    "name": "readonly_reconcile",
+    "source_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.not-submitted-evidence/readonly-reconciliation.json",
+    "local_path": "ops/c2/liq/t472-smoke-author-missing-inputs-20261016T113839Z/readonly_reconcile-seq5-original.raw",
+    "sha256": "af34059c171be887343f37ea000b5c0625891b7835ad653ae528ecb4375b535a",
+    "matches_ledger_artifact": true
+  }
+]

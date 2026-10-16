@@ -1,0 +1,12 @@
+{
+  "captured_utc": "2026-10-16T11:38:41.397495+00:00",
+  "remote_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+  "read_only": true,
+  "rpc_count": 0,
+  "sha256": "a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de",
+  "expected_sha256": "a479103bbaaef568ad4f69d09e2cd47f2a420445f2f66a3efea8dd619a7495de",
+  "line_count": 8,
+  "matches_expected": true,
+  "production_write": false,
+  "key_access": false
+}
