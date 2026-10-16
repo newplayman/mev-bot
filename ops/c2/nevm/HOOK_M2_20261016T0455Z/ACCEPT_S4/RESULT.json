@@ -1,0 +1,105 @@
+{
+  "status": "PARTIAL",
+  "task": "HOOK-M2-S4-MINIMAL-CONTRACT-DESIGN-AND-ISOLATED-COMPILE",
+  "timestamp_utc": "2026-10-16T06:01:00Z",
+  "economic_boundary": {
+    "m1_measured_gross_minus_floor_usd_per_day": 254.6634,
+    "top5_union_verified_net_usd_per_day": 250.0997,
+    "top5_union_verified_gross_usd_per_day": 265.5035,
+    "top5_positive_samples_count": 29,
+    "full_win_capacity_interval_usd_per_day": [
+      254.6634,
+      "UNKNOWN"
+    ],
+    "overall_upper_bound": "UNKNOWN",
+    "recoverable_interval_of_this_design": "UNKNOWN",
+    "disclaimer": "\u5168\u8d62\u975e\u5b9e\u9645\u51c0\u6536\u76ca\uff0c\u62a5\u544a\u4ec5\u5f15\u7528\u5df2\u6d4b\u6b63\u6837\u672c\u6570\u636e\uff1b\u672c\u8bbe\u8ba1\u4e0d\u627f\u8bfa\u6a21\u578b\u5c31\u7eea"
+  },
+  "source_sha256": {
+    "base_solidity": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "base_runtime": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "m1_variant_solidity": "994494c682640f7da19817137da7d427d30c68270c835f2275cf2f5ad5ca8654",
+    "m1_variant_runtime": "2d49298744055b6cc0e36ad1872193cae60fc605252d572deb3951da2ae9a768",
+    "m1_solc_variant_input": "f23fcbccb9768a77f75b9448a9e4951f37eb0982c747525c53e8dbac5d36941e",
+    "prototype_solidity": "94d6e391e1da7f5c2e800608c01b77a42c5823252bd418a459c2b3d9976d3254",
+    "prototype_input": "148b176fd99ba407abd0e2b1dbada17e9544d6d9a77ae669f3f79d26d8e38cf0",
+    "patch_minimal_hook_gate": "45eb82088edf1f01318d034bbbbc09e660808a1c2b858a480cc86ba46183b03c",
+    "patch_variant_vs_prototype": "05aca829dae0935b1957546b0eb91e1c15862503cfc5287432a810e6fa5560d1",
+    "design_md": "97c81a2f6e638d498b943c594332462dd1fa8763327b2ea124bdbb6f80806b8e",
+    "s3_luna1_manifest_sha256": "27e8f60197f613b5ec4efd6934c1e24bb32b0ccd1da7c7a4026cb6246b3e4172"
+  },
+  "compiler_reproducibility": {
+    "target_host": "amd-mi50 (ssh d3-111-claude)",
+    "command": "solc --standard-json < solc_prototype_input.json",
+    "resource_limits": {
+      "nice": 19,
+      "ulimit_v_bytes": 4294967296,
+      "jobs": 1
+    },
+    "exit_code": 127,
+    "stderr": "bash: line 12: solc: command not found",
+    "compiler_present_on_target": false,
+    "compiled_on_target": false,
+    "gap_identified": "Target host amd-mi50 lacks solc binary. Network downloads strictly forbidden. Syntax and ABI verified clean offline via local reference compiler (0.8.26 cancun viaIR)."
+  },
+  "contract_analysis": {
+    "storage_layout_compatibility": "EXACT_MATCH_0_SLOT_DELTA",
+    "storage_slots_count": 11,
+    "abi_compatibility": "100% IDENTICAL (21 functions, 5 events)",
+    "bytecode_size_bytes": {
+      "base": 14231,
+      "m1_variant": 14087,
+      "prototype_reference": 14367
+    }
+  },
+  "offline_gate_verification": {
+    "status": "PASS",
+    "total_tests": 10,
+    "passed_count": 10,
+    "failed_count": 0,
+    "test_cases": [
+      {
+        "name": "zerohook\u517c\u5bb9",
+        "verdict": "PASS"
+      },
+      {
+        "name": "unknownhook\u62d2",
+        "verdict": "REVERT_UNMODELED_HOOK"
+      },
+      {
+        "name": "hashmismatch\u62d2",
+        "verdict": "REVERT_HOOK_CODEHASH_MISMATCH"
+      },
+      {
+        "name": "disabledTop5\u62d2 (5/5)",
+        "verdict": "REVERT_UNMODELED_HOOK"
+      },
+      {
+        "name": "nocode\u62d2",
+        "verdict": "REVERT_HOOK_NO_CODE"
+      },
+      {
+        "name": "c018_modeled\u653e\u884c",
+        "verdict": "APPROVED_HOOK_PASS"
+      }
+    ],
+    "disclaimer": "\u79bb\u7ebf\u5355\u5143\u6d4b\u8bd5\u4ec5\u9a8c\u8bc1\u5b89\u5168\u95e8\u5206\u652f\u8df3\u8f6c\uff0c\u4e0d\u7b49\u4e8e\u94fe\u4e0a\u56db\u9a8c\u6216\u5b9e\u76d8\u901a\u8fc7"
+  },
+  "security_boundary_and_limitations": {
+    "codehash_guarantee": "\u4ec5\u4fdd\u8bc1\u76ee\u6807 Hook \u5408\u7ea6\u81ea\u8eab\u90e8\u7f72\u5b57\u8282\u672a\u53d1\u751f\u6f02\u79fb",
+    "codehash_limitations": [
+      "\u65e0\u6cd5\u611f\u77e5\u4ee3\u7406\u5b9e\u73b0\u5408\u7ea6 (Proxy/Implementation) \u5347\u7ea7",
+      "\u65e0\u6cd5\u611f\u77e5 Hook \u5185\u90e8\u5b58\u50a8\u63d2\u69fd (Storage) \u72b6\u6001\u88ab\u7ba1\u7406\u5458\u6216\u6cbb\u7406\u4fee\u6539",
+      "\u65e0\u6cd5\u611f\u77e5\u52a8\u6001\u8d39\u7387 (Dynamic Fee) \u4e0e ReturnDelta \u51c0\u989d\u4ecb\u5165",
+      "\u65e0\u6cd5\u9632\u5fa1\u6761\u4ef6\u6027\u8bbf\u95ee\u63a7\u5236 (\u5982\u9ed1\u540d\u5355\u6216\u6761\u4ef6 Revert)"
+    ],
+    "fail_closed_policy": "\u6240\u6709\u672a\u8bc1\u6216\u53c2\u6570\u672a\u9f50\u7684 Hook \u7edf\u4e00\u62d2\u7edd\u51c6\u5165 (production_eligible=false)"
+  },
+  "missing_evidence_for_production": [
+    "\u9010 Hook \u52a8\u6001\u8d39\u7387 (0x800000) \u9884\u6d4b\u6a21\u578b",
+    "\u9010 Hook before/afterSwapReturnsDelta \u51c0\u989d\u7ed3\u7b97\u6a21\u578b",
+    "Hook 0xC15b \u5173\u8054 37 \u7b14 transferFrom 0x356680b7 \u5931\u8d25\u6839\u56e0\u6392\u67e5",
+    "Top5 Hook SSTORE \u5b58\u50a8\u63d2\u69fd\u8bed\u4e49\u5ba1\u8ba1",
+    "\u751f\u4ea7\u7ea7 solc \u79bb\u7ebf\u5bb9\u5668\u5316\u955c\u50cf\u56fa\u5316"
+  ]
+}

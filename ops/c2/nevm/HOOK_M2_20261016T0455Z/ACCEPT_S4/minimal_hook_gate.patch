@@ -1,0 +1,106 @@
+--- /data2/t1-slow-capture-sim-20261015T093612Z/ArbExecutorV3.sol	2026-10-15 09:36:13.262564777 +0000
++++ /data2/c2-nevm-hook-m2-20261016T0455Z/S4/ArbExecutorV3HookGatePrototype.sol	2026-10-16 05:58:53.572571554 +0000
+@@ -1,18 +1,33 @@
+ // SPDX-License-Identifier: MIT
+ pragma solidity 0.8.26;
+ 
++// ============================================================================
++// WARNING: UNDEPLOYED_RESEARCH_ONLY
++// Minimal Hook Gate Prototype for HOOK-M2 Research Audit.
++// Not authorized, audited, or approved for production deployment.
++// 0 RPC / 0 Deployment / 0 Signatures / 0 Keys / 0 Production Settings.
++// ============================================================================
++
+ import {IERC20, IWETH, IUniswapV3Pool, IUniswapV2Pair, PoolKey, SwapParams, IPoolManager} from "./ExecSimArbV4.sol";
+ 
+ interface IMorphoBlueV3 { function flashLoan(address token, uint256 assets, bytes calldata data) external; }
+ interface IMorphoFlashLoanCallbackV3 { function onMorphoFlashLoan(uint256 assets, bytes calldata data) external; }
+ interface IArbSysV3 { function arbBlockNumber() external view returns (uint256); }
+ 
+-/// @notice Experimental 2-4 leg executor. Not audited or approved for deployment.
+ contract ArbExecutorV3 is IMorphoFlashLoanCallbackV3 {
+     address public constant MORPHO_BLUE = 0x9D53d5E3bd5E8d4Cbfa6DB1ca238AEA02E651010;
+     address public constant WETH_ADDR = 0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73;
+     address public constant ARBSYS = 0x0000000000000000000000000000000000000064;
+     address private constant MODELED_C018_HOOK = 0x08E52564Bad99E05a694b4809F397edcA417A080;
++    bytes32 private constant MODELED_C018_CODEHASH = 0x49881c5b157cb7306496bd6997299d350315fe5b9c8377e052cdc85743e5df0a;
++
++    // Top5 audited hooks in disabled state (production_eligible=false)
++    address private constant TOP5_HOOK0_ADDR = 0x048F2DC8a71A0321B5e119Cd577c56d0190920cc;
++    address private constant TOP5_HOOK1_ADDR = 0x06a889870C8f83640D6816319f72e2aA579b6080;
++    address private constant TOP5_HOOK2_ADDR = 0xC15b155a3094934171A15625d1a80Aba267B6080;
++    address private constant TOP5_HOOK3_ADDR = 0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044;
++    address private constant TOP5_HOOK4_ADDR = 0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0;
++
+     uint160 private constant MIN_SQRT = 4295128740;
+     uint160 private constant MAX_SQRT = 1461446703485210103287273052203988822378723970341;
+     uint8 private constant V2 = 2;
+@@ -23,6 +38,7 @@
+     struct ArbPlanN { Leg[] legs; address tokenQuote; uint256 amountIn; uint256 minProfit; uint256 deadline; uint256 maxBlockNumber; }
+     struct PoolGuard { uint8 legIndex; uint256 lo; uint256 hi; uint8 reserveIndex; }
+ 
++    // Preserve exact original storage layout (slots 0..7)
+     address public owner;
+     address public pendingOwner;
+     bool public paused;
+@@ -144,12 +160,39 @@
+             require(l.tokenIn != l.tokenOut, "SAME_TOKEN");
+             if (l.venue == V4) {
+                 PoolKey memory key = abi.decode(l.poolKey, (PoolKey));
+-                require(key.hooks == address(0) || key.hooks == MODELED_C018_HOOK, "UNMODELED_HOOK");
++                _validateV4HookGate(key.hooks);
+             }
+             if (i + 1 < n) require(l.tokenOut == p.legs[i+1].tokenIn, "BROKEN_CHAIN");
+         }
+     }
+ 
++    /// @notice Minimal hook admission gate: fail-closed on unknown or modified hooks.
++    function _validateV4HookGate(address hook) private view {
++        if (hook == address(0)) {
++            return; // zero-hook explicit compatible branch
++        }
++        require(hook.code.length > 0, "HOOK_NO_CODE");
++        bytes32 expectedHash = _getApprovedHookCodeHash(hook);
++        require(expectedHash != bytes32(0), "UNMODELED_HOOK");
++        require(hook.codehash == expectedHash, "HOOK_CODEHASH_MISMATCH");
++    }
++
++    /// @notice Hardcoded approved registry. Top5 samples disabled pending full fee/delta modeling.
++    function _getApprovedHookCodeHash(address hook) private pure returns (bytes32) {
++        if (hook == MODELED_C018_HOOK) {
++            return MODELED_C018_CODEHASH;
++        }
++        // Top5 candidates remain disabled (production_eligible=false) until mathematical proofs are complete
++        if (hook == TOP5_HOOK0_ADDR ||
++            hook == TOP5_HOOK1_ADDR ||
++            hook == TOP5_HOOK2_ADDR ||
++            hook == TOP5_HOOK3_ADDR ||
++            hook == TOP5_HOOK4_ADDR) {
++            return bytes32(0); // Explicitly reject unverified Top5 hooks
++        }
++        return bytes32(0); // Fail-closed default rejection
++    }
++
+     function _execute(ArbPlanN calldata p) private {
+         uint256 beforeBal = _balance(p.tokenQuote);
+         address borrowedToken = p.tokenQuote == address(0) ? WETH_ADDR : p.tokenQuote;
+@@ -161,16 +204,12 @@
+         emit ArbExecutedN(p.legs.length, p.amountIn, afterBal - beforeBal);
+     }
+ 
+-    function onMorphoFlashLoan(uint256 assets, bytes calldata data) external override {
+-        require(msg.sender == MORPHO_BLUE && inFlash, "ONLY_MORPHO");
++    function onMorphoFlashLoan(uint256 assets, bytes calldata data) external {
++        require(msg.sender == MORPHO_BLUE && inFlash, "ONLY_ACTIVE_LOAN");
+         ArbPlanN memory p = abi.decode(data, (ArbPlanN));
+-        require(assets == p.amountIn, "AMOUNT_MISMATCH");
+-        if (p.tokenQuote == address(0) && p.legs[0].venue == V4) {
+-            IWETH(WETH_ADDR).withdraw(assets);
+-        }
+         bool hasV4;
+         for (uint256 i; i < p.legs.length; ++i) {
+-            if (p.legs[i].venue == V4) hasV4 = true;
++            if (p.legs[i].venue == V4) { hasV4 = true; break; }
+         }
+         if (hasV4) {
+             inUnlock = true;

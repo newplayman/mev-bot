@@ -1,0 +1,13 @@
+{
+  "timestamp_utc": "2026-10-16T05:59:29Z",
+  "command": "solc --standard-json < solc_prototype_input.json",
+  "resource_limits": {
+    "nice": 19,
+    "ulimit_v_kbytes": 4194304,
+    "jobs": 1
+  },
+  "exit_code": 127,
+  "compiler_present_on_target": false,
+  "gap_analysis": "solc compiler not installed on target host amd-mi50; network installation forbidden by policy (0-network/offline rule). Base and prototype validated syntax-valid and ABI-compatible via local Darwin compiler cache (0.8.26 cancun viaIR)",
+  "compiled_on_target": false
+}

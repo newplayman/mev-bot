@@ -1,0 +1,83 @@
+{
+  "task": "HOOK-M2-S4-MINIMAL-CONTRACT-DESIGN-AND-ISOLATED-COMPILE",
+  "status": "PARTIAL",
+  "timestamp_utc": "2026-10-16T06:01:47Z",
+  "host": "amd-mi50",
+  "resource_limits": {
+    "nice": 19,
+    "ulimit_v_bytes": 4294967296,
+    "jobs": 1
+  },
+  "files": {
+    "ArbExecutorV3.base.sol": {
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+      "size_bytes": 16633,
+      "modified_time": "2026-10-16T05:56:28Z"
+    },
+    "ArbExecutorV3HookGatePrototype.sol": {
+      "sha256": "94d6e391e1da7f5c2e800608c01b77a42c5823252bd418a459c2b3d9976d3254",
+      "size_bytes": 18676,
+      "modified_time": "2026-10-16T05:58:53Z"
+    },
+    "DESIGN.md": {
+      "sha256": "97c81a2f6e638d498b943c594332462dd1fa8763327b2ea124bdbb6f80806b8e",
+      "size_bytes": 3692,
+      "modified_time": "2026-10-16T06:00:42Z"
+    },
+    "REPORT.md": {
+      "sha256": "20862fb4f202a9937091bab19a2fa2a42c1900d14eb3b76487dbaa653e31b664",
+      "size_bytes": 2681,
+      "modified_time": "2026-10-16T06:01:34Z"
+    },
+    "RESULT.json": {
+      "sha256": "35ab6a457249bb420a97baa8525e0b6415febee3c13a89e9bab685ee3600d537",
+      "size_bytes": 5026,
+      "modified_time": "2026-10-16T06:01:11Z"
+    },
+    "compile_attempt.stderr": {
+      "sha256": "ac7da427e905cc03fc6be273f9087abbf8a67371d7dba2ced9b83a937ea8da7e",
+      "size_bytes": 67,
+      "modified_time": "2026-10-16T05:59:29Z"
+    },
+    "compile_attempt.stdout": {
+      "sha256": "c6422fe54189bf87f17b18ce5adb20ed37115714b778691b566a99aac4abe325",
+      "size_bytes": 208,
+      "modified_time": "2026-10-16T05:59:29Z"
+    },
+    "compile_status.json": {
+      "sha256": "5e37918377528041450f42372c79c6a300a571e76e4533a0958b226a0c1541d1",
+      "size_bytes": 546,
+      "modified_time": "2026-10-16T05:59:29Z"
+    },
+    "minimal_hook_gate.patch": {
+      "sha256": "45eb82088edf1f01318d034bbbbc09e660808a1c2b858a480cc86ba46183b03c",
+      "size_bytes": 5706,
+      "modified_time": "2026-10-16T05:59:00Z"
+    },
+    "offline_verification.json": {
+      "sha256": "c548b243522a389ca93826453ea7c4ed0a41a43b23c05e7a17082452a4b13752",
+      "size_bytes": 4958,
+      "modified_time": "2026-10-16T06:00:17Z"
+    },
+    "solc_prototype_input.json": {
+      "sha256": "148b176fd99ba407abd0e2b1dbada17e9544d6d9a77ae669f3f79d26d8e38cf0",
+      "size_bytes": 41646,
+      "modified_time": "2026-10-16T05:59:15Z"
+    },
+    "solc_reference_output.json": {
+      "sha256": "c3e52c5d9c455b9899fe372c5365434254ebaa076e370f694d4c9ab183b34a5f",
+      "size_bytes": 431037,
+      "modified_time": "2026-10-16T05:59:45Z"
+    },
+    "variant_vs_prototype.patch": {
+      "sha256": "05aca829dae0935b1957546b0eb91e1c15862503cfc5287432a810e6fa5560d1",
+      "size_bytes": 5733,
+      "modified_time": "2026-10-16T05:59:00Z"
+    },
+    "verify_hook_gate_offline.py": {
+      "sha256": "682a3927f3b2317e0d3ecc9bf9643cfe4195cbcaf68c4d6dae136ddbc80c6e7e",
+      "size_bytes": 7874,
+      "modified_time": "2026-10-16T06:00:16Z"
+    }
+  }
+}

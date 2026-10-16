@@ -165,3 +165,4 @@
 | 2026-10-16T05:27:23Z | HOOK-M2 S3 agy第2次核收→升档 | 第二档codex CLI gpt-6-luna/xhigh 第1次；agy质量2 | 66810/67204至05:47Z | RUNNING离线修20引用缺失/新旧seq命名空间/seq33UNKNOWN与语义标签；32fresh SHA通过，原读不重复；④后置 | REPORT-C073-HOOK-M2-S3-R2-UPGRADE.md |
 | 2026-10-16T05:48:19Z | HOOK-M2 S3 luna修包核收 | 第二档codex gpt-6-luna/xhigh 第1次 | 66810 exit0，无后台 | PARTIAL_ACCEPTED；60文件/198raw/91证据175引用checker实跑通过，32fresh/71legacy隔离，seq33UNKNOWN保留，5productionfalse | REPORT-C074-HOOK-M2-S3-LUNA1-ACCEPTANCE.md |
 | 2026-10-16T05:49:11Z | HOOK-M2 S4最小设计+隔离编译 | 第一档agy2 gemini-3.8-flash/high accept-edits 第1次 | 83878/84176至06:09Z | RUNNING 0RPC/0deploy；默认拒绝nonzero、地址codehash绑定、Top5 disabled，编译仅研究差异不动冻结合约 | REPORT-C075-HOOK-M2-S4-DISPATCH.md |
+| 2026-10-16T06:09:54Z | HOOK-M2 S4首轮核收→同档第2次 | 第一档agy2 gemini-3.8-flash/high accept-edits 第2次，质量1 | 99943/guard454至06:29Z | RUNNING重建最小diff，原型删assets检查/ETH unwrap被拒；C018hash缺出处；编译环境真实失败不计质量，0RPC无部署 | REPORT-C076-HOOK-M2-S4-FIRST-RETRY.md |
