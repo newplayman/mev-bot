@@ -1,0 +1,47 @@
+{
+  "C2_fill_only_after_actual_ART_exists": [
+    {
+      "field": "art_git_commit",
+      "source": "actual ART git provenance from C2; do not infer from a worktree SHA"
+    },
+    {
+      "field": "art_review_path",
+      "source": "actual committed review path"
+    },
+    {
+      "field": "executor_pid",
+      "source": "actual executor dispatch only"
+    },
+    {
+      "field": "executor_author_uuid",
+      "source": "actual executor dispatch only"
+    },
+    {
+      "field": "executor_reviewer_uuid",
+      "source": "actual reviewer dispatch only"
+    },
+    {
+      "field": "executor_dispatch_path_and_sha256",
+      "source": "actual C2 dispatch file and recomputed SHA"
+    },
+    {
+      "field": "executor_output_path_and_sha256",
+      "source": "actual C2 ART output and recomputed SHA"
+    }
+  ],
+  "current_GAS-BOUND-REVIEW_verdict": "PENDING_ART_COMMIT",
+  "current_gas_plan_status": "PENDING_ART_COMMIT_NOT_CONSUMABLE",
+  "independent_review_required_after_finalize": true,
+  "no_fabricated_fields": true,
+  "required_independent_scope": "Verify actual ART provenance fields, source pins, allowed schema, gas_rules SHA unchanged, final gas-bound artifact SHA, final gas-plan SHA and recomputed 18 bindings. This metadata review does not reopen static gas logic unless any rule/source pin changes.",
+  "schema": "t483-gas-art-finalization-handoff/v1",
+  "static_gas_code_opinion": "ACCEPT",
+  "status": "PENDING_ART_COMMIT",
+  "then_mechanically_rebind": [
+    "Keep early_smoke.py 9769d9e2… and create_entrypoint.py ca5f26c… source pins unchanged.",
+    "Set actual art_git_commit and art_review_path; preserve gas_rules unchanged at SHA 45e5024d549a6ea08665805c6432ff3bc07fda77fab171377182ce6def6a7f8f.",
+    "Rebind gas_bound_review_path and gas_bound_review_sha256 to the finalized artifact.",
+    "Recompute gas-plan SHA and all 18 main.binding keys plus canonical SHA from frozen candidate inputs.",
+    "Preserve static GAS_CODE_VERDICT=ACCEPT as independent source opinion; do not reuse earlier gas-role qualification."
+  ]
+}
