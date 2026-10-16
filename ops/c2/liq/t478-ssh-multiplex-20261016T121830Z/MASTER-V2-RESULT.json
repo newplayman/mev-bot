@@ -1,0 +1,8 @@
+{
+  "utc": "2026-10-16T12:22:07.839891+00:00",
+  "check_rc": 0,
+  "message": "Master running (pid=81364)",
+  "config_sha256": "7f0ee89040aba21624c98c04830189cc752185a8ebeaaba1942b30c6d13e8fdd",
+  "scope": "own live host only; previous config preserved suffix",
+  "socket_path": "/Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh2-20261016.sock"
+}

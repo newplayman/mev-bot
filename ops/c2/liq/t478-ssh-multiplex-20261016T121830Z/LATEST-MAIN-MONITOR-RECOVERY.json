@@ -1,0 +1,30 @@
+{
+  "utc": "2026-10-16T12:22:24.772369+00:00",
+  "pid": 2463797,
+  "alive": true,
+  "elapsed_s": 8600.40405035019,
+  "connections": {
+    "9642": 1,
+    "8548": 1
+  },
+  "rss_kb": 134908,
+  "load1": 0.05615234375,
+  "sample_caught_up": false,
+  "offsets": {
+    "events.jsonl": 0,
+    "audits.jsonl": 0,
+    "headlag.jsonl": 31708402,
+    "nodestate-events.jsonl": 123682061,
+    "compare.jsonl": 0,
+    "rollup.jsonl": 8007
+  },
+  "file_sizes": {
+    "events.jsonl": 0,
+    "audits.jsonl": 0,
+    "headlag.jsonl": 31708402,
+    "nodestate-events.jsonl": 129660769,
+    "compare.jsonl": 0,
+    "rollup.jsonl": 8007
+  },
+  "captured_utc": "2026-10-16T12:22:32.817586+00:00"
+}

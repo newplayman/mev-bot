@@ -1,0 +1,24 @@
+{
+  "utc": "2026-10-16T12:19:40.523607+00:00",
+  "rss30to60_ols": 0.46927995232685255,
+  "rss800_latched": false,
+  "retired_only_completed_T30_T60_sampler_and_its_guard": [
+    {
+      "pid": 56352,
+      "before_safe_fields": "56352     1 Fri Oct 16 18:21:27 2026     Ss   /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "signal": "SIGTERM only known completed local monitor/guard",
+      "remote_process_signalled": false
+    },
+    {
+      "pid": 47585,
+      "before_safe_fields": "47585     1 Fri Oct 16 18:12:19 2026     Ss   /Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python",
+      "signal": "SIGTERM only known completed local monitor/guard",
+      "remote_process_signalled": false
+    }
+  ],
+  "main_monitor_preserved": 33856,
+  "main_monitor_guard_preserved": 33857,
+  "shadow_pid_preserved": 2463797,
+  "all_files_preserved": true,
+  "reason": "T1J12:16 reduce duplicate SSH polling; scheduled reports already complete; main monitor covers RSS1200/load/conn/submit/node conditions"
+}

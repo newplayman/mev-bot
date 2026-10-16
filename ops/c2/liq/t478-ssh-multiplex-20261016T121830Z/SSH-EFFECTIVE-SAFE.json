@@ -1,0 +1,10 @@
+{
+  "returncode": 0,
+  "safe_fields": [
+    "controlmaster auto",
+    "serveralivecountmax 3",
+    "serveraliveinterval 30",
+    "controlpath /Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh-20261016.sock",
+    "controlpersist 7200"
+  ]
+}

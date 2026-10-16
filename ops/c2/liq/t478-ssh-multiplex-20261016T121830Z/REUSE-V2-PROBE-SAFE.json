@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "safe_diagnostics": [
+    "debug1: auto-mux: Trying existing master at '/Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh2-20261016.sock'",
+    "debug1: mux_client_request_session: master session id: 2"
+  ]
+}

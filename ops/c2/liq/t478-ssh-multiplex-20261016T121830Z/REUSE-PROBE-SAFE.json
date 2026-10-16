@@ -1,0 +1,8 @@
+{
+  "exit_code": 0,
+  "selected_diagnostics": [
+    "debug1: auto-mux: Trying existing master at '/Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh-20261016.sock'"
+  ],
+  "remote_command": "true",
+  "remote_mutation": false
+}

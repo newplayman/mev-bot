@@ -12,7 +12,7 @@ for name in ['events.jsonl','audits.jsonl','headlag.jsonl','nodestate-events.jso
  p=run/name;off=arg.get(name,0);data=b'';size=0
  if p.exists():
   size=p.stat().st_size
-  with p.open('rb') as f:f.seek(off);data=f.read(2097152)
+  with p.open('rb') as f:f.seek(off);data=f.read(131072)
   end=data.rfind(b'\n');data=data[:end+1] if end>=0 else b'';off+=len(data)
  rows=[];errors=0
  for l in data.splitlines():

@@ -1,0 +1,14 @@
+{
+  "rc": 255,
+  "selected": [
+    "debug3: Started with: /usr/bin/ssh -vvv -S \"/Volumes/My Passport/Local-Migrations/codex-t2/cm-cliq-rh-20261016.sock\" -o ControlMaster=no ubuntu@18.188.1.151 true",
+    "debug2: mux_client_hello_exchange: master version 4",
+    "debug3: mux_client_forwards: request forwardings: 0 local, 0 remote",
+    "debug3: mux_client_request_session: entering",
+    "debug3: mux_client_request_alive: entering",
+    "debug3: mux_client_request_alive: done pid = 77741",
+    "debug3: mux_client_request_session: session request sent",
+    "Master refused session request: Permission denied",
+    "ubuntu@18.188.1.151: Permission denied (publickey)."
+  ]
+}
