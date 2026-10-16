@@ -2966,3 +2966,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T630 | 最终helper/运输包原件归档完成 | 原作者luna/high53408已退，root验收37SHA | 2026-10-16T22Z | t630-t628-final-approved-helper-source-intake-20261016T2209Z；不重建/不重复审/0远程操作；已批实执行另见T629/T632 |
 | T631 | T626三文件组件采纳+游标来源纠偏完成 | luna/high52329已退；根63文件/9pin核同、抽1测试PASS | 2026-10-16T22Z | t631-t626-three-file-component-intake-20261016T220128Z；正确T2事件41edcf12/calldata749f755a；旧计划不改，前缀仅未尝试/排除，非settled；非全链ACCEPT |
 | T632 | 已批冻结27历史诊断一次完成，数据收件 | root按T1K逐SHA明确批准执行，无新模型 | 2026-10-16T22:03:46Z | t632-t600-approved-frozen27-once-20261016T220346Z；27req/resp原SHA/id同、carry6309/5686/3854582、trace914329a6；旧legacy5319不变，0资金，余5未用，生产税资格未授 |
+
+| T633 | 历史trace逐腿双边余额矩阵进行中 | gpt-6-luna/high实际65613；supervisor65612非模型；按T1K本轮直接指派 | 2026-10-16T22:11:24Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t633-source143-trace-bilateral-matrix-luna-high-20261016T221124Z；speca5b10e60，DELEGATECALL去重/JSON pointer/缺口+最小预算；0新RPC，原27和carry已ARTd2d752ce1，余5未准 |

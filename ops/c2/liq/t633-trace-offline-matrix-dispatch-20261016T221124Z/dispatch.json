@@ -1,0 +1,14 @@
+{
+  "task": "T633",
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t633-source143-trace-bilateral-matrix-luna-high-20261016T221124Z/evidence",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T633-SOURCE143-TRACE-BILATERAL-BALANCE-MATRIX-LUNA-HIGH-20261016T221124Z.md",
+  "spec_sha256": "a5b10e60ac761c949542ff2d3d0e76cb039426f02d0f67e5ef34337555fdfd01",
+  "source_trace_sha256": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631",
+  "rpc_authorized": 0,
+  "production_actions_authorized": false,
+  "actual_pid": 65613,
+  "start_utc": "2026-10-16T22:11:24.482444+00:00"
+}

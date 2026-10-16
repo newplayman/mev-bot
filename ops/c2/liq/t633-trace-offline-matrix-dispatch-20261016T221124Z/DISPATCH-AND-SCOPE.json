@@ -1,0 +1,24 @@
+{
+  "input_archive_commit": "d2d752ce180a929a9148f66f63c0bb9dcf385119",
+  "archive_sha256": "277128fedd1349c726a1d180ecb8f1d0bdd58466906b786bf43a77a53ea1b6a1",
+  "actual_model_pid": 65613,
+  "supervisor_pid": 65612,
+  "model": "gpt-6-luna",
+  "effort": "high",
+  "spec_sha256": "a5b10e60ac761c949542ff2d3d0e76cb039426f02d0f67e5ef34337555fdfd01",
+  "rpc_authorized": 0,
+  "spare5_authorized": false,
+  "user_observations_to_verify_offline": {
+    "frame_count": 61,
+    "outer_balanceOf_STATICCALL_count": 17,
+    "EXEC_WETH_initial": 0,
+    "EXEC_WETH_after_repayment": 233657375154943,
+    "interpretation": "仅历史模拟余额差，非已赚；gasUsed0x79612非含L1 gas证明"
+  },
+  "forbidden_inferences": [
+    "历史单点外推生产税scope",
+    "DELEGATECALL双算",
+    "名义transfer/log替代真实余额扣减",
+    "把不直接可见侧补成0"
+  ]
+}
