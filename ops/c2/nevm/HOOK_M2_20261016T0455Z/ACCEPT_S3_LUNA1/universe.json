@@ -1,0 +1,309 @@
+{
+  "anchor_block": "0x559c385",
+  "anchor_scope_note": "anchor_block remains historical layout anchor; new code snapshot is separately represented above.",
+  "chain_id": 4663,
+  "code_snapshot": {
+    "hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+    "number": 89825732,
+    "scope": "five hook eth_getCode and three EIP-1967 slot reads each",
+    "source_id": "S3/r2",
+    "tag": "0x55aa1c4",
+    "utc": "2026-10-16T05:20:33+00:00"
+  },
+  "current_head_tag": "0x55aa1c4",
+  "current_head_utc": "2026-10-16T05:20:33+00:00",
+  "excluded_pools": [
+    {
+      "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+      "currency0_meta": {
+        "address": "0x085B263746faa370d6915245Be0a2Faf8A707e61",
+        "decimals": 18,
+        "evidence_refs": {
+          "decimals": "f72fdc24a271ab9471c02f3056a4884dee85dcbbe44d767ce21b6f6bd2f9a406",
+          "symbol": "d171895de7df8710d8f27321f930c9f855ee4df6ffa0b15af93b196cb7dcc6b8"
+        },
+        "symbol": "SI"
+      },
+      "currency1_meta": {
+        "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+        "decimals": 18,
+        "evidence_refs": {
+          "decimals": "667f0049c7ff6a9f5465474623f6c5f8c90e3629ce16d6d622905d6123ed7b49",
+          "symbol": "b252a5454e67e95127e0d037b7a79d9726ee4f48f79faee2170599504d3a0dce"
+        },
+        "symbol": "SPCX"
+      },
+      "details": "V4 pool uses nonzero hook; state layout semantics remain PARTIAL with source/runtime linkage UNKNOWN.",
+      "evidence_refs": {
+        "bitmap_extsload": "c20b465df3a08e3d150cbbb76d1369d09f94f868448d4661260945b8d02c85cf",
+        "bitmap_storage": "1c12d4ab9837537ba34c03f539c0b62dfd4dc9e05446a64df28843d3a58c136e",
+        "liq_extsload": "dda2a83a81861e26f6c9bea9cd549a3fef93673bc268990405cf5db0e32c93c4",
+        "liq_storage": "fc90517b9d6a916dff550dba9130d55513364d7cc4a713457b1235107e232889",
+        "slot0_extsload": "5d5dd522e317a4ba0770308df023cf5b302527ffd7e9a468bc1354df8cac1c69",
+        "slot0_storage": "a5e083334c2884da5c965a258a90ea4d31a30db75cced0c38e201eae7a2a7000",
+        "tick_extsload": "b76bc0218549a2995e264d62363dd5d38433926b8336a880d1217b908968345c",
+        "tick_storage": "872ebc9475259e770d841ce628e9b019c1f3d51b5b79f3c593a4e28ed9712300"
+      },
+      "fee_pips": 0,
+      "hook_code_hash": "0x22da73ec4428e412ae329b2920cf84c5337bfa89a1b5954c5af7c8225cef0de4",
+      "hooks": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "kind": "V4",
+      "layout_semantic_check_ref": "0xed54576287773ee379d48ed326769f47320d3178910f18d9e801280dc3932d54",
+      "layout_semantic_status": "PARTIAL",
+      "layout_verified": false,
+      "pool_id": "0xed54576287773ee379d48ed326769f47320d3178910f18d9e801280dc3932d54",
+      "pool_key": {
+        "currency0": "0x085B263746faa370d6915245Be0a2Faf8A707e61",
+        "currency1": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+        "fee": 0,
+        "hooks": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+        "tickSpacing": 200
+      },
+      "pool_manager_code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "production_eligible": false,
+      "reason": "hook_nonzero",
+      "semantic_consistency": false,
+      "tick_spacing": 200,
+      "unsupported_reason": "v4_hook_unsupported_in_production_registry_v1"
+    },
+    {
+      "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+      "currency0_meta": {
+        "address": "0x0000000000000000000000000000000000000000",
+        "decimals": 18,
+        "evidence_refs": {},
+        "symbol": "ETH"
+      },
+      "currency1_meta": {
+        "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "decimals": 6,
+        "evidence_refs": {
+          "decimals": "1b32b125d4d44126165fd31f2407d2889388a7df30e19455b1b3614f91fec339",
+          "symbol": "f2552024a04ec95b7e4d686dc1155b93112319081e58b2d302b61502b4c42445"
+        },
+        "symbol": "USDG"
+      },
+      "details": "V4 pool uses nonzero hook; state layout semantics remain PARTIAL with source/runtime linkage UNKNOWN.",
+      "evidence_refs": {
+        "bitmap_extsload": "351b81fecd1a1846b3f0a051470e09db69c11d67d49ed3bfe9372c0d566c079a",
+        "bitmap_storage": "81d4481c83ba021a4a6d1cb9d7dc3b2f411ac9fbab9e76627e630363f981b090",
+        "liq_extsload": "305c23c4a8855de189067f282710a9ec0462381f6ab1e9c98756181a06fbc607",
+        "liq_storage": "97e6d9b2ac56ff2f8deadde8a4abfe1b8735aa1c84a42cc9693679645b8cac74",
+        "slot0_extsload": "45c8abf8912dd18693e27fe91e983f605a8e4e105339690ce8b6c4f33db75e97",
+        "slot0_storage": "ea03888657dc0c96c4a5e4e830abead731062137f3f9db3080b14794e59f392a",
+        "tick_extsload": "ca6d50d3df27dac94f72703e2e4d3f16a37c0e57847f0c4417cb278e60011d98",
+        "tick_storage": "a900ef26e447a9a6ba77834e86f7228809d76fcd75d374a844a000d60e7d9a3e"
+      },
+      "fee_pips": 8388608,
+      "hook_code_hash": "0x0430617b26dfc5c3f6be1e1733304c6050c6b6ba9d0fb950b57070b5b2a96db4",
+      "hooks": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+      "kind": "V4",
+      "layout_semantic_check_ref": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+      "layout_semantic_status": "PARTIAL",
+      "layout_verified": false,
+      "pool_id": "0xbac3aa3b91584a53a579b3c999a56756e954e59247e497bad1d25a4334bde551",
+      "pool_key": {
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "fee": 8388608,
+        "hooks": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+        "tickSpacing": 10
+      },
+      "pool_manager_code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "production_eligible": false,
+      "reason": "hook_nonzero",
+      "semantic_consistency": false,
+      "tick_spacing": 10,
+      "unsupported_reason": "v4_hook_unsupported_in_production_registry_v1"
+    },
+    {
+      "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+      "currency0_meta": {
+        "address": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+        "decimals": 18,
+        "evidence_refs": {
+          "decimals": "667f0049c7ff6a9f5465474623f6c5f8c90e3629ce16d6d622905d6123ed7b49",
+          "symbol": "b252a5454e67e95127e0d037b7a79d9726ee4f48f79faee2170599504d3a0dce"
+        },
+        "symbol": "SPCX"
+      },
+      "currency1_meta": {
+        "address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "decimals": 6,
+        "evidence_refs": {
+          "decimals": "1b32b125d4d44126165fd31f2407d2889388a7df30e19455b1b3614f91fec339",
+          "symbol": "f2552024a04ec95b7e4d686dc1155b93112319081e58b2d302b61502b4c42445"
+        },
+        "symbol": "USDG"
+      },
+      "details": "V4 pool uses nonzero hook; state layout semantics remain PARTIAL with source/runtime linkage UNKNOWN.",
+      "evidence_refs": {
+        "bitmap_extsload": "e5c41cbcc271356bfaa368a8b3e3a7e4633624caa021e27a733c9b7028118075",
+        "bitmap_storage": "6f140b32cb49ee39db787c60061ed0fb38a8e961cf1e6dd6652deb2f5f9bc506",
+        "liq_extsload": "afe788858ca48818ec0c9b0aa8165f24680f27fb450de42cf9eda1fb3aaaaa9c",
+        "liq_storage": "45f8c7dc6a370a67bf33398ce1e8bd879c307d61867abc5ad3ebd59667235c19",
+        "slot0_extsload": "5c9440b2c9c6e7cc9cf3d574307377f3da11a46db8a23cd2ef73addb49e8b459",
+        "slot0_storage": "fe97af25c28dde881a23ac8926007fcf450dab08c46c29ec68e429b2753431b0",
+        "tick_extsload": "1fd6b464b81514f5ab86df07da37008132566c9c46b0a338ac98bff4f4dae0fa",
+        "tick_storage": "6187e19e0d0a7a5e00c89632e2ca7eecf8ac1d64d18ba57ded07d9fe5d27a44c"
+      },
+      "fee_pips": 8388608,
+      "hook_code_hash": "0x97144f036268c4c71c666361a5870046cbf85eada2e586ddb2ce95c545d7d763",
+      "hooks": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+      "kind": "V4",
+      "layout_semantic_check_ref": "0x1f5bf0b4df6d26da68a30535727acaf41634443b6421bcecd8ac1d455b2f91d6",
+      "layout_semantic_status": "PARTIAL",
+      "layout_verified": false,
+      "pool_id": "0x1f5bf0b4df6d26da68a30535727acaf41634443b6421bcecd8ac1d455b2f91d6",
+      "pool_key": {
+        "currency0": "0x4a0E65A3EcceC6dBe60AE065F2e7bb85Fae35eEa",
+        "currency1": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+        "fee": 8388608,
+        "hooks": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+        "tickSpacing": 60
+      },
+      "pool_manager_code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "production_eligible": false,
+      "reason": "hook_nonzero",
+      "semantic_consistency": false,
+      "tick_spacing": 60,
+      "unsupported_reason": "v4_hook_unsupported_in_production_registry_v1"
+    },
+    {
+      "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+      "currency0_meta": {
+        "address": "0x0000000000000000000000000000000000000000",
+        "decimals": 18,
+        "evidence_refs": {},
+        "symbol": "ETH"
+      },
+      "currency1_meta": {
+        "address": "0x1d5aAD3c0D6066078eA60F384a2492a550dB30b0",
+        "decimals": 18,
+        "evidence_refs": {
+          "decimals": "de6e89edab94ada07ecc00b070ab7426f93c893fe5dc04f7cedf1525614da0f1",
+          "symbol": "01ea85fccd564a4d71949f7da7c4ceb1faaea6c3da274285b776c68608bf77ad"
+        },
+        "symbol": "STACK"
+      },
+      "details": "V4 pool uses nonzero hook; state layout semantics remain PARTIAL with source/runtime linkage UNKNOWN.",
+      "evidence_refs": {
+        "bitmap_extsload": "a322409780c92a672bcc281904047db2a0eee44beb98596cd250ca29b6ddc27a",
+        "bitmap_storage": "4326ac945067e343508a8a89ab43c4b26bd668db91506eafe8320f9107d92912",
+        "liq_extsload": "8a976a2f83126bff85d19e53f2f47e96d14fb3d2d5fdb907dab9009384276593",
+        "liq_storage": "9b1611ad70ac8fae46363c69dafe7f56ec4a18d5067ac39b64b3c16d4a198ad8",
+        "slot0_extsload": "7bbf8dcb527f84657b285d3c332d75baed03c3f4aca3a856f09a50b0f22a6c79",
+        "slot0_storage": "672c075b0e335c95ec6d154db9ab8920ad4bdde5ec28441a1b9a0ef0be7aaf0f",
+        "tick_extsload": "2a55099a0bbb613b9d7160ae8fac3592069c0cd57bc1b39f21eecaacfe930f5b",
+        "tick_storage": "1f967eae20762af1b9170f65a709680ef078d6d64f5e6ce96316cb53d3c41d8d"
+      },
+      "fee_pips": 0,
+      "hook_code_hash": "0xc21b1e6c1b45403e81a581f22ed6d9c747997af1cfdac1b1dc9f4b1d346a10db",
+      "hooks": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+      "kind": "V4",
+      "layout_semantic_check_ref": "0x11e05b8696ccb7a35f2b8f8f225ab9816a13871dc0b444fdc14fb2847190d473",
+      "layout_semantic_status": "PARTIAL",
+      "layout_verified": false,
+      "pool_id": "0x11e05b8696ccb7a35f2b8f8f225ab9816a13871dc0b444fdc14fb2847190d473",
+      "pool_key": {
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x1d5aAD3c0D6066078eA60F384a2492a550dB30b0",
+        "fee": 0,
+        "hooks": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+        "tickSpacing": 200
+      },
+      "pool_manager_code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "production_eligible": false,
+      "reason": "hook_nonzero",
+      "semantic_consistency": false,
+      "tick_spacing": 200,
+      "unsupported_reason": "v4_hook_unsupported_in_production_registry_v1"
+    },
+    {
+      "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+      "currency0_meta": {
+        "address": "0x0000000000000000000000000000000000000000",
+        "decimals": 18,
+        "evidence_refs": {},
+        "symbol": "ETH"
+      },
+      "currency1_meta": {
+        "address": "0x5199ea953D71D6a5413bE1b2EFeCD26aAcab0000",
+        "decimals": 18,
+        "evidence_refs": {
+          "decimals": "2f34c5dbbd5b92ecabfe0cf4f5addcf7fe54bc4a0808d5ff53d4940de8aa863d",
+          "symbol": "7186411f7b60624871d414a3d4e92fabd2c27b3a12500194d7623b6e63644efd"
+        },
+        "symbol": "WOLFPACK"
+      },
+      "details": "V4 pool uses nonzero hook; state layout semantics remain PARTIAL with source/runtime linkage UNKNOWN.",
+      "evidence_refs": {
+        "bitmap_extsload": "7fcea7f4a6cf88734c82c79f3b9ec01df7ec121cd3c3c27ef1934e656a9ecb4a",
+        "bitmap_storage": "e8fdabf02e8c4e83002a3b485d976552a2534ac8afea273a1ce5c2d9cc65905c",
+        "liq_extsload": "febe9de7280167cf861632403e573dc1f37ff0364b724cbcce6dd8d241abe143",
+        "liq_storage": "832c996da755061d25bfdecb954824254ac88962cf0bacc11c1b4c66e7c4a68b",
+        "slot0_extsload": "5e39dc123e6a4ecc3efd0a1c21d16c8ca44e24aef979d34d6899ec48b6d9ff3e",
+        "slot0_storage": "9f3fc2059624ffc60ed1b9e08650ae6ab871d9f5236c94c82419e2fac7070d0f",
+        "tick_extsload": "765f04753b8d4b83f19810b83b07c5618a03b376b737e98fd6f4aa005ed1b912",
+        "tick_storage": "2e1a776f148d4366824e5659e5190c34618cc5a2e1ec3b991fabb36ca2016401"
+      },
+      "fee_pips": 30000,
+      "hook_code_hash": "0x49881c5b157cb7306496bd6997299d350315fe5b9c8377e052cdc85743e5df0a",
+      "hooks": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+      "kind": "V4",
+      "layout_semantic_check_ref": "0x6f41545a08bbd4366554d0c33cb88b7674e3316580217a1aba74615b3547631c",
+      "layout_semantic_status": "PARTIAL",
+      "layout_verified": false,
+      "pool_id": "0x6f41545a08bbd4366554d0c33cb88b7674e3316580217a1aba74615b3547631c",
+      "pool_key": {
+        "currency0": "0x0000000000000000000000000000000000000000",
+        "currency1": "0x5199ea953D71D6a5413bE1b2EFeCD26aAcab0000",
+        "fee": 30000,
+        "hooks": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+        "tickSpacing": 600
+      },
+      "pool_manager_code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626",
+      "production_eligible": false,
+      "reason": "hook_nonzero",
+      "semantic_consistency": false,
+      "tick_spacing": 600,
+      "unsupported_reason": "v4_hook_unsupported_in_production_registry_v1"
+    }
+  ],
+  "metrics": {
+    "dual_read_storage_extsload_matches": 5,
+    "excluded_by_reason": {
+      "hook_nonzero": 5
+    },
+    "excluded_count": 5,
+    "k1_exec_events_7d": {
+      "status": "UNKNOWN_NOT_IN_S3_R2_SCOPE"
+    },
+    "nontrivial_tick_sample_pools": 3,
+    "production_eligible_pools": 0,
+    "scope": "S3_R2_TOP5_CANDIDATE_SUBSET",
+    "state_view_contract_available": false,
+    "state_view_gap": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD",
+    "top5_candidate_pools": 5,
+    "total_candidates": 5,
+    "total_supported_pools": 0,
+    "uninitialized_sample_pools": 2,
+    "unsupported_pools": 5,
+    "v2_supported_count": 0,
+    "v3_supported_count": 0,
+    "v4_supported_count": 0,
+    "verified_v4_hook_pools": 5
+  },
+  "pool_manager": {
+    "address": "0x8366a39CC670B4001A1121B8F6A443A643e40951",
+    "code_hash": "0xbd3881180b547f5fe817545743cfb4343e96b1bc6640dcd70c106b0066e95626"
+  },
+  "proof_status": {
+    "layout": "PARTIAL",
+    "production_eligible": false,
+    "semantic_consistency": "PARTIAL",
+    "state_view": "UNKNOWN_NO_DEPLOYED_CONTRACT_RECORD"
+  },
+  "schema": "rh-pool-universe.v1",
+  "supported_pools": []
+}

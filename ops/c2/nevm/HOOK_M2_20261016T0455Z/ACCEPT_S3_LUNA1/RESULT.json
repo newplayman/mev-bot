@@ -1,0 +1,81 @@
+{
+  "C057_capacity_reference_usd_per_day": "254.66/day, tested partial full-win capacity reference only; not full minimum or realized profit",
+  "M1_runtime_identity": "UNKNOWN",
+  "checker": "offline_checker.py",
+  "counters": {
+    "block_tag_check_count": 91,
+    "evidence_record_count": 91,
+    "fixture_checks_passed": 3,
+    "fixture_checks_total": 3,
+    "fresh_completed_response_count": 32,
+    "fresh_evidence_record_count": 20,
+    "fresh_head_hash_check_count": 20,
+    "fresh_unknown_request_count": 1,
+    "k1_exec_events_7d_status": "UNKNOWN",
+    "layout_raw_decode_check_count": 40,
+    "legacy_evidence_block_hash_unknown_count": 71,
+    "legacy_evidence_file_sha256": "0a81e4d25b078545c97dd03d1e14f208979557656deee52607f83c99f0923719",
+    "legacy_evidence_record_count": 71,
+    "legacy_manifest_sha256": "b0bd496dc442a0a0a44eace26cec82fe0834c0739044b67fe5ef3179d437f88f",
+    "legacy_raw_response_count": 166,
+    "legacy_requests_file_sha256": "9117665292e0a0406971e0236a2212d22de879a2e0e183d80315301129fe9bf1",
+    "new_rpc_count": 0,
+    "nontrivial_tick_sample_count": 3,
+    "poolkey_event_crosscheck_count": 5,
+    "poolkey_event_crosschecks_match": 5,
+    "production_eligible_count": 0,
+    "r2_current_head": {
+      "hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+      "number": 89825732,
+      "tag": "0x55aa1c4",
+      "utc": "2026-10-16T05:20:33+00:00"
+    },
+    "r2_manifest_sha256": "a75565944c8f66318b88cefee4705cc6e1b0013e5454f397f93d8b33170a2638",
+    "r2_requests_file_sha256": "b57e22aa25a84ad4113d021008b8d9b07e2a65fa3822ccba5b15c95b579a1165",
+    "raw_payload_result_check_count": 91,
+    "reference_summary": {
+      "reference_occurrences": 175,
+      "resolved_reference_occurrences": 175,
+      "unique_reference_hashes": 91,
+      "unique_source_seq": 91,
+      "unresolved_reference_occurrences": 0
+    },
+    "request_hash_check_count": 91,
+    "s1_hook_events_sha256": "29cef462e022d287402954f14ce9d59b4e671bd04eef2c6113a96e770184cbe0",
+    "schema_error_count": 0,
+    "schema_status": "PASS",
+    "seq33_stale_file_hash_equal": true,
+    "seq33_stale_file_samefile": false,
+    "zero_tick_sample_count": 2
+  },
+  "current_code_identity_source": "S3/r2",
+  "files": {
+    "event_crosschecks.jsonl": "e742dc8195f078f1253c217e997632f93b261707c9790cc6bde0577458347711",
+    "evidence.jsonl": "13e8983e93e0a6fe83a40d5267a107d6ccb43106ecb348f44d32bbde2d680f8c",
+    "hook_code_current.json": "3c51843571a2355b35747d7d67b058ac7695aff74241d2c4e97913a716242004",
+    "layout_semantic_check.json": "ec0e64e35c64f5c1fd9abc7d7d62684a3665daf32293ae28bec541b1d5b6f4a6",
+    "layout_verification.json": "775555671ff519d49a647e62ce5b64abbeb756d132c26c0f68ae5de8f486525f",
+    "raw_sha_manifest.jsonl": "6e47fdd387e400dc9091bdc4396f9e6cf7e29680c669bdcfa0fe58184e6ff8fe",
+    "universe.json": "2d2e58d800ace392e3d0547fdf7615de1704a1cd73e522abecabc3bb786cdb5c"
+  },
+  "network_or_rpc_replay": false,
+  "partial_reasons": [
+    "one pending-only read remains UNKNOWN",
+    "source-to-runtime linkage gaps remain",
+    "historical S3 anchor number is retained but its block hash is UNKNOWN",
+    "K1 seven-day metric is absent from S3/R2 inputs and remains UNKNOWN",
+    "M1 runtime code identity is absent from its summary"
+  ],
+  "production_eligible": false,
+  "schema": "rh-pool-universe.v1",
+  "seq33": {
+    "method": "eth_syncing",
+    "req_sha256": "7637d078099f100e974dc4754858e52d9844a18f45f4efbb036169b2bf872a32",
+    "response_raw_bound": false,
+    "status": "UNKNOWN"
+  },
+  "status": "PARTIAL",
+  "strategy_realized_usd_per_day": "UNKNOWN",
+  "task": "HOOK-M2-S3-LUNA1-EVIDENCE-REPAIR",
+  "unknown_request_count": 1
+}

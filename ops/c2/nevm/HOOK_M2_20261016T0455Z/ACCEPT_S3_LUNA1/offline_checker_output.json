@@ -1,0 +1,121 @@
+{
+  "check_command": "nice -n 10 python3 offline_checker.py --check",
+  "evidence_chain_validation": {
+    "block_tag_matches_exact_params": 91,
+    "fresh_head_tag_hash_checks": 20,
+    "historical_anchor_block_hash_unknown": 71,
+    "layout_raw_field_decode_checks": 40,
+    "raw_sha_and_jsonrpc_result_checks": 91,
+    "request_hash_method_params_tag_target_checks": 91
+  },
+  "fixtures": {
+    "fixture_type": "synthetic_metadata_only_no_rpc_payloads",
+    "missing_ref": {
+      "expected": "REJECT",
+      "observed_reject": true
+    },
+    "no_fixture_files_deleted": true,
+    "same_seq_different_source_raw_sha": {
+      "namespaced_refs_resolve": true,
+      "new_raw_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "new_source": "S3/r2",
+      "old_raw_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "old_source": "S3",
+      "seq": 33
+    },
+    "unqualified_source_seq_collision": {
+      "expected": "REJECT",
+      "observed_reject": true
+    }
+  },
+  "fresh_response_validation": {
+    "completed": 32,
+    "pending_unknown": 1,
+    "raw_copy_count": 32
+  },
+  "layout_semantic_check": {
+    "nonzero_samples": 3,
+    "pool_count": 5,
+    "status": "PARTIAL",
+    "zero_samples": 2
+  },
+  "legacy_evidence_validation": {
+    "count": 71,
+    "raw_sha_match_count": 71,
+    "request_params_sha_match_count": 71
+  },
+  "legacy_response_validation": {
+    "all_sha_match": true,
+    "count": 166
+  },
+  "log_poolkey_crosscheck": {
+    "checked": 5,
+    "matched": 5,
+    "source_file_sha256": "29cef462e022d287402954f14ce9d59b4e671bd04eef2c6113a96e770184cbe0"
+  },
+  "new_rpc_count": 0,
+  "reference_validation": {
+    "reference_occurrences": 175,
+    "resolved_reference_occurrences": 175,
+    "unique_reference_hashes": 91,
+    "unique_source_seq": 91,
+    "unresolved_reference_occurrences": 0
+  },
+  "resource_limits": {
+    "address_space_mib_max": 4096,
+    "nice_minimum": 10,
+    "parallel_jobs": 1
+  },
+  "schema_validation": {
+    "errors": [],
+    "schema_path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/luna1/source/rh-pool-universe.v1.schema.json",
+    "schema_sha256": "87ccc3608e7020fdb6ade9f03a044982ab47566eaba8202935ed3c51b201a033",
+    "schema_version": "rh-pool-universe.v1",
+    "scope": "JSON Schema structural validation; not an engine runtime dry-run",
+    "status": "PASS",
+    "validator_library": "4.10.3"
+  },
+  "sequence_33": {
+    "fresh_request": {
+      "block_tag": null,
+      "closure": "UNKNOWN",
+      "closure_reason": "[Errno 17] File exists: '/data2/c2-nevm-hook-m2-20261016T0455Z/S3/r2/resp/000033.json'",
+      "is_health": true,
+      "ledger_path": "requests.jsonl",
+      "method": "eth_syncing",
+      "original_status": "PENDING",
+      "output_raw_path": null,
+      "params": [],
+      "raw_path": null,
+      "raw_sha256": null,
+      "req_id": 33,
+      "req_sha256": "7637d078099f100e974dc4754858e52d9844a18f45f4efbb036169b2bf872a32",
+      "seq": 33,
+      "source_id": "S3/r2",
+      "source_root": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/r2",
+      "status": "UNKNOWN",
+      "tag": "health:eth_syncing",
+      "target": null,
+      "utc": "2026-10-16T05:22:15.556462+00:00"
+    },
+    "fresh_seq_33_method": "eth_syncing",
+    "fresh_seq_33_req_sha256": "7637d078099f100e974dc4754858e52d9844a18f45f4efbb036169b2bf872a32",
+    "fresh_seq_33_response_status": "PENDING_ONLY",
+    "fresh_status": "UNKNOWN",
+    "health_state": "TERMINATED",
+    "health_state_last_outcome": "UNKNOWN",
+    "legacy_resp_000033_mtime_ns": 1792126981199498601,
+    "legacy_resp_000033_sha256": "ef3becde5d3bbe936a0f98582a47778eda04e3ce74d6227cb9385701aaa7024e",
+    "legacy_resp_000033_size": 46,
+    "old_seq_33_method": "eth_blockNumber",
+    "old_seq_33_raw_sha256": "ef3becde5d3bbe936a0f98582a47778eda04e3ce74d6227cb9385701aaa7024e",
+    "old_seq_33_req_sha256": "987cd7f165a745c1e9a2d5b38690e23ebbc41b53241b734d23ecf82967351e2d",
+    "r2_resp_000033_mtime_ns": 1792126981199498601,
+    "r2_resp_000033_sha256": "ef3becde5d3bbe936a0f98582a47778eda04e3ce74d6227cb9385701aaa7024e",
+    "r2_resp_000033_size": 46,
+    "reason": "[Errno 17] File exists: '/data2/c2-nevm-hook-m2-20261016T0455Z/S3/r2/resp/000033.json'",
+    "samefile": false,
+    "stale_raw_bound_to_fresh_request": false
+  },
+  "status": "PARTIAL"
+}

@@ -1,0 +1,9 @@
+{
+  "errors": [],
+  "schema_path": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/luna1/source/rh-pool-universe.v1.schema.json",
+  "schema_sha256": "87ccc3608e7020fdb6ade9f03a044982ab47566eaba8202935ed3c51b201a033",
+  "schema_version": "rh-pool-universe.v1",
+  "scope": "JSON Schema structural validation; not an engine runtime dry-run",
+  "status": "PASS",
+  "validator_library": "4.10.3"
+}

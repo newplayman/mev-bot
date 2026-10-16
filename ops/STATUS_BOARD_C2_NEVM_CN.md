@@ -75,3 +75,4 @@
 | 2026-10-16T05:12:42Z | HOOK-M2 S3原始166raw/20相等保留；报告硬写数值错/健康客户端弱化质量1，agy2/high第2次53534/53879修正，S2r2在途；候选布局未知/生产false | REPORT-C071-HOOK-M2-S3-FIRST-RETRY.md |
 | 2026-10-16T05:20:58Z | HOOK-M2 S2r2分类部分验收：Top5已测并集250.10/day全赢容量非收益，5hook均需补模型/证据；13SHA/37trace通过，错误锚时间置UNKNOWN，S3r2在途 | REPORT-C072-HOOK-M2-S2-R2-ACCEPTANCE.md |
 | 2026-10-16T05:27:23Z | HOOK-M2 S3r2当前代码20引用全缺/健康seq33未决，agy质量2→luna/xhigh66810/67204离线修包；32fresh原文保留，productionfalse，S1/S2已部分验收 | REPORT-C073-HOOK-M2-S3-R2-UPGRADE.md |
+| 2026-10-16T05:49:11Z | HOOK-M2 S3修包checker实跑通过，布局/准入仍PARTIAL；已接④设计隔离编译agy2 high83878/84176至06:09Z，0RPC/0部署，未开白名单 | REPORT-C074-HOOK-M2-S3-LUNA1-ACCEPTANCE.md；C075 |

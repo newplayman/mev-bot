@@ -1,0 +1,11 @@
+[DONE] C074 HOOK-M2-S3 luna首次证据修复验收通过，布局准入仍PARTIAL
+UTC 2026-10-16T05:48:19Z。第二档codex CLI gpt-6-luna/xhigh 第1次66810 exit0。本单策略收益UNKNOWN；C057已测部分全赢gross-floor容量$254.66/day仅引用，不当全量下界/实得收益。
+父级安全读checker后实际复跑offline_checker.py --check退出0：60manifest文件、198原始响应SHA(32fresh+166legacy)无差；91证据175引用均唯一解析，request SHA/method/params/tag/target及response result 91/91；fresh固定head hash20/20；layout原文字段解码40项；源seq碰撞/未限定源/缺ref三项fixture通过。
+seq33仍只读eth_syncing PENDING-only，未绑旧同号响应，明确UNKNOWN；只保留原请求未伪造结案。新增RPC=0。legacy71证据有明确source_root与旧ledger，不混拷到新seq；32fresh原文独立目录，20当前代码引用已补齐，未解引用0。
+代码身份快照明确固定0x55aa1c4/hash145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45/2026-10-16T05:20:33Z；是采集时快照，不保证未来身份。历史旧anchor0x559c385无hash绑定，仍UNKNOWN。
+整数TickMath5/5落在精确上下界；PoolKey/PoolId与S1历史log抽核5/5，bitmap置位与tick3非零/2零分列，不把两种读同槽相等冒独立源码语义证明。5候选production_eligible=false，schema v1结构检查PASS，仅结构检查非G2引擎dry-run。
+明确缺口：Pool.State/Slot0源码及StateLibrary→已部署PM runtime exact编译设置桥、StateView地址/代码、旧块hash仍未证，故候选布局PARTIAL；S3输入不含K1七日池覆盖指标，UNKNOWN不当0。
+M1历史逐hook身份和当前快照未形成完整逐块同一性证明；不否定C057测量变体runtime已核SHA2d49298744055b6cc0e36ad1872193cae60fc605252d572deb3951da2ae9a768，两种身份不能混用。
+验收PARTIAL_ACCEPTED_EVIDENCE_REPAIR：本次修包通过，luna不达标计数0；agy原2次失败保留。S1分布/S2建模分类/S3候选登记已有可审离线准备，未获生产准入。
+OUT=/data2/c2-nevm-hook-m2-20261016T0455Z/S3/luna1；manifest SHA27e8f60197f613b5ec4efd6934c1e24bb32b0ccd1da7c7a4026cb6246b3e4172，RESULT447c11253663744aa895439aebe524378a3132089dfc3d0d2b65439a7d0b16cc。本地ACCEPT_S3_LUNA1/含原件/源码checker/父级实跑首行，所有旧原件保留。
+下一项按已授权④开始最小设计与隔离编译，0RPC/0部署/0真实白名单启用。

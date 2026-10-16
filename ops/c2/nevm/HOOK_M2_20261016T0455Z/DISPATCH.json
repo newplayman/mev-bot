@@ -2,7 +2,7 @@
   "task": "HOOK-M2",
   "dispatch_utc": "2026-10-16T04:55:06Z",
   "whole_deadline_utc": "2026-10-16T10:55:06Z",
-  "stage4": "DEFERRED_UNTIL_MODEL_LAYOUT_EVIDENCE",
+  "stage4": "RUNNING_RESEARCH_ONLY_DESIGN_COMPILE",
   "rpc_owner": "S3-LAYOUT only; S1/S2 zero RPC",
   "jobs": [
     {
@@ -47,16 +47,34 @@
       "effort": "xhigh",
       "mode": "codex exec",
       "attempt": 1,
-      "worker_pid": 66810,
-      "guard_pid": 67204,
+      "worker_pid": null,
+      "guard_pid": null,
       "worktree": "wt-c2nevm-hookm2-layout-20261016",
       "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S3-LAYOUT/SPEC-LUNA1.md",
       "spec_sha256": "c412847d1fcd8050c5ebe53a959077e9e977f754dc7a66e8e4d0652506d87ecc",
-      "status": "RUNNING_LUNA_TIER2_ATTEMPT1",
+      "status": "PARTIAL_ACCEPTED_EVIDENCE_REPAIR",
       "short_deadline_utc": "2026-10-16T05:47:23Z",
       "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3/luna1",
       "unsatisfactory_count": 0,
-      "agy_unsatisfactory_count": 2
+      "agy_unsatisfactory_count": 2,
+      "completed_worker_pid": 66810,
+      "luna_unsatisfactory_count": 0
+    },
+    {
+      "job": "S4-DESIGN",
+      "tier": 1,
+      "model": "gemini-3.8-flash",
+      "effort": "high",
+      "mode": "accept-edits",
+      "attempt": 1,
+      "worker_pid": 83878,
+      "guard_pid": 84176,
+      "worktree": "wt-c2nevm-t108-audit-20261013",
+      "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/nevm/HOOK_M2_20261016T0455Z/S4-DESIGN/SPEC.md",
+      "spec_sha256": "c2ffff13c9dc7e362b1519289807d943dc1b3790d8643f3878e6fe7088b06bde",
+      "status": "RUNNING",
+      "short_deadline_utc": "2026-10-16T06:09:11Z",
+      "remote_out": "/data2/c2-nevm-hook-m2-20261016T0455Z/S4"
     }
   ]
 }

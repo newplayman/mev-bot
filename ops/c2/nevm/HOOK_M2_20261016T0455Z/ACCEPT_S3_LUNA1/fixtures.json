@@ -1,0 +1,20 @@
+{
+  "fixture_type": "synthetic_metadata_only_no_rpc_payloads",
+  "missing_ref": {
+    "expected": "REJECT",
+    "observed_reject": true
+  },
+  "no_fixture_files_deleted": true,
+  "same_seq_different_source_raw_sha": {
+    "namespaced_refs_resolve": true,
+    "new_raw_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "new_source": "S3/r2",
+    "old_raw_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "old_source": "S3",
+    "seq": 33
+  },
+  "unqualified_source_seq_collision": {
+    "expected": "REJECT",
+    "observed_reject": true
+  }
+}

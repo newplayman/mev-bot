@@ -1,0 +1,127 @@
+{
+  "current_head": {
+    "hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+    "number": 89825732,
+    "tag": "0x55aa1c4",
+    "utc": "2026-10-16T05:20:33+00:00"
+  },
+  "current_hook_count": 5,
+  "current_hooks": [
+    {
+      "anchor_hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+      "anchor_number": 89825732,
+      "anchor_tag": "0x55aa1c4",
+      "anchor_utc": "2026-10-16T05:20:33+00:00",
+      "code_keccak256": "0x22da73ec4428e412ae329b2920cf84c5337bfa89a1b5954c5af7c8225cef0de4",
+      "code_response_raw_sha256": "f3002b84ce25c655fea16478728e03386747d3b6a87c35757f9272deabee0f35",
+      "code_response_seq": 9,
+      "code_sha256": "8cc1223398c25d6aa4a3cfa96af643cc5fd8b9311622612bfe0fdf0f720e711c",
+      "code_size_bytes": 6474,
+      "hook": "0x048F2DC8a71A0321B5e119Cd577c56d0190920cc",
+      "m1_historical_runtime_identity": "UNKNOWN_NOT_PRESENT_IN_M1_HOOK_SUMMARY",
+      "m1_historical_runtime_identity_present": false,
+      "m1_source_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+      "previous_s3_snapshot": {
+        "code_keccak256": "0x22da73ec4428e412ae329b2920cf84c5337bfa89a1b5954c5af7c8225cef0de4",
+        "code_sha256": "8cc1223398c25d6aa4a3cfa96af643cc5fd8b9311622612bfe0fdf0f720e711c",
+        "same_keccak": true,
+        "tag": "0x559c385"
+      },
+      "source_id": "S3/r2"
+    },
+    {
+      "anchor_hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+      "anchor_number": 89825732,
+      "anchor_tag": "0x55aa1c4",
+      "anchor_utc": "2026-10-16T05:20:33+00:00",
+      "code_keccak256": "0x0430617b26dfc5c3f6be1e1733304c6050c6b6ba9d0fb950b57070b5b2a96db4",
+      "code_response_raw_sha256": "2be8d5f25b421101f5495873c604e0b998b3d965ade07d2252a67b81ec71e31b",
+      "code_response_seq": 13,
+      "code_sha256": "6869d9517102e97b90c83bf9e337764665ca3318d866ce19a0c84205ae20259a",
+      "code_size_bytes": 28189,
+      "hook": "0x06a889870C8f83640D6816319f72e2aA579b6080",
+      "m1_historical_runtime_identity": "UNKNOWN_NOT_PRESENT_IN_M1_HOOK_SUMMARY",
+      "m1_historical_runtime_identity_present": false,
+      "m1_source_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+      "previous_s3_snapshot": {
+        "code_keccak256": "0x0430617b26dfc5c3f6be1e1733304c6050c6b6ba9d0fb950b57070b5b2a96db4",
+        "code_sha256": "6869d9517102e97b90c83bf9e337764665ca3318d866ce19a0c84205ae20259a",
+        "same_keccak": true,
+        "tag": "0x559c385"
+      },
+      "source_id": "S3/r2"
+    },
+    {
+      "anchor_hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+      "anchor_number": 89825732,
+      "anchor_tag": "0x55aa1c4",
+      "anchor_utc": "2026-10-16T05:20:33+00:00",
+      "code_keccak256": "0x49881c5b157cb7306496bd6997299d350315fe5b9c8377e052cdc85743e5df0a",
+      "code_response_raw_sha256": "60a56947ffb71b07ca28e16df20d35c748b2b50e47822c3e01fe4551b107e0a1",
+      "code_response_seq": 29,
+      "code_sha256": "f220cf7ac7aedc47dbf42a9e8e612f67b71740024455a40a0204941cc8756e55",
+      "code_size_bytes": 11951,
+      "hook": "0xB85138cbcAe0F7ddE777138392F44fD0C995d4C0",
+      "m1_historical_runtime_identity": "UNKNOWN_NOT_PRESENT_IN_M1_HOOK_SUMMARY",
+      "m1_historical_runtime_identity_present": false,
+      "m1_source_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+      "previous_s3_snapshot": {
+        "code_keccak256": "0x49881c5b157cb7306496bd6997299d350315fe5b9c8377e052cdc85743e5df0a",
+        "code_sha256": "f220cf7ac7aedc47dbf42a9e8e612f67b71740024455a40a0204941cc8756e55",
+        "same_keccak": true,
+        "tag": "0x559c385"
+      },
+      "source_id": "S3/r2"
+    },
+    {
+      "anchor_hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+      "anchor_number": 89825732,
+      "anchor_tag": "0x55aa1c4",
+      "anchor_utc": "2026-10-16T05:20:33+00:00",
+      "code_keccak256": "0x97144f036268c4c71c666361a5870046cbf85eada2e586ddb2ce95c545d7d763",
+      "code_response_raw_sha256": "58c93791da921a0e32ba7bf0a881cf890cca4c0e0a951a124fbfe25c1bf47c22",
+      "code_response_seq": 17,
+      "code_sha256": "c0d6445e780f5370cdb5046b3adc822cc0357cb865aca0b03b71b2b9dc3e7fda",
+      "code_size_bytes": 14352,
+      "hook": "0xC15b155a3094934171A15625d1a80Aba267B6080",
+      "m1_historical_runtime_identity": "UNKNOWN_NOT_PRESENT_IN_M1_HOOK_SUMMARY",
+      "m1_historical_runtime_identity_present": false,
+      "m1_source_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+      "previous_s3_snapshot": {
+        "code_keccak256": "0x97144f036268c4c71c666361a5870046cbf85eada2e586ddb2ce95c545d7d763",
+        "code_sha256": "c0d6445e780f5370cdb5046b3adc822cc0357cb865aca0b03b71b2b9dc3e7fda",
+        "same_keccak": true,
+        "tag": "0x559c385"
+      },
+      "source_id": "S3/r2"
+    },
+    {
+      "anchor_hash": "0x145aa22d3974f6eda2088ae84ecc7a8ccfb347e110653aee5885ee7a5d227a45",
+      "anchor_number": 89825732,
+      "anchor_tag": "0x55aa1c4",
+      "anchor_utc": "2026-10-16T05:20:33+00:00",
+      "code_keccak256": "0xc21b1e6c1b45403e81a581f22ed6d9c747997af1cfdac1b1dc9f4b1d346a10db",
+      "code_response_raw_sha256": "e74554763de3ce76edc4a6850887ac3f73f9bc19965d4690348e9a0afc6219d4",
+      "code_response_seq": 25,
+      "code_sha256": "dc18643fcd12fa11efe76c23b212f54417779d65b4351fdb354e56a744a3a1b6",
+      "code_size_bytes": 15167,
+      "hook": "0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044",
+      "m1_historical_runtime_identity": "UNKNOWN_NOT_PRESENT_IN_M1_HOOK_SUMMARY",
+      "m1_historical_runtime_identity_present": false,
+      "m1_source_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+      "previous_s3_snapshot": {
+        "code_keccak256": "0xc21b1e6c1b45403e81a581f22ed6d9c747997af1cfdac1b1dc9f4b1d346a10db",
+        "code_sha256": "dc18643fcd12fa11efe76c23b212f54417779d65b4351fdb354e56a744a3a1b6",
+        "same_keccak": true,
+        "tag": "0x559c385"
+      },
+      "source_id": "S3/r2"
+    }
+  ],
+  "current_source_id": "S3/r2",
+  "identity_separation_note": "current 0x55aa1c4 hook code identities are direct fresh reads; previous 0x559c385 is S3 historical state; M1 profitability summary is not runtime code identity.",
+  "m1_runtime_identity_status": "UNKNOWN_NOT_PRESENT_IN_M1_HOOK_SUMMARY",
+  "m1_summary_path": "/data2/c2-nevm-hook-m1-20261015T191900Z/r2/hook_summary.json",
+  "m1_summary_sha256": "aca15807b3f9fb2dd99f9606ca5ab6a023002dbdc11d608b1b6413f273b3e1df",
+  "previous_s3_snapshot_source_root": "/data2/c2-nevm-hook-m2-20261016T0455Z/S3"
+}
