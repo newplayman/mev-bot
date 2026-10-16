@@ -1254,3 +1254,5 @@
 - 2026-10-16T03:04:52.297316+00:00 T345：T343末轮25242退出rcUNKNOWN，43独审+53候选SHA根0差/新4rawSHA与id同/原8tests0；根原探针新目录复跑证跳序采500与同序号冲突采600，故组件ACCEPT收窄为数据/防覆盖部分收，collector复用BLOCKED/完整stateNOT_READY(4/37,quote0)。两轮满不第三审，报一级裁。LIQ-T343-REVIEW-OUTPUT-REWRITE-20261016登记：review manifest714a→53ad同名重写仅隔离目录，最终43SHA核，原件日志留存。T34118227仍途优先，旧影子STOP/0新链RPC/0签发。
 
 - 2026-10-16T03:08:21.517334+00:00 T346一级T345裁：37缺状态LOW暂缓，数据保留/collector不复用，HOOK/V4时新写，不三审；v3一级负责不重复。v2独审18227仍途，初稿3阻断，根冻源:171/:716验证slack无界直接相加、:435取证同块fs::write覆盖；真实runtime独跑数待根核，非最终ACCEPT。slack<=64建议不采纳，保持N+8；先报一级转原作者，不部署不起跑/0新链RPC/0签发。
+
+- 2026-10-16T03:12:28.720278+00:00 T347：T341首轮独审18227终稿REJECT组件根核：850候选/6包SHA0差，实际adc runtime新增离线test1passed根rc0(mock池gas259410非真钱收益)。独审4raw仅1组SHA同，另3组6SHA错/ids参数同，作者model误写/扫描||true范围剔；无最终输出manifest，根自冻原件。按一级T346裁v2不单独部署，slack1..16默认8+checked_add/取证create_new/actualruntime纳入v3，v3一级作者不重复派，交后非作者审→预检。37补采LOW暂停/collector禁用/旧影子STOP/0新链RPC/0签发。

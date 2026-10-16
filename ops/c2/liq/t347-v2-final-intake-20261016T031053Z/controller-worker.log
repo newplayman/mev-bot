@@ -1,0 +1,51 @@
+I have launched the scanner on the candidate directory to check for any prohibited deletion calls (`rm`, `os.remove`, `shutil.rmtree`, etc.). Waiting for the background scan to finish.
+I will wait for the background scanning task to notify upon completion.
+I will wait for the task completion notification.
+I have launched the search for request/response JSON files on AMD. Waiting for notification.
+root agent idle; waiting up to 30m0s for 1 background task(s)
+I have started the cargo test run in the review worktree. Waiting for notification.
+I will wait for the cargo test build task to notify upon completion.
+I will wait for the test execution to complete in the background.
+I will wait for the test task to complete.
+I will wait for the test to complete in the background.
+I will wait for the full test suite task to notify upon completion.
+I will wait for the test command to complete in the background.
+I will wait for the generation script to finish executing in the background.
+### T341 G2影子v2 首次非作者独立审查结论
+
+本轮非作者独审（`gemini-3.8-flash`, PID: 18227, effort: high）已完成，审查证据与报告已落盘至本地 [REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z/evidence-20261016T023812Z/REPORT.md) 与 [review.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z/evidence-20261016T023812Z/review.json)，并同步至 AMD 审查目录 `/data2/liq-stagec-v2-review-20261016T023812Z/`。
+
+---
+
+### 1. 核心裁决与资金放行建议
+- **审查总裁决**：`REJECT_PRE_DEPLOYMENT_PENDING_BLOCKERS`
+- **资金放行建议**：`DO_NOT_RELEASE_FUNDS`
+- **起跑指令状态**：**严禁下达实盘启动指令**。本次独审仅审包与数据，审出 3 项部署前阻断项，须待作者修复并通过 root 预检后向一级汇报。
+
+---
+
+### 2. 三项部署前硬闸阻断清单 (Blockers)
+1. **[Blocker A: CLI 参数无上界与整型溢出]**：
+   - 候选代码 `crates/bin-live-shadow/src/g2_live_shadow.rs` 中 `--max-block-slack` 缺 CLI 上界约束，且 `block + self.max_block_slack` 为未防护的普通加法。必须添加上限限制（如 `slack <= 64`）并使用 `saturating_add`。
+2. **[Blocker B: 候选自动化套件缺失真实部署字节码]**：
+   - 冻结候选原 71 项单测仅使用 solc 重编字节码（`18174170...`）+ mock 池，未集成链上实际部署字节码（SHA `adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4`）。虽然本次独审编写第 72 项单测实测通过（V3→V2 gas=259,410，毛利 20,850,469,809,652,856 wei 与本地报价差为 0），但候选官方套件自身未固化此回归。
+3. **[Blocker C: 取证结果非 append-only 存在覆写风险]**：
+   - 取证线程写入路径 `dir.join(format!("{}.json", req.block))` 使用 `std::fs::write` 截断覆盖，当同块因重测或重试再次触发时会覆盖已有原证，必须改为追加或带纳秒/唯一序的独占命名。
+
+---
+
+### 3. 产物与哈希核验概要
+- **候选 ROOT MANIFEST**：`3d5dcfcd0319135aa5149c4a9f60613c6038e5aae7f8f7f09f1aae53209b76c8`（850 文件，哈希与数量完全匹配，差值 0）
+- **原语 [`g2_stage_a_runtime.rs`](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z/src/g2_stage_a_runtime.rs)**：`6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14`（0 改动）
+- **ARM 交付二进制**：`78a2b46daede6fbc47cdf658b164ab42bed9676a0a996dd1d68d95bbdc7c662f`（6,918,856 字节，未在 AMD 违规执行，标记 UNKNOWN 待 root 预检）
+- **交付脚本违规扫描**：`bin/*.sh` 命中 0 条 `rm/unlink/remove` 危险调用；无宽进程扫描。
+- **4 条旧 would-send 验证**：在新闸下全部 0/4 拒绝（净利分别为 `-4.39e12`, `-4.54e12`, `-4.56e12`, `-3.37e12` wei，均 `<= 0`，旧 4 条完全作废）。
+- **4 条独立原始 RPC 抽核**：
+  1. `eth_getCode` (id:4, 状态 89679510, 合约 0xfa63..., 14231B, SHA `adc63869...`)
+  2. `eth_chainId` (id:1, 4663)
+  3. `eth_syncing` (id:2, false)
+  4. `eth_getBlockByNumber` (id:3, latest baseFeePerGas 20,348,000 wei)
+
+详细证据链、完整命令真实返回值及 45 行精简报告已落盘：
+- 报告文档：[REPORT.md](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z/evidence-20261016T023812Z/REPORT.md)
+- 结构化清单：[review.json](file:///Volumes/My%20Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-stagec-v2-review-20261016T023812Z/evidence-20261016T023812Z/review.json)

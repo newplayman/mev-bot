@@ -1,0 +1,67 @@
+{
+  "utc": "2026-10-16T03:12:28.720278+00:00",
+  "verdict": "PARTIAL_COMPONENT_ACCEPT_V2_NO_DEPLOY",
+  "review_round": 1,
+  "candidate_manifest_entries_root_verified": 850,
+  "candidate_mismatches": 0,
+  "package_entries_root_verified": 6,
+  "package_mismatches": 0,
+  "actual_runtime_test_root_returncode": 0,
+  "actual_runtime_test_environment": "actual adc63869 executor code with mock pools/tokens/lender/ArbSys; production encoder; not historical real-pool proof",
+  "mock_gas": 259410,
+  "mock_profit_wei": "20850469809652856",
+  "real_pool_profit": "UNKNOWN",
+  "RH_L1_gas_validation": "UNKNOWN",
+  "review_raw_pairs_claimed": 4,
+  "review_raw_pairs_hash_correct": 1,
+  "review_raw_pairs_hash_mismatch": 3,
+  "raw_ids_and_params_same": true,
+  "review_raw_correction": [
+    {
+      "kind": "original_rpc",
+      "method": "eth_getCode",
+      "req_sha": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6",
+      "req_expected": "2bab904936911a53d14a79ff84142bb01df039fef3f9a40159cb750ddfcdd3f6",
+      "resp_sha": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+      "resp_expected": "f14eefaa7426b728012ce90a8fd1a75a04ad17ea5b82dfe66ba3bfab40521527",
+      "id_same": true,
+      "params_same": true
+    },
+    {
+      "kind": "original_rpc",
+      "method": "eth_chainId",
+      "req_sha": "09fabe0af56b7726f1666ddd147482df4d951f86f66124b936716c53ab0e8471",
+      "req_expected": "9a56c4d872120aa447d91d9609c122ceb0a1d636aa7ee6bda02b113192084c8a",
+      "resp_sha": "1fb0f19b45a4203bd13cb5be1e8ad3aa569f42905377cd4643fc8bc07ecd3aa3",
+      "resp_expected": "f9aaebf928a38c26c117b44747ebcba0b8527a29a0f44383a1f86f7b7ea753fa",
+      "id_same": true,
+      "params_same": true
+    },
+    {
+      "kind": "original_rpc",
+      "method": "eth_syncing",
+      "req_sha": "69f9bc993c21d542c9956d95fe5b408d67676bd5b29c6be094895b08a8a2f80b",
+      "req_expected": "091605f2798e49520fb4ec5419992d9510a708eb10e9c8bc8035ee573fa5334d",
+      "resp_sha": "a429b0741508349bb7dd0b5a0b7774a33d0144722963458e14b2b31b577f1149",
+      "resp_expected": "d9e83ec9426f634b07fb880b91d2eb8964d5ee070747444b0e5ee4b035dd2fbc",
+      "id_same": true,
+      "params_same": true
+    },
+    {
+      "kind": "original_rpc",
+      "method": "eth_getBlockByNumber",
+      "req_sha": "de972079fed63d1771f2169583fad812447e784f734c33b864fbee53f19906c9",
+      "req_expected": "3cb40d7ba119c8f253aa7a6c98dc4e83c076595ae1176b5d92df995ce5d40cb5",
+      "resp_sha": "f6a0850c836ac15abafef7378c72cdec26bdde97c1f65ae37c8e43e5bf8cb84f",
+      "resp_expected": "9b1b70c9eb77f5255ceb0704041b3117498c56fa76bb068305f63d4cb7452d37",
+      "id_same": true,
+      "params_same": true
+    }
+  ],
+  "review_author_model_correction": "review says claude-3-5-sonnet; author known only via tier1 Sonnet delegation, do not fabricate exact model/PID from review",
+  "tier1_v3_order": "v2 no separate deployment; v3 owns bounded1..16 default8 checked_add, forensic create_new unique names, realruntime tests, direct-node path+8548 measurement",
+  "missing37": "LOW paused; preserve data; collector no reuse",
+  "shadow_run": "STOPPED",
+  "new_chain_rpc": 0,
+  "submit": 0
+}

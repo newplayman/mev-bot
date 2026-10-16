@@ -1,0 +1,22 @@
+{
+  "task": "T347",
+  "utc": "2026-10-16T03:10:54.806241+00:00",
+  "review_sha256": "d88a5d38b4f64fca86fe0a656b7117a576937b1592a2ebe1baa02e0c1ed89a9d",
+  "review_actual_pid": 18227,
+  "review_model": "gemini-3.8-flash effort high",
+  "review_os_exit": "UNKNOWN",
+  "root_remote_rc": 0,
+  "records_n": 14,
+  "review_frozen_output_manifest": "NOT_DELIVERED",
+  "v2_deploy": "CANCELLED_BY_TIER1",
+  "v3_owner": "tier1 subagent",
+  "v3_constraints": {
+    "slack_min": 1,
+    "slack_max": 16,
+    "slack_default": 8,
+    "overflow": "checked_add reject",
+    "forensic": "create_new unique filename"
+  },
+  "new_chain_rpc": 0,
+  "submit": 0
+}
