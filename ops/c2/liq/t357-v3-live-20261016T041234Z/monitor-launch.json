@@ -1,0 +1,7 @@
+{
+  "pid": 88516,
+  "restart_allowed": false,
+  "scope": "only frozen shadow PID2219946 and same run STOP",
+  "first_report_deadline": "2026-10-16T04:27:37Z",
+  "next_reports": "hourly until this approved run exits; no model polling"
+}

@@ -1268,3 +1268,5 @@
 - 2026-10-16T04:02:47.234319+00:00 T353/354：T350 high61450非作者组件ACCEPT，根3审原件+584源+6包SHA0差/原37tests0，v3二池仅测量。新实盘目录/home/ubuntu/ohio_research/g2-live-shadow-v3-20261016T035837Z全0700安装，help strace rc0/网络0/key0；load.219/available约3GB/自家RPC3logical RTT3.922ms age1.085s/9642连接0。PREPARED未启动，8548未探测；起跑前报一级核原件，旧影子STOP，0签发。
 
 - 2026-10-16T04:10:37.632749+00:00 T355/356：一级放行后按T354原argv04:06:13Z起，child2214551本地UDS路径109>=108退(子rcUNKNOWN)，conn9642/8548=0/数据n0不报0收益；root help预检漏该嵌套长度，已补真实派生路径。失败run全保留不重启。同6SHA短根/home/ubuntu/ohio_research/g3-20261016T040826Z备妥，UDS84/94、help strace rc0/网0key0、全0700/freshhealth RTT4.013ms，PREPARED未执行报一级核。
+
+- 2026-10-16T04:22:27.837260+00:00 T357：T356批准新argv04:12:37Z启动actual2219946，9642/8548=1/1；监护88516按旧DIFF三连STOP rc0已退，不重启。全run218.787s/3362events，headlag MATCH2140 p50-.252584/p90-.177213/p99-.044406ms+UNK1206，node RTT2157 p50.599231/p99 2.554042ms；nodestate2157全discovery_unknown，NEITHER完成领先不当交易领先。DIFF21/2109=.9957%，29原件27.8MB SHA0差已AMD/data2/liq-g2-v3-stopped-20261016T041922Z，不含key/锁。一级新裁未来影子DIFF只标full不可靠/不停，仅资源连接/submit/全局PERM/暂停停；nodews永久停只停node。新模板备不启，等v3.1审后起。

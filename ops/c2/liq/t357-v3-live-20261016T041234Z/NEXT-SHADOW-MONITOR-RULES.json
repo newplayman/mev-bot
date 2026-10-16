@@ -1,0 +1,22 @@
+{
+  "source": "一级本轮T357影子模式监护改裁",
+  "utc": "2026-10-16T04:22:27.837260+00:00",
+  "applies_to": "future v3.1 shadow only; does not alter real-trading gates",
+  "current_v3": "STOPPED; never restart",
+  "fullexec_DIFF_three_consecutive": "record and mark fullexec unreliable, no process stop",
+  "fullexec_audit_gt2pct": "record and mark unreliable, no process stop",
+  "fullexec_hash_mismatch": "record and mark unreliable; no shadow process stop under exhaustive tier1 list",
+  "process_stop_only": [
+    "connection_count>1",
+    "submit_or_broadcast_nonzero",
+    "RSS>1200MB",
+    "load>1.8 sustained as approved monitor",
+    "global_PERMANENT_STOP",
+    "node_pause>60s"
+  ],
+  "nodews_PERMANENT_STOP": "frozen client stops nodestate only; report; fullexec continues",
+  "rollup": "15min first report then hourly",
+  "no_restart": true,
+  "universe_pools_current": 2,
+  "would_send_per_day": "NOT_EVALUATED"
+}
