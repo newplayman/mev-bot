@@ -1,0 +1,24 @@
+{
+  "argv_template_for_tier1": [
+    "python3",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/bin/t1_level1_smoke_verify.py",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-T413-MATERIALS-HIGH-20261016T083838Z",
+    "<\u4e00\u7ea7\u65b0\u552f\u4e00\u8f93\u51fa\u76ee\u5f55>/verify.json",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z/materials/gas-plan.json",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z/materials/asset-plan.json",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z/materials/deployment-evidence.json"
+  ],
+  "not_executed_by_c2": true,
+  "known_legacy_verifier_issue": "hardcoded manifest_entries=309 at line96; candidate frozen count85; tier1 to verify actual count without changing candidate",
+  "stage": "smoke",
+  "full_bindings": 18,
+  "gas_plan_sha256": "6654003f8cd6bb1d19c97370b6af188d398813a3d75361353dd6e428b39942dd",
+  "asset_plan_sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a",
+  "deployment_evidence_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+  "cross_sender_ledger_sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f",
+  "frozen_18_and_material_bytes_unchanged": true,
+  "root_validation": "ROOT-VERIFY-v2.stdout",
+  "previous_failure": "v1 script textual placeholder IND corrupted INDEPENDENT filename; syntax error, no function/network ran; original preserved; v2 takes argv paths"
+}

@@ -1,0 +1,4 @@
+  File "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z/verify-committed-provenance-and-bindings.py", line 10
+    j=json.loads((req/''/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-T413-MATERIALS-HIGH-20261016T083838Z'EPENDENT-COMMITTED.json').read_text());r=json.loads((ind/'review.json').read_text());prov=ce.verify_review_provenance(ind/'review.json',r,{'art_git_commit':j['commit'],'art_review_path':j['review_path']},author=es.AUTHOR)
+                                                                                                                                                                                                       ^
+SyntaxError: invalid decimal literal

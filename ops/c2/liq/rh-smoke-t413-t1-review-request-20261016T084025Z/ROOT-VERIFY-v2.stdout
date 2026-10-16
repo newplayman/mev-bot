@@ -1,0 +1,35 @@
+{
+  "status": "ACCEPT_COMMITTED_INDEPENDENT_PROVENANCE_AND_REQUEST_BINDINGS",
+  "full_bindings_count": 18,
+  "independent_provenance": {
+    "art_git_commit": "40598fa469db9f8e6458edce95c9b0dd1a8d0883",
+    "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-T413-MATERIALS-HIGH-20261016T083838Z/review.json",
+    "review_sha256": "eb31cef84d32c9e68aabea6c6e164ddd0e5cda5f766f6a79c3c68c040e475de1",
+    "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 45457,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-T413-MATERIALS-HIGH-20261016T083838Z/dispatch.json",
+    "executor_dispatch_sha256": "9d0f831e28a7fd9b4ca9a03c3a5dc9a5803c13530d0744011becf6742de7fb5d",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/reviews/C2-SMOKE-T413-MATERIALS-HIGH-20261016T083838Z/executor.stdout",
+    "executor_output_sha256": "49da2abd2af05783ad34d8f47e0341437e1d5b227192121f2d0b26dd036b44ce"
+  },
+  "gas_review_provenance": {
+    "art_git_commit": "3a34f852c3406c428a68a24d7e18fef1c7e52f57",
+    "art_review_path": "ops/c2/liq/t404-smoke-gas-root-accepted-20261016T075939Z/GAS-BOUND-REVIEW.json",
+    "review_sha256": "2f7d55640768c89c6f5f70afa18fec237e743ec410246936ef0144442d882f47",
+    "reviewer_uuid": "01a1438d-8757-7c31-867d-a8edf56bc7f4",
+    "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+    "executor_pid": 74750,
+    "executor_dispatch_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z/gas-review/executor-dispatch.json",
+    "executor_dispatch_sha256": "fdaf44df74c306f863328c8f5a50cf7b238b7a1cf329b06eaa6482b78955f202",
+    "executor_output_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z/gas-review/executor-output.txt",
+    "executor_output_sha256": "206102ff191f39933ee5bc073a0e816e6a76384684a79e62b40dacb8bf44f2ec"
+  },
+  "source_manifest_count": 85,
+  "material_copies_match_signed_18_keys": true,
+  "network_events": [],
+  "level1_issued": false,
+  "key_read": false,
+  "signed": false,
+  "sent": false
+}
