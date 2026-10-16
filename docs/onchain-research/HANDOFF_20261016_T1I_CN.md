@@ -50,6 +50,9 @@
   (i) **账本释放**：在 `native_wei.py` 增一个最窄的"释放预留但不消耗 nonce"事件（或等效经审路径），使 `_load()` 恢复、next_nonce 保持 319；负例含"不得用于已上链预留、不得改任何帽/底线/累计、链上 nonce 必须与账本一致才允许释放"。
   (ii) **地址校验和**：方案 A（仅改 `deployment-evidence.json` 的 `contract_address` 为校验和，零代码）或方案 B（签名前 `to_checksum_address` + `key_read` 真实化 + 小写负例 + 不再无诊断 redact）；A/B 并列由用户选。
   草稿不得新增额度 / 不延窗口 / 不改帽与熔断；注明 **bootstrap 10/17 00:00Z 到期**；修后须重走独审 → 18 键 → readonly → 一级终审。
+- **2026-10-16T09:35Z 用户已贴新授权段并选 A**（原话："t2-liq 我选A已经贴了"；一级在 t2-liq pane 只读确认内容与审定 v3 `190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f` 一致）。t2-liq 已回应口径正确：采用 A（只在新 deployment-evidence 副本改 EIP-55 地址、不改签名代码）+ `native_wei.py` 最窄"未提交且 nonce 未消耗"终态 + 真实账本副本负例；生产账本追加 / readonly / 再次 smoke 均留到闸门之后。审定记录 ART `deca2242c`，草稿目录 `ops/c2/liq/t428-smoke-new-scope-user-choice-20261016T091600Z/`（v1 9a2c0826 作废、v2 030e234e、**v3 190ef2ae 为准**）。
+- **T1J 要做的两次一级审（最高优先）**：(a) **终态追加专项审**（用户原文新增的闸，在生产账本追加之前）：核新候选完整清单与 diff、离线测试原件（真实账本副本的终态/重复/篡改/余额或 nonce 变化拒绝、合成 key 签名负例）、非作者独审与溯源、**重算的 18 键**、以及追加前同轮只读对账；(b) 追加后 readonly 全路径 + key 仅 stat 的**逐 SHA 最终终审**。过了才准那 1 次 smoke。
+- **18 键必须全部重算**：`native_wei.py` 变更改 `create_native_sha256`，材料副本改动改 `deployment_evidence_sha256` 与 `candidate_manifest_sha256`。旧 eb31cef8 / a8fb8083 / qual 63f90a7e **一律不复用**。
 - **T426**（checksum/key_read 窄修，luna 84723）已改为**仅起草**：可在独立工作树写码 + 离线测试，**不得**应用到冻结候选、不得跑 live、不得写生产账本；作为用户选方案 B 时的现成交付。
 - 五项自闸的历史状态（修前版本）：(1) T393 ACCEPT；(2) 独审 eb31cef8（ART 40598fa46）+ 一级 18 键 level1 a8fb8083（ART 685dfe777，58/58）+ qual 63f90a7e；(3) T420 readonly PASS（已因账本状态失效）；(4) key 仅 stat PASS；(5) 一级终审 ACCEPT（ART 01b2e7353）。**修后材料 SHA 会变，须整套重出。**
 
