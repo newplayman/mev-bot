@@ -1,5 +1,5 @@
 [DONE] T352 首版真实数部分接受；可续算脚本REJECT-1，T353第二agy已派
-- 2026-10-16T11:12:37.097862+00:00，87339实际738.207553s退出，交件在evidence-hourly-v1而非OUT根；双wake0/0，不当零交付。WT git status空，业务未改。禁删/网络调用扫描未命中实际调用。
+- 2026-10-16T11:12:37.097862+00:00，87339实际738.207553s退出，交件在evidence-hourly-v1而非OUT根；双wake0/0，不当零交付。WT保留3个未跟踪README/check_boundary_cases/continue_stats交件副本（SHA与OUT同），tracked业务diff空；不称WT clean。禁删/网络调用扫描未命中实际调用。
 - 原script root在新OUT完整真实重跑exit0，原始数字复现；另独立stream原JSONL重算，不采用worker报告句子。源scope10:54:36–49非原子快照/不足1h，文件原SHA未动。
 - 6条would-send的全部route代币逐项join真实tax c6e的ZERO_TAX_OBSERVED+TRANSFER_SCREEN+exact/in/out全0；6条均正估净、记录重算差0。这是观察层零税证明，不是swap税/生产资格，不把all_legs_eligible=false当有税。
 - 估gross709730618614032−REVM估gas81892645394000−safety70973061861401=net556864911358631wei=0.000556864911358631ETH；gross−gas627837973220032。非实收/非真实链上gas，USD与未证额外费用UNKNOWN，不称可赚现金。
