@@ -1,0 +1,485 @@
+--- T640/token_storage_tracer.js
++++ T653/token_storage_tracer.js
+@@ -2,7 +2,7 @@
+   version: "T640_RAW_STORAGE_V2",
+   tokens: ["0x0bd7d308f8e1639fab988df18a8011f41eacad73", "0x5fc5360d0400a0fd4f2af552add042d716f1d168", "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3"],
+   frames: [], events: [], active: [], slots: [], pending: null,
+-  used: 0, peakUsed: 0, finished: false, finalStateCoverage: "UNKNOWN", rootError: "", rootErrorCapture: "OBSERVED", finalRemaining: 0, finalizing: false, halted: false, truncated: false, errorSeen: false, unknownObserved: false,
++  used: 0, peakUsed: 0, finished: false, finalStateCoverage: "UNKNOWN", rootError: "", rootErrorCapture: "OBSERVED", finalRemaining: 0, finalizing: false, halted: false, truncated: false, errorSeen: false, faultSeen: false, unknownObserved: false,
+   limits: {events: 160, frames: 96, depth: 64, retainedBytes: 88000, memoryEnd: 65536, inputBytes: 1536, slots: 32},
+   ascii: function(value, limit) {
+     var s = String(value), r = "", n = Math.min(s.length, limit);
+@@ -43,12 +43,18 @@
+       for (var i = 0; i < frames.length; i++) {
+         var f = {}, source = frames[i];
+         for (var key in source) f[key] = source[key];
++        if (source.balanceOfReturn) { f.balanceOfReturn = {}; for (var outputKey in source.balanceOfReturn) f.balanceOfReturn[outputKey] = source.balanceOfReturn[outputKey]; }
+         // Reserve the exact serialized fields that may still grow, not a per-frame allowance.
+         if (!this.finished) {
+           f.rollback = "NOT_REVERTED";
+           if (f.exit === "UNKNOWN") { f.exit = "RETURNED"; f.error = this.repeat("\\", 128); f.errorCapture = "UNKNOWN_TRUNCATED"; }
+           if (!f.caller || f.caller === "UNKNOWN") f.caller = "0x" + this.repeat("f", 40);
+           if (f.parent === null && f.type === "ROOT") f.type = "CREATE";
++          if (f.balanceOfReturn && f.balanceOfReturn.evidence === "FRAME_RESULT_GET_OUTPUT") {
++            f.balanceOfReturn.status = "OBSERVED_32B";
++            f.balanceOfReturn.bytes = 9007199254740991;
++            f.balanceOfReturn.output = "0x" + this.repeat("f", 64);
++          }
+         }
+         fs.push(f);
+       }
+@@ -102,7 +108,13 @@
+       var parent = this.current(), type = this.ascii(frame.getType(), 20), target = this.hex(frame.getTo(), 20);
+       if (!parent) this.unknownObserved = true;
+       var storage = (type === "DELEGATECALL" || type === "CALLCODE") ? (parent ? parent.storage : "UNKNOWN") : target;
+-      this.addFrame({type: type, storage: storage, codeTarget: target, codeResolution: "UNKNOWN", from: this.hex(frame.getFrom(), 20), input: this.input(frame.getInput()), context: parent ? "FRAME_TARGET" : "UNKNOWN"});
++      var capturedInput = this.input(frame.getInput());
++      var f = {type: type, storage: storage, codeTarget: target, codeResolution: "UNKNOWN", from: this.hex(frame.getFrom(), 20), input: capturedInput, context: parent ? "FRAME_TARGET" : "UNKNOWN"};
++      if (this.tokens.indexOf(storage) >= 0 && capturedInput.hex.slice(0, 10) === "0x70a08231")
++        f.balanceOfReturn = type === "DELEGATECALL" ?
++          {status: "UNKNOWN_DELEGATE_ASSOCIATED", bytes: null, output: null, evidence: "STORAGE_CONTEXT_ONLY"} :
++          {status: "UNKNOWN", bytes: 32, output: "0x" + this.repeat("f", 64), evidence: "FRAME_RESULT_GET_OUTPUT"};
++      this.addFrame(f);
+     } catch (e) { this.errorSeen = true; this.stop(); }
+   },
+   exit: function(frame) {
+@@ -112,6 +124,20 @@
+     if (!f || f.parent === null) { this.errorSeen = true; this.stop(); return; }
+     try {
+       var err = frame.getError(); f.exit = err ? "REVERTED" : "RETURNED";
++      if (f.balanceOfReturn && f.type !== "DELEGATECALL") {
++        if (err) {
++          f.balanceOfReturn.status = "UNKNOWN"; f.balanceOfReturn.bytes = null; f.balanceOfReturn.output = null;
++        } else {
++          var output = frame.getOutput(), outputLength = output.length;
++          f.balanceOfReturn.bytes = outputLength;
++          if (outputLength === 32) {
++            f.balanceOfReturn.status = "OBSERVED_32B";
++            f.balanceOfReturn.output = this.hex(output, 32);
++          } else {
++            f.balanceOfReturn.output = null;
++          }
++        }
++      }
+       var captured = this.captureText(err || "", 128); f.error = captured.text; f.errorCapture = captured.capture;
+       this.active.pop(); this.fits(this.frames, this.events);
+     } catch (e) { this.errorSeen = true; this.stop(); }
+@@ -120,7 +146,7 @@
+     // No stack/memory/address/depth access is valid after an error.
+     var err;
+     try { err = log.getError(); } catch (e) { err = "getError unavailable"; }
+-    this.errorSeen = true;
++    this.errorSeen = true; this.faultSeen = true;
+     this.abandon("fault_without_completion");
+     var captured = this.captureText(err, 128);
+     this.emit({kind: "fault", error: captured.text, errorCapture: captured.capture, context: "UNKNOWN"});
+@@ -212,7 +238,8 @@
+       var f = this.frames[i], p = f.parent === null ? null : this.frames[f.parent];
+       if (f.exit === "UNKNOWN") this.unknownObserved = true;
+       f.rollback = f.exit === "REVERTED" || (p && p.rollback === "REVERTED") ? "REVERTED" :
+-        (f.exit === "RETURNED" && (!p || p.rollback === "NOT_REVERTED") && !this.truncated ? "NOT_REVERTED" : "UNKNOWN");
++        (this.faultSeen ? "UNKNOWN" : (f.exit === "RETURNED" && (!p || p.rollback === "NOT_REVERTED") && !this.truncated ? "NOT_REVERTED" : "UNKNOWN"));
++      if (f.balanceOfReturn && (f.rollback !== "NOT_REVERTED" || this.faultSeen)) { f.balanceOfReturn.status = "UNKNOWN"; f.balanceOfReturn.output = null; }
+     }
+     var finalCount = 0; this.finalizing = true; this.finalRemaining = this.slots.length;
+     for (var j = 0; j < this.slots.length && !this.halted; j++) {
+--- T640/remaining5_reader.py
++++ T653/remaining5_reader.py
+@@ -25,6 +25,7 @@
+ FROZEN_COUNTERS = {"logical":6309,"raw_seq":5686,"payload_bytes":3854582}
+ ORIGINAL_SHA = "f3ea217a989fd68f44e845c8381a01d88cc98a4c3adcf5aaa0289dd3dfb29434"
+ ROOT = Path(__file__).resolve().parent
++FIXTURE_ROOT = Path(os.environ.get("T653_FIXTURE_ROOT", ROOT)).resolve()
+ SHARED_LOCK = Path("/data2/liq-research-scope/carry.lock")
+ SHARED_CARRY = Path("/data2/liq-research-scope/carry.jsonl")
+ # Actual remote output is a proposal only; no directory is initialized by this program.
+@@ -42,6 +43,8 @@
+ INDEX_SHA256 = "0aea1a2dffc279716312d82670de7dca649da30c58f49e312aa49d1b63e685e2"
+ 
+ class Stop(RuntimeError): pass
++
++LAST_EXECUTION = {"mode": None, "transport_invoked": False, "carry_path": None}
+ 
+ 
+ def sha(b: bytes) -> str: return hashlib.sha256(b).hexdigest()
+@@ -248,7 +251,7 @@
+ 
+ 
+ def expected_requests():
+-    raw = (ROOT / "inputs/original-request.json").read_bytes()
++    raw = (FIXTURE_ROOT / "inputs/original-request.json").read_bytes()
+     if sha(raw) != ORIGINAL_SHA: raise Stop("original_request_sha_mismatch")
+     original = json.loads(raw)
+     tracer = (ROOT / "token_storage_tracer.js").read_text()
+@@ -281,8 +284,8 @@
+ 
+ 
+ def load_plan(index_path=None, request_dir=None):
+-    index_path = ROOT / "REQUEST-INDEX.json" if index_path is None else Path(index_path)
+-    request_dir = ROOT if request_dir is None else Path(request_dir)
++    index_path = FIXTURE_ROOT / "REQUEST-INDEX.json" if index_path is None else Path(index_path)
++    request_dir = FIXTURE_ROOT if request_dir is None else Path(request_dir)
+     raw = index_path.read_bytes()
+     if sha(raw) != INDEX_SHA256: raise Stop("request_index_sha_mismatch")
+     idx = json.loads(raw)
+@@ -292,10 +295,27 @@
+     rows = idx.get("requests")
+     if not isinstance(rows, list) or len(rows) != 5: raise Stop("request_count_not_5")
+     for row, expected_row in zip(rows, expected):
+-        if row != {k: v for k, v in expected_row.items() if k != "body"}:
+-            raise Stop("request_role_order_id_or_body_index_mismatch")
+-        body = (request_dir / row["path"]).read_bytes()
+-        if body != expected_row["body"]: raise Stop("request_body_not_exact")
++        indexed = {k: v for k, v in expected_row.items() if k != "body"}
++        if expected_row["order"] == 4:
++            # T653 changes only embedded tracer bytes; validate the frozen T640 row
++            # and all non-tracer debug_traceCall parameters against its old body.
++            old = (request_dir / row["path"]).read_bytes()
++            if sha(old) != row.get("sha256") or len(old) != row.get("body_bytes"):
++                raise Stop("frozen_trace_request_index_body_mismatch")
++            old_obj, new_obj = json.loads(old), json.loads(expected_row["body"])
++            if any(old_obj.get(k) != new_obj.get(k) for k in ("jsonrpc", "id", "method")):
++                raise Stop("trace_request_identity_changed")
++            if old_obj["params"][0] != new_obj["params"][0] or old_obj["params"][1] != new_obj["params"][1]:
++                raise Stop("trace_tx_or_N_anchor_changed")
++            old_cfg, new_cfg = old_obj["params"][2], new_obj["params"][2]
++            if old_cfg.get("timeout") != new_cfg.get("timeout") or old_cfg.get("tracer") == new_cfg.get("tracer"):
++                raise Stop("trace_timeout_or_T653_tracer_delta_invalid")
++            if any(row.get(k) != indexed[k] for k in indexed if k not in ("sha256", "body_bytes")):
++                raise Stop("trace_request_role_order_id_or_path_mismatch")
++        else:
++            if row != indexed: raise Stop("request_role_order_id_or_body_index_mismatch")
++            body = (request_dir / row["path"]).read_bytes()
++            if body != expected_row["body"]: raise Stop("request_body_not_exact")
+     return expected
+ 
+ 
+@@ -353,6 +373,7 @@
+ 
+ 
+ def execute_locked(plan, out_root, carry_path, transport, mode, now_fn=lambda: int(time.time()), sleep_fn=time.sleep):
++    LAST_EXECUTION.update(mode=mode, transport_invoked=False, carry_path=str(carry_path))
+     if plan != expected_requests(): raise Stop("locked_plan_not_frozen_five")
+     carry = require_frozen_start(Path(carry_path))
+     if carry["diagnostic_attempts"] + 5 > PER_DIAGNOSTIC_CAP: raise Stop("per_diagnostic_cap_exceeded")
+@@ -378,6 +399,7 @@
+         previous_send = time.monotonic()
+         status, raw, complete, error = None, b"", False, None
+         try:
++            LAST_EXECUTION["transport_invoked"] = True
+             status, raw, complete = transport(p["body"], limit)
+             if not isinstance(raw, bytes): raise TypeError("transport_must_return_bytes")
+         except TransportReadError as exc:
+@@ -409,7 +431,11 @@
+         check_incremental_identity(p["order"], obj)
+         if p["order"] == 3: health = check_health(responses, now_fn())
+     return {"mode": mode, "health": health, "refs": refs,
+-            "carry_end": carry, "qualification": "UNKNOWN", "network_used": mode == "FORMAL_RUN"}
++            "carry_end": read_carry(Path(carry_path)), "qualification": "UNKNOWN",
++            "network_used": False if mode == "OFFLINE_FIXTURE" else "UNKNOWN",
++            "transport_invoked": bool(LAST_EXECUTION["transport_invoked"]),
++            "network_attempt_state": "OFFLINE_FIXTURE" if mode == "OFFLINE_FIXTURE" else "UNKNOWN_AFTER_TRANSPORT_INVOCATION",
++            "network_bytes_sent": False if mode == "OFFLINE_FIXTURE" else "UNKNOWN"}
+ 
+ 
+ def execute_fixture(plan, out_root, carry_path, lock_path, transport, now_fn=lambda: int(time.time()), sleep_fn=time.sleep):
+@@ -600,6 +626,7 @@
+ 
+ def run_authorized(expected_file_sha256):
+     """Future formal entry. No transport/provider/bypass argument or CLI option exists."""
++    LAST_EXECUTION.update(mode="FORMAL_RUN", transport_invoked=False, carry_path=None)
+     formal_phase_gate(expected_file_sha256)
+     plan = load_plan()
+     validate_formal_paths(PROPOSED_REMOTE_OUTPUT, SHARED_CARRY, SHARED_LOCK, APPROVAL_PATH)
+@@ -625,7 +652,7 @@
+ 
+ def preflight():
+     plan = load_plan()
+-    carry = require_frozen_start(ROOT / "inputs/carry.jsonl")
++    carry = require_frozen_start(FIXTURE_ROOT / "inputs/carry.jsonl")
+     return {"status": "PREPARED_OFFLINE_ONLY_APPROVAL_REQUIRED", "network_used": False,
+             "endpoint": ENDPOINT, "http_target": HTTP_PATH, "request_count": len(plan),
+             "index_sha256": INDEX_SHA256, "carry": carry, "diagnostic_end_if_all_attempted": 32,
+@@ -647,6 +674,7 @@
+     ap.add_argument("--preflight", action="store_true")
+     ap.add_argument("--approval-sha256", help="externally reviewed SHA of fixed T640 approval source")
+     args = ap.parse_args(argv)
++    LAST_EXECUTION.update(mode=None, transport_invoked=False, carry_path=None)
+     try:
+         if select_mode(args.run, args.preflight) == "run":
+             result = run_authorized(args.approval_sha256)
+@@ -655,7 +683,19 @@
+         print(json.dumps(result, sort_keys=True, separators=(",", ":")))
+         return 0
+     except (RuntimeError, OSError, ValueError) as exc:
+-        print(json.dumps({"status": "STOP", "reason": str(exc), "network_used": False}), file=sys.stderr)
++        attempted = bool(LAST_EXECUTION["transport_invoked"])
++        offline = LAST_EXECUTION["mode"] == "OFFLINE_FIXTURE"
++        no_transport_proven = not attempted
++        observation = {"network_used": False if offline or no_transport_proven else "UNKNOWN",
++                       "transport_invoked": attempted,
++                       "network_attempt_state": "OFFLINE_FIXTURE" if offline else ("PROVEN_NO_TRANSPORT_INVOCATION" if no_transport_proven else "UNKNOWN_AFTER_TRANSPORT_INVOCATION"),
++                       "network_bytes_sent": False if offline or no_transport_proven else "UNKNOWN"}
++        carry_path = LAST_EXECUTION.get("carry_path")
++        if carry_path:
++            observation["carry_path"] = carry_path
++            try: observation["carry_end"] = read_carry(Path(carry_path))
++            except Exception as carry_error: observation["carry_end"] = {"status": "UNKNOWN", "reason": type(carry_error).__name__, "path": carry_path}
++        print(json.dumps({"status": "STOP", "reason": str(exc), **observation}), file=sys.stderr)
+         return 2
+ 
+ 
+--- T640/test_remaining5.py
++++ T653/test_remaining5.py
+@@ -26,6 +26,9 @@
+ import remaining5_reader as r
+ 
+ ROOT = Path(__file__).resolve().parent
++FIXTURE_ROOT = Path(os.environ.get("T653_FIXTURE_ROOT", "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence")).resolve()
++TEST_EVIDENCE_ROOT = Path(os.environ.get("TMPDIR", "/tmp")) / "t653-test-evidence"
++REAL_TRACE = Path("/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/responses/5685-6308-debug_traceCall.json")
+ 
+ JS_HARNESS = r'''
+ const fs = require('fs'), vm = require('vm'), assert = require('assert');
+@@ -56,7 +59,7 @@
+    op:{toString:()=>op}, stack:{length:()=>stack.length,peek:i=>({toString:base=>BigInt(stack[i]).toString(base)})},
+    memory:{length:()=>memory.length,slice:(a,b)=>{assert(b<=memory.length);assert(b-a<=64);return memory.subarray(a,b);}}};
+ }
+-function frame(type,to,input=Buffer.from('a9059cbb','hex')) {return {getType:()=>type,getTo:()=>buf(to),getFrom:()=>buf(token),getInput:()=>input};}
++function frame(type,to,input=Buffer.from('a9059cbb','hex'),output=Buffer.alloc(0)) {return {getType:()=>type,getTo:()=>buf(to),getFrom:()=>buf(token),getInput:()=>input,getOutput:()=>output};}
+ function result(t,error) {return t.result({error},db);}
+ function events(t,kind) {return t.events.filter(x=>x.kind===kind);}
+ function errorLog(error) {return new Proxy({getError:()=>error},{get:(o,k)=>{if(k!=='getError') throw Error('UNSAFE_FAULT_FIELD_'+String(k));return o[k];}});}
+@@ -112,6 +115,18 @@
+  let t=tracer();t.step(log('CALL',[],{address:other}),db);t.enter(frame('CALL',token));
+  t.step(log('SSTORE',[2,4],{depth:2}),db);t.exit({getError:()=>undefined});result(t);
+  assert.equal(events(t,'completion')[0].reason,'exit_without_next_step');
++});
++check('balanceOf_getOutput_exact32_error_short_long_delegate_and_rollback',()=>{
++ const selector=Buffer.from('70a08231'+'0'.repeat(64),'hex'),word32=Buffer.alloc(32,0x2a),long=new Proxy({length:33},{get:(o,k)=>k==='length'?33:(()=>{throw Error('long_output_bytes_must_not_be_read')})()});
++ function sample(type,out,error,rootError) {let x=tracer();x.enter(frame('CALL',token));x.enter(frame(type,type==='DELEGATECALL'?impl:token,selector));x.exit({getError:()=>error,getOutput:()=>out});return result(x,rootError).frames[1];}
++ let ok=sample('STATICCALL',word32,undefined);assert.deepEqual(ok.balanceOfReturn,{status:'OBSERVED_32B',bytes:32,output:'0x'+'2a'.repeat(32),evidence:'FRAME_RESULT_GET_OUTPUT'});
++ let errored=tracer();errored.enter(frame('CALL',token));errored.enter(frame('STATICCALL',token,selector));let errorFrame={getError:()=> 'execution reverted',getOutput:()=>{throw Error('output_must_not_be_read_on_error');}};errored.exit(errorFrame);let errorRet=result(errored).frames[1].balanceOfReturn;assert.equal(errorRet.status,'UNKNOWN');assert.equal(errorRet.bytes,null);
++ assert.equal(sample('STATICCALL',Buffer.alloc(31),undefined).balanceOfReturn.status,'UNKNOWN');
++ let large=sample('STATICCALL',long,undefined).balanceOfReturn;assert.equal(large.bytes,33);assert.equal(large.output,null);
++ let d=tracer();d.enter(frame('CALL',token));d.enter(frame('DELEGATECALL',impl,selector));d.exit({getError:()=>undefined,getOutput:()=>{throw Error('delegate_must_not_be_double_counted');}});let dr=result(d).frames[1];assert.equal(dr.storage,token);assert.equal(dr.balanceOfReturn.status,'UNKNOWN_DELEGATE_ASSOCIATED');
++ let rb=tracer();rb.enter(frame('CALL',token));rb.enter(frame('STATICCALL',token,selector));rb.exit({getError:()=>undefined,getOutput:()=>word32});let rr=result(rb,'root reverted').frames[1];assert.equal(rr.rollback,'REVERTED');assert.equal(rr.balanceOfReturn.status,'UNKNOWN');assert.equal(rr.balanceOfReturn.output,null);
++ let faulted=tracer();faulted.enter(frame('CALL',token));faulted.enter(frame('STATICCALL',token,selector));faulted.exit({getError:()=>undefined,getOutput:()=>word32});faulted.fault(errorLog('ancestor fault'),db);let fr=result(faulted).frames[1];assert.equal(fr.rollback,'UNKNOWN');assert.equal(fr.balanceOfReturn.status,'UNKNOWN');assert.equal(fr.balanceOfReturn.output,null);
++ let foreign=tracer();foreign.enter(frame('CALL',other));foreign.enter(frame('STATICCALL',other,selector));foreign.exit({getError:()=>undefined,getOutput:()=>word32});assert.equal(result(foreign).frames[1].balanceOfReturn,undefined);
+ });
+ check('KECCAK64_preimage_and_actual_result_only_after_completion',()=>{
+  let t=tracer(), memory=Buffer.alloc(96,0x42);t.step(log('KECCAK256',[32,64],{memory}),db);
+@@ -224,13 +239,13 @@
+ 
+ class TestTracer(unittest.TestCase):
+     def test_actual_js_body_node_official_api_shim(self):
+-        completed = subprocess.run(["node", "-e", JS_HARNESS, str(ROOT / "token_storage_tracer.js"), str(ROOT / "inputs/original-request.json")], capture_output=True, text=True, timeout=30)
++        completed = subprocess.run(["node", "-e", JS_HARNESS, str(ROOT / "token_storage_tracer.js"), str(FIXTURE_ROOT / "inputs/original-request.json")], capture_output=True, text=True, timeout=30)
+         suffix = str(time.time_ns())
+-        r.write_exclusive(ROOT / "test-evidence" / ("node-" + suffix + "-stdout.txt"), completed.stdout.encode())
+-        r.write_exclusive(ROOT / "test-evidence" / ("node-" + suffix + "-stderr.txt"), completed.stderr.encode())
+-        r.write_exclusive(ROOT / "test-evidence" / ("node-" + suffix + "-rc.txt"), str(completed.returncode).encode())
++        r.write_exclusive(TEST_EVIDENCE_ROOT / ("node-" + suffix + "-stdout.txt"), completed.stdout.encode())
++        r.write_exclusive(TEST_EVIDENCE_ROOT / ("node-" + suffix + "-stderr.txt"), completed.stderr.encode())
++        r.write_exclusive(TEST_EVIDENCE_ROOT / ("node-" + suffix + "-rc.txt"), str(completed.returncode).encode())
+         self.assertEqual(completed.returncode,0,completed.stderr[:4000])
+-        self.assertEqual(json.loads(completed.stdout)["passed"],12)
++        self.assertEqual(json.loads(completed.stdout)["passed"],13)
+ 
+ 
+ class TestTransport(unittest.TestCase):
+@@ -288,18 +303,19 @@
+ class TestReader(unittest.TestCase):
+     def fixture(self):
+         root=Path(tempfile.mkdtemp(prefix="t640-",dir=os.environ["TMPDIR"]))
+-        carry=root/"carry.jsonl";carry.write_bytes((ROOT/"inputs/carry.jsonl").read_bytes())
++        carry=root/"carry.jsonl";carry.write_bytes((FIXTURE_ROOT/"inputs/carry.jsonl").read_bytes())
+         lock=root/"carry.lock";lock.write_bytes(b"")
+         return root,carry,lock
+ 
+     def execute(self,transport):
+         root,carry,lock=self.fixture()
+         result=r.execute_fixture(r.load_plan(),root/"output",carry,lock,transport,sleep_fn=lambda delay:None)
++        self.assertFalse(result["network_used"]);self.assertEqual(result["network_attempt_state"],"OFFLINE_FIXTURE")
+         return result,root,carry
+ 
+     def test_fixed_five_requests_inner_tx_bytes_and_hash_state_anchor(self):
+         plan=r.load_plan();self.assertEqual([p["id"] for p in plan],list(range(6310,6315)))
+-        q=json.loads(plan[3]["body"]);old=(ROOT/"inputs/original-request.json").read_bytes()
++        q=json.loads(plan[3]["body"]);old=(FIXTURE_ROOT/"inputs/original-request.json").read_bytes()
+         old_tx=old[old.index(b'[{')+1:old.index(b'},',old.index(b'[{')+1)+1]
+         self.assertIn(old_tx,plan[3]["body"]);self.assertEqual(q["params"][1],{"blockHash":r.N_HASH})
+         self.assertEqual(set(q["params"][2]),{"tracer","timeout"});self.assertEqual(q["params"][2]["timeout"],"5s")
+@@ -316,6 +332,9 @@
+         with self.assertRaisesRegex(r.Stop,"no_resume"):r.require_frozen_start(carry)
+         self.assertTrue(all(len(ref["timing"])==4 for ref in result["refs"]))
+         self.assertEqual(state["rows"],65)
++        end=result["carry_end"]
++        for field in ("rows","diagnostic_attempts","counters","last_sha256"):
++            self.assertEqual(end[field],state[field],field)
+ 
+     def test_attempt_failure_partial_retained_counted_and_not_retried(self):
+         root,carry,lock=self.fixture();transport=FixtureTransport(fail_order=4)
+@@ -325,6 +344,7 @@
+         records=[json.loads(x) for x in carry.read_text().splitlines()]
+         self.assertEqual(records[-1]["response_bytes"],45);self.assertFalse(records[-1]["completion_known"])
+         self.assertEqual(records[-1]["timing"][-1]["stage"],"error")
++        self.assertTrue(r.LAST_EXECUTION["transport_invoked"]);self.assertEqual(r.LAST_EXECUTION["mode"],"OFFLINE_FIXTURE")
+         self.assertEqual(next((root/"output/raw/responses").glob("*-6313-*.json")).read_bytes(),b"X"*45)
+         again=FixtureTransport()
+         with self.assertRaisesRegex(r.Stop,"no_resume"):
+@@ -345,12 +365,12 @@
+             self.assertEqual(len(transport.calls),max(3,order) if order in (1,2) and transport.calls[0]["id"]==6310 and len(transport.calls)!=1 else order)
+ 
+     def test_role_order_ID_body_pins(self):
+-        root,carry,lock=self.fixture();idx=json.loads((ROOT/"REQUEST-INDEX.json").read_bytes())
++        root,carry,lock=self.fixture();idx=json.loads((FIXTURE_ROOT/"REQUEST-INDEX.json").read_bytes())
+         for key,value in [("role","wrong"),("order",9),("id",1),("sha256","0"*64),("body_bytes",1)]:
+             altered=json.loads(json.dumps(idx));altered["requests"][0][key]=value
+             path=root/(key+".json");raw=r.canonical(altered);path.write_bytes(raw)
+             with mock.patch.object(r,"INDEX_SHA256",r.sha(raw)):
+-                with self.assertRaisesRegex(r.Stop,"index_mismatch"):r.load_plan(path,ROOT)
++                with self.assertRaisesRegex(r.Stop,"index_mismatch"):r.load_plan(path,FIXTURE_ROOT)
+ 
+     def test_cumulative_cap_before_raw_write_no_cap_plus_one(self):
+         state={"counters":{"logical":24999,"raw_seq":1,"payload_bytes":r.TOTAL_BYTE_CAP-1},"diagnostic_attempts":27}
+@@ -381,10 +401,25 @@
+         with contextlib.redirect_stdout(out):rc=r.main([])
+         self.assertEqual(rc,0);self.assertFalse(json.loads(out.getvalue())["network_used"])
+         with self.assertRaisesRegex(r.Stop,"FORMAL_RUN_BLOCKED"):r.formal_phase_gate()
++        err=io.StringIO()
++        with contextlib.redirect_stderr(err):rc=r.main(["--run"])
++        self.assertEqual(rc,2);rejected=json.loads(err.getvalue());self.assertFalse(rejected["network_used"]);self.assertFalse(rejected["transport_invoked"])
+         self.assertEqual(r.select_mode(False,False),'preflight')
+         self.assertEqual(r.select_mode(False,True),'preflight')
+         self.assertEqual(r.select_mode(True,False),'run') # pure mode value, never invokes run
+         with self.assertRaisesRegex(r.Stop,'select_exactly_one_mode'):r.select_mode(True,True)
++
++    def test_formal_exception_report_preserves_attempt_unknown_and_carry(self):
++        root,carry,lock=self.fixture();out=io.StringIO();err=io.StringIO()
++        def fail_after_attempt(_):
++            r.LAST_EXECUTION.update(mode="FORMAL_RUN",transport_invoked=True,carry_path=str(carry))
++            raise r.Stop("trace_response_failed")
++        with mock.patch.object(r,"run_authorized",side_effect=fail_after_attempt),contextlib.redirect_stdout(out),contextlib.redirect_stderr(err):
++            rc=r.main(["--run"])
++        self.assertEqual(rc,2);report=json.loads(err.getvalue());self.assertEqual(report["reason"],"trace_response_failed")
++        self.assertEqual(report["network_used"],"UNKNOWN");self.assertTrue(report["transport_invoked"])
++        self.assertEqual(report["network_attempt_state"],"UNKNOWN_AFTER_TRANSPORT_INVOCATION")
++        self.assertEqual(report["carry_path"],str(carry));self.assertEqual(report["carry_end"]["diagnostic_attempts"],27)
+ 
+     def test_new_approval_binding_source_request_fingerprints_and_formal_paths(self):
+         contract=r.approval_contract();draft={"approved":False,"scope":r.APPROVAL_SCOPE,"issuer":"T1_PENDING","contract":contract,"contract_sha256":r.sha(r.canonical(contract))}
+@@ -397,7 +432,7 @@
+         with self.assertRaisesRegex(r.Stop,"fingerprint_mismatch"):r.validate_approval_binding(bad)
+         args=[r.PROPOSED_REMOTE_OUTPUT,r.SHARED_CARRY,r.SHARED_LOCK,r.APPROVAL_PATH]
+         r.validate_formal_paths(*args) # pure string validation; no path is created or opened
+-        for index,badpath in [(0,'/data2/liq-t600-source143-trace-20261016T204000Z'),(0,'relative'),(0,'/data2/fixture-test'),(1,str(ROOT/'inputs/carry.jsonl')),(2,'/data2/other.lock'),(3,'/data2/liq-research-scope/approvals/T600-old.json')]:
++        for index,badpath in [(0,'/data2/liq-t600-source143-trace-20261016T204000Z'),(0,'relative'),(0,'/data2/fixture-test'),(1,str(FIXTURE_ROOT/'inputs/carry.jsonl')),(2,'/data2/other.lock'),(3,'/data2/liq-research-scope/approvals/T600-old.json')]:
+             altered=list(args);altered[index]=Path(badpath)
+             with self.assertRaises(r.Stop):r.validate_formal_paths(*altered)
+ 
+@@ -415,7 +450,7 @@
+         self.assertEqual(delays,[.2,.2,.2,.2])
+ 
+     def test_mechanical_baseline_reuse_and_read_loop_identity(self):
+-        pin=json.loads((ROOT/"inputs/baseline-source-pin.json").read_bytes())
++        pin=json.loads((FIXTURE_ROOT/"inputs/baseline-source-pin.json").read_bytes())
+         baseline=Path(pin["path"]).read_text();current=(ROOT/"remaining5_reader.py").read_text()
+         self.assertEqual(hashlib.sha256(baseline.encode()).hexdigest(),pin["sha256"])
+         def chunks(source):
+@@ -436,7 +471,7 @@
+ const typeCounts = {}, rows = [], stackMap = [];
+ let enters=0, exits=0, steps=0, totalInput=0, t=tracer(), pressureDone=false, pressureIterations=0, pressureStart=null;
+ const pressure=process.argv[3]==='pressure';
+-function frameFromRaw(n) {return {getType:()=>n.type,getFrom:()=>buf(n.from),getTo:()=>buf(n.to),getInput:()=>buf(n.input || '0x')};}
++function frameFromRaw(n) {return {getType:()=>n.type,getFrom:()=>buf(n.from),getTo:()=>buf(n.to),getInput:()=>buf(n.input || '0x'),getOutput:()=>Buffer.alloc(32,0x2a)};}
+ function replay(n,parent,storage,caller,depth,path) {
+  typeCounts[n.type]=(typeCounts[n.type]||0)+1;
+  const input=buf(n.input || '0x');totalInput+=input.length;
+@@ -464,7 +499,7 @@
+   assert.equal(c.from.toLowerCase(),storage);
+   replay(c,n,delegated?storage:c.to.toLowerCase(),c.type==='DELEGATECALL'?caller:storage,depth+1,path+'/calls/'+i);
+  }
+- if(parent) {t.exit({getError:()=>n.error});exits++;}
++ if(parent) {t.exit({getError:()=>n.error,getOutput:()=>Buffer.alloc(32,0x2a)});exits++;}
+ }
+ replay(tree,null,tree.to.toLowerCase(),tree.from.toLowerCase(),1,'/result');
+ const o=t.result({type:tree.type,error:tree.error},db);
+@@ -477,17 +512,21 @@
+  if(expected.type==='DELEGATECALL') {assert.notEqual(actual.from,actual.caller);delegateStorageAssertions++;}
+ }
+ assert.equal(delegateStorageAssertions,19);
++const observedBalanceReturns=o.frames.filter(f=>f.balanceOfReturn&&f.balanceOfReturn.status==='OBSERVED_32B').length;
++const delegateBalanceContexts=o.frames.filter(f=>f.balanceOfReturn&&f.balanceOfReturn.evidence==='STORAGE_CONTEXT_ONLY').length;
++if(pressure) assert.equal(observedBalanceReturns,0); else assert(observedBalanceReturns>0);
++assert(delegateBalanceContexts>0);
+ assert.equal(parseInt(o.byteAccounting.actualEnvelopeUTF8,16),Buffer.byteLength(envelope));
+ assert.equal(o.retainedBudgetCharged,Buffer.byteLength(envelope));
+ assert(Buffer.byteLength(envelope)<=88000);assert(t.peakUsed<=88000);
+-console.log(JSON.stringify({kind:'REAL_CALLTRACER_TREE_WITH_OFFICIAL_API_SHIM_NO_OPCODE_EVIDENCE',enters,exits,steps,sourceFrames:rows.length,typeCounts,totalInputBytes:totalInput,retainedFrames:o.frames.length,halted:t.halted,truncated:o.truncated,unknownObserved:o.unknownObserved,actualFrameUTF8:Buffer.byteLength(JSON.stringify(o.frames)),envelopeUTF8:Buffer.byteLength(envelope),charged:o.retainedBudgetCharged,budgetRemaining:o.limits.retainedBytes-o.retainedBudgetCharged,peakReservedEnvelope:t.peakUsed,peakReservedRemaining:o.limits.retainedBytes-t.peakUsed,delegateStorageAssertions,retainedEvents:o.events.length,pressureDone,pressureIterations,pressureStart,coverage:o.coverage,rows,result:o}));
++console.log(JSON.stringify({kind:'REAL_CALLTRACER_TREE_WITH_SYNTHETIC_GETOUTPUT_FIXTURE_NO_OPCODE_EVIDENCE',enters,exits,steps,sourceFrames:rows.length,typeCounts,totalInputBytes:totalInput,retainedFrames:o.frames.length,observedBalanceReturns,delegateBalanceContexts,halted:t.halted,truncated:o.truncated,unknownObserved:o.unknownObserved,actualFrameUTF8:Buffer.byteLength(JSON.stringify(o.frames)),envelopeUTF8:Buffer.byteLength(envelope),charged:o.retainedBudgetCharged,budgetRemaining:o.limits.retainedBytes-o.retainedBudgetCharged,peakReservedEnvelope:t.peakUsed,peakReservedRemaining:o.limits.retainedBytes-t.peakUsed,delegateStorageAssertions,retainedEvents:o.events.length,pressureDone,pressureIterations,pressureStart,coverage:o.coverage,rows,result:o}));
+ """
+ 
+ 
+ class TestRealTree(unittest.TestCase):
+     def test_real61_root_step_and60_nested_enter_exit_capacity(self):
+-        p=subprocess.run(['node','-e',REAL_TREE_HARNESS,str(ROOT/'token_storage_tracer.js'),str(ROOT/'inputs/original-response.json')],capture_output=True,text=True,timeout=30)
+-        suffix=str(time.time_ns());prefix=ROOT/'test-evidence'/('real61-'+suffix)
++        p=subprocess.run(['node','-e',REAL_TREE_HARNESS,str(ROOT/'token_storage_tracer.js'),str(REAL_TRACE)],capture_output=True,text=True,timeout=30)
++        suffix=str(time.time_ns());prefix=TEST_EVIDENCE_ROOT/('real61-'+suffix)
+         for kind,data in [('stdout.txt',p.stdout.encode()),('stderr.txt',p.stderr.encode()),('rc.txt',str(p.returncode).encode())]:r.write_exclusive(Path(str(prefix)+'-'+kind),data)
+         self.assertEqual(p.returncode,0,p.stderr[:4000]);v=json.loads(p.stdout)
+         self.assertEqual(v['sourceFrames'],61);self.assertEqual(v['enters'],60);self.assertEqual(v['exits'],60);self.assertEqual(v['steps'],60)
+@@ -497,9 +536,9 @@
+ 
+ class TestRealTreePressure(unittest.TestCase):
+     def test_real61_with_bounded_injected_storage_KECCAK_pressure(self):
+-        cmd=['node','-e',REAL_TREE_HARNESS,str(ROOT/'token_storage_tracer.js'),str(ROOT/'inputs/original-response.json'),'pressure']
++        cmd=['node','-e',REAL_TREE_HARNESS,str(ROOT/'token_storage_tracer.js'),str(REAL_TRACE),'pressure']
+         p=subprocess.run(cmd,capture_output=True,text=True,timeout=30);suffix=str(time.time_ns())
+-        for kind,data in [('stdout.txt',p.stdout.encode()),('stderr.txt',p.stderr.encode()),('rc.txt',str(p.returncode).encode())]:r.write_exclusive(ROOT/'test-evidence'/('real61-pressure-'+suffix+'-'+kind),data)
++        for kind,data in [('stdout.txt',p.stdout.encode()),('stderr.txt',p.stderr.encode()),('rc.txt',str(p.returncode).encode())]:r.write_exclusive(TEST_EVIDENCE_ROOT/('real61-pressure-'+suffix+'-'+kind),data)
+         self.assertEqual(p.returncode,0,p.stderr[:4000]);v=json.loads(p.stdout)
+         self.assertTrue(v['pressureDone']);self.assertTrue(v['halted']);self.assertTrue(v['truncated']);self.assertEqual(v['coverage'],'UNKNOWN')
+         self.assertEqual(v['pressureStart']['frames'],61);self.assertEqual(v['pressureStart']['events'],0)
+@@ -540,8 +579,11 @@
+     def test_formal_fixed_entry_mock_authority_reaches_exact_five_under_same_flock(self):
+         transport=FixtureTransport();result,root,carry,sequence=self.run_mock_formal(transport)
+         self.assertEqual(len(transport.calls),5);self.assertEqual(result['mode'],'FORMAL_RUN')
++        self.assertTrue(result['transport_invoked']);self.assertEqual(result['network_used'],'UNKNOWN')
++        self.assertEqual(result['network_attempt_state'],'UNKNOWN_AFTER_TRANSPORT_INVOCATION')
++        self.assertEqual(result['network_bytes_sent'],'UNKNOWN')
+         self.assertEqual(r.read_carry(carry)['diagnostic_attempts'],32)
+-        r.write_exclusive(ROOT/'test-evidence'/('formal-wiring-'+str(time.time_ns())+'.json'),r.canonical({'kind':'FORMAL_WIRING_UNITTEST_INJECTION_NOT_T1_OR_NETWORK','mocked_components':['validate_approval','check_current_boundary','HTTPTransport_constructor','PROPOSED_REMOTE_OUTPUT/SHARED_CARRY/SHARED_LOCK/APPROVAL_PATH_constants','time.sleep_attribute'],'real_components':['load_plan','validate_formal_paths_against_patched_constants','check_regular_path_for_lock','flock_and_inode_check','require_frozen_start','capacity_checks','execute_locked','per_attempt_caps_and_hashchain','shared_exchange_call_sites_and_real_HTTPResponse','response_ID_health_trace_and_N_header_checks'],'separate_actual_boundary_tests':['TestActualLocalBoundary','TestFormalWiring.test_actual_authorization_validator_missing_wrong_file_SHA_and_unapproved_reject','TestFormalWiring.test_fixed_T629_proof_and_T630_known_facts_no_global_writer_or_P4_probe'],'sequence':sequence,'ids':[q['id'] for q in transport.calls],'carry':r.read_carry(carry)}))
++        r.write_exclusive(TEST_EVIDENCE_ROOT/('formal-wiring-'+str(time.time_ns())+'.json'),r.canonical({'kind':'FORMAL_WIRING_UNITTEST_INJECTION_NOT_T1_OR_NETWORK','mocked_components':['validate_approval','check_current_boundary','HTTPTransport_constructor','PROPOSED_REMOTE_OUTPUT/SHARED_CARRY/SHARED_LOCK/APPROVAL_PATH_constants','time.sleep_attribute'],'real_components':['load_plan','validate_formal_paths_against_patched_constants','check_regular_path_for_lock','flock_and_inode_check','require_frozen_start','capacity_checks','execute_locked','per_attempt_caps_and_hashchain','shared_exchange_call_sites_and_real_HTTPResponse','response_ID_health_trace_and_N_header_checks'],'separate_actual_boundary_tests':['TestActualLocalBoundary','TestFormalWiring.test_actual_authorization_validator_missing_wrong_file_SHA_and_unapproved_reject','TestFormalWiring.test_fixed_T629_proof_and_T630_known_facts_no_global_writer_or_P4_probe'],'sequence':sequence,'ids':[q['id'] for q in transport.calls],'carry':r.read_carry(carry)}))
+ 
+     def test_actual_authorization_validator_missing_wrong_file_SHA_and_unapproved_reject(self):
+         contract=r.approval_contract();draft={'schema':'T640_REMAINING5_APPROVAL/v1','approved':False,'scope':r.APPROVAL_SCOPE,'issuer':'T1_PENDING','contract':contract,'contract_sha256':r.sha(r.canonical(contract))}
+@@ -573,6 +615,9 @@
+             tr=FixtureTransport(transform=lambda n,o:change(o) if n==order else None)
+             with self.assertRaises(r.Stop):self.run_mock_formal(tr)
+             self.assertEqual(len(tr.calls),expected_calls)
++            if order==1:
++                self.assertTrue(r.LAST_EXECUTION["transport_invoked"])
++                self.assertEqual(r.read_carry(Path(r.LAST_EXECUTION["carry_path"]))["diagnostic_attempts"],27+expected_calls)
+         bad=r.load_plan();bad[0]=dict(bad[0]);bad[0]['role']='BAD'
+         with mock.patch.object(r,'load_plan',return_value=bad):
+             with self.assertRaisesRegex(r.Stop,'plan_not_frozen'):self.run_mock_formal(FixtureTransport())
+@@ -580,7 +625,7 @@
+             with self.assertRaisesRegex(r.Stop,'logical_cap'):self.run_mock_formal(FixtureTransport())
+ 
+     def test_fixed_T629_proof_and_T630_known_facts_no_global_writer_or_P4_probe(self):
+-        raw=(ROOT/'inputs/proof.json').read_bytes();proof=r.validate_inactive_proof(raw)
++        raw=(FIXTURE_ROOT/'inputs/proof.json').read_bytes();proof=r.validate_inactive_proof(raw)
+         self.assertEqual(r.sha(raw),'78926496025887c4691c61f5e1a8c9126889d8b1cfab9b3f3511b39788cfd654')
+         with self.assertRaisesRegex(r.Stop,'proof_sha'):r.validate_inactive_proof(raw+b' ')
+         rows=proof['scope_evidence']+proof['pid_evidence'];calls=[]
+@@ -601,7 +646,7 @@
+ 
+ class TestActualLocalBoundary(unittest.TestCase):
+     def test_T629_boundary_real_local_fs_proof_and_known_probe_validation(self):
+-        root,carry,lock=TestReader.fixture(self);proof_path=root/'proof.json';proof_path.write_bytes((ROOT/'inputs/proof.json').read_bytes())
++        root,carry,lock=TestReader.fixture(self);proof_path=root/'proof.json';proof_path.write_bytes((FIXTURE_ROOT/'inputs/proof.json').read_bytes())
+         proof=json.loads(proof_path.read_bytes());rows=proof['scope_evidence']+proof['pid_evidence'];calls=[]
+         def fake_probe(argv,**kwargs):
+             calls.append(argv);row=rows[(len(calls)-1)%4]

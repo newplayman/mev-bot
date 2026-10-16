@@ -1,0 +1,87 @@
+{
+  "task": "T656",
+  "ruling_authority": "T1K current user message; exact text archived separately",
+  "verdict": "ACCEPT_DATA_COMPONENT",
+  "not_tax_qualification": true,
+  "not_funds_acceptance": true,
+  "not_remote_stage_or_remaining5_permission": true,
+  "actual_6313_sha256": "fedb1292128e5ca49962975d17b4ccf9998fbedbd9ed3da8ccdae607c5836a10",
+  "approval_contract_sha256_per_T1K": "a2c4d29631a8ea9236ecd854247e8924f15e53006efd75bc9d655e789989ee13",
+  "originals": [
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/token_storage_tracer.js",
+      "archived": "originals/token_storage_tracer.js",
+      "sha256": "6334bc5c96203aba93313558c1680b9a3474ed76a7907dada7d39e7a02fa140f",
+      "bytes": 17366
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/remaining5_reader.py",
+      "archived": "originals/remaining5_reader.py",
+      "sha256": "1d8b05be4fb1f71f637808c062b8d49ab30d3354d7e48b8346796643513809ee",
+      "bytes": 38885
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/test_remaining5.py",
+      "archived": "originals/test_remaining5.py",
+      "sha256": "003accdbfc34ff965a39dd9ab7872059e8686254c9628246ea0df7780d3b17d8",
+      "bytes": 50468
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/REPORT-T653.md",
+      "archived": "originals/REPORT-T653.md",
+      "sha256": "1db07d2274d916fe1b8da97a67de52a4dd99fa2cfbdcbd239588b0e6e6b1143d",
+      "bytes": 7297
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/MANIFEST-T653.json",
+      "archived": "originals/MANIFEST-T653.json",
+      "sha256": "d950f0d4a7e0094ea94e85524d28306c8cceac56553351e0710b804ca8aa7fc3",
+      "bytes": 12553
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/DIFF-T653.patch",
+      "archived": "originals/DIFF-T653.patch",
+      "sha256": "b8922a2cd4ac2041fb4681c01d90ab6244fb321f0d53edb2c1a411f3881ff65a",
+      "bytes": 38305
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/execution.json",
+      "archived": "originals/execution.json",
+      "sha256": "e9d86e107abd430da446eda66b095cd47a7aa77b1c4ccc321a85d926a9ef542c",
+      "bytes": 110
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/dispatch.json",
+      "archived": "originals/dispatch.json",
+      "sha256": "209c8c593068875e690675b38ae07debed249491b8c9a2b15cc98022a532810d",
+      "bytes": 970
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/BASELINE-SOURCE-SNAPSHOT.json",
+      "archived": "originals/BASELINE-SOURCE-SNAPSHOT.json",
+      "sha256": "5ae7b3f70c7647cfc201ac58a644ddf6db4016196e91b02d04ff5e54470802a2",
+      "bytes": 1020
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/full.stdout",
+      "archived": "originals/full.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/full.stderr",
+      "archived": "originals/full.stderr",
+      "sha256": "8ae3aa5dd369e175c07ff976b5b65ee4acb4d47cf59c99fcdcf1a996400b3071",
+      "bytes": 4296
+    },
+    {
+      "source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/full.rc",
+      "archived": "originals/full.rc",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "bytes": 2
+    }
+  ],
+  "T655_actual_pid": 23650,
+  "T655_start_utc": "2026-10-16T23:40:54.792401+00:00",
+  "no_new_rpc_ssh_production": true
+}

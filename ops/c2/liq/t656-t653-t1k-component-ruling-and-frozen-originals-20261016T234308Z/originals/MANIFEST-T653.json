@@ -1,0 +1,198 @@
+{
+  "task": "T653",
+  "label": "[DONE]",
+  "root": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence",
+  "scope": "Only three copied source/test files changed; no extra code files; no approval true, stage, or commit.",
+  "baseline_snapshot_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/BASELINE-SOURCE-SNAPSHOT.json",
+  "baseline_snapshot_sha256": "5ae7b3f70c7647cfc201ac58a644ddf6db4016196e91b02d04ff5e54470802a2",
+  "source_files": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/token_storage_tracer.js",
+      "baseline_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/token_storage_tracer.js",
+      "baseline_sha256": "66f4017cf8152efb460a6dcc17c24874949b8a4e5675cc8fa2a61435d9c0c105",
+      "copied_before_patch_sha256": "66f4017cf8152efb460a6dcc17c24874949b8a4e5675cc8fa2a61435d9c0c105",
+      "final_sha256": "6334bc5c96203aba93313558c1680b9a3474ed76a7907dada7d39e7a02fa140f",
+      "bytes": 17366
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/remaining5_reader.py",
+      "baseline_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/remaining5_reader.py",
+      "baseline_sha256": "84e23e1a0cfdc143df81ef2681dc3298f65d24cc6eaf6025b91eff6ebb18cefb",
+      "copied_before_patch_sha256": "84e23e1a0cfdc143df81ef2681dc3298f65d24cc6eaf6025b91eff6ebb18cefb",
+      "final_sha256": "1d8b05be4fb1f71f637808c062b8d49ab30d3354d7e48b8346796643513809ee",
+      "bytes": 38885
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/test_remaining5.py",
+      "baseline_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/test_remaining5.py",
+      "baseline_sha256": "476bf579618464e15aa566d4a8e55d61f88d48f2514c88d74336b15c544d67a0",
+      "copied_before_patch_sha256": "476bf579618464e15aa566d4a8e55d61f88d48f2514c88d74336b15c544d67a0",
+      "final_sha256": "003accdbfc34ff965a39dd9ab7872059e8686254c9628246ea0df7780d3b17d8",
+      "bytes": 50468
+    }
+  ],
+  "diff_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/evidence/DIFF-T653.patch",
+  "diff_sha256": "b8922a2cd4ac2041fb4681c01d90ab6244fb321f0d53edb2c1a411f3881ff65a",
+  "inputs": {
+    "real61_trace_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t632-t600-approved-frozen27-once-20261016T220346Z/originals/raw/responses/5685-6308-debug_traceCall.json",
+    "real61_sha256": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631",
+    "expected_real61_sha256": "914329a6014b4de0d064b28cb9aa930917fdfa23e40d780f5f15a5b8b30d6631",
+    "frozen_carry_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t640-same-author-directed-closeout-20261016T225217Z/evidence/inputs/carry.jsonl",
+    "frozen_carry_sha256": "aa312fc2745e9bf351207cda1d74fee0f8ea8fd86470537ef5171f003de0ff6f",
+    "expected_frozen_carry_sha256": "aa312fc2745e9bf351207cda1d74fee0f8ea8fd86470537ef5171f003de0ff6f",
+    "frozen_carry_rows": 55,
+    "frozen_diagnostic_attempts": 27,
+    "request_index_sha256": "0aea1a2dffc279716312d82670de7dca649da30c58f49e312aa49d1b63e685e2",
+    "requests": [
+      {
+        "order": 1,
+        "id": 6310,
+        "method": "eth_chainId",
+        "body_bytes": 62,
+        "sha256": "197334bb730b128b1b049b81da3acb6873c8100117023003db8da7c4ae5e7d2a",
+        "old_sha256": "197334bb730b128b1b049b81da3acb6873c8100117023003db8da7c4ae5e7d2a",
+        "unchanged": true,
+        "frozen_index_sha256": "197334bb730b128b1b049b81da3acb6873c8100117023003db8da7c4ae5e7d2a"
+      },
+      {
+        "order": 2,
+        "id": 6311,
+        "method": "eth_getBlockByNumber",
+        "body_bytes": 85,
+        "sha256": "b8f185de1a6454ff004cdaf3a4fb433ec78a461a7c81403a05aaa2dcf122bf6f",
+        "old_sha256": "b8f185de1a6454ff004cdaf3a4fb433ec78a461a7c81403a05aaa2dcf122bf6f",
+        "unchanged": true,
+        "frozen_index_sha256": "b8f185de1a6454ff004cdaf3a4fb433ec78a461a7c81403a05aaa2dcf122bf6f"
+      },
+      {
+        "order": 3,
+        "id": 6312,
+        "method": "eth_syncing",
+        "body_bytes": 62,
+        "sha256": "1fa83c7aa770765d51cf39f2b76737030c5ab4145cda6727e7b3f912db3bf937",
+        "old_sha256": "1fa83c7aa770765d51cf39f2b76737030c5ab4145cda6727e7b3f912db3bf937",
+        "unchanged": true,
+        "frozen_index_sha256": "1fa83c7aa770765d51cf39f2b76737030c5ab4145cda6727e7b3f912db3bf937"
+      },
+      {
+        "order": 4,
+        "id": 6313,
+        "method": "debug_traceCall",
+        "body_bytes": 20707,
+        "sha256": "fedb1292128e5ca49962975d17b4ccf9998fbedbd9ed3da8ccdae607c5836a10",
+        "old_sha256": "c87565616029c7816f83d1cc9a776d06953075ee21624c988438b0d9bb879e02",
+        "unchanged": false,
+        "frozen_index_sha256": "c87565616029c7816f83d1cc9a776d06953075ee21624c988438b0d9bb879e02"
+      },
+      {
+        "order": 5,
+        "id": 6314,
+        "method": "eth_getBlockByNumber",
+        "body_bytes": 88,
+        "sha256": "c7580e3549f10f654060c20f280853edef1e8ed984a88fccf8911ab08f91ab45",
+        "old_sha256": "c7580e3549f10f654060c20f280853edef1e8ed984a88fccf8911ab08f91ab45",
+        "unchanged": true,
+        "frozen_index_sha256": "c7580e3549f10f654060c20f280853edef1e8ed984a88fccf8911ab08f91ab45"
+      }
+    ]
+  },
+  "tests": {
+    "suite": {
+      "command": "python3 -m unittest -v test_remaining5",
+      "stdout_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/full.stdout",
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/full.stderr",
+      "stderr_sha256": "8ae3aa5dd369e175c07ff976b5b65ee4acb4d47cf59c99fcdcf1a996400b3071",
+      "rc_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/full.rc",
+      "rc": "0",
+      "rc_sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
+      "result": "27 tests OK"
+    },
+    "test_names": [
+      "TestActualLocalBoundary.test_T629_boundary_real_local_fs_proof_and_known_probe_validation",
+      "TestActualLocalBoundary.test_formal_approval_source_symlink_and_wrong_path_reject",
+      "TestFormalWiring.test_actual_authorization_validator_missing_wrong_file_SHA_and_unapproved_reject",
+      "TestFormalWiring.test_fixed_T629_proof_and_T630_known_facts_no_global_writer_or_P4_probe",
+      "TestFormalWiring.test_formal_bad_health_ID_header_and_role_stop_at_boundary",
+      "TestFormalWiring.test_formal_fixed_entry_mock_authority_reaches_exact_five_under_same_flock",
+      "TestFormalWiring.test_formal_partial_attempt_and_advanced_carry_never_retried",
+      "TestReader.test_HTTP_status_failure_stop_and_five_rps_spacing",
+      "TestReader.test_O_EXCL_hashchain_and_changed_diag_cannot_reset",
+      "TestReader.test_attempt_failure_partial_retained_counted_and_not_retried",
+      "TestReader.test_cumulative_cap_before_raw_write_no_cap_plus_one",
+      "TestReader.test_default_preflight_and_formal_phase_gate_no_socket",
+      "TestReader.test_fixed_five_requests_inner_tx_bytes_and_hash_state_anchor",
+      "TestReader.test_formal_exception_report_preserves_attempt_unknown_and_carry",
+      "TestReader.test_frozen27_plus5_32_then_plus1_refused_no_resume",
+      "TestReader.test_health_ID_header_hash_RPC_error_stop_no_fallback",
+      "TestReader.test_mechanical_baseline_reuse_and_read_loop_identity",
+      "TestReader.test_new_approval_binding_source_request_fingerprints_and_formal_paths",
+      "TestReader.test_role_order_ID_body_pins",
+      "TestRealTree.test_real61_root_step_and60_nested_enter_exit_capacity",
+      "TestRealTreePressure.test_real61_with_bounded_injected_storage_KECCAK_pressure",
+      "TestTracer.test_actual_js_body_node_official_api_shim",
+      "TestTransport.test_UTC_rollback_missing_mono_never_green",
+      "TestTransport.test_connection_close_error_sampled_preserves_received_partial",
+      "TestTransport.test_read_cap_no_plus_one_unknown_eof_and_exact_content_length",
+      "TestTransport.test_real_HTTPResponse_62_declared_45_actual_EOF",
+      "TestTransport.test_shared_transport_function_samples_call_boundaries_and_error"
+    ],
+    "getoutput_unit": {
+      "stdout_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/node-1792193822856064000-stdout.txt",
+      "stdout_sha256": "358ce31d52aa5e2f14c5ef73c2417742ecfda40c87632a1a275741c51bfe733e",
+      "stderr_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/node-1792193822856064000-stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "rc_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/node-1792193822856064000-rc.txt",
+      "rc": "0",
+      "checks_passed": 13
+    },
+    "real61_capacity": {
+      "stdout_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/real61-1792193822664488000-stdout.txt",
+      "stdout_sha256": "8c99d18d3e3a8fb0e8b7f3ce9844bf12a0bc039e7a8c589bc25bd38ddc94b032",
+      "stderr_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/real61-1792193822664488000-stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "rc_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/real61-1792193822664488000-rc.txt",
+      "rc": "0",
+      "metrics": {
+        "kind": "REAL_CALLTRACER_TREE_WITH_SYNTHETIC_GETOUTPUT_FIXTURE_NO_OPCODE_EVIDENCE",
+        "sourceFrames": 61,
+        "typeCounts": {
+          "CALL": 18,
+          "STATICCALL": 24,
+          "DELEGATECALL": 19
+        },
+        "observedBalanceReturns": 17,
+        "delegateBalanceContexts": 12,
+        "retainedFrames": 61,
+        "retainedEvents": 0,
+        "envelopeUTF8": 46979,
+        "charged": 46979,
+        "peakReservedEnvelope": 48317,
+        "truncated": false,
+        "coverage": "RAW_OBSERVABLES_ONLY"
+      }
+    },
+    "real61_pressure": {
+      "stdout_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/real61-pressure-1792193822744210000-stdout.txt",
+      "stdout_sha256": "0386d24f6a2a199fd68c8e2bf8708b2523e0789beda02e563e6bfaffd2394bbf",
+      "stderr_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/real61-pressure-1792193822744210000-stderr.txt",
+      "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "rc_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t653-t640-three-patches-luna-high-fresh-20261016T232749Z/tmp/t653-test-evidence/real61-pressure-1792193822744210000-rc.txt",
+      "rc": "0",
+      "metrics": {
+        "kind": "REAL_CALLTRACER_TREE_WITH_SYNTHETIC_GETOUTPUT_FIXTURE_NO_OPCODE_EVIDENCE",
+        "sourceFrames": 61,
+        "observedBalanceReturns": 0,
+        "delegateBalanceContexts": 12,
+        "retainedFrames": 61,
+        "retainedEvents": 118,
+        "envelopeUTF8": 84253,
+        "charged": 84253,
+        "peakReservedEnvelope": 87642,
+        "truncated": true,
+        "coverage": "UNKNOWN"
+      }
+    }
+  },
+  "review_state": "Root-level gpt-6.1-sol independent SHA review pending. No RPC execution, qualification/tax, or production acceptance."
+}

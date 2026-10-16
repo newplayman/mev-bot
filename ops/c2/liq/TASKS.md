@@ -3013,3 +3013,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T653 | 进行中actual16040，新gpt-6-luna high，旧作者已退出 | 原三源冻结0差；首次完整提示核同 | 2026-10-16T23:29:19.662569+00:00 | 三项补丁待实际交付逐SHA审 |
 
 | T655 | 等作者退出冻结后本地准备自包含包 | 新gpt-6-luna high；守护23647非模型 | 20261016T234054Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z；spec 93eab8a889385ed22b545c68d3585ab9b99b816ff33944c16d2ed0111bfd0ea2；0远程/RPC |
+
+| T656 | T1K T653 ACCEPT_DATA_COMPONENT原文与冻结原件归档 | 根验收/归档 | 20261016T234308Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t656-t653-t1k-component-ruling-and-frozen-originals-20261016T234308Z；仅诊断非资金 |
