@@ -1,0 +1,126 @@
+{
+  "captured_utc": "2026-10-16T12:27:11.680400+00:00",
+  "review_sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+  "original_verdict": "REJECT",
+  "test_exit_checks": [
+    {
+      "name": "T475 final selected regressions",
+      "declared_exit": 0,
+      "actual_exit": 0,
+      "matches": true,
+      "stderr_sha256": "629d2e9acbaf77908c3edfec9ffd49f5d994f3bf657b1b45db66fbbb2b0a6fe9",
+      "test_count_claimed": 14
+    },
+    {
+      "name": "T475 final byte-preservation regression",
+      "declared_exit": 0,
+      "actual_exit": 0,
+      "matches": true,
+      "stderr_sha256": "b5b15910998841520387536d2d2f6285f1013c726f109e7eb47832eaa67e1808",
+      "test_count_claimed": 1
+    },
+    {
+      "name": "earlier harness attempt (not qualifying)",
+      "declared_exit": 1,
+      "actual_exit": 1,
+      "matches": true,
+      "stderr_sha256": "8286a04c4dfb89d8698583b4f4ad92a893367046028a9cea86e8dc2c32789a51",
+      "test_count_claimed": null
+    }
+  ],
+  "current_candidate_count": 410,
+  "current_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "current_candidate_bad": [],
+  "artifact_hashes": [
+    {
+      "name": "review.json",
+      "sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c"
+    },
+    {
+      "name": "REVIEW-CORRECTION-1.json",
+      "sha256": "3ff2cad1e3efa8c5d9145b73a505974af91862b47a1bf6a2e7b6194e1b4deb61"
+    },
+    {
+      "name": "REVIEW-CORRECTION-2.json",
+      "sha256": "9b5b6e146251e6b322f6058448771da6dcb15a6e935e7fdea40c8aad2211d447"
+    },
+    {
+      "name": "REPORT.md",
+      "sha256": "be783ca62c917b68b3047ed431f5399be490d5366de2768260ab0532969c456b"
+    },
+    {
+      "name": "REPORT-ADDENDUM-1.md",
+      "sha256": "3e3166ab70d352706a7b65f2bbb95e482d255e5c334faa70b186cd30ee8887fd"
+    },
+    {
+      "name": "REPORT-ADDENDUM-2.md",
+      "sha256": "9cb89492047851571f268efd07ad124cb527d624990f2e9f78c06889dbb36543"
+    },
+    {
+      "name": "EXPECTED-BINDINGS-PRELIMINARY.json",
+      "sha256": "eb6a69d06fb10422579ad517785202b66731c5e55655945a01867421fd339441"
+    },
+    {
+      "name": "TEST-INDEX.json",
+      "sha256": "92e0fc799cac50f5eee45804f34d60f8e2bf58bfb4c40dbd1a1523241b2d9dff"
+    },
+    {
+      "name": "SOURCE-PINS.json",
+      "sha256": "52ac8d6277349341b56cb8df0d086ef51f8ec8e622fd53424b619034317304f2"
+    },
+    {
+      "name": "SAFETY-SCAN.json",
+      "sha256": "fecf22286aca9f75a63491e8b87e73add472e0a9b3dc5cd9a7b24b2ba1d862e8"
+    },
+    {
+      "name": "MANIFEST-CHECK.json",
+      "sha256": "978a772eefb675fb88b62228cf487111ea4bca70829ac0746592a0bfd117b67c"
+    },
+    {
+      "name": "T475-final-selected.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "T475-final-selected.stderr",
+      "sha256": "629d2e9acbaf77908c3edfec9ffd49f5d994f3bf657b1b45db66fbbb2b0a6fe9"
+    },
+    {
+      "name": "T475-final-selected.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "name": "T475-final-byte-preservation.stdout",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "T475-final-byte-preservation.stderr",
+      "sha256": "b5b15910998841520387536d2d2f6285f1013c726f109e7eb47832eaa67e1808"
+    },
+    {
+      "name": "T475-final-byte-preservation.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    }
+  ],
+  "supplement_actual_dispatch": {
+    "task": "T477",
+    "business_task": "T473 final410 same nonauthor supplement entrypoint and terminal proof",
+    "kind": "codex",
+    "tier": 2,
+    "attempt_in_tier": "same nonauthor supplement after author T1J12:13 final410",
+    "resume_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+    "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t477-20261016T121452Z",
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t477-smoke-final410-same-nonauthor-20261016T121452Z",
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T477-SMOKE-FINAL410-SAME-NONAUTHOR-20261016T121452Z.md",
+    "spec_sha256": "e445dd6090bfe4432fdcf7978fdf22e6920270382dd500547b29ccb7db693d70",
+    "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t477-smoke-final410-same-nonauthor-20261016T121452Z/luna-high.log",
+    "model": "gpt-6-luna",
+    "effort": "xhigh",
+    "actual_pid": 84131,
+    "start_utc": "2026-10-16T12:24:23.551234+00:00"
+  },
+  "old_reviewer_pid_actual": 62261,
+  "author_uuid_corrected": "01a13b70-334d-7e31-b459-41195823c178",
+  "reviewer_uuid": "01a14428-863f-78d0-ae17-d25a66eea116",
+  "original_unknown_pid_left_unchanged": true
+}

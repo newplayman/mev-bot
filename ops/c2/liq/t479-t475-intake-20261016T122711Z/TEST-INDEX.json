@@ -1,0 +1,70 @@
+{
+  "copy_metadata": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-FINAL-COPY-METADATA.json",
+  "copy_metadata_sha256": "abd8c821328fc20effdd9dff4c99de3a0c3c3ac3c7da2a1596eff6added8cd9a",
+  "network_guard": {
+    "active": true,
+    "guarded_methods": [
+      "socket connect/connect_ex/send/sendto/sendmsg",
+      "urllib/http",
+      "subprocess.Popen",
+      "os.system"
+    ],
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/t475-final-test-copy-brzr4qzf/sitecustomize.py",
+    "sha256": "e73ed2f294d25640c3fbd21288ce787aac6547755da81b3f7da7850d62fa3b38"
+  },
+  "observed_utc": "2026-10-16 12:18:43 UTC",
+  "runs": [
+    {
+      "command_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-FINAL-TEST-COMMAND.txt",
+      "exit_code": 0,
+      "exit_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-final-selected.exit",
+      "name": "T475 final selected regressions",
+      "stderr": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-final-selected.stderr",
+      "stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-final-selected.stdout",
+      "test_count": 14,
+      "test_names": [
+        "test_authentic_eight_rows_and_legacy_terminal_read",
+        "test_real_eight_row_copy_append_reload_preserves_nonce_and_cumulative",
+        "test_signer_and_key_read_facts_and_live_out_observation_are_mandatory",
+        "test_live_out_final_gate_or_submit_audit_presence_rejects_append",
+        "test_hash_mismatch_nonce_balance_and_duplicate_are_rejected",
+        "test_readonly_nonce_or_balance_change_is_rejected",
+        "test_basefee_plus_0_6_percent_uses_actual_signer_transaction",
+        "test_basefee_above_actual_maxfee_and_cost_cap_fail",
+        "test_actual_transaction_fee_allows_base_fee_rise_below_signed_max",
+        "test_actual_transaction_fee_rejects_base_fee_above_signed_max",
+        "test_actual_transaction_fee_rejects_stage_cap",
+        "test_basefee_plus_one_percent_below_actual_transaction_maxfee_passes",
+        "test_authentic_42_rpc_replay_passes_actual_fee_gate_then_signs_only_with_ephemeral_key",
+        "test_full_mock_early_revert_lifecycle_completes_with_verified_node_interface_abi"
+      ]
+    },
+    {
+      "command_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-FINAL-BYTE-COMMAND.txt",
+      "exit_code": 0,
+      "exit_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-final-byte-preservation.exit",
+      "name": "T475 final byte-preservation regression",
+      "stderr": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-final-byte-preservation.stderr",
+      "stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-final-byte-preservation.stdout",
+      "test_count": 1,
+      "test_names": [
+        "test_target_append_preserves_original_eight_ledger_lines_byte_for_byte"
+      ]
+    },
+    {
+      "command_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/TEST-COMMAND.txt",
+      "exit_code": 1,
+      "exit_file": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-selected-tests.exit",
+      "name": "earlier harness attempt (not qualifying)",
+      "reason": "Initial harness setup failure preserved verbatim and excluded from pass count.",
+      "stderr": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-selected-tests.stderr",
+      "stdout": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-selected-tests.stdout"
+    }
+  ],
+  "scope_limit": "Selected regressions only; complete candidate test suite not claimed.",
+  "snapshot_manifest_closure_sha256": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45",
+  "snapshot_manifest_entry_count": 410,
+  "snapshot_manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+  "snapshot_member_mismatches_after_tests": [],
+  "test_snapshot": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/t475-final-test-copy-brzr4qzf"
+}

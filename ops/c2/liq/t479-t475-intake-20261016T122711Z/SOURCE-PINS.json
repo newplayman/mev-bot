@@ -1,0 +1,118 @@
+{
+  "authored_terminal_report": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/REPORT-T473.md",
+    "sha256": "0c4796e81133a93e2071e131bf78232b2561f7b836f178dc4b86367e0c1acfad"
+  },
+  "authorization": {
+    "address_only_match": true,
+    "authorized_contract_address": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+    "changed_json_fields": [
+      {
+        "json_pointer": "/contract_address",
+        "new_value": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+        "old_value": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+      }
+    ],
+    "compared_material": "inputs/deployment-evidence.original.json -> inputs/deployment-evidence.json",
+    "expected_sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4",
+    "final_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+    "final_size_bytes": 544,
+    "hash_matches": true,
+    "original_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+    "original_size_bytes": 544,
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t468-smoke-finalgate-newscope-draft-20261016T112420Z/USER-AUTH-DRAFT.txt",
+    "sha256": "20c59b83a4e192b7bb489921032540af322c3fb44bc5d2ec9464f597cad94ae4",
+    "unified_byte_diff": [
+      "--- inputs/deployment-evidence.original.json",
+      "+++ inputs/deployment-evidence.json",
+      "@@ -1,6 +1,6 @@",
+      " {",
+      "   \"schema\": \"rh-early-smoke-deployment-evidence/v1\",",
+      "-  \"contract_address\": \"0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe\",",
+      "+  \"contract_address\": \"0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE\",",
+      "   \"chain_id\": 4663,",
+      "   \"deployer\": \"0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A\",",
+      "   \"runtime_sha256\": \"adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4\","
+    ]
+  },
+  "base_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+  "candidate_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+  "dispatch_expected": {
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "entry_count": 411,
+    "manifest_sha256": "355ad250d4ec03ea5c3f7ec9c5e3c2727d31056e61b526b537bc72f0ba914fe5",
+    "native_wei.py": "5739d37bded53051ad11e6c3c07bbcc65877c19869558abcccae48d3d136ede4"
+  },
+  "observed": {
+    "ArbExecutorV3.sol": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e",
+    "append_t472_final_sign_boundary_once.py": "3c64655d1ecbd599cb1dc82029907b05b944595af60ce888721fdc07ed520763",
+    "closure_sha256": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45",
+    "create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+    "early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "entry_count": 410,
+    "initcode.bin": "789a9f874035d837486b0b09e1d07a258f36046b5045e1f63161446ed4c7444d",
+    "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+    "native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+    "native_wei.py": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+    "r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "runtime-config.json": "ba206784a4220177a43a508232e7eb969e34ec20e5063644c65f0143a880c566",
+    "runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+  },
+  "observed_utc": "2026-10-16 12:18:43 UTC",
+  "pins": [
+    {
+      "expected_sha256": "355ad250d4ec03ea5c3f7ec9c5e3c2727d31056e61b526b537bc72f0ba914fe5",
+      "matches": false,
+      "observed_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "path": "SOURCE-MANIFEST-T045-FINAL.json"
+    },
+    {
+      "expected_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "matches": true,
+      "observed_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "path": "early_smoke.py"
+    },
+    {
+      "expected_sha256": "5739d37bded53051ad11e6c3c07bbcc65877c19869558abcccae48d3d136ede4",
+      "matches": false,
+      "observed_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb",
+      "path": "native_wei.py"
+    },
+    {
+      "expected_sha256": "not pinned by dispatch",
+      "matches": null,
+      "observed_sha256": "3c64655d1ecbd599cb1dc82029907b05b944595af60ce888721fdc07ed520763",
+      "path": "append_t472_final_sign_boundary_once.py"
+    },
+    {
+      "expected_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "matches": true,
+      "observed_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "path": "r2_sender.py"
+    },
+    {
+      "expected_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "matches": true,
+      "observed_sha256": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "path": "create_entrypoint.py"
+    },
+    {
+      "expected_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "matches": true,
+      "observed_sha256": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "path": "native_ledger_rebuild.py"
+    }
+  ],
+  "trusted_root_file": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/REVIEW-T1-RH-STANDING-R2-20261014T1935Z.md",
+    "sha256": "908a87c7f914ad22c2e7f229a1ecbdf872affd444ccdbeb8707354caba655130",
+    "size_bytes": 2104
+  },
+  "wei_caps_base": {
+    "REVERT_DAY_CAP": 390000000000000
+  },
+  "wei_caps_candidate": {
+    "REVERT_DAY_CAP": 390000000000000
+  },
+  "wei_caps_equal": true
+}

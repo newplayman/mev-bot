@@ -1,0 +1,6 @@
+test_target_append_preserves_original_eight_ledger_lines_byte_for_byte (test_t475_byte_preservation.T475BytePreservationTests.test_target_append_preserves_original_eight_ledger_lines_byte_for_byte) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.004s
+
+OK

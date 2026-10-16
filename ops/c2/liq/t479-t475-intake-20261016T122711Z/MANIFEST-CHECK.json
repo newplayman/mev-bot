@@ -1,0 +1,76 @@
+{
+  "base": {
+    "closure_matches": true,
+    "entry_count": 93,
+    "manifest_matches_dispatch_pin": true,
+    "manifest_sha256": "af881af30606fd96d751eb4e76fb84b09b8bca8375419eeece650d90a9db0315",
+    "member_count_mismatch": 0,
+    "member_count_verified": 93,
+    "mismatches": [],
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+    "source_closure_sha256_declared": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255",
+    "source_closure_sha256_recomputed": "f76be5dfabdf35f9ff2037823283fed7795c2b90fc1f5e2059e536cae7ac4255"
+  },
+  "candidate": {
+    "closure_matches": true,
+    "entry_count": 410,
+    "manifest_matches_dispatch_pin": false,
+    "manifest_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z/SOURCE-MANIFEST-T045-FINAL.json",
+    "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+    "member_count_mismatch": 0,
+    "member_count_verified": 410,
+    "mismatches": [],
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+    "source_closure_sha256_declared": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45",
+    "source_closure_sha256_recomputed": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45"
+  },
+  "current_vs_base": {
+    "added": 317,
+    "modified": 9,
+    "removed": 0,
+    "removed_paths": [],
+    "unchanged": 84
+  },
+  "manifest_scope_result": "REJECT: observed 410-entry c56 manifest does not match dispatch 411-entry 355 manifest.",
+  "observed_utc": "2026-10-16 12:18:43 UTC",
+  "requested_dispatch_pin": {
+    "early_smoke_sha256": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+    "entry_count": 411,
+    "manifest_sha256": "355ad250d4ec03ea5c3f7ec9c5e3c2727d31056e61b526b537bc72f0ba914fe5",
+    "native_wei_sha256": "5739d37bded53051ad11e6c3c07bbcc65877c19869558abcccae48d3d136ede4"
+  },
+  "test_snapshots": [
+    {
+      "closure_sha256": "d3fd3948c73bf8bb81424e0759cf839da8dc5b9251aa4a0ac2e737afbb31d305",
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/t475-candidate-test-copy-8l7tia5z",
+      "diff_from_final_candidate": [
+        {
+          "copy1_sha256": "fa79c2dc3c0e9af7140e7fc204097f0b9b237a73c80102c49fa93bd00f86e00b",
+          "final_sha256": "30b8cab8629d44589b0b04e4239ab682b67950d4e16c3a73e49c4091dfa338f2",
+          "path": "T473-SOURCE-SHA256.txt"
+        },
+        {
+          "copy1_sha256": "e99bafa2a94a31a2c7ead05aad47551b522fde6b6e81f74b16fdd9027a5c6144",
+          "final_sha256": "0d58b1f53ef025edb630cfad315b9383c0ca0e2c155abfb7fc5ffb16e88b9cd7",
+          "path": "tests/test_t472_cost_terminal.py"
+        }
+      ],
+      "entry_count": 410,
+      "manifest_sha256": "85170609a4c3763e807beef5fab28f39863635753298c2d8082a336f72e4dbe4",
+      "member_count_mismatch": 0,
+      "member_count_verified": 410,
+      "mismatches": []
+    },
+    {
+      "closure_sha256": "b85885812df763e805f1ab66104070254700b5371e51de7a2a1c50e4011eda45",
+      "copy_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/t475-final-test-copy-brzr4qzf",
+      "diff_from_final_candidate": [],
+      "entry_count": 410,
+      "manifest_sha256": "c56f8bc871dd47eac7c77b858e55ed0d693e362d23a4f3c918b0cbb48e5e49a0",
+      "member_count_mismatch": 0,
+      "member_count_verified": 410,
+      "metadata_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/T475-FINAL-COPY-METADATA.json",
+      "mismatches": []
+    }
+  ]
+}

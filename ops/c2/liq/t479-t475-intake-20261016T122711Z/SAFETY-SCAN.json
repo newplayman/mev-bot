@@ -1,0 +1,110 @@
+{
+  "candidate_file_hits": {
+    "delete_or_replace_api": [],
+    "http_client_api": [],
+    "requests_api": [],
+    "socket_api": [
+      "gas-evidence/t266-chain-proofs/offline-verification.py",
+      "gas-evidence/t269-root-probes/root-probe.py",
+      "tests/test_early_smoke.py"
+    ],
+    "subprocess_api": [
+      "create_entrypoint.py",
+      "tests/test_early_smoke.py",
+      "tests/test_t148_qualification.py",
+      "tests/test_t197_cli_trust_root.py"
+    ],
+    "temporary_auto_cleanup": [],
+    "urllib_api": [
+      "append_not_submitted_once.py",
+      "create_entrypoint.py",
+      "early_smoke.py",
+      "gas-evidence/t269-root-probes/root-probe.py",
+      "r2_sender.py",
+      "tests/test_t036_four_fix.py",
+      "tests/test_t148_qualification.py"
+    ],
+    "wide_process_fields": [
+      "create_entrypoint.py"
+    ]
+  },
+  "candidate_manifest_member_count": 410,
+  "candidate_not_modified_by_reviewer": true,
+  "candidate_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t473-terminal-reload-fix-20261016T115027Z",
+  "changed_or_added_file_hits": {
+    "delete_or_replace_api": [],
+    "http_client_api": [],
+    "requests_api": [],
+    "socket_api": [
+      "tests/test_early_smoke.py"
+    ],
+    "subprocess_api": [
+      "tests/test_early_smoke.py"
+    ],
+    "temporary_auto_cleanup": [],
+    "urllib_api": [
+      "early_smoke.py"
+    ],
+    "wide_process_fields": []
+  },
+  "delete_replace_api_findings": [],
+  "in_place_generator_note": {
+    "finding": "Candidate generator calls Path.write_text on existing config/template/manifest paths if run in-place. Reviewer did not execute it.",
+    "lines": "28-37, 63-71, 93",
+    "path": "freeze_manifest.py"
+  },
+  "network_api_reference_paths": {
+    "http_client_api": [],
+    "requests_api": [],
+    "socket_api": [
+      "gas-evidence/t266-chain-proofs/offline-verification.py",
+      "gas-evidence/t269-root-probes/root-probe.py",
+      "tests/test_early_smoke.py"
+    ],
+    "subprocess_api": [
+      "create_entrypoint.py",
+      "tests/test_early_smoke.py",
+      "tests/test_t148_qualification.py",
+      "tests/test_t197_cli_trust_root.py"
+    ],
+    "urllib_api": [
+      "append_not_submitted_once.py",
+      "create_entrypoint.py",
+      "early_smoke.py",
+      "gas-evidence/t269-root-probes/root-probe.py",
+      "r2_sender.py",
+      "tests/test_t036_four_fix.py",
+      "tests/test_t148_qualification.py"
+    ]
+  },
+  "network_execution": {
+    "external_connections_attempted_by_reviewer": 0,
+    "network_guard": "sitecustomize.py in retained final copy denied socket, urllib/http, subprocess.Popen, os.system; replay reported network_used=false."
+  },
+  "observed_utc": "2026-10-16 12:18:43 UTC",
+  "production_boundary": {
+    "production_ledger_read_or_write": false,
+    "production_lock_used": false,
+    "production_rpc_or_feed": false,
+    "real_key_read": false,
+    "real_signature_or_send": false,
+    "signed_raw_material_retained": false
+  },
+  "static_scan_patterns": {
+    "delete_or_replace_api": "\\bos\\.(?:remove|unlink|replace)\\b|\\bshutil\\.rmtree\\b|\\.unlink\\s*\\(",
+    "http_client_api": "\\bHTTPConnection\\b|\\bHTTPSConnection\\b",
+    "requests_api": "\\brequests\\.",
+    "socket_api": "\\bsocket\\.",
+    "subprocess_api": "\\bsubprocess\\.",
+    "temporary_auto_cleanup": "\\bTemporaryDirectory\\b",
+    "urllib_api": "\\burllib\\.",
+    "wide_process_fields": "\\b(?:cmdline|environ)\\b|/proc/[^\\s\"\\']+/cmdline|\\bps\\s+(?:aux|-ef)\\b"
+  },
+  "temporary_cleanup_findings": {
+    "TemporaryDirectory_reference_paths": [],
+    "final_candidate_tests_have_no_TemporaryDirectory_reference": true
+  },
+  "wide_process_field_findings": [
+    "create_entrypoint.py"
+  ]
+}

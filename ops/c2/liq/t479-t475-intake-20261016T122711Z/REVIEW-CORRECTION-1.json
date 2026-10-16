@@ -1,0 +1,29 @@
+{
+  "actual_replay_cost": {
+    "cost_wei": 9374976000000,
+    "gas_limit": 156000,
+    "matches_product": true,
+    "max_fee_per_gas_wei": 60096000,
+    "reserved_minus_actual_wei": 79560000000,
+    "source_trace_field": "final_transaction_cost_wei"
+  },
+  "applies_to": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-t475-20261016T120420Z/review.json",
+  "authorized_ledger_reservation": {
+    "reserve_wei": 9454536000000,
+    "rid": "rh-smoke-26553611c0af462da7698afc7af0ae60",
+    "source_line": 28,
+    "source_path": "native_wei.py",
+    "source_sha256": "6e4917aca47ab214f6b915c5abb1c5c9317603233f4c2010ce90f08b3f8803bb"
+  },
+  "clarification": "The raw replay trace field named reserve_wei was copied into review.json as a trace field without distinguishing it from the authorized ledger reservation. It is the post-gate trace alias for final transaction cost, not the pre-append ledger reservation.",
+  "no_signed_raw_material_included": true,
+  "observed_utc": "2026-10-16 12:20 UTC",
+  "review_sha256": "2d872af7691aab4059f5a7a1736af5279c68e3b8b9ef709e3a4936957fc6de7c",
+  "schema": "t475-review-correction/v1",
+  "trace_field": {
+    "meaning": "tests/test_t464_live_rpc42_replay.py:90 reads result[\"gas\"][\"cost_cap_wei\"] after final-sign gate; early_smoke.py:496 updates that field to final_cost; tests/test_t464_live_rpc42_replay.py:104 asserts it equals actual transaction cost.",
+    "path": "gas_review.replay_safe_facts.reserve_wei",
+    "value_wei": 9374976000000
+  },
+  "verdict_impact": "No change to REJECT. The authorized reservation and the replay actual cost remain separate values; actual ledger fee for not_submitted is 0."
+}
