@@ -1,0 +1,26 @@
+[
+  {
+    "bytes": 3576765,
+    "local": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/carry/AMD-accounting-asof-T569.jsonl",
+    "remote": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/accounting.jsonl",
+    "sha256": "119b80e350fd55aefe0518062ba069f0a94f5aa0041b3e30d511c700791a0c4a"
+  },
+  {
+    "bytes": 76613,
+    "local": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-cd0-results-partial-T569.jsonl",
+    "remote": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/out/cd0_results.jsonl",
+    "sha256": "67f756f9d871ba4161fbe7b1c9641f1cc997b3822a35726ad26669007ae94f2b"
+  },
+  {
+    "bytes": 80953,
+    "local": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-joined-results-partial-T569.jsonl",
+    "remote": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/out/results.jsonl",
+    "sha256": "bc5986f7656251767b86a27ff5cc89b8bb054fb969f83ba69c6999cb2047099c"
+  },
+  {
+    "bytes": 8276,
+    "local": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-checkpoint-asof-T569.jsonl",
+    "remote": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/out/checkpoint.jsonl",
+    "sha256": "2dc850aff78e2b3da9a4ee6f7c5f3da03766822ad6573595444e6b468b2fa6f1"
+  }
+]

@@ -1,0 +1,7 @@
+[ESCALATE] T577 T566与T569交件原报告保全，均不作为完整首轮放行。
+
+证据 ops/c2/liq/t577-t566-t569-component-intake-20261016T190536Z，8份原件逐字副本+SHA。T566 final manifest c8ba30c1/候选566源是作者自检，原99tests仅组件；自造producer的三引用缺项不成立，按T1K改为T579 sol/high从真实NODESTATE+封闭9字段+四冻输入构建sender内部intent/税，真实gas取最终shape estimateGas，不改producer协议。尚未整链独审/A审/实机readonly。
+
+T569 execution实际28204 exit0，但后台controller35435/runner1856303原批rc1；原14行成功只CD0诊断。根抽130：final98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b/minProfit14373384492287，cd0219f0504424dc63b63567c44d0a0aa66a8c793276ad0ab32ea1c5e737c9a0e8b/minProfit1；原code eth_call data=cd0_hex且success不要求final字节。已明确不计C3原始调用成功；0原final可验门，不伪改原报告。固定20/原carry/门14of20不变，T578已原作者补final only，不重采/重放/cd0模拟。
+
+T569作者自报一次SSH参数错误致宽ps列表输出，未查args/environ/key；仍违反禁宽ps，应记事件并在验脚本排除。生产无资金动作。

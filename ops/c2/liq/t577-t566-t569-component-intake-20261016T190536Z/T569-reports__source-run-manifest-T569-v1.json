@@ -1,0 +1,222 @@
+{
+  "captured_utc": "2026-10-16T18:53:56.102782Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t569-fixed20-sim-start-path-only-20261016T184234Z",
+  "logs": {
+    "amd-preflight-v3.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "amd-preflight-v3.stderr": {
+      "bytes": 107,
+      "sha256": "721c849902cc73800fbc4ec74b4b1964d81b37f80dea277ea63fc54b8ffe482e"
+    },
+    "amd-preflight-v3.stdout": {
+      "bytes": 1124,
+      "sha256": "b12d96831b4446388bafe61956a89012f10cebc6875e27251b31d088ec3c8eeb"
+    },
+    "amd-sim-v3.rc": {
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "controller-v3.rc": {
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "controller-v3.stderr": {
+      "bytes": 1297,
+      "sha256": "9f19394322942c9043b0065521444750bb892fdec3c890ab311f9b322c8fc4a6"
+    },
+    "controller-v3.stdout": {
+      "bytes": 81119,
+      "sha256": "c46f123d75ce88720d6d59059e4c4f5a87a5be66a0b49f7c731619cbf94988e3"
+    },
+    "evidence-audit-v1.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "evidence-audit-v1.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "evidence-audit-v1.stdout": {
+      "bytes": 228,
+      "sha256": "fed213ad829b544b198b7991f6aa6e5c9cef435800577d73743911739454fe2e"
+    },
+    "offline-driver-v2.rc": {
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    "offline-driver-v2.stderr": {
+      "bytes": 2278,
+      "sha256": "09c8e2b502a2ac0480f658432081c4037be032ec5fcd896932ef3a6890821fec"
+    },
+    "offline-driver-v2.stdout": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "offline-driver-v3.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "offline-driver-v3.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "offline-driver-v3.stdout": {
+      "bytes": 455,
+      "sha256": "fcdf75bda3aa3921226af3c4b89c40e0d8434b16693e6d64b45d1895f5881736"
+    },
+    "remote-stage-v3.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "remote-stage-v3.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "remote-stage-v3.stdout": {
+      "bytes": 313,
+      "sha256": "977cd9119e7a9c928ade1fc0235e770855c2881b84e9780c3869be128808b7cc"
+    },
+    "start-v3.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "start-v3.stdout": {
+      "bytes": 321,
+      "sha256": "82c53fa2664857a8450a9a392ffb26abbed4aa3558c02849fa6cd65f2ef72526"
+    },
+    "watcher-v3.rc": {
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    "watcher-v3.stderr": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "watcher-v3.stdout": {
+      "bytes": 55,
+      "sha256": "55c1820164bb22802b60c71db16d72c7444cbce95c67cf357741b4aa1b4df165"
+    }
+  },
+  "official_inputs": {
+    "POPULATION.jsonl": {
+      "bytes": 35651,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/official/POPULATION.jsonl",
+      "sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561"
+    },
+    "SOURCE-MANIFEST.json": {
+      "bytes": 9109,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/official/SOURCE-MANIFEST.json",
+      "sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57"
+    },
+    "TARGETS.jsonl": {
+      "bytes": 32392,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/official/TARGETS.jsonl",
+      "sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33"
+    },
+    "replay_results.jsonl": {
+      "bytes": 81730,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/official/replay_results.jsonl",
+      "sha256": "9d72ada20604869c88bf6845817bf1ca68a099993d534ed41ea86794205f921a"
+    }
+  },
+  "outputs": {
+    "AMD-accounting-asof-T569.jsonl": {
+      "bytes": 3576765,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/carry/AMD-accounting-asof-T569.jsonl",
+      "sha256": "119b80e350fd55aefe0518062ba069f0a94f5aa0041b3e30d511c700791a0c4a"
+    },
+    "AMD-cd0-results-partial-T569.jsonl": {
+      "bytes": 76613,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-cd0-results-partial-T569.jsonl",
+      "sha256": "67f756f9d871ba4161fbe7b1c9641f1cc997b3822a35726ad26669007ae94f2b"
+    },
+    "AMD-checkpoint-asof-T569.jsonl": {
+      "bytes": 8276,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-checkpoint-asof-T569.jsonl",
+      "sha256": "2dc850aff78e2b3da9a4ee6f7c5f3da03766822ad6573595444e6b468b2fa6f1"
+    },
+    "AMD-joined-results-partial-T569.jsonl": {
+      "bytes": 80953,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-joined-results-partial-T569.jsonl",
+      "sha256": "bc5986f7656251767b86a27ff5cc89b8bb054fb969f83ba69c6999cb2047099c"
+    }
+  },
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z",
+  "scope_notes": {
+    "frozen_population_not_changed": true,
+    "health_config_runtime_shim": "T549 guard constants only: HEALTH_TIMEOUT_SECONDS=900, PAUSE_SECONDS=60, REFERENCE_MAX_AGE_SECONDS=30",
+    "no_production_actions": true,
+    "no_realized_profit_claim": true,
+    "no_repeat_job_started_after_rc1": true,
+    "original_T555_simulator_unchanged": true,
+    "replay_not_rerun": true
+  },
+  "source_files": {
+    "bridge_local": {
+      "bytes": 30699,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t526_original_bridge.py",
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    "bridge_remote": {
+      "path": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/bridge.py",
+      "remote_sha_verified": true,
+      "sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9"
+    },
+    "controller_local": {
+      "bytes": 6737,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/controller/controller_t569_v3.py",
+      "sha256": "9df481fda59a16b945f7b25be4b76475c9df6dd096af04726e79f1c86f5fe658"
+    },
+    "health_guard_local": {
+      "bytes": 7069,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t549_head_guard.py",
+      "sha256": "4b67c0a6cfaa936cf2fcfd50a8a6065c864151050a77b3a1b2badc6ec4534a9a"
+    },
+    "health_guard_remote": {
+      "path": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/t569_frozen_t549_head_guard.py",
+      "remote_sha_verified": true,
+      "sha256": "4b67c0a6cfaa936cf2fcfd50a8a6065c864151050a77b3a1b2badc6ec4534a9a"
+    },
+    "offline_test_local": {
+      "bytes": 6870,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/tests/test_t569_sim_driver_offline_v3.py",
+      "sha256": "07452a25f90395ebd205b47a926d04bc2902a9e60bcc3eb46f092e9e3c879c25"
+    },
+    "sim_only_runner_local": {
+      "bytes": 7287,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/scripts/t569_sim_only_v3.py",
+      "sha256": "c700768ceed0b24a58e770c6daab33a9cc9f5617f801dff23692e075d0c8d2ab"
+    },
+    "sim_only_runner_remote": {
+      "path": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/t569_sim_only_v3.py",
+      "remote_sha_verified": true,
+      "sha256": "c700768ceed0b24a58e770c6daab33a9cc9f5617f801dff23692e075d0c8d2ab"
+    },
+    "simulator_local": {
+      "bytes": 37333,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/posthoc_batch_t555_v2.py",
+      "sha256": "663fa7bfe81cc69b54cf844f6fc3cc3fab642c96d2c7d1315d0aba8ea142b255"
+    },
+    "simulator_remote": {
+      "path": "/data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/scripts/posthoc_batch_t555.py",
+      "remote_sha_verified": true,
+      "sha256": "663fa7bfe81cc69b54cf844f6fc3cc3fab642c96d2c7d1315d0aba8ea142b255"
+    },
+    "starter_local": {
+      "bytes": 1815,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/controller/start_t569_v3.py",
+      "sha256": "8599d35ff32febeb4a6052e07d3c2b4fb08bbb9d7ff28f418517a7048f2b5e98"
+    },
+    "watcher_local": {
+      "bytes": 2290,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/controller/watch_t569_v3.py",
+      "sha256": "afe79daaa47953c1134505679356083dda62caff11994a289edc3adb63ed89df"
+    }
+  },
+  "spec_sha256": "48f7f2854cc243a678ac29bd25c47598f5e17b0ae6ad8d712b154840cc8851fd",
+  "status_snapshot_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/reports/STATUS-T569-20261016T185356Z.json",
+  "status_snapshot_sha256": "3bfc2a720eeede01f48225abb54047e6bbd0ea6f9c4762cd68abc5d50c57e95d",
+  "task": "T569"
+}

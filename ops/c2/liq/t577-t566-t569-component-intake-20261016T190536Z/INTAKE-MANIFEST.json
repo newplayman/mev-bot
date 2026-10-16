@@ -1,0 +1,50 @@
+[
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t566-20261016T183151Z/REPORT-T566.md",
+    "copy": "T566-REPORT-T566.md",
+    "sha256": "edd5ce5ebf23580c7add811dfce51f874c4a4fec18055c25e1d507a3e62d5e28",
+    "bytes": 5164
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t566-20261016T183151Z/LIMITATIONS-T566.md",
+    "copy": "T566-LIMITATIONS-T566.md",
+    "sha256": "e3d84caeff8891196c2418d9d1684e4c3e8dafb90d8d12a89f34a9f2f4a499dc",
+    "bytes": 2601
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t566-20261016T183151Z/SOURCE-MANIFEST-T566-final.json",
+    "copy": "T566-SOURCE-MANIFEST-T566-final.json",
+    "sha256": "c8ba30c1ddbb0da222fe799215267aae5a46ec2075a4a6d88306c20246711a6c",
+    "bytes": 148432
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t566-20261016T183151Z/CALL-GRAPH-T566-final.md",
+    "copy": "T566-CALL-GRAPH-T566-final.md",
+    "sha256": "8d75b92b1f5081b2c171ad504e0436077a2dbf7f6fb2624aaf4ab8c90378bbe3",
+    "bytes": 3581
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/reports/REPORT-T569.md",
+    "copy": "T569-reports__REPORT-T569.md",
+    "sha256": "2616695d8fe2770b23153eed601ecf3ba7d45ba25254cf0dd2a767c9e9f12049",
+    "bytes": 6505
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/reports/STATUS-T569-20261016T185356Z.json",
+    "copy": "T569-reports__STATUS-T569-20261016T185356Z.json",
+    "sha256": "3bfc2a720eeede01f48225abb54047e6bbd0ea6f9c4762cd68abc5d50c57e95d",
+    "bytes": 2109
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/reports/source-run-manifest-T569-v1.json",
+    "copy": "T569-reports__source-run-manifest-T569-v1.json",
+    "sha256": "50dd146a7858454b5b5860bb50e5524ac9ad11aef67182dbd2b01cad7034c9a9",
+    "bytes": 10869
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/reports/copied-outputs-manifest.json",
+    "copy": "T569-reports__copied-outputs-manifest.json",
+    "sha256": "4f1e01f78933c97a4b87eb209aa020ef49d1fca5adf72fcc79a13c75d880bdd2",
+    "bytes": 1595
+  }
+]

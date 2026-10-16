@@ -1,0 +1,12 @@
+{
+  "source_line": 130,
+  "original_final_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+  "original_min_profit_wei": "14373384492287",
+  "cd0_sha256": "219f0504424dc63b63567c44d0a0aa66a8c793276ad0ab32ea1c5e737c9a0e8b",
+  "cd0_min_profit_wei": 1,
+  "original_record_claim": "BOUND_AND_ETH_CALL_SUCCESS",
+  "root_verdict": "CD0_DIAGNOSTIC_ONLY_NOT_ORIGINAL_CALL_SUCCESS",
+  "evidence_source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/out/AMD-joined-results-partial-T569.jsonl",
+  "matching_code": "T555 posthoc_batch_t555_v2.py:480-481 data=cd0_hex; :576 call_success only tests status",
+  "new_gate_requirement": "原final calldata原minProfit在原N末态eth_call；>=14/20不变，不要求全成功/整批rc0"
+}

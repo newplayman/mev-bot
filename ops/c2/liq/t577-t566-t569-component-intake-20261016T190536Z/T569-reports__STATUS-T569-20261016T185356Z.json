@@ -1,0 +1,62 @@
+{
+  "accounting_sha256": "119b80e350fd55aefe0518062ba069f0a94f5aa0041b3e30d511c700791a0c4a",
+  "budget_cap": {
+    "logical": 25000,
+    "payload_bytes": 268435456,
+    "single_response_bytes": 16777216
+  },
+  "budget_end": {
+    "logical": 6128,
+    "payload_bytes": 3448722,
+    "raw_seq": 5505
+  },
+  "budget_start": {
+    "logical": 5932,
+    "payload_bytes": 2652183,
+    "raw_seq": 5309
+  },
+  "captured_utc": "2026-10-16T18:53:56.102782Z",
+  "controller_rc": 1,
+  "eth_call_success": 14,
+  "exact_replay_bound": 20,
+  "exit_reason": "FileNotFoundError: missing /data2/liq-t555-posthoc-ohio-head-route-20261016T173851Z/checkpoint/ while writing first14-milestone.json",
+  "full_20_completion": false,
+  "local_notification_rows": 2,
+  "new_logical": 196,
+  "new_method_counts": {
+    "eth_blockNumber": 56,
+    "eth_call": 14,
+    "eth_chainId": 28,
+    "eth_getBlockByNumber": 42,
+    "eth_getCode": 14,
+    "eth_simulateV1": 14,
+    "eth_syncing": 28
+  },
+  "new_payload_bytes": 796539,
+  "new_raw_requests": 196,
+  "new_raw_responses": 196,
+  "pids": {
+    "amd_sim_runner": 1856303,
+    "mac_controller": 35435,
+    "mac_passive_watcher": 35436
+  },
+  "population_rows": 20,
+  "remaining_rows": "6 not attempted",
+  "resource_limits": {
+    "nice": 10,
+    "rlimit_as": 4294967296,
+    "systemd_memory_max": 4294967296
+  },
+  "simulated_rows": 14,
+  "simulation_event_found": 14,
+  "simulation_job_exit_code": 1,
+  "source_population_sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+  "source_replay_sha256": "9d72ada20604869c88bf6845817bf1ca68a099993d534ed41ea86794205f921a",
+  "source_targets_sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+  "summary_json_written": false,
+  "task": "T569",
+  "threshold_14_of_20_reached": true,
+  "unit": "t569-fixed20-sim-start-path-only-20261016T184234Z-v3.scope",
+  "unit_state": "inactive/dead",
+  "watcher_notifications": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z/controller/notifications-v3.jsonl"
+}
