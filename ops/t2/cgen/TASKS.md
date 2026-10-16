@@ -469,3 +469,9 @@
 - T291 [PARTIAL-MATRIX-ACCEPT-SAMPLES-WINDOW-REJECT] / T294 [ESCALATE-TIER2] 2026-10-16T02:13:47.143751+00:00 87516实458s，30/25/12/12/59矩阵实核；两原raw解码数字错/请求上界拒；T295同材料作者任务档2/model=gpt-6-luna/effort=xhigh/第1次，非第三B/C审，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t295-epoch-round-tier2-07xi5h2o，实际PID后记。
 
 - T295 [IN-PROGRESS-TIER2-ATTEMPT1] 2026-10-16T02:14:44.995316+00:00 实际97629/retained15926/1200s，model=gpt-6-luna effort=xhigh头实核；exit_code/status兼容双wake；0业务改/网络/生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t295-epoch-round-tier2-07xi5h2o。
+
+- T296 [ESCALATE-TWO-B-ROUNDS-CLOSED] 2026-10-16T02:22:09.536806+00:00 T293实823s；23tests保留。root纠导入来源/摘要newline，新唯一路径实际3层拒/closed_state10拒；只synthetic局部链非fullpath，6差异非6全实跑。建议gen bridge A/保t2严格consumer，5行裁题+scope草案已备，未派未写码；0RPC。
+
+- T297 [DONE-CORRECTED-SAMPLES-COST-PROPOSAL] 2026-10-16T02:25:58.783743+00:00 T295实379s/exit0/4raw绑定+AST成本24/480/$.000144核同；仅提案/当前header仍阻，0新RPC。纠正T294误称嵌入字节错(实际四条同raw)。T296一级裁A+原sonnet fix4在途75min，本线不派；T298生产接线只读SPEC备好待实际PID。
+
+- T298 [IN-PROGRESS-READONLY-WIRING] 2026-10-16T02:26:57.831313+00:00 实9411/retained29275/1200s双wake，model=gemini-3.8-flash effort=high/首轮；新机固定路径/精确PID只读，SSH≤4/远端≤60s，0RPC/key/生产写，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t298-prod-wiring-readonly-4bzjkq8i。fix4原sonnet由一级持有，本线不重复派。

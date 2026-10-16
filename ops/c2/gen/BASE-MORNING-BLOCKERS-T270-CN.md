@@ -59,3 +59,7 @@ T290（01:56Z实核）：新机HB age42041.5s/cursor52642151/gaps9；U26D599177�
 T292：T289部分保留23局部测试/23源清单；首轮书面角色/未来时间戳与“schema值不同”概括已拒。T293末轮非作者补真实gen→S0→sender合同trace及实际audit driver，当前不可按别名映射直接写钱码或部署，正式发布/实时输入/全路径仍闭。T288只计划未落五产物，T291同任务第二质量轮已派，缺证仍UNKNOWN。
 
 T294：T291矩阵268/268字段核同，独立计30市场/25oracle/12proxy/12aggregator/59非零feed出现；四抽样2条伪错数字拒。两轮agy未全过，T295按v3升luna xhigh作者材料首轮修正确raw样本与补证上界；不第三轮B独审。原请求草案不可执行，当前epoch/round/新鲜源仍UNKNOWN，不因此开LIVE或抓RPC。
+
+T296：t2两轮B独审按实际部分收口，不第三派。23局部tests保留，root固定模块来源后真实finalize→template→candidate到严格consumer被schema/block/source三层拒；完整合同不兼容尚未修。六静态差异不是六个全量实跑，trace synthetic局部非完整预飞。A gen真证据bridge范围待一级裁，不碰t2/生产/资金。
+
+T297/298：T295四corrected raw样本与24call/480CU/$0.000144本地模型预算提案已根验，未获窗口执行许可、双源L头仍UNKNOWN。T294误称嵌入原JSON字节也错已撤回，实际只两decoded数值错。一级T296已裁A由原sonnet fix4接完整真实证据桥，gen三业务三测试，c2不重复派；T298独立只读补生产启动脚本/保护路径manifest，未启动任何新生产进程。

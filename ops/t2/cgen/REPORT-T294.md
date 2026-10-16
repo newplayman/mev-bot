@@ -7,3 +7,5 @@
 - 同任务两agy质量未全过，按v3 T295档2/model gpt-6-luna/effort xhigh/第1次，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t295-epoch-round-tier2-07xi5h2o；只修原证据材料/明确24call可选子窗最大480CU/$0.000144预算提案/未补资格，业务0改，无窗口执行许可。实际PID随后记。T293末轮B审继续，未第三轮派审。
 
 实际升档：T295 PID97629/retained15926，20min硬截止/兼容schema双通知，非待派。
+
+T297事实纠正：原四条嵌入response JSON字节均与真实raw同，仅两decoded数值错；撤回上文“内嵌response字符串也错”，不得据此称raw字节造假。根直接原字节对照见T297。
