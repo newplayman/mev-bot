@@ -515,3 +515,9 @@
 - T313 [PRIMARY-CONDITIONAL-ACCEPT] 2026-10-16T05:09:00.941185+00:00 V2 launcher0fb2c054目标help0；A/C准、B常驻GraphQL首错停护栏由T315准备。尚0paid/未改cursor/gap/未启动服务；起跑重读账。
 
 - T318 [ESCALATE-SCOPE-STOP] 2026-10-16T05:11:32.244567+00:00 T314作者2轮仍未接；root机械driver导入修后1真实capture/双API拒，closed-state构造/tx先验循环。只请求新非签名helper范围A，不第三派/不改生产/0RPC。
+
+- T319 [IN-PROGRESS] T319 常驻GraphQL看门狗+起跑工具第二次luna xhigh  T315执行器48742实际在轮询自身PID/OUT，未交START/WATCH；root只终止该本线owned worker，未碰生产。失败原证ROOT-INTERRUPT/control/worker.stdout保留。T319明确三级直接写码、不自派不等自身，复用隔离WT，PID52913/retained50357/600s/部署例外codex gpt-6-luna effort xhigh/同任务第2次；launcher打印attempt1为旧模板字面量，真实档次数以本报告为2。 0真实RPC/paid/服务启停；工具先离线三反例再root核验。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t319-start-tools-luna-r2-ksqwklsj。若再次不达标按v3交一级，不自动第3派。 2026-10-16T05:12:52.441014+00:00 
+
+- T320 [DONE] T320 起跑前只读新账重核  05:12:41Z SSH exit0，精确PID仅S03696337活，旧observer/continuous已知PID全gone。账本SHA201aa18a…/seq1389/anchor821实同，冻结_read_ledger重算今日0CU/$0、累计/月$0.005250，估余$9.994750，原cursor c6cfa260…/52642151、gaps4202749f…/9不变。未读钱包或RPC凭据/0RPC/未改生产。原件/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t320-prestart-ledger-fresh-yl3muvz1。一级最新运维口径：HB>30/GraphQL首错4xx429CF/预算或8线/paused仍发包/进程异常停；不用HB外推head_age>6；lag仅实paid抽样，>150持续5min报不停，S1独立3/6/30仍off。  2026-10-16T05:15:44.233944+00:00
+
+- T321 [IN-PROGRESS] T321 T318裁A无tx证据helper  一级05:25裁A已核；T310/T314同任务agy作者2次未达，v3档2 codex gpt-6-luna effort xhigh第1次，实际PID56452/retained14210/1200s/双wake。隔离WT d5b10f3f；仅candidates≤80业务行抽无tx组装/预封，loop累计≤35；最终附tx/hash后seal必须同输入对旧builder逐字golden相等。provider/paid/s0_pipeline/两consumer/continuous不动；context reader全部真实来源未齐仍UNKNOWN。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t321-no-tx-evidence-tier2-48a789jd。0RPC/生产，未派第三次agy。  2026-10-16T05:15:44.233944+00:00
