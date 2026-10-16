@@ -1,0 +1,1 @@
+env -u T653_FIXTURE_ROOT T655_SOCKET_GUARD_LOG=<OUT>/evidence/local-preflight/socket-guard.json PYTHONPATH=<TMPDIR>/socket-guard /usr/bin/python3 -B <TMPDIR>/preflight-unpack/package/remaining5_reader.py --preflight

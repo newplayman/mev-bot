@@ -1,0 +1,30 @@
+T655 EXACT COMMANDS — DRAFT_NOT_APPROVED — NOT EXECUTED
+Fixed paths:
+  STAGING_ROOT=/data2/liq-t640-prepared-20261016T225217Z
+  APPROVAL_PATH=/data2/liq-research-scope/approvals/T640-execution-approval.json
+  NEW_OUTPUT=/data2/liq-t640-source143-custom-trace-20261016T225217Z
+  shared carry/lock unchanged: /data2/liq-research-scope/carry.jsonl and carry.lock
+
+1) TRANSPORT (BLOCKED pending separately reviewed T628 receiver adaptation)
+   Candidate SSH prefix: /usr/bin/ssh -T -o BatchMode=yes -o ConnectionAttempts=1 -o ConnectTimeout=10 d3-111-claude
+   stdin: package.tar.gz (62310 bytes, SHA256 225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6)
+   No executable receiver command supplied: T628 receiver is hardcoded to another package, hash, size and destination. Do not use unchanged.
+
+2) STAGE (BLOCKED pending helper delta review)
+   Candidate only: /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/stage_payload.py --stage-reviewed-tar /data2/liq-t640-prepared-20261016T225217Z/package.tar.gz
+   Existing T628 helper is hardcoded to a T622 allowlist/destination. Any adapted stage must verify archive and all regular members before filesystem change, refuse existing destination, then create 0700 root and O_EXCL/NOFOLLOW 0600 files. No new remote executor was written.
+
+3) DEFAULT PREFLIGHT (future AMD argv; not executed)
+   cwd: /data2/liq-t640-prepared-20261016T225217Z
+   env -u T653_FIXTURE_ROOT /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py --preflight
+   Software offline preflight only; not AMD preflight or production-ready evidence.
+
+4) APPROVAL PLACE
+   No command in this task. Future issuance/creation belongs to root-level T1 after review. Fixed path: /data2/liq-research-scope/approvals/T640-execution-approval.json. SHA token: T1_APPROVAL_SHA256_PENDING_NOT_A_SHA (intentionally invalid).
+
+5) RUN (draft only; do not execute)
+   cwd: /data2/liq-t640-prepared-20261016T225217Z
+   env -u T653_FIXTURE_ROOT /usr/bin/python3 -B /data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py --run --approval-sha256 T1_APPROVAL_SHA256_PENDING_NOT_A_SHA
+
+Sequence gate: root independent source review + package/argv review; separate root review of 0RPC transport/stage; only later bind actual contract and externally issued approval file SHA for remaining five execution review.
+Remote existence is UNKNOWN; future 0RPC precheck must refuse existing stage/output/approval paths. No SSH, RPC, staging, approval creation, or --run performed.

@@ -1,0 +1,18 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-B",
+    "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/tmp/preflight-unpack/package/remaining5_reader.py",
+    "--preflight"
+  ],
+  "cwd": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/tmp/preflight-unpack/package",
+  "environment": {
+    "PYTHONPATH": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/tmp/socket-guard",
+    "T653_FIXTURE_ROOT": "explicitly removed",
+    "T655_SOCKET_GUARD_LOG": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/evidence/local-preflight/socket-guard.json"
+  },
+  "rc": 0,
+  "schema": "T655_LOCAL_PREFLIGHT_COMMAND/v1",
+  "stderr": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/evidence/local-preflight/stderr.txt",
+  "stdout": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/evidence/local-preflight/stdout.json"
+}

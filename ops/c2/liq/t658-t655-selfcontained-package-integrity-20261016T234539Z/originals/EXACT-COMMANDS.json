@@ -1,0 +1,116 @@
+{
+  "approval_state": {
+    "approval_sha256": "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA",
+    "approved": false,
+    "approved_true_created": false
+  },
+  "execution_performed": false,
+  "fixed_paths": {
+    "APPROVAL_PATH": "/data2/liq-research-scope/approvals/T640-execution-approval.json",
+    "NEW_OUTPUT": "/data2/liq-t640-source143-custom-trace-20261016T225217Z",
+    "SHARED_CARRY": "/data2/liq-research-scope/carry.jsonl",
+    "SHARED_LOCK": "/data2/liq-research-scope/carry.lock",
+    "STAGING_ROOT": "/data2/liq-t640-prepared-20261016T225217Z"
+  },
+  "next_order": [
+    "root independent source review and package/argv review",
+    "separate root review of 0RPC transport/stage",
+    "only later bind exact actual contract and externally issued approval-file SHA for remaining five execution review"
+  ],
+  "references": {
+    "T628_stage_payload.py": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t628-t624-user-manager-only-final-20261016T215128Z/evidence/stage_payload.py",
+      "sha256": "e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3"
+    },
+    "T628_transport_stdin.py": {
+      "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t628-t624-user-manager-only-final-20261016T215128Z/evidence/transport_stdin.py",
+      "sha256": "06ef7a1f72045c23f16ac108a14c172fc4239d9469f8e5218dfc6fcc8bfd8e27"
+    }
+  },
+  "remote_existence": "UNKNOWN; future 0RPC precheck must refuse any existing STAGING_ROOT, NEW_OUTPUT, or approval target collision; no empty-path claim is made.",
+  "schema": "T655_EXACT_COMMANDS_DRAFT/v1",
+  "sequence": [
+    {
+      "cwd": "local shell",
+      "name": "transport",
+      "note": "No SSH used. T628 transport_stdin.py and inline receiver are hardcoded to T622 member set, archive SHA/size and destination; do not invoke unchanged. Adapted receiver must verify archive bytes/SHA and regular allowlisted members before any filesystem change.",
+      "ssh_candidate_argv": [
+        "/usr/bin/ssh",
+        "-T",
+        "-o",
+        "BatchMode=yes",
+        "-o",
+        "ConnectionAttempts=1",
+        "-o",
+        "ConnectTimeout=10",
+        "d3-111-claude",
+        "<T628_RECEIVER_ADAPTATION_REQUIRED>"
+      ],
+      "status": "DRAFT_BLOCKED_RECEIVER_DELTA_REVIEW",
+      "stdin_bytes": 62310,
+      "stdin_file": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/evidence/package.tar.gz",
+      "stdin_sha256": "225dae434056f3a1533f8218184b5ece97e257a78946e2dd9d87b3f1947e76d6",
+      "step": 1
+    },
+    {
+      "candidate_argv": [
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/stage_payload.py",
+        "--stage-reviewed-tar",
+        "/data2/liq-t640-prepared-20261016T225217Z/package.tar.gz"
+      ],
+      "cwd": "remote d3-111-claude shell",
+      "destination": "/data2/liq-t640-prepared-20261016T225217Z",
+      "name": "stage",
+      "note": "Candidate only. T628 stage_payload.py SHA e6211c9a323aae7fe7b7bee3459f505b60cf9b46f923012232651735c7f621d3 has T622-specific allowlist and destination. Minimal delta for separate review: exact T655 package member allowlist+SHA/bytes (29 tar members including package manifest), fixed T640 STAGING_ROOT, refuse existing destination, verify regular/non-link members and hash before mkdir/write, then mkdir 0700 and O_EXCL/NOFOLLOW 0600 member creation. No replacement helper authored this turn.",
+      "status": "DRAFT_BLOCKED_STAGE_DELTA_REVIEW",
+      "step": 2
+    },
+    {
+      "argv": [
+        "env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+        "--preflight"
+      ],
+      "cwd": "/data2/liq-t640-prepared-20261016T225217Z",
+      "name": "default_preflight",
+      "note": "Future AMD command only after stage accepted. No Mac /Volumes dependency. This is software offline preflight, not AMD preflight/production ready.",
+      "status": "DRAFT_NOT_APPROVED",
+      "step": 3
+    },
+    {
+      "command": null,
+      "cwd": "none",
+      "external_sha_placeholder": "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA",
+      "fixed_path": "/data2/liq-research-scope/approvals/T640-execution-approval.json",
+      "name": "approval_place",
+      "note": "Future creation/issuance is outside this preparation. No approved=true, no fabricated T1 license, no valid SHA placeholder.",
+      "status": "NOT_IN_THIS_TASK_ROOT_LEVEL_T1_REQUIRED",
+      "step": 4
+    },
+    {
+      "argv": [
+        "env",
+        "-u",
+        "T653_FIXTURE_ROOT",
+        "/usr/bin/python3",
+        "-B",
+        "/data2/liq-t640-prepared-20261016T225217Z/remaining5_reader.py",
+        "--run",
+        "--approval-sha256",
+        "T1_APPROVAL_SHA256_PENDING_NOT_A_SHA"
+      ],
+      "cwd": "/data2/liq-t640-prepared-20261016T225217Z",
+      "name": "run",
+      "note": "Do not run. Only after independent root review passes, argv/package review, separate 0RPC transport/stage review, future T1 approval creation, and subsequent exact approval SHA binding/review. T653 source and changed 6313 request remain pending root approval.",
+      "status": "DRAFT_NOT_APPROVED_NOT_EXECUTED",
+      "step": 5
+    }
+  ],
+  "state": "DRAFT_NOT_APPROVED"
+}

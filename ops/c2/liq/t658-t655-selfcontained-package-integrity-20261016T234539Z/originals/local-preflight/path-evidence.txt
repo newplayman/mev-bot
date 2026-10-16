@@ -1,0 +1,2 @@
+cwd=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/tmp/preflight-unpack/package
+reader=/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t655-t653-selfcontained-distribution-prepare-luna-high-20261016T234054Z/tmp/preflight-unpack/package/remaining5_reader.py

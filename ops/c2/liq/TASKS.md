@@ -3017,3 +3017,5 @@ T614按T1K明确撤重已仅SIGINT模型35867，INTERRUPTED_DUPLICATE/不通过�
 | T656 | T1K T653 ACCEPT_DATA_COMPONENT原文与冻结原件归档 | 根验收/归档 | 20261016T234308Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t656-t653-t1k-component-ruling-and-frozen-originals-20261016T234308Z；仅诊断非资金 |
 
 | T657 | T655收档后补精确receiver/argv仅准备 | 同gpt-6-luna high；守护26479非模型 | 20261016T234504Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t657-t655-exact-stage-helper-prepare-only-20261016T234504Z speceb64c6a75d3f503af9c8a09895a68d328fe59bd28950dd187a3e109a5d4aaa30；0远程/RPC |
+
+| T658 | T655包29regular/28SHA0差/三pin同；stage草案未齐 | 根完整性验收 | 20261016T234539Z | /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t658-t655-selfcontained-package-integrity-20261016T234539Z；T65726482补命令实物 |
