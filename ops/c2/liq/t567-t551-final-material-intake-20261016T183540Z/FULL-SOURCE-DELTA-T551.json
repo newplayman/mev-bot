@@ -1,0 +1,32 @@
+{
+  "task": "T551",
+  "baseline_manifest_sha256": "fa813d67d47e4eb1bf4af466e1c5b76fac4200ae6e30a3e60e9ed2bd718da493",
+  "baseline_entries": 257,
+  "final_entries": 258,
+  "final_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+  "exact_baseline_matches": 255,
+  "changed": [
+    {
+      "path": "rh_preexec/src/g2_contract.rs",
+      "before": "5b786f90420ef0d818527b093cff295e38ee07d61bacccb0dfe486056d0105bf",
+      "after": "a1912501299178c5c2e90218dd7983e39a3c7ab3a22b1848f8cd5c2e8766017d"
+    },
+    {
+      "path": "rh_preexec/src/bin/g2_live_shadow.rs",
+      "before": "82e41a15b46b7af120417fb601abeeed251dd81d77b960a2c6c58ab949da4a95",
+      "after": "6e3f5468b716977673d9585b44489501cd2f2e2507cf5a2d1c506dd58bdbaec3"
+    }
+  ],
+  "added": [
+    {
+      "path": "rh_preexec/tests/fixtures/t551_public_golden.json",
+      "sha256": "a1d50dfd0bedad3d754e78c728ee7b444fc9b7b7183289087787c600038bdc29"
+    }
+  ],
+  "unchanged_pins": {
+    "rh_preexec/src/g2_calldata.rs": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca",
+    "rh_preexec/src/g2_stage_a_runtime.rs": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+    "rh_preexec/Cargo.toml": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf",
+    "rh_preexec/Cargo.lock": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140"
+  }
+}

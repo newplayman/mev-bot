@@ -1,0 +1,8 @@
+
+running 3 tests
+test g2_contract::t535_unsigned_record_tests::t551_plan_field_substitutions_fail_frozen_byte_binding ... ok
+test g2_contract::t535_unsigned_record_tests::t551_unknown_clock_basis_or_boot_is_rejected ... ok
+test g2_contract::t535_unsigned_record_tests::t551_two_t544_bound_goldens_reencode_and_writer_emit_lab_records ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 149 filtered out; finished in 0.01s
+

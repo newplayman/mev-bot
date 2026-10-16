@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:t551:unsigned-final-calldata-sender-projection:v1",
+  "title": "T551 unsigned final calldata sender projection",
+  "description": "Extract exactly these fields from would_send after validating the complete raw record and plan binding. This projection contains public unsigned calldata only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "calldata_sha256",
+    "calldata_bytes",
+    "calldata_hex",
+    "max_block_number",
+    "deadline",
+    "min_profit_wei",
+    "calldata_constructed_mono_ns",
+    "producer_boot_id",
+    "clock_basis"
+  ],
+  "properties": {
+    "calldata_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "calldata_bytes": {
+      "type": "integer",
+      "minimum": 4,
+      "maximum": 8192
+    },
+    "calldata_hex": {
+      "type": "string",
+      "pattern": "^0x(?:[0-9a-f]{2}){4,8192}$"
+    },
+    "max_block_number": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "deadline": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "min_profit_wei": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*$"
+    },
+    "calldata_constructed_mono_ns": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "producer_boot_id": {
+      "type": "string"
+    },
+    "clock_basis": {
+      "enum": [
+        "linux:CLOCK_MONOTONIC",
+        "LAB_REPLAY/linux:CLOCK_MONOTONIC"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "clock_basis": {
+            "const": "linux:CLOCK_MONOTONIC"
+          }
+        },
+        "required": [
+          "clock_basis"
+        ]
+      },
+      "then": {
+        "properties": {
+          "producer_boot_id": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "clock_basis": {
+            "const": "LAB_REPLAY/linux:CLOCK_MONOTONIC"
+          }
+        },
+        "required": [
+          "clock_basis"
+        ]
+      },
+      "then": {
+        "properties": {
+          "producer_boot_id": {
+            "const": "LAB-REPLAY"
+          }
+        }
+      }
+    }
+  ],
+  "x-t551-contract": {
+    "hex_bytes_must_equal_calldata_bytes": true,
+    "sha256_is_over_decoded_bytes": true,
+    "exact_reencode_required": true,
+    "lab_replay_sender_eligible": false,
+    "raw_record_must_be_exact_bound_before_projection": true
+  }
+}

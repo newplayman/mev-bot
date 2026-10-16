@@ -1,0 +1,1730 @@
+{
+  "task": "T567",
+  "original_immutable_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z",
+  "original_evidence": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/FULL-SOURCE-DELTA-T551.json",
+      "bytes": 1393,
+      "sha256": "f58200556fd2a8e48b1297d6f208733319858864c0714a3f2e806c8d3bc6524c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/FUTURE-BASE-ARGV-T551.json",
+      "bytes": 1976,
+      "sha256": "6d4e826c2c0121190b37bfe7ac6a1119dc380f4b13b06cc00e43c376c1dc736e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/PRECHECK-CHECKLIST-T551.md",
+      "bytes": 2367,
+      "sha256": "a438ff042c3c4535c19af158f8ac47756aa7d8fd6bf1e5674bf95bdd257a8144"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/SENDER-SEAM-CONTRACT-T551.md",
+      "bytes": 3477,
+      "sha256": "618eaec9eb78090202ab6be0575c4249f1fd687dca7dfd6dfdcd70d599aafe2e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/T544-GOLDEN-PROVENANCE-T551.json",
+      "bytes": 1585,
+      "sha256": "34c8650637b1236a1134f584ddeb5cd4a98905e55727bacfc1c38351b5f08829"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/TEST-RECORD-T551.json",
+      "bytes": 3236,
+      "sha256": "c9b68220ba4226f61b96dc1c7fec2de8bea356f9df1754c8e78a0c0a7804c17d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/AMD-RELEASE-RECORD-T551.json",
+      "bytes": 1997,
+      "sha256": "e27988a359e954ca467e897c5b4242ae326b7f1f8309122b427bd95014549943"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/g2-live-shadow-x86_64",
+      "bytes": 12034400,
+      "sha256": "4bf0e9de959e14a8982ce176078351b4eea0cd4b80a46c677473d1d0d352428c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/env.sh",
+      "bytes": 296,
+      "sha256": "5a88b3c8ecc25e6d7895a2a3d13196e130d59bd8df1009fee42352f88b52d995"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/live_e2e_v31.sh",
+      "bytes": 1326,
+      "sha256": "eb926395e56072fe3795fab67df4147a2a037920a3c9c661e4885335e8698976"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/live_e2e_v31d.sh",
+      "bytes": 1326,
+      "sha256": "5441819c3ae09f22e6ac776123104f0d8bf0f84edb141cf123d711d3d5936227"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/live_mock_v5.py",
+      "bytes": 26786,
+      "sha256": "e5a159e4d348c6579ad19ecfc98a8803f8008995852dc2713f0d3d16fed13fb2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/live_mock_v6.py",
+      "bytes": 27307,
+      "sha256": "5248b3cc1b36fac5ca9e149532499f1ee89e952d29e787ce8b5606322e72be48"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/r2_e2e_v31d.sh",
+      "bytes": 9924,
+      "sha256": "b70628b144c6a2dfcf3379b886a6507a364e7af54050a58ae6cb3051c0a9b68e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/r2_stats.py",
+      "bytes": 4867,
+      "sha256": "a1abe11f7a355fce720141f73ddaa45186c6f6e526ae735ff85d446e2080e9db"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/v31_tests.sh",
+      "bytes": 10167,
+      "sha256": "6ade14e9a58b23c4ea64d401bae599821ce66dd72e453a014617c231987c0221"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/loopback-harness/tools/v3_check.py",
+      "bytes": 18566,
+      "sha256": "80b613156ffe6f099258c730aa91f99c0b95d7fd0dc35084275228be8f0b870a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/source-manifest-t551-amd.sha256",
+      "bytes": 26830,
+      "sha256": "b11c6ea4037a4bbeb45bf7da7ce11d4547f122838546f56cc33fb0c5db38a64e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/amd-build/source-manifest-t551-packaged.sha256",
+      "bytes": 26830,
+      "sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/baseline/BASELINE-RECEIPT-T551.json",
+      "bytes": 5485,
+      "sha256": "b0a8b14cc152d32b1537aa0cc96a334a1d7e7470435f6b9be1d2c9fb4c5fa650"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/baseline/T535-source-manifest.sha256",
+      "bytes": 26712,
+      "sha256": "fa813d67d47e4eb1bf4af466e1c5b76fac4200ae6e30a3e60e9ed2bd718da493"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/loopback-out/R2-E2E-V31D-t551b.txt",
+      "bytes": 8709,
+      "sha256": "393bbffe5f7a9f47451f5e34d4ec90999b0906890b56aa893443a9aaad280bef"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/loopback-out/R2-E2E-V31D-t551c.txt",
+      "bytes": 13377,
+      "sha256": "65f6e6d1ea2afe2b36ac5c3e3bbb5aa41b736d352fecf5ba989faf1c30630a82"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/loopback-out/V31-LOOPBACK-TESTS-t551v.txt",
+      "bytes": 15807,
+      "sha256": "e15de15722b773b16e8f0c0404fa85e370125094aff03d02e4188bc8b9b988a7"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/g2-calldata-regression.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/g2-calldata-regression.stdout",
+      "bytes": 6860,
+      "sha256": "aa132fd6300dd27c4dfd4ae0e7b0ae26dc8fb9aebdd6829b24ae2e8bb23edc41"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/g2-contract-regression.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/g2-contract-regression.stdout",
+      "bytes": 6772,
+      "sha256": "33896281670886cf43965b4b60bcd4ac67a464d073ae7a697d5883900d363405"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-r2-c.stdout",
+      "bytes": 13393,
+      "sha256": "cbe1bf645e1b3193778c61ab3e30d3b95a8fa41b051bbda7316450d8d3224195"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-r2-c.stdout.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-r2-short.stdout",
+      "bytes": 8725,
+      "sha256": "53e492e7e3736714d4573aa8f90f721b0d67afd56dc31143f4cb356101b6aa7d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-r2-short.stdout.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-r2.stdout",
+      "bytes": 6630,
+      "sha256": "6521c61a934aa6642c8512582b86a1fa760adba7a4f0788dc1b0b0c8218a73a9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-r2.stdout.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-v31.stdout",
+      "bytes": 15807,
+      "sha256": "e15de15722b773b16e8f0c0404fa85e370125094aff03d02e4188bc8b9b988a7"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/loopback-v31.stdout.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/release-x86.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/release-x86.stdout",
+      "bytes": 19954,
+      "sha256": "fdb3831412e3b9421543e40402e3f90baea4ef0f3bf567ede1335ce4a004e0c6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/source-manifest-packaged-check.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/source-manifest-packaged-check.stdout",
+      "bytes": 10834,
+      "sha256": "69db231974ff659248b495fc96b2ca99ffe689ae113db606fead62037eb1240d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest.rc",
+      "bytes": 4,
+      "sha256": "39b8dc3fc8b44765c8e6f1adee04c5b465e555ab791cc42d0d9e810d5b64297c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest.stdout",
+      "bytes": 6479,
+      "sha256": "62114447efa71276eac2e6dae243bd59978ce1a62963f95a508e29e7c9f5c78f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest2.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest2.stdout",
+      "bytes": 5868,
+      "sha256": "79aec2e273f5fd0291a3bcc0518566bf086c368b4d8fba2737116a800eef7d59"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest3.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest3.stdout",
+      "bytes": 7430,
+      "sha256": "2a5c216a17aa058ec84a9fc7e243f49e3b722b03ad3112a5aff4bf6981dca392"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest4.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-libtest4.stdout",
+      "bytes": 5868,
+      "sha256": "6c68962b61480b78610673519c992551e8fd25f284c9012dcee416822c4c625e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-unit.rc",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-unit.stdout",
+      "bytes": 41,
+      "sha256": "56f6bff28c29202ba526ab79ea6ee95c0067ae6e9e1adaa6548da4b25bf42219"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-unit2.rc",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-unit2.stdout",
+      "bytes": 75,
+      "sha256": "1af8401d77a166acc0d55db812d7b67e1bb70e2f14e34dbba5421cb0a112cd47"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-unit3.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-unit3.stdout",
+      "bytes": 20377,
+      "sha256": "47b5afc0be2e2b7bb8546586d6107af44ea7130af6261e932989d9337db5b917"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-writer-records-regression.jsonl",
+      "bytes": 7430,
+      "sha256": "a21c80beab1dcbb38417ca576be9e49acdb175dffbd18aace673b67800738a7a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/amd/remote-logs/t551-writer-records.jsonl",
+      "bytes": 7430,
+      "sha256": "50db1ce99329d43d9a7e7a260d16ab3f76801e0bab6bf1a6d99bf2a343fc6c7c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/arm-package-check.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/arm-package-check.stdout",
+      "bytes": 46,
+      "sha256": "3d4ee52972042058cc379f7e4485f7bf2d56a3a23df67e43be88617d95f1ff59"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/frozen-source-delta-verify.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/frozen-source-delta-verify.stdout",
+      "bytes": 139,
+      "sha256": "997fbac493600effad3165e3a46d45fb309e306b2c9f69e9bd32d472ec8c7baa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/mac-arm-build.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/mac-arm-build.stdout",
+      "bytes": 22261,
+      "sha256": "2da2f6ec79c75cabf095c26a9920473bb865eb43ff1d19a9b8bbb4a4a34f9d6f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/offline-records-check.rc",
+      "bytes": 2,
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/offline-records-check.stdout",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/offline-records-check2.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/offline-records-check2.stdout",
+      "bytes": 619,
+      "sha256": "ec94bd9b06eb46d5ad2ba4a88757dc8db035b313ac0bda3ff6022cadc3d40ffb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/source-manifest-amd-compare.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/source-manifest-amd-compare.stdout",
+      "bytes": 133,
+      "sha256": "92833bef386320d0f1982bf2b32bd8ea8c7a8aa8315debe4d670de0ba0c6d0d6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/source-manifest-check.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/source-manifest-check.stdout",
+      "bytes": 10834,
+      "sha256": "69db231974ff659248b495fc96b2ca99ffe689ae113db606fead62037eb1240d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/t535-package-readonly-verify.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/t535-package-readonly-verify.stdout",
+      "bytes": 220,
+      "sha256": "0e46ad5cfa5ecab99db4f840f72c1d6ea14fc6f4a97c076bee0ad7e0984d24e2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/t535-readonly-verify.rc",
+      "bytes": 2,
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/logs/t535-readonly-verify.stdout",
+      "bytes": 65,
+      "sha256": "bd218f6ca8861f5f1b3ef0addbbc214a42b961b5ee4c453c88285f1fac808b4c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/BUILD-RECORD-T551.json",
+      "bytes": 3111,
+      "sha256": "49828b80b1e78d0caacd36093e438f995369c40b92c0e3ccacfe252ccf7f6e15"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/PACKAGE-SHA256.txt",
+      "bytes": 270,
+      "sha256": "26af30fdb6e0a5daac10c3c2920c936e80108a31c287074aa9ad5ec7abed08bf"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/build-t551.sh",
+      "bytes": 915,
+      "sha256": "c7f4458fc9ee9ed2ee64d177f604ffbfb10d3876fe16298521db9f854acfdee3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/package-final/SHA256SUMS",
+      "bytes": 170,
+      "sha256": "5258c79ffdbe3d7d5069b2f4b8cbcc8494fe6cb392f51d39537687ca13ec6936"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/package-final/SOURCE-MANIFEST.sha256",
+      "bytes": 26830,
+      "sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/package-final/g2-live-shadow",
+      "bytes": 7496192,
+      "sha256": "e1ca6f389b0829adde1213297de73f8293bd4e52c1ebc9ebfcb62a09a20b8de6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/samples/T544-public-golden.json",
+      "bytes": 8907,
+      "sha256": "a1d50dfd0bedad3d754e78c728ee7b444fc9b7b7183289087787c600038bdc29"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/samples/T551-writer-offline-records.jsonl",
+      "bytes": 7430,
+      "sha256": "50db1ce99329d43d9a7e7a260d16ab3f76801e0bab6bf1a6d99bf2a343fc6c7c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/sender-seam-contract-t551.md",
+      "bytes": 3388,
+      "sha256": "fd08cacef41087007e1be1d2c982cd1d7bfaa85942afa65388eeeb5ca215db35"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/sender-seam-schema-t551.json",
+      "bytes": 2516,
+      "sha256": "c8c168abc0c21a319a81f8c5f35b09db8c67cc1a51aa60a98aa36642161eaeef"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/config/unsupported_v3_variants.toml",
+      "bytes": 6220,
+      "sha256": "a5c7178172e6391328f713df90ecb86ec84dead7f3167e8922077b84f0563168"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/config/v2_fee_table.toml",
+      "bytes": 6444,
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/.gitignore",
+      "bytes": 9,
+      "sha256": "306fd52e74fca6746e12acc750f232de15e71da917756a1270d74c91f5eb7368"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/Cargo.lock",
+      "bytes": 47661,
+      "sha256": "9ccbc0c12f7b116729eedd37d0832b39a887eed3c0c15addfc2a2a9e0f4d22fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/Cargo.toml",
+      "bytes": 460,
+      "sha256": "0347fe1446f0cd4f819824deae0c2935ce7374b4a653bdae332d4f6b860e0b65"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/README.md",
+      "bytes": 6998,
+      "sha256": "06b2171a64c357066b9160296a52bf7fc74abd8d5d0e7fcf05cdab2b86ac36fa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/src/amm_state.rs",
+      "bytes": 17560,
+      "sha256": "0e595cddf065ac1be944cf7ed9306397a25a81f4008e1c1242e1224984b2c44f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/src/detect.rs",
+      "bytes": 3294,
+      "sha256": "0706326cfba042518104ab2f5868ae6caa4522066290a392a954e33ba18fa454"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/src/lib.rs",
+      "bytes": 820,
+      "sha256": "c9dffd44f0da8103f9b62ecd0bd4034ee51ee81a292395a8faf49e3a1ed70dcb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/src/types.rs",
+      "bytes": 13380,
+      "sha256": "e947d2fe4774751c087122b5a3cc076ab6702e2c1ebece369af90fee741f3dd0"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/src/v2_math.rs",
+      "bytes": 9244,
+      "sha256": "126221765d641e086724c9c8d1f9f935131745d6400e90c601a7cf13b4f54fed"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/amm_state_vectors.rs",
+      "bytes": 14406,
+      "sha256": "92cd8f03eb55a5e009427edbd1a5a0af475927c7ebf1b57ecfcc47e42cf87511"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/detect_vectors.rs",
+      "bytes": 7667,
+      "sha256": "1b8546fc60240c58bae391eaf2423f57bbc55177a5ce88e586bd185a4b76f89a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/u256_div_differential.rs",
+      "bytes": 1819,
+      "sha256": "b04f448997b204899203f04398d61876a2b25beb2afd669d0bfe6f8a05cc6a80"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/ulp_cases_regression.rs",
+      "bytes": 6539,
+      "sha256": "0ef19bc615f8eb1bd9720a2d11fbbfe02cd0973e396c98826e1519d1f9a6c1dd"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/v2_math_vectors.rs",
+      "bytes": 5314,
+      "sha256": "a83e9b0063ad47b0a582a0a7fbce2ef022fcdeb81058696327fd8213a6291861"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/vectors/amm_state.json",
+      "bytes": 1707125,
+      "sha256": "5e7a19d69a33e8c099b587fc4114a08c89ac06fb630899f139a5dc9141d10e32"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/vectors/detect.json",
+      "bytes": 9263903,
+      "sha256": "4dd91c7a2cde0f777c9ffe146a85e9379793a8bec74a3143b06e0c14e79e1c2a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tests/vectors/v2_math.json",
+      "bytes": 7115853,
+      "sha256": "cada8b87c2f57b80889e365b3c41f4727b4631c2e4b28abebd5b69d5c8392f72"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_core/tools/gen_vectors.py",
+      "bytes": 28549,
+      "sha256": "43a5b0f0e25ce0f65a4f0aab46db3dd5878ebdfd13c1c459d19ae3d7e6e5a1d2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/Cargo.lock",
+      "bytes": 48544,
+      "sha256": "d7cfe7c26ba6a22de7f1d724fdb9b75dd959f3d00f9f5ac18a2205b6eed8edef"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/Cargo.toml",
+      "bytes": 617,
+      "sha256": "07e00f7fa05021adc8c7c4fc28286e227793edfe1e6ee7b276800c1e69aee9a4"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/engine.rs",
+      "bytes": 10140,
+      "sha256": "19f79921e6df324005656ed9a5a6edb1a7f7f6de0db08fd4917e8b745425b903"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/graph.rs",
+      "bytes": 7394,
+      "sha256": "bca7e388fa5c562a618fd599a23a380417159fd273e1e9668885558809e7d8d9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/lib.rs",
+      "bytes": 511,
+      "sha256": "80591e3920759175d045f40413f7682a3c2d012a727d8b319bf656f80f14a9c9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/quoter.rs",
+      "bytes": 12734,
+      "sha256": "a118d335f2b8fcd2ac7c526689d1a01720129cd793c12ed5cd415f4b3725cf4d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/search.rs",
+      "bytes": 20879,
+      "sha256": "55c3b01c43169f16918680877e4d84be6083c4068b523ea5cabd0dc90ede4ac9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/traits.rs",
+      "bytes": 2272,
+      "sha256": "1c68fdc49355fd43f868b71b187fc57ef7cafd8ef16ae12a353bddc18cb8085a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/src/types.rs",
+      "bytes": 5524,
+      "sha256": "5ca4f3a769ef86305ae57d67dd4d32592b1b2ae235132737632e7d73be54f682"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/benchmark_timing.rs",
+      "bytes": 4715,
+      "sha256": "bfdfac9bd40f6ad679ca41f8f211c672c8181aea06fa0d6fad0975b80c355b0b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/k1_and_r5_replay.rs",
+      "bytes": 199,
+      "sha256": "75d536f188785fb47fb50b840743068fed28dc27795681dd3a82eefcb62a9a52"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/k1_nonexec_guard.rs",
+      "bytes": 5832,
+      "sha256": "ce3ad7ebe310b871d7c0331c939405ba53c03251aac1a8900ae7f7e59469268f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/k1_real_state_replay.rs",
+      "bytes": 8646,
+      "sha256": "2ad905d7cdb54456f878cd0e1b13a46c7d789062e6b131b81565c7b0b839b949"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/release_followup_20261015.rs",
+      "bytes": 7970,
+      "sha256": "5f149e29c48cb85ef39a219563c33f9587587d1a9ddc45aa20cea9bbbae50abe"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/spec_1a_tests.rs",
+      "bytes": 8188,
+      "sha256": "dc09523c7ab6c9a8d7b4f4f4bbd37532b6ce46b391c4fb8917034f4e61cc65a2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/t263_falsifiers.rs",
+      "bytes": 3265,
+      "sha256": "76a6356e26627c3f957b97a2b10a08ebb52dc518965a91c93f93bb00fb45eaba"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/t263_real_state_drift.rs",
+      "bytes": 5141,
+      "sha256": "7ac7ae6d827dfa84296066dd8828bdc0ab487f3a9c31555a37ee6c023cd47fc9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/test_search_all.rs",
+      "bytes": 192,
+      "sha256": "188519d80c3b097698d67aee77fbd88448ed63e69e8deb9f9d3b49e06b2ea1ab"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/test_search_exact.rs",
+      "bytes": 205,
+      "sha256": "b740f1c840d74481b3777419eba27f9b4e2bba4c87b50293519f353c04bbe9b3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_discovery/tests/test_v4_search.rs",
+      "bytes": 198,
+      "sha256": "7f5a655e3f0db3af0e8450cc63877cf394670bcd023693e15024864416eb82cc"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/.gitignore",
+      "bytes": 16,
+      "sha256": "0ae502739bbe9f5d64122b13abd7e6fcc45112ad8fd1f878d7dbf1f93856dcc7"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/Cargo.lock",
+      "bytes": 44742,
+      "sha256": "7f9598cb75301bc2d52c57796c2f2e7af8ce936ad7f2d19a25589f476dbdad8e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/Cargo.toml",
+      "bytes": 1142,
+      "sha256": "eb5e0d55b78e14d87b5148bea193a895a987358ff46a9ddcf18d044631670c54"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/README.md",
+      "bytes": 5992,
+      "sha256": "762e037c744cd515b7274a705283e0d8169b5100ee3cbd660b1bf18f019ab43c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/build.rs",
+      "bytes": 387,
+      "sha256": "7d369faf4c7141c0eafeb221cf69c3dc05027f259a727be2db546e42dafb9279"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/affinity.rs",
+      "bytes": 1090,
+      "sha256": "7725ee597b175a3ff5749144d98b17d65ca2af06ce7f1826e49e4e9ae142bce1"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/cli.rs",
+      "bytes": 5441,
+      "sha256": "7419e9e2674b436da59a1d2cdb3b3693aab757cd703e9861f7de1b04324db000"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/clock.rs",
+      "bytes": 3133,
+      "sha256": "d405113bf4e38d1d58507aec067470dd904730af8b114040099e031f6501ec54"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/diskio.rs",
+      "bytes": 1725,
+      "sha256": "80450098a94198c1b0f9618d1c11475a847511ff9e30879d4f4484fd834e1a3e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/event.rs",
+      "bytes": 23483,
+      "sha256": "2042881717fada1827da7fd9bd76156a6c6e3b94f9acb95812a4ba0b75facf77"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/feed.rs",
+      "bytes": 18458,
+      "sha256": "cad108936090d153231ff625a84f6a3bb8c43ba624afe59b99b325740980a1e5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/health.rs",
+      "bytes": 5070,
+      "sha256": "7482686a4f205fd572fc99131389d03bdc7ea3206926c2fad506305f40bbf3e6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/lib.rs",
+      "bytes": 177,
+      "sha256": "171aef4600b56ae047752379910954b2c5ec05debaa0db7c0be3253e0d76c6fa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/main.rs",
+      "bytes": 11090,
+      "sha256": "42c2b124d2901b095cb4d8272c9e8138148253aeddda725369cb9940aa6688a4"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/node.rs",
+      "bytes": 74765,
+      "sha256": "3c94a9075a5610a250d36abebfcb94997dd2cba1e73f8bd59fa798496af616c6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/rlp.rs",
+      "bytes": 17482,
+      "sha256": "f404ec4544590ce907e01d49e161efd7663fbb7f89270d5178dd64966037a58c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/stats.rs",
+      "bytes": 30640,
+      "sha256": "3024cdd201cbcdd4dc9fd892ee3f804793945df30eb12655210e1725ef323692"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/writer.rs",
+      "bytes": 4272,
+      "sha256": "2033ef2e062a92c25ce84995eda266f0804ad738ea262f0f34000c6657b66613"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/src/ws.rs",
+      "bytes": 19730,
+      "sha256": "22e5ad880be5cc57b6175616357604f51818423da81b2a558e5bab55796344a1"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/deflate_feed.rs",
+      "bytes": 16832,
+      "sha256": "cc2b512b78f707c47885d8d180baccdd18469d16e5d005a015a65168dd831541"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/e2e.rs",
+      "bytes": 7734,
+      "sha256": "4cd7062340cc59cc0a97f957a4c72249cf9e781f0a19ace9cea8b37f048fa8c3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/fail_fast.rs",
+      "bytes": 6619,
+      "sha256": "d1e96986e81138367b790220eb5a633f1cd4fc26004ebac47b5f72b452815392"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/fixtures/expected_feed_tx_hashes.json",
+      "bytes": 2018,
+      "sha256": "30f1a87f95713462dc9f0549552685c99dc827b6381676a6f8ac6ad41585a136"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/fixtures/feed_frames.jsonl",
+      "bytes": 24931,
+      "sha256": "3d3fa0bdf105b900aa5edfaefb8127d592131efb718d19ec69787d44ee3e0f3d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/fixtures.rs",
+      "bytes": 20659,
+      "sha256": "68cbf99429936886389dbea7e4df7d18b81a00818b70fd04a82f3c19bdb876f4"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/m4_hotpath_profile.rs",
+      "bytes": 6338,
+      "sha256": "fa294d756770908e6b9de0b6f92024d41dce81728ba1067dcfe5b81ae7747d1e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/safety.rs",
+      "bytes": 3492,
+      "sha256": "5ee879f9072fc9a71a1b5e4c218922c46c598b5c6562f629ee84f1947373da67"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/stats.rs",
+      "bytes": 8348,
+      "sha256": "14da99f991efe77b86a302f8984e999b9e94dc2208dafaa138a862bdfea47598"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/test_startup_tls.rs",
+      "bytes": 1751,
+      "sha256": "e9fe563c33fb431610b8185eda5a92217e77adfc4a39e205166f52a5ac273191"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_hotpath/tests/tls_feed.rs",
+      "bytes": 5938,
+      "sha256": "be18edc967bdd8a941e76c20230a6ed87471141b99ddbe04508e90115d359eed"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/.gitignore",
+      "bytes": 8,
+      "sha256": "44c92e3a70ad3307b7056871c2bdb096d8bfa9373f5bf06a79bb6324a20ff2fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/Cargo.lock",
+      "bytes": 116635,
+      "sha256": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/Cargo.toml",
+      "bytes": 2968,
+      "sha256": "352dace04d1e4228406d03e49ddb1d6c2e3e0e7c314945a983684adbff3d2bdf"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/config/v2_fee_table.toml",
+      "bytes": 6444,
+      "sha256": "5595032fe63830f9b976f82cc8f074e874984e06904c698d02162063b437dd65"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/.gitignore",
+      "bytes": 9,
+      "sha256": "306fd52e74fca6746e12acc750f232de15e71da917756a1270d74c91f5eb7368"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/Cargo.lock",
+      "bytes": 47661,
+      "sha256": "9ccbc0c12f7b116729eedd37d0832b39a887eed3c0c15addfc2a2a9e0f4d22fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/Cargo.toml",
+      "bytes": 460,
+      "sha256": "0347fe1446f0cd4f819824deae0c2935ce7374b4a653bdae332d4f6b860e0b65"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/README.md",
+      "bytes": 6998,
+      "sha256": "06b2171a64c357066b9160296a52bf7fc74abd8d5d0e7fcf05cdab2b86ac36fa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/src/amm_state.rs",
+      "bytes": 17560,
+      "sha256": "0e595cddf065ac1be944cf7ed9306397a25a81f4008e1c1242e1224984b2c44f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/src/detect.rs",
+      "bytes": 3294,
+      "sha256": "0706326cfba042518104ab2f5868ae6caa4522066290a392a954e33ba18fa454"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/src/lib.rs",
+      "bytes": 820,
+      "sha256": "c9dffd44f0da8103f9b62ecd0bd4034ee51ee81a292395a8faf49e3a1ed70dcb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/src/types.rs",
+      "bytes": 13380,
+      "sha256": "e947d2fe4774751c087122b5a3cc076ab6702e2c1ebece369af90fee741f3dd0"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/src/v2_math.rs",
+      "bytes": 9244,
+      "sha256": "126221765d641e086724c9c8d1f9f935131745d6400e90c601a7cf13b4f54fed"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/amm_state_vectors.rs",
+      "bytes": 14406,
+      "sha256": "92cd8f03eb55a5e009427edbd1a5a0af475927c7ebf1b57ecfcc47e42cf87511"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/detect_vectors.rs",
+      "bytes": 7667,
+      "sha256": "1b8546fc60240c58bae391eaf2423f57bbc55177a5ce88e586bd185a4b76f89a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/u256_div_differential.rs",
+      "bytes": 1819,
+      "sha256": "b04f448997b204899203f04398d61876a2b25beb2afd669d0bfe6f8a05cc6a80"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/ulp_cases_regression.rs",
+      "bytes": 6539,
+      "sha256": "0ef19bc615f8eb1bd9720a2d11fbbfe02cd0973e396c98826e1519d1f9a6c1dd"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/v2_math_vectors.rs",
+      "bytes": 5314,
+      "sha256": "a83e9b0063ad47b0a582a0a7fbce2ef022fcdeb81058696327fd8213a6291861"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/vectors/amm_state.json",
+      "bytes": 1707125,
+      "sha256": "5e7a19d69a33e8c099b587fc4114a08c89ac06fb630899f139a5dc9141d10e32"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/vectors/detect.json",
+      "bytes": 9263903,
+      "sha256": "4dd91c7a2cde0f777c9ffe146a85e9379793a8bec74a3143b06e0c14e79e1c2a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tests/vectors/v2_math.json",
+      "bytes": 7115853,
+      "sha256": "cada8b87c2f57b80889e365b3c41f4727b4631c2e4b28abebd5b69d5c8392f72"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_core/tools/gen_vectors.py",
+      "bytes": 28549,
+      "sha256": "43a5b0f0e25ce0f65a4f0aab46db3dd5878ebdfd13c1c459d19ae3d7e6e5a1d2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/.gitignore",
+      "bytes": 16,
+      "sha256": "0ae502739bbe9f5d64122b13abd7e6fcc45112ad8fd1f878d7dbf1f93856dcc7"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/Cargo.lock",
+      "bytes": 44742,
+      "sha256": "7f9598cb75301bc2d52c57796c2f2e7af8ce936ad7f2d19a25589f476dbdad8e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/Cargo.toml",
+      "bytes": 1142,
+      "sha256": "eb5e0d55b78e14d87b5148bea193a895a987358ff46a9ddcf18d044631670c54"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/README.md",
+      "bytes": 5992,
+      "sha256": "762e037c744cd515b7274a705283e0d8169b5100ee3cbd660b1bf18f019ab43c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/build.rs",
+      "bytes": 387,
+      "sha256": "7d369faf4c7141c0eafeb221cf69c3dc05027f259a727be2db546e42dafb9279"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/affinity.rs",
+      "bytes": 1090,
+      "sha256": "7725ee597b175a3ff5749144d98b17d65ca2af06ce7f1826e49e4e9ae142bce1"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/cli.rs",
+      "bytes": 5441,
+      "sha256": "7419e9e2674b436da59a1d2cdb3b3693aab757cd703e9861f7de1b04324db000"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/clock.rs",
+      "bytes": 3133,
+      "sha256": "d405113bf4e38d1d58507aec067470dd904730af8b114040099e031f6501ec54"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/diskio.rs",
+      "bytes": 1725,
+      "sha256": "80450098a94198c1b0f9618d1c11475a847511ff9e30879d4f4484fd834e1a3e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/event.rs",
+      "bytes": 23483,
+      "sha256": "2042881717fada1827da7fd9bd76156a6c6e3b94f9acb95812a4ba0b75facf77"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/feed.rs",
+      "bytes": 18458,
+      "sha256": "cad108936090d153231ff625a84f6a3bb8c43ba624afe59b99b325740980a1e5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/health.rs",
+      "bytes": 5070,
+      "sha256": "7482686a4f205fd572fc99131389d03bdc7ea3206926c2fad506305f40bbf3e6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/lib.rs",
+      "bytes": 177,
+      "sha256": "171aef4600b56ae047752379910954b2c5ec05debaa0db7c0be3253e0d76c6fa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/main.rs",
+      "bytes": 11090,
+      "sha256": "42c2b124d2901b095cb4d8272c9e8138148253aeddda725369cb9940aa6688a4"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/node.rs",
+      "bytes": 74765,
+      "sha256": "3c94a9075a5610a250d36abebfcb94997dd2cba1e73f8bd59fa798496af616c6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/rlp.rs",
+      "bytes": 17482,
+      "sha256": "f404ec4544590ce907e01d49e161efd7663fbb7f89270d5178dd64966037a58c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/stats.rs",
+      "bytes": 30640,
+      "sha256": "3024cdd201cbcdd4dc9fd892ee3f804793945df30eb12655210e1725ef323692"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/writer.rs",
+      "bytes": 4272,
+      "sha256": "2033ef2e062a92c25ce84995eda266f0804ad738ea262f0f34000c6657b66613"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/src/ws.rs",
+      "bytes": 19730,
+      "sha256": "22e5ad880be5cc57b6175616357604f51818423da81b2a558e5bab55796344a1"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/deflate_feed.rs",
+      "bytes": 16832,
+      "sha256": "cc2b512b78f707c47885d8d180baccdd18469d16e5d005a015a65168dd831541"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/e2e.rs",
+      "bytes": 7734,
+      "sha256": "4cd7062340cc59cc0a97f957a4c72249cf9e781f0a19ace9cea8b37f048fa8c3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/fail_fast.rs",
+      "bytes": 6619,
+      "sha256": "d1e96986e81138367b790220eb5a633f1cd4fc26004ebac47b5f72b452815392"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/fixtures/expected_feed_tx_hashes.json",
+      "bytes": 2018,
+      "sha256": "30f1a87f95713462dc9f0549552685c99dc827b6381676a6f8ac6ad41585a136"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/fixtures/feed_frames.jsonl",
+      "bytes": 24931,
+      "sha256": "3d3fa0bdf105b900aa5edfaefb8127d592131efb718d19ec69787d44ee3e0f3d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/fixtures.rs",
+      "bytes": 20659,
+      "sha256": "68cbf99429936886389dbea7e4df7d18b81a00818b70fd04a82f3c19bdb876f4"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/m4_hotpath_profile.rs",
+      "bytes": 6338,
+      "sha256": "fa294d756770908e6b9de0b6f92024d41dce81728ba1067dcfe5b81ae7747d1e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/safety.rs",
+      "bytes": 3492,
+      "sha256": "5ee879f9072fc9a71a1b5e4c218922c46c598b5c6562f629ee84f1947373da67"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/stats.rs",
+      "bytes": 8348,
+      "sha256": "14da99f991efe77b86a302f8984e999b9e94dc2208dafaa138a862bdfea47598"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/test_startup_tls.rs",
+      "bytes": 1751,
+      "sha256": "e9fe563c33fb431610b8185eda5a92217e77adfc4a39e205166f52a5ac273191"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_hotpath/tests/tls_feed.rs",
+      "bytes": 5938,
+      "sha256": "be18edc967bdd8a941e76c20230a6ed87471141b99ddbe04508e90115d359eed"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/.gitignore",
+      "bytes": 8,
+      "sha256": "44c92e3a70ad3307b7056871c2bdb096d8bfa9373f5bf06a79bb6324a20ff2fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/Cargo.lock",
+      "bytes": 48361,
+      "sha256": "d92928f7c82f2e615d38d3966c9bf85862ec3aaacbdf20c1eada90bbb89d16b8"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/Cargo.toml",
+      "bytes": 568,
+      "sha256": "5dfdcc6e4f1e43952803cb5deaa09682aed659a254a38ee5e3846b67cf19af2b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/README.md",
+      "bytes": 8482,
+      "sha256": "52056f7250c537cb75df18b9bc4ac8805771f8d96a0d9872c405eb4aeca4f796"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/leg_quote.rs",
+      "bytes": 16959,
+      "sha256": "f21d4e08cb2a0c6430cda2ff68d50f883e769c52118a2831d61caa7c87f41ef2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/lib.rs",
+      "bytes": 1222,
+      "sha256": "5108ee32c3d10c134811b8c89b33c5caf2098dcad1099094b73d8bf9e025ceaa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/prescreen.rs",
+      "bytes": 34336,
+      "sha256": "fd124f52db91696a850a09b51b2a318b32c14337eb6c50fe3797bdb0cad10932"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/tick_window.rs",
+      "bytes": 5219,
+      "sha256": "d14c64ec390dae270e1d4c94a69f475e85196a353ad49e93f915f1df5d6a0d4a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/two_leg.rs",
+      "bytes": 13411,
+      "sha256": "3629171eb6d5500a173b7f960bb61de160cbed850cf2e245944833d323480f1b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/types.rs",
+      "bytes": 17192,
+      "sha256": "89cda19236f0a683cdd880d05d6ec0678e12e4abca7fbd498bf17fb51d129f14"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/src/unsupported.rs",
+      "bytes": 2334,
+      "sha256": "6cb31a969428edf978d9bdef39b9d0f5e6b618a0efe1616cb3f0a387bed503a5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/c018_dynfee_hooks.rs",
+      "bytes": 11815,
+      "sha256": "b54080971694fa452bcd692e8ab87b19fec58732cfcffa084a48d445e364c278"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/leg_vectors.rs",
+      "bytes": 4398,
+      "sha256": "154726fa063467ab55436eaf658095cf429f24286d5ebc02ac15af82ca406fb9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/m4_hotpath_memory_adapter.rs",
+      "bytes": 13797,
+      "sha256": "6d66b29bb53e7ad3ef092fc267ab3923997cf5ee0c2d1492138c92630876298a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/m4_v2_quote_microbench.rs",
+      "bytes": 11647,
+      "sha256": "905cbbf0092ded117f2e8e09e5bca53115184727844a55d8a1c500cf99afbe7e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/prescreen_vectors.rs",
+      "bytes": 14484,
+      "sha256": "8cc50df6e7c13dc7eed853babd473dd0ae1428d7eda5e74cd538a268e764d88c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/two_leg_vectors.rs",
+      "bytes": 11957,
+      "sha256": "fc325ce43dc2844031f6926553974636d955cc6e73518bc6c95c859c59c13e49"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/unit_tests.rs",
+      "bytes": 8384,
+      "sha256": "fd371ba6337288e2ee2889f824d7915a8892e199e2672c92fad7380ef7fc2773"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/vectors/leg_vectors.json",
+      "bytes": 9144773,
+      "sha256": "0834d94371d9bcf9f5c4e97bba780d8e8827b58cb180aa8770ca7394bb5bb3a9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/vectors/prescreen_vectors.json",
+      "bytes": 3013965,
+      "sha256": "08eb769c9e333ba680336417bf9397bda92832c46639d3eb8b9071085672f8d6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tests/vectors/two_leg_vectors.json",
+      "bytes": 3764302,
+      "sha256": "04328990211751bde9fe2b8810955966e85ed531e04449a3343daa4e3bdb78e0"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rh_quote/tools/gen_vectors.py",
+      "bytes": 31421,
+      "sha256": "70dd33cc725e204b1dadebfdaa7092aa347e8234b018fe547856889bc87faef3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/.cargo/config.toml",
+      "bytes": 210,
+      "sha256": "3b00509e9aa3cad13e5a71ea279146b623fcd03e3c7da5279c3f35ee6d0d9b4e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/.gitignore",
+      "bytes": 8,
+      "sha256": "44c92e3a70ad3307b7056871c2bdb096d8bfa9373f5bf06a79bb6324a20ff2fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/Cargo.lock",
+      "bytes": 10129,
+      "sha256": "88f24637902210139fd34afaf48fb3ef4951e0b4c5a97fc0c22765b8f4443c3f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/Cargo.toml",
+      "bytes": 446,
+      "sha256": "cef5d8381652d8de8c6b31bd8c64ba540b06acdcd1189ec324542785afb976e9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/src/conversion.rs",
+      "bytes": 999,
+      "sha256": "e26cb89b06b9c7ffa78d5f3ad54a5fb1eafa52aef8d957a82d5a09ac747a3457"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/src/lib.rs",
+      "bytes": 7690,
+      "sha256": "74e80d7a82bbbfe93221facede31cf53c2d6849b95af316433c621d535914578"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/src/local_quote.rs",
+      "bytes": 13456,
+      "sha256": "cff036460f6f65575323b1999111a7f04da2e2bfebf59b91a8e80c2a764be686"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/src/seq_feed.rs",
+      "bytes": 4178,
+      "sha256": "a5d1a883dac5896fae7d7c0edad8d9c9363f6ed70b7bd093bd3731a93695b67a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/src/swapmath.rs",
+      "bytes": 5438,
+      "sha256": "6a967d30e389b56c5907e87898891435e80b4bbfae8911b88bed458118c54545"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/src/tickmath.rs",
+      "bytes": 5587,
+      "sha256": "2bb6487a4af5c1609e9d45a39f2a91aaa81ac56eecd08a83b934ad44dda40851"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/rust_fastpath/tests/tests.rs",
+      "bytes": 4738,
+      "sha256": "c8bc3acc845b08621cd8d7fb564a6fa9e211b12048282fbfdcac37a5257610bb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/g2_gen_universe.rs",
+      "bytes": 3008,
+      "sha256": "f9b1e93fa29ccfc9c9589a4486db2a4b7d96cec715aebb9898b94a9927bb97c5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/g2_ipc_probe.rs",
+      "bytes": 1204,
+      "sha256": "4042108d663201a650e595ab3e077954dbd169944752d838d96572fef919d4ce"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/g2_layout_verify.rs",
+      "bytes": 4269,
+      "sha256": "54dba1b6ae79c8ab33b43efd92e0ff14005430dd68415cc04a468936ae05fa20"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/g2_live_shadow.rs",
+      "bytes": 140269,
+      "sha256": "6e3f5468b716977673d9585b44489501cd2f2e2507cf5a2d1c506dd58bdbaec3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_200block_core_bench.rs",
+      "bytes": 14817,
+      "sha256": "accd3d07a517b91eeb3949ae21ae4b9ec9f9c54032e3f65c8c0befbe65872d4c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_core_revm_bench.rs",
+      "bytes": 27567,
+      "sha256": "524a400bf0d58f8c7c08198f3b47609e2986282ea2441f9a3a92358522222d12"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_k1recall.rs",
+      "bytes": 10859,
+      "sha256": "8a8c086d28feda22c08a4ee9e5d5537e0fd4801b68cf06efee54a5fe6178a54c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_mixed_v3v2_quote.rs",
+      "bytes": 9521,
+      "sha256": "fad0ddd288689af9895f46e1130de6d1048136726291fad73571d4b946c4c688"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_mixed_v3v2_quote_r3.rs",
+      "bytes": 9521,
+      "sha256": "fad0ddd288689af9895f46e1130de6d1048136726291fad73571d4b946c4c688"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_relay_replay.rs",
+      "bytes": 3292,
+      "sha256": "c64dc56a1f191165120fc6e743fa51aaee9e1e85bb1dc7ff372653fb886b1c62"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_resident.rs",
+      "bytes": 51032,
+      "sha256": "c7fced6315956ca0db1f091c57cc10323dd292ea4fb42ce3498b60c0ad19e013"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_stageb.rs",
+      "bytes": 65273,
+      "sha256": "d64dc7086394989d3c519a99ffa3920addc4836cc02454055df76da6253852f5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_stagec.rs",
+      "bytes": 74714,
+      "sha256": "b37f2aa527960378ec2c8de8fabaf315d3fed9534829305f6183317498d52730"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_standard_tx20_smoke.rs",
+      "bytes": 4950,
+      "sha256": "b3e0d505560d9df297d8a042e06bd8b3fa7fa0ad67aeede486db66a7c89abaa7"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/bin/m4_g1_trigger_prefix.rs",
+      "bytes": 53204,
+      "sha256": "2c243639757d1f4fa70b3830e8eac0992ca5a48167cd5a2f1c6baefa068252de"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/blockpack.rs",
+      "bytes": 68379,
+      "sha256": "10ea6cead6f6eb705e2c06fe548ac92a95c51b61bca272df0bcd7de2da2bd089"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/cache.rs",
+      "bytes": 17697,
+      "sha256": "e4806ae3f5304582228010b288f273731b58abe4075dc9619708e6835732188f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/contract.rs",
+      "bytes": 3302,
+      "sha256": "9125755c935d4c61f43c661e5e481f5287d6a6e2df58bdfe970b78e8548e2b5b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/decoder.rs",
+      "bytes": 6421,
+      "sha256": "f0af65be7e7c8daa7cbe30b79e4444c96ff993b3f2c9a81e8595592162b37004"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/engine.rs",
+      "bytes": 21198,
+      "sha256": "991f09c6dd1b922a91ff0f85423b509da5618cfd0f609d2c0628e92f5aaf22af"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/fixture.rs",
+      "bytes": 39133,
+      "sha256": "9e2ca5992e86011a926943d8c07c7575a3f05a64bb277d2ce89574da048b3d4b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_calldata.rs",
+      "bytes": 30279,
+      "sha256": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_contract.rs",
+      "bytes": 29843,
+      "sha256": "a1912501299178c5c2e90218dd7983e39a3c7ab3a22b1848f8cd5c2e8766017d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_live.rs",
+      "bytes": 58933,
+      "sha256": "516365c48187d9f7b5cdc1a910ee5b980b0008d370ac70b38fbdfe67e25b45e7"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_live_ws.rs",
+      "bytes": 23212,
+      "sha256": "6074bca075dbf6ea46e74b58ebd6f46185fbc6602b63de36d6d113c29ec6fc79"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_nodestate.rs",
+      "bytes": 43016,
+      "sha256": "f1731fbabc71259fa3d007a3124d28cab779eb1e76b0217d80051dfa2b82d47b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_relay.rs",
+      "bytes": 16476,
+      "sha256": "9cce412f485105aa03615416aecbb37f6d416df4963310da956ddc751ad13e5f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_stage_a.rs",
+      "bytes": 4709,
+      "sha256": "750e4a71e4c90d547c049b3afa7f938b6794e93960cd83c9ab0611b64abfb0ce"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_stage_a_final.rs",
+      "bytes": 9325,
+      "sha256": "525b14105bb946a73a628a02d3ddf0bb6b8f9572f34752c466915bbc4546c2a2"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_stage_a_impl.rs",
+      "bytes": 9340,
+      "sha256": "751ba396000683cc0b46310e7379bd6c60a6116b8ee0d6e49f26eba62032c031"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_stage_a_runtime.rs",
+      "bytes": 53465,
+      "sha256": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_stage_c.rs",
+      "bytes": 8604,
+      "sha256": "b8e7a8606af16930a11759353441f31d351e008dd71fc5a95659e1566bdd576d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/g2_universe.rs",
+      "bytes": 134362,
+      "sha256": "c04ea7fdc0f2f2940bffdbd0d2e4f87698a73ec1f97ed47cf4056e4e2f37b90c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/guard.rs",
+      "bytes": 6392,
+      "sha256": "175a71ed056834948497b206596588c20688bf348b936f1cf04574f468a3f73b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/lib.rs",
+      "bytes": 443,
+      "sha256": "b482f28382a3e0ad0c595dcf57f32e71581f0e2ae61b4f6af681e44a3d66c0c3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/main.rs",
+      "bytes": 47911,
+      "sha256": "83f0294213c974554bee36c720df47ba4953ab6bf6f2b91061d1a9fb0b2a2cac"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/metrics.rs",
+      "bytes": 24214,
+      "sha256": "eb4dbd0327f611f69c8b391f21e9a789db110706f16121bc7dd3f2f21b78eb10"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/precompile.rs",
+      "bytes": 13191,
+      "sha256": "39c0706d0835aa8b39ed5cf3543888c3de3a57be5d11ac4d68d764c217d8ab8e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/receipt_adapter_companion.rs",
+      "bytes": 20981,
+      "sha256": "791324a219ec5fa7596b0330defc8ec1165945b4d0e09a88dd351ed37e2212e6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/src/rpc.rs",
+      "bytes": 21412,
+      "sha256": "28cc6adb5ddab334fc494c7c2fee42bee3b974a7b42861c0870d28e4d3a9ed4a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/core_mutations_test.rs",
+      "bytes": 10018,
+      "sha256": "ecdbc9f0ed3d154db168c7550f6b61de3a1b347e20912c110e5e86402fbbd39e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fake_node_test.rs",
+      "bytes": 16727,
+      "sha256": "e7a38efddaf52387e8f08fde8c39bbdfaf0f02c43cce4ed2192123be3f63dd13"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixture_exact_regression.rs",
+      "bytes": 1191,
+      "sha256": "218633551f4b16cc7550f22a6e3073ac7a98bf5b23f04d838fb6158504f7c2c3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/ArbExecutorV3.DEPLOYED-adc63869.PROVENANCE.json",
+      "bytes": 1035,
+      "sha256": "0221064f2bb60639019a732a3132bc6cb23e6c3d3461ffe909b4979c65a6a9bc"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/ArbExecutorV3.DEPLOYED-adc63869.runtime.hex",
+      "bytes": 28465,
+      "sha256": "efc21fa4ba831159cdc1d6ffddc584b72bf28cf478eaa2884c42061778bd19c8"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/ArbExecutorV3.creation.hex",
+      "bytes": 29002,
+      "sha256": "b9992a5d8694f19874f3452e99d8c308c5d0ba8ed2d19003254d07a9a4b91597"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/ArbExecutorV3.runtime.hex",
+      "bytes": 28462,
+      "sha256": "dff7fef3ea9e9244d30711623309b504fef0cc446623da73af47e70d5ba56f01"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/DEPLOYED-FIXTURE.sha256",
+      "bytes": 224,
+      "sha256": "4e9852110d391893ee20d4c2de781338dc1f87f11ab02875b80820e89623c3bb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/MockArbSys.runtime.hex",
+      "bytes": 234,
+      "sha256": "847a3a588143d996def550a42e69bf71ebf24c460337b62971b859774d7f4697"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/MockMorpho.runtime.hex",
+      "bytes": 1194,
+      "sha256": "04748ffa9ec53d2abf1e0d33c6f4ac19631fd2f599917880990a7c1fd8a54e39"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/MockToken.runtime.hex",
+      "bytes": 1420,
+      "sha256": "dd6585773e9b045bdf072730e3841ff808e9c95dbd6df94a2026e9475579c066"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/MockV2Pair.runtime.hex",
+      "bytes": 3668,
+      "sha256": "5ce9d569d4ecb8e03388dbf5fb9e501ba01ddc268ac70b2245ac910f904b2823"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/MockV3Pool.runtime.hex",
+      "bytes": 2902,
+      "sha256": "547441f139488a122f5a9d4bc398cbd8e8c72bf13508537b39a6b423aade9341"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/SOURCES-AND-FIXTURES.sha256",
+      "bytes": 935,
+      "sha256": "124a6e51af582779570229ad1863e38b63938e406955fbfa812ddca002b33d07"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/sources/ArbExecutorV3.sol",
+      "bytes": 16633,
+      "sha256": "1244a476794bc4023e38b4abc2f66e9ea0ad2d24fa0acf4243364b56c2d8114e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/sources/ExecSimArbV4.sol",
+      "bytes": 1498,
+      "sha256": "76f7ff5210bf09f9d0be28e9f4fe12ac22920e440366c8b29744b0120d610d86"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/g2_exec/sources/Mocks.sol",
+      "bytes": 3548,
+      "sha256": "25993113a921c50119580b78f9ade8a102056bb8e20641a1f099e9bc1c580aeb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/p5_sample_2blocks.jsonl.gz",
+      "bytes": 110707,
+      "sha256": "19af3e8763742b435e896a6636fc1f63c752ce49b86dd730f655932844c42970"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/synthetic_feed_frames.jsonl",
+      "bytes": 24931,
+      "sha256": "3d3fa0bdf105b900aa5edfaefb8127d592131efb718d19ec69787d44ee3e0f3d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/synthetic_node_logs.jsonl",
+      "bytes": 2208,
+      "sha256": "1beb165559ddb2be4637c65984f4f778b5b3f3185fd7972b349f5b1a7906b8af"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/synthetic_prestate_diff.json",
+      "bytes": 1587,
+      "sha256": "46aa155d05435cdb2d7d1caeb8d99f2ed4e04b3d8ca471a2b5ecb3cfb4c1d473"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/synthetic_watchlist.json",
+      "bytes": 99,
+      "sha256": "d9561637a5aa6e16810f62775e2b3792c1143de96025f8ae9a70a285dfaac63d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/t535_unsigned_calldata/route_a-original-v31d-minprofit1.hex",
+      "bytes": 1865,
+      "sha256": "c1f3aa55952e2122279acb3e3681295d70efaf8d2c24ab1fa32a0e257839fb97"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/t535_unsigned_calldata/route_b-original-v31d-minprofit1.hex",
+      "bytes": 1865,
+      "sha256": "c2893875ed82237264fd75643711e145dd1448c76433af3165eae6c08eec5647"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/fixtures/t551_public_golden.json",
+      "bytes": 8907,
+      "sha256": "a1d50dfd0bedad3d754e78c728ee7b444fc9b7b7183289087787c600038bdc29"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/m4_g1_200block_mutation_tests.rs",
+      "bytes": 30646,
+      "sha256": "f0c262b59bcf01dabe9e7dab344b583d75922622f90a3de8d1a9dfc4c887e6d1"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/replay_test.rs",
+      "bytes": 2324,
+      "sha256": "353e351b54000f70242cd37e204c9686fcb657020e6de883051184e020f97cdc"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/source_scan.rs",
+      "bytes": 1127,
+      "sha256": "ae18abbc5083b50d516adfdd05fe64661e81ae3f6110077ef091cc3fad799560"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tests/standard_tx_classification.rs",
+      "bytes": 5309,
+      "sha256": "39c3c7abffbdca67d5aae1f939a3d36b53a559915c8e55f6ef79c2d6c059c469"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_preexec/tools/record_p5_fixture.py",
+      "bytes": 1882,
+      "sha256": "ba4836ed03dd0c388ffbcd8d0ea9739f5eb4dcc887e70788d0e085878a27f031"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/.gitignore",
+      "bytes": 8,
+      "sha256": "44c92e3a70ad3307b7056871c2bdb096d8bfa9373f5bf06a79bb6324a20ff2fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/Cargo.lock",
+      "bytes": 48361,
+      "sha256": "d92928f7c82f2e615d38d3966c9bf85862ec3aaacbdf20c1eada90bbb89d16b8"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/Cargo.toml",
+      "bytes": 568,
+      "sha256": "5dfdcc6e4f1e43952803cb5deaa09682aed659a254a38ee5e3846b67cf19af2b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/README.md",
+      "bytes": 8482,
+      "sha256": "52056f7250c537cb75df18b9bc4ac8805771f8d96a0d9872c405eb4aeca4f796"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/leg_quote.rs",
+      "bytes": 18726,
+      "sha256": "dd615cd71be3e33218ce6e97f8ad78f7ad1ab84ce722513280c2196240a91ba4"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/lib.rs",
+      "bytes": 1222,
+      "sha256": "5108ee32c3d10c134811b8c89b33c5caf2098dcad1099094b73d8bf9e025ceaa"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/prescreen.rs",
+      "bytes": 34336,
+      "sha256": "fd124f52db91696a850a09b51b2a318b32c14337eb6c50fe3797bdb0cad10932"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/tick_window.rs",
+      "bytes": 5219,
+      "sha256": "d14c64ec390dae270e1d4c94a69f475e85196a353ad49e93f915f1df5d6a0d4a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/two_leg.rs",
+      "bytes": 13411,
+      "sha256": "3629171eb6d5500a173b7f960bb61de160cbed850cf2e245944833d323480f1b"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/types.rs",
+      "bytes": 17192,
+      "sha256": "89cda19236f0a683cdd880d05d6ec0678e12e4abca7fbd498bf17fb51d129f14"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/src/unsupported.rs",
+      "bytes": 2334,
+      "sha256": "6cb31a969428edf978d9bdef39b9d0f5e6b618a0efe1616cb3f0a387bed503a5"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/c018_dynfee_hooks.rs",
+      "bytes": 11815,
+      "sha256": "b54080971694fa452bcd692e8ab87b19fec58732cfcffa084a48d445e364c278"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/leg_vectors.rs",
+      "bytes": 4398,
+      "sha256": "154726fa063467ab55436eaf658095cf429f24286d5ebc02ac15af82ca406fb9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/m4_hotpath_memory_adapter.rs",
+      "bytes": 13797,
+      "sha256": "6d66b29bb53e7ad3ef092fc267ab3923997cf5ee0c2d1492138c92630876298a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/m4_v2_quote_microbench.rs",
+      "bytes": 11647,
+      "sha256": "905cbbf0092ded117f2e8e09e5bca53115184727844a55d8a1c500cf99afbe7e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/prescreen_vectors.rs",
+      "bytes": 14484,
+      "sha256": "8cc50df6e7c13dc7eed853babd473dd0ae1428d7eda5e74cd538a268e764d88c"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/two_leg_vectors.rs",
+      "bytes": 11957,
+      "sha256": "fc325ce43dc2844031f6926553974636d955cc6e73518bc6c95c859c59c13e49"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/unit_tests.rs",
+      "bytes": 8384,
+      "sha256": "fd371ba6337288e2ee2889f824d7915a8892e199e2672c92fad7380ef7fc2773"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/vectors/leg_vectors.json",
+      "bytes": 9144773,
+      "sha256": "0834d94371d9bcf9f5c4e97bba780d8e8827b58cb180aa8770ca7394bb5bb3a9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/vectors/prescreen_vectors.json",
+      "bytes": 3013965,
+      "sha256": "08eb769c9e333ba680336417bf9397bda92832c46639d3eb8b9071085672f8d6"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tests/vectors/two_leg_vectors.json",
+      "bytes": 3764302,
+      "sha256": "04328990211751bde9fe2b8810955966e85ed531e04449a3343daa4e3bdb78e0"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rh_quote/tools/gen_vectors.py",
+      "bytes": 31421,
+      "sha256": "70dd33cc725e204b1dadebfdaa7092aa347e8234b018fe547856889bc87faef3"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/.cargo/config.toml",
+      "bytes": 210,
+      "sha256": "3b00509e9aa3cad13e5a71ea279146b623fcd03e3c7da5279c3f35ee6d0d9b4e"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/.gitignore",
+      "bytes": 8,
+      "sha256": "44c92e3a70ad3307b7056871c2bdb096d8bfa9373f5bf06a79bb6324a20ff2fb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/Cargo.lock",
+      "bytes": 10129,
+      "sha256": "88f24637902210139fd34afaf48fb3ef4951e0b4c5a97fc0c22765b8f4443c3f"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/Cargo.toml",
+      "bytes": 446,
+      "sha256": "cef5d8381652d8de8c6b31bd8c64ba540b06acdcd1189ec324542785afb976e9"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/src/conversion.rs",
+      "bytes": 999,
+      "sha256": "e26cb89b06b9c7ffa78d5f3ad54a5fb1eafa52aef8d957a82d5a09ac747a3457"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/src/lib.rs",
+      "bytes": 7690,
+      "sha256": "74e80d7a82bbbfe93221facede31cf53c2d6849b95af316433c621d535914578"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/src/local_quote.rs",
+      "bytes": 14467,
+      "sha256": "0b6ace057057bb91d65960e98a7e35265294289e80e94e77975cc2aa669db75d"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/src/seq_feed.rs",
+      "bytes": 4178,
+      "sha256": "a5d1a883dac5896fae7d7c0edad8d9c9363f6ed70b7bd093bd3731a93695b67a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/src/swapmath.rs",
+      "bytes": 5438,
+      "sha256": "6a967d30e389b56c5907e87898891435e80b4bbfae8911b88bed458118c54545"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/src/tickmath.rs",
+      "bytes": 5587,
+      "sha256": "2bb6487a4af5c1609e9d45a39f2a91aaa81ac56eecd08a83b934ad44dda40851"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree/rust_fastpath/tests/tests.rs",
+      "bytes": 4738,
+      "sha256": "c8bc3acc845b08621cd8d7fb564a6fa9e211b12048282fbfdcac37a5257610bb"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source-manifest-t551.sha256",
+      "bytes": 26830,
+      "sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d"
+    }
+  ],
+  "corrected_provenance": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t567-t551-final-material-intake-20261016T183540Z/T544-GOLDEN-PROVENANCE-CORRECTED.json",
+    "sha256": "890be073f3985f54d4b1887a9e8381c0bbf803bc875ee4b1e434e9f58bf54fd3"
+  },
+  "supersedes_references_only": [
+    "SOURCE-MANIFEST.sha256",
+    "EVIDENCE-MANIFEST.sha256"
+  ],
+  "code_package_unchanged": true
+}

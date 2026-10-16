@@ -1,0 +1,3 @@
+[ESCALATE] T567 T551源/包现字节核收，provenance两路径另存纠正并重冻结材料，旧包因nodestate缺陷不放行。
+
+证据ops/c2/liq/t567-t551-final-material-intake-20261016T183540Z；源258/证据343/包2/旧T535源257+包7根SHA0差。旧暂态误写作者自报原报告保留，不因恢复抹去事件。错误SOURCE-MANIFEST.sha256/EVIDENCE-MANIFEST.sha256应为T544 official/SOURCE-MANIFEST.json d42b134d及official/EVIDENCE-MANIFEST.json1e1a49b4；仅两引用纠正json SHA890be073f3985f54d4b1887a9e8381c0bbf803bc875ee4b1e434e9f58bf54fd3，合并重冻材料SHAf64313c7181f4bdb905bc7f1888309417d4f1b4e28d3b49b7fea15f8d4e25fc1。没有改原根源码/二进制/旧元数据。T570新包将带正确引用，随修后源统一独审，避免以文档勘误冒旧包已过实际通道。

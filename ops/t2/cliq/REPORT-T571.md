@@ -1,0 +1,3 @@
+[ESCALATE] T571 T565原独审与原5测保全，组件ACCEPT不用于旧T551重启。
+
+原review SHA20b583b357c053c8c308d3174afa1fee52e50ed87780c25eb0a65760d54ccabd，证据ops/c2/liq/t571-t565-writer-component-only-20261016T184529Z；原9清单根0差。e2c6a3f8真实nodestate路径阻断优先，旧包REJECT_PRODUCER_RESTART。原文不改不伪写REJECT，范围限定writer/离线golden，不扩大为FULLEXEC0真实通道已通过。当前T570修后包须新源非作者审。0生产启停/签发。

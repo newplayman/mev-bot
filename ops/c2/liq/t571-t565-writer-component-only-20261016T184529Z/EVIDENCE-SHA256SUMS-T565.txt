@@ -1,0 +1,9 @@
+08f09c0e5f172f1dedd10efda31ce662f526718eb697801d6619e83bf08edeb2  ./GOLDEN-COMPARISON-T565.json
+819c2a64673852073985dbf582cfddaf01f3399deb3b8189256e175b23a941ae  ./REPORT-T565.md
+89f533ecd92a913872e0d010caa95b169f99fa3051a5f90f469b5bffe26dc88f  ./SEAM-CROSS-CHECK-T565.json
+20b583b357c053c8c308d3174afa1fee52e50ed87780c25eb0a65760d54ccabd  ./review.json
+b3e70890ea1309dddb1e723a468075d4dbfed267043782e101b4d44e9cf9373c  ./test-rerun-evidence/t565-audit-test-run-20261016T182704Z/strace_network.log
+bd431ca0b532aa49bc48895c3babe2b944e9d928d5bebc5518f9f858e744ff3e  ./test-rerun-evidence/t565-audit-test-run-20261016T182704Z/t551_golden_out.jsonl
+e94a8e2be5431fc36b6ef87765344974be5119d79623dcee914421a0d4ed3d3f  ./test-rerun-evidence/t565-audit-test-run-20261016T182704Z/test_run.stdout
+93ff7811a209e2a8479230bbb9b6bc19f7f311d3af383ec350c1db2a7e7d5494  ./test-rerun-evidence/t565-audit-test-run-20261016T182704Z/writer_tests.rc
+8a5ea413e6312b38bc973bd487ab3bf069c656881773f0b2767f84e43b64b4db  ./test-rerun-evidence/t565-audit-test-run-20261016T182704Z/writer_tests.stdout

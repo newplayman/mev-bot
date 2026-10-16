@@ -1,0 +1,87 @@
+{
+  "task": "T565",
+  "verified_utc": "2026-10-16T18:35:00Z",
+  "samples": [
+    {
+      "source_line": 130,
+      "calldata_bytes": 900,
+      "calldata_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+      "token_quote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "amount_in_wei": "30564933383054974",
+      "min_profit_wei": "14373384492287",
+      "deadline": 1792166046,
+      "max_block_number": 90199819,
+      "legs": [
+        {
+          "venue": 3,
+          "pool": "0x9cc8c4f6118419a27f113723f1dea646685be55f",
+          "pool_key_hex": "0x",
+          "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token_out": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+          "zero_for_one": true,
+          "min_out_wei": "110377568819361397430"
+        },
+        {
+          "venue": 3,
+          "pool": "0x851d1b0342d2257a4172826b68221d2366c1c6b5",
+          "pool_key_hex": "0x",
+          "token_in": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+          "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "zero_for_one": false,
+          "min_out_wei": "30559602708476473"
+        }
+      ],
+      "reencode_match": true,
+      "field_cross_match": true,
+      "clock_basis": "LAB_REPLAY/linux:CLOCK_MONOTONIC",
+      "producer_boot_id": "LAB-REPLAY",
+      "sender_eligibility": "REJECTED (CLOCK_BASIS_NOT_LIVE, forbidden for live sender)"
+    },
+    {
+      "source_line": 131,
+      "calldata_bytes": 1252,
+      "calldata_sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+      "token_quote": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "amount_in_wei": "8407771452681110",
+      "min_profit_wei": "23965914524855",
+      "deadline": 1792166051,
+      "max_block_number": 90199868,
+      "legs": [
+        {
+          "venue": 3,
+          "pool": "0x16679e2ac1a798865ecf1c1639e67693ddb1c220",
+          "pool_key_hex": "0x",
+          "token_in": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "token_out": "0x20024e485c0b22b42855589700721b28320a7777",
+          "zero_for_one": true,
+          "min_out_wei": "20426992"
+        },
+        {
+          "venue": 3,
+          "pool": "0x61e1210d8826d9b83702a5c833bbb541eb67b9d6",
+          "pool_key_hex": "0x",
+          "token_in": "0x20024e485c0b22b42855589700721b28320a7777",
+          "token_out": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+          "zero_for_one": false,
+          "min_out_wei": "193734271986396987119"
+        },
+        {
+          "venue": 2,
+          "pool": "0x4c84f2cf264d561b8441c14ec2306e1bcea6cfba",
+          "pool_key_hex": "0x000000000000000000000000000000000000000000000000000000000000001e",
+          "token_in": "0x378a50eac56f45fb74e4ce7f1962dbca33515c14",
+          "token_out": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+          "zero_for_one": false,
+          "min_out_wei": "8486560838126527"
+        }
+      ],
+      "reencode_match": true,
+      "field_cross_match": true,
+      "clock_basis": "LAB_REPLAY/linux:CLOCK_MONOTONIC",
+      "producer_boot_id": "LAB-REPLAY",
+      "sender_eligibility": "REJECTED (CLOCK_BASIS_NOT_LIVE, forbidden for live sender)"
+    }
+  ],
+  "writer_output_sha256": "50db1ce99329d43d9a7e7a260d16ab3f76801e0bab6bf1a6d99bf2a343fc6c7c",
+  "offline_writer_validation": "PASSED"
+}

@@ -1,0 +1,75 @@
+{
+  "task": "T565",
+  "subject": "R4 actual seam field cross-check table against T551 producer output",
+  "producer_spec": {
+    "format": "JSONL outcome=SHADOW_WOULD_SEND with nested closed would_send object",
+    "closed_fields": [
+      "calldata_hex",
+      "calldata_sha256",
+      "calldata_bytes",
+      "max_block_number",
+      "deadline",
+      "min_profit_wei",
+      "calldata_constructed_mono_ns",
+      "producer_boot_id",
+      "clock_basis"
+    ],
+    "clock_basis_live": "linux:CLOCK_MONOTONIC",
+    "clock_basis_lab": "LAB_REPLAY/linux:CLOCK_MONOTONIC",
+    "clock_capture_point": "g2_live_shadow.rs immediately following encode_exec_arb_n",
+    "boot_id_source": "stage_a::current_boot_id() read from /proc/sys/kernel/random/boot_id"
+  },
+  "downstream_r4_status": {
+    "candidate_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t545-20261016T170942Z/candidate-r4-two-attempt-native-anchor-t545-20261016T170942Z",
+    "first_batch_route_scope": "ALL_LEGS_VENUE_3; V2 preflight refusals not sent; no decoder edit",
+    "seam_mapping_findings": [
+      {
+        "field_or_stage": "Raw JSONL Ingestion",
+        "producer_delivery": "Single-line JSON with outer fields and nested would_send containing 9 closed fields",
+        "r4_implementation_point": "frozen_bridge_binding.py:bind_posthoc_record",
+        "status": "NOT_LANDED",
+        "details": "R4 expects wrapper dict with keys ('bridge_output', 'journal_record', 'event_record'); does not directly parse would_send projection"
+      },
+      {
+        "field_or_stage": "exactBOUND Validation",
+        "producer_delivery": "g2_calldata.rs:FinalCalldataBinding.validate_exact() re-encodes plan and checks length/SHA before writer emission",
+        "r4_implementation_point": "frozen_bridge_binding.py:132 calling frozen_bridge.build()",
+        "status": "NOT_LANDED",
+        "details": "R4 still reconstructs calldata via local Python frozen_bridge rather than validating producer's bound calldata_hex directly"
+      },
+      {
+        "field_or_stage": "Real-time Monotonic Freshness (300ms)",
+        "producer_delivery": "calldata_constructed_mono_ns (captured via libc CLOCK_MONOTONIC ns)",
+        "r4_implementation_point": "arb_candidate.py:802 / arb_runtime_adapter.py:1421",
+        "status": "NOT_LANDED",
+        "details": "R4 uses time.monotonic() only for polling sleep deadlines (0.3s timeout); has not implemented (local_mono_ns - calldata_constructed_mono_ns) <= 300_000_000 check"
+      },
+      {
+        "field_or_stage": "Boot Identity Same-Machine Check",
+        "producer_delivery": "producer_boot_id (UUID format from /proc/sys/kernel/random/boot_id)",
+        "r4_implementation_point": "frozen_bridge_binding.py / arb_candidate.py",
+        "status": "NOT_LANDED",
+        "details": "R4 candidate does not inspect producer_boot_id or compare against local host boot_id"
+      },
+      {
+        "field_or_stage": "N_obs + 1 Block Tightening",
+        "producer_delivery": "max_block_number fixed at generation time based on head_block + max_block_slack",
+        "r4_implementation_point": "frozen_bridge_binding.py:bind_sender_record_tightened",
+        "status": "DOWNSTREAM_RESPONSIBILITY",
+        "details": "R4 dynamically mutates maxBlock ABI word to observed_head + 1; contract defines N_obs+1 responsibility on R4 sender, not producer"
+      },
+      {
+        "field_or_stage": "V3-Only Route Scope",
+        "producer_delivery": "Producer discovers and simulates both V2 and V3 legs (e.g. sample 131 includes VENUE_V2)",
+        "r4_implementation_point": "REQUEST.json:first_batch_route_scope",
+        "status": "SENDER_CONTRACT_RESPONSIBILITY",
+        "details": "Sender R4 must filter/refuse multi-venue routes to meet ALL_LEGS_VENUE_3 scope; producer research population is not artificially truncated"
+      }
+    ]
+  },
+  "audit_conclusion": {
+    "producer_assessment": "ACCEPT (Implements closed 9-field unsigned schema, real clock_monotonic and boot_id, bounded nonblocking writer, failclosed error handling)",
+    "pipeline_assessment": "HOLD / NOT SENDER-READY (Downstream R4 candidate has not landed the intake and freshness contract; awaiting Tier-1 R4 review)",
+    "mechanical_rejection_prohibited": true
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "task": "T568",
+  "component_verdict": "ACCEPT_HEALTH_BUDGET_SOURCE_COMPONENT",
+  "review_sha256": "a48ad62048d565ce12637daa8bef036c3cd0afa8f89672b685e011bfe4c4bdbd",
+  "manifest_entries_checked": 29,
+  "manifest_mismatches": 0,
+  "source_run_manifest_sha256": "c9b2af0cefa620243489efe82f6e2b2011e93be4a214b929556d15b075278e85",
+  "original_tests": "9+11+8 raw rc0",
+  "root_tests": 2,
+  "root_tests_rc": 0,
+  "raw_samples_checked": 3,
+  "code_review_not_posthoc_threshold": true,
+  "population": 20,
+  "required_bound_and_eth_call_success": 14,
+  "new_rpc_from_auditor_or_root": 0,
+  "deployed_or_restarted": false,
+  "scope_note": "Python health/protocol real modules tested; Rust delta statically reviewed/invariance checked; real eth_call results pending",
+  "root_check_field_name_correction": "accounting uses req_sha256/resp_sha256; first local checker assumed req_sha then stopped before verdict; actual SHA matches"
+}

@@ -1,0 +1,65 @@
+{
+  "task": "T565",
+  "review_role": "Independent Tier-2 Producer Audit",
+  "author": {
+    "name": "luna",
+    "uuid": "01a14581-5449-7893-a54c-5565e43091a4",
+    "status": "exited"
+  },
+  "reviewer": {
+    "model": "gemini-3.8-flash high",
+    "agent": "agy2",
+    "independent": true
+  },
+  "audit_target": {
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z",
+    "source_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+    "source_entries": 258,
+    "evidence_manifest_sha256": "4dbe87ff1ef8e2e4b0a84dab6425e46d4ca022b3dbd10d5a965f9808a5f8dbf6",
+    "evidence_entries": 343,
+    "arm_package_sha256": "5258c79ffdbe3d7d5069b2f4b8cbcc8494fe6cb392f51d39537687ca13ec6936",
+    "arm_binary_sha256": "e1ca6f389b0829adde1213297de73f8293bd4e52c1ebc9ebfcb62a09a20b8de6"
+  },
+  "baseline_invariants": {
+    "money_primitive_g2_stage_a_runtime": "6562f4314c909bb81148df8d350230d90efe18578d7d4e040e55eb65a8472b14",
+    "cargo_lock_rh_preexec": "8ae6f7c6f3c88a889e44a867dfce8bc12dbb5bff623a3cc1c373d7a7242c5140",
+    "encoder_g2_calldata": "52385b97f5db38f34baa1300f7b556fc063af73847c3e8ebf2b3012f5f6c9eca"
+  },
+  "t535_transient_edit_audit": {
+    "incident_reported": true,
+    "t535_manifest_sha256": "fa813d67d47e4eb1bf4af466e1c5b76fac4200ae6e30a3e60e9ed2bd718da493",
+    "t535_source_verified": 257,
+    "t535_package_verified": 7,
+    "drift_detected": false,
+    "status": "VERIFIED_RESTORED_NO_POLLUTION"
+  },
+  "test_rerun": {
+    "binary": "/data2/t551-v31e-real-clock-golden-completion-20261016T173029Z/target/debug/deps/rh_preexec-7dc05761862fea3e",
+    "binary_sha256": "6369ca3d2aeddfe081552dbcceb6444829933db8421a9127c8817d7f7a0a6edc",
+    "host": "amd-mi50 (Linux x86_64)",
+    "isolation": "nice 10, strace -e trace=network, loopback only",
+    "network_syscalls_logged": 0,
+    "tests_passed": [
+      "g2_contract::t535_unsigned_record_tests::t551_plan_field_substitutions_fail_frozen_byte_binding",
+      "g2_contract::t535_unsigned_record_tests::t551_two_t544_bound_goldens_reencode_and_writer_emit_lab_records",
+      "g2_contract::t535_unsigned_record_tests::t551_unknown_clock_basis_or_boot_is_rejected",
+      "g2_contract::t535_unsigned_record_tests::bounded_writer_queue_drop_does_not_change_would_send_decision",
+      "g2_contract::t535_unsigned_record_tests::bounded_writer_failure_does_not_change_would_send_decision"
+    ],
+    "test_run_rc": 0
+  },
+  "component_decision": "ACCEPT",
+  "system_readiness": "HOLD_WAITING_R4_INTAKE",
+  "production_actions": {
+    "deployed": false,
+    "restarted": false,
+    "keys_loaded": 0,
+    "live_rpc_called": false
+  },
+  "dispatch": {
+    "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T565-T551-FINAL-PRODUCER-INDEPENDENT-20261016T182704Z.md",
+    "spec_sha256": "716537d3c29c29a982eecdaae02cf130d51af8336713725920a192654dd23ab0",
+    "actual_pid": 13637,
+    "start_utc": "2026-10-16T18:27:07.935239+00:00"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "task": "T551",
+  "fixture": "samples/T544-public-golden.json",
+  "fixture_sha256": "a1d50dfd0bedad3d754e78c728ee7b444fc9b7b7183289087787c600038bdc29",
+  "source_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t540-recent20-audit-20261016T165620Z/evidence-t544-20261016T170859Z",
+  "source_files": {
+    "out/replay_results.jsonl": "1f0d46f80403bde573981458f16d9699431a7ac85deb448a44b89299110944a8",
+    "official/TARGETS.jsonl": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+    "SOURCE-MANIFEST.sha256": "d42b134d5ac6db5aefd3b5ef9a7092e9021b6d53f9ef20e61b52f7d305d5de57",
+    "EVIDENCE-MANIFEST.sha256": "1e1a49b45b26782920734a624272d067a9e11dbd80fbbba887f6aa67d7552fd8"
+  },
+  "samples": [
+    {
+      "source_line": 130,
+      "replay_result_record": "first JSONL record",
+      "bytes": 900,
+      "calldata_sha256": "98caa9b444571654e290272534ae6e60afa3f07831916a1378d813321c998f2b",
+      "original_journal_binding": "T544 replay result exact BOUND and sha_exact_match=true"
+    },
+    {
+      "source_line": 131,
+      "replay_result_record": "second JSONL record",
+      "bytes": 1252,
+      "calldata_sha256": "168a9747c0f6863f66f3ba97576792bc14e344dd146b5edd6dae8a739fdc0b44",
+      "original_journal_binding": "T544 replay result exact BOUND and sha_exact_match=true"
+    }
+  ],
+  "handling": "The source evidence remains read-only. T551 copies only allowlisted public unsigned calldata and plan projection into the fixture. Replay writer clock/boot is explicitly LAB_REPLAY and cannot satisfy live sender freshness."
+}

@@ -1,0 +1,13 @@
+test_scope_01_socket_egress_guard_blocks_real_rpc (__main__.T562ScopeCounterexamplesSuite.test_scope_01_socket_egress_guard_blocks_real_rpc) ... ok
+test_scope_02_ohio_response_over_16mib_fail_closed (__main__.T562ScopeCounterexamplesSuite.test_scope_02_ohio_response_over_16mib_fail_closed) ... ok
+test_scope_03_ohio_response_with_rpc_error_fail_closed (__main__.T562ScopeCounterexamplesSuite.test_scope_03_ohio_response_with_rpc_error_fail_closed) ... ok
+test_scope_04_ohio_response_malformed_quantity_fail_closed (__main__.T562ScopeCounterexamplesSuite.test_scope_04_ohio_response_malformed_quantity_fail_closed) ... ok
+test_scope_05_health_future_skew_over_10s_rejected (__main__.T562ScopeCounterexamplesSuite.test_scope_05_health_future_skew_over_10s_rejected) ... ok
+test_scope_06_budget_cap_exhaustion_fail_closed (__main__.T562ScopeCounterexamplesSuite.test_scope_06_budget_cap_exhaustion_fail_closed) ... ok
+test_scope_07_recovery_gate_requires_two_good_after_pause (__main__.T562ScopeCounterexamplesSuite.test_scope_07_recovery_gate_requires_two_good_after_pause) ... ok
+test_scope_08_recovery_gate_stops_after_15min_timeout (__main__.T562ScopeCounterexamplesSuite.test_scope_08_recovery_gate_stops_after_15min_timeout) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.013s
+
+OK

@@ -1,0 +1,3 @@
+[ESCALATE] T565原非作者审结束，actual13637/守护13615；不当作契约作者。
+
+受审T551源b97dbd9b/258、343证据、ARM包5258c79f；raw独审20b583b357c053c8c308d3174afa1fee52e50ed87780c25eb0a65760d54ccabd自判组件ACCEPT，原5 writer/golden/clock tests rc0/strace网络0。原件根T571完整保留，10pin核同。一级e2c6a3f8已经证明实际生产FULLEXEC0/NODESTATE路径未接po.final_calldata，所以旧包不批准重启。其HOLD_WAITING_R4说法也不能制造producer/sender互锁；producer实际缺陷由T570补，修后新源独审/本级审/预检通过方可提重启。

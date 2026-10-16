@@ -2643,3 +2643,57 @@ agy2 gemini-3.8-flash/high第1次；spec SHAe461d64fb623f1a1bbf4283a2e4a28885538
 ops/c2/liq/t564-t1k-current-material-index-20261016T182228Z/MATERIAL-INDEX.json：T558唯一源e379510e/51，作者candidate路径、全核心pin、T556独审c0cd37c3原件与ART677b4e188801335d04df5135c7a972386677b84f齐；A请求ART283fc3104。用户已贴可贴终版7d241507(ART366b57cdb/一级审a78956749)按T1K消息登记，不再索贴。旧REQUEST中draft_r7 SHA79e4仅历史草稿，不能当现live授权，本索引补明最终来源、不改旧原件。
 T55166402仍在封包，原作者R2/v31两回环现已各rc0 ALLDONE、ARM包已有但总manifest/报告未最终齐，未冒独审或准部署。源冻结即派非作者，0生产启停。T555源run清单28c6792e根副本/commitc07909290，独审T562实际3593在途，固定20/原carry不变/目标14of20不降低。
 T1K做完整A与最终逐SHA终审，本线只补证据，不自行出终审、不催t2签发。
+
+
+## T565–T571 20261016T184529Z
+
+[ESCALATE] T565原非作者审结束，actual13637/守护13615；不当作契约作者。
+
+受审T551源b97dbd9b/258、343证据、ARM包5258c79f；raw独审20b583b357c053c8c308d3174afa1fee52e50ed87780c25eb0a65760d54ccabd自判组件ACCEPT，原5 writer/golden/clock tests rc0/strace网络0。原件根T571完整保留，10pin核同。一级e2c6a3f8已经证明实际生产FULLEXEC0/NODESTATE路径未接po.final_calldata，所以旧包不批准重启。其HOLD_WAITING_R4说法也不能制造producer/sender互锁；producer实际缺陷由T570补，修后新源独审/本级审/预检通过方可提重启。
+
+
+[ESCALATE] T566已实际派原作者gpt-6-luna/xhigh，actual17650（非守护）。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T566-R7-SIX-BLOCKER-CONTRACT-CLOSEOUT-20261016T183151Z.md
+SHA256 db5e57d251201753181c7f5b97f5462f8aaf20182bd28c8a16c53a54333dd4c3
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t566-20261016T183151Z
+controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t566-r7-six-blocker-contract-closeout-20261016T183151Z
+
+按已贴R7与一级5c067ac8六项一次收口；T545不再标本轮最终候选。原作者新ROOT，不触六冻结pin。gas真实estimate最终shape/低margin真golden不能改/NODESTATE实际outcome与路径/RPC小写身份归一化补充均已向同UUID queue，receipt保全；入列不冒已读，验收必须逐项核。
+
+
+[ESCALATE] T567 T551源/包现字节核收，provenance两路径另存纠正并重冻结材料，旧包因nodestate缺陷不放行。
+
+证据ops/c2/liq/t567-t551-final-material-intake-20261016T183540Z；源258/证据343/包2/旧T535源257+包7根SHA0差。旧暂态误写作者自报原报告保留，不因恢复抹去事件。错误SOURCE-MANIFEST.sha256/EVIDENCE-MANIFEST.sha256应为T544 official/SOURCE-MANIFEST.json d42b134d及official/EVIDENCE-MANIFEST.json1e1a49b4；仅两引用纠正json SHA890be073f3985f54d4b1887a9e8381c0bbf803bc875ee4b1e434e9f58bf54fd3，合并重冻材料SHAf64313c7181f4bdb905bc7f1888309417d4f1b4e28d3b49b7fea15f8d4e25fc1。没有改原根源码/二进制/旧元数据。T570新包将带正确引用，随修后源统一独审，避免以文档勘误冒旧包已过实际通道。
+
+
+[ESCALATE] T568 T562健康预算组件独审验收ACCEPT，POSTHOC仍未达标。
+
+review a48ad62048d565ce12637daa8bef036c3cd0afa8f89672b685e011bfe4c4bdbd/29artifact根0差；原9+11+8tests rc0，根实际健康未来skew拒/两次恢复2tests0。根另对2926/2931/2936三组raw/bridge/AMD账SHA、id、方法和UTC一致。初次根校验误用req_sha字段名而中止，改为实际req_sha256/resp_sha256后三组同，不作数据错误。
+证据ops/c2/liq/t568-t562-component-intake-20261016T183632Z。后续只读核原作业已退，20replay完成但cd0/results/milestone无；controller原stdout REPLAY_RC0/SIM_RC2，stderr远端posthoc_batch_t555_v2.py不存在。真实成功0/20，不把20BOUND当门过；T569原作者仅修启动路径按原carry继续模拟。
+
+
+[ESCALATE] T569已实际派原作者gpt-6-luna/xhigh，actual28204（非守护）。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T569-FIXED20-SIM-START-PATH-ONLY-20261016T184234Z.md
+SHA256 48f7f2854cc243a678ac29bd25c47598f5e17b0ae6ad8d712b154840cc8851fd
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t569-20261016T184234Z
+controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t569-fixed20-sim-start-path-only-20261016T184234Z
+
+最窄修实际模拟入口文件路径；先离线文件/CLI/完整驱动预检，再原20重放结果全部复用，只续未做模拟。末账5932/seq5309/2652183B仅历史点，起前更晚carry不倒退；<=25k/10rps/256MiB，不重采/重置/减14of20。0生产服务动作。
+
+
+[ESCALATE] T570已实际派原作者gpt-6-luna/xhigh，actual28205（非守护）。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T570-NODESTATE-REAL-OUTPUT-NARROW-20261016T184234Z.md
+SHA256 785e1197709a59b16d387eb7fb8d3977fed7bf23463d7bb137a07790b093c248
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z
+controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t570-nodestate-real-output-narrow-20261016T184234Z
+
+按一级明确“转原作者”裁决窄修实际NODESTATE输出；本任务限定新节点输出分支，记录前T551交付不足，不作为自动第三轮广域修补。FULLEXEC0/NODESTATE1/receipts真实CLI回环正例必须出完整hex/mono/boot及同journal SHA，不能LAB/helper或开FULLEXEC绕行。旧ROOT/包保留，新AMD/ARM包，搜索报价税/TTL/限额/钱原语不动。
+
+
+[ESCALATE] T571 T565原独审与原5测保全，组件ACCEPT不用于旧T551重启。
+
+原review SHA20b583b357c053c8c308d3174afa1fee52e50ed87780c25eb0a65760d54ccabd，证据ops/c2/liq/t571-t565-writer-component-only-20261016T184529Z；原9清单根0差。e2c6a3f8真实nodestate路径阻断优先，旧包REJECT_PRODUCER_RESTART。原文不改不伪写REJECT，范围限定writer/离线golden，不扩大为FULLEXEC0真实通道已通过。当前T570修后包须新源非作者审。0生产启停/签发。
+

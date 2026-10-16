@@ -1,0 +1,395 @@
+{
+  "total_files": 38,
+  "total_active_findings": 2,
+  "results": [
+    {
+      "file": "tests/test_t555_offline_v9.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t555_offline_v9.py",
+      "findings": [
+        {
+          "line_number": 68,
+          "rule": "unlink",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 68,
+          "rule": "rmtree",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 68,
+          "rule": "os_remove",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 68,
+          "rule": "os_replace",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 68,
+          "rule": "temporary_directory",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        }
+      ]
+    },
+    {
+      "file": "tests/test_t549_head_guard_v2.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t549_head_guard_v2.py",
+      "findings": []
+    },
+    {
+      "file": "tests/test_t555_offline_v3.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t555_offline_v3.py",
+      "findings": [
+        {
+          "line_number": 56,
+          "rule": "unlink",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "rmtree",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "os_remove",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "os_replace",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "temporary_directory",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        }
+      ]
+    },
+    {
+      "file": "tests/test_t555_offline_v7.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t555_offline_v7.py",
+      "findings": [
+        {
+          "line_number": 60,
+          "rule": "unlink",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 60,
+          "rule": "rmtree",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 60,
+          "rule": "os_remove",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 60,
+          "rule": "os_replace",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 60,
+          "rule": "temporary_directory",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        }
+      ]
+    },
+    {
+      "file": "tests/test_t555_offline_v6.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t555_offline_v6.py",
+      "findings": [
+        {
+          "line_number": 59,
+          "rule": "unlink",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "rmtree",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "os_remove",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "os_replace",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "temporary_directory",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        }
+      ]
+    },
+    {
+      "file": "tests/test_t555_offline_v2.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t555_offline_v2.py",
+      "findings": [
+        {
+          "line_number": 56,
+          "rule": "unlink",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "rmtree",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "os_remove",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "os_replace",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 56,
+          "rule": "temporary_directory",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        }
+      ]
+    },
+    {
+      "file": "tests/test_t555_offline_v5.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/tests/test_t555_offline_v5.py",
+      "findings": [
+        {
+          "line_number": 59,
+          "rule": "unlink",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "rmtree",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "os_remove",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "os_replace",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        },
+        {
+          "line_number": 59,
+          "rule": "temporary_directory",
+          "line_content": "forbidden=('unlink(', 'rmtree(', 'os.remove(', 'os.replace(', 'TemporaryDirectory(', 'TempDir(')",
+          "is_assertion_or_comment": true
+        }
+      ]
+    },
+    {
+      "file": "controller/start_t555.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555.py",
+      "findings": []
+    },
+    {
+      "file": "controller/start_t555_v7.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555_v7.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555_v5.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555_v5.py",
+      "findings": []
+    },
+    {
+      "file": "controller/start_t555_v3.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555_v3.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555_v4.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555_v4.py",
+      "findings": []
+    },
+    {
+      "file": "controller/start_t555_v2.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555_v2.py",
+      "findings": []
+    },
+    {
+      "file": "controller/start_t555_v6.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555_v6.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555_v7.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555_v7.py",
+      "findings": []
+    },
+    {
+      "file": "controller/start_t555_v5.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555_v5.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555_v3.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555_v3.py",
+      "findings": []
+    },
+    {
+      "file": "controller/start_t555_v4.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/start_t555_v4.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555_v2.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555_v2.py",
+      "findings": []
+    },
+    {
+      "file": "controller/controller_t555_v6.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/controller/controller_t555_v6.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/main_t555_v2.rs",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/main_t555_v2.rs",
+      "findings": []
+    },
+    {
+      "file": "scripts/run_batch_t555_v4.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/run_batch_t555_v4.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/main_t555_v3.rs",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/main_t555_v3.rs",
+      "findings": []
+    },
+    {
+      "file": "scripts/run_batch_t555_v5.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/run_batch_t555_v5.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/posthoc_batch_t555.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/posthoc_batch_t555.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/verify_resume_t549.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/verify_resume_t549.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/t526_original_bridge.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t526_original_bridge.py",
+      "findings": [
+        {
+          "line_number": 814,
+          "rule": "unbounded_read",
+          "line_content": "content = f.read().strip()",
+          "is_assertion_or_comment": false
+        },
+        {
+          "line_number": 827,
+          "rule": "write_mode_overwrite",
+          "line_content": "with open(args.output, \"w\", encoding=\"utf-8\") as f:",
+          "is_assertion_or_comment": false
+        }
+      ]
+    },
+    {
+      "file": "scripts/run_batch_t555.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/run_batch_t555.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/main_t555.rs",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/main_t555.rs",
+      "findings": []
+    },
+    {
+      "file": "scripts/t555_ohio_protocol.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t555_ohio_protocol.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/t526_original_main.rs",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t526_original_main.rs",
+      "findings": []
+    },
+    {
+      "file": "scripts/posthoc_batch_t555_v2.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/posthoc_batch_t555_v2.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/main_t555_v4.rs",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/main_t555_v4.rs",
+      "findings": []
+    },
+    {
+      "file": "scripts/t549_head_guard.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t549_head_guard.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/run_batch_t555_v2.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/run_batch_t555_v2.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/t526_original_posthoc_batch.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/t526_original_posthoc_batch.py",
+      "findings": []
+    },
+    {
+      "file": "scripts/run_batch_t555_v3.py",
+      "full_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z/scripts/run_batch_t555_v3.py",
+      "findings": []
+    }
+  ]
+}

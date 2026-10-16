@@ -1,0 +1,4 @@
+[ESCALATE] T568 T562健康预算组件独审验收ACCEPT，POSTHOC仍未达标。
+
+review a48ad62048d565ce12637daa8bef036c3cd0afa8f89672b685e011bfe4c4bdbd/29artifact根0差；原9+11+8tests rc0，根实际健康未来skew拒/两次恢复2tests0。根另对2926/2931/2936三组raw/bridge/AMD账SHA、id、方法和UTC一致。初次根校验误用req_sha字段名而中止，改为实际req_sha256/resp_sha256后三组同，不作数据错误。
+证据ops/c2/liq/t568-t562-component-intake-20261016T183632Z。后续只读核原作业已退，20replay完成但cd0/results/milestone无；controller原stdout REPLAY_RC0/SIM_RC2，stderr远端posthoc_batch_t555_v2.py不存在。真实成功0/20，不把20BOUND当门过；T569原作者仅修启动路径按原carry继续模拟。

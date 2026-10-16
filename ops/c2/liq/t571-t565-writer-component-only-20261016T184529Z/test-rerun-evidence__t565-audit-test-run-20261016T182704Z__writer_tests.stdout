@@ -1,0 +1,7 @@
+
+running 2 tests
+test g2_contract::t535_unsigned_record_tests::bounded_writer_queue_drop_does_not_change_would_send_decision ... ok
+test g2_contract::t535_unsigned_record_tests::bounded_writer_failure_does_not_change_would_send_decision ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 150 filtered out; finished in 0.00s
+

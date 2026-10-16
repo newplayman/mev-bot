@@ -1,0 +1,34 @@
+[
+  {
+    "source_line": 141,
+    "journal_sequence": 141,
+    "journal_nonce": 140,
+    "journal_calldata_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "target_expected_calldata_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "replay_result_calldata_sha256": "77160a4eba2806b4929cf2bfdee990f78190fea46097c5cf73eac65ec7c658fd",
+    "journal_calldata_bytes": 1220,
+    "target_expected_calldata_bytes": 1220,
+    "replay_result_calldata_bytes": 1220,
+    "bound_status": "BOUND",
+    "sha_exact_match": true,
+    "quote_success": true,
+    "eth_call_attempted_or_falsified": false,
+    "exact_match_verified": true
+  },
+  {
+    "source_line": 142,
+    "journal_sequence": 142,
+    "journal_nonce": 141,
+    "journal_calldata_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "target_expected_calldata_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "replay_result_calldata_sha256": "15072169c959fe2b688514e57ceb2acdd448f832618a2dcd131ccfaa27374a29",
+    "journal_calldata_bytes": 1572,
+    "target_expected_calldata_bytes": 1572,
+    "replay_result_calldata_bytes": 1572,
+    "bound_status": "BOUND",
+    "sha_exact_match": true,
+    "quote_success": true,
+    "eth_call_attempted_or_falsified": false,
+    "exact_match_verified": true
+  }
+]

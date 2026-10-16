@@ -1,0 +1,14 @@
+test_actual_t526_ledger_carry (__main__.T549CarryAndWriteTests.test_actual_t526_ledger_carry) ... ok
+test_counter_gap_refused (__main__.T549CarryAndWriteTests.test_counter_gap_refused) ... ok
+test_existing_raw_collision_preserves_original (__main__.T549CarryAndWriteTests.test_existing_raw_collision_preserves_original) ... ok
+test_fixed_budget_cap_cannot_be_overridden (__main__.T549CarryAndWriteTests.test_fixed_budget_cap_cannot_be_overridden) ... ok
+test_gap_101_rejected (__main__.T549HealthTests.test_gap_101_rejected) ... ok
+test_missing_or_stale_reference_rejected (__main__.T549HealthTests.test_missing_or_stale_reference_rejected) ... ok
+test_syncing_object_gap_42_and_target_depth_10_pass (__main__.T549HealthTests.test_syncing_object_gap_42_and_target_depth_10_pass) ... ok
+test_target_only_9_behind_rejected (__main__.T549HealthTests.test_target_only_9_behind_rejected) ... ok
+test_two_normal_observations_resume_after_pause (__main__.T549HealthTests.test_two_normal_observations_resume_after_pause) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.011s
+
+OK

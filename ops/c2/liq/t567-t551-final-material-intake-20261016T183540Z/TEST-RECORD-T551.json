@@ -1,0 +1,74 @@
+{
+  "task": "T551",
+  "offline_only": true,
+  "unit_tests": [
+    {
+      "command": "cargo test --lib t551_",
+      "result": "3 passed, 0 failed",
+      "rc": 0,
+      "stdout": "logs/amd/remote-logs/t551-libtest4.stdout",
+      "stdout_sha256": "6c68962b61480b78610673519c992551e8fd25f284c9012dcee416822c4c625e"
+    },
+    {
+      "command": "cargo test --lib g2_contract::",
+      "result": "14 passed, 0 failed",
+      "rc": 0,
+      "stdout": "logs/amd/remote-logs/g2-contract-regression.stdout",
+      "stdout_sha256": "33896281670886cf43965b4b60bcd4ac67a464d073ae7a697d5883900d363405"
+    },
+    {
+      "command": "cargo test --lib g2_calldata::",
+      "result": "15 passed, 0 failed",
+      "rc": 0,
+      "stdout": "logs/amd/remote-logs/g2-calldata-regression.stdout",
+      "stdout_sha256": "aa132fd6300dd27c4dfd4ae0e7b0ae26dc8fb9aebdd6829b24ae2e8bb23edc41"
+    }
+  ],
+  "loopback_release_regressions": [
+    {
+      "suite": "R2 v31d release loopback",
+      "harness": "amd-build/loopback-harness/tools/r2_e2e_v31d.sh",
+      "root": "/data2/t551-lb-20261016T173029Z",
+      "endpoints": "127.0.0.1 only; local mock feed/RPC/node WS",
+      "rc": 0,
+      "stdout": "logs/amd/remote-logs/loopback-r2-c.stdout",
+      "stdout_sha256": "cbe1bf645e1b3193778c61ab3e30d3b95a8fa41b051bbda7316450d8d3224195",
+      "out": "logs/amd/loopback-out/R2-E2E-V31D-t551c.txt",
+      "outcome": "ALLDONE; 27 PASS summary lines; 0 FAIL summary lines; strace local-only; submit_attempts=0; broadcast_count=0"
+    },
+    {
+      "suite": "v31/v31d release loopback matrix",
+      "harness": "amd-build/loopback-harness/tools/v31_tests.sh",
+      "root": "/data2/t551-lb-20261016T173029Z",
+      "endpoints": "127.0.0.1 only; synthetic/local mock data",
+      "rc": 0,
+      "stdout": "logs/amd/remote-logs/loopback-v31.stdout",
+      "stdout_sha256": "e15de15722b773b16e8f0c0404fa85e370125094aff03d02e4188bc8b9b988a7",
+      "out": "logs/amd/loopback-out/V31-LOOPBACK-TESTS-t551v.txt",
+      "outcome": "ALLDONE; 105 PASS summary lines; 0 FAIL summary lines; includes v3.1d F1-F3; no send/broadcast"
+    }
+  ],
+  "non_counted_attempts_retained": [
+    {
+      "stdout": "logs/amd/remote-logs/loopback-r2.stdout",
+      "reason": "long output path caused UDS path exceeds Linux sockaddr_un limit"
+    },
+    {
+      "stdout": "logs/amd/remote-logs/loopback-r2-short.stdout",
+      "reason": "first short harness copy omitted live_mock_v5.py; corrected R2 run used -t551c"
+    },
+    {
+      "stdout": "logs/offline-records-check.stdout",
+      "reason": "first ad hoc checker compared the entire decoder-enriched leg object to a seed projection; corrected per-field validation is logs/offline-records-check2.stdout with rc=0"
+    }
+  ],
+  "network_and_production_boundary": {
+    "real_feed_or_rpc": false,
+    "connections_observed": "loopback or AF_UNIX in test strace summaries",
+    "submit_attempts": 0,
+    "broadcast_count": 0,
+    "production_ledger_write": false,
+    "deployed_or_service_operation": false
+  },
+  "timing_observation": "Release loopback summary reports max search durations up to about 3.224 ms in these runs; the harness bound check passed its <=12 ms threshold. No search budget or strategy changes were made."
+}

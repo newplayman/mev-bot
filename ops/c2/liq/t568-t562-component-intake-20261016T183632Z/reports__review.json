@@ -1,0 +1,187 @@
+{
+  "audit_metadata": {
+    "task": "T562",
+    "business_task": "T555 health head-only bridge carry accounting nonauthor audit",
+    "auditor_type": "independent_non_author",
+    "original_author_uuid": "01a14558-1a8c-7b01-915f-d29dfd71a026",
+    "audit_timestamp_utc": "2026-10-16T18:25:00Z",
+    "spec_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T562-T555-HEALTH-CARRY-INDEPENDENT-20261016T181538Z.md",
+    "spec_sha256": "e461d64fb623f1a1bbf4283a2e4a288855387e519196bd07178d998af9ccff74",
+    "source_run_manifest_sha256": "28c6792e176f91d382c95ab3fce27d884952d3114c31ff1648e5bddcc5808670",
+    "controller_path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t562-t555-health-carry-independent-20261016T181538Z",
+    "evidence_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z",
+    "audited_subject_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t511-posthoc-replay-luna-20261016T153241Z/evidence-t555-20261016T173851Z"
+  },
+  "runtime_pids": {
+    "local_controller_pid": 97870,
+    "amd_runner_pid": 1628681,
+    "amd_rust_pid": 1628682,
+    "controller_supervisor_pid": 3584,
+    "supervisor_actual_pid": 3593,
+    "systemd_scope": "t555-posthoc-ohio-head-20261016T173851Z.scope",
+    "nice": 10,
+    "memory_max_bytes": 4294967296,
+    "memory_swap_max": 0
+  },
+  "verdicts": {
+    "code_safety_audit": "ACCEPT",
+    "budget_and_accounting_audit": "ACCEPT",
+    "evidence_and_population_audit": "ACCEPT",
+    "quote_and_search_invariance_audit": "ACCEPT",
+    "downstream_simulation_status": "DATA_PENDING",
+    "claimed_14_of_20_reached": false,
+    "overall_component_verdict": "ACCEPT"
+  },
+  "audit_components": {
+    "item1_manifest_source_population": {
+      "status": "ACCEPT",
+      "population_sha256": "709eb8005a51452dc3c9ec106481214355f287182bef6a6487628855a83ec561",
+      "population_rows": 20,
+      "source_line_range": "130-149",
+      "targets_sha256": "a0926021b071af3f966e96a06f13e9b448bb835df81a419f6bc7748e6b593d33",
+      "targets_rows": 20,
+      "carry_sha256": "bee042b44d4db7c1a539fe5404ee3190dea135e7d698885511032f9bc0a9c55c",
+      "carry_rows": 2841,
+      "carry_logical": 3544,
+      "carry_raw_seq": 2921,
+      "carry_payload_bytes": 1695425,
+      "t526_prior_11_bound_reused": true,
+      "replay_target_state_byte_identical": true,
+      "quote_function_sha256": "7595f6ee2698d4ab9c38c3cf28c4ee79e296d214d84717d69e292482e4abe3aa",
+      "quote_haircut_bps": 10
+    },
+    "item2_health_chain_and_ohio_route": {
+      "status": "ACCEPT",
+      "family_endpoint": "192.168.3.111:8547",
+      "family_lag_max": 100,
+      "target_depth_min": 10,
+      "syncing_allowed_states": [
+        "false",
+        "currentBlock+highestBlock dict"
+      ],
+      "unhealthy_pause_seconds": 60,
+      "consecutive_resumes_required": 2,
+      "health_timeout_seconds": 900,
+      "ohio_route_fixed": "SSH control socket -> ubuntu@18.188.1.151 -> curl 172.31.20.134:8547 eth_blockNumber",
+      "other_ohio_history": 0,
+      "feeds_or_third_parties": 0,
+      "credential_reading_in_code": 0,
+      "real_rpc_queries_made_by_auditor": 0
+    },
+    "item3_accounting_and_budget_guards": {
+      "status": "ACCEPT",
+      "logical_cap": 25000,
+      "max_rps": 10,
+      "total_bytes_cap": 268435456,
+      "single_response_cap": 16777216,
+      "pre_allocation_reservation": true,
+      "fail_closed_error_carry": true,
+      "exclusive_raw_files_o_excl": true,
+      "append_only_accounting": true,
+      "fail_closed_triggers": [
+        "stale_reference",
+        "future_skew",
+        "lag_over_100",
+        "depth_under_10",
+        "malformed_json",
+        "rpc_error_object",
+        "non_hex_quantity",
+        "http_status_not_200",
+        "budget_exhaustion"
+      ]
+    },
+    "item4_tests_and_proofs": {
+      "status": "ACCEPT",
+      "t549_offline_tests": {
+        "count": 9,
+        "passed": 9,
+        "rc": 0
+      },
+      "t555_offline_tests": {
+        "count": 11,
+        "passed": 11,
+        "rc": 0
+      },
+      "scope_counterexample_tests": {
+        "count": 8,
+        "passed": 8,
+        "rc": 0
+      },
+      "ohio_sampled_proofs": {
+        "sample_count": 5,
+        "seqs": [
+          2926,
+          2931,
+          2936,
+          4080,
+          4085
+        ],
+        "proof_file": "reports/ohio_accounting_proof.json",
+        "verified": true
+      },
+      "source141_142_exact_bound": {
+        "proof_file": "reports/source141_142_bound_verified_proof.json",
+        "line_141_verified": true,
+        "line_142_verified": true,
+        "bound_not_faked_as_eth_call_success": true
+      }
+    },
+    "item5_deliverables_and_snapshots": {
+      "status": "ACCEPT",
+      "frozen_snapshots": [
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/snapshots/amd_accounting_frozen_20261016T1820Z.jsonl",
+          "bytes": 3178623,
+          "sha256": "01ad7852c154cb5e6e03d462c6c2013b8242115dd986ecee639439d31fad47c3"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/snapshots/amd_replay_results_frozen_20261016T1820Z.jsonl",
+          "bytes": 68037,
+          "sha256": "8fbbf8afdddeadd8efc8656d8f21cdad0aaa95ae39da6a5face2253e5404143b"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/snapshots/mac_ohio_bridge_frozen_20261016T1820Z.jsonl",
+          "bytes": 24400,
+          "sha256": "7cdc677f563b99062a1050844c7e376197a423fdc0dbda34ea346637c2b01007"
+        }
+      ],
+      "test_logs": [
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/logs/t549_rerun.stderr",
+          "bytes": 1118,
+          "sha256": "9dcab3e23e9abba126340105c715d2dfaf0246025462c0c36be9a74ef69fb3a9"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/logs/t549_rerun.rc",
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/logs/t555_rerun.stderr",
+          "bytes": 1393,
+          "sha256": "63975a4c074733417d9bb7f5cd70417d81b916ce18555e43496140a656056b3c"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/logs/t555_rerun.rc",
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/logs/scope_counterexamples_run.stderr",
+          "bytes": 1334,
+          "sha256": "42e972095861e0999cb80b2469eb13c86ac45e227cec23943c89c12c0833e3c1"
+        },
+        {
+          "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/logs/scope_counterexamples_run.rc",
+          "bytes": 2,
+          "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+        }
+      ],
+      "scan_report": {
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t562-posthoc-health-audit-20261016T181538Z/evidence-t562-20261016T181538Z/scans/forbidden_calls_scan.json",
+        "bytes": 18355,
+        "sha256": "2e9cc5736b273d164c4baaab38461e686fcef089a736590421cddb21b2b527e1"
+      }
+    }
+  }
+}

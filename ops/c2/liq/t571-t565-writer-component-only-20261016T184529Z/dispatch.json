@@ -1,0 +1,18 @@
+{
+  "task": "T565",
+  "business_task": "T551 final producer package clock golden independent audit",
+  "kind": "agy",
+  "tier": 1,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t565-v31e-audit-20261016T182704Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t565-v31e-audit-20261016T182704Z/evidence-t565-20261016T182704Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t565-t551-final-producer-independent-20261016T182704Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T565-T551-FINAL-PRODUCER-INDEPENDENT-20261016T182704Z.md",
+  "spec_sha256": "716537d3c29c29a982eecdaae02cf130d51af8336713725920a192654dd23ab0",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t565-t551-final-producer-independent-20261016T182704Z/worker.log",
+  "model": "gemini-3.8-flash",
+  "effort": "high",
+  "launcher_returncode": 0,
+  "actual_pid": 13637,
+  "start_utc": "2026-10-16T18:27:07.935239+00:00"
+}

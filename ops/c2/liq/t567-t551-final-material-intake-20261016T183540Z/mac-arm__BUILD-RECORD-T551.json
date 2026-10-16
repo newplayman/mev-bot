@@ -1,0 +1,58 @@
+{
+  "task": "T551",
+  "host": "Mac mini; Darwin arm64",
+  "source_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/source/worktree",
+  "source_manifest": {
+    "path": "source-manifest-t551.sha256",
+    "entries": 258,
+    "sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+    "check_stdout_sha256": "69db231974ff659248b495fc96b2ca99ffe689ae113db606fead62037eb1240d",
+    "check_rc": 0
+  },
+  "command": "nice -n 10 cargo -Z build-std=std,panic_abort build --release --locked --offline -j2 --target aarch64-unknown-linux-musl --bin g2-live-shadow",
+  "controls": {
+    "offline": true,
+    "jobs": 2,
+    "nice": 10,
+    "RUSTC_BOOTSTRAP": 1,
+    "panic": "abort",
+    "CARGO_HOME": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/g2-live-aarch64-build-v31-universe-20261016T0355Z/cargo-home (existing cache; not copied)",
+    "CARGO_TARGET_DIR": "/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target (shared; reused)",
+    "TMPDIR": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t551-20261016T173029Z/mac-arm/tmp",
+    "linker": "existing R044A r040-zig-linker.sh + zig-cc.sh + zig-ar.sh"
+  },
+  "toolchain": {
+    "rustc": "1.93.0 (254b59607 2026-01-19) Homebrew",
+    "rustc_sha256": "71703972d3f93e4325cd4b69f873b770f2ec3c62033f7d4b4988870c05e1fa7c",
+    "cargo": "1.93.0 Homebrew",
+    "cargo_sha256": "4d380ffb3c87456f132fb52a50f11880553e7aa8968fd5c4daf396a9a4a5c984",
+    "zig": "0.17.0",
+    "zig_sha256": "9fb480d3398506f5e2bef77f175766a8de0ee191dbdfbfb0c117a1150f141c91",
+    "zig_cc_sha256": "c0ef2dc0e1c005f96b8272cab96e342edfa76684676f68caf308d1fd0015628e",
+    "zig_ar_sha256": "1ab1be907d8c66536a0b973be6648593b4f884fe04f22b71d48b424cf6cfdc2e",
+    "r040_linker_sha256": "786306d1eaaf49154ec8f102e5ce2596d3e047f73a53f15bcdcd171050f2532c"
+  },
+  "script": {
+    "path": "mac-arm/build-t551.sh",
+    "sha256": "c7f4458fc9ee9ed2ee64d177f604ffbfb10d3876fe16298521db9f854acfdee3"
+  },
+  "build": {
+    "stdout": "logs/mac-arm-build.stdout",
+    "stdout_sha256": "2da2f6ec79c75cabf095c26a9920473bb865eb43ff1d19a9b8bbb4a4a34f9d6f",
+    "rc_file": "logs/mac-arm-build.rc",
+    "rc": 0,
+    "binary_path": "/Volumes/My Passport/Local-Migrations/codex-t2/cargo-target/aarch64-unknown-linux-musl/release/g2-live-shadow",
+    "architecture": "ELF 64-bit LSB executable, ARM aarch64, statically linked, stripped",
+    "binary_sha256": "e1ca6f389b0829adde1213297de73f8293bd4e52c1ebc9ebfcb62a09a20b8de6"
+  },
+  "package": {
+    "path": "mac-arm/package-final",
+    "sha256sums_path": "mac-arm/package-final/SHA256SUMS",
+    "sha256sums_sha256": "5258c79ffdbe3d7d5069b2f4b8cbcc8494fe6cb392f51d39537687ca13ec6936",
+    "check_stdout": "logs/arm-package-check.stdout",
+    "check_stdout_sha256": "3d4ee52972042058cc379f7e4485f7bf2d56a3a23df67e43be88617d95f1ff59",
+    "check_rc": 0,
+    "binary_sha256": "e1ca6f389b0829adde1213297de73f8293bd4e52c1ebc9ebfcb62a09a20b8de6"
+  },
+  "executed_or_deployed": false
+}

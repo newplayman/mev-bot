@@ -1,0 +1,15 @@
+{
+  "task": "T571",
+  "status": "KEEP_COMPONENT_ACCEPT_REJECT_PRODUCER_RELEASE",
+  "original_review_sha256": "20b583b357c053c8c308d3174afa1fee52e50ed87780c25eb0a65760d54ccabd",
+  "original_verdict": "ACCEPT",
+  "checked_evidence_entries": 9,
+  "mismatches": 0,
+  "original_rerun_tests": 5,
+  "original_test_network_syscalls": 0,
+  "production_path_not_proven": "FULLEXEC0/NODESTATE_WOULD_SEND did not consume po.final_calldata",
+  "authoritative_blocker_sha256": "e2c6a3f8d27ce0ccbcaded014d80137a25472ab094317f7cdcefa68785b41eac",
+  "old_package_restart_allowed": false,
+  "next": "T570 original author targeted new ROOT, then new-source independent review",
+  "sender_gap_not_producer_only_blocker": true
+}

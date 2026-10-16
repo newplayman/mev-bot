@@ -1,0 +1,26 @@
+{
+  "task": "T567",
+  "status": "SOURCE_PACKAGE_SHA_INTAKE_PASS_COMPONENT_REVIEW_PENDING",
+  "source_count": 258,
+  "source_manifest_sha256": "b97dbd9b0f9cebec2b6fe52d9e6ceb1cbe6bdcf0494309987f78f2f60047ad3d",
+  "evidence_count": 343,
+  "evidence_manifest_sha256": "4dbe87ff1ef8e2e4b0a84dab6425e46d4ca022b3dbd10d5a965f9808a5f8dbf6",
+  "package_count": 2,
+  "package_sums_sha256": "5258c79ffdbe3d7d5069b2f4b8cbcc8494fe6cb392f51d39537687ca13ec6936",
+  "binary_sha256": "e1ca6f389b0829adde1213297de73f8293bd4e52c1ebc9ebfcb62a09a20b8de6",
+  "old_t535_source_count_verified": 257,
+  "old_t535_package_count_verified": 7,
+  "mismatches": 0,
+  "old_frozen_source_temporary_write_event": "author self-reported, retained; current bytes match does not erase event",
+  "corrected_paths": {
+    "SOURCE-MANIFEST.sha256": "official/SOURCE-MANIFEST.json",
+    "EVIDENCE-MANIFEST.sha256": "official/EVIDENCE-MANIFEST.json"
+  },
+  "corrected_provenance_sha256": "890be073f3985f54d4b1887a9e8381c0bbf803bc875ee4b1e434e9f58bf54fd3",
+  "original_provenance_preserved_unchanged": true,
+  "source_or_binary_changed_by_c2": false,
+  "code_review_T565_actual_pid": 13637,
+  "code_review_T565_supervisor_pid": 13615,
+  "producer_sender_independent_progress": true,
+  "deployment_or_service_change": false
+}
