@@ -1,0 +1,22 @@
+{
+  "source_files_checked": 14,
+  "source_sha_mismatch": 0,
+  "all138_raw_replay_criteria_equal": true,
+  "zero_tax_transfer_observed": 121,
+  "tax_transfer_observed": 16,
+  "unknown": 1,
+  "evidence_scope": "TRANSFER_SCREEN pool-to-executor and executor-to-pool impersonated calls, not full swap",
+  "production_eligible_count": 0,
+  "root_replay_rc": 0,
+  "network_calls": 0,
+  "original_audit_model_pid": 75496,
+  "original_audit_model": "gemini-3.8-flash",
+  "original_audit_effort": "high",
+  "original_audit_report_sha256": "60ac43cdcd29efdd0ef6d4cb0c451a56a5c3338a28f2208173b027fd3197ae7a",
+  "script_auditor_pid": 82324,
+  "script_generated_uuid_not_native_model_identity": "da5351a1e29649c29439d9722fc91ddc",
+  "audit_script_sha256": "ab3447cbafb8757fcd6cda13bfa4ecc4f2ecf5d16d59a4e72da750c4523e7eca",
+  "proof_sha256": "cbea426c1844a3a2724b3602a2a90c2e506478a72c6583f6bdc9fa19d91c61e4",
+  "observation_allowlist_sha256": "c6e5d317ed2f2c3e6ea910bef9b4cf4bbe6a49a43c76d3e1975199729e4450ff",
+  "limitation": "source script uses open(w) for single new outputs; it is not safe to rerun in same output directory; root replay redirected to fresh directory once. Static prose limitations not accepted as computed facts. First two ZERO sample addresses deterministic, not random."
+}

@@ -1,0 +1,21 @@
+{
+  "schema": "rh-token-tax-missing.v1",
+  "task": "T416",
+  "missing_count": 1,
+  "records": [
+    {
+      "token": "0xF130C9630efA5Fd5F660C90E71aAadA344FF8D2B",
+      "reason": "SIMULATION_FAILED",
+      "tier_results": [
+        {
+          "tier": "small",
+          "status": "SIM_D1_DEGENERATE_DELTA"
+        }
+      ],
+      "limitations": [
+        "EIP-1967 slot is zero; no EIP-1967 proxy observed; unknown other proxy mechanism",
+        "Direction 1 non-positive delta on small: p_deducted=-8105298541470917, e_gained=1000"
+      ]
+    }
+  ]
+}

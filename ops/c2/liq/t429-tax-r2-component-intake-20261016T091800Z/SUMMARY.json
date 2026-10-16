@@ -1,0 +1,17 @@
+{
+  "task": "T416",
+  "status": "COMPLETED",
+  "anchor_block_number": 89948057,
+  "anchor_block_hash": "0xc9c1546c1b5c815c5e7151f49e55c9632855e38ceebe97ec057958909d5aec84",
+  "canonical_intact": true,
+  "total_tokens_universe": 138,
+  "tokens_evaluated": 138,
+  "zero_tax_observed": 121,
+  "tax_observed": 16,
+  "unknown": 1,
+  "production_eligible_all_false": true,
+  "cumulative_logical_calls": 2117,
+  "cumulative_bytes": 5845934,
+  "session_logical_calls": 1292,
+  "session_bytes": 4773734
+}

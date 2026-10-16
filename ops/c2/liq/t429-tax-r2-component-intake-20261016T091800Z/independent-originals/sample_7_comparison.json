@@ -1,0 +1,530 @@
+[
+  {
+    "idx": 7,
+    "name": "WETH",
+    "token_address": "0x0Bd7D308f8E1639FAb988df18A8011f41EAcAD73",
+    "category": "MANDATORY_WETH",
+    "recalc_status": "ZERO_TAX_OBSERVED",
+    "exact_tax_bps": 0,
+    "runtime_code_sha256": "0xeb5a5f69ebb602e71cdf5fdeb7d49ca9e4b37d105432c0cbd31a754fc4d360a7",
+    "runtime_code_keccak256": "0x5706be52f64875fee65a2cec0d80e47a23d8793cbe85d214b48445e2d05f5353",
+    "evidence_class": "TRANSFER_SCREEN",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00083_470c5755_t416-simd1-7-0.json",
+          "response_file": "raw_responses/resp_00083_470c5755_t416-simd1-7-0.json",
+          "state_override_present": false,
+          "p_before": 670831886290508532410,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 670831886290508531410,
+          "e_after1": 1000,
+          "pool_deducted": 1000,
+          "exec_gained": 1000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00084_d8c81d59_t416-simd2-7-0.json",
+          "response_file": "raw_responses/resp_00084_d8c81d59_t416-simd2-7-0.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 670831886290508532410,
+          "e_after2": 0,
+          "exec_deducted": 1000,
+          "pool_gained": 1000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      },
+      {
+        "tier": "normal",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00085_8c5f45af_t416-simd1-7-1.json",
+          "response_file": "raw_responses/resp_00085_8c5f45af_t416-simd1-7-1.json",
+          "state_override_present": false,
+          "p_before": 670831886290508532410,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 670161054404218023878,
+          "e_after1": 670831886290508532,
+          "pool_deducted": 670831886290508532,
+          "exec_gained": 670831886290508532,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00086_5a216e4a_t416-simd2-7-1.json",
+          "response_file": "raw_responses/resp_00086_5a216e4a_t416-simd2-7-1.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 670831886290508532410,
+          "e_after2": 0,
+          "exec_deducted": 670831886290508532,
+          "pool_gained": 670831886290508532,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      }
+    ]
+  },
+  {
+    "idx": 51,
+    "name": "USDG",
+    "token_address": "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168",
+    "category": "MANDATORY_USDG",
+    "recalc_status": "ZERO_TAX_OBSERVED",
+    "exact_tax_bps": 0,
+    "runtime_code_sha256": "0xc85d18dc1e49769e01f9f88981176e213b2bc24d2f14d33a81d54bc06579f6db",
+    "runtime_code_keccak256": "0x864cc9ad53b338b82da1f7cab85ab0b3d5c8861acb422b6fec63cf36234f36a6",
+    "evidence_class": "TRANSFER_SCREEN",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00514_4d9ec4fb_t416-simd1-51-0.json",
+          "response_file": "raw_responses/resp_00514_4d9ec4fb_t416-simd1-51-0.json",
+          "state_override_present": false,
+          "p_before": 2480414937229,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 2480414936229,
+          "e_after1": 1000,
+          "pool_deducted": 1000,
+          "exec_gained": 1000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00515_820e4117_t416-simd2-51-0.json",
+          "response_file": "raw_responses/resp_00515_820e4117_t416-simd2-51-0.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 2480414937229,
+          "e_after2": 0,
+          "exec_deducted": 1000,
+          "pool_gained": 1000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      },
+      {
+        "tier": "normal",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00516_caa7c6c7_t416-simd1-51-1.json",
+          "response_file": "raw_responses/resp_00516_caa7c6c7_t416-simd1-51-1.json",
+          "state_override_present": false,
+          "p_before": 2480414937229,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 2480413937229,
+          "e_after1": 1000000,
+          "pool_deducted": 1000000,
+          "exec_gained": 1000000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00517_77f23687_t416-simd2-51-1.json",
+          "response_file": "raw_responses/resp_00517_77f23687_t416-simd2-51-1.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 2480414937229,
+          "e_after2": 0,
+          "exec_deducted": 1000000,
+          "pool_gained": 1000000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      }
+    ]
+  },
+  {
+    "idx": 31,
+    "name": "TAX_0x378a",
+    "token_address": "0x378A50eaC56f45Fb74e4cE7F1962dbCA33515c14",
+    "category": "MANDATORY_KNOWN_TAX",
+    "recalc_status": "TAX_OBSERVED",
+    "exact_tax_bps": 300,
+    "runtime_code_sha256": "0xf37178f91c9ea4405c3615f5306bd62d9fd88c9689e0752d4b12d246672d5120",
+    "runtime_code_keccak256": "0x635f06188aeb04ead61225581cf8748da8cca7ae771e198424924c184ad28ab9",
+    "evidence_class": "TRANSFER_SCREEN",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00312_db872f3b_t416-simd1-31-0.json",
+          "response_file": "raw_responses/resp_00312_db872f3b_t416-simd1-31-0.json",
+          "state_override_present": false,
+          "p_before": 1158075536747471321260697,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 1158075536747471321259697,
+          "e_after1": 970,
+          "pool_deducted": 1000,
+          "exec_gained": 970,
+          "fee_pool_to_exec": 30,
+          "out_tax_bps": 300
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00313_ed04eab8_t416-simd2-31-0.json",
+          "response_file": "raw_responses/resp_00313_ed04eab8_t416-simd2-31-0.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 1158075536747471321260638,
+          "e_after2": 0,
+          "exec_deducted": 970,
+          "pool_gained": 941,
+          "fee_exec_to_pool": 29,
+          "in_tax_bps": 298
+        }
+      },
+      {
+        "tier": "normal",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00314_838ef3d2_t416-simd1-31-1.json",
+          "response_file": "raw_responses/resp_00314_838ef3d2_t416-simd1-31-1.json",
+          "state_override_present": false,
+          "p_before": 1158075536747471321260697,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 1158074536747471321260697,
+          "e_after1": 970000000000000000,
+          "pool_deducted": 1000000000000000000,
+          "exec_gained": 970000000000000000,
+          "fee_pool_to_exec": 30000000000000000,
+          "out_tax_bps": 300
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00315_dc0cf4e0_t416-simd2-31-1.json",
+          "response_file": "raw_responses/resp_00315_dc0cf4e0_t416-simd2-31-1.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 1158075477647471321260697,
+          "e_after2": 0,
+          "exec_deducted": 970000000000000000,
+          "pool_gained": 940900000000000000,
+          "fee_exec_to_pool": 29100000000000000,
+          "in_tax_bps": 300
+        }
+      }
+    ]
+  },
+  {
+    "idx": 1,
+    "name": "ZERO_RND_1",
+    "token_address": "0x00000000D61733e7A393A10A5B48c311AbE8f1E5",
+    "category": "RANDOM_ZERO_1",
+    "recalc_status": "ZERO_TAX_OBSERVED",
+    "exact_tax_bps": 0,
+    "runtime_code_sha256": "0xfef3ae8394e0614ea6b37d1987726ac0a46b764816775759faf918eaf95590d5",
+    "runtime_code_keccak256": "0xb5f2bc3fe9cbd5aa15f3ee1f89d8f15cb65d8baf511af36aef9999fb7a27d49b",
+    "evidence_class": "TRANSFER_SCREEN",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00012_a22da723_t416-simd1-1-0.json",
+          "response_file": "raw_responses/resp_00012_a22da723_t416-simd1-1-0.json",
+          "state_override_present": false,
+          "p_before": 37289407191752263424678,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 37289407191752263423678,
+          "e_after1": 1000,
+          "pool_deducted": 1000,
+          "exec_gained": 1000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00013_9c53b360_t416-simd2-1-0.json",
+          "response_file": "raw_responses/resp_00013_9c53b360_t416-simd2-1-0.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 37289407191752263424678,
+          "e_after2": 0,
+          "exec_deducted": 1000,
+          "pool_gained": 1000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      },
+      {
+        "tier": "normal",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00014_8d6c75dc_t416-simd1-1-1.json",
+          "response_file": "raw_responses/resp_00014_8d6c75dc_t416-simd1-1-1.json",
+          "state_override_present": false,
+          "p_before": 37289407191752263424678,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 37288407191752263424678,
+          "e_after1": 1000000000000000000,
+          "pool_deducted": 1000000000000000000,
+          "exec_gained": 1000000000000000000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00015_e75f2dca_t416-simd2-1-1.json",
+          "response_file": "raw_responses/resp_00015_e75f2dca_t416-simd2-1-1.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 37289407191752263424678,
+          "e_after2": 0,
+          "exec_deducted": 1000000000000000000,
+          "pool_gained": 1000000000000000000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      }
+    ]
+  },
+  {
+    "idx": 2,
+    "name": "ZERO_RND_2",
+    "token_address": "0x020bfC650A365f8BB26819deAAbF3E21291018b4",
+    "category": "RANDOM_ZERO_2",
+    "recalc_status": "ZERO_TAX_OBSERVED",
+    "exact_tax_bps": 0,
+    "runtime_code_sha256": "0x224b54d0c42295f65953edd380ab828d3aa3dddb11c9b0ea7922a84875432017",
+    "runtime_code_keccak256": "0x725781ccca82a0bf9b1f8920b2fe58ea1e4facf46d0db9f50226d6409de890fe",
+    "evidence_class": "TRANSFER_SCREEN",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00029_46ef2229_t416-simd1-2-0.json",
+          "response_file": "raw_responses/resp_00029_46ef2229_t416-simd1-2-0.json",
+          "state_override_present": false,
+          "p_before": 11496917955256045966563271,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 11496917955256045966562271,
+          "e_after1": 1000,
+          "pool_deducted": 1000,
+          "exec_gained": 1000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00030_ac0732db_t416-simd2-2-0.json",
+          "response_file": "raw_responses/resp_00030_ac0732db_t416-simd2-2-0.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 11496917955256045966563271,
+          "e_after2": 0,
+          "exec_deducted": 1000,
+          "pool_gained": 1000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      },
+      {
+        "tier": "normal",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00031_6d0e3572_t416-simd1-2-1.json",
+          "response_file": "raw_responses/resp_00031_6d0e3572_t416-simd1-2-1.json",
+          "state_override_present": false,
+          "p_before": 11496917955256045966563271,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 11496916955256045966563271,
+          "e_after1": 1000000000000000000,
+          "pool_deducted": 1000000000000000000,
+          "exec_gained": 1000000000000000000,
+          "fee_pool_to_exec": 0,
+          "out_tax_bps": 0
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00032_d0b21dd3_t416-simd2-2-1.json",
+          "response_file": "raw_responses/resp_00032_d0b21dd3_t416-simd2-2-1.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 11496917955256045966563271,
+          "e_after2": 0,
+          "exec_deducted": 1000000000000000000,
+          "pool_gained": 1000000000000000000,
+          "fee_exec_to_pool": 0,
+          "in_tax_bps": 0
+        }
+      }
+    ]
+  },
+  {
+    "idx": 71,
+    "name": "TAX_RND_1",
+    "token_address": "0x862cDCCB67C8a22FDb247D09A08B1dAD09447777",
+    "category": "RANDOM_TAX_1",
+    "recalc_status": "TAX_OBSERVED",
+    "exact_tax_bps": 500,
+    "runtime_code_sha256": "0x04bc51087e8359eb9c37957eba5038afc27855c441cd74644a41d42743e3fb0e",
+    "runtime_code_keccak256": "0x1f7329acc6991363cb4a128f189a4251e4b873879b19d59db67162dba42615b6",
+    "evidence_class": "TRANSFER_SCREEN",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00692_dc0d393c_t416-simd1-71-0.json",
+          "response_file": "raw_responses/resp_00692_dc0d393c_t416-simd1-71-0.json",
+          "state_override_present": false,
+          "p_before": 147528246594708349071915824,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 147528246594708349071914824,
+          "e_after1": 950,
+          "pool_deducted": 1000,
+          "exec_gained": 950,
+          "fee_pool_to_exec": 50,
+          "out_tax_bps": 500
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00693_9114157c_t416-simd2-71-0.json",
+          "response_file": "raw_responses/resp_00693_9114157c_t416-simd2-71-0.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 147528246594708349071915727,
+          "e_after2": 0,
+          "exec_deducted": 950,
+          "pool_gained": 903,
+          "fee_exec_to_pool": 47,
+          "in_tax_bps": 494
+        }
+      },
+      {
+        "tier": "normal",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_00694_50d9aea3_t416-simd1-71-1.json",
+          "response_file": "raw_responses/resp_00694_50d9aea3_t416-simd1-71-1.json",
+          "state_override_present": false,
+          "p_before": 147528246594708349071915824,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 147528245594708349071915824,
+          "e_after1": 950000000000000000,
+          "pool_deducted": 1000000000000000000,
+          "exec_gained": 950000000000000000,
+          "fee_pool_to_exec": 50000000000000000,
+          "out_tax_bps": 500
+        },
+        "d2": {
+          "request_file": "raw_requests/req_00695_5e86a728_t416-simd2-71-1.json",
+          "response_file": "raw_responses/resp_00695_5e86a728_t416-simd2-71-1.json",
+          "state_override_present": false,
+          "tr2_status": "0x1",
+          "tr2_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after2": 147528246497208349071915824,
+          "e_after2": 0,
+          "exec_deducted": 950000000000000000,
+          "pool_gained": 902500000000000000,
+          "fee_exec_to_pool": 47500000000000000,
+          "in_tax_bps": 500
+        }
+      }
+    ]
+  },
+  {
+    "idx": 134,
+    "name": "UNKNOWN_1",
+    "token_address": "0xF130C9630efA5Fd5F660C90E71aAadA344FF8D2B",
+    "category": "MANDATORY_UNKNOWN",
+    "recalc_status": "UNKNOWN",
+    "exact_tax_bps": null,
+    "runtime_code_sha256": "0x81ac3018008414248ea1c5e0c5d19fc5cee060434099733bf1f4873711ff5a2a",
+    "runtime_code_keccak256": "0x01d42003d1ed9de108bd19ff2205962f1be2f7bba9fdf250baa927f18531736c",
+    "evidence_class": "NONE",
+    "production_eligible": false,
+    "call_impersonation_scope": "TRANSFER_SCREEN_ONLY_NOT_FULL_SWAP",
+    "state_override_modified_token_code": false,
+    "state_override_modified_balances": false,
+    "tiers": [
+      {
+        "tier": "small",
+        "sim_available": true,
+        "d1": {
+          "request_file": "raw_requests/req_01257_f20e910f_t416-simd1-134-0.json",
+          "response_file": "raw_responses/resp_01257_f20e910f_t416-simd1-134-0.json",
+          "state_override_present": false,
+          "p_before": 140423115609385149060,
+          "e_before": 0,
+          "tr1_status": "0x1",
+          "tr1_return_hex": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "p_after1": 140431220907926619977,
+          "e_after1": 1000,
+          "pool_deducted": -8105298541470917,
+          "exec_gained": 1000,
+          "fee_pool_to_exec": -8105298541471917,
+          "out_tax_bps": null
+        },
+        "d2": null
+      },
+      {
+        "tier": "normal",
+        "sim_available": false,
+        "reason": "NO_D1_SIM_CALL"
+      }
+    ]
+  }
+]

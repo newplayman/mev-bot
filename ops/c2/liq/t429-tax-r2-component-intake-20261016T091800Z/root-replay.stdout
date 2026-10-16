@@ -1,0 +1,25 @@
+[2026-10-16T09:18:47.403260+00:00] T423 Non-author Independent Audit started. PID=89611, UUID=369a0f87502c4dd5a26fd4137e1b2365
+Negative verdict is an acceptable and expected outcome if data fails criteria; no whitewashing.
+Step 1: Source SHA256SUMS verification: total=14, verified=14, mismatch=0 (diff=0), missing=0 (diff=0)
+Step 2: Ledger audit:
+  Entries count: 1292 (expected=1292, diff=0)
+  Missing files: 0 (diff=0)
+  SHA mismatches: 0 (diff=0)
+  Session bytes: req=951657, resp=3822077, total=4773734 (expected=4773734, diff=0)
+  Cumulative calls: 2117 (expected=2117, diff=0)
+  Cumulative bytes: 5845934 (expected=5845934, diff=0)
+  stateOverrides count: 0 (diff=0)
+  Anchor block 89948057: init_hash=0xc9c1546c1b5c815c5e7151f49e55c9632855e38ceebe97ec057958909d5aec84, verify_hash=0xc9c1546c1b5c815c5e7151f49e55c9632855e38ceebe97ec057958909d5aec84, diff=0
+Step 3: 138 Tokens Recalculation Results:
+  Total evaluated: 138
+  ZERO_TAX_OBSERVED: 121 (author=121, diff=0)
+  TAX_OBSERVED: 16 (author=16, diff=0)
+  UNKNOWN: 1 (author=1, diff=0)
+  production_eligible==False count: 138/138 (diff=0)
+  Token field comparison matches: 138/138 (mismatch=0, diff=0)
+  Degenerate tokens detected: 1 (details: [{'idx': 134, 'token': '0xF130C9630efA5Fd5F660C90E71aAadA344FF8D2B', 'tier': 'small', 'direction': 'D1', 'p_deducted': -8105298541470917, 'e_gained': 1000, 'reason': 'NON_POSITIVE_DEDUCTION_OR_NEGATIVE_GAIN'}])
+Step 6: Review verdict generated: ACCEPT_COMPONENT
+Statement: 独立重算审计完成: 138 代币重算分类完全匹配 author 原表 138/138 (差异数 0); 账本记录 1292 项 (预期 1292, 差值 0), 账本文件 SHA 验证 100% 匹配 (未匹配 0, 缺失 0); 会话字节数 4773734 (差值 0), 累计调用 2117 (差值 0), 累计传输 5845934 (差值 0); stateOverrides 使用次数 0 (差值 0); 区块高度 89948057 起止哈希一致 (差值 0); production_eligible 保持 false 计数 138/138 (差值 0); 抽样逐 raw 校验 7 代币 (>=7); 证据等级严格限定为 TRANSFER_SCREEN, 不等同于完整 swap 证据; 组件裁决结果为 ACCEPT_COMPONENT。
+Step 7: LIMITATIONS.md written.
+Step 8: SHA-MANIFEST written for 5 files.
+[2026-10-16T09:18:47.732336+00:00] T423 Audit successfully finished.
