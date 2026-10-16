@@ -1,0 +1,21 @@
+{
+  "candidate_root_files": {
+    "CODEHASH_REGISTRY.json": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+    "CONTEXT_TAX_MATRIX.json": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+    "NODE_HEALTH.json": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+    "REPORT.md": "ef3147821ebc34f6b45a7f86b1413911730b6eec58eef4598347c65f71bd20fe",
+    "RPC-SIMULATE-LEDGER.jsonl": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+    "SCOPE_AND_DEFICIT.json": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+    "build_review.py": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+    "pool_code_context_tax_sim.py": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+    "review.json": "b3feb3a4688c8c0ea65383ad933f1352e6a41a7df784f0946051179649d06849",
+    "tax_evaluator.py": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+    "test_mock_simulator.py": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d"
+  },
+  "new_root_files": {
+    "REPORT.md": "43f27e6f3d4f2160acd7f2c362ab0067a2a231fb1257256a1f84f31e7cb953bb",
+    "audit_executor.py": "bc7541df7036e08418b801a6dce30817180733a9b510daac0fbb650ee9e8241d",
+    "review.json": "1fa2d59f898862b7d4c584a00aba5c0891c40777e2cb24acff6a9569b8dbed70",
+    "test_rpc_counterexamples.py": "13bde8219def32664fee749d9eaf9f666cb7bea03d7454ce622f0c8f4fbb69a6"
+  }
+}

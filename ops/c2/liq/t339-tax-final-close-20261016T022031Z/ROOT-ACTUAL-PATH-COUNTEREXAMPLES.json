@@ -1,0 +1,71 @@
+{
+  "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/pool_code_context_tax_sim.py",
+  "source_sha256": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+  "method_execution": "AST-compiled exact original methods without module top-level side effects; RPC mocked, socket blocked, no source edits",
+  "actual_simulate_missing_response_id": {
+    "result": {
+      "verdict": "ZERO_LOSS_TRANSFER_CONTEXT",
+      "amount": 1000,
+      "sender_debit": 1000,
+      "recipient_credit": 1000,
+      "loss_wei": 0,
+      "loss_bps": 0.0,
+      "is_degenerate": false,
+      "pass_predicate": true,
+      "scope": "TOKEN_TRANSFER_CONTEXT_ONLY",
+      "context_id": "root_actual_method_missing_id",
+      "req_sha": "REQ_MOCK",
+      "resp_sha": "RESP_MOCK",
+      "native_balance_pre": 2000,
+      "state_override_applied": false
+    },
+    "request": [
+      {
+        "method": "eth_simulateV1",
+        "params": [
+          {
+            "blockStateCalls": [
+              {
+                "calls": [
+                  {
+                    "from": "0x2222222222222222222222222222222222222222",
+                    "to": "0x1111111111111111111111111111111111111111",
+                    "data": "0x70a082310000000000000000000000002222222222222222222222222222222222222222"
+                  },
+                  {
+                    "from": "0x2222222222222222222222222222222222222222",
+                    "to": "0x1111111111111111111111111111111111111111",
+                    "data": "0x70a082310000000000000000000000003333333333333333333333333333333333333333"
+                  },
+                  {
+                    "from": "0x2222222222222222222222222222222222222222",
+                    "to": "0x1111111111111111111111111111111111111111",
+                    "data": "0xa9059cbb000000000000000000000000333333333333333333333333333333333333333300000000000000000000000000000000000000000000000000000000000003e8"
+                  },
+                  {
+                    "from": "0x2222222222222222222222222222222222222222",
+                    "to": "0x1111111111111111111111111111111111111111",
+                    "data": "0x70a082310000000000000000000000002222222222222222222222222222222222222222"
+                  },
+                  {
+                    "from": "0x2222222222222222222222222222222222222222",
+                    "to": "0x1111111111111111111111111111111111111111",
+                    "data": "0x70a082310000000000000000000000003333333333333333333333333333333333333333"
+                  }
+                ]
+              }
+            ],
+            "validation": false
+          },
+          "0x5586696"
+        ]
+      }
+    ]
+  },
+  "actual_query_rpc_error_returns": 0,
+  "assertions": {
+    "missing_response_id_false_green": true,
+    "rpc_error_balance_fake_zero": true
+  },
+  "new_rpc": 0
+}

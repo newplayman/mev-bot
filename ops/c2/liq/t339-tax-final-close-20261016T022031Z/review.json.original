@@ -1,0 +1,354 @@
+{
+  "task": "T336",
+  "business_task": "T332税研究R2最终非作者独审（最后一轮）",
+  "author": {
+    "role": "Author (T332 Worker)",
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 84006,
+    "status": "TERMINATED_EXITED"
+  },
+  "reviewer": {
+    "role": "Independent Reviewer (T336 Auditor)",
+    "model": "gemini-3.8-flash",
+    "effort": "high",
+    "actual_pid": 94452,
+    "dispatch_source": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/tax-r2-final-review-20261016T020940Z/dispatch.json"
+  },
+  "discipline_audit": {
+    "forbidden_calls_scan": {
+      "total_hits": 2,
+      "is_clean": false,
+      "hits_breakdown": [
+        "L41: TemporaryDirectory -> r\"\\b\" + \"TemporaryDirectory\" + r\"\\b\",",
+        "L42: TempDir -> r\"\\b\" + \"TempDir\" + r\"\\b\""
+      ],
+      "note": "2 hits in build_review.py (L41, L42) are string literals within regex pattern definition of author scanner, not executable deletions. All operational code is clean of deletion calls. Overwrite risk confirmed: build_review.py and pool_code_context_tax_sim.py have open('w') write modes."
+    },
+    "environment_constraints": "0 new RPC, 0 SSH, 0 external network, read-only cache verification"
+  },
+  "verification_metrics": {
+    "code_registry_4_blocks_verified": true,
+    "executor_code_bytes": 14231,
+    "executor_code_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "ledger_total_entries": 223,
+    "simulate_total_count": 96,
+    "simulate_all_status_ones": 96,
+    "simulate_zero_loss_count": 96,
+    "simulate_state_override_count": 48,
+    "state_override_slot_recomputed_match_count": 48,
+    "simulate_raw_recomputed_match_matrix": true,
+    "matrix_diff_count": 0,
+    "independent_raw_samples": [
+      {
+        "seq": 10,
+        "method": "eth_getCode",
+        "sha_req_match": true,
+        "sha_resp_match": true,
+        "req_sha256": "037f07b47009dbbd803eb8a22d5a5816891f07e0959b170c720a9b299f5071c6",
+        "resp_sha256": "647fca9d80b722db69cfbebc68984c82ce8f3225252272a1cb35c041452a18e2",
+        "params": [
+          "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+          "0x5586696"
+        ],
+        "code_bytes_len": 18644,
+        "code_sha256": "0d8203b94e33c2458a137c0c70d2491f3625837405a74fd332f4cba5a979c372"
+      },
+      {
+        "seq": 23,
+        "method": "eth_getStorageAt",
+        "sha_req_match": true,
+        "sha_resp_match": true,
+        "req_sha256": "32a7379b8dee7282399a18245212eb718db02756b99159427d5722fddfbec946",
+        "resp_sha256": "d2676580e7cf31be6dee3fdea5eb2c6c913eb62160714ec0f8d4226a41f170eb",
+        "params": [
+          "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+          "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",
+          "0x558669e"
+        ],
+        "storage_value": "0x00000000000000000000000068184c449e1a8f34fa18d289737129fd27b66f8f",
+        "impl_address_parsed": "0x68184c449e1a8f34fa18d289737129fd27b66f8f"
+      },
+      {
+        "seq": 24,
+        "method": "eth_getCode",
+        "sha_req_match": true,
+        "sha_resp_match": true,
+        "req_sha256": "3f1352f966019aa2f6a1520a7990693432379192245f2b68d1d2da6279356923",
+        "resp_sha256": "9f611e90d8c43080c523298e155e3135b00db4009e9251c474f14469c0a4234e",
+        "params": [
+          "0x68184c449e1a8f34fa18d289737129fd27b66f8f",
+          "0x558669e"
+        ],
+        "code_bytes_len": 18644,
+        "code_sha256": "0d8203b94e33c2458a137c0c70d2491f3625837405a74fd332f4cba5a979c372"
+      },
+      {
+        "seq": 33,
+        "method": "eth_simulateV1",
+        "sha_req_match": true,
+        "sha_resp_match": true,
+        "req_sha256": "814c34e58ddaa2fe95e5359cddaae33beb45e57c9627ef95455a72f2b99bda2c",
+        "resp_sha256": "682e2fa872c0f9c32393032b9c48b05c65a6efec833f67f3c8a6ebe55403e9b6",
+        "params": [
+          {
+            "blockStateCalls": [
+              {
+                "calls": [
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0xa9059cbb00000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca00000000000000000000000000000000000000000000000000000000000f4240"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+                  }
+                ],
+                "stateOverrides": {
+                  "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+                    "stateDiff": {
+                      "0x4137549d53d23ba13d9cfb97ae51379e55096e960646484a11a3d2674964529c": "0x00000000000000000000000000000000000000000000000000000000004c4b40"
+                    }
+                  }
+                }
+              }
+            ],
+            "validation": false
+          },
+          "0x5586696"
+        ],
+        "state_block_hex": "0x5586696",
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "transfer_selector": "0xa9059cbb",
+        "parsed_recipient": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "parsed_amount": 1000000,
+        "override_tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        ],
+        "all_status_is_one": true,
+        "sender_debit": 1000000,
+        "recipient_credit": 1000000,
+        "loss_wei": 0,
+        "transfer_returnData": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      {
+        "seq": 35,
+        "method": "eth_simulateV1",
+        "sha_req_match": true,
+        "sha_resp_match": true,
+        "req_sha256": "3034b7d04634aadffe042f765a87d9dce8312dc492440a78e249e7906f98e312",
+        "resp_sha256": "2facfc393a2ace073335b82225a140036682f36dbd9ef2f8861924fb1c2ce8da",
+        "params": [
+          {
+            "blockStateCalls": [
+              {
+                "calls": [
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0xa9059cbb00000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca000000000000000000000000000000000000000000000000003c69f7f2afdc95"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+                  },
+                  {
+                    "from": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+                    "to": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+                    "data": "0x70a0823100000000000000000000000052e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+                  }
+                ],
+                "stateOverrides": {
+                  "0x0bd7d308f8e1639fab988df18a8011f41eacad73": {
+                    "stateDiff": {
+                      "0x4137549d53d23ba13d9cfb97ae51379e55096e960646484a11a3d2674964529c": "0x000000000000000000000000000000000000000000000000012e11d7bd6f4ee9"
+                    }
+                  }
+                }
+              }
+            ],
+            "validation": false
+          },
+          "0x5586696"
+        ],
+        "state_block_hex": "0x5586696",
+        "token": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+        "transfer_selector": "0xa9059cbb",
+        "parsed_recipient": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+        "parsed_amount": 17005012252089493,
+        "override_tokens": [
+          "0x0bd7d308f8e1639fab988df18a8011f41eacad73"
+        ],
+        "all_status_is_one": true,
+        "sender_debit": 17005012252089493,
+        "recipient_credit": 17005012252089493,
+        "loss_wei": 0,
+        "transfer_returnData": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      },
+      {
+        "seq": 223,
+        "method": "eth_simulateV1",
+        "sha_req_match": true,
+        "sha_resp_match": true,
+        "req_sha256": "bc8594868a6cc09a15cb236254f0a51f1c204c97e60e58762436dfe8e6846092",
+        "resp_sha256": "7bd47c3bb983589b6b17075b42c81834d34c5c84fb240e79611cf2e3e8a78dc5",
+        "params": [
+          {
+            "blockStateCalls": [
+              {
+                "calls": [
+                  {
+                    "from": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                    "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "data": "0x70a082310000000000000000000000008803c117ccae7b5146297876c2a25df135141c4d"
+                  },
+                  {
+                    "from": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                    "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "data": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+                  },
+                  {
+                    "from": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                    "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "data": "0xa9059cbb000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe0000000000000000000000000000000000000000000000000000000003b62e18"
+                  },
+                  {
+                    "from": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                    "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "data": "0x70a082310000000000000000000000008803c117ccae7b5146297876c2a25df135141c4d"
+                  },
+                  {
+                    "from": "0x8803c117ccae7b5146297876c2a25df135141c4d",
+                    "to": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+                    "data": "0x70a08231000000000000000000000000fa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+                  }
+                ]
+              }
+            ],
+            "validation": false
+          },
+          "0x55866a1"
+        ],
+        "state_block_hex": "0x55866a1",
+        "token": "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+        "transfer_selector": "0xa9059cbb",
+        "parsed_recipient": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+        "parsed_amount": 62271000,
+        "override_tokens": [],
+        "all_status_is_one": true,
+        "sender_debit": 62271000,
+        "recipient_credit": 62271000,
+        "loss_wei": 0,
+        "transfer_returnData": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    ]
+  },
+  "test_suite_execution": {
+    "author_18_unit_tests": {
+      "exit_code": 0,
+      "all_18_passed": true,
+      "stderr": "..................\n----------------------------------------------------------------------\nRan 18 tests in 0.001s\n\nOK"
+    },
+    "counterexamples_tests": {
+      "exit_code": 0,
+      "counterexamples_passed": true,
+      "stderr": "....\n----------------------------------------------------------------------\nRan 4 tests in 0.000s\n\nOK",
+      "flaws_identified": [
+        "evaluator supports block/code_length checks but simulate_transfer_context never passed them (false-green risk)",
+        "query_native_balance returns 0 on error, masquerading as insufficient balance and forcing stateOverrides",
+        "id check bypassed when expected_id is None"
+      ]
+    }
+  },
+  "amount_scope_audit": {
+    "candidate_1": {
+      "weth_actual": 17005012252089493,
+      "weth_tested": 17005012252089493,
+      "weth_diff_wei": 0,
+      "v3out_actual": 41513352,
+      "usdg_tested": 41514000,
+      "usdg_diff_units": 648,
+      "usdg_err_pct": 0.0015609192079780317
+    },
+    "candidate_2": {
+      "weth_actual": 20000000000000000,
+      "weth_tested": 17005012252089493,
+      "weth_diff_wei": 2994987747910507,
+      "weth_err_pct": 14.974938739552535,
+      "v3out_actual": 48824692,
+      "usdg_tested": 41514000,
+      "usdg_diff_units": 7310692,
+      "usdg_err_pct": 14.973349959893245
+    },
+    "candidate_3": {
+      "weth_actual": 19638178337703401,
+      "weth_tested": 17005012252089493,
+      "weth_diff_wei": 2633166085613908,
+      "weth_err_pct": 13.408402960464436,
+      "v3out_actual": 48824626,
+      "usdg_tested": 41514000,
+      "usdg_diff_units": 7310626,
+      "usdg_err_pct": 14.973235022834583
+    },
+    "candidate_4": {
+      "v3out_actual": 47944511,
+      "usdg_tested": 41514000,
+      "usdg_diff_units": 6430511,
+      "usdg_err_pct": 13.412402933883296
+    },
+    "discrete_extrapolation_limit": "Three discrete sample amounts (1k, 1.7e16, 2.5e16) cannot prove continuity of zero tax; tax functions can be step-wise on amount or tx.origin conditioned."
+  },
+  "semantic_scope_verdict": {
+    "classification": "TOKEN_TRANSFER_CONTEXT_ONLY",
+    "component_evidence_accepted": true,
+    "production_tax_gate": "BLOCKED",
+    "capital_release_authorized": false,
+    "reasons": [
+      "Local transfer 5-call balances to 0-loss, but tx.origin is contract address rather than EOA caller",
+      "pool.swap internal reentrancy and swap events not covered",
+      "Amount scope only exactly covers candidate 1 WETH; USDG has 648 unit discrepancy (0.00156%) and candidates 2/3 have 13.4%-15.0% amount divergence",
+      "T326 all four would calls reverted and earlier would-send invalidated by T334; cannot bless production tax without Shadow v2 success"
+    ]
+  },
+  "candidate_files_sha256": {
+    "CODEHASH_REGISTRY.json": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+    "CONTEXT_TAX_MATRIX.json": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+    "NODE_HEALTH.json": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+    "REPORT.md": "ef3147821ebc34f6b45a7f86b1413911730b6eec58eef4598347c65f71bd20fe",
+    "RPC-SIMULATE-LEDGER.jsonl": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+    "SCOPE_AND_DEFICIT.json": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+    "build_review.py": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+    "pool_code_context_tax_sim.py": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+    "review.json": "b3feb3a4688c8c0ea65383ad933f1352e6a41a7df784f0946051179649d06849",
+    "tax_evaluator.py": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+    "test_mock_simulator.py": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d"
+  }
+}

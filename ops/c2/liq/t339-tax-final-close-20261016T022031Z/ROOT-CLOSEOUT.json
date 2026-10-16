@@ -1,0 +1,163 @@
+{
+  "pins": [
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/CODEHASH_REGISTRY.json",
+      "actual_sha256": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+      "expected_sha256": "f75b53de9abe00ec1427244ef2afb40d59baf9b27da897f27b12b6409d2160b8",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/CONTEXT_TAX_MATRIX.json",
+      "actual_sha256": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+      "expected_sha256": "8b136ebbcf172f51b099822017b83eb4be0ec1b5a3a438ee4cd273d180612d7e",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/NODE_HEALTH.json",
+      "actual_sha256": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+      "expected_sha256": "443a15b03b710fce8589b145824e1ade8d279d6ee3ba3f82e0bfe494a4e812b7",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/REPORT.md",
+      "actual_sha256": "ef3147821ebc34f6b45a7f86b1413911730b6eec58eef4598347c65f71bd20fe",
+      "expected_sha256": "ef3147821ebc34f6b45a7f86b1413911730b6eec58eef4598347c65f71bd20fe",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/RPC-SIMULATE-LEDGER.jsonl",
+      "actual_sha256": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+      "expected_sha256": "5846a5fc88e0cb53a859abe83ba5da7003761b89bab6cec7f565dc1793663919",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/SCOPE_AND_DEFICIT.json",
+      "actual_sha256": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+      "expected_sha256": "d4a198cb04e2cc12a094c35527dc4113096479ab42d627e54fb5fdadcdb80562",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/build_review.py",
+      "actual_sha256": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+      "expected_sha256": "09c589154073e39444296763cc7327d6c87626e2a6ca07c14ed19fee7aae3b22",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/pool_code_context_tax_sim.py",
+      "actual_sha256": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+      "expected_sha256": "86fb6074e10b6c0af96c294274082ae13ed20e0aefcfe94248a738419fde36b5",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/review.json",
+      "actual_sha256": "b3feb3a4688c8c0ea65383ad933f1352e6a41a7df784f0946051179649d06849",
+      "expected_sha256": "b3feb3a4688c8c0ea65383ad933f1352e6a41a7df784f0946051179649d06849",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/tax_evaluator.py",
+      "actual_sha256": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+      "expected_sha256": "16739f2197fbec48c32ad360c5d78c57ace7539a7a3c7720e64db49f42c8d437",
+      "match": true
+    },
+    {
+      "kind": "candidate",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z/test_mock_simulator.py",
+      "actual_sha256": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d",
+      "expected_sha256": "376c65acb2dd83728de3d6543036fad63bfa85d308cf4b150d626ee5ae150f5d",
+      "match": true
+    },
+    {
+      "kind": "review",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z/REPORT.md",
+      "actual_sha256": "43f27e6f3d4f2160acd7f2c362ab0067a2a231fb1257256a1f84f31e7cb953bb",
+      "expected_sha256": "43f27e6f3d4f2160acd7f2c362ab0067a2a231fb1257256a1f84f31e7cb953bb",
+      "match": true
+    },
+    {
+      "kind": "review",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z/audit_executor.py",
+      "actual_sha256": "bc7541df7036e08418b801a6dce30817180733a9b510daac0fbb650ee9e8241d",
+      "expected_sha256": "bc7541df7036e08418b801a6dce30817180733a9b510daac0fbb650ee9e8241d",
+      "match": true
+    },
+    {
+      "kind": "review",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z/review.json",
+      "actual_sha256": "1fa2d59f898862b7d4c584a00aba5c0891c40777e2cb24acff6a9569b8dbed70",
+      "expected_sha256": "1fa2d59f898862b7d4c584a00aba5c0891c40777e2cb24acff6a9569b8dbed70",
+      "match": true
+    },
+    {
+      "kind": "review",
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-r2-final-review-20261016T020940Z/evidence-20261016T020940Z/test_rpc_counterexamples.py",
+      "actual_sha256": "13bde8219def32664fee749d9eaf9f666cb7bea03d7454ce622f0c8f4fbb69a6",
+      "expected_sha256": "13bde8219def32664fee749d9eaf9f666cb7bea03d7454ce622f0c8f4fbb69a6",
+      "match": true
+    }
+  ],
+  "pin_mismatch_n": 0,
+  "review_sha256": "1fa2d59f898862b7d4c584a00aba5c0891c40777e2cb24acff6a9569b8dbed70",
+  "T335_frozen_candidate_changed_files": [],
+  "six_samples": [
+    {
+      "seq": 10,
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 23,
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 24,
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 33,
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 35,
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 223,
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    }
+  ],
+  "actual_method_probe": {
+    "missing_response_id_false_green": true,
+    "rpc_error_balance_fake_zero": true
+  },
+  "review_limits": [
+    "test_rpc_counterexamples.py balance-fallback case copies a miniature helper, not actual query_native_balance; root actual-method probe stored separately",
+    "review candidate_3 WETH quantity belongs to candidate4; actual candidate3 is20000000000000000. Do not use review candidate numbering as authoritative mapping",
+    "frozen spec copied authors false self-review hash0299f1fa from prior notification; real frozen b3feb3a4 from T335 INPUT-FREEZE remains unchanged. Core source/data pins and actual reviewer identity verified, no financial qualification role issued"
+  ],
+  "component_evidence": "ACCEPT_SCOPED_DATA_ONLY",
+  "production_tax_gate": "BLOCKED",
+  "review_round": 2,
+  "further_review": "NO_THIRD_ROUND; complete swaps after shadowv2 are a new actual execution validation, not a re-review of this transfer-only bundle"
+}

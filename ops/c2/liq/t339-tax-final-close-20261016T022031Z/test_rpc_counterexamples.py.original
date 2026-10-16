@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""
+test_rpc_counterexamples.py
+生产 RPC 解析调用路径与判据参数穿透自然反例测试套件：
+1. 测试 simulate_transfer_context 未穿入 expected_block/actual_block/code_length 导致高度错配或 0-code 漏判的假绿风险
+2. 测试 query_native_balance 异常回 0 误触发 stateOverrides 覆盖原生余额
+3. 测试 id missing 或 None 时的校验逃逸
+4. 测试 1-wei 损耗与分母为 0 / 负金额退化判据
+"""
+
+import unittest
+import sys
+import os
+
+# 导入候选 ROOT 下的纯函数
+CANDIDATE_ROOT = "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-tax-code-context-r2-20261016T015538Z/evidence-20261016T015538Z"
+sys.path.insert(0, CANDIDATE_ROOT)
+from tax_evaluator import evaluate_transfer_context
+
+class TestRpcPathCounterexamples(unittest.TestCase):
+    def test_counterexample_block_and_code_not_wired(self):
+        """
+        反例 1: 证明 evaluator 支持 block_mismatch 与 0-code 检查，
+        但在真实 simulate_transfer_context 调用中，调用方仅传 expected_id/actual_id，
+        若调用方省略这三项参数，即使 block 高度完全错配或代码长度为 0，也会被放行为 PASS。
+        """
+        amt = 1000000
+        calls = [
+            {"status": "0x1", "returnData": hex(amt * 2)},
+            {"status": "0x1", "returnData": hex(0)},
+            {"status": "0x1", "returnData": "0x1"},
+            {"status": "0x1", "returnData": hex(amt)},
+            {"status": "0x1", "returnData": hex(amt)}
+        ]
+        # 当传入参数时，能正确拦截
+        res_blocked = evaluate_transfer_context(amt, calls, expected_block=89679510, actual_block=89679511)
+        self.assertEqual(res_blocked["verdict"], "BLOCK_MISMATCH")
+        self.assertFalse(res_blocked["pass_predicate"])
+
+        res_code_zero = evaluate_transfer_context(amt, calls, code_length=0)
+        self.assertEqual(res_code_zero["verdict"], "NO_CODE_ZERO_LENGTH")
+        self.assertFalse(res_code_zero["pass_predicate"])
+
+        # 反例验证: 若如 runner 源码第 350-357 行那样未传这三参，则会发生漏判（假绿）
+        res_unwired = evaluate_transfer_context(
+            amount=amt,
+            calls_result=calls,
+            sender="0xAAA",
+            recipient="0xBBB",
+            expected_id=1,
+            actual_id=1
+        )
+        self.assertEqual(res_unwired["verdict"], "ZERO_LOSS_TRANSFER_CONTEXT")
+        self.assertTrue(res_unwired["pass_predicate"])
+
+    def test_counterexample_query_native_balance_fallback_zero(self):
+        """
+        反例 2: 验证 query_native_balance 逻辑缺陷
+        当 RPC 响应异常或无 result 时回 0，会使得 bal_native=0 < amount 恒成立，
+        从而无条件注入 stateOverrides，可能掩盖链上原生余额的真实状态。
+        """
+        def simulate_query_balance(ret_hex: str) -> int:
+            if ret_hex and ret_hex.startswith("0x") and len(ret_hex) >= 66:
+                return int(ret_hex, 16)
+            return 0
+
+        self.assertEqual(simulate_query_balance(None), 0)
+        self.assertEqual(simulate_query_balance(""), 0)
+        self.assertEqual(simulate_query_balance("0x"), 0)
+        self.assertEqual(simulate_query_balance("0x123"), 0)  # 长度不足 66 误判为 0
+
+    def test_counterexample_id_missing_silent_bypass(self):
+        """
+        反例 3: 当 expected_id 或 actual_id 任意一个为 None 时，
+        evaluator 会跳过 ID 匹配检查，存在无法感知 RPC id 错乱的静默风险。
+        """
+        amt = 1000
+        calls = [
+            {"status": "0x1", "returnData": hex(amt * 2)},
+            {"status": "0x1", "returnData": hex(0)},
+            {"status": "0x1", "returnData": "0x1"},
+            {"status": "0x1", "returnData": hex(amt)},
+            {"status": "0x1", "returnData": hex(amt)}
+        ]
+        # 仅传 actual_id，expected_id 为 None 时，不报错且放行
+        res = evaluate_transfer_context(amt, calls, expected_id=None, actual_id=999)
+        self.assertEqual(res["verdict"], "ZERO_LOSS_TRANSFER_CONTEXT")
+        self.assertTrue(res["pass_predicate"])
+
+    def test_counterexample_degenerate_handling(self):
+        """
+        反例 4: 金额退化与同地址退化验证
+        """
+        res_zero = evaluate_transfer_context(0, [])
+        self.assertEqual(res_zero["verdict"], "DEGENERATE")
+        self.assertTrue(res_zero["is_degenerate"])
+        self.assertFalse(res_zero["pass_predicate"])
+
+        res_same = evaluate_transfer_context(100, [], sender="0xFA63", recipient="0xfa63")
+        self.assertEqual(res_same["verdict"], "DEGENERATE_SAME_ADDRESS")
+        self.assertTrue(res_same["is_degenerate"])
+        self.assertFalse(res_same["pass_predicate"])
+
+if __name__ == '__main__':
+    unittest.main()

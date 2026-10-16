@@ -1,0 +1,53 @@
+{
+  "schema": "liq-tax-evidence-scope-final-v1",
+  "timestamp": "2026-10-16T02:21:46.735022+00:00",
+  "review_round": 2,
+  "reviewer_actual_pid": 94452,
+  "review_original_sha256": "1fa2d59f898862b7d4c584a00aba5c0891c40777e2cb24acff6a9569b8dbed70",
+  "scoped_evidence_status": "ACCEPT_DATA_COMPONENT_ONLY",
+  "scope": {
+    "initial_state_blocks": [
+      89679510,
+      89679517,
+      89679518,
+      89679521
+    ],
+    "venues": {
+      "V3": "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca",
+      "V2": "0x8803c117ccae7b5146297876c2a25df135141c4d"
+    },
+    "tokens": {
+      "WETH": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "USDG": "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    },
+    "amounts": {
+      "WETH": [
+        1000000,
+        17005012252089493,
+        25507518378134239
+      ],
+      "USDG": [
+        1000,
+        41514000,
+        62271000
+      ]
+    },
+    "directions": [
+      "EXECUTOR_TO_POOL",
+      "POOL_TO_EXECUTOR"
+    ],
+    "observations": 96,
+    "loss_wei_each_observed": 0,
+    "classification": "TOKEN_TRANSFER_CONTEXT_ONLY"
+  },
+  "production_tax_gate": "BLOCKED",
+  "collector_reuse": "QUARANTINED_NOT_ACCEPTED_FOR_RERUN",
+  "why_blocked": [
+    "same state code is proven but tx.origin/complete pool.swap/callback context not proven",
+    "amount tests are only finite points and not every actual candidate exact amount",
+    "actual RPC loop permits missing-id false-green and query failure as balance0; frozen actual data ids and balances separately verified",
+    "historical T326 all candidate calls reverted and old would-send invalidated, so it cannot complete this gate"
+  ],
+  "next_required_work": "Existing level1-owned shadowv2 author fixes encoder/gas. After frozen full contract successful call, validate real EOA-origin per-leg token deltas at exact route/amount/virtual prefix; independent review and root raw evidence. Not a third review of this old transfer-only package.",
+  "restart_or_trade_authorized": false
+}
