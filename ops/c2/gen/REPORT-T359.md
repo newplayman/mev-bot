@@ -1,0 +1,11 @@
+[DONE] T359 新批有界家庭归档状态录制已落规格并实际派执行器；工具就绪后root直接起跑
+- 2026-10-16T13:22:42.750549+00:00，T1J13:17裁已明确授权：仅家庭归档192.168.3.111:8547，从095907Z截断搜索块抽≤100块，读N末态touched+邻接池完整状态；总逻辑读≤2000000、批请求≤50rps，AMD/data2/nice10/≤8GB，不碰实盘/PID2463797/Ohio/feed，之后离线三档，16Z首版。
+- 新输入范围取代T358的0RPC不足输入分支；T357未完成扫档源于外部输入阻断，不掩饰为通过。此新工具任务阶梯tier1/agy2/gemini-3.8-flash/native effort high/attempt1实际PID41152/retained83798/1200s双wake，AMD根/data2/cgen-t359-bounded-state-20261016T132123Z。
+- 本轮阶段只准备采集/回放可执行工具、CLI参数、compile与0网络mock反例，不先无审计发2M请求；root验脚本硬闸后按本次已批范围直接启动真实长跑，不另设用户确认流。
+- 采样从已核5358截断搜索块确定性均匀抽≤100，不按盈利筛；首轮实际8块便于16Z首表，后续可在同总账扩样至100。每块N/headerhash必须等原日志，chainID0x1237，禁止latest替历史N末态。
+- touched须用N原receipts与冻结284池交集取身份，dirty_pools计数不是地址；邻接按原图共享token一跳并钉清单。只给邻域池state不裁删其它原图边，其余状态UNKNOWN，披露截断块/邻域条件偏差，不冒全run普查。
+- 复用原nodestate布局/读法/radius2/max_ticks1024/坏池跳过；所谓完整状态是原算法窗口范围，不自行扩ticks或quote算法。三档同缓存/共同完成块集/其它帽全同，只deadline不同。
+- 逻辑预算按每JSONRPC元素计、失败重试计、发出前持锁追加永不减；物理POST串行≥0.02s/≤50rps，唯一host8547，不跟随重定向/不用备用源。读取限state-only方法白名单，超2M/第101块/坏账硬拒。
+- 采集和测量分开：原req/resp/N/hash/耗时与SHA先落；纯离线search/REVM再扫档。新增route缺VM状态须预算内先取所需缓存再离线，否则gas/net UNKNOWN，不用同腿数历史gas替代。
+- 必交compile/mock stdout-stderr-exit、COMMANDS.json真实argv、budget/rate/block/hash/URL/method/坏账反例；没真执行就只给READINESS未知。真实长跑root本人启动/前台/自有walltime与PID证明，禁止后台留进程或修改他人任务。
+- Mac OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t359-bounded-state-sweep-prep-yekhcgp8；WT=/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-cgen-t359-yekhcgp8。节点/实盘/生产代码仍未触碰，本阶段真实nodeRPC0；Base冻结维持，16Z总目标不变。

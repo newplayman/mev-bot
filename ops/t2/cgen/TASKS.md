@@ -602,3 +602,5 @@
 - T357 [IN-PROGRESS] 2026-10-16T12:51:58.088013+00:00 T1J12:47离线deadline3200/6400/12800扫档；AMD e0c3ac32包6/6已核，记录块全状态资格待INPUT-GATE。tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID15520 retained87363 1200s双wake，16Z首版；只AMD/data2新根，不碰实盘/PID2463797/链RPC/key，算法不改。OUT=/Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/rh-t357-deadline-sweep-npk2e0bd
 
 - T358 [ESCALATE-INPUT-BLOCKED/PARTIAL] 2026-10-16T13:16:23.411858+00:00 T35715520实1202.61s部分输入审计/无回放；root核15组旧raw仅492storage/两候选块及N−1/4池与2池，非完整图，三档全UNKNOWN。首版缺口矩阵已落，等现成全状态路径或一级另裁有界录制；不盲重派、不RPC、不碰实盘2463797，执行器0。
+
+- T359 [IN-PROGRESS] 2026-10-16T13:22:42.750549+00:00 T1J13:17新批唯一家庭archive8547、≤100截断块/N末态touched+邻接/2M逻辑读/批50rps/AMD8GB；tier1/agy2/gemini-3.8-flash/effort high/attempt1 PID41152 retained83798 1200s双wake先工具compile+mock，root验即按已批直接真实8块首版/同账扩至≤100；16Z目标，不碰实盘/Ohio/feed，Base冻结。
