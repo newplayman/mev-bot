@@ -1382,3 +1382,6 @@
 - 2026-10-16T08:41:23.333461+00:00 T418：independent18revieweb31cef8已ART40598fa469，冻结溯源+gas+AST18值真复验v2 rc0/0网，一级请求rh-smoke-t413-t1-review-request-20261016T084025Z齐；v1脚本字符串替换误伤IND文件名语法错保留，不动review/material，v2参数化纠正。level1待一级，未readonly/stat/签发。
 
 - 2026-10-16T08:44:39.957706+00:00 T419：T411 luna xhigh档2次1交付PARTIAL数据收，7SHA/原6+1tests0/3raw同T406独立数/10legs均未结算与actualnull。缺原prefix/minOut/另5raw保UNKNOWN，无新RPC，不为输入缺失再重派；本诊断收口，T416测税和v31e记录分别续。
+
+## T420 2026-10-16T08:58:09.434640+00:00 SMOKE两角色资格→实盘同CLI只读→key stat
+[ESCALATE] 85源/18键/34真RPC核同；READY_FOR_REVIEW、key0/sign0/send0，临时ledger/lock；材料原件 ops/c2/liq/t420-smoke-qualified-readonly-20261016T085140Z；交一级终审。家庭bootstrap72raw，nonce319/累计70145101650000保留。08:56新裁冻结D2-D4/v31e/完整POSTHOC/尾延迟；T416退出待验。

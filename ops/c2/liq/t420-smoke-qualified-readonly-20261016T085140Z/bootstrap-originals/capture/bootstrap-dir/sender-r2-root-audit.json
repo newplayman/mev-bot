@@ -1,0 +1,27 @@
+{
+  "utc": "2026-10-14T20:29:03.677673+00:00",
+  "sender_sha": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+  "manifest_n": 298,
+  "manifest_pass": 298,
+  "original_tests": 15,
+  "sample_tests": 4,
+  "sample_exit": 0,
+  "final_raw_rpc_n": 10,
+  "total_r2rpc40_of48": true,
+  "verdict": "PARTIAL code components+native CREATE readonly snapshot; full production sender NOT_READY",
+  "static_blockers": {
+    "undefined_prepare_create_tx_call_lines": [
+      258
+    ],
+    "prepare_stop_requires_existing_file_at_line234": true,
+    "live_stop_rejects_any_exists_at_line297": true,
+    "same_out_newReadRpc_rpc01_collision_at_line299": true,
+    "smoke_and_arb_unimplemented": true,
+    "submit_audit_raw_request_response_absent": true,
+    "fullmock_live_success_untested": true
+  },
+  "model_exit_does_not_imply_pass": true,
+  "fee_cap_wei": 277636972284000,
+  "summary_wrong_historic_effective_gas_price_20275984": "raw0x1348090=20218000; fee424578000000 correct",
+  "stop_actual_both_paths_absent": "absence should mean CLEAR if existence probe succeeds; cannot touch sentinel to work around contradictory code"
+}

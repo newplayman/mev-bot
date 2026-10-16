@@ -1,0 +1,1 @@
+{"root": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z", "qualification": "ACCEPT", "git_genuine_objects": 23, "key_stat": {"path": "/home/ubuntu/rh/secrets/probe_key", "exists": true, "regular": true, "symlink": false, "mode": "0o600", "uid": 1000, "owner": "ubuntu", "size": 65, "contents_read": false, "pass": true}}

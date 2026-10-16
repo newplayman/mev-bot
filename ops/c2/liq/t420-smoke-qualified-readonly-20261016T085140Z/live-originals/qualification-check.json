@@ -1,0 +1,30 @@
+{
+  "state": "ACCEPT",
+  "reasons": [],
+  "provenance": [
+    {
+      "art_git_commit": "40598fa469db9f8e6458edce95c9b0dd1a8d0883",
+      "art_review_path": "ops/c2/liq/reviews/C2-SMOKE-T413-MATERIALS-HIGH-20261016T083838Z/review.json",
+      "review_sha256": "eb31cef84d32c9e68aabea6c6e164ddd0e5cda5f766f6a79c3c68c040e475de1",
+      "reviewer_uuid": "01a143d3-fbd3-7772-9691-0622482384eb",
+      "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+      "executor_pid": 45457,
+      "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/reviews/independent_review/dispatch.json",
+      "executor_dispatch_sha256": "9d0f831e28a7fd9b4ca9a03c3a5dc9a5803c13530d0744011becf6742de7fb5d",
+      "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/reviews/independent_review/executor.stdout",
+      "executor_output_sha256": "49da2abd2af05783ad34d8f47e0341437e1d5b227192121f2d0b26dd036b44ce"
+    },
+    {
+      "art_git_commit": "685dfe7775b0617dce3e531f7a23191f5a7e84a9",
+      "art_review_path": "ops/c2/liq/reviews/T1-SMOKE-LEVEL1-T413-20261016T084327Z/review.json",
+      "review_sha256": "a8fb8083cc09320270f01fd93f1266e29ddd58642bdaca789daeaa5765ddf79f",
+      "reviewer_uuid": "9c21b0b4-6ff1-4491-b040-c6a8cdce3bfd",
+      "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+      "executor_pid": 59492,
+      "executor_dispatch_path": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/reviews/level1_review/dispatch.json",
+      "executor_dispatch_sha256": "758309eb548dbd3cbed90dd49a5e01304eb77fd6a04d120611b47b91c9db5ad4",
+      "executor_output_path": "/home/ubuntu/ohio_research/rh-smoke-t273-20261016T000000Z/reviews/level1_review/level1-verify-output.json",
+      "executor_output_sha256": "c8968de280819778e032ad825c28cfd0307236e1f6804d3a84cad3d71b024ffe"
+    }
+  ]
+}

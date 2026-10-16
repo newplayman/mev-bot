@@ -1,0 +1,31 @@
+{
+ "collected_utc": "2026-10-16T08:55:00.912Z",
+ "days": [
+  "2026-10-14",
+  "2026-10-15",
+  "2026-10-16"
+ ],
+ "first_block_of_day": {
+  "2026-10-14": 87922541,
+  "2026-10-15": 88778320,
+  "2026-10-16": 89635595
+ },
+ "head_number": 89951874,
+ "head_ts": 1792140873,
+ "known_txs": {
+  "2026-10-14": [],
+  "2026-10-15": [
+   {
+    "block": 89340107,
+    "hash": "0xa4e4315cc20b2b6bc4bdf6d3eb253fbcdb1b90605fbf2a0aa5813a647ea93c1c",
+    "nonce": 318
+   }
+  ],
+  "2026-10-16": []
+ },
+ "schema": "bootstrap-collector-state/v1",
+ "source": "home-rh-archive-node d3-111-claude 127.0.0.1:8547 (ssh -L 127.0.0.1:18547)",
+ "target_day": "2026-10-16",
+ "total_http_attempts": 71,
+ "with_syncing": false
+}

@@ -1,0 +1,1 @@
+Stopped before qualification: FileNotFoundError materials/inputs; actual accepted directory is materials/. Frozen source copy preserved; no existing file overwritten.

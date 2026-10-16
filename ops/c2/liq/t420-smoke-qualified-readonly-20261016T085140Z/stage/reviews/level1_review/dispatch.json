@@ -1,0 +1,18 @@
+{
+ "schema": "rh-t1-level1-dispatch/v1",
+ "label": "RH-SMOKE-LEVEL1-REVIEW-T413",
+ "author_uuid": "01a13b70-334d-7e31-b459-41195823c178",
+ "reviewer_uuid": "9c21b0b4-6ff1-4491-b040-c6a8cdce3bfd",
+ "executor_pid": 59492,
+ "executor_output_path": "level1-verify-output.json",
+ "executor_output_sha256": "c8968de280819778e032ad825c28cfd0307236e1f6804d3a84cad3d71b024ffe",
+ "request_package": "ops/c2/liq/rh-smoke-t413-t1-review-request-20261016T084025Z",
+ "request_package_sha256": {
+  "EXPECTED-BINDINGS.json": "38ca3d2f9f78d897c05261789937dacc404f43162271bd9e73b609c6d4b41269",
+  "INDEPENDENT-COMMITTED.json": "0e61ea08afc20f735a68bab0ff20dea0a204063e0a9ce809bec481f6ec194cdc",
+  "REQUEST.md": "d40c0a7c711ca505c4e3ab65c9dd07a7fabf195e4e1c0380adea2dac1ded022f",
+  "T1-REVIEW-COMMAND-INPUTS.json": "66c13d2a99baeb63fb594af160328fe9ba87fb72c63ec2dd54477107ab806dad"
+ },
+ "requested_by": "c2-liq T418",
+ "verifier": "ops/c2/bin/t1_level1_smoke_verify.py sha256=add6b25d5aec9b6241c05837dc0e93e2f4646b0a39a00cd312215758b630b586 (read-only, no network, no key; manifest entry count now read from request: 85)"
+}

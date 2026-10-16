@@ -1,0 +1,4 @@
+  File "/data2/liq-t420-smoke-bootstrap-20261016T085140Z/run.py", line 17
+    (r/(label+'.exit')).write_text(str(p.returncode)+'
+                                                     ^
+SyntaxError: unterminated string literal (detected at line 17)

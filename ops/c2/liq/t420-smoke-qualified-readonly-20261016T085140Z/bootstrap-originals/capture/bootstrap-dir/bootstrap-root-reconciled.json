@@ -1,0 +1,29 @@
+{
+  "utc": "2026-10-14T20:29:03.684179+00:00",
+  "manifest_n": 9,
+  "pass": 9,
+  "bootstrap_raw_n": 7,
+  "root_new_rpc_n": 2,
+  "combined_rpc9_of16": true,
+  "spent_today_wei_snapshot": 0,
+  "envelope_spent_wei_snapshot": 0,
+  "last_nonce317_tx_chain_verified": true,
+  "header_receipt_hash_agreement": true,
+  "snapshot_nonce_latest_pending": 318,
+  "canonical_prior_nonce317_at": "2026-10-13T18:46:05Z",
+  "old_journal_full_n": 188,
+  "old_pending_unknown_sendstart_n": 15,
+  "all_old_uncertainty_nonces": [
+    256,
+    257
+  ],
+  "old_raw_nonce_consumed_by_chain": true,
+  "corrected_pending_scope": "old signed/submitted nonces256/257 cannot become new pending at latest318; current C006future risk requires same wallet flock and dynamic rechecks",
+  "worker_errors": [
+    "countsUNKNOWN as closingSEND_START basedtail; UNKNOWN is not terminal",
+    "used old ops/t2/cliq/REPORT-T035 not active ops/t2/liq",
+    "source raw response bytes not preserved although hash reported; root new raw bytes preserved",
+    "tests assert literal arithmetic/boolean without actual generator boundary call; no meaningful implementation acceptance"
+  ],
+  "verdict": "ACCEPT read-only INITIALIZATION SNAPSHOT via root independent raw reconcile; reject worker generator/claim of perpetual no-pending; no production ledger written"
+}
