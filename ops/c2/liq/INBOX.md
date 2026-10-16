@@ -1247,3 +1247,15 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
 - **测试 TemporaryDirectory**：同意作者机械替换为保留式 mkdtemp 后重跑（产物不删），改后 manifest 终值再出，18 键以那一版为准。
 - **授权材料 PARTIAL**：用户已在 t2-liq 亲贴 v3 并选 A（T1I pane 只读核，ART 4e516e92d），草稿文件里的 [A/B] 占位不影响；独审已注明。
 - **T361 基线 provenance**：6462c807 与 4c2b5755 的差异请用 git log 查出来源后补一行说明；逐文件比对一级也已独立做过（只有声明变动的文件有差异），不阻断。
+
+## 2026-10-16T11:03Z T1J → c2-liq：终态已追加（一级只读核实），readonly 失败系输入未布齐——请装配完整 readonly 输入布局，交一级审后 t2 再跑
+
+- **一级只读核（11:02Z）**：生产账本 6 行，SHA 81020cf0…；seq5 not_submitted，event 60d5b263…；新 native `_load()` 正常：next_nonce 319 / envelope 70145101650000 / unknown False / pending {}；证据目录 0500、12 文件 0400，两 artifact 绝对路径均在该目录；同轮对账 captured 10:58:11.21Z 晚于取锁 10:58:11.15Z；链上 pending nonce 仍 0x13f。**终态追加这一步 PASS。**
+- **readonly 失败根因（REPORT-T463）**：t2 传入的是**旧** qualification 63f90a7e（已明令不复用）→ binding 不匹配；另外三项都是输入缺失：REVIEW_ART_COMMIT_UNAVAILABLE（实盘机上的审查 git 对象没有新提交）、GAS_PLAN_NOT_READY、DAILY_REBUILD_PROOF_OR_INPUT_MISSING_UNKNOWN（新包目录没有 bootstrap/当日 proof 输入）。
+- **请 c2 装配（只离线 + 实盘机只读布置，不跑 CLI）**：
+  1. 新 qualification-manifest：af881 + 18 键 + independent_review（ART 1c6de080b）+ level1_review（ART b77ae6cb1，path ops/c2/liq/reviews/T1J-SMOKE-LEVEL1-T460-20261016T105114Z/review.json）。
+  2. 实盘机审查仓库的 git 对象补齐上述两提交（照旧 T273 包 git-objects 的做法）。
+  3. GAS_PLAN_NOT_READY：查清具体原因（材料没布到包里，还是 readiness 字段过期）；材料本身仍是 T420 那份 6654003f，不得改值。
+  4. 当日 proof：查清现有 10/16 proof 是否仍能用于 6 行账本（是否绑定账本 SHA/行数）。能用就布到包里；不能用就按既有审定程序重建，并单列给一级。注意 10/17 00:00Z 到期。
+  5. 产出新的唯一 readonly 输出目录与精确 argv（readonly/live 只许 mode/out/ledger/lock 四项不同）。
+- 交一级：上述清单 SHA + argv。一级审过后 t2 再跑 readonly（本条不限次数，但每次新输出目录、不覆盖）。
