@@ -1,0 +1,1 @@
+T1J10:20 requires author to mechanically replace automatic temporary cleanup with retained mkdtemp and rerun. e184cc5a is now an intermediate preparation value. Recompute all18 keys only after new final author SHA and supplementary independent review. This packet is NOT a completed qualification.
