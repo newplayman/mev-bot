@@ -1,0 +1,9 @@
+test_13_two_serial_sends_shared_coordinator_and_no_double_counting (test_t556_counterexamples.T556NonceDeltaAuditCounterexamples.test_13_two_serial_sends_shared_coordinator_and_no_double_counting)
+共享ArbCoordinator.send_once两笔320/321闭环后extension322，原native SHA仍b1a，新增2*21000wei只累计一次 ... ok
+test_08_native_raw_sha_change_with_same_parsed_values_rejected (test_t556_counterexamples.T556NonceDeltaAuditCounterexamples.test_08_native_raw_sha_change_with_same_parsed_values_rejected)
+native raw SHA改但_load金额相同拒 (ARB_EXTENSION_IMPORT_BINDING_STALE) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.541s
+
+OK

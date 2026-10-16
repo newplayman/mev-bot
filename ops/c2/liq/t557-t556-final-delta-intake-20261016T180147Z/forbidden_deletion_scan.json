@@ -1,0 +1,10 @@
+{
+  "files_scanned": [
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t556-20261016T174454Z/test_t556_counterexamples.py",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t556-20261016T174454Z/run_t556_tests.py",
+    "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t556-20261016T174454Z/forbidden_deletion_scan.py"
+  ],
+  "violation_count": 0,
+  "violations": [],
+  "clean": true
+}

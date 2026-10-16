@@ -1,0 +1,125 @@
+{
+  "task": "T556",
+  "business_task": "T552 real delta review retry on T545 two-attempt serial nonce authority",
+  "verdict": "ACCEPT",
+  "verdict_note": "T545 serial nonce authority narrow delta ACCEPTED. Native raw SHA genesis invariant preserved byte-for-byte; latest == pending == extension.next_nonce verified progress gate correctly advances across two closed serial sends (320 -> 321 -> 322); accounting strictly cumulative without double-counting (2 * 21000 wei); negative counterexamples reject external skips, unclosed reserves, unknown/stop states, and mismatched receipt bindings; pure V3 first batch restrictions enforced fail-closed against V2 nonempty keys with 0 external egress.",
+  "timestamp_utc": "2026-10-16T17:56:00Z",
+  "previous_review": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t542-20261016T170417Z/review.json",
+    "sha256": "d62d62a809eb96e5d3c64089c00233ab8264c791b385d97bbd4dbb36310df5b4"
+  },
+  "dispatch_binding": {
+    "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t556-t552-real-delta-review-only-retry-20261016T174454Z",
+    "spec_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T556-T552-REAL-DELTA-REVIEW-ONLY-RETRY-20261016T174454Z.md",
+    "spec_sha256": "50c42126746c0484ec4f2ab68b28961e446137ccca02145021ffaf1c2012a6fc",
+    "actual_pid": 77990
+  },
+  "author_identity": {
+    "author_uuid": "01a14430-dcf5-75a1-83bc-ce2dc26a0623",
+    "author_name": "luna",
+    "role": "sole author of money code"
+  },
+  "reviewer_identity": {
+    "reviewer_conversation_id": "4b25a2d2-cd70-4d1c-b5f7-fcc37ebda7e4",
+    "reviewer_agent": "agy2",
+    "reviewer_model": "Gemini 3.8 Flash (High)",
+    "reviewer_role": "independent non-author reviewer",
+    "distinct_from_author": true
+  },
+  "target_candidate": {
+    "author_out": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t545-20261016T170942Z",
+    "candidate_name": "candidate-r4-two-attempt-native-anchor-t545-20261016T170942Z",
+    "source_manifest_sha256": "e379510e5bfc6dcd8f38527feaa4ffe5e1f607cbeccf56c877ac24f0bbb365a0",
+    "source_manifest_count": 51,
+    "out_manifest_sha256": "473a605501258fcda4832b82629f41ff1fd5540d5468ab4256cd62b144ff6ea0",
+    "out_manifest_count": 369,
+    "diff_t538_to_t545_sha256": "4dbdfdf5ea477311d417b5b6853c627963b54588f64d39c6591fb7f875c0cd18",
+    "diff_t518_to_t545_sha256": "975425ec96c1e93dbd92e59440b39b29e2e3c08e7b9140146971911da3102729"
+  },
+  "two_attempt_serial_send_conclusions": {
+    "shared_coordinator_path": "PASS: ArbCoordinator.send_once successfully completes two consecutive attempts (320 and 321) through shared pipeline, observing 320/320 then 321/321 on mock chain.",
+    "native_sha_anchor_genesis_invariant": "PASS: Native raw fixture b1a09072... and NativeWeiLedger._load() remain unchanged throughout both attempts; native.next_nonce remains 320, cumulative_spent_wei remains 70810646466000 wei.",
+    "extension_hash_linked_closeout_advancement": "PASS: ArbExtensionLedger strict replay advances next_nonce from 320 -> 321 -> 322 only upon receipt of verified expected_tx_hash, matching submitted tx_hash, and confirmed receipt_binding (confirmations >= 15).",
+    "accounting_no_double_counting": "PASS: Two synthetic sends of 21000 wei each increment extension cumulative and daily fee by exactly 42000 wei; no duplicate accounting or state divergence.",
+    "negative_and_exception_rejections": "PASS: Unclosed reservation, unknown error, circuit breaker STOP, mismatched receipt, forged expected hash, and altered native ledger raw bytes are strictly rejected fail-closed."
+  },
+  "first_batch_restrictions": {
+    "route_scope": "pure_v3_only",
+    "leg_condition": "All legs must have venue == 3",
+    "v2_candidate_treatment": "Fail-closed retained (arb_candidate:253 HOOK_OR_NONEMPTY_POOL_KEY_REJECTED); counted as pre-flight rejection, not real send attempt",
+    "decoder_integrity": "Decoder remains pinned and frozen; pool_key is not stripped, modified, or re-encoded",
+    "synthetic_test_disclaimer": "The two-attempt serial coordinator test utilizes synthetic keyless records through frozen bridge builder solely to verify the nonce state-machine closeout advancement; it does NOT establish live send eligibility for historical mixed V2/V3 routes"
+  },
+  "review_checks": [
+    {
+      "id": "CHECK_1_MANIFEST_AND_BYTE_INTEGRITY",
+      "verdict": "ACCEPT",
+      "details": "All 51 files in SOURCE-MANIFEST-T545.json verified with 0 mismatches. Candidate copied byte-identically into ROOT under evidence-t556-20261016T174454Z."
+    },
+    {
+      "id": "CHECK_2_DIFF_SCOPE_NARROWNESS",
+      "verdict": "ACCEPT",
+      "details": "Delta relative to T538 strictly touches src/arb_runtime_adapter.py and 5 tests (test_t500_native_rebase.py, test_t506_r4_policy_and_tightening.py, test_t518_native_loader_authority.py, test_t538_nonce_authority.py, test_t545_two_attempt_serial_sender.py). No out-of-scope files altered."
+    },
+    {
+      "id": "CHECK_3_NATIVE_ANCHOR_AND_GENESIS_INVARIANT",
+      "verdict": "ACCEPT",
+      "details": "Conforms to user 17:08 ruling: Native byte-level SHA b1a09072... anchors genesis without modification; NativeWeiLedger.evaluate and _load are untouched. Next nonce is driven by hash-linked extension progress."
+    },
+    {
+      "id": "CHECK_4_PRE_SIGN_NONCE_AND_PROGRESS_GATE",
+      "verdict": "ACCEPT",
+      "details": "require_native_nonce_match enforces latest == pending == extension.next_nonce, verifies source_ledger_sha256 and _verified_progress_sha256, and confirms latest_nonce is in neither native nor extension used-nonces set."
+    },
+    {
+      "id": "CHECK_5_ACCOUNTING_PINS_AND_LIMITS",
+      "verdict": "ACCEPT",
+      "details": "Frozen pins native62241, bridge d856, r2 98ab, early9769, runtime.bin adc638 verified identical. 11-row ledger fixture SHA b1a09072..., cumulative 70810646466000 wei, daily/rollback 665544816000 wei, and consecutive reverts=1 preserved. No relaxation of caps, floor, UNKNOWN, STOP, or calldata N+1 protection."
+    },
+    {
+      "id": "CHECK_6_COUNTEREXAMPLES_AND_NEGATIVE_CASES",
+      "verdict": "ACCEPT",
+      "details": "Verified 17 comprehensive counterexamples covering chain/extension mismatch (321 vs 320), latest!=pending, non-integer nonces, native raw SHA change, extension nonce jump (320->322), unclosed/unknown/stopped states, bad expected hash, and invalid receipt bindings."
+    },
+    {
+      "id": "CHECK_7_ROUTE_RESTRICTIONS_AND_REAL_CALLDATA",
+      "verdict": "ACCEPT",
+      "details": "Real T544 source130 pure V3 calldata (98caa9b4...) decodes PASS with venues [3, 3]. Real T544 source131 V3/V3/V2 calldata (168a9747...) fails closed with HOOK_OR_NONEMPTY_POOL_KEY_REJECTED. Decoder integrity preserved."
+    },
+    {
+      "id": "CHECK_8_CALLSITE_PIPELINE_ORDERING",
+      "verdict": "ACCEPT",
+      "details": "send_once pre-lock executes local frozen native safety gate; under shared WalletLock, reloads native and extension, reads snapshot, signs and logs expected_tx_hash, submits via submit_once, waits canonical receipt, and settles with full receipt_binding."
+    },
+    {
+      "id": "CHECK_9_SUBMIT_POST_OFFICIAL_ROUTE_FALLBACK",
+      "verdict": "ACCEPT",
+      "details": "Official submit_post fallback path confirmed against R2Submitter; verified with 127.0.0.1 mock endpoint asserting official URL, User-Agent, no Authorization header, 8000ms timeout, and single submission without retry."
+    },
+    {
+      "id": "CHECK_10_TEST_RUN_AND_NETWORK_ISOLATION",
+      "verdict": "ACCEPT",
+      "details": "All 87 tests (70 candidate + 17 counterexamples) executed and passed with code 0; 0 external egress attempts; 70 loopback connects to 127.0.0.1; peak RSS 64,258,048 bytes (well under 4 GiB)."
+    }
+  ],
+  "raw_test_run": {
+    "run_dir": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t542-nonce-delta-audit-20261016T170417Z/evidence-t556-20261016T174454Z/raw-tests/T556-run",
+    "exit_code": 0,
+    "tests_run": 87,
+    "candidate_tests_count": 70,
+    "counterexample_tests_count": 17,
+    "external_attempts_blocked": 0,
+    "loopback_connects": 70,
+    "peak_rss_bytes": 64258048,
+    "stdout_raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "stderr_raw_sha256": "b374fc0d7f750169a225c8e7b0babdeb91a7b262d96daca2d8602fa576034301",
+    "exit_json_sha256": "7a0065f86a42289e553ef1cfb2b0fdb1104e02f0b1e196b1b21cb283607640f6",
+    "egress_json_sha256": "cf61b2e0f07035938b829ecdd3128b6bb169c7fa0f84a64e7ae731b6d5ee17c7"
+  },
+  "forbidden_deletion_scan": {
+    "clean": true,
+    "violations_count": 0,
+    "log_file": "forbidden_deletion_scan.json"
+  },
+  "integration_limitations": "Acceptance scope is strictly the T545 component delta for serial nonce authority. External integration conditions (including live readonly verification on production host, POSTHOC >= 14/20/v31e real-time channels, final Level-1 A-class audit signoff, and explicit user batch authorization) remain prerequisite conditions not fulfilled by this component review. Production remains NOT_READY and disabled."
+}
