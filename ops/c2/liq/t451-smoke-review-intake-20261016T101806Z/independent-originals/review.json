@@ -1,0 +1,147 @@
+{
+  "T1J_review": {
+    "a_freshness": {
+      "code_guarantee": "NONE",
+      "finding": "Frozen native validator checks fixed nonce/balance and saved RPC fields but no snapshot_utc freshness or lock-order field. The 09:09:39Z fixture is accepted by the offline test and is not reusable for production.",
+      "runbook_precondition": "Acquire the production wallet lock first; then produce a new same-round read-only snapshot. Bind snapshot_utc, lock-held proof, latest/pending nonce, before/after balance, submit-audit absence, on-chain-trace absence, failure artifact path+SHA and reconciliation artifact path+SHA. Require 319/319 and 1798090000727195 wei exactly; stop on any mismatch."
+    },
+    "b_artifact_paths": {
+      "code_guarantee": "_load re-reads evidence at stored absolute paths and checks SHA/content; it rejects missing or changed source bytes. It does not enforce 0400/0500 permissions or canonical evidence directory.",
+      "offline_results": "Valid saved evidence loads; absent recorded path rejects; changed bytes reject in an isolated ledger copy. No evidence source was deleted or moved.",
+      "runbook_precondition": "Store ledger-adjacent dedicated evidence directory with files 0400 and directory 0500, never move or overwrite; preserve absolute paths."
+    },
+    "c_old_readers": {
+      "code_guarantee": "Only the new pinned native_wei recognizes not_submitted; older readers treat it as LEDGER_EVENT_UNKNOWN.",
+      "runbook_precondition": "Any minimal sender, POSTHOC, or cross-sender reader must pin SHA 25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302 or a later independently reviewed SHA."
+    },
+    "d_append_entrypoint": {
+      "frozen_91": "No exact production append command/script is in the 91-item freeze.",
+      "live_93": "A new append_not_submitted_once.py is present but post-freeze, unreviewed, and unexecuted.",
+      "production_append_qualification": "BLOCKED; new freeze and independent review required before any production consideration."
+    }
+  },
+  "author_identity": "Not used; author report read only.",
+  "author_report": {
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/t2/liq/REPORT-T436.md",
+    "sha256": "eda88f66db93d8b843e313d8b2150e1d8389816d2355b4138c8f4e0d2085c8a7"
+  },
+  "authorization": {
+    "artifact_verdict": "PARTIAL",
+    "current_user_instruction_scope": "A",
+    "expected_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f",
+    "observed_sha256": "190ef2aeee36d6095b0c6ae5fb946de9bd030b550b22df80d6c2f618eda9232f",
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t428-smoke-new-scope-user-choice-20261016T091600Z/USER-CHOICE-DRAFT-v3.txt",
+    "reason": "The current conversation explicitly selects A, but the referenced file remains a draft with the literal [A/B] placeholder and says execution waits for a user choice."
+  },
+  "candidate_identity": {
+    "added_after_freeze": [
+      "append_not_submitted_once.py",
+      "tests/test_t436_append_entrypoint.py"
+    ],
+    "freeze_verdict": "REJECT",
+    "frozen_manifest_expected_sha256": "48777478dac064b3d1bb80d0d2f38cca37efd356400fd1b12f7b5ce57c835c70",
+    "frozen_manifest_item_count": 91,
+    "frozen_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+    "live_path_manifest_mtime_utc": "2026-10-16T10:08:54.972056+00:00",
+    "live_path_observed_after_freeze_sha256": "e051568b6df8ab71ccfeab0d6d17105df43bda732a421d7fb8a21eb5f6524528",
+    "live_path_observed_item_count": 93,
+    "reason": "The supplied frozen path changed during review. Review and tests apply only to the retained exact 91-item snapshot. Post-freeze entrypoint is not part of this verdict.",
+    "retained_copy": "retained-review-run-a3ulkou4/candidate",
+    "retained_copy_verified": true
+  },
+  "overall_verdict": "REJECT",
+  "reviewer_identity": {
+    "author_identity_used": false,
+    "dispatch_os_pid": "UNKNOWN",
+    "effort": "xhigh",
+    "identity_note": "No author session UUID or OS PID was inferred or reused.",
+    "model": "gpt-6-luna",
+    "role": "non-author independent reviewer",
+    "session_uuid": "UNKNOWN"
+  },
+  "safety_actions": {
+    "broadcasts": 0,
+    "candidate_modifications": 0,
+    "http_calls": 0,
+    "production_ledger_reads_or_writes": 0,
+    "production_lock_acquisitions": 0,
+    "real_key_reads": 0,
+    "real_signatures": 0,
+    "rpc_calls": 0,
+    "ssh_calls": 0,
+    "synthetic_key_test": "Only fixed synthetic test key was used in memory; no signature plaintext was retained."
+  },
+  "schema": "t443-independent-review/v1",
+  "scope_results": {
+    "A_deployment_material_conversion": {
+      "details": {
+        "byte_different_positions_count": 7,
+        "candidate_sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf",
+        "changed_json_fields": [
+          "contract_address"
+        ],
+        "early_smoke_create_entrypoint_rebuild_contract_and_other_gates_unchanged": true,
+        "new_contract_address": "0xfa63e26DCD9524Fe7b55ff69b9Bf13934F919abE",
+        "numeric_address_same": true,
+        "preimage_sha256": "6390cbb885e7c968502730b122a0bb0e4c711394302923fa8ce5b686403cdc6f",
+        "same_as_T412_preimage": true
+      },
+      "evidence": "EXPECTED-BINDINGS-CANDIDATE.json and FROZEN-91-VERIFIED/SOURCE-DIFF.json",
+      "verdict": "ACCEPT"
+    },
+    "baseline_provenance": {
+      "expected_baseline_manifest_sha256": "6462c8078f7eb1c8b2af2d297ffbbf85d31cebe18458bbbc431ab4730fa40788",
+      "file_level_baseline_items_match_observed_manifest": true,
+      "observed_baseline_manifest_sha256": "4c2b5755f91c65a12a50b6e1992ee7fa7d530e7833d05534a22923f85f6d5dde",
+      "reason": "The T361 directory manifest SHA differs from the baseline SHA declared by the frozen candidate; filesystem diff is included with this limitation.",
+      "verdict": "PARTIAL"
+    },
+    "current_candidate_freeze_integrity": {
+      "reason": "The live path now has 93 items and SHA e051..., instead of supplied 91-item SHA 487...; new append entrypoint and new test were added during review.",
+      "verdict": "REJECT"
+    },
+    "native_not_submitted_transition": {
+      "details": {
+        "expected_next_nonce": 319,
+        "lock_token_check_only_held_attribute": true,
+        "ordinary_append_accepts_settle_zero_fee_for_target_unknown": true,
+        "reject_reason": "Generic append can settle the target with actual_fee_wei=0; _load advances next_nonce, contrary to authorization. The append API also accepts arbitrary objects exposing held=True.",
+        "replayed_next_nonce": 320
+      },
+      "evidence": "NEGATIVE-SETTLE-BYPASS.json; native_wei.py lines 274-295 in retained copy",
+      "verdict": "REJECT"
+    },
+    "production_append_eligibility": {
+      "frozen_91_entrypoint": "ABSENT",
+      "gate": "BLOCKED",
+      "live_93_entrypoint": {
+        "mtime_utc": "2026-10-16T10:11:34.408272+00:00",
+        "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z/append_not_submitted_once.py",
+        "sha256": "aee69098bd31c157decb53213582e3384c2669da71414eaa133f35702c2f03ef",
+        "static_observation": "Contains urllib HTTP RPC helper and production ledger/lock paths; forbidden in this review and not run.",
+        "verdict": "UNREVIEWED_NOT_EXECUTED"
+      },
+      "reason": "The new live-path entrypoint is outside the frozen SHA and has not received an independent review. No production append command was executed.",
+      "verdict": "PARTIAL"
+    },
+    "production_material_qualification": {
+      "gate": "BLOCKED",
+      "reason": "18 candidate bindings were recomputed, but none are production approval or same-round live evidence. Current prompt authorizes review only.",
+      "verdict": "PARTIAL"
+    },
+    "tests_on_frozen_91": {
+      "focused": {
+        "exit": 0,
+        "output": "T443-focused.stdout/.stderr/.exit",
+        "tests": 6
+      },
+      "full": {
+        "exit": 0,
+        "output": "T443-full-rerun.stdout/.stderr/.exit",
+        "tests": 118
+      },
+      "network": "Blocked by runtime shim and candidate network guard; no RPC/HTTP/socket connection completed. TemporaryDirectory cleanup was replaced with retained mkdtemp; no cleanup invoked.",
+      "verdict": "ACCEPT"
+    }
+  }
+}

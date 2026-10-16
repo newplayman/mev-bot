@@ -1,0 +1,38 @@
+{
+  "after": {
+    "next_nonce": 320,
+    "pending_reservations": [],
+    "seqs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "unknown": true,
+    "unknown_reservations": [
+      "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb"
+    ]
+  },
+  "append_actual_fee_wei": 0,
+  "append_returned_event": "settle",
+  "before": {
+    "next_nonce": 319,
+    "seqs": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "unknown_reservations": [
+      "rh-smoke-3e5ddb0623504d39ae0f19e9e2a85ccb"
+    ]
+  },
+  "conclusion": "GENERIC_APPEND_ACCEPTED_SETTLE_ZERO_FEE_AND_ADVANCED_NONCE_TO_320",
+  "ledger_copy": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-20261016T100105Z/retained-review-run-a3ulkou4/negative-generic-settle-d2ndb_p4/ledger.jsonl",
+  "lock_token_is_production_WalletLock": false,
+  "lock_token_type": "FakeHeldToken",
+  "test": "generic_append_settle_zero_fee_bypass"
+}

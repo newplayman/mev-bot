@@ -1,0 +1,24 @@
+[
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t361-negative-ni-20261016T060000Z/native_wei.py",
+    "source_sha256": "ec0864d7da9932dd7d02539259daafbc45b7ac4acac647e133732894021fb0b2",
+    "before_nonce": 319,
+    "after_nonce": 320,
+    "unknown": true,
+    "ordinary_load_after": "GateError:LEDGER_PENDING_OR_UNKNOWN_NOT_TERMINAL",
+    "append_event": "settle",
+    "lock_object": "FakeHeld.held=True; not a real production lock",
+    "scope": "offline copied5lines only; generic settle path, not append_not_submitted"
+  },
+  {
+    "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z/native_wei.py",
+    "source_sha256": "25c5a577c7b45b20990cbc6540af9e2912468682836b2b7cf41bf37cc703c302",
+    "before_nonce": 319,
+    "after_nonce": 320,
+    "unknown": true,
+    "ordinary_load_after": "GateError:LEDGER_PENDING_OR_UNKNOWN_NOT_TERMINAL",
+    "append_event": "settle",
+    "lock_object": "FakeHeld.held=True; not a real production lock",
+    "scope": "offline copied5lines only; generic settle path, not append_not_submitted"
+  }
+]

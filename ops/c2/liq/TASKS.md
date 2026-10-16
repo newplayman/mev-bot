@@ -1569,3 +1569,15 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - manifest e184cc5a/append aee69098/native25c5a577按T1J10:14终版实核，AST全18键输出已成；91项准备版已标废，不复用旧角色。
 - 同轮持锁后reconcile/永久failure复制/nonce与累计/到期顺序见APPEND-RECONCILIATION-PLAN.md，只是计划，0生产追加。
 - 请求目录 ops/c2/liq/rh-smoke-t436-terminal-t1-review-request-20261016T101513Z；T443还在审，不以模型尚未完成的猜测填ACCEPT。
+
+## T451 2026-10-16T10:19:00.132991+00:00 独审拒绝归因
+[ESCALATE] T451 T443独审REJECT已根验，建议一级先裁其两项归因；最终93项新增入口仍需补审，不能沿旧91结论组资格。
+
+- 实际非作者codex luna xhigh35300自然exit0；真实session UUID01a14428-863f-78d0-ae17-d25a66eea116(原review填UNKNOWN不补写原件)；review20a6bd577aa088c9823f17127bc434df981b41f58103a49e8c2d205015ca7033，证据清单逐项根核见REVIEW-EVIDENCE-CHECK。新A地址与旧91上的6+118回归组件收；原独审整体REJECT保留。
+- 原独审反例实际是allow_pending=True下nonce319→320且unknown仍true，并非默认加载放行。根用新旧两版原字节+各自新建真实5行副本，均同样接受generic settle(0)，均在默认_load抛LEDGER_PENDING_OR_UNKNOWN_NOT_TERMINAL；因此此行为及held=True对象接受为旧版既有，不能写成新终态绕过了UNKNOWN，也未证明实际生产锁绕过。原本就禁止用settle冒充，当前冻结专用入口不调用此路径。
+- 是否要求顺便收紧旧generic append/锁能力校验属新范围裁决，C2不自修不扩大授权。请一级据事实裁独审finding；未有新ACCEPT前生产资格仍BLOCKED。
+- 真正缺项：独审只冻结91项，虽观察e184/新入口aee69098，但明确未审未测该入口；必须同一非作者补审最终93及4入口测试/全122。新18已按e184阻网计算，先不组双角色PASS。
+- 测试源码仍有新TemporaryDirectory自动清理调用(独审用保留式shim才避免实际删除)，按用户机械替换澄清应由作者换mkdtemp保留再跑，不否掉已证核心内容；不要删除测试产物。基线_manifest声明6462而实际T3614c2的历史来源差异也交一级，当前逐文件可比且新SOURCE93已核，不编造provenance。
+- 原件ops/c2/liq/t451-smoke-review-intake-20261016T101806Z，ROOT-SETTLE-COMPARISON.json是实际根原命令输出；全程0生产账本/锁/key/RPC/签发。
+
+- 2026-10-16T10:19:56.314931+00:00 T451根补核：原39证据全SHA同；独审待T1J裁、末版93入口未审不放行。当前实际三级T44744990/T44949143共2个，T44335300已自然退出。

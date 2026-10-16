@@ -1,0 +1,90 @@
+{
+  "artifact_path_test_harness_note": "First artifact-tamper attempt reused a shallow nested dict and reported the missing-path result twice; it is not relied upon. NEGATIVE-ARTIFACT-TAMPER-RECHECK.json is the corrected independent changed-bytes result.",
+  "candidate_mutation_during_review": {
+    "mtime_utc": "2026-10-16T10:08:54.972056+00:00",
+    "observed_file_count": 93,
+    "observed_live_path_sha256": "e051568b6df8ab71ccfeab0d6d17105df43bda732a421d7fb8a21eb5f6524528",
+    "paths_added_after_frozen_91": [
+      "append_not_submitted_once.py",
+      "tests/test_t436_append_entrypoint.py"
+    ],
+    "policy": "not included in frozen-91 tests or code verdict; entrypoint not executed"
+  },
+  "focused_test_names": {
+    "test_missing_or_changed_source_and_generic_append_are_rejected": "PASS",
+    "test_only_contract_address_changes_and_numeric_value_is_identical": "PASS",
+    "test_synthetic_key_rejects_lowercase_to_and_accepts_checksummed_copy": "PASS",
+    "test_tampered_proof_and_changed_nonce_or_balance_are_rejected": "PASS",
+    "test_terminal_does_not_clear_a_different_unknown": "PASS",
+    "test_true_ledger_copy_appends_one_terminal_preserving_history_and_totals": "PASS"
+  },
+  "reviewed_frozen_candidate_sha256": "48777478dac064b3d1bb80d0d2f38cca37efd356400fd1b12f7b5ce57c835c70",
+  "safety": "No RPC, HTTP, SSH, production wallet lock, production ledger access/write, real key read, transaction signing with real key, broadcast, or candidate mutation performed.",
+  "schema": "t443-negative-examples/v1",
+  "tests": {
+    "focused": {
+      "command": "python3 -m unittest discover -s tests -p test_t273_non_submitted_terminal.py -v",
+      "exit": 0,
+      "exit_path": "T443-focused.exit",
+      "stderr_path": "T443-focused.stderr",
+      "stderr_sha256": "d5789bf9155ba0398ba7625e50dd68ed2a2bf7d8d4f48b57a04ef33c25b54c1a",
+      "stdout_path": "T443-focused.stdout",
+      "summary": "6 tests passed"
+    },
+    "full_rerun": {
+      "command": "python3 -m unittest discover -s tests -v",
+      "exit": 0,
+      "exit_path": "T443-full-rerun.exit",
+      "run_on": "retained exact 91-item candidate copy; network and HTTP blocked; TemporaryDirectory replaced by retained mkdtemp context",
+      "stderr_path": "T443-full-rerun.stderr",
+      "stderr_sha256": "9b51d6350d7341d963611324b303b0e743629fd1454446356583747b04d3c392",
+      "stdout_path": "T443-full-rerun.stdout",
+      "summary": "118 tests passed"
+    },
+    "initial_incomplete_copy": {
+      "exit": 1,
+      "stderr_sha256": "336ec33a63ad86c2ef851984bddd686fb9fcd467d7f3900187ff1814158019b4",
+      "summary": "118 discovered, 15 errors from missing historical bootstrap-evidence fixture in first minimal copy; no candidate regression inference",
+      "superseded_by": "full_rerun"
+    }
+  },
+  "verified_negative_cases": {
+    "changed_artifact_bytes": {
+      "evidence": "NEGATIVE-ARTIFACT-TAMPER-RECHECK.json",
+      "observed": "one-space-changed copy with recorded SHA unchanged; _load returned NOT_SUBMITTED_EVIDENCE_SOURCE_MISMATCH",
+      "result": "REJECTED"
+    },
+    "fake_lock_token_gate": {
+      "evidence": "focused unit suite plus NEGATIVE-SETTLE-BYPASS.json",
+      "observed": "append paths only test getattr(lock_token,\"held\",False); no WalletLock type, identity, path, or test_only check",
+      "result": "FAILS_REQUIRED_GUARD"
+    },
+    "generic_append_settle_zero_fee_bypass": {
+      "evidence": "NEGATIVE-SETTLE-BYPASS.json",
+      "lock_token": "arbitrary object with held=True; not WalletLock",
+      "observed": "ordinary append accepted settle(actual_fee_wei=0) for the target UNKNOWN; local ledger copy replay moved next_nonce 319 to 320 while unknown remained true",
+      "result": "FAILS_REQUIRED_GUARD"
+    },
+    "missing_or_moved_recorded_artifact_path": {
+      "evidence": "NEGATIVE-EVIDENCE-PATHS.json",
+      "observed": "new ledger copy pointed at never-created absolute path; got NOT_SUBMITTED_EVIDENCE_SOURCE_MISSING; original fixture was not deleted or moved",
+      "result": "REJECTED"
+    },
+    "other_unknown_preserved": {
+      "observed": "terminal clears only target; other UNKNOWN remains and ordinary load blocks",
+      "result": "PASS"
+    },
+    "reservation_accounting": {
+      "observed": "seq 0..4 preserved byte-for-byte; only target 9,360,000,000,000 wei reserve released; actual fee 0; next_nonce 319; envelope 70,145,101,650,000 wei",
+      "result": "PASS_ON_COPY"
+    },
+    "stale_snapshot_reuse": {
+      "observed": "focused test appends based on saved readonly-reconcile fixture snapshot_utc 2026-10-16T09:09:39.326217+00:00; validator has no snapshot_utc check; never reuse this as production reconciliation",
+      "result": "ACCEPTED_BY_CODE_FIXTURE_TEST"
+    },
+    "synthetic_key_checksum": {
+      "observed": "synthetic test key only; lowercase to rejected with TypeError and checksum to signed in memory; no signature plaintext in stdout/stderr",
+      "result": "PASS"
+    }
+  }
+}
