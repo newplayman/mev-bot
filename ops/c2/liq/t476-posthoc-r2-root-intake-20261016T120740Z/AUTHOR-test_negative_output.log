@@ -1,0 +1,20 @@
+..............
+----------------------------------------------------------------------
+Ran 14 tests in 0.002s
+
+OK
+[PASS] Test 01: Missing hash or length rejected fail-closed with 0 RPC calls.
+[PASS] Test 02: Tampered route causing build mismatch rejected with 0 RPC calls.
+[PASS] Test 03: Owner/target mismatch rejected fail-closed with 0 RPC calls.
+[PASS] Test 04: Missing contract code (0x) rejected fail-closed, eth_call aborted.
+[PASS] Test 05: Missing result field in eth_call response correctly classified as UNKNOWN.
+[PASS] Test 06: Unexpected non-empty return from eth_call classified as UNKNOWN.
+[PASS] Test 07: Network transport error classified as UNKNOWN.
+[PASS] Test 08: EVM REVERT correctly classified as REVERT with decoded message.
+[PASS] Test 09: Forged event emitter rejected fail-closed as UNKNOWN.
+[PASS] Test 10: Simulate status failure (status!=1) rejected as UNKNOWN.
+[PASS] Test 11: Event legs mismatch rejected as UNKNOWN.
+[PASS] Test 12: UNKNOWN strictly included in denominator (1/5 = 20.0%, not 1/2).
+[PASS] Test 13: Exclusive file creation strictly rejects overwriting.
+[PASS] Test 14: Socket security guard intercepted external and forbidden port connections.
+EXIT_CODE=0

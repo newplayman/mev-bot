@@ -1,0 +1,251 @@
+{
+  "captured_utc": "2026-10-16T12:07:40.137730+00:00",
+  "source_root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t473-posthoc-N-tighten-r2-20261016T115202Z/evidence-t473-20261016T115202Z",
+  "manifest_sha256": "53de1c889a642b1ea0de684bacb3530df14376c22e22d88e5f2fd2cfbf022216",
+  "manifest_count": 62,
+  "manifest_bad": [],
+  "source_sha256": "b7805769f5e2f078d2e9b7c671aff224a0d2e4ba4e76cf9ec3f53e0730746ae1",
+  "frozen_bridge_sha256": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+  "accounting_rows": 27,
+  "new_rpc_count": 9,
+  "cumulative_bytes": 199341,
+  "raw_checks": [
+    {
+      "seq": 1,
+      "method": "eth_chainId",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 2,
+      "method": "eth_syncing",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 3,
+      "method": "eth_getBlockByNumber",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 4,
+      "method": "eth_chainId",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 5,
+      "method": "eth_syncing",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 6,
+      "method": "eth_getBlockByNumber",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 7,
+      "method": "eth_chainId",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 8,
+      "method": "eth_syncing",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 9,
+      "method": "eth_getBlockByNumber",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 10,
+      "method": "eth_chainId",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 11,
+      "method": "eth_syncing",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 12,
+      "method": "eth_getBlockByNumber",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 13,
+      "method": "eth_getCode",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 14,
+      "method": "eth_call",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 15,
+      "method": "eth_simulateV1",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 16,
+      "method": "eth_getCode",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 17,
+      "method": "eth_call",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 18,
+      "method": "eth_simulateV1",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 19,
+      "method": "eth_chainId",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 20,
+      "method": "eth_syncing",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 21,
+      "method": "eth_getBlockByNumber",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 22,
+      "method": "eth_getCode",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 23,
+      "method": "eth_call",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true,
+      "min_profit_wei": 1,
+      "tag": "0x55d25a6",
+      "sender": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+    },
+    {
+      "seq": 24,
+      "method": "eth_simulateV1",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true,
+      "min_profit_wei": 1,
+      "tag": "0x55d25a6",
+      "sender": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "call_status": "0x1",
+      "gas_used": 684039,
+      "profit_events": [
+        {
+          "emitter": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "legs": 4,
+          "amount_in": 6372425715466391,
+          "profit_wei": 44511882644931
+        }
+      ]
+    },
+    {
+      "seq": 25,
+      "method": "eth_getCode",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true
+    },
+    {
+      "seq": 26,
+      "method": "eth_call",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true,
+      "min_profit_wei": 1,
+      "tag": "0x55d283a",
+      "sender": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe"
+    },
+    {
+      "seq": 27,
+      "method": "eth_simulateV1",
+      "request_sha_ok": true,
+      "response_sha_ok": true,
+      "id_ok": true,
+      "min_profit_wei": 1,
+      "tag": "0x55d283a",
+      "sender": "0xb9848821eeffeec00f0ca06ec3155f6f2b9fa91a",
+      "to": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+      "call_status": "0x1",
+      "gas_used": 378253,
+      "profit_events": [
+        {
+          "emitter": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+          "legs": 2,
+          "amount_in": 5785646257353647,
+          "profit_wei": 17050417296710
+        }
+      ]
+    }
+  ],
+  "tests_sampled": [
+    {
+      "name": "test_01_missing_hash_or_length_zero_rpc",
+      "exit_code": 0
+    },
+    {
+      "name": "test_09_forged_event_emitter_rejected",
+      "exit_code": 0
+    }
+  ],
+  "no_new_rpc_by_c2": true,
+  "no_production_access": true
+}
