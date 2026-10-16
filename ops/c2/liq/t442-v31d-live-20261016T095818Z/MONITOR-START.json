@@ -1,0 +1,5 @@
+{
+  "pid": 33856,
+  "scope": "local readonly known-PID watcher; STOP only current shadow run on approved conditions",
+  "no_restart": true
+}

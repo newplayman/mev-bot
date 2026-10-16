@@ -1512,3 +1512,23 @@ T428顺序纠正：首稿9a2c0826作废留档，v2 030e234eaf45445e0e15936d4c016
 - 历史无code时eth_call=0x可被工具判SUCCESS：独审所附反例是整理的mock JSON，不是链上RPC原件；根先前mock同证。生产者当前窗口晚于CREATE部署块89340107仅为外部前提，工具没有getCode/runtime/部署块内置保证。要求真正喂70%闸前锁定窗口+历史代码证据或完成窄修，交T1J裁，不自行新一轮同题资金代码。
 - 两轮作者/非作者均已收口，后续实际输入缺项交一级，不以第三轮重写迭代。0签发/key/生产写账，批量草稿仍NOT_READY。
 - 原件ops/c2/liq/t441-posthoc-independent-intake-20261016T095609Z；T440 v31d预检已报T1J，尚未起跑。
+
+## T442 2026-10-16T10:00:02.732907+00:00 v31d单次起跑
+[DONE] T442 v3.1d已按T1J09:57批准原argv单次起跑，0提交。
+
+- 起跑UTC 2026-10-16T09:59:07.235804+00:00；实盘PID2463797；tmux rc0；原argv SHA4889306b不改。run /home/ubuntu/ohio_research/g31d-20261016T095343Z/runs/20261016T095907Z。
+- 起跑后9642/8548连接各1；nice10/RSS70228KiB，load0.099。FULLEXEC=0/REQUIRE_ELIGIBLE=0/税清单c6e5d317。
+- 本地监护33856/独立退出守护33857实际起；每20s读已知PID安全字段+增量公开日志，10min到点自动出FIRST10MIN-RSS.json(OLS MiB/min/首末/样本n)，6h约15:59:07Z首报。仅STOP本run，不重启。
+- 当前尚未到10min，不伪报mimalloc平台；would-send未经POSTHOC不计利润。停止合同沿WATCH-CONTRACT，fullexec DIFF不触全停。
+- 原件 ops/c2/liq/t442-v31d-live-20261016T095818Z；bootstrap10/17到期仅属SMOKE线，本shadow无生产key/签发。
+
+## T443/T444 2026-10-16T10:03:35.212086+00:00 新用户A独审与18键
+[DONE] T443新候选非作者luna xhigh已实际起35300；T444全18键按冻结main AST重新计算，尚非双角色资格。
+
+- 最新正式候选确为rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z，T437早前103000Z记录作废；作者REPORT-T436已读，新manifest48777478/native25c5a577/deploy4845e132。
+- T443 gpt-6-luna/xhigh/档2第1次，新会话非作者独审，PID35300，20min检查点+退出守护齐；spec SHAc25c2c3dd9fea1fc9fd46e67ddab5e584ca8ace11296aaa78a5264d4faebb6f9，OUT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-20261016T100105Z。审完整diff/91清单/6+118回归/11类拒例与T1J四点，0RPC/0key/0生产锁/0写钱账。
+- T444用本候选early_smoke.main真实绑定AST阻网执行，SmokeBundle.verify通过，全18键重算；旧双角色/资格不复用。EXPECTED-BINDINGS-CANDIDATE.json不等于资格ACCEPT；独审与T1J18键level1均PENDING。
+- 追加入口目前未在作者91项manifest交付，已列独审必查与生产资格阻断；C2不自行写/运行入口、不编造已冻结命令。原生native证据未来永久依赖，生产须固定绝对目录/0400文件/0500目录，取锁后新只读snapshot_utc绑定，既有09:09夹具仅离线测试。
+- 其余读账者新约束见BASELINE-COMPATIBILITY-AMENDMENT.md：not_submitted一旦追加，旧native将拒载；最小sender/跨sender以后只允许经审新版pin；POSTHOC若完全不读钱账须明确N/A，禁止隐式兼容旧版。当前pendingnative新SHA不是已生产放行，不混入v31d。
+- 首版根计算脚本的全局替换误改输出文件字面量，编译即失败/0网络；v2仅修该字面量，成功重算，失败源保留。未影响资金代码、材料或账本。
+- 时间边界：10/17 00Z proof到期前须独审→18键→T1J专项审→t2持锁追加→新readonly/stat→T1J最终审→至多1smoke；没齐不发送，到期则重建proof。C2未向t2下执行指令。

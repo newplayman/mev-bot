@@ -1,0 +1,8 @@
+{
+  "task": "T444",
+  "stamp": "20261016T100222Z",
+  "candidate": "ops/c2/liq/rh-smoke-t273-nonsubmitted-checksum-20261016T094022Z",
+  "independent_review": "T443 PID35300 in progress",
+  "status": "PREPARATION_NOT_QUALIFIED",
+  "production_append_entry": "MISSING_FROM_CANDIDATE_SOURCE_MANIFEST; no C2 entry written"
+}

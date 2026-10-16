@@ -1,0 +1,25 @@
+{
+  "utc": "2026-10-16T09:59:07.235804+00:00",
+  "start_epoch": 1792144747.2357996,
+  "argv": [
+    "tmux",
+    "new-session",
+    "-d",
+    "-s",
+    "c2liq-g31d-20261016T095343Z",
+    "env",
+    "G2_SHADOW_BASE=/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+    "bash",
+    "/home/ubuntu/ohio_research/g31d-20261016T095343Z/bin/start-live-shadow.sh"
+  ],
+  "tmux_rc": 0,
+  "stdout": "",
+  "stderr": "",
+  "base": "/home/ubuntu/ohio_research/g31d-20261016T095343Z",
+  "load1": 0.09912109375,
+  "pid": "2463797",
+  "workdir": "/home/ubuntu/ohio_research/g31d-20261016T095343Z/runs/20261016T095907Z",
+  "safe_ps": "2463797 2463754 SNl+  10 70228 g2-live-shadow\n",
+  "connections_9642": 1,
+  "connections_8548": 1
+}

@@ -1,0 +1,17 @@
+{
+  "task": "T443",
+  "business_task": "SMOKE A native not_submitted independent audit",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 1,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t443-smoke-a-native-independent-20261016T100105Z/evidence-20261016T100105Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t443-smoke-a-native-independent-20261016T100105Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T443-SMOKE-A-NATIVE-NONAUTHOR-XHIGH-20261016T100105Z.md",
+  "spec_sha256": "c25c2c3dd9fea1fc9fd46e67ddab5e584ca8ace11296aaa78a5264d4faebb6f9",
+  "log": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t443-smoke-a-native-independent-20261016T100105Z/luna-high.log",
+  "model": "gpt-6-luna",
+  "effort": "xhigh",
+  "actual_pid": 35300,
+  "start_utc": "2026-10-16T10:01:08.666948+00:00"
+}
