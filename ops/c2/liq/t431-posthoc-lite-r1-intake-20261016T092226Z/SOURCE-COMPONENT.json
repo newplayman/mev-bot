@@ -1,0 +1,15 @@
+{
+  "script_sha256": "f36b662b6d440906ebe3eb3e3dd2d4c7a4ad797cf382dcbb574f6a868db59fcb",
+  "test_sha256": "d18ee858dfdeecc0f203cfed93e956867450fa8aaccf588d3ac0948cd711f754",
+  "source_log_sha256": "af84f1af32ba2bd2a4cecec15d1b8da3687f522ae939bd7580a285396efc6025",
+  "input_rows": 7105,
+  "would_send_rows": 0,
+  "real_rpc": 0,
+  "live_ready": false,
+  "partial_tests_rc": 0,
+  "reject_reasons": [
+    "requires preexisting minProfit=1 instead of replay conversion",
+    "UNKNOWN omitted from pass denominator",
+    "unapproved min_n=5 discards 3 real successes"
+  ]
+}

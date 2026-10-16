@@ -1,0 +1,52 @@
+{
+  "realistic_final_minprofit": {
+    "row": "sample-1",
+    "tier": "ALL",
+    "block_number": 100,
+    "status": "UNKNOWN",
+    "missing_fields": [],
+    "reason": "calldata_min_profit_not_1"
+  },
+  "three_successes_default_min_n_5": {
+    "min_n": 5,
+    "tiers": {
+      "ALL": {
+        "n": 3,
+        "success_rate": 1.0,
+        "revert_rate": 0.0,
+        "status": "DEGENERATE",
+        "conclusion": "tier=ALL n=3 < min_n=5; excluded from total"
+      }
+    },
+    "total": {
+      "n": 0,
+      "success_rate": null,
+      "revert_rate": null,
+      "status": "UNKNOWN",
+      "conclusion": "total n=0 eligible; rate=UNKNOWN"
+    }
+  },
+  "three_success_three_unknown_min_n1": {
+    "min_n": 1,
+    "tiers": {
+      "ALL": {
+        "n": 3,
+        "success_rate": 1.0,
+        "revert_rate": 0.0,
+        "status": "PASS",
+        "success_delta_pp_vs_70": 30.0,
+        "revert_delta_pp_vs_30": 30.0,
+        "conclusion": "tier=ALL PASS: success=3/3 (100.00%, \u0394+30.00pp vs 70%); revert=0/3 (0.00%, \u0394+30.00pp vs 30%)"
+      }
+    },
+    "total": {
+      "n": 3,
+      "success_rate": 1.0,
+      "revert_rate": 0.0,
+      "status": "PASS",
+      "success_delta_pp_vs_70": 30.0,
+      "revert_delta_pp_vs_30": 30.0,
+      "conclusion": "total PASS over non-degenerate n=3: success=3/3 (100.00%, \u0394+30.00pp vs 70%); revert=0/3 (0.00%, \u0394+30.00pp vs 30%)"
+    }
+  }
+}

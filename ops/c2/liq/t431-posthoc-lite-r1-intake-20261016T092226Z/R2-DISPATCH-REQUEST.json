@@ -1,0 +1,12 @@
+{
+  "task": "T432",
+  "business_task": "POSTHOC-lite 3 root counterexamples R2",
+  "kind": "codex",
+  "tier": 2,
+  "attempt_in_tier": 2,
+  "worktree": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z",
+  "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t432-posthoc-lite-r2-20261016T092226Z/evidence-20261016T092226Z",
+  "controller": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t432-posthoc-lite-r2-20261016T092226Z",
+  "spec": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T432-POSTHOC-LITE-THREE-FIXES-LUNA-XHIGH-R2-20261016T092226Z.md",
+  "spec_sha256": "f39f988508270c0117c5d6e5eb059d22c49fa0063f28829b9cb1c2724aee44e0"
+}
