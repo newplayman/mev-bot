@@ -2797,3 +2797,22 @@ MINIMAL-TAX-PROOF-PROPOSAL.json SHA5b8648c89ad5214766b21273c3960f35a43d0f93adbc4
 原reviewSHA62c8f1172df733bf84d85bbed8e267425ddfcc3e4a9df8244a8dce1ab6666a6c，原verdict保留，不改写。作者归档raw308及339清单、14CD0+6UNKNOWN表与全carry已存在；根只抽130与143两eth_call原req/resp，SHA/id同引用，实际data SHA均=各cd0而非原final；都是原N/owner/真实合约的真CD0成功，不能计原would完整字节成功。脚本calldata exact分支只验长度与request自身SHA，未核call.data==原final，拒采其threshold_satisfied=true。
 
 证据 ops/c2/liq/t582-t576-cd0-raw-intake-not-c3-final-20261016T191336Z/ROOT-TWO-RAW-PROBES.json +2组原件。T578保持固定20/同carry补原final，未重报价重做CD0；后续独审须对新原件而非本表冒C3绿。当前门不要求整批rc0/全20成功，>=14原final实call成功不变。0新RPC/资金动作。
+
+
+[ESCALATE] T583 phase0零RPC谓词审实际起agy2 high PID53525；64读未批不执行。
+
+spec /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/specs/T583-PRODUCTION-TAX-PREDICATE-PHASE0-ZERO-RPC-20261016T191551Z.md
+SHA256 903af860b733210bee89afadb245f60d7ce785a830117909c0953f06d8283209
+ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z
+controller /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t583-tax-predicate-phase0-20261016T191551Z
+
+一级准仅phase0，已送T579 sol/high队列：其它代码接线继续，不能翻生产eligible、不能以历史两点外推未来、不得开138币研究或挪POSTHOC预算。T583将交actual file:line谓词/已审来源/代码与policy差异/同候选资格可行具体方案，含300ms与经审read URL，不冒实测。
+
+根定位的T566 active arb_runtime_adapter.py:1321–1330仅此片段读取tax文件及SHA，再比较tax.state=known_zero_tax与covered_tokens集合；arb_candidate.py:320–340有同类检查。不能把两个字段标签当生产资格授权，是否整链另有codehash/amount/block/origin/production_eligible证据校验，交T583完整梳理，不先据局部下全链不存在结论。当前T566为未A审候选不是最终已审生产路径。
+
+
+[ESCALATE] T584 更正T580：verification-v2.rc为字面0\n共3字节，不是rc3。
+
+证据 ops/c2/liq/t584-t580-rc-byte-correction-20261016T191701Z/CORRECTION.json，原字节hex 305c6e，SHA101770a4004c3406015d7e013e2729f1d23b7e8ceb486069d48f2693088cf7c4。本级先前从目录文件stat大小3错误推断成退出码3，撤回该误报，原T580报告/原字节保留不改。已queue原作者撤销不存在的故障诊断；如补规范rc只在新唯一输出实际捕获，不抹旧件。
+
+按T1K实际全量核结果登记CLI通道组件：181events=46UNKNOWN+99FAIL_CLOSED+36WOULD_SEND，36journal原SHA多重集同、36公开字节与真实时钟/boot均通过；FULLEXEC0/0发送；writer181/3drop/0invalid/0failed，drop归UNKNOWN3、候选0。旧包不批准重启，最终冻结源/ARM包+非作者尚待，不以CLI组件冒放行。

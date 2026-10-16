@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14625-745e-7b53-b9df-e5dfd1d3dd97 for thread 01a14581-5449-7893-a54c-5565e43091a4.\n",
+  "stderr": "",
+  "message": "T584紧急事实更正，撤销T580附言的rc3诊断：T1K实核verification-v2.rc原字节为字面量0\\n共3bytes，C2误把size3当exit3。根刚读确认hex=305c6e，不是退出码3；不要为不存在的rc3改功能。旧件保留不覆盖，若规范exit证据可在新唯一输出正确capture subprocess.returncode，勿抹原字面值。T1K已实核181=46UNKNOWN+99FAIL_CLOSED+36WOULD，36journal多重集一致，全36 hex/len/SHA/mono/liveclock/receipts/0submit通过；drop3全UNKNOWN、候选0丢。CLI通道组件收，但仍需最终冻结源/ARM包+非作者，旧包不准重启、不扩队列/搜索/税/TTL。纠正证据 /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t584-t580-rc-byte-correction-20261016T191701Z/CORRECTION.json。",
+  "delivered_confirmed": false
+}

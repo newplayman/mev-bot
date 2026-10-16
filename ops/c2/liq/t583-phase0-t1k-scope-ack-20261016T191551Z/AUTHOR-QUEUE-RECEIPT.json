@@ -1,0 +1,7 @@
+{
+  "rc": 0,
+  "stdout": "Queued message 01a14624-6152-7de1-8de6-f09ec2e34ab3 for thread 01a1461a-1d22-7ca1-ad45-218870ea4215.\n",
+  "stderr": "",
+  "message": "T1K新裁：T581提案只准phase0零RPC原证复用/谓词梳理，新64读未批，prod=false不可翻。实际production tax_gate代码谓词+已审来源要明确，不能拿历史两点覆盖未来/实时，也不扩138币研究。C2已单派T583 agy高档做只读审计/具体资格方案，对照候选哪些实际谓词/哪些未审及如何在300ms、经审host下给同候选合法证据；ROOT /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t583-tax-predicate-phase0-20261016T191551Z/evidence-t583-20261016T191551Z。你T579其余接口继续，shadow四文件不冒money四材料/生产税证；本消息不加新producer字段，不授权RPC/签发。",
+  "delivered_confirmed": false
+}

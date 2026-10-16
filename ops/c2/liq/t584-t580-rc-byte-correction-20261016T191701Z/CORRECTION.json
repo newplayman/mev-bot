@@ -1,0 +1,27 @@
+{
+  "task": "T584",
+  "source": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t580-t570-cli002-raw-snapshot-20261016T190809Z/cli/verification-v2.rc",
+  "sha256": "101770a4004c3406015d7e013e2729f1d23b7e8ceb486069d48f2693088cf7c4",
+  "bytes": 3,
+  "hex": "305c6e",
+  "repr": "b'0\\\\n'",
+  "correction": "T580将文件字节大小3误说退出码3；原内容是字面0\\n，非退出码3。旧件不改，若要规范新退出码必须对新校验实际捕获process.returncode。",
+  "t1k_cli_component_confirmation": {
+    "event_total": 181,
+    "UNKNOWN": 46,
+    "FAIL_CLOSED": 99,
+    "WOULD_SEND": 36,
+    "journal": 36,
+    "calldata_multiset_match": true,
+    "writer_written": 181,
+    "writer_dropped": 3,
+    "drop_classification": "UNKNOWN3，候选0",
+    "invalid": 0,
+    "failed": 0,
+    "fullexec": false,
+    "new_source_package_acceptance": false,
+    "restart_approved": false
+  },
+  "source_of_confirmation": "本会话T1K user消息逐36实核声明，非本级冒全量重算",
+  "producer_queue_old_rc3_warning": "superseded by this correction"
+}
