@@ -1277,3 +1277,10 @@ A5 **时间线**：R2 窗口 2026-10-21T19:38:20Z 到期。实现计划须给里
   3. **账本终态**：为 rh-smoke-26553611… 追加 not_submitted 终态。现有代码把 reservation id 写死为 3e5ddb06；请给出最窄方案（例如显式列出这一个新 id，并要求同样的证据：无 final-sign-gate.json、无 submit-audit、nonce 319/319、余额逐 wei 不变）。不得放宽成通用释放。
   4. 再执行 1 次早退冒烟，流程照旧：独审 → 18 键 → 一级专项审 → 追加 → readonly → 终审。
 - 注明 bootstrap 2026-10-17T00:00Z 到期，过期须先重建 proof。草稿交一级逐 SHA 审后，由用户本人在 t2-liq 贴。
+
+## 2026-10-16T11:31Z T1J：用户已在 t2-liq 亲贴新授权段（T468 审定稿）
+
+- 一级只读核：t2-liq codex 会话日志 rollout-2026-10-12T15-51-02-01a12f17…jsonl，2026-10-16T11:29:12.602Z user 消息 1593 字，与 USER-AUTH-DRAFT.txt（文件 SHA 20c59b83，含末尾换行）去末尾换行后**逐字相等**（两者 strip-SHA 均为 765ec6af…）。用户在本会话原话："我已在 t2-liq 贴了新授权段（20c59b83）。"
+- t2-liq 已开工（只做代码与离线测试，分阶段停在各闸前）。顺序：作者离线修复 → 非作者独审（luna xhigh）→ 重冻结 manifest / gas 绑定 / 18 键双角色 → T1J 新 rid 终态追加专项审 → t2 持锁同轮对账并追加一次 → readonly 全路径 + key 仅 stat → T1J 逐 SHA 终审 → 1 次冒烟。
+- **T1J 终审前会离线模拟 `_final_sign_gate`**：用本次真实 RPC 录制、basefee +0.6% 和 +1% 两种块头。readonly PASS 本身不够。
+- 10/17 00:00Z bootstrap 到期，请倒排；各闸交件请附原件与 SHA。
