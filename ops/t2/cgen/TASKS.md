@@ -486,3 +486,7 @@
 - T303 [DONE-FIX4-PORTABLE-COMPONENT-ACCEPT] 2026-10-16T03:06:57.760729+00:00 T302实826.94s，root两346/20git/287原证+两checker7imports/30历史，AST同行为。隔离pins反例路径修正后inventory+30registry过而pins单独拒exit2。包内运维草案不采；三残余/实时source仍闭，0RPC/生产。
 
 - T304 [IN-PROGRESS-SCALE-FEED-FACT-AUDIT] 2026-10-16T03:08:12.652082+00:00 v3档1/model=gemini-3.8-flash/effort=high/只读新事实第1次，实际38943/retained98300/600s双wake；>=3真scale raw/30manifest distinctfeed/实际t2 scale使用语义，不是第3B审/不作者修。0RPC/生产，OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t304-scale-feed-audit-lw8_8t70。
+
+- T305 [ESCALATE-RAW-FACTS-ACCEPT-OWNER-SEMANTICS] 2026-10-16T03:20:20.871970+00:00 T304实600.7s只脚本未运行；root机械syntax新路径/禁网络护栏/418raw绑定实exit0，三scale10^16/10^24/10^6，30市场distinctfeed1/2/3=11/9/10。冷成本公式/29RPC误解拒，不再泛化单feed为当前准入。两属主确认建议A，0RPC/key/生产。
+
+- T306 [IN-PROGRESS-UNSIGNED-PROVIDER-SCOPE-DRAFT] 2026-10-16T03:21:57.306946+00:00 v3档1/model=gemini-3.8-flash/effort=high/文稿第1次；50193/retained19024/600s双wake。只来源事实+gen/t2范围+用户t2只写码草案，不实施钱码，0RPC/生产。OUT /Volumes/My Passport/Local-Migrations/onchain-research-data/gen/c2/c112/scheme-a-t306-unsigned-provider-scope-zzugxapz。

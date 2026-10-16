@@ -478,3 +478,5 @@
 - 2026-10-16T02:50:34.970078+00:00 T301 fix4离线B审120+root5/20UNKNOWN/30拒/3raw收口，三t2残余与实时源仍闭；T302新版组件封装agy2 high26395在跑，0RPC/生产。
 
 - 2026-10-16T03:08:12.652082+00:00 T303 fix4两portable组件20源/287原证/7import/30历史与隔离pins拒核完；T304 agy2 high38943做scale/feed属主确认事实，0RPC/生产。
+
+- 2026-10-16T03:21:57.306946+00:00 T305根机械实跑418raw绑定/3scale，distinctfeed1/2/3=11/9/10，t2仅scale一致性语义待属主确认。T306 high50193准备unsigned provider写码范围草案，0RPC/生产。

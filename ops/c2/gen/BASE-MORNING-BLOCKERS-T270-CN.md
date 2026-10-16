@@ -71,3 +71,5 @@ T300：T298只读元数据12路径及已知PID实核，生产watchlist仍cbec/ca
 T301：fix4=0e2fcae2ca8e8950ae45a667fb2a683fa812492d新B首审离线收口：固定120/120、root选五5/5、20UNKNOWN/30真实consumer拒、3历史raw已核。只synthetic传输实函数链，非真实新机全路径。三残余及当前freshness/epoch、unsigned provider继续阻断；多非零feed不统称代码必拒，同聚合器多槽未获准入证明；source_audit复制alias不等物理dispatch独立证据。旧1ed portable包须重封到0e2，不重开业务第三审。
 
 T303：0e2 fix4两可移植历史组件已收口，各346库存/20源287原证/7本包导入/30历史通过，checker5f6a09b5仅metadata变更、AST同行为。两seal及固定命令在rootT303新原件；旧包DEPLOY-DRAFT/READINESS文案不用于生产。隔离pins篡改只使pins失败/registry30仍过，0RPC。新机当前完整全路径、freshness/epoch、scale多槽/多feed证据/unsigned provider仍阻断。
+
+T305：T304超时只脚本，root机械运行后原件事实收：30市场12proxy/12aggregator/59非零槽；distinct聚合器1/2/3=11/9/10，19市场缺其它round、29为跨市场缺证出现非唯一RPC。三scale原raw10^16/10^24/10^6，t2源码对六槽scale仅正整数/一致性，不参与乘除；待属主确认重复全局标记语义。当前30/30仍UNKNOWN，11结构可表达不等可发送；无来源冷成本公式不采。0RPC，下一unsigned provider用户写码scope草案，不动生产。
