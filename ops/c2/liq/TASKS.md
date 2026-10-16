@@ -2919,3 +2919,5 @@ T590 spec0ad04fe28d773841ea2e10dbac7c73786e1be4b6a615902b9b63281f71eca3e2，ROOT
 | T602 | 进行中，仅离线采集器执行边界备包 | agy2 gemini-3.8-flash/high 第1次 actual15384，exit-watcher16632非模型 | 2026-10-16T20:51:21.545008+00:00 | spec bb356d2c78d7d0b754f9f2b897955549d580a9e8ddf802b559403a99683aa67a；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t602-t600-bounded-collector-prep-20261016T205121Z；0RPC/0SSH/0资金动作，候选27正文不变 |
 
 | T604/T605 | 模型纠偏已落实/采集器只离线进行中 | gpt-6-luna/high actual17921，原15384已退且0稿，supervisor17920非模型 | 2026-10-16T20:55:03.786159+00:00 | spec d62ff109d762b9e9913d0bcea8a6ee6f164c58ff152450a5a2803515ac61286a；/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t605-t600-collector-luna-high-20261016T205503Z；本轮只sol/luna，无双作者0RPC |
+
+| T607 | 等首审6311结束，同session必核补充 | codex luna/xhigh，guard21949非模型、当前无第二审者并发 | 2026-10-16T21:00Z | /Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t607-t598-mandatory-production-supplement-20261016T210003Z；原件不改，四ID+V2层次，已有覆盖只核坐标，0RPC/改码 |
