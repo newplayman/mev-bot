@@ -1,0 +1,201 @@
+{
+  "candidate_bind_success": 0,
+  "errors": [
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88134098:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88134100:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88141598:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88141600:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88142050:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88205404:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88207196:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88210674:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88211546:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88211770:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88289748:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88336096:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88355844:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88376274:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88376448:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88456452:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88456820:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88691382:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88691384:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88751980:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88770402:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88778406:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88778408:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88780612:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88791882:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88815860:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88867420:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88869596:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88869918:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88870832:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88870834:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88870952:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88870954:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88871602:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88882686:nodestate"
+    },
+    {
+      "code": "R7_NON_V3_ROUTE_REJECTED",
+      "error_type": "BatchFailure",
+      "event_id": "88882712:nodestate"
+    }
+  ],
+  "event_file_rows": 181,
+  "event_file_sha256": "7ad173b1987d0edee93c166c1777a6296665d2fd152c62e18c48b0e94509835c",
+  "evidence_kind": "read-only bind through frozen candidate functions; pool allowlist is event-derived format-only, not production approval",
+  "exact_tighten_count": 0,
+  "freshness_result_on_this_host": {
+    "R7_NON_V3_ROUTE_REJECTED": 36
+  },
+  "journal_file_sha256": "b3b6e2d454c89aae06660a3bfcda1bc0c9d5024dfde959169be60688e60981be",
+  "journal_match_plus_frozen_rebuild_and_tighten": 0,
+  "outcomes": {
+    "NODESTATE_FAIL_CLOSED_PRE_SIGN": 99,
+    "NODESTATE_UNKNOWN": 46,
+    "NODESTATE_WOULD_SEND": 36
+  },
+  "records": [],
+  "would_send_rows": 36
+}

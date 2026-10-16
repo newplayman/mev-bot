@@ -1,0 +1,17 @@
+SOURCE /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/r7_batch.py
+SHA256 e49357ec4540a78070946d1b7617aab76738141a632daa7127e38d640761d1fc
+   473	                else:
+   474	                    result = coordinator.send_once(intent, now_utc=now_utc, now_epoch=now_epoch,
+   475	                                                   now_unix_ns=time.time_ns(), allow_fixture=False)
+   476	                    result.update({"status": "settled", "source_record_sha256": proof["source_record_sha256"],
+   477	                                   "journal_offset": offset})
+SOURCE /Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/arb_runtime_adapter.py
+SHA256 9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf
+  2149	                return {"status": "settled_rollback", "tx_hash": tx_hash, "attempt_id": attempt_id,
+  2150	                        "submit_calls": submitter.calls, "confirmations": closeout["confirmations"],
+  2151	                        "settlement": settlement, "budget": budget,
+  2152	                        "consecutive_reverts": policy_state["consecutive_reverts"],
+  2153	                        "rollback_today_wei": policy_state["rollback_by_day"].get(day, 0)}
+  2154	            return {"status": "settled", "tx_hash": tx_hash, "attempt_id": attempt_id,
+  2155	                    "submit_calls": submitter.calls, "confirmations": closeout["confirmations"],
+  2156	                    "settlement": settlement, "budget": budget}

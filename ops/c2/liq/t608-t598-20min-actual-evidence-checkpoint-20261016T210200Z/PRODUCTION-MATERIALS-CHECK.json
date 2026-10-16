@@ -1,0 +1,191 @@
+{
+  "candidate_tax_scope": {
+    "approved_scope_proofs": null,
+    "candidate_state_and_proxy_proofs": null,
+    "compiled_static_reviews": null,
+    "status": "NOT_READY"
+  },
+  "independent_full_package_review": "PENDING",
+  "level1_full_a_review": "PENDING",
+  "manifest_state": "NOT_READY",
+  "pending_values": {
+    "approved_v3_pools": null,
+    "attempt_history_path": null,
+    "candidate_tax_scope": {
+      "approved_scope_manifest_path": null,
+      "point_only": true,
+      "range_support": false,
+      "raw_balance_attribution_adapter_review": null,
+      "same_final_transaction_proof": null,
+      "same_n_state_proofs": null,
+      "token_pool_proxy_compiler_reviews": null
+    },
+    "caps": {
+      "arb_single_wei": 100000000000000,
+      "day_wei": 500000000000000,
+      "envelope_wei": 2000000000000000,
+      "floor_wei": 400000000000000,
+      "max_submit_started": 20,
+      "probe_single_wei": 0,
+      "rollback_day_wei": 390000000000000,
+      "stop_at_utc": "2026-10-18T00:00:00Z"
+    },
+    "chain_id": 4663,
+    "contract_address": "0xfa63e26dcd9524fe7b55ff69b9bf13934f919abe",
+    "extension_ledger_path": null,
+    "final_level1_record_path": null,
+    "material_layers_manifest": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/INPUT-LAYERS-T595.json",
+      "sha256": "3c16a97fbc5a9b61f012b0a6e6a4d25024caed2cf9b8e91d2f1d5c199bf2119e"
+    },
+    "native_ledger_path": "/home/ubuntu/ohio_research/rh-native-wei-ledger.jsonl",
+    "owner_address": "0xb9848821eEFfeec00f0Ca06ec3155F6f2B9FA91A",
+    "pending_values_rule": "null\u5fc5\u987b\u7531\u4e00\u7ea7\u5ba1\u5b9a\u5b9e\u9645\u8def\u5f84/\u6e90SHA\u586b\u5199\uff1b\u4e0d\u8bfb\u53d6\u771f\u5b9ekey\uff1b\u672c\u63d0\u6848\u4e0d\u52a0\u8f7d\u3001\u4e0d\u90e8\u7f72\u3001\u4e0d\u542f\u52a8",
+    "pool_registry_path": null,
+    "pool_registry_sha256": null,
+    "proposal_status": "T595_DRAFT_PENDING_SCOPE_REVIEW_NOT_READY",
+    "r2_sender_sha256": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+    "readonly_state": {
+      "extension_ledger_path": null,
+      "wallet_lock_path": null
+    },
+    "required_weth": "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+    "rpc_url": "http://172.31.20.134:8547",
+    "runtime_sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+    "schema": "t434-arb-runtime-config/v1",
+    "signer_path": null,
+    "signer_sha256": null,
+    "stop_sentinels": null,
+    "test_only_fixture": false,
+    "wallet_lock_path": "/home/ubuntu/ohio_research/probe-wallet.lock",
+    "window_end_utc": "2026-10-21T19:38:20Z",
+    "window_start_utc": "2026-10-14T19:38:20Z"
+  },
+  "production_actions": 0,
+  "production_missing_fields": [
+    "approved_v3_pools",
+    "attempt_history_path",
+    "candidate_tax_scope.approved_scope_manifest_path",
+    "candidate_tax_scope.raw_balance_attribution_adapter_review",
+    "candidate_tax_scope.same_final_transaction_proof",
+    "candidate_tax_scope.same_n_state_proofs",
+    "candidate_tax_scope.token_pool_proxy_compiler_reviews",
+    "extension_ledger_path",
+    "final_level1_record_path",
+    "pool_registry_path",
+    "pool_registry_sha256",
+    "readonly_state.extension_ledger_path",
+    "readonly_state.wallet_lock_path",
+    "signer_path",
+    "signer_sha256",
+    "stop_sentinels"
+  ],
+  "production_scope_evidence": "MISSING_AS_LISTED",
+  "receipt_rpc045_search": {
+    "expected_sha256": "f63e365785e025b92f8f5f36526712bd74f1cb54ee38f27b1aa0cc45bdd70a17",
+    "matches": [],
+    "network_calls": 0,
+    "public_response_files_checked": [
+      104,
+      9
+    ],
+    "roots": [
+      "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq",
+      "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq"
+    ]
+  },
+  "sender_materials": [
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/gas-plan.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "4cadf641c1e677cda1d1d9c969cf6b4f38eed19680ed82d2ab6d8520bdcc2923"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/asset-plan.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "acf8168769045b450b83755ab3743b74d517a9a4076214fd4b421a4d0d8c782a"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/deployment-evidence.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "4845e132df8e0b54f8484904532a53281818e09aaed772724492910df84716cf"
+    },
+    {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/four-input-originals/inputs/cross-sender-ledger.json",
+      "role": "SENDER_MATERIAL_ORIGINAL_NOT_TAX_QUALIFICATION",
+      "sha256": "afa452f2eb448962893556094949d9d99c362ae9129c39d14fafef705d3dfb1f"
+    }
+  ],
+  "shadow_classification": {
+    "all_pools_production_false": true,
+    "all_tokens_production_false": true,
+    "pools": 299,
+    "proofscope_counts": {
+      "NONE": 1,
+      "TRANSFER_SCREEN": 137
+    },
+    "tax": 16,
+    "tokens": 138,
+    "unknown": 1,
+    "zero_tax_observed": 121
+  },
+  "source143_anchor": {
+    "block": 90211074,
+    "block_hash": "0x1e72fa084f8b131116dff7cdaf05f7cc539f90d4a1c74bf1590c6f3bec99e895",
+    "calldata_sha256": "670c96f49982736b74797aa36bb71f7f9a1781713a9b9c7f0b146a66d2b94fb9",
+    "pools": [
+      "0x34f73f488309208b8cb6012eb47ffeb086ca1c2d",
+      "0x40521592c1698c730b85f2e0f3c1a59b33ae2f98",
+      "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca"
+    ],
+    "tokens": [
+      "0x0bd7d308f8e1639fab988df18a8011f41eacad73",
+      "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
+      "0xaa07a0e9209e16ac99708c3ec70159c6ef3128a3"
+    ]
+  },
+  "source_documents": {
+    "inventory": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/TAX-SOURCE-INVENTORY-T595.json",
+      "sha256": "bafbf396095661256c98ca665ce564ffdf05b66d9bb886bdc5742544be6d787b"
+    },
+    "layers": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/INPUT-LAYERS-T595.json",
+      "sha256": "3c16a97fbc5a9b61f012b0a6e6a4d25024caed2cf9b8e91d2f1d5c199bf2119e"
+    },
+    "manifest": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+      "sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766"
+    },
+    "pending": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/PRODUCTION-PENDING-VALUES-T595.json",
+      "sha256": "00ff362ac76a185b7512d2b8f0ee3570d8cc62cad7d70ac6a979232683504fae"
+    },
+    "receipt_search": {
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/RECEIPT-ORIGINAL-SEARCH-T595.json",
+      "sha256": "c18703bdf5a2c6abd7725e35038cdab2b3719f6aec9cd01361b930260ab80122"
+    }
+  },
+  "tax_inventory_missing": [
+    {
+      "located": "T416 N89948057 tokens/impl; T440 N89768837 pools",
+      "required": "candidate N90211074 exact token/pool/implementation/state code proof",
+      "status": "NOT_READY"
+    },
+    {
+      "located": null,
+      "required": "compiled matching source plus production static proxy/state resolution review for three tokens, both implementations and three pools",
+      "status": "NOT_FOUND_IN_INSPECTED_SOURCES"
+    },
+    {
+      "located": "C3 original final eth_call success is DATA_ONLY; T390 two historical points remain BLOCKED",
+      "required": "same-N90211074 per-leg exact amount/direction balance attribution and actual production tax ruling",
+      "status": "NOT_READY"
+    },
+    {
+      "located": "historical calldata+0x response only, not live tax permission",
+      "required": "source143 current live proof",
+      "status": "DATA_ONLY"
+    }
+  ]
+}

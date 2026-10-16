@@ -1,0 +1,189 @@
+{
+  "critical_runtime": {
+    "arm_binary": {
+      "bytes": 7492864,
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/mac-arm/package-final/g2-live-shadow",
+      "sha256": "8b4ee0279baadb4ee4fb8a4bbb701892123b1592b138992253dabed6fd8c1fd1"
+    },
+    "events": {
+      "bytes": 485690,
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/cli/nodestate-events.jsonl",
+      "sha256": "7ad173b1987d0edee93c166c1777a6296665d2fd152c62e18c48b0e94509835c"
+    },
+    "producer_journal": {
+      "bytes": 11027,
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/cli/nodestate-would-send-journal.jsonl",
+      "sha256": "b3b6e2d454c89aae06660a3bfcda1bc0c9d5024dfde959169be60688e60981be"
+    },
+    "receipt_rpc045": {
+      "expected_sha256": "f63e365785e025b92f8f5f36526712bd74f1cb54ee38f27b1aa0cc45bdd70a17",
+      "search_record_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/RECEIPT-ORIGINAL-SEARCH-T595.json",
+      "search_record_sha256": "c18703bdf5a2c6abd7725e35038cdab2b3719f6aec9cd01361b930260ab80122"
+    },
+    "runtime_bin": {
+      "bytes": 14231,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3/src/runtime.bin",
+      "sha256": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4"
+    },
+    "source_manifest": {
+      "bytes": 26830,
+      "exists": true,
+      "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t525-first-round-20261016T161741Z/evidence-t570-20261016T184234Z/source/source-manifest-t570.sha256",
+      "sha256": "019c5ba23658dc720e6b3f870c86cef676a1fb47965d095bf790f42203d64306"
+    }
+  },
+  "freeze": {
+    "all_pins_match": true,
+    "author_actual_pid": 81604,
+    "author_end_utc": "2026-10-16T20:37:10.945260+00:00",
+    "author_exit_observed": true,
+    "author_returncode": 0,
+    "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3",
+    "candidate_path_match": true,
+    "frozen_pins": {
+      "src/base/early_smoke.py": "9769d9e2c921eaea229e64dd105fa0fd32c785cc9931943c946747e54a18f4dd",
+      "src/base/native_wei.py": "62241a8a81a6f5ad4d9ad55473caaae991368981bc5a9fffeec72b0741619f59",
+      "src/base/r2_sender.py": "98ab1262c08f1e363bbda8ab5f3761249cd1fdcec1135ae9c552933787dc2262",
+      "src/create_entrypoint.py": "ca5f26c78639c86e603e8eb96f96230869978d2717f684cf5c5e032a6f167a4b",
+      "src/frozen_bridge.py": "d8566d32d31a94cc54f4fda220f65e74266f526b8daf190f24b0a924cc3959b9",
+      "src/head_gate.py": "5d04312f15b8bc3dc8f5e1f484601a80f4d84470544c8745897890d3707579ac",
+      "src/native_ledger_rebuild.py": "8a1a4523e659c9c18034ad26fdf7a2f7ecdf98212a2a7f9eec399a0e566c20d8",
+      "src/runtime.bin": "adc63869382c378d3d5447e3dd17919e9b4d4e6406a8a23baad47d6ceb96e8d4",
+      "src/sender_primitive.py": "dda3ceb2a24bbe6e69841a20abe6655a038662c2846bca6f415b3ad7cf4a203e"
+    },
+    "parent_candidate_path_match": true,
+    "parent_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/SOURCE-MANIFEST-T579-final.json",
+    "parent_manifest_hash_match": true,
+    "parent_manifest_sha256_expected": "6764763cd8910aa2c4031533fb026e2562de69438a0701c55c1da074719768f3",
+    "path": "/Volumes/My Passport/Local-Migrations/codex-t2/c2liq/t598-t579-t595-fullchain-nonauthor-20261016T201627Z/AUTHORITATIVE-FREEZE.json",
+    "sha256": "643d5d0837b72e8036b26a43207fb7db8909c439edca68dfbceb79ee3d0a1874",
+    "source_manifest": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+    "source_manifest_hash_match": true,
+    "source_manifest_sha256_expected": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766"
+  },
+  "source_delta": {
+    "changed_or_added": [
+      {
+        "after_sha256": "9072762dbb1c36f254f6d92208b82e96d8858175c4b92cfef8d3ef5dd0fba8bf",
+        "before_sha256": "73fb9852ede131e828ca7e00074f221d9c304dcbc94b34e8b89b6e3f00b4bfe0",
+        "path": "src/arb_runtime_adapter.py"
+      },
+      {
+        "after_sha256": "26f6b2dcdd343973b29b3024523c9e59c5692f0ec22dd7e88e023c884caadb3e",
+        "before_sha256": "48aff3ced1640e9dba874f5bd6c30f0b5275e086e2b05f03a6728b8bb397656f",
+        "path": "src/record_inputs.py"
+      },
+      {
+        "after_sha256": "80d467eb5feafb56d85a3b314776f364168d0ffe23d14d6ad5386de603f45044",
+        "before_sha256": null,
+        "path": "src/tax_scope.py"
+      },
+      {
+        "after_sha256": "221fa392a5d51c261e831c25ca1589c7cad9aae498f28833e8fcd29e5302be80",
+        "before_sha256": "441080797b5ccf592053535a8221e90e4236042ce0deee7129b7cc2f8ad50921",
+        "path": "src/tests/offline_cli_entry.py"
+      },
+      {
+        "after_sha256": "41093f8efb37a330b7a62116ea91aee79ec158619fd36bed41ad0ec274874e13",
+        "before_sha256": null,
+        "path": "src/tests/synthetic_scope_support.py"
+      },
+      {
+        "after_sha256": "ec17b7ddaf9885aed597dd0922368ad20b7b32987e4c860e487f88915acfd5a7",
+        "before_sha256": "5933b25a6a68a9b48269666e13b039f5df1bbe16a2d823a77020e7c58b689606",
+        "path": "src/tests/test_t579_complete_cli.py"
+      },
+      {
+        "after_sha256": "fb106c27cc0dab559c919fe411c30ac53c131fc80e7de0c6d78b872a49f5b5c2",
+        "before_sha256": null,
+        "path": "src/tests/test_t595_scope.py"
+      }
+    ],
+    "counts": {
+      "added": 5889,
+      "changed": 4,
+      "common": 58,
+      "removed": 1338
+    }
+  },
+  "t579": {
+    "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/candidate-final-r2",
+    "counts": {
+      "candidate_digest": "5159656dc5eea1b381218af1eb2e5da60841924ae98f1b77037056faacbf22ad",
+      "candidate_expected": 1396,
+      "candidate_ok": 1396,
+      "dependency_expected": 989,
+      "dependency_ok": 989,
+      "distribution_count": 26,
+      "manifest_sha256": "6764763cd8910aa2c4031533fb026e2562de69438a0701c55c1da074719768f3",
+      "root_artifact_expected": 79,
+      "root_artifact_ok": 79
+    },
+    "errors": [],
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z/SOURCE-MANIFEST-T579-final.json",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t579-20261016T190438Z",
+    "schema": "t579-source-manifest/v1",
+    "state": "NOT_READY"
+  },
+  "t595": {
+    "candidate": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/candidate-final-r3",
+    "counts": {
+      "candidate_digest": "9057e27d24bc7757341ee465eab2c5f52246bdab3c75560fe8a02acd342f8601",
+      "candidate_expected": 5947,
+      "candidate_ok": 5947,
+      "dependency_expected": 989,
+      "dependency_ok": 989,
+      "distribution_count": 26,
+      "manifest_sha256": "c7f2056751d75aa8f0e10d095217b25d0849da9c4af50f3795491992a9951766",
+      "root_artifact_expected": 118,
+      "root_artifact_ok": 118
+    },
+    "errors": [],
+    "path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/SOURCE-MANIFEST-T595-final.json",
+    "root": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z",
+    "schema": "t595-source-manifest/v1",
+    "state": "NOT_READY"
+  },
+  "user_inputs": {
+    "r7_user_authorization": {
+      "copied_reference_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/t558/USER-AUTH-FINAL.txt",
+      "copied_reference_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e",
+      "expected_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e",
+      "source_exists": true,
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt",
+      "source_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e"
+    },
+    "t574_read_boundary_approval": {
+      "copied_reference_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/wt-liq-t447-minimal-sender-r3-rebase-bridge-20261016T101012Z/evidence-t595-20261016T195445Z/references/t574/APPROVAL.json",
+      "copied_reference_sha256": "014a11a6e1f46302bdcfbfbd4bfc87c4a3f99a12e6a205bdf23c01ac9cc52b2f",
+      "expected_sha256": "014a11a6e1f46302bdcfbfbd4bfc87c4a3f99a12e6a205bdf23c01ac9cc52b2f",
+      "source_exists": true,
+      "source_path": "/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t574-t1k-read-boundary-implementation-approval-20261016T185716Z/APPROVAL.json",
+      "source_sha256": "014a11a6e1f46302bdcfbfbd4bfc87c4a3f99a12e6a205bdf23c01ac9cc52b2f"
+    }
+  },
+  "verification_totals": {
+    "no_manifest_errors": true,
+    "t579": {
+      "candidate_expected": 1396,
+      "candidate_ok": 1396,
+      "dependency_expected": 989,
+      "dependency_ok": 989,
+      "distribution_count": 26,
+      "root_artifact_expected": 79,
+      "root_artifact_ok": 79
+    },
+    "t595": {
+      "candidate_expected": 5947,
+      "candidate_ok": 5947,
+      "dependency_expected": 989,
+      "dependency_ok": 989,
+      "distribution_count": 26,
+      "root_artifact_expected": 118,
+      "root_artifact_ok": 118
+    }
+  }
+}

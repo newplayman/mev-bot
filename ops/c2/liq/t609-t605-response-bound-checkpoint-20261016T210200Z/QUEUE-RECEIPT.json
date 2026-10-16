@@ -1,0 +1,8 @@
+{
+  "uuid": "01a1467f-348e-7c33-8cc4-594068166833",
+  "message": "本级T605在途必要边界检查：/Volumes/My Passport/Local-Migrations/mev-bot-work-20261004/mev-bot/.claude/worktrees/onchain-arbitrage-research-b5afe3/ops/c2/liq/t609-t605-response-bound-checkpoint-20261016T210200Z/CHECKPOINT.md SHAb6b69d4969ab5affe40f5fa78376fa0a036d47b1d6770ae8fb1941993734e824。当前v7先读RESPONSE_CAP+1/先raw落盘再累计检查，尚不是T1K锁定16MiB/256MiB硬帽；请最后收口成真正读/写不超界或发前预留最大响应额度，达到cap无法证完整则截断UNKNOWN停，不多读1byte。旧失败原件保留，只离线mock，无RPC。若已修好只指原件。",
+  "rc": 0,
+  "stdout": "Queued message 01a14686-0d3e-7be0-907b-d3d98f38d5ca for thread 01a1467f-348e-7c33-8cc4-594068166833.\n",
+  "stderr": "",
+  "queue_not_consumption_proof": true
+}
