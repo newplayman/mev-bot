@@ -1,0 +1,12 @@
+{
+  "source_sha256": "79e4293f3ecfe31dbba1ee0145cacd94e32660f9272ca9ac814f0d078e589258",
+  "final_sha256": "7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e",
+  "only_changes": [
+    "remove draft header and following blank line; retain existing first-person opening",
+    "remove 此草稿/ from single self-reference in clause5"
+  ],
+  "all_other_bytes_identical": true,
+  "money_limits_route_circuit_nonce_window_unchanged": true,
+  "clause5_self_gate_unchanged_except_draft_self_reference": true,
+  "actual_send": false
+}

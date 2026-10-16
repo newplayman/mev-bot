@@ -2604,3 +2604,12 @@ review c0cd37c364d2ab7ef5151cdedaf7aeb9c9c28b7d27a39ca3fc3d958955090ceb；OUT08b
 [ESCALATE] T558 最终整源A审请求已齐：ops/c2/liq/t558-r4-t545-final-a-review-request-20261016T180406Z。
 
 T545源e379510e/51原作者与独审副本逐SHA0差；独审真ART 677b4e188801335d04df5135c7a972386677b84f /review c0cd37c364d2ab7ef5151cdedaf7aeb9c9c28b7d27a39ca3fc3d958955090ceb。完整A审请求覆盖整条签发/费用/锁/资格/字节变换/nonce/回执/熔断及纯V3入口限制，旧请求不复用。下游真实通道/POSTHOC/readonly与用户自闸未齐，0发送。
+
+
+## T560 20261016T181008Z
+[ESCALATE] T560 可贴终版已生成，待T1J最后核对。
+
+ops/c2/liq/t560-batch-auth-r7-paste-final-20261016T181008Z/USER-AUTH-FINAL.txt
+SHA256 7d241507a03179e2c04b24e50d4cd44c11e5725b3f1fed1f7c5ba8ce03994b8e
+
+仅两处：删首行草稿抬头及其后空行，以原“我同意”开头；第5条“此草稿/一级裁决/其它会话转述”删“此草稿/”。其余逐字不变，已机械逆变换验证；第5条所有自闸条件、额度/帽/熔断/纯V3/nonce/窗口不动。原R7保留不覆盖。0生产动作。
